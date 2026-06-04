@@ -1,0 +1,2332 @@
+"use client";
+// صفحه جزئیات نیاز
+import Link from "next/link";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useParams } from "next/navigation";
+import {
+  ArrowLeft,
+  BarChart3,
+  Bell,
+  Bookmark,
+  Building2,
+  Check,
+  ChevronDown,
+  ChevronLeft,
+  CreditCard,
+  FileSpreadsheet,
+  FileText,
+  Flame,
+  FlaskConical,
+  Heart,
+  Home,
+  MessageCircle,
+  Monitor,
+  Package,
+  Rocket,
+  Share2,
+  ShieldCheck,
+  Sparkles,
+  Star,
+  TrendingUp,
+  User,
+  Users,
+  Wallet,
+  Zap,
+  type LucideIcon,
+} from "lucide-react";
+
+type Tone =
+  | "violet"
+  | "emerald"
+  | "orange"
+  | "amber"
+  | "green"
+  | "indigo"
+  | "rose"
+  | "slate";
+
+type IconName =
+  | "arrow"
+  | "bar"
+  | "bell"
+  | "bookmark"
+  | "building"
+  | "card"
+  | "check"
+  | "chevron"
+  | "doc"
+  | "flame"
+  | "flask"
+  | "heart"
+  | "home"
+  | "message"
+  | "monitor"
+  | "package"
+  | "rocket"
+  | "share"
+  | "shield"
+  | "sheet"
+  | "sparkles"
+  | "star"
+  | "trend"
+  | "user"
+  | "users"
+  | "wallet"
+  | "zap";
+
+type Stat = {
+  label: string;
+  value: number | string;
+  suffix?: string;
+  hint?: string;
+  icon: IconName;
+  tone: Tone;
+};
+
+type NeedDetail = {
+  slug: string;
+  category: string;
+  tag: string;
+  title: string;
+  description: string;
+  author: string;
+  rank: string;
+  supportCount: number;
+  testers: number;
+  payers: number;
+  followers: number;
+  medianPrice: number;
+  weeklyGrowth: number;
+};
+
+type ButtonVariant = "primary" | "violet" | "orange" | "ghost";
+
+type DiscussionSort = "newest" | "popular" | "answered";
+
+type DiscussionTag = "تجربه مشابه" | "پیشنهاد" | "سوال" | "گزارش مشکل";
+
+type DiscussionReply = {
+  id: number;
+  name: string;
+  avatar: string;
+  time: string;
+  text: string;
+  likes: number;
+  liked?: boolean;
+};
+
+type Comment = {
+  id: number;
+  name: string;
+  badge: DiscussionTag;
+  time: string;
+  avatar: string;
+  text: string;
+  likes: number;
+  liked?: boolean;
+  replies: DiscussionReply[];
+};
+
+const iconMap: Record<IconName, LucideIcon> = {
+  arrow: ArrowLeft,
+  bar: BarChart3,
+  bell: Bell,
+  bookmark: Bookmark,
+  building: Building2,
+  card: CreditCard,
+  check: Check,
+  chevron: ChevronLeft,
+  doc: FileText,
+  flame: Flame,
+  flask: FlaskConical,
+  heart: Heart,
+  home: Home,
+  message: MessageCircle,
+  monitor: Monitor,
+  package: Package,
+  rocket: Rocket,
+  share: Share2,
+  shield: ShieldCheck,
+  sheet: FileSpreadsheet,
+  sparkles: Sparkles,
+  star: Star,
+  trend: TrendingUp,
+  user: User,
+  users: Users,
+  wallet: Wallet,
+  zap: Zap,
+};
+
+const needsBySlug: Record<string, NeedDetail> = {
+  "building-charge-app": {
+    slug: "building-charge-app",
+    category: "اپلیکیشن",
+    tag: "داغ این هفته",
+    title: "اپلیکیشن هوشمند مدیریت شارژ ساختمان",
+    description:
+      "ابزاری برای محاسبه خودکار شارژ، یادآوری پرداخت، گزارش شفاف و پرداخت آنلاین که کار مدیر ساختمان و ساکنان را ساده‌تر می‌کند.",
+    author: "الهام رضایی",
+    rank: "رتبه ۳ در اپلیکیشن‌ها",
+    supportCount: 2450,
+    testers: 980,
+    payers: 312,
+    followers: 1340,
+    medianPrice: 24800,
+    weeklyGrowth: 18,
+  },
+};
+
+const pains = [
+  {
+    title: "اکسل و دفترچه",
+    problem: "خطای محاسبه و گزارش‌گیری سخت",
+    badge: "ریسک: خطای بالا",
+    icon: "sheet",
+    tone: "green",
+  },
+  {
+    title: "گروه‌های پیام‌رسان",
+    problem: "پیام‌های گم‌شده و پیگیری نامنظم",
+    badge: "نتیجه: زمان‌بر",
+    icon: "message",
+    tone: "emerald",
+  },
+  {
+    title: "نرم‌افزارهای قدیمی",
+    problem: "کاربری پیچیده و پرداخت غیرسریع",
+    badge: "مانع: تجربه سخت",
+    icon: "monitor",
+    tone: "indigo",
+  },
+] as const satisfies ReadonlyArray<{
+  title: string;
+  problem: string;
+  badge: string;
+  icon: IconName;
+  tone: Tone;
+}>;
+
+const reasons = [
+  "مدیریت ساختمان نیاز تکرارشونده، واقعی و قابل‌اندازه‌گیری است.",
+  "شفافیت پرداخت‌ها اعتماد بین مدیر، ساکنان و هیئت‌مدیره را بیشتر می‌کند.",
+  "بخشی از کاربران حاضرند برای نسخه مطمئن و ساده هزینه ماهانه پرداخت کنند.",
+  "امکان شروع با یک MVP کوچک و رشد تدریجی به محصول کامل وجود دارد.",
+] as const;
+
+const comments: Comment[] = [
+  {
+    id: 1,
+    name: "سارا شریفی",
+    badge: "تجربه مشابه",
+    time: "۲ روز پیش",
+    avatar: "س",
+    text: "ما در ساختمان از اکسل استفاده می‌کنیم، اما گزارش‌گیری و پیگیری پرداخت‌ها واقعاً زمان‌بر است. اگر پرداخت و یادآوری خودکار باشد، خیلی کمک می‌کند.",
+    likes: 23,
+    replies: [
+      {
+        id: 101,
+        name: "رواج",
+        avatar: "ر",
+        time: "دیروز",
+        text: "دقیقاً همین مورد یکی از معیارهای اصلی طراحی MVP است؛ گزارش ماهانه و یادآوری پرداخت باید بدون کار دستی انجام شود.",
+        likes: 7,
+      },
+    ],
+  },
+  {
+    id: 2,
+    name: "علی قاسمی",
+    badge: "پیشنهاد",
+    time: "۲ روز پیش",
+    avatar: "ع",
+    text: "خروجی PDF ماهانه و تاریخچه بدهی هر واحد برای مدیرها ضروری است. این دو قابلیت می‌تواند ارزش محصول را خیلی بالا ببرد.",
+    likes: 15,
+    replies: [],
+  },
+  {
+    id: 3,
+    name: "نگین صادقی",
+    badge: "سوال",
+    time: "۳ روز پیش",
+    avatar: "ن",
+    text: "آیا امکان اتصال به درگاه پرداخت مستقیم و ارسال رسید برای ساکنان هم در نسخه اولیه دیده شده؟",
+    likes: 9,
+    replies: [
+      {
+        id: 301,
+        name: "علی قاسمی",
+        avatar: "ع",
+        time: "۲ روز پیش",
+        text: "به نظرم اگر در نسخه اول هم رسید ساده پیامکی یا داخل پنل داشته باشد، اعتماد ساکنان خیلی بیشتر می‌شود.",
+        likes: 4,
+      },
+    ],
+  },
+  {
+    id: 4,
+    name: "محسن زمانی",
+    badge: "گزارش مشکل",
+    time: "۴ روز پیش",
+    avatar: "م",
+    text: "در ساختمان ما مشکل اصلی این است که مشخص نیست هر پرداخت دقیقاً برای کدام ماه یا کدام هزینه ثبت شده. اگر دسته‌بندی پرداخت‌ها واضح باشد، خیلی کمک می‌کند.",
+    likes: 18,
+    replies: [],
+  },
+];
+
+const paymentRows = [
+  { label: "بیش از ۳۰٬۰۰۰ تومان", percent: 38 },
+  { label: "۲۰٬۰۰۰ تا ۳۰٬۰۰۰ تومان", percent: 45 },
+  { label: "کمتر از ۱۰٬۰۰۰ تومان", percent: 17 },
+] as const;
+
+const relatedProducts = [
+  {
+    title: "شارژینو",
+    price: 24500,
+    score: 4.6,
+    growth: 20,
+    icon: "wallet",
+    href: "/products/sharjino",
+  },
+  {
+    title: "همیار ساختمان",
+    price: 19800,
+    score: 4.4,
+    growth: 18,
+    icon: "building",
+    href: "/products/hamyar-building",
+  },
+  {
+    title: "مدیرساختمون",
+    price: 31300,
+    score: 4.7,
+    growth: 30,
+    icon: "users",
+    href: "/products/modir-sakhtemoon",
+  },
+] as const satisfies ReadonlyArray<{
+  title: string;
+  price: number;
+  score: number;
+  growth: number;
+  icon: IconName;
+  href: string;
+}>;
+
+const similarNeeds = [
+  {
+    title: "درخواست خدمات ساختمان",
+    support: 1200,
+    icon: "package",
+    href: "/needs/building-services",
+  },
+  {
+    title: "پلتفرم بیمه جمعی ساختمان",
+    support: 890,
+    icon: "shield",
+    href: "/needs/building-insurance",
+  },
+  {
+    title: "سامانه بازرسی آنلاین ساختمان",
+    support: 1300,
+    icon: "check",
+    href: "/needs/building-inspection",
+  },
+] as const satisfies ReadonlyArray<{
+  title: string;
+  support: number;
+  icon: IconName;
+  href: string;
+}>;
+
+const timeline = [
+  { title: "ثبت نیاز", date: "۲۷ اردیبهشت ۱۴۰۳", done: true },
+  { title: "رسیدن به ۵۰۰ حمایت", date: "۳۰ اردیبهشت ۱۴۰۳", done: true },
+  { title: "۱۰۰ پرداخت ثبت‌شده", date: "۳ خرداد ۱۴۰۳", done: true },
+  { title: "اعلام علاقه سازنده", date: "۱۰ خرداد ۱۴۰۳", done: true },
+  { title: "شروع اعتبارسنجی MVP", date: "۲۴ خرداد ۱۴۰۳", done: false },
+] as const;
+
+const builderMeta = [
+  {
+    label: "تاریخ انتشار",
+    value: "۲۷ اردیبهشت ۱۴۰۳",
+    icon: "doc",
+    tone: "violet",
+  },
+  {
+    label: "آخرین آپدیت",
+    value: "۲۴ خرداد ۱۴۰۳",
+    icon: "sparkles",
+    tone: "emerald",
+  },
+] as const satisfies ReadonlyArray<{
+  label: string;
+  value: string;
+  icon: IconName;
+  tone: Tone;
+}>;
+
+const builderUpdateDetails = [
+  "شروع اعتبارسنجی MVP با تمرکز روی پرداخت آنلاین و گزارش ماهانه",
+  "ثبت علاقه‌مندی سازنده‌ها برای معرفی محصول یا ساخت نسخه اولیه",
+] as const;
+
+function cn(...classes: Array<string | false | null | undefined>) {
+  return classes.filter(Boolean).join(" ");
+}
+
+function toPersianDigits(value: number | string) {
+  return String(value).replace(/\d/g, (digit) => "۰۱۲۳۴۵۶۷۸۹"[Number(digit)]);
+}
+
+function formatNumber(value: number) {
+  return toPersianDigits(new Intl.NumberFormat("fa-IR").format(value));
+}
+
+function formatToman(value: number) {
+  return `${formatNumber(value)} تومان`;
+}
+
+const discussionTags: DiscussionTag[] = ["تجربه مشابه", "پیشنهاد", "سوال", "گزارش مشکل"];
+
+const discussionFilterOptions = [
+  { value: "همه", label: "همه نوع‌ها", hint: "نمایش همه پیام‌ها" },
+  { value: "تجربه مشابه", label: "تجربه مشابه", hint: "کاربرانی با همین درد" },
+  { value: "پیشنهاد", label: "پیشنهاد", hint: "ایده برای بهتر شدن" },
+  { value: "سوال", label: "سوال", hint: "ابهام‌های کاربران" },
+  { value: "گزارش مشکل", label: "گزارش مشکل", hint: "مشکل‌های جدی‌تر" },
+] as const satisfies ReadonlyArray<{
+  value: DiscussionTag | "همه";
+  label: string;
+  hint: string;
+}>;
+
+const discussionSortOptions = [
+  { value: "newest", label: "جدیدترین", hint: "آخرین پیام‌ها اول" },
+  { value: "popular", label: "محبوب‌ترین", hint: "براساس بیشترین لایک" },
+  { value: "answered", label: "پاسخ‌دار", hint: "گفت‌وگوهای دارای پاسخ" },
+] as const satisfies ReadonlyArray<{
+  value: DiscussionSort;
+  label: string;
+  hint: string;
+}>;
+
+function tagClasses(tag: DiscussionTag) {
+  const classes: Record<DiscussionTag, string> = {
+    "تجربه مشابه": "bg-emerald-50 text-emerald-600 ring-emerald-100",
+    "پیشنهاد": "bg-violet-50 text-violet-700 ring-violet-100",
+    "سوال": "bg-sky-50 text-sky-600 ring-sky-100",
+    "گزارش مشکل": "bg-orange-50 text-orange-600 ring-orange-100",
+  };
+
+  return classes[tag];
+}
+
+function getTotalReplies(items: Comment[]) {
+  return items.reduce((total, item) => total + item.replies.length, 0);
+}
+
+function Icon({
+  name,
+  className = "h-5 w-5",
+}: {
+  name: IconName;
+  className?: string;
+}) {
+  const CurrentIcon = iconMap[name];
+
+  return (
+    <CurrentIcon aria-hidden="true" className={className} strokeWidth={1.9} />
+  );
+}
+
+function toneClasses(tone: Tone) {
+  const tones: Record<Tone, string> = {
+    violet: "bg-violet-100 text-violet-700 ring-violet-200",
+    emerald: "bg-emerald-100 text-emerald-600 ring-emerald-200",
+    orange: "bg-orange-100 text-orange-600 ring-orange-200",
+    amber: "bg-amber-100 text-amber-600 ring-amber-200",
+    green: "bg-green-100 text-green-600 ring-green-200",
+    indigo: "bg-indigo-100 text-indigo-600 ring-indigo-200",
+    rose: "bg-rose-100 text-rose-600 ring-rose-200",
+    slate: "bg-slate-100 text-slate-600 ring-slate-200",
+  };
+
+  return tones[tone];
+}
+
+
+function DiscussionDropdown<T extends string>({
+  value,
+  options,
+  isOpen,
+  onToggle,
+  onSelect,
+  className,
+}: {
+  value: T;
+  options: ReadonlyArray<{ value: T; label: string; hint: string }>;
+  isOpen: boolean;
+  onToggle: () => void;
+  onSelect: (value: T) => void;
+  className?: string;
+}) {
+  const selectedOption = options.find((option) => option.value === value) ?? options[0];
+
+  return (
+    <div
+      className={cn("relative min-w-[140px]", className)}
+      onClick={(event) => event.stopPropagation()}
+    >
+      <button
+        type="button"
+        onClick={onToggle}
+        className={cn(
+          "group inline-flex min-h-10 w-full items-center justify-between gap-2 rounded-2xl border bg-white px-3 py-2 text-right text-sm font-black leading-6 shadow-[0_8px_22px_rgba(15,23,42,0.035)] outline-none transition-all duration-300",
+          isOpen
+            ? "border-violet-300 text-violet-700 ring-4 ring-violet-100/60"
+            : "border-slate-200 text-slate-600 hover:border-violet-200 hover:bg-violet-50/45 hover:text-violet-700 hover:shadow-[0_12px_28px_rgba(109,40,217,0.10)]",
+        )}
+      >
+        <span className="safe-line truncate">{selectedOption.label}</span>
+        <ChevronDown
+          className={cn("h-4 w-4 shrink-0 transition-transform duration-300", isOpen && "rotate-180")}
+          strokeWidth={2.2}
+        />
+      </button>
+
+      {isOpen && (
+        <div className="animate-in fade-in slide-in-from-top-1 absolute right-0 top-[calc(100%+8px)] z-[80] w-full min-w-[168px] overflow-hidden rounded-2xl border border-violet-100 bg-white p-1 shadow-[0_22px_58px_rgba(15,23,42,0.16)]">
+          {options.map((option) => {
+            const isSelected = option.value === value;
+
+            return (
+              <button
+                key={option.value}
+                type="button"
+                onClick={() => onSelect(option.value)}
+                className={cn(
+                  "group/item flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-right text-sm font-black leading-6 transition-all duration-250",
+                  isSelected
+                    ? "bg-violet-600 text-white shadow-[0_10px_24px_rgba(109,40,217,0.18)]"
+                    : "text-slate-600 hover:bg-violet-50 hover:text-violet-700",
+                )}
+              >
+                <span className="safe-line truncate">{option.label}</span>
+                <span
+                  className={cn(
+                    "h-2 w-2 shrink-0 rounded-full transition-all duration-300",
+                    isSelected
+                      ? "bg-white shadow-[0_0_0_4px_rgba(255,255,255,0.22)]"
+                      : "bg-slate-200 opacity-0 group-hover/item:opacity-100 group-hover/item:bg-violet-300",
+                  )}
+                />
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function GlobalAnimations() {
+  return (
+    <style jsx global>{`
+      @keyframes softFloat {
+        0%,
+        100% {
+          transform: translate3d(0, 0, 0);
+        }
+        50% {
+          transform: translate3d(0, -8px, 0);
+        }
+      }
+
+      @keyframes cardFadeIn {
+        from {
+          opacity: 0;
+          transform: translateY(18px) scale(0.985);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0) scale(1);
+        }
+      }
+
+      @keyframes buttonGlow {
+        0%,
+        100% {
+          box-shadow: 0 18px 38px rgba(109, 40, 217, 0.26);
+        }
+        50% {
+          box-shadow: 0 24px 54px rgba(109, 40, 217, 0.38);
+        }
+      }
+
+      @keyframes pulseRing {
+        0%,
+        100% {
+          transform: scale(1);
+          opacity: 0.48;
+        }
+        50% {
+          transform: scale(1.1);
+          opacity: 0.22;
+        }
+      }
+
+      @keyframes ravajHeartBeat {
+        0%,
+        100% {
+          transform: scale(1);
+        }
+        18% {
+          transform: scale(1.22);
+        }
+        32% {
+          transform: scale(0.96);
+        }
+        48% {
+          transform: scale(1.14);
+        }
+        64% {
+          transform: scale(1);
+        }
+      }
+
+      .need-card-animate {
+        animation: cardFadeIn 0.42s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+      }
+
+      .support-button-active {
+        animation: buttonGlow 2.4s ease-in-out infinite;
+      }
+
+      .pulse-ring {
+        animation: pulseRing 2.8s ease-in-out infinite;
+      }
+
+      button:not(:disabled),
+      a[href],
+      [role="button"] {
+        cursor: pointer;
+      }
+
+      button:disabled {
+        cursor: not-allowed;
+      }
+
+      .persian-ui :where(button, a, p, h1, h2, h3, span, li) {
+        text-rendering: geometricPrecision;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      .persian-ui :where(.safe-line, .safe-text) {
+        line-height: 2.08;
+        padding-top: 0.16em;
+        padding-bottom: 0.06em;
+        overflow: visible;
+      }
+
+      .persian-ui .safe-number {
+        line-height: 1.58;
+        padding-top: 0.18em;
+        padding-bottom: 0.08em;
+        overflow: visible;
+      }
+
+      .persian-ui :where(button, a) :where(.safe-line, .safe-text, .safe-number) {
+        position: relative;
+        z-index: 2;
+      }
+
+      .stat-card {
+        position: relative;
+        isolation: isolate;
+        overflow: hidden;
+        transition:
+          border-color 260ms ease,
+          box-shadow 260ms ease,
+          background-color 260ms ease;
+      }
+
+      .stat-card::before,
+      .stat-card::after {
+        content: "";
+        position: absolute;
+        pointer-events: none;
+      }
+
+      .stat-card::before {
+        inset: 0;
+        z-index: 0;
+        opacity: 0;
+        background: linear-gradient(135deg, rgba(var(--stat-rgb), 0.105), rgba(255, 255, 255, 0.92) 48%, rgba(var(--stat-rgb), 0.055));
+        transition: opacity 260ms ease;
+      }
+
+      .stat-card::after {
+        inset-inline: 18px;
+        top: 0;
+        height: 2px;
+        z-index: 0;
+        border-radius: 999px;
+        opacity: 0;
+        transform: scaleX(0.42);
+        background: linear-gradient(90deg, transparent, rgba(var(--stat-rgb), 0.78), transparent);
+        transition: opacity 260ms ease, transform 260ms ease;
+      }
+
+      .stat-card:hover {
+        border-color: rgba(var(--stat-rgb), 0.30);
+        background-color: rgba(255, 255, 255, 0.98);
+        box-shadow: 0 18px 44px rgba(var(--stat-rgb), 0.14);
+      }
+
+      .stat-card:hover::before {
+        opacity: 1;
+      }
+
+      .stat-card:hover::after {
+        opacity: 1;
+        transform: scaleX(1);
+      }
+
+      .stat-card:hover .stat-icon {
+        transform: scale(1.055);
+        box-shadow: 0 12px 26px rgba(var(--stat-rgb), 0.17);
+      }
+
+      .stat-card:hover .stat-value {
+        color: rgb(var(--stat-rgb));
+      }
+
+      .stat-card-violet { --stat-rgb: 109, 40, 217; }
+      .stat-card-emerald { --stat-rgb: 5, 150, 105; }
+      .stat-card-orange { --stat-rgb: 234, 88, 12; }
+      .stat-card-amber { --stat-rgb: 217, 119, 6; }
+      .stat-card-green { --stat-rgb: 22, 163, 74; }
+      .stat-card-indigo { --stat-rgb: 79, 70, 229; }
+      .stat-card-rose { --stat-rgb: 225, 29, 72; }
+      .stat-card-slate { --stat-rgb: 71, 85, 105; }
+
+      .ravaj-btn {
+        isolation: isolate;
+        will-change: transform, box-shadow, border-color, background-color, color;
+      }
+
+      .ravaj-btn::before,
+      .ravaj-btn::after {
+        content: "";
+        position: absolute;
+        pointer-events: none;
+      }
+
+      .ravaj-btn-icon {
+        box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+        will-change: transform, background-color, color;
+      }
+
+      .ravaj-btn-primary {
+        border-color: rgba(139, 92, 246, 0.68);
+        color: #ffffff;
+        background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%);
+        box-shadow:
+          inset 0 1px 0 rgba(255, 255, 255, 0.18),
+          0 14px 30px rgba(109, 40, 217, 0.20);
+      }
+
+      .ravaj-btn-primary::before {
+        inset: 0;
+        z-index: -1;
+        border-radius: inherit;
+        background: linear-gradient(135deg, #6d28d9 0%, #7c3aed 48%, #8b5cf6 100%);
+        transform: scaleX(0);
+        transform-origin: right;
+        transition: transform 360ms cubic-bezier(0.2, 0.85, 0.25, 1);
+      }
+
+      .ravaj-btn-primary::after {
+        inset: -2px;
+        z-index: -2;
+        border-radius: inherit;
+        background: linear-gradient(
+          135deg,
+          rgba(124, 58, 237, 0.42),
+          rgba(167, 139, 250, 0.18),
+          rgba(109, 40, 217, 0.22)
+        );
+        opacity: 0;
+        filter: blur(12px);
+        transition: opacity 280ms ease;
+      }
+
+      .ravaj-btn-primary:hover {
+        border-color: rgba(196, 181, 253, 0.88);
+        color: #ffffff;
+        box-shadow:
+          inset 0 1px 0 rgba(255, 255, 255, 0.20),
+          0 22px 56px rgba(109, 40, 217, 0.26);
+        transform: translateY(-2px);
+        filter: none;
+      }
+
+      .ravaj-btn-primary:hover::before {
+        transform: scaleX(1);
+      }
+
+      .ravaj-btn-primary:hover::after {
+        opacity: 1;
+      }
+
+      .ravaj-btn-primary .ravaj-btn-icon {
+        background: rgba(255, 255, 255, 0.16);
+        color: #ffffff;
+        box-shadow:
+          inset 0 0 0 1px rgba(255, 255, 255, 0.20),
+          0 8px 18px rgba(46, 16, 101, 0.10);
+      }
+
+      .ravaj-btn-primary:hover .ravaj-btn-icon {
+        transform: translateX(-3px) rotate(-5deg) scale(1.06);
+        background: rgba(255, 255, 255, 0.20);
+        box-shadow:
+          inset 0 0 0 1px rgba(255, 255, 255, 0.26),
+          0 10px 22px rgba(46, 16, 101, 0.14);
+      }
+
+      .ravaj-btn-primary:hover .ravaj-btn-heart svg {
+        animation: ravajHeartBeat 0.92s ease-in-out infinite;
+        transform-origin: center;
+      }
+
+      .ravaj-btn-primary:hover .ravaj-btn-heart svg path {
+        fill: rgba(255, 255, 255, 0.18);
+      }
+
+      .ravaj-btn-primary:hover .safe-text {
+        text-shadow: 0 1px 12px rgba(255, 255, 255, 0.14);
+      }
+
+      .ravaj-btn-violet {
+        border-color: #ddd0ff;
+        color: #6d28d9;
+        background: rgba(255, 255, 255, 0.94);
+        box-shadow: 0 12px 26px rgba(109, 40, 217, 0.08);
+      }
+
+      .ravaj-btn-violet::before {
+        inset: 0;
+        z-index: -1;
+        border-radius: inherit;
+        background: linear-gradient(135deg, #6d28d9, #8b5cf6);
+        transform: scaleX(0);
+        transform-origin: right;
+        transition: transform 360ms cubic-bezier(0.2, 0.85, 0.25, 1);
+      }
+
+      .ravaj-btn-violet:hover {
+        color: #ffffff;
+        border-color: transparent;
+        box-shadow: 0 24px 62px rgba(109, 40, 217, 0.28);
+        transform: translateY(-2px);
+      }
+
+      .ravaj-btn-violet:hover::before {
+        transform: scaleX(1);
+      }
+
+      .ravaj-btn-violet .ravaj-btn-icon {
+        color: currentColor;
+        background: #f2ecff;
+      }
+
+      .ravaj-btn-violet:hover .ravaj-btn-icon {
+        transform: translateX(-3px) rotate(-5deg) scale(1.06);
+        background: rgba(255, 255, 255, 0.18);
+      }
+
+      .ravaj-btn-orange {
+        border-color: #fed7aa;
+        color: #ea580c;
+        background: rgba(255, 255, 255, 0.94);
+        box-shadow: 0 12px 26px rgba(249, 115, 22, 0.08);
+      }
+
+      .ravaj-btn-orange::before {
+        inset: 0;
+        z-index: -1;
+        border-radius: inherit;
+        background: linear-gradient(135deg, #fff7ed, #ffffff 48%, #ffedd5);
+        opacity: 0;
+        transition: opacity 260ms ease;
+      }
+
+      .ravaj-btn-orange::after {
+        inset: -2px;
+        z-index: -2;
+        border-radius: inherit;
+        background: linear-gradient(135deg, rgba(249, 115, 22, 0.48), rgba(251, 146, 60, 0.16), rgba(109, 40, 217, 0.20));
+        opacity: 0;
+        filter: blur(12px);
+        transition: opacity 280ms ease;
+      }
+
+      .ravaj-btn-orange:hover {
+        border-color: #fb923c;
+        color: #c2410c;
+        box-shadow: 0 24px 62px rgba(249, 115, 22, 0.22);
+        transform: translateY(-2px);
+      }
+
+      .ravaj-btn-orange:hover::before,
+      .ravaj-btn-orange:hover::after {
+        opacity: 1;
+      }
+
+      .ravaj-btn-orange .ravaj-btn-icon {
+        color: currentColor;
+        background: #fff3e3;
+      }
+
+      .ravaj-btn-orange:hover .ravaj-btn-icon {
+        transform: rotate(5deg) scale(1.06);
+        background: #ffedd5;
+      }
+
+      .ravaj-btn-ghost {
+        border-color: rgba(226, 232, 240, 0.95);
+        color: #334155;
+        background: rgba(255, 255, 255, 0.9);
+        box-shadow: 0 10px 24px rgba(15, 23, 42, 0.045);
+      }
+
+      .ravaj-btn-ghost::before {
+        inset: 0;
+        z-index: -1;
+        border-radius: inherit;
+        background: linear-gradient(135deg, rgba(109, 40, 217, 0.10), rgba(255, 255, 255, 0.88));
+        opacity: 0;
+        transition: opacity 240ms ease;
+      }
+
+      .ravaj-btn-ghost:hover {
+        color: #6d28d9;
+        border-color: #d7c7ff;
+        background: #ffffff;
+        box-shadow: 0 20px 48px rgba(76, 29, 149, 0.16);
+        transform: translateY(-1px);
+      }
+
+      .ravaj-btn-ghost:hover::before {
+        opacity: 1;
+      }
+
+      .ravaj-btn-ghost .ravaj-btn-icon {
+        color: currentColor;
+        background: #f4f1fb;
+      }
+
+      .ravaj-btn-ghost:hover .ravaj-btn-icon {
+        transform: translateX(-2px) rotate(-4deg) scale(1.05);
+        background: #efe7ff;
+      }
+
+      .ravaj-btn.is-active {
+        box-shadow: 0 0 0 4px rgba(139, 92, 246, 0.12), 0 18px 42px rgba(109, 40, 217, 0.18);
+      }
+
+      .ravaj-btn:active {
+        transform: translateY(0) scale(0.988);
+      }
+
+      .comment-action:hover svg {
+        transform: translateY(-1px) scale(1.08);
+      }
+
+      @media (prefers-reduced-motion: no-preference) {
+        .soft-float {
+          animation: softFloat 5.5s ease-in-out infinite;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .need-card-animate,
+        .soft-float,
+        .support-button-active,
+        .pulse-ring {
+          animation: none !important;
+        }
+
+        .ravaj-btn,
+        .ravaj-btn::before,
+        .ravaj-btn::after,
+        .ravaj-btn-icon,
+        .ravaj-btn-icon svg,
+        .comment-action svg,
+        .stat-card,
+        .stat-card::before,
+        .stat-card::after,
+        .stat-icon {
+          transition: none !important;
+        }
+      }
+    `}</style>
+  );
+}
+
+function SectionCard({
+  title,
+  icon,
+  headerAction,
+  children,
+  className,
+  delay = 0,
+  hover = true,
+}: {
+  title?: string;
+  icon?: IconName;
+  headerAction?: ReactNode;
+  children: ReactNode;
+  className?: string;
+  delay?: number;
+  hover?: boolean;
+}) {
+  return (
+    <section
+      style={{ animationDelay: `${delay}ms` }}
+      className={cn(
+        "need-card-animate relative h-fit self-start overflow-hidden rounded-[1.2rem] border border-slate-200/75 bg-white/[0.92] p-3.5 shadow-[0_14px_42px_rgba(15,23,42,0.05)] backdrop-blur transition-colors duration-300 ease-out sm:rounded-[1.7rem] sm:p-5",
+        hover && "focus-within:border-violet-200",
+        className,
+      )}
+    >
+      <div className="pointer-events-none absolute inset-x-6 top-0 h-px bg-gradient-to-l from-transparent via-violet-300/70 to-transparent opacity-70" />
+      {title ? (
+        <div className="mb-4 flex items-center justify-between gap-3 sm:mb-5">
+          <h2 className="safe-line min-w-0 flex-1 text-base font-black tracking-[-0.02em] text-[#18133D] sm:text-lg">
+            {title}
+          </h2>
+          {headerAction ? (
+            headerAction
+          ) : icon ? (
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-2xl bg-violet-50 text-violet-700 ring-1 ring-violet-100 transition duration-300 sm:h-10 sm:w-10">
+              <Icon name={icon} />
+            </span>
+          ) : null}
+        </div>
+      ) : null}
+      {children}
+    </section>
+  );
+}
+
+function AnimatedButton({
+  children,
+  icon,
+  variant = "primary",
+  active = false,
+  onClick,
+  className,
+}: {
+  children: ReactNode;
+  icon?: IconName;
+  variant?: ButtonVariant;
+  active?: boolean;
+  onClick?: () => void;
+  className?: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        "ravaj-btn group relative inline-flex min-h-11 min-w-0 items-center justify-center gap-2 overflow-hidden rounded-2xl border px-3 py-2.5 text-xs font-black leading-[1.9] transition-[background-color,border-color,box-shadow,color,filter,transform] duration-300 ease-out active:shadow-none sm:min-h-[58px] sm:gap-2.5 sm:px-5 sm:py-3.5 sm:text-sm",
+        `ravaj-btn-${variant}`,
+        active && "is-active",
+        className,
+      )}
+    >
+      {icon ? (
+        <span
+          className={cn(
+            "ravaj-btn-icon relative z-10 grid h-7 w-7 shrink-0 place-items-center rounded-full ring-1 ring-current/10 transition-[background-color,color,box-shadow,transform] duration-300 ease-out sm:h-8 sm:w-8",
+            icon === "heart" && "ravaj-btn-heart",
+          )}
+        >
+          <Icon name={icon} className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />
+        </span>
+      ) : null}
+      <span className="safe-text relative z-10 block whitespace-nowrap py-[1px] leading-[1.9] sm:py-[2px] sm:leading-[2.1]">
+        {children}
+      </span>
+    </button>
+  );
+}
+
+function StatCard({ stat, index }: { stat: Stat; index: number }) {
+  const displayValue =
+    typeof stat.value === "number" ? formatNumber(stat.value) : stat.value;
+
+  return (
+    <article
+      style={{ animationDelay: `${index * 55}ms` }}
+      className={cn(
+        "group stat-card need-card-animate rounded-[1.1rem] border border-slate-200/80 bg-white/[0.94] p-3 shadow-[0_10px_26px_rgba(15,23,42,0.032)] sm:rounded-[1.35rem] sm:p-4",
+        `stat-card-${stat.tone}`,
+      )}
+    >
+      <div className="relative z-10 flex items-center justify-between gap-2 sm:gap-3">
+        <div className="min-w-0">
+          <p className="safe-line text-[11px] font-black text-slate-600 sm:text-xs">{stat.label}</p>
+          {stat.hint ? (
+            <p className="safe-line mt-0.5 hidden truncate text-[10px] font-bold text-slate-400 transition-colors duration-300 group-hover:text-slate-500 sm:block">
+              {stat.hint}
+            </p>
+          ) : null}
+          <div className="mt-1 flex items-end gap-1 sm:mt-2 sm:gap-1.5">
+            <span className="stat-value safe-number text-lg font-black tracking-[-0.04em] text-[#18133D] transition-colors duration-300 sm:text-2xl">
+              {displayValue}
+            </span>
+            {stat.suffix ? (
+              <span className="safe-line pb-1 text-[11px] font-bold text-slate-500">
+                {stat.suffix}
+              </span>
+            ) : null}
+          </div>
+        </div>
+        <span
+          className={cn(
+            "stat-icon grid h-10 w-10 shrink-0 place-items-center rounded-[0.9rem] ring-1 transition-[background-color,box-shadow,transform] duration-300 sm:h-12 sm:w-12 sm:rounded-[1rem]",
+            toneClasses(stat.tone),
+          )}
+        >
+          <Icon name={stat.icon} className="h-5 w-5 sm:h-6 sm:w-6" />
+        </span>
+      </div>
+    </article>
+  );
+}
+
+function MiniInfoCard({
+  title,
+  value,
+  icon,
+  tone,
+}: {
+  title: string;
+  value: string;
+  icon: IconName;
+  tone: Tone;
+}) {
+  return (
+    <div className="rounded-2xl border border-slate-200/80 bg-white p-4 transition-colors duration-300">
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <p className="safe-line text-xs font-extrabold text-slate-500">{title}</p>
+          <p className="safe-number mt-2 text-xl font-black text-[#18133D]">{value}</p>
+        </div>
+        <span
+          className={cn(
+            "grid h-11 w-11 place-items-center rounded-2xl ring-1 transition duration-300",
+            toneClasses(tone),
+          )}
+        >
+          <Icon name={icon} className="h-5 w-5" />
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function SmallInteractiveCard({
+  title,
+  subtitle,
+  icon,
+  tone = "violet",
+  href,
+}: {
+  title: string;
+  subtitle: string;
+  icon: IconName;
+  tone?: Tone;
+  href: string;
+}) {
+  return (
+    <Link
+      href={href}
+      className="group relative grid grid-cols-[44px_1fr_18px] items-center gap-3 overflow-hidden rounded-[1.15rem] border border-slate-200/75 bg-white p-3 transition-[background-color,border-color,box-shadow,color] duration-300 hover:border-violet-200 hover:bg-violet-50/[0.34] hover:shadow-[0_14px_34px_rgba(76,29,149,0.08)] sm:block sm:rounded-2xl sm:p-4"
+    >
+      <span
+        className={cn(
+          "grid h-11 w-11 shrink-0 place-items-center rounded-2xl ring-1 transition duration-300 group-hover:rotate-6 group-hover:scale-105 sm:h-12 sm:w-12",
+          toneClasses(tone),
+        )}
+      >
+        <Icon name={icon} className="h-5 w-5" />
+      </span>
+
+      <div className="min-w-0 sm:mt-4">
+        <h3 className="safe-line truncate text-sm font-black leading-6 text-[#18133D] transition-colors duration-300 group-hover:text-violet-700 sm:min-h-10 sm:whitespace-normal">
+          {title}
+        </h3>
+        <p className="safe-line mt-0.5 truncate text-[11px] font-extrabold text-slate-500 sm:mt-2 sm:text-xs sm:whitespace-normal">
+          {subtitle}
+        </p>
+      </div>
+
+      <ChevronLeft
+        className="h-4 w-4 text-slate-300 transition-transform duration-300 group-hover:-translate-x-1 group-hover:text-violet-700 sm:absolute sm:left-4 sm:top-4"
+        strokeWidth={2.2}
+      />
+    </Link>
+  );
+}
+
+function RelatedProductsSection({
+  className,
+  delay = 320,
+}: {
+  className?: string;
+  delay?: number;
+}) {
+  return (
+    <SectionCard title="محصولات مرتبط" icon="package" delay={delay} className={className}>
+      <div className="grid gap-2 sm:gap-3 sm:grid-cols-3">
+        {relatedProducts.map((product) => (
+          <SmallInteractiveCard
+            key={product.title}
+            title={product.title}
+            subtitle={`${formatToman(product.price)} · امتیاز ${toPersianDigits(product.score)} · رشد +${toPersianDigits(product.growth)}٪`}
+            icon={product.icon}
+            tone="violet"
+            href={product.href}
+          />
+        ))}
+      </div>
+    </SectionCard>
+  );
+}
+
+function SimilarNeedsSection({
+  className,
+  delay = 360,
+}: {
+  className?: string;
+  delay?: number;
+}) {
+  return (
+    <SectionCard title="نیازهای مشابه" icon="sparkles" delay={delay} className={className}>
+      <div className="grid gap-2 sm:gap-3 sm:grid-cols-3">
+        {similarNeeds.map((item) => (
+          <SmallInteractiveCard
+            key={item.title}
+            title={item.title}
+            subtitle={`حمایت: ${formatNumber(item.support)} نفر`}
+            icon={item.icon}
+            tone="slate"
+            href={item.href}
+          />
+        ))}
+      </div>
+    </SectionCard>
+  );
+}
+
+function DiscussionCommentCard({
+  comment,
+  repliesOpen,
+  replyOpen,
+  replyText,
+  compact = false,
+  onReplyTextChange,
+  onSubmitReply,
+  onCancelReply,
+  onToggleLike,
+  onToggleReplying,
+  onToggleReplies,
+}: {
+  comment: Comment;
+  repliesOpen: boolean;
+  replyOpen: boolean;
+  replyText: string;
+  compact?: boolean;
+  onReplyTextChange: (value: string) => void;
+  onSubmitReply: (commentId: number) => void;
+  onCancelReply: () => void;
+  onToggleLike: (commentId: number, replyId?: number) => void;
+  onToggleReplying: (commentId: number) => void;
+  onToggleReplies: (commentId: number) => void;
+}) {
+  return (
+    <article className={cn("group/comment rounded-[20px] border border-slate-200/70 bg-white p-3 transition-colors duration-300 hover:border-violet-200 hover:bg-violet-50/[0.22] sm:rounded-[24px] sm:p-4", compact && "p-3")}>
+      <div className="flex items-start gap-3">
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-violet-600 to-purple-700 text-sm font-black text-white shadow-lg shadow-violet-200 sm:h-10 sm:w-10">
+          {comment.avatar}
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="safe-line text-sm font-black text-[#18133D] transition-colors duration-300 group-hover/comment:text-violet-700">{comment.name}</h3>
+            <span className={cn("rounded-full px-2.5 py-1 text-[10px] font-black ring-1", tagClasses(comment.badge))}>{comment.badge}</span>
+            <span className="text-[11px] font-bold text-slate-400">{comment.time}</span>
+          </div>
+          <p className="safe-line mt-1.5 text-xs font-bold leading-6 text-slate-600 transition-colors duration-300 group-hover/comment:text-[#322064] sm:mt-2 sm:text-sm sm:leading-7">{comment.text}</p>
+          <div className="mt-2.5 flex flex-wrap items-center gap-3 text-xs font-black text-slate-400 sm:mt-3">
+            <button type="button" onClick={() => onToggleLike(comment.id)} className={cn("comment-action inline-flex items-center gap-1.5 transition-colors duration-300 hover:text-violet-700", comment.liked && "text-rose-500 hover:text-rose-600")}>
+              <Heart className={cn("h-4 w-4 transition-transform duration-300 hover:scale-110", comment.liked && "fill-current")} strokeWidth={1.9} />
+              {formatNumber(comment.likes)}
+            </button>
+            <button type="button" onClick={() => onToggleReplying(comment.id)} className="comment-action inline-flex items-center gap-1.5 transition-colors duration-300 hover:text-violet-700">
+              <MessageCircle className="h-4 w-4" strokeWidth={1.9} />
+              پاسخ
+            </button>
+            {comment.replies.length > 0 && (
+              <button type="button" onClick={() => onToggleReplies(comment.id)} className="comment-action inline-flex items-center gap-1.5 transition-colors duration-300 hover:text-violet-700">
+                {repliesOpen ? "بستن پاسخ‌ها" : `مشاهده ${toPersianDigits(comment.replies.length)} پاسخ`}
+              </button>
+            )}
+          </div>
+          {replyOpen && (
+            <div className="mt-3 rounded-2xl border border-violet-100 bg-violet-50/[0.36] p-3">
+              <textarea value={replyText} onChange={(event) => onReplyTextChange(event.target.value)} placeholder={`پاسخ به ${comment.name}...`} rows={2} className="w-full resize-none rounded-xl border border-violet-100 bg-white px-3 py-2 text-xs font-bold leading-6 text-slate-700 outline-none transition duration-300 placeholder:text-slate-400 focus:border-violet-300 focus:ring-4 focus:ring-violet-100/70" />
+              <div className="mt-2 flex justify-end gap-2">
+                <button type="button" onClick={onCancelReply} className="rounded-xl px-3 py-2 text-xs font-black text-slate-400 transition duration-300 hover:text-slate-600">لغو</button>
+                <button type="button" onClick={() => onSubmitReply(comment.id)} disabled={!replyText.trim()} className="rounded-xl bg-violet-600 px-3 py-2 text-xs font-black text-white transition duration-300 hover:bg-violet-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400">ارسال پاسخ</button>
+              </div>
+            </div>
+          )}
+          {repliesOpen && comment.replies.length > 0 && (
+            <div className="mt-3 space-y-2 border-r-2 border-violet-100 pr-3">
+              {comment.replies.map((reply) => (
+                <div key={reply.id} className="rounded-2xl bg-slate-50/80 p-3">
+                  <div className="flex items-center gap-2">
+                    <span className="grid h-7 w-7 place-items-center rounded-full bg-white text-xs font-black text-violet-700 ring-1 ring-violet-100">{reply.avatar}</span>
+                    <span className="text-xs font-black text-[#18133D]">{reply.name}</span>
+                    <span className="text-[10px] font-bold text-slate-400">{reply.time}</span>
+                  </div>
+                  <p className="safe-line mt-2 text-xs font-bold leading-6 text-slate-600">{reply.text}</p>
+                  <button type="button" onClick={() => onToggleLike(comment.id, reply.id)} className={cn("mt-2 inline-flex items-center gap-1.5 text-[11px] font-black text-slate-400 transition-colors duration-300 hover:text-violet-700", reply.liked && "text-rose-500 hover:text-rose-600")}>
+                    <Heart className={cn("h-3.5 w-3.5", reply.liked && "fill-current")} strokeWidth={1.9} />
+                    {formatNumber(reply.likes)}
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </article>
+  );
+}
+
+export default function NeedDetailsPage() {
+  const params = useParams();
+  const rawSlug = params?.slug;
+  const slug = Array.isArray(rawSlug) ? rawSlug[0] : rawSlug;
+  const need = needsBySlug[slug ?? ""] ?? needsBySlug["building-charge-app"];
+
+  const [isSupported, setIsSupported] = useState(false);
+  const [isTester, setIsTester] = useState(false);
+  const [isPayer, setIsPayer] = useState(false);
+  const [isFollowing, setIsFollowing] = useState(false);
+  const [isSaved, setIsSaved] = useState(false);
+  const [isCopied, setIsCopied] = useState(false);
+  const [discussionItems, setDiscussionItems] = useState<Comment[]>(comments);
+  const [isComposerOpen, setIsComposerOpen] = useState(false);
+  const [isDiscussionDrawerOpen, setIsDiscussionDrawerOpen] = useState(false);
+  const [newCommentText, setNewCommentText] = useState("");
+  const [newCommentTag, setNewCommentTag] = useState<DiscussionTag>("تجربه مشابه");
+  const [replyingToId, setReplyingToId] = useState<number | null>(null);
+  const [replyText, setReplyText] = useState("");
+  const [openReplyIds, setOpenReplyIds] = useState<number[]>([]);
+  const [discussionQuery, setDiscussionQuery] = useState("");
+  const [discussionFilter, setDiscussionFilter] = useState<DiscussionTag | "همه">("همه");
+  const [discussionSort, setDiscussionSort] = useState<DiscussionSort>("newest");
+  const [isFilterMenuOpen, setIsFilterMenuOpen] = useState(false);
+  const [isSortMenuOpen, setIsSortMenuOpen] = useState(false);
+  const [visibleDiscussionCount, setVisibleDiscussionCount] = useState(2);
+  const [selectedDiscussionId, setSelectedDiscussionId] = useState<number | null>(null);
+  const [isDesktopDiscussionPreview, setIsDesktopDiscussionPreview] = useState(false);
+
+  const discussionSectionRef = useRef<HTMLElement | null>(null);
+  const discussionHeaderRef = useRef<HTMLDivElement | null>(null);
+  const discussionComposerRef = useRef<HTMLDivElement | null>(null);
+  const discussionFooterRef = useRef<HTMLButtonElement | null>(null);
+  const discussionMeasureRef = useRef<HTMLDivElement | null>(null);
+
+  const paidUsers = need.payers + (isPayer ? 1 : 0);
+  const collectedAmount = paidUsers * need.medianPrice;
+
+  const dynamicStats = useMemo<Stat[]>(
+    () => [
+      {
+        label: "حمایت ثبت‌شده",
+        value: need.supportCount + (isSupported ? 1 : 0),
+        hint: "کاربر علاقه‌مند",
+        icon: "users",
+        tone: "violet",
+      },
+      {
+        label: "داوطلب تست",
+        value: need.testers + (isTester ? 1 : 0),
+        hint: "آماده تجربه نسخه اولیه",
+        icon: "flask",
+        tone: "emerald",
+      },
+      {
+        label: "پرداخت‌کننده",
+        value: paidUsers,
+        hint: "افرادی که پول پرداخت کرده‌اند",
+        icon: "card",
+        tone: "orange",
+      },
+      {
+        label: "مبلغ جمع‌آوری‌شده",
+        value: collectedAmount,
+        suffix: "تومان",
+        hint: "مجموع پرداخت‌های دریافت‌شده",
+        icon: "bar",
+        tone: "amber",
+      },
+      {
+        label: "رشد این هفته",
+        value: `+${toPersianDigits(need.weeklyGrowth)}٪`,
+        hint: "افزایش تعامل کاربران",
+        icon: "trend",
+        tone: "green",
+      },
+      {
+        label: "دنبال‌کننده",
+        value: need.followers + (isFollowing ? 1 : 0),
+        hint: "منتظر به‌روزرسانی‌ها",
+        icon: "user",
+        tone: "violet",
+      },
+    ],
+    [collectedAmount, isFollowing, isSupported, isTester, need, paidUsers],
+  );
+
+  const supportCount = formatNumber(need.supportCount + (isSupported ? 1 : 0));
+  const payerCount = formatNumber(paidUsers);
+  const discussionCount = discussionItems.length;
+  const replyCount = getTotalReplies(discussionItems);
+
+  const filteredDiscussionItems = useMemo(() => {
+    const normalizedQuery = discussionQuery.trim().toLowerCase();
+    const filtered = discussionItems.filter((item) => {
+      const matchesFilter = discussionFilter === "همه" || item.badge === discussionFilter;
+      const searchableText = `${item.name} ${item.badge} ${item.text} ${item.replies.map((reply) => `${reply.name} ${reply.text}`).join(" ")}`.toLowerCase();
+      return matchesFilter && (!normalizedQuery || searchableText.includes(normalizedQuery));
+    });
+
+    return [...filtered].sort((first, second) => {
+      if (discussionSort === "popular") return second.likes - first.likes;
+      if (discussionSort === "answered") return second.replies.length - first.replies.length;
+      return second.id - first.id;
+    });
+  }, [discussionFilter, discussionItems, discussionQuery, discussionSort]);
+
+  const drawerDiscussionItems = useMemo(() => {
+    if (!selectedDiscussionId) return filteredDiscussionItems;
+
+    const selectedItem = discussionItems.find((item) => item.id === selectedDiscussionId);
+    const remainingItems = filteredDiscussionItems.filter((item) => item.id !== selectedDiscussionId);
+
+    return selectedItem ? [selectedItem, ...remainingItems] : filteredDiscussionItems;
+  }, [discussionItems, filteredDiscussionItems, selectedDiscussionId]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+
+    const mediaQuery = window.matchMedia("(min-width: 1024px)");
+    const updateDesktopPreviewState = () => {
+      setIsDesktopDiscussionPreview(mediaQuery.matches);
+    };
+
+    updateDesktopPreviewState();
+    mediaQuery.addEventListener("change", updateDesktopPreviewState);
+
+    return () => {
+      mediaQuery.removeEventListener("change", updateDesktopPreviewState);
+    };
+  }, []);
+
+  useEffect(() => {
+    const section = discussionSectionRef.current;
+    const header = discussionHeaderRef.current;
+    const footer = discussionFooterRef.current;
+    const measureRoot = discussionMeasureRef.current;
+
+    if (!section || !header || !footer || !measureRoot) return;
+
+    const measureVisibleComments = () => {
+      if (!isDesktopDiscussionPreview) {
+        setVisibleDiscussionCount(Math.min(2, discussionItems.length));
+        return;
+      }
+
+      const composerHeight = isComposerOpen && discussionComposerRef.current
+        ? discussionComposerRef.current.offsetHeight + 16
+        : 0;
+
+      const computedStyle = window.getComputedStyle(section);
+      const paddingY =
+        Number.parseFloat(computedStyle.paddingTop) +
+        Number.parseFloat(computedStyle.paddingBottom);
+      const maxHeight = Number.parseFloat(computedStyle.maxHeight);
+
+      if (!Number.isFinite(maxHeight) || maxHeight <= 0) {
+        setVisibleDiscussionCount(Math.min(2, discussionItems.length));
+        return;
+      }
+
+      const verticalGaps = 28;
+      const reservedHeight =
+        paddingY + header.offsetHeight + composerHeight + footer.offsetHeight + verticalGaps;
+      const availableHeight = Math.max(0, maxHeight - reservedHeight);
+      const cardsWrapper =
+        measureRoot.firstElementChild instanceof HTMLElement
+          ? measureRoot.firstElementChild
+          : measureRoot;
+      const cards = Array.from(cardsWrapper.children) as HTMLElement[];
+
+      let usedHeight = 0;
+      let nextVisibleCount = 0;
+
+      for (const card of cards) {
+        const cardHeight = card.offsetHeight;
+        const gap = nextVisibleCount > 0 ? 10 : 0;
+
+        if (usedHeight + gap + cardHeight > availableHeight) break;
+
+        usedHeight += gap + cardHeight;
+        nextVisibleCount += 1;
+      }
+
+      const minimumDesktopCount = Math.min(2, discussionItems.length);
+      const boundedVisibleCount = Math.min(
+        discussionItems.length,
+        Math.max(minimumDesktopCount, nextVisibleCount),
+      );
+
+      setVisibleDiscussionCount(boundedVisibleCount);
+    };
+
+    measureVisibleComments();
+
+    const resizeObserver = new ResizeObserver(measureVisibleComments);
+    resizeObserver.observe(section);
+    resizeObserver.observe(header);
+    resizeObserver.observe(footer);
+    resizeObserver.observe(measureRoot);
+
+    if (discussionComposerRef.current) {
+      resizeObserver.observe(discussionComposerRef.current);
+    }
+
+    window.addEventListener("resize", measureVisibleComments);
+
+    return () => {
+      resizeObserver.disconnect();
+      window.removeEventListener("resize", measureVisibleComments);
+    };
+  }, [discussionItems, isComposerOpen, isDesktopDiscussionPreview]);
+
+  const previewDiscussionItems = discussionItems.slice(0, visibleDiscussionCount);
+
+  const addDiscussion = () => {
+    const text = newCommentText.trim();
+    if (!text) return;
+    setDiscussionItems((current) => [
+      {
+        id: Date.now(),
+        name: "کاربر رواج",
+        badge: newCommentTag,
+        time: "همین حالا",
+        avatar: "ر",
+        text,
+        likes: 0,
+        liked: false,
+        replies: [],
+      },
+      ...current,
+    ]);
+    setNewCommentText("");
+    setNewCommentTag("تجربه مشابه");
+    setIsComposerOpen(false);
+  };
+
+  const toggleDiscussionLike = (commentId: number, replyId?: number) => {
+    setDiscussionItems((current) =>
+      current.map((comment) => {
+        if (comment.id !== commentId) return comment;
+        if (replyId) {
+          return {
+            ...comment,
+            replies: comment.replies.map((reply) =>
+              reply.id === replyId
+                ? { ...reply, liked: !reply.liked, likes: reply.liked ? Math.max(0, reply.likes - 1) : reply.likes + 1 }
+                : reply,
+            ),
+          };
+        }
+        return { ...comment, liked: !comment.liked, likes: comment.liked ? Math.max(0, comment.likes - 1) : comment.likes + 1 };
+      }),
+    );
+  };
+
+  const toggleReplies = (commentId: number) => {
+    setOpenReplyIds((current) =>
+      current.includes(commentId) ? current.filter((item) => item !== commentId) : [...current, commentId],
+    );
+  };
+
+  const submitReply = (commentId: number) => {
+    const text = replyText.trim();
+    if (!text) return;
+    const nextReply: DiscussionReply = {
+      id: Date.now(),
+      name: "کاربر رواج",
+      avatar: "ر",
+      time: "همین حالا",
+      text,
+      likes: 0,
+      liked: false,
+    };
+    setDiscussionItems((current) =>
+      current.map((comment) =>
+        comment.id === commentId ? { ...comment, replies: [...comment.replies, nextReply] } : comment,
+      ),
+    );
+    setReplyText("");
+    setReplyingToId(null);
+    setOpenReplyIds((current) => (current.includes(commentId) ? current : [...current, commentId]));
+  };
+
+  const closeReplyForm = () => {
+    setReplyingToId(null);
+    setReplyText("");
+  };
+
+  async function handleShare() {
+    const shareUrl = typeof window !== "undefined" ? window.location.href : "";
+
+    try {
+      if (navigator.share) {
+        await navigator.share({
+          title: need.title,
+          text: need.description,
+          url: shareUrl,
+        });
+        return;
+      }
+
+      if (navigator.clipboard && shareUrl) {
+        await navigator.clipboard.writeText(shareUrl);
+        setIsCopied(true);
+        window.setTimeout(() => setIsCopied(false), 1800);
+      }
+    } catch {
+      setIsCopied(false);
+    }
+  }
+
+  return (
+    <main dir="rtl" className="persian-ui min-h-screen bg-[#f9f7fe] text-[#151126]">
+      <GlobalAnimations />
+
+      <div className="mx-auto w-full max-w-[1560px] px-3 pb-6 pt-14 sm:px-5 sm:pb-8 sm:pt-16 lg:px-8 lg:pb-10 lg:pt-20 xl:pt-24">
+        <section className="need-card-animate relative overflow-hidden rounded-[1.6rem] border border-violet-100/80 bg-white/[0.95] p-4 shadow-[0_18px_60px_rgba(76,29,149,0.055)] backdrop-blur sm:rounded-[2rem] sm:p-6 lg:p-7">
+          <div className="pointer-events-none absolute -right-20 -top-24 h-72 w-72 rounded-full bg-violet-200/35 blur-3xl" />
+          <div className="pointer-events-none absolute -bottom-28 left-10 h-72 w-72 rounded-full bg-orange-100/80 blur-3xl" />
+          <div className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-l from-transparent via-violet-300/70 to-transparent" />
+
+          <div className="relative">
+            <div className="space-y-5">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <span className="safe-line inline-flex items-center gap-2 rounded-full bg-violet-700 px-4 py-2 text-xs font-black text-white shadow-[0_12px_26px_rgba(109,40,217,.22)]">
+                  <Icon name="package" className="h-4 w-4" />
+                  {need.category}
+                </span>
+                <span className="safe-line inline-flex items-center gap-2 rounded-full bg-orange-50 px-4 py-2 text-xs font-black text-orange-600 ring-1 ring-orange-100">
+                  <Icon name="flame" className="h-4 w-4" />
+                  {need.tag}
+                </span>
+                <span className="safe-line inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-xs font-black text-slate-500 ring-1 ring-slate-200">
+                  <Icon name="star" className="h-4 w-4 text-orange-400" />
+                  {need.rank}
+                </span>
+              </div>
+
+              <div>
+                <h1 className="safe-line max-w-4xl text-2xl font-black leading-[1.62] tracking-[-0.04em] text-[#18133D] sm:text-4xl lg:text-5xl">
+                  {need.title}
+                </h1>
+                <p className="safe-line mt-4 max-w-3xl text-sm font-bold leading-8 text-slate-600 sm:text-base">
+                  {need.description}
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3 text-xs font-black text-slate-500 sm:text-sm">
+                <span className="safe-line inline-flex items-center gap-2 rounded-2xl bg-slate-50 px-3.5 py-2 ring-1 ring-slate-100">
+                  <span className="grid h-8 w-8 place-items-center rounded-full bg-gradient-to-br from-slate-900 to-slate-600 text-white">
+                    {need.author.slice(0, 1)}
+                  </span>
+                  ثبت‌شده توسط: {need.author}
+                </span>
+                <span className="safe-line inline-flex items-center gap-2 rounded-2xl bg-emerald-50 px-3.5 py-2 text-emerald-600 ring-1 ring-emerald-100">
+                  <Icon name="check" className="h-4 w-4" />
+                  اعتبارسنجی اولیه انجام شده
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+                <AnimatedButton
+                  icon="heart"
+                  active={isSupported}
+                  onClick={() => setIsSupported((current) => !current)}
+                  className="w-full"
+                >
+                  {isSupported ? "حمایتت ثبت شد" : "من هم این را می‌خواهم"}
+                </AnimatedButton>
+                <AnimatedButton
+                  icon="flask"
+                  variant="orange"
+                  active={isTester}
+                  onClick={() => setIsTester((current) => !current)}
+                  className="w-full"
+                >
+                  {isTester ? "برای تست ثبت شدی" : "حاضرم تست کنم"}
+                </AnimatedButton>
+                <AnimatedButton
+                  icon="wallet"
+                  variant="violet"
+                  active={isPayer}
+                  onClick={() => setIsPayer((current) => !current)}
+                  className="w-full"
+                >
+                  {isPayer ? "پرداخت ثبت شد" : "حاضرم هزینه بدهم"}
+                </AnimatedButton>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section className="mt-3 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:justify-center sm:gap-3">
+          <AnimatedButton
+            icon="share"
+            variant="ghost"
+            onClick={handleShare}
+            className="w-full sm:min-w-[145px] sm:w-auto"
+          >
+            {isCopied ? "لینک کپی شد" : "اشتراک‌گذاری"}
+          </AnimatedButton>
+          <AnimatedButton
+            icon="bell"
+            variant="ghost"
+            active={isFollowing}
+            onClick={() => setIsFollowing((current) => !current)}
+            className="w-full sm:min-w-[145px] sm:w-auto"
+          >
+            {isFollowing ? "دنبال می‌کنید" : "دنبال کردن"}
+          </AnimatedButton>
+          <AnimatedButton
+            icon="bookmark"
+            variant="ghost"
+            active={isSaved}
+            onClick={() => setIsSaved((current) => !current)}
+            className="col-span-2 w-full sm:col-span-1 sm:min-w-[145px] sm:w-auto"
+          >
+            {isSaved ? "ذخیره شد" : "ذخیره"}
+          </AnimatedButton>
+        </section>
+
+        <section className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-2 sm:gap-3 lg:grid-cols-3 xl:grid-cols-6">
+          {dynamicStats.map((stat, index) => (
+            <StatCard key={stat.label} stat={stat} index={index} />
+          ))}
+        </section>
+
+        <section className="mt-3 grid grid-cols-1 gap-3 lg:mt-4 lg:grid-cols-2 lg:items-start lg:gap-4">
+          <div className="space-y-3 sm:space-y-4">
+  <SectionCard
+              title="راه‌حل‌های فعلی کاربران"
+              delay={80}
+              headerAction={
+                <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-violet-200 bg-violet-50 px-3 py-1.5 text-[11px] font-black leading-6 text-violet-700 shadow-[0_10px_28px_rgba(109,40,217,0.08)] sm:gap-2 sm:px-4 sm:py-2 sm:text-sm">
+                  <Icon name="zap" className="h-4 w-4" />
+                  راه‌حل فعلی کامل نیست
+                </span>
+              }
+            >
+              <p className="safe-line mb-3 max-w-xl text-sm font-bold leading-7 text-slate-500 sm:mb-5">
+                کاربران فعلاً این نیاز را با ابزارهای پراکنده حل می‌کنند، اما هر روش یک ضعف جدی دارد.
+              </p>
+
+              <div className="overflow-hidden rounded-[28px] border border-slate-200/80 bg-white shadow-[0_18px_55px_rgba(15,23,42,0.04)]">
+                {pains.map((pain, index) => (
+                  <div
+                    key={pain.title}
+                    className="group grid gap-3 border-b border-slate-100 p-3 transition-colors duration-300 last:border-b-0 hover:bg-violet-50/[0.38] sm:grid-cols-[48px_1fr_auto] sm:items-center sm:gap-4 sm:p-4"
+                  >
+                    <span
+                      className={cn(
+                        "grid h-10 w-10 place-items-center rounded-2xl ring-1 transition duration-300 group-hover:scale-[1.04] sm:h-12 sm:w-12",
+                        toneClasses(pain.tone),
+                      )}
+                    >
+                      <Icon name={pain.icon} className="h-5 w-5 sm:h-5.5 sm:w-5.5" />
+                    </span>
+
+                    <div className="min-w-0">
+                      <div className="mb-1 flex flex-wrap items-center gap-2">
+                        <span className="text-[11px] font-black text-slate-400">
+                          روش {toPersianDigits(index + 1)}
+                        </span>
+                        <h3 className="safe-line text-base font-black text-[#18133D]">
+                          {pain.title}
+                        </h3>
+                      </div>
+                      <p className="safe-line text-sm font-bold leading-7 text-slate-500">
+                        {pain.problem}
+                      </p>
+                    </div>
+
+                    <span className="inline-flex w-fit items-center justify-center rounded-full border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-black text-slate-500 transition-colors duration-300 group-hover:border-violet-200 group-hover:bg-white group-hover:text-violet-700">
+                      {pain.badge}
+                    </span>
+                  </div>
+                ))}
+              </div>
+
+              <div className="mt-3 rounded-[20px] border border-violet-100 bg-gradient-to-l from-violet-50/80 to-white px-3 py-2.5 text-sm font-bold leading-7 text-slate-600 sm:mt-4 sm:rounded-[24px] sm:px-4 sm:py-3">
+                <span className="ml-2 text-violet-700 font-black">نتیجه:</span>
+                کاربران راه‌حل دارند، اما راه‌حل فعلی پراکنده، زمان‌بر و غیرشفاف است.
+              </div>
+            </SectionCard>
+
+  <SectionCard title="چرا این نیاز مهم است؟" icon="star" delay={160}>
+              <ul className="space-y-3">
+                {reasons.map((reason) => (
+                  <li
+                    key={reason}
+                    className="flex gap-3 text-sm font-bold leading-7 text-slate-600"
+                  >
+                    <span className="mt-1 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-orange-100 text-orange-500 ring-1 ring-orange-200">
+                      <Check className="h-3.5 w-3.5" strokeWidth={2.2} />
+                    </span>
+                    {reason}
+                  </li>
+                ))}
+              </ul>
+            </SectionCard>
+
+  <section
+              ref={discussionSectionRef}
+              className="animate-in relative flex max-h-none flex-col overflow-hidden rounded-[24px] border border-slate-200/80 bg-white/[0.94] p-3.5 shadow-[0_18px_54px_rgba(15,23,42,0.055)] sm:rounded-[28px] sm:p-4 lg:max-h-[640px]"
+              style={{ animationDelay: "240ms" }}
+            >
+              <div ref={discussionHeaderRef} className="flex shrink-0 flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <span className="grid h-10 w-10 place-items-center rounded-2xl bg-violet-50 text-violet-700 ring-1 ring-violet-100">
+                    <MessageCircle className="h-5 w-5" strokeWidth={2} />
+                  </span>
+                  <div>
+                    <h2 className="safe-line text-lg font-black text-[#18133D]">گفت‌وگو درباره این نیاز</h2>
+                    <p className="safe-line mt-1 text-xs font-extrabold text-slate-400">
+                      {toPersianDigits(discussionCount)} نظر · {toPersianDigits(replyCount)} پاسخ
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsComposerOpen((current) => !current)}
+                  className="inline-flex min-h-10 items-center justify-center rounded-2xl bg-violet-600 px-3.5 py-2 text-xs font-black leading-6 text-white shadow-[0_12px_24px_rgba(109,40,217,0.16)] transition-[background-color,box-shadow] duration-300 hover:bg-violet-700 hover:shadow-[0_16px_30px_rgba(109,40,217,0.20)]"
+                >
+                  ثبت گفت‌وگو
+                </button>
+              </div>
+
+              {isComposerOpen && (
+                <div ref={discussionComposerRef} className="mt-4 rounded-[24px] border border-violet-200/80 bg-violet-50/[0.45] p-3">
+                  <textarea
+                    value={newCommentText}
+                    onChange={(event) => setNewCommentText(event.target.value)}
+                    placeholder="نظر، تجربه یا سوالت درباره این نیاز را بنویس..."
+                    rows={3}
+                    className="min-h-24 w-full resize-none rounded-2xl border border-violet-100 bg-white px-4 py-3 text-sm font-bold leading-7 text-slate-700 outline-none transition duration-300 placeholder:text-slate-400 focus:border-violet-300 focus:ring-4 focus:ring-violet-100/70"
+                  />
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex flex-wrap gap-2">
+                      {discussionTags.map((tag) => (
+                        <button
+                          key={tag}
+                          type="button"
+                          onClick={() => setNewCommentTag(tag)}
+                          className={cn(
+                            "rounded-full px-3 py-1.5 text-xs font-black ring-1 transition duration-300",
+                            newCommentTag === tag
+                              ? "bg-violet-600 text-white ring-violet-600"
+                              : "bg-white text-slate-500 ring-slate-200 hover:text-violet-700 hover:ring-violet-200",
+                          )}
+                        >
+                          {tag}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsComposerOpen(false);
+                          setNewCommentText("");
+                        }}
+                        className="rounded-2xl border border-slate-200 bg-white px-4 py-2 text-xs font-black text-slate-500 transition duration-300 hover:border-slate-300 hover:text-slate-700"
+                      >
+                        لغو
+                      </button>
+                      <button
+                        type="button"
+                        onClick={addDiscussion}
+                        disabled={!newCommentText.trim()}
+                        className="rounded-2xl bg-violet-600 px-4 py-2 text-xs font-black text-white transition duration-300 hover:bg-violet-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400"
+                      >
+                        ارسال گفت‌وگو
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              <div className="mt-3 min-h-0 flex-1 overflow-hidden">
+                <div className="space-y-2.5 rounded-[22px]">
+                  {previewDiscussionItems.map((comment) => (
+                    <DiscussionCommentCard
+                      key={comment.id}
+                      comment={comment}
+                      compact
+                      repliesOpen={isDesktopDiscussionPreview ? false : openReplyIds.includes(comment.id)}
+                      replyOpen={isDesktopDiscussionPreview ? false : replyingToId === comment.id}
+                      replyText={isDesktopDiscussionPreview ? "" : replyText}
+                      onReplyTextChange={setReplyText}
+                      onSubmitReply={submitReply}
+                      onCancelReply={closeReplyForm}
+                      onToggleLike={toggleDiscussionLike}
+                      onToggleReplying={(commentId) => {
+                        if (!isDesktopDiscussionPreview) {
+                          setReplyingToId(replyingToId === commentId ? null : commentId);
+                          return;
+                        }
+
+                        setSelectedDiscussionId(commentId);
+                        setIsDiscussionDrawerOpen(true);
+                        setReplyingToId(commentId);
+                        setOpenReplyIds((current) =>
+                          current.includes(commentId) ? current : [...current, commentId],
+                        );
+                      }}
+                      onToggleReplies={(commentId) => {
+                        if (!isDesktopDiscussionPreview) {
+                          toggleReplies(commentId);
+                          return;
+                        }
+
+                        setSelectedDiscussionId(commentId);
+                        setIsDiscussionDrawerOpen(true);
+                        setReplyingToId(null);
+                        setOpenReplyIds((current) =>
+                          current.includes(commentId) ? current : [...current, commentId],
+                        );
+                      }}
+                    />
+                  ))}
+                </div>
+              </div>
+
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-4 top-4 -z-10 invisible"
+              >
+                <div ref={discussionMeasureRef} className="space-y-2.5 rounded-[22px]">
+                  {discussionItems.map((comment) => (
+                    <DiscussionCommentCard
+                      key={`measure-${comment.id}`}
+                      comment={comment}
+                      compact
+                      repliesOpen={false}
+                      replyOpen={false}
+                      replyText=""
+                      onReplyTextChange={() => undefined}
+                      onSubmitReply={() => undefined}
+                      onCancelReply={() => undefined}
+                      onToggleLike={() => undefined}
+                      onToggleReplying={() => undefined}
+                      onToggleReplies={() => undefined}
+                    />
+                  ))}
+                </div>
+              </div>
+
+              <button
+                ref={discussionFooterRef}
+                type="button"
+                onClick={() => {
+                  setSelectedDiscussionId(null);
+                  setReplyingToId(null);
+                  setIsDiscussionDrawerOpen(true);
+                }}
+                className="group mt-4 inline-flex w-full shrink-0 items-center justify-center gap-2 rounded-2xl border border-violet-200 bg-violet-50 px-4 py-3 text-sm font-black text-violet-700 transition-[background-color,border-color,box-shadow,color] duration-300 hover:border-violet-300 hover:bg-violet-100 hover:shadow-[0_12px_28px_rgba(109,40,217,0.12)]"
+              >
+                مشاهده همه {toPersianDigits(discussionCount)} گفت‌وگو
+                <ChevronLeft className="h-4 w-4 transition-transform duration-300 group-hover:-translate-x-1" strokeWidth={2} />
+              </button>
+            </section>
+
+            <RelatedProductsSection className="hidden lg:block" delay={320} />
+
+          </div>
+
+          <div className="space-y-3 sm:space-y-4">
+  <SectionCard title="شرح نیاز" icon="doc" delay={120}>
+              <p className="text-sm font-bold leading-7 text-slate-600 sm:leading-8">
+                مدیران ساختمان معمولاً برای محاسبه شارژ، پیگیری بدهی واحدها،
+                ارسال یادآوری و ارائه گزارش ماهانه از چند ابزار جدا استفاده
+                می‌کنند. نتیجه این روند، خطای انسانی، زمان زیاد و نارضایتی
+                ساکنان است.
+              </p>
+              <p className="mt-2 text-sm font-bold leading-7 text-slate-600 sm:mt-3 sm:leading-8">
+                این نیاز روی یک محصول ساده و موبایل‌محور تمرکز دارد که پرداخت،
+                گزارش، اعلان و شفافیت مالی ساختمان را در یک تجربه یکپارچه جمع
+                کند.
+              </p>
+            </SectionCard>
+
+  <SectionCard
+              title="تحلیل پرداخت‌های ثبت‌شده"
+              delay={200}
+              headerAction={
+                <span className="inline-flex h-9 shrink-0 items-center justify-center gap-1 rounded-full border border-violet-200 bg-violet-50 px-2.5 text-[11px] font-black leading-none text-violet-700 sm:h-auto sm:gap-2 sm:px-3 sm:py-2 sm:text-xs">
+                  <Icon name="users" className="h-4 w-4" />
+                  <span className="safe-number sm:hidden">{payerCount} نفر</span>
+                  <span className="safe-line hidden sm:inline">{payerCount} پرداخت‌کننده</span>
+                </span>
+              }
+            >
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="rounded-[1.1rem] border border-orange-100 bg-orange-50/[0.45] p-3 sm:rounded-[1.35rem] sm:p-4">
+                  <div className="mb-3 flex items-center justify-between gap-3">
+                    <p className="safe-line text-xs font-black text-orange-600">
+                      مبلغ جمع‌آوری‌شده
+                    </p>
+                    <span className="grid h-9 w-9 place-items-center rounded-2xl bg-white text-orange-600 ring-1 ring-orange-100">
+                      <Icon name="wallet" className="h-[18px] w-[18px]" />
+                    </span>
+                  </div>
+                  <div className="flex items-end gap-2">
+                    <p className="safe-number text-2xl font-black tracking-[-0.04em] text-[#18133D] sm:text-3xl">
+                      {formatNumber(collectedAmount)}
+                    </p>
+                    <span className="safe-line pb-1 text-xs font-extrabold text-slate-500">
+                      تومان
+                    </span>
+                  </div>
+                </div>
+
+                <div className="rounded-[1.1rem] border border-slate-200/80 bg-slate-50/[0.55] p-3 sm:rounded-[1.35rem] sm:p-4">
+                  <div className="mb-3 flex items-center justify-between gap-3">
+                    <p className="safe-line text-xs font-black text-slate-500">
+                      میانگین پرداخت هر نفر
+                    </p>
+                    <span className="grid h-9 w-9 place-items-center rounded-2xl bg-white text-violet-700 ring-1 ring-violet-100">
+                      <Icon name="bar" className="h-[18px] w-[18px]" />
+                    </span>
+                  </div>
+                  <p className="safe-number text-2xl font-black tracking-[-0.04em] text-[#18133D] sm:text-3xl">
+                    {formatToman(need.medianPrice)}
+                  </p>
+                </div>
+              </div>
+
+              <div className="mt-3 rounded-[1.1rem] border border-slate-200/80 bg-white p-3 sm:rounded-[1.35rem] sm:p-4">
+                <div className="mb-4 flex items-center justify-between gap-3">
+                  <p className="safe-line text-sm font-black text-[#18133D]">
+                    پراکندگی مبلغ پرداختی
+                  </p>
+                  <span className="safe-line rounded-full bg-slate-100 px-3 py-1.5 text-[11px] font-extrabold text-slate-500">
+                    بر اساس پرداخت واقعی
+                  </span>
+                </div>
+
+                <div className="space-y-3">
+                  {paymentRows.map((row) => (
+                    <div key={row.label} className="space-y-2">
+                      <div className="flex items-center justify-between gap-3 text-xs font-extrabold text-slate-500">
+                        <span className="safe-line">{row.label}</span>
+                        <span className="safe-number text-[#18133D]">
+                          {toPersianDigits(row.percent)}٪
+                        </span>
+                      </div>
+                      <div className="h-2 overflow-hidden rounded-full bg-violet-100/70">
+                        <div
+                          className="h-full rounded-full bg-violet-600 transition-[width] duration-700"
+                          style={{ width: `${row.percent}%` }}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <p className="safe-line mt-3 rounded-2xl bg-slate-50 px-4 py-3 text-xs font-bold leading-6 text-slate-500 ring-1 ring-slate-100">
+                این بخش فقط پرداخت‌های ثبت‌شده را نشان می‌دهد، نه علاقه‌مندی یا وعده پرداخت کاربران.
+              </p>
+            </SectionCard>
+
+  <SectionCard
+              title="بخش مخصوص سازنده‌ها"
+              icon="rocket"
+              delay={280}
+              className="bg-gradient-to-br from-white via-violet-50/60 to-white"
+            >
+              <p className="text-sm font-bold leading-7 text-slate-600 sm:leading-8">
+                اگر شما سازنده هستید، می‌توانید اعلام کنید روی این نیاز کار
+                می‌کنید یا محصول مرتبط خود را معرفی کنید. این بخش برای اعتبارسنجی
+                سریع، جذب کاربر اولیه و گرفتن بازخورد طراحی شده است.
+              </p>
+
+              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                {builderMeta.map((item) => (
+                  <div
+                    key={item.label}
+                    className="rounded-2xl border border-violet-100 bg-white/[0.82] p-3 ring-1 ring-white/70 sm:p-4"
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <div>
+                        <p className="safe-line text-xs font-black text-slate-500">
+                          {item.label}
+                        </p>
+                        <p className="safe-line mt-2 text-sm font-black text-[#18133D]">
+                          {item.value}
+                        </p>
+                      </div>
+                      <span
+                        className={cn(
+                          "grid h-10 w-10 shrink-0 place-items-center rounded-2xl ring-1",
+                          toneClasses(item.tone),
+                        )}
+                      >
+                        <Icon name={item.icon} className="h-5 w-5" />
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="mt-3 rounded-2xl border border-slate-200/70 bg-white/[0.76] p-3 sm:p-4">
+                <p className="safe-line text-xs font-black text-slate-500">جزئیات آپدیت</p>
+                <ul className="mt-3 space-y-2">
+                  {builderUpdateDetails.map((detail) => (
+                    <li
+                      key={detail}
+                      className="flex gap-2 text-xs font-bold leading-6 text-slate-600"
+                    >
+                      <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-violet-500" />
+                      {detail}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                <AnimatedButton icon="rocket" active className="w-full">
+                  روی این نیاز کار می‌کنم
+                </AnimatedButton>
+                <AnimatedButton icon="package" variant="orange" className="w-full">
+                  محصول من مرتبط است
+                </AnimatedButton>
+              </div>
+            </SectionCard>
+
+            <SimilarNeedsSection className="hidden lg:block" delay={360} />
+
+          </div>
+        </section>
+
+        <section className="mt-3 grid grid-cols-1 items-start gap-3 sm:mt-4 sm:gap-4 lg:hidden">
+          <RelatedProductsSection delay={320} />
+
+          <SimilarNeedsSection delay={360} />
+        </section>
+
+        <SectionCard
+          title="روند فعالیت"
+          icon="bar"
+          delay={400}
+          className="mt-3 sm:mt-4"
+          hover={false}
+        >
+          <div className="relative grid gap-4 md:grid-cols-5">
+            <div className="absolute bottom-8 right-6 top-8 w-px bg-gradient-to-b from-violet-200 via-violet-300 to-emerald-200 md:hidden" />
+            <div className="absolute left-8 right-8 top-6 hidden h-px bg-gradient-to-l from-violet-200 via-violet-300 to-emerald-200 md:block" />
+            {timeline.map((item) => (
+              <div
+                key={item.title}
+                className="relative z-10 flex items-center gap-3 rounded-2xl bg-white p-3 ring-1 ring-slate-100 transition-colors duration-300 md:block md:bg-transparent md:p-0 md:text-center md:ring-0"
+              >
+                <span
+                  className={cn(
+                    "grid h-12 w-12 shrink-0 place-items-center rounded-full border-4 border-white shadow-lg transition duration-300 md:mx-auto",
+                    item.done
+                      ? "bg-emerald-100 text-emerald-600 shadow-emerald-100"
+                      : "bg-violet-100 text-violet-700 shadow-violet-100",
+                  )}
+                >
+                  {item.done ? (
+                    <Check className="h-5 w-5" />
+                  ) : (
+                    <Rocket className="h-5 w-5" />
+                  )}
+                </span>
+                <div>
+                  <h3 className="safe-line text-sm font-black text-[#18133D] md:mt-3">
+                    {item.title}
+                  </h3>
+                  <p className="safe-line mt-1 text-xs font-bold text-slate-500">
+                    {item.date}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </SectionCard>
+
+        <section className="need-card-animate relative mt-4 overflow-hidden rounded-[1.6rem] border border-violet-100 bg-gradient-to-l from-violet-100 via-purple-50 to-white p-5 shadow-[0_18px_60px_rgba(76,29,149,0.075)] sm:rounded-[2rem] sm:p-6">
+          <div className="relative grid gap-5 lg:grid-cols-[1fr_auto] lg:items-center">
+            <div className="flex items-center gap-4">
+              <span className="grid h-16 w-16 shrink-0 place-items-center rounded-[1.4rem] bg-white text-violet-700 shadow-xl shadow-violet-200/60 ring-1 ring-violet-100">
+                <Rocket className="h-8 w-8" strokeWidth={1.9} />
+              </span>
+              <div>
+                <h2 className="safe-line text-lg font-black tracking-[-0.02em] text-[#18133D] sm:text-2xl">
+                  {need.title}
+                </h2>
+                <p className="safe-line mt-2 text-sm font-bold leading-7 text-slate-600">
+                  همین حالا از این نیاز حمایت کن تا سریع‌تر به مرحله ساخت برسد.
+                </p>
+              </div>
+            </div>
+            <AnimatedButton
+              icon="share"
+              variant="violet"
+              onClick={handleShare}
+              className="min-w-[190px]"
+            >
+              {isCopied ? "لینک کپی شد" : "به اشتراک‌گذاری"}
+            </AnimatedButton>
+          </div>
+        </section>
+      </div>
+      {isDiscussionDrawerOpen && (
+        <div
+          className="fixed inset-0 z-[999] flex items-start justify-center overflow-y-auto bg-slate-950/45 px-3 pb-4 pt-20 backdrop-blur-sm sm:pt-24 lg:pt-24"
+          onClick={() => setIsDiscussionDrawerOpen(false)}
+        >
+          <div
+            className="flex max-h-[calc(100dvh-5.5rem)] w-full max-w-5xl flex-col overflow-hidden rounded-[30px] border border-violet-100 bg-white shadow-[0_30px_100px_rgba(15,23,42,0.22)] lg:max-h-[calc(100dvh-6rem)]"
+            onClick={(event) => {
+              event.stopPropagation();
+              setIsFilterMenuOpen(false);
+              setIsSortMenuOpen(false);
+            }}
+          >
+            <div className="shrink-0 border-b border-slate-100 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="safe-line text-xl font-black text-[#18133D]">همه گفت‌وگوها</h2>
+                  <p className="mt-1 text-xs font-extrabold text-slate-400">
+                    {toPersianDigits(discussionCount)} نظر · {toPersianDigits(replyCount)} پاسخ درباره این نیاز
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsDiscussionDrawerOpen(false)}
+                  className="rounded-2xl border border-slate-200 bg-white px-4 py-2 text-xs font-black text-slate-500 transition duration-300 hover:border-violet-200 hover:text-violet-700"
+                >
+                  بستن
+                </button>
+              </div>
+              <div className="mt-3 grid items-start gap-2.5 lg:grid-cols-[minmax(260px,1fr)_150px_150px]">
+                <input
+                  value={discussionQuery}
+                  onChange={(event) => setDiscussionQuery(event.target.value)}
+                  placeholder="جستجو..."
+                  className="min-h-10 rounded-2xl border border-slate-200 bg-slate-50 px-3.5 text-sm font-bold text-slate-700 outline-none shadow-[0_8px_22px_rgba(15,23,42,0.03)] transition duration-300 placeholder:text-slate-400 hover:border-violet-200 hover:bg-white focus:border-violet-300 focus:bg-white focus:ring-4 focus:ring-violet-100/60"
+                />
+                <DiscussionDropdown
+                  value={discussionFilter}
+                  options={discussionFilterOptions}
+                  isOpen={isFilterMenuOpen}
+                  onToggle={() => {
+                    setIsFilterMenuOpen((current) => !current);
+                    setIsSortMenuOpen(false);
+                  }}
+                  onSelect={(value) => {
+                    setDiscussionFilter(value);
+                    setIsFilterMenuOpen(false);
+                  }}
+                />
+                <DiscussionDropdown
+                  value={discussionSort}
+                  options={discussionSortOptions}
+                  isOpen={isSortMenuOpen}
+                  onToggle={() => {
+                    setIsSortMenuOpen((current) => !current);
+                    setIsFilterMenuOpen(false);
+                  }}
+                  onSelect={(value) => {
+                    setDiscussionSort(value);
+                    setIsSortMenuOpen(false);
+                  }}
+                />
+              </div>
+            </div>
+            <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-4">
+              {drawerDiscussionItems.length > 0 ? (
+                drawerDiscussionItems.map((comment) => (
+                  <DiscussionCommentCard
+                    key={comment.id}
+                    comment={comment}
+                    compact
+                    repliesOpen={openReplyIds.includes(comment.id)}
+                    replyOpen={replyingToId === comment.id}
+                    replyText={replyText}
+                    onReplyTextChange={setReplyText}
+                    onSubmitReply={submitReply}
+                    onCancelReply={closeReplyForm}
+                    onToggleLike={toggleDiscussionLike}
+                    onToggleReplying={(commentId) => {
+                      setSelectedDiscussionId(commentId);
+                      setReplyingToId(replyingToId === commentId ? null : commentId);
+                    }}
+                    onToggleReplies={(commentId) => {
+                      setSelectedDiscussionId(commentId);
+                      toggleReplies(commentId);
+                    }}
+                  />
+                ))
+              ) : (
+                <div className="rounded-[24px] border border-dashed border-violet-200 bg-violet-50/[0.35] p-6 text-center">
+                  <p className="text-sm font-black text-[#18133D]">گفت‌وگویی با این فیلتر پیدا نشد.</p>
+                  <p className="mt-2 text-xs font-bold text-slate-500">فیلترها را تغییر بده یا اولین گفت‌وگوی مرتبط را ثبت کن.</p>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </main>
+  );
+}

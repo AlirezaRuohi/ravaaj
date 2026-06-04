@@ -1,0 +1,289 @@
+"use client";
+
+import {
+  ArrowLeft,
+  BookOpenText,
+  ChevronLeft,
+  Code2,
+  Globe2,
+  Layers3,
+  Mail,
+  MessageCircle,
+  Rocket,
+  Send,
+  Sparkles,
+  UsersRound,
+} from "lucide-react";
+
+// تصویر بک‌گراند CTA فوتر را در این مسیر قرار بده:
+// public/images/footer/ravaj-footer-cta-bg.png
+const FOOTER_CTA_BACKGROUND_IMAGE = "/images/footer/ravaj-footer-cta-bg.png";
+
+type FooterLink = {
+  label: string;
+  href: string;
+};
+
+type FooterColumn = {
+  title: string;
+  links: FooterLink[];
+};
+
+const footerColumns: FooterColumn[] = [
+  {
+    title: "کشف",
+    links: [
+      { label: "محصولات تازه", href: "/products" },
+      { label: "لانچ‌های بعدی", href: "/launches" },
+      { label: "دسته‌بندی‌ها", href: "/categories" },
+      { label: "رتبه‌بندی‌ها", href: "/rankings" },
+    ],
+  },
+  {
+    title: "سازنده‌ها",
+    links: [
+      { label: "معرفی محصول", href: "/submit-product" },
+      { label: "راهنمای معرفی", href: "/guide" },
+      { label: "داشبورد", href: "/dashboard" },
+      { label: "پرسش‌های متداول", href: "/faq" },
+    ],
+  },
+  {
+    title: "جامعه",
+    links: [
+      { label: "جامعه رواج", href: "/community" },
+      { label: "نظرات کاربران", href: "/reviews" },
+      { label: "مقاله‌ها", href: "/articles" },
+      { label: "قوانین جامعه", href: "/community-rules" },
+    ],
+  },
+  {
+    title: "رواج",
+    links: [
+      { label: "درباره ما", href: "/about" },
+      { label: "تماس با ما", href: "/contact" },
+      { label: "حریم خصوصی", href: "/privacy" },
+      { label: "شرایط استفاده", href: "/terms" },
+    ],
+  },
+];
+
+const categoryPills = [
+  { label: "هوش مصنوعی", href: "/categories/ai", icon: Sparkles },
+  { label: "SaaS", href: "/categories/saas", icon: Layers3 },
+  { label: "توسعه‌دهندگان", href: "/categories/developers", icon: Code2 },
+  { label: "محتوا", href: "/categories/content", icon: BookOpenText },
+];
+
+const socials = [
+  { label: "وب‌سایت", href: "/", icon: Globe2 },
+  { label: "جامعه", href: "/community", icon: MessageCircle },
+  { label: "تماس", href: "/contact", icon: Mail },
+];
+
+export default function RavajFooter() {
+  return (
+    <footer
+      dir="rtl"
+      className="relative w-full overflow-hidden bg-[#fbfbff] px-4 pb-6 pt-10 sm:px-5 md:px-6 lg:px-8"
+    >
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-l from-transparent via-violet-200 to-transparent" />
+      <div className="pointer-events-none absolute -right-32 top-10 h-72 w-72 rounded-full bg-violet-200/25 blur-3xl" />
+
+      <div className="relative mx-auto w-full max-w-[1900px]">
+        <FooterCta />
+
+        <div className="mt-5 rounded-[30px] border border-violet-100 bg-white/90 p-4 shadow-[0_18px_60px_rgba(43,31,93,0.06)] sm:p-5 lg:p-6 xl:p-7">
+          <div className="grid gap-8 xl:grid-cols-[0.9fr_1.1fr] xl:items-start">
+            <BrandBlock />
+            <LinksBlock />
+          </div>
+
+          <FooterBottom />
+        </div>
+      </div>
+    </footer>
+  );
+}
+
+function FooterCta() {
+  return (
+    <section
+      className="relative overflow-hidden rounded-[30px] border border-violet-200 bg-violet-700 bg-cover bg-center p-5 text-white shadow-[0_24px_70px_rgba(109,40,217,0.22)] sm:p-6 lg:p-7"
+      style={{
+        backgroundImage: `linear-gradient(90deg, rgba(51, 24, 126, 0.88) 0%, rgba(94, 46, 202, 0.78) 52%, rgba(35, 18, 86, 0.76) 100%), url("${FOOTER_CTA_BACKGROUND_IMAGE}")`,
+      }}
+    >
+      <div className="relative z-10 grid gap-5 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
+        <div className="text-center lg:text-right">
+          <div className="mb-3 inline-flex items-center gap-2 rounded-2xl bg-white/12 px-3 py-2 text-[12px] font-black backdrop-blur">
+            <Sparkles className="h-4 w-4 text-amber-200" />
+            <span>جای محصول‌های تازه همین‌جاست</span>
+          </div>
+
+          <h2 className="text-[23px] font-black leading-tight sm:text-[30px] lg:text-[34px]">
+            محصولت آماده دیده‌شدن است؟
+          </h2>
+
+          <p className="mx-auto mt-3 max-w-[760px] text-[13px] font-semibold leading-7 text-white/85 lg:mx-0">
+            محصولت را معرفی کن، رأی بگیر و از جامعه رواج بازخورد واقعی دریافت کن.
+          </p>
+        </div>
+
+        <div className="flex flex-col gap-3 sm:flex-row lg:justify-end">
+          <a
+            href="/submit-product"
+            className="group inline-flex h-12 items-center justify-center gap-2 rounded-2xl bg-white px-5 text-[13px] font-black text-violet-700 no-underline shadow-[0_18px_45px_rgba(255,255,255,0.18)] transition-all duration-300 hover:-translate-y-0.5 hover:bg-violet-50"
+          >
+            <Rocket className="h-5 w-5 transition-transform duration-300 group-hover:-translate-y-0.5" />
+            <span>معرفی محصول</span>
+          </a>
+
+          <a
+            href="/launches"
+            className="group inline-flex h-12 items-center justify-center gap-2 rounded-2xl border border-white/25 bg-white/10 px-5 text-[13px] font-black text-white no-underline backdrop-blur transition-all duration-300 hover:-translate-y-0.5 hover:bg-white/15"
+          >
+            <span>دیدن لانچ‌ها</span>
+            <ArrowLeft className="h-4 w-4 transition-transform duration-300 group-hover:-translate-x-1" />
+          </a>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function BrandBlock() {
+  return (
+    <div className="min-w-0 md:grid md:grid-cols-[minmax(0,1fr)_minmax(320px,0.82fr)] md:items-start md:gap-6 xl:block">
+      <div className="min-w-0">
+        <a href="/" className="group inline-flex max-w-full items-center gap-3 no-underline">
+          <span className="grid h-14 w-14 shrink-0 place-items-center rounded-[22px] bg-gradient-to-br from-violet-700 to-violet-400 text-white shadow-[0_18px_42px_rgba(109,40,217,0.22)]">
+            <Rocket className="h-7 w-7 transition-transform duration-300 group-hover:-translate-y-1" />
+          </span>
+
+          <span className="min-w-0">
+            <strong className="block text-[30px] font-black leading-none text-slate-950">
+              رواج
+            </strong>
+            <span className="mt-2 block truncate text-[13px] font-extrabold text-slate-500">
+              کشف و رشد محصول‌های تازه
+            </span>
+          </span>
+        </a>
+
+        <p className="mt-5 max-w-[720px] text-right text-[13.5px] font-semibold leading-8 text-slate-600 sm:text-[14px] md:max-w-none xl:max-w-[500px] xl:leading-8">
+          در رواج، محصول‌های تازه را زودتر کشف کن و تجربه کاربران واقعی را ببین.
+          اگر سازنده‌ای، محصولت را جلوی مخاطبانی قرار بده که واقعاً دنبال امتحان کردن چیزهای جدیدند.
+        </p>
+      </div>
+
+      <form className="mt-5 w-full rounded-[24px] border border-violet-100 bg-violet-50/60 p-3 md:mt-0 xl:mt-5">
+        <label className="mb-2 block text-[13px] font-black text-slate-900">
+          خبرنامه رواج
+        </label>
+
+        <div className="grid grid-cols-[minmax(0,1fr)_44px] gap-2">
+          <input
+            type="email"
+            placeholder="ایمیل خودت را وارد کن"
+            className="h-11 min-w-0 rounded-2xl border border-transparent bg-white px-4 text-[12px] font-bold text-slate-700 outline-none transition-all duration-300 placeholder:text-slate-400 focus:border-violet-300 focus:ring-4 focus:ring-violet-100"
+          />
+
+          <button
+            type="submit"
+            className="grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-2xl bg-violet-600 text-white shadow-[0_12px_28px_rgba(109,40,217,0.22)] transition-all duration-300 hover:-translate-y-0.5 hover:bg-violet-700"
+            aria-label="عضویت در خبرنامه"
+          >
+            <Send className="h-5 w-5" />
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+function LinksBlock() {
+  return (
+    <div>
+      <div className="grid grid-cols-2 gap-x-6 gap-y-7 md:grid-cols-4 lg:gap-x-10 xl:gap-x-12">
+        {footerColumns.map((column) => (
+          <nav key={column.title} aria-label={column.title} className="min-w-0 text-right">
+            <h3 className="mb-4 text-[15px] font-black text-slate-950">
+              {column.title}
+            </h3>
+
+            <ul className="space-y-3">
+              {column.links.map((link) => (
+                <li key={link.href} className="min-w-0">
+                  <a
+                    href={link.href}
+                    className="group relative inline-flex max-w-full items-center text-[12px] font-bold text-slate-500 no-underline transition-colors duration-300 hover:text-violet-700 sm:text-[12.5px]"
+                  >
+                    <ChevronLeft className="pointer-events-none absolute right-0 top-1/2 h-3.5 w-3.5 -translate-y-1/2 opacity-0 transition-all duration-300 group-hover:opacity-100" />
+                    <span className="truncate transition-transform duration-300 group-hover:-translate-x-5">
+                      {link.label}
+                    </span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        ))}
+      </div>
+
+      <div className="mt-7 border-t border-violet-100 pt-5">
+        <div className="flex flex-wrap gap-2">
+          {categoryPills.map((category) => {
+            const Icon = category.icon;
+
+            return (
+              <a
+                key={category.href}
+                href={category.href}
+                className="group inline-flex h-10 items-center gap-2 rounded-2xl border border-violet-100 bg-white px-3 text-[12px] font-black text-slate-700 no-underline shadow-[0_10px_28px_rgba(43,31,93,0.04)] transition-all duration-300 hover:-translate-y-0.5 hover:border-violet-300 hover:bg-violet-50 hover:text-violet-700"
+              >
+                <Icon className="h-4 w-4 text-violet-600 transition-transform duration-300 group-hover:scale-110" />
+                <span>{category.label}</span>
+              </a>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function FooterBottom() {
+  return (
+    <div className="mt-7 flex flex-col gap-4 border-t border-violet-100 pt-5 text-center sm:flex-row sm:items-center sm:justify-between sm:text-right">
+      <p className="text-[12px] font-bold leading-6 text-slate-500">
+        © {new Date().getFullYear()} رواج. همه حقوق محفوظ است.
+      </p>
+
+      <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-end">
+        {socials.map((social) => {
+          const Icon = social.icon;
+
+          return (
+            <a
+              key={social.href}
+              href={social.href}
+              aria-label={social.label}
+              className="grid h-10 w-10 place-items-center rounded-2xl border border-violet-100 bg-white text-slate-500 no-underline shadow-[0_10px_26px_rgba(43,31,93,0.04)] transition-all duration-300 hover:-translate-y-0.5 hover:border-violet-300 hover:bg-violet-50 hover:text-violet-700"
+            >
+              <Icon className="h-[18px] w-[18px]" />
+            </a>
+          );
+        })}
+
+        <a
+          href="/status"
+          className="inline-flex h-10 items-center gap-2 rounded-2xl border border-emerald-100 bg-emerald-50 px-3 text-[12px] font-black text-emerald-700 no-underline"
+        >
+          <span className="h-2 w-2 rounded-full bg-emerald-500 shadow-[0_0_0_5px_rgba(16,185,129,0.12)]" />
+          <span>همه سرویس‌ها فعال</span>
+        </a>
+      </div>
+    </div>
+  );
+}

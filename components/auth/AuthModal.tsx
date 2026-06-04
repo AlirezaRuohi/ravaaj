@@ -1,0 +1,646 @@
+"use client";
+
+// v3: tablet compacted to fit without modal scrolling while keeping desktop-like two-column layout.
+
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ClipboardEvent,
+  type KeyboardEvent,
+} from "react";
+import { createPortal } from "react-dom";
+import {
+  ArrowLeft,
+  Loader2,
+  Phone,
+  RotateCcw,
+  ShieldCheck,
+  Sparkles,
+  UsersRound,
+  X,
+} from "lucide-react";
+
+type AuthStep = "phone" | "otp";
+
+type VerifyResponse = {
+  user?: {
+    id: string;
+    phone: string;
+    profileCompleted?: boolean;
+  };
+  next?: "complete-profile" | "dashboard";
+  redirectTo?: string;
+};
+
+type RequestOtpResponse = {
+  ok: boolean;
+  requestId?: string;
+  expiresIn?: number;
+  message?: string;
+};
+
+type AuthModalProps = {
+  open: boolean;
+  onClose: () => void;
+  onSuccess?: (payload: VerifyResponse) => void;
+  requestOtpUrl?: string;
+  verifyOtpUrl?: string;
+};
+
+const OTP_LENGTH = 5;
+const DEFAULT_EXPIRES_IN = 90;
+const EXIT_ANIMATION_MS = 280;
+
+function cn(...classes: Array<string | false | null | undefined>) {
+  return classes.filter(Boolean).join(" ");
+}
+
+function toEnglishDigits(value: string) {
+  return value
+    .replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)))
+    .replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)));
+}
+
+function normalizeIranPhone(value: string) {
+  const digits = toEnglishDigits(value).replace(/\D/g, "");
+
+  if (digits.startsWith("0098")) return `0${digits.slice(4)}`;
+  if (digits.startsWith("98")) return `0${digits.slice(2)}`;
+  if (digits.startsWith("9")) return `0${digits}`;
+
+  return digits;
+}
+
+function isValidIranPhone(value: string) {
+  return /^09\d{9}$/.test(normalizeIranPhone(value));
+}
+
+function formatSeconds(seconds: number) {
+  const minute = Math.floor(seconds / 60);
+  const second = seconds % 60;
+
+  if (minute <= 0) return `${second} ثانیه`;
+
+  return `${minute}:${String(second).padStart(2, "0")}`;
+}
+
+export default function AuthModal({
+  open,
+  onClose,
+  onSuccess,
+  requestOtpUrl = "/api/auth/request-otp",
+  verifyOtpUrl = "/api/auth/verify-otp",
+}: AuthModalProps) {
+  const [mounted, setMounted] = useState(false);
+  const [shouldRender, setShouldRender] = useState(open);
+  const [isVisible, setIsVisible] = useState(false);
+
+  const [step, setStep] = useState<AuthStep>("phone");
+  const [phone, setPhone] = useState("");
+  const [otp, setOtp] = useState<string[]>(Array(OTP_LENGTH).fill(""));
+  const [requestId, setRequestId] = useState<string>();
+  const [secondsLeft, setSecondsLeft] = useState(0);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  const otpRefs = useRef<Array<HTMLInputElement | null>>([]);
+
+  const normalizedPhone = useMemo(() => normalizeIranPhone(phone), [phone]);
+  const otpValue = otp.join("");
+  const canRequestOtp = isValidIranPhone(phone) && !loading;
+  const canVerifyOtp = otpValue.length === OTP_LENGTH && !loading;
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  useEffect(() => {
+    if (open) {
+      setShouldRender(true);
+
+      const frame = window.requestAnimationFrame(() => {
+        setIsVisible(true);
+      });
+
+      return () => window.cancelAnimationFrame(frame);
+    }
+
+    setIsVisible(false);
+
+    const timeout = window.setTimeout(() => {
+      setShouldRender(false);
+    }, EXIT_ANIMATION_MS);
+
+    return () => window.clearTimeout(timeout);
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+
+    setStep("phone");
+    setPhone("");
+    setOtp(Array(OTP_LENGTH).fill(""));
+    setRequestId(undefined);
+    setSecondsLeft(0);
+    setLoading(false);
+    setError("");
+  }, [open]);
+
+  useEffect(() => {
+    if (!shouldRender || secondsLeft <= 0) return;
+
+    const timer = window.setInterval(() => {
+      setSecondsLeft((current) => Math.max(0, current - 1));
+    }, 1000);
+
+    return () => window.clearInterval(timer);
+  }, [shouldRender, secondsLeft]);
+
+  useEffect(() => {
+    if (step === "otp") {
+      window.setTimeout(() => otpRefs.current[0]?.focus(), 120);
+    }
+  }, [step]);
+
+  useEffect(() => {
+    if (!shouldRender) return;
+
+    const handleEscape = (event: globalThis.KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+
+    document.addEventListener("keydown", handleEscape);
+    document.body.style.overflow = "hidden";
+
+    return () => {
+      document.removeEventListener("keydown", handleEscape);
+      document.body.style.overflow = "";
+    };
+  }, [shouldRender, onClose]);
+
+  if (!mounted || !shouldRender) return null;
+
+  async function requestOtp() {
+    if (!isValidIranPhone(phone)) {
+      setError("شماره موبایل را به‌صورت صحیح وارد کن.");
+      return;
+    }
+
+    setLoading(true);
+    setError("");
+
+    try {
+      const response = await fetch(requestOtpUrl, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        credentials: "include",
+        body: JSON.stringify({
+          phone: normalizedPhone,
+        }),
+      });
+
+      const data = (await response.json()) as RequestOtpResponse;
+
+      if (!response.ok || !data.ok) {
+        throw new Error(data.message || "ارسال کد با خطا روبه‌رو شد.");
+      }
+
+      setRequestId(data.requestId);
+      setSecondsLeft(data.expiresIn ?? DEFAULT_EXPIRES_IN);
+      setOtp(Array(OTP_LENGTH).fill(""));
+      setStep("otp");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "ارسال کد با خطا روبه‌رو شد.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function verifyOtp() {
+    if (otpValue.length !== OTP_LENGTH) {
+      setError("کد ۵ رقمی را کامل وارد کن.");
+      return;
+    }
+
+    setLoading(true);
+    setError("");
+
+    try {
+      const response = await fetch(verifyOtpUrl, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        credentials: "include",
+        body: JSON.stringify({
+          phone: normalizedPhone,
+          code: otpValue,
+          requestId,
+        }),
+      });
+
+      const data = (await response.json()) as VerifyResponse & {
+        message?: string;
+      };
+
+      if (!response.ok) {
+        throw new Error(data.message || "کد واردشده صحیح نیست.");
+      }
+
+      onSuccess?.(data);
+
+      if (data.redirectTo) {
+        window.location.href = data.redirectTo;
+        return;
+      }
+
+      window.location.href =
+        data.next === "complete-profile" ? "/complete-profile" : "/dashboard";
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "کد واردشده صحیح نیست.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function updateOtp(index: number, value: string) {
+    const digit = toEnglishDigits(value).replace(/\D/g, "").slice(-1);
+
+    setOtp((current) => {
+      const next = [...current];
+      next[index] = digit;
+      return next;
+    });
+
+    if (digit && index < OTP_LENGTH - 1) {
+      otpRefs.current[index + 1]?.focus();
+    }
+  }
+
+  function handleOtpKeyDown(index: number, event: KeyboardEvent<HTMLInputElement>) {
+    if (event.key === "Backspace" && !otp[index] && index > 0) {
+      otpRefs.current[index - 1]?.focus();
+    }
+
+    if (event.key === "ArrowLeft" && index < OTP_LENGTH - 1) {
+      otpRefs.current[index + 1]?.focus();
+    }
+
+    if (event.key === "ArrowRight" && index > 0) {
+      otpRefs.current[index - 1]?.focus();
+    }
+
+    if (event.key === "Enter" && otpValue.length === OTP_LENGTH) {
+      verifyOtp();
+    }
+  }
+
+  function pasteOtp(event: ClipboardEvent<HTMLInputElement>) {
+    event.preventDefault();
+
+    const pasted = toEnglishDigits(event.clipboardData.getData("text"))
+      .replace(/\D/g, "")
+      .slice(0, OTP_LENGTH);
+
+    if (!pasted) return;
+
+    const digits = pasted.split("");
+
+    setOtp(
+      Array.from({ length: OTP_LENGTH }, (_, index) => digits[index] || "")
+    );
+
+    window.setTimeout(() => {
+      otpRefs.current[Math.min(digits.length, OTP_LENGTH) - 1]?.focus();
+    }, 20);
+  }
+
+  return createPortal(
+    <div
+      dir="rtl"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="ravaj-auth-title"
+      className="fixed inset-0 z-[100] flex items-end justify-center overflow-y-auto p-0 sm:items-center sm:p-5"
+    >
+      <style>{`
+        @keyframes ravajAuthContentIn {
+          from {
+            opacity: 0;
+            transform: translateY(10px);
+          }
+          to {
+            opacity: 1;
+            transform: translateY(0);
+          }
+        }
+
+        @keyframes ravajAuthSideFloat {
+          0%, 100% {
+            transform: translateY(0) rotate(-3deg);
+          }
+          50% {
+            transform: translateY(-8px) rotate(2deg);
+          }
+        }
+
+        @keyframes ravajAuthPulse {
+          0%, 100% {
+            opacity: .62;
+            transform: scale(1);
+          }
+          50% {
+            opacity: 1;
+            transform: scale(1.08);
+          }
+        }
+
+        .ravaj-auth-step {
+          animation: ravajAuthContentIn 260ms ease-out both;
+        }
+
+        .ravaj-auth-float {
+          animation: ravajAuthSideFloat 5s ease-in-out infinite;
+        }
+
+        .ravaj-auth-pulse {
+          animation: ravajAuthPulse 3.2s ease-in-out infinite;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+          .ravaj-auth-step,
+          .ravaj-auth-float,
+          .ravaj-auth-pulse {
+            animation: none;
+          }
+        }
+      `}</style>
+
+      <div
+        role="presentation"
+        onClick={onClose}
+        className={cn(
+          "absolute inset-0 bg-slate-950/55 backdrop-blur-sm transition-opacity duration-300 ease-out",
+          isVisible ? "opacity-100" : "opacity-0"
+        )}
+      />
+
+      <section
+        className={cn(
+          "relative z-10 grid max-h-[calc(100dvh-12px)] w-full max-w-[480px] overflow-hidden overflow-y-auto rounded-t-[30px] bg-white shadow-[0_28px_110px_rgba(15,23,42,0.22)] transition-all duration-300 ease-out sm:max-h-[calc(100dvh-40px)] sm:rounded-[32px] md:max-h-[calc(100dvh-32px)] md:max-w-[860px] md:grid-cols-[230px_minmax(0,1fr)] md:overflow-hidden lg:max-w-[980px] lg:grid-cols-[0.86fr_1.14fr] xl:max-w-[1040px]",
+          isVisible
+            ? "translate-y-0 opacity-100 sm:scale-100"
+            : "translate-y-10 opacity-0 sm:translate-y-4 sm:scale-[0.96]"
+        )}
+      >
+        <button
+          type="button"
+          onClick={onClose}
+          className="absolute left-4 top-4 z-20 grid h-10 w-10 cursor-pointer place-items-center rounded-2xl bg-white/92 text-slate-700 shadow-[0_10px_28px_rgba(15,23,42,0.08)] transition-all duration-300 hover:bg-violet-50 hover:text-violet-700 sm:h-11 sm:w-11"
+          aria-label="بستن پنجره"
+        >
+          <X className="h-5 w-5" />
+        </button>
+
+        <AuthSide step={step} isVisible={isVisible} />
+
+        <div className="relative min-h-[520px] bg-white px-4 py-7 sm:min-h-[560px] sm:px-7 sm:py-8 md:min-h-[500px] md:px-6 md:py-5 lg:min-h-[560px] lg:px-10 lg:py-8">
+          <div className="mx-auto flex h-full max-w-[460px] flex-col justify-center">
+            <div className="mb-5 text-center sm:mb-8 md:mb-4 lg:mb-8">
+              <div className="mx-auto mb-3 grid h-14 w-14 place-items-center rounded-[22px] bg-violet-50 text-violet-700 sm:h-16 sm:w-16 sm:rounded-[24px] md:mb-2 md:h-12 md:w-12 md:rounded-[20px] lg:mb-4 lg:h-16 lg:w-16 lg:rounded-[24px]">
+                {step === "phone" ? (
+                  <Phone className="h-7 w-7 sm:h-8 sm:w-8 md:h-6 md:w-6 lg:h-8 lg:w-8" />
+                ) : (
+                  <ShieldCheck className="h-7 w-7 sm:h-8 sm:w-8 md:h-6 md:w-6 lg:h-8 lg:w-8" />
+                )}
+              </div>
+
+              <div className="mx-auto mb-3 flex w-fit items-center rounded-full bg-slate-100 p-1 text-[11px] font-black md:mb-2 md:text-[10px] lg:mb-4 lg:text-[11px]">
+                <span
+                  className={cn(
+                    "rounded-full px-3 py-1.5 transition-all duration-300 md:px-2.5 md:py-1 lg:px-3 lg:py-1.5",
+                    step === "phone"
+                      ? "bg-white text-violet-700 shadow-sm"
+                      : "text-slate-400"
+                  )}
+                >
+                  ۱. شماره
+                </span>
+                <span
+                  className={cn(
+                    "rounded-full px-3 py-1.5 transition-all duration-300 md:px-2.5 md:py-1 lg:px-3 lg:py-1.5",
+                    step === "otp"
+                      ? "bg-white text-violet-700 shadow-sm"
+                      : "text-slate-400"
+                  )}
+                >
+                  ۲. کد تایید
+                </span>
+              </div>
+
+              <h2
+                id="ravaj-auth-title"
+                className="text-[24px] font-black leading-tight text-slate-950 sm:text-[30px] md:text-[25px] lg:text-[30px]"
+              >
+                {step === "phone" ? "عضویت یا ورود سریع" : "کد تایید را وارد کن"}
+              </h2>
+
+              <p className="mx-auto mt-2 max-w-[380px] text-[12.5px] font-semibold leading-7 text-slate-500 sm:text-[13px] md:mt-1.5 md:max-w-[340px] md:text-[12px] md:leading-6 lg:mt-3 lg:max-w-[380px] lg:text-[13px] lg:leading-7">
+                {step === "phone"
+                  ? "شماره موبایلت را وارد کن. اگر حساب نداشته باشی، حساب رواجت خودکار ساخته می‌شود."
+                  : `کد ۵ رقمی ارسال‌شده به ${normalizedPhone} را وارد کن.`}
+              </p>
+            </div>
+
+            <div key={step} className="ravaj-auth-step">
+              {step === "phone" ? (
+                <div>
+                  <label className="mb-2 block text-[13px] font-black text-slate-900">
+                    شماره تلفن همراه
+                  </label>
+
+                  <div className="flex h-14 items-center gap-3 rounded-[22px] border border-slate-200 bg-white px-4 shadow-[0_12px_32px_rgba(43,31,93,0.05)] transition-all duration-300 focus-within:border-violet-300 focus-within:ring-4 focus-within:ring-violet-100 md:h-12 md:rounded-[20px] lg:h-14 lg:rounded-[22px]">
+                    <Phone className="h-5 w-5 shrink-0 text-violet-600" />
+
+                    <input
+                      value={phone}
+                      onChange={(event) => {
+                        setPhone(event.target.value);
+                        if (error) setError("");
+                      }}
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter") requestOtp();
+                      }}
+                      dir="ltr"
+                      inputMode="tel"
+                      placeholder="09123456789"
+                      className="min-w-0 flex-1 bg-transparent text-left text-[17px] font-black tracking-[0.08em] text-slate-800 outline-none placeholder:text-right placeholder:tracking-normal placeholder:text-slate-400"
+                    />
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={requestOtp}
+                    disabled={!canRequestOtp}
+                    className="mt-4 inline-flex h-[52px] w-full cursor-pointer items-center justify-center gap-2 rounded-[22px] bg-gradient-to-l from-violet-700 to-violet-500 px-5 text-[14px] font-black text-white shadow-[0_18px_42px_rgba(109,40,217,0.24)] transition-all duration-300 hover:-translate-y-0.5 hover:from-violet-800 hover:to-violet-600 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0 md:mt-3 md:h-12 md:rounded-[20px] md:text-[13px] lg:mt-5 lg:h-[52px] lg:rounded-[22px] lg:text-[14px]"
+                  >
+                    {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : null}
+                    <span>دریافت کد تایید</span>
+                    {!loading ? <ArrowLeft className="h-4 w-4" /> : null}
+                  </button>
+                </div>
+              ) : (
+                <div>
+                  <div className="flex flex-row-reverse justify-center gap-2 sm:gap-3">
+                    {otp.map((digit, index) => (
+                      <input
+                        key={index}
+                        ref={(node) => {
+                          otpRefs.current[index] = node;
+                        }}
+                        value={digit}
+                        onChange={(event) => {
+                          updateOtp(index, event.target.value);
+                          if (error) setError("");
+                        }}
+                        onKeyDown={(event) => handleOtpKeyDown(index, event)}
+                        onPaste={pasteOtp}
+                        inputMode="numeric"
+                        maxLength={1}
+                        className="h-14 w-11 rounded-[20px] border border-slate-200 bg-white text-center text-[22px] font-black text-slate-950 outline-none shadow-[0_10px_28px_rgba(43,31,93,0.05)] transition-all duration-300 focus:border-violet-300 focus:ring-4 focus:ring-violet-100 sm:h-16 sm:w-14 sm:rounded-[22px] md:h-12 md:w-11 md:rounded-[18px] md:text-[20px] lg:h-16 lg:w-14 lg:rounded-[22px] lg:text-[22px]"
+                      />
+                    ))}
+                  </div>
+
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-3 lg:mt-5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setStep("phone");
+                        setError("");
+                      }}
+                      className="cursor-pointer border-0 bg-transparent text-[12px] font-black text-slate-500 transition-colors duration-300 hover:text-violet-700"
+                    >
+                      تغییر شماره
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={requestOtp}
+                      disabled={secondsLeft > 0 || loading}
+                      className="inline-flex cursor-pointer items-center gap-1.5 border-0 bg-transparent text-[12px] font-black text-violet-700 transition-colors duration-300 hover:text-violet-900 disabled:cursor-not-allowed disabled:text-slate-400"
+                    >
+                      <RotateCcw className="h-4 w-4" />
+                      <span>
+                        {secondsLeft > 0
+                          ? `ارسال دوباره تا ${formatSeconds(secondsLeft)}`
+                          : "ارسال دوباره کد"}
+                      </span>
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={verifyOtp}
+                    disabled={!canVerifyOtp}
+                    className="mt-5 inline-flex h-[52px] w-full cursor-pointer items-center justify-center gap-2 rounded-[22px] bg-gradient-to-l from-violet-700 to-violet-500 px-5 text-[14px] font-black text-white shadow-[0_18px_42px_rgba(109,40,217,0.24)] transition-all duration-300 hover:-translate-y-0.5 hover:from-violet-800 hover:to-violet-600 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0 md:mt-4 md:h-12 md:rounded-[20px] md:text-[13px] lg:mt-5 lg:h-[52px] lg:rounded-[22px] lg:text-[14px]"
+                  >
+                    {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : null}
+                    <span>تایید و ادامه</span>
+                    {!loading ? <ArrowLeft className="h-4 w-4" /> : null}
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {error ? (
+              <div className="mt-4 rounded-2xl border border-rose-100 bg-rose-50 px-4 py-3 text-[12px] font-bold leading-6 text-rose-600">
+                {error}
+              </div>
+            ) : null}
+
+            <p className="mt-4 text-center text-[11.5px] font-semibold leading-6 text-slate-500 sm:mt-6 sm:text-[12px] md:mt-3 md:text-[11px] md:leading-5 lg:mt-6 lg:text-[12px] lg:leading-6">
+              با ادامه دادن، قوانین استفاده و حریم خصوصی رواج را می‌پذیری.
+            </p>
+          </div>
+        </div>
+      </section>
+    </div>,
+    document.body
+  );
+}
+
+function AuthSide({
+  step,
+  isVisible,
+}: {
+  step: AuthStep;
+  isVisible: boolean;
+}) {
+  return (
+    <aside className="relative hidden overflow-hidden bg-gradient-to-br from-violet-700 via-violet-600 to-violet-400 p-4 text-white md:block lg:p-8">
+      <div className="pointer-events-none absolute -right-20 -top-20 h-72 w-72 rounded-full bg-white/15 blur-3xl" />
+      <div className="pointer-events-none absolute -left-20 bottom-0 h-72 w-72 rounded-full bg-blue-300/20 blur-3xl" />
+      <div className="ravaj-auth-pulse pointer-events-none absolute left-8 top-8 h-2 w-2 rounded-full bg-amber-300 shadow-[54px_42px_0_-1px_rgba(255,255,255,0.75),96px_115px_0_0_rgba(251,191,36,0.65)]" />
+
+      <div
+        className={cn(
+          "relative z-10 flex h-full min-h-[500px] flex-col justify-between gap-5 transition-all delay-100 duration-500 ease-out lg:min-h-[560px] lg:gap-7",
+          isVisible ? "translate-y-0 opacity-100" : "translate-y-4 opacity-0"
+        )}
+      >
+        <div className="inline-flex items-center gap-2 lg:gap-3">
+          <span className="grid h-10 w-10 place-items-center rounded-[18px] bg-white/15 text-white backdrop-blur lg:h-14 lg:w-14 lg:rounded-[22px]">
+            <Sparkles className="h-5 w-5 lg:h-7 lg:w-7" />
+          </span>
+
+          <span>
+            <strong className="block text-[23px] font-black leading-7 text-white lg:text-[30px] lg:leading-8">
+              رواج
+            </strong>
+            <span className="mt-1 block text-[10px] font-bold text-white/70 lg:text-[12px]">
+              کشف و رشد محصول‌های تازه
+            </span>
+          </span>
+        </div>
+
+        <div className="text-center">
+          <div className="ravaj-auth-float mx-auto mb-4 grid h-24 w-24 place-items-center rounded-[30px] bg-white/16 shadow-[0_26px_70px_rgba(35,18,86,0.22)] ring-1 ring-white/20 backdrop-blur lg:mb-10 lg:h-36 lg:w-36 lg:rounded-[42px]">
+            <UsersRound className="h-12 w-12 lg:h-[72px] lg:w-[72px]" />
+          </div>
+
+          <h3 className="text-[20px] font-black leading-tight lg:text-[28px]">
+            {step === "phone" ? "ورود به رواج، ساده و سریع" : "یک قدم تا ورود"}
+          </h3>
+
+          <p className="mx-auto mt-2 max-w-[240px] text-[11.5px] font-semibold leading-6 text-white/75 lg:mt-4 lg:max-w-[340px] lg:text-[14px] lg:leading-7">
+            فقط شماره موبایل و یک کد ۵ رقمی کافی است. بعد از ورود، اگر لازم باشد مشخصاتت را کامل می‌کنی.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 gap-2 lg:grid-cols-3 lg:gap-3">
+          <SideStat value="۵ رقم" label="کد تایید" />
+          <SideStat value="۹۰ث" label="اعتبار کد" />
+          <SideStat value="۱ مرحله" label="ورود سریع" />
+        </div>
+      </div>
+    </aside>
+  );
+}
+
+function SideStat({ value, label }: { value: string; label: string }) {
+  return (
+    <div className="rounded-[16px] border border-white/15 bg-white/10 p-2.5 text-center backdrop-blur lg:rounded-[22px] lg:p-4">
+      <strong className="block text-[14px] font-black leading-5 lg:text-[19px] lg:leading-7">
+        {value}
+      </strong>
+      <span className="mt-0.5 block text-[9.5px] font-bold leading-4 text-white/70 lg:mt-1 lg:text-[11px] lg:leading-5">
+        {label}
+      </span>
+    </div>
+  );
+}

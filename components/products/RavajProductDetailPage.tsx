@@ -1,0 +1,1635 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { PointerEvent, ReactNode } from "react";
+import {
+  Bell,
+  Bookmark,
+  CheckCircle2,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Copy,
+  ExternalLink,
+  Flame,
+  Heart,
+  MessageCircle,
+  Send,
+  Share2,
+  Sparkles,
+  Tags,
+  ThumbsUp,
+  Trophy,
+  Users,
+} from "lucide-react";
+
+export type ProductKind = "website" | "app" | "physical" | "saas" | "ai" | "plugin" | "api" | "mvp" | "digital";
+export type ProductStatus = "active" | "beta" | "building" | "ready" | "preorder" | "out-of-stock" | "prototype" | "stopped";
+type ActiveTab = "intro" | "discussions" | "updates" | "badges" | "similar";
+
+export type ProductImage = {
+  src: string;
+  alt: string;
+  title: string;
+};
+
+export type ProductReaction = {
+  key: string;
+  label: string;
+  count: string;
+  icon: string;
+};
+
+export type ProductVoteOption = {
+  key: string;
+  label: string;
+  count: number;
+  icon: string;
+};
+
+export type ProductUpdate = {
+  title: string;
+  type: string;
+  date: string;
+  description: string;
+};
+
+export type Discussion = {
+  id?: string;
+  user: string;
+  role?: string;
+  question: string;
+  answer?: string;
+  tags?: string[];
+  time: string;
+  likes: number;
+  replies?: DiscussionReply[];
+};
+
+export type DiscussionReply = {
+  user: string;
+  role?: string;
+  text: string;
+  time: string;
+};
+
+export type SimilarProduct = {
+  name: string;
+  tagline: string;
+  rating: string;
+  accent: string;
+};
+
+export type ProductDetail = {
+  name: string;
+  slug: string;
+  tagline: string;
+  description: string;
+  kind: ProductKind;
+  status: ProductStatus;
+  category: string;
+  subCategory: string;
+  officialUrl: string;
+  demoUrl: string;
+  /** اگر محصول CTA خاصی دارد، این دو مقدار دکمه اصلی را override می‌کنند. */
+  primaryCtaLabel?: string;
+  primaryCtaUrl?: string;
+  /** متن دکمه رأی‌گیری بالای صفحه. پیش‌فرض: رای دادن به محصول */
+  secondaryCtaLabel?: string;
+  introducedAt: string;
+  lastUpdate: string;
+  creator: {
+    name: string;
+    bio: string;
+    avatarText: string;
+    rating: string;
+    followers: string;
+    products: string;
+    responseRate: string;
+    responseTime: string;
+  };
+  gallery: ProductImage[];
+  stats: {
+    supporters: string;
+    followers: string;
+    discussions: string;
+    rank: string;
+  };
+  badges: string[];
+  features: string[];
+  suitableFor: string[];
+  productInfo: { label: string; value: string }[];
+  reactions: ProductReaction[];
+  /** رأی‌گیری داخل صفحه؛ فعلاً local است و به API وصل نیست. */
+  poll?: ProductVoteOption[];
+  updates: ProductUpdate[];
+  discussions: Discussion[];
+  similarProducts: SimilarProduct[];
+};
+
+export const defaultProduct: ProductDetail = {
+  name: "رزرویار",
+  slug: "rezervyar",
+  tagline: "وب‌سایت رزرو آنلاین میز برای کافه‌ها و رستوران‌ها",
+  description:
+    "رزرویار به رستوران‌ها و کافه‌ها کمک می‌کند رزرو میزها را آنلاین، ساده و منظم مدیریت کنند. کاربران می‌توانند میز دلخواه خود را انتخاب کنند، زمان رزرو را ببینند و بدون تماس تلفنی درخواست رزرو ثبت کنند.",
+  kind: "website",
+  status: "active",
+  category: "غذا و رستوران",
+  subCategory: "وب‌سایت / سرویس",
+  officialUrl: "https://rezervyar.ir",
+  demoUrl: "https://rezervyar.ir/demo",
+  introducedAt: "۲۸ اردیبهشت ۱۴۰۳",
+  lastUpdate: "۱۲ خرداد ۱۴۰۳",
+  creator: {
+    name: "تیم رزرویار",
+    bio: "سازنده ابزارهای ساده برای مدیریت رزرو و ارتباط بهتر رستوران‌ها با مشتریان.",
+    avatarText: "RZ",
+    rating: "4.8",
+    followers: "2.4 هزار",
+    products: "3",
+    responseRate: "96%",
+    responseTime: "2 ساعت",
+  },
+  // تصاویر را در مسیر public/images/products/rezervyar قرار بده.
+  // در Next.js مسیر public با / شروع می‌شود.
+  gallery: [
+    {
+      src: "/images/products/rezervyar/rezervyar-dashboard.png",
+      alt: "داشبورد مدیریت رزرویار",
+      title: "داشبورد مدیریت رزرو",
+    },
+    {
+      src: "/images/products/rezervyar/rezervyar-search.png",
+      alt: "جستجوی رستوران و رزرو میز در رزرویار",
+      title: "جستجو و رزرو",
+    },
+    {
+      src: "/images/products/rezervyar/rezervyar-booking-flow.png",
+      alt: "فرایند رزرو میز در رزرویار",
+      title: "فرایند رزرو",
+    },
+    {
+      src: "/images/products/rezervyar/rezervyar-mobile.png",
+      alt: "اپلیکیشن و داشبورد رزرویار",
+      title: "نمای موبایل و وب",
+    },
+    {
+      src: "/images/products/rezervyar/rezervyar-analytics.png",
+      alt: "گزارش‌ها و تحلیل‌های رزرویار",
+      title: "گزارش‌ها و تحلیل‌ها",
+    },
+    {
+      src: "/images/products/rezervyar/rezervyar-notifications.png",
+      alt: "امکانات رزرویار برای مشتریان",
+      title: "امکانات مشتریان",
+    },
+  ],
+  stats: {
+    supporters: "1,873",
+    followers: "986",
+    discussions: "42",
+    rank: "7",
+  },
+  badges: ["محصول منتخب", "داغ امروز", "پاسخ‌گویی بالا"],
+  features: [
+    "رزرو آنلاین میز بدون تماس تلفنی",
+    "نمایش ظرفیت میزها و زمان‌های آزاد",
+    "یادآوری خودکار رزرو برای مشتری",
+    "داشبورد مدیریت درخواست‌ها برای رستوران",
+    "گزارش ساده از رزروها و مشتریان",
+    "قابل استفاده برای کافه‌ها، رستوران‌ها و فودکورت‌ها",
+  ],
+  suitableFor: [
+    "کافه‌ها و رستوران‌ها",
+    "صاحبان کسب‌وکارهای غذایی",
+    "مشتریانی که رزرو سریع می‌خواهند",
+    "تیم‌هایی که رزرو تلفنی را سخت مدیریت می‌کنند",
+  ],
+  productInfo: [
+    { label: "نوع محصول", value: "وب‌سایت / سرویس" },
+    { label: "دسته‌بندی", value: "غذا و رستوران" },
+    { label: "وضعیت", value: "فعال" },
+    { label: "مدل دسترسی", value: "رایگان برای کاربران / اشتراک برای کسب‌وکارها" },
+    { label: "لینک رسمی", value: "rezervyar.ir" },
+    { label: "زبان", value: "فارسی" },
+    { label: "معرفی در رواج", value: "۲۸ اردیبهشت ۱۴۰۳" },
+    { label: "آخرین آپدیت", value: "۱۲ خرداد ۱۴۰۳" },
+  ],
+  reactions: [
+    { key: "interesting", label: "جالبه", count: "2,431", icon: "😍" },
+    { key: "use", label: "استفاده می‌کنم", count: "1,336", icon: "👍" },
+    { key: "buy", label: "می‌خرم", count: "893", icon: "🛒" },
+    { key: "later", label: "بعداً بررسی می‌کنم", count: "762", icon: "⏱" },
+    { key: "more", label: "اطلاعات بیشتری می‌خوام", count: "564", icon: "ℹ️" },
+  ],
+  poll: [
+    { key: "recommend", label: "پیشنهادش می‌کنم", count: 128, icon: "🔥" },
+    { key: "useful", label: "برای من کاربردی است", count: 96, icon: "👍" },
+    { key: "review", label: "نیاز به بررسی دارد", count: 54, icon: "🔎" },
+    { key: "more-info", label: "اطلاعات بیشتری می‌خواهم", count: 42, icon: "💬" },
+  ],
+  updates: [
+    {
+      title: "افزودن امکان یادآوری خودکار رزروها",
+      type: "ویژگی جدید",
+      date: "۱۲ خرداد ۱۴۰۳",
+      description: "حالا مشتریان قبل از زمان رزرو، پیام یادآوری دریافت می‌کنند.",
+    },
+    {
+      title: "بهبود سرعت صفحه جستجوی رستوران‌ها",
+      type: "بهبود عملکرد",
+      date: "۴ خرداد ۱۴۰۳",
+      description: "نتایج جستجو سریع‌تر نمایش داده می‌شوند و فیلترها روان‌تر کار می‌کنند.",
+    },
+    {
+      title: "اضافه شدن گزارش هفتگی رزروها برای مدیران",
+      type: "گزارش",
+      date: "۲۹ اردیبهشت ۱۴۰۳",
+      description: "مدیران می‌توانند خلاصه رزروها، لغوها و ساعت‌های شلوغ را ببینند.",
+    },
+  ],
+  discussions: [
+    {
+      user: "سارا محمدی",
+      role: "کاربر",
+      question: "آیا امکان رزرو برای چند نفر یا منوهای مختلف وجود دارد؟",
+      answer:
+        "بله، در نسخه جدید امکان ثبت تعداد نفرات و توضیحات رزرو اضافه شده و برای هر رزرو یادداشت جداگانه هم می‌توانید داشته باشید.",
+      tags: ["سوال"],
+      likes: 12,
+      time: "2 ساعت پیش",
+    },
+    {
+      user: "علی رضایی",
+      role: "صاحب کافه",
+      question: "برای کافه‌های کوچک هم مناسب است یا بیشتر برای رستوران‌های بزرگ طراحی شده؟",
+      tags: ["سوال"],
+      likes: 8,
+      time: "دیروز",
+    },
+    {
+      user: "تیم رزرویار",
+      role: "سازنده",
+      question: "اگر سوالی درباره راه‌اندازی رزرویار دارید، همین‌جا بپرسید تا راهنمایی کنیم.",
+      tags: ["پشتیبانی"],
+      likes: 5,
+      time: "3 روز پیش",
+    },
+  ],
+  similarProducts: [
+    { name: "میزینو", tagline: "سیستم رزرو آنلاین رستوران", rating: "4.6", accent: "from-violet-500 to-purple-600" },
+    { name: "کافه‌بوک", tagline: "مدیریت سفارش و میز کافه", rating: "4.4", accent: "from-emerald-500 to-teal-600" },
+    { name: "رستوران‌یار", tagline: "ابزار مدیریت ارتباط با مشتری", rating: "4.3", accent: "from-orange-400 to-rose-500" },
+  ],
+};
+
+export const kindLabel: Record<ProductKind, string> = {
+  website: "وب‌سایت / سرویس",
+  app: "اپلیکیشن",
+  physical: "محصول فیزیکی",
+  saas: "SaaS",
+  ai: "ابزار هوش مصنوعی",
+  plugin: "افزونه / پلاگین",
+  api: "API / ابزار توسعه‌دهندگان",
+  mvp: "MVP / نمونه اولیه",
+  digital: "محصول دیجیتال",
+};
+
+export const statusLabel: Record<ProductStatus, string> = {
+  active: "فعال",
+  beta: "بتا",
+  building: "در حال ساخت",
+  ready: "آماده معرفی",
+  preorder: "پیش‌فروش",
+  "out-of-stock": "ناموجود",
+  prototype: "نمونه اولیه",
+  stopped: "متوقف شده",
+};
+
+const statusPillStyles: Record<ProductStatus, string> = {
+  active: "border-emerald-200 bg-emerald-50 text-emerald-700 ring-emerald-100/80",
+  beta: "border-sky-200 bg-sky-50 text-sky-700 ring-sky-100/80",
+  building: "border-amber-200 bg-amber-50 text-amber-700 ring-amber-100/80",
+  ready: "border-violet-200 bg-violet-50 text-violet-700 ring-violet-100/80",
+  preorder: "border-fuchsia-200 bg-fuchsia-50 text-fuchsia-700 ring-fuchsia-100/80",
+  "out-of-stock": "border-slate-200 bg-slate-50 text-slate-600 ring-slate-100/80",
+  prototype: "border-orange-200 bg-orange-50 text-orange-700 ring-orange-100/80",
+  stopped: "border-rose-200 bg-rose-50 text-rose-700 ring-rose-100/80",
+};
+
+function cn(...classes: Array<string | false | null | undefined>) {
+  return classes.filter(Boolean).join(" ");
+}
+
+export function getDefaultPrimaryCta(kind: ProductKind, status?: ProductStatus) {
+  if (status === "out-of-stock") return "خبرم کن وقتی موجود شد";
+  if (status === "preorder") return "مشاهده شرایط پیش‌فروش";
+  if (kind === "website") return "بازدید از وب‌سایت";
+  if (kind === "app") return "مشاهده / نصب اپلیکیشن";
+  if (kind === "physical") return "مشاهده جزئیات خرید";
+  if (kind === "ai") return "تست ابزار";
+  if (kind === "plugin") return "مشاهده مستندات / نصب";
+  if (kind === "api") return "مشاهده مستندات";
+  if (kind === "mvp") return "درخواست تست";
+  return "مشاهده دمو";
+}
+
+function getPrimaryCta(product: ProductDetail) {
+  return product.primaryCtaLabel ?? getDefaultPrimaryCta(product.kind, product.status);
+}
+
+function getPrimaryCtaUrl(product: ProductDetail) {
+  return product.primaryCtaUrl ?? product.officialUrl;
+}
+
+function ProductGallery({ images }: { images: ProductImage[] }) {
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [isDragging, setIsDragging] = useState(false);
+  const [dragOffset, setDragOffset] = useState(0);
+  const dragStartX = useRef<number | null>(null);
+  const dragStartY = useRef<number | null>(null);
+  const dragDeltaX = useRef(0);
+  const dragMode = useRef<"horizontal" | "vertical" | null>(null);
+  const activePointerId = useRef<number | null>(null);
+  const sliderRef = useRef<HTMLDivElement | null>(null);
+  const thumbnailsRef = useRef<HTMLDivElement | null>(null);
+  const totalImages = images.length;
+  // هنگام کشیدن، track باید دقیقاً هم‌جهت با حرکت دست/موس حرکت کند؛
+  // تصمیم نهایی برای رفتن به اسلاید بعدی/قبلی جداگانه در finishDragging انجام می‌شود.
+  const displayedDragOffset = isDragging ? dragOffset * 0.92 : dragOffset;
+
+  useEffect(() => {
+    const activeThumbnail = thumbnailsRef.current?.querySelector<HTMLButtonElement>(`[data-gallery-thumb="${activeIndex}"]`);
+    activeThumbnail?.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
+  }, [activeIndex]);
+
+  const goToPrevious = () => {
+    if (!totalImages) return;
+    setActiveIndex((current) => (current === 0 ? totalImages - 1 : current - 1));
+  };
+
+  const goToNext = () => {
+    if (!totalImages) return;
+    setActiveIndex((current) => (current === totalImages - 1 ? 0 : current + 1));
+  };
+
+  const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    if (totalImages < 2) return;
+
+    const target = event.target as HTMLElement;
+    if (target.closest("button,a")) return;
+
+    dragStartX.current = event.clientX;
+    dragStartY.current = event.clientY;
+    dragDeltaX.current = 0;
+    dragMode.current = null;
+    activePointerId.current = event.pointerId;
+    setDragOffset(0);
+    setIsDragging(false);
+  };
+
+  const handlePointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    if (dragStartX.current === null || dragStartY.current === null) return;
+    if (activePointerId.current !== null && event.pointerId !== activePointerId.current) return;
+
+    const nextDeltaX = event.clientX - dragStartX.current;
+    const nextDeltaY = event.clientY - dragStartY.current;
+    const absDeltaX = Math.abs(nextDeltaX);
+    const absDeltaY = Math.abs(nextDeltaY);
+
+    if (dragMode.current === null) {
+      if (absDeltaX < 8 && absDeltaY < 8) return;
+
+      if (absDeltaY > absDeltaX) {
+        dragMode.current = "vertical";
+        setIsDragging(false);
+        setDragOffset(0);
+        return;
+      }
+
+      dragMode.current = "horizontal";
+      setIsDragging(true);
+      if (!event.currentTarget.hasPointerCapture(event.pointerId)) {
+        event.currentTarget.setPointerCapture(event.pointerId);
+      }
+    }
+
+    if (dragMode.current !== "horizontal") return;
+
+    event.preventDefault();
+    dragDeltaX.current = nextDeltaX;
+    setDragOffset(nextDeltaX);
+  };
+
+  const finishDragging = (event?: PointerEvent<HTMLDivElement>) => {
+    if (dragStartX.current === null) return;
+
+    const dragThreshold = Math.max(48, (sliderRef.current?.clientWidth ?? 0) * 0.12);
+    const delta = dragDeltaX.current;
+    const wasHorizontalDrag = dragMode.current === "horizontal";
+
+    if (event && activePointerId.current !== null && event.currentTarget.hasPointerCapture(activePointerId.current)) {
+      event.currentTarget.releasePointerCapture(activePointerId.current);
+    }
+
+    dragStartX.current = null;
+    dragStartY.current = null;
+    dragDeltaX.current = 0;
+    dragMode.current = null;
+    activePointerId.current = null;
+    setIsDragging(false);
+    setDragOffset(0);
+
+    if (wasHorizontalDrag && Math.abs(delta) > dragThreshold) {
+      if (delta < 0) {
+        goToPrevious();
+      } else {
+        goToNext();
+      }
+    }
+  };
+
+  return (
+    <section className="flex h-full min-w-0 select-none flex-col rounded-[1.5rem] border border-purple-100 bg-white p-2.5 shadow-[0_14px_38px_rgba(88,28,135,0.07)] sm:rounded-[2rem] sm:p-3 sm:shadow-[0_18px_55px_rgba(88,28,135,0.08)]" dir="rtl">
+      <div
+        ref={sliderRef}
+        className={cn(
+          "relative aspect-[16/9] min-h-[220px] w-full flex-none overflow-hidden rounded-[1.25rem] bg-gradient-to-br from-[#170a3a] via-[#35117b] to-[#7c3aed] sm:min-h-[330px] sm:rounded-[1.55rem] md:min-h-[400px] lg:aspect-auto lg:min-h-[430px] lg:flex-1 xl:min-h-[480px]",
+          totalImages > 1 && "cursor-grab touch-pan-y active:cursor-grabbing",
+          isDragging && "cursor-grabbing",
+        )}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={finishDragging}
+        onPointerCancel={finishDragging}
+        onPointerLeave={finishDragging}
+      >
+        {totalImages > 0 ? (
+          <div
+            dir="ltr"
+            className={cn(
+              "absolute inset-0 flex w-full flex-row-reverse will-change-transform",
+              isDragging
+                ? "transition-transform duration-100 ease-out"
+                : "transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]",
+            )}
+            style={{ transform: `translate3d(calc(${activeIndex * 100}% + ${displayedDragOffset}px), 0, 0)` }}
+          >
+            {images.map((image) => (
+              <div key={image.src} className="relative h-full w-full shrink-0 overflow-hidden">
+                <img
+                  src={image.src}
+                  alt={image.alt}
+                  className="absolute inset-0 h-full w-full object-cover object-center transition-transform duration-700 lg:scale-[1.08] xl:scale-[1.1]"
+                  draggable={false}
+                  onDragStart={(event) => event.preventDefault()}
+                />
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="absolute inset-0 grid place-items-center text-center text-white">
+            <div>
+              <Sparkles className="mx-auto h-12 w-12" />
+              <p className="mt-3 text-sm font-black">تصویر محصول را اینجا قرار بده</p>
+            </div>
+          </div>
+        )}
+
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-950/35 via-transparent to-transparent" />
+
+        <span className="absolute right-3 top-3 rounded-full bg-white/95 px-3 py-1.5 text-[11px] font-black text-violet-700 shadow-[0_10px_24px_rgba(15,23,42,0.12)] sm:right-4 sm:top-4 sm:px-4 sm:py-2 sm:text-xs">
+          پیش‌نمایش محصول
+        </span>
+        <span className="absolute left-3 top-3 rounded-full bg-slate-950/80 px-2.5 py-1.5 text-[11px] font-black text-white sm:left-4 sm:top-4 sm:px-3 sm:text-xs">
+          {totalImages > 0 ? `${activeIndex + 1}/${totalImages}` : "0/0"}
+        </span>
+
+        <button
+          type="button"
+          onPointerDown={(event) => event.stopPropagation()}
+          onClick={(event) => {
+            event.stopPropagation();
+            goToPrevious();
+          }}
+          disabled={totalImages < 2}
+          className="absolute right-3 top-1/2 z-20 inline-flex h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-xl bg-white/95 text-violet-700 shadow-[0_10px_24px_rgba(15,23,42,0.14)] backdrop-blur transition-all duration-300 hover:-translate-y-1/2 hover:scale-105 hover:bg-violet-600 hover:text-white focus:outline-none focus:ring-4 focus:ring-violet-200 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-40 sm:right-4 sm:h-11 sm:w-11 sm:rounded-2xl"
+          aria-label="تصویر قبلی"
+        >
+          <ChevronRight className="h-5 w-5" />
+        </button>
+
+        <button
+          type="button"
+          onPointerDown={(event) => event.stopPropagation()}
+          onClick={(event) => {
+            event.stopPropagation();
+            goToNext();
+          }}
+          disabled={totalImages < 2}
+          className="absolute left-3 top-1/2 z-20 inline-flex h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-xl bg-white/95 text-violet-700 shadow-[0_10px_24px_rgba(15,23,42,0.14)] backdrop-blur transition-all duration-300 hover:-translate-y-1/2 hover:scale-105 hover:bg-violet-600 hover:text-white focus:outline-none focus:ring-4 focus:ring-violet-200 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-40 sm:left-4 sm:h-11 sm:w-11 sm:rounded-2xl"
+          aria-label="تصویر بعدی"
+        >
+          <ChevronLeft className="h-5 w-5" />
+        </button>
+
+        <div className="absolute bottom-4 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-slate-950/45 px-2.5 py-2 backdrop-blur">
+          {images.map((image, index) => (
+            <button
+              key={`${image.src}-dot`}
+              type="button"
+              onPointerDown={(event) => event.stopPropagation()}
+              onClick={(event) => {
+                event.stopPropagation();
+                setActiveIndex(index);
+              }}
+              className={cn(
+                "h-2 cursor-pointer rounded-full transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-white/70",
+                activeIndex === index ? "w-6 bg-white" : "w-2 bg-white/55 hover:bg-white/90",
+              )}
+              aria-label={`نمایش تصویر ${index + 1}`}
+            />
+          ))}
+        </div>
+      </div>
+
+      <div
+        ref={thumbnailsRef}
+        className="mt-2 flex min-h-[96px] shrink-0 snap-x items-center gap-2 overflow-x-auto overscroll-x-contain px-1 py-3 pb-3 [scrollbar-color:#a78bfa_#f1f5f9] [scrollbar-width:thin] sm:mt-3 sm:min-h-[132px] sm:gap-3 sm:py-5 sm:pb-4 [&::-webkit-scrollbar]:h-2 [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-track]:bg-slate-100 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-violet-300 [&::-webkit-scrollbar-thumb:hover]:bg-violet-400"
+      >
+        {images.map((image, index) => (
+          <button
+            key={image.src}
+            type="button"
+            data-gallery-thumb={index}
+            onClick={() => setActiveIndex(index)}
+            className={cn(
+              "h-16 w-28 shrink-0 snap-start cursor-pointer overflow-hidden rounded-xl border bg-white p-1 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_14px_32px_rgba(88,28,135,0.16)] focus:outline-none focus:ring-4 focus:ring-violet-100 sm:h-24 sm:w-40 sm:rounded-2xl sm:p-1.5",
+              activeIndex === index
+                ? "border-violet-500 shadow-[0_14px_34px_rgba(109,40,217,0.18)] ring-4 ring-violet-100"
+                : "border-slate-200 hover:border-violet-300 hover:ring-4 hover:ring-violet-50",
+            )}
+            aria-label={image.title}
+          >
+            <img src={image.src} alt={image.alt} className="h-full w-full rounded-xl object-cover object-center" draggable={false} />
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function ProductHeroCard({ product, onVoteClick, hasVoted }: { product: ProductDetail; onVoteClick: () => void; hasVoted: boolean }) {
+  return (
+    <section className="flex h-full min-w-0 flex-col rounded-[1.5rem] border border-purple-100 bg-white p-4 text-right shadow-[0_14px_38px_rgba(88,28,135,0.07)] sm:rounded-[2rem] sm:p-5 sm:shadow-[0_18px_55px_rgba(88,28,135,0.08)]" dir="rtl">
+      <div className="flex flex-wrap items-center justify-start gap-2">
+        <Badge icon={Tags}>{kindLabel[product.kind]}</Badge>
+        <StatusPill status={product.status} />
+        <Badge icon={Flame} tone="amber">داغ امروز</Badge>
+      </div>
+
+      <div className="mt-6 flex items-center gap-3 sm:mt-8 sm:gap-4">
+        <div className="grid h-16 w-16 shrink-0 place-items-center self-center rounded-[20px] bg-gradient-to-br from-violet-700 to-violet-400 text-2xl font-black text-white shadow-[0_14px_30px_rgba(109,40,217,0.20)] sm:h-20 sm:w-20 sm:rounded-[24px] sm:text-3xl sm:shadow-[0_18px_38px_rgba(109,40,217,0.22)]">
+          {product.creator.avatarText}
+        </div>
+        <div className="min-w-0 flex-1 text-right">
+          <h1 className="text-[30px] font-black leading-tight tracking-tight text-slate-950 sm:text-[36px] xl:text-[48px]">{product.name}</h1>
+          <p className="mt-2 max-w-full text-[14px] font-black leading-7 text-slate-600 sm:mt-3 sm:text-[16px] xl:text-[18px]">{product.tagline}</p>
+        </div>
+      </div>
+
+      <p className="mt-4 text-[13px] font-semibold leading-7 text-slate-500 sm:mt-5 sm:text-[14px] sm:leading-8 xl:text-[15px]">{product.description}</p>
+
+      <div className="mt-5 grid grid-cols-1 gap-2 text-sm font-bold text-slate-600 sm:mt-6 sm:grid-cols-2 sm:gap-3">
+        <InfoPill label="سازنده" value={product.creator.name} />
+        <InfoPill label="معرفی شده" value={product.introducedAt} />
+        <InfoPill label="آخرین آپدیت" value={product.lastUpdate} />
+        <InfoPill label="دسته‌بندی" value={product.category} />
+      </div>
+
+      <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:mt-6">
+        <a
+          href={getPrimaryCtaUrl(product)}
+          target="_blank"
+          rel="noreferrer"
+          className="group relative inline-flex h-14 cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-2xl bg-gradient-to-l from-violet-700 to-violet-500 px-5 text-sm font-black text-white no-underline shadow-[0_8px_20px_rgba(109,40,217,0.16)] transition-all duration-300 ease-out hover:-translate-y-1 hover:scale-[1.02] hover:shadow-[0_12px_26px_rgba(109,40,217,0.20)] active:translate-y-0 active:scale-[0.98] focus:outline-none focus:ring-4 focus:ring-violet-200"
+        >
+          <span className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/25 to-transparent transition-transform duration-700 ease-out group-hover:translate-x-full" />
+          <ExternalLink className="relative z-10 h-4 w-4 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:rotate-12" />
+          <span className="relative z-10">{getPrimaryCta(product)}</span>
+        </a>
+        <button
+          type="button"
+          onClick={onVoteClick}
+          aria-pressed={hasVoted}
+          className={cn(
+            "group relative inline-flex h-14 min-w-0 cursor-pointer items-center justify-center gap-2.5 overflow-hidden rounded-2xl border px-4 text-sm font-black whitespace-nowrap transition-all duration-300 ease-out active:translate-y-0 active:scale-[0.98] focus:outline-none focus:ring-4 sm:px-5",
+            hasVoted
+              ? "border-emerald-200 bg-emerald-50 text-emerald-700 shadow-[0_8px_20px_rgba(16,185,129,0.10)] hover:-translate-y-0.5 hover:bg-white hover:shadow-[0_12px_26px_rgba(16,185,129,0.14)] focus:ring-emerald-100"
+              : "border-violet-200 bg-white text-violet-700 shadow-[0_8px_20px_rgba(109,40,217,0.10)] hover:-translate-y-1 hover:scale-[1.015] hover:border-violet-300 hover:bg-violet-50 hover:text-violet-800 hover:shadow-[0_14px_30px_rgba(109,40,217,0.18)] focus:ring-violet-100",
+          )}
+        >
+          {!hasVoted && (
+            <>
+              <span className="pointer-events-none absolute -right-8 top-1/2 h-20 w-20 -translate-y-1/2 rounded-full bg-violet-100/70 blur-2xl transition-transform duration-500 group-hover:scale-125" />
+              <span className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-violet-100/80 to-transparent transition-transform duration-700 ease-out group-hover:translate-x-full" />
+            </>
+          )}
+          <span
+            className={cn(
+              "relative z-10 grid h-8 w-8 shrink-0 place-items-center rounded-xl transition-all duration-300",
+              hasVoted
+                ? "bg-white text-emerald-600 shadow-sm ring-1 ring-emerald-100 group-hover:scale-105"
+                : "bg-violet-600 text-white shadow-[0_8px_18px_rgba(109,40,217,0.18)] group-hover:-translate-y-0.5 group-hover:rotate-6 group-hover:scale-105",
+            )}
+          >
+            {hasVoted ? <CheckCircle2 className="h-4 w-4" /> : <ThumbsUp className="h-4 w-4" />}
+          </span>
+          <span className="relative z-10 min-w-0 truncate whitespace-nowrap">{hasVoted ? "رأی شما ثبت شد" : "رای دادن به محصول"}</span>
+        </button>
+      </div>
+
+      <div className="mt-3 grid grid-cols-3 gap-1.5 sm:gap-2 lg:mt-3">
+        <ActionButton icon={Heart}>حمایت</ActionButton>
+        <ActionButton icon={Bookmark}>ذخیره</ActionButton>
+        <ActionButton icon={Bell}>دنبال کردن</ActionButton>
+      </div>
+    </section>
+  );
+}
+
+function Badge({ children, icon: Icon, tone = "violet" }: { children: ReactNode; icon: typeof Tags; tone?: "violet" | "green" | "amber" }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex flex-row items-center justify-start gap-1.5 rounded-full px-3 py-1.5 text-right text-xs font-black",
+        tone === "violet" && "bg-violet-50 text-violet-700",
+        tone === "green" && "bg-emerald-50 text-emerald-700",
+        tone === "amber" && "bg-amber-50 text-amber-700",
+      )}
+    >
+      <Icon className="h-3.5 w-3.5" />
+      {children}
+    </span>
+  );
+}
+
+function StatusPill({ status, compact = false }: { status: ProductStatus; compact?: boolean }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex flex-row items-center justify-center gap-1.5 rounded-full border font-black shadow-sm ring-4",
+        compact ? "px-3 py-1.5 text-[11px]" : "px-3 py-1.5 text-xs",
+        statusPillStyles[status],
+      )}
+      dir="rtl"
+    >
+      <CheckCircle2 className={compact ? "h-3.5 w-3.5" : "h-4 w-4"} />
+      {statusLabel[status]}
+    </span>
+  );
+}
+
+function isProductInfoDate(label: string) {
+  return label === "معرفی در رواج" || label === "آخرین آپدیت";
+}
+
+function ProductInfoCard({ product }: { product: ProductDetail }) {
+  return (
+    <section className="rounded-[1.5rem] border border-violet-100 bg-gradient-to-br from-white via-violet-50/45 to-sky-50/35 p-3.5 text-right shadow-[0_14px_38px_rgba(88,28,135,0.06)] ring-1 ring-violet-100/70 sm:rounded-[1.75rem] sm:p-4 sm:shadow-[0_18px_55px_rgba(88,28,135,0.07)]" dir="rtl">
+      <h2 className="mb-3 text-base font-black text-slate-950">اطلاعات محصول</h2>
+      <div>
+        {product.productInfo.map((item) => (
+          <ProductInfoRow key={item.label} item={item} product={product} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function ProductInfoRow({ item, product }: { item: ProductDetail["productInfo"][number]; product: ProductDetail }) {
+  const isOfficialLink = item.label === "لینک رسمی";
+  const isStatus = item.label === "وضعیت";
+  const isDate = isProductInfoDate(item.label);
+
+  return (
+    <div className="flex flex-col items-start gap-1.5 border-b border-slate-200/70 px-2.5 py-3 last:border-b-0 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-3">
+      <span className="shrink-0 text-xs font-black text-slate-400">{item.label}</span>
+      {isStatus ? (
+        <span
+          className={cn(
+            "inline-flex items-center gap-1.5 text-xs font-black sm:text-[13px]",
+            product.status === "active" && "text-emerald-600",
+            product.status === "beta" && "text-sky-600",
+            product.status === "ready" && "text-violet-600",
+            product.status === "building" && "text-amber-600",
+            product.status === "preorder" && "text-fuchsia-600",
+            product.status === "out-of-stock" && "text-slate-500",
+            product.status === "prototype" && "text-orange-600",
+            product.status === "stopped" && "text-rose-600",
+          )}
+        >
+          <CheckCircle2 className="h-4 w-4" />
+          {item.value}
+        </span>
+      ) : isOfficialLink ? (
+        <a
+          href={product.officialUrl}
+          target="_blank"
+          rel="noreferrer"
+          className="group/infoLink inline-flex max-w-full items-center gap-1.5 rounded-xl bg-sky-50 px-2.5 py-1.5 text-left text-xs font-black text-sky-700 no-underline transition-colors duration-200 hover:bg-sky-100 hover:text-sky-800 focus:outline-none focus:ring-2 focus:ring-sky-100 sm:max-w-[220px] sm:text-[13px]"
+          dir="ltr"
+        >
+          <span className="min-w-0 truncate">{item.value}</span>
+          <ExternalLink className="h-4 w-4 shrink-0 opacity-85 transition-transform duration-200 group-hover/infoLink:-translate-y-0.5 group-hover/infoLink:translate-x-0.5" />
+        </a>
+      ) : isDate ? (
+        <span className="max-w-full text-right text-xs font-black leading-6 text-slate-800 sm:max-w-[220px] sm:text-left sm:text-[13px]" dir="rtl">
+          {item.value}
+        </span>
+      ) : (
+        <span className="max-w-full text-right text-xs font-black leading-6 text-slate-700 sm:max-w-[220px] sm:text-left sm:text-[13px]" dir="rtl">
+          {item.value}
+        </span>
+      )}
+    </div>
+  );
+}
+
+function InfoPill({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-2xl border border-slate-100 bg-slate-50/70 p-2.5 text-right sm:p-3">
+      <p className="text-[11px] font-black text-slate-400">{label}</p>
+      <p className="mt-1 text-[13px] font-black text-slate-800">{value}</p>
+    </div>
+  );
+}
+
+function ActionButton({ children, icon: Icon }: { children: ReactNode; icon: typeof Heart }) {
+  return (
+    <button
+      type="button"
+      className="group relative inline-flex h-11 cursor-pointer items-center justify-center gap-1.5 overflow-hidden rounded-2xl border border-slate-200 bg-white px-2 text-[11px] font-black text-slate-700 transition-all duration-300 ease-out hover:-translate-y-1 hover:scale-[1.02] hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700 hover:shadow-[0_10px_22px_rgba(88,28,135,0.08)] active:translate-y-0 active:scale-[0.98] focus:outline-none focus:ring-4 focus:ring-violet-100 sm:h-12 sm:gap-2 sm:px-3 sm:text-xs"
+    >
+      <span className="pointer-events-none absolute inset-0 scale-x-0 rounded-2xl bg-violet-100/70 transition-transform duration-500 ease-out group-hover:scale-x-100" />
+      <Icon className="relative z-10 h-4 w-4 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:scale-110" />
+      <span className="relative z-10">{children}</span>
+    </button>
+  );
+}
+
+function ReactionsBar({ reactions }: { reactions: ProductReaction[] }) {
+  const [selectedReaction, setSelectedReaction] = useState<ProductReaction | null>(null);
+  const [isHidden, setIsHidden] = useState(false);
+
+  useEffect(() => {
+    if (!selectedReaction) return;
+
+    const hideTimer = window.setTimeout(() => {
+      setIsHidden(true);
+    }, 3200);
+
+    return () => window.clearTimeout(hideTimer);
+  }, [selectedReaction]);
+
+  if (isHidden) return null;
+
+  const handleReactionClick = (reaction: ProductReaction) => {
+    if (selectedReaction) return;
+    setSelectedReaction(reaction);
+  };
+
+  return (
+    <section
+      className={cn(
+        "overflow-hidden rounded-[1.5rem] border border-slate-200 bg-white text-right shadow-[0_14px_38px_rgba(88,28,135,0.05)] transition-all duration-500 sm:rounded-[1.75rem] sm:shadow-[0_20px_60px_rgba(88,28,135,0.06)]",
+        selectedReaction && "border-emerald-100 bg-emerald-50/45",
+      )}
+      dir="rtl"
+    >
+      <div className="flex flex-col gap-3 p-3 sm:flex-row sm:items-center sm:justify-between sm:p-4">
+        <div className="flex items-center gap-3">
+          <span
+            className={cn(
+              "grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-violet-50 text-violet-700 shadow-sm ring-1 ring-violet-100 transition-all duration-500",
+              selectedReaction && "bg-emerald-50 text-emerald-600 ring-emerald-100",
+            )}
+          >
+            {selectedReaction ? <CheckCircle2 className="h-5 w-5" /> : <Heart className="h-5 w-5" />}
+          </span>
+          <div>
+            <p className="text-sm font-black text-slate-800">
+              {selectedReaction ? "واکنش شما ثبت شد" : "واکنش شما به این محصول چیست؟"}
+            </p>
+            <p className="mt-1 text-xs font-bold leading-6 text-slate-500">
+              {selectedReaction
+                ? `ممنون! واکنش «${selectedReaction.label}» با موفقیت ثبت شد و این باکس تا چند لحظه دیگر بسته می‌شود.`
+                : "یکی از گزینه‌ها را انتخاب کن تا بازخوردت برای این محصول ثبت شود."}
+            </p>
+          </div>
+        </div>
+
+        {selectedReaction && (
+          <span className="inline-flex w-fit items-center gap-2 rounded-full bg-white px-3 py-1.5 text-xs font-black text-emerald-700 shadow-sm ring-1 ring-emerald-100">
+            <span className="text-base">{selectedReaction.icon}</span>
+            ثبت موفقیت‌آمیز
+          </span>
+        )}
+      </div>
+
+      <div
+        className={cn(
+          "grid grid-cols-1 gap-2 border-t border-slate-100 p-3 transition-all duration-500 sm:grid-cols-2 sm:p-4 lg:grid-cols-5",
+          selectedReaction && "pointer-events-none opacity-45 grayscale",
+        )}
+      >
+        {reactions.map((reaction) => {
+          const isSelected = selectedReaction?.key === reaction.key;
+
+          return (
+            <button
+              key={reaction.key}
+              type="button"
+              onClick={() => handleReactionClick(reaction)}
+              disabled={Boolean(selectedReaction)}
+              className={cn(
+                "group flex cursor-pointer items-center justify-start gap-2 rounded-2xl border border-slate-200 bg-white px-3 py-3 text-right transition-all duration-300 hover:-translate-y-0.5 hover:border-violet-200 hover:bg-violet-50 hover:shadow-[0_10px_24px_rgba(88,28,135,0.08)] focus:outline-none focus:ring-4 focus:ring-violet-100 disabled:cursor-default",
+                isSelected && "border-emerald-200 bg-emerald-50 text-emerald-700 shadow-[0_10px_24px_rgba(16,185,129,0.10)]",
+              )}
+            >
+              <span className="text-lg transition-transform duration-300 group-hover:scale-110">{reaction.icon}</span>
+              <span className="min-w-0 flex-1 text-right">
+                <span className="block truncate text-xs font-black text-slate-700">{reaction.label}</span>
+                <span className="mt-0.5 block text-[11px] font-bold text-slate-400">{reaction.count}</span>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+
+function StatsStrip({ product }: { product: ProductDetail }) {
+  const items = [
+    { label: "حمایت", value: product.stats.supporters, icon: Heart },
+    { label: "دنبال‌کننده", value: product.stats.followers, icon: Users },
+    { label: "گفت‌وگو", value: product.stats.discussions, icon: MessageCircle },
+    { label: "رتبه در رواج", value: `#${product.stats.rank}`, icon: Trophy },
+  ];
+
+  return (
+    <section className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4" dir="rtl">
+      {items.map(({ label, value, icon: Icon }) => (
+        <div key={label} className="rounded-2xl border border-slate-200 bg-white p-3 text-right shadow-[0_12px_32px_rgba(88,28,135,0.05)] sm:rounded-3xl sm:p-4 sm:shadow-[0_16px_45px_rgba(88,28,135,0.06)]">
+          <Icon className="mb-3 h-5 w-5 text-violet-600" />
+          <p className="text-xl font-black text-slate-950 sm:text-2xl">{value}</p>
+          <p className="mt-1 text-xs font-bold text-slate-400">{label}</p>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+function Tabs({ activeTab, setActiveTab }: { activeTab: ActiveTab; setActiveTab: (tab: ActiveTab) => void }) {
+  const tabs: { key: ActiveTab; label: string }[] = [
+    { key: "intro", label: "معرفی" },
+    { key: "discussions", label: "گفت‌وگوها" },
+    { key: "updates", label: "آپدیت‌ها" },
+    { key: "badges", label: "نشان‌ها و رتبه‌ها" },
+    { key: "similar", label: "محصولات مشابه" },
+  ];
+
+  return (
+    <div className="flex gap-2 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-1.5 pb-2 shadow-[0_12px_32px_rgba(88,28,135,0.05)] [scrollbar-color:#a78bfa_#f1f5f9] [scrollbar-width:thin] sm:rounded-3xl sm:p-2 sm:shadow-[0_16px_45px_rgba(88,28,135,0.06)] sm:[scrollbar-width:none] sm:[&::-webkit-scrollbar]:hidden [&::-webkit-scrollbar]:h-1.5 [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-track]:bg-slate-100 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-violet-300" dir="rtl">
+      {tabs.map((tab) => (
+        <button
+          key={tab.key}
+          type="button"
+          onClick={() => setActiveTab(tab.key)}
+          className={cn(
+            "h-10 shrink-0 cursor-pointer rounded-xl px-4 text-xs font-black transition-all duration-300 focus:outline-none focus:ring-4 focus:ring-violet-100 sm:h-11 sm:rounded-2xl sm:px-5 sm:text-sm",
+            activeTab === tab.key ? "bg-violet-600 text-white shadow-[0_10px_24px_rgba(109,40,217,0.18)]" : "text-slate-500 hover:-translate-y-0.5 hover:bg-violet-50 hover:text-violet-700",
+          )}
+        >
+          {tab.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function Card({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="rounded-[1.5rem] border border-slate-200 bg-white p-4 text-right shadow-[0_14px_38px_rgba(88,28,135,0.05)] sm:rounded-[1.75rem] sm:p-5 sm:shadow-[0_18px_55px_rgba(88,28,135,0.06)]" dir="rtl">
+      <h2 className="mb-3 text-base font-black text-slate-950 sm:mb-4 sm:text-lg">{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+function IntroTab({ product }: { product: ProductDetail }) {
+  return (
+    <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px] xl:gap-5" dir="rtl">
+      <div className="space-y-5">
+        <Card title="درباره محصول">
+          <p className="text-sm font-semibold leading-8 text-slate-600">{product.description}</p>
+          <div className="mt-5 grid gap-3 sm:grid-cols-2">
+            {product.features.map((feature) => (
+              <div key={feature} className="flex items-start justify-start gap-2 rounded-2xl bg-violet-50/60 p-3 text-right text-sm font-bold text-slate-700 transition-all duration-300 hover:-translate-y-0.5 hover:bg-violet-50 hover:shadow-[0_10px_24px_rgba(88,28,135,0.08)]">
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-violet-600" />
+                <span className="min-w-0 flex-1 leading-7">{feature}</span>
+              </div>
+            ))}
+          </div>
+        </Card>
+        <Card title="مناسب برای">
+          <div className="grid gap-3 sm:grid-cols-2">
+            {product.suitableFor.map((item) => (
+              <div key={item} className="flex items-center justify-start gap-3 rounded-2xl border border-violet-100 bg-white p-3 text-right text-sm font-black text-slate-700 transition-all duration-300 hover:-translate-y-0.5 hover:border-violet-200 hover:bg-violet-50 hover:shadow-[0_10px_24px_rgba(88,28,135,0.08)]">
+                <Users className="h-5 w-5 shrink-0 text-violet-600" />
+                <span className="min-w-0 flex-1 leading-7">{item}</span>
+              </div>
+            ))}
+          </div>
+        </Card>
+        <ShareCard product={product} />
+      </div>
+      <Sidebar product={product} />
+    </div>
+  );
+}
+
+function Sidebar({ product }: { product: ProductDetail }) {
+  return (
+    <aside className="space-y-4 xl:space-y-5" dir="rtl">
+      <Card title="سازنده محصول">
+        <div className="group/creator flex items-center gap-3 rounded-[1.35rem] p-1 transition-all duration-300 hover:bg-violet-50/60 sm:gap-4">
+          <div className="relative shrink-0">
+            <span className="absolute -inset-2 rounded-[1.65rem] bg-violet-500/10 opacity-0 blur-xl transition-all duration-500 group-hover/creator:opacity-100" />
+            <div className="relative grid h-16 w-16 place-items-center overflow-hidden rounded-[1.35rem] bg-gradient-to-br from-violet-700 via-violet-500 to-fuchsia-400 text-2xl font-black text-white shadow-[0_16px_34px_rgba(109,40,217,0.26)] ring-4 ring-violet-50 transition-all duration-500 group-hover/creator:-rotate-2 group-hover/creator:scale-[1.04] group-hover/creator:shadow-[0_20px_42px_rgba(109,40,217,0.32)]">
+              <span className="absolute inset-x-0 top-0 h-1/2 bg-white/15" />
+              <span className="absolute -bottom-8 -left-8 h-16 w-16 rounded-full bg-white/15 blur-xl" />
+              <span className="relative tracking-tight">{product.creator.avatarText}</span>
+            </div>
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="text-base font-black text-slate-950 sm:text-lg">{product.creator.name}</p>
+            <p className="mt-1.5 text-xs font-bold leading-6 text-slate-500 sm:mt-2 sm:text-sm sm:leading-7">{product.creator.bio}</p>
+          </div>
+        </div>
+        <div className="relative mt-5 rounded-[1.45rem] bg-slate-50/95 p-3 text-center shadow-inner shadow-slate-200/40">
+          <span className="pointer-events-none absolute inset-y-5 right-1/3 w-px rounded-full bg-slate-200/80" />
+          <span className="pointer-events-none absolute inset-y-5 right-2/3 w-px rounded-full bg-slate-200/80" />
+          <div className="relative grid grid-cols-3">
+            <MiniStat label="امتیاز" value={product.creator.rating} />
+            <MiniStat label="دنبال‌کننده" value={product.creator.followers} />
+            <MiniStat label="محصول" value={product.creator.products} />
+          </div>
+        </div>
+        <button
+          type="button"
+          className="group/creatorBtn relative mt-5 inline-flex h-14 w-full cursor-pointer items-center justify-center gap-3 overflow-hidden rounded-[1.45rem] border border-violet-200/80 bg-violet-50/80 px-5 text-base font-black text-violet-700 shadow-[0_10px_24px_rgba(109,40,217,0.06)] transition-all duration-500 ease-out hover:-translate-y-1 hover:border-violet-300 hover:bg-white hover:text-violet-800 hover:shadow-[0_16px_34px_rgba(109,40,217,0.12)] active:translate-y-0 active:scale-[0.985] focus:outline-none focus:ring-4 focus:ring-violet-100"
+        >
+          <span className="pointer-events-none absolute inset-0 rounded-[1.45rem] border border-transparent transition-all duration-500 group-hover/creatorBtn:border-violet-200" />
+          <span className="pointer-events-none absolute bottom-2 left-8 right-8 h-px origin-center scale-x-0 rounded-full bg-violet-300/80 transition-transform duration-500 ease-out group-hover/creatorBtn:scale-x-100" />
+          <span className="relative grid h-9 w-9 place-items-center rounded-2xl bg-white text-violet-700 shadow-[0_8px_18px_rgba(109,40,217,0.08)] ring-1 ring-violet-100 transition-all duration-500 group-hover/creatorBtn:-translate-y-0.5 group-hover/creatorBtn:rotate-[-6deg] group-hover/creatorBtn:scale-105 group-hover/creatorBtn:bg-violet-100 group-hover/creatorBtn:shadow-[0_12px_24px_rgba(109,40,217,0.12)]">
+            <MessageCircle className="h-5 w-5 transition-transform duration-500 group-hover/creatorBtn:scale-110" />
+          </span>
+          <span className="relative transition-transform duration-500 group-hover/creatorBtn:-translate-x-1">گفت‌وگو با سازنده</span>
+        </button>
+      </Card>
+
+      <ProductInfoCard product={product} />
+    </aside>
+  );
+}
+
+function MiniStat({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="px-3 py-1.5">
+      <p className="text-sm font-black leading-6 text-slate-950">{value}</p>
+      <p className="mt-1 text-[10px] font-bold leading-5 text-slate-400">{label}</p>
+    </div>
+  );
+}
+
+type DiscussionSelectOption = {
+  value: string;
+  label: string;
+};
+
+function DiscussionOptionSelect({
+  label,
+  helper,
+  value,
+  options,
+  onChange,
+  meta,
+  icon: Icon = Tags,
+}: {
+  label: string;
+  helper: string;
+  value: string;
+  options: DiscussionSelectOption[];
+  onChange: (value: string) => void;
+  meta: string;
+  icon?: typeof Tags;
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const wrapperRef = useRef<HTMLDivElement | null>(null);
+  const selectedOption = options.find((option) => option.value === value) ?? options[0];
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const closeOnOutsideClick = (event: MouseEvent) => {
+      if (!wrapperRef.current?.contains(event.target as Node)) {
+        setIsOpen(false);
+      }
+    };
+
+    document.addEventListener("mousedown", closeOnOutsideClick);
+    return () => document.removeEventListener("mousedown", closeOnOutsideClick);
+  }, [isOpen]);
+
+  return (
+    <div ref={wrapperRef} className="relative rounded-[1.25rem] border border-slate-200 bg-white p-2.5 text-right shadow-[0_10px_26px_rgba(15,23,42,0.035)] sm:rounded-[1.45rem] sm:p-3" dir="rtl">
+      <div className="mb-2.5 flex flex-col items-start gap-2 px-0.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3">
+        <div className="flex items-center gap-2.5">
+          <span className="grid h-8 w-8 place-items-center rounded-2xl bg-violet-50 text-violet-700 ring-1 ring-violet-100">
+            <Icon className="h-4 w-4" />
+          </span>
+          <div>
+            <p className="text-xs font-black text-slate-800">{label}</p>
+            <p className="mt-0.5 text-[11px] font-bold leading-5 text-slate-400">{helper}</p>
+          </div>
+        </div>
+        <span className="inline-flex h-7 items-center rounded-full bg-slate-50 px-3 text-[11px] font-black text-violet-700 ring-1 ring-slate-200">
+          {meta}
+        </span>
+      </div>
+
+      <button
+        type="button"
+        onClick={() => setIsOpen((current) => !current)}
+        className={cn(
+          "group flex h-12 w-full cursor-pointer items-center justify-between rounded-[1.15rem] border bg-slate-50 px-3.5 text-right outline-none transition-all duration-300 focus:ring-4 focus:ring-violet-100",
+          isOpen ? "border-violet-200 bg-white shadow-[0_12px_26px_rgba(109,40,217,0.08)]" : "border-slate-200 hover:border-violet-200 hover:bg-violet-50/45",
+        )}
+        aria-expanded={isOpen}
+      >
+        <span className="min-w-0 truncate text-sm font-black text-slate-800">{selectedOption?.label}</span>
+        <span className={cn(
+          "grid h-8 w-8 shrink-0 place-items-center rounded-2xl bg-white text-slate-400 ring-1 ring-slate-200 transition-all duration-300 group-hover:text-violet-700",
+          isOpen && "rotate-180 bg-violet-50 text-violet-700 ring-violet-100",
+        )}>
+          <ChevronDown className="h-4 w-4" />
+        </span>
+      </button>
+
+      {isOpen && (
+        <div className="absolute left-3 right-3 top-[calc(100%-0.25rem)] z-40 mt-2 overflow-hidden rounded-[1.2rem] border border-violet-100 bg-white p-1.5 shadow-[0_22px_50px_rgba(15,23,42,0.14)] ring-1 ring-violet-50">
+          <div className="max-h-64 overflow-y-auto py-1">
+            {options.map((option) => {
+              const isSelected = option.value === value;
+
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  onClick={() => {
+                    onChange(option.value);
+                    setIsOpen(false);
+                  }}
+                  className={cn(
+                    "flex h-11 w-full cursor-pointer items-center justify-between rounded-2xl px-3 text-right text-sm font-black transition-all duration-200 focus:outline-none",
+                    isSelected ? "bg-violet-50 text-violet-700" : "text-slate-600 hover:bg-slate-50 hover:text-slate-900",
+                  )}
+                >
+                  <span>{option.label}</span>
+                  {isSelected && <CheckCircle2 className="h-4 w-4 text-violet-600" />}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function DiscussionsTab({ discussions }: { discussions: Discussion[] }) {
+  const defaultDiscussionTags = useMemo(
+    () => ["سوال", "تجربه استفاده", "امکانات", "قیمت‌گذاری", "پشتیبانی"],
+    [],
+  );
+
+  const [localDiscussions, setLocalDiscussions] = useState<Discussion[]>(discussions);
+  const [activeFilter, setActiveFilter] = useState("همه");
+  const [questionText, setQuestionText] = useState("");
+  const [selectedTag, setSelectedTag] = useState("سوال");
+  const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
+  const [discussionReplies, setDiscussionReplies] = useState<Record<string, DiscussionReply[]>>({});
+  const [openReplyComposer, setOpenReplyComposer] = useState<string | null>(null);
+
+  useEffect(() => {
+    setLocalDiscussions(discussions);
+    setActiveFilter("همه");
+    setQuestionText("");
+    setSelectedTag("سوال");
+    setReplyDrafts({});
+    setDiscussionReplies({});
+    setOpenReplyComposer(null);
+  }, [discussions]);
+
+  const getDiscussionKey = (discussion: Discussion) => discussion.id ?? `${discussion.user}-${discussion.time}-${discussion.question}`;
+
+  const discussionTags = useMemo(() => defaultDiscussionTags, [defaultDiscussionTags]);
+
+  const filterOptions = useMemo(() => ["همه", ...discussionTags], [discussionTags]);
+
+  const filteredDiscussions = useMemo(() => {
+    if (activeFilter === "همه") return localDiscussions;
+    return localDiscussions.filter((discussion) => (discussion.tags ?? []).includes(activeFilter));
+  }, [activeFilter, localDiscussions]);
+
+  const submitDiscussion = () => {
+    const normalizedQuestion = questionText.trim();
+    if (!normalizedQuestion) return;
+
+    setLocalDiscussions((currentDiscussions) => [
+      {
+        user: "کاربر رواج",
+        role: "کاربر",
+        question: normalizedQuestion,
+        tags: [selectedTag],
+        likes: 0,
+        time: "همین الان",
+      },
+      ...currentDiscussions,
+    ]);
+
+    setQuestionText("");
+    setActiveFilter(selectedTag);
+  };
+
+  const submitReply = (discussionKey: string) => {
+    const normalizedReply = (replyDrafts[discussionKey] ?? "").trim();
+    if (!normalizedReply) return;
+
+    setDiscussionReplies((currentReplies) => ({
+      ...currentReplies,
+      [discussionKey]: [
+        {
+          user: "کاربر رواج",
+          role: "کاربر",
+          text: normalizedReply,
+          time: "همین الان",
+        },
+        ...(currentReplies[discussionKey] ?? []),
+      ],
+    }));
+
+    setReplyDrafts((currentDrafts) => ({
+      ...currentDrafts,
+      [discussionKey]: "",
+    }));
+    setOpenReplyComposer(null);
+  };
+
+  return (
+    <Card title="گفت‌وگوی محصول">
+      <div className="mb-4 overflow-hidden rounded-[1.5rem] border border-slate-200 bg-white shadow-[0_12px_32px_rgba(15,23,42,0.04)] sm:mb-5 sm:rounded-[1.75rem] sm:shadow-[0_14px_38px_rgba(15,23,42,0.045)]">
+        <div className="border-b border-slate-100 bg-gradient-to-l from-violet-50/70 via-white to-white p-3 sm:p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <span className="grid h-11 w-11 place-items-center rounded-2xl bg-white text-violet-700 shadow-sm ring-1 ring-violet-100">
+                <MessageCircle className="h-5 w-5" />
+              </span>
+              <div>
+                <h3 className="text-sm font-black text-slate-950">ثبت گفت‌وگو</h3>
+                <p className="mt-1 text-xs font-bold leading-6 text-slate-500">سوال، تجربه یا پیشنهادت را کوتاه و شفاف ثبت کن.</p>
+              </div>
+            </div>
+            <span className="rounded-full bg-white px-3 py-1.5 text-[11px] font-black text-slate-500 ring-1 ring-slate-200">
+              {localDiscussions.length} گفت‌وگو
+            </span>
+          </div>
+        </div>
+
+        <div className="p-4">
+          <textarea
+            value={questionText}
+            onChange={(event) => setQuestionText(event.target.value)}
+            placeholder="مثلاً: آیا برای کافه‌های کوچک هم مناسب است؟"
+            className="min-h-20 w-full resize-none rounded-2xl border border-slate-200 bg-slate-50/80 px-3 py-3 text-sm font-semibold leading-7 text-slate-700 outline-none transition-all duration-300 placeholder:text-slate-400 hover:border-slate-300 focus:border-violet-200 focus:bg-white focus:ring-4 focus:ring-violet-100 sm:min-h-24 sm:px-4"
+          />
+
+          <div className="mt-3">
+            <DiscussionOptionSelect
+              label="نوع گفت‌وگو"
+              helper="برای دسته‌بندی بهتر، فقط یک گزینه انتخاب کن."
+              value={selectedTag}
+              options={discussionTags.map((tag) => ({ value: tag, label: tag }))}
+              onChange={setSelectedTag}
+              meta={`#${selectedTag}`}
+            />
+          </div>
+
+          <div className="mt-3 flex justify-end">
+            <button
+              type="button"
+              onClick={submitDiscussion}
+              disabled={!questionText.trim()}
+              className="inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-2xl bg-violet-600 px-5 text-xs font-black text-white shadow-[0_10px_24px_rgba(109,40,217,0.16)] transition-all duration-300 hover:-translate-y-0.5 hover:bg-violet-700 hover:shadow-[0_14px_30px_rgba(109,40,217,0.20)] active:translate-y-0 active:scale-[0.985] disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-45 focus:outline-none focus:ring-4 focus:ring-violet-100"
+            >
+              <Send className="h-4 w-4" />
+              ارسال گفت‌وگو
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div className="mb-4 rounded-[1.5rem] border border-slate-200 bg-white p-3 shadow-[0_10px_28px_rgba(15,23,42,0.035)]">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3 px-1">
+          <div className="flex items-center gap-2">
+            <span className="grid h-9 w-9 place-items-center rounded-2xl bg-violet-50 text-violet-700 ring-1 ring-violet-100">
+              <Tags className="h-4 w-4" />
+            </span>
+            <div>
+              <h3 className="text-sm font-black text-slate-900">فیلتر گفت‌وگوها</h3>
+              <p className="mt-0.5 text-[11px] font-bold text-slate-400">فقط گفت‌وگوهای همان دسته را نمایش بده.</p>
+            </div>
+          </div>
+          <span className="rounded-full bg-slate-50 px-3 py-1.5 text-[11px] font-black text-slate-500 ring-1 ring-slate-200">
+            {filteredDiscussions.length} مورد
+          </span>
+        </div>
+
+        <div className="flex flex-nowrap gap-2 overflow-x-auto pb-1 [scrollbar-width:none] sm:flex-wrap sm:overflow-visible sm:pb-0 [&::-webkit-scrollbar]:hidden">
+          {filterOptions.map((tag) => {
+            const isActive = activeFilter === tag;
+            const label = tag === "همه" ? "همه" : tag;
+
+            return (
+              <button
+                key={`discussion-filter-${tag}`}
+                type="button"
+                onClick={() => setActiveFilter(tag)}
+                className={cn(
+                  "inline-flex h-10 shrink-0 cursor-pointer items-center justify-center rounded-2xl border px-4 text-xs font-black transition-all duration-300 focus:outline-none focus:ring-4 focus:ring-violet-100",
+                  isActive
+                    ? "border-violet-600 bg-violet-600 text-white shadow-[0_10px_24px_rgba(109,40,217,0.18)]"
+                    : "border-slate-200 bg-slate-50 text-slate-500 hover:-translate-y-0.5 hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700",
+                )}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="space-y-3">
+        {filteredDiscussions.length > 0 ? (
+          filteredDiscussions.map((discussion) => {
+            const discussionKey = getDiscussionKey(discussion);
+            const extraReplies = [...(discussion.replies ?? []), ...(discussionReplies[discussionKey] ?? [])];
+            const totalReplies = (discussion.answer ? 1 : 0) + extraReplies.length;
+
+            return (
+              <article
+                key={discussionKey}
+                className="group rounded-[1.35rem] border border-slate-200 bg-white p-3 shadow-[0_10px_28px_rgba(15,23,42,0.035)] transition-all duration-300 hover:-translate-y-0.5 hover:border-violet-100 hover:shadow-[0_16px_36px_rgba(88,28,135,0.07)] sm:rounded-[1.5rem] sm:p-4"
+              >
+                <div className="flex items-start gap-2.5 sm:gap-3">
+                  <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-violet-50 text-xs font-black text-violet-700 ring-1 ring-violet-100/70 sm:h-11 sm:w-11 sm:rounded-2xl sm:text-sm">
+                    {discussion.user.slice(0, 1)}
+                  </div>
+
+                  <div className="min-w-0 flex-1 text-right">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="font-black text-slate-950">{discussion.user}</p>
+                        {discussion.role && <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-black text-slate-500">{discussion.role}</span>}
+                      </div>
+                      <span className="text-xs font-bold text-slate-400">{discussion.time}</span>
+                    </div>
+
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {(discussion.tags ?? ["بدون تگ"]).map((tag) => (
+                        <span key={`${discussionKey}-${tag}`} className="inline-flex h-6 items-center gap-1 rounded-full bg-slate-50 px-2.5 text-[10px] font-black text-slate-500 ring-1 ring-slate-200/80">
+                          <Tags className="h-3 w-3 text-violet-500" />
+                          {tag}
+                        </span>
+                      ))}
+                    </div>
+
+                    <p className="mt-3 text-sm font-semibold leading-7 text-slate-600">{discussion.question}</p>
+
+                    {discussion.answer && (
+                      <div className="mt-3 rounded-2xl border border-violet-100 bg-violet-50/55 p-3">
+                        <div className="mb-1 flex items-center gap-2">
+                          <span className="h-1.5 w-1.5 rounded-full bg-violet-500" />
+                          <span className="text-[10px] font-black text-violet-700">پاسخ سازنده</span>
+                        </div>
+                        <p className="text-sm font-semibold leading-7 text-slate-700">{discussion.answer}</p>
+                      </div>
+                    )}
+
+                    {extraReplies.length > 0 && (
+                      <div className="mt-3 space-y-2 border-r-2 border-slate-100 pr-3">
+                        {extraReplies.map((reply, index) => (
+                          <div key={`${discussionKey}-reply-${index}`} className="rounded-2xl bg-slate-50/80 p-3 ring-1 ring-slate-200/70">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="text-xs font-black text-slate-700">{reply.user}</span>
+                                {reply.role && <span className="rounded-full bg-white px-2 py-1 text-[10px] font-black text-slate-400 ring-1 ring-slate-200">{reply.role}</span>}
+                              </div>
+                              <span className="text-[11px] font-bold text-slate-400">{reply.time}</span>
+                            </div>
+                            <p className="mt-2 text-sm font-semibold leading-7 text-slate-600">{reply.text}</p>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    <div className="mt-4 flex flex-col items-stretch gap-3 border-t border-slate-100 pt-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+                      <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+                        <button type="button" className="inline-flex cursor-pointer items-center gap-1 text-xs font-black text-slate-400 transition-all duration-300 hover:-translate-y-0.5 hover:text-violet-700 focus:outline-none focus:ring-4 focus:ring-violet-100">
+                          <ThumbsUp className="h-4 w-4" />
+                          مفید بود ({discussion.likes})
+                        </button>
+                        <span className="text-[11px] font-black text-slate-400">{totalReplies} پاسخ</span>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => setOpenReplyComposer((current) => (current === discussionKey ? null : discussionKey))}
+                        className={cn(
+                          "inline-flex h-9 cursor-pointer items-center gap-2 rounded-full px-3 text-xs font-black transition-all duration-300 focus:outline-none focus:ring-4 focus:ring-violet-100",
+                          openReplyComposer === discussionKey
+                            ? "bg-violet-600 text-white shadow-[0_8px_18px_rgba(109,40,217,0.16)]"
+                            : "bg-violet-50 text-violet-700 ring-1 ring-violet-100 hover:-translate-y-0.5 hover:bg-violet-100",
+                        )}
+                      >
+                        <MessageCircle className="h-4 w-4" />
+                        {openReplyComposer === discussionKey ? "بستن پاسخ" : "ثبت پاسخ"}
+                      </button>
+                    </div>
+
+                    {openReplyComposer === discussionKey && (
+                      <div className="mt-3 rounded-2xl border border-violet-100 bg-violet-50/40 p-2.5">
+                        <div className="flex flex-col gap-2 md:flex-row md:items-center">
+                          <input
+                            value={replyDrafts[discussionKey] ?? ""}
+                            onChange={(event) =>
+                              setReplyDrafts((currentDrafts) => ({
+                                ...currentDrafts,
+                                [discussionKey]: event.target.value,
+                              }))
+                            }
+                            placeholder="پاسخ یا تجربه‌ات را بنویس..."
+                            className="h-11 w-full rounded-2xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 outline-none transition-all duration-300 placeholder:text-slate-400 focus:border-violet-200 focus:ring-4 focus:ring-violet-100"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => submitReply(discussionKey)}
+                            disabled={!(replyDrafts[discussionKey] ?? "").trim()}
+                            className="inline-flex h-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-2xl bg-violet-600 px-4 text-xs font-black text-white transition-all duration-300 hover:-translate-y-0.5 hover:bg-violet-700 active:translate-y-0 active:scale-[0.985] disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-45 focus:outline-none focus:ring-4 focus:ring-violet-100"
+                          >
+                            <Send className="h-4 w-4" />
+                            ارسال
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </article>
+            );
+          })
+        ) : (
+          <div className="rounded-[1.5rem] border border-dashed border-violet-200 bg-violet-50/50 p-6 text-center">
+            <MessageCircle className="mx-auto h-8 w-8 text-violet-500" />
+            <p className="mt-3 text-sm font-black text-slate-800">برای این فیلتر هنوز گفت‌وگویی ثبت نشده است.</p>
+            <p className="mt-1 text-xs font-bold leading-6 text-slate-500">اولین سوال یا بازخورد را با همین تگ ارسال کن.</p>
+          </div>
+        )}
+      </div>
+    </Card>
+  );
+}
+
+function UpdatesTab({ updates }: { updates: ProductUpdate[] }) {
+  return (
+    <Card title="آپدیت‌های محصول">
+      <div className="space-y-3">
+        {updates.map((update) => (
+          <article key={update.title} className="rounded-3xl border border-slate-200 bg-white p-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <span className="rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-black text-emerald-700">{update.type}</span>
+              <span className="text-xs font-bold text-slate-400">{update.date}</span>
+            </div>
+            <h3 className="mt-3 text-base font-black text-slate-950">{update.title}</h3>
+            <p className="mt-2 text-sm font-semibold leading-7 text-slate-600">{update.description}</p>
+          </article>
+        ))}
+      </div>
+    </Card>
+  );
+}
+
+function BadgesTab({ product }: { product: ProductDetail }) {
+  return (
+    <Card title="نشان‌ها و رتبه‌ها">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {product.badges.map((badge) => (
+          <div key={badge} className="rounded-3xl border border-amber-100 bg-amber-50 p-5 text-center">
+            <Trophy className="mx-auto h-8 w-8 text-amber-500" />
+            <p className="mt-3 text-sm font-black text-slate-800">{badge}</p>
+          </div>
+        ))}
+      </div>
+    </Card>
+  );
+}
+
+function SimilarProductsTab({ products }: { products: SimilarProduct[] }) {
+  return (
+    <Card title="محصولات مشابه">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {products.map((product) => (
+          <article key={product.name} className="rounded-3xl border border-slate-200 bg-white p-4">
+            <div className={cn("mb-4 h-16 rounded-2xl bg-gradient-to-br", product.accent)} />
+            <h3 className="font-black text-slate-950">{product.name}</h3>
+            <p className="mt-1 text-xs font-semibold leading-5 text-slate-500">{product.tagline}</p>
+            <p className="mt-2 text-[11px] font-black text-amber-500">★ {product.rating}</p>
+          </article>
+        ))}
+      </div>
+    </Card>
+  );
+}
+
+function ShareCard({ product }: { product: ProductDetail }) {
+  const [copied, setCopied] = useState(false);
+  const url = `https://ravaj.ir/products/${product.slug}`;
+  const telegramUrl = `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(product.name)}`;
+
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1400);
+    } catch {
+      setCopied(false);
+    }
+  };
+
+  const handleNativeShare = async () => {
+    const shareNavigator = navigator as Navigator & {
+      share?: (data: { title?: string; text?: string; url?: string }) => Promise<void>;
+    };
+
+    if (shareNavigator.share) {
+      try {
+        await shareNavigator.share({
+          title: product.name,
+          text: product.tagline,
+          url,
+        });
+      } catch {
+        // User cancelled the native share sheet.
+      }
+    } else {
+      await handleCopy();
+    }
+  };
+
+  return (
+    <section
+      className="group/share relative overflow-hidden rounded-[1.5rem] border border-violet-100 bg-white p-4 text-right shadow-[0_14px_42px_rgba(88,28,135,0.045)] transition-all duration-300 hover:border-violet-200 hover:shadow-[0_18px_50px_rgba(88,28,135,0.07)] sm:rounded-[1.75rem] sm:p-5"
+      dir="rtl"
+    >
+      <span className="pointer-events-none absolute -left-16 -top-20 h-40 w-40 rounded-full bg-violet-100/70 blur-3xl transition-transform duration-700 group-hover/share:translate-x-6 group-hover/share:translate-y-4" />
+      <span className="pointer-events-none absolute -bottom-20 right-10 h-36 w-36 rounded-full bg-sky-100/70 blur-3xl transition-transform duration-700 group-hover/share:-translate-x-6 group-hover/share:-translate-y-4" />
+
+      <div className="relative flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0">
+          <div className="inline-flex items-center gap-2 rounded-2xl bg-violet-50 px-3 py-1.5 text-xs font-black text-violet-700">
+            <Share2 className="h-4 w-4" />
+            اشتراک‌گذاری محصول
+          </div>
+          <h2 className="mt-3 text-lg font-black text-slate-950">{product.name} را معرفی کن</h2>
+          <p className="mt-2 max-w-2xl text-sm font-semibold leading-7 text-slate-500">
+            لینک این محصول را برای دوستان، هم‌تیمی‌ها یا کسانی که ممکن است به آن نیاز داشته باشند بفرست.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={handleNativeShare}
+          className="group/nativeShare inline-flex h-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-2xl bg-violet-600 px-4 text-xs font-black text-white shadow-[0_10px_22px_rgba(124,58,237,0.16)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-violet-700 hover:shadow-[0_14px_30px_rgba(124,58,237,0.20)] active:translate-y-0 active:scale-[0.985] focus:outline-none focus:ring-4 focus:ring-violet-100"
+        >
+          <Share2 className="h-4 w-4 transition-transform duration-200 group-hover/nativeShare:-translate-y-0.5 group-hover/nativeShare:translate-x-0.5" />
+          <span>اشتراک‌گذاری سریع</span>
+        </button>
+      </div>
+
+      <div className="relative mt-4 flex flex-col gap-2 rounded-[1.25rem] bg-slate-50/80 p-2.5 ring-1 ring-slate-100 sm:flex-row sm:items-center sm:gap-3 sm:rounded-[1.35rem]">
+        <button
+          type="button"
+          onClick={handleCopy}
+          className={cn(
+            "group/copy inline-flex h-11 shrink-0 cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-2xl px-4 text-xs font-black transition-all duration-300 active:scale-[0.985] focus:outline-none focus:ring-4",
+            copied
+              ? "bg-emerald-50 text-emerald-700 ring-emerald-100"
+              : "bg-white text-violet-700 shadow-sm ring-violet-100 hover:-translate-y-0.5 hover:bg-violet-50 hover:text-violet-800 hover:shadow-[0_10px_22px_rgba(109,40,217,0.10)]",
+          )}
+        >
+          {copied ? <CheckCircle2 className="h-4 w-4" /> : <Copy className="h-4 w-4 transition-transform duration-300 group-hover/copy:rotate-[-6deg]" />}
+          {copied ? "کپی شد" : "کپی لینک"}
+        </button>
+
+        <div className="min-w-0 flex-1 rounded-2xl bg-white px-3 py-3 text-left text-xs font-bold text-slate-500 ring-1 ring-slate-100 transition-all duration-300 hover:ring-violet-100" dir="ltr">
+          <span className="block truncate">{url}</span>
+        </div>
+
+        <div className="flex shrink-0 justify-end gap-2">
+          <a
+            href={telegramUrl}
+            target="_blank"
+            rel="noreferrer"
+            aria-label="اشتراک‌گذاری در تلگرام"
+            className="group/telegram grid h-11 w-11 cursor-pointer place-items-center rounded-2xl bg-sky-50 text-sky-600 transition-all duration-300 hover:-translate-y-0.5 hover:bg-sky-100 hover:text-sky-700 hover:shadow-[0_12px_26px_rgba(2,132,199,0.12)] focus:outline-none focus:ring-4 focus:ring-sky-100"
+          >
+            <Send className="h-4 w-4 transition-transform duration-300 group-hover/telegram:-translate-y-0.5" />
+          </a>
+          <button
+            type="button"
+            onClick={handleNativeShare}
+            aria-label="باز کردن پنجره اشتراک‌گذاری"
+            className="group/shareIcon grid h-11 w-11 cursor-pointer place-items-center rounded-2xl bg-violet-50 text-violet-600 transition-all duration-300 hover:-translate-y-0.5 hover:bg-violet-100 hover:text-violet-700 hover:shadow-[0_12px_26px_rgba(88,28,135,0.12)] focus:outline-none focus:ring-4 focus:ring-violet-100"
+          >
+            <Share2 className="h-4 w-4 transition-transform duration-300 group-hover/shareIcon:-translate-y-0.5" />
+          </button>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export default function RavajProductDetailPage({ product }: { product: ProductDetail }) {
+  const [activeTab, setActiveTab] = useState<ActiveTab>("intro");
+  const [selectedVoteKey, setSelectedVoteKey] = useState<string | null>(null);
+
+  useEffect(() => {
+    setSelectedVoteKey(null);
+  }, [product.slug]);
+
+  const handleVoteButtonClick = () => {
+    if (selectedVoteKey) return;
+    setSelectedVoteKey("product-upvote");
+  };
+  const tabsContent = useMemo(() => {
+    if (activeTab === "intro") return <IntroTab product={product} />;
+    if (activeTab === "discussions") return <DiscussionsTab discussions={product.discussions} />;
+    if (activeTab === "updates") return <UpdatesTab updates={product.updates} />;
+    if (activeTab === "badges") return <BadgesTab product={product} />;
+    return <SimilarProductsTab products={product.similarProducts} />;
+  }, [activeTab, product]);
+
+  return (
+    <main dir="rtl" lang="fa" className="min-h-screen bg-[#fbfaff] text-right text-slate-950" style={{ direction: "rtl" }}>
+      <div className="mx-auto mt-17 max-w-[1500px] px-3 py-4 sm:px-5 sm:py-6 lg:px-8 lg:py-8" dir="rtl">
+        <nav className="mb-4 flex items-center gap-2 overflow-x-auto whitespace-nowrap text-[11px] font-bold text-slate-500 [scrollbar-width:none] sm:mb-5 sm:text-xs [&::-webkit-scrollbar]:hidden" dir="rtl">
+          <span>خانه</span>
+          <ChevronLeft className="h-4 w-4" />
+          <span>محصولات</span>
+          <ChevronLeft className="h-4 w-4" />
+          <span>{product.name}</span>
+        </nav>
+
+        <div className="grid items-stretch gap-4 lg:auto-rows-fr lg:grid-cols-[minmax(0,1.38fr)_430px] lg:gap-5 lg:[direction:ltr]">
+          <div className="order-2 min-w-0 h-full lg:order-1 lg:[direction:rtl]" dir="rtl">
+            <ProductGallery images={product.gallery} />
+          </div>
+          <aside className="order-1 min-w-0 h-full lg:order-2 lg:[direction:rtl]" dir="rtl">
+            <ProductHeroCard product={product} hasVoted={Boolean(selectedVoteKey)} onVoteClick={handleVoteButtonClick} />
+          </aside>
+        </div>
+
+        <div id="product-tabs" className="mt-4 space-y-4 scroll-mt-4 sm:mt-5 sm:space-y-5 sm:scroll-mt-6" dir="rtl">
+          <StatsStrip product={product} />
+          <ReactionsBar reactions={product.reactions} />
+          <Tabs activeTab={activeTab} setActiveTab={setActiveTab} />
+          {tabsContent}
+        </div>
+      </div>
+    </main>
+  );
+}

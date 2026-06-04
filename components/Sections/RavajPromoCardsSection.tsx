@@ -1,0 +1,264 @@
+"use client";
+
+import Image from "next/image";
+import type { ElementType } from "react";
+import { ArrowUpLeft, Lightbulb, PackagePlus, PlusCircle, Sparkles } from "lucide-react";
+
+type Accent = "green" | "purple" | "amber";
+
+type PromoCard = {
+  title: string;
+  description: string;
+  helper?: string;
+  cta: string;
+  href: string;
+  imageSrc: string;
+  imageAlt: string;
+  accent: Accent;
+  icon: ElementType;
+  features?: string[];
+  imageClassName: string;
+};
+
+const cards: PromoCard[] = [
+  {
+    title: "کاش یکی می‌ساخت...؟",
+    description: "نیازی داری که هنوز محصول خوبی برای آن پیدا نکردی؟",
+    helper: "ثبتش کن تا بقیه ببینند و سازنده‌ها برای ساختش اقدام کنند.",
+    cta: "نیازم را ثبت کنم",
+    href: "/needs/new",
+    imageSrc: "/images/ravaj-promo-cards/need-lightbulb.svg",
+    imageAlt: "تصویر سه‌بعدی لامپ برای ثبت نیاز در رواج",
+    accent: "green",
+    icon: Lightbulb,
+    imageClassName:
+      "w-[120px] sm:w-[138px] lg:w-[130px] xl:w-[150px] 2xl:w-[162px] -rotate-6",
+  },
+  {
+    title: "محصول داری ولی سایت نداری؟",
+    description:
+      "در رواج می‌تونی محصولت را به‌سادگی معرفی کنی و از طریق پیام، واتساپ، اینستاگرام یا تماس مشتری بگیری.",
+    cta: "محصولم را معرفی کنم",
+    href: "/submit",
+    imageSrc: "/images/ravaj-promo-cards/purple-bag.svg",
+    imageAlt: "تصویر سه‌بعدی کیف بنفش برای معرفی محصول",
+    accent: "purple",
+    icon: PackagePlus,
+    imageClassName:
+      "w-[114px] sm:w-[132px] lg:w-[124px] xl:w-[144px] 2xl:w-[156px] rotate-3",
+  },
+  {
+    title: "همراهان اولیه",
+    description:
+      "اگر محصولی به دلت نشست، همراهش شو و هنگام رونمایی، هدیه همراهی‌ات را بگیر.",
+    cta: "محصول‌ها را ببین",
+    href: "/products",
+    imageSrc: "/images/ravaj-promo-cards/early-gifts.svg",
+    imageAlt: "تصویر سه‌بعدی جعبه‌های هدیه برای همراهان اولیه",
+    accent: "amber",
+    icon: Sparkles,
+    features: ["تخفیف ویژه", "استفاده رایگان", "دسترسی زودتر"],
+    imageClassName:
+      "w-[126px] sm:w-[146px] lg:w-[140px] xl:w-[160px] 2xl:w-[174px] rotate-2",
+  },
+];
+
+const accentStyles: Record<
+  Accent,
+  {
+    card: string;
+    glow: string;
+    title: string;
+    text: string;
+    button: string;
+    buttonIcon: string;
+    dot: string;
+    imageGlow: string;
+  }
+> = {
+  green: {
+    card: "border-emerald-100 bg-[linear-gradient(135deg,#f7fffb_0%,#eefbf6_48%,#ffffff_100%)] hover:border-emerald-200",
+    glow:
+      "bg-[radial-gradient(circle_at_18%_44%,rgba(16,185,129,0.16),transparent_28%),radial-gradient(circle_at_86%_20%,rgba(16,185,129,0.11),transparent_30%)]",
+    title: "text-emerald-800",
+    text: "text-slate-700",
+    button:
+      "border-emerald-200 bg-white/72 text-emerald-700 hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-800",
+    buttonIcon: "text-emerald-600",
+    dot: "bg-emerald-500/80",
+    imageGlow: "bg-emerald-200/35",
+  },
+  purple: {
+    card: "border-violet-100 bg-[linear-gradient(135deg,#fbf8ff_0%,#f2ebff_50%,#ffffff_100%)] hover:border-violet-200",
+    glow:
+      "bg-[radial-gradient(circle_at_18%_42%,rgba(124,58,237,0.20),transparent_30%),radial-gradient(circle_at_84%_18%,rgba(124,58,237,0.11),transparent_31%)]",
+    title: "text-violet-700",
+    text: "text-slate-700",
+    button:
+      "border-violet-200 bg-white/72 text-violet-700 hover:border-violet-300 hover:bg-violet-50 hover:text-violet-800",
+    buttonIcon: "text-violet-600",
+    dot: "bg-violet-500/85",
+    imageGlow: "bg-violet-200/40",
+  },
+  amber: {
+    card: "border-amber-100 bg-[linear-gradient(135deg,#fffdf6_0%,#fff4dc_52%,#ffffff_100%)] hover:border-amber-200",
+    glow:
+      "bg-[radial-gradient(circle_at_18%_44%,rgba(245,158,11,0.18),transparent_30%),radial-gradient(circle_at_84%_18%,rgba(245,158,11,0.10),transparent_31%)]",
+    title: "text-amber-800",
+    text: "text-slate-700",
+    button:
+      "border-amber-200 bg-white/72 text-amber-800 hover:border-amber-300 hover:bg-amber-50 hover:text-amber-900",
+    buttonIcon: "text-amber-700",
+    dot: "bg-amber-500/85",
+    imageGlow: "bg-amber-200/38",
+  },
+};
+
+function cn(...classes: Array<string | false | null | undefined>) {
+  return classes.filter(Boolean).join(" ");
+}
+
+export default function RavajPromoCardsSectionTitleFixed() {
+  return (
+    <section
+      dir="rtl"
+      className="w-full overflow-hidden bg-[#fbfbff] px-4 py-8 sm:px-5 md:px-6 lg:px-8 xl:py-10"
+    >
+      <div className="mx-auto w-full max-w-[1900px]">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3 xl:gap-5">
+          {cards.map((card) => (
+            <PromoCardItem key={card.title} card={card} />
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function PromoCardItem({ card }: { card: PromoCard }) {
+  const styles = accentStyles[card.accent];
+  const Icon = card.icon;
+
+  return (
+    <article
+      className={cn(
+        "group relative isolate min-h-[250px] overflow-hidden rounded-[24px] border p-4 text-right shadow-[0_16px_48px_rgba(43,31,93,0.07)] transition-all duration-500 hover:-translate-y-1 hover:shadow-[0_24px_70px_rgba(43,31,93,0.10)] sm:min-h-[260px] sm:p-5 lg:min-h-[264px] xl:min-h-[278px]",
+        styles.card,
+      )}
+    >
+      <span aria-hidden="true" className={cn("pointer-events-none absolute inset-0 -z-10", styles.glow)} />
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 -z-10 bg-[linear-gradient(90deg,rgba(255,255,255,0.76),transparent_46%,rgba(255,255,255,0.34))]"
+      />
+
+      <div className="absolute right-4 top-4 z-20 inline-flex h-10 w-10 items-center justify-center rounded-2xl bg-white/78 shadow-[0_12px_30px_rgba(43,31,93,0.08)] ring-1 ring-white/80 backdrop-blur sm:right-5 sm:top-5 sm:h-11 sm:w-11">
+        <Icon className={cn("h-5 w-5 sm:h-5.5 sm:w-5.5", styles.buttonIcon)} />
+      </div>
+
+      <div className="pointer-events-none absolute bottom-0 left-0 top-0 z-0 flex w-[34%] items-center justify-center sm:w-[31%] lg:w-[34%] xl:w-[36%]">
+        <span
+          aria-hidden="true"
+          className={cn(
+            "absolute left-1/2 top-1/2 h-28 w-28 -translate-x-1/2 -translate-y-1/2 rounded-full blur-2xl transition-transform duration-500 group-hover:scale-125 sm:h-36 sm:w-36",
+            styles.imageGlow,
+          )}
+        />
+
+        <Image
+          src={card.imageSrc}
+          alt={card.imageAlt}
+          width={420}
+          height={420}
+          sizes="(min-width: 1536px) 180px, (min-width: 1280px) 165px, (min-width: 1024px) 145px, 145px"
+          className={cn(
+            "promo-card-asset h-auto object-contain drop-shadow-[0_24px_32px_rgba(43,31,93,0.14)] transition-transform duration-500 group-hover:scale-[1.045]",
+            card.imageClassName,
+            card.accent === "green" && "promo-float-a",
+            card.accent === "purple" && "promo-float-b",
+            card.accent === "amber" && "promo-float-c",
+          )}
+          priority={false}
+        />
+      </div>
+
+      <div className="relative z-10 flex min-h-[216px] max-w-[70%] flex-col justify-center pr-0 pl-2 pt-12 sm:max-w-[72%] sm:pt-14 lg:min-h-[228px] lg:max-w-[68%] xl:min-h-[240px]">
+        <h3
+          className={cn(
+            "max-w-[340px] text-[20px] font-black leading-8 tracking-tight sm:max-w-[370px] sm:text-[22px] xl:text-[25px] xl:leading-9",
+            styles.title,
+          )}
+        >
+          {card.title}
+        </h3>
+
+        <p
+          className={cn(
+            "mt-3 max-w-[330px] text-[12.5px] font-extrabold leading-7 sm:text-[13.5px] xl:text-[14.5px] xl:leading-8",
+            styles.text,
+          )}
+        >
+          {card.description}
+        </p>
+
+        {card.helper && (
+          <p className="mt-2 max-w-[330px] text-[11.5px] font-bold leading-6 text-slate-500 sm:text-[12.5px] xl:text-[13px]">
+            {card.helper}
+          </p>
+        )}
+
+        {card.features && (
+          <ul className="mt-3 space-y-2 text-[11.5px] font-black text-slate-600 sm:text-[12px] xl:text-[13px]">
+            {card.features.map((feature) => (
+              <li key={feature} className="flex items-center gap-2">
+                <span className={cn("h-1.5 w-1.5 rounded-full shadow-[0_0_0_4px_rgba(255,255,255,0.75)]", styles.dot)} />
+                <span>{feature}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        <a
+          href={card.href}
+          className={cn(
+            "mt-4 inline-flex h-10 w-fit items-center justify-center gap-2 rounded-2xl border px-4 text-[12px] font-black no-underline shadow-[0_10px_28px_rgba(43,31,93,0.06)] backdrop-blur transition-all duration-300 hover:-translate-x-1 active:translate-y-0.5 xl:h-11 xl:px-5 xl:text-[13px]",
+            styles.button,
+          )}
+        >
+          <PlusCircle className={cn("h-4 w-4", styles.buttonIcon)} />
+          <span>{card.cta}</span>
+          <ArrowUpLeft className="h-3.5 w-3.5 opacity-0 transition-all duration-300 group-hover:translate-x-[-2px] group-hover:translate-y-[-2px] group-hover:opacity-100" />
+        </a>
+      </div>
+
+      <style jsx global>{`
+        @keyframes ravajPromoFloatA {
+          0%, 100% { transform: rotate(-6deg) translateY(0) scale(1); }
+          50% { transform: rotate(-3deg) translateY(-8px) scale(1.025); }
+        }
+
+        @keyframes ravajPromoFloatB {
+          0%, 100% { transform: rotate(3deg) translateY(0) scale(1); }
+          50% { transform: rotate(0deg) translateY(-9px) scale(1.025); }
+        }
+
+        @keyframes ravajPromoFloatC {
+          0%, 100% { transform: rotate(2deg) translateY(0) scale(1); }
+          50% { transform: rotate(5deg) translateY(-7px) scale(1.02); }
+        }
+
+        .promo-float-a { animation: ravajPromoFloatA 4.8s ease-in-out infinite; }
+        .promo-float-b { animation: ravajPromoFloatB 5.2s ease-in-out infinite .15s; }
+        .promo-float-c { animation: ravajPromoFloatC 4.9s ease-in-out infinite .3s; }
+
+        @media (prefers-reduced-motion: reduce) {
+          .promo-float-a,
+          .promo-float-b,
+          .promo-float-c {
+            animation: none;
+          }
+        }
+      `}</style>
+    </article>
+  );
+}
