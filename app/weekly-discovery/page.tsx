@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import type { LucideIcon } from "lucide-react";
 import {
   BarChart3,
@@ -22,7 +22,7 @@ import {
 } from "lucide-react";
 
 /**
- * نسخه v33: دکمه‌های صفحه فعال شدند؛ دکمه ساخت کارت به اشتراک‌گذاری تغییر کرد، ذخیره تصویر PNG شد و انیمیشن هاور اضافه شد
+ * نسخه v40: خروجی PNG از خود سطح اصلی کارت گرفته می‌شود تا دقیقا دور همان برودر اصلی کراپ شود و فضای بیرونی سفید/خنثی بماند
  * نام فایل در پروژه: جزئیات تغییر داده شده
  * مسیر پیشنهادی در Next.js:
  * app/weekly-discovery/page.tsx
@@ -242,150 +242,51 @@ function compact(value: number) {
   return String(value);
 }
 
-function escapeSvgText(value: string | number) {
-  return String(value)
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-}
-
-function buildWeeklyShareSvg({
-  topThree,
-  totalLikes,
-  productCount,
-  ideaCount,
-  campaignCount,
-  sharePosition,
-}: {
-  topThree: WeeklyItem[];
-  totalLikes: number;
-  productCount: number;
-  ideaCount: number;
-  campaignCount: number;
-  sharePosition: number;
-}) {
-  const first = topThree[0];
-  const second = topThree[1];
-  const third = topThree[2];
-
-  const card = (item: WeeklyItem | undefined, rank: number, x: number, y: number) => {
-    if (!item) return "";
-    const ring = rank === 1 ? "#f5c542" : rank === 2 ? "#a78bfa" : "#86efac";
-    return `
-      <g transform="translate(${x}, ${y})">
-        <rect x="0" y="0" width="230" height="230" rx="38" fill="#ffffff" opacity="0.72"/>
-        <rect x="18" y="18" width="194" height="132" rx="30" fill="${rank === 1 ? "#fff7dd" : rank === 2 ? "#f4f0ff" : "#effdf4"}"/>
-        <text x="115" y="102" text-anchor="middle" dominant-baseline="middle" font-size="64">${escapeSvgText(item.emoji)}</text>
-        <circle cx="115" cy="155" r="28" fill="#fff" stroke="${ring}" stroke-width="6"/>
-        <text x="115" y="164" text-anchor="middle" font-size="30" font-weight="900" fill="#111827">${escapeSvgText(fa(rank))}</text>
-        <text x="115" y="198" text-anchor="middle" font-size="22" font-weight="900" fill="#111827">${escapeSvgText(item.title)}</text>
-        <text x="115" y="224" text-anchor="middle" font-size="18" font-weight="800" fill="#ef3f61">♥ ${escapeSvgText(fa(item.likes))} لایک</text>
-      </g>`;
-  };
-
-  return `<?xml version="1.0" encoding="UTF-8"?>
-<svg width="1600" height="900" viewBox="0 0 1600 900" xmlns="http://www.w3.org/2000/svg" direction="rtl">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#ffffff"/>
-      <stop offset="58%" stop-color="#fbf9ff"/>
-      <stop offset="100%" stop-color="#fff6df"/>
-    </linearGradient>
-    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#fff9ea"/>
-      <stop offset="100%" stop-color="#fff3c4"/>
-    </linearGradient>
-    <filter id="shadow" x="-10%" y="-10%" width="120%" height="120%">
-      <feDropShadow dx="0" dy="24" stdDeviation="30" flood-color="#6d28d9" flood-opacity="0.13"/>
-    </filter>
-  </defs>
-
-  <rect width="1600" height="900" rx="54" fill="#fbf9ff"/>
-  <rect x="68" y="58" width="1464" height="784" rx="48" fill="url(#bg)" stroke="#ddd1ff" stroke-width="4" filter="url(#shadow)"/>
-  <rect x="102" y="90" width="1396" height="720" rx="38" fill="none" stroke="#f2c94c" stroke-width="4"/>
-
-  <text x="800" y="160" text-anchor="middle" font-size="46" font-weight="900" fill="#6d28d9">رواج</text>
-  <text x="800" y="245" text-anchor="middle" font-size="72" font-weight="900" fill="#090b1a">کشف‌های این هفته رواج</text>
-  <rect x="705" y="282" width="190" height="56" rx="28" fill="#fff" stroke="#f2c94c" stroke-width="2"/>
-  <text x="800" y="318" text-anchor="middle" font-size="26" font-weight="900" fill="#6d28d9">هفته ۲۰</text>
-
-  <g transform="translate(112, 380)">
-    <rect width="250" height="330" rx="34" fill="#ffffff" opacity="0.9" stroke="#f1f5f9"/>
-    <rect x="28" y="28" width="194" height="60" rx="24" fill="#f3edff"/>
-    <text x="125" y="67" text-anchor="middle" font-size="22" font-weight="900" fill="#6d28d9">خلاصه رقابت هفته</text>
-    <text x="205" y="130" font-size="22" font-weight="900" fill="#6d28d9">محصول</text>
-    <text x="45" y="130" font-size="22" font-weight="900" fill="#111827">${escapeSvgText(fa(productCount))}</text>
-    <line x1="28" y1="154" x2="222" y2="154" stroke="#e5e7eb"/>
-    <text x="205" y="194" font-size="22" font-weight="900" fill="#2f9461">ایده</text>
-    <text x="45" y="194" font-size="22" font-weight="900" fill="#111827">${escapeSvgText(fa(ideaCount))}</text>
-    <line x1="28" y1="218" x2="222" y2="218" stroke="#e5e7eb"/>
-    <text x="205" y="258" font-size="22" font-weight="900" fill="#d97706">کمپین</text>
-    <text x="45" y="258" font-size="22" font-weight="900" fill="#111827">${escapeSvgText(fa(campaignCount))}</text>
-    <line x1="28" y1="282" x2="222" y2="282" stroke="#e5e7eb"/>
-    <text x="205" y="322" font-size="22" font-weight="900" fill="#e11d48">لایک کل</text>
-    <text x="45" y="322" font-size="22" font-weight="900" fill="#111827">${escapeSvgText(fa(totalLikes))}</text>
-  </g>
-
-  ${card(third, 3, 440, 380)}
-  ${card(second, 2, 685, 380)}
-  ${card(first, 1, 930, 380)}
-
-  <g transform="translate(320, 735)">
-    <rect width="960" height="90" rx="34" fill="url(#gold)" stroke="#f2c94c" stroke-width="2"/>
-    <circle cx="70" cy="45" r="34" fill="#7c3aed"/>
-    <text x="70" y="57" text-anchor="middle" font-size="30" fill="#fff">👥</text>
-    <text x="520" y="57" text-anchor="middle" font-size="34" font-weight="900" fill="#111827">
-      تو <tspan fill="#6d28d9">${escapeSvgText(fa(sharePosition))}مین</tspan> نفری هستی که این کارت را به اشتراک می‌گذاری
-    </text>
-  </g>
-</svg>`;
-}
-
-async function createWeeklySharePngBlob(args: {
-  topThree: WeeklyItem[];
-  totalLikes: number;
-  productCount: number;
-  ideaCount: number;
-  campaignCount: number;
-  sharePosition: number;
-}) {
-  const svg = buildWeeklyShareSvg(args);
-  const svgBlob = new Blob([svg], { type: "image/svg+xml;charset=utf-8" });
-  const svgUrl = URL.createObjectURL(svgBlob);
-
-  try {
-    const image = new Image();
-    image.decoding = "async";
-    const loaded = new Promise<HTMLImageElement>((resolve, reject) => {
-      image.onload = () => resolve(image);
-      image.onerror = reject;
-    });
-
-    image.src = svgUrl;
-    await loaded;
-
-    const canvas = document.createElement("canvas");
-    canvas.width = 1600;
-    canvas.height = 900;
-
-    const ctx = canvas.getContext("2d");
-    if (!ctx) throw new Error("Canvas is not supported.");
-
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.drawImage(image, 0, 0);
-
-    return await new Promise<Blob>((resolve, reject) => {
-      canvas.toBlob((blob) => {
-        if (blob) resolve(blob);
-        else reject(new Error("Could not create PNG image."));
-      }, "image/png", 1);
-    });
-  } finally {
-    URL.revokeObjectURL(svgUrl);
+async function createPngFromElement(element: HTMLElement) {
+  if (document.fonts?.ready) {
+    await document.fonts.ready;
   }
+
+  const { toPng } = await import("html-to-image");
+
+  const rect = element.getBoundingClientRect();
+  const width = Math.ceil(rect.width);
+  const height = Math.ceil(rect.height);
+  const pixelRatio = Math.min(3, Math.max(2, window.devicePixelRatio || 2));
+
+  return toPng(element, {
+    cacheBust: true,
+    backgroundColor: "#ffffff",
+    pixelRatio,
+    width,
+    height,
+    canvasWidth: width * pixelRatio,
+    canvasHeight: height * pixelRatio,
+    skipAutoScale: true,
+    style: {
+      margin: "0",
+      transform: "none",
+      transformOrigin: "top left",
+      background: "#ffffff",
+    },
+  });
 }
+
+async function dataUrlToFile(dataUrl: string, fileName: string) {
+  const response = await fetch(dataUrl);
+  const blob = await response.blob();
+  return new File([blob], fileName, { type: blob.type || "image/png" });
+}
+
+function downloadDataUrl(dataUrl: string, fileName: string) {
+  const link = document.createElement("a");
+  link.href = dataUrl;
+  link.download = fileName;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+}
+
 
 export default function WeeklyDiscoveryPage() {
   const [activeFilter, setActiveFilter] = useState<FilterType>("all");
@@ -438,10 +339,10 @@ export default function WeeklyDiscoveryPage() {
                     key={filter.key}
                     onClick={() => setActiveFilter(filter.key)}
                     className={cn(
-                      "group relative inline-flex min-w-[94px] cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-[18px] border px-5 py-3 text-sm font-black transition duration-300 before:absolute before:inset-y-0 before:left-0 before:w-0 before:transition-all before:duration-500 hover:-translate-y-0.5 hover:before:w-full",
+                      "group relative inline-flex min-w-[94px] cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-[18px] border px-5 py-3 text-sm font-black transition-all duration-300 hover:-translate-y-0.5",
                       isActive
-                        ? "border-[#7c3aed] bg-[#7c3aed] text-white shadow-[0_14px_28px_rgba(124,58,237,0.22)] before:bg-white/15"
-                        : "border-slate-200 bg-white text-slate-600 before:bg-violet-50 hover:text-violet-700"
+                        ? "border-[#7c3aed] bg-gradient-to-l from-[#5b21b6] to-[#7c3aed] text-white shadow-[0_14px_28px_rgba(124,58,237,0.22)] hover:shadow-[0_18px_34px_rgba(124,58,237,0.28)]"
+                        : "border-slate-200 bg-white text-slate-600 before:absolute before:inset-y-0 before:left-0 before:w-0 before:bg-violet-50 before:transition-all before:duration-500 hover:text-violet-700 hover:before:w-full"
                     )}
                   >
                     <Icon className="relative z-10 h-4 w-4 transition duration-300 group-hover:-translate-y-0.5 group-hover:scale-110" />
@@ -526,7 +427,7 @@ function HeroSection({
           <button
             type="button"
             onClick={() => document.getElementById("weekly-share-card")?.scrollIntoView({ behavior: "smooth", block: "center" })}
-            className="group relative inline-flex cursor-pointer items-center gap-2 overflow-hidden rounded-2xl bg-gradient-to-l from-[#5b21b6] to-[#7c3aed] px-7 py-4 text-sm font-black text-white shadow-[0_20px_40px_rgba(124,58,237,0.25)] transition duration-300 before:absolute before:inset-y-0 before:left-0 before:w-0 before:bg-white/15 before:transition-all before:duration-500 hover:-translate-y-0.5 hover:before:w-full active:scale-[0.98]"
+            className="group relative inline-flex cursor-pointer items-center gap-2 overflow-hidden rounded-2xl bg-gradient-to-l from-[#5b21b6] via-[#7c3aed] to-[#4c1d95] bg-[length:180%_100%] px-7 py-4 text-sm font-black text-white shadow-[0_20px_40px_rgba(124,58,237,0.25)] transition-all duration-300 after:absolute after:inset-0 after:-translate-x-[120%] after:bg-[linear-gradient(110deg,transparent_0%,rgba(255,255,255,0.28)_45%,transparent_70%)] after:transition-transform after:duration-700 hover:-translate-y-0.5 hover:bg-[position:100%_0] hover:shadow-[0_24px_46px_rgba(124,58,237,0.32)] hover:after:translate-x-[120%] active:scale-[0.98]"
           >
             <Rocket className="relative z-10 h-4 w-4 transition duration-300 group-hover:-translate-y-0.5 group-hover:rotate-12 group-hover:scale-110" />
             <span className="relative z-10">جعبه هفته رو رواج بده</span>
@@ -774,22 +675,29 @@ function WeeklyShareCardSection({
   ideaCount: number;
   campaignCount: number;
   sharePosition: number;
+  captureRef?: { current: HTMLDivElement | null };
 }) {
-  const sharePayload = {
-    topThree,
-    totalLikes,
-    productCount,
-    ideaCount,
-    campaignCount,
-    sharePosition,
-  };
+  const captureSurfaceRef = useRef<HTMLDivElement>(null);
+  const [isSharing, setIsSharing] = useState(false);
+  const [isDownloading, setIsDownloading] = useState(false);
+
+  async function getShareCardImage() {
+    const element = captureSurfaceRef.current;
+
+    if (!element) {
+      throw new Error("Share card capture surface was not found.");
+    }
+
+    return createPngFromElement(element);
+  }
 
   async function handleShareCard() {
     const shareText = `تو ${fa(sharePosition)}مین نفری هستی که کارت هفتگی رواج را به اشتراک می‌گذاری.`;
 
     try {
-      const pngBlob = await createWeeklySharePngBlob(sharePayload);
-      const file = new File([pngBlob], "ravaj-weekly-card.png", { type: "image/png" });
+      setIsSharing(true);
+      const dataUrl = await getShareCardImage();
+      const file = await dataUrlToFile(dataUrl, "ravaj-weekly-card.png");
 
       if (navigator.canShare?.({ files: [file] })) {
         await navigator.share({
@@ -814,23 +722,21 @@ function WeeklyShareCardSection({
     } catch (error) {
       console.error(error);
       window.alert("اشتراک‌گذاری انجام نشد. دوباره تلاش کن.");
+    } finally {
+      setIsSharing(false);
     }
   }
 
   async function handleDownloadImage() {
     try {
-      const pngBlob = await createWeeklySharePngBlob(sharePayload);
-      const pngUrl = URL.createObjectURL(pngBlob);
-      const link = document.createElement("a");
-      link.href = pngUrl;
-      link.download = "ravaj-weekly-card.png";
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      URL.revokeObjectURL(pngUrl);
+      setIsDownloading(true);
+      const dataUrl = await getShareCardImage();
+      downloadDataUrl(dataUrl, "ravaj-weekly-card.png");
     } catch (error) {
       console.error(error);
       window.alert("ذخیره تصویر انجام نشد. دوباره تلاش کن.");
+    } finally {
+      setIsDownloading(false);
     }
   }
 
@@ -842,14 +748,22 @@ function WeeklyShareCardSection({
     >
       <div className="grid gap-0 lg:grid-cols-[1.24fr_0.76fr] print:block">
         <div className="bg-[radial-gradient(circle_at_top_left,rgba(124,58,237,0.09),transparent_35%),radial-gradient(circle_at_bottom_right,rgba(251,191,36,0.10),transparent_30%)] p-4 md:p-5 print:bg-white print:p-0">
-          <SharePreview
-            topThree={topThree}
-            totalLikes={totalLikes}
-            productCount={productCount}
-            ideaCount={ideaCount}
-            campaignCount={campaignCount}
-            sharePosition={sharePosition}
-          />
+          <div
+            className={cn(
+              "bg-transparent",
+              (isSharing || isDownloading) && "overflow-visible"
+            )}
+          >
+            <SharePreview
+              captureRef={captureSurfaceRef}
+              topThree={topThree}
+              totalLikes={totalLikes}
+              productCount={productCount}
+              ideaCount={ideaCount}
+              campaignCount={campaignCount}
+              sharePosition={sharePosition}
+            />
+          </div>
         </div>
 
         <div
@@ -902,17 +816,19 @@ function WeeklyShareCardSection({
             <button
               type="button"
               onClick={handleShareCard}
-              className="group relative inline-flex cursor-pointer items-center gap-2 overflow-hidden rounded-[18px] bg-gradient-to-l from-[#5b21b6] to-[#7c3aed] px-6 py-3 text-sm font-black text-white shadow-[0_14px_28px_rgba(124,58,237,0.2)] transition duration-300 before:absolute before:inset-y-0 before:left-0 before:w-0 before:bg-white/16 before:transition-all before:duration-500 hover:-translate-y-0.5 hover:shadow-[0_18px_34px_rgba(124,58,237,0.28)] hover:before:w-full active:scale-[0.98]"
+              disabled={isSharing}
+              className="group relative inline-flex cursor-pointer items-center gap-2 overflow-hidden rounded-[18px] bg-gradient-to-l from-[#5b21b6] via-[#7c3aed] to-[#4c1d95] bg-[length:180%_100%] px-6 py-3 text-sm font-black text-white shadow-[0_14px_28px_rgba(124,58,237,0.2)] transition-all duration-300 after:absolute after:inset-0 after:-translate-x-[120%] after:bg-[linear-gradient(110deg,transparent_0%,rgba(255,255,255,0.30)_45%,transparent_70%)] after:transition-transform after:duration-700 hover:-translate-y-0.5 hover:bg-[position:100%_0] hover:shadow-[0_18px_34px_rgba(124,58,237,0.28)] hover:after:translate-x-[120%] active:scale-[0.98] disabled:pointer-events-none disabled:opacity-70"
             >
-              <span className="relative z-10">اشتراک گذاری</span>
+              <span className="relative z-10">{isSharing ? "در حال اشتراک‌گذاری..." : "اشتراک گذاری"}</span>
               <Share2 className="relative z-10 h-4 w-4 transition duration-300 group-hover:-translate-y-0.5 group-hover:rotate-12 group-hover:scale-110" />
             </button>
             <button
               type="button"
               onClick={handleDownloadImage}
-              className="group relative inline-flex cursor-pointer items-center gap-2 overflow-hidden rounded-[18px] border border-violet-200 bg-white px-6 py-3 text-sm font-black text-violet-700 shadow-sm transition duration-300 before:absolute before:inset-y-0 before:left-0 before:w-0 before:bg-violet-50 before:transition-all before:duration-500 hover:-translate-y-0.5 hover:shadow-[0_12px_24px_rgba(124,58,237,0.14)] hover:before:w-full active:scale-[0.98]"
+              disabled={isDownloading}
+              className="group relative inline-flex cursor-pointer items-center gap-2 overflow-hidden rounded-[18px] border border-violet-200 bg-white px-6 py-3 text-sm font-black text-violet-700 shadow-sm transition duration-300 before:absolute before:inset-y-0 before:left-0 before:w-0 before:bg-violet-50 before:transition-all before:duration-500 hover:-translate-y-0.5 hover:shadow-[0_12px_24px_rgba(124,58,237,0.14)] hover:before:w-full active:scale-[0.98] disabled:pointer-events-none disabled:opacity-70"
             >
-              <span className="relative z-10">ذخیره تصویر</span>
+              <span className="relative z-10">{isDownloading ? "در حال ذخیره..." : "ذخیره تصویر"}</span>
               <Download className="relative z-10 h-4 w-4 transition duration-300 group-hover:-translate-y-0.5 group-hover:scale-110 group-hover:stroke-[2.8]" />
             </button>
           </div>
@@ -935,7 +851,7 @@ function ShareBenefitCard({
   return (
     <div className="rounded-[20px] border border-white/80 bg-white/84 p-3.5 shadow-[0_8px_20px_rgba(91,33,182,0.04)] backdrop-blur">
       <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-violet-50 text-violet-700 shadow-inner">
-        <Icon className="h-5 w-5" />
+        <Icon className="h-4.5 w-4.5" />
       </div>
       <div className="text-[16px] font-black tracking-[-0.03em] text-slate-900">{title}</div>
       <p className="mt-1.5 text-[12px] font-bold leading-5 text-slate-500">{text}</p>
@@ -950,6 +866,7 @@ function SharePreview({
   ideaCount,
   campaignCount,
   sharePosition,
+  captureRef,
 }: {
   topThree: WeeklyItem[];
   totalLikes: number;
@@ -965,10 +882,13 @@ function SharePreview({
   ];
 
   return (
-    <section className="relative rounded-[32px] bg-white/72 p-3 shadow-[0_16px_42px_rgba(92,52,170,0.10)] backdrop-blur md:p-4 print:rounded-none print:bg-white print:p-0 print:shadow-none">
+    <section className="relative rounded-[32px] bg-white p-3 shadow-[0_10px_30px_rgba(92,52,170,0.07)] md:p-4 print:rounded-none print:bg-white print:p-0 print:shadow-none">
 
-      <div className="relative overflow-hidden rounded-[28px] border-[2px] border-violet-200/85 bg-[linear-gradient(135deg,#ffffff_0%,#fbf9ff_52%,#fff9ec_100%)] p-4 pb-5 shadow-[inset_0_0_0_1px_rgba(251,191,36,0.28)] md:p-4.5 md:pb-6 print:rounded-[20px] print:border print:border-[#e7def8] print:bg-white print:shadow-none">
-        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_18%_18%,rgba(124,58,237,0.08),transparent_28%),radial-gradient(circle_at_82%_72%,rgba(251,191,36,0.10),transparent_24%)]" />
+      <div
+        ref={captureRef}
+        className="relative overflow-hidden rounded-[28px] border-[2px] border-violet-200/85 bg-[linear-gradient(135deg,#ffffff_0%,#fbf9ff_52%,#fff9ec_100%)] p-4 pb-5 shadow-[inset_0_0_0_1px_rgba(251,191,36,0.28)] md:p-4.5 md:pb-6 print:rounded-[20px] print:border print:border-[#e7def8] print:bg-white print:shadow-none"
+      >
+        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_18%_18%,rgba(124,58,237,0.08),transparent_28%),radial-gradient(circle_at_82%_72%,rgba(251,191,36,0.12),transparent_24%)]" />
         <div className="pointer-events-none absolute -left-24 -top-20 h-56 w-56 rounded-full border border-violet-100" />
         <div className="pointer-events-none absolute -left-16 -top-12 h-48 w-48 rounded-full border border-violet-100/80" />
 
@@ -1048,13 +968,13 @@ function SharePreview({
               })}
             </div>
 
-            <div className="mb-4 mr-12 mt-6 rounded-[20px] border border-amber-200 bg-[linear-gradient(90deg,#fff9ea_0%,#ffffff_40%,#fff7e6_100%)] px-4 py-3 shadow-[0_10px_20px_rgba(251,191,36,0.10)]">
-              <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-violet-600 to-violet-500 text-white shadow-[0_8px_18px_rgba(124,58,237,0.22)]">
+            <div className="mb-4 mr-4 mt-6 w-[calc(100%-1rem)] rounded-[20px] border border-amber-200 bg-[linear-gradient(90deg,#fff9ea_0%,#ffffff_40%,#fff7e6_100%)] px-4 py-3 shadow-[0_10px_20px_rgba(251,191,36,0.10)]">
+              <div className="flex items-center gap-4">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-violet-600 to-violet-500 text-white shadow-[0_8px_18px_rgba(124,58,237,0.22)]">
                   <Users className="h-5 w-5" />
                 </div>
 
-                <p className="text-[14px] font-black leading-7 text-slate-900 md:text-[17px]">
+                <p className="flex-1 text-[14px] font-black leading-7 text-slate-900 md:text-[16px] md:leading-8">
                   تو <span className="text-violet-700">{fa(sharePosition)}مین</span> نفری هستی که این کارت را به اشتراک می‌گذاری
                 </p>
 
