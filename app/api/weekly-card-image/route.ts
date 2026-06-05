@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { chromium } from "playwright";
+import sharp from "sharp";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -7,11 +8,42 @@ export const dynamic = "force-dynamic";
 function getSafeExportUrl(request: NextRequest, exportPath: unknown) {
   const origin = request.nextUrl.origin;
   const fallbackPath = "/weekly-discovery";
-  const rawPath = typeof exportPath === "string" && exportPath.startsWith("/") ? exportPath : fallbackPath;
+  const rawPath =
+    typeof exportPath === "string" && exportPath.startsWith("/")
+      ? exportPath
+      : fallbackPath;
 
   const url = new URL(rawPath, origin);
   url.searchParams.set("export", "weekly-card");
   return url.toString();
+}
+
+async function applyRoundedTransparentCorners(
+  png: Buffer,
+  radius = 42,
+) {
+  const image = sharp(png).ensureAlpha();
+  const meta = await image.metadata();
+
+  if (!meta.width || !meta.height) {
+    return png;
+  }
+
+  const maskSvg = Buffer.from(
+    `<svg width="${meta.width}" height="${meta.height}" viewBox="0 0 ${meta.width} ${meta.height}" xmlns="http://www.w3.org/2000/svg">
+      <rect width="${meta.width}" height="${meta.height}" rx="${radius}" ry="${radius}" fill="white" />
+    </svg>`,
+  );
+
+  return image
+    .composite([
+      {
+        input: maskSvg,
+        blend: "dest-in",
+      },
+    ])
+    .png()
+    .toBuffer();
 }
 
 export async function POST(request: NextRequest) {
@@ -27,7 +59,7 @@ export async function POST(request: NextRequest) {
     });
 
     const context = await browser.newContext({
-      viewport: { width: 1300, height: 760 },
+      viewport: { width: 920, height: 1180 },
       deviceScaleFactor: 2,
       locale: "fa-IR",
       colorScheme: "light",
@@ -53,9 +85,12 @@ export async function POST(request: NextRequest) {
 
     await context.close();
 
-    const pngBody = new Uint8Array(png);
+    const roundedPng = await applyRoundedTransparentCorners(
+      Buffer.from(png),
+      40,
+    );
 
-    return new Response(pngBody, {
+    return new Response(new Uint8Array(roundedPng), {
       headers: {
         "Content-Type": "image/png",
         "Content-Disposition": 'inline; filename="ravaj-weekly-card.png"',
