@@ -1,787 +1,638 @@
-"use client";
-
-import Image from "next/image";
-import { useMemo, useState } from "react";
-import type { LucideIcon } from "lucide-react";
+import React from "react";
 import {
+  AppWindow,
+  ArrowUpRight,
   BarChart3,
-  CalendarDays,
-  CreditCard,
-  Download,
-  Eye,
-  Headphones,
+  BookOpen,
+  CheckCircle2,
+  ChevronLeft,
+  Code2,
+  FileText,
+  Flame,
+  Grid2X2,
   Heart,
-  Lightbulb,
-  MapPin,
-  Megaphone,
-  MessageCircle,
+  MonitorSmartphone,
   Package,
+  PenTool,
   Rocket,
-  Search,
-  Share2,
-  ShoppingCart,
-  Sparkles,
   Star,
-  TrendingUp,
-  Trophy,
-  Users,
-  WandSparkles,
-  Coffee,
-  Droplets,
-  Leaf,
+  Zap,
 } from "lucide-react";
 
-type DiscoveryKind = "product" | "idea" | "campaign";
-type FilterKind = "all" | DiscoveryKind;
-
-type WeeklyItem = {
-  id: number;
-  kind: DiscoveryKind;
+type Product = {
   title: string;
-  creator: string;
-  description: string;
-  likes: number;
-  views: number;
+  subtitle: string;
+  category: string;
+  categoryIcon: React.ElementType;
+  icon: React.ElementType;
+  votes: string;
   comments: number;
-  buyIntent: number;
-  growth: number;
-  tag: string;
-  gradient: string;
-  Icon: LucideIcon;
+  growth: string;
+  badge?: string;
+  badgeTone?: "purple" | "green" | "blue" | "orange";
+  visual: "lesson" | "fitness" | "taskino" | "invoice" | "landing" | "box" | "code";
 };
 
-const nf = new Intl.NumberFormat("fa-IR");
+type CardVariant = "compact" | "regular" | "featured";
 
-const kindMeta: Record<
-  DiscoveryKind,
-  {
-    label: string;
-    Icon: LucideIcon;
-    badge: string;
-    text: string;
-    softBg: string;
-    ring: string;
-  }
-> = {
-  product: {
-    label: "محصول",
-    Icon: Package,
-    badge: "bg-violet-50 text-violet-700 border-violet-100",
-    text: "text-violet-700",
-    softBg: "bg-violet-50",
-    ring: "ring-violet-200",
-  },
-  idea: {
-    label: "ایده",
-    Icon: Lightbulb,
-    badge: "bg-emerald-50 text-emerald-700 border-emerald-100",
-    text: "text-emerald-700",
-    softBg: "bg-emerald-50",
-    ring: "ring-emerald-200",
-  },
-  campaign: {
-    label: "کمپین",
-    Icon: Megaphone,
-    badge: "bg-amber-50 text-amber-700 border-amber-100",
-    text: "text-amber-700",
-    softBg: "bg-amber-50",
-    ring: "ring-amber-200",
-  },
-};
+const tabs = [
+  { label: "همه", icon: Grid2X2, active: true },
+  { label: "اپلیکیشن", icon: MonitorSmartphone },
+  { label: "محصول فیزیکی", icon: Package },
+  { label: "وبسایت", icon: AppWindow },
+  { label: "ابزار", icon: PenTool },
+  { label: "مقاله", icon: FileText },
+];
 
-const weeklyItems: WeeklyItem[] = [
-  {
-    id: 1,
-    kind: "idea",
-    title: "گلدون خودآبی هوشمند",
-    creator: "مریم احمدی",
-    description: "گلدانی که رطوبت خاک را می‌سنجد و زمان آب‌دهی را پیشنهاد می‌دهد.",
-    likes: 18986,
-    views: 21200,
-    comments: 612,
-    buyIntent: 2350,
-    growth: 38,
-    tag: "خانه هوشمند",
-    gradient: "from-emerald-100 via-violet-50 to-violet-100",
-    Icon: Leaf,
-  },
-  {
-    id: 2,
-    kind: "product",
-    title: "ایرباد هوشمند صدا",
-    creator: "تسکینو",
-    description: "ایرباد کم‌نویز با تنظیم خودکار صدا برای کار و مطالعه.",
-    likes: 12430,
-    views: 12500,
-    comments: 424,
-    buyIntent: 1890,
-    growth: 34,
-    tag: "گجت",
-    gradient: "from-violet-100 via-purple-50 to-indigo-100",
-    Icon: Headphones,
-  },
-  {
-    id: 3,
-    kind: "campaign",
-    title: "نهال امید",
-    creator: "برای زمین سبزتر",
-    description: "کمپین همراهی برای تولید بسته‌های کوچک کاشت خانگی.",
-    likes: 10328,
-    views: 10500,
-    comments: 398,
-    buyIntent: 0,
-    growth: 19,
-    tag: "محیط زیست",
-    gradient: "from-amber-100 via-emerald-50 to-lime-100",
-    Icon: Leaf,
-  },
-  {
-    id: 4,
-    kind: "product",
-    title: "ماگ دمای هوشمند",
-    creator: "هومینو",
-    description: "ماگی که دمای نوشیدنی را ثابت نگه می‌دارد.",
-    likes: 8452,
-    views: 9400,
-    comments: 281,
-    buyIntent: 980,
-    growth: 26,
-    tag: "خانه",
-    gradient: "from-zinc-100 via-violet-50 to-stone-100",
-    Icon: Coffee,
-  },
-  {
-    id: 5,
-    kind: "idea",
-    title: "ردیاب وسایل بلوتوثی",
-    creator: "علیرضا نوری",
-    description: "یک تگ کوچک برای پیدا کردن کیف، کلید و وسایل روزمره.",
-    likes: 6971,
-    views: 7800,
-    comments: 210,
-    buyIntent: 740,
-    growth: 22,
-    tag: "گجت روزمره",
-    gradient: "from-pink-100 via-violet-50 to-fuchsia-100",
-    Icon: MapPin,
-  },
-  {
-    id: 6,
-    kind: "campaign",
-    title: "پاکسازی ساحل",
-    creator: "سپهر پاک",
-    description: "ساخت کیت‌های ساده جمع‌آوری زباله برای گروه‌های محلی.",
-    likes: 6120,
-    views: 6200,
-    comments: 187,
-    buyIntent: 0,
-    growth: 17,
-    tag: "اجتماعی",
-    gradient: "from-sky-100 via-amber-50 to-teal-100",
-    Icon: Sparkles,
-  },
-  {
-    id: 7,
-    kind: "product",
-    title: "چراغ مطالعه خمیده",
-    creator: "روشنک",
-    description: "چراغ کم‌مصرف با نور نرم برای میز کار و مطالعه.",
-    likes: 5610,
-    views: 6100,
-    comments: 124,
-    buyIntent: 620,
-    growth: 13,
-    tag: "وسایل کار",
-    gradient: "from-violet-100 via-blue-50 to-indigo-100",
-    Icon: Lightbulb,
-  },
-  {
-    id: 8,
-    kind: "idea",
-    title: "دفتر برنامه‌ریزی عادت",
-    creator: "سارا زمانی",
-    description: "دفتر ساده برای ثبت عادت‌ها، هدف‌ها و پیشرفت روزانه.",
-    likes: 4982,
-    views: 4400,
+const products: Record<string, Product> = {
+  lesson: {
+    title: "درس‌یار",
+    subtitle: "یادگیری آنلاین با مسیرهای هوشمند و تحلیل پیشرفت",
+    category: "آموزش",
+    categoryIcon: BookOpen,
+    icon: BookOpen,
+    votes: "1,980",
     comments: 112,
-    buyIntent: 530,
-    growth: 29,
-    tag: "سبک زندگی",
-    gradient: "from-emerald-100 via-white to-violet-100",
-    Icon: Star,
+    growth: "+24%",
+    badge: "محبوب",
+    badgeTone: "purple",
+    visual: "lesson",
+  },
+  fitness: {
+    title: "فیت‌توپ",
+    subtitle: "مربی هوشمند تغذیه و تمرین شخصی‌سازی شده",
+    category: "سلامت و تناسب اندام",
+    categoryIcon: Heart,
+    icon: Heart,
+    votes: "1,620",
+    comments: 68,
+    growth: "+12%",
+    badge: "جدید",
+    badgeTone: "green",
+    visual: "fitness",
+  },
+  taskino: {
+    title: "تسکینو",
+    subtitle: "مدیریت هوشمند کارها و پروژه‌ها برای تیم‌های سریع",
+    category: "مدیریت پروژه",
+    categoryIcon: CheckCircle2,
+    icon: CheckCircle2,
+    votes: "2,450",
+    comments: 124,
+    growth: "+18%",
+    badge: "ترند",
+    badgeTone: "purple",
+    visual: "taskino",
+  },
+  factorino: {
+    title: "فاکتورینو",
+    subtitle: "مدیریت فاکتور، پرداخت و گزارش‌های مالی برای تیم‌ها",
+    category: "ابزار",
+    categoryIcon: FileText,
+    icon: FileText,
+    votes: "1,420",
+    comments: 81,
+    growth: "+13%",
+    badge: "کاربردی",
+    badgeTone: "blue",
+    visual: "invoice",
+  },
+  landino: {
+    title: "لندینو",
+    subtitle: "ساخت لندینگ پیج سریع با قالب‌های آماده و حرفه‌ای",
+    category: "وبسایت",
+    categoryIcon: Rocket,
+    icon: Rocket,
+    votes: "1,760",
+    comments: 96,
+    growth: "+19%",
+    badge: "ترند",
+    badgeTone: "purple",
+    visual: "landing",
+  },
+  smartbox: {
+    title: "اسمارت‌باکس",
+    subtitle: "جعبه هوشمند برای نگهداری و مدیریت وسایل روزمره",
+    category: "محصول فیزیکی",
+    categoryIcon: Package,
+    icon: Package,
+    votes: "1,120",
+    comments: 53,
+    growth: "+10%",
+    badge: "پرفروش",
+    badgeTone: "orange",
+    visual: "box",
+  },
+  codesnap: {
+    title: "کداسنپ",
+    subtitle: "با سرعت و سادگی API تست و مستندسازی کن",
+    category: "ابزار توسعه",
+    categoryIcon: Code2,
+    icon: Code2,
+    votes: "1,340",
+    comments: 74,
+    growth: "+15%",
+    badge: "در حال رشد",
+    badgeTone: "blue",
+    visual: "code",
+  },
+};
+
+const leaders = [
+  {
+    name: "تسکینو",
+    category: "مدیریت پروژه",
+    votes: "2,450",
+    growth: "+18%",
+    icon: CheckCircle2,
+    color: "from-violet-600 to-fuchsia-600",
+    medal: "bg-amber-400 text-amber-950",
   },
   {
-    id: 9,
-    kind: "campaign",
-    title: "گرمای مهربانی",
-    creator: "جمع‌آوری لباس زمستانی",
-    description: "دعوت به همراهی برای آماده‌سازی بسته‌های گرم زمستانی.",
-    likes: 4320,
-    views: 3500,
-    comments: 98,
-    buyIntent: 0,
-    growth: 21,
-    tag: "خیرخواهانه",
-    gradient: "from-rose-100 via-amber-50 to-orange-100",
-    Icon: Heart,
+    name: "درس‌یار",
+    category: "آموزش آنلاین",
+    votes: "1,980",
+    growth: "+24%",
+    icon: BookOpen,
+    color: "from-purple-700 to-violet-600",
+    medal: "bg-slate-100 text-slate-500",
   },
   {
-    id: 10,
-    kind: "product",
-    title: "بطری هوشمند آب",
-    creator: "هیدرویار",
-    description: "بطری یادآور نوشیدن آب با نشانگر ساده مصرف روزانه.",
-    likes: 3890,
-    views: 4100,
-    comments: 92,
-    buyIntent: 440,
-    growth: 16,
-    tag: "سلامت",
-    gradient: "from-blue-100 via-cyan-50 to-violet-100",
-    Icon: Droplets,
+    name: "فیت‌توپ",
+    category: "سلامت و تناسب",
+    votes: "1,620",
+    growth: "+15%",
+    icon: Heart,
+    color: "from-emerald-500 to-green-600",
+    medal: "bg-orange-200 text-orange-600",
+  },
+  {
+    name: "کداسنپ",
+    category: "ابزار توسعه",
+    votes: "1,340",
+    growth: "+11%",
+    icon: Code2,
+    color: "from-indigo-600 to-violet-700",
+    medal: "bg-violet-100 text-violet-500",
+  },
+  {
+    name: "چت‌یار",
+    category: "دستیار هوشمند",
+    votes: "980",
+    growth: "+9%",
+    icon: MonitorSmartphone,
+    color: "from-blue-600 to-indigo-600",
+    medal: "bg-slate-100 text-slate-500",
   },
 ];
 
-const filters: Array<{ key: FilterKind; label: string; Icon: LucideIcon }> = [
-  { key: "all", label: "همه", Icon: Trophy },
-  { key: "product", label: "محصول", Icon: Package },
-  { key: "idea", label: "ایده", Icon: Lightbulb },
-  { key: "campaign", label: "کمپین", Icon: Megaphone },
-];
-
-function cn(...classes: Array<string | false | undefined | null>) {
+function cn(...classes: Array<string | false | undefined>) {
   return classes.filter(Boolean).join(" ");
 }
 
-function formatNumber(value: number) {
-  if (value >= 1000) {
-    return `${nf.format(Number((value / 1000).toFixed(1)))}K`;
+function ProductVisual({ type }: { type: Product["visual"] }) {
+  if (type === "taskino") {
+    return (
+      <div className="relative h-full overflow-hidden rounded-[28px] bg-[radial-gradient(circle_at_88%_68%,#fb8c39_0_7%,transparent_8%),linear-gradient(135deg,#9151ff_0%,#6f36de_48%,#4c2ca7_100%)]">
+        <div className="absolute -left-8 -top-8 h-28 w-28 rounded-full bg-white/15 blur-2xl" />
+        <div className="absolute right-6 top-5 flex h-14 w-14 items-center justify-center rounded-3xl bg-white/10 shadow-lg backdrop-blur-md">
+          <CheckCircle2 className="h-7 w-7 text-white" />
+        </div>
+        <div className="absolute bottom-7 left-8 right-24 rounded-[24px] border border-white/10 bg-white/10 p-4 shadow-2xl shadow-purple-950/20 backdrop-blur-md">
+          <div className="mb-4 h-3 w-32 rounded-full bg-white/35" />
+          {[1, 2, 3].map((row) => (
+            <div key={row} className="mb-3 flex items-center gap-3">
+              <span className="h-4 w-4 rounded-full border border-amber-300 bg-violet-400" />
+              <span className="h-3 flex-1 rounded-full bg-white/25" />
+              <span className="h-5 w-14 rounded-full bg-white/12" />
+            </div>
+          ))}
+        </div>
+        <div className="absolute bottom-10 right-6 grid h-16 w-16 grid-cols-2 gap-2 rounded-2xl bg-orange-400 p-3">
+          <span className="rounded-full bg-fuchsia-500" />
+          <span className="rounded-full bg-cyan-400" />
+          <span className="rounded-full bg-violet-600" />
+          <span className="rounded-full bg-rose-400" />
+        </div>
+      </div>
+    );
   }
 
-  return nf.format(value);
-}
-
-export default function WeeklyDiscoveryPage() {
-  const [activeFilter, setActiveFilter] = useState<FilterKind>("all");
-
-  const rankedItems = useMemo(() => {
-    return [...weeklyItems]
-      .filter((item) => activeFilter === "all" || item.kind === activeFilter)
-      .sort((a, b) => b.likes - a.likes);
-  }, [activeFilter]);
-
-  const allRanked = useMemo(() => {
-    return [...weeklyItems].sort((a, b) => b.likes - a.likes);
-  }, []);
-
-  const topThree = rankedItems.slice(0, 3);
-  const restItems = rankedItems.slice(3);
-
-  const totalLikes = weeklyItems.reduce((sum, item) => sum + item.likes, 0);
-  const totalProducts = weeklyItems.filter((item) => item.kind === "product").length;
-  const totalIdeas = weeklyItems.filter((item) => item.kind === "idea").length;
-  const totalCampaigns = weeklyItems.filter((item) => item.kind === "campaign").length;
-  const mostBuyIntent = weeklyItems.reduce((max, item) =>
-    item.buyIntent > max.buyIntent ? item : max
-  );
-
-  return (
-    <main
-      dir="rtl"
-      className="min-h-screen bg-[#fbfaff] px-4 py-6 text-slate-950 sm:px-6 lg:px-8"
-    >
-      <div className="mx-auto max-w-7xl space-y-5">
-        <section className="overflow-hidden rounded-[2rem] border border-violet-100 bg-white shadow-[0_24px_80px_rgba(88,28,135,0.08)]">
-          <div className="grid gap-6 p-5 [direction:ltr] lg:grid-cols-[0.95fr_1.1fr] lg:p-8">
-            <div className="relative flex items-center justify-center rounded-[1.7rem] bg-gradient-to-br from-violet-50 via-white to-amber-50 p-6">
-              <div className="absolute left-10 top-10 h-3 w-3 rounded-full bg-amber-300 shadow-[0_0_28px_rgba(251,191,36,0.9)]" />
-              <div className="absolute bottom-14 right-10 h-4 w-4 rounded-full bg-violet-500 shadow-[0_0_34px_rgba(139,92,246,0.75)]" />
-              <Sparkles className="absolute right-20 top-20 h-7 w-7 text-amber-400" />
-              <Sparkles className="absolute bottom-20 left-20 h-5 w-5 text-violet-400" />
-              <Image
-                src="/images/weekly-box.png"
-                alt="جعبه کشف هفتگی رواج"
-                width={520}
-                height={420}
-                priority
-                className="relative z-10 h-auto w-full max-w-[430px] object-contain drop-shadow-2xl"
-              />
+  if (type === "lesson") {
+    return (
+      <div className="relative h-full overflow-hidden rounded-[24px] bg-gradient-to-br from-violet-500 via-violet-600 to-indigo-700">
+        <div className="absolute -right-8 top-8 h-24 w-36 -rotate-6 rounded-2xl bg-indigo-950/25" />
+        <div className="absolute right-10 top-7 h-24 w-36 -rotate-6 rounded-2xl bg-indigo-800/60 p-5 shadow-xl">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="mb-4 flex items-center gap-3">
+              <span className="h-3.5 w-3.5 rounded-md bg-yellow-400" />
+              <span className="h-2.5 w-20 rounded-full bg-white/35" />
             </div>
+          ))}
+        </div>
+        <div className="absolute bottom-7 right-7 flex h-14 w-14 items-center justify-center rounded-2xl bg-white/10 text-sm font-black text-amber-300 backdrop-blur">
+          85
+        </div>
+      </div>
+    );
+  }
 
-            <div dir="rtl" className="flex flex-col justify-center">
-              <div className="mb-5 flex flex-wrap items-center gap-3">
-                <span className="inline-flex items-center gap-2 rounded-full border border-violet-100 bg-violet-50 px-4 py-2 text-sm font-bold text-violet-700">
-                  <CalendarDays className="h-4 w-4" />
-                  هفته ۲۰
-                </span>
-                <span className="rounded-full border border-slate-100 bg-white px-4 py-2 text-sm font-semibold text-slate-500 shadow-sm">
-                  ۲۶ اردیبهشت تا ۱ خرداد ۱۴۰۴
-                </span>
-              </div>
+  if (type === "fitness") {
+    return (
+      <div className="relative h-full overflow-hidden rounded-[24px] bg-[radial-gradient(circle_at_50%_30%,#effffa_0,#c7f2df_48%,#9edbc2_100%)]">
+        <div className="absolute right-6 top-7 h-24 w-20 rounded-3xl bg-white/80 shadow-lg" />
+        <div className="absolute bottom-7 right-12 h-8 w-32 rounded-2xl bg-white/80 shadow-lg" />
+        <div className="absolute bottom-8 left-6 w-20 rounded-2xl bg-white/80 p-3 text-center shadow-xl">
+          <Heart className="mx-auto h-8 w-8 rounded-full bg-emerald-100 p-2 text-emerald-500" />
+          <div className="mx-auto mt-3 h-2 w-9 rounded-full bg-slate-200" />
+        </div>
+      </div>
+    );
+  }
 
-              <h1 className="text-4xl font-black leading-tight tracking-[-0.04em] text-slate-950 sm:text-5xl lg:text-6xl">
-                جعبه کشف{" "}
-                <span className="bg-gradient-to-l from-violet-700 to-fuchsia-500 bg-clip-text text-transparent">
-                  هفتگی
-                </span>
-              </h1>
-
-              <p className="mt-5 max-w-2xl text-lg font-medium leading-9 text-slate-600">
-                محصول‌ها، ایده‌ها و کمپین‌هایی که این هفته بیشترین لایک را گرفته‌اند،
-                اینجا در یک میدان مشترک با هم رقابت می‌کنند.
-              </p>
-
-              <div className="mt-7 flex flex-wrap gap-3">
-                <button className="inline-flex items-center gap-2 rounded-2xl bg-gradient-to-l from-violet-700 to-purple-600 px-6 py-3 text-sm font-black text-white shadow-[0_18px_35px_rgba(109,40,217,0.22)] transition hover:-translate-y-0.5">
-                  <Rocket className="h-5 w-5" />
-                  جعبه هفته رو رواج بده
-                </button>
-                <button className="inline-flex items-center gap-2 rounded-2xl border border-amber-300 bg-white px-6 py-3 text-sm font-black text-amber-700 transition hover:bg-amber-50">
-                  <CreditCard className="h-5 w-5" />
-                  ساخت کارت اشتراک
-                </button>
-              </div>
-
-              <div className="mt-7 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                <StatPill Icon={Heart} label="لایک کل هفته" value={formatNumber(totalLikes)} />
-                <StatPill Icon={Package} label="محصول در رقابت" value={nf.format(totalProducts)} />
-                <StatPill Icon={Lightbulb} label="ایده در رقابت" value={nf.format(totalIdeas)} />
-                <StatPill Icon={Megaphone} label="کمپین در رقابت" value={nf.format(totalCampaigns)} />
-              </div>
+  if (type === "invoice") {
+    return (
+      <div className="relative h-full overflow-hidden rounded-[24px] bg-gradient-to-br from-cyan-500 to-teal-900">
+        <FileText className="absolute right-8 top-9 h-12 w-12 text-white" />
+        <div className="absolute bottom-8 left-8 right-16 rounded-xl bg-slate-800/55 p-4 shadow-xl">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="mb-3 flex items-center gap-3">
+              <span className="h-2.5 w-8 rounded-full bg-white/80" />
+              <span className="h-2.5 flex-1 rounded-full bg-white/35" />
             </div>
-          </div>
-        </section>
-
-        <section className="rounded-[2rem] border border-slate-100 bg-white p-4 shadow-[0_18px_60px_rgba(88,28,135,0.06)] sm:p-5">
-          <div className="mb-6 flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
-            <div>
-              <div className="mb-2 inline-flex items-center gap-2 rounded-full bg-violet-50 px-3 py-1 text-xs font-black text-violet-700">
-                <BarChart3 className="h-4 w-4" />
-                رتبه‌بندی مستقیم با لایک
-              </div>
-              <h2 className="text-2xl font-black tracking-[-0.03em] text-slate-950">
-                جدول رقابت هفتگی
-              </h2>
-              <p className="mt-2 text-sm font-medium text-slate-500">
-                محصول، ایده و کمپین در یک میدان مشترک دیده می‌شوند؛ فقط محبوب‌ترین‌ها بالا می‌آیند.
-              </p>
-            </div>
-
-            <div className="flex flex-wrap gap-2">
-              {filters.map((filter) => {
-                const isActive = activeFilter === filter.key;
-                const FilterIcon = filter.Icon;
-
-                return (
-                  <button
-                    key={filter.key}
-                    onClick={() => setActiveFilter(filter.key)}
-                    className={cn(
-                      "inline-flex items-center gap-2 rounded-2xl border px-4 py-2 text-sm font-black transition",
-                      isActive
-                        ? "border-violet-600 bg-violet-600 text-white shadow-lg shadow-violet-200"
-                        : "border-slate-100 bg-white text-slate-600 hover:border-violet-200 hover:bg-violet-50"
-                    )}
-                  >
-                    <FilterIcon className="h-4 w-4" />
-                    {filter.label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="grid gap-4 lg:grid-cols-3">
-            {topThree.map((item, index) => (
-              <PodiumCard
-                key={item.id}
-                item={item}
-                rank={index + 1}
-                featured={index === 0}
-              />
-            ))}
-          </div>
-
-          <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {restItems.map((item, index) => (
-              <CompactRankCard key={item.id} item={item} rank={index + 4} />
-            ))}
-          </div>
-        </section>
-
-        <section className="grid gap-5 lg:grid-cols-[1fr_1fr_1fr]">
-          <HighlightCard
-            title="محصول با بیشترین «می‌خرم»"
-            Icon={ShoppingCart}
-            item={mostBuyIntent}
-            footer={`${nf.format(mostBuyIntent.buyIntent)} نفر گفتن می‌خرمش`}
-          />
-
-          <CampaignProgressCard item={allRanked.find((item) => item.kind === "campaign")!} />
-
-          <HotConversationCard />
-        </section>
-
-        <section className="grid gap-5 lg:grid-cols-[0.85fr_1.15fr]">
-          <div className="rounded-[2rem] border border-violet-100 bg-white p-6 shadow-[0_18px_60px_rgba(88,28,135,0.06)]">
-            <div className="mb-5 flex items-center justify-between">
-              <div>
-                <h3 className="text-2xl font-black tracking-[-0.03em]">کارت اشتراک هفتگی</h3>
-                <p className="mt-2 text-sm font-medium leading-7 text-slate-500">
-                  نتیجه این هفته را به یک کارت آماده برای اشتراک تبدیل کن.
-                </p>
-              </div>
-              <span className="rounded-2xl bg-violet-50 p-3 text-violet-700">
-                <WandSparkles className="h-7 w-7" />
-              </span>
-            </div>
-
-            <div className="flex flex-wrap gap-3">
-              <button className="inline-flex items-center gap-2 rounded-2xl bg-gradient-to-l from-violet-700 to-purple-600 px-5 py-3 text-sm font-black text-white shadow-lg shadow-violet-200">
-                <Share2 className="h-5 w-5" />
-                ساخت کارت هفته
-              </button>
-              <button className="inline-flex items-center gap-2 rounded-2xl border border-slate-200 bg-white px-5 py-3 text-sm font-black text-violet-700">
-                <Download className="h-5 w-5" />
-                ذخیره تصویر
-              </button>
-            </div>
-          </div>
-
-          <SharePreview rankedItems={allRanked.slice(0, 3)} />
-        </section>
-      </div>
-    </main>
-  );
-}
-
-function StatPill({ Icon, label, value }: { Icon: LucideIcon; label: string; value: string }) {
-  return (
-    <div className="rounded-2xl border border-slate-100 bg-white/85 px-4 py-3 shadow-sm">
-      <Icon className="h-5 w-5 text-violet-600" />
-      <div className="mt-2 text-lg font-black text-slate-950">{value}</div>
-      <div className="mt-1 text-xs font-bold text-slate-400">{label}</div>
-    </div>
-  );
-}
-
-function PodiumCard({
-  item,
-  rank,
-  featured,
-}: {
-  item: WeeklyItem;
-  rank: number;
-  featured?: boolean;
-}) {
-  const meta = kindMeta[item.kind];
-  const MetaIcon = meta.Icon;
-  const ItemIcon = item.Icon;
-
-  return (
-    <article
-      className={cn(
-        "relative overflow-hidden rounded-[1.7rem] border bg-white p-5 transition hover:-translate-y-1 hover:shadow-2xl",
-        featured
-          ? "border-amber-300 shadow-[0_18px_60px_rgba(245,158,11,0.18)] lg:-translate-y-3"
-          : "border-slate-100 shadow-[0_12px_40px_rgba(88,28,135,0.06)]"
-      )}
-    >
-      <div
-        className={cn(
-          "absolute right-5 top-5 flex h-11 w-11 items-center justify-center rounded-full text-lg font-black shadow-lg",
-          rank === 1 && "bg-gradient-to-br from-amber-200 to-amber-500 text-white",
-          rank === 2 && "bg-gradient-to-br from-slate-100 to-slate-300 text-slate-700",
-          rank === 3 && "bg-gradient-to-br from-orange-200 to-orange-500 text-white"
-        )}
-      >
-        {nf.format(rank)}
-      </div>
-
-      <div className="flex justify-end">
-        <span className={cn("inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-black", meta.badge)}>
-          <MetaIcon className="h-3.5 w-3.5" />
-          {meta.label}
-        </span>
-      </div>
-
-      <div
-        className={cn(
-          "mx-auto mt-6 flex h-36 w-36 items-center justify-center rounded-[2rem] bg-gradient-to-br shadow-inner",
-          item.gradient
-        )}
-      >
-        <ItemIcon className={cn("h-16 w-16", meta.text)} strokeWidth={1.8} />
-      </div>
-
-      <div className="mt-5 text-center">
-        <h3 className="text-xl font-black tracking-[-0.03em] text-slate-950">{item.title}</h3>
-        <p className="mt-1 text-sm font-bold text-slate-400">{item.creator}</p>
-        <p className="mx-auto mt-3 max-w-xs text-sm font-medium leading-7 text-slate-500">
-          {item.description}
-        </p>
-      </div>
-
-      <div className="mt-5 flex items-center justify-center gap-2 text-2xl font-black text-rose-500">
-        <Heart className="h-6 w-6 fill-current" />
-        <span>{nf.format(item.likes)}</span>
-      </div>
-
-      <div className="mt-5 grid grid-cols-4 gap-2 rounded-2xl bg-slate-50 p-3 text-center">
-        <MiniMetric label="دیدن" value={formatNumber(item.views)} Icon={Eye} />
-        <MiniMetric label="گفت‌وگو" value={nf.format(item.comments)} Icon={MessageCircle} />
-        <MiniMetric label="می‌خرم" value={nf.format(item.buyIntent)} Icon={ShoppingCart} />
-        <MiniMetric label="رشد" value={`+${nf.format(item.growth)}٪`} Icon={TrendingUp} positive />
-      </div>
-    </article>
-  );
-}
-
-function CompactRankCard({ item, rank }: { item: WeeklyItem; rank: number }) {
-  const meta = kindMeta[item.kind];
-  const MetaIcon = meta.Icon;
-  const ItemIcon = item.Icon;
-
-  return (
-    <article className="rounded-[1.4rem] border border-slate-100 bg-white p-4 shadow-[0_10px_30px_rgba(88,28,135,0.05)] transition hover:-translate-y-1 hover:shadow-xl">
-      <div className="mb-3 flex items-center justify-between">
-        <span className="text-lg font-black text-slate-500">{nf.format(rank)}</span>
-        <span className={cn("inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-black", meta.badge)}>
-          <MetaIcon className="h-3.5 w-3.5" />
-          {meta.label}
-        </span>
-      </div>
-
-      <div className={cn("flex h-24 items-center justify-center rounded-2xl bg-gradient-to-br", item.gradient)}>
-        <ItemIcon className={cn("h-11 w-11", meta.text)} strokeWidth={1.9} />
-      </div>
-
-      <h3 className="mt-4 line-clamp-1 text-base font-black text-slate-950">{item.title}</h3>
-      <p className="mt-1 text-xs font-bold text-slate-400">{item.creator}</p>
-
-      <div className="mt-4 flex items-center justify-between rounded-2xl bg-slate-50 px-3 py-2">
-        <span className="inline-flex items-center gap-1 text-sm font-black text-rose-500">
-          <Heart className="h-4 w-4 fill-current" />
-          {nf.format(item.likes)}
-        </span>
-        <span className="inline-flex items-center gap-1 text-xs font-black text-emerald-600">
-          <TrendingUp className="h-3.5 w-3.5" />
-          +{nf.format(item.growth)}٪
-        </span>
-      </div>
-    </article>
-  );
-}
-
-function MiniMetric({
-  Icon,
-  label,
-  value,
-  positive,
-}: {
-  Icon: LucideIcon;
-  label: string;
-  value: string;
-  positive?: boolean;
-}) {
-  return (
-    <div>
-      <div className={cn("flex items-center justify-center gap-1 text-sm font-black", positive ? "text-emerald-600" : "text-slate-700")}>
-        <Icon className="h-3.5 w-3.5" />
-        {value}
-      </div>
-      <div className="mt-1 text-[10px] font-bold text-slate-400">{label}</div>
-    </div>
-  );
-}
-
-function HighlightCard({
-  title,
-  Icon,
-  item,
-  footer,
-}: {
-  title: string;
-  Icon: LucideIcon;
-  item: WeeklyItem;
-  footer: string;
-}) {
-  const meta = kindMeta[item.kind];
-  const MetaIcon = meta.Icon;
-  const ItemIcon = item.Icon;
-
-  return (
-    <article className="overflow-hidden rounded-[2rem] border border-violet-100 bg-white shadow-[0_18px_60px_rgba(88,28,135,0.06)]">
-      <div className="p-5">
-        <div className="mb-4 flex items-center justify-between">
-          <h3 className="text-lg font-black text-violet-700">{title}</h3>
-          <span className="rounded-2xl bg-violet-50 p-3 text-violet-700">
-            <Icon className="h-6 w-6" />
-          </span>
-        </div>
-
-        <div className="flex items-center gap-4">
-          <div className={cn("flex h-24 w-24 shrink-0 items-center justify-center rounded-[1.5rem] bg-gradient-to-br", item.gradient)}>
-            <ItemIcon className={cn("h-11 w-11", meta.text)} strokeWidth={1.9} />
-          </div>
-
-          <div>
-            <span className={cn("inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-black", meta.badge)}>
-              <MetaIcon className="h-3.5 w-3.5" />
-              {meta.label}
-            </span>
-            <h4 className="mt-3 text-lg font-black">{item.title}</h4>
-            <p className="mt-1 text-sm font-bold text-slate-400">{item.creator}</p>
-          </div>
-        </div>
-
-        <div className="mt-5 rounded-2xl bg-violet-50 px-4 py-3 text-center text-lg font-black text-violet-700">
-          {footer}
+          ))}
         </div>
       </div>
-    </article>
-  );
-}
+    );
+  }
 
-function CampaignProgressCard({ item }: { item: WeeklyItem }) {
-  const ItemIcon = item.Icon;
+  if (type === "landing") {
+    return (
+      <div className="relative h-full overflow-hidden rounded-[24px] bg-gradient-to-br from-indigo-500 to-violet-800">
+        <Rocket className="absolute right-8 top-12 h-14 w-14 -rotate-45 text-white" />
+        <div className="absolute bottom-8 left-8 h-24 w-40 rounded-3xl bg-white/18 shadow-xl backdrop-blur">
+          <div className="mr-8 mt-6 h-3 w-24 rounded-full bg-white/45" />
+          <div className="mr-8 mt-5 h-10 w-28 rounded-xl bg-white/15" />
+        </div>
+      </div>
+    );
+  }
+
+  if (type === "box") {
+    return (
+      <div className="relative h-full overflow-hidden rounded-[24px] bg-gradient-to-br from-amber-300 via-orange-400 to-orange-700">
+        <div className="absolute left-10 top-8 h-24 w-24 rounded-3xl bg-white/18" />
+        <div className="absolute right-9 top-12 h-24 w-24 -rotate-6 rounded-3xl bg-white/85 p-5 shadow-xl">
+          <div className="h-8 rounded-lg bg-orange-100" />
+          <div className="mt-4 h-3 w-16 rounded-full bg-slate-200" />
+        </div>
+        <Package className="absolute left-16 top-[72px] h-9 w-9 text-white" />
+      </div>
+    );
+  }
 
   return (
-    <article className="rounded-[2rem] border border-amber-100 bg-white p-5 shadow-[0_18px_60px_rgba(88,28,135,0.06)]">
-      <div className="mb-4 flex items-center justify-between">
-        <h3 className="text-lg font-black text-slate-950">کمپین منتخب هفته</h3>
-        <span className="rounded-2xl bg-amber-50 p-3 text-amber-600">
-          <Star className="h-6 w-6 fill-current" />
-        </span>
-      </div>
-
-      <div className="flex items-center gap-4">
-        <div className={cn("flex h-24 w-24 shrink-0 items-center justify-center rounded-[1.5rem] bg-gradient-to-br", item.gradient)}>
-          <ItemIcon className="h-11 w-11 text-amber-700" strokeWidth={1.9} />
-        </div>
-
-        <div>
-          <h4 className="text-lg font-black">{item.title}</h4>
-          <p className="mt-1 text-sm font-bold text-slate-400">{item.creator}</p>
-          <div className="mt-3 inline-flex items-center gap-1 text-sm font-black text-rose-500">
-            <Heart className="h-4 w-4 fill-current" />
-            {nf.format(item.likes)} لایک
-          </div>
-        </div>
-      </div>
-
-      <div className="mt-5">
-        <div className="mb-2 flex items-center justify-between text-xs font-black text-slate-500">
-          <span>پیشرفت محبوبیت</span>
-          <span>۷۸٪ تا هدف ۲۰,۰۰۰ لایک</span>
-        </div>
-        <div className="h-3 overflow-hidden rounded-full bg-slate-100">
-          <div className="h-full w-[78%] rounded-full bg-gradient-to-l from-emerald-500 to-violet-600" />
-        </div>
-      </div>
-    </article>
-  );
-}
-
-function HotConversationCard() {
-  return (
-    <article className="rounded-[2rem] border border-slate-100 bg-white p-5 shadow-[0_18px_60px_rgba(88,28,135,0.06)]">
-      <div className="mb-4 flex items-center justify-between">
-        <h3 className="text-lg font-black text-slate-950">گفت‌وگوی داغ</h3>
-        <span className="rounded-2xl bg-violet-50 p-3 text-violet-700">
-          <MessageCircle className="h-6 w-6" />
-        </span>
-      </div>
-
-      <div className="space-y-3">
-        {[
-          ["سارا محمدی", "به نظرم گلدون خودآبی می‌تونه برای آپارتمان‌ها خیلی کاربردی باشه."],
-          ["علی رضایی", "ایرباد صدا اگر قیمت مناسب داشته باشه، قطعاً می‌خرمش."],
-          ["نگار حسینی", "کمپین نهال امید ایده قشنگیه، مخصوصاً برای مدرسه‌ها."],
-        ].map(([name, text]) => (
-          <div key={name} className="rounded-2xl bg-slate-50 p-3">
-            <div className="text-xs font-black text-violet-700">{name}</div>
-            <p className="mt-1 text-sm font-medium leading-6 text-slate-600">{text}</p>
+    <div className="relative h-full overflow-hidden rounded-[24px] bg-gradient-to-br from-blue-950 via-blue-900 to-indigo-950">
+      <div className="absolute bottom-8 left-8 right-12 rounded-xl bg-slate-950/55 p-4 shadow-xl">
+        {["bg-emerald-400", "bg-yellow-300", "bg-sky-300", "bg-emerald-400", "bg-yellow-300"].map((color, i) => (
+          <div key={i} className="mb-2.5 flex items-center gap-3 last:mb-0">
+            <span className="h-2.5 w-10 rounded-full bg-slate-500" />
+            <span className={cn("h-2.5 w-9 rounded-full", color)} />
+            <span className="h-2.5 flex-1 rounded-full bg-sky-300" />
           </div>
         ))}
       </div>
+    </div>
+  );
+}
 
-      <button className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-violet-100 bg-violet-50 py-3 text-sm font-black text-violet-700">
-        <Search className="h-4 w-4" />
-        مشاهده همه گفت‌وگوها
-      </button>
+function Metric({
+  label,
+  value,
+  icon: Icon,
+  positive = false,
+}: {
+  label: string;
+  value: string;
+  icon?: React.ElementType;
+  positive?: boolean;
+}) {
+  return (
+    <div className="flex min-w-0 flex-1 flex-col items-center justify-center border-l border-slate-100 px-1 last:border-l-0 sm:px-2">
+      <div className={cn("flex items-center gap-1 text-[13px] font-black sm:text-sm", positive ? "text-emerald-600" : "text-slate-950")}>
+        {value}
+        {positive && <ArrowUpRight className="h-4 w-4" />}
+        {Icon && <Icon className="h-4 w-4 text-violet-500" />}
+      </div>
+      <span className="mt-1 text-[9px] font-bold text-slate-500 sm:text-[10px]">{label}</span>
+    </div>
+  );
+}
+
+function ProductCard({ product, variant = "regular" }: { product: Product; variant?: CardVariant }) {
+  const Icon = product.icon;
+  const CategoryIcon = product.categoryIcon;
+  const isFeatured = variant === "featured";
+  const isCompact = variant === "compact";
+
+  if (isFeatured) {
+    return (
+      <article
+        dir="rtl"
+        className="group relative flex h-full flex-col overflow-hidden rounded-[24px] border border-amber-300 bg-white p-3 shadow-[0_18px_50px_rgba(124,58,237,0.14)] transition-all duration-500 ease-out xl:hover:-translate-y-1 xl:hover:shadow-[0_28px_70px_rgba(124,58,237,0.20)] sm:rounded-[30px] sm:p-4"
+      >
+        <div className="relative h-36 overflow-visible rounded-[22px] transition-transform duration-500 group-hover:scale-[1.01] sm:h-40 sm:rounded-[28px] xl:h-44">
+          <ProductVisual type={product.visual} />
+
+          <div className="absolute left-3 top-3 flex items-center gap-1.5 rounded-full bg-violet-600 px-3 py-1.5 text-[11px] font-black text-white shadow-lg shadow-violet-500/25 sm:left-5 sm:top-5 sm:gap-2 sm:px-4 sm:py-2 sm:text-xs">
+            <Flame className="h-4 w-4" />
+            ترند
+          </div>
+
+          <div className="absolute right-3 top-3 flex items-center gap-1.5 rounded-full bg-yellow-400 px-3 py-1.5 text-[11px] font-black text-slate-950 shadow-lg shadow-yellow-400/25 sm:right-5 sm:top-5 sm:gap-2 sm:px-4 sm:py-2 sm:text-xs">
+            <Star className="h-4 w-4 fill-current" />
+            منتخب امروز
+          </div>
+
+          <div className="absolute -bottom-7 right-5 flex h-14 w-14 items-center justify-center rounded-[20px] border-[5px] border-white bg-violet-700 text-white shadow-xl shadow-violet-700/35 sm:-bottom-8 sm:right-6 sm:h-16 sm:w-16 sm:rounded-[22px] sm:border-[6px]">
+            <CheckCircle2 className="h-7 w-7 sm:h-8 sm:w-8" />
+          </div>
+        </div>
+
+        <div className="flex flex-1 flex-col pt-9 text-right sm:pt-10">
+          <div>
+            <h3 title={product.title} className="text-xl font-black text-slate-950 sm:text-2xl">{product.title}</h3>
+            <p title={product.subtitle} className="mt-2 text-xs font-semibold leading-6 text-slate-500 sm:mt-3 sm:text-sm sm:leading-7">{product.subtitle}</p>
+            <div className="mt-3 inline-flex items-center gap-2 rounded-full bg-orange-50 px-3 py-1.5 text-[11px] font-black text-orange-500 sm:text-xs">
+              <Star className="h-4 w-4 fill-current" />
+              به خاطر رشد سریع و بازخورد بالا
+            </div>
+          </div>
+
+          <div className="mt-auto pt-5 sm:pt-6">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex -space-x-2 space-x-reverse">
+                {["م", "س", "ع", "+8"].map((item) => (
+                  <span
+                    key={item}
+                    className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-white bg-slate-100 text-[10px] font-black text-slate-500"
+                  >
+                    {item}
+                  </span>
+                ))}
+              </div>
+
+              <div className="grid w-full flex-1 grid-cols-3 gap-0">
+                <Metric label="رشد" value={product.growth} positive />
+                <Metric label="نظر" value={String(product.comments)} icon={CheckCircle2} />
+                <Metric label="رای" value={product.votes} icon={Zap} />
+              </div>
+            </div>
+
+            <button className="group/cta mt-5 flex h-12 w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-2xl bg-gradient-to-l from-violet-700 to-violet-500 text-sm font-black text-white shadow-lg shadow-violet-600/25 ring-1 ring-white/15 transition-[box-shadow,transform] duration-300 ease-out hover:shadow-xl hover:shadow-violet-600/35 active:scale-[0.98]">
+              <span className="relative">مشاهده محصول</span>
+              <ChevronLeft className="h-5 w-5 transform-gpu will-change-transform transition-transform duration-300 ease-out group-hover/cta:-translate-x-1.5" />
+            </button>
+          </div>
+        </div>
+      </article>
+    );
+  }
+
+  return (
+    <article
+      dir="rtl"
+      className={cn(
+        "group relative flex h-full flex-col overflow-hidden rounded-[22px] bg-white shadow-[0_14px_40px_rgba(15,23,42,0.055)] ring-1 ring-slate-100 transition-all duration-500 ease-out xl:hover:-translate-y-1 xl:hover:shadow-[0_24px_60px_rgba(124,58,237,0.16)] xl:hover:ring-violet-200 sm:rounded-[26px]",
+        isCompact ? "p-3 sm:p-4" : "p-3 sm:p-4"
+      )}
+    >
+      <div className={cn("relative overflow-hidden rounded-[22px] transition-transform duration-500 group-hover:scale-[1.02]", isCompact ? "h-36 sm:h-40 lg:h-36 xl:h-44" : "h-32 sm:h-36 xl:h-40")}>
+        <ProductVisual type={product.visual} />
+        {product.badge && (
+          <span
+            className={cn(
+              "absolute left-3 top-3 rounded-full px-3 py-1.5 text-[10px] font-black",
+              product.badgeTone === "green" && "bg-emerald-50 text-emerald-600",
+              product.badgeTone === "orange" && "bg-orange-50 text-orange-600",
+              product.badgeTone === "blue" && "bg-sky-50 text-blue-600",
+              product.badgeTone === "purple" && "bg-white text-violet-600"
+            )}
+          >
+            {product.badge}
+          </span>
+        )}
+      </div>
+
+      <div className="flex flex-1 flex-col px-1 pb-1 pt-3 text-center sm:px-2 sm:pt-4">
+        <div>
+          <div className="mx-auto inline-flex max-w-full items-center gap-1.5 truncate rounded-full bg-slate-50 px-3 py-1.5 text-[10px] font-bold text-slate-500 ring-1 ring-slate-100">
+            {product.category}
+            <CategoryIcon className="h-3.5 w-3.5 text-violet-500" />
+          </div>
+
+          <div className={cn("flex items-center justify-center gap-3", isCompact ? "mt-4" : "mt-4")}>
+            <span
+              className={cn(
+                "flex items-center justify-center rounded-2xl bg-gradient-to-br from-violet-700 to-violet-600 text-white shadow-lg shadow-violet-500/25",
+                isCompact ? "h-10 w-10" : "h-10 w-10"
+              )}
+            >
+              <Icon className="h-5 w-5" />
+            </span>
+            <h3 title={product.title} className={cn("font-black text-slate-950", isCompact ? "text-base sm:text-[18px]" : "text-base sm:text-lg")}>{product.title}</h3>
+          </div>
+
+          <p
+            title={product.subtitle}
+            className={cn(
+              "mx-auto font-semibold leading-7 text-slate-500",
+              isCompact ? "mt-2 min-h-[50px] max-w-[260px] text-[11px] sm:mt-3 sm:min-h-[56px] sm:text-[12px] lg:min-h-[50px] xl:min-h-[56px]" : "mt-2 min-h-[46px] max-w-[230px] text-[11px] sm:mt-3 sm:min-h-[52px] sm:text-xs"
+            )}
+          >
+            {product.subtitle}
+          </p>
+        </div>
+
+        <div className={cn("mt-auto -mx-2 grid grid-cols-3 gap-0 border-t border-slate-50 px-1 pt-4", isCompact ? "pt-4 xl:pt-5" : "pt-4")}>
+          <Metric label="رشد" value={product.growth} positive />
+          <Metric label="نظر" value={String(product.comments)} icon={CheckCircle2} />
+          <Metric label="رای" value={product.votes} icon={Zap} />
+        </div>
+
+        <button
+          type="button"
+          className="group/cta mt-4 flex h-11 w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-2xl bg-gradient-to-l from-violet-700 to-violet-500 text-xs font-black text-white shadow-lg shadow-violet-600/25 ring-1 ring-white/15 transition-[box-shadow,transform] duration-300 ease-out active:scale-[0.98] sm:h-12 sm:text-sm lg:hidden"
+        >
+          <span className="relative">مشاهده محصول</span>
+          <ChevronLeft className="relative h-5 w-5 transform-gpu transition-transform duration-300 ease-out group-hover/cta:-translate-x-1.5" />
+        </button>
+      </div>
+
+        <button
+          type="button"
+          className="group/cta pointer-events-none absolute bottom-6 left-1/2 z-30 hidden h-12 w-[78%] lg:flex -translate-x-1/2 cursor-pointer items-center justify-center gap-2 overflow-hidden whitespace-nowrap rounded-2xl bg-gradient-to-l from-violet-700 to-violet-500 px-5 text-sm font-black text-white opacity-0 shadow-lg shadow-violet-600/25 ring-1 ring-white/15 [clip-path:inset(0_50%_0_50%_round_1rem)] will-change-[clip-path,opacity] transition-[clip-path,opacity,box-shadow] duration-300 ease-out group-hover:pointer-events-auto group-hover:opacity-100 group-hover:[clip-path:inset(0_0%_0_0%_round_1rem)] hover:shadow-xl hover:shadow-violet-600/35 active:scale-[0.98]"
+        >
+          <span className="relative">مشاهده محصول</span>
+          <ChevronLeft className="relative h-5 w-5 transform-gpu will-change-transform transition-transform duration-300 ease-out group-hover/cta:-translate-x-1.5" />
+        </button>
     </article>
   );
 }
 
-function SharePreview({ rankedItems }: { rankedItems: WeeklyItem[] }) {
-  const totalLikes = weeklyItems.reduce((sum, item) => sum + item.likes, 0);
 
+function HoverFullText({
+  text,
+  className,
+}: {
+  text: string;
+  className?: string;
+  tooltipClassName?: string;
+}) {
+  return <span className={cn("block truncate", className)}>{text}</span>;
+}
+
+function LeadersCard() {
   return (
-    <article className="relative overflow-hidden rounded-[2rem] border-4 border-violet-200 bg-white p-5 shadow-[0_18px_70px_rgba(109,40,217,0.16)]">
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(245,158,11,0.18),transparent_30%),radial-gradient(circle_at_bottom_right,rgba(124,58,237,0.16),transparent_32%)]" />
+    <aside dir="rtl" className="rounded-[24px] bg-white p-4 shadow-[0_18px_50px_rgba(15,23,42,0.07)] ring-1 ring-slate-100 sm:rounded-[30px] sm:p-5 lg:sticky lg:top-24">
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3 sm:mb-6">
+        <h3 className="text-base font-black text-slate-950 sm:text-lg">محصولات برتر امروز</h3>
+        <span className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-orange-50 px-3 py-2 text-xs font-black text-orange-500 ring-1 ring-orange-100 transition-all duration-300 hover:-translate-y-0.5 hover:bg-orange-100 hover:shadow-lg hover:shadow-orange-500/10">
+          زنده
+          <BarChart3 className="h-4 w-4 transition-transform duration-200 group-hover/tab:scale-110" />
+        </span>
+      </div>
 
-      <div className="relative z-10 grid gap-5 md:grid-cols-[1fr_150px]">
-        <div>
-          <div className="text-center">
-            <div className="text-xl font-black text-violet-700">رواج</div>
-            <h3 className="mt-1 text-2xl font-black tracking-[-0.03em]">
-              کشف‌های این هفته رواج
-            </h3>
-            <p className="mt-1 text-sm font-bold text-slate-400">هفته ۲۰</p>
-          </div>
-
-          <div className="mt-6 grid grid-cols-3 gap-3">
-            {rankedItems.map((item, index) => {
-              const ItemIcon = item.Icon;
-              const meta = kindMeta[item.kind];
-
-              return (
-                <div key={item.id} className="text-center">
-                  <div className="mx-auto mb-2 flex h-20 w-20 items-center justify-center rounded-3xl bg-white shadow-lg">
-                    <ItemIcon className={cn("h-9 w-9", meta.text)} strokeWidth={1.9} />
-                  </div>
-                  <div className="mx-auto mb-2 flex h-7 w-7 items-center justify-center rounded-full bg-amber-400 text-sm font-black text-white">
-                    {nf.format(index + 1)}
-                  </div>
-                  <div className="line-clamp-1 text-sm font-black">{item.title}</div>
-                  <div className="mt-1 inline-flex items-center justify-center gap-1 text-xs font-black text-rose-500">
-                    <Heart className="h-3.5 w-3.5 fill-current" />
-                    {nf.format(item.likes)} لایک
-                  </div>
+      <div className="space-y-3 sm:space-y-4">
+        {leaders.map((item, index) => {
+          const Icon = item.icon;
+          return (
+            <div
+              key={item.name}
+              dir="ltr"
+              className={cn(
+                "group/leader relative grid cursor-pointer grid-cols-[68px_minmax(0,1fr)_44px_28px] items-center gap-2 rounded-2xl px-2 py-2.5 transition-all duration-300 ease-out hover:-translate-y-0.5 hover:bg-white hover:shadow-[0_16px_40px_rgba(124,58,237,0.12)] hover:ring-1 hover:ring-violet-100 sm:grid-cols-[72px_minmax(0,1fr)_48px_30px]",
+                index === 0 && "bg-amber-50 ring-1 ring-amber-200 hover:bg-amber-50 hover:ring-amber-300"
+              )}
+            >
+              <div dir="rtl" className="text-center text-[11px] font-black transition-transform duration-300 group-hover/leader:-translate-x-0.5 sm:text-xs">
+                <div dir="ltr" className="inline-flex items-center justify-center gap-1 text-emerald-600">
+                  <span>{item.growth}</span>
+                  <span>↑</span>
                 </div>
-              );
-            })}
-          </div>
-        </div>
+                <div className="mt-1 text-[10px] font-bold text-slate-500 sm:text-[11px]">{item.votes} رای</div>
+              </div>
 
-        <div className="rounded-[1.5rem] bg-white/85 p-4 shadow-inner">
-          <div className="space-y-4 text-sm font-black text-slate-700">
-            <ShareStat Icon={Package} label="محصول" value={nf.format(4)} />
-            <ShareStat Icon={Lightbulb} label="ایده" value={nf.format(3)} />
-            <ShareStat Icon={Megaphone} label="کمپین" value={nf.format(3)} />
-            <div className="flex items-center justify-between border-t border-slate-100 pt-4 text-rose-500">
-              <span className="inline-flex items-center gap-1.5">
-                <Heart className="h-4 w-4 fill-current" />
-                لایک کل
+              <div dir="rtl" className="min-w-0 text-right">
+                <HoverFullText text={item.name} className="text-sm font-black text-slate-950 sm:text-[15px]" />
+                <HoverFullText
+                  text={item.category}
+                  className="mt-1 text-[10px] font-bold text-slate-500 sm:text-[11px]"
+                />
+              </div>
+
+              <div className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-[16px] bg-gradient-to-br text-white shadow-lg transition-all duration-300 group-hover/leader:scale-105 group-hover/leader:shadow-xl sm:h-11 sm:w-11 sm:rounded-[18px]", item.color)}>
+                <Icon className="h-[21px] w-[21px] transition-transform duration-300 group-hover/leader:-translate-y-0.5 group-hover/leader:scale-110 sm:h-[22px] sm:w-[22px]" />
+              </div>
+
+              <span className={cn("flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-black transition-transform duration-300 group-hover/leader:scale-110 sm:h-[30px] sm:w-[30px]", item.medal)}>
+                {index + 1}
               </span>
-              <span>{formatNumber(totalLikes)}</span>
+            </div>
+          );
+        })}
+      </div>
+
+      <button className="group/all mt-6 flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border border-violet-300 text-sm font-black text-violet-700 transition-all duration-300 hover:-translate-y-0.5 hover:border-violet-500 hover:bg-violet-50 hover:shadow-lg hover:shadow-violet-500/15 active:scale-[0.98]">
+        مشاهده همه برترین‌ها
+        <ChevronLeft className="h-4 w-4 transition-transform duration-300 group-hover/all:-translate-x-1" />
+      </button>
+    </aside>
+  );
+}
+
+function HeaderBlock() {
+  return (
+    <>
+      <header className="text-center">
+        <div className="inline-flex max-w-full items-center justify-center gap-2 text-center text-[22px] font-black leading-tight text-slate-950 sm:text-2xl md:text-3xl">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-amber-50 text-amber-400 shadow-sm ring-1 ring-amber-100 sm:h-10 sm:w-10"><Star className="h-5 w-5 fill-current sm:h-6 sm:w-6" /></span>
+          محصولات پیشنهادی امروز
+        </div>
+        <p className="mx-auto mt-3 max-w-xl text-xs font-semibold leading-6 text-slate-500 sm:text-sm">
+          محصولاتی که امروز بیشترین شانس دیده شدن و رشد را دارند
+        </p>
+      </header>
+
+      <div className="mx-auto mt-5 max-w-full sm:mt-7">
+        <nav className="mx-auto flex max-w-full flex-nowrap items-center justify-start gap-2 overflow-x-auto overflow-y-hidden scroll-smooth rounded-[26px] px-5 pb-4 pt-3 snap-x snap-mandatory scroll-px-5 [scrollbar-color:#7c3aed_#ede9fe] [scrollbar-width:thin] sm:flex-wrap sm:justify-center sm:gap-3 sm:overflow-visible sm:rounded-none sm:px-0 sm:py-0 [&::-webkit-scrollbar]:h-2 [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-track]:bg-violet-100/90 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-violet-600 [&::-webkit-scrollbar-thumb:hover]:bg-violet-700">
+          {tabs.map((tab) => {
+            const Icon = tab.icon;
+            return (
+              <button
+                key={tab.label}
+                className={cn(
+                  "group/tab flex h-10 shrink-0 snap-start cursor-pointer items-center gap-2 rounded-2xl px-4 text-xs font-black shadow-sm ring-1 transition-all duration-300 hover:shadow-lg active:scale-[0.97] sm:h-11 sm:px-5 sm:hover:-translate-y-0.5",
+                  tab.active
+                    ? "bg-gradient-to-l from-violet-700 to-violet-500 text-white shadow-violet-500/25 ring-violet-500"
+                    : "bg-white text-slate-500 ring-slate-100 hover:text-violet-700"
+                )}
+              >
+                {tab.label}
+                <Icon className="h-4 w-4 transform-gpu will-change-transform transition-transform duration-200 ease-out group-hover/tab:scale-110 group-active/tab:scale-95 sm:group-hover/tab:-translate-y-0.5" />
+              </button>
+            );
+          })}
+        </nav>
+      </div>
+    </>
+  );
+}
+
+export default function RecommendedProductsSection() {
+  return (
+    <section dir="rtl" className="bg-[#f8f7fc] px-3 py-6 text-slate-900 sm:px-5 sm:py-8 lg:px-6 2xl:px-8">
+      <div className="mx-auto w-full max-w-[1720px]">
+        <div className="grid grid-cols-1 gap-5 sm:gap-6 lg:grid-cols-[300px_minmax(0,1fr)] lg:items-start 2xl:grid-cols-[340px_minmax(0,1fr)]">
+          <div className="hidden h-fit lg:sticky lg:top-24 lg:block lg:self-start">
+            <LeadersCard />
+          </div>
+
+          <div>
+            <HeaderBlock />
+
+            <div className="mt-6 lg:hidden">
+              <LeadersCard />
+            </div>
+
+            <div className="mt-6 space-y-4 sm:mt-8 sm:space-y-5">
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:auto-rows-fr xl:grid-cols-[repeat(14,minmax(0,1fr))] 2xl:gap-5">
+                <div className="md:col-span-2 xl:col-span-6">
+                  <ProductCard product={products.taskino} variant="featured" />
+                </div>
+
+                <div className="xl:col-span-4">
+                  <ProductCard product={products.fitness} variant="compact" />
+                </div>
+
+                <div className="xl:col-span-4">
+                  <ProductCard product={products.lesson} variant="compact" />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:auto-rows-fr xl:grid-cols-4 2xl:gap-5">
+                <ProductCard product={products.codesnap} variant="regular" />
+                <ProductCard product={products.smartbox} variant="regular" />
+                <ProductCard product={products.landino} variant="regular" />
+                <ProductCard product={products.factorino} variant="regular" />
+              </div>
             </div>
           </div>
         </div>
       </div>
-    </article>
-  );
-}
 
-function ShareStat({ Icon, label, value }: { Icon: LucideIcon; label: string; value: string }) {
-  return (
-    <div className="flex items-center justify-between">
-      <span className="inline-flex items-center gap-1.5">
-        <Icon className="h-4 w-4 text-violet-600" />
-        {label}
-      </span>
-      <span>{value}</span>
-    </div>
+
+
+    </section>
   );
 }
