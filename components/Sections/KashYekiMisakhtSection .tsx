@@ -25,7 +25,6 @@ import {
   Sparkles,
   Smartphone,
   TrendingUp,
-  UsersRound,
   WalletCards,
   WandSparkles,
   Wifi,
@@ -468,7 +467,7 @@ export default function KashYekiMisakhtSection() {
           <div className="flex flex-col items-stretch gap-4 rounded-[22px] bg-gradient-to-l from-violet-50 via-white to-violet-50/80 px-4 py-4 sm:flex-row sm:items-center sm:justify-between md:px-5">
             <div className="flex min-w-0 items-center gap-3 text-center sm:text-right">
               <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-violet-100 text-violet-600 shadow-[0_12px_26px_rgba(109,40,217,0.12)]">
-                <UsersRound className="h-5 w-5" />
+                <WandSparkles className="h-5 w-5 stroke-[2.4]" />
               </span>
               <p className="min-w-0 text-[13px] font-bold leading-7 text-slate-600 md:text-[13.5px]">
                 نیازی دارید که اینجا نیست؟

@@ -14,7 +14,7 @@ const navItems = [
   { label: "محصولات", href: "#" },
   { label: "دعوت‌های همراهی", href: "#" },
   { label: "کاش یکی می‌ساخت", href: "#" },
-  { label: "دسته‌بندی‌ها", href: "#" },
+  { label: "جعبه کشف هفتگی", href: "#" },
 ];
 
 export default function RavajHeader({

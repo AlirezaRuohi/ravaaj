@@ -23,7 +23,7 @@ export default function Home() {
       <IdeasToProductsSection />
       <RavajHowItWorksSection />
       <RavajPromoCardsSection />
-      <RavajEducationSection />
+      {/* <RavajEducationSection /> */}
       <RavajCommunitySection />
       <RavajFooter />
     </>

@@ -12,6 +12,7 @@ import {
 } from "react";
 import {
   ArrowUpLeft,
+  Banknote,
   ChevronLeft,
   ChevronRight,
   FlaskConical,
@@ -20,7 +21,6 @@ import {
   Lightbulb,
   MousePointerClick,
   PackageCheck,
-  PiggyBank,
   Sparkles,
   Target,
   TrendingUp,
@@ -489,7 +489,7 @@ export default function IdeasToProductsSection() {
           <div className="flex flex-col items-stretch gap-4 rounded-[22px] bg-slate-50/55 px-4 py-4 sm:flex-row sm:items-center sm:justify-between md:px-5">
             <div className="flex min-w-0 items-center gap-3 text-center sm:text-right">
               <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-white text-[var(--ideas-accent)] shadow-[0_12px_26px_rgba(43,31,93,0.06)] ring-1 ring-slate-100">
-                <Sparkles className="h-5 w-5" />
+                <Lightbulb className="h-5 w-5 stroke-[2.4]" />
               </span>
               <p className="min-w-0 text-[13px] font-bold leading-7 text-slate-600 md:text-[13.5px]">
                 ایده یا نمونه اولیه داری؟ آن را در رواج معرفی کن تا اولین
@@ -576,16 +576,19 @@ function IdeaCard({ idea }: { idea: IdeaItem }) {
                 icon={WalletCards}
                 value={idea.targetAmount}
                 label="موردنیاز"
+                tone="slate"
               />
               <Metric
-                icon={PiggyBank}
+                icon={Banknote}
                 value={idea.raisedAmount}
                 label="جمع‌شده"
+                tone="emerald"
               />
               <Metric
                 icon={UsersRound}
                 value={idea.contributors}
                 label="همراه شده‌اند"
+                tone="violet"
               />
             </div>
           </div>
@@ -634,20 +637,63 @@ function Metric({
   icon: Icon,
   value,
   label,
+  tone = "slate",
 }: {
   icon: ElementType;
   value: string;
   label: string;
+  tone?: "slate" | "emerald" | "violet";
 }) {
+  const tones = {
+    slate: {
+      wrapper:
+        "border-slate-200/80 bg-slate-50/95 hover:border-slate-300/80 hover:bg-slate-100/90",
+      icon: "text-slate-500",
+      value: "text-slate-700",
+      label: "text-slate-500",
+    },
+    emerald: {
+      wrapper:
+        "border-emerald-200/80 bg-emerald-50/90 hover:border-emerald-300/80 hover:bg-emerald-100/80",
+      icon: "text-emerald-600",
+      value: "text-emerald-700",
+      label: "text-emerald-600",
+    },
+    violet: {
+      wrapper:
+        "border-violet-200/80 bg-violet-50/90 hover:border-violet-300/80 hover:bg-violet-100/80",
+      icon: "text-violet-600",
+      value: "text-violet-700",
+      label: "text-violet-600",
+    },
+  } as const;
+
+  const palette = tones[tone];
+
   return (
-    <div className="rounded-xl border border-white bg-white/90 px-1.5 py-1.5 shadow-none lg:shadow-sm lg:rounded-2xl lg:px-2 lg:py-2.5">
+    <div
+      className={cn(
+        "rounded-xl border px-1.5 py-1.5 shadow-none transition-colors duration-300 lg:rounded-2xl lg:px-2 lg:py-2.5 lg:shadow-sm",
+        palette.wrapper,
+      )}
+    >
       <div className="flex items-center justify-center gap-1 text-center">
-        <Icon className="hidden h-3.5 w-3.5 shrink-0 text-slate-400 sm:block" />
-        <span className="text-[11px] font-black leading-none text-slate-700 lg:text-[10.5px] xl:text-[12px]">
+        <Icon className={cn("hidden h-3.5 w-3.5 shrink-0 sm:block", palette.icon)} />
+        <span
+          className={cn(
+            "text-[11px] font-black leading-none lg:text-[10.5px] xl:text-[12px]",
+            palette.value,
+          )}
+        >
           {value}
         </span>
       </div>
-      <p className="mt-0.5 text-center text-[9.5px] font-bold leading-4 text-slate-400 lg:mt-1 lg:text-[9.5px] lg:leading-5 xl:text-[10px]">
+      <p
+        className={cn(
+          "mt-0.5 text-center text-[9.5px] font-bold leading-4 lg:mt-1 lg:text-[9.5px] lg:leading-5 xl:text-[10px]",
+          palette.label,
+        )}
+      >
         {label}
       </p>
     </div>
