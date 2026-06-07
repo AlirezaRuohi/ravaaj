@@ -1,3 +1,5 @@
+import RavajFooter from "@/components/layout/Footer";
+import RavajHeader from "@/components/layout/Header";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
@@ -17,7 +19,8 @@ export const metadata: Metadata = {
   },
   openGraph: {
     title: "جستجو در رواج",
-    description: "هر چیزی را راحت‌تر در رواج پیدا کن؛ محصول‌ها، ایده‌ها و نیازهای تازه.",
+    description:
+      "هر چیزی را راحت‌تر در رواج پیدا کن؛ محصول‌ها، ایده‌ها و نیازهای تازه.",
     type: "website",
     locale: "fa_IR",
     url: "/search",
@@ -31,5 +34,11 @@ export const metadata: Metadata = {
 };
 
 export default function SearchLayout({ children }: { children: ReactNode }) {
-  return children;
+  return (
+    <>
+      <RavajHeader />
+      {children}
+      <RavajFooter />
+    </>
+  );
 }

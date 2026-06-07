@@ -8,9 +8,83 @@ export type CategoryKey =
   | "physical"
   | "ai";
 
-export type SearchSortKey = "relevant" | "newest" | "views" | "growth" | "popular";
+export type ContentTypeKey = "all" | "products" | "ideas" | "campaigns";
+
+export type SearchSortKey =
+  | "relevant"
+  | "newest"
+  | "views"
+  | "growth"
+  | "popular";
 
 export type SearchViewMode = "grid" | "list";
+
+export type CommonStatusKey =
+  | "all"
+  | "ready"
+  | "testable"
+  | "funding"
+  | "building"
+  | "delivered";
+
+export type CommonAccessKey = "all" | "free" | "trial" | "demo" | "iranian";
+
+export type CommonReceptionKey = "all" | "trending" | "popular" | "new";
+
+export type IdeaStageKey =
+  | "all"
+  | "raw"
+  | "mockup"
+  | "prototype"
+  | "testable"
+  | "launch";
+
+export type IdeaPreviewKey = "all" | "demo" | "mockup" | "prototype";
+
+export type BinaryFilterKey = "all" | "yes" | "no";
+
+export type IdeaCollaborationKey = "all" | "open" | "interest";
+
+export type IdeaRiskKey =
+  | "all"
+  | "time"
+  | "technical"
+  | "production"
+  | "license"
+  | "delivery";
+
+export type RewardTypeKey =
+  | "all"
+  | "discount"
+  | "credit"
+  | "early_access"
+  | "free_usage"
+  | "special_version";
+
+export type CampaignStatusKey =
+  | "all"
+  | "active"
+  | "successful"
+  | "building"
+  | "delayed"
+  | "delivered"
+  | "ended";
+
+export type CampaignFundingKey =
+  | "all"
+  | "new"
+  | "growing"
+  | "near_goal"
+  | "completed";
+
+export type CampaignDeliveryKey = "all" | "lt_1m" | "1_3m" | "gt_3m";
+
+export type CampaignTrustKey =
+  | "all"
+  | "verified_creator"
+  | "reviewed"
+  | "contracted"
+  | "staged_settlement";
 
 export type SearchableItem = {
   id: string;
@@ -31,6 +105,45 @@ export type SearchableItem = {
   isIranian?: boolean;
   isFree?: boolean;
   hasTrial?: boolean;
+  kind?: ContentTypeKey | "product" | "idea" | "campaign";
+  type?: ContentTypeKey | "product" | "idea" | "campaign";
+  itemType?: ContentTypeKey | "product" | "idea" | "campaign";
+  contentType?: ContentTypeKey | "product" | "idea" | "campaign";
+  status?: string;
+  stage?: string;
+
+  // Idea-specific public filters
+  ideaStage?: Exclude<IdeaStageKey, "all">;
+  ideaPreview?: Exclude<IdeaPreviewKey, "all">;
+  hasDemo?: boolean;
+  hasMockup?: boolean;
+  hasPrototype?: boolean;
+  isTestable?: boolean;
+  isCampaignable?: boolean;
+  isCollaborationOpen?: boolean;
+  isInterestOnly?: boolean;
+  riskType?: Exclude<IdeaRiskKey, "all">;
+  rewardType?: Exclude<RewardTypeKey, "all">;
+  rewardLabel?: string;
+
+  // Campaign-specific public filters
+  campaignStatus?: Exclude<CampaignStatusKey, "all">;
+  fundingLevel?: Exclude<CampaignFundingKey, "all">;
+  fundingPercent?: number;
+  progressPercent?: number;
+  raisedAmount?: number | string;
+  targetAmount?: number | string;
+  supporters?: number;
+  backers?: number;
+  deliveryTime?: Exclude<CampaignDeliveryKey, "all">;
+  trustLevel?: Exclude<CampaignTrustKey, "all">;
+  hasDelay?: boolean;
+
+  // Shared normalized filters for the combined "all" view
+  statusGroup?: Exclude<CommonStatusKey, "all">;
+  accessType?: Exclude<CommonAccessKey, "all">;
+  reception?: Exclude<CommonReceptionKey, "all">;
+
   visual: {
     from: string;
     to: string;
@@ -49,7 +162,24 @@ export type SearchParamsShape = {
   category?: CategoryKey;
   sort?: SearchSortKey;
   view?: SearchViewMode;
+  type?: ContentTypeKey;
+  content?: ContentTypeKey;
+  kind?: ContentTypeKey;
   iranian?: string;
   free?: string;
   trial?: string;
+  idea_stage?: IdeaStageKey;
+  idea_preview?: IdeaPreviewKey;
+  idea_testable?: BinaryFilterKey;
+  idea_collaboration?: IdeaCollaborationKey;
+  idea_risk?: IdeaRiskKey;
+  reward_type?: RewardTypeKey;
+  campaign_status?: CampaignStatusKey;
+  campaign_funding?: CampaignFundingKey;
+  campaign_delivery?: CampaignDeliveryKey;
+  campaign_trust?: CampaignTrustKey;
+  delayed?: BinaryFilterKey;
+  status_group?: CommonStatusKey;
+  access_type?: CommonAccessKey;
+  reception?: CommonReceptionKey;
 };
