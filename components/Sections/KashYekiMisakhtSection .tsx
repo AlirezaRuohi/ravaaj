@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+import Image from "next/image";
 import {
   Children,
   useEffect,
@@ -40,6 +42,9 @@ type NeedItem = {
   category: string;
   categoryIcon: ElementType;
   visual: NeedVisualType;
+  imageSrc?: string;
+  imageAlt?: string;
+  visualFit?: "cover" | "contain";
   accent: Accent;
   supporters: string;
   testers: string;
@@ -48,6 +53,10 @@ type NeedItem = {
   badgeIcon: ElementType;
   featured?: boolean;
 };
+
+const SECTION_TITLE_ID = "wish-someone-built-title";
+const SECTION_DESCRIPTION_ID = "wish-someone-built-description";
+const NEEDS_LIST_NAME = "نیازهای واقعی کاربران در رواج";
 
 const needs: NeedItem[] = [
   {
@@ -58,6 +67,9 @@ const needs: NeedItem[] = [
     category: "محصول فیزیکی",
     categoryIcon: Package,
     visual: "gadget",
+    imageSrc: "/needs/images/smart-finder-gadget.webp",
+    imageAlt: "تصویر نیاز گجت هوشمند پیدا کردن اشیای گم‌شده؛ ردیاب کوچک کنار کلید و موبایل",
+    visualFit: "cover",
     accent: "green",
     supporters: "۱,۹۸۰",
     testers: "۷۶۰",
@@ -73,6 +85,9 @@ const needs: NeedItem[] = [
     category: "وب‌سایت / سرویس",
     categoryIcon: Globe2,
     visual: "service",
+    imageSrc: "/needs/images/local-services-price-comparison.webp",
+    imageAlt: "تصویر نیاز ابزار مقایسه قیمت خدمات شهری؛ داشبورد مقایسه تعرفه و خدمات",
+    visualFit: "cover",
     accent: "amber",
     supporters: "۳,۸۷۰",
     testers: "۱,۴۶۰",
@@ -89,6 +104,9 @@ const needs: NeedItem[] = [
     category: "اپلیکیشن",
     categoryIcon: Smartphone,
     visual: "app",
+    imageSrc: "/needs/images/group-travel-expense-app.webp",
+    imageAlt: "تصویر نیاز اپلیکیشن حساب‌تقسیم سفر گروهی؛ رابط موبایل برای تقسیم هزینه سفر",
+    visualFit: "cover",
     accent: "purple",
     supporters: "۲,۴۵۰",
     testers: "۹۸۰",
@@ -208,7 +226,7 @@ function CardCarousel({
       <div
         ref={viewportRef}
         role="region"
-        aria-label="اسلایدر کارت‌ها"
+        aria-label="اسلایدر نیازهای پیشنهادی کاربران در رواج"
         aria-roledescription="carousel"
         dir="rtl"
         className="overflow-hidden pb-1 lg:overflow-visible lg:pb-0"
@@ -218,7 +236,15 @@ function CardCarousel({
         onPointerCancel={finishDrag}
         onPointerLeave={finishDrag}
       >
-        <div className="kash-deck-stage grid touch-pan-y select-none items-stretch lg:grid-cols-3 lg:gap-4 xl:gap-5">
+        <div
+          itemScope
+          itemType="https://schema.org/ItemList"
+          aria-label={NEEDS_LIST_NAME}
+          className="kash-deck-stage grid touch-pan-y select-none items-stretch lg:grid-cols-3 lg:gap-4 xl:gap-5"
+        >
+          <meta itemProp="name" content={NEEDS_LIST_NAME} />
+          <meta itemProp="numberOfItems" content={String(itemCount)} />
+
           {items.map((child, index) => {
             const isActive = activeIndex === index;
             const isPreview = index === previewIndex && index !== activeIndex && dragRatio > 0.015;
@@ -317,7 +343,7 @@ function CardCarousel({
           <span className="relative h-5 w-9 overflow-hidden rounded-full border border-slate-200 bg-white">
             <span className="kash-swipe-knob absolute top-1/2 h-2.5 w-2.5 -translate-y-1/2 rounded-full bg-slate-300" />
           </span>
-          <span>کارت را به راست بکش؛ از آخر دوباره به اول برمی‌گردد</span>
+          <span>برای دیدن نیاز بعدی، کارت را ورق بزن</span>
           <ChevronRight className="kash-swipe-arrow h-3.5 w-3.5" />
         </div>
       </div>
@@ -428,63 +454,79 @@ export default function KashYekiMisakhtSection() {
 
   return (
     <section
+      id="wish-someone-built"
       dir="rtl"
+      aria-labelledby={SECTION_TITLE_ID}
+      aria-describedby={SECTION_DESCRIPTION_ID}
+      itemScope
+      itemType="https://schema.org/WebPageElement"
       className="relative isolate w-full overflow-hidden bg-white px-4 py-7 sm:px-5 md:px-6 lg:px-8 lg:py-9 xl:py-11"
     >
+      <meta itemProp="name" content="کاش یکی می‌ساخت؛ نیازهای واقعی کاربران رواج" />
+      <meta
+        itemProp="description"
+        content="بخشی برای کشف نیازهای واقعی کاربران، حمایت از ایده‌های قابل ساخت و ثبت نیازهای تازه در رواج."
+      />
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 bg-white" />
 
       <div className="relative mx-auto w-full max-w-[1900px]">
         <header className="relative mb-4 flex flex-col items-center gap-3 text-center md:mb-5 lg:mb-9 lg:block lg:text-right">
           <div className="min-w-0 lg:mr-0 lg:ml-auto lg:w-fit lg:max-w-[920px]">
-            <h2 className="flex items-center justify-center gap-2.5 text-[22px] font-black leading-tight tracking-tight text-slate-950 sm:text-[25px] md:text-[28px] lg:w-fit lg:justify-end lg:text-[27px] xl:text-[31px]">
+            <h2 id={SECTION_TITLE_ID} itemProp="headline" className="flex items-center justify-center gap-2.5 text-[22px] font-black leading-tight tracking-tight text-slate-950 sm:text-[25px] md:text-[28px] lg:w-fit lg:justify-end lg:text-[27px] xl:text-[31px]">
               <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center text-violet-600 drop-shadow-[0_12px_22px_rgba(109,40,217,0.20)] sm:h-11 sm:w-11">
                 <WandSparkles className="h-6 w-6 stroke-[2.4] sm:h-9 sm:w-9 lg:h-8 lg:w-8 xl:h-9 xl:w-9" />
               </span>
               <span>کاش یکی می‌ساخت</span>
             </h2>
 
-            <p className="mx-auto mt-2 max-w-[720px] text-[12px] font-semibold leading-6 text-slate-500 sm:text-[13px] md:text-[13.5px] lg:mr-0 lg:ml-auto lg:w-fit lg:max-w-[760px] lg:text-right xl:whitespace-nowrap">
-              نیازهای واقعی کاربران که منتظر یک راه‌حل عالی هستند.
+            <p id={SECTION_DESCRIPTION_ID} itemProp="description" className="mx-auto mt-2 max-w-[720px] text-[12px] font-semibold leading-6 text-slate-500 sm:text-[13px] md:text-[13.5px] lg:mr-0 lg:ml-auto lg:w-fit lg:max-w-[760px] lg:text-right xl:whitespace-nowrap">
+              نیازهای واقعی کاربران رواج که منتظر یک محصول، سرویس یا راه‌حل عالی هستند.
             </p>
           </div>
 
-          <a
+          <Link
             href="/needs"
+            aria-label="مشاهده همه نیازهای ثبت‌شده در رواج"
+            title="مشاهده همه نیازها"
             className="group inline-flex w-fit items-center justify-center gap-2 self-center text-[13px] font-black text-violet-700 no-underline transition-all duration-300 hover:-translate-x-1 hover:text-violet-800 md:text-sm lg:absolute lg:left-0 lg:top-[52px] lg:text-[15px]"
           >
             <ChevronLeft className="h-4 w-4 transition-transform duration-300 group-hover:-translate-x-1" />
             <span>مشاهده همه نیازها</span>
-          </a>
+          </Link>
         </header>
 
         <CardCarousel labels={orderedNeeds.map((need) => need.badge)}>
-          {orderedNeeds.map((need) => (
-            <NeedCard key={need.title} need={need} />
+          {orderedNeeds.map((need, index) => (
+            <NeedCard key={need.title} need={need} position={index + 1} />
           ))}
         </CardCarousel>
 
-        <div className="mt-5 overflow-hidden rounded-[26px] border border-violet-200 bg-white/85 p-3 shadow-[0_18px_54px_rgba(109,40,217,0.09)] backdrop-blur lg:mt-6">
-          <div className="flex flex-col items-stretch gap-4 rounded-[22px] bg-gradient-to-l from-violet-50 via-white to-violet-50/80 px-4 py-4 sm:flex-row sm:items-center sm:justify-between md:px-5">
-            <div className="flex min-w-0 items-center gap-3 text-center sm:text-right">
-              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-violet-100 text-violet-600 shadow-[0_12px_26px_rgba(109,40,217,0.12)]">
-                <WandSparkles className="h-5 w-5 stroke-[2.4]" />
+        <div className="mt-5 overflow-hidden rounded-[26px] border border-violet-200 bg-white/85 p-3 shadow-[0_18px_54px_rgba(109,40,217,0.09)] backdrop-blur md:p-2.5 lg:mt-6 lg:p-3">
+          <div className="flex flex-col items-stretch gap-4 rounded-[22px] bg-gradient-to-l from-violet-50 via-white to-violet-50/80 px-4 py-4 sm:flex-row sm:items-center sm:justify-between md:gap-3 md:px-3 md:py-3 lg:px-5 lg:py-4">
+            <div className="flex min-w-0 items-center gap-3 text-center sm:text-right md:gap-2 lg:gap-3">
+              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-violet-100 text-violet-600 shadow-[0_12px_26px_rgba(109,40,217,0.12)] md:h-9 md:w-9 md:rounded-xl lg:h-11 lg:w-11 lg:rounded-2xl">
+                <WandSparkles className="h-5 w-5 stroke-[2.4] md:h-4 md:w-4 lg:h-5 lg:w-5" />
               </span>
-              <p className="min-w-0 text-[13px] font-bold leading-7 text-slate-600 md:text-[13.5px]">
-                نیازی دارید که اینجا نیست؟
+              <p className="min-w-0 text-[13px] font-bold leading-7 text-slate-600 md:whitespace-nowrap md:text-[12px] md:leading-6 lg:text-[14px] lg:leading-7 xl:text-[15px]">
+                نیازتان را پیدا نکردید؟
                 <span className="mx-1 font-black text-violet-700">
                   ایده‌تان را ثبت کنید
                 </span>
-                و از حمایت جامعه رواج بهره‌مند شوید.
+                و حمایت بگیرید.
               </p>
             </div>
 
-            <a
+            <Link
               href="/needs/new"
-              className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-2xl bg-gradient-to-l from-violet-700 to-violet-500 px-5 text-[13px] font-black text-white no-underline shadow-[0_14px_34px_rgba(109,40,217,0.24)] transition-all duration-500 hover:-translate-y-0.5 hover:from-violet-800 hover:to-violet-600 hover:shadow-[0_18px_42px_rgba(109,40,217,0.32)] active:translate-y-1"
+              aria-label="ثبت نیاز جدید در رواج"
+              title="ثبت نیاز جدید"
+              className="group/submit-need inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-2xl bg-gradient-to-l from-violet-700 to-violet-500 px-5 text-[13px] font-black text-white no-underline shadow-[0_14px_34px_rgba(109,40,217,0.24)] transition-all duration-500 hover:-translate-y-0.5 hover:from-violet-800 hover:to-violet-600 hover:shadow-[0_18px_42px_rgba(109,40,217,0.32)] active:translate-y-1 md:h-10 md:gap-1.5 md:rounded-xl md:px-4 md:text-[12px] lg:h-11 lg:gap-2 lg:rounded-2xl lg:px-5 lg:text-[13px]"
             >
-              <Plus className="h-[18px] w-[18px]" />
+              <span className="grid h-[26px] w-[26px] shrink-0 place-items-center rounded-full border border-transparent transition-all duration-300 ease-out group-hover/submit-need:border-white group-hover/submit-need:bg-white/10 group-hover/submit-need:shadow-[0_0_0_4px_rgba(255,255,255,0.14)] md:h-6 md:w-6 lg:h-[26px] lg:w-[26px]">
+                <Plus className="h-[18px] w-[18px] transition-transform duration-500 ease-out group-hover/submit-need:rotate-180 md:h-4 md:w-4 lg:h-[18px] lg:w-[18px]" />
+              </span>
               <span>ثبت نیاز جدید</span>
-            </a>
+            </Link>
           </div>
         </div>
       </div>
@@ -492,12 +534,23 @@ export default function KashYekiMisakhtSection() {
   );
 }
 
-function NeedCard({ need }: { need: NeedItem }) {
+function NeedCard({
+  need,
+  position,
+}: {
+  need: NeedItem;
+  position: number;
+}) {
   const CategoryIcon = need.categoryIcon;
   const BadgeIcon = need.badgeIcon;
 
   return (
     <article
+      itemProp="itemListElement"
+      itemScope
+      itemType="https://schema.org/ListItem"
+      aria-labelledby={`${need.visual}-${position}-need-title`}
+      aria-describedby={`${need.visual}-${position}-need-description`}
       className={cn(
         "group relative flex h-full min-w-0 flex-col overflow-hidden rounded-[22px] border bg-white p-4 text-right shadow-none transition-all duration-500 lg:rounded-[28px] lg:p-4 lg:shadow-[0_12px_38px_rgba(43,31,93,0.06)] lg:hover:-translate-y-1 lg:hover:shadow-[0_22px_66px_rgba(109,40,217,0.12)] xl:p-5",
         need.featured
@@ -505,10 +558,18 @@ function NeedCard({ need }: { need: NeedItem }) {
           : "border-slate-100 hover:border-violet-300",
       )}
     >
+      <meta itemProp="position" content={String(position)} />
+      <meta itemProp="name" content={need.title} />
+      <meta itemProp="description" content={need.description} />
+      <meta itemProp="url" content={need.href} />
+      <meta itemProp="category" content={need.category} />
+      {need.imageSrc ? <meta itemProp="image" content={need.imageSrc} /> : null}
+      <meta itemProp="keywords" content={[need.category, need.badge, ...(need.featured ? ["نیاز پرتکرار"] : [])].join(", ")} />
+
       <DecorativeGlow accent={need.accent} />
 
-      <div className="relative z-10 flex h-full min-w-0 flex-col">
-        <div className="relative mb-3.5 overflow-hidden rounded-[18px] border border-slate-100 bg-white p-3 shadow-none lg:mb-4 lg:rounded-[24px] lg:p-3 lg:shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] xl:mb-5 xl:p-4">
+      <div className="relative z-10 flex h-full min-w-0 flex-col md:grid md:grid-cols-[minmax(0,0.92fr)_minmax(0,1.08fr)] md:items-center md:gap-x-4 lg:flex lg:flex-col lg:items-stretch lg:gap-x-0">
+        <div className="relative mb-3.5 overflow-hidden rounded-[18px] border border-slate-100 bg-white p-3 shadow-none md:col-start-1 md:row-span-3 md:mb-0 md:h-full lg:mb-4 lg:h-auto lg:rounded-[24px] lg:p-3 lg:shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] xl:mb-5 xl:p-4">
           <div className="absolute right-3 top-3 z-20">
             <StatusBadge
               icon={CategoryIcon}
@@ -531,36 +592,42 @@ function NeedCard({ need }: { need: NeedItem }) {
             </span>
           </div>
 
-          <NeedIllustration visual={need.visual} accent={need.accent} />
+          <NeedIllustration need={need} />
         </div>
 
-        <h3 className="line-clamp-2 text-center text-[16px] font-black leading-6 text-slate-950 sm:text-[18px] lg:min-h-[48px] lg:text-[16.5px] lg:leading-6 xl:min-h-[56px] xl:text-[19px] xl:leading-7">
+        <h3 id={`${need.visual}-${position}-need-title`} itemProp="name" className="line-clamp-2 text-center text-[16px] font-black leading-6 text-slate-950 sm:text-[18px] md:col-start-2 md:text-right md:text-[20px] md:leading-8 lg:min-h-[48px] lg:text-center lg:text-[16.5px] lg:leading-6 xl:min-h-[56px] xl:text-[19px] xl:leading-7">
           {need.title}
         </h3>
 
-        <p className="mx-auto mt-1 line-clamp-2 max-w-[92%] text-center text-[11px] font-semibold leading-5 text-slate-500 sm:text-[12px] lg:min-h-[38px] lg:text-[10.8px] lg:leading-[1.75] xl:min-h-[44px] xl:text-[12px] xl:leading-[1.8]">
+        <p id={`${need.visual}-${position}-need-description`} itemProp="description" className="mx-auto mt-1 line-clamp-2 max-w-[92%] text-center text-[11px] font-semibold leading-5 text-slate-500 sm:text-[12px] md:col-start-2 md:mx-0 md:max-w-full md:text-right md:text-[13px] md:leading-6 lg:mx-auto lg:min-h-[38px] lg:max-w-[92%] lg:text-center lg:text-[10.8px] lg:leading-[1.75] xl:min-h-[44px] xl:text-[12px] xl:leading-[1.8]">
           {need.description}
         </p>
 
-        <div className="mt-auto pt-3 lg:pt-4 xl:pt-5">
+        <div className="mt-auto pt-3 md:col-start-2 md:pt-4 lg:pt-4 xl:pt-5">
           <StatsPanel need={need} />
 
           <div className="mt-2 grid grid-cols-[1.2fr_0.8fr] gap-2 xl:mt-3 xl:gap-3">
-            <a
+            <Link
               href={need.href}
+              aria-label={`حمایت از نیاز ${need.title}`}
+              title={`حمایت از ${need.title}`}
+              itemProp="url"
               className="inline-flex h-10 min-w-0 items-center justify-center gap-2 rounded-2xl bg-gradient-to-l from-violet-700 to-violet-500 px-3 text-[12.5px] font-black text-white no-underline shadow-[0_12px_28px_rgba(109,40,217,0.22)] transition-all duration-500 hover:-translate-y-0.5 hover:from-violet-800 hover:to-violet-600 hover:shadow-[0_18px_42px_rgba(109,40,217,0.32)] active:translate-y-1 lg:h-10 lg:px-3 lg:text-[12px] xl:h-11 xl:px-4 xl:text-[13px]"
             >
               <Heart className="h-[18px] w-[18px] shrink-0 lg:h-4 lg:w-4 xl:h-[18px] xl:w-[18px]" />
               <span className="truncate">حمایت می‌کنم</span>
-            </a>
+            </Link>
 
-            <a
+            <Link
               href={need.href}
+              aria-label={`مشاهده جزئیات نیاز ${need.title}`}
+              title={`جزئیات ${need.title}`}
+              itemProp="url"
               className="inline-flex h-10 min-w-0 items-center justify-center gap-2 rounded-2xl border border-slate-100 bg-slate-50 px-3 text-[12.5px] font-black text-slate-600 no-underline transition-all duration-500 hover:-translate-y-0.5 hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700 active:translate-y-1 lg:h-10 lg:px-3 lg:text-[12px] xl:h-11 xl:px-4 xl:text-[13px]"
             >
               <ChevronLeft className="h-4 w-4 shrink-0 transition-transform duration-300 group-hover:-translate-x-0.5" />
               <span className="truncate">جزئیات</span>
-            </a>
+            </Link>
           </div>
         </div>
       </div>
@@ -659,17 +726,13 @@ function NeedMetric({
   );
 }
 
-function NeedIllustration({
-  visual,
-  accent,
-}: {
-  visual: NeedVisualType;
-  accent: Accent;
-}) {
+function NeedIllustration({ need }: { need: NeedItem }) {
+  const { visual, accent, imageSrc, imageAlt, visualFit = "contain" } = need;
+
   return (
     <div
       className={cn(
-        "relative grid h-[148px] place-items-center overflow-hidden rounded-[18px] transition-transform duration-500 group-hover:scale-[1.015] sm:h-[156px] md:h-[164px] lg:h-[164px] lg:rounded-[20px] xl:h-[190px]",
+        "relative grid h-[190px] place-items-center overflow-hidden rounded-[18px] transition-transform duration-500 group-hover:scale-[1.015] sm:h-[210px] md:h-full md:min-h-[230px] lg:h-[218px] lg:min-h-0 lg:rounded-[20px] xl:h-[260px]",
         accent === "purple" &&
           "bg-gradient-to-br from-violet-50 via-white to-violet-100/80",
         accent === "green" &&
@@ -687,9 +750,26 @@ function NeedIllustration({
         )}
       />
 
-      {visual === "app" && <AppVisual />}
-      {visual === "service" && <ServiceVisual />}
-      {visual === "gadget" && <GadgetVisual />}
+      {imageSrc ? (
+        <div className="absolute inset-0 z-10 h-full w-full">
+          <Image
+            src={imageSrc}
+            alt={imageAlt ?? `تصویر نیاز ${need.title}`}
+            fill
+            sizes="(max-width: 640px) 100vw, (max-width: 1024px) 92vw, 520px"
+            className={cn(
+              "h-full w-full rounded-[18px] object-center lg:rounded-[20px]",
+              visualFit === "contain" ? "object-contain" : "object-cover"
+            )}
+          />
+        </div>
+      ) : (
+        <>
+          {visual === "app" && <AppVisual />}
+          {visual === "service" && <ServiceVisual />}
+          {visual === "gadget" && <GadgetVisual />}
+        </>
+      )}
     </div>
   );
 }

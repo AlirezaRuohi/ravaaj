@@ -14,7 +14,7 @@ import UpcomingLaunchesSection from "@/components/Sections/UpcomingLaunchesSecti
 export default function Home() {
   return (
     <>
-      <RavajHeader />
+      <RavajHeader/>
       <RavajHeroBanner />
       <RecommendedProductsSection/>
       <DasteBandiSection />

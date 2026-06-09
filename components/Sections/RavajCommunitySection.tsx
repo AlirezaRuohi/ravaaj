@@ -1,5 +1,7 @@
 "use client";
 
+import Image from "next/image";
+import Link from "next/link";
 import type { ElementType } from "react";
 import {
   ArrowLeft,
@@ -24,6 +26,8 @@ type Review = {
   productHref: string;
   text: string;
   initials: string;
+  avatarSrc: string;
+  avatarAlt: string;
   avatarClassName: string;
   metricIcon: ElementType;
   metricValue: string;
@@ -40,6 +44,10 @@ type Stat = {
   accent: Accent;
 };
 
+const SECTION_TITLE_ID = "ravaj-community-title";
+const SECTION_DESCRIPTION_ID = "ravaj-community-description";
+const REVIEWS_LIST_NAME = "نظرهای کاربران و سازنده‌های رواج";
+
 const reviews: Review[] = [
   {
     name: "نگار حسینی",
@@ -48,6 +56,8 @@ const reviews: Review[] = [
     productHref: "/products",
     text: "برای پیدا کردن ابزارها و اپلیکیشن‌های تازه، رواج خیلی سریع‌تر از شبکه‌های اجتماعی من را به گزینه‌های خوب می‌رساند.",
     initials: "ن",
+    avatarSrc: "/avatars/community/negar-hosseini.webp",
+    avatarAlt: "آواتار نگار حسینی، کاوشگر محصول در رواج",
     avatarClassName: "from-rose-200 via-pink-100 to-violet-200",
     metricIcon: Bookmark,
     metricValue: "۱۲",
@@ -63,6 +73,8 @@ const reviews: Review[] = [
     productHref: "/products/taskino",
     text: "رواج فقط جای معرفی محصول نیست؛ کاربرهایی که اینجا محصول را می‌بینند واقعاً کنجکاوند و بازخورد می‌دهند.",
     initials: "ع",
+    avatarSrc: "/avatars/community/ali-rezaei.webp",
+    avatarAlt: "آواتار علی رضایی، سازنده محصول در رواج",
     avatarClassName: "from-sky-200 via-blue-100 to-violet-200",
     metricIcon: UsersRound,
     metricValue: "۸۵",
@@ -78,6 +90,8 @@ const reviews: Review[] = [
     productHref: "/products/fitnote",
     text: "محصولم را در رواج معرفی کردم و همان روز اول چند بازخورد واقعی از کاربران گرفتم؛ همین کمک کرد نسخه بعدی دقیق‌تر شود.",
     initials: "س",
+    avatarSrc: "/avatars/community/sara-mohammadi.webp",
+    avatarAlt: "آواتار سارا محمدی، سازنده محصول در رواج",
     avatarClassName: "from-orange-100 via-rose-100 to-violet-200",
     metricIcon: TrendingUp,
     metricValue: "۳۲۰",
@@ -116,10 +130,30 @@ const stats: Stat[] = [
 ];
 
 const members = [
-  { initials: "س", className: "from-rose-200 to-violet-200" },
-  { initials: "ع", className: "from-sky-200 to-blue-200" },
-  { initials: "ن", className: "from-pink-200 to-orange-100" },
-  { initials: "م", className: "from-emerald-100 to-sky-200" },
+  {
+    initials: "س",
+    avatarSrc: "/avatars/community/sara-mohammadi.webp",
+    avatarAlt: "آواتار عضو جامعه رواج",
+    className: "from-rose-200 to-violet-200",
+  },
+  {
+    initials: "ع",
+    avatarSrc: "/avatars/community/ali-rezaei.webp",
+    avatarAlt: "آواتار عضو جامعه رواج",
+    className: "from-sky-200 to-blue-200",
+  },
+  {
+    initials: "ن",
+    avatarSrc: "/avatars/community/ahmad-rahime.webp",
+    avatarAlt: "آواتار عضو جامعه رواج",
+    className: "from-pink-200 to-orange-100",
+  },
+  {
+    initials: "م",
+    avatarSrc: "/avatars/community/negar-hosseini.webp",
+    avatarAlt: "آواتار عضو جامعه رواج",
+    className: "from-emerald-100 to-sky-200",
+  },
 ];
 
 function cn(...classes: Array<string | false | null | undefined>) {
@@ -129,10 +163,30 @@ function cn(...classes: Array<string | false | null | undefined>) {
 export default function RavajCommunitySection() {
   return (
     <section
+      id="ravaj-community"
       dir="rtl"
+      aria-labelledby={SECTION_TITLE_ID}
+      aria-describedby={SECTION_DESCRIPTION_ID}
+      itemScope
+      itemType="https://schema.org/WebPageElement"
       className="w-full overflow-hidden bg-[#fbfbff] px-3 py-7 sm:px-5 sm:py-10 md:px-6 lg:px-8 xl:py-12"
     >
+      <meta itemProp="name" content="جامعه رواج" />
+      <meta
+        itemProp="description"
+        content="بخشی از لندینگ رواج برای نمایش جامعه کاربران، سازنده‌ها، نظرهای واقعی، آمار مشارکت و دعوت به عضویت در جامعه رواج."
+      />
+      <meta itemProp="mainEntity" content={REVIEWS_LIST_NAME} />
+
       <div className="mx-auto w-full max-w-[1900px] rounded-[26px] border border-violet-100 bg-white/90 p-3 shadow-[0_20px_60px_rgba(43,31,93,0.07)] backdrop-blur sm:rounded-[34px] sm:p-5 lg:p-6">
+        <header className="sr-only">
+          <h2 id={SECTION_TITLE_ID} itemProp="headline">
+            جامعه رواج؛ نظر کاربران و سازنده‌ها
+          </h2>
+          <p id={SECTION_DESCRIPTION_ID} itemProp="description">
+            کاربران و سازنده‌ها در رواج محصول‌های تازه را کشف می‌کنند، بازخورد می‌دهند، همراه می‌شوند و تجربه واقعی خود را با جامعه به اشتراک می‌گذارند.
+          </p>
+        </header>
         <div className="grid gap-5 xl:grid-cols-[0.92fr_1.08fr] xl:items-start">
           <CommunityPanel />
           <ReviewsPanel />
@@ -249,19 +303,34 @@ function CommunityPanel() {
 
       <div className="relative z-10 mx-auto max-w-[720px]">
         <div className="relative mx-auto mb-3 h-[86px] w-[170px] sm:mb-4 sm:h-[132px] sm:w-[280px]">
-          <FloatingAvatar className="community-avatar-a right-3 top-9 hidden sm:grid" initials="ن" />
-          <FloatingAvatar className="community-avatar-b left-8 top-7 hidden sm:grid" initials="ع" />
-          <FloatingAvatar className="community-avatar-c left-1 bottom-3 hidden sm:grid" initials="س" />
+          <FloatingAvatar
+            className="community-avatar-a right-3 top-9 hidden sm:grid"
+            initials="آ"
+            src="/avatars/community/ahmad-rahime.webp"
+            alt="آواتار احمد رحیمی"
+          />
+          <FloatingAvatar
+            className="community-avatar-b left-8 top-7 hidden sm:grid"
+            initials="ع"
+            src="/avatars/community/ali-rezaei.webp"
+            alt="آواتار علی رضایی"
+          />
+          <FloatingAvatar
+            className="community-avatar-c left-1 bottom-3 hidden sm:grid"
+            initials="س"
+            src="/avatars/community/sara-mohammadi.webp"
+            alt="آواتار سارا محمدی"
+          />
 
           <div className="community-core absolute left-1/2 top-1/2 grid h-[72px] w-[72px] place-items-center rounded-[22px] bg-gradient-to-br from-violet-700 to-violet-400 text-white shadow-[0_18px_42px_rgba(109,40,217,0.24)] sm:h-[108px] sm:w-[108px] sm:rounded-[28px]">
-            <UsersRound className="h-9 w-9 stroke-[2.5] sm:h-13 sm:w-13" />
+            <UsersRound aria-hidden="true" className="h-9 w-9 stroke-[2.5] sm:h-13 sm:w-13" />
           </div>
 
           <Sparkles className="community-spark-a absolute right-[26%] top-1 h-3.5 w-3.5 fill-amber-300 text-amber-300 drop-shadow-[0_8px_18px_rgba(245,158,11,0.35)] sm:right-[32%] sm:h-4 sm:w-4" />
           <Sparkles className="community-spark-b absolute left-[24%] bottom-2 h-3.5 w-3.5 fill-violet-500 text-violet-500 drop-shadow-[0_8px_18px_rgba(124,58,237,0.35)] sm:left-[25%] sm:bottom-3 sm:h-4 sm:w-4" />
         </div>
 
-        <h2 className="flex flex-wrap items-center justify-center gap-x-1.5 text-[21px] font-black leading-tight tracking-tight text-slate-950 sm:gap-x-2 sm:text-[29px] lg:text-[32px]">
+        <h3 className="flex flex-wrap items-center justify-center gap-x-1.5 text-[21px] font-black leading-tight tracking-tight text-slate-950 sm:gap-x-2 sm:text-[29px] lg:text-[32px]">
           {["ما", "یک", "جامعه", "فعالیم!"].map((word, index) => (
             <span
               key={word}
@@ -271,7 +340,7 @@ function CommunityPanel() {
               {word}
             </span>
           ))}
-        </h2>
+        </h3>
 
         <div className="community-underline mx-auto mt-3 h-1.5 rounded-full bg-gradient-to-l from-violet-700 to-violet-300" />
 
@@ -286,22 +355,26 @@ function CommunityPanel() {
         </div>
 
         <div className="mt-4 grid grid-cols-1 gap-2.5 sm:mt-5 sm:grid-cols-[1fr_1.45fr] sm:gap-3">
-          <a
+          <Link
             href="/submit-product"
+            aria-label="معرفی محصول در رواج"
+            title="معرفی محصول"
             className="group inline-flex h-11 items-center justify-center gap-2 rounded-2xl bg-white px-4 text-[12px] font-black text-slate-900 no-underline shadow-[0_14px_34px_rgba(43,31,93,0.08)] transition-all duration-300 hover:-translate-y-0.5 hover:text-violet-700 sm:h-12 sm:px-5 sm:text-[13px]"
           >
             <UsersRound className="h-5 w-5 text-violet-600 transition-transform duration-300 group-hover:scale-110" />
             <span>معرفی محصول</span>
-          </a>
+          </Link>
 
-          <a
+          <Link
             href="/community"
+            aria-label="پیوستن به جامعه رواج"
+            title="به جامعه رواج بپیوند"
             className="group inline-flex h-11 items-center justify-center gap-2 rounded-2xl bg-gradient-to-l from-violet-700 to-violet-500 px-4 text-[12px] font-black text-white no-underline shadow-[0_18px_42px_rgba(109,40,217,0.25)] transition-all duration-300 hover:-translate-y-0.5 hover:from-violet-800 hover:to-violet-600 sm:h-12 sm:px-5 sm:text-[13px]"
           >
             <Send className="h-5 w-5 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
             <span>به جامعه رواج بپیوند</span>
             <ArrowLeft className="h-4 w-4 transition-transform duration-300 group-hover:-translate-x-1" />
-          </a>
+          </Link>
         </div>
       </div>
     </article>
@@ -314,19 +387,21 @@ function ReviewsPanel() {
       <div className="relative mb-4 text-right sm:mb-5 sm:min-h-[82px]">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <h2 className="flex w-fit items-center justify-end gap-1.5 text-[22px] font-black leading-tight text-slate-950 sm:mr-0 sm:ml-auto sm:gap-2 md:text-[29px]">
-              <UsersRound className="h-7 w-7 shrink-0 text-violet-600 sm:h-8 sm:w-8" />
+            <h3 id="ravaj-community-reviews-title" className="flex w-fit items-center justify-end gap-1.5 text-[22px] font-black leading-tight text-slate-950 sm:mr-0 sm:ml-auto sm:gap-2 md:text-[29px]">
+              <UsersRound aria-hidden="true" className="h-7 w-7 shrink-0 text-violet-600 sm:h-8 sm:w-8" />
               <span>جامعه رواج</span>
-            </h2>
+            </h3>
           </div>
 
-          <a
+          <Link
             href="/reviews"
+            aria-label="مشاهده همه نظرهای جامعه رواج"
+            title="مشاهده همه نظرات"
             className="group inline-flex h-10 w-fit shrink-0 items-center justify-center gap-1.5 rounded-2xl bg-violet-50 px-3 text-[11px] font-black text-violet-700 no-underline shadow-[0_12px_34px_rgba(109,40,217,0.08)] transition-all duration-300 hover:-translate-x-1 hover:bg-violet-100 sm:absolute sm:left-0 sm:top-2 sm:h-11 sm:gap-2 sm:px-4 sm:text-[12px]"
           >
             <ArrowLeft className="h-3.5 w-3.5 transition-transform duration-300 group-hover:-translate-x-1 sm:h-4 sm:w-4" />
             <span>مشاهده همه نظرات</span>
-          </a>
+          </Link>
         </div>
 
         <p className="mt-2 max-w-full text-right text-[12px] font-semibold leading-6 text-slate-500 sm:mr-0 sm:ml-auto sm:w-fit sm:text-sm sm:leading-7">
@@ -334,9 +409,17 @@ function ReviewsPanel() {
         </p>
       </div>
 
-      <div className="grid gap-3 sm:gap-4 md:grid-cols-3 md:items-start">
-        {reviews.map((review) => (
-          <ReviewCard key={review.name} review={review} />
+      <div
+        itemScope
+        itemType="https://schema.org/ItemList"
+        aria-labelledby="ravaj-community-reviews-title"
+        className="grid gap-3 sm:gap-4 md:grid-cols-3 md:items-start"
+      >
+        <meta itemProp="name" content={REVIEWS_LIST_NAME} />
+        <meta itemProp="numberOfItems" content={String(reviews.length)} />
+
+        {reviews.map((review, index) => (
+          <ReviewCard key={review.name} review={review} position={index + 1} />
         ))}
       </div>
 
@@ -346,11 +429,17 @@ function ReviewsPanel() {
             <span
               key={member.initials}
               className={cn(
-                "grid h-10 w-10 place-items-center rounded-full border-4 border-white bg-gradient-to-br text-sm font-black text-slate-800 shadow-md",
+                "relative grid h-10 w-10 overflow-hidden rounded-full border-4 border-white bg-gradient-to-br shadow-md",
                 member.className
               )}
             >
-              {member.initials}
+              <Image
+                src={member.avatarSrc}
+                alt={member.avatarAlt}
+                fill
+                sizes="40px"
+                className="object-cover"
+              />
             </span>
           ))}
           <span className="grid h-10 min-w-14 place-items-center rounded-full border-4 border-white bg-violet-100 px-3 text-sm font-black text-violet-700 shadow-md">
@@ -366,9 +455,27 @@ function ReviewsPanel() {
   );
 }
 
-function ReviewCard({ review }: { review: Review }) {
+function ReviewCard({
+  review,
+  position,
+}: {
+  review: Review;
+  position: number;
+}) {
   return (
-    <article className="group relative flex min-h-[268px] flex-col overflow-hidden rounded-[22px] border border-slate-100 bg-white p-3.5 text-right shadow-[0_14px_42px_rgba(43,31,93,0.06)] transition-all duration-500 hover:-translate-y-1 hover:border-violet-200 hover:shadow-[0_24px_72px_rgba(109,40,217,0.13)] sm:rounded-[26px] sm:p-4 lg:min-h-[338px] xl:min-h-[360px]">
+    <article
+      itemProp="itemListElement"
+      itemScope
+      itemType="https://schema.org/ListItem"
+      aria-labelledby={`community-review-${position}-author`}
+      aria-describedby={`community-review-${position}-text`}
+      className="group relative flex min-h-[268px] flex-col overflow-hidden rounded-[22px] border border-slate-100 bg-white p-3.5 text-right shadow-[0_14px_42px_rgba(43,31,93,0.06)] transition-all duration-500 hover:-translate-y-1 hover:border-violet-200 hover:shadow-[0_24px_72px_rgba(109,40,217,0.13)] sm:rounded-[26px] sm:p-4 lg:min-h-[338px] xl:min-h-[360px]"
+    >
+      <meta itemProp="position" content={String(position)} />
+      <meta itemProp="name" content={`نظر ${review.name} درباره رواج`} />
+      <meta itemProp="description" content={review.text} />
+      <meta itemProp="url" content={review.profileHref} />
+      <meta itemProp="image" content={review.avatarSrc} />
       <span className="pointer-events-none absolute left-4 top-5 z-0 text-violet-500/60">
         <Quote className="h-8 w-8 fill-violet-500/10 stroke-[2.3]" />
       </span>
@@ -377,11 +484,17 @@ function ReviewCard({ review }: { review: Review }) {
         <div className="relative shrink-0">
           <span
             className={cn(
-              "grid h-14 w-14 place-items-center rounded-full bg-gradient-to-br text-base font-black text-slate-800 shadow-[0_12px_28px_rgba(43,31,93,0.12)]",
+              "relative grid h-14 w-14 overflow-hidden rounded-full bg-gradient-to-br shadow-[0_12px_28px_rgba(43,31,93,0.12)]",
               review.avatarClassName
             )}
           >
-            {review.initials}
+            <Image
+              src={review.avatarSrc}
+              alt={review.avatarAlt}
+              fill
+              sizes="56px"
+              className="object-cover"
+            />
           </span>
           <span className="absolute -bottom-1 -left-1 grid h-6 w-6 place-items-center rounded-full bg-violet-600 text-white shadow-md">
             <BadgeCheck className="h-3.5 w-3.5 fill-white/15" />
@@ -389,22 +502,27 @@ function ReviewCard({ review }: { review: Review }) {
         </div>
 
         <div className="min-w-0 flex-1 pl-8">
-          <a
+          <Link
             href={review.profileHref}
+            id={`community-review-${position}-author`}
+            aria-label={`مشاهده پروفایل ${review.name}`}
+            title={review.name}
             className="block truncate text-[15px] font-black leading-6 text-slate-950 no-underline transition-colors duration-300 hover:text-violet-700"
           >
             {review.name}
-          </a>
-          <a
+          </Link>
+          <Link
             href={review.productHref}
+            aria-label={`مشاهده ${review.role}`}
+            title={review.role}
             className="mt-0.5 block truncate text-[11px] font-bold leading-5 text-slate-500 no-underline transition-colors duration-300 hover:text-violet-600"
           >
             {review.role}
-          </a>
+          </Link>
         </div>
       </div>
 
-      <p className="relative z-10 mt-4 line-clamp-4 text-[12px] font-bold leading-6 text-slate-900 sm:mt-5 sm:line-clamp-5 sm:text-[12.5px] sm:leading-7 lg:text-[13px] lg:leading-8">
+      <p id={`community-review-${position}-text`} className="relative z-10 mt-4 line-clamp-4 text-[12px] font-bold leading-6 text-slate-900 sm:mt-5 sm:line-clamp-5 sm:text-[12.5px] sm:leading-7 lg:text-[13px] lg:leading-8">
         {review.text}
       </p>
 
@@ -507,7 +625,7 @@ function SmallCounter({
   iconClassName?: string;
 }) {
   return (
-    <a
+    <Link
       href={href}
       className="group flex cursor-pointer items-center justify-center gap-2 rounded-2xl px-3 py-2 text-[14px] font-black text-slate-700 no-underline transition-all duration-300 hover:-translate-y-0.5 hover:bg-violet-50 hover:text-violet-700"
     >
@@ -518,25 +636,36 @@ function SmallCounter({
         )}
       />
       <span>{value}</span>
-    </a>
+    </Link>
   );
 }
 
 function FloatingAvatar({
   initials,
+  src,
+  alt,
   className,
 }: {
   initials: string;
+  src: string;
+  alt: string;
   className?: string;
 }) {
   return (
     <span
       className={cn(
-        "absolute z-10 grid h-12 w-12 place-items-center rounded-full border-4 border-white bg-gradient-to-br from-violet-100 to-rose-100 text-sm font-black text-slate-800 shadow-[0_14px_34px_rgba(43,31,93,0.16)] sm:h-14 sm:w-14",
+        "absolute z-10 grid h-12 w-12 overflow-hidden rounded-full border-4 border-white bg-gradient-to-br from-violet-100 to-rose-100 shadow-[0_14px_34px_rgba(43,31,93,0.16)] sm:h-14 sm:w-14",
         className
       )}
     >
-      {initials}
+      <Image
+        src={src}
+        alt={alt}
+        fill
+        sizes="56px"
+        className="object-cover"
+      />
+      <span className="sr-only">{initials}</span>
     </span>
   );
 }

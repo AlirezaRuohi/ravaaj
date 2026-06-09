@@ -4,11 +4,11 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
 export const metadata: Metadata = {
-  title: "محصولات | رواج",
+  title: "رواج | محصولات",
   description:
     "جایی برای پیدا کردن ابزارها، اپلیکیشن‌ها و محصولات فیزیکی تازه، کاربردی و خلاقانه.",
   openGraph: {
-    title: "محصولات | رواج",
+    title: "رواج | محصولات",
     description: "محصول‌ها را ببین، رأی بده و به رشد ایده‌های خوب کمک کن.",
     type: "website",
     locale: "fa_IR",
@@ -16,7 +16,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "محصولات | رواج",
+    title: "رواج | محصولات",
     description:
       "جایی برای پیدا کردن ابزارها، اپلیکیشن‌ها و محصولات فیزیکی تازه، کاربردی و خلاقانه.",
   },

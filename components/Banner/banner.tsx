@@ -1,25 +1,69 @@
 import Image from "next/image";
+import Link from "next/link";
 import { Heart, Plus, Search } from "lucide-react";
+
+type RavajHeroAvatar = {
+  src: string;
+  alt: string;
+  name?: string;
+};
 
 type RavajHeroProps = {
   className?: string;
   visualSrc?: string;
   visualAlt?: string;
+  avatarImages?: RavajHeroAvatar[];
+  discoverHref?: string;
+  submitProductHref?: string;
 };
 
-function AvatarStack() {
+const HERO_TITLE_ID = "ravaj-hero-title";
+const HERO_DESCRIPTION_ID = "ravaj-hero-description";
+
+const defaultAvatarImages: RavajHeroAvatar[] = [
+  {
+    src: "/avatars/ravaj-user-1.webp",
+    alt: "تصویر کاربر رواج؛ علاقه‌مند به کشف محصولات تازه",
+    name: "کشف‌کننده محصول",
+  },
+  {
+    src: "/avatars/ravaj-user-2.webp",
+    alt: "تصویر سازنده ایرانی در رواج",
+    name: "سازنده ایرانی",
+  },
+  {
+    src: "/avatars/ravaj-user-3.webp",
+    alt: "تصویر همراه اولیه محصولات نو در رواج",
+    name: "همراه اولیه",
+  },
+  {
+    src: "/avatars/ravaj-user-4.webp",
+    alt: "تصویر کاربر ایرانی عضو جامعه رواج",
+    name: "عضو جامعه رواج",
+  },
+];
+
+function AvatarStack({ avatars }: { avatars: RavajHeroAvatar[] }) {
   return (
     <div
       className="ravaj-social-proof__avatars"
-      aria-label="نمونه‌ای از کاربران رواج"
+      aria-label="تصاویر نمونه کاربران و سازنده‌های رواج"
     >
-      {["۱", "۲", "۳", "۴"].map((item, index) => (
+      {avatars.map((avatar, index) => (
         <span
-          key={item}
+          key={`${avatar.src}-${index}`}
           className="ravaj-social-proof__avatar"
           style={{ animationDelay: `${index * 90}ms` }}
+          title={avatar.name ?? avatar.alt}
         >
-          {item}
+          <Image
+            src={avatar.src}
+            alt={avatar.alt}
+            width={42}
+            height={42}
+            sizes="(max-width: 639px) 36px, 42px"
+            className="h-full w-full rounded-full object-cover"
+          />
         </span>
       ))}
     </div>
@@ -28,11 +72,17 @@ function AvatarStack() {
 
 export default function RavajHero({
   className = "",
-  visualSrc = "/banner/bn1.png",
-  visualAlt = "تصویر سه‌بعدی معرفی محصولات و کشف ترندها در رواج",
+  visualSrc = "/images/banner/bn1.png",
+  visualAlt = "تصویر سه‌بعدی معرفی محصولات تازه، کشف ترندها و دیده‌شدن سازنده‌ها در رواج",
+  avatarImages = defaultAvatarImages,
+  discoverHref = "/products",
+  submitProductHref = "/submit-product",
 }: RavajHeroProps) {
   return (
     <section
+      id="ravaj-hero"
+      aria-labelledby={HERO_TITLE_ID}
+      aria-describedby={HERO_DESCRIPTION_ID}
       className={`relative overflow-hidden  bg-white pt-20 pb-10 selection:bg-[#FFF0BF] selection:text-[#111827] sm:pt-30 sm:pb-12 md:pt-25 md:pb-12 lg:pt-25 lg:pb-14 xl:pt-15 xl:pb-14 ${className}`}
     >
       <style>{`
@@ -450,11 +500,12 @@ export default function RavajHero({
           <span className="ravaj-hero-badge mb-3 sm:mb-4 xl:mb-5">
             <span className="ravaj-hero-badge__shine" aria-hidden="true" />
             <span className="ravaj-hero-badge__text">
-              جامعه‌ای برای کشف محصولات
+              جامعه‌ای برای کشف محصولات ایرانی
             </span>
           </span>
 
           <h1
+            id={HERO_TITLE_ID}
             dir="rtl"
             className="m-0 w-full max-w-[760px] text-[30px] font-black leading-[1.42] tracking-[-0.055em] text-[#11131A] sm:text-[42px] md:text-[48px] lg:max-w-[760px] lg:text-[52px] xl:max-w-[640px] xl:text-[56px]"
           >
@@ -470,37 +521,41 @@ export default function RavajHero({
           </h1>
 
           <p
+            id={HERO_DESCRIPTION_ID}
             dir="rtl"
             className="mt-5 max-w-[720px] text-[15px] font-medium leading-[2] text-[#4B5563] sm:mt-6 sm:text-[17px] md:text-[18px] lg:max-w-[760px] lg:text-[18px] xl:max-w-[600px] xl:text-[18px]"
           >
-            محصولات فیزیکی، اپلیکیشن‌ها، وب‌سایت‌ها، ابزارها و محتوای تازه را در
-            رواج معرفی کن، بازخورد بگیر و کنار ترندهای لحظه‌ای دیده شو.
+            محصولات فیزیکی، اپلیکیشن‌ها، وب‌سایت‌ها و ابزارهای تازه را در رواج
+            معرفی کن، بازخورد بگیر و به جمع محصول‌هایی بپیوند که زودتر دیده
+            می‌شوند.
           </p>
 
           <div className="mt-7 flex w-full max-w-[560px] flex-col-reverse gap-4 sm:mt-8 sm:max-w-[620px] sm:flex-row sm:gap-4 lg:max-w-[640px] xl:max-w-[560px]">
-            <button
-              type="button"
-              aria-label="کشف ترندهای محصولات در رواج"
+            <Link
+              href={discoverHref}
+              aria-label="کشف محصولات تازه در رواج"
+              title="کشف محصولات تازه در رواج"
               className="ravaj-cta ravaj-cta-primary inline-flex min-h-[58px] flex-1 items-center justify-center gap-4 rounded-2xl bg-gradient-to-l from-[#5A1FD3] via-[#6424DA] to-[#7A2CF1] px-6 text-lg font-black text-white shadow-[0_22px_58px_rgba(98,36,218,.30)] transition duration-200 focus-visible:outline-none sm:min-h-[64px] sm:gap-4 sm:px-6 sm:text-lg xl:px-6"
             >
               <span className="whitespace-nowrap">کشف محصولات</span>
               <Search className="h-8 w-8 stroke-[2.6]" />
-            </button>
+            </Link>
 
-            <button
-              type="button"
-              aria-label="ثبت محصول در رواج"
+            <Link
+              href={submitProductHref}
+              aria-label="ثبت و معرفی محصول تازه در رواج"
+              title="ثبت محصول در رواج"
               className="ravaj-cta ravaj-cta-secondary inline-flex min-h-[58px] flex-1 items-center justify-center gap-4 rounded-2xl border-2 border-[#F2B52A] bg-white px-6 text-lg font-black text-[#E2A51A] shadow-[0_18px_42px_rgba(242,181,42,.10)] transition duration-200 focus-visible:outline-none sm:min-h-[64px] sm:gap-4 sm:px-6 sm:text-lg xl:px-6"
             >
               <span className="whitespace-nowrap">ثبت محصول</span>
               <span className="launch-plus grid h-9 w-9 place-items-center rounded-full border-[3px] border-[#F2B52A] text-[#E7A91D] sm:h-10 sm:w-10">
                 <Plus className="h-6 w-6 stroke-[3]" />
               </span>
-            </button>
+            </Link>
           </div>
 
           <div className="ravaj-social-proof mt-7 sm:mt-8 lg:mt-7 xl:mt-9">
-            <AvatarStack />
+            <AvatarStack avatars={avatarImages} />
             <span className="ravaj-social-proof__heart" aria-hidden="true">
               <Heart className="h-5 w-5 fill-current" />
             </span>

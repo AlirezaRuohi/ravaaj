@@ -5,6 +5,7 @@
 // ai.png, articles.png, tools.png, websites.png, apps.png, physical.png
 
 import Image from "next/image";
+import Link from "next/link";
 import type { ElementType } from "react";
 import {
   BookOpenText,
@@ -37,6 +38,10 @@ type TrendItem = {
   href: string;
   icon: ElementType;
 };
+
+const SECTION_TITLE_ID = "popular-categories-title";
+const SECTION_DESCRIPTION_ID = "popular-categories-description";
+const TREND_NAV_LABEL = "موضوعات و برچسب‌های پرطرفدار رواج";
 
 const categories: CategoryItem[] = [
   {
@@ -131,44 +136,66 @@ function cn(...classes: Array<string | false | null | undefined>) {
 export default function DasteBandiSection() {
   return (
     <section
+      id="popular-categories"
       dir="rtl"
+      aria-labelledby={SECTION_TITLE_ID}
+      aria-describedby={SECTION_DESCRIPTION_ID}
+      itemScope
+      itemType="https://schema.org/WebPageElement"
       className="w-full overflow-hidden bg-[#fbfbff] px-4 py-9 sm:px-5 sm:py-10 md:px-6 lg:px-8 xl:py-12"
     >
+      <meta itemProp="name" content="دسته‌بندی‌های محبوب رواج" />
+      <meta
+        itemProp="description"
+        content="کشف دسته‌بندی‌های محبوب رواج برای پیدا کردن محصولات، اپلیکیشن‌ها، وب‌سایت‌ها، ابزارها و محتواهای تازه."
+      />
       <div className="mx-auto w-full max-w-[1900px]">
         <header className="relative mb-7 flex flex-col items-center text-center md:mb-8 lg:mb-10 lg:block lg:text-right">
           <div className="mx-auto min-w-0 max-w-[1060px] px-0 lg:mx-0 lg:w-full lg:max-w-none lg:pl-[300px]">
-            <h2 className="flex flex-wrap items-center justify-center gap-2 text-[21px] font-black leading-tight tracking-tight text-slate-950 sm:text-[24px] md:gap-2 md:text-[27px] lg:mr-0 lg:ml-auto lg:w-fit lg:justify-end lg:text-[28px] xl:text-[30px]">
+            <h2 id={SECTION_TITLE_ID} itemProp="headline" className="flex flex-wrap items-center justify-center gap-2 text-[21px] font-black leading-tight tracking-tight text-slate-950 sm:text-[24px] md:gap-2 md:text-[27px] lg:mr-0 lg:ml-auto lg:w-fit lg:justify-end lg:text-[28px] xl:text-[30px]">
               <Star className="h-7 w-7 shrink-0 fill-violet-600 text-violet-600 drop-shadow-[0_12px_22px_rgba(109,40,217,0.24)] sm:h-7 sm:w-7 md:h-7 md:w-7 lg:h-8 lg:w-8" />
               <span>دسته‌بندی‌های محبوب</span>
             </h2>
 
-            <p className="mx-auto mt-2.5 max-w-[590px] text-[12px] font-semibold leading-6 text-slate-500 sm:max-w-[650px] sm:text-[13px] sm:leading-7 md:max-w-[720px] md:text-[13px] lg:mr-0 lg:ml-auto lg:w-fit lg:max-w-[980px] lg:text-right lg:text-[13px] xl:whitespace-nowrap">
-              محصولات، اپلیکیشن‌ها، وب‌سایت‌ها و محتواهای تازه را بر اساس علاقه‌ات کشف کن.
+            <p id={SECTION_DESCRIPTION_ID} itemProp="description" className="mx-auto mt-2.5 max-w-[590px] text-[12px] font-semibold leading-6 text-slate-500 sm:max-w-[650px] sm:text-[13px] sm:leading-7 md:max-w-[720px] md:text-[13px] lg:mr-0 lg:ml-auto lg:w-fit lg:max-w-[980px] lg:text-right lg:text-[13px] xl:whitespace-nowrap">
+              محصولات، اپلیکیشن‌ها، وب‌سایت‌ها، ابزارهای آنلاین و محتواهای تازه را بر اساس علاقه‌ات در رواج کشف کن.
             </p>
           </div>
 
-          <a
+          <Link
             href="/categories"
+            aria-label="مشاهده همه دسته‌بندی‌های رواج"
+            title="مشاهده همه دسته‌بندی‌های رواج"
             className="group mt-4 inline-flex h-10 w-fit shrink-0 items-center justify-center gap-2 rounded-2xl px-3 text-[12px] font-black text-violet-700 no-underline transition-all duration-300 hover:-translate-x-1 hover:text-violet-800 md:mt-5 md:text-[13px] lg:absolute lg:left-0 lg:top-4 lg:mt-0 lg:h-10 lg:px-0 lg:text-[13px] xl:text-sm"
           >
             <ChevronLeft className="h-3.5 w-3.5 transition-transform duration-300 group-hover:-translate-x-1 lg:h-4 lg:w-4" />
             <span>مشاهده همه دسته‌بندی‌ها</span>
-          </a>
+          </Link>
         </header>
 
-        <div className="grid grid-cols-1 gap-3.5 [direction:rtl] sm:grid-cols-2 md:grid-cols-3 md:gap-4 lg:grid-cols-6 lg:gap-2.5 xl:gap-3 min-[1440px]:gap-3.5 2xl:gap-4">
-          {categories.map((category) => (
-            <CategoryCard key={category.title} category={category} />
+        <div
+          itemScope
+          itemType="https://schema.org/ItemList"
+          aria-label="فهرست دسته‌بندی‌های محبوب رواج"
+          className="grid grid-cols-1 gap-3.5 [direction:rtl] sm:grid-cols-2 md:grid-cols-3 md:gap-4 lg:grid-cols-6 lg:gap-2.5 xl:gap-3 min-[1440px]:gap-3.5 2xl:gap-4"
+        >
+          <meta itemProp="name" content="دسته‌بندی‌های محبوب رواج" />
+          <meta itemProp="numberOfItems" content={String(categories.length)} />
+          {categories.map((category, index) => (
+            <CategoryCard key={category.title} category={category} position={index + 1} />
           ))}
         </div>
 
-        <div className="mt-4 flex flex-row flex-wrap items-center justify-center gap-2.5 sm:mt-5 sm:gap-3 lg:mt-5 xl:gap-3">
+        <nav
+          aria-label={TREND_NAV_LABEL}
+          className="mt-4 flex flex-row flex-wrap items-center justify-center gap-2.5 sm:mt-5 sm:gap-3 lg:mt-5 xl:gap-3"
+        >
           <TrendPill trend={trends[0]} borderless />
 
           {trends.slice(1).map((trend) => (
             <TrendPill key={trend.label} trend={trend} />
           ))}
-        </div>
+        </nav>
       </div>
 
       <style jsx global>{`
@@ -220,12 +247,23 @@ export default function DasteBandiSection() {
   );
 }
 
-function CategoryCard({ category }: { category: CategoryItem }) {
+function CategoryCard({
+  category,
+  position,
+}: {
+  category: CategoryItem;
+  position: number;
+}) {
   const Icon = category.icon;
 
   return (
-    <a
+    <Link
       href={category.href}
+      itemProp="itemListElement"
+      itemScope
+      itemType="https://schema.org/ListItem"
+      aria-label={`مشاهده دسته‌بندی ${category.title} در رواج`}
+      title={`مشاهده دسته‌بندی ${category.title}`}
       className={cn(
         "group relative flex min-h-[244px] flex-col overflow-hidden rounded-[24px] border bg-white p-4 text-center no-underline shadow-[0_14px_42px_rgba(43,31,93,0.06)] transition-all duration-500 hover:-translate-y-1 sm:min-h-[268px] sm:p-5 md:min-h-[278px] lg:min-h-[214px] lg:p-3 xl:min-h-[226px] xl:p-3 min-[1440px]:min-h-[246px] min-[1440px]:p-4 2xl:min-h-[276px] 2xl:p-5",
         category.featured
@@ -233,6 +271,12 @@ function CategoryCard({ category }: { category: CategoryItem }) {
           : "border-slate-100 hover:border-violet-300 hover:shadow-[0_26px_62px_rgba(109,40,217,0.13)]"
       )}
     >
+      <meta itemProp="position" content={String(position)} />
+      <meta itemProp="name" content={category.title} />
+      <meta itemProp="description" content={category.description} />
+      <meta itemProp="url" content={category.href} />
+      <meta itemProp="image" content={category.imageSrc} />
+
       <span
         className={cn(
           "pointer-events-none absolute inset-0 rounded-[24px] opacity-0 ring-2 transition-opacity duration-500 group-hover:opacity-100",
@@ -264,11 +308,11 @@ function CategoryCard({ category }: { category: CategoryItem }) {
       </div>
 
       <div className="relative z-10 mt-4 flex flex-1 flex-col items-center lg:mt-2 xl:mt-3 2xl:mt-4">
-        <h3 className="line-clamp-1 max-w-full text-[18px] font-black leading-7 text-slate-950 sm:text-[19px] md:text-xl lg:text-[14px] lg:leading-6 xl:text-[15px] min-[1440px]:text-[17px] min-[1440px]:leading-7 2xl:text-xl 2xl:leading-8">
+        <h3 itemProp="name" className="line-clamp-1 max-w-full text-[18px] font-black leading-7 text-slate-950 sm:text-[19px] md:text-xl lg:text-[14px] lg:leading-6 xl:text-[15px] min-[1440px]:text-[17px] min-[1440px]:leading-7 2xl:text-xl 2xl:leading-8">
           {category.title}
         </h3>
 
-        <p className="mt-2 line-clamp-2 min-h-[40px] max-w-[260px] text-[12.5px] font-semibold leading-6 text-slate-500 sm:text-[13px] md:text-[13.5px] lg:mt-1 lg:min-h-[34px] lg:text-[11.5px] lg:leading-[17px] xl:text-[12px] xl:leading-[18px] min-[1440px]:mt-1.5 min-[1440px]:text-[12.5px] min-[1440px]:leading-5 2xl:mt-2.5 2xl:text-[13.5px] 2xl:leading-6">
+        <p itemProp="description" className="mt-2 line-clamp-2 min-h-[40px] max-w-[260px] text-[12.5px] font-semibold leading-6 text-slate-500 sm:text-[13px] md:text-[13.5px] lg:mt-1 lg:min-h-[34px] lg:text-[11.5px] lg:leading-[17px] xl:text-[12px] xl:leading-[18px] min-[1440px]:mt-1.5 min-[1440px]:text-[12.5px] min-[1440px]:leading-5 2xl:mt-2.5 2xl:text-[13.5px] 2xl:leading-6">
           {category.description}
         </p>
 
@@ -291,7 +335,7 @@ function CategoryCard({ category }: { category: CategoryItem }) {
           )}
         </div>
       </div>
-    </a>
+    </Link>
   );
 }
 
@@ -305,8 +349,10 @@ function TrendPill({
   const Icon = trend.icon;
 
   return (
-    <a
+    <Link
       href={trend.href}
+      aria-label={`مشاهده ${trend.label}`}
+      title={trend.label}
       className={cn(
         "group inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl px-3 text-[12px] font-black no-underline transition-all duration-300 hover:-translate-y-0.5 sm:min-h-12 sm:text-sm lg:text-[13px]",
         borderless
@@ -320,7 +366,7 @@ function TrendPill({
         <Icon className="h-5 w-5 shrink-0 text-violet-600 transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-6" />
       )}
       <span className="whitespace-nowrap">{trend.label}</span>
-    </a>
+    </Link>
   );
 }
 

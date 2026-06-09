@@ -16,6 +16,9 @@ type ProcessGroupProps = {
   animationOffset?: number;
 };
 
+const SECTION_TITLE_ID = "ravaj-how-it-works-title";
+const SECTION_DESCRIPTION_ID = "ravaj-how-it-works-description";
+
 const userSteps: StepItem[] = [
   {
     title: "کشف کن",
@@ -59,14 +62,28 @@ function cn(...classes: Array<string | false | null | undefined>) {
 export default function RavajHowItWorksSectionIconFloat() {
   return (
     <section
+      id="how-ravaj-works"
       dir="rtl"
+      aria-labelledby={SECTION_TITLE_ID}
+      aria-describedby={SECTION_DESCRIPTION_ID}
+      itemScope
+      itemType="https://schema.org/WebPageElement"
       className="w-full overflow-hidden bg-[#fbfbff] px-4 py-8 sm:px-5 sm:py-9 md:px-6 lg:px-8 xl:py-10"
     >
+      <meta itemProp="name" content="چطور رواج کار می‌کند؟" />
+      <meta
+        itemProp="description"
+        content="راهنمای کار با رواج برای کاربران و سازنده‌ها؛ از کشف محصول و همراهی تا ثبت ایده، دریافت بازخورد و رونمایی محصول."
+      />
+      <meta itemProp="mainEntity" content="فرآیند کار با رواج برای کاربران و سازنده‌ها" />
       <div className="mx-auto w-full max-w-[1900px]">
         <header className="mb-6 text-center md:mb-7 xl:mb-8">
-          <h2 className="text-[25px] font-black leading-tight tracking-tight text-slate-950 sm:text-[29px] md:text-[34px] xl:text-[38px]">
+          <h2 id={SECTION_TITLE_ID} itemProp="headline" className="text-[25px] font-black leading-tight tracking-tight text-slate-950 sm:text-[29px] md:text-[34px] xl:text-[38px]">
             چطور رواج کار می‌کند؟
           </h2>
+          <p id={SECTION_DESCRIPTION_ID} itemProp="description" className="sr-only">
+            در رواج کاربران محصول‌ها، ایده‌ها و نیازها را کشف می‌کنند و سازنده‌ها محصول یا ایده خود را ثبت می‌کنند، بازخورد می‌گیرند و برای رونمایی و رشد آماده می‌شوند.
+          </p>
         </header>
 
         <div className="relative grid grid-cols-1 gap-8 xl:grid-cols-[minmax(0,1fr)_1px_minmax(0,1fr)] xl:items-start xl:gap-7 2xl:gap-8 [direction:ltr]">
@@ -149,13 +166,36 @@ function ProcessGroup({
   className,
   animationOffset = 0,
 }: ProcessGroupProps) {
+  const groupId = label === "سازنده‌ها" ? "makers" : "users";
+  const titleId = `ravaj-how-${groupId}-title`;
+  const descriptionId = `ravaj-how-${groupId}-description`;
+  const processDescription =
+    label === "سازنده‌ها"
+      ? "مسیر سازنده‌ها در رواج؛ از ثبت محصول یا ایده تا دریافت بازخورد، جذب همراه و رونمایی محصول."
+      : "مسیر کاربران در رواج؛ از کشف محصول و نیاز تا همراهی، نظر دادن و دریافت هدیه همراهی.";
+
   return (
-    <div dir="rtl" className={cn("min-w-0 [direction:rtl]", className)}>
-      <h3 className="mb-4 flex h-9 items-center justify-center text-[19px] font-black leading-8 text-slate-950 sm:text-[22px] xl:mb-5 xl:text-[25px]">
+    <div
+      dir="rtl"
+      itemScope
+      itemType="https://schema.org/HowTo"
+      aria-labelledby={titleId}
+      aria-describedby={descriptionId}
+      className={cn("min-w-0 [direction:rtl]", className)}
+    >
+      <meta itemProp="name" content={`رواج برای ${label}`} />
+      <meta itemProp="description" content={processDescription} />
+      <meta itemProp="totalTime" content="PT3M" />
+
+      <h3 id={titleId} itemProp="name" className="mb-4 flex h-9 items-center justify-center text-[19px] font-black leading-8 text-slate-950 sm:text-[22px] xl:mb-5 xl:text-[25px]">
         <span>
           برای <span className="text-violet-700">{label}</span>
         </span>
       </h3>
+
+      <p id={descriptionId} className="sr-only">
+        {processDescription}
+      </p>
 
       <div className="grid grid-cols-1 items-stretch justify-items-center gap-3.5 sm:grid-cols-3 sm:gap-3.5 xl:gap-3 2xl:gap-3.5">
         {steps.map((step, index) => (
@@ -164,6 +204,7 @@ function ProcessGroup({
             step={step}
             index={index}
             animationIndex={index + animationOffset}
+            groupId={groupId}
           />
         ))}
       </div>
@@ -175,18 +216,28 @@ function HowStepCard({
   step,
   index,
   animationIndex,
+  groupId,
 }: {
   step: StepItem;
   index: number;
   animationIndex: number;
+  groupId: string;
 }) {
   const Icon = step.icon;
 
   return (
     <article
+      itemProp="step"
+      itemScope
+      itemType="https://schema.org/HowToStep"
+      aria-labelledby={`ravaj-how-${groupId}-step-${index + 1}-title`}
+      aria-describedby={`ravaj-how-${groupId}-step-${index + 1}-description`}
       className="ravaj-how-card group relative h-[212px] w-full max-w-[270px] min-w-0 overflow-hidden rounded-[22px] border border-slate-100 bg-white px-4 text-center shadow-[0_14px_42px_rgba(43,31,93,0.055)] transition-all duration-500 hover:-translate-y-1 hover:border-violet-200 hover:shadow-[0_24px_62px_rgba(109,40,217,0.13)] sm:h-[226px] sm:max-w-none sm:px-3.5 md:h-[232px] lg:h-[238px] xl:h-[244px] xl:rounded-[26px] xl:px-4 2xl:h-[250px] 2xl:px-5"
       style={{ animationDelay: `${index * 95}ms` }}
     >
+      <meta itemProp="position" content={String(index + 1)} />
+      <meta itemProp="name" content={step.title} />
+      <meta itemProp="text" content={step.description} />
       <span className="pointer-events-none absolute -right-12 -top-12 h-28 w-28 rounded-full bg-violet-100/70 blur-2xl transition-opacity duration-500 group-hover:opacity-90" />
       <span className="pointer-events-none absolute -bottom-14 -left-14 h-32 w-32 rounded-full bg-fuchsia-50/80 blur-2xl transition-opacity duration-500 group-hover:opacity-100" />
       <span className="pointer-events-none absolute inset-x-7 top-0 h-px bg-gradient-to-l from-transparent via-violet-200/70 to-transparent" />
@@ -201,16 +252,16 @@ function HowStepCard({
               className="ravaj-how-icon-box grid h-full w-full place-items-center rounded-[20px] bg-violet-50 text-violet-600 ring-1 ring-violet-100/80 transition-all duration-500 group-hover:scale-105 group-hover:bg-violet-100"
               style={{ animationDelay: `${animationIndex * 160}ms` } as CSSProperties}
             >
-              <Icon className="h-8 w-8 stroke-[2.35] transition-transform duration-500 group-hover:-rotate-3 group-hover:scale-105 sm:h-8 sm:w-8 md:h-9 md:w-9 xl:h-10 xl:w-10" />
+              <Icon aria-hidden="true" className="h-8 w-8 stroke-[2.35] transition-transform duration-500 group-hover:-rotate-3 group-hover:scale-105 sm:h-8 sm:w-8 md:h-9 md:w-9 xl:h-10 xl:w-10" />
             </span>
           </span>
         </div>
 
-        <h4 className="flex h-full items-center justify-center text-[15.5px] font-black leading-7 text-slate-950 sm:text-[15.5px] lg:text-[16px] xl:text-[17px]">
+        <h4 id={`ravaj-how-${groupId}-step-${index + 1}-title`} itemProp="name" className="flex h-full items-center justify-center text-[15.5px] font-black leading-7 text-slate-950 sm:text-[15.5px] lg:text-[16px] xl:text-[17px]">
           <span className="line-clamp-2 max-w-[210px]">{step.title}</span>
         </h4>
 
-        <p className="mx-auto max-w-[218px] overflow-hidden text-[11.5px] font-bold leading-6 text-slate-500 line-clamp-3 sm:text-[12px] lg:text-[12.5px] xl:max-w-[230px] xl:text-[13px] xl:leading-7">
+        <p id={`ravaj-how-${groupId}-step-${index + 1}-description`} itemProp="text" className="mx-auto max-w-[218px] overflow-hidden text-[11.5px] font-bold leading-6 text-slate-500 line-clamp-3 sm:text-[12px] lg:text-[12.5px] xl:max-w-[230px] xl:text-[13px] xl:leading-7">
           {step.description}
         </p>
       </div>

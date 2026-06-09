@@ -156,10 +156,14 @@ function BrandBlock() {
   return (
     <div className="min-w-0 md:grid md:grid-cols-[minmax(0,1fr)_minmax(320px,0.82fr)] md:items-start md:gap-6 xl:block">
       <div className="min-w-0">
-        <a href="/" className="group inline-flex max-w-full items-center gap-3 no-underline">
-          <span className="grid h-14 w-14 shrink-0 place-items-center rounded-[22px] bg-gradient-to-br from-violet-700 to-violet-400 text-white shadow-[0_18px_42px_rgba(109,40,217,0.22)]">
-            <Rocket className="h-7 w-7 transition-transform duration-300 group-hover:-translate-y-1" />
-          </span>
+        <a href="/" className="group inline-flex max-w-full items-center gap-3 no-underline" aria-label="رواج - صفحه اصلی">
+          <img
+            src="/icons/ravaj2.svg"
+            alt="لوگوی رواج"
+            width={56}
+            height={56}
+            className="h-14 w-14 shrink-0 object-contain transition-transform duration-300 group-hover:-translate-y-1"
+          />
 
           <span className="min-w-0">
             <strong className="block text-[30px] font-black leading-none text-slate-950">

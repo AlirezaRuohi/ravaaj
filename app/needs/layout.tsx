@@ -4,7 +4,7 @@ import RavajFooter from "@/components/layout/Footer";
 import RavajHeader from "@/components/layout/Header";
 
 export const metadata: Metadata = {
-  title: "کاش یکی می‌ساخت | نیازها",
+  title: "رواج | کاش یکی می‌ساخت",
   description:
     "صفحه ثبت و حمایت از نیازهایی که کاربران دوست دارند توسط سازنده‌ها به محصول واقعی تبدیل شوند.",
 };

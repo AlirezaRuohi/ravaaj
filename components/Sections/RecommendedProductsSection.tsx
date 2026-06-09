@@ -1,3 +1,5 @@
+import Image from "next/image";
+import Link from "next/link";
 import React from "react";
 import {
   AppWindow,
@@ -20,11 +22,17 @@ import {
 } from "lucide-react";
 
 type Product = {
+  slug: string;
   title: string;
   subtitle: string;
   category: string;
   categoryIcon: React.ElementType;
   icon: React.ElementType;
+  iconSrc?: string;
+  iconAlt?: string;
+  imageSrc?: string;
+  imageAlt?: string;
+  productHref: string;
   votes: string;
   comments: number;
   growth: string;
@@ -34,6 +42,9 @@ type Product = {
 };
 
 type CardVariant = "compact" | "regular" | "featured";
+
+const SECTION_TITLE_ID = "recommended-products-title";
+const SECTION_DESCRIPTION_ID = "recommended-products-description";
 
 const tabs = [
   { label: "همه", icon: Grid2X2, active: true },
@@ -46,11 +57,17 @@ const tabs = [
 
 const products: Record<string, Product> = {
   lesson: {
+    slug: "darsyar",
     title: "درس‌یار",
     subtitle: "یادگیری آنلاین با مسیرهای هوشمند و تحلیل پیشرفت",
     category: "آموزش",
     categoryIcon: BookOpen,
     icon: BookOpen,
+    iconSrc: "/products/icons/darsyar-icon.webp",
+    iconAlt: "آیکون درس‌یار",
+    imageSrc: "/products/covers/darsyar-cover.webp",
+    imageAlt: "تصویر محصول درس‌یار؛ پلتفرم آموزش آنلاین و تحلیل پیشرفت",
+    productHref: "/products/darsyar",
     votes: "1,980",
     comments: 112,
     growth: "+24%",
@@ -59,11 +76,17 @@ const products: Record<string, Product> = {
     visual: "lesson",
   },
   fitness: {
+    slug: "fittop",
     title: "فیت‌توپ",
     subtitle: "مربی هوشمند تغذیه و تمرین شخصی‌سازی شده",
     category: "سلامت و تناسب اندام",
     categoryIcon: Heart,
     icon: Heart,
+    iconSrc: "/products/icons/fittop-icon.webp",
+    iconAlt: "آیکون فیت‌توپ",
+    imageSrc: "/products/covers/fittop-cover.webp",
+    imageAlt: "تصویر محصول فیت‌توپ؛ مربی هوشمند تغذیه و تمرین",
+    productHref: "/products/fittop",
     votes: "1,620",
     comments: 68,
     growth: "+12%",
@@ -72,11 +95,17 @@ const products: Record<string, Product> = {
     visual: "fitness",
   },
   taskino: {
+    slug: "taskino",
     title: "تسکینو",
     subtitle: "مدیریت هوشمند کارها و پروژه‌ها برای تیم‌های سریع",
     category: "مدیریت پروژه",
     categoryIcon: CheckCircle2,
     icon: CheckCircle2,
+    iconSrc: "/products/icons/taskino-icon.webp",
+    iconAlt: "آیکون تسکینو",
+    imageSrc: "/products/covers/taskino-cover.webp",
+    imageAlt: "تصویر محصول تسکینو؛ ابزار مدیریت کارها و پروژه‌ها",
+    productHref: "/products/taskino",
     votes: "2,450",
     comments: 124,
     growth: "+18%",
@@ -85,11 +114,17 @@ const products: Record<string, Product> = {
     visual: "taskino",
   },
   factorino: {
+    slug: "factorino",
     title: "فاکتورینو",
     subtitle: "مدیریت فاکتور، پرداخت و گزارش‌های مالی برای تیم‌ها",
     category: "ابزار",
     categoryIcon: FileText,
     icon: FileText,
+    iconSrc: "/products/icons/factorino-icon.webp",
+    iconAlt: "آیکون فاکتورینو",
+    imageSrc: "/products/covers/factorino-cover.webp",
+    imageAlt: "تصویر محصول فاکتورینو؛ مدیریت فاکتور و گزارش‌های مالی",
+    productHref: "/products/factorino",
     votes: "1,420",
     comments: 81,
     growth: "+13%",
@@ -98,11 +133,17 @@ const products: Record<string, Product> = {
     visual: "invoice",
   },
   landino: {
+    slug: "landino",
     title: "لندینو",
     subtitle: "ساخت لندینگ پیج سریع با قالب‌های آماده و حرفه‌ای",
     category: "وبسایت",
     categoryIcon: Rocket,
     icon: Rocket,
+    iconSrc: "/products/icons/landino-icon.webp",
+    iconAlt: "آیکون لندینو",
+    imageSrc: "/products/covers/landino-cover.webp",
+    imageAlt: "تصویر محصول لندینو؛ ساخت سریع لندینگ پیج",
+    productHref: "/products/landino",
     votes: "1,760",
     comments: 96,
     growth: "+19%",
@@ -111,11 +152,17 @@ const products: Record<string, Product> = {
     visual: "landing",
   },
   smartbox: {
+    slug: "smartbox",
     title: "اسمارت‌باکس",
     subtitle: "جعبه هوشمند برای نگهداری و مدیریت وسایل روزمره",
     category: "محصول فیزیکی",
     categoryIcon: Package,
     icon: Package,
+    iconSrc: "/products/icons/smartbox-icon.webp",
+    iconAlt: "آیکون اسمارت‌باکس",
+    imageSrc: "/products/covers/smartbox-cover.webp",
+    imageAlt: "تصویر محصول اسمارت‌باکس؛ جعبه هوشمند برای نگهداری وسایل",
+    productHref: "/products/smartbox",
     votes: "1,120",
     comments: 53,
     growth: "+10%",
@@ -124,11 +171,17 @@ const products: Record<string, Product> = {
     visual: "box",
   },
   codesnap: {
+    slug: "codesnap",
     title: "کداسنپ",
     subtitle: "با سرعت و سادگی API تست و مستندسازی کن",
     category: "ابزار توسعه",
     categoryIcon: Code2,
     icon: Code2,
+    iconSrc: "/products/icons/codesnap-icon.webp",
+    iconAlt: "آیکون کداسنپ",
+    imageSrc: "/products/covers/codesnap-cover.webp",
+    imageAlt: "تصویر محصول کداسنپ؛ تست و مستندسازی API",
+    productHref: "/products/codesnap",
     votes: "1,340",
     comments: 74,
     growth: "+15%",
@@ -190,7 +243,78 @@ function cn(...classes: Array<string | false | undefined>) {
   return classes.filter(Boolean).join(" ");
 }
 
-function ProductVisual({ type }: { type: Product["visual"] }) {
+
+function ProductIcon({
+  product,
+  className,
+  size = 40,
+}: {
+  product: Product;
+  className?: string;
+  size?: number;
+}) {
+  const Icon = product.icon;
+
+  if (product.iconSrc) {
+    return (
+      <Image
+        src={product.iconSrc}
+        alt={product.iconAlt ?? `آیکون ${product.title}`}
+        width={size}
+        height={size}
+        className={cn("object-cover", className)}
+      />
+    );
+  }
+
+  return <Icon className={className} aria-hidden="true" />;
+}
+
+
+function LeaderboardProductIcon({
+  name,
+  fallbackIcon: FallbackIcon,
+  className,
+  size = 44,
+}: {
+  name: string;
+  fallbackIcon: React.ElementType;
+  className?: string;
+  size?: number;
+}) {
+  const matchedProduct = Object.values(products).find((product) => product.title === name);
+
+  if (matchedProduct?.iconSrc) {
+    return (
+      <Image
+        src={matchedProduct.iconSrc}
+        alt={matchedProduct.iconAlt ?? `آیکون ${matchedProduct.title}`}
+        width={size}
+        height={size}
+        className={cn("object-cover", className)}
+      />
+    );
+  }
+
+  return <FallbackIcon className={className} aria-hidden="true" />;
+}
+
+function ProductVisual({ type, imageSrc, imageAlt, title }: { type: Product["visual"]; imageSrc?: string; imageAlt?: string; title: string }) {
+  if (imageSrc) {
+    return (
+      <div className="relative h-full overflow-hidden rounded-[24px] bg-slate-100">
+        <Image
+          src={imageSrc}
+          alt={imageAlt ?? `تصویر محصول ${title}`}
+          fill
+          sizes="(max-width: 767px) 100vw, (max-width: 1279px) 50vw, 33vw"
+          className="object-cover object-center"
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-slate-950/18 via-transparent to-transparent" />
+      </div>
+    );
+  }
+
   if (type === "taskino") {
     return (
       <div className="relative h-full overflow-hidden rounded-[28px] bg-[radial-gradient(circle_at_88%_68%,#fb8c39_0_7%,transparent_8%),linear-gradient(135deg,#9151ff_0%,#6f36de_48%,#4c2ca7_100%)]">
@@ -339,10 +463,19 @@ function ProductCard({ product, variant = "regular" }: { product: Product; varia
     return (
       <article
         dir="rtl"
+        itemScope
+        itemType="https://schema.org/Product"
+        aria-labelledby={`${product.slug}-title`}
+        aria-describedby={`${product.slug}-description`}
         className="group relative flex h-full flex-col overflow-hidden rounded-[24px] border border-amber-300 bg-white p-3 shadow-[0_18px_50px_rgba(124,58,237,0.14)] transition-all duration-500 ease-out xl:hover:-translate-y-1 xl:hover:shadow-[0_28px_70px_rgba(124,58,237,0.20)] sm:rounded-[30px] sm:p-4"
       >
-        <div className="relative h-36 overflow-visible rounded-[22px] transition-transform duration-500 group-hover:scale-[1.01] sm:h-40 sm:rounded-[28px] xl:h-44">
-          <ProductVisual type={product.visual} />
+        <meta itemProp="name" content={product.title} />
+        <meta itemProp="description" content={product.subtitle} />
+        <meta itemProp="category" content={product.category} />
+        <meta itemProp="url" content={product.productHref} />
+        {product.imageSrc ? <meta itemProp="image" content={product.imageSrc} /> : null}
+        <div className="relative h-[152px] overflow-visible rounded-[22px] transition-transform duration-500 group-hover:scale-[1.01] sm:h-[168px] sm:rounded-[28px] xl:h-[184px]">
+          <ProductVisual type={product.visual} imageSrc={product.imageSrc} imageAlt={product.imageAlt} title={product.title} />
 
           <div className="absolute left-3 top-3 flex items-center gap-1.5 rounded-full bg-violet-600 px-3 py-1.5 text-[11px] font-black text-white shadow-lg shadow-violet-500/25 sm:left-5 sm:top-5 sm:gap-2 sm:px-4 sm:py-2 sm:text-xs">
             <Flame className="h-4 w-4" />
@@ -354,15 +487,15 @@ function ProductCard({ product, variant = "regular" }: { product: Product; varia
             منتخب امروز
           </div>
 
-          <div className="absolute -bottom-7 right-5 flex h-14 w-14 items-center justify-center rounded-[20px] border-[5px] border-white bg-violet-700 text-white shadow-xl shadow-violet-700/35 sm:-bottom-8 sm:right-6 sm:h-16 sm:w-16 sm:rounded-[22px] sm:border-[6px]">
-            <CheckCircle2 className="h-7 w-7 sm:h-8 sm:w-8" />
+          <div className="absolute -bottom-7 right-5 flex h-14 w-14 items-center justify-center overflow-hidden rounded-[20px] border-[5px] border-white bg-violet-700 text-white shadow-xl shadow-violet-700/35 sm:-bottom-8 sm:right-6 sm:h-16 sm:w-16 sm:rounded-[22px] sm:border-[6px]">
+            <ProductIcon product={product} size={72} className="h-[118%] w-[118%] scale-[1.06]" />
           </div>
         </div>
 
-        <div className="flex flex-1 flex-col pt-9 text-right sm:pt-10">
+        <div className="flex flex-1 flex-col pt-7 text-right sm:pt-8">
           <div>
-            <h3 title={product.title} className="text-xl font-black text-slate-950 sm:text-2xl">{product.title}</h3>
-            <p title={product.subtitle} className="mt-2 text-xs font-semibold leading-6 text-slate-500 sm:mt-3 sm:text-sm sm:leading-7">{product.subtitle}</p>
+            <h3 id={`${product.slug}-title`} itemProp="name" title={product.title} className="text-xl font-black text-slate-950 sm:text-2xl">{product.title}</h3>
+            <p id={`${product.slug}-description`} itemProp="description" title={product.subtitle} className="mt-2 text-xs font-semibold leading-6 text-slate-500 sm:mt-3 sm:text-sm sm:leading-7">{product.subtitle}</p>
             <div className="mt-3 inline-flex items-center gap-2 rounded-full bg-orange-50 px-3 py-1.5 text-[11px] font-black text-orange-500 sm:text-xs">
               <Star className="h-4 w-4 fill-current" />
               به خاطر رشد سریع و بازخورد بالا
@@ -389,10 +522,10 @@ function ProductCard({ product, variant = "regular" }: { product: Product; varia
               </div>
             </div>
 
-            <button className="group/cta mt-5 flex h-12 w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-2xl bg-gradient-to-l from-violet-700 to-violet-500 text-sm font-black text-white shadow-lg shadow-violet-600/25 ring-1 ring-white/15 transition-[box-shadow,transform] duration-300 ease-out hover:shadow-xl hover:shadow-violet-600/35 active:scale-[0.98]">
+            <Link href={product.productHref} aria-label={`مشاهده محصول ${product.title}`} title={`مشاهده محصول ${product.title}`} itemProp="url" className="group/cta mt-5 flex h-12 w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-2xl bg-gradient-to-l from-violet-700 to-violet-500 text-sm font-black text-white shadow-lg shadow-violet-600/25 ring-1 ring-white/15 transition-[box-shadow,transform] duration-300 ease-out hover:shadow-xl hover:shadow-violet-600/35 active:scale-[0.98]">
               <span className="relative">مشاهده محصول</span>
               <ChevronLeft className="h-5 w-5 transform-gpu will-change-transform transition-transform duration-300 ease-out group-hover/cta:-translate-x-1.5" />
-            </button>
+            </Link>
           </div>
         </div>
       </article>
@@ -402,13 +535,22 @@ function ProductCard({ product, variant = "regular" }: { product: Product; varia
   return (
     <article
       dir="rtl"
+      itemScope
+      itemType="https://schema.org/Product"
+      aria-labelledby={`${product.slug}-title`}
+      aria-describedby={`${product.slug}-description`}
       className={cn(
         "group relative flex h-full flex-col overflow-hidden rounded-[22px] bg-white shadow-[0_14px_40px_rgba(15,23,42,0.055)] ring-1 ring-slate-100 transition-all duration-500 ease-out xl:hover:-translate-y-1 xl:hover:shadow-[0_24px_60px_rgba(124,58,237,0.16)] xl:hover:ring-violet-200 sm:rounded-[26px]",
         isCompact ? "p-3 sm:p-4" : "p-3 sm:p-4"
       )}
     >
+      <meta itemProp="name" content={product.title} />
+      <meta itemProp="description" content={product.subtitle} />
+      <meta itemProp="category" content={product.category} />
+      <meta itemProp="url" content={product.productHref} />
+      {product.imageSrc ? <meta itemProp="image" content={product.imageSrc} /> : null}
       <div className={cn("relative overflow-hidden rounded-[22px] transition-transform duration-500 group-hover:scale-[1.02]", isCompact ? "h-36 sm:h-40 lg:h-36 xl:h-44" : "h-32 sm:h-36 xl:h-40")}>
-        <ProductVisual type={product.visual} />
+        <ProductVisual type={product.visual} imageSrc={product.imageSrc} imageAlt={product.imageAlt} title={product.title} />
         {product.badge && (
           <span
             className={cn(
@@ -434,16 +576,18 @@ function ProductCard({ product, variant = "regular" }: { product: Product; varia
           <div className={cn("flex items-center justify-center gap-3", isCompact ? "mt-4" : "mt-4")}>
             <span
               className={cn(
-                "flex items-center justify-center rounded-2xl bg-gradient-to-br from-violet-700 to-violet-600 text-white shadow-lg shadow-violet-500/25",
+                "flex items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-br from-violet-700 to-violet-600 text-white shadow-lg shadow-violet-500/25",
                 isCompact ? "h-10 w-10" : "h-10 w-10"
               )}
             >
-              <Icon className="h-5 w-5" />
+              <ProductIcon product={product} size={46} className="h-[118%] w-[118%] scale-[1.06]" />
             </span>
-            <h3 title={product.title} className={cn("font-black text-slate-950", isCompact ? "text-base sm:text-[18px]" : "text-base sm:text-lg")}>{product.title}</h3>
+            <h3 id={`${product.slug}-title`} itemProp="name" title={product.title} className={cn("font-black text-slate-950", isCompact ? "text-base sm:text-[18px]" : "text-base sm:text-lg")}>{product.title}</h3>
           </div>
 
           <p
+            id={`${product.slug}-description`}
+            itemProp="description"
             title={product.subtitle}
             className={cn(
               "mx-auto font-semibold leading-7 text-slate-500",
@@ -460,22 +604,28 @@ function ProductCard({ product, variant = "regular" }: { product: Product; varia
           <Metric label="رای" value={product.votes} icon={Zap} />
         </div>
 
-        <button
-          type="button"
+        <Link
+          href={product.productHref}
+          aria-label={`مشاهده محصول ${product.title}`}
+          title={`مشاهده محصول ${product.title}`}
+          itemProp="url"
           className="group/cta mt-4 flex h-11 w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-2xl bg-gradient-to-l from-violet-700 to-violet-500 text-xs font-black text-white shadow-lg shadow-violet-600/25 ring-1 ring-white/15 transition-[box-shadow,transform] duration-300 ease-out active:scale-[0.98] sm:h-12 sm:text-sm lg:hidden"
         >
           <span className="relative">مشاهده محصول</span>
           <ChevronLeft className="relative h-5 w-5 transform-gpu transition-transform duration-300 ease-out group-hover/cta:-translate-x-1.5" />
-        </button>
+        </Link>
       </div>
 
-        <button
-          type="button"
+        <Link
+          href={product.productHref}
+          aria-label={`مشاهده محصول ${product.title}`}
+          title={`مشاهده محصول ${product.title}`}
+          itemProp="url"
           className="group/cta pointer-events-none absolute bottom-6 left-1/2 z-30 hidden h-12 w-[78%] lg:flex -translate-x-1/2 cursor-pointer items-center justify-center gap-2 overflow-hidden whitespace-nowrap rounded-2xl bg-gradient-to-l from-violet-700 to-violet-500 px-5 text-sm font-black text-white opacity-0 shadow-lg shadow-violet-600/25 ring-1 ring-white/15 [clip-path:inset(0_50%_0_50%_round_1rem)] will-change-[clip-path,opacity] transition-[clip-path,opacity,box-shadow] duration-300 ease-out group-hover:pointer-events-auto group-hover:opacity-100 group-hover:[clip-path:inset(0_0%_0_0%_round_1rem)] hover:shadow-xl hover:shadow-violet-600/35 active:scale-[0.98]"
         >
           <span className="relative">مشاهده محصول</span>
           <ChevronLeft className="relative h-5 w-5 transform-gpu will-change-transform transition-transform duration-300 ease-out group-hover/cta:-translate-x-1.5" />
-        </button>
+        </Link>
     </article>
   );
 }
@@ -494,9 +644,9 @@ function HoverFullText({
 
 function LeadersCard() {
   return (
-    <aside dir="rtl" className="rounded-[24px] bg-white p-4 shadow-[0_18px_50px_rgba(15,23,42,0.07)] ring-1 ring-slate-100 sm:rounded-[30px] sm:p-5 lg:sticky lg:top-24">
+    <aside dir="rtl" aria-labelledby="products-leaders-title" className="rounded-[24px] bg-white p-4 shadow-[0_18px_50px_rgba(15,23,42,0.07)] ring-1 ring-slate-100 sm:rounded-[30px] sm:p-5 lg:sticky lg:top-24">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3 sm:mb-6">
-        <h3 className="text-base font-black text-slate-950 sm:text-lg">محصولات برتر امروز</h3>
+        <h3 id="products-leaders-title" className="text-base font-black text-slate-950 sm:text-lg">محصولات برتر امروز</h3>
         <span className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-orange-50 px-3 py-2 text-xs font-black text-orange-500 ring-1 ring-orange-100 transition-all duration-300 hover:-translate-y-0.5 hover:bg-orange-100 hover:shadow-lg hover:shadow-orange-500/10">
           زنده
           <BarChart3 className="h-4 w-4 transition-transform duration-200 group-hover/tab:scale-110" />
@@ -531,8 +681,18 @@ function LeadersCard() {
                 />
               </div>
 
-              <div className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-[16px] bg-gradient-to-br text-white shadow-lg transition-all duration-300 group-hover/leader:scale-105 group-hover/leader:shadow-xl sm:h-11 sm:w-11 sm:rounded-[18px]", item.color)}>
-                <Icon className="h-[21px] w-[21px] transition-transform duration-300 group-hover/leader:-translate-y-0.5 group-hover/leader:scale-110 sm:h-[22px] sm:w-[22px]" />
+              <div
+                className={cn(
+                  "flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-[16px] bg-gradient-to-br text-white shadow-lg transition-all duration-300 group-hover/leader:scale-105 group-hover/leader:shadow-xl sm:h-11 sm:w-11 sm:rounded-[18px]",
+                  item.color
+                )}
+              >
+                <LeaderboardProductIcon
+                  name={item.name}
+                  fallbackIcon={Icon}
+                  size={48}
+                  className="h-[118%] w-[118%] scale-[1.06] transition-transform duration-300 group-hover/leader:-translate-y-0.5 group-hover/leader:scale-110"
+                />
               </div>
 
               <span className={cn("flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-black transition-transform duration-300 group-hover/leader:scale-110 sm:h-[30px] sm:w-[30px]", item.medal)}>
@@ -543,10 +703,10 @@ function LeadersCard() {
         })}
       </div>
 
-      <button className="group/all mt-6 flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border border-violet-300 text-sm font-black text-violet-700 transition-all duration-300 hover:-translate-y-0.5 hover:border-violet-500 hover:bg-violet-50 hover:shadow-lg hover:shadow-violet-500/15 active:scale-[0.98]">
+      <Link href="/products?sort=top" aria-label="مشاهده همه محصولات برتر" title="مشاهده همه محصولات برتر" className="group/all mt-6 flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border border-violet-300 text-sm font-black text-violet-700 transition-all duration-300 hover:-translate-y-0.5 hover:border-violet-500 hover:bg-violet-50 hover:shadow-lg hover:shadow-violet-500/15 active:scale-[0.98]">
         مشاهده همه برترین‌ها
         <ChevronLeft className="h-4 w-4 transition-transform duration-300 group-hover/all:-translate-x-1" />
-      </button>
+      </Link>
     </aside>
   );
 }
@@ -555,17 +715,17 @@ function HeaderBlock() {
   return (
     <>
       <header className="text-center">
-        <div className="inline-flex max-w-full items-center justify-center gap-2 text-center text-[22px] font-black leading-tight text-slate-950 sm:text-2xl md:text-3xl">
+        <h2 id={SECTION_TITLE_ID} className="inline-flex max-w-full items-center justify-center gap-2 text-center text-[22px] font-black leading-tight text-slate-950 sm:text-2xl md:text-3xl">
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-amber-50 text-amber-400 shadow-sm ring-1 ring-amber-100 sm:h-10 sm:w-10"><Star className="h-5 w-5 fill-current sm:h-6 sm:w-6" /></span>
           محصولات پیشنهادی امروز
-        </div>
-        <p className="mx-auto mt-3 max-w-xl text-xs font-semibold leading-6 text-slate-500 sm:text-sm">
+        </h2>
+        <p id={SECTION_DESCRIPTION_ID} className="mx-auto mt-3 max-w-xl text-xs font-semibold leading-6 text-slate-500 sm:text-sm">
           محصولاتی که امروز بیشترین شانس دیده شدن و رشد را دارند
         </p>
       </header>
 
       <div className="mx-auto mt-5 max-w-full sm:mt-7">
-        <nav className="mx-auto flex max-w-full flex-nowrap items-center justify-start gap-2 overflow-x-auto overflow-y-hidden scroll-smooth rounded-[26px] px-5 pb-4 pt-3 snap-x snap-mandatory scroll-px-5 [scrollbar-color:#7c3aed_#ede9fe] [scrollbar-width:thin] sm:flex-wrap sm:justify-center sm:gap-3 sm:overflow-visible sm:rounded-none sm:px-0 sm:py-0 [&::-webkit-scrollbar]:h-2 [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-track]:bg-violet-100/90 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-violet-600 [&::-webkit-scrollbar-thumb:hover]:bg-violet-700">
+        <nav aria-label="دسته‌بندی محصولات پیشنهادی" className="mx-auto flex max-w-full flex-nowrap items-center justify-start gap-2 overflow-x-auto overflow-y-hidden scroll-smooth rounded-[26px] px-5 pb-4 pt-3 snap-x snap-mandatory scroll-px-5 [scrollbar-color:#7c3aed_#ede9fe] [scrollbar-width:thin] sm:flex-wrap sm:justify-center sm:gap-3 sm:overflow-visible sm:rounded-none sm:px-0 sm:py-0 [&::-webkit-scrollbar]:h-2 [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-track]:bg-violet-100/90 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-violet-600 [&::-webkit-scrollbar-thumb:hover]:bg-violet-700">
           {tabs.map((tab) => {
             const Icon = tab.icon;
             return (
@@ -591,7 +751,7 @@ function HeaderBlock() {
 
 export default function RecommendedProductsSection() {
   return (
-    <section dir="rtl" className="bg-[#f8f7fc] px-3 py-6 text-slate-900 sm:px-5 sm:py-8 lg:px-6 2xl:px-8">
+    <section id="recommended-products" dir="rtl" aria-labelledby={SECTION_TITLE_ID} aria-describedby={SECTION_DESCRIPTION_ID} className="bg-[#f8f7fc] px-3 py-6 text-slate-900 sm:px-5 sm:py-8 lg:px-6 2xl:px-8">
       <div className="mx-auto w-full max-w-[1720px]">
         <div className="grid grid-cols-1 gap-5 sm:gap-6 lg:grid-cols-[300px_minmax(0,1fr)] lg:items-start 2xl:grid-cols-[340px_minmax(0,1fr)]">
           <div className="hidden h-fit lg:sticky lg:top-24 lg:block lg:self-start">

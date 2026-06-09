@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+import Image from "next/image";
 import {
   Children,
   useEffect,
@@ -37,6 +39,9 @@ type IdeaItem = {
   stage: string;
   stageIcon: ElementType;
   visual: IdeaVisualType;
+  imageSrc?: string;
+  imageAlt?: string;
+  visualFit?: "contain" | "cover";
   targetAmount: string;
   raisedAmount: string;
   contributors: string;
@@ -47,6 +52,10 @@ type IdeaItem = {
   featured?: boolean;
 };
 
+const SECTION_TITLE_ID = "ideas-to-products-title";
+const SECTION_DESCRIPTION_ID = "ideas-to-products-description";
+const IDEAS_LIST_NAME = "ایده‌های قابل تبدیل به محصول در رواج";
+
 const ideas: IdeaItem[] = [
   {
     title: "ابزار مدیریت سفارش اینستاگرام",
@@ -56,6 +65,9 @@ const ideas: IdeaItem[] = [
     stage: "دموی قابل تست",
     stageIcon: MousePointerClick,
     visual: "digital",
+    imageSrc: "/ideas/images/instagram-order-tool.webp",
+    imageAlt: "تصویر ایده ابزار مدیریت سفارش اینستاگرام با موبایل، چت‌ها و جریان ثبت و ارسال سفارش",
+    visualFit: "cover",
     targetAmount: "۱۸۰ میلیون",
     raisedAmount: "۷۲ میلیون",
     contributors: "۳۱ نفر",
@@ -73,6 +85,9 @@ const ideas: IdeaItem[] = [
     stage: "نمونه اولیه",
     stageIcon: Layers3,
     visual: "physical",
+    imageSrc: "/ideas/images/fabric-planner.webp",
+    imageAlt: "تصویر ایده دفتر برنامه‌ریزی پارچه‌ای با جلد پارچه‌ای، برگه‌های برنامه‌ریزی و تب‌های رنگی",
+    visualFit: "cover",
     targetAmount: "۹۰ میلیون",
     raisedAmount: "۵۴ میلیون",
     contributors: "۴۸ نفر",
@@ -89,6 +104,9 @@ const ideas: IdeaItem[] = [
     stage: "پروتوتایپ",
     stageIcon: FlaskConical,
     visual: "prototype",
+    imageSrc: "/ideas/images/portable-desk-lamp.webp",
+    imageAlt: "تصویر ایده چراغ رومیزی قابل حمل با نور گرم و طراحی شارژی و جمع‌وجور",
+    visualFit: "cover",
     targetAmount: "۲۴۰ میلیون",
     raisedAmount: "۱۳۲ میلیون",
     contributors: "۶۵ نفر",
@@ -211,7 +229,7 @@ function CardCarousel({
       <div
         ref={viewportRef}
         role="region"
-        aria-label="اسلایدر کارت‌ها"
+        aria-label="اسلایدر ایده‌های قابل تبدیل به محصول در رواج"
         aria-roledescription="carousel"
         dir="rtl"
         className="overflow-hidden pb-1 lg:overflow-visible lg:pb-0"
@@ -320,7 +338,7 @@ function CardCarousel({
           <span className="relative h-5 w-9 overflow-hidden rounded-full border border-slate-200 bg-white">
             <span className="ideas-swipe-knob absolute top-1/2 h-2.5 w-2.5 -translate-y-1/2 rounded-full bg-slate-300" />
           </span>
-          <span>کارت را به راست بکش؛ از آخر دوباره به اول برمی‌گردد</span>
+          <span>برای دیدن ایده‌های بعدی، کارت را ورق بزن</span>
           <ChevronRight className="ideas-swipe-arrow h-3.5 w-3.5" />
         </div>
       </div>
@@ -449,63 +467,93 @@ export default function IdeasToProductsSection() {
 
   return (
     <section
+      id="ideas-to-products"
       dir="rtl"
+      aria-labelledby={SECTION_TITLE_ID}
+      aria-describedby={SECTION_DESCRIPTION_ID}
+      itemScope
+      itemType="https://schema.org/WebPageElement"
       style={ideasAccentStyle}
       className="relative isolate w-full overflow-hidden bg-white px-4 py-7 sm:px-5 md:px-6 lg:px-8 lg:py-9 xl:py-11"
     >
+      <meta itemProp="name" content="ایده‌هایی که می‌توانند محصول شوند" />
+      <meta
+        itemProp="description"
+        content="بخشی از لندینگ رواج برای معرفی ایده‌ها، نمونه‌های اولیه و پروژه‌هایی که می‌توانند به محصول تبدیل شوند و دنبال همراه، بازخورد و حمایت اولیه هستند."
+      />
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 bg-white" />
 
       <div className="relative mx-auto w-full max-w-[1900px]">
         <header className="relative mb-4 flex flex-col items-center gap-3 text-center md:mb-5 lg:mb-9 lg:block lg:text-right">
           <div className="min-w-0 lg:mr-0 lg:ml-auto lg:w-fit lg:max-w-[920px]">
-            <h2 className="flex items-center justify-center gap-2.5 text-[22px] font-black leading-tight tracking-tight text-slate-800 sm:text-[25px] md:text-[28px] lg:w-fit lg:justify-end lg:text-[27px] xl:text-[31px]">
+            <h2 id={SECTION_TITLE_ID} itemProp="headline" className="flex items-center justify-center gap-2.5 text-[22px] font-black leading-tight tracking-tight text-slate-800 sm:text-[25px] md:text-[28px] lg:w-fit lg:justify-end lg:text-[27px] xl:text-[31px]">
               <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center text-[var(--ideas-accent)] sm:h-11 sm:w-11">
                 <Lightbulb className="h-8 w-8 stroke-[2.4] sm:h-9 sm:w-9 lg:h-8 lg:w-8 xl:h-9 xl:w-9" />
               </span>
               <span>ایده‌هایی که می‌توانند محصول شوند</span>
             </h2>
 
-            <p className="mx-auto mt-2 max-w-[720px] text-[12px] font-semibold leading-6 text-slate-500 sm:text-[13px] md:text-[13.5px] lg:mr-0 lg:ml-auto lg:w-fit lg:max-w-[760px] lg:text-right xl:whitespace-nowrap">
-              ایده‌ها و نمونه‌های اولیه‌ای که دنبال اولین همراه‌ها هستند.
+            <p id={SECTION_DESCRIPTION_ID} itemProp="description" className="mx-auto mt-2 max-w-[720px] text-[12px] font-semibold leading-6 text-slate-500 sm:text-[13px] md:text-[13.5px] lg:mr-0 lg:ml-auto lg:w-fit lg:max-w-[760px] lg:text-right xl:whitespace-nowrap">
+              ایده‌ها و نمونه‌های اولیه‌ای که در رواج می‌توانند به محصول تبدیل شوند و دنبال همراه، بازخورد و حمایت اولیه هستند.
             </p>
           </div>
 
-          <a
+          <Link
             href="/ideas"
+            aria-label="مشاهده همه ایده‌های رواج"
+            title="مشاهده همه ایده‌ها"
             className="group inline-flex w-fit items-center justify-center gap-2 self-center text-[13px] font-black text-[var(--ideas-accent)] no-underline transition-all duration-300 hover:-translate-x-1 hover:text-[var(--ideas-accent-dark)] md:text-sm lg:absolute lg:left-0 lg:top-[52px] lg:text-[15px]"
           >
             <ChevronLeft className="h-4 w-4 transition-transform duration-300 group-hover:-translate-x-1" />
             <span>مشاهده همه ایده‌ها</span>
-          </a>
+          </Link>
         </header>
 
-        <CardCarousel labels={orderedIdeas.map((idea) => idea.badge)} accent="var(--ideas-accent)">
-          {orderedIdeas.map((idea) => (
-            <IdeaCard key={idea.title} idea={idea} />
-          ))}
-        </CardCarousel>
+        <div
+          itemScope
+          itemType="https://schema.org/ItemList"
+          aria-label={IDEAS_LIST_NAME}
+        >
+          <meta itemProp="name" content={IDEAS_LIST_NAME} />
+          <meta itemProp="numberOfItems" content={String(orderedIdeas.length)} />
 
-        <div className="mt-5 overflow-hidden rounded-[26px] border border-slate-100 bg-white/90 p-3 shadow-[0_18px_54px_rgba(43,31,93,0.06)] backdrop-blur lg:mt-6">
-          <div className="flex flex-col items-stretch gap-4 rounded-[22px] bg-slate-50/55 px-4 py-4 sm:flex-row sm:items-center sm:justify-between md:px-5">
-            <div className="flex min-w-0 items-center gap-3 text-center sm:text-right">
-              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-white text-[var(--ideas-accent)] shadow-[0_12px_26px_rgba(43,31,93,0.06)] ring-1 ring-slate-100">
-                <Lightbulb className="h-5 w-5 stroke-[2.4]" />
+          <CardCarousel labels={orderedIdeas.map((idea) => idea.badge)} accent="var(--ideas-accent)">
+            {orderedIdeas.map((idea, index) => (
+              <IdeaCard key={idea.title} idea={idea} position={index + 1} />
+            ))}
+          </CardCarousel>
+        </div>
+
+        <div className="mt-5 overflow-hidden rounded-[26px] border border-slate-100 bg-white/90 p-3 shadow-[0_18px_54px_rgba(43,31,93,0.06)] backdrop-blur md:p-2.5 lg:mt-6 lg:p-3">
+          <div className="flex flex-col items-stretch gap-4 rounded-[22px] bg-slate-50/55 px-4 py-4 sm:flex-row sm:items-center sm:justify-between md:gap-3 md:px-3 md:py-3 lg:px-5 lg:py-4">
+            <div className="flex min-w-0 items-center gap-3 text-center sm:text-right md:gap-2 lg:gap-3">
+              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-white text-[var(--ideas-accent)] shadow-[0_12px_26px_rgba(43,31,93,0.06)] ring-1 ring-slate-100 md:h-9 md:w-9 md:rounded-xl lg:h-11 lg:w-11 lg:rounded-2xl">
+                <Lightbulb className="h-5 w-5 stroke-[2.4] md:h-4 md:w-4 lg:h-5 lg:w-5" />
               </span>
-              <p className="min-w-0 text-[13px] font-bold leading-7 text-slate-600 md:text-[13.5px]">
-                ایده یا نمونه اولیه داری؟ آن را در رواج معرفی کن تا اولین
-                همراه‌ها و بازخوردهای واقعی را پیدا کنی.
+              <p className="min-w-0 text-[13px] font-bold leading-7 text-slate-600 md:whitespace-nowrap md:text-[12px] md:leading-6 lg:text-[14px] lg:leading-7 xl:text-[15px]">
+                ایده یا نمونه اولیه داری؟{" "}
+                <span className="inline whitespace-nowrap font-black text-[var(--ideas-accent)]">
+                  رواج، شروع جذب همراه
+                </span>{" "}
+                <span className="inline whitespace-nowrap">
+                  و بازخورد واقعی است.
+                </span>
               </p>
             </div>
 
-            <a
+            <Link
               href="/ideas/new"
-              className="group/new-idea inline-flex h-11 shrink-0 items-center justify-center rounded-2xl border border-slate-200 bg-white px-5 text-[13px] font-black text-slate-700 no-underline shadow-[0_12px_28px_rgba(43,31,93,0.06)] transition-[border-color,box-shadow,color] duration-500 hover:border-[var(--ideas-accent-ring)] hover:text-[var(--ideas-accent)] hover:shadow-[0_16px_36px_rgba(43,31,93,0.08)] active:brightness-95"
+              aria-label="ثبت ایده جدید در رواج"
+              title="ثبت ایده جدید"
+              className="group/new-idea inline-flex h-11 shrink-0 items-center justify-center rounded-2xl border border-slate-200 bg-white px-5 text-[13px] font-black text-slate-700 no-underline shadow-[0_12px_28px_rgba(43,31,93,0.06)] transition-[border-color,box-shadow,color] duration-500 hover:border-[var(--ideas-accent-ring)] hover:text-[var(--ideas-accent)] hover:shadow-[0_16px_36px_rgba(43,31,93,0.08)] active:brightness-95 md:h-10 md:rounded-xl md:px-4 md:text-[12px] lg:h-11 lg:rounded-2xl lg:px-5 lg:text-[13px]"
             >
               <span className="inline-flex items-center justify-center gap-2 transition-transform duration-300 ease-out group-hover/new-idea:-translate-y-[1px]">
-                <Lightbulb className="h-[18px] w-[18px] text-[var(--ideas-accent)]" />
+                <span className="grid h-[28px] w-[28px] shrink-0 place-items-center rounded-full border border-transparent text-[var(--ideas-accent)] transition-all duration-300 ease-out group-hover/new-idea:border-white group-hover/new-idea:bg-white group-hover/new-idea:text-amber-500 group-hover/new-idea:shadow-[0_0_0_4px_rgba(255,255,255,0.18),0_0_20px_rgba(250,204,21,0.38)] md:h-6 md:w-6 lg:h-[28px] lg:w-[28px]">
+                  <Lightbulb className="h-[18px] w-[18px] transition-all duration-500 ease-out group-hover/new-idea:scale-110 group-hover/new-idea:fill-current" />
+                </span>
                 <span>ثبت ایده جدید</span>
               </span>
-            </a>
+            </Link>
           </div>
         </div>
       </div>
@@ -513,16 +561,37 @@ export default function IdeasToProductsSection() {
   );
 }
 
-function IdeaCard({ idea }: { idea: IdeaItem }) {
+function IdeaCard({
+  idea,
+  position,
+}: {
+  idea: IdeaItem;
+  position: number;
+}) {
   const StageIcon = idea.stageIcon;
   const BadgeIcon = idea.badgeIcon;
 
   return (
-    <article className="group relative flex h-full min-w-0 flex-col overflow-hidden rounded-[22px] border border-slate-100 bg-white p-3.5 text-right shadow-none transition-all duration-500 hover:border-[var(--ideas-accent-ring)] lg:rounded-[28px] lg:p-3 lg:shadow-[0_12px_38px_rgba(43,31,93,0.055)] lg:hover:-translate-y-[2px] lg:hover:shadow-[0_22px_66px_rgba(43,31,93,0.09)] xl:p-4">
+    <article
+      itemProp="itemListElement"
+      itemScope
+      itemType="https://schema.org/ListItem"
+      aria-labelledby={`${idea.visual}-${position}-idea-title`}
+      aria-describedby={`${idea.visual}-${position}-idea-description`}
+      className="group relative flex h-full min-w-0 flex-col overflow-hidden rounded-[22px] border border-slate-100 bg-white p-3.5 text-right shadow-none transition-all duration-500 hover:border-[var(--ideas-accent-ring)] lg:rounded-[28px] lg:p-3 lg:shadow-[0_12px_38px_rgba(43,31,93,0.055)] lg:hover:-translate-y-[2px] lg:hover:shadow-[0_22px_66px_rgba(43,31,93,0.09)] xl:p-4"
+    >
+      <meta itemProp="position" content={String(position)} />
+      <meta itemProp="name" content={idea.title} />
+      <meta itemProp="mainEntity" content={IDEAS_LIST_NAME} />
+      <meta itemProp="description" content={idea.description} />
+      <meta itemProp="url" content={idea.href} />
+      <meta itemProp="category" content={idea.stage} />
+      {idea.imageSrc ? <meta itemProp="image" content={idea.imageSrc} /> : null}
+      <meta itemProp="keywords" content={[idea.stage, idea.badge, idea.reward].join(", ")} />
       <DecorativeGlow />
 
-      <div className="relative z-10 flex h-full min-w-0 flex-col">
-        <div className="relative mb-3 overflow-hidden rounded-[18px] border border-slate-100 bg-white p-2.5 shadow-none lg:shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] lg:mb-3 lg:rounded-[24px] lg:p-2.5 xl:mb-4 xl:p-3">
+      <div className="relative z-10 flex h-full min-w-0 flex-col md:grid md:grid-cols-[minmax(0,0.92fr)_minmax(0,1.08fr)] md:items-center md:gap-x-4 lg:flex lg:flex-col lg:items-stretch lg:gap-x-0">
+        <div className="relative mb-3 overflow-hidden rounded-[18px] border border-slate-100 bg-white p-2.5 shadow-none md:col-start-1 md:row-span-2 md:mb-0 md:h-full lg:mb-3 lg:h-auto lg:rounded-[24px] lg:p-2.5 lg:shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] xl:mb-4 xl:p-3">
           <div className="absolute right-3 top-3 z-20">
             <StatusBadge icon={StageIcon} label={idea.stage} />
           </div>
@@ -541,15 +610,15 @@ function IdeaCard({ idea }: { idea: IdeaItem }) {
             </span>
           </div>
 
-          <IdeaVisual visual={idea.visual} />
+          <IdeaVisual idea={idea} />
         </div>
 
-        <div className="flex flex-1 flex-col">
-          <h3 className="line-clamp-2 text-[16px] font-black leading-6 text-slate-800 sm:text-[18px] lg:text-[17px] xl:text-[20px] xl:leading-7">
+        <div className="flex flex-1 flex-col md:col-start-2 md:min-w-0 lg:col-auto">
+          <h3 id={`${idea.visual}-${position}-idea-title`} itemProp="name" className="line-clamp-2 text-[16px] font-black leading-6 text-slate-800 sm:text-[18px] md:text-[21px] md:leading-8 lg:text-[17px] lg:leading-6 xl:text-[20px] xl:leading-7">
             {idea.title}
           </h3>
 
-          <p className="mt-1 line-clamp-2 text-[11px] font-semibold leading-5 text-slate-500 sm:text-[12px] lg:text-[12px] lg:leading-6 xl:text-[13px] xl:leading-7">
+          <p id={`${idea.visual}-${position}-idea-description`} itemProp="description" className="mt-1 line-clamp-2 text-[11px] font-semibold leading-5 text-slate-500 sm:text-[12px] md:text-[13px] md:leading-6 lg:text-[12px] lg:leading-6 xl:text-[13px] xl:leading-7">
             {idea.description}
           </p>
 
@@ -604,13 +673,16 @@ function IdeaCard({ idea }: { idea: IdeaItem }) {
           </div>
 
           <div className="group/cta mt-2.5 h-10 w-full rounded-2xl lg:mt-4 lg:h-12">
-            <a
+            <Link
               href={idea.href}
+              aria-label={`همراهی با ایده ${idea.title}`}
+              title={`همراهی با ${idea.title}`}
+              itemProp="url"
               className="relative isolate flex h-10 w-full items-center justify-center gap-2 overflow-hidden rounded-2xl border border-[var(--ideas-accent)] bg-[var(--ideas-accent-soft)] px-4 text-[12px] font-black text-white no-underline shadow-[0_10px_24px_var(--ideas-accent-shadow)] transition-[transform,background-color,border-color,box-shadow,color,filter] duration-300 ease-out will-change-transform before:pointer-events-none before:absolute before:inset-0 before:z-0 before:origin-right before:scale-x-100 before:bg-[var(--ideas-accent)] before:transition-transform before:duration-500 before:ease-out group-hover/cta:-translate-y-px group-hover/cta:text-[var(--ideas-accent)] group-hover/cta:shadow-[0_16px_36px_var(--ideas-accent-shadow-soft)] group-hover/cta:before:scale-x-0 group-active/cta:translate-y-0 group-active/cta:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ideas-accent)] focus-visible:ring-offset-2 lg:h-11 lg:text-[13px]"
             >
               <span className="relative z-10">همراه این ایده شو</span>
               <ArrowUpLeft className="relative z-10 h-4 w-4 transition-transform duration-500 group-hover/cta:-translate-x-0.5" />
-            </a>
+            </Link>
           </div>
         </div>
       </div>
@@ -700,14 +772,36 @@ function Metric({
   );
 }
 
-function IdeaVisual({ visual }: { visual: IdeaVisualType }) {
-  return (
-    <div className="relative flex h-[126px] items-end justify-center pt-7 sm:h-[134px] md:h-[140px] lg:h-[168px] lg:pt-12 xl:h-[210px]">
-      <div className="absolute bottom-2 h-16 w-16 rounded-full bg-[var(--ideas-accent-glow)] blur-2xl sm:h-20 sm:w-20 lg:bottom-5 lg:h-24 lg:w-24 xl:h-32 xl:w-32" />
+function IdeaVisual({ idea }: { idea: IdeaItem }) {
+  const { visual, imageSrc, imageAlt, visualFit = "cover" } = idea;
 
-      {visual === "digital" && <DigitalVisual />}
-      {visual === "physical" && <PhysicalVisual />}
-      {visual === "prototype" && <PrototypeVisual />}
+  return (
+    <div className="relative h-[152px] overflow-hidden rounded-[18px] sm:h-[164px] md:h-full md:min-h-[238px] lg:h-[196px] lg:min-h-0 lg:rounded-[22px] xl:h-[232px]">
+      <div className="absolute inset-0 bg-gradient-to-br from-white via-[var(--ideas-accent-bg)] to-[var(--ideas-accent-soft)]" />
+      <div className="absolute inset-x-0 bottom-2 mx-auto h-16 w-16 rounded-full bg-[var(--ideas-accent-glow)] blur-2xl sm:h-20 sm:w-20 lg:bottom-5 lg:h-24 lg:w-24 xl:h-32 xl:w-32" />
+
+      {imageSrc ? (
+        <div className="absolute inset-0 z-10 h-full w-full overflow-hidden rounded-[18px] lg:rounded-[22px]">
+          <Image
+            src={imageSrc}
+            alt={imageAlt ?? `تصویر ایده ${idea.title}`}
+            fill
+            sizes="(max-width: 640px) 220px, (max-width: 1024px) 280px, 360px"
+            className={cn(
+              "h-full w-full object-center transition-transform duration-500 group-hover:scale-[1.03]",
+              visualFit === "contain" ? "object-contain p-2 sm:p-3" : "object-cover"
+            )}
+          />
+        </div>
+      ) : (
+        <div className="relative z-10 flex h-full items-end justify-center pt-7 sm:pt-8 lg:pt-12">
+          <>
+            {visual === "digital" && <DigitalVisual />}
+            {visual === "physical" && <PhysicalVisual />}
+            {visual === "prototype" && <PrototypeVisual />}
+          </>
+        </div>
+      )}
     </div>
   );
 }
