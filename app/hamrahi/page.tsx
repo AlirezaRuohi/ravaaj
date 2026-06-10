@@ -7,6 +7,7 @@ import {
   ArrowLeft,
   BarChart3,
   Bookmark,
+  BookOpenText,
   Box,
   CalendarDays,
   Car,
@@ -48,14 +49,14 @@ const bannerAssets = {
  * public/images/hamrahi/cards
  */
 const cardAssets = {
-  instagramOrder: "/images/hamrahi/cards/instagram-order-manager.png",
-  kidsEducation: "/images/hamrahi/cards/kids-education-kit.png",
-  travelSplitter: "/images/hamrahi/cards/travel-cost-splitter.png",
-  cityServices: "/images/hamrahi/cards/city-services-search.png",
-  webPlugin: "/images/hamrahi/cards/web-plugin-builder.png",
-  priceCompare: "/images/hamrahi/cards/price-compare-store.png",
-  appointment: "/images/hamrahi/cards/appointment-manager.png",
-  smartPlant: "/images/hamrahi/cards/smart-plant-box.png",
+  instagramOrder: "/images/hamrahi/cards/instagram-order-manager.webp",
+  kidsEducation: "/images/hamrahi/cards/kids-education-kit.webp",
+  travelSplitter: "/images/hamrahi/cards/travel-cost-splitter.webp",
+  cityServices: "/images/hamrahi/cards/city-services-search.webp",
+  webPlugin: "/images/hamrahi/cards/web-plugin-builder.webp",
+  priceCompare: "/images/hamrahi/cards/price-compare-store.webp",
+  appointment: "/images/hamrahi/cards/appointment-manager.webp",
+  smartPlant: "/images/hamrahi/cards/smart-plant-box.webp",
 } as const;
 
 type QuickFilter =
@@ -390,6 +391,8 @@ const iconButtonMotion =
   "cursor-pointer transition-all duration-300 ease-out hover:-translate-y-1 hover:scale-105 hover:shadow-[0_14px_26px_rgba(124,58,237,.16)] active:translate-y-0 active:scale-95 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-100";
 const iconMotion =
   "transition-transform duration-300 group-hover/button:scale-110";
+const submitIdeaIconMotion =
+  "transition-transform duration-500 ease-out group-hover/button:rotate-180 group-hover/button:scale-110";
 const arrowMotion =
   "transition-transform duration-300 group-hover/button:-translate-x-1";
 
@@ -706,7 +709,6 @@ export default function RavajHamrahiPage() {
 
         <TrustSection />
         <HowItWorks />
-        <CtaBanner />
       </div>
     </main>
   );
@@ -762,7 +764,7 @@ function Hero({ stats }: { stats: Stat[] }) {
               )}
             >
               ایده‌ام را ثبت کنم
-              <Plus className={cn("h-5 w-5", iconMotion)} />
+              <Plus className={cn("h-5 w-5", submitIdeaIconMotion)} />
             </Link>
           </div>
         </div>
@@ -2017,7 +2019,7 @@ function HowItWorks() {
       <div className="mb-5 flex items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <span className="grid h-10 w-10 place-items-center rounded-2xl bg-violet-50 text-violet-700 ring-1 ring-violet-100">
-            <Sparkles className="h-5 w-5" />
+            <BookOpenText className="h-5 w-5" />
           </span>
           <h2 className="text-2xl font-black tracking-[-0.04em] text-[#151126] sm:text-3xl">
             چطور همراه شویم؟
@@ -2055,66 +2057,6 @@ function HowItWorks() {
   );
 }
 
-function CtaBanner() {
-  return (
-    <section
-      id="submit"
-      className="relative mt-10 overflow-hidden rounded-[2rem] bg-[linear-gradient(135deg,#7C3AED_0%,#8B5CF6_52%,#5522B6_100%)] px-5 py-6 text-white shadow-[0_24px_60px_rgba(124,58,237,.22)] sm:rounded-[2.35rem] sm:px-7 md:px-8 lg:px-9"
-    >
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_72%_18%,rgba(255,255,255,.16),transparent_24%),radial-gradient(circle_at_28%_70%,rgba(255,255,255,.12),transparent_30%)]" />
-
-      <div className="relative grid items-center gap-6 md:grid-cols-[260px_minmax(0,1fr)] md:[direction:ltr] lg:grid-cols-[310px_minmax(0,1fr)] xl:grid-cols-[360px_minmax(0,1fr)]">
-        <div
-          dir="rtl"
-          className="relative order-2 mx-auto h-[150px] w-full max-w-[260px] md:order-1 md:mx-0 md:h-[190px] md:max-w-none lg:h-[210px] xl:h-[230px]"
-        >
-          <ImageWithFallback
-            src={bannerAssets.ctaSection}
-            alt="تصویر تزئینی ثبت ایده"
-            className="object-contain object-center drop-shadow-[0_22px_34px_rgba(45,16,105,.2)] md:object-left"
-            fallback={<CtaSectionImageFallback />}
-          />
-        </div>
-
-        <div
-          dir="rtl"
-          className="order-1 w-full text-center md:order-2 md:text-right"
-        >
-          <h2 className="mx-auto max-w-[720px] text-[clamp(1.65rem,4.2vw,2.9rem)] font-black leading-[1.22] tracking-[-0.045em] text-white md:mx-0 md:text-[clamp(2rem,3.6vw,3.05rem)]">
-            ایده‌ای داری که می‌تواند محصول شود؟
-          </h2>
-          <p className="mx-auto mt-3 max-w-[670px] text-sm font-extrabold leading-7 text-white/82 sm:text-[15px] md:mx-0 lg:text-base xl:text-[17px] xl:leading-8">
-            نمونه، توضیح، تصویر محصول و هدیه‌های همراهی را ثبت کن تا اولین همراه‌ها
-            به ساخت محصولت کمک کنند.
-          </p>
-          <div className="mx-auto mt-5 grid max-w-[520px] gap-3 sm:grid-cols-2 md:mx-0 md:mt-6">
-            <Link
-              href="#"
-              className={cn(
-                buttonMotion,
-                "inline-flex h-[46px] items-center justify-center gap-2 rounded-[1.15rem] bg-white px-6 text-sm font-black text-violet-700 shadow-[0_16px_36px_rgba(0,0,0,.14)] hover:shadow-[0_22px_48px_rgba(0,0,0,.2)] focus-visible:ring-white/30 sm:h-[50px]",
-              )}
-            >
-              ثبت ایده
-              <Plus className={cn("h-4 w-4", iconMotion)} />
-            </Link>
-            <Link
-              href="#"
-              className={cn(
-                buttonMotion,
-                "inline-flex h-[46px] items-center justify-center gap-2 rounded-[1.15rem] border border-white/25 bg-white/10 px-6 text-sm font-black text-white backdrop-blur-xl hover:border-white/45 hover:bg-white/20 focus-visible:ring-white/30 sm:h-[50px]",
-              )}
-            >
-              راهنمای سازنده‌ها
-              <ArrowLeft className={cn("h-4 w-4", arrowMotion)} />
-            </Link>
-          </div>
-        </div>
-      </div>
-    </section>
-  );
-}
-
 function CtaSectionImageFallback() {
   return (
     <div className="absolute inset-0 overflow-visible">
@@ -2129,54 +2071,6 @@ function CtaSectionImageFallback() {
   );
 }
 
-function CtaBannerFallbackContent() {
-  return (
-    <div className="relative grid min-h-[210px] items-center gap-6 p-5 sm:p-7 lg:grid-cols-[.7fr_1.3fr] lg:[direction:ltr]">
-      <div
-        dir="rtl"
-        className="relative min-h-[190px] overflow-hidden rounded-[1.7rem] border border-white/20 bg-white/10"
-      >
-        <ImageWithFallback
-          src={bannerAssets.cta}
-          alt="تصویر بنر ثبت ایده"
-          className="object-contain p-4 drop-shadow-2xl"
-          fallback={<CtaFallback />}
-        />
-      </div>
-      <div dir="rtl" className="text-right">
-        <h2 className="text-3xl font-black tracking-[-0.045em] sm:text-4xl">
-          ایده‌ای داری که می‌تواند محصول شود؟
-        </h2>
-        <p className="mt-3 max-w-2xl text-sm font-bold leading-7 text-white/75">
-          نمونه، توضیح، تصویر محصول و هدیه‌های همراهی را ثبت کن تا اولین همراه‌ها
-          به ساخت محصولت کمک کنند.
-        </p>
-        <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
-          <Link
-            href="#"
-            className={cn(
-              buttonMotion,
-              "inline-flex h-[52px] items-center justify-center gap-2 rounded-2xl bg-white px-6 text-sm font-black text-violet-700 shadow-[0_20px_45px_rgba(0,0,0,.12)] hover:shadow-[0_24px_52px_rgba(0,0,0,.18)] focus-visible:ring-white/30",
-            )}
-          >
-            ثبت ایده
-            <Plus className={cn("h-4 w-4", iconMotion)} />
-          </Link>
-          <Link
-            href="#"
-            className={cn(
-              buttonMotion,
-              "inline-flex h-[52px] items-center justify-center gap-2 rounded-2xl border border-white/25 bg-white/10 px-6 text-sm font-black text-white backdrop-blur hover:border-white/40 hover:bg-white/20 focus-visible:ring-white/30",
-            )}
-          >
-            راهنمای سازنده‌ها
-            <ArrowLeft className={cn("h-4 w-4", arrowMotion)} />
-          </Link>
-        </div>
-      </div>
-    </div>
-  );
-}
 
 function CtaFallback() {
   return (

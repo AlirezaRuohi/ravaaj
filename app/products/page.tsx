@@ -13,6 +13,7 @@ import {
 } from "react";
 import {
   ArrowLeft,
+  Blocks,
   Bookmark,
   Heart,
   Lightbulb,
@@ -87,7 +88,7 @@ const products: Product[] = [
     type: "وب‌سایت",
     status: "فعال",
     category: "خدمات",
-    image: "/images/products/rezervyar.png",
+    image: "/images/products/rezervyar.webp",
     imageFallback:
       "linear-gradient(135deg, #7C3AED 0%, #9F67FF 48%, #D8C4FF 100%)",
     supportCount: 2100,
@@ -106,7 +107,7 @@ const products: Product[] = [
     type: "اپلیکیشن",
     status: "فعال",
     category: "سفر",
-    image: "/images/products/safar-kharj.png",
+    image: "/images/products/safar-kharj.webp",
     imageFallback:
       "linear-gradient(135deg, #E0F2FE 0%, #BAE6FD 45%, #FDE68A 100%)",
     supportCount: 1600,
@@ -126,7 +127,7 @@ const products: Product[] = [
     type: "ابزار دیجیتال",
     status: "بتا",
     category: "کسب‌وکار",
-    image: "/images/products/modiryar.png",
+    image: "/images/products/modiryar.webp",
     imageFallback:
       "linear-gradient(135deg, #F8FAFC 0%, #E2E8F0 45%, #FDBA74 100%)",
     supportCount: 1200,
@@ -145,7 +146,7 @@ const products: Product[] = [
     type: "وب‌سایت",
     status: "آماده فروش",
     category: "مالی",
-    image: "/images/products/factorino.png",
+    image: "/images/products/factorino.webp",
     imageFallback:
       "linear-gradient(135deg, #EEF2FF 0%, #DBEAFE 50%, #F5D0FE 100%)",
     supportCount: 980,
@@ -164,7 +165,7 @@ const products: Product[] = [
     type: "اپلیکیشن",
     status: "فعال",
     category: "بهره‌وری",
-    image: "/images/products/taskbook.png",
+    image: "/images/products/taskbook.webp",
     imageFallback:
       "linear-gradient(135deg, #111827 0%, #312E81 48%, #7C3AED 100%)",
     supportCount: 638,
@@ -183,7 +184,7 @@ const products: Product[] = [
     type: "محصول فیزیکی",
     status: "آماده فروش",
     category: "خانه",
-    image: "/images/products/luman-lamp.png",
+    image: "/images/products/luman-lamp.webp",
     imageFallback:
       "linear-gradient(135deg, #FEF3C7 0%, #FDE68A 45%, #F5F5F4 100%)",
     supportCount: 480,
@@ -202,7 +203,7 @@ const products: Product[] = [
     type: "محصول فیزیکی",
     status: "آماده فروش",
     category: "گجت",
-    image: "/images/products/smart-keyfinder.png",
+    image: "/images/products/smart-keyfinder.webp",
     imageFallback:
       "linear-gradient(135deg, #78350F 0%, #92400E 42%, #FDE68A 100%)",
     supportCount: 710,
@@ -222,7 +223,7 @@ const products: Product[] = [
     type: "وب‌سایت",
     status: "بتا",
     category: "آموزش",
-    image: "/images/products/amoozyar.png",
+    image: "/images/products/amoozyar.webp",
     imageFallback:
       "linear-gradient(135deg, #7C3AED 0%, #C084FC 50%, #F5F3FF 100%)",
     supportCount: 845,
@@ -271,10 +272,7 @@ function statusDot(status: ProductStatus) {
 
 export default function RavajProductsPage() {
   const [activeType, setActiveType] = useState<ProductType>("همه");
-  const [activeStatuses, setActiveStatuses] = useState<ProductStatus[]>([
-    "آماده استفاده",
-    "آماده فروش",
-  ]);
+  const [activeStatuses, setActiveStatuses] = useState<ProductStatus[]>([]);
   const [sort, setSort] = useState<SortKey>("hot");
   const [search, setSearch] = useState("");
   const [supportedIds, setSupportedIds] = useState<number[]>([1]);
@@ -546,6 +544,85 @@ export default function RavajProductsPage() {
         .ravaj-filter-button:hover::after {
           animation: ravajFilterSweep 0.78s ease-out 1;
         }
+        @keyframes ravajHeartBeat {
+          0%,
+          100% {
+            transform: scale(1);
+          }
+          16% {
+            transform: scale(1.14);
+          }
+          32% {
+            transform: scale(0.98);
+          }
+          48% {
+            transform: scale(1.1);
+          }
+          72% {
+            transform: scale(1);
+          }
+        }
+        .ravaj-support-heart {
+          transform-origin: center;
+          will-change: transform;
+        }
+        .ravaj-bookmark-button {
+          transform-origin: center;
+          will-change: transform;
+          transition-property: color, background-color, border-color, transform, box-shadow;
+          transition-duration: 220ms;
+          transition-timing-function: ease-out;
+        }
+        .ravaj-bookmark-button:hover {
+          transform: scale(1.08);
+          box-shadow: 0 14px 30px rgba(124, 58, 237, 0.16);
+        }
+        .ravaj-action-label {
+          transform-origin: center;
+          transition: transform 220ms ease-out, text-shadow 220ms ease-out;
+          will-change: transform;
+        }
+        .ravaj-action-button:hover .ravaj-action-label {
+          transform: scale(1.035);
+          text-shadow: 0 0 0 currentColor;
+        }
+        .ravaj-view-product-link {
+          position: relative;
+          isolation: isolate;
+          overflow: hidden;
+        }
+        .ravaj-view-product-link::before {
+          content: "";
+          position: absolute;
+          inset: 0;
+          z-index: 0;
+          border-radius: inherit;
+          background: #f5f3ff;
+          transform: scaleX(0);
+          transform-origin: right;
+          transition: transform 0.3s ease-out;
+        }
+        .ravaj-view-product-link:hover::before {
+          transform: scaleX(1);
+        }
+        .ravaj-view-product-link > span {
+          position: relative;
+          z-index: 1;
+        }
+        @media (prefers-reduced-motion: no-preference) {
+          .ravaj-support-button:hover .ravaj-support-heart,
+          .ravaj-support-button.is-supported .ravaj-support-heart {
+            animation: ravajHeartBeat 1.15s ease-in-out infinite;
+          }
+        }
+        button:not(:disabled),
+        a[href],
+        [role="button"] {
+          cursor: pointer;
+        }
+        button:disabled {
+          cursor: not-allowed;
+        }
         @media (prefers-reduced-motion: reduce) {
           .ravaj-hero-glow,
           .ravaj-dot-y,
@@ -554,8 +631,17 @@ export default function RavajProductsPage() {
           .ravaj-pill-shimmer::after,
           .ravaj-gold-twinkle,
           .ravaj-gold-drift,
-          .ravaj-filter-button:hover::after {
+          .ravaj-filter-button:hover::after,
+          .ravaj-support-button:hover .ravaj-support-heart,
+          .ravaj-support-button.is-supported .ravaj-support-heart {
             animation: none !important;
+          }
+          .ravaj-bookmark-button:hover,
+          .ravaj-action-button:hover .ravaj-action-label {
+            transform: none !important;
+          }
+          .ravaj-view-product-link::before {
+            transition: none !important;
           }
         }
       `}</style>
@@ -655,8 +741,8 @@ function HeroSection() {
 
       <div className="relative z-10 mx-auto max-w-6xl text-center">
         <div className="ravaj-pill-shimmer relative mx-auto inline-flex items-center gap-2 overflow-hidden rounded-full border border-violet-100 bg-white/68 px-4 py-2 text-xs font-black text-violet-700 sm:text-sm">
-          <Sparkles className="h-4 w-4" />
-          ویترین زنده رواج
+          <Blocks  className="h-4 w-4" />
+          ویترین محصولات رواج
         </div>
 
         <h1 className="mt-5 text-[2.25rem] font-black leading-[1.16] tracking-[-0.055em] text-[#191247] sm:text-5xl md:text-6xl lg:text-[5rem] lg:leading-[1.07] xl:text-[5.7rem]">
@@ -1321,10 +1407,12 @@ function HotProducts({ products }: { products: Product[] }) {
 
           <Link
             href="/products?sort=hot"
-            className="inline-flex shrink-0 items-center gap-1 text-xs font-black text-violet-700 transition hover:gap-1.5 hover:text-violet-800 sm:gap-1.5 sm:text-sm"
+            className="group/view-all inline-flex shrink-0 items-center gap-1 text-xs font-black text-violet-700 transition-all duration-300 ease-out hover:-translate-y-0.5 hover:gap-2 hover:text-violet-800 active:scale-[0.98] sm:gap-1.5 sm:text-sm"
           >
-            مشاهده همه
-            <ArrowLeft className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+            <span className="relative after:absolute after:inset-x-0 after:-bottom-0.5 after:h-0.5 after:origin-right after:scale-x-0 after:rounded-full after:bg-violet-600 after:transition-transform after:duration-300 group-hover/view-all:after:scale-x-100">
+              مشاهده همه
+            </span>
+            <ArrowLeft className="h-3.5 w-3.5 transition-transform duration-300 ease-out group-hover/view-all:-translate-x-1 sm:h-4 sm:w-4" />
           </Link>
         </div>
 
@@ -1361,8 +1449,8 @@ const HotProductShowcaseCard = memo(function HotProductShowcaseCard({
       badge:
         "bg-amber-400 text-white shadow-[0_8px_18px_rgba(251,191,36,0.35)]",
       support: "text-white/95",
-      title: "text-white",
-      subtitle: "text-white/78",
+      title: "text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.28)]",
+      subtitle: "text-white/95 drop-shadow-[0_2px_8px_rgba(0,0,0,0.32)]",
     },
     2: {
       shell: "border-slate-200",
@@ -1370,9 +1458,9 @@ const HotProductShowcaseCard = memo(function HotProductShowcaseCard({
         "bg-[linear-gradient(90deg,rgba(248,250,252,0.94)_0%,rgba(241,245,249,0.86)_48%,rgba(255,255,255,0.12)_100%)]",
       badge:
         "bg-slate-300 text-white shadow-[0_8px_18px_rgba(148,163,184,0.28)]",
-      support: "text-slate-700",
-      title: "text-slate-950",
-      subtitle: "text-slate-500",
+      support: "text-slate-800",
+      title: "text-slate-950 drop-shadow-[0_2px_8px_rgba(255,255,255,0.85)]",
+      subtitle: "text-slate-800 drop-shadow-[0_2px_8px_rgba(255,255,255,0.95)]",
     },
     3: {
       shell: "border-orange-100",
@@ -1380,9 +1468,9 @@ const HotProductShowcaseCard = memo(function HotProductShowcaseCard({
         "bg-[linear-gradient(90deg,rgba(255,248,242,0.95)_0%,rgba(249,239,231,0.88)_48%,rgba(255,255,255,0.14)_100%)]",
       badge:
         "bg-orange-400 text-white shadow-[0_8px_18px_rgba(251,146,60,0.30)]",
-      support: "text-slate-700",
-      title: "text-slate-950",
-      subtitle: "text-slate-500",
+      support: "text-slate-800",
+      title: "text-slate-950 drop-shadow-[0_2px_8px_rgba(255,255,255,0.85)]",
+      subtitle: "text-slate-800 drop-shadow-[0_2px_8px_rgba(255,255,255,0.95)]",
     },
     4: {
       shell: "border-violet-100",
@@ -1390,9 +1478,9 @@ const HotProductShowcaseCard = memo(function HotProductShowcaseCard({
         "bg-[linear-gradient(90deg,rgba(247,242,255,0.96)_0%,rgba(240,233,255,0.88)_48%,rgba(255,255,255,0.14)_100%)]",
       badge:
         "bg-violet-400 text-white shadow-[0_8px_18px_rgba(167,139,250,0.30)]",
-      support: "text-slate-700",
-      title: "text-slate-950",
-      subtitle: "text-slate-500",
+      support: "text-slate-800",
+      title: "text-slate-950 drop-shadow-[0_2px_8px_rgba(255,255,255,0.85)]",
+      subtitle: "text-slate-800 drop-shadow-[0_2px_8px_rgba(255,255,255,0.95)]",
     },
   };
 
@@ -1402,7 +1490,7 @@ const HotProductShowcaseCard = memo(function HotProductShowcaseCard({
     <Link
       href={`/products/${product.slug}`}
       className={[
-        "group relative overflow-hidden rounded-[1.45rem] border transition duration-300 hover:-translate-y-1 hover:shadow-[0_18px_42px_rgba(109,40,217,0.10)] sm:rounded-[1.75rem]",
+        "group relative transform-gpu overflow-hidden rounded-[1.45rem] border transition-all duration-300 ease-out hover:-translate-y-[3px] hover:shadow-[0_18px_42px_rgba(109,40,217,0.10)] sm:rounded-[1.75rem]",
         style.shell,
       ].join(" ")}
     >
@@ -1423,9 +1511,9 @@ const HotProductShowcaseCard = memo(function HotProductShowcaseCard({
       <div className={["absolute inset-0", style.overlay].join(" ")} />
       <div className="absolute inset-0 bg-[radial-gradient(circle_at_88%_18%,rgba(255,255,255,0.18)_0%,transparent_26%)]" />
 
-      <div className="relative flex min-h-[156px] flex-col justify-between p-4 sm:min-h-[174px] sm:p-5 lg:min-h-[188px]">
+      <div className="relative flex min-h-[156px] flex-col justify-between pb-4 pl-4 pr-2.5 pt-2.5 sm:min-h-[174px] sm:pb-5 sm:pl-5 sm:pr-3 sm:pt-3 lg:min-h-[188px]">
         <div className="flex items-start justify-between gap-3">
-          <div>
+          <div className="relative max-w-[13.8rem] rounded-2xl border border-white/25 bg-white/[0.08] px-3 py-2 shadow-[0_10px_26px_rgba(15,23,42,0.08)] ring-1 ring-white/10 backdrop-blur-sm backdrop-saturate-150 transition duration-300 group-hover:border-white/35 group-hover:bg-white/[0.14] group-hover:shadow-[0_12px_30px_rgba(15,23,42,0.11)]">
             <h3
               className={[
                 "text-2xl leading-none font-black tracking-[-0.03em] sm:text-[1.65rem] lg:text-[1.8rem]",
@@ -1436,7 +1524,7 @@ const HotProductShowcaseCard = memo(function HotProductShowcaseCard({
             </h3>
             <p
               className={[
-                "mt-2 max-w-[13rem] text-xs font-bold leading-6 sm:mt-3 sm:text-sm",
+                "mt-2 max-w-[13rem] text-xs font-extrabold leading-6 sm:mt-3 sm:text-sm",
                 style.subtitle,
               ].join(" ")}
             >
@@ -1484,7 +1572,7 @@ const ProductCard = memo(function ProductCard({
   const supportCount = product.supportCount + (isSupported ? 1 : 0);
 
   return (
-    <article className="group min-w-0 overflow-hidden rounded-[1.35rem] border border-violet-100 bg-white p-2.5 transition-colors duration-200 [content-visibility:auto] [contain-intrinsic-size:430px] [contain:layout_paint_style] hover:border-violet-200 sm:rounded-[1.7rem] sm:p-3">
+    <article className="group min-w-0 transform-gpu overflow-hidden rounded-[1.35rem] border border-violet-100 bg-white p-2.5 transition-all duration-300 ease-out [content-visibility:auto] [contain-intrinsic-size:430px] [contain:layout_paint_style] hover:-translate-y-[3px] hover:border-violet-200 hover:shadow-[0_18px_42px_rgba(109,40,217,0.10)] sm:rounded-[1.7rem] sm:p-3">
       <div
         className="relative h-36 overflow-hidden rounded-[1.15rem] sm:h-44 sm:rounded-[1.35rem]"
         style={{ background: product.imageFallback }}
@@ -1504,7 +1592,7 @@ const ProductCard = memo(function ProductCard({
           onClick={() => onSave(product.id)}
           aria-label={isSaved ? "حذف از ذخیره‌شده‌ها" : "ذخیره محصول"}
           className={[
-            "absolute right-2.5 top-2.5 flex h-9 w-9 items-center justify-center rounded-xl border bg-white/92 transition-colors duration-200 sm:right-3 sm:top-3 sm:h-10 sm:w-10",
+            "ravaj-bookmark-button absolute right-2.5 top-2.5 flex h-9 w-9 items-center justify-center rounded-xl border bg-white/92 sm:right-3 sm:top-3 sm:h-10 sm:w-10",
             isSaved
               ? "border-violet-300 text-violet-700"
               : "border-violet-100 text-slate-700 hover:text-violet-700",
@@ -1528,8 +1616,13 @@ const ProductCard = memo(function ProductCard({
                 {product.category}
               </span>
             </div>
-            <h3 className="line-clamp-1 text-base font-black tracking-[-0.02em] text-slate-900 sm:text-xl">
-              {product.name}
+            <h3 className="text-base font-black tracking-[-0.02em] text-slate-900 sm:text-xl">
+              <Link
+                href={`/products/${product.slug}`}
+                className="block truncate rounded-lg transition-colors duration-200 hover:text-violet-700 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-100"
+              >
+                {product.name}
+              </Link>
             </h3>
           </div>
 
@@ -1570,27 +1663,27 @@ const ProductCard = memo(function ProductCard({
             type="button"
             onClick={() => onSupport(product.id)}
             className={[
-              "flex h-11 min-w-0 items-center justify-center gap-1.5 rounded-2xl px-3 text-xs font-black leading-none transition-all duration-200 active:scale-[0.98] sm:h-11 sm:gap-2 sm:px-3 sm:text-sm",
+              "ravaj-support-button ravaj-action-button flex h-11 min-w-0 items-center justify-center gap-1.5 rounded-2xl px-3 text-xs font-black leading-none transition-all duration-200 active:scale-[0.98] sm:h-11 sm:gap-2 sm:px-3 sm:text-sm",
               isSupported
-                ? "bg-violet-100 text-violet-800 ring-1 ring-violet-200 hover:bg-violet-50"
+                ? "is-supported bg-violet-100 text-violet-800 ring-1 ring-violet-200 hover:bg-violet-50"
                 : "bg-violet-700 text-white hover:bg-violet-800",
             ].join(" ")}
           >
             <Heart
-              className="h-4 w-4 shrink-0 sm:h-[18px] sm:w-[18px]"
+              className="ravaj-support-heart h-4 w-4 shrink-0 sm:h-[18px] sm:w-[18px]"
               fill={isSupported ? "currentColor" : "none"}
             />
-            <span className="truncate">
+            <span className="ravaj-action-label inline-block truncate whitespace-nowrap">
               {isSupported ? "حمایت شد" : "حمایت"}
             </span>
           </button>
 
           <Link
             href={`/products/${product.slug}`}
-            className="flex h-11 min-w-0 items-center justify-center rounded-2xl border border-violet-300 bg-white px-3 text-xs font-black leading-none text-violet-700 transition-all duration-200 hover:bg-violet-50 active:scale-[0.98] sm:h-11 sm:px-3 sm:text-sm"
+            className="ravaj-view-product-link ravaj-action-button flex h-11 min-w-0 items-center justify-center rounded-2xl border border-violet-300 bg-white px-3 text-xs font-black leading-none text-violet-700 transition-transform duration-200 active:scale-[0.98] sm:h-11 sm:px-3 sm:text-sm"
           >
-            <span className="sm:hidden">مشاهده</span>
-            <span className="hidden sm:inline">مشاهده محصول</span>
+            <span className="ravaj-action-label inline-block whitespace-nowrap sm:hidden">مشاهده</span>
+            <span className="ravaj-action-label hidden whitespace-nowrap sm:inline-block">مشاهده محصول</span>
           </Link>
         </div>
       </div>

@@ -25,6 +25,7 @@ export default function Home() {
       <RavajPromoCardsSection />
       {/* <RavajEducationSection /> */}
       <RavajCommunitySection />
+      {/* <RavajFooter showCta={false} /> */}
       <RavajFooter />
     </>
   );

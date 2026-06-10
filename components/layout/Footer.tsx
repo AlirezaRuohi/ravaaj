@@ -9,8 +9,10 @@ import {
   Layers3,
   Mail,
   MessageCircle,
+  Plus,
   Rocket,
   Send,
+  ShoppingBag,
   Sparkles,
   UsersRound,
 } from "lucide-react";
@@ -18,6 +20,17 @@ import {
 // تصویر بک‌گراند CTA فوتر را در این مسیر قرار بده:
 // public/images/footer/ravaj-footer-cta-bg.png
 const FOOTER_CTA_BACKGROUND_IMAGE = "/images/footer/ravaj-footer-cta-bg.png";
+
+// تصویر CTA همراهی را در این مسیر قرار بده:
+// public/images/hamrahi/cta-section.webp
+const HAMRAHI_CTA_IMAGE = "/images/hamrahi/cta-section.webp";
+
+type RavajFooterProps = {
+  /** نمایش یا عدم نمایش CTA پیش‌فرض معرفی محصول */
+  showCta?: boolean;
+  /** نمایش CTA ثبت ایده در بخش همراهی‌ها */
+  showIdeaCta?: boolean;
+};
 
 type FooterLink = {
   label: string;
@@ -81,7 +94,14 @@ const socials = [
   { label: "تماس", href: "/contact", icon: Mail },
 ];
 
-export default function RavajFooter() {
+function cn(...classes: Array<string | false | null | undefined>) {
+  return classes.filter(Boolean).join(" ");
+}
+
+export default function RavajFooter({
+  showCta = true,
+  showIdeaCta = false,
+}: RavajFooterProps) {
   return (
     <footer
       dir="rtl"
@@ -91,7 +111,8 @@ export default function RavajFooter() {
       <div className="pointer-events-none absolute -right-32 top-10 h-72 w-72 rounded-full bg-violet-200/25 blur-3xl" />
 
       <div className="relative mx-auto w-full max-w-[1900px]">
-        <FooterCta />
+        {showCta ? <FooterCta /> : null}
+        {showIdeaCta ? <FooterIdeaCta hasTopGap={showCta} /> : null}
 
         <div className="mt-5 rounded-[30px] border border-violet-100 bg-white/90 p-4 shadow-[0_18px_60px_rgba(43,31,93,0.06)] sm:p-5 lg:p-6 xl:p-7">
           <div className="grid gap-8 xl:grid-cols-[0.9fr_1.1fr] xl:items-start">
@@ -126,7 +147,8 @@ function FooterCta() {
           </h2>
 
           <p className="mx-auto mt-3 max-w-[760px] text-[13px] font-semibold leading-7 text-white/85 lg:mx-0">
-            محصولت را معرفی کن، رأی بگیر و از جامعه رواج بازخورد واقعی دریافت کن.
+            محصولت را معرفی کن، رأی بگیر و از جامعه رواج بازخورد واقعی دریافت
+            کن.
           </p>
         </div>
 
@@ -152,11 +174,81 @@ function FooterCta() {
   );
 }
 
+const submitIdeaIconMotion =
+  "transition-transform duration-500 ease-out group-hover/button:rotate-180 group-hover/button:scale-110";
+const ideaCtaArrowMotion =
+  "transition-transform duration-300 group-hover/button:-translate-x-1";
+
+function FooterIdeaCta({ hasTopGap }: { hasTopGap: boolean }) {
+  return (
+    <section
+      className={cn(
+        "relative overflow-hidden rounded-[30px] bg-[linear-gradient(135deg,#7C3AED_0%,#8B5CF6_52%,#5522B6_100%)] px-5 py-5 text-white shadow-[0_24px_70px_rgba(109,40,217,0.24)] sm:px-6 lg:px-8",
+        hasTopGap && "mt-5",
+      )}
+    >
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_72%_18%,rgba(255,255,255,.16),transparent_24%),radial-gradient(circle_at_28%_70%,rgba(255,255,255,.12),transparent_30%)]" />
+
+      <div className="relative grid items-center gap-4 md:grid-cols-[220px_minmax(0,1fr)] md:[direction:ltr] lg:grid-cols-[260px_minmax(0,1fr)]">
+        <div
+          dir="rtl"
+          className="relative order-2 mx-auto h-[112px] w-full max-w-[210px] md:order-1 md:mx-0 md:h-[138px] md:max-w-none lg:h-[150px]"
+          aria-hidden="true"
+        >
+          <img
+            src={HAMRAHI_CTA_IMAGE}
+            alt=""
+            className="relative z-10 h-full w-full object-contain object-center drop-shadow-[0_22px_34px_rgba(45,16,105,.2)] md:object-left"
+            onError={(event) => {
+              event.currentTarget.style.display = "none";
+            }}
+          />
+        </div>
+
+        <div
+          dir="rtl"
+          className="order-1 w-full text-center md:order-2 md:text-right"
+        >
+          <h2 className="mx-auto max-w-none text-[clamp(1.45rem,3vw,2.2rem)] font-black leading-[1.18] tracking-[-0.045em] text-white md:mx-0 lg:whitespace-nowrap">
+            ایده‌ای داری که می‌تواند محصول شود؟
+          </h2>
+          <p className="mx-auto mt-2 max-w-none text-[13px] font-extrabold leading-6 text-white/82 sm:text-sm md:mx-0 lg:whitespace-nowrap">
+            نمونه، توضیح، تصویر محصول و هدیه‌های همراهی را ثبت کن تا اولین
+            همراه‌ها به ساخت محصولت کمک کنند.
+          </p>
+
+          <div className="mx-auto mt-4 grid max-w-[460px] gap-3 sm:grid-cols-2 md:mx-0 md:mt-5">
+            <a
+              href="/hamrahi#submit"
+              className="group/button inline-flex h-[44px] cursor-pointer items-center justify-center gap-2 rounded-[1.15rem] bg-white px-6 text-sm font-black text-violet-700 no-underline shadow-[0_16px_36px_rgba(0,0,0,.14)] transition-all duration-300 ease-out hover:-translate-y-0.5 hover:bg-violet-50 hover:shadow-[0_22px_48px_rgba(0,0,0,.2)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/30 sm:h-[46px]"
+            >
+              <span>ثبت ایده</span>
+              <Plus className={cn("h-4 w-4", submitIdeaIconMotion)} />
+            </a>
+
+            <a
+              href="/hamrahi#guide"
+              className="group/button inline-flex h-[44px] cursor-pointer items-center justify-center gap-2 rounded-[1.15rem] border border-white/25 bg-white/10 px-6 text-sm font-black text-white no-underline backdrop-blur-xl transition-all duration-300 ease-out hover:-translate-y-0.5 hover:border-white/45 hover:bg-white/20 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/30 sm:h-[46px]"
+            >
+              <span>راهنمای سازنده‌ها</span>
+              <ArrowLeft className={cn("h-4 w-4", ideaCtaArrowMotion)} />
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function BrandBlock() {
   return (
     <div className="min-w-0 md:grid md:grid-cols-[minmax(0,1fr)_minmax(320px,0.82fr)] md:items-start md:gap-6 xl:block">
       <div className="min-w-0">
-        <a href="/" className="group inline-flex max-w-full items-center gap-3 no-underline" aria-label="رواج - صفحه اصلی">
+        <a
+          href="/"
+          className="group inline-flex max-w-full items-center gap-3 no-underline"
+          aria-label="رواج - صفحه اصلی"
+        >
           <img
             src="/icons/ravaj2.svg"
             alt="لوگوی رواج"
@@ -177,7 +269,8 @@ function BrandBlock() {
 
         <p className="mt-5 max-w-[720px] text-right text-[13.5px] font-semibold leading-8 text-slate-600 sm:text-[14px] md:max-w-none xl:max-w-[500px] xl:leading-8">
           در رواج، محصول‌های تازه را زودتر کشف کن و تجربه کاربران واقعی را ببین.
-          اگر سازنده‌ای، محصولت را جلوی مخاطبانی قرار بده که واقعاً دنبال امتحان کردن چیزهای جدیدند.
+          اگر سازنده‌ای، محصولت را جلوی مخاطبانی قرار بده که واقعاً دنبال امتحان
+          کردن چیزهای جدیدند.
         </p>
       </div>
 
@@ -211,7 +304,11 @@ function LinksBlock() {
     <div>
       <div className="grid grid-cols-2 gap-x-6 gap-y-7 md:grid-cols-4 lg:gap-x-10 xl:gap-x-12">
         {footerColumns.map((column) => (
-          <nav key={column.title} aria-label={column.title} className="min-w-0 text-right">
+          <nav
+            key={column.title}
+            aria-label={column.title}
+            className="min-w-0 text-right"
+          >
             <h3 className="mb-4 text-[15px] font-black text-slate-950">
               {column.title}
             </h3>
