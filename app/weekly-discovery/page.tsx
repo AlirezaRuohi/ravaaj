@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import {
   Box,
@@ -45,6 +45,7 @@ type WeeklyItem = {
   buyIntent: number;
   growth: number;
   emoji: string;
+  image: string;
   imageTone: string;
 };
 
@@ -61,6 +62,7 @@ const weeklyItems: WeeklyItem[] = [
     buyIntent: 2350,
     growth: 38,
     emoji: "🪴",
+    image: "/images/needs/cards/smart-indoor-plant-monitor.webp",
     imageTone: "from-violet-100 via-fuchsia-50 to-emerald-50",
   },
   {
@@ -75,6 +77,7 @@ const weeklyItems: WeeklyItem[] = [
     buyIntent: 1890,
     growth: 24,
     emoji: "🎧",
+    image: "/images/products/smart-keyfinder.webp",
     imageTone: "from-violet-100 via-purple-50 to-indigo-50",
   },
   {
@@ -89,6 +92,7 @@ const weeklyItems: WeeklyItem[] = [
     buyIntent: 0,
     growth: 19,
     emoji: "🌳",
+    image: "/images/hamrahi/cards/smart-plant-box.webp",
     imageTone: "from-emerald-100 via-lime-50 to-amber-50",
   },
   {
@@ -103,6 +107,7 @@ const weeklyItems: WeeklyItem[] = [
     buyIntent: 980,
     growth: 11,
     emoji: "☕",
+    image: "/images/products/rezervyar.webp",
     imageTone: "from-slate-100 via-violet-50 to-stone-50",
   },
   {
@@ -117,6 +122,7 @@ const weeklyItems: WeeklyItem[] = [
     buyIntent: 740,
     growth: 15,
     emoji: "📍",
+    image: "/images/needs/cards/smart-lost-item-tracker.webp",
     imageTone: "from-pink-100 via-fuchsia-50 to-violet-50",
   },
   {
@@ -131,6 +137,7 @@ const weeklyItems: WeeklyItem[] = [
     buyIntent: 0,
     growth: 17,
     emoji: "🏖️",
+    image: "/images/hamrahi/cards/city-services-search.webp",
     imageTone: "from-sky-100 via-cyan-50 to-amber-50",
   },
   {
@@ -145,6 +152,7 @@ const weeklyItems: WeeklyItem[] = [
     buyIntent: 610,
     growth: 13,
     emoji: "💡",
+    image: "/images/products/luman-lamp.webp",
     imageTone: "from-violet-100 via-blue-50 to-indigo-50",
   },
   {
@@ -159,6 +167,7 @@ const weeklyItems: WeeklyItem[] = [
     buyIntent: 530,
     growth: 21,
     emoji: "📝",
+    image: "/images/products/taskbook.webp",
     imageTone: "from-emerald-100 via-white to-violet-100",
   },
   {
@@ -173,6 +182,7 @@ const weeklyItems: WeeklyItem[] = [
     buyIntent: 0,
     growth: 12,
     emoji: "💝",
+    image: "/images/hamrahi/cards/kids-education-kit.webp",
     imageTone: "from-rose-100 via-orange-50 to-amber-50",
   },
   {
@@ -187,6 +197,7 @@ const weeklyItems: WeeklyItem[] = [
     buyIntent: 440,
     growth: 9,
     emoji: "🧴",
+    image: "/images/products/modiryar.webp",
     imageTone: "from-blue-100 via-cyan-50 to-violet-50",
   },
 ];
@@ -227,6 +238,108 @@ const typeMeta: Record<
   },
 };
 
+const weeklyDiscoveryUrl = "https://rawag.ir/weekly-discovery";
+const weeklyDiscoveryTitle = "جعبه کشف هفتگی رواج";
+const weeklyDiscoveryDescription =
+  "کشف‌های این هفته رواج؛ منتخب محصول‌ها، نیازها، ایده‌ها و کمپین‌هایی که این هفته بیشتر دیده شده‌اند و بیشترین واکنش کاربران را گرفته‌اند.";
+
+function getWeeklyItemTypeLabel(type: ItemType) {
+  if (type === "product") return "محصول";
+  if (type === "idea") return "ایده";
+  return "کمپین";
+}
+
+const weeklyDiscoveryJsonLd = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "@id": `${weeklyDiscoveryUrl}#webpage`,
+      url: weeklyDiscoveryUrl,
+      name: weeklyDiscoveryTitle,
+      description: weeklyDiscoveryDescription,
+      inLanguage: "fa-IR",
+      isPartOf: {
+        "@type": "WebSite",
+        "@id": "https://rawag.ir/#website",
+        name: "رواج",
+        url: "https://rawag.ir/",
+      },
+      mainEntity: {
+        "@id": `${weeklyDiscoveryUrl}#weekly-ranking`,
+      },
+    },
+    {
+      "@type": "BreadcrumbList",
+      "@id": `${weeklyDiscoveryUrl}#breadcrumb`,
+      itemListElement: [
+        {
+          "@type": "ListItem",
+          position: 1,
+          name: "رواج",
+          item: "https://rawag.ir/",
+        },
+        {
+          "@type": "ListItem",
+          position: 2,
+          name: weeklyDiscoveryTitle,
+          item: weeklyDiscoveryUrl,
+        },
+      ],
+    },
+    {
+      "@type": "CollectionPage",
+      "@id": `${weeklyDiscoveryUrl}#weekly-ranking`,
+      name: "کشف‌های این هفته رواج",
+      description: weeklyDiscoveryDescription,
+      inLanguage: "fa-IR",
+      hasPart: {
+        "@type": "ItemList",
+        name: "جدول رقابت هفتگی رواج",
+        numberOfItems: weeklyItems.length,
+        itemListOrder: "https://schema.org/ItemListOrderDescending",
+        itemListElement: [...weeklyItems]
+          .sort((a, b) => b.likes - a.likes)
+          .map((item, index) => ({
+            "@type": "ListItem",
+            position: index + 1,
+            item: {
+              "@type": "CreativeWork",
+              name: item.title,
+              description: item.description,
+              image: `https://rawag.ir${item.image}`,
+              genre: getWeeklyItemTypeLabel(item.type),
+              creator: {
+                "@type": item.type === "idea" ? "Person" : "Organization",
+                name: item.creator,
+              },
+              interactionStatistic: [
+                {
+                  "@type": "InteractionCounter",
+                  interactionType: { "@type": "LikeAction" },
+                  userInteractionCount: item.likes,
+                },
+                {
+                  "@type": "InteractionCounter",
+                  interactionType: { "@type": "ViewAction" },
+                  userInteractionCount: item.views,
+                },
+                {
+                  "@type": "InteractionCounter",
+                  interactionType: { "@type": "CommentAction" },
+                  userInteractionCount: item.comments,
+                },
+              ],
+            },
+          })),
+      },
+    },
+  ],
+};
+
+function toJsonLd(value: unknown) {
+  return JSON.stringify(value).replace(/</g, "\\u003c");
+}
 
 function cn(...classes: Array<string | false | null | undefined>) {
   return classes.filter(Boolean).join(" ");
@@ -239,6 +352,12 @@ function fa(value: number) {
 function compact(value: number) {
   if (value >= 1000) return `${(value / 1000).toFixed(1)}K`;
   return String(value);
+}
+
+function getWeeklyItemHref(item: WeeklyItem) {
+  if (item.type === "product") return "/products";
+  if (item.type === "idea") return "/needs";
+  return "/hamrahi";
 }
 
 type WeeklyCardExportPayload = {
@@ -319,7 +438,7 @@ export default function WeeklyDiscoveryPage() {
 
   if (isExportMode) {
     return (
-      <main dir="rtl" className="min-h-screen bg-transparent p-0">
+      <main dir="rtl" aria-label="خروجی کارت اشتراک جعبه کشف هفتگی" className="min-h-screen bg-transparent p-0">
         <div id="weekly-card-export-target" className="block w-[820px] min-w-[820px] max-w-none bg-transparent p-0">
           <SharePreview
             topThree={allRanked.slice(0, 3)}
@@ -337,6 +456,10 @@ export default function WeeklyDiscoveryPage() {
 
   return (
     <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: toJsonLd(weeklyDiscoveryJsonLd) }}
+      />
       <style jsx global>{`
         .ravaj-week-pill {
           animation: ravaj-week-pill-breathe 3.2s ease-in-out infinite;
@@ -401,6 +524,25 @@ export default function WeeklyDiscoveryPage() {
           }
         }
 
+        .weekly-line-clamp-1 {
+          display: -webkit-box;
+          -webkit-line-clamp: 1;
+          -webkit-box-orient: vertical;
+          overflow: hidden;
+        }
+        .weekly-line-clamp-2 {
+          display: -webkit-box;
+          -webkit-line-clamp: 2;
+          -webkit-box-orient: vertical;
+          overflow: hidden;
+        }
+        .weekly-line-clamp-3 {
+          display: -webkit-box;
+          -webkit-line-clamp: 3;
+          -webkit-box-orient: vertical;
+          overflow: hidden;
+        }
+
         @media (prefers-reduced-motion: reduce) {
           .ravaj-week-pill,
           .ravaj-week-pill::before,
@@ -409,7 +551,7 @@ export default function WeeklyDiscoveryPage() {
           }
         }
       `}</style>
-    <main dir="rtl" className="min-h-screen bg-[#f7f3fc] px-3 pb-14 pt-20 text-slate-950 md:px-6 md:pb-16 md:pt-20 lg:pt-24 xl:pt-10">
+    <main id="weekly-discovery-page" dir="rtl" aria-labelledby="weekly-discovery-title" aria-describedby="weekly-discovery-description" itemScope itemType="https://schema.org/CollectionPage" className="min-h-screen bg-[#f7f3fc] px-3 pb-14 pt-20 text-slate-950 md:px-6 md:pb-16 md:pt-20 lg:pt-24 xl:pt-10">
       <div className="mx-auto max-w-[1500px]">
         <HeroSection
           totalLikes={totalLikes}
@@ -418,19 +560,19 @@ export default function WeeklyDiscoveryPage() {
           campaignCount={campaignCount}
         />
 
-        <section className="mt-6 rounded-[30px] border border-[#e8e2ef] bg-white p-5 shadow-[0_16px_46px_rgba(90,64,130,0.05)] md:p-6">
+        <section id="weekly-ranking" aria-labelledby="weekly-ranking-title" itemScope itemType="https://schema.org/ItemList" className="mt-6 rounded-[30px] border border-[#e8e2ef] bg-white p-5 shadow-[0_16px_46px_rgba(90,64,130,0.05)] md:p-6">
           <div className="mb-10 flex flex-col gap-4 sm:mb-8 lg:mb-6 lg:flex-row lg:items-start lg:justify-between">
             <div className="text-right">
-              <div className="inline-flex items-center gap-4 text-[30px] font-black tracking-[-0.045em] text-slate-950 md:text-[38px]">
+              <h2 id="weekly-ranking-title" itemProp="name" className="inline-flex items-center gap-4 text-[30px] font-black tracking-[-0.045em] text-slate-950 md:text-[38px]">
                 <Trophy className="h-7 w-7 text-violet-600 md:h-8 md:w-8" strokeWidth={2.3} />
                 جدول رقابت هفتگی
-              </div>
-              <p className="mt-2 text-sm font-bold text-slate-500 md:text-[15px]">
+              </h2>
+              <p itemProp="description" className="mt-2 text-sm font-bold text-slate-500 md:text-[15px]">
                 همه در یک میدان؛ فقط محبوب‌ترین‌ها برنده می‌شوند.
               </p>
             </div>
 
-            <div className="grid grid-cols-2 gap-3 sm:flex sm:flex-wrap">
+            <div role="group" aria-label="فیلتر جدول رقابت هفتگی" className="grid grid-cols-2 gap-3 sm:flex sm:flex-wrap">
               {filters.map((filter) => {
                 const Icon = filter.icon;
                 const isActive = activeFilter === filter.key;
@@ -439,6 +581,7 @@ export default function WeeklyDiscoveryPage() {
                   <button
                     key={filter.key}
                     onClick={() => setActiveFilter(filter.key)}
+                    aria-pressed={isActive}
                     className={cn(
                       "group relative inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-2xl border px-3 py-2 text-sm font-black transition-all duration-300 hover:-translate-y-0.5 sm:h-auto sm:w-auto sm:min-w-[94px] sm:rounded-[18px] sm:px-5 sm:py-3",
                       isActive
@@ -464,7 +607,7 @@ export default function WeeklyDiscoveryPage() {
                 />
               )}
 
-              <div className="grid items-start gap-5 md:grid-cols-2">
+              <div className="grid items-stretch gap-4 md:grid-cols-2">
                 {topThree.slice(1, 3).map((item) => (
                   <TopRankCard
                     key={item.id}
@@ -475,7 +618,7 @@ export default function WeeklyDiscoveryPage() {
               </div>
             </div>
 
-            <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="mt-5 grid items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {restItems.map((item) => (
                 <SmallRankCard key={item.id} item={item} rank={getGlobalRank(item)} />
               ))}
@@ -483,7 +626,7 @@ export default function WeeklyDiscoveryPage() {
           </div>
 
           <div className="hidden xl:block">
-            <div dir="rtl" className="grid items-start gap-5 xl:grid-cols-3">
+            <div dir="rtl" className="grid items-stretch gap-5 xl:grid-cols-[1.08fr_.96fr_.96fr]">
               {topThree.map((item, index) => (
                 <TopRankCard
                   key={item.id}
@@ -494,7 +637,7 @@ export default function WeeklyDiscoveryPage() {
               ))}
             </div>
 
-            <div className="mt-5 grid gap-3 xl:grid-cols-5 2xl:grid-cols-7">
+            <div className="mt-5 grid items-stretch gap-4 xl:grid-cols-5 2xl:grid-cols-5">
               {restItems.map((item) => (
                 <SmallRankCard key={item.id} item={item} rank={getGlobalRank(item)} />
               ))}
@@ -530,6 +673,7 @@ function HeroSection({
   return (
     <section
       dir="rtl"
+      aria-labelledby="weekly-discovery-title"
       className="grid items-center gap-5 px-1 py-2 md:grid-cols-[minmax(0,0.98fr)_minmax(280px,0.78fr)] md:gap-3 md:px-2 lg:grid-cols-[minmax(0,0.98fr)_minmax(340px,0.82fr)] lg:gap-4 xl:min-h-[520px] xl:grid-cols-[minmax(0,0.92fr)_minmax(620px,1.08fr)] xl:gap-8"
     >
       <div dir="rtl" className="order-1 flex min-w-0 flex-col items-center justify-center text-center md:items-start md:text-right md:pl-1 xl:pl-4">
@@ -543,11 +687,11 @@ function HeroSection({
           </span>
         </div>
 
-        <h1 className="max-w-[720px] text-[38px] font-black leading-[1.12] tracking-[-0.05em] text-slate-950 sm:text-[46px] md:text-[44px] lg:text-[50px] xl:text-[74px]">
+        <h1 id="weekly-discovery-title" itemProp="headline" className="max-w-[720px] text-[38px] font-black leading-[1.12] tracking-[-0.05em] text-slate-950 sm:text-[46px] md:text-[44px] lg:text-[50px] xl:text-[74px]">
           جعبه کشف <span className="text-[#7c3aed]">هفتگی</span>
         </h1>
 
-        <p className="mt-3 max-w-[700px] text-base font-semibold leading-8 text-slate-600 sm:text-lg md:max-w-[520px] md:text-[16px] md:leading-8 lg:max-w-[560px] lg:text-[17px] lg:leading-8 xl:mt-4 xl:max-w-[760px] xl:text-[21px] xl:leading-9">
+        <p id="weekly-discovery-description" itemProp="description" className="mt-3 max-w-[700px] text-base font-semibold leading-8 text-slate-600 sm:text-lg md:max-w-[520px] md:text-[16px] md:leading-8 lg:max-w-[560px] lg:text-[17px] lg:leading-8 xl:mt-4 xl:max-w-[760px] xl:text-[21px] xl:leading-9">
           محصول‌ها، ایده‌ها و کمپین‌هایی که این هفته بیشترین لایک را گرفته‌اند،
           اینجا <span className="font-black text-[#7c3aed]">روبه‌روی هم</span> رقابت می‌کنند.
         </p>
@@ -574,7 +718,9 @@ function HeroSection({
       <div className="order-2 flex min-h-[280px] items-center justify-center sm:min-h-[350px] md:min-h-[330px] lg:min-h-[390px] xl:min-h-[520px]">
         <img
           src="/images/weekly-box.png"
-          alt="جعبه کشف هفتگی رواج"
+          alt="جعبه کشف هفتگی رواج؛ منتخب کشف‌های محبوب هفته"
+          loading="eager"
+          fetchPriority="high"
           className="h-auto w-[min(96vw,540px)] max-w-[129%] object-contain sm:w-[640px] md:w-[430px] lg:w-[560px] xl:w-[900px] xl:max-w-none 2xl:w-[940px]"
         />
       </div>
@@ -668,76 +814,169 @@ function HeroStatItem({
   );
 }
 
-function TopRankCard({ item, rank, featured, isCompact }: { item: WeeklyItem; rank: number; featured?: boolean; isCompact?: boolean }) {
+
+function WeeklyItemImage({
+  item,
+  className,
+  imageClassName,
+  loading = "lazy",
+  children,
+}: {
+  item: WeeklyItem;
+  className?: string;
+  imageClassName?: string;
+  loading?: "lazy" | "eager";
+  children?: ReactNode;
+}) {
+  return (
+    <div
+      role="img"
+      aria-label={item.title}
+      className={cn(
+        "relative isolate flex items-center justify-center overflow-hidden bg-gradient-to-br",
+        item.imageTone,
+        className
+      )}
+    >
+      <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_16%,rgba(255,255,255,0.92),rgba(255,255,255,0.32)_42%,rgba(124,58,237,0.08)_100%)]" />
+      <img
+        src={item.image}
+        alt={item.title}
+        loading={loading}
+        className={cn(
+          "relative z-10 h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.045]",
+          imageClassName
+        )}
+      />
+      <div className="pointer-events-none absolute inset-x-5 bottom-0 h-px bg-gradient-to-l from-transparent via-white/90 to-transparent" />
+      {children}
+    </div>
+  );
+}
+
+function rankBadgeClass(rank: number) {
+  if (rank === 1) return "from-amber-300 via-yellow-400 to-orange-500 text-white shadow-[0_12px_30px_rgba(245,158,11,0.26)]";
+  if (rank === 2) return "from-slate-100 via-slate-200 to-slate-300 text-slate-700 shadow-[0_12px_26px_rgba(100,116,139,0.16)]";
+  if (rank === 3) return "from-orange-300 via-orange-400 to-rose-400 text-white shadow-[0_12px_28px_rgba(249,115,22,0.22)]";
+  return "from-slate-50 via-white to-slate-100 text-slate-500 shadow-[0_10px_22px_rgba(100,116,139,0.10)]";
+}
+
+function WeeklyRankBadge({ rank, compact = false }: { rank: number; compact?: boolean }) {
+  return (
+    <span
+      aria-label={`رتبه ${fa(rank)}`}
+      className={cn(
+        "inline-flex shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br font-black ring-1 ring-white/80",
+        compact ? "h-10 min-w-10 px-3 text-base" : "h-12 min-w-12 px-3.5 text-[20px]",
+        rankBadgeClass(rank)
+      )}
+    >
+      {fa(rank)}
+    </span>
+  );
+}
+
+function TypePill({ item, compact = false }: { item: WeeklyItem; compact?: boolean }) {
   const meta = typeMeta[item.type];
   const TypeIcon = meta.icon;
 
   return (
-    <article
-      dir="rtl"
+    <span
       className={cn(
-        isCompact
-          ? "relative h-[300px] overflow-visible rounded-[26px] border bg-white px-4 pb-4 pt-5 transition hover:-translate-y-1"
-          : "relative h-[385px] overflow-visible rounded-[26px] border bg-white px-4 pb-5 pt-5 transition hover:-translate-y-1 sm:h-[370px] md:h-[350px] xl:h-[350px] xl:px-5",
-        featured
-          ? "border-amber-300 shadow-[0_16px_44px_rgba(245,158,11,0.12)]"
-          : "border-slate-200 shadow-[0_10px_30px_rgba(100,70,160,0.05)]"
+        "inline-flex shrink-0 items-center justify-center gap-1.5 rounded-2xl border font-black",
+        compact ? "px-2.5 py-1.5 text-[11px]" : "px-3.5 py-2 text-xs",
+        meta.pill
       )}
     >
-      <div
-        className={cn(
-          "absolute z-20 flex h-12 w-12 items-center justify-center rounded-full text-[22px] font-black shadow-[0_10px_22px_rgba(15,23,42,0.16)]",
-          featured ? "-top-5 left-1/2 -translate-x-1/2" : "left-5 top-5",
-          rank === 1 && "bg-gradient-to-br from-amber-200 to-amber-500 text-white",
-          rank === 2 && "bg-gradient-to-br from-slate-100 to-slate-300 text-slate-700",
-          rank === 3 && "bg-gradient-to-br from-orange-200 to-orange-500 text-white",
-          rank > 3 && "bg-gradient-to-br from-slate-100 to-slate-300 text-slate-700"
-        )}
+      <TypeIcon className={cn(compact ? "h-3 w-3" : "h-3.5 w-3.5")} />
+      {meta.label}
+    </span>
+  );
+}
+
+function WeeklyTitleLink({ item, id, compact = false }: { item: WeeklyItem; id: string; compact?: boolean }) {
+  return (
+    <h3
+      id={id}
+      className={cn(
+        "font-black tracking-[-0.035em] text-slate-950",
+        compact ? "text-[16px] leading-7" : "text-[24px] leading-9 md:text-[26px]"
+      )}
+    >
+      <a
+        href={getWeeklyItemHref(item)}
+        itemProp="url"
+        className="weekly-line-clamp-2 rounded-xl transition-colors duration-300 hover:text-violet-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300 focus-visible:ring-offset-4"
       >
-        {fa(rank)}
+        <span itemProp="name">{item.title}</span>
+      </a>
+    </h3>
+  );
+}
+
+function CardStat({ icon: Icon, value, label }: { icon: LucideIcon; value: string; label: string }) {
+  return (
+    <span className="flex min-w-0 flex-col items-center justify-center gap-1 rounded-2xl bg-white/80 px-2.5 py-2 text-center ring-1 ring-slate-100">
+      <span className="inline-flex items-center gap-1 text-[12px] font-black text-slate-600">
+        <Icon className="h-3.5 w-3.5" />
+        {value}
+      </span>
+      <span className="text-[10px] font-bold text-slate-400">{label}</span>
+    </span>
+  );
+}
+
+function TopRankCard({ item, rank, featured, isCompact }: { item: WeeklyItem; rank: number; featured?: boolean; isCompact?: boolean }) {
+  return (
+    <article
+      dir="rtl"
+      aria-labelledby={`weekly-item-${item.id}-title`}
+      itemScope
+      itemType="https://schema.org/CreativeWork"
+      className={cn(
+        "group relative flex h-full min-h-[410px] flex-col overflow-hidden rounded-[28px] border bg-white p-4 transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_22px_52px_rgba(88,28,135,0.11)] sm:p-5",
+        isCompact && "min-h-[360px]",
+        featured
+          ? "border-amber-300 shadow-[0_18px_48px_rgba(245,158,11,0.13)]"
+          : "border-slate-200 shadow-[0_12px_34px_rgba(100,70,160,0.06)]"
+      )}
+    >
+      <div className="flex items-center justify-between gap-3">
+        <WeeklyRankBadge rank={rank} />
+        <TypePill item={item} />
       </div>
 
-      <div className="absolute right-5 top-5">
-        <span className={cn("inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-black", meta.pill)}>
-          <TypeIcon className="h-3.5 w-3.5" />
-          {meta.label}
-        </span>
-      </div>
+      <WeeklyItemImage
+        item={item}
+        loading={featured ? "eager" : "lazy"}
+        className="mt-4 aspect-[16/9] w-full rounded-[26px] border border-white/90 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.75),0_14px_30px_rgba(91,33,182,0.10)]"
+      />
+      <meta itemProp="image" content={item.image} />
 
-      <div
-        className={cn(
-          "mx-auto flex items-center justify-center rounded-[28px] bg-gradient-to-br",
-          isCompact
-            ? "mt-8 h-[110px] w-[110px] text-[52px]"
-            : featured
-              ? "mt-8 h-[130px] w-[130px] text-[62px]"
-              : "mt-9 h-[124px] w-[124px] text-[58px]",
-          item.imageTone
-        )}
-      >
-        {item.emoji}
-      </div>
+      <div className="flex flex-1 flex-col pt-4 text-right">
+        <WeeklyTitleLink item={item} id={`weekly-item-${item.id}-title`} />
+        <p itemProp="creator" className="mt-1.5 text-sm font-bold text-slate-400">{item.creator}</p>
+        <p itemProp="description" className="weekly-line-clamp-2 mt-2 min-h-[52px] text-sm font-semibold leading-7 text-slate-500">
+          {item.description}
+        </p>
 
-      <div className="mt-4 text-center">
-        <h3 className="text-[24px] font-black leading-9 tracking-[-0.04em] text-slate-950 md:text-[26px]">
-          {item.title}
-        </h3>
-        <p className="mt-1 text-sm font-bold text-slate-400">{item.creator}</p>
-      </div>
+        <div className="mt-auto pt-4">
+          <div className="mb-3 flex items-center justify-between gap-3 rounded-3xl bg-slate-50 px-4 py-3 ring-1 ring-slate-100">
+            <span className="inline-flex items-center gap-2 text-[20px] font-black text-rose-500">
+              <Heart className="h-5 w-5 fill-current" />
+              {fa(item.likes)}
+            </span>
+            <span className="rounded-full bg-emerald-50 px-3 py-1.5 text-sm font-black text-emerald-600 ring-1 ring-emerald-100">
+              +{fa(item.growth)}٪ رشد
+            </span>
+          </div>
 
-      <div className="mt-4 flex items-center justify-center gap-2 text-[19px] font-black text-rose-500">
-        <Heart className="h-5 w-5 fill-current" />
-        {fa(item.likes)}
-      </div>
-
-      <div className="absolute inset-x-5 bottom-5 grid grid-cols-[1fr_auto_1fr_auto_1fr_auto_1fr] items-center text-center md:bottom-4">
-        <InlineMetric icon={MessageCircle} value={fa(item.comments)} />
-        <Separator />
-        <InlineMetric icon={Eye} value={compact(item.views)} />
-        <Separator />
-        <InlineMetric icon={ShoppingCart} value={item.buyIntent ? fa(item.buyIntent) : "—"} />
-        <Separator />
-        <div className="text-sm font-black text-emerald-600">+{fa(item.growth)}٪</div>
+          <div className="grid grid-cols-3 gap-2 rounded-[22px] bg-slate-50/80 p-2 ring-1 ring-slate-100">
+            <CardStat icon={Eye} value={compact(item.views)} label="بازدید" />
+            <CardStat icon={ShoppingCart} value={item.buyIntent ? fa(item.buyIntent) : "—"} label="قصد خرید" />
+            <CardStat icon={MessageCircle} value={fa(item.comments)} label="نظر" />
+          </div>
+        </div>
       </div>
     </article>
   );
@@ -757,43 +996,59 @@ function Separator() {
 }
 
 function SmallRankCard({ item, rank, className }: { item: WeeklyItem; rank: number; className?: string }) {
-  const meta = typeMeta[item.type];
-  const TypeIcon = meta.icon;
-
   return (
-    <article className={cn("rounded-[24px] border border-slate-200 bg-white p-3.5 shadow-[0_10px_24px_rgba(100,70,160,0.05)] transition hover:-translate-y-1 hover:shadow-[0_14px_30px_rgba(100,70,160,0.08)]", className)}>
-      <div className="mb-3 flex items-center justify-between gap-2">
-        <span className="text-base font-black text-slate-500">{fa(rank)}</span>
-        <span className={cn("inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-black", meta.pill)}>
-          <TypeIcon className="h-3 w-3" />
-          {meta.label}
-        </span>
+    <article
+      dir="rtl"
+      aria-labelledby={`weekly-small-item-${item.id}-title`}
+      itemScope
+      itemType="https://schema.org/CreativeWork"
+      className={cn(
+        "group relative flex h-full min-h-[335px] flex-col overflow-hidden rounded-[24px] border border-slate-200 bg-white p-3.5 shadow-[0_10px_28px_rgba(100,70,160,0.055)] transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_18px_38px_rgba(100,70,160,0.10)]",
+        className
+      )}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <WeeklyRankBadge rank={rank} compact />
+        <TypePill item={item} compact />
       </div>
 
-      <div className={cn("flex h-[96px] items-center justify-center rounded-[22px] bg-gradient-to-br text-[54px]", item.imageTone)}>
-        {item.emoji}
-      </div>
+      <WeeklyItemImage
+        item={item}
+        className="mt-3 aspect-[16/9] w-full rounded-[20px] border border-white/90 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.7),0_10px_22px_rgba(91,33,182,0.08)]"
+      />
+      <meta itemProp="image" content={item.image} />
 
-      <h4 className="mt-3 min-h-[48px] text-[14px] font-black leading-6 text-slate-900">{item.title}</h4>
-      <p className="mt-1 truncate text-[11px] font-bold text-slate-400">{item.creator}</p>
+      <div className="flex flex-1 flex-col pt-3 text-right">
+        <WeeklyTitleLink item={item} id={`weekly-small-item-${item.id}-title`} compact />
+        <p itemProp="creator" className="mt-1 truncate text-[11px] font-bold text-slate-400">{item.creator}</p>
+        <p itemProp="description" className="weekly-line-clamp-2 mt-2 min-h-[42px] text-[12px] font-semibold leading-5 text-slate-500">
+          {item.description}
+        </p>
 
-      <div className="mt-3 flex items-center justify-between rounded-2xl bg-slate-50 px-3 py-2">
-        <span className="inline-flex items-center gap-1 text-[13px] font-black text-rose-500">
-          <Heart className="h-3.5 w-3.5 fill-current" />
-          {fa(item.likes)}
-        </span>
-        <span className="text-[11px] font-black text-emerald-600">+{fa(item.growth)}٪</span>
-      </div>
+        <div className="mt-auto pt-3">
+          <div className="flex items-center justify-between rounded-2xl bg-slate-50 px-3 py-2 ring-1 ring-slate-100">
+            <span className="inline-flex items-center gap-1 text-[13px] font-black text-rose-500">
+              <Heart className="h-3.5 w-3.5 fill-current" />
+              {fa(item.likes)}
+            </span>
+            <span className="text-[11px] font-black text-emerald-600">+{fa(item.growth)}٪</span>
+          </div>
 
-      <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-3 text-[11px] font-black text-slate-400">
-        <span className="inline-flex items-center gap-1.5">
-          <MessageCircle className="h-3.5 w-3.5" />
-          {fa(item.comments)}
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <Eye className="h-3.5 w-3.5" />
-          {compact(item.views)}
-        </span>
+          <div className="mt-2 grid grid-cols-3 gap-1.5 text-[10.5px] font-black text-slate-400">
+            <span className="inline-flex items-center justify-center gap-1 rounded-xl bg-white px-2 py-1.5 ring-1 ring-slate-100">
+              <Eye className="h-3 w-3" />
+              {compact(item.views)}
+            </span>
+            <span className="inline-flex items-center justify-center gap-1 rounded-xl bg-white px-2 py-1.5 ring-1 ring-slate-100">
+              <ShoppingCart className="h-3 w-3" />
+              {item.buyIntent ? fa(item.buyIntent) : "—"}
+            </span>
+            <span className="inline-flex items-center justify-center gap-1 rounded-xl bg-white px-2 py-1.5 ring-1 ring-slate-100">
+              <MessageCircle className="h-3 w-3" />
+              {fa(item.comments)}
+            </span>
+          </div>
+        </div>
       </div>
     </article>
   );
@@ -883,13 +1138,14 @@ function WeeklyShareCardSection({
     <section
       id="weekly-share-card"
       dir="rtl"
+      aria-labelledby="weekly-share-card-title"
       className="mx-auto mt-12 max-w-[1100px] rounded-[28px] border border-[#ebe4f7] bg-white p-5 shadow-[0_14px_42px_rgba(91,33,182,0.06)] md:mt-16 md:p-6"
     >
       <div className="flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
         <div className="min-w-0">
           <div className="text-[13px] font-black text-violet-700">کارت آماده اشتراک</div>
 
-          <h2 className="mt-2 text-[26px] font-black leading-[1.15] tracking-[-0.05em] text-slate-950 md:text-[34px]">
+          <h2 id="weekly-share-card-title" className="mt-2 text-[26px] font-black leading-[1.15] tracking-[-0.05em] text-slate-950 md:text-[34px]">
             ببین این هفته چی ترکونده!
           </h2>
 
@@ -1086,9 +1342,13 @@ function ExportFeaturedWinner({
   return (
     <div className="mt-5 overflow-hidden rounded-[26px] border border-white/80 bg-white/92 p-4 shadow-[0_18px_34px_rgba(91,33,182,0.08)] md:p-5">
       <div className="grid items-center gap-5 md:grid-cols-[135px_minmax(0,1fr)]">
-        <div className={cn("relative mx-auto flex h-32 w-32 items-center justify-center rounded-[28px] border border-white/90 bg-gradient-to-br text-[66px] shadow-[0_14px_26px_rgba(91,33,182,0.10)] md:h-36 md:w-36 md:text-[72px]", item.imageTone)}>
-          {item.emoji}
-          <div className="absolute -bottom-4 right-1/2 flex h-12 w-12 translate-x-1/2 items-center justify-center rounded-full border-[4px] border-amber-300 bg-white text-[23px] font-black text-amber-600 shadow-[0_10px_20px_rgba(251,191,36,0.16)]">
+        <div className="relative mx-auto h-36 w-36">
+          <WeeklyItemImage
+            item={item}
+            loading="eager"
+            className="h-32 w-32 rounded-[28px] border border-white/90 shadow-[0_14px_26px_rgba(91,33,182,0.10)] md:h-36 md:w-36"
+          />
+          <div className="absolute -bottom-4 right-1/2 z-20 flex h-12 w-12 translate-x-1/2 items-center justify-center rounded-full border-[4px] border-amber-300 bg-white text-[23px] font-black text-amber-600 shadow-[0_10px_20px_rgba(251,191,36,0.16)]">
             {fa(rank)}
           </div>
         </div>
@@ -1142,9 +1402,12 @@ function ExportCompactWinner({
   return (
     <div className="rounded-[22px] border border-white/80 bg-white/88 p-3.5 shadow-[0_12px_24px_rgba(15,23,42,0.05)]">
       <div className="flex items-start gap-4">
-        <div className={cn('relative flex h-20 w-20 shrink-0 items-center justify-center rounded-[20px] border border-white/80 bg-gradient-to-br text-[42px] shadow-[0_12px_24px_rgba(100,70,160,0.10)]', item.imageTone)}>
-          {item.emoji}
-          <div className={cn('absolute -bottom-3 right-1/2 flex h-9 w-9 translate-x-1/2 items-center justify-center rounded-full border-[3px] bg-white text-[18px] font-black shadow-[0_8px_18px_rgba(15,23,42,0.08)]', accent === 'violet' ? 'border-violet-300 text-violet-700' : 'border-emerald-300 text-emerald-700')}>
+        <div className="relative h-20 w-20 shrink-0">
+          <WeeklyItemImage
+            item={item}
+            className="h-20 w-20 rounded-[20px] border border-white/80 shadow-[0_12px_24px_rgba(100,70,160,0.10)]"
+          />
+          <div className={cn('absolute -bottom-3 right-1/2 z-20 flex h-9 w-9 translate-x-1/2 items-center justify-center rounded-full border-[3px] bg-white text-[18px] font-black shadow-[0_8px_18px_rgba(15,23,42,0.08)]', accent === 'violet' ? 'border-violet-300 text-violet-700' : 'border-emerald-300 text-emerald-700')}>
             {fa(rank)}
           </div>
         </div>
@@ -1245,9 +1508,10 @@ function MobileWinnerCard({
 }) {
   return (
     <article className={cn("relative flex items-center gap-3 rounded-[22px] border border-white/80 bg-gradient-to-l p-3 shadow-[0_10px_24px_rgba(100,70,160,0.08)]", bg)}>
-      <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-[20px] bg-white/72 text-[42px] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.75)]">
-        {item.emoji}
-      </div>
+      <WeeklyItemImage
+        item={item}
+        className="h-20 w-20 shrink-0 rounded-[20px] border border-white/80 bg-white/72 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.75)]"
+      />
 
       <div className="min-w-0 flex-1">
         <div className={cn("mb-1 flex h-8 w-8 items-center justify-center rounded-full border-[3px] bg-white text-[16px] font-black", tone)}>

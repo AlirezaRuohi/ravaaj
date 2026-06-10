@@ -1,6 +1,6 @@
 import RavajFooter from "@/components/layout/Footer";
 import RavajHeader from "@/components/layout/Header";
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 
 /**
  * مسیر پیشنهادی:
@@ -10,44 +10,54 @@ import type { Metadata } from "next";
  * فقط دو import بالا را مطابق ساختار پروژه تغییر بده.
  */
 
-const title = "رواج | جعبه کشف هفتگی";
+const siteUrl = "https://rawag.ir";
+const pagePath = "/weekly-discovery";
+const title =
+  "جعبه کشف هفتگی رواج | محبوب‌ترین محصول‌ها، ایده‌ها و کمپین‌های هفته";
 const description =
-  "جعبه کشف هفتگی رواج؛ رقابت محبوب‌ترین محصول‌ها، ایده‌ها و کمپین‌های هفته بر اساس لایک و تعامل کاربران.";
+  "در جعبه کشف هفتگی رواج، منتخب محصول‌ها، نیازها، ایده‌ها و کمپین‌هایی را ببین که این هفته بیشتر دیده شده‌اند و بیشترین واکنش کاربران را گرفته‌اند.";
+const ogImage = "/images/weekly-discovery-og.png";
 
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl),
   title,
   description,
   applicationName: "رواج",
+  category: "technology",
   keywords: [
     "رواج",
     "جعبه کشف هفتگی",
-    "کشف هفتگی رواج",
-    "رقابت هفتگی",
-    "محصولات محبوب",
-    "ایده‌های محبوب",
-    "کمپین‌های محبوب",
+    "کشف‌های این هفته رواج",
+    "باز کردن جعبه هفته",
+    "محصولات محبوب هفته",
+    "ایده‌های محبوب هفته",
+    "کمپین‌های محبوب هفته",
+    "محبوب‌ترین محصولات رواج",
+    "رقابت هفتگی رواج",
     "کارت هفتگی رواج",
+    "کشف محصول‌های تازه",
+    "نیازهای کاربران",
+    "رواج پذیری محصول",
   ],
-  authors: [{ name: "رواج" }],
+  authors: [{ name: "رواج", url: siteUrl }],
   creator: "رواج",
   publisher: "رواج",
-  metadataBase: new URL("https://rawag.ir"),
   alternates: {
-    canonical: "/weekly-discovery",
+    canonical: pagePath,
   },
   openGraph: {
     title,
     description,
-    url: "/weekly-discovery",
+    url: pagePath,
     siteName: "رواج",
     type: "website",
     locale: "fa_IR",
     images: [
       {
-        url: "/images/weekly-discovery-og.png",
+        url: ogImage,
         width: 1200,
         height: 630,
-        alt: "رواج | جعبه کشف هفتگی",
+        alt: "جعبه کشف هفتگی رواج؛ منتخب محصول‌ها، نیازها، ایده‌ها و کمپین‌های هفته",
       },
     ],
   },
@@ -55,7 +65,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title,
     description,
-    images: ["/images/weekly-discovery-og.png"],
+    images: [ogImage],
   },
   robots: {
     index: true,
@@ -68,6 +78,15 @@ export const metadata: Metadata = {
       "max-video-preview": -1,
     },
   },
+  other: {
+    "application-name": "رواج",
+    "apple-mobile-web-app-title": "رواج",
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#7c3aed",
+  colorScheme: "light",
 };
 
 export default function WeeklyDiscoveryLayout({
@@ -79,7 +98,7 @@ export default function WeeklyDiscoveryLayout({
     <>
       <RavajHeader />
       {children}
-      <RavajFooter />
+      <RavajFooter showCta={false} />
     </>
   );
 }

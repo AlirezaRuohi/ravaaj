@@ -364,6 +364,36 @@ const invitations: Invitation[] = [
   },
 ];
 
+const hamrahiPageJsonLd = {
+  "@context": "https://schema.org",
+  "@type": "CollectionPage",
+  name: "دعوت‌های همراهی رواج",
+  description:
+    "در صفحه همراهی رواج، ایده‌ها و نمونه‌های اولیه ایرانی برای پیدا کردن همراهان اولیه، دریافت بازخورد و گرفتن هدیه همراهی معرفی می‌شوند.",
+  inLanguage: "fa-IR",
+  isPartOf: {
+    "@type": "WebSite",
+    name: "رواج",
+  },
+  about: [
+    "دعوت به همراهی",
+    "همراهان اولیه",
+    "هدیه همراهی",
+    "محصول‌های ایرانی",
+    "ایده‌های تازه",
+  ],
+  mainEntity: {
+    "@type": "ItemList",
+    itemListElement: invitations.map((item, index) => ({
+      "@type": "ListItem",
+      position: index + 1,
+      name: item.title,
+      description: item.description,
+      url: `/hamrahi#${item.slug}`,
+    })),
+  },
+};
+
 function cn(...classes: Array<string | false | null | undefined>) {
   return classes.filter(Boolean).join(" ");
 }
@@ -472,7 +502,8 @@ function toneClasses(tone: Stat["tone"]) {
 function badgeClasses(label: string) {
   if (label.includes("نزدیک"))
     return "bg-orange-50 text-orange-500 ring-orange-100";
-  if (label.includes("تازه")) return "bg-rose-50 text-rose-500 ring-rose-100";
+  if (label.includes("تازه"))
+    return "bg-emerald-50 text-emerald-600 ring-emerald-100";
   if (label.includes("دمو")) return "bg-sky-50 text-sky-600 ring-sky-100";
   if (label.includes("تایید"))
     return "bg-emerald-50 text-emerald-600 ring-emerald-100";
@@ -604,6 +635,7 @@ export default function RavajHamrahiPage() {
   return (
     <main
       dir="rtl"
+      aria-labelledby="hamrahi-page-title"
       className="relative overflow-hidden bg-[#FCFBFF] text-[#151126]"
     >
       <style jsx global>{`
@@ -637,6 +669,10 @@ export default function RavajHamrahiPage() {
           }
         }
       `}</style>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(hamrahiPageJsonLd) }}
+      />
       <BackgroundGlow />
       <div className="relative mx-auto w-full max-w-[1536px] px-3 pb-8 pt-[84px] sm:px-5 sm:pb-10 md:pt-[92px] lg:px-8 xl:px-10">
         <Hero stats={stats} />
@@ -664,13 +700,20 @@ export default function RavajHamrahiPage() {
           onClear={clearFilters}
         />
 
-        <section id="invitations" className="mt-8 scroll-mt-24">
+        <section
+          id="invitations"
+          aria-labelledby="invitations-title"
+          className="mt-8 scroll-mt-24"
+        >
           <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center sm:gap-4">
             <div className="flex items-center gap-3">
               <span className="grid h-10 w-10 place-items-center rounded-2xl bg-violet-50 text-violet-700 ring-1 ring-violet-100">
                 <Users className={cn("h-5 w-5", iconMotion)} />
               </span>
-              <h2 className="text-2xl font-black tracking-[-0.04em] text-[#151126] sm:text-3xl">
+              <h2
+                id="invitations-title"
+                className="text-2xl font-black tracking-[-0.04em] text-[#151126] sm:text-3xl"
+              >
                 همه دعوت‌های همراهی
               </h2>
             </div>
@@ -681,18 +724,19 @@ export default function RavajHamrahiPage() {
 
           {visibleInvitations.length > 0 ? (
             <>
-              <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              <ul className="mt-5 grid list-none grid-cols-1 gap-4 p-0 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                 {paginatedInvitations.map((invitation) => (
-                  <InvitationCard
-                    key={invitation.id}
-                    invitation={invitation}
-                    isSupported={supportedIds.includes(invitation.id)}
-                    isSaved={savedIds.includes(invitation.id)}
-                    onSupport={toggleSupport}
-                    onSave={toggleSave}
-                  />
+                  <li key={invitation.id} className="min-h-full">
+                    <InvitationCard
+                      invitation={invitation}
+                      isSupported={supportedIds.includes(invitation.id)}
+                      isSaved={savedIds.includes(invitation.id)}
+                      onSupport={toggleSupport}
+                      onSave={toggleSave}
+                    />
+                  </li>
                 ))}
-              </div>
+              </ul>
 
               <InvitationPaginationControls
                 currentPage={currentPage}
@@ -718,16 +762,14 @@ function BackgroundGlow() {
   return (
     <>
       <div className="pointer-events-none absolute inset-x-0 top-0 h-[640px] bg-[radial-gradient(circle_at_15%_8%,rgba(124,58,237,0.14)_0,transparent_30%),radial-gradient(circle_at_92%_12%,rgba(245,158,11,0.11)_0,transparent_24%),linear-gradient(180deg,#FFFFFF_0%,#FAF7FF_62%,rgba(250,247,255,0)_100%)]" />
-      <div className="pointer-events-none absolute right-[6%] top-[290px] h-2 w-2 rounded-full bg-violet-500 shadow-[0_0_28px_rgba(124,58,237,.45)]" />
-      <div className="pointer-events-none absolute left-[11%] top-[410px] h-3 w-3 rotate-45 rounded-[4px] bg-amber-300 shadow-[0_0_24px_rgba(245,158,11,.35)]" />
     </>
   );
 }
 
 function Hero({ stats }: { stats: Stat[] }) {
   return (
-    <section className="pt-2">
-      <div className="grid items-center gap-7 md:gap-8 lg:grid-cols-[1.02fr_.98fr] lg:gap-12 lg:[direction:ltr] xl:gap-16">
+    <section className="pt-2" aria-labelledby="hamrahi-page-title">
+      <div className="grid items-center gap-4 sm:gap-5 md:gap-7 lg:grid-cols-[1.02fr_.98fr] lg:gap-12 lg:[direction:ltr] xl:gap-16">
         <div dir="rtl" className="order-2 lg:order-1">
           <HeroArtwork imageSrc={bannerAssets.hero} />
         </div>
@@ -737,7 +779,10 @@ function Hero({ stats }: { stats: Stat[] }) {
             <Gift className="h-4 w-4" />
             دعوت‌های همراهی فعال
           </div>
-          <h1 className="mx-auto mt-5 max-w-[690px] text-[clamp(2.25rem,10vw,3.7rem)] font-black leading-[1.18] tracking-[-0.055em] text-[#151126] lg:mx-0 lg:text-6xl xl:text-[72px]">
+          <h1
+            id="hamrahi-page-title"
+            className="mx-auto mt-5 max-w-[690px] text-[clamp(2.25rem,10vw,3.7rem)] font-black leading-[1.18] tracking-[-0.055em] text-[#151126] lg:mx-0 lg:text-6xl xl:text-[72px]"
+          >
             ایده‌هایی که دنبال{" "}
             <span className="text-violet-600">اولین همراه‌ها</span> هستند
           </h1>
@@ -781,7 +826,7 @@ function Hero({ stats }: { stats: Stat[] }) {
 
 function HeroArtwork({ imageSrc }: { imageSrc?: string }) {
   return (
-    <div className="relative mx-auto min-h-[360px] w-full max-w-[720px] overflow-hidden rounded-[2.25rem] sm:min-h-[430px] lg:min-h-[465px]">
+    <div className="relative mx-auto min-h-[280px] w-full max-w-[720px] overflow-hidden rounded-[2.25rem] sm:min-h-[390px] lg:min-h-[465px]">
       <ImageWithFallback
         src={imageSrc}
         alt="بنر دعوت‌های همراهی"
@@ -827,10 +872,6 @@ function HeroFallback() {
       <div className="absolute left-[5%] bottom-[19%] grid h-20 w-20 rotate-[10deg] place-items-center rounded-full bg-[linear-gradient(135deg,#F97316,#EC4899)] text-white shadow-[0_24px_45px_rgba(236,72,153,.25)]">
         <Sparkles className="h-9 w-9" />
       </div>
-      <span className="absolute right-[38%] top-[2%] h-3 w-3 rounded-full bg-violet-500 shadow-[0_0_18px_rgba(124,58,237,.55)]" />
-      <span className="absolute left-[9%] top-[40%] h-3 w-3 rotate-45 rounded-[4px] bg-violet-300" />
-      <span className="absolute right-[7%] bottom-[17%] h-4 w-4 rotate-45 rounded-[5px] bg-amber-300" />
-      <span className="absolute left-[42%] top-[13%] h-5 w-5 rounded-full bg-orange-100 shadow-inner" />
     </div>
   );
 }
@@ -1340,15 +1381,19 @@ function FeaturedInvitation({
   const progress = percentOf(invitation);
 
   return (
-    <section className="mt-6 overflow-hidden rounded-[2rem] border border-amber-200 bg-white shadow-[0_22px_70px_rgba(245,158,11,.10)]">
+    <section
+      id="featured-invitation"
+      aria-labelledby="featured-invitation-title"
+      className="mt-5 overflow-hidden rounded-[2rem] border border-amber-200 bg-white shadow-[0_22px_70px_rgba(245,158,11,.10)] sm:mt-6"
+    >
       <div className="grid gap-0 lg:grid-cols-[1fr_.95fr_.86fr] lg:[direction:ltr]">
         <div
           dir="rtl"
-          className="relative order-2 min-h-[220px] overflow-hidden bg-violet-50 sm:min-h-[250px] lg:order-1 lg:min-h-[282px]"
+          className="relative order-2 min-h-[178px] overflow-hidden bg-violet-50 sm:min-h-[235px] lg:order-1 lg:min-h-[282px]"
         >
           <ImageWithFallback
             src={bannerAssets.featured || invitation.image}
-            alt={invitation.title}
+            alt={`تصویر دعوت به همراهی ${invitation.title} در رواج`}
             className="object-cover"
             fallback={<Artwork tone="shop" featured />}
           />
@@ -1359,14 +1404,17 @@ function FeaturedInvitation({
 
         <div
           dir="rtl"
-          className="order-1 flex flex-col justify-center border-b border-slate-100 p-5 text-right lg:order-2 lg:border-x lg:border-y-0 lg:p-7"
+          className="order-1 flex flex-col justify-center border-b border-slate-100 p-4 pb-3 text-right sm:p-5 lg:order-2 lg:border-x lg:border-y-0 lg:p-7"
         >
           <div className="flex flex-wrap items-center gap-2">
             <Badge label={invitation.stage} />
             <Badge label={invitation.category} />
             <Badge label={invitation.gift} />
           </div>
-          <h2 className="mt-4 text-2xl font-black tracking-[-0.04em] text-[#151126] sm:text-3xl">
+          <h2
+            id="featured-invitation-title"
+            className="mt-4 text-2xl font-black tracking-[-0.04em] text-[#151126] sm:text-3xl"
+          >
             ابزار مدیریت سفارش اینستاگرام
           </h2>
           <p className="mt-3 max-w-xl text-sm font-semibold leading-7 text-slate-500">
@@ -1455,11 +1503,17 @@ function InvitationCard({
   const progress = percentOf(invitation);
 
   return (
-    <article className="group/card flex min-h-full flex-col overflow-hidden rounded-[2rem] border border-violet-100/70 bg-white shadow-[0_20px_60px_rgba(76,29,149,.075)] transition-all duration-300 hover:-translate-y-1.5 hover:border-violet-200 hover:shadow-[0_34px_90px_rgba(76,29,149,.16)]">
+    <article
+      id={invitation.slug}
+      aria-labelledby={`invitation-title-${invitation.id}`}
+      itemScope
+      itemType="https://schema.org/CreativeWork"
+      className="group/card flex min-h-full flex-col overflow-hidden rounded-[2rem] border border-violet-100/70 bg-white shadow-[0_20px_60px_rgba(76,29,149,.075)] transition-all duration-300 hover:-translate-y-1.5 hover:border-violet-200 hover:shadow-[0_34px_90px_rgba(76,29,149,.16)]"
+    >
       <div className="relative h-[178px] overflow-hidden bg-violet-50 sm:h-[186px]">
         <ImageWithFallback
           src={invitation.image}
-          alt={invitation.title}
+          alt={`تصویر ${invitation.title} برای دعوت به همراهی در رواج`}
           className="object-cover transition-transform duration-500 ease-out group-hover/card:scale-[1.04]"
           fallback={<Artwork tone={invitation.tone} />}
         />
@@ -1509,13 +1563,20 @@ function InvitationCard({
           <Badge label={invitation.stage} />
         </div>
 
-        <h3 className="mt-4 line-clamp-1 text-xl font-black leading-8 tracking-[-0.04em] text-[#151126]">
+        <h3
+          id={`invitation-title-${invitation.id}`}
+          itemProp="name"
+          className="mt-4 line-clamp-1 text-xl font-black leading-8 tracking-[-0.04em] text-[#151126]"
+        >
           {invitation.title}
         </h3>
         <p className="mt-1 line-clamp-1 text-sm font-extrabold text-slate-400">
           {invitation.subtitle}
         </p>
-        <p className="mt-3 line-clamp-2 min-h-[3.35rem] text-sm font-semibold leading-7 text-slate-500">
+        <p
+          itemProp="description"
+          className="mt-3 line-clamp-2 min-h-[3.35rem] text-sm font-semibold leading-7 text-slate-500"
+        >
           {invitation.description}
         </p>
 
@@ -1629,10 +1690,6 @@ function Artwork({ tone, featured }: { tone: ArtTone; featured?: boolean }) {
       >
         <Icon className={featured ? "h-16 w-16" : "h-11 w-11"} />
       </div>
-      <div className="absolute right-[11%] top-[18%] h-2.5 w-2.5 rounded-full bg-violet-400" />
-      <div className="absolute left-[15%] top-[16%] h-3 w-3 rotate-45 rounded bg-white/80" />
-      <div className="absolute bottom-[22%] right-[20%] h-3 w-3 rotate-45 rounded bg-amber-300/90" />
-      <div className="absolute left-[18%] bottom-[15%] h-2 w-2 rounded-full bg-violet-300" />
       {featured ? (
         <div className="absolute left-[14%] top-[25%] w-48 rounded-[1.5rem] border border-white/70 bg-white/70 p-4 shadow-xl backdrop-blur">
           <span className="block h-3 w-4/5 rounded-full bg-violet-200" />
@@ -2082,8 +2139,6 @@ function CtaFallback() {
       <div className="absolute bottom-9 left-12 grid h-20 w-20 place-items-center rounded-full bg-amber-300 text-violet-900 shadow-2xl">
         <Truck className="h-9 w-9" />
       </div>
-      <span className="absolute right-[46%] top-[24%] h-3 w-3 rounded-full bg-white/70" />
-      <span className="absolute left-[30%] bottom-[18%] h-4 w-4 rotate-45 rounded-[5px] bg-white/50" />
     </div>
   );
 }

@@ -12,7 +12,6 @@ import {
   Plus,
   Rocket,
   Send,
-  ShoppingBag,
   Sparkles,
   UsersRound,
 } from "lucide-react";
@@ -30,6 +29,8 @@ type RavajFooterProps = {
   showCta?: boolean;
   /** نمایش CTA ثبت ایده در بخش همراهی‌ها */
   showIdeaCta?: boolean;
+  /** نمایش CTA بخش «کاش یکی می‌ساخت» برای نیازهای کاربران */
+  showNeedsCta?: boolean;
 };
 
 type FooterLink = {
@@ -101,6 +102,7 @@ function cn(...classes: Array<string | false | null | undefined>) {
 export default function RavajFooter({
   showCta = true,
   showIdeaCta = false,
+  showNeedsCta = false,
 }: RavajFooterProps) {
   return (
     <footer
@@ -113,6 +115,9 @@ export default function RavajFooter({
       <div className="relative mx-auto w-full max-w-[1900px]">
         {showCta ? <FooterCta /> : null}
         {showIdeaCta ? <FooterIdeaCta hasTopGap={showCta} /> : null}
+        {showNeedsCta ? (
+          <FooterNeedsCta hasTopGap={showCta || showIdeaCta} />
+        ) : null}
 
         <div className="mt-5 rounded-[30px] border border-violet-100 bg-white/90 p-4 shadow-[0_18px_60px_rgba(43,31,93,0.06)] sm:p-5 lg:p-6 xl:p-7">
           <div className="grid gap-8 xl:grid-cols-[0.9fr_1.1fr] xl:items-start">
@@ -234,6 +239,65 @@ function FooterIdeaCta({ hasTopGap }: { hasTopGap: boolean }) {
               <ArrowLeft className={cn("h-4 w-4", ideaCtaArrowMotion)} />
             </a>
           </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function FooterNeedsCta({ hasTopGap }: { hasTopGap: boolean }) {
+  return (
+    <section
+      aria-labelledby="footer-needs-cta-title"
+      className={cn(
+        "relative overflow-hidden rounded-[30px] border border-violet-200 bg-[linear-gradient(135deg,#FFFFFF_0%,#F5EFFF_46%,#EDE5FF_100%)] px-5 py-5 text-slate-950 shadow-[0_24px_72px_rgba(76,29,149,0.14)] sm:px-6 lg:px-8",
+        hasTopGap && "mt-5",
+      )}
+    >
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_84%_18%,rgba(124,58,237,.22),transparent_30%),radial-gradient(circle_at_14%_88%,rgba(251,146,60,.16),transparent_26%)]" />
+      <div className="pointer-events-none absolute -left-20 -top-24 h-56 w-56 rounded-full bg-violet-300/45 blur-3xl" />
+      <div className="pointer-events-none absolute -right-24 bottom-0 h-44 w-44 rounded-full bg-amber-200/35 blur-3xl" />
+
+      <div className="relative grid items-center gap-5 lg:grid-cols-[minmax(0,1fr)_auto] lg:gap-8">
+        <div className="min-w-0 text-center lg:text-right">
+          <div className="mb-3 inline-flex items-center gap-2 rounded-2xl border border-violet-200 bg-white/70 px-3 py-2 text-[12px] font-black text-violet-800 shadow-[0_12px_30px_rgba(109,40,217,0.10)] backdrop-blur">
+            <UsersRound className="h-4 w-4" />
+            <span>کاش یکی می‌ساخت</span>
+          </div>
+
+          <h2
+            id="footer-needs-cta-title"
+            className="text-[22px] font-black leading-tight tracking-[-0.035em] text-[#18133D] sm:text-[28px] lg:text-[32px]"
+          >
+            نیازی هست که هنوز محصول خوبی ندارد؟
+          </h2>
+
+          <p className="mx-auto mt-3 max-w-[740px] text-[13px] font-extrabold leading-7 text-slate-700 sm:text-sm lg:mx-0">
+            نیازت را ثبت کن یا نیازهای کاربران را ببین؛ حمایت‌ها به سازنده‌ها
+            نشان می‌دهد چه چیزی واقعاً ارزش ساخت دارد.
+          </p>
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-2 lg:min-w-[390px]">
+          <a
+            href="/needs"
+            dir="ltr"
+            className="group/button relative flex h-[52px] w-full items-center justify-center gap-3 overflow-hidden rounded-[1.25rem] border border-violet-700 bg-violet-700 px-6 text-base font-black text-white no-underline shadow-[0_16px_34px_rgba(109,40,217,.26)] transition-all duration-300 ease-out hover:-translate-y-0.5 hover:bg-violet-800 hover:shadow-[0_22px_48px_rgba(109,40,217,.36)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-200 active:scale-[.98] sm:h-[58px] sm:px-7 sm:text-[16px]"
+          >
+            <span className="absolute inset-0 translate-x-full bg-gradient-to-r from-transparent via-white/18 to-transparent transition-transform duration-700 group-hover/button:-translate-x-full" />
+            <span className="relative whitespace-nowrap" dir="rtl">ثبت نیاز</span>
+            <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/16 text-white ring-1 ring-white/20 transition-all duration-300 group-hover/button:rotate-90 group-hover/button:scale-110 group-hover/button:bg-white group-hover/button:text-violet-700">
+              <Plus className="h-[22px] w-[22px]" />
+            </span>
+          </a>
+
+          <a
+            href="/needs#needs-list"
+            className="group/button inline-flex h-[52px] items-center justify-center gap-2 rounded-[1.25rem] border border-violet-300 bg-white/85 px-6 text-base font-black text-violet-800 no-underline shadow-[0_14px_34px_rgba(76,29,149,0.10)] backdrop-blur transition-all duration-300 ease-out hover:-translate-y-0.5 hover:border-violet-400 hover:bg-white hover:text-violet-900 hover:shadow-[0_20px_44px_rgba(76,29,149,0.16)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-100 active:scale-[.98] sm:h-[58px] sm:px-7 sm:text-[16px]"
+          >
+            <span className="whitespace-nowrap">آموزش ثبت نیاز</span>
+            <ArrowLeft className={cn("h-5 w-5", ideaCtaArrowMotion)} />
+          </a>
         </div>
       </div>
     </section>
