@@ -161,7 +161,7 @@ export default function RavajHeader({
     if (!isSearchOpen) return;
 
     const timer = window.setTimeout(() => {
-      if (window.innerWidth >= 1280) {
+      if (window.innerWidth >= 1200) {
         desktopInputRef.current?.focus();
         return;
       }
@@ -342,6 +342,22 @@ export default function RavajHeader({
           height: 0;
         }
 
+        @media (min-width: 1120px) and (max-width: 1199px) {
+          .ravaj-header-panel {
+            justify-content: space-between;
+          }
+
+          .ravaj-header-item-logo {
+            margin-left: 0;
+          }
+
+          .ravaj-header-item-nav {
+            position: absolute;
+            left: 50%;
+            translate: -50% 0;
+          }
+        }
+
         @media (prefers-reduced-motion: reduce) {
           .ravaj-header-panel,
           .ravaj-header-item,
@@ -366,7 +382,7 @@ export default function RavajHeader({
       >
         <div className="mx-auto w-full max-w-[1560px] px-2 sm:px-4 lg:px-4 xl:px-6 2xl:px-8">
           <div
-            className="ravaj-header-panel relative z-20 flex h-[64px] items-center justify-between gap-2 px-2 transition-colors duration-200 sm:h-[72px] sm:gap-3 sm:px-3 min-[1120px]:justify-start min-[1120px]:gap-3 min-[1200px]:justify-between min-[1200px]:gap-3 min-[1280px]:gap-4 xl:h-[84px] xl:px-5"
+            className="ravaj-header-panel relative z-20 flex h-[64px] items-center justify-between gap-2 px-2 transition-colors duration-200 sm:h-[72px] sm:gap-3 sm:px-3 min-[1120px]:gap-3 min-[1200px]:gap-3 min-[1280px]:gap-4 xl:h-[84px] xl:px-5"
             style={{
               borderRadius: "0 0 28px 28px",
               border: "1px solid rgba(236, 239, 245, 0.95)",
@@ -380,7 +396,7 @@ export default function RavajHeader({
               href="/"
               aria-label={`${SITE_NAME} | ${SITE_TAGLINE}`}
               title={`${SITE_NAME} | ${SITE_TAGLINE}`}
-              className="ravaj-header-item ravaj-header-item-logo group flex min-w-0 items-center gap-2 sm:gap-3 min-[1120px]:ml-auto min-[1200px]:ml-0"
+              className="ravaj-header-item ravaj-header-item-logo group flex min-w-0 items-center gap-2 sm:gap-3"
             >
               <RavajLogoIcon
                 src={DEFAULT_LOGO_SRC}
@@ -464,7 +480,7 @@ export default function RavajHeader({
                 action={SEARCH_PATH}
                 method="GET"
                 onSubmit={submitSearch}
-                className={`relative hidden h-12 min-[1360px]:h-[52px] min-[1440px]:h-14 items-center overflow-hidden rounded-[27px] border border-[#EEF2F7] bg-white text-[#111827] shadow-[0_16px_38px_rgba(17,24,39,.08)] transition-[width,box-shadow,transform] duration-300 hover:-translate-y-0.5 hover:shadow-[0_22px_54px_rgba(109,40,217,.12)] min-[1120px]:flex ${
+                className={`relative hidden h-12 min-[1360px]:h-[52px] min-[1440px]:h-14 items-center overflow-hidden rounded-[27px] border border-[#EEF2F7] bg-white text-[#111827] shadow-[0_16px_38px_rgba(17,24,39,.08)] transition-[width,box-shadow,transform] duration-300 hover:-translate-y-0.5 hover:shadow-[0_22px_54px_rgba(109,40,217,.12)] min-[1200px]:flex ${
                   isSearchOpen ? "w-[285px] min-[1200px]:w-[270px] min-[1240px]:w-[290px] min-[1360px]:w-[330px] min-[1440px]:w-[380px] 2xl:w-[440px]" : "w-12 min-[1280px]:w-14"
                 }`}
               >
@@ -518,7 +534,7 @@ export default function RavajHeader({
                 aria-controls="ravaj-mobile-search"
                 aria-expanded={isSearchOpen}
                 onClick={toggleSearch}
-                className="group grid h-11 w-11 cursor-pointer place-items-center rounded-[16px] border border-[#EEF2F7] bg-white text-[#111827] shadow-[0_12px_30px_rgba(17,24,39,.07)] transition duration-300 hover:bg-[#F5EFFF] hover:text-[#6D28D9] hover:shadow-[0_18px_42px_rgba(109,40,217,.12)] focus-visible:outline focus-visible:outline-4 focus-visible:outline-[#D4BBFF] sm:h-12 sm:w-12 min-[1120px]:hidden"
+                className="group grid h-11 w-11 cursor-pointer place-items-center rounded-[16px] border border-[#EEF2F7] bg-white text-[#111827] shadow-[0_12px_30px_rgba(17,24,39,.07)] transition duration-300 hover:bg-[#F5EFFF] hover:text-[#6D28D9] hover:shadow-[0_18px_42px_rgba(109,40,217,.12)] focus-visible:outline focus-visible:outline-4 focus-visible:outline-[#D4BBFF] sm:h-12 sm:w-12 min-[1200px]:hidden"
               >
                 <Search className="h-6 w-6 stroke-[2.5] transition duration-300 group-hover:rotate-[-6deg] group-hover:scale-110" />
               </button>
@@ -589,7 +605,7 @@ export default function RavajHeader({
 
           <div
             data-open={isSearchOpen}
-            className={`ravaj-search-dropdown absolute inset-x-0 top-[70px] z-10 mx-auto w-[min(calc(100%-72px),560px)] overflow-visible rounded-[22px] transition-[opacity,transform,visibility] duration-300 ease-[cubic-bezier(.22,1,.36,1)] sm:top-[80px] lg:top-[80px] min-[1120px]:hidden ${
+            className={`ravaj-search-dropdown absolute inset-x-0 top-[70px] z-10 mx-auto w-[min(calc(100%-72px),560px)] overflow-visible rounded-[22px] transition-[opacity,transform,visibility] duration-300 ease-[cubic-bezier(.22,1,.36,1)] sm:top-[80px] lg:top-[80px] min-[1200px]:hidden ${
               isSearchOpen
                 ? "visible pointer-events-auto translate-y-1 scale-100 opacity-100"
                 : "invisible pointer-events-none -translate-y-3 scale-[0.98] opacity-0"
