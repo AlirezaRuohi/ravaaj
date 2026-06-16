@@ -51,12 +51,12 @@ export async function POST(request: Request) {
       maxAge: 60 * 60 * 24 * 30,
     });
 
-    const redirectTo = user.profileCompleted ? "/dashboard" : "/complete-profile";
+    const redirectTo = user.profileCompleted ? "/me" : "/complete-profile";
 
     return NextResponse.json({
       user,
       isNewUser,
-      next: user.profileCompleted ? "dashboard" : "complete-profile",
+      next: user.profileCompleted ? "me" : "complete-profile",
       redirectTo,
       message: user.profileCompleted
         ? "ورود با موفقیت انجام شد."

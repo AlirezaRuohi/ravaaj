@@ -556,7 +556,7 @@ function SuccessPanel() {
           <ArrowLeft className="h-5 w-5 transition duration-300 group-hover:-translate-x-1" />
         </Link>
         <Link
-          href="/products/new"
+          href="/me?view=product-submit"
           className="group inline-flex cursor-pointer items-center justify-center gap-2 rounded-2xl border border-violet-200 bg-white px-6 py-4 text-sm font-extrabold text-violet-700 transition duration-300 hover:-translate-y-1 hover:bg-violet-50 hover:shadow-lg hover:shadow-violet-100"
         >
           معرفی محصول

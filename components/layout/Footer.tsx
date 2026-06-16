@@ -48,33 +48,33 @@ const footerColumns: FooterColumn[] = [
     title: "کشف",
     links: [
       { label: "محصولات تازه", href: "/products" },
-      { label: "لانچ‌های بعدی", href: "/launches" },
-      { label: "دسته‌بندی‌ها", href: "/categories" },
+      { label: "لانچ‌های بعدی", href: "/hamrahi" },
+      { label: "دسته‌بندی‌ها", href: "/products" },
       { label: "رتبه‌بندی‌ها", href: "/rankings" },
     ],
   },
   {
     title: "سازنده‌ها",
     links: [
-      { label: "معرفی محصول", href: "/submit-product" },
+      { label: "معرفی محصول", href: "/me?view=product-submit-product" },
       { label: "راهنمای معرفی", href: "/guide" },
-      { label: "داشبورد", href: "/dashboard" },
+      { label: "داشبورد", href: "/me" },
       { label: "پرسش‌های متداول", href: "/faq" },
     ],
   },
   {
     title: "جامعه",
     links: [
-      { label: "جامعه رواج", href: "/community" },
-      { label: "نظرات کاربران", href: "/reviews" },
+      { label: "جامعه رواج", href: "/weekly-discovery" },
+      { label: "نظرات کاربران", href: "/weekly-discovery" },
       { label: "مقاله‌ها", href: "/articles" },
-      { label: "قوانین جامعه", href: "/community-rules" },
+      { label: "قوانین جامعه", href: "/weekly-discovery-rules" },
     ],
   },
   {
     title: "رواج",
     links: [
-      { label: "درباره ما", href: "/about" },
+      { label: "درباره ما", href: "/guide" },
       { label: "تماس با ما", href: "/contact" },
       { label: "حریم خصوصی", href: "/privacy" },
       { label: "شرایط استفاده", href: "/terms" },
@@ -91,7 +91,7 @@ const categoryPills = [
 
 const socials = [
   { label: "وب‌سایت", href: "/", icon: Globe2 },
-  { label: "جامعه", href: "/community", icon: MessageCircle },
+  { label: "جامعه", href: "/weekly-discovery", icon: MessageCircle },
   { label: "تماس", href: "/contact", icon: Mail },
 ];
 
@@ -159,7 +159,7 @@ function FooterCta() {
 
         <div className="flex flex-col gap-3 sm:flex-row lg:justify-end">
           <a
-            href="/submit-product"
+            href="/me?view=product-submit-product"
             className="group inline-flex h-12 items-center justify-center gap-2 rounded-2xl bg-white px-5 text-[13px] font-black text-violet-700 no-underline shadow-[0_18px_45px_rgba(255,255,255,0.18)] transition-all duration-300 hover:-translate-y-0.5 hover:bg-violet-50"
           >
             <Rocket className="h-5 w-5 transition-transform duration-300 group-hover:-translate-y-0.5" />
@@ -167,7 +167,7 @@ function FooterCta() {
           </a>
 
           <a
-            href="/launches"
+            href="/hamrahi"
             className="group inline-flex h-12 items-center justify-center gap-2 rounded-2xl border border-white/25 bg-white/10 px-5 text-[13px] font-black text-white no-underline backdrop-blur transition-all duration-300 hover:-translate-y-0.5 hover:bg-white/15"
           >
             <span>دیدن لانچ‌ها</span>
@@ -379,7 +379,10 @@ function LinksBlock() {
 
             <ul className="space-y-3">
               {column.links.map((link) => (
-                <li key={link.href} className="min-w-0">
+                <li
+                  key={`${column.title}-${link.label}-${link.href}`}
+                  className="min-w-0"
+                >
                   <a
                     href={link.href}
                     className="group relative inline-flex max-w-full items-center text-[12px] font-bold text-slate-500 no-underline transition-colors duration-300 hover:text-violet-700 sm:text-[12.5px]"
@@ -442,7 +445,7 @@ function FooterBottom() {
         })}
 
         <a
-          href="/status"
+          href="/contact"
           className="inline-flex h-10 items-center gap-2 rounded-2xl border border-emerald-100 bg-emerald-50 px-3 text-[12px] font-black text-emerald-700 no-underline"
         >
           <span className="h-2 w-2 rounded-full bg-emerald-500 shadow-[0_0_0_5px_rgba(16,185,129,0.12)]" />

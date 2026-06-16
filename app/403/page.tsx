@@ -8,7 +8,7 @@ import Link from "next/link";
  *
  * public/images/illustrations/products.svg
  * public/images/illustrations/wishes.svg
- * public/images/illustrations/ideas.svg
+ * public/images/illustrations/needs.svg
  * public/images/illustrations/profile.svg
  *
  * نکته:
@@ -40,9 +40,9 @@ const usefulPages = [
     title: "ایده‌هایی که می‌توانند محصول شوند",
     description: "ایده‌ها و فرصت‌های جذاب در حال رشد را ببین",
     action: "دیدن ایده‌ها",
-    href: "/ideas",
+    href: "/needs",
     tone: "purple" as const,
-    imageSrc: "/images/illustrations/ideas.svg",
+    imageSrc: "/images/illustrations/needs.svg",
   },
   {
     title: "برای من",
@@ -112,7 +112,7 @@ export default function ForbiddenPage() {
             <div dir="ltr" className="mx-auto mt-5 grid max-w-[650px] gap-4 sm:grid-cols-2">
               <Link
                 dir="rtl"
-                href="/support/access"
+                href="/contact"
                 className="secondary-cta group inline-flex h-[62px] cursor-pointer items-center justify-center gap-3 overflow-hidden rounded-[18px] border-2 border-transparent bg-white px-6 text-base font-black text-[#d6962d] shadow-[0_18px_42px_rgba(255,168,0,0.10)] transition-all duration-300 active:translate-y-0"
               >
                 <span className="secondary-fill" aria-hidden="true" />
@@ -126,7 +126,7 @@ export default function ForbiddenPage() {
 
               <Link
                 dir="rtl"
-                href="/login"
+                href="/auth"
                 className="primary-cta group inline-flex h-[62px] cursor-pointer items-center justify-center gap-3 overflow-hidden rounded-[18px] border-2 border-transparent px-6 text-base font-black text-white shadow-[0_22px_48px_rgba(100,38,243,0.32)] transition-all duration-300 active:translate-y-0"
               >
                 <span className="primary-fill" aria-hidden="true" />
@@ -174,7 +174,7 @@ export default function ForbiddenPage() {
               className="grid items-center gap-5 md:grid-cols-[1fr_1.3fr_90px]"
             >
               <Link
-                href="/support"
+                href="/contact"
                 className="group order-3 inline-flex h-[58px] cursor-pointer items-center justify-center gap-3 justify-self-center rounded-[15px] border-2 border-[#6426f3] bg-white px-8 text-base font-black text-[#6426f3] transition-all duration-300 hover:-translate-y-1 hover:bg-[#f5efff] hover:shadow-[0_22px_48px_rgba(100,38,243,0.14)] active:translate-y-0 md:order-1 md:justify-self-start"
               >
                 <span>تماس با پشتیبانی</span>

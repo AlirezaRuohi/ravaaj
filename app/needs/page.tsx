@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   ArrowLeft,
@@ -26,6 +27,7 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
+import { listNeeds } from "@/lib/ravaj-needs";
 
 type NeedCategory =
   | "همه نیازها"
@@ -41,6 +43,7 @@ type SortKey = "today" | "support" | "fund" | "ready" | "newest";
 
 type Need = {
   id: number;
+  slug: string;
   title: string;
   description: string;
   category: Exclude<NeedCategory, "همه نیازها">;
@@ -83,278 +86,7 @@ const needStatuses: NeedStatus[] = [
   "محصول مرتبط دارد",
 ];
 
-const needCardImages = [
-  "/images/needs/cards/group-travel-cost-splitter.webp",
-  "/images/needs/cards/local-services-price-compare.webp",
-  "/images/needs/cards/smart-lost-item-tracker.webp",
-  "/images/needs/cards/local-business-booking-system.webp",
-  "/images/needs/cards/freelancer-online-invoice-tool.webp",
-  "/images/needs/cards/subscription-manager-app.webp",
-  "/images/needs/cards/family-medicine-manager-app.webp",
-  "/images/needs/cards/local-carpool-finder.webp",
-  "/images/needs/cards/freelancer-contract-management-tool.webp",
-  "/images/needs/cards/smart-indoor-plant-monitor.webp",
-] as const;
-
-
-const needs: Need[] = [
-  {
-    id: 1,
-    title: "اپلیکیشن تقسیم هزینه سفر گروهی",
-    description:
-      "اپلیکیشنی که هزینه‌های سفر گروهی را ساده و شفاف بین همه تقسیم کند.",
-    category: "اپلیکیشن",
-    status: "بدون راه‌حل",
-    imageTone: "travel",
-    image: needCardImages[0],
-    supportCount: 734,
-    readyCount: 87,
-    collectedAmount: 34000000,
-    createdAt: "2026-05-23",
-  },
-  {
-    id: 2,
-    title: "ابزار مقایسه قیمت خدمات شهری",
-    description:
-      "وب‌سایتی برای مقایسه قیمت و کیفیت خدمات شهری در محله‌های مختلف.",
-    category: "وب‌سایت",
-    status: "در حال ساخت",
-    imageTone: "city",
-    image: needCardImages[1],
-    supportCount: 365,
-    readyCount: 42,
-    collectedAmount: 75000000,
-    hot: true,
-    createdAt: "2026-05-22",
-  },
-  {
-    id: 3,
-    title: "تگ هوشمند پیدا کردن اشیای گمشده",
-    description:
-      "محصول کوچکی که به وسایل بند می‌شود و با موبایل مکانشان را پیدا می‌کنید.",
-    category: "محصول فیزیکی",
-    status: "محصول مرتبط دارد",
-    imageTone: "key",
-    image: needCardImages[2],
-    supportCount: 487,
-    readyCount: 193,
-    collectedAmount: 126800000,
-    createdAt: "2026-05-20",
-  },
-  {
-    id: 4,
-    title: "سامانه رزرو نوبت کسب‌وکارهای محلی",
-    description:
-      "سامانه‌ای برای رزرو آنلاین نوبت در آرایشگاه‌ها، کلینیک‌ها و خدمات محلی.",
-    category: "وب‌سایت",
-    status: "بدون راه‌حل",
-    imageTone: "shop",
-    image: needCardImages[3],
-    supportCount: 216,
-    readyCount: 94,
-    collectedAmount: 27000000,
-    createdAt: "2026-05-19",
-  },
-  {
-    id: 5,
-    title: "ابزار ساخت فاکتور آنلاین برای فریلنسرها",
-    description:
-      "ابزار ساده و سریع برای ساخت فاکتور حرفه‌ای و ارسال برای مشتری.",
-    category: "ابزار دیجیتال",
-    status: "در حال ساخت",
-    imageTone: "invoice",
-    image: needCardImages[4],
-    supportCount: 312,
-    readyCount: 125,
-    collectedAmount: 42600000,
-    createdAt: "2026-05-18",
-  },
-  {
-    id: 6,
-    title: "پلتفرم ساده مدیریت اشتراک‌ها",
-    description:
-      "اپلیکیشنی برای مدیریت همه اشتراک‌ها و پرداخت‌ها و هشدار تمدید.",
-    category: "اپلیکیشن",
-    status: "بدون راه‌حل",
-    imageTone: "wallet",
-    image: needCardImages[5],
-    supportCount: 281,
-    readyCount: 110,
-    collectedAmount: 36500000,
-    createdAt: "2026-05-16",
-  },
-  {
-    id: 7,
-    title: "اپلیکیشن مدیریت داروهای خانواده",
-    description:
-      "یادآوری مصرف دارو، ثبت نسخه‌ها و هشدار تداخل برای اعضای خانواده.",
-    category: "اپلیکیشن",
-    status: "در حال ساخت",
-    imageTone: "wallet",
-    image: needCardImages[6],
-    supportCount: 429,
-    readyCount: 76,
-    collectedAmount: 58300000,
-    hot: true,
-    createdAt: "2026-05-14",
-  },
-  {
-    id: 8,
-    title: "وب‌سایت پیدا کردن هم‌مسیر محلی",
-    description:
-      "پلتفرمی برای پیدا کردن هم‌مسیرهای مطمئن در مسیرهای روزانه و شهری.",
-    category: "وب‌سایت",
-    status: "بدون راه‌حل",
-    imageTone: "travel",
-    image: needCardImages[7],
-    supportCount: 354,
-    readyCount: 52,
-    collectedAmount: 31500000,
-    createdAt: "2026-05-13",
-  },
-  {
-    id: 9,
-    title: "ابزار مدیریت قراردادهای فریلنسری",
-    description:
-      "ساخت قرارداد ساده، پیگیری پرداخت‌ها و یادآوری تعهدات پروژه‌ها.",
-    category: "ابزار دیجیتال",
-    status: "محصول مرتبط دارد",
-    imageTone: "invoice",
-    image: needCardImages[8],
-    supportCount: 518,
-    readyCount: 149,
-    collectedAmount: 91700000,
-    createdAt: "2026-05-12",
-  },
-  {
-    id: 10,
-    title: "محصول هوشمند پایش گیاهان آپارتمانی",
-    description:
-      "سنسور کوچک برای سنجش رطوبت خاک، نور و یادآوری زمان آبیاری.",
-    category: "محصول فیزیکی",
-    status: "در حال ساخت",
-    imageTone: "key",
-    image: needCardImages[9],
-    supportCount: 641,
-    readyCount: 88,
-    collectedAmount: 102400000,
-    createdAt: "2026-05-11",
-  },
-  {
-    id: 11,
-    title: "سامانه مدیریت سفارش فروشگاه‌های کوچک",
-    description:
-      "مدیریت سفارش، موجودی، پیامک وضعیت و گزارش فروش برای فروشگاه‌ها.",
-    category: "کسب‌وکار",
-    status: "بدون راه‌حل",
-    imageTone: "shop",
-    image: needCardImages[0],
-    supportCount: 296,
-    readyCount: 67,
-    collectedAmount: 48400000,
-    createdAt: "2026-05-10",
-  },
-  {
-    id: 12,
-    title: "اپلیکیشن برنامه‌ریزی وعده‌های غذایی",
-    description:
-      "پیشنهاد غذای هفتگی، لیست خرید و محاسبه هزینه مواد اولیه.",
-    category: "خانه و سبک زندگی",
-    status: "محصول مرتبط دارد",
-    imageTone: "city",
-    image: needCardImages[1],
-    supportCount: 583,
-    readyCount: 204,
-    collectedAmount: 78200000,
-    createdAt: "2026-05-09",
-  },
-  {
-    id: 13,
-    title: "داشبورد ساده تحلیل شبکه‌های اجتماعی",
-    description:
-      "نمایش رشد، بهترین پست‌ها و پیشنهاد زمان انتشار برای کسب‌وکارها.",
-    category: "ابزار دیجیتال",
-    status: "در حال ساخت",
-    imageTone: "city",
-    image: needCardImages[2],
-    supportCount: 472,
-    readyCount: 121,
-    collectedAmount: 66800000,
-    createdAt: "2026-05-08",
-  },
-  {
-    id: 14,
-    title: "پلتفرم رزرو فضای کار اشتراکی",
-    description:
-      "جستجو، مقایسه قیمت و رزرو میز یا اتاق جلسه در شهرهای مختلف.",
-    category: "وب‌سایت",
-    status: "بدون راه‌حل",
-    imageTone: "shop",
-    image: needCardImages[3],
-    supportCount: 388,
-    readyCount: 69,
-    collectedAmount: 54200000,
-    createdAt: "2026-05-07",
-  },
-  {
-    id: 15,
-    title: "دستگاه کوچک هشدار نشتی آب خانه",
-    description:
-      "سنسور ارزان برای تشخیص نشتی زیر سینک، ماشین لباسشویی و حمام.",
-    category: "محصول فیزیکی",
-    status: "در حال ساخت",
-    imageTone: "key",
-    image: needCardImages[4],
-    supportCount: 753,
-    readyCount: 176,
-    collectedAmount: 138900000,
-    hot: true,
-    createdAt: "2026-05-06",
-  },
-  {
-    id: 16,
-    title: "اپلیکیشن ثبت و تقسیم کارهای خانه",
-    description:
-      "تقسیم کارهای خانه بین اعضا، امتیازدهی و یادآوری کارهای تکراری.",
-    category: "خانه و سبک زندگی",
-    status: "بدون راه‌حل",
-    imageTone: "wallet",
-    image: needCardImages[5],
-    supportCount: 331,
-    readyCount: 55,
-    collectedAmount: 29800000,
-    createdAt: "2026-05-05",
-  },
-  {
-    id: 17,
-    title: "ابزار ساخت صفحه معرفی محصول بدون کدنویسی",
-    description:
-      "ساخت لندینگ پیج، فرم انتظار و اتصال به پرداخت با چند کلیک.",
-    category: "ابزار دیجیتال",
-    status: "محصول مرتبط دارد",
-    imageTone: "invoice",
-    image: needCardImages[6],
-    supportCount: 612,
-    readyCount: 213,
-    collectedAmount: 156300000,
-    createdAt: "2026-05-04",
-  },
-  {
-    id: 18,
-    title: "سامانه پیدا کردن مربی خصوصی محلی",
-    description:
-      "جستجو و رزرو مربی آموزشی، ورزشی یا هنری نزدیک محل زندگی.",
-    category: "وب‌سایت",
-    status: "در حال ساخت",
-    imageTone: "travel",
-    image: needCardImages[7],
-    supportCount: 407,
-    readyCount: 92,
-    collectedAmount: 60400000,
-    createdAt: "2026-05-03",
-  },
-];
-
+const needs = listNeeds();
 
 function cn(...classes: Array<string | false | null | undefined>) {
   return classes.filter(Boolean).join(" ");
@@ -1052,13 +784,14 @@ function NeedCard({
       </div>
 
       <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2" dir="ltr">
-        <button
+        <Link
+          href={`/needs/${need.slug}`}
           dir="rtl"
           className="group/details flex h-11 min-w-0 items-center justify-center gap-2 rounded-2xl border border-violet-300 bg-white px-3 text-sm font-black leading-none text-violet-700 transition-all duration-300 hover:-translate-y-0.5 hover:border-violet-500 hover:bg-violet-50 hover:shadow-[0_12px_24px_rgba(109,40,217,0.13)] active:translate-y-0 active:scale-[0.98]"
         >
           <ArrowLeft className="h-4 w-4 shrink-0 transition-transform duration-300 group-hover/details:-translate-x-1" />
           <span className="truncate">جزئیات نیاز</span>
-        </button>
+        </Link>
         <button
           dir="rtl"
           type="button"

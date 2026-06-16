@@ -56,7 +56,7 @@ const reviews: Review[] = [
     productHref: "/products",
     text: "برای پیدا کردن ابزارها و اپلیکیشن‌های تازه، رواج خیلی سریع‌تر از شبکه‌های اجتماعی من را به گزینه‌های خوب می‌رساند.",
     initials: "ن",
-    avatarSrc: "/avatars/community/negar-hosseini.webp",
+    avatarSrc: "/avatars/weekly-discovery/negar-hosseini.webp",
     avatarAlt: "آواتار نگار حسینی، کاوشگر محصول در رواج",
     avatarClassName: "from-rose-200 via-pink-100 to-violet-200",
     metricIcon: Bookmark,
@@ -73,7 +73,7 @@ const reviews: Review[] = [
     productHref: "/products/taskino",
     text: "رواج فقط جای معرفی محصول نیست؛ کاربرهایی که اینجا محصول را می‌بینند واقعاً کنجکاوند و بازخورد می‌دهند.",
     initials: "ع",
-    avatarSrc: "/avatars/community/ali-rezaei.webp",
+    avatarSrc: "/avatars/weekly-discovery/ali-rezaei.webp",
     avatarAlt: "آواتار علی رضایی، سازنده محصول در رواج",
     avatarClassName: "from-sky-200 via-blue-100 to-violet-200",
     metricIcon: UsersRound,
@@ -90,7 +90,7 @@ const reviews: Review[] = [
     productHref: "/products/fitnote",
     text: "محصولم را در رواج معرفی کردم و همان روز اول چند بازخورد واقعی از کاربران گرفتم؛ همین کمک کرد نسخه بعدی دقیق‌تر شود.",
     initials: "س",
-    avatarSrc: "/avatars/community/sara-mohammadi.webp",
+    avatarSrc: "/avatars/weekly-discovery/sara-mohammadi.webp",
     avatarAlt: "آواتار سارا محمدی، سازنده محصول در رواج",
     avatarClassName: "from-orange-100 via-rose-100 to-violet-200",
     metricIcon: TrendingUp,
@@ -132,25 +132,25 @@ const stats: Stat[] = [
 const members = [
   {
     initials: "س",
-    avatarSrc: "/avatars/community/sara-mohammadi.webp",
+    avatarSrc: "/avatars/weekly-discovery/sara-mohammadi.webp",
     avatarAlt: "آواتار عضو جامعه رواج",
     className: "from-rose-200 to-violet-200",
   },
   {
     initials: "ع",
-    avatarSrc: "/avatars/community/ali-rezaei.webp",
+    avatarSrc: "/avatars/weekly-discovery/ali-rezaei.webp",
     avatarAlt: "آواتار عضو جامعه رواج",
     className: "from-sky-200 to-blue-200",
   },
   {
     initials: "ن",
-    avatarSrc: "/avatars/community/ahmad-rahime.webp",
+    avatarSrc: "/avatars/weekly-discovery/ahmad-rahime.webp",
     avatarAlt: "آواتار عضو جامعه رواج",
     className: "from-pink-200 to-orange-100",
   },
   {
     initials: "م",
-    avatarSrc: "/avatars/community/negar-hosseini.webp",
+    avatarSrc: "/avatars/weekly-discovery/negar-hosseini.webp",
     avatarAlt: "آواتار عضو جامعه رواج",
     className: "from-emerald-100 to-sky-200",
   },
@@ -306,19 +306,19 @@ function CommunityPanel() {
           <FloatingAvatar
             className="community-avatar-a right-3 top-9 hidden sm:grid"
             initials="آ"
-            src="/avatars/community/ahmad-rahime.webp"
+            src="/avatars/weekly-discovery/ahmad-rahime.webp"
             alt="آواتار احمد رحیمی"
           />
           <FloatingAvatar
             className="community-avatar-b left-8 top-7 hidden sm:grid"
             initials="ع"
-            src="/avatars/community/ali-rezaei.webp"
+            src="/avatars/weekly-discovery/ali-rezaei.webp"
             alt="آواتار علی رضایی"
           />
           <FloatingAvatar
             className="community-avatar-c left-1 bottom-3 hidden sm:grid"
             initials="س"
-            src="/avatars/community/sara-mohammadi.webp"
+            src="/avatars/weekly-discovery/sara-mohammadi.webp"
             alt="آواتار سارا محمدی"
           />
 
@@ -356,7 +356,7 @@ function CommunityPanel() {
 
         <div className="mt-4 grid grid-cols-1 gap-2.5 sm:mt-5 sm:grid-cols-[1fr_1.45fr] sm:gap-3">
           <Link
-            href="/submit-product"
+            href="/me?view=product-submit-product"
             aria-label="معرفی محصول در رواج"
             title="معرفی محصول"
             className="group inline-flex h-11 items-center justify-center gap-2 rounded-2xl bg-white px-4 text-[12px] font-black text-slate-900 no-underline shadow-[0_14px_34px_rgba(43,31,93,0.08)] transition-all duration-300 hover:-translate-y-0.5 hover:text-violet-700 sm:h-12 sm:px-5 sm:text-[13px]"
@@ -366,7 +366,7 @@ function CommunityPanel() {
           </Link>
 
           <Link
-            href="/community"
+            href="/weekly-discovery"
             aria-label="پیوستن به جامعه رواج"
             title="به جامعه رواج بپیوند"
             className="group inline-flex h-11 items-center justify-center gap-2 rounded-2xl bg-gradient-to-l from-violet-700 to-violet-500 px-4 text-[12px] font-black text-white no-underline shadow-[0_18px_42px_rgba(109,40,217,0.25)] transition-all duration-300 hover:-translate-y-0.5 hover:from-violet-800 hover:to-violet-600 sm:h-12 sm:px-5 sm:text-[13px]"
@@ -394,7 +394,7 @@ function ReviewsPanel() {
           </div>
 
           <Link
-            href="/reviews"
+            href="/weekly-discovery"
             aria-label="مشاهده همه نظرهای جامعه رواج"
             title="مشاهده همه نظرات"
             className="group inline-flex h-10 w-fit shrink-0 items-center justify-center gap-1.5 rounded-2xl bg-violet-50 px-3 text-[11px] font-black text-violet-700 no-underline shadow-[0_12px_34px_rgba(109,40,217,0.08)] transition-all duration-300 hover:-translate-x-1 hover:bg-violet-100 sm:absolute sm:left-0 sm:top-2 sm:h-11 sm:gap-2 sm:px-4 sm:text-[12px]"
@@ -533,13 +533,13 @@ function ReviewCard({
 
         <div className="grid grid-cols-2 gap-3">
           <SmallCounter
-            href="/reviews?type=likes"
+            href="/weekly-discovery?type=likes"
             icon={Heart}
             value={review.likes}
             iconClassName="fill-rose-500 text-rose-500"
           />
           <SmallCounter
-            href="/reviews?type=comments"
+            href="/weekly-discovery?type=comments"
             icon={MessageCircle}
             value={review.comments}
             iconClassName="text-slate-500"

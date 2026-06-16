@@ -30,7 +30,7 @@ import {
 const HERO_IMAGE = "/images/faq/faq-hero.webp";
 const SUPPORT_IMAGE = "/images/faq/faq-support.webp";
 const CONTACT_HREF = "/contact";
-const SUBMIT_PRODUCT_HREF = "/products/new";
+const SUBMIT_PRODUCT_HREF = "/me?view=product-submit";
 
 type FilterOption = {
   id: FaqFilterKey;

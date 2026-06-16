@@ -1,3 +1,6 @@
+import { ravajSearchItems } from "@/data/ravaj-search-data";
+import { normalizeRavajBadges } from "@/lib/ravaj-badges";
+
 export type ProductKind = "website" | "app" | "physical" | "saas" | "ai" | "plugin" | "api" | "mvp" | "digital";
 export type ProductStatus = "active" | "beta" | "building" | "ready" | "preorder" | "out-of-stock" | "prototype" | "stopped";
 
@@ -544,6 +547,7 @@ export const testProducts: ProductDetail[] = [
 
 const mutableProducts: ProductDetail[] = testProducts.map((product: ProductDetail) => ({
   ...product,
+  badges: normalizeRavajBadges(product.badges, 3),
   discussions: [...product.discussions],
   reactions: product.reactions.map((reaction: ProductReaction) => ({ ...reaction })),
 }));
@@ -561,8 +565,57 @@ export function listProducts(): ProductSummary[] {
   }));
 }
 
+
+const productSlugAliases: Record<string, string> = {
+  "luman-lamp": "luman-desk-lamp",
+  "smart-keyfinder": "smart-key-finder",
+  "fittop": "fitop",
+};
+
+const manualProductSearchItems = {
+  darsyar: { id: "darsyar", title: "درسیار", subtitle: "آموزش", description: "ابزار آموزشی سبک برای برنامه‌ریزی درس، تمرین و پیگیری پیشرفت یادگیری.", category: "apps", tags: ["آموزش", "کاربردی"], keywords: ["آموزش", "درس", "یادگیری"], views: 1680, comments: 58, growth: 14, popularity: 74, hasTrial: true },
+  landino: { id: "landino", title: "لندینو", subtitle: "صفحه معرفی محصول", description: "ابزار ساخت صفحه معرفی محصول، فرم انتظار و کارت اشتراک برای سازنده‌های کوچک.", category: "websites", tags: ["کاربردی", "وبسایت"], keywords: ["لندینگ", "معرفی محصول", "سازنده"], views: 1420, comments: 44, growth: 11, popularity: 70, hasTrial: true },
+  codesnap: { id: "codesnap", title: "کداسنپ", subtitle: "ابزار توسعه", description: "ابزار سریع برای ثبت، مستندسازی و اشتراک تکه‌کدهای کاربردی تیم‌های فنی.", category: "tools", tags: ["ابزار", "مدیریت کار تیمی"], keywords: ["کد", "توسعه", "مستندسازی"], views: 1260, comments: 39, growth: 10, popularity: 68, hasTrial: true },
+  fitnote: { id: "fitnote", title: "فیت‌نوت", subtitle: "سلامت و برنامه‌ریزی", description: "دفترچه هوشمند برای ثبت عادت‌ها، تمرین‌ها و یادداشت‌های روزانه سلامت.", category: "apps", tags: ["اپلیکیشن", "کاربردی"], keywords: ["سلامت", "عادت", "تمرین"], views: 1180, comments: 36, growth: 9, popularity: 63, isFree: true },
+  sharjino: { id: "sharjino", title: "شارژینو", subtitle: "مدیریت ساختمان", description: "محصول مرتبط با مدیریت شارژ، پرداخت‌ها و گزارش ماهانه ساختمان.", category: "websites", tags: ["کاربردی", "عرضه‌شده"], keywords: ["ساختمان", "شارژ", "پرداخت"], views: 980, comments: 31, growth: 8, popularity: 61, hasTrial: true },
+  "hamyar-building": { id: "hamyar-building", title: "همیار ساختمان", subtitle: "ابزار مدیریت ساختمان", description: "ابزار ساده برای پیگیری پرداخت، درخواست‌های ساکنان و اطلاع‌رسانی ساختمان.", category: "tools", tags: ["کاربردی", "پیشنهادی"], keywords: ["ساختمان", "مدیریت", "ساکنان"], views: 870, comments: 27, growth: 7, popularity: 59, hasTrial: true },
+  "modir-sakhtemoon": { id: "modir-sakhtemoon", title: "مدیرساختمون", subtitle: "SaaS ساختمان", description: "داشبورد مدیریت هزینه‌ها، اطلاعیه‌ها و گزارش‌های ماهانه برای مدیر ساختمان.", category: "saas", tags: ["کاربردی", "در حال رشد"], keywords: ["ساختمان", "SaaS", "گزارش"], views: 1050, comments: 33, growth: 12, popularity: 66, hasTrial: true },
+} as const;
+
+const generatedProductCache = new Map<string, ProductDetail>();
+
+function normalizeProductSlug(slug: string) {
+  return productSlugAliases[slug] ?? slug;
+}
+
+function searchItemKindToProductKind(category: string): ProductKind {
+  if (category === "apps") return "app";
+  if (category === "websites") return "website";
+  if (category === "physical") return "physical";
+  if (category === "ai") return "ai";
+  return "saas";
+}
+
+function createGeneratedProduct(slug: string): ProductDetail | undefined {
+  const item = ravajSearchItems.find((entry) => {
+    const rawKind = entry.kind ?? entry.type ?? entry.itemType ?? entry.contentType;
+    return entry.id === slug && (!rawKind || rawKind === "products" || rawKind === "product");
+  }) ?? manualProductSearchItems[slug as keyof typeof manualProductSearchItems];
+
+  if (!item) return undefined;
+  const kind = searchItemKindToProductKind(item.category);
+  const product: ProductDetail = {
+    name: item.title, slug: item.id, tagline: item.subtitle || item.description, description: item.description, kind, status: item.hasTrial ? "beta" : "active", category: item.subtitle || "محصول ایرانی", subCategory: item.category, officialUrl: `https://example.com/${item.id}`, demoUrl: `https://example.com/${item.id}/demo`, primaryCtaLabel: item.hasTrial ? "مشاهده نسخه آزمایشی" : item.isFree ? "شروع رایگان" : "مشاهده محصول", primaryCtaUrl: `https://example.com/${item.id}`, secondaryCtaLabel: "ذخیره در رواج", introducedAt: "خرداد ۱۴۰۵", lastUpdate: "خرداد ۱۴۰۵", creator: creator(`تیم ${item.title}`, item.title.slice(0, 2), "سازنده‌ای که محصول خود را برای کشف، بازخورد و رشد در رواج معرفی کرده است."), gallery: [{ src: `/images/products/${item.id}.webp`, alt: `${item.title} - تصویر محصول`, title: item.title }], stats: { supporters: new Intl.NumberFormat("en-US").format(item.views), followers: new Intl.NumberFormat("en-US").format(item.popularity * 10), discussions: new Intl.NumberFormat("en-US").format(item.comments), rank: String(Math.max(1, 100 - item.popularity)) }, badges: normalizeRavajBadges(item.tags.length ? item.tags : [item.hasTrial ? "نسخه آزمایشی" : "عرضه‌شده"], 3), features: ["معرفی‌شده در رواج برای دریافت بازخورد کاربران", "قابل بررسی، ذخیره و دنبال‌کردن توسط کاربران", "دارای مسیر ارتباط یا اقدام اصلی برای کاربر"], suitableFor: ["کاربران علاقه‌مند", "سازنده‌ها و تیم‌های کوچک", "کسب‌وکارهای ایرانی"], productInfo: makeInfo([{ label: "نوع محصول", value: item.subtitle || "محصول ایرانی" }, { label: "دسته‌بندی", value: item.category }, { label: "وضعیت", value: item.hasTrial ? "نسخه آزمایشی" : "عرضه‌شده" }, { label: "بازدید", value: new Intl.NumberFormat("fa-IR").format(item.views) }, { label: "تعامل", value: new Intl.NumberFormat("fa-IR").format(item.comments) }]), reactions: baseReactions, updates: baseUpdates(item.title), discussions: baseDiscussions(item.id), similarProducts: similarProducts(),
+  };
+  generatedProductCache.set(slug, product);
+  return product;
+}
+
 export function getProductBySlug(slug: string): ProductDetail | undefined {
-  return mutableProducts.find((product) => product.slug === slug);
+  const normalizedSlug = normalizeProductSlug(slug);
+  const product = mutableProducts.find((item) => item.slug === normalizedSlug);
+  if (product) return product;
+  return generatedProductCache.get(slug) ?? createGeneratedProduct(slug);
 }
 
 export function getProductsByKind(kind: ProductKind): ProductSummary[] {

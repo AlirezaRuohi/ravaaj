@@ -105,7 +105,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       user,
-      redirectTo: "/dashboard",
+      redirectTo: "/me",
       message: "مشخصاتت با موفقیت ذخیره شد.",
     });
   } catch {

@@ -157,25 +157,6 @@ const iconMap: Record<IconName, LucideIcon> = {
   zap: Zap,
 };
 
-const needsBySlug: Record<string, NeedDetail> = {
-  "building-charge-app": {
-    slug: "building-charge-app",
-    category: "اپلیکیشن",
-    tag: "داغ این هفته",
-    title: "اپلیکیشن هوشمند مدیریت شارژ ساختمان",
-    description:
-      "ابزاری برای محاسبه خودکار شارژ، یادآوری پرداخت، گزارش شفاف و پرداخت آنلاین که کار مدیر ساختمان و ساکنان را ساده‌تر می‌کند.",
-    author: "الهام رضایی",
-    rank: "رتبه ۳ در اپلیکیشن‌ها",
-    supportCount: 2450,
-    testers: 980,
-    payers: 312,
-    followers: 1340,
-    medianPrice: 24800,
-    weeklyGrowth: 18,
-  },
-};
-
 const pains = [
   {
     title: "اکسل و دفترچه",

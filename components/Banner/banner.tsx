@@ -76,7 +76,7 @@ export default function RavajHero({
   visualAlt = "تصویر سه‌بعدی معرفی محصولات تازه، کشف ترندها و دیده‌شدن سازنده‌ها در رواج",
   avatarImages = defaultAvatarImages,
   discoverHref = "/products",
-  submitProductHref = "/submit-product",
+  submitProductHref = "/me?view=product-submit-product",
 }: RavajHeroProps) {
   return (
     <section

@@ -3,7 +3,7 @@ import RavajFooter from "@/components/layout/Footer";
 import RavajHeader from "@/components/layout/Header";
 import DasteBandiSection from "@/components/Sections/DasteBandiSection";
 import IdeasToProductsSection from "@/components/Sections/IdeasToProductsSection";
-import KashYekiMisakhtSection from "@/components/Sections/KashYekiMisakhtSection ";
+import KashYekiMisakhtSection from "@/components/Sections/KashYekiMisakhtSection";
 import RavajCommunitySection from "@/components/Sections/RavajCommunitySection";
 import RavajEducationSection from "@/components/Sections/RavajEducationSection";
 import RavajHowItWorksSection from "@/components/Sections/RavajHowItWorksSection";

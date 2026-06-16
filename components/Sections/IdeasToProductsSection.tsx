@@ -61,11 +61,11 @@ const ideas: IdeaItem[] = [
     title: "ابزار مدیریت سفارش اینستاگرام",
     description:
       "برای فروشنده‌هایی که سایت ندارند و سفارش‌ها را از دایرکت، واتساپ و تماس پیگیری می‌کنند.",
-    href: "/ideas/instagram-order-tool",
+    href: "/needs/instagram-order-tool",
     stage: "دموی قابل تست",
     stageIcon: MousePointerClick,
     visual: "digital",
-    imageSrc: "/ideas/images/instagram-order-tool.webp",
+    imageSrc: "/needs/images/instagram-order-tool.webp",
     imageAlt: "تصویر ایده ابزار مدیریت سفارش اینستاگرام با موبایل، چت‌ها و جریان ثبت و ارسال سفارش",
     visualFit: "cover",
     targetAmount: "۱۸۰ میلیون",
@@ -81,11 +81,11 @@ const ideas: IdeaItem[] = [
     title: "دفتر برنامه‌ریزی پارچه‌ای",
     description:
       "دفتر قابل شخصی‌سازی برای برنامه‌ریزی روزانه، با جلد پارچه‌ای و بخش‌های مخصوص هدف‌گذاری.",
-    href: "/ideas/fabric-planner",
+    href: "/needs/fabric-planner",
     stage: "نمونه اولیه",
     stageIcon: Layers3,
     visual: "physical",
-    imageSrc: "/ideas/images/fabric-planner.webp",
+    imageSrc: "/needs/images/fabric-planner.webp",
     imageAlt: "تصویر ایده دفتر برنامه‌ریزی پارچه‌ای با جلد پارچه‌ای، برگه‌های برنامه‌ریزی و تب‌های رنگی",
     visualFit: "cover",
     targetAmount: "۹۰ میلیون",
@@ -100,11 +100,11 @@ const ideas: IdeaItem[] = [
     title: "چراغ رومیزی قابل حمل",
     description:
       "چراغی سبک و شارژی برای میز کار، مطالعه و سفر که برای رسیدن به نسخه نهایی دنبال بازخورد است.",
-    href: "/ideas/portable-desk-lamp",
+    href: "/needs/portable-desk-lamp",
     stage: "پروتوتایپ",
     stageIcon: FlaskConical,
     visual: "prototype",
-    imageSrc: "/ideas/images/portable-desk-lamp.webp",
+    imageSrc: "/needs/images/portable-desk-lamp.webp",
     imageAlt: "تصویر ایده چراغ رومیزی قابل حمل با نور گرم و طراحی شارژی و جمع‌وجور",
     visualFit: "cover",
     targetAmount: "۲۴۰ میلیون",
@@ -457,7 +457,7 @@ const ideasAccentStyle = {
 export default function IdeasToProductsSection() {
   const orderedIdeas = [...ideas].sort((a, b) => {
     const priority = (idea: IdeaItem) => {
-      if (idea.href === "/ideas/portable-desk-lamp") return 0;
+      if (idea.href === "/needs/portable-desk-lamp") return 0;
       if (idea.featured) return 1;
       return 2;
     };
@@ -499,7 +499,7 @@ export default function IdeasToProductsSection() {
           </div>
 
           <Link
-            href="/ideas"
+            href="/needs"
             aria-label="مشاهده همه ایده‌های رواج"
             title="مشاهده همه ایده‌ها"
             className="group inline-flex w-fit items-center justify-center gap-2 self-center text-[13px] font-black text-[var(--ideas-accent)] no-underline transition-all duration-300 hover:-translate-x-1 hover:text-[var(--ideas-accent-dark)] md:text-sm lg:absolute lg:left-0 lg:top-[52px] lg:text-[15px]"
@@ -542,7 +542,7 @@ export default function IdeasToProductsSection() {
             </div>
 
             <Link
-              href="/ideas/new"
+              href="/me?view=idea-submit"
               aria-label="ثبت ایده جدید در رواج"
               title="ثبت ایده جدید"
               className="group/new-idea inline-flex h-11 shrink-0 items-center justify-center rounded-2xl border border-slate-200 bg-white px-5 text-[13px] font-black text-slate-700 no-underline shadow-[0_12px_28px_rgba(43,31,93,0.06)] transition-[border-color,box-shadow,color] duration-500 hover:border-[var(--ideas-accent-ring)] hover:text-[var(--ideas-accent)] hover:shadow-[0_16px_36px_rgba(43,31,93,0.08)] active:brightness-95 md:h-10 md:rounded-xl md:px-4 md:text-[12px] lg:h-11 lg:rounded-2xl lg:px-5 lg:text-[13px]"

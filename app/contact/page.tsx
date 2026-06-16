@@ -540,7 +540,7 @@ export default function ContactPage() {
                 </div>
               </div>
               <a
-                href="/submit-product"
+                href="/me?view=product-submit-product"
                 className="ravaj-shine group mt-5 inline-flex w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-2xl bg-amber-500 px-4 py-3 text-sm font-black text-white transition-all duration-300 ease-out hover:-translate-y-0.5 hover:bg-amber-600 hover:shadow-[0_10px_24px_rgba(217,119,6,.22)] active:translate-y-0 active:scale-[.99] md:mt-6 md:max-w-[15rem] xl:max-w-none"
               >
                 <PackageCheck className="h-4 w-4 transition-transform duration-300 ease-out group-hover:scale-110 group-hover:-rotate-6" />

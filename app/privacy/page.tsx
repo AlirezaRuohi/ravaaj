@@ -402,7 +402,7 @@ export default function PrivacyPage() {
               </ul>
 
               <Link
-                href="/cookies"
+                href="/privacy"
                 className="group mt-3 inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border border-violet-100 bg-white px-4 py-2.5 text-xs font-extrabold text-violet-700 shadow-sm transition duration-300 hover:-translate-y-0.5 hover:bg-violet-50 hover:shadow-lg hover:shadow-violet-100 sm:mt-4 sm:px-5 sm:py-3 sm:text-sm xl:py-3.5"
               >
                 مدیریت تنظیمات کوکی‌ها
@@ -423,7 +423,7 @@ export default function PrivacyPage() {
                 </div>
               ))}
             </div>
-            <Link href="/account/privacy" className="group mt-3 inline-flex cursor-pointer items-center gap-2 self-start text-xs font-extrabold text-violet-700 transition hover:text-violet-800 sm:text-sm xl:mt-4">
+            <Link href="/privacy" className="group mt-3 inline-flex cursor-pointer items-center gap-2 self-start text-xs font-extrabold text-violet-700 transition hover:text-violet-800 sm:text-sm xl:mt-4">
               مشاهده راهنمای کامل حقوق کاربران
               <ChevronLeft className="h-5 w-5 transition duration-300 group-hover:-translate-x-1" aria-hidden="true" />
             </Link>

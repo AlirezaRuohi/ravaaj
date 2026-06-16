@@ -184,8 +184,8 @@ export function getItemKind(item: RavajSearchItem): Exclude<ContentTypeKey, "all
 
 export function getItemHref(item: RavajSearchItem) {
   const kind = getItemKind(item);
-  if (kind === "ideas") return `/ideas/${item.id}`;
-  if (kind === "campaigns") return `/campaigns/${item.id}`;
+  if (kind === "ideas") return `/needs/${item.id}`;
+  if (kind === "campaigns") return `/hamrahi/${item.id}`;
   return `/products/${item.id}`;
 }
 

@@ -6,7 +6,7 @@
  * app/(dashboard)/me/page.tsx
  *
  * مسیر تصویر بنر:
- * public/images/dashboard/cheerful-purple-mascot.png
+ * public/images/me/cheerful-purple-mascot.png
  *
  * وابستگی‌ها:
  * - next/image
@@ -138,7 +138,7 @@ type SmallCard = {
   tone: Tone;
 };
 
-const MASCOT_IMAGE_SRC = "/images/dashboard/cheerful-purple-mascot.webp";
+const MASCOT_IMAGE_SRC = "/images/me/cheerful-purple-mascot.webp";
 
 const toneClasses: Record<Tone, {
   soft: string;
@@ -242,10 +242,10 @@ function getSidebarGroupId(view: DashboardView): SidebarGroupId | null {
 }
 
 const quickActions = [
-  { title: "ثبت محصول", description: "محصول جدید ثبت کن", icon: Box, tone: "emerald" as Tone, href: "/me/products/new" },
-  { title: "ثبت نیاز", description: "نیاز جدید ثبت کن", icon: ClipboardList, tone: "sky" as Tone, href: "/me/needs/new" },
-  { title: "ثبت ایده", description: "ایده جدید بساز", icon: Lightbulb, tone: "orange" as Tone, href: "/me/ideas/new" },
-  { title: "ساخت همراهی", description: "همراهی جدید بساز", icon: Heart, tone: "violet" as Tone, href: "/me/campaigns/new" },
+  { title: "ثبت محصول", description: "محصول جدید ثبت کن", icon: Box, tone: "emerald" as Tone, href: "/me?view=product-submit" },
+  { title: "ثبت نیاز", description: "نیاز جدید ثبت کن", icon: ClipboardList, tone: "sky" as Tone, href: "/me?view=need-submit" },
+  { title: "ثبت ایده", description: "ایده جدید بساز", icon: Lightbulb, tone: "orange" as Tone, href: "/me?view=idea-submit" },
+  { title: "ساخت همراهی", description: "همراهی جدید بساز", icon: Heart, tone: "violet" as Tone, href: "/me?view=hamrahi-submit" },
 ];
 
 const taskItems: TaskItem[] = [
@@ -284,10 +284,10 @@ const taskItems: TaskItem[] = [
 ];
 
 const summaryCards: SummaryCard[] = [
-  { title: "محصولات من", value: "۲", detail: "۱ در انتظار تأیید", icon: Box, tone: "violet", href: "/me/products" },
-  { title: "نیازهای من", value: "۳", detail: "۱ نیاز داغ شده", icon: ClipboardList, tone: "sky", href: "/me/needs" },
-  { title: "ایده‌ها و همراهی‌های من", value: "۲", detail: "۱ کمپین فعال", icon: Lightbulb, tone: "orange", href: "/me/campaigns" },
-  { title: "حمایت‌های من", value: "۴", detail: "۱ پاداش آماده", icon: Heart, tone: "rose", href: "/me/supports" },
+  { title: "محصولات من", value: "۲", detail: "۱ در انتظار تأیید", icon: Box, tone: "violet", href: "/me?view=products" },
+  { title: "نیازهای من", value: "۳", detail: "۱ نیاز داغ شده", icon: ClipboardList, tone: "sky", href: "/me?view=needs" },
+  { title: "ایده‌ها و همراهی‌های من", value: "۲", detail: "۱ کمپین فعال", icon: Lightbulb, tone: "orange", href: "/me?view=campaigns" },
+  { title: "حمایت‌های من", value: "۴", detail: "۱ پاداش آماده", icon: Heart, tone: "rose", href: "/me?view=supports" },
 ];
 
 const timelineItems: TimelineItem[] = [
@@ -4295,7 +4295,7 @@ function MiniShortcuts() {
           );
         })}
       </div>
-      <Link href="/me/actions" className="mt-3 inline-flex text-xs font-black text-violet-700">
+      <Link href="/me?view=actions" className="mt-3 inline-flex text-xs font-black text-violet-700">
         مشاهده همه میانبرها
       </Link>
     </div>

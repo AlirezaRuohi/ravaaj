@@ -34,7 +34,7 @@ const cards: PromoCard[] = [
     description: "نیازی داری که هنوز محصول خوبی برای آن پیدا نکردی؟",
     helper: "ثبتش کن تا بقیه ببینند و سازنده‌ها برای ساختش اقدام کنند.",
     cta: "نیازم را ثبت کنم",
-    href: "/needs/new",
+    href: "/me?view=need-submit",
     imageSrc: "/images/ravaj-promo-cards/need-lightbulb.svg",
     imageAlt: "تصویر سه‌بعدی لامپ برای ثبت نیاز در رواج",
     accent: "green",
@@ -51,7 +51,7 @@ const cards: PromoCard[] = [
     description:
       "در رواج می‌تونی محصولت را به‌سادگی معرفی کنی و از طریق پیام، واتساپ، اینستاگرام یا تماس مشتری بگیری.",
     cta: "محصولم را معرفی کنم",
-    href: "/submit",
+    href: "/me?view=product-submit",
     imageSrc: "/images/ravaj-promo-cards/purple-bag.svg",
     imageAlt: "تصویر سه‌بعدی کیف بنفش برای معرفی محصول",
     accent: "purple",

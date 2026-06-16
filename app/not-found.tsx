@@ -10,7 +10,7 @@ import Link from "next/link";
  * public/images/errors/404.png
  * public/images/illustrations/products.svg
  * public/images/illustrations/wishes.svg
- * public/images/illustrations/ideas.svg
+ * public/images/illustrations/needs.svg
  * public/images/illustrations/profile.svg
  *
  * این فایل هدر ندارد و برایش فاصله مخصوص هدر هم در نظر گرفته نشده است.
@@ -78,9 +78,9 @@ const suggestedRoutes = [
     title: "ایده‌هایی که می‌توانند محصول شوند",
     description: "ایده‌ها و پروتوتایپ‌های جذاب در حال رشد را ببین",
     action: "دیدن ایده‌ها",
-    href: "/ideas",
+    href: "/needs",
     tone: "purple" as const,
-    imageSrc: "/images/illustrations/ideas.svg",
+    imageSrc: "/images/illustrations/needs.svg",
   },
   {
     title: "برای من",
@@ -220,7 +220,7 @@ export default function NotFound() {
               className="grid items-center gap-5 lg:grid-cols-[1fr_1.45fr_90px]"
             >
               <Link
-                href="/support"
+                href="/contact"
                 className="group order-3 inline-flex h-[58px] cursor-pointer items-center justify-center gap-3 justify-self-center rounded-[15px] border-2 border-[#6426f3] bg-white px-8 text-base font-black text-[#6426f3] transition-all duration-300 hover:-translate-y-1 hover:bg-[#f5efff] hover:shadow-[0_22px_48px_rgba(100,38,243,0.14)] active:translate-y-0 lg:order-1 lg:justify-self-start"
               >
                 <span>تماس با پشتیبانی</span>

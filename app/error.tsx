@@ -106,7 +106,7 @@ export default function ErrorPage({
             <div dir="ltr" className="mx-auto mt-5 grid w-full gap-4 sm:grid-cols-2 sm:gap-8 xl:gap-9">
               <Link
                 dir="rtl"
-                href="/support"
+                href="/contact"
                 className="secondary-cta group inline-flex h-[60px] cursor-pointer items-center justify-center gap-3 overflow-hidden rounded-[18px] border-2 border-transparent bg-white px-5 text-[15px] font-black text-[#d6962d] shadow-[0_18px_42px_rgba(255,168,0,0.10)] transition-all duration-300 active:translate-y-0 sm:h-[62px]"
               >
                 <span className="secondary-fill" aria-hidden="true" />

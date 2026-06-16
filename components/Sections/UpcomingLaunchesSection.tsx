@@ -160,7 +160,7 @@ export default function UpcomingLaunchesSection() {
           </div>
 
           <Link
-            href="/launches"
+            href="/hamrahi"
             aria-label="مشاهده همه لانچ‌های رواج"
             title="مشاهده همه لانچ‌های رواج"
             className="group inline-flex w-fit items-center justify-center gap-2 self-center text-[13px] font-black text-violet-700 no-underline transition-all duration-300 hover:-translate-x-1 hover:text-violet-800 md:text-sm lg:absolute lg:left-0 lg:top-[52px] lg:text-[15px]"

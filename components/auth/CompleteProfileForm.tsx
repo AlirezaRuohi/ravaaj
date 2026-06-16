@@ -60,7 +60,7 @@ function validateUsername(value: string) {
 
 export default function CompleteProfileForm({
   submitUrl = "/api/auth/complete-profile",
-  redirectTo = "/dashboard",
+  redirectTo = "/me",
 }: CompleteProfileFormProps) {
   const [name, setName] = useState("");
   const [username, setUsername] = useState("");

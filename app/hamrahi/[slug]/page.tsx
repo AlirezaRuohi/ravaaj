@@ -6,6 +6,8 @@
 // The intro section remains universal for physical, digital, service, and non-physical products.
 
 import React, { useMemo, useState } from "react";
+import { useParams } from "next/navigation";
+import { getHamrahiBySlug } from "@/lib/ravaj-hamrahi";
 import {
   ArrowLeft,
   BarChart3,
@@ -3321,8 +3323,23 @@ function PersistentDecisionSections({
 }
 
 function HamrahiDetailFunctionalPageContent({ mediaItems = defaultHamrahiMediaItems }: { mediaItems?: HamrahiMediaItem[] }) {
+  const params = useParams<{ slug: string }>();
+  const item = getHamrahiBySlug(params?.slug);
   const [activeTab, setActiveTab] = useState<string>("intro");
   const [selectedPackage, setSelectedPackage] = useState("silver");
+
+  if (!item) {
+    return (
+      <main dir="rtl" className="min-h-screen bg-[#fbf9ff] px-4 pt-28 text-slate-900 [font-family:var(--font-vazirmatn),var(--font-iransans),Tahoma,sans-serif]">
+        <div className="mx-auto max-w-2xl rounded-[2rem] border border-violet-100 bg-white p-6 text-right shadow-[0_20px_70px_rgba(76,29,149,0.075)]">
+          <span className="inline-flex rounded-full bg-slate-100 px-4 py-2 text-xs font-black text-slate-500">دعوت پیدا نشد</span>
+          <h1 className="mt-4 text-2xl font-black text-slate-950">این دعوت به همراهی در رواج وجود ندارد</h1>
+          <p className="mt-3 text-sm font-bold leading-8 text-slate-500">ممکن است لینک تغییر کرده باشد یا این دعوت هنوز منتشر نشده باشد.</p>
+          <a href="/hamrahi" className="mt-5 inline-flex rounded-2xl bg-violet-700 px-5 py-3 text-sm font-black text-white">بازگشت به همراهی‌ها</a>
+        </div>
+      </main>
+    );
+  }
 
   const handleTabClick = (id: string) => {
     setActiveTab(id);
@@ -3333,8 +3350,8 @@ function HamrahiDetailFunctionalPageContent({ mediaItems = defaultHamrahiMediaIt
 
   const handleShare = async () => {
     const shareData = {
-      title: "ابزار مدیریت سفارش اینستاگرام",
-      text: "جزئیات همراهی با ابزار مدیریت سفارش اینستاگرام در رواج",
+      title: item.title,
+      text: `جزئیات همراهی با ${item.title} در رواج`,
       url: typeof window !== "undefined" ? window.location.href : "",
     };
 

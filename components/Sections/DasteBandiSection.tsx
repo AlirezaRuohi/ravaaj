@@ -163,7 +163,7 @@ export default function DasteBandiSection() {
           </div>
 
           <Link
-            href="/categories"
+            href="/products"
             aria-label="مشاهده همه دسته‌بندی‌های رواج"
             title="مشاهده همه دسته‌بندی‌های رواج"
             className="group mt-4 inline-flex h-10 w-fit shrink-0 items-center justify-center gap-2 rounded-2xl px-3 text-[12px] font-black text-violet-700 no-underline transition-all duration-300 hover:-translate-x-1 hover:text-violet-800 md:mt-5 md:text-[13px] lg:absolute lg:left-0 lg:top-4 lg:mt-0 lg:h-10 lg:px-0 lg:text-[13px] xl:text-sm"

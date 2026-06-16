@@ -109,7 +109,7 @@ const guides: Record<string, GuideData> = {
     audience: "مناسب سازنده‌ها",
     heroImage,
     heroAlt: "تصویرسازی کتاب آموزشی رواج برای آموزش ثبت محصول",
-    primaryCta: { label: "شروع ثبت محصول", href: "/dashboard/products/new" },
+    primaryCta: { label: "شروع ثبت محصول", href: "/me?view=product-submit" },
     secondaryCta: { label: "بازگشت به راهنماها", href: "/guide" },
     badges: commonBadges,
     checklist: [
@@ -180,7 +180,7 @@ const guides: Record<string, GuideData> = {
     audience: "مناسب کاربران جدید",
     heroImage,
     heroAlt: "تصویرسازی کتاب آموزشی رواج برای ثبت‌نام",
-    primaryCta: { label: "شروع ثبت‌نام", href: "/auth/register" },
+    primaryCta: { label: "شروع ثبت‌نام", href: "/auth" },
     secondaryCta: { label: "بازگشت به راهنماها", href: "/guide" },
     badges: [
       { label: "سریع و ساده", icon: CheckCircle2 },
@@ -244,7 +244,7 @@ const guides: Record<string, GuideData> = {
     audience: "مناسب ایده‌پردازها",
     heroImage,
     heroAlt: "تصویرسازی کتاب آموزشی رواج برای ثبت ایده",
-    primaryCta: { label: "ثبت ایده جدید", href: "/dashboard/ideas/new" },
+    primaryCta: { label: "ثبت ایده جدید", href: "/me?view=idea-submit" },
     secondaryCta: { label: "بازگشت به راهنماها", href: "/guide" },
     badges: [
       { label: "مرحله‌ای", icon: CheckCircle2 },
@@ -292,7 +292,7 @@ const guides: Record<string, GuideData> = {
       description:
         "راهنمای ثبت ایده در رواج؛ از نوشتن عنوان و توضیح مسئله تا انتشار، دریافت بازخورد و بهبود ایده.",
       keywords: ["ثبت ایده", "آموزش ثبت ایده", "ایده در رواج", "راهنمای ایده‌پردازی"],
-      canonical: "/guide/ideas",
+      canonical: "/guide/needs",
       ogImage: "/images/guide/details/og-ideas.jpg",
     },
   },
@@ -308,7 +308,7 @@ const guides: Record<string, GuideData> = {
     audience: "مناسب کمپین‌سازها",
     heroImage,
     heroAlt: "تصویرسازی کتاب آموزشی رواج برای ساخت کمپین",
-    primaryCta: { label: "شروع ساخت کمپین", href: "/dashboard/campaigns/new" },
+    primaryCta: { label: "شروع ساخت کمپین", href: "/me?view=hamrahi-submit" },
     secondaryCta: { label: "بازگشت به راهنماها", href: "/guide" },
     badges: [
       { label: "مرحله‌ای", icon: CheckCircle2 },
@@ -356,7 +356,7 @@ const guides: Record<string, GuideData> = {
       description:
         "راهنمای ساخت کمپین در رواج؛ تعیین هدف، انتخاب محصول، تعریف هدیه، ارسال برای بررسی و پیگیری عملکرد کمپین.",
       keywords: ["ثبت کمپین", "ساخت کمپین در رواج", "کمپین محصول", "آموزش کمپین"],
-      canonical: "/guide/campaigns",
+      canonical: "/guide/hamrahi",
       ogImage: "/images/guide/details/og-campaigns.jpg",
     },
   },
@@ -372,7 +372,7 @@ const guides: Record<string, GuideData> = {
     audience: "مناسب سازنده‌ها",
     heroImage,
     heroAlt: "تصویرسازی آموزشی رواج برای مدیریت کمپین",
-    primaryCta: { label: "رفتن به کمپین‌ها", href: "/dashboard/campaigns" },
+    primaryCta: { label: "رفتن به کمپین‌ها", href: "/me?view=campaigns" },
     secondaryCta: { label: "بازگشت به راهنماها", href: "/guide" },
     badges: [
       { label: "داشبوردی", icon: BarChart3 },
@@ -436,7 +436,7 @@ const guides: Record<string, GuideData> = {
     audience: "مناسب همه کاربران",
     heroImage,
     heroAlt: "تصویرسازی آموزشی رواج برای گفت‌وگوها",
-    primaryCta: { label: "رفتن به پیام‌ها", href: "/dashboard/messages" },
+    primaryCta: { label: "رفتن به پیام‌ها", href: "/me?view=messages" },
     secondaryCta: { label: "بازگشت به راهنماها", href: "/guide" },
     badges: [
       { label: "ساده", icon: CheckCircle2 },
@@ -564,7 +564,7 @@ const guides: Record<string, GuideData> = {
     audience: "مناسب کاربران و سازنده‌ها",
     heroImage,
     heroAlt: "تصویرسازی آموزشی رواج برای پرداخت‌ها و هدایا",
-    primaryCta: { label: "مشاهده پرداخت‌ها", href: "/dashboard/payments" },
+    primaryCta: { label: "مشاهده پرداخت‌ها", href: "/me?view=payments" },
     secondaryCta: { label: "بازگشت به راهنماها", href: "/guide" },
     badges: [
       { label: "امن", icon: ShieldCheck },

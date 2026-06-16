@@ -175,7 +175,7 @@ export default function RavajAuthPage() {
                     </label>
 
                     <a
-                      href="/forgot-password"
+                      href="/auth"
                       className="text-[12px] font-black text-violet-700 no-underline transition-colors duration-300 hover:text-violet-900"
                     >
                       رمزت را فراموش کردی؟

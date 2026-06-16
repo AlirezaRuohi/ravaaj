@@ -30,7 +30,7 @@ type VerifyResponse = {
     phone: string;
     profileCompleted?: boolean;
   };
-  next?: "complete-profile" | "dashboard";
+  next?: "complete-profile" | "me";
   redirectTo?: string;
 };
 
@@ -259,7 +259,7 @@ export default function AuthModal({
       }
 
       window.location.href =
-        data.next === "complete-profile" ? "/complete-profile" : "/dashboard";
+        data.next === "complete-profile" ? "/complete-profile" : "/me";
     } catch (err) {
       setError(err instanceof Error ? err.message : "کد واردشده صحیح نیست.");
     } finally {
