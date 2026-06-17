@@ -1,0 +1,111 @@
+:root {
+  --ravaj-violet: #6d28d9;
+  --ravaj-violet-soft: #f3e8ff;
+  --ravaj-border: #e2e8f0;
+}
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { background: #f8fafc; }
+
+.admin-input,
+.admin-select {
+  width: 100%;
+  min-width: 0;
+  height: 2.35rem;
+  border-radius: 0.85rem;
+  border: 1px solid rgb(226 232 240);
+  background: white;
+  padding: 0 0.75rem;
+  font-size: 0.8125rem;
+  font-weight: 750;
+  color: rgb(30 41 59);
+  outline: none;
+  transition: border-color .18s ease, box-shadow .18s ease, background .18s ease;
+}
+.admin-input:focus,
+.admin-select:focus {
+  border-color: rgb(196 181 253);
+  background: #fff;
+  box-shadow: 0 0 0 4px rgb(237 233 254);
+}
+.admin-textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 5rem;
+  max-height: 12rem;
+  resize: vertical;
+  border-radius: 0.95rem;
+  border: 1px solid rgb(226 232 240);
+  background: white;
+  padding: 0.72rem 0.8rem;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1.8;
+  color: rgb(30 41 59);
+  outline: none;
+  transition: border-color .18s ease, box-shadow .18s ease;
+}
+.admin-textarea:focus {
+  border-color: rgb(196 181 253);
+  box-shadow: 0 0 0 4px rgb(237 233 254);
+}
+
+.admin-scrollbar::-webkit-scrollbar,
+nav::-webkit-scrollbar,
+main::-webkit-scrollbar,
+.overflow-x-auto::-webkit-scrollbar,
+.overflow-y-auto::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+.admin-scrollbar::-webkit-scrollbar-thumb,
+nav::-webkit-scrollbar-thumb,
+main::-webkit-scrollbar-thumb,
+.overflow-x-auto::-webkit-scrollbar-thumb,
+.overflow-y-auto::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 999px;
+}
+.admin-scrollbar::-webkit-scrollbar-thumb:hover,
+nav::-webkit-scrollbar-thumb:hover,
+main::-webkit-scrollbar-thumb:hover,
+.overflow-x-auto::-webkit-scrollbar-thumb:hover,
+.overflow-y-auto::-webkit-scrollbar-thumb:hover {
+  background: #a78bfa;
+}
+
+@media (max-width: 768px) {
+  .admin-input,
+  .admin-select { height: 2.5rem; }
+}
+
+/* UI Completion Pass: density, cards, right rail and tables */
+.admin-surface {
+  background: radial-gradient(circle at top right, rgba(109, 40, 217, 0.08), transparent 34rem), #f8fafc;
+}
+.admin-table-sticky-shadow {
+  box-shadow: -18px 0 28px rgba(15, 23, 42, 0.055);
+}
+.admin-focus-ring:focus-visible,
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 4px rgb(237 233 254), 0 0 0 1px rgb(124 58 237);
+}
+.admin-density-compact td,
+.admin-density-compact th {
+  padding-top: 0.65rem;
+  padding-bottom: 0.65rem;
+}
+.admin-right-rail {
+  position: sticky;
+  top: 1rem;
+  align-self: start;
+}
+@media (max-width: 1280px) {
+  .admin-right-rail { position: static; }
+}

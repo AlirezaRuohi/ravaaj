@@ -1,5 +1,5 @@
-import AdminWorkspace from "./_components/AdminWorkspace";
+import { DashboardClient } from "./_components/DashboardClient";
 
-export default function AdminPage() {
-  return <AdminWorkspace section="overview" />;
+export default function AdminDashboardPage() {
+  return <DashboardClient />;
 }

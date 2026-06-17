@@ -1,10 +1,7 @@
 import type { ReactNode } from "react";
-
-export const metadata = {
-  title: "ادمین رواج",
-  robots: { index: false, follow: false },
-};
+import "./admin.css";
+import { AdminShell } from "./_components/AdminShell";
 
 export default function AdminLayout({ children }: { children: ReactNode }) {
-  return children;
+  return <AdminShell>{children}</AdminShell>;
 }

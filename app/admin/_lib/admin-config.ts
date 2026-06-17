@@ -1,0 +1,143 @@
+import type { EntityKind, RavajTemplateDb } from "../_data/ravaj-template-db";
+
+export type AdminRouteConfig = {
+  slug: string;
+  entity: EntityKind;
+  title: string;
+  singular: string;
+  description: string;
+  group: "عملیات" | "موجودیت‌ها" | "مالی" | "اعتماد و پشتیبانی" | "رشد" | "سیستم";
+  badge?: string;
+  primaryAction?: string;
+  critical?: boolean;
+};
+
+export const adminRoutes: AdminRouteConfig[] = [
+  { slug: "queues", entity: "reviewQueues", title: "صف‌های کاری", singular: "آیتم صف", description: "Assignment، SLA، Locking، Escalation و کارهای فوری", group: "عملیات", badge: "P0", primaryAction: "تخصیص آیتم" },
+  { slug: "products", entity: "products", title: "محصولات", singular: "محصول", description: "Review، رسانه، پرداخت خارج از رواج، تگ، اتصال و Audit", group: "موجودیت‌ها", badge: "Review", primaryAction: "ثبت محصول از طرف سازنده" },
+  { slug: "product-edits", entity: "productEditRequests", title: "درخواست ویرایش محصول", singular: "درخواست ویرایش", description: "Diff قبل/بعد، اثر عمومی، ریسک تغییر و انتشار نسخه جدید", group: "موجودیت‌ها", primaryAction: "بررسی Diff" },
+  { slug: "media", entity: "mediaAssets", title: "رسانه‌ها", singular: "رسانه", description: "عکس، ویدیو، دمو، فایل و Evidence با Review مستقل", group: "موجودیت‌ها", primaryAction: "بررسی رسانه" },
+  { slug: "needs", entity: "needs", title: "نیازها", singular: "نیاز", description: "ثبت، ادغام، سیگنال، کامنت، اتصال به محصول/ایده و نیازهای داغ", group: "موجودیت‌ها" },
+  { slug: "ideas", entity: "ideas", title: "ایده‌ها", singular: "ایده", description: "دمو، ماکاپ، مرحله ساخت، ریسک، Milestone و آمادگی کمپین", group: "موجودیت‌ها" },
+  { slug: "campaigns", entity: "campaigns", title: "کمپین‌ها", singular: "کمپین", description: "پاداش، پرداخت، همراهان، Milestone، Refund، تسویه و اعتماد", group: "موجودیت‌ها", badge: "مالی", critical: true },
+  { slug: "users", entity: "users", title: "کاربران", singular: "کاربر", description: "User 360، پرداخت‌ها، تیکت‌ها، نشان‌ها، محدودیت‌ها و عملیات نمایندگی‌شده", group: "موجودیت‌ها" },
+  { slug: "creators", entity: "creators", title: "سازنده‌ها", singular: "سازنده", description: "Creator 360، احراز، مدارک، شبا، قرارداد، درآمد و سطح اعتماد", group: "موجودیت‌ها", critical: true },
+  { slug: "comments", entity: "comments", title: "کامنت و پاسخ", singular: "کامنت", description: "Approve، Hide، Remove، Redact، Warn، تبدیل به تیکت و Audit", group: "اعتماد و پشتیبانی", badge: "جدید" },
+  { slug: "signals", entity: "signals", title: "سیگنال‌ها", singular: "سیگنال", description: "Want، Save، Follow، Tester Intent، حذف اثر جعلی و Anti-abuse", group: "اعتماد و پشتیبانی" },
+  { slug: "messages", entity: "messageThreads", title: "پیام‌ها و درخواست خرید", singular: "پیام", description: "مشاهده محدود، Redaction، قفل مکالمه و پرداخت خارج از رواج", group: "اعتماد و پشتیبانی", critical: true },
+  { slug: "tickets", entity: "tickets", title: "تیکت‌ها", singular: "تیکت", description: "ورودی، خروجی، SLA، نیاز به پاسخ، مدرک و پرونده مرتبط", group: "اعتماد و پشتیبانی" },
+  { slug: "complaints", entity: "complaints", title: "شکایت و گزارش تخلف", singular: "شکایت", description: "Evidence، داوری داخلی، Enforcement، Refund و توقف تسویه", group: "اعتماد و پشتیبانی", badge: "SLA" },
+  { slug: "evidence", entity: "evidenceVault", title: "Evidence Vault", singular: "مدرک", description: "رسید، قرارداد، شبا، دمو، شکایت، Milestone و سطح محرمانگی", group: "اعتماد و پشتیبانی", critical: true },
+  { slug: "risks", entity: "riskFlags", title: "Trust & Safety", singular: "پرچم ریسک", description: "رفتار مشکوک، پرداخت خارج، رسانه مشکوک، Refund بالا و سازنده پرریسک", group: "اعتماد و پشتیبانی", badge: "Risk" },
+  { slug: "payments", entity: "payments", title: "پرداخت‌ها", singular: "پرداخت", description: "درگاه، وضعیت، Reconciliation، اثر روی کمپین و ریسک مالی", group: "مالی", critical: true },
+  { slug: "manual-payments", entity: "manualPayments", title: "پرداخت دستی", singular: "پرداخت دستی", description: "کارت‌به‌کارت، رسید، شماره پیگیری، بررسی مالی و اثر روی کمپین", group: "مالی", badge: "P0", critical: true },
+  { slug: "refunds", entity: "refunds", title: "Refund و اعتبار", singular: "Refund", description: "کامل/جزئی، اعتبار دستی، دلیل، پاداش مصرف‌شده و اثر مالی", group: "مالی", critical: true },
+  { slug: "settlements", entity: "settlements", title: "تسویه‌ها", singular: "تسویه", description: "Milestone، توقف، پرداخت، برگشت، شبا، قرارداد و Ledger", group: "مالی", critical: true },
+  { slug: "reconciliation", entity: "reconciliationCases", title: "مغایرت مالی", singular: "مغایرت", description: "matched، amount mismatch، duplicate و reconciliation case", group: "مالی", critical: true },
+  { slug: "ledger", entity: "ledgerEntries", title: "Ledger مالی", singular: "رکورد Ledger", description: "gross، fee، refund، hold، release، reverse و درآمد شناسایی‌شده", group: "مالی", critical: true },
+  { slug: "communications", entity: "communicationCampaigns", title: "ارتباطات و ارسال جمعی", singular: "کمپین ارتباطی", description: "ایمیل، پیامک، اعلان، تیکت جمعی، سگمنت، قالب و گزارش ارسال", group: "رشد", primaryAction: "ساخت کمپین ارتباطی" },
+  { slug: "badges", entity: "badges", title: "نشان‌ها و اعتبار", singular: "نشان", description: "اعطا، لغو، انقضا، توضیح اعتماد، نمایش عمومی و اثرسنجی", group: "رشد" },
+  { slug: "tags", entity: "tags", title: "تگ‌ها", singular: "تگ", description: "تگ زمان‌دار، متناقض، اولویت کارت، گزارش اثر و Audit", group: "رشد" },
+  { slug: "banners", entity: "banners", title: "بنرها", singular: "بنر", description: "جایگاه نمایش، CTA، سگمنت، زمان‌بندی، پیش‌نمایش و کلیک", group: "رشد" },
+  { slug: "today", entity: "todayItems", title: "صفحه امروز و لانچ", singular: "آیتم صفحه امروز", description: "انتخاب محصول/نیاز/ایده/کمپین، ترتیب، Preview و گزارش اثر", group: "رشد" },
+  { slug: "promotions", entity: "promotions", title: "پروموشن", singular: "پروموشن", description: "کد تخفیف/اعتبار، ظرفیت، بازه زمانی، محصول/کمپین مشمول و گزارش مصرف", group: "رشد" },
+  { slug: "approvals", entity: "approvals", title: "تأیید دوم", singular: "Approval", description: "Refund بالا، تغییر شبا، فعال‌سازی پرداخت، تسویه و پیام حساس", group: "سیستم", critical: true },
+  { slug: "audit", entity: "auditLogs", title: "Audit Log", singular: "لاگ", description: "قبل/بعد، دلیل، ادمین، IP، زمان، approval و hash chain mock", group: "سیستم", critical: true },
+  { slug: "sensitive-logs", entity: "sensitiveViewLogs", title: "Sensitive View Log", singular: "لاگ مشاهده حساس", description: "مشاهده موبایل، شبا، قرارداد، رسید، Evidence و پیام خصوصی", group: "سیستم", critical: true },
+  { slug: "roles", entity: "roles", title: "نقش‌ها و دسترسی‌ها", singular: "نقش", description: "RBAC، Permissionهای ریز، سقف مالی، scopes حساس و denied state", group: "سیستم" },
+  { slug: "settings", entity: "systemSettings", title: "تنظیمات سیستم", singular: "تنظیم", description: "درگاه، پیامک، ایمیل، سقف‌ها، کارمزدها، قوانین، SLA و Feature Flag", group: "سیستم", critical: true },
+  { slug: "reports", entity: "reports", title: "گزارش‌ساز", singular: "گزارش", description: "ستون، فیلتر، خروجی CSV/Excel/PDF، زمان‌بندی و دسترسی مالی", group: "سیستم" },
+  { slug: "incidents", entity: "incidents", title: "Incident Response", singular: "حادثه", description: "SEV1 تا SEV4، اقدام فوری، مالک تیم و وضعیت پیگیری", group: "سیستم", critical: true },
+];
+
+export const routeBySlug = Object.fromEntries(adminRoutes.map((route) => [route.slug, route])) as Record<string, AdminRouteConfig>;
+
+export const routeByEntity = Object.fromEntries(adminRoutes.map((route) => [route.entity, route])) as Partial<Record<EntityKind, AdminRouteConfig>>;
+
+export const menuGroups = ["عملیات", "موجودیت‌ها", "مالی", "اعتماد و پشتیبانی", "رشد", "سیستم"] as const;
+
+export const detailTabs = ["خلاصه", "تصمیم", "اتصالات", "Evidence", "Timeline", "Audit"] as const;
+
+export type AnyRecord = Record<string, any>;
+
+export function entityRows(db: RavajTemplateDb, entity: EntityKind): AnyRecord[] {
+  const value = db[entity];
+  return Array.isArray(value) ? (value as AnyRecord[]) : [];
+}
+
+export function entityDisplayName(record: AnyRecord): string {
+  return String(record.title ?? record.name ?? record.brandName ?? record.subject ?? record.key ?? record.id ?? "بدون عنوان");
+}
+
+export function getStatus(record: AnyRecord): string {
+  return String(record.status ?? record.reviewStatus ?? record.moderationStatus ?? record.verificationStatus ?? "active");
+}
+
+export function getRisk(record: AnyRecord): string {
+  return String(record.riskLevel ?? record.severity ?? "low");
+}
+
+export function formatMoney(value?: number): string {
+  if (typeof value !== "number") return "—";
+  return `${new Intl.NumberFormat("fa-IR").format(value)} تومان`;
+}
+
+export function mapStatusToFa(status: string): string {
+  const dict: Record<string, string> = {
+    active: "فعال",
+    draft: "پیش‌نویس",
+    pending_review: "در انتظار بررسی",
+    pending_finance_review: "در انتظار مالی",
+    needs_edit: "نیازمند اصلاح",
+    approved: "تأییدشده",
+    published: "منتشرشده",
+    paused: "متوقف",
+    rejected: "ردشده",
+    removed: "حذف نمایشی",
+    verified: "تأیید مالی",
+    suspicious: "مشکوک",
+    success: "موفق",
+    failed: "ناموفق",
+    in_review: "در بررسی",
+    requested: "درخواست‌شده",
+    processing: "در حال اجرا",
+    completed: "انجام‌شده",
+    paid: "پرداخت‌شده",
+    blocked: "بلوکه",
+    open: "باز",
+    closed: "بسته",
+    escalated: "ارجاع‌شده",
+    flagged: "گزارش‌شده",
+    hidden: "مخفی",
+    redacted: "Redacted",
+    pending: "در انتظار",
+    sent: "ارسال‌شده",
+    scheduled: "زمان‌بندی‌شده",
+    critical: "بحرانی",
+    high: "بالا",
+    medium: "متوسط",
+    low: "پایین",
+  };
+  return dict[status] ?? status;
+}
+
+export function nextStatusFor(entity: EntityKind, status: string): string {
+  const transitions: Partial<Record<EntityKind, Record<string, string>>> = {
+    products: { pending_review: "approved", approved: "published", published: "paused", paused: "published", needs_edit: "pending_review" },
+    productEditRequests: { submitted: "in_review", in_review: "approved", approved: "published" },
+    mediaAssets: { pending_review: "approved", uploaded: "pending_review", approved: "hidden", hidden: "approved" },
+    campaigns: { pending_review: "approved", approved: "active", active: "successful", successful: "in_build", in_build: "delivered", delayed: "dispute" },
+    manualPayments: { pending_finance_review: "verified", verified: "linked_to_campaign", suspicious: "pending_finance_review" },
+    refunds: { requested: "in_review", in_review: "approved", approved: "processing", processing: "completed" },
+    settlements: { pending: "approved", approved: "paid", paused: "pending", blocked: "paused" },
+    complaints: { open: "in_review", in_review: "resolved", escalated: "in_review" },
+    comments: { flagged: "hidden", pending_review: "published", hidden: "published", published: "flagged" },
+    reviewQueues: { open: "assigned", assigned: "in_review", in_review: "resolved", escalated: "in_review" },
+    approvals: { pending: "approved" },
+  };
+  return transitions[entity]?.[status] ?? "in_review";
+}
+
+export function isSensitiveEntity(entity: EntityKind): boolean {
+  return ["payments", "manualPayments", "refunds", "settlements", "creators", "evidenceVault", "messageThreads", "systemSettings", "approvals", "auditLogs", "sensitiveViewLogs"].includes(entity);
+}

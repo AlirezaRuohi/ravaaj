@@ -1,0 +1,101 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { DecisionDrawer, PermissionNotice } from "./AdminPrimitives";
+import { OperationalDetailPanels } from "./OperationalDetailPanels";
+import { routeBySlug, type AnyRecord } from "../_lib/admin-config";
+import type { EntityKind } from "../_data/ravaj-template-db";
+
+export function EntityDetailClient({ slug, id }: { slug: string; id: string }) {
+  const config = routeBySlug[slug];
+  const entity = config.entity as EntityKind;
+  const [record, setRecord] = useState<AnyRecord | null>(null);
+  const [related, setRelated] = useState<Record<string, AnyRecord[]>>({});
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [drawer, setDrawer] = useState(false);
+
+  async function readJson(res: Response) {
+    const text = await res.text();
+    try { return JSON.parse(text); }
+    catch { return { error: text.slice(0, 180) || "پاسخ API قابل خواندن نیست" }; }
+  }
+
+  function normalizeId(value: unknown) {
+    try {
+      return decodeURIComponent(String(value ?? ""))
+        .replace(/[\u200c\u200d\u200e\u200f\ufeff]/g, "")
+        .trim()
+        .toUpperCase();
+    } catch {
+      return String(value ?? "").trim().toUpperCase();
+    }
+  }
+
+  async function fetchDetail() {
+    const safeId = encodeURIComponent(String(id).trim());
+    const [detailRes, relatedRes] = await Promise.all([
+      fetch(`/api/admin/${slug}/${safeId}`, { cache: "no-store" }),
+      fetch(`/api/admin/${slug}/${safeId}/related`, { cache: "no-store" }),
+    ]);
+    const detail = await readJson(detailRes);
+    const rel = await readJson(relatedRes);
+    return { detailRes, relatedRes, detail, rel };
+  }
+
+  async function load() {
+    setLoading(true); setError("");
+    try {
+      let result = await fetchDetail();
+
+      // اگر dev server دیتای global قدیمی نگه داشته باشد، یک reset خودکار انجام می‌دهیم و دوباره می‌خوانیم.
+      if (!result.detailRes.ok && result.detail?.error_code === "ENTITY_NOT_FOUND") {
+        await fetch("/api/admin/reset", { method: "POST", cache: "no-store" });
+        result = await fetchDetail();
+      }
+
+      if (!result.detailRes.ok) {
+        // Fallback کلاینتی: اگر route قدیمی/cached باشد ولی list endpoint دیتا بدهد، از لیست رکورد را پیدا کن.
+        const listRes = await fetch(`/api/admin/${slug}?pageSize=200`, { cache: "no-store" });
+        const list = await readJson(listRes);
+        const fallbackRecord = Array.isArray(list?.data)
+          ? list.data.find((item: AnyRecord) => normalizeId(item.id ?? item.role ?? item.key ?? item.title ?? item.name) === normalizeId(id))
+          : null;
+
+        if (fallbackRecord) {
+          setRecord(fallbackRecord);
+          setRelated(result.rel?.related ?? {});
+          setError("");
+          return;
+        }
+
+        const available = Array.isArray(result.detail?.available_ids) ? ` شناسه‌های موجود: ${result.detail.available_ids.join("، ")}` : "";
+        const normalized = result.detail?.normalized_id ? ` | normalized: ${result.detail.normalized_id}` : "";
+        throw new Error(`${result.detail?.error ?? "آیتم پیدا نشد"}.${available}${normalized}`);
+      }
+
+      setRecord(result.detail.data ?? result.detail.item ?? null);
+      setRelated(result.rel.related ?? {});
+    } catch (err) { setError(err instanceof Error ? err.message : "خطای نامشخص"); }
+    finally { setLoading(false); }
+  }
+
+  useEffect(() => { load(); }, [slug, id]);
+
+  async function submitDecision(payload: AnyRecord) {
+    const res = await fetch("/api/admin/actions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+    if (!res.ok) alert("ثبت تصمیم ناموفق بود");
+    await load();
+  }
+
+  if (loading) return <div className="rounded-2xl bg-white p-10 text-center text-sm font-black text-slate-400">در حال بارگذاری Detail از API mock...</div>;
+  if (error || !record) return <div className="rounded-2xl bg-rose-50 p-4 text-sm font-black text-rose-700">{error || "آیتم پیدا نشد"}</div>;
+
+  return (
+    <div>
+      <PermissionNotice critical={config.critical} />
+      <OperationalDetailPanels slug={slug} entity={entity} record={record} related={related} onAction={() => setDrawer(true)} />
+      <DecisionDrawer open={drawer} onClose={() => setDrawer(false)} entity={entity} record={record} onSubmit={submitDecision} />
+    </div>
+  );
+}
