@@ -49,3 +49,11 @@ admincookies.txt
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# deployment cleanup
+.env*.local
+*.log
+*.tsbuildinfo
+Rawag.zip
+rawag*.zip
+.vercel
