@@ -9,6 +9,7 @@ import RavajHowItWorksSection from "@/components/Sections/RavajHowItWorksSection
 import RavajPromoCardsSection from "@/components/Sections/RavajPromoCardsSection";
 import RecommendedProductsSection from "@/components/Sections/RecommendedProductsSection";
 import UpcomingLaunchesSection from "@/components/Sections/UpcomingLaunchesSection";
+import { Analytics } from "@vercel/analytics/next";
 
 export default function Home() {
   return (
@@ -24,6 +25,7 @@ export default function Home() {
       <RavajPromoCardsSection />
       <RavajCommunitySection />
       <RavajFooter />
+      <Analytics />
     </>
   );
 }
