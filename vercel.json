@@ -1,8 +1,9 @@
 {
   "framework": "nextjs",
-  "installCommand": "corepack enable && pnpm install --no-frozen-lockfile --no-color",
-  "buildCommand": "pnpm run build",
+  "installCommand": "corepack enable && corepack prepare yarn@1.22.22 --activate && yarn install --no-lockfile --non-interactive --network-timeout 600000 --ignore-engines",
+  "buildCommand": "yarn build",
   "env": {
-    "NEXT_TELEMETRY_DISABLED": "1"
+    "NEXT_TELEMETRY_DISABLED": "1",
+    "COREPACK_ENABLE_DOWNLOAD_PROMPT": "0"
   }
 }
