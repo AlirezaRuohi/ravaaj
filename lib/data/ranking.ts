@@ -1,6 +1,8 @@
 import { ReviewStatus } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 
+const PUBLIC_REVIEW_STATUSES: ReviewStatus[] = [ReviewStatus.approved, ReviewStatus.published];
+
 // رتبه‌بندی موجودیت‌ها بر اساس داده‌ی واقعی تعامل هر موجودیت.
 // رأی بیشترین وزن را دارد، سپس حمایت، گفت‌وگو، دنبال، ذخیره و واکنش.
 
