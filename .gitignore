@@ -32,6 +32,16 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+!.env.example
+
+# user-uploaded files (runtime)
+/public/uploads
+
+# local dev / test artifacts
+dev.log
+*.cookies.txt
+cookies.txt
+admincookies.txt
 
 # vercel
 .vercel

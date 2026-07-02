@@ -1,0 +1,33 @@
+import { prisma } from "@/lib/db/prisma";
+
+export type UserRole = "maker" | "explorer" | "both";
+
+export async function findOrCreateUserByPhone(phone: string) {
+  const existing = await prisma.user.findUnique({ where: { phone } });
+  if (existing) {
+    const user = await prisma.user.update({
+      where: { id: existing.id },
+      data: { lastLoginAt: new Date() },
+    });
+    return { user, isNewUser: false };
+  }
+  const user = await prisma.user.create({
+    data: { phone, lastLoginAt: new Date() },
+  });
+  return { user, isNewUser: true };
+}
+
+export async function updateUserProfile(
+  userId: string,
+  data: { name: string; username?: string | null; role: UserRole }
+) {
+  return prisma.user.update({
+    where: { id: userId },
+    data: {
+      name: data.name,
+      username: data.username || null,
+      role: data.role,
+      profileCompleted: true,
+    },
+  });
+}

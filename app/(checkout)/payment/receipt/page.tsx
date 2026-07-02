@@ -1,5 +1,9 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import PaymentReceipt from "@/components/payment/PaymentReceipt";
+import { getPaymentReceipt } from "@/lib/data/payments";
+
+export const dynamic = "force-dynamic";
 
 const pageTitle = "رسید پرداخت | پرداخت موفق";
 const pageDescription =
@@ -38,17 +42,24 @@ export const metadata: Metadata = {
   }
 };
 
-export default function PaymentReceiptPage() {
+export default async function PaymentReceiptPage({ searchParams }: { searchParams: Promise<{ order?: string }> }) {
+  const { order } = await searchParams;
+  const data = order ? await getPaymentReceipt(order) : null;
+  if (!data) redirect("/me?view=payments");
+
   const receipt = {
-    orderCode: "#۱۲۳۴۵۶۷۸۹",
-    dateTime: "۱۴۰۳/۰۳/۲۰ - ۱۲:۴۵",
-    amount: "۳,۷۸۰,۰۰۰ تومان",
-    paymentMethod: "کارت بانکی",
-    trackingCode: "۸۷۶۵۴۳۲۱۰۹۸۷",
-    paymentReference: "۵۴۳۲۱۰۹۸۷۶۵",
-    gateway: "پرداخت امن زرین پال",
-    email: "example@gmail.com",
-    mobile: "۰۹۱۲۳۴۵۶۷۸۹"
+    orderCode: data.orderCode,
+    dateTime: data.dateTime,
+    amount: data.amount,
+    paymentMethod: data.method,
+    trackingCode: data.gatewayRef,
+    paymentReference: data.gatewayRef,
+    gateway: "درگاه آزمایشی رواج",
+    title: data.title,
+    payerName: data.payerName ?? undefined,
+    mobile: data.payerPhone ?? undefined,
+    statusLabel: data.statusLabel,
+    backHref: data.backHref ?? undefined,
   };
 
   const jsonLd = {
@@ -76,7 +87,7 @@ export default function PaymentReceiptPage() {
         suppressHydrationWarning
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
-      <PaymentReceipt {...receipt} />
+      <PaymentReceipt {...receipt} ordersHref="/me?view=payments" homeHref="/" supportHref="/support" />
     </>
   );
 }

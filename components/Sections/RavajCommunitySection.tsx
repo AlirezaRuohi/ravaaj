@@ -161,6 +161,9 @@ function cn(...classes: Array<string | false | null | undefined>) {
 }
 
 export default function RavajCommunitySection() {
+  // نظرها و social proof نباید نمایشی باشند. تا وقتی منبع واقعی نظر کاربران اضافه نشود، این سکشن مخفی می‌ماند.
+  return null;
+
   return (
     <section
       id="ravaj-community"

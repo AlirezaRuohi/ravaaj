@@ -1,22 +1,26 @@
-import { addDiscussionReply } from "@/lib/ravaj-products";
+import { NextResponse } from "next/server";
+import { dbAddReply } from "@/lib/data/products";
+import { getSessionUserId } from "@/lib/auth/session";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(
   request: Request,
-  { params }: { params: { slug: string; discussionId: string } },
+  { params }: { params: Promise<{ slug: string; discussionId: string }> },
 ) {
+  const { slug, discussionId } = await params;
   const body = (await request.json().catch(() => ({}))) as {
     text?: string;
     user?: string;
     role?: string;
   };
+  const userId = (await getSessionUserId()) ?? undefined;
 
-  const result = addDiscussionReply(params.slug, params.discussionId, body);
+  const result = await dbAddReply(slug, discussionId, { ...body, userId });
 
   if (!result.ok) {
-    return Response.json({ error: result.error }, { status: result.status });
+    return NextResponse.json({ error: result.error }, { status: result.status });
   }
 
-  return Response.json({ reply: result.data }, { status: 201 });
+  return NextResponse.json({ reply: result.data }, { status: 201 });
 }

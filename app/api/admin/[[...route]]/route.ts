@@ -1,27 +1,36 @@
 import { NextResponse } from "next/server";
-import { cloneTemplateDb, type EntityKind, type RavajTemplateDb } from "../_mock/ravaj-template-db";
-import { entityRows, getStatus, isSensitiveEntity, nextStatusFor, routeBySlug, type AnyRecord } from "../../../admin/_lib/admin-config";
+import { type EntityKind, type RavajTemplateDb } from "../_mock/ravaj-template-db";
+import { entityRows, getStatus, isSensitiveEntity, routeBySlug, type AnyRecord } from "../../../admin/_lib/admin-config";
+import { applyAction, createAdminComment, createAdminComplaint, createAdminTicket, createAdminUser, deleteAdminComment, deleteAdminComplaint, deleteAdminTicket, deleteAdminTicketMessage, deleteAdminUser, loadDb, revealSensitive, updateAdminComment, updateAdminComplaint, updateAdminTicket, updateAdminTicketMessage, updateAdminUser } from "@/lib/admin/store";
+import { runOperation } from "@/lib/admin/operations";
+import { getAdminSession } from "@/lib/auth/admin-auth";
+import { accessSummary, checkEntityActionAccess, checkOperationAccess, checkSlugAccess, filterDbByPermissions } from "@/lib/auth/admin-rbac";
+import { createAdminProduct, deleteAdminProduct, getAdminProduct, listAdminProducts, listProductOwners, saveAdminUpload, updateAdminProduct } from "@/lib/admin/product-management";
+import { createAdminCampaign, createAdminNeed, deleteAdminCampaign, deleteAdminNeed, getAdminCampaign, getAdminNeed, listAdminCampaigns, listAdminNeeds, listContentOwners, updateAdminCampaign, updateAdminNeed } from "@/lib/admin/content-management";
+import { dbGetWeeklyDiscoveryCandidates } from "@/lib/data/weekly";
+import { getWeeklyDiscoverySettings, saveWeeklyDiscoverySettings } from "@/lib/data/weekly-discovery-settings";
+import { deleteMediaAsset, updateMediaAsset } from "@/lib/admin/media-management";
 
-const DB_VERSION = "ravaj-param-api-db-fixed-v4";
+export const dynamic = "force-dynamic";
 
-const globalForRavaj = globalThis as unknown as {
-  __ravajAdminDb?: RavajTemplateDb;
-  __ravajAdminDbVersion?: string;
-};
-
-function db() {
-  // در Next dev سرور، globalThis بین Hot Reloadها زنده می‌ماند.
-  // اگر دیتای seed تغییر کند ولی global cache قدیمی بماند، Detail Pageها با ID درست هم 404 می‌دهند.
-  // version باعث می‌شود با هر انتشار mock جدید، DB از seed جدید دوباره ساخته شود.
-  if (!globalForRavaj.__ravajAdminDb || globalForRavaj.__ravajAdminDbVersion !== DB_VERSION) {
-    globalForRavaj.__ravajAdminDb = cloneTemplateDb();
-    globalForRavaj.__ravajAdminDbVersion = DB_VERSION;
-  }
-  return globalForRavaj.__ravajAdminDb;
-}
+const DB_VERSION = "ravaj-postgres-db-v1";
 
 function json(data: unknown, init?: ResponseInit) {
   return NextResponse.json(data, init);
+}
+
+function forbidden(check: { error: string; required: string[]; role?: string }) {
+  return json({
+    status: "error",
+    error_code: "FORBIDDEN",
+    error: check.error,
+    required_permissions: check.required,
+    role: check.role,
+  }, { status: 403 });
+}
+
+async function requireAdmin() {
+  return getAdminSession();
 }
 
 function routeParts(req: Request): string[] {
@@ -49,14 +58,31 @@ function rowLookupId(item: AnyRecord): string {
   return String(item.id ?? item.role ?? item.key ?? item.title ?? item.name ?? "");
 }
 
+function normalizeCommentEntityType(value: unknown): string {
+  const type = String(value ?? "").trim().toLowerCase();
+  const aliases: Record<string, string> = {
+    products: "product", product: "product",
+    campaigns: "campaign", campaign: "campaign", hamrahi: "campaign",
+    needs: "need", need: "need",
+    ideas: "idea", idea: "idea",
+    users: "user", user: "user",
+    creators: "creator", creator: "creator",
+  };
+  return aliases[type] ?? type;
+}
+
+function matchesCommentScope(row: AnyRecord, entityType: string | null, entityId: string | null): boolean {
+  if (entityId && String(row.entityId ?? "") !== entityId) return false;
+  if (!entityType) return true;
+  const scoped = normalizeCommentEntityType(entityType);
+  const actual = normalizeCommentEntityType(row.entityType);
+  return actual === scoped;
+}
+
+
 function findRecord(database: RavajTemplateDb, entity: EntityKind, id: string): AnyRecord | undefined {
   const target = normalizeLookupId(id);
   return entityRows(database, entity).find((item) => normalizeLookupId(rowLookupId(item)) === target);
-}
-
-function findIndex(database: RavajTemplateDb, entity: EntityKind, id: string): number {
-  const target = normalizeLookupId(id);
-  return entityRows(database, entity).findIndex((item) => normalizeLookupId(rowLookupId(item)) === target);
 }
 
 function addUnique(related: Record<string, AnyRecord[]>, key: string, rows: AnyRecord[] | AnyRecord | undefined) {
@@ -260,7 +286,7 @@ function labelOf(field: string) {
   return dict[field] ?? field;
 }
 
-function presentValue(value: unknown) {
+function presentValue(value: unknown): string {
   if (typeof value === "boolean") return value ? "بله" : "خیر";
   if (typeof value === "number") return value.toLocaleString("fa-IR");
   if (Array.isArray(value)) return value.join("، ");
@@ -312,7 +338,7 @@ function buildTimeline(databaseEntity: EntityKind, id: string, related: Record<s
     ...(related.auditLogs ?? []).map((a) => ({ type: "audit", title: a.actionType, meta: a.reason ?? a.targetId ?? "Audit", at: a.createdAt })),
     ...(related.evidenceVault ?? []).map((e) => ({ type: "evidence", title: e.title, meta: `${e.evidenceType ?? "Evidence"} · ${e.confidentiality ?? "normal"}`, at: e.updatedAt ?? e.createdAt })),
   ];
-  return rows.length ? rows.slice(0, 12) : [{ type: "system", title: "پرونده از Template DB hydrate شد", meta: `${databaseEntity}:${id}`, at: new Date().toISOString() }];
+  return rows.length ? rows.slice(0, 12) : [{ type: "system", title: "پرونده با داده‌های مرتبط آماده شد", meta: `${databaseEntity}:${id}`, at: new Date().toISOString() }];
 }
 
 function buildActions(entity: EntityKind, record: AnyRecord) {
@@ -336,7 +362,7 @@ function buildDetailPayload(entity: EntityKind, id: string, record: AnyRecord, r
   const checks = buildGuardChecks(entity, record, related);
   return {
     title: "داده عملیاتی واقعی این Detail",
-    subtitle: "این payload از Template DB و رابطه‌های معنایی API mock ساخته می‌شود؛ برای اینکه صفحه فقط اسکلت نباشد.",
+    subtitle: "این payload از داده‌های عملیاتی و رابطه‌های مرتبط ساخته می‌شود.",
     coverageScore: Math.min(98, 55 + relationCounts.length * 4 + checks.filter((c) => c.passed).length * 3),
     coreRows: buildCoreRows(record),
     relationCounts,
@@ -360,11 +386,112 @@ function relatedRecords(database: RavajTemplateDb, entity: EntityKind, id: strin
 }
 
 export async function GET(req: Request) {
-  const database = db();
+  const session = await requireAdmin();
+  if (!session) {
+    return json({ status: "error", error_code: "UNAUTHORIZED", error: "برای دسترسی به پنل وارد شو." }, { status: 401 });
+  }
   const parts = routeParts(req);
   const [slug, id, tail] = parts;
 
-  if (!slug || slug === "db") return json({ request_id: crypto.randomUUID(), status: "ok", version: DB_VERSION, data: database });
+  if (slug === "me") {
+    return json({ request_id: crypto.randomUUID(), status: "ok", data: accessSummary(session) });
+  }
+
+  if (slug === "weekly-discovery") {
+    const guard = checkSlugAccess(session, "weekly-discovery", "read");
+    if (guard !== true) return forbidden(guard);
+    const [settings, candidates] = await Promise.all([
+      getWeeklyDiscoverySettings(),
+      dbGetWeeklyDiscoveryCandidates(),
+    ]);
+    const visible = candidates.slice(0, settings.displayLimit);
+    return json({
+      request_id: crypto.randomUUID(),
+      status: "ok",
+      entity: "weeklyDiscoverySettings",
+      slug,
+      settings,
+      total: candidates.length,
+      visibleCount: visible.length,
+      data: visible,
+      candidates,
+    });
+  }
+
+  const database = await loadDb();
+
+  if (!slug || slug === "db") {
+    return json({ request_id: crypto.randomUUID(), status: "ok", version: DB_VERSION, data: filterDbByPermissions(database, session), meta: accessSummary(session) });
+  }
+
+  if (slug === "product-users" || slug === "content-users") {
+    const guard = slug === "product-users"
+      ? checkSlugAccess(session, "products", "read")
+      : (checkSlugAccess(session, "users", "read") === true
+        ? true
+        : checkSlugAccess(session, "needs", "read") === true
+          ? true
+          : checkSlugAccess(session, "campaigns", "read"));
+    if (guard !== true) return forbidden(guard);
+    const url = new URL(req.url);
+    const q = url.searchParams.get("q") ?? "";
+    const data = slug === "product-users" ? await listProductOwners(q) : await listContentOwners(q);
+    return json({ request_id: crypto.randomUUID(), status: "ok", data });
+  }
+
+  const readGuard = checkSlugAccess(session, slug, "read");
+  if (readGuard !== true) return forbidden(readGuard);
+
+  if (slug === "needs") {
+    const url = new URL(req.url);
+    if (!id) {
+      const data = await listAdminNeeds({
+        q: url.searchParams.get("q") ?? "",
+        status: url.searchParams.get("status") ?? "",
+        risk: url.searchParams.get("risk") ?? "",
+      });
+      return json({ request_id: crypto.randomUUID(), status: "ok", entity: "needs", slug, total: data.length, data });
+    }
+    if (!tail) {
+      const item = await getAdminNeed(id);
+      if (!item) return json({ status: "error", error_code: "ENTITY_NOT_FOUND", error: "نیاز پیدا نشد" }, { status: 404 });
+      return json({ request_id: crypto.randomUUID(), status: "ok", entity: "needs", slug, data: item });
+    }
+  }
+
+  if (slug === "campaigns") {
+    const url = new URL(req.url);
+    if (!id) {
+      const data = await listAdminCampaigns({
+        q: url.searchParams.get("q") ?? "",
+        status: url.searchParams.get("status") ?? "",
+        risk: url.searchParams.get("risk") ?? "",
+      });
+      return json({ request_id: crypto.randomUUID(), status: "ok", entity: "campaigns", slug, total: data.length, data });
+    }
+    if (!tail) {
+      const item = await getAdminCampaign(id);
+      if (!item) return json({ status: "error", error_code: "ENTITY_NOT_FOUND", error: "همراهی پیدا نشد" }, { status: 404 });
+      return json({ request_id: crypto.randomUUID(), status: "ok", entity: "campaigns", slug, data: item });
+    }
+  }
+
+  if (slug === "products") {
+    const url = new URL(req.url);
+    if (!id) {
+      const data = await listAdminProducts({
+        q: url.searchParams.get("q") ?? "",
+        status: url.searchParams.get("status") ?? "",
+        risk: url.searchParams.get("risk") ?? "",
+      });
+      return json({ request_id: crypto.randomUUID(), status: "ok", entity: "products", slug, total: data.length, data });
+    }
+    if (!tail) {
+      const item = await getAdminProduct(id);
+      if (!item) return json({ status: "error", error_code: "ENTITY_NOT_FOUND", error: "محصول پیدا نشد" }, { status: 404 });
+      return json({ request_id: crypto.randomUUID(), status: "ok", entity: "products", slug, data: item });
+    }
+  }
 
   const entity = getEntity(slug);
   if (!entity) return json({ status: "error", error_code: "NOT_FOUND", error: "مسیر پیدا نشد" }, { status: 404 });
@@ -374,9 +501,12 @@ export async function GET(req: Request) {
     const search = url.searchParams.get("q")?.toLowerCase() ?? "";
     const risk = url.searchParams.get("risk");
     const status = url.searchParams.get("status");
+    const entityType = url.searchParams.get("entityType");
+    const entityId = url.searchParams.get("entityId");
     const page = Number(url.searchParams.get("page") ?? 1);
     const pageSize = Math.min(100, Number(url.searchParams.get("pageSize") ?? 50));
     let rows = entityRows(database, entity);
+    if (entity === "comments" && (entityType || entityId)) rows = rows.filter((row) => matchesCommentScope(row, entityType, entityId));
     if (search) rows = rows.filter((row) => JSON.stringify(row).toLowerCase().includes(search));
     if (risk && risk !== "all") rows = rows.filter((row) => (row.riskLevel ?? row.severity) === risk);
     if (status && status !== "all") rows = rows.filter((row) => getStatus(row).includes(status));
@@ -407,107 +537,339 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-  const database = db();
+  const session = await requireAdmin();
+  if (!session) {
+    return json({ status: "error", error_code: "UNAUTHORIZED", error: "برای انجام عملیات وارد شو." }, { status: 401 });
+  }
+
   const parts = routeParts(req);
-  const [slug] = parts;
+  const [slug, id] = parts;
+
+  if (slug === "upload") {
+    const guard = checkSlugAccess(session, "media", "create");
+    if (guard !== true) return forbidden(guard);
+    const form = await req.formData().catch(() => null);
+    const file = form?.get("file");
+    const kind = String(form?.get("kind") ?? "image");
+    if (!(file instanceof File)) return json({ status: "error", error_code: "NO_FILE", error: "فایلی ارسال نشد." }, { status: 400 });
+    const extra = {
+      usage: form?.get("usage") ?? form?.get("usageContext"),
+      entityType: form?.get("entityType") ?? form?.get("ownerType"),
+      entityId: form?.get("entityId") ?? form?.get("ownerId"),
+      title: form?.get("title"),
+      altText: form?.get("altText"),
+      caption: form?.get("caption"),
+      tags: form?.get("tags"),
+      publicVisibility: form?.get("publicVisibility"),
+      ownershipStatus: form?.get("ownershipStatus"),
+    };
+    const result = await saveAdminUpload(file, kind, extra);
+    if (!result.ok) return json({ status: "error", error_code: "UPLOAD_FAILED", error: result.error }, { status: result.status });
+    return json({ request_id: crypto.randomUUID(), status: "ok", message: "رسانه آپلود و در کتابخانه ثبت شد.", data: result.data, ...result.data }, { status: 201 });
+  }
+
+
+  if (slug === "users" && !id) {
+    const guard = checkSlugAccess(session, "users", "create");
+    if (guard !== true) return forbidden(guard);
+    const body = await req.json().catch(() => ({}));
+    const result = await createAdminUser(body, { actorEmail: session.email, actorAdminId: session.adminId });
+    if (!result.ok) return json({ status: "error", error_code: "USER_CREATE_FAILED", error: result.error }, { status: result.status });
+    return json({ request_id: crypto.randomUUID(), status: "ok", message: result.message, data: result.data }, { status: result.status ?? 201 });
+  }
+
+  if (slug === "comments" && !id) {
+    const guard = checkSlugAccess(session, "comments", "create");
+    if (guard !== true) return forbidden(guard);
+    const body = await req.json().catch(() => ({}));
+    const result = await createAdminComment(body, { actorEmail: session.email, actorAdminId: session.adminId });
+    if (!result.ok) return json({ status: "error", error_code: "COMMENT_CREATE_FAILED", error: result.error }, { status: result.status });
+    return json({ request_id: crypto.randomUUID(), status: "ok", message: result.message, data: result.data }, { status: result.status ?? 201 });
+  }
+
+  if (slug === "tickets" && !id) {
+    const guard = checkSlugAccess(session, "tickets", "create");
+    if (guard !== true) return forbidden(guard);
+    const body = await req.json().catch(() => ({}));
+    const result = await createAdminTicket(body, { actorEmail: session.email, actorAdminId: session.adminId });
+    if (!result.ok) return json({ status: "error", error_code: "TICKET_CREATE_FAILED", error: result.error }, { status: result.status });
+    return json({ request_id: crypto.randomUUID(), status: "ok", message: result.message, data: result.data }, { status: result.status ?? 201 });
+  }
+
+  if (slug === "complaints" && !id) {
+    const guard = checkSlugAccess(session, "complaints", "create");
+    if (guard !== true) return forbidden(guard);
+    const body = await req.json().catch(() => ({}));
+    const result = await createAdminComplaint(body, { actorEmail: session.email, actorAdminId: session.adminId });
+    if (!result.ok) return json({ status: "error", error_code: "COMPLAINT_CREATE_FAILED", error: result.error }, { status: result.status });
+    return json({ request_id: crypto.randomUUID(), status: "ok", message: result.message, data: result.data }, { status: result.status ?? 201 });
+  }
+
+  if (slug === "products" && !id) {
+    const guard = checkSlugAccess(session, "products", "create");
+    if (guard !== true) return forbidden(guard);
+    const body = await req.json().catch(() => ({}));
+    const result = await createAdminProduct(body, { actorEmail: session.email, actorAdminId: session.adminId });
+    if (!result.ok) return json({ status: "error", error_code: "PRODUCT_CREATE_FAILED", error: result.error }, { status: result.status });
+    return json({ request_id: crypto.randomUUID(), status: "ok", message: result.message, data: result.data }, { status: 201 });
+  }
+
+  if (slug === "needs" && !id) {
+    const guard = checkSlugAccess(session, "needs", "create");
+    if (guard !== true) return forbidden(guard);
+    const body = await req.json().catch(() => ({}));
+    const result = await createAdminNeed(body, { actorEmail: session.email, actorAdminId: session.adminId });
+    if (!result.ok) return json({ status: "error", error_code: "NEED_CREATE_FAILED", error: result.error }, { status: result.status });
+    return json({ request_id: crypto.randomUUID(), status: "ok", message: result.message, data: result.data }, { status: 201 });
+  }
+
+  if (slug === "campaigns" && !id) {
+    const guard = checkSlugAccess(session, "campaigns", "create");
+    if (guard !== true) return forbidden(guard);
+    const body = await req.json().catch(() => ({}));
+    const result = await createAdminCampaign(body, { actorEmail: session.email, actorAdminId: session.adminId });
+    if (!result.ok) return json({ status: "error", error_code: "CAMPAIGN_CREATE_FAILED", error: result.error }, { status: result.status });
+    return json({ request_id: crypto.randomUUID(), status: "ok", message: result.message, data: result.data }, { status: 201 });
+  }
 
   if (slug === "reset") {
-    globalForRavaj.__ravajAdminDb = cloneTemplateDb();
-    globalForRavaj.__ravajAdminDbVersion = DB_VERSION;
-    return json({ request_id: crypto.randomUUID(), status: "ok", version: DB_VERSION, message: "Template DB reset شد" });
+    const guard = checkSlugAccess(session, "settings", "sensitive");
+    if (guard !== true) return forbidden(guard);
+    // Destructive reset is intentionally CLI-only (npm run db:reset && db:seed).
+    return json({
+      request_id: crypto.randomUUID(),
+      status: "ok",
+      version: DB_VERSION,
+      message: "ریست دیتابیس فقط از طریق دستور `npm run db:reset` انجام می‌شود.",
+    });
   }
 
   if (slug === "reveal-sensitive") {
+    const guard = checkSlugAccess(session, "sensitive-logs", "sensitive");
+    if (guard !== true) return forbidden(guard);
     const body = await req.json();
-    const log = {
-      id: `SVL-${Date.now()}`,
-      actorAdminId: body.actorAdminId ?? "ADM-001",
-      entityType: body.entityType,
-      entityId: body.entityId,
-      fieldGroup: body.fieldGroup ?? "sensitive",
-      reason: body.reason ?? "مشاهده در Dry Run",
-      ipAddress: "127.0.0.1",
-      userAgent: "production-mock",
-      createdAt: new Date().toISOString(),
-    };
-    database.sensitiveViewLogs.unshift(log);
-    return json({ request_id: crypto.randomUUID(), status: "ok", data: { revealed: true, masked: false, value: "mock-sensitive-value", sensitiveViewLog: log } });
+    const log = await revealSensitive({ ...body, actorEmail: session.email });
+    return json({
+      request_id: crypto.randomUUID(),
+      status: "ok",
+      data: { revealed: true, masked: false, value: "—", sensitiveViewLog: log },
+    });
+  }
+
+  if (slug === "op") {
+    const body = await req.json().catch(() => ({}));
+    const op = String(body.op ?? "");
+    if (!op) return json({ status: "error", error_code: "INVALID_OP", error: "نام عملیات مشخص نیست" }, { status: 400 });
+    const guard = checkOperationAccess(session, op);
+    if (guard !== true) return forbidden(guard);
+    const result = await runOperation(op, body.payload ?? {}, { actorEmail: session.email, actorAdminId: session.adminId });
+    if (!result.ok) {
+      return json({ status: "error", error_code: "OP_FAILED", error: result.error }, { status: result.status ?? 400 });
+    }
+    return json({ request_id: crypto.randomUUID(), status: "ok", message: result.message, data: result.data ?? {} });
   }
 
   if (slug === "actions") {
     const body = await req.json();
     const entity = body.targetType as EntityKind;
     const id = body.targetId as string;
-    if (!entity || !id || !(entity in database)) return json({ status: "error", error_code: "INVALID_TARGET", error: "هدف اکشن معتبر نیست" }, { status: 400 });
-    const rows = entityRows(database, entity);
-    const index = findIndex(database, entity, id);
-    if (index < 0) return json({ status: "error", error_code: "ENTITY_NOT_FOUND", error: "آیتم پیدا نشد" }, { status: 404 });
-    const before = { ...rows[index] };
-    const current = getStatus(before);
-    const afterStatus = body.nextStatus ?? nextStatusFor(entity, current);
-    rows[index] = { ...rows[index], status: afterStatus, reviewStatus: rows[index].reviewStatus ? afterStatus : rows[index].reviewStatus, moderationStatus: rows[index].moderationStatus ? afterStatus : rows[index].moderationStatus, updatedAt: new Date().toLocaleString("fa-IR") };
+    if (!entity || !id) {
+      return json({ status: "error", error_code: "INVALID_TARGET", error: "هدف اکشن معتبر نیست" }, { status: 400 });
+    }
+    const guard = checkEntityActionAccess(session, entity, body.decisionType);
+    if (guard !== true) return forbidden(guard);
 
-    const secondApproval = Boolean(body.secondApprovalRequired ?? isSensitiveEntity(entity) ?? false);
-    const approvalId = secondApproval ? `APR-${Date.now()}` : undefined;
-    if (secondApproval) {
-      database.approvals.unshift({
-        id: approvalId!,
-        title: `تأیید دوم ${body.decisionType}`,
-        entityType: String(entity),
-        entityId: id,
-        actionType: body.decisionType,
-        requestedBy: body.actorAdminId ?? "ADM-001",
-        status: "pending",
-        riskLevel: "high",
-        priority: "important",
-        expiresAt: new Date(Date.now() + 48 * 3600 * 1000).toISOString(),
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      } as any);
+    const result = await applyAction({
+      entity,
+      id,
+      decisionType: body.decisionType,
+      reasonCode: body.reasonCode,
+      internalNote: body.internalNote,
+      publicMessage: body.publicMessage,
+      actorEmail: session.email,
+      actorAdminId: session.adminId,
+      nextStatus: body.nextStatus,
+      secondApprovalRequired: body.secondApprovalRequired ?? isSensitiveEntity(entity),
+    });
+
+    if (result.notFound) {
+      return json({ status: "error", error_code: "ENTITY_NOT_FOUND", error: "آیتم پیدا نشد" }, { status: 404 });
     }
 
-    const auditId = `AUD-${Date.now()}`;
-    const prevHash = database.auditLogs[0]?.hash ?? "GENESIS";
-    const hash = `mock-${auditId}-${prevHash}`;
-    const audit = {
-      id: auditId,
-      actorAdminId: body.actorAdminId ?? "ADM-001",
-      actionType: body.decisionType ?? "admin_decision",
-      targetType: String(entity),
-      targetId: id,
-      beforeValue: JSON.stringify({ status: current }),
-      afterValue: JSON.stringify({ status: afterStatus }),
-      reason: body.internalNote ?? body.reasonCode ?? "تصمیم mock",
-      ipAddress: "127.0.0.1",
-      userAgent: "production-mock",
-      approvalId,
-      createdAt: new Date().toISOString(),
-      previousHash: prevHash,
-      hash,
-    };
-    database.auditLogs.unshift(audit);
-
-    const decision = {
-      id: `DEC-${Date.now()}`,
-      actorAdminId: body.actorAdminId ?? "ADM-001",
-      entityType: String(entity),
-      entityId: id,
-      decisionType: body.decisionType ?? "approve",
-      reasonCode: body.reasonCode ?? "quality_review",
-      internalNote: body.internalNote ?? "بدون یادداشت",
-      publicMessage: body.publicMessage ?? "",
-      evidenceIds: body.evidenceIds ?? [],
-      systemEffect: `status:${current}->${afterStatus}`,
-      secondApprovalRequired: secondApproval,
-      auditLogId: auditId,
-      createdAt: new Date().toISOString(),
-    };
-    database.adminDecisions.unshift(decision);
-
-    database.events.unshift({ id: `EVT-${Date.now()}`, eventType: `${String(entity)}.${body.decisionType ?? "decision"}`, entityType: String(entity), entityId: id, payload: { before: current, after: afterStatus, approvalId }, createdAt: new Date().toISOString() });
-
-    return json({ request_id: crypto.randomUUID(), status: "ok", data: { before, after: rows[index], audit, decision, approvalId } });
+    return json({
+      request_id: crypto.randomUUID(),
+      status: "ok",
+      data: {
+        before: result.before,
+        after: result.after,
+        audit: result.audit,
+        decision: result.decision,
+        approvalId: result.approvalId,
+      },
+    });
   }
 
   return json({ status: "error", error_code: "NOT_FOUND", error: "مسیر POST پیدا نشد" }, { status: 404 });
+}
+
+export async function PATCH(req: Request) {
+  const session = await requireAdmin();
+  if (!session) {
+    return json({ status: "error", error_code: "UNAUTHORIZED", error: "برای انجام عملیات وارد شو." }, { status: 401 });
+  }
+  const [slug, id, tail, childId] = routeParts(req);
+  const guard = checkSlugAccess(session, slug, "update");
+  if (guard !== true) return forbidden(guard);
+
+  if (slug === "weekly-discovery" && !id) {
+    const body = await req.json().catch(() => ({}));
+    const settings = await saveWeeklyDiscoverySettings(body, { actorEmail: session.email, actorAdminId: session.adminId });
+    const candidates = await dbGetWeeklyDiscoveryCandidates();
+    return json({
+      request_id: crypto.randomUUID(),
+      status: "ok",
+      message: `جعبه کشف هفتگی حالا ${settings.displayLimit} آیتم اول را نمایش می‌دهد.`,
+      settings,
+      total: candidates.length,
+      visibleCount: Math.min(settings.displayLimit, candidates.length),
+      data: candidates.slice(0, settings.displayLimit),
+      candidates,
+    });
+  }
+
+  if (slug === "media" && id) {
+    const body = await req.json().catch(() => ({}));
+    const result = await updateMediaAsset(id, body, { actorEmail: session.email, actorAdminId: session.adminId, uploadedByType: "admin" });
+    if (!result.ok) return json({ status: "error", error_code: "MEDIA_UPDATE_FAILED", error: result.error }, { status: result.status });
+    return json({ request_id: crypto.randomUUID(), status: "ok", message: result.message, data: result.data });
+  }
+
+  if (slug === "users" && id) {
+    const body = await req.json().catch(() => ({}));
+    const result = await updateAdminUser(id, body, { actorEmail: session.email, actorAdminId: session.adminId });
+    if (!result.ok) return json({ status: "error", error_code: "USER_UPDATE_FAILED", error: result.error }, { status: result.status });
+    return json({ request_id: crypto.randomUUID(), status: "ok", message: result.message, data: result.data });
+  }
+
+  if (slug === "comments" && id) {
+    const body = await req.json().catch(() => ({}));
+    const result = await updateAdminComment(id, body, { actorEmail: session.email, actorAdminId: session.adminId });
+    if (!result.ok) return json({ status: "error", error_code: "COMMENT_UPDATE_FAILED", error: result.error }, { status: result.status });
+    return json({ request_id: crypto.randomUUID(), status: "ok", message: result.message, data: result.data });
+  }
+
+
+  if (slug === "tickets" && id && tail === "messages" && childId) {
+    const body = await req.json().catch(() => ({}));
+    const result = await updateAdminTicketMessage(id, childId, body, { actorEmail: session.email, actorAdminId: session.adminId });
+    if (!result.ok) return json({ status: "error", error_code: "TICKET_MESSAGE_UPDATE_FAILED", error: result.error }, { status: result.status });
+    return json({ request_id: crypto.randomUUID(), status: "ok", message: result.message, data: result.data });
+  }
+
+  if (slug === "tickets" && id) {
+    const body = await req.json().catch(() => ({}));
+    const result = await updateAdminTicket(id, body, { actorEmail: session.email, actorAdminId: session.adminId });
+    if (!result.ok) return json({ status: "error", error_code: "TICKET_UPDATE_FAILED", error: result.error }, { status: result.status });
+    return json({ request_id: crypto.randomUUID(), status: "ok", message: result.message, data: result.data });
+  }
+
+  if (slug === "complaints" && id) {
+    const body = await req.json().catch(() => ({}));
+    const result = await updateAdminComplaint(id, body, { actorEmail: session.email, actorAdminId: session.adminId });
+    if (!result.ok) return json({ status: "error", error_code: "COMPLAINT_UPDATE_FAILED", error: result.error }, { status: result.status });
+    return json({ request_id: crypto.randomUUID(), status: "ok", message: result.message, data: result.data });
+  }
+
+  if (slug === "products" && id) {
+    const body = await req.json().catch(() => ({}));
+    const result = await updateAdminProduct(id, body, { actorEmail: session.email, actorAdminId: session.adminId });
+    if (!result.ok) return json({ status: "error", error_code: "PRODUCT_UPDATE_FAILED", error: result.error }, { status: result.status });
+    return json({ request_id: crypto.randomUUID(), status: "ok", message: result.message, data: result.data });
+  }
+  if (slug === "needs" && id) {
+    const body = await req.json().catch(() => ({}));
+    const result = await updateAdminNeed(id, body, { actorEmail: session.email, actorAdminId: session.adminId });
+    if (!result.ok) return json({ status: "error", error_code: "NEED_UPDATE_FAILED", error: result.error }, { status: result.status });
+    return json({ request_id: crypto.randomUUID(), status: "ok", message: result.message, data: result.data });
+  }
+  if (slug === "campaigns" && id) {
+    const body = await req.json().catch(() => ({}));
+    const result = await updateAdminCampaign(id, body, { actorEmail: session.email, actorAdminId: session.adminId });
+    if (!result.ok) return json({ status: "error", error_code: "CAMPAIGN_UPDATE_FAILED", error: result.error }, { status: result.status });
+    return json({ request_id: crypto.randomUUID(), status: "ok", message: result.message, data: result.data });
+  }
+  return json({ status: "error", error_code: "NOT_FOUND", error: "مسیر PATCH پیدا نشد" }, { status: 404 });
+}
+
+export async function DELETE(req: Request) {
+  const session = await requireAdmin();
+  if (!session) {
+    return json({ status: "error", error_code: "UNAUTHORIZED", error: "برای انجام عملیات وارد شو." }, { status: 401 });
+  }
+  const [slug, id, tail, childId] = routeParts(req);
+  const guard = checkSlugAccess(session, slug, "delete");
+  if (guard !== true) return forbidden(guard);
+
+  if (slug === "media" && id) {
+    const body = await req.json().catch(() => ({}));
+    const result = await deleteMediaAsset(id, body, { actorEmail: session.email, actorAdminId: session.adminId, uploadedByType: "admin" });
+    if (!result.ok) return json({ status: "error", error_code: "MEDIA_DELETE_FAILED", error: result.error }, { status: result.status });
+    return json({ request_id: crypto.randomUUID(), status: "ok", message: result.message, data: result.data });
+  }
+
+  if (slug === "users" && id) {
+    const body = await req.json().catch(() => ({}));
+    const mode = body?.mode === "hard" ? "hard" : "soft";
+    const result = await deleteAdminUser(id, { actorEmail: session.email, actorAdminId: session.adminId }, body?.reason ?? body?.adminNote, mode);
+    if (!result.ok) return json({ status: "error", error_code: "USER_DELETE_FAILED", error: result.error }, { status: result.status });
+    return json({ request_id: crypto.randomUUID(), status: "ok", message: result.message, data: result.data });
+  }
+
+  if (slug === "comments" && id) {
+    const body = await req.json().catch(() => ({}));
+    const result = await deleteAdminComment(id, { actorEmail: session.email, actorAdminId: session.adminId }, body?.reason ?? body?.adminNote);
+    if (!result.ok) return json({ status: "error", error_code: "COMMENT_DELETE_FAILED", error: result.error }, { status: result.status });
+    return json({ request_id: crypto.randomUUID(), status: "ok", message: result.message, data: result.data });
+  }
+
+
+  if (slug === "tickets" && id && tail === "messages" && childId) {
+    const body = await req.json().catch(() => ({}));
+    const result = await deleteAdminTicketMessage(id, childId, { actorEmail: session.email, actorAdminId: session.adminId }, body?.reason ?? body?.adminNote);
+    if (!result.ok) return json({ status: "error", error_code: "TICKET_MESSAGE_DELETE_FAILED", error: result.error }, { status: result.status });
+    return json({ request_id: crypto.randomUUID(), status: "ok", message: result.message, data: result.data });
+  }
+
+  if (slug === "tickets" && id) {
+    const body = await req.json().catch(() => ({}));
+    const mode = body?.mode === "hard" ? "hard" : "soft";
+    const result = await deleteAdminTicket(id, { actorEmail: session.email, actorAdminId: session.adminId }, body?.reason ?? body?.adminNote, mode);
+    if (!result.ok) return json({ status: "error", error_code: "TICKET_DELETE_FAILED", error: result.error }, { status: result.status });
+    return json({ request_id: crypto.randomUUID(), status: "ok", message: result.message, data: result.data });
+  }
+
+  if (slug === "complaints" && id) {
+    const body = await req.json().catch(() => ({}));
+    const mode = body?.mode === "hard" ? "hard" : "soft";
+    const result = await deleteAdminComplaint(id, { actorEmail: session.email, actorAdminId: session.adminId }, body?.reason ?? body?.adminNote, mode);
+    if (!result.ok) return json({ status: "error", error_code: "COMPLAINT_DELETE_FAILED", error: result.error }, { status: result.status });
+    return json({ request_id: crypto.randomUUID(), status: "ok", message: result.message, data: result.data });
+  }
+
+  if (slug === "products" && id) {
+    const result = await deleteAdminProduct(id, { actorEmail: session.email, actorAdminId: session.adminId });
+    if (!result.ok) return json({ status: "error", error_code: "PRODUCT_DELETE_FAILED", error: result.error }, { status: result.status });
+    return json({ request_id: crypto.randomUUID(), status: "ok", message: result.message, data: result.data });
+  }
+  if (slug === "needs" && id) {
+    const result = await deleteAdminNeed(id, { actorEmail: session.email, actorAdminId: session.adminId });
+    if (!result.ok) return json({ status: "error", error_code: "NEED_DELETE_FAILED", error: result.error }, { status: result.status });
+    return json({ request_id: crypto.randomUUID(), status: "ok", message: result.message, data: result.data });
+  }
+  if (slug === "campaigns" && id) {
+    const result = await deleteAdminCampaign(id, { actorEmail: session.email, actorAdminId: session.adminId });
+    if (!result.ok) return json({ status: "error", error_code: "CAMPAIGN_DELETE_FAILED", error: result.error }, { status: result.status });
+    return json({ request_id: crypto.randomUUID(), status: "ok", message: result.message, data: result.data });
+  }
+  return json({ status: "error", error_code: "NOT_FOUND", error: "مسیر DELETE پیدا نشد" }, { status: 404 });
 }

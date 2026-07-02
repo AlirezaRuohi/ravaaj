@@ -1,0 +1,635 @@
+import crypto from "crypto";
+import { Prisma, ReviewStatus, RiskLevel } from "@prisma/client";
+import { prisma } from "@/lib/db/prisma";
+import { slugify as makeSlug, decodeSlug } from "@/lib/slugify";
+import { saveMediaUpload } from "@/lib/admin/media-management";
+
+export type ProductAdminContext = { actorEmail?: string; actorAdminId?: string };
+
+type JsonRecord = Record<string, unknown>;
+
+type ProductSavePayload = {
+  title?: unknown;
+  name?: unknown;
+  slug?: unknown;
+  tagline?: unknown;
+  description?: unknown;
+  category?: unknown;
+  kind?: unknown;
+  stage?: unknown;
+  status?: unknown;
+  riskLevel?: unknown;
+  priceType?: unknown;
+  priceLabel?: unknown;
+  priceAmount?: unknown;
+  priceNote?: unknown;
+  website?: unknown;
+  demoUrl?: unknown;
+  videoUrl?: unknown;
+  coverImage?: unknown;
+  gallery?: unknown;
+  tags?: unknown;
+  features?: unknown;
+  suitableFor?: unknown;
+  contact?: unknown;
+  email?: unknown;
+  telegram?: unknown;
+  phone?: unknown;
+  purchaseUrl?: unknown;
+  contactMethods?: unknown;
+  creatorId?: unknown;
+  creatorName?: unknown;
+  platform?: unknown;
+  language?: unknown;
+  accessModel?: unknown;
+  launchAt?: unknown;
+  scheduledApprovalAt?: unknown;
+  publishedAt?: unknown;
+  documents?: unknown;
+  reason?: unknown;
+};
+
+const REVIEW_STATUSES = new Set<string>(Object.values(ReviewStatus));
+const RISK_LEVELS = new Set<string>(Object.values(RiskLevel));
+
+function str(value: unknown): string {
+  return typeof value === "string" ? value.trim() : value == null ? "" : String(value).trim();
+}
+
+function nullable(value: unknown): string | null {
+  const s = str(value);
+  return s || null;
+}
+
+function intOrNull(value: unknown): number | null {
+  const normalized = String(value ?? "")
+    .replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)))
+    .replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)))
+    .replace(/[^\d-]/g, "");
+  if (!normalized) return null;
+  const n = Number(normalized);
+  return Number.isFinite(n) ? n : null;
+}
+
+function stringArray(value: unknown): string[] {
+  if (Array.isArray(value)) return value.map(str).filter(Boolean);
+  return str(value)
+    .split(/[،,\n]/g)
+    .map((x) => x.trim())
+    .filter(Boolean);
+}
+
+function objectArray(value: unknown): JsonRecord[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter((x): x is JsonRecord => typeof x === "object" && x !== null).map((x) => ({ ...x }));
+}
+
+function dateOrNull(value: unknown): Date | null {
+  const s = str(value);
+  if (!s) return null;
+  const d = new Date(s);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+function isoOrEmpty(value: unknown): string {
+  const d = dateOrNull(value);
+  return d ? d.toISOString() : "";
+}
+
+function asRecord(value: unknown): JsonRecord {
+  return typeof value === "object" && value !== null && !Array.isArray(value) ? { ...(value as JsonRecord) } : {};
+}
+
+function fa(date: Date | null | undefined): string {
+  if (!date) return "—";
+  try {
+    return date.toLocaleString("fa-IR", { dateStyle: "medium", timeStyle: "short" });
+  } catch {
+    return date.toISOString();
+  }
+}
+
+function statusFa(status: string): string {
+  const map: Record<string, string> = {
+    draft: "پیش‌نویس",
+    pending_review: "در انتظار بررسی",
+    needs_edit: "نیازمند اصلاح",
+    approved: "تأیید شده",
+    published: "منتشر شده",
+    paused: "متوقف",
+    rejected: "رد شده",
+    removed: "حذف شده",
+  };
+  return map[status] ?? status;
+}
+
+async function uniqueSlug(base: string, currentProductId?: string) {
+  const cleaned = makeSlug(base, "product");
+  let slug = cleaned;
+  let i = 1;
+  // eslint-disable-next-line no-await-in-loop
+  while (await prisma.product.findFirst({ where: { slug, ...(currentProductId ? { NOT: { id: currentProductId } } : {}) }, select: { id: true } })) {
+    slug = `${cleaned}-${i++}`;
+  }
+  return slug;
+}
+
+async function writeProductAudit(
+  ctx: ProductAdminContext,
+  a: { actionType: string; targetId: string; before?: unknown; after?: unknown; reason?: string | null },
+) {
+  const last = await prisma.adminAuditLog.findFirst({ orderBy: { createdAt: "desc" }, select: { hash: true } });
+  const previousHash = last?.hash ?? "GENESIS";
+  const hash = crypto
+    .createHash("sha256")
+    .update(`${previousHash}|products|${a.targetId}|${a.actionType}|${Date.now()}`)
+    .digest("hex");
+
+  return prisma.adminAuditLog.create({
+    data: {
+      actorAdminId: ctx.actorAdminId ?? null,
+      actorEmail: ctx.actorEmail ?? null,
+      actionType: a.actionType,
+      targetEntity: "products",
+      targetId: a.targetId,
+      beforeValue: (a.before ?? {}) as Prisma.InputJsonValue,
+      afterValue: (a.after ?? {}) as Prisma.InputJsonValue,
+      reason: a.reason ?? null,
+      ipAddress: "127.0.0.1",
+      userAgent: "admin-panel/product-manager",
+      previousHash,
+      hash,
+    },
+  });
+}
+
+async function applyDueProductSchedules() {
+  const candidates = await prisma.product.findMany({
+    where: { status: { in: ["draft", "pending_review", "needs_edit", "paused"] } },
+    select: { id: true, metadata: true, status: true },
+    take: 500,
+  });
+  const now = Date.now();
+  await Promise.all(
+    candidates.map(async (p) => {
+      const meta = asRecord(p.metadata);
+      const dueAt = dateOrNull(meta.scheduledApprovalAt);
+      if (!dueAt || dueAt.getTime() > now) return;
+      await prisma.product.update({
+        where: { id: p.id },
+        data: {
+          status: "approved",
+          publishedAt: dueAt,
+          metadata: { ...meta, scheduledApprovalAt: "", approvedByScheduleAt: new Date().toISOString(), previousScheduledStatus: p.status } as Prisma.InputJsonValue,
+        },
+      });
+    }),
+  );
+}
+
+function publicStatusFromReview(status: string): "active" | "building" | "stopped" {
+  if (status === "approved" || status === "published") return "active";
+  if (status === "paused" || status === "removed" || status === "rejected") return "stopped";
+  return "building";
+}
+
+function buildGallery(payload: ProductSavePayload, existingMeta: JsonRecord, title: string) {
+  const fromPayload = objectArray(payload.gallery)
+    .map((item, index) => ({
+      src: str(item.src ?? item.url),
+      alt: str(item.alt) || title,
+      title: str(item.title) || `تصویر ${index + 1}`,
+      type: str(item.type) || "image",
+    }))
+    .filter((x) => x.src);
+
+  if (fromPayload.length) return fromPayload;
+  const existing = objectArray(existingMeta.gallery)
+    .map((item, index) => ({
+      src: str(item.src ?? item.url),
+      alt: str(item.alt) || title,
+      title: str(item.title) || `تصویر ${index + 1}`,
+      type: str(item.type) || "image",
+    }))
+    .filter((x) => x.src);
+  const cover = str(payload.coverImage);
+  if (cover && !existing.some((x) => x.src === cover)) existing.unshift({ src: cover, alt: title, title: "کاور", type: "image" });
+  return existing;
+}
+
+function buildContact(payload: ProductSavePayload, current?: unknown) {
+  const currentRecord = asRecord(current);
+  const fromPayload = asRecord(payload.contact);
+  return {
+    methods: stringArray(payload.contactMethods ?? fromPayload.methods ?? currentRecord.methods),
+    email: nullable(payload.email ?? fromPayload.email ?? currentRecord.email),
+    telegram: nullable(payload.telegram ?? fromPayload.telegram ?? currentRecord.telegram),
+    phone: nullable(payload.phone ?? fromPayload.phone ?? currentRecord.phone),
+    purchaseUrl: nullable(payload.purchaseUrl ?? fromPayload.purchaseUrl ?? currentRecord.purchaseUrl),
+  };
+}
+
+function buildMetadata(args: {
+  payload: ProductSavePayload;
+  existingMeta?: unknown;
+  title: string;
+  slug: string;
+  status: string;
+  category: string;
+  kind: string;
+  stage: string;
+  creatorName: string;
+  contact: ReturnType<typeof buildContact>;
+  coverImage: string;
+  gallery: JsonRecord[];
+}) {
+  const meta = asRecord(args.existingMeta);
+  const tags = stringArray(args.payload.tags ?? meta.tags ?? meta.badges);
+  const features = stringArray(args.payload.features ?? meta.features);
+  const suitableFor = stringArray(args.payload.suitableFor ?? meta.suitableFor);
+  const videoUrl = str(args.payload.videoUrl ?? meta.videoUrl);
+  const platform = str(args.payload.platform ?? meta.platform);
+  const language = str(args.payload.language ?? meta.language);
+  const accessModel = str(args.payload.accessModel ?? meta.accessModel);
+  const launchAt = isoOrEmpty(args.payload.launchAt ?? meta.launchAt);
+  const scheduledApprovalAt = isoOrEmpty(args.payload.scheduledApprovalAt ?? meta.scheduledApprovalAt);
+  const documents = objectArray(args.payload.documents ?? meta.documents);
+  const priceLabel = str(args.payload.priceLabel ?? meta.priceLabel);
+  const website = str(args.payload.website ?? meta.officialUrl);
+  const demoUrl = str(args.payload.demoUrl ?? meta.demoUrl);
+
+  return {
+    ...meta,
+    _userCreated: true,
+    name: args.title,
+    slug: args.slug,
+    tagline: str(args.payload.tagline ?? meta.tagline),
+    description: str(args.payload.description ?? meta.description),
+    kind: args.kind,
+    status: publicStatusFromReview(args.status),
+    category: args.category,
+    subCategory: args.category,
+    officialUrl: website,
+    demoUrl,
+    primaryCtaLabel: args.contact.purchaseUrl ? "خرید محصول" : website ? "مشاهده محصول" : "مشاهده محصول",
+    primaryCtaUrl: args.contact.purchaseUrl || website || demoUrl || "",
+    secondaryCtaLabel: "ذخیره در رواج",
+    creator: {
+      ...(asRecord(meta.creator)),
+      name: args.creatorName,
+      avatarText: args.creatorName.slice(0, 2) || "RV",
+      bio: str(asRecord(meta.creator).bio) || "محصول توسط ادمین رواج به نام این کاربر ثبت/ویرایش شده است.",
+      rating: str(asRecord(meta.creator).rating) || "—",
+      followers: str(asRecord(meta.creator).followers) || "0",
+      products: str(asRecord(meta.creator).products) || "1",
+      responseRate: str(asRecord(meta.creator).responseRate) || "—",
+      responseTime: str(asRecord(meta.creator).responseTime) || "—",
+    },
+    gallery: args.gallery,
+    videoUrl,
+    badges: tags.slice(0, 3),
+    tags,
+    features,
+    suitableFor,
+    productInfo: [
+      { label: "وضعیت", value: statusFa(args.status) },
+      { label: "دسته‌بندی", value: args.category },
+      { label: "مرحله", value: args.stage },
+      ...(priceLabel ? [{ label: "قیمت", value: priceLabel }] : []),
+      ...(platform ? [{ label: "پلتفرم", value: platform }] : []),
+      ...(language ? [{ label: "زبان", value: language }] : []),
+      ...(accessModel ? [{ label: "مدل دسترسی", value: accessModel }] : []),
+    ],
+    stats: meta.stats ?? { supporters: "0", followers: "0", discussions: "0", rank: "—" },
+    reactions: meta.reactions ?? [
+      { key: "interesting", label: "جالبه", count: "0", icon: "😍" },
+      { key: "use", label: "استفاده می‌کنم", count: "0", icon: "👍" },
+      { key: "buy", label: "می‌خرم", count: "0", icon: "🛒" },
+      { key: "later", label: "بعداً بررسی می‌کنم", count: "0", icon: "⏱" },
+      { key: "more", label: "اطلاعات بیشتری می‌خوام", count: "0", icon: "ℹ️" },
+    ],
+    updates: meta.updates ?? [],
+    discussions: meta.discussions ?? [],
+    similarProducts: meta.similarProducts ?? [],
+    documents,
+    platform,
+    language,
+    accessModel,
+    launchAt,
+    scheduledApprovalAt,
+    coverImage: args.coverImage,
+    priceLabel,
+  } as Prisma.InputJsonValue;
+}
+
+function normalizeStatus(input: unknown, scheduledApprovalAt: string) {
+  const requested = str(input) || "pending_review";
+  const clean = REVIEW_STATUSES.has(requested) ? requested : "pending_review";
+  const dueAt = dateOrNull(scheduledApprovalAt);
+  if (dueAt && dueAt.getTime() > Date.now() && ["approved", "published"].includes(clean)) {
+    return "pending_review";
+  }
+  return clean;
+}
+
+function normalizeRisk(input: unknown) {
+  const clean = str(input) || "low";
+  return RISK_LEVELS.has(clean) ? clean : "low";
+}
+
+async function userLabel(userId: string, fallback = "") {
+  if (!userId) return fallback || "سازنده رواج";
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { name: true, username: true, phone: true } });
+  return user?.name || user?.username || user?.phone || fallback || "سازنده رواج";
+}
+
+export async function listProductOwners(q = "") {
+  const query = q.trim();
+  const users = await prisma.user.findMany({
+    where: query
+      ? {
+          OR: [
+            { name: { contains: query, mode: "insensitive" } },
+            { username: { contains: query, mode: "insensitive" } },
+            { phone: { contains: query, mode: "insensitive" } },
+            { email: { contains: query, mode: "insensitive" } },
+          ],
+        }
+      : undefined,
+    orderBy: { createdAt: "desc" },
+    take: 100,
+    select: { id: true, name: true, username: true, phone: true, email: true, city: true },
+  });
+  return users.map((u) => ({
+    id: u.id,
+    label: u.name || u.username || u.phone,
+    name: u.name,
+    username: u.username,
+    phone: u.phone,
+    email: u.email,
+    city: u.city,
+  }));
+}
+
+function toAdminProduct(p: any) {
+  const meta = asRecord(p.metadata);
+  const contact = buildContact({}, p.contact);
+  const gallery = objectArray(p.gallery ?? meta.gallery)
+    .map((item, index) => ({
+      src: str(item.src ?? item.url),
+      alt: str(item.alt) || p.title,
+      title: str(item.title) || `تصویر ${index + 1}`,
+      type: str(item.type) || "image",
+    }))
+    .filter((x) => x.src);
+  const tags = stringArray(p.tags ?? meta.tags ?? meta.badges);
+  const scheduledApprovalAt = str(meta.scheduledApprovalAt);
+  const launchAt = str(meta.launchAt);
+  return {
+    id: p.id,
+    title: p.title,
+    name: p.title,
+    slug: p.slug,
+    tagline: p.tagline ?? "",
+    description: p.description ?? "",
+    category: p.category ?? "",
+    kind: p.kind ?? "",
+    stage: p.stage ?? "",
+    status: p.status,
+    statusLabel: statusFa(p.status),
+    riskLevel: p.riskLevel,
+    priceType: p.priceType ?? "",
+    priceLabel: p.priceLabel ?? "",
+    priceAmount: p.priceAmount ?? "",
+    priceNote: p.priceNote ?? "",
+    website: p.website ?? "",
+    demoUrl: p.demoUrl ?? "",
+    videoUrl: p.videoUrl ?? str(meta.videoUrl),
+    coverImage: p.coverImage ?? str(meta.coverImage),
+    gallery,
+    tags,
+    features: stringArray(meta.features),
+    suitableFor: stringArray(meta.suitableFor),
+    contact,
+    email: contact.email ?? "",
+    telegram: contact.telegram ?? "",
+    phone: contact.phone ?? "",
+    purchaseUrl: contact.purchaseUrl ?? "",
+    contactMethods: contact.methods,
+    creatorId: p.creatorId ?? "",
+    creatorName: p.creatorName ?? p.creator?.name ?? p.creator?.username ?? p.creator?.phone ?? "—",
+    ownerName: p.creatorName ?? p.creator?.name ?? p.creator?.username ?? p.creator?.phone ?? "—",
+    ownerPhone: p.creator?.phone ?? "",
+    ownerEmail: p.creator?.email ?? "",
+    ownerUsername: p.creator?.username ?? "",
+    ownerCity: p.creator?.city ?? "",
+    ownerAvatar: p.creator?.avatar ?? "",
+    platform: str(meta.platform),
+    language: str(meta.language),
+    accessModel: str(meta.accessModel),
+    launchAt,
+    scheduledApprovalAt,
+    documents: objectArray(meta.documents),
+    publishedAt: p.publishedAt?.toISOString() ?? "",
+    createdAt: p.createdAt.toISOString(),
+    updatedAt: p.updatedAt.toISOString(),
+    createdAtFa: fa(p.createdAt),
+    updatedAtFa: fa(p.updatedAt),
+    publishedAtFa: fa(p.publishedAt),
+    mediaCount: gallery.length + (p.videoUrl ? 1 : 0),
+    viewCount: p.viewCount,
+    reactionCount: p.reactionCount,
+    saveCount: p.saveCount,
+    followCount: p.followCount,
+    discussionCount: p._count?.discussions ?? 0,
+    paymentCount: p._count?.payments ?? 0,
+    metadata: meta,
+  };
+}
+
+export async function listAdminProducts(params?: { q?: string; status?: string; risk?: string }) {
+  await applyDueProductSchedules();
+  const q = str(params?.q).toLowerCase();
+  const status = str(params?.status);
+  const risk = str(params?.risk);
+  const rows = await prisma.product.findMany({
+    orderBy: { updatedAt: "desc" },
+    include: {
+      creator: { select: { id: true, name: true, username: true, phone: true, email: true, city: true, avatar: true } },
+      _count: { select: { discussions: true, reactions: true, payments: true } },
+    },
+    take: 300,
+  });
+
+  let data = rows.map(toAdminProduct);
+  if (q) data = data.filter((p) => JSON.stringify(p).toLowerCase().includes(q));
+  if (status && status !== "all") data = data.filter((p) => p.status === status || String(p.status).includes(status));
+  if (risk && risk !== "all") data = data.filter((p) => p.riskLevel === risk);
+  return data;
+}
+
+export async function getAdminProduct(idOrSlug: string) {
+  await applyDueProductSchedules();
+  const lookup = decodeSlug(idOrSlug);
+  const p = await prisma.product.findFirst({
+    where: { OR: [{ id: lookup }, { slug: lookup }] },
+    include: {
+      creator: { select: { id: true, name: true, username: true, phone: true, email: true, city: true, avatar: true } },
+      _count: { select: { discussions: true, reactions: true, payments: true } },
+    },
+  });
+  return p ? toAdminProduct(p) : null;
+}
+
+export async function createAdminProduct(payload: ProductSavePayload, ctx: ProductAdminContext) {
+  const title = str(payload.title ?? payload.name);
+  if (!title) return { ok: false as const, status: 400, error: "عنوان محصول الزامی است." };
+  if (!str(payload.tagline)) return { ok: false as const, status: 400, error: "تگ‌لاین محصول الزامی است." };
+  if (!str(payload.description)) return { ok: false as const, status: 400, error: "توضیحات محصول الزامی است." };
+  if (!str(payload.category)) return { ok: false as const, status: 400, error: "دسته‌بندی محصول الزامی است." };
+  const creatorId = str(payload.creatorId);
+  if (!creatorId) return { ok: false as const, status: 400, error: "برای ثبت محصول به نام کاربر، کاربر مالک را انتخاب کن." };
+  const owner = await prisma.user.findUnique({ where: { id: creatorId }, select: { id: true, name: true, username: true, phone: true } });
+  if (!owner) return { ok: false as const, status: 404, error: "کاربر مالک پیدا نشد." };
+
+  const scheduledApprovalAt = isoOrEmpty(payload.scheduledApprovalAt);
+  const status = normalizeStatus(payload.status, scheduledApprovalAt);
+  const slug = await uniqueSlug(str(payload.slug) || title);
+  const category = str(payload.category);
+  const kind = str(payload.kind) || "website";
+  const stage = str(payload.stage) || "ایده اولیه";
+  const creatorName = str(payload.creatorName) || owner.name || owner.username || owner.phone;
+  const contact = buildContact(payload);
+  const coverImage = str(payload.coverImage);
+  const gallery = buildGallery(payload, {}, title);
+  const meta = buildMetadata({ payload, title, slug, status, category, kind, stage, creatorName, contact, coverImage, gallery });
+  const publishAt = dateOrNull(payload.publishedAt) ?? (["approved", "published"].includes(status) ? new Date() : null);
+
+  const product = await prisma.product.create({
+    data: {
+      slug,
+      title,
+      tagline: nullable(payload.tagline),
+      description: nullable(payload.description),
+      category,
+      kind,
+      stage,
+      status: status as ReviewStatus,
+      riskLevel: normalizeRisk(payload.riskLevel) as RiskLevel,
+      priceType: nullable(payload.priceType),
+      priceLabel: nullable(payload.priceLabel),
+      priceAmount: intOrNull(payload.priceAmount),
+      priceNote: nullable(payload.priceNote),
+      website: nullable(payload.website),
+      demoUrl: nullable(payload.demoUrl),
+      videoUrl: nullable(payload.videoUrl),
+      coverImage: coverImage || null,
+      gallery: gallery as Prisma.InputJsonValue,
+      tags: stringArray(payload.tags) as Prisma.InputJsonValue,
+      contact: contact as Prisma.InputJsonValue,
+      creatorId,
+      creatorName,
+      metadata: meta,
+      publishedAt: publishAt,
+    },
+  });
+
+  await writeProductAudit(ctx, {
+    actionType: "product_create_as_user",
+    targetId: product.id,
+    after: { id: product.id, slug, title, creatorId, status, scheduledApprovalAt },
+    reason: str(payload.reason) || "ثبت محصول توسط ادمین به نام کاربر",
+  });
+
+  return { ok: true as const, message: "محصول به نام کاربر ثبت شد.", data: await getAdminProduct(product.id) };
+}
+
+export async function updateAdminProduct(idOrSlug: string, payload: ProductSavePayload, ctx: ProductAdminContext) {
+  const current = await prisma.product.findFirst({ where: { OR: [{ id: decodeSlug(idOrSlug) }, { slug: decodeSlug(idOrSlug) }] } });
+  if (!current) return { ok: false as const, status: 404, error: "محصول پیدا نشد." };
+  const currentMeta = asRecord(current.metadata);
+  const title = str(payload.title ?? payload.name) || current.title;
+  const requestedSlug = str(payload.slug) || current.slug;
+  const slug = requestedSlug !== current.slug ? await uniqueSlug(requestedSlug, current.id) : current.slug;
+  const scheduledApprovalAt = isoOrEmpty(payload.scheduledApprovalAt ?? currentMeta.scheduledApprovalAt);
+  const status = normalizeStatus(payload.status ?? current.status, scheduledApprovalAt);
+  const creatorId = str(payload.creatorId) || current.creatorId || "";
+  const creatorName = str(payload.creatorName) || (creatorId ? await userLabel(creatorId, current.creatorName ?? "") : current.creatorName ?? "سازنده رواج");
+  const category = str(payload.category) || current.category || "";
+  const kind = str(payload.kind) || current.kind || "website";
+  const stage = str(payload.stage) || current.stage || "";
+  const contact = buildContact(payload, current.contact);
+  const coverImage = str(payload.coverImage) || current.coverImage || "";
+  const gallery = buildGallery({ ...payload, coverImage }, currentMeta, title);
+  const meta = buildMetadata({ payload, existingMeta: current.metadata, title, slug, status, category, kind, stage, creatorName, contact, coverImage, gallery });
+  const publishAt = dateOrNull(payload.publishedAt) ?? (["approved", "published"].includes(status) ? current.publishedAt ?? new Date() : current.publishedAt);
+
+  await prisma.product.update({
+    where: { id: current.id },
+    data: {
+      slug,
+      title,
+      tagline: payload.tagline !== undefined ? nullable(payload.tagline) : current.tagline,
+      description: payload.description !== undefined ? nullable(payload.description) : current.description,
+      category,
+      kind,
+      stage,
+      status: status as ReviewStatus,
+      riskLevel: normalizeRisk(payload.riskLevel ?? current.riskLevel) as RiskLevel,
+      priceType: payload.priceType !== undefined ? nullable(payload.priceType) : current.priceType,
+      priceLabel: payload.priceLabel !== undefined ? nullable(payload.priceLabel) : current.priceLabel,
+      priceAmount: payload.priceAmount !== undefined ? intOrNull(payload.priceAmount) : current.priceAmount,
+      priceNote: payload.priceNote !== undefined ? nullable(payload.priceNote) : current.priceNote,
+      website: payload.website !== undefined ? nullable(payload.website) : current.website,
+      demoUrl: payload.demoUrl !== undefined ? nullable(payload.demoUrl) : current.demoUrl,
+      videoUrl: payload.videoUrl !== undefined ? nullable(payload.videoUrl) : current.videoUrl,
+      coverImage: coverImage || null,
+      gallery: gallery as Prisma.InputJsonValue,
+      tags: stringArray(payload.tags ?? current.tags) as Prisma.InputJsonValue,
+      contact: contact as Prisma.InputJsonValue,
+      creatorId: creatorId || null,
+      creatorName,
+      metadata: meta,
+      publishedAt: publishAt,
+    },
+  });
+
+  await writeProductAudit(ctx, {
+    actionType: "product_update",
+    targetId: current.id,
+    before: { slug: current.slug, title: current.title, status: current.status, creatorId: current.creatorId },
+    after: { slug, title, status, creatorId, scheduledApprovalAt },
+    reason: str(payload.reason) || "ویرایش محصول از پنل ادمین",
+  });
+
+  return { ok: true as const, message: "محصول ذخیره شد.", data: await getAdminProduct(current.id) };
+}
+
+export async function deleteAdminProduct(idOrSlug: string, ctx: ProductAdminContext) {
+  const lookup = decodeSlug(idOrSlug);
+  const current = await prisma.product.findFirst({ where: { OR: [{ id: lookup }, { slug: lookup }] } });
+  if (!current) return { ok: false as const, status: 404, error: "محصول پیدا نشد." };
+  const before = { id: current.id, slug: current.slug, title: current.title, status: current.status };
+  let mode: "hard" | "soft" = "hard";
+  try {
+    await prisma.product.delete({ where: { id: current.id } });
+  } catch {
+    mode = "soft";
+    await prisma.product.update({ where: { id: current.id }, data: { status: "removed" } });
+  }
+  await writeProductAudit(ctx, {
+    actionType: mode === "hard" ? "product_delete" : "product_soft_delete",
+    targetId: current.id,
+    before,
+    after: { deleted: mode === "hard", status: mode === "soft" ? "removed" : "deleted" },
+    reason: "حذف محصول از پنل ادمین",
+  });
+  return { ok: true as const, message: mode === "hard" ? "محصول حذف شد." : "به‌خاطر وابستگی‌ها، محصول به حالت حذف‌شده تغییر وضعیت داد.", data: { mode } };
+}
+
+export async function saveAdminUpload(file: File, kindRaw: string, extra: Record<string, unknown> = {}) {
+  const result = await saveMediaUpload(file, { ...extra, kind: kindRaw }, { uploadedByType: "admin" });
+  if (!result.ok) return result;
+  return { ok: true as const, data: { ...result.data, name: result.data.originalName ?? result.data.title, kind: result.data.assetType ?? result.data.kind } };
+}
+

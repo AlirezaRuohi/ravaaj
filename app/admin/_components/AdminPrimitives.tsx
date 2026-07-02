@@ -4,7 +4,9 @@ import Link from "next/link";
 import {
   AlertTriangle,
   ArrowLeft,
+  Check,
   CheckCircle2,
+  ChevronDown,
   ClipboardList,
   Eye,
   FileText,
@@ -17,7 +19,7 @@ import {
   X,
 } from "lucide-react";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   entityDisplayName,
   formatMoney,
@@ -25,6 +27,7 @@ import {
   getStatus,
   mapStatusToFa,
   nextStatusFor,
+  type AdminOperation,
   type AnyRecord,
 } from "../_lib/admin-config";
 import type { EntityKind } from "../_data/ravaj-template-db";
@@ -47,16 +50,19 @@ export function Button({
   size = "md",
   className = "",
   ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "secondary" | "danger" | "ghost"; size?: "sm" | "md" | "lg" }) {
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "secondary" | "success" | "warning" | "info" | "danger" | "ghost"; size?: "sm" | "md" | "lg" }) {
   const variants = {
     primary: "bg-violet-700 text-white hover:bg-violet-800 shadow-lg shadow-violet-100",
     secondary: "bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50 shadow-sm",
+    success: "bg-emerald-600 text-white hover:bg-emerald-700 shadow-lg shadow-emerald-100",
+    warning: "bg-amber-500 text-white hover:bg-amber-600 shadow-lg shadow-amber-100",
+    info: "bg-blue-600 text-white hover:bg-blue-700 shadow-lg shadow-blue-100",
     danger: "bg-rose-600 text-white hover:bg-rose-700 shadow-lg shadow-rose-100",
     ghost: "bg-transparent text-slate-600 hover:bg-slate-100",
   };
   const sizes = { sm: "h-8 rounded-xl px-3 text-xs", md: "h-10 rounded-2xl px-4 text-sm", lg: "h-11 rounded-2xl px-5 text-sm" };
   return (
-    <button {...props} className={cn("inline-flex items-center justify-center gap-2 whitespace-nowrap font-black transition disabled:cursor-not-allowed disabled:opacity-50", variants[variant], sizes[size], className)}>
+    <button {...props} className={cn("inline-flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap font-black transition-all duration-300 hover:-translate-y-0.5 active:translate-y-0 disabled:cursor-not-allowed disabled:translate-y-0 disabled:opacity-50", variants[variant], sizes[size], className)}>
       {children}
     </button>
   );
@@ -89,15 +95,21 @@ export function RiskBadge({ risk }: { risk?: string }) {
   return <Badge tone={tone}>ریسک {mapStatusToFa(r)}</Badge>;
 }
 
-export function PageHeader({ title, description, badge, action }: { title: string; description?: string; badge?: string; action?: ReactNode }) {
+export function PageHeader({ title, description, badge, action, parent }: { title: string; description?: string; badge?: string; action?: ReactNode; parent?: { href: string; label: string } }) {
   return (
     <div className="mb-5 overflow-hidden rounded-[1.6rem] border border-violet-100 bg-white shadow-[0_20px_60px_rgba(91,33,182,0.07)]">
       <div className="h-1.5 bg-gradient-to-l from-violet-700 via-fuchsia-500 to-amber-300" />
       <div className="flex flex-col gap-4 p-5 lg:flex-row lg:items-start lg:justify-between">
         <div className="min-w-0">
           <div className="mb-2 flex flex-wrap items-center gap-2 text-[11px] font-black text-slate-400">
-            <Link href="/admin" className="text-violet-700 hover:text-violet-900">پنل ادمین</Link>
+            <Link href="/admin" className="cursor-pointer text-violet-700 transition hover:text-violet-900">پنل ادمین</Link>
             <span>/</span>
+            {parent ? (
+              <>
+                <Link href={parent.href} className="cursor-pointer text-violet-700 transition hover:text-violet-900">{parent.label}</Link>
+                <span>/</span>
+              </>
+            ) : null}
             <span>{title}</span>
             {badge ? <Badge tone="violet">{badge}</Badge> : null}
           </div>
@@ -132,37 +144,103 @@ export function MetricCard({ title, value, description, tone = "violet", icon }:
   );
 }
 
-export function FilterBar({ query, onQuery, status, onStatus, risk, onRisk }: { query: string; onQuery: (v: string) => void; status: string; onStatus: (v: string) => void; risk: string; onRisk: (v: string) => void }) {
+type FilterSelectOption = { value: string; label: string; hint?: string };
+
+export function FilterSelect({ label, value, onChange, options, className = "" }: { label: string; value: string; onChange: (value: string) => void; options: FilterSelectOption[]; className?: string }) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const selected = options.find((option) => option.value === value) ?? options[0];
+
+  useEffect(() => {
+    if (!open) return;
+    function handlePointerDown(event: MouseEvent | TouchEvent) {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+    }
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") setOpen(false);
+    }
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("touchstart", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("touchstart", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [open]);
+
   return (
-    <Card className="mb-4 p-3">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap gap-2">
-          {['Saved: فوری', 'پرریسک', 'SLA نزدیک', 'بدون مسئول'].map((view) => <Badge key={view} tone="violet">{view}</Badge>)}
+    <div ref={rootRef} className={cn("admin-filter-select-field relative", open && "admin-filter-select-field-open", className)}>
+      <span>{label}</span>
+      <button
+        type="button"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => setOpen((current) => !current)}
+        className={cn("admin-filter-trigger", open && "admin-filter-trigger-open")}
+      >
+        <span className="min-w-0 flex-1 truncate text-right">{selected?.label ?? "انتخاب کنید"}</span>
+        <ChevronDown className={cn("h-4 w-4 shrink-0 transition duration-200", open && "rotate-180")} />
+      </button>
+      {open ? (
+        <div className="admin-filter-menu" role="listbox">
+          {options.map((option) => {
+            const active = option.value === value;
+            return (
+              <button
+                key={option.value}
+                type="button"
+                role="option"
+                aria-selected={active}
+                onClick={() => { onChange(option.value); setOpen(false); }}
+                className={cn("admin-filter-option", active && "admin-filter-option-active")}
+              >
+                <span className="min-w-0 flex-1 text-right">
+                  <span className="block truncate">{option.label}</span>
+                  {option.hint ? <span className="mt-0.5 block truncate text-[10px] font-bold opacity-60">{option.hint}</span> : null}
+                </span>
+                <span className={cn("grid h-5 w-5 shrink-0 place-items-center rounded-lg", active ? "bg-violet-700 text-white" : "bg-slate-100 text-transparent")}> <Check className="h-3.5 w-3.5" /> </span>
+              </button>
+            );
+          })}
         </div>
-        <p className="text-[11px] font-black text-slate-400">فیلترها روی API mock اعمال می‌شوند</p>
-      </div>
-      <div className="grid gap-3 lg:grid-cols-[1fr_180px_180px_auto]">
+      ) : null}
+    </div>
+  );
+}
+
+export function FilterBar({ query, onQuery, status, onStatus, risk, onRisk }: { query: string; onQuery: (v: string) => void; status: string; onStatus: (v: string) => void; risk: string; onRisk: (v: string) => void }) {
+  const statuses = [
+    { value: "all", label: "همه وضعیت‌ها" },
+    { value: "pending", label: "در انتظار" },
+    { value: "pending_review", label: "در بررسی" },
+    { value: "approved", label: "تأییدشده" },
+    { value: "published", label: "منتشرشده" },
+    { value: "needs_edit", label: "اصلاح" },
+    { value: "paused", label: "متوقف" },
+    { value: "rejected", label: "ردشده" },
+  ];
+  const risks = [
+    { value: "all", label: "همه ریسک‌ها" },
+    { value: "low", label: "کم" },
+    { value: "medium", label: "متوسط" },
+    { value: "high", label: "بالا" },
+    { value: "critical", label: "بحرانی" },
+  ];
+  return (
+    <Card className="mb-4 overflow-visible">
+      <div className="border-b border-slate-100 bg-white p-4">
         <label className="relative block min-w-0">
-          <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-          <input value={query} onChange={(e) => onQuery(e.target.value)} placeholder="جستجو در عنوان، شناسه، مالک، وضعیت..." className="admin-input pr-10" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <input value={query} onChange={(e) => onQuery(e.target.value)} placeholder="جستجو در عنوان، شناسه، مالک یا وضعیت…" className="admin-search-input" />
         </label>
-        <select value={status} onChange={(e) => onStatus(e.target.value)} className="admin-select">
-          <option value="all">همه وضعیت‌ها</option>
-          <option value="pending">در انتظار</option>
-          <option value="approved">تأییدشده</option>
-          <option value="published">منتشرشده</option>
-          <option value="paused">متوقف</option>
-          <option value="rejected">ردشده</option>
-          <option value="open">باز</option>
-        </select>
-        <select value={risk} onChange={(e) => onRisk(e.target.value)} className="admin-select">
-          <option value="all">همه ریسک‌ها</option>
-          <option value="low">ریسک پایین</option>
-          <option value="medium">ریسک متوسط</option>
-          <option value="high">ریسک بالا</option>
-          <option value="critical">بحرانی</option>
-        </select>
-        <Button variant="secondary" size="sm" type="button" className="h-[2.35rem]" onClick={() => { onQuery(""); onStatus("all"); onRisk("all"); }}>پاک‌کردن</Button>
+      </div>
+      <div className="bg-slate-50/70 p-4">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] lg:items-end">
+          <FilterSelect label="وضعیت" value={status} onChange={onStatus} options={statuses} />
+          <FilterSelect label="ریسک" value={risk} onChange={onRisk} options={risks} />
+          <Button variant="secondary" size="sm" type="button" className="h-10 sm:col-span-2 lg:col-span-1" onClick={() => { onQuery(""); onStatus("all"); onRisk("all"); }}>پاک‌کردن فیلترها</Button>
+        </div>
       </div>
     </Card>
   );
@@ -174,7 +252,7 @@ export function AdminTable({ entity, slug, rows, onAction }: { entity: EntityKin
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-slate-50/75 px-4 py-3">
         <div>
           <p className="text-sm font-black text-slate-950">جدول عملیاتی</p>
-          <p className="mt-1 text-xs font-bold text-slate-400">Sort/Pagination واقعی در Backend جایگزین این Mock می‌شود</p>
+          <p className="mt-1 text-xs font-bold text-slate-400">مرتب‌سازی و صفحه‌بندی برای مرور سریع داده‌ها آماده است</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Badge>{rows.length} نتیجه</Badge>
@@ -308,7 +386,7 @@ function RightRail({ entity, record, onAction }: { entity: EntityKind; record: A
       <Card className="p-4">
         <p className="text-sm font-black text-slate-950">Audit Preview</p>
         <div className="mt-3 rounded-2xl bg-slate-950 p-3 font-mono text-[11px] leading-6 text-slate-100">
-          target={entity}:{record.id}<br />before={getStatus(record)}<br />risk={getRisk(record)}<br />actor=mock-admin
+          target={entity}:{record.id}<br />before={getStatus(record)}<br />risk={getRisk(record)}<br />actor=admin-session
         </div>
       </Card>
     </aside>
@@ -367,19 +445,22 @@ function EvidenceBlock({ related }: { related?: Record<string, AnyRecord[]> }) {
 
 function TimelineBlock({ record, related }: { record: AnyRecord; related?: Record<string, AnyRecord[]> }) {
   const items = [...(related?.auditLogs ?? []), ...(related?.adminDecisions ?? [])].slice(0, 8);
-  return <div className="space-y-3">{items.length ? items.map((item) => <div key={item.id} className="flex gap-3 rounded-3xl border border-slate-100 bg-slate-50 p-3"><div className="mt-1 h-3 w-3 shrink-0 rounded-full bg-violet-600" /><div><p className="text-sm font-black text-slate-800">{item.actionType ?? item.decisionType ?? "رویداد"}</p><p className="text-xs font-bold text-slate-500">{item.createdAt ?? record.updatedAt} · {item.reason ?? item.internalNote ?? "بدون توضیح"}</p></div></div>) : <EmptyState title="Timeline خالی است" description="بعد از اجرای اکشن‌های mock، رویدادها اینجا نمایش داده می‌شوند." />}</div>;
+  return <div className="space-y-3">{items.length ? items.map((item) => <div key={item.id} className="flex gap-3 rounded-3xl border border-slate-100 bg-slate-50 p-3"><div className="mt-1 h-3 w-3 shrink-0 rounded-full bg-violet-600" /><div><p className="text-sm font-black text-slate-800">{item.actionType ?? item.decisionType ?? "رویداد"}</p><p className="text-xs font-bold text-slate-500">{item.createdAt ?? record.updatedAt} · {item.reason ?? item.internalNote ?? "بدون توضیح"}</p></div></div>) : <EmptyState title="Timeline خالی است" description="بعد از اجرای اکشن‌ها، رویدادها اینجا نمایش داده می‌شوند." />}</div>;
 }
 
 function AuditPreview({ related }: { related?: Record<string, AnyRecord[]> }) {
   const logs = related?.auditLogs ?? [];
-  return logs.length ? <div className="space-y-2">{logs.map((log) => <div key={log.id} className="rounded-2xl bg-slate-950 p-3 font-mono text-xs text-slate-100"><p>{log.id} · {log.actionType}</p><p className="text-slate-400">target={log.targetType}:{log.targetId} · hash={log.hash ?? "mock-hash"}</p></div>)}</div> : <EmptyState title="Audit مستقیم ندارد" description="هر تصمیم جدید AdminDecision و AuditLog mock ایجاد می‌کند." />;
+  return logs.length ? <div className="space-y-2">{logs.map((log) => <div key={log.id} className="rounded-2xl bg-slate-950 p-3 font-mono text-xs text-slate-100"><p>{log.id} · {log.actionType}</p><p className="text-slate-400">target={log.targetType}:{log.targetId} · hash={log.hash ?? "—"}</p></div>)}</div> : <EmptyState title="Audit مستقیم ندارد" description="هر تصمیم جدید در مسیر Audit ثبت می‌شود." />;
 }
 
-export function DecisionDrawer({ open, onClose, entity, record, onSubmit }: { open: boolean; onClose: () => void; entity: EntityKind; record?: AnyRecord | null; onSubmit: (payload: AnyRecord) => Promise<void> | void }) {
+export function DecisionDrawer({ open, onClose, entity, record, operation, onSubmit }: { open: boolean; onClose: () => void; entity: EntityKind; record?: AnyRecord | null; operation?: AdminOperation | null; onSubmit: (payload: AnyRecord) => Promise<void> | void }) {
   const [form, setForm] = useState({ decisionType: "approve", reasonCode: "quality_review", internalNote: "", publicMessage: "", sourceChannel: "پنل ادمین", consentStatus: "لازم نیست", visibleToUser: true, evidenceIds: "" });
   if (!open || !record) return null;
   const current = getStatus(record);
-  const next = nextStatusFor(entity, current);
+  // اثرِ این عملیاتِ مشخص (نه auto-advanceِ عمومی)
+  const next = operation?.destructive ? "حذف‌شده" : operation?.nextStatus ?? nextStatusFor(entity, current);
+  const decisionType = operation?.key ?? form.decisionType;
+  const reasonRequired = operation ? Boolean(operation.needsReason) : true;
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-slate-950/35 p-2 backdrop-blur-sm" role="dialog" aria-modal="true">
       <button aria-label="بستن" className="absolute inset-0" onClick={onClose} />
@@ -393,10 +474,19 @@ export function DecisionDrawer({ open, onClose, entity, record, onSubmit }: { op
             <div className="rounded-3xl bg-slate-50 p-3"><p className="text-xs font-black text-slate-400">وضعیت فعلی</p><div className="mt-2"><StatusBadge status={current} /></div></div>
             <div className="rounded-3xl bg-violet-50 p-3"><p className="text-xs font-black text-violet-500">اثر پیشنهادی</p><div className="mt-2"><StatusBadge status={next} /></div></div>
           </div>
+          {operation ? (
+            <div className={cn("mb-3 rounded-3xl border p-3", operation.destructive ? "border-rose-200 bg-rose-50" : "border-violet-200 bg-violet-50")}>
+              <p className="text-xs font-black text-slate-500">عملیات انتخاب‌شده</p>
+              <p className={cn("mt-1 text-base font-black", operation.destructive ? "text-rose-700" : "text-violet-700")}>{operation.label}</p>
+              {operation.destructive ? <p className="mt-1 text-xs font-bold leading-6 text-rose-700">این عملیات غیرقابل بازگشت است؛ رکورد حذف می‌شود.</p> : null}
+            </div>
+          ) : null}
           <div className="space-y-3">
-            <Field label="نوع تصمیم"><select value={form.decisionType} onChange={(e) => setForm({ ...form, decisionType: e.target.value })} className="admin-select"><option value="approve">تأیید</option><option value="reject">رد</option><option value="request_edit">درخواست اصلاح</option><option value="pause">توقف</option><option value="redact">Redact</option><option value="refund">Refund</option><option value="settle">تسویه</option><option value="escalate">Escalate</option></select></Field>
+            {operation ? null : (
+              <Field label="نوع تصمیم"><select value={form.decisionType} onChange={(e) => setForm({ ...form, decisionType: e.target.value })} className="admin-select"><option value="approve">تأیید</option><option value="reject">رد</option><option value="request_edit">درخواست اصلاح</option><option value="pause">توقف</option><option value="redact">Redact</option><option value="refund">Refund</option><option value="settle">تسویه</option><option value="escalate">Escalate</option></select></Field>
+            )}
             <Field label="کد دلیل"><select value={form.reasonCode} onChange={(e) => setForm({ ...form, reasonCode: e.target.value })} className="admin-select"><option value="quality_review">بررسی کیفیت</option><option value="financial_review">بررسی مالی</option><option value="risk_policy">ریسک/Policy</option><option value="user_request">درخواست کاربر/سازنده</option><option value="external_payment_risk">ریسک پرداخت خارج رواج</option></select></Field>
-            <Field label="یادداشت داخلی اجباری"><textarea value={form.internalNote} onChange={(e) => setForm({ ...form, internalNote: e.target.value })} className="admin-textarea" placeholder="دلیل داخلی، اثر سیستم و مستندات تصمیم را بنویسید..." /></Field>
+            <Field label={reasonRequired ? "یادداشت داخلی (اجباری)" : "یادداشت داخلی (اختیاری)"}><textarea value={form.internalNote} onChange={(e) => setForm({ ...form, internalNote: e.target.value })} className="admin-textarea" placeholder="دلیل داخلی، اثر سیستم و مستندات تصمیم را بنویسید..." /></Field>
             <Field label="پیام قابل نمایش"><textarea value={form.publicMessage} onChange={(e) => setForm({ ...form, publicMessage: e.target.value })} className="admin-textarea" placeholder="متن قابل نمایش برای کاربر/سازنده در صورت نیاز..." /></Field>
             <div className="grid gap-3 sm:grid-cols-2"><Field label="منبع درخواست"><input value={form.sourceChannel} onChange={(e) => setForm({ ...form, sourceChannel: e.target.value })} className="admin-input" /></Field><Field label="وضعیت رضایت"><select value={form.consentStatus} onChange={(e) => setForm({ ...form, consentStatus: e.target.value })} className="admin-select"><option>تأییدشده</option><option>شفاهی</option><option>در انتظار</option><option>لازم نیست</option></select></Field></div>
             <Field label="Evidence IDs"><input value={form.evidenceIds} onChange={(e) => setForm({ ...form, evidenceIds: e.target.value })} className="admin-input" placeholder="EV-1, EV-2" /></Field>
@@ -406,7 +496,7 @@ export function DecisionDrawer({ open, onClose, entity, record, onSubmit }: { op
         </div>
         <footer className="flex shrink-0 items-center justify-between gap-3 border-t border-slate-100 p-4">
           <Button variant="secondary" onClick={onClose}>انصراف</Button>
-          <Button onClick={async () => { if (!form.internalNote.trim()) return alert("یادداشت داخلی برای تصمیم حساس الزامی است."); await onSubmit({ ...form, targetType: entity, targetId: record.id, nextStatus: next, evidenceIds: form.evidenceIds.split(",").map((x) => x.trim()).filter(Boolean) }); onClose(); }}><CheckCircle2 className="h-4 w-4" /> ثبت تصمیم</Button>
+          <Button onClick={async () => { if (reasonRequired && !form.internalNote.trim()) return alert("برای این عملیات، یادداشت داخلی الزامی است."); await onSubmit({ ...form, decisionType, targetType: entity, targetId: record.id, nextStatus: operation?.destructive ? undefined : operation?.nextStatus ?? next, evidenceIds: form.evidenceIds.split(",").map((x) => x.trim()).filter(Boolean) }); onClose(); }}><CheckCircle2 className="h-4 w-4" /> {operation ? `اجرای «${operation.label}»` : "ثبت تصمیم"}</Button>
         </footer>
       </aside>
     </div>
@@ -417,6 +507,33 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
   return <label className="block"><span className="mb-1.5 block text-xs font-black text-slate-500">{label}</span>{children}</label>;
 }
 
+export function AdminToast({ message, onClose }: { message: { type: "ok" | "error" | "warning"; text: string } | null; onClose: () => void }) {
+  useEffect(() => {
+    if (!message) return;
+    const timer = window.setTimeout(onClose, 4200);
+    return () => window.clearTimeout(timer);
+  }, [message, onClose]);
+
+  if (!message) return null;
+
+  const isOk = message.type === "ok";
+  const isWarning = message.type === "warning";
+  return (
+    <div className="admin-toast fixed bottom-6 left-6 z-[80] max-w-[calc(100vw-3rem)] sm:max-w-md" role="status" aria-live="polite">
+      <div className={cn("flex items-start gap-3 rounded-[1.25rem] border bg-white/95 p-4 text-sm font-black shadow-[0_24px_70px_rgba(15,23,42,0.18)] backdrop-blur-xl", isOk ? "border-emerald-100 text-emerald-800" : isWarning ? "border-amber-100 text-amber-800" : "border-rose-100 text-rose-800")}>
+        <span className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-2xl", isOk ? "bg-emerald-50 text-emerald-600" : isWarning ? "bg-amber-50 text-amber-600" : "bg-rose-50 text-rose-600")}>
+          {isOk ? <CheckCircle2 className="h-5 w-5" /> : <AlertTriangle className="h-5 w-5" />}
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-xs text-slate-400">{isOk ? "عملیات موفق" : isWarning ? "نیازمند توجه" : "خطا در عملیات"}</p>
+          <p className="mt-1 leading-6 text-slate-800">{message.text}</p>
+        </div>
+        <button type="button" onClick={onClose} className="grid h-8 w-8 cursor-pointer place-items-center rounded-xl text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"><X className="h-4 w-4" /></button>
+      </div>
+    </div>
+  );
+}
+
 export function PermissionNotice({ critical }: { critical?: boolean }) {
-  return <div className={cn("mb-4 flex items-center gap-3 rounded-3xl border p-3 text-xs font-bold leading-6", critical ? "border-amber-200 bg-amber-50 text-amber-800" : "border-violet-100 bg-violet-50 text-violet-800")}><Lock className="h-4 w-4 shrink-0" /> {critical ? "این صفحه شامل عملیات حساس است؛ در Production واقعی RBAC، 2FA، Approval دوم و Audit append-only لازم است." : "این نسخه بدون دیتابیس واقعی است، اما همه اکشن‌ها از مسیر Service/API mock و Audit عبور می‌کنند."}</div>;
+  return <div className={cn("mb-4 flex items-center gap-3 rounded-3xl border p-3 text-xs font-bold leading-6", critical ? "border-amber-200 bg-amber-50 text-amber-800" : "border-violet-100 bg-violet-50 text-violet-800")}><Lock className="h-4 w-4 shrink-0" /> {critical ? "این صفحه شامل عملیات حساس است؛ تغییرات مهم باید با دسترسی ادمین، دلیل تصمیم و Audit قابل پیگیری انجام شوند." : "همه اکشن‌های این بخش از مسیر سرویس ادمین و ثبت Audit عبور می‌کنند."}</div>;
 }

@@ -1,8 +1,8 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { ArrowLeft, BadgeCheck, Heart, Sparkles } from "lucide-react";
+import { ArrowLeft, BadgeCheck, Heart, Star } from "lucide-react";
 import { numberFa } from "./config";
-import { getCardMetrics, getContentMeta, getItemHref } from "./utils";
+import { getCardMetrics, getContentMeta, getItemHref, highlightMatch } from "./utils";
 import { VisualIcon } from "./visuals";
 import type { RavajSearchItem } from "./types";
 
@@ -56,10 +56,12 @@ export function FeaturedResultCard({
   item,
   saved,
   onSave,
+  query,
 }: {
   item: RavajSearchItem;
   saved: boolean;
   onSave: () => void;
+  query?: string;
 }) {
   const meta = getContentMeta(item);
   const metrics = getCardMetrics(item);
@@ -87,17 +89,17 @@ export function FeaturedResultCard({
 
           <div>
             <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-white/20 px-3 py-1.5 text-xs font-black backdrop-blur-sm">
-              <Sparkles className="h-4 w-4" />
-              {item.subtitle}
+              <Star className="h-4 w-4" />
+              {highlightMatch(item.subtitle, query)}
             </div>
             <h2 className="flex items-center gap-2 text-2xl font-black tracking-tight sm:text-3xl md:text-4xl">
-              {item.title}
+              <span>{highlightMatch(item.title, query)}</span>
               {item.isVerified ? (
                 <BadgeCheck className="h-6 w-6 fill-white/20" />
               ) : null}
             </h2>
             <p className="mt-3 max-w-md text-[13px] font-bold leading-7 sm:mt-4 sm:text-sm text-white/90">
-              {item.description}
+              {highlightMatch(item.description, query)}
             </p>
           </div>
 
@@ -149,11 +151,13 @@ export function ProductCard({
   listView,
   saved,
   onSave,
+  query,
 }: {
   item: RavajSearchItem;
   listView: boolean;
   saved: boolean;
   onSave: () => void;
+  query?: string;
 }) {
   const meta = getContentMeta(item);
   const metrics = getCardMetrics(item);
@@ -174,7 +178,7 @@ export function ProductCard({
         <div className="mb-2 flex items-start justify-between gap-3">
           <div>
             <h3 className="text-lg font-black tracking-tight sm:text-xl text-[#160b2d]">
-              {item.title}
+              {highlightMatch(item.title, query)}
             </h3>
             <div className="mt-1.5 flex flex-wrap gap-2">
               {item.tags.slice(0, 2).map((tag) => (
@@ -182,7 +186,7 @@ export function ProductCard({
                   key={tag}
                   className="rounded-full bg-violet-50 px-3 py-1 text-[11px] font-black text-violet-700"
                 >
-                  {tag}
+                  {highlightMatch(tag, query)}
                 </span>
               ))}
             </div>
@@ -202,7 +206,7 @@ export function ProductCard({
         </div>
 
         <p className="min-h-0 text-[12.5px] font-medium leading-6 sm:min-h-10 sm:text-[13px] sm:leading-7 text-slate-500">
-          {item.description}
+          {highlightMatch(item.description, query)}
         </p>
 
         <div className={`relative mt-3 ${listView ? "lg:mt-auto lg:mb-1" : ""}`}>

@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import { DecisionDrawer, PermissionNotice } from "./AdminPrimitives";
 import { OperationalDetailPanels } from "./OperationalDetailPanels";
-import { routeBySlug, type AnyRecord } from "../_lib/admin-config";
+import { ActionHub } from "./ActionHub";
+import { routeBySlug, type AdminOperation, type AnyRecord } from "../_lib/admin-config";
 import type { EntityKind } from "../_data/ravaj-template-db";
 
 export function EntityDetailClient({ slug, id }: { slug: string; id: string }) {
@@ -14,6 +15,7 @@ export function EntityDetailClient({ slug, id }: { slug: string; id: string }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [drawer, setDrawer] = useState(false);
+  const [selectedOp, setSelectedOp] = useState<AdminOperation | null>(null);
 
   async function readJson(res: Response) {
     const text = await res.text();
@@ -88,14 +90,15 @@ export function EntityDetailClient({ slug, id }: { slug: string; id: string }) {
     await load();
   }
 
-  if (loading) return <div className="rounded-2xl bg-white p-10 text-center text-sm font-black text-slate-400">در حال بارگذاری Detail از API mock...</div>;
+  if (loading) return <div className="rounded-2xl bg-white p-10 text-center text-sm font-black text-slate-400">در حال بارگذاری Detail از API فعال...</div>;
   if (error || !record) return <div className="rounded-2xl bg-rose-50 p-4 text-sm font-black text-rose-700">{error || "آیتم پیدا نشد"}</div>;
 
   return (
-    <div>
+    <div className="space-y-4">
       <PermissionNotice critical={config.critical} />
-      <OperationalDetailPanels slug={slug} entity={entity} record={record} related={related} onAction={() => setDrawer(true)} />
-      <DecisionDrawer open={drawer} onClose={() => setDrawer(false)} entity={entity} record={record} onSubmit={submitDecision} />
+      <ActionHub slug={slug} entity={entity} record={record} onDone={load} />
+      <OperationalDetailPanels slug={slug} entity={entity} record={record} related={related} onAction={(op) => { setSelectedOp(op ?? null); setDrawer(true); }} />
+      <DecisionDrawer open={drawer} onClose={() => { setDrawer(false); setSelectedOp(null); }} entity={entity} record={record} operation={selectedOp} onSubmit={submitDecision} />
     </div>
   );
 }

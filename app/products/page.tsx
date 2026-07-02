@@ -17,12 +17,13 @@ import {
   Bookmark,
   Heart,
   Lightbulb,
+  Loader2,
   MessageSquare,
   Search,
-  Sparkles,
   Users,
   X,
 } from "lucide-react";
+import { useEntityInteraction } from "@/lib/hooks/useEntityInteraction";
 
 type ProductType =
   | "همه"
@@ -77,163 +78,50 @@ const sortOptions: { value: SortKey; label: string }[] = [
 
 const PRODUCTS_PER_PAGE = 16;
 
-const products: Product[] = [
-  {
-    id: 1,
-    slug: "rezervyar",
-    name: "رزرویار",
-    subtitle: "سامانه رزرو آنلاین خدمات",
-    description:
-      "سامانه رزرو آنلاین برای خدمات مختلف از پزشک تا سالن و آموزشگاه.",
-    type: "وب‌سایت",
-    status: "فعال",
-    category: "خدمات",
-    image: "/images/products/rezervyar.webp",
-    imageFallback:
-      "linear-gradient(135deg, #7C3AED 0%, #9F67FF 48%, #D8C4FF 100%)",
-    supportCount: 2100,
-    discussionCount: 310,
-    followerCount: 1200,
-    todaySupport: 84,
-    rank: 1,
-    releasedAt: "2026-05-21",
-  },
-  {
-    id: 2,
-    slug: "safar-kharj",
-    name: "سفر خرج",
-    subtitle: "مدیریت هوشمند هزینه سفر",
-    description: "مدیریت هوشمند هزینه‌های سفر و برنامه‌ریزی بودجه در سفر.",
-    type: "اپلیکیشن",
-    status: "فعال",
-    category: "سفر",
-    image: "/images/products/safar-kharj.webp",
-    imageFallback:
-      "linear-gradient(135deg, #E0F2FE 0%, #BAE6FD 45%, #FDE68A 100%)",
-    supportCount: 1600,
-    discussionCount: 215,
-    followerCount: 980,
-    todaySupport: 61,
-    rank: 2,
-    releasedAt: "2026-05-18",
-  },
-  {
-    id: 3,
-    slug: "modiryar",
-    name: "مدیریار",
-    subtitle: "دستیار مدیریت کسب‌وکار",
-    description:
-      "دستیار هوشمند مدیریت پروژه‌ها، تیم و وظایف در یک داشبورد ساده.",
-    type: "ابزار دیجیتال",
-    status: "بتا",
-    category: "کسب‌وکار",
-    image: "/images/products/modiryar.webp",
-    imageFallback:
-      "linear-gradient(135deg, #F8FAFC 0%, #E2E8F0 45%, #FDBA74 100%)",
-    supportCount: 1200,
-    discussionCount: 267,
-    followerCount: 760,
-    todaySupport: 54,
-    rank: 3,
-    releasedAt: "2026-05-15",
-  },
-  {
-    id: 4,
-    slug: "factorino",
-    name: "فاکتورینو",
-    subtitle: "صدور فاکتور آنلاین",
-    description: "صدور فاکتور آنلاین، مدیریت مشتریان و گزارش‌های مالی حرفه‌ای.",
-    type: "وب‌سایت",
-    status: "آماده فروش",
-    category: "مالی",
-    image: "/images/products/factorino.webp",
-    imageFallback:
-      "linear-gradient(135deg, #EEF2FF 0%, #DBEAFE 50%, #F5D0FE 100%)",
-    supportCount: 980,
-    discussionCount: 63,
-    followerCount: 330,
-    todaySupport: 39,
-    rank: 4,
-    releasedAt: "2026-05-12",
-  },
-  {
-    id: 5,
-    slug: "taskbook",
-    name: "تسکبوک",
-    subtitle: "مدیریت کارها با یادآوری هوشمند",
-    description: "مدیریت کارها و عادت‌ها با یادآوری هوشمند و گزارش پیشرفت.",
-    type: "اپلیکیشن",
-    status: "فعال",
-    category: "بهره‌وری",
-    image: "/images/products/taskbook.webp",
-    imageFallback:
-      "linear-gradient(135deg, #111827 0%, #312E81 48%, #7C3AED 100%)",
-    supportCount: 638,
-    discussionCount: 84,
-    followerCount: 390,
-    todaySupport: 31,
-    rank: 5,
-    releasedAt: "2026-05-09",
-  },
-  {
-    id: 6,
-    slug: "luman-lamp",
-    name: "چراغ مطالعه لومان",
-    subtitle: "چراغ LED با طراحی مینیمال",
-    description: "چراغ مطالعه LED با طراحی مینیمال و سه حالت نوردهی.",
-    type: "محصول فیزیکی",
-    status: "آماده فروش",
-    category: "خانه",
-    image: "/images/products/luman-lamp.webp",
-    imageFallback:
-      "linear-gradient(135deg, #FEF3C7 0%, #FDE68A 45%, #F5F5F4 100%)",
-    supportCount: 480,
-    discussionCount: 68,
-    followerCount: 76,
-    todaySupport: 22,
-    rank: 6,
-    releasedAt: "2026-05-06",
-  },
-  {
-    id: 7,
-    slug: "smart-keyfinder",
-    name: "کلیدیاب هوشمند",
-    subtitle: "دیگر کلیدهایتان را گم نکنید",
-    description: "با یک کلید هوشمند با بلوتوث، دیگر کلیدهایتان را گم نکنید.",
-    type: "محصول فیزیکی",
-    status: "آماده فروش",
-    category: "گجت",
-    image: "/images/products/smart-keyfinder.webp",
-    imageFallback:
-      "linear-gradient(135deg, #78350F 0%, #92400E 42%, #FDE68A 100%)",
-    supportCount: 710,
-    discussionCount: 96,
-    followerCount: 1000,
-    todaySupport: 28,
-    rank: 7,
-    releasedAt: "2026-05-03",
-  },
-  {
-    id: 8,
-    slug: "amoozyar",
-    name: "آموزیار",
-    subtitle: "پلتفرم آموزش آنلاین",
-    description:
-      "پلتفرم آموزش آنلاین با ابزارهای تعاملی برای مدرس‌ها و دانشجوها.",
-    type: "وب‌سایت",
-    status: "بتا",
-    category: "آموزش",
-    image: "/images/products/amoozyar.webp",
-    imageFallback:
-      "linear-gradient(135deg, #7C3AED 0%, #C084FC 50%, #F5F3FF 100%)",
-    supportCount: 845,
-    discussionCount: 133,
-    followerCount: 440,
-    todaySupport: 36,
-    rank: 8,
-    releasedAt: "2026-04-29",
-  },
-];
+// این صفحه داده نمونه ندارد؛ فقط محصولات واقعی دیتابیس از /api/products نمایش داده می‌شوند.
+// نگاشتِ محصولِ واقعیِ DB (/api/products) به مدلِ این صفحه
+type ApiProduct = {
+  name: string; slug: string; tagline: string; description: string; kind: string;
+  status: string; category: string; cover: string; supportCount: number;
+  discussionCount: number; followerCount: number; rank: number; releasedAt: string;
+};
+
+const KIND_TO_TYPE: Record<string, Exclude<ProductType, "همه">> = {
+  website: "وب‌سایت", web: "وب‌سایت", saas: "وب‌سایت",
+  mobile: "اپلیکیشن", app: "اپلیکیشن", application: "اپلیکیشن",
+  tool: "ابزار دیجیتال", digital: "ابزار دیجیتال",
+  physical: "محصول فیزیکی", hardware: "محصول فیزیکی",
+};
+
+function mapApiStatus(stage: string): ProductStatus {
+  const s = (stage || "").toLowerCase();
+  if (s.includes("ساخت") || s.includes("build")) return "در حال ساخت";
+  if (s.includes("فروش") || s.includes("sale")) return "آماده فروش";
+  if (s.includes("بتا") || s.includes("beta")) return "بتا";
+  if (s.includes("استفاده") || s.includes("ready")) return "آماده استفاده";
+  return "فعال";
+}
+
+function apiToProduct(p: ApiProduct, i: number): Product {
+  return {
+    id: i + 1,
+    slug: p.slug,
+    name: p.name,
+    subtitle: p.tagline || p.category || "محصول رواج",
+    description: p.description || p.tagline || "",
+    type: KIND_TO_TYPE[(p.kind || "").toLowerCase()] ?? "وب‌سایت",
+    status: mapApiStatus(p.status),
+    category: p.category || "رواج",
+    image: p.cover || "",
+    imageFallback: "linear-gradient(135deg, #7C3AED 0%, #9F67FF 48%, #D8C4FF 100%)",
+    supportCount: p.supportCount || 0,
+    discussionCount: p.discussionCount || 0,
+    followerCount: p.followerCount || 0,
+    todaySupport: 0,
+    rank: p.rank || 999,
+    releasedAt: p.releasedAt || new Date().toISOString(),
+  };
+}
 
 function toPersianDigits(value: string | number) {
   return String(value).replace(/\d/g, (digit) => "۰۱۲۳۴۵۶۷۸۹"[Number(digit)]);
@@ -275,9 +163,23 @@ export default function RavajProductsPage() {
   const [activeStatuses, setActiveStatuses] = useState<ProductStatus[]>([]);
   const [sort, setSort] = useState<SortKey>("hot");
   const [search, setSearch] = useState("");
-  const [supportedIds, setSupportedIds] = useState<number[]>([1]);
-  const [savedIds, setSavedIds] = useState<number[]>([]);
   const [currentPage, setCurrentPage] = useState(1);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [isLoadingProducts, setIsLoadingProducts] = useState(true);
+
+  // محصولات فقط از دیتابیس خوانده می‌شوند؛ داده نمونه یا fallback نمایشی نداریم.
+  useEffect(() => {
+    let active = true;
+    setIsLoadingProducts(true);
+    fetch("/api/products", { credentials: "include", cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : { products: [] }))
+      .then((d) => {
+        if (active) setProducts(Array.isArray(d.products) ? (d.products as ApiProduct[]).map(apiToProduct) : []);
+      })
+      .catch(() => { if (active) setProducts([]); })
+      .finally(() => { if (active) setIsLoadingProducts(false); });
+    return () => { active = false; };
+  }, []);
 
   const activeFilterLabels = useMemo(() => {
     const labels: string[] = [];
@@ -320,7 +222,7 @@ export default function RavajProductsPage() {
           product.supportCount;
         return hotScore(b) - hotScore(a);
       });
-  }, [activeType, activeStatuses, search, sort]);
+  }, [products, activeType, activeStatuses, search, sort]);
 
   useEffect(() => {
     setCurrentPage(1);
@@ -339,7 +241,7 @@ export default function RavajProductsPage() {
 
   const hotProducts = useMemo(
     () => [...products].sort((a, b) => a.rank - b.rank).slice(0, 4),
-    [],
+    [products],
   );
 
   const toggleStatus = useCallback((status: ProductStatus) => {
@@ -367,22 +269,6 @@ export default function RavajProductsPage() {
     },
     [activeType],
   );
-
-  const toggleSupport = useCallback((id: number) => {
-    setSupportedIds((current) =>
-      current.includes(id)
-        ? current.filter((item) => item !== id)
-        : [...current, id],
-    );
-  }, []);
-
-  const toggleSave = useCallback((id: number) => {
-    setSavedIds((current) =>
-      current.includes(id)
-        ? current.filter((item) => item !== id)
-        : [...current, id],
-    );
-  }, []);
 
   return (
     <>
@@ -672,18 +558,13 @@ export default function RavajProductsPage() {
             visibleCount={visibleProducts.length}
           />
 
-          {visibleProducts.length > 0 ? (
+          {isLoadingProducts ? (
+            <LoadingProductsState />
+          ) : visibleProducts.length > 0 ? (
             <>
               <section className="mt-5 grid grid-cols-1 gap-3 sm:mt-8 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
                 {paginatedProducts.map((product) => (
-                  <ProductCard
-                    key={product.id}
-                    product={product}
-                    isSupported={supportedIds.includes(product.id)}
-                    isSaved={savedIds.includes(product.id)}
-                    onSupport={toggleSupport}
-                    onSave={toggleSave}
-                  />
+                  <ProductCard key={product.id} product={product} />
                 ))}
               </section>
 
@@ -1498,15 +1379,17 @@ const HotProductShowcaseCard = memo(function HotProductShowcaseCard({
         className="absolute inset-0"
         style={{ background: product.imageFallback }}
       >
-        <Image
-          src={product.image}
-          alt=""
-          fill
-          sizes="(min-width: 1280px) 25vw, (min-width: 640px) 50vw, 100vw"
-          className="object-cover transition-transform duration-300 group-hover:scale-[1.02]"
-          loading="lazy"
-          quality={72}
-        />
+        {product.image ? (
+          <Image
+            src={product.image}
+            alt=""
+            fill
+            sizes="(min-width: 1280px) 25vw, (min-width: 640px) 50vw, 100vw"
+            className="object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+            loading="lazy"
+            quality={72}
+          />
+        ) : null}
       </div>
       <div className={["absolute inset-0", style.overlay].join(" ")} />
       <div className="absolute inset-0 bg-[radial-gradient(circle_at_88%_18%,rgba(255,255,255,0.18)_0%,transparent_26%)]" />
@@ -1556,43 +1439,55 @@ const HotProductShowcaseCard = memo(function HotProductShowcaseCard({
   );
 });
 
-const ProductCard = memo(function ProductCard({
-  product,
-  isSupported,
-  isSaved,
-  onSupport,
-  onSave,
-}: {
-  product: Product;
-  isSupported: boolean;
-  isSaved: boolean;
-  onSupport: (id: number) => void;
-  onSave: (id: number) => void;
-}) {
-  const supportCount = product.supportCount + (isSupported ? 1 : 0);
+const ProductCard = memo(function ProductCard({ product }: { product: Product }) {
+  const interaction = useEntityInteraction("product", product.slug);
+  const isSupported = interaction.state.support;
+  const isSaved = interaction.state.save;
+  const supportCount = product.supportCount + (interaction.counts.support || (isSupported ? 1 : 0));
+
+  // logged-out → ذخیره انتخاب و هدایت به ورود (بعد از ورود همان اعمال می‌شود)
+  const act = (type: "support" | "save") => {
+    if (!interaction.loggedIn) {
+      try {
+        localStorage.setItem("ravaj_pending_interact", JSON.stringify({ entityType: "product", slug: product.slug, type }));
+      } catch {}
+      window.location.href = "/auth";
+      return;
+    }
+    interaction.toggle(type);
+  };
 
   return (
-    <article className="group min-w-0 transform-gpu overflow-hidden rounded-[1.35rem] border border-violet-100 bg-white p-2.5 transition-all duration-300 ease-out [content-visibility:auto] [contain-intrinsic-size:430px] [contain:layout_paint_style] hover:-translate-y-[3px] hover:border-violet-200 hover:shadow-[0_18px_42px_rgba(109,40,217,0.10)] sm:rounded-[1.7rem] sm:p-3">
-      <div
-        className="relative h-36 overflow-hidden rounded-[1.15rem] sm:h-44 sm:rounded-[1.35rem]"
+    <article className="group flex h-full min-w-0 flex-col transform-gpu overflow-hidden rounded-[1.35rem] border border-violet-100 bg-white p-2.5 transition-all duration-300 ease-out [content-visibility:auto] [contain-intrinsic-size:430px] [contain:layout_paint_style] hover:-translate-y-[3px] hover:border-violet-200 hover:shadow-[0_18px_42px_rgba(109,40,217,0.10)] sm:rounded-[1.7rem] sm:p-3">
+      <Link
+        href={`/products/${product.slug}`}
+        aria-label={product.name}
+        className="relative block h-36 overflow-hidden rounded-[1.15rem] sm:h-44 sm:rounded-[1.35rem]"
         style={{ background: product.imageFallback }}
       >
-        <Image
-          src={product.image}
-          alt={product.name}
-          fill
-          sizes="(min-width: 1536px) 20vw, (min-width: 1280px) 25vw, (min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
-          className="object-cover"
-          loading="lazy"
-          quality={72}
-        />
+        {product.image ? (
+          <Image
+            src={product.image}
+            alt={product.name}
+            fill
+            sizes="(min-width: 1536px) 20vw, (min-width: 1280px) 25vw, (min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
+            className="object-cover"
+            loading="lazy"
+            quality={72}
+          />
+        ) : null}
         <div className="absolute inset-0 bg-gradient-to-t from-slate-950/10 via-transparent to-white/5" />
         <button
           type="button"
-          onClick={() => onSave(product.id)}
+          onClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            act("save");
+          }}
+          disabled={interaction.pending !== ""}
           aria-label={isSaved ? "حذف از ذخیره‌شده‌ها" : "ذخیره محصول"}
           className={[
-            "ravaj-bookmark-button absolute right-2.5 top-2.5 flex h-9 w-9 items-center justify-center rounded-xl border bg-white/92 sm:right-3 sm:top-3 sm:h-10 sm:w-10",
+            "ravaj-bookmark-button absolute right-2.5 top-2.5 z-10 flex h-9 w-9 items-center justify-center rounded-xl border bg-white/92 sm:right-3 sm:top-3 sm:h-10 sm:w-10",
             isSaved
               ? "border-violet-300 text-violet-700"
               : "border-violet-100 text-slate-700 hover:text-violet-700",
@@ -1603,9 +1498,9 @@ const ProductCard = memo(function ProductCard({
             fill={isSaved ? "currentColor" : "none"}
           />
         </button>
-      </div>
+      </Link>
 
-      <div className="px-0.5 pb-0.5 pt-3 sm:px-1 sm:pb-1 sm:pt-4">
+      <div className="flex flex-1 flex-col px-0.5 pb-0.5 pt-3 sm:px-1 sm:pb-1 sm:pt-4">
         <div className="mb-2.5 flex items-start justify-between gap-2 sm:mb-3 sm:gap-3">
           <div className="min-w-0 flex-1">
             <div className="mb-2 flex flex-wrap gap-1.5 sm:gap-2">
@@ -1640,6 +1535,9 @@ const ProductCard = memo(function ProductCard({
           {product.description}
         </p>
 
+        {/* فاصله‌گیرِ منعطف: آمار و دکمه‌ها را به کفِ کارت می‌چسباند وقتی توضیحات کوتاه است */}
+        <div className="grow" aria-hidden />
+
         <div className="mt-3 grid grid-cols-3 gap-1.5 sm:mt-4 sm:gap-2">
           <StatItem
             value={compactNumber(product.followerCount)}
@@ -1661,18 +1559,24 @@ const ProductCard = memo(function ProductCard({
         <div className="mt-3 grid grid-cols-2 gap-2.5 sm:mt-4">
           <button
             type="button"
-            onClick={() => onSupport(product.id)}
+            onClick={() => act("support")}
+            disabled={interaction.pending !== ""}
+            aria-pressed={isSupported}
             className={[
-              "ravaj-support-button ravaj-action-button flex h-11 min-w-0 items-center justify-center gap-1.5 rounded-2xl px-3 text-xs font-black leading-none transition-all duration-200 active:scale-[0.98] sm:h-11 sm:gap-2 sm:px-3 sm:text-sm",
+              "ravaj-support-button ravaj-action-button flex h-11 min-w-0 items-center justify-center gap-1.5 rounded-2xl px-3 text-xs font-black leading-none transition-all duration-200 active:scale-[0.98] disabled:opacity-70 sm:h-11 sm:gap-2 sm:px-3 sm:text-sm",
               isSupported
                 ? "is-supported bg-violet-100 text-violet-800 ring-1 ring-violet-200 hover:bg-violet-50"
                 : "bg-violet-700 text-white hover:bg-violet-800",
             ].join(" ")}
           >
-            <Heart
-              className="ravaj-support-heart h-4 w-4 shrink-0 sm:h-[18px] sm:w-[18px]"
-              fill={isSupported ? "currentColor" : "none"}
-            />
+            {interaction.pending === "support" ? (
+              <Loader2 className="h-4 w-4 shrink-0 animate-spin sm:h-[18px] sm:w-[18px]" />
+            ) : (
+              <Heart
+                className="ravaj-support-heart h-4 w-4 shrink-0 sm:h-[18px] sm:w-[18px]"
+                fill={isSupported ? "currentColor" : "none"}
+              />
+            )}
             <span className="ravaj-action-label inline-block truncate whitespace-nowrap">
               {isSupported ? "حمایت شد" : "حمایت"}
             </span>
@@ -1791,6 +1695,25 @@ function ProductsPagination({
   );
 }
 
+function LoadingProductsState() {
+  return (
+    <section className="mt-8 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5" aria-label="در حال دریافت محصولات واقعی">
+      {Array.from({ length: 8 }).map((_, index) => (
+        <div key={index} className="h-[360px] animate-pulse rounded-[1.7rem] border border-violet-100 bg-white p-4 shadow-[0_18px_50px_rgba(43,31,93,0.05)]">
+          <div className="h-40 rounded-[1.3rem] bg-violet-50" />
+          <div className="mt-5 h-4 w-2/3 rounded-full bg-slate-100" />
+          <div className="mt-3 h-3 w-full rounded-full bg-slate-100" />
+          <div className="mt-2 h-3 w-4/5 rounded-full bg-slate-100" />
+          <div className="mt-8 flex gap-2">
+            <div className="h-9 flex-1 rounded-2xl bg-violet-50" />
+            <div className="h-9 flex-1 rounded-2xl bg-slate-50" />
+          </div>
+        </div>
+      ))}
+    </section>
+  );
+}
+
 function EmptyState({ onClear }: { onClear: () => void }) {
   return (
     <section className="mt-8 rounded-[1.5rem] border border-violet-100 bg-white p-6 text-center sm:rounded-[2rem] sm:p-10">
@@ -1798,11 +1721,10 @@ function EmptyState({ onClear }: { onClear: () => void }) {
         <Search className="h-7 w-7" />
       </div>
       <h2 className="mt-5 text-2xl font-black text-slate-900">
-        محصولی با این فیلتر پیدا نشد
+        محصولی برای نمایش پیدا نشد
       </h2>
       <p className="mx-auto mt-3 max-w-md text-sm font-semibold leading-7 text-slate-500">
-        فیلترها را تغییر بده یا همه فیلترها را پاک کن تا دوباره محصولات رواج را
-        ببینی.
+        اگر محصولی در دیتابیس منتشر شده باشد اینجا دیده می‌شود؛ در غیر این صورت فقط حالت خالی نمایش داده می‌شود و داده نمونه نشان نمی‌دهیم.
       </p>
       <button
         type="button"

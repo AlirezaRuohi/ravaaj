@@ -17,12 +17,12 @@ export const adminRoutes: AdminRouteConfig[] = [
   { slug: "products", entity: "products", title: "محصولات", singular: "محصول", description: "Review، رسانه، پرداخت خارج از رواج، تگ، اتصال و Audit", group: "موجودیت‌ها", badge: "Review", primaryAction: "ثبت محصول از طرف سازنده" },
   { slug: "product-edits", entity: "productEditRequests", title: "درخواست ویرایش محصول", singular: "درخواست ویرایش", description: "Diff قبل/بعد، اثر عمومی، ریسک تغییر و انتشار نسخه جدید", group: "موجودیت‌ها", primaryAction: "بررسی Diff" },
   { slug: "media", entity: "mediaAssets", title: "رسانه‌ها", singular: "رسانه", description: "عکس، ویدیو، دمو، فایل و Evidence با Review مستقل", group: "موجودیت‌ها", primaryAction: "بررسی رسانه" },
-  { slug: "needs", entity: "needs", title: "نیازها", singular: "نیاز", description: "ثبت، ادغام، سیگنال، کامنت، اتصال به محصول/ایده و نیازهای داغ", group: "موجودیت‌ها" },
-  { slug: "ideas", entity: "ideas", title: "ایده‌ها", singular: "ایده", description: "دمو، ماکاپ، مرحله ساخت، ریسک، Milestone و آمادگی کمپین", group: "موجودیت‌ها" },
+  { slug: "needs", entity: "needs", title: "نیازها و ایده‌ها", singular: "نیاز", description: "«کاش یکی می‌ساخت» — نیاز و ایده یکی هستند؛ ثبت، ادغام، سیگنال، مرحله ساخت و اتصال به محصول/کمپین", group: "موجودیت‌ها" },
+  { slug: "ideas", entity: "ideas", title: "ایده‌ها", singular: "ایده", description: "ایده‌های محصول، نمونه اولیه، مرحله ساخت، کامنت‌ها و اتصال به نیاز/همراهی", group: "موجودیت‌ها", primaryAction: "ثبت ایده به نام کاربر" },
   { slug: "campaigns", entity: "campaigns", title: "کمپین‌ها", singular: "کمپین", description: "پاداش، پرداخت، همراهان، Milestone، Refund، تسویه و اعتماد", group: "موجودیت‌ها", badge: "مالی", critical: true },
   { slug: "users", entity: "users", title: "کاربران", singular: "کاربر", description: "User 360، پرداخت‌ها، تیکت‌ها، نشان‌ها، محدودیت‌ها و عملیات نمایندگی‌شده", group: "موجودیت‌ها" },
   { slug: "creators", entity: "creators", title: "سازنده‌ها", singular: "سازنده", description: "Creator 360، احراز، مدارک، شبا، قرارداد، درآمد و سطح اعتماد", group: "موجودیت‌ها", critical: true },
-  { slug: "comments", entity: "comments", title: "کامنت و پاسخ", singular: "کامنت", description: "Approve، Hide، Remove، Redact، Warn، تبدیل به تیکت و Audit", group: "اعتماد و پشتیبانی", badge: "جدید" },
+  { slug: "comments", entity: "comments", title: "کامنت و پاسخ", singular: "کامنت", description: "ثبت، ویرایش، حذف، Approve، Hide، Remove، Redact، Warn، تبدیل به تیکت و Audit", group: "اعتماد و پشتیبانی", badge: "جدید", primaryAction: "ثبت کامنت" },
   { slug: "signals", entity: "signals", title: "سیگنال‌ها", singular: "سیگنال", description: "Want، Save، Follow، Tester Intent، حذف اثر جعلی و Anti-abuse", group: "اعتماد و پشتیبانی" },
   { slug: "messages", entity: "messageThreads", title: "پیام‌ها و درخواست خرید", singular: "پیام", description: "مشاهده محدود، Redaction، قفل مکالمه و پرداخت خارج از رواج", group: "اعتماد و پشتیبانی", critical: true },
   { slug: "tickets", entity: "tickets", title: "تیکت‌ها", singular: "تیکت", description: "ورودی، خروجی، SLA، نیاز به پاسخ، مدرک و پرونده مرتبط", group: "اعتماد و پشتیبانی" },
@@ -40,9 +40,10 @@ export const adminRoutes: AdminRouteConfig[] = [
   { slug: "tags", entity: "tags", title: "تگ‌ها", singular: "تگ", description: "تگ زمان‌دار، متناقض، اولویت کارت، گزارش اثر و Audit", group: "رشد" },
   { slug: "banners", entity: "banners", title: "بنرها", singular: "بنر", description: "جایگاه نمایش، CTA، سگمنت، زمان‌بندی، پیش‌نمایش و کلیک", group: "رشد" },
   { slug: "today", entity: "todayItems", title: "صفحه امروز و لانچ", singular: "آیتم صفحه امروز", description: "انتخاب محصول/نیاز/ایده/کمپین، ترتیب، Preview و گزارش اثر", group: "رشد" },
+  { slug: "weekly-discovery", entity: "todayItems", title: "جعبه کشف هفتگی", singular: "تنظیم جعبه کشف", description: "کنترل تعداد آیتم‌های قابل نمایش در صفحه عمومی جعبه کشف هفتگی و پیش‌نمایش رتبه‌بندی", group: "رشد", badge: "کنترل نمایش", primaryAction: "ذخیره تنظیم" },
   { slug: "promotions", entity: "promotions", title: "پروموشن", singular: "پروموشن", description: "کد تخفیف/اعتبار، ظرفیت، بازه زمانی، محصول/کمپین مشمول و گزارش مصرف", group: "رشد" },
   { slug: "approvals", entity: "approvals", title: "تأیید دوم", singular: "Approval", description: "Refund بالا، تغییر شبا، فعال‌سازی پرداخت، تسویه و پیام حساس", group: "سیستم", critical: true },
-  { slug: "audit", entity: "auditLogs", title: "Audit Log", singular: "لاگ", description: "قبل/بعد، دلیل، ادمین، IP، زمان، approval و hash chain mock", group: "سیستم", critical: true },
+  { slug: "audit", entity: "auditLogs", title: "Audit Log", singular: "لاگ", description: "قبل/بعد، دلیل، ادمین، IP، زمان، approval و hash chain ", group: "سیستم", critical: true },
   { slug: "sensitive-logs", entity: "sensitiveViewLogs", title: "Sensitive View Log", singular: "لاگ مشاهده حساس", description: "مشاهده موبایل، شبا، قرارداد، رسید، Evidence و پیام خصوصی", group: "سیستم", critical: true },
   { slug: "roles", entity: "roles", title: "نقش‌ها و دسترسی‌ها", singular: "نقش", description: "RBAC، Permissionهای ریز، سقف مالی، scopes حساس و denied state", group: "سیستم" },
   { slug: "settings", entity: "systemSettings", title: "تنظیمات سیستم", singular: "تنظیم", description: "درگاه، پیامک، ایمیل، سقف‌ها، کارمزدها، قوانین، SLA و Feature Flag", group: "سیستم", critical: true },
@@ -124,6 +125,7 @@ export function mapStatusToFa(status: string): string {
 export function nextStatusFor(entity: EntityKind, status: string): string {
   const transitions: Partial<Record<EntityKind, Record<string, string>>> = {
     products: { pending_review: "approved", approved: "published", published: "paused", paused: "published", needs_edit: "pending_review" },
+    needs: { pending_review: "approved", approved: "published", published: "paused", paused: "published", needs_edit: "pending_review" },
     productEditRequests: { submitted: "in_review", in_review: "approved", approved: "published" },
     mediaAssets: { pending_review: "approved", uploaded: "pending_review", approved: "hidden", hidden: "approved" },
     campaigns: { pending_review: "approved", approved: "active", active: "successful", successful: "in_build", in_build: "delivered", delayed: "dispute" },
@@ -140,4 +142,134 @@ export function nextStatusFor(entity: EntityKind, status: string): string {
 
 export function isSensitiveEntity(entity: EntityKind): boolean {
   return ["payments", "manualPayments", "refunds", "settlements", "creators", "evidenceVault", "messageThreads", "systemSettings", "approvals", "auditLogs", "sensitiveViewLogs"].includes(entity);
+}
+
+// ─── عملیاتِ اختصاصیِ هر بخش (نه یک اکشن عمومی برای همه) ──────────────────────
+export type AdminOperation = {
+  key: string;
+  label: string;
+  nextStatus?: string;
+  tone?: "approve" | "reject" | "warn" | "neutral";
+  needsReason?: boolean;
+  destructive?: boolean;
+};
+
+const REVIEW_OPS: AdminOperation[] = [
+  { key: "approve", label: "تأیید", nextStatus: "approved", tone: "approve" },
+  { key: "publish", label: "انتشار", nextStatus: "published", tone: "approve" },
+  { key: "request_edit", label: "نیازمند اصلاح", nextStatus: "needs_edit", tone: "warn", needsReason: true },
+  { key: "pause", label: "توقف انتشار", nextStatus: "paused", tone: "neutral" },
+  { key: "reject", label: "رد", nextStatus: "rejected", tone: "reject", needsReason: true },
+  { key: "delete", label: "حذف", tone: "reject", needsReason: true, destructive: true },
+];
+
+export const entityOperations: Partial<Record<EntityKind, AdminOperation[]>> = {
+  products: REVIEW_OPS,
+  needs: REVIEW_OPS,
+  ideas: REVIEW_OPS,
+  campaigns: [
+    { key: "approve", label: "تأیید کمپین", nextStatus: "approved", tone: "approve" },
+    { key: "publish", label: "انتشار و فعال‌سازی", nextStatus: "published", tone: "approve" },
+    { key: "pause", label: "توقف کمپین", nextStatus: "paused", tone: "warn" },
+    { key: "reject", label: "رد", nextStatus: "rejected", tone: "reject", needsReason: true },
+    { key: "delete", label: "حذف", tone: "reject", needsReason: true, destructive: true },
+  ],
+  payments: [
+    { key: "verify", label: "تأیید پرداخت", nextStatus: "success", tone: "approve" },
+    { key: "refund", label: "بازگشت وجه (Refund)", nextStatus: "refunded", tone: "reject", needsReason: true },
+    { key: "fail", label: "علامت‌گذاری ناموفق", nextStatus: "failed", tone: "warn" },
+  ],
+  users: [
+    { key: "activate", label: "فعال‌سازی حساب", nextStatus: "active", tone: "approve" },
+    { key: "suspend", label: "تعلیق موقت", nextStatus: "suspended", tone: "warn", needsReason: true },
+    { key: "ban", label: "مسدودسازی", nextStatus: "banned", tone: "reject", needsReason: true },
+  ],
+  creators: [
+    { key: "verify", label: "تأیید سازنده", nextStatus: "verified", tone: "approve" },
+    { key: "restrict", label: "محدودسازی", nextStatus: "restricted", tone: "warn", needsReason: true },
+    { key: "activate", label: "فعال", nextStatus: "active", tone: "approve" },
+  ],
+  refunds: [
+    { key: "review", label: "شروع بررسی", nextStatus: "in_review", tone: "neutral" },
+    { key: "approve", label: "تأیید Refund", nextStatus: "approved", tone: "approve", needsReason: true },
+    { key: "complete", label: "تکمیل و واریز", nextStatus: "completed", tone: "approve" },
+    { key: "reject", label: "رد درخواست", nextStatus: "rejected", tone: "reject", needsReason: true },
+  ],
+  settlements: [
+    { key: "approve", label: "تأیید تسویه", nextStatus: "approved", tone: "approve" },
+    { key: "pay", label: "پرداخت تسویه", nextStatus: "paid", tone: "approve", needsReason: true },
+    { key: "pause", label: "توقف تسویه", nextStatus: "paused", tone: "warn" },
+    { key: "block", label: "مسدودسازی", nextStatus: "blocked", tone: "reject", needsReason: true },
+  ],
+  manualPayments: [
+    { key: "verify", label: "تأیید مالی", nextStatus: "verified", tone: "approve", needsReason: true },
+    { key: "link", label: "اتصال به کمپین", nextStatus: "linked_to_campaign", tone: "approve" },
+    { key: "suspicious", label: "علامت مشکوک", nextStatus: "suspicious", tone: "reject", needsReason: true },
+  ],
+  reconciliationCases: [
+    { key: "match", label: "تطبیق", nextStatus: "matched", tone: "approve" },
+    { key: "investigate", label: "بررسی مغایرت", nextStatus: "open", tone: "warn", needsReason: true },
+    { key: "close", label: "بستن پرونده", nextStatus: "closed", tone: "neutral" },
+  ],
+  ledgerEntries: [
+    { key: "post", label: "ثبت نهایی", nextStatus: "posted", tone: "approve" },
+    { key: "void", label: "ابطال", nextStatus: "void", tone: "reject", needsReason: true },
+  ],
+  tickets: [
+    { key: "review", label: "شروع رسیدگی", nextStatus: "in_review", tone: "neutral" },
+    { key: "reply", label: "پاسخ داده شد", nextStatus: "answered", tone: "approve", needsReason: true },
+    { key: "wait_user", label: "منتظر کاربر", nextStatus: "waiting_user", tone: "warn" },
+    { key: "escalate", label: "ارجاع به بالادست", nextStatus: "escalated", tone: "warn" },
+    { key: "close", label: "بستن تیکت", nextStatus: "closed", tone: "approve", needsReason: true },
+    { key: "delete", label: "حذف", tone: "reject", needsReason: true, destructive: true },
+  ],
+  complaints: [
+    { key: "review", label: "شروع بررسی", nextStatus: "in_review", tone: "neutral" },
+    { key: "resolve", label: "حل‌شده", nextStatus: "resolved", tone: "approve" },
+    { key: "escalate", label: "ارجاع به بالادست", nextStatus: "escalated", tone: "warn" },
+    { key: "reject", label: "رد شکایت", nextStatus: "rejected", tone: "reject", needsReason: true },
+  ],
+  comments: [
+    { key: "publish", label: "انتشار", nextStatus: "published", tone: "approve" },
+    { key: "hide", label: "پنهان‌سازی", nextStatus: "hidden", tone: "warn", needsReason: true },
+    { key: "flag", label: "علامت تخلف", nextStatus: "flagged", tone: "reject" },
+    { key: "delete", label: "حذف", tone: "reject", needsReason: true, destructive: true },
+  ],
+  reviewQueues: [
+    { key: "assign", label: "تخصیص به من", nextStatus: "assigned", tone: "neutral" },
+    { key: "start", label: "شروع بررسی", nextStatus: "in_review", tone: "approve" },
+    { key: "resolve", label: "بستن آیتم", nextStatus: "resolved", tone: "approve" },
+    { key: "escalate", label: "Escalate", nextStatus: "escalated", tone: "warn" },
+  ],
+  mediaAssets: [
+    { key: "approve", label: "تأیید رسانه", nextStatus: "approved", tone: "approve" },
+    { key: "hide", label: "پنهان‌سازی", nextStatus: "hidden", tone: "warn" },
+    { key: "needs_replacement", label: "نیازمند جایگزینی", nextStatus: "needs_replacement", tone: "warn", needsReason: true },
+    { key: "delete", label: "حذف رسانه", tone: "reject", needsReason: true, destructive: true },
+  ],
+  productEditRequests: [
+    { key: "review", label: "بررسی Diff", nextStatus: "in_review", tone: "neutral" },
+    { key: "approve", label: "تأیید و انتشار نسخه", nextStatus: "published", tone: "approve" },
+    { key: "reject", label: "رد تغییرات", nextStatus: "rejected", tone: "reject", needsReason: true },
+  ],
+  riskFlags: [
+    { key: "review", label: "بررسی", nextStatus: "in_review", tone: "neutral" },
+    { key: "clear", label: "رفع پرچم", nextStatus: "cleared", tone: "approve", needsReason: true },
+    { key: "escalate", label: "Escalate", nextStatus: "escalated", tone: "reject", needsReason: true },
+  ],
+  approvals: [
+    { key: "approve", label: "تأیید نهایی", nextStatus: "approved", tone: "approve", needsReason: true },
+    { key: "reject", label: "رد", nextStatus: "rejected", tone: "reject", needsReason: true },
+  ],
+};
+
+const DEFAULT_OPERATIONS: AdminOperation[] = [
+  { key: "review", label: "بررسی", nextStatus: "in_review", tone: "neutral" },
+  { key: "approve", label: "تأیید", nextStatus: "approved", tone: "approve" },
+  { key: "reject", label: "رد", nextStatus: "rejected", tone: "reject", needsReason: true },
+  { key: "note", label: "ثبت یادداشت", tone: "neutral" },
+];
+
+export function operationsFor(entity: EntityKind): AdminOperation[] {
+  return entityOperations[entity] ?? DEFAULT_OPERATIONS;
 }

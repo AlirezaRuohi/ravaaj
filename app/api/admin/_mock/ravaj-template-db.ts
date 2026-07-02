@@ -284,6 +284,10 @@ export const ravajTemplateDb: RavajTemplateDb = {
   ],
   todayItems: [
     { id: "TOD-1", title: "تسکینو در صفحه امروز", status: "active", entityType: "product", entityId: "PRD-3001", displayOrder: 1, label: "منتخب امروز", startsAt: now, endsAt: tomorrow, reason: "آمار ذخیره و دنبال‌کردن بالا", stats: { views: 1240, clicks: 210, payments: 12 }, riskLevel: "low", createdAt: now, updatedAt: now },
+    // لانچ‌های بعدی — هر کدام با تگ اختصاصی خودش (label). کارت دارای تگ «لانچ بعدی» در لندینگ همیشه نمایش داده می‌شود.
+    { id: "TOD-2", title: "میرو — دستیار جلسات", status: "active", entityType: "product", entityId: "PRD-3007", displayOrder: 2, label: "لانچ بعدی", startsAt: now, endsAt: tomorrow, reason: "بیشترین یادآوری لانچ ثبت‌شده", stats: { views: 980, clicks: 176, payments: 0 }, riskLevel: "low", createdAt: now, updatedAt: now },
+    { id: "TOD-3", title: "فرم‌یار — فرم‌ساز فارسی", status: "active", entityType: "product", entityId: "PRD-3008", displayOrder: 3, label: "این هفته", startsAt: now, endsAt: tomorrow, reason: "آماده‌ی انتشار در این هفته", stats: { views: 640, clicks: 92, payments: 0 }, riskLevel: "low", createdAt: now, updatedAt: now },
+    { id: "TOD-4", title: "حساب‌یار — دفتر مالی", status: "scheduled", entityType: "product", entityId: "PRD-3009", displayOrder: 4, label: "به‌زودی", startsAt: tomorrow, endsAt: tomorrow, reason: "در صف لانچ هفته آینده", stats: { views: 410, clicks: 58, payments: 0 }, riskLevel: "low", createdAt: now, updatedAt: now },
   ],
   promotions: [
     { id: "PRO-1", title: "اعتبار همراهی اولیه", status: "active", code: "HAMRAH30", promotionType: "credit", value: 30000, capacity: 500, used: 84, appliesTo: ["CMP-7001"], startsAt: now, endsAt: "۱۴۰۵/۰۴/۱۵", riskLevel: "low", createdAt: now, updatedAt: now },
@@ -312,11 +316,11 @@ export const ravajTemplateDb: RavajTemplateDb = {
     { id: "DEC-1", actorAdminId: "ADM-003", entityType: "product", entityId: "PRD-3003", decisionType: "request_edit", reasonCode: "missing_price_media", internalNote: "قیمت و تصویر ناقص است", publicMessage: "لطفاً تصویر واقعی و قیمت را تکمیل کنید.", evidenceIds: [], systemEffect: "status_needs_edit_ticket_created", secondApprovalRequired: false, auditLogId: "AUD-1", createdAt: now },
   ],
   auditLogs: [
-    { id: "AUD-1", actorAdminId: "ADM-003", actionType: "products.request_edit", targetType: "product", targetId: "PRD-3003", beforeValue: "pending_review", afterValue: "needs_edit", reason: "قیمت و تصویر ناقص", ipAddress: "127.0.0.1", userAgent: "mock-browser", createdAt: now, hash: "hash-aud-1" },
-    { id: "AUD-2", actorAdminId: "ADM-004", actionType: "comments.flagged_view", targetType: "comment", targetId: "CMT-1502", reason: "بررسی گزارش پرداخت خارج", ipAddress: "127.0.0.1", userAgent: "mock-browser", createdAt: now, previousHash: "hash-aud-1", hash: "hash-aud-2" },
+    { id: "AUD-1", actorAdminId: "ADM-003", actionType: "products.request_edit", targetType: "product", targetId: "PRD-3003", beforeValue: "pending_review", afterValue: "needs_edit", reason: "قیمت و تصویر ناقص", ipAddress: "127.0.0.1", userAgent: "admin-browser", createdAt: now, hash: "hash-aud-1" },
+    { id: "AUD-2", actorAdminId: "ADM-004", actionType: "comments.flagged_view", targetType: "comment", targetId: "CMT-1502", reason: "بررسی گزارش پرداخت خارج", ipAddress: "127.0.0.1", userAgent: "admin-browser", createdAt: now, previousHash: "hash-aud-1", hash: "hash-aud-2" },
   ],
   sensitiveViewLogs: [
-    { id: "SVL-1", actorAdminId: "ADM-002", entityType: "manualPayment", entityId: "MPY-8101", fieldGroup: "payment_receipt", reason: "بررسی مالی رسید", ipAddress: "127.0.0.1", userAgent: "mock-browser", createdAt: now },
+    { id: "SVL-1", actorAdminId: "ADM-002", entityType: "manualPayment", entityId: "MPY-8101", fieldGroup: "payment_receipt", reason: "بررسی مالی رسید", ipAddress: "127.0.0.1", userAgent: "admin-browser", createdAt: now },
   ],
   approvals: [
     { id: "APR-1", title: "تأیید دوم فعال‌سازی پرداخت", status: "pending", entityType: "campaign", entityId: "CMP-7001", actionType: "activate_payment", requestedBy: "ADM-002", expiresAt: tomorrow, riskLevel: "high", priority: "urgent", createdAt: now, updatedAt: now },
@@ -395,7 +399,7 @@ export const entityLabels: Partial<Record<EntityKind, { title: string; singular:
   evidenceVault: { title: "Evidence Vault", singular: "مدرک", description: "رسید، قرارداد، شبا، دمو، شکایت، Milestone و سطح محرمانگی" },
   riskFlags: { title: "Risk Flags", singular: "پرچم ریسک", description: "رفتار مشکوک، پرداخت خارج، رسانه مشکوک، Refund بالا و سازنده پرریسک" },
   approvals: { title: "تأیید دوم", singular: "Approval", description: "Refund بالا، تغییر شبا، فعال‌سازی پرداخت، تسویه و پیام حساس" },
-  auditLogs: { title: "Audit Log", singular: "لاگ", description: "قبل/بعد، دلیل، ادمین، IP، زمان، approval و hash chain mock" },
+  auditLogs: { title: "Audit Log", singular: "لاگ", description: "قبل/بعد، دلیل، ادمین، IP، زمان، approval و زنجیره hash" },
   sensitiveViewLogs: { title: "Sensitive View Log", singular: "لاگ مشاهده حساس", description: "مشاهده موبایل، شبا، قرارداد، رسید، Evidence و پیام خصوصی" },
   roles: { title: "نقش‌ها و دسترسی‌ها", singular: "نقش", description: "RBAC، Permissionهای ریز، سقف مالی، scopes حساس و denied state" },
   systemSettings: { title: "تنظیمات سیستم", singular: "تنظیم", description: "درگاه، پیامک، ایمیل، سقف‌ها، کارمزدها، قوانین، SLA و Feature Flag" },

@@ -1155,6 +1155,7 @@ export default function RavajSearchPage({
               item={bestMatch}
               saved={savedItems.has(bestMatch.id)}
               onSave={() => toggleSaved(bestMatch.id)}
+              query={q}
             />
           ) : null}
 
@@ -1183,6 +1184,7 @@ export default function RavajSearchPage({
                     listView={view === "list"}
                     saved={savedItems.has(item.id)}
                     onSave={() => toggleSaved(item.id)}
+                    query={q}
                   />
                 </div>
               );

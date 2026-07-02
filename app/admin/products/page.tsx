@@ -1,5 +1,5 @@
-import { EntityListClient } from "../_components/EntityListClient";
+import { ProductAdminClient } from "../_components/ProductAdminClient";
 
 export default function Page() {
-  return <EntityListClient slug="products" />;
+  return <ProductAdminClient mode="list" />;
 }

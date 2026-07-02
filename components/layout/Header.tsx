@@ -3,9 +3,80 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import Image from "next/image";
-import { FormEvent, useEffect, useRef, useState } from "react";
+import { FormEvent, useEffect, useRef, useState, type ReactNode, type RefObject, type SyntheticEvent } from "react";
+import { createPortal } from "react-dom";
 import { Bell, ChevronDown, Menu, Search, UserRound, X } from "lucide-react";
 import AuthModal from "../auth/AuthModal";
+import { useCurrentUser } from "@/lib/hooks/useCurrentUser";
+import { UserAvatar } from "@/components/UserAvatar";
+
+// Dropdowns must escape the header panel (it uses `contain: paint`, which clips
+// descendants), so they render through a portal positioned under the anchor.
+function HeaderPopover({
+  open,
+  onClose,
+  anchorRef,
+  width = 240,
+  children,
+}: {
+  open: boolean;
+  onClose: () => void;
+  anchorRef: RefObject<HTMLButtonElement | null>;
+  width?: number;
+  children: ReactNode;
+}) {
+  const [mounted, setMounted] = useState(false);
+  const [pos, setPos] = useState<{ top: number; left: number; width: number } | null>(null);
+
+  useEffect(() => setMounted(true), []);
+
+  useEffect(() => {
+    if (!open) return;
+    const update = () => {
+      const el = anchorRef.current;
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      const w = Math.min(width, window.innerWidth - 16);
+      // align the panel's right edge with the button (RTL), then clamp on-screen
+      let left = r.right - w;
+      left = Math.max(8, Math.min(left, window.innerWidth - w - 8));
+      setPos({ top: r.bottom + 10, left, width: w });
+    };
+    update();
+    window.addEventListener("resize", update);
+    window.addEventListener("scroll", update, true);
+    return () => {
+      window.removeEventListener("resize", update);
+      window.removeEventListener("scroll", update, true);
+    };
+  }, [open, anchorRef, width]);
+
+  if (!mounted || !open || !pos) return null;
+
+  const stopPanelEvent = (event: SyntheticEvent<HTMLDivElement>) => {
+    event.stopPropagation();
+    const nativeEvent = event.nativeEvent as Event & { stopImmediatePropagation?: () => void };
+    nativeEvent.stopImmediatePropagation?.();
+  };
+
+  return createPortal(
+    <>
+      <div onPointerDown={onClose} className="fixed inset-0 z-[9990]" aria-hidden="true" />
+      <div
+        dir="rtl"
+        tabIndex={-1}
+        onPointerDown={stopPanelEvent}
+        onMouseDown={stopPanelEvent}
+        onClick={stopPanelEvent}
+        style={{ position: "fixed", top: pos.top, left: pos.left, width: pos.width }}
+        className="pointer-events-auto z-[9991] max-h-[70vh] overflow-y-auto rounded-[20px] border border-[#EEF2F7] bg-white p-2 shadow-[0_24px_60px_rgba(17,24,39,.18)]"
+      >
+        {children}
+      </div>
+    </>,
+    document.body,
+  );
+}
 
 type RavajHeaderProps = {
   className?: string;
@@ -139,9 +210,116 @@ export default function RavajHeader({
 }: RavajHeaderProps) {
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const { user } = useCurrentUser();
+  const isLoggedIn = Boolean(user);
+  const displayName = user?.name?.trim() || "رواجی";
   const [open, setOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
   const [searchValue, setSearchValue] = useState("");
+  const bellBtnRef = useRef<HTMLButtonElement | null>(null);
+
+  // اعلان‌های واقعیِ کاربر در آیکون زنگِ هدر
+  type HeaderNotif = { id: string; type?: string | null; title: string; body: string | null; entityType: string | null; entitySlug: string | null; discussionId: string | null; read: boolean; createdAt: string };
+  const [notifs, setNotifs] = useState<HeaderNotif[]>([]);
+  const [unread, setUnread] = useState(0);
+  const notifSignatureRef = useRef("");
+  const notificationViewKey = (n: HeaderNotif) => {
+    const haystack = [n.type, n.entityType, n.entitySlug, n.title, n.body].filter(Boolean).join(" ").toLowerCase();
+    if (["support", "ticket", "تیکت", "پشتیبانی"].some((key) => haystack.includes(key))) return "support";
+    if (["reply", "discussion", "comment", "گفت‌وگو", "کامنت"].some((key) => haystack.includes(key))) return "messages";
+    if (["referral", "invite", "دعوت", "معرفی"].some((key) => haystack.includes(key))) return "invite";
+    if (["payment", "wallet", "credit", "refund", "پرداخت", "اعتبار", "کیف پول"].some((key) => haystack.includes(key))) return "payments";
+    return undefined;
+  };
+  const publishNotificationSnapshot = (items: HeaderNotif[], count: number, force = false) => {
+    const signature = `${count}:${items.map((item) => item.id).join(",")}`;
+    if (!force && notifSignatureRef.current === signature) return;
+    notifSignatureRef.current = signature;
+    window.dispatchEvent(new CustomEvent("ravaj:notifications-sync", { detail: { notifications: items, unread: count } }));
+  };
+  const notifyNotificationsChanged = (items = notifs, count = unread) => {
+    publishNotificationSnapshot(items, count, true);
+    window.dispatchEvent(new Event("ravaj:notifications-changed"));
+  };
+
+  useEffect(() => {
+    if (!isLoggedIn) { setNotifs([]); setUnread(0); return; }
+    let active = true;
+    const load = () => {
+      fetch("/api/me/notifications", { credentials: "include", cache: "no-store" })
+        .then((r) => r.json())
+        .then((d) => {
+          if (!active) return;
+          const items = (d.notifications ?? []).filter((n: HeaderNotif) => !n.read);
+          const count = d.unread ?? items.length;
+          setNotifs(items);
+          setUnread(count);
+          publishNotificationSnapshot(items, count);
+        })
+        .catch(() => {});
+    };
+    load();
+    window.addEventListener("ravaj:notifications-changed", load);
+    const t = window.setInterval(load, 30000);
+    return () => {
+      active = false;
+      window.removeEventListener("ravaj:notifications-changed", load);
+      window.clearInterval(t);
+    };
+  }, [isLoggedIn]);
+
+  const markNotifsRead = async () => {
+    // این دکمه باید حتی اگر state محلی با سرور sync نیست هم کار کند؛
+    // پس درخواست mark-all همیشه ارسال می‌شود و UI همان لحظه خالی می‌شود.
+    setUnread(0);
+    setNotifs([]);
+    publishNotificationSnapshot([], 0, true);
+
+    try {
+      const res = await fetch("/api/me/notifications?all=1", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        cache: "no-store",
+        body: JSON.stringify({ all: true }),
+      });
+      const data = await res.json().catch(() => null);
+      if (res.ok && data) {
+        const items = (data.notifications ?? []).filter((n: HeaderNotif) => !n.read);
+        const count = data.unread ?? items.length;
+        setNotifs(items);
+        setUnread(count);
+        publishNotificationSnapshot(items, count, true);
+      }
+      window.dispatchEvent(new Event("ravaj:notifications-changed"));
+    } catch {
+      // خطای شبکه نباید UI را به حالت قبلیِ نخوانده برگرداند؛ در poll بعدی دوباره sync می‌شود.
+      publishNotificationSnapshot([], 0, true);
+    }
+  };
+
+  const markOneNotifRead = (id: string) => {
+    const nextNotifs = notifs.filter((n) => n.id !== id);
+    const nextUnread = Math.max(0, unread - 1);
+    setNotifs(nextNotifs);
+    setUnread(nextUnread);
+    publishNotificationSnapshot(nextNotifs, nextUnread, true);
+    fetch("/api/me/notifications", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify({ ids: [id] }),
+    })
+      .then(() => notifyNotificationsChanged(nextNotifs, nextUnread))
+      .catch(() => {});
+  };
+  const notifHref = (n: HeaderNotif) => {
+    if (notificationViewKey(n) === "support") return "/me?view=support";
+    if (!n.entityType || !n.entitySlug) return "/me?view=messages";
+    const prefix = n.entityType === "product" ? "/products/" : n.entityType === "need" ? "/needs/" : "/hamrahi/";
+    const base = `${prefix}${encodeURIComponent(n.entitySlug)}`;
+    return n.discussionId ? `${base}?discussion=${encodeURIComponent(n.discussionId)}#discussions` : base;
+  };
 
   const pathname = usePathname();
   const router = useRouter();
@@ -395,7 +573,7 @@ export default function RavajHeader({
             <Link
               href="/"
               aria-label={`${SITE_NAME} | ${SITE_TAGLINE}`}
-              title={`${SITE_NAME} | ${SITE_TAGLINE}`}
+              data-tooltip={`${SITE_NAME} | ${SITE_TAGLINE}`}
               className="ravaj-header-item ravaj-header-item-logo group flex min-w-0 items-center gap-2 sm:gap-3"
             >
               <RavajLogoIcon
@@ -436,7 +614,7 @@ export default function RavajHeader({
                     >
                       <Link
                         href={item.href}
-                        title={item.title}
+                        data-tooltip={item.title}
                         aria-label={item.ariaLabel}
                         aria-current={isActive ? "page" : undefined}
                         itemProp="url"
@@ -543,7 +721,7 @@ export default function RavajHeader({
                 <button
                   type="button"
                   aria-label="ورود یا ثبت نام در رواج"
-                  title="ورود یا ثبت‌نام در رواج"
+                  data-tooltip="ورود یا ثبت‌نام در رواج"
                   onClick={() => setOpen(true)}
                   className="group hidden h-12 cursor-pointer items-center justify-center gap-2 rounded-[18px] bg-gradient-to-l from-[#5A1FD3] via-[#6424DA] to-[#7A2CF1] px-3 text-xs font-black text-white shadow-[0_18px_45px_rgba(109,40,217,.26)] transition duration-300 hover:shadow-[0_24px_60px_rgba(109,40,217,.36)] focus-visible:outline focus-visible:outline-4 focus-visible:outline-[#D4BBFF] lg:inline-flex min-[1120px]:h-11 min-[1120px]:gap-1.5 min-[1120px]:rounded-[16px] min-[1120px]:px-2.5 min-[1120px]:text-[11px] min-[1280px]:h-12 min-[1280px]:gap-2 min-[1280px]:px-3 min-[1280px]:text-xs min-[1440px]:h-14 min-[1440px]:gap-3 min-[1440px]:rounded-[20px] min-[1440px]:px-4 min-[1440px]:text-sm 2xl:px-6 2xl:text-base"
                 >
@@ -554,35 +732,80 @@ export default function RavajHeader({
                 <div className="hidden items-center gap-2 lg:flex">
                   <button
                     type="button"
+                    ref={bellBtnRef}
+                    onClick={() => setNotifOpen((open) => !open)}
                     aria-label="اعلان‌ها"
+                    aria-expanded={notifOpen}
                     className="group relative grid h-14 w-14 cursor-pointer place-items-center rounded-[20px] border border-[#EEF2F7] bg-white text-[#111827] shadow-[0_16px_38px_rgba(17,24,39,.08)] transition duration-300 hover:bg-[#FBFAFF] hover:text-[#6D28D9] hover:shadow-[0_22px_54px_rgba(109,40,217,.14)] focus-visible:outline focus-visible:outline-4 focus-visible:outline-[#D4BBFF]"
                   >
                     <Bell className="h-6 w-6 stroke-[2.4] transition duration-300 group-hover:-rotate-12 group-hover:scale-110" />
-                    <span className="absolute right-3 top-3 h-2.5 w-2.5 rounded-full bg-[#6D28D9] ring-2 ring-white" />
+                    {unread > 0 ? (
+                      <span className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-rose-500 px-1 text-[10px] font-black text-white ring-2 ring-white">
+                        {unread.toLocaleString("fa-IR")}
+                      </span>
+                    ) : null}
                   </button>
 
-                  <button
-                    type="button"
-                    aria-label="پنل کاربری"
+                  <Link
+                    href="/me"
+                    aria-label="داشبورد من"
                     className="group inline-flex h-14 cursor-pointer items-center justify-center gap-3 rounded-[20px] border border-[#EEF2F7] bg-white px-3 text-[#111827] shadow-[0_16px_38px_rgba(17,24,39,.08)] transition duration-300 hover:bg-[#FBFAFF] hover:shadow-[0_24px_60px_rgba(109,40,217,.14)] focus-visible:outline focus-visible:outline-4 focus-visible:outline-[#D4BBFF]"
                   >
-                    <RavajLogoIcon
-                      src={DEFAULT_LOGO_SRC}
-                      label="لوگوی رواج"
-                      sizes="40px"
-                      className="h-10 w-10 rounded-2xl shadow-[0_10px_26px_rgba(109,40,217,.22)] transition duration-300 group-hover:scale-105"
-                      fallbackClassName="text-sm"
+                    <UserAvatar
+                      avatar={user?.avatar}
+                      name={displayName}
+                      className="h-10 w-10 rounded-2xl text-sm shadow-[0_10px_26px_rgba(109,40,217,.22)] transition duration-300 group-hover:scale-105"
                     />
                     <span dir="rtl" className="text-right leading-none">
-                      <strong className="block text-sm font-black text-[#111827]">
-                        سلام، رواجی
+                      <strong className="block max-w-[120px] truncate text-sm font-black text-[#111827]">
+                        سلام، {displayName}
                       </strong>
-                      <span className="mt-1 block text-[11px] font-bold text-[#6B7280]">
-                        حساب کاربری
-                      </span>
+                      <span className="mt-1 block text-[11px] font-bold text-[#6B7280]">داشبورد من</span>
                     </span>
-                    <ChevronDown className="h-4 w-4 text-[#6B7280] transition duration-300 group-hover:rotate-180" />
-                  </button>
+                  </Link>
+
+                  <HeaderPopover open={notifOpen} onClose={() => setNotifOpen(false)} anchorRef={bellBtnRef} width={320}>
+                    <div className="flex items-center justify-between gap-2 px-2 py-1.5">
+                      <div>
+                        <p className="text-sm font-black text-[#111827]">اعلان‌ها</p>
+                        <p className="mt-0.5 text-[11px] font-bold text-[#6B7280]">{unread > 0 ? `${unread.toLocaleString("fa-IR")} اعلان خوانده‌نشده` : "اعلان خوانده‌نشده‌ای نداری"}</p>
+                      </div>
+                      {notifs.length > 0 ? (
+                        <button
+                          type="button"
+                          onPointerDown={(event) => event.stopPropagation()}
+                          onMouseDown={(event) => event.stopPropagation()}
+                          onClick={(event) => {
+                            event.preventDefault();
+                            event.stopPropagation();
+                            const nativeEvent = event.nativeEvent as Event & { stopImmediatePropagation?: () => void };
+                            nativeEvent.stopImmediatePropagation?.();
+                            void markNotifsRead();
+                          }}
+                          className="shrink-0 cursor-pointer rounded-2xl border border-violet-200 bg-white px-3 py-2 text-[11px] font-black text-violet-700 transition hover:bg-violet-50"
+                        >
+                          خواندن همه
+                        </button>
+                      ) : null}
+                    </div>
+                    <div className="my-1 h-px bg-[#EEF2F7]" />
+                    {notifs.length === 0 ? (
+                      <p className="rounded-2xl px-3 py-6 text-center text-[12px] font-bold text-[#9CA3AF]">اعلان خوانده‌نشده‌ای نداری. وقتی پاسخ جدیدی برسد اینجا نمایش داده می‌شود.</p>
+                    ) : (
+                      <div className="max-h-72 space-y-1 overflow-y-auto">
+                        {notifs.slice(0, 8).map((n) => (
+                          <Link key={n.id} href={notifHref(n)} onClick={() => { markOneNotifRead(n.id); setNotifOpen(false); }} className="block cursor-pointer rounded-2xl px-3 py-2.5 text-right transition hover:bg-violet-50">
+                            <p className="line-clamp-1 text-[13px] font-extrabold text-[#374151]">{n.title}</p>
+                            {n.body ? <p className="mt-0.5 line-clamp-1 text-[11px] font-bold text-[#9CA3AF]">{n.body}</p> : null}
+                          </Link>
+                        ))}
+                      </div>
+                    )}
+                    <div className="my-1 h-px bg-[#EEF2F7]" />
+                    <Link href="/me?view=messages" onClick={() => setNotifOpen(false)} className="block cursor-pointer rounded-2xl px-3 py-2 text-center text-[12px] font-black text-violet-700 transition hover:bg-violet-50">
+                      مشاهده گفت‌وگوهای من
+                    </Link>
+                  </HeaderPopover>
                 </div>
               )}
 
@@ -673,7 +896,7 @@ export default function RavajHeader({
                       <li key={item.href} className="m-0 list-none p-0">
                         <Link
                           href={item.href}
-                          title={item.title}
+                          data-tooltip={item.title}
                           aria-label={item.ariaLabel}
                           aria-current={isActive ? "page" : undefined}
                         style={{
@@ -712,7 +935,7 @@ export default function RavajHeader({
                     <button
                       type="button"
                       aria-label="ورود یا ثبت نام در رواج"
-                      title="ورود یا ثبت‌نام در رواج"
+                      data-tooltip="ورود یا ثبت‌نام در رواج"
                       onClick={() => {
                         setOpen(true);
                         setIsMenuOpen(false);
@@ -728,30 +951,28 @@ export default function RavajHeader({
                     </button>
                   ) : (
                     <div
-                      className={`flex items-center justify-between rounded-2xl bg-[#F5EFFF] p-3 transition duration-300 ${
+                      className={`flex items-center justify-between gap-2 rounded-2xl bg-[#F5EFFF] p-3 transition duration-300 ${
                         isMenuOpen
                           ? "translate-y-0 opacity-100 delay-150"
                           : "-translate-y-2 opacity-0"
                       }`}
                     >
-                      <div className="flex items-center gap-3">
-                        <RavajLogoIcon
-                          src={DEFAULT_LOGO_SRC}
-                          label="لوگوی رواج"
-                          sizes="40px"
-                          className="h-10 w-10 rounded-2xl"
-                          fallbackClassName="text-sm"
+                      <Link href="/me" onClick={() => setIsMenuOpen(false)} className="flex min-w-0 items-center gap-3">
+                        <UserAvatar
+                          avatar={user?.avatar}
+                          name={displayName}
+                          className="h-10 w-10 rounded-2xl text-sm"
                         />
-                        <div className="text-right">
-                          <strong className="block text-sm font-black text-[#111827]">
-                            سلام، رواجی
+                        <div className="min-w-0 text-right">
+                          <strong className="block max-w-[150px] truncate text-sm font-black text-[#111827]">
+                            سلام، {displayName}
                           </strong>
                           <span className="text-xs font-bold text-[#6B7280]">
-                            وارد شده‌اید
+                            رفتن به داشبورد
                           </span>
                         </div>
-                      </div>
-                      <Bell className="h-5 w-5 text-[#6D28D9]" />
+                      </Link>
+                      <ChevronDown className="h-5 w-5 shrink-0 -rotate-90 text-[#6D28D9]" />
                     </div>
                   )}
                 </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { AlertTriangle, ArrowLeft, BarChart3, Clock, Database, Landmark, MessageSquareWarning, ShieldCheck, Sparkles, WalletCards } from "lucide-react";
+import { AlertTriangle, ArrowLeft, BarChart3, Clock, Database, Landmark, MessageSquareWarning, Palette, ShieldCheck, WalletCards } from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect, useMemo, useState } from "react";
 import { adminRoutes, entityDisplayName, formatMoney, type AnyRecord } from "../_lib/admin-config";
@@ -9,12 +9,16 @@ import { Badge, Card, MetricCard, PageHeader, RiskBadge, StatusBadge } from "./A
 
 export function DashboardClient() {
   const [db, setDb] = useState<any>(null);
+  const [allowedSlugs, setAllowedSlugs] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     fetch("/api/admin/db", { cache: "no-store" })
       .then((res) => res.json())
-      .then((json) => setDb(json.data))
+      .then((json) => {
+        setDb(json.data);
+        setAllowedSlugs(json.meta?.allowedSlugs ?? []);
+      })
       .finally(() => setLoading(false));
   }, []);
 
@@ -37,13 +41,16 @@ export function DashboardClient() {
 
   if (loading) return <div className="rounded-3xl bg-white p-10 text-center text-sm font-black text-slate-400">در حال آماده‌سازی Command Center...</div>;
 
+  const primaryHref = allowedSlugs.includes("queues") ? "/admin/queues" : allowedSlugs[0] ? `/admin/${allowedSlugs[0]}` : "/admin";
+  const primaryLabel = allowedSlugs.includes("queues") ? "رفتن به صف‌ها" : "اولین بخش مجاز";
+
   return (
     <div>
       <PageHeader
         title="داشبورد عملیات رواج"
-        description="مرکز کنترل روزانه برای صف‌ها، پرداخت، Refund، تسویه، شکایت، Trust & Safety، Audit و وضعیت Production Mock."
-        badge="Production Mock"
-        action={<Link href="/admin/queues" className="inline-flex h-10 items-center gap-2 rounded-2xl bg-violet-700 px-4 text-sm font-black text-white shadow-lg shadow-violet-100">رفتن به صف‌ها <ArrowLeft className="h-4 w-4" /></Link>}
+        description="مرکز کنترل روزانه برای صف‌ها، پرداخت، بازپرداخت، تسویه، شکایت، Trust & Safety و Audit."
+        badge="عملیات ادمین"
+        action={<Link href={primaryHref} className="inline-flex h-10 items-center gap-2 rounded-2xl bg-violet-700 px-4 text-sm font-black text-white shadow-lg shadow-violet-100">{primaryLabel} <ArrowLeft className="h-4 w-4" /></Link>}
       />
 
       <div className="mb-5 grid gap-3 md:grid-cols-2 2xl:grid-cols-6">
@@ -85,15 +92,15 @@ export function DashboardClient() {
             <div className="mb-4 flex items-center gap-2"><ShieldCheck className="h-5 w-5 text-violet-700" /><h2 className="text-base font-black text-slate-950">Production Gates</h2></div>
             <div className="space-y-2 text-sm font-bold text-slate-600">
               <Gate label="Design System و Layout" done />
-              <Gate label="Template DB/API Mock" done />
-              <Gate label="Decision + Audit Mock" done />
-              <Gate label="RBAC واقعی" />
+              <Gate label="سرویس‌های عملیاتی" done />
+              <Gate label="Decision + Audit" done />
+              <Gate label="RBAC واقعی" done />
               <Gate label="DB، Backup، Monitoring" />
             </div>
           </Card>
           <Card className="overflow-hidden">
             <div className="bg-gradient-to-br from-violet-700 to-fuchsia-600 p-4 text-white">
-              <Sparkles className="h-5 w-5" />
+              <Palette className="h-5 w-5" />
               <h2 className="mt-2 text-base font-black">حس بصری رواج</h2>
               <p className="mt-1 text-xs font-bold leading-6 text-violet-100">فضای روشن، کارت‌های نرم، بنفش/طلایی و تصمیم‌محوری به‌جای داشبورد شلوغ.</p>
             </div>
@@ -103,15 +110,15 @@ export function DashboardClient() {
       </div>
 
       <div className="mt-4 grid gap-4 xl:grid-cols-3">
-        <ModuleCard icon={<Database className="h-5 w-5" />} title="Template DB" description="مدل داده قابل Migration شامل موجودیت‌های عملیاتی، مالی، اعتماد، رشد، Audit و تنظیمات." href="/api/admin/db" />
-        <ModuleCard icon={<Landmark className="h-5 w-5" />} title="مالی و Ledger" description="پرداخت، Manual Payment، Refund، Settlement، Reconciliation و Ledger mock." href="/admin/ledger" />
-        <ModuleCard icon={<BarChart3 className="h-5 w-5" />} title="گزارش و سلامت عملیات" description="Saved Views، KPIهای عملیات، Audit، Sensitive Logs و Incident Response." href="/admin/reports" />
+        {allowedSlugs.includes("roles") ? <ModuleCard icon={<Database className="h-5 w-5" />} title="مدل داده" description="مدل داده قابل Migration شامل موجودیت‌های عملیاتی، مالی، اعتماد، رشد، Audit و تنظیمات." href="/api/admin/db" /> : null}
+        {allowedSlugs.includes("ledger") ? <ModuleCard icon={<Landmark className="h-5 w-5" />} title="مالی و Ledger" description="پرداخت، Manual Payment، Refund، Settlement، Reconciliation و Ledger." href="/admin/ledger" /> : null}
+        {allowedSlugs.includes("reports") ? <ModuleCard icon={<BarChart3 className="h-5 w-5" />} title="گزارش و سلامت عملیات" description="Saved Views، KPIهای عملیات، Audit، Sensitive Logs و Incident Response." href="/admin/reports" /> : null}
       </div>
 
       <Card className="mt-4 p-4">
         <div className="mb-3 flex items-center gap-2"><Database className="h-5 w-5 text-violet-700" /><h2 className="text-base font-black text-slate-950">نقشه صفحات پنل</h2></div>
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
-          {adminRoutes.map((route) => <Link key={route.slug} href={`/admin/${route.slug}`} className="group flex items-center justify-between gap-3 rounded-2xl border border-slate-100 bg-white p-3 transition hover:border-violet-200 hover:bg-violet-50"><div className="min-w-0"><p className="truncate text-sm font-black text-slate-800">{route.title}</p><p className="truncate text-xs font-bold text-slate-400">{route.group}</p></div><ArrowLeft className="h-4 w-4 shrink-0 text-slate-300 transition group-hover:text-violet-700" /></Link>)}
+          {adminRoutes.filter((route) => allowedSlugs.includes(route.slug)).map((route) => <Link key={route.slug} href={`/admin/${route.slug}`} className="group flex items-center justify-between gap-3 rounded-2xl border border-slate-100 bg-white p-3 transition hover:border-violet-200 hover:bg-violet-50"><div className="min-w-0"><p className="truncate text-sm font-black text-slate-800">{route.title}</p><p className="truncate text-xs font-bold text-slate-400">{route.group}</p></div><ArrowLeft className="h-4 w-4 shrink-0 text-slate-300 transition group-hover:text-violet-700" /></Link>)}
         </div>
       </Card>
     </div>
@@ -119,7 +126,7 @@ export function DashboardClient() {
 }
 
 function Gate({ label, done }: { label: string; done?: boolean }) {
-  return <div className="flex items-center justify-between rounded-2xl bg-slate-50 p-2"><span>{label}</span><Badge tone={done ? "emerald" : "amber"}>{done ? "آماده Mock" : "نیازمند Production"}</Badge></div>;
+  return <div className="flex items-center justify-between rounded-2xl bg-slate-50 p-2"><span>{label}</span><Badge tone={done ? "emerald" : "amber"}>{done ? "آماده" : "نیازمند تکمیل"}</Badge></div>;
 }
 
 function ModuleCard({ icon, title, description, href }: { icon: ReactNode; title: string; description: string; href: string }) {

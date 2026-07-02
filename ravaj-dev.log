@@ -1,0 +1,109 @@
+▲ Next.js 16.2.6 (Turbopack)
+- Local:         http://localhost:3005
+- Network:       http://169.254.51.121:3005
+- Environments: .env
+✓ Ready in 1157ms
+⚠ Warning: Next.js inferred your workspace root, but it may not be correct.
+ We detected multiple lockfiles and selected the directory of C:\Users\Rohia\pnpm-lock.yaml as the root directory.
+ To silence this warning, set `turbopack.root` in your Next.js config, or consider removing one of the lockfiles if it's not needed.
+   See https://nextjs.org/docs/app/api-reference/config/next-config-js/turbopack#root-directory for more information.
+ Detected additional lockfiles: 
+   * C:\Users\Rohia\Desktop\cluade\rawag\rawag\package-lock.json
+
+
+ GET / 200 in 732ms (next.js: 201ms, application-code: 531ms)
+ GET /weekly-discovery?export=weekly-card 200 in 213ms (next.js: 31ms, application-code: 182ms)
+ GET /api/auth/me 200 in 145ms (next.js: 96ms, application-code: 49ms)
+ GET /api/weekly-discovery 200 in 468ms (next.js: 37ms, application-code: 431ms)
+ POST /api/weekly-card-image 200 in 4.3s (next.js: 485ms, application-code: 3.8s)
+prisma:error 
+Invalid `__TURBOPACK__imported__module__$5b$project$5d2f$Desktop$2f$cluade$2f$rawag$2f$rawag$2f$lib$2f$db$2f$prisma$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].product.findMany()` invocation in
+C:\Users\Rohia\Desktop\cluade\rawag\rawag\.next\dev\server\chunks\[root-of-the-server]__02t~p45._.js:76:184
+
+  73 ;
+  74 async function dbGetWeeklyDiscovery() {
+  75     const [products, needs, campaigns, prodDisc, needDisc, campDisc] = await Promise.all([
+→ 76         __TURBOPACK__imported__module__$5b$project$5d2f$Desktop$2f$cluade$2f$rawag$2f$rawag$2f$lib$2f$db$2f$prisma$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].product.findMany(
+Can't reach database server at `localhost:55433`
+
+Please make sure your database server is running at `localhost:55433`.
+prisma:error 
+Invalid `__TURBOPACK__imported__module__$5b$project$5d2f$Desktop$2f$cluade$2f$rawag$2f$rawag$2f$lib$2f$db$2f$prisma$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].need.findMany()` invocation in
+C:\Users\Rohia\Desktop\cluade\rawag\rawag\.next\dev\server\chunks\[root-of-the-server]__02t~p45._.js:87:181
+
+  84     ],
+  85     take: 8
+  86 }),
+→ 87 __TURBOPACK__imported__module__$5b$project$5d2f$Desktop$2f$cluade$2f$rawag$2f$rawag$2f$lib$2f$db$2f$prisma$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].need.findMany(
+Can't reach database server at `localhost:55433`
+
+Please make sure your database server is running at `localhost:55433`.
+prisma:error 
+Invalid `__TURBOPACK__imported__module__$5b$project$5d2f$Desktop$2f$cluade$2f$rawag$2f$rawag$2f$lib$2f$db$2f$prisma$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].campaign.findMany()` invocation in
+C:\Users\Rohia\Desktop\cluade\rawag\rawag\.next\dev\server\chunks\[root-of-the-server]__02t~p45._.js:98:185
+
+  95     ],
+  96     take: 8
+  97 }),
+→ 98 __TURBOPACK__imported__module__$5b$project$5d2f$Desktop$2f$cluade$2f$rawag$2f$rawag$2f$lib$2f$db$2f$prisma$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].campaign.findMany(
+Can't reach database server at `localhost:55433`
+
+Please make sure your database server is running at `localhost:55433`.
+prisma:error 
+Invalid `__TURBOPACK__imported__module__$5b$project$5d2f$Desktop$2f$cluade$2f$rawag$2f$rawag$2f$lib$2f$db$2f$prisma$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].discussion.groupBy()` invocation in
+C:\Users\Rohia\Desktop\cluade\rawag\rawag\.next\dev\server\chunks\[root-of-the-server]__02t~p45._.js:109:187
+
+  106     ],
+  107     take: 8
+  108 }),
+→ 109 __TURBOPACK__imported__module__$5b$project$5d2f$Desktop$2f$cluade$2f$rawag$2f$rawag$2f$lib$2f$db$2f$prisma$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].discussion.groupBy(
+Can't reach database server at `localhost:55433`
+
+Please make sure your database server is running at `localhost:55433`.
+prisma:error 
+Invalid `__TURBOPACK__imported__module__$5b$project$5d2f$Desktop$2f$cluade$2f$rawag$2f$rawag$2f$lib$2f$db$2f$prisma$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].discussion.groupBy()` invocation in
+C:\Users\Rohia\Desktop\cluade\rawag\rawag\.next\dev\server\chunks\[root-of-the-server]__02t~p45._.js:122:187
+
+  119         _all: true
+  120     }
+  121 }),
+→ 122 __TURBOPACK__imported__module__$5b$project$5d2f$Desktop$2f$cluade$2f$rawag$2f$rawag$2f$lib$2f$db$2f$prisma$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].discussion.groupBy(
+Can't reach database server at `localhost:55433`
+
+Please make sure your database server is running at `localhost:55433`.
+prisma:error 
+Invalid `__TURBOPACK__imported__module__$5b$project$5d2f$Desktop$2f$cluade$2f$rawag$2f$rawag$2f$lib$2f$db$2f$prisma$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].discussion.groupBy()` invocation in
+C:\Users\Rohia\Desktop\cluade\rawag\rawag\.next\dev\server\chunks\[root-of-the-server]__02t~p45._.js:135:187
+
+  132         _all: true
+  133     }
+  134 }),
+→ 135 __TURBOPACK__imported__module__$5b$project$5d2f$Desktop$2f$cluade$2f$rawag$2f$rawag$2f$lib$2f$db$2f$prisma$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["prisma"].discussion.groupBy(
+Can't reach database server at `localhost:55433`
+
+Please make sure your database server is running at `localhost:55433`.
+⨯ Error [PrismaClientInitializationError]: 
+Invalid `{imported module ./Desktop/cluade/rawag/rawag/lib/db/prisma.ts}["prisma"].product.findMany()` invocation in
+C:\Users\Rohia\Desktop\cluade\rawag\rawag\.next\dev\server\chunks\[root-of-the-server]__02t~p45._.js:76:184
+
+  73 ;
+  74 async function dbGetWeeklyDiscovery() {
+  75     const [products, needs, campaigns, prodDisc, needDisc, campDisc] = await Promise.all([
+→ 76         {imported module ./Desktop/cluade/rawag/rawag/lib/db/prisma.ts}["prisma"].product.findMany(
+Can't reach database server at `localhost:55433`
+
+Please make sure your database server is running at `localhost:55433`.
+    at <unknown> (lib\data\weekly.ts:24:20)
+    at async dbGetWeeklyDiscovery (lib\data\weekly.ts:23:70)
+    at async GET (app\api\weekly-discovery\route.ts:7:17)
+  22 | export async function dbGetWeeklyDiscovery(): Promise<WeeklyDiscoveryItem[]> {
+  23 |   const [products, needs, campaigns, prodDisc, needDisc, campDisc] = await Promise.all([
+> 24 |     prisma.product.findMany({ orderBy: [{ viewCount: "desc" }, { reactionCount: "desc" }],...
+     |                    ^
+  25 |     prisma.need.findMany({ orderBy: [{ wantsCount: "desc" }, { followerCount: "desc" }], t...
+  26 |     prisma.campaign.findMany({ orderBy: [{ supporterCount: "desc" }, { currentAmount: "des...
+  27 |     prisma.discussion.groupBy({ by: ["productId"], where: { productId: { not: null } }, _c... {
+  clientVersion: '6.19.3',
+  errorCode: undefined,
+  retryable: undefined
+}

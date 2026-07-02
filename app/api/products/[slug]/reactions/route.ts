@@ -1,14 +1,26 @@
-import { addReaction } from "@/lib/ravaj-products";
+import { NextResponse } from "next/server";
+import { dbAddReaction, dbGetUserReaction } from "@/lib/data/products";
+import { getSessionUserId } from "@/lib/auth/session";
 
 export const dynamic = "force-dynamic";
 
-export async function POST(request: Request, { params }: { params: { slug: string } }) {
+export async function GET(_req: Request, { params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
+  const userId = await getSessionUserId();
+  if (!userId) return NextResponse.json({ reacted: false, loggedIn: false });
+  const reactionKey = await dbGetUserReaction(slug, userId);
+  return NextResponse.json({ reacted: Boolean(reactionKey), reactionKey, loggedIn: true });
+}
+
+export async function POST(request: Request, { params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
   const body = (await request.json().catch(() => ({}))) as { reactionKey?: string };
-  const result = addReaction(params.slug, body.reactionKey ?? "");
+  const userId = (await getSessionUserId()) ?? undefined;
+  const result = await dbAddReaction(slug, body.reactionKey ?? "", userId);
 
   if (!result.ok) {
-    return Response.json({ error: result.error }, { status: result.status });
+    return NextResponse.json({ error: result.error }, { status: result.status });
   }
 
-  return Response.json({ reaction: result.data });
+  return NextResponse.json({ ok: true, alreadyReacted: result.alreadyReacted, reactionKey: result.reactionKey });
 }

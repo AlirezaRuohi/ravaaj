@@ -47,160 +47,10 @@ type WeeklyItem = {
   emoji: string;
   image: string;
   imageTone: string;
+  href?: string;
 };
 
-const weeklyItems: WeeklyItem[] = [
-  {
-    id: 1,
-    type: "idea",
-    title: "گلدون خودآبی هوشمند",
-    creator: "مریم احمدی",
-    description: "گلدانی که رطوبت خاک را می‌سنجد و زمان آب‌دهی را تنظیم می‌کند.",
-    likes: 18986,
-    views: 21200,
-    comments: 612,
-    buyIntent: 2350,
-    growth: 38,
-    emoji: "🪴",
-    image: "/images/needs/cards/smart-indoor-plant-monitor.webp",
-    imageTone: "from-violet-100 via-fuchsia-50 to-emerald-50",
-  },
-  {
-    id: 2,
-    type: "product",
-    title: "ایرباد هوشمند صدا",
-    creator: "تسکینو",
-    description: "ایرباد کم‌نویز برای کار، تماس و مطالعه با کیفیت صدای بهتر.",
-    likes: 12430,
-    views: 12500,
-    comments: 424,
-    buyIntent: 1890,
-    growth: 24,
-    emoji: "🎧",
-    image: "/images/products/smart-keyfinder.webp",
-    imageTone: "from-violet-100 via-purple-50 to-indigo-50",
-  },
-  {
-    id: 3,
-    type: "campaign",
-    title: "نهال امید",
-    creator: "برای زمین سبزتر",
-    description: "کمپین همراهی برای تولید بسته‌های کوچک کاشت خانگی.",
-    likes: 10328,
-    views: 15200,
-    comments: 298,
-    buyIntent: 0,
-    growth: 19,
-    emoji: "🌳",
-    image: "/images/hamrahi/cards/smart-plant-box.webp",
-    imageTone: "from-emerald-100 via-lime-50 to-amber-50",
-  },
-  {
-    id: 4,
-    type: "product",
-    title: "ماگ دمای هوشمند",
-    creator: "هومینو",
-    description: "ماگی برای حفظ دمای نوشیدنی در طول روز.",
-    likes: 8452,
-    views: 9400,
-    comments: 261,
-    buyIntent: 980,
-    growth: 11,
-    emoji: "☕",
-    image: "/images/products/rezervyar.webp",
-    imageTone: "from-slate-100 via-violet-50 to-stone-50",
-  },
-  {
-    id: 5,
-    type: "idea",
-    title: "ردیاب وسایل بلوتوثی",
-    creator: "علیرضا نوری",
-    description: "تگ کوچکی برای پیدا کردن کلید، کیف و وسایل گم‌شده.",
-    likes: 6971,
-    views: 7800,
-    comments: 210,
-    buyIntent: 740,
-    growth: 15,
-    emoji: "📍",
-    image: "/images/needs/cards/smart-lost-item-tracker.webp",
-    imageTone: "from-pink-100 via-fuchsia-50 to-violet-50",
-  },
-  {
-    id: 6,
-    type: "campaign",
-    title: "پاکسازی ساحل",
-    creator: "سپهر پاک",
-    description: "ساخت کیت‌های ساده جمع‌آوری زباله برای گروه‌های محلی.",
-    likes: 6120,
-    views: 9200,
-    comments: 187,
-    buyIntent: 0,
-    growth: 17,
-    emoji: "🏖️",
-    image: "/images/hamrahi/cards/city-services-search.webp",
-    imageTone: "from-sky-100 via-cyan-50 to-amber-50",
-  },
-  {
-    id: 7,
-    type: "product",
-    title: "چراغ مطالعه خمیده",
-    creator: "روشنک",
-    description: "چراغ کم‌مصرف برای میز کار و مطالعه.",
-    likes: 5610,
-    views: 5100,
-    comments: 144,
-    buyIntent: 610,
-    growth: 13,
-    emoji: "💡",
-    image: "/images/products/luman-lamp.webp",
-    imageTone: "from-violet-100 via-blue-50 to-indigo-50",
-  },
-  {
-    id: 8,
-    type: "idea",
-    title: "دفتر برنامه‌ریزی عادت",
-    creator: "سارا زمانی",
-    description: "دفتر مینیمال برای ردیابی عادت‌ها و هدف‌ها.",
-    likes: 4982,
-    views: 4400,
-    comments: 112,
-    buyIntent: 530,
-    growth: 21,
-    emoji: "📝",
-    image: "/images/products/taskbook.webp",
-    imageTone: "from-emerald-100 via-white to-violet-100",
-  },
-  {
-    id: 9,
-    type: "campaign",
-    title: "گرمای مهربانی",
-    creator: "جمع‌آوری لباس زمستانی",
-    description: "دعوت به همراهی برای آماده‌سازی بسته‌های گرم زمستانی.",
-    likes: 4320,
-    views: 3500,
-    comments: 98,
-    buyIntent: 0,
-    growth: 12,
-    emoji: "💝",
-    image: "/images/hamrahi/cards/kids-education-kit.webp",
-    imageTone: "from-rose-100 via-orange-50 to-amber-50",
-  },
-  {
-    id: 10,
-    type: "product",
-    title: "بطری هوشمند آب",
-    creator: "هیدرویار",
-    description: "بطری یادآور نوشیدن آب با نشانگر مصرف روزانه.",
-    likes: 3890,
-    views: 4100,
-    comments: 93,
-    buyIntent: 440,
-    growth: 9,
-    emoji: "🧴",
-    image: "/images/products/modiryar.webp",
-    imageTone: "from-blue-100 via-cyan-50 to-violet-50",
-  },
-];
+const weeklyItems: WeeklyItem[] = [];
 
 const filters: Array<{ key: FilterType; label: string; icon: LucideIcon }> = [
   { key: "all", label: "همه", icon: Trophy },
@@ -355,6 +205,7 @@ function compact(value: number) {
 }
 
 function getWeeklyItemHref(item: WeeklyItem) {
+  if (item.href) return item.href; // لینکِ واقعیِ صفحهٔ جزئیات
   if (item.type === "product") return "/products";
   if (item.type === "idea") return "/needs";
   return "/hamrahi";
@@ -369,17 +220,40 @@ type WeeklyCardExportPayload = {
   sharePosition: number;
 };
 
+// ساختِ تصویرِ کارت سمتِ سرور می‌تواند کند یا (در محیطی بدونِ مرورگرِ Playwright) معلق بماند.
+// بدونِ timeout، fetch هرگز settle نمی‌شود و دکمه برای همیشه روی «در حال ساخت...» می‌چرخد
+// بدون اینکه هیچ خطایی به کاربر نشان داده شود. این سقفِ زمانی تضمین می‌کند که درخواست
+// همیشه یا موفق می‌شود یا با خطای قابل‌نمایش شکست می‌خورد.
+const WEEKLY_CARD_IMAGE_TIMEOUT_MS = 45000;
+
 async function fetchWeeklyCardImage(payload: WeeklyCardExportPayload) {
-  const response = await fetch("/api/weekly-card-image", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      ...payload,
-      exportPath: window.location.pathname,
-    }),
-  });
+  const controller = new AbortController();
+  const timeout = window.setTimeout(
+    () => controller.abort(),
+    WEEKLY_CARD_IMAGE_TIMEOUT_MS,
+  );
+
+  let response: Response;
+  try {
+    response = await fetch("/api/weekly-card-image", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        ...payload,
+        exportPath: window.location.pathname,
+      }),
+      signal: controller.signal,
+    });
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "AbortError") {
+      throw new Error("ساختِ تصویرِ کارت بیش از حد طول کشید.");
+    }
+    throw error;
+  } finally {
+    window.clearTimeout(timeout);
+  }
 
   if (!response.ok) {
     const message = await response.text().catch(() => "");
@@ -407,21 +281,44 @@ function downloadBlob(blob: Blob, fileName: string) {
 export default function WeeklyDiscoveryPage() {
   const [activeFilter, setActiveFilter] = useState<FilterType>("all");
   const [isExportMode, setIsExportMode] = useState(false);
+  const [exportSharePosition, setExportSharePosition] = useState(234);
+  const [realItems, setRealItems] = useState<WeeklyItem[]>([]);
+  const [displayLimit, setDisplayLimit] = useState(10);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     setIsExportMode(params.get("export") === "weekly-card");
+    // موقعیتِ اشتراک که route تصویر در URL گذاشته تا روی خروجی همان عدد بیفتد.
+    const pos = Number(params.get("pos"));
+    if (Number.isFinite(pos) && pos > 0) setExportSharePosition(Math.floor(pos));
   }, []);
+
+  // داده‌ی واقعیِ پرمخاطب‌ترین‌های هفته؛ داده نمونه یا fallback نمایشی نداریم
+  useEffect(() => {
+    let active = true;
+    fetch("/api/weekly-discovery")
+      .then((r) => r.json())
+      .then((d) => {
+        if (!active) return;
+        const nextLimit = Number(d?.settings?.displayLimit);
+        if (Number.isFinite(nextLimit) && nextLimit > 0) setDisplayLimit(Math.floor(nextLimit));
+        setRealItems(Array.isArray(d.items) ? (d.items as WeeklyItem[]) : []);
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
+
+  const data = useMemo(() => realItems.slice(0, displayLimit), [realItems, displayLimit]);
 
   const ranked = useMemo(() => {
-    return [...weeklyItems]
+    return [...data]
       .filter((item) => activeFilter === "all" || item.type === activeFilter)
       .sort((a, b) => b.likes - a.likes);
-  }, [activeFilter]);
+  }, [activeFilter, data]);
 
   const allRanked = useMemo(() => {
-    return [...weeklyItems].sort((a, b) => b.likes - a.likes);
-  }, []);
+    return [...data].sort((a, b) => b.likes - a.likes);
+  }, [data]);
 
   const rankById = useMemo(() => {
     return new Map(allRanked.map((item, index) => [item.id, index + 1] as const));
@@ -431,22 +328,30 @@ export default function WeeklyDiscoveryPage() {
 
   const topThree = ranked.slice(0, 3);
   const restItems = ranked.slice(3);
-  const totalLikes = weeklyItems.reduce((sum, item) => sum + item.likes, 0);
-  const productCount = weeklyItems.filter((item) => item.type === "product").length;
-  const ideaCount = weeklyItems.filter((item) => item.type === "idea").length;
-  const campaignCount = weeklyItems.filter((item) => item.type === "campaign").length;
+  const totalLikes = data.reduce((sum, item) => sum + item.likes, 0);
+  const productCount = data.filter((item) => item.type === "product").length;
+  const ideaCount = data.filter((item) => item.type === "idea").length;
+  const campaignCount = data.filter((item) => item.type === "campaign").length;
 
   if (isExportMode) {
     return (
-      <main dir="rtl" aria-label="خروجی کارت اشتراک جعبه کشف هفتگی" className="min-h-screen bg-transparent p-0">
-        <div id="weekly-card-export-target" className="block w-[820px] min-w-[820px] max-w-none bg-transparent p-0">
+      <main dir="rtl" aria-label="خروجی کارت اشتراک جعبه کشف هفتگی" className="flex min-h-screen items-start justify-center bg-transparent p-0">
+        {/* در حالتِ خروجیِ تصویر، هدر و فوترِ سایت (که از layout می‌آیند) نباید در
+            اسکرین‌شاتِ کارت بیفتند؛ هدر چون sticky/top-0 است روی بالای کارت می‌نشست. */}
+        <style
+          dangerouslySetInnerHTML={{
+            __html:
+              "#site-header,footer{display:none!important}body{background:transparent!important}",
+          }}
+        />
+        <div id="weekly-card-export-target" className="block w-[860px] min-w-[860px] max-w-none bg-transparent p-5">
           <SharePreview
             topThree={allRanked.slice(0, 3)}
             totalLikes={totalLikes}
             productCount={productCount}
             ideaCount={ideaCount}
             campaignCount={campaignCount}
-            sharePosition={234}
+            sharePosition={exportSharePosition}
             forExport
           />
         </div>
@@ -651,7 +556,6 @@ export default function WeeklyDiscoveryPage() {
           productCount={productCount}
           ideaCount={ideaCount}
           campaignCount={campaignCount}
-          sharePosition={234}
         />
       </div>
     </main>
@@ -839,15 +743,26 @@ function WeeklyItemImage({
       )}
     >
       <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_16%,rgba(255,255,255,0.92),rgba(255,255,255,0.32)_42%,rgba(124,58,237,0.08)_100%)]" />
-      <img
-        src={item.image}
-        alt={item.title}
-        loading={loading}
-        className={cn(
-          "relative z-10 h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.045]",
-          imageClassName
-        )}
-      />
+      {item.image ? (
+        <img
+          src={item.image}
+          alt={item.title}
+          loading={loading}
+          className={cn(
+            "relative z-10 h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.045]",
+            imageClassName
+          )}
+        />
+      ) : (
+        // داده‌ی واقعی ممکن است تصویر نداشته باشد؛ به‌جای <img src=""> (که هشدار و
+        // بارگذاریِ دوبارهٔ صفحه می‌سازد) از اموجیِ آیتم به‌عنوان جایگزین استفاده می‌کنیم.
+        <span
+          aria-hidden="true"
+          className="relative z-10 flex h-full w-full items-center justify-center text-5xl transition-transform duration-500 ease-out group-hover:scale-[1.045] sm:text-6xl"
+        >
+          {item.emoji}
+        </span>
+      )}
       <div className="pointer-events-none absolute inset-x-5 bottom-0 h-px bg-gradient-to-l from-transparent via-white/90 to-transparent" />
       {children}
     </div>
@@ -906,7 +821,7 @@ function WeeklyTitleLink({ item, id, compact = false }: { item: WeeklyItem; id: 
       <a
         href={getWeeklyItemHref(item)}
         itemProp="url"
-        className="weekly-line-clamp-2 rounded-xl transition-colors duration-300 hover:text-violet-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300 focus-visible:ring-offset-4"
+        className="weekly-line-clamp-2 relative z-20 rounded-xl transition-colors duration-300 hover:text-violet-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300 focus-visible:ring-offset-4"
       >
         <span itemProp="name">{item.title}</span>
       </a>
@@ -941,6 +856,13 @@ function TopRankCard({ item, rank, featured, isCompact }: { item: WeeklyItem; ra
           : "border-slate-200 shadow-[0_12px_34px_rgba(100,70,160,0.06)]"
       )}
     >
+      {/* لینکِ کششی: کلِ کارت (و عکس) کلیک‌پذیر می‌شود؛ از نظر دسترسی پنهان است چون تایتل لینکِ اصلی است. */}
+      <a
+        href={getWeeklyItemHref(item)}
+        aria-hidden="true"
+        tabIndex={-1}
+        className="absolute inset-0 z-10"
+      />
       <div className="flex items-center justify-between gap-3">
         <WeeklyRankBadge rank={rank} />
         <TypePill item={item} />
@@ -1007,6 +929,13 @@ function SmallRankCard({ item, rank, className }: { item: WeeklyItem; rank: numb
         className
       )}
     >
+      {/* لینکِ کششی: کلِ کارت و عکس کلیک‌پذیر می‌شود (تایتل لینکِ اصلیِ دسترسی‌پذیر است). */}
+      <a
+        href={getWeeklyItemHref(item)}
+        aria-hidden="true"
+        tabIndex={-1}
+        className="absolute inset-0 z-10"
+      />
       <div className="flex items-center justify-between gap-2">
         <WeeklyRankBadge rank={rank} compact />
         <TypePill item={item} compact />
@@ -1054,43 +983,72 @@ function SmallRankCard({ item, rank, className }: { item: WeeklyItem; rank: numb
   );
 }
 
+const WEEKLY_SHARE_POS_KEY = "ravaj-weekly-share-pos-w20";
+
 function WeeklyShareCardSection({
   topThree,
   totalLikes,
   productCount,
   ideaCount,
   campaignCount,
-  sharePosition,
 }: {
   topThree: WeeklyItem[];
   totalLikes: number;
   productCount: number;
   ideaCount: number;
   campaignCount: number;
-  sharePosition: number;
 }) {
   const [isSharing, setIsSharing] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
+  // موقعیتِ واقعیِ اشتراک از شمارندهٔ سرور (Redis). تا آماده‌شدن، null است.
+  const [sharePosition, setSharePosition] = useState<number | null>(null);
 
-  const exportPayload: WeeklyCardExportPayload = {
-    topThree,
-    totalLikes,
-    productCount,
-    ideaCount,
-    campaignCount,
-    sharePosition,
-  };
+  // اگر قبلاً اشتراک گذاشته‌ای، همان عددِ ثابتِ خودت؛ وگرنه «نفرِ بعدی» را نشان بده.
+  useEffect(() => {
+    const stored = typeof window !== "undefined" ? window.localStorage.getItem(WEEKLY_SHARE_POS_KEY) : null;
+    if (stored) {
+      setSharePosition(Number(stored));
+      return;
+    }
+    let active = true;
+    fetch("/api/weekly-discovery/share")
+      .then((r) => r.json())
+      .then((d) => { if (active && typeof d.count === "number") setSharePosition(d.count + 1); })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
 
-  async function getCardImage() {
-    return fetchWeeklyCardImage(exportPayload);
+  // در نخستین اشتراک/دانلود، یک‌بار شمارنده را بالا می‌بریم و موقعیتِ ثابت می‌گیریم؛
+  // دفعاتِ بعد همان عدد می‌ماند (با localStorage) تا شمارنده الکی بالا نرود.
+  async function ensureSharePosition(): Promise<number> {
+    if (typeof window !== "undefined") {
+      const stored = window.localStorage.getItem(WEEKLY_SHARE_POS_KEY);
+      if (stored) return Number(stored);
+    }
+    try {
+      const res = await fetch("/api/weekly-discovery/share", { method: "POST" });
+      const d = await res.json();
+      if (typeof d.position === "number") {
+        if (typeof window !== "undefined") window.localStorage.setItem(WEEKLY_SHARE_POS_KEY, String(d.position));
+        setSharePosition(d.position);
+        return d.position;
+      }
+    } catch {
+      /* اگر سرور/Redis در دسترس نبود، از عددِ نمایش‌داده‌شده استفاده می‌کنیم */
+    }
+    return sharePosition ?? 234;
+  }
+
+  async function getCardImage(position: number) {
+    return fetchWeeklyCardImage({ topThree, totalLikes, productCount, ideaCount, campaignCount, sharePosition: position });
   }
 
   async function handleShareCard() {
-    const shareText = `کشف‌های برتر این هفته رواج رو ببین! من ${fa(sharePosition)}مین نفری هستم که این کارت رو به اشتراک می‌ذارم.`;
-
     try {
       setIsSharing(true);
-      const blob = await getCardImage();
+      const position = await ensureSharePosition();
+      const shareText = `کشف‌های برتر این هفته رواج رو ببین! من ${fa(position)}مین نفری هستم که این کارت رو به اشتراک می‌ذارم.`;
+      const blob = await getCardImage(position);
       const file = new File([blob], "ravaj-weekly-card.png", { type: "image/png" });
 
       if (navigator.canShare?.({ files: [file] })) {
@@ -1114,6 +1072,10 @@ function WeeklyShareCardSection({
       await navigator.clipboard?.writeText(`${shareText}\n${window.location.href}`);
       window.alert("متن اشتراک‌گذاری کپی شد.");
     } catch (error) {
+      // بستنِ پنجرهٔ اشتراک‌گذاری توسطِ کاربر یک خطا نیست؛ بی‌صدا رد می‌شویم.
+      if (error instanceof DOMException && error.name === "AbortError") {
+        return;
+      }
       console.error(error);
       window.alert("اشتراک‌گذاری کارت انجام نشد. دوباره تلاش کن.");
     } finally {
@@ -1124,11 +1086,12 @@ function WeeklyShareCardSection({
   async function handleDownloadImage() {
     try {
       setIsDownloading(true);
-      const blob = await getCardImage();
+      const position = await ensureSharePosition();
+      const blob = await getCardImage(position);
       downloadBlob(blob, "ravaj-weekly-card.png");
     } catch (error) {
       console.error(error);
-      window.alert("دانلود کارت کارت انجام نشد. دوباره تلاش کن.");
+      window.alert("دانلود کارت انجام نشد. دوباره تلاش کن.");
     } finally {
       setIsDownloading(false);
     }
@@ -1163,6 +1126,12 @@ function WeeklyShareCardSection({
             <span className="rounded-full bg-amber-50 px-3 py-1.5 text-amber-700">
               آماده استوری
             </span>
+            {sharePosition !== null ? (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1.5 text-emerald-700">
+                <Users className="h-3.5 w-3.5" />
+                تو {fa(sharePosition)}مین نفری
+              </span>
+            ) : null}
           </div>
         </div>
 

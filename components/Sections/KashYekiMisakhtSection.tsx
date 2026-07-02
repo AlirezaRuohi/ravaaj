@@ -2,9 +2,15 @@
 
 import Link from "next/link";
 import Image from "next/image";
+import SupportButton from "@/components/shared/SupportButton";
+
+function slugFromHref(href: string) {
+  return href.split("/").filter(Boolean).pop() ?? "";
+}
 import {
   Children,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type CSSProperties,
@@ -13,6 +19,8 @@ import {
   type ReactNode,
 } from "react";
 import {
+  Activity,
+  BadgePlus,
   BarChart3,
   ChevronLeft,
   ChevronRight,
@@ -24,11 +32,10 @@ import {
   Plus,
   ReceiptText,
   Search,
-  Sparkles,
   Smartphone,
   TrendingUp,
   WalletCards,
-  WandSparkles,
+  Lightbulb,
   Wifi,
 } from "lucide-react";
 
@@ -75,7 +82,7 @@ const needs: NeedItem[] = [
     testers: "۷۶۰",
     raisedAmount: "۱۲.۵م",
     badge: "نیاز جدید",
-    badgeIcon: Sparkles,
+    badgeIcon: BadgePlus,
   },
   {
     title: "ابزار مقایسه قیمت خدمات شهری",
@@ -447,8 +454,42 @@ function CardCarousel({
 }
 
 
+// نیازِ واقعی از /api/needs را روی اسلاتِ نمایشی می‌نشانیم (استایلِ کارت حفظ، محتوا واقعی)
+// تا نیازهای ثبت‌شده روی صفحهٔ اصلی دیده شوند.
+type ApiNeedItem = { slug: string; title: string; description: string; category: string | null; cover: string | null; supportCount: number; readyCount: number };
+const faNum = (n: number) => new Intl.NumberFormat("fa-IR").format(n);
+
+function mergeRealNeed(slot: NeedItem, real: ApiNeedItem): NeedItem {
+  return {
+    ...slot,
+    title: real.title,
+    description: real.description || slot.description,
+    href: `/needs/${encodeURIComponent(real.slug)}`,
+    category: real.category || slot.category,
+    imageSrc: real.cover || slot.imageSrc,
+    imageAlt: real.title,
+    supporters: faNum(real.supportCount),
+    testers: faNum(real.readyCount),
+  };
+}
+
 export default function KashYekiMisakhtSection() {
-  const orderedNeeds = [...needs].sort(
+  const [realNeeds, setRealNeeds] = useState<ApiNeedItem[]>([]);
+  useEffect(() => {
+    let active = true;
+    fetch("/api/needs")
+      .then((r) => r.json())
+      .then((d) => { if (active && Array.isArray(d.needs)) setRealNeeds(d.needs as ApiNeedItem[]); })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
+
+  const displayNeeds = useMemo(
+    () => needs.map((slot, i) => (realNeeds[i] ? mergeRealNeed(slot, realNeeds[i]) : slot)),
+    [realNeeds],
+  );
+
+  const orderedNeeds = [...displayNeeds].sort(
     (a, b) => Number(Boolean(b.featured)) - Number(Boolean(a.featured)),
   );
 
@@ -474,7 +515,7 @@ export default function KashYekiMisakhtSection() {
           <div className="min-w-0 lg:mr-0 lg:ml-auto lg:w-fit lg:max-w-[920px]">
             <h2 id={SECTION_TITLE_ID} itemProp="headline" className="flex items-center justify-center gap-2.5 text-[22px] font-black leading-tight tracking-tight text-slate-950 sm:text-[25px] md:text-[28px] lg:w-fit lg:justify-end lg:text-[27px] xl:text-[31px]">
               <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center text-violet-600 drop-shadow-[0_12px_22px_rgba(109,40,217,0.20)] sm:h-11 sm:w-11">
-                <WandSparkles className="h-6 w-6 stroke-[2.4] sm:h-9 sm:w-9 lg:h-8 lg:w-8 xl:h-9 xl:w-9" />
+                <Lightbulb className="h-6 w-6 stroke-[2.4] sm:h-9 sm:w-9 lg:h-8 lg:w-8 xl:h-9 xl:w-9" />
               </span>
               <span>کاش یکی می‌ساخت</span>
             </h2>
@@ -505,13 +546,13 @@ export default function KashYekiMisakhtSection() {
           <div className="flex flex-col items-stretch gap-4 rounded-[22px] bg-gradient-to-l from-violet-50 via-white to-violet-50/80 px-4 py-4 sm:flex-row sm:items-center sm:justify-between md:gap-3 md:px-3 md:py-3 lg:px-5 lg:py-4">
             <div className="flex min-w-0 items-center gap-3 text-center sm:text-right md:gap-2 lg:gap-3">
               <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-violet-100 text-violet-600 shadow-[0_12px_26px_rgba(109,40,217,0.12)] md:h-9 md:w-9 md:rounded-xl lg:h-11 lg:w-11 lg:rounded-2xl">
-                <WandSparkles className="h-5 w-5 stroke-[2.4] md:h-4 md:w-4 lg:h-5 lg:w-5" />
+                <Lightbulb className="h-5 w-5 stroke-[2.4] md:h-4 md:w-4 lg:h-5 lg:w-5" />
               </span>
               <p className="min-w-0 text-[13px] font-bold leading-7 text-slate-600 md:whitespace-nowrap md:text-[12px] md:leading-6 lg:text-[14px] lg:leading-7 xl:text-[15px]">
                 نیازتان را پیدا نکردید؟
-                <span className="mx-1 font-black text-violet-700">
+                <Link href="/me?view=need-submit" className="mx-1 font-black text-violet-700 underline-offset-4 transition hover:text-violet-900 hover:underline">
                   ایده‌تان را ثبت کنید
-                </span>
+                </Link>
                 و حمایت بگیرید.
               </p>
             </div>
@@ -592,11 +633,15 @@ function NeedCard({
             </span>
           </div>
 
-          <NeedIllustration need={need} />
+          <Link href={need.href} aria-label={`مشاهده نیاز ${need.title}`} className="block cursor-pointer">
+            <NeedIllustration need={need} />
+          </Link>
         </div>
 
         <h3 id={`${need.visual}-${position}-need-title`} itemProp="name" className="line-clamp-2 text-center text-[16px] font-black leading-6 text-slate-950 sm:text-[18px] md:col-start-2 md:text-right md:text-[20px] md:leading-8 lg:min-h-[48px] lg:text-center lg:text-[16.5px] lg:leading-6 xl:min-h-[56px] xl:text-[19px] xl:leading-7">
-          {need.title}
+          <Link href={need.href} className="cursor-pointer transition-colors hover:text-violet-700">
+            {need.title}
+          </Link>
         </h3>
 
         <p id={`${need.visual}-${position}-need-description`} itemProp="description" className="mx-auto mt-1 line-clamp-2 max-w-[92%] text-center text-[11px] font-semibold leading-5 text-slate-500 sm:text-[12px] md:col-start-2 md:mx-0 md:max-w-full md:text-right md:text-[13px] md:leading-6 lg:mx-auto lg:min-h-[38px] lg:max-w-[92%] lg:text-center lg:text-[10.8px] lg:leading-[1.75] xl:min-h-[44px] xl:text-[12px] xl:leading-[1.8]">
@@ -607,16 +652,17 @@ function NeedCard({
           <StatsPanel need={need} />
 
           <div className="mt-2 grid grid-cols-[1.2fr_0.8fr] gap-2 xl:mt-3 xl:gap-3">
-            <Link
-              href={need.href}
-              aria-label={`حمایت از نیاز ${need.title}`}
-              title={`حمایت از ${need.title}`}
-              itemProp="url"
-              className="inline-flex h-10 min-w-0 items-center justify-center gap-2 rounded-2xl bg-gradient-to-l from-violet-700 to-violet-500 px-3 text-[12.5px] font-black text-white no-underline shadow-[0_12px_28px_rgba(109,40,217,0.22)] transition-all duration-500 hover:-translate-y-0.5 hover:from-violet-800 hover:to-violet-600 hover:shadow-[0_18px_42px_rgba(109,40,217,0.32)] active:translate-y-1 lg:h-10 lg:px-3 lg:text-[12px] xl:h-11 xl:px-4 xl:text-[13px]"
-            >
-              <Heart className="h-[18px] w-[18px] shrink-0 lg:h-4 lg:w-4 xl:h-[18px] xl:w-[18px]" />
-              <span className="truncate">حمایت می‌کنم</span>
-            </Link>
+            <SupportButton
+              entityType="need"
+              slug={slugFromHref(need.href)}
+              type="support"
+              label="حمایت می‌کنم"
+              activeLabel="حمایت شد"
+              loginLabel="برای حمایت وارد شو"
+              icon={Heart}
+              className="inline-flex h-10 w-full min-w-0 items-center justify-center gap-2 rounded-2xl bg-gradient-to-l from-violet-700 to-violet-500 px-3 text-[12.5px] font-black text-white shadow-[0_12px_28px_rgba(109,40,217,0.22)] transition-all duration-500 hover:-translate-y-0.5 hover:from-violet-800 hover:to-violet-600 active:translate-y-1 lg:h-10 lg:px-3 lg:text-[12px] xl:h-11 xl:px-4 xl:text-[13px]"
+              activeClassName="inline-flex h-10 w-full min-w-0 items-center justify-center gap-2 rounded-2xl border-2 border-violet-300 bg-violet-100 px-3 text-[12.5px] font-black text-violet-700 shadow-[0_12px_28px_rgba(109,40,217,0.14)] transition-all duration-500 hover:-translate-y-0.5 hover:bg-violet-200 lg:h-10 lg:px-3 lg:text-[12px] xl:h-11 xl:px-4 xl:text-[13px]"
+            />
 
             <Link
               href={need.href}
@@ -812,7 +858,7 @@ function ServiceVisual() {
           </div>
           <div className="grid grid-cols-3 gap-2">
             <span className="grid h-7 place-items-center rounded-lg bg-sky-50 text-sky-500 lg:h-8 lg:rounded-xl">
-              <Sparkles className="h-4 w-4" />
+              <Activity className="h-4 w-4" />
             </span>
             <span className="grid h-7 place-items-center rounded-lg bg-amber-50 text-amber-500 lg:h-8 lg:rounded-xl">
               <TrendingUp className="h-4 w-4" />

@@ -5,9 +5,10 @@
 // Place media files in: public/images/hamrahi/order
 // The intro section remains universal for physical, digital, service, and non-physical products.
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
-import { getHamrahiBySlug } from "@/lib/ravaj-hamrahi";
+import type { HamrahiSummary } from "@/lib/ravaj-hamrahi";
+import { useEntityInteraction } from "@/lib/hooks/useEntityInteraction";
 import {
   ArrowLeft,
   BarChart3,
@@ -27,15 +28,19 @@ import {
   Heart,
   Image as ImageIcon,
   Info,
+  Lightbulb,
   ListChecks,
+  Loader2,
   Lock,
+  Megaphone,
   MessageCircle,
   PackageCheck,
+  Pencil,
   Play,
+  Trash2,
   Rocket,
   ShieldCheck,
   Share2,
-  Sparkles,
   Star,
   Target,
   TrendingUp,
@@ -131,6 +136,9 @@ type DiscussionItem = {
   liked?: boolean;
   replies: DiscussionReply[];
 };
+
+type CampaignSupporterEntry = { name: string; initial: string; amount: number | null; timeAgo: string };
+type CampaignSupportersData = { recent: CampaignSupporterEntry[]; count: number; collected: number };
 
 type QuestionCategory = "مالی" | "دسترسی" | "حقوقی" | "امنیت" | "همراهی";
 
@@ -367,7 +375,7 @@ const roadmap: RoadmapItem[] = [
     description: "تبدیل ایده به طرح قابل اجرا؛ مناسب محصول فیزیکی، دیجیتال یا خدمت.",
     date: "تکمیل شده",
     status: "done",
-    icon: Sparkles,
+    icon: Lightbulb,
     deliverable: "طرح اولیه و محدوده نسخه اول",
   },
   {
@@ -625,11 +633,11 @@ const questions: QuestionItem[] = [
 ];
 
 const tabItems = [
-  { id: "intro", title: "معرفی", icon: Sparkles },
+  { id: "intro", title: "معرفی", icon: Info },
   { id: "supporters", title: "همراهان", icon: Users },
   { id: "roadmap", title: "مسیر ساخت", icon: Rocket },
-  { id: "updates", title: "آپدیت‌ها", icon: Bell, badge: "۳" },
-  { id: "discussions", title: "گفت‌وگوها", icon: MessageCircle, badge: "۱۲" },
+  { id: "updates", title: "آپدیت‌ها", icon: Bell },
+  { id: "discussions", title: "گفت‌وگوها", icon: MessageCircle },
 ] as const;
 
 type SectionCardProps = React.HTMLAttributes<HTMLElement> & {
@@ -987,44 +995,61 @@ function MediaGallery({ items = defaultHamrahiMediaItems }: { items?: HamrahiMed
   );
 }
 
-function HeroSummary({ onShare }: { onShare: () => void }) {
-  const [saved, setSaved] = useState(false);
+function HeroSummary({ item, onShare, initialInteraction, onSupportChange }: { item: HamrahiSummary; onShare: () => void; initialInteraction?: { state?: { save: boolean; support: boolean; follow: boolean; vote: boolean }; loggedIn?: boolean }; onSupportChange?: (next: boolean) => void }) {
+  const interaction = useEntityInteraction("campaign", item.slug, {
+    state: initialInteraction?.state,
+    loggedIn: initialInteraction?.loggedIn,
+    skipFetch: Boolean(initialInteraction?.state),
+  });
+  const isSupported = interaction.state.support;
+  const saved = interaction.state.save;
+  const act = (type: "support" | "save") => {
+    if (!interaction.loggedIn) {
+      try {
+        localStorage.setItem("ravaj_pending_interact", JSON.stringify({ entityType: "campaign", slug: item.slug, type }));
+      } catch {}
+      window.location.href = "/auth";
+      return;
+    }
+    interaction.toggle(type);
+    if (type === "support") onSupportChange?.(!isSupported); // به‌روزرسانی لحظه‌ایِ نشانگرِ «شما همراه شدید»
+  };
 
   return (
     <div className="flex h-full flex-col rounded-[1.35rem] border border-slate-200/75 bg-white p-4 shadow-[0_12px_34px_rgba(15,23,42,0.045)] sm:rounded-[1.65rem] sm:p-5 sm:shadow-[0_18px_50px_rgba(15,23,42,0.055)]" dir="rtl">
       <div className="mb-4 flex flex-wrap items-center justify-start gap-2 sm:mb-5">
         <Pill tone="emerald"><CheckCircle2 className="h-3.5 w-3.5" /> دعوت فعال</Pill>
-        <Pill tone="violet">SaaS</Pill>
-        <Pill tone="orange">ابزار فروش</Pill>
+        <Pill tone="violet">{item.category}</Pill>
+        <Pill tone="orange">{item.stage}</Pill>
       </div>
 
       <h1 className="text-right text-[1.55rem] font-black leading-[1.45] tracking-tight text-slate-950 sm:text-2xl md:text-3xl xl:text-[2.45rem] 2xl:text-[2.55rem]">
-        ابزار مدیریت سفارش اینستاگرام
+        {item.title}
       </h1>
       <p className="mt-4 text-right text-sm leading-8 text-slate-600 xl:text-base">
-        ابزار هوشمند مدیریت سفارش‌ها، پیام‌ها و مشتریان اینستاگرام برای کسب‌وکارهای آنلاین.
+        {item.description}
       </p>
 
       <div className="mt-5 flex flex-col items-start gap-3 rounded-2xl border border-violet-100 bg-violet-50/55 p-3 min-[430px]:flex-row min-[430px]:items-center min-[430px]:justify-between">
         <div className="flex items-center gap-3">
-          <Avatar label="ع" />
+          <Avatar label={item.avatar} />
           <div className="text-right">
             <div className="flex items-center gap-1.5 text-sm font-black text-slate-900">
-              علی محمدی
-              <CheckCircle2 className="h-4 w-4 text-sky-500" />
+              {item.maker}
+              {item.verified ? <CheckCircle2 className="h-4 w-4 text-sky-500" /> : null}
             </div>
-            <p className="mt-1 text-xs text-slate-500">توسعه‌دهنده محصول</p>
+            <p className="mt-1 text-xs text-slate-500">{item.makerRole}</p>
           </div>
         </div>
-        <span className="rounded-full bg-white px-3 py-1.5 text-xs font-black text-violet-700 shadow-sm">تأییدشده</span>
+        <span className="rounded-full bg-white px-3 py-1.5 text-xs font-black text-violet-700 shadow-sm">{item.verified ? "تأییدشده" : "در حال بررسی"}</span>
       </div>
 
       <div className="mt-6 space-y-3">
-        <AnimatedButton icon={Heart} className="w-full" active>
-          همراهی با این ایده
+        <AnimatedButton icon={Heart} className="w-full" active={isSupported} onClick={() => act("support")}>
+          {isSupported ? "حمایتت ثبت شد" : "حمایت از این ایده"}
         </AnimatedButton>
         <div className="grid gap-3 sm:grid-cols-2">
-          <AnimatedButton icon={Bookmark} variant={saved ? "soft" : "ghost"} onClick={() => setSaved((value) => !value)} className="w-full">
+          <AnimatedButton icon={Bookmark} variant={saved ? "soft" : "ghost"} onClick={() => act("save")} className="w-full">
             {saved ? "ذخیره شد" : "ذخیره"}
           </AnimatedButton>
           <AnimatedButton icon={Share2} variant="ghost" onClick={onShare} className="w-full">
@@ -1052,12 +1077,20 @@ function HeroSummary({ onShare }: { onShare: () => void }) {
   );
 }
 
-function ProgressStrip() {
-  const recentSupporters = ["س", "ح", "م", "ع", "ن"];
+function ProgressStrip({ item, rank, supporters, youSupport }: { item: HamrahiSummary; rank?: { rank: number; total: number } | null; supporters?: CampaignSupportersData | null; youSupport?: boolean }) {
+  // آواتارهای واقعیِ آخرین همراهان (در صورت نبود، فال‌بک حروف نمونه)
+  const realRecent = supporters?.recent ?? [];
+  const recentSupporters = realRecent.length ? realRecent.slice(0, 5).map((s) => s.initial) : ["س", "ح", "م", "ع", "ن"];
+  const extraSupporters = Math.max(0, (supporters?.count ?? item.companions) - recentSupporters.length);
+  const fa = (n: number) => new Intl.NumberFormat("fa-IR").format(n);
+  const progress = Math.min(100, Math.round((item.collected / Math.max(1, item.goal)) * 100));
+  const avgSupport = item.companions > 0 ? Math.round(item.collected / item.companions) : 0;
   const quickStats = [
-    { value: "۳۵۲ همراه", label: "تا امروز" },
-    { value: "۱۲ روز", label: "مانده تا پایان" },
-    { value: "۲٬۵۳۹٬۰۰۰ تومان", label: "میانگین همراهی" },
+    { value: `${fa(item.companions)} همراه`, label: "تا امروز" },
+    { value: `${fa(item.daysLeft)} روز`, label: "مانده تا پایان" },
+    rank
+      ? { value: `#${fa(rank.rank)}`, label: `رتبه در همراهی‌ها (از ${fa(rank.total)})` }
+      : { value: `${fa(avgSupport)} تومان`, label: "میانگین همراهی" },
   ];
 
   return (
@@ -1073,17 +1106,17 @@ function ProgressStrip() {
                   وضعیت همراهی این ایده
                 </div>
                 <h3 className="mt-3 text-xl font-black text-slate-950 md:text-2xl">
-                  ۷۴٪ مسیر همراهی تکمیل شده
+                  {fa(progress)}٪ مسیر همراهی تکمیل شده
                 </h3>
                 <p className="mt-2 text-sm font-semibold leading-7 text-slate-500">
-                  ۸۹۲٬۰۰۰٬۰۰۰ تومان از هدف ۱٬۲۰۰٬۰۰۰٬۰۰۰ تومان جمع‌آوری شده است.
+                  {fa(item.collected)} تومان از هدف {fa(item.goal)} تومان جمع‌آوری شده است.
                 </p>
               </div>
 
               <div className="flex w-full items-center gap-3 rounded-3xl border border-violet-100 bg-white px-4 py-3 shadow-[0_10px_28px_rgba(109,40,217,0.06)] md:w-auto">
-                <div className="relative grid h-16 w-16 shrink-0 place-items-center rounded-full bg-[conic-gradient(#6d28d9_0_74%,#ede9fe_74%_100%)]">
+                <div className="relative grid h-16 w-16 shrink-0 place-items-center rounded-full" style={{ background: `conic-gradient(#6d28d9 0 ${progress}%, #ede9fe ${progress}% 100%)` }}>
                   <div className="grid h-12 w-12 place-items-center rounded-full bg-white text-center">
-                    <span className="text-lg font-black text-slate-950">۷۴٪</span>
+                    <span className="text-lg font-black text-slate-950">{fa(progress)}٪</span>
                   </div>
                 </div>
                 <div className="text-right">
@@ -1094,8 +1127,8 @@ function ProgressStrip() {
             </div>
 
             <div className="mt-5">
-              <div className="flex h-3 overflow-hidden rounded-full bg-violet-100" dir="rtl" aria-label="۷۴ درصد پیشرفت">
-                <div className="h-full w-[74%] rounded-full bg-violet-700 shadow-[0_8px_22px_rgba(109,40,217,0.24)]" />
+              <div className="flex h-3 overflow-hidden rounded-full bg-violet-100" dir="rtl" aria-label={`${fa(progress)} درصد پیشرفت`}>
+                <div className="h-full rounded-full bg-violet-700 shadow-[0_8px_22px_rgba(109,40,217,0.24)]" style={{ width: `${progress}%` }} />
               </div>
               <div className="mt-3 flex flex-col gap-2 text-xs font-bold text-slate-500 sm:flex-row sm:items-center sm:justify-between">
                 <span>شروع مسیر: اعتبارسنجی و جذب همراه</span>
@@ -1117,14 +1150,16 @@ function ProgressStrip() {
               </div>
 
               <div className="flex w-full items-center justify-between gap-3 rounded-2xl bg-violet-50 px-3 py-2 xl:w-auto xl:justify-start">
-                <span className="text-xs font-extrabold text-violet-700">آخرین همراه‌ها</span>
+                <span className="text-xs font-extrabold text-violet-700">{youSupport ? "شما هم همراه شدید ✓" : "آخرین همراه‌ها"}</span>
                 <div className="flex -space-x-2 space-x-reverse">
-                  {recentSupporters.map((avatar) => (
-                    <Avatar key={avatar} label={avatar} className="h-8 w-8 border-2 border-white text-[11px]" />
+                  {recentSupporters.map((avatar, i) => (
+                    <Avatar key={`${avatar}-${i}`} label={avatar} className="h-8 w-8 border-2 border-white text-[11px]" />
                   ))}
-                  <span className="grid h-8 min-w-8 place-items-center rounded-full border-2 border-white bg-white px-2 text-[10px] font-black text-violet-700">
-                    +۱۵
-                  </span>
+                  {extraSupporters > 0 ? (
+                    <span className="grid h-8 min-w-8 place-items-center rounded-full border-2 border-white bg-white px-2 text-[10px] font-black text-violet-700">
+                      +{fa(extraSupporters)}
+                    </span>
+                  ) : null}
                 </div>
               </div>
             </div>
@@ -1191,7 +1226,7 @@ function Tabs({ activeTab, onTabClick }: { activeTab: string; onTabClick: (id: s
       >
         {tabItems.map((item, index) => {
           const { id, title, icon: Icon } = item;
-          const badge = "badge" in item ? item.badge : undefined;
+          const badge = ("badge" in item ? (item as { badge?: string }).badge : undefined) as string | undefined;
           const active = activeTab === id;
 
           return (
@@ -1313,7 +1348,7 @@ export const defaultProductIntroTemplate: ProductIntroTemplate = {
   ],
   highlights: [
     { title: "مسئله", text: "نیازی که محصول برای حل آن ساخته شده", icon: Info },
-    { title: "راه‌حل", text: "روش یا ویژگی اصلی محصول برای حل مسئله", icon: Sparkles },
+    { title: "راه‌حل", text: "روش یا ویژگی اصلی محصول برای حل مسئله", icon: Lightbulb },
     { title: "خروجی", text: "چیزی که کاربر در نهایت دریافت می‌کند", icon: CheckCircle2 },
   ],
   suitableFor: ["خریداران محصول", "کاربران اولیه", "تیم‌ها و کسب‌وکارها", "افرادی که این نیاز را دارند"],
@@ -1410,14 +1445,22 @@ function ProductIntro({ intro = defaultProductIntroTemplate }: { intro?: Product
   );
 }
 
-function SupportPackages({ selectedPackage, onSelect }: { selectedPackage: string; onSelect: (id: string) => void }) {
+function SupportPackages({ selectedPackage, onSelect, campaignSlug, campaignTitle }: { selectedPackage: string; onSelect: (id: string) => void; campaignSlug?: string; campaignTitle?: string }) {
+  const goToPayment = (price: string, packageTitle: string) => {
+    if (!campaignSlug) return;
+    const title = `همراهی ${campaignTitle ?? ""} — ${packageTitle}`.trim();
+    window.location.href = `/payment/gateway?amount=${encodeURIComponent(price)}&title=${encodeURIComponent(title)}&campaign=${encodeURIComponent(campaignSlug)}`;
+  };
   const [showAllGifts, setShowAllGifts] = useState(false);
   const [giftTab, setGiftTab] = useState<"all" | "starter" | "popular" | "vip">("all");
 
+  // مبلغِ فارسیِ پلن را به عدد تبدیل می‌کند تا مرتب‌سازی درست انجام شود
+  const priceOf = (p: SupportPackage) => Number(String(p.price).replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))).replace(/[^\d]/g, "")) || 0;
   const previewPackageIds = ["gold", "silver", "pro", "basic"];
   const previewPackages = previewPackageIds
     .map((id) => supportPackages.find((item) => item.id === id))
-    .filter((item): item is SupportPackage => Boolean(item));
+    .filter((item): item is SupportPackage => Boolean(item))
+    .sort((a, b) => priceOf(a) - priceOf(b)); // از کم‌ترین به بیشترین
   const filteredPackages = giftTab === "all" ? supportPackages : supportPackages.filter((item) => item.category === giftTab);
 
   const giftTabs = [
@@ -1426,6 +1469,40 @@ function SupportPackages({ selectedPackage, onSelect }: { selectedPackage: strin
     { id: "popular", title: "محبوب", count: supportPackages.filter((item) => item.category === "popular").length },
     { id: "vip", title: "ویژه", count: supportPackages.filter((item) => item.category === "vip").length },
   ] as const;
+
+  // پلنِ انتخاب‌شده برای نوارِ پرداخت: اول انتخاب، بعد پرداخت (نه پرداختِ مستقیم با یک کلیک).
+  const selectedItem = supportPackages.find((item) => item.id === selectedPackage) ?? null;
+  const SelectedIcon = selectedItem?.icon ?? Gift;
+
+  const paymentCta = selectedItem ? (
+    <div className="mt-6 flex flex-col items-stretch gap-3 rounded-[1.75rem] border border-violet-200 bg-gradient-to-l from-violet-50 via-white to-white p-4 shadow-[0_16px_40px_rgba(124,58,237,0.1)] sm:flex-row sm:items-center sm:justify-between sm:p-5">
+      <div className="flex items-center gap-3 text-right">
+        <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-violet-100 text-violet-700">
+          <SelectedIcon className="h-6 w-6" />
+        </span>
+        <div>
+          <p className="text-[11px] font-bold text-slate-500">پلن انتخاب‌شده</p>
+          <p className="font-black text-slate-950">
+            {selectedItem.title}
+            <span className="mr-2 text-violet-700">{selectedItem.price}</span>
+          </p>
+        </div>
+      </div>
+      <AnimatedButton
+        icon={ArrowLeft}
+        variant="solid"
+        onClick={() => goToPayment(selectedItem.price, selectedItem.title)}
+        className="w-full sm:w-auto sm:min-w-[210px]"
+      >
+        ادامه به پرداخت
+      </AnimatedButton>
+    </div>
+  ) : (
+    <div className="mt-6 flex items-center justify-center gap-2 rounded-[1.75rem] border border-dashed border-violet-200 bg-violet-50/40 px-4 py-5 text-center text-sm font-bold text-slate-500">
+      <Gift className="h-4 w-4 shrink-0 text-violet-400" />
+      ابتدا یک پلن همراهی را انتخاب کن تا دکمه پرداخت فعال شود.
+    </div>
+  );
 
   return (
     <SectionCard id="gifts" className="scroll-mt-24 p-4 sm:p-5 md:scroll-mt-28 md:p-8" dir="rtl">
@@ -1456,10 +1533,16 @@ function SupportPackages({ selectedPackage, onSelect }: { selectedPackage: strin
                   ? "xl:-translate-y-2 border-violet-500 shadow-[0_22px_55px_rgba(124,58,237,0.16)]"
                   : "border-violet-100 hover:border-violet-200 hover:shadow-[0_18px_40px_rgba(76,29,149,0.08)]",
                 item.badge && "pt-11 xl:pt-12",
-                selected && "ring-2 ring-violet-400",
+                selected && "border-violet-600 ring-2 ring-violet-500 ring-offset-2 shadow-[0_22px_55px_rgba(124,58,237,0.2)]",
               )}
               style={{ animationDelay: `${index * 70}ms` }}
             >
+              {selected ? (
+                <span className="absolute left-3 top-3 z-20 inline-flex items-center gap-1 rounded-full bg-violet-600 px-2.5 py-1 text-[10px] font-black text-white shadow-[0_8px_18px_rgba(109,40,217,0.32)]">
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  انتخاب‌شده
+                </span>
+              ) : null}
               <div className="pointer-events-none absolute inset-0 opacity-0 transition duration-300 group-hover:opacity-100">
                 <div className="absolute -left-16 -top-16 h-40 w-40 rounded-full bg-violet-100/70 blur-3xl" />
                 <div className="absolute -bottom-20 right-5 h-44 w-44 rounded-full bg-fuchsia-100/60 blur-3xl" />
@@ -1500,18 +1583,20 @@ function SupportPackages({ selectedPackage, onSelect }: { selectedPackage: strin
               </ul>
 
               <AnimatedButton
-                icon={PackageCheck}
-                variant={selected || highlighted ? "solid" : "ghost"}
+                icon={selected ? CheckCircle2 : PackageCheck}
+                variant={selected ? "solid" : "ghost"}
                 active={selected}
                 onClick={() => onSelect(item.id)}
                 className="relative mt-6 w-full"
               >
-                {selected ? "این هدیه انتخاب شده" : "انتخاب و ادامه"}
+                {selected ? "انتخاب شد" : "انتخاب این پلن"}
               </AnimatedButton>
             </article>
           );
         })}
       </div>
+
+      {paymentCta}
 
       <div className="mt-5 text-center">
         <button
@@ -1614,375 +1699,358 @@ function SupportPackages({ selectedPackage, onSelect }: { selectedPackage: strin
               );
             })}
           </div>
+
+          {paymentCta}
         </div>
       ) : null}
     </SectionCard>
   );
 }
 
-function SupportersSection() {
+function SupportersSection({ liveSupporters, youSupport }: { liveSupporters?: CampaignSupportersData | null; youSupport?: boolean }) {
   const [showAllSupporters, setShowAllSupporters] = useState(false);
+  const realRecent = liveSupporters?.recent ?? [];
+  const count = liveSupporters?.count ?? realRecent.length;
+  const collected = liveSupporters?.collected ?? 0;
+  const fa = (n: number) => new Intl.NumberFormat("fa-IR").format(n);
+  const toman = (n: number) => `${fa(n)} تومان`;
+  const paid = realRecent.filter((s) => s.amount != null);
+  const avg = paid.length ? Math.round(paid.reduce((a, s) => a + (s.amount ?? 0), 0) / paid.length) : 0;
+  const amountText = (a: number | null) => (a != null ? toman(a) : "حمایت ثبت‌شده");
 
   const supporterStats = [
-    { value: "۳۵۲ نفر", label: "همراه فعال", icon: Users, tone: "violet" as Tone },
-    { value: "۸۹۲٬۰۰۰٬۰۰۰ تومان", label: "مجموع همراهی", icon: CircleDollarSign, tone: "emerald" as Tone },
-    { value: "۲٬۵۳۹٬۰۰۰ تومان", label: "میانگین همراهی", icon: BarChart3, tone: "sky" as Tone },
+    { value: `${fa(count)} نفر`, label: "همراه فعال", icon: Users, tone: "violet" as Tone },
+    { value: toman(collected), label: "مجموع همراهی", icon: CircleDollarSign, tone: "emerald" as Tone },
+    { value: avg ? toman(avg) : "—", label: "میانگین همراهی", icon: BarChart3, tone: "sky" as Tone },
   ];
 
-  const newestSupporter = supporters[0];
+  const visibleSupporters = showAllSupporters ? realRecent : realRecent.slice(0, 6);
+  const newest = realRecent[0];
 
   return (
     <SectionCard id="supporters" className="scroll-mt-24 p-4 sm:p-5 md:scroll-mt-28 md:p-8" dir="rtl">
       <div className="mb-7 max-w-3xl text-right">
         <span className="mb-3 inline-flex w-fit items-center gap-2 rounded-full bg-violet-50 px-4 py-2 text-xs font-black text-violet-700">
-          <Sparkles className="h-4 w-4" />
+          <Users className="h-4 w-4" />
           جامعه همراهان
         </span>
         <h2 className="text-2xl font-black text-slate-950 md:text-3xl">همراهان این پروژه</h2>
         <p className="mt-2 text-sm leading-7 text-slate-500">
-          این بخش باید حس اعتماد اجتماعی بدهد؛ یعنی کاربر ببیند آدم‌های واقعی همراه شده‌اند، مبلغ‌ها شفاف است و پروژه زنده جلو می‌رود.
+          آدم‌های واقعی که این ایده را همراهی کرده‌اند؛ مبلغ و زمان همراهی شفاف نمایش داده می‌شود.
+          {youSupport ? <span className="font-black text-emerald-600"> شما هم همراه این پروژه شدید ✓</span> : null}
         </p>
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_330px]">
-        <div className="space-y-4">
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {supporterStats.map(({ value, label, icon: Icon, tone }) => {
-              const t = toneClasses[tone];
-              return (
-                <div
-                  key={label}
-                  className="supporter-stat-card group rounded-3xl border border-violet-100 bg-white p-4 text-right transition duration-300 hover:-translate-y-1 hover:border-violet-200 hover:shadow-[0_18px_40px_rgba(76,29,149,0.08)]"
-                >
-                  <div className="mb-4 flex items-center justify-between gap-3">
-                    <span className={cn("grid h-11 w-11 place-items-center rounded-2xl border", t.soft, t.text, t.border)}>
-                      <Icon className="h-5 w-5 transition duration-300 group-hover:scale-110" />
-                    </span>
-                    <span className="rounded-full bg-slate-50 px-3 py-1 text-[11px] font-bold text-slate-500">زنده</span>
+      {realRecent.length === 0 ? (
+        <div className="rounded-3xl border border-dashed border-violet-200 bg-violet-50/40 px-4 py-12 text-center">
+          <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-white text-violet-500 shadow-sm"><Users className="h-7 w-7" /></span>
+          <p className="mt-4 text-base font-black text-slate-800">هنوز کسی همراه این پروژه نشده</p>
+          <p className="mt-2 text-sm font-bold text-slate-500">اولین همراه باش! با حمایت از این ایده، نامت همین‌جا ثبت می‌شود.</p>
+        </div>
+      ) : (
+        <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_330px]">
+          <div className="space-y-4">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {supporterStats.map(({ value, label, icon: Icon, tone }) => {
+                const t = toneClasses[tone];
+                return (
+                  <div
+                    key={label}
+                    className="supporter-stat-card group rounded-3xl border border-violet-100 bg-white p-4 text-right transition duration-300 hover:-translate-y-1 hover:border-violet-200 hover:shadow-[0_18px_40px_rgba(76,29,149,0.08)]"
+                  >
+                    <div className="mb-4 flex items-center justify-between gap-3">
+                      <span className={cn("grid h-11 w-11 place-items-center rounded-2xl border", t.soft, t.text, t.border)}>
+                        <Icon className="h-5 w-5 transition duration-300 group-hover:scale-110" />
+                      </span>
+                      <span className="rounded-full bg-emerald-50 px-3 py-1 text-[11px] font-bold text-emerald-600">زنده</span>
+                    </div>
+                    <p className="text-lg font-black text-slate-950">{value}</p>
+                    <p className="mt-1 text-xs font-bold text-slate-500">{label}</p>
                   </div>
-                  <p className="text-lg font-black text-slate-950">{value}</p>
-                  <p className="mt-1 text-xs font-bold text-slate-500">{label}</p>
-                </div>
-              );
-            })}
-          </div>
-
-          <div className="overflow-hidden rounded-3xl border border-violet-100 bg-white">
-            <div className="flex flex-col gap-3 border-b border-violet-100 bg-violet-50/40 px-4 py-3 text-right sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <p className="text-sm font-black text-slate-950">
-                  {showAllSupporters ? "همه همراهان" : "آخرین همراهی‌ها"}
-                </p>
-                <p className="mt-1 text-xs text-slate-500">
-                  {showAllSupporters
-                    ? "لیست کامل داخل همین کارت اسکرول می‌خورد."
-                    : "چند همراه اول نمایش داده شده‌اند؛ انتهای لیست با محو شدن مشخص می‌کند ادامه دارد."}
-                </p>
-              </div>
-              <span className="inline-flex w-fit items-center gap-1 rounded-full bg-white px-3 py-1.5 text-xs font-bold text-violet-700">
-                <TrendingUp className="h-3.5 w-3.5" />
-                {supporters.length} همراه نمونه
-              </span>
+                );
+              })}
             </div>
 
-            <div className="relative">
-              <div
-                className={cn(
-                  "supporters-scroll divide-y divide-violet-50 scroll-smooth transition-[max-height] duration-500 ease-out",
-                  showAllSupporters
-                    ? "max-h-[560px] overflow-y-auto overscroll-contain"
-                    : "max-h-[360px] overflow-hidden",
-                )}
-              >
-                {supporters.map((supporter, index) => (
-                  <div
-                    key={supporter.name}
-                    className="supporter-row group grid gap-3 bg-white px-3 py-4 text-right transition duration-300 hover:bg-violet-50/45 sm:px-4 lg:grid-cols-[minmax(0,1.35fr)_0.85fr_0.75fr_auto] lg:items-center"
-                    style={{ animationDelay: `${index * 35}ms` }}
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="relative">
-                        <Avatar label={supporter.avatar} className="transition duration-300 group-hover:scale-105" />
-                        {index === 0 ? (
-                          <span className="absolute -left-1 -top-1 grid h-5 w-5 place-items-center rounded-full bg-amber-400 text-[10px] text-white ring-2 ring-white">
-                            <Star className="h-3 w-3 fill-current" />
-                          </span>
-                        ) : null}
-                      </div>
-                      <div>
-                        <div className="flex flex-wrap items-center gap-2">
-                          <p className="font-black text-slate-950">{supporter.name}</p>
+            <div className="overflow-hidden rounded-3xl border border-violet-100 bg-white">
+              <div className="flex flex-col gap-3 border-b border-violet-100 bg-violet-50/40 px-4 py-3 text-right sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <p className="text-sm font-black text-slate-950">{showAllSupporters ? "همه همراهان" : "آخرین همراهی‌ها"}</p>
+                  <p className="mt-1 text-xs text-slate-500">همراهانِ واقعیِ ثبت‌شده برای این پروژه.</p>
+                </div>
+                <span className="inline-flex w-fit items-center gap-1 rounded-full bg-white px-3 py-1.5 text-xs font-bold text-violet-700">
+                  <TrendingUp className="h-3.5 w-3.5" />
+                  {fa(count)} همراه
+                </span>
+              </div>
+
+              <div className="relative">
+                <div className={cn("supporters-scroll divide-y divide-violet-50 scroll-smooth transition-[max-height] duration-500 ease-out", showAllSupporters ? "max-h-[560px] overflow-y-auto overscroll-contain" : "max-h-[420px] overflow-hidden")}>
+                  {visibleSupporters.map((supporter, index) => (
+                    <div
+                      key={`${supporter.name}-${index}`}
+                      className="supporter-row group grid gap-3 bg-white px-3 py-4 text-right transition duration-300 hover:bg-violet-50/45 sm:px-4 lg:grid-cols-[minmax(0,1.4fr)_0.9fr_0.8fr] lg:items-center"
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className="relative">
+                          <Avatar label={supporter.initial} className="transition duration-300 group-hover:scale-105" />
                           {index === 0 ? (
-                            <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-black text-amber-700">جدیدترین</span>
+                            <span className="absolute -left-1 -top-1 grid h-5 w-5 place-items-center rounded-full bg-amber-400 text-[10px] text-white ring-2 ring-white">
+                              <Star className="h-3 w-3 fill-current" />
+                            </span>
                           ) : null}
                         </div>
-                        <p className="mt-1 text-xs text-slate-500">{supporter.role}</p>
+                        <div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p className="font-black text-slate-950">{supporter.name}</p>
+                            {index === 0 ? <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-black text-amber-700">جدیدترین</span> : null}
+                          </div>
+                          <p className="mt-1 text-xs text-slate-500">همراه این پروژه</p>
+                        </div>
+                      </div>
+
+                      <div className="rounded-2xl bg-violet-50/70 px-3 py-2 text-right">
+                        <p className="text-[11px] font-bold text-slate-500">مبلغ همراهی</p>
+                        <p className="mt-1 text-sm font-black text-violet-700">{amountText(supporter.amount)}</p>
+                      </div>
+
+                      <div className="flex items-center gap-2 text-sm font-bold text-slate-500">
+                        <Clock3 className="h-4 w-4 text-violet-500" />
+                        {supporter.timeAgo}
                       </div>
                     </div>
+                  ))}
+                </div>
 
-                    <div className="rounded-2xl bg-violet-50/70 px-3 py-2 text-right">
-                      <p className="text-[11px] font-bold text-slate-500">مبلغ همراهی</p>
-                      <p className="mt-1 text-sm font-black text-violet-700">{supporter.amount}</p>
-                    </div>
-
-                    <div className="flex items-center gap-2 text-sm font-bold text-slate-500">
-                      <Clock3 className="h-4 w-4 text-violet-500" />
-                      {supporter.time}
-                    </div>
-
-                    <span
-                      className={cn(
-                        "inline-flex w-fit items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold",
-                        supporter.visibility === "عمومی"
-                          ? "bg-emerald-50 text-emerald-700"
-                          : "bg-slate-100 text-slate-600",
-                      )}
-                    >
-                      {supporter.visibility === "عمومی" ? <Globe2 className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-                      {supporter.visibility}
-                    </span>
-                  </div>
-                ))}
+                {!showAllSupporters && realRecent.length > 6 ? (
+                  <div className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-white via-white/92 to-transparent" />
+                ) : null}
               </div>
 
-              {!showAllSupporters ? (
-                <div className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-white via-white/92 to-transparent" />
+              {realRecent.length > 6 ? (
+                <div className="border-t border-violet-100 bg-white px-4 py-3 text-center">
+                  <button
+                    type="button"
+                    onClick={() => setShowAllSupporters((value) => !value)}
+                    className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-2xl bg-violet-50 px-4 py-2 text-sm font-black text-violet-700 transition hover:-translate-y-0.5 hover:bg-violet-100"
+                  >
+                    {showAllSupporters ? "بستن لیست" : "مشاهده همه همراهان"}
+                    <ChevronDown className={cn("h-4 w-4 transition", showAllSupporters && "rotate-180")} />
+                  </button>
+                </div>
               ) : null}
             </div>
-
-            <div className="border-t border-violet-100 bg-white px-4 py-3 text-center">
-              <button
-                type="button"
-                onClick={() => setShowAllSupporters((value) => !value)}
-                className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-2xl bg-violet-50 px-4 py-2 text-sm font-black text-violet-700 transition hover:-translate-y-0.5 hover:bg-violet-100"
-              >
-                {showAllSupporters ? "بستن لیست کامل همراهان" : "مشاهده همه همراهان"}
-                <ChevronDown className={cn("h-4 w-4 transition", showAllSupporters && "rotate-180")} />
-              </button>
-            </div>
           </div>
+
+          {newest ? (
+            <aside className="self-start overflow-hidden rounded-3xl border border-violet-100 bg-white p-4 text-right shadow-[0_16px_38px_rgba(76,29,149,0.055)]">
+              <div className="rounded-3xl bg-violet-50/70 p-4">
+                <div className="mb-4 flex items-center justify-between gap-3">
+                  <span className="inline-flex items-center gap-2 rounded-full bg-white px-3 py-1.5 text-xs font-black text-violet-700">
+                    <Star className="h-3.5 w-3.5" />
+                    آخرین همراه
+                  </span>
+                  <span className="text-xs font-bold text-slate-500">{newest.timeAgo}</span>
+                </div>
+
+                <div className="flex items-center gap-3">
+                  <Avatar label={newest.initial} className="h-12 w-12 text-base" />
+                  <div>
+                    <p className="text-base font-black text-slate-950">{newest.name}</p>
+                    <p className="mt-1 text-xs text-slate-500">همراه این پروژه</p>
+                  </div>
+                </div>
+
+                <div className="mt-4 rounded-2xl bg-white p-4">
+                  <p className="text-xs font-bold text-slate-500">مبلغ همراهی ثبت‌شده</p>
+                  <p className="mt-2 text-xl font-black text-violet-700">{amountText(newest.amount)}</p>
+                </div>
+              </div>
+
+              <div className="mt-4 rounded-3xl border border-violet-100 bg-white p-4">
+                <p className="text-sm font-black text-slate-950">نشانه اعتماد اجتماعی</p>
+                <p className="mt-2 text-xs leading-6 text-slate-500">
+                  نمایش همراهانِ واقعی، مبلغ‌ها و زمان همراهی نشان می‌دهد پروژه زنده و قابل اعتماد است.
+                </p>
+
+                <div className="mt-4 flex items-center justify-between gap-3">
+                  <div className="flex -space-x-3 space-x-reverse">
+                    {realRecent.slice(0, 5).map((supporter, i) => (
+                      <Avatar key={`${supporter.name}-${i}`} label={supporter.initial} className="h-9 w-9 text-xs ring-2" />
+                    ))}
+                  </div>
+                  {count > realRecent.slice(0, 5).length ? (
+                    <span className="rounded-full bg-violet-50 px-3 py-1.5 text-xs font-black text-violet-700">+{fa(count - Math.min(5, realRecent.length))} نفر</span>
+                  ) : null}
+                </div>
+              </div>
+            </aside>
+          ) : null}
         </div>
-
-        <aside className="self-start overflow-hidden rounded-3xl border border-violet-100 bg-white p-4 text-right shadow-[0_16px_38px_rgba(76,29,149,0.055)]">
-          <div className="rounded-3xl bg-violet-50/70 p-4">
-            <div className="mb-4 flex items-center justify-between gap-3">
-              <span className="inline-flex items-center gap-2 rounded-full bg-white px-3 py-1.5 text-xs font-black text-violet-700">
-                <Sparkles className="h-3.5 w-3.5" />
-                آخرین همراه
-              </span>
-              <span className="text-xs font-bold text-slate-500">{newestSupporter.time}</span>
-            </div>
-
-            <div className="flex items-center gap-3">
-              <Avatar label={newestSupporter.avatar} className="h-12 w-12 text-base" />
-              <div>
-                <p className="text-base font-black text-slate-950">{newestSupporter.name}</p>
-                <p className="mt-1 text-xs text-slate-500">{newestSupporter.role}</p>
-              </div>
-            </div>
-
-            <div className="mt-4 rounded-2xl bg-white p-4">
-              <p className="text-xs font-bold text-slate-500">مبلغ همراهی ثبت‌شده</p>
-              <p className="mt-2 text-xl font-black text-violet-700">{newestSupporter.amount}</p>
-            </div>
-          </div>
-
-          <div className="mt-4 rounded-3xl border border-violet-100 bg-white p-4">
-            <p className="text-sm font-black text-slate-950">نشانه اعتماد اجتماعی</p>
-            <p className="mt-2 text-xs leading-6 text-slate-500">
-              نمایش همراهان، مبلغ‌ها و زمان همراهی کمک می‌کند کاربر حس کند پروژه واقعی، فعال و قابل اعتماد است.
-            </p>
-
-            <div className="mt-4 flex items-center justify-between gap-3">
-              <div className="flex -space-x-3 space-x-reverse">
-                {supporters.slice(0, 5).map((supporter) => (
-                  <Avatar key={supporter.name} label={supporter.avatar} className="h-9 w-9 text-xs ring-2" />
-                ))}
-              </div>
-              <span className="rounded-full bg-violet-50 px-3 py-1.5 text-xs font-black text-violet-700">+۳۴۷ نفر</span>
-            </div>
-          </div>
-        </aside>
-      </div>
+      )}
     </SectionCard>
   );
 }
 
-function RoadmapSection() {
-  const completedCount = roadmap.filter((item) => item.status === "done").length;
-  const activeIndex = Math.max(roadmap.findIndex((item) => item.status === "active"), completedCount);
-  const progressPercent = roadmap.length > 1 ? Math.round((activeIndex / (roadmap.length - 1)) * 100) : 100;
+type RoadmapStageItem = { id: string; title: string; description: string; status: "done" | "active" | "planned" };
 
-  const statusMeta: Record<RoadmapItem["status"], { label: string; classes: string; dot: string }> = {
-    done: {
-      label: "تکمیل شده",
-      classes: "bg-emerald-50 text-emerald-700 border-emerald-100",
-      dot: "bg-emerald-500",
-    },
-    active: {
-      label: "در حال انجام",
-      classes: "bg-violet-50 text-violet-700 border-violet-100",
-      dot: "bg-violet-600",
-    },
-    next: {
-      label: "مرحله بعد",
-      classes: "bg-amber-50 text-amber-700 border-amber-100",
-      dot: "bg-amber-500",
-    },
-    locked: {
-      label: "در برنامه",
-      classes: "bg-slate-50 text-slate-500 border-slate-100",
-      dot: "bg-slate-300",
-    },
+function RoadmapSection({ slug, isOwner }: { slug?: string; isOwner?: boolean }) {
+  const [stages, setStages] = useState<RoadmapStageItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [status, setStatus] = useState<"done" | "active" | "planned">("active");
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!slug) return;
+    let active = true;
+    fetch(`/api/hamrahi/${encodeURIComponent(slug)}/content`, { credentials: "include" })
+      .then((r) => r.json())
+      .then((d) => { if (active) { setStages(d.roadmap ?? []); setLoading(false); } })
+      .catch(() => active && setLoading(false));
+    return () => { active = false; };
+  }, [slug]);
+
+  const statusMeta: Record<RoadmapStageItem["status"], { label: string; classes: string; dot: string }> = {
+    done: { label: "تکمیل شده", classes: "bg-emerald-50 text-emerald-700 border-emerald-100", dot: "bg-emerald-500" },
+    active: { label: "در حال انجام", classes: "bg-violet-50 text-violet-700 border-violet-100", dot: "bg-violet-600" },
+    planned: { label: "در برنامه", classes: "bg-slate-50 text-slate-500 border-slate-100", dot: "bg-slate-300" },
+  };
+
+  const completed = stages.filter((s) => s.status === "done").length;
+  const progressPercent = stages.length ? Math.round((completed / stages.length) * 100) : 0;
+
+  const add = async () => {
+    if (!slug || !title.trim() || busy) return;
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/hamrahi/${encodeURIComponent(slug)}/content`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ kind: "roadmap", title: title.trim(), description: description.trim(), status }),
+      });
+      if (res.status === 401) { window.location.href = "/auth"; return; }
+      const data = await res.json();
+      if (res.ok && data.item) { setStages((c) => [...c, data.item]); setTitle(""); setDescription(""); }
+    } finally { setBusy(false); }
+  };
+
+  const remove = async (id: string) => {
+    if (!slug) return;
+    setStages((c) => c.filter((s) => s.id !== id));
+    await fetch(`/api/hamrahi/${encodeURIComponent(slug)}/content`, { method: "DELETE", headers: { "Content-Type": "application/json" }, credentials: "include", body: JSON.stringify({ kind: "roadmap", id }) }).catch(() => {});
   };
 
   return (
     <SectionCard id="roadmap" className="scroll-mt-24 p-4 sm:p-5 md:scroll-mt-28 md:p-8" dir="rtl">
-      <div className="mb-7 flex flex-col justify-between gap-5 lg:flex-row lg:items-end">
+      <div className="mb-6 flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
         <div className="max-w-3xl text-right">
-          <span className="mb-3 inline-flex w-fit items-center gap-2 rounded-full bg-violet-50 px-4 py-2 text-xs font-black text-violet-700">
-            <Rocket className="h-4 w-4" />
-            قالب مسیر ساخت
-          </span>
-          <h2 className="text-2xl font-black text-slate-950 md:text-3xl">مسیر ساخت و برنامه آینده</h2>
-          <p className="mt-2 text-sm leading-7 text-slate-500">
-            این قالب برای هر نوع محصول طراحی شده؛ فیزیکی، دیجیتال، خدمت یا محصول غیرفیزیکی. تعداد مراحل می‌تواند کم یا زیاد باشد و لیست به‌صورت افقی اسکرول می‌شود.
-          </p>
+          <span className="mb-3 inline-flex w-fit items-center gap-2 rounded-full bg-violet-50 px-4 py-2 text-xs font-black text-violet-700"><Rocket className="h-4 w-4" /> مسیر ساخت</span>
+          <h2 className="text-2xl font-black text-slate-950 md:text-3xl">نقشهٔ راه این همراهی</h2>
+          <p className="mt-2 text-sm leading-7 text-slate-500">مراحل واقعیِ ساختِ این ایده که سازنده تعریف کرده است.</p>
         </div>
-
-        <div className="w-full rounded-3xl border border-violet-100 bg-violet-50/45 p-4 lg:w-[360px]">
-          <div className="mb-3 flex items-center justify-between gap-3">
-            <span className="text-xs font-black text-slate-500">پیشرفت مسیر</span>
-            <span className="text-lg font-black text-violet-700">{progressPercent}٪</span>
-          </div>
-          <div className="h-2.5 overflow-hidden rounded-full bg-white" dir="rtl">
-            <div
-              className="roadmap-progress h-full rounded-full bg-violet-700"
-              style={{ width: `${progressPercent}%` }}
-            />
-          </div>
-          <div className="mt-3 flex items-center justify-between gap-3 text-xs font-bold text-slate-500">
-            <span>{completedCount} مرحله تکمیل شده</span>
-            <span>{roadmap.length} مرحله کل مسیر</span>
-          </div>
-        </div>
+        {stages.length > 0 ? (
+          <span className="inline-flex w-fit items-center gap-2 rounded-full bg-white px-4 py-2 text-xs font-bold text-violet-700 ring-1 ring-violet-100"><TrendingUp className="h-4 w-4" /> {new Intl.NumberFormat("fa-IR").format(progressPercent)}٪ تکمیل</span>
+        ) : null}
       </div>
 
-      <div className="roadmap-shell relative overflow-hidden rounded-[2rem] border border-violet-100 bg-violet-50/35 p-4">
-        <div className="pointer-events-none absolute inset-y-0 right-0 z-20 w-12 bg-gradient-to-l from-violet-50/95 to-transparent" />
-        <div className="pointer-events-none absolute inset-y-0 left-0 z-20 w-12 bg-gradient-to-r from-violet-50/95 to-transparent" />
-
-        <div className="roadmap-track overflow-x-auto overflow-y-visible pb-3 pt-1" dir="rtl">
-          <div className="relative flex min-w-max items-stretch gap-4 px-2">
-            <span className="absolute right-10 left-10 top-[42px] h-1 rounded-full bg-white" />
-            <span
-              className="roadmap-flow-line absolute right-10 top-[42px] h-1 rounded-full bg-violet-300"
-              style={{ width: `calc(${progressPercent}% - 2.5rem)` }}
-            />
-
-            {roadmap.map((item, index) => {
-              const Icon = item.icon;
-              const meta = statusMeta[item.status];
-              const done = item.status === "done";
-              const active = item.status === "active";
-              const locked = item.status === "locked";
-
-              return (
-                <article
-                  key={`${item.title}-${index}`}
-                  className={cn(
-                    "roadmap-stage-card group relative z-10 flex w-[220px] shrink-0 flex-col rounded-[1.25rem] border bg-white p-3 text-right transition-[border-color,box-shadow,background-color] duration-300 sm:w-[238px] sm:rounded-[1.35rem] sm:p-3.5",
-                    active
-                      ? "border-violet-300 bg-violet-50/35 shadow-[0_10px_24px_rgba(109,40,217,0.09)]"
-                      : "border-violet-100 hover:border-violet-200 hover:bg-violet-50/25 hover:shadow-[0_8px_20px_rgba(76,29,149,0.055)]",
-                    locked && "opacity-90",
-                  )}
-                  style={{ animationDelay: `${index * 70}ms` }}
-                >
-                  <div className="mb-3 flex items-start justify-between gap-3">
-                    <div
-                      className={cn(
-                        "roadmap-stage-icon grid h-11 w-11 shrink-0 place-items-center rounded-2xl transition-[background-color,color,box-shadow] duration-300",
-                        done
-                          ? "bg-emerald-100 text-emerald-700"
-                          : active
-                            ? "bg-violet-700 text-white shadow-[0_14px_26px_rgba(109,40,217,0.24)]"
-                            : locked
-                              ? "bg-slate-100 text-slate-400"
-                              : "bg-amber-100 text-amber-700",
-                      )}
-                    >
-                      <Icon className="h-5 w-5" />
-                    </div>
-
-                    <div className="text-left" dir="ltr">
-                      <span className="text-xs font-black text-slate-400">#{String(index + 1).padStart(2, "0")}</span>
-                    </div>
-                  </div>
-
-                  <span className={cn("mb-3 inline-flex w-fit items-center gap-2 rounded-full border px-3 py-1 text-[11px] font-black", meta.classes)}>
-                    <span className={cn("h-2 w-2 rounded-full", meta.dot)} />
-                    {meta.label}
-                  </span>
-
-                  <h3 className="text-sm font-black text-slate-950">{item.title}</h3>
-                  <p className="mt-2 min-h-[42px] text-xs leading-6 text-slate-500">{item.description}</p>
-
-                  <div className="mt-3 rounded-2xl bg-violet-50/70 p-3">
-                    <p className="text-[11px] font-black text-slate-500">خروجی این مرحله</p>
-                    <p className="mt-1 text-xs font-black leading-6 text-slate-800">{item.deliverable}</p>
-                  </div>
-
-                  <div className="mt-auto pt-3">
-                    <div className="flex items-center justify-between gap-3 border-t border-violet-50 pt-3">
-                      <span className="text-xs font-bold text-slate-500">{item.date}</span>
-                      {locked ? (
-                        <Lock className="h-4 w-4 text-slate-300" />
-                      ) : active ? (
-                        <span className="inline-flex items-center gap-1 text-xs font-black text-violet-700">
-                          <span className="h-2 w-2 animate-pulse rounded-full bg-violet-600" />
-                          فعال
-                        </span>
-                      ) : (
-                        <CheckCircle2 className={cn("h-4 w-4", done ? "text-emerald-500" : "text-amber-500")} />
-                      )}
-                    </div>
-                  </div>
-                </article>
-              );
-            })}
+      {isOwner ? (
+        <div className="mb-6 rounded-2xl border border-violet-200 bg-violet-50/50 p-4">
+          <p className="mb-3 flex items-center gap-2 text-sm font-black text-violet-700"><Rocket className="h-4 w-4" /> افزودن مرحله (فقط سازنده)</p>
+          <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
+            <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="عنوان مرحله — مثلاً: نمونهٔ اولیه" className="h-11 w-full rounded-2xl border border-violet-100 bg-white px-3 text-sm font-black text-slate-700 outline-none focus:border-violet-300 focus:ring-4 focus:ring-violet-100" />
+            <select value={status} onChange={(e) => setStatus(e.target.value as "done" | "active" | "planned")} className="h-11 rounded-2xl border border-violet-100 bg-white px-3 text-sm font-black text-slate-700 outline-none focus:border-violet-300">
+              <option value="done">تکمیل شده</option>
+              <option value="active">در حال انجام</option>
+              <option value="planned">در برنامه</option>
+            </select>
+          </div>
+          <textarea value={description} onChange={(e) => setDescription(e.target.value)} placeholder="توضیح کوتاه (اختیاری)" className="mt-2 min-h-16 w-full resize-none rounded-2xl border border-violet-100 bg-white px-3 py-2 text-sm font-semibold leading-7 text-slate-700 outline-none focus:border-violet-300 focus:ring-4 focus:ring-violet-100" />
+          <div className="mt-2 flex justify-end">
+            <button type="button" onClick={add} disabled={busy || !title.trim()} className="inline-flex h-10 items-center gap-2 rounded-2xl bg-violet-700 px-5 text-xs font-black text-white transition hover:bg-violet-800 disabled:opacity-60">{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Rocket className="h-4 w-4" />} افزودن</button>
           </div>
         </div>
-      </div>
+      ) : null}
 
+      {loading ? (
+        <p className="py-8 text-center text-sm font-bold text-slate-400">در حال بارگذاری مسیر ساخت…</p>
+      ) : stages.length === 0 ? (
+        <div className="rounded-3xl border border-dashed border-violet-200 bg-violet-50/40 px-4 py-12 text-center">
+          <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-white text-violet-500 shadow-sm"><Rocket className="h-7 w-7" /></span>
+          <p className="mt-4 text-base font-black text-slate-800">هنوز مسیر ساختی تعریف نشده</p>
+          <p className="mt-2 text-sm font-bold text-slate-500">{isOwner ? "اولین مرحلهٔ نقشهٔ راه را اضافه کن." : "سازنده هنوز نقشهٔ راهی منتشر نکرده است."}</p>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {stages.map((s) => {
+            const meta = statusMeta[s.status];
+            return (
+              <article key={s.id} className="group relative flex items-start gap-3 rounded-2xl border border-violet-100 bg-white p-4 text-right">
+                <span className={cn("mt-1 grid h-9 w-9 shrink-0 place-items-center rounded-2xl border", meta.classes)}><span className={cn("h-2.5 w-2.5 rounded-full", meta.dot)} /></span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="text-base font-black text-slate-950">{s.title}</h3>
+                    <span className={cn("rounded-full border px-2.5 py-0.5 text-[10px] font-black", meta.classes)}>{meta.label}</span>
+                  </div>
+                  {s.description ? <p className="mt-1 text-sm leading-7 text-slate-600">{s.description}</p> : null}
+                </div>
+                {isOwner ? (
+                  <button type="button" onClick={() => remove(s.id)} aria-label="حذف" className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-slate-300 transition hover:bg-rose-50 hover:text-rose-500"><Trash2 className="h-4 w-4" /></button>
+                ) : null}
+              </article>
+            );
+          })}
+        </div>
+      )}
     </SectionCard>
   );
 }
 
-function UpdatesSection() {
-  const [showAllUpdates, setShowAllUpdates] = useState(false);
-  const [openUpdate, setOpenUpdate] = useState<string | null>(updates[0]?.title ?? null);
+type LiveUpdate = { id: string; title: string; body: string; timeAgo: string; createdAt: string };
 
-  const featuredUpdate = updates[0];
-  const feedUpdates = showAllUpdates ? updates.slice(1) : updates.slice(1, 3);
+function UpdatesSection({ slug, isOwner }: { slug?: string; isOwner?: boolean }) {
+  const [items, setItems] = useState<LiveUpdate[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [title, setTitle] = useState("");
+  const [body, setBody] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [showAll, setShowAll] = useState(false);
 
-  const statusMeta: Record<UpdateItem["status"], { label: string; classes: string; dot: string }> = {
-    done: {
-      label: "انجام شد",
-      classes: "bg-emerald-50 text-emerald-700 border-emerald-100",
-      dot: "bg-emerald-500",
-    },
-    inProgress: {
-      label: "در حال انجام",
-      classes: "bg-violet-50 text-violet-700 border-violet-100",
-      dot: "bg-violet-600",
-    },
-    important: {
-      label: "مهم",
-      classes: "bg-amber-50 text-amber-700 border-amber-100",
-      dot: "bg-amber-500",
-    },
+  useEffect(() => {
+    if (!slug) return;
+    let active = true;
+    fetch(`/api/hamrahi/${encodeURIComponent(slug)}/updates`, { credentials: "include" })
+      .then((r) => r.json())
+      .then((d) => { if (active) { setItems(d.updates ?? []); setLoading(false); } })
+      .catch(() => active && setLoading(false));
+    return () => { active = false; };
+  }, [slug]);
+
+  const submit = async () => {
+    if (!slug || !title.trim() || !body.trim() || busy) return;
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/hamrahi/${encodeURIComponent(slug)}/updates`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ title: title.trim(), body: body.trim() }),
+      });
+      if (res.status === 401) { window.location.href = "/auth"; return; }
+      const data = await res.json();
+      if (res.ok && data.update) {
+        setItems((cur) => [data.update as LiveUpdate, ...cur]);
+        setTitle("");
+        setBody("");
+      }
+    } finally {
+      setBusy(false);
+    }
   };
+
+  const featured = items[0];
+  const feed = showAll ? items.slice(1) : items.slice(1, 4);
 
   return (
     <SectionCard id="updates" className="scroll-mt-24 p-4 sm:p-5 md:scroll-mt-28 md:p-8" dir="rtl">
@@ -1990,157 +2058,82 @@ function UpdatesSection() {
         <div className="max-w-3xl text-right">
           <span className="mb-3 inline-flex w-fit items-center gap-2 rounded-full bg-violet-50 px-4 py-2 text-xs font-black text-violet-700">
             <Bell className="h-4 w-4" />
-            گزارش زنده سازنده
+            گزارش زندهٔ سازنده
           </span>
           <h2 className="text-2xl font-black text-slate-950 md:text-3xl">آخرین آپدیت‌ها</h2>
-          <p className="mt-2 text-sm leading-7 text-slate-500">
-            آپدیت‌ها باید مثل فید فعالیت پروژه باشند؛ کوتاه، قابل پیگیری و مناسب هر نوع محصول، از فیزیکی تا دیجیتال و خدمت.
-          </p>
+          <p className="mt-2 text-sm leading-7 text-slate-500">گزارش‌های واقعیِ سازنده از پیشرفت و تغییرات مسیر ساخت این همراهی.</p>
         </div>
-
         <span className="inline-flex w-fit items-center gap-2 rounded-full bg-white px-4 py-2 text-xs font-bold text-violet-700 ring-1 ring-violet-100">
           <TrendingUp className="h-4 w-4" />
-          {updates.length} گزارش ثبت شده
+          {new Intl.NumberFormat("fa-IR").format(items.length)} گزارش ثبت شده
         </span>
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-[390px_minmax(0,1fr)] 2xl:grid-cols-[410px_minmax(0,1fr)]">
-        <article className="update-feature-card relative overflow-hidden rounded-[1.5rem] border border-violet-200 bg-violet-700 p-4 text-right text-white sm:rounded-[1.75rem] sm:p-5">
-          <div className="pointer-events-none absolute -left-16 -top-20 h-48 w-48 rounded-full bg-white/10 blur-3xl" />
-          <div className="pointer-events-none absolute -bottom-24 right-8 h-56 w-56 rounded-full bg-fuchsia-400/20 blur-3xl" />
-
-          <div className="relative">
-            <div className="mb-5 flex items-start justify-between gap-4">
-              <span className="inline-flex items-center gap-2 rounded-full bg-white/14 px-3 py-1.5 text-xs font-black text-white">
-                <Sparkles className="h-4 w-4" />
-                آخرین آپدیت
-              </span>
-              <span className="text-xs font-bold text-white/70">{featuredUpdate.relativeTime}</span>
-            </div>
-
-            <span className="mb-4 inline-flex items-center gap-2 rounded-full bg-white px-3 py-1.5 text-xs font-black text-violet-700">
-              <featuredUpdate.icon className="h-4 w-4" />
-              {featuredUpdate.tag}
-            </span>
-
-            <h3 className="text-2xl font-black leading-10">{featuredUpdate.title}</h3>
-            <p className="mt-3 text-sm leading-8 text-white/78">{featuredUpdate.description}</p>
-
-            <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-1">
-              <div className="rounded-2xl bg-white/12 p-4">
-                <p className="text-xs font-bold text-white/60">مرحله مرتبط</p>
-                <p className="mt-1 text-sm font-black">{featuredUpdate.relatedStage}</p>
-              </div>
-              <div className="rounded-2xl bg-white/12 p-4">
-                <p className="text-xs font-bold text-white/60">تاریخ گزارش</p>
-                <p className="mt-1 text-sm font-black">{featuredUpdate.date}</p>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setOpenUpdate(openUpdate === featuredUpdate.title ? null : featuredUpdate.title)}
-              className="mt-5 inline-flex cursor-pointer items-center gap-2 rounded-2xl bg-white px-4 py-2.5 text-sm font-black text-violet-700 transition hover:-translate-y-0.5 hover:bg-violet-50"
-            >
-              {openUpdate === featuredUpdate.title ? "بستن جزئیات" : "مشاهده جزئیات"}
-              <ChevronDown className={cn("h-4 w-4 transition", openUpdate === featuredUpdate.title && "rotate-180")} />
-            </button>
-
-            {openUpdate === featuredUpdate.title ? (
-              <div className="update-detail mt-4 rounded-2xl bg-white p-4 text-slate-700">
-                <p className="text-xs leading-7">{featuredUpdate.details}</p>
-              </div>
-            ) : null}
-          </div>
-        </article>
-
-        <div className="overflow-hidden rounded-[1.75rem] border border-violet-100 bg-white">
-          <div className="flex flex-col gap-3 border-b border-violet-100 bg-violet-50/45 px-4 py-3 text-right sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <p className="text-sm font-black text-slate-950">فید آپدیت‌ها</p>
-              <p className="mt-1 text-xs text-slate-500">گزارش‌های کوتاه از تصمیم‌ها، پیشرفت‌ها و تغییرات مسیر ساخت.</p>
-            </div>
-            <span className="inline-flex w-fit items-center gap-1 rounded-full bg-white px-3 py-1.5 text-xs font-bold text-violet-700">
-              <Bell className="h-3.5 w-3.5" />
-              فعالیت پروژه
-            </span>
-          </div>
-
-          <div className="relative">
-            <div className={cn("updates-feed divide-y divide-violet-50 transition-[max-height] duration-500", showAllUpdates ? "max-h-[480px] overflow-y-auto sm:max-h-[560px]" : "max-h-[320px] overflow-hidden sm:max-h-[355px]")}>
-              {feedUpdates.map((item, index) => {
-                const Icon = item.icon;
-                const t = toneClasses[item.tone];
-                const meta = statusMeta[item.status];
-                const isOpen = openUpdate === item.title;
-
-                return (
-                  <article
-                    key={item.title}
-                    className="update-feed-row group relative grid gap-3 bg-white px-4 py-4 text-right transition duration-300 hover:bg-violet-50/35 md:grid-cols-[auto_minmax(0,1fr)]"
-                    style={{ animationDelay: `${index * 65}ms` }}
-                  >
-                    <div className="relative hidden md:block">
-                      <span className={cn("update-dot mt-2 grid h-11 w-11 place-items-center rounded-2xl border", t.soft, t.text, t.border)}>
-                        <Icon className="h-5 w-5 transition duration-300 group-hover:-rotate-6 group-hover:scale-105" />
-                      </span>
-                    </div>
-
-                    <div>
-                      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className={cn("inline-flex items-center gap-2 rounded-full border px-3 py-1 text-[11px] font-black", meta.classes)}>
-                            <span className={cn("h-2 w-2 rounded-full", meta.dot, index === 0 && !showAllUpdates && "animate-pulse")} />
-                            {meta.label}
-                          </span>
-                          <span className={cn("rounded-full px-3 py-1 text-[11px] font-black", t.soft, t.text)}>{item.tag}</span>
-                        </div>
-                        <span className="text-xs font-bold text-slate-400">{item.relativeTime}</span>
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={() => setOpenUpdate(isOpen ? null : item.title)}
-                        className="group/title flex w-full cursor-pointer items-start justify-between gap-3 rounded-2xl p-0 text-right"
-                      >
-                        <div>
-                          <h3 className="text-base font-black text-slate-950 transition group-hover/title:text-violet-700">{item.title}</h3>
-                          <p className="mt-2 text-sm leading-7 text-slate-600">{item.description}</p>
-                        </div>
-                        <ChevronDown className={cn("mt-1 h-5 w-5 shrink-0 text-violet-500 transition", isOpen && "rotate-180")} />
-                      </button>
-
-                      <div className="mt-3 flex flex-wrap gap-2 text-xs">
-                        <span className="rounded-full bg-slate-50 px-3 py-1.5 font-bold text-slate-500">مرحله: {item.relatedStage}</span>
-                        <span className="rounded-full bg-slate-50 px-3 py-1.5 font-bold text-slate-500">{item.date}</span>
-                      </div>
-
-                      {isOpen ? (
-                        <div className="update-detail mt-3 rounded-2xl bg-violet-50/70 p-4">
-                          <p className="text-xs leading-7 text-slate-600">{item.details}</p>
-                        </div>
-                      ) : null}
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
-
-            {!showAllUpdates ? <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-white via-white/90 to-transparent" /> : null}
-          </div>
-
-          <div className="border-t border-violet-100 bg-white px-4 py-3 text-center">
-            <button
-              type="button"
-              onClick={() => setShowAllUpdates((value) => !value)}
-              className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-2xl bg-violet-50 px-4 py-2 text-sm font-black text-violet-700 transition hover:-translate-y-0.5 hover:bg-violet-100"
-            >
-              {showAllUpdates ? "نمایش کمتر آپدیت‌ها" : "مشاهده همه آپدیت‌ها"}
-              <ChevronDown className={cn("h-4 w-4 transition", showAllUpdates && "rotate-180")} />
+      {isOwner ? (
+        <div className="mb-6 rounded-2xl border border-violet-200 bg-violet-50/50 p-4">
+          <p className="mb-3 flex items-center gap-2 text-sm font-black text-violet-700"><Megaphone className="h-4 w-4" /> ثبت آپدیت جدید (فقط سازنده)</p>
+          <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="عنوان آپدیت — مثلاً: نمونهٔ اولیه آماده شد" className="mb-2 h-11 w-full rounded-2xl border border-violet-100 bg-white px-3 text-sm font-black text-slate-700 outline-none focus:border-violet-300 focus:ring-4 focus:ring-violet-100" />
+          <textarea value={body} onChange={(e) => setBody(e.target.value)} placeholder="توضیح کوتاه پیشرفت یا تغییر…" className="min-h-20 w-full resize-none rounded-2xl border border-violet-100 bg-white px-3 py-2 text-sm font-semibold leading-7 text-slate-700 outline-none focus:border-violet-300 focus:ring-4 focus:ring-violet-100" />
+          <div className="mt-2 flex justify-end">
+            <button type="button" onClick={submit} disabled={busy || !title.trim() || !body.trim()} className="inline-flex h-10 items-center gap-2 rounded-2xl bg-violet-700 px-5 text-xs font-black text-white transition hover:bg-violet-800 disabled:opacity-60">
+              {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Bell className="h-4 w-4" />} انتشار آپدیت
             </button>
           </div>
         </div>
-      </div>
+      ) : null}
+
+      {loading ? (
+        <p className="py-8 text-center text-sm font-bold text-slate-400">در حال بارگذاری آپدیت‌ها…</p>
+      ) : items.length === 0 ? (
+        <div className="rounded-3xl border border-dashed border-violet-200 bg-violet-50/40 px-4 py-12 text-center">
+          <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-white text-violet-500 shadow-sm"><Bell className="h-7 w-7" /></span>
+          <p className="mt-4 text-base font-black text-slate-800">هنوز آپدیتی ثبت نشده</p>
+          <p className="mt-2 text-sm font-bold text-slate-500">{isOwner ? "اولین گزارش پیشرفت را برای همراهان بنویس." : "سازنده هنوز گزارشی منتشر نکرده است."}</p>
+        </div>
+      ) : (
+        <div className="grid gap-4 xl:grid-cols-[390px_minmax(0,1fr)]">
+          <article className="update-feature-card relative overflow-hidden rounded-[1.75rem] border border-violet-200 bg-violet-700 p-5 text-right text-white">
+            <div className="pointer-events-none absolute -left-16 -top-20 h-48 w-48 rounded-full bg-white/10 blur-3xl" />
+            <div className="relative">
+              <div className="mb-5 flex items-center justify-between gap-4">
+                <span className="inline-flex items-center gap-2 rounded-full bg-white/14 px-3 py-1.5 text-xs font-black text-white"><Bell className="h-4 w-4" /> آخرین آپدیت</span>
+                <span className="text-xs font-bold text-white/70">{featured.timeAgo}</span>
+              </div>
+              <h3 className="text-2xl font-black leading-10">{featured.title}</h3>
+              <p className="mt-3 whitespace-pre-line text-sm leading-8 text-white/80">{featured.body}</p>
+            </div>
+          </article>
+
+          <div className="overflow-hidden rounded-[1.75rem] border border-violet-100 bg-white">
+            <div className="border-b border-violet-100 bg-violet-50/45 px-4 py-3 text-right">
+              <p className="text-sm font-black text-slate-950">فید آپدیت‌ها</p>
+            </div>
+            {feed.length === 0 ? (
+              <p className="px-4 py-8 text-center text-xs font-bold text-slate-400">آپدیت دیگری ثبت نشده است.</p>
+            ) : (
+              <div className="divide-y divide-violet-50">
+                {feed.map((u) => (
+                  <article key={u.id} className="bg-white px-4 py-4 text-right">
+                    <div className="mb-1 flex items-center justify-between gap-2">
+                      <h3 className="text-base font-black text-slate-950">{u.title}</h3>
+                      <span className="text-xs font-bold text-slate-400">{u.timeAgo}</span>
+                    </div>
+                    <p className="whitespace-pre-line text-sm leading-7 text-slate-600">{u.body}</p>
+                  </article>
+                ))}
+              </div>
+            )}
+            {items.length > 4 ? (
+              <div className="border-t border-violet-100 bg-white px-4 py-3 text-center">
+                <button type="button" onClick={() => setShowAll((v) => !v)} className="inline-flex items-center gap-2 rounded-2xl bg-violet-50 px-4 py-2 text-sm font-black text-violet-700 transition hover:bg-violet-100">
+                  {showAll ? "نمایش کمتر" : "مشاهده همه آپدیت‌ها"}
+                  <ChevronDown className={cn("h-4 w-4 transition", showAll && "rotate-180")} />
+                </button>
+              </div>
+            ) : null}
+          </div>
+        </div>
+      )}
     </SectionCard>
   );
 }
@@ -2545,98 +2538,125 @@ function DiscussionsSection() {
   );
 }
 
-function QuestionsSection() {
-  const [openQuestionId, setOpenQuestionId] = useState<string>(questions[0]?.id ?? "");
+type FaqEntry = { id: string; q: string; a: string };
+
+function QuestionsSection({ slug, isOwner }: { slug?: string; isOwner?: boolean }) {
+  const [items, setItems] = useState<FaqEntry[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [openId, setOpenId] = useState<string>("");
+  const [q, setQ] = useState("");
+  const [a, setA] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!slug) return;
+    let active = true;
+    fetch(`/api/hamrahi/${encodeURIComponent(slug)}/content`, { credentials: "include" })
+      .then((r) => r.json())
+      .then((d) => { if (active) { setItems(d.faq ?? []); setLoading(false); } })
+      .catch(() => active && setLoading(false));
+    return () => { active = false; };
+  }, [slug]);
+
+  const add = async () => {
+    if (!slug || !q.trim() || !a.trim() || busy) return;
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/hamrahi/${encodeURIComponent(slug)}/content`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ kind: "faq", q: q.trim(), a: a.trim() }),
+      });
+      if (res.status === 401) { window.location.href = "/auth"; return; }
+      const data = await res.json();
+      if (res.ok && data.item) { setItems((c) => [...c, data.item]); setQ(""); setA(""); }
+    } finally { setBusy(false); }
+  };
+
+  const remove = async (id: string) => {
+    if (!slug) return;
+    setItems((c) => c.filter((x) => x.id !== id));
+    await fetch(`/api/hamrahi/${encodeURIComponent(slug)}/content`, { method: "DELETE", headers: { "Content-Type": "application/json" }, credentials: "include", body: JSON.stringify({ kind: "faq", id }) }).catch(() => {});
+  };
 
   return (
     <SectionCard id="faq" className="scroll-mt-24 p-4 sm:p-5 md:scroll-mt-28 md:p-8" dir="rtl">
       <div className="mb-6 text-right">
-        <span className="mb-3 inline-flex w-fit items-center gap-2 rounded-full bg-violet-50 px-4 py-2 text-xs font-black text-violet-700">
-          <Info className="h-4 w-4" />
-          پرسش‌های مهم
-        </span>
+        <span className="mb-3 inline-flex w-fit items-center gap-2 rounded-full bg-violet-50 px-4 py-2 text-xs font-black text-violet-700"><Info className="h-4 w-4" /> پرسش‌های متداول</span>
         <h2 className="text-2xl font-black text-slate-950 md:text-3xl">قبل از همراهی بدان</h2>
-        <p className="mt-2 max-w-3xl text-sm leading-7 text-slate-500">
-          فقط سؤال‌های ضروری را نگه داشتیم؛ کوتاه، قابل اسکن و نزدیک تصمیم نهایی.
-        </p>
+        <p className="mt-2 max-w-3xl text-sm leading-7 text-slate-500">پاسخ سازنده به پرسش‌های مهم دربارهٔ این همراهی.</p>
       </div>
 
       <div className="mb-4 rounded-3xl border border-emerald-100 bg-emerald-50/60 p-4 text-right">
         <div className="flex items-start gap-3">
-          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-white text-emerald-700">
-            <ShieldCheck className="h-5 w-5" />
-          </span>
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-white text-emerald-700"><ShieldCheck className="h-5 w-5" /></span>
           <div>
             <p className="text-sm font-black text-slate-950">مهم‌ترین نکته</p>
-            <p className="mt-1 text-sm leading-7 text-slate-600">
-              اگر پروژه به حداقل هدف نرسد، مبلغ همراهی طبق قوانین رواج بازگردانده می‌شود.
-            </p>
+            <p className="mt-1 text-sm leading-7 text-slate-600">اگر پروژه به حداقل هدف نرسد، مبلغ همراهی طبق قوانین رواج بازگردانده می‌شود.</p>
           </div>
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-3xl border border-violet-100 bg-white">
-        <div className="divide-y divide-violet-50">
-          {questions.map((item, index) => {
-            const open = item.id === openQuestionId;
-            const Icon = item.icon;
-            const t = toneClasses[item.tone];
-
-            return (
-              <article
-                key={item.id}
-                className="faq-card bg-white text-right transition duration-300 hover:bg-violet-50/25"
-                style={{ animationDelay: `${index * 45}ms` }}
-              >
-                <button
-                  type="button"
-                  onClick={() => setOpenQuestionId(open ? "" : item.id)}
-                  className="flex w-full cursor-pointer items-start justify-between gap-4 px-4 py-4 text-right"
-                >
-                  <div className="flex min-w-0 items-start gap-3">
-                    <span className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-2xl border", t.soft, t.text, t.border)}>
-                      <Icon className="h-5 w-5" />
-                    </span>
-                    <div>
-                      <div className="mb-1 flex flex-wrap items-center gap-2">
-                        <span className={cn("rounded-full px-2.5 py-1 text-[10px] font-black", t.soft, t.text)}>{item.category}</span>
-                        {item.important ? (
-                          <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-black text-emerald-700">مهم</span>
-                        ) : null}
-                      </div>
-                      <h3 className="text-sm font-black leading-7 text-slate-950">{item.question}</h3>
-                      {!open ? <p className="mt-1 text-xs leading-6 text-slate-500">{item.summary}</p> : null}
-                    </div>
-                  </div>
-
-                  <ChevronDown className={cn("mt-3 h-5 w-5 shrink-0 text-slate-400 transition duration-300", open && "rotate-180 text-violet-700")} />
-                </button>
-
-                {open ? (
-                  <div className="faq-answer mx-3 mb-3 rounded-2xl bg-violet-50/60 p-3 sm:mx-4 sm:mb-4 sm:p-4">
-                    <p className="text-sm leading-8 text-slate-600">{item.answer}</p>
-                  </div>
-                ) : null}
-              </article>
-            );
-          })}
+      {isOwner ? (
+        <div className="mb-5 rounded-2xl border border-violet-200 bg-violet-50/50 p-4">
+          <p className="mb-3 flex items-center gap-2 text-sm font-black text-violet-700"><Info className="h-4 w-4" /> افزودن پرسش و پاسخ (فقط سازنده)</p>
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="پرسش — مثلاً: تحویل محصول چه زمانی است؟" className="mb-2 h-11 w-full rounded-2xl border border-violet-100 bg-white px-3 text-sm font-black text-slate-700 outline-none focus:border-violet-300 focus:ring-4 focus:ring-violet-100" />
+          <textarea value={a} onChange={(e) => setA(e.target.value)} placeholder="پاسخ…" className="min-h-16 w-full resize-none rounded-2xl border border-violet-100 bg-white px-3 py-2 text-sm font-semibold leading-7 text-slate-700 outline-none focus:border-violet-300 focus:ring-4 focus:ring-violet-100" />
+          <div className="mt-2 flex justify-end">
+            <button type="button" onClick={add} disabled={busy || !q.trim() || !a.trim()} className="inline-flex h-10 items-center gap-2 rounded-2xl bg-violet-700 px-5 text-xs font-black text-white transition hover:bg-violet-800 disabled:opacity-60">{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Info className="h-4 w-4" />} افزودن</button>
+          </div>
         </div>
-      </div>
+      ) : null}
+
+      {loading ? (
+        <p className="py-8 text-center text-sm font-bold text-slate-400">در حال بارگذاری…</p>
+      ) : items.length === 0 ? (
+        <div className="rounded-3xl border border-dashed border-violet-200 bg-violet-50/40 px-4 py-10 text-center">
+          <p className="text-base font-black text-slate-800">هنوز پرسشی ثبت نشده</p>
+          <p className="mt-2 text-sm font-bold text-slate-500">{isOwner ? "اولین پرسش و پاسخ را اضافه کن." : "می‌توانی پرسشت را در تب گفت‌وگوها بپرسی."}</p>
+        </div>
+      ) : (
+        <div className="overflow-hidden rounded-3xl border border-violet-100 bg-white">
+          <div className="divide-y divide-violet-50">
+            {items.map((item) => {
+              const open = item.id === openId;
+              return (
+                <article key={item.id} className="faq-card relative bg-white text-right transition duration-300 hover:bg-violet-50/25">
+                  <button type="button" onClick={() => setOpenId(open ? "" : item.id)} className="flex w-full cursor-pointer items-start justify-between gap-4 px-4 py-4 text-right">
+                    <h3 className="text-sm font-black leading-7 text-slate-950">{item.q}</h3>
+                    <ChevronDown className={cn("mt-1 h-5 w-5 shrink-0 text-slate-400 transition duration-300", open && "rotate-180 text-violet-700")} />
+                  </button>
+                  {open ? (
+                    <div className="faq-answer mx-3 mb-3 rounded-2xl bg-violet-50/60 p-3 sm:mx-4 sm:mb-4 sm:p-4">
+                      <p className="whitespace-pre-line text-sm leading-8 text-slate-600">{item.a}</p>
+                      {isOwner ? (
+                        <button type="button" onClick={() => remove(item.id)} className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-[11px] font-black text-rose-500 ring-1 ring-rose-100 transition hover:bg-rose-50"><Trash2 className="h-3.5 w-3.5" /> حذف</button>
+                      ) : null}
+                    </div>
+                  ) : null}
+                </article>
+              );
+            })}
+          </div>
+        </div>
+      )}
     </SectionCard>
   );
 }
 
 function FinalCta() {
+  const scrollTo = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
   return (
     <section className="overflow-hidden rounded-[1.5rem] border border-violet-100 bg-violet-50/55 p-4 sm:p-6 md:rounded-[2rem] md:p-8" dir="rtl">
       <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
         <div className="max-w-3xl text-center md:text-right">
-          <h2 className="text-2xl font-black text-slate-950 md:text-3xl">اگر این ابزار برایت مفید است، همراهش شو</h2>
+          <h2 className="text-2xl font-black text-slate-950 md:text-3xl">اگر این ابزار برایت مفید است, همراهش شو</h2>
           <p className="mt-3 text-sm leading-7 text-slate-500">با همراهی تو، ساخت محصول سریع‌تر جلو می‌رود و نسخه بهتر زودتر به دست فروشگاه‌های اینستاگرامی می‌رسد.</p>
         </div>
         <div className="mx-auto flex w-full flex-col gap-3 md:mx-0 md:w-[300px] lg:w-[330px]">
-          <AnimatedButton icon={Heart} className="w-full">همراهی با این ایده</AnimatedButton>
-          <AnimatedButton icon={Gift} variant="ghost" className="w-full">مشاهده هدیه‌ها</AnimatedButton>
+          <AnimatedButton icon={Heart} className="w-full" onClick={() => scrollTo("hamrahi-top")}>حمایت از این ایده</AnimatedButton>
+          <AnimatedButton icon={Gift} variant="ghost" className="w-full" onClick={() => scrollTo("gifts")}>مشاهده هدیه‌ها</AnimatedButton>
         </div>
       </div>
     </section>
@@ -3142,7 +3162,30 @@ function RavajInteractionStyles() {
 
       .ravaj-btn-orange .ravaj-btn-icon { color: currentColor; background: #fff3e3; }
       .ravaj-btn-orange:hover .ravaj-btn-icon { transform: rotate(5deg) scale(1.06); background: #ffedd5; }
-      .ravaj-btn.is-active { animation: buttonGlow 2.4s ease-in-out infinite; }
+      /* حالت فعال: تفاوت محسوس ولی در همان تم بنفش، نه زیاد */
+      .ravaj-btn-solid.is-active {
+        filter: none;
+        background: linear-gradient(135deg, #5b21b6 0%, #7c3aed 55%, #9333ea 100%);
+        border-color: rgba(255,255,255,0.35);
+        box-shadow: inset 0 1px 0 rgba(255,255,255,0.30), 0 0 0 3px rgba(124,58,237,0.14), 0 14px 32px rgba(109,40,217,0.30);
+      }
+      .ravaj-btn-solid.is-active .ravaj-btn-icon { background: rgba(255,255,255,0.32); box-shadow: 0 0 0 2px rgba(255,255,255,0.18); }
+      .ravaj-btn-solid.is-active svg { fill: currentColor; }
+      .ravaj-btn-ghost.is-active,
+      .ravaj-btn-soft.is-active {
+        border-color: #c4b5fd;
+        background: #ede9fe;
+        color: #6d28d9;
+        box-shadow: 0 10px 22px rgba(109,40,217,0.12);
+      }
+      .ravaj-btn-ghost.is-active .ravaj-btn-icon,
+      .ravaj-btn-soft.is-active .ravaj-btn-icon { background: #ffffff; color: #6d28d9; }
+      .ravaj-btn-orange.is-active {
+        border-color: #fdba74;
+        background: #fff7ed;
+        color: #c2410c;
+        box-shadow: 0 10px 22px rgba(249,115,22,0.12);
+      }
       .ravaj-btn:active { transform: translateY(0) scale(0.988); }
 
 
@@ -3296,14 +3339,235 @@ function RavajInteractionStyles() {
   );
 }
 
-export function ActiveTabPanel({ activeTab }: { activeTab: string }) {
+type CampaignDiscussionItem = {
+  id: string;
+  user: string;
+  role: string;
+  question: string;
+  tags: string[];
+  likes: number;
+  likedByMe: boolean;
+  isMine: boolean;
+  time: string;
+};
+
+const CAMPAIGN_DISCUSSION_TAGS = ["سوال", "تجربه مشابه", "پیشنهاد", "نگرانی"];
+
+function CampaignDiscussions({ slug }: { slug: string }) {
+  const [items, setItems] = useState<CampaignDiscussionItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [text, setText] = useState("");
+  const [tag, setTag] = useState(CAMPAIGN_DISCUSSION_TAGS[0]);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editText, setEditText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [highlightId, setHighlightId] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    fetch(`/api/hamrahi/${encodeURIComponent(slug)}/discussions`, { credentials: "include" })
+      .then((r) => r.json())
+      .then((d) => {
+        if (!active) return;
+        setItems(d.discussions ?? []);
+        setLoading(false);
+      })
+      .catch(() => active && setLoading(false));
+    return () => {
+      active = false;
+    };
+  }, [slug]);
+
+  // باز/هایلایت‌کردن یک گفت‌وگوی مشخص وقتی از داشبورد/اعلان آمده‌ایم (?discussion=ID)
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("discussion");
+    if (id) setHighlightId(id);
+  }, [slug]);
+  useEffect(() => {
+    if (!highlightId || loading) return;
+    const t = window.setTimeout(() => {
+      const el = document.getElementById(`discussion-${highlightId}`) ?? document.getElementById("discussions");
+      el?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 300);
+    return () => window.clearTimeout(t);
+  }, [highlightId, loading, items.length]);
+
+  const submit = async () => {
+    const q = text.trim();
+    if (!q || busy) return;
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/hamrahi/${encodeURIComponent(slug)}/discussions`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ question: q, tag }),
+      });
+      if (res.status === 401) {
+        window.location.href = "/auth";
+        return;
+      }
+      const data = await res.json();
+      if (res.ok && data.discussion) {
+        setItems((cur) => [data.discussion as CampaignDiscussionItem, ...cur]);
+        setText("");
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const toggleLike = async (d: CampaignDiscussionItem) => {
+    const willLike = !d.likedByMe;
+    setItems((cur) => cur.map((x) => (x.id === d.id ? { ...x, likedByMe: willLike, likes: Math.max(0, x.likes + (willLike ? 1 : -1)) } : x)));
+    const res = await fetch(`/api/hamrahi/${encodeURIComponent(slug)}/discussions/${encodeURIComponent(d.id)}/like`, { method: "POST", credentials: "include" }).catch(() => null);
+    if (res && res.status === 401) {
+      window.location.href = "/auth";
+      return;
+    }
+    if (res && res.ok) {
+      const data = await res.json();
+      setItems((cur) => cur.map((x) => (x.id === d.id ? { ...x, likes: data.likes, likedByMe: data.liked } : x)));
+    }
+  };
+
+  const saveEdit = async (d: CampaignDiscussionItem) => {
+    const q = editText.trim();
+    setEditingId(null);
+    if (!q || q === d.question) return;
+    setItems((cur) => cur.map((x) => (x.id === d.id ? { ...x, question: q } : x)));
+    await fetch(`/api/hamrahi/${encodeURIComponent(slug)}/discussions/${encodeURIComponent(d.id)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify({ question: q }),
+    }).catch(() => {});
+  };
+
+  const remove = async (d: CampaignDiscussionItem) => {
+    if (typeof window !== "undefined" && !window.confirm("این گفت‌وگو حذف شود؟")) return;
+    setItems((cur) => cur.filter((x) => x.id !== d.id));
+    await fetch(`/api/hamrahi/${encodeURIComponent(slug)}/discussions/${encodeURIComponent(d.id)}`, { method: "DELETE", credentials: "include" }).catch(() => {});
+  };
+
+  return (
+    <div className="space-y-4 scroll-mt-28" dir="rtl">
+      <div className="rounded-2xl border border-violet-100 bg-white p-4">
+        <div className="mb-3 flex items-center gap-2 text-sm font-black text-slate-900">
+          <MessageCircle className="h-5 w-5 text-violet-600" />
+          گفت‌وگو درباره این همراهی
+        </div>
+        <textarea
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          placeholder="سوال، تجربه یا پیشنهادت درباره این همراهی را بنویس…"
+          className="min-h-20 w-full resize-none rounded-2xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-sm font-semibold leading-7 text-slate-700 outline-none focus:border-violet-300 focus:bg-white focus:ring-4 focus:ring-violet-100"
+        />
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap gap-1.5">
+            {CAMPAIGN_DISCUSSION_TAGS.map((t) => (
+              <button
+                key={t}
+                type="button"
+                onClick={() => setTag(t)}
+                className={cn("rounded-full px-3 py-1.5 text-[11px] font-black transition", tag === t ? "bg-violet-600 text-white" : "bg-slate-100 text-slate-500 hover:bg-violet-50 hover:text-violet-700")}
+              >
+                {t}
+              </button>
+            ))}
+          </div>
+          <button type="button" onClick={submit} disabled={busy || !text.trim()} className="inline-flex h-10 items-center gap-2 rounded-2xl bg-violet-700 px-5 text-xs font-black text-white transition hover:bg-violet-800 disabled:opacity-60">
+            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <MessageCircle className="h-4 w-4" />} ثبت گفت‌وگو
+          </button>
+        </div>
+      </div>
+
+      {loading ? (
+        <p className="text-center text-sm font-bold text-slate-400">در حال بارگذاری گفت‌وگوها…</p>
+      ) : items.length === 0 ? (
+        <p className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-sm font-bold text-slate-400">هنوز گفت‌وگویی ثبت نشده. اولین نفر باش!</p>
+      ) : (
+        <div className="space-y-3">
+          {items.map((d) => (
+            <article
+              key={d.id}
+              id={`discussion-${d.id}`}
+              className={cn(
+                "scroll-mt-28 rounded-2xl border bg-white p-3 transition-all duration-500 sm:p-4",
+                highlightId === d.id ? "border-violet-300 bg-violet-50/60 ring-2 ring-violet-300" : "border-slate-200",
+              )}
+            >
+              <div className="flex items-start gap-3">
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-violet-50 text-xs font-black text-violet-700 ring-1 ring-violet-100">{d.user.slice(0, 1)}</span>
+                <div className="min-w-0 flex-1 text-right">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <p className="font-black text-slate-900">{d.isMine ? "شما" : d.user}</p>
+                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-black text-slate-500">{d.role}</span>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {d.tags.map((t) => (
+                        <span key={t} className="rounded-full bg-violet-50 px-2 py-0.5 text-[10px] font-black text-violet-600">{t}</span>
+                      ))}
+                    </div>
+                  </div>
+
+                  {editingId === d.id ? (
+                    <div className="mt-2">
+                      <textarea value={editText} onChange={(e) => setEditText(e.target.value)} className="min-h-16 w-full resize-none rounded-2xl border border-violet-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 outline-none focus:ring-4 focus:ring-violet-100" />
+                      <div className="mt-2 flex gap-2">
+                        <button type="button" onClick={() => saveEdit(d)} className="rounded-xl bg-violet-700 px-4 py-2 text-xs font-black text-white">ذخیره</button>
+                        <button type="button" onClick={() => setEditingId(null)} className="rounded-xl bg-slate-100 px-4 py-2 text-xs font-black text-slate-600">انصراف</button>
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="mt-2 text-sm font-semibold leading-7 text-slate-600">{d.question}</p>
+                  )}
+
+                  <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-slate-100 pt-2.5">
+                    <button type="button" onClick={() => toggleLike(d)} className={cn("inline-flex items-center gap-1 text-xs font-black transition", d.likedByMe ? "text-violet-700" : "text-slate-400 hover:text-violet-700")}>
+                      <Heart className={cn("h-4 w-4", d.likedByMe && "fill-current")} /> مفید بود ({d.likes})
+                    </button>
+                    {d.isMine && editingId !== d.id && (
+                      <>
+                        <button type="button" onClick={() => { setEditingId(d.id); setEditText(d.question); }} className="inline-flex items-center gap-1 text-xs font-black text-slate-400 transition hover:text-violet-700">
+                          <Pencil className="h-3.5 w-3.5" /> ویرایش
+                        </button>
+                        <button type="button" onClick={() => remove(d)} className="inline-flex items-center gap-1 text-xs font-black text-slate-400 transition hover:text-rose-600">
+                          <Trash2 className="h-3.5 w-3.5" /> حذف
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function ActiveTabPanel({ activeTab, slug, supporters, youSupport, isOwner, campaign }: { activeTab: string; slug?: string; supporters?: CampaignSupportersData | null; youSupport?: boolean; isOwner?: boolean; campaign?: { title: string; subtitle: string; description: string } }) {
+  // معرفیِ واقعی از داده‌ی کمپین ساخته می‌شود؛ در نبودِ آن، قالب پیش‌فرض
+  const intro: ProductIntroTemplate | undefined = campaign && campaign.description?.trim()
+    ? {
+        ...defaultProductIntroTemplate,
+        eyebrow: "معرفی این همراهی",
+        title: campaign.title,
+        subtitle: campaign.subtitle || defaultProductIntroTemplate.subtitle,
+        bodyTitle: `${campaign.title} چیست و چرا ساخته می‌شود؟`,
+        paragraphs: campaign.description.split(/\n+/).map((p) => p.trim()).filter(Boolean),
+      }
+    : undefined;
   return (
     <div id="tab-panel" className="tab-panel" dir="rtl">
-      {activeTab === "intro" ? <ProductIntro /> : null}
-      {activeTab === "supporters" ? <SupportersSection /> : null}
-      {activeTab === "roadmap" ? <RoadmapSection /> : null}
-      {activeTab === "updates" ? <UpdatesSection /> : null}
-      {activeTab === "discussions" ? <DiscussionsSection /> : null}
+      {activeTab === "intro" ? <ProductIntro intro={intro} /> : null}
+      {activeTab === "supporters" ? <SupportersSection liveSupporters={supporters} youSupport={youSupport} /> : null}
+      {activeTab === "roadmap" ? <RoadmapSection slug={slug} isOwner={isOwner} /> : null}
+      {activeTab === "updates" ? <UpdatesSection slug={slug} isOwner={isOwner} /> : null}
+      {activeTab === "discussions" ? (slug ? <CampaignDiscussions slug={slug} /> : <DiscussionsSection />) : null}
     </div>
   );
 }
@@ -3311,22 +3575,68 @@ export function ActiveTabPanel({ activeTab }: { activeTab: string }) {
 function PersistentDecisionSections({
   selectedPackage,
   onSelectPackage,
+  campaignSlug,
+  campaignTitle,
 }: {
   selectedPackage: string;
   onSelectPackage: (id: string) => void;
+  campaignSlug?: string;
+  campaignTitle?: string;
 }) {
   return (
     <div className="space-y-6" dir="rtl">
-      <SupportPackages selectedPackage={selectedPackage} onSelect={onSelectPackage} />
+      <SupportPackages selectedPackage={selectedPackage} onSelect={onSelectPackage} campaignSlug={campaignSlug} campaignTitle={campaignTitle} />
     </div>
   );
 }
 
 function HamrahiDetailFunctionalPageContent({ mediaItems = defaultHamrahiMediaItems }: { mediaItems?: HamrahiMediaItem[] }) {
   const params = useParams<{ slug: string }>();
-  const item = getHamrahiBySlug(params?.slug);
+  const [item, setItem] = useState<HamrahiSummary | null | undefined>(undefined);
+  const [interactionSeed, setInteractionSeed] = useState<{ state?: { save: boolean; support: boolean; follow: boolean; vote: boolean }; loggedIn?: boolean } | undefined>(undefined);
+  const [rank, setRank] = useState<{ rank: number; total: number } | null>(null);
+  const [supporters, setSupporters] = useState<CampaignSupportersData | null>(null);
+  const [isOwner, setIsOwner] = useState(false);
+  const [youSupport, setYouSupport] = useState(false);
   const [activeTab, setActiveTab] = useState<string>("intro");
   const [selectedPackage, setSelectedPackage] = useState("silver");
+
+  useEffect(() => {
+    let active = true;
+    const slug = params?.slug;
+    if (!slug) {
+      setItem(null);
+      return;
+    }
+    fetch(`/api/hamrahi/${encodeURIComponent(slug)}`, { credentials: "include" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!active) return;
+        setItem((d?.item ?? null) as HamrahiSummary | null);
+        setInteractionSeed(d?.interaction);
+        setRank(d?.rank ?? null);
+        setSupporters(d?.supporters ?? null);
+        setYouSupport(Boolean(d?.interaction?.state?.support));
+        setIsOwner(Boolean(d?.isOwner));
+      })
+      .catch(() => active && setItem(null));
+    return () => {
+      active = false;
+    };
+  }, [params?.slug]);
+
+  // اگر از داشبورد/اعلان با ?discussion=ID آمده‌ایم، تب گفت‌وگوها را باز کن
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("discussion")) setActiveTab("discussions");
+  }, []);
+
+  if (item === undefined) {
+    return (
+      <main dir="rtl" className="grid min-h-screen place-items-center bg-[#fbf9ff] text-slate-900">
+        <p className="text-sm font-black text-slate-400">در حال بارگذاری دعوت همراهی…</p>
+      </main>
+    );
+  }
 
   if (!item) {
     return (
@@ -3376,18 +3686,18 @@ function HamrahiDetailFunctionalPageContent({ mediaItems = defaultHamrahiMediaIt
       <RavajInteractionStyles />
       <div className="mx-auto w-full max-w-[1600px] space-y-4 sm:space-y-5 lg:space-y-6">
         {/* Hero intentionally has no outer white card so the banner blends with the page background. */}
-        <section className="relative overflow-visible" dir="rtl">
+        <section id="hamrahi-top" className="relative overflow-visible scroll-mt-24" dir="rtl">
           <div className="grid gap-4 lg:grid-cols-[minmax(320px,420px)_minmax(0,1fr)] xl:grid-cols-[minmax(360px,470px)_minmax(0,1fr)] 2xl:grid-cols-[minmax(390px,490px)_minmax(0,1fr)]">
-            <HeroSummary onShare={handleShare} />
+            <HeroSummary item={item} onShare={handleShare} initialInteraction={interactionSeed} onSupportChange={setYouSupport} />
             <MediaGallery items={mediaItems} />
           </div>
         </section>
 
-        <ProgressStrip />
+        <ProgressStrip item={item} rank={rank} supporters={supporters} youSupport={youSupport} />
         <Tabs activeTab={activeTab} onTabClick={handleTabClick} />
-        <ActiveTabPanel activeTab={activeTab} />
-        <PersistentDecisionSections selectedPackage={selectedPackage} onSelectPackage={setSelectedPackage} />
-        <QuestionsSection />
+        <ActiveTabPanel activeTab={activeTab} slug={item.slug} supporters={supporters} youSupport={youSupport} isOwner={isOwner} campaign={{ title: item.title, subtitle: item.subtitle, description: item.description }} />
+        <PersistentDecisionSections selectedPackage={selectedPackage} onSelectPackage={setSelectedPackage} campaignSlug={item.slug} campaignTitle={item.title} />
+        <QuestionsSection slug={item.slug} isOwner={isOwner} />
         <FinalCta />
       </div>
     </main>

@@ -17,20 +17,43 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { type ChangeEvent, type ReactNode, useEffect, useMemo, useState } from "react";
+import { type ChangeEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type SyntheticEvent, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import ProductSubmitForm from "@/components/creator/ProductSubmitForm";
+import NeedSubmitForm from "@/components/needs/NeedSubmitForm";
+import IdeaSubmitForm from "@/components/creator/IdeaSubmitForm";
+import CampaignSubmitForm from "@/components/creator/CampaignSubmitForm";
+import { useCurrentUser } from "@/lib/hooks/useCurrentUser";
+import { emojiFor } from "@/lib/emoji-icon";
+import { avatarById, readyAvatars, type ReadyAvatar } from "@/lib/avatars";
+import { UserAvatar } from "@/components/UserAvatar";
 import {
   ArrowLeft,
+  AtSign,
   Award,
   Bell,
   Bookmark,
   Box,
+  Compass,
+  Gauge,
+  Rocket,
+  ThumbsUp,
+  Upload,
+  UserPlus,
+  Video,
+  Zap,
+  CalendarRange,
   CalendarCheck,
   CheckCircle2,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   CircleDollarSign,
   ClipboardList,
+  Clock,
   Coins,
+  Loader2,
+  ReceiptText,
   Copy,
   CreditCard,
   Gift,
@@ -57,7 +80,6 @@ import {
   Settings,
   Share2,
   ShieldCheck,
-  Sparkles,
   Star,
   Target,
   Ticket,
@@ -65,9 +87,11 @@ import {
   User,
   Users,
   WalletCards,
+  Trash2,
   X,
   type LucideIcon,
 } from "lucide-react";
+import { SHORTCUT_VIEWS, DEFAULT_SHORTCUTS, MAX_SHORTCUTS, type ShortcutView } from "@/lib/dashboard/shortcuts";
 
 type Tone = "violet" | "emerald" | "sky" | "orange" | "rose" | "slate";
 
@@ -77,14 +101,94 @@ type DashboardView =
   | "needs"
   | "campaigns"
   | "supports"
+  | "campaign-tracking"
   | "messages"
   | "support"
   | "invite"
   | "saved"
+  | "following"
+  | "reminders"
   | "rewards"
   | "payments"
   | "badges"
-  | "account";
+  | "account"
+  | "product-submit"
+  | "need-submit"
+  | "idea-submit"
+  | "hamrahi-submit";
+
+const DASHBOARD_VIEWS: DashboardView[] = [
+  "for-me",
+  "products",
+  "needs",
+  "campaigns",
+  "supports",
+  "campaign-tracking",
+  "messages",
+  "support",
+  "invite",
+  "saved",
+  "following",
+  "reminders",
+  "rewards",
+  "payments",
+  "badges",
+  "account",
+  "product-submit",
+  "need-submit",
+  "idea-submit",
+  "hamrahi-submit",
+];
+
+function isDashboardView(value: string | null): value is DashboardView {
+  return !!value && (DASHBOARD_VIEWS as string[]).includes(value);
+}
+
+type NotificationBadgeSource = {
+  type?: string | null;
+  title?: string | null;
+  body?: string | null;
+  entityType?: string | null;
+  entitySlug?: string | null;
+};
+
+const NOTIFICATION_BADGE_KEYWORDS: Array<{ view: DashboardView; keys: string[] }> = [
+  { view: "support", keys: ["support", "ticket", "تیکت", "پشتیبانی", "پاسخ تیکت"] },
+  { view: "messages", keys: ["reply", "discussion", "comment", "conversation", "گفت‌وگو", "کامنت", "پاسخ دیدگاه"] },
+  { view: "invite", keys: ["referral", "invite", "دعوت", "معرفی"] },
+  { view: "payments", keys: ["payment", "wallet", "credit", "refund", "settlement", "invoice", "پرداخت", "کیف پول", "اعتبار", "تسویه"] },
+  { view: "badges", keys: ["badge", "reward", "achievement", "level", "نشان", "پاداش", "امتیاز"] },
+  { view: "reminders", keys: ["reminder", "calendar", "یادآور", "یادآوری"] },
+  { view: "campaign-tracking", keys: ["campaign", "hamrahi", "همراهی", "کمپین"] },
+  { view: "products", keys: ["product", "محصول"] },
+  { view: "needs", keys: ["need", "نیاز", "ایده"] },
+];
+
+function notificationViewKey(item: NotificationBadgeSource): DashboardView | undefined {
+  const haystack = [item.type, item.entityType, item.entitySlug, item.title, item.body]
+    .filter(Boolean)
+    .join(" ")
+    .trim()
+    .toLowerCase();
+  if (!haystack) return undefined;
+  for (const row of NOTIFICATION_BADGE_KEYWORDS) {
+    if (row.keys.some((key) => haystack.includes(key.toLowerCase()))) return row.view;
+  }
+  return undefined;
+}
+
+function notificationBadgeCounts(items: NotificationBadgeSource[] = []) {
+  const out: Record<string, number> = {};
+  for (const item of items) {
+    const view = notificationViewKey(item);
+    if (view) out[view] = (out[view] ?? 0) + 1;
+  }
+  return out;
+}
+
+function emitNotificationSync(detail: { notifications?: NotificationBadgeSource[]; unread?: number } = {}) {
+  window.dispatchEvent(new CustomEvent("ravaj:notifications-sync", { detail }));
+}
 
 type NavItem = {
   id: DashboardView;
@@ -217,20 +321,21 @@ const sidebarGroups: SidebarNavGroup[] = [
     id: "tracking",
     title: "پیگیری‌های من",
     icon: Inbox,
-    badge: "۲",
     items: [
       { id: "supports", title: "حمایت‌های من", icon: Heart },
-      { id: "messages", title: "گفت‌وگوهای من", icon: MessageCircle, badge: "۲" },
+      { id: "campaign-tracking", title: "همراهی‌های من", icon: Rocket },
+      { id: "messages", title: "گفت‌وگوهای من", icon: MessageCircle },
       { id: "saved", title: "ذخیره‌شده‌ها", icon: Bookmark },
+      { id: "following", title: "دنبال‌شده‌ها", icon: Bell },
+      { id: "reminders", title: "یادآوری‌های لانچ", icon: CalendarCheck },
     ],
   },
   {
     id: "finance",
     title: "مالی و پاداش",
     icon: WalletCards,
-    badge: "۱",
     items: [
-      { id: "rewards", title: "پاداش‌ها", icon: Gift, badge: "۱" },
+      { id: "rewards", title: "پاداش‌ها", icon: Gift },
       { id: "payments", title: "پرداخت‌ها", icon: CreditCard },
     ],
   },
@@ -241,12 +346,48 @@ function getSidebarGroupId(view: DashboardView): SidebarGroupId | null {
   return group?.id ?? null;
 }
 
-const quickActions = [
-  { title: "ثبت محصول", description: "محصول جدید ثبت کن", icon: Box, tone: "emerald" as Tone, href: "/me?view=product-submit" },
-  { title: "ثبت نیاز", description: "نیاز جدید ثبت کن", icon: ClipboardList, tone: "sky" as Tone, href: "/me?view=need-submit" },
-  { title: "ثبت ایده", description: "ایده جدید بساز", icon: Lightbulb, tone: "orange" as Tone, href: "/me?view=idea-submit" },
-  { title: "ساخت همراهی", description: "همراهی جدید بساز", icon: Heart, tone: "violet" as Tone, href: "/me?view=hamrahi-submit" },
+// ناوبری داخلیِ داشبورد از هر کامپوننتی، بدون prop-drilling: URL را عوض می‌کند و
+// همان listenerِ popstate که در صفحه ثبت شده، تبِ فعال را همگام می‌کند. (کلیکِ
+// <Link> به همان مسیرِ /me به‌تنهایی تبِ فعال را عوض نمی‌کرد چون فقط روی mount/popstate سینک می‌شود.)
+function goToDashboardView(view: DashboardView, extraQuery?: string) {
+  if (typeof window === "undefined") return;
+  const base = view === "for-me" ? "/me" : `/me?view=${view}`;
+  const url = extraQuery ? `${base}${view === "for-me" ? "?" : "&"}${extraQuery}` : base;
+  // به ScrollManager بگو این popstateِ مصنوعی forward است (back نیست) تا موقعیت را بازنگرداند.
+  (window as unknown as { __ravajSkipScrollPop?: boolean }).__ravajSkipScrollPop = true;
+  window.history.pushState(null, "", url);
+  window.dispatchEvent(new PopStateEvent("popstate"));
+  window.scrollTo(0, 0); // viewِ جدیدِ داشبورد → بالای صفحه
+}
+
+const quickActions: { title: string; description: string; icon: LucideIcon; tone: Tone; view: DashboardView }[] = [
+  { title: "ثبت محصول", description: "محصول جدید ثبت کن", icon: Box, tone: "emerald", view: "product-submit" },
+  { title: "ثبت نیاز", description: "نیاز جدید ثبت کن", icon: ClipboardList, tone: "sky", view: "need-submit" },
+  { title: "ثبت ایده", description: "ایده جدید بساز", icon: Lightbulb, tone: "orange", view: "idea-submit" },
+  { title: "ساخت همراهی", description: "همراهی جدید بساز", icon: Heart, tone: "violet", view: "hamrahi-submit" },
 ];
+
+// نمایشِ هر مقصدِ قابل‌انتخاب برای «دسترسی سریع» (برچسب/آیکون/رنگ). کلیدها = ShortcutView.
+const SHORTCUT_META: Record<ShortcutView, { label: string; description: string; icon: LucideIcon; tone: Tone }> = {
+  "product-submit": { label: "ثبت محصول", description: "محصول جدید ثبت کن", icon: Box, tone: "emerald" },
+  "need-submit": { label: "ثبت نیاز", description: "نیاز جدید ثبت کن", icon: ClipboardList, tone: "sky" },
+  "idea-submit": { label: "ثبت ایده", description: "ایده جدید بساز", icon: Lightbulb, tone: "orange" },
+  "hamrahi-submit": { label: "ساخت همراهی", description: "همراهی جدید بساز", icon: Heart, tone: "violet" },
+  products: { label: "محصولات من", description: "مدیریت محصول‌ها", icon: Box, tone: "violet" },
+  needs: { label: "نیازهای من", description: "نیازهای ثبت‌شده", icon: ClipboardList, tone: "sky" },
+  campaigns: { label: "ایده‌ها و همراهی‌ها", description: "کمپین‌های تو", icon: Lightbulb, tone: "orange" },
+  supports: { label: "حمایت‌های من", description: "حمایت‌ها و پاداش", icon: Heart, tone: "rose" },
+  messages: { label: "گفت‌وگوهای من", description: "پیام‌ها و پاسخ‌ها", icon: MessageCircle, tone: "violet" },
+  saved: { label: "ذخیره‌شده‌ها", description: "موارد ذخیره‌شده", icon: Bookmark, tone: "sky" },
+  following: { label: "دنبال‌شده‌ها", description: "موارد دنبال‌شده", icon: Bell, tone: "orange" },
+  reminders: { label: "یادآوری‌های لانچ", description: "یادآوری‌ها", icon: CalendarCheck, tone: "violet" },
+  rewards: { label: "پاداش‌ها", description: "پاداش‌های تو", icon: Gift, tone: "emerald" },
+  payments: { label: "پرداخت‌ها", description: "تراکنش‌ها", icon: CreditCard, tone: "emerald" },
+  badges: { label: "رشد و اعتبار", description: "نشان‌ها و اعتبار", icon: Award, tone: "orange" },
+  account: { label: "حساب من", description: "تنظیمات حساب", icon: User, tone: "sky" },
+  invite: { label: "دعوت دوستان", description: "کد دعوت و پاداش", icon: UserPlus, tone: "violet" },
+  support: { label: "پشتیبانی", description: "تیکت پشتیبانی", icon: LifeBuoy, tone: "rose" },
+};
 
 const taskItems: TaskItem[] = [
   {
@@ -366,7 +507,7 @@ function MascotImage() {
       <div className="relative grid h-full w-full place-items-center">
         <div className="absolute inset-6 rounded-full bg-violet-100/70 blur-sm" />
         <div className="relative grid h-36 w-36 place-items-center rounded-[2.2rem] bg-[linear-gradient(135deg,#7C3AED,#8B5CF6)] text-white shadow-[0_22px_60px_rgba(109,40,217,0.22)]">
-          <Sparkles className="h-16 w-16" />
+          <Rocket className="h-16 w-16" />
         </div>
       </div>
     );
@@ -390,12 +531,53 @@ export default function RavajDashboardTabletHeadersFixedPage() {
   const [activeView, setActiveView] = useState<DashboardView>("for-me");
   const [logoutModalOpen, setLogoutModalOpen] = useState(false);
 
+  // همگام‌سازی تب فعال با پارامتر ?view= در URL تا لینک‌های /me?view=... کار کنند
+  // (ورود مستقیم، دکمه‌های میان‌بر، بازگشت مرورگر و …).
+  useEffect(() => {
+    const syncFromUrl = () => {
+      const view = new URLSearchParams(window.location.search).get("view");
+      setActiveView(isDashboardView(view) ? view : "for-me");
+    };
+    syncFromUrl();
+    window.addEventListener("popstate", syncFromUrl);
+    return () => window.removeEventListener("popstate", syncFromUrl);
+  }, []);
+
+  // بَجِ اعلانِ منوهای سایدبار (مثلاً پاسخ‌های خوانده‌نشده روی «گفت‌وگوهای من»).
+  // با هر تغییرِ تب دوباره می‌خوانیم تا بعد از خواندنِ اعلان‌ها به‌روز شود.
+  const [navBadges, setNavBadges] = useState<Record<string, number>>({});
+  useEffect(() => {
+    let active = true;
+    const loadBadges = () => {
+      fetch("/api/me/nav-badges", { credentials: "include", cache: "no-store" })
+        .then((r) => r.json())
+        .then((d) => { if (active) setNavBadges(d.badges ?? {}); })
+        .catch(() => {});
+    };
+    const handleNotificationSync = (event: Event) => {
+      const detail = (event as CustomEvent<{ notifications?: NotificationBadgeSource[] }>).detail;
+      if (active && Array.isArray(detail?.notifications)) {
+        setNavBadges(notificationBadgeCounts(detail.notifications));
+      }
+      loadBadges();
+    };
+    loadBadges();
+    window.addEventListener("ravaj:notifications-changed", loadBadges);
+    window.addEventListener("ravaj:notifications-sync", handleNotificationSync as EventListener);
+    return () => {
+      active = false;
+      window.removeEventListener("ravaj:notifications-changed", loadBadges);
+      window.removeEventListener("ravaj:notifications-sync", handleNotificationSync as EventListener);
+    };
+  }, [activeView]);
+
+  // فقط اسکلتِ بارگذاری (پیش از رسیدنِ متریک واقعی) — هیچ عددِ فیکی نشان داده نمی‌شود.
   const todayStats = useMemo(
     () => [
-      { label: "پیام جدید", value: "۲", icon: MessageCircle, tone: "violet" as Tone },
-      { label: "پاداش آماده", value: "۱", icon: Gift, tone: "emerald" as Tone },
-      { label: "آپدیت جدید", value: "۳", icon: Bell, tone: "sky" as Tone },
-      { label: "نیازمند اقدام", value: "۱", icon: Target, tone: "orange" as Tone },
+      { label: "گفت‌وگوهای من", value: "…", icon: MessageCircle, tone: "violet" as Tone },
+      { label: "اعلان نخوانده", value: "…", icon: Bell, tone: "sky" as Tone },
+      { label: "پرداخت موفق", value: "…", icon: WalletCards, tone: "emerald" as Tone },
+      { label: "تعامل‌های من", value: "…", icon: Heart, tone: "orange" as Tone },
     ],
     [],
   );
@@ -403,14 +585,20 @@ export default function RavajDashboardTabletHeadersFixedPage() {
   const handleViewChange = (view: DashboardView) => {
     setActiveView(view);
     setMobileNavOpen(false);
+    // از همان مسیرِ کانونیِ goToDashboardView استفاده می‌کنیم: URL را هماهنگ می‌کند،
+    // فلگِ forward را ست می‌کند تا ScrollManager موقعیت را بازنگرداند، و صفحه را به
+    // بالا می‌برد. بدونِ این، رفتن از یک صفحهٔ داشبورد به صفحهٔ دیگر از وسطِ صفحه شروع
+    // می‌شد (چون فقط search عوض می‌شود و ScrollManager فعال نمی‌شود).
+    goToDashboardView(view);
   };
 
   return (
     <main dir="rtl" className="min-h-screen overflow-x-hidden bg-[#fbf9ff] text-slate-950 [&_button:not(:disabled)]:cursor-pointer [font-family:var(--font-vazirmatn),var(--font-iransans),Tahoma,sans-serif]">
-      <DashboardSidebar activeView={activeView} onViewChange={handleViewChange} onLogoutClick={() => setLogoutModalOpen(true)} />
+      <DashboardSidebar activeView={activeView} badges={navBadges} onViewChange={handleViewChange} onLogoutClick={() => setLogoutModalOpen(true)} />
       <MobileDrawer
         open={mobileNavOpen}
         activeView={activeView}
+        badges={navBadges}
         onViewChange={handleViewChange}
         onClose={() => setMobileNavOpen(false)}
         onLogoutClick={() => {
@@ -435,9 +623,12 @@ export default function RavajDashboardTabletHeadersFixedPage() {
       <LogoutConfirmModal
         open={logoutModalOpen}
         onClose={() => setLogoutModalOpen(false)}
-        onConfirm={() => {
-          console.log("خروج از حساب تأیید شد");
-          setLogoutModalOpen(false);
+        onConfirm={async () => {
+          try {
+            await fetch("/api/auth/logout", { method: "POST", credentials: "include" });
+          } finally {
+            window.location.href = "/";
+          }
         }}
       />
 
@@ -460,12 +651,19 @@ export default function RavajDashboardTabletHeadersFixedPage() {
         }
 
         .dashboard-panel-enter {
-          animation: dashboardPanelEnter 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+          animation: dashboardPanelEnter 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+          will-change: transform, opacity;
+          transform-origin: center bottom;
         }
 
+        /* محوِ یکدست از پایین به بالا (با translate3d روی GPU؛ بدون reflow و پرش) */
         @keyframes dashboardPanelEnter {
-          from { opacity: 0; transform: translateY(8px); }
-          to { opacity: 1; transform: translateY(0); }
+          from { opacity: 0; transform: translate3d(0, 14px, 0); }
+          to { opacity: 1; transform: translate3d(0, 0, 0); }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+          .dashboard-panel-enter { animation: none; }
         }
 
         @keyframes silverWave {
@@ -510,28 +708,36 @@ export default function RavajDashboardTabletHeadersFixedPage() {
           }
         }
 
-        .ravaj-sidebar-scroll {
+        .ravaj-sidebar-scroll,
+        .ravaj-scroll {
           scrollbar-gutter: stable;
           scrollbar-width: thin;
           scrollbar-color: rgba(124, 58, 237, 0.22) transparent;
           overscroll-behavior: contain;
         }
 
-        .ravaj-sidebar-scroll::-webkit-scrollbar {
-          width: 6px;
+        .ravaj-sidebar-scroll::-webkit-scrollbar,
+        .ravaj-scroll::-webkit-scrollbar {
+          width: 8px;
         }
 
-        .ravaj-sidebar-scroll::-webkit-scrollbar-track {
+        .ravaj-sidebar-scroll::-webkit-scrollbar-track,
+        .ravaj-scroll::-webkit-scrollbar-track {
           background: transparent;
         }
 
-        .ravaj-sidebar-scroll::-webkit-scrollbar-thumb {
+        .ravaj-sidebar-scroll::-webkit-scrollbar-thumb,
+        .ravaj-scroll::-webkit-scrollbar-thumb {
           background: rgba(124, 58, 237, 0.18);
           border-radius: 999px;
+          border: 2px solid transparent;
+          background-clip: padding-box;
         }
 
-        .ravaj-sidebar-scroll::-webkit-scrollbar-thumb:hover {
-          background: rgba(124, 58, 237, 0.32);
+        .ravaj-sidebar-scroll::-webkit-scrollbar-thumb:hover,
+        .ravaj-scroll::-webkit-scrollbar-thumb:hover {
+          background: rgba(124, 58, 237, 0.4);
+          background-clip: padding-box;
         }
 
         @media (max-width: 640px) {
@@ -561,6 +767,8 @@ function DashboardTabContent({
       return <CampaignsDashboardPanel />;
     case "supports":
       return <SupportsDashboardPanel />;
+    case "campaign-tracking":
+      return <CampaignTrackingDashboardPanel />;
     case "messages":
       return <MessagesDashboardPanel />;
     case "support":
@@ -569,6 +777,10 @@ function DashboardTabContent({
       return <InviteFriendsDashboardPanel />;
     case "saved":
       return <SavedDashboardPanel />;
+    case "following":
+      return <FollowingDashboardPanel />;
+    case "reminders":
+      return <RemindersDashboardPanel />;
     case "rewards":
       return <RewardsDashboardPanel />;
     case "payments":
@@ -577,65 +789,368 @@ function DashboardTabContent({
       return <BadgesDashboardPanel />;
     case "account":
       return <AccountDashboardPanel />;
+    case "product-submit":
+      return <ProductSubmitForm embedded />;
+    case "need-submit":
+      return <NeedSubmitForm embedded />;
+    case "idea-submit":
+      return <IdeaSubmitForm embedded />;
+    case "hamrahi-submit":
+      return <CampaignSubmitForm embedded />;
     case "for-me":
     default:
       return <ForMeDashboardPanel todayStats={todayStats} />;
   }
 }
 
+type OverviewMetrics = { products: number; needs: number; campaigns: number; paymentsCount: number; paymentsTotal: number; discussions: number; replies: number; interactions: number; unreadNotifications: number; todayCount: number };
+type OverviewActivity = { kind: string; title: string; detail: string; href: string | null; orderCode?: string | null; createdAt: string };
+
 function ForMeDashboardPanel({
   todayStats,
 }: {
   todayStats: Array<{ label: string; value: string; icon: LucideIcon; tone: Tone }>;
 }) {
+  const [metrics, setMetrics] = useState<OverviewMetrics | null>(null);
+  const [activity, setActivity] = useState<OverviewActivity[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    const loadOverview = () => {
+      fetch("/api/me/overview", { credentials: "include" })
+        .then((r) => r.json())
+        .then((d) => {
+          if (!active) return;
+          if (d.metrics) setMetrics(d.metrics);
+          setActivity(d.activity ?? []);
+        })
+        .catch(() => {});
+    };
+    loadOverview();
+    window.addEventListener("ravaj:notifications-changed", loadOverview);
+    window.addEventListener("ravaj:notifications-sync", loadOverview);
+    return () => {
+      active = false;
+      window.removeEventListener("ravaj:notifications-changed", loadOverview);
+      window.removeEventListener("ravaj:notifications-sync", loadOverview);
+    };
+  }, []);
+
+  // متریک‌های واقعیِ نوار خوش‌آمد
+  const realStats = metrics
+    ? [
+        { label: "گفت‌وگوهای من", value: toFa(metrics.discussions), icon: MessageCircle, tone: "violet" as Tone },
+        { label: "اعلان نخوانده", value: toFa(metrics.unreadNotifications), icon: Bell, tone: "sky" as Tone },
+        { label: "پرداخت موفق", value: toFa(metrics.paymentsCount), icon: WalletCards, tone: "emerald" as Tone },
+        { label: "تعامل‌های من", value: toFa(metrics.interactions), icon: Heart, tone: "orange" as Tone },
+      ]
+    : todayStats;
+
   return (
     <div className="dashboard-panel-enter space-y-6">
-      <WelcomeHero stats={todayStats} />
+      <WelcomeHero stats={realStats} todayCount={metrics ? metrics.todayCount : null} />
+
+      <ForMeCompactActions />
 
       <section className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_420px] 2xl:grid-cols-[minmax(0,1fr)_460px]">
-        <ForMeOverviewCards />
+        <div className="space-y-5">
+          <ForMeOverviewCards metrics={metrics} />
+          <ForMeActivityFeed activity={activity} />
+        </div>
         <ForMeSidePanel />
       </section>
     </div>
   );
 }
 
+function ForMeActivityFeed({ activity }: { activity: OverviewActivity[] }) {
+  const [showAll, setShowAll] = useState(false);
+  const iconFor = (k: string) => (k === "payment" ? WalletCards : k === "discussion" ? MessageCircle : k === "notification" ? Bell : Heart);
+  const INITIAL = 4;
+  const visible = showAll ? activity : activity.slice(0, INITIAL);
+  return (
+    <SectionShell title="فعالیت اخیر" subtitle="آخرین کارهایی که در رواج انجام داده‌ای." icon={Bell}>
+      {activity.length === 0 ? (
+        <p className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-sm font-bold text-slate-400">
+          هنوز فعالیتی ثبت نشده. با حمایت، گفت‌وگو یا پرداخت، اینجا پر می‌شود.
+        </p>
+      ) : (
+        <>
+          <div className="flex flex-col gap-3.5">
+            {visible.map((a, i) => {
+              const Icon = iconFor(a.kind);
+              const row = (
+                <div className="group flex items-start gap-3 rounded-2xl border border-slate-100 bg-white p-4 text-right shadow-sm transition hover:-translate-y-0.5 hover:border-violet-200 hover:shadow-md">
+                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-violet-50 text-violet-600"><Icon className="h-[18px] w-[18px]" /></span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-black text-slate-800 group-hover:text-violet-700">{a.title}</p>
+                    {a.detail ? <p className="mt-1.5 line-clamp-1 text-[11px] font-bold text-slate-500">{a.detail}</p> : null}
+                    <p className="mt-2 text-[10px] font-bold text-slate-400">{faDate(a.createdAt)}</p>
+                  </div>
+                </div>
+              );
+              // پرداخت → دیپ‌لینک داخلِ همان داشبورد به تبِ پرداخت‌ها و هایلایتِ همان ردیف.
+              if (a.kind === "payment" && a.orderCode) {
+                return (
+                  <button
+                    key={i}
+                    type="button"
+                    onClick={() => goToDashboardView("payments", `payment=${encodeURIComponent(a.orderCode!)}`)}
+                    className="block w-full text-right"
+                  >
+                    {row}
+                  </button>
+                );
+              }
+              return a.href ? <Link key={i} href={a.href} className="block w-full">{row}</Link> : <div key={i} className="block w-full">{row}</div>;
+            })}
+          </div>
+          {activity.length > INITIAL ? (
+            <button
+              type="button"
+              onClick={() => setShowAll((v) => !v)}
+              className="mt-3.5 inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-violet-50 py-2.5 text-xs font-black text-violet-700 transition hover:bg-violet-100"
+            >
+              {showAll ? "نمایش کمتر" : `مشاهده همه (${toFa(activity.length)})`}
+              <ChevronDown className={cn("h-4 w-4 transition", showAll && "rotate-180")} />
+            </button>
+          ) : null}
+        </>
+      )}
+    </SectionShell>
+  );
+}
+
 
 function ForMeCompactActions() {
-  return (
-    <section className="dashboard-card p-3">
-      <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
-        {quickActions.map((item) => {
-          const Icon = item.icon;
-          const tone = toneClasses[item.tone];
+  // میان‌برهای «دسترسی سریع» را از سرور می‌خوانیم؛ کاربر خودش می‌تواند تا MAX_SHORTCUTS مورد انتخاب کند.
+  const [views, setViews] = useState<ShortcutView[] | null>(null);
+  const [editing, setEditing] = useState(false);
 
-          return (
-            <Link
-              key={item.title}
-              href={item.href}
-              className="group flex items-center gap-3 rounded-2xl px-3 py-3 text-right transition hover:bg-violet-50"
-            >
-              <span className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-2xl transition group-hover:scale-105", tone.soft, tone.text)}>
-                <Icon className="h-5 w-5" />
-              </span>
-              <span className="min-w-0">
-                <span className="block text-sm font-black text-slate-800">{item.title}</span>
-                <span className="mt-1 block text-[11px] font-bold text-slate-400">{item.description}</span>
-              </span>
-            </Link>
-          );
-        })}
+  useEffect(() => {
+    let active = true;
+    fetch("/api/me/shortcuts", { credentials: "include" })
+      .then((r) => r.json())
+      .then((d) => {
+        if (!active) return;
+        setViews(Array.isArray(d.shortcuts) && d.shortcuts.length > 0 ? (d.shortcuts as ShortcutView[]) : DEFAULT_SHORTCUTS);
+      })
+      .catch(() => {
+        if (active) setViews(DEFAULT_SHORTCUTS);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  return (
+    <section className="dashboard-card p-3 sm:p-4">
+      <div className="mb-2 flex items-center justify-between gap-2 px-1">
+        <div className="flex items-center gap-2">
+          <span className="grid h-8 w-8 place-items-center rounded-xl bg-violet-50 text-violet-700"><Zap className="h-4 w-4" /></span>
+          <h2 className="text-sm font-black text-slate-800">دسترسی سریع</h2>
+        </div>
+        <button
+          type="button"
+          onClick={() => setEditing(true)}
+          className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-violet-100 bg-white px-2.5 py-1.5 text-[11px] font-black text-violet-700 transition hover:bg-violet-50"
+        >
+          <Pencil className="h-3.5 w-3.5" />
+          شخصی‌سازی
+        </button>
       </div>
+      <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+        {views === null
+          ? Array.from({ length: MAX_SHORTCUTS }).map((_, i) => (
+              <div key={i} className="h-[66px] animate-pulse rounded-2xl bg-slate-100" />
+            ))
+          : views.map((view) => {
+              const meta = SHORTCUT_META[view];
+              const Icon = meta.icon;
+              const tone = toneClasses[meta.tone];
+
+              return (
+                <button
+                  key={view}
+                  type="button"
+                  onClick={() => goToDashboardView(view)}
+                  className="group flex items-center gap-3 rounded-2xl px-3 py-3 text-right transition hover:bg-violet-50"
+                >
+                  <span className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-2xl transition group-hover:scale-105", tone.soft, tone.text)}>
+                    <Icon className="h-5 w-5" />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-sm font-black text-slate-800">{meta.label}</span>
+                    <span className="mt-1 block text-[11px] font-bold text-slate-400">{meta.description}</span>
+                  </span>
+                </button>
+              );
+            })}
+      </div>
+      {editing ? (
+        <QuickAccessEditor
+          initial={views ?? DEFAULT_SHORTCUTS}
+          onClose={() => setEditing(false)}
+          onSaved={(next) => {
+            setViews(next);
+            setEditing(false);
+          }}
+        />
+      ) : null}
     </section>
   );
 }
 
-function ForMeOverviewCards() {
-  const visibleCards = summaryCards.slice(0, 4);
+function QuickAccessEditor({
+  initial,
+  onClose,
+  onSaved,
+}: {
+  initial: ShortcutView[];
+  onClose: () => void;
+  onSaved: (views: ShortcutView[]) => void;
+}) {
+  const [selected, setSelected] = useState<ShortcutView[]>(initial);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  // Portal به body: چون والدِ این کامپوننت (پنلِ داشبورد) به‌خاطر انیمیشن `transform` دارد،
+  // یک `position: fixed` معمولی نسبت به همان والد جا می‌گیرد، نه نسبت به کلِ صفحه.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => {
+    setMounted(true);
+    // اسکرولِ صفحه را قفل کن تا چرخاندنِ لیستِ داخلِ مودال، صفحهٔ پشت را تکان ندهد.
+    // (html با `scrollbar-gutter: stable` است، پس پرشِ عرض رخ نمی‌دهد.)
+    const html = document.documentElement;
+    const prev = html.style.overflow;
+    html.style.overflow = "hidden";
+    return () => {
+      html.style.overflow = prev;
+    };
+  }, []);
+
+  const toggle = (view: ShortcutView) => {
+    setError(null);
+    setSelected((prev) => {
+      if (prev.includes(view)) return prev.filter((v) => v !== view);
+      if (prev.length >= MAX_SHORTCUTS) {
+        setError(`حداکثر ${toFa(MAX_SHORTCUTS)} مورد می‌تونی انتخاب کنی.`);
+        return prev;
+      }
+      return [...prev, view];
+    });
+  };
+
+  const save = async () => {
+    if (selected.length === 0) {
+      setError("حداقل یک بخش انتخاب کن.");
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/me/shortcuts", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ shortcuts: selected }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error ?? "خطا در ذخیره.");
+        setSaving(false);
+        return;
+      }
+      onSaved(data.shortcuts as ShortcutView[]);
+    } catch {
+      setError("خطا در ارتباط با سرور.");
+      setSaving(false);
+    }
+  };
+
+  if (!mounted) return null;
+
+  return createPortal(
+    <div className="fixed inset-0 z-[130] grid place-items-center bg-slate-950/45 p-4 backdrop-blur-sm" onClick={onClose}>
+      <div dir="rtl" className="flex max-h-[calc(100dvh-32px)] w-full max-w-2xl flex-col rounded-3xl bg-white p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+        <div className="mb-1 flex items-center justify-between">
+          <h3 className="text-base font-black text-slate-950">شخصی‌سازی دسترسی سریع</h3>
+          <button
+            type="button"
+            onClick={onClose}
+            className="grid h-8 w-8 place-items-center rounded-full text-slate-400 transition hover:bg-slate-100 hover:text-slate-600"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+        <p className="mb-3 text-xs font-bold text-slate-500">
+          تا {toFa(MAX_SHORTCUTS)} بخش انتخاب کن تا اینجا میان‌بر بسازی. ({toFa(selected.length)}/{toFa(MAX_SHORTCUTS)})
+        </p>
+        <div className="ravaj-scroll grid min-h-0 flex-1 grid-cols-2 gap-2 overflow-y-auto pl-2 sm:grid-cols-3">
+          {SHORTCUT_VIEWS.map((view) => {
+            const meta = SHORTCUT_META[view];
+            const Icon = meta.icon;
+            const isOn = selected.includes(view);
+            const order = selected.indexOf(view);
+            const tone = toneClasses[meta.tone];
+
+            return (
+              <button
+                key={view}
+                type="button"
+                onClick={() => toggle(view)}
+                className={cn(
+                  "relative flex flex-col items-center gap-2 rounded-2xl border-2 p-3 text-center transition",
+                  isOn ? "border-violet-500 bg-violet-50" : "border-slate-100 bg-white hover:border-violet-200",
+                )}
+              >
+                {isOn ? (
+                  <span className="absolute right-2 top-2 grid h-5 w-5 place-items-center rounded-full bg-violet-600 text-[10px] font-black text-white">
+                    {toFa(order + 1)}
+                  </span>
+                ) : null}
+                <span className={cn("grid h-9 w-9 place-items-center rounded-xl", tone.soft, tone.text)}>
+                  <Icon className="h-5 w-5" />
+                </span>
+                <span className="text-[11px] font-black leading-tight text-slate-700">{meta.label}</span>
+              </button>
+            );
+          })}
+        </div>
+        {error ? <p className="mt-3 text-xs font-black text-rose-600">{error}</p> : null}
+        <div className="mt-4 flex gap-2">
+          <button
+            type="button"
+            disabled={saving}
+            onClick={save}
+            className="flex-1 rounded-2xl bg-violet-600 py-2.5 text-sm font-black text-white transition hover:bg-violet-700 disabled:opacity-60"
+          >
+            {saving ? "در حال ذخیره…" : "ذخیره"}
+          </button>
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-2xl border border-slate-200 px-4 py-2.5 text-sm font-black text-slate-600 transition hover:bg-slate-50"
+          >
+            انصراف
+          </button>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+function ForMeOverviewCards({ metrics }: { metrics: OverviewMetrics | null }) {
+  const cards = [
+    { title: "محصولات من", value: metrics ? toFa(metrics.products) : "…", detail: "محصول‌هایی که ثبت کرده‌ای", icon: Box, tone: "violet" as Tone, href: "/me?view=products" },
+    { title: "نیازهای من", value: metrics ? toFa(metrics.needs) : "…", detail: "نیازهای ثبت‌شده توسط تو", icon: Target, tone: "sky" as Tone, href: "/me?view=needs" },
+    { title: "ایده‌ها و همراهی‌ها", value: metrics ? toFa(metrics.campaigns) : "…", detail: "کمپین‌های همراهی تو", icon: Lightbulb, tone: "orange" as Tone, href: "/me?view=campaigns" },
+    { title: "پرداخت‌های من", value: metrics ? toFa(metrics.paymentsCount) : "…", detail: `${metrics ? toFa(metrics.paymentsTotal) : "۰"} تومان حمایت موفق`, icon: WalletCards, tone: "emerald" as Tone, href: "/me?view=payments" },
+  ];
 
   return (
     <section className="grid gap-4 sm:grid-cols-2">
-      {visibleCards.map((item) => {
+      {cards.map((item) => {
         const Icon = item.icon;
         const tone = toneClasses[item.tone];
 
@@ -673,120 +1188,6 @@ function ForMeSidePanel() {
   );
 }
 
-function ForMeTodayTasks() {
-  const visibleTasks = taskItems.slice(0, 3);
-
-  return (
-    <SectionShell
-      title="کارهای امروز"
-      subtitle="فقط مهم‌ترین کارهایی که بهتر است الان پیگیری شوند."
-      action="مشاهده همه"
-      icon={CalendarCheck}
-    >
-      <div className="space-y-3">
-        {visibleTasks.map((item) => {
-          const Icon = item.icon;
-          const tone = toneClasses[item.tone];
-
-          return (
-            <article
-              key={item.title}
-              className="grid gap-3 rounded-3xl border border-violet-100 bg-white p-3 text-right transition hover:bg-violet-50/35 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-center"
-            >
-              <span className={cn("grid h-10 w-10 place-items-center rounded-2xl", tone.soft, tone.text)}>
-                <Icon className="h-5 w-5" />
-              </span>
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="text-sm font-black text-slate-950">{item.title}</h3>
-                  <span className={cn("rounded-full px-2.5 py-1 text-[10px] font-black", item.priority === "فوری" ? "bg-orange-50 text-orange-700" : item.priority === "مهم" ? "bg-violet-50 text-violet-700" : "bg-slate-50 text-slate-500")}>
-                    {item.priority}
-                  </span>
-                </div>
-                <p className="mt-1 text-xs font-bold leading-6 text-slate-500">{item.description}</p>
-              </div>
-              <button className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-2xl border border-violet-100 bg-white px-3 py-2 text-xs font-black text-violet-700 transition hover:bg-violet-50">
-                {item.action}
-                <ArrowLeft className="h-4 w-4" />
-              </button>
-            </article>
-          );
-        })}
-      </div>
-    </SectionShell>
-  );
-}
-
-function ForMeActivityFeed() {
-  const visibleItems = timelineItems.slice(0, 3);
-
-  return (
-    <SectionShell title="اتفاق‌های مهم" subtitle="آخرین تغییراتی که واقعاً نیاز به توجه دارند." action="مشاهده همه" icon={Bell}>
-      <div className="space-y-3">
-        {visibleItems.map((item) => {
-          const Icon = item.icon;
-          const tone = toneClasses[item.tone];
-
-          return (
-            <article key={item.title} className="flex gap-3 rounded-3xl border border-violet-100 bg-white p-3 text-right transition hover:bg-violet-50/35">
-              <span className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-2xl", tone.soft, tone.text)}>
-                <Icon className="h-5 w-5" />
-              </span>
-              <div className="min-w-0">
-                <div className="mb-1 flex flex-wrap items-center gap-2">
-                  <h3 className="text-sm font-black text-slate-950">{item.title}</h3>
-                  <span className={cn("rounded-full px-2.5 py-1 text-[10px] font-black", tone.soft, tone.text)}>{item.tag}</span>
-                </div>
-                <p className="line-clamp-2 text-xs font-bold leading-6 text-slate-500">{item.description}</p>
-                <p className="mt-2 text-[11px] font-bold text-slate-400">{item.time}</p>
-              </div>
-            </article>
-          );
-        })}
-      </div>
-    </SectionShell>
-  );
-}
-
-function ForMeActiveSupportsSlim() {
-  return (
-    <SectionShell title="حمایت‌ها و پاداش‌ها" subtitle="مواردی که ارزش پیگیری سریع دارند." action="پیگیری حمایت‌ها" icon={Heart}>
-      <div className="grid gap-3 sm:grid-cols-2">
-        {supportCards.slice(0, 2).map((item) => (
-          <SmallTrackingCard key={item.title} item={item} button="جزئیات" />
-        ))}
-      </div>
-    </SectionShell>
-  );
-}
-
-function ForMeMessagesSlim() {
-  return (
-    <SectionShell title="گفت‌وگوهای اخیر" subtitle="آخرین پیام‌های مهم." action="رفتن به پیام‌ها" icon={MessageCircle}>
-      <div className="space-y-3">
-        {messages.slice(0, 2).map((item) => {
-          const tone = toneClasses[item.tone];
-
-          return (
-            <article key={item.name} className="grid gap-3 rounded-3xl border border-violet-100 bg-white p-3 text-right transition hover:bg-violet-50/35 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-center">
-              <span className={cn("grid h-10 w-10 place-items-center rounded-full text-xs font-black", tone.soft, tone.text)}>
-                {item.name.slice(0, 1)}
-              </span>
-              <div>
-                <p className="text-sm font-black text-slate-950">{item.name}</p>
-                <p className="mt-1 text-xs font-bold text-slate-500">{item.subject}</p>
-              </div>
-              <button className="rounded-2xl border border-violet-100 px-3 py-2 text-xs font-black text-violet-700 transition hover:bg-violet-50">
-                {item.status}
-              </button>
-            </article>
-          );
-        })}
-      </div>
-    </SectionShell>
-  );
-}
-
 
 type WorkItem = {
   title: string;
@@ -804,12 +1205,14 @@ function TabPageHeader({
   subtitle,
   icon: Icon,
   primaryAction,
+  primaryActionView,
 }: {
   eyebrow: string;
   title: string;
   subtitle: string;
   icon: LucideIcon;
   primaryAction?: string;
+  primaryActionView?: DashboardView;
 }) {
   return (
     <section className="dashboard-card dashboard-panel-enter overflow-hidden p-4 sm:p-5 xl:p-6">
@@ -824,7 +1227,11 @@ function TabPageHeader({
         </div>
 
         {primaryAction ? (
-          <button className="inline-flex min-h-[52px] w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-violet-700 px-5 py-3 text-sm font-black text-white shadow-[0_16px_34px_rgba(109,40,217,0.18)] transition hover:-translate-y-0.5 hover:bg-violet-800 sm:w-fit xl:w-auto xl:shrink-0">
+          <button
+            type="button"
+            onClick={primaryActionView ? () => goToDashboardView(primaryActionView) : undefined}
+            className="inline-flex min-h-[52px] w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-violet-700 px-5 py-3 text-sm font-black text-white shadow-[0_16px_34px_rgba(109,40,217,0.18)] transition hover:-translate-y-0.5 hover:bg-violet-800 sm:w-fit xl:w-auto xl:shrink-0"
+          >
             <Plus className="h-4 w-4 shrink-0" />
             <span className="leading-6">{primaryAction}</span>
           </button>
@@ -864,12 +1271,40 @@ function DashboardMetricCards({
   );
 }
 
+// دکمهٔ شناورِ روی کارت (ویرایش سریع/حذف) با تول‌تیپ و انیمیشن ورود.
+function HoverActionButton({ label, icon: Icon, onClick, danger }: { label: string; icon: LucideIcon; onClick: (e: ReactMouseEvent<HTMLButtonElement>) => void; danger?: boolean }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={label}
+      data-tooltip={label}
+      className={cn(
+        "grid h-8 w-8 place-items-center rounded-full border border-slate-100 bg-white/95 text-slate-400 shadow-sm transition hover:scale-110",
+        danger ? "hover:border-rose-200 hover:text-rose-500" : "hover:border-violet-200 hover:text-violet-600",
+      )}
+    >
+      <Icon className="h-4 w-4" />
+    </button>
+  );
+}
+
+// لایهٔ شناورِ اکشن‌ها که زیرِ نشانِ وضعیت (بالا-چپ کارت) و با انیمیشن وارد می‌شود.
+function CardHoverActions({ onEdit, onDelete }: { onEdit: (e: ReactMouseEvent<HTMLButtonElement>) => void; onDelete: (e: ReactMouseEvent<HTMLButtonElement>) => void }) {
+  return (
+    <div className="absolute left-2 top-12 z-20 flex -translate-y-1 gap-1.5 opacity-0 transition duration-200 ease-out focus-within:translate-y-0 focus-within:opacity-100 group-hover:translate-y-0 group-hover:opacity-100">
+      <HoverActionButton label="ویرایش سریع" icon={Pencil} onClick={onEdit} />
+      <HoverActionButton label="حذف" icon={Trash2} onClick={onDelete} danger />
+    </div>
+  );
+}
+
 function WorkItemCard({ item, onOpen }: { item: WorkItem; onOpen?: () => void }) {
   const Icon = item.icon;
   const tone = toneClasses[item.tone];
 
   return (
-    <article className="group flex h-full min-h-[300px] flex-col rounded-3xl border border-violet-100 bg-white p-4 text-right transition hover:-translate-y-1 hover:border-violet-200 hover:shadow-[0_16px_34px_rgba(76,29,149,0.06)] sm:min-h-[320px]">
+    <article onClick={onOpen} className={cn("group flex h-full min-h-[208px] flex-col rounded-3xl border border-violet-100 bg-white p-4 text-right transition group-hover:-translate-y-1 group-hover:border-violet-200 group-hover:shadow-[0_16px_34px_rgba(76,29,149,0.06)] sm:min-h-[216px]", onOpen && "cursor-pointer")}>
       <div className="mb-4 flex items-start justify-between gap-3">
         <span className={cn("grid h-12 w-12 shrink-0 place-items-center rounded-2xl", tone.soft, tone.text)}>
           <Icon className="h-6 w-6 transition group-hover:scale-110" />
@@ -893,502 +1328,6 @@ function WorkItemCard({ item, onOpen }: { item: WorkItem; onOpen?: () => void })
         </button>
       </div>
     </article>
-  );
-}
-
-
-function EntityDetailPanel({
-  item,
-  kind,
-  onBack,
-}: {
-  item: WorkItem;
-  kind: EntityDetailKind;
-  onBack: () => void;
-}) {
-  const [editMode, setEditMode] = useState(false);
-  const Icon = item.icon;
-  const tone = toneClasses[item.tone];
-  const seed = item.title.length + item.subtitle.length;
-
-  const baseTrend = [
-    { day: "ش", value: 42 + (seed % 18) },
-    { day: "ی", value: 54 + (seed % 21) },
-    { day: "د", value: 48 + (seed % 25) },
-    { day: "س", value: 63 + (seed % 18) },
-    { day: "چ", value: 58 + (seed % 26) },
-    { day: "پ", value: 72 + (seed % 16) },
-    { day: "ج", value: 66 + (seed % 22) },
-  ];
-
-  const detail = {
-    product: {
-      eyebrow: "جزئیات محصول",
-      title: "داشبورد محصول",
-      subtitle: "وضعیت انتشار، کیفیت صفحه، پیام‌ها، درخواست‌های خرید و تحلیل عملکرد محصول را از همین صفحه مدیریت کن.",
-      primaryAction: "ویرایش محصول",
-      publicAction: "مشاهده صفحه عمومی",
-      stats: [
-        { label: "بازدید محصول", value: "۲,۴۰۰", detail: "۱۲٪ رشد نسبت به هفته قبل", icon: TrendingUp, tone: "violet" as Tone },
-        { label: "درخواست خرید/اطلاعات", value: "۱۸", detail: "۴ مورد نیازمند پاسخ", icon: Inbox, tone: "sky" as Tone },
-        { label: "نرخ تبدیل", value: "۷.۵٪", detail: "از بازدید به درخواست", icon: Target, tone: "emerald" as Tone },
-        { label: "امتیاز کیفیت", value: "۷۶٪", detail: "۳ مورد قابل بهبود", icon: Sparkles, tone: "orange" as Tone },
-      ],
-      mainFields: [
-        { label: "نام محصول", value: item.title, icon: Box, tone: "violet" as Tone },
-        { label: "دسته‌بندی", value: "نرم‌افزار و ابزار فروش", icon: LayoutGrid, tone: "sky" as Tone },
-        { label: "قیمت / مدل خرید", value: "اشتراک ماهانه · قیمت نیازمند تکمیل", icon: CreditCard, tone: "orange" as Tone },
-        { label: "روش دریافت", value: "لینک خرید یا درخواست اطلاعات", icon: Globe2, tone: "emerald" as Tone },
-        { label: "وضعیت انتشار", value: item.status, icon: CheckCircle2, tone: item.tone },
-        { label: "آخرین بروزرسانی", value: "امروز، ۱۰:۴۲", icon: CalendarCheck, tone: "slate" as Tone },
-      ],
-      checklistTitle: "کیفیت صفحه محصول",
-      checklistSubtitle: "مواردی که روی اعتماد و نرخ تبدیل صفحه محصول اثر مستقیم دارند.",
-      checklist: [
-        { title: "تصویر اصلی محصول", desc: "تصویر اصلی بارگذاری شده و قابل قبول است.", done: true, tone: "emerald" as Tone },
-        { title: "تصویر دوم / نمونه واقعی", desc: "تصویر دوم کیفیت کافی ندارد و باید واقعی‌تر شود.", done: false, tone: "sky" as Tone },
-        { title: "قیمت و روش خرید", desc: "قیمت یا مسیر خرید هنوز کامل و شفاف نیست.", done: false, tone: "orange" as Tone },
-        { title: "توضیح کامل و FAQ", desc: "توضیح کامل ثبت شده اما سوالات پرتکرار بهتر است اضافه شود.", done: true, tone: "violet" as Tone },
-      ],
-      specialTitle: "وضعیت بررسی و انتشار",
-      specialSubtitle: "آخرین پیام‌های بررسی و نقص‌هایی که باید قبل از انتشار کامل رفع شوند.",
-      specialItems: [
-        { title: "روش خرید را کامل کن", desc: "برای محصول آموزشی هنوز روش خرید مشخص نیست.", status: "مهم", icon: CreditCard, tone: "orange" as Tone },
-        { title: "پیام کاربران را پاسخ بده", desc: "۲ پیام درباره ارسال شهرستان ثبت شده است.", status: "پاسخ", icon: MessageCircle, tone: "violet" as Tone },
-        { title: "تصویر دوم را بهبود بده", desc: "برای اعتماد بیشتر، تصویر واقعی‌تر بارگذاری کن.", status: "بهبود", icon: Sparkles, tone: "sky" as Tone },
-      ],
-      interactionTitle: "پیام‌ها و درخواست‌های کاربران",
-      interactionSubtitle: "درخواست‌های خرید، پیام‌های محصول و سوال‌های کاربران.",
-      interactions: [
-        { name: "سارا محمدی", subject: "سوال درباره ارسال محصول", status: "بی‌پاسخ", tone: "orange" as Tone },
-        { name: "مهدی کریمی", subject: "درخواست اطلاعات قیمت", status: "پاسخ داده شد", tone: "emerald" as Tone },
-        { name: "نیلوفر احمدی", subject: "درخواست دموی محصول", status: "جدید", tone: "violet" as Tone },
-      ],
-      editFields: [
-        { label: "نام محصول", value: item.title },
-        { label: "قیمت", value: "۲۹۰,۰۰۰ تومان" },
-        { label: "روش خرید", value: "درخواست اطلاعات / لینک پرداخت" },
-        { label: "دسته‌بندی", value: "نرم‌افزار فروش" },
-      ],
-      textareaLabel: "توضیح کامل محصول",
-    },
-    idea: {
-      eyebrow: "جزئیات ایده و همراهی",
-      title: "داشبورد ایده و همراهی",
-      subtitle: "اعتبارسنجی، همراه‌ها، مسیر ساخت، حمایت مالی، پاداش‌ها و ریسک‌های ایده را از همین صفحه پیگیری کن.",
-      primaryAction: "ویرایش ایده",
-      publicAction: "مشاهده صفحه همراهی",
-      stats: [
-        { label: "علاقه‌مندها", value: "۴۸", detail: "۹ نفر حاضر به تست", icon: Users, tone: "violet" as Tone },
-        { label: "همراهان", value: "۳۵۲", detail: "۱۲ روز تا پایان کمپین", icon: Heart, tone: "rose" as Tone },
-        { label: "حمایت جمع‌شده", value: "۸۹۲هزار", detail: "۷۴٪ هدف مالی", icon: WalletCards, tone: "emerald" as Tone },
-        { label: "ریسک ساخت", value: "متوسط", detail: "۲ ابهام باقی مانده", icon: ShieldCheck, tone: "orange" as Tone },
-      ],
-      mainFields: [
-        { label: "عنوان ایده", value: item.title, icon: Lightbulb, tone: "orange" as Tone },
-        { label: "مرحله فعلی", value: "اعتبارسنجی و جذب همراه", icon: Target, tone: "violet" as Tone },
-        { label: "مخاطب هدف", value: "فروشگاه‌های کوچک و سازنده‌های مستقل", icon: Users, tone: "sky" as Tone },
-        { label: "هدف مالی", value: "۱,۲۰۰,۰۰۰ تومان", icon: WalletCards, tone: "emerald" as Tone },
-        { label: "وضعیت کمپین", value: item.status, icon: Heart, tone: item.tone },
-        { label: "آخرین آپدیت", value: "۳ روز پیش", icon: Bell, tone: "orange" as Tone },
-      ],
-      checklistTitle: "مسیر ساخت و اعتماد",
-      checklistSubtitle: "مرحله‌های اصلی که باید برای اعتماد همراهان شفاف باشند.",
-      checklist: [
-        { title: "تحقیق و نیازسنجی", desc: "مسئله و مخاطب هدف مشخص شده است.", done: true, tone: "emerald" as Tone },
-        { title: "طراحی نمونه اولیه", desc: "وایرفریم اولیه آماده اما نیازمند بازخورد تسترهاست.", done: true, tone: "violet" as Tone },
-        { title: "شفاف‌سازی پاداش‌ها", desc: "زمان فعال شدن پاداش نقره‌ای باید واضح‌تر شود.", done: false, tone: "orange" as Tone },
-        { title: "گزارش ساخت جدید", desc: "۳ روز از آخرین آپدیت گذشته است.", done: false, tone: "sky" as Tone },
-      ],
-      specialTitle: "مسیر ساخت",
-      specialSubtitle: "وضعیت فعلی ایده از اعتبارسنجی تا انتشار محصول.",
-      specialItems: [
-        { title: "اعتبارسنجی", desc: "۴۸ علاقه‌مند و ۹ تستر اولیه ثبت شده‌اند.", status: "فعال", icon: CheckCircle2, tone: "emerald" as Tone },
-        { title: "پروتوتایپ", desc: "نمونه اولیه در حال آماده‌سازی برای تست محدود است.", status: "در جریان", icon: Sparkles, tone: "violet" as Tone },
-        { title: "کمپین همراهی", desc: "۷۴٪ از هدف مالی تکمیل شده است.", status: "جذب حمایت", icon: Heart, tone: "rose" as Tone },
-      ],
-      interactionTitle: "همراهان و آپدیت‌ها",
-      interactionSubtitle: "بازخورد تسترها، گزارش ساخت و وضعیت پاداش‌ها.",
-      interactions: [
-        { name: "آپدیت ساخت", subject: "گزارش جدید باید منتشر شود", status: "فوری", tone: "orange" as Tone },
-        { name: "تسترهای اولیه", subject: "۹ تستر منتظر پاسخ هستند", status: "پاسخ", tone: "violet" as Tone },
-        { name: "پاداش نقره‌ای", subject: "زمان فعال‌سازی شفاف نیست", status: "ویرایش", tone: "sky" as Tone },
-      ],
-      editFields: [
-        { label: "عنوان ایده", value: item.title },
-        { label: "مخاطب هدف", value: "فروشگاه‌های کوچک" },
-        { label: "هدف مالی", value: "۱,۲۰۰,۰۰۰ تومان" },
-        { label: "مرحله فعلی", value: "اعتبارسنجی" },
-      ],
-      textareaLabel: "مسئله، راه‌حل و مسیر ساخت",
-    },
-    need: {
-      eyebrow: "جزئیات نیاز",
-      title: "داشبورد نیاز",
-      subtitle: "تقاضا، حمایت کاربران، پاسخ سازنده‌ها، محصول‌های مرتبط و احتمال تبدیل نیاز به محصول را بررسی کن.",
-      primaryAction: "ویرایش نیاز",
-      publicAction: "مشاهده صفحه نیاز",
-      stats: [
-        { label: "حمایت‌ها", value: "۵۶", detail: "رشد ۱۸٪ در هفته", icon: Heart, tone: "rose" as Tone },
-        { label: "حاضر به تست", value: "۱۴", detail: "کاربر آماده تست", icon: CheckCircle2, tone: "emerald" as Tone },
-        { label: "پاسخ سازنده‌ها", value: "۸", detail: "۳ پاسخ نیازمند بررسی", icon: MessageCircle, tone: "violet" as Tone },
-        { label: "داغی نیاز", value: "۸۱٪", detail: "تقاضای بالا برای ساخت", icon: Target, tone: "orange" as Tone },
-      ],
-      mainFields: [
-        { label: "عنوان نیاز", value: item.title, icon: ClipboardList, tone: "sky" as Tone },
-        { label: "شدت نیاز", value: "زیاد · کاربران حاضر به تست هستند", icon: Target, tone: "orange" as Tone },
-        { label: "گروه هدف", value: "فروشگاه‌های کوچک و مربی‌های مستقل", icon: Users, tone: "violet" as Tone },
-        { label: "دسته‌بندی", value: "فروش، سفارش و مدیریت مشتری", icon: LayoutGrid, tone: "sky" as Tone },
-        { label: "وضعیت نیاز", value: item.status, icon: CheckCircle2, tone: item.tone },
-        { label: "تاریخ ثبت", value: "۲ هفته پیش", icon: CalendarCheck, tone: "slate" as Tone },
-      ],
-      checklistTitle: "کیفیت تعریف نیاز",
-      checklistSubtitle: "هرچه نیاز دقیق‌تر باشد، اتصال به سازنده و محصول سریع‌تر می‌شود.",
-      checklist: [
-        { title: "مشکل واضح است", desc: "سناریوی اصلی کاربر قابل فهم است.", done: true, tone: "emerald" as Tone },
-        { title: "مخاطب هدف مشخص است", desc: "گروه هدف نیاز به‌خوبی مشخص شده است.", done: true, tone: "violet" as Tone },
-        { title: "مثال واقعی نیاز دارد", desc: "یک مثال واقعی از موقعیت کاربر اضافه کن.", done: false, tone: "orange" as Tone },
-        { title: "تمایل به پرداخت", desc: "بودجه یا تمایل پرداخت هنوز روشن نیست.", done: false, tone: "sky" as Tone },
-      ],
-      specialTitle: "اتصال به سازنده و محصول",
-      specialSubtitle: "محصول‌ها، ایده‌ها و سازنده‌های مرتبط با این نیاز.",
-      specialItems: [
-        { title: "محصول مرتبط پیدا شد", desc: "ابزار مدیریت سفارش می‌تواند بخشی از نیاز را پوشش دهد.", status: "مرتبط", icon: Box, tone: "emerald" as Tone },
-        { title: "سازنده علاقه‌مند", desc: "یک سازنده برای ساخت نمونه اولیه اعلام آمادگی کرده است.", status: "جدید", icon: User, tone: "violet" as Tone },
-        { title: "ایده پیشنهادی", desc: "ایده داشبورد ساده فروش با این نیاز هم‌پوشانی دارد.", status: "پیشنهاد", icon: Lightbulb, tone: "orange" as Tone },
-      ],
-      interactionTitle: "پاسخ‌ها و گفت‌وگوها",
-      interactionSubtitle: "پاسخ سازنده‌ها، پیشنهاد راه‌حل و محصول‌های مرتبط.",
-      interactions: [
-        { name: "علی رضایی", subject: "پیشنهاد نمونه اولیه ساده", status: "جدید", tone: "violet" as Tone },
-        { name: "سازنده محصول فروش", subject: "محصول مرتبط معرفی کرده", status: "مرتبط", tone: "emerald" as Tone },
-        { name: "کاربر تستر", subject: "آماده تست نسخه اولیه", status: "تستر", tone: "sky" as Tone },
-      ],
-      editFields: [
-        { label: "عنوان نیاز", value: item.title },
-        { label: "مخاطب هدف", value: "فروشگاه‌های کوچک" },
-        { label: "شدت نیاز", value: "زیاد" },
-        { label: "دسته‌بندی", value: "مدیریت سفارش" },
-      ],
-      textareaLabel: "توضیح مشکل و سناریوی استفاده",
-    },
-  }[kind];
-
-  const analysisRows = kind === "product"
-    ? [
-        { label: "کیفیت صفحه", value: 78, tone: "violet" as Tone },
-        { label: "اعتماد خرید", value: 64, tone: "emerald" as Tone },
-        { label: "پاسخ‌گویی پیام‌ها", value: 56, tone: "sky" as Tone },
-        { label: "نیاز به اصلاح", value: 42, tone: "orange" as Tone },
-      ]
-    : kind === "idea"
-      ? [
-          { label: "اعتبارسنجی", value: 74, tone: "violet" as Tone },
-          { label: "اعتماد همراه‌ها", value: 69, tone: "emerald" as Tone },
-          { label: "شفافیت مسیر ساخت", value: 58, tone: "sky" as Tone },
-          { label: "ریسک باقی‌مانده", value: 39, tone: "orange" as Tone },
-        ]
-      : [
-          { label: "وضوح مسئله", value: 82, tone: "violet" as Tone },
-          { label: "شدت تقاضا", value: 76, tone: "orange" as Tone },
-          { label: "جذابیت برای سازنده", value: 66, tone: "emerald" as Tone },
-          { label: "آمادگی تست", value: 59, tone: "sky" as Tone },
-        ];
-
-  return (
-    <div className="dashboard-panel-enter space-y-5">
-      <section className="dashboard-card overflow-hidden p-4 sm:p-5 lg:p-6">
-        <div className="flex min-w-0 flex-col justify-between gap-4 xl:flex-row xl:items-center">
-          <div className="flex min-w-0 items-start gap-3 text-right sm:gap-4">
-            <span className={cn("grid h-12 w-12 shrink-0 place-items-center rounded-[22px] sm:h-16 sm:w-16 sm:rounded-[26px]", tone.soft, tone.text)}>
-              <Icon className="h-6 w-6 sm:h-8 sm:w-8" />
-            </span>
-
-            <div>
-              <button
-                type="button"
-                onClick={onBack}
-                className="mb-3 inline-flex items-center gap-2 rounded-2xl border border-violet-100 bg-white px-4 py-2 text-xs font-black text-violet-700 transition hover:bg-violet-50"
-              >
-                <ArrowLeft className="h-4 w-4 rotate-180" />
-                بازگشت به لیست
-              </button>
-              <span className={cn("mb-3 inline-flex rounded-full px-3 py-1.5 text-xs font-black", tone.soft, tone.text)}>
-                {detail.eyebrow}
-              </span>
-              <h1 className="break-words text-xl font-black leading-tight text-slate-950 sm:text-2xl lg:text-3xl">{item.title}</h1>
-              <p className="mt-2 max-w-3xl text-sm font-bold leading-7 text-slate-500">{detail.subtitle}</p>
-            </div>
-          </div>
-
-          <div className="grid w-full gap-3 sm:w-auto sm:grid-cols-2 xl:flex xl:items-center">
-            <button
-              type="button"
-              className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl border border-violet-100 bg-white px-4 text-xs font-black text-violet-700 transition hover:bg-violet-50"
-            >
-              <Globe2 className="h-4 w-4" />
-              {detail.publicAction}
-            </button>
-            <button
-              type="button"
-              onClick={() => setEditMode((current) => !current)}
-              className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl bg-violet-700 px-5 text-sm font-black text-white shadow-[0_14px_30px_rgba(124,58,237,0.18)] transition hover:-translate-y-0.5 hover:bg-violet-800"
-            >
-              <Pencil className="h-4 w-4" />
-              {editMode ? "بستن ویرایش" : detail.primaryAction}
-            </button>
-          </div>
-        </div>
-      </section>
-
-      <DashboardMetricCards items={detail.stats} />
-
-      <section className="grid min-w-0 items-start gap-4 lg:gap-5 xl:grid-cols-[minmax(0,1fr)_420px]">
-        <div className="space-y-5">
-          <section className="dashboard-card p-4 sm:p-5 lg:p-6">
-            <div className="mb-5 flex items-center gap-3 text-right">
-              <span className="grid h-12 w-12 place-items-center rounded-[20px] bg-violet-50 text-violet-700">
-                <LayoutGrid className="h-6 w-6" />
-              </span>
-              <div>
-                <h2 className="text-xl font-black text-slate-950">اطلاعات اصلی</h2>
-                <p className="mt-1 text-xs font-bold text-slate-500">اطلاعات پایه‌ای که باید برای تصمیم‌گیری سریع دیده شود.</p>
-              </div>
-            </div>
-
-            <div className="grid gap-3 sm:grid-cols-2">
-              {detail.mainFields.map((field) => {
-                const FieldIcon = field.icon;
-                const fieldTone = toneClasses[field.tone];
-
-                return (
-                  <div key={field.label} className="rounded-[1.35rem] border border-violet-100 bg-white p-4 text-right">
-                    <div className="mb-3 flex items-center gap-3">
-                      <span className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-2xl", fieldTone.soft, fieldTone.text)}>
-                        <FieldIcon className="h-5 w-5" />
-                      </span>
-                      <p className="text-xs font-black text-slate-400">{field.label}</p>
-                    </div>
-                    <p className="text-sm font-black leading-7 text-slate-800">{field.value}</p>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
-
-          <section className="dashboard-card p-4 sm:p-5 lg:p-6">
-            <div className="mb-5 flex items-center gap-3 text-right">
-              <span className="grid h-12 w-12 place-items-center rounded-[20px] bg-violet-50 text-violet-700">
-                <TrendingUp className="h-6 w-6" />
-              </span>
-              <div>
-                <h2 className="text-xl font-black text-slate-950">تحلیل عملکرد</h2>
-                <p className="mt-1 text-xs font-bold text-slate-500">
-                  نمودار ۷ روز اخیر برای {kind === "product" ? "بازدید و درخواست محصول" : kind === "idea" ? "همراهی و علاقه‌مندی ایده" : "حمایت و پاسخ‌های نیاز"}.
-                </p>
-              </div>
-            </div>
-
-            <div className="overflow-x-auto pb-2">
-              <div className="flex h-[210px] min-w-[520px] items-end gap-2 rounded-[1.6rem] border border-violet-100 bg-gradient-to-b from-violet-50/70 to-white p-4 sm:h-[230px]">
-                {baseTrend.map((point) => (
-                <div key={point.day} className="flex h-full flex-1 flex-col justify-end gap-2">
-                  <div className="flex flex-1 items-end rounded-full bg-white/70 p-1">
-                    <div
-                      className="w-full rounded-full bg-gradient-to-t from-violet-700 to-purple-400 shadow-[0_10px_22px_rgba(124,58,237,0.20)] transition-all"
-                      style={{ height: `${point.value}%` }}
-                    />
-                  </div>
-                  <span className="text-center text-[11px] font-black text-slate-400">{point.day}</span>
-                </div>
-                ))}
-              </div>
-            </div>
-          </section>
-
-          <section className="dashboard-card p-4 sm:p-5 lg:p-6">
-            <div className="mb-5 flex items-center gap-3 text-right">
-              <span className="grid h-12 w-12 place-items-center rounded-[20px] bg-emerald-50 text-emerald-700">
-                <Target className="h-6 w-6" />
-              </span>
-              <div>
-                <h2 className="text-xl font-black text-slate-950">شاخص‌های تحلیلی</h2>
-                <p className="mt-1 text-xs font-bold text-slate-500">تحلیل سریع برای اینکه بفهمی کدام بخش نیاز به بهبود دارد.</p>
-              </div>
-            </div>
-
-            <div className="space-y-4">
-              {analysisRows.map((row) => {
-                const rowTone = toneClasses[row.tone];
-
-                return (
-                  <div key={row.label}>
-                    <div className="mb-2 flex items-center justify-between text-xs font-black">
-                      <span className="text-slate-600">{row.label}</span>
-                      <span className={rowTone.text}>{row.value}٪</span>
-                    </div>
-                    <div className="h-3 overflow-hidden rounded-full bg-violet-50">
-                      <div className={cn("h-full rounded-full", rowTone.dot)} style={{ width: `${row.value}%` }} />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
-        </div>
-
-        <aside className="space-y-5">
-          <section className="dashboard-card p-4 sm:p-5">
-            <div className="mb-4 flex items-center gap-3 text-right">
-              <span className={cn("grid h-11 w-11 place-items-center rounded-2xl", tone.soft, tone.text)}>
-                <CheckCircle2 className="h-5 w-5" />
-              </span>
-              <div>
-                <h2 className="text-lg font-black text-slate-950">{detail.checklistTitle}</h2>
-                <p className="mt-1 text-xs font-bold text-slate-500">{detail.checklistSubtitle}</p>
-              </div>
-            </div>
-
-            <div className="space-y-3">
-              {detail.checklist.map((row) => {
-                const rowTone = toneClasses[row.tone];
-
-                return (
-                  <div key={row.title} className="rounded-[1.2rem] border border-violet-100 bg-white p-3 text-right">
-                    <div className="flex items-start gap-3">
-                      <span className={cn("mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-xl", row.done ? "bg-emerald-50 text-emerald-700" : rowTone.soft, row.done ? "" : rowTone.text)}>
-                        {row.done ? <CheckCircle2 className="h-4 w-4" /> : <Target className="h-4 w-4" />}
-                      </span>
-                      <div>
-                        <p className="text-sm font-black text-slate-800">{row.title}</p>
-                        <p className="mt-1 text-xs font-bold leading-6 text-slate-500">{row.desc}</p>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
-
-          <section className="dashboard-card p-4 sm:p-5">
-            <div className="mb-4 flex items-center gap-3 text-right">
-              <span className="grid h-11 w-11 place-items-center rounded-2xl bg-orange-50 text-orange-700">
-                <Sparkles className="h-5 w-5" />
-              </span>
-              <div>
-                <h2 className="text-lg font-black text-slate-950">{detail.specialTitle}</h2>
-                <p className="mt-1 text-xs font-bold text-slate-500">{detail.specialSubtitle}</p>
-              </div>
-            </div>
-
-            <div className="space-y-2.5">
-              {detail.specialItems.map((row) => {
-                const RowIcon = row.icon;
-                const rowTone = toneClasses[row.tone];
-
-                return (
-                  <div key={row.title} className="rounded-[1.2rem] border border-violet-100 bg-white p-3 text-right">
-                    <div className="flex items-start gap-3">
-                      <span className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-2xl", rowTone.soft, rowTone.text)}>
-                        <RowIcon className="h-4 w-4" />
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <div className="mb-1 flex items-center justify-between gap-2">
-                          <p className="text-sm font-black text-slate-800">{row.title}</p>
-                          <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[10px] font-black", rowTone.soft, rowTone.text)}>{row.status}</span>
-                        </div>
-                        <p className="text-xs font-bold leading-6 text-slate-500">{row.desc}</p>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
-        </aside>
-      </section>
-
-      <section className="dashboard-card p-4 sm:p-5 lg:p-6">
-        <div className="mb-5 flex items-center gap-3 text-right">
-          <span className="grid h-12 w-12 place-items-center rounded-[20px] bg-sky-50 text-sky-700">
-            <MessageCircle className="h-6 w-6" />
-          </span>
-          <div>
-            <h2 className="text-xl font-black text-slate-950">{detail.interactionTitle}</h2>
-            <p className="mt-1 text-xs font-bold text-slate-500">{detail.interactionSubtitle}</p>
-          </div>
-        </div>
-
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {detail.interactions.map((row) => {
-            const rowTone = toneClasses[row.tone];
-
-            return (
-              <article key={`${row.name}-${row.subject}`} className="rounded-[1.4rem] border border-violet-100 bg-white p-4 text-right transition hover:bg-violet-50/25">
-                <div className="mb-3 flex items-center justify-between gap-2">
-                  <span className={cn("rounded-full px-3 py-1 text-[11px] font-black", rowTone.soft, rowTone.text)}>{row.status}</span>
-                  <span className={cn("grid h-9 w-9 place-items-center rounded-2xl", rowTone.soft, rowTone.text)}>
-                    <MessageCircle className="h-4 w-4" />
-                  </span>
-                </div>
-                <h3 className="text-sm font-black text-slate-950">{row.name}</h3>
-                <p className="mt-2 text-xs font-bold leading-6 text-slate-500">{row.subject}</p>
-              </article>
-            );
-          })}
-        </div>
-      </section>
-
-      {editMode ? (
-        <section className="dashboard-card p-4 sm:p-5 lg:p-6">
-          <div className="mb-5 flex items-center gap-3 text-right">
-            <span className="grid h-12 w-12 place-items-center rounded-[20px] bg-violet-50 text-violet-700">
-              <Pencil className="h-6 w-6" />
-            </span>
-            <div>
-              <h2 className="text-xl font-black text-slate-950">ویرایش اطلاعات</h2>
-              <p className="mt-1 text-xs font-bold text-slate-500">فیلدهای این فرم مخصوص همین نوع صفحه چیده شده‌اند و آماده اتصال به API هستند.</p>
-            </div>
-          </div>
-
-          <div className="grid gap-4 lg:grid-cols-2">
-            {detail.editFields.map((field) => (
-              <label key={field.label} className="block text-right">
-                <span className="mb-2 block text-xs font-black text-slate-700">{field.label}</span>
-                <input
-                  defaultValue={field.value}
-                  className="h-[52px] w-full min-w-0 rounded-[20px] border border-violet-100 bg-white px-4 text-sm font-extrabold text-slate-700 outline-none transition focus:border-violet-300 focus:ring-4 focus:ring-violet-100 sm:h-[56px] sm:rounded-[22px]"
-                />
-              </label>
-            ))}
-            <label className="block text-right lg:col-span-2">
-              <span className="mb-2 block text-xs font-black text-slate-700">{detail.textareaLabel}</span>
-              <textarea
-                defaultValue={item.subtitle}
-                className="min-h-[132px] w-full min-w-0 resize-none rounded-[20px] border border-violet-100 bg-white p-4 text-sm font-bold leading-8 text-slate-700 outline-none transition focus:border-violet-300 focus:ring-4 focus:ring-violet-100 sm:min-h-[150px] sm:rounded-[22px]"
-              />
-            </label>
-          </div>
-
-          <div className="mt-5 flex flex-col gap-3 sm:flex-row">
-            <button
-              type="button"
-              onClick={() => setEditMode(false)}
-              className="min-h-[52px] flex-1 rounded-[20px] border border-violet-100 bg-white text-sm font-black text-slate-600 transition hover:-translate-y-0.5 hover:bg-violet-50 hover:text-violet-700"
-            >
-              انصراف
-            </button>
-            <button
-              type="button"
-              onClick={() => setEditMode(false)}
-              className="min-h-[52px] flex-1 rounded-[20px] bg-violet-700 text-sm font-black text-white shadow-[0_16px_34px_rgba(124,58,237,0.18)] transition hover:-translate-y-0.5 hover:bg-violet-800"
-            >
-              ذخیره تغییرات
-            </button>
-          </div>
-        </section>
-      ) : null}
-    </div>
   );
 }
 
@@ -1423,126 +1362,447 @@ function StatusList({
   );
 }
 
-type CompactActionItem = {
-  title: string;
-  context: string;
-  meta: string;
-  status: string;
-  tone: Tone;
-  icon: LucideIcon;
-  action: string;
-};
-
-function CompactActionStrip({
-  title,
-  subtitle,
-  icon: HeaderIcon,
-  items,
-  limit = 3,
-}: {
-  title: string;
-  subtitle: string;
-  icon: LucideIcon;
-  items: CompactActionItem[];
-  limit?: number;
-}) {
-  const [expanded, setExpanded] = useState(false);
-  const visibleItems = expanded ? items : items.slice(0, limit);
-  const hiddenCount = Math.max(0, items.length - limit);
-
-  return (
-    <section className="dashboard-card p-3 sm:p-4">
-      <div className="mb-3 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-        <div className="flex items-center gap-3 text-right">
-          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-violet-50 text-violet-700">
-            <HeaderIcon className="h-5 w-5" />
-          </span>
-          <div>
-            <h2 className="text-base font-black text-slate-950">{title}</h2>
-            <p className="mt-1 text-xs font-bold text-slate-500">{subtitle}</p>
-          </div>
-        </div>
-
-        {hiddenCount > 0 ? (
-          <button
-            type="button"
-            onClick={() => setExpanded((current) => !current)}
-            className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-2xl bg-violet-50 px-4 py-2 text-xs font-black text-violet-700 transition hover:bg-violet-100"
-          >
-            {expanded ? "نمایش کمتر" : `مشاهده ${hiddenCount} مورد دیگر`}
-            <ArrowLeft className={cn("h-4 w-4 transition", expanded ? "rotate-90" : "")} />
-          </button>
-        ) : null}
-      </div>
-
-      <div className="grid gap-2 xl:grid-cols-3">
-        {visibleItems.map((item) => {
-          const Icon = item.icon;
-          const tone = toneClasses[item.tone];
-
-          return (
-            <article
-              key={`${item.context}-${item.title}`}
-              className="group grid min-h-[104px] gap-3 rounded-[1.25rem] border border-violet-100 bg-white p-3 text-right transition hover:-translate-y-0.5 hover:border-violet-200 hover:bg-violet-50/25 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-center xl:grid-cols-[auto_minmax(0,1fr)_auto]"
-            >
-              <span className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-2xl", tone.soft, tone.text)}>
-                <Icon className="h-5 w-5" />
-              </span>
-
-              <div className="min-w-0">
-                <div className="mb-1 flex flex-wrap items-center gap-2">
-                  <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-black", tone.soft, tone.text)}>
-                    {item.status}
-                  </span>
-                  <p className="truncate text-[11px] font-black text-slate-400">{item.context}</p>
-                </div>
-                <h3 className="text-sm font-black leading-6 text-slate-950">{item.title}</h3>
-                <p className="mt-0.5 truncate text-[11px] font-bold text-slate-500">{item.meta}</p>
-              </div>
-
-              <button className="inline-flex cursor-pointer items-center justify-center rounded-2xl bg-white px-3 py-2 text-[11px] font-black text-violet-700 ring-1 ring-violet-100 transition hover:bg-violet-50 sm:self-center lg:col-span-2 xl:col-span-1">
-                {item.action}
-              </button>
-            </article>
-          );
-        })}
-      </div>
-    </section>
-  );
-}
-
 type ProductSortMode = "latest" | "needsAction" | "published" | "requests";
 
 type ProductDashboardItem = WorkItem & {
   updatedAt: number;
   requests: number;
   priority: number;
+  slug: string;
+  name: string;
+  tagline: string;
+  category: string;
+  description: string;
+  rawStatus: string;
+  views: number;
+  saves: number;
+  reactions: number;
+  discussions: number;
+  supports: number;
+  followers: number;
+  cover: string;
+  website: string;
+  platform: string;
+  language: string;
+  accessModel: string;
+  createdAtISO: string;
 };
+
+type ProductManageDiscussion = {
+  id: string;
+  user: string;
+  role: string;
+  question: string;
+  likes: number;
+  time: string;
+  replies: Array<{ user: string; role: string; text: string }>;
+};
+
+// صفحهٔ مدیریتِ واقعیِ یک محصول (جایگزینِ EntityDetailPanelِ ساختگی) — آمار، فیلدها،
+// چک‌لیستِ کاملی و گفت‌وگوهای واقعیِ همان محصول را نشان می‌دهد.
+function ProductManageDetail({
+  item,
+  onBack,
+  onEdit,
+  onDelete,
+  onMediaSaved,
+}: {
+  item: ProductDashboardItem;
+  onBack: () => void;
+  onEdit: () => void;
+  onDelete: () => void;
+  onMediaSaved?: (cover: string) => void;
+}) {
+  const { user } = useCurrentUser();
+  const [discussions, setDiscussions] = useState<ProductManageDiscussion[]>([]);
+  const [loadingDisc, setLoadingDisc] = useState(true);
+  const [cover, setCover] = useState(item.cover);
+  const [videoUrl, setVideoUrl] = useState("");
+  const [savingMedia, setSavingMedia] = useState<null | "image" | "video">(null);
+  const [mediaError, setMediaError] = useState<string | null>(null);
+  const [replyOpen, setReplyOpen] = useState<string | null>(null);
+  const [replyText, setReplyText] = useState("");
+  const [sendingReply, setSendingReply] = useState(false);
+  const [confirmDelMsg, setConfirmDelMsg] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    fetch(`/api/products/${encodeURIComponent(item.slug)}/discussions`, { credentials: "include" })
+      .then((r) => r.json())
+      .then((d) => { if (active) setDiscussions(d.discussions ?? []); })
+      .catch(() => {})
+      .finally(() => { if (active) setLoadingDisc(false); });
+    // وضعیتِ مدیا (ویدیو + تصویر) را از جزئیاتِ محصول می‌خوانیم
+    fetch(`/api/products/${encodeURIComponent(item.slug)}`, { credentials: "include" })
+      .then((r) => r.json())
+      .then((d) => {
+        if (!active) return;
+        const p = (d.product ?? {}) as Record<string, unknown>;
+        const v = (p.videoUrl as string) || ((p.video as { src?: string; url?: string })?.src ?? (p.video as { src?: string; url?: string })?.url) || "";
+        setVideoUrl(typeof v === "string" ? v : "");
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [item.slug]);
+
+  async function uploadMedia(file: File | undefined, kind: "image" | "video") {
+    if (!file) return;
+    setMediaError(null);
+    setSavingMedia(kind);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      fd.append("kind", kind);
+      const up = await fetch("/api/upload", { method: "POST", body: fd, credentials: "include" });
+      const upData = await up.json();
+      if (!up.ok) { setMediaError(upData.message ?? "خطا در آپلود."); return; }
+      const url = upData.url as string;
+      const res = await fetch(`/api/products/${encodeURIComponent(item.slug)}`, {
+        method: "PATCH",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(kind === "image" ? { coverUrl: url } : { videoUrl: url }),
+      });
+      if (!res.ok) { setMediaError("ذخیرهٔ مدیا ناموفق بود."); return; }
+      if (kind === "image") { setCover(url); onMediaSaved?.(url); } else { setVideoUrl(url); }
+    } catch {
+      setMediaError("خطا در ارتباط با سرور.");
+    } finally {
+      setSavingMedia(null);
+    }
+  }
+
+  async function sendReply(discussionId: string) {
+    const text = replyText.trim();
+    if (!text) return;
+    setSendingReply(true);
+    try {
+      const res = await fetch(`/api/products/${encodeURIComponent(item.slug)}/discussions/${discussionId}/replies`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text, user: user?.name ?? "سازنده", role: "سازنده" }),
+      });
+      if (res.ok) {
+        setDiscussions((ds) => ds.map((d) => (d.id === discussionId ? { ...d, replies: [...d.replies, { user: user?.name ?? "سازنده", role: "سازنده", text }] } : d)));
+        setReplyText("");
+        setReplyOpen(null);
+      }
+    } catch { /* بی‌صدا */ } finally {
+      setSendingReply(false);
+    }
+  }
+
+  async function deleteMessage(discussionId: string) {
+    setDeletingId(discussionId);
+    try {
+      const res = await fetch(`/api/products/${encodeURIComponent(item.slug)}/discussions/${discussionId}`, { method: "DELETE", credentials: "include" });
+      if (res.ok) setDiscussions((ds) => ds.filter((d) => d.id !== discussionId));
+    } catch { /* بی‌صدا */ } finally {
+      setDeletingId(null);
+      setConfirmDelMsg(null);
+    }
+  }
+
+  const tone = toneClasses[item.tone];
+  const isLive = item.rawStatus === "published" || item.rawStatus === "approved";
+
+  const checklist = [
+    { ok: Boolean(cover), title: "تصویر اصلی محصول", desc: cover ? "تصویر بارگذاری شده است." : "هنوز تصویری بارگذاری نشده." },
+    { ok: item.tagline.trim().length >= 8, title: "جملهٔ معرفی (Tagline)", desc: item.tagline.trim() ? "ثبت شده است." : "یک جملهٔ کوتاهِ جذاب اضافه کن." },
+    { ok: item.description.trim().length >= 60, title: "توضیح کامل", desc: item.description.trim().length >= 60 ? "به‌اندازهٔ کافی کامل است." : "توضیحِ کامل‌تری بنویس." },
+    { ok: Boolean(item.category), title: "دسته‌بندی", desc: item.category || "یک دسته‌بندی انتخاب کن." },
+  ];
+  const completeness = Math.round((checklist.filter((c) => c.ok).length / checklist.length) * 100);
+
+  const stats = [
+    { label: "بازدید", value: toFa(item.views), icon: TrendingUp, tone: "violet" as Tone },
+    { label: "ذخیره", value: toFa(item.saves), icon: Bookmark, tone: "sky" as Tone },
+    { label: "حمایت", value: toFa(item.supports), icon: Heart, tone: "rose" as Tone },
+    { label: "گفت‌وگو", value: toFa(item.discussions), icon: MessageCircle, tone: "emerald" as Tone },
+    { label: "دنبال‌کننده", value: toFa(item.followers), icon: Users, tone: "orange" as Tone },
+    { label: "واکنش", value: toFa(item.reactions), icon: ThumbsUp, tone: "violet" as Tone },
+  ];
+
+  const createdFa = item.createdAtISO ? new Date(item.createdAtISO).toLocaleDateString("fa-IR", { year: "numeric", month: "long", day: "numeric" }) : "—";
+
+  return (
+    <div className="dashboard-panel-enter space-y-5">
+      <section className="dashboard-card overflow-hidden p-4 sm:p-5 lg:p-6">
+        <button type="button" onClick={onBack} className="mb-4 inline-flex items-center gap-2 rounded-2xl border border-violet-100 bg-white px-4 py-2 text-xs font-black text-violet-700 transition hover:bg-violet-50">
+          <ArrowLeft className="h-4 w-4 rotate-180" /> بازگشت به لیست
+        </button>
+        <div className="flex min-w-0 flex-col justify-between gap-4 xl:flex-row xl:items-center">
+          <div className="flex min-w-0 items-start gap-3 sm:gap-4">
+            <span className="grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-[26px] bg-violet-50 text-violet-700">
+              {cover ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={cover} alt={item.name} className="h-full w-full object-cover" />
+              ) : (
+                <Box className="h-8 w-8" />
+              )}
+            </span>
+            <div className="min-w-0">
+              <div className="mb-1 flex flex-wrap items-center gap-2">
+                <span className={cn("inline-flex rounded-full px-3 py-1 text-[11px] font-black", tone.soft, tone.text)}>{item.status}</span>
+                <span className="text-[11px] font-bold text-slate-400">{item.category || "محصول"}</span>
+              </div>
+              <h1 className="break-words text-xl font-black leading-tight text-slate-950 sm:text-2xl">{item.name}</h1>
+              <p className="mt-1 line-clamp-2 max-w-3xl text-sm font-bold leading-7 text-slate-500">{item.tagline || item.description}</p>
+            </div>
+          </div>
+          <div className="grid w-full gap-2.5 sm:w-auto sm:grid-cols-3 xl:flex">
+            {isLive ? (
+              <Link href={`/products/${encodeURIComponent(item.slug)}`} className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl border border-violet-100 bg-white px-4 text-xs font-black text-violet-700 transition hover:bg-violet-50">
+                <Globe2 className="h-4 w-4" /> مشاهده صفحهٔ عمومی
+              </Link>
+            ) : (
+              <span className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl border border-slate-100 bg-slate-50 px-4 text-xs font-black text-slate-400">
+                <Clock className="h-4 w-4" /> در انتظار تأیید
+              </span>
+            )}
+            <button type="button" onClick={onEdit} className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl bg-violet-700 px-4 text-xs font-black text-white transition hover:bg-violet-800">
+              <Pencil className="h-4 w-4" /> ویرایش محصول
+            </button>
+            <button type="button" onClick={onDelete} className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl border border-rose-100 bg-white px-4 text-xs font-black text-rose-500 transition hover:bg-rose-50">
+              <Trash2 className="h-4 w-4" /> حذف
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <section className="grid gap-3 min-[520px]:grid-cols-3 xl:grid-cols-6">
+        {stats.map((st) => {
+          const t = toneClasses[st.tone];
+          const StIcon = st.icon;
+          return (
+            <article key={st.label} className="dashboard-card p-3 text-right sm:p-4">
+              <span className={cn("mb-3 grid h-10 w-10 place-items-center rounded-2xl", t.soft, t.text)}><StIcon className="h-5 w-5" /></span>
+              <p className="text-2xl font-black text-slate-950">{st.value}</p>
+              <p className="mt-1 text-xs font-bold text-slate-500">{st.label}</p>
+            </article>
+          );
+        })}
+      </section>
+
+      <section className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="space-y-5">
+          <SectionShell title="مدیریت مدیا" subtitle="تصویر اصلی و ویدیوی معرفیِ محصول را همین‌جا عوض کن." icon={Video}>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="rounded-2xl border border-slate-100 bg-white p-3 text-right">
+                <p className="mb-2 text-xs font-black text-slate-700">تصویر اصلی</p>
+                <div className="overflow-hidden rounded-xl border border-slate-100 bg-slate-50">
+                  {cover ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={cover} alt={item.name} className="h-36 w-full object-cover" />
+                  ) : (
+                    <div className="grid h-36 w-full place-items-center text-slate-300"><Box className="h-10 w-10" /></div>
+                  )}
+                </div>
+                <label className="mt-2 inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-violet-100 bg-violet-50 px-3 py-2 text-[11px] font-black text-violet-700 transition hover:bg-violet-100">
+                  <Upload className={cn("h-3.5 w-3.5", savingMedia === "image" && "animate-pulse")} />
+                  {savingMedia === "image" ? "در حال آپلود…" : cover ? "تغییر تصویر" : "بارگذاری تصویر"}
+                  <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" disabled={savingMedia !== null} onChange={(e) => uploadMedia(e.target.files?.[0], "image")} />
+                </label>
+              </div>
+              <div className="rounded-2xl border border-slate-100 bg-white p-3 text-right">
+                <p className="mb-2 text-xs font-black text-slate-700">ویدیوی معرفی</p>
+                <div className="overflow-hidden rounded-xl border border-slate-100 bg-slate-50">
+                  {videoUrl ? (
+                    <video src={videoUrl} controls className="h-36 w-full bg-black object-contain" />
+                  ) : (
+                    <div className="grid h-36 w-full place-items-center text-slate-300"><Video className="h-10 w-10" /></div>
+                  )}
+                </div>
+                <label className="mt-2 inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-violet-100 bg-violet-50 px-3 py-2 text-[11px] font-black text-violet-700 transition hover:bg-violet-100">
+                  <Upload className={cn("h-3.5 w-3.5", savingMedia === "video" && "animate-pulse")} />
+                  {savingMedia === "video" ? "در حال آپلود…" : videoUrl ? "تغییر ویدیو" : "بارگذاری ویدیو"}
+                  <input type="file" accept="video/mp4,video/webm" className="hidden" disabled={savingMedia !== null} onChange={(e) => uploadMedia(e.target.files?.[0], "video")} />
+                </label>
+              </div>
+            </div>
+            {mediaError ? <p className="mt-2 text-xs font-black text-rose-600">{mediaError}</p> : null}
+          </SectionShell>
+
+          <SectionShell title="گفت‌وگوها و پیام‌های کاربران" subtitle="پاسخ بده یا پیامِ نامناسب را حذف کن." icon={MessageCircle}>
+            {loadingDisc ? (
+              <p className="text-center text-sm font-bold text-slate-400">در حال بارگذاری…</p>
+            ) : discussions.length === 0 ? (
+              <p className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-sm font-bold text-slate-400">هنوز گفت‌وگویی روی این محصول ثبت نشده است.</p>
+            ) : (
+              <div className="space-y-3">
+                {discussions.map((d) => (
+                  <div key={d.id} className="rounded-2xl border border-slate-100 bg-white p-3.5 text-right">
+                    <div className="mb-1.5 flex items-center justify-between gap-2">
+                      <p className="truncate text-sm font-black text-slate-800">{d.user}</p>
+                      <div className="flex shrink-0 items-center gap-2">
+                        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-400"><Heart className="h-3.5 w-3.5" /> {toFa(d.likes)}</span>
+                        {confirmDelMsg === d.id ? (
+                          <span className="inline-flex items-center gap-1">
+                            <button type="button" onClick={() => deleteMessage(d.id)} disabled={deletingId === d.id} className="rounded-lg bg-rose-600 px-2 py-1 text-[10px] font-black text-white transition hover:bg-rose-700 disabled:opacity-60">{deletingId === d.id ? "…" : "حذف"}</button>
+                            <button type="button" onClick={() => setConfirmDelMsg(null)} className="rounded-lg bg-slate-100 px-2 py-1 text-[10px] font-black text-slate-500 transition hover:bg-slate-200">لغو</button>
+                          </span>
+                        ) : (
+                          <button type="button" onClick={() => setConfirmDelMsg(d.id)} aria-label="حذف پیام" className="grid h-7 w-7 place-items-center rounded-lg text-slate-300 transition hover:bg-rose-50 hover:text-rose-500"><Trash2 className="h-3.5 w-3.5" /></button>
+                        )}
+                      </div>
+                    </div>
+                    <p className="text-sm font-semibold leading-7 text-slate-600">{d.question}</p>
+                    {d.replies.length > 0 ? (
+                      <div className="mt-2 space-y-2 border-r-2 border-violet-100 pr-3">
+                        {d.replies.map((r, ri) => (
+                          <div key={ri}>
+                            <p className="text-[11px] font-black text-violet-700">{r.user}</p>
+                            <p className="text-xs font-semibold leading-6 text-slate-500">{r.text}</p>
+                          </div>
+                        ))}
+                      </div>
+                    ) : null}
+                    {replyOpen === d.id ? (
+                      <div className="mt-2.5 flex items-end gap-2">
+                        <textarea value={replyText} onChange={(e) => setReplyText(e.target.value)} rows={2} placeholder="پاسخت را بنویس…" className="min-h-[44px] flex-1 resize-none rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs font-semibold leading-6 text-slate-700 outline-none transition focus:border-violet-300 focus:bg-white focus:ring-4 focus:ring-violet-100" />
+                        <button type="button" onClick={() => sendReply(d.id)} disabled={sendingReply || !replyText.trim()} className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-violet-700 px-3 text-xs font-black text-white transition hover:bg-violet-800 disabled:opacity-50">
+                          <Send className={cn("h-3.5 w-3.5", sendingReply && "animate-pulse")} /> ارسال
+                        </button>
+                      </div>
+                    ) : (
+                      <button type="button" onClick={() => { setReplyOpen(d.id); setReplyText(""); }} className="mt-2 inline-flex items-center gap-1 text-[11px] font-black text-violet-600 transition hover:text-violet-800"><Send className="h-3.5 w-3.5" /> پاسخ بده</button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </SectionShell>
+        </div>
+
+        <div className="space-y-5">
+          <SectionShell title="کاملیِ صفحهٔ محصول" subtitle="هرچه کامل‌تر، شانس تأیید و اعتمادِ بیشتر." icon={Gauge}>
+            <div className="mb-3 rounded-2xl bg-violet-50/70 p-3 text-center">
+              <p className="text-2xl font-black text-violet-700">{toFa(completeness)}٪</p>
+              <div className="mt-2 h-2 overflow-hidden rounded-full bg-white">
+                <div className="h-full rounded-full bg-violet-700 transition-all" style={{ width: `${completeness}%` }} />
+              </div>
+            </div>
+            <div className="space-y-2">
+              {checklist.map((c) => (
+                <div key={c.title} className="flex items-start gap-2.5 rounded-2xl border border-slate-100 bg-white p-3 text-right">
+                  <span className={cn("mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full", c.ok ? "bg-emerald-50 text-emerald-600" : "bg-orange-50 text-orange-500")}>
+                    {c.ok ? <CheckCircle2 className="h-4 w-4" /> : <Clock className="h-3.5 w-3.5" />}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-xs font-black text-slate-800">{c.title}</p>
+                    <p className="mt-0.5 text-[11px] font-bold text-slate-400">{c.desc}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </SectionShell>
+
+          <SectionShell title="اطلاعات محصول" subtitle="" icon={LayoutGrid}>
+            <div className="space-y-2.5">
+              {[
+                { label: "دسته‌بندی", value: item.category || "—" },
+                { label: "وضعیت", value: item.status },
+                { label: "تاریخ ثبت", value: createdFa },
+                { label: "نشانی صفحه", value: `/products/${item.slug}` },
+              ].map((f) => (
+                <div key={f.label} className="flex items-center justify-between gap-3 rounded-2xl border border-slate-100 bg-white px-3.5 py-2.5">
+                  <span className="shrink-0 text-xs font-bold text-slate-400">{f.label}</span>
+                  <span className="truncate text-xs font-black text-slate-800" dir={f.label === "نشانی صفحه" ? "ltr" : "rtl"}>{f.value}</span>
+                </div>
+              ))}
+            </div>
+          </SectionShell>
+        </div>
+      </section>
+    </div>
+  );
+}
 
 function ProductsDashboardPanel() {
   const [sortMode, setSortMode] = useState<ProductSortMode>("needsAction");
   const [page, setPage] = useState(1);
   const [showAllProductTasks, setShowAllProductTasks] = useState(false);
+  const [editing, setEditing] = useState<ProductDashboardItem | null>(null);
+  const [confirmDel, setConfirmDel] = useState<ProductDashboardItem | null>(null);
+  const [removing, setRemoving] = useState<string | null>(null);
   const [selectedProduct, setSelectedProduct] = useState<ProductDashboardItem | null>(null);
   const perPage = 4;
 
-  const products: ProductDashboardItem[] = [
-    { title: "ابزار مدیریت سفارش اینستاگرام", subtitle: "محصول SaaS برای مدیریت پیام، سفارش و مشتری.", status: "منتشر شده", meta: "۲,۴۰۰ بازدید · ۱۸ درخواست اطلاعات", icon: Box, tone: "violet", action: "مدیریت محصول", updatedAt: 12, requests: 18, priority: 2 },
-    { title: "ربات حسابداری سبز", subtitle: "محصول دیجیتال برای کسب‌وکارهای کوچک.", status: "در انتظار تأیید", meta: "ارسال شده برای بررسی ادمین", icon: PackageCheck, tone: "emerald", action: "مشاهده وضعیت", updatedAt: 9, requests: 6, priority: 3 },
-    { title: "پکیج آموزش آنلاین بیان", subtitle: "محصول آموزشی با دسترسی مرحله‌ای.", status: "نیازمند اصلاح", meta: "قیمت و روش خرید ناقص است", icon: ClipboardList, tone: "orange", action: "تکمیل اطلاعات", updatedAt: 16, requests: 11, priority: 8 },
-    { title: "قالب آماده صفحه محصول", subtitle: "قالب قابل استفاده برای فروشگاه‌ها و سازنده‌ها.", status: "پیش‌نویس", meta: "نیازمند تصویر اصلی و توضیح کوتاه", icon: LayoutGrid, tone: "sky", action: "ادامه ویرایش", updatedAt: 6, requests: 2, priority: 7 },
-    { title: "مینی‌دوره تولید محتوا", subtitle: "محصول آموزشی کوتاه برای پیج‌های فروشگاهی.", status: "نیازمند اصلاح", meta: "ویدئوی معرفی هنوز بارگذاری نشده", icon: Sparkles, tone: "orange", action: "رفع نقص", updatedAt: 4, requests: 9, priority: 9 },
-    { title: "چک‌لیست مدیریت سفارش", subtitle: "فایل دیجیتال برای نظم‌دادن به فروش روزانه.", status: "منتشر شده", meta: "۸۹۰ بازدید · ۵ درخواست اطلاعات", icon: CheckCircle2, tone: "emerald", action: "مشاهده آمار", updatedAt: 18, requests: 5, priority: 1 },
-    { title: "ابزار زمان‌بندی محتوا", subtitle: "محصول نرم‌افزاری برای برنامه‌ریزی پست‌ها.", status: "در انتظار تأیید", meta: "در صف بررسی کیفیت و امنیت", icon: CalendarCheck, tone: "violet", action: "مشاهده وضعیت", updatedAt: 2, requests: 4, priority: 4 },
-  ];
+  const [products, setProducts] = useState<ProductDashboardItem[]>([]);
+  const [productsLoading, setProductsLoading] = useState(true);
 
-  const productTasks = [
-    { title: "روش خرید ناقص است", status: "مهم", tone: "orange" as Tone, icon: CreditCard, product: "پکیج آموزش آنلاین بیان", action: "تکمیل", meta: "قیمت و مسیر خرید" },
-    { title: "۲ پیام بی‌پاسخ داری", status: "پاسخ بده", tone: "violet" as Tone, icon: MessageCircle, product: "ابزار مدیریت سفارش", action: "پاسخ", meta: "آخرین پیام: ۱ ساعت پیش" },
-    { title: "تصویر دوم ضعیف است", status: "بهبود", tone: "sky" as Tone, icon: Sparkles, product: "مینی‌دوره تولید محتوا", action: "آپلود", meta: "اعتماد صفحه محصول" },
-    { title: "توضیح کوتاه نامشخص است", status: "اصلاح", tone: "orange" as Tone, icon: ClipboardList, product: "قالب آماده صفحه محصول", action: "ویرایش", meta: "زیرعنوان محصول" },
-    { title: "ویدئوی معرفی نداری", status: "پیشنهاد", tone: "emerald" as Tone, icon: Sparkles, product: "ربات حسابداری سبز", action: "افزودن", meta: "افزایش نرخ تبدیل" },
-  ];
+  useEffect(() => {
+    let active = true;
+    const STATUS_FA: Record<string, { label: string; tone: Tone; action: string }> = {
+      published: { label: "منتشر شده", tone: "emerald", action: "مشاهده محصول" },
+      approved: { label: "تأییدشده", tone: "emerald", action: "مشاهده محصول" },
+      pending_review: { label: "در انتظار تأیید", tone: "violet", action: "مشاهده وضعیت" },
+      needs_edit: { label: "نیازمند اصلاح", tone: "orange", action: "تکمیل اطلاعات" },
+      draft: { label: "پیش‌نویس", tone: "sky", action: "ادامه ویرایش" },
+      paused: { label: "متوقف", tone: "orange", action: "مشاهده وضعیت" },
+      rejected: { label: "ردشده", tone: "rose", action: "مشاهده دلیل" },
+      removed: { label: "حذف‌شده", tone: "rose", action: "مشاهده" },
+    };
+    fetch("/api/me/products", { credentials: "include" })
+      .then((r) => r.json())
+      .then((d: { products?: Array<{ slug: string; title: string; tagline?: string; description?: string; category?: string; status: string; viewCount?: number; saveCount?: number; reactionCount?: number; discussionCount?: number; supportCount?: number; followerCount?: number; cover?: string; website?: string; platform?: string; language?: string; accessModel?: string; createdAt?: string }> }) => {
+        if (!active) return;
+        const mapped: ProductDashboardItem[] = (d.products ?? []).map((p, i) => {
+          const s = STATUS_FA[p.status] ?? { label: p.status, tone: "violet" as Tone, action: "مشاهده" };
+          return {
+            title: p.title,
+            subtitle: p.tagline || p.category || "محصول رواج",
+            status: s.label,
+            meta: `${(p.viewCount ?? 0).toLocaleString("fa-IR")} بازدید · ${(p.saveCount ?? 0).toLocaleString("fa-IR")} ذخیره · ${(p.discussionCount ?? 0).toLocaleString("fa-IR")} گفت‌وگو`,
+            icon: Box,
+            tone: s.tone,
+            action: s.action,
+            updatedAt: i,
+            requests: p.discussionCount ?? 0,
+            priority: p.status === "needs_edit" ? 9 : p.status === "pending_review" ? 5 : 1,
+            slug: p.slug,
+            name: p.title,
+            tagline: p.tagline ?? "",
+            category: p.category ?? "",
+            description: p.description ?? "",
+            rawStatus: p.status,
+            views: p.viewCount ?? 0,
+            saves: p.saveCount ?? 0,
+            reactions: p.reactionCount ?? 0,
+            discussions: p.discussionCount ?? 0,
+            supports: p.supportCount ?? 0,
+            followers: p.followerCount ?? 0,
+            cover: p.cover ?? "",
+            website: p.website ?? "",
+            platform: p.platform ?? "",
+            language: p.language ?? "",
+            accessModel: p.accessModel ?? "",
+            createdAtISO: p.createdAt ?? "",
+          };
+        });
+        setProducts(mapped);
+        setProductsLoading(false);
+      })
+      .catch(() => active && setProductsLoading(false));
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // اقدام‌های فوریِ واقعی: محصول‌هایی که وضعیتشان نیازمند رسیدگی است
+  const productTasks = products
+    .filter((p) => p.status === "نیازمند اصلاح" || p.status === "در انتظار تأیید" || p.status === "پیش‌نویس")
+    .map((p) => {
+      const meta =
+        p.status === "نیازمند اصلاح"
+          ? { status: "نیازمند اصلاح", tone: "orange" as Tone, icon: ClipboardList, action: "تکمیل اطلاعات" }
+          : p.status === "در انتظار تأیید"
+            ? { status: "در انتظار تأیید", tone: "violet" as Tone, icon: Clock, action: "مشاهده وضعیت" }
+            : { status: "پیش‌نویس", tone: "sky" as Tone, icon: Pencil, action: "ادامه ویرایش" };
+      return { title: p.title, product: p.category || "محصول", meta: p.subtitle, slug: p.slug, ...meta };
+    });
 
   const visibleProductTasks = showAllProductTasks ? productTasks : productTasks.slice(0, 3);
   const hiddenProductTasksCount = Math.max(0, productTasks.length - 3);
@@ -1550,7 +1810,7 @@ function ProductsDashboardPanel() {
   const sortOptions: Array<{ value: ProductSortMode; label: string; hint: string }> = [
     { value: "needsAction", label: "نیازمند اقدام", hint: "اول نقص‌ها" },
     { value: "latest", label: "جدیدترین", hint: "آخرین تغییر" },
-    { value: "requests", label: "درخواست بیشتر", hint: "براساس پیام‌ها" },
+    { value: "requests", label: "بیشترین گفت‌وگو", hint: "بر اساس گفت‌وگوها" },
     { value: "published", label: "منتشرشده‌ها", hint: "فعال‌ها اول" },
   ];
 
@@ -1580,8 +1840,88 @@ function ProductsDashboardPanel() {
     setPage(1);
   }
 
+  const patchFields = (p: ProductDashboardItem, vals: Record<string, string>): ProductDashboardItem => ({
+    ...p,
+    title: vals.name,
+    name: vals.name,
+    tagline: vals.tagline,
+    subtitle: vals.tagline || p.category || "محصول رواج",
+    description: vals.description,
+    category: vals.category,
+    platform: vals.platform ?? p.platform,
+    language: vals.language ?? p.language,
+    accessModel: vals.accessModel ?? p.accessModel,
+    website: vals.website ?? p.website,
+  });
+
+  const saveEdit = (vals: Record<string, string>) => {
+    if (!editing) return;
+    const slug = editing.slug;
+    setProducts((ps) => ps.map((p) => (p.slug === slug ? patchFields(p, vals) : p)));
+    setSelectedProduct((sp) => (sp && sp.slug === slug ? patchFields(sp, vals) : sp));
+    setEditing(null);
+    fetch(`/api/products/${encodeURIComponent(slug)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify({ name: vals.name, tagline: vals.tagline, description: vals.description, category: vals.category, platform: vals.platform, language: vals.language, accessModel: vals.accessModel, website: vals.website }),
+    }).catch(() => {});
+  };
+
+  const doDelete = () => {
+    if (!confirmDel) return;
+    const slug = confirmDel.slug;
+    setConfirmDel(null);
+    setSelectedProduct((sp) => (sp && sp.slug === slug ? null : sp));
+    setRemoving(slug);
+    window.setTimeout(() => {
+      setProducts((ps) => ps.filter((p) => p.slug !== slug));
+      setRemoving(null);
+      fetch(`/api/products/${encodeURIComponent(slug)}`, { method: "DELETE", credentials: "include" }).catch(() => {});
+    }, 230);
+  };
+
+  const productModals = (
+    <>
+      {editing ? (
+        <EditEntityModal
+          heading="ویرایش محصول"
+          fields={[
+            { key: "name", label: "نام محصول" },
+            { key: "tagline", label: "جمله معرفی (Tagline)" },
+            { key: "category", label: "دسته‌بندی" },
+            { key: "platform", label: "پلتفرم" },
+            { key: "language", label: "زبان" },
+            { key: "accessModel", label: "مدل دسترسی" },
+            { key: "website", label: "لینک رسمی" },
+            { key: "description", label: "توضیحات کامل", type: "textarea" },
+          ]}
+          initial={{ name: editing.name, tagline: editing.tagline, category: editing.category, platform: editing.platform, language: editing.language, accessModel: editing.accessModel, website: editing.website, description: editing.description }}
+          onSave={saveEdit}
+          onCancel={() => setEditing(null)}
+        />
+      ) : null}
+      {confirmDel ? <ConfirmDeleteModal message={`محصول «${confirmDel.title}» برای همیشه حذف شود؟`} onConfirm={doDelete} onCancel={() => setConfirmDel(null)} /> : null}
+    </>
+  );
+
   if (selectedProduct) {
-    return <EntityDetailPanel item={selectedProduct} kind="product" onBack={() => setSelectedProduct(null)} />;
+    return (
+      <>
+        <ProductManageDetail
+          item={selectedProduct}
+          onBack={() => setSelectedProduct(null)}
+          onEdit={() => setEditing(selectedProduct)}
+          onDelete={() => setConfirmDel(selectedProduct)}
+          onMediaSaved={(cover) => {
+            const slug = selectedProduct.slug;
+            setProducts((ps) => ps.map((p) => (p.slug === slug ? { ...p, cover } : p)));
+            setSelectedProduct((sp) => (sp ? { ...sp, cover } : sp));
+          }}
+        />
+        {productModals}
+      </>
+    );
   }
 
   return (
@@ -1592,6 +1932,7 @@ function ProductsDashboardPanel() {
         subtitle="همه محصول‌هایی که ثبت کرده‌ای، وضعیت بررسی، بازدید، واکنش‌ها و کارهای لازم برای انتشار اینجا مدیریت می‌شوند."
         icon={Box}
         primaryAction="ثبت محصول جدید"
+        primaryActionView="product-submit"
       />
 
       <DashboardMetricCards
@@ -1599,10 +1940,11 @@ function ProductsDashboardPanel() {
           { label: "کل محصولات", value: String(products.length), detail: "محصول ثبت‌شده", icon: Box, tone: "violet" },
           { label: "منتشر شده", value: String(products.filter((item) => item.status === "منتشر شده").length), detail: "قابل مشاهده برای کاربران", icon: CheckCircle2, tone: "emerald" },
           { label: "نیازمند اصلاح", value: String(products.filter((item) => item.status === "نیازمند اصلاح").length), detail: "برای انتشار کاملش کن", icon: ClipboardList, tone: "orange" },
-          { label: "درخواست خرید/اطلاعات", value: String(products.reduce((sum, item) => sum + item.requests, 0)), detail: "از کاربران دریافت شده", icon: Inbox, tone: "sky" },
+          { label: "گفت‌وگوها", value: String(products.reduce((sum, item) => sum + item.discussions, 0)), detail: "روی محصول‌های تو", icon: MessageCircle, tone: "sky" },
         ]}
       />
 
+      {productTasks.length > 0 ? (
       <section className="dashboard-card p-3 sm:p-4">
         <div className="mb-3 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
           <div className="flex items-center gap-3 text-right">
@@ -1612,7 +1954,7 @@ function ProductsDashboardPanel() {
             <div>
               <h2 className="text-base font-black text-slate-950">اقدام‌های فوری محصولات</h2>
               <p className="mt-1 text-xs font-bold text-slate-500">
-                فقط ۳ مورد اول نمایش داده می‌شود تا سریع بفهمی هر محصول چه چیزی کم دارد.
+                محصول‌هایی که برای انتشار یا تأیید نیاز به رسیدگی دارند.
               </p>
             </div>
           </div>
@@ -1654,14 +1996,15 @@ function ProductsDashboardPanel() {
                   <p className="mt-0.5 truncate text-[11px] font-bold text-slate-500">{task.meta}</p>
                 </div>
 
-                <button className="inline-flex cursor-pointer items-center justify-center rounded-2xl bg-white px-3 py-2 text-[11px] font-black text-violet-700 ring-1 ring-violet-100 transition hover:bg-violet-50 sm:self-center lg:col-span-2 xl:col-span-1">
+                <Link href={`/products/${encodeURIComponent(task.slug)}`} className="inline-flex cursor-pointer items-center justify-center rounded-2xl bg-white px-3 py-2 text-[11px] font-black text-violet-700 ring-1 ring-violet-100 transition hover:bg-violet-50 sm:self-center lg:col-span-2 xl:col-span-1">
                   {task.action}
-                </button>
+                </Link>
               </article>
             );
           })}
         </div>
       </section>
+      ) : null}
 
       <SectionShell title="لیست محصولات" subtitle="مرتب‌سازی و صفحه‌بندی واقعی روی همین لیست اعمال می‌شود." icon={LayoutGrid}>
         <div className="mb-5 rounded-[1.4rem] border border-violet-100 bg-violet-50/35 p-2.5">
@@ -1685,12 +2028,27 @@ function ProductsDashboardPanel() {
           </div>
         </div>
 
-        <div className="grid gap-3 lg:grid-cols-2 2xl:grid-cols-3">
-          {pagedProducts.map((item) => (
-            <WorkItemCard key={item.title} item={item} onOpen={() => setSelectedProduct(item)} />
-          ))}
-        </div>
+        {productsLoading ? (
+          <p className="py-8 text-center text-sm font-bold text-slate-400">در حال بارگذاری محصولات تو…</p>
+        ) : sortedProducts.length === 0 ? (
+          <div className="rounded-[1.4rem] border border-dashed border-violet-200 bg-violet-50/40 px-4 py-10 text-center">
+            <p className="text-sm font-black text-slate-700">هنوز محصولی ثبت نکرده‌ای.</p>
+            <Link href="/me?view=product-submit" className="mt-3 inline-block rounded-2xl bg-[#35108E] px-5 py-2.5 text-sm font-black text-white transition hover:bg-[#18133D]">
+              ثبت محصول جدید
+            </Link>
+          </div>
+        ) : (
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {pagedProducts.map((item) => (
+              <div key={item.slug || item.title} className={cn("group relative transition-all duration-200 ease-out", removing === item.slug && "scale-95 opacity-0")}>
+                <WorkItemCard item={item} onOpen={() => setSelectedProduct(item)} />
+                <CardHoverActions onEdit={(e) => { e.stopPropagation(); setEditing(item); }} onDelete={(e) => { e.stopPropagation(); setConfirmDel(item); }} />
+              </div>
+            ))}
+          </div>
+        )}
 
+        {pageCount > 1 ? (
         <div className="mt-5 flex flex-col items-center justify-between gap-3 rounded-[1.4rem] border border-violet-100 bg-white px-4 py-3 sm:flex-row">
           <p className="text-xs font-black text-slate-500">
             نمایش {(safePage - 1) * perPage + 1} تا {Math.min(safePage * perPage, sortedProducts.length)} از {sortedProducts.length} محصول
@@ -1732,164 +2090,967 @@ function ProductsDashboardPanel() {
             </button>
           </div>
         </div>
+        ) : null}
       </SectionShell>
+
+      {productModals}
     </div>
   );
 }
 
 
+const REVIEW_STATUS_LABEL: Record<string, string> = {
+  published: "منتشر شده",
+  pending_review: "در انتظار بررسی",
+  needs_changes: "نیازمند اصلاح",
+  rejected: "رد شده",
+  draft: "پیش‌نویس",
+};
+function reviewStatusFa(status: string) {
+  return REVIEW_STATUS_LABEL[status] ?? status;
+}
+
+type MyNeed = { slug: string; title: string; subtitle: string; description?: string; category: string; status: string; wants: number; testers: number; createdAt: string };
+
 function NeedsDashboardPanel() {
-  const [selectedNeed, setSelectedNeed] = useState<WorkItem | null>(null);
+  const [needs, setNeeds] = useState<MyNeed[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [editing, setEditing] = useState<MyNeed | null>(null);
+  const [confirmDel, setConfirmDel] = useState<MyNeed | null>(null);
+  const [removing, setRemoving] = useState<string | null>(null);
+  const [selectedNeed, setSelectedNeed] = useState<MyNeed | null>(null);
 
-  const needs: WorkItem[] = [
-    { title: "نیاز به داشبورد فروش ساده", subtitle: "برای فروشگاه‌های کوچک که اکسل و پیام‌ها را جدا مدیریت می‌کنند.", status: "داغ شده", meta: "۵۶ حمایت · ۱۴ نفر حاضر به تست", icon: Target, tone: "orange", action: "مشاهده نیاز" },
-    { title: "ابزار ثبت سفارش واتساپ", subtitle: "نیاز ثبت‌شده برای مدیریت سفارش‌های دستی.", status: "در حال گفت‌وگو", meta: "۸ پاسخ جدید", icon: ClipboardList, tone: "sky", action: "بررسی پاسخ‌ها" },
-    { title: "سیستم رزرو ساده برای مربی‌ها", subtitle: "نیاز تازه با چند راه‌حل پیشنهادی.", status: "منتشر شده", meta: "۳ سازنده علاقه‌مند", icon: CalendarCheck, tone: "emerald", action: "پیگیری" },
-  ];
+  useEffect(() => {
+    let active = true;
+    fetch("/api/me/needs", { credentials: "include" })
+      .then((r) => r.json())
+      .then((d) => {
+        if (!active) return;
+        setNeeds(d.needs ?? []);
+        setLoading(false);
+      })
+      .catch(() => active && setLoading(false));
+    return () => {
+      active = false;
+    };
+  }, []);
 
-  const needActions: CompactActionItem[] = [
-    { title: "نیاز واتساپ را شفاف‌تر کن", context: "ابزار ثبت سفارش واتساپ", meta: "برای اتصال بهتر به سازنده‌ها", status: "اقدام", tone: "orange", icon: ClipboardList, action: "ویرایش" },
-    { title: "۸ پاسخ جدید را بررسی کن", context: "داشبورد فروش ساده", meta: "گفت‌وگوها روی تصمیم سازنده اثر دارند", status: "پاسخ‌ها", tone: "violet", icon: MessageCircle, action: "بررسی" },
-    { title: "یک سازنده اعلام علاقه کرده", context: "داشبورد فروش ساده", meta: "می‌تواند نمونه اولیه طراحی کند", status: "جدید", tone: "emerald", icon: User, action: "اتصال" },
-    { title: "محصول مرتبط پیدا شد", context: "ابزار مدیریت سفارش", meta: "ممکن است نیاز تو را سریع‌تر پوشش دهد", status: "مرتبط", tone: "sky", icon: Box, action: "مشاهده" },
-  ];
+  const saveEdit = (vals: Record<string, string>) => {
+    if (!editing) return;
+    const slug = editing.slug;
+    setNeeds((ns) => ns.map((n) => (n.slug === slug ? { ...n, title: vals.title, description: vals.description, subtitle: vals.description.slice(0, 120), category: vals.category } : n)));
+    setSelectedNeed((s) => (s && s.slug === slug ? { ...s, title: vals.title, description: vals.description, subtitle: vals.description.slice(0, 120), category: vals.category } : s));
+    setEditing(null);
+    fetch(`/api/needs/${encodeURIComponent(slug)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify({ title: vals.title, description: vals.description, category: vals.category }),
+    }).catch(() => {});
+  };
 
-  if (selectedNeed) {
-    return <EntityDetailPanel item={selectedNeed} kind="need" onBack={() => setSelectedNeed(null)} />;
-  }
+  const doDelete = () => {
+    if (!confirmDel) return;
+    const slug = confirmDel.slug;
+    setConfirmDel(null);
+    setRemoving(slug);
+    window.setTimeout(() => {
+      setNeeds((ns) => ns.filter((n) => n.slug !== slug));
+      setSelectedNeed((s) => (s && s.slug === slug ? null : s));
+      setRemoving(null);
+      fetch(`/api/needs/${encodeURIComponent(slug)}`, { method: "DELETE", credentials: "include" }).catch(() => {});
+    }, 230);
+  };
+
+  const wants = needs.reduce((s, n) => s + n.wants, 0);
+  const testers = needs.reduce((s, n) => s + n.testers, 0);
+  const { page, setPage, pageCount, pageItems, total } = usePaginated(needs, 9);
 
   return (
     <div className="dashboard-panel-enter space-y-5">
+      {selectedNeed ? (
+        <NeedManageDetail item={selectedNeed} onBack={() => setSelectedNeed(null)} onEdit={() => setEditing(selectedNeed)} onDelete={() => setConfirmDel(selectedNeed)} />
+      ) : (
+        <>
       <TabPageHeader
         eyebrow="بانک نیازهای من"
         title="نیازهای من"
-        subtitle="نیازهایی که ثبت کرده‌ای یا دنبال می‌کنی، میزان حمایت، گفت‌وگوها و اتصال به سازنده‌ها در این بخش دیده می‌شود."
+        subtitle="نیازهایی که خودت در رواج ثبت کرده‌ای، میزان حمایت و آمادگی تست آن‌ها در این بخش دیده می‌شود. می‌توانی هرکدام را ویرایش یا حذف کنی."
         icon={ClipboardList}
         primaryAction="ثبت نیاز جدید"
+        primaryActionView="need-submit"
       />
       <DashboardMetricCards
         items={[
-          { label: "نیازهای ثبت‌شده", value: "۳", detail: "۲ نیاز فعال", icon: ClipboardList, tone: "sky" },
-          { label: "حمایت کاربران", value: "۷۲", detail: "روی نیازهای تو", icon: Heart, tone: "rose" },
-          { label: "حاضر به تست", value: "۲۱", detail: "کاربر علاقه‌مند", icon: CheckCircle2, tone: "emerald" },
-          { label: "پاسخ جدید", value: "۸", detail: "نیازمند بررسی", icon: MessageCircle, tone: "violet" },
+          { label: "نیازهای ثبت‌شده", value: toFa(needs.length), detail: "نیازهای تو", icon: ClipboardList, tone: "sky" },
+          { label: "حمایت کاربران", value: toFa(wants), detail: "روی نیازهای تو", icon: Heart, tone: "rose" },
+          { label: "حاضر به تست", value: toFa(testers), detail: "کاربر علاقه‌مند", icon: CheckCircle2, tone: "emerald" },
         ]}
       />
 
-      <CompactActionStrip
-        title="اقدام‌های سریع نیازها"
-        subtitle="فقط ۳ مورد اول نمایش داده می‌شود تا سریع بفهمی کدام نیاز چه پیگیری‌ای می‌خواهد."
-        icon={Target}
-        items={needActions}
-      />
-
-      <SectionShell title="نیازهای فعال" subtitle="برای هر نیاز باید حمایت، آمادگی تست، گفت‌وگو و وضعیت ساخت دیده شود." icon={Target}>
-        <div className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">
-          {needs.map((item) => <WorkItemCard key={item.title} item={item} onOpen={() => setSelectedNeed(item)} />)}
-        </div>
+      <SectionShell title="نیازهای من" subtitle="نیازهایی که ثبت کرده‌ای؛ روی کارت برای جزئیات، یا از دکمه‌ها برای ویرایش/حذف." icon={Target}>
+        {loading ? (
+          <CardGridSkeleton />
+        ) : needs.length === 0 ? (
+          <p className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-sm font-bold text-slate-400">هنوز نیازی ثبت نکرده‌ای. از دکمهٔ «ثبت نیاز جدید» شروع کن.</p>
+        ) : (
+          <>
+          <div className="grid items-stretch gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {pageItems.map((n) => (
+              <div key={n.slug} className={cn("group relative h-full transition-all duration-200 ease-out", removing === n.slug && "scale-95 opacity-0")}>
+                <button type="button" onClick={() => setSelectedNeed(n)} className="flex h-full w-full flex-col rounded-2xl border border-slate-100 bg-white p-4 text-right shadow-sm transition group-hover:-translate-y-0.5 group-hover:border-violet-200 group-hover:shadow-md">
+                  <div className="mb-1 flex items-center justify-between gap-2">
+                    <span className="rounded-full bg-sky-50 px-2 py-0.5 text-[10px] font-black text-sky-600">{reviewStatusFa(n.status)}</span>
+                    <span className="text-[10px] font-black text-slate-400">{n.category}</span>
+                  </div>
+                  <p className="line-clamp-1 pl-14 text-sm font-black text-slate-900 group-hover:text-violet-700">{n.title}</p>
+                  <p className="mt-1 line-clamp-2 min-h-[3rem] text-xs font-bold leading-6 text-slate-500">{n.subtitle}</p>
+                  <p className="mt-auto pt-2 text-[11px] font-black text-violet-600">{toFa(n.wants)} حمایت · {toFa(n.testers)} حاضر به تست</p>
+                </button>
+                <CardHoverActions onEdit={(e) => { e.preventDefault(); setEditing(n); }} onDelete={(e) => { e.preventDefault(); setConfirmDel(n); }} />
+              </div>
+            ))}
+          </div>
+          <Paginator page={page} pageCount={pageCount} onChange={setPage} total={total} perPage={9} />
+          </>
+        )}
       </SectionShell>
+        </>
+      )}
+
+      {editing ? (
+        <EditEntityModal
+          heading="ویرایش نیاز"
+          fields={[
+            { key: "title", label: "عنوان نیاز" },
+            { key: "category", label: "دسته‌بندی" },
+            { key: "description", label: "توضیح نیاز", type: "textarea" },
+          ]}
+          initial={{ title: editing.title, category: editing.category, description: editing.description ?? editing.subtitle }}
+          onSave={saveEdit}
+          onCancel={() => setEditing(null)}
+        />
+      ) : null}
+      {confirmDel ? <ConfirmDeleteModal message={`نیاز «${confirmDel.title}» برای همیشه حذف شود؟`} onConfirm={doDelete} onCancel={() => setConfirmDel(null)} /> : null}
     </div>
   );
 }
 
 
-function CampaignsDashboardPanel() {
-  const [selectedCampaign, setSelectedCampaign] = useState<WorkItem | null>(null);
+type MyCampaign = { slug: string; title: string; subtitle: string; description?: string; type: string; status: string; targetAmount: number; currentAmount: number; supporterCount: number; giftStatus?: string; createdAt: string };
 
-  const campaigns: WorkItem[] = [
-    { title: "کمپین ابزار مدیریت سفارش", subtitle: "هدف مالی ۱,۲۰۰,۰۰۰ تومان، ۷۴٪ تکمیل شده.", status: "در حال جذب", meta: "۳۵۲ همراه · ۱۲ روز مانده", icon: Heart, tone: "violet", action: "مدیریت کمپین" },
-    { title: "ایده ربات حسابداری سبز", subtitle: "در مرحله پروتوتایپ و دریافت بازخورد کاربران.", status: "اعتبارسنجی", meta: "۴۸ علاقه‌مند · ۹ تستر", icon: Lightbulb, tone: "emerald", action: "مشاهده بازخورد" },
-    { title: "پیش‌نمایش پلتفرم آموزش بیان", subtitle: "ایده آموزشی با ویدیو و مسیر ساخت اولیه.", status: "پیش‌نویس", meta: "نیاز به تکمیل پاداش‌ها", icon: Sparkles, tone: "orange", action: "تکمیل" },
-  ];
+const GIFT_STATUS_OPTIONS = [
+  { value: "pending", label: "در انتظار (هنوز فعال نشده)" },
+  { value: "delivering", label: "در حال آماده‌سازی / ارسال" },
+  { value: "delivered", label: "تحویل‌شده" },
+];
+const GIFT_STATUS_LABEL: Record<string, string> = {
+  pending: "در انتظار",
+  delivering: "در حال ارسال",
+  delivered: "تحویل‌شده",
+};
 
-  const campaignActions: CompactActionItem[] = [
-    { title: "آپدیت جدید منتشر کن", context: "کمپین ابزار مدیریت سفارش", meta: "۳ روز از آخرین گزارش گذشته است", status: "فوری", tone: "orange", icon: Bell, action: "انتشار" },
-    { title: "پاداش نقره‌ای را واضح‌تر کن", context: "پیش‌نمایش پلتفرم آموزش بیان", meta: "زمان فعال شدن دسترسی مشخص نیست", status: "مهم", tone: "violet", icon: Gift, action: "ویرایش" },
-    { title: "ریسک‌های ساخت را کامل کن", context: "کمپین ابزار مدیریت سفارش", meta: "برای تأیید ادمین لازم است", status: "بررسی", tone: "sky", icon: ShieldCheck, action: "تکمیل" },
-    { title: "بازخورد تسترها را جواب بده", context: "ایده ربات حسابداری سبز", meta: "۹ تستر منتظر پاسخ‌اند", status: "پاسخ", tone: "emerald", icon: MessageCircle, action: "پاسخ" },
-  ];
+// کارتِ آماریِ کوچک برای صفحاتِ مدیریت.
+function ManageStat({ icon: Icon, label, value, tone }: { icon: LucideIcon; label: string; value: string; tone: Tone }) {
+  const t = toneClasses[tone];
+  return (
+    <div className="rounded-2xl border border-slate-100 bg-slate-50/70 p-3 text-center">
+      <span className={cn("mx-auto mb-1.5 grid h-8 w-8 place-items-center rounded-xl", t.soft, t.text)}><Icon className="h-4 w-4" /></span>
+      <p className="text-[15px] font-black text-slate-900">{value}</p>
+      <p className="mt-0.5 text-[10px] font-bold text-slate-400">{label}</p>
+    </div>
+  );
+}
 
-  if (selectedCampaign) {
-    return <EntityDetailPanel item={selectedCampaign} kind="idea" onBack={() => setSelectedCampaign(null)} />;
+type ManageDiscussion = { id: string; user: string; role: string; question: string; tags: string[]; time: string; replies: { user: string; role: string; text: string; time: string }[] };
+
+// مدیریتِ گفت‌وگوهای یک موجودیت (نیاز/همراهی) از داشبورد: فهرست + پاسخ + حذف.
+function EntityDiscussionManager({ basePath, entityLabel }: { basePath: string; entityLabel: string }) {
+  const { user } = useCurrentUser();
+  const [discussions, setDiscussions] = useState<ManageDiscussion[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [replyOpen, setReplyOpen] = useState<string | null>(null);
+  const [replyText, setReplyText] = useState("");
+  const [sending, setSending] = useState(false);
+  const [confirmDel, setConfirmDel] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    fetch(`${basePath}/discussions`, { credentials: "include" })
+      .then((r) => r.json())
+      .then((d) => { if (active) setDiscussions(d.discussions ?? []); })
+      .catch(() => {})
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [basePath]);
+
+  async function sendReply(id: string) {
+    const text = replyText.trim();
+    if (!text) return;
+    setSending(true);
+    try {
+      const res = await fetch(`${basePath}/discussions/${id}/replies`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text, user: user?.name ?? "سازنده", role: "سازنده" }),
+      });
+      if (res.ok) {
+        setDiscussions((ds) => ds.map((d) => (d.id === id ? { ...d, replies: [...d.replies, { user: user?.name ?? "سازنده", role: "سازنده", text, time: "همین الان" }] } : d)));
+        setReplyText("");
+        setReplyOpen(null);
+      }
+    } catch { /* بی‌صدا */ } finally {
+      setSending(false);
+    }
+  }
+
+  async function del(id: string) {
+    setDeleting(id);
+    try {
+      const res = await fetch(`${basePath}/discussions/${id}`, { method: "DELETE", credentials: "include" });
+      if (res.ok) setDiscussions((ds) => ds.filter((d) => d.id !== id));
+    } catch { /* بی‌صدا */ } finally {
+      setDeleting(null);
+      setConfirmDel(null);
+    }
+  }
+
+  return (
+    <SectionShell title="گفت‌وگوها و پرسش‌ها" subtitle={`پرسش‌های کاربران دربارهٔ این ${entityLabel}؛ می‌توانی پاسخ بدهی یا حذفشان کنی.`} action="" icon={MessageCircle}>
+      {loading ? (
+        <p className="py-6 text-center text-sm font-bold text-slate-400">در حال بارگذاری گفت‌وگوها…</p>
+      ) : discussions.length === 0 ? (
+        <p className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-sm font-bold text-slate-400">هنوز پرسشی دربارهٔ این {entityLabel} ثبت نشده است.</p>
+      ) : (
+        <div className="space-y-3">
+          {discussions.map((d) => (
+            <div key={d.id} className="rounded-2xl border border-slate-100 bg-white p-3.5">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-[12px] font-black text-slate-900">{d.user}<span className="mr-1.5 text-[10px] font-bold text-slate-400">· {d.role} · {d.time}</span></p>
+                  <p className="mt-1 whitespace-pre-wrap text-[12px] font-semibold leading-6 text-slate-600">{d.question}</p>
+                </div>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <button type="button" onClick={() => { setReplyOpen(replyOpen === d.id ? null : d.id); setReplyText(""); }} className="grid h-8 w-8 place-items-center rounded-xl border border-violet-100 bg-violet-50 text-violet-700 transition hover:bg-violet-100" aria-label="پاسخ"><Send className="h-3.5 w-3.5" /></button>
+                  {confirmDel === d.id ? (
+                    <button type="button" onClick={() => del(d.id)} disabled={deleting === d.id} className="inline-flex h-8 items-center gap-1 rounded-xl bg-rose-500 px-2.5 text-[11px] font-black text-white">{deleting === d.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "حذف؟"}</button>
+                  ) : (
+                    <button type="button" onClick={() => setConfirmDel(d.id)} className="grid h-8 w-8 place-items-center rounded-xl border border-rose-100 bg-rose-50 text-rose-500 transition hover:bg-rose-100" aria-label="حذف"><Trash2 className="h-3.5 w-3.5" /></button>
+                  )}
+                </div>
+              </div>
+              {d.replies.length > 0 ? (
+                <div className="mt-2 space-y-1.5 border-r-2 border-violet-100 pr-3">
+                  {d.replies.map((r, i) => (
+                    <p key={i} className="text-[11px] font-semibold leading-6 text-slate-500"><span className="font-black text-violet-700">{r.user}:</span> {r.text}</p>
+                  ))}
+                </div>
+              ) : null}
+              {replyOpen === d.id ? (
+                <div className="mt-2.5 flex items-end gap-2">
+                  <textarea value={replyText} onChange={(e) => setReplyText(e.target.value)} rows={2} placeholder="پاسخت را بنویس…" className="min-h-[44px] flex-1 resize-none rounded-xl border border-violet-100 bg-white px-3 py-2 text-[12px] font-bold leading-6 text-slate-700 outline-none transition focus:border-violet-300 focus:ring-4 focus:ring-violet-100" />
+                  <button type="button" onClick={() => sendReply(d.id)} disabled={sending || !replyText.trim()} className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-violet-700 px-3.5 text-[12px] font-black text-white transition hover:bg-violet-800 disabled:opacity-50"><Send className="h-3.5 w-3.5" /> ارسال</button>
+                </div>
+              ) : null}
+            </div>
+          ))}
+        </div>
+      )}
+    </SectionShell>
+  );
+}
+
+// صفحهٔ مدیریتِ یک نیاز در داشبورد: آمار + اطلاعات + گفت‌وگوها + ویرایش/حذف.
+function NeedManageDetail({ item, onBack, onEdit, onDelete }: { item: MyNeed; onBack: () => void; onEdit: () => void; onDelete: () => void }) {
+  const isLive = item.status === "published" || item.status === "approved";
+  const createdFa = item.createdAt ? new Date(item.createdAt).toLocaleDateString("fa-IR", { year: "numeric", month: "long", day: "numeric" }) : "—";
+  return (
+    <div className="dashboard-panel-enter space-y-5">
+      <section className="dashboard-card p-4 sm:p-5 lg:p-6">
+        <button type="button" onClick={onBack} className="mb-4 inline-flex items-center gap-1.5 text-[12px] font-black text-violet-700 transition hover:text-violet-900"><ChevronRight className="h-4 w-4" /> بازگشت به فهرست نیازها</button>
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-sky-50 text-sky-600"><ClipboardList className="h-6 w-6" /></span>
+            <div className="min-w-0">
+              <h2 className="line-clamp-1 text-lg font-black text-slate-950">{item.title}</h2>
+              <p className="mt-0.5 text-[11px] font-bold text-slate-400">{item.category || "نیاز"} · ثبت در {createdFa}</p>
+            </div>
+          </div>
+          <span className="shrink-0 rounded-full bg-sky-50 px-2.5 py-1 text-[10px] font-black text-sky-600">{reviewStatusFa(item.status)}</span>
+        </div>
+        <p className="mt-3 whitespace-pre-wrap text-[13px] font-semibold leading-7 text-slate-600">{item.description || item.subtitle}</p>
+        <div className="mt-4 grid grid-cols-2 gap-2">
+          <ManageStat icon={Heart} label="حمایت کاربران" value={toFa(item.wants)} tone="rose" />
+          <ManageStat icon={CheckCircle2} label="حاضر به تست" value={toFa(item.testers)} tone="emerald" />
+        </div>
+        <div className="mt-4 flex flex-wrap gap-2">
+          {isLive ? (
+            <Link href={`/needs/${encodeURIComponent(item.slug)}`} className="inline-flex items-center gap-1.5 rounded-2xl bg-gradient-to-l from-violet-700 to-violet-600 px-4 py-2.5 text-[12px] font-black text-white transition hover:-translate-y-0.5"><ArrowLeft className="h-4 w-4" /> مشاهده صفحهٔ عمومی</Link>
+          ) : null}
+          <button type="button" onClick={onEdit} className="inline-flex items-center gap-1.5 rounded-2xl border border-violet-100 bg-white px-4 py-2.5 text-[12px] font-black text-violet-700 transition hover:bg-violet-50"><Pencil className="h-4 w-4" /> ویرایش</button>
+          <button type="button" onClick={onDelete} className="inline-flex items-center gap-1.5 rounded-2xl border border-rose-100 bg-white px-4 py-2.5 text-[12px] font-black text-rose-500 transition hover:bg-rose-50"><Trash2 className="h-4 w-4" /> حذف</button>
+        </div>
+      </section>
+      <EntityDiscussionManager basePath={`/api/needs/${encodeURIComponent(item.slug)}`} entityLabel="نیاز" />
+    </div>
+  );
+}
+
+// صفحهٔ مدیریتِ یک همراهی در داشبورد: پیشرفت + وضعیتِ تحویلِ هدیه + ثبتِ آپدیت + گفت‌وگوها.
+function CampaignManageDetail({ item, onBack, onEdit, onDelete, onGiftStatus }: { item: MyCampaign; onBack: () => void; onEdit: () => void; onDelete: () => void; onGiftStatus: (slug: string, status: string) => void }) {
+  const [giftStatus, setGiftStatus] = useState(item.giftStatus ?? "pending");
+  const [savingGift, setSavingGift] = useState(false);
+  const [updates, setUpdates] = useState<{ id: string; title: string; body: string; timeAgo: string }[]>([]);
+  const [upTitle, setUpTitle] = useState("");
+  const [upBody, setUpBody] = useState("");
+  const [posting, setPosting] = useState(false);
+  const pct = item.targetAmount > 0 ? Math.min(100, Math.round((item.currentAmount / item.targetAmount) * 100)) : 0;
+  const isLive = item.status === "published" || item.status === "approved";
+  const createdFa = item.createdAt ? new Date(item.createdAt).toLocaleDateString("fa-IR", { year: "numeric", month: "long", day: "numeric" }) : "—";
+
+  useEffect(() => {
+    let active = true;
+    fetch(`/api/hamrahi/${encodeURIComponent(item.slug)}/updates`, { credentials: "include" })
+      .then((r) => r.json())
+      .then((d) => { if (active) setUpdates(d.updates ?? []); })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [item.slug]);
+
+  async function changeGift(status: string) {
+    setSavingGift(true);
+    setGiftStatus(status);
+    onGiftStatus(item.slug, status);
+    try {
+      await fetch(`/api/campaigns/${encodeURIComponent(item.slug)}`, { method: "PATCH", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ giftStatus: status }) });
+    } catch { /* بی‌صدا */ } finally {
+      setSavingGift(false);
+    }
+  }
+
+  async function postUpdate() {
+    const title = upTitle.trim();
+    const body = upBody.trim();
+    if (!title || !body || posting) return;
+    setPosting(true);
+    try {
+      const res = await fetch(`/api/hamrahi/${encodeURIComponent(item.slug)}/updates`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title, body }) });
+      const d = await res.json();
+      if (res.ok && d.update) {
+        setUpdates((u) => [d.update, ...u]);
+        setUpTitle("");
+        setUpBody("");
+      }
+    } catch { /* بی‌صدا */ } finally {
+      setPosting(false);
+    }
   }
 
   return (
     <div className="dashboard-panel-enter space-y-5">
+      <section className="dashboard-card p-4 sm:p-5 lg:p-6">
+        <button type="button" onClick={onBack} className="mb-4 inline-flex items-center gap-1.5 text-[12px] font-black text-violet-700 transition hover:text-violet-900"><ChevronRight className="h-4 w-4" /> بازگشت به فهرست همراهی‌ها</button>
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-violet-50 text-violet-700"><Rocket className="h-6 w-6" /></span>
+            <div className="min-w-0">
+              <h2 className="line-clamp-1 text-lg font-black text-slate-950">{item.title}</h2>
+              <p className="mt-0.5 text-[11px] font-bold text-slate-400">همراهی · ثبت در {createdFa}</p>
+            </div>
+          </div>
+          <span className="shrink-0 rounded-full bg-violet-50 px-2.5 py-1 text-[10px] font-black text-violet-700">{reviewStatusFa(item.status)}</span>
+        </div>
+
+        <div className="mt-4 rounded-2xl border border-slate-100 bg-slate-50/70 p-3.5">
+          <div className="mb-2 flex items-center justify-between text-[11px] font-black">
+            <span className="text-violet-700">{toFa(item.currentAmount)} از {toFa(item.targetAmount)} تومان</span>
+            <span className="text-slate-500">{toFa(pct)}٪</span>
+          </div>
+          <div className="h-2.5 w-full overflow-hidden rounded-full bg-violet-100"><div className="h-full rounded-full bg-gradient-to-l from-violet-600 to-fuchsia-500" style={{ width: `${Math.max(3, pct)}%` }} /></div>
+        </div>
+
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <ManageStat icon={Users} label="همراهان" value={toFa(item.supporterCount)} tone="violet" />
+          <ManageStat icon={WalletCards} label="جمع‌آوری‌شده" value={toFa(item.currentAmount)} tone="emerald" />
+        </div>
+
+        {/* مدیریتِ وضعیتِ تحویلِ هدیه */}
+        <div className="mt-4 rounded-2xl border border-emerald-100 bg-emerald-50/50 p-3.5">
+          <div className="mb-2 flex items-center gap-1.5 text-[12px] font-black text-emerald-700"><Gift className="h-4 w-4" /> وضعیت تحویل هدیه به همراهان</div>
+          <div className="flex flex-wrap gap-2">
+            {GIFT_STATUS_OPTIONS.map((opt) => (
+              <button key={opt.value} type="button" disabled={savingGift} onClick={() => changeGift(opt.value)} className={cn("rounded-xl px-3 py-2 text-[11px] font-black transition", giftStatus === opt.value ? "bg-emerald-600 text-white" : "bg-white text-slate-500 ring-1 ring-slate-100 hover:bg-emerald-100/60 hover:text-emerald-700")}>{opt.label}</button>
+            ))}
+          </div>
+        </div>
+
+        <div className="mt-4 flex flex-wrap gap-2">
+          {isLive ? (
+            <Link href={`/hamrahi/${encodeURIComponent(item.slug)}`} className="inline-flex items-center gap-1.5 rounded-2xl bg-gradient-to-l from-violet-700 to-violet-600 px-4 py-2.5 text-[12px] font-black text-white transition hover:-translate-y-0.5"><ArrowLeft className="h-4 w-4" /> مشاهده صفحهٔ عمومی</Link>
+          ) : null}
+          <button type="button" onClick={onEdit} className="inline-flex items-center gap-1.5 rounded-2xl border border-violet-100 bg-white px-4 py-2.5 text-[12px] font-black text-violet-700 transition hover:bg-violet-50"><Pencil className="h-4 w-4" /> ویرایش</button>
+          <button type="button" onClick={onDelete} className="inline-flex items-center gap-1.5 rounded-2xl border border-rose-100 bg-white px-4 py-2.5 text-[12px] font-black text-rose-500 transition hover:bg-rose-50"><Trash2 className="h-4 w-4" /> حذف</button>
+        </div>
+      </section>
+
+      {/* ثبتِ آپدیتِ مسیر ساخت (سازنده می‌نویسد، همراهان می‌بینند) */}
+      <SectionShell title="آپدیت‌های مسیر ساخت" subtitle="یک گزارش از پیشرفت بنویس تا روی صفحهٔ همراهی به همراهان نشان داده شود." action="" icon={Bell}>
+        <div className="space-y-2.5 rounded-2xl border border-violet-100 bg-violet-50/40 p-3.5">
+          <input value={upTitle} onChange={(e) => setUpTitle(e.target.value)} placeholder="عنوان آپدیت" className="w-full rounded-xl border border-violet-100 bg-white px-3 py-2.5 text-[12px] font-black text-slate-700 outline-none transition focus:border-violet-300 focus:ring-4 focus:ring-violet-100" />
+          <textarea value={upBody} onChange={(e) => setUpBody(e.target.value)} rows={3} placeholder="متن آپدیت…" className="w-full resize-none rounded-xl border border-violet-100 bg-white px-3 py-2.5 text-[12px] font-bold leading-7 text-slate-700 outline-none transition focus:border-violet-300 focus:ring-4 focus:ring-violet-100" />
+          <button type="button" onClick={postUpdate} disabled={posting || !upTitle.trim() || !upBody.trim()} className="inline-flex items-center gap-1.5 rounded-xl bg-violet-700 px-4 py-2.5 text-[12px] font-black text-white transition hover:bg-violet-800 disabled:opacity-50"><Send className="h-4 w-4" /> {posting ? "در حال ثبت…" : "ثبت آپدیت"}</button>
+        </div>
+        {updates.length > 0 ? (
+          <div className="mt-3 space-y-2.5">
+            {updates.map((u) => (
+              <div key={u.id} className="rounded-2xl border border-slate-100 bg-white p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[12px] font-black text-slate-900">{u.title}</p>
+                  <span className="shrink-0 text-[10px] font-bold text-slate-400">{u.timeAgo}</span>
+                </div>
+                <p className="mt-1 whitespace-pre-wrap text-[11px] font-semibold leading-6 text-slate-500">{u.body}</p>
+              </div>
+            ))}
+          </div>
+        ) : null}
+      </SectionShell>
+
+      <EntityDiscussionManager basePath={`/api/hamrahi/${encodeURIComponent(item.slug)}`} entityLabel="همراهی" />
+    </div>
+  );
+}
+
+function CampaignsDashboardPanel() {
+  const [campaigns, setCampaigns] = useState<MyCampaign[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [editing, setEditing] = useState<MyCampaign | null>(null);
+  const [confirmDel, setConfirmDel] = useState<MyCampaign | null>(null);
+  const [removing, setRemoving] = useState<string | null>(null);
+  const [selectedCampaign, setSelectedCampaign] = useState<MyCampaign | null>(null);
+
+  // وقتی وضعیتِ هدیه از صفحهٔ مدیریت عوض می‌شود، فهرست و آیتمِ انتخاب‌شده را هم‌گام نگه می‌داریم.
+  const handleGiftStatus = (slug: string, status: string) => {
+    setCampaigns((cs) => cs.map((c) => (c.slug === slug ? { ...c, giftStatus: status } : c)));
+    setSelectedCampaign((s) => (s && s.slug === slug ? { ...s, giftStatus: status } : s));
+  };
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/me/campaigns", { credentials: "include" })
+      .then((r) => r.json())
+      .then((d) => {
+        if (!active) return;
+        setCampaigns(d.campaigns ?? []);
+        setLoading(false);
+      })
+      .catch(() => active && setLoading(false));
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const saveEdit = (vals: Record<string, string>) => {
+    if (!editing) return;
+    const slug = editing.slug;
+    setCampaigns((cs) => cs.map((c) => (c.slug === slug ? { ...c, title: vals.title, subtitle: vals.subtitle, description: vals.description, giftStatus: vals.giftStatus } : c)));
+    setSelectedCampaign((s) => (s && s.slug === slug ? { ...s, title: vals.title, subtitle: vals.subtitle, description: vals.description, giftStatus: vals.giftStatus } : s));
+    setEditing(null);
+    fetch(`/api/campaigns/${encodeURIComponent(slug)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify({ title: vals.title, subtitle: vals.subtitle, description: vals.description, giftStatus: vals.giftStatus }),
+    }).catch(() => {});
+  };
+
+  const doDelete = () => {
+    if (!confirmDel) return;
+    const slug = confirmDel.slug;
+    setConfirmDel(null);
+    setRemoving(slug);
+    window.setTimeout(() => {
+      setCampaigns((cs) => cs.filter((c) => c.slug !== slug));
+      setSelectedCampaign((s) => (s && s.slug === slug ? null : s));
+      setRemoving(null);
+      fetch(`/api/campaigns/${encodeURIComponent(slug)}`, { method: "DELETE", credentials: "include" }).catch(() => {});
+    }, 230);
+  };
+
+  const collected = campaigns.reduce((s, c) => s + c.currentAmount, 0);
+  const supporters = campaigns.reduce((s, c) => s + c.supporterCount, 0);
+  const { page, setPage, pageCount, pageItems, total } = usePaginated(campaigns, 9);
+
+  return (
+    <div className="dashboard-panel-enter space-y-5">
+      {selectedCampaign ? (
+        <CampaignManageDetail item={selectedCampaign} onBack={() => setSelectedCampaign(null)} onEdit={() => setEditing(selectedCampaign)} onDelete={() => setConfirmDel(selectedCampaign)} onGiftStatus={handleGiftStatus} />
+      ) : (
+        <>
       <TabPageHeader
         eyebrow="ایده‌ها و همراهی‌ها"
         title="ایده‌ها و همراهی‌های من"
-        subtitle="اینجا ایده‌ها، پروتوتایپ‌ها و کمپین‌های همراهی تو مدیریت می‌شوند؛ از اعتبارسنجی تا جذب حمایت و انتشار آپدیت."
+        subtitle="اینجا کمپین‌های همراهی و ایده‌هایی که خودت ثبت کرده‌ای مدیریت می‌شوند؛ هرکدام را می‌توانی ویرایش یا حذف کنی."
         icon={Lightbulb}
-        primaryAction="ثبت ایده یا همراهی"
+        primaryAction="ساخت همراهی جدید"
+        primaryActionView="hamrahi-submit"
       />
       <DashboardMetricCards
         items={[
-          { label: "ایده‌ها", value: "۲", detail: "۱ مورد آماده کمپین", icon: Lightbulb, tone: "orange" },
-          { label: "کمپین فعال", value: "۱", detail: "در حال جذب حمایت", icon: Heart, tone: "violet" },
-          { label: "مبلغ جمع‌آوری‌شده", value: "۸۹۲,۰۰۰", detail: "تومان تا امروز", icon: WalletCards, tone: "emerald" },
-          { label: "آپدیت لازم", value: "۱", detail: "کمپین نیاز به گزارش دارد", icon: Bell, tone: "sky" },
+          { label: "کمپین‌ها", value: toFa(campaigns.length), detail: "ثبت‌شده توسط تو", icon: Lightbulb, tone: "orange" },
+          { label: "همراهان", value: toFa(supporters), detail: "روی کمپین‌های تو", icon: Heart, tone: "violet" },
+          { label: "مبلغ جمع‌آوری‌شده", value: toFa(collected), detail: "تومان تا امروز", icon: WalletCards, tone: "emerald" },
         ]}
       />
 
-      <CompactActionStrip
-        title="اقدام‌های فوری ایده و همراهی"
-        subtitle="کارهایی که روی اعتماد همراهان و تأیید کمپین اثر مستقیم دارند."
-        icon={Target}
-        items={campaignActions}
-      />
-
-      <SectionShell title="ایده‌ها و کمپین‌ها" subtitle="وضعیت ساخت، هدف مالی، مسیر ساخت، پاداش‌ها و گفت‌وگوها را پیگیری کن." icon={LayoutGrid}>
-        <div className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">
-          {campaigns.map((item) => <WorkItemCard key={item.title} item={item} onOpen={() => setSelectedCampaign(item)} />)}
-        </div>
+      <SectionShell title="ایده‌ها و کمپین‌ها" subtitle="کمپین‌هایی که ثبت کرده‌ای؛ روی کارت برای جزئیات، یا از دکمه‌ها برای ویرایش/حذف." icon={LayoutGrid}>
+        {loading ? (
+          <CardGridSkeleton />
+        ) : campaigns.length === 0 ? (
+          <p className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-sm font-bold text-slate-400">هنوز کمپین یا همراهی‌ای ثبت نکرده‌ای.</p>
+        ) : (
+          <>
+          <div className="grid items-stretch gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {pageItems.map((c) => {
+              const pct = c.targetAmount > 0 ? Math.min(100, Math.round((c.currentAmount / c.targetAmount) * 100)) : 0;
+              return (
+                <div key={c.slug} className={cn("group relative h-full transition-all duration-200 ease-out", removing === c.slug && "scale-95 opacity-0")}>
+                  <button type="button" onClick={() => setSelectedCampaign(c)} className="flex h-full w-full flex-col rounded-2xl border border-slate-100 bg-white p-4 text-right shadow-sm transition group-hover:-translate-y-0.5 group-hover:border-violet-200 group-hover:shadow-md">
+                    <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+                      <span className="flex flex-wrap items-center gap-1.5">
+                        <span className="rounded-full bg-violet-50 px-2 py-0.5 text-[10px] font-black text-violet-600">{reviewStatusFa(c.status)}</span>
+                        {c.giftStatus && c.giftStatus !== "pending" ? (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-black text-emerald-600"><Gift className="h-3 w-3" />هدیه: {GIFT_STATUS_LABEL[c.giftStatus] ?? c.giftStatus}</span>
+                        ) : null}
+                      </span>
+                      <span className="text-[10px] font-black text-slate-400">{toFa(pct)}٪</span>
+                    </div>
+                    <p className="line-clamp-1 pl-14 text-sm font-black text-slate-900 group-hover:text-violet-700">{c.title}</p>
+                    <p className="mt-1 line-clamp-2 min-h-[3rem] text-xs font-bold leading-6 text-slate-500">{c.subtitle}</p>
+                    <p className="mt-auto pt-2 text-[11px] font-black text-violet-600">{toFa(c.supporterCount)} همراه · {toFa(c.currentAmount)} تومان</p>
+                  </button>
+                  <CardHoverActions onEdit={(e) => { e.preventDefault(); setEditing(c); }} onDelete={(e) => { e.preventDefault(); setConfirmDel(c); }} />
+                </div>
+              );
+            })}
+          </div>
+          <Paginator page={page} pageCount={pageCount} onChange={setPage} total={total} perPage={9} />
+          </>
+        )}
       </SectionShell>
+        </>
+      )}
+
+      {editing ? (
+        <EditEntityModal
+          heading="ویرایش همراهی"
+          fields={[
+            { key: "title", label: "عنوان همراهی" },
+            { key: "subtitle", label: "زیرعنوان" },
+            { key: "description", label: "توضیح", type: "textarea" },
+            { key: "giftStatus", label: "وضعیت تحویل هدیه", type: "select", options: GIFT_STATUS_OPTIONS },
+          ]}
+          initial={{ title: editing.title, subtitle: editing.subtitle, description: editing.description ?? editing.subtitle, giftStatus: editing.giftStatus ?? "pending" }}
+          onSave={saveEdit}
+          onCancel={() => setEditing(null)}
+        />
+      ) : null}
+      {confirmDel ? <ConfirmDeleteModal message={`همراهی «${confirmDel.title}» برای همیشه حذف شود؟`} onConfirm={doDelete} onCancel={() => setConfirmDel(null)} /> : null}
     </div>
   );
 }
 
 
-function SupportsDashboardPanel() {
-  const supports: WorkItem[] = [
-    { title: "ابزار مدیریت سفارش اینستاگرام", subtitle: "پاداش: ۳ ماه استفاده رایگان بعد از انتشار.", status: "در حال ساخت", meta: "پرداخت: ۵۰۰,۰۰۰ تومان", icon: ShieldCheck, tone: "violet", action: "مشاهده جزئیات" },
-    { title: "اپلیکیشن فروشگاهی", subtitle: "پاداش: کد تخفیف ۳۰٪ برای خرید اولیه.", status: "پاداش آماده", meta: "پرداخت: ۳۰۰,۰۰۰ تومان", icon: Gift, tone: "emerald", action: "دریافت پاداش" },
-    { title: "کلاس آنلاین بیان", subtitle: "پاداش: دسترسی زودهنگام به نسخه آزمایشی.", status: "موفق شده", meta: "پرداخت: ۲۰۰,۰۰۰ تومان", icon: CheckCircle2, tone: "sky", action: "مشاهده رسید" },
-  ];
+const SUPPORT_FILTERS = [
+  { id: "all", label: "همه", icon: Heart },
+  { id: "campaign", label: "همراهی‌ها", icon: Rocket },
+  { id: "product", label: "محصول‌ها", icon: Box },
+  { id: "need", label: "نیازها", icon: Target },
+] as const;
+type SupportFilter = (typeof SUPPORT_FILTERS)[number]["id"];
 
-  const supportActions: CompactActionItem[] = [
-    { title: "پاداش آماده دریافت است", context: "اپلیکیشن فروشگاهی", meta: "کد تخفیف ۳۰٪ را بردار", status: "آماده", tone: "emerald", icon: Gift, action: "دریافت" },
-    { title: "گزارش ساخت جدید را ببین", context: "ابزار مدیریت سفارش", meta: "آخرین آپدیت مسیر ساخت منتشر شد", status: "آپدیت", tone: "violet", icon: Bell, action: "مشاهده" },
-    { title: "رسید حمایت را ذخیره کن", context: "کلاس آنلاین بیان", meta: "رسید پرداخت آماده دانلود است", status: "رسید", tone: "sky", icon: CreditCard, action: "دانلود" },
-  ];
+function SupportsDashboardPanel() {
+  const { data, loading, removeInteraction } = useMyInteractions();
+  const [filter, setFilter] = useState<SupportFilter>("all");
+
+  // فقط حمایت‌های دکمه‌ای (تعاملِ «حمایت می‌کنم» / «همراهی با این ایده»)؛
+  // پرداخت‌ها این‌جا نمایش داده نمی‌شوند — آن‌ها در «همراهی‌های من» و «پرداخت‌ها» هستند.
+  const campaigns = data.supported.filter((i) => i.entityType === "campaign");
+  const products = data.supported.filter((i) => i.entityType === "product");
+  const needs = data.supported.filter((i) => i.entityType === "need");
+
+  const counts: Record<SupportFilter, number> = {
+    all: data.supported.length,
+    campaign: campaigns.length,
+    product: products.length,
+    need: needs.length,
+  };
+
+  const matches = (kind: SupportFilter) => filter === "all" || filter === kind;
+  const visCampaigns = matches("campaign") ? campaigns : [];
+  const visProducts = matches("product") ? products : [];
+  const visNeeds = matches("need") ? needs : [];
+  const visibleCount = visCampaigns.length + visProducts.length + visNeeds.length;
+
+  const isEmpty = !loading && data.supported.length === 0;
 
   return (
     <div className="dashboard-panel-enter space-y-5">
       <TabPageHeader
         eyebrow="پیگیری حمایت‌ها"
         title="حمایت‌های من"
-        subtitle="همه کمپین‌هایی که حمایت کرده‌ای، وضعیت ساخت، پاداش‌ها، رسیدها و درخواست‌های بازگشت وجه در این بخش هستند."
+        subtitle="محصول‌ها، نیازها و همراهی‌هایی که دکمهٔ «حمایت می‌کنم» یا «همراهی با این ایده» را برایشان زده‌ای، این‌جا جمع شده‌اند."
         icon={Heart}
       />
       <DashboardMetricCards
         items={[
-          { label: "حمایت‌ها", value: "۴", detail: "۳ کمپین فعال یا موفق", icon: Heart, tone: "rose" },
-          { label: "پاداش آماده", value: "۱", detail: "قابل استفاده همین حالا", icon: Gift, tone: "emerald" },
-          { label: "مبلغ پرداختی", value: "۱,۲۰۰,۰۰۰", detail: "تومان در مجموع", icon: WalletCards, tone: "violet" },
-          { label: "رسیدها", value: "۴", detail: "قابل مشاهده و پیگیری", icon: CreditCard, tone: "sky" },
+          { label: "کل حمایت‌ها", value: toFa(counts.all), detail: "مورد حمایت‌شده", icon: Heart, tone: "rose" },
+          { label: "همراهی و ایده", value: toFa(counts.campaign), detail: "حمایت‌شده", icon: Rocket, tone: "violet" },
+          { label: "محصول و نیاز", value: toFa(counts.product + counts.need), detail: "حمایت‌شده", icon: Box, tone: "emerald" },
         ]}
       />
 
-      <CompactActionStrip
-        title="پیگیری‌های سریع حمایت‌ها"
-        subtitle="مواردی که بهتر است قبل از مرور کل حمایت‌ها ببینی."
-        icon={Bell}
-        items={supportActions}
+      {!loading && !isEmpty ? (
+        <div className="dashboard-card flex flex-wrap gap-2 p-2.5 sm:p-3">
+          {SUPPORT_FILTERS.map((tab) => {
+            const active = filter === tab.id;
+            const Icon = tab.icon;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setFilter(tab.id)}
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-2xl px-3.5 py-2 text-[12px] font-black transition",
+                  active
+                    ? "bg-gradient-to-l from-violet-700 to-violet-600 text-white shadow-[0_10px_22px_rgba(124,58,237,0.18)]"
+                    : "bg-slate-50 text-slate-500 hover:bg-violet-50 hover:text-violet-700",
+                )}
+              >
+                <Icon className="h-4 w-4" />
+                {tab.label}
+                <span className={cn("rounded-full px-1.5 py-0.5 text-[10px]", active ? "bg-white/20 text-white" : "bg-white text-violet-700 ring-1 ring-violet-100")}>
+                  {toFa(counts[tab.id])}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+
+      {loading ? (
+        <SectionShell title="حمایت‌شده‌ها" subtitle="در حال آماده‌سازی فهرست حمایت‌هایت…" action="" icon={Heart}>
+          <InteractionGrid loading items={[]} empty="" />
+        </SectionShell>
+      ) : isEmpty ? (
+        <SectionShell title="حمایت‌شده‌ها" subtitle="آیتم‌هایی که دکمهٔ حمایت را برایشان زده‌ای." action="" icon={Heart}>
+          <InteractionGrid items={[]} onDelete={(item) => removeInteraction("support", item)} empty="هنوز از چیزی حمایت نکرده‌ای. روی محصول، نیاز یا همراهی دکمهٔ «حمایت می‌کنم» را بزن." />
+        </SectionShell>
+      ) : visibleCount === 0 ? (
+        <SectionShell title="در این دسته موردی نیست" subtitle="یک دستهٔ دیگر را انتخاب کن یا «همه» را بزن." action="" icon={Heart}>
+          <InteractionGrid items={[]} empty="در این دسته هنوز حمایتی ثبت نشده است." />
+        </SectionShell>
+      ) : (
+        <>
+          {visCampaigns.length > 0 ? (
+            <SectionShell title="همراهی‌های حمایت‌شده" subtitle="همراهی‌ها و ایده‌هایی که دکمهٔ همراهی را برایشان زده‌ای." action="" icon={Rocket}>
+              <InteractionGrid items={visCampaigns} onDelete={(item) => removeInteraction("support", item)} empty="" />
+            </SectionShell>
+          ) : null}
+          {visProducts.length > 0 ? (
+            <SectionShell title="محصولات حمایت‌شده" subtitle="محصول‌هایی که از آن‌ها حمایت کرده‌ای." action="" icon={Box}>
+              <InteractionGrid items={visProducts} onDelete={(item) => removeInteraction("support", item)} empty="" />
+            </SectionShell>
+          ) : null}
+          {visNeeds.length > 0 ? (
+            <SectionShell title="نیازهای حمایت‌شده" subtitle="نیازهایی که از آن‌ها حمایت کرده‌ای." action="" icon={Target}>
+              <InteractionGrid items={visNeeds} onDelete={(item) => removeInteraction("support", item)} empty="" />
+            </SectionShell>
+          ) : null}
+        </>
+      )}
+    </div>
+  );
+}
+
+
+type TrackedCampaignPayment = { orderCode: string; title: string; amount: number; status: string; success: boolean; createdAt: string };
+type TrackedCampaignUpdate = { id: string; title: string; body: string; createdAt: string };
+type TrackedRoadmapStage = { id: string; title: string; description: string; status: "done" | "active" | "planned" };
+type TrackedCampaign = {
+  slug: string;
+  title: string;
+  href: string;
+  image: string | null;
+  maker: string;
+  makerRole: string;
+  summary: string | null;
+  stage: string;
+  statusLabel: string;
+  gift: string | null;
+  badges: string[];
+  collected: number;
+  goal: number;
+  progress: number;
+  supporters: number;
+  daysLeft: number | null;
+  deliveryDate: string | null;
+  giftStatus: string;
+  discussionsCount: number;
+  myContribution: number;
+  myPayments: TrackedCampaignPayment[];
+  supported: boolean;
+  following: boolean;
+  roadmap: TrackedRoadmapStage[];
+  updates: TrackedCampaignUpdate[];
+};
+
+// وضعیتِ نمایشیِ تحویلِ هدیه: ترکیبِ وضعیتِ تعیین‌شدهٔ سازنده و رسیدنِ همراهی به هدف.
+function giftDeliveryDisplay(giftStatus: string, reached: boolean): { label: string; cls: string; done: boolean } {
+  if (giftStatus === "delivered") return { label: "تحویل‌شده", cls: "bg-emerald-50 text-emerald-600", done: true };
+  if (giftStatus === "delivering") return { label: "در حال ارسال", cls: "bg-sky-50 text-sky-600", done: false };
+  if (reached) return { label: "آمادهٔ فعال‌سازی", cls: "bg-emerald-50 text-emerald-600", done: true };
+  return { label: "پس از رسیدن به هدف", cls: "bg-amber-50 text-amber-600", done: false };
+}
+
+// چیپِ «کد هدیه» با امکانِ کپی — همراهان با این کد هدیهٔ همراهی را دریافت می‌کنند.
+function GiftCodeChip({ code }: { code: string }) {
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    try {
+      await navigator.clipboard?.writeText(code);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1500);
+    } catch {
+      /* مرورگرهای بدونِ clipboard را نادیده می‌گیریم */
+    }
+  };
+  return (
+    <button
+      type="button"
+      onClick={copy}
+      title="کپی کد هدیه"
+      className="inline-flex items-center gap-1.5 rounded-lg border border-violet-100 bg-violet-50 px-2.5 py-1 text-[10.5px] font-black text-violet-700 transition hover:bg-violet-100"
+    >
+      <span className="text-slate-400">کد هدیه:</span>
+      <span dir="ltr" className="font-mono tracking-wider">{code}</span>
+      {copied ? <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
+    </button>
+  );
+}
+
+// کارتِ پیگیریِ یک همراهی: مرحله + پیشرفت + هدیه و کدِ هدیه + وضعیت تحویل + مسیر ساخت + آپدیت‌های سازنده.
+function CampaignTrackingCard({ c }: { c: TrackedCampaign }) {
+  const [showUpdates, setShowUpdates] = useState(false);
+  const visibleUpdates = showUpdates ? c.updates : c.updates.slice(0, 2);
+  const paidPayments = c.myPayments.filter((p) => p.success);
+  const reached = c.progress >= 100;
+
+  return (
+    <article className="dashboard-card overflow-hidden">
+      {/* هدر: تصویر/آیکن + عنوان + مرحله + روزهای باقی‌مانده */}
+      <div className="flex items-start gap-3 border-b border-violet-50 bg-gradient-to-l from-violet-50/60 to-white p-4 sm:p-5">
+        <span className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-2xl bg-violet-100 text-violet-700 ring-1 ring-violet-100">
+          {c.image ? <img src={c.image} alt="" className="h-full w-full object-cover" /> : <Rocket className="h-7 w-7" />}
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <Link href={c.href} className="line-clamp-1 text-base font-black text-slate-900 transition hover:text-violet-700 sm:text-lg">{c.title}</Link>
+            <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-black", reached ? "bg-emerald-50 text-emerald-600" : "bg-violet-50 text-violet-700")}>{reached ? "به هدف رسید" : c.stage}</span>
+          </div>
+          <p className="mt-0.5 line-clamp-1 text-[11px] font-bold text-slate-400">{c.maker} · {c.makerRole}</p>
+          {c.summary ? <p className="mt-1.5 line-clamp-1 text-[11px] font-semibold text-slate-500">{c.summary}</p> : null}
+        </div>
+        {c.daysLeft != null ? (
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-white px-2.5 py-1.5 text-[10.5px] font-black text-amber-600 ring-1 ring-amber-100"><Clock className="h-3.5 w-3.5" />{toFa(c.daysLeft)} روز</span>
+        ) : null}
+      </div>
+
+      <div className="space-y-3 p-4 sm:p-5">
+        {/* پیشرفتِ همراهی: تا کجا پیش رفته */}
+        <div className="rounded-2xl border border-slate-100 bg-slate-50/70 p-3.5">
+          <div className="mb-2 flex items-center justify-between text-[11px] font-black">
+            <span className="text-violet-700">{toFa(c.collected)} از {toFa(c.goal)} تومان</span>
+            <span className={cn(reached ? "text-emerald-600" : "text-slate-500")}>{toFa(c.progress)}٪</span>
+          </div>
+          <div className="h-2.5 w-full overflow-hidden rounded-full bg-violet-100">
+            <div className={cn("h-full rounded-full transition-[width] duration-700", reached ? "bg-gradient-to-l from-emerald-500 to-emerald-400" : "bg-gradient-to-l from-violet-600 to-fuchsia-500")} style={{ width: `${Math.max(3, c.progress)}%` }} />
+          </div>
+          <div className="mt-2.5 flex flex-wrap items-center gap-2 text-[10.5px] font-black text-slate-500">
+            <span className="inline-flex items-center gap-1 rounded-full bg-white px-2 py-1 ring-1 ring-slate-100"><Users className="h-3 w-3" />{toFa(c.supporters)} همراه</span>
+            {c.deliveryDate ? <span className="inline-flex items-center gap-1 rounded-full bg-white px-2 py-1 ring-1 ring-slate-100"><CalendarCheck className="h-3 w-3" />تحویل {faDate(c.deliveryDate)}</span> : null}
+            <span className="inline-flex items-center gap-1 rounded-full bg-white px-2 py-1 ring-1 ring-slate-100"><MessageCircle className="h-3 w-3" />{toFa(c.discussionsCount)} گفت‌وگو</span>
+          </div>
+        </div>
+
+        {/* هدیه و امتیاز ویژهٔ تو: پلن، کد هدیه و وضعیت تحویل */}
+        {paidPayments.length > 0 ? (
+          <div className="rounded-2xl border border-emerald-100 bg-gradient-to-l from-emerald-50/70 to-white p-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 text-[12px] font-black text-emerald-700"><Gift className="h-4 w-4" />هدیه و امتیاز ویژهٔ تو</span>
+              <span className="text-[12px] font-black text-emerald-700">{toFa(c.myContribution)} تومان همراهی</span>
+            </div>
+            <div className="mt-2.5 space-y-2.5">
+              {paidPayments.map((p) => (
+                <div key={p.orderCode} className="rounded-xl border border-emerald-100/80 bg-white p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="line-clamp-1 text-[12px] font-black text-slate-800">{p.title}</p>
+                    {(() => {
+                      const gd = giftDeliveryDisplay(c.giftStatus, reached);
+                      return (
+                        <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-black", gd.cls)}>
+                          {gd.done ? <CheckCircle2 className="h-3 w-3" /> : <Clock className="h-3 w-3" />}
+                          {gd.label}
+                        </span>
+                      );
+                    })()}
+                  </div>
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <GiftCodeChip code={p.orderCode} />
+                    <span className="text-[10.5px] font-black text-slate-400">{toFa(p.amount)} تومان</span>
+                    <Link href={`/payment/receipt?order=${encodeURIComponent(p.orderCode)}`} className="mr-auto inline-flex items-center gap-1 text-[10.5px] font-black text-violet-700 transition hover:text-violet-900">
+                      <ReceiptText className="h-3.5 w-3.5" /> رسید
+                    </Link>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <p className="mt-2 text-[10px] font-bold leading-5 text-slate-400">هدیه‌های همراهی پس از رسیدن همراهی به حداقل هدف فعال می‌شوند؛ کد هدیه را برای دریافت نگه دار.</p>
+          </div>
+        ) : c.supported || c.following ? (
+          <div className="rounded-2xl border border-violet-100 bg-violet-50/50 p-3 text-[11px] font-bold text-slate-500">
+            {c.supported ? "این همراهی را حمایت کرده‌ای" : "این همراهی را دنبال می‌کنی"}؛ هنوز همراهیِ پولی (با هدیه) روی آن نداشته‌ای.
+          </div>
+        ) : null}
+
+        {/* مسیر ساخت (roadmap) — تا کجا پیش رفت */}
+        {c.roadmap.length > 0 ? (
+          <div className="rounded-2xl border border-slate-100 bg-white p-3.5">
+            <div className="mb-3 flex items-center gap-2 text-[12px] font-black text-slate-800"><Compass className="h-4 w-4 text-violet-600" />مسیر ساخت همراهی</div>
+            <ol className="space-y-2.5">
+              {c.roadmap.map((s) => (
+                <li key={s.id} className="flex items-start gap-2.5">
+                  <span className={cn("mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full", s.status === "done" ? "bg-emerald-500 text-white" : s.status === "active" ? "bg-violet-600 text-white" : "bg-slate-200 text-slate-500")}>
+                    {s.status === "done" ? <CheckCircle2 className="h-3.5 w-3.5" /> : <span className="h-1.5 w-1.5 rounded-full bg-current" />}
+                  </span>
+                  <div className="min-w-0">
+                    <p className={cn("flex flex-wrap items-center gap-1.5 text-[12px] font-black", s.status === "planned" ? "text-slate-400" : "text-slate-800")}>
+                      {s.title}
+                      {s.status === "active" ? <span className="rounded-full bg-violet-50 px-1.5 py-0.5 text-[9px] font-black text-violet-700">در حال انجام</span> : null}
+                    </p>
+                    {s.description ? <p className="mt-0.5 text-[11px] font-semibold leading-5 text-slate-500">{s.description}</p> : null}
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </div>
+        ) : null}
+
+        {/* پیام‌ها و آپدیت‌های سازنده */}
+        <div>
+          <div className="mb-2 flex items-center gap-2 text-[12px] font-black text-slate-800">
+            <Bell className="h-4 w-4 text-violet-600" />
+            پیام‌ها و آپدیت‌های سازنده
+          </div>
+          {c.updates.length === 0 ? (
+            <p className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-3 py-3 text-center text-[11px] font-bold text-slate-400">سازنده هنوز آپدیتی منتشر نکرده است.</p>
+          ) : (
+            <div className="space-y-2.5">
+              {visibleUpdates.map((u) => (
+                <div key={u.id} className="relative rounded-2xl border border-slate-100 bg-white p-3 pr-4 shadow-sm">
+                  <span className="absolute right-0 top-3 h-[calc(100%-1.5rem)] w-1 rounded-full bg-violet-400" />
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="text-[12px] font-black text-slate-900">{u.title}</p>
+                    <span className="shrink-0 text-[10px] font-bold text-slate-400">{faDate(u.createdAt)}</span>
+                  </div>
+                  <p className="mt-1 whitespace-pre-wrap text-[11px] font-semibold leading-6 text-slate-500">{u.body}</p>
+                </div>
+              ))}
+              {c.updates.length > 2 ? (
+                <button
+                  type="button"
+                  onClick={() => setShowUpdates((v) => !v)}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-violet-50 py-2 text-[11px] font-black text-violet-700 transition hover:bg-violet-100"
+                >
+                  {showUpdates ? "نمایش کمتر" : `همهٔ آپدیت‌ها (${toFa(c.updates.length)})`}
+                  <ChevronDown className={cn("h-4 w-4 transition", showUpdates && "rotate-180")} />
+                </button>
+              ) : null}
+            </div>
+          )}
+        </div>
+
+        {/* اکشن‌ها */}
+        <div className="flex flex-wrap gap-2 pt-1">
+          <Link href={c.href} className="group inline-flex flex-1 items-center justify-center gap-1.5 rounded-2xl bg-gradient-to-l from-violet-700 to-violet-600 px-4 py-2.5 text-[12px] font-black text-white shadow-[0_10px_24px_rgba(124,58,237,0.18)] transition hover:-translate-y-0.5 hover:shadow-[0_14px_30px_rgba(124,58,237,0.26)]">
+            مشاهده همراهی
+            <ArrowLeft className="h-4 w-4 transition group-hover:-translate-x-0.5" />
+          </Link>
+          <Link href={`${c.href}#discussions`} className="inline-flex items-center justify-center gap-1.5 rounded-2xl border border-violet-100 bg-white px-4 py-2.5 text-[12px] font-black text-violet-700 transition hover:-translate-y-0.5 hover:bg-violet-50">
+            <MessageCircle className="h-4 w-4" />
+            گفت‌وگوها
+          </Link>
+        </div>
+      </div>
+    </article>
+  );
+}
+
+function CampaignTrackingDashboardPanel() {
+  const [campaigns, setCampaigns] = useState<TrackedCampaign[] | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/me/campaign-tracking", { credentials: "include" })
+      .then((r) => r.json())
+      .then((d) => { if (active) setCampaigns(Array.isArray(d.campaigns) ? (d.campaigns as TrackedCampaign[]) : []); })
+      .catch(() => active && setCampaigns([]));
+    return () => { active = false; };
+  }, []);
+
+  const loading = campaigns === null;
+  const list = campaigns ?? [];
+  const totalContribution = list.reduce((sum, c) => sum + c.myContribution, 0);
+  const totalUpdates = list.reduce((sum, c) => sum + c.updates.length, 0);
+
+  return (
+    <div className="dashboard-panel-enter space-y-5">
+      <TabPageHeader
+        eyebrow="همراهی و هدیه"
+        title="همراهی‌های من"
+        subtitle="هر همراهی که از آن حمایت کرده‌ای یا برایش پول داده‌ای؛ هدیه و کد هدیه‌ات، وضعیت تحویل، پیشرفتِ کار و مسیر ساخت، و آخرین پیام‌های سازنده، همگی این‌جا."
+        icon={Gift}
+      />
+      <DashboardMetricCards
+        items={[
+          { label: "همراهیِ پیگیری‌شده", value: toFa(list.length), detail: "همراهی", icon: Rocket, tone: "violet" },
+          { label: "مجموع همراهی", value: toFa(totalContribution), detail: "تومان پرداخت‌شده", icon: WalletCards, tone: "emerald" },
+          { label: "آپدیتِ سازنده", value: toFa(totalUpdates), detail: "پیام و گزارش", icon: Bell, tone: "sky" },
+        ]}
       />
 
-      <SectionShell title="کمپین‌های حمایت‌شده" subtitle="وضعیت هر حمایت، پاداش و رسید پرداخت را از همین‌جا پیگیری کن." action="مشاهده قوانین بازگشت وجه" icon={ShieldCheck}>
-        <div className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">
-          {supports.map((item) => <WorkItemCard key={item.title} item={item} />)}
+      {loading ? (
+        <SectionShell title="همراهی‌ها" subtitle="در حال بارگذاری پیگیریِ همراهی‌ها…" action="" icon={Rocket}>
+          <div className="space-y-3">
+            {Array.from({ length: 2 }).map((_, i) => (
+              <div key={i} className="h-40 animate-pulse rounded-2xl bg-slate-100" />
+            ))}
+          </div>
+        </SectionShell>
+      ) : list.length === 0 ? (
+        <SectionShell title="همراهی‌ها" subtitle="همراهی‌هایی که حمایت یا دنبال کرده‌ای." action="" icon={Rocket}>
+          <p className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-sm font-bold text-slate-400">
+            هنوز در هیچ همراهی‌ای شرکت نکرده‌ای. از صفحهٔ «همراهی» یک همراهی را انتخاب و هدیه‌ات را دریافت کن تا پیگیری‌اش این‌جا بیاید.
+          </p>
+        </SectionShell>
+      ) : (
+        <div className="space-y-4">
+          {list.map((c) => (
+            <CampaignTrackingCard key={c.slug} c={c} />
+          ))}
         </div>
-      </SectionShell>
+      )}
     </div>
   );
 }
@@ -1950,9 +3111,14 @@ const supportTickets: SupportTicket[] = [
 ];
 
 const supportFaqItems = [
-  { q: "چطور محصولم سریع‌تر بررسی می‌شود؟", a: "اطلاعات محصول، تصاویر، روش خرید و توضیح ارزش محصول را کامل کن تا نیاز به رفت‌وبرگشت کمتری باشد." },
-  { q: "پاداش همراهی چه زمانی فعال می‌شود؟", a: "بعد از رسیدن کمپین به وضعیت موفق یا طبق زمان‌بندی سازنده، پاداش در بخش پاداش‌ها فعال می‌شود." },
-  { q: "برای مشکل پرداخت باید چه اطلاعاتی بدهم؟", a: "شماره پیگیری، مبلغ، تاریخ پرداخت و نام کمپین یا محصول مرتبط را در تیکت ثبت کن." },
+  { q: "چطور وارد حسابم شوم؟", a: "شماره موبایلت را وارد کن؛ کدِ تأیید (OTP) همان‌جا روی صفحه نشان داده می‌شود (نسخهٔ آزمایشی است و پیامکِ واقعی ارسال نمی‌شود) و همان را وارد کن." },
+  { q: "پرداخت‌ها واقعی‌اند؟", a: "نه. درگاهِ پرداخت آزمایشی است و هیچ پولِ واقعی جابه‌جا نمی‌شود؛ ولی رسید، تراکنش و گزارش‌ها واقعی ثبت می‌شوند و در «پرداخت‌ها» می‌بینی‌شان." },
+  { q: "چطور محصول، نیاز یا کمپین ثبت کنم؟", a: "از داشبورد، «دسترسی سریع» یا منوی «ساخت و مدیریت» فرمِ ثبت را باز کن. نشانیِ صفحه (لینک) را هم می‌توانی خودت تعیین کنی؛ نامِ فارسی هم پشتیبانی می‌شود." },
+  { q: "محصولم را کجا مدیریت کنم؟", a: "در «محصولات من» روی کارت بزن تا صفحهٔ مدیریت باز شود؛ آنجا می‌توانی تصویر/ویدیو را عوض کنی، اطلاعات را کامل کنی و به پیام‌های کاربران پاسخ بدهی یا حذفشان کنی." },
+  { q: "چرا ثبتِ تازه‌ام هنوز عمومی نشده؟", a: "هر محصول/نیاز/کمپینِ تازه اول «در انتظار بررسی» است؛ بعد از تأیید در صفحاتِ عمومی نمایش داده می‌شود. وضعیت را روی کارتِ همان بخش می‌بینی." },
+  { q: "پاداش‌ها و دعوتِ دوستان چطور کار می‌کند؟", a: "با «دعوت دوستان» و کدِ اختصاصی‌ات اعتبار می‌گیری؛ پاداش‌های همراهی هم بعد از موفقیتِ کمپین در «پاداش‌ها» فعال می‌شوند." },
+  { q: "آواتار و نام کاربری‌ام را چطور تنظیم کنم؟", a: "از «حساب من» می‌توانی عکس آپلود و قابش را تنظیم کنی، آواتارِ آماده انتخاب کنی یا مخففِ نامت را رویش بگذاری. نام کاربری باید یکتا باشد." },
+  { q: "تیکتِ بسته‌شده را چطور دوباره باز کنم؟", a: "کافی است داخلِ همان تیکت یک پیامِ جدید بفرستی؛ تیکت خودکار دوباره «باز» می‌شود و به فهرستِ بازها برمی‌گردد." },
 ];
 
 
@@ -2044,20 +3210,133 @@ function StyledTicketSelect({
   );
 }
 
+type MyTicket = { id: string; subject: string; message: string; category: string | null; status: string; statusLabel: string; reply: string | null; createdAt: string; lastActivityAt: string; messageCount: number };
+type SupportThreadMsg = { id: string; sender: "user" | "support"; body: string; createdAt: string };
+
+const TICKET_CATEGORY_LABEL: Record<string, string> = { products: "محصولات", needs: "نیازها", campaigns: "همراهی‌ها", payments: "پرداخت و پاداش", account: "حساب کاربری" };
+
 function SupportDashboardPanel() {
   const [supportMode, setSupportMode] = useState<"overview" | "create" | "detail">("overview");
-  const [selectedTicketId, setSelectedTicketId] = useState(supportTickets[0]?.id ?? 1);
+  const [tickets, setTickets] = useState<MyTicket[]>([]);
+  const [selectedTicketId, setSelectedTicketId] = useState<string | null>(null);
+  const [thread, setThread] = useState<SupportThreadMsg[]>([]);
+  const [threadLoading, setThreadLoading] = useState(false);
+  const [replyText, setReplyText] = useState("");
+  const [sendingMsg, setSendingMsg] = useState(false);
+  const [reopenNote, setReopenNote] = useState(false);
+  const [ticketFilter, setTicketFilter] = useState<"all" | "open" | "closed">("all");
+  const [ticketSearch, setTicketSearch] = useState("");
   const [query, setQuery] = useState("");
   const [ticketCategory, setTicketCategory] = useState("products");
   const [ticketPriority, setTicketPriority] = useState("normal");
+  const [ticketSubject, setTicketSubject] = useState("");
+  const [ticketMessage, setTicketMessage] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const threadScrollRef = useRef<HTMLDivElement>(null);
 
-  const selectedTicket = supportTickets.find((ticket) => ticket.id === selectedTicketId) ?? supportTickets[0];
+  // با هر پیامِ تازه، گفت‌وگو را تا پایین اسکرول کن تا آخرین پیام دیده شود.
+  useEffect(() => {
+    const el = threadScrollRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [thread, threadLoading]);
+
+  const loadTickets = () => {
+    fetch("/api/me/support", { credentials: "include" })
+      .then((r) => r.json())
+      .then((d) => setTickets(d.tickets ?? []))
+      .catch(() => {});
+  };
+  useEffect(() => {
+    loadTickets();
+  }, []);
+
+  const answeredCount = tickets.filter((t) => t.status === "answered").length;
+  const closedCount = tickets.filter((t) => t.status === "closed").length;
+  const openCount = tickets.filter((t) => t.status !== "closed").length;
+  const selectedTicket = tickets.find((t) => t.id === selectedTicketId) ?? null;
+
+  const closeTicket = async (id: string) => {
+    setTickets((cur) => cur.map((t) => (t.id === id ? { ...t, status: "closed", statusLabel: "بسته شد" } : t)));
+    await fetch("/api/me/support", { method: "PATCH", headers: { "Content-Type": "application/json" }, credentials: "include", body: JSON.stringify({ id, status: "closed" }) }).catch(() => {});
+  };
   const filteredFaq = supportFaqItems.filter((item) => `${item.q} ${item.a}`.includes(query.trim()));
 
-  function openTicket(ticketId: number) {
+  function openTicket(ticketId: string) {
     setSelectedTicketId(ticketId);
     setSupportMode("detail");
+    setThread([]);
+    setReplyText("");
+    setReopenNote(false);
+    setThreadLoading(true);
+    fetch(`/api/me/support/${ticketId}`, { credentials: "include" })
+      .then((r) => r.json())
+      .then((d) => setThread(d.messages ?? []))
+      .catch(() => {})
+      .finally(() => setThreadLoading(false));
   }
+
+  const sendMessage = async () => {
+    const text = replyText.trim();
+    if (!text || !selectedTicketId || sendingMsg) return;
+    setSendingMsg(true);
+    try {
+      const res = await fetch(`/api/me/support/${selectedTicketId}/messages`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ body: text }),
+      });
+      const data = await res.json();
+      if (res.ok && data.message) {
+        setThread((cur) => [...cur, data.message]);
+        setReplyText("");
+        if (data.reopened) {
+          setReopenNote(true);
+          setTickets((cur) => cur.map((t) => (t.id === selectedTicketId ? { ...t, status: "open", statusLabel: "در انتظار پاسخ" } : t)));
+        }
+        loadTickets();
+      }
+    } finally {
+      setSendingMsg(false);
+    }
+  };
+
+  const submitTicket = async () => {
+    if (!ticketSubject.trim() || !ticketMessage.trim() || submitting) return;
+    setSubmitting(true);
+    try {
+      const res = await fetch("/api/me/support", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ subject: ticketSubject.trim(), message: ticketMessage.trim(), category: TICKET_CATEGORY_LABEL[ticketCategory] ?? ticketCategory }),
+      });
+      if (res.status === 401) {
+        window.location.href = "/auth";
+        return;
+      }
+      if (res.ok) {
+        setTicketSubject("");
+        setTicketMessage("");
+        loadTickets();
+        setSupportMode("overview");
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  // فیلتر + جستجو + صفحه‌بندیِ فهرستِ تیکت‌ها (مقیاس‌پذیر برای تعداد زیاد)
+  const filteredTickets = useMemo(() => {
+    const q = ticketSearch.trim();
+    return tickets.filter((t) => {
+      if (ticketFilter === "open" && t.status === "closed") return false;
+      if (ticketFilter === "closed" && t.status !== "closed") return false;
+      if (q && !`${t.subject} ${t.category ?? ""}`.includes(q)) return false;
+      return true;
+    });
+  }, [tickets, ticketFilter, ticketSearch]);
+  const ticketPager = usePaginated(filteredTickets, 6);
 
   if (supportMode === "create") {
     return (
@@ -2106,6 +3385,8 @@ function SupportDashboardPanel() {
               <label className="block text-right md:col-span-2">
                 <span className="mb-2 block text-xs font-black text-slate-700">موضوع تیکت</span>
                 <input
+                  value={ticketSubject}
+                  onChange={(e) => setTicketSubject(e.target.value)}
                   placeholder="مثلاً: مشکل در دریافت پاداش همراهی"
                   className="h-[52px] w-full rounded-[20px] border border-violet-100 bg-white px-4 text-sm font-extrabold text-slate-700 outline-none transition placeholder:text-slate-300 focus:border-violet-300 focus:ring-4 focus:ring-violet-100"
                 />
@@ -2138,6 +3419,8 @@ function SupportDashboardPanel() {
               <label className="block text-right md:col-span-2">
                 <span className="mb-2 block text-xs font-black text-slate-700">توضیحات</span>
                 <textarea
+                  value={ticketMessage}
+                  onChange={(e) => setTicketMessage(e.target.value)}
                   placeholder="مشکل را کوتاه و دقیق توضیح بده. اگر شماره پیگیری، لینک محصول یا نام کمپین داری اینجا بنویس."
                   className="min-h-[150px] w-full resize-none rounded-[22px] border border-violet-100 bg-white p-4 text-sm font-semibold leading-8 text-slate-700 outline-none transition placeholder:text-slate-300 focus:border-violet-300 focus:ring-4 focus:ring-violet-100"
                 />
@@ -2163,11 +3446,12 @@ function SupportDashboardPanel() {
               </button>
               <button
                 type="button"
-                onClick={() => setSupportMode("overview")}
-                className="group relative min-h-[50px] flex-1 overflow-hidden rounded-[20px] bg-gradient-to-l from-violet-700 to-purple-500 text-sm font-black text-white shadow-[0_18px_38px_rgba(124,58,237,0.20)] transition hover:-translate-y-0.5"
+                onClick={submitTicket}
+                disabled={submitting || !ticketSubject.trim() || !ticketMessage.trim()}
+                className="group relative min-h-[50px] flex-1 overflow-hidden rounded-[20px] bg-gradient-to-l from-violet-700 to-purple-500 text-sm font-black text-white shadow-[0_18px_38px_rgba(124,58,237,0.20)] transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 <span className="absolute inset-0 bg-[linear-gradient(110deg,transparent,rgba(255,255,255,0.24),transparent)] opacity-0 transition duration-700 group-hover:translate-x-[-130%] group-hover:opacity-100" />
-                <span className="relative">ثبت تیکت</span>
+                <span className="relative inline-flex items-center gap-2">{submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : null}ثبت تیکت</span>
               </button>
             </div>
           </div>
@@ -2176,15 +3460,17 @@ function SupportDashboardPanel() {
     );
   }
 
-  if (supportMode === "detail") {
-    const tone = toneClasses[selectedTicket.tone];
-
+  if (supportMode === "detail" && selectedTicket) {
+    const isClosed = selectedTicket.status === "closed";
+    const answered = selectedTicket.status === "answered";
+    const headTone = isClosed ? "bg-slate-100 text-slate-500" : answered ? "bg-emerald-50 text-emerald-600" : "bg-violet-50 text-violet-700";
+    const badgeTone = isClosed ? "border-slate-200 bg-slate-50 text-slate-500" : answered ? "border-emerald-100 bg-emerald-50 text-emerald-600" : "border-violet-100 bg-violet-50 text-violet-700";
     return (
       <div className="dashboard-panel-enter space-y-5">
         <section className="dashboard-card p-4 sm:p-5 lg:p-6">
           <div className="flex flex-col justify-between gap-4 xl:flex-row xl:items-center">
             <div className="flex items-start gap-3 text-right">
-              <span className={cn("grid h-14 w-14 shrink-0 place-items-center rounded-[22px]", tone.soft, tone.text)}>
+              <span className={cn("grid h-14 w-14 shrink-0 place-items-center rounded-[22px]", headTone)}>
                 <Ticket className="h-7 w-7" />
               </span>
               <div>
@@ -2196,51 +3482,75 @@ function SupportDashboardPanel() {
                   <ArrowLeft className="h-4 w-4 rotate-180" />
                   بازگشت به لیست تیکت‌ها
                 </button>
-                <h1 className="text-2xl font-black leading-tight text-slate-950 sm:text-3xl">{selectedTicket.title}</h1>
+                <h1 className="text-2xl font-black leading-tight text-slate-950 sm:text-3xl">{selectedTicket.subject}</h1>
                 <p className="mt-2 text-sm font-bold leading-7 text-slate-500">
-                  دسته‌بندی: {selectedTicket.category} · آخرین تغییر: {selectedTicket.time}
+                  کد #{selectedTicket.id.slice(-6).toUpperCase()}{selectedTicket.category ? ` · ${selectedTicket.category}` : ""} · ثبت: {faDate(selectedTicket.createdAt)}
                 </p>
               </div>
             </div>
 
-            <span className={cn("w-fit rounded-[20px] border px-4 py-2 text-sm font-black", tone.soft, tone.text, tone.border)}>
-              {selectedTicket.status}
+            <span className={cn("w-fit rounded-[20px] border px-4 py-2 text-sm font-black", badgeTone)}>
+              {selectedTicket.statusLabel}
             </span>
           </div>
         </section>
 
-        <section className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
-          <div className="dashboard-card p-4 sm:p-5 lg:p-6">
-            <div className="mb-5 flex items-center gap-3 text-right">
-              <span className="grid h-12 w-12 place-items-center rounded-[20px] bg-violet-50 text-violet-700">
-                <MessageCircle className="h-6 w-6" />
-              </span>
+        <section className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_300px] 2xl:grid-cols-[minmax(0,1fr)_320px]">
+          <div className="dashboard-card flex h-[620px] max-h-[calc(100vh-160px)] flex-col overflow-hidden p-4 sm:p-5 lg:h-[680px] lg:p-6">
+            <div className="mb-4 flex shrink-0 items-center gap-3 text-right">
+              <span className="grid h-11 w-11 place-items-center rounded-[18px] bg-violet-50 text-violet-700"><MessageCircle className="h-5 w-5" /></span>
               <div>
-                <h2 className="text-xl font-black text-slate-950">گفت‌وگوی تیکت</h2>
-                <p className="mt-1 text-xs font-bold text-slate-500">پاسخ‌ها و پیام‌های مرتبط با همین تیکت.</p>
+                <h2 className="text-lg font-black text-slate-950">گفت‌وگوی تیکت</h2>
+                <p className="mt-0.5 text-xs font-bold text-slate-500">پیام‌هایت و پاسخِ پشتیبانی، همگی این‌جا.</p>
               </div>
             </div>
 
-            <div className="space-y-3">
-              {selectedTicket.messages.map((message, index) => (
-                <div
-                  key={`${message.time}-${index}`}
-                  className={cn(
-                    "max-w-[86%] rounded-3xl p-4 text-right",
-                    message.from === "user" ? "bg-violet-50" : "mr-auto bg-white shadow-sm ring-1 ring-violet-100",
-                  )}
-                >
-                  <p className="text-xs font-black text-violet-700">{message.from === "user" ? "شما" : "پشتیبانی رواج"}</p>
-                  <p className="mt-2 text-sm font-bold leading-7 text-slate-600">{message.text}</p>
-                  <p className="mt-2 text-[11px] font-bold text-slate-400">{message.time}</p>
-                </div>
-              ))}
+            {/* ناحیهٔ پیام‌ها فضای باقی‌مانده را پر می‌کند و در صورتِ زیادشدنِ پیام‌ها
+                اسکرول می‌خورد؛ کادرِ ارسال همیشه پایینِ کارت می‌ماند (نمی‌چسبد به پیام). */}
+            <div ref={threadScrollRef} dir="rtl" className="ravaj-scroll flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overflow-x-hidden px-2 py-3 text-right sm:px-4">
+              {threadLoading ? (
+                <p className="py-8 text-center text-sm font-bold text-slate-400">در حال بارگذاری گفت‌وگو…</p>
+              ) : (
+                thread.map((m) =>
+                  m.sender === "user" ? (
+                    <div key={m.id} dir="rtl" className="w-fit max-w-[min(86%,720px)] self-start rounded-3xl rounded-tr-md bg-violet-600 px-4 py-3.5 text-right text-white shadow-[0_8px_22px_rgba(124,58,237,0.18)] sm:px-5 sm:py-4">
+                      <p className="text-[11px] font-black text-violet-100">شما</p>
+                      <p className="mt-1.5 whitespace-pre-wrap break-words text-sm font-bold leading-7 [overflow-wrap:anywhere]">{m.body}</p>
+                      <p className="mt-2 text-[10px] font-bold text-violet-200">{faDate(m.createdAt)}</p>
+                    </div>
+                  ) : (
+                    <div key={m.id} dir="rtl" className="w-fit max-w-[min(86%,720px)] self-end rounded-3xl rounded-tl-md bg-white px-4 py-3.5 text-right shadow-sm ring-1 ring-slate-100 sm:px-5 sm:py-4">
+                      <p className="text-[11px] font-black text-emerald-600">پشتیبانی رواج</p>
+                      <p className="mt-1.5 whitespace-pre-wrap break-words text-sm font-bold leading-7 text-slate-600 [overflow-wrap:anywhere]">{m.body}</p>
+                      <p className="mt-2 text-[10px] font-bold text-slate-400">{faDate(m.createdAt)}</p>
+                    </div>
+                  ),
+                )
+              )}
             </div>
 
-            <div className="mt-4 rounded-3xl border border-violet-100 bg-white p-3">
-              <textarea className="min-h-24 w-full resize-none bg-transparent text-sm font-bold leading-7 outline-none placeholder:text-slate-400" placeholder="پاسخ خودت را بنویس..." />
-              <div className="mt-3 flex justify-end">
-                <button className="rounded-2xl bg-violet-700 px-4 py-2 text-xs font-black text-white">ارسال پاسخ</button>
+            <div className="mt-4 shrink-0">
+              {reopenNote ? (
+                <p className="mb-2 rounded-2xl bg-emerald-50 px-3 py-2 text-center text-[11px] font-black text-emerald-700">تیکت دوباره باز شد و به فهرستِ بازها برگشت ✓</p>
+              ) : isClosed ? (
+                <p className="mb-2 rounded-2xl bg-slate-50 px-3 py-2 text-center text-[11px] font-black text-slate-500">این تیکت بسته شده — با ارسالِ پیام دوباره باز می‌شود.</p>
+              ) : null}
+              <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+                <textarea
+                  value={replyText}
+                  onChange={(e) => setReplyText(e.target.value)}
+                  rows={2}
+                  placeholder="پیامت را بنویس…"
+                  dir="rtl" className="min-h-[56px] w-full resize-none rounded-[22px] border border-violet-100 bg-white px-4 py-3 text-right text-sm font-bold leading-7 text-slate-700 outline-none transition placeholder:text-right placeholder:text-slate-300 focus:border-violet-300 focus:ring-4 focus:ring-violet-100"
+                />
+                <button
+                  type="button"
+                  onClick={sendMessage}
+                  disabled={sendingMsg || !replyText.trim()}
+                  className="inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-2xl bg-violet-700 px-5 text-sm font-black text-white transition hover:bg-violet-800 disabled:opacity-50"
+                >
+                  <Send className={cn("h-4 w-4", sendingMsg && "animate-pulse")} /> ارسال
+                </button>
               </div>
             </div>
           </div>
@@ -2250,10 +3560,11 @@ function SupportDashboardPanel() {
               <h3 className="text-base font-black text-slate-950">خلاصه تیکت</h3>
               <div className="mt-4 space-y-3">
                 {[
-                  ["شماره تیکت", `#RVJ-${1000 + selectedTicket.id}`],
-                  ["بخش مرتبط", selectedTicket.category],
-                  ["وضعیت", selectedTicket.status],
-                  ["آخرین پیام", selectedTicket.time],
+                  ["شماره تیکت", `#${selectedTicket.id.slice(-6).toUpperCase()}`],
+                  ["بخش مرتبط", selectedTicket.category ?? "—"],
+                  ["وضعیت", selectedTicket.statusLabel],
+                  ["تعداد پیام‌ها", toFa(thread.length || selectedTicket.messageCount)],
+                  ["ثبت", faDate(selectedTicket.createdAt)],
                 ].map(([label, value]) => (
                   <div key={label} className="rounded-2xl border border-violet-100 bg-white px-3 py-3">
                     <p className="text-[11px] font-bold text-slate-400">{label}</p>
@@ -2261,6 +3572,17 @@ function SupportDashboardPanel() {
                   </div>
                 ))}
               </div>
+              {!isClosed ? (
+                <button
+                  type="button"
+                  onClick={() => closeTicket(selectedTicket.id)}
+                  className="mt-4 inline-flex h-11 w-full items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white text-sm font-black text-slate-600 transition hover:-translate-y-0.5 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
+                >
+                  <CheckCircle2 className="h-4 w-4" /> بستن تیکت
+                </button>
+              ) : (
+                <p className="mt-4 rounded-2xl bg-slate-50 px-3 py-3 text-center text-xs font-black text-slate-500">این تیکت بسته شده است.</p>
+              )}
             </div>
           </aside>
         </section>
@@ -2286,16 +3608,16 @@ function SupportDashboardPanel() {
 
           <div className="grid w-full max-w-[260px] grid-cols-3 gap-2 rounded-[24px] border border-violet-100 bg-violet-50/60 p-2 text-center xl:w-auto">
             <div className="rounded-[18px] bg-white px-3 py-2.5">
-              <p className="text-base font-black text-slate-950">۳</p>
+              <p className="text-base font-black text-slate-950">{toFa(tickets.length)}</p>
               <p className="text-[10px] font-bold text-slate-500">تیکت</p>
             </div>
             <div className="rounded-[18px] bg-white px-3 py-2.5">
-              <p className="text-base font-black text-emerald-600">۱</p>
-              <p className="text-[10px] font-bold text-slate-500">پاسخ</p>
+              <p className="text-base font-black text-violet-700">{toFa(openCount)}</p>
+              <p className="text-[10px] font-bold text-slate-500">در جریان</p>
             </div>
             <div className="rounded-[18px] bg-white px-3 py-2.5">
-              <p className="text-base font-black text-amber-600">۲h</p>
-              <p className="text-[10px] font-bold text-slate-500">میانگین</p>
+              <p className="text-base font-black text-slate-500">{toFa(closedCount)}</p>
+              <p className="text-[10px] font-bold text-slate-500">بسته‌شده</p>
             </div>
           </div>
         </div>
@@ -2326,209 +3648,732 @@ function SupportDashboardPanel() {
         </button>
       </div>
 
-      <section className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
-        <div className="dashboard-card p-4 sm:p-5 lg:p-6">
-          <div className="mb-5 flex items-center gap-3 text-right">
-            <span className="grid h-14 w-14 place-items-center rounded-[22px] bg-slate-50 text-slate-700">
-              <Search className="h-7 w-7" />
-            </span>
+      <section className="dashboard-card p-4 sm:p-5 lg:p-6">
+        <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3 text-right">
+            <span className="grid h-12 w-12 place-items-center rounded-[20px] bg-violet-50 text-violet-700"><Ticket className="h-6 w-6" /></span>
             <div>
-              <h2 className="text-2xl font-black text-slate-950">راهنمای سریع</h2>
-              <p className="mt-1 text-sm font-bold text-slate-500">جواب سوال‌های پرتکرار و مسیرهای سریع حل مشکل.</p>
+              <h2 className="text-xl font-black text-slate-950">تیکت‌های من</h2>
+              <p className="mt-0.5 text-xs font-bold text-slate-500">همهٔ تیکت‌هایت این‌جاست؛ روی هرکدام بزن تا گفت‌وگو باز شود.</p>
             </div>
           </div>
-
-          <div className="relative mb-5 flex h-[58px] items-center gap-3 rounded-[22px] border border-violet-100 bg-white px-4 shadow-[0_10px_30px_rgba(76,29,149,0.04)]">
-            <Search className="h-5 w-5 shrink-0 text-violet-600" />
-            <input
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              className="h-full min-w-0 flex-1 bg-transparent text-sm font-bold text-slate-700 outline-none placeholder:text-slate-300"
-              placeholder="جستجو در سوالات پشتیبانی..."
-            />
-          </div>
-
-          <div className="grid gap-3 sm:grid-cols-2">
-            {(query.trim() ? filteredFaq : supportFaqItems).map((item) => (
-              <div key={item.q} className="rounded-[24px] border border-violet-100 bg-white p-4 text-right transition hover:bg-violet-50/35">
-                <h3 className="text-sm font-black text-slate-950">{item.q}</h3>
-                <p className="mt-2 text-xs font-bold leading-6 text-slate-500">{item.a}</p>
-              </div>
-            ))}
+          <div className="flex h-11 items-center gap-2 rounded-2xl border border-violet-100 bg-white px-3 sm:w-64">
+            <Search className="h-4 w-4 shrink-0 text-violet-600" />
+            <input value={ticketSearch} onChange={(e) => setTicketSearch(e.target.value)} placeholder="جستجو در تیکت‌ها…" className="h-full min-w-0 flex-1 bg-transparent text-xs font-bold text-slate-700 outline-none placeholder:text-slate-300" />
           </div>
         </div>
 
-        <aside className="dashboard-card p-4 sm:p-5">
-          <div className="mb-4 flex flex-col gap-3">
-            <div className="flex items-center gap-3 text-right">
-              <span className="grid h-12 w-12 place-items-center rounded-[20px] bg-violet-50 text-violet-700">
-                <Ticket className="h-6 w-6" />
-              </span>
-              <div>
-                <h2 className="text-xl font-black text-slate-950">تیکت‌های اخیر</h2>
-                <p className="mt-1 text-xs font-bold text-slate-500">هر تیکت در صفحه جدا باز می‌شود.</p>
-              </div>
+        <div className="mb-4 grid grid-cols-3 gap-1.5 rounded-2xl bg-violet-50/70 p-1">
+          {([["all", "همه", tickets.length], ["open", "در جریان", openCount], ["closed", "بسته‌شده", closedCount]] as const).map(([key, label, count]) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setTicketFilter(key)}
+              className={cn("flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-black transition", ticketFilter === key ? "bg-white text-violet-700 shadow-sm" : "text-slate-500 hover:text-violet-700")}
+            >
+              {label}
+              <span className={cn("rounded-full px-1.5 text-[10px]", ticketFilter === key ? "bg-violet-100 text-violet-700" : "bg-white/70 text-slate-400")}>{toFa(count)}</span>
+            </button>
+          ))}
+        </div>
+
+        {tickets.length === 0 ? (
+          <p className="rounded-[22px] border border-dashed border-slate-200 bg-slate-50 px-4 py-10 text-center text-sm font-bold text-slate-400">هنوز تیکتی ثبت نکرده‌ای. با دکمهٔ «ثبت تیکت جدید» شروع کن.</p>
+        ) : filteredTickets.length === 0 ? (
+          <p className="rounded-[22px] border border-dashed border-slate-200 bg-slate-50 px-4 py-10 text-center text-sm font-bold text-slate-400">تیکتی با این فیلتر پیدا نشد.</p>
+        ) : (
+          <>
+            <div className="space-y-2.5">
+              {ticketPager.pageItems.map((ticket) => {
+                const closed = ticket.status === "closed";
+                const answered = ticket.status === "answered";
+                const tone = closed ? "bg-slate-100 text-slate-500" : answered ? "bg-emerald-50 text-emerald-600" : "bg-violet-50 text-violet-700";
+                return (
+                  <button
+                    key={ticket.id}
+                    type="button"
+                    onClick={() => openTicket(ticket.id)}
+                    className="group flex w-full items-center gap-3 rounded-[22px] border border-violet-100 bg-white p-3.5 text-right transition hover:-translate-y-0.5 hover:border-violet-200 hover:shadow-[0_12px_28px_rgba(76,29,149,0.06)]"
+                  >
+                    <span className={cn("grid h-11 w-11 shrink-0 place-items-center rounded-2xl", tone)}><Ticket className="h-5 w-5" /></span>
+                    <div className="min-w-0 flex-1">
+                      <h3 className="truncate text-sm font-black text-slate-950">{ticket.subject}</h3>
+                      <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[10px] font-black">
+                        <span className={cn("rounded-full px-2 py-0.5", tone)}>{ticket.statusLabel}</span>
+                        {ticket.category ? <span className="rounded-full bg-slate-50 px-2 py-0.5 text-slate-500">{ticket.category}</span> : null}
+                        <span className="inline-flex items-center gap-1 text-slate-400"><MessageCircle className="h-3 w-3" /> {toFa(ticket.messageCount)}</span>
+                        <span className="text-slate-400">· {faDate(ticket.lastActivityAt)}</span>
+                      </div>
+                    </div>
+                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white text-violet-700 shadow-sm ring-1 ring-violet-100 transition group-hover:-translate-x-0.5"><ArrowLeft className="h-4 w-4" /></span>
+                  </button>
+                );
+              })}
             </div>
+            <Paginator page={ticketPager.page} pageCount={ticketPager.pageCount} onChange={ticketPager.setPage} total={ticketPager.total} perPage={6} />
+          </>
+        )}
+      </section>
 
-            <span className="inline-flex w-fit items-center justify-center rounded-[18px] border border-violet-100 bg-violet-50 px-4 py-2 text-xs font-black text-violet-700">
-              ۳ تیکت فعال
-            </span>
+      <section className="dashboard-card p-4 sm:p-5 lg:p-6">
+        <div className="mb-4 flex items-center gap-3 text-right">
+          <span className="grid h-12 w-12 place-items-center rounded-[20px] bg-amber-50 text-amber-600"><Search className="h-6 w-6" /></span>
+          <div>
+            <h2 className="text-xl font-black text-slate-950">راهنمای سریع</h2>
+            <p className="mt-0.5 text-xs font-bold text-slate-500">جوابِ پرسش‌های پرتکرار، پیش از ثبتِ تیکت.</p>
           </div>
+        </div>
 
-          <div className="space-y-2.5">
-            {supportTickets.map((ticket) => {
-              const tone = toneClasses[ticket.tone];
+        <div className="relative mb-4 flex h-12 items-center gap-3 rounded-2xl border border-violet-100 bg-white px-4">
+          <Search className="h-5 w-5 shrink-0 text-violet-600" />
+          <input
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            className="h-full min-w-0 flex-1 bg-transparent text-sm font-bold text-slate-700 outline-none placeholder:text-slate-300"
+            placeholder="جستجو در راهنما…"
+          />
+        </div>
 
-              return (
-                <button
-                  key={ticket.id}
-                  type="button"
-                  onClick={() => openTicket(ticket.id)}
-                  className="group flex w-full items-center justify-between gap-3 rounded-[22px] border border-violet-100 bg-slate-50/45 p-3 text-right transition hover:-translate-y-0.5 hover:bg-white hover:shadow-[0_12px_28px_rgba(76,29,149,0.06)]"
-                >
-                  <div className="min-w-0">
-                    <h3 className="truncate text-sm font-black text-slate-950">{ticket.title}</h3>
-                    <p className="mt-1 text-[11px] font-black text-slate-400">آخرین پیام: {ticket.time}</p>
-                    <span className={cn("mt-2 inline-flex rounded-full px-2.5 py-1 text-[10px] font-black", tone.soft, tone.text)}>
-                      {ticket.status}
-                    </span>
-                  </div>
-
-                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white text-violet-700 shadow-[0_8px_18px_rgba(15,23,42,0.08)] ring-1 ring-violet-100 transition group-hover:-translate-x-0.5">
-                    <ArrowLeft className="h-4 w-4" />
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </aside>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {(query.trim() ? filteredFaq : supportFaqItems).map((item) => (
+            <div key={item.q} className="rounded-2xl border border-violet-100 bg-white p-4 text-right transition hover:bg-violet-50/35">
+              <h3 className="text-sm font-black text-slate-950">{item.q}</h3>
+              <p className="mt-2 text-xs font-bold leading-6 text-slate-500">{item.a}</p>
+            </div>
+          ))}
+          {query.trim() && filteredFaq.length === 0 ? (
+            <p className="rounded-2xl bg-slate-50 px-4 py-5 text-center text-xs font-bold text-slate-400 sm:col-span-2">چیزی پیدا نشد — مستقیم تیکت بزن تا بررسی کنیم.</p>
+          ) : null}
+        </div>
       </section>
     </div>
   );
 }
 
 
+type DiscEntity = "product" | "need" | "campaign";
+type MyDiscussion = { id: string; question: string; tag: string; createdAt: string; entityType: DiscEntity; entitySlug: string; entityName: string; replyCount: number; unreadReplies?: number };
+type MyReply = { id: string; discussionId: string; question: string; text: string; createdAt: string; entityType: DiscEntity; entitySlug: string; entityName: string };
+
+const DISC_PREFIX: Record<DiscEntity, string> = { product: "/products/", need: "/needs/", campaign: "/hamrahi/" };
+const DISC_LABEL: Record<DiscEntity, string> = { product: "محصول", need: "نیاز", campaign: "همراهی" };
+
+function faDate(iso: string) {
+  try {
+    return new Date(iso).toLocaleDateString("fa-IR", { year: "numeric", month: "long", day: "numeric" });
+  } catch {
+    return "";
+  }
+}
+
+// دیپ‌لینک به همان گفت‌وگوی مشخص (?discussion=) برای هر سه نوع؛ هر صفحه آن را هایلایت/اسکرول می‌کند.
+function discussionHref(entityType: DiscEntity, entitySlug: string, discussionId: string) {
+  const base = `${DISC_PREFIX[entityType]}${encodeURIComponent(entitySlug)}`;
+  const anchor = entityType === "product" ? "#product-tabs" : "#discussions";
+  return `${base}?discussion=${encodeURIComponent(discussionId)}${anchor}`;
+}
+
+function DiscussionRow({ d }: { d: MyDiscussion }) {
+  const hasNew = (d.unreadReplies ?? 0) > 0;
+  return (
+    <Link
+      href={discussionHref(d.entityType, d.entitySlug, d.id)}
+      className={cn(
+        "group relative flex items-start gap-3 rounded-2xl border bg-white p-4 text-right shadow-sm transition hover:-translate-y-0.5 hover:shadow-md",
+        hasNew ? "border-rose-200 ring-1 ring-rose-100 hover:border-rose-300" : "border-slate-100 hover:border-violet-200",
+      )}
+    >
+      {hasNew ? <span className="absolute right-3 top-3 h-2.5 w-2.5 animate-pulse rounded-full bg-rose-500 ring-2 ring-white" /> : null}
+      <span className="relative grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-violet-50 text-violet-600"><MessageCircle className="h-5 w-5" /></span>
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="rounded-full bg-violet-50 px-2 py-0.5 text-[10px] font-black text-violet-600">{d.tag}</span>
+          <span className="text-[10px] font-black text-slate-400">{DISC_LABEL[d.entityType]}: «{d.entityName}»</span>
+        </div>
+        <p className="mt-1.5 line-clamp-2 text-sm font-black leading-7 text-slate-800 group-hover:text-violet-700">{d.question}</p>
+        <p className="mt-1 flex items-center gap-2 text-[11px] font-bold text-slate-400">
+          <span>{faDate(d.createdAt)}</span>
+          <span className="inline-flex items-center gap-1 rounded-full bg-slate-50 px-2 py-0.5 font-black text-slate-500">
+            <MessageCircle className="h-3 w-3" />{toFa(d.replyCount)} پاسخ
+          </span>
+          {hasNew ? <span className="rounded-full bg-rose-50 px-2 py-0.5 font-black text-rose-600">{toFa(d.unreadReplies ?? 0)} پاسخ جدید</span> : null}
+        </p>
+      </div>
+    </Link>
+  );
+}
+
+function ReplyRow({ r }: { r: MyReply }) {
+  return (
+    <Link
+      href={discussionHref(r.entityType, r.entitySlug, r.discussionId)}
+      className="group flex items-start gap-3 rounded-2xl border border-slate-100 bg-white p-4 text-right shadow-sm transition hover:-translate-y-0.5 hover:border-emerald-200 hover:shadow-md"
+    >
+      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-emerald-50 text-emerald-600"><Inbox className="h-5 w-5" /></span>
+      <div className="min-w-0 flex-1">
+        <span className="text-[10px] font-black text-slate-400">{DISC_LABEL[r.entityType]}: «{r.entityName}» — در پاسخ به: {r.question.slice(0, 40)}</span>
+        <p className="mt-1.5 line-clamp-2 text-sm font-black leading-7 text-slate-800 group-hover:text-emerald-700">{r.text}</p>
+        <p className="mt-1 text-[11px] font-bold text-slate-400">{faDate(r.createdAt)}</p>
+      </div>
+    </Link>
+  );
+}
+
 function MessagesDashboardPanel() {
-  const messageActions: CompactActionItem[] = [
-    { title: "پیام ارسال شهرستان", context: "سارا محمدی · محصول", meta: "سؤال خرید محصول", status: "پاسخ بده", tone: "violet", icon: MessageCircle, action: "پاسخ" },
-    { title: "درخواست نسخه موبایل", context: "مهدی کاظمی · نیاز", meta: "نیازمند توضیح فنی", status: "در انتظار", tone: "emerald", icon: User, action: "بررسی" },
-    { title: "تیکت پاداش باز است", context: "پشتیبانی رواج", meta: "درخواست بررسی پاداش", status: "تیکت", tone: "orange", icon: HelpCircle, action: "پیگیری" },
-    { title: "آپدیت کمپین منتشر شد", context: "تیم اپلیکیشن فروشگاهی", meta: "برای حمایت فعال", status: "مشاهده", tone: "rose", icon: Bell, action: "مشاهده" },
-  ];
+  const [discussions, setDiscussions] = useState<MyDiscussion[]>([]);
+  const [liked, setLiked] = useState<MyDiscussion[]>([]);
+  const [myReplies, setMyReplies] = useState<MyReply[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/me/discussions", { credentials: "include" })
+      .then((r) => r.json())
+      .then((d) => {
+        if (!active) return;
+        setDiscussions(d.discussions ?? []);
+        setLiked(d.liked ?? []);
+        setMyReplies(d.replies ?? []);
+        setLoading(false);
+      })
+      .catch(() => active && setLoading(false));
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const discPag = usePaginated(discussions, 6);
+  const repPag = usePaginated(myReplies, 6);
+  const likePag = usePaginated(liked, 6);
 
   return (
     <div className="dashboard-panel-enter space-y-5">
       <TabPageHeader
         eyebrow="مرکز گفت‌وگو"
         title="گفت‌وگوهای من"
-        subtitle="پیام‌های محصول، نیاز، کمپین و پشتیبانی در یک inbox واحد قرار می‌گیرند تا کاربر بین نقش‌ها گم نشود."
+        subtitle="همهٔ گفت‌وگوها، پاسخ‌ها و لایک‌هایی که در صفحات محصول، نیاز و همراهی ثبت کرده‌ای، اینجا جمع می‌شوند. روی هرکدام بزن تا به همان صفحه بروی."
         icon={MessageCircle}
       />
 
-      <CompactActionStrip
-        title="پیام‌های نیازمند توجه"
-        subtitle="پیام‌های مهم بالای صفحه می‌آیند تا بین گفت‌وگوها گم نشوند."
-        icon={Inbox}
-        items={messageActions}
-      />
-
-      <section className="grid gap-5 xl:grid-cols-[380px_minmax(0,1fr)]">
-        <SectionShell title="لیست گفت‌وگوها" subtitle="فیلتر بر اساس محصول، نیاز، کمپین و پشتیبانی." icon={Inbox}>
-          <StatusList
-            items={[
-              { title: "سارا محمدی", description: "آیا این محصول ارسال به شهرستان دارد؟", status: "پاسخ بده", tone: "violet", icon: User },
-              { title: "مهدی کاظمی", description: "امکان نسخه موبایل برای ابزار سفارش وجود دارد؟", status: "در انتظار پاسخ", tone: "emerald", icon: MessageCircle },
-              { title: "تیم اپلیکیشن فروشگاهی", description: "آپدیت جدید کمپین منتشر شد.", status: "مشاهده", tone: "rose", icon: Bell },
-              { title: "پشتیبانی رواج", description: "درخواست بررسی پاداش ثبت شد.", status: "تیکت باز", tone: "orange", icon: HelpCircle },
-            ]}
-          />
-        </SectionShell>
-        <SectionShell title="جزئیات گفت‌وگو" subtitle="نمونه نمای گفت‌وگو داخل همین صفحه." action="باز کردن صفحه مرتبط" icon={MessageCircle}>
-          <div className="space-y-3">
-            <div className="max-w-[80%] rounded-3xl bg-violet-50 p-4 text-right">
-              <p className="text-xs font-black text-violet-700">سارا محمدی</p>
-              <p className="mt-2 text-sm leading-7 text-slate-600">سلام، این محصول ارسال به شهرستان هم دارد؟</p>
-            </div>
-            <div className="mr-auto max-w-[80%] rounded-3xl bg-white p-4 text-right shadow-sm">
-              <p className="text-xs font-black text-slate-500">پاسخ شما</p>
-              <p className="mt-2 text-sm leading-7 text-slate-600">بله، ارسال از طریق پست انجام می‌شود و زمان آماده‌سازی حدود ۲ روز است.</p>
-            </div>
-            <div className="rounded-3xl border border-violet-100 bg-white p-3">
-              <textarea className="min-h-24 w-full resize-none bg-transparent text-sm font-bold leading-7 outline-none placeholder:text-slate-400" placeholder="پاسخ خودت را بنویس..." />
-              <div className="mt-3 flex justify-end">
-                <button className="rounded-2xl bg-violet-700 px-4 py-2 text-xs font-black text-white">ارسال پاسخ</button>
-              </div>
-            </div>
-          </div>
-        </SectionShell>
-      </section>
-    </div>
-  );
-}
-
-
-function SavedDashboardPanel() {
-  const savedActions: CompactActionItem[] = [
-    { title: "۲ آپدیت جدید برای محصول‌ها", context: "ذخیره‌شده‌ها", meta: "محصول‌هایی که دنبال می‌کنی تغییر کرده‌اند", status: "آپدیت", tone: "violet", icon: Bell, action: "مشاهده" },
-    { title: "یک نیاز داغ شده", context: "نیاز دنبال‌شده", meta: "حمایت کاربران بالا رفته است", status: "داغ", tone: "orange", icon: Target, action: "بررسی" },
-    { title: "پاداش جدید اضافه شد", context: "همراهی ذخیره‌شده", meta: "سطح پاداش کمپین تغییر کرده", status: "پاداش", tone: "emerald", icon: Gift, action: "مشاهده" },
-  ];
-
-  return (
-    <div className="dashboard-panel-enter space-y-5">
-      <TabPageHeader
-        eyebrow="آیتم‌های ذخیره‌شده"
-        title="ذخیره‌شده‌ها و دنبال‌شده‌ها"
-        subtitle="محصولات، نیازها، ایده‌ها و همراهی‌هایی که ذخیره یا دنبال کرده‌ای، همراه با آخرین آپدیتشان اینجا نمایش داده می‌شوند."
-        icon={Bookmark}
-      />
       <DashboardMetricCards
         items={[
-          { label: "محصول ذخیره‌شده", value: "۶", detail: "۲ آپدیت جدید", icon: Box, tone: "violet" },
-          { label: "نیاز دنبال‌شده", value: "۴", detail: "۱ نیاز داغ شده", icon: ClipboardList, tone: "emerald" },
-          { label: "ایده دنبال‌شده", value: "۳", detail: "۲ تستر جدید", icon: Lightbulb, tone: "orange" },
-          { label: "همراهی ذخیره‌شده", value: "۲", detail: "۱ پاداش جدید", icon: Heart, tone: "rose" },
+          { label: "گفت‌وگوهای من", value: toFa(discussions.length), detail: "پرسش‌های ثبت‌شده تو", icon: MessageCircle, tone: "violet" },
+          { label: "پاسخ‌های من", value: toFa(myReplies.length), detail: "پاسخ‌هایی که نوشتی", icon: Inbox, tone: "sky" },
+          { label: "لایک‌شده", value: toFa(liked.length), detail: "گفت‌وگوهایی که لایک کردی", icon: Heart, tone: "rose" },
         ]}
       />
 
-      <CompactActionStrip
-        title="آپدیت‌های مهم ذخیره‌شده‌ها"
-        subtitle="فقط تغییراتی که ممکن است نیاز به تصمیم داشته باشند بالا می‌آیند."
-        icon={Bell}
-        items={savedActions}
-      />
+      <SectionShell title="گفت‌وگوهای ثبت‌شده‌ی من" subtitle="پرسش‌هایی که روی محصول/نیاز/همراهی ثبت کرده‌ای." icon={Inbox}>
+        {loading ? (
+          <p className="text-center text-sm font-bold text-slate-400">در حال بارگذاری…</p>
+        ) : discussions.length === 0 ? (
+          <p className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-sm font-bold text-slate-400">
+            هنوز گفت‌وگویی ثبت نکرده‌ای. در بخش «گفت‌وگوها»ی هر محصول/نیاز/همراهی پرسشت را بنویس.
+          </p>
+        ) : (
+          <><div className="space-y-3">{discPag.pageItems.map((d) => <DiscussionRow key={d.id} d={d} />)}</div>
+          <Paginator page={discPag.page} pageCount={discPag.pageCount} onChange={discPag.setPage} total={discPag.total} perPage={6} /></>
+        )}
+      </SectionShell>
 
-      <SectionShell title="آخرین ذخیره‌شده‌ها" subtitle="فیلتر نوع، تاریخ ذخیره و آخرین آپدیت باید در نسخه نهایی دیده شود." action="مدیریت همه" icon={Bookmark}>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          {[...followedCards, ...suggestedCards.slice(0, 1)].map((item) => (
-            <SmallTrackingCard key={item.title} item={item} button="مشاهده" />
-          ))}
-        </div>
+      <SectionShell title="پاسخ‌های من" subtitle="پاسخ‌هایی که زیر گفت‌وگوها نوشته‌ای." action="" icon={Inbox}>
+        {loading ? (
+          <p className="text-center text-sm font-bold text-slate-400">در حال بارگذاری…</p>
+        ) : myReplies.length === 0 ? (
+          <p className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-sm font-bold text-slate-400">
+            هنوز پاسخی ثبت نکرده‌ای. زیر هر گفت‌وگو می‌توانی پاسخ بنویسی.
+          </p>
+        ) : (
+          <><div className="space-y-3">{repPag.pageItems.map((r) => <ReplyRow key={r.id} r={r} />)}</div>
+          <Paginator page={repPag.page} pageCount={repPag.pageCount} onChange={repPag.setPage} total={repPag.total} perPage={6} /></>
+        )}
+      </SectionShell>
+
+      <SectionShell title="گفت‌وگوهای لایک‌شده" subtitle="گفت‌وگوهایی که برایشان «مفید بود» زده‌ای." action="" icon={Heart}>
+        {loading ? (
+          <p className="text-center text-sm font-bold text-slate-400">در حال بارگذاری…</p>
+        ) : liked.length === 0 ? (
+          <p className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-sm font-bold text-slate-400">
+            هنوز گفت‌وگویی را لایک نکرده‌ای. زیر هر گفت‌وگو دکمهٔ «مفید بود» را بزن.
+          </p>
+        ) : (
+          <><div className="space-y-3">{likePag.pageItems.map((d) => <DiscussionRow key={d.id} d={d} />)}</div>
+          <Paginator page={likePag.page} pageCount={likePag.pageCount} onChange={likePag.setPage} total={likePag.total} perPage={6} /></>
+        )}
       </SectionShell>
     </div>
   );
 }
 
 
+type InteractionItem = { entityType: "product" | "need" | "campaign"; slug: string; title: string; subtitle: string | null; category: string | null; cover: string | null };
+type ReminderItem = { launchKey: string; createdAt: string };
+type MyInteractions = { saved: InteractionItem[]; supported: InteractionItem[]; following: InteractionItem[]; voted: InteractionItem[]; reminders: ReminderItem[] };
+
+const EMPTY_INTERACTIONS: MyInteractions = { saved: [], supported: [], following: [], voted: [], reminders: [] };
+
+function toFa(n: number) {
+  return n.toLocaleString("fa-IR");
+}
+
+const DETAIL_PREFIX: Record<InteractionItem["entityType"], string> = {
+  product: "/products/",
+  need: "/needs/",
+  campaign: "/hamrahi/",
+};
+const ENTITY_LABEL: Record<InteractionItem["entityType"], string> = {
+  product: "محصول",
+  need: "نیاز",
+  campaign: "همراهی",
+};
+
+type RemovableType = "save" | "support" | "follow";
+const LIST_KEY: Record<RemovableType, "saved" | "supported" | "following"> = { save: "saved", support: "supported", follow: "following" };
+
+function useMyInteractions() {
+  const [data, setData] = useState<MyInteractions>(EMPTY_INTERACTIONS);
+  const [loading, setLoading] = useState(true);
+  useEffect(() => {
+    let active = true;
+    fetch("/api/me/interactions", { credentials: "include" })
+      .then((r) => r.json())
+      .then((d) => {
+        if (!active) return;
+        setData({ saved: d.saved ?? [], supported: d.supported ?? [], following: d.following ?? [], voted: d.voted ?? [], reminders: d.reminders ?? [] });
+        setLoading(false);
+      })
+      .catch(() => active && setLoading(false));
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // حذف یک تعامل از داشبورد (خوش‌بینانه + persist با toggle-off)
+  const removeInteraction = (type: RemovableType, item: InteractionItem) => {
+    const key = LIST_KEY[type];
+    setData((d) => ({ ...d, [key]: d[key].filter((x) => !(x.entityType === item.entityType && x.slug === item.slug)) }));
+    fetch("/api/interactions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify({ entityType: item.entityType, slug: item.slug, type }),
+    }).catch(() => {});
+  };
+
+  const removeReminder = (launchKey: string) => {
+    setData((d) => ({ ...d, reminders: d.reminders.filter((r) => r.launchKey !== launchKey) }));
+    fetch(`/api/launch-reminders?launchKey=${encodeURIComponent(launchKey)}`, { method: "DELETE", credentials: "include" }).catch(() => {});
+  };
+
+  return { data, loading, removeInteraction, removeReminder };
+}
+
+// مودال تأیید حذف — قابل استفاده مجدد در داشبورد
+// مودالِ پایه: با Portal به body می‌رود تا از والدِ transform‌دارِ پنل خارج شود (وگرنه `fixed`
+// نسبت به همان والد جا می‌گیرد، تمام‌صفحه نمی‌شود و کاربر باید اسکرول کند). اسکرولِ پس‌زمینه هم قفل می‌شود.
+function ModalPortal({ onClose, className, children }: { onClose?: () => void; className?: string; children: ReactNode }) {
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => {
+    setMounted(true);
+    const html = document.documentElement;
+    const prev = html.style.overflow;
+    html.style.overflow = "hidden";
+    return () => {
+      html.style.overflow = prev;
+    };
+  }, []);
+  if (!mounted) return null;
+  return createPortal(
+    <div className={cn("fixed inset-0 z-[200] flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-sm", className)} dir="rtl" onClick={onClose}>
+      {children}
+    </div>,
+    document.body,
+  );
+}
+
+function ConfirmDeleteModal({ message, onConfirm, onCancel }: { message: string; onConfirm: () => void; onCancel: () => void }) {
+  return (
+    <ModalPortal onClose={onCancel}>
+      <div className="dashboard-panel-enter w-full max-w-sm rounded-[1.6rem] border border-slate-100 bg-white p-5 text-right shadow-[0_30px_90px_rgba(76,29,149,0.18)]" onClick={(e) => e.stopPropagation()}>
+        <div className="mb-3 flex items-center gap-3">
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-rose-50 text-rose-500"><Trash2 className="h-5 w-5" /></span>
+          <h3 className="text-base font-black text-slate-900">حذف از داشبورد</h3>
+        </div>
+        <p className="text-sm font-bold leading-7 text-slate-500">{message}</p>
+        <div className="mt-5 flex gap-2">
+          <button type="button" onClick={onConfirm} className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-2xl bg-rose-600 px-4 text-sm font-black text-white transition hover:-translate-y-0.5 hover:bg-rose-700">
+            <Trash2 className="h-4 w-4" /> حذف
+          </button>
+          <button type="button" onClick={onCancel} className="inline-flex h-11 items-center justify-center rounded-2xl bg-slate-100 px-5 text-sm font-black text-slate-600 transition hover:bg-slate-200">انصراف</button>
+        </div>
+      </div>
+    </ModalPortal>
+  );
+}
+
+// مودال ویرایش موجودیت‌های خود کاربر (نیاز/محصول/کمپین)
+type EditField = { key: string; label: string; type?: "input" | "textarea" | "select"; options?: { value: string; label: string }[] };
+function EditEntityModal({ heading, fields, initial, onSave, onCancel }: { heading: string; fields: EditField[]; initial: Record<string, string>; onSave: (values: Record<string, string>) => void; onCancel: () => void }) {
+  const [values, setValues] = useState<Record<string, string>>(initial);
+  const set = (k: string, v: string) => setValues((s) => ({ ...s, [k]: v }));
+  return (
+    <ModalPortal onClose={onCancel}>
+      <div className="ravaj-scroll dashboard-panel-enter max-h-[calc(100dvh-32px)] w-full max-w-lg overflow-auto rounded-[1.6rem] border border-slate-100 bg-white p-5 text-right shadow-[0_30px_90px_rgba(76,29,149,0.18)]" onClick={(e) => e.stopPropagation()}>
+        <div className="mb-4 flex items-center gap-3">
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-violet-50 text-violet-600"><Pencil className="h-5 w-5" /></span>
+          <h3 className="text-base font-black text-slate-900">{heading}</h3>
+        </div>
+        <div className="space-y-3">
+          {fields.map((f) => (
+            <label key={f.key} className="block">
+              <span className="mb-1.5 block text-xs font-black text-slate-600">{f.label}</span>
+              {f.type === "textarea" ? (
+                <textarea value={values[f.key] ?? ""} onChange={(e) => set(f.key, e.target.value)} className="min-h-24 w-full resize-none rounded-2xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-sm font-semibold leading-7 text-slate-700 outline-none transition focus:border-violet-300 focus:bg-white focus:ring-4 focus:ring-violet-100" />
+              ) : f.type === "select" ? (
+                <select value={values[f.key] ?? ""} onChange={(e) => set(f.key, e.target.value)} className="h-11 w-full cursor-pointer rounded-2xl border border-slate-200 bg-slate-50/70 px-3 text-sm font-bold text-slate-800 outline-none transition focus:border-violet-300 focus:bg-white focus:ring-4 focus:ring-violet-100">
+                  {(f.options ?? []).map((o) => (
+                    <option key={o.value} value={o.value}>{o.label}</option>
+                  ))}
+                </select>
+              ) : (
+                <input value={values[f.key] ?? ""} onChange={(e) => set(f.key, e.target.value)} className="h-11 w-full rounded-2xl border border-slate-200 bg-slate-50/70 px-3 text-sm font-bold text-slate-800 outline-none transition focus:border-violet-300 focus:bg-white focus:ring-4 focus:ring-violet-100" />
+              )}
+            </label>
+          ))}
+        </div>
+        <div className="mt-5 flex gap-2">
+          <button type="button" onClick={() => onSave(values)} className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-2xl bg-violet-700 px-4 text-sm font-black text-white transition hover:-translate-y-0.5 hover:bg-violet-800">
+            <CheckCircle2 className="h-4 w-4" /> ذخیره تغییرات
+          </button>
+          <button type="button" onClick={onCancel} className="inline-flex h-11 items-center justify-center rounded-2xl bg-slate-100 px-5 text-sm font-black text-slate-600 transition hover:bg-slate-200">انصراف</button>
+        </div>
+      </div>
+    </ModalPortal>
+  );
+}
+
+// صفحه‌بندیِ سادهٔ قابل‌استفادهٔ مجدد در همهٔ گریدهای داشبورد
+function usePaginated<T>(items: T[], perPage: number) {
+  const [page, setPage] = useState(1);
+  const pageCount = Math.max(1, Math.ceil(items.length / perPage));
+  const safePage = Math.min(page, pageCount);
+  const start = (safePage - 1) * perPage;
+  const pageItems = items.slice(start, start + perPage);
+  return { page: safePage, setPage, pageCount, pageItems, start, total: items.length };
+}
+
+function Paginator({ page, pageCount, onChange, total, perPage }: { page: number; pageCount: number; onChange: (p: number) => void; total: number; perPage: number }) {
+  if (pageCount <= 1) return null;
+  const from = (page - 1) * perPage + 1;
+  const to = Math.min(page * perPage, total);
+  const pages = Array.from({ length: pageCount }, (_, i) => i + 1);
+  return (
+    <div className="mt-4 flex flex-col items-center justify-between gap-3 rounded-2xl border border-violet-100 bg-white px-4 py-3 sm:flex-row">
+      <p className="text-[11px] font-black text-slate-500">نمایش {toFa(from)} تا {toFa(to)} از {toFa(total)} مورد</p>
+      <div className="flex items-center gap-1.5">
+        <button type="button" disabled={page === 1} onClick={() => onChange(page - 1)} className="grid h-8 w-8 place-items-center rounded-xl border border-violet-100 bg-white text-violet-700 transition hover:bg-violet-50 disabled:cursor-not-allowed disabled:opacity-40"><ChevronRight className="h-4 w-4" /></button>
+        {pages.map((p) => (
+          <button key={p} type="button" onClick={() => onChange(p)} className={cn("h-8 min-w-8 rounded-xl px-2 text-xs font-black transition", p === page ? "bg-[#35108E] text-white" : "border border-violet-100 bg-white text-violet-700 hover:bg-violet-50")}>{toFa(p)}</button>
+        ))}
+        <button type="button" disabled={page === pageCount} onClick={() => onChange(page + 1)} className="grid h-8 w-8 place-items-center rounded-xl border border-violet-100 bg-white text-violet-700 transition hover:bg-violet-50 disabled:cursor-not-allowed disabled:opacity-40"><ChevronLeft className="h-4 w-4" /></button>
+      </div>
+    </div>
+  );
+}
+
+// اسکلت گرید کارت‌ها — هم‌شکل و هم‌ارتفاعِ کارت‌های واقعی تا هنگام بارگذاری
+// صفحه نپرد و انتقال به محتوای واقعی نرم باشد (به‌جای یک خط «در حال بارگذاری…»).
+// compact برای کارت‌های ردیفی کوتاه (مثل یادآوری‌های لانچ) است.
+function CardGridSkeleton({ count = 3, compact = false }: { count?: number; compact?: boolean }) {
+  if (compact) {
+    return (
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {Array.from({ length: count }).map((_, i) => (
+          <div key={i} className="flex min-h-[72px] items-center gap-3 rounded-2xl border border-slate-100 bg-white p-4">
+            <span className="h-10 w-10 shrink-0 animate-pulse rounded-2xl bg-slate-100" />
+            <div className="min-w-0 flex-1 space-y-2">
+              <span className="block h-3.5 w-2/3 animate-pulse rounded bg-slate-100" />
+              <span className="block h-3 w-1/3 animate-pulse rounded bg-slate-100" />
+            </div>
+          </div>
+        ))}
+      </div>
+    );
+  }
+  return (
+    <div className="grid items-stretch gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      {Array.from({ length: count }).map((_, i) => (
+        <div key={i} className="flex h-full min-h-[150px] flex-col rounded-2xl border border-slate-100 bg-white p-4">
+          <div className="mb-2 flex items-center gap-2">
+            <span className="h-9 w-9 shrink-0 animate-pulse rounded-xl bg-slate-100" />
+            <span className="h-4 w-14 animate-pulse rounded-full bg-slate-100" />
+          </div>
+          <span className="h-3.5 w-3/4 animate-pulse rounded bg-slate-100" />
+          <span className="mt-2 h-3 w-full animate-pulse rounded bg-slate-100" />
+          <span className="mt-1.5 h-3 w-2/3 animate-pulse rounded bg-slate-100" />
+          <span className="mt-auto block h-3 w-16 animate-pulse rounded bg-slate-100" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function InteractionGrid({ items, empty, onDelete, perPage = 9, loading = false, skeletonCount = 3 }: { items: InteractionItem[]; empty: string; onDelete?: (item: InteractionItem) => void; perPage?: number; loading?: boolean; skeletonCount?: number }) {
+  const [confirm, setConfirm] = useState<InteractionItem | null>(null);
+  const [removing, setRemoving] = useState<string | null>(null);
+  const keyOf = (i: InteractionItem) => `${i.entityType}:${i.slug}`;
+  const { page, setPage, pageCount, pageItems, total } = usePaginated(items, perPage);
+
+  // اسکلت بارگذاری هم‌شکلِ کارت‌های واقعی تا ارتفاع پایدار بماند و صفحه نپرد
+  if (loading) {
+    return <CardGridSkeleton count={skeletonCount} />;
+  }
+
+  if (items.length === 0) {
+    return <p className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-sm font-bold text-slate-400">{empty}</p>;
+  }
+
+  const doDelete = () => {
+    if (!confirm) return;
+    const k = keyOf(confirm);
+    const target = confirm;
+    setConfirm(null);
+    setRemoving(k); // انیمیشن خروج
+    window.setTimeout(() => {
+      onDelete?.(target);
+      setRemoving(null);
+    }, 230);
+  };
+
+  return (
+    <>
+      <div className="grid items-stretch gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {pageItems.map((item) => {
+          const k = keyOf(item);
+          return (
+            <div key={k} className={cn("group relative h-full transition-all duration-200 ease-out", removing === k && "scale-95 opacity-0")}>
+              <Link
+                href={`${DETAIL_PREFIX[item.entityType]}${encodeURIComponent(item.slug)}`}
+                className="flex h-full flex-col rounded-2xl border border-slate-100 bg-white p-4 text-right shadow-sm transition hover:-translate-y-0.5 hover:border-violet-200 hover:shadow-md"
+              >
+                <div className="mb-2 flex items-center gap-2">
+                  {item.cover ? (
+                    <span className="h-9 w-9 shrink-0 overflow-hidden rounded-xl bg-slate-100">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={item.cover} alt="" className="h-full w-full object-cover" />
+                    </span>
+                  ) : (
+                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-violet-50 text-lg" aria-hidden="true">{emojiFor(`${item.entityType}:${item.slug}`)}</span>
+                  )}
+                  <span className="inline-block rounded-full bg-violet-50 px-2 py-0.5 text-[10px] font-black text-violet-600">{ENTITY_LABEL[item.entityType]}</span>
+                </div>
+                <p className="line-clamp-1 text-sm font-black text-slate-900 group-hover:text-violet-700">{item.title}</p>
+                <p className="mt-1 line-clamp-2 min-h-[3rem] text-xs font-bold leading-6 text-slate-500">{item.subtitle || item.category || "رواج"}</p>
+                <span className="mt-auto pt-2 text-[11px] font-black text-violet-600">مشاهده ←</span>
+              </Link>
+              {onDelete ? (
+                <button
+                  type="button"
+                  onClick={(e) => { e.preventDefault(); e.stopPropagation(); setConfirm(item); }}
+                  aria-label="حذف از داشبورد"
+                  className="absolute left-2 top-2 z-10 grid h-8 w-8 place-items-center rounded-full border border-slate-100 bg-white/95 text-slate-400 opacity-0 shadow-sm transition hover:scale-110 hover:border-rose-200 hover:text-rose-500 focus:opacity-100 group-hover:opacity-100"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              ) : null}
+            </div>
+          );
+        })}
+      </div>
+      <Paginator page={page} pageCount={pageCount} onChange={setPage} total={total} perPage={perPage} />
+      {confirm ? (
+        <ConfirmDeleteModal message={`«${confirm.title}» از این بخش داشبورد حذف شود؟`} onConfirm={doDelete} onCancel={() => setConfirm(null)} />
+      ) : null}
+    </>
+  );
+}
+
+function SavedDashboardPanel() {
+  const { data, loading, removeInteraction } = useMyInteractions();
+
+  return (
+    <div className="dashboard-panel-enter space-y-5">
+      <TabPageHeader
+        eyebrow="پیگیری‌های من"
+        title="ذخیره‌شده‌ها"
+        subtitle="محصول‌ها، نیازها و همراهی‌هایی که در رواج ذخیره کرده‌ای، اینجا جمع می‌شوند."
+        icon={Bookmark}
+      />
+      <DashboardMetricCards
+        items={[
+          { label: "ذخیره‌شده", value: toFa(data.saved.length), detail: "همه ذخیره‌های تو", icon: Bookmark, tone: "violet" },
+          { label: "محصول", value: toFa(data.saved.filter((i) => i.entityType === "product").length), detail: "محصول ذخیره‌شده", icon: Box, tone: "emerald" },
+          { label: "نیاز و همراهی", value: toFa(data.saved.filter((i) => i.entityType !== "product").length), detail: "نیاز و همراهی", icon: Lightbulb, tone: "orange" },
+        ]}
+      />
+
+      <SectionShell title="ذخیره‌شده‌ها" subtitle="آیتم‌هایی که ذخیره کرده‌ای." action="" icon={Bookmark}>
+        <InteractionGrid loading={loading} items={data.saved} onDelete={(item) => removeInteraction("save", item)} empty="هنوز چیزی ذخیره نکرده‌ای. از کارت هر محصول/نیاز دکمهٔ «ذخیره» را بزن." />
+      </SectionShell>
+    </div>
+  );
+}
+
+function FollowingDashboardPanel() {
+  const { data, loading, removeInteraction } = useMyInteractions();
+
+  return (
+    <div className="dashboard-panel-enter space-y-5">
+      <TabPageHeader
+        eyebrow="پیگیری‌های من"
+        title="دنبال‌شده‌ها"
+        subtitle="محصول‌ها، نیازها و همراهی‌هایی که دنبال می‌کنی تا از آپدیت‌هایشان باخبر شوی."
+        icon={Bell}
+      />
+      <DashboardMetricCards
+        items={[
+          { label: "دنبال‌شده", value: toFa(data.following.length), detail: "همه دنبال‌کرده‌های تو", icon: Bell, tone: "emerald" },
+          { label: "محصول", value: toFa(data.following.filter((i) => i.entityType === "product").length), detail: "محصول دنبال‌شده", icon: Box, tone: "violet" },
+          { label: "نیاز و همراهی", value: toFa(data.following.filter((i) => i.entityType !== "product").length), detail: "نیاز و همراهی", icon: Lightbulb, tone: "orange" },
+        ]}
+      />
+
+      <SectionShell title="دنبال‌شده‌ها" subtitle="آیتم‌هایی که دنبال می‌کنی." action="" icon={Bell}>
+        <InteractionGrid loading={loading} items={data.following} onDelete={(item) => removeInteraction("follow", item)} empty="هنوز چیزی را دنبال نمی‌کنی. از کارت یا صفحهٔ هر محصول/نیاز دکمهٔ «دنبال کردن» را بزن." />
+      </SectionShell>
+    </div>
+  );
+}
+
+function RemindersDashboardPanel() {
+  const { data, loading, removeReminder } = useMyInteractions();
+  const [confirm, setConfirm] = useState<string | null>(null);
+  const [removing, setRemoving] = useState<string | null>(null);
+
+  const doDelete = () => {
+    if (!confirm) return;
+    const key = confirm;
+    setConfirm(null);
+    setRemoving(key);
+    window.setTimeout(() => {
+      removeReminder(key);
+      setRemoving(null);
+    }, 230);
+  };
+
+  return (
+    <div className="dashboard-panel-enter space-y-5">
+      <TabPageHeader
+        eyebrow="پیگیری‌های من"
+        title="یادآوری‌های لانچ"
+        subtitle="لانچ‌هایی که برایشان یادآوری گذاشته‌ای؛ موقع لانچ خبرت می‌کنیم."
+        icon={CalendarCheck}
+      />
+      <DashboardMetricCards
+        items={[
+          { label: "یادآوری فعال", value: toFa(data.reminders.length), detail: "یادآوری‌های لانچ تو", icon: CalendarCheck, tone: "orange" },
+        ]}
+      />
+
+      <SectionShell title="یادآوری‌های لانچ" subtitle="لانچ‌هایی که برایشان یادآوری گذاشته‌ای." action="" icon={CalendarCheck}>
+        {loading ? (
+          <CardGridSkeleton compact />
+        ) : data.reminders.length === 0 ? (
+          <p className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-sm font-bold text-slate-400">هنوز یادآوری لانچی فعال نکرده‌ای. از بخش «لانچ‌های بعدی» در صفحهٔ اصلی دکمهٔ «یادآوری لانچ» را بزن.</p>
+        ) : (
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {data.reminders.map((r, i) => (
+              <div key={`${r.launchKey}-${i}`} className={cn("group relative flex items-center gap-3 rounded-2xl border border-orange-100 bg-orange-50/50 p-4 transition-all duration-200 ease-out", removing === r.launchKey && "scale-95 opacity-0")}>
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-white text-orange-500"><Bell className="h-5 w-5" /></span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-black text-slate-900">{r.launchKey}</p>
+                  <p className="text-[11px] font-bold text-slate-500">یادآوری فعال است</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setConfirm(r.launchKey)}
+                  aria-label="حذف یادآوری"
+                  className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-orange-100 bg-white/95 text-slate-400 opacity-0 shadow-sm transition hover:scale-110 hover:border-rose-200 hover:text-rose-500 focus:opacity-100 group-hover:opacity-100"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </SectionShell>
+
+      {confirm ? (
+        <ConfirmDeleteModal message={`یادآوری لانچ «${confirm}» حذف شود؟`} onConfirm={doDelete} onCancel={() => setConfirm(null)} />
+      ) : null}
+    </div>
+  );
+}
+
+
+type ReferralData = {
+  code: string;
+  successful: number;
+  pending: number;
+  creditEarned: number;
+  rewardPerInvite: number;
+  friends: Array<{ name: string; status: "joined" | "pending"; joinedAt: string }>;
+};
+
 function InviteFriendsDashboardPanel() {
+  const [data, setData] = useState<ReferralData | null>(null);
+  const [loading, setLoading] = useState(true);
   const [copied, setCopied] = useState(false);
-  const referralLink = "ravaj.app/join?ref=MOHAMMAD";
-  const referralCode = "MOHAMMAD";
+  const [origin, setOrigin] = useState("");
+  const [inviteTo, setInviteTo] = useState("");
+  const [inviteMsg, setInviteMsg] = useState("");
+
+  useEffect(() => {
+    setOrigin(window.location.origin);
+    fetch("/api/me/referrals", { credentials: "include" })
+      .then((r) => r.json())
+      .then((d) => { if (d?.code) setData(d as ReferralData); })
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, []);
+
+  const referralCode = data?.code ?? "------";
+  const referralLink = data?.code ? `${origin || "https://ravaj.app"}/?ref=${data.code}` : "";
+  const inviteText = `سلام! من در «رواج» هستم؛ جای کشف و معرفی محصولات و ایده‌های خوب. با این لینک عضو شو: ${referralLink}`;
+
+  const successful = data?.successful ?? 0;
+  const pending = data?.pending ?? 0;
+  const creditEarned = data?.creditEarned ?? 0;
+  const friends = data?.friends ?? [];
+  const rewardFa = (data?.rewardPerInvite ?? 20000).toLocaleString("fa-IR");
+
+  // سطحِ معرف بر اساس تعداد دعوتِ موفق
+  const tier = successful >= 15 ? { name: "طلایی", next: null as number | null, base: 15 } : successful >= 5 ? { name: "نقره‌ای", next: 15, base: 5 } : { name: "برنزی", next: 5, base: 0 };
+  const progressPct = tier.next ? Math.min(100, Math.round(((successful - tier.base) / (tier.next - tier.base)) * 100)) : 100;
+  const remaining = tier.next ? Math.max(0, tier.next - successful) : 0;
 
   const copyReferral = () => {
-    if (typeof navigator !== "undefined" && navigator.clipboard) {
-      navigator.clipboard.writeText(referralLink).catch(() => undefined);
-    }
-
+    if (!referralLink) return;
+    navigator.clipboard?.writeText(referralLink).catch(() => undefined);
     setCopied(true);
     window.setTimeout(() => setCopied(false), 1600);
   };
 
-  const invitedFriends = [
-    { name: "سارا محمدی", time: "امروز", status: "ثبت‌نام کرد", tone: "emerald" as Tone },
-    { name: "مهدی کاظمی", time: "دیروز", status: "در انتظار", tone: "orange" as Tone },
-    { name: "نیلوفر احمدی", time: "۳ روز پیش", status: "پاداش آماده", tone: "violet" as Tone },
-  ];
+  const sendQuickInvite = async () => {
+    if (!referralLink) return;
+    const to = inviteTo.trim();
+    if (typeof navigator !== "undefined" && navigator.share) {
+      try {
+        await navigator.share({ title: "دعوت به رواج", text: inviteText, url: referralLink });
+        setInviteMsg("پنجرهٔ اشتراک‌گذاری باز شد ✓");
+        window.setTimeout(() => setInviteMsg(""), 2600);
+        return;
+      } catch { /* کاربر لغو کرد یا پشتیبانی نشد → کپی */ }
+    }
+    navigator.clipboard?.writeText(inviteText).catch(() => undefined);
+    setInviteMsg(to ? `پیام دعوت کپی شد — برای «${to}» بفرست ✓` : "پیام دعوت کپی شد ✓");
+    window.setTimeout(() => setInviteMsg(""), 2600);
+  };
 
   return (
     <div className="dashboard-panel-enter space-y-5">
@@ -2555,9 +4400,9 @@ function InviteFriendsDashboardPanel() {
 
       <section className="grid gap-3 sm:grid-cols-3">
         {[
-          { label: "دعوت موفق", value: "۱۲", icon: Users, tone: "violet" as Tone },
-          { label: "اعتبار", value: "۲۴۰هزار", icon: WalletCards, tone: "orange" as Tone },
-          { label: "در انتظار", value: "۵", icon: Send, tone: "sky" as Tone },
+          { label: "دعوت موفق", value: toFa(successful), icon: Users, tone: "violet" as Tone },
+          { label: "اعتبار (تومان)", value: creditEarned.toLocaleString("fa-IR"), icon: WalletCards, tone: "orange" as Tone },
+          { label: "در انتظار", value: toFa(pending), icon: Send, tone: "sky" as Tone },
         ].map((item) => {
           const Icon = item.icon;
           const tone = toneClasses[item.tone];
@@ -2584,7 +4429,7 @@ function InviteFriendsDashboardPanel() {
             </span>
             <div>
               <h2 className="text-lg font-black text-slate-950">لینک دعوت اختصاصی</h2>
-              <p className="mt-1 text-xs font-bold text-slate-500">این کارت جدا از بنر اصلی است تا صفحه خلوت‌تر بماند.</p>
+              <p className="mt-1 text-xs font-bold text-slate-500">این لینک مخصوص توست؛ هرکس با آن ثبت‌نام کند به نام تو ثبت می‌شود و {rewardFa} تومان اعتبار می‌گیری.</p>
             </div>
           </div>
 
@@ -2600,15 +4445,16 @@ function InviteFriendsDashboardPanel() {
               <button
                 type="button"
                 onClick={copyReferral}
-                className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-[20px] bg-violet-700 px-5 text-sm font-black text-white shadow-[0_8px_18px_rgba(124,58,237,0.14)] transition hover:-translate-y-0.5 hover:bg-violet-800 lg:w-auto"
+                disabled={!referralLink}
+                className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-[20px] bg-violet-700 px-5 text-sm font-black text-white shadow-[0_8px_18px_rgba(124,58,237,0.14)] transition hover:-translate-y-0.5 hover:bg-violet-800 disabled:cursor-not-allowed disabled:opacity-50 lg:w-auto"
               >
                 <Copy className="h-4 w-4" />
-                {copied ? "لینک کپی شد" : "کپی لینک دعوت"}
+                {copied ? "لینک کپی شد ✓" : "کپی لینک دعوت"}
               </button>
             </div>
 
             <div className="relative mt-4 rounded-[1.25rem] border border-violet-100 bg-white px-4 py-3">
-              <p className="truncate text-left text-sm font-black text-slate-500" dir="ltr">{referralLink}</p>
+              <p className="truncate text-left text-sm font-black text-slate-500" dir="ltr">{referralLink || (loading ? "در حال آماده‌سازی لینک…" : "—")}</p>
             </div>
           </div>
         </div>
@@ -2620,17 +4466,21 @@ function InviteFriendsDashboardPanel() {
             </span>
             <div>
               <h2 className="text-lg font-black text-slate-950">پاداش بعدی</h2>
-              <p className="mt-1 text-xs font-bold text-slate-500">۳ دعوت موفق دیگر مانده.</p>
+              <p className="mt-1 text-xs font-bold text-slate-500">
+                {tier.next ? `${toFa(remaining)} دعوت موفق دیگر تا سطح بعدی.` : "بالاترین سطح را داری 🎉"}
+              </p>
             </div>
           </div>
 
           <div className="rounded-[1.5rem] bg-violet-50/75 p-4 text-center">
             <p className="text-xs font-black text-slate-500">سطح فعلی</p>
-            <p className="mt-1 text-2xl font-black text-violet-700">نقره‌ای</p>
+            <p className="mt-1 text-2xl font-black text-violet-700">{tier.name}</p>
             <div className="mt-4 h-2.5 overflow-hidden rounded-full bg-white">
-              <div className="h-full w-[72%] rounded-full bg-violet-700" />
+              <div className="h-full rounded-full bg-violet-700 transition-all duration-500" style={{ width: `${progressPct}%` }} />
             </div>
-            <p className="mt-3 text-xs font-bold text-slate-500">۱۲ از ۱۵ دعوت موفق</p>
+            <p className="mt-3 text-xs font-bold text-slate-500">
+              {tier.next ? `${toFa(successful)} از ${toFa(tier.next)} دعوت موفق` : `${toFa(successful)} دعوت موفق`}
+            </p>
           </div>
         </aside>
       </section>
@@ -2643,17 +4493,24 @@ function InviteFriendsDashboardPanel() {
             </span>
             <div>
               <h2 className="text-lg font-black text-slate-950">دعوت سریع</h2>
-              <p className="mt-1 text-xs font-bold text-slate-500">فقط یک ایمیل یا شماره وارد کن.</p>
+              <p className="mt-1 text-xs font-bold text-slate-500">مخاطب را وارد کن؛ پیام آماده با لینک اختصاصی‌ات کپی/اشتراک می‌شود.</p>
             </div>
           </div>
 
           <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_170px]">
             <input
               dir="ltr"
+              value={inviteTo}
+              onChange={(e) => setInviteTo(e.target.value)}
               placeholder="example@email.com / 0912..."
               className="h-[54px] rounded-[22px] border border-violet-100 bg-white px-4 text-left text-sm font-extrabold text-slate-700 outline-none transition placeholder:text-slate-300 focus:border-violet-300 focus:ring-4 focus:ring-violet-100"
             />
-            <button className="group relative h-[54px] overflow-hidden rounded-[22px] bg-gradient-to-l from-violet-700 to-purple-500 text-sm font-black text-white shadow-[0_8px_20px_rgba(124,58,237,0.12)] transition hover:-translate-y-0.5">
+            <button
+              type="button"
+              onClick={sendQuickInvite}
+              disabled={!referralLink}
+              className="group relative h-[54px] overflow-hidden rounded-[22px] bg-gradient-to-l from-violet-700 to-purple-500 text-sm font-black text-white shadow-[0_8px_20px_rgba(124,58,237,0.12)] transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50"
+            >
               <span className="absolute inset-0 bg-[linear-gradient(110deg,transparent,rgba(255,255,255,0.24),transparent)] opacity-0 transition duration-700 group-hover:translate-x-[-130%] group-hover:opacity-100" />
               <span className="relative inline-flex items-center gap-2">
                 ارسال دعوت
@@ -2661,6 +4518,7 @@ function InviteFriendsDashboardPanel() {
               </span>
             </button>
           </div>
+          {inviteMsg ? <p className="mt-3 text-xs font-black text-emerald-600">{inviteMsg}</p> : null}
         </div>
 
         <aside className="dashboard-card p-4 sm:p-5">
@@ -2675,21 +4533,23 @@ function InviteFriendsDashboardPanel() {
           </div>
 
           <div className="space-y-2">
-            {invitedFriends.map((friend) => {
-              const tone = toneClasses[friend.tone];
-
-              return (
-                <div key={friend.name} className="flex items-center justify-between gap-3 rounded-[1.15rem] border border-violet-100 bg-white p-3 text-right transition hover:bg-violet-50/25">
+            {loading ? (
+              <p className="rounded-[1.15rem] border border-dashed border-violet-100 bg-white px-4 py-6 text-center text-xs font-bold text-slate-400">در حال بارگذاری…</p>
+            ) : friends.length === 0 ? (
+              <p className="rounded-[1.15rem] border border-dashed border-violet-100 bg-white px-4 py-6 text-center text-xs font-bold text-slate-400">هنوز کسی با لینک تو ثبت‌نام نکرده. لینک بالا را برای دوستانت بفرست.</p>
+            ) : (
+              friends.map((friend, i) => (
+                <div key={`${friend.name}-${i}`} className="flex items-center justify-between gap-3 rounded-[1.15rem] border border-violet-100 bg-white p-3 text-right transition hover:bg-violet-50/25">
                   <div className="min-w-0">
                     <h3 className="truncate text-sm font-black text-slate-950">{friend.name}</h3>
-                    <p className="mt-1 text-[11px] font-bold text-slate-400">{friend.time}</p>
+                    <p className="mt-1 text-[11px] font-bold text-slate-400">{new Date(friend.joinedAt).toLocaleDateString("fa-IR")}</p>
                   </div>
-                  <span className={cn("shrink-0 rounded-full px-2.5 py-1 text-[10px] font-black", tone.soft, tone.text)}>
-                    {friend.status}
+                  <span className={cn("shrink-0 rounded-full px-2.5 py-1 text-[10px] font-black", friend.status === "joined" ? "bg-emerald-50 text-emerald-600" : "bg-orange-50 text-orange-500")}>
+                    {friend.status === "joined" ? "عضو شد" : "در انتظار تکمیل"}
                   </span>
                 </div>
-              );
-            })}
+              ))
+            )}
           </div>
         </aside>
       </section>
@@ -2698,84 +4558,234 @@ function InviteFriendsDashboardPanel() {
 }
 
 
-function RewardsDashboardPanel() {
-  const rewards: WorkItem[] = [
-    { title: "۳ ماه استفاده رایگان", subtitle: "برای کمپین ابزار مدیریت سفارش.", status: "آماده دریافت", meta: "اعتبار تا ۲۵ خرداد", icon: Gift, tone: "emerald", action: "دریافت" },
-    { title: "کد تخفیف ۳۰٪", subtitle: "برای اپلیکیشن فروشگاهی.", status: "فعال", meta: "کد: RWJ-30-ALIX", icon: Sparkles, tone: "violet", action: "کپی کد" },
-    { title: "نشان حامی اولیه", subtitle: "برای همراهی با کلاس آنلاین بیان.", status: "ثبت شده", meta: "نمایش در پروفایل", icon: Award, tone: "orange", action: "مشاهده" },
-  ];
+type RewardItem = {
+  orderCode: string;
+  gift: string;
+  campaignTitle: string;
+  campaignHref: string;
+  amount: number;
+  reached: boolean;
+  giftStatus: string;
+  createdAt: string;
+};
 
-  const rewardActions: CompactActionItem[] = [
-    { title: "پاداش آماده دریافت", context: "۳ ماه استفاده رایگان", meta: "اعتبار تا ۲۵ خرداد", status: "آماده", tone: "emerald", icon: Gift, action: "دریافت" },
-    { title: "کد تخفیف فعال است", context: "اپلیکیشن فروشگاهی", meta: "کد را قبل از خرید کپی کن", status: "فعال", tone: "violet", icon: Sparkles, action: "کپی" },
-    { title: "نشان جدید در پروفایل", context: "حامی اولیه", meta: "قابل نمایش در پروفایل عمومی", status: "جدید", tone: "orange", icon: Award, action: "نمایش" },
-  ];
+function RewardsDashboardPanel() {
+  const [campaigns, setCampaigns] = useState<TrackedCampaign[] | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/me/campaign-tracking", { credentials: "include" })
+      .then((r) => r.json())
+      .then((d) => { if (active) setCampaigns(Array.isArray(d.campaigns) ? (d.campaigns as TrackedCampaign[]) : []); })
+      .catch(() => active && setCampaigns([]));
+    return () => { active = false; };
+  }, []);
+
+  const loading = campaigns === null;
+  // هر پرداختِ موفقِ همراهی = یک پاداش/هدیه با کدِ هدیهٔ خودش.
+  const rewards: RewardItem[] = (campaigns ?? []).flatMap((c) =>
+    c.myPayments
+      .filter((p) => p.success)
+      .map((p) => ({
+        orderCode: p.orderCode,
+        gift: p.title,
+        campaignTitle: c.title,
+        campaignHref: c.href,
+        amount: p.amount,
+        reached: c.progress >= 100,
+        giftStatus: c.giftStatus,
+        createdAt: p.createdAt,
+      })),
+  );
+  const ready = rewards.filter((r) => giftDeliveryDisplay(r.giftStatus, r.reached).done).length;
+  const pending = rewards.length - ready;
 
   return (
     <div className="dashboard-panel-enter space-y-5">
       <TabPageHeader
         eyebrow="پاداش‌های من"
         title="پاداش‌ها"
-        subtitle="کد تخفیف، پیش‌دسترسی، استفاده رایگان، اعتبار خرید و نشان‌های حامی اولیه باید اینجا قابل پیگیری باشند."
+        subtitle="هدیه و امتیاز ویژهٔ هر همراهی (کد تخفیف، پیش‌دسترسی، استفاده رایگان) که با پرداختت به دست آورده‌ای، همراه با کد هدیه و وضعیت دریافت، این‌جاست."
         icon={Gift}
       />
-
-      <CompactActionStrip
-        title="پاداش‌های قابل استفاده"
-        subtitle="پاداش‌هایی که همین حالا ارزش اقدام دارند بالای صفحه نمایش داده می‌شوند."
-        icon={Gift}
-        items={rewardActions}
+      <DashboardMetricCards
+        items={[
+          { label: "کل پاداش‌ها", value: toFa(rewards.length), detail: "هدیه", icon: Gift, tone: "violet" },
+          { label: "آمادهٔ دریافت", value: toFa(ready), detail: "همراهیِ به‌هدف‌رسیده", icon: CheckCircle2, tone: "emerald" },
+          { label: "در انتظار", value: toFa(pending), detail: "تا رسیدن به هدف", icon: Clock, tone: "orange" },
+        ]}
       />
 
-      <SectionShell title="پاداش‌های فعال" subtitle="هر پاداش باید وضعیت، زمان اعتبار، روش استفاده و کمپین مرتبط داشته باشد." icon={Gift}>
-        <div className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">
-          {rewards.map((item) => <WorkItemCard key={item.title} item={item} />)}
-        </div>
-      </SectionShell>
+      {loading ? (
+        <SectionShell title="پاداش‌های فعال" subtitle="در حال بارگذاری پاداش‌هایت…" action="" icon={Gift}>
+          <div className="space-y-3">
+            {Array.from({ length: 2 }).map((_, i) => (
+              <div key={i} className="h-20 animate-pulse rounded-2xl bg-slate-100" />
+            ))}
+          </div>
+        </SectionShell>
+      ) : rewards.length === 0 ? (
+        <SectionShell title="پاداش‌های فعال" subtitle="پاداش‌هایی که از طریق همراهی‌هایت به دست آورده‌ای." action="" icon={Gift}>
+          <p className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-8 text-center text-sm font-bold text-slate-400">
+            هنوز پاداشی نداری. وقتی از یک همراهیِ دارای هدیه پرداخت کنی، هدیه‌ات این‌جا با کد هدیه فعال می‌شود.
+          </p>
+        </SectionShell>
+      ) : (
+        <SectionShell title="هدیه‌ها و امتیازهای ویژهٔ تو" subtitle="کد هدیه را برای دریافت نگه دار؛ هدیه‌ها پس از رسیدن همراهی به هدف فعال می‌شوند." action="" icon={Gift}>
+          <div className="space-y-3">
+            {rewards.map((r) => (
+              <article key={r.orderCode} className="flex flex-col gap-3 rounded-2xl border border-violet-100 bg-white p-4 text-right shadow-sm transition hover:-translate-y-0.5 hover:border-violet-200 hover:shadow-md sm:flex-row sm:items-center">
+                <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-violet-50 text-violet-700"><Gift className="h-6 w-6" /></span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="text-sm font-black text-slate-900">{r.gift}</p>
+                    {(() => {
+                      const gd = giftDeliveryDisplay(r.giftStatus, r.reached);
+                      return (
+                        <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-black", gd.cls)}>
+                          {gd.done ? <CheckCircle2 className="h-3 w-3" /> : <Clock className="h-3 w-3" />}
+                          {gd.label}
+                        </span>
+                      );
+                    })()}
+                  </div>
+                  <Link href={r.campaignHref} className="mt-0.5 inline-block text-[11px] font-bold text-slate-400 transition hover:text-violet-700">از همراهیِ «{r.campaignTitle}»</Link>
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <GiftCodeChip code={r.orderCode} />
+                    <span className="text-[10.5px] font-black text-slate-400">{toFa(r.amount)} تومان</span>
+                  </div>
+                </div>
+                <Link href={`/payment/receipt?order=${encodeURIComponent(r.orderCode)}`} aria-label="مشاهده رسید" className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-violet-100 bg-violet-50 px-3 py-2 text-[11px] font-black text-violet-700 transition hover:-translate-y-0.5 hover:border-violet-300 hover:bg-violet-100">
+                  <ReceiptText className="h-4 w-4" /> رسید
+                </Link>
+              </article>
+            ))}
+          </div>
+        </SectionShell>
+      )}
     </div>
   );
 }
 
 
+type MyPayment = { orderCode: string; title: string; amount: number; status: string; method: string; entityKind?: string | null; entityLabel?: string | null; entityName?: string | null; entityHref?: string | null; createdAt: string };
+
+const PAYMENT_STATUS_LABEL: Record<string, string> = {
+  success: "پرداخت موفق",
+  succeeded: "پرداخت موفق",
+  paid: "پرداخت موفق",
+  failed: "ناموفق",
+  created: "در انتظار",
+  pending: "در انتظار",
+  refunded: "بازگشت داده شد",
+};
+function paymentStatusFa(s: string) {
+  return PAYMENT_STATUS_LABEL[s] ?? s;
+}
+function isPaymentSuccess(s: string) {
+  return s === "success" || s === "succeeded" || s === "paid";
+}
+function paymentTone(s: string): Tone {
+  if (isPaymentSuccess(s)) return "emerald";
+  if (s === "failed") return "rose";
+  if (s === "refunded") return "violet";
+  return "orange";
+}
+
 function PaymentsDashboardPanel() {
-  const paymentActions: CompactActionItem[] = [
-    { title: "رسید پرداخت آماده است", context: "حمایت ابزار مدیریت سفارش", meta: "شماره RWJ-5201", status: "رسید", tone: "sky", icon: ClipboardList, action: "دانلود" },
-    { title: "پاداش پرداخت فعال شده", context: "اپلیکیشن فروشگاهی", meta: "پرداخت ۳۰۰,۰۰۰ تومان", status: "پاداش", tone: "violet", icon: Gift, action: "دریافت" },
-    { title: "همه پرداخت‌ها موفق‌اند", context: "تراکنش‌ها", meta: "درخواست بازگشت وجه فعال نیست", status: "موفق", tone: "emerald", icon: CheckCircle2, action: "جزئیات" },
-  ];
+  const [payments, setPayments] = useState<MyPayment[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [highlight, setHighlight] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/me/payments", { credentials: "include" })
+      .then((r) => r.json())
+      .then((d) => {
+        if (!active) return;
+        setPayments(d.payments ?? []);
+        setLoading(false);
+      })
+      .catch(() => active && setLoading(false));
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // دیپ‌لینک از «فعالیت اخیر»: ?payment=ORDER → همان ردیف را اسکرول و هایلایت کن، بعد پارامتر را پاک کن.
+  useEffect(() => {
+    const order = new URLSearchParams(window.location.search).get("payment");
+    if (!order) return;
+    setHighlight(order);
+    const url = new URL(window.location.href);
+    url.searchParams.delete("payment");
+    window.history.replaceState(null, "", url.pathname + url.search);
+  }, []);
+
+  useEffect(() => {
+    if (!highlight || loading) return;
+    const el = document.getElementById(`payment-${highlight}`);
+    if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
+    const t = setTimeout(() => setHighlight(null), 2600);
+    return () => clearTimeout(t);
+  }, [highlight, loading]);
+
+  const successful = payments.filter((p) => isPaymentSuccess(p.status));
+  const totalPaid = successful.reduce((s, p) => s + p.amount, 0);
 
   return (
     <div className="dashboard-panel-enter space-y-5">
       <TabPageHeader
         eyebrow="مالی و رسیدها"
         title="پرداخت‌ها"
-        subtitle="همه تراکنش‌ها، رسیدها، وضعیت بازگشت وجه و پرداخت‌های مرتبط با حمایت‌ها یا خریدهای محدود اینجا دیده می‌شوند."
+        subtitle="همه تراکنش‌ها و پرداخت‌های مرتبط با حمایت‌ها یا خریدهای تو در رواج اینجا دیده می‌شوند."
         icon={CreditCard}
       />
       <DashboardMetricCards
         items={[
-          { label: "کل پرداخت‌ها", value: "۴", detail: "همه موفق", icon: CreditCard, tone: "violet" },
-          { label: "مبلغ پرداختی", value: "۱,۲۰۰,۰۰۰", detail: "تومان", icon: WalletCards, tone: "emerald" },
-          { label: "بازگشت وجه", value: "۰", detail: "درخواست فعال ندارد", icon: ShieldCheck, tone: "sky" },
-          { label: "رسید آماده", value: "۴", detail: "قابل مشاهده", icon: ClipboardList, tone: "orange" },
+          { label: "کل پرداخت‌ها", value: toFa(payments.length), detail: `${toFa(successful.length)} موفق`, icon: CreditCard, tone: "violet" },
+          { label: "مبلغ پرداختی", value: toFa(totalPaid), detail: "تومان (پرداخت موفق)", icon: WalletCards, tone: "emerald" },
+          { label: "ناموفق", value: toFa(payments.filter((p) => p.status === "failed").length), detail: "تراکنش ناموفق", icon: ShieldCheck, tone: "sky" },
         ]}
       />
 
-      <CompactActionStrip
-        title="اقدام‌های سریع مالی"
-        subtitle="رسیدها، پاداش‌های مالی و موارد قابل پیگیری سریع اینجا می‌آیند."
-        icon={CircleDollarSign}
-        items={paymentActions}
-      />
-
-      <SectionShell title="تراکنش‌های اخیر" subtitle="هر تراکنش باید شماره پیگیری، وضعیت، کمپین/محصول مرتبط و رسید داشته باشد." action="دانلود گزارش" icon={CircleDollarSign}>
-        <StatusList
-          items={[
-            { title: "حمایت از ابزار مدیریت سفارش", description: "۵۰۰,۰۰۰ تومان · شماره پیگیری RWJ-5201", status: "پرداخت موفق", tone: "emerald", icon: Coins },
-            { title: "حمایت از اپلیکیشن فروشگاهی", description: "۳۰۰,۰۰۰ تومان · شماره پیگیری RWJ-4188", status: "پاداش آماده", tone: "violet", icon: Gift },
-            { title: "حمایت از کلاس آنلاین بیان", description: "۲۰۰,۰۰۰ تومان · شماره پیگیری RWJ-3920", status: "موفق", tone: "sky", icon: CheckCircle2 },
-          ]}
-        />
+      <SectionShell title="تراکنش‌های اخیر" subtitle="هر تراکنش با شماره پیگیری و وضعیت آن." action="" icon={CircleDollarSign}>
+        {loading ? (
+          <p className="text-center text-sm font-bold text-slate-400">در حال بارگذاری…</p>
+        ) : payments.length === 0 ? (
+          <p className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-sm font-bold text-slate-400">هنوز پرداختی نداشته‌ای.</p>
+        ) : (
+          <div className="space-y-3">
+            {payments.map((p) => {
+              const tone = paymentTone(p.status);
+              const toneCls = tone === "emerald" ? "border-emerald-100 text-emerald-600" : tone === "rose" ? "border-rose-100 text-rose-500" : "border-orange-100 text-orange-500";
+              return (
+                <div
+                  key={p.orderCode}
+                  id={`payment-${p.orderCode}`}
+                  className={cn(
+                    "group flex items-center gap-3 rounded-2xl border bg-white p-4 text-right shadow-sm transition hover:-translate-y-0.5 hover:border-violet-200 hover:shadow-md",
+                    highlight === p.orderCode ? "border-violet-400 ring-2 ring-violet-300" : "border-slate-100",
+                  )}
+                >
+                  <Link href={p.entityHref ?? `/payment/receipt?order=${encodeURIComponent(p.orderCode)}`} className="flex min-w-0 flex-1 items-center gap-3">
+                    <span className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-2xl border bg-slate-50", toneCls)}><Coins className="h-5 w-5" /></span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="text-sm font-black text-slate-800 group-hover:text-violet-700">{p.title}</p>
+                        <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-black", tone === "emerald" ? "bg-emerald-50 text-emerald-600" : tone === "rose" ? "bg-rose-50 text-rose-500" : "bg-orange-50 text-orange-500")}>{paymentStatusFa(p.status)}</span>
+                      </div>
+                      <p className="mt-1 text-[11px] font-bold text-slate-400">{toFa(p.amount)} تومان · {p.method} · پیگیری {p.orderCode}</p>
+                    </div>
+                  </Link>
+                  <Link href={`/payment/receipt?order=${encodeURIComponent(p.orderCode)}`} aria-label="مشاهده رسید" className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-violet-100 bg-violet-50 px-3 py-2 text-[11px] font-black text-violet-700 transition hover:-translate-y-0.5 hover:border-violet-300 hover:bg-violet-100">
+                    <ReceiptText className="h-4 w-4" /> رسید
+                  </Link>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </SectionShell>
     </div>
   );
@@ -2783,17 +4793,18 @@ function PaymentsDashboardPanel() {
 
 
 function BadgesDashboardPanel() {
-  const badgeActions: CompactActionItem[] = [
-    { title: "۲ مأموریت امروز باقی مانده", context: "زنجیره ۱۵ روزه", meta: "برای حفظ زنجیره فعالیت", status: "امروز", tone: "sky", icon: CalendarCheck, action: "انجام" },
-    { title: "بازخورد طلایی نزدیک است", context: "۸۰٪ تکمیل شده", meta: "یک بازخورد مفید دیگر ثبت کن", status: "۸۰٪", tone: "orange", icon: Star, action: "ثبت" },
-    { title: "نشان کاشف نیاز آماده است", context: "نیاز داغ ثبت شده", meta: "در پروفایل قابل نمایش می‌شود", status: "جدید", tone: "emerald", icon: Target, action: "مشاهده" },
-  ];
+  const { data, loading } = useMyInteractions();
 
-  const badgeCards = [
-    { title: "حامی فعال", description: "حمایت از ۳ کمپین", status: "گرفته شد", tone: "violet" as Tone, icon: Award },
-    { title: "بازخورد طلایی", description: "ثبت ۵ بازخورد مفید", status: "۸۰٪", tone: "orange" as Tone, icon: Star },
-    { title: "کاشف نیاز", description: "ثبت یک نیاز داغ", status: "جدید", tone: "emerald" as Tone, icon: Target },
-    { title: "زنجیره ۱۵ روزه", description: "۲ مأموریت امروز باقی مانده", status: "ادامه بده", tone: "sky" as Tone, icon: CalendarCheck },
+  // امتیاز واقعی از فعالیت کاربر
+  const points = data.voted.length * 5 + data.supported.length * 4 + data.following.length * 2 + data.saved.length * 1;
+  const nextLevel = 100;
+  const levelPct = Math.min(100, Math.round((points % nextLevel) / nextLevel * 100));
+
+  const badges = [
+    { title: "حامی فعال", target: 3, current: data.supported.length, icon: Award, tone: "violet" as Tone },
+    { title: "رأی‌دهنده", target: 3, current: data.voted.length, icon: Star, tone: "orange" as Tone },
+    { title: "دنبال‌کننده", target: 5, current: data.following.length, icon: Bell, tone: "emerald" as Tone },
+    { title: "کاوشگر", target: 5, current: data.saved.length, icon: Bookmark, tone: "sky" as Tone },
   ];
 
   return (
@@ -2801,57 +4812,52 @@ function BadgesDashboardPanel() {
       <TabPageHeader
         eyebrow="رشد و مشارکت"
         title="امتیازها و نشان‌ها"
-        subtitle="امتیاز کل، مأموریت‌ها، نشان‌ها و زنجیره فعالیت کاربر برای افزایش مشارکت در رواج نمایش داده می‌شوند."
+        subtitle="امتیاز و نشان‌های تو بر اساس فعالیت واقعی‌ات در رواج (حمایت، رأی، دنبال‌کردن و ذخیره) محاسبه می‌شوند."
         icon={Award}
       />
 
-      <CompactActionStrip
-        title="مأموریت‌های سریع رشد"
-        subtitle="کارهای کوتاهی که روی امتیاز و نشان‌ها اثر مستقیم دارند."
-        icon={Star}
-        items={badgeActions}
-      />
-
       <section className="grid items-start gap-5 xl:grid-cols-[320px_minmax(0,1fr)]">
-        <SectionShell title="امتیاز من" subtitle="خلاصه کوتاه وضعیت مشارکت." icon={Star}>
+        <SectionShell title="امتیاز من" subtitle="بر اساس فعالیت واقعی تو." icon={Star}>
           <div className="rounded-[1.6rem] border border-violet-100 bg-violet-50/65 p-4 text-right">
             <div className="mb-4 flex items-center justify-between gap-3">
               <div>
                 <p className="text-xs font-black text-slate-500">امتیاز کل</p>
-                <p className="mt-1 text-4xl font-black leading-none text-violet-700">۲,۴۸۰</p>
+                <p className="mt-1 text-4xl font-black leading-none text-violet-700">{loading ? "…" : toFa(points)}</p>
               </div>
               <span className="grid h-12 w-12 place-items-center rounded-2xl bg-white text-violet-700 shadow-sm">
                 <Star className="h-6 w-6" />
               </span>
             </div>
-
             <div className="mb-3 flex items-center justify-between text-xs font-black text-slate-500">
-              <span>رتبه هفته: ۱۲</span>
-              <span>۶۸٪ تا سطح بعدی</span>
+              <span>سطح فعلی: {toFa(Math.floor(points / nextLevel) + 1)}</span>
+              <span>{toFa(levelPct)}٪ تا سطح بعدی</span>
             </div>
-
             <div className="h-2.5 overflow-hidden rounded-full bg-white">
-              <div className="h-full w-[68%] rounded-full bg-violet-700" />
-            </div>
-
-            <div className="mt-4 grid grid-cols-2 gap-2">
-              <div className="rounded-2xl bg-white p-3">
-                <p className="text-[11px] font-bold text-slate-400">این هفته</p>
-                <p className="mt-1 text-sm font-black text-emerald-700">+۳۲۰</p>
-              </div>
-              <div className="rounded-2xl bg-white p-3">
-                <p className="text-[11px] font-bold text-slate-400">سطح فعلی</p>
-                <p className="mt-1 text-sm font-black text-violet-700">فعال</p>
-              </div>
+              <div className="h-full rounded-full bg-violet-700 transition-all" style={{ width: `${levelPct}%` }} />
             </div>
           </div>
         </SectionShell>
 
-        <SectionShell title="نشان‌های اخیر" subtitle="نشان‌هایی که گرفته‌ای یا نزدیک به دریافتشان هستی." icon={Award}>
+        <SectionShell title="نشان‌های من" subtitle="با فعالیت بیشتر، نشان‌های بیشتری باز می‌شوند." icon={Award}>
           <div className="grid gap-3 sm:grid-cols-2">
-            {badgeCards.map((item) => (
-              <WorkItemCard key={item.title} item={{ ...item, meta: item.description, action: "مشاهده", subtitle: item.description }} />
-            ))}
+            {badges.map((b) => {
+              const earned = b.current >= b.target;
+              const Icon = b.icon;
+              return (
+                <div key={b.title} className={cn("rounded-2xl border p-4 text-right", earned ? "border-violet-200 bg-violet-50/60" : "border-slate-100 bg-white")}>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className={cn("grid h-10 w-10 place-items-center rounded-2xl", earned ? "bg-violet-600 text-white" : "bg-slate-100 text-slate-400")}>
+                      <Icon className="h-5 w-5" />
+                    </span>
+                    <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-black", earned ? "bg-violet-100 text-violet-700" : "bg-slate-100 text-slate-400")}>
+                      {earned ? "گرفته شد" : `${toFa(b.current)}/${toFa(b.target)}`}
+                    </span>
+                  </div>
+                  <p className="mt-2 text-sm font-black text-slate-900">{b.title}</p>
+                  <p className="mt-1 text-[11px] font-bold text-slate-500">{earned ? "این نشان را گرفته‌ای." : `${toFa(b.target - b.current)} مورد دیگر تا دریافت این نشان.`}</p>
+                </div>
+              );
+            })}
           </div>
         </SectionShell>
       </section>
@@ -2861,22 +4867,8 @@ function BadgesDashboardPanel() {
 
 
 
-type ReadyAvatar = {
-  id: string;
-  label: string;
-  initials: string;
-  background: string;
-  decoration: string;
-};
-
-const readyAvatars: ReadyAvatar[] = [
-  { id: "violet", label: "بنفش رواج", initials: "MP", background: "linear-gradient(135deg, #6D28D9 0%, #8B5CF6 52%, #C084FC 100%)", decoration: "bg-violet-100 text-violet-700" },
-  { id: "emerald", label: "سبز رشد", initials: "ر", background: "linear-gradient(135deg, #059669 0%, #34D399 55%, #A7F3D0 100%)", decoration: "bg-emerald-100 text-emerald-700" },
-  { id: "amber", label: "طلایی لانچ", initials: "ل", background: "linear-gradient(135deg, #D97706 0%, #F59E0B 55%, #FDE68A 100%)", decoration: "bg-amber-100 text-amber-700" },
-  { id: "rose", label: "صورتی محصول", initials: "پ", background: "linear-gradient(135deg, #E11D48 0%, #FB7185 55%, #FDA4AF 100%)", decoration: "bg-rose-100 text-rose-700" },
-  { id: "slate", label: "مینیمال تیره", initials: "S", background: "linear-gradient(135deg, #0F172A 0%, #334155 55%, #94A3B8 100%)", decoration: "bg-slate-100 text-slate-700" },
-  { id: "sky", label: "آبی سازنده", initials: "A", background: "linear-gradient(135deg, #2563EB 0%, #38BDF8 55%, #BAE6FD 100%)", decoration: "bg-sky-100 text-sky-700" },
-];
+// آواتارهای آماده از ماژول مشترک (تا هدر سایت هم همان آواتار را نشان دهد) — [[lib/avatars]]
+// readyAvatars + ReadyAvatar از "@/lib/avatars" import می‌شوند.
 
 function AccountSettingsField({
   label,
@@ -2897,6 +4889,41 @@ function AccountSettingsField({
         <input
           dir={dir}
           defaultValue={value}
+          className="h-full min-w-0 flex-1 bg-transparent text-sm font-extrabold text-slate-700 outline-none placeholder:text-slate-300"
+        />
+      </span>
+    </label>
+  );
+}
+
+function EditableField({
+  label,
+  value,
+  onChange,
+  icon: Icon,
+  placeholder,
+  dir = "rtl",
+  type = "text",
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  icon: LucideIcon;
+  placeholder?: string;
+  dir?: "rtl" | "ltr";
+  type?: string;
+}) {
+  return (
+    <label className="block text-right">
+      <span className="mb-2 block text-xs font-black text-slate-600">{label}</span>
+      <span className="flex h-[54px] items-center gap-3 rounded-[22px] border border-violet-100 bg-white px-4 shadow-[0_10px_28px_rgba(76,29,149,0.035)] transition focus-within:border-violet-300 focus-within:ring-4 focus-within:ring-violet-100">
+        <Icon className="h-5 w-5 shrink-0 text-violet-600" />
+        <input
+          dir={dir}
+          type={type}
+          value={value}
+          placeholder={placeholder}
+          onChange={(event) => onChange(event.target.value)}
           className="h-full min-w-0 flex-1 bg-transparent text-sm font-extrabold text-slate-700 outline-none placeholder:text-slate-300"
         />
       </span>
@@ -2944,22 +4971,121 @@ function SettingsToggleRow({
   );
 }
 
+// کراپرِ آواتار: تصویر را در یک ویوپورتِ دایره‌ایِ ثابت نشان می‌دهد؛ کاربر می‌کشد و زوم می‌کند
+// تا قسمتِ دلخواه را انتخاب کند، سپس همان ناحیه روی canvas برش خورده و آپلود می‌شود.
+function AvatarCropper({ file, busy, onCancel, onConfirm }: { file: File; busy: boolean; onCancel: () => void; onConfirm: (blob: Blob) => void }) {
+  const VIEWPORT = 264;
+  const OUTPUT = 320;
+  const [src, setSrc] = useState("");
+  const [nat, setNat] = useState<{ w: number; h: number } | null>(null);
+  const [zoom, setZoom] = useState(1);
+  const [offset, setOffset] = useState({ x: 0, y: 0 });
+  const drag = useRef<{ x: number; y: number; ox: number; oy: number } | null>(null);
+
+  useEffect(() => {
+    const url = URL.createObjectURL(file);
+    setSrc(url);
+    const im = document.createElement("img");
+    im.onload = () => setNat({ w: im.naturalWidth, h: im.naturalHeight });
+    im.src = url;
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+
+  const coverScale = nat ? Math.max(VIEWPORT / nat.w, VIEWPORT / nat.h) : 1;
+  const eff = coverScale * zoom;
+  const dispW = nat ? nat.w * eff : VIEWPORT;
+  const dispH = nat ? nat.h * eff : VIEWPORT;
+
+  const clamp = (o: { x: number; y: number }) => ({
+    x: Math.min(0, Math.max(VIEWPORT - dispW, o.x)),
+    y: Math.min(0, Math.max(VIEWPORT - dispH, o.y)),
+  });
+
+  useEffect(() => {
+    if (!nat) return;
+    setOffset(clamp({ x: (VIEWPORT - dispW) / 2, y: (VIEWPORT - dispH) / 2 }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nat, zoom]);
+
+  const onDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    drag.current = { x: e.clientX, y: e.clientY, ox: offset.x, oy: offset.y };
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+  const onMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (!drag.current) return;
+    setOffset(clamp({ x: drag.current.ox + (e.clientX - drag.current.x), y: drag.current.oy + (e.clientY - drag.current.y) }));
+  };
+  const onUp = () => { drag.current = null; };
+
+  async function confirm() {
+    if (!nat || !src) return;
+    const img = document.createElement("img");
+    img.src = src;
+    try { await img.decode(); } catch { /* ادامه */ }
+    const canvas = document.createElement("canvas");
+    canvas.width = OUTPUT;
+    canvas.height = OUTPUT;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.drawImage(img, -offset.x / eff, -offset.y / eff, VIEWPORT / eff, VIEWPORT / eff, 0, 0, OUTPUT, OUTPUT);
+    canvas.toBlob((blob) => { if (blob) onConfirm(blob); }, "image/jpeg", 0.9);
+  }
+
+  return (
+    <div className="flex flex-col items-center">
+      <div
+        className="relative overflow-hidden rounded-full bg-slate-800 shadow-[0_18px_44px_rgba(15,23,42,0.18)] ring-4 ring-white"
+        style={{ width: VIEWPORT, height: VIEWPORT, touchAction: "none", cursor: "grab" }}
+        onPointerDown={onDown}
+        onPointerMove={onMove}
+        onPointerUp={onUp}
+        onPointerCancel={onUp}
+      >
+        {src ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={src} alt="" draggable={false} className="absolute max-w-none select-none" style={{ left: offset.x, top: offset.y, width: dispW, height: dispH }} />
+        ) : null}
+        <div className="pointer-events-none absolute inset-0 rounded-full ring-1 ring-black/10" />
+      </div>
+      <p className="mt-3 text-[11px] font-bold text-slate-500">تصویر را بکش تا قسمتِ دلخواه داخل دایره بیفتد.</p>
+      <div className="mt-2 flex w-full max-w-[280px] items-center gap-2">
+        <span className="text-xs font-black text-slate-400">−</span>
+        <input type="range" min={1} max={3} step={0.01} value={zoom} onChange={(e) => setZoom(Number(e.target.value))} className="h-1.5 flex-1 cursor-pointer accent-violet-600" />
+        <span className="text-xs font-black text-slate-400">+</span>
+      </div>
+      <div className="mt-4 flex w-full max-w-[280px] gap-2">
+        <button type="button" disabled={busy} onClick={confirm} className="flex-1 rounded-2xl bg-violet-700 py-2.5 text-xs font-black text-white transition hover:bg-violet-800 disabled:opacity-60">
+          {busy ? "در حال ذخیره…" : "برش و ذخیرهٔ آواتار"}
+        </button>
+        <button type="button" onClick={onCancel} className="rounded-2xl border border-violet-100 bg-white px-4 py-2.5 text-xs font-black text-slate-600 transition hover:bg-violet-50">انصراف</button>
+      </div>
+    </div>
+  );
+}
+
 function AccountAvatarModal({
-  selectedAvatar,
   selectedAvatarId,
   uploadedAvatar,
+  name,
+  showInitials,
+  onToggleInitials,
   onSelectAvatar,
-  onUploadAvatar,
+  onUploadCropped,
   onClose,
 }: {
-  selectedAvatar: ReadyAvatar;
   selectedAvatarId: string;
   uploadedAvatar: string | null;
+  name?: string | null;
+  showInitials: boolean;
+  onToggleInitials: (v: boolean) => void;
   onSelectAvatar: (id: string) => void;
-  onUploadAvatar: (event: ChangeEvent<HTMLInputElement>) => void;
+  onUploadCropped: (blob: Blob) => Promise<void>;
   onClose: () => void;
 }) {
   const [activeTab, setActiveTab] = useState<"ready" | "upload">("ready");
+  const [cropFile, setCropFile] = useState<File | null>(null);
+  const [uploadBusy, setUploadBusy] = useState(false);
+  const baseSelected = selectedAvatarId.replace(/:i$/, "");
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
@@ -2983,11 +5109,9 @@ function AccountAvatarModal({
             <div className="flex h-full min-h-[330px] flex-col justify-between rounded-[26px] border border-white/80 bg-white/70 p-4">
               <div>
                 <span className="inline-flex rounded-full bg-white px-3 py-2 text-xs font-black text-violet-700 shadow-sm">پیش‌نمایش پروفایل</span>
-                <div className="mx-auto mt-7 grid h-28 w-28 place-items-center overflow-hidden rounded-[34px] text-3xl font-black text-white shadow-[0_24px_52px_rgba(124,58,237,0.25)]" style={{ background: selectedAvatar.background }}>
-                  {uploadedAvatar ? <img src={uploadedAvatar} alt="پروفایل انتخاب‌شده" className="h-full w-full object-cover" /> : selectedAvatar.initials}
-                </div>
-                <p className="mt-5 text-center text-sm font-black text-slate-800">محمد پارسا</p>
-                <p className="mt-1 text-center text-xs font-bold text-slate-500">سازنده فعال رواج</p>
+                <UserAvatar avatar={uploadedAvatar ?? selectedAvatarId} name={name} className="mx-auto mt-7 h-28 w-28 rounded-[34px] text-3xl shadow-[0_24px_52px_rgba(124,58,237,0.25)]" imgClassName={uploadedAvatar ? "h-full w-full object-cover" : "h-full w-full object-contain p-3"} />
+                <p className="mt-5 text-center text-sm font-black text-slate-800">{name?.trim() || "کاربر رواج"}</p>
+                <p className="mt-1 text-center text-xs font-bold text-slate-500">پیش‌نمایش آواتار</p>
               </div>
               <div className="rounded-[22px] bg-violet-50 px-4 py-3 text-center text-xs font-bold leading-6 text-slate-500">
                 تصویر انتخاب‌شده در هدر، پروفایل و حساب کاربری نمایش داده می‌شود.
@@ -3023,44 +5147,65 @@ function AccountAvatarModal({
             </div>
 
             {activeTab === "ready" ? (
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                {readyAvatars.map((avatar) => {
-                  const isSelected = !uploadedAvatar && selectedAvatarId === avatar.id;
-                  return (
-                    <button
-                      key={avatar.id}
-                      type="button"
-                      onClick={() => onSelectAvatar(avatar.id)}
-                      className={cn(
-                        "group relative flex min-h-[92px] flex-col items-center justify-center gap-2 rounded-[24px] border p-2 text-center transition-all duration-300 hover:-translate-y-0.5",
-                        isSelected ? "border-violet-300 bg-violet-50 shadow-[0_16px_34px_rgba(124,58,237,0.10)]" : "border-violet-100 bg-white hover:border-violet-200",
-                      )}
-                    >
-                      <span className="grid h-11 w-11 place-items-center rounded-2xl text-sm font-black text-white shadow-sm" style={{ background: avatar.background }}>
-                        {avatar.initials}
-                      </span>
-                      <span className="text-[11px] font-black text-slate-600">{avatar.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
+              <>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  {readyAvatars.map((avatar) => {
+                    const grad = !avatar.image;
+                    const value = grad && showInitials ? `${avatar.id}:i` : avatar.id;
+                    const isSelected = !uploadedAvatar && baseSelected === avatar.id;
+                    return (
+                      <button
+                        key={avatar.id}
+                        type="button"
+                        onClick={() => onSelectAvatar(value)}
+                        className={cn(
+                          "group relative flex min-h-[92px] flex-col items-center justify-center gap-2 rounded-[24px] border p-2 text-center transition-all duration-300 hover:-translate-y-0.5",
+                          isSelected ? "border-violet-300 bg-violet-50 shadow-[0_16px_34px_rgba(124,58,237,0.10)]" : "border-violet-100 bg-white hover:border-violet-200",
+                        )}
+                      >
+                        <UserAvatar avatar={value} name={name} className="h-11 w-11 rounded-2xl text-sm shadow-sm" imgClassName="h-full w-full object-contain p-1" />
+                        <span className="text-[11px] font-black text-slate-600">{avatar.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <label className="mt-3 flex cursor-pointer items-start gap-2.5 rounded-2xl border border-violet-100 bg-violet-50/50 p-3">
+                  <input type="checkbox" checked={showInitials} onChange={(e) => onToggleInitials(e.target.checked)} className="mt-0.5 h-4 w-4 cursor-pointer accent-violet-600" />
+                  <span className="min-w-0">
+                    <span className="block text-xs font-black text-slate-800">مخففِ نامم را روی آواتار نشان بده</span>
+                    <span className="mt-0.5 block text-[11px] font-bold leading-5 text-slate-500">فقط روی آواتارهای رنگی اثر دارد؛ روی لوگوی رواج یا عکسِ آپلودی نمایش داده نمی‌شود.</span>
+                  </span>
+                </label>
+              </>
+            ) : cropFile ? (
+              <AvatarCropper
+                file={cropFile}
+                busy={uploadBusy}
+                onCancel={() => setCropFile(null)}
+                onConfirm={async (blob) => {
+                  setUploadBusy(true);
+                  try {
+                    await onUploadCropped(blob);
+                  } finally {
+                    setUploadBusy(false);
+                    setCropFile(null);
+                  }
+                }}
+              />
             ) : (
               <label className="flex min-h-[220px] cursor-pointer flex-col items-center justify-center rounded-[26px] border border-dashed border-violet-200 bg-violet-50/50 p-5 text-center transition hover:bg-violet-50">
-                <input type="file" accept="image/png,image/jpeg,image/webp" onChange={onUploadAvatar} className="hidden" />
+                <input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => { const f = e.target.files?.[0]; if (f) setCropFile(f); e.target.value = ""; }} className="hidden" />
                 <span className="grid h-16 w-16 place-items-center overflow-hidden rounded-[24px] bg-white text-violet-700 shadow-[0_18px_38px_rgba(124,58,237,0.10)]">
                   {uploadedAvatar ? <img src={uploadedAvatar} alt="پیش‌نمایش عکس پروفایل" className="h-full w-full object-cover" /> : <UploadCloud className="h-8 w-8" />}
                 </span>
                 <span className="mt-4 block text-sm font-black text-slate-800">برای انتخاب عکس کلیک کن</span>
-                <span className="mt-1 block text-xs font-bold leading-6 text-slate-500">PNG، JPG یا WEBP مناسب است.</span>
+                <span className="mt-1 block text-xs font-bold leading-6 text-slate-500">PNG، JPG یا WEBP — بعد از انتخاب، قاب را تنظیم می‌کنی.</span>
               </label>
             )}
 
-            <div className="mt-5 flex justify-end gap-2">
-              <button type="button" onClick={onClose} className="rounded-2xl border border-violet-100 bg-white px-4 py-2.5 text-xs font-black text-slate-600 transition hover:bg-violet-50 hover:text-violet-700">
-                انصراف
-              </button>
-              <button type="button" onClick={onClose} className="rounded-2xl bg-violet-700 px-5 py-2.5 text-xs font-black text-white transition hover:bg-violet-800">
-                ثبت تصویر
+            <div className="mt-5 flex justify-end">
+              <button type="button" onClick={onClose} className="rounded-2xl bg-violet-700 px-6 py-2.5 text-xs font-black text-white transition hover:bg-violet-800">
+                تمام
               </button>
             </div>
           </div>
@@ -3072,6 +5217,10 @@ function AccountAvatarModal({
 
 
 function AccountDashboardPanel() {
+  const { user, refresh } = useCurrentUser();
+  const [form, setForm] = useState({ name: "", username: "", email: "", city: "", bio: "" });
+  const [saving, setSaving] = useState(false);
+  const [savedMsg, setSavedMsg] = useState("");
   const [settings, setSettings] = useState({
     productUpdates: true,
     weeklyDigest: true,
@@ -3083,33 +5232,107 @@ function AccountDashboardPanel() {
   const [avatarModalOpen, setAvatarModalOpen] = useState(false);
   const [selectedAvatarId, setSelectedAvatarId] = useState(readyAvatars[0].id);
   const [uploadedAvatar, setUploadedAvatar] = useState<string | null>(null);
+  const [device, setDevice] = useState("—");
 
-  const selectedAvatar = readyAvatars.find((avatar) => avatar.id === selectedAvatarId) ?? readyAvatars[0];
-  const toggle = (key: keyof typeof settings) => setSettings((prev) => ({ ...prev, [key]: !prev[key] }));
+  // مرورگر/سیستم‌عاملِ فعلی برای «خلاصه حساب» (سمت کلاینت تا hydration mismatch نشود)
+  useEffect(() => {
+    const ua = navigator.userAgent;
+    const browser = /Edg/.test(ua) ? "Edge" : /Chrome/.test(ua) ? "Chrome" : /Firefox/.test(ua) ? "Firefox" : /Safari/.test(ua) ? "Safari" : "مرورگر";
+    const os = /Windows/.test(ua) ? "Windows" : /Mac/.test(ua) ? "macOS" : /Android/.test(ua) ? "Android" : /iPhone|iPad/.test(ua) ? "iOS" : /Linux/.test(ua) ? "Linux" : "";
+    setDevice(os ? `${browser} روی ${os}` : browser);
+  }, []);
+
+  useEffect(() => {
+    if (!user) return;
+    setForm({ name: user.name ?? "", username: user.username ?? "", email: user.email ?? "", city: user.city ?? "", bio: user.bio ?? "" });
+    if (user.avatar) {
+      const isUrl = user.avatar.startsWith("/") || user.avatar.startsWith("http") || user.avatar.startsWith("data:");
+      if (isUrl) setUploadedAvatar(user.avatar);
+      else if (avatarById(user.avatar)) { setSelectedAvatarId(user.avatar); setUploadedAvatar(null); }
+    }
+  }, [user]);
+
+  // تنظیمات ذخیره‌شدهٔ کاربر را بارگذاری کن
+  useEffect(() => {
+    fetch("/api/me/notification-settings", { credentials: "include" })
+      .then((r) => r.json())
+      .then((d) => { if (d.settings) setSettings((prev) => ({ ...prev, ...d.settings })); })
+      .catch(() => {});
+  }, []);
+
+  const userName = form.name.trim() || user?.name?.trim() || "—";
+  const baseSelected = selectedAvatarId.replace(/:i$/, "");
+  const showInitials = selectedAvatarId.endsWith(":i");
+  const avatarName = form.name.trim() || user?.name || "";
+  const toggle = (key: keyof typeof settings) =>
+    setSettings((prev) => {
+      const next = { ...prev, [key]: !prev[key] };
+      fetch("/api/me/notification-settings", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "include", body: JSON.stringify(next) }).catch(() => {});
+      return next;
+    });
+
+  async function saveProfile(extra?: { avatar?: string }) {
+    setSaving(true);
+    setSavedMsg("");
+    try {
+      const res = await fetch("/api/auth/profile", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ ...form, ...extra }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setSavedMsg(data.message || "ذخیره ناموفق بود.");
+        return;
+      }
+      setSavedMsg("تغییرات ذخیره شد ✓");
+      refresh();
+    } catch {
+      setSavedMsg("ذخیره ناموفق بود. اتصال را بررسی کن.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
   const handleSelectAvatar = (id: string) => {
     setSelectedAvatarId(id);
     setUploadedAvatar(null);
+    void saveProfile({ avatar: id });
   };
-  const handleUploadAvatar = (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) {
-      return;
-    }
-    setUploadedAvatar(URL.createObjectURL(file));
+  const handleToggleInitials = (v: boolean) => {
+    const a = avatarById(baseSelected);
+    if (!a || a.image) return; // فقط روی آواتارهای گرادینتی اثر دارد
+    handleSelectAvatar(v ? `${baseSelected}:i` : baseSelected);
+  };
+  // آواتارِ کراپ‌شده را واقعاً آپلود و ذخیره می‌کند.
+  const uploadCroppedAvatar = async (blob: Blob) => {
+    const fd = new FormData();
+    fd.append("file", new File([blob], "avatar.jpg", { type: "image/jpeg" }));
+    fd.append("kind", "image");
+    const up = await fetch("/api/upload", { method: "POST", body: fd, credentials: "include" });
+    const upData = await up.json();
+    if (!up.ok) { setSavedMsg(upData.message ?? "آپلود ناموفق بود."); return; }
+    setUploadedAvatar(upData.url as string);
+    await saveProfile({ avatar: upData.url as string });
   };
 
+  const completion = user?.profileCompletion ?? 0;
+  const isCreatorRole = user?.role === "maker" || user?.role === "both";
   const trustItems = [
-    { title: "تکمیل پروفایل", description: "نام، موبایل، شهر و تصویر حساب ثبت شده‌اند.", status: "۷۵٪", tone: "violet" as Tone, icon: User },
+    { title: "تکمیل پروفایل", description: "نام، نام‌کاربری، ایمیل، شهر، بیو و آواتار را کامل کن.", status: `${toFa(completion)}٪`, tone: (completion >= 80 ? "emerald" : completion >= 40 ? "violet" : "orange") as Tone, icon: User },
     { title: "موبایل", description: "شماره موبایل برای ورود و اعلان‌های مهم تأیید شده است.", status: "تأیید شده", tone: "emerald" as Tone, icon: CheckCircle2 },
-    { title: "ایمیل", description: "برای رسیدها، بازیابی حساب و گزارش‌های مالی تأییدش کن.", status: "اقدام لازم", tone: "orange" as Tone, icon: Inbox },
-    { title: "احراز سازنده", description: "برای ساخت کمپین پولی و دریافت حمایت مالی لازم می‌شود.", status: "شروع نشده", tone: "violet" as Tone, icon: ShieldCheck },
+    { title: "ایمیل", description: user?.email ? `ایمیل حساب: ${user.email}` : "برای رسیدها و بازیابی حساب، ایمیلت را ثبت کن.", status: user?.email ? "ثبت شده" : "اقدام لازم", tone: (user?.email ? "emerald" : "orange") as Tone, icon: Mail },
+    { title: "احراز سازنده", description: "برای ساخت کمپین پولی و دریافت حمایت مالی لازم می‌شود.", status: isCreatorRole ? "فعال" : "شروع نشده", tone: (isCreatorRole ? "emerald" : "violet") as Tone, icon: ShieldCheck },
   ];
 
+  const memberSince = user?.createdAt ? new Date(user.createdAt).toLocaleDateString("fa-IR", { year: "numeric", month: "long", day: "numeric" }) : "—";
+  const lastLogin = user?.lastLoginAt ? new Date(user.lastLoginAt).toLocaleString("fa-IR", { dateStyle: "short", timeStyle: "short" }) : "—";
   const accountStats = [
-    { label: "شناسه حساب", value: "RVJ-10482" },
-    { label: "عضویت", value: "از فروردین ۱۴۰۳" },
-    { label: "آخرین ورود", value: "امروز، ۱۰:۴۲" },
-    { label: "دستگاه فعال", value: "Chrome روی Windows" },
+    { label: "شناسه حساب", value: user ? `RVJ-${user.id.slice(-6).toUpperCase()}` : "—" },
+    { label: "عضویت", value: memberSince },
+    { label: "آخرین ورود", value: lastLogin },
+    { label: "مرورگر فعال", value: device },
   ];
 
   return (
@@ -3130,19 +5353,18 @@ function AccountDashboardPanel() {
                   <button
                     type="button"
                     onClick={() => setAvatarModalOpen(true)}
-                    className="group relative grid h-20 w-20 shrink-0 place-items-center overflow-hidden rounded-[28px] text-lg font-black text-white shadow-[0_18px_38px_rgba(124,58,237,0.22)] transition hover:-translate-y-1"
-                    style={{ background: selectedAvatar.background }}
+                    className="group relative grid h-20 w-20 shrink-0 place-items-center overflow-hidden rounded-[28px] text-lg shadow-[0_18px_38px_rgba(124,58,237,0.22)] transition hover:-translate-y-1"
                     aria-label="انتخاب تصویر پروفایل"
                   >
-                    {uploadedAvatar ? <img src={uploadedAvatar} alt="تصویر پروفایل" className="h-full w-full object-cover" /> : selectedAvatar.initials}
-                    <span className="absolute bottom-1.5 left-1.5 grid h-7 w-7 place-items-center rounded-full bg-white/95 text-violet-700 shadow-lg transition group-hover:scale-110">
+                    <UserAvatar avatar={uploadedAvatar ?? selectedAvatarId} name={avatarName} className="absolute inset-0 h-full w-full rounded-[28px] text-lg" imgClassName={uploadedAvatar ? "h-full w-full object-cover" : "h-full w-full object-contain p-2.5"} />
+                    <span className="absolute bottom-1.5 left-1.5 z-10 grid h-7 w-7 place-items-center rounded-full bg-white/95 text-violet-700 shadow-lg transition group-hover:scale-110">
                       <Pencil className="h-3.5 w-3.5" />
                     </span>
                   </button>
 
                   <div>
-                    <h3 className="text-lg font-black text-slate-950">محمد پارسا</h3>
-                    <p className="mt-1 text-xs font-bold text-slate-500">سازنده فعال رواج · کاربر چندنقشی</p>
+                    <h3 className="text-lg font-black text-slate-950">{userName}</h3>
+                    <p className="mt-1 text-xs font-bold text-slate-500" dir="ltr">{user?.maskedPhone ?? "—"}</p>
                     <div className="mt-3 inline-flex items-center gap-2 rounded-2xl border border-emerald-100 bg-emerald-50 px-3 py-2 text-xs font-black text-emerald-700">
                       <CheckCircle2 className="h-4 w-4" />
                       حساب فعال و تأیید شده
@@ -3160,27 +5382,46 @@ function AccountDashboardPanel() {
               </div>
 
               <div className="grid gap-4 md:grid-cols-2">
-                <AccountSettingsField label="نام نمایشی" value="محمد پارسا" icon={User} />
-                <AccountSettingsField label="ایمیل حساب" value="mohammad@ravaj.app" icon={Mail} dir="ltr" />
-                <AccountSettingsField label="شماره تماس" value="09123456789" icon={Phone} dir="ltr" />
-                <AccountSettingsField label="آدرس صفحه سازنده" value="ravaj.app/@mohammad" icon={Globe2} dir="ltr" />
+                <EditableField label="نام نمایشی" icon={User} value={form.name} onChange={(v) => setForm((f) => ({ ...f, name: v }))} placeholder="نام و نام خانوادگی" />
+                <EditableField label="نام کاربری" icon={AtSign} value={form.username} onChange={(v) => setForm((f) => ({ ...f, username: v }))} placeholder="username" dir="ltr" />
+                <EditableField label="ایمیل" icon={Mail} value={form.email} onChange={(v) => setForm((f) => ({ ...f, email: v }))} placeholder="example@email.com" dir="ltr" type="email" />
+                <AccountSettingsField label="شماره تماس" value={user?.maskedPhone ?? "—"} icon={Phone} dir="ltr" />
+                <EditableField label="شهر" icon={Globe2} value={form.city} onChange={(v) => setForm((f) => ({ ...f, city: v }))} placeholder="مثلاً تهران" />
               </div>
 
               <label className="block text-right">
                 <span className="mb-2 block text-sm font-black text-slate-700">معرفی کوتاه</span>
                 <textarea
                   dir="rtl"
-                  defaultValue="سازنده محصولات دیجیتال و علاقه‌مند به رشد محصول‌های تازه در رواج."
+                  value={form.bio}
+                  onChange={(event) => setForm((f) => ({ ...f, bio: event.target.value }))}
+                  maxLength={400}
+                  placeholder="چند جمله درباره خودت بنویس..."
                   className="min-h-[126px] w-full resize-none rounded-[24px] border border-violet-100 bg-white p-4 text-sm font-semibold leading-8 text-slate-700 outline-none transition focus:border-violet-300 focus:ring-4 focus:ring-violet-100"
                 />
               </label>
 
+              {savedMsg ? (
+                <p className={cn("text-sm font-black", savedMsg.includes("✓") ? "text-emerald-600" : "text-rose-600")}>{savedMsg}</p>
+              ) : null}
+
               <div className="flex flex-col gap-3 sm:flex-row">
-                <button className="group relative min-h-[52px] flex-1 overflow-hidden rounded-[20px] bg-gradient-to-l from-violet-700 to-purple-500 text-sm font-black text-white shadow-[0_18px_38px_rgba(124,58,237,0.22)] transition hover:-translate-y-0.5">
-                  <span className="absolute inset-0 bg-[linear-gradient(110deg,transparent,rgba(255,255,255,0.24),transparent)] opacity-0 transition duration-700 group-hover:translate-x-[-130%] group-hover:opacity-100" />
-                  <span className="relative">ذخیره تغییرات</span>
+                <button
+                  type="button"
+                  onClick={() => saveProfile()}
+                  disabled={saving}
+                  className="group relative min-h-[52px] flex-1 overflow-hidden rounded-[20px] bg-gradient-to-l from-violet-700 to-purple-500 text-sm font-black text-white shadow-[0_18px_38px_rgba(124,58,237,0.22)] transition hover:-translate-y-0.5 disabled:opacity-60"
+                >
+                  <span className="relative">{saving ? "در حال ذخیره..." : "ذخیره تغییرات"}</span>
                 </button>
-                <button className="min-h-[52px] flex-1 rounded-[20px] border border-violet-100 bg-white text-sm font-black text-slate-600 transition hover:-translate-y-0.5 hover:bg-violet-50 hover:text-violet-700">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (user) setForm({ name: user.name ?? "", username: user.username ?? "", email: user.email ?? "", city: user.city ?? "", bio: user.bio ?? "" });
+                    setSavedMsg("");
+                  }}
+                  className="min-h-[52px] flex-1 rounded-[20px] border border-violet-100 bg-white text-sm font-black text-slate-600 transition hover:-translate-y-0.5 hover:bg-violet-50 hover:text-violet-700"
+                >
                   لغو تغییرات
                 </button>
               </div>
@@ -3211,7 +5452,7 @@ function AccountDashboardPanel() {
           <SectionShell title="اعلان‌ها" subtitle="انتخاب کن چه پیام‌هایی دریافت کنی." icon={Bell}>
             <div className="space-y-3">
               <SettingsToggleRow title="آپدیت محصول‌ها" desc="وقتی محصول‌های تو بازخورد یا تغییر وضعیت دارند." checked={settings.productUpdates} onChange={() => toggle("productUpdates")} icon={Box} />
-              <SettingsToggleRow title="خلاصه هفتگی" desc="گزارش کوتاه از بازدید، رأی و گفت‌وگوها." checked={settings.weeklyDigest} onChange={() => toggle("weeklyDigest")} icon={Sparkles} />
+              <SettingsToggleRow title="خلاصه هفتگی" desc="گزارش کوتاه از بازدید، رأی و گفت‌وگوها." checked={settings.weeklyDigest} onChange={() => toggle("weeklyDigest")} icon={CalendarRange} />
               <SettingsToggleRow title="وضعیت همراهی‌ها" desc="گزارش پیشرفت کمپین‌ها و پاداش‌ها." checked={settings.launchStatus} onChange={() => toggle("launchStatus")} icon={Heart} />
             </div>
           </SectionShell>
@@ -3224,11 +5465,13 @@ function AccountDashboardPanel() {
 
       {avatarModalOpen ? (
         <AccountAvatarModal
-          selectedAvatar={selectedAvatar}
           selectedAvatarId={selectedAvatarId}
           uploadedAvatar={uploadedAvatar}
+          name={avatarName}
+          showInitials={showInitials}
+          onToggleInitials={handleToggleInitials}
           onSelectAvatar={handleSelectAvatar}
-          onUploadAvatar={handleUploadAvatar}
+          onUploadCropped={uploadCroppedAvatar}
           onClose={() => setAvatarModalOpen(false)}
         />
       ) : null}
@@ -3299,6 +5542,18 @@ function LogoutConfirmModal({
 }
 
 
+type TopbarNotif = {
+  id: string;
+  type: string;
+  title: string;
+  body: string | null;
+  entityType: "product" | "need" | "campaign" | null;
+  entitySlug: string | null;
+  discussionId: string | null;
+  read: boolean;
+  createdAt: string;
+};
+
 function DashboardTopbar({
   activeView,
   onOpenNav,
@@ -3311,29 +5566,147 @@ function DashboardTopbar({
   onLogoutClick: () => void;
 }) {
   const [openPanel, setOpenPanel] = useState<"messages" | "notifications" | "profile" | null>(null);
+  const [notifs, setNotifs] = useState<TopbarNotif[]>([]);
+  const [unread, setUnread] = useState(0);
+  const topbarRootRef = useRef<HTMLElement | null>(null);
+  const notifSignatureRef = useRef("");
+  const { user } = useCurrentUser();
+  const userName = user?.name?.trim() || "رواجی";
 
   const closePanel = () => setOpenPanel(null);
+
+  useEffect(() => {
+    if (!openPanel) return;
+    const handlePointerDown = (event: PointerEvent) => {
+      const target = event.target as Node | null;
+      if (target && topbarRootRef.current?.contains(target)) return;
+      setOpenPanel(null);
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpenPanel(null);
+    };
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [openPanel]);
 
   const navigateTo = (view: DashboardView) => {
     onViewChange(view);
     closePanel();
   };
 
+  const normalizeUnreadNotifications = (items: TopbarNotif[] = []) => items.filter((item) => !item.read);
+
+  const publishNotificationSnapshot = (items: TopbarNotif[], count: number, force = false) => {
+    const signature = `${count}:${items.map((item) => item.id).join(",")}`;
+    if (!force && notifSignatureRef.current === signature) return;
+    notifSignatureRef.current = signature;
+    emitNotificationSync({ notifications: items, unread: count });
+  };
+
+  const loadNotifications = () => {
+    return fetch("/api/me/notifications", { credentials: "include", cache: "no-store" })
+      .then((r) => r.json())
+      .then((d) => {
+        const items = normalizeUnreadNotifications(d.notifications ?? []);
+        const count = d.unread ?? items.length;
+        setNotifs(items);
+        setUnread(count);
+        publishNotificationSnapshot(items, count);
+        return d;
+      })
+      .catch(() => null);
+  };
+
+  const notifyNotificationsChanged = (items = notifs, count = unread) => {
+    publishNotificationSnapshot(items, count, true);
+    window.dispatchEvent(new Event("ravaj:notifications-changed"));
+  };
+
+  useEffect(() => {
+    let active = true;
+    const load = () => {
+      if (!active) return;
+      loadNotifications();
+    };
+    load();
+    window.addEventListener("ravaj:notifications-changed", load);
+    const t = window.setInterval(load, 30000);
+    return () => {
+      active = false;
+      window.removeEventListener("ravaj:notifications-changed", load);
+      window.clearInterval(t);
+    };
+  }, []);
+
+  const markAllRead = async () => {
+    // همیشه درخواست mark-all را بفرست؛ چون ممکن است badge/لیست محلی قدیمی باشد.
+    setUnread(0);
+    setNotifs([]);
+    publishNotificationSnapshot([], 0, true);
+
+    try {
+      const res = await fetch("/api/me/notifications?all=1", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        cache: "no-store",
+        body: JSON.stringify({ all: true }),
+      });
+      if (!res.ok) throw new Error("mark_all_failed");
+      const data = await res.json().catch(() => null);
+      if (data) {
+        const items = normalizeUnreadNotifications(data.notifications ?? []);
+        const count = data.unread ?? items.length;
+        setNotifs(items);
+        setUnread(count);
+        publishNotificationSnapshot(items, count, true);
+      } else {
+        setNotifs([]);
+        setUnread(0);
+        publishNotificationSnapshot([], 0, true);
+      }
+      window.dispatchEvent(new Event("ravaj:notifications-changed"));
+    } catch {
+      // UI را برنمی‌گردانیم؛ polling/بازخوانی بعدی وضعیت واقعی سرور را sync می‌کند.
+      publishNotificationSnapshot([], 0, true);
+    }
+  };
+
+  const openNotif = async (n: TopbarNotif) => {
+    const nextNotifs = notifs.filter((x) => x.id !== n.id);
+    const nextUnread = Math.max(0, unread - (n.read ? 0 : 1));
+    setNotifs(nextNotifs);
+    setUnread(nextUnread);
+    publishNotificationSnapshot(nextNotifs, nextUnread, true);
+    fetch("/api/me/notifications", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "include", body: JSON.stringify({ ids: [n.id] }) })
+      .then(() => notifyNotificationsChanged(nextNotifs, nextUnread))
+      .catch(() => {});
+    if (notificationViewKey(n) === "support") {
+      navigateTo("support");
+    } else if (n.entityType && n.entitySlug) {
+      const prefix = n.entityType === "product" ? "/products/" : n.entityType === "need" ? "/needs/" : "/hamrahi/";
+      const base = `${prefix}${encodeURIComponent(n.entitySlug)}`;
+      window.location.href = n.discussionId ? `${base}?discussion=${encodeURIComponent(n.discussionId)}#discussions` : base;
+    } else {
+      navigateTo("messages");
+    }
+  };
+
   const dropdownBase =
-    "ravaj-animate-dropdown-in fixed inset-x-3 top-[82px] z-40 max-h-[calc(100dvh-104px)] overflow-auto rounded-[24px] border border-violet-100 bg-white p-2 text-right shadow-[0_24px_70px_rgba(76,29,149,0.18)] sm:inset-x-auto sm:left-0 sm:top-[calc(100%+10px)]";
+    "ravaj-animate-dropdown-in fixed inset-x-3 top-[82px] z-[9991] max-h-[calc(100dvh-104px)] overflow-auto pointer-events-auto rounded-[24px] border border-violet-100 bg-white p-2 text-right shadow-[0_24px_70px_rgba(76,29,149,0.18)] sm:inset-x-auto sm:left-0 sm:top-[calc(100%+10px)]";
+
+  const stopPanelEvent = (event: SyntheticEvent<HTMLElement>) => {
+    event.stopPropagation();
+    const nativeEvent = event.nativeEvent as Event & { stopImmediatePropagation?: () => void };
+    nativeEvent.stopImmediatePropagation?.();
+  };
 
   return (
-    <header className="sticky top-2 z-40 mx-auto w-full max-w-[1560px] px-2 sm:top-4 sm:px-5 md:px-6 xl:px-8">
-      {openPanel ? (
-        <button
-          type="button"
-          aria-label="بستن منو"
-          onClick={closePanel}
-          className="fixed inset-0 z-30 cursor-default bg-transparent"
-          tabIndex={-1}
-        />
-      ) : null}
-
+    <header ref={topbarRootRef} className="sticky top-2 z-40 mx-auto w-full max-w-[1560px] px-2 sm:top-4 sm:px-5 md:px-6 xl:px-8">
       <div className="rounded-[24px] border border-violet-100/80 bg-white/92 p-2 shadow-[0_14px_46px_rgba(76,29,149,0.07)] backdrop-blur-xl sm:rounded-[30px] sm:p-3 sm:shadow-[0_18px_70px_rgba(76,29,149,0.08)]">
         <div className="flex items-center justify-between gap-2 sm:gap-3" dir="rtl">
           <div className="flex min-w-0 items-center gap-2 sm:gap-3">
@@ -3363,79 +5736,121 @@ function DashboardTopbar({
             <div className="relative">
               <button
                 type="button"
-                onClick={() => setOpenPanel(openPanel === "messages" ? null : "messages")}
+                onClick={() => navigateTo("messages")}
                 className={cn(
-                  "group relative grid h-11 w-11 shrink-0 place-items-center rounded-2xl border shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700 hover:shadow-[0_14px_30px_rgba(124,58,237,0.12)] sm:h-12 sm:w-12",
-                  openPanel === "messages" || activeView === "messages" ? "border-violet-200 bg-violet-50 text-violet-700 ring-4 ring-violet-100" : "border-slate-100 bg-slate-50 text-slate-700",
+                  "group relative grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-2xl border shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700 hover:shadow-[0_14px_30px_rgba(124,58,237,0.12)] sm:h-12 sm:w-12",
+                  activeView === "messages" ? "border-violet-200 bg-violet-50 text-violet-700 ring-4 ring-violet-100" : "border-slate-100 bg-slate-50 text-slate-700",
                 )}
-                aria-label="مشاهده پیام‌ها"
-                aria-expanded={openPanel === "messages"}
+                aria-label="گفت‌وگوهای من"
               >
                 <Inbox className="h-5 w-5" />
-                <span className="absolute -right-1.5 -top-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-violet-700 px-1 text-[10px] font-black text-white ring-2 ring-white">۲</span>
                 <span className="pointer-events-none absolute -bottom-9 left-1/2 hidden -translate-x-1/2 whitespace-nowrap rounded-xl bg-slate-950 px-3 py-1.5 text-[11px] font-extrabold text-white opacity-0 shadow-lg transition group-hover:opacity-100 md:block">
-                  پیام‌ها
+                  گفت‌وگوهای من
                 </span>
               </button>
-
-              {openPanel === "messages" ? (
-                <div className={cn(dropdownBase, "sm:w-[310px]")}>
-                  <div className="mb-2 rounded-[20px] bg-violet-50 p-3">
-                    <p className="text-sm font-black text-slate-800">پیام‌های جدید</p>
-                    <p className="mt-1 text-xs font-bold text-slate-500">۲ پیام نیازمند بررسی داری</p>
-                  </div>
-
-                  {[
-                    { title: "سؤال درباره ارسال محصول", desc: "۱ ساعت پیش", icon: MessageCircle, view: "messages" as DashboardView, tone: "violet" as Tone },
-                    { title: "پاسخ تازه به نیازت", desc: "داشبورد فروش ساده", icon: ClipboardList, view: "needs" as DashboardView, tone: "sky" as Tone },
-                  ].map((item) => (
-                    <HeaderMenuRow key={item.title} item={item} onClick={() => navigateTo(item.view)} />
-                  ))}
-
-                  <button
-                    type="button"
-                    onClick={() => navigateTo("messages")}
-                    className="mt-2 h-11 w-full rounded-[18px] bg-violet-50 text-xs font-black text-violet-700 transition hover:bg-violet-100"
-                  >
-                    مشاهده همه پیام‌ها
-                  </button>
-                </div>
-              ) : null}
             </div>
 
             <div className="relative">
               <button
                 type="button"
-                onClick={() => setOpenPanel(openPanel === "notifications" ? null : "notifications")}
+                onClick={() => {
+                  // فقط پنل را باز/بسته می‌کنیم؛ اعلان‌ها با دکمهٔ «خواندنِ همه» یا بازکردنِ
+                  // خودِ اعلان خوانده می‌شوند تا کاربر کنترلِ خالی‌کردن را داشته باشد.
+                  setOpenPanel(openPanel === "notifications" ? null : "notifications");
+                }}
                 className={cn(
-                  "group relative grid h-11 w-11 shrink-0 place-items-center rounded-2xl border shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700 hover:shadow-[0_14px_30px_rgba(124,58,237,0.12)] sm:h-12 sm:w-12",
+                  "group relative grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-2xl border shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700 hover:shadow-[0_14px_30px_rgba(124,58,237,0.12)] sm:h-12 sm:w-12",
                   openPanel === "notifications" ? "border-violet-200 bg-violet-50 text-violet-700 ring-4 ring-violet-100" : "border-slate-100 bg-slate-50 text-slate-700",
                 )}
                 aria-label="مشاهده اعلان‌ها"
                 aria-expanded={openPanel === "notifications"}
               >
                 <Bell className="h-5 w-5" />
-                <span className="absolute right-3 top-3 h-2.5 w-2.5 rounded-full bg-violet-600 ring-2 ring-white" />
-                <span className="absolute -right-1.5 -top-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-violet-700 px-1 text-[10px] font-black text-white ring-2 ring-white">۴</span>
+                {unread > 0 ? (
+                  <>
+                    <span className="absolute right-3 top-3 h-2.5 w-2.5 rounded-full bg-rose-500 ring-2 ring-white" />
+                    <span className="absolute -right-1.5 -top-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-rose-500 px-1 text-[10px] font-black text-white ring-2 ring-white">{toFa(unread)}</span>
+                  </>
+                ) : null}
                 <span className="pointer-events-none absolute -bottom-9 left-1/2 hidden -translate-x-1/2 whitespace-nowrap rounded-xl bg-slate-950 px-3 py-1.5 text-[11px] font-extrabold text-white opacity-0 shadow-lg transition group-hover:opacity-100 md:block">
                   اعلان‌ها
                 </span>
               </button>
 
               {openPanel === "notifications" ? (
-                <div className={cn(dropdownBase, "sm:w-[330px]")}>
-                  <div className="mb-2 rounded-[20px] bg-violet-50 p-3">
-                    <p className="text-sm font-black text-slate-800">اعلان‌های امروز</p>
-                    <p className="mt-1 text-xs font-bold text-slate-500">کارهای مهم داشبوردت را سریع پیگیری کن</p>
+                <div
+                  className={cn(dropdownBase, "sm:w-[330px]")}
+                  onPointerDown={stopPanelEvent}
+                  onMouseDown={stopPanelEvent}
+                  onClick={stopPanelEvent}
+                >
+                  <div className="mb-2 flex items-center justify-between gap-2 rounded-[20px] bg-gradient-to-l from-violet-50 to-white p-3">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-2xl bg-violet-100 text-violet-600">
+                        <Bell className="h-[18px] w-[18px]" />
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-sm font-black text-slate-800">اعلان‌ها</p>
+                        <p className="mt-0.5 text-[11px] font-bold text-slate-500">
+                          {unread > 0 ? `${toFa(unread)} اعلان خوانده‌نشده` : "همه را خوانده‌ای ✓"}
+                        </p>
+                      </div>
+                    </div>
+                    {unread > 0 ? (
+                      <button
+                        type="button"
+                        onPointerDown={stopPanelEvent}
+                        onMouseDown={stopPanelEvent}
+                        onClick={(event) => {
+                          event.preventDefault();
+                          stopPanelEvent(event);
+                          void markAllRead();
+                        }}
+                        className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-violet-200 bg-white px-2.5 py-1.5 text-[11px] font-black text-violet-700 transition hover:bg-violet-50"
+                      >
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        خواندنِ همه
+                      </button>
+                    ) : null}
                   </div>
 
-                  {[
-                    { title: "پاداش آماده دریافت است", desc: "۳ ماه استفاده رایگان", icon: Gift, view: "rewards" as DashboardView, tone: "emerald" as Tone },
-                    { title: "آپدیت کمپین منتشر کن", desc: "۳ روز از آخرین گزارش گذشته", icon: TrendingUp, view: "campaigns" as DashboardView, tone: "orange" as Tone },
-                    { title: "تیکت پشتیبانی پاسخ دارد", desc: "مشکل آپلود تصویر محصول", icon: LifeBuoy, view: "support" as DashboardView, tone: "violet" as Tone },
-                  ].map((item) => (
-                    <HeaderMenuRow key={item.title} item={item} onClick={() => navigateTo(item.view)} />
-                  ))}
+                  {notifs.length === 0 ? (
+                    <p className="rounded-[18px] border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-xs font-bold text-slate-400">
+                      هنوز اعلانی نداری. وقتی کسی به گفت‌وگوهایت پاسخ دهد اینجا می‌بینی.
+                    </p>
+                  ) : (
+                    <div className="space-y-1">
+                      {notifs.slice(0, 8).map((n) => (
+                        <button
+                          key={n.id}
+                          type="button"
+                          onClick={() => openNotif(n)}
+                          className={cn(
+                            "flex w-full cursor-pointer items-start gap-3 rounded-[16px] p-3 text-right transition hover:bg-violet-50",
+                            n.read ? "bg-white" : "bg-violet-50/60",
+                          )}
+                        >
+                          <span className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-2xl bg-violet-100 text-violet-600"><MessageCircle className="h-4.5 w-4.5" /></span>
+                          <span className="min-w-0 flex-1">
+                            <span className="flex items-center gap-1.5">
+                              {!n.read ? <span className="h-2 w-2 shrink-0 rounded-full bg-rose-500" /> : null}
+                              <span className="line-clamp-1 text-[13px] font-black text-slate-800">{n.title}</span>
+                            </span>
+                            {n.body ? <span className="mt-0.5 line-clamp-1 block text-[11px] font-bold text-slate-500">{n.body}</span> : null}
+                            <span className="mt-0.5 block text-[10px] font-bold text-slate-400">{faDate(n.createdAt)}</span>
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => navigateTo("messages")}
+                    className="mt-2 h-11 w-full cursor-pointer rounded-[18px] bg-violet-50 text-xs font-black text-violet-700 transition hover:bg-violet-100"
+                  >
+                    مشاهده گفت‌وگوهای من
+                  </button>
                 </div>
               ) : null}
             </div>
@@ -3453,19 +5868,26 @@ function DashboardTopbar({
               >
                 <ChevronDown className={cn("hidden h-4 w-4 text-slate-400 transition-transform duration-300 sm:block", openPanel === "profile" && "rotate-180 text-violet-700")} />
                 <div className="hidden text-right sm:block">
-                  <p className="max-w-[128px] truncate text-sm font-extrabold text-slate-800 lg:max-w-none">سلام، علی احمدی</p>
+                  <p className="max-w-[128px] truncate text-sm font-extrabold text-slate-800 lg:max-w-none">سلام، {userName}</p>
                   <p className="text-xs font-medium text-slate-500">کاربر فعال</p>
                 </div>
-                <div className="grid h-9 w-9 place-items-center rounded-2xl bg-gradient-to-br from-violet-700 to-purple-400 text-xs font-black text-white shadow-[0_10px_25px_rgba(124,58,237,0.18)] sm:h-10 sm:w-10 sm:text-sm">
-                  ع
-                </div>
+                <UserAvatar
+                  avatar={user?.avatar}
+                  name={userName}
+                  className="h-9 w-9 rounded-2xl text-xs shadow-[0_10px_25px_rgba(124,58,237,0.18)] sm:h-10 sm:w-10 sm:text-sm"
+                />
               </button>
 
               {openPanel === "profile" ? (
-                <div className={cn(dropdownBase, "sm:w-[280px]")}>
+                <div
+                  className={cn(dropdownBase, "sm:w-[280px]")}
+                  onPointerDown={stopPanelEvent}
+                  onMouseDown={stopPanelEvent}
+                  onClick={stopPanelEvent}
+                >
                   <div className="mb-2 rounded-[20px] bg-violet-50 p-3">
-                    <p className="text-sm font-black text-slate-800">علی احمدی</p>
-                    <p className="mt-1 text-xs font-bold text-slate-500">داشبورد رواج</p>
+                    <p className="text-sm font-black text-slate-800">{userName}</p>
+                    <p className="mt-1 text-xs font-bold text-slate-500" dir="ltr">{user?.maskedPhone ?? "داشبورد رواج"}</p>
                   </div>
 
                   {[
@@ -3545,17 +5967,19 @@ function HeaderMenuRow({
 
 function DashboardSidebar({
   activeView,
+  badges,
   onViewChange,
   onLogoutClick,
 }: {
   activeView: DashboardView;
+  badges: Record<string, number>;
   onViewChange: (view: DashboardView) => void;
   onLogoutClick: () => void;
 }) {
   return (
     <aside className="fixed bottom-0 right-0 top-0 z-50 hidden w-[304px] p-3 lg:block xl:w-[320px]">
       <div className="h-[100dvh] min-h-0 max-h-full">
-        <SidebarContent activeView={activeView} onViewChange={onViewChange} onLogoutClick={onLogoutClick} />
+        <SidebarContent activeView={activeView} badges={badges} onViewChange={onViewChange} onLogoutClick={onLogoutClick} />
       </div>
     </aside>
   );
@@ -3564,12 +5988,14 @@ function DashboardSidebar({
 function MobileDrawer({
   open,
   activeView,
+  badges,
   onViewChange,
   onClose,
   onLogoutClick,
 }: {
   open: boolean;
   activeView: DashboardView;
+  badges: Record<string, number>;
   onViewChange: (view: DashboardView) => void;
   onClose: () => void;
   onLogoutClick: () => void;
@@ -3590,7 +6016,7 @@ function MobileDrawer({
           open ? "translate-x-0" : "translate-x-full",
         )}
       >
-        <SidebarContent compact activeView={activeView} onViewChange={onViewChange} onClose={onClose} onLogoutClick={onLogoutClick} />
+        <SidebarContent compact activeView={activeView} badges={badges} onViewChange={onViewChange} onClose={onClose} onLogoutClick={onLogoutClick} />
       </aside>
     </>
   );
@@ -3599,12 +6025,14 @@ function MobileDrawer({
 function SidebarContent({
   compact = false,
   activeView,
+  badges,
   onViewChange,
   onClose,
   onLogoutClick,
 }: {
   compact?: boolean;
   activeView: DashboardView;
+  badges: Record<string, number>;
   onViewChange: (view: DashboardView) => void;
   onClose?: () => void;
   onLogoutClick: () => void;
@@ -3669,6 +6097,7 @@ function SidebarContent({
             <SidebarSubmenuGroup
               key={group.id}
               group={group}
+              badges={badges}
               open={openGroupId === group.id}
               activeView={activeView}
               onSelectGroup={() => selectGroup(group)}
@@ -3689,6 +6118,7 @@ function SidebarContent({
 
         <SidebarActionGrid
           activeView={activeView}
+          badges={badges}
           onSelectSettings={() => selectDirect(sidebarAccountItem)}
           onSelectTickets={() => selectDirect({ id: "support", title: "پشتیبانی", icon: LifeBuoy })}
           onSelectInvite={() => selectDirect({ id: "invite", title: "دعوت دوستان", icon: Share2 })}
@@ -3703,7 +6133,7 @@ function DashboardLogo() {
   return (
     <Link href="/" className="flex items-center gap-3 px-1">
       <div className="grid h-[52px] w-[52px] shrink-0 place-items-center rounded-[20px] bg-violet-600 text-white shadow-[0_14px_34px_rgba(124,58,237,0.22)]">
-        <Sparkles className="h-6 w-6" strokeWidth={2.55} />
+        <Rocket className="h-6 w-6" strokeWidth={2.55} />
       </div>
 
       <div className="min-w-0 text-right">
@@ -3774,6 +6204,7 @@ function SidebarHomeButton({
 
 function SidebarSubmenuGroup({
   group,
+  badges,
   open,
   activeView,
   onSelectGroup,
@@ -3781,6 +6212,7 @@ function SidebarSubmenuGroup({
   onSelectChild,
 }: {
   group: SidebarNavGroup;
+  badges: Record<string, number>;
   open: boolean;
   activeView: DashboardView;
   onSelectGroup: () => void;
@@ -3789,6 +6221,8 @@ function SidebarSubmenuGroup({
 }) {
   const Icon = group.icon;
   const hasActiveChild = group.items.some((item) => item.id === activeView);
+  // مجموعِ بَجِ زیرآیتم‌ها روی خودِ گروه نمایش داده می‌شود (وقتی گروه بسته است هم دیده شود).
+  const groupCount = group.items.reduce((sum, item) => sum + (badges[item.id] ?? 0), 0);
 
   return (
     <div>
@@ -3822,7 +6256,7 @@ function SidebarSubmenuGroup({
         </button>
 
         <span className="flex shrink-0 items-center gap-1.5">
-          {group.badge ? <RippleBadge value={group.badge} active={hasActiveChild} /> : null}
+          {groupCount > 0 ? <RippleBadge value={toFa(groupCount)} active={hasActiveChild} /> : group.badge ? <RippleBadge value={group.badge} active={hasActiveChild} /> : null}
           <button
             type="button"
             onClick={(event) => {
@@ -3881,7 +6315,9 @@ function SidebarSubmenuGroup({
                     <span className="min-w-0 flex-1 whitespace-nowrap text-[12.5px] leading-none">{child.title}</span>
                   </span>
 
-                  {child.badge ? (
+                  {badges[child.id] ? (
+                    <RippleBadge value={toFa(badges[child.id])} active={active} />
+                  ) : child.badge ? (
                     <RippleBadge value={child.badge} active={active} />
                   ) : null}
                 </button>
@@ -3897,12 +6333,14 @@ function SidebarSubmenuGroup({
 
 function SidebarActionGrid({
   activeView,
+  badges,
   onSelectSettings,
   onSelectTickets,
   onSelectInvite,
   onLogoutClick,
 }: {
   activeView: DashboardView;
+  badges: Record<string, number>;
   onSelectSettings: () => void;
   onSelectTickets: () => void;
   onSelectInvite: () => void;
@@ -3924,6 +6362,7 @@ function SidebarActionGrid({
           active={activeView === "support"}
           onClick={onSelectTickets}
           tone="lavender"
+          badge={badges.support}
         />
         <SidebarActionTile
           icon={Share2}
@@ -3931,6 +6370,7 @@ function SidebarActionGrid({
           active={activeView === "invite"}
           onClick={onSelectInvite}
           tone="orchid"
+          badge={badges.invite}
         />
         <SidebarActionTile
           icon={LogOut}
@@ -4008,6 +6448,7 @@ function SidebarActionTile({
   onClick,
   danger,
   tone = "violet",
+  badge,
 }: {
   icon: LucideIcon;
   title: string;
@@ -4015,6 +6456,7 @@ function SidebarActionTile({
   onClick?: () => void;
   danger?: boolean;
   tone?: SidebarActionTone;
+  badge?: number;
 }) {
   const current = sidebarActionTones[tone];
 
@@ -4031,6 +6473,13 @@ function SidebarActionTile({
         active && danger && "is-active bg-rose-50/75 text-rose-600",
       )}
     >
+      {badge ? (
+        // هنگام فعال/هاورِ باکس، دایرهٔ اعلان با انیمیشن پایین‌تر و راست‌تر می‌رود
+        // (به‌سمتِ مرکزِ باکس) تا حسِ زنده‌بودن بدهد.
+        <span className="absolute left-2.5 top-2.5 z-20 grid h-5 min-w-5 place-items-center rounded-full bg-rose-500 px-1 text-[10px] font-black text-white shadow-[0_4px_12px_rgba(244,63,94,0.35)] transition-all duration-300 ease-out group-hover:translate-x-2.5 group-hover:translate-y-2.5 group-hover:scale-110 group-[.is-active]:translate-x-2.5 group-[.is-active]:translate-y-2.5 group-[.is-active]:scale-110">
+          {toFa(badge)}
+        </span>
+      ) : null}
       <span
         className={cn(
           "pointer-events-none absolute inset-[-22px] z-0 bg-[length:230%_100%] bg-[position:130%_0] opacity-0 transition-opacity duration-300 group-hover:animate-[silverWave_1.65s_linear_infinite] group-hover:opacity-100 group-[.is-active]:animate-[silverWave_1.65s_linear_infinite] group-[.is-active]:opacity-100",
@@ -4075,7 +6524,22 @@ function SidebarActionTile({
 }
 
 
-function WelcomeHero({ stats }: { stats: Array<{ label: string; value: string; icon: LucideIcon; tone: Tone }> }) {
+function WelcomeHero({
+  stats,
+  todayCount,
+}: {
+  stats: Array<{ label: string; value: string; icon: LucideIcon; tone: Tone }>;
+  todayCount: number | null;
+}) {
+  const { user } = useCurrentUser();
+  const firstName = user?.name?.trim().split(" ")[0] || "رواجی";
+  // متنِ نوار خوش‌آمد بر اساس تعدادِ واقعیِ «اتفاق‌های امروز» (از ابتدای امروزِ تهران).
+  const todayMessage =
+    todayCount == null
+      ? "اینجا همه‌چیزِ مهم برای تو در یک نگاه جمع شده."
+      : todayCount > 0
+        ? `امروز ${toFa(todayCount)} اتفاق مهم در رواج داری. اینجا همه‌چیزِ مهم برای تو جمع شده.`
+        : "امروز فعلاً اتفاق تازه‌ای نیست؛ هر خبری بشه، همین‌جا برات جمع می‌شه.";
   return (
     <section className="dashboard-card overflow-hidden p-4 sm:p-6 xl:p-8">
       <div className="grid items-center gap-6 xl:grid-cols-[340px_minmax(0,1fr)] xl:[direction:ltr] 2xl:grid-cols-[380px_minmax(0,1fr)]">
@@ -4085,14 +6549,14 @@ function WelcomeHero({ stats }: { stats: Array<{ label: string; value: string; i
 
         <div dir="rtl" className="min-w-0 text-center xl:text-right">
           <span className="mb-3 inline-flex items-center gap-2 rounded-full bg-violet-50 px-4 py-2 text-xs font-black text-violet-700">
-            <Sparkles className="h-4 w-4" />
+            <Star className="h-4 w-4" />
             رواج، مخصوص تو
           </span>
           <h1 className="text-3xl font-black tracking-tight text-slate-950 sm:text-4xl xl:text-5xl">
-            سلام علی 👋
+            سلام {firstName} 👋
           </h1>
           <p className="mx-auto mt-2 max-w-2xl text-sm font-bold leading-7 text-slate-500 xl:mx-0">
-            امروز ۴ اتفاق مهم در رواج داری. اینجا همه چیزهای مهم برای تو جمع شده‌اند.
+            {todayMessage}
           </p>
 
           <div className="mt-6 grid gap-3 sm:grid-cols-2 2xl:grid-cols-4">
@@ -4113,7 +6577,7 @@ function WelcomeHero({ stats }: { stats: Array<{ label: string; value: string; i
 
                       <div className="min-w-0 text-right">
                         <p className="truncate text-sm font-black text-slate-700">{item.label}</p>
-                        <p className="mt-1 truncate text-[11px] font-bold text-slate-400">وضعیت امروز</p>
+                        <p className="mt-1 truncate text-[11px] font-bold text-slate-400">تا این لحظه</p>
                       </div>
                     </div>
 
@@ -4179,7 +6643,7 @@ function QuickActionsSection() {
         const tone = toneClasses[item.tone];
 
         return (
-          <Link key={item.title} href={item.href} className="group relative overflow-hidden rounded-3xl border border-violet-100 bg-white p-4 text-right shadow-[0_14px_34px_rgba(76,29,149,0.045)] transition hover:-translate-y-1 hover:border-violet-200">
+          <Link key={item.title} href={`/me?view=${item.view}`} onClick={(e) => { e.preventDefault(); goToDashboardView(item.view); }} className="group relative overflow-hidden rounded-3xl border border-violet-100 bg-white p-4 text-right shadow-[0_14px_34px_rgba(76,29,149,0.045)] transition hover:-translate-y-1 hover:border-violet-200">
             <span className={cn("mb-4 grid h-12 w-12 place-items-center rounded-2xl shadow-lg", tone.soft, tone.text, tone.glow)}>
               <Icon className="h-6 w-6 transition group-hover:rotate-6 group-hover:scale-110" />
             </span>
@@ -4236,7 +6700,8 @@ function RightRail() {
 }
 
 function ProfileProgress({ large = false }: { large?: boolean }) {
-  const profileProgress = 65;
+  const { user } = useCurrentUser();
+  const profileProgress = user?.profileCompletion ?? 0;
 
   return (
     <div className={cn("dashboard-card", large ? "p-6 lg:p-7" : "p-4")}>
@@ -4272,7 +6737,11 @@ function ProfileProgress({ large = false }: { large?: boolean }) {
         </div>
       </div>
 
-      <button className={cn("mt-6 w-full rounded-2xl bg-violet-50 px-4 font-black text-violet-700 transition hover:bg-violet-100", large ? "py-3 text-sm" : "py-2 text-xs")}>
+      <button
+        type="button"
+        onClick={() => goToDashboardView("account")}
+        className={cn("mt-6 w-full rounded-2xl bg-violet-50 px-4 font-black text-violet-700 transition hover:bg-violet-100", large ? "py-3 text-sm" : "py-2 text-xs")}
+      >
         مشاهده و تکمیل پروفایل
       </button>
     </div>
@@ -4288,7 +6757,7 @@ function MiniShortcuts() {
         {quickActions.map((item) => {
           const Icon = item.icon;
           return (
-            <Link key={item.title} href={item.href} className="flex items-center justify-between rounded-2xl border border-slate-100 bg-white px-3 py-2.5 text-xs font-black text-slate-600 transition hover:bg-violet-50 hover:text-violet-700">
+            <Link key={item.title} href={`/me?view=${item.view}`} onClick={(e) => { e.preventDefault(); goToDashboardView(item.view); }} className="flex items-center justify-between rounded-2xl border border-slate-100 bg-white px-3 py-2.5 text-xs font-black text-slate-600 transition hover:bg-violet-50 hover:text-violet-700">
               <span>{item.title}</span>
               <Icon className="h-4 w-4" />
             </Link>
@@ -4466,7 +6935,7 @@ function RecentMessages() {
 
 function SuggestionsSection() {
   return (
-    <SectionShell title="پیشنهاد شده برای تو" subtitle="براساس علاقه‌مندی‌ها و فعالیت‌های اخیرت." action="مشاهده بیشتر" icon={Sparkles}>
+    <SectionShell title="پیشنهاد شده برای تو" subtitle="براساس علاقه‌مندی‌ها و فعالیت‌های اخیرت." action="مشاهده بیشتر" icon={Compass}>
       <div className="grid gap-3 sm:grid-cols-3">
         {suggestedCards.map((item) => (
           <SmallTrackingCard key={item.title} item={item} button="مشاهده" />

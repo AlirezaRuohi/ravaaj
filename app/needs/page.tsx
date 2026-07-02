@@ -11,12 +11,14 @@ import {
   Briefcase,
   CheckCircle2,
   ChevronDown,
+  Bookmark,
   Clock3,
   Flame,
   Globe2,
   Heart,
   Home,
   LayoutGrid,
+  Loader2,
   MessageSquare,
   Plus,
   Rocket,
@@ -27,7 +29,8 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
-import { listNeeds } from "@/lib/ravaj-needs";
+import { needCardImages } from "@/lib/ravaj-needs";
+import { useEntityInteraction } from "@/lib/hooks/useEntityInteraction";
 
 type NeedCategory =
   | "همه نیازها"
@@ -86,7 +89,49 @@ const needStatuses: NeedStatus[] = [
   "محصول مرتبط دارد",
 ];
 
-const needs = listNeeds();
+const NEED_CATEGORIES = new Set<Need["category"]>([
+  "اپلیکیشن",
+  "وب‌سایت",
+  "محصول فیزیکی",
+  "ابزار دیجیتال",
+  "کسب‌وکار",
+  "خانه و سبک زندگی",
+]);
+const NEED_TONES: Need["imageTone"][] = ["travel", "city", "key", "shop", "invoice", "wallet"];
+
+type ApiNeed = {
+  slug: string;
+  title: string;
+  description: string;
+  category: string | null;
+  cover: string | null;
+  supportCount: number;
+  readyCount: number;
+  collectedAmount: number;
+  hasSolution: boolean;
+  createdAt: string;
+};
+
+// نگاشتِ نیازِ دیتابیس به شکلِ نمایشیِ صفحه (با coercionِ دسته/وضعیت به مقادیر مجاز).
+function apiToNeed(item: ApiNeed, index: number): Need {
+  const category = NEED_CATEGORIES.has(item.category as Need["category"])
+    ? (item.category as Need["category"])
+    : "ابزار دیجیتال";
+  return {
+    id: index + 1,
+    slug: item.slug,
+    title: item.title,
+    description: item.description ?? "",
+    category,
+    status: item.hasSolution ? "در حال ساخت" : "بدون راه‌حل",
+    imageTone: NEED_TONES[index % NEED_TONES.length],
+    image: item.cover || needCardImages[index % needCardImages.length],
+    supportCount: item.supportCount ?? 0,
+    readyCount: item.readyCount ?? 0,
+    collectedAmount: item.collectedAmount ?? 0,
+    createdAt: item.createdAt ?? new Date().toISOString(),
+  };
+}
 
 function cn(...classes: Array<string | false | null | undefined>) {
   return classes.filter(Boolean).join(" ");
@@ -159,9 +204,27 @@ export default function Needs() {
   const [activeStatuses, setActiveStatuses] = useState<NeedStatus[]>([]);
   const [sort, setSort] = useState<SortKey>("today");
   const [searchQuery, setSearchQuery] = useState("");
-  const [supportedIds, setSupportedIds] = useState<number[]>([2]);
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = useResponsivePageSize();
+
+  // نیازها فقط از دیتابیس خوانده می‌شوند؛ داده نمونه یا fallback نمایشی نداریم.
+  const [realNeeds, setRealNeeds] = useState<Need[]>([]);
+  const [isLoadingNeeds, setIsLoadingNeeds] = useState(true);
+  useEffect(() => {
+    let active = true;
+    setIsLoadingNeeds(true);
+    fetch("/api/needs", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : { needs: [] }))
+      .then((d) => {
+        if (active) setRealNeeds(Array.isArray(d.needs) ? (d.needs as ApiNeed[]).map(apiToNeed) : []);
+      })
+      .catch(() => { if (active) setRealNeeds([]); })
+      .finally(() => { if (active) setIsLoadingNeeds(false); });
+    return () => {
+      active = false;
+    };
+  }, []);
+  const needs = realNeeds;
 
   const filteredNeeds = useMemo(() => {
     const normalizedSearch = searchQuery.trim().toLowerCase();
@@ -189,7 +252,7 @@ export default function Needs() {
           need.supportCount * 3 + need.readyCount * 4 + need.collectedAmount / 1000000;
         return hotScore(b) - hotScore(a);
       });
-  }, [activeCategory, activeStatuses, searchQuery, sort]);
+  }, [needs, activeCategory, activeStatuses, searchQuery, sort]);
 
   const totalPages = Math.max(1, Math.ceil(filteredNeeds.length / itemsPerPage));
   const paginatedNeeds = useMemo(() => {
@@ -204,14 +267,6 @@ export default function Needs() {
   useEffect(() => {
     if (currentPage > totalPages) setCurrentPage(totalPages);
   }, [currentPage, totalPages]);
-
-  function toggleSupport(id: number) {
-    setSupportedIds((current) =>
-      current.includes(id)
-        ? current.filter((item) => item !== id)
-        : [...current, id],
-    );
-  }
 
   return (
     <main dir="rtl" className="min-h-screen bg-[#f9f7fe] text-[#151126]">
@@ -281,19 +336,17 @@ export default function Needs() {
         <section id="needs-list" aria-labelledby="needs-list-title" className="relative z-0 mt-4 scroll-mt-28">
           <h2 id="needs-list-title" className="sr-only">فهرست نیازهای ثبت‌شده کاربران</h2>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
-            {paginatedNeeds.map((need, index) => (
-              <NeedCard
-                key={need.id}
-                need={need}
-                index={index}
-                isSupported={supportedIds.includes(need.id)}
-                onSupport={toggleSupport}
-              />
-            ))}
-          </div>
+          {isLoadingNeeds ? (
+            <LoadingNeedsState />
+          ) : (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
+              {paginatedNeeds.map((need, index) => (
+                <NeedCard key={need.slug} need={need} index={index} />
+              ))}
+            </div>
+          )}
 
-          {filteredNeeds.length === 0 ? (
+          {!isLoadingNeeds && filteredNeeds.length === 0 ? (
             <EmptyState
               onReset={() => {
                 setActiveCategory("همه نیازها");
@@ -301,7 +354,9 @@ export default function Needs() {
                 setSearchQuery("");
               }}
             />
-          ) : (
+          ) : null}
+
+          {!isLoadingNeeds && filteredNeeds.length > 0 ? (
             <PaginationControls
               currentPage={currentPage}
               totalPages={totalPages}
@@ -309,7 +364,7 @@ export default function Needs() {
               totalItems={filteredNeeds.length}
               onPageChange={setCurrentPage}
             />
-          )}
+          ) : null}
         </section>
 
         <WhyImportantSection />
@@ -737,24 +792,47 @@ function ActiveFilterChip({ children, onRemove }: { children: ReactNode; onRemov
 }
 
 
-function NeedCard({
-  need,
-  index,
-  isSupported,
-  onSupport,
-}: {
-  need: Need;
-  index: number;
-  isSupported: boolean;
-  onSupport: (id: number) => void;
-}) {
+function NeedCard({ need, index }: { need: Need; index: number }) {
+  const interaction = useEntityInteraction("need", need.slug);
+  const isSupported = interaction.state.support;
+  const isSaved = interaction.state.save;
+  const supportCount = need.supportCount + (interaction.counts.support || (isSupported ? 1 : 0));
+  const act = (type: "support" | "save") => {
+    if (!interaction.loggedIn) {
+      try {
+        localStorage.setItem("ravaj_pending_interact", JSON.stringify({ entityType: "need", slug: need.slug, type }));
+      } catch {}
+      window.location.href = "/auth";
+      return;
+    }
+    interaction.toggle(type);
+  };
+  const onSupport = () => act("support");
+
   return (
     <article
       style={{ animationDelay: `${Math.min(index, 11) * 38}ms` }}
-      className="need-card-animate group relative overflow-hidden rounded-[1.45rem] border border-slate-200/75 bg-white p-2.5 shadow-[0_16px_50px_rgba(15,23,42,0.055)] transition-all duration-300 ease-out hover:-translate-y-2 hover:scale-[1.012] hover:border-violet-200 hover:shadow-[0_28px_80px_rgba(76,29,149,0.15)] focus-within:-translate-y-2 focus-within:border-violet-200 focus-within:shadow-[0_28px_80px_rgba(76,29,149,0.15)] sm:rounded-[1.7rem] sm:p-3"
+      className="need-card-animate group relative flex h-full flex-col overflow-hidden rounded-[1.45rem] border border-slate-200/75 bg-white p-2.5 shadow-[0_16px_50px_rgba(15,23,42,0.055)] transition-all duration-300 ease-out hover:-translate-y-2 hover:scale-[1.012] hover:border-violet-200 hover:shadow-[0_28px_80px_rgba(76,29,149,0.15)] focus-within:-translate-y-2 focus-within:border-violet-200 focus-within:shadow-[0_28px_80px_rgba(76,29,149,0.15)] sm:rounded-[1.7rem] sm:p-3"
     >
       <div className="pointer-events-none absolute inset-x-6 top-0 h-px bg-gradient-to-l from-transparent via-violet-300/70 to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
-      <NeedIllustration image={need.image} title={need.title} tone={need.imageTone} hot={need.hot} />
+      {/* لینکِ کششی: کلِ کارت کلیک‌پذیر می‌شود؛ دکمه‌ها/لینک‌های تعاملی با z بالاتر روی این لایه‌اند. */}
+      <Link href={`/needs/${need.slug}`} aria-hidden tabIndex={-1} className="absolute inset-0 z-[1]" />
+      <Link href={`/needs/${need.slug}`} aria-label={need.title} className="relative z-[2] block cursor-pointer">
+        <NeedIllustration image={need.image} title={need.title} tone={need.imageTone} hot={need.hot} />
+        <button
+          type="button"
+          onClick={(e) => { e.preventDefault(); e.stopPropagation(); act("save"); }}
+          disabled={interaction.pending !== ""}
+          aria-label={isSaved ? "حذف از ذخیره‌شده‌ها" : "ذخیره نیاز"}
+          aria-pressed={isSaved}
+          className={cn(
+            "absolute right-2.5 top-2.5 z-10 flex h-9 w-9 items-center justify-center rounded-xl border bg-white/92 backdrop-blur-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_10px_22px_rgba(109,40,217,0.14)] sm:right-3 sm:top-3 sm:h-10 sm:w-10",
+            isSaved ? "border-violet-300 text-violet-700" : "border-violet-100 text-slate-700 hover:text-violet-700",
+          )}
+        >
+          {interaction.pending === "save" ? <Loader2 className="h-4 w-4 animate-spin sm:h-5 sm:w-5" /> : <Bookmark className="h-4 w-4 sm:h-5 sm:w-5" fill={isSaved ? "currentColor" : "none"} />}
+        </button>
+      </Link>
 
       <div className="mt-3 flex items-center justify-between gap-2">
         <span className={cn("rounded-full border px-3 py-1 text-[11px] font-black", statusClass(need.status))}>
@@ -765,12 +843,17 @@ function NeedCard({
         </span>
       </div>
 
-      <h3 className="mt-3 line-clamp-1 text-base font-black text-[#18133D]">
-        {need.title}
+      <h3 className="relative z-[2] mt-3 line-clamp-1 text-base font-black text-[#18133D]">
+        <Link href={`/needs/${need.slug}`} className="cursor-pointer transition-colors hover:text-violet-700">
+          {need.title}
+        </Link>
       </h3>
       <p className="mt-2 min-h-[48px] text-sm font-semibold leading-6 text-slate-500">
         {need.description}
       </p>
+
+      {/* فاصله‌گیرِ منعطف: آمار و دکمه‌ها را به کفِ کارت می‌چسباند وقتی توضیحات کوتاه است */}
+      <div className="grow" aria-hidden />
 
       <div className="mt-4 grid grid-cols-2 gap-2">
         <Metric
@@ -780,10 +863,10 @@ function NeedCard({
           valueClassName="text-sm"
         />
         <Metric label="آماده ساخت" value={toPersianDigits(need.readyCount)} />
-        <Metric label="حمایت" value={toPersianDigits(need.supportCount)} />
+        <Metric label="حمایت" value={toPersianDigits(supportCount)} />
       </div>
 
-      <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2" dir="ltr">
+      <div className="relative z-[2] mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2" dir="ltr">
         <Link
           href={`/needs/${need.slug}`}
           dir="rtl"
@@ -795,15 +878,21 @@ function NeedCard({
         <button
           dir="rtl"
           type="button"
-          onClick={() => onSupport(need.id)}
+          onClick={onSupport}
+          disabled={interaction.pending !== ""}
+          aria-pressed={isSupported}
           className={cn(
-            "group/support flex h-11 min-w-0 items-center justify-center gap-2 rounded-2xl px-3 text-sm font-black leading-none transition-all duration-300 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98]",
+            "group/support flex h-11 min-w-0 items-center justify-center gap-2 rounded-2xl px-3 text-sm font-black leading-none transition-all duration-300 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98] disabled:opacity-70",
             isSupported
               ? "bg-violet-100 text-violet-800 ring-1 ring-violet-200 hover:bg-violet-50 hover:shadow-[0_12px_24px_rgba(109,40,217,0.12)]"
               : "support-button-active bg-violet-700 text-white shadow-[0_12px_26px_rgba(109,40,217,.22)] hover:bg-violet-800 hover:shadow-[0_18px_40px_rgba(109,40,217,.32)]",
           )}
         >
-          <Heart className="h-4 w-4 shrink-0 transition-transform duration-300 group-hover/support:scale-125" fill={isSupported ? "currentColor" : "none"} />
+          {interaction.pending === "support" ? (
+            <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
+          ) : (
+            <Heart className="h-4 w-4 shrink-0 transition-transform duration-300 group-hover/support:scale-125" fill={isSupported ? "currentColor" : "none"} />
+          )}
           <span className="truncate">{isSupported ? "حمایت شد" : "حمایت می‌کنم"}</span>
         </button>
       </div>
@@ -1032,15 +1121,35 @@ function WhyImportantSection() {
   );
 }
 
+function LoadingNeedsState() {
+  return (
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4" aria-label="در حال دریافت نیازهای واقعی">
+      {Array.from({ length: 8 }).map((_, index) => (
+        <div key={index} className="h-[340px] animate-pulse rounded-[1.7rem] border border-violet-100 bg-white p-4 shadow-[0_18px_50px_rgba(43,31,93,0.05)]">
+          <div className="h-36 rounded-[1.2rem] bg-violet-50" />
+          <div className="mt-5 h-4 w-3/4 rounded-full bg-slate-100" />
+          <div className="mt-3 h-3 w-full rounded-full bg-slate-100" />
+          <div className="mt-2 h-3 w-5/6 rounded-full bg-slate-100" />
+          <div className="mt-7 grid grid-cols-3 gap-2">
+            <div className="h-10 rounded-2xl bg-violet-50" />
+            <div className="h-10 rounded-2xl bg-slate-50" />
+            <div className="h-10 rounded-2xl bg-slate-50" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function EmptyState({ onReset }: { onReset: () => void }) {
   return (
     <div className="rounded-[1.7rem] border border-dashed border-violet-200 bg-violet-50/45 p-8 text-center">
       <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-white text-violet-700 shadow-sm">
         <Search className="h-7 w-7" />
       </div>
-      <h3 className="mt-4 text-lg font-black text-slate-800">نیازی پیدا نشد</h3>
+      <h3 className="mt-4 text-lg font-black text-slate-800">نیازی برای نمایش پیدا نشد</h3>
       <p className="mt-2 text-sm font-semibold text-slate-500">
-        فیلترها یا عبارت جستجو را تغییر بده تا نتیجه‌های بیشتری ببینی.
+        فقط نیازهای واقعیِ تأییدشده از دیتابیس نمایش داده می‌شوند؛ اگر چیزی نیست، داده نمونه نشان نمی‌دهیم.
       </p>
       <button
         type="button"

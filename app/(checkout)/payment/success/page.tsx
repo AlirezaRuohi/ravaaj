@@ -1,5 +1,9 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import PaymentSuccess from "@/components/payment/PaymentSuccess";
+import { getPaymentReceipt } from "@/lib/data/payments";
+
+export const dynamic = "force-dynamic";
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://example.com";
 const pageUrl = `${siteUrl}/payment/success`;
@@ -45,16 +49,6 @@ export const metadata: Metadata = {
   }
 };
 
-const demoPayment = {
-  orderCode: "RVJ-48291",
-  date: "۱۴۰۵/۰۳/۲۵",
-  amount: "۳,۷۸۰,۰۰۰ تومان",
-  paymentMethod: "کارت بانکی",
-  status: "موفق",
-  email: "example@gmail.com",
-  mobile: "۰۹۱۲۳۴۵۶۷۸۹"
-};
-
 const jsonLd = {
   "@context": "https://schema.org",
   "@graph": [
@@ -93,7 +87,17 @@ const jsonLd = {
   ]
 };
 
-export default function PaymentSuccessPage() {
+export default async function PaymentSuccessPage({ searchParams }: { searchParams: Promise<{ order?: string }> }) {
+  const { order } = await searchParams;
+  const receipt = order ? await getPaymentReceipt(order) : null;
+
+  // اگر پرداخت پیدا نشد یا ناموفق بود، کاربر را به مسیر درست هدایت کن
+  if (!receipt) redirect("/products");
+  if (receipt.status === "failed") redirect(`/payment/failed?order=${encodeURIComponent(receipt.orderCode)}`);
+
+  const backLabel = receipt.entityLabel ? `مشاهده ${receipt.entityLabel}` : null;
+  const depositNote = receipt.entityKind === "campaign" ? `آخرین واریزی شما به این همراهی: ${receipt.amount}` : null;
+
   return (
     <>
       <script
@@ -103,13 +107,24 @@ export default function PaymentSuccessPage() {
       />
 
       <PaymentSuccess
-        {...demoPayment}
+        orderCode={receipt.orderCode}
+        date={receipt.date}
+        amount={receipt.amount}
+        paymentMethod={receipt.method}
+        status={receipt.statusLabel}
+        payerName={receipt.payerName}
+        mobile={receipt.payerPhone}
+        itemTitle={receipt.title}
+        entityLabel={receipt.entityLabel}
+        entityName={receipt.entityName}
+        depositNote={depositNote}
+        backHref={receipt.backHref}
+        backLabel={backLabel}
+        dashboardHref="/me?view=payments"
         bannerImageSrc="/payment/payment-banner.webp"
         successCheckImageSrc="/payment/success-check.webp"
         securePaymentImageSrc="/payment/secure-payment.webp"
         productsHref="/products"
-        orderHref={`/orders/${demoPayment.orderCode}`}
-        invoiceHref={`/invoice/${demoPayment.orderCode}`}
         supportHref="/support"
       />
     </>

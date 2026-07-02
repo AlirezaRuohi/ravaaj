@@ -1,0 +1,468 @@
+// رواج — hybrid schema.
+// Core, user-facing entities are fully normalized tables. The long tail of
+// admin-operational entities is persisted generically in `AdminRecord` (JSONB),
+// so every admin edit survives a restart without hand-modelling ~40 tables.
+//
+// OTP codes and login sessions live in Redis (fast, TTL-based), not here.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── Enums ───────────────────────────────────────────────────────────────────
+
+enum UserRole {
+  maker
+  explorer
+  both
+}
+
+enum ReviewStatus {
+  draft
+  pending_review
+  needs_edit
+  approved
+  published
+  paused
+  rejected
+  removed
+}
+
+enum RiskLevel {
+  low
+  medium
+  high
+  critical
+}
+
+enum PaymentStatus {
+  created
+  pending_gateway
+  success
+  failed
+  refunded
+}
+
+enum PaymentMethod {
+  mock_gateway
+  gateway
+  manual_card_to_card
+  credit
+}
+
+// ─── Identity ────────────────────────────────────────────────────────────────
+
+model User {
+  id               String    @id @default(cuid())
+  phone            String    @unique
+  email            String?   @unique
+  name             String?
+  username         String?   @unique
+  role             UserRole?
+  status           String    @default("active")
+  riskLevel        RiskLevel @default(low)
+  profileCompleted Boolean   @default(false)
+  city             String?
+  bio              String?
+  avatar           String?
+  credit           Int       @default(0)
+  notificationSettings Json?
+  dashboardShortcuts Json?
+  referralCode     String?   @unique
+  referredById     String?
+  lastLoginAt      DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  referredBy   User?     @relation("UserReferrals", fields: [referredById], references: [id])
+  referrals    User[]    @relation("UserReferrals")
+  creator      Creator?
+  products     Product[]
+  needs        Need[]
+  campaigns    Campaign[]
+  payments     Payment[]
+  discussions  Discussion[]
+  replies      DiscussionReply[]
+  reactions    Reaction[]
+  interactions EntityInteraction[]
+  notifications Notification[]
+  supportTickets SupportTicket[]
+
+  @@map("users")
+}
+
+// تیکت‌های پشتیبانی کاربران
+model SupportTicket {
+  id        String   @id @default(cuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  subject   String
+  message   String
+  category  String?
+  status    String   @default("open") // open | answered | closed
+  reply     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  messages  SupportMessage[]
+
+  @@index([userId, createdAt])
+  @@map("support_tickets")
+}
+
+model SupportMessage {
+  id        String        @id @default(cuid())
+  ticketId  String
+  ticket    SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  sender    String        // "user" | "support"
+  body      String
+  createdAt DateTime      @default(now())
+
+  @@index([ticketId, createdAt])
+  @@map("support_messages")
+}
+
+// اعلان‌های داشبورد (مثلاً وقتی کسی به گفت‌وگوی کاربر پاسخ می‌دهد)
+model Notification {
+  id           String   @id @default(cuid())
+  userId       String // گیرنده
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type         String // "reply" | ...
+  actorName    String?
+  title        String
+  body         String?
+  entityType   String? // "product" | "need" | "campaign"
+  entitySlug   String?
+  discussionId String?
+  read         Boolean  @default(false)
+  createdAt    DateTime @default(now())
+
+  @@index([userId, read])
+  @@index([userId, createdAt])
+  @@map("notifications")
+}
+
+// Generic save / support / follow / vote across products, needs and campaigns.
+// (Emoji quick-reactions on products stay in the `Reaction` table.)
+model EntityInteraction {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  entityType String // "product" | "need" | "campaign"
+  slug       String
+  type       String // "save" | "support" | "follow" | "vote"
+  createdAt  DateTime @default(now())
+
+  @@unique([userId, entityType, slug, type])
+  @@index([entityType, slug, type])
+  @@map("entity_interactions")
+}
+
+model Creator {
+  id           String   @id @default(cuid())
+  userId       String   @unique
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  brandName    String
+  bio          String?
+  websiteUrl   String?
+  trustLevel   String   @default("normal")
+  status       String   @default("pending_review")
+  verification String   @default("unverified")
+  riskLevel    RiskLevel @default(low)
+  metadata     Json?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@map("creators")
+}
+
+// ─── Products + interactions ─────────────────────────────────────────────────
+
+model Product {
+  id          String       @id @default(cuid())
+  slug        String       @unique
+  title       String
+  tagline     String?
+  description String?
+  category    String?
+  kind        String?
+  stage       String?
+  status      ReviewStatus @default(pending_review)
+  riskLevel   RiskLevel    @default(low)
+
+  priceType  String?
+  priceLabel String?
+  priceAmount Int?
+  priceNote  String?
+
+  website  String?
+  demoUrl  String?
+  videoUrl String?
+
+  coverImage String?
+  gallery    Json?
+  tags       Json?
+  contact    Json?
+
+  viewCount     Int @default(0)
+  reactionCount Int @default(0)
+  saveCount     Int @default(0)
+  followCount   Int @default(0)
+
+  creatorId   String?
+  creator     User?   @relation(fields: [creatorId], references: [id], onDelete: SetNull)
+  creatorName String?
+
+  metadata    Json?
+  publishedAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  discussions Discussion[]
+  reactions   Reaction[]
+  payments    Payment[]
+
+  @@index([status])
+  @@map("products")
+}
+
+model Discussion {
+  id         String    @id @default(cuid())
+  productId  String?
+  product    Product?  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  campaignId String?
+  campaign   Campaign? @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  needId     String?
+  need       Need?     @relation(fields: [needId], references: [id], onDelete: Cascade)
+  userId     String?
+  user       User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  userName   String?
+  userRole   String?
+  question   String
+  tag        String?
+  createdAt  DateTime  @default(now())
+
+  replies DiscussionReply[]
+
+  @@index([productId])
+  @@index([campaignId])
+  @@index([needId])
+  @@map("discussions")
+}
+
+model DiscussionReply {
+  id           String     @id @default(cuid())
+  discussionId String
+  discussion   Discussion @relation(fields: [discussionId], references: [id], onDelete: Cascade)
+  userId       String?
+  user         User?      @relation(fields: [userId], references: [id], onDelete: SetNull)
+  userName     String?
+  userRole     String?
+  text         String
+  createdAt    DateTime   @default(now())
+
+  @@index([discussionId])
+  @@map("discussion_replies")
+}
+
+model Reaction {
+  id           String   @id @default(cuid())
+  productId    String
+  product      Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  userId       String?
+  user         User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  reactionType String
+  createdAt    DateTime @default(now())
+
+  @@index([productId])
+  @@map("reactions")
+}
+
+// ─── Needs (the unified "کاش یکی می‌ساخت" — ideas are merged into this) ────────
+
+model Need {
+  id           String       @id @default(cuid())
+  slug         String       @unique
+  title        String
+  description  String
+  category     String?
+  audience     String?
+  currentSolution String?
+  status       ReviewStatus @default(pending_review)
+  riskLevel    RiskLevel    @default(low)
+
+  // Merged "idea" fields (optional): a need can carry a proposed build.
+  stage          String?
+  problem        String?
+  solution       String?
+  demoUrl        String?
+  readinessScore Int?
+
+  authorUserId String?
+  author       User?   @relation(fields: [authorUserId], references: [id], onDelete: SetNull)
+
+  wantsCount       Int @default(0)
+  testersCount     Int @default(0)
+  willingToPayCount Int @default(0)
+  followerCount    Int @default(0)
+  commentCount     Int @default(0)
+  collectedAmount  Int @default(0)
+
+  metadata    Json?
+  publishedAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  discussions Discussion[]
+
+  @@index([status])
+  @@map("needs")
+}
+
+// ─── Campaigns (همراهی) ──────────────────────────────────────────────────────
+
+model Campaign {
+  id          String       @id @default(cuid())
+  slug        String       @unique
+  title       String
+  summary     String?
+  description String?
+  type        String?
+  status      ReviewStatus @default(pending_review)
+  riskLevel   RiskLevel    @default(low)
+
+  creatorId String?
+  creator   User?   @relation(fields: [creatorId], references: [id], onDelete: SetNull)
+  productId String?
+  needId    String?
+
+  targetAmount   Int?
+  currentAmount  Int     @default(0)
+  supporterCount Int     @default(0)
+  feePercent     Float   @default(0)
+  paymentEnabled Boolean @default(false)
+  refundPolicy   String?
+  deliveryDate   DateTime?
+
+  rewards    Json?
+  milestones Json?
+  metadata   Json?
+
+  publishedAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  payments    Payment[]
+  discussions Discussion[]
+  updates     CampaignUpdate[]
+
+  @@index([status])
+  @@map("campaigns")
+}
+
+// آپدیت‌های مسیر ساختِ یک کمپین (سازنده می‌نویسد، همراهان می‌بینند)
+model CampaignUpdate {
+  id         String   @id @default(cuid())
+  campaignId String
+  campaign   Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  title      String
+  body       String
+  createdAt  DateTime @default(now())
+
+  @@index([campaignId, createdAt])
+  @@map("campaign_updates")
+}
+
+// ─── Payments (mock gateway, but real records) ───────────────────────────────
+
+model Payment {
+  id          String        @id @default(cuid())
+  orderCode   String        @unique
+  title       String
+  description String?
+  amount      Int
+  currency    String        @default("IRR")
+  status      PaymentStatus @default(created)
+  method      PaymentMethod @default(mock_gateway)
+  mock        Boolean       @default(true)
+  gatewayRef  String?
+
+  userId     String?
+  user       User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  productId  String?
+  product    Product?  @relation(fields: [productId], references: [id], onDelete: SetNull)
+  campaignId String?
+  campaign   Campaign? @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+
+  metadata   Json?
+  verifiedAt DateTime?
+  failedAt   DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@index([status])
+  @@map("payments")
+}
+
+// ─── Admin (separate email + password login) ─────────────────────────────────
+
+model AdminUser {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  name         String
+  role         String   @default("super_admin")
+  permissions  String[] @default([])
+  status       String   @default("active")
+  lastSeenAt   DateTime?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  auditLogs AdminAuditLog[]
+
+  @@map("admin_users")
+}
+
+model AdminAuditLog {
+  id             String   @id @default(cuid())
+  actorAdminId   String?
+  actor          AdminUser? @relation(fields: [actorAdminId], references: [id], onDelete: SetNull)
+  actorEmail     String?
+  actionType     String
+  targetEntity   String
+  targetId       String
+  beforeValue    Json?
+  afterValue     Json?
+  reason         String?
+  ipAddress      String?
+  userAgent      String?
+  hash           String?
+  previousHash   String?
+  createdAt      DateTime @default(now())
+
+  @@index([targetEntity, targetId])
+  @@map("admin_audit_logs")
+}
+
+// Generic persisted store for the long tail of admin-operational entities
+// (review queues, settlements, refunds, evidence, tickets, …). The admin API
+// hydrates a template-DB-shaped object from these rows and writes edits back.
+model AdminRecord {
+  id        String   @id @default(cuid())
+  entity    String
+  recordId  String
+  data      Json
+  status    String?
+  riskLevel String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([entity, recordId])
+  @@index([entity])
+  @@map("admin_records")
+}

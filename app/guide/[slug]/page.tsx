@@ -21,7 +21,6 @@ import {
   Rocket,
   ShieldCheck,
   ShoppingBag,
-  Sparkles,
   Star,
   UserPlus,
   UsersRound,
@@ -377,7 +376,7 @@ const guides: Record<string, GuideData> = {
     badges: [
       { label: "داشبوردی", icon: BarChart3 },
       { label: "قابل پیگیری", icon: Eye },
-      { label: "کاربردی", icon: Sparkles },
+      { label: "کاربردی", icon: Lightbulb },
     ],
     checklist: [
       { title: "بررسی آمار", icon: BarChart3, tone: "green" },
@@ -645,15 +644,18 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const guide = getGuide(slug);
 
   if (!guide) {
+    // قالبِ سکشن «| رواج» را اضافه می‌کند؛ اینجا فقط بخشِ مخصوصِ صفحه را می‌دهیم.
     return {
-      title: "راهنما پیدا نشد | رواج",
+      title: "راهنما پیدا نشد",
       robots: { index: false, follow: false },
     };
   }
 
+  // برندِ تکراری را از تایتل حذف می‌کنیم تا قالبِ «%s | رواج» فقط یک‌بار «رواج» بگذارد.
+  const cleanTitle = guide.seo.title.replace(/\s*\|\s*رواج\s*$/u, "").replace(/\s+در رواج\s*$/u, "").trim();
   return {
     metadataBase: new URL("https://rawag.ir"),
-    title: guide.seo.title,
+    title: cleanTitle,
     description: guide.seo.description,
     keywords: guide.seo.keywords,
     alternates: {

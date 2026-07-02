@@ -8,6 +8,7 @@ import {
   CalendarDays,
   Check,
   Copy,
+  Download,
   Home,
   Mail,
   MessageCircle,
@@ -26,6 +27,10 @@ export type PaymentReceiptProps = {
   trackingCode: string;
   paymentReference: string;
   gateway: string;
+  title?: string;
+  payerName?: string;
+  statusLabel?: string;
+  backHref?: string;
   email?: string;
   mobile?: string;
   heroImageSrc?: string;
@@ -42,6 +47,10 @@ export default function PaymentReceipt({
   trackingCode,
   paymentReference,
   gateway,
+  title,
+  payerName,
+  statusLabel,
+  backHref,
   email,
   mobile,
   heroImageSrc = "/payment/receipt/payment-receipt-hero.webp",
@@ -50,6 +59,9 @@ export default function PaymentReceipt({
   supportHref = "/support"
 }: PaymentReceiptProps) {
   const [copied, setCopied] = useState(false);
+  const downloadReceipt = () => {
+    if (typeof window !== "undefined") window.print();
+  };
 
   const deliveryText = useMemo(() => {
     if (email && mobile) {
@@ -82,7 +94,62 @@ export default function PaymentReceipt({
       dir="rtl"
       className="min-h-screen overflow-x-hidden bg-[#fbf9ff] px-0 py-0 text-slate-950 md:px-5 md:py-4 lg:px-8 lg:py-6"
     >
-      <section className="mx-auto w-full max-w-none lg:max-w-6xl">
+      <style>{`
+        .receipt-print { display: none; }
+        @media print {
+          @page { margin: 14mm; }
+          body { background: #fff !important; }
+          .receipt-screen { display: none !important; }
+          .receipt-print {
+            display: block !important;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+          }
+        }
+      `}</style>
+
+      {/* نسخهٔ تمیز و مخصوص چاپ/دانلود رسید */}
+      <div className="receipt-print" dir="rtl">
+        <div className="mx-auto max-w-md px-2 py-4 text-slate-900">
+          <div className="flex items-end justify-between border-b-2 border-violet-700 pb-3">
+            <div className="flex items-center gap-2.5">
+              {/* لوگوی رواج در خروجی PDF */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/icons/ravaj.svg" alt="رواج" width={44} height={44} className="h-11 w-11 shrink-0 object-contain" />
+              <div>
+                <p className="text-xl font-black leading-none text-violet-700">رواج</p>
+                <p className="mt-1 text-[11px] font-bold text-slate-500">رسید پرداخت</p>
+              </div>
+            </div>
+            <p className="text-[11px] font-bold text-slate-500">{dateTime}</p>
+          </div>
+
+          <table className="mt-5 w-full border-collapse text-[13px]">
+            <tbody>
+              <ReceiptPrintRow label="کد سفارش" value={orderCode} ltr />
+              {payerName ? <ReceiptPrintRow label="پرداخت‌کننده" value={payerName} /> : null}
+              {mobile ? <ReceiptPrintRow label="شماره موبایل" value={mobile} ltr /> : null}
+              {title ? <ReceiptPrintRow label="بابت" value={title} /> : null}
+              <ReceiptPrintRow label="روش پرداخت" value={paymentMethod} />
+              <ReceiptPrintRow label="شماره پیگیری" value={trackingCode} ltr />
+              <ReceiptPrintRow label="شماره مرجع" value={paymentReference} ltr />
+              <ReceiptPrintRow label="درگاه پرداخت" value={gateway} />
+              {statusLabel ? <ReceiptPrintRow label="وضعیت" value={statusLabel} /> : null}
+            </tbody>
+          </table>
+
+          <div className="mt-5 flex items-center justify-between border-t-2 border-violet-700 pt-3">
+            <span className="text-sm font-black text-slate-700">مبلغ پرداختی</span>
+            <span className="text-xl font-black text-violet-700">{amount}</span>
+          </div>
+
+          <p className="mt-8 text-center text-[10px] font-bold leading-5 text-slate-400">
+            این رسید توسط پلتفرم رواج صادر شده است. کد پیگیری بالا را برای هرگونه پشتیبانی نگه دارید.
+          </p>
+        </div>
+      </div>
+
+      <section className="receipt-screen mx-auto w-full max-w-none lg:max-w-6xl">
         <article className="relative overflow-hidden border-0 bg-transparent p-0 shadow-none lg:rounded-[2rem] lg:border lg:border-violet-100 lg:bg-white/95 lg:p-9 lg:shadow-[0_24px_80px_rgba(124,58,237,0.10)]">
           <section
             aria-labelledby="payment-receipt-heading"
@@ -167,7 +234,10 @@ export default function PaymentReceipt({
               </div>
 
               <div className="divide-y divide-violet-100">
+                {payerName ? <ReceiptRow label="پرداخت‌کننده" value={payerName} /> : null}
+                {title ? <ReceiptRow label="بابت" value={title} /> : null}
                 <ReceiptRow label="مبلغ پرداختی" value={amount} valueClassName="text-violet-700" />
+                {statusLabel ? <ReceiptRow label="وضعیت" value={statusLabel} valueClassName="text-emerald-600" /> : null}
                 <ReceiptRow label="روش پرداخت" value={paymentMethod} />
                 <ReceiptRow label="شماره پیگیری" value={trackingCode} valueDir="ltr" />
                 <ReceiptRow label="شماره مرجع پرداخت" value={paymentReference} valueDir="ltr" />
@@ -226,30 +296,41 @@ export default function PaymentReceipt({
               </div>
             </section>
 
-            <nav aria-label="اقدامات رسید پرداخت" className="mt-7 grid gap-3 md:grid-cols-3 xl:gap-4">
-              <Link
-                href={homeHref}
+            <nav aria-label="اقدامات رسید پرداخت" className="receipt-actions mt-7 grid gap-3 md:grid-cols-3 xl:gap-4">
+              <button
+                type="button"
+                onClick={downloadReceipt}
                 className="group flex cursor-pointer items-center justify-center gap-2 rounded-2xl bg-violet-700 px-4 py-4 text-sm font-black whitespace-nowrap text-white shadow-lg shadow-violet-200 transition-all duration-300 hover:-translate-y-1 hover:bg-violet-800 hover:shadow-xl hover:shadow-violet-300 focus:outline-none focus:ring-4 focus:ring-violet-200 active:scale-[0.98] sm:text-base md:px-3 md:text-[13px] lg:text-sm xl:gap-3 xl:px-6 xl:py-5 xl:text-base"
               >
-                <Home className="size-5 shrink-0 xl:size-6" aria-hidden="true" />
-                بازگشت به صفحه اصلی
-              </Link>
+                <Download className="size-5 shrink-0 xl:size-6" aria-hidden="true" />
+                دانلود رسید
+              </button>
 
               <Link
                 href={ordersHref}
                 className="group flex cursor-pointer items-center justify-center gap-2 rounded-2xl border border-violet-300 bg-white px-4 py-4 text-sm font-black whitespace-nowrap text-violet-600 transition-all duration-300 hover:-translate-y-1 hover:bg-violet-50 hover:shadow-lg hover:shadow-violet-100 focus:outline-none focus:ring-4 focus:ring-violet-100 active:scale-[0.98] sm:text-base md:px-3 md:text-[13px] lg:text-sm xl:gap-3 xl:px-6 xl:py-5 xl:text-base"
               >
                 <ShoppingBag className="size-5 shrink-0 xl:size-6" aria-hidden="true" />
-                خریدهای من
+                تراکنش‌های من
               </Link>
 
-              <Link
-                href={supportHref}
-                className="group flex cursor-pointer items-center justify-center gap-2 rounded-2xl border border-violet-300 bg-white px-4 py-4 text-sm font-black whitespace-nowrap text-violet-600 transition-all duration-300 hover:-translate-y-1 hover:bg-violet-50 hover:shadow-lg hover:shadow-violet-100 focus:outline-none focus:ring-4 focus:ring-violet-100 active:scale-[0.98] sm:text-base md:px-3 md:text-[13px] lg:text-sm xl:gap-3 xl:px-6 xl:py-5 xl:text-base"
-              >
-                <MessageCircle className="size-5 shrink-0 xl:size-6" aria-hidden="true" />
-                چت با پشتیبانی
-              </Link>
+              {backHref ? (
+                <Link
+                  href={backHref}
+                  className="group flex cursor-pointer items-center justify-center gap-2 rounded-2xl border border-violet-300 bg-white px-4 py-4 text-sm font-black whitespace-nowrap text-violet-600 transition-all duration-300 hover:-translate-y-1 hover:bg-violet-50 hover:shadow-lg hover:shadow-violet-100 focus:outline-none focus:ring-4 focus:ring-violet-100 active:scale-[0.98] sm:text-base md:px-3 md:text-[13px] lg:text-sm xl:gap-3 xl:px-6 xl:py-5 xl:text-base"
+                >
+                  <ReceiptText className="size-5 shrink-0 xl:size-6" aria-hidden="true" />
+                  مشاهده مورد حمایت‌شده
+                </Link>
+              ) : (
+                <Link
+                  href={homeHref}
+                  className="group flex cursor-pointer items-center justify-center gap-2 rounded-2xl border border-violet-300 bg-white px-4 py-4 text-sm font-black whitespace-nowrap text-violet-600 transition-all duration-300 hover:-translate-y-1 hover:bg-violet-50 hover:shadow-lg hover:shadow-violet-100 focus:outline-none focus:ring-4 focus:ring-violet-100 active:scale-[0.98] sm:text-base md:px-3 md:text-[13px] lg:text-sm xl:gap-3 xl:px-6 xl:py-5 xl:text-base"
+                >
+                  <Home className="size-5 shrink-0 xl:size-6" aria-hidden="true" />
+                  صفحه اصلی
+                </Link>
+              )}
             </nav>
           </section>
         </article>
@@ -282,6 +363,15 @@ function TopInfo({ label, value, icon, valueDir = "rtl", action }: TopInfoProps)
 
       {action}
     </div>
+  );
+}
+
+function ReceiptPrintRow({ label, value, ltr = false }: { label: string; value: string; ltr?: boolean }) {
+  return (
+    <tr className="border-b border-dashed border-slate-200">
+      <td className="py-2 text-slate-500">{label}</td>
+      <td className="py-2 text-left font-black text-slate-900" dir={ltr ? "ltr" : "rtl"}>{value}</td>
+    </tr>
   );
 }
 

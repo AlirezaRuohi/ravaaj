@@ -17,7 +17,7 @@ import {
   Phone,
   RotateCcw,
   ShieldCheck,
-  Sparkles,
+  Star,
   UsersRound,
   X,
 } from "lucide-react";
@@ -38,6 +38,7 @@ type RequestOtpResponse = {
   ok: boolean;
   requestId?: string;
   expiresIn?: number;
+  devCode?: string;
   message?: string;
 };
 
@@ -100,6 +101,7 @@ export default function AuthModal({
   const [step, setStep] = useState<AuthStep>("phone");
   const [phone, setPhone] = useState("");
   const [otp, setOtp] = useState<string[]>(Array(OTP_LENGTH).fill(""));
+  const [devCode, setDevCode] = useState<string>("");
   const [requestId, setRequestId] = useState<string>();
   const [secondsLeft, setSecondsLeft] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -142,6 +144,7 @@ export default function AuthModal({
     setStep("phone");
     setPhone("");
     setOtp(Array(OTP_LENGTH).fill(""));
+    setDevCode("");
     setRequestId(undefined);
     setSecondsLeft(0);
     setLoading(false);
@@ -212,6 +215,7 @@ export default function AuthModal({
       setRequestId(data.requestId);
       setSecondsLeft(data.expiresIn ?? DEFAULT_EXPIRES_IN);
       setOtp(Array(OTP_LENGTH).fill(""));
+      setDevCode(data.devCode ?? "");
       setStep("otp");
     } catch (err) {
       setError(err instanceof Error ? err.message : "ارسال کد با خطا روبه‌رو شد.");
@@ -495,6 +499,27 @@ export default function AuthModal({
                 </div>
               ) : (
                 <div>
+                  {devCode ? (
+                    <div className="mb-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-center">
+                      <p className="text-[11px] font-bold text-amber-700">
+                        چون هنوز پیامک نداریم، کد تایید اینجا نمایش داده می‌شود:
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setOtp(devCode.split("").slice(0, OTP_LENGTH));
+                          setError("");
+                        }}
+                        dir="ltr"
+                        className="mt-1 inline-block cursor-pointer rounded-xl bg-white px-4 py-1 text-[22px] font-black tracking-[0.4em] text-amber-700 shadow-sm transition hover:bg-amber-100"
+                        aria-label="وارد کردن خودکار کد تایید"
+                        title="برای وارد کردن خودکار کلیک کن"
+                      >
+                        {devCode}
+                      </button>
+                    </div>
+                  ) : null}
+
                   <div className="flex flex-row-reverse justify-center gap-2 sm:gap-3">
                     {otp.map((digit, index) => (
                       <input
@@ -595,7 +620,7 @@ function AuthSide({
       >
         <div className="inline-flex items-center gap-2 lg:gap-3">
           <span className="grid h-10 w-10 place-items-center rounded-[18px] bg-white/15 text-white backdrop-blur lg:h-14 lg:w-14 lg:rounded-[22px]">
-            <Sparkles className="h-5 w-5 lg:h-7 lg:w-7" />
+            <Star className="h-5 w-5 lg:h-7 lg:w-7" />
           </span>
 
           <span>

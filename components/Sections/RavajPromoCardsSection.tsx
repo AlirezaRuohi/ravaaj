@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import type { ElementType } from "react";
-import { ArrowUpLeft, Lightbulb, PackagePlus, PlusCircle, Sparkles } from "lucide-react";
+import { ArrowUpLeft, Lightbulb, PackagePlus, PlusCircle } from "lucide-react";
 
 type Accent = "green" | "purple" | "amber";
 
@@ -67,12 +67,12 @@ const cards: PromoCard[] = [
     title: "همراهان اولیه",
     description:
       "اگر محصولی به دلت نشست، همراهش شو و هنگام رونمایی، هدیه همراهی‌ات را بگیر.",
-    cta: "محصول‌ها را ببین",
-    href: "/products",
+    cta: "دیدن همراهی‌ها",
+    href: "/hamrahi",
     imageSrc: "/images/ravaj-promo-cards/early-gifts.svg",
     imageAlt: "تصویر سه‌بعدی جعبه‌های هدیه برای همراهان اولیه",
     accent: "amber",
-    icon: Sparkles,
+    icon: Lightbulb,
     seoTitle: "همراهی اولیه با محصولات تازه",
     seoDescription:
       "محصول‌های تازه رواج را ببین، همراه اولیه آن‌ها شو و هنگام رونمایی از هدیه، تخفیف یا دسترسی زودتر استفاده کن.",
@@ -296,7 +296,7 @@ function PromoCardItem({
           title={card.cta}
           itemProp="url"
           className={cn(
-            "relative mt-auto inline-flex h-10 w-fit translate-y-2 items-center justify-center gap-1.5 rounded-2xl border px-3.5 text-[12px] font-black no-underline shadow-[0_10px_28px_rgba(43,31,93,0.06)] backdrop-blur transition-all duration-300 hover:-translate-x-1 active:translate-y-1 xl:h-11 xl:px-4 xl:text-[13px]",
+            "relative mt-auto inline-flex h-10 w-fit translate-y-2 items-center justify-center gap-1.5 rounded-2xl border px-3.5 text-[12px] font-black no-underline shadow-[0_10px_28px_rgba(43,31,93,0.06)] backdrop-blur transition-all duration-300 hover:-translate-x-1 group-hover:pl-9 active:translate-y-1 xl:h-11 xl:px-4 xl:text-[13px] xl:group-hover:pl-10",
             styles.button,
           )}
         >

@@ -1,0 +1,36 @@
+import type { User } from "@prisma/client";
+
+export function maskPhone(phone: string) {
+  return phone && phone.length >= 8 ? `${phone.slice(0, 4)}***${phone.slice(-4)}` : phone;
+}
+
+// Fields that count toward "profile completion".
+const COMPLETION_FIELDS: Array<keyof User> = ["name", "username", "email", "city", "bio", "avatar", "role"];
+
+export function profileCompletion(user: User): number {
+  const filled = COMPLETION_FIELDS.filter((f) => {
+    const v = user[f];
+    return typeof v === "string" ? v.trim().length > 0 : v != null;
+  }).length;
+  return Math.round((filled / COMPLETION_FIELDS.length) * 100);
+}
+
+export function publicUser(user: User) {
+  return {
+    id: user.id,
+    name: user.name,
+    username: user.username,
+    email: user.email,
+    role: user.role,
+    phone: user.phone,
+    maskedPhone: maskPhone(user.phone),
+    city: user.city,
+    bio: user.bio,
+    avatar: user.avatar,
+    credit: user.credit,
+    profileCompleted: user.profileCompleted,
+    profileCompletion: profileCompletion(user),
+    createdAt: user.createdAt.toISOString(),
+    lastLoginAt: user.lastLoginAt ? user.lastLoginAt.toISOString() : null,
+  };
+}

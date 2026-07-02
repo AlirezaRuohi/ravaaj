@@ -21,25 +21,74 @@ import {
   MessageSquareText,
   ReceiptText,
   ShieldAlert,
-  Sparkles,
+  Gift,
   TimerReset,
   UserCog,
   WalletCards,
 } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import type { EntityKind } from "../_data/ravaj-template-db";
-import { entityDisplayName, formatMoney, getRisk, getStatus, mapStatusToFa, type AnyRecord } from "../_lib/admin-config";
+import { entityDisplayName, formatMoney, getRisk, getStatus, mapStatusToFa, operationsFor, type AdminOperation, type AnyRecord } from "../_lib/admin-config";
 import { Badge, Button, Card, EmptyState, MetricCard, RiskBadge, StatusBadge, cn } from "./AdminPrimitives";
+import { AdminInlineComments } from "./AdminInlineComments";
 
 type Props = {
   slug: string;
   entity: EntityKind;
   record: AnyRecord;
   related: Record<string, AnyRecord[]>;
-  onAction: () => void;
+  onAction: (op?: AdminOperation) => void;
 };
 
+// نوارِ عملیاتِ اختصاصیِ هر بخش — هر موجودیت عملیاتِ مخصوص خودش را دارد
+function OperationsBar({ entity, record, onAction }: { entity: EntityKind; record: AnyRecord; onAction: (op?: AdminOperation) => void }) {
+  const ops = operationsFor(entity);
+  const toneCls = (tone?: AdminOperation["tone"]) =>
+    tone === "approve" ? "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+      : tone === "reject" ? "border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100"
+      : tone === "warn" ? "border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100"
+      : "border-violet-200 bg-violet-50 text-violet-700 hover:bg-violet-100";
+  return (
+    <Card className="p-4">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="text-sm font-black text-slate-900">عملیاتِ این بخش</p>
+          <p className="mt-0.5 text-xs font-bold text-slate-400">هر عملیات با دلیل و در Audit ثبت می‌شود · وضعیت فعلی: <span className="font-black text-violet-700">{mapStatusToFa(getStatus(record))}</span></p>
+        </div>
+        <span className="rounded-full bg-slate-50 px-3 py-1 text-[11px] font-black text-slate-500 ring-1 ring-slate-200">{record.id}</span>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {ops.map((op) => (
+          <button
+            key={op.key}
+            type="button"
+            onClick={() => onAction(op)}
+            className={cn("cursor-pointer rounded-2xl border px-4 py-2.5 text-sm font-black transition", toneCls(op.tone))}
+          >
+            {op.label}
+          </button>
+        ))}
+      </div>
+    </Card>
+  );
+}
+
 type TabSpec = { id: string; label: string; icon?: ReactNode; content: ReactNode };
+type CommentScope = { entityType: "product" | "campaign" | "need" | "idea" | "user" | "creator"; entityId: string; entityTitle?: string };
+const COMMENT_SCOPE_BY_SLUG: Partial<Record<string, CommentScope["entityType"]>> = {
+  products: "product",
+  campaigns: "campaign",
+  needs: "need",
+  ideas: "idea",
+  users: "user",
+  creators: "creator",
+};
+function commentScopeFor(slug: string, record: AnyRecord): CommentScope | null {
+  const entityType = COMMENT_SCOPE_BY_SLUG[slug];
+  const entityId = String(record.id ?? "");
+  if (!entityType || !entityId) return null;
+  return { entityType, entityId, entityTitle: String(record.title ?? record.name ?? entityId) };
+}
 
 export function OperationalDetailPanels(props: Props) {
   let panel: ReactNode;
@@ -54,6 +103,7 @@ export function OperationalDetailPanels(props: Props) {
 
   return (
     <div className="space-y-4">
+      <OperationsBar entity={props.entity} record={props.record} onAction={props.onAction} />
       {panel}
       <HydratedDetailData detail={(props.related.__detail ?? [])[0]} related={props.related} onAction={props.onAction} />
     </div>
@@ -72,7 +122,7 @@ function ProductAdminDetail({ record, related, onAction }: Props) {
     { id: "content", label: "محتوا و خرید", icon: <FileText className="h-4 w-4" />, content: <ProductContent record={record} /> },
     { id: "media", label: "رسانه", icon: <FileCheck2 className="h-4 w-4" />, content: <MediaGrid rows={media} /> },
     { id: "checks", label: "بررسی ادمین", icon: <ClipboardCheck className="h-4 w-4" />, content: <ProductChecklist record={record} /> },
-    { id: "signals", label: "کامنت/سیگنال", icon: <MessageSquareText className="h-4 w-4" />, content: <SignalsAndComments comments={comments} signals={signals} /> },
+    { id: "signals", label: "کامنت/سیگنال", icon: <MessageSquareText className="h-4 w-4" />, content: <SignalsAndComments comments={comments} signals={signals} commentScope={commentScopeFor("products", record) ?? undefined} /> },
     { id: "history", label: "Version / Diff", icon: <History className="h-4 w-4" />, content: <VersionAndDiff versions={versions} edits={edits} /> },
   ];
 
@@ -108,7 +158,7 @@ function CampaignAdminDetail({ record, related, onAction }: Props) {
   const complaints = related.complaints ?? [];
   const tabs: TabSpec[] = [
     { id: "summary", label: "خلاصه کمپین", icon: <FolderKanban className="h-4 w-4" />, content: <CampaignSummary record={record} payments={payments} refunds={refunds} settlements={settlements} onAction={onAction} /> },
-    { id: "rewards", label: "پاداش‌ها", icon: <Sparkles className="h-4 w-4" />, content: <RewardGrid rewards={rewards} /> },
+    { id: "rewards", label: "پاداش‌ها", icon: <Gift className="h-4 w-4" />, content: <RewardGrid rewards={rewards} /> },
     { id: "milestone", label: "Milestone", icon: <TimerReset className="h-4 w-4" />, content: <MilestoneGrid milestones={milestones} settlements={settlements} /> },
     { id: "supporters", label: "همراهان", icon: <UserCog className="h-4 w-4" />, content: <SupporterTable supporters={supporters} /> },
     { id: "finance", label: "پرداخت/Refund/تسویه", icon: <WalletCards className="h-4 w-4" />, content: <FinanceRelated payments={payments} refunds={refunds} settlements={settlements} /> },
@@ -258,9 +308,11 @@ function GrowthOpsDetail({ slug, record, related, onAction }: Props) {
   );
 }
 
-function GenericOperationalDetail({ record, related, onAction }: Props) {
+function GenericOperationalDetail({ slug, record, related, onAction }: Props) {
+  const commentScope = commentScopeFor(slug, record);
   const tabs: TabSpec[] = [
     { id: "fields", label: "اطلاعات", content: <KeyValuePanel record={record} /> },
+    ...(commentScope ? [{ id: "comments", label: "کامنت‌ها", content: <AdminInlineComments {...commentScope} /> }] : []),
     { id: "related", label: "اتصالات", content: <RelatedGroups related={related} /> },
     { id: "audit", label: "Audit", content: <EntityMiniList title="Audit" rows={related.auditLogs ?? []} /> },
   ];
@@ -359,7 +411,7 @@ function HydratedDetailData({ detail, related, onAction }: { detail?: AnyRecord;
               <Badge tone="blue">API related</Badge>
             </div>
             <h3 className="text-lg font-black text-slate-950">{detail.title ?? "داده عملیاتی Detail"}</h3>
-            <p className="mt-2 max-w-5xl text-sm font-bold leading-7 text-slate-500">{detail.subtitle ?? "اطلاعات این بخش از Template DB و endpoint related می‌آید تا صفحه جزئیات صرفاً ویترین خالی نباشد."}</p>
+            <p className="mt-2 max-w-5xl text-sm font-bold leading-7 text-slate-500">{detail.subtitle ?? "اطلاعات این بخش از داده‌های عملیاتی و ارتباطات مرتبط ساخته می‌شود."}</p>
           </div>
           <Button type="button" onClick={onAction}><ShieldAlert className="h-4 w-4" /> تصمیم روی همین Detail</Button>
         </div>
@@ -715,7 +767,7 @@ function ProfileSummary({ record, sensitiveFields }: { record: AnyRecord; sensit
 }
 
 function UserActivity({ record, comments, signals }: { record: AnyRecord; comments: AnyRecord[]; signals: AnyRecord[] }) {
-  return <div className="space-y-4"><StatsPanel stats={record.stats ?? {}} /><SignalsAndComments comments={comments} signals={signals} /></div>;
+  return <div className="space-y-4"><StatsPanel stats={record.stats ?? {}} /><SignalsAndComments comments={comments} signals={signals} commentScope={commentScopeFor("users", record) ?? undefined} /></div>;
 }
 
 function RestrictionPanel({ record, onAction }: { record: AnyRecord; onAction: () => void }) {
@@ -738,7 +790,7 @@ function CommunicationBuilder({ record }: { record: AnyRecord }) {
 }
 
 function ReportBuilder({ record }: { record: AnyRecord }) {
-  return <div className="space-y-4"><InfoBox title="Report Builder" text="انتخاب موجودیت، ستون‌ها، فیلترها، گروه‌بندی، خروجی CSV/Excel/PDF و زمان‌بندی ارسال مدیران در نسخه Mock نمایش داده می‌شود." /><KeyValuePanel record={record} /></div>;
+  return <div className="space-y-4"><InfoBox title="Report Builder" text="انتخاب موجودیت، ستون‌ها، فیلترها، گروه‌بندی، خروجی CSV/Excel/PDF و زمان‌بندی ارسال مدیران در پنل ادمین نمایش داده می‌شود." /><KeyValuePanel record={record} /></div>;
 }
 
 function SchedulePreview({ record }: { record: AnyRecord }) {
@@ -750,8 +802,16 @@ function MediaGrid({ rows }: { rows: AnyRecord[] }) {
   return <div className="grid gap-3 lg:grid-cols-2">{rows.map((m) => <Card key={m.id} className="overflow-hidden shadow-none"><div className="h-28 bg-gradient-to-br from-violet-100 via-slate-50 to-amber-100" /><div className="p-4"><div className="flex items-center justify-between gap-3"><p className="text-sm font-black text-slate-900">{entityDisplayName(m)}</p><StatusBadge status={m.reviewStatus} /></div><p className="mt-2 text-xs font-bold leading-6 text-slate-500">{m.assetType} · {m.usageContext} · ownership={m.ownershipStatus}</p><div className="mt-3 flex flex-wrap gap-2"><Badge tone="blue">{m.publicVisibility}</Badge>{m.rejectionReason ? <Badge tone="rose">{m.rejectionReason}</Badge> : null}</div></div></Card>)}</div>;
 }
 
-function SignalsAndComments({ comments, signals, reports = [] }: { comments: AnyRecord[]; signals: AnyRecord[]; reports?: AnyRecord[] }) {
-  return <div className="grid gap-4 lg:grid-cols-2"><EntityMiniList title="کامنت‌ها / پیام‌ها" rows={comments} empty="کامنت یا پیام مرتبط ثبت نشده است." /><EntityMiniList title="سیگنال‌ها / گزارش‌ها" rows={[...signals, ...reports]} empty="سیگنال یا گزارش مستقیم ثبت نشده است." /></div>;
+function SignalsAndComments({ comments, signals, reports = [], commentScope }: { comments: AnyRecord[]; signals: AnyRecord[]; reports?: AnyRecord[]; commentScope?: CommentScope }) {
+  return (
+    <div className="space-y-4">
+      {commentScope ? <AdminInlineComments {...commentScope} /> : null}
+      <div className="grid gap-4 lg:grid-cols-2">
+        <EntityMiniList title="کامنت‌ها / پیام‌ها" rows={comments} empty="کامنت یا پیام مرتبط ثبت نشده است." />
+        <EntityMiniList title="سیگنال‌ها / گزارش‌ها" rows={[...signals, ...reports]} empty="سیگنال یا گزارش مستقیم ثبت نشده است." />
+      </div>
+    </div>
+  );
 }
 
 function VersionAndDiff({ versions, edits }: { versions: AnyRecord[]; edits: AnyRecord[] }) {
@@ -788,7 +848,7 @@ function EvidenceGrid({ rows }: { rows: AnyRecord[] }) {
 function StatsPanel({ stats, className = "" }: { stats: Record<string, unknown>; className?: string }) {
   const entries = Object.entries(stats ?? {});
   if (!entries.length) return <EmptyState title="آمار ثبت نشده" description="گزارش اثر، قیف و Attribution در این بخش نمایش داده می‌شود." />;
-  return <Card className={cn("p-4 shadow-none", className)}><SectionTitle title="آمار و گزارش اثر" description="Metricها فعلاً از Template DB خوانده می‌شوند." /><div className="mt-3 grid gap-2 md:grid-cols-3 xl:grid-cols-4">{entries.map(([key, value]) => <div key={key} className="rounded-2xl bg-slate-50 p-3"><p className="text-[11px] font-black text-slate-400">{key}</p><p className="mt-1 text-lg font-black text-slate-900">{String(value)}</p></div>)}</div></Card>;
+  return <Card className={cn("p-4 shadow-none", className)}><SectionTitle title="آمار و گزارش اثر" description="Metricها از داده‌های ثبت‌شده همین بخش خوانده می‌شوند." /><div className="mt-3 grid gap-2 md:grid-cols-3 xl:grid-cols-4">{entries.map(([key, value]) => <div key={key} className="rounded-2xl bg-slate-50 p-3"><p className="text-[11px] font-black text-slate-400">{key}</p><p className="mt-1 text-lg font-black text-slate-900">{String(value)}</p></div>)}</div></Card>;
 }
 
 function KeyValuePanel({ record }: { record: AnyRecord }) {

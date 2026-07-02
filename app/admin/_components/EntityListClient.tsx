@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { AdminTable, Badge, Button, Card, DecisionDrawer, EmptyState, FilterBar, MetricCard, PageHeader, PermissionNotice, RiskBadge, StatusBadge } from "./AdminPrimitives";
+import { AdminTable, AdminToast, Badge, Button, Card, DecisionDrawer, EmptyState, FilterBar, MetricCard, PageHeader, PermissionNotice, RiskBadge, StatusBadge } from "./AdminPrimitives";
 import { getRisk, getStatus, mapStatusToFa, routeBySlug, type AnyRecord } from "../_lib/admin-config";
 import type { EntityKind } from "../_data/ravaj-template-db";
 
@@ -16,6 +16,7 @@ export function EntityListClient({ slug }: { slug: string }) {
   const [status, setStatus] = useState("all");
   const [risk, setRisk] = useState("all");
   const [selected, setSelected] = useState<AnyRecord | null>(null);
+  const [message, setMessage] = useState<{ type: "ok" | "error" | "warning"; text: string } | null>(null);
 
   async function load() {
     setLoading(true); setError("");
@@ -51,9 +52,16 @@ export function EntityListClient({ slug }: { slug: string }) {
   const blockedCount = filtered.filter((row) => ["blocked", "paused", "suspicious", "failed", "rejected", "escalated"].some((s) => getStatus(row).includes(s))).length;
 
   async function submitDecision(payload: AnyRecord) {
-    const res = await fetch("/api/admin/actions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
-    if (!res.ok) alert("ثبت تصمیم ناموفق بود");
-    await load();
+    try {
+      setMessage(null);
+      const res = await fetch("/api/admin/actions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json?.error || json?.message || "ثبت تصمیم ناموفق بود");
+      setMessage({ type: "ok", text: json?.message || "تصمیم با موفقیت ثبت شد و در Audit ذخیره می‌شود." });
+      await load();
+    } catch (err) {
+      setMessage({ type: "error", text: err instanceof Error ? err.message : "ثبت تصمیم ناموفق بود" });
+    }
   }
 
   return (
@@ -65,8 +73,9 @@ export function EntityListClient({ slug }: { slug: string }) {
         action={<div className="flex flex-wrap gap-2"><Button variant="secondary" onClick={load}>به‌روزرسانی</Button><Button onClick={() => rows[0] && setSelected(rows[0])}>{config.primaryAction ?? "تصمیم جدید"}</Button></div>}
       />
       <PermissionNotice critical={config.critical} />
+      <AdminToast message={message} onClose={() => setMessage(null)} />
       <div className="mb-4 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-        <MetricCard title="کل آیتم‌ها" value={rows.length} description="از Template DB/API mock" />
+        <MetricCard title="کل آیتم‌ها" value={rows.length} description="از سرویس ادمین" />
         <MetricCard title="صف فعال" value={queueCount} description="نیازمند بررسی یا اقدام" tone="amber" />
         <MetricCard title="ریسک بالا" value={criticalCount} description="High/Critical برای Trust یا مالی" tone={criticalCount ? "rose" : "emerald"} />
         <MetricCard title="مسدود/متوقف" value={blockedCount} description="نیازمند Escalation یا تصمیم" tone={blockedCount ? "rose" : "slate"} />
@@ -75,7 +84,7 @@ export function EntityListClient({ slug }: { slug: string }) {
       <ListWorkbench slug={slug} rows={filtered} queueCount={queueCount} doneCount={doneCount} blockedCount={blockedCount} onPick={setSelected} />
       <FilterBar query={query} onQuery={setQuery} status={status} onStatus={setStatus} risk={risk} onRisk={setRisk} />
 
-      {loading ? <div className="rounded-2xl bg-white p-10 text-center text-sm font-black text-slate-400">در حال دریافت داده از API mock...</div> : null}
+      {loading ? <div className="rounded-2xl bg-white p-10 text-center text-sm font-black text-slate-400">در حال دریافت داده‌ها…</div> : null}
       {error ? <div className="rounded-2xl bg-rose-50 p-4 text-sm font-black text-rose-700">{error}</div> : null}
       {!loading && !error ? filtered.length ? <AdminTable entity={entity} slug={slug} rows={filtered} onAction={setSelected} /> : <EmptyState title="آیتمی برای نمایش وجود ندارد" description="فیلترها را تغییر بده یا داده Seed را reset کن." action={<Button variant="secondary" onClick={() => { setQuery(""); setStatus("all"); setRisk("all"); }}>پاک‌کردن فیلتر</Button>} /> : null}
       <DecisionDrawer open={!!selected} onClose={() => setSelected(null)} entity={entity} record={selected} onSubmit={submitDecision} />
@@ -103,7 +112,7 @@ function ListWorkbench({ slug, rows, queueCount, doneCount, blockedCount, onPick
           </div>
           <div className="flex flex-wrap gap-2">
             <Badge tone="violet">{slug}</Badge>
-            <Badge tone="emerald">API mock</Badge>
+            <Badge tone="emerald">API فعال</Badge>
             <Badge tone="amber">Audit-ready</Badge>
           </div>
         </div>

@@ -1,0 +1,41 @@
+# Dedicated, isolated containers for THIS app (distinct names/ports/volumes) so
+# they don't collide with any other `ravaj-*` containers on the machine.
+name: ravaj-app
+
+services:
+  postgres:
+    image: postgres:16
+    container_name: ravaj-app-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-ravaj}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ravajpass}
+      POSTGRES_DB: ${POSTGRES_DB:-ravaj}
+    ports:
+      - "${POSTGRES_PORT:-55433}:5432"
+    volumes:
+      - ravaj_app_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-ravaj} -d ${POSTGRES_DB:-ravaj}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: ravaj-app-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:-ravajredispass}"]
+    ports:
+      - "${REDIS_PORT:-6380}:6379"
+    volumes:
+      - ravaj_app_redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD:-ravajredispass}", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  ravaj_app_pgdata:
+  ravaj_app_redisdata:

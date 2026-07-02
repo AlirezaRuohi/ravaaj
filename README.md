@@ -1,36 +1,96 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# رواج (Ravaj)
 
-## Getting Started
+پلتفرم کشف، بازخورد و همراهی محصول‌های ایرانی — Next.js 16 + PostgreSQL + Redis.
 
-First, run the development server:
+این نسخه از حالت «دموی in-memory» به یک اپ **عملیاتی و ماندگار** تبدیل شده است: همه‌ی کنش‌های
+کاربر و ادمین در PostgreSQL ذخیره می‌شوند. فقط **درگاه پرداخت** و **ارسال پیامک OTP** به‌صورت
+mock هستند (چون هنوز درگاه و پنل SMS نداریم):
+
+- **OTP:** کدِ تایید به‌جای پیامک، روی همان صفحه نمایش داده می‌شود تا کاربر واردش کند.
+- **پرداخت:** یک درگاه آزمایشی با دو دکمه «تایید پرداخت» و «پرداخت ناموفق» — هر دو یک رکورد
+  پرداخت واقعی در دیتابیس ثبت می‌کنند.
+
+---
+
+## پیش‌نیازها
+- [Node.js](https://nodejs.org) ۲۰ به بالا
+- [Docker Desktop](https://www.docker.com/) (برای PostgreSQL و Redis)
+
+## راه‌اندازی (Windows / macOS / Linux)
 
 ```bash
+# ۱) متغیرهای محیطی
+cp .env.example .env        # روی ویندوز PowerShell: Copy-Item .env.example .env
+
+# ۲) نصب وابستگی‌ها
+npm install
+
+# ۳) بالا آوردن دیتابیس‌ها روی Docker (PostgreSQL + Redis)
+npm run db:up
+
+# ۴) ساخت جدول‌ها و ریختن داده‌ی نمونه
+npm run db:migrate
+npm run db:seed
+
+# ۵) اجرای برنامه
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+سپس [http://localhost:3000](http://localhost:3000) را باز کنید (اگر پورت ۳۰۰۰ اشغال باشد،
+Next خودش پورت بعدی را انتخاب می‌کند).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+> پورت‌ها: PostgreSQL روی `localhost:55432` و Redis روی `localhost:6379` بالا می‌آیند (پورت
+> ۵۴۳۲ روی این سیستم اشغال بود، به همین دلیل ۵۵۴۳۲ انتخاب شد). این‌ها در `docker-compose.yml`
+> و `.env` قابل تغییر هستند.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## ورود
 
-## Learn More
+- **کاربر:** صفحه‌ی `/auth` → شماره موبایل (`09xxxxxxxxx`) → کد OTP **روی صفحه نمایش داده
+  می‌شود** → ورود → تکمیل پروفایل. همان جریان از دکمه‌ی «ورود» در هدر هم در دسترس است.
+- **ادمین:** صفحه‌ی `/admin/login` با ایمیل و رمز عبور. مقدار پیش‌فرض seed:
+  - ایمیل: `admin@ravaj.local`
+  - رمز: `Admin@12345`
+  - (در `.env` با `ADMIN_SEED_EMAIL` / `ADMIN_SEED_PASSWORD` قابل تغییر است.)
+  - چند ادمین نمونه‌ی دیگر هم با همین رمز seed می‌شوند (مثلاً `finance@ravaj.local`).
 
-To learn more about Next.js, take a look at the following resources:
+`/admin` و `/me` با گارد محافظت می‌شوند؛ بدون ورود به صفحه‌ی ورود مربوطه ریدایرکت می‌شوید.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## تست سریعِ «همه‌چیز ذخیره می‌شود»
+1. وارد شو (OTP روی صفحه) و پروفایل را کامل کن → کاربر در جدول `users` می‌ماند.
+2. از `/me?view=product-submit` یک محصول ثبت کن → در `/admin/products` دیده می‌شود.
+3. در `/admin` با اکانت ادمین وارد شو و وضعیت همان محصول را تغییر بده → در `/admin/audit`
+   لاگ می‌خورد و بعد از ری‌استارت سرور هم باقی می‌ماند.
+4. سبد خرید → `/payment` → «پرداخت و انتقال به درگاه» → یکی از دو دکمه → رکورد در
+   `/admin/payments`.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+---
 
-## Deploy on Vercel
+## معماری
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+- **PostgreSQL (Prisma):** موجودیت‌های اصلیِ سایت عمومی (کاربر، سازنده، محصول، نیاز، کمپین،
+  پرداخت، کامنت/گفت‌وگو، واکنش) جدول‌های نرمال هستند. اسکیمای کامل در `prisma/schema.prisma`.
+- **`admin_records` (JSONB):** موجودیت‌های عملیاتی پنل ادمین (تسویه، Refund، صف‌ها، Evidence و …)
+  به‌صورت عمومی ذخیره می‌شوند تا همه‌ی ادیت‌های ادمین ماندگار باشند. لایه‌ی دسترسی: `lib/admin/store.ts`.
+- **Redis (ioredis):** کدهای OTP و session های کاربر/ادمین. کلاینت: `lib/redis.ts`.
+- **Auth:** OTP کاربر در `lib/auth/otp.ts`، session در `lib/auth/session.ts`، ورود ادمین در
+  `lib/auth/admin-auth.ts`. گاردها در `proxy.ts` (در Next 16 جایگزین `middleware.ts`) + بررسی
+  نهایی در `app/admin/layout.tsx`.
+- **ایده = نیاز:** ایده و نیاز یک موجودیت‌اند («کاش یکی می‌ساخت»)؛ هر دو فرم در جدول `needs`
+  ذخیره می‌شوند و `/admin/ideas` به `/admin/needs` ریدایرکت می‌شود.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## اسکریپت‌ها
+| دستور | کار |
+| --- | --- |
+| `npm run dev` | اجرای توسعه |
+| `npm run build` / `npm start` | بیلد و اجرای پروداکشن |
+| `npm run typecheck` | بررسی تایپ‌ها (`tsc --noEmit`) |
+| `npm run db:up` / `db:down` | روشن/خاموش کردن کانتینرهای دیتابیس |
+| `npm run db:migrate` | اجرای migration ها |
+| `npm run db:seed` | ریختن داده‌ی نمونه |
+| `npm run db:studio` | Prisma Studio (مرور دیتابیس) |
+| `npm run db:reset` | پاک‌سازی و ساخت دوباره‌ی دیتابیس |
+
+## مسیر تا پروداکشن واقعی (باقی‌مانده)
+- اتصال **درگاه پرداخت واقعی** (مثلاً زرین‌پال) به‌جای `/payment/gateway` mock.
+- اتصال **پنل پیامک** (مثلاً sms.ir) در `app/api/auth/request-otp` به‌جای نمایش `devCode`.
+- پیش از انتشار، `SESSION_SECRET` و رمز ادمین را در `.env` عوض کنید و `NODE_ENV=production`.

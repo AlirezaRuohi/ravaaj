@@ -1,0 +1,141 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { Bell, CheckCircle2, Loader2 } from "lucide-react";
+import { useCurrentUser } from "@/lib/hooks/useCurrentUser";
+import { validatePhone } from "@/lib/auth/phone";
+
+export default function LaunchReminderButton({
+  launchTitle,
+  launchKey,
+  className,
+}: {
+  launchTitle: string;
+  launchKey?: string; // کلیدِ ثابتِ لانچ (ترجیحاً slugِ محصول)؛ نبود → از عنوان استفاده می‌شود.
+  className?: string;
+}) {
+  const { user } = useCurrentUser();
+  const [mode, setMode] = useState<"idle" | "phone" | "done">("idle");
+  const [phone, setPhone] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  const key = launchKey ?? launchTitle;
+  const storageKey = `ravaj_launch_reminder:${key}`;
+
+  // بازگرداندن وضعیتِ «یادآوری فعال شد» پس از رفرش:
+  // مهمانان → localStorage (هر دستگاه)؛ کاربرِ لاگین → سرور معتبرِ نهایی است
+  // (تا حذفِ یادآوری از داشبورد هم اینجا منعکس شود)، با localStorage به‌عنوان حالتِ خوش‌بینانه.
+  useEffect(() => {
+    let stored = false;
+    try { stored = Boolean(localStorage.getItem(storageKey)); } catch {}
+
+    if (!user) {
+      if (stored) setMode("done");
+      return;
+    }
+
+    if (stored) setMode("done"); // خوش‌بینانه؛ کاهش پرشِ دکمه
+    let active = true;
+    fetch("/api/launch-reminders", { credentials: "include" })
+      .then((r) => r.json())
+      .then((d: { keys?: string[] }) => {
+        if (!active) return;
+        const has = Array.isArray(d.keys) && d.keys.includes(key);
+        setMode((m) => (m === "phone" ? m : has ? "done" : "idle"));
+        try {
+          if (has) localStorage.setItem(storageKey, "1");
+          else localStorage.removeItem(storageKey);
+        } catch {}
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [user, key, storageKey]);
+
+  async function register(withPhone?: string) {
+    setLoading(true);
+    setError("");
+    try {
+      const res = await fetch("/api/launch-reminders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ launchKey: key, phone: withPhone }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.message || "خطا در ثبت یادآوری.");
+        return;
+      }
+      setMode("done");
+      try { localStorage.setItem(storageKey, "1"); } catch {} // ماندگاری پس از رفرش
+    } catch {
+      setError("ثبت یادآوری ناموفق بود.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function handleClick() {
+    if (mode === "done") return;
+    if (user) {
+      void register(); // logged in → register directly + toast
+    } else {
+      setMode("phone"); // anonymous → ask for phone only
+    }
+  }
+
+  function submitPhone() {
+    const result = validatePhone(phone);
+    if (!result.ok) {
+      setError(result.message);
+      return;
+    }
+    void register(result.phone);
+  }
+
+  if (mode === "phone") {
+    return (
+      <div dir="rtl" className="mt-4 w-full rounded-2xl border border-violet-200 bg-violet-50/60 p-2.5">
+        <p className="mb-2 text-[11px] font-black text-violet-700">شماره موبایلت را بده تا موقع لانچ خبرت کنیم:</p>
+        <div className="flex gap-2">
+          <input
+            dir="ltr"
+            inputMode="numeric"
+            value={phone}
+            onChange={(e) => { setPhone(e.target.value); if (error) setError(""); }}
+            onKeyDown={(e) => { if (e.key === "Enter") submitPhone(); }}
+            placeholder="09123456789"
+            className="h-10 min-w-0 flex-1 rounded-xl border border-violet-200 bg-white px-3 text-left text-sm font-bold text-slate-800 outline-none focus:border-violet-400"
+          />
+          <button
+            type="button"
+            onClick={submitPhone}
+            disabled={loading}
+            className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-violet-700 px-4 text-xs font-black text-white transition hover:bg-violet-800 disabled:opacity-60"
+          >
+            {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Bell className="h-4 w-4" />}
+            ثبت
+          </button>
+        </div>
+        {error ? <p className="mt-1.5 text-[11px] font-bold text-rose-600">{error}</p> : null}
+      </div>
+    );
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={handleClick}
+      disabled={loading || mode === "done"}
+      aria-label={`فعال کردن یادآوری لانچ ${launchTitle}`}
+      className={
+        className ??
+        "mt-6 inline-flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-gradient-to-l from-violet-700 to-violet-500 px-4 text-[12px] font-black text-white transition hover:-translate-y-0.5"
+      }
+    >
+      {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : mode === "done" ? <CheckCircle2 className="h-4 w-4" /> : <Bell className="h-4 w-4" />}
+      <span>{mode === "done" ? "یادآوری فعال شد" : "یادآوری لانچ"}</span>
+    </button>
+  );
+}

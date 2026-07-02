@@ -1,6 +1,9 @@
+"use client";
+
 import Image from "next/image";
 import Link from "next/link";
-import React from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import { emojiFor } from "@/lib/emoji-icon";
 import {
   AppWindow,
   ArrowUpRight,
@@ -47,13 +50,24 @@ const SECTION_TITLE_ID = "recommended-products-title";
 const SECTION_DESCRIPTION_ID = "recommended-products-description";
 
 const tabs = [
-  { label: "همه", icon: Grid2X2, active: true },
+  { label: "همه", icon: Grid2X2 },
   { label: "اپلیکیشن", icon: MonitorSmartphone },
   { label: "محصول فیزیکی", icon: Package },
   { label: "وبسایت", icon: AppWindow },
   { label: "ابزار", icon: PenTool },
   { label: "مقاله", icon: FileText },
 ];
+
+// نگاشت هر محصول به دسته‌ی فیلتر (برای فانکشنال‌کردن تب‌ها)
+const PRODUCT_TAB: Record<string, string> = {
+  darsyar: "اپلیکیشن",
+  fittop: "اپلیکیشن",
+  taskino: "اپلیکیشن",
+  factorino: "ابزار",
+  codesnap: "ابزار",
+  landino: "وبسایت",
+  smartbox: "محصول فیزیکی",
+};
 
 const products: Record<string, Product> = {
   lesson: {
@@ -253,8 +267,6 @@ function ProductIcon({
   className?: string;
   size?: number;
 }) {
-  const Icon = product.icon;
-
   if (product.iconSrc) {
     return (
       <Image
@@ -267,7 +279,12 @@ function ProductIcon({
     );
   }
 
-  return <Icon className={className} aria-hidden="true" />;
+  // بدون آیکون اختصاصی → ایموجی تولیدشده‌ی پایدار
+  return (
+    <span className={cn("flex items-center justify-center", className)} style={{ fontSize: size * 0.55 }} aria-hidden="true">
+      {emojiFor(product.slug)}
+    </span>
+  );
 }
 
 
@@ -474,7 +491,7 @@ function ProductCard({ product, variant = "regular" }: { product: Product; varia
         <meta itemProp="category" content={product.category} />
         <meta itemProp="url" content={product.productHref} />
         {product.imageSrc ? <meta itemProp="image" content={product.imageSrc} /> : null}
-        <div className="relative h-[152px] overflow-visible rounded-[22px] transition-transform duration-500 group-hover:scale-[1.01] sm:h-[168px] sm:rounded-[28px] xl:h-[184px]">
+        <Link href={product.productHref} aria-label={`مشاهده محصول ${product.title}`} className="relative block h-[152px] overflow-visible rounded-[22px] transition-transform duration-500 group-hover:scale-[1.01] sm:h-[168px] sm:rounded-[28px] xl:h-[184px]">
           <ProductVisual type={product.visual} imageSrc={product.imageSrc} imageAlt={product.imageAlt} title={product.title} />
 
           <div className="absolute left-3 top-3 flex items-center gap-1.5 rounded-full bg-violet-600 px-3 py-1.5 text-[11px] font-black text-white shadow-lg shadow-violet-500/25 sm:left-5 sm:top-5 sm:gap-2 sm:px-4 sm:py-2 sm:text-xs">
@@ -490,12 +507,12 @@ function ProductCard({ product, variant = "regular" }: { product: Product; varia
           <div className="absolute -bottom-7 right-5 flex h-14 w-14 items-center justify-center overflow-hidden rounded-[20px] border-[5px] border-white bg-violet-700 text-white shadow-xl shadow-violet-700/35 sm:-bottom-8 sm:right-6 sm:h-16 sm:w-16 sm:rounded-[22px] sm:border-[6px]">
             <ProductIcon product={product} size={72} className="h-[118%] w-[118%] scale-[1.06]" />
           </div>
-        </div>
+        </Link>
 
         <div className="flex flex-1 flex-col pt-7 text-right sm:pt-8">
           <div>
-            <h3 id={`${product.slug}-title`} itemProp="name" title={product.title} className="text-xl font-black text-slate-950 sm:text-2xl">{product.title}</h3>
-            <p id={`${product.slug}-description`} itemProp="description" title={product.subtitle} className="mt-2 text-xs font-semibold leading-6 text-slate-500 sm:mt-3 sm:text-sm sm:leading-7">{product.subtitle}</p>
+            <h3 id={`${product.slug}-title`} itemProp="name" data-tooltip={product.title} className="text-xl font-black text-slate-950 sm:text-2xl"><Link href={product.productHref} className="transition-colors hover:text-violet-700">{product.title}</Link></h3>
+            <p id={`${product.slug}-description`} itemProp="description" data-tooltip={product.subtitle} className="mt-2 text-xs font-semibold leading-6 text-slate-500 sm:mt-3 sm:text-sm sm:leading-7">{product.subtitle}</p>
             <div className="mt-3 inline-flex items-center gap-2 rounded-full bg-orange-50 px-3 py-1.5 text-[11px] font-black text-orange-500 sm:text-xs">
               <Star className="h-4 w-4 fill-current" />
               به خاطر رشد سریع و بازخورد بالا
@@ -549,7 +566,7 @@ function ProductCard({ product, variant = "regular" }: { product: Product; varia
       <meta itemProp="category" content={product.category} />
       <meta itemProp="url" content={product.productHref} />
       {product.imageSrc ? <meta itemProp="image" content={product.imageSrc} /> : null}
-      <div className={cn("relative overflow-hidden rounded-[22px] transition-transform duration-500 group-hover:scale-[1.02]", isCompact ? "h-36 sm:h-40 lg:h-36 xl:h-44" : "h-32 sm:h-36 xl:h-40")}>
+      <Link href={product.productHref} aria-label={`مشاهده محصول ${product.title}`} className={cn("relative block overflow-hidden rounded-[22px] transition-transform duration-500 group-hover:scale-[1.02]", isCompact ? "h-36 sm:h-40 lg:h-36 xl:h-44" : "h-32 sm:h-36 xl:h-40")}>
         <ProductVisual type={product.visual} imageSrc={product.imageSrc} imageAlt={product.imageAlt} title={product.title} />
         {product.badge && (
           <span
@@ -564,7 +581,7 @@ function ProductCard({ product, variant = "regular" }: { product: Product; varia
             {product.badge}
           </span>
         )}
-      </div>
+      </Link>
 
       <div className="flex flex-1 flex-col px-1 pb-1 pt-3 text-center sm:px-2 sm:pt-4">
         <div>
@@ -582,13 +599,13 @@ function ProductCard({ product, variant = "regular" }: { product: Product; varia
             >
               <ProductIcon product={product} size={46} className="h-[118%] w-[118%] scale-[1.06]" />
             </span>
-            <h3 id={`${product.slug}-title`} itemProp="name" title={product.title} className={cn("font-black text-slate-950", isCompact ? "text-base sm:text-[18px]" : "text-base sm:text-lg")}>{product.title}</h3>
+            <h3 id={`${product.slug}-title`} itemProp="name" data-tooltip={product.title} className={cn("font-black text-slate-950", isCompact ? "text-base sm:text-[18px]" : "text-base sm:text-lg")}><Link href={product.productHref} className="transition-colors hover:text-violet-700">{product.title}</Link></h3>
           </div>
 
           <p
             id={`${product.slug}-description`}
             itemProp="description"
-            title={product.subtitle}
+            data-tooltip={product.subtitle}
             className={cn(
               "mx-auto font-semibold leading-7 text-slate-500",
               isCompact ? "mt-2 min-h-[50px] max-w-[260px] text-[11px] sm:mt-3 sm:min-h-[56px] sm:text-[12px] lg:min-h-[50px] xl:min-h-[56px]" : "mt-2 min-h-[46px] max-w-[230px] text-[11px] sm:mt-3 sm:min-h-[52px] sm:text-xs"
@@ -711,16 +728,16 @@ function LeadersCard() {
   );
 }
 
-function HeaderBlock() {
+function HeaderBlock({ activeTab, onSelect }: { activeTab: string; onSelect: (label: string) => void }) {
   return (
     <>
       <header className="text-center">
         <h2 id={SECTION_TITLE_ID} className="inline-flex max-w-full items-center justify-center gap-2 text-center text-[22px] font-black leading-tight text-slate-950 sm:text-2xl md:text-3xl">
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-amber-50 text-amber-400 shadow-sm ring-1 ring-amber-100 sm:h-10 sm:w-10"><Star className="h-5 w-5 fill-current sm:h-6 sm:w-6" /></span>
-          محصولات پیشنهادی امروز
+          تازه‌های رواج
         </h2>
         <p id={SECTION_DESCRIPTION_ID} className="mx-auto mt-3 max-w-xl text-xs font-semibold leading-6 text-slate-500 sm:text-sm">
-          محصولاتی که امروز بیشترین شانس دیده شدن و رشد را دارند
+          تازه‌ترین محصول‌های منتشرشده در رواج که بیشترین شانس دیده‌شدن و رشد را دارند
         </p>
       </header>
 
@@ -728,12 +745,16 @@ function HeaderBlock() {
         <nav aria-label="دسته‌بندی محصولات پیشنهادی" className="mx-auto flex max-w-full flex-nowrap items-center justify-start gap-2 overflow-x-auto overflow-y-hidden scroll-smooth rounded-[26px] px-5 pb-4 pt-3 snap-x snap-mandatory scroll-px-5 [scrollbar-color:#7c3aed_#ede9fe] [scrollbar-width:thin] sm:flex-wrap sm:justify-center sm:gap-3 sm:overflow-visible sm:rounded-none sm:px-0 sm:py-0 [&::-webkit-scrollbar]:h-2 [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-track]:bg-violet-100/90 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-violet-600 [&::-webkit-scrollbar-thumb:hover]:bg-violet-700">
           {tabs.map((tab) => {
             const Icon = tab.icon;
+            const isActive = tab.label === activeTab;
             return (
               <button
                 key={tab.label}
+                type="button"
+                onClick={() => onSelect(tab.label)}
+                aria-pressed={isActive}
                 className={cn(
                   "group/tab flex h-10 shrink-0 snap-start cursor-pointer items-center gap-2 rounded-2xl px-4 text-xs font-black shadow-sm ring-1 transition-all duration-300 hover:shadow-lg active:scale-[0.97] sm:h-11 sm:px-5 sm:hover:-translate-y-0.5",
-                  tab.active
+                  isActive
                     ? "bg-gradient-to-l from-violet-700 to-violet-500 text-white shadow-violet-500/25 ring-violet-500"
                     : "bg-white text-slate-500 ring-slate-100 hover:text-violet-700"
                 )}
@@ -749,7 +770,54 @@ function HeaderBlock() {
   );
 }
 
+// محصولِ واقعی از /api/products را روی اسلاتِ نمایشی می‌نشانیم (استایلِ کارت حفظ می‌شود،
+// فقط محتوا واقعی می‌شود) تا محصول‌های ثبت‌شده روی صفحهٔ اصلی دیده شوند.
+type ApiProduct = { slug: string; name: string; tagline: string; description: string; category: string; cover: string };
+const SLOT_ORDER = ["taskino", "fitness", "lesson", "codesnap", "smartbox", "landino", "factorino"] as const;
+
+function mergeRealProduct(slot: Product, real: ApiProduct): Product {
+  return {
+    ...slot,
+    slug: real.slug,
+    title: real.name,
+    subtitle: real.tagline || real.description || slot.subtitle,
+    category: real.category || slot.category,
+    imageSrc: real.cover || slot.imageSrc,
+    imageAlt: real.name,
+    productHref: `/products/${encodeURIComponent(real.slug)}`,
+  };
+}
+
 export default function RecommendedProductsSection() {
+  const [activeTab, setActiveTab] = useState("همه");
+  const [realProducts, setRealProducts] = useState<ApiProduct[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/products")
+      .then((r) => r.json())
+      .then((d) => { if (active && Array.isArray(d.products)) setRealProducts(d.products as ApiProduct[]); })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
+
+  // صفحه اصلی فقط زمانی این سکشن را نشان می‌دهد که برای همه اسلات‌های طراحی، محصول واقعی داشته باشیم؛
+  // بنابراین هیچ کارت نمایشی/نمونه‌ای در production دیده نمی‌شود.
+  const display = useMemo(() => {
+    const out: Record<string, Product> = { ...products };
+    SLOT_ORDER.forEach((key, i) => {
+      if (realProducts[i]) out[key] = mergeRealProduct(products[key], realProducts[i]);
+    });
+    return out;
+  }, [realProducts]);
+
+  const filtered = useMemo(
+    () => (activeTab === "همه" ? [] : Object.values(display).filter((p) => PRODUCT_TAB[p.slug] === activeTab || p.category === activeTab)),
+    [activeTab, display],
+  );
+
+  if (realProducts.length < SLOT_ORDER.length) return null;
+
   return (
     <section id="recommended-products" dir="rtl" aria-labelledby={SECTION_TITLE_ID} aria-describedby={SECTION_DESCRIPTION_ID} className="bg-[#f8f7fc] px-3 py-6 text-slate-900 sm:px-5 sm:py-8 lg:px-6 2xl:px-8">
       <div className="mx-auto w-full max-w-[1720px]">
@@ -759,40 +827,52 @@ export default function RecommendedProductsSection() {
           </div>
 
           <div>
-            <HeaderBlock />
+            <HeaderBlock activeTab={activeTab} onSelect={setActiveTab} />
 
             <div className="mt-6 lg:hidden">
               <LeadersCard />
             </div>
 
-            <div className="mt-6 space-y-4 sm:mt-8 sm:space-y-5">
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:auto-rows-fr xl:grid-cols-[repeat(14,minmax(0,1fr))] 2xl:gap-5">
-                <div className="md:col-span-2 xl:col-span-6">
-                  <ProductCard product={products.taskino} variant="featured" />
+            {activeTab === "همه" ? (
+              <div className="mt-6 space-y-4 sm:mt-8 sm:space-y-5">
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:auto-rows-fr xl:grid-cols-[repeat(14,minmax(0,1fr))] 2xl:gap-5">
+                  <div className="md:col-span-2 xl:col-span-6">
+                    <ProductCard product={display.taskino} variant="featured" />
+                  </div>
+
+                  <div className="xl:col-span-4">
+                    <ProductCard product={display.fitness} variant="compact" />
+                  </div>
+
+                  <div className="xl:col-span-4">
+                    <ProductCard product={display.lesson} variant="compact" />
+                  </div>
                 </div>
 
-                <div className="xl:col-span-4">
-                  <ProductCard product={products.fitness} variant="compact" />
-                </div>
-
-                <div className="xl:col-span-4">
-                  <ProductCard product={products.lesson} variant="compact" />
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:auto-rows-fr xl:grid-cols-4 2xl:gap-5">
+                  <ProductCard product={display.codesnap} variant="regular" />
+                  <ProductCard product={display.smartbox} variant="regular" />
+                  <ProductCard product={display.landino} variant="regular" />
+                  <ProductCard product={display.factorino} variant="regular" />
                 </div>
               </div>
-
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:auto-rows-fr xl:grid-cols-4 2xl:gap-5">
-                <ProductCard product={products.codesnap} variant="regular" />
-                <ProductCard product={products.smartbox} variant="regular" />
-                <ProductCard product={products.landino} variant="regular" />
-                <ProductCard product={products.factorino} variant="regular" />
+            ) : filtered.length > 0 ? (
+              <div className="mt-6 grid grid-cols-1 gap-4 sm:mt-8 sm:grid-cols-2 lg:auto-rows-fr xl:grid-cols-3 2xl:gap-5">
+                {filtered.map((p) => (
+                  <ProductCard key={p.slug} product={p} variant="regular" />
+                ))}
               </div>
-            </div>
+            ) : (
+              <div className="mt-8 rounded-[24px] border border-dashed border-violet-200 bg-white px-6 py-12 text-center">
+                <p className="text-sm font-black text-slate-500">فعلاً محصولی در دستهٔ «{activeTab}» منتشر نشده است.</p>
+                <button type="button" onClick={() => setActiveTab("همه")} className="mt-4 inline-flex h-10 items-center justify-center rounded-2xl bg-violet-700 px-5 text-xs font-black text-white transition hover:bg-violet-800">
+                  دیدن همه
+                </button>
+              </div>
+            )}
           </div>
         </div>
       </div>
-
-
-
     </section>
   );
 }

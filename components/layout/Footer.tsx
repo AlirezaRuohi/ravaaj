@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import {
   ArrowLeft,
   BookOpenText,
@@ -143,7 +144,7 @@ function FooterCta() {
       <div className="relative z-10 grid gap-5 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
         <div className="text-center lg:text-right">
           <div className="mb-3 inline-flex items-center gap-2 rounded-2xl bg-white/12 px-3 py-2 text-[12px] font-black backdrop-blur">
-            <Sparkles className="h-4 w-4 text-amber-200" />
+            <Rocket className="h-4 w-4 text-amber-200" />
             <span>جای محصول‌های تازه همین‌جاست</span>
           </div>
 
@@ -159,7 +160,7 @@ function FooterCta() {
 
         <div className="flex flex-col gap-3 sm:flex-row lg:justify-end">
           <a
-            href="/me?view=product-submit-product"
+            href="/me?view=product-submit"
             className="group inline-flex h-12 items-center justify-center gap-2 rounded-2xl bg-white px-5 text-[13px] font-black text-violet-700 no-underline shadow-[0_18px_45px_rgba(255,255,255,0.18)] transition-all duration-300 hover:-translate-y-0.5 hover:bg-violet-50"
           >
             <Rocket className="h-5 w-5 transition-transform duration-300 group-hover:-translate-y-0.5" />
@@ -167,10 +168,10 @@ function FooterCta() {
           </a>
 
           <a
-            href="/hamrahi"
+            href="/products"
             className="group inline-flex h-12 items-center justify-center gap-2 rounded-2xl border border-white/25 bg-white/10 px-5 text-[13px] font-black text-white no-underline backdrop-blur transition-all duration-300 hover:-translate-y-0.5 hover:bg-white/15"
           >
-            <span>دیدن لانچ‌ها</span>
+            <span>دیدن همه محصولات</span>
             <ArrowLeft className="h-4 w-4 transition-transform duration-300 group-hover:-translate-x-1" />
           </a>
         </div>
@@ -338,28 +339,68 @@ function BrandBlock() {
         </p>
       </div>
 
-      <form className="mt-5 w-full rounded-[24px] border border-violet-100 bg-violet-50/60 p-3 md:mt-0 xl:mt-5">
-        <label className="mb-2 block text-[13px] font-black text-slate-900">
-          خبرنامه رواج
-        </label>
-
-        <div className="grid grid-cols-[minmax(0,1fr)_44px] gap-2">
-          <input
-            type="email"
-            placeholder="ایمیل خودت را وارد کن"
-            className="h-11 min-w-0 rounded-2xl border border-transparent bg-white px-4 text-[12px] font-bold text-slate-700 outline-none transition-all duration-300 placeholder:text-slate-400 focus:border-violet-300 focus:ring-4 focus:ring-violet-100"
-          />
-
-          <button
-            type="submit"
-            className="grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-2xl bg-violet-600 text-white shadow-[0_12px_28px_rgba(109,40,217,0.22)] transition-all duration-300 hover:-translate-y-0.5 hover:bg-violet-700"
-            aria-label="عضویت در خبرنامه"
-          >
-            <Send className="h-5 w-5" />
-          </button>
-        </div>
-      </form>
+      <NewsletterForm />
     </div>
+  );
+}
+
+function NewsletterForm() {
+  const [email, setEmail] = useState("");
+  const [state, setState] = useState<"idle" | "sending" | "done" | "error">("idle");
+
+  async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (state === "sending") return;
+    setState("sending");
+    try {
+      const res = await fetch("/api/newsletter", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email }),
+      });
+      if (!res.ok) { setState("error"); return; }
+      setEmail("");
+      setState("done");
+    } catch {
+      setState("error");
+    }
+  }
+
+  return (
+    <form onSubmit={onSubmit} className="mt-5 w-full rounded-[24px] border border-violet-100 bg-violet-50/60 p-3 md:mt-0 xl:mt-5">
+      <label className="mb-2 block text-[13px] font-black text-slate-900">خبرنامه رواج</label>
+
+      {state === "done" ? (
+        <p className="rounded-2xl bg-emerald-50 px-4 py-3 text-[12px] font-black text-emerald-700 ring-1 ring-emerald-100">
+          ✓ ایمیلت ثبت شد؛ تازه‌های رواج برات می‌رسه.
+        </p>
+      ) : (
+        <>
+          <div className="grid grid-cols-[minmax(0,1fr)_44px] gap-2">
+            <input
+              type="email"
+              required
+              value={email}
+              onChange={(ev) => { setEmail(ev.target.value); if (state === "error") setState("idle"); }}
+              placeholder="ایمیل خودت را وارد کن"
+              className="h-11 min-w-0 rounded-2xl border border-transparent bg-white px-4 text-[12px] font-bold text-slate-700 outline-none transition-all duration-300 placeholder:text-slate-400 focus:border-violet-300 focus:ring-4 focus:ring-violet-100"
+            />
+
+            <button
+              type="submit"
+              disabled={state === "sending"}
+              className="grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-2xl bg-violet-600 text-white shadow-[0_12px_28px_rgba(109,40,217,0.22)] transition-all duration-300 hover:-translate-y-0.5 hover:bg-violet-700 disabled:opacity-60"
+              aria-label="عضویت در خبرنامه"
+            >
+              <Send className="h-5 w-5" />
+            </button>
+          </div>
+          {state === "error" ? (
+            <p className="mt-2 text-[11px] font-bold text-rose-600">ایمیل معتبر وارد کن یا دوباره تلاش کن.</p>
+          ) : null}
+        </>
+      )}
+    </form>
   );
 }
 

@@ -23,7 +23,7 @@ import {
   Lightbulb,
   MousePointerClick,
   PackageCheck,
-  Sparkles,
+  Handshake,
   Target,
   TrendingUp,
   UsersRound,
@@ -52,6 +52,53 @@ type IdeaItem = {
   featured?: boolean;
 };
 
+
+type ApiHamrahiItem = {
+  slug: string;
+  title: string;
+  subtitle?: string;
+  description?: string;
+  stage?: string;
+  image?: string;
+  collected?: number;
+  goal?: number;
+  companions?: number;
+  gift?: string;
+  badges?: string[];
+};
+
+const faCompact = (value: number) => {
+  if (value >= 1_000_000) return `${Number((value / 1_000_000).toFixed(1)).toLocaleString("fa-IR")} میلیون`;
+  return value.toLocaleString("fa-IR");
+};
+
+function apiHamrahiToIdea(item: ApiHamrahiItem, index: number): IdeaItem {
+  const goal = Math.max(0, item.goal ?? 0);
+  const raised = Math.max(0, item.collected ?? 0);
+  const progress = goal > 0 ? Math.min(100, Math.round((raised / goal) * 100)) : 0;
+  const visuals: IdeaVisualType[] = ["digital", "physical", "prototype"];
+  const stageIcons = [MousePointerClick, Layers3, FlaskConical];
+  return {
+    title: item.title,
+    description: item.description || item.subtitle || "",
+    href: `/hamrahi/${encodeURIComponent(item.slug)}`,
+    stage: item.stage || "در مسیر ساخت",
+    stageIcon: stageIcons[index % stageIcons.length],
+    visual: visuals[index % visuals.length],
+    imageSrc: item.image,
+    imageAlt: item.title,
+    visualFit: item.image ? "cover" : "contain",
+    targetAmount: goal ? faCompact(goal) : "هدف آزاد",
+    raisedAmount: raised ? faCompact(raised) : "۰",
+    contributors: `${(item.companions ?? 0).toLocaleString("fa-IR")} نفر`,
+    progress,
+    reward: item.gift || "هدیه همراهی",
+    badge: item.badges?.[0] || "همراهی فعال",
+    badgeIcon: index === 0 ? Handshake : index === 1 ? PackageCheck : Target,
+    featured: index === 0,
+  };
+}
+
 const SECTION_TITLE_ID = "ideas-to-products-title";
 const SECTION_DESCRIPTION_ID = "ideas-to-products-description";
 const IDEAS_LIST_NAME = "ایده‌های قابل تبدیل به محصول در رواج";
@@ -61,7 +108,7 @@ const ideas: IdeaItem[] = [
     title: "ابزار مدیریت سفارش اینستاگرام",
     description:
       "برای فروشنده‌هایی که سایت ندارند و سفارش‌ها را از دایرکت، واتساپ و تماس پیگیری می‌کنند.",
-    href: "/needs/instagram-order-tool",
+    href: "/hamrahi/instagram-order-manager",
     stage: "دموی قابل تست",
     stageIcon: MousePointerClick,
     visual: "digital",
@@ -74,14 +121,14 @@ const ideas: IdeaItem[] = [
     progress: 40,
     reward: "یک ماه استفاده رایگان",
     badge: "آماده همراهی",
-    badgeIcon: Sparkles,
+    badgeIcon: Handshake,
     featured: true,
   },
   {
     title: "دفتر برنامه‌ریزی پارچه‌ای",
     description:
       "دفتر قابل شخصی‌سازی برای برنامه‌ریزی روزانه، با جلد پارچه‌ای و بخش‌های مخصوص هدف‌گذاری.",
-    href: "/needs/fabric-planner",
+    href: "/hamrahi/kids-education-kit",
     stage: "نمونه اولیه",
     stageIcon: Layers3,
     visual: "physical",
@@ -100,7 +147,7 @@ const ideas: IdeaItem[] = [
     title: "چراغ رومیزی قابل حمل",
     description:
       "چراغی سبک و شارژی برای میز کار، مطالعه و سفر که برای رسیدن به نسخه نهایی دنبال بازخورد است.",
-    href: "/needs/portable-desk-lamp",
+    href: "/hamrahi/smart-plant-box",
     stage: "پروتوتایپ",
     stageIcon: FlaskConical,
     visual: "prototype",
@@ -455,15 +502,22 @@ const ideasAccentStyle = {
 } as CSSProperties & Record<string, string>;
 
 export default function IdeasToProductsSection() {
-  const orderedIdeas = [...ideas].sort((a, b) => {
-    const priority = (idea: IdeaItem) => {
-      if (idea.href === "/needs/portable-desk-lamp") return 0;
-      if (idea.featured) return 1;
-      return 2;
-    };
+  const [realIdeas, setRealIdeas] = useState<IdeaItem[]>([]);
 
-    return priority(a) - priority(b);
-  });
+  useEffect(() => {
+    let active = true;
+    fetch("/api/hamrahi", { cache: "no-store", credentials: "include" })
+      .then((r) => (r.ok ? r.json() : { items: [] }))
+      .then((d) => {
+        if (active) setRealIdeas(Array.isArray(d.items) ? (d.items as ApiHamrahiItem[]).slice(0, 3).map(apiHamrahiToIdea) : []);
+      })
+      .catch(() => { if (active) setRealIdeas([]); });
+    return () => { active = false; };
+  }, []);
+
+  const orderedIdeas = realIdeas;
+
+  if (orderedIdeas.length === 0) return null;
 
   return (
     <section
@@ -499,13 +553,13 @@ export default function IdeasToProductsSection() {
           </div>
 
           <Link
-            href="/needs"
-            aria-label="مشاهده همه ایده‌های رواج"
-            title="مشاهده همه ایده‌ها"
+            href="/hamrahi"
+            aria-label="مشاهده همه دعوت‌های همراهی رواج"
+            title="مشاهده همه دعوت‌های همراهی"
             className="group inline-flex w-fit items-center justify-center gap-2 self-center text-[13px] font-black text-[var(--ideas-accent)] no-underline transition-all duration-300 hover:-translate-x-1 hover:text-[var(--ideas-accent-dark)] md:text-sm lg:absolute lg:left-0 lg:top-[52px] lg:text-[15px]"
           >
             <ChevronLeft className="h-4 w-4 transition-transform duration-300 group-hover:-translate-x-1" />
-            <span>مشاهده همه ایده‌ها</span>
+            <span>مشاهده همه دعوت‌های همراهی</span>
           </Link>
         </header>
 
@@ -532,9 +586,9 @@ export default function IdeasToProductsSection() {
               </span>
               <p className="min-w-0 text-[13px] font-bold leading-7 text-slate-600 md:whitespace-nowrap md:text-[12px] md:leading-6 lg:text-[14px] lg:leading-7 xl:text-[15px]">
                 ایده یا نمونه اولیه داری؟{" "}
-                <span className="inline whitespace-nowrap font-black text-[var(--ideas-accent)]">
+                <Link href="/me?view=need-submit" className="inline whitespace-nowrap font-black text-[var(--ideas-accent)] underline-offset-4 transition hover:underline">
                   رواج، شروع جذب همراه
-                </span>{" "}
+                </Link>{" "}
                 <span className="inline whitespace-nowrap">
                   و بازخورد واقعی است.
                 </span>

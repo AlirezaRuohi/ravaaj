@@ -1,0 +1,2947 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  AlertTriangle,
+  BarChart3,
+  CalendarClock,
+  CheckCircle2,
+  Eye,
+  Flame,
+  HeartHandshake,
+  ImagePlus,
+  Loader2,
+  Maximize2,
+  Megaphone,
+  MessageCircle,
+  Minimize2,
+  RefreshCw,
+  Pause,
+  Play,
+  Save,
+  Search,
+  Sparkles,
+  Star,
+  Trash2,
+  Upload,
+  Users,
+  Video,
+  X,
+} from "lucide-react";
+import {
+  Badge,
+  Button,
+  Card,
+  FilterSelect,
+  PageHeader,
+  PermissionNotice,
+  StatusBadge,
+  cn,
+} from "./AdminPrimitives";
+import { AdminInlineComments } from "./AdminInlineComments";
+
+type Entity = "needs" | "ideas" | "campaigns";
+type ContentSortKey =
+  | "newest"
+  | "updated"
+  | "most_viewed"
+  | "popular"
+  | "most_discussed"
+  | "most_supported"
+  | "most_ready"
+  | "most_funded";
+const CONTENT_PAGE_SIZE = 8;
+type GalleryItem = { src: string; alt?: string; title?: string; type?: string };
+type Owner = {
+  id: string;
+  label: string;
+  name?: string | null;
+  username?: string | null;
+  phone?: string;
+  email?: string | null;
+  city?: string | null;
+};
+
+type AdminContent = {
+  entity: Entity;
+  id: string;
+  title: string;
+  slug: string;
+  summary?: string;
+  subtitle?: string;
+  description: string;
+  category: string;
+  status: string;
+  statusLabel?: string;
+  riskLevel: string;
+  ownerId: string;
+  creatorId?: string;
+  ownerName: string;
+  creatorName?: string;
+  ownerPhone?: string;
+  coverImage?: string;
+  image?: string;
+  gallery?: GalleryItem[];
+  videoUrl?: string;
+  tags?: string[];
+  badges?: string[];
+  scheduledApprovalAt?: string;
+  publishedAt?: string;
+  createdAtFa?: string;
+  updatedAtFa?: string;
+  publishedAtFa?: string;
+  mediaCount?: number;
+  discussionCount?: number;
+  paymentCount?: number;
+  updateCount?: number;
+  viewCount?: number;
+  reactionCount?: number;
+  saveCount?: number;
+  followCount?: number;
+  popularity?: number;
+  popularityScore?: number;
+  growthScore?: number;
+
+  // need
+  audience?: string;
+  currentSolution?: string;
+  solutionStatus?: string;
+  expectedPrice?: string | number;
+  urgency?: string;
+  referenceUrl?: string;
+  allowPublic?: boolean;
+  stage?: string;
+  problem?: string;
+  solution?: string;
+  demoUrl?: string;
+  readinessScore?: string | number;
+  wantsCount?: number;
+  testersCount?: number;
+  willingToPayCount?: number;
+  followerCount?: number;
+  commentCount?: number;
+  collectedAmount?: number;
+  contentKind?: string;
+  metadata?: Record<string, unknown>;
+
+  // campaign
+  type?: string;
+  campaignType?: string;
+  fundingModel?: string;
+  gift?: string;
+  giftStatus?: string;
+  makerRole?: string;
+  productId?: string;
+  needId?: string;
+  targetAmount?: string | number;
+  currentAmount?: string | number;
+  supporterCount?: string | number;
+  feePercent?: string | number;
+  paymentEnabled?: boolean;
+  refundPolicy?: string;
+  deliveryDate?: string;
+  durationDays?: string | number;
+  minPledge?: string | number;
+  rewards?: unknown;
+  milestones?: unknown;
+  roadmap?: unknown;
+  faq?: unknown;
+  bankAccountIban?: string;
+};
+
+type Draft = {
+  id?: string;
+  title: string;
+  slug: string;
+  summary: string;
+  description: string;
+  category: string;
+  status: string;
+  riskLevel: string;
+  ownerId: string;
+  ownerName: string;
+  coverImage: string;
+  gallery: GalleryItem[];
+  videoUrl: string;
+  tags: string;
+  badges: string;
+  scheduledApprovalAt: string;
+  publishedAt: string;
+  reason: string;
+
+  audience: string;
+  currentSolution: string;
+  solutionStatus: string;
+  expectedPrice: string;
+  urgency: string;
+  referenceUrl: string;
+  allowPublic: string;
+  stage: string;
+  problem: string;
+  solution: string;
+  demoUrl: string;
+  readinessScore: string;
+  wantsCount: string;
+  testersCount: string;
+  willingToPayCount: string;
+  followerCount: string;
+  commentCount: string;
+  collectedAmount: string;
+
+  type: string;
+  campaignType: string;
+  fundingModel: string;
+  gift: string;
+  giftStatus: string;
+  makerRole: string;
+  productId: string;
+  needId: string;
+  targetAmount: string;
+  currentAmount: string;
+  supporterCount: string;
+  feePercent: string;
+  paymentEnabled: string;
+  refundPolicy: string;
+  deliveryDate: string;
+  durationDays: string;
+  minPledge: string;
+  rewards: string;
+  milestones: string;
+  roadmap: string;
+  faq: string;
+  bankAccountIban: string;
+};
+
+const REVIEW_STATUS_OPTIONS = [
+  ["draft", "پیش‌نویس"],
+  ["pending_review", "در انتظار بررسی"],
+  ["needs_edit", "نیازمند اصلاح"],
+  ["approved", "تأیید شده"],
+  ["published", "منتشر شده"],
+  ["paused", "متوقف"],
+  ["rejected", "رد شده"],
+  ["removed", "حذف شده"],
+];
+
+const RISK_OPTIONS = [
+  ["low", "کم"],
+  ["medium", "متوسط"],
+  ["high", "بالا"],
+  ["critical", "بحرانی"],
+];
+
+const NEED_CATEGORIES = [
+  "اپلیکیشن",
+  "وب‌سایت",
+  "محصول فیزیکی",
+  "ابزار دیجیتال",
+  "کسب‌وکار",
+  "خانه و سبک زندگی",
+  "آموزش",
+  "سلامت",
+  "مالی",
+];
+const IDEA_CATEGORIES = [
+  "ایده محصول",
+  "اعتبارسنجی",
+  "نمونه اولیه",
+  "ابزار دیجیتال",
+  "محصول فیزیکی",
+  "خدمات",
+  "آموزش",
+  "سلامت",
+  "خانه و سبک زندگی",
+];
+const CAMPAIGN_CATEGORIES = [
+  "فروشگاه",
+  "حمل‌ونقل",
+  "خدمات شهری",
+  "آموزش",
+  "ابزار وب",
+  "مالی",
+  "سلامت",
+  "خانه و زندگی",
+  "محصول فیزیکی",
+];
+const NEED_STAGE_OPTIONS = [
+  "",
+  "ایده خام",
+  "اعتبارسنجی",
+  "در حال ساخت",
+  "راه‌حل پیشنهادی دارد",
+  "محصول مرتبط دارد",
+];
+const CAMPAIGN_STAGE_OPTIONS = [
+  "ایده",
+  "نمونه اولیه",
+  "دموی آماده",
+  "بتا",
+  "آماده عرضه",
+];
+
+const EMPTY_DRAFT: Draft = {
+  title: "",
+  slug: "",
+  summary: "",
+  description: "",
+  category: "",
+  status: "pending_review",
+  riskLevel: "low",
+  ownerId: "",
+  ownerName: "",
+  coverImage: "",
+  gallery: [],
+  videoUrl: "",
+  tags: "",
+  badges: "",
+  scheduledApprovalAt: "",
+  publishedAt: "",
+  reason: "",
+  audience: "",
+  currentSolution: "",
+  solutionStatus: "بدون راه‌حل",
+  expectedPrice: "",
+  urgency: "",
+  referenceUrl: "",
+  allowPublic: "true",
+  stage: "",
+  problem: "",
+  solution: "",
+  demoUrl: "",
+  readinessScore: "",
+  wantsCount: "0",
+  testersCount: "0",
+  willingToPayCount: "0",
+  followerCount: "0",
+  commentCount: "0",
+  collectedAmount: "0",
+  type: "hamrahi",
+  campaignType: "pre-access",
+  fundingModel: "all-or-nothing",
+  gift: "",
+  giftStatus: "pending",
+  makerRole: "سازنده دعوت به همراهی",
+  productId: "",
+  needId: "",
+  targetAmount: "",
+  currentAmount: "0",
+  supporterCount: "0",
+  feePercent: "0",
+  paymentEnabled: "false",
+  refundPolicy: "",
+  deliveryDate: "",
+  durationDays: "30",
+  minPledge: "",
+  rewards: "[]",
+  milestones: "[]",
+  roadmap: "[]",
+  faq: "[]",
+  bankAccountIban: "",
+};
+
+const ENTITY_COPY = {
+  needs: {
+    title: "مدیریت نیازها",
+    singular: "نیاز",
+    newLabel: "نیاز جدید به نام کاربر",
+    badge: "مدیریت نیاز",
+    description:
+      "مرور، ساخت، ویرایش، تغییر مالک، زمان‌بندی تأیید، رسانه و حذف نیازها.",
+    icon: Megaphone,
+    createVerb: "ثبت نیاز",
+    endpoint: "/api/admin/needs",
+    emptyTitle: "نیاز به نام کاربر",
+  },
+  ideas: {
+    title: "مدیریت ایده‌ها",
+    singular: "ایده",
+    newLabel: "ایده جدید به نام کاربر",
+    badge: "مدیریت ایده",
+    description:
+      "مرور، ساخت، ویرایش، تغییر مالک، رسانه، مرحله ساخت و مدیریت کامنت‌های ایده‌ها در همان صفحه.",
+    icon: ImagePlus,
+    createVerb: "ثبت ایده",
+    endpoint: "/api/admin/needs",
+    emptyTitle: "ایده به نام کاربر",
+  },
+  campaigns: {
+    title: "مدیریت همراهی‌ها",
+    singular: "همراهی",
+    newLabel: "همراهی جدید به نام کاربر",
+    badge: "مدیریت همراهی",
+    description:
+      "مرور، ساخت، ویرایش، تغییر مالک، زمان‌بندی تأیید، رسانه، هدف مالی و حذف همراهی‌ها.",
+    icon: HeartHandshake,
+    createVerb: "ثبت همراهی",
+    endpoint: "/api/admin/campaigns",
+    emptyTitle: "همراهی به نام کاربر",
+  },
+} as const;
+
+function asList(value: string) {
+  return value
+    .split(/[،,\n]/g)
+    .map((x) => x.trim())
+    .filter(Boolean);
+}
+
+function toLocalInput(iso?: string) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function localToIso(value: string) {
+  if (!value) return "";
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? "" : d.toISOString();
+}
+
+function jsonText(value: unknown) {
+  if (typeof value === "string") return value;
+  try {
+    return JSON.stringify(value ?? [], null, 2);
+  } catch {
+    return "[]";
+  }
+}
+
+function commentsEntityType(entity: Entity) {
+  if (entity === "campaigns") return "campaign";
+  if (entity === "ideas") return "idea";
+  return "need";
+}
+
+function contentAdminPath(entity: Entity) {
+  return `/admin/${entity}`;
+}
+
+function contentPublicPath(entity: Entity, item: Pick<AdminContent, "id" | "slug">) {
+  const slug = encodeURIComponent(item.slug || item.id);
+  if (entity === "campaigns") return `/hamrahi/${slug}`;
+  // Ideas currently share the public needs engine, so use /needs instead of a missing /ideas route.
+  return `/needs/${slug}`;
+}
+
+function statusTone(
+  status: string,
+): "emerald" | "amber" | "rose" | "violet" | "slate" {
+  if (["approved", "published"].includes(status)) return "emerald";
+  if (["pending_review", "needs_edit", "draft"].includes(status))
+    return "amber";
+  if (["rejected", "removed"].includes(status)) return "rose";
+  if (status === "paused") return "violet";
+  return "slate";
+}
+
+function draftFromItem(item: AdminContent, entity: Entity): Draft {
+  return {
+    ...EMPTY_DRAFT,
+    id: item.id,
+    title: item.title ?? "",
+    slug: item.slug ?? "",
+    summary: item.summary ?? item.subtitle ?? "",
+    description: item.description ?? "",
+    category: item.category ?? "",
+    status: item.status ?? "pending_review",
+    riskLevel: item.riskLevel ?? "low",
+    ownerId: item.ownerId ?? item.creatorId ?? "",
+    ownerName: item.ownerName ?? item.creatorName ?? "",
+    coverImage: item.coverImage ?? item.image ?? "",
+    gallery: item.gallery ?? [],
+    videoUrl: item.videoUrl ?? "",
+    tags: (item.tags ?? []).join("، "),
+    badges: (item.badges ?? []).join("، "),
+    scheduledApprovalAt: toLocalInput(item.scheduledApprovalAt),
+    publishedAt: toLocalInput(item.publishedAt),
+    audience: item.audience ?? "",
+    currentSolution: item.currentSolution ?? "",
+    solutionStatus: item.solutionStatus ?? "بدون راه‌حل",
+    expectedPrice: String(item.expectedPrice ?? ""),
+    urgency: item.urgency ?? "",
+    referenceUrl: item.referenceUrl ?? "",
+    allowPublic: String(item.allowPublic ?? true),
+    stage: item.stage ?? (entity === "campaigns" ? "نمونه اولیه" : ""),
+    problem: item.problem ?? "",
+    solution: item.solution ?? "",
+    demoUrl: item.demoUrl ?? "",
+    readinessScore: String(item.readinessScore ?? ""),
+    wantsCount: String(item.wantsCount ?? 0),
+    testersCount: String(item.testersCount ?? 0),
+    willingToPayCount: String(item.willingToPayCount ?? 0),
+    followerCount: String(item.followerCount ?? 0),
+    commentCount: String(item.commentCount ?? 0),
+    collectedAmount: String(item.collectedAmount ?? 0),
+    type: item.type ?? "hamrahi",
+    campaignType: item.campaignType ?? "pre-access",
+    fundingModel: item.fundingModel ?? "all-or-nothing",
+    gift: item.gift ?? "",
+    giftStatus: item.giftStatus ?? "pending",
+    makerRole: item.makerRole ?? "سازنده دعوت به همراهی",
+    productId: item.productId ?? "",
+    needId: item.needId ?? "",
+    targetAmount: String(item.targetAmount ?? ""),
+    currentAmount: String(item.currentAmount ?? 0),
+    supporterCount: String(item.supporterCount ?? 0),
+    feePercent: String(item.feePercent ?? 0),
+    paymentEnabled: String(item.paymentEnabled ?? false),
+    refundPolicy: item.refundPolicy ?? "",
+    deliveryDate: toLocalInput(item.deliveryDate),
+    durationDays: String(item.durationDays ?? 30),
+    minPledge: String(item.minPledge ?? ""),
+    rewards: jsonText(item.rewards),
+    milestones: jsonText(item.milestones),
+    roadmap: jsonText(item.roadmap),
+    faq: jsonText(item.faq),
+    bankAccountIban: item.bankAccountIban ?? "",
+  };
+}
+
+function payloadFromDraft(draft: Draft, entity: Entity) {
+  const common = {
+    ...draft,
+    ownerId: draft.ownerId,
+    creatorId: draft.ownerId,
+    authorUserId: draft.ownerId,
+    tags: asList(draft.tags),
+    badges: asList(draft.badges),
+    scheduledApprovalAt: localToIso(draft.scheduledApprovalAt),
+    publishedAt: localToIso(draft.publishedAt),
+    deliveryDate: localToIso(draft.deliveryDate),
+    paymentEnabled: draft.paymentEnabled === "true",
+  };
+  if (entity !== "campaigns") {
+    return {
+      ...common,
+      targetAudience: draft.audience,
+      problemContext: draft.currentSolution,
+      allowPublic: draft.allowPublic === "true",
+      contentKind: entity === "ideas" ? "idea" : "need",
+    };
+  }
+  return common;
+}
+
+function Field({
+  label,
+  children,
+  hint,
+}: {
+  label: string;
+  children: ReactNode;
+  hint?: string;
+}) {
+  return (
+    <label className="block">
+      <span className="mb-1.5 block text-xs font-black text-slate-500">
+        {label}
+      </span>
+      {children}
+      {hint ? (
+        <span className="mt-1 block text-[11px] font-bold leading-5 text-slate-400">
+          {hint}
+        </span>
+      ) : null}
+    </label>
+  );
+}
+
+function TextInput({
+  value,
+  onChange,
+  placeholder,
+  type = "text",
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  placeholder?: string;
+  type?: string;
+}) {
+  return (
+    <input
+      type={type}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      placeholder={placeholder}
+      className="admin-input"
+    />
+  );
+}
+
+function TextArea({
+  value,
+  onChange,
+  placeholder,
+  rows = 4,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  placeholder?: string;
+  rows?: number;
+}) {
+  return (
+    <textarea
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      placeholder={placeholder}
+      rows={rows}
+      className="admin-textarea"
+    />
+  );
+}
+
+function Select({
+  value,
+  onChange,
+  children,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  children: ReactNode;
+}) {
+  return (
+    <select
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      className="admin-select"
+    >
+      {children}
+    </select>
+  );
+}
+
+function isIdeaRecord(item: AdminContent) {
+  const kind = String(
+    item.contentKind ??
+      item.metadata?.contentKind ??
+      item.metadata?.sourceKind ??
+      "",
+  ).toLowerCase();
+  return kind === "idea" || String(item.stage ?? "").includes("ایده");
+}
+
+function numberFromUnknown(value: unknown) {
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (typeof value === "string") {
+    const n = Number(value.replace(/[,،\s]/g, ""));
+    return Number.isFinite(n) ? n : 0;
+  }
+  return 0;
+}
+
+function itemNumber(item: AdminContent, ...keys: string[]) {
+  for (const key of keys) {
+    const direct = numberFromUnknown(
+      (item as unknown as Record<string, unknown>)[key],
+    );
+    if (direct) return direct;
+    const meta =
+      item.metadata && typeof item.metadata === "object"
+        ? (item.metadata as Record<string, unknown>)
+        : null;
+    const fromMeta = numberFromUnknown(meta?.[key]);
+    if (fromMeta) return fromMeta;
+    const stats =
+      meta?.stats && typeof meta.stats === "object"
+        ? (meta.stats as Record<string, unknown>)
+        : null;
+    const fromStats = numberFromUnknown(stats?.[key]);
+    if (fromStats) return fromStats;
+  }
+  return 0;
+}
+
+function itemDateValue(
+  item: AdminContent,
+  key: "createdAt" | "updatedAt" | "publishedAt",
+) {
+  const raw = (item as unknown as Record<string, unknown>)[key];
+  const time = typeof raw === "string" ? new Date(raw).getTime() : 0;
+  return Number.isFinite(time) ? time : 0;
+}
+
+function metricViews(item: AdminContent, entity: Entity) {
+  const direct = itemNumber(
+    item,
+    "viewCount",
+    "views",
+    "view",
+    "visitCount",
+    "impressionCount",
+    "impressions",
+  );
+  if (direct) return direct;
+  if (entity === "campaigns")
+    return (
+      itemNumber(item, "supporterCount") +
+      itemNumber(item, "discussionCount") * 3 +
+      itemNumber(item, "updateCount") * 2
+    );
+  return (
+    itemNumber(item, "wantsCount") +
+    itemNumber(item, "followerCount") +
+    itemNumber(item, "testersCount") +
+    itemNumber(item, "discussionCount") * 2
+  );
+}
+
+function metricPopularity(item: AdminContent, entity: Entity) {
+  const direct = itemNumber(
+    item,
+    "popularityScore",
+    "popularity",
+    "reactionCount",
+    "saveCount",
+    "likes",
+    "likeCount",
+  );
+  if (direct) return direct;
+  if (entity === "campaigns")
+    return (
+      itemNumber(item, "supporterCount") * 4 +
+      itemNumber(item, "currentAmount") / 100000 +
+      itemNumber(item, "discussionCount") * 2
+    );
+  return (
+    itemNumber(item, "wantsCount") * 4 +
+    itemNumber(item, "followerCount") * 2 +
+    itemNumber(item, "testersCount") * 2 +
+    itemNumber(item, "willingToPayCount") * 3 +
+    itemNumber(item, "discussionCount")
+  );
+}
+
+function metricSupport(item: AdminContent, entity: Entity) {
+  if (entity === "campaigns")
+    return (
+      itemNumber(item, "supporterCount") +
+      itemNumber(item, "currentAmount") / 100000
+    );
+  return (
+    itemNumber(item, "wantsCount") +
+    itemNumber(item, "testersCount") +
+    itemNumber(item, "willingToPayCount") +
+    itemNumber(item, "followerCount")
+  );
+}
+
+function metricDiscussion(item: AdminContent) {
+  return itemNumber(item, "discussionCount", "commentCount", "comments");
+}
+
+function metricReady(item: AdminContent) {
+  return itemNumber(item, "readinessScore", "growthScore", "score");
+}
+
+function sortOptionsFor(
+  entity: Entity,
+): { value: ContentSortKey; label: string; hint: string }[] {
+  const common: { value: ContentSortKey; label: string; hint: string }[] = [
+    { value: "newest", label: "جدیدترین", hint: "براساس زمان ثبت" },
+    { value: "updated", label: "آخرین ویرایش", hint: "براساس آخرین تغییر" },
+    {
+      value: "most_viewed",
+      label: "پربازدیدترین",
+      hint: "براساس بازدید یا تخمین تعامل",
+    },
+    {
+      value: "popular",
+      label: "محبوب‌ترین",
+      hint: "ترکیب دنبال‌کردن، خواستن، حمایت و گفتگو",
+    },
+    {
+      value: "most_discussed",
+      label: "پرگفت‌وگوترین",
+      hint: "براساس تعداد گفتگو/کامنت",
+    },
+  ];
+  if (entity === "campaigns") {
+    return [
+      ...common,
+      {
+        value: "most_supported",
+        label: "بیشترین همراه",
+        hint: "براساس تعداد همراهان",
+      },
+      {
+        value: "most_funded",
+        label: "بیشترین جذب مالی",
+        hint: "براساس مبلغ جمع‌شده",
+      },
+    ];
+  }
+  if (entity === "ideas") {
+    return [
+      ...common,
+      {
+        value: "most_supported",
+        label: "بیشترین علاقه‌مند",
+        hint: "براساس خواهان/تستر/دنبال‌کننده",
+      },
+      {
+        value: "most_ready",
+        label: "آماده‌ترین ایده‌ها",
+        hint: "براساس امتیاز آمادگی",
+      },
+    ];
+  }
+  return [
+    ...common,
+    {
+      value: "most_supported",
+      label: "بیشترین تقاضا",
+      hint: "براساس خواهان/تستر/پرداخت‌پذیری",
+    },
+  ];
+}
+
+function sortValue(item: AdminContent, entity: Entity, sort: ContentSortKey) {
+  switch (sort) {
+    case "updated":
+      return itemDateValue(item, "updatedAt");
+    case "most_viewed":
+      return metricViews(item, entity);
+    case "popular":
+      return metricPopularity(item, entity);
+    case "most_discussed":
+      return metricDiscussion(item);
+    case "most_supported":
+      return metricSupport(item, entity);
+    case "most_ready":
+      return metricReady(item);
+    case "most_funded":
+      return itemNumber(item, "currentAmount", "collectedAmount");
+    case "newest":
+    default:
+      return (
+        itemDateValue(item, "createdAt") || itemDateValue(item, "updatedAt")
+      );
+  }
+}
+
+function sortContentRows(
+  rows: AdminContent[],
+  entity: Entity,
+  sort: ContentSortKey,
+) {
+  return [...rows].sort(
+    (a, b) => sortValue(b, entity, sort) - sortValue(a, entity, sort),
+  );
+}
+
+export function ContentAdminClient({
+  entity,
+  initialId,
+  mode,
+}: {
+  entity: Entity;
+  initialId?: string;
+  mode?: "list" | "detail" | "edit";
+}) {
+  const copy = ENTITY_COPY[entity];
+  const Icon = copy.icon;
+  const viewMode = mode ?? (initialId ? "detail" : "list");
+  const isListMode = viewMode === "list";
+  const isDetailMode = viewMode === "detail";
+  const isEditMode = viewMode === "edit";
+  const adminBasePath = contentAdminPath(entity);
+  const [items, setItems] = useState<AdminContent[]>([]);
+  const [owners, setOwners] = useState<Owner[]>([]);
+  const [draft, setDraft] = useState<Draft>(() => ({ ...EMPTY_DRAFT }));
+  const [query, setQuery] = useState("");
+  const [status, setStatus] = useState("all");
+  const [sort, setSort] = useState<ContentSortKey>("updated");
+  const [page, setPage] = useState(1);
+  const [selectedId, setSelectedId] = useState<string | undefined>(initialId);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState<string | null>(null);
+  const [message, setMessage] = useState<{
+    type: "ok" | "error";
+    text: string;
+  } | null>(null);
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const rows = items.filter((item) => {
+      const okQ = !q || JSON.stringify(item).toLowerCase().includes(q);
+      const okS = status === "all" || item.status === status;
+      return okQ && okS;
+    });
+    return sortContentRows(rows, entity, sort);
+  }, [items, query, status, sort, entity]);
+
+  const pageCount = Math.max(1, Math.ceil(filtered.length / CONTENT_PAGE_SIZE));
+  const safePage = Math.min(page, pageCount);
+  const pagedItems = useMemo(
+    () =>
+      filtered.slice(
+        (safePage - 1) * CONTENT_PAGE_SIZE,
+        safePage * CONTENT_PAGE_SIZE,
+      ),
+    [filtered, safePage],
+  );
+
+  useEffect(() => {
+    setPage(1);
+  }, [query, status, sort, entity]);
+
+  const metrics = useMemo(() => {
+    const scheduled = items.filter(
+      (item) =>
+        item.scheduledApprovalAt &&
+        new Date(item.scheduledApprovalAt).getTime() > Date.now(),
+    ).length;
+    return {
+      total: items.length,
+      pending: items.filter((item) =>
+        ["pending_review", "needs_edit", "draft"].includes(item.status),
+      ).length,
+      live: items.filter((item) =>
+        ["approved", "published"].includes(item.status),
+      ).length,
+      scheduled,
+    };
+  }, [items]);
+
+  async function readJson(res: Response) {
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok)
+      throw new Error(data.error || data.message || "عملیات ناموفق بود.");
+    return data;
+  }
+
+  async function load() {
+    setLoading(true);
+    try {
+      const [itemsRes, ownersRes] = await Promise.all([
+        fetch(copy.endpoint, { cache: "no-store" }),
+        fetch("/api/admin/content-users", { cache: "no-store" }),
+      ]);
+      const itemsJson = await readJson(itemsRes);
+      const ownersJson = await readJson(ownersRes);
+      const rawRows = (itemsJson.data ?? []) as AdminContent[];
+      let rows =
+        entity === "ideas"
+          ? rawRows.filter(isIdeaRecord)
+          : entity === "needs"
+            ? rawRows.filter((item) => !isIdeaRecord(item))
+            : rawRows;
+      if (
+        entity === "ideas" &&
+        selectedId &&
+        !rows.some((item) => item.id === selectedId || item.slug === selectedId)
+      ) {
+        const direct = rawRows.find(
+          (item) => item.id === selectedId || item.slug === selectedId,
+        );
+        if (direct) rows = [direct, ...rows];
+      }
+      setItems(rows);
+      setOwners(ownersJson.data ?? []);
+      const wanted = selectedId
+        ? rows.find(
+            (item) => item.id === selectedId || item.slug === selectedId,
+          )
+        : null;
+      if (wanted) {
+        setDraft(draftFromItem(wanted, entity));
+        setSelectedId(wanted.id);
+      } else if (isListMode) {
+        setDraft({ ...EMPTY_DRAFT });
+      }
+    } catch (err) {
+      setMessage({
+        type: "error",
+        text: err instanceof Error ? err.message : "خطا در دریافت داده‌ها",
+      });
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  const loadKeyRef = useRef("");
+  const loadKey = `${entity}:${initialId ?? ""}`;
+  useEffect(() => {
+    if (loadKeyRef.current === loadKey) return;
+    loadKeyRef.current = loadKey;
+    void load();
+    // This effect intentionally has no dependency array. It prevents React from
+    // comparing dependency arrays across hot reloads while still loading only
+    // when the entity/id key changes.
+  });
+
+  function startCreate() {
+    setSelectedId(undefined);
+    setDraft({
+      ...EMPTY_DRAFT,
+      stage:
+        entity === "campaigns"
+          ? "نمونه اولیه"
+          : entity === "ideas"
+            ? "ایده خام"
+            : "",
+    });
+    setMessage(null);
+  }
+
+  function set<K extends keyof Draft>(key: K, value: Draft[K]) {
+    setDraft((prev) => ({ ...prev, [key]: value }));
+  }
+
+  async function saveDraft() {
+    setSaving(true);
+    setMessage(null);
+    try {
+      const isEdit = Boolean(draft.id);
+      const res = await fetch(
+        isEdit
+          ? `${copy.endpoint}/${encodeURIComponent(draft.id!)}`
+          : copy.endpoint,
+        {
+          method: isEdit ? "PATCH" : "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payloadFromDraft(draft, entity)),
+        },
+      );
+      const data = await readJson(res);
+      setMessage({ type: "ok", text: data.message || "ذخیره شد." });
+      const saved = data.data as AdminContent | undefined;
+      if (saved) {
+        setSelectedId(saved.id);
+        setDraft(draftFromItem(saved, entity));
+      }
+      await load();
+    } catch (err) {
+      setMessage({
+        type: "error",
+        text: err instanceof Error ? err.message : "ذخیره ناموفق بود.",
+      });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function quickStatus(item: AdminContent, nextStatus: string) {
+    setMessage(null);
+    try {
+      const res = await fetch(
+        `${copy.endpoint}/${encodeURIComponent(item.id)}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            ...item,
+            ownerId: item.ownerId || item.creatorId,
+            status: nextStatus,
+            reason: `تغییر سریع وضعیت به ${nextStatus}`,
+          }),
+        },
+      );
+      const data = await readJson(res);
+      setMessage({ type: "ok", text: data.message || "وضعیت تغییر کرد." });
+      await load();
+    } catch (err) {
+      setMessage({
+        type: "error",
+        text: err instanceof Error ? err.message : "تغییر وضعیت ناموفق بود.",
+      });
+    }
+  }
+
+  async function deleteItem(item: AdminContent) {
+    const ok = window.confirm(
+      `${copy.singular} «${item.title}» حذف شود؟ اگر وابستگی داشته باشد نرم‌حذف می‌شود.`,
+    );
+    if (!ok) return;
+    setMessage(null);
+    try {
+      const res = await fetch(
+        `${copy.endpoint}/${encodeURIComponent(item.id)}`,
+        { method: "DELETE" },
+      );
+      const data = await readJson(res);
+      setMessage({ type: "ok", text: data.message || "حذف شد." });
+      if (draft.id === item.id) startCreate();
+      await load();
+    } catch (err) {
+      setMessage({
+        type: "error",
+        text: err instanceof Error ? err.message : "حذف ناموفق بود.",
+      });
+    }
+  }
+
+  async function upload(file: File, kind: "image" | "video" | "document") {
+    setUploading(kind);
+    setMessage(null);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      fd.append("kind", kind);
+      const res = await fetch("/api/admin/upload", {
+        method: "POST",
+        body: fd,
+      });
+      const data = await readJson(res);
+      return data as { url: string; name: string };
+    } catch (err) {
+      setMessage({
+        type: "error",
+        text: err instanceof Error ? err.message : "آپلود ناموفق بود.",
+      });
+      return null;
+    } finally {
+      setUploading(null);
+    }
+  }
+
+  async function uploadCover(file?: File) {
+    if (!file) return;
+    const data = await upload(file, "image");
+    if (!data) return;
+    set("coverImage", data.url);
+    set("gallery", [
+      {
+        src: data.url,
+        title: data.name,
+        alt: draft.title || data.name,
+        type: "image",
+      },
+      ...draft.gallery.filter((x) => x.src !== data.url),
+    ]);
+  }
+
+  async function uploadGallery(files?: FileList | null) {
+    if (!files?.length) return;
+    const added: GalleryItem[] = [];
+    for (const file of Array.from(files)) {
+      const data = await upload(file, "image");
+      if (data)
+        added.push({
+          src: data.url,
+          title: data.name,
+          alt: draft.title || data.name,
+          type: "image",
+        });
+    }
+    if (added.length) set("gallery", [...draft.gallery, ...added]);
+  }
+
+  async function uploadVideo(file?: File) {
+    if (!file) return;
+    const data = await upload(file, "video");
+    if (data) set("videoUrl", data.url);
+  }
+
+  function addGalleryUrl() {
+    const url = window.prompt("آدرس تصویر را وارد کن:");
+    if (!url?.trim()) return;
+    set("gallery", [
+      ...draft.gallery,
+      {
+        src: url.trim(),
+        title: draft.title || "تصویر",
+        alt: draft.title,
+        type: "image",
+      },
+    ]);
+    if (!draft.coverImage) set("coverImage", url.trim());
+  }
+
+  const selectedItem =
+    items.find((item) => item.id === selectedId || item.slug === selectedId) ??
+    items.find((item) => item.id === draft.id);
+
+  if (isListMode) {
+    return (
+      <div className="space-y-4">
+        <PageHeader
+          title={copy.title}
+          description={`این صفحه فقط لیست ${copy.singular}ها را نشان می‌دهد. برای مشاهده کامل یا ویرایش، وارد صفحه جزئیات همان مورد شو.`}
+          badge={copy.badge}
+          action={
+            <Button variant="secondary" onClick={load} disabled={loading}>
+              <RefreshCw className="h-4 w-4" /> به‌روزرسانی
+            </Button>
+          }
+        />
+        <PermissionNotice critical />
+        {message ? (
+          <ToastNotice message={message} onClose={() => setMessage(null)} />
+        ) : null}
+
+        <div className="grid gap-3 md:grid-cols-4">
+          <MetricCard title={`کل ${copy.singular}ها`} value={metrics.total} icon={<Icon className="h-5 w-5" />} />
+          <MetricCard title="در صف بررسی" value={metrics.pending} tone="amber" icon={<AlertTriangle className="h-5 w-5" />} />
+          <MetricCard title="تأیید/منتشر شده" value={metrics.live} tone="emerald" icon={<CheckCircle2 className="h-5 w-5" />} />
+          <MetricCard title="زمان‌بندی‌شده" value={metrics.scheduled} tone="violet" icon={<CalendarClock className="h-5 w-5" />} />
+        </div>
+
+        <Card className="overflow-visible">
+          <div className="border-b border-slate-100 bg-white p-4">
+            <label className="relative block min-w-0">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder={`جستجو در ${copy.singular}، مالک، دسته یا slug…`}
+                className="admin-search-input"
+              />
+            </label>
+          </div>
+          <div className="flex flex-col gap-3 bg-slate-50/70 p-4 xl:flex-row xl:items-end xl:justify-between">
+            <div className="grid w-full gap-3 sm:grid-cols-2 xl:max-w-[620px]">
+              <ContentStatusFilter value={status} onChange={setStatus} />
+              <ContentSortFilter entity={entity} value={sort} onChange={setSort} />
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge tone="slate">صفحه {safePage.toLocaleString("fa-IR")} از {pageCount.toLocaleString("fa-IR")}</Badge>
+              <Button
+                variant="secondary"
+                type="button"
+                onClick={() => {
+                  setQuery("");
+                  setStatus("all");
+                  setSort("updated");
+                  setPage(1);
+                }}
+              >
+                پاک‌کردن فیلترها
+              </Button>
+            </div>
+          </div>
+        </Card>
+
+        <Card className="overflow-hidden">
+          <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/70 px-4 py-3">
+            <div>
+              <p className="text-sm font-black text-slate-950">لیست {copy.singular}ها</p>
+              <p className="mt-1 text-xs font-bold text-slate-400">برای مشاهده کامل، ویرایش محتوا و مدیریت گفت‌وگو وارد صفحه جزئیات شو.</p>
+            </div>
+            <Badge tone="violet">{filtered.length.toLocaleString("fa-IR")} نتیجه</Badge>
+          </div>
+          <div className="divide-y divide-slate-100">
+            {loading ? (
+              <LoadingRows />
+            ) : filtered.length === 0 ? (
+              <EmptyList singular={copy.singular} />
+            ) : (
+              pagedItems.map((item) => (
+                <ContentRow
+                  key={item.id}
+                  item={item}
+                  entity={entity}
+                  onStatus={quickStatus}
+                  onDelete={deleteItem}
+                />
+              ))
+            )}
+          </div>
+          {!loading && filtered.length > CONTENT_PAGE_SIZE ? (
+            <ContentPagination
+              page={safePage}
+              pageCount={pageCount}
+              total={filtered.length}
+              pageSize={CONTENT_PAGE_SIZE}
+              onPageChange={setPage}
+            />
+          ) : null}
+        </Card>
+      </div>
+    );
+  }
+
+  if (loading && !selectedItem) {
+    return (
+      <div className="space-y-4">
+        <PageHeader title={`جزئیات ${copy.singular}`} description="در حال دریافت اطلاعات…" badge={copy.badge} />
+        <Card><LoadingRows /></Card>
+      </div>
+    );
+  }
+
+  if (!selectedItem && !draft.id) {
+    return (
+      <div className="space-y-4">
+        <PageHeader
+          title={`${copy.singular} پیدا نشد`}
+          description="شناسه واردشده در لیست این موجودیت پیدا نشد."
+          badge={copy.badge}
+          action={<Link href={adminBasePath} className="admin-soft-link">بازگشت به لیست</Link>}
+        />
+        {message ? <ToastNotice message={message} onClose={() => setMessage(null)} /> : null}
+      </div>
+    );
+  }
+
+  const current = selectedItem ?? ({ ...draft, entity } as unknown as AdminContent);
+  const publicPath = contentPublicPath(entity, current);
+
+  if (isDetailMode) {
+    return (
+      <div className="space-y-4">
+        <PageHeader
+          title={`جزئیات ${copy.singular}`}
+          description="نمای کامل همان چیزی است که صاحب محتوا/کاربر در سمت سایت می‌بیند؛ مدیریت و ویرایش از همین صفحه جدا شده است."
+          badge={copy.badge}
+          action={
+            <div className="flex flex-wrap gap-2">
+              <Link href={adminBasePath} className="admin-soft-link">بازگشت به لیست</Link>
+              <Link href={`${adminBasePath}/${encodeURIComponent(current.id)}/edit`} className="admin-soft-link bg-violet-700 text-white ring-violet-700 hover:bg-violet-800">ویرایش محتوا</Link>
+              <Link href={publicPath} target="_blank" className="admin-soft-link">مشاهده عمومی</Link>
+              <Button variant="secondary" onClick={load} disabled={loading}><RefreshCw className="h-4 w-4" /> به‌روزرسانی</Button>
+            </div>
+          }
+        />
+        <PermissionNotice critical />
+        {message ? <ToastNotice message={message} onClose={() => setMessage(null)} /> : null}
+        <ContentDetailPreview item={current} entity={entity} />
+        <Card className="p-4">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+            <div>
+              <p className="text-sm font-black text-slate-950">اقدام‌های مدیریتی</p>
+              <p className="mt-1 text-xs font-bold text-slate-500">تغییر وضعیت یا حذف از همین صفحه انجام می‌شود؛ ویرایش محتوا در صفحه ویرایش جداست.</p>
+            </div>
+            <div className="flex flex-wrap justify-end gap-2">
+              <SmartContentActions item={current} onStatus={quickStatus} />
+              <Button size="sm" variant="danger" onClick={() => deleteItem(current)}><Trash2 className="h-4 w-4" /> حذف</Button>
+            </div>
+          </div>
+        </Card>
+        <AdminInlineComments
+          entityType={commentsEntityType(entity)}
+          entityId={current.id}
+          entityTitle={current.title}
+          onRowsChange={({ count }) => {
+            setItems((prev) => prev.map((item) => item.id === current.id ? { ...item, discussionCount: count, commentCount: count } : item));
+            set("commentCount", String(count));
+          }}
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      <PageHeader
+        title={`ویرایش ${copy.singular}`}
+        description="این صفحه فقط برای ویرایش محتواست؛ لیست و جزئیات هرکدام صفحه جدا دارند."
+        badge={copy.badge}
+        action={
+          <div className="flex flex-wrap gap-2">
+            <Link href={`${adminBasePath}/${encodeURIComponent(current.id)}`} className="admin-soft-link">بازگشت به جزئیات</Link>
+            <Link href={adminBasePath} className="admin-soft-link">لیست {copy.singular}ها</Link>
+            <Button variant="secondary" onClick={load} disabled={loading}><RefreshCw className="h-4 w-4" /> به‌روزرسانی</Button>
+          </div>
+        }
+      />
+      <PermissionNotice critical />
+      {message ? <ToastNotice message={message} onClose={() => setMessage(null)} /> : null}
+      <Editor
+        entity={entity}
+        draft={draft}
+        setDraft={setDraft}
+        set={set}
+        owners={owners}
+        selectedItem={selectedItem}
+        saving={saving}
+        uploading={uploading}
+        onSave={saveDraft}
+        onCreate={startCreate}
+        onUploadCover={uploadCover}
+        onUploadGallery={uploadGallery}
+        onUploadVideo={uploadVideo}
+        onAddGalleryUrl={addGalleryUrl}
+        showCreateAction={false}
+        showComments={false}
+      />
+    </div>
+  );
+}
+
+
+function ContentDetailPreview({
+  item,
+  entity,
+}: {
+  item: AdminContent;
+  entity: Entity;
+}) {
+  const copy = ENTITY_COPY[entity];
+  const fallbackIcon =
+    entity === "campaigns"
+      ? HeartHandshake
+      : entity === "ideas"
+        ? Sparkles
+        : Megaphone;
+  const cover = item.coverImage || item.image;
+  const gallery = Array.isArray(item.gallery) ? item.gallery : [];
+  const targetAmount = itemNumber(item, "targetAmount");
+  const currentAmount = itemNumber(item, "currentAmount", "collectedAmount");
+  const percent = targetAmount ? Math.min(100, Math.round((currentAmount / targetAmount) * 100)) : 0;
+  return (
+    <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
+      <Card className="overflow-hidden">
+        <div className="relative min-h-[260px] bg-slate-950">
+          {cover ? (
+            <img src={cover} alt={item.title} className="h-[320px] w-full object-cover opacity-95" />
+          ) : (
+            <div className="h-[320px]">
+              <EntityFallbackIcon entity={entity} icon={fallbackIcon} />
+            </div>
+          )}
+          <div className="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/20 to-transparent" />
+          <div className="absolute bottom-0 right-0 left-0 p-5 text-white">
+            <div className="mb-3 flex flex-wrap items-center gap-2">
+              <StatusBadge status={item.status} />
+              <Badge tone={statusTone(item.status)}>{item.riskLevel || "ریسک ثبت نشده"}</Badge>
+              {item.category ? <Badge tone="violet">{item.category}</Badge> : null}
+            </div>
+            <h1 className="text-2xl font-black leading-10 md:text-3xl">{item.title}</h1>
+            <p className="mt-3 max-w-3xl text-sm font-bold leading-7 text-white/80">
+              {item.summary || item.subtitle || copy.emptyTitle}
+            </p>
+          </div>
+        </div>
+        <div className="space-y-5 p-5">
+          <ContentStatPills item={item} entity={entity} />
+          <div className="grid gap-3 md:grid-cols-3">
+            <InfoTile title="مالک" value={item.ownerName || item.creatorName || "—"} />
+            <InfoTile title="مرحله" value={item.stage || item.statusLabel || item.status || "—"} />
+            <InfoTile title="آخرین تغییر" value={item.updatedAtFa || item.publishedAtFa || item.createdAtFa || "—"} />
+          </div>
+          <div className="rounded-[1.5rem] bg-slate-50 p-4 ring-1 ring-slate-100">
+            <p className="text-xs font-black text-slate-400">توضیحات کامل</p>
+            <p className="mt-2 whitespace-pre-wrap text-sm font-bold leading-8 text-slate-700">
+              {item.description || "توضیحی ثبت نشده است."}
+            </p>
+          </div>
+          {entity !== "campaigns" ? (
+            <div className="grid gap-3 md:grid-cols-2">
+              <InfoTile title="مخاطب / مسئله" value={item.audience || item.problem || "—"} multiline />
+              <InfoTile title="راه‌حل / وضعیت فعلی" value={item.solution || item.currentSolution || item.solutionStatus || "—"} multiline />
+              <InfoTile title="قیمت/بودجه مورد انتظار" value={String(item.expectedPrice || "—")} />
+              <InfoTile title="لینک مرجع/دمو" value={item.demoUrl || item.referenceUrl || "—"} />
+            </div>
+          ) : (
+            <div className="space-y-3 rounded-[1.5rem] bg-emerald-50/70 p-4 ring-1 ring-emerald-100">
+              <div className="grid gap-3 md:grid-cols-3">
+                <InfoTile title="هدف مالی" value={targetAmount ? `${targetAmount.toLocaleString("fa-IR")} تومان` : "—"} />
+                <InfoTile title="جذب‌شده" value={currentAmount ? `${currentAmount.toLocaleString("fa-IR")} تومان` : "—"} />
+                <InfoTile title="همراهان" value={String(item.supporterCount || "—")} />
+              </div>
+              {targetAmount ? (
+                <div>
+                  <div className="h-3 overflow-hidden rounded-full bg-white ring-1 ring-emerald-100">
+                    <div className="h-full rounded-full bg-emerald-500" style={{ width: `${percent}%` }} />
+                  </div>
+                  <p className="mt-2 text-xs font-black text-emerald-700">{percent.toLocaleString("fa-IR")}٪ از هدف همراهی</p>
+                </div>
+              ) : null}
+            </div>
+          )}
+          {item.videoUrl ? (
+            <div className="rounded-[1.5rem] bg-slate-950 p-3">
+              <ContentVideoPlayer src={item.videoUrl} title={item.title} />
+            </div>
+          ) : null}
+        </div>
+      </Card>
+
+      <div className="space-y-4">
+        <Card className="p-4">
+          <p className="text-sm font-black text-slate-950">نمای صاحب محتوا</p>
+          <p className="mt-2 text-xs font-bold leading-6 text-slate-500">
+            این خلاصه برای ادمین همان دیدی را می‌دهد که صاحب نیاز، ایده یا همراهی در صفحه خودش نیاز دارد ببیند.
+          </p>
+          <div className="mt-4 grid gap-2">
+            <InfoTile title="شناسه" value={item.id} />
+            <InfoTile title="Slug" value={item.slug || "—"} />
+            <InfoTile title="انتشار" value={item.publishedAtFa || item.createdAtFa || "—"} />
+            <InfoTile title="گفت‌وگو" value={`${metricDiscussion(item).toLocaleString("fa-IR")} پیام`} />
+          </div>
+        </Card>
+        {gallery.length ? (
+          <Card className="p-4">
+            <p className="text-sm font-black text-slate-950">گالری رسانه‌ها</p>
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              {gallery.slice(0, 6).map((media) => (
+                <div key={media.src} className="overflow-hidden rounded-2xl bg-slate-100 ring-1 ring-slate-100">
+                  <img src={media.src} alt={media.alt || item.title} className="h-24 w-full object-cover" />
+                </div>
+              ))}
+            </div>
+          </Card>
+        ) : null}
+        {item.tags?.length ? (
+          <Card className="p-4">
+            <p className="text-sm font-black text-slate-950">تگ‌ها</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {item.tags.map((tag) => <Badge key={tag}>{tag}</Badge>)}
+            </div>
+          </Card>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+function InfoTile({
+  title,
+  value,
+  multiline = false,
+}: {
+  title: string;
+  value: ReactNode;
+  multiline?: boolean;
+}) {
+  return (
+    <div className="rounded-2xl bg-white p-3 ring-1 ring-slate-100">
+      <p className="text-[11px] font-black text-slate-400">{title}</p>
+      <p className={cn("mt-1 text-sm font-black text-slate-800", multiline ? "whitespace-pre-wrap leading-7" : "truncate")}>
+        {value}
+      </p>
+    </div>
+  );
+}
+
+function MetricCard({
+  title,
+  value,
+  tone = "slate",
+  icon,
+}: {
+  title: string;
+  value: ReactNode;
+  tone?: "violet" | "emerald" | "amber" | "rose" | "slate";
+  icon?: ReactNode;
+}) {
+  const tones = {
+    violet: "bg-violet-50 text-violet-700 ring-violet-100",
+    emerald: "bg-emerald-50 text-emerald-700 ring-emerald-100",
+    amber: "bg-amber-50 text-amber-700 ring-amber-100",
+    rose: "bg-rose-50 text-rose-700 ring-rose-100",
+    slate: "bg-slate-50 text-slate-700 ring-slate-100",
+  };
+  return (
+    <Card className="p-4">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-xs font-black text-slate-500">{title}</p>
+          <div className="mt-2 text-2xl font-black text-slate-950">{value}</div>
+        </div>
+        <div
+          className={[
+            "grid h-10 w-10 place-items-center rounded-2xl ring-1",
+            tones[tone],
+          ].join(" ")}
+        >
+          {icon}
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+function ContentRow({
+  item,
+  entity,
+  onStatus,
+  onDelete,
+}: {
+  item: AdminContent;
+  entity: Entity;
+  onStatus: (item: AdminContent, nextStatus: string) => void | Promise<void>;
+  onDelete: (item: AdminContent) => void | Promise<void>;
+}) {
+  const primaryMetric =
+    entity === "campaigns"
+      ? itemNumber(item, "supporterCount")
+      : metricSupport(item, entity);
+  const fallbackIcon =
+    entity === "campaigns"
+      ? HeartHandshake
+      : entity === "ideas"
+        ? Sparkles
+        : Megaphone;
+  const publicPath = contentPublicPath(entity, item);
+  const detailPath = `${contentAdminPath(entity)}/${encodeURIComponent(item.id)}`;
+  const editPath = `${detailPath}/edit`;
+  const isLive = item.status === "approved" || item.status === "published";
+  const toneIcon =
+    entity === "campaigns"
+      ? "from-emerald-500 to-teal-500"
+      : entity === "ideas"
+        ? "from-fuchsia-500 to-violet-600"
+        : "from-violet-600 to-indigo-600";
+  return (
+    <article className="group relative overflow-hidden bg-white transition hover:bg-violet-50/25">
+      <div className="absolute inset-y-5 right-0 w-1 rounded-l-full bg-violet-600 opacity-0 transition group-hover:opacity-100" />
+      <div className="grid gap-4 p-4 lg:grid-cols-[116px_minmax(0,1fr)] lg:p-5">
+        <Link
+          href={detailPath}
+          className="group/media relative min-h-[116px] overflow-hidden rounded-[1.75rem] bg-slate-100 text-right ring-1 ring-slate-100 transition hover:ring-violet-200"
+        >
+          {item.coverImage || item.image ? (
+            <img
+              src={item.coverImage || item.image}
+              alt={item.title}
+              className="h-full min-h-[116px] w-full object-cover transition duration-300 group-hover/media:scale-105"
+            />
+          ) : (
+            <EntityFallbackIcon entity={entity} icon={fallbackIcon} />
+          )}
+          <span
+            className={cn(
+              "absolute right-3 top-3 grid h-10 w-10 place-items-center rounded-2xl bg-gradient-to-br text-white shadow-lg shadow-violet-200 ring-1 ring-white/50",
+              toneIcon,
+            )}
+          >
+            {entity === "campaigns" ? (
+              <HeartHandshake className="h-5 w-5" />
+            ) : entity === "ideas" ? (
+              <Sparkles className="h-5 w-5" />
+            ) : (
+              <Megaphone className="h-5 w-5" />
+            )}
+          </span>
+        </Link>
+
+        <div className="min-w-0 rounded-[1.75rem] border border-slate-100 bg-white/80 p-4 shadow-[0_14px_40px_rgba(15,23,42,0.04)] transition group-hover:border-violet-100 group-hover:shadow-[0_20px_60px_rgba(124,58,237,0.10)]">
+          <div className="flex flex-col gap-3 xl:flex-row xl:items-start xl:justify-between">
+            <div className="min-w-0 flex-1">
+              <div className="mb-2 flex flex-wrap items-center gap-2">
+                <StatusBadge status={item.status} />
+                <Badge tone={statusTone(item.status)}>{item.riskLevel || "ریسک ثبت نشده"}</Badge>
+                {item.scheduledApprovalAt ? (
+                  <Badge tone="violet">
+                    <CalendarClock className="h-3.5 w-3.5" /> زمان‌بندی
+                  </Badge>
+                ) : null}
+                {isLive ? <Badge tone="emerald">قابل مشاهده</Badge> : null}
+              </div>
+              <Link
+                href={detailPath}
+                className="block max-w-full text-right text-lg font-black leading-8 text-slate-950 transition hover:text-violet-700"
+              >
+                {item.title}
+              </Link>
+              <p className="mt-1 line-clamp-2 max-w-4xl text-sm font-bold leading-7 text-slate-500">
+                {item.summary || item.subtitle || item.description || "خلاصه‌ای ثبت نشده است."}
+              </p>
+            </div>
+
+            <div className="flex shrink-0 flex-wrap items-center gap-2 xl:justify-end">
+              <Link href={detailPath} className="admin-soft-link min-h-10 justify-center px-3 text-xs">
+                <Eye className="h-4 w-4" /> جزئیات
+              </Link>
+              <Link href={editPath} className="admin-soft-link min-h-10 justify-center bg-violet-700 px-3 text-xs text-white ring-violet-700 hover:bg-violet-800">
+                ویرایش محتوا
+              </Link>
+            </div>
+          </div>
+
+          <ContentStatPills item={item} entity={entity} />
+
+          <div className="mt-4 flex flex-col gap-3 border-t border-slate-100 pt-4 xl:flex-row xl:items-center xl:justify-between">
+            <div className="grid gap-2 text-[11px] font-black text-slate-400 sm:grid-cols-2 lg:grid-cols-4">
+              <span className="rounded-2xl bg-slate-50 px-3 py-2">مالک: {item.ownerName || item.creatorName || "—"}</span>
+              <span className="rounded-2xl bg-slate-50 px-3 py-2">دسته: {item.category || "بدون دسته"}</span>
+              <span className="rounded-2xl bg-slate-50 px-3 py-2">آپدیت: {item.updatedAtFa || item.publishedAtFa || "—"}</span>
+              <span className="rounded-2xl bg-slate-50 px-3 py-2">
+                {primaryMetric ? primaryMetric.toLocaleString("fa-IR") : "۰"} {entity === "campaigns" ? "همراه" : "تعامل"}
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 xl:justify-end">
+              <SmartContentActions item={item} onStatus={onStatus} />
+              <Button size="sm" variant="danger" onClick={() => onDelete(item)}>
+                <Trash2 className="h-4 w-4" /> حذف
+              </Button>
+              <Link
+                href={publicPath}
+                target="_blank"
+                className="inline-flex min-h-9 items-center justify-center rounded-2xl bg-white px-3 text-xs font-black text-violet-700 ring-1 ring-violet-100 transition hover:bg-violet-50 hover:text-violet-900"
+              >
+                مشاهده عمومی
+              </Link>
+            </div>
+          </div>
+        </div>
+      </div>
+    </article>
+  );
+}
+
+function EntityFallbackIcon({
+  entity,
+  icon: Icon,
+}: {
+  entity: Entity;
+  icon: typeof Megaphone;
+}) {
+  const tone =
+    entity === "campaigns"
+      ? "from-emerald-500 via-teal-500 to-cyan-500"
+      : entity === "ideas"
+        ? "from-amber-400 via-orange-500 to-rose-500"
+        : "from-violet-600 via-fuchsia-600 to-indigo-600";
+  return (
+    <div
+      className={`grid h-24 place-items-center bg-gradient-to-br ${tone} text-white`}
+    >
+      <div className="grid h-14 w-14 place-items-center rounded-3xl bg-white/18 shadow-[0_20px_50px_rgba(15,23,42,0.25)] ring-1 ring-white/25 backdrop-blur">
+        <Icon className="h-7 w-7" />
+      </div>
+    </div>
+  );
+}
+
+function ContentStatPills({
+  item,
+  entity,
+}: {
+  item: AdminContent;
+  entity: Entity;
+}) {
+  const views = metricViews(item, entity);
+  const popularity = metricPopularity(item, entity);
+  const discussions = metricDiscussion(item);
+  const support = metricSupport(item, entity);
+  const funded =
+    entity === "campaigns"
+      ? itemNumber(item, "currentAmount", "collectedAmount")
+      : 0;
+  const ready = entity === "ideas" ? metricReady(item) : 0;
+  const pills = [
+    {
+      key: "views",
+      label: "بازدید",
+      value: views,
+      icon: Eye,
+      show: Boolean(views),
+    },
+    {
+      key: "popular",
+      label: "محبوبیت",
+      value: popularity,
+      icon: Flame,
+      show: Boolean(popularity),
+    },
+    {
+      key: "discussion",
+      label: "گفت‌وگو",
+      value: discussions,
+      icon: MessageCircle,
+      show: Boolean(discussions),
+    },
+    {
+      key: "support",
+      label: entity === "campaigns" ? "همراه" : "تقاضا",
+      value: support,
+      icon: Users,
+      show: Boolean(support),
+    },
+    {
+      key: "funded",
+      label: "جذب",
+      value: funded,
+      icon: BarChart3,
+      show: Boolean(funded),
+    },
+    {
+      key: "ready",
+      label: "آمادگی",
+      value: ready,
+      icon: Star,
+      show: Boolean(ready),
+    },
+  ]
+    .filter((x) => x.show)
+    .slice(0, 4);
+  if (!pills.length) return null;
+  return (
+    <div className="mt-3 flex flex-wrap gap-2">
+      {pills.map((pill) => {
+        const Icon = pill.icon;
+        return (
+          <span
+            key={pill.key}
+            className="inline-flex items-center gap-1.5 rounded-2xl bg-slate-50 px-2.5 py-1 text-[11px] font-black text-slate-500 ring-1 ring-slate-100"
+          >
+            <Icon className="h-3.5 w-3.5 text-violet-500" />
+            {pill.value.toLocaleString("fa-IR")} {pill.label}
+          </span>
+        );
+      })}
+    </div>
+  );
+}
+
+function ToastNotice({
+  message,
+  onClose,
+}: {
+  message: { type: "ok" | "error"; text: string };
+  onClose: () => void;
+}) {
+  useEffect(() => {
+    const timer = window.setTimeout(onClose, 4200);
+    return () => window.clearTimeout(timer);
+  }, [message.text, onClose]);
+  const ok = message.type === "ok";
+  return (
+    <div
+      className="admin-toast fixed bottom-6 left-6 z-[80] max-w-[calc(100vw-3rem)] sm:max-w-md"
+      role="status"
+      aria-live="polite"
+    >
+      <div
+        className={cn(
+          "flex items-start gap-3 rounded-[1.25rem] border bg-white/95 p-4 text-sm font-black shadow-[0_24px_70px_rgba(15,23,42,0.18)] backdrop-blur-xl",
+          ok
+            ? "border-emerald-100 text-emerald-800"
+            : "border-rose-100 text-rose-800",
+        )}
+      >
+        <span
+          className={cn(
+            "grid h-9 w-9 shrink-0 place-items-center rounded-2xl",
+            ok ? "bg-emerald-50 text-emerald-600" : "bg-rose-50 text-rose-600",
+          )}
+        >
+          {ok ? (
+            <CheckCircle2 className="h-5 w-5" />
+          ) : (
+            <AlertTriangle className="h-5 w-5" />
+          )}
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-xs text-slate-400">
+            {ok ? "عملیات موفق" : "خطا در عملیات"}
+          </p>
+          <p className="mt-1 leading-6 text-slate-800">{message.text}</p>
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          className="grid h-8 w-8 cursor-pointer place-items-center rounded-xl text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+        >
+          <X className="h-4 w-4" />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function ContentStatusFilter({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const options = [
+    { value: "all", label: "همه وضعیت‌ها" },
+    ...REVIEW_STATUS_OPTIONS.map(([statusValue, label]) => ({
+      value: statusValue,
+      label,
+    })),
+  ];
+  return (
+    <FilterSelect
+      label="فیلتر وضعیت"
+      value={value}
+      onChange={onChange}
+      options={options}
+      className="w-full sm:w-[260px]"
+    />
+  );
+}
+
+function ContentSortFilter({
+  entity,
+  value,
+  onChange,
+}: {
+  entity: Entity;
+  value: ContentSortKey;
+  onChange: (value: ContentSortKey) => void;
+}) {
+  const options = sortOptionsFor(entity).map((option) => ({
+    value: option.value,
+    label: option.label,
+  }));
+  const selected = sortOptionsFor(entity).find(
+    (option) => option.value === value,
+  );
+  return (
+    <div>
+      <FilterSelect
+        label="مرتب‌سازی موجودیت"
+        value={value}
+        onChange={(next) => onChange(next as ContentSortKey)}
+        options={options}
+        className="w-full"
+      />
+      {selected?.hint ? (
+        <p className="mt-1 text-[11px] font-bold leading-5 text-slate-400">
+          {selected.hint}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+function ContentPagination({
+  page,
+  pageCount,
+  total,
+  pageSize,
+  onPageChange,
+}: {
+  page: number;
+  pageCount: number;
+  total: number;
+  pageSize: number;
+  onPageChange: (page: number) => void;
+}) {
+  const from = (page - 1) * pageSize + 1;
+  const to = Math.min(total, page * pageSize);
+  const pages = Array.from(
+    { length: pageCount },
+    (_, index) => index + 1,
+  ).filter((p) => p === 1 || p === pageCount || Math.abs(p - page) <= 1);
+  const compactPages = pages.reduce<number[]>((acc, p) => {
+    const last = acc[acc.length - 1];
+    if (last && p - last > 1) acc.push(-p);
+    acc.push(p);
+    return acc;
+  }, []);
+  return (
+    <div className="flex flex-col gap-3 border-t border-slate-100 bg-slate-50/80 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+      <p className="text-xs font-black text-slate-500">
+        نمایش {from.toLocaleString("fa-IR")} تا {to.toLocaleString("fa-IR")} از{" "}
+        {total.toLocaleString("fa-IR")} مورد
+      </p>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          size="sm"
+          variant="secondary"
+          disabled={page <= 1}
+          onClick={() => onPageChange(Math.max(1, page - 1))}
+        >
+          قبلی
+        </Button>
+        <div className="flex flex-wrap gap-1.5">
+          {compactPages.map((p) =>
+            p < 0 ? (
+              <span
+                key={p}
+                className="grid h-8 w-8 place-items-center rounded-xl text-xs font-black text-slate-400"
+              >
+                …
+              </span>
+            ) : (
+              <button
+                key={p}
+                type="button"
+                onClick={() => onPageChange(p)}
+                className={cn(
+                  "grid h-8 min-w-8 cursor-pointer place-items-center rounded-xl px-2 text-xs font-black transition",
+                  p === page
+                    ? "bg-violet-700 text-white shadow-lg shadow-violet-200"
+                    : "bg-white text-slate-500 ring-1 ring-slate-100 hover:bg-violet-50 hover:text-violet-700",
+                )}
+              >
+                {p.toLocaleString("fa-IR")}
+              </button>
+            ),
+          )}
+        </div>
+        <Button
+          size="sm"
+          variant="secondary"
+          disabled={page >= pageCount}
+          onClick={() => onPageChange(Math.min(pageCount, page + 1))}
+        >
+          بعدی
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function SmartContentActions({
+  item,
+  onStatus,
+}: {
+  item: AdminContent;
+  onStatus: (item: AdminContent, nextStatus: string) => void | Promise<void>;
+}) {
+  const isLive = item.status === "approved" || item.status === "published";
+  const isRemoved = item.status === "removed";
+  if (isRemoved)
+    return (
+      <Button
+        size="sm"
+        variant="warning"
+        onClick={() => onStatus(item, "pending_review")}
+      >
+        بازگشت به بررسی
+      </Button>
+    );
+  if (isLive) {
+    return (
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button
+          size="sm"
+          variant="info"
+          onClick={() => onStatus(item, "paused")}
+        >
+          توقف
+        </Button>
+        <Button
+          size="sm"
+          variant="danger"
+          onClick={() => onStatus(item, "rejected")}
+        >
+          رد
+        </Button>
+      </div>
+    );
+  }
+  return (
+    <div className="flex flex-wrap justify-end gap-2">
+      <Button
+        size="sm"
+        variant="success"
+        onClick={() => onStatus(item, "approved")}
+      >
+        تأیید
+      </Button>
+      {item.status !== "needs_edit" ? (
+        <Button
+          size="sm"
+          variant="warning"
+          onClick={() => onStatus(item, "needs_edit")}
+        >
+          نیازمند اصلاح
+        </Button>
+      ) : null}
+      {item.status !== "paused" ? (
+        <Button
+          size="sm"
+          variant="info"
+          onClick={() => onStatus(item, "paused")}
+        >
+          توقف
+        </Button>
+      ) : null}
+    </div>
+  );
+}
+
+function LoadingRows() {
+  return (
+    <div className="grid place-items-center p-12 text-center text-sm font-black text-slate-500">
+      <Loader2 className="mb-3 h-6 w-6 animate-spin text-violet-700" />
+      در حال دریافت داده‌های واقعی…
+    </div>
+  );
+}
+
+function EmptyList({ singular }: { singular: string }) {
+  return (
+    <div className="grid place-items-center p-12 text-center">
+      <p className="text-base font-black text-slate-950">
+        فعلاً {singular}ی پیدا نشد
+      </p>
+      <p className="mt-2 text-sm font-bold text-slate-500">
+        فیلترها را پاک کن یا مرتب‌سازی را تغییر بده.
+      </p>
+    </div>
+  );
+}
+
+function Editor({
+  entity,
+  draft,
+  setDraft,
+  set,
+  owners,
+  selectedItem,
+  saving,
+  uploading,
+  onSave,
+  onCreate,
+  onUploadCover,
+  onUploadGallery,
+  onUploadVideo,
+  onAddGalleryUrl,
+  showCreateAction = true,
+  showComments = true,
+}: {
+  entity: Entity;
+  draft: Draft;
+  setDraft: (next: Draft | ((prev: Draft) => Draft)) => void;
+  set: <K extends keyof Draft>(key: K, value: Draft[K]) => void;
+  owners: Owner[];
+  selectedItem?: AdminContent;
+  saving: boolean;
+  uploading: string | null;
+  onSave: () => void;
+  onCreate: () => void;
+  onUploadCover: (file?: File) => void;
+  onUploadGallery: (files?: FileList | null) => void;
+  onUploadVideo: (file?: File) => void;
+  onAddGalleryUrl: () => void;
+  showCreateAction?: boolean;
+  showComments?: boolean;
+}) {
+  const copy = ENTITY_COPY[entity];
+  const categories =
+    entity === "campaigns"
+      ? CAMPAIGN_CATEGORIES
+      : entity === "ideas"
+        ? IDEA_CATEGORIES
+        : NEED_CATEGORIES;
+
+  function removeGallery(src: string) {
+    const next = draft.gallery.filter((item) => item.src !== src);
+    set("gallery", next);
+    if (draft.coverImage === src) set("coverImage", next[0]?.src ?? "");
+  }
+
+  return (
+    <Card className="admin-right-rail overflow-hidden">
+      <div className="border-b border-slate-100 bg-gradient-to-l from-violet-50 via-white to-white p-4">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <p className="text-xs font-black text-violet-700">
+              {draft.id ? `ویرایش ${copy.singular}` : copy.createVerb}
+            </p>
+            <h2 className="mt-1 text-lg font-black text-slate-950">
+              {draft.title || copy.emptyTitle}
+            </h2>
+            <p className="mt-1 text-xs font-bold leading-6 text-slate-500">
+              مالک، وضعیت، رسانه‌ها و جزئیات اصلی را از همین فرم مدیریت کن.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {draft.id ? (
+              <StatusBadge status={draft.status} />
+            ) : (
+              <Badge tone="violet">New</Badge>
+            )}
+            {draft.id ? (
+              <Link
+                href={contentPublicPath(entity, { id: draft.id || "", slug: draft.slug })}
+                target="_blank"
+                className="admin-soft-link bg-white text-violet-700 ring-violet-100 hover:bg-violet-50"
+              >
+                نمای عمومی
+              </Link>
+            ) : null}
+          </div>
+        </div>
+      </div>
+
+      <div className="max-h-[calc(100dvh-190px)] space-y-5 overflow-y-auto p-4 admin-scrollbar">
+        <Section title="مالک و وضعیت">
+          <div className="grid gap-3 md:grid-cols-2">
+            <Field
+              label="ثبت/انتساب به نام کاربر"
+              hint="برای ساخت مورد جدید اجباری است؛ برای ویرایش هم مالک را تغییر می‌دهد."
+            >
+              <Select
+                value={draft.ownerId}
+                onChange={(v) => {
+                  const owner = owners.find((o) => o.id === v);
+                  setDraft((prev) => ({
+                    ...prev,
+                    ownerId: v,
+                    ownerName: owner?.label ?? prev.ownerName,
+                  }));
+                }}
+              >
+                <option value="">انتخاب کاربر…</option>
+                {owners.map((o) => (
+                  <option key={o.id} value={o.id}>
+                    {o.label} {o.phone ? `· ${o.phone}` : ""}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="نام نمایشی مالک/سازنده">
+              <TextInput
+                value={draft.ownerName}
+                onChange={(v) => set("ownerName", v)}
+                placeholder="مثلاً تیم رواج"
+              />
+            </Field>
+            <Field label="وضعیت بررسی/انتشار">
+              <Select value={draft.status} onChange={(v) => set("status", v)}>
+                {REVIEW_STATUS_OPTIONS.map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="سطح ریسک">
+              <Select
+                value={draft.riskLevel}
+                onChange={(v) => set("riskLevel", v)}
+              >
+                {RISK_OPTIONS.map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field
+              label="زمان‌بندی تأیید"
+              hint="اگر برای آینده باشد و وضعیت را approved/published بزنی، تا سررسید در صف بررسی می‌ماند."
+            >
+              <TextInput
+                type="datetime-local"
+                value={draft.scheduledApprovalAt}
+                onChange={(v) => set("scheduledApprovalAt", v)}
+              />
+            </Field>
+            <Field label="تاریخ انتشار/تأیید">
+              <TextInput
+                type="datetime-local"
+                value={draft.publishedAt}
+                onChange={(v) => set("publishedAt", v)}
+              />
+            </Field>
+          </div>
+        </Section>
+
+        <Section title={`مشخصات اصلی ${copy.singular}`}>
+          <div className="grid gap-3 md:grid-cols-2">
+            <Field label={`عنوان ${copy.singular}`}>
+              <TextInput
+                value={draft.title}
+                onChange={(v) => set("title", v)}
+              />
+            </Field>
+            <Field label="Slug">
+              <TextInput
+                value={draft.slug}
+                onChange={(v) => set("slug", v)}
+                placeholder="اگر خالی باشد خودکار ساخته می‌شود"
+              />
+            </Field>
+            <Field label="دسته‌بندی">
+              <Select
+                value={draft.category}
+                onChange={(v) => set("category", v)}
+              >
+                <option value="">انتخاب دسته…</option>
+                {categories.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="برچسب‌های کارت">
+              <TextInput
+                value={draft.badges}
+                onChange={(v) => set("badges", v)}
+                placeholder="دعوت فعال، تازه، منتخب"
+              />
+            </Field>
+          </div>
+          <div className="mt-3 space-y-3">
+            <Field label="خلاصه / زیرعنوان">
+              <TextInput
+                value={draft.summary}
+                onChange={(v) => set("summary", v)}
+              />
+            </Field>
+            <Field label="توضیحات کامل">
+              <TextArea
+                value={draft.description}
+                onChange={(v) => set("description", v)}
+                rows={6}
+              />
+            </Field>
+            <Field
+              label="تگ‌ها"
+              hint="با کاما، ویرگول فارسی یا خط جدید جدا کن."
+            >
+              <TextInput value={draft.tags} onChange={(v) => set("tags", v)} />
+            </Field>
+          </div>
+        </Section>
+
+        <Section title="رسانه‌ها: تصویر و ویدیو">
+          <div className="grid gap-3 md:grid-cols-[120px_1fr]">
+            <div className="overflow-hidden rounded-3xl bg-slate-100 ring-1 ring-slate-100">
+              {draft.coverImage ? (
+                <img
+                  src={draft.coverImage}
+                  alt="cover"
+                  className="h-28 w-full object-cover"
+                />
+              ) : (
+                <div className="grid h-28 place-items-center text-xs font-black text-slate-400">
+                  کاور
+                </div>
+              )}
+            </div>
+            <div className="space-y-3">
+              <Field label="آدرس کاور">
+                <TextInput
+                  value={draft.coverImage}
+                  onChange={(v) => set("coverImage", v)}
+                  placeholder="/uploads/... یا URL"
+                />
+              </Field>
+              <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-2xl bg-violet-700 px-3 text-xs font-black text-white hover:bg-violet-800">
+                {uploading === "image" ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Upload className="h-4 w-4" />
+                )}
+                آپلود کاور
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  className="hidden"
+                  onChange={(e) => onUploadCover(e.target.files?.[0])}
+                />
+              </label>
+            </div>
+          </div>
+
+          <div className="mt-4 space-y-3 rounded-3xl bg-slate-50 p-3 ring-1 ring-slate-100">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs font-black text-slate-600">
+                گالری تصاویر ({draft.gallery.length})
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={onAddGalleryUrl}
+                  className="inline-flex h-8 items-center gap-1 rounded-xl bg-white px-3 text-xs font-black text-slate-700 ring-1 ring-slate-100 hover:bg-slate-100"
+                >
+                  <ImagePlus className="h-3.5 w-3.5" /> افزودن URL
+                </button>
+                <label className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-xl bg-white px-3 text-xs font-black text-slate-700 ring-1 ring-slate-100 hover:bg-slate-100">
+                  <Upload className="h-3.5 w-3.5" /> آپلود چند تصویر
+                  <input
+                    type="file"
+                    multiple
+                    accept="image/png,image/jpeg,image/webp"
+                    className="hidden"
+                    onChange={(e) => onUploadGallery(e.target.files)}
+                  />
+                </label>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              {draft.gallery.map((item) => (
+                <div
+                  key={item.src}
+                  className="group relative overflow-hidden rounded-2xl bg-white ring-1 ring-slate-100"
+                >
+                  <img
+                    src={item.src}
+                    alt={item.alt || "gallery"}
+                    className="h-24 w-full object-cover"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => removeGallery(item.src)}
+                    className="absolute left-2 top-2 grid h-7 w-7 place-items-center rounded-full bg-white/90 text-rose-600 opacity-0 shadow group-hover:opacity-100"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => set("coverImage", item.src)}
+                    className="absolute bottom-2 right-2 rounded-full bg-white/90 px-2 py-1 text-[10px] font-black text-slate-700 shadow"
+                  >
+                    کاور
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="mt-4 space-y-3 rounded-3xl bg-slate-950/95 p-3 ring-1 ring-slate-900/10">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="text-xs font-black text-white">ویدیوی معرفی</p>
+                <p className="mt-1 text-[11px] font-bold text-slate-400">
+                  پیش‌نمایش ویدیو همراه با پخش، توقف، تایم‌لاین و تمام‌صفحه.
+                </p>
+              </div>
+              <label className="admin-soft-link cursor-pointer bg-white text-slate-950 ring-white hover:bg-slate-100">
+                {uploading === "video" ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Video className="h-3.5 w-3.5" />
+                )}
+                آپلود ویدیو
+                <input
+                  type="file"
+                  accept="video/mp4,video/webm"
+                  className="hidden"
+                  onChange={(e) => onUploadVideo(e.target.files?.[0])}
+                />
+              </label>
+            </div>
+            <ContentVideoPlayer
+              src={draft.videoUrl}
+              title={draft.title || copy.emptyTitle}
+            />
+            <div className="rounded-3xl bg-white p-3 ring-1 ring-slate-100">
+              <Field
+                label="آدرس ویدیو"
+                hint="برای پخش مستقیم، فایل MP4 یا WEBM وارد کن."
+              >
+                <TextInput
+                  value={draft.videoUrl}
+                  onChange={(v) => set("videoUrl", v)}
+                  placeholder="/uploads/video.mp4 یا لینک ویدیو"
+                />
+              </Field>
+            </div>
+          </div>
+        </Section>
+
+        {entity === "campaigns" ? (
+          <CampaignFields draft={draft} set={set} />
+        ) : (
+          <NeedFields
+            draft={draft}
+            set={set}
+            title={
+              entity === "ideas" ? "فیلدهای تخصصی ایده" : "فیلدهای تخصصی نیاز"
+            }
+          />
+        )}
+
+        {showComments && draft.id ? (
+          <AdminInlineComments
+            entityType={commentsEntityType(entity)}
+            entityId={draft.id}
+            entityTitle={draft.title}
+            onRowsChange={({ count }) => set("commentCount", String(count))}
+          />
+        ) : null}
+
+        <Section title="یادداشت ادمین و ثبت">
+          <Field label="دلیل/یادداشت Audit">
+            <TextArea
+              value={draft.reason}
+              onChange={(v) => set("reason", v)}
+              rows={3}
+              placeholder="مثلاً: تأیید محتوا پس از اصلاح تصاویر"
+            />
+          </Field>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Button onClick={onSave} disabled={saving}>
+              <Save className="h-4 w-4" />{" "}
+              {saving ? "در حال ذخیره…" : "ذخیره تغییرات"}
+            </Button>
+            {showCreateAction ? (
+              <Button variant="secondary" onClick={onCreate}>
+                فرم جدید
+              </Button>
+            ) : null}
+            {selectedItem ? (
+              <Badge tone="emerald">
+                آخرین آپدیت: {selectedItem.updatedAtFa || "—"}
+              </Badge>
+            ) : null}
+          </div>
+        </Section>
+      </div>
+    </Card>
+  );
+}
+
+function formatVideoTime(seconds: number) {
+  if (!Number.isFinite(seconds) || seconds < 0) return "۰:۰۰";
+  const total = Math.floor(seconds);
+  const minutes = Math.floor(total / 60);
+  const rest = total % 60;
+  return `${minutes.toLocaleString("fa-IR")}:${String(rest).padStart(2, "0")}`;
+}
+
+function ContentVideoPlayer({ src, title }: { src?: string; title: string }) {
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const frameRef = useRef<HTMLDivElement | null>(null);
+  const [playing, setPlaying] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [duration, setDuration] = useState(0);
+  const [currentTime, setCurrentTime] = useState(0);
+  const [fullscreen, setFullscreen] = useState(false);
+
+  useEffect(() => {
+    function syncFullscreen() {
+      setFullscreen(document.fullscreenElement === frameRef.current);
+    }
+    document.addEventListener("fullscreenchange", syncFullscreen);
+    return () =>
+      document.removeEventListener("fullscreenchange", syncFullscreen);
+  }, []);
+
+  if (!src)
+    return (
+      <div className="rounded-3xl border border-dashed border-white/15 bg-white/5 p-5 text-center text-xs font-black leading-6 text-slate-400">
+        هنوز ویدیویی ثبت نشده است.
+      </div>
+    );
+
+  async function togglePlay() {
+    const video = videoRef.current;
+    if (!video) return;
+    if (video.paused) await video.play().catch(() => setFailed(true));
+    else video.pause();
+  }
+  async function toggleFullscreen() {
+    const target = frameRef.current;
+    if (!target) return;
+    if (document.fullscreenElement)
+      await document.exitFullscreen().catch(() => undefined);
+    else if (target.requestFullscreen)
+      await target.requestFullscreen().catch(() => undefined);
+  }
+  function seek(value: string) {
+    const video = videoRef.current;
+    const next = Number(value);
+    if (!video || !Number.isFinite(next)) return;
+    video.currentTime = next;
+    setCurrentTime(next);
+  }
+
+  return (
+    <div
+      ref={frameRef}
+      className="admin-video-shell overflow-hidden rounded-[1.2rem] bg-black ring-1 ring-white/10"
+    >
+      <div
+        className={cn(
+          "admin-video-stage relative bg-black",
+          fullscreen ? "h-screen" : "h-56",
+        )}
+      >
+        <video
+          ref={videoRef}
+          src={src}
+          className="h-full w-full object-contain"
+          playsInline
+          preload="metadata"
+          onLoadedMetadata={(e) => setDuration(e.currentTarget.duration || 0)}
+          onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime || 0)}
+          onPlay={() => setPlaying(true)}
+          onPause={() => setPlaying(false)}
+          onEnded={() => setPlaying(false)}
+          onError={() => setFailed(true)}
+        />
+        <button
+          type="button"
+          onClick={togglePlay}
+          className="absolute inset-0 cursor-pointer"
+          aria-label="کنترل پخش ویدیو"
+        />
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-black/85 to-transparent" />
+        <div className="absolute inset-x-3 bottom-3 space-y-3">
+          <div className="flex items-center gap-2 text-[11px] font-black text-white/85">
+            <span>{formatVideoTime(currentTime)}</span>
+            <input
+              type="range"
+              min="0"
+              max={duration || 0}
+              step="0.1"
+              value={Math.min(currentTime, duration || currentTime)}
+              onChange={(e) => seek(e.target.value)}
+              className="admin-video-range"
+              aria-label="تایم‌لاین ویدیو"
+            />
+            <span>{formatVideoTime(duration)}</span>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="max-w-[55%] truncate text-xs font-black text-white">
+              {title}
+            </p>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={togglePlay}
+                className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-2xl bg-white px-3 text-xs font-black text-slate-950 transition hover:-translate-y-0.5"
+              >
+                {playing ? (
+                  <Pause className="h-3.5 w-3.5" />
+                ) : (
+                  <Play className="h-3.5 w-3.5" />
+                )}
+                {playing ? "توقف" : "پخش"}
+              </button>
+              <button
+                type="button"
+                onClick={toggleFullscreen}
+                className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-2xl bg-violet-600 px-3 text-xs font-black text-white transition hover:-translate-y-0.5 hover:bg-violet-700"
+              >
+                {fullscreen ? (
+                  <Minimize2 className="h-3.5 w-3.5" />
+                ) : (
+                  <Maximize2 className="h-3.5 w-3.5" />
+                )}
+                {fullscreen ? "بازگشت" : "تمام‌صفحه"}
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+      {failed ? (
+        <div className="bg-amber-50 px-4 py-3 text-xs font-bold text-amber-800">
+          ویدیو قابل پخش نشد. فایل مستقیم MP4 یا WEBM وارد کن.
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function NeedFields({
+  draft,
+  set,
+  title = "فیلدهای تخصصی نیاز",
+}: {
+  draft: Draft;
+  set: <K extends keyof Draft>(key: K, value: Draft[K]) => void;
+  title?: string;
+}) {
+  return (
+    <Section title={title}>
+      <div className="grid gap-3 md:grid-cols-2">
+        <Field label="مخاطب هدف">
+          <TextInput
+            value={draft.audience}
+            onChange={(v) => set("audience", v)}
+          />
+        </Field>
+        <Field label="وضعیت راه‌حل">
+          <Select
+            value={draft.solutionStatus}
+            onChange={(v) => set("solutionStatus", v)}
+          >
+            {[
+              "بدون راه‌حل",
+              "راه‌حل دستی دارد",
+              "در حال ساخت",
+              "محصول مرتبط دارد",
+            ].map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="مرحله ایده/نیاز">
+          <Select value={draft.stage} onChange={(v) => set("stage", v)}>
+            {NEED_STAGE_OPTIONS.map((s) => (
+              <option key={s} value={s}>
+                {s || "بدون مرحله"}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="قیمت مورد انتظار">
+          <TextInput
+            value={draft.expectedPrice}
+            onChange={(v) => set("expectedPrice", v)}
+            placeholder="مثلاً 150000"
+          />
+        </Field>
+        <Field label="فوریت">
+          <TextInput
+            value={draft.urgency}
+            onChange={(v) => set("urgency", v)}
+            placeholder="بالا، متوسط، پایین"
+          />
+        </Field>
+        <Field label="لینک مرجع">
+          <TextInput
+            value={draft.referenceUrl}
+            onChange={(v) => set("referenceUrl", v)}
+          />
+        </Field>
+        <Field label="Demo URL">
+          <TextInput
+            value={draft.demoUrl}
+            onChange={(v) => set("demoUrl", v)}
+          />
+        </Field>
+        <Field label="امتیاز آمادگی">
+          <TextInput
+            value={draft.readinessScore}
+            onChange={(v) => set("readinessScore", v)}
+            placeholder="0 تا 100"
+          />
+        </Field>
+      </div>
+      <div className="mt-3 space-y-3">
+        <Field label="راه‌حل فعلی / Context">
+          <TextArea
+            value={draft.currentSolution}
+            onChange={(v) => set("currentSolution", v)}
+            rows={3}
+          />
+        </Field>
+        <Field label="صورت مسئله">
+          <TextArea
+            value={draft.problem}
+            onChange={(v) => set("problem", v)}
+            rows={3}
+          />
+        </Field>
+        <Field label="راه‌حل پیشنهادی">
+          <TextArea
+            value={draft.solution}
+            onChange={(v) => set("solution", v)}
+            rows={3}
+          />
+        </Field>
+      </div>
+      <div className="mt-3 grid gap-3 md:grid-cols-3">
+        <Field label="خواهان‌ها">
+          <TextInput
+            value={draft.wantsCount}
+            onChange={(v) => set("wantsCount", v)}
+          />
+        </Field>
+        <Field label="تسترها">
+          <TextInput
+            value={draft.testersCount}
+            onChange={(v) => set("testersCount", v)}
+          />
+        </Field>
+        <Field label="حاضر به پرداخت">
+          <TextInput
+            value={draft.willingToPayCount}
+            onChange={(v) => set("willingToPayCount", v)}
+          />
+        </Field>
+        <Field label="دنبال‌کننده">
+          <TextInput
+            value={draft.followerCount}
+            onChange={(v) => set("followerCount", v)}
+          />
+        </Field>
+        <Field label="کامنت">
+          <TextInput
+            value={draft.commentCount}
+            onChange={(v) => set("commentCount", v)}
+          />
+        </Field>
+        <Field label="مبلغ جمع‌شده">
+          <TextInput
+            value={draft.collectedAmount}
+            onChange={(v) => set("collectedAmount", v)}
+          />
+        </Field>
+      </div>
+      <div className="mt-3">
+        <Field label="نمایش عمومی">
+          <Select
+            value={draft.allowPublic}
+            onChange={(v) => set("allowPublic", v)}
+          >
+            <option value="true">بله، عمومی باشد</option>
+            <option value="false">خیر، مخفی بماند</option>
+          </Select>
+        </Field>
+      </div>
+    </Section>
+  );
+}
+
+function CampaignFields({
+  draft,
+  set,
+}: {
+  draft: Draft;
+  set: <K extends keyof Draft>(key: K, value: Draft[K]) => void;
+}) {
+  return (
+    <Section title="فیلدهای تخصصی همراهی">
+      <div className="grid gap-3 md:grid-cols-2">
+        <Field label="مرحله ساخت">
+          <Select value={draft.stage} onChange={(v) => set("stage", v)}>
+            {CAMPAIGN_STAGE_OPTIONS.map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="نوع همراهی">
+          <Select
+            value={draft.campaignType}
+            onChange={(v) => set("campaignType", v)}
+          >
+            <option value="pre-access">پیش‌دسترسی</option>
+            <option value="pre-order">پیش‌فروش</option>
+            <option value="reward">پاداش مصرفی</option>
+          </Select>
+        </Field>
+        <Field label="مدل جمع‌آوری">
+          <Select
+            value={draft.fundingModel}
+            onChange={(v) => set("fundingModel", v)}
+          >
+            <option value="all-or-nothing">همه یا هیچ</option>
+            <option value="keep-what-you-raise">هر مقداری که جمع شد</option>
+          </Select>
+        </Field>
+        <Field label="هدیه/پاداش اصلی">
+          <TextInput value={draft.gift} onChange={(v) => set("gift", v)} />
+        </Field>
+        <Field label="وضعیت تحویل هدیه">
+          <Select
+            value={draft.giftStatus}
+            onChange={(v) => set("giftStatus", v)}
+          >
+            <option value="pending">در انتظار</option>
+            <option value="delivering">در حال آماده‌سازی</option>
+            <option value="delivered">تحویل‌شده</option>
+          </Select>
+        </Field>
+        <Field label="نقش نمایشی سازنده">
+          <TextInput
+            value={draft.makerRole}
+            onChange={(v) => set("makerRole", v)}
+          />
+        </Field>
+        <Field label="Product ID مرتبط">
+          <TextInput
+            value={draft.productId}
+            onChange={(v) => set("productId", v)}
+          />
+        </Field>
+        <Field label="Need ID مرتبط">
+          <TextInput value={draft.needId} onChange={(v) => set("needId", v)} />
+        </Field>
+      </div>
+      <div className="mt-3 grid gap-3 md:grid-cols-3">
+        <Field label="هدف مالی">
+          <TextInput
+            value={draft.targetAmount}
+            onChange={(v) => set("targetAmount", v)}
+          />
+        </Field>
+        <Field label="مبلغ فعلی">
+          <TextInput
+            value={draft.currentAmount}
+            onChange={(v) => set("currentAmount", v)}
+          />
+        </Field>
+        <Field label="تعداد همراهان">
+          <TextInput
+            value={draft.supporterCount}
+            onChange={(v) => set("supporterCount", v)}
+          />
+        </Field>
+        <Field label="کارمزد رواج (%)">
+          <TextInput
+            value={draft.feePercent}
+            onChange={(v) => set("feePercent", v)}
+          />
+        </Field>
+        <Field label="حداقل حمایت">
+          <TextInput
+            value={draft.minPledge}
+            onChange={(v) => set("minPledge", v)}
+          />
+        </Field>
+        <Field label="مدت روز">
+          <TextInput
+            value={draft.durationDays}
+            onChange={(v) => set("durationDays", v)}
+          />
+        </Field>
+        <Field label="پرداخت فعال؟">
+          <Select
+            value={draft.paymentEnabled}
+            onChange={(v) => set("paymentEnabled", v)}
+          >
+            <option value="false">خیر</option>
+            <option value="true">بله</option>
+          </Select>
+        </Field>
+        <Field label="تاریخ تحویل">
+          <TextInput
+            type="datetime-local"
+            value={draft.deliveryDate}
+            onChange={(v) => set("deliveryDate", v)}
+          />
+        </Field>
+        <Field label="شماره شبا/IBAN داخلی">
+          <TextInput
+            value={draft.bankAccountIban}
+            onChange={(v) => set("bankAccountIban", v)}
+          />
+        </Field>
+      </div>
+      <div className="mt-3 space-y-3">
+        <Field label="سیاست بازگشت وجه">
+          <TextArea
+            value={draft.refundPolicy}
+            onChange={(v) => set("refundPolicy", v)}
+            rows={3}
+          />
+        </Field>
+        <Field label="Rewards JSON یا خطی">
+          <TextArea
+            value={draft.rewards}
+            onChange={(v) => set("rewards", v)}
+            rows={5}
+          />
+        </Field>
+        <Field label="Milestones JSON یا خطی">
+          <TextArea
+            value={draft.milestones}
+            onChange={(v) => set("milestones", v)}
+            rows={5}
+          />
+        </Field>
+        <Field label="Roadmap JSON">
+          <TextArea
+            value={draft.roadmap}
+            onChange={(v) => set("roadmap", v)}
+            rows={5}
+          />
+        </Field>
+        <Field label="FAQ JSON">
+          <TextArea
+            value={draft.faq}
+            onChange={(v) => set("faq", v)}
+            rows={5}
+          />
+        </Field>
+      </div>
+    </Section>
+  );
+}
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="rounded-[1.35rem] border border-slate-100 bg-white p-4 shadow-sm shadow-slate-100/50">
+      <h3 className="mb-3 text-sm font-black text-slate-900">{title}</h3>
+      {children}
+    </section>
+  );
+}

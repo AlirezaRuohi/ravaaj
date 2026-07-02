@@ -1,0 +1,63 @@
+import { NextResponse } from "next/server";
+import { prisma } from "@/lib/db/prisma";
+import { getSessionUserId } from "@/lib/auth/session";
+
+export const dynamic = "force-dynamic";
+
+export async function GET() {
+  const userId = await getSessionUserId();
+  if (!userId) return NextResponse.json({ products: [], loggedIn: false });
+
+  const rows = await prisma.product.findMany({
+    where: { creatorId: userId },
+    orderBy: { createdAt: "desc" },
+  });
+
+  const ids = rows.map((r) => r.id);
+  const slugs = rows.map((r) => r.slug);
+
+  // آمار واقعیِ مدیریتی: تعداد گفت‌وگوها + حمایت/دنبال‌کننده‌های واقعی
+  const [discCounts, interCounts] = await Promise.all([
+    ids.length
+      ? prisma.discussion.groupBy({ by: ["productId"], where: { productId: { in: ids } }, _count: { _all: true } })
+      : Promise.resolve([] as Array<{ productId: string | null; _count: { _all: number } }>),
+    slugs.length
+      ? prisma.entityInteraction.groupBy({ by: ["slug", "type"], where: { entityType: "product", slug: { in: slugs } }, _count: { _all: true } })
+      : Promise.resolve([] as Array<{ slug: string; type: string; _count: { _all: number } }>),
+  ]);
+
+  const discMap = new Map(discCounts.map((d) => [d.productId, d._count._all]));
+  const supMap = new Map<string, number>();
+  const folMap = new Map<string, number>();
+  for (const i of interCounts) {
+    if (i.type === "support") supMap.set(i.slug, i._count._all);
+    if (i.type === "follow") folMap.set(i.slug, i._count._all);
+  }
+
+  return NextResponse.json({
+    loggedIn: true,
+    products: rows.map((p) => {
+      const meta = (p.metadata ?? {}) as { gallery?: Array<{ src?: string }>; platform?: string; language?: string; accessModel?: string };
+      return {
+        slug: p.slug,
+        title: p.title,
+        tagline: p.tagline,
+        description: p.description,
+        category: p.category,
+        status: p.status,
+        viewCount: p.viewCount,
+        reactionCount: p.reactionCount,
+        saveCount: p.saveCount,
+        discussionCount: discMap.get(p.id) ?? 0,
+        supportCount: supMap.get(p.slug) ?? 0,
+        followerCount: folMap.get(p.slug) ?? p.followCount,
+        cover: meta.gallery?.[0]?.src ?? "",
+        website: p.website ?? "",
+        platform: meta.platform ?? "",
+        language: meta.language ?? "",
+        accessModel: meta.accessModel ?? "",
+        createdAt: p.createdAt.toISOString(),
+      };
+    }),
+  });
+}

@@ -54,7 +54,7 @@ function AvatarStack({ avatars }: { avatars: RavajHeroAvatar[] }) {
           key={`${avatar.src}-${index}`}
           className="ravaj-social-proof__avatar"
           style={{ animationDelay: `${index * 90}ms` }}
-          title={avatar.name ?? avatar.alt}
+          data-tooltip={avatar.name ?? avatar.alt}
         >
           <Image
             src={avatar.src}
@@ -534,7 +534,7 @@ export default function RavajHero({
             <Link
               href={discoverHref}
               aria-label="کشف محصولات تازه در رواج"
-              title="کشف محصولات تازه در رواج"
+              data-tooltip="کشف محصولات تازه در رواج"
               className="ravaj-cta ravaj-cta-primary inline-flex min-h-[58px] flex-1 items-center justify-center gap-4 rounded-2xl bg-gradient-to-l from-[#5A1FD3] via-[#6424DA] to-[#7A2CF1] px-6 text-lg font-black text-white shadow-[0_22px_58px_rgba(98,36,218,.30)] transition duration-200 focus-visible:outline-none sm:min-h-[64px] sm:gap-4 sm:px-6 sm:text-lg xl:px-6"
             >
               <span className="whitespace-nowrap">کشف محصولات</span>
@@ -544,7 +544,7 @@ export default function RavajHero({
             <Link
               href={submitProductHref}
               aria-label="ثبت و معرفی محصول تازه در رواج"
-              title="ثبت محصول در رواج"
+              data-tooltip="ثبت محصول در رواج"
               className="ravaj-cta ravaj-cta-secondary inline-flex min-h-[58px] flex-1 items-center justify-center gap-4 rounded-2xl border-2 border-[#F2B52A] bg-white px-6 text-lg font-black text-[#E2A51A] shadow-[0_18px_42px_rgba(242,181,42,.10)] transition duration-200 focus-visible:outline-none sm:min-h-[64px] sm:gap-4 sm:px-6 sm:text-lg xl:px-6"
             >
               <span className="whitespace-nowrap">ثبت محصول</span>

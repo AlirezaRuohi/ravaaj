@@ -1,0 +1,44 @@
+import { NextResponse } from "next/server";
+import { getSessionUserId } from "@/lib/auth/session";
+import {
+  getEntityCounts,
+  getEntityState,
+  isEntityType,
+  isInteractionType,
+  toggleEntityInteraction,
+} from "@/lib/data/interactions";
+
+export const dynamic = "force-dynamic";
+
+export async function GET(req: Request) {
+  const url = new URL(req.url);
+  const entityType = url.searchParams.get("entityType");
+  const slug = url.searchParams.get("slug");
+  if (!isEntityType(entityType) || !slug) {
+    return NextResponse.json({ message: "پارامتر نامعتبر است." }, { status: 400 });
+  }
+
+  const userId = await getSessionUserId();
+  const counts = await getEntityCounts(entityType, slug);
+  const state = userId
+    ? await getEntityState(userId, entityType, slug)
+    : { save: false, support: false, follow: false, vote: false };
+
+  return NextResponse.json({ loggedIn: Boolean(userId), state, counts });
+}
+
+export async function POST(req: Request) {
+  const userId = await getSessionUserId();
+  if (!userId) {
+    return NextResponse.json({ message: "برای این کار ابتدا وارد شو." }, { status: 401 });
+  }
+
+  const body = (await req.json().catch(() => ({}))) as { entityType?: string; slug?: string; type?: string };
+  if (!isEntityType(body.entityType) || !body.slug || !isInteractionType(body.type)) {
+    return NextResponse.json({ message: "درخواست نامعتبر است." }, { status: 400 });
+  }
+
+  const result = await toggleEntityInteraction(userId, body.entityType, body.slug, body.type);
+  const counts = await getEntityCounts(body.entityType, body.slug);
+  return NextResponse.json({ ok: true, active: result.active, type: result.type, counts });
+}

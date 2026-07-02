@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEntityInteraction } from "@/lib/hooks/useEntityInteraction";
 import {
   ArrowLeft,
   BarChart3,
@@ -22,16 +23,16 @@ import {
   PackageCheck,
   Plus,
   Rocket,
+  BadgePlus,
   Search,
   ShoppingBag,
-  Sparkles,
+  Star,
   Target,
   Truck,
   Users,
   X,
   type LucideIcon,
 } from "lucide-react";
-import { listHamrahiItems } from "@/lib/ravaj-hamrahi";
 
 /**
  * مسیر عکس‌های آماده صفحه.
@@ -126,6 +127,9 @@ type Invitation = {
   daysLeft: number;
   createdAt: string;
   verified?: boolean;
+  // وضعیت تعامل کاربر که از API می‌آید تا کارت بدون flash رندر شود
+  interaction?: { save: boolean; support: boolean; follow: boolean; vote: boolean };
+  loggedIn?: boolean;
 };
 
 type Stat = {
@@ -183,7 +187,9 @@ const sortOptions: { value: SortKey; label: string }[] = [
   { value: "newest", label: "جدیدترین" },
 ];
 
-const invitations: Invitation[] = listHamrahiItems() as Invitation[];
+// Hamrahi data is loaded from the database at runtime (see RavajHamrahiPage).
+// This module-level array stays empty; it only feeds the static SEO JSON-LD.
+const invitations: Invitation[] = [];
 
 const hamrahiPageJsonLd = {
   "@context": "https://schema.org",
@@ -334,6 +340,7 @@ function badgeClasses(label: string) {
 }
 
 export default function RavajHamrahiPage() {
+  const [invitations, setInvitations] = useState<Invitation[]>([]);
   const [search, setSearch] = useState("");
   const [quickFilter, setQuickFilter] = useState<QuickFilter>("همه");
   const [category, setCategory] =
@@ -341,22 +348,33 @@ export default function RavajHamrahiPage() {
   const [stage, setStage] = useState<BuildStage>("همه مرحله‌ها");
   const [gift, setGift] = useState<GiftKind>("همه هدیه‌ها");
   const [sort, setSort] = useState<SortKey>("suggested");
-  const [supportedIds, setSupportedIds] = useState<number[]>([1]);
-  const [savedIds, setSavedIds] = useState<number[]>([8]);
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = useResponsiveInvitationPageSize();
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/hamrahi", { credentials: "include" })
+      .then((r) => r.json())
+      .then((d) => {
+        if (active) setInvitations((d.items ?? []) as Invitation[]);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const featured = invitations[0];
 
   const stats: Stat[] = useMemo(
     () => [
-      { label: "دعوت فعال", value: 12, icon: Users, tone: "violet" },
-      { label: "نزدیک هدف", value: 4, icon: Target, tone: "orange" },
-      { label: "همراه این هفته", value: 348, icon: Users, tone: "green" },
-      { label: "هدیه فعال", value: 26, icon: Gift, tone: "violet" },
-      { label: "تازه اضافه‌شده", value: 7, icon: Sparkles, tone: "blue" },
+      { label: "دعوت فعال", value: invitations.length, icon: Users, tone: "violet" },
+      { label: "نزدیک هدف", value: invitations.filter((item) => percentOf(item) >= 75).length, icon: Target, tone: "orange" },
+      { label: "همراهان واقعی", value: invitations.reduce((sum, item) => sum + item.companions, 0), icon: Users, tone: "green" },
+      { label: "هدیه فعال", value: invitations.filter((item) => Boolean(item.gift)).length, icon: Gift, tone: "violet" },
+      { label: "تازه اضافه‌شده", value: invitations.filter((item) => Date.now() - new Date(item.createdAt).getTime() < 14 * 86_400_000).length, icon: BadgePlus, tone: "blue" },
     ],
-    [],
+    [invitations],
   );
 
   const visibleInvitations = useMemo(() => {
@@ -400,7 +418,7 @@ export default function RavajHamrahiPage() {
           item.daysLeft;
         return score(b) - score(a);
       });
-  }, [category, gift, quickFilter, search, sort, stage]);
+  }, [invitations, category, gift, quickFilter, search, sort, stage]);
 
   const totalPages = Math.max(1, Math.ceil(visibleInvitations.length / itemsPerPage));
 
@@ -426,22 +444,6 @@ export default function RavajHamrahiPage() {
         block: "start",
       });
     });
-  }
-
-  function toggleSupport(id: number) {
-    setSupportedIds((current) =>
-      current.includes(id)
-        ? current.filter((item) => item !== id)
-        : [...current, id],
-    );
-  }
-
-  function toggleSave(id: number) {
-    setSavedIds((current) =>
-      current.includes(id)
-        ? current.filter((item) => item !== id)
-        : [...current, id],
-    );
   }
 
   function clearFilters() {
@@ -498,11 +500,7 @@ export default function RavajHamrahiPage() {
       <div className="relative mx-auto w-full max-w-[1536px] px-3 pb-8 pt-[84px] sm:px-5 sm:pb-10 md:pt-[92px] lg:px-8 xl:px-10">
         <Hero stats={stats} />
 
-        <FeaturedInvitation
-          invitation={featured}
-          isSupported={supportedIds.includes(featured.id)}
-          onSupport={toggleSupport}
-        />
+        {featured ? <FeaturedInvitation invitation={featured} /> : null}
 
         <FiltersPanel
           search={search}
@@ -548,13 +546,7 @@ export default function RavajHamrahiPage() {
               <ul className="mt-5 grid list-none grid-cols-1 gap-4 p-0 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                 {paginatedInvitations.map((invitation) => (
                   <li key={invitation.id} className="min-h-full">
-                    <InvitationCard
-                      invitation={invitation}
-                      isSupported={supportedIds.includes(invitation.id)}
-                      isSaved={savedIds.includes(invitation.id)}
-                      onSupport={toggleSupport}
-                      onSave={toggleSave}
-                    />
+                    <InvitationCard invitation={invitation} />
                   </li>
                 ))}
               </ul>
@@ -691,7 +683,7 @@ function HeroFallback() {
         <Gift className="h-10 w-10" />
       </div>
       <div className="absolute left-[5%] bottom-[19%] grid h-20 w-20 rotate-[10deg] place-items-center rounded-full bg-[linear-gradient(135deg,#F97316,#EC4899)] text-white shadow-[0_24px_45px_rgba(236,72,153,.25)]">
-        <Sparkles className="h-9 w-9" />
+        <Heart className="h-9 w-9" />
       </div>
     </div>
   );
@@ -1190,16 +1182,24 @@ function ActiveFilterPill({
   );
 }
 
-function FeaturedInvitation({
-  invitation,
-  isSupported,
-  onSupport,
-}: {
-  invitation: Invitation;
-  isSupported: boolean;
-  onSupport: (id: number) => void;
-}) {
+function FeaturedInvitation({ invitation }: { invitation: Invitation }) {
   const progress = percentOf(invitation);
+  const interaction = useEntityInteraction("campaign", invitation.slug, {
+    state: invitation.interaction,
+    loggedIn: invitation.loggedIn,
+    skipFetch: Boolean(invitation.interaction),
+  });
+  const isSupported = interaction.state.support;
+  const onSupport = () => {
+    if (!interaction.loggedIn) {
+      try {
+        localStorage.setItem("ravaj_pending_interact", JSON.stringify({ entityType: "campaign", slug: invitation.slug, type: "support" }));
+      } catch {}
+      window.location.href = "/auth";
+      return;
+    }
+    interaction.toggle("support");
+  };
 
   return (
     <section
@@ -1212,13 +1212,15 @@ function FeaturedInvitation({
           dir="rtl"
           className="relative order-2 min-h-[178px] overflow-hidden bg-violet-50 sm:min-h-[235px] lg:order-1 lg:min-h-[282px]"
         >
-          <ImageWithFallback
-            src={bannerAssets.featured || invitation.image}
-            alt={`تصویر دعوت به همراهی ${invitation.title} در رواج`}
-            className="object-cover"
-            fallback={<Artwork tone="shop" featured />}
-          />
-          <span className="absolute right-5 top-4 rounded-full bg-amber-100 px-4 py-1.5 text-xs font-black text-amber-700 shadow-sm">
+          <Link href={`/hamrahi/${invitation.slug}`} aria-label={invitation.title} className="block h-full w-full cursor-pointer">
+            <ImageWithFallback
+              src={bannerAssets.featured || invitation.image}
+              alt={`تصویر دعوت به همراهی ${invitation.title} در رواج`}
+              className="object-cover"
+              fallback={<Artwork tone="shop" featured />}
+            />
+          </Link>
+          <span className="pointer-events-none absolute right-5 top-4 rounded-full bg-amber-100 px-4 py-1.5 text-xs font-black text-amber-700 shadow-sm">
             پیشنهادی
           </span>
         </div>
@@ -1234,30 +1236,29 @@ function FeaturedInvitation({
           </div>
           <h2
             id="featured-invitation-title"
-            className="mt-4 text-2xl font-black tracking-[-0.04em] text-[#151126] sm:text-3xl"
+            className="mt-4 line-clamp-2 text-2xl font-black tracking-[-0.04em] text-[#151126] sm:text-3xl"
           >
-            ابزار مدیریت سفارش اینستاگرام
+            {invitation.title}
           </h2>
-          <p className="mt-3 max-w-xl text-sm font-semibold leading-7 text-slate-500">
-            پنل هوشمند مدیریت پیام‌ها، سفارش‌ها و وضعیت ارسال برای فروشگاه‌های
-            اینستاگرامی.
+          <p className="mt-3 line-clamp-3 max-w-xl text-sm font-semibold leading-7 text-slate-500">
+            {invitation.description}
           </p>
           <div className="mt-5 flex items-center gap-3">
-            <Avatar text="ع" />
-            <div>
-              <p className="text-sm font-black text-slate-800">علی رضایی</p>
-              <p className="text-xs font-bold text-slate-400">صاحب فروشگاه</p>
+            <Avatar text={invitation.avatar} />
+            <div className="min-w-0">
+              <p className="truncate text-sm font-black text-slate-800">{invitation.maker}</p>
+              <p className="truncate text-xs font-bold text-slate-400">{invitation.makerRole}</p>
             </div>
           </div>
-          <div className="mt-5 inline-flex w-fit items-center rounded-2xl bg-amber-50 px-4 py-2 text-xs font-black text-amber-700 ring-1 ring-amber-100">
-            هدیه همراهی: ٪۴۰ تخفیف هنگام عرضه
+          <div className="mt-5 inline-flex w-fit max-w-full items-center rounded-2xl bg-amber-50 px-4 py-2 text-xs font-black text-amber-700 ring-1 ring-amber-100">
+            <span className="truncate">هدیه همراهی: {invitation.gift}</span>
           </div>
         </div>
 
         <div dir="rtl" className="order-3 flex flex-col justify-center p-5 lg:p-7">
           <div className="mb-4 flex items-center justify-between gap-3">
             <span className="inline-flex items-center gap-2 text-sm font-black text-amber-600">
-              <Sparkles className="h-5 w-5 fill-amber-400 text-amber-400" />
+              <Star className="h-5 w-5 fill-amber-400 text-amber-400" />
               پیشنهاد امروز
             </span>
             <span className="text-sm font-black text-violet-700">
@@ -1275,11 +1276,11 @@ function FeaturedInvitation({
           <div className="grid grid-cols-3 gap-2 border-b border-slate-100 py-4 text-center">
             <MiniMetric label="روز مانده" value={invitation.daysLeft} />
             <MiniMetric label="همراه" value={invitation.companions} />
-            <MiniMetric label="مرحله" value="دمو" />
+            <MiniMetric label="مرحله" value={invitation.stage} />
           </div>
           <div className="mt-5 grid gap-3 sm:grid-cols-[.85fr_1.15fr]">
             <Link
-              href="#"
+              href={`/hamrahi/${invitation.slug}`}
               className={cn(
                 secondaryButtonMotion,
                 "inline-flex h-12 items-center justify-center rounded-2xl border border-slate-100 bg-white px-4 text-sm font-black text-slate-500",
@@ -1289,10 +1290,12 @@ function FeaturedInvitation({
             </Link>
             <button
               type="button"
-              onClick={() => onSupport(invitation.id)}
+              onClick={onSupport}
+              disabled={interaction.pending !== ""}
+              aria-pressed={isSupported}
               className={cn(
                 primaryButtonMotion,
-                "inline-flex h-12 items-center justify-center gap-2 rounded-2xl px-4 text-sm font-black text-white shadow-[0_16px_32px_rgba(124,58,237,.25)]",
+                "inline-flex h-12 items-center justify-center gap-2 rounded-2xl px-4 text-sm font-black text-white shadow-[0_16px_32px_rgba(124,58,237,.25)] disabled:opacity-70",
                 isSupported
                   ? "bg-slate-950"
                   : "bg-[linear-gradient(135deg,#7C3AED,#8B5CF6)]",
@@ -1308,20 +1311,25 @@ function FeaturedInvitation({
   );
 }
 
-function InvitationCard({
-  invitation,
-  isSupported,
-  isSaved,
-  onSupport,
-  onSave,
-}: {
-  invitation: Invitation;
-  isSupported: boolean;
-  isSaved: boolean;
-  onSupport: (id: number) => void;
-  onSave: (id: number) => void;
-}) {
+function InvitationCard({ invitation }: { invitation: Invitation }) {
   const progress = percentOf(invitation);
+  const interaction = useEntityInteraction("campaign", invitation.slug, {
+    state: invitation.interaction,
+    loggedIn: invitation.loggedIn,
+    skipFetch: Boolean(invitation.interaction),
+  });
+  const isSupported = interaction.state.support;
+  const isSaved = interaction.state.save;
+  const act = (type: "support" | "save") => {
+    if (!interaction.loggedIn) {
+      try {
+        localStorage.setItem("ravaj_pending_interact", JSON.stringify({ entityType: "campaign", slug: invitation.slug, type }));
+      } catch {}
+      window.location.href = "/auth";
+      return;
+    }
+    interaction.toggle(type);
+  };
 
   return (
     <article
@@ -1329,15 +1337,19 @@ function InvitationCard({
       aria-labelledby={`invitation-title-${invitation.id}`}
       itemScope
       itemType="https://schema.org/CreativeWork"
-      className="group/card flex min-h-full flex-col overflow-hidden rounded-[2rem] border border-violet-100/70 bg-white shadow-[0_20px_60px_rgba(76,29,149,.075)] transition-all duration-300 hover:-translate-y-1.5 hover:border-violet-200 hover:shadow-[0_34px_90px_rgba(76,29,149,.16)]"
+      className="group/card relative flex min-h-full flex-col overflow-hidden rounded-[2rem] border border-violet-100/70 bg-white shadow-[0_20px_60px_rgba(76,29,149,.075)] transition-all duration-300 hover:-translate-y-1.5 hover:border-violet-200 hover:shadow-[0_34px_90px_rgba(76,29,149,.16)]"
     >
+      {/* لینکِ کششی: کلِ کارت کلیک‌پذیر می‌شود؛ دکمه‌ها/لینک‌های تعاملی با z بالاتر روی این لایه‌اند. */}
+      <Link href={`/hamrahi/${invitation.slug}`} aria-hidden tabIndex={-1} className="absolute inset-0 z-[1]" />
       <div className="relative h-[178px] overflow-hidden bg-violet-50 sm:h-[186px]">
-        <ImageWithFallback
-          src={invitation.image}
-          alt={`تصویر ${invitation.title} برای دعوت به همراهی در رواج`}
-          className="object-cover transition-transform duration-500 ease-out group-hover/card:scale-[1.04]"
-          fallback={<Artwork tone={invitation.tone} />}
-        />
+        <Link href={`/hamrahi/${invitation.slug}`} aria-label={invitation.title} className="block h-full w-full cursor-pointer">
+          <ImageWithFallback
+            src={invitation.image}
+            alt={`تصویر ${invitation.title} برای دعوت به همراهی در رواج`}
+            className="object-cover transition-transform duration-500 ease-out group-hover/card:scale-[1.04]"
+            fallback={<Artwork tone={invitation.tone} />}
+          />
+        </Link>
 
         <div className="absolute inset-x-0 top-0 z-10 flex items-start justify-between gap-3 p-3.5">
           <div className="flex max-w-[78%] flex-wrap items-center gap-2">
@@ -1356,11 +1368,12 @@ function InvitationCard({
 
           <button
             type="button"
-            onClick={() => onSave(invitation.id)}
+            onClick={() => act("save")}
+            disabled={interaction.pending !== ""}
             aria-label="ذخیره دعوت"
             className={cn(
               iconButtonMotion,
-              "grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-white/80 bg-white/95 shadow-[0_14px_32px_rgba(76,29,149,.12)] backdrop-blur-md",
+              "grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-white/80 bg-white/95 shadow-[0_14px_32px_rgba(76,29,149,.12)] backdrop-blur-md disabled:opacity-70",
               isSaved
                 ? "text-violet-700"
                 : "text-slate-400 hover:text-violet-700",
@@ -1384,13 +1397,15 @@ function InvitationCard({
           <Badge label={invitation.stage} />
         </div>
 
-        <h3
-          id={`invitation-title-${invitation.id}`}
-          itemProp="name"
-          className="mt-4 line-clamp-1 text-xl font-black leading-8 tracking-[-0.04em] text-[#151126]"
-        >
-          {invitation.title}
-        </h3>
+        <Link href={`/hamrahi/${invitation.slug}`} className="relative z-[2] mt-4 block cursor-pointer">
+          <h3
+            id={`invitation-title-${invitation.id}`}
+            itemProp="name"
+            className="line-clamp-1 text-xl font-black leading-8 tracking-[-0.04em] text-[#151126] transition-colors duration-300 hover:text-violet-700"
+          >
+            {invitation.title}
+          </h3>
+        </Link>
         <p className="mt-1 line-clamp-1 text-sm font-extrabold text-slate-400">
           {invitation.subtitle}
         </p>
@@ -1448,9 +1463,9 @@ function InvitationCard({
           <span>هدیه: {invitation.gift}</span>
         </div>
 
-        <div className="mt-auto grid grid-cols-[.85fr_1.15fr] gap-2.5 pt-4">
+        <div className="relative z-[2] mt-auto grid grid-cols-[.85fr_1.15fr] gap-2.5 pt-4">
           <Link
-            href="#"
+            href={`/hamrahi/${invitation.slug}`}
             className={cn(
               secondaryButtonMotion,
               "inline-flex h-12 items-center justify-center rounded-[1.25rem] border border-slate-100 bg-white px-3 text-sm font-black text-slate-500",
@@ -1460,10 +1475,12 @@ function InvitationCard({
           </Link>
           <button
             type="button"
-            onClick={() => onSupport(invitation.id)}
+            onClick={() => act("support")}
+            disabled={interaction.pending !== ""}
+            aria-pressed={isSupported}
             className={cn(
               primaryButtonMotion,
-              "inline-flex h-12 items-center justify-center gap-2 rounded-[1.25rem] px-3 text-sm font-black text-white shadow-[0_16px_34px_rgba(124,58,237,.24)]",
+              "inline-flex h-12 items-center justify-center gap-2 rounded-[1.25rem] px-3 text-sm font-black text-white shadow-[0_16px_34px_rgba(124,58,237,.24)] disabled:opacity-70",
               isSupported
                 ? "bg-slate-950"
                 : "bg-[linear-gradient(135deg,#7C3AED,#8B5CF6)]",

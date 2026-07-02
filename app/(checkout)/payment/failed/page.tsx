@@ -1,5 +1,9 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import PaymentFailed from "@/components/payment/PaymentFailed";
+import { getPaymentReceipt } from "@/lib/data/payments";
+
+export const dynamic = "force-dynamic";
 
 const pageTitle = "پرداخت ناموفق | تلاش مجدد برای پرداخت";
 const pageDescription =
@@ -38,15 +42,22 @@ export const metadata: Metadata = {
   }
 };
 
-export default function PaymentFailedPage() {
+export default async function PaymentFailedPage({ searchParams }: { searchParams: Promise<{ order?: string }> }) {
+  const { order } = await searchParams;
+  const receipt = order ? await getPaymentReceipt(order) : null;
+  if (!receipt) redirect("/products");
+  if (receipt.status === "success") redirect(`/payment/success?order=${encodeURIComponent(receipt.orderCode)}`);
+
+  // تلاش مجدد → بازگشت به همان موجودیت تا کاربر دوباره پرداخت را شروع کند
+  const retryHref = receipt.backHref ?? "/products";
+
   const payment = {
-    orderCode: "#۱۲۳۴۵۶۸۷",
-    dateTime: "۱۴۰۳/۰۳/۲۰ - ۱۲:۴۵",
-    amount: "۳,۷۸۰ تومان",
-    paymentMethod: "کارت بانکی",
-    failureReason: "تراکنش انجام نشد. لطفاً دوباره تلاش کنید.",
-    email: "example@gmail.com",
-    mobile: "۰۹۱۲۳۴۵۶۷۸۹"
+    orderCode: receipt.orderCode,
+    dateTime: receipt.date,
+    amount: receipt.amount,
+    paymentMethod: receipt.method,
+    failureReason: "پرداخت آزمایشی لغو شد یا ناموفق بود. می‌توانی دوباره تلاش کنی.",
+    mobile: receipt.payerPhone ?? undefined,
   };
 
   const jsonLd = {
@@ -73,7 +84,7 @@ export default function PaymentFailedPage() {
         suppressHydrationWarning
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
-      <PaymentFailed {...payment} />
+      <PaymentFailed {...payment} retryHref={retryHref} changeMethodHref={retryHref} supportHref="/support" />
     </>
   );
 }

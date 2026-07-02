@@ -1,5 +1,5 @@
-import { EntityListClient } from "../_components/EntityListClient";
+import { SupportCaseAdminClient } from "../_components/SupportCaseAdminClient";
 
 export default function Page() {
-  return <EntityListClient slug="tickets" />;
+  return <SupportCaseAdminClient kind="tickets" />;
 }

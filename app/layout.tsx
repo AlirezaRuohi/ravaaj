@@ -1,15 +1,34 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import ReferralCapture from "@/components/ReferralCapture";
+import GlobalTooltip from "@/components/GlobalTooltip";
+import ScrollManager from "@/components/ScrollManager";
 
+const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://ravaj.ir").replace(/\/$/, "");
+
+// تایتلِ پایه. هر سکشن (محصولات/نیازها/همراهی/راهنما) قالبِ «%s | رواج»ِ خودش را دارد؛ پس اینجا
+// قالبِ سراسری نمی‌گذاریم تا روی صفحاتِ آن سکشن‌ها «رواج» تکراری نشود.
 export const metadata: Metadata = {
-  title: "رواج | کشف و معرفی محصولات",
-  description: "رواج، پلتفرم کشف، رأی‌دهی و معرفی محصولات.",
+  metadataBase: new URL(SITE_URL),
+  applicationName: "رواج",
+  title: "رواج | کشف، رأی و معرفیِ محصول‌های تازهٔ ایرانی",
+  description:
+    "رواج پلتفرمی برای کشف، رأی‌دهی و معرفیِ محصول‌ها، نیازها و کمپین‌های تازهٔ ایرانی است؛ محصولِ تازه‌ات را معرفی کن یا محصول‌های نوظهور را زودتر کشف کن.",
+  keywords: ["رواج", "کشف محصول", "محصول ایرانی", "معرفی محصول", "نیاز بازار", "کاش یکی می‌ساخت", "کمپین همراهی", "محصولات تازه"],
+  openGraph: { siteName: "رواج", locale: "fa_IR", type: "website", url: SITE_URL },
+  twitter: { card: "summary_large_image" },
+  robots: { index: true, follow: true },
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="fa">
-      <body>{children}</body>
+      <body>
+        <ReferralCapture />
+        <ScrollManager />
+        {children}
+        <GlobalTooltip />
+      </body>
     </html>
   );
 }

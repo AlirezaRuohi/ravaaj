@@ -40,6 +40,8 @@ export type Discussion = {
   tags?: string[];
   time: string;
   likes: number;
+  likedByMe?: boolean;
+  isMine?: boolean;
   replies?: DiscussionReply[];
 };
 
@@ -70,6 +72,8 @@ export type ProductDetail = {
     name: string;
     bio: string;
     avatarText: string;
+    /** آواتارِ واقعیِ سازنده (عکس آپلودی/لوگو). اگر نباشد، گرادینت + avatarText. */
+    avatarUrl?: string;
     rating: string;
     followers: string;
     products: string;
@@ -77,6 +81,8 @@ export type ProductDetail = {
     responseTime: string;
   };
   gallery: ProductImage[];
+  /** ویدیوی محصول (آپلودی یا لینک) — در گالری کنار تصاویر نمایش داده می‌شود. */
+  videoUrl?: string;
   stats: {
     supporters: string;
     followers: string;
@@ -604,8 +610,12 @@ function createGeneratedProduct(slug: string): ProductDetail | undefined {
 
   if (!item) return undefined;
   const kind = searchItemKindToProductKind(item.category);
+  // برخی آیتم‌های جست‌وجو این فیلدها را ندارند؛ دسترسی امن تا type union به خطا نخورد.
+  const hasTrial = "hasTrial" in item ? Boolean((item as { hasTrial?: boolean }).hasTrial) : false;
+  const isFree = "isFree" in item ? Boolean((item as { isFree?: boolean }).isFree) : false;
+  const itemTags: string[] = [...((item.tags as readonly string[]) ?? [])];
   const product: ProductDetail = {
-    name: item.title, slug: item.id, tagline: item.subtitle || item.description, description: item.description, kind, status: item.hasTrial ? "beta" : "active", category: item.subtitle || "محصول ایرانی", subCategory: item.category, officialUrl: `https://example.com/${item.id}`, demoUrl: `https://example.com/${item.id}/demo`, primaryCtaLabel: item.hasTrial ? "مشاهده نسخه آزمایشی" : item.isFree ? "شروع رایگان" : "مشاهده محصول", primaryCtaUrl: `https://example.com/${item.id}`, secondaryCtaLabel: "ذخیره در رواج", introducedAt: "خرداد ۱۴۰۵", lastUpdate: "خرداد ۱۴۰۵", creator: creator(`تیم ${item.title}`, item.title.slice(0, 2), "سازنده‌ای که محصول خود را برای کشف، بازخورد و رشد در رواج معرفی کرده است."), gallery: [{ src: `/images/products/${item.id}.webp`, alt: `${item.title} - تصویر محصول`, title: item.title }], stats: { supporters: new Intl.NumberFormat("en-US").format(item.views), followers: new Intl.NumberFormat("en-US").format(item.popularity * 10), discussions: new Intl.NumberFormat("en-US").format(item.comments), rank: String(Math.max(1, 100 - item.popularity)) }, badges: normalizeRavajBadges(item.tags.length ? item.tags : [item.hasTrial ? "نسخه آزمایشی" : "عرضه‌شده"], 3), features: ["معرفی‌شده در رواج برای دریافت بازخورد کاربران", "قابل بررسی، ذخیره و دنبال‌کردن توسط کاربران", "دارای مسیر ارتباط یا اقدام اصلی برای کاربر"], suitableFor: ["کاربران علاقه‌مند", "سازنده‌ها و تیم‌های کوچک", "کسب‌وکارهای ایرانی"], productInfo: makeInfo([{ label: "نوع محصول", value: item.subtitle || "محصول ایرانی" }, { label: "دسته‌بندی", value: item.category }, { label: "وضعیت", value: item.hasTrial ? "نسخه آزمایشی" : "عرضه‌شده" }, { label: "بازدید", value: new Intl.NumberFormat("fa-IR").format(item.views) }, { label: "تعامل", value: new Intl.NumberFormat("fa-IR").format(item.comments) }]), reactions: baseReactions, updates: baseUpdates(item.title), discussions: baseDiscussions(item.id), similarProducts: similarProducts(),
+    name: item.title, slug: item.id, tagline: item.subtitle || item.description, description: item.description, kind, status: hasTrial ? "beta" : "active", category: item.subtitle || "محصول ایرانی", subCategory: item.category, officialUrl: `https://example.com/${item.id}`, demoUrl: `https://example.com/${item.id}/demo`, primaryCtaLabel: hasTrial ? "مشاهده نسخه آزمایشی" : isFree ? "شروع رایگان" : "مشاهده محصول", primaryCtaUrl: `https://example.com/${item.id}`, secondaryCtaLabel: "ذخیره در رواج", introducedAt: "خرداد ۱۴۰۵", lastUpdate: "خرداد ۱۴۰۵", creator: creator(`تیم ${item.title}`, item.title.slice(0, 2), "سازنده‌ای که محصول خود را برای کشف، بازخورد و رشد در رواج معرفی کرده است."), gallery: [{ src: `/images/products/${item.id}.webp`, alt: `${item.title} - تصویر محصول`, title: item.title }], stats: { supporters: new Intl.NumberFormat("en-US").format(item.views), followers: new Intl.NumberFormat("en-US").format(item.popularity * 10), discussions: new Intl.NumberFormat("en-US").format(item.comments), rank: String(Math.max(1, 100 - item.popularity)) }, badges: normalizeRavajBadges(itemTags.length ? itemTags : [hasTrial ? "نسخه آزمایشی" : "عرضه‌شده"], 3), features: ["معرفی‌شده در رواج برای دریافت بازخورد کاربران", "قابل بررسی، ذخیره و دنبال‌کردن توسط کاربران", "دارای مسیر ارتباط یا اقدام اصلی برای کاربر"], suitableFor: ["کاربران علاقه‌مند", "سازنده‌ها و تیم‌های کوچک", "کسب‌وکارهای ایرانی"], productInfo: makeInfo([{ label: "نوع محصول", value: item.subtitle || "محصول ایرانی" }, { label: "دسته‌بندی", value: item.category }, { label: "وضعیت", value: hasTrial ? "نسخه آزمایشی" : "عرضه‌شده" }, { label: "بازدید", value: new Intl.NumberFormat("fa-IR").format(item.views) }, { label: "تعامل", value: new Intl.NumberFormat("fa-IR").format(item.comments) }]), reactions: baseReactions, updates: baseUpdates(item.title), discussions: baseDiscussions(item.id), similarProducts: similarProducts(),
   };
   generatedProductCache.set(slug, product);
   return product;

@@ -1,0 +1,798 @@
+import { prisma } from "@/lib/db/prisma";
+import {
+  type ProductDetail,
+  type ProductKind,
+} from "@/lib/ravaj-products";
+import { getProductRank, computeRanking } from "@/lib/data/ranking";
+import { dbCreateNotification, dbUnreadReplyDiscussionIds } from "@/lib/data/notifications";
+import { slugify as makeSlug, decodeSlug } from "@/lib/slugify";
+
+export type ProductSummary = {
+  name: string;
+  slug: string;
+  tagline: string;
+  description: string;
+  kind: string;
+  status: string;
+  category: string;
+  primaryCtaLabel: string;
+  cover: string;
+  supportCount: number;
+  discussionCount: number;
+  followerCount: number;
+  rank: number;
+  releasedAt: string;
+};
+
+const BASE_REACTIONS = [
+  { key: "interesting", label: "جالبه", count: "0", icon: "😍" },
+  { key: "use", label: "استفاده می‌کنم", count: "0", icon: "👍" },
+  { key: "buy", label: "می‌خرم", count: "0", icon: "🛒" },
+  { key: "later", label: "بعداً بررسی می‌کنم", count: "0", icon: "⏱" },
+  { key: "more", label: "اطلاعات بیشتری می‌خوام", count: "0", icon: "ℹ️" },
+];
+
+type ProductRow = NonNullable<Awaited<ReturnType<typeof prisma.product.findUnique>>>;
+
+export async function dbListProducts(): Promise<ProductSummary[]> {
+  const [rows, rankMap] = await Promise.all([
+    prisma.product.findMany({
+      // «تأیید» ادمین وضعیت را approved و «انتشار» آن را published می‌کند؛ هر دو در فهرست عمومی دیده می‌شوند.
+      where: { status: { in: ["approved", "published"] } },
+      orderBy: { createdAt: "desc" },
+      include: { _count: { select: { discussions: true } } },
+    }),
+    computeRanking(),
+  ]);
+  return rows.map((p) => {
+    const meta = (p.metadata ?? {}) as Partial<ProductDetail>;
+    return {
+      name: p.title,
+      slug: p.slug,
+      tagline: p.tagline ?? meta.tagline ?? "",
+      description: p.description ?? meta.description ?? p.tagline ?? "",
+      kind: p.kind ?? meta.kind ?? "website",
+      status: p.stage ?? meta.status ?? "active",
+      category: p.category ?? meta.category ?? "",
+      primaryCtaLabel: meta.primaryCtaLabel ?? "مشاهده محصول",
+      cover: p.coverImage ?? meta.gallery?.[0]?.src ?? "",
+      supportCount: p.reactionCount + p.saveCount,
+      discussionCount: p._count.discussions,
+      followerCount: p.followCount,
+      rank: rankMap.get(p.slug)?.rank ?? 999,
+      releasedAt: (p.publishedAt ?? p.createdAt).toISOString(),
+    };
+  });
+}
+
+// شمارشِ بازدیدِ محصول هنگام بازِ صفحهٔ جزئیات. بازدیدِ خودِ سازنده شمرده نمی‌شود
+// تا آمارِ داشبوردش با رفرش‌های خودش بالا نرود.
+export async function dbIncrementProductView(rawSlug: string, viewerId?: string): Promise<void> {
+  try {
+    const slug = decodeSlug(rawSlug);
+    const p = await prisma.product.findUnique({ where: { slug }, select: { creatorId: true } });
+    if (!p) return;
+    if (viewerId && p.creatorId === viewerId) return; // بازدیدِ سازنده از محصولِ خودش شمرده نشود
+    await prisma.product.update({ where: { slug }, data: { viewCount: { increment: 1 } } });
+  } catch {
+    // بی‌خطر: شمارشِ بازدید نباید رندرِ صفحه را خراب کند
+  }
+}
+
+export async function dbGetProductBySlug(rawSlug: string, userId?: string): Promise<ProductDetail | undefined> {
+  const slug = decodeSlug(rawSlug); // پارامترِ مسیر ممکن است percent-encoded باشد (اسلاگ فارسی)
+  const p = await prisma.product.findUnique({
+    where: { slug },
+    include: { creator: { select: { name: true, username: true, avatar: true } } },
+  });
+  if (!p) return undefined;
+
+  const meta = (p.metadata ?? {}) as ProductDetail;
+
+  const [discussions, reactionCounts, rankInfo] = await Promise.all([
+    prisma.discussion.findMany({
+      where: { productId: p.id },
+      orderBy: { createdAt: "desc" },
+      include: { replies: { orderBy: { createdAt: "asc" } } },
+    }),
+    prisma.reaction.groupBy({ by: ["reactionType"], where: { productId: p.id }, _count: { _all: true } }),
+    getProductRank(p.slug),
+  ]);
+
+  const seededDiscussions = meta.discussions ?? [];
+  const allDiscussionIds = [
+    ...discussions.map((d) => d.id),
+    ...seededDiscussions.map((s) => s.id).filter((id): id is string => Boolean(id)),
+  ];
+  const likeInfo = await dbDiscussionLikeInfo(allDiscussionIds, userId);
+
+  const liveDiscussions = discussions.map((d) => {
+    const li = likeInfo.get(d.id);
+    return {
+      id: d.id,
+      user: d.userName ?? "کاربر رواج",
+      role: d.userRole ?? "کاربر",
+      question: d.question,
+      tags: d.tag ? [d.tag] : ["سوال"],
+      likes: li?.likes ?? 0,
+      likedByMe: li?.likedByMe ?? false,
+      isMine: Boolean(userId) && d.userId === userId,
+      time: "همین الان",
+      replies: d.replies.map((r) => ({
+        user: r.userName ?? "کاربر رواج",
+        role: r.userRole ?? "کاربر",
+        text: r.text,
+        time: "همین الان",
+        isMine: Boolean(userId) && r.userId === userId,
+      })),
+    };
+  });
+
+  // گفت‌وگوهای نمونه هم لایک‌پذیر می‌شوند (شمار پایه + لایک واقعی)
+  const seededWithLikes = seededDiscussions.map((s) => {
+    const li = s.id ? likeInfo.get(s.id) : undefined;
+    return { ...s, likes: (s.likes ?? 0) + (li?.likes ?? 0), likedByMe: li?.likedByMe ?? false };
+  });
+
+  const baseReactions = meta.reactions ?? BASE_REACTIONS;
+  const reactions = baseReactions.map((r) => {
+    const extra = reactionCounts.find((x) => x.reactionType === r.key)?._count._all ?? 0;
+    if (!extra) return r;
+    const current = Number(String(r.count).replace(/,/g, "")) || 0;
+    return { ...r, count: String(current + extra) };
+  });
+
+  const stats = {
+    ...(meta.stats ?? { supporters: "0", followers: "0", discussions: "0", rank: "—" }),
+    rank: rankInfo ? String(rankInfo.rank) : (meta.stats?.rank ?? "—"),
+  };
+
+  // محصولِ ساخته‌شدهٔ کاربر: «اطلاعات محصول» و تاریخ‌ها را زنده از ردیفِ دیتابیس می‌سازیم
+  // (وضعیت/معرفی/آخرین آپدیت خودکار، فیلدهای ورودی از metadata) — نه از مقدارِ منجمدِ زمانِ ثبت.
+  const rawMeta = (p.metadata ?? {}) as Record<string, unknown>;
+  const isUserCreated = rawMeta._userCreated === true || meta.lastUpdate === "همین حالا";
+  const liveInfo = isUserCreated
+    ? {
+        productInfo: buildCreatedProductInfo(p, rawMeta),
+        introducedAt: faDateValue(p.createdAt),
+        lastUpdate: faDateValue(p.updatedAt),
+      }
+    : {};
+
+  // آواتارِ واقعیِ سازنده از ردیفِ User؛ برای محصولِ ساخته‌شده نامِ زنده هم به‌روز می‌شود.
+  // اگر سازنده آواتارِ واقعی نداشته باشد، avatarUrl تهی می‌ماند و UI همان گرادینت + avatarText را نشان می‌دهد.
+  const baseCreator = meta.creator;
+  const creator = baseCreator
+    ? {
+        ...baseCreator,
+        name: (isUserCreated ? p.creator?.name : baseCreator.name) || baseCreator.name,
+        avatarUrl: p.creator?.avatar || baseCreator.avatarUrl,
+      }
+    : baseCreator;
+
+  return {
+    ...meta,
+    name: meta.name ?? p.title,
+    slug: p.slug,
+    creator,
+    discussions: [...liveDiscussions, ...seededWithLikes],
+    reactions,
+    stats,
+    ...liveInfo,
+  };
+}
+
+const CATEGORY_TO_KIND: Record<string, ProductKind> = {
+  "اپلیکیشن موبایل": "app",
+  "وب‌سایت و SaaS": "saas",
+  "ابزار دیجیتال": "digital",
+  "محصول فیزیکی": "physical",
+  "سخت‌افزار": "physical",
+  "خدمات": "saas",
+  "آموزش و محتوا": "digital",
+};
+
+export type ProductSubmission = {
+  name: string;
+  slug?: string;
+  category: string;
+  stage: string;
+  tagline: string;
+  description: string;
+  tags: string[];
+  features?: string[];
+  suitableFor?: string[];
+  website?: string;
+  demoUrl?: string;
+  coverImageName?: string;
+  coverImageUrl?: string;
+  galleryNames?: string[];
+  galleryUrls?: string[];
+  videoUrl?: string;
+  videoFileUrl?: string;
+  documents?: { name: string; url: string }[];
+  contactMethods?: string[];
+  email?: string;
+  telegram?: string;
+  phone?: string;
+  purchaseUrl?: string;
+  price?: string;
+  priceNote?: string;
+  platform?: string;
+  language?: string;
+  accessModel?: string;
+  launchAt?: string; // تاریخِ رونماییِ زمان‌بندی‌شده (ISO)؛ اگر آینده باشد، در «رونمایی‌های بعدی» می‌آید.
+};
+
+// نگاشتِ وضعیتِ DB به برچسبِ فارسی برای «اطلاعات محصول».
+function productStatusLabel(s: string): string {
+  const map: Record<string, string> = {
+    published: "منتشر شده",
+    approved: "تأییدشده",
+    pending_review: "در انتظار بررسی",
+    needs_edit: "نیازمند اصلاح",
+    paused: "متوقف",
+    rejected: "ردشده",
+    removed: "حذف‌شده",
+    draft: "پیش‌نویس",
+    building: "در حال ساخت",
+  };
+  return map[s] ?? s;
+}
+
+function faDateValue(d: Date): string {
+  try {
+    return d.toLocaleDateString("fa-IR", { year: "numeric", month: "long", day: "numeric" });
+  } catch {
+    return d.toISOString().slice(0, 10);
+  }
+}
+
+// «اطلاعات محصول» را برای محصولِ ساخته‌شده، زنده از ردیفِ دیتابیس می‌سازد:
+// فیلدهای ورودیِ کاربر از metadata + فیلدهای خودکار (وضعیت/معرفی/آخرین آپدیت) از ستون‌ها.
+type ProductRowForInfo = {
+  category: string | null; website: string | null; priceLabel: string | null;
+  status: string; createdAt: Date; updatedAt: Date;
+};
+function buildCreatedProductInfo(p: ProductRowForInfo, meta: Record<string, unknown>): { label: string; value: string }[] {
+  const rows: { label: string; value: string }[] = [];
+  const add = (label: string, value: unknown) => {
+    const v = typeof value === "string" ? value.trim() : value ? String(value) : "";
+    if (v) rows.push({ label, value: v });
+  };
+  add("دسته‌بندی", p.category ?? meta.category);
+  add("پلتفرم", meta.platform);
+  add("مدل دسترسی", meta.accessModel);
+  add("لینک رسمی", p.website ?? meta.officialUrl);
+  add("زبان", meta.language);
+  add("قیمت", p.priceLabel);
+  rows.push({ label: "وضعیت", value: productStatusLabel(p.status) });
+  rows.push({ label: "معرفی در رواج", value: faDateValue(p.createdAt) });
+  rows.push({ label: "آخرین آپدیت", value: faDateValue(p.updatedAt) });
+  return rows;
+}
+
+function slugify(value: string): string {
+  return makeSlug(value, "product");
+}
+
+async function uniqueSlug(base: string): Promise<string> {
+  let slug = base;
+  let i = 1;
+  while (await prisma.product.findUnique({ where: { slug } })) {
+    slug = `${base}-${i++}`;
+  }
+  return slug;
+}
+
+export async function dbCreateProduct(input: ProductSubmission, owner: { id: string; name: string | null }) {
+  const slug = await uniqueSlug(slugify(input.slug?.trim() ? input.slug : input.name));
+  const kind = CATEGORY_TO_KIND[input.category] ?? "website";
+  const creatorName = owner.name ?? "سازنده رواج";
+
+  // Build a ProductDetail so the public detail page can render the submission.
+  const detail: ProductDetail = {
+    name: input.name,
+    slug,
+    tagline: input.tagline,
+    description: input.description,
+    kind,
+    status: "building",
+    category: input.category,
+    subCategory: input.category,
+    officialUrl: input.website || "",
+    demoUrl: input.demoUrl || "",
+    primaryCtaLabel: input.purchaseUrl ? "خرید محصول" : "مشاهده محصول",
+    primaryCtaUrl: input.purchaseUrl || input.website || "",
+    secondaryCtaLabel: "ذخیره در رواج",
+    introducedAt: "همین حالا",
+    lastUpdate: "همین حالا",
+    creator: {
+      name: creatorName,
+      bio: "سازنده‌ای که محصول خود را برای کشف و بازخورد در رواج معرفی کرده است.",
+      avatarText: creatorName.slice(0, 2),
+      rating: "—",
+      followers: "0",
+      products: "1",
+      responseRate: "—",
+      responseTime: "—",
+    },
+    gallery: [
+      ...(input.coverImageUrl ? [{ src: input.coverImageUrl, alt: input.name, title: input.coverImageName ?? input.name }] : []),
+      ...(input.galleryUrls ?? []).map((u, i) => ({ src: u, alt: input.name, title: input.galleryNames?.[i] ?? input.name })),
+    ],
+    stats: { supporters: "0", followers: "0", discussions: "0", rank: "—" },
+    badges: input.tags?.slice(0, 3) ?? [],
+    features: input.features?.filter(Boolean) ?? [],
+    suitableFor: input.suitableFor?.filter(Boolean) ?? [],
+    productInfo: [
+      { label: "دسته‌بندی", value: input.category },
+      { label: "مرحله", value: input.stage },
+      ...(input.price ? [{ label: "قیمت", value: input.price }] : []),
+    ],
+    reactions: BASE_REACTIONS,
+    updates: [],
+    discussions: [],
+    similarProducts: [],
+  };
+
+  return prisma.product.create({
+    data: {
+      slug,
+      title: input.name,
+      tagline: input.tagline,
+      description: input.description,
+      category: input.category,
+      kind,
+      stage: input.stage,
+      status: "pending_review",
+      priceLabel: input.price || null,
+      priceNote: input.priceNote || null,
+      website: input.website || null,
+      demoUrl: input.demoUrl || null,
+      videoUrl: input.videoFileUrl || input.videoUrl || null,
+      coverImage: input.coverImageUrl || null,
+      gallery: detail.gallery as object,
+      tags: input.tags ?? [],
+      contact: {
+        methods: input.contactMethods ?? [],
+        email: input.email ?? null,
+        telegram: input.telegram ?? null,
+        phone: input.phone ?? null,
+        purchaseUrl: input.purchaseUrl ?? null,
+      },
+      creatorId: owner.id,
+      creatorName,
+      metadata: {
+        ...detail,
+        documents: input.documents ?? [],
+        videoUrl: input.videoFileUrl || input.videoUrl || "",
+        platform: input.platform || "",
+        language: input.language || "",
+        accessModel: input.accessModel || "",
+        launchAt: input.launchAt || "",
+        _userCreated: true, // تا «اطلاعات محصول» در صفحهٔ جزئیات زنده ساخته شود
+      } as object,
+    },
+  });
+}
+
+// ─── ویرایش/حذف محصولِ خود کاربر (از داشبورد) ───────────────────────
+export async function dbUpdateProduct(
+  slug: string,
+  userId: string,
+  fields: { name?: string; tagline?: string; description?: string; category?: string; coverUrl?: string; videoUrl?: string; website?: string; platform?: string; language?: string; accessModel?: string; launchAt?: string },
+) {
+  const p = await prisma.product.findUnique({ where: { slug }, select: { creatorId: true, metadata: true } });
+  if (!p) return { ok: false as const, status: 404, error: "Product not found" };
+  if (p.creatorId !== userId) return { ok: false as const, status: 403, error: "Not your product" };
+
+  const meta = (p.metadata ?? {}) as Record<string, unknown>;
+  const data: { title?: string; tagline?: string; description?: string; category?: string | null; coverImage?: string; videoUrl?: string | null; gallery?: object; website?: string | null } = {};
+  if (typeof fields.name === "string" && fields.name.trim()) { data.title = fields.name.trim(); meta.name = data.title; }
+  if (typeof fields.tagline === "string") { data.tagline = fields.tagline.trim(); meta.tagline = data.tagline; }
+  if (typeof fields.description === "string" && fields.description.trim()) { data.description = fields.description.trim(); meta.description = data.description; }
+  if (typeof fields.category === "string") { const c = fields.category.trim(); data.category = c || null; meta.category = c; }
+  // اطلاعاتِ محصول (قابلِ ویرایش): لینک رسمی + پلتفرم + زبان + مدلِ دسترسی → در metadata.
+  if (typeof fields.website === "string") { const w = fields.website.trim(); data.website = w || null; meta.officialUrl = w; }
+  if (typeof fields.platform === "string") meta.platform = fields.platform.trim();
+  if (typeof fields.language === "string") meta.language = fields.language.trim();
+  if (typeof fields.accessModel === "string") meta.accessModel = fields.accessModel.trim();
+  if (typeof fields.launchAt === "string") meta.launchAt = fields.launchAt.trim();
+  // مدیریتِ مدیا: تصویرِ اصلی → coverImage + اولین آیتمِ gallery؛ ویدیو → videoUrl.
+  if (typeof fields.coverUrl === "string" && fields.coverUrl) {
+    data.coverImage = fields.coverUrl;
+    const gallery = Array.isArray(meta.gallery) ? [...(meta.gallery as Record<string, unknown>[])] : [];
+    const title = (data.title as string) ?? (meta.name as string) ?? "";
+    if (gallery.length > 0) gallery[0] = { ...gallery[0], src: fields.coverUrl };
+    else gallery.push({ src: fields.coverUrl, alt: title, title });
+    meta.gallery = gallery;
+    data.gallery = gallery as object;
+  }
+  if (typeof fields.videoUrl === "string") {
+    data.videoUrl = fields.videoUrl || null;
+    meta.videoUrl = fields.videoUrl || "";
+  }
+
+  await prisma.product.update({ where: { slug }, data: { ...data, metadata: meta as object } });
+  return { ok: true as const };
+}
+
+// ─── رونمایی‌های بعدی (لانچ‌های زمان‌بندی‌شده) ───────────────────────
+export type UpcomingLaunch = {
+  slug: string;
+  name: string;
+  tagline: string;
+  description: string;
+  category: string;
+  cover: string;
+  launchAt: string; // ISO
+  waiters: number; // تعداد کسانی که یادآوریِ این لانچ را فعال کرده‌اند
+};
+
+// محصول‌های تأیید/منتشرشده‌ای که تاریخِ رونمایی‌شان در آینده است؛ مرتب بر اساس نزدیک‌ترین لانچ.
+// «منتظران» از سیستمِ یادآوریِ لانچ (AdminRecord) با کلیدِ slugِ محصول شمرده می‌شوند.
+export async function dbListUpcomingLaunches(limit = 8): Promise<UpcomingLaunch[]> {
+  const [rows, reminderRows] = await Promise.all([
+    prisma.product.findMany({ where: { status: { in: ["approved", "published"] } } }),
+    prisma.adminRecord.findMany({ where: { entity: "launchReminders" }, select: { data: true } }),
+  ]);
+
+  const waitersByKey = new Map<string, number>();
+  for (const r of reminderRows) {
+    const key = ((r.data ?? {}) as { launchKey?: string }).launchKey;
+    if (key) waitersByKey.set(key, (waitersByKey.get(key) ?? 0) + 1);
+  }
+
+  const now = Date.now();
+  return rows
+    .map((p) => {
+      const meta = (p.metadata ?? {}) as Record<string, unknown>;
+      const raw = typeof meta.launchAt === "string" ? meta.launchAt : "";
+      const at = raw ? new Date(raw).getTime() : NaN;
+      return { p, meta, at };
+    })
+    .filter((x) => Number.isFinite(x.at) && x.at > now)
+    .sort((a, b) => a.at - b.at)
+    .slice(0, limit)
+    .map(({ p, meta, at }) => ({
+      slug: p.slug,
+      name: p.title,
+      tagline: p.tagline ?? (meta.tagline as string) ?? "",
+      description: p.description ?? "",
+      category: p.category ?? (meta.category as string) ?? "",
+      cover: p.coverImage ?? (Array.isArray(meta.gallery) ? ((meta.gallery as { src?: string }[])[0]?.src ?? "") : "") ?? "",
+      launchAt: new Date(at).toISOString(),
+      waiters: waitersByKey.get(p.slug) ?? 0,
+    }));
+}
+
+export async function dbDeleteProduct(slug: string, userId: string) {
+  const p = await prisma.product.findUnique({ where: { slug }, select: { creatorId: true } });
+  if (!p) return { ok: false as const, status: 404, error: "Product not found" };
+  if (p.creatorId !== userId) return { ok: false as const, status: 403, error: "Not your product" };
+  await prisma.product.delete({ where: { slug } });
+  return { ok: true as const };
+}
+
+// emoji quick-reactions on products (one per logged-in user per product)
+const QUICK_REACTION_KEYS = ["interesting", "use", "buy", "later", "more"];
+
+export async function dbAddReaction(slug: string, reactionKey: string, userId?: string) {
+  const product = await prisma.product.findUnique({ where: { slug }, select: { id: true } });
+  if (!product) return { ok: false as const, error: "Product not found", status: 404 };
+  if (!reactionKey) return { ok: false as const, error: "Reaction key required", status: 400 };
+
+  // a logged-in user can only have one quick-reaction per product
+  if (userId) {
+    const existing = await prisma.reaction.findFirst({
+      where: { productId: product.id, userId, reactionType: { in: QUICK_REACTION_KEYS } },
+    });
+    if (existing) {
+      return { ok: true as const, alreadyReacted: true, reactionKey: existing.reactionType };
+    }
+  }
+
+  await prisma.reaction.create({ data: { productId: product.id, reactionType: reactionKey, userId: userId ?? null } });
+  await prisma.product.update({ where: { id: product.id }, data: { reactionCount: { increment: 1 } } });
+  return { ok: true as const, alreadyReacted: false, reactionKey };
+}
+
+export async function dbGetUserReaction(slug: string, userId: string): Promise<string | null> {
+  const product = await prisma.product.findUnique({ where: { slug }, select: { id: true } });
+  if (!product) return null;
+  const existing = await prisma.reaction.findFirst({
+    where: { productId: product.id, userId, reactionType: { in: QUICK_REACTION_KEYS } },
+    select: { reactionType: true },
+  });
+  return existing?.reactionType ?? null;
+}
+
+export async function resolveUserName(userId: string | undefined, fallbackName?: string) {
+  if (userId) {
+    const user = await prisma.user.findUnique({ where: { id: userId }, select: { name: true } });
+    if (user?.name?.trim()) return user.name.trim();
+  }
+  return fallbackName?.trim() || "کاربر رواج";
+}
+
+export async function dbAddDiscussion(
+  slug: string,
+  input: { question?: string; tag?: string; user?: string; role?: string; userId?: string }
+) {
+  const product = await prisma.product.findUnique({ where: { slug }, select: { id: true } });
+  if (!product) return { ok: false as const, error: "Product not found", status: 404 };
+  const question = input.question?.trim();
+  if (!question) return { ok: false as const, error: "Question is required", status: 400 };
+
+  const userName = await resolveUserName(input.userId, input.user);
+  const discussion = await prisma.discussion.create({
+    data: {
+      productId: product.id,
+      userId: input.userId ?? null,
+      userName,
+      userRole: input.role?.trim() || "کاربر",
+      question,
+      tag: input.tag?.trim() || "سوال",
+    },
+  });
+
+  return {
+    ok: true as const,
+    data: {
+      id: discussion.id,
+      user: discussion.userName,
+      role: discussion.userRole,
+      question: discussion.question,
+      tags: [discussion.tag ?? "سوال"],
+      likes: 0,
+      likedByMe: false,
+      isMine: true,
+      time: "همین الان",
+      replies: [],
+    },
+  };
+}
+
+// همه گفت‌وگوهایی که این کاربر در صفحات محصول‌ها ثبت کرده (برای داشبورد)
+// موجودیتِ یک گفت‌وگو را تشخیص می‌دهد (محصول/نیاز/همراهی) تا لینک داشبورد درست باشد
+type DiscussionEntityRow = {
+  product?: { slug: string; title: string } | null;
+  need?: { slug: string; title: string } | null;
+  campaign?: { slug: string; title: string } | null;
+};
+function resolveDiscussionEntity(d: DiscussionEntityRow): { entityType: "product" | "need" | "campaign"; entitySlug: string; entityName: string } | null {
+  if (d.product) return { entityType: "product", entitySlug: d.product.slug, entityName: d.product.title };
+  if (d.need) return { entityType: "need", entitySlug: d.need.slug, entityName: d.need.title };
+  if (d.campaign) return { entityType: "campaign", entitySlug: d.campaign.slug, entityName: d.campaign.title };
+  return null;
+}
+
+const DISCUSSION_ENTITY_INCLUDE = {
+  product: { select: { slug: true, title: true } },
+  need: { select: { slug: true, title: true } },
+  campaign: { select: { slug: true, title: true } },
+} as const;
+
+export async function dbListUserDiscussions(userId: string) {
+  const [rows, unreadMap] = await Promise.all([
+    prisma.discussion.findMany({
+      where: { userId },
+      orderBy: { createdAt: "desc" },
+      take: 50,
+      include: { ...DISCUSSION_ENTITY_INCLUDE, replies: { select: { id: true } } },
+    }),
+    dbUnreadReplyDiscussionIds(userId),
+  ]);
+  return rows
+    .map((d) => {
+      const e = resolveDiscussionEntity(d);
+      if (!e) return null;
+      return { id: d.id, question: d.question, tag: d.tag ?? "سوال", createdAt: d.createdAt.toISOString(), ...e, replyCount: d.replies.length, unreadReplies: unreadMap[d.id] ?? 0 };
+    })
+    .filter((x): x is NonNullable<typeof x> => x !== null);
+}
+
+// ── لایک گفت‌وگو (با EntityInteraction، بدون migration) ──────────────
+const DISCUSSION_LIKE = { entityType: "discussion", type: "like" } as const;
+
+export async function dbToggleDiscussionLike(userId: string, discussionId: string) {
+  // لایک با slug=discussionId ذخیره می‌شود؛ حتی برای گفت‌وگوهای نمونه (که ردیف DB ندارند) هم کار می‌کند.
+  if (!discussionId) return { ok: false as const, status: 400, error: "Discussion id required" };
+  const existing = await prisma.entityInteraction.findFirst({ where: { userId, ...DISCUSSION_LIKE, slug: discussionId } });
+  if (existing) {
+    await prisma.entityInteraction.delete({ where: { id: existing.id } });
+  } else {
+    await prisma.entityInteraction.create({ data: { userId, ...DISCUSSION_LIKE, slug: discussionId } });
+  }
+  const likes = await prisma.entityInteraction.count({ where: { ...DISCUSSION_LIKE, slug: discussionId } });
+  return { ok: true as const, liked: !existing, likes };
+}
+
+// شمار لایک هر گفت‌وگو + لایک‌شدن توسط کاربر فعلی
+export async function dbDiscussionLikeInfo(discussionIds: string[], userId?: string) {
+  const info = new Map<string, { likes: number; likedByMe: boolean }>();
+  for (const id of discussionIds) info.set(id, { likes: 0, likedByMe: false });
+  if (discussionIds.length === 0) return info;
+  const counts = await prisma.entityInteraction.groupBy({
+    by: ["slug"],
+    where: { ...DISCUSSION_LIKE, slug: { in: discussionIds } },
+    _count: { _all: true },
+  });
+  for (const c of counts) { const e = info.get(c.slug); if (e) e.likes = c._count._all; }
+  if (userId) {
+    const mine = await prisma.entityInteraction.findMany({ where: { userId, ...DISCUSSION_LIKE, slug: { in: discussionIds } }, select: { slug: true } });
+    for (const m of mine) { const e = info.get(m.slug); if (e) e.likedByMe = true; }
+  }
+  return info;
+}
+
+export async function dbUpdateDiscussion(userId: string, discussionId: string, question: string) {
+  const d = await prisma.discussion.findUnique({ where: { id: discussionId }, select: { userId: true } });
+  if (!d) return { ok: false as const, status: 404, error: "Discussion not found" };
+  if (d.userId !== userId) return { ok: false as const, status: 403, error: "Not your discussion" };
+  const q = question.trim();
+  if (!q) return { ok: false as const, status: 400, error: "Question required" };
+  await prisma.discussion.update({ where: { id: discussionId }, data: { question: q } });
+  return { ok: true as const };
+}
+
+export async function dbDeleteDiscussion(userId: string, discussionId: string) {
+  // نویسندهٔ پیام یا سازندهٔ خودِ محصول می‌تواند پیام را حذف کند (مدیریتِ پیام‌ها توسط صاحب محصول).
+  const d = await prisma.discussion.findUnique({ where: { id: discussionId }, select: { userId: true, product: { select: { creatorId: true } } } });
+  if (!d) return { ok: false as const, status: 404, error: "Discussion not found" };
+  if (d.userId !== userId && d.product?.creatorId !== userId) return { ok: false as const, status: 403, error: "Not allowed" };
+  await prisma.discussion.delete({ where: { id: discussionId } });
+  await prisma.entityInteraction.deleteMany({ where: { ...DISCUSSION_LIKE, slug: discussionId } });
+  return { ok: true as const };
+}
+
+// گفت‌وگوهایی که کاربر لایک کرده (برای داشبورد) — محصول/نیاز/همراهی
+export async function dbListUserLikedDiscussions(userId: string) {
+  const likes = await prisma.entityInteraction.findMany({
+    where: { userId, ...DISCUSSION_LIKE },
+    orderBy: { createdAt: "desc" },
+    take: 50,
+    select: { slug: true },
+  });
+  const ids = likes.map((l) => l.slug);
+  if (ids.length === 0) return [];
+  const rows = await prisma.discussion.findMany({
+    where: { id: { in: ids } },
+    include: { ...DISCUSSION_ENTITY_INCLUDE, replies: { select: { id: true } } },
+  });
+  const byId = new Map(rows.map((d) => [d.id, d]));
+  return ids
+    .map((id) => byId.get(id))
+    .map((d) => {
+      if (!d) return null;
+      const e = resolveDiscussionEntity(d);
+      if (!e) return null;
+      return { id: d.id, question: d.question, tag: d.tag ?? "سوال", createdAt: d.createdAt.toISOString(), ...e, replyCount: d.replies.length };
+    })
+    .filter((x): x is NonNullable<typeof x> => x !== null);
+}
+
+// پاسخ‌هایی که کاربر ثبت کرده (برای داشبورد)
+export async function dbListUserReplies(userId: string) {
+  const rows = await prisma.discussionReply.findMany({
+    where: { userId },
+    orderBy: { createdAt: "desc" },
+    take: 50,
+    include: { discussion: { include: DISCUSSION_ENTITY_INCLUDE } },
+  });
+  return rows
+    .map((r) => {
+      const e = resolveDiscussionEntity(r.discussion);
+      if (!e) return null;
+      return {
+        id: r.id,
+        discussionId: r.discussion.id,
+        question: r.discussion.question,
+        text: r.text,
+        createdAt: r.createdAt.toISOString(),
+        ...e,
+      };
+    })
+    .filter((x): x is NonNullable<typeof x> => x !== null);
+}
+
+// ── گفت‌وگوهای نیاز (DB-backed، مثل محصول/کمپین) ──────────────────────
+export type EntityDiscussion = {
+  id: string;
+  user: string;
+  role: string;
+  question: string;
+  tags: string[];
+  likes: number;
+  likedByMe: boolean;
+  isMine: boolean;
+  time: string;
+  replies: { user: string; role: string; text: string; time: string }[];
+};
+
+export async function dbGetNeedDiscussions(slug: string, userId?: string): Promise<EntityDiscussion[]> {
+  const need = await prisma.need.findUnique({ where: { slug }, select: { id: true } });
+  if (!need) return [];
+  const rows = await prisma.discussion.findMany({
+    where: { needId: need.id },
+    orderBy: { createdAt: "desc" },
+    include: { replies: { orderBy: { createdAt: "asc" } } },
+  });
+  const likeInfo = await dbDiscussionLikeInfo(rows.map((d) => d.id), userId);
+  return rows.map((d) => {
+    const li = likeInfo.get(d.id);
+    return {
+      id: d.id,
+      user: d.userName ?? "کاربر رواج",
+      role: d.userRole ?? "کاربر",
+      question: d.question,
+      tags: d.tag ? [d.tag] : ["سوال"],
+      likes: li?.likes ?? 0,
+      likedByMe: li?.likedByMe ?? false,
+      isMine: Boolean(userId) && d.userId === userId,
+      time: "همین الان",
+      replies: d.replies.map((r) => ({ user: r.userName ?? "کاربر رواج", role: r.userRole ?? "کاربر", text: r.text, time: "همین الان" })),
+    };
+  });
+}
+
+export async function dbAddNeedDiscussion(
+  slug: string,
+  input: { question?: string; tag?: string; user?: string; role?: string; userId?: string },
+) {
+  const need = await prisma.need.findUnique({ where: { slug }, select: { id: true } });
+  if (!need) return { ok: false as const, error: "Need not found", status: 404 };
+  const question = input.question?.trim();
+  if (!question) return { ok: false as const, error: "Question is required", status: 400 };
+  const userName = await resolveUserName(input.userId, input.user);
+  const d = await prisma.discussion.create({
+    data: { needId: need.id, userId: input.userId ?? null, userName, userRole: input.role?.trim() || "کاربر", question, tag: input.tag?.trim() || "سوال" },
+  });
+  return {
+    ok: true as const,
+    data: { id: d.id, user: d.userName ?? "کاربر رواج", role: d.userRole ?? "کاربر", question: d.question, tags: [d.tag ?? "سوال"], likes: 0, likedByMe: false, isMine: true, time: "همین الان", replies: [] as EntityDiscussion["replies"] },
+  };
+}
+
+export async function dbAddReply(
+  slug: string,
+  discussionId: string,
+  input: { text?: string; user?: string; role?: string; userId?: string }
+) {
+  const text = input.text?.trim();
+  if (!text) return { ok: false as const, error: "Reply text is required", status: 400 };
+  const discussion = await prisma.discussion.findUnique({
+    where: { id: discussionId },
+    include: DISCUSSION_ENTITY_INCLUDE,
+  });
+  if (!discussion) return { ok: false as const, error: "Discussion not found", status: 404 };
+
+  const userName = await resolveUserName(input.userId, input.user);
+  const reply = await prisma.discussionReply.create({
+    data: {
+      discussionId,
+      userId: input.userId ?? null,
+      userName,
+      userRole: input.role?.trim() || "کاربر",
+      text,
+    },
+  });
+
+  // اگر پاسخ‌دهنده خودِ صاحب گفت‌وگو نباشد، برای صاحب گفت‌وگو اعلان بساز
+  if (discussion.userId && discussion.userId !== input.userId) {
+    const e = resolveDiscussionEntity(discussion);
+    await dbCreateNotification({
+      userId: discussion.userId,
+      type: "reply",
+      actorName: userName,
+      title: `${userName} به گفت‌وگوی تو پاسخ داد`,
+      body: text.slice(0, 120),
+      entityType: e?.entityType ?? null,
+      entitySlug: e?.entitySlug ?? null,
+      discussionId,
+    });
+  }
+
+  return { ok: true as const, data: { user: reply.userName, role: reply.userRole, text: reply.text, time: "همین الان" } };
+}

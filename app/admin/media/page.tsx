@@ -1,5 +1,5 @@
-import { EntityListClient } from "../_components/EntityListClient";
+import { MediaAdminClient } from "../_components/MediaAdminClient";
 
 export default function Page() {
-  return <EntityListClient slug="media" />;
+  return <MediaAdminClient />;
 }

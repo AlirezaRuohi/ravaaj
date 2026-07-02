@@ -1,7 +1,13 @@
 "use client";
 
 import Image from "next/image";
-import { useId, useMemo, useState, type ReactNode } from "react";
+import {
+  useId,
+  useMemo,
+  useState,
+  type MouseEvent as ReactMouseEvent,
+  type ReactNode,
+} from "react";
 import {
   AlertTriangle,
   Ban,
@@ -304,13 +310,33 @@ function renderBlocks(
   return output;
 }
 
-function NavigationList() {
+function NavigationList({ onNavigate }: { onNavigate?: () => void }) {
+  // کلیک روی فهرست: بخشِ هدف را باز می‌کند و با اسکرولِ نرم به آن می‌رود.
+  // بدون این، لینکِ هش فقط جابه‌جا می‌شد و آکاردئونِ <details> بسته می‌ماند،
+  // پس کاربر حس می‌کرد «چیزی عوض نمی‌شود».
+  const handleNavigate = (
+    event: ReactMouseEvent<HTMLAnchorElement>,
+    href: string,
+  ) => {
+    const target = document.getElementById(href.replace("#", ""));
+    if (!target) return;
+
+    event.preventDefault();
+    // بستنِ آکاردئونِ فهرست در موبایل (در دسکتاپ والدِ <details> ندارد).
+    event.currentTarget.closest("details")?.removeAttribute("open");
+    if (target instanceof HTMLDetailsElement) target.open = true;
+    target.scrollIntoView({ behavior: "smooth", block: "start" });
+    window.history.replaceState(null, "", href);
+    onNavigate?.();
+  };
+
   return (
     <nav aria-label="فهرست قوانین" className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-1">
       {navigationGroups.map(({ label, href, icon: Icon }) => (
         <a
           key={href}
           href={href}
+          onClick={(event) => handleNavigate(event, href)}
           className="group flex cursor-pointer items-center justify-between gap-3 rounded-2xl border border-transparent px-3.5 py-3 text-sm font-bold text-slate-600 transition duration-300 hover:-translate-y-0.5 hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500"
         >
           <span className="flex min-w-0 items-center gap-3">

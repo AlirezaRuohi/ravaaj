@@ -1,0 +1,140 @@
+import { NextResponse } from "next/server";
+import crypto from "crypto";
+import { prisma } from "@/lib/db/prisma";
+import { getSessionUserId } from "@/lib/auth/session";
+
+export const dynamic = "force-dynamic";
+
+function toNumber(value: unknown): number {
+  const en = String(value ?? "")
+    .replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)))
+    .replace(/[^\d]/g, "");
+  return Number(en) || 0;
+}
+
+// Mock gateway: a single POST records a real, final Payment row (success or
+// failed) — no real PSP yet. Visible afterwards in /admin/payments.
+export async function POST(req: Request) {
+  const body = (await req.json().catch(() => ({}))) as {
+    decision?: string;
+    amount?: number | string;
+    amountLabel?: string;
+    title?: string;
+    orderReference?: string;
+    productId?: string;
+    campaignId?: string;
+    campaignSlug?: string;
+    productSlug?: string;
+    needSlug?: string;
+  };
+
+  const status = body.decision === "success" ? "success" : "failed";
+  const amount = typeof body.amount === "number" ? body.amount : toNumber(body.amountLabel ?? body.amount);
+  const userId = await getSessionUserId();
+
+  // نام و موبایلِ پرداخت‌کننده برای نمایش در رسید
+  const payer = userId ? await prisma.user.findUnique({ where: { id: userId }, select: { name: true, phone: true } }) : null;
+
+  // resolve slugs → ids so پرداخت به کمپین/محصول مرتبط شود + نام موجودیت برای رسید/بازگشت
+  let campaignId = body.campaignId || null;
+  let entityKind: "product" | "campaign" | "need" | null = null;
+  let entitySlug: string | null = null;
+  let entityName: string | null = null;
+  if (!campaignId && body.campaignSlug) {
+    const c = await prisma.campaign.findUnique({ where: { slug: body.campaignSlug }, select: { id: true, title: true } });
+    campaignId = c?.id ?? null;
+    if (c) { entityKind = "campaign"; entitySlug = body.campaignSlug; entityName = c.title; }
+  } else if (body.campaignId) {
+    const c = await prisma.campaign.findUnique({ where: { id: body.campaignId }, select: { slug: true, title: true } });
+    if (c) { entityKind = "campaign"; entitySlug = c.slug; entityName = c.title; }
+  }
+  let productId = body.productId || null;
+  if (!productId && body.productSlug) {
+    const p = await prisma.product.findUnique({ where: { slug: body.productSlug }, select: { id: true, title: true } });
+    productId = p?.id ?? null;
+    if (p) { entityKind = "product"; entitySlug = body.productSlug; entityName = p.title; }
+  } else if (body.productId) {
+    const p = await prisma.product.findUnique({ where: { id: body.productId }, select: { slug: true, title: true } });
+    if (p) { entityKind = "product"; entitySlug = p.slug; entityName = p.title; }
+  }
+  if (!entityKind && body.needSlug) {
+    const n = await prisma.need.findUnique({ where: { slug: body.needSlug }, select: { title: true } });
+    if (n) { entityKind = "need"; entitySlug = body.needSlug; entityName = n.title; }
+  }
+
+  const orderCode = `RVJ-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(2).toString("hex").toUpperCase()}`;
+
+  const payment = await prisma.payment.create({
+    data: {
+      orderCode,
+      title: body.title || "پرداخت سفارش رواج",
+      amount,
+      status,
+      method: "mock_gateway",
+      mock: true,
+      gatewayRef: `MOCK-${crypto.randomBytes(4).toString("hex").toUpperCase()}`,
+      userId: userId ?? null,
+      productId,
+      campaignId,
+      metadata: {
+        orderReference: body.orderReference ?? null,
+        amountLabel: body.amountLabel ?? null,
+        payerName: payer?.name ?? null,
+        payerPhone: payer?.phone ?? null,
+        entityKind,
+        entitySlug,
+        entityName,
+      },
+      verifiedAt: status === "success" ? new Date() : null,
+      failedAt: status === "failed" ? new Date() : null,
+    },
+  });
+
+  // پرداخت موفقِ همراهی → ثبت حمایت کاربر روی کمپین (در داشبورد «حمایت‌های من» دیده می‌شود)
+  // و افزایش پیشرفت مالی/تعداد همراهان کمپین
+  if (status === "success" && userId && body.campaignSlug) {
+    const existing = await prisma.entityInteraction.findFirst({
+      where: { userId, entityType: "campaign", slug: body.campaignSlug, type: "support" },
+    });
+    const isNewSupporter = !existing;
+    if (isNewSupporter) {
+      await prisma.entityInteraction.create({ data: { userId, entityType: "campaign", slug: body.campaignSlug, type: "support" } });
+    }
+    if (campaignId) {
+      // پول همیشه به مبلغ جمع‌آوری‌شده اضافه می‌شود؛ شمار همراه فقط برای همراهِ جدید
+      await prisma.campaign.update({
+        where: { id: campaignId },
+        data: { currentAmount: { increment: amount }, ...(isNewSupporter ? { supporterCount: { increment: 1 } } : {}) },
+      }).catch(() => {});
+    }
+  }
+
+  // پرداخت موفقِ نیاز («حاضرم هزینه بدهم») → ثبت حمایت کاربر روی نیاز + افزایش شمارنده‌ها
+  if (status === "success" && userId && body.needSlug) {
+    const existing = await prisma.entityInteraction.findFirst({
+      where: { userId, entityType: "need", slug: body.needSlug, type: "support" },
+    });
+    const isNewSupporter = !existing;
+    if (isNewSupporter) {
+      await prisma.entityInteraction.create({ data: { userId, entityType: "need", slug: body.needSlug, type: "support" } });
+    }
+    // مبلغ پرداختی همیشه به جمع‌آوری‌شده اضافه می‌شود؛ شمارنده‌ها فقط برای حامیِ جدید
+    await prisma.need.update({
+      where: { slug: body.needSlug },
+      data: {
+        collectedAmount: { increment: amount },
+        ...(isNewSupporter ? { willingToPayCount: { increment: 1 }, wantsCount: { increment: 1 } } : {}),
+      },
+    }).catch(() => {});
+  }
+
+  return NextResponse.json({
+    ok: true,
+    orderCode: payment.orderCode,
+    status: payment.status,
+    redirectTo:
+      status === "success"
+        ? `/payment/success?order=${encodeURIComponent(payment.orderCode)}`
+        : `/payment/failed?order=${encodeURIComponent(payment.orderCode)}`,
+  });
+}

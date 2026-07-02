@@ -15,7 +15,6 @@ import {
   RefreshCw,
   Rocket,
   ShoppingBag,
-  Sparkles,
   Star,
   UserPlus,
   WalletCards,
@@ -248,7 +247,7 @@ export default function GuidePage() {
                 className="group inline-flex min-w-[11.5rem] cursor-pointer items-center justify-center gap-2 rounded-2xl bg-violet-700 px-6 py-3.5 text-sm font-extrabold text-white shadow-xl shadow-violet-200 transition duration-300 hover:-translate-y-1 hover:scale-[1.02] hover:bg-violet-800 hover:shadow-2xl hover:shadow-violet-200 focus:outline-none focus:ring-4 focus:ring-violet-200"
               >
                 راهنماهای پیشنهادی
-                <Sparkles className="h-5 w-5 transition duration-300 group-hover:rotate-6 group-hover:scale-110" aria-hidden="true" />
+                <Rocket className="h-5 w-5 transition duration-300 group-hover:rotate-6 group-hover:scale-110" aria-hidden="true" />
               </Link>
 
               <Link

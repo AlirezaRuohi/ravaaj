@@ -1,13 +1,35 @@
-import { getProductBySlug } from "@/lib/ravaj-products";
+import { NextResponse } from "next/server";
+import { dbGetProductBySlug, dbUpdateProduct, dbDeleteProduct } from "@/lib/data/products";
+import { getSessionUserId } from "@/lib/auth/session";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(_request: Request, { params }: { params: { slug: string } }) {
-  const product = getProductBySlug(params.slug);
+export async function GET(_request: Request, { params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
+  const product = await dbGetProductBySlug(slug);
 
   if (!product) {
-    return Response.json({ error: "Product not found" }, { status: 404 });
+    return NextResponse.json({ error: "Product not found" }, { status: 404 });
   }
 
-  return Response.json({ product });
+  return NextResponse.json({ product });
+}
+
+export async function PATCH(request: Request, { params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
+  const userId = await getSessionUserId();
+  if (!userId) return NextResponse.json({ message: "ابتدا وارد شو." }, { status: 401 });
+  const body = (await request.json().catch(() => ({}))) as { name?: string; tagline?: string; description?: string; category?: string; coverUrl?: string; videoUrl?: string; website?: string; platform?: string; language?: string; accessModel?: string; launchAt?: string };
+  const result = await dbUpdateProduct(slug, userId, body);
+  if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
+  return NextResponse.json({ ok: true });
+}
+
+export async function DELETE(_req: Request, { params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
+  const userId = await getSessionUserId();
+  if (!userId) return NextResponse.json({ message: "ابتدا وارد شو." }, { status: 401 });
+  const result = await dbDeleteProduct(slug, userId);
+  if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
+  return NextResponse.json({ ok: true });
 }

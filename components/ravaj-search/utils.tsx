@@ -1,9 +1,10 @@
+import type { ReactNode } from "react";
 import {
   BadgeCheck,
   Clock3,
   HeartHandshake,
   MessageCircle,
-  Sparkles,
+  Lightbulb,
   TrendingUp,
   Zap,
 } from "lucide-react";
@@ -58,6 +59,43 @@ export function normalizePersian(value = "") {
     .replace(/ك/g, "ک")
     .replace(/[ًٌٍَُِّْ]/g, "")
     .trim();
+}
+
+// نرمال‌سازیِ طول‌ثابت (فقط جایگزینی‌های یک‌به‌یک) تا اندیسِ تطابق با متنِ اصلی یکی بماند.
+function normalizeForHighlight(value: string): string {
+  return value.toLowerCase().replace(/ي/g, "ی").replace(/ك/g, "ک");
+}
+
+// متن را با «نوار زردِ» های‌لایت روی کلمهٔ جست‌وجوشده برمی‌گرداند (همهٔ تطابق‌ها؛ حساس‌نبودن به ی/ك و بزرگ‌وکوچک).
+export function highlightMatch(text: string, query?: string): ReactNode {
+  const q = (query ?? "").trim();
+  if (!q || !text) return text;
+
+  const nText = normalizeForHighlight(text);
+  const nQuery = normalizeForHighlight(q);
+  if (!nQuery) return text;
+
+  let idx = nText.indexOf(nQuery);
+  if (idx === -1) return text;
+
+  const parts: ReactNode[] = [];
+  let cursor = 0;
+  let key = 0;
+  while (idx !== -1) {
+    if (idx > cursor) parts.push(text.slice(cursor, idx));
+    parts.push(
+      <mark
+        key={key++}
+        className="rounded-[0.3em] bg-amber-200 px-0.5 py-px font-black text-slate-900 [box-decoration-break:clone] [-webkit-box-decoration-break:clone]"
+      >
+        {text.slice(idx, idx + nQuery.length)}
+      </mark>,
+    );
+    cursor = idx + nQuery.length;
+    idx = nText.indexOf(nQuery, cursor);
+  }
+  if (cursor < text.length) parts.push(text.slice(cursor));
+  return parts;
 }
 
 export function isCategoryKey(value?: string): value is CategoryKey {
@@ -427,7 +465,7 @@ export function getCardMetrics(item: RavajSearchItem) {
         key: "stage",
         value: getIdeaStageLabel(item),
         label: "مرحله",
-        icon: <Sparkles className="mx-auto mb-1 h-4 w-4 text-violet-700" />,
+        icon: <Lightbulb className="mx-auto mb-1 h-4 w-4 text-violet-700" />,
         tone: "rounded-2xl bg-violet-50 p-1.5 text-violet-700",
       },
       {

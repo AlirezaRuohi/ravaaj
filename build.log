@@ -1,0 +1,195 @@
+
+> rawag@0.1.0 build
+> next build
+
+⚠ Warning: Next.js inferred your workspace root, but it may not be correct.
+ We detected multiple lockfiles and selected the directory of C:\Users\Rohia\pnpm-lock.yaml as the root directory.
+ To silence this warning, set `turbopack.root` in your Next.js config, or consider removing one of the lockfiles if it's not needed.
+   See https://nextjs.org/docs/app/api-reference/config/next-config-js/turbopack#root-directory for more information.
+ Detected additional lockfiles: 
+   * C:\Users\Rohia\Desktop\cluade\rawag\rawag\package-lock.json
+
+▲ Next.js 16.2.6 (Turbopack)
+- Environments: .env
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 5.5s
+  Running TypeScript ...
+  Finished TypeScript in 9.1s ...
+  Collecting page data using 19 workers ...
+  Generating static pages using 19 workers (0/76) ...
+⚠ metadataBase property in metadata export is not set for resolving social open graph or twitter images, using "http://localhost:3000". See https://nextjs.org/docs/app/api-reference/functions/generate-metadata#metadatabase
+  Generating static pages using 19 workers (19/76) 
+  Generating static pages using 19 workers (38/76) 
+  Generating static pages using 19 workers (57/76) 
+✓ Generating static pages using 19 workers (76/76) in 703ms
+  Finalizing page optimization ...
+
+Route (app)
+┌ ○ /
+├ ○ /_not-found
+├ ○ /403
+├ ƒ /admin
+├ ƒ /admin/approvals
+├ ƒ /admin/approvals/[id]
+├ ƒ /admin/audit
+├ ƒ /admin/audit/[id]
+├ ƒ /admin/badges
+├ ƒ /admin/badges/[id]
+├ ƒ /admin/banners
+├ ƒ /admin/banners/[id]
+├ ƒ /admin/campaigns
+├ ƒ /admin/campaigns/[id]
+├ ƒ /admin/comments
+├ ƒ /admin/comments/[id]
+├ ƒ /admin/communications
+├ ƒ /admin/communications/[id]
+├ ƒ /admin/complaints
+├ ƒ /admin/complaints/[id]
+├ ƒ /admin/creators
+├ ƒ /admin/creators/[id]
+├ ƒ /admin/evidence
+├ ƒ /admin/evidence/[id]
+├ ƒ /admin/ideas
+├ ƒ /admin/ideas/[id]
+├ ƒ /admin/incidents
+├ ƒ /admin/incidents/[id]
+├ ƒ /admin/ledger
+├ ƒ /admin/ledger/[id]
+├ ƒ /admin/login
+├ ƒ /admin/manual-payments
+├ ƒ /admin/manual-payments/[id]
+├ ƒ /admin/media
+├ ƒ /admin/media/[id]
+├ ƒ /admin/messages
+├ ƒ /admin/messages/[id]
+├ ƒ /admin/needs
+├ ƒ /admin/needs/[id]
+├ ƒ /admin/payments
+├ ƒ /admin/payments/[id]
+├ ƒ /admin/product-edits
+├ ƒ /admin/product-edits/[id]
+├ ƒ /admin/products
+├ ƒ /admin/products/[id]
+├ ƒ /admin/promotions
+├ ƒ /admin/promotions/[id]
+├ ƒ /admin/queues
+├ ƒ /admin/queues/[id]
+├ ƒ /admin/reconciliation
+├ ƒ /admin/reconciliation/[id]
+├ ƒ /admin/refunds
+├ ƒ /admin/refunds/[id]
+├ ƒ /admin/reports
+├ ƒ /admin/reports/[id]
+├ ƒ /admin/risks
+├ ƒ /admin/risks/[id]
+├ ƒ /admin/roles
+├ ƒ /admin/roles/[id]
+├ ƒ /admin/sensitive-logs
+├ ƒ /admin/sensitive-logs/[id]
+├ ƒ /admin/settings
+├ ƒ /admin/settings/[id]
+├ ƒ /admin/settlements
+├ ƒ /admin/settlements/[id]
+├ ƒ /admin/signals
+├ ƒ /admin/signals/[id]
+├ ƒ /admin/tags
+├ ƒ /admin/tags/[id]
+├ ƒ /admin/tickets
+├ ƒ /admin/tickets/[id]
+├ ƒ /admin/today
+├ ƒ /admin/today/[id]
+├ ƒ /admin/users
+├ ƒ /admin/users/[id]
+├ ƒ /api/admin/[[...route]]
+├ ƒ /api/admin/auth/login
+├ ƒ /api/admin/auth/logout
+├ ƒ /api/auth/complete-profile
+├ ƒ /api/auth/logout
+├ ƒ /api/auth/me
+├ ƒ /api/auth/profile
+├ ƒ /api/auth/request-otp
+├ ƒ /api/auth/verify-otp
+├ ƒ /api/campaigns
+├ ƒ /api/campaigns/[slug]
+├ ƒ /api/hamrahi
+├ ƒ /api/hamrahi/[slug]
+├ ƒ /api/hamrahi/[slug]/content
+├ ƒ /api/hamrahi/[slug]/discussions
+├ ƒ /api/hamrahi/[slug]/discussions/[discussionId]
+├ ƒ /api/hamrahi/[slug]/discussions/[discussionId]/like
+├ ƒ /api/hamrahi/[slug]/updates
+├ ƒ /api/hamrahi/ranking
+├ ƒ /api/interactions
+├ ƒ /api/launch-reminders
+├ ƒ /api/me/campaigns
+├ ƒ /api/me/discussions
+├ ƒ /api/me/interactions
+├ ƒ /api/me/needs
+├ ƒ /api/me/notification-settings
+├ ƒ /api/me/notifications
+├ ƒ /api/me/overview
+├ ƒ /api/me/payments
+├ ƒ /api/me/products
+├ ƒ /api/me/referrals
+├ ƒ /api/me/support
+├ ƒ /api/needs
+├ ƒ /api/needs/[slug]
+├ ƒ /api/needs/[slug]/discussions
+├ ƒ /api/needs/[slug]/discussions/[discussionId]
+├ ƒ /api/needs/[slug]/discussions/[discussionId]/like
+├ ƒ /api/needs/[slug]/tester
+├ ƒ /api/needs/ranking
+├ ƒ /api/payments
+├ ƒ /api/products
+├ ƒ /api/products/[slug]
+├ ƒ /api/products/[slug]/discussions
+├ ƒ /api/products/[slug]/discussions/[discussionId]
+├ ƒ /api/products/[slug]/discussions/[discussionId]/like
+├ ƒ /api/products/[slug]/discussions/[discussionId]/replies
+├ ƒ /api/products/[slug]/reactions
+├ ƒ /api/products/ranking
+├ ƒ /api/upload
+├ ƒ /api/weekly-card-image
+├ ƒ /api/weekly-discovery
+├ ○ /auth
+├ ○ /auth2
+├ ○ /complete-profile
+├ ○ /contact
+├ ○ /creator/campaigns/new
+├ ƒ /creator/products/[id]/edit
+├ ○ /creator/products/new
+├ ○ /faq
+├ ○ /guide
+├ ● /guide/[slug]
+│ ├ /guide/products
+│ ├ /guide/signup
+│ ├ /guide/ideas
+│ └ [+5 more paths]
+├ ○ /hamrahi
+├ ƒ /hamrahi/[slug]
+├ ƒ /hamrahi/[slug]/checkout
+├ ○ /icon.ico
+├ ○ /me
+├ ○ /needs
+├ ƒ /needs/[slug]
+├ ○ /needs/submit
+├ ○ /payment
+├ ƒ /payment/failed
+├ ○ /payment/gateway
+├ ƒ /payment/receipt
+├ ƒ /payment/success
+├ ○ /privacy
+├ ○ /products
+├ ƒ /products/[slug]
+├ ƒ /search
+├ ○ /terms
+└ ○ /weekly-discovery
+
+
+ƒ Proxy (Middleware)
+
+○  (Static)   prerendered as static content
+●  (SSG)      prerendered as static HTML (uses generateStaticParams)
+ƒ  (Dynamic)  server-rendered on demand
+

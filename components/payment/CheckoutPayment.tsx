@@ -70,6 +70,10 @@ export default function CheckoutPayment({
 
   const hasAppliedDiscount = Boolean(appliedCoupon);
 
+  const gatewayUrl =
+    `${gatewayHref}?amount=${encodeURIComponent(amount)}&title=${encodeURIComponent(orderTitle)}` +
+    (orderCode ? `&order=${encodeURIComponent(orderCode)}` : "");
+
   return (
     <main
       dir="rtl"
@@ -259,7 +263,7 @@ export default function CheckoutPayment({
               </Link>
 
               <Link
-                href={gatewayHref}
+                href={gatewayUrl}
                 dir="rtl"
                 className="group flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-violet-700 px-4 py-2.5 text-sm font-black text-white shadow-lg shadow-violet-200 transition-all duration-300 hover:-translate-y-1 hover:bg-violet-800 hover:shadow-xl hover:shadow-violet-300 focus:outline-none focus:ring-4 focus:ring-violet-200 active:scale-[0.98]"
               >

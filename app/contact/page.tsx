@@ -148,6 +148,8 @@ const useCases = [
 export default function ContactPage() {
   const [subject, setSubject] = useState("product");
   const [submitted, setSubmitted] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState("");
   const successMessageRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -164,9 +166,34 @@ export default function ContactPage() {
     return () => window.cancelAnimationFrame(animationFrame);
   }, [submitted]);
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setSubmitted(true);
+    const fd = new FormData(event.currentTarget);
+    setSending(true);
+    setError("");
+    try {
+      const res = await fetch("/api/contact", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          name: fd.get("name"),
+          contact: fd.get("contact"),
+          subject: (fd.get("subject") as string) || subject,
+          message: fd.get("message"),
+        }),
+      });
+      if (!res.ok) {
+        const d = (await res.json().catch(() => ({}))) as { message?: string };
+        setError(d.message || "ارسال پیام ناموفق بود.");
+        return;
+      }
+      setSubmitted(true);
+    } catch {
+      setError("ارسال پیام ناموفق بود. اتصالت را بررسی کن.");
+    } finally {
+      setSending(false);
+    }
   }
 
   return (
@@ -407,13 +434,18 @@ export default function ContactPage() {
                   />
                 </label>
 
+                {error ? (
+                  <p className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-center text-sm font-bold text-rose-600">{error}</p>
+                ) : null}
+
                 <button
                   type="submit"
-                  className="ravaj-shine group inline-flex min-h-[52px] w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-xl bg-gradient-to-l from-violet-800 via-violet-700 to-purple-600 px-5 py-3.5 text-base font-black text-white shadow-[0_14px_35px_rgba(109,40,217,.28)] transition-all duration-300 hover:-translate-y-1 hover:gap-3 hover:shadow-[0_20px_45px_rgba(109,40,217,.38)] active:translate-y-0 active:scale-[.985]"
+                  disabled={sending}
+                  className="ravaj-shine group inline-flex min-h-[52px] w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-xl bg-gradient-to-l from-violet-800 via-violet-700 to-purple-600 px-5 py-3.5 text-base font-black text-white shadow-[0_14px_35px_rgba(109,40,217,.28)] transition-all duration-300 hover:-translate-y-1 hover:gap-3 hover:shadow-[0_20px_45px_rgba(109,40,217,.38)] active:translate-y-0 active:scale-[.985] disabled:cursor-not-allowed disabled:opacity-70 disabled:hover:translate-y-0"
                 >
                   <Send className="h-5 w-5 shrink-0 transition-transform duration-300 ease-out group-hover:-rotate-3 group-hover:scale-110" />
                   <span className="transition-transform duration-300 ease-out group-hover:scale-[1.03]">
-                    ارسال پیام
+                    {sending ? "در حال ارسال..." : "ارسال پیام"}
                   </span>
                 </button>
 

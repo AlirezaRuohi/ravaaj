@@ -18,7 +18,7 @@ import {
   Zap,
   type LucideIcon,
 } from "lucide-react";
-import { useDeferredValue, useMemo, useState } from "react";
+import { useDeferredValue, useMemo, useState, type ReactNode } from "react";
 
 import {
   faqHeroDescription,
@@ -71,15 +71,92 @@ function getSearchTokens(value: string) {
   return normalizePersianText(value).split(" ").filter(Boolean);
 }
 
+
+// متنِ نمایشی را کاراکتربه‌کاراکتر نرمال می‌کند و در عینِ حال نگاشتِ
+// «ایندکسِ کاراکترِ نرمال‌شده → ایندکسِ کاراکترِ اصلی» را نگه می‌دارد تا بتوانیم
+// محدودهٔ تطبیق را دقیقاً روی متنِ اصلی هایلایت کنیم (با همان منطقِ نرمال‌سازیِ جستجو).
+function buildNormalizedIndex(text: string) {
+  let norm = "";
+  const map: number[] = [];
+  for (let i = 0; i < text.length; i++) {
+    let chunk = text[i].normalize("NFKC").toLocaleLowerCase("fa-IR");
+    chunk = chunk
+      .replace(/[يىئ]/g, "ی")
+      .replace(/ك/g, "ک")
+      .replace(/[ۀة]/g, "ه")
+      .replace(/[ؤ]/g, "و")
+      .replace(/[أإٱ]/g, "ا");
+    for (const c of chunk) {
+      if (/\p{Mn}/u.test(c)) continue;
+      const out = c === "‌" || !/[\p{L}\p{N}]/u.test(c) ? " " : c;
+      norm += out;
+      map.push(i);
+    }
+  }
+  return { norm, map };
+}
+
+// کلماتِ تطبیق‌یافته با جستجو را در متن، با نوارِ زردِ <mark> هایلایت می‌کند.
+function highlightMatches(text: string, tokens: string[]): ReactNode {
+  if (tokens.length === 0) return text;
+
+  const { norm, map } = buildNormalizedIndex(text);
+  if (!norm) return text;
+
+  const intervals: Array<[number, number]> = [];
+  for (const token of tokens) {
+    if (!token) continue;
+    let from = 0;
+    let idx = norm.indexOf(token, from);
+    while (idx !== -1) {
+      intervals.push([map[idx], map[idx + token.length - 1]]);
+      from = idx + token.length;
+      idx = norm.indexOf(token, from);
+    }
+  }
+  if (intervals.length === 0) return text;
+
+  intervals.sort((a, b) => a[0] - b[0]);
+  const merged: Array<[number, number]> = [];
+  for (const [start, end] of intervals) {
+    const last = merged[merged.length - 1];
+    if (last && start <= last[1] + 1) {
+      last[1] = Math.max(last[1], end);
+    } else {
+      merged.push([start, end]);
+    }
+  }
+
+  const nodes: ReactNode[] = [];
+  let cursor = 0;
+  merged.forEach(([start, end], index) => {
+    if (cursor < start) nodes.push(text.slice(cursor, start));
+    nodes.push(
+      <mark
+        key={`faq-hl-${index}-${start}`}
+        className="rounded-[5px] bg-amber-200/90 px-0.5 font-extrabold text-slate-900 shadow-[inset_0_-0.45em_0_rgba(251,191,36,0.35)]"
+      >
+        {text.slice(start, end + 1)}
+      </mark>,
+    );
+    cursor = end + 1;
+  });
+  if (cursor < text.length) nodes.push(text.slice(cursor));
+  return nodes;
+}
+
 export function FaqPageClient({ items }: { items: FaqItem[] }) {
   const [activeFilter, setActiveFilter] = useState<FaqFilterKey>("all");
   const [query, setQuery] = useState("");
   const [openItemId, setOpenItemId] = useState<FaqItem["id"] | null>(null);
   const deferredQuery = useDeferredValue(query);
 
-  const visibleItems = useMemo(() => {
-    const searchTokens = getSearchTokens(deferredQuery);
+  const searchTokens = useMemo(
+    () => getSearchTokens(deferredQuery),
+    [deferredQuery],
+  );
 
+  const visibleItems = useMemo(() => {
     return items.filter((item) => {
       const matchesFilter =
         activeFilter === "all" || item.filters.includes(activeFilter);
@@ -93,7 +170,7 @@ export function FaqPageClient({ items }: { items: FaqItem[] }) {
 
       return searchTokens.every((token) => searchableText.includes(token));
     });
-  }, [activeFilter, deferredQuery, items]);
+  }, [activeFilter, searchTokens, items]);
 
   const changeFilter = (filterId: FaqFilterKey) => {
     setActiveFilter(filterId);
@@ -279,7 +356,7 @@ export function FaqPageClient({ items }: { items: FaqItem[] }) {
                         >
                           <span className="min-w-0">
                             <span className="block text-sm font-extrabold leading-7 text-slate-900 sm:text-base">
-                              {item.question}
+                              {highlightMatches(item.question, searchTokens)}
                             </span>
                             <span className="mt-1 hidden text-xs font-semibold text-violet-600 sm:block">
                               {item.section}
@@ -308,7 +385,7 @@ export function FaqPageClient({ items }: { items: FaqItem[] }) {
                         <div className="min-h-0 overflow-hidden">
                           <div className="faq-answer-content border-t border-violet-100 bg-gradient-to-b from-violet-50/70 to-white px-4 py-4 sm:px-6 sm:py-5">
                             <p className="faq-answer-copy max-w-5xl text-sm leading-8 text-slate-600 sm:text-base sm:leading-8">
-                              {item.answer}
+                              {highlightMatches(item.answer, searchTokens)}
                             </p>
                           </div>
                         </div>

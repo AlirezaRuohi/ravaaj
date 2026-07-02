@@ -5,7 +5,7 @@ import {
   LayoutGrid,
   Package,
   Smartphone,
-  Sparkles,
+  Lightbulb,
   TrendingUp,
   Zap,
 } from "lucide-react";
@@ -80,7 +80,7 @@ export const contentTypes: ContentTypeItem[] = [
     key: "ideas",
     label: "ایده‌ها",
     singular: "ایده",
-    icon: Sparkles,
+    icon: Lightbulb,
     description: "ایده، دمو، ماکاپ و آماده تست",
   },
   {

@@ -5,9 +5,10 @@ import {
   ArrowUpLeft,
   BookOpenCheck,
   ChevronLeft,
+  Compass,
+  Flame,
   MessageCircleQuestion,
   Rocket,
-  Sparkles,
   Target,
   UsersRound,
 } from "lucide-react";
@@ -36,7 +37,7 @@ const paths: EducationPath[] = [
     href: "/guide/users",
     cta: "راهنمای کاربران",
     steps: [
-      { title: "محصول‌های امروز را کشف کن", icon: Sparkles },
+      { title: "محصول‌های امروز را کشف کن", icon: Compass },
       { title: "واکنش بده و محصول را دنبال کن", icon: Target },
       { title: "نیازت را در کاش یکی می‌ساخت ثبت کن", icon: MessageCircleQuestion },
       { title: "آپدیت‌ها را در برای من پیگیری کن", icon: BookOpenCheck },
@@ -53,7 +54,7 @@ const paths: EducationPath[] = [
       { title: "محصولت را ثبت و آماده لانچ کن", icon: Rocket },
       { title: "واکنش و بازخورد کاربران را ببین", icon: Target },
       { title: "به سوال‌ها و گفت‌وگوها پاسخ بده", icon: MessageCircleQuestion },
-      { title: "نیازهای داغ بازار را بررسی کن", icon: Sparkles },
+      { title: "نیازهای داغ بازار را بررسی کن", icon: Flame },
     ],
   },
 ];

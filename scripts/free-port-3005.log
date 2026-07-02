@@ -1,0 +1,13 @@
+﻿=== 2026-06-21T19:12:06.8210859+03:30 ===
+stopping winnat...
+
+The Windows NAT Driver service was stopped successfully.
+
+adding persistent exclusion for 3005...
+Ok.
+
+starting winnat...
+
+The Windows NAT Driver service was started successfully.
+
+DONE

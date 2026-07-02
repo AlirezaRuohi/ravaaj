@@ -1,13 +1,14 @@
 "use client";
 
-import { useState, type ElementType, type FormEvent } from "react";
+import { useEffect, useState, type ElementType, type FormEvent } from "react";
 import {
   ArrowLeft,
   AtSign,
   BriefcaseBusiness,
+  Gift,
   Loader2,
   Rocket,
-  Sparkles,
+  Star,
   UserRound,
 } from "lucide-react";
 
@@ -65,8 +66,15 @@ export default function CompleteProfileForm({
   const [name, setName] = useState("");
   const [username, setUsername] = useState("");
   const [role, setRole] = useState<UserRole>("explorer");
+  const [referralCode, setReferralCode] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+
+  // اگر کاربر با لینکِ دعوت آمده باشد، کدش در کوکیِ ravaj_ref است؛ فیلد را با آن پر می‌کنیم.
+  useEffect(() => {
+    const m = document.cookie.match(/(?:^|;\s*)ravaj_ref=([^;]+)/);
+    if (m) setReferralCode(decodeURIComponent(m[1]).toUpperCase());
+  }, []);
 
   async function submitProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -95,6 +103,7 @@ export default function CompleteProfileForm({
           name: name.trim(),
           username: username.trim() || undefined,
           role,
+          referralCode: referralCode.trim() || undefined,
         }),
       });
 
@@ -135,7 +144,7 @@ export default function CompleteProfileForm({
 
               <div>
                 <div className="mb-5 inline-flex items-center gap-2 rounded-2xl bg-white/12 px-3 py-2 text-[12px] font-black">
-                  <Sparkles className="h-4 w-4 text-amber-200" />
+                  <Star className="h-4 w-4 text-amber-200" />
                   <span>فقط یک قدم تا ورود کامل</span>
                 </div>
 
@@ -198,6 +207,24 @@ export default function CompleteProfileForm({
                   dir="ltr"
                   optional
                 />
+
+                <div>
+                  <Field
+                    label="کد معرف"
+                    value={referralCode}
+                    onChange={(value) => {
+                      setReferralCode(value.toUpperCase());
+                      if (error) setError("");
+                    }}
+                    placeholder="اگر کسی دعوتت کرده، کدش را وارد کن"
+                    icon={Gift}
+                    dir="ltr"
+                    optional
+                  />
+                  <p className="mt-2 text-[11.5px] font-semibold leading-6 text-slate-400">
+                    با واردکردنِ کدِ معرف، دعوت‌کننده‌ات اعتبارِ هدیه می‌گیرد و تو هم به جمعِ دوستانش اضافه می‌شوی.
+                  </p>
+                </div>
 
                 <div>
                   <label className="mb-3 block text-[13px] font-black text-slate-900">

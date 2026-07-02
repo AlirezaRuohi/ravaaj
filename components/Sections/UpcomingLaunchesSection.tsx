@@ -2,16 +2,15 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import LaunchReminderButton from "./LaunchReminderButton";
 // v16: mobile featured card spacing fixed; more breathing room between metrics and the reminder button.
 
-import type { ElementType } from "react";
+import { useEffect, useMemo, useState, type ElementType } from "react";
 import {
-  Bell,
   ChevronLeft,
   Clock3,
   Hourglass,
   Rocket,
-  Sparkles,
   UsersRound,
   Zap,
 } from "lucide-react";
@@ -33,6 +32,7 @@ type LaunchItem = {
   hours: string;
   tags?: string[];
   featured?: boolean;
+  launchKey?: string; // slugِ محصول برای گره‌خوردنِ «یادآوری/منتظران» به همان لانچ.
 };
 
 const SECTION_TITLE_ID = "upcoming-launches-title";
@@ -48,9 +48,9 @@ const launches: LaunchItem[] = [
     iconAlt: "آیکون پروژه میرو؛ ابزار مدیریت و برنامه‌ریزی تیمی",
     accent: "purple",
     badge: "لانچ بعدی",
-    badgeIcon: Sparkles,
+    badgeIcon: Rocket,
     waiters: "۱۲۴",
-    hours: "۲",
+    hours: "۲ ساعت",
     tags: ["ابزار", "بهره‌وری"],
     featured: true,
   },
@@ -65,7 +65,7 @@ const launches: LaunchItem[] = [
     badge: "به‌زودی در رواج",
     badgeIcon: Clock3,
     waiters: "۸۵",
-    hours: "۵",
+    hours: "۵ ساعت",
   },
   {
     title: "دی‌تال",
@@ -78,7 +78,7 @@ const launches: LaunchItem[] = [
     badge: "در صف معرفی",
     badgeIcon: Hourglass,
     waiters: "۶۸",
-    hours: "۸",
+    hours: "۸ ساعت",
   },
   {
     title: "راینو",
@@ -91,7 +91,7 @@ const launches: LaunchItem[] = [
     badge: "لانچ امروز",
     badgeIcon: Zap,
     waiters: "۹۲",
-    hours: "۱۲",
+    hours: "۱۲ ساعت",
   },
 ];
 
@@ -99,9 +99,69 @@ function cn(...classes: Array<string | false | null | undefined>) {
   return classes.filter(Boolean).join(" ");
 }
 
+// لانچِ واقعیِ زمان‌بندی‌شده (با تاریخِ رونمایی و تعداد منتظران) از /api/launches.
+type ApiLaunch = { slug: string; name: string; tagline: string; description: string; cover: string; launchAt: string; waiters: number };
+
+const faNum = (n: number) => new Intl.NumberFormat("fa-IR").format(n);
+
+// شمارشِ معکوسِ واقعی تا لحظهٔ رونمایی.
+function countdownLabel(iso: string, now: number): string {
+  const diffMs = new Date(iso).getTime() - now;
+  if (diffMs <= 0) return "همین حالا";
+  const hours = Math.floor(diffMs / 3_600_000);
+  if (hours < 1) return "کمتر از ۱ ساعت";
+  if (hours < 24) return `${faNum(hours)} ساعت`;
+  return `${faNum(Math.floor(hours / 24))} روز`;
+}
+
+// لانچِ واقعی را روی یک اسلاتِ نمایشی می‌نشانیم (استایل/آیکن حفظ می‌شود، محتوا و شمارش واقعی).
+function launchToItem(slot: LaunchItem, real: ApiLaunch, index: number, now: number): LaunchItem {
+  return {
+    ...slot,
+    title: real.name,
+    description: real.tagline || real.description || slot.description,
+    href: `/products/${encodeURIComponent(real.slug)}`,
+    iconSrc: real.cover || slot.iconSrc,
+    iconAlt: real.name,
+    waiters: faNum(real.waiters),
+    hours: countdownLabel(real.launchAt, now),
+    featured: index === 0,
+    launchKey: real.slug,
+  };
+}
+
 export default function UpcomingLaunchesSection() {
-  const featured = launches.find((item) => item.featured) ?? launches[0];
-  const normalLaunches = launches.filter((item) => item.title !== featured.title);
+  const [realLaunches, setRealLaunches] = useState<ApiLaunch[]>([]);
+  const [nowTick, setNowTick] = useState(() => Date.now());
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/launches")
+      .then((r) => r.json())
+      .then((d) => { if (active && Array.isArray(d.launches)) setRealLaunches(d.launches as ApiLaunch[]); })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
+
+  // شمارشِ معکوس هر دقیقه به‌روز می‌شود (فقط وقتی لانچِ واقعی داریم).
+  useEffect(() => {
+    if (realLaunches.length === 0) return;
+    const t = window.setInterval(() => setNowTick(Date.now()), 60_000);
+    return () => window.clearInterval(t);
+  }, [realLaunches.length]);
+
+  const displayLaunches = useMemo(() => {
+    if (realLaunches.length > 0) {
+      // اسلات‌های نمایشی را به ترتیب به لانچ‌های واقعی می‌دهیم؛ اگر بیشتر بودند، چرخه‌ای استفاده می‌شود.
+      return realLaunches.map((l, i) => launchToItem(launches[i % launches.length], l, i, nowTick));
+    }
+    return [];
+  }, [realLaunches, nowTick]);
+
+  const featured = displayLaunches.find((item) => item.featured) ?? displayLaunches[0];
+  const normalLaunches = displayLaunches.filter((item) => item !== featured);
+
+  if (displayLaunches.length === 0) return null;
 
   return (
     <section
@@ -174,7 +234,7 @@ export default function UpcomingLaunchesSection() {
           itemScope
           itemType="https://schema.org/ItemList"
           aria-label="فهرست لانچ‌های بعدی رواج"
-          className="grid grid-cols-1 items-start gap-4 md:grid-cols-3 lg:grid-cols-[1.18fr_1fr_1fr_1fr] lg:gap-3 lg:items-start xl:grid-cols-[1.32fr_1fr_1fr_1fr] xl:gap-4"
+          className="grid grid-cols-1 items-stretch gap-4 md:grid-cols-3 lg:grid-cols-[1.18fr_1fr_1fr_1fr] lg:gap-3 lg:items-stretch xl:grid-cols-[1.32fr_1fr_1fr_1fr] xl:gap-4"
         >
           <meta itemProp="name" content="لانچ‌های بعدی رواج" />
           <meta itemProp="numberOfItems" content={String(launches.length)} />
@@ -213,7 +273,7 @@ function FeaturedLaunchCard({
       {launch.iconSrc ? <meta itemProp="image" content={launch.iconSrc} /> : null}
       <DecorativeGlow accent="purple" />
 
-      <div className="relative z-10 flex min-h-[276px] flex-col lg:min-h-[244px] xl:min-h-[286px]">
+      <div className="relative z-10 flex h-full min-h-[280px] flex-col lg:min-h-[270px] xl:min-h-[300px]">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,1fr)_126px] sm:items-start sm:[direction:ltr] lg:grid-cols-[minmax(0,1fr)_76px] lg:gap-2.5 xl:grid-cols-[minmax(0,1fr)_118px] xl:gap-4">
           <div className="min-w-0 text-center [direction:rtl] sm:pt-8 sm:text-right lg:pt-4 xl:pt-7">
             <h3 id={`${launch.icon}-launch-title`} itemProp="name" className="text-[25px] font-black leading-8 text-slate-950 md:text-[26px] lg:text-[20px] lg:leading-7 xl:text-[26px] xl:leading-8">
@@ -256,21 +316,18 @@ function FeaturedLaunchCard({
           />
           <Metric
             icon={Clock3}
-            value={`${launch.hours} ساعت`}
+            value={launch.hours}
             label="تا لانچ"
             accent="purple"
             center
           />
         </div>
 
-        <button
-          type="button"
-          aria-label={`فعال کردن یادآوری لانچ ${launch.title}`}
-          className="group/launch-reminder mt-6 inline-flex h-10 w-full cursor-pointer flex-row-reverse items-center justify-center gap-2 rounded-2xl bg-gradient-to-l from-violet-700 to-violet-500 px-4 text-[12px] font-black text-white shadow-[0_14px_34px_rgba(109,40,217,0.24)] transition-all duration-500 hover:-translate-y-0.5 hover:from-violet-800 hover:to-violet-600 active:translate-y-1 sm:mt-auto xl:h-11 xl:px-5 xl:text-[13px]"
-        >
-          <Bell className="h-4 w-4 origin-top transition-transform duration-200 group-hover/launch-reminder:animate-[ravajLaunchBellSwing_1100ms_ease-in-out_infinite] motion-reduce:group-hover/launch-reminder:animate-none xl:h-[18px] xl:w-[18px]" />
-          <span>یادآوری لانچ</span>
-        </button>
+        <LaunchReminderButton
+          launchTitle={launch.title}
+          launchKey={launch.launchKey}
+          className="mt-6 inline-flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-gradient-to-l from-violet-700 to-violet-500 px-4 text-[12px] font-black text-white shadow-[0_14px_34px_rgba(109,40,217,0.24)] transition-all duration-500 hover:-translate-y-0.5 hover:from-violet-800 hover:to-violet-600 active:translate-y-1 sm:mt-auto xl:h-11 xl:px-5 xl:text-[13px] disabled:opacity-70"
+        />
       </div>
     </article>
   );
@@ -290,7 +347,7 @@ function LaunchCard({
       itemType="https://schema.org/ListItem"
       aria-labelledby={`${launch.icon}-launch-title`}
       aria-describedby={`${launch.icon}-launch-description`}
-      className="group relative self-start overflow-hidden rounded-[26px] border border-slate-100 bg-white p-4 text-right shadow-[0_14px_48px_rgba(43,31,93,0.07)] transition-all duration-500 hover:-translate-y-1 hover:border-violet-300 hover:shadow-[0_22px_66px_rgba(109,40,217,0.12)] lg:p-3 xl:p-4"
+      className="group relative h-full overflow-hidden rounded-[26px] border border-slate-100 bg-white p-4 text-right shadow-[0_14px_48px_rgba(43,31,93,0.07)] transition-all duration-500 hover:-translate-y-1 hover:border-violet-300 hover:shadow-[0_22px_66px_rgba(109,40,217,0.12)] lg:p-3 xl:p-4"
     >
       <meta itemProp="position" content={String(position)} />
       <meta itemProp="name" content={launch.title} />
@@ -299,7 +356,7 @@ function LaunchCard({
       {launch.iconSrc ? <meta itemProp="image" content={launch.iconSrc} /> : null}
       <DecorativeGlow accent={launch.accent} />
 
-      <div className="relative z-10 flex min-h-[214px] flex-col lg:min-h-[204px] xl:min-h-[238px]">
+      <div className="relative z-10 flex h-full min-h-[280px] flex-col lg:min-h-[270px] xl:min-h-[300px]">
         <div className="mb-3 flex items-start justify-between gap-3 lg:mb-2.5 lg:gap-2 xl:mb-3 xl:gap-3">
           <StatusBadge launch={launch} />
           <LaunchVisual launch={launch} />
@@ -325,20 +382,21 @@ function LaunchCard({
             />
             <Metric
               icon={Clock3}
-              value={`${launch.hours} ساعت`}
+              value={launch.hours}
               label="تا لانچ"
               accent={launch.accent}
             />
           </div>
 
-          <button
-            type="button"
-            aria-label={`فعال کردن یادآوری لانچ ${launch.title}`}
-            className="group/launch-reminder mt-3 flex min-h-10 w-full cursor-pointer flex-row-reverse items-center justify-center gap-2 overflow-hidden rounded-2xl bg-gradient-to-l from-violet-700 to-violet-500 px-4 text-[12px] font-black text-white opacity-100 shadow-[0_14px_34px_rgba(109,40,217,0.20)] transition-all duration-500 ease-out hover:-translate-y-0.5 hover:from-violet-800 hover:to-violet-600 active:translate-y-1 lg:pointer-events-none lg:mt-0 lg:max-h-0 lg:min-h-0 lg:opacity-0 lg:group-hover:pointer-events-auto lg:group-hover:mt-3 lg:group-hover:max-h-11 lg:group-hover:min-h-10 lg:group-hover:opacity-100 xl:group-hover:min-h-11 xl:text-[13px]"
-          >
-            <Bell className="h-4 w-4 origin-top transition-transform duration-200 group-hover/launch-reminder:animate-[ravajLaunchBellSwing_1100ms_ease-in-out_infinite] motion-reduce:group-hover/launch-reminder:animate-none xl:h-[18px] xl:w-[18px]" />
-            <span>یادآوری لانچ</span>
-          </button>
+          {/* مثل نسخهٔ اولیه: روی دسکتاپ دکمهٔ یادآوری در حالت عادی جمع است و فقط با هاور
+              باز می‌شود (کارت با هاور بازتر می‌شود)؛ روی موبایل/تبلت همیشه نمایان است. */}
+          <div className="overflow-hidden transition-all duration-500 ease-out lg:max-h-0 lg:group-hover:max-h-24">
+            <LaunchReminderButton
+              launchTitle={launch.title}
+              launchKey={launch.launchKey}
+              className="mt-3 flex min-h-10 w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-2xl bg-gradient-to-l from-violet-700 to-violet-500 px-4 text-[12px] font-black text-white shadow-[0_14px_34px_rgba(109,40,217,0.20)] transition-all duration-500 ease-out hover:-translate-y-0.5 hover:from-violet-800 hover:to-violet-600 active:translate-y-1 xl:text-[13px] disabled:opacity-70"
+            />
+          </div>
         </div>
       </div>
     </article>
@@ -454,7 +512,7 @@ function MiroIcon() {
       <span className="absolute left-[16%] top-[39%] h-[31%] w-[68%] -rotate-[28deg] rounded-[17px] bg-white/38 shadow-2xl ring-1 ring-white/25" />
       <span className="absolute left-[28%] top-[27%] h-[31%] w-[68%] -rotate-[28deg] rounded-[17px] bg-white/27 shadow-2xl ring-1 ring-white/20" />
       <span className="absolute left-[8%] top-[52%] h-[31%] w-[68%] -rotate-[28deg] rounded-[17px] bg-white/22 shadow-2xl ring-1 ring-white/15" />
-      <Sparkles className="absolute right-3 top-3 h-5 w-5 text-white/80 lg:right-2 lg:top-2 lg:h-4 lg:w-4 xl:right-3 xl:top-3 xl:h-5 xl:w-5" />
+      <Rocket className="absolute right-3 top-3 h-5 w-5 text-white/80 lg:right-2 lg:top-2 lg:h-4 lg:w-4 xl:right-3 xl:top-3 xl:h-5 xl:w-5" />
       <span className="absolute bottom-3 left-4 h-2 w-2 rounded-full bg-white/80 lg:bottom-2 lg:left-3 lg:h-1.5 lg:w-1.5 xl:bottom-3 xl:left-4 xl:h-2 xl:w-2" />
     </div>
   );

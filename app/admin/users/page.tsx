@@ -1,5 +1,5 @@
-import { EntityListClient } from "../_components/EntityListClient";
+import { UserAdminClient } from "../_components/UserAdminClient";
 
 export default function Page() {
-  return <EntityListClient slug="users" />;
+  return <UserAdminClient />;
 }

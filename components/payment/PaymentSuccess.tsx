@@ -9,12 +9,14 @@ import {
   ChevronLeft,
   Copy,
   CreditCard,
-  Download,
   Headphones,
   Mail,
   Package,
   Phone,
+  ReceiptText,
   Smartphone,
+  Tag,
+  User,
   WalletCards
 } from "lucide-react";
 
@@ -26,12 +28,18 @@ export type PaymentSuccessProps = {
   status: string;
   email?: string | null;
   mobile?: string | null;
+  payerName?: string | null;
+  itemTitle?: string | null;
+  entityLabel?: string | null;
+  entityName?: string | null;
+  depositNote?: string | null;
   bannerImageSrc?: string;
   successCheckImageSrc?: string;
   securePaymentImageSrc?: string;
   productsHref?: string;
-  orderHref?: string;
-  invoiceHref?: string;
+  backHref?: string | null;
+  backLabel?: string | null;
+  dashboardHref?: string;
   supportHref?: string;
 };
 
@@ -43,12 +51,18 @@ export default function PaymentSuccess({
   status,
   email,
   mobile,
+  payerName,
+  itemTitle,
+  entityLabel,
+  entityName,
+  depositNote,
   bannerImageSrc = "/payment/payment-banner.webp",
   successCheckImageSrc = "/payment/success-check.webp",
   securePaymentImageSrc = "/payment/secure-payment.webp",
   productsHref = "/products",
-  orderHref = `/orders/${orderCode}`,
-  invoiceHref = `/invoice/${orderCode}`,
+  backHref,
+  backLabel,
+  dashboardHref = "/me?view=payments",
   supportHref = "/support"
 }: PaymentSuccessProps) {
   const [copied, setCopied] = useState(false);
@@ -199,6 +213,24 @@ export default function PaymentSuccess({
             </div>
 
             <div className="min-w-0 space-y-1">
+              {payerName ? (
+                <PaymentRow
+                  label="پرداخت‌کننده:"
+                  value={payerName}
+                  icon={<User className="size-5 sm:size-6" />}
+                  valueClassName="text-slate-800"
+                />
+              ) : null}
+
+              {itemTitle ? (
+                <PaymentRow
+                  label="بابت:"
+                  value={itemTitle}
+                  icon={<Tag className="size-5 sm:size-6" />}
+                  valueClassName="text-slate-800"
+                />
+              ) : null}
+
               <PaymentRow
                 label="مبلغ پرداخت‌شده:"
                 value={amount}
@@ -243,6 +275,13 @@ export default function PaymentSuccess({
           </div>
         </section>
 
+        {depositNote ? (
+          <div className="flex items-center justify-center gap-3 rounded-2xl border border-violet-100 bg-violet-50 px-4 py-4 text-center text-sm font-black leading-7 text-violet-700 shadow-sm sm:px-5">
+            <WalletCards className="size-5 shrink-0 text-violet-600 sm:size-6" aria-hidden="true" />
+            <span>{depositNote}</span>
+          </div>
+        ) : null}
+
         {receiptMessage ? (
           <div className="flex items-center justify-center gap-3 rounded-2xl border border-emerald-100 bg-emerald-50 px-4 py-4 text-center text-sm font-bold leading-7 text-slate-600 shadow-sm sm:px-5">
             {email ? (
@@ -255,29 +294,38 @@ export default function PaymentSuccess({
         ) : null}
 
         <nav aria-label="اقدامات پرداخت" className="grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
-          <Link
-            href={orderHref}
-            className="group flex min-h-14 cursor-pointer items-center justify-center gap-3 rounded-2xl bg-violet-700 px-5 py-4 text-center text-sm font-black text-white shadow-lg shadow-violet-200 transition-all duration-300 hover:-translate-y-1 hover:bg-violet-800 hover:shadow-xl hover:shadow-violet-300 focus:outline-none focus:ring-4 focus:ring-violet-200 active:scale-[0.98] sm:px-6 sm:py-5 sm:text-base"
-          >
-            <Package className="size-5 shrink-0 transition-transform duration-300 group-hover:-translate-y-0.5 sm:size-6" />
-            مشاهده سفارش
-          </Link>
+          {backHref ? (
+            <Link
+              href={backHref}
+              className="group flex min-h-14 cursor-pointer items-center justify-center gap-3 rounded-2xl bg-violet-700 px-5 py-4 text-center text-sm font-black text-white shadow-lg shadow-violet-200 transition-all duration-300 hover:-translate-y-1 hover:bg-violet-800 hover:shadow-xl hover:shadow-violet-300 focus:outline-none focus:ring-4 focus:ring-violet-200 active:scale-[0.98] sm:px-6 sm:py-5 sm:text-base"
+            >
+              <ChevronLeft className="size-5 shrink-0 transition-transform duration-300 group-hover:-translate-x-1 sm:size-6" />
+              {backLabel || "بازگشت و مشاهده"}
+            </Link>
+          ) : (
+            <Link
+              href={productsHref}
+              className="group flex min-h-14 cursor-pointer items-center justify-center gap-3 rounded-2xl bg-violet-700 px-5 py-4 text-center text-sm font-black text-white shadow-lg shadow-violet-200 transition-all duration-300 hover:-translate-y-1 hover:bg-violet-800 hover:shadow-xl hover:shadow-violet-300 focus:outline-none focus:ring-4 focus:ring-violet-200 active:scale-[0.98] sm:px-6 sm:py-5 sm:text-base"
+            >
+              <ChevronLeft className="size-5 shrink-0 transition-transform duration-300 group-hover:-translate-x-1 sm:size-6" />
+              کاوش محصولات رواج
+            </Link>
+          )}
 
-          <a
-            href={invoiceHref}
-            download
-            className="group flex min-h-14 cursor-pointer items-center justify-center gap-3 rounded-2xl border border-orange-300 bg-white px-5 py-4 text-center text-sm font-black text-orange-500 transition-all duration-300 hover:-translate-y-1 hover:border-orange-400 hover:bg-orange-50 hover:shadow-lg hover:shadow-orange-100 focus:outline-none focus:ring-4 focus:ring-orange-100 active:scale-[0.98] sm:px-6 sm:py-5 sm:text-base"
+          <Link
+            href={dashboardHref}
+            className="group flex min-h-14 cursor-pointer items-center justify-center gap-3 rounded-2xl border border-violet-200 bg-white px-5 py-4 text-center text-sm font-black text-violet-600 transition-all duration-300 hover:-translate-y-1 hover:bg-violet-50 hover:shadow-lg hover:shadow-violet-100 focus:outline-none focus:ring-4 focus:ring-violet-100 active:scale-[0.98] sm:px-6 sm:py-5 sm:text-base"
           >
-            <Download className="size-5 shrink-0 transition-transform duration-300 group-hover:translate-y-0.5 sm:size-6" />
-            دانلود فاکتور
-          </a>
+            <ReceiptText className="size-5 shrink-0 transition-transform duration-300 group-hover:-translate-y-0.5 sm:size-6" />
+            تراکنش‌های من
+          </Link>
 
           <Link
             href={productsHref}
             className="group flex min-h-14 cursor-pointer items-center justify-center gap-3 rounded-2xl border border-violet-200 bg-white px-5 py-4 text-center text-sm font-black text-violet-600 transition-all duration-300 hover:-translate-y-1 hover:bg-violet-50 hover:shadow-lg hover:shadow-violet-100 focus:outline-none focus:ring-4 focus:ring-violet-100 active:scale-[0.98] sm:col-span-2 sm:px-6 sm:py-5 sm:text-base lg:col-span-1"
           >
-            <ChevronLeft className="size-5 shrink-0 transition-transform duration-300 group-hover:-translate-x-1 sm:size-6" />
-            بازگشت به محصولات
+            <Package className="size-5 shrink-0 transition-transform duration-300 group-hover:-translate-y-0.5 sm:size-6" />
+            کاوش محصولات رواج
           </Link>
         </nav>
 

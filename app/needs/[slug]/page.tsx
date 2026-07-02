@@ -2,8 +2,11 @@
 // صفحه جزئیات نیاز
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { useParams } from "next/navigation";
+import { useEntityInteraction } from "@/lib/hooks/useEntityInteraction";
 import {
+  X,
   ArrowLeft,
   BarChart3,
   Bell,
@@ -26,6 +29,8 @@ import {
   Share2,
   ShieldCheck,
   Sparkles,
+  Lightbulb,
+  RefreshCw,
   Star,
   TrendingUp,
   User,
@@ -67,6 +72,8 @@ type IconName =
   | "shield"
   | "sheet"
   | "sparkles"
+  | "lightbulb"
+  | "refresh"
   | "star"
   | "trend"
   | "user"
@@ -97,6 +104,22 @@ type NeedDetail = {
   followers: number;
   medianPrice: number;
   weeklyGrowth: number;
+  collectedAmount?: number; // مبلغ واقعیِ جمع‌آوری‌شده از پرداخت‌ها (نیازهای DB)
+  paymentDistribution?: { label: string; percent: number }[];
+  paymentCount?: number;
+  relatedProducts?: { title: string; slug: string; subtitle: string }[];
+  similarNeeds?: { title: string; slug: string; support: number }[];
+  introducedAt?: string;
+  lastUpdate?: string;
+  currentSolution?: string | null;
+  audience?: string | null;
+  stage?: string | null;
+  problem?: string | null;
+  solution?: string | null;
+  demoUrl?: string | null;
+  urgency?: string | null;
+  tags?: string[];
+  referenceUrl?: string | null;
 };
 
 type ButtonVariant = "primary" | "violet" | "orange" | "ghost";
@@ -117,6 +140,8 @@ type DiscussionReply = {
 
 type Comment = {
   id: number;
+  dbId?: string; // شناسه‌ی واقعی گفت‌وگو در DB (برای persist لایک/ویرایش/حذف)
+  isMine?: boolean;
   name: string;
   badge: DiscussionTag;
   time: string;
@@ -126,6 +151,35 @@ type Comment = {
   liked?: boolean;
   replies: DiscussionReply[];
 };
+
+function emptyNeedDetail(slug?: string): NeedDetail {
+  return {
+    slug: slug ?? "",
+    category: "نیاز",
+    tag: "در حال دریافت",
+    title: "",
+    description: "",
+    author: "",
+    rank: "—",
+    supportCount: 0,
+    testers: 0,
+    payers: 0,
+    followers: 0,
+    medianPrice: 0,
+    weeklyGrowth: 0,
+    collectedAmount: 0,
+    paymentDistribution: [],
+    paymentCount: 0,
+    relatedProducts: [],
+    similarNeeds: [],
+    tags: [],
+  };
+}
+
+const NEED_DISCUSSION_TAGS: DiscussionTag[] = ["تجربه مشابه", "پیشنهاد", "سوال", "گزارش مشکل"];
+function asDiscussionTag(t: string | undefined): DiscussionTag {
+  return NEED_DISCUSSION_TAGS.includes(t as DiscussionTag) ? (t as DiscussionTag) : "تجربه مشابه";
+}
 
 const iconMap: Record<IconName, LucideIcon> = {
   arrow: ArrowLeft,
@@ -149,6 +203,8 @@ const iconMap: Record<IconName, LucideIcon> = {
   shield: ShieldCheck,
   sheet: FileSpreadsheet,
   sparkles: Sparkles,
+  lightbulb: Lightbulb,
+  refresh: RefreshCw,
   star: Star,
   trend: TrendingUp,
   user: User,
@@ -329,30 +385,6 @@ const timeline = [
   { title: "شروع اعتبارسنجی MVP", date: "۲۴ خرداد ۱۴۰۳", done: false },
 ] as const;
 
-const builderMeta = [
-  {
-    label: "تاریخ انتشار",
-    value: "۲۷ اردیبهشت ۱۴۰۳",
-    icon: "doc",
-    tone: "violet",
-  },
-  {
-    label: "آخرین آپدیت",
-    value: "۲۴ خرداد ۱۴۰۳",
-    icon: "sparkles",
-    tone: "emerald",
-  },
-] as const satisfies ReadonlyArray<{
-  label: string;
-  value: string;
-  icon: IconName;
-  tone: Tone;
-}>;
-
-const builderUpdateDetails = [
-  "شروع اعتبارسنجی MVP با تمرکز روی پرداخت آنلاین و گزارش ماهانه",
-  "ثبت علاقه‌مندی سازنده‌ها برای معرفی محصول یا ساخت نسخه اولیه",
-] as const;
 
 function cn(...classes: Array<string | false | null | undefined>) {
   return classes.filter(Boolean).join(" ");
@@ -455,6 +487,70 @@ function DiscussionDropdown<T extends string>({
   className?: string;
 }) {
   const selectedOption = options.find((option) => option.value === value) ?? options[0];
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const [rect, setRect] = useState<DOMRect | null>(null);
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+
+  // پنل را با position: fixed به body پورتال می‌کنیم تا overflow-hidden یا max-height والدها
+  // (مثل مودالِ «همه گفت‌وگوها») هیچ‌وقت بازشدنش را نبُرند یا از کادر بیرون نزند.
+  useEffect(() => {
+    if (!isOpen) return;
+    const update = () => { if (triggerRef.current) setRect(triggerRef.current.getBoundingClientRect()); };
+    update();
+    window.addEventListener("scroll", update, true);
+    window.addEventListener("resize", update);
+    return () => {
+      window.removeEventListener("scroll", update, true);
+      window.removeEventListener("resize", update);
+    };
+  }, [isOpen]);
+
+  const panel =
+    isOpen && mounted && rect
+      ? createPortal(
+          <div
+            onClick={(event) => event.stopPropagation()}
+            style={{
+              position: "fixed",
+              top: rect.bottom + 8,
+              right: Math.max(8, window.innerWidth - rect.right),
+              width: Math.max(rect.width, 168),
+              maxWidth: "calc(100vw - 16px)",
+              zIndex: 1000,
+            }}
+            className="animate-in fade-in slide-in-from-top-1 max-h-[min(60vh,340px)] overflow-y-auto overscroll-contain rounded-2xl border border-violet-100 bg-white p-1 shadow-[0_22px_58px_rgba(15,23,42,0.16)]"
+          >
+            {options.map((option) => {
+              const isSelected = option.value === value;
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  onClick={() => onSelect(option.value)}
+                  className={cn(
+                    "group/item flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-right text-sm font-black leading-6 transition-all duration-250",
+                    isSelected
+                      ? "bg-violet-600 text-white shadow-[0_10px_24px_rgba(109,40,217,0.18)]"
+                      : "text-slate-600 hover:bg-violet-50 hover:text-violet-700",
+                  )}
+                >
+                  <span className="safe-line truncate">{option.label}</span>
+                  <span
+                    className={cn(
+                      "h-2 w-2 shrink-0 rounded-full transition-all duration-300",
+                      isSelected
+                        ? "bg-white shadow-[0_0_0_4px_rgba(255,255,255,0.22)]"
+                        : "bg-slate-200 opacity-0 group-hover/item:opacity-100 group-hover/item:bg-violet-300",
+                    )}
+                  />
+                </button>
+              );
+            })}
+          </div>,
+          document.body,
+        )
+      : null;
 
   return (
     <div
@@ -462,6 +558,7 @@ function DiscussionDropdown<T extends string>({
       onClick={(event) => event.stopPropagation()}
     >
       <button
+        ref={triggerRef}
         type="button"
         onClick={onToggle}
         className={cn(
@@ -478,37 +575,7 @@ function DiscussionDropdown<T extends string>({
         />
       </button>
 
-      {isOpen && (
-        <div className="animate-in fade-in slide-in-from-top-1 absolute right-0 top-[calc(100%+8px)] z-[80] w-full min-w-[168px] overflow-hidden rounded-2xl border border-violet-100 bg-white p-1 shadow-[0_22px_58px_rgba(15,23,42,0.16)]">
-          {options.map((option) => {
-            const isSelected = option.value === value;
-
-            return (
-              <button
-                key={option.value}
-                type="button"
-                onClick={() => onSelect(option.value)}
-                className={cn(
-                  "group/item flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-right text-sm font-black leading-6 transition-all duration-250",
-                  isSelected
-                    ? "bg-violet-600 text-white shadow-[0_10px_24px_rgba(109,40,217,0.18)]"
-                    : "text-slate-600 hover:bg-violet-50 hover:text-violet-700",
-                )}
-              >
-                <span className="safe-line truncate">{option.label}</span>
-                <span
-                  className={cn(
-                    "h-2 w-2 shrink-0 rounded-full transition-all duration-300",
-                    isSelected
-                      ? "bg-white shadow-[0_0_0_4px_rgba(255,255,255,0.22)]"
-                      : "bg-slate-200 opacity-0 group-hover/item:opacity-100 group-hover/item:bg-violet-300",
-                  )}
-                />
-              </button>
-            );
-          })}
-        </div>
-      )}
+      {panel}
     </div>
   );
 }
@@ -920,6 +987,21 @@ function GlobalAnimations() {
         box-shadow: 0 0 0 4px rgba(139, 92, 246, 0.12), 0 18px 42px rgba(109, 40, 217, 0.18);
       }
 
+      /* وضعیت «حمایتت ثبت شد» — ظاهر تکمیل‌شدهٔ پریمیوم */
+      .ravaj-btn-primary.is-active {
+        background: linear-gradient(135deg, #5b21b6 0%, #7c3aed 55%, #9333ea 100%);
+        border-color: rgba(255, 255, 255, 0.38);
+        box-shadow:
+          inset 0 1px 0 rgba(255, 255, 255, 0.30),
+          0 0 0 3px rgba(124, 58, 237, 0.14),
+          0 16px 34px rgba(109, 40, 217, 0.30);
+      }
+      .ravaj-btn-primary.is-active .ravaj-btn-icon {
+        background: rgba(255, 255, 255, 0.32);
+        box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.18);
+      }
+      .ravaj-btn-primary.is-active svg { fill: currentColor; }
+
       .ravaj-btn:active {
         transform: translateY(0) scale(0.988);
       }
@@ -1170,18 +1252,23 @@ function SmallInteractiveCard({
 function RelatedProductsSection({
   className,
   delay = 320,
+  items,
 }: {
   className?: string;
   delay?: number;
+  items?: { title: string; slug: string; subtitle: string }[];
 }) {
+  // محصولات واقعیِ هم‌دسته؛ در نبودِ آن‌ها فال‌بک نمونه
+  const list = items && items.length > 0 ? items.map((p) => ({ title: p.title, subtitle: p.subtitle, icon: "package" as const, href: `/products/${p.slug}` })) : [];
+  if (list.length === 0) return null;
   return (
     <SectionCard title="محصولات مرتبط" icon="package" delay={delay} className={className}>
       <div className="grid gap-2 sm:gap-3 sm:grid-cols-3">
-        {relatedProducts.map((product) => (
+        {list.map((product) => (
           <SmallInteractiveCard
             key={product.title}
             title={product.title}
-            subtitle={`${formatToman(product.price)} · امتیاز ${toPersianDigits(product.score)} · رشد +${toPersianDigits(product.growth)}٪`}
+            subtitle={product.subtitle}
             icon={product.icon}
             tone="violet"
             href={product.href}
@@ -1195,14 +1282,18 @@ function RelatedProductsSection({
 function SimilarNeedsSection({
   className,
   delay = 360,
+  items,
 }: {
   className?: string;
   delay?: number;
+  items?: { title: string; slug: string; support: number }[];
 }) {
+  const list = items && items.length > 0 ? items.map((n) => ({ title: n.title, support: n.support, icon: "lightbulb" as const, href: `/needs/${n.slug}` })) : [];
+  if (list.length === 0) return null;
   return (
-    <SectionCard title="نیازهای مشابه" icon="sparkles" delay={delay} className={className}>
+    <SectionCard title="نیازهای مشابه" icon="lightbulb" delay={delay} className={className}>
       <div className="grid gap-2 sm:gap-3 sm:grid-cols-3">
-        {similarNeeds.map((item) => (
+        {list.map((item) => (
           <SmallInteractiveCard
             key={item.title}
             title={item.title}
@@ -1223,6 +1314,8 @@ function DiscussionCommentCard({
   replyOpen,
   replyText,
   compact = false,
+  highlighted = false,
+  disableAnchor = false,
   onReplyTextChange,
   onSubmitReply,
   onCancelReply,
@@ -1235,6 +1328,9 @@ function DiscussionCommentCard({
   replyOpen: boolean;
   replyText: string;
   compact?: boolean;
+  highlighted?: boolean;
+  /** در لیستِ نامرئیِ اندازه‌گیری true می‌شود تا idِ تکراری (discussion-…) تولید نشود. */
+  disableAnchor?: boolean;
   onReplyTextChange: (value: string) => void;
   onSubmitReply: (commentId: number) => void;
   onCancelReply: () => void;
@@ -1243,14 +1339,22 @@ function DiscussionCommentCard({
   onToggleReplies: (commentId: number) => void;
 }) {
   return (
-    <article className={cn("group/comment rounded-[20px] border border-slate-200/70 bg-white p-3 transition-colors duration-300 hover:border-violet-200 hover:bg-violet-50/[0.22] sm:rounded-[24px] sm:p-4", compact && "p-3")}>
+    <article
+      id={!disableAnchor && comment.dbId ? `discussion-${comment.dbId}` : undefined}
+      className={cn(
+        "group/comment scroll-mt-28 rounded-[20px] border bg-white p-3 transition-all duration-500 hover:border-violet-200 hover:bg-violet-50/[0.22] sm:rounded-[24px] sm:p-4",
+        compact && "p-3",
+        // های‌لایتِ گفت‌وگوی دیپ‌لینک‌شده: رینگِ inset تا داخلِ کادر بماند و با overflow-hidden والد بریده/بیرون‌زده نشود.
+        highlighted ? "border-violet-400 bg-violet-50/70 ring-2 ring-inset ring-violet-300" : "border-slate-200/70",
+      )}
+    >
       <div className="flex items-start gap-3">
         <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-violet-600 to-purple-700 text-sm font-black text-white shadow-lg shadow-violet-200 sm:h-10 sm:w-10">
           {comment.avatar}
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="safe-line text-sm font-black text-[#18133D] transition-colors duration-300 group-hover/comment:text-violet-700">{comment.name}</h3>
+            <h3 className="safe-line text-sm font-black text-[#18133D] transition-colors duration-300 group-hover/comment:text-violet-700">{comment.isMine ? "شما" : comment.name}</h3>
             <span className={cn("rounded-full px-2.5 py-1 text-[10px] font-black ring-1", tagClasses(comment.badge))}>{comment.badge}</span>
             <span className="text-[11px] font-bold text-slate-400">{comment.time}</span>
           </div>
@@ -1307,15 +1411,75 @@ export default function NeedDetailsPage() {
   const params = useParams();
   const rawSlug = params?.slug;
   const slug = Array.isArray(rawSlug) ? rawSlug[0] : rawSlug;
-  const need = needsBySlug[slug ?? ""] ?? needsBySlug["building-charge-app"];
+  const [need, setNeed] = useState<NeedDetail>(() => emptyNeedDetail(slug));
+  const [isNeedLoading, setIsNeedLoading] = useState(true);
+  const [needNotFound, setNeedNotFound] = useState(false);
 
-  const [isSupported, setIsSupported] = useState(false);
+  // داده‌ی زندهٔ نیاز را فقط از DB بگیر؛ داده نمونه یا fallback نمایشی نداریم.
+  useEffect(() => {
+    if (!slug) return;
+    let active = true;
+    setIsNeedLoading(true);
+    setNeedNotFound(false);
+    fetch(`/api/needs/${encodeURIComponent(slug)}`, { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!active) return;
+        if (!d?.need) {
+          setNeedNotFound(true);
+          setNeed(emptyNeedDetail(slug));
+          return;
+        }
+        setNeed(d.need);
+      })
+      .catch(() => { if (active) setNeedNotFound(true); })
+      .finally(() => { if (active) setIsNeedLoading(false); });
+    return () => {
+      active = false;
+    };
+  }, [slug]);
+
+  // تعامل‌های ماندگار نیاز (حمایت/دنبال/ذخیره) از طریق API مشترک
+  const interaction = useEntityInteraction("need", slug ?? "");
+  const isSupported = interaction.state.support;
+  const isFollowing = interaction.state.follow;
+  const isSaved = interaction.state.save;
+  const needAct = (type: "support" | "follow" | "save") => {
+    if (!interaction.loggedIn) {
+      try {
+        localStorage.setItem("ravaj_pending_interact", JSON.stringify({ entityType: "need", slug, type }));
+      } catch {}
+      window.location.href = "/auth";
+      return;
+    }
+    interaction.toggle(type);
+  };
+
   const [isTester, setIsTester] = useState(false);
   const [isPayer, setIsPayer] = useState(false);
-  const [isFollowing, setIsFollowing] = useState(false);
-  const [isSaved, setIsSaved] = useState(false);
+  const [payOpen, setPayOpen] = useState(false);
+  const [payAmount, setPayAmount] = useState("");
   const [isCopied, setIsCopied] = useState(false);
-  const [discussionItems, setDiscussionItems] = useState<Comment[]>(comments);
+  const [needRank, setNeedRank] = useState<{ rank: number; total: number } | null>(null);
+
+  // رتبه‌ی این نیاز در میان «کاش یکی می‌ساخت»ها
+  useEffect(() => {
+    if (!slug) return;
+    let active = true;
+    fetch("/api/needs/ranking")
+      .then((r) => r.json())
+      .then((d) => {
+        if (!active) return;
+        const list = (d.ranking ?? []) as { slug: string; rank: number }[];
+        const found = list.find((x) => x.slug === slug);
+        if (found) setNeedRank({ rank: found.rank, total: list.length });
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [slug]);
+  const [discussionItems, setDiscussionItems] = useState<Comment[]>([]);
   const [isComposerOpen, setIsComposerOpen] = useState(false);
   const [isDiscussionDrawerOpen, setIsDiscussionDrawerOpen] = useState(false);
   const [newCommentText, setNewCommentText] = useState("");
@@ -1339,7 +1503,8 @@ export default function NeedDetailsPage() {
   const discussionMeasureRef = useRef<HTMLDivElement | null>(null);
 
   const paidUsers = need.payers + (isPayer ? 1 : 0);
-  const collectedAmount = paidUsers * need.medianPrice;
+  const realCollected = need.collectedAmount ?? 0;
+  const collectedAmount = realCollected;
 
   const dynamicStats = useMemo<Stat[]>(
     () => [
@@ -1373,9 +1538,10 @@ export default function NeedDetailsPage() {
         tone: "amber",
       },
       {
-        label: "رشد این هفته",
-        value: `+${toPersianDigits(need.weeklyGrowth)}٪`,
-        hint: "افزایش تعامل کاربران",
+        // به‌جای «رشد این هفته» رتبه در نیازها نمایش داده می‌شود، با همان رنگ سبز
+        label: "رتبه در نیازها",
+        value: needRank ? `#${toPersianDigits(needRank.rank)}` : "—",
+        hint: needRank ? `از ${toPersianDigits(needRank.total)} نیاز` : "در حال محاسبه",
         icon: "trend",
         tone: "green",
       },
@@ -1387,8 +1553,17 @@ export default function NeedDetailsPage() {
         tone: "violet",
       },
     ],
-    [collectedAmount, isFollowing, isSupported, isTester, need, paidUsers],
+    [collectedAmount, isFollowing, isSupported, isTester, need, paidUsers, needRank],
   );
+
+  const realNeedFacts = useMemo(() => [
+    need.currentSolution ? { label: "راه‌حل فعلی", value: need.currentSolution, icon: "refresh" as IconName, tone: "emerald" as Tone } : null,
+    need.problem ? { label: "مسئله اصلی", value: need.problem, icon: "zap" as IconName, tone: "orange" as Tone } : null,
+    need.solution ? { label: "پیشنهاد راه‌حل", value: need.solution, icon: "lightbulb" as IconName, tone: "violet" as Tone } : null,
+    need.audience ? { label: "مخاطب هدف", value: need.audience, icon: "users" as IconName, tone: "indigo" as Tone } : null,
+    need.stage ? { label: "مرحله ایده", value: need.stage, icon: "rocket" as IconName, tone: "green" as Tone } : null,
+    need.urgency ? { label: "فوریت", value: need.urgency, icon: "flame" as IconName, tone: "rose" as Tone } : null,
+  ].filter(Boolean) as Array<{ label: string; value: string; icon: IconName; tone: Tone }>, [need]);
 
   const supportCount = formatNumber(need.supportCount + (isSupported ? 1 : 0));
   const payerCount = formatNumber(paidUsers);
@@ -1518,29 +1693,116 @@ export default function NeedDetailsPage() {
 
   const previewDiscussionItems = discussionItems.slice(0, visibleDiscussionCount);
 
-  const addDiscussion = () => {
+  // بارگذاری وضعیت داوطلبی تست از DB
+  useEffect(() => {
+    if (!slug) return;
+    let active = true;
+    fetch(`/api/needs/${encodeURIComponent(slug)}/tester`, { credentials: "include" })
+      .then((r) => r.json())
+      .then((d) => {
+        if (active && d.active) setIsTester(true);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [slug]);
+
+  const toggleTester = () => {
+    setIsTester((c) => !c); // optimistic
+    fetch(`/api/needs/${encodeURIComponent(slug ?? "")}/tester`, { method: "POST", credentials: "include" })
+      .then((r) => {
+        if (r.status === 401) {
+          window.location.href = "/auth";
+        }
+      })
+      .catch(() => {});
+  };
+
+  const goToNeedPayment = (amount: number) => {
+    const finalAmount = Math.max(1000, Math.round(amount) || need.medianPrice);
+    const title = `همراهی نیاز: ${need.title}`;
+    window.location.href = `/payment/gateway?amount=${encodeURIComponent(formatToman(finalAmount))}&title=${encodeURIComponent(title)}&need=${encodeURIComponent(slug ?? "")}`;
+  };
+
+  // بارگذاری گفت‌وگوهای واقعی این نیاز از DB (در ابتدای صفحه)
+  useEffect(() => {
+    if (!slug) return;
+    let active = true;
+    fetch(`/api/needs/${encodeURIComponent(slug)}/discussions`, { credentials: "include" })
+      .then((r) => r.json())
+      .then((d) => {
+        if (!active) return;
+        const real: Comment[] = (d.discussions ?? []).map((x: { id: string; user: string; question: string; tags: string[]; likes: number; likedByMe: boolean; isMine: boolean }, i: number) => ({
+          id: -(i + 1),
+          dbId: x.id,
+          isMine: x.isMine,
+          name: x.user,
+          badge: asDiscussionTag(x.tags?.[0]),
+          time: "همین حالا",
+          avatar: x.user.slice(0, 1),
+          text: x.question,
+          likes: x.likes,
+          liked: x.likedByMe,
+          replies: [],
+        }));
+        setDiscussionItems(real);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [slug]);
+
+  // باز/هایلایت‌کردن یک گفت‌وگوی مشخص وقتی از داشبورد/اعلان آمده‌ایم (?discussion=ID)
+  const [highlightDbId, setHighlightDbId] = useState<string | null>(null);
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("discussion");
+    if (id) setHighlightDbId(id);
+  }, [slug]);
+  useEffect(() => {
+    if (!highlightDbId) return;
+    const t = window.setTimeout(() => {
+      const el = document.getElementById(`discussion-${highlightDbId}`) ?? document.getElementById("discussions");
+      el?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 300);
+    return () => window.clearTimeout(t);
+  }, [highlightDbId, discussionItems.length]);
+
+  const addDiscussion = async () => {
     const text = newCommentText.trim();
     if (!text) return;
+    const tempId = Date.now();
     setDiscussionItems((current) => [
-      {
-        id: Date.now(),
-        name: "کاربر رواج",
-        badge: newCommentTag,
-        time: "همین حالا",
-        avatar: "ر",
-        text,
-        likes: 0,
-        liked: false,
-        replies: [],
-      },
+      { id: tempId, isMine: true, name: "کاربر رواج", badge: newCommentTag, time: "همین حالا", avatar: "ر", text, likes: 0, liked: false, replies: [] },
       ...current,
     ]);
     setNewCommentText("");
     setNewCommentTag("تجربه مشابه");
     setIsComposerOpen(false);
+
+    try {
+      const res = await fetch(`/api/needs/${encodeURIComponent(slug ?? "")}/discussions`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ question: text, tag: newCommentTag }),
+      });
+      if (res.status === 401) {
+        window.location.href = "/auth";
+        return;
+      }
+      const data = await res.json();
+      if (res.ok && data.discussion) {
+        setDiscussionItems((current) => current.map((c) => (c.id === tempId ? { ...c, dbId: data.discussion.id } : c)));
+      }
+    } catch {
+      /* keep optimistic */
+    }
   };
 
   const toggleDiscussionLike = (commentId: number, replyId?: number) => {
+    let target: Comment | undefined;
     setDiscussionItems((current) =>
       current.map((comment) => {
         if (comment.id !== commentId) return comment;
@@ -1554,9 +1816,18 @@ export default function NeedDetailsPage() {
             ),
           };
         }
+        target = comment;
         return { ...comment, liked: !comment.liked, likes: comment.liked ? Math.max(0, comment.likes - 1) : comment.likes + 1 };
       }),
     );
+    // لایک گفت‌وگوی واقعی را persist کن
+    if (!replyId && target?.dbId) {
+      fetch(`/api/needs/${encodeURIComponent(slug ?? "")}/discussions/${encodeURIComponent(target.dbId)}/like`, { method: "POST", credentials: "include" })
+        .then((r) => {
+          if (r.status === 401) window.location.href = "/auth";
+        })
+        .catch(() => {});
+    }
   };
 
   const toggleReplies = (commentId: number) => {
@@ -1615,6 +1886,30 @@ export default function NeedDetailsPage() {
     }
   }
 
+  if (isNeedLoading) {
+    return (
+      <main dir="rtl" className="persian-ui min-h-screen bg-[#f9f7fe] px-4 py-24 text-[#151126]">
+        <div className="mx-auto max-w-3xl rounded-[2rem] border border-violet-100 bg-white p-8 text-center shadow-[0_22px_70px_rgba(76,29,149,0.08)]">
+          <div className="mx-auto h-16 w-16 animate-pulse rounded-3xl bg-violet-100" />
+          <h1 className="mt-6 text-2xl font-black text-slate-900">در حال دریافت نیاز واقعی...</h1>
+          <p className="mt-3 text-sm font-bold leading-7 text-slate-500">این صفحه فقط از دیتابیس بارگذاری می‌شود و داده نمونه نمایش نمی‌دهد.</p>
+        </div>
+      </main>
+    );
+  }
+
+  if (needNotFound || !need.title) {
+    return (
+      <main dir="rtl" className="persian-ui min-h-screen bg-[#f9f7fe] px-4 py-24 text-[#151126]">
+        <div className="mx-auto max-w-3xl rounded-[2rem] border border-violet-100 bg-white p-8 text-center shadow-[0_22px_70px_rgba(76,29,149,0.08)]">
+          <h1 className="text-2xl font-black text-slate-900">این نیاز پیدا نشد</h1>
+          <p className="mt-3 text-sm font-bold leading-7 text-slate-500">برای جلوگیری از نمایش محتوای نمایشی، اگر نیاز واقعی در دیتابیس وجود نداشته باشد صفحه خالی/خطا نشان داده می‌شود.</p>
+          <Link href="/needs" className="mt-6 inline-flex h-12 items-center justify-center rounded-2xl bg-violet-700 px-6 text-sm font-black text-white">بازگشت به نیازها</Link>
+        </div>
+      </main>
+    );
+  }
+
   return (
     <main dir="rtl" className="persian-ui min-h-screen bg-[#f9f7fe] text-[#151126]">
       <GlobalAnimations />
@@ -1668,7 +1963,7 @@ export default function NeedDetailsPage() {
                 <AnimatedButton
                   icon="heart"
                   active={isSupported}
-                  onClick={() => setIsSupported((current) => !current)}
+                  onClick={() => needAct("support")}
                   className="w-full"
                 >
                   {isSupported ? "حمایتت ثبت شد" : "من هم این را می‌خواهم"}
@@ -1677,21 +1972,27 @@ export default function NeedDetailsPage() {
                   icon="flask"
                   variant="orange"
                   active={isTester}
-                  onClick={() => setIsTester((current) => !current)}
+                  onClick={toggleTester}
                   className="w-full"
                 >
-                  {isTester ? "برای تست ثبت شدی" : "حاضرم تست کنم"}
+                  {isTester ? "آمادگیت برای تست ثبت شد" : "حاضرم تست کنم"}
                 </AnimatedButton>
                 <AnimatedButton
                   icon="wallet"
                   variant="violet"
                   active={isPayer}
-                  onClick={() => setIsPayer((current) => !current)}
+                  onClick={() => {
+                    setPayAmount(String(need.medianPrice || 50000));
+                    setPayOpen(true);
+                  }}
                   className="w-full"
                 >
-                  {isPayer ? "پرداخت ثبت شد" : "حاضرم هزینه بدهم"}
+                  حاضرم هزینه بدهم
                 </AnimatedButton>
               </div>
+              <p className="mt-3 text-center text-[11px] font-bold leading-6 text-slate-400">
+                این‌ها فقط «اعلامِ علاقه و آمادگی» هستند و تا زمانِ پرداختِ رسمی، هیچ تعهدِ مالی ایجاد نمی‌کنند.
+              </p>
             </div>
           </div>
         </section>
@@ -1709,7 +2010,7 @@ export default function NeedDetailsPage() {
             icon="bell"
             variant="ghost"
             active={isFollowing}
-            onClick={() => setIsFollowing((current) => !current)}
+            onClick={() => needAct("follow")}
             className="w-full sm:min-w-[145px] sm:w-auto"
           >
             {isFollowing ? "دنبال می‌کنید" : "دنبال کردن"}
@@ -1718,7 +2019,7 @@ export default function NeedDetailsPage() {
             icon="bookmark"
             variant="ghost"
             active={isSaved}
-            onClick={() => setIsSaved((current) => !current)}
+            onClick={() => needAct("save")}
             className="col-span-2 w-full sm:col-span-1 sm:min-w-[145px] sm:w-auto"
           >
             {isSaved ? "ذخیره شد" : "ذخیره"}
@@ -1744,70 +2045,53 @@ export default function NeedDetailsPage() {
               }
             >
               <p className="safe-line mb-3 max-w-xl text-sm font-bold leading-7 text-slate-500 sm:mb-5">
-                کاربران فعلاً این نیاز را با ابزارهای پراکنده حل می‌کنند، اما هر روش یک ضعف جدی دارد.
+                این بخش فقط اطلاعات ثبت‌شده همین نیاز را نشان می‌دهد؛ داده نمونه یا سناریوی نمایشی استفاده نمی‌شود.
               </p>
 
-              <div className="overflow-hidden rounded-[28px] border border-slate-200/80 bg-white shadow-[0_18px_55px_rgba(15,23,42,0.04)]">
-                {pains.map((pain, index) => (
-                  <div
-                    key={pain.title}
-                    className="group grid gap-3 border-b border-slate-100 p-3 transition-colors duration-300 last:border-b-0 hover:bg-violet-50/[0.38] sm:grid-cols-[48px_1fr_auto] sm:items-center sm:gap-4 sm:p-4"
-                  >
-                    <span
-                      className={cn(
-                        "grid h-10 w-10 place-items-center rounded-2xl ring-1 transition duration-300 group-hover:scale-[1.04] sm:h-12 sm:w-12",
-                        toneClasses(pain.tone),
-                      )}
+              {realNeedFacts.length > 0 ? (
+                <div className="overflow-hidden rounded-[28px] border border-slate-200/80 bg-white shadow-[0_18px_55px_rgba(15,23,42,0.04)]">
+                  {realNeedFacts.map((fact, index) => (
+                    <div
+                      key={fact.label}
+                      className="group grid gap-3 border-b border-slate-100 p-3 transition-colors duration-300 last:border-b-0 hover:bg-violet-50/[0.38] sm:grid-cols-[48px_1fr_auto] sm:items-center sm:gap-4 sm:p-4"
                     >
-                      <Icon name={pain.icon} className="h-5 w-5 sm:h-5.5 sm:w-5.5" />
-                    </span>
-
-                    <div className="min-w-0">
-                      <div className="mb-1 flex flex-wrap items-center gap-2">
-                        <span className="text-[11px] font-black text-slate-400">
-                          روش {toPersianDigits(index + 1)}
-                        </span>
-                        <h3 className="safe-line text-base font-black text-[#18133D]">
-                          {pain.title}
-                        </h3>
+                      <span className={cn("grid h-10 w-10 place-items-center rounded-2xl ring-1 transition duration-300 group-hover:scale-[1.04] sm:h-12 sm:w-12", toneClasses(fact.tone))}>
+                        <Icon name={fact.icon} className="h-5 w-5 sm:h-5.5 sm:w-5.5" />
+                      </span>
+                      <div className="min-w-0">
+                        <span className="text-[11px] font-black text-slate-400">مورد {toPersianDigits(index + 1)}</span>
+                        <h3 className="safe-line mt-1 text-base font-black text-[#18133D]">{fact.label}</h3>
+                        <p className="safe-line mt-1 text-sm font-bold leading-7 text-slate-500">{fact.value}</p>
                       </div>
-                      <p className="safe-line text-sm font-bold leading-7 text-slate-500">
-                        {pain.problem}
-                      </p>
                     </div>
-
-                    <span className="inline-flex w-fit items-center justify-center rounded-full border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-black text-slate-500 transition-colors duration-300 group-hover:border-violet-200 group-hover:bg-white group-hover:text-violet-700">
-                      {pain.badge}
-                    </span>
-                  </div>
-                ))}
-              </div>
-
-              <div className="mt-3 rounded-[20px] border border-violet-100 bg-gradient-to-l from-violet-50/80 to-white px-3 py-2.5 text-sm font-bold leading-7 text-slate-600 sm:mt-4 sm:rounded-[24px] sm:px-4 sm:py-3">
-                <span className="ml-2 text-violet-700 font-black">نتیجه:</span>
-                کاربران راه‌حل دارند، اما راه‌حل فعلی پراکنده، زمان‌بر و غیرشفاف است.
-              </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="rounded-[24px] border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-sm font-bold leading-7 text-slate-500">
+                  هنوز جزئیات تکمیلی برای این نیاز ثبت نشده است.
+                </div>
+              )}
             </SectionCard>
 
   <SectionCard title="چرا این نیاز مهم است؟" icon="star" delay={160}>
               <ul className="space-y-3">
-                {reasons.map((reason) => (
-                  <li
-                    key={reason}
-                    className="flex gap-3 text-sm font-bold leading-7 text-slate-600"
-                  >
-                    <span className="mt-1 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-orange-100 text-orange-500 ring-1 ring-orange-200">
-                      <Check className="h-3.5 w-3.5" strokeWidth={2.2} />
-                    </span>
-                    {reason}
-                  </li>
-                ))}
+                {[need.description, need.audience ? `مخاطب هدف: ${need.audience}` : null, need.solution ? `راه‌حل پیشنهادی: ${need.solution}` : null]
+                  .filter(Boolean)
+                  .map((reason) => (
+                    <li key={String(reason)} className="flex gap-3 text-sm font-bold leading-7 text-slate-600">
+                      <span className="mt-1 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-orange-100 text-orange-500 ring-1 ring-orange-200">
+                        <Check className="h-3.5 w-3.5" strokeWidth={2.2} />
+                      </span>
+                      {reason}
+                    </li>
+                  ))}
               </ul>
             </SectionCard>
 
   <section
+              id="discussions"
               ref={discussionSectionRef}
-              className="animate-in relative flex max-h-none flex-col overflow-hidden rounded-[24px] border border-slate-200/80 bg-white/[0.94] p-3.5 shadow-[0_18px_54px_rgba(15,23,42,0.055)] sm:rounded-[28px] sm:p-4 lg:max-h-[640px]"
+              className="animate-in relative flex max-h-none scroll-mt-28 flex-col overflow-hidden rounded-[24px] border border-slate-200/80 bg-white/[0.94] p-3.5 shadow-[0_18px_54px_rgba(15,23,42,0.055)] sm:rounded-[28px] sm:p-4 lg:max-h-[640px]"
               style={{ animationDelay: "240ms" }}
             >
               <div ref={discussionHeaderRef} className="flex shrink-0 flex-wrap items-center justify-between gap-3">
@@ -1889,6 +2173,7 @@ export default function NeedDetailsPage() {
                       key={comment.id}
                       comment={comment}
                       compact
+                      highlighted={Boolean(highlightDbId && comment.dbId === highlightDbId)}
                       repliesOpen={isDesktopDiscussionPreview ? false : openReplyIds.includes(comment.id)}
                       replyOpen={isDesktopDiscussionPreview ? false : replyingToId === comment.id}
                       replyText={isDesktopDiscussionPreview ? "" : replyText}
@@ -1937,6 +2222,7 @@ export default function NeedDetailsPage() {
                       key={`measure-${comment.id}`}
                       comment={comment}
                       compact
+                      disableAnchor
                       repliesOpen={false}
                       replyOpen={false}
                       replyText=""
@@ -1966,7 +2252,7 @@ export default function NeedDetailsPage() {
               </button>
             </section>
 
-            <RelatedProductsSection className="hidden lg:block" delay={320} />
+            <RelatedProductsSection className="hidden lg:block" delay={320} items={need.relatedProducts} />
 
           </div>
 
@@ -2026,7 +2312,7 @@ export default function NeedDetailsPage() {
                     </span>
                   </div>
                   <p className="safe-number text-2xl font-black tracking-[-0.04em] text-[#18133D] sm:text-3xl">
-                    {formatToman(need.medianPrice)}
+                    {need.medianPrice > 0 ? formatToman(need.medianPrice) : "مبلغ آزاد"}
                   </p>
                 </div>
               </div>
@@ -2042,7 +2328,7 @@ export default function NeedDetailsPage() {
                 </div>
 
                 <div className="space-y-3">
-                  {paymentRows.map((row) => (
+                  {((need.paymentDistribution ?? [])).map((row) => (
                     <div key={row.label} className="space-y-2">
                       <div className="flex items-center justify-between gap-3 text-xs font-extrabold text-slate-500">
                         <span className="safe-line">{row.label}</span>
@@ -2059,10 +2345,15 @@ export default function NeedDetailsPage() {
                     </div>
                   ))}
                 </div>
+                {(need.paymentDistribution ?? []).length === 0 ? (
+                  <p className="rounded-2xl bg-slate-50 px-4 py-5 text-center text-xs font-black leading-6 text-slate-500 ring-1 ring-slate-100">هنوز پرداخت واقعی برای این نیاز ثبت نشده است.</p>
+                ) : null}
               </div>
 
               <p className="safe-line mt-3 rounded-2xl bg-slate-50 px-4 py-3 text-xs font-bold leading-6 text-slate-500 ring-1 ring-slate-100">
-                این بخش فقط پرداخت‌های ثبت‌شده را نشان می‌دهد، نه علاقه‌مندی یا وعده پرداخت کاربران.
+                {(need.paymentCount ?? 0) > 0
+                  ? `بر اساس ${toPersianDigits(need.paymentCount ?? 0)} پرداخت واقعیِ ثبت‌شده برای این نیاز.`
+                  : "این بخش فقط پرداخت‌های ثبت‌شده را نشان می‌دهد، نه علاقه‌مندی یا وعده پرداخت کاربران."}
               </p>
             </SectionCard>
 
@@ -2079,7 +2370,10 @@ export default function NeedDetailsPage() {
               </p>
 
               <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                {builderMeta.map((item) => (
+                {[
+                  { label: "تاریخ انتشار", value: need.introducedAt || "—", icon: "doc" as IconName, tone: "violet" as Tone },
+                  { label: "آخرین آپدیت", value: need.lastUpdate || "—", icon: "refresh" as IconName, tone: "emerald" as Tone },
+                ].map((item) => (
                   <div
                     key={item.label}
                     className="rounded-2xl border border-violet-100 bg-white/[0.82] p-3 ring-1 ring-white/70 sm:p-4"
@@ -2106,21 +2400,6 @@ export default function NeedDetailsPage() {
                 ))}
               </div>
 
-              <div className="mt-3 rounded-2xl border border-slate-200/70 bg-white/[0.76] p-3 sm:p-4">
-                <p className="safe-line text-xs font-black text-slate-500">جزئیات آپدیت</p>
-                <ul className="mt-3 space-y-2">
-                  {builderUpdateDetails.map((detail) => (
-                    <li
-                      key={detail}
-                      className="flex gap-2 text-xs font-bold leading-6 text-slate-600"
-                    >
-                      <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-violet-500" />
-                      {detail}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
               <div className="mt-4 grid gap-3 sm:grid-cols-2">
                 <AnimatedButton icon="rocket" active className="w-full">
                   روی این نیاز کار می‌کنم
@@ -2131,19 +2410,19 @@ export default function NeedDetailsPage() {
               </div>
             </SectionCard>
 
-            <SimilarNeedsSection className="hidden lg:block" delay={360} />
+            <SimilarNeedsSection className="hidden lg:block" delay={360} items={need.similarNeeds} />
 
           </div>
         </section>
 
         <section className="mt-3 grid grid-cols-1 items-start gap-3 sm:mt-4 sm:gap-4 lg:hidden">
-          <RelatedProductsSection delay={320} />
+          <RelatedProductsSection delay={320} items={need.relatedProducts} />
 
-          <SimilarNeedsSection delay={360} />
+          <SimilarNeedsSection delay={360} items={need.similarNeeds} />
         </section>
 
         <SectionCard
-          title="روند فعالیت"
+          title="مسیر یک نیاز تا محصول"
           icon="bar"
           delay={400}
           className="mt-3 sm:mt-4"
@@ -2152,7 +2431,7 @@ export default function NeedDetailsPage() {
           <div className="relative grid gap-4 md:grid-cols-5">
             <div className="absolute bottom-8 right-6 top-8 w-px bg-gradient-to-b from-violet-200 via-violet-300 to-emerald-200 md:hidden" />
             <div className="absolute left-8 right-8 top-6 hidden h-px bg-gradient-to-l from-violet-200 via-violet-300 to-emerald-200 md:block" />
-            {timeline.map((item) => (
+            {[{ title: "ثبت نیاز", date: need.introducedAt ?? "—", done: true }, { title: "آخرین به‌روزرسانی", date: need.lastUpdate ?? "—", done: true }, { title: "بررسی جامعه", date: discussionItems.length ? `${toPersianDigits(discussionItems.length)} گفت‌وگو` : "در انتظار گفت‌وگو", done: discussionItems.length > 0 }, { title: "پرداخت واقعی", date: collectedAmount > 0 ? formatToman(collectedAmount) : "هنوز ثبت نشده", done: collectedAmount > 0 }].map((item) => (
               <div
                 key={item.title}
                 className="relative z-10 flex items-center gap-3 rounded-2xl bg-white p-3 ring-1 ring-slate-100 transition-colors duration-300 md:block md:bg-transparent md:p-0 md:text-center md:ring-0"
@@ -2175,9 +2454,6 @@ export default function NeedDetailsPage() {
                   <h3 className="safe-line text-sm font-black text-[#18133D] md:mt-3">
                     {item.title}
                   </h3>
-                  <p className="safe-line mt-1 text-xs font-bold text-slate-500">
-                    {item.date}
-                  </p>
                 </div>
               </div>
             ))}
@@ -2304,6 +2580,69 @@ export default function NeedDetailsPage() {
                   <p className="mt-2 text-xs font-bold text-slate-500">فیلترها را تغییر بده یا اولین گفت‌وگوی مرتبط را ثبت کن.</p>
                 </div>
               )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {payOpen && (
+        <div className="fixed inset-0 z-[200] flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-sm" dir="rtl" onClick={() => setPayOpen(false)}>
+          <div className="w-full max-w-md rounded-[1.75rem] border border-violet-100 bg-white p-5 shadow-[0_30px_90px_rgba(76,29,149,0.18)] sm:p-6" onClick={(e) => e.stopPropagation()}>
+            <div className="mb-4 flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-lg font-black text-[#18133D]">مبلغ همراهی را مشخص کن</h3>
+                <p className="mt-1 text-xs font-bold leading-6 text-slate-500">مبلغی که حاضری برای ساخت این نیاز بپردازی را وارد کن، سپس به درگاه پرداخت تستی می‌روی.</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPayOpen(false)}
+                aria-label="بستن"
+                className="group grid h-9 w-9 shrink-0 place-items-center rounded-full bg-slate-100 text-slate-500 [box-shadow:inset_0_2px_5px_rgba(15,23,42,0.10)] transition-all duration-300 hover:-translate-y-0.5 hover:bg-rose-50 hover:text-rose-500 hover:[box-shadow:inset_0_1px_3px_rgba(244,63,94,0.18),0_6px_16px_rgba(244,63,94,0.16)]"
+              >
+                <X className="h-4 w-4 transition-transform duration-300 group-hover:rotate-90 group-hover:scale-110" />
+              </button>
+            </div>
+
+            <label className="block text-right">
+              <span className="mb-2 block text-xs font-black text-slate-600">مبلغ (تومان)</span>
+              <input
+                dir="ltr"
+                inputMode="numeric"
+                value={payAmount}
+                onChange={(e) => setPayAmount(e.target.value.replace(/[^\d]/g, ""))}
+                placeholder={String(need.medianPrice || 50000)}
+                className="h-12 w-full rounded-2xl border border-slate-200 bg-slate-50/70 px-4 text-left text-base font-black text-slate-800 outline-none transition focus:border-violet-300 focus:bg-white focus:ring-4 focus:ring-violet-100"
+              />
+            </label>
+
+            <div className="mt-3 flex flex-wrap gap-2">
+              {[need.medianPrice || 50000, (need.medianPrice || 50000) * 2, (need.medianPrice || 50000) * 5].map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => setPayAmount(String(preset))}
+                  className="rounded-full bg-violet-50 px-3 py-1.5 text-[11px] font-black text-violet-700 transition hover:bg-violet-100"
+                >
+                  {formatToman(preset)}
+                </button>
+              ))}
+            </div>
+
+            <p className="mt-3 text-[11px] font-bold text-slate-400">پرداخت آزمایشی است؛ مبلغ واقعی کسر نمی‌شود.</p>
+
+            <div className="mt-5 flex gap-2">
+              <button
+                type="button"
+                onClick={() => goToNeedPayment(Number(payAmount))}
+                disabled={!payAmount || Number(payAmount) < 1000}
+                className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-2xl bg-gradient-to-l from-violet-700 to-violet-500 px-4 text-sm font-black text-white transition hover:-translate-y-0.5 disabled:opacity-50"
+              >
+                <Icon name="wallet" className="h-4 w-4" />
+                ادامه به پرداخت
+              </button>
+              <button type="button" onClick={() => setPayOpen(false)} className="inline-flex h-12 items-center justify-center rounded-2xl bg-slate-100 px-5 text-sm font-black text-slate-600 transition hover:bg-slate-200">
+                انصراف
+              </button>
             </div>
           </div>
         </div>

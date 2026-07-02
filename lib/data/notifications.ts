@@ -1,0 +1,163 @@
+import { prisma } from "@/lib/db/prisma";
+
+export type NotificationView = {
+  id: string;
+  type: string;
+  actorName: string | null;
+  title: string;
+  body: string | null;
+  entityType: "product" | "need" | "campaign" | null;
+  entitySlug: string | null;
+  discussionId: string | null;
+  read: boolean;
+  createdAt: string;
+};
+
+type CreateInput = {
+  userId: string;
+  type: string;
+  actorName?: string | null;
+  title: string;
+  body?: string | null;
+  entityType?: "product" | "need" | "campaign" | null;
+  entitySlug?: string | null;
+  discussionId?: string | null;
+};
+
+export async function dbCreateNotification(input: CreateInput) {
+  try {
+    await prisma.notification.create({
+      data: {
+        userId: input.userId,
+        type: input.type,
+        actorName: input.actorName ?? null,
+        title: input.title,
+        body: input.body ?? null,
+        entityType: input.entityType ?? null,
+        entitySlug: input.entitySlug ?? null,
+        discussionId: input.discussionId ?? null,
+      },
+    });
+  } catch {
+    // اعلان نباید مسیر اصلی (مثلاً ثبت پاسخ) را بشکند
+  }
+}
+
+export async function dbListNotifications(
+  userId: string,
+  options: { unreadOnly?: boolean } = {},
+): Promise<{ notifications: NotificationView[]; unread: number }> {
+  const where = { userId, ...(options.unreadOnly ? { read: false } : {}) };
+  const [rows, unread] = await Promise.all([
+    prisma.notification.findMany({ where, orderBy: { createdAt: "desc" }, take: 50 }),
+    prisma.notification.count({ where: { userId, read: false } }),
+  ]);
+  return {
+    unread,
+    notifications: rows.map((n) => ({
+      id: n.id,
+      type: n.type,
+      actorName: n.actorName,
+      title: n.title,
+      body: n.body,
+      entityType: (n.entityType as NotificationView["entityType"]) ?? null,
+      entitySlug: n.entitySlug,
+      discussionId: n.discussionId,
+      read: n.read,
+      createdAt: n.createdAt.toISOString(),
+    })),
+  };
+}
+
+export async function dbMarkNotificationsRead(userId: string, ids?: string[]) {
+  await prisma.notification.updateMany({
+    where: { userId, read: false, ...(ids && ids.length ? { id: { in: ids } } : {}) },
+    data: { read: true },
+  });
+  return { ok: true as const };
+}
+
+// تعدادِ اعلانِ خوانده‌نشده به تفکیکِ بخشِ سایدبار/باکس‌های داشبورد.
+// نکته مهم: badgeهای داشبورد باید از همان منطق اعلان‌ها بیایند، نه فقط وقتی کاربر وارد یک بخش می‌شود.
+const NOTIF_TYPE_TO_VIEW: Record<string, string> = {
+  reply: "messages",
+  discussion: "messages",
+  comment: "messages",
+  comment_reply: "messages",
+  referral: "invite",
+  invite: "invite",
+  invitation: "invite",
+  support: "support",
+  support_reply: "support",
+  support_message: "support",
+  support_answer: "support",
+  support_answered: "support",
+  support_ticket: "support",
+  support_ticket_reply: "support",
+  ticket: "support",
+  ticket_reply: "support",
+  ticket_answer: "support",
+  ticket_answered: "support",
+  payment: "payments",
+  credit: "payments",
+  wallet: "payments",
+  refund: "payments",
+  settlement: "payments",
+  invoice: "payments",
+  reward: "badges",
+  badge: "badges",
+  achievement: "badges",
+  reminder: "reminders",
+  campaign: "campaign-tracking",
+  product: "products",
+  need: "needs",
+};
+
+const NOTIF_TEXT_TO_VIEW: Array<{ view: string; keys: string[] }> = [
+  { view: "support", keys: ["support", "ticket", "پشتیبانی", "تیکت", "پاسخ تیکت"] },
+  { view: "messages", keys: ["reply", "discussion", "comment", "گفت‌وگو", "گفتگو", "کامنت", "دیدگاه"] },
+  { view: "invite", keys: ["referral", "invite", "دعوت", "معرفی"] },
+  { view: "payments", keys: ["payment", "wallet", "credit", "refund", "settlement", "پرداخت", "کیف پول", "اعتبار", "تسویه"] },
+  { view: "badges", keys: ["badge", "reward", "achievement", "نشان", "پاداش", "امتیاز"] },
+  { view: "reminders", keys: ["reminder", "calendar", "یادآور", "یادآوری"] },
+  { view: "campaign-tracking", keys: ["campaign", "hamrahi", "همراهی", "کمپین"] },
+  { view: "products", keys: ["product", "محصول"] },
+  { view: "needs", keys: ["need", "نیاز", "ایده"] },
+];
+
+function notificationTypeToView(type: string, extraText = ""): string | undefined {
+  const normalized = String(type || "").trim().toLowerCase();
+  if (NOTIF_TYPE_TO_VIEW[normalized]) return NOTIF_TYPE_TO_VIEW[normalized];
+  const haystack = `${normalized} ${extraText}`.trim().toLowerCase();
+  for (const row of NOTIF_TEXT_TO_VIEW) {
+    if (row.keys.some((key) => haystack.includes(key.toLowerCase()))) return row.view;
+  }
+  return undefined;
+}
+
+export async function dbNavBadgeCounts(userId: string): Promise<Record<string, number>> {
+  const rows = await prisma.notification.findMany({
+    where: { userId, read: false },
+    select: { type: true, title: true, body: true, entityType: true, entitySlug: true },
+    orderBy: { createdAt: "desc" },
+    take: 500,
+  });
+  const out: Record<string, number> = {};
+  for (const r of rows) {
+    const view = notificationTypeToView(r.type, `${r.entityType ?? ""} ${r.entitySlug ?? ""} ${r.title ?? ""} ${r.body ?? ""}`);
+    if (view) out[view] = (out[view] ?? 0) + 1;
+  }
+  return out;
+}
+
+// شناسهٔ گفت‌وگوهایی که پاسخِ خوانده‌نشده دارند (برای دایرهٔ قرمز روی پیام در داشبورد)
+export async function dbUnreadReplyDiscussionIds(userId: string): Promise<Record<string, number>> {
+  const rows = await prisma.notification.groupBy({
+    by: ["discussionId"],
+    where: { userId, read: false, type: "reply", discussionId: { not: null } },
+    _count: { _all: true },
+  });
+  const out: Record<string, number> = {};
+  for (const r of rows) if (r.discussionId) out[r.discussionId] = r._count._all;
+  return out;
+}

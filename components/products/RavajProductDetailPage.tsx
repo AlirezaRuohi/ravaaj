@@ -2,9 +2,11 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { PointerEvent, ReactNode } from "react";
+import { InteractionButtonsView } from "./InteractionButtons";
+import { useEntityInteraction } from "@/lib/hooks/useEntityInteraction";
+import { UserAvatar } from "@/components/UserAvatar";
+import { avatarInitials } from "@/lib/avatars";
 import {
-  Bell,
-  Bookmark,
   CheckCircle2,
   ChevronDown,
   ChevronLeft,
@@ -16,11 +18,17 @@ import {
   MessageCircle,
   Send,
   Share2,
-  Sparkles,
+  Box,
+  Inbox,
   Tags,
   ThumbsUp,
+  Pencil,
+  Trash2,
   Trophy,
   Users,
+  Image as ImageIcon,
+  Video,
+  Play,
 } from "lucide-react";
 
 export type ProductKind = "website" | "app" | "physical" | "saas" | "ai" | "plugin" | "api" | "mvp" | "digital";
@@ -63,6 +71,8 @@ export type Discussion = {
   tags?: string[];
   time: string;
   likes: number;
+  likedByMe?: boolean;
+  isMine?: boolean;
   replies?: DiscussionReply[];
 };
 
@@ -71,6 +81,7 @@ export type DiscussionReply = {
   role?: string;
   text: string;
   time: string;
+  isMine?: boolean;
 };
 
 export type SimilarProduct = {
@@ -102,6 +113,8 @@ export type ProductDetail = {
     name: string;
     bio: string;
     avatarText: string;
+    /** آواتارِ واقعیِ سازنده (عکس آپلودی/لوگو). اگر نباشد، گرادینت + avatarText نمایش داده می‌شود. */
+    avatarUrl?: string;
     rating: string;
     followers: string;
     products: string;
@@ -109,6 +122,8 @@ export type ProductDetail = {
     responseTime: string;
   };
   gallery: ProductImage[];
+  /** ویدیوی محصول (آپلودی یا لینک) — در گالری کنار تصاویر نمایش داده می‌شود. */
+  videoUrl?: string;
   stats: {
     supporters: string;
     followers: string;
@@ -343,8 +358,11 @@ function getPrimaryCtaUrl(product: ProductDetail) {
   return product.primaryCtaUrl ?? product.officialUrl;
 }
 
-function ProductGallery({ images }: { images: ProductImage[] }) {
+function ProductGallery({ images, videoUrl }: { images: ProductImage[]; videoUrl?: string }) {
+  const hasVideo = Boolean(videoUrl && videoUrl.trim());
+  const hasImages = images.length > 0;
   const [activeIndex, setActiveIndex] = useState(0);
+  const [mediaMode, setMediaMode] = useState<"image" | "video">(hasImages ? "image" : "video");
   const [isDragging, setIsDragging] = useState(false);
   const [dragOffset, setDragOffset] = useState(0);
   const dragStartX = useRef<number | null>(null);
@@ -358,11 +376,14 @@ function ProductGallery({ images }: { images: ProductImage[] }) {
   // هنگام کشیدن، track باید دقیقاً هم‌جهت با حرکت دست/موس حرکت کند؛
   // تصمیم نهایی برای رفتن به اسلاید بعدی/قبلی جداگانه در finishDragging انجام می‌شود.
   const displayedDragOffset = isDragging ? dragOffset * 0.92 : dragOffset;
+  const showVideo = mediaMode === "video" && hasVideo;
+  const posterSrc = images[0]?.src;
 
   useEffect(() => {
+    if (mediaMode !== "image") return;
     const activeThumbnail = thumbnailsRef.current?.querySelector<HTMLButtonElement>(`[data-gallery-thumb="${activeIndex}"]`);
     activeThumbnail?.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
-  }, [activeIndex]);
+  }, [activeIndex, mediaMode]);
 
   const goToPrevious = () => {
     if (!totalImages) return;
@@ -375,7 +396,7 @@ function ProductGallery({ images }: { images: ProductImage[] }) {
   };
 
   const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
-    if (totalImages < 2) return;
+    if (showVideo || totalImages < 2) return;
 
     const target = event.target as HTMLElement;
     if (target.closest("button,a")) return;
@@ -452,6 +473,36 @@ function ProductGallery({ images }: { images: ProductImage[] }) {
 
   return (
     <section className="flex h-full min-w-0 select-none flex-col rounded-[1.5rem] border border-purple-100 bg-white p-2.5 shadow-[0_14px_38px_rgba(88,28,135,0.07)] sm:rounded-[2rem] sm:p-3 sm:shadow-[0_18px_55px_rgba(88,28,135,0.08)]" dir="rtl">
+      {hasVideo && hasImages ? (
+        <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 px-0.5">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-violet-50 px-3 py-1.5 text-[11px] font-black text-violet-700 ring-1 ring-violet-100">
+            <ImageIcon className="h-4 w-4" />
+            {totalImages.toLocaleString("fa-IR")} تصویر · ۱ ویدیو
+          </span>
+          <div className="inline-flex rounded-full border border-violet-100 bg-white p-1 text-[11px] font-black shadow-sm">
+            <button
+              type="button"
+              onClick={() => setMediaMode("image")}
+              className={cn(
+                "inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 transition-colors duration-300",
+                mediaMode === "image" ? "bg-violet-700 text-white shadow-[0_8px_18px_rgba(109,40,217,0.16)]" : "text-slate-500 hover:text-violet-700",
+              )}
+            >
+              <ImageIcon className="h-4 w-4" /> تصاویر
+            </button>
+            <button
+              type="button"
+              onClick={() => setMediaMode("video")}
+              className={cn(
+                "inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 transition-colors duration-300",
+                mediaMode === "video" ? "bg-violet-700 text-white shadow-[0_8px_18px_rgba(109,40,217,0.16)]" : "text-slate-500 hover:text-violet-700",
+              )}
+            >
+              <Video className="h-4 w-4" /> ویدیو
+            </button>
+          </div>
+        </div>
+      ) : null}
       <div
         ref={sliderRef}
         className={cn(
@@ -465,7 +516,19 @@ function ProductGallery({ images }: { images: ProductImage[] }) {
         onPointerCancel={finishDragging}
         onPointerLeave={finishDragging}
       >
-        {totalImages > 0 ? (
+        {showVideo ? (
+          <video
+            key="product-video"
+            className="absolute inset-0 h-full w-full bg-slate-950 object-contain"
+            controls
+            playsInline
+            preload="metadata"
+            poster={posterSrc || undefined}
+          >
+            <source src={videoUrl} />
+            مرورگر شما از نمایش ویدیو پشتیبانی نمی‌کند.
+          </video>
+        ) : totalImages > 0 ? (
           <div
             dir="ltr"
             className={cn(
@@ -491,7 +554,7 @@ function ProductGallery({ images }: { images: ProductImage[] }) {
         ) : (
           <div className="absolute inset-0 grid place-items-center text-center text-white">
             <div>
-              <Sparkles className="mx-auto h-12 w-12" />
+              <Box className="mx-auto h-12 w-12" />
               <p className="mt-3 text-sm font-black">تصویر محصول را اینجا قرار بده</p>
             </div>
           </div>
@@ -499,13 +562,18 @@ function ProductGallery({ images }: { images: ProductImage[] }) {
 
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-950/35 via-transparent to-transparent" />
 
-        <span className="absolute right-3 top-3 rounded-full bg-white/95 px-3 py-1.5 text-[11px] font-black text-violet-700 shadow-[0_10px_24px_rgba(15,23,42,0.12)] sm:right-4 sm:top-4 sm:px-4 sm:py-2 sm:text-xs">
-          پیش‌نمایش محصول
+        <span className="absolute right-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-1.5 text-[11px] font-black text-violet-700 shadow-[0_10px_24px_rgba(15,23,42,0.12)] sm:right-4 sm:top-4 sm:px-4 sm:py-2 sm:text-xs">
+          {showVideo ? <Video className="h-3.5 w-3.5" /> : null}
+          {showVideo ? "ویدیوی محصول" : "پیش‌نمایش محصول"}
         </span>
-        <span className="absolute left-3 top-3 rounded-full bg-slate-950/80 px-2.5 py-1.5 text-[11px] font-black text-white sm:left-4 sm:top-4 sm:px-3 sm:text-xs">
-          {totalImages > 0 ? `${activeIndex + 1}/${totalImages}` : "0/0"}
-        </span>
+        {!showVideo ? (
+          <span className="absolute left-3 top-3 rounded-full bg-slate-950/80 px-2.5 py-1.5 text-[11px] font-black text-white sm:left-4 sm:top-4 sm:px-3 sm:text-xs">
+            {totalImages > 0 ? `${activeIndex + 1}/${totalImages}` : "0/0"}
+          </span>
+        ) : null}
 
+        {!showVideo ? (
+          <>
         <button
           type="button"
           onPointerDown={(event) => event.stopPropagation()}
@@ -552,21 +620,45 @@ function ProductGallery({ images }: { images: ProductImage[] }) {
             />
           ))}
         </div>
+          </>
+        ) : null}
       </div>
 
       <div
         ref={thumbnailsRef}
         className="mt-2 flex min-h-[96px] shrink-0 snap-x items-center gap-2 overflow-x-auto overscroll-x-contain px-1 py-3 pb-3 [scrollbar-color:#a78bfa_#f1f5f9] [scrollbar-width:thin] sm:mt-3 sm:min-h-[132px] sm:gap-3 sm:py-5 sm:pb-4 [&::-webkit-scrollbar]:h-2 [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-track]:bg-slate-100 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-violet-300 [&::-webkit-scrollbar-thumb:hover]:bg-violet-400"
       >
+        {hasVideo ? (
+          <button
+            type="button"
+            onClick={() => setMediaMode("video")}
+            className={cn(
+              "group/vthumb relative h-16 w-28 shrink-0 snap-start cursor-pointer overflow-hidden rounded-xl border bg-slate-900 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_14px_32px_rgba(88,28,135,0.16)] focus:outline-none focus:ring-4 focus:ring-violet-100 sm:h-24 sm:w-40 sm:rounded-2xl",
+              showVideo
+                ? "border-violet-500 shadow-[0_14px_34px_rgba(109,40,217,0.18)] ring-4 ring-violet-100"
+                : "border-slate-200 hover:border-violet-300 hover:ring-4 hover:ring-violet-50",
+            )}
+            aria-label="ویدیوی محصول"
+          >
+            {posterSrc ? (
+              <img src={posterSrc} alt="ویدیوی محصول" className="h-full w-full object-cover object-center opacity-80" draggable={false} />
+            ) : null}
+            <span className="absolute inset-0 grid place-items-center bg-slate-950/35">
+              <span className="grid h-8 w-8 place-items-center rounded-full bg-white/92 text-violet-700 shadow-sm transition duration-300 group-hover/vthumb:scale-110">
+                <Play className="ml-0.5 h-4 w-4 fill-current" />
+              </span>
+            </span>
+          </button>
+        ) : null}
         {images.map((image, index) => (
           <button
             key={image.src}
             type="button"
             data-gallery-thumb={index}
-            onClick={() => setActiveIndex(index)}
+            onClick={() => { setMediaMode("image"); setActiveIndex(index); }}
             className={cn(
               "h-16 w-28 shrink-0 snap-start cursor-pointer overflow-hidden rounded-xl border bg-white p-1 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_14px_32px_rgba(88,28,135,0.16)] focus:outline-none focus:ring-4 focus:ring-violet-100 sm:h-24 sm:w-40 sm:rounded-2xl sm:p-1.5",
-              activeIndex === index
+              !showVideo && activeIndex === index
                 ? "border-violet-500 shadow-[0_14px_34px_rgba(109,40,217,0.18)] ring-4 ring-violet-100"
                 : "border-slate-200 hover:border-violet-300 hover:ring-4 hover:ring-violet-50",
             )}
@@ -580,7 +672,7 @@ function ProductGallery({ images }: { images: ProductImage[] }) {
   );
 }
 
-function ProductHeroCard({ product, onVoteClick, hasVoted }: { product: ProductDetail; onVoteClick: () => void; hasVoted: boolean }) {
+function ProductHeroCard({ product, onVoteClick, hasVoted, interaction }: { product: ProductDetail; onVoteClick: () => void; hasVoted: boolean; interaction: ReturnType<typeof useEntityInteraction> }) {
   return (
     <section className="flex h-full min-w-0 flex-col rounded-[1.5rem] border border-purple-100 bg-white p-4 text-right shadow-[0_14px_38px_rgba(88,28,135,0.07)] sm:rounded-[2rem] sm:p-5 sm:shadow-[0_18px_55px_rgba(88,28,135,0.08)]" dir="rtl">
       <div className="flex flex-wrap items-center justify-start gap-2">
@@ -590,9 +682,16 @@ function ProductHeroCard({ product, onVoteClick, hasVoted }: { product: ProductD
       </div>
 
       <div className="mt-6 flex items-center gap-3 sm:mt-8 sm:gap-4">
-        <div className="grid h-16 w-16 shrink-0 place-items-center self-center rounded-[20px] bg-gradient-to-br from-violet-700 to-violet-400 text-2xl font-black text-white shadow-[0_14px_30px_rgba(109,40,217,0.20)] sm:h-20 sm:w-20 sm:rounded-[24px] sm:text-3xl sm:shadow-[0_18px_38px_rgba(109,40,217,0.22)]">
-          {product.creator.avatarText}
-        </div>
+        {product.gallery?.[0]?.src ? (
+          <div className="h-16 w-16 shrink-0 self-center overflow-hidden rounded-[20px] bg-white shadow-[0_14px_30px_rgba(109,40,217,0.20)] ring-1 ring-violet-100/80 sm:h-20 sm:w-20 sm:rounded-[24px] sm:shadow-[0_18px_38px_rgba(109,40,217,0.22)]">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={product.gallery[0].src} alt={product.name} className="h-full w-full object-cover" />
+          </div>
+        ) : (
+          <div className="grid h-16 w-16 shrink-0 place-items-center self-center rounded-[20px] bg-gradient-to-br from-violet-700 to-violet-400 text-2xl font-black text-white shadow-[0_14px_30px_rgba(109,40,217,0.20)] sm:h-20 sm:w-20 sm:rounded-[24px] sm:text-3xl sm:shadow-[0_18px_38px_rgba(109,40,217,0.22)]">
+            {avatarInitials(product.name)}
+          </div>
+        )}
         <div className="min-w-0 flex-1 text-right">
           <h1 className="text-[30px] font-black leading-tight tracking-tight text-slate-950 sm:text-[36px] xl:text-[48px]">{product.name}</h1>
           <p className="mt-2 max-w-full text-[14px] font-black leading-7 text-slate-600 sm:mt-3 sm:text-[16px] xl:text-[18px]">{product.tagline}</p>
@@ -626,7 +725,7 @@ function ProductHeroCard({ product, onVoteClick, hasVoted }: { product: ProductD
           className={cn(
             "group relative inline-flex h-14 min-w-0 cursor-pointer items-center justify-center gap-2.5 overflow-hidden rounded-2xl border px-4 text-sm font-black whitespace-nowrap transition-all duration-300 ease-out active:translate-y-0 active:scale-[0.98] focus:outline-none focus:ring-4 sm:px-5",
             hasVoted
-              ? "border-emerald-200 bg-emerald-50 text-emerald-700 shadow-[0_8px_20px_rgba(16,185,129,0.10)] hover:-translate-y-0.5 hover:bg-white hover:shadow-[0_12px_26px_rgba(16,185,129,0.14)] focus:ring-emerald-100"
+              ? "border-violet-300 bg-violet-100 text-violet-700 shadow-[0_8px_20px_rgba(109,40,217,0.10)] hover:-translate-y-0.5 hover:bg-violet-200 hover:shadow-[0_12px_26px_rgba(109,40,217,0.14)] focus:ring-violet-100"
               : "border-violet-200 bg-white text-violet-700 shadow-[0_8px_20px_rgba(109,40,217,0.10)] hover:-translate-y-1 hover:scale-[1.015] hover:border-violet-300 hover:bg-violet-50 hover:text-violet-800 hover:shadow-[0_14px_30px_rgba(109,40,217,0.18)] focus:ring-violet-100",
           )}
         >
@@ -640,20 +739,18 @@ function ProductHeroCard({ product, onVoteClick, hasVoted }: { product: ProductD
             className={cn(
               "relative z-10 grid h-8 w-8 shrink-0 place-items-center rounded-xl transition-all duration-300",
               hasVoted
-                ? "bg-white text-emerald-600 shadow-sm ring-1 ring-emerald-100 group-hover:scale-105"
+                ? "bg-white text-violet-600 shadow-sm ring-1 ring-violet-200 group-hover:scale-105"
                 : "bg-violet-600 text-white shadow-[0_8px_18px_rgba(109,40,217,0.18)] group-hover:-translate-y-0.5 group-hover:rotate-6 group-hover:scale-105",
             )}
           >
             {hasVoted ? <CheckCircle2 className="h-4 w-4" /> : <ThumbsUp className="h-4 w-4" />}
           </span>
-          <span className="relative z-10 min-w-0 truncate whitespace-nowrap">{hasVoted ? "رأی شما ثبت شد" : "رای دادن به محصول"}</span>
+          <span className="relative z-10 min-w-0 truncate whitespace-nowrap">{hasVoted ? "رأی شما ثبت شد" : "رای دادن"}</span>
         </button>
       </div>
 
-      <div className="mt-3 grid grid-cols-3 gap-1.5 sm:gap-2 lg:mt-3">
-        <ActionButton icon={Heart}>حمایت</ActionButton>
-        <ActionButton icon={Bookmark}>ذخیره</ActionButton>
-        <ActionButton icon={Bell}>دنبال کردن</ActionButton>
+      <div className="mt-3 lg:mt-3">
+        <InteractionButtonsView {...interaction} />
       </div>
     </section>
   );
@@ -766,22 +863,36 @@ function InfoPill({ label, value }: { label: string; value: string }) {
   );
 }
 
-function ActionButton({ children, icon: Icon }: { children: ReactNode; icon: typeof Heart }) {
-  return (
-    <button
-      type="button"
-      className="group relative inline-flex h-11 cursor-pointer items-center justify-center gap-1.5 overflow-hidden rounded-2xl border border-slate-200 bg-white px-2 text-[11px] font-black text-slate-700 transition-all duration-300 ease-out hover:-translate-y-1 hover:scale-[1.02] hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700 hover:shadow-[0_10px_22px_rgba(88,28,135,0.08)] active:translate-y-0 active:scale-[0.98] focus:outline-none focus:ring-4 focus:ring-violet-100 sm:h-12 sm:gap-2 sm:px-3 sm:text-xs"
-    >
-      <span className="pointer-events-none absolute inset-0 scale-x-0 rounded-2xl bg-violet-100/70 transition-transform duration-500 ease-out group-hover:scale-x-100" />
-      <Icon className="relative z-10 h-4 w-4 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:scale-110" />
-      <span className="relative z-10">{children}</span>
-    </button>
-  );
-}
-
-function ReactionsBar({ reactions }: { reactions: ProductReaction[] }) {
+function ReactionsBar({ reactions, slug }: { reactions: ProductReaction[]; slug: string }) {
   const [selectedReaction, setSelectedReaction] = useState<ProductReaction | null>(null);
   const [isHidden, setIsHidden] = useState(false);
+
+  // اگر کاربر قبلاً واکنش داده، باکس دوباره نشان داده نشود.
+  // کاربرِ لاگین‌شده → از سرور خوانده می‌شود؛ کاربرِ مهمان → از localStorageِ همین دستگاه
+  // (سرور نمی‌تواند مهمان را بشناسد، پس بدونِ این، باکس بعد از هر رفرش دوباره می‌آمد و
+  //  واکنشِ تکراری ثبت می‌شد).
+  useEffect(() => {
+    let active = true;
+    let reactedLocally = false;
+    try {
+      reactedLocally = !!localStorage.getItem(`ravaj_reaction:${slug}`);
+    } catch {
+      /* localStorage در دسترس نیست */
+    }
+    if (reactedLocally) {
+      setIsHidden(true);
+    } else {
+      fetch(`/api/products/${encodeURIComponent(slug)}/reactions`, { credentials: "include" })
+        .then((r) => r.json())
+        .then((d) => {
+          if (active && d.reacted) setIsHidden(true);
+        })
+        .catch(() => {});
+    }
+    return () => {
+      active = false;
+    };
+  }, [slug]);
 
   useEffect(() => {
     if (!selectedReaction) return;
@@ -798,6 +909,20 @@ function ReactionsBar({ reactions }: { reactions: ProductReaction[] }) {
   const handleReactionClick = (reaction: ProductReaction) => {
     if (selectedReaction) return;
     setSelectedReaction(reaction);
+    // واکنش را روی همین دستگاه به‌خاطر بسپار تا بعد از رفرش دوباره باکس نیاید و واکنشِ تکراری ثبت نشود
+    // (برای کاربرِ لاگین‌شده هم سرور مرجع است، این فقط مکملِ سمتِ کلاینت است).
+    try {
+      localStorage.setItem(`ravaj_reaction:${slug}`, reaction.key);
+    } catch {
+      /* localStorage در دسترس نیست */
+    }
+    // persist (anonymous allowed); fire-and-forget
+    fetch(`/api/products/${encodeURIComponent(slug)}/reactions`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify({ reactionKey: reaction.key }),
+    }).catch(() => {});
   };
 
   return (
@@ -872,12 +997,25 @@ function ReactionsBar({ reactions }: { reactions: ProductReaction[] }) {
 }
 
 
-function StatsStrip({ product }: { product: ProductDetail }) {
+// "1,873" یا "2.4 هزار" → عدد
+function parseFaNumber(s: string): number {
+  if (!s) return 0;
+  const digits = s.replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)));
+  const n = parseFloat(digits.replace(/[^\d.]/g, "")) || 0;
+  if (s.includes("میلیون")) return Math.round(n * 1_000_000);
+  if (s.includes("هزار")) return Math.round(n * 1000);
+  return Math.round(n);
+}
+
+function StatsStrip({ product, live, extraDiscussions = 0 }: { product: ProductDetail; live?: { support: number; follow: number }; extraDiscussions?: number }) {
+  const supporters = parseFaNumber(product.stats.supporters) + (live?.support ?? 0);
+  const followers = parseFaNumber(product.stats.followers) + (live?.follow ?? 0);
+  const discussions = parseFaNumber(product.stats.discussions) + extraDiscussions;
   const items = [
-    { label: "حمایت", value: product.stats.supporters, icon: Heart },
-    { label: "دنبال‌کننده", value: product.stats.followers, icon: Users },
-    { label: "گفت‌وگو", value: product.stats.discussions, icon: MessageCircle },
-    { label: "رتبه در رواج", value: `#${product.stats.rank}`, icon: Trophy },
+    { label: "حمایت", value: supporters.toLocaleString("fa-IR"), icon: Heart },
+    { label: "دنبال‌کننده", value: followers.toLocaleString("fa-IR"), icon: Users },
+    { label: "گفت‌وگو", value: discussions.toLocaleString("fa-IR"), icon: MessageCircle },
+    { label: "رتبه در رواج", value: !product.stats.rank || product.stats.rank === "—" ? "—" : `#${product.stats.rank}`, icon: Trophy },
   ];
 
   return (
@@ -893,13 +1031,14 @@ function StatsStrip({ product }: { product: ProductDetail }) {
   );
 }
 
-function Tabs({ activeTab, setActiveTab }: { activeTab: ActiveTab; setActiveTab: (tab: ActiveTab) => void }) {
+function Tabs({ activeTab, setActiveTab, product }: { activeTab: ActiveTab; setActiveTab: (tab: ActiveTab) => void; product: ProductDetail }) {
+  // تب‌های خالی نمایش داده نمی‌شوند — «معرفی» و «گفت‌وگوها» همیشه هستند.
   const tabs: { key: ActiveTab; label: string }[] = [
     { key: "intro", label: "معرفی" },
     { key: "discussions", label: "گفت‌وگوها" },
-    { key: "updates", label: "آپدیت‌ها" },
-    { key: "badges", label: "نشان‌ها و رتبه‌ها" },
-    { key: "similar", label: "محصولات مشابه" },
+    ...(product.updates.length > 0 ? [{ key: "updates" as ActiveTab, label: "آپدیت‌ها" }] : []),
+    ...(product.badges.length > 0 ? [{ key: "badges" as ActiveTab, label: "نشان‌ها و رتبه‌ها" }] : []),
+    ...(product.similarProducts.length > 0 ? [{ key: "similar" as ActiveTab, label: "محصولات مشابه" }] : []),
   ];
 
   return (
@@ -930,7 +1069,7 @@ function Card({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function IntroTab({ product }: { product: ProductDetail }) {
+function IntroTab({ product, onCreatorChat }: { product: ProductDetail; onCreatorChat: () => void }) {
   return (
     <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px] xl:gap-5" dir="rtl">
       <div className="space-y-5">
@@ -945,6 +1084,7 @@ function IntroTab({ product }: { product: ProductDetail }) {
             ))}
           </div>
         </Card>
+        {product.suitableFor.length > 0 ? (
         <Card title="مناسب برای">
           <div className="grid gap-3 sm:grid-cols-2">
             {product.suitableFor.map((item) => (
@@ -955,25 +1095,34 @@ function IntroTab({ product }: { product: ProductDetail }) {
             ))}
           </div>
         </Card>
+        ) : null}
         <ShareCard product={product} />
       </div>
-      <Sidebar product={product} />
+      <Sidebar product={product} onCreatorChat={onCreatorChat} />
     </div>
   );
 }
 
-function Sidebar({ product }: { product: ProductDetail }) {
+function Sidebar({ product, onCreatorChat }: { product: ProductDetail; onCreatorChat: () => void }) {
   return (
     <aside className="space-y-4 xl:space-y-5" dir="rtl">
       <Card title="سازنده محصول">
         <div className="group/creator flex items-center gap-3 rounded-[1.35rem] p-1 transition-all duration-300 hover:bg-violet-50/60 sm:gap-4">
           <div className="relative shrink-0">
             <span className="absolute -inset-2 rounded-[1.65rem] bg-violet-500/10 opacity-0 blur-xl transition-all duration-500 group-hover/creator:opacity-100" />
-            <div className="relative grid h-16 w-16 place-items-center overflow-hidden rounded-[1.35rem] bg-gradient-to-br from-violet-700 via-violet-500 to-fuchsia-400 text-2xl font-black text-white shadow-[0_16px_34px_rgba(109,40,217,0.26)] ring-4 ring-violet-50 transition-all duration-500 group-hover/creator:-rotate-2 group-hover/creator:scale-[1.04] group-hover/creator:shadow-[0_20px_42px_rgba(109,40,217,0.32)]">
-              <span className="absolute inset-x-0 top-0 h-1/2 bg-white/15" />
-              <span className="absolute -bottom-8 -left-8 h-16 w-16 rounded-full bg-white/15 blur-xl" />
-              <span className="relative tracking-tight">{product.creator.avatarText}</span>
-            </div>
+            {product.creator.avatarUrl ? (
+              <UserAvatar
+                avatar={product.creator.avatarUrl}
+                name={product.creator.name}
+                className="relative h-16 w-16 rounded-[1.35rem] text-2xl shadow-[0_16px_34px_rgba(109,40,217,0.26)] ring-4 ring-violet-50 transition-all duration-500 group-hover/creator:-rotate-2 group-hover/creator:scale-[1.04] group-hover/creator:shadow-[0_20px_42px_rgba(109,40,217,0.32)]"
+              />
+            ) : (
+              <div className="relative grid h-16 w-16 place-items-center overflow-hidden rounded-[1.35rem] bg-gradient-to-br from-violet-700 via-violet-500 to-fuchsia-400 text-2xl font-black text-white shadow-[0_16px_34px_rgba(109,40,217,0.26)] ring-4 ring-violet-50 transition-all duration-500 group-hover/creator:-rotate-2 group-hover/creator:scale-[1.04] group-hover/creator:shadow-[0_20px_42px_rgba(109,40,217,0.32)]">
+                <span className="absolute inset-x-0 top-0 h-1/2 bg-white/15" />
+                <span className="absolute -bottom-8 -left-8 h-16 w-16 rounded-full bg-white/15 blur-xl" />
+                <span className="relative tracking-tight">{product.creator.avatarText}</span>
+              </div>
+            )}
           </div>
           <div className="min-w-0 flex-1">
             <p className="text-base font-black text-slate-950 sm:text-lg">{product.creator.name}</p>
@@ -991,6 +1140,7 @@ function Sidebar({ product }: { product: ProductDetail }) {
         </div>
         <button
           type="button"
+          onClick={onCreatorChat}
           className="group/creatorBtn relative mt-5 inline-flex h-14 w-full cursor-pointer items-center justify-center gap-3 overflow-hidden rounded-[1.45rem] border border-violet-200/80 bg-violet-50/80 px-5 text-base font-black text-violet-700 shadow-[0_10px_24px_rgba(109,40,217,0.06)] transition-all duration-500 ease-out hover:-translate-y-1 hover:border-violet-300 hover:bg-white hover:text-violet-800 hover:shadow-[0_16px_34px_rgba(109,40,217,0.12)] active:translate-y-0 active:scale-[0.985] focus:outline-none focus:ring-4 focus:ring-violet-100"
         >
           <span className="pointer-events-none absolute inset-0 rounded-[1.45rem] border border-transparent transition-all duration-500 group-hover/creatorBtn:border-violet-200" />
@@ -1121,7 +1271,7 @@ function DiscussionOptionSelect({
   );
 }
 
-function DiscussionsTab({ discussions }: { discussions: Discussion[] }) {
+function DiscussionsTab({ discussions, slug, onDiscussionAdded, onDiscussionRemoved, highlightId }: { discussions: Discussion[]; slug: string; onDiscussionAdded?: () => void; onDiscussionRemoved?: () => void; highlightId?: string }) {
   const defaultDiscussionTags = useMemo(
     () => ["سوال", "تجربه استفاده", "امکانات", "قیمت‌گذاری", "پشتیبانی"],
     [],
@@ -1134,6 +1284,8 @@ function DiscussionsTab({ discussions }: { discussions: Discussion[] }) {
   const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
   const [discussionReplies, setDiscussionReplies] = useState<Record<string, DiscussionReply[]>>({});
   const [openReplyComposer, setOpenReplyComposer] = useState<string | null>(null);
+  const [editingKey, setEditingKey] = useState<string | null>(null);
+  const [editText, setEditText] = useState("");
 
   useEffect(() => {
     setLocalDiscussions(discussions);
@@ -1156,48 +1308,124 @@ function DiscussionsTab({ discussions }: { discussions: Discussion[] }) {
     return localDiscussions.filter((discussion) => (discussion.tags ?? []).includes(activeFilter));
   }, [activeFilter, localDiscussions]);
 
-  const submitDiscussion = () => {
+  const submitDiscussion = async () => {
     const normalizedQuestion = questionText.trim();
     if (!normalizedQuestion) return;
 
+    // optimistic insert
     setLocalDiscussions((currentDiscussions) => [
-      {
-        user: "کاربر رواج",
-        role: "کاربر",
-        question: normalizedQuestion,
-        tags: [selectedTag],
-        likes: 0,
-        time: "همین الان",
-      },
+      { user: "تو", role: "کاربر", question: normalizedQuestion, tags: [selectedTag], likes: 0, time: "همین الان" },
       ...currentDiscussions,
     ]);
-
     setQuestionText("");
     setActiveFilter(selectedTag);
+    onDiscussionAdded?.(); // باکس آمار «گفت‌وگو» را زنده زیاد کن
+
+    try {
+      const res = await fetch(`/api/products/${encodeURIComponent(slug)}/discussions`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ question: normalizedQuestion, tag: selectedTag }),
+      });
+      const data = await res.json();
+      if (res.ok && data.discussion) {
+        // reconcile the optimistic item with the saved one (gets a real id for replies)
+        setLocalDiscussions((current) => [data.discussion as Discussion, ...current.slice(1)]);
+      }
+    } catch {
+      /* keep the optimistic item */
+    }
   };
 
-  const submitReply = (discussionKey: string) => {
+  const submitReply = async (discussionKey: string, discussionId?: string) => {
     const normalizedReply = (replyDrafts[discussionKey] ?? "").trim();
     if (!normalizedReply) return;
 
     setDiscussionReplies((currentReplies) => ({
       ...currentReplies,
       [discussionKey]: [
-        {
-          user: "کاربر رواج",
-          role: "کاربر",
-          text: normalizedReply,
-          time: "همین الان",
-        },
+        { user: "تو", role: "کاربر", text: normalizedReply, time: "همین الان" },
         ...(currentReplies[discussionKey] ?? []),
       ],
     }));
-
-    setReplyDrafts((currentDrafts) => ({
-      ...currentDrafts,
-      [discussionKey]: "",
-    }));
+    setReplyDrafts((currentDrafts) => ({ ...currentDrafts, [discussionKey]: "" }));
     setOpenReplyComposer(null);
+
+    if (!discussionId) return; // seeded discussions without a DB id can't persist replies yet
+    try {
+      await fetch(`/api/products/${encodeURIComponent(slug)}/discussions/${encodeURIComponent(discussionId)}/replies`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ text: normalizedReply }),
+      });
+    } catch {
+      /* keep the optimistic reply */
+    }
+  };
+
+  const patchLocal = (key: string, patch: Partial<Discussion>) =>
+    setLocalDiscussions((cur) => cur.map((d) => (getDiscussionKey(d) === key ? { ...d, ...patch } : d)));
+
+  const toggleLike = async (discussion: Discussion) => {
+    if (!discussion.id) return; // گفت‌وگوی ذخیره‌نشده هنوز قابل لایک نیست
+    const key = getDiscussionKey(discussion);
+    const willLike = !discussion.likedByMe;
+    patchLocal(key, { likedByMe: willLike, likes: Math.max(0, discussion.likes + (willLike ? 1 : -1)) });
+    try {
+      const res = await fetch(`/api/products/${encodeURIComponent(slug)}/discussions/${encodeURIComponent(discussion.id)}/like`, {
+        method: "POST",
+        credentials: "include",
+      });
+      if (res.status === 401) {
+        window.location.href = "/auth";
+        return;
+      }
+      const data = await res.json();
+      if (res.ok) patchLocal(key, { likes: data.likes, likedByMe: data.liked });
+    } catch {
+      /* مقدار خوش‌بینانه می‌ماند */
+    }
+  };
+
+  const startEdit = (discussion: Discussion) => {
+    setEditingKey(getDiscussionKey(discussion));
+    setEditText(discussion.question);
+  };
+
+  const saveEdit = async (discussion: Discussion) => {
+    const key = getDiscussionKey(discussion);
+    const q = editText.trim();
+    setEditingKey(null);
+    if (!q || !discussion.id || q === discussion.question) return;
+    patchLocal(key, { question: q });
+    try {
+      await fetch(`/api/products/${encodeURIComponent(slug)}/discussions/${encodeURIComponent(discussion.id)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ question: q }),
+      });
+    } catch {
+      /* nothing */
+    }
+  };
+
+  const removeDiscussion = async (discussion: Discussion) => {
+    if (!discussion.id) return;
+    if (typeof window !== "undefined" && !window.confirm("این گفت‌وگو حذف شود؟")) return;
+    const key = getDiscussionKey(discussion);
+    setLocalDiscussions((cur) => cur.filter((d) => getDiscussionKey(d) !== key));
+    onDiscussionRemoved?.();
+    try {
+      await fetch(`/api/products/${encodeURIComponent(slug)}/discussions/${encodeURIComponent(discussion.id)}`, {
+        method: "DELETE",
+        credentials: "include",
+      });
+    } catch {
+      /* nothing */
+    }
   };
 
   return (
@@ -1228,15 +1456,31 @@ function DiscussionsTab({ discussions }: { discussions: Discussion[] }) {
             className="min-h-20 w-full resize-none rounded-2xl border border-slate-200 bg-slate-50/80 px-3 py-3 text-sm font-semibold leading-7 text-slate-700 outline-none transition-all duration-300 placeholder:text-slate-400 hover:border-slate-300 focus:border-violet-200 focus:bg-white focus:ring-4 focus:ring-violet-100 sm:min-h-24 sm:px-4"
           />
 
-          <div className="mt-3">
-            <DiscussionOptionSelect
-              label="نوع گفت‌وگو"
-              helper="برای دسته‌بندی بهتر، فقط یک گزینه انتخاب کن."
-              value={selectedTag}
-              options={discussionTags.map((tag) => ({ value: tag, label: tag }))}
-              onChange={setSelectedTag}
-              meta={`#${selectedTag}`}
-            />
+          <div className="mt-3 rounded-2xl border border-slate-200 bg-white p-3 text-right" dir="rtl">
+            <div className="mb-2.5 flex items-center gap-2.5">
+              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-xl bg-violet-50 text-violet-700 ring-1 ring-violet-100"><Tags className="h-4 w-4" /></span>
+              <div>
+                <p className="text-xs font-black text-slate-800">نوع گفت‌وگو</p>
+                <p className="text-[11px] font-bold text-slate-400">یک دسته برای گفت‌وگویت انتخاب کن.</p>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {discussionTags.map((tag) => (
+                <button
+                  key={tag}
+                  type="button"
+                  onClick={() => setSelectedTag(tag)}
+                  className={cn(
+                    "cursor-pointer rounded-full px-3.5 py-2 text-xs font-black transition-all duration-200",
+                    selectedTag === tag
+                      ? "bg-violet-600 text-white shadow-[0_8px_18px_rgba(124,58,237,0.25)]"
+                      : "bg-slate-50 text-slate-500 ring-1 ring-slate-200 hover:-translate-y-0.5 hover:bg-violet-50 hover:text-violet-700",
+                  )}
+                >
+                  {tag}
+                </button>
+              ))}
+            </div>
           </div>
 
           <div className="mt-3 flex justify-end">
@@ -1300,10 +1544,15 @@ function DiscussionsTab({ discussions }: { discussions: Discussion[] }) {
             const extraReplies = [...(discussion.replies ?? []), ...(discussionReplies[discussionKey] ?? [])];
             const totalReplies = (discussion.answer ? 1 : 0) + extraReplies.length;
 
+            const isHighlighted = Boolean(highlightId && discussion.id === highlightId);
             return (
               <article
                 key={discussionKey}
-                className="group rounded-[1.35rem] border border-slate-200 bg-white p-3 shadow-[0_10px_28px_rgba(15,23,42,0.035)] transition-all duration-300 hover:-translate-y-0.5 hover:border-violet-100 hover:shadow-[0_16px_36px_rgba(88,28,135,0.07)] sm:rounded-[1.5rem] sm:p-4"
+                id={discussion.id ? `discussion-${discussion.id}` : undefined}
+                className={cn(
+                  "group scroll-mt-28 rounded-[1.35rem] border bg-white p-3 shadow-[0_10px_28px_rgba(15,23,42,0.035)] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_16px_36px_rgba(88,28,135,0.07)] sm:rounded-[1.5rem] sm:p-4",
+                  isHighlighted ? "border-violet-400 ring-4 ring-violet-100" : "border-slate-200 hover:border-violet-100",
+                )}
               >
                 <div className="flex items-start gap-2.5 sm:gap-3">
                   <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-violet-50 text-xs font-black text-violet-700 ring-1 ring-violet-100/70 sm:h-11 sm:w-11 sm:rounded-2xl sm:text-sm">
@@ -1313,7 +1562,7 @@ function DiscussionsTab({ discussions }: { discussions: Discussion[] }) {
                   <div className="min-w-0 flex-1 text-right">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-2">
-                        <p className="font-black text-slate-950">{discussion.user}</p>
+                        <p className="font-black text-slate-950">{discussion.isMine ? "شما" : discussion.user}</p>
                         {discussion.role && <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-black text-slate-500">{discussion.role}</span>}
                       </div>
                       <span className="text-xs font-bold text-slate-400">{discussion.time}</span>
@@ -1328,7 +1577,21 @@ function DiscussionsTab({ discussions }: { discussions: Discussion[] }) {
                       ))}
                     </div>
 
-                    <p className="mt-3 text-sm font-semibold leading-7 text-slate-600">{discussion.question}</p>
+                    {editingKey === discussionKey ? (
+                      <div className="mt-3">
+                        <textarea
+                          value={editText}
+                          onChange={(e) => setEditText(e.target.value)}
+                          className="min-h-20 w-full resize-none rounded-2xl border border-violet-200 bg-white px-3 py-2 text-sm font-semibold leading-7 text-slate-700 outline-none focus:ring-4 focus:ring-violet-100"
+                        />
+                        <div className="mt-2 flex gap-2">
+                          <button type="button" onClick={() => saveEdit(discussion)} className="rounded-xl bg-violet-700 px-4 py-2 text-xs font-black text-white transition hover:bg-violet-800">ذخیره</button>
+                          <button type="button" onClick={() => setEditingKey(null)} className="rounded-xl bg-slate-100 px-4 py-2 text-xs font-black text-slate-600 transition hover:bg-slate-200">انصراف</button>
+                        </div>
+                      </div>
+                    ) : (
+                      <p className="mt-3 text-sm font-semibold leading-7 text-slate-600">{discussion.question}</p>
+                    )}
 
                     {discussion.answer && (
                       <div className="mt-3 rounded-2xl border border-violet-100 bg-violet-50/55 p-3">
@@ -1346,7 +1609,7 @@ function DiscussionsTab({ discussions }: { discussions: Discussion[] }) {
                           <div key={`${discussionKey}-reply-${index}`} className="rounded-2xl bg-slate-50/80 p-3 ring-1 ring-slate-200/70">
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <div className="flex flex-wrap items-center gap-2">
-                                <span className="text-xs font-black text-slate-700">{reply.user}</span>
+                                <span className="text-xs font-black text-slate-700">{reply.isMine ? "شما" : reply.user}</span>
                                 {reply.role && <span className="rounded-full bg-white px-2 py-1 text-[10px] font-black text-slate-400 ring-1 ring-slate-200">{reply.role}</span>}
                               </div>
                               <span className="text-[11px] font-bold text-slate-400">{reply.time}</span>
@@ -1359,11 +1622,30 @@ function DiscussionsTab({ discussions }: { discussions: Discussion[] }) {
 
                     <div className="mt-4 flex flex-col items-stretch gap-3 border-t border-slate-100 pt-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
                       <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-                        <button type="button" className="inline-flex cursor-pointer items-center gap-1 text-xs font-black text-slate-400 transition-all duration-300 hover:-translate-y-0.5 hover:text-violet-700 focus:outline-none focus:ring-4 focus:ring-violet-100">
-                          <ThumbsUp className="h-4 w-4" />
+                        <button
+                          type="button"
+                          onClick={() => toggleLike(discussion)}
+                          disabled={!discussion.id}
+                          aria-pressed={discussion.likedByMe}
+                          className={cn(
+                            "inline-flex cursor-pointer items-center gap-1 text-xs font-black transition-all duration-300 hover:-translate-y-0.5 focus:outline-none focus:ring-4 focus:ring-violet-100 disabled:opacity-50",
+                            discussion.likedByMe ? "text-violet-700" : "text-slate-400 hover:text-violet-700",
+                          )}
+                        >
+                          <ThumbsUp className={cn("h-4 w-4", discussion.likedByMe && "fill-current")} />
                           مفید بود ({discussion.likes})
                         </button>
                         <span className="text-[11px] font-black text-slate-400">{totalReplies} پاسخ</span>
+                        {discussion.isMine && editingKey !== discussionKey && (
+                          <>
+                            <button type="button" onClick={() => startEdit(discussion)} className="inline-flex cursor-pointer items-center gap-1 text-xs font-black text-slate-400 transition hover:text-violet-700">
+                              <Pencil className="h-3.5 w-3.5" /> ویرایش
+                            </button>
+                            <button type="button" onClick={() => removeDiscussion(discussion)} className="inline-flex cursor-pointer items-center gap-1 text-xs font-black text-slate-400 transition hover:text-rose-600">
+                              <Trash2 className="h-3.5 w-3.5" /> حذف
+                            </button>
+                          </>
+                        )}
                       </div>
 
                       <button
@@ -1397,7 +1679,7 @@ function DiscussionsTab({ discussions }: { discussions: Discussion[] }) {
                           />
                           <button
                             type="button"
-                            onClick={() => submitReply(discussionKey)}
+                            onClick={() => submitReply(discussionKey, discussion.id)}
                             disabled={!(replyDrafts[discussionKey] ?? "").trim()}
                             className="inline-flex h-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-2xl bg-violet-600 px-4 text-xs font-black text-white transition-all duration-300 hover:-translate-y-0.5 hover:bg-violet-700 active:translate-y-0 active:scale-[0.985] disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-45 focus:outline-none focus:ring-4 focus:ring-violet-100"
                           >
@@ -1424,9 +1706,24 @@ function DiscussionsTab({ discussions }: { discussions: Discussion[] }) {
   );
 }
 
+// حالتِ خالیِ زیبا — وقتی بخشی محتوایی ندارد (دفاعی؛ معمولاً تبِ خالی اصلاً نشان داده نمی‌شود).
+function EmptyTabState({ text }: { text: string }) {
+  return (
+    <div className="flex flex-col items-center justify-center gap-3 rounded-3xl border border-dashed border-slate-200 bg-slate-50/70 px-6 py-14 text-center">
+      <span className="grid h-16 w-16 place-items-center rounded-2xl bg-white text-slate-300 shadow-[0_8px_24px_rgba(15,23,42,0.05)]">
+        <Inbox className="h-8 w-8" />
+      </span>
+      <p className="max-w-xs text-sm font-bold leading-7 text-slate-400">{text}</p>
+    </div>
+  );
+}
+
 function UpdatesTab({ updates }: { updates: ProductUpdate[] }) {
   return (
     <Card title="آپدیت‌های محصول">
+      {updates.length === 0 ? (
+        <EmptyTabState text="هنوز آپدیتی برای این محصول منتشر نشده است." />
+      ) : (
       <div className="space-y-3">
         {updates.map((update) => (
           <article key={update.title} className="rounded-3xl border border-slate-200 bg-white p-4">
@@ -1439,6 +1736,7 @@ function UpdatesTab({ updates }: { updates: ProductUpdate[] }) {
           </article>
         ))}
       </div>
+      )}
     </Card>
   );
 }
@@ -1446,6 +1744,9 @@ function UpdatesTab({ updates }: { updates: ProductUpdate[] }) {
 function BadgesTab({ product }: { product: ProductDetail }) {
   return (
     <Card title="نشان‌ها و رتبه‌ها">
+      {product.badges.length === 0 ? (
+        <EmptyTabState text="هنوز نشان یا رتبه‌ای برای این محصول ثبت نشده است." />
+      ) : (
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {product.badges.map((badge) => (
           <div key={badge} className="rounded-3xl border border-amber-100 bg-amber-50 p-5 text-center">
@@ -1454,6 +1755,7 @@ function BadgesTab({ product }: { product: ProductDetail }) {
           </div>
         ))}
       </div>
+      )}
     </Card>
   );
 }
@@ -1461,6 +1763,9 @@ function BadgesTab({ product }: { product: ProductDetail }) {
 function SimilarProductsTab({ products }: { products: SimilarProduct[] }) {
   return (
     <Card title="محصولات مشابه">
+      {products.length === 0 ? (
+        <EmptyTabState text="فعلاً محصول مشابهی برای نمایش پیدا نشد." />
+      ) : (
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {products.map((product) => (
           <article key={product.name} className="rounded-3xl border border-slate-200 bg-white p-4">
@@ -1471,6 +1776,7 @@ function SimilarProductsTab({ products }: { products: SimilarProduct[] }) {
           </article>
         ))}
       </div>
+      )}
     </Card>
   );
 }
@@ -1583,25 +1889,62 @@ function ShareCard({ product }: { product: ProductDetail }) {
   );
 }
 
-export default function RavajProductDetailPage({ product }: { product: ProductDetail }) {
+type InitialInteraction = {
+  state?: Record<"save" | "support" | "follow" | "vote", boolean>;
+  counts?: Record<"save" | "support" | "follow" | "vote", number>;
+  loggedIn?: boolean;
+};
+
+export default function RavajProductDetailPage({ product, initialInteraction }: { product: ProductDetail; initialInteraction?: InitialInteraction }) {
   const [activeTab, setActiveTab] = useState<ActiveTab>("intro");
-  const [selectedVoteKey, setSelectedVoteKey] = useState<string | null>(null);
+  const interaction = useEntityInteraction("product", product.slug, {
+    state: initialInteraction?.state,
+    counts: initialInteraction?.counts,
+    loggedIn: initialInteraction?.loggedIn,
+    skipFetch: Boolean(initialInteraction),
+  });
+  // تعداد گفت‌وگوهای اضافه‌شده در همین صفحه تا باکس آمار «گفت‌وگو» زنده آپدیت شود
+  const [extraDiscussions, setExtraDiscussions] = useState(0);
+  // باز/هایلایت‌کردن یک گفت‌وگوی مشخص وقتی از داشبورد آمده‌ایم (?discussion=ID)
+  const [highlightDiscussion, setHighlightDiscussion] = useState<string | undefined>(undefined);
 
   useEffect(() => {
-    setSelectedVoteKey(null);
+    setExtraDiscussions(0);
+  }, [product.slug]);
+
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("discussion");
+    if (!id) return;
+    setHighlightDiscussion(id);
+    setActiveTab("discussions");
+    const t = window.setTimeout(() => {
+      document.getElementById(`discussion-${id}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 200);
+    return () => window.clearTimeout(t);
   }, [product.slug]);
 
   const handleVoteButtonClick = () => {
-    if (selectedVoteKey) return;
-    setSelectedVoteKey("product-upvote");
+    if (!interaction.loggedIn) {
+      window.location.href = "/auth"; // only registered users can vote
+      return;
+    }
+    interaction.toggle("vote"); // toggle: کلیک دوباره رای را پس می‌گیرد
   };
+  const goToDiscussions = () => {
+    setActiveTab("discussions");
+    requestAnimationFrame(() => {
+      document.getElementById("product-tabs")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  };
+
   const tabsContent = useMemo(() => {
-    if (activeTab === "intro") return <IntroTab product={product} />;
-    if (activeTab === "discussions") return <DiscussionsTab discussions={product.discussions} />;
+    if (activeTab === "intro") return <IntroTab product={product} onCreatorChat={goToDiscussions} />;
+    if (activeTab === "discussions") return <DiscussionsTab discussions={product.discussions} slug={product.slug} onDiscussionAdded={() => setExtraDiscussions((n) => n + 1)} onDiscussionRemoved={() => setExtraDiscussions((n) => n - 1)} highlightId={highlightDiscussion} />;
     if (activeTab === "updates") return <UpdatesTab updates={product.updates} />;
     if (activeTab === "badges") return <BadgesTab product={product} />;
     return <SimilarProductsTab products={product.similarProducts} />;
-  }, [activeTab, product]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab, product, highlightDiscussion]);
 
   return (
     <main dir="rtl" lang="fa" className="min-h-screen bg-[#fbfaff] text-right text-slate-950" style={{ direction: "rtl" }}>
@@ -1616,17 +1959,17 @@ export default function RavajProductDetailPage({ product }: { product: ProductDe
 
         <div className="grid items-stretch gap-4 lg:auto-rows-fr lg:grid-cols-[minmax(0,1.38fr)_430px] lg:gap-5 lg:[direction:ltr]">
           <div className="order-2 min-w-0 h-full lg:order-1 lg:[direction:rtl]" dir="rtl">
-            <ProductGallery images={product.gallery} />
+            <ProductGallery images={product.gallery} videoUrl={product.videoUrl} />
           </div>
           <aside className="order-1 min-w-0 h-full lg:order-2 lg:[direction:rtl]" dir="rtl">
-            <ProductHeroCard product={product} hasVoted={Boolean(selectedVoteKey)} onVoteClick={handleVoteButtonClick} />
+            <ProductHeroCard product={product} hasVoted={interaction.state.vote} onVoteClick={handleVoteButtonClick} interaction={interaction} />
           </aside>
         </div>
 
         <div id="product-tabs" className="mt-4 space-y-4 scroll-mt-4 sm:mt-5 sm:space-y-5 sm:scroll-mt-6" dir="rtl">
-          <StatsStrip product={product} />
-          <ReactionsBar reactions={product.reactions} />
-          <Tabs activeTab={activeTab} setActiveTab={setActiveTab} />
+          <StatsStrip product={product} live={interaction.counts} extraDiscussions={extraDiscussions} />
+          <ReactionsBar reactions={product.reactions} slug={product.slug} />
+          <Tabs activeTab={activeTab} setActiveTab={setActiveTab} product={product} />
           {tabsContent}
         </div>
       </div>

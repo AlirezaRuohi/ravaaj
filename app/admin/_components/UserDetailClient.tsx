@@ -1,0 +1,274 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useMemo, useState } from "react";
+import { ArrowRight, Ban, CheckCircle2, CircleDollarSign, Edit3, FileText, MessageSquareText, RefreshCw, Save, ShieldAlert, Ticket, UserCog, XCircle } from "lucide-react";
+import { AdminToast, Badge, Button, Card, MetricCard, PageHeader, PermissionNotice, RiskBadge, StatusBadge, cn } from "./AdminPrimitives";
+import { formatMoney, getRisk, getStatus, type AnyRecord } from "../_lib/admin-config";
+import { DeleteUserDialog, UserFormFields, userToForm, type UserForm } from "./UserAdminClient";
+
+type ToastMessage = { type: "ok" | "error" | "warning"; text: string } | null;
+function asNumber(value: unknown) {
+  const numeric = Number(String(value ?? "0").replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit))).replace(/[^\d-]/g, ""));
+  return Number.isFinite(numeric) ? numeric : 0;
+}
+
+function userInitials(name: string) {
+  return name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join("") || "ک";
+}
+
+const QUICK_STATUSES = [
+  { status: "active", label: "فعال‌سازی", tone: "success" as const, icon: CheckCircle2 },
+  { status: "limited", label: "محدودسازی", tone: "warning" as const, icon: ShieldAlert },
+  { status: "suspended", label: "تعلیق موقت", tone: "warning" as const, icon: Ban },
+  { status: "banned", label: "مسدودسازی", tone: "danger" as const, icon: XCircle },
+];
+
+export function UserDetailClient({ id }: { id: string }) {
+  const [record, setRecord] = useState<AnyRecord | null>(null);
+  const [related, setRelated] = useState<Record<string, AnyRecord[]>>({});
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [editing, setEditing] = useState(false);
+  const [form, setForm] = useState<UserForm | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState<ToastMessage>(null);
+  const [deleteTarget, setDeleteTarget] = useState<AnyRecord | null>(null);
+
+  async function readJson(res: Response) {
+    const text = await res.text();
+    try { return JSON.parse(text); } catch { return { error: text || "پاسخ API قابل خواندن نیست" }; }
+  }
+
+  async function load() {
+    setLoading(true);
+    setError("");
+    try {
+      const safeId = encodeURIComponent(String(id).trim());
+      const [detailRes, relatedRes] = await Promise.all([
+        fetch(`/api/admin/users/${safeId}`, { cache: "no-store" }),
+        fetch(`/api/admin/users/${safeId}/related`, { cache: "no-store" }),
+      ]);
+      const detail = await readJson(detailRes);
+      const rel = await readJson(relatedRes);
+      if (!detailRes.ok) throw new Error(detail?.error ?? "کاربر پیدا نشد");
+      const item = detail.data ?? detail.item;
+      setRecord(item);
+      setForm(userToForm(item));
+      setRelated(rel.related ?? {});
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "خطای نامشخص");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => { load(); }, [id]);
+  useEffect(() => {
+    if (typeof window !== "undefined" && window.location.hash === "#edit") setEditing(true);
+  }, []);
+
+  const activity = useMemo(() => {
+    const payments = [...(related.payments ?? []), ...(related.manualPayments ?? [])];
+    return {
+      payments,
+      comments: related.comments ?? [],
+      tickets: related.tickets ?? [],
+      needs: related.needs ?? [],
+      signals: related.signals ?? [],
+      complaints: related.complaints ?? [],
+      badges: related.badges ?? [],
+      refunds: related.refunds ?? [],
+    };
+  }, [related]);
+
+  function updateRestriction(value: string) {
+    if (!form) return;
+    setForm({
+      ...form,
+      restrictions: form.restrictions.includes(value)
+        ? form.restrictions.filter((item) => item !== value)
+        : [...form.restrictions, value],
+    });
+  }
+
+  async function save(nextForm = form) {
+    if (!nextForm || !record) return;
+    if (!nextForm.name.trim() || !nextForm.phone.trim()) {
+      setMessage({ type: "warning", text: "نام و موبایل معتبر برای ذخیره کاربر واقعی الزامی است." });
+      return;
+    }
+    setSaving(true);
+    try {
+      const res = await fetch(`/api/admin/users/${encodeURIComponent(String(record.id))}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(nextForm),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json?.error ?? "ذخیره تغییرات کاربر ناموفق بود");
+      setMessage({ type: "ok", text: json?.message ?? "تغییرات کاربر ذخیره شد." });
+      setEditing(false);
+      await load();
+    } catch (err) {
+      setMessage({ type: "error", text: err instanceof Error ? err.message : "ذخیره تغییرات ناموفق بود" });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function quickStatus(status: string) {
+    if (!form) return;
+    const next = { ...form, status, restrictionReason: form.restrictionReason || `تغییر وضعیت سریع به ${status}` };
+    setForm(next);
+    await save(next);
+  }
+
+  async function deleteUser(target: AnyRecord, mode: "soft" | "hard", reason: string) {
+    setSaving(true);
+    try {
+      const res = await fetch(`/api/admin/users/${encodeURIComponent(String(target.id))}`, {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mode, reason }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json?.error ?? "حذف کاربر ناموفق بود");
+      setMessage({ type: mode === "hard" && json?.data?.hardDeleted === false ? "warning" : "ok", text: json?.message ?? "عملیات حذف انجام شد." });
+      setDeleteTarget(null);
+      await load();
+    } catch (err) {
+      setMessage({ type: "error", text: err instanceof Error ? err.message : "حذف کاربر ناموفق بود" });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (loading) return <Card className="p-10 text-center text-sm font-black text-slate-400">در حال دریافت پرونده کاربر…</Card>;
+  if (error || !record || !form) return <Card className="border-rose-100 bg-rose-50 p-4 text-sm font-black text-rose-700">{error || "کاربر پیدا نشد"}</Card>;
+
+  const name = String(record.name ?? record.title ?? "کاربر");
+  const status = getStatus(record);
+  const restrictions = Array.isArray(record.restrictions) ? record.restrictions : [];
+
+  return (
+    <div className="space-y-4">
+      <PageHeader
+        title={name}
+        description="پرونده کامل کاربر: اطلاعات حساب، محدودیت‌ها، فعالیت، کامنت‌ها، پرداخت‌ها، تیکت‌ها و Audit تغییرات."
+        badge="User 360"
+        parent={{ href: "/admin/users", label: "کاربران" }}
+        action={<div className="flex flex-wrap gap-2"><Link href="/admin/users" className="inline-flex h-10 items-center justify-center gap-2 rounded-2xl bg-white px-4 text-sm font-black text-slate-700 shadow-sm ring-1 ring-slate-200 transition hover:bg-slate-50"><ArrowRight className="h-4 w-4" />بازگشت</Link><Button variant="secondary" onClick={load}><RefreshCw className="h-4 w-4" />به‌روزرسانی</Button><Button onClick={() => setEditing((current) => !current)}><Edit3 className="h-4 w-4" />{editing ? "بستن ویرایش" : "ویرایش کاربر"}</Button></div>}
+      />
+      <PermissionNotice />
+      <AdminToast message={message} onClose={() => setMessage(null)} />
+
+      <Card className="overflow-hidden">
+        <div className="bg-gradient-to-l from-violet-700 via-fuchsia-600 to-amber-300 p-1" />
+        <div className="grid gap-4 p-5 xl:grid-cols-[minmax(0,1fr)_340px] xl:items-center">
+          <div className="flex min-w-0 items-start gap-4">
+            <div className={cn("grid h-16 w-16 shrink-0 place-items-center rounded-[1.3rem] text-lg font-black ring-1", ["banned", "suspended", "removed"].includes(status) ? "bg-rose-50 text-rose-700 ring-rose-100" : status === "limited" ? "bg-amber-50 text-amber-700 ring-amber-100" : "bg-violet-50 text-violet-700 ring-violet-100")}>{userInitials(name)}</div>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2"><h2 className="truncate text-xl font-black text-slate-950">{name}</h2><StatusBadge status={status} /><RiskBadge risk={getRisk(record)} /></div>
+              <p className="mt-2 text-sm font-bold leading-7 text-slate-500">{record.maskedPhone ?? record.phone ?? "موبایل ثبت نشده"} · {record.email ?? "ایمیل ثبت نشده"} · {record.city ?? "شهر نامشخص"}</p>
+              <div className="mt-2 flex flex-wrap gap-2"><Badge tone="blue">{record.userRoleLabel ?? (record.role === "maker" ? "سازنده" : record.role === "both" ? "سازنده و همراه" : "کاربر/همراه")}</Badge><Badge tone={Boolean(record.verified ?? record.profileCompleted) ? "emerald" : "slate"}>{Boolean(record.verified ?? record.profileCompleted) ? "پروفایل تاییدشده" : "تکمیل‌نشده"}</Badge>{restrictions.length ? <Badge tone="amber">{restrictions.length} محدودیت فعال</Badge> : <Badge tone="emerald">بدون محدودیت</Badge>}</div>
+            </div>
+          </div>
+          <div className="rounded-3xl border border-slate-100 bg-slate-50 p-4">
+            <p className="text-xs font-black text-slate-400">آخرین وضعیت عملیاتی</p>
+            <div className="mt-3 grid grid-cols-2 gap-2 text-center">
+              <Mini label="عضویت" value={record.joinedAt ?? record.createdAt ?? "—"} />
+              <Mini label="آخرین فعالیت" value={record.lastLoginAt ?? record.updatedAt ?? "—"} />
+              <Mini label="اعتبار" value={formatMoney(asNumber(record.credit))} />
+              <Mini label="شناسه" value={record.id} />
+            </div>
+          </div>
+        </div>
+      </Card>
+
+      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+        <MetricCard title="پرداخت‌ها" value={activity.payments.length} description="پرداخت درگاه و دستی" tone="emerald" icon={<CircleDollarSign className="h-5 w-5" />} />
+        <MetricCard title="کامنت‌ها" value={activity.comments.length} description="کامنت‌های ثبت‌شده توسط کاربر" icon={<MessageSquareText className="h-5 w-5" />} />
+        <MetricCard title="تیکت‌ها" value={activity.tickets.length} description="پرونده‌های پشتیبانی" tone={activity.tickets.length ? "amber" : "slate"} icon={<Ticket className="h-5 w-5" />} />
+        <MetricCard title="شکایت/ریسک" value={activity.complaints.length} description="گزارش، شکایت و ریسک مرتبط" tone={activity.complaints.length || ["high", "critical"].includes(getRisk(record)) ? "rose" : "slate"} icon={<ShieldAlert className="h-5 w-5" />} />
+      </div>
+
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="space-y-4">
+          {editing ? (
+            <Card className="overflow-visible">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-4">
+                <div><p className="text-sm font-black text-slate-950">ویرایش اختصاصی کاربر</p><p className="mt-1 text-xs font-bold text-slate-500">این فرم فقط برای کاربران است و از فرم عمومی موجودیت‌ها جداست.</p></div>
+                <Button onClick={() => save()} disabled={saving}><Save className="h-4 w-4" />{saving ? "در حال ذخیره…" : "ذخیره تغییرات"}</Button>
+              </div>
+              <div className="p-4"><UserFormFields form={form} onChange={setForm} onToggleRestriction={updateRestriction} /></div>
+            </Card>
+          ) : null}
+
+          <RelatedSection title="کامنت‌های کاربر" rows={activity.comments} empty="کامنتی برای این کاربر ثبت نشده" hrefBase="/admin/comments" />
+          <RelatedSection title="پرداخت‌ها و همراهی‌ها" rows={activity.payments} empty="پرداختی برای این کاربر پیدا نشد" hrefBase="/admin/payments" />
+          <RelatedSection title="نیازها و سیگنال‌ها" rows={[...activity.needs, ...activity.signals]} empty="نیاز یا سیگنالی برای این کاربر ثبت نشده" hrefBase="/admin/needs" />
+          <RelatedSection title="تیکت‌ها و شکایت‌ها" rows={[...activity.tickets, ...activity.complaints]} empty="پرونده پشتیبانی فعالی دیده نشد" hrefBase="/admin/tickets" />
+        </div>
+
+        <div className="space-y-4 xl:sticky xl:top-4 xl:self-start">
+          <Card className="p-4">
+            <div className="flex items-center gap-2"><UserCog className="h-5 w-5 text-violet-700" /><p className="text-sm font-black text-slate-950">اکشن‌های سریع حساب</p></div>
+            <p className="mt-2 text-xs font-bold leading-6 text-slate-500">برای محدودسازی یا مسدودی بهتر است دلیل را در فرم ویرایش وارد کنی تا در Audit بماند.</p>
+            <div className="mt-3 grid gap-2">
+              {QUICK_STATUSES.map((item) => {
+                const Icon = item.icon;
+                return <Button key={item.status} variant={item.tone} onClick={() => quickStatus(item.status)} disabled={saving || status === item.status} className="w-full justify-start"><Icon className="h-4 w-4" />{item.label}</Button>;
+              })}
+              <Button variant="danger" onClick={() => setDeleteTarget(record)} disabled={saving} className="w-full justify-start"><Ban className="h-4 w-4" />حذف کاربر</Button>
+            </div>
+          </Card>
+
+          <Card className="p-4">
+            <p className="text-sm font-black text-slate-950">یادداشت داخلی</p>
+            <p className="mt-2 rounded-2xl bg-slate-50 p-3 text-xs font-bold leading-6 text-slate-600">{record.internalNote || "هنوز یادداشت داخلی ثبت نشده است."}</p>
+            {record.restrictionReason ? <p className="mt-2 rounded-2xl bg-amber-50 p-3 text-xs font-bold leading-6 text-amber-800">دلیل محدودیت: {record.restrictionReason}</p> : null}
+          </Card>
+
+          <Card className="p-4">
+            <p className="text-sm font-black text-slate-950">نشان‌ها و وضعیت اعتماد</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {(Array.isArray(record.badges) ? record.badges : []).length ? record.badges.map((badge: string) => <Badge key={badge} tone="violet">{badge}</Badge>) : <Badge tone="slate">بدون نشان</Badge>}
+              {activity.badges.map((badge) => <Badge key={badge.id} tone="emerald">{badge.title ?? badge.badgeType}</Badge>)}
+            </div>
+          </Card>
+        </div>
+      </div>
+      {deleteTarget ? <DeleteUserDialog user={deleteTarget} saving={saving} onClose={() => setDeleteTarget(null)} onDelete={deleteUser} /> : null}
+    </div>
+  );
+}
+
+function Mini({ label, value }: { label: string; value: unknown }) {
+  return <div className="rounded-2xl bg-white p-2 ring-1 ring-slate-100"><p className="text-[10px] font-black text-slate-400">{label}</p><p className="mt-1 truncate text-xs font-black text-slate-800">{String(value ?? "—")}</p></div>;
+}
+
+function RelatedSection({ title, rows, empty, hrefBase }: { title: string; rows: AnyRecord[]; empty: string; hrefBase: string }) {
+  return (
+    <Card className="overflow-hidden">
+      <div className="flex items-center justify-between gap-3 border-b border-slate-100 bg-white p-4"><div><p className="text-sm font-black text-slate-950">{title}</p><p className="mt-1 text-xs font-bold text-slate-400">{rows.length} رکورد مرتبط</p></div><Badge>{rows.length}</Badge></div>
+      <div className="divide-y divide-slate-100">
+        {rows.length ? rows.slice(0, 8).map((row) => <RelatedRow key={String(row.id ?? row.title)} row={row} hrefBase={hrefBase} />) : <div className="p-6 text-center text-xs font-black text-slate-400">{empty}</div>}
+      </div>
+    </Card>
+  );
+}
+
+function RelatedRow({ row, hrefBase }: { row: AnyRecord; hrefBase: string }) {
+  const id = String(row.id ?? "");
+  const title = String(row.title ?? row.subject ?? row.body ?? row.id ?? "رکورد");
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 p-3">
+      <div className="min-w-0 flex items-start gap-3">
+        <div className="grid h-9 w-9 shrink-0 place-items-center rounded-2xl bg-slate-50 text-slate-500 ring-1 ring-slate-100"><FileText className="h-4 w-4" /></div>
+        <div className="min-w-0"><p className="truncate text-sm font-black text-slate-800">{title}</p><div className="mt-1 flex flex-wrap gap-1.5"><Badge>{id}</Badge><StatusBadge status={getStatus(row)} /><RiskBadge risk={getRisk(row)} /></div></div>
+      </div>
+      {id ? <Link href={`${hrefBase}/${encodeURIComponent(id)}`} className="inline-flex h-8 items-center rounded-xl bg-slate-100 px-3 text-xs font-black text-slate-700 transition hover:bg-slate-200">مشاهده</Link> : null}
+    </div>
+  );
+}
