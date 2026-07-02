@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import crypto from "crypto";
+import { PaymentMethod, PaymentStatus } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { getSessionUserId } from "@/lib/auth/session";
 
@@ -28,7 +29,7 @@ export async function POST(req: Request) {
     needSlug?: string;
   };
 
-  const status = body.decision === "success" ? "success" : "failed";
+  const status: PaymentStatus = body.decision === "success" ? PaymentStatus.success : PaymentStatus.failed;
   const amount = typeof body.amount === "number" ? body.amount : toNumber(body.amountLabel ?? body.amount);
   const userId = await getSessionUserId();
 
@@ -70,7 +71,7 @@ export async function POST(req: Request) {
       title: body.title || "پرداخت سفارش رواج",
       amount,
       status,
-      method: "mock_gateway",
+      method: PaymentMethod.mock_gateway,
       mock: true,
       gatewayRef: `MOCK-${crypto.randomBytes(4).toString("hex").toUpperCase()}`,
       userId: userId ?? null,
@@ -85,14 +86,14 @@ export async function POST(req: Request) {
         entitySlug,
         entityName,
       },
-      verifiedAt: status === "success" ? new Date() : null,
-      failedAt: status === "failed" ? new Date() : null,
+      verifiedAt: status === PaymentStatus.success ? new Date() : null,
+      failedAt: status === PaymentStatus.failed ? new Date() : null,
     },
   });
 
   // پرداخت موفقِ همراهی → ثبت حمایت کاربر روی کمپین (در داشبورد «حمایت‌های من» دیده می‌شود)
   // و افزایش پیشرفت مالی/تعداد همراهان کمپین
-  if (status === "success" && userId && body.campaignSlug) {
+  if (status === PaymentStatus.success && userId && body.campaignSlug) {
     const existing = await prisma.entityInteraction.findFirst({
       where: { userId, entityType: "campaign", slug: body.campaignSlug, type: "support" },
     });
@@ -110,7 +111,7 @@ export async function POST(req: Request) {
   }
 
   // پرداخت موفقِ نیاز («حاضرم هزینه بدهم») → ثبت حمایت کاربر روی نیاز + افزایش شمارنده‌ها
-  if (status === "success" && userId && body.needSlug) {
+  if (status === PaymentStatus.success && userId && body.needSlug) {
     const existing = await prisma.entityInteraction.findFirst({
       where: { userId, entityType: "need", slug: body.needSlug, type: "support" },
     });
@@ -133,7 +134,7 @@ export async function POST(req: Request) {
     orderCode: payment.orderCode,
     status: payment.status,
     redirectTo:
-      status === "success"
+      status === PaymentStatus.success
         ? `/payment/success?order=${encodeURIComponent(payment.orderCode)}`
         : `/payment/failed?order=${encodeURIComponent(payment.orderCode)}`,
   });

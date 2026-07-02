@@ -1,5 +1,8 @@
+import { PaymentStatus, ReviewStatus } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { slugify as makeSlug, decodeSlug } from "@/lib/slugify";
+
+const PUBLIC_REVIEW_STATUSES: ReviewStatus[] = [ReviewStatus.approved, ReviewStatus.published];
 
 export type NeedSubmission = {
   title: string;
@@ -89,7 +92,7 @@ async function needRelations(category: string | null, excludeSlug: string) {
 // پراکندگی مبلغِ پرداخت‌های واقعیِ یک نیاز (۳ بازه)
 async function needPaymentDistribution(slug: string): Promise<{ rows: { label: string; percent: number }[]; count: number }> {
   const payments = await prisma.payment.findMany({
-    where: { status: "success", AND: [{ metadata: { path: ["entitySlug"], equals: slug } }, { metadata: { path: ["entityKind"], equals: "need" } }] },
+    where: { status: PaymentStatus.success, AND: [{ metadata: { path: ["entitySlug"], equals: slug } }, { metadata: { path: ["entityKind"], equals: "need" } }] },
     select: { amount: true },
   });
   const count = payments.length;
@@ -167,7 +170,7 @@ export async function dbCreateNeed(input: NeedSubmission, authorUserId?: string)
       category: input.category || null,
       audience: input.targetAudience || null,
       currentSolution: input.problemContext || input.solution || null,
-      status: "pending_review",
+      status: ReviewStatus.pending_review,
       stage: input.stage || null,
       problem: input.problem || null,
       solution: input.solution || null,
@@ -188,7 +191,7 @@ export async function dbCreateNeed(input: NeedSubmission, authorUserId?: string)
 export async function dbListNeeds() {
   return prisma.need.findMany({
     // «تأیید» ادمین وضعیت را approved و «انتشار» آن را published می‌کند؛ هر دو دیده می‌شوند.
-    where: { status: { in: ["approved", "published"] } },
+    where: { status: { in: PUBLIC_REVIEW_STATUSES } },
     orderBy: { createdAt: "desc" },
   });
 }

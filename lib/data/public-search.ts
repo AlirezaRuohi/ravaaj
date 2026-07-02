@@ -1,7 +1,8 @@
+import { ReviewStatus } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import type { SearchableItem } from "@/lib/search-types";
 
-const PUBLIC_STATUSES = ["approved", "published"] as const;
+const PUBLIC_REVIEW_STATUSES: ReviewStatus[] = [ReviewStatus.approved, ReviewStatus.published];
 
 type AnyJson = Record<string, unknown>;
 
@@ -63,19 +64,19 @@ function normalizeReception(createdAt: Date, popularity: number): SearchableItem
 export async function dbListPublicSearchItems(): Promise<SearchableItem[]> {
   const [products, needs, campaigns] = await Promise.all([
     prisma.product.findMany({
-      where: { status: { in: PUBLIC_STATUSES as unknown as string[] } },
+      where: { status: { in: PUBLIC_REVIEW_STATUSES } },
       orderBy: { createdAt: "desc" },
       include: { _count: { select: { discussions: true } } },
       take: 80,
     }),
     prisma.need.findMany({
-      where: { status: { in: PUBLIC_STATUSES as unknown as string[] } },
+      where: { status: { in: PUBLIC_REVIEW_STATUSES } },
       orderBy: { createdAt: "desc" },
       include: { _count: { select: { discussions: true } } },
       take: 80,
     }),
     prisma.campaign.findMany({
-      where: { status: { in: PUBLIC_STATUSES as unknown as string[] } },
+      where: { status: { in: PUBLIC_REVIEW_STATUSES } },
       orderBy: { createdAt: "desc" },
       include: { _count: { select: { discussions: true } } },
       take: 80,

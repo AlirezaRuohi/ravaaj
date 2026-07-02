@@ -1,4 +1,5 @@
 import crypto from "crypto";
+import { PaymentMethod, PaymentStatus } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { dbCreateNotification } from "@/lib/data/notifications";
 
@@ -64,7 +65,7 @@ async function writeAudit(
   });
 }
 
-const PAYMENT_METHODS = new Set(["manual_card_to_card", "credit", "gateway", "mock_gateway"]);
+const PAYMENT_METHODS = new Set<string>(Object.values(PaymentMethod));
 
 // ─── ۱) ثبت دستیِ حمایت (سناریوی اصلی) ───────────────────────────────────────
 // کاربر پرداخت کرده ولی حمایتش ثبت نشده → ادمین دستی ثبتش می‌کند: یک Payment موفق
@@ -95,7 +96,7 @@ async function registerSupport(p: Payload, ctx: OperationContext): Promise<Opera
   const entityKind: "campaign" | "need" = campaign ? "campaign" : "need";
   const entitySlug = campaign ? campaign.slug : need!.slug;
   const entityName = campaign ? campaign.title : need!.title;
-  const method = PAYMENT_METHODS.has(str(p.method)) ? (str(p.method) as "manual_card_to_card") : "manual_card_to_card";
+  const method: PaymentMethod = PAYMENT_METHODS.has(str(p.method)) ? (str(p.method) as PaymentMethod) : PaymentMethod.manual_card_to_card;
 
   const orderCode = `RVJ-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(2).toString("hex").toUpperCase()}`;
   const payment = await prisma.payment.create({
@@ -103,7 +104,7 @@ async function registerSupport(p: Payload, ctx: OperationContext): Promise<Opera
       orderCode,
       title: `حمایت دستی · ${entityName}`,
       amount,
-      status: "success",
+      status: PaymentStatus.success,
       method,
       mock: true,
       gatewayRef: `MANUAL-${crypto.randomBytes(4).toString("hex").toUpperCase()}`,

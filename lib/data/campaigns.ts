@@ -1,8 +1,10 @@
-import { Prisma } from "@prisma/client";
-import { prisma } from "@/lib/db/prisma";
-import { slugify as makeSlug, decodeSlug } from "@/lib/slugify";
+import { PaymentStatus, Prisma, ReviewStatus } from "@prisma/client";
 import type { HamrahiSummary } from "@/lib/ravaj-hamrahi";
+import { prisma } from "@/lib/db/prisma";
 import { dbDiscussionLikeInfo, resolveUserName } from "@/lib/data/products";
+import { slugify as makeSlug, decodeSlug } from "@/lib/slugify";
+
+const PUBLIC_REVIEW_STATUSES: ReviewStatus[] = [ReviewStatus.approved, ReviewStatus.published];
 
 export type CampaignDiscussion = {
   id: string;
@@ -135,7 +137,7 @@ function buildHamrahi(c: CampaignRow): HamrahiSummary {
 
 export async function dbListHamrahi(): Promise<HamrahiSummary[]> {
   // «تأیید» ادمین وضعیت را approved و «انتشار» آن را published می‌کند؛ هر دو در فهرست عمومی دیده شوند.
-  const rows = await prisma.campaign.findMany({ where: { status: { in: ["approved", "published"] } }, orderBy: { createdAt: "desc" } });
+  const rows = await prisma.campaign.findMany({ where: { status: { in: PUBLIC_REVIEW_STATUSES } }, orderBy: { createdAt: "desc" } });
   return rows.map(buildHamrahi);
 }
 
@@ -245,12 +247,12 @@ export async function dbGetCampaignSupporters(slug: string, limit = 14): Promise
   if (!campaign) return { recent: [], count: 0, collected: 0 };
   const [payRows, distinct] = await Promise.all([
     prisma.payment.findMany({
-      where: { campaignId: campaign.id, status: "success" },
+      where: { campaignId: campaign.id, status: PaymentStatus.success },
       orderBy: { createdAt: "desc" },
       take: limit,
       include: { user: { select: { name: true } } },
     }),
-    prisma.payment.findMany({ where: { campaignId: campaign.id, status: "success" }, select: { userId: true } }),
+    prisma.payment.findMany({ where: { campaignId: campaign.id, status: PaymentStatus.success }, select: { userId: true } }),
   ]);
 
   const recent: CampaignSupporter[] = payRows.map((p) => {
@@ -345,7 +347,7 @@ export async function dbCreateCampaign(
       summary: input.subtitle || input.summary || null,
       description: input.description || input.summary || input.title,
       type: "hamrahi",
-      status: "pending_review",
+      status: ReviewStatus.pending_review,
       creatorId: creatorId ?? null,
       productId: input.productId || null,
       needId: input.needId || null,

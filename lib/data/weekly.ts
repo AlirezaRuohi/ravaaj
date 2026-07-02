@@ -1,5 +1,8 @@
+import { ReviewStatus } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { getWeeklyDiscoverySettings, MAX_WEEKLY_DISCOVERY_DISPLAY_LIMIT } from "@/lib/data/weekly-discovery-settings";
+
+const PUBLIC_REVIEW_STATUSES: ReviewStatus[] = [ReviewStatus.approved, ReviewStatus.published];
 
 export type WeeklyDiscoveryItem = {
   id: number;
@@ -22,9 +25,9 @@ export type WeeklyDiscoveryItem = {
 // کاندیدهای کامل «جعبه کشف هفتگی» را از داده‌ی واقعی می‌سازد: پرمخاطب‌ترین محصول‌ها، نیازها و کمپین‌ها
 export async function dbGetWeeklyDiscoveryCandidates(): Promise<WeeklyDiscoveryItem[]> {
   const [products, needs, campaigns, prodDisc, needDisc, campDisc] = await Promise.all([
-    prisma.product.findMany({ where: { status: { in: ["approved", "published"] } }, orderBy: [{ viewCount: "desc" }, { reactionCount: "desc" }], take: MAX_WEEKLY_DISCOVERY_DISPLAY_LIMIT }),
-    prisma.need.findMany({ where: { status: { in: ["approved", "published"] } }, orderBy: [{ wantsCount: "desc" }, { followerCount: "desc" }], take: MAX_WEEKLY_DISCOVERY_DISPLAY_LIMIT }),
-    prisma.campaign.findMany({ where: { status: { in: ["approved", "published"] } }, orderBy: [{ supporterCount: "desc" }, { currentAmount: "desc" }], take: MAX_WEEKLY_DISCOVERY_DISPLAY_LIMIT }),
+    prisma.product.findMany({ where: { status: { in: PUBLIC_REVIEW_STATUSES } }, orderBy: [{ viewCount: "desc" }, { reactionCount: "desc" }], take: MAX_WEEKLY_DISCOVERY_DISPLAY_LIMIT }),
+    prisma.need.findMany({ where: { status: { in: PUBLIC_REVIEW_STATUSES } }, orderBy: [{ wantsCount: "desc" }, { followerCount: "desc" }], take: MAX_WEEKLY_DISCOVERY_DISPLAY_LIMIT }),
+    prisma.campaign.findMany({ where: { status: { in: PUBLIC_REVIEW_STATUSES } }, orderBy: [{ supporterCount: "desc" }, { currentAmount: "desc" }], take: MAX_WEEKLY_DISCOVERY_DISPLAY_LIMIT }),
     prisma.discussion.groupBy({ by: ["productId"], where: { productId: { not: null } }, _count: { _all: true } }),
     prisma.discussion.groupBy({ by: ["needId"], where: { needId: { not: null } }, _count: { _all: true } }),
     prisma.discussion.groupBy({ by: ["campaignId"], where: { campaignId: { not: null } }, _count: { _all: true } }),

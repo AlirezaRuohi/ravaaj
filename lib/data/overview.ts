@@ -1,3 +1,4 @@
+import { PaymentStatus } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { startOfTehranDay } from "@/lib/time/day";
 
@@ -17,8 +18,8 @@ export async function dbGetUserOverview(userId: string) {
     prisma.product.count({ where: { creatorId: userId } }),
     prisma.need.count({ where: { authorUserId: userId } }),
     prisma.campaign.count({ where: { creatorId: userId } }),
-    prisma.payment.aggregate({ where: { userId, status: "success" }, _sum: { amount: true }, _count: { _all: true } }),
-    prisma.payment.count({ where: { userId, status: "success" } }),
+    prisma.payment.aggregate({ where: { userId, status: PaymentStatus.success }, _sum: { amount: true }, _count: { _all: true } }),
+    prisma.payment.count({ where: { userId, status: PaymentStatus.success } }),
     prisma.discussion.count({ where: { userId } }),
     prisma.discussionReply.count({ where: { userId } }),
     prisma.entityInteraction.count({ where: { userId } }),
@@ -55,7 +56,7 @@ export async function dbGetUserOverview(userId: string) {
     const slug = (meta.entitySlug as string) ?? null;
     activity.push({
       kind: "payment",
-      title: p.status === "success" ? "پرداخت موفق" : "پرداخت ناموفق",
+      title: p.status === PaymentStatus.success ? "پرداخت موفق" : "پرداخت ناموفق",
       detail: p.title,
       href: `/payment/receipt?order=${encodeURIComponent(p.orderCode)}`,
       orderCode: p.orderCode,

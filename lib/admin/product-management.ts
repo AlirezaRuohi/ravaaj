@@ -50,6 +50,7 @@ type ProductSavePayload = {
 };
 
 const REVIEW_STATUSES = new Set<string>(Object.values(ReviewStatus));
+const ADMIN_REVIEW_QUEUE_STATUSES: ReviewStatus[] = [ReviewStatus.draft, ReviewStatus.pending_review, ReviewStatus.needs_edit, ReviewStatus.paused];
 const RISK_LEVELS = new Set<string>(Object.values(RiskLevel));
 
 function str(value: unknown): string {
@@ -165,7 +166,7 @@ async function writeProductAudit(
 
 async function applyDueProductSchedules() {
   const candidates = await prisma.product.findMany({
-    where: { status: { in: ["draft", "pending_review", "needs_edit", "paused"] } },
+    where: { status: { in: ADMIN_REVIEW_QUEUE_STATUSES } },
     select: { id: true, metadata: true, status: true },
     take: 500,
   });
@@ -178,7 +179,7 @@ async function applyDueProductSchedules() {
       await prisma.product.update({
         where: { id: p.id },
         data: {
-          status: "approved",
+          status: ReviewStatus.approved,
           publishedAt: dueAt,
           metadata: { ...meta, scheduledApprovalAt: "", approvedByScheduleAt: new Date().toISOString(), previousScheduledStatus: p.status } as Prisma.InputJsonValue,
         },
@@ -615,7 +616,7 @@ export async function deleteAdminProduct(idOrSlug: string, ctx: ProductAdminCont
     await prisma.product.delete({ where: { id: current.id } });
   } catch {
     mode = "soft";
-    await prisma.product.update({ where: { id: current.id }, data: { status: "removed" } });
+    await prisma.product.update({ where: { id: current.id }, data: { status: ReviewStatus.removed } });
   }
   await writeProductAudit(ctx, {
     actionType: mode === "hard" ? "product_delete" : "product_soft_delete",

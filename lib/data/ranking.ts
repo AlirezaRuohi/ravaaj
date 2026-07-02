@@ -1,3 +1,4 @@
+import { ReviewStatus } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 
 // رتبه‌بندی موجودیت‌ها بر اساس داده‌ی واقعی تعامل هر موجودیت.
@@ -39,7 +40,7 @@ const PRODUCT_WEIGHTS = { vote: 5, support: 4, discussion: 3, follow: 2, reactio
 
 export async function computeRanking(): Promise<Map<string, RankInfo>> {
   const products = await prisma.product.findMany({
-    where: { status: { in: ["approved", "published"] } },
+    where: { status: { in: PUBLIC_REVIEW_STATUSES } },
     select: { id: true, slug: true, reactionCount: true, createdAt: true },
   });
   if (products.length === 0) return new Map();
@@ -84,7 +85,7 @@ const NEED_WEIGHTS = { vote: 5, support: 4, want: 3, follow: 2, tester: 2, save:
 
 export async function computeNeedRanking(): Promise<Map<string, RankInfo>> {
   const needs = await prisma.need.findMany({
-    where: { status: { in: ["approved", "published"] } },
+    where: { status: { in: PUBLIC_REVIEW_STATUSES } },
     select: { slug: true, wantsCount: true, testersCount: true, createdAt: true },
   });
   if (needs.length === 0) return new Map();
@@ -119,7 +120,7 @@ const CAMPAIGN_WEIGHTS = { support: 4, supporter: 3, follow: 2, save: 1, progres
 
 export async function computeCampaignRanking(): Promise<Map<string, RankInfo>> {
   const campaigns = await prisma.campaign.findMany({
-    where: { status: { in: ["approved", "published"] }, type: "hamrahi" },
+    where: { status: { in: PUBLIC_REVIEW_STATUSES }, type: "hamrahi" },
     select: { slug: true, supporterCount: true, currentAmount: true, targetAmount: true, createdAt: true },
   });
   if (campaigns.length === 0) return new Map();

@@ -1,3 +1,4 @@
+import { ReviewStatus } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import {
   type ProductDetail,
@@ -24,6 +25,8 @@ export type ProductSummary = {
   releasedAt: string;
 };
 
+const PUBLIC_REVIEW_STATUSES: ReviewStatus[] = [ReviewStatus.approved, ReviewStatus.published];
+
 const BASE_REACTIONS = [
   { key: "interesting", label: "جالبه", count: "0", icon: "😍" },
   { key: "use", label: "استفاده می‌کنم", count: "0", icon: "👍" },
@@ -38,7 +41,7 @@ export async function dbListProducts(): Promise<ProductSummary[]> {
   const [rows, rankMap] = await Promise.all([
     prisma.product.findMany({
       // «تأیید» ادمین وضعیت را approved و «انتشار» آن را published می‌کند؛ هر دو در فهرست عمومی دیده می‌شوند.
-      where: { status: { in: ["approved", "published"] } },
+      where: { status: { in: PUBLIC_REVIEW_STATUSES } },
       orderBy: { createdAt: "desc" },
       include: { _count: { select: { discussions: true } } },
     }),
@@ -345,7 +348,7 @@ export async function dbCreateProduct(input: ProductSubmission, owner: { id: str
       category: input.category,
       kind,
       stage: input.stage,
-      status: "pending_review",
+      status: ReviewStatus.pending_review,
       priceLabel: input.price || null,
       priceNote: input.priceNote || null,
       website: input.website || null,
@@ -434,7 +437,7 @@ export type UpcomingLaunch = {
 // «منتظران» از سیستمِ یادآوریِ لانچ (AdminRecord) با کلیدِ slugِ محصول شمرده می‌شوند.
 export async function dbListUpcomingLaunches(limit = 8): Promise<UpcomingLaunch[]> {
   const [rows, reminderRows] = await Promise.all([
-    prisma.product.findMany({ where: { status: { in: ["approved", "published"] } } }),
+    prisma.product.findMany({ where: { status: { in: PUBLIC_REVIEW_STATUSES } } }),
     prisma.adminRecord.findMany({ where: { entity: "launchReminders" }, select: { data: true } }),
   ]);
 

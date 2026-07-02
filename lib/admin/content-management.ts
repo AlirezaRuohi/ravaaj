@@ -87,6 +87,7 @@ type ContentSavePayload = {
 };
 
 const REVIEW_STATUSES = new Set<string>(Object.values(ReviewStatus));
+const ADMIN_REVIEW_QUEUE_STATUSES: ReviewStatus[] = [ReviewStatus.draft, ReviewStatus.pending_review, ReviewStatus.needs_edit, ReviewStatus.paused];
 const RISK_LEVELS = new Set<string>(Object.values(RiskLevel));
 
 function str(value: unknown): string {
@@ -302,7 +303,7 @@ async function writeContentAudit(
 
 async function applyDueNeedSchedules() {
   const rows = await prisma.need.findMany({
-    where: { status: { in: ["draft", "pending_review", "needs_edit", "paused"] } },
+    where: { status: { in: ADMIN_REVIEW_QUEUE_STATUSES } },
     select: { id: true, metadata: true, status: true },
     take: 500,
   });
@@ -314,7 +315,7 @@ async function applyDueNeedSchedules() {
     await prisma.need.update({
       where: { id: row.id },
       data: {
-        status: "approved",
+        status: ReviewStatus.approved,
         publishedAt: dueAt,
         metadata: { ...meta, scheduledApprovalAt: "", approvedByScheduleAt: new Date().toISOString(), previousScheduledStatus: row.status } as Prisma.InputJsonValue,
       },
@@ -324,7 +325,7 @@ async function applyDueNeedSchedules() {
 
 async function applyDueCampaignSchedules() {
   const rows = await prisma.campaign.findMany({
-    where: { status: { in: ["draft", "pending_review", "needs_edit", "paused"] } },
+    where: { status: { in: ADMIN_REVIEW_QUEUE_STATUSES } },
     select: { id: true, metadata: true, status: true },
     take: 500,
   });
@@ -336,7 +337,7 @@ async function applyDueCampaignSchedules() {
     await prisma.campaign.update({
       where: { id: row.id },
       data: {
-        status: "approved",
+        status: ReviewStatus.approved,
         publishedAt: dueAt,
         metadata: { ...meta, scheduledApprovalAt: "", approvedByScheduleAt: new Date().toISOString(), previousScheduledStatus: row.status } as Prisma.InputJsonValue,
       },
@@ -736,7 +737,7 @@ export async function deleteAdminNeed(idOrSlug: string, ctx: ContentAdminContext
     await prisma.need.delete({ where: { id: current.id } });
   } catch {
     mode = "soft";
-    await prisma.need.update({ where: { id: current.id }, data: { status: "removed" } });
+    await prisma.need.update({ where: { id: current.id }, data: { status: ReviewStatus.removed } });
   }
   await writeContentAudit(ctx, "needs", {
     actionType: mode === "hard" ? "need_delete" : "need_soft_delete",
@@ -898,7 +899,7 @@ export async function deleteAdminCampaign(idOrSlug: string, ctx: ContentAdminCon
     await prisma.campaign.delete({ where: { id: current.id } });
   } catch {
     mode = "soft";
-    await prisma.campaign.update({ where: { id: current.id }, data: { status: "removed" } });
+    await prisma.campaign.update({ where: { id: current.id }, data: { status: ReviewStatus.removed } });
   }
   await writeContentAudit(ctx, "campaigns", {
     actionType: mode === "hard" ? "campaign_delete" : "campaign_soft_delete",
