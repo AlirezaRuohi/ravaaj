@@ -1,7 +1,6 @@
 import crypto from "crypto";
 import { mkdir, stat, unlink, writeFile } from "fs/promises";
 import path from "path";
-import sharp from "sharp";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 
@@ -165,9 +164,13 @@ async function upsertMediaRecord(record: JsonRecord) {
 async function imageMeta(buffer: Buffer, kind: MediaKind) {
   if (kind !== "image") return {};
   try {
+    // Keep sharp lazy/optional so Vercel build does not fail while collecting
+    // /api/admin/[[...route]] page data when native libvips is unavailable.
+    const sharp = (await import("sharp")).default;
     const meta = await sharp(buffer, { limitInputPixels: 48_000_000 }).metadata();
     return { width: meta.width ?? null, height: meta.height ?? null, format: meta.format ?? null };
-  } catch {
+  } catch (error) {
+    console.warn("Media upload: sharp metadata extraction skipped:", error instanceof Error ? error.message : error);
     return {};
   }
 }
