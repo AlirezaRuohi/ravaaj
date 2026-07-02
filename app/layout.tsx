@@ -3,6 +3,7 @@ import "./globals.css";
 import ReferralCapture from "@/components/ReferralCapture";
 import GlobalTooltip from "@/components/GlobalTooltip";
 import ScrollManager from "@/components/ScrollManager";
+import { Analytics } from "@vercel/analytics/next";
 
 const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://ravaj.ir").replace(/\/$/, "");
 
@@ -28,6 +29,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <ScrollManager />
         {children}
         <GlobalTooltip />
+        <Analytics />
       </body>
     </html>
   );
