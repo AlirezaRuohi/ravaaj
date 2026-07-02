@@ -215,15 +215,16 @@ export async function loadDb(): Promise<RavajTemplateDb> {
     for (const ticket of (adminRecords.tickets ?? []) as AnyRecord[]) {
       const id = String(ticket.id ?? ticket.recordId ?? "");
       if (!id) continue;
-      const coreTicket = mergedTickets.get(id) ?? {};
-      const merged = { ...coreTicket, ...ticket, id };
+      const coreTicket: AnyRecord = mergedTickets.get(id) ?? {};
+      const adminTicket: AnyRecord = ticket;
+      const merged: AnyRecord = { ...coreTicket, ...adminTicket, id };
       merged.messages = normalizeTicketMessages(
         id,
         [
           ...((Array.isArray(coreTicket.messages) ? coreTicket.messages : []) as AnyRecord[]),
-          ...((Array.isArray(ticket.messages) ? ticket.messages : []) as AnyRecord[]),
+          ...((Array.isArray(adminTicket.messages) ? adminTicket.messages : []) as AnyRecord[]),
         ],
-        cleanStr(merged.reply || coreTicket.reply || ticket.reply),
+        cleanStr(merged.reply || coreTicket.reply || adminTicket.reply),
         merged.updatedAt,
       );
       mergedTickets.set(id, merged);

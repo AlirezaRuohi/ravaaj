@@ -1,4 +1,4 @@
-import type React from "react";
+import type { ReactNode } from "react";
 import { redirect } from "next/navigation";
 import { adminRoutes } from "../_lib/admin-config";
 import { getAdminSession } from "@/lib/auth/admin-auth";
@@ -12,7 +12,7 @@ const modeLabel: Record<string, string> = {
   sensitive: "حساس",
 };
 
-function PermissionPill({ children, active }: { children: React.ReactNode; active?: boolean }) {
+function PermissionPill({ children, active }: { children: ReactNode; active?: boolean }) {
   return <span className={`inline-flex rounded-full px-2.5 py-1 text-[11px] font-black ${active ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-100" : "bg-slate-100 text-slate-500"}`}>{children}</span>;
 }
 
