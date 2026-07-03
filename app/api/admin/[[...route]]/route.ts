@@ -9,7 +9,7 @@ import { createAdminProduct, deleteAdminProduct, getAdminProduct, listAdminProdu
 import { createAdminCampaign, createAdminNeed, deleteAdminCampaign, deleteAdminNeed, getAdminCampaign, getAdminNeed, listAdminCampaigns, listAdminNeeds, listContentOwners, updateAdminCampaign, updateAdminNeed } from "@/lib/admin/content-management";
 import { dbGetWeeklyDiscoveryCandidates } from "@/lib/data/weekly";
 import { getWeeklyDiscoverySettings, saveWeeklyDiscoverySettings } from "@/lib/data/weekly-discovery-settings";
-import { deleteMediaAsset, updateMediaAsset } from "@/lib/admin/media-management";
+import { deleteMediaAsset, deleteMediaAssetByUrl, updateMediaAsset } from "@/lib/admin/media-management";
 
 export const dynamic = "force-dynamic";
 
@@ -813,6 +813,13 @@ export async function DELETE(req: Request) {
   if (slug === "media" && id) {
     const body = await req.json().catch(() => ({}));
     const result = await deleteMediaAsset(id, body, { actorEmail: session.email, actorAdminId: session.adminId, uploadedByType: "admin" });
+    if (!result.ok) return json({ status: "error", error_code: "MEDIA_DELETE_FAILED", error: result.error }, { status: result.status });
+    return json({ request_id: crypto.randomUUID(), status: "ok", message: result.message, data: result.data });
+  }
+
+  if (slug === "media" && !id) {
+    const body = await req.json().catch(() => ({}));
+    const result = await deleteMediaAssetByUrl(String(body?.url ?? body?.publicUrl ?? ""), body, { actorEmail: session.email, actorAdminId: session.adminId, uploadedByType: "admin" });
     if (!result.ok) return json({ status: "error", error_code: "MEDIA_DELETE_FAILED", error: result.error }, { status: result.status });
     return json({ request_id: crypto.randomUUID(), status: "ok", message: result.message, data: result.data });
   }

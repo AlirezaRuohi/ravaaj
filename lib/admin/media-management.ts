@@ -213,7 +213,7 @@ async function deleteStoredMedia(record: JsonRecord) {
   const provider = cleanStr(record.storageProvider);
 
   if (provider === "vercel-blob" || isVercelBlobUrl(url)) {
-    const target = cleanStr(record.pathname ?? record.storagePath) || url;
+    const target = url || cleanStr(record.pathname ?? record.storagePath);
     if (target) {
       try {
         await del(target);
@@ -228,6 +228,32 @@ async function deleteStoredMedia(record: JsonRecord) {
   if (full) {
     try { await unlink(full); } catch {}
   }
+}
+
+
+function mediaUrlMatches(record: JsonRecord, url: string) {
+  const target = cleanStr(url);
+  if (!target) return false;
+  const variants = [
+    cleanStr(record.url),
+    cleanStr(record.publicUrl),
+    cleanStr(record.downloadUrl),
+    cleanStr(record.pathname),
+    cleanStr(record.storagePath),
+  ].filter(Boolean);
+  return variants.some((value) => value === target || value.endsWith(target) || target.endsWith(value));
+}
+
+async function findMediaRecordByUrl(url: string): Promise<{ id: string; data: JsonRecord } | null> {
+  const target = cleanStr(url);
+  if (!target) return null;
+  const rows = await prisma.adminRecord.findMany({
+    where: { entity: MEDIA_ENTITY },
+    select: { recordId: true, data: true },
+    orderBy: { updatedAt: "desc" },
+  });
+  const match = rows.find((row) => mediaUrlMatches((row.data ?? {}) as JsonRecord, target));
+  return match ? { id: match.recordId, data: (match.data ?? {}) as JsonRecord } : null;
 }
 
 async function audit(ctx: MediaUploadContext, args: { actionType: string; targetId: string; before?: unknown; after?: unknown; reason?: string }) {
@@ -486,4 +512,35 @@ export async function deleteMediaAsset(id: string, body: Record<string, unknown>
   await upsertMediaRecord(next);
   await audit(ctx, { actionType: "media_soft_delete", targetId: id, before, after: next, reason });
   return { ok: true, message: "رسانه به حالت حذف‌شده رفت.", data: next };
+}
+
+
+export async function deleteMediaAssetByUrl(urlRaw: string, body: Record<string, unknown> = {}, ctx: MediaUploadContext = {}): Promise<MediaResult<JsonRecord>> {
+  const url = cleanStr(urlRaw || body.url || body.publicUrl);
+  if (!url) return { ok: false, status: 400, error: "آدرس رسانه ارسال نشده است." };
+
+  const reason = cleanStr(body.reason ?? body.internalNote) || "حذف رسانه از فرم ادمین";
+  const match = await findMediaRecordByUrl(url);
+  if (match) {
+    return deleteMediaAsset(match.id, { ...body, mode: "hard", reason }, ctx);
+  }
+
+  if (isVercelBlobUrl(url)) {
+    try {
+      await del(url);
+      await audit(ctx, { actionType: "media_blob_delete_without_record", targetId: url.slice(0, 160), before: { url }, after: { deleted: true }, reason });
+      return { ok: true, message: "فایل Blob حذف شد؛ رکوردی در کتابخانه رسانه پیدا نشد.", data: { url, deleted: true, recordFound: false } };
+    } catch (error) {
+      return { ok: false, status: 500, error: error instanceof Error ? error.message : "حذف فایل Blob ناموفق بود." };
+    }
+  }
+
+  const full = localPathFromUrl(url);
+  if (full) {
+    try { await unlink(full); } catch {}
+    await audit(ctx, { actionType: "media_local_delete_without_record", targetId: url.slice(0, 160), before: { url }, after: { deleted: true }, reason });
+    return { ok: true, message: "فایل محلی حذف شد؛ رکوردی در کتابخانه رسانه پیدا نشد.", data: { url, deleted: true, recordFound: false } };
+  }
+
+  return { ok: true, message: "این آدرس جزو فایل‌های مدیریت‌شده نبود؛ فقط از فرم حذف شد.", data: { url, deleted: false, recordFound: false, external: true } };
 }

@@ -48,6 +48,9 @@ import { Badge, Button, Card, FilterSelect, PageHeader, PermissionNotice, Status
 import { AdminInlineComments } from "./AdminInlineComments";
 
 type GalleryItem = { src: string; alt?: string; title?: string; type?: string };
+type UploadKind = "image" | "video" | "document";
+type UploadSlot = "cover" | "gallery" | "video" | "document";
+type UploadUsage = "cover" | "gallery" | "video" | "document";
 type Owner = {
   id: string;
   label: string;
@@ -393,7 +396,7 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
   const [viewMode, setViewMode] = useState<"single" | "double">("double");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [uploading, setUploading] = useState<string | null>(null);
+  const [uploading, setUploading] = useState<UploadSlot | null>(null);
   const [message, setMessage] = useState<{ type: "ok" | "error"; text: string } | null>(null);
 
   const filtered = useMemo(() => {
@@ -533,16 +536,23 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
     }
   }
 
-  async function upload(file: File, kind: "image" | "video" | "document") {
-    setUploading(kind);
+  async function upload(file: File, kind: UploadKind, usage: UploadUsage, slot: UploadSlot) {
+    setUploading(slot);
     setMessage(null);
     try {
       const fd = new FormData();
       fd.append("file", file);
       fd.append("kind", kind);
+      fd.append("usage", usage);
+      fd.append("title", draft.title || file.name);
+      fd.append("altText", draft.title || file.name);
+      if (draft.id) {
+        fd.append("entityType", "product");
+        fd.append("entityId", draft.id);
+      }
       const res = await fetch("/api/admin/upload", { method: "POST", body: fd });
       const data = await readJson(res);
-      return data as { url: string; name: string };
+      return data as { id?: string; url: string; name: string; kind?: string; usage?: string };
     } catch (err) {
       setMessage({ type: "error", text: err instanceof Error ? err.message : "آپلود ناموفق بود." });
       return null;
@@ -553,34 +563,60 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
 
   async function uploadCover(file?: File) {
     if (!file) return;
-    const data = await upload(file, "image");
+    const data = await upload(file, "image", "cover", "cover");
     if (!data) return;
     set("coverImage", data.url);
-    set("gallery", [{ src: data.url, title: data.name, alt: draft.title || data.name, type: "image" }, ...draft.gallery.filter((x) => x.src !== data.url)]);
   }
 
   async function uploadGallery(files?: FileList | null) {
     if (!files?.length) return;
+    const currentGallery = draft.gallery;
     const added: GalleryItem[] = [];
     for (const file of Array.from(files)) {
       // eslint-disable-next-line no-await-in-loop
-      const data = await upload(file, "image");
+      const data = await upload(file, "image", "gallery", "gallery");
       if (data) added.push({ src: data.url, title: data.name, alt: draft.title || data.name, type: "image" });
     }
-    if (added.length) set("gallery", [...draft.gallery, ...added]);
+    if (added.length) {
+      const seen = new Set<string>();
+      set("gallery", [...currentGallery, ...added].filter((item) => {
+        if (seen.has(item.src)) return false;
+        seen.add(item.src);
+        return true;
+      }));
+    }
   }
 
   async function uploadVideo(file?: File) {
     if (!file) return;
-    const data = await upload(file, "video");
+    const data = await upload(file, "video", "video", "video");
     if (data) set("videoUrl", data.url);
   }
 
   function addGalleryUrl() {
-    const url = window.prompt("آدرس تصویر را وارد کن:");
-    if (!url?.trim()) return;
-    set("gallery", [...draft.gallery, { src: url.trim(), title: draft.title || "تصویر محصول", alt: draft.title, type: "image" }]);
-    if (!draft.coverImage) set("coverImage", url.trim());
+    const url = window.prompt("آدرس مستقیم تصویر را وارد کن:");
+    const cleanUrl = url?.trim();
+    if (!cleanUrl) return;
+    set("gallery", [...draft.gallery.filter((item) => item.src !== cleanUrl), { src: cleanUrl, title: draft.title || "تصویر گالری", alt: draft.title || "تصویر گالری", type: "image" }]);
+  }
+
+  async function deleteMediaByUrl(url: string, label = "رسانه") {
+    const cleanUrl = url.trim();
+    if (!cleanUrl) return true;
+    setMessage(null);
+    try {
+      const res = await fetch("/api/admin/media", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: cleanUrl, mode: "hard", reason: `حذف ${label} از فرم محصول` }),
+      });
+      const data = await readJson(res);
+      if (data?.message) setMessage({ type: "ok", text: `${data.message} برای ثبت حذف از محصول، ذخیره تغییرات را بزن.` });
+      return true;
+    } catch (err) {
+      setMessage({ type: "error", text: err instanceof Error ? err.message : "حذف رسانه ناموفق بود." });
+      return false;
+    }
   }
 
   const currentProductId = draft.id || initialId || selectedProduct?.id || "";
@@ -644,6 +680,7 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
             onUploadGallery={uploadGallery}
             onUploadVideo={uploadVideo}
             onAddGalleryUrl={addGalleryUrl}
+            onDeleteMediaUrl={deleteMediaByUrl}
           />
         )}
       </div>
@@ -1185,6 +1222,7 @@ function ProductEditor({
   onUploadGallery,
   onUploadVideo,
   onAddGalleryUrl,
+  onDeleteMediaUrl,
 }: {
   draft: Draft;
   setDraft: (next: Draft | ((prev: Draft) => Draft)) => void;
@@ -1192,20 +1230,42 @@ function ProductEditor({
   owners: Owner[];
   selectedProduct?: AdminProduct;
   saving: boolean;
-  uploading: string | null;
+  uploading: UploadSlot | null;
   onSave: () => void;
   onCancel: () => void;
   onUploadCover: (file?: File) => void;
   onUploadGallery: (files?: FileList | null) => void;
   onUploadVideo: (file?: File) => void;
   onAddGalleryUrl: () => void;
+  onDeleteMediaUrl: (url: string, label?: string) => Promise<boolean>;
 }) {
+  const [manualCoverOpen, setManualCoverOpen] = useState(false);
   const [manualVideoOpen, setManualVideoOpen] = useState(false);
 
-  function removeGallery(src: string) {
+  async function removeCover() {
+    if (!draft.coverImage) return;
+    const ok = window.confirm("کاور حذف شود؟ اگر این فایل در Blob پروژه ذخیره شده باشد، از Blob هم حذف می‌شود.");
+    if (!ok) return;
+    const deleted = await onDeleteMediaUrl(draft.coverImage, "کاور");
+    if (deleted) set("coverImage", "");
+  }
+
+  async function removeGallery(src: string) {
+    const ok = window.confirm("این تصویر از گالری حذف شود؟ اگر این فایل در Blob پروژه ذخیره شده باشد، از Blob هم حذف می‌شود.");
+    if (!ok) return;
+    const deleted = await onDeleteMediaUrl(src, "تصویر گالری");
+    if (!deleted) return;
     const next = draft.gallery.filter((item) => item.src !== src);
     set("gallery", next);
     if (draft.coverImage === src) set("coverImage", next[0]?.src ?? "");
+  }
+
+  async function removeVideo() {
+    if (!draft.videoUrl) return;
+    const ok = window.confirm("ویدیو حذف شود؟ اگر این فایل در Blob پروژه ذخیره شده باشد، از Blob هم حذف می‌شود.");
+    if (!ok) return;
+    const deleted = await onDeleteMediaUrl(draft.videoUrl, "ویدیو");
+    if (deleted) set("videoUrl", "");
   }
 
   function toggleContactMethod(value: ContactMethodValue) {
@@ -1296,37 +1356,63 @@ function ProductEditor({
 
           <Section title="رسانه‌ها: تصویر و ویدیو" icon={Images}>
             <div className="grid gap-3 md:grid-cols-[160px_1fr]">
-              <div className="overflow-hidden rounded-3xl bg-slate-100 ring-1 ring-slate-100">
+              <div className="relative overflow-hidden rounded-3xl bg-slate-100 ring-1 ring-slate-100">
                 {draft.coverImage ? <img src={draft.coverImage} alt="cover" className="h-36 w-full object-cover" /> : <div className="grid h-36 place-items-center text-xs font-black text-slate-400">کاور</div>}
+                {draft.coverImage ? <span className="absolute bottom-2 right-2 rounded-full bg-white/90 px-2 py-1 text-[10px] font-black text-violet-700 shadow">کاور فعلی</span> : null}
               </div>
               <div className="space-y-3">
-                <Field label="آدرس کاور"><TextInput value={draft.coverImage} onChange={(v) => set("coverImage", v)} placeholder="/uploads/... یا URL" /></Field>
-                <label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-2xl bg-violet-700 px-4 text-xs font-black text-white transition duration-300 hover:-translate-y-0.5 hover:bg-violet-800 hover:shadow-lg hover:shadow-violet-100">
-                  {uploading === "image" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
-                  آپلود کاور
-                  <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => onUploadCover(e.target.files?.[0])} />
-                </label>
+                <div className="flex flex-wrap gap-2">
+                  <label className={cn("inline-flex h-10 cursor-pointer items-center gap-2 rounded-2xl bg-violet-700 px-4 text-xs font-black text-white transition duration-300 hover:-translate-y-0.5 hover:bg-violet-800 hover:shadow-lg hover:shadow-violet-100", uploading === "cover" && "pointer-events-none opacity-75")}>
+                    {uploading === "cover" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
+                    آپلود کاور
+                    <input type="file" accept="image/png,image/jpeg,image/webp" disabled={uploading === "cover"} className="hidden" onChange={(e) => { void onUploadCover(e.target.files?.[0]); e.currentTarget.value = ""; }} />
+                  </label>
+                  <button type="button" onClick={() => setManualCoverOpen((prev) => !prev)} className="admin-soft-link bg-white text-slate-700 ring-slate-100 hover:bg-slate-100">
+                    <Link2 className="h-3.5 w-3.5" /> {manualCoverOpen ? "بستن URL کاور" : "تنظیم URL کاور"}
+                  </button>
+                  {draft.coverImage ? (
+                    <button type="button" onClick={() => { void removeCover(); }} className="admin-soft-link bg-rose-50 text-rose-700 ring-rose-100 hover:bg-rose-100">
+                      <X className="h-3.5 w-3.5" /> حذف کاور
+                    </button>
+                  ) : null}
+                </div>
+                <p className="text-[11px] font-bold leading-5 text-slate-400">آدرس خام کاور در حالت عادی نمایش داده نمی‌شود. برای وارد کردن تصویر از سایت دیگر، «تنظیم URL کاور» را باز کن.</p>
+                {manualCoverOpen ? (
+                  <div className="rounded-3xl bg-slate-50 p-3 ring-1 ring-slate-100">
+                    <Field label="URL کاور برای ویرایش دستی" hint="می‌تواند Blob، CDN یا لینک مستقیم تصویر از سرویس دیگر باشد.">
+                      <TextInput value={draft.coverImage} onChange={(v) => set("coverImage", v)} placeholder="https://example.com/image.webp" />
+                    </Field>
+                  </div>
+                ) : null}
               </div>
             </div>
             <div className="mt-4 space-y-3 rounded-3xl bg-slate-50 p-3 ring-1 ring-slate-100">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-xs font-black text-slate-600">گالری تصاویر ({draft.gallery.length.toLocaleString("fa-IR")})</p>
                 <div className="flex flex-wrap gap-2">
-                  <button type="button" onClick={onAddGalleryUrl} className="admin-soft-link bg-white text-slate-700 ring-slate-100 hover:bg-slate-100"><ImagePlus className="h-3.5 w-3.5" /> افزودن URL</button>
-                  <label className="admin-soft-link cursor-pointer bg-white text-slate-700 ring-slate-100 hover:bg-slate-100">
-                    <Upload className="h-3.5 w-3.5" /> آپلود چند تصویر
-                    <input type="file" multiple accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => onUploadGallery(e.target.files)} />
+                  <button type="button" onClick={onAddGalleryUrl} className="admin-soft-link bg-white text-slate-700 ring-slate-100 hover:bg-slate-100"><ImagePlus className="h-3.5 w-3.5" /> افزودن URL تصویر</button>
+                  <label className={cn("admin-soft-link cursor-pointer bg-white text-slate-700 ring-slate-100 hover:bg-slate-100", uploading === "gallery" && "pointer-events-none opacity-75")}>
+                    {uploading === "gallery" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />} آپلود چند تصویر
+                    <input type="file" multiple accept="image/png,image/jpeg,image/webp" disabled={uploading === "gallery"} className="hidden" onChange={(e) => { void onUploadGallery(e.target.files); e.currentTarget.value = ""; }} />
                   </label>
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
-                {draft.gallery.map((item) => (
-                  <div key={item.src} className="group relative overflow-hidden rounded-2xl bg-white ring-1 ring-slate-100">
-                    <img src={item.src} alt={item.alt || "gallery"} className="h-28 w-full object-cover transition duration-500 group-hover:scale-105" />
-                    <button type="button" onClick={() => removeGallery(item.src)} className="absolute left-2 top-2 grid h-7 w-7 place-items-center rounded-full bg-white/90 text-rose-600 opacity-0 shadow transition group-hover:opacity-100"><X className="h-4 w-4" /></button>
-                    <button type="button" onClick={() => set("coverImage", item.src)} className="absolute bottom-2 right-2 rounded-full bg-white/90 px-2 py-1 text-[10px] font-black text-slate-700 shadow transition hover:bg-violet-50">کاور</button>
-                  </div>
-                ))}
+                {draft.gallery.map((item) => {
+                  const isCover = item.src === draft.coverImage;
+                  return (
+                    <div key={item.src} className="group relative overflow-hidden rounded-2xl bg-white ring-1 ring-slate-100">
+                      <img src={item.src} alt={item.alt || "gallery"} className="h-28 w-full object-cover transition duration-500 group-hover:scale-105" />
+                      <span className="absolute bottom-2 left-2 rounded-full bg-white/90 px-2 py-1 text-[10px] font-black text-slate-700 shadow">گالری</span>
+                      <button type="button" onClick={() => { void removeGallery(item.src); }} className="absolute left-2 top-2 grid h-7 w-7 place-items-center rounded-full bg-white/90 text-rose-600 opacity-0 shadow transition group-hover:opacity-100"><X className="h-4 w-4" /></button>
+                      {isCover ? (
+                        <span className="absolute bottom-2 right-2 rounded-full bg-violet-700 px-2 py-1 text-[10px] font-black text-white shadow">کاور</span>
+                      ) : (
+                        <button type="button" onClick={() => set("coverImage", item.src)} className="absolute bottom-2 right-2 rounded-full bg-white/90 px-2 py-1 text-[10px] font-black text-slate-700 shadow transition hover:bg-violet-50">انتخاب کاور</button>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             </div>
             <div className="mt-4 space-y-3 rounded-3xl bg-slate-950/95 p-3 ring-1 ring-slate-900/10">
@@ -1340,14 +1426,14 @@ function ProductEditor({
                     <Link2 className="h-3.5 w-3.5" /> {manualVideoOpen ? "بستن لینک دستی" : "تنظیم لینک دستی"}
                   </button>
                   {draft.videoUrl ? (
-                    <button type="button" onClick={() => set("videoUrl", "")} className="admin-soft-link bg-rose-500/15 text-rose-100 ring-rose-400/20 hover:bg-rose-500/25">
+                    <button type="button" onClick={() => { void removeVideo(); }} className="admin-soft-link bg-rose-500/15 text-rose-100 ring-rose-400/20 hover:bg-rose-500/25">
                       <X className="h-3.5 w-3.5" /> حذف ویدیو
                     </button>
                   ) : null}
-                  <label className="admin-soft-link cursor-pointer bg-white text-slate-950 ring-white hover:bg-slate-100">
+                  <label className={cn("admin-soft-link cursor-pointer bg-white text-slate-950 ring-white hover:bg-slate-100", uploading === "video" && "pointer-events-none opacity-75")}>
                     {uploading === "video" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Video className="h-3.5 w-3.5" />}
                     آپلود ویدیو
-                    <input type="file" accept="video/mp4,video/webm" className="hidden" onChange={(e) => onUploadVideo(e.target.files?.[0])} />
+                    <input type="file" accept="video/mp4,video/webm" disabled={uploading === "video"} className="hidden" onChange={(e) => { void onUploadVideo(e.target.files?.[0]); e.currentTarget.value = ""; }} />
                   </label>
                 </div>
               </div>
@@ -1355,7 +1441,7 @@ function ProductEditor({
               {manualVideoOpen ? (
                 <div className="rounded-3xl bg-white p-3 ring-1 ring-slate-100">
                   <Field label="آدرس ویدیو برای ویرایش دستی" hint="برای نمایش بهتر، فایل مستقیم MP4 یا WEBM وارد کن.">
-                    <TextInput value={draft.videoUrl} onChange={(v) => set("videoUrl", v)} placeholder="/uploads/video.mp4 یا URL مستقیم ویدیو" />
+                    <TextInput value={draft.videoUrl} onChange={(v) => set("videoUrl", v)} placeholder="https://example.com/video.mp4" />
                   </Field>
                 </div>
               ) : null}
