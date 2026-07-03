@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import React, { useEffect, useMemo, useState } from "react";
+import { getProductFallbackIconText, getProductFallbackIconTone } from "@/lib/product-fallback-icon";
 import {
   AppWindow,
   ArrowUpRight,
@@ -219,10 +220,24 @@ function ProductIcon({
     );
   }
 
-  // بدون آیکون اختصاصی، تصویر یا ایموجی فیک نشان نمی‌دهیم؛ فقط نشانِ متنی ساده می‌آید.
+  const tone = getProductFallbackIconTone(product.slug || product.title);
+  const label = getProductFallbackIconText(product.title);
+
   return (
-    <span className={cn("flex items-center justify-center bg-violet-50 font-black text-violet-700", className)} style={{ fontSize: size * 0.34 }}>
-      {product.title.trim().slice(0, 2) || "ر"}
+    <span
+      className={cn(
+        "relative flex items-center justify-center overflow-hidden font-black text-white",
+        tone.root,
+        tone.shadow,
+        tone.ring,
+        className,
+      )}
+      style={{ fontSize: size * 0.34 }}
+      aria-label={`آیکون پیش‌فرض ${product.title}`}
+      title="آیکون پیش‌فرض محصول"
+    >
+      <span className={cn("pointer-events-none absolute inset-0", tone.overlay)} />
+      <span className="relative z-10 drop-shadow-sm">{label}</span>
     </span>
   );
 }

@@ -5,7 +5,7 @@ import type { PointerEvent, ReactNode } from "react";
 import { InteractionButtonsView } from "./InteractionButtons";
 import { useEntityInteraction } from "@/lib/hooks/useEntityInteraction";
 import { UserAvatar } from "@/components/UserAvatar";
-import { avatarInitials } from "@/lib/avatars";
+import { getProductFallbackIconText, getProductFallbackIconTone } from "@/lib/product-fallback-icon";
 import {
   CheckCircle2,
   ChevronDown,
@@ -664,6 +664,27 @@ function ProductGallery({ images, videoUrl }: { images: ProductImage[]; videoUrl
   );
 }
 
+function ProductFallbackIcon({ name, slug }: { name: string; slug: string }) {
+  const tone = getProductFallbackIconTone(slug || name);
+  const label = getProductFallbackIconText(name);
+
+  return (
+    <div
+      className={cn(
+        "relative grid h-16 w-16 shrink-0 place-items-center self-center overflow-hidden rounded-[20px] text-2xl font-black sm:h-20 sm:w-20 sm:rounded-[24px] sm:text-3xl",
+        tone.root,
+        tone.shadow,
+        tone.ring,
+      )}
+      aria-label={`آیکون پیش‌فرض ${name}`}
+      title="آیکون پیش‌فرض محصول"
+    >
+      <span className={cn("pointer-events-none absolute inset-0", tone.overlay)} />
+      <span className="relative z-10 drop-shadow-sm">{label}</span>
+    </div>
+  );
+}
+
 function ProductHeroCard({ product, onVoteClick, hasVoted, interaction }: { product: ProductDetail; onVoteClick: () => void; hasVoted: boolean; interaction: ReturnType<typeof useEntityInteraction> }) {
   return (
     <section className="flex h-full min-w-0 flex-col rounded-[1.5rem] border border-purple-100 bg-white p-4 text-right shadow-[0_14px_38px_rgba(88,28,135,0.07)] sm:rounded-[2rem] sm:p-5 sm:shadow-[0_18px_55px_rgba(88,28,135,0.08)]" dir="rtl">
@@ -680,9 +701,7 @@ function ProductHeroCard({ product, onVoteClick, hasVoted, interaction }: { prod
             <img src={product.icon} alt={`آیکون ${product.name}`} className="h-full w-full object-cover" />
           </div>
         ) : (
-          <div className="grid h-16 w-16 shrink-0 place-items-center self-center rounded-[20px] bg-gradient-to-br from-violet-700 to-violet-400 text-2xl font-black text-white shadow-[0_14px_30px_rgba(109,40,217,0.20)] sm:h-20 sm:w-20 sm:rounded-[24px] sm:text-3xl sm:shadow-[0_18px_38px_rgba(109,40,217,0.22)]">
-            {avatarInitials(product.name)}
-          </div>
+          <ProductFallbackIcon name={product.name} slug={product.slug} />
         )}
         <div className="min-w-0 flex-1 text-right">
           <h1 className="text-[30px] font-black leading-tight tracking-tight text-slate-950 sm:text-[36px] xl:text-[48px]">{product.name}</h1>
