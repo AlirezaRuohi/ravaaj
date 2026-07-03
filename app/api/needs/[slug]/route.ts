@@ -15,7 +15,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ sl
   const { slug } = await params;
   const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ message: "ابتدا وارد شو." }, { status: 401 });
-  const body = (await request.json().catch(() => ({}))) as { title?: string; description?: string; category?: string };
+  const body = (await request.json().catch(() => ({}))) as { title?: string; description?: string; category?: string; coverUrl?: string };
   const result = await dbUpdateNeed(slug, userId, body);
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
   return NextResponse.json({ ok: true });

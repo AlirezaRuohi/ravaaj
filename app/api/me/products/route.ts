@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db/prisma";
+import { resolveProductCover, type PublicProductMetadata } from "@/lib/data/products";
 import { getSessionUserId } from "@/lib/auth/session";
 
 export const dynamic = "force-dynamic";
@@ -37,7 +38,7 @@ export async function GET() {
   return NextResponse.json({
     loggedIn: true,
     products: rows.map((p) => {
-      const meta = (p.metadata ?? {}) as { gallery?: Array<{ src?: string }>; platform?: string; language?: string; accessModel?: string };
+      const meta = (p.metadata ?? {}) as PublicProductMetadata & { platform?: string; language?: string; accessModel?: string; videoUrl?: string };
       return {
         slug: p.slug,
         title: p.title,
@@ -51,11 +52,12 @@ export async function GET() {
         discussionCount: discMap.get(p.id) ?? 0,
         supportCount: supMap.get(p.slug) ?? 0,
         followerCount: folMap.get(p.slug) ?? p.followCount,
-        cover: meta.gallery?.[0]?.src ?? "",
+        cover: resolveProductCover(p.coverImage, p.gallery, meta),
         website: p.website ?? "",
         platform: meta.platform ?? "",
         language: meta.language ?? "",
         accessModel: meta.accessModel ?? "",
+        videoUrl: p.videoUrl ?? (typeof meta.videoUrl === "string" ? meta.videoUrl : ""),
         createdAt: p.createdAt.toISOString(),
       };
     }),

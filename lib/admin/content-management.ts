@@ -206,6 +206,7 @@ function normalizeRisk(input: unknown) {
 }
 
 function galleryFrom(payload: ContentSavePayload, meta: JsonRecord, title: string) {
+  const hasPayloadGallery = Array.isArray(payload.gallery);
   const fromPayload = objectArray(payload.gallery)
     .map((item, index) => ({
       src: str(item.src ?? item.url),
@@ -222,8 +223,9 @@ function galleryFrom(payload: ContentSavePayload, meta: JsonRecord, title: strin
       type: str(item.type) || "image",
     }))
     .filter((x) => x.src);
-  const gallery = fromPayload.length ? fromPayload : existing;
-  const cover = str(payload.coverImage ?? payload.image ?? meta.coverImage ?? meta.cover ?? meta.image);
+  const gallery = hasPayloadGallery ? [...fromPayload] : [...existing];
+  const hasExplicitCover = Object.prototype.hasOwnProperty.call(payload, "coverImage") || Object.prototype.hasOwnProperty.call(payload, "image");
+  const cover = hasExplicitCover ? str(payload.coverImage ?? payload.image) : str(meta.coverImage ?? meta.cover ?? meta.image);
   if (cover && !gallery.some((x) => x.src === cover)) gallery.unshift({ src: cover, alt: title, title: "کاور", type: "image" });
   return gallery;
 }
@@ -685,7 +687,10 @@ export async function updateAdminNeed(idOrSlug: string, payload: ContentSavePayl
   const ownerId = str(payload.ownerId ?? payload.authorUserId) || current.authorUserId || "";
   const ownerName = str(payload.ownerName ?? payload.authorName) || (ownerId ? await userLabel(ownerId, str(currentMeta.ownerName)) : str(currentMeta.ownerName));
   const gallery = galleryFrom(payload, currentMeta, title);
-  const coverImage = str(payload.coverImage ?? payload.image ?? currentMeta.coverImage ?? currentMeta.cover) || gallery[0]?.src || "";
+  const hasExplicitCover = Object.prototype.hasOwnProperty.call(payload, "coverImage") || Object.prototype.hasOwnProperty.call(payload, "image");
+  const coverImage = hasExplicitCover
+    ? str(payload.coverImage ?? payload.image)
+    : str(currentMeta.coverImage ?? currentMeta.cover ?? currentMeta.image) || gallery[0]?.src || "";
   const meta = buildNeedMeta(payload, current.metadata, { title, slug, status, ownerName, coverImage, gallery });
   const publishAt = dateOrNull(payload.publishedAt) ?? (["approved", "published"].includes(status) ? current.publishedAt ?? new Date() : current.publishedAt);
 

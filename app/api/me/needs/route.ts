@@ -14,7 +14,9 @@ export async function GET() {
     take: 50,
   });
 
-  const needs = rows.map((n) => ({
+  const needs = rows.map((n) => {
+    const meta = (n.metadata ?? {}) as Record<string, unknown>;
+    return {
     slug: n.slug,
     title: n.title,
     subtitle: n.description.slice(0, 120),
@@ -23,8 +25,10 @@ export async function GET() {
     status: n.status,
     wants: n.wantsCount,
     testers: n.testersCount,
+    cover: (typeof meta.coverImage === "string" && meta.coverImage) || (typeof meta.cover === "string" && meta.cover) || (typeof meta.image === "string" && meta.image) || "",
     createdAt: n.createdAt.toISOString(),
-  }));
+    };
+  });
 
   return NextResponse.json({ needs, loggedIn: true });
 }

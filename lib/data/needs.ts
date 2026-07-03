@@ -16,6 +16,8 @@ export type NeedSubmission = {
   urgency?: string;
   tags?: string[];
   referenceUrl?: string;
+  coverImageUrl?: string;
+  coverImageName?: string;
   allowPublic?: boolean;
   // optional "idea" fields (ideas are needs)
   stage?: string;
@@ -112,6 +114,15 @@ export async function dbGetNeedDetailBySlug(rawSlug: string): Promise<NeedDetail
   const n = await prisma.need.findUnique({ where: { slug }, include: { author: { select: { name: true } } } });
   if (!n) return null;
   const meta = (n.metadata ?? {}) as Record<string, unknown>;
+  const relatedProductsMeta = Array.isArray(meta.relatedProducts) ? meta.relatedProducts : [];
+  const hasRelatedProduct =
+    (typeof meta.relatedProductSlug === "string" && meta.relatedProductSlug.trim().length > 0) ||
+    relatedProductsMeta.some((item) => Boolean(item));
+  const rawSolutionStatus = typeof meta.solutionStatus === "string" ? meta.solutionStatus.trim() : "";
+  const hasWorkInProgress = Boolean(n.currentSolution || n.solution || n.demoUrl || (n.stage && n.stage !== "idea"));
+  const safeSolutionStatus = rawSolutionStatus === "محصول مرتبط دارد" && !hasRelatedProduct
+    ? hasWorkInProgress ? "در حال ساخت" : "بدون راه‌حل"
+    : rawSolutionStatus;
   const price = Number(meta.expectedPrice) || 0;
   const [dist, relations] = await Promise.all([needPaymentDistribution(slug), needRelations(n.category, slug)]);
   return {
@@ -121,7 +132,7 @@ export async function dbGetNeedDetailBySlug(rawSlug: string): Promise<NeedDetail
     similarNeeds: relations.similarNeeds,
     slug: n.slug,
     category: n.category ?? "نیاز",
-    tag: (meta.solutionStatus as string) || n.category || "نیاز",
+    tag: safeSolutionStatus || n.category || "نیاز",
     title: n.title,
     description: n.description,
     author: n.author?.name?.trim() || "کاربر رواج",
@@ -182,6 +193,10 @@ export async function dbCreateNeed(input: NeedSubmission, authorUserId?: string)
         urgency: input.urgency ?? null,
         tags: input.tags ?? [],
         referenceUrl: input.referenceUrl ?? null,
+        cover: input.coverImageUrl || null,
+        coverImage: input.coverImageUrl || null,
+        image: input.coverImageUrl || null,
+        coverImageName: input.coverImageName || null,
         allowPublic: input.allowPublic ?? true,
       },
     },
@@ -200,15 +215,30 @@ export async function dbListNeeds() {
 export async function dbUpdateNeed(
   slug: string,
   userId: string,
-  fields: { title?: string; description?: string; category?: string },
+  fields: { title?: string; description?: string; category?: string; coverUrl?: string },
 ) {
-  const n = await prisma.need.findUnique({ where: { slug }, select: { authorUserId: true } });
+  const n = await prisma.need.findUnique({ where: { slug }, select: { authorUserId: true, metadata: true } });
   if (!n) return { ok: false as const, status: 404, error: "Need not found" };
   if (n.authorUserId !== userId) return { ok: false as const, status: 403, error: "Not your need" };
-  const data: { title?: string; description?: string; category?: string | null } = {};
+  const meta = (n.metadata ?? {}) as Record<string, unknown>;
+  const data: { title?: string; description?: string; category?: string | null; metadata?: object } = {};
   if (typeof fields.title === "string" && fields.title.trim()) data.title = fields.title.trim();
-  if (typeof fields.description === "string" && fields.description.trim()) data.description = fields.description.trim();
+  if (typeof fields.description === "string") data.description = fields.description.trim();
   if (typeof fields.category === "string") data.category = fields.category.trim() || null;
+  if (typeof fields.coverUrl === "string") {
+    const cover = fields.coverUrl.trim();
+    if (cover) {
+      meta.cover = cover;
+      meta.coverImage = cover;
+      meta.image = cover;
+    } else {
+      delete meta.cover;
+      delete meta.coverImage;
+      delete meta.image;
+      delete meta.coverImageName;
+    }
+    data.metadata = meta as object;
+  }
   await prisma.need.update({ where: { slug }, data });
   return { ok: true as const };
 }

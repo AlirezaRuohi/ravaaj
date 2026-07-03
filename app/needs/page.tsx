@@ -15,6 +15,7 @@ import {
   Clock3,
   Flame,
   Globe2,
+  Lightbulb,
   Heart,
   Home,
   LayoutGrid,
@@ -29,7 +30,6 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
-import { needCardImages } from "@/lib/ravaj-needs";
 import { useEntityInteraction } from "@/lib/hooks/useEntityInteraction";
 
 type NeedCategory =
@@ -52,7 +52,7 @@ type Need = {
   category: Exclude<NeedCategory, "همه نیازها">;
   status: NeedStatus;
   imageTone: "travel" | "city" | "key" | "shop" | "invoice" | "wallet";
-  image: string;
+  image: string | null;
   supportCount: number;
   readyCount: number;
   collectedAmount: number;
@@ -109,6 +109,8 @@ type ApiNeed = {
   readyCount: number;
   collectedAmount: number;
   hasSolution: boolean;
+  hasRelatedProduct?: boolean;
+  solutionStatus?: string;
   createdAt: string;
 };
 
@@ -123,9 +125,13 @@ function apiToNeed(item: ApiNeed, index: number): Need {
     title: item.title,
     description: item.description ?? "",
     category,
-    status: item.hasSolution ? "در حال ساخت" : "بدون راه‌حل",
+    status: item.solutionStatus === "محصول مرتبط دارد" && item.hasRelatedProduct
+      ? "محصول مرتبط دارد"
+      : item.solutionStatus === "در حال ساخت" || item.hasSolution
+        ? "در حال ساخت"
+        : "بدون راه‌حل",
     imageTone: NEED_TONES[index % NEED_TONES.length],
-    image: item.cover || needCardImages[index % needCardImages.length],
+    image: item.cover || null,
     supportCount: item.supportCount ?? 0,
     readyCount: item.readyCount ?? 0,
     collectedAmount: item.collectedAmount ?? 0,
@@ -906,7 +912,7 @@ function NeedIllustration({
   tone,
   hot,
 }: {
-  image: string;
+  image: string | null;
   title: string;
   tone: Need["imageTone"];
   hot?: boolean;
@@ -929,14 +935,25 @@ function NeedIllustration({
         current.bg,
       )}
     >
-      <Image
-        src={image}
-        alt={title}
-        fill
-        sizes="(min-width: 1024px) 25vw, (min-width: 640px) 50vw, 100vw"
-        className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.045]"
-      />
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-white/18 via-transparent to-white/10" />
+      {image ? (
+        <>
+          <Image
+            src={image}
+            alt={title}
+            fill
+            sizes="(min-width: 1024px) 25vw, (min-width: 640px) 50vw, 100vw"
+            className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.045]"
+          />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-white/18 via-transparent to-white/10" />
+        </>
+      ) : (
+        <div className="flex h-full w-full flex-col items-center justify-center gap-2 px-5 text-center text-violet-700">
+          <span className="grid h-14 w-14 place-items-center rounded-3xl bg-white/85 shadow-sm ring-1 ring-violet-100">
+            <Lightbulb className="h-7 w-7" />
+          </span>
+          <span className="text-xs font-black text-slate-500">بدون تصویر واقعی</span>
+        </div>
+      )}
       {hot ? (
         <span className="absolute right-3 top-3 rounded-full bg-orange-50/95 px-2.5 py-1 text-[11px] font-black text-orange-500 ring-1 ring-orange-100 backdrop-blur-sm">
           🔥 داغ امروز

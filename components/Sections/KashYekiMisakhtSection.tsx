@@ -19,24 +19,18 @@ import {
   type ReactNode,
 } from "react";
 import {
-  Activity,
   BadgePlus,
-  BarChart3,
   ChevronLeft,
   ChevronRight,
   FlaskConical,
   Globe2,
   Heart,
-  KeyRound,
   Package,
   Plus,
-  ReceiptText,
-  Search,
   Smartphone,
   TrendingUp,
   WalletCards,
   Lightbulb,
-  Wifi,
 } from "lucide-react";
 
 type Accent = "purple" | "green" | "amber";
@@ -454,38 +448,43 @@ function CardCarousel({
 }
 
 
-// نیازِ واقعی از /api/needs را روی اسلاتِ نمایشی می‌نشانیم (استایلِ کارت حفظ، محتوا واقعی)
-// تا نیازهای ثبت‌شده روی صفحهٔ اصلی دیده شوند.
-type ApiNeedItem = { slug: string; title: string; description: string; category: string | null; cover: string | null; supportCount: number; readyCount: number };
+// نیازِ واقعی از /api/needs را روی اسلاتِ نمایشی می‌نشانیم؛ هیچ کارتِ فیک/نمونه‌ای جایگزین دادهٔ واقعی نمی‌شود.
+type ApiNeedItem = { slug: string; title: string; description: string; category: string | null; cover: string | null; supportCount: number; readyCount: number; collectedAmount?: number };
 const faNum = (n: number) => new Intl.NumberFormat("fa-IR").format(n);
 
 function mergeRealNeed(slot: NeedItem, real: ApiNeedItem): NeedItem {
+  const collectedAmount = Number(real.collectedAmount ?? 0);
   return {
     ...slot,
     title: real.title,
-    description: real.description || slot.description,
+    description: real.description || "",
     href: `/needs/${encodeURIComponent(real.slug)}`,
-    category: real.category || slot.category,
-    imageSrc: real.cover || slot.imageSrc,
-    imageAlt: real.title,
-    supporters: faNum(real.supportCount),
-    testers: faNum(real.readyCount),
+    category: real.category || "نیاز",
+    imageSrc: real.cover || undefined,
+    imageAlt: real.cover ? real.title : undefined,
+    supporters: faNum(real.supportCount ?? 0),
+    testers: faNum(real.readyCount ?? 0),
+    raisedAmount: collectedAmount > 0 ? faNum(collectedAmount) : "۰",
+    badge: Number(real.supportCount ?? 0) > 0 ? "نیاز واقعی" : "نیاز ثبت‌شده",
+    badgeIcon: Number(real.supportCount ?? 0) > 0 ? Heart : BadgePlus,
   };
 }
 
 export default function KashYekiMisakhtSection() {
   const [realNeeds, setRealNeeds] = useState<ApiNeedItem[]>([]);
+  const [needsLoaded, setNeedsLoaded] = useState(false);
   useEffect(() => {
     let active = true;
     fetch("/api/needs")
       .then((r) => r.json())
       .then((d) => { if (active && Array.isArray(d.needs)) setRealNeeds(d.needs as ApiNeedItem[]); })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => { if (active) setNeedsLoaded(true); });
     return () => { active = false; };
   }, []);
 
   const displayNeeds = useMemo(
-    () => needs.map((slot, i) => (realNeeds[i] ? mergeRealNeed(slot, realNeeds[i]) : slot)),
+    () => realNeeds.map((real, i) => mergeRealNeed(needs[i % needs.length], real)),
     [realNeeds],
   );
 
@@ -536,11 +535,25 @@ export default function KashYekiMisakhtSection() {
           </Link>
         </header>
 
-        <CardCarousel labels={orderedNeeds.map((need) => need.badge)}>
-          {orderedNeeds.map((need, index) => (
-            <NeedCard key={need.title} need={need} position={index + 1} />
-          ))}
-        </CardCarousel>
+        {orderedNeeds.length > 0 ? (
+          <CardCarousel labels={orderedNeeds.map((need) => need.badge)}>
+            {orderedNeeds.map((need, index) => (
+              <NeedCard key={need.href} need={need} position={index + 1} />
+            ))}
+          </CardCarousel>
+        ) : (
+          <div className="rounded-[28px] border border-dashed border-violet-200 bg-violet-50/45 px-5 py-8 text-center shadow-[0_18px_54px_rgba(109,40,217,0.06)]">
+            <span className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-2xl bg-white text-violet-600 shadow-sm">
+              <Lightbulb className="h-6 w-6" />
+            </span>
+            <p className="text-sm font-black text-slate-700">
+              {needsLoaded ? "هنوز نیاز منتشرشده‌ای وجود ندارد؛ اولین نیاز واقعی را ثبت کنید." : "در حال بارگذاری نیازهای واقعی…"}
+            </p>
+            <p className="mx-auto mt-1 max-w-xl text-xs font-bold leading-6 text-slate-400">
+              این بخش دیگر کارت نمونه یا دادهٔ تمپلیت نشان نمی‌دهد و فقط نیازهای approved/published دیتابیس را نمایش می‌دهد.
+            </p>
+          </div>
+        )}
 
         <div className="mt-5 overflow-hidden rounded-[26px] border border-violet-200 bg-white/85 p-3 shadow-[0_18px_54px_rgba(109,40,217,0.09)] backdrop-blur md:p-2.5 lg:mt-6 lg:p-3">
           <div className="flex flex-col items-stretch gap-4 rounded-[22px] bg-gradient-to-l from-violet-50 via-white to-violet-50/80 px-4 py-4 sm:flex-row sm:items-center sm:justify-between md:gap-3 md:px-3 md:py-3 lg:px-5 lg:py-4">
@@ -773,7 +786,7 @@ function NeedMetric({
 }
 
 function NeedIllustration({ need }: { need: NeedItem }) {
-  const { visual, accent, imageSrc, imageAlt, visualFit = "contain" } = need;
+  const { accent, imageSrc, imageAlt, visualFit = "contain" } = need;
 
   return (
     <div
@@ -810,82 +823,19 @@ function NeedIllustration({ need }: { need: NeedItem }) {
           />
         </div>
       ) : (
-        <>
-          {visual === "app" && <AppVisual />}
-          {visual === "service" && <ServiceVisual />}
-          {visual === "gadget" && <GadgetVisual />}
-        </>
+        <EmptyNeedVisual />
       )}
     </div>
   );
 }
 
-function AppVisual() {
+function EmptyNeedVisual() {
   return (
-    <div className="relative z-10 h-[72px] w-[122px] sm:h-[80px] sm:w-[134px] lg:h-[92px] lg:w-[152px] xl:h-[108px] xl:w-[180px]">
-      <div className="absolute right-6 top-1 h-[68px] w-[50px] rotate-3 rounded-[20px] border-[4px] border-violet-500 bg-white shadow-[0_14px_28px_rgba(109,40,217,0.16)] sm:h-[76px] sm:w-[54px] lg:h-[88px] lg:w-[62px] lg:rounded-[20px] xl:h-[104px] xl:w-[74px]">
-        <div className="mx-auto mt-2 h-1.5 w-8 rounded-full bg-violet-200 lg:w-6" />
-        <div className="mt-4 space-y-2 px-3 lg:mt-3 lg:space-y-1.5 lg:px-2.5">
-          <span className="block h-2 rounded-full bg-violet-100" />
-          <span className="block h-2 w-2/3 rounded-full bg-violet-100" />
-          <span className="block h-2 rounded-full bg-violet-100" />
-        </div>
-      </div>
-      <div className="absolute bottom-4 left-3 rounded-xl bg-white/90 p-2 text-amber-500 shadow-[0_12px_24px_rgba(245,158,11,0.14)] lg:rounded-2xl lg:p-2.5 xl:p-3">
-        <ReceiptText className="h-6 w-6 lg:h-6 lg:w-6 xl:h-8 xl:w-8" />
-      </div>
-      <span className="absolute bottom-2 left-16 h-6 w-6 rounded-full bg-amber-300 shadow-[0_10px_20px_rgba(245,158,11,0.18)] lg:left-20 lg:h-7 lg:w-7 xl:h-8 xl:w-8" />
-      <span className="absolute left-3 top-4 rounded-full bg-white px-3 py-1 text-[11px] font-black text-violet-600 shadow-md lg:px-2 lg:text-[10px] xl:px-3 xl:text-[11px]">
-        $$$
+    <div className="relative z-10 flex flex-col items-center justify-center gap-2 px-4 text-center text-violet-700">
+      <span className="grid h-16 w-16 place-items-center rounded-3xl bg-white/85 shadow-sm ring-1 ring-violet-100">
+        <Lightbulb className="h-8 w-8" />
       </span>
-    </div>
-  );
-}
-
-function ServiceVisual() {
-  return (
-    <div className="relative z-10 h-[84px] w-[154px] sm:h-[92px] sm:w-[166px] lg:h-[92px] lg:w-[166px] xl:h-[108px] xl:w-[196px]">
-      <div className="absolute inset-x-2 top-3 rounded-[18px] border border-violet-100 bg-white shadow-[0_14px_28px_rgba(109,40,217,0.12)] lg:inset-x-3 lg:top-3 lg:rounded-[22px]">
-        <div className="flex h-5 items-center gap-1.5 rounded-t-[18px] bg-gradient-to-l from-violet-600 to-violet-400 px-3 lg:h-6 lg:rounded-t-[22px] lg:px-3">
-          <span className="h-2 w-2 rounded-full bg-white/80" />
-          <span className="h-2 w-2 rounded-full bg-white/55" />
-          <span className="h-2 w-2 rounded-full bg-white/35" />
-        </div>
-        <div className="space-y-1.5 p-2.5 lg:space-y-2 lg:p-3 xl:p-4">
-          <div className="flex h-6 items-center rounded-lg bg-slate-50 px-2 text-violet-500 lg:h-7 lg:rounded-xl lg:px-3">
-            <Search className="h-4 w-4" />
-            <span className="mr-2 h-2 flex-1 rounded-full bg-slate-200" />
-          </div>
-          <div className="grid grid-cols-3 gap-2">
-            <span className="grid h-7 place-items-center rounded-lg bg-sky-50 text-sky-500 lg:h-8 lg:rounded-xl">
-              <Activity className="h-4 w-4" />
-            </span>
-            <span className="grid h-7 place-items-center rounded-lg bg-amber-50 text-amber-500 lg:h-8 lg:rounded-xl">
-              <TrendingUp className="h-4 w-4" />
-            </span>
-            <span className="grid h-7 place-items-center rounded-lg bg-emerald-50 text-emerald-500 lg:h-8 lg:rounded-xl">
-              <BarChart3 className="h-4 w-4" />
-            </span>
-          </div>
-        </div>
-      </div>
-      <span className="absolute bottom-0 left-1 grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-violet-600 to-violet-400 text-white shadow-[0_12px_24px_rgba(109,40,217,0.20)] lg:h-10 lg:w-10 lg:rounded-2xl xl:h-12 xl:w-12">
-        <BarChart3 className="h-6 w-6 lg:h-5 lg:w-5 xl:h-6 xl:w-6" />
-      </span>
-    </div>
-  );
-}
-
-function GadgetVisual() {
-  return (
-    <div className="relative z-10 h-[86px] w-[150px] sm:h-[94px] sm:w-[160px] lg:h-[94px] lg:w-[160px] xl:h-[112px] xl:w-[190px]">
-      <span className="absolute left-1/2 top-1/2 h-16 w-16 -translate-x-1/2 -translate-y-1/2 rounded-full bg-emerald-100/80 sm:h-20 sm:w-20 lg:h-24 lg:w-24 xl:h-28 xl:w-28" />
-      <div className="absolute left-11 top-3 h-14 w-14 rounded-full bg-slate-800 shadow-[0_14px_28px_rgba(15,23,42,0.20)] sm:left-12 sm:h-16 sm:w-16 lg:left-12 lg:h-16 lg:w-16 xl:left-14 xl:h-20 xl:w-20">
-        <span className="absolute inset-5 rounded-full border-4 border-slate-500 bg-slate-700 lg:inset-4 xl:inset-5" />
-        <span className="absolute right-4 top-4 h-2.5 w-2.5 rounded-full bg-emerald-400 shadow-[0_0_18px_rgba(52,211,153,0.9)] lg:right-3 lg:top-3" />
-      </div>
-      <KeyRound className="absolute bottom-3 right-8 h-9 w-9 -rotate-12 text-slate-500 sm:h-10 sm:w-10 lg:right-8 lg:h-10 lg:w-10 xl:right-10 xl:h-12 xl:w-12" />
-      <Wifi className="absolute left-4 top-4 h-6 w-6 rotate-45 text-emerald-300 lg:h-8 lg:w-8 xl:h-10 xl:w-10" />
+      <span className="text-xs font-black text-slate-500">بدون تصویر واقعی نیاز</span>
     </div>
   );
 }

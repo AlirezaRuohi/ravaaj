@@ -14,6 +14,7 @@ import {
   Rocket,
   Send,
   Tag,
+  Upload,
   X,
   type LucideIcon,
 } from "lucide-react";
@@ -48,6 +49,8 @@ interface NeedForm {
   urgency: NeedUrgency;
   tags: string[];
   referenceUrl: string;
+  coverImageUrl: string;
+  coverImageName: string;
   allowPublic: boolean;
 }
 
@@ -63,6 +66,8 @@ const INITIAL: NeedForm = {
   urgency: "متوسط",
   tags: [],
   referenceUrl: "",
+  coverImageUrl: "",
+  coverImageName: "",
   allowPublic: true,
 };
 
@@ -124,6 +129,8 @@ export default function NeedSubmitForm({ embedded = false }: { embedded?: boolea
   const [tagInput, setTagInput] = useState("");
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [uploadingCover, setUploadingCover] = useState(false);
+  const [uploadError, setUploadError] = useState("");
 
   function addTag() {
     const t = tagInput.trim();
@@ -136,6 +143,28 @@ export default function NeedSubmitForm({ embedded = false }: { embedded?: boolea
   function isValid() {
     return !!(form.title && form.category && form.description.length >= 20);
   }
+  async function uploadCover(file?: File | null) {
+    if (!file) return;
+    setUploadError("");
+    setUploadingCover(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      fd.append("kind", "image");
+      const res = await fetch("/api/upload", { method: "POST", body: fd, credentials: "include" });
+      const data = await res.json();
+      if (!res.ok) {
+        setUploadError(data.message || "آپلود تصویر ناموفق بود.");
+        return;
+      }
+      setForm((f) => ({ ...f, coverImageUrl: data.url ?? "", coverImageName: data.name ?? file.name }));
+    } catch {
+      setUploadError("آپلود تصویر ناموفق بود.");
+    } finally {
+      setUploadingCover(false);
+    }
+  }
+
 
   const [error, setError] = useState("");
 
@@ -283,6 +312,34 @@ export default function NeedSubmitForm({ embedded = false }: { embedded?: boolea
                 <ChevronDown size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
               </div>
               <FieldHint>همین وضعیت روی کارت و صفحهٔ نیاز به‌صورت تگ نمایش داده می‌شود.</FieldHint>
+            </div>
+
+
+
+            <div>
+              <FieldLabel>تصویر واقعی نیاز / ایده</FieldLabel>
+              <div className="rounded-xl border-2 border-dashed border-slate-200 bg-slate-50 p-3">
+                {form.coverImageUrl ? (
+                  <div className="mb-3 overflow-hidden rounded-xl bg-white">
+                    <img src={form.coverImageUrl} alt="تصویر نیاز" className="h-40 w-full object-cover" />
+                  </div>
+                ) : null}
+                <div className="flex flex-wrap gap-2">
+                  <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-[#35108E] px-4 py-2.5 text-xs font-black text-white transition hover:bg-[#18133D]">
+                    <Upload size={16} />
+                    {uploadingCover ? "در حال آپلود…" : form.coverImageUrl ? "تغییر تصویر" : "بارگذاری تصویر"}
+                    <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" disabled={uploadingCover} onChange={(e) => { void uploadCover(e.target.files?.[0]); e.currentTarget.value = ""; }} />
+                  </label>
+                  {form.coverImageUrl ? (
+                    <button type="button" onClick={() => setForm((f) => ({ ...f, coverImageUrl: "", coverImageName: "" }))} className="inline-flex items-center gap-2 rounded-xl border border-rose-100 bg-white px-4 py-2.5 text-xs font-black text-rose-600 transition hover:bg-rose-50">
+                      <X size={16} /> حذف/خالی
+                    </button>
+                  ) : null}
+                </div>
+                {form.coverImageName ? <p className="mt-2 text-xs font-bold text-slate-500">{form.coverImageName}</p> : null}
+                {uploadError ? <p className="mt-2 text-xs font-bold text-rose-500">{uploadError}</p> : null}
+                <FieldHint>اگر تصویر نگذاری، لندینگ تصویر فیک نشان نمی‌دهد؛ فقط کارت سادهٔ همان نیاز واقعی نمایش داده می‌شود.</FieldHint>
+              </div>
             </div>
 
             <div>

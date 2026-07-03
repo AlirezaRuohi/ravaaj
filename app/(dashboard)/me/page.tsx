@@ -1381,6 +1381,7 @@ type ProductDashboardItem = WorkItem & {
   supports: number;
   followers: number;
   cover: string;
+  videoUrl: string;
   website: string;
   platform: string;
   language: string;
@@ -1411,13 +1412,13 @@ function ProductManageDetail({
   onBack: () => void;
   onEdit: () => void;
   onDelete: () => void;
-  onMediaSaved?: (cover: string) => void;
+  onMediaSaved?: (media: { cover?: string; videoUrl?: string }) => void;
 }) {
   const { user } = useCurrentUser();
   const [discussions, setDiscussions] = useState<ProductManageDiscussion[]>([]);
   const [loadingDisc, setLoadingDisc] = useState(true);
   const [cover, setCover] = useState(item.cover);
-  const [videoUrl, setVideoUrl] = useState("");
+  const [videoUrl, setVideoUrl] = useState(item.videoUrl ?? "");
   const [savingMedia, setSavingMedia] = useState<null | "image" | "video">(null);
   const [mediaError, setMediaError] = useState<string | null>(null);
   const [replyOpen, setReplyOpen] = useState<string | null>(null);
@@ -1439,8 +1440,12 @@ function ProductManageDetail({
       .then((d) => {
         if (!active) return;
         const p = (d.product ?? {}) as Record<string, unknown>;
+        const gallery = Array.isArray(p.gallery) ? p.gallery : [];
+        const firstImage = gallery.find((item): item is { src?: string; url?: string } => Boolean(item) && typeof item === "object") as { src?: string; url?: string } | undefined;
         const v = (p.videoUrl as string) || ((p.video as { src?: string; url?: string })?.src ?? (p.video as { src?: string; url?: string })?.url) || "";
+        const c = (p.cover as string) || firstImage?.src || firstImage?.url || item.cover || "";
         setVideoUrl(typeof v === "string" ? v : "");
+        setCover(typeof c === "string" ? c : "");
       })
       .catch(() => {});
     return () => { active = false; };
@@ -1465,7 +1470,28 @@ function ProductManageDetail({
         body: JSON.stringify(kind === "image" ? { coverUrl: url } : { videoUrl: url }),
       });
       if (!res.ok) { setMediaError("ذخیرهٔ مدیا ناموفق بود."); return; }
-      if (kind === "image") { setCover(url); onMediaSaved?.(url); } else { setVideoUrl(url); }
+      if (kind === "image") { setCover(url); onMediaSaved?.({ cover: url }); }
+      else { setVideoUrl(url); onMediaSaved?.({ videoUrl: url }); }
+    } catch {
+      setMediaError("خطا در ارتباط با سرور.");
+    } finally {
+      setSavingMedia(null);
+    }
+  }
+
+  async function clearMedia(kind: "image" | "video") {
+    setMediaError(null);
+    setSavingMedia(kind);
+    try {
+      const res = await fetch(`/api/products/${encodeURIComponent(item.slug)}`, {
+        method: "PATCH",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(kind === "image" ? { coverUrl: "" } : { videoUrl: "" }),
+      });
+      if (!res.ok) { setMediaError("خالی کردن مدیا ناموفق بود."); return; }
+      if (kind === "image") { setCover(""); onMediaSaved?.({ cover: "" }); }
+      else { setVideoUrl(""); onMediaSaved?.({ videoUrl: "" }); }
     } catch {
       setMediaError("خطا در ارتباط با سرور.");
     } finally {
@@ -1588,7 +1614,7 @@ function ProductManageDetail({
 
       <section className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
         <div className="space-y-5">
-          <SectionShell title="مدیریت مدیا" subtitle="تصویر اصلی و ویدیوی معرفیِ محصول را همین‌جا عوض کن." icon={Video}>
+          <SectionShell title="مدیریت مدیا" subtitle="تصویر اصلی و ویدیوی معرفیِ محصول را همین‌جا عوض یا خالی کن." icon={Video}>
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="rounded-2xl border border-slate-100 bg-white p-3 text-right">
                 <p className="mb-2 text-xs font-black text-slate-700">تصویر اصلی</p>
@@ -1600,11 +1626,18 @@ function ProductManageDetail({
                     <div className="grid h-36 w-full place-items-center text-slate-300"><Box className="h-10 w-10" /></div>
                   )}
                 </div>
-                <label className="mt-2 inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-violet-100 bg-violet-50 px-3 py-2 text-[11px] font-black text-violet-700 transition hover:bg-violet-100">
-                  <Upload className={cn("h-3.5 w-3.5", savingMedia === "image" && "animate-pulse")} />
-                  {savingMedia === "image" ? "در حال آپلود…" : cover ? "تغییر تصویر" : "بارگذاری تصویر"}
-                  <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" disabled={savingMedia !== null} onChange={(e) => uploadMedia(e.target.files?.[0], "image")} />
-                </label>
+                <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                  <label className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-violet-100 bg-violet-50 px-3 py-2 text-[11px] font-black text-violet-700 transition hover:bg-violet-100">
+                    <Upload className={cn("h-3.5 w-3.5", savingMedia === "image" && "animate-pulse")} />
+                    {savingMedia === "image" ? "در حال آپلود…" : cover ? "تغییر تصویر" : "بارگذاری تصویر"}
+                    <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" disabled={savingMedia !== null} onChange={(e) => uploadMedia(e.target.files?.[0], "image")} />
+                  </label>
+                  {cover ? (
+                    <button type="button" disabled={savingMedia !== null} onClick={() => { void clearMedia("image"); }} className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-rose-100 bg-rose-50 px-3 py-2 text-[11px] font-black text-rose-600 transition hover:bg-rose-100 disabled:opacity-60">
+                      <Trash2 className="h-3.5 w-3.5" /> حذف/خالی
+                    </button>
+                  ) : null}
+                </div>
               </div>
               <div className="rounded-2xl border border-slate-100 bg-white p-3 text-right">
                 <p className="mb-2 text-xs font-black text-slate-700">ویدیوی معرفی</p>
@@ -1615,11 +1648,18 @@ function ProductManageDetail({
                     <div className="grid h-36 w-full place-items-center text-slate-300"><Video className="h-10 w-10" /></div>
                   )}
                 </div>
-                <label className="mt-2 inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-violet-100 bg-violet-50 px-3 py-2 text-[11px] font-black text-violet-700 transition hover:bg-violet-100">
-                  <Upload className={cn("h-3.5 w-3.5", savingMedia === "video" && "animate-pulse")} />
-                  {savingMedia === "video" ? "در حال آپلود…" : videoUrl ? "تغییر ویدیو" : "بارگذاری ویدیو"}
-                  <input type="file" accept="video/mp4,video/webm" className="hidden" disabled={savingMedia !== null} onChange={(e) => uploadMedia(e.target.files?.[0], "video")} />
-                </label>
+                <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                  <label className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-violet-100 bg-violet-50 px-3 py-2 text-[11px] font-black text-violet-700 transition hover:bg-violet-100">
+                    <Upload className={cn("h-3.5 w-3.5", savingMedia === "video" && "animate-pulse")} />
+                    {savingMedia === "video" ? "در حال آپلود…" : videoUrl ? "تغییر ویدیو" : "بارگذاری ویدیو"}
+                    <input type="file" accept="video/mp4,video/webm" className="hidden" disabled={savingMedia !== null} onChange={(e) => uploadMedia(e.target.files?.[0], "video")} />
+                  </label>
+                  {videoUrl ? (
+                    <button type="button" disabled={savingMedia !== null} onClick={() => { void clearMedia("video"); }} className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-rose-100 bg-rose-50 px-3 py-2 text-[11px] font-black text-rose-600 transition hover:bg-rose-100 disabled:opacity-60">
+                      <Trash2 className="h-3.5 w-3.5" /> حذف/خالی
+                    </button>
+                  ) : null}
+                </div>
               </div>
             </div>
             {mediaError ? <p className="mt-2 text-xs font-black text-rose-600">{mediaError}</p> : null}
@@ -1747,7 +1787,7 @@ function ProductsDashboardPanel() {
     };
     fetch("/api/me/products", { credentials: "include" })
       .then((r) => r.json())
-      .then((d: { products?: Array<{ slug: string; title: string; tagline?: string; description?: string; category?: string; status: string; viewCount?: number; saveCount?: number; reactionCount?: number; discussionCount?: number; supportCount?: number; followerCount?: number; cover?: string; website?: string; platform?: string; language?: string; accessModel?: string; createdAt?: string }> }) => {
+      .then((d: { products?: Array<{ slug: string; title: string; tagline?: string; description?: string; category?: string; status: string; viewCount?: number; saveCount?: number; reactionCount?: number; discussionCount?: number; supportCount?: number; followerCount?: number; cover?: string; videoUrl?: string; website?: string; platform?: string; language?: string; accessModel?: string; createdAt?: string }> }) => {
         if (!active) return;
         const mapped: ProductDashboardItem[] = (d.products ?? []).map((p, i) => {
           const s = STATUS_FA[p.status] ?? { label: p.status, tone: "violet" as Tone, action: "مشاهده" };
@@ -1775,6 +1815,7 @@ function ProductsDashboardPanel() {
             supports: p.supportCount ?? 0,
             followers: p.followerCount ?? 0,
             cover: p.cover ?? "",
+            videoUrl: p.videoUrl ?? "",
             website: p.website ?? "",
             platform: p.platform ?? "",
             language: p.language ?? "",
@@ -1913,10 +1954,10 @@ function ProductsDashboardPanel() {
           onBack={() => setSelectedProduct(null)}
           onEdit={() => setEditing(selectedProduct)}
           onDelete={() => setConfirmDel(selectedProduct)}
-          onMediaSaved={(cover) => {
+          onMediaSaved={(media) => {
             const slug = selectedProduct.slug;
-            setProducts((ps) => ps.map((p) => (p.slug === slug ? { ...p, cover } : p)));
-            setSelectedProduct((sp) => (sp ? { ...sp, cover } : sp));
+            setProducts((ps) => ps.map((p) => (p.slug === slug ? { ...p, ...media } : p)));
+            setSelectedProduct((sp) => (sp ? { ...sp, ...media } : sp));
           }}
         />
         {productModals}
@@ -2110,7 +2151,7 @@ function reviewStatusFa(status: string) {
   return REVIEW_STATUS_LABEL[status] ?? status;
 }
 
-type MyNeed = { slug: string; title: string; subtitle: string; description?: string; category: string; status: string; wants: number; testers: number; createdAt: string };
+type MyNeed = { slug: string; title: string; subtitle: string; description?: string; category: string; status: string; wants: number; testers: number; cover: string; createdAt: string };
 
 function NeedsDashboardPanel() {
   const [needs, setNeeds] = useState<MyNeed[]>([]);
@@ -2126,7 +2167,7 @@ function NeedsDashboardPanel() {
       .then((r) => r.json())
       .then((d) => {
         if (!active) return;
-        setNeeds(d.needs ?? []);
+        setNeeds((d.needs ?? []).map((n: MyNeed) => ({ ...n, cover: n.cover ?? "" })));
         setLoading(false);
       })
       .catch(() => active && setLoading(false));
@@ -2169,7 +2210,17 @@ function NeedsDashboardPanel() {
   return (
     <div className="dashboard-panel-enter space-y-5">
       {selectedNeed ? (
-        <NeedManageDetail item={selectedNeed} onBack={() => setSelectedNeed(null)} onEdit={() => setEditing(selectedNeed)} onDelete={() => setConfirmDel(selectedNeed)} />
+        <NeedManageDetail
+          item={selectedNeed}
+          onBack={() => setSelectedNeed(null)}
+          onEdit={() => setEditing(selectedNeed)}
+          onDelete={() => setConfirmDel(selectedNeed)}
+          onCoverSaved={(cover) => {
+            const slug = selectedNeed.slug;
+            setNeeds((ns) => ns.map((n) => (n.slug === slug ? { ...n, cover } : n)));
+            setSelectedNeed((n) => (n ? { ...n, cover } : n));
+          }}
+        />
       ) : (
         <>
       <TabPageHeader
@@ -2363,9 +2414,52 @@ function EntityDiscussionManager({ basePath, entityLabel }: { basePath: string; 
 }
 
 // صفحهٔ مدیریتِ یک نیاز در داشبورد: آمار + اطلاعات + گفت‌وگوها + ویرایش/حذف.
-function NeedManageDetail({ item, onBack, onEdit, onDelete }: { item: MyNeed; onBack: () => void; onEdit: () => void; onDelete: () => void }) {
+function NeedManageDetail({ item, onBack, onEdit, onDelete, onCoverSaved }: { item: MyNeed; onBack: () => void; onEdit: () => void; onDelete: () => void; onCoverSaved?: (cover: string) => void }) {
   const isLive = item.status === "published" || item.status === "approved";
   const createdFa = item.createdAt ? new Date(item.createdAt).toLocaleDateString("fa-IR", { year: "numeric", month: "long", day: "numeric" }) : "—";
+  const [cover, setCover] = useState(item.cover ?? "");
+  const [savingCover, setSavingCover] = useState(false);
+  const [coverError, setCoverError] = useState("");
+
+  async function saveCoverUrl(nextCover: string) {
+    setSavingCover(true);
+    setCoverError("");
+    try {
+      const res = await fetch(`/api/needs/${encodeURIComponent(item.slug)}`, {
+        method: "PATCH",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ coverUrl: nextCover }),
+      });
+      if (!res.ok) { setCoverError("ذخیره تصویر نیاز ناموفق بود."); return; }
+      setCover(nextCover);
+      onCoverSaved?.(nextCover);
+    } catch {
+      setCoverError("خطا در ارتباط با سرور.");
+    } finally {
+      setSavingCover(false);
+    }
+  }
+
+  async function uploadCover(file?: File | null) {
+    if (!file) return;
+    setSavingCover(true);
+    setCoverError("");
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      fd.append("kind", "image");
+      const up = await fetch("/api/upload", { method: "POST", body: fd, credentials: "include" });
+      const data = await up.json();
+      if (!up.ok) { setCoverError(data.message ?? "آپلود تصویر ناموفق بود."); return; }
+      await saveCoverUrl(data.url ?? "");
+    } catch {
+      setCoverError("آپلود تصویر ناموفق بود.");
+    } finally {
+      setSavingCover(false);
+    }
+  }
+
   return (
     <div className="dashboard-panel-enter space-y-5">
       <section className="dashboard-card p-4 sm:p-5 lg:p-6">
@@ -2381,6 +2475,27 @@ function NeedManageDetail({ item, onBack, onEdit, onDelete }: { item: MyNeed; on
           <span className="shrink-0 rounded-full bg-sky-50 px-2.5 py-1 text-[10px] font-black text-sky-600">{reviewStatusFa(item.status)}</span>
         </div>
         <p className="mt-3 whitespace-pre-wrap text-[13px] font-semibold leading-7 text-slate-600">{item.description || item.subtitle}</p>
+        <div className="mt-4 rounded-2xl border border-slate-100 bg-slate-50 p-3">
+          <p className="mb-2 text-[12px] font-black text-slate-700">تصویر نیاز</p>
+          {cover ? (
+            <img src={cover} alt={item.title} className="mb-3 h-40 w-full rounded-xl object-cover" />
+          ) : (
+            <div className="mb-3 grid h-32 w-full place-items-center rounded-xl border border-dashed border-slate-200 bg-white text-xs font-black text-slate-300">بدون تصویر</div>
+          )}
+          <div className="flex flex-wrap gap-2">
+            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-violet-700 px-3 py-2 text-[11px] font-black text-white transition hover:bg-violet-800">
+              <Upload className={cn("h-3.5 w-3.5", savingCover && "animate-pulse")} />
+              {cover ? "تغییر تصویر" : "بارگذاری تصویر"}
+              <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" disabled={savingCover} onChange={(e) => { void uploadCover(e.target.files?.[0]); e.currentTarget.value = ""; }} />
+            </label>
+            {cover ? (
+              <button type="button" disabled={savingCover} onClick={() => { void saveCoverUrl(""); }} className="inline-flex items-center gap-1.5 rounded-xl border border-rose-100 bg-white px-3 py-2 text-[11px] font-black text-rose-600 transition hover:bg-rose-50 disabled:opacity-60">
+                <Trash2 className="h-3.5 w-3.5" /> حذف/خالی
+              </button>
+            ) : null}
+          </div>
+          {coverError ? <p className="mt-2 text-xs font-black text-rose-500">{coverError}</p> : null}
+        </div>
         <div className="mt-4 grid grid-cols-2 gap-2">
           <ManageStat icon={Heart} label="حمایت کاربران" value={toFa(item.wants)} tone="rose" />
           <ManageStat icon={CheckCircle2} label="حاضر به تست" value={toFa(item.testers)} tone="emerald" />

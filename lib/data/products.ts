@@ -35,18 +35,19 @@ const BASE_REACTIONS = [
   { key: "more", label: "اطلاعات بیشتری می‌خوام", count: "0", icon: "ℹ️" },
 ];
 
-type PublicProductMetadata = Partial<ProductDetail> & {
+export type PublicProductMetadata = Partial<ProductDetail> & {
   coverImage?: unknown;
   cover?: unknown;
   image?: unknown;
   gallery?: unknown;
+  videoUrl?: unknown;
 };
 
-function textValue(value: unknown): string {
+export function textValue(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
 }
 
-function firstGalleryImage(value: unknown): string {
+export function firstGalleryImage(value: unknown): string {
   if (!Array.isArray(value)) return "";
   for (const item of value) {
     if (!item || typeof item !== "object") continue;
@@ -57,7 +58,7 @@ function firstGalleryImage(value: unknown): string {
   return "";
 }
 
-function resolveProductCover(coverImage: unknown, gallery: unknown, meta: PublicProductMetadata): string {
+export function resolveProductCover(coverImage: unknown, gallery: unknown, meta: PublicProductMetadata): string {
   return (
     textValue(coverImage) ||
     textValue(meta.coverImage) ||
@@ -66,6 +67,39 @@ function resolveProductCover(coverImage: unknown, gallery: unknown, meta: Public
     firstGalleryImage(gallery) ||
     firstGalleryImage(meta.gallery)
   );
+}
+
+function normalizeGallery(value: unknown): Record<string, unknown>[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === "object" && !Array.isArray(item))
+    .map((item) => ({ ...item }))
+    .filter((item) => textValue(item.src) || textValue(item.url));
+}
+
+function mergeGallerySources(dbGallery: unknown, metaGallery: unknown, coverImage: unknown, title: string): Record<string, unknown>[] {
+  const seen = new Set<string>();
+  const next: Record<string, unknown>[] = [];
+
+  const push = (item: Record<string, unknown>) => {
+    const src = textValue(item.src) || textValue(item.url);
+    if (!src || seen.has(src)) return;
+    seen.add(src);
+    next.push({ ...item, src, alt: textValue(item.alt) || title, title: textValue(item.title) || title, type: textValue(item.type) || "image" });
+  };
+
+  const cover = textValue(coverImage);
+  if (cover) push({ src: cover, alt: title, title: "کاور", type: "image" });
+  for (const item of normalizeGallery(dbGallery)) push(item);
+  for (const item of normalizeGallery(metaGallery)) push(item);
+  return next;
+}
+
+function clearCoverFromGallery(gallery: unknown, oldCover: string): Record<string, unknown>[] {
+  return normalizeGallery(gallery).filter((item) => {
+    const src = textValue(item.src) || textValue(item.url);
+    return src && (!oldCover || src !== oldCover);
+  });
 }
 
 type ProductRow = NonNullable<Awaited<ReturnType<typeof prisma.product.findUnique>>>;
@@ -123,7 +157,10 @@ export async function dbGetProductBySlug(rawSlug: string, userId?: string): Prom
   });
   if (!p) return undefined;
 
-  const meta = (p.metadata ?? {}) as ProductDetail;
+  const rawMeta = (p.metadata ?? {}) as Record<string, unknown>;
+  const meta = rawMeta as ProductDetail;
+  const detailGallery = mergeGallerySources(p.gallery, rawMeta.gallery, p.coverImage, p.title);
+  const detailVideoUrl = p.videoUrl ?? textValue(rawMeta.videoUrl);
 
   const [discussions, reactionCounts, rankInfo] = await Promise.all([
     prisma.discussion.findMany({
@@ -185,7 +222,6 @@ export async function dbGetProductBySlug(rawSlug: string, userId?: string): Prom
 
   // محصولِ ساخته‌شدهٔ کاربر: «اطلاعات محصول» و تاریخ‌ها را زنده از ردیفِ دیتابیس می‌سازیم
   // (وضعیت/معرفی/آخرین آپدیت خودکار، فیلدهای ورودی از metadata) — نه از مقدارِ منجمدِ زمانِ ثبت.
-  const rawMeta = (p.metadata ?? {}) as Record<string, unknown>;
   const isUserCreated = rawMeta._userCreated === true || meta.lastUpdate === "همین حالا";
   const liveInfo = isUserCreated
     ? {
@@ -210,6 +246,15 @@ export async function dbGetProductBySlug(rawSlug: string, userId?: string): Prom
     ...meta,
     name: meta.name ?? p.title,
     slug: p.slug,
+    tagline: p.tagline ?? meta.tagline ?? "",
+    description: p.description ?? meta.description ?? "",
+    category: p.category ?? meta.category ?? "",
+    kind: (p.kind ?? meta.kind ?? "website") as ProductKind,
+    status: (p.stage ?? meta.status ?? "active") as ProductDetail["status"],
+    officialUrl: p.website ?? meta.officialUrl ?? "",
+    demoUrl: p.demoUrl ?? meta.demoUrl ?? "",
+    gallery: detailGallery as ProductDetail["gallery"],
+    videoUrl: detailVideoUrl,
     creator,
     discussions: [...liveDiscussions, ...seededWithLikes],
     reactions,
@@ -419,15 +464,15 @@ export async function dbUpdateProduct(
   userId: string,
   fields: { name?: string; tagline?: string; description?: string; category?: string; coverUrl?: string; videoUrl?: string; website?: string; platform?: string; language?: string; accessModel?: string; launchAt?: string },
 ) {
-  const p = await prisma.product.findUnique({ where: { slug }, select: { creatorId: true, metadata: true } });
+  const p = await prisma.product.findUnique({ where: { slug }, select: { creatorId: true, metadata: true, coverImage: true, gallery: true, title: true } });
   if (!p) return { ok: false as const, status: 404, error: "Product not found" };
   if (p.creatorId !== userId) return { ok: false as const, status: 403, error: "Not your product" };
 
   const meta = (p.metadata ?? {}) as Record<string, unknown>;
-  const data: { title?: string; tagline?: string; description?: string; category?: string | null; coverImage?: string; videoUrl?: string | null; gallery?: object; website?: string | null } = {};
+  const data: { title?: string; tagline?: string | null; description?: string | null; category?: string | null; coverImage?: string | null; videoUrl?: string | null; gallery?: object; website?: string | null } = {};
   if (typeof fields.name === "string" && fields.name.trim()) { data.title = fields.name.trim(); meta.name = data.title; }
-  if (typeof fields.tagline === "string") { data.tagline = fields.tagline.trim(); meta.tagline = data.tagline; }
-  if (typeof fields.description === "string" && fields.description.trim()) { data.description = fields.description.trim(); meta.description = data.description; }
+  if (typeof fields.tagline === "string") { data.tagline = fields.tagline.trim() || null; meta.tagline = data.tagline || ""; }
+  if (typeof fields.description === "string") { data.description = fields.description.trim() || null; meta.description = data.description || ""; }
   if (typeof fields.category === "string") { const c = fields.category.trim(); data.category = c || null; meta.category = c; }
   // اطلاعاتِ محصول (قابلِ ویرایش): لینک رسمی + پلتفرم + زبان + مدلِ دسترسی → در metadata.
   if (typeof fields.website === "string") { const w = fields.website.trim(); data.website = w || null; meta.officialUrl = w; }
@@ -435,19 +480,34 @@ export async function dbUpdateProduct(
   if (typeof fields.language === "string") meta.language = fields.language.trim();
   if (typeof fields.accessModel === "string") meta.accessModel = fields.accessModel.trim();
   if (typeof fields.launchAt === "string") meta.launchAt = fields.launchAt.trim();
-  // مدیریتِ مدیا: تصویرِ اصلی → coverImage + اولین آیتمِ gallery؛ ویدیو → videoUrl.
-  if (typeof fields.coverUrl === "string" && fields.coverUrl) {
-    data.coverImage = fields.coverUrl;
-    const gallery = Array.isArray(meta.gallery) ? [...(meta.gallery as Record<string, unknown>[])] : [];
-    const title = (data.title as string) ?? (meta.name as string) ?? "";
-    if (gallery.length > 0) gallery[0] = { ...gallery[0], src: fields.coverUrl };
-    else gallery.push({ src: fields.coverUrl, alt: title, title });
-    meta.gallery = gallery;
-    data.gallery = gallery as object;
+  // مدیریتِ مدیا: تصویرِ اصلی → coverImage + gallery؛ ارسال رشتهٔ خالی یعنی حذف/خالی کردن.
+  if (typeof fields.coverUrl === "string") {
+    const coverUrl = fields.coverUrl.trim();
+    const title = (data.title as string) || textValue(meta.name) || p.title || "محصول";
+
+    if (coverUrl) {
+      data.coverImage = coverUrl;
+      meta.coverImage = coverUrl;
+      meta.cover = coverUrl;
+      meta.image = coverUrl;
+      const gallery = mergeGallerySources(p.gallery, meta.gallery, coverUrl, title);
+      meta.gallery = gallery;
+      data.gallery = gallery as object;
+    } else {
+      const oldCover = resolveProductCover(p.coverImage, p.gallery, meta as PublicProductMetadata);
+      data.coverImage = null;
+      delete meta.coverImage;
+      delete meta.cover;
+      delete meta.image;
+      const gallery = mergeGallerySources(p.gallery, meta.gallery, "", title).filter((item) => (textValue(item.src) || textValue(item.url)) !== oldCover);
+      meta.gallery = gallery;
+      data.gallery = gallery as object;
+    }
   }
   if (typeof fields.videoUrl === "string") {
-    data.videoUrl = fields.videoUrl || null;
-    meta.videoUrl = fields.videoUrl || "";
+    const videoUrl = fields.videoUrl.trim();
+    data.videoUrl = videoUrl || null;
+    meta.videoUrl = videoUrl;
   }
 
   await prisma.product.update({ where: { slug }, data: { ...data, metadata: meta as object } });

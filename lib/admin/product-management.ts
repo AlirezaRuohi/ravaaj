@@ -195,6 +195,7 @@ function publicStatusFromReview(status: string): "active" | "building" | "stoppe
 }
 
 function buildGallery(payload: ProductSavePayload, existingMeta: JsonRecord, title: string) {
+  const hasPayloadGallery = Array.isArray(payload.gallery);
   const fromPayload = objectArray(payload.gallery)
     .map((item, index) => ({
       src: str(item.src ?? item.url),
@@ -204,7 +205,6 @@ function buildGallery(payload: ProductSavePayload, existingMeta: JsonRecord, tit
     }))
     .filter((x) => x.src);
 
-  if (fromPayload.length) return fromPayload;
   const existing = objectArray(existingMeta.gallery)
     .map((item, index) => ({
       src: str(item.src ?? item.url),
@@ -213,9 +213,12 @@ function buildGallery(payload: ProductSavePayload, existingMeta: JsonRecord, tit
       type: str(item.type) || "image",
     }))
     .filter((x) => x.src);
-  const cover = str(payload.coverImage);
-  if (cover && !existing.some((x) => x.src === cover)) existing.unshift({ src: cover, alt: title, title: "کاور", type: "image" });
-  return existing;
+
+  const gallery = hasPayloadGallery ? [...fromPayload] : [...existing];
+  const hasExplicitCover = Object.prototype.hasOwnProperty.call(payload, "coverImage");
+  const cover = hasExplicitCover ? str(payload.coverImage) : str(existingMeta.coverImage ?? existingMeta.cover ?? existingMeta.image);
+  if (cover && !gallery.some((x) => x.src === cover)) gallery.unshift({ src: cover, alt: title, title: "کاور", type: "image" });
+  return gallery;
 }
 
 function buildContact(payload: ProductSavePayload, current?: unknown) {
@@ -560,7 +563,9 @@ export async function updateAdminProduct(idOrSlug: string, payload: ProductSaveP
   const kind = str(payload.kind) || current.kind || "website";
   const stage = str(payload.stage) || current.stage || "";
   const contact = buildContact(payload, current.contact);
-  const coverImage = str(payload.coverImage) || current.coverImage || "";
+  const coverImage = Object.prototype.hasOwnProperty.call(payload, "coverImage")
+    ? str(payload.coverImage)
+    : current.coverImage || str(currentMeta.coverImage ?? currentMeta.cover ?? currentMeta.image);
   const gallery = buildGallery({ ...payload, coverImage }, currentMeta, title);
   const meta = buildMetadata({ payload, existingMeta: current.metadata, title, slug, status, category, kind, stage, creatorName, contact, coverImage, gallery });
   const publishAt = dateOrNull(payload.publishedAt) ?? (["approved", "published"].includes(status) ? current.publishedAt ?? new Date() : current.publishedAt);

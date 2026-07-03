@@ -230,7 +230,7 @@ function ProductIcon({
 
 
 
-function ProductVisual({ type, imageSrc, imageAlt, title }: { type: Product["visual"]; imageSrc?: string; imageAlt?: string; title: string }) {
+function ProductVisual({ imageSrc, imageAlt, title }: { type: Product["visual"]; imageSrc?: string; imageAlt?: string; title: string }) {
   if (imageSrc) {
     return (
       <div className="relative h-full overflow-hidden rounded-[24px] bg-slate-100">
@@ -246,117 +246,12 @@ function ProductVisual({ type, imageSrc, imageAlt, title }: { type: Product["vis
     );
   }
 
-  if (type === "taskino") {
-    return (
-      <div className="relative h-full overflow-hidden rounded-[28px] bg-[radial-gradient(circle_at_88%_68%,#fb8c39_0_7%,transparent_8%),linear-gradient(135deg,#9151ff_0%,#6f36de_48%,#4c2ca7_100%)]">
-        <div className="absolute -left-8 -top-8 h-28 w-28 rounded-full bg-white/15 blur-2xl" />
-        <div className="absolute right-6 top-5 flex h-14 w-14 items-center justify-center rounded-3xl bg-white/10 shadow-lg backdrop-blur-md">
-          <CheckCircle2 className="h-7 w-7 text-white" />
-        </div>
-        <div className="absolute bottom-7 left-8 right-24 rounded-[24px] border border-white/10 bg-white/10 p-4 shadow-2xl shadow-purple-950/20 backdrop-blur-md">
-          <div className="mb-4 h-3 w-32 rounded-full bg-white/35" />
-          {[1, 2, 3].map((row) => (
-            <div key={row} className="mb-3 flex items-center gap-3">
-              <span className="h-4 w-4 rounded-full border border-amber-300 bg-violet-400" />
-              <span className="h-3 flex-1 rounded-full bg-white/25" />
-              <span className="h-5 w-14 rounded-full bg-white/12" />
-            </div>
-          ))}
-        </div>
-        <div className="absolute bottom-10 right-6 grid h-16 w-16 grid-cols-2 gap-2 rounded-2xl bg-orange-400 p-3">
-          <span className="rounded-full bg-fuchsia-500" />
-          <span className="rounded-full bg-cyan-400" />
-          <span className="rounded-full bg-violet-600" />
-          <span className="rounded-full bg-rose-400" />
-        </div>
-      </div>
-    );
-  }
-
-  if (type === "lesson") {
-    return (
-      <div className="relative h-full overflow-hidden rounded-[24px] bg-gradient-to-br from-violet-500 via-violet-600 to-indigo-700">
-        <div className="absolute -right-8 top-8 h-24 w-36 -rotate-6 rounded-2xl bg-indigo-950/25" />
-        <div className="absolute right-10 top-7 h-24 w-36 -rotate-6 rounded-2xl bg-indigo-800/60 p-5 shadow-xl">
-          {[0, 1, 2].map((i) => (
-            <div key={i} className="mb-4 flex items-center gap-3">
-              <span className="h-3.5 w-3.5 rounded-md bg-yellow-400" />
-              <span className="h-2.5 w-20 rounded-full bg-white/35" />
-            </div>
-          ))}
-        </div>
-        <div className="absolute bottom-7 right-7 flex h-14 w-14 items-center justify-center rounded-2xl bg-white/10 text-sm font-black text-amber-300 backdrop-blur">
-          85
-        </div>
-      </div>
-    );
-  }
-
-  if (type === "fitness") {
-    return (
-      <div className="relative h-full overflow-hidden rounded-[24px] bg-[radial-gradient(circle_at_50%_30%,#effffa_0,#c7f2df_48%,#9edbc2_100%)]">
-        <div className="absolute right-6 top-7 h-24 w-20 rounded-3xl bg-white/80 shadow-lg" />
-        <div className="absolute bottom-7 right-12 h-8 w-32 rounded-2xl bg-white/80 shadow-lg" />
-        <div className="absolute bottom-8 left-6 w-20 rounded-2xl bg-white/80 p-3 text-center shadow-xl">
-          <Heart className="mx-auto h-8 w-8 rounded-full bg-emerald-100 p-2 text-emerald-500" />
-          <div className="mx-auto mt-3 h-2 w-9 rounded-full bg-slate-200" />
-        </div>
-      </div>
-    );
-  }
-
-  if (type === "invoice") {
-    return (
-      <div className="relative h-full overflow-hidden rounded-[24px] bg-gradient-to-br from-cyan-500 to-teal-900">
-        <FileText className="absolute right-8 top-9 h-12 w-12 text-white" />
-        <div className="absolute bottom-8 left-8 right-16 rounded-xl bg-slate-800/55 p-4 shadow-xl">
-          {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="mb-3 flex items-center gap-3">
-              <span className="h-2.5 w-8 rounded-full bg-white/80" />
-              <span className="h-2.5 flex-1 rounded-full bg-white/35" />
-            </div>
-          ))}
-        </div>
-      </div>
-    );
-  }
-
-  if (type === "landing") {
-    return (
-      <div className="relative h-full overflow-hidden rounded-[24px] bg-gradient-to-br from-indigo-500 to-violet-800">
-        <Rocket className="absolute right-8 top-12 h-14 w-14 -rotate-45 text-white" />
-        <div className="absolute bottom-8 left-8 h-24 w-40 rounded-3xl bg-white/18 shadow-xl backdrop-blur">
-          <div className="mr-8 mt-6 h-3 w-24 rounded-full bg-white/45" />
-          <div className="mr-8 mt-5 h-10 w-28 rounded-xl bg-white/15" />
-        </div>
-      </div>
-    );
-  }
-
-  if (type === "box") {
-    return (
-      <div className="relative h-full overflow-hidden rounded-[24px] bg-gradient-to-br from-amber-300 via-orange-400 to-orange-700">
-        <div className="absolute left-10 top-8 h-24 w-24 rounded-3xl bg-white/18" />
-        <div className="absolute right-9 top-12 h-24 w-24 -rotate-6 rounded-3xl bg-white/85 p-5 shadow-xl">
-          <div className="h-8 rounded-lg bg-orange-100" />
-          <div className="mt-4 h-3 w-16 rounded-full bg-slate-200" />
-        </div>
-        <Package className="absolute left-16 top-[72px] h-9 w-9 text-white" />
-      </div>
-    );
-  }
-
   return (
-    <div className="relative h-full overflow-hidden rounded-[24px] bg-gradient-to-br from-blue-950 via-blue-900 to-indigo-950">
-      <div className="absolute bottom-8 left-8 right-12 rounded-xl bg-slate-950/55 p-4 shadow-xl">
-        {["bg-emerald-400", "bg-yellow-300", "bg-sky-300", "bg-emerald-400", "bg-yellow-300"].map((color, i) => (
-          <div key={i} className="mb-2.5 flex items-center gap-3 last:mb-0">
-            <span className="h-2.5 w-10 rounded-full bg-slate-500" />
-            <span className={cn("h-2.5 w-9 rounded-full", color)} />
-            <span className="h-2.5 flex-1 rounded-full bg-sky-300" />
-          </div>
-        ))}
-      </div>
+    <div className="relative flex h-full flex-col items-center justify-center gap-2 overflow-hidden rounded-[24px] bg-gradient-to-br from-violet-100 via-white to-slate-100 px-5 text-center text-violet-700">
+      <span className="grid h-16 w-16 place-items-center rounded-3xl bg-white/85 shadow-sm ring-1 ring-violet-100">
+        <Package className="h-8 w-8" />
+      </span>
+      <span className="text-xs font-black text-slate-500">بدون تصویر واقعی محصول</span>
     </div>
   );
 }
@@ -745,7 +640,7 @@ function mergeRealProduct(slot: Product, real: ApiProduct, index: number): Produ
     ...slot,
     slug: real.slug,
     title: real.name,
-    subtitle: real.tagline || real.description || slot.subtitle,
+    subtitle: real.tagline || real.description || "بدون توضیح",
     category: real.category || tab,
     categoryIcon: Icon,
     icon: Icon,
@@ -757,8 +652,8 @@ function mergeRealProduct(slot: Product, real: ApiProduct, index: number): Produ
     votes: compactCount(supportCount),
     comments: Number.isFinite(discussionCount) ? discussionCount : 0,
     growth,
-    badge: index === 0 ? "تازه" : slot.badge,
-    badgeTone: index === 0 ? "green" : slot.badgeTone,
+    badge: index === 0 ? "تازه" : undefined,
+    badgeTone: index === 0 ? "green" : undefined,
     visual: VISUAL_ORDER[index % VISUAL_ORDER.length],
   };
 }

@@ -2173,8 +2173,15 @@ function Editor({
     if (!draft.coverImage) return;
     const ok = window.confirm("کاور حذف شود؟ اگر این فایل در Blob پروژه ذخیره شده باشد، از Blob هم حذف می‌شود.");
     if (!ok) return;
-    const deleted = await onDeleteMediaUrl(draft.coverImage, "کاور");
-    if (deleted) set("coverImage", "");
+    const cover = draft.coverImage;
+    const deleted = await onDeleteMediaUrl(cover, "کاور");
+    if (deleted) {
+      setDraft((prev) => ({
+        ...prev,
+        coverImage: "",
+        gallery: prev.gallery.filter((item) => item.src !== cover),
+      }));
+    }
   }
 
   async function removeGallery(src: string) {

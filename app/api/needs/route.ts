@@ -9,16 +9,28 @@ export async function GET() {
   const rows = await dbListNeeds();
   const needs = rows.map((n) => {
     const meta = (n.metadata ?? {}) as Record<string, unknown>;
+    const relatedProducts = Array.isArray(meta.relatedProducts) ? meta.relatedProducts : [];
+    const hasRelatedProduct =
+      (typeof meta.relatedProductSlug === "string" && meta.relatedProductSlug.trim().length > 0) ||
+      relatedProducts.some((item) => Boolean(item));
+    const rawSolutionStatus = typeof meta.solutionStatus === "string" ? meta.solutionStatus.trim() : "";
+    const hasWorkInProgress = Boolean(n.currentSolution || n.solution || n.demoUrl || (n.stage && n.stage !== "idea"));
+    const solutionStatus = rawSolutionStatus === "محصول مرتبط دارد" && !hasRelatedProduct
+      ? hasWorkInProgress ? "در حال ساخت" : "بدون راه‌حل"
+      : rawSolutionStatus || (hasWorkInProgress ? "در حال ساخت" : "بدون راه‌حل");
+
     return {
       slug: n.slug,
       title: n.title,
       description: n.description,
       category: n.category ?? null,
-      cover: (meta.cover as string) || (meta.image as string) || null,
+      cover: (typeof meta.coverImage === "string" && meta.coverImage) || (typeof meta.cover === "string" && meta.cover) || (typeof meta.image === "string" && meta.image) || null,
       supportCount: n.wantsCount,
       readyCount: n.testersCount,
       collectedAmount: n.collectedAmount,
-      hasSolution: Boolean(n.solution || n.stage),
+      hasSolution: hasWorkInProgress,
+      hasRelatedProduct,
+      solutionStatus,
       createdAt: n.createdAt.toISOString(),
     };
   });
