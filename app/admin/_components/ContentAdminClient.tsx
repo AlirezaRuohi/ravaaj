@@ -56,6 +56,34 @@ type GalleryItem = { src: string; alt?: string; title?: string; type?: string };
 type UploadKind = "image" | "video" | "document";
 type UploadSlot = "cover" | "gallery" | "video" | "document";
 type UploadUsage = "cover" | "gallery" | "video" | "document";
+
+function parseMediaUrls(input: string) {
+  return input
+    .split(/[\n,]+/)
+    .map((item) => item.trim().replace(/^['"]|['"]$/g, ""))
+    .filter(Boolean);
+}
+
+function appendGalleryUrls(current: GalleryItem[], urls: string[], fallbackTitle: string) {
+  const seen = new Set<string>();
+  const next: GalleryItem[] = [];
+
+  for (const item of current) {
+    const src = item.src.trim();
+    if (!src || seen.has(src)) continue;
+    seen.add(src);
+    next.push({ ...item, src });
+  }
+
+  for (const src of urls) {
+    if (seen.has(src)) continue;
+    seen.add(src);
+    next.push({ src, title: fallbackTitle, alt: fallbackTitle, type: "image" });
+  }
+
+  return next;
+}
+
 type Owner = {
   id: string;
   label: string;
@@ -1147,20 +1175,6 @@ export function ContentAdminClient({
     if (data) set("videoUrl", data.url);
   }
 
-  function addGalleryUrl() {
-    const url = window.prompt("آدرس مستقیم تصویر را وارد کن:");
-    const cleanUrl = url?.trim();
-    if (!cleanUrl) return;
-    set("gallery", [
-      ...draft.gallery.filter((item) => item.src !== cleanUrl),
-      {
-        src: cleanUrl,
-        title: draft.title || "تصویر گالری",
-        alt: draft.title || "تصویر گالری",
-        type: "image",
-      },
-    ]);
-  }
 
   async function deleteMediaByUrl(url: string, label = "رسانه") {
     const cleanUrl = url.trim();
@@ -1387,7 +1401,6 @@ export function ContentAdminClient({
         onUploadCover={uploadCover}
         onUploadGallery={uploadGallery}
         onUploadVideo={uploadVideo}
-        onAddGalleryUrl={addGalleryUrl}
         onDeleteMediaUrl={deleteMediaByUrl}
         showCreateAction={false}
         showComments={false}
@@ -2114,7 +2127,6 @@ function Editor({
   onUploadCover,
   onUploadGallery,
   onUploadVideo,
-  onAddGalleryUrl,
   onDeleteMediaUrl,
   showCreateAction = true,
   showComments = true,
@@ -2132,7 +2144,6 @@ function Editor({
   onUploadCover: (file?: File) => void;
   onUploadGallery: (files?: FileList | null) => void;
   onUploadVideo: (file?: File) => void;
-  onAddGalleryUrl: () => void;
   onDeleteMediaUrl: (url: string, label?: string) => Promise<boolean>;
   showCreateAction?: boolean;
   showComments?: boolean;
@@ -2146,7 +2157,17 @@ function Editor({
         : NEED_CATEGORIES;
 
   const [manualCoverOpen, setManualCoverOpen] = useState(false);
+  const [manualGalleryOpen, setManualGalleryOpen] = useState(false);
+  const [manualGalleryUrls, setManualGalleryUrls] = useState("");
   const [manualVideoOpen, setManualVideoOpen] = useState(false);
+
+  function addManualGalleryUrls() {
+    const urls = parseMediaUrls(manualGalleryUrls);
+    if (!urls.length) return;
+    set("gallery", appendGalleryUrls(draft.gallery, urls, draft.title || "تصویر گالری"));
+    setManualGalleryUrls("");
+    setManualGalleryOpen(false);
+  }
 
   async function removeCover() {
     if (!draft.coverImage) return;
@@ -2157,13 +2178,18 @@ function Editor({
   }
 
   async function removeGallery(src: string) {
+    if (draft.coverImage === src) {
+      const ok = window.confirm("این URL هم‌اکنون به‌عنوان کاور هم ثبت شده است. برای خراب نشدن کاور، فقط از گالری حذف می‌شود و فایل از Blob پاک نمی‌شود. ادامه می‌دهی؟");
+      if (!ok) return;
+      set("gallery", draft.gallery.filter((item) => item.src !== src));
+      return;
+    }
+
     const ok = window.confirm("این تصویر از گالری حذف شود؟ اگر این فایل در Blob پروژه ذخیره شده باشد، از Blob هم حذف می‌شود.");
     if (!ok) return;
     const deleted = await onDeleteMediaUrl(src, "تصویر گالری");
     if (!deleted) return;
-    const next = draft.gallery.filter((item) => item.src !== src);
-    set("gallery", next);
-    if (draft.coverImage === src) set("coverImage", next[0]?.src ?? "");
+    set("gallery", draft.gallery.filter((item) => item.src !== src));
   }
 
   async function removeVideo() {
@@ -2406,10 +2432,10 @@ function Editor({
               <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
-                  onClick={onAddGalleryUrl}
+                  onClick={() => setManualGalleryOpen((prev) => !prev)}
                   className="inline-flex h-8 items-center gap-1 rounded-xl bg-white px-3 text-xs font-black text-slate-700 ring-1 ring-slate-100 hover:bg-slate-100"
                 >
-                  <ImagePlus className="h-3.5 w-3.5" /> افزودن URL تصویر
+                  <ImagePlus className="h-3.5 w-3.5" /> {manualGalleryOpen ? "بستن URL گالری" : "افزودن URL تصاویر"}
                 </button>
                 <label className={cn("inline-flex h-8 cursor-pointer items-center gap-1 rounded-xl bg-white px-3 text-xs font-black text-slate-700 ring-1 ring-slate-100 hover:bg-slate-100", uploading === "gallery" && "pointer-events-none opacity-75")}>
                   {uploading === "gallery" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />} آپلود چند تصویر
@@ -2424,41 +2450,47 @@ function Editor({
                 </label>
               </div>
             </div>
+            {manualGalleryOpen ? (
+              <div className="rounded-3xl bg-white p-3 ring-1 ring-slate-100">
+                <Field label="URL تصاویر گالری" hint="برای چند تصویر، URLها را با کاما یا خط جدید جدا کن. لینک خارجی، CDN یا Blob قابل قبول است.">
+                  <TextArea
+                    value={manualGalleryUrls}
+                    onChange={setManualGalleryUrls}
+                    rows={3}
+                    placeholder={"https://example.com/one.webp, https://example.com/two.jpg"}
+                  />
+                </Field>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <button type="button" onClick={addManualGalleryUrls} className="inline-flex h-8 items-center gap-1 rounded-xl bg-violet-700 px-3 text-xs font-black text-white ring-1 ring-violet-100 hover:bg-violet-800">
+                    <ImagePlus className="h-3.5 w-3.5" /> افزودن به گالری
+                  </button>
+                  <button type="button" onClick={() => { setManualGalleryUrls(""); setManualGalleryOpen(false); }} className="inline-flex h-8 items-center gap-1 rounded-xl bg-slate-100 px-3 text-xs font-black text-slate-700 ring-1 ring-slate-100 hover:bg-slate-200">
+                    انصراف
+                  </button>
+                </div>
+              </div>
+            ) : null}
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-              {draft.gallery.map((item) => {
-                const isCover = item.src === draft.coverImage;
-                return (
-                  <div
-                    key={item.src}
-                    className="group relative overflow-hidden rounded-2xl bg-white ring-1 ring-slate-100"
+              {draft.gallery.map((item) => (
+                <div
+                  key={item.src}
+                  className="group relative overflow-hidden rounded-2xl bg-white ring-1 ring-slate-100"
+                >
+                  <img
+                    src={item.src}
+                    alt={item.alt || "gallery"}
+                    className="h-24 w-full object-cover"
+                  />
+                  <span className="absolute bottom-2 left-2 rounded-full bg-white/90 px-2 py-1 text-[10px] font-black text-slate-700 shadow">گالری</span>
+                  <button
+                    type="button"
+                    onClick={() => { void removeGallery(item.src); }}
+                    className="absolute left-2 top-2 grid h-7 w-7 place-items-center rounded-full bg-white/90 text-rose-600 opacity-0 shadow group-hover:opacity-100"
                   >
-                    <img
-                      src={item.src}
-                      alt={item.alt || "gallery"}
-                      className="h-24 w-full object-cover"
-                    />
-                    <span className="absolute bottom-2 left-2 rounded-full bg-white/90 px-2 py-1 text-[10px] font-black text-slate-700 shadow">گالری</span>
-                    <button
-                      type="button"
-                      onClick={() => { void removeGallery(item.src); }}
-                      className="absolute left-2 top-2 grid h-7 w-7 place-items-center rounded-full bg-white/90 text-rose-600 opacity-0 shadow group-hover:opacity-100"
-                    >
-                      <X className="h-4 w-4" />
-                    </button>
-                    {isCover ? (
-                      <span className="absolute bottom-2 right-2 rounded-full bg-violet-700 px-2 py-1 text-[10px] font-black text-white shadow">کاور</span>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => set("coverImage", item.src)}
-                        className="absolute bottom-2 right-2 rounded-full bg-white/90 px-2 py-1 text-[10px] font-black text-slate-700 shadow"
-                      >
-                        انتخاب کاور
-                      </button>
-                    )}
-                  </div>
-                );
-              })}
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              ))}
             </div>
           </div>
 
