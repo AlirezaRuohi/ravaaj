@@ -38,7 +38,8 @@ export async function GET() {
   return NextResponse.json({
     loggedIn: true,
     products: rows.map((p) => {
-      const meta = (p.metadata ?? {}) as PublicProductMetadata & { platform?: string; language?: string; accessModel?: string; videoUrl?: string };
+      const meta = (p.metadata ?? {}) as PublicProductMetadata & { platform?: string; language?: string; accessModel?: string; videoUrl?: string; badges?: unknown; relatedProducts?: unknown };
+      const gallery = Array.isArray(p.gallery) ? p.gallery : Array.isArray(meta.gallery) ? meta.gallery : [];
       return {
         slug: p.slug,
         title: p.title,
@@ -59,6 +60,9 @@ export async function GET() {
         language: meta.language ?? "",
         accessModel: meta.accessModel ?? "",
         videoUrl: p.videoUrl ?? (typeof meta.videoUrl === "string" ? meta.videoUrl : ""),
+        gallery,
+        badges: Array.isArray(meta.badges) ? meta.badges.filter((x): x is string => typeof x === "string") : [],
+        relatedProducts: Array.isArray(meta.relatedProducts) ? meta.relatedProducts.filter((x): x is string => typeof x === "string") : [],
         createdAt: p.createdAt.toISOString(),
       };
     }),

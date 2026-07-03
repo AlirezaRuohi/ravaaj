@@ -38,6 +38,8 @@ import {
   Compass,
   Gauge,
   Rocket,
+  Play,
+  Pause,
   ThumbsUp,
   Upload,
   UserPlus,
@@ -54,6 +56,8 @@ import {
   Clock,
   Coins,
   Loader2,
+  Maximize2,
+  Minimize2,
   ReceiptText,
   Copy,
   CreditCard,
@@ -63,6 +67,7 @@ import {
   Home,
   Inbox,
   Image as ImageIcon,
+  ImagePlus,
   LayoutGrid,
   Lightbulb,
   LifeBuoy,
@@ -1385,6 +1390,9 @@ type ProductDashboardItem = WorkItem & {
   cover: string;
   iconImage: string;
   videoUrl: string;
+  gallery: ProductGalleryItem[];
+  badges: string[];
+  relatedProducts: string[];
   website: string;
   platform: string;
   language: string;
@@ -1402,6 +1410,159 @@ type ProductManageDiscussion = {
   replies: Array<{ user: string; role: string; text: string }>;
 };
 
+type ProductGalleryItem = { src: string; alt?: string; title?: string; type?: string };
+
+function productListFromText(value: string): string[] {
+  return value
+    .split(/[،,\n]/g)
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
+function productTextFromList(value?: string[]): string {
+  return (value ?? []).join("، ");
+}
+
+function normalizeProductGallery(value: unknown, fallbackTitle: string): ProductGalleryItem[] {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set<string>();
+  const next: ProductGalleryItem[] = [];
+  value.forEach((item, index) => {
+    if (!item || typeof item !== "object") return;
+    const record = item as { src?: unknown; url?: unknown; alt?: unknown; title?: unknown; type?: unknown };
+    const src = typeof record.src === "string" ? record.src.trim() : typeof record.url === "string" ? record.url.trim() : "";
+    if (!src || seen.has(src)) return;
+    seen.add(src);
+    next.push({
+      src,
+      alt: typeof record.alt === "string" && record.alt.trim() ? record.alt.trim() : fallbackTitle,
+      title: typeof record.title === "string" && record.title.trim() ? record.title.trim() : `تصویر ${index + 1}`,
+      type: typeof record.type === "string" && record.type.trim() ? record.type.trim() : "image",
+    });
+  });
+  return next;
+}
+
+function appendProductGallery(current: ProductGalleryItem[], incoming: ProductGalleryItem[]): ProductGalleryItem[] {
+  const seen = new Set<string>();
+  const next: ProductGalleryItem[] = [];
+  [...current, ...incoming].forEach((item) => {
+    const src = item.src.trim();
+    if (!src || seen.has(src)) return;
+    seen.add(src);
+    next.push({ ...item, src });
+  });
+  return next;
+}
+
+function formatDashboardVideoTime(seconds: number) {
+  if (!Number.isFinite(seconds) || seconds <= 0) return "۰:۰۰";
+  const total = Math.floor(seconds);
+  const minutes = Math.floor(total / 60);
+  const secs = total % 60;
+  return `${minutes.toLocaleString("fa-IR")}:${secs.toString().padStart(2, "0").replace(/\d/g, (d) => Number(d).toLocaleString("fa-IR"))}`;
+}
+
+function DashboardProductVideoPlayer({ src, title, compact = false }: { src?: string; title: string; compact?: boolean }) {
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const frameRef = useRef<HTMLDivElement | null>(null);
+  const [playing, setPlaying] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [duration, setDuration] = useState(0);
+  const [currentTime, setCurrentTime] = useState(0);
+  const [fullscreen, setFullscreen] = useState(false);
+
+  useEffect(() => {
+    function syncFullscreen() {
+      setFullscreen(document.fullscreenElement === frameRef.current);
+    }
+    document.addEventListener("fullscreenchange", syncFullscreen);
+    return () => document.removeEventListener("fullscreenchange", syncFullscreen);
+  }, []);
+
+  if (!src) {
+    return (
+      <div className="rounded-3xl border border-dashed border-white/10 bg-white/5 p-6 text-center text-sm font-black text-slate-400">
+        هنوز ویدیویی برای این محصول ثبت نشده است.
+      </div>
+    );
+  }
+
+  async function togglePlay() {
+    const video = videoRef.current;
+    if (!video) return;
+    if (video.paused) await video.play().catch(() => setFailed(true));
+    else video.pause();
+  }
+
+  async function toggleFullscreen() {
+    const target = frameRef.current;
+    if (!target) return;
+    if (document.fullscreenElement) await document.exitFullscreen().catch(() => undefined);
+    else if (target.requestFullscreen) await target.requestFullscreen().catch(() => undefined);
+  }
+
+  function seek(value: string) {
+    const video = videoRef.current;
+    const next = Number(value);
+    if (!video || !Number.isFinite(next)) return;
+    video.currentTime = next;
+    setCurrentTime(next);
+  }
+
+  return (
+    <div ref={frameRef} className="group overflow-hidden rounded-[1.4rem] bg-slate-950 ring-1 ring-slate-900/10 shadow-[0_18px_50px_rgba(15,23,42,0.18)]">
+      <div className={cn("relative bg-black", fullscreen ? "h-screen" : compact ? "h-52" : "h-72")}>
+        <video
+          ref={videoRef}
+          src={src}
+          className="h-full w-full object-contain"
+          playsInline
+          preload="metadata"
+          onLoadedMetadata={(e) => setDuration(e.currentTarget.duration || 0)}
+          onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime || 0)}
+          onPlay={() => setPlaying(true)}
+          onPause={() => setPlaying(false)}
+          onEnded={() => setPlaying(false)}
+          onError={() => setFailed(true)}
+        />
+        <button type="button" onClick={togglePlay} className="absolute inset-0 cursor-pointer" aria-label={playing ? "توقف ویدیو" : "پخش ویدیو"} />
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-black/85 via-black/45 to-transparent opacity-90" />
+        <div className="absolute inset-x-3 bottom-3 space-y-3">
+          <div className="flex items-center gap-2 text-[11px] font-black text-white/85">
+            <span>{formatDashboardVideoTime(currentTime)}</span>
+            <input
+              type="range"
+              min="0"
+              max={duration || 0}
+              step="0.1"
+              value={Math.min(currentTime, duration || currentTime)}
+              onChange={(e) => seek(e.target.value)}
+              className="h-1 flex-1 cursor-pointer appearance-none rounded-full bg-white/25 accent-violet-500"
+              aria-label="جابه‌جایی در تایم‌لاین ویدیو"
+            />
+            <span>{formatDashboardVideoTime(duration)}</span>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="max-w-[58%] truncate text-xs font-black text-white">{title}</p>
+            <div className="flex gap-2">
+              <button type="button" onClick={togglePlay} className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-2xl bg-white/95 px-3 text-xs font-black text-slate-950 shadow-lg transition duration-300 hover:-translate-y-0.5 hover:bg-white">
+                {playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+                {playing ? "توقف" : "پخش"}
+              </button>
+              <button type="button" onClick={toggleFullscreen} className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-2xl bg-violet-600 px-3 text-xs font-black text-white shadow-lg transition duration-300 hover:-translate-y-0.5 hover:bg-violet-700">
+                {fullscreen ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
+                {fullscreen ? "بازگشت" : "تمام‌صفحه"}
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+      {failed ? <div className="bg-amber-50 px-4 py-3 text-xs font-bold leading-6 text-amber-800">ویدیو در مرورگر قابل پخش نشد. برای پخش مستقیم، فایل باید MP4 یا WEBM معتبر باشد.</div> : null}
+    </div>
+  );
+}
+
 // صفحهٔ مدیریتِ واقعیِ یک محصول (جایگزینِ EntityDetailPanelِ ساختگی) — آمار، فیلدها،
 // چک‌لیستِ کاملی و گفت‌وگوهای واقعیِ همان محصول را نشان می‌دهد.
 function ProductManageDetail({
@@ -1415,7 +1576,7 @@ function ProductManageDetail({
   onBack: () => void;
   onEdit: () => void;
   onDelete: () => void;
-  onMediaSaved?: (media: { cover?: string; iconImage?: string; videoUrl?: string }) => void;
+  onMediaSaved?: (media: { cover?: string; iconImage?: string; videoUrl?: string; gallery?: ProductGalleryItem[]; badges?: string[]; relatedProducts?: string[] }) => void;
 }) {
   const { user } = useCurrentUser();
   const [discussions, setDiscussions] = useState<ProductManageDiscussion[]>([]);
@@ -1424,7 +1585,9 @@ function ProductManageDetail({
   const [iconImage, setIconImage] = useState(item.iconImage ?? "");
   const [iconCropFile, setIconCropFile] = useState<File | null>(null);
   const [videoUrl, setVideoUrl] = useState(item.videoUrl ?? "");
-  const [savingMedia, setSavingMedia] = useState<null | "icon" | "image" | "video">(null);
+  const [gallery, setGallery] = useState<ProductGalleryItem[]>(item.gallery ?? []);
+  const [manualGalleryUrls, setManualGalleryUrls] = useState("");
+  const [savingMedia, setSavingMedia] = useState<null | "icon" | "image" | "gallery" | "video">(null);
   const [mediaError, setMediaError] = useState<string | null>(null);
   const [replyOpen, setReplyOpen] = useState<string | null>(null);
   const [replyText, setReplyText] = useState("");
@@ -1445,14 +1608,15 @@ function ProductManageDetail({
       .then((d) => {
         if (!active) return;
         const p = (d.product ?? {}) as Record<string, unknown>;
-        const gallery = Array.isArray(p.gallery) ? p.gallery : [];
-        const firstImage = gallery.find((item): item is { src?: string; url?: string } => Boolean(item) && typeof item === "object") as { src?: string; url?: string } | undefined;
+        const gallery = normalizeProductGallery(p.gallery, item.name);
+        const firstImage = gallery[0];
         const v = (p.videoUrl as string) || ((p.video as { src?: string; url?: string })?.src ?? (p.video as { src?: string; url?: string })?.url) || "";
         const c = (p.cover as string) || firstImage?.src || firstImage?.url || item.cover || "";
         const i = (p.icon as string) || item.iconImage || "";
         setVideoUrl(typeof v === "string" ? v : "");
         setCover(typeof c === "string" ? c : "");
         setIconImage(typeof i === "string" ? i : "");
+        setGallery(gallery);
       })
       .catch(() => {});
     return () => { active = false; };
@@ -1477,8 +1641,15 @@ function ProductManageDetail({
         body: JSON.stringify(kind === "image" ? { coverUrl: url } : { videoUrl: url }),
       });
       if (!res.ok) { setMediaError("ذخیرهٔ مدیا ناموفق بود."); return; }
-      if (kind === "image") { setCover(url); onMediaSaved?.({ cover: url }); }
-      else { setVideoUrl(url); onMediaSaved?.({ videoUrl: url }); }
+      if (kind === "image") {
+        const nextGallery = appendProductGallery(gallery, [{ src: url, alt: item.name, title: "کاور", type: "image" }]);
+        setCover(url);
+        setGallery(nextGallery);
+        onMediaSaved?.({ cover: url, gallery: nextGallery });
+      } else {
+        setVideoUrl(url);
+        onMediaSaved?.({ videoUrl: url });
+      }
     } catch {
       setMediaError("خطا در ارتباط با سرور.");
     } finally {
@@ -1527,13 +1698,84 @@ function ProductManageDetail({
       });
       if (!res.ok) { setMediaError("خالی کردن مدیا ناموفق بود."); return; }
       if (kind === "icon") { setIconImage(""); onMediaSaved?.({ iconImage: "" }); }
-      else if (kind === "image") { setCover(""); onMediaSaved?.({ cover: "" }); }
-      else { setVideoUrl(""); onMediaSaved?.({ videoUrl: "" }); }
+      else if (kind === "image") {
+        const nextGallery = gallery.filter((g) => g.src !== cover);
+        setCover("");
+        setGallery(nextGallery);
+        onMediaSaved?.({ cover: "", gallery: nextGallery });
+      } else { setVideoUrl(""); onMediaSaved?.({ videoUrl: "" }); }
     } catch {
       setMediaError("خطا در ارتباط با سرور.");
     } finally {
       setSavingMedia(null);
     }
+  }
+
+  async function saveGallery(nextGallery: ProductGalleryItem[]) {
+    setMediaError(null);
+    setSavingMedia("gallery");
+    try {
+      const res = await fetch(`/api/products/${encodeURIComponent(item.slug)}`, {
+        method: "PATCH",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ gallery: nextGallery }),
+      });
+      if (!res.ok) { setMediaError("ذخیرهٔ گالری ناموفق بود."); return; }
+      setGallery(nextGallery);
+      onMediaSaved?.({ gallery: nextGallery });
+    } catch {
+      setMediaError("خطا در ارتباط با سرور.");
+    } finally {
+      setSavingMedia(null);
+    }
+  }
+
+  async function uploadGallery(files?: FileList | null) {
+    const list = Array.from(files ?? []);
+    if (!list.length) return;
+    setMediaError(null);
+    setSavingMedia("gallery");
+    try {
+      const uploaded: ProductGalleryItem[] = [];
+      for (const file of list) {
+        const fd = new FormData();
+        fd.append("file", file);
+        fd.append("kind", "image");
+        fd.append("usage", "gallery");
+        const up = await fetch("/api/upload", { method: "POST", body: fd, credentials: "include" });
+        const upData = await up.json();
+        if (!up.ok) { setMediaError(upData.message ?? "خطا در آپلود تصویر گالری."); return; }
+        uploaded.push({ src: upData.url as string, alt: item.name, title: file.name || item.name, type: "image" });
+      }
+      const nextGallery = appendProductGallery(gallery, uploaded);
+      const res = await fetch(`/api/products/${encodeURIComponent(item.slug)}`, {
+        method: "PATCH",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ gallery: nextGallery }),
+      });
+      if (!res.ok) { setMediaError("ذخیرهٔ گالری ناموفق بود."); return; }
+      setGallery(nextGallery);
+      onMediaSaved?.({ gallery: nextGallery });
+    } catch {
+      setMediaError("خطا در ارتباط با سرور.");
+    } finally {
+      setSavingMedia(null);
+    }
+  }
+
+  function addManualGalleryUrls() {
+    const incoming = productListFromText(manualGalleryUrls).map((src, index) => ({ src, alt: item.name, title: `تصویر دستی ${index + 1}`, type: "image" }));
+    if (!incoming.length) return;
+    const nextGallery = appendProductGallery(gallery, incoming);
+    setManualGalleryUrls("");
+    void saveGallery(nextGallery);
+  }
+
+  function removeGalleryImage(src: string) {
+    const nextGallery = gallery.filter((g) => g.src !== src);
+    void saveGallery(nextGallery);
   }
 
   async function sendReply(discussionId: string) {
@@ -1603,11 +1845,8 @@ function ProductManageDetail({
               {iconImage ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={iconImage} alt={`آیکون ${item.name}`} className="h-full w-full object-cover" />
-              ) : cover ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={cover} alt={item.name} className="h-full w-full object-cover" />
               ) : (
-                <Box className="h-8 w-8" />
+                <span className="grid h-full w-full place-items-center bg-gradient-to-br from-violet-700 via-fuchsia-600 to-indigo-500 text-lg font-black text-white">{item.name.trim().slice(0, 2) || "ر"}</span>
               )}
             </span>
             <div className="min-w-0">
@@ -1655,10 +1894,16 @@ function ProductManageDetail({
 
       <section className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
         <div className="space-y-5">
-          <SectionShell title="مدیریت مدیا" subtitle="آیکون، تصویر اصلی و ویدیوی معرفیِ محصول را همین‌جا عوض یا خالی کن." icon={Video}>
-            <div className="grid gap-3 lg:grid-cols-3">
-              <div className="rounded-2xl border border-violet-100 bg-violet-50/50 p-3 text-right">
-                <p className="mb-2 text-xs font-black text-slate-700">آیکون محصول</p>
+          <SectionShell title="مدیریت مدیا" subtitle="اول آیکون و کاور را کنار هم مدیریت کن؛ بعد گالری محصول و در آخر ویدیوی معرفی." icon={Video}>
+            <div className="grid gap-3 lg:grid-cols-2">
+              <div className="rounded-3xl border border-violet-100 bg-violet-50/60 p-3 text-right ring-1 ring-violet-100/60">
+                <div className="mb-3 flex items-start justify-between gap-3">
+                  <div>
+                    <p className="text-xs font-black text-slate-800">آیکون محصول</p>
+                    <p className="mt-1 text-[11px] font-bold leading-5 text-slate-500">برای لندینگ و کنار نام محصول؛ مستقل از کاور.</p>
+                  </div>
+                  <span className="rounded-full bg-white px-2 py-1 text-[10px] font-black text-violet-700 ring-1 ring-violet-100">Icon</span>
+                </div>
                 {iconCropFile ? (
                   <SquareImageCropper
                     file={iconCropFile}
@@ -1673,15 +1918,15 @@ function ProductManageDetail({
                   />
                 ) : (
                   <>
-                    <div className="grid h-36 place-items-center overflow-hidden rounded-xl border border-violet-100 bg-white">
+                    <div className="grid h-40 place-items-center overflow-hidden rounded-2xl border border-violet-100 bg-white shadow-inner shadow-violet-50">
                       {iconImage ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img src={iconImage} alt={`آیکون ${item.name}`} className="h-24 w-24 rounded-[28px] object-cover shadow-lg shadow-violet-100" />
                       ) : (
-                        <ImageIcon className="h-10 w-10 text-violet-200" />
+                        <div className="grid h-24 w-24 place-items-center rounded-[28px] bg-gradient-to-br from-violet-700 via-fuchsia-600 to-indigo-500 text-2xl font-black text-white shadow-lg shadow-violet-100">{item.name.trim().slice(0, 2) || "ر"}</div>
                       )}
                     </div>
-                    <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                    <div className="mt-3 grid gap-2 sm:grid-cols-2">
                       <label className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-violet-100 bg-white px-3 py-2 text-[11px] font-black text-violet-700 transition hover:bg-violet-100">
                         <Upload className={cn("h-3.5 w-3.5", savingMedia === "icon" && "animate-pulse")} />
                         {savingMedia === "icon" ? "در حال ذخیره…" : iconImage ? "تغییر آیکون" : "بارگذاری آیکون"}
@@ -1696,21 +1941,28 @@ function ProductManageDetail({
                   </>
                 )}
               </div>
-              <div className="rounded-2xl border border-slate-100 bg-white p-3 text-right">
-                <p className="mb-2 text-xs font-black text-slate-700">تصویر اصلی</p>
-                <div className="overflow-hidden rounded-xl border border-slate-100 bg-slate-50">
+
+              <div className="rounded-3xl border border-slate-100 bg-white p-3 text-right ring-1 ring-slate-100/70">
+                <div className="mb-3 flex items-start justify-between gap-3">
+                  <div>
+                    <p className="text-xs font-black text-slate-800">کاور محصول</p>
+                    <p className="mt-1 text-[11px] font-bold leading-5 text-slate-500">تصویر اصلی برای کارت‌ها و گالری محصول.</p>
+                  </div>
+                  <span className="rounded-full bg-violet-50 px-2 py-1 text-[10px] font-black text-violet-700 ring-1 ring-violet-100">Cover</span>
+                </div>
+                <div className="overflow-hidden rounded-2xl border border-slate-100 bg-slate-50">
                   {cover ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={cover} alt={item.name} className="h-36 w-full object-cover" />
+                    <img src={cover} alt={item.name} className="h-40 w-full object-cover" />
                   ) : (
-                    <div className="grid h-36 w-full place-items-center text-slate-300"><Box className="h-10 w-10" /></div>
+                    <div className="grid h-40 w-full place-items-center text-slate-300"><Box className="h-10 w-10" /></div>
                   )}
                 </div>
-                <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                <div className="mt-3 grid gap-2 sm:grid-cols-2">
                   <label className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-violet-100 bg-violet-50 px-3 py-2 text-[11px] font-black text-violet-700 transition hover:bg-violet-100">
                     <Upload className={cn("h-3.5 w-3.5", savingMedia === "image" && "animate-pulse")} />
-                    {savingMedia === "image" ? "در حال آپلود…" : cover ? "تغییر تصویر" : "بارگذاری تصویر"}
-                    <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" disabled={savingMedia !== null} onChange={(e) => uploadMedia(e.target.files?.[0], "image")} />
+                    {savingMedia === "image" ? "در حال آپلود…" : cover ? "تغییر کاور" : "بارگذاری کاور"}
+                    <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" disabled={savingMedia !== null} onChange={(e) => { void uploadMedia(e.target.files?.[0], "image"); e.currentTarget.value = ""; }} />
                   </label>
                   {cover ? (
                     <button type="button" disabled={savingMedia !== null} onClick={() => { void clearMedia("image"); }} className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-rose-100 bg-rose-50 px-3 py-2 text-[11px] font-black text-rose-600 transition hover:bg-rose-100 disabled:opacity-60">
@@ -1719,28 +1971,64 @@ function ProductManageDetail({
                   ) : null}
                 </div>
               </div>
-              <div className="rounded-2xl border border-slate-100 bg-white p-3 text-right">
-                <p className="mb-2 text-xs font-black text-slate-700">ویدیوی معرفی</p>
-                <div className="overflow-hidden rounded-xl border border-slate-100 bg-slate-50">
-                  {videoUrl ? (
-                    <video src={videoUrl} controls className="h-36 w-full bg-black object-contain" />
-                  ) : (
-                    <div className="grid h-36 w-full place-items-center text-slate-300"><Video className="h-10 w-10" /></div>
-                  )}
+            </div>
+
+            <div className="mt-4 rounded-3xl border border-slate-100 bg-slate-50/80 p-3 text-right ring-1 ring-slate-100/70">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-xs font-black text-slate-800">مدیریت گالری محصول</p>
+                  <p className="mt-1 text-[11px] font-bold leading-5 text-slate-500">تصاویر تکمیلی محصول را اضافه، مرتب‌سازی دستی یا حذف کن.</p>
                 </div>
-                <div className="mt-2 grid gap-2 sm:grid-cols-2">
-                  <label className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-violet-100 bg-violet-50 px-3 py-2 text-[11px] font-black text-violet-700 transition hover:bg-violet-100">
-                    <Upload className={cn("h-3.5 w-3.5", savingMedia === "video" && "animate-pulse")} />
-                    {savingMedia === "video" ? "در حال آپلود…" : videoUrl ? "تغییر ویدیو" : "بارگذاری ویدیو"}
-                    <input type="file" accept="video/mp4,video/webm" className="hidden" disabled={savingMedia !== null} onChange={(e) => uploadMedia(e.target.files?.[0], "video")} />
+                <div className="flex flex-wrap gap-2">
+                  <label className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-violet-100 bg-white px-3 py-2 text-[11px] font-black text-violet-700 transition hover:bg-violet-50">
+                    <ImagePlus className={cn("h-3.5 w-3.5", savingMedia === "gallery" && "animate-pulse")} />
+                    {savingMedia === "gallery" ? "در حال ذخیره…" : "آپلود تصویر"}
+                    <input type="file" multiple accept="image/png,image/jpeg,image/webp" className="hidden" disabled={savingMedia !== null} onChange={(e) => { void uploadGallery(e.target.files); e.currentTarget.value = ""; }} />
                   </label>
-                  {videoUrl ? (
-                    <button type="button" disabled={savingMedia !== null} onClick={() => { void clearMedia("video"); }} className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-rose-100 bg-rose-50 px-3 py-2 text-[11px] font-black text-rose-600 transition hover:bg-rose-100 disabled:opacity-60">
-                      <Trash2 className="h-3.5 w-3.5" /> حذف/خالی
+                  {gallery.length ? (
+                    <button type="button" disabled={savingMedia !== null} onClick={() => { void saveGallery([]); }} className="inline-flex items-center justify-center gap-2 rounded-xl border border-rose-100 bg-white px-3 py-2 text-[11px] font-black text-rose-600 transition hover:bg-rose-50 disabled:opacity-60">
+                      <Trash2 className="h-3.5 w-3.5" /> خالی کردن گالری
                     </button>
                   ) : null}
                 </div>
               </div>
+              <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
+                <input dir="ltr" value={manualGalleryUrls} onChange={(e) => setManualGalleryUrls(e.target.value)} placeholder="https://example.com/one.webp, https://example.com/two.jpg" className="h-11 rounded-2xl border border-slate-200 bg-white px-3 text-left text-xs font-bold text-slate-700 outline-none transition focus:border-violet-300 focus:ring-4 focus:ring-violet-100" />
+                <button type="button" disabled={savingMedia !== null || !manualGalleryUrls.trim()} onClick={addManualGalleryUrls} className="inline-flex h-11 items-center justify-center gap-2 rounded-2xl bg-violet-700 px-4 text-xs font-black text-white transition hover:bg-violet-800 disabled:opacity-50">
+                  <Plus className="h-4 w-4" /> افزودن URL
+                </button>
+              </div>
+              <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+                {gallery.length ? gallery.map((g) => (
+                  <div key={g.src} className="group relative overflow-hidden rounded-2xl bg-white ring-1 ring-slate-100">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={g.src} alt={g.alt || item.name} className="h-28 w-full object-cover transition duration-500 group-hover:scale-105" />
+                    <button type="button" disabled={savingMedia !== null} onClick={() => removeGalleryImage(g.src)} className="absolute left-2 top-2 grid h-7 w-7 place-items-center rounded-full bg-white/90 text-rose-600 opacity-0 shadow transition group-hover:opacity-100 disabled:opacity-50"><X className="h-4 w-4" /></button>
+                  </div>
+                )) : <p className="col-span-full rounded-2xl border border-dashed border-slate-200 bg-white px-4 py-6 text-center text-xs font-black text-slate-400">هنوز تصویری در گالری ثبت نشده است.</p>}
+              </div>
+            </div>
+
+            <div className="mt-4 rounded-3xl bg-slate-950/95 p-3 text-right ring-1 ring-slate-900/10">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-xs font-black text-white">ویدیوی محصول</p>
+                  <p className="mt-1 text-[11px] font-bold text-slate-400">پلیر اختصاصی مشابه پنل ادمین، با پخش/توقف، تایم‌لاین و تمام‌صفحه.</p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <label className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-white px-3 py-2 text-[11px] font-black text-slate-950 transition hover:bg-slate-100">
+                    <Upload className={cn("h-3.5 w-3.5", savingMedia === "video" && "animate-pulse")} />
+                    {savingMedia === "video" ? "در حال آپلود…" : videoUrl ? "تغییر ویدیو" : "بارگذاری ویدیو"}
+                    <input type="file" accept="video/mp4,video/webm" className="hidden" disabled={savingMedia !== null} onChange={(e) => { void uploadMedia(e.target.files?.[0], "video"); e.currentTarget.value = ""; }} />
+                  </label>
+                  {videoUrl ? (
+                    <button type="button" disabled={savingMedia !== null} onClick={() => { void clearMedia("video"); }} className="inline-flex items-center justify-center gap-2 rounded-xl border border-rose-400/20 bg-rose-500/15 px-3 py-2 text-[11px] font-black text-rose-100 transition hover:bg-rose-500/25 disabled:opacity-60">
+                      <Trash2 className="h-3.5 w-3.5" /> حذف ویدیو
+                    </button>
+                  ) : null}
+                </div>
+              </div>
+              <DashboardProductVideoPlayer src={videoUrl} title={item.name || "ویدیوی محصول"} compact />
             </div>
             {mediaError ? <p className="mt-2 text-xs font-black text-rose-600">{mediaError}</p> : null}
           </SectionShell>
@@ -1819,6 +2107,27 @@ function ProductManageDetail({
             </div>
           </SectionShell>
 
+          <SectionShell title="نشان‌ها و محصولات مرتبط" subtitle="در فرم ویرایش می‌توانی نشان‌ها و ارتباط محصول با محصولات دیگر را مدیریت کنی." icon={Award}>
+            <div className="space-y-4">
+              <div>
+                <p className="mb-2 text-xs font-black text-slate-500">نشان‌های محصول</p>
+                <div className="flex flex-wrap gap-2">
+                  {item.badges.length ? item.badges.map((badge) => (
+                    <span key={badge} className="rounded-full bg-violet-50 px-3 py-1.5 text-[11px] font-black text-violet-700 ring-1 ring-violet-100">{badge}</span>
+                  )) : <span className="text-xs font-bold text-slate-400">هنوز نشانی ثبت نشده است.</span>}
+                </div>
+              </div>
+              <div>
+                <p className="mb-2 text-xs font-black text-slate-500">محصولات مرتبط</p>
+                <div className="flex flex-wrap gap-2">
+                  {item.relatedProducts.length ? item.relatedProducts.map((related) => (
+                    <span key={related} className="rounded-full bg-sky-50 px-3 py-1.5 text-[11px] font-black text-sky-700 ring-1 ring-sky-100" dir="ltr">{related}</span>
+                  )) : <span className="text-xs font-bold text-slate-400">محصول مرتبطی ثبت نشده است.</span>}
+                </div>
+              </div>
+            </div>
+          </SectionShell>
+
           <SectionShell title="اطلاعات محصول" subtitle="" icon={LayoutGrid}>
             <div className="space-y-2.5">
               {[
@@ -1867,7 +2176,7 @@ function ProductsDashboardPanel() {
     };
     fetch("/api/me/products", { credentials: "include" })
       .then((r) => r.json())
-      .then((d: { products?: Array<{ slug: string; title: string; tagline?: string; description?: string; category?: string; status: string; viewCount?: number; saveCount?: number; reactionCount?: number; discussionCount?: number; supportCount?: number; followerCount?: number; cover?: string; icon?: string; videoUrl?: string; website?: string; platform?: string; language?: string; accessModel?: string; createdAt?: string }> }) => {
+      .then((d: { products?: Array<{ slug: string; title: string; tagline?: string; description?: string; category?: string; status: string; viewCount?: number; saveCount?: number; reactionCount?: number; discussionCount?: number; supportCount?: number; followerCount?: number; cover?: string; icon?: string; videoUrl?: string; gallery?: ProductGalleryItem[]; badges?: string[]; relatedProducts?: string[]; website?: string; platform?: string; language?: string; accessModel?: string; createdAt?: string }> }) => {
         if (!active) return;
         const mapped: ProductDashboardItem[] = (d.products ?? []).map((p, i) => {
           const s = STATUS_FA[p.status] ?? { label: p.status, tone: "violet" as Tone, action: "مشاهده" };
@@ -1897,6 +2206,9 @@ function ProductsDashboardPanel() {
             cover: p.cover ?? "",
             iconImage: p.icon ?? "",
             videoUrl: p.videoUrl ?? "",
+            gallery: normalizeProductGallery(p.gallery, p.title),
+            badges: p.badges ?? [],
+            relatedProducts: p.relatedProducts ?? [],
             website: p.website ?? "",
             platform: p.platform ?? "",
             language: p.language ?? "",
@@ -1974,6 +2286,8 @@ function ProductsDashboardPanel() {
     language: vals.language ?? p.language,
     accessModel: vals.accessModel ?? p.accessModel,
     website: vals.website ?? p.website,
+    badges: productListFromText(vals.badges ?? productTextFromList(p.badges)),
+    relatedProducts: productListFromText(vals.relatedProducts ?? productTextFromList(p.relatedProducts)),
   });
 
   const saveEdit = (vals: Record<string, string>) => {
@@ -1986,7 +2300,7 @@ function ProductsDashboardPanel() {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       credentials: "include",
-      body: JSON.stringify({ name: vals.name, tagline: vals.tagline, description: vals.description, category: vals.category, platform: vals.platform, language: vals.language, accessModel: vals.accessModel, website: vals.website }),
+      body: JSON.stringify({ name: vals.name, tagline: vals.tagline, description: vals.description, category: vals.category, platform: vals.platform, language: vals.language, accessModel: vals.accessModel, website: vals.website, badges: productListFromText(vals.badges ?? ""), relatedProducts: productListFromText(vals.relatedProducts ?? "") }),
     }).catch(() => {});
   };
 
@@ -2016,9 +2330,11 @@ function ProductsDashboardPanel() {
             { key: "language", label: "زبان" },
             { key: "accessModel", label: "مدل دسترسی" },
             { key: "website", label: "لینک رسمی" },
+            { key: "badges", label: "نشان‌های محصول", type: "textarea" },
+            { key: "relatedProducts", label: "محصولات مرتبط (اسلاگ یا عنوان، هر خط یکی)", type: "textarea" },
             { key: "description", label: "توضیحات کامل", type: "textarea" },
           ]}
-          initial={{ name: editing.name, tagline: editing.tagline, category: editing.category, platform: editing.platform, language: editing.language, accessModel: editing.accessModel, website: editing.website, description: editing.description }}
+          initial={{ name: editing.name, tagline: editing.tagline, category: editing.category, platform: editing.platform, language: editing.language, accessModel: editing.accessModel, website: editing.website, badges: productTextFromList(editing.badges), relatedProducts: productTextFromList(editing.relatedProducts), description: editing.description }}
           onSave={saveEdit}
           onCancel={() => setEditing(null)}
         />

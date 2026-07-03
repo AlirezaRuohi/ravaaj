@@ -30,6 +30,8 @@ type ProductSavePayload = {
   coverImage?: unknown;
   gallery?: unknown;
   tags?: unknown;
+  badges?: unknown;
+  relatedProducts?: unknown;
   features?: unknown;
   suitableFor?: unknown;
   contact?: unknown;
@@ -84,6 +86,15 @@ function stringArray(value: unknown): string[] {
 function objectArray(value: unknown): JsonRecord[] {
   if (!Array.isArray(value)) return [];
   return value.filter((x): x is JsonRecord => typeof x === "object" && x !== null).map((x) => ({ ...x }));
+}
+
+function relatedProductsToSimilarProducts(value: unknown) {
+  return stringArray(value).map((item) => ({
+    name: item,
+    tagline: "محصول مرتبط در رواج",
+    rating: "—",
+    accent: "from-violet-500 to-fuchsia-500",
+  }));
 }
 
 function dateOrNull(value: unknown): Date | null {
@@ -250,7 +261,9 @@ function buildMetadata(args: {
   iconImage: string;
 }) {
   const meta = asRecord(args.existingMeta);
-  const tags = stringArray(args.payload.tags ?? meta.tags ?? meta.badges);
+  const tags = stringArray(args.payload.tags ?? meta.tags);
+  const badges = stringArray(args.payload.badges ?? meta.badges ?? tags.slice(0, 3));
+  const relatedProducts = stringArray(args.payload.relatedProducts ?? meta.relatedProducts);
   const features = stringArray(args.payload.features ?? meta.features);
   const suitableFor = stringArray(args.payload.suitableFor ?? meta.suitableFor);
   const videoUrl = str(args.payload.videoUrl ?? meta.videoUrl);
@@ -299,8 +312,10 @@ function buildMetadata(args: {
     icon: iconImage,
     logo: iconImage,
     videoUrl,
-    badges: tags.slice(0, 3),
+    badges,
     tags,
+    relatedProducts,
+    similarProducts: relatedProducts.length ? relatedProductsToSimilarProducts(relatedProducts) : meta.similarProducts ?? [],
     features,
     suitableFor,
     productInfo: [
@@ -322,7 +337,6 @@ function buildMetadata(args: {
     ],
     updates: meta.updates ?? [],
     discussions: meta.discussions ?? [],
-    similarProducts: meta.similarProducts ?? [],
     documents,
     platform,
     language,
@@ -394,7 +408,9 @@ function toAdminProduct(p: any) {
       type: str(item.type) || "image",
     }))
     .filter((x) => x.src);
-  const tags = stringArray(p.tags ?? meta.tags ?? meta.badges);
+  const tags = stringArray(p.tags ?? meta.tags);
+  const badges = stringArray(meta.badges ?? tags.slice(0, 3));
+  const relatedProducts = stringArray(meta.relatedProducts);
   const scheduledApprovalAt = str(meta.scheduledApprovalAt);
   const launchAt = str(meta.launchAt);
   return {
@@ -421,6 +437,8 @@ function toAdminProduct(p: any) {
     coverImage: p.coverImage ?? str(meta.coverImage),
     gallery,
     tags,
+    badges,
+    relatedProducts,
     features: stringArray(meta.features),
     suitableFor: stringArray(meta.suitableFor),
     contact,

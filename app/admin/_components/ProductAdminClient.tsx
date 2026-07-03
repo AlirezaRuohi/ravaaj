@@ -113,6 +113,8 @@ type AdminProduct = {
   coverImage: string;
   gallery: GalleryItem[];
   tags: string[];
+  badges: string[];
+  relatedProducts: string[];
   features: string[];
   suitableFor: string[];
   email: string;
@@ -172,6 +174,8 @@ type Draft = {
   coverImage: string;
   gallery: GalleryItem[];
   tags: string;
+  badges: string;
+  relatedProducts: string;
   features: string;
   suitableFor: string;
   email: string;
@@ -221,6 +225,8 @@ const EMPTY_DRAFT: Draft = {
   coverImage: "",
   gallery: [],
   tags: "",
+  badges: "",
+  relatedProducts: "",
   features: "",
   suitableFor: "",
   email: "",
@@ -349,6 +355,8 @@ function draftFromProduct(p: AdminProduct): Draft {
     coverImage: p.coverImage ?? "",
     gallery: p.gallery ?? [],
     tags: (p.tags ?? []).join("، "),
+    badges: (p.badges ?? []).join("، "),
+    relatedProducts: (p.relatedProducts ?? []).join("\n"),
     features: (p.features ?? []).join("\n"),
     suitableFor: (p.suitableFor ?? []).join("\n"),
     email: p.email ?? "",
@@ -382,6 +390,8 @@ function payloadFromDraft(draft: Draft) {
     telegram,
     phone,
     tags: asList(draft.tags),
+    badges: asList(draft.badges),
+    relatedProducts: asList(draft.relatedProducts),
     features: asList(draft.features),
     suitableFor: asList(draft.suitableFor),
     launchAt: localToIso(draft.launchAt),
@@ -1018,6 +1028,8 @@ function ProductDetail({ product, onDelete, onQuickStatus }: { product: AdminPro
                 <p className="rounded-3xl bg-slate-50 p-4 text-sm font-bold leading-8 text-slate-600 ring-1 ring-slate-100">{product.description || "—"}</p>
               </div>
               <PillList title="تگ‌ها" items={product.tags} />
+              <PillList title="نشان‌های محصول" items={product.badges} />
+              <PillList title="محصولات مرتبط" items={product.relatedProducts} tone="blue" />
               <PillList title="ویژگی‌ها" items={product.features} tone="emerald" />
               <PillList title="مناسب برای" items={product.suitableFor} tone="blue" />
             </div>
@@ -1422,7 +1434,11 @@ function ProductEditor({
             <div className="mt-3 space-y-3">
               <Field label="تگ‌لاین"><TextInput value={draft.tagline} onChange={(v) => set("tagline", v)} placeholder="یک جمله کوتاه برای کارت محصول" /></Field>
               <Field label="توضیحات کامل"><TextArea value={draft.description} onChange={(v) => set("description", v)} rows={6} /></Field>
-              <Field label="تگ‌ها / badges" hint="با کاما، ویرگول فارسی یا خط جدید جدا کن."><TextInput value={draft.tags} onChange={(v) => set("tags", v)} placeholder="AI، SaaS، محصول منتخب" /></Field>
+              <Field label="تگ‌ها" hint="برای جست‌وجو و دسته‌بندی؛ با کاما، ویرگول فارسی یا خط جدید جدا کن."><TextInput value={draft.tags} onChange={(v) => set("tags", v)} placeholder="AI، SaaS، ابزار تیمی" /></Field>
+              <div className="grid gap-3 md:grid-cols-2">
+                <Field label="نشان‌های محصول" hint="نشان‌های نمایشی روی صفحه محصول؛ مثل محصول منتخب، داغ امروز، پاسخ‌گویی بالا."><TextArea value={draft.badges} onChange={(v) => set("badges", v)} rows={3} placeholder={"محصول منتخب\nداغ امروز"} /></Field>
+                <Field label="محصولات مرتبط" hint="اسلاگ یا عنوان محصولات مرتبط؛ هر خط یک مورد."><TextArea value={draft.relatedProducts} onChange={(v) => set("relatedProducts", v)} rows={3} placeholder={"taskino\nفاکتورینو"} /></Field>
+              </div>
             </div>
           </Section>
 
