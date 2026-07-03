@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db/prisma";
-import { resolveProductCover, type PublicProductMetadata } from "@/lib/data/products";
+import { resolveProductCover, resolveProductIcon, type PublicProductMetadata } from "@/lib/data/products";
 import { getSessionUserId } from "@/lib/auth/session";
 
 export const dynamic = "force-dynamic";
@@ -53,6 +53,7 @@ export async function GET() {
         supportCount: supMap.get(p.slug) ?? 0,
         followerCount: folMap.get(p.slug) ?? p.followCount,
         cover: resolveProductCover(p.coverImage, p.gallery, meta),
+        icon: resolveProductIcon(meta),
         website: p.website ?? "",
         platform: meta.platform ?? "",
         language: meta.language ?? "",

@@ -66,6 +66,8 @@ export type ProductDetail = {
   primaryCtaLabel?: string;
   primaryCtaUrl?: string;
   secondaryCtaLabel?: string;
+  /** آیکون مستقل محصول؛ برای کارت‌های لندینگ و کنار نام محصول استفاده می‌شود. */
+  icon?: string;
   introducedAt: string;
   lastUpdate: string;
   creator: {

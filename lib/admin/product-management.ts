@@ -26,6 +26,7 @@ type ProductSavePayload = {
   website?: unknown;
   demoUrl?: unknown;
   videoUrl?: unknown;
+  iconImage?: unknown;
   coverImage?: unknown;
   gallery?: unknown;
   tags?: unknown;
@@ -246,6 +247,7 @@ function buildMetadata(args: {
   contact: ReturnType<typeof buildContact>;
   coverImage: string;
   gallery: JsonRecord[];
+  iconImage: string;
 }) {
   const meta = asRecord(args.existingMeta);
   const tags = stringArray(args.payload.tags ?? meta.tags ?? meta.badges);
@@ -261,6 +263,9 @@ function buildMetadata(args: {
   const priceLabel = str(args.payload.priceLabel ?? meta.priceLabel);
   const website = str(args.payload.website ?? meta.officialUrl);
   const demoUrl = str(args.payload.demoUrl ?? meta.demoUrl);
+  const iconImage = Object.prototype.hasOwnProperty.call(args.payload, "iconImage")
+    ? str(args.payload.iconImage)
+    : args.iconImage || str(meta.iconImage ?? meta.icon ?? meta.logo);
 
   return {
     ...meta,
@@ -290,6 +295,9 @@ function buildMetadata(args: {
       responseTime: str(asRecord(meta.creator).responseTime) || "—",
     },
     gallery: args.gallery,
+    iconImage,
+    icon: iconImage,
+    logo: iconImage,
     videoUrl,
     badges: tags.slice(0, 3),
     tags,
@@ -409,6 +417,7 @@ function toAdminProduct(p: any) {
     website: p.website ?? "",
     demoUrl: p.demoUrl ?? "",
     videoUrl: p.videoUrl ?? str(meta.videoUrl),
+    iconImage: str(meta.iconImage ?? meta.icon ?? meta.logo),
     coverImage: p.coverImage ?? str(meta.coverImage),
     gallery,
     tags,
@@ -506,7 +515,8 @@ export async function createAdminProduct(payload: ProductSavePayload, ctx: Produ
   const contact = buildContact(payload);
   const coverImage = str(payload.coverImage);
   const gallery = buildGallery(payload, {}, title);
-  const meta = buildMetadata({ payload, title, slug, status, category, kind, stage, creatorName, contact, coverImage, gallery });
+  const iconImage = str(payload.iconImage);
+  const meta = buildMetadata({ payload, title, slug, status, category, kind, stage, creatorName, contact, coverImage, gallery, iconImage });
   const publishAt = dateOrNull(payload.publishedAt) ?? (["approved", "published"].includes(status) ? new Date() : null);
 
   const product = await prisma.product.create({
@@ -567,7 +577,10 @@ export async function updateAdminProduct(idOrSlug: string, payload: ProductSaveP
     ? str(payload.coverImage)
     : current.coverImage || str(currentMeta.coverImage ?? currentMeta.cover ?? currentMeta.image);
   const gallery = buildGallery({ ...payload, coverImage }, currentMeta, title);
-  const meta = buildMetadata({ payload, existingMeta: current.metadata, title, slug, status, category, kind, stage, creatorName, contact, coverImage, gallery });
+  const iconImage = Object.prototype.hasOwnProperty.call(payload, "iconImage")
+    ? str(payload.iconImage)
+    : str(currentMeta.iconImage ?? currentMeta.icon ?? currentMeta.logo);
+  const meta = buildMetadata({ payload, existingMeta: current.metadata, title, slug, status, category, kind, stage, creatorName, contact, coverImage, gallery, iconImage });
   const publishAt = dateOrNull(payload.publishedAt) ?? (["approved", "published"].includes(status) ? current.publishedAt ?? new Date() : current.publishedAt);
 
   await prisma.product.update({

@@ -107,6 +107,8 @@ export type ProductDetail = {
   primaryCtaUrl?: string;
   /** متن دکمه رأی‌گیری بالای صفحه. پیش‌فرض: رای دادن به محصول */
   secondaryCtaLabel?: string;
+  /** آیکون مستقل محصول؛ برای کارت‌های لندینگ و کنار نام محصول استفاده می‌شود. */
+  icon?: string;
   introducedAt: string;
   lastUpdate: string;
   creator: {
@@ -682,10 +684,10 @@ function ProductHeroCard({ product, onVoteClick, hasVoted, interaction }: { prod
       </div>
 
       <div className="mt-6 flex items-center gap-3 sm:mt-8 sm:gap-4">
-        {product.gallery?.[0]?.src ? (
+        {product.icon ? (
           <div className="h-16 w-16 shrink-0 self-center overflow-hidden rounded-[20px] bg-white shadow-[0_14px_30px_rgba(109,40,217,0.20)] ring-1 ring-violet-100/80 sm:h-20 sm:w-20 sm:rounded-[24px] sm:shadow-[0_18px_38px_rgba(109,40,217,0.22)]">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={product.gallery[0].src} alt={product.name} className="h-full w-full object-cover" />
+            <img src={product.icon} alt={`آیکون ${product.name}`} className="h-full w-full object-cover" />
           </div>
         ) : (
           <div className="grid h-16 w-16 shrink-0 place-items-center self-center rounded-[20px] bg-gradient-to-br from-violet-700 to-violet-400 text-2xl font-black text-white shadow-[0_14px_30px_rgba(109,40,217,0.20)] sm:h-20 sm:w-20 sm:rounded-[24px] sm:text-3xl sm:shadow-[0_18px_38px_rgba(109,40,217,0.22)]">

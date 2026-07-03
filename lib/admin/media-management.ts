@@ -6,7 +6,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 
 export type MediaKind = "image" | "video" | "document";
-export type MediaUsage = "cover" | "gallery" | "video" | "document" | "evidence" | "avatar" | "other";
+export type MediaUsage = "cover" | "gallery" | "icon" | "video" | "document" | "evidence" | "avatar" | "other";
 export type MediaOwnerType = "product" | "need" | "idea" | "campaign" | "user" | "creator" | "admin" | "none";
 
 export type MediaUploadContext = {
@@ -77,7 +77,7 @@ function normalizeKind(value: unknown): MediaKind {
 
 function normalizeUsage(value: unknown, kind: MediaKind): MediaUsage {
   const usage = cleanStr(value).toLowerCase();
-  if (["cover", "gallery", "video", "document", "evidence", "avatar", "other"].includes(usage)) return usage as MediaUsage;
+  if (["cover", "gallery", "icon", "video", "document", "evidence", "avatar", "other"].includes(usage)) return usage as MediaUsage;
   if (kind === "video") return "video";
   if (kind === "document") return "document";
   return "gallery";
@@ -331,6 +331,14 @@ async function attachToEntity(record: JsonRecord) {
   if (ownerType === "product") {
     const product = await prisma.product.findFirst({ where: { OR: [{ id: ownerId }, { slug: ownerId }] } });
     if (!product) return;
+    const meta = { ...((product.metadata ?? {}) as JsonRecord) };
+    if (usage === "icon") {
+      await prisma.product.update({
+        where: { id: product.id },
+        data: { metadata: { ...meta, iconImage: url, icon: url, logo: url } as Prisma.InputJsonValue },
+      });
+      return;
+    }
     const nextGallery = appendGallery(product.gallery, galleryItem);
     await prisma.product.update({
       where: { id: product.id },
@@ -338,7 +346,7 @@ async function attachToEntity(record: JsonRecord) {
         coverImage: usage === "cover" ? url : product.coverImage,
         videoUrl: usage === "video" ? url : product.videoUrl,
         gallery: nextGallery as Prisma.InputJsonValue,
-        metadata: { ...((product.metadata ?? {}) as JsonRecord), gallery: nextGallery, coverImage: usage === "cover" ? url : product.coverImage, videoUrl: usage === "video" ? url : product.videoUrl } as Prisma.InputJsonValue,
+        metadata: { ...meta, gallery: nextGallery, coverImage: usage === "cover" ? url : product.coverImage, videoUrl: usage === "video" ? url : product.videoUrl } as Prisma.InputJsonValue,
       },
     });
     return;

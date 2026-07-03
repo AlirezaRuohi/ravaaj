@@ -3,7 +3,6 @@
 import Image from "next/image";
 import Link from "next/link";
 import React, { useEffect, useMemo, useState } from "react";
-import { emojiFor } from "@/lib/emoji-icon";
 import {
   AppWindow,
   ArrowUpRight,
@@ -220,10 +219,10 @@ function ProductIcon({
     );
   }
 
-  // بدون آیکون اختصاصی → ایموجی تولیدشده‌ی پایدار
+  // بدون آیکون اختصاصی، تصویر یا ایموجی فیک نشان نمی‌دهیم؛ فقط نشانِ متنی ساده می‌آید.
   return (
-    <span className={cn("flex items-center justify-center", className)} style={{ fontSize: size * 0.55 }} aria-hidden="true">
-      {emojiFor(product.slug)}
+    <span className={cn("flex items-center justify-center bg-violet-50 font-black text-violet-700", className)} style={{ fontSize: size * 0.34 }}>
+      {product.title.trim().slice(0, 2) || "ر"}
     </span>
   );
 }
@@ -598,6 +597,7 @@ type ApiProduct = {
   status?: string;
   category: string;
   cover: string;
+  icon: string;
   supportCount?: number;
   discussionCount?: number;
   followerCount?: number;
@@ -644,8 +644,8 @@ function mergeRealProduct(slot: Product, real: ApiProduct, index: number): Produ
     category: real.category || tab,
     categoryIcon: Icon,
     icon: Icon,
-    iconSrc: undefined,
-    iconAlt: undefined,
+    iconSrc: real.icon || undefined,
+    iconAlt: real.icon ? `آیکون ${real.name}` : undefined,
     imageSrc: real.cover || undefined,
     imageAlt: real.name,
     productHref: `/products/${encodeURIComponent(real.slug)}`,

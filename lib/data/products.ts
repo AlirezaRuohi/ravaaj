@@ -18,6 +18,7 @@ export type ProductSummary = {
   category: string;
   primaryCtaLabel: string;
   cover: string;
+  icon: string;
   supportCount: number;
   discussionCount: number;
   followerCount: number;
@@ -36,6 +37,9 @@ const BASE_REACTIONS = [
 ];
 
 export type PublicProductMetadata = Partial<ProductDetail> & {
+  iconImage?: unknown;
+  icon?: unknown;
+  logo?: unknown;
   coverImage?: unknown;
   cover?: unknown;
   image?: unknown;
@@ -67,6 +71,10 @@ export function resolveProductCover(coverImage: unknown, gallery: unknown, meta:
     firstGalleryImage(gallery) ||
     firstGalleryImage(meta.gallery)
   );
+}
+
+export function resolveProductIcon(meta: PublicProductMetadata): string {
+  return textValue(meta.iconImage) || textValue(meta.icon) || textValue(meta.logo);
 }
 
 function normalizeGallery(value: unknown): Record<string, unknown>[] {
@@ -126,6 +134,7 @@ export async function dbListProducts(): Promise<ProductSummary[]> {
       category: p.category ?? meta.category ?? "",
       primaryCtaLabel: meta.primaryCtaLabel ?? "مشاهده محصول",
       cover: resolveProductCover(p.coverImage, p.gallery, meta),
+      icon: resolveProductIcon(meta),
       supportCount: p.reactionCount + p.saveCount,
       discussionCount: p._count.discussions,
       followerCount: p.followCount,
@@ -253,6 +262,7 @@ export async function dbGetProductBySlug(rawSlug: string, userId?: string): Prom
     status: (p.stage ?? meta.status ?? "active") as ProductDetail["status"],
     officialUrl: p.website ?? meta.officialUrl ?? "",
     demoUrl: p.demoUrl ?? meta.demoUrl ?? "",
+    icon: resolveProductIcon(rawMeta as PublicProductMetadata),
     gallery: detailGallery as ProductDetail["gallery"],
     videoUrl: detailVideoUrl,
     creator,
@@ -285,6 +295,8 @@ export type ProductSubmission = {
   suitableFor?: string[];
   website?: string;
   demoUrl?: string;
+  iconImageName?: string;
+  iconImageUrl?: string;
   coverImageName?: string;
   coverImageUrl?: string;
   galleryNames?: string[];
@@ -398,6 +410,7 @@ export async function dbCreateProduct(input: ProductSubmission, owner: { id: str
       responseRate: "—",
       responseTime: "—",
     },
+    icon: input.iconImageUrl || "",
     gallery: [
       ...(input.coverImageUrl ? [{ src: input.coverImageUrl, alt: input.name, title: input.coverImageName ?? input.name }] : []),
       ...(input.galleryUrls ?? []).map((u, i) => ({ src: u, alt: input.name, title: input.galleryNames?.[i] ?? input.name })),
@@ -447,6 +460,9 @@ export async function dbCreateProduct(input: ProductSubmission, owner: { id: str
       metadata: {
         ...detail,
         documents: input.documents ?? [],
+        iconImage: input.iconImageUrl || "",
+        icon: input.iconImageUrl || "",
+        iconImageName: input.iconImageName || "",
         videoUrl: input.videoFileUrl || input.videoUrl || "",
         platform: input.platform || "",
         language: input.language || "",
@@ -462,7 +478,7 @@ export async function dbCreateProduct(input: ProductSubmission, owner: { id: str
 export async function dbUpdateProduct(
   slug: string,
   userId: string,
-  fields: { name?: string; tagline?: string; description?: string; category?: string; coverUrl?: string; videoUrl?: string; website?: string; platform?: string; language?: string; accessModel?: string; launchAt?: string },
+  fields: { name?: string; tagline?: string; description?: string; category?: string; iconUrl?: string; coverUrl?: string; videoUrl?: string; website?: string; platform?: string; language?: string; accessModel?: string; launchAt?: string },
 ) {
   const p = await prisma.product.findUnique({ where: { slug }, select: { creatorId: true, metadata: true, coverImage: true, gallery: true, title: true } });
   if (!p) return { ok: false as const, status: 404, error: "Product not found" };
@@ -480,6 +496,21 @@ export async function dbUpdateProduct(
   if (typeof fields.language === "string") meta.language = fields.language.trim();
   if (typeof fields.accessModel === "string") meta.accessModel = fields.accessModel.trim();
   if (typeof fields.launchAt === "string") meta.launchAt = fields.launchAt.trim();
+  // آیکون محصول مستقل از کاور است و برای کارت‌های لندینگ و هدر جزئیات استفاده می‌شود.
+  // ارسال رشتهٔ خالی یعنی حذف/خالی کردن آیکون.
+  if (typeof fields.iconUrl === "string") {
+    const iconUrl = fields.iconUrl.trim();
+    if (iconUrl) {
+      meta.iconImage = iconUrl;
+      meta.icon = iconUrl;
+    } else {
+      delete meta.iconImage;
+      delete meta.icon;
+      delete meta.logo;
+      delete meta.iconImageName;
+    }
+  }
+
   // مدیریتِ مدیا: تصویرِ اصلی → coverImage + gallery؛ ارسال رشتهٔ خالی یعنی حذف/خالی کردن.
   if (typeof fields.coverUrl === "string") {
     const coverUrl = fields.coverUrl.trim();
@@ -558,6 +589,7 @@ export async function dbListUpcomingLaunches(limit = 8): Promise<UpcomingLaunch[
       description: p.description ?? "",
       category: p.category ?? (meta.category as string) ?? "",
       cover: resolveProductCover(p.coverImage, p.gallery, meta as PublicProductMetadata),
+      icon: resolveProductIcon(meta as PublicProductMetadata),
       launchAt: new Date(at).toISOString(),
       waiters: waitersByKey.get(p.slug) ?? 0,
     }));

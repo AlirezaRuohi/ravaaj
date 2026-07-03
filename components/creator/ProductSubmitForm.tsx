@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import SlugField from "@/components/forms/SlugField";
+import { SquareImageCropper } from "@/components/forms/SquareImageCropper";
 import {
   ArrowLeft,
   ArrowRight,
@@ -73,6 +74,8 @@ interface FormData {
   language: string;
   accessModel: string;
   launchAt: string;
+  iconImageName: string;
+  iconImageUrl: string;
   coverImageName: string;
   coverImageUrl: string;
   galleryNames: string[];
@@ -105,6 +108,8 @@ const INITIAL_FORM: FormData = {
   language: "",
   accessModel: "",
   launchAt: "",
+  iconImageName: "",
+  iconImageUrl: "",
   coverImageName: "",
   coverImageUrl: "",
   galleryNames: [],
@@ -640,6 +645,22 @@ function Step2({
 }) {
   const [busy, setBusy] = useState<string>("");
   const [error, setError] = useState("");
+  const [iconCropFile, setIconCropFile] = useState<File | null>(null);
+
+  async function uploadCroppedIcon(blob: Blob) {
+    setBusy("icon");
+    setError("");
+    try {
+      const file = new File([blob], "product-icon.jpg", { type: "image/jpeg" });
+      const { url, name } = await uploadToServer(file, "image");
+      setForm((f) => ({ ...f, iconImageUrl: url, iconImageName: name }));
+      setIconCropFile(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "آپلود آیکون ناموفق بود.");
+    } finally {
+      setBusy("");
+    }
+  }
 
   async function handleCover(file: File | undefined) {
     if (!file) return;
@@ -706,6 +727,43 @@ function Step2({
       {error ? (
         <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-bold text-rose-600">{error}</div>
       ) : null}
+
+      <SectionCard title="آیکون محصول">
+        <p className="text-xs text-slate-500 -mt-3">این تصویر در کارت‌های لندینگ و کنار نام محصول نمایش داده می‌شود. تصویر را بعد از انتخاب، داخل کادر جابه‌جا و کراپ کن.</p>
+        {iconCropFile ? (
+          <SquareImageCropper
+            file={iconCropFile}
+            busy={busy === "icon"}
+            viewport={220}
+            output={320}
+            title="تنظیم آیکون محصول"
+            hint="همین کادر تقریباً نسبت آیکون‌های لندینگ را نشان می‌دهد؛ بخش دلخواه را وسط بیاور."
+            confirmLabel="ذخیره آیکون"
+            onCancel={() => setIconCropFile(null)}
+            onConfirm={(blob) => { void uploadCroppedIcon(blob); }}
+          />
+        ) : (
+          <>
+            <label className="flex flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-violet-200 bg-violet-50/50 py-8 cursor-pointer hover:border-[#35108E] hover:bg-violet-50 transition-colors">
+              {form.iconImageUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={form.iconImageUrl} alt="آیکون محصول" className="h-24 w-24 rounded-[28px] object-cover shadow-lg shadow-violet-100 ring-4 ring-white" />
+              ) : (
+                <div className="w-16 h-16 rounded-[24px] bg-violet-100 flex items-center justify-center text-[#35108E]">
+                  {busy === "icon" ? <Loader2 size={24} className="animate-spin" /> : <ImageIcon size={24} />}
+                </div>
+              )}
+              <p className="text-sm font-bold text-[#18133D]">{busy === "icon" ? "در حال ذخیره آیکون..." : form.iconImageName || "انتخاب تصویر آیکون"}</p>
+              <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" disabled={busy !== ""} onChange={(e) => { const file = e.target.files?.[0]; if (file) setIconCropFile(file); e.currentTarget.value = ""; }} />
+            </label>
+            {form.iconImageUrl ? (
+              <button type="button" onClick={() => setForm((f) => ({ ...f, iconImageUrl: "", iconImageName: "" }))} className="text-xs font-bold text-rose-500 hover:text-rose-700">
+                حذف/خالی کردن آیکون
+              </button>
+            ) : null}
+          </>
+        )}
+      </SectionCard>
 
       <SectionCard title="تصویر اصلی (Cover)">
         <p className="text-xs text-slate-500 -mt-3">فرمت مجاز: JPG، PNG یا WEBP — حداکثر ۵ مگابایت</p>
@@ -931,6 +989,7 @@ function Step4({ form }: { form: FormData }) {
       </SectionCard>
 
       <SectionCard title="رسانه">
+        <ReviewRow label="آیکون محصول" value={form.iconImageName} />
         <ReviewRow label="تصویر کاور" value={form.coverImageName} />
         <ReviewRow
           label="گالری"
@@ -978,7 +1037,7 @@ export default function ProductSubmitForm({ embedded = false }: { embedded?: boo
 
   function canNext(): boolean {
     if (step === 0) return !!(form.name && form.category && form.tagline && form.description);
-    if (step === 1) return !!form.coverImageName;
+    if (step === 1) return !!(form.iconImageName && form.coverImageName);
     if (step === 2) return form.contactMethods.length > 0;
     return true;
   }

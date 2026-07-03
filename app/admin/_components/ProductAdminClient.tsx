@@ -46,11 +46,12 @@ import {
 } from "lucide-react";
 import { Badge, Button, Card, FilterSelect, PageHeader, PermissionNotice, StatusBadge, cn } from "./AdminPrimitives";
 import { AdminInlineComments } from "./AdminInlineComments";
+import { SquareImageCropper } from "@/components/forms/SquareImageCropper";
 
 type GalleryItem = { src: string; alt?: string; title?: string; type?: string };
 type UploadKind = "image" | "video" | "document";
-type UploadSlot = "cover" | "gallery" | "video" | "document";
-type UploadUsage = "cover" | "gallery" | "video" | "document";
+type UploadSlot = "icon" | "cover" | "gallery" | "video" | "document";
+type UploadUsage = "icon" | "cover" | "gallery" | "video" | "document";
 
 function parseMediaUrls(input: string) {
   return input
@@ -108,6 +109,7 @@ type AdminProduct = {
   website: string;
   demoUrl: string;
   videoUrl: string;
+  iconImage: string;
   coverImage: string;
   gallery: GalleryItem[];
   tags: string[];
@@ -166,6 +168,7 @@ type Draft = {
   website: string;
   demoUrl: string;
   videoUrl: string;
+  iconImage: string;
   coverImage: string;
   gallery: GalleryItem[];
   tags: string;
@@ -214,6 +217,7 @@ const EMPTY_DRAFT: Draft = {
   website: "",
   demoUrl: "",
   videoUrl: "",
+  iconImage: "",
   coverImage: "",
   gallery: [],
   tags: "",
@@ -341,6 +345,7 @@ function draftFromProduct(p: AdminProduct): Draft {
     website: p.website ?? "",
     demoUrl: p.demoUrl ?? "",
     videoUrl: p.videoUrl ?? "",
+    iconImage: p.iconImage ?? "",
     coverImage: p.coverImage ?? "",
     gallery: p.gallery ?? [],
     tags: (p.tags ?? []).join("، "),
@@ -596,6 +601,13 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
     set("coverImage", data.url);
   }
 
+  async function uploadIcon(file?: File) {
+    if (!file) return;
+    const data = await upload(file, "image", "icon", "icon");
+    if (!data) return;
+    set("iconImage", data.url);
+  }
+
   async function uploadGallery(files?: FileList | null) {
     if (!files?.length) return;
     const currentGallery = draft.gallery;
@@ -699,6 +711,7 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
             onSave={saveDraft}
             onCancel={() => router.push(draft.id ? `/admin/products/${encodeURIComponent(draft.id)}` : "/admin/products")}
             onUploadCover={uploadCover}
+            onUploadIcon={uploadIcon}
             onUploadGallery={uploadGallery}
             onUploadVideo={uploadVideo}
             onDeleteMediaUrl={deleteMediaByUrl}
@@ -1240,6 +1253,7 @@ function ProductEditor({
   onSave,
   onCancel,
   onUploadCover,
+  onUploadIcon,
   onUploadGallery,
   onUploadVideo,
   onDeleteMediaUrl,
@@ -1254,10 +1268,13 @@ function ProductEditor({
   onSave: () => void;
   onCancel: () => void;
   onUploadCover: (file?: File) => void;
+  onUploadIcon: (file?: File) => void;
   onUploadGallery: (files?: FileList | null) => void;
   onUploadVideo: (file?: File) => void;
   onDeleteMediaUrl: (url: string, label?: string) => Promise<boolean>;
 }) {
+  const [manualIconOpen, setManualIconOpen] = useState(false);
+  const [iconCropFile, setIconCropFile] = useState<File | null>(null);
   const [manualCoverOpen, setManualCoverOpen] = useState(false);
   const [manualGalleryOpen, setManualGalleryOpen] = useState(false);
   const [manualGalleryUrls, setManualGalleryUrls] = useState("");
@@ -1269,6 +1286,20 @@ function ProductEditor({
     set("gallery", appendGalleryUrls(draft.gallery, urls, draft.title || "تصویر گالری"));
     setManualGalleryUrls("");
     setManualGalleryOpen(false);
+  }
+
+  async function saveCroppedIcon(blob: Blob) {
+    const file = new File([blob], "product-icon.jpg", { type: "image/jpeg" });
+    await onUploadIcon(file);
+    setIconCropFile(null);
+  }
+
+  async function removeIcon() {
+    if (!draft.iconImage) return;
+    const ok = window.confirm("آیکون محصول حذف/خالی شود؟");
+    if (!ok) return;
+    await onDeleteMediaUrl(draft.iconImage, "آیکون");
+    set("iconImage", "");
   }
 
   async function removeCover() {
@@ -1395,7 +1426,58 @@ function ProductEditor({
             </div>
           </Section>
 
-          <Section title="رسانه‌ها: تصویر و ویدیو" icon={Images}>
+          <Section title="رسانه‌ها: آیکون، تصویر و ویدیو" icon={Images}>
+            <div className="mb-4 rounded-3xl bg-violet-50/70 p-3 ring-1 ring-violet-100">
+              <div className="grid gap-3 md:grid-cols-[132px_1fr]">
+                <div className="relative mx-auto h-28 w-28 overflow-hidden rounded-[32px] bg-white shadow-lg shadow-violet-100 ring-1 ring-violet-100 md:mx-0">
+                  {draft.iconImage ? <img src={draft.iconImage} alt="product icon" className="h-full w-full object-cover" /> : <div className="grid h-full place-items-center text-xs font-black text-violet-300">آیکون</div>}
+                </div>
+                <div className="space-y-3">
+                  <div>
+                    <p className="text-xs font-black text-slate-700">آیکون محصول</p>
+                    <p className="mt-1 text-[11px] font-bold leading-5 text-slate-500">این آیکون در لندینگ و کنار نام محصول در صفحه جزئیات نمایش داده می‌شود و مستقل از کاور است.</p>
+                  </div>
+                  {iconCropFile ? (
+                    <SquareImageCropper
+                      file={iconCropFile}
+                      busy={uploading === "icon"}
+                      viewport={220}
+                      output={320}
+                      title="تنظیم آیکون محصول"
+                      hint="تصویر را داخل کادر آیکون جابه‌جا کن؛ خروجی دقیقاً مربعی ذخیره می‌شود."
+                      confirmLabel="ذخیره آیکون"
+                      onCancel={() => setIconCropFile(null)}
+                      onConfirm={(blob) => { void saveCroppedIcon(blob); }}
+                    />
+                  ) : (
+                    <>
+                      <div className="flex flex-wrap gap-2">
+                        <label className={cn("inline-flex h-10 cursor-pointer items-center gap-2 rounded-2xl bg-violet-700 px-4 text-xs font-black text-white transition duration-300 hover:-translate-y-0.5 hover:bg-violet-800 hover:shadow-lg hover:shadow-violet-100", uploading === "icon" && "pointer-events-none opacity-75")}>
+                          {uploading === "icon" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
+                          {draft.iconImage ? "تغییر آیکون" : "آپلود آیکون"}
+                          <input type="file" accept="image/png,image/jpeg,image/webp" disabled={uploading === "icon"} className="hidden" onChange={(e) => { const file = e.target.files?.[0]; if (file) setIconCropFile(file); e.currentTarget.value = ""; }} />
+                        </label>
+                        <button type="button" onClick={() => setManualIconOpen((prev) => !prev)} className="admin-soft-link bg-white text-slate-700 ring-slate-100 hover:bg-slate-100">
+                          <Link2 className="h-3.5 w-3.5" /> {manualIconOpen ? "بستن URL آیکون" : "تنظیم URL آیکون"}
+                        </button>
+                        {draft.iconImage ? (
+                          <button type="button" onClick={() => { void removeIcon(); }} className="admin-soft-link bg-rose-50 text-rose-700 ring-rose-100 hover:bg-rose-100">
+                            <X className="h-3.5 w-3.5" /> حذف/خالی آیکون
+                          </button>
+                        ) : null}
+                      </div>
+                      {manualIconOpen ? (
+                        <div className="rounded-3xl bg-white p-3 ring-1 ring-slate-100">
+                          <Field label="URL آیکون برای ویرایش دستی" hint="بهتر است تصویر مربعی باشد؛ اگر نیاز به کراپ داری از آپلود آیکون استفاده کن.">
+                            <TextInput value={draft.iconImage} onChange={(v) => set("iconImage", v)} placeholder="https://example.com/icon.webp" />
+                          </Field>
+                        </div>
+                      ) : null}
+                    </>
+                  )}
+                </div>
+              </div>
+            </div>
             <div className="grid gap-3 md:grid-cols-[160px_1fr]">
               <div className="relative overflow-hidden rounded-3xl bg-slate-100 ring-1 ring-slate-100">
                 {draft.coverImage ? <img src={draft.coverImage} alt="cover" className="h-36 w-full object-cover" /> : <div className="grid h-36 place-items-center text-xs font-black text-slate-400">کاور</div>}

@@ -23,6 +23,7 @@ import ProductSubmitForm from "@/components/creator/ProductSubmitForm";
 import NeedSubmitForm from "@/components/needs/NeedSubmitForm";
 import IdeaSubmitForm from "@/components/creator/IdeaSubmitForm";
 import CampaignSubmitForm from "@/components/creator/CampaignSubmitForm";
+import { SquareImageCropper } from "@/components/forms/SquareImageCropper";
 import { useCurrentUser } from "@/lib/hooks/useCurrentUser";
 import { emojiFor } from "@/lib/emoji-icon";
 import { avatarById, readyAvatars, type ReadyAvatar } from "@/lib/avatars";
@@ -61,6 +62,7 @@ import {
   HelpCircle,
   Home,
   Inbox,
+  Image as ImageIcon,
   LayoutGrid,
   Lightbulb,
   LifeBuoy,
@@ -1381,6 +1383,7 @@ type ProductDashboardItem = WorkItem & {
   supports: number;
   followers: number;
   cover: string;
+  iconImage: string;
   videoUrl: string;
   website: string;
   platform: string;
@@ -1412,14 +1415,16 @@ function ProductManageDetail({
   onBack: () => void;
   onEdit: () => void;
   onDelete: () => void;
-  onMediaSaved?: (media: { cover?: string; videoUrl?: string }) => void;
+  onMediaSaved?: (media: { cover?: string; iconImage?: string; videoUrl?: string }) => void;
 }) {
   const { user } = useCurrentUser();
   const [discussions, setDiscussions] = useState<ProductManageDiscussion[]>([]);
   const [loadingDisc, setLoadingDisc] = useState(true);
   const [cover, setCover] = useState(item.cover);
+  const [iconImage, setIconImage] = useState(item.iconImage ?? "");
+  const [iconCropFile, setIconCropFile] = useState<File | null>(null);
   const [videoUrl, setVideoUrl] = useState(item.videoUrl ?? "");
-  const [savingMedia, setSavingMedia] = useState<null | "image" | "video">(null);
+  const [savingMedia, setSavingMedia] = useState<null | "icon" | "image" | "video">(null);
   const [mediaError, setMediaError] = useState<string | null>(null);
   const [replyOpen, setReplyOpen] = useState<string | null>(null);
   const [replyText, setReplyText] = useState("");
@@ -1444,8 +1449,10 @@ function ProductManageDetail({
         const firstImage = gallery.find((item): item is { src?: string; url?: string } => Boolean(item) && typeof item === "object") as { src?: string; url?: string } | undefined;
         const v = (p.videoUrl as string) || ((p.video as { src?: string; url?: string })?.src ?? (p.video as { src?: string; url?: string })?.url) || "";
         const c = (p.cover as string) || firstImage?.src || firstImage?.url || item.cover || "";
+        const i = (p.icon as string) || item.iconImage || "";
         setVideoUrl(typeof v === "string" ? v : "");
         setCover(typeof c === "string" ? c : "");
+        setIconImage(typeof i === "string" ? i : "");
       })
       .catch(() => {});
     return () => { active = false; };
@@ -1479,7 +1486,36 @@ function ProductManageDetail({
     }
   }
 
-  async function clearMedia(kind: "image" | "video") {
+  async function uploadCroppedIcon(blob: Blob) {
+    setMediaError(null);
+    setSavingMedia("icon");
+    try {
+      const fd = new FormData();
+      fd.append("file", new File([blob], "product-icon.jpg", { type: "image/jpeg" }));
+      fd.append("kind", "image");
+      fd.append("usage", "icon");
+      const up = await fetch("/api/upload", { method: "POST", body: fd, credentials: "include" });
+      const upData = await up.json();
+      if (!up.ok) { setMediaError(upData.message ?? "خطا در آپلود آیکون."); return; }
+      const url = upData.url as string;
+      const res = await fetch(`/api/products/${encodeURIComponent(item.slug)}`, {
+        method: "PATCH",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ iconUrl: url }),
+      });
+      if (!res.ok) { setMediaError("ذخیرهٔ آیکون ناموفق بود."); return; }
+      setIconImage(url);
+      setIconCropFile(null);
+      onMediaSaved?.({ iconImage: url });
+    } catch {
+      setMediaError("خطا در ارتباط با سرور.");
+    } finally {
+      setSavingMedia(null);
+    }
+  }
+
+  async function clearMedia(kind: "icon" | "image" | "video") {
     setMediaError(null);
     setSavingMedia(kind);
     try {
@@ -1487,10 +1523,11 @@ function ProductManageDetail({
         method: "PATCH",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(kind === "image" ? { coverUrl: "" } : { videoUrl: "" }),
+        body: JSON.stringify(kind === "icon" ? { iconUrl: "" } : kind === "image" ? { coverUrl: "" } : { videoUrl: "" }),
       });
       if (!res.ok) { setMediaError("خالی کردن مدیا ناموفق بود."); return; }
-      if (kind === "image") { setCover(""); onMediaSaved?.({ cover: "" }); }
+      if (kind === "icon") { setIconImage(""); onMediaSaved?.({ iconImage: "" }); }
+      else if (kind === "image") { setCover(""); onMediaSaved?.({ cover: "" }); }
       else { setVideoUrl(""); onMediaSaved?.({ videoUrl: "" }); }
     } catch {
       setMediaError("خطا در ارتباط با سرور.");
@@ -1535,6 +1572,7 @@ function ProductManageDetail({
   const isLive = item.rawStatus === "published" || item.rawStatus === "approved";
 
   const checklist = [
+    { ok: Boolean(iconImage), title: "آیکون محصول", desc: iconImage ? "آیکون محصول ثبت شده است." : "برای لندینگ و هدر محصول، آیکون مستقل اضافه کن." },
     { ok: Boolean(cover), title: "تصویر اصلی محصول", desc: cover ? "تصویر بارگذاری شده است." : "هنوز تصویری بارگذاری نشده." },
     { ok: item.tagline.trim().length >= 8, title: "جملهٔ معرفی (Tagline)", desc: item.tagline.trim() ? "ثبت شده است." : "یک جملهٔ کوتاهِ جذاب اضافه کن." },
     { ok: item.description.trim().length >= 60, title: "توضیح کامل", desc: item.description.trim().length >= 60 ? "به‌اندازهٔ کافی کامل است." : "توضیحِ کامل‌تری بنویس." },
@@ -1562,7 +1600,10 @@ function ProductManageDetail({
         <div className="flex min-w-0 flex-col justify-between gap-4 xl:flex-row xl:items-center">
           <div className="flex min-w-0 items-start gap-3 sm:gap-4">
             <span className="grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-[26px] bg-violet-50 text-violet-700">
-              {cover ? (
+              {iconImage ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={iconImage} alt={`آیکون ${item.name}`} className="h-full w-full object-cover" />
+              ) : cover ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={cover} alt={item.name} className="h-full w-full object-cover" />
               ) : (
@@ -1614,8 +1655,47 @@ function ProductManageDetail({
 
       <section className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
         <div className="space-y-5">
-          <SectionShell title="مدیریت مدیا" subtitle="تصویر اصلی و ویدیوی معرفیِ محصول را همین‌جا عوض یا خالی کن." icon={Video}>
-            <div className="grid gap-3 sm:grid-cols-2">
+          <SectionShell title="مدیریت مدیا" subtitle="آیکون، تصویر اصلی و ویدیوی معرفیِ محصول را همین‌جا عوض یا خالی کن." icon={Video}>
+            <div className="grid gap-3 lg:grid-cols-3">
+              <div className="rounded-2xl border border-violet-100 bg-violet-50/50 p-3 text-right">
+                <p className="mb-2 text-xs font-black text-slate-700">آیکون محصول</p>
+                {iconCropFile ? (
+                  <SquareImageCropper
+                    file={iconCropFile}
+                    busy={savingMedia === "icon"}
+                    viewport={210}
+                    output={320}
+                    title="تنظیم آیکون محصول"
+                    hint="تصویر را داخل کادر جابه‌جا کن؛ همین خروجی در لندینگ و کنار نام محصول دیده می‌شود."
+                    confirmLabel="ذخیره آیکون"
+                    onCancel={() => setIconCropFile(null)}
+                    onConfirm={(blob) => { void uploadCroppedIcon(blob); }}
+                  />
+                ) : (
+                  <>
+                    <div className="grid h-36 place-items-center overflow-hidden rounded-xl border border-violet-100 bg-white">
+                      {iconImage ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={iconImage} alt={`آیکون ${item.name}`} className="h-24 w-24 rounded-[28px] object-cover shadow-lg shadow-violet-100" />
+                      ) : (
+                        <ImageIcon className="h-10 w-10 text-violet-200" />
+                      )}
+                    </div>
+                    <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                      <label className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-violet-100 bg-white px-3 py-2 text-[11px] font-black text-violet-700 transition hover:bg-violet-100">
+                        <Upload className={cn("h-3.5 w-3.5", savingMedia === "icon" && "animate-pulse")} />
+                        {savingMedia === "icon" ? "در حال ذخیره…" : iconImage ? "تغییر آیکون" : "بارگذاری آیکون"}
+                        <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" disabled={savingMedia !== null} onChange={(e) => { const file = e.target.files?.[0]; if (file) setIconCropFile(file); e.currentTarget.value = ""; }} />
+                      </label>
+                      {iconImage ? (
+                        <button type="button" disabled={savingMedia !== null} onClick={() => { void clearMedia("icon"); }} className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-rose-100 bg-rose-50 px-3 py-2 text-[11px] font-black text-rose-600 transition hover:bg-rose-100 disabled:opacity-60">
+                          <Trash2 className="h-3.5 w-3.5" /> حذف/خالی
+                        </button>
+                      ) : null}
+                    </div>
+                  </>
+                )}
+              </div>
               <div className="rounded-2xl border border-slate-100 bg-white p-3 text-right">
                 <p className="mb-2 text-xs font-black text-slate-700">تصویر اصلی</p>
                 <div className="overflow-hidden rounded-xl border border-slate-100 bg-slate-50">
@@ -1787,7 +1867,7 @@ function ProductsDashboardPanel() {
     };
     fetch("/api/me/products", { credentials: "include" })
       .then((r) => r.json())
-      .then((d: { products?: Array<{ slug: string; title: string; tagline?: string; description?: string; category?: string; status: string; viewCount?: number; saveCount?: number; reactionCount?: number; discussionCount?: number; supportCount?: number; followerCount?: number; cover?: string; videoUrl?: string; website?: string; platform?: string; language?: string; accessModel?: string; createdAt?: string }> }) => {
+      .then((d: { products?: Array<{ slug: string; title: string; tagline?: string; description?: string; category?: string; status: string; viewCount?: number; saveCount?: number; reactionCount?: number; discussionCount?: number; supportCount?: number; followerCount?: number; cover?: string; icon?: string; videoUrl?: string; website?: string; platform?: string; language?: string; accessModel?: string; createdAt?: string }> }) => {
         if (!active) return;
         const mapped: ProductDashboardItem[] = (d.products ?? []).map((p, i) => {
           const s = STATUS_FA[p.status] ?? { label: p.status, tone: "violet" as Tone, action: "مشاهده" };
@@ -1815,6 +1895,7 @@ function ProductsDashboardPanel() {
             supports: p.supportCount ?? 0,
             followers: p.followerCount ?? 0,
             cover: p.cover ?? "",
+            iconImage: p.icon ?? "",
             videoUrl: p.videoUrl ?? "",
             website: p.website ?? "",
             platform: p.platform ?? "",
