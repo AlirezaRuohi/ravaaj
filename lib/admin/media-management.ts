@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import { mkdir, stat, unlink, writeFile } from "fs/promises";
 import path from "path";
+import { del, put } from "@vercel/blob";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 
@@ -24,6 +25,17 @@ type JsonRecord = Record<string, unknown>;
 const MEDIA_ENTITY = "mediaAssets";
 const UPLOAD_ROOT = path.join(process.cwd(), "public", "uploads", "media");
 const PUBLIC_ROOT = "/uploads/media";
+const BLOB_PUBLIC_BASE_PATH = "uploads/media";
+
+type StorageProvider = "local" | "vercel-blob";
+
+type StoredMedia = {
+  provider: StorageProvider;
+  url: string;
+  pathname: string;
+  downloadUrl?: string;
+  contentType?: string;
+};
 
 const LIMITS: Record<MediaKind, { max: number; mimes: string[]; extensions: string[]; label: string }> = {
   image: {
@@ -126,8 +138,96 @@ function toTags(value: unknown): string[] {
   return cleanStr(value).split(/[،,\n]/).map((x) => x.trim()).filter(Boolean).slice(0, 12);
 }
 
-function publicUrlFor(parts: { year: string; month: string; kind: MediaKind; fileName: string }) {
+function localPublicUrlFor(parts: { year: string; month: string; kind: MediaKind; fileName: string }) {
   return `${PUBLIC_ROOT}/${parts.year}/${parts.month}/${parts.kind}/${parts.fileName}`;
+}
+
+function storageProvider(): StorageProvider {
+  const explicit = cleanStr(process.env.MEDIA_STORAGE_PROVIDER).toLowerCase();
+  if (explicit === "local" || explicit === "vercel-blob") return explicit;
+  if (process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID || process.env.VERCEL === "1") return "vercel-blob";
+  return "local";
+}
+
+function blobPathFor(parts: { year: string; month: string; kind: MediaKind; fileName: string }) {
+  return `${BLOB_PUBLIC_BASE_PATH}/${parts.year}/${parts.month}/${parts.kind}/${parts.fileName}`;
+}
+
+function isVercelBlobUrl(url: string): boolean {
+  try {
+    const hostname = new URL(url).hostname;
+    return hostname === "blob.vercel-storage.com" || hostname.endsWith(".blob.vercel-storage.com");
+  } catch {
+    return false;
+  }
+}
+
+async function persistMediaFile(args: { file: File; buffer: Buffer; year: string; month: string; kind: MediaKind; fileName: string }): Promise<StoredMedia> {
+  const provider = storageProvider();
+
+  if (provider === "vercel-blob") {
+    const pathname = blobPathFor(args);
+    try {
+      const blob = await put(pathname, args.file, {
+        access: "public",
+        allowOverwrite: true,
+        cacheControlMaxAge: 60 * 60 * 24 * 30,
+      });
+
+      return {
+        provider,
+        url: blob.url,
+        pathname: blob.pathname,
+        downloadUrl: blob.downloadUrl,
+        contentType: args.file.type,
+      };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      throw new Error(`آپلود روی Vercel Blob ناموفق بود. مطمئن شو Blob Storage به پروژه وصل است و envهای BLOB_READ_WRITE_TOKEN یا BLOB_STORE_ID در Production وجود دارند. جزئیات: ${message}`);
+    }
+  }
+
+  if (process.env.VERCEL === "1") {
+    throw new Error("روی Vercel نمی‌شود فایل را داخل public/ ذخیره کرد. برای production باید MEDIA_STORAGE_PROVIDER=vercel-blob و Vercel Blob فعال باشد.");
+  }
+
+  const dir = path.join(UPLOAD_ROOT, args.year, args.month, args.kind);
+  const fullPath = path.join(dir, args.fileName);
+  await mkdir(dir, { recursive: true });
+  try {
+    await stat(fullPath);
+  } catch {
+    await writeFile(fullPath, args.buffer, { flag: "wx" });
+  }
+
+  return {
+    provider,
+    url: localPublicUrlFor(args),
+    pathname: path.relative(UPLOAD_ROOT, fullPath).split(path.sep).join("/"),
+    contentType: args.file.type,
+  };
+}
+
+async function deleteStoredMedia(record: JsonRecord) {
+  const url = cleanStr(record.url ?? record.publicUrl);
+  const provider = cleanStr(record.storageProvider);
+
+  if (provider === "vercel-blob" || isVercelBlobUrl(url)) {
+    const target = cleanStr(record.pathname ?? record.storagePath) || url;
+    if (target) {
+      try {
+        await del(target);
+      } catch (error) {
+        console.warn("Media delete: Vercel Blob deletion skipped:", error instanceof Error ? error.message : error);
+      }
+    }
+    return;
+  }
+
+  const full = localPathFromUrl(url);
+  if (full) {
+    try { await unlink(full); } catch {}
+  }
 }
 
 async function audit(ctx: MediaUploadContext, args: { actionType: string; targetId: string; before?: unknown; after?: unknown; reason?: string }) {
@@ -265,20 +365,30 @@ export async function saveMediaUpload(file: File, raw: Record<string, unknown> =
   const month = String(now.getMonth() + 1).padStart(2, "0");
   const ext = extensionForMime(file.type);
   const fileName = `${sha256.slice(0, 18)}.${ext}`;
-  const dir = path.join(UPLOAD_ROOT, year, month, kind);
-  const fullPath = path.join(dir, fileName);
-  await mkdir(dir, { recursive: true });
+  const id = `MED-${sha256.slice(0, 10).toUpperCase()}`;
+  const existing = await getMediaRecord(id);
+  const base: JsonRecord = existing ?? {};
+  let stored: StoredMedia;
   try {
-    await stat(fullPath);
-  } catch {
-    await writeFile(fullPath, buffer, { flag: "wx" });
+    stored = cleanStr(base.url)
+      ? {
+          provider: (cleanStr(base.storageProvider) || (isVercelBlobUrl(cleanStr(base.url)) ? "vercel-blob" : "local")) as StorageProvider,
+          url: cleanStr(base.url),
+          pathname: cleanStr(base.pathname ?? base.storagePath),
+          downloadUrl: cleanStr(base.downloadUrl),
+          contentType: cleanStr(base.mimeType) || file.type,
+        }
+      : await persistMediaFile({ file, buffer, year, month, kind, fileName });
+  } catch (error) {
+    return {
+      ok: false,
+      status: 500,
+      error: error instanceof Error ? error.message : "ذخیره‌سازی فایل ناموفق بود.",
+    };
   }
 
   const dimensions = await imageMeta(buffer, kind);
-  const id = `MED-${sha256.slice(0, 10).toUpperCase()}`;
-  const url = publicUrlFor({ year, month, kind, fileName });
-  const existing = await getMediaRecord(id);
-  const base: JsonRecord = existing ?? {};
+  const url = stored.url;
   const record: JsonRecord = {
     ...base,
     id,
@@ -298,6 +408,10 @@ export async function saveMediaUpload(file: File, raw: Record<string, unknown> =
     entityId: ownerId,
     url,
     publicUrl: url,
+    downloadUrl: stored.downloadUrl,
+    storageProvider: stored.provider,
+    storagePath: stored.pathname,
+    pathname: stored.pathname,
     originalName,
     storedName: fileName,
     mimeType: file.type,
@@ -363,11 +477,7 @@ export async function deleteMediaAsset(id: string, body: Record<string, unknown>
   const mode = cleanStr(body.mode) === "hard" ? "hard" : "soft";
   const reason = cleanStr(body.reason ?? body.internalNote) || "حذف رسانه";
   if (mode === "hard") {
-    const url = cleanStr(before.url);
-    const full = localPathFromUrl(url);
-    if (full) {
-      try { await unlink(full); } catch {}
-    }
+    await deleteStoredMedia(before);
     await prisma.adminRecord.delete({ where: { entity_recordId: { entity: MEDIA_ENTITY, recordId: id } } }).catch(() => null);
     await audit(ctx, { actionType: "media_hard_delete", targetId: id, before, after: { deleted: true }, reason });
     return { ok: true, message: "رسانه حذف دائمی شد.", data: { ...before, deleted: true } };
