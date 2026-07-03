@@ -1,6 +1,5 @@
 "use client";
 // products Page
-import Image from "next/image";
 import Link from "next/link";
 import {
   memo,
@@ -1380,14 +1379,12 @@ const HotProductShowcaseCard = memo(function HotProductShowcaseCard({
         style={{ background: product.imageFallback }}
       >
         {product.image ? (
-          <Image
+          <img
             src={product.image}
             alt=""
-            fill
-            sizes="(min-width: 1280px) 25vw, (min-width: 640px) 50vw, 100vw"
-            className="object-cover transition-transform duration-300 group-hover:scale-[1.02]"
             loading="lazy"
-            quality={72}
+            decoding="async"
+            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
           />
         ) : null}
       </div>
@@ -1466,14 +1463,12 @@ const ProductCard = memo(function ProductCard({ product }: { product: Product })
         style={{ background: product.imageFallback }}
       >
         {product.image ? (
-          <Image
+          <img
             src={product.image}
             alt={product.name}
-            fill
-            sizes="(min-width: 1536px) 20vw, (min-width: 1280px) 25vw, (min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
-            className="object-cover"
             loading="lazy"
-            quality={72}
+            decoding="async"
+            className="h-full w-full object-cover"
           />
         ) : null}
         <div className="absolute inset-0 bg-gradient-to-t from-slate-950/10 via-transparent to-white/5" />

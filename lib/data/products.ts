@@ -35,6 +35,39 @@ const BASE_REACTIONS = [
   { key: "more", label: "اطلاعات بیشتری می‌خوام", count: "0", icon: "ℹ️" },
 ];
 
+type PublicProductMetadata = Partial<ProductDetail> & {
+  coverImage?: unknown;
+  cover?: unknown;
+  image?: unknown;
+  gallery?: unknown;
+};
+
+function textValue(value: unknown): string {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+function firstGalleryImage(value: unknown): string {
+  if (!Array.isArray(value)) return "";
+  for (const item of value) {
+    if (!item || typeof item !== "object") continue;
+    const record = item as { src?: unknown; url?: unknown };
+    const src = textValue(record.src) || textValue(record.url);
+    if (src) return src;
+  }
+  return "";
+}
+
+function resolveProductCover(coverImage: unknown, gallery: unknown, meta: PublicProductMetadata): string {
+  return (
+    textValue(coverImage) ||
+    textValue(meta.coverImage) ||
+    textValue(meta.cover) ||
+    textValue(meta.image) ||
+    firstGalleryImage(gallery) ||
+    firstGalleryImage(meta.gallery)
+  );
+}
+
 type ProductRow = NonNullable<Awaited<ReturnType<typeof prisma.product.findUnique>>>;
 
 export async function dbListProducts(): Promise<ProductSummary[]> {
@@ -48,7 +81,7 @@ export async function dbListProducts(): Promise<ProductSummary[]> {
     computeRanking(),
   ]);
   return rows.map((p) => {
-    const meta = (p.metadata ?? {}) as Partial<ProductDetail>;
+    const meta = (p.metadata ?? {}) as PublicProductMetadata;
     return {
       name: p.title,
       slug: p.slug,
@@ -58,7 +91,7 @@ export async function dbListProducts(): Promise<ProductSummary[]> {
       status: p.stage ?? meta.status ?? "active",
       category: p.category ?? meta.category ?? "",
       primaryCtaLabel: meta.primaryCtaLabel ?? "مشاهده محصول",
-      cover: p.coverImage ?? meta.gallery?.[0]?.src ?? "",
+      cover: resolveProductCover(p.coverImage, p.gallery, meta),
       supportCount: p.reactionCount + p.saveCount,
       discussionCount: p._count.discussions,
       followerCount: p.followCount,
@@ -464,7 +497,7 @@ export async function dbListUpcomingLaunches(limit = 8): Promise<UpcomingLaunch[
       tagline: p.tagline ?? (meta.tagline as string) ?? "",
       description: p.description ?? "",
       category: p.category ?? (meta.category as string) ?? "",
-      cover: p.coverImage ?? (Array.isArray(meta.gallery) ? ((meta.gallery as { src?: string }[])[0]?.src ?? "") : "") ?? "",
+      cover: resolveProductCover(p.coverImage, p.gallery, meta as PublicProductMetadata),
       launchAt: new Date(at).toISOString(),
       waiters: waitersByKey.get(p.slug) ?? 0,
     }));

@@ -56,4 +56,5 @@ next-env.d.ts
 *.tsbuildinfo
 Rawag.zip
 rawag*.zip
+*.zip
 .vercel

@@ -58,17 +58,6 @@ const tabs = [
   { label: "مقاله", icon: FileText },
 ];
 
-// نگاشت هر محصول به دسته‌ی فیلتر (برای فانکشنال‌کردن تب‌ها)
-const PRODUCT_TAB: Record<string, string> = {
-  darsyar: "اپلیکیشن",
-  fittop: "اپلیکیشن",
-  taskino: "اپلیکیشن",
-  factorino: "ابزار",
-  codesnap: "ابزار",
-  landino: "وبسایت",
-  smartbox: "محصول فیزیکی",
-};
-
 const products: Record<string, Product> = {
   lesson: {
     slug: "darsyar",
@@ -205,54 +194,6 @@ const products: Record<string, Product> = {
   },
 };
 
-const leaders = [
-  {
-    name: "تسکینو",
-    category: "مدیریت پروژه",
-    votes: "2,450",
-    growth: "+18%",
-    icon: CheckCircle2,
-    color: "from-violet-600 to-fuchsia-600",
-    medal: "bg-amber-400 text-amber-950",
-  },
-  {
-    name: "درس‌یار",
-    category: "آموزش آنلاین",
-    votes: "1,980",
-    growth: "+24%",
-    icon: BookOpen,
-    color: "from-purple-700 to-violet-600",
-    medal: "bg-slate-100 text-slate-500",
-  },
-  {
-    name: "فیت‌توپ",
-    category: "سلامت و تناسب",
-    votes: "1,620",
-    growth: "+15%",
-    icon: Heart,
-    color: "from-emerald-500 to-green-600",
-    medal: "bg-orange-200 text-orange-600",
-  },
-  {
-    name: "کداسنپ",
-    category: "ابزار توسعه",
-    votes: "1,340",
-    growth: "+11%",
-    icon: Code2,
-    color: "from-indigo-600 to-violet-700",
-    medal: "bg-violet-100 text-violet-500",
-  },
-  {
-    name: "چت‌یار",
-    category: "دستیار هوشمند",
-    votes: "980",
-    growth: "+9%",
-    icon: MonitorSmartphone,
-    color: "from-blue-600 to-indigo-600",
-    medal: "bg-slate-100 text-slate-500",
-  },
-];
-
 function cn(...classes: Array<string | false | undefined>) {
   return classes.filter(Boolean).join(" ");
 }
@@ -288,44 +229,17 @@ function ProductIcon({
 }
 
 
-function LeaderboardProductIcon({
-  name,
-  fallbackIcon: FallbackIcon,
-  className,
-  size = 44,
-}: {
-  name: string;
-  fallbackIcon: React.ElementType;
-  className?: string;
-  size?: number;
-}) {
-  const matchedProduct = Object.values(products).find((product) => product.title === name);
-
-  if (matchedProduct?.iconSrc) {
-    return (
-      <Image
-        src={matchedProduct.iconSrc}
-        alt={matchedProduct.iconAlt ?? `آیکون ${matchedProduct.title}`}
-        width={size}
-        height={size}
-        className={cn("object-cover", className)}
-      />
-    );
-  }
-
-  return <FallbackIcon className={className} aria-hidden="true" />;
-}
 
 function ProductVisual({ type, imageSrc, imageAlt, title }: { type: Product["visual"]; imageSrc?: string; imageAlt?: string; title: string }) {
   if (imageSrc) {
     return (
       <div className="relative h-full overflow-hidden rounded-[24px] bg-slate-100">
-        <Image
+        <img
           src={imageSrc}
           alt={imageAlt ?? `تصویر محصول ${title}`}
-          fill
-          sizes="(max-width: 767px) 100vw, (max-width: 1279px) 50vw, 33vw"
-          className="object-cover object-center"
+          loading="lazy"
+          decoding="async"
+          className="h-full w-full object-cover object-center"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-slate-950/18 via-transparent to-transparent" />
       </div>
@@ -659,7 +573,25 @@ function HoverFullText({
   return <span className={cn("block truncate", className)}>{text}</span>;
 }
 
-function LeadersCard() {
+function LeadersCard({ products }: { products: Product[] }) {
+  const items = products.slice(0, 5);
+  if (!items.length) return null;
+
+  const colors = [
+    "from-violet-600 to-fuchsia-600",
+    "from-purple-700 to-violet-600",
+    "from-emerald-500 to-green-600",
+    "from-indigo-600 to-violet-700",
+    "from-blue-600 to-indigo-600",
+  ];
+  const medals = [
+    "bg-amber-400 text-amber-950",
+    "bg-slate-100 text-slate-500",
+    "bg-orange-200 text-orange-600",
+    "bg-violet-100 text-violet-500",
+    "bg-slate-100 text-slate-500",
+  ];
+
   return (
     <aside dir="rtl" aria-labelledby="products-leaders-title" className="rounded-[24px] bg-white p-4 shadow-[0_18px_50px_rgba(15,23,42,0.07)] ring-1 ring-slate-100 sm:rounded-[30px] sm:p-5 lg:sticky lg:top-24">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3 sm:mb-6">
@@ -671,53 +603,43 @@ function LeadersCard() {
       </div>
 
       <div className="space-y-3 sm:space-y-4">
-        {leaders.map((item, index) => {
-          const Icon = item.icon;
-          return (
+        {items.map((item, index) => (
+          <Link
+            key={item.slug}
+            href={item.productHref}
+            dir="ltr"
+            className={cn(
+              "group/leader relative grid cursor-pointer grid-cols-[68px_minmax(0,1fr)_44px_28px] items-center gap-2 rounded-2xl px-2 py-2.5 transition-all duration-300 ease-out hover:-translate-y-0.5 hover:bg-white hover:shadow-[0_16px_40px_rgba(124,58,237,0.12)] hover:ring-1 hover:ring-violet-100 sm:grid-cols-[72px_minmax(0,1fr)_48px_30px]",
+              index === 0 && "bg-amber-50 ring-1 ring-amber-200 hover:bg-amber-50 hover:ring-amber-300"
+            )}
+          >
+            <div dir="rtl" className="text-center text-[11px] font-black transition-transform duration-300 group-hover/leader:-translate-x-0.5 sm:text-xs">
+              <div dir="ltr" className="inline-flex items-center justify-center gap-1 text-emerald-600">
+                <span>{item.growth}</span>
+                <span>↑</span>
+              </div>
+              <div className="mt-1 text-[10px] font-bold text-slate-500 sm:text-[11px]">{item.votes} رای</div>
+            </div>
+
+            <div dir="rtl" className="min-w-0 text-right">
+              <HoverFullText text={item.title} className="text-sm font-black text-slate-950 sm:text-[15px]" />
+              <HoverFullText text={item.category} className="mt-1 text-[10px] font-bold text-slate-500 sm:text-[11px]" />
+            </div>
+
             <div
-              key={item.name}
-              dir="ltr"
               className={cn(
-                "group/leader relative grid cursor-pointer grid-cols-[68px_minmax(0,1fr)_44px_28px] items-center gap-2 rounded-2xl px-2 py-2.5 transition-all duration-300 ease-out hover:-translate-y-0.5 hover:bg-white hover:shadow-[0_16px_40px_rgba(124,58,237,0.12)] hover:ring-1 hover:ring-violet-100 sm:grid-cols-[72px_minmax(0,1fr)_48px_30px]",
-                index === 0 && "bg-amber-50 ring-1 ring-amber-200 hover:bg-amber-50 hover:ring-amber-300"
+                "flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-[16px] bg-gradient-to-br text-white shadow-lg transition-all duration-300 group-hover/leader:scale-105 group-hover/leader:shadow-xl sm:h-11 sm:w-11 sm:rounded-[18px]",
+                colors[index] ?? colors[0]
               )}
             >
-              <div dir="rtl" className="text-center text-[11px] font-black transition-transform duration-300 group-hover/leader:-translate-x-0.5 sm:text-xs">
-                <div dir="ltr" className="inline-flex items-center justify-center gap-1 text-emerald-600">
-                  <span>{item.growth}</span>
-                  <span>↑</span>
-                </div>
-                <div className="mt-1 text-[10px] font-bold text-slate-500 sm:text-[11px]">{item.votes} رای</div>
-              </div>
-
-              <div dir="rtl" className="min-w-0 text-right">
-                <HoverFullText text={item.name} className="text-sm font-black text-slate-950 sm:text-[15px]" />
-                <HoverFullText
-                  text={item.category}
-                  className="mt-1 text-[10px] font-bold text-slate-500 sm:text-[11px]"
-                />
-              </div>
-
-              <div
-                className={cn(
-                  "flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-[16px] bg-gradient-to-br text-white shadow-lg transition-all duration-300 group-hover/leader:scale-105 group-hover/leader:shadow-xl sm:h-11 sm:w-11 sm:rounded-[18px]",
-                  item.color
-                )}
-              >
-                <LeaderboardProductIcon
-                  name={item.name}
-                  fallbackIcon={Icon}
-                  size={48}
-                  className="h-[118%] w-[118%] scale-[1.06] transition-transform duration-300 group-hover/leader:-translate-y-0.5 group-hover/leader:scale-110"
-                />
-              </div>
-
-              <span className={cn("flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-black transition-transform duration-300 group-hover/leader:scale-110 sm:h-[30px] sm:w-[30px]", item.medal)}>
-                {index + 1}
-              </span>
+              <ProductIcon product={item} size={48} className="h-[118%] w-[118%] scale-[1.06] transition-transform duration-300 group-hover/leader:-translate-y-0.5 group-hover/leader:scale-110" />
             </div>
-          );
-        })}
+
+            <span className={cn("flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-black transition-transform duration-300 group-hover/leader:scale-110 sm:h-[30px] sm:w-[30px]", medals[index] ?? medals[4])}>
+              {index + 1}
+            </span>
+          </Link>
+        ))}
       </div>
 
       <Link href="/products?sort=top" aria-label="مشاهده همه محصولات برتر" title="مشاهده همه محصولات برتر" className="group/all mt-6 flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border border-violet-300 text-sm font-black text-violet-700 transition-all duration-300 hover:-translate-y-0.5 hover:border-violet-500 hover:bg-violet-50 hover:shadow-lg hover:shadow-violet-500/15 active:scale-[0.98]">
@@ -770,21 +692,74 @@ function HeaderBlock({ activeTab, onSelect }: { activeTab: string; onSelect: (la
   );
 }
 
-// محصولِ واقعی از /api/products را روی اسلاتِ نمایشی می‌نشانیم (استایلِ کارت حفظ می‌شود،
-// فقط محتوا واقعی می‌شود) تا محصول‌های ثبت‌شده روی صفحهٔ اصلی دیده شوند.
-type ApiProduct = { slug: string; name: string; tagline: string; description: string; category: string; cover: string };
+// محصول‌های واقعی از /api/products مستقیماً روی لندینگ می‌آیند؛ دیگر لازم نیست ۷ محصول داشته باشیم
+// و هیچ کارت نمونه‌ای به‌جای دیتای واقعی نمایش داده نمی‌شود.
+type ApiProduct = {
+  slug: string;
+  name: string;
+  tagline: string;
+  description: string;
+  kind?: string;
+  status?: string;
+  category: string;
+  cover: string;
+  supportCount?: number;
+  discussionCount?: number;
+  followerCount?: number;
+  rank?: number;
+};
 const SLOT_ORDER = ["taskino", "fitness", "lesson", "codesnap", "smartbox", "landino", "factorino"] as const;
+const VISUAL_ORDER: Product["visual"][] = ["taskino", "fitness", "lesson", "code", "box", "landing", "invoice"];
+const TAB_ICON: Record<string, React.ElementType> = {
+  "اپلیکیشن": MonitorSmartphone,
+  "محصول فیزیکی": Package,
+  "وبسایت": AppWindow,
+  "ابزار": PenTool,
+  "مقاله": FileText,
+};
 
-function mergeRealProduct(slot: Product, real: ApiProduct): Product {
+function compactCount(value?: number) {
+  const n = Number(value ?? 0);
+  if (!Number.isFinite(n) || n <= 0) return "0";
+  return n.toLocaleString("fa-IR");
+}
+
+function tabForRealProduct(product: Pick<ApiProduct, "kind" | "category">) {
+  const kind = (product.kind || "").toLowerCase();
+  const category = product.category || "";
+  if (["physical", "hardware"].some((x) => kind.includes(x)) || category.includes("فیزیکی") || category.includes("سخت‌افزار")) return "محصول فیزیکی";
+  if (["app", "mobile", "application"].some((x) => kind.includes(x)) || category.includes("اپلیکیشن") || category.includes("موبایل")) return "اپلیکیشن";
+  if (["tool", "digital"].some((x) => kind.includes(x)) || category.includes("ابزار") || category.includes("دیجیتال")) return "ابزار";
+  if (["article", "content", "education"].some((x) => kind.includes(x)) || category.includes("مقاله") || category.includes("محتوا") || category.includes("آموزش")) return "مقاله";
+  return "وبسایت";
+}
+
+function mergeRealProduct(slot: Product, real: ApiProduct, index: number): Product {
+  const tab = tabForRealProduct(real);
+  const Icon = TAB_ICON[tab] ?? slot.icon;
+  const supportCount = Number(real.supportCount ?? 0);
+  const discussionCount = Number(real.discussionCount ?? 0);
+  const growth = supportCount > 0 ? `+${Math.min(99, Math.max(1, Math.round(supportCount / 2)))}%` : "+0%";
+
   return {
     ...slot,
     slug: real.slug,
     title: real.name,
     subtitle: real.tagline || real.description || slot.subtitle,
-    category: real.category || slot.category,
-    imageSrc: real.cover || slot.imageSrc,
+    category: real.category || tab,
+    categoryIcon: Icon,
+    icon: Icon,
+    iconSrc: undefined,
+    iconAlt: undefined,
+    imageSrc: real.cover || undefined,
     imageAlt: real.name,
     productHref: `/products/${encodeURIComponent(real.slug)}`,
+    votes: compactCount(supportCount),
+    comments: Number.isFinite(discussionCount) ? discussionCount : 0,
+    growth,
+    badge: index === 0 ? "تازه" : slot.badge,
+    badgeTone: index === 0 ? "green" : slot.badgeTone,
+    visual: VISUAL_ORDER[index % VISUAL_ORDER.length],
   };
 }
 
@@ -794,67 +769,65 @@ export default function RecommendedProductsSection() {
 
   useEffect(() => {
     let active = true;
-    fetch("/api/products")
+    fetch("/api/products", { cache: "no-store" })
       .then((r) => r.json())
       .then((d) => { if (active && Array.isArray(d.products)) setRealProducts(d.products as ApiProduct[]); })
       .catch(() => {});
     return () => { active = false; };
   }, []);
 
-  // صفحه اصلی فقط زمانی این سکشن را نشان می‌دهد که برای همه اسلات‌های طراحی، محصول واقعی داشته باشیم؛
-  // بنابراین هیچ کارت نمایشی/نمونه‌ای در production دیده نمی‌شود.
-  const display = useMemo(() => {
-    const out: Record<string, Product> = { ...products };
-    SLOT_ORDER.forEach((key, i) => {
-      if (realProducts[i]) out[key] = mergeRealProduct(products[key], realProducts[i]);
-    });
-    return out;
-  }, [realProducts]);
-
-  const filtered = useMemo(
-    () => (activeTab === "همه" ? [] : Object.values(display).filter((p) => PRODUCT_TAB[p.slug] === activeTab || p.category === activeTab)),
-    [activeTab, display],
+  const displayProducts = useMemo(
+    () => realProducts.slice(0, 12).map((real, i) => mergeRealProduct(products[SLOT_ORDER[i % SLOT_ORDER.length]], real, i)),
+    [realProducts],
   );
 
-  if (realProducts.length < SLOT_ORDER.length) return null;
+  const filtered = useMemo(
+    () => activeTab === "همه" ? displayProducts : displayProducts.filter((p) => tabForRealProduct({ kind: undefined, category: p.category }) === activeTab || p.category === activeTab),
+    [activeTab, displayProducts],
+  );
+
+  const [featured, ...restProducts] = displayProducts;
+  if (!featured) return null;
+
+  const compactProducts = restProducts.slice(0, 2);
+  const regularProducts = restProducts.slice(2);
 
   return (
     <section id="recommended-products" dir="rtl" aria-labelledby={SECTION_TITLE_ID} aria-describedby={SECTION_DESCRIPTION_ID} className="bg-[#f8f7fc] px-3 py-6 text-slate-900 sm:px-5 sm:py-8 lg:px-6 2xl:px-8">
       <div className="mx-auto w-full max-w-[1720px]">
         <div className="grid grid-cols-1 gap-5 sm:gap-6 lg:grid-cols-[300px_minmax(0,1fr)] lg:items-start 2xl:grid-cols-[340px_minmax(0,1fr)]">
           <div className="hidden h-fit lg:sticky lg:top-24 lg:block lg:self-start">
-            <LeadersCard />
+            <LeadersCard products={displayProducts} />
           </div>
 
           <div>
             <HeaderBlock activeTab={activeTab} onSelect={setActiveTab} />
 
             <div className="mt-6 lg:hidden">
-              <LeadersCard />
+              <LeadersCard products={displayProducts} />
             </div>
 
             {activeTab === "همه" ? (
               <div className="mt-6 space-y-4 sm:mt-8 sm:space-y-5">
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:auto-rows-fr xl:grid-cols-[repeat(14,minmax(0,1fr))] 2xl:gap-5">
                   <div className="md:col-span-2 xl:col-span-6">
-                    <ProductCard product={display.taskino} variant="featured" />
+                    <ProductCard product={featured} variant="featured" />
                   </div>
 
-                  <div className="xl:col-span-4">
-                    <ProductCard product={display.fitness} variant="compact" />
-                  </div>
-
-                  <div className="xl:col-span-4">
-                    <ProductCard product={display.lesson} variant="compact" />
-                  </div>
+                  {compactProducts.map((p) => (
+                    <div key={p.slug} className="xl:col-span-4">
+                      <ProductCard product={p} variant="compact" />
+                    </div>
+                  ))}
                 </div>
 
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:auto-rows-fr xl:grid-cols-4 2xl:gap-5">
-                  <ProductCard product={display.codesnap} variant="regular" />
-                  <ProductCard product={display.smartbox} variant="regular" />
-                  <ProductCard product={display.landino} variant="regular" />
-                  <ProductCard product={display.factorino} variant="regular" />
-                </div>
+                {regularProducts.length ? (
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:auto-rows-fr xl:grid-cols-4 2xl:gap-5">
+                    {regularProducts.map((p) => (
+                      <ProductCard key={p.slug} product={p} variant="regular" />
+                    ))}
+                  </div>
+                ) : null}
               </div>
             ) : filtered.length > 0 ? (
               <div className="mt-6 grid grid-cols-1 gap-4 sm:mt-8 sm:grid-cols-2 lg:auto-rows-fr xl:grid-cols-3 2xl:gap-5">
