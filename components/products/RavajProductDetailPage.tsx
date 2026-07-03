@@ -317,23 +317,13 @@ export const statusLabel: Record<ProductStatus, string> = {
   active: "فعال",
   beta: "بتا",
   building: "در حال ساخت",
-  ready: "آماده معرفی",
+  ready: "آماده عرضه",
   preorder: "پیش‌فروش",
   "out-of-stock": "ناموجود",
   prototype: "نمونه اولیه",
   stopped: "متوقف شده",
 };
 
-const statusPillStyles: Record<ProductStatus, string> = {
-  active: "border-emerald-200 bg-emerald-50 text-emerald-700 ring-emerald-100/80",
-  beta: "border-sky-200 bg-sky-50 text-sky-700 ring-sky-100/80",
-  building: "border-amber-200 bg-amber-50 text-amber-700 ring-amber-100/80",
-  ready: "border-violet-200 bg-violet-50 text-violet-700 ring-violet-100/80",
-  preorder: "border-fuchsia-200 bg-fuchsia-50 text-fuchsia-700 ring-fuchsia-100/80",
-  "out-of-stock": "border-slate-200 bg-slate-50 text-slate-600 ring-slate-100/80",
-  prototype: "border-orange-200 bg-orange-50 text-orange-700 ring-orange-100/80",
-  stopped: "border-rose-200 bg-rose-50 text-rose-700 ring-rose-100/80",
-};
 
 function cn(...classes: Array<string | false | null | undefined>) {
   return classes.filter(Boolean).join(" ");
@@ -760,35 +750,28 @@ function ProductHeroCard({ product, onVoteClick, hasVoted, interaction }: { prod
 
 function Badge({ children, icon: Icon, tone = "violet" }: { children: ReactNode; icon: typeof Tags; tone?: "violet" | "green" | "amber" }) {
   const wrapperTone = {
-    violet: "border-violet-100 bg-[linear-gradient(180deg,rgba(250,247,255,0.98),rgba(243,238,255,0.94))] text-violet-700 shadow-[0_12px_30px_rgba(124,58,237,0.10)] hover:shadow-[0_16px_34px_rgba(124,58,237,0.14)]",
-    green: "border-emerald-100 bg-[linear-gradient(180deg,rgba(244,253,248,0.98),rgba(232,251,239,0.96))] text-emerald-700 shadow-[0_12px_30px_rgba(16,185,129,0.10)] hover:shadow-[0_16px_34px_rgba(16,185,129,0.14)]",
-    amber: "border-amber-100 bg-[linear-gradient(180deg,rgba(255,252,242,0.98),rgba(255,248,228,0.96))] text-amber-700 shadow-[0_12px_30px_rgba(245,158,11,0.12)] hover:shadow-[0_16px_34px_rgba(245,158,11,0.16)]",
+    violet: "border-violet-200/55 bg-[linear-gradient(180deg,rgba(250,247,255,0.98),rgba(245,243,255,0.95))] text-violet-700 shadow-[0_8px_20px_rgba(124,58,237,0.07)]",
+    green: "border-emerald-200/55 bg-[linear-gradient(180deg,rgba(244,253,248,0.98),rgba(236,253,245,0.95))] text-emerald-700 shadow-[0_8px_20px_rgba(5,150,105,0.07)]",
+    amber: "border-amber-200/55 bg-[linear-gradient(180deg,rgba(255,252,242,0.98),rgba(255,248,228,0.95))] text-amber-700 shadow-[0_8px_20px_rgba(217,119,6,0.07)]",
   } as const;
 
-  const bubbleTone = {
-    violet: "border-violet-200/80 bg-white/95 text-violet-500 shadow-[0_8px_18px_rgba(124,58,237,0.14)]",
-    green: "border-emerald-200/80 bg-white/95 text-emerald-500 shadow-[0_8px_18px_rgba(16,185,129,0.14)]",
-    amber: "border-amber-200/80 bg-white/95 text-amber-500 shadow-[0_8px_18px_rgba(245,158,11,0.15)]",
-  } as const;
-
-  const glowTone = {
-    violet: "bg-[radial-gradient(circle_at_18%_22%,rgba(167,139,250,0.16),transparent_42%),radial-gradient(circle_at_84%_86%,rgba(196,181,253,0.22),transparent_40%)]",
-    green: "bg-[radial-gradient(circle_at_18%_22%,rgba(52,211,153,0.16),transparent_42%),radial-gradient(circle_at_84%_86%,rgba(110,231,183,0.22),transparent_40%)]",
-    amber: "bg-[radial-gradient(circle_at_18%_22%,rgba(251,191,36,0.16),transparent_42%),radial-gradient(circle_at_84%_86%,rgba(253,230,138,0.26),transparent_40%)]",
+  const iconTone = {
+    violet: "bg-white/85 text-violet-600 ring-violet-200/70",
+    green: "bg-white/85 text-emerald-600 ring-emerald-200/70",
+    amber: "bg-white/80 text-amber-600 ring-amber-200/70",
   } as const;
 
   return (
     <span
       className={cn(
-        "group relative inline-flex items-center gap-3 overflow-hidden rounded-full border px-4 py-2.5 text-[13px] font-black backdrop-blur-sm transition-all duration-300 ease-out hover:-translate-y-0.5 sm:px-5 sm:py-3 sm:text-[15px]",
+        "inline-flex min-h-9 items-center justify-center gap-1.5 overflow-hidden rounded-full border px-2.5 py-1.5 text-xs font-black leading-none whitespace-nowrap transition-all duration-200 hover:-translate-y-0.5 sm:min-h-9 sm:px-2.5",
         wrapperTone[tone],
       )}
       dir="rtl"
     >
-      <span className={cn("pointer-events-none absolute inset-0 opacity-95", glowTone[tone])} />
-      <span className="relative z-10 whitespace-nowrap">{children}</span>
-      <span className={cn("relative z-10 grid h-8 w-8 shrink-0 place-items-center rounded-full border transition-transform duration-300 group-hover:scale-105 sm:h-9 sm:w-9", bubbleTone[tone])}>
-        <Icon className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />
+      <span className="relative z-10 pt-px">{children}</span>
+      <span className={cn("relative z-10 grid h-[22px] w-[22px] shrink-0 place-items-center rounded-full ring-1", iconTone[tone])}>
+        <Icon className="h-3.5 w-3.5" />
       </span>
     </span>
   );
@@ -796,36 +779,66 @@ function Badge({ children, icon: Icon, tone = "violet" }: { children: ReactNode;
 
 function StatusPill({ status, compact = false }: { status: ProductStatus; compact?: boolean }) {
   const text = statusLabel[status];
+  const tone = {
+    active: {
+      root: "border-emerald-200/65 bg-[linear-gradient(180deg,rgba(255,255,255,0.98),rgba(236,253,245,0.95))] text-emerald-700 shadow-[0_8px_22px_rgba(5,150,105,0.08)]",
+      icon: "bg-[linear-gradient(180deg,#34d399,#059669)] shadow-[0_6px_14px_rgba(5,150,105,0.20)]",
+      shimmer: "via-emerald-300/20",
+    },
+    beta: {
+      root: "border-sky-200/65 bg-[linear-gradient(180deg,rgba(255,255,255,0.98),rgba(240,249,255,0.95))] text-sky-700 shadow-[0_8px_22px_rgba(2,132,199,0.08)]",
+      icon: "bg-[linear-gradient(180deg,#38bdf8,#0284c7)] shadow-[0_6px_14px_rgba(2,132,199,0.20)]",
+      shimmer: "via-sky-300/20",
+    },
+    building: {
+      root: "border-amber-200/65 bg-[linear-gradient(180deg,rgba(255,255,255,0.98),rgba(255,251,235,0.95))] text-amber-700 shadow-[0_8px_22px_rgba(217,119,6,0.08)]",
+      icon: "bg-[linear-gradient(180deg,#fbbf24,#d97706)] shadow-[0_6px_14px_rgba(217,119,6,0.20)]",
+      shimmer: "via-amber-300/20",
+    },
+    ready: {
+      root: "border-violet-200/68 bg-[linear-gradient(180deg,rgba(255,255,255,0.98),rgba(247,244,255,0.95))] text-violet-700 shadow-[0_8px_22px_rgba(124,58,237,0.08)]",
+      icon: "bg-[linear-gradient(180deg,#9b6bff,#7c3aed)] shadow-[0_6px_14px_rgba(124,58,237,0.22)]",
+      shimmer: "via-violet-300/20",
+    },
+    preorder: {
+      root: "border-fuchsia-200/65 bg-[linear-gradient(180deg,rgba(255,255,255,0.98),rgba(253,244,255,0.95))] text-fuchsia-700 shadow-[0_8px_22px_rgba(192,38,211,0.08)]",
+      icon: "bg-[linear-gradient(180deg,#e879f9,#c026d3)] shadow-[0_6px_14px_rgba(192,38,211,0.20)]",
+      shimmer: "via-fuchsia-300/20",
+    },
+    "out-of-stock": {
+      root: "border-slate-200/80 bg-[linear-gradient(180deg,rgba(255,255,255,0.98),rgba(248,250,252,0.95))] text-slate-600 shadow-[0_8px_22px_rgba(15,23,42,0.06)]",
+      icon: "bg-[linear-gradient(180deg,#94a3b8,#64748b)] shadow-[0_6px_14px_rgba(100,116,139,0.18)]",
+      shimmer: "via-slate-300/20",
+    },
+    prototype: {
+      root: "border-orange-200/65 bg-[linear-gradient(180deg,rgba(255,255,255,0.98),rgba(255,247,237,0.95))] text-orange-700 shadow-[0_8px_22px_rgba(234,88,12,0.08)]",
+      icon: "bg-[linear-gradient(180deg,#fb923c,#ea580c)] shadow-[0_6px_14px_rgba(234,88,12,0.20)]",
+      shimmer: "via-orange-300/20",
+    },
+    stopped: {
+      root: "border-rose-200/65 bg-[linear-gradient(180deg,rgba(255,255,255,0.98),rgba(255,241,242,0.95))] text-rose-700 shadow-[0_8px_22px_rgba(225,29,72,0.08)]",
+      icon: "bg-[linear-gradient(180deg,#fb7185,#e11d48)] shadow-[0_6px_14px_rgba(225,29,72,0.20)]",
+      shimmer: "via-rose-300/20",
+    },
+  } as const;
+
+  const current = tone[status] ?? tone.ready;
+
   return (
     <span
       className={cn(
-        "group relative inline-flex items-center gap-3 overflow-visible rounded-full border border-violet-200/90 bg-[linear-gradient(180deg,rgba(255,255,255,0.98),rgba(247,244,255,0.96))] font-black text-violet-700 shadow-[0_14px_34px_rgba(124,58,237,0.14)] transition-all duration-300 ease-out hover:-translate-y-0.5 hover:shadow-[0_18px_38px_rgba(124,58,237,0.18)]",
-        compact ? "px-3 py-2 text-[11px]" : "px-4 py-2.5 text-[13px] sm:px-5 sm:py-3 sm:text-[15px]",
+        "group relative inline-flex items-center justify-center gap-1.5 overflow-hidden rounded-full border font-black leading-none whitespace-nowrap transition-all duration-200 hover:-translate-y-0.5",
+        compact ? "min-h-8 px-2 py-1 text-[11px]" : "min-h-9 px-2.5 py-1.5 text-xs",
+        current.root,
       )}
       dir="rtl"
     >
-      <span className="pointer-events-none absolute inset-0 rounded-full bg-[radial-gradient(circle_at_14%_18%,rgba(192,132,252,0.15),transparent_34%),radial-gradient(circle_at_92%_84%,rgba(167,139,250,0.16),transparent_36%)]" />
-      <span className="pointer-events-none absolute -right-1 top-1/2 h-8 w-8 -translate-y-1/2 rounded-full border border-violet-300/50 sm:h-10 sm:w-10" style={{ animation: "statusRipple 2.8s ease-out infinite" }} />
-      <span className="pointer-events-none absolute -right-1 top-1/2 h-8 w-8 -translate-y-1/2 rounded-full border border-violet-200/70 sm:h-10 sm:w-10" style={{ animation: "statusRipple 2.8s ease-out 1.1s infinite" }} />
-      <span className="pointer-events-none absolute right-12 top-0.5 flex items-center gap-1 sm:right-14">
-        <span className="h-1.5 w-1.5 rounded-full bg-violet-400/80" style={{ animation: "statusSparkle 2.2s ease-in-out infinite" }} />
-        <span className="h-2.5 w-2.5 rounded-full bg-violet-300/85" style={{ animation: "statusSparkle 2.2s ease-in-out 0.35s infinite" }} />
+      <span className={cn("pointer-events-none absolute inset-y-[-1px] z-0 w-1/2 translate-x-[140%] bg-gradient-to-r from-transparent to-transparent opacity-0 blur-[1px]", current.shimmer)} style={{ animation: "statusSoftShimmer 3.1s ease-in-out infinite" }} />
+      <span className="relative z-10 pt-px">{text}</span>
+      <span className={cn("relative z-10 grid shrink-0 place-items-center rounded-full text-white ring-1 ring-white/45", compact ? "h-5 w-5" : "h-[22px] w-[22px]", current.icon)}>
+        <CheckCircle2 className={compact ? "h-3 w-3" : "h-3.5 w-3.5"} />
       </span>
-      <span className="relative z-10 whitespace-nowrap">{text}</span>
-      <span className="relative z-10 grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[linear-gradient(180deg,#9b6bff,#7c3aed)] text-white shadow-[0_12px_24px_rgba(124,58,237,0.26)] transition-all duration-300 group-hover:scale-[1.04] group-hover:rotate-[6deg] sm:h-9 sm:w-9">
-        <CheckCircle2 className={compact ? "h-4 w-4" : "h-[18px] w-[18px] sm:h-5 sm:w-5"} />
-      </span>
-      <style jsx>{`
-        @keyframes statusRipple {
-          0% { opacity: 0; transform: translateY(-50%) scale(0.78); }
-          18% { opacity: 0.65; }
-          100% { opacity: 0; transform: translateY(-50%) scale(1.45); }
-        }
-        @keyframes statusSparkle {
-          0%, 100% { opacity: 0.35; transform: translateY(0) scale(0.85); }
-          50% { opacity: 1; transform: translateY(-2px) scale(1.08); }
-        }
-      `}</style>
+      <style jsx>{`\n        @keyframes statusSoftShimmer {\n          0%, 56%, 100% { opacity: 0; transform: translateX(140%); }\n          70% { opacity: 1; }\n          88% { opacity: 0; transform: translateX(-140%); }\n        }\n      `}</style>
     </span>
   );
 }

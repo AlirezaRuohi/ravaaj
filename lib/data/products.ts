@@ -259,7 +259,7 @@ export async function dbGetProductBySlug(rawSlug: string, userId?: string): Prom
     description: p.description ?? meta.description ?? "",
     category: p.category ?? meta.category ?? "",
     kind: (p.kind ?? meta.kind ?? "website") as ProductKind,
-    status: (p.stage ?? meta.status ?? "active") as ProductDetail["status"],
+    status: normalizeProductDetailStatus(p.stage ?? meta.status ?? p.status ?? "active"),
     officialUrl: p.website ?? meta.officialUrl ?? "",
     demoUrl: p.demoUrl ?? meta.demoUrl ?? "",
     icon: resolveProductIcon(rawMeta as PublicProductMetadata),
@@ -316,6 +316,23 @@ export type ProductSubmission = {
   accessModel?: string;
   launchAt?: string; // تاریخِ رونماییِ زمان‌بندی‌شده (ISO)؛ اگر آینده باشد، در «رونمایی‌های بعدی» می‌آید.
 };
+
+function normalizeProductDetailStatus(value: unknown): ProductDetail["status"] {
+  const raw = typeof value === "string" ? value.trim() : "";
+  const s = raw.toLowerCase();
+  if (["active", "beta", "building", "ready", "preorder", "out-of-stock", "prototype", "stopped"].includes(s)) {
+    return s as ProductDetail["status"];
+  }
+  if (["published", "approved", "فعال", "منتشر شده", "تأییدشده", "تاییدشده", "آماده استفاده"].includes(s)) return "active";
+  if (s.includes("beta") || raw.includes("بتا") || raw.includes("آزمایشی")) return "beta";
+  if (s.includes("prototype") || raw.includes("نمونه") || raw.includes("ایده")) return "prototype";
+  if (s.includes("preorder") || raw.includes("پیش‌فروش") || raw.includes("پیش فروش")) return "preorder";
+  if (s.includes("out-of-stock") || raw.includes("ناموجود")) return "out-of-stock";
+  if (s.includes("stopped") || raw.includes("متوقف") || raw.includes("paused")) return "stopped";
+  if (s.includes("ready") || raw.includes("آماده عرضه") || raw.includes("آماده انتشار") || raw.includes("آماده معرفی")) return "ready";
+  if (s.includes("building") || s.includes("pending_review") || s.includes("needs_edit") || s.includes("draft") || raw.includes("ساخت") || raw.includes("بررسی") || raw.includes("اصلاح")) return "building";
+  return "active";
+}
 
 // نگاشتِ وضعیتِ DB به برچسبِ فارسی برای «اطلاعات محصول».
 function productStatusLabel(s: string): string {
