@@ -1611,7 +1611,7 @@ function ProductManageDetail({
         const gallery = normalizeProductGallery(p.gallery, item.name);
         const firstImage = gallery[0];
         const v = (p.videoUrl as string) || ((p.video as { src?: string; url?: string })?.src ?? (p.video as { src?: string; url?: string })?.url) || "";
-        const c = (p.cover as string) || firstImage?.src || firstImage?.url || item.cover || "";
+        const c = (p.cover as string) || firstImage?.src || item.cover || "";
         const i = (p.icon as string) || item.iconImage || "";
         setVideoUrl(typeof v === "string" ? v : "");
         setCover(typeof c === "string" ? c : "");
