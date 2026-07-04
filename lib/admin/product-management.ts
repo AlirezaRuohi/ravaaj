@@ -596,7 +596,7 @@ export async function createAdminProduct(payload: ProductSavePayload, ctx: Produ
   const title = str(payload.title ?? payload.name);
   if (!title) return { ok: false as const, status: 400, error: "عنوان محصول الزامی است." };
   if (!str(payload.tagline)) return { ok: false as const, status: 400, error: "توضیح زیر عنوان محصول الزامی است." };
-  if (!str(payload.shortDescription)) return { ok: false as const, status: 400, error: "توضیح کوتاه هدر محصول الزامی است." };
+  if (!str(payload.shortDescription)) return { ok: false as const, status: 400, error: "توضیح کوتاه محصول الزامی است." };
   if (!str(payload.description)) return { ok: false as const, status: 400, error: "توضیحات محصول الزامی است." };
   if (!str(payload.category)) return { ok: false as const, status: 400, error: "دسته‌بندی محصول الزامی است." };
   const creatorId = str(payload.creatorId);

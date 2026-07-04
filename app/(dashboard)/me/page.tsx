@@ -371,6 +371,42 @@ function goToDashboardView(view: DashboardView, extraQuery?: string) {
   window.scrollTo(0, 0); // viewِ جدیدِ داشبورد → بالای صفحه
 }
 
+function dashboardViewFromHref(href: string): DashboardView | null {
+  if (typeof window === "undefined") return null;
+
+  try {
+    const url = new URL(href, window.location.origin);
+    if (url.origin !== window.location.origin || url.pathname !== "/me") return null;
+
+    const view = url.searchParams.get("view");
+    return view ? (isDashboardView(view) ? view : null) : "for-me";
+  } catch {
+    return null;
+  }
+}
+
+function navigateFromDashboard(href: string) {
+  if (typeof window === "undefined") return;
+
+  const view = dashboardViewFromHref(href);
+  if (view) {
+    const url = new URL(href, window.location.origin);
+    url.searchParams.delete("view");
+    const extraQuery = url.searchParams.toString();
+    goToDashboardView(view, extraQuery || undefined);
+    return;
+  }
+
+  window.location.assign(href);
+}
+
+function handleDashboardLinkClick(href: string, event: ReactMouseEvent<HTMLAnchorElement>) {
+  if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+
+  event.preventDefault();
+  navigateFromDashboard(href);
+}
+
 const quickActions: { title: string; description: string; icon: LucideIcon; tone: Tone; view: DashboardView }[] = [
   { title: "ثبت محصول", description: "محصول جدید ثبت کن", icon: Box, tone: "emerald", view: "product-submit" },
   { title: "ثبت نیاز", description: "نیاز جدید ثبت کن", icon: ClipboardList, tone: "sky", view: "need-submit" },
@@ -913,7 +949,16 @@ function ForMeActivityFeed({ activity }: { activity: OverviewActivity[] }) {
                   </button>
                 );
               }
-              return a.href ? <Link key={i} href={a.href} className="block w-full">{row}</Link> : <div key={i} className="block w-full">{row}</div>;
+              return a.href ? (
+                <Link
+                  key={i}
+                  href={a.href}
+                  onClick={(event) => handleDashboardLinkClick(a.href!, event)}
+                  className="block w-full"
+                >
+                  {row}
+                </Link>
+              ) : <div key={i} className="block w-full">{row}</div>;
             })}
           </div>
           {activity.length > INITIAL ? (
@@ -1169,6 +1214,7 @@ function ForMeOverviewCards({ metrics }: { metrics: OverviewMetrics | null }) {
           <Link
             key={item.title}
             href={item.href}
+            onClick={(event) => handleDashboardLinkClick(item.href, event)}
             className="group min-h-[190px] rounded-[2rem] border border-violet-100 bg-white p-5 text-right shadow-[0_14px_38px_rgba(76,29,149,0.045)] transition hover:-translate-y-0.5 hover:border-violet-200 hover:shadow-[0_18px_46px_rgba(76,29,149,0.07)] lg:p-6"
           >
             <div className="mb-5 flex items-center justify-between">
@@ -3022,7 +3068,7 @@ function ProductsDashboardPanel() {
     language: vals.language ?? p.language,
     accessModel: vals.accessModel ?? p.accessModel,
     website: vals.website ?? p.website,
-    badges: productListFromText(vals.badges ?? productTextFromList(p.badges)).map((title) => ({ title })),
+    badges: p.badges,
     relatedProducts: p.relatedProducts,
   });
 
@@ -3036,7 +3082,7 @@ function ProductsDashboardPanel() {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       credentials: "include",
-      body: JSON.stringify({ name: vals.name, tagline: vals.tagline, shortDescription: vals.shortDescription, description: vals.description, category: vals.category, platform: vals.platform, language: vals.language, accessModel: vals.accessModel, website: vals.website, badges: productListFromText(vals.badges ?? "").map((title) => ({ title })) }),
+      body: JSON.stringify({ name: vals.name, tagline: vals.tagline, shortDescription: vals.shortDescription, description: vals.description, category: vals.category, platform: vals.platform, language: vals.language, accessModel: vals.accessModel, website: vals.website }),
     }).catch(() => {});
   };
 
@@ -3061,16 +3107,15 @@ function ProductsDashboardPanel() {
           fields={[
             { key: "name", label: "نام محصول" },
             { key: "tagline", label: "توضیح زیر عنوان", maxLength: PRODUCT_TAGLINE_MAX_LENGTH, hint: `${(editing.tagline ?? "").length}/${PRODUCT_TAGLINE_MAX_LENGTH} کاراکتر` },
-            { key: "shortDescription", label: "توضیح کوتاه هدر محصول", type: "textarea", maxLength: PRODUCT_SHORT_DESCRIPTION_MAX_LENGTH, hint: "این متن فقط زیر عنوان و آیکون صفحه محصول نمایش داده می‌شود." },
+            { key: "shortDescription", label: "توضیح کوتاه", type: "textarea", maxLength: PRODUCT_SHORT_DESCRIPTION_MAX_LENGTH, hint: "یک توضیح کوتاه که زیر نام و آیکون صفحه محصول نمایش داده می‌شود." },
+            { key: "description", label: "معرفی کامل محصول", type: "textarea", maxLength: PRODUCT_DESCRIPTION_MAX_LENGTH },
             { key: "category", label: "دسته‌بندی" },
             { key: "platform", label: "پلتفرم" },
             { key: "language", label: "زبان" },
             { key: "accessModel", label: "مدل دسترسی" },
             { key: "website", label: "لینک رسمی" },
-            { key: "badges", label: "نشان‌های محصول", type: "textarea" },
-            { key: "description", label: "معرفی کامل محصول", type: "textarea", maxLength: PRODUCT_DESCRIPTION_MAX_LENGTH },
           ]}
-          initial={{ name: editing.name, tagline: editing.tagline, shortDescription: editing.shortDescription, category: editing.category, platform: editing.platform, language: editing.language, accessModel: editing.accessModel, website: editing.website, badges: productTextFromList(editing.badges), description: editing.description }}
+          initial={{ name: editing.name, tagline: editing.tagline, shortDescription: editing.shortDescription, category: editing.category, platform: editing.platform, language: editing.language, accessModel: editing.accessModel, website: editing.website, description: editing.description }}
           onSave={saveEdit}
           onCancel={() => setEditing(null)}
         />
@@ -3207,7 +3252,7 @@ function ProductsDashboardPanel() {
         ) : sortedProducts.length === 0 ? (
           <div className="rounded-[1.4rem] border border-dashed border-violet-200 bg-violet-50/40 px-4 py-10 text-center">
             <p className="text-sm font-black text-slate-700">هنوز محصولی ثبت نکرده‌ای.</p>
-            <Link href="/me?view=product-submit" className="mt-3 inline-block rounded-2xl bg-[#35108E] px-5 py-2.5 text-sm font-black text-white transition hover:bg-[#18133D]">
+            <Link href="/me?view=product-submit" onClick={(event) => handleDashboardLinkClick("/me?view=product-submit", event)} className="mt-3 inline-block rounded-2xl bg-[#35108E] px-5 py-2.5 text-sm font-black text-white transition hover:bg-[#18133D]">
               ثبت محصول جدید
             </Link>
           </div>
@@ -7961,7 +8006,7 @@ function SummarySection() {
           const tone = toneClasses[item.tone];
 
           return (
-            <Link key={item.title} href={item.href} className="group rounded-3xl border border-violet-100 bg-white p-4 text-right transition hover:-translate-y-1 hover:border-violet-200 hover:shadow-[0_16px_34px_rgba(76,29,149,0.06)]">
+            <Link key={item.title} href={item.href} onClick={(event) => handleDashboardLinkClick(item.href, event)} className="group rounded-3xl border border-violet-100 bg-white p-4 text-right transition hover:-translate-y-1 hover:border-violet-200 hover:shadow-[0_16px_34px_rgba(76,29,149,0.06)]">
               <div className="mb-4 flex items-center justify-between">
                 <span className={cn("grid h-11 w-11 place-items-center rounded-2xl", tone.soft, tone.text)}>
                   <Icon className="h-5 w-5" />

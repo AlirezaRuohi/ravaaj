@@ -1888,7 +1888,7 @@ function ProductEditor({
               <Field label="توضیح زیر عنوان" hint={`${draft.tagline.length}/${PRODUCT_TAGLINE_MAX_LENGTH} کاراکتر؛ برای خط کوتاه زیر نام محصول.`}>
                 <TextInput value={draft.tagline} onChange={(v) => set("tagline", v)} placeholder="وب‌سایت رزرو آنلاین میز برای کافه‌ها و رستوران‌ها" maxLength={PRODUCT_TAGLINE_MAX_LENGTH} />
               </Field>
-              <Field label="توضیح کوتاه هدر محصول" hint="این متن فقط زیر عنوان و آیکون صفحه جزئیات نمایش داده می‌شود و با معرفی کامل فرق دارد.">
+              <Field label="توضیح کوتاه" hint="یک توضیح کوتاه که زیر نام و آیکون صفحه محصول نمایش داده می‌شود.">
                 <TextArea value={draft.shortDescription} onChange={(v) => set("shortDescription", v)} rows={3} maxLength={PRODUCT_SHORT_DESCRIPTION_MAX_LENGTH} placeholder="رزرویار به رستوران‌ها و کافه‌ها کمک می‌کند رزرو میزها را آنلاین، ساده و منظم مدیریت کنند..." />
               </Field>
               <Field label="معرفی کامل محصول"><TextArea value={draft.description} onChange={(v) => set("description", v)} rows={6} maxLength={PRODUCT_DESCRIPTION_MAX_LENGTH} /></Field>
