@@ -1579,48 +1579,63 @@ function DiscussionsTab({ discussions, slug, onDiscussionAdded, onDiscussionRemo
         </div>
       </div>
 
-      <div className="mb-4 rounded-[1.5rem] border border-slate-200 bg-white p-3 shadow-[0_10px_28px_rgba(15,23,42,0.035)]">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-3 px-1">
-          <div className="flex items-center gap-2">
-            <span className="grid h-9 w-9 place-items-center rounded-2xl bg-violet-50 text-violet-700 ring-1 ring-violet-100">
-              <Tags className="h-4 w-4" />
-            </span>
-            <div>
-              <h3 className="text-sm font-black text-slate-900">فیلتر گفت‌وگوها</h3>
-              <p className="mt-0.5 text-[11px] font-bold text-slate-400">فقط گفت‌وگوهای همان دسته را نمایش بده.</p>
+      {localDiscussions.length > 0 && (
+        <>
+          <div className="my-4 flex items-center gap-3 px-2" aria-hidden="true">
+            <span className="h-px flex-1 border-t border-dashed border-violet-200/80" />
+            <span className="h-1.5 w-1.5 rounded-full bg-violet-200 shadow-[0_0_0_4px_rgba(139,92,246,0.08)]" />
+            <span className="h-px flex-1 border-t border-dashed border-violet-200/80" />
+          </div>
+
+          <div className="mb-4 rounded-[1.5rem] border border-slate-200 bg-white p-3 shadow-[0_10px_28px_rgba(15,23,42,0.035)]">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-3 px-1">
+              <div className="flex items-center gap-2">
+                <span className="grid h-9 w-9 place-items-center rounded-2xl bg-violet-50 text-violet-700 ring-1 ring-violet-100">
+                  <Tags className="h-4 w-4" />
+                </span>
+                <div>
+                  <h3 className="text-sm font-black text-slate-900">فیلتر گفت‌وگوها</h3>
+                  <p className="mt-0.5 text-[11px] font-bold text-slate-400">فقط گفت‌وگوهای همان دسته را نمایش بده.</p>
+                </div>
+              </div>
+              <span className="rounded-full bg-slate-50 px-3 py-1.5 text-[11px] font-black text-slate-500 ring-1 ring-slate-200">
+                {filteredDiscussions.length} مورد
+              </span>
+            </div>
+
+            <div className="flex flex-nowrap gap-2 overflow-x-auto pb-1 [scrollbar-width:none] sm:flex-wrap sm:overflow-visible sm:pb-0 [&::-webkit-scrollbar]:hidden">
+              {filterOptions.map((tag) => {
+                const isActive = activeFilter === tag;
+                const label = tag === "همه" ? "همه" : tag;
+
+                return (
+                  <button
+                    key={`discussion-filter-${tag}`}
+                    type="button"
+                    onClick={() => setActiveFilter(tag)}
+                    className={cn(
+                      "inline-flex h-10 shrink-0 cursor-pointer items-center justify-center rounded-2xl border px-4 text-xs font-black transition-all duration-300 focus:outline-none focus:ring-4 focus:ring-violet-100",
+                      isActive
+                        ? "border-violet-600 bg-violet-600 text-white shadow-[0_10px_24px_rgba(109,40,217,0.18)]"
+                        : "border-slate-200 bg-slate-50 text-slate-500 hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700",
+                    )}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
             </div>
           </div>
-          <span className="rounded-full bg-slate-50 px-3 py-1.5 text-[11px] font-black text-slate-500 ring-1 ring-slate-200">
-            {filteredDiscussions.length} مورد
-          </span>
-        </div>
-
-        <div className="flex flex-nowrap gap-2 overflow-x-auto pb-1 [scrollbar-width:none] sm:flex-wrap sm:overflow-visible sm:pb-0 [&::-webkit-scrollbar]:hidden">
-          {filterOptions.map((tag) => {
-            const isActive = activeFilter === tag;
-            const label = tag === "همه" ? "همه" : tag;
-
-            return (
-              <button
-                key={`discussion-filter-${tag}`}
-                type="button"
-                onClick={() => setActiveFilter(tag)}
-                className={cn(
-                  "inline-flex h-10 shrink-0 cursor-pointer items-center justify-center rounded-2xl border px-4 text-xs font-black transition-all duration-300 focus:outline-none focus:ring-4 focus:ring-violet-100",
-                  isActive
-                    ? "border-violet-600 bg-violet-600 text-white shadow-[0_10px_24px_rgba(109,40,217,0.18)]"
-                    : "border-slate-200 bg-slate-50 text-slate-500 hover:-translate-y-0.5 hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700",
-                )}
-              >
-                {label}
-              </button>
-            );
-          })}
-        </div>
-      </div>
+        </>
+      )}
 
       <div className="space-y-3">
-        {filteredDiscussions.length > 0 ? (
+        {localDiscussions.length === 0 ? (
+          <div className="rounded-[1.5rem] border border-dashed border-violet-200 bg-violet-50/45 p-6 text-center">
+            <MessageCircle className="mx-auto h-8 w-8 text-violet-500" />
+            <p className="mt-3 text-sm font-black text-slate-800">گفت‌وگویی ثبت نشده است.</p>
+          </div>
+        ) : filteredDiscussions.length > 0 ? (
           filteredDiscussions.map((discussion) => {
             const discussionKey = getDiscussionKey(discussion);
             const extraReplies = [...(discussion.replies ?? []), ...(discussionReplies[discussionKey] ?? [])];
@@ -1779,8 +1794,8 @@ function DiscussionsTab({ discussions, slug, onDiscussionAdded, onDiscussionRemo
         ) : (
           <div className="rounded-[1.5rem] border border-dashed border-violet-200 bg-violet-50/50 p-6 text-center">
             <MessageCircle className="mx-auto h-8 w-8 text-violet-500" />
-            <p className="mt-3 text-sm font-black text-slate-800">برای این فیلتر هنوز گفت‌وگویی ثبت نشده است.</p>
-            <p className="mt-1 text-xs font-bold leading-6 text-slate-500">اولین سوال یا بازخورد را با همین تگ ارسال کن.</p>
+            <p className="mt-3 text-sm font-black text-slate-800">برای این فیلتر گفت‌وگویی ثبت نشده است.</p>
+            <p className="mt-1 text-xs font-bold leading-6 text-slate-500">یک دسته دیگر را انتخاب کن یا گفت‌وگوی تازه‌ای ثبت کن.</p>
           </div>
         )}
       </div>

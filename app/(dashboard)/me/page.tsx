@@ -6886,7 +6886,7 @@ function AccountDashboardPanel() {
                   type="button"
                   onClick={() => {
                     if (user) setForm({ name: user.name ?? "", username: user.username ?? "", email: user.email ?? "", city: user.city ?? "", bio: user.bio ?? "" });
-                                  }}
+                  }}
                   className="min-h-[52px] flex-1 rounded-[20px] border border-violet-100 bg-white text-sm font-black text-slate-600 transition hover:-translate-y-0.5 hover:bg-violet-50 hover:text-violet-700"
                 >
                   لغو تغییرات
