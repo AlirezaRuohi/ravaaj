@@ -84,7 +84,7 @@ export function DashboardToastHost() {
     return () => window.removeEventListener(DASHBOARD_TOAST_EVENT, handleToast);
   }, []);
 
-  const timers = useMemo(() => new Map<string, ReturnType<typeof window.setTimeout>>(), []);
+  const timers = useMemo(() => new Map<string, number>(), []);
 
   useEffect(() => {
     toasts.forEach((toast) => {
