@@ -1,5 +1,5 @@
 import { ravajSearchItems } from "@/data/ravaj-search-data";
-import { normalizeRavajBadges } from "@/lib/ravaj-badges";
+import { normalizeRavajBadge, normalizeRavajBadges } from "@/lib/ravaj-badges";
 
 export type ProductKind = "website" | "app" | "physical" | "saas" | "ai" | "plugin" | "api" | "mvp" | "digital";
 export type ProductStatus = "active" | "beta" | "building" | "ready" | "preorder" | "out-of-stock" | "prototype" | "stopped";
@@ -565,9 +565,24 @@ export const testProducts: ProductDetail[] = [
   },
 ];
 
+function normalizeProductDetailBadges(badges: ProductDetail["badges"], limit?: number): ProductDetail["badges"] {
+  const seen = new Set<string>();
+  const normalized: ProductDetail["badges"] = [];
+
+  for (const badge of badges) {
+    const title = typeof badge === "string" ? normalizeRavajBadge(badge) : normalizeRavajBadge(badge.title);
+    if (!title || seen.has(title)) continue;
+    seen.add(title);
+    normalized.push(typeof badge === "string" ? title : { ...badge, title });
+    if (limit && normalized.length >= limit) break;
+  }
+
+  return normalized;
+}
+
 const mutableProducts: ProductDetail[] = testProducts.map((product: ProductDetail) => ({
   ...product,
-  badges: normalizeRavajBadges(product.badges, 3),
+  badges: normalizeProductDetailBadges(product.badges, 3),
   discussions: [...product.discussions],
   reactions: product.reactions.map((reaction: ProductReaction) => ({ ...reaction })),
 }));
