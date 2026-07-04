@@ -1415,6 +1415,10 @@ export default function NeedDetailsPage() {
   const [isNeedLoading, setIsNeedLoading] = useState(true);
   const [needNotFound, setNeedNotFound] = useState(false);
 
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: "auto" });
+  }, [slug]);
+
   // داده‌ی زندهٔ نیاز را فقط از DB بگیر؛ داده نمونه یا fallback نمایشی نداریم.
   useEffect(() => {
     if (!slug) return;
@@ -1762,11 +1766,7 @@ export default function NeedDetailsPage() {
   }, [slug]);
   useEffect(() => {
     if (!highlightDbId) return;
-    const t = window.setTimeout(() => {
-      const el = document.getElementById(`discussion-${highlightDbId}`) ?? document.getElementById("discussions");
-      el?.scrollIntoView({ behavior: "smooth", block: "center" });
-    }, 300);
-    return () => window.clearTimeout(t);
+    // فقط هایلایت کن؛ هنگام ورود به صفحه جزئیات، صفحه باید از بالا باز شود.
   }, [highlightDbId, discussionItems.length]);
 
   const addDiscussion = async () => {

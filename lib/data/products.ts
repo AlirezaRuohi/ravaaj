@@ -420,14 +420,14 @@ export async function dbGetProductBySlug(rawSlug: string, userId?: string): Prom
       }
     : {};
 
-  // آواتارِ واقعیِ سازنده از ردیفِ User؛ برای محصولِ ساخته‌شده نامِ زنده هم به‌روز می‌شود.
-  // اگر سازنده آواتارِ واقعی نداشته باشد، avatarUrl تهی می‌ماند و UI همان گرادینت + avatarText را نشان می‌دهد.
+  // آواتارِ واقعی/انتخابی سازنده از ردیف User می‌آید؛ اگر نبود پیش‌فرض رواج نمایش داده می‌شود.
   const baseCreator = meta.creator;
   const creator = baseCreator
     ? {
         ...baseCreator,
         name: (isUserCreated ? p.creator?.name : baseCreator.name) || baseCreator.name,
-        avatarUrl: p.creator?.avatar || baseCreator.avatarUrl,
+        bio: "",
+        avatarUrl: p.creator?.avatar || baseCreator.avatarUrl || "ravag",
       }
     : baseCreator;
 
@@ -582,7 +582,7 @@ async function uniqueSlug(base: string): Promise<string> {
   return slug;
 }
 
-export async function dbCreateProduct(input: ProductSubmission, owner: { id: string; name: string | null }) {
+export async function dbCreateProduct(input: ProductSubmission, owner: { id: string; name: string | null; avatar?: string | null }) {
   const slug = await uniqueSlug(slugify(input.slug?.trim() ? input.slug : input.name));
   const kind = CATEGORY_TO_KIND[input.category] ?? "website";
   const creatorName = owner.name ?? "سازنده رواج";
@@ -607,8 +607,9 @@ export async function dbCreateProduct(input: ProductSubmission, owner: { id: str
     lastUpdate: "همین حالا",
     creator: {
       name: creatorName,
-      bio: "سازنده‌ای که محصول خود را برای کشف و بازخورد در رواج معرفی کرده است.",
+      bio: "",
       avatarText: creatorName.slice(0, 2),
+      avatarUrl: owner.avatar || "ravag",
       rating: "—",
       followers: "0",
       products: "1",

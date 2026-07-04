@@ -3385,11 +3385,7 @@ function CampaignDiscussions({ slug }: { slug: string }) {
   }, [slug]);
   useEffect(() => {
     if (!highlightId || loading) return;
-    const t = window.setTimeout(() => {
-      const el = document.getElementById(`discussion-${highlightId}`) ?? document.getElementById("discussions");
-      el?.scrollIntoView({ behavior: "smooth", block: "center" });
-    }, 300);
-    return () => window.clearTimeout(t);
+    // فقط هایلایت کن؛ هنگام ورود به صفحه جزئیات، صفحه باید از بالا باز شود.
   }, [highlightId, loading, items.length]);
 
   const submit = async () => {
@@ -3600,6 +3596,10 @@ function HamrahiDetailFunctionalPageContent({ mediaItems = defaultHamrahiMediaIt
   const [youSupport, setYouSupport] = useState(false);
   const [activeTab, setActiveTab] = useState<string>("intro");
   const [selectedPackage, setSelectedPackage] = useState("silver");
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: "auto" });
+  }, [params?.slug]);
 
   useEffect(() => {
     let active = true;

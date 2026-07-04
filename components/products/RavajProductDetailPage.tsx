@@ -1204,48 +1204,29 @@ function Sidebar({ product, onCreatorChat }: { product: ProductDetail; onCreator
   return (
     <aside className="space-y-4 xl:space-y-5" dir="rtl">
       <Card title="سازنده محصول">
-        <div className="group/creator flex items-center gap-3 rounded-[1.35rem] p-1 transition-all duration-300 hover:bg-violet-50/60 sm:gap-4">
+        <div className="group/creator flex items-center gap-3 rounded-[1.35rem] border border-violet-100 bg-white p-3 shadow-[0_12px_28px_rgba(88,28,135,0.05)] transition-all duration-300 hover:border-violet-200 hover:bg-violet-50/40 hover:shadow-[0_16px_34px_rgba(88,28,135,0.08)] sm:gap-4 sm:p-4">
           <div className="relative shrink-0">
             <span className="absolute -inset-2 rounded-[1.65rem] bg-violet-500/10 opacity-0 blur-xl transition-all duration-500 group-hover/creator:opacity-100" />
-            {product.creator.avatarUrl ? (
-              <UserAvatar
-                avatar={product.creator.avatarUrl}
-                name={product.creator.name}
-                className="relative h-16 w-16 rounded-[1.35rem] text-2xl shadow-[0_16px_34px_rgba(109,40,217,0.26)] ring-4 ring-violet-50 transition-all duration-500 group-hover/creator:-rotate-2 group-hover/creator:scale-[1.04] group-hover/creator:shadow-[0_20px_42px_rgba(109,40,217,0.32)]"
-              />
-            ) : (
-              <div className="relative grid h-16 w-16 place-items-center overflow-hidden rounded-[1.35rem] bg-gradient-to-br from-violet-700 via-violet-500 to-fuchsia-400 text-2xl font-black text-white shadow-[0_16px_34px_rgba(109,40,217,0.26)] ring-4 ring-violet-50 transition-all duration-500 group-hover/creator:-rotate-2 group-hover/creator:scale-[1.04] group-hover/creator:shadow-[0_20px_42px_rgba(109,40,217,0.32)]">
-                <span className="absolute inset-x-0 top-0 h-1/2 bg-white/15" />
-                <span className="absolute -bottom-8 -left-8 h-16 w-16 rounded-full bg-white/15 blur-xl" />
-                <span className="relative tracking-tight">{product.creator.avatarText}</span>
-              </div>
-            )}
+            <UserAvatar
+              avatar={product.creator.avatarUrl || "ravag"}
+              name={product.creator.name}
+              className="relative h-16 w-16 rounded-[1.35rem] text-2xl shadow-[0_16px_34px_rgba(109,40,217,0.20)] ring-4 ring-violet-50 transition-all duration-500 group-hover/creator:scale-[1.03] group-hover/creator:shadow-[0_20px_42px_rgba(109,40,217,0.26)]"
+              imgClassName={product.creator.avatarUrl?.startsWith("http") || product.creator.avatarUrl?.startsWith("/") || product.creator.avatarUrl?.startsWith("data:") ? "h-full w-full object-cover" : "h-full w-full object-contain p-1"}
+            />
           </div>
           <div className="min-w-0 flex-1">
             <p className="text-base font-black text-slate-950 sm:text-lg">{product.creator.name}</p>
-            <p className="mt-1.5 text-xs font-bold leading-6 text-slate-500 sm:mt-2 sm:text-sm sm:leading-7">{product.creator.bio}</p>
-          </div>
-        </div>
-        <div className="relative mt-5 rounded-[1.45rem] bg-slate-50/95 p-3 text-center shadow-inner shadow-slate-200/40">
-          <span className="pointer-events-none absolute inset-y-5 right-1/3 w-px rounded-full bg-slate-200/80" />
-          <span className="pointer-events-none absolute inset-y-5 right-2/3 w-px rounded-full bg-slate-200/80" />
-          <div className="relative grid grid-cols-3">
-            <MiniStat label="امتیاز" value={product.creator.rating} />
-            <MiniStat label="دنبال‌کننده" value={product.creator.followers} />
-            <MiniStat label="محصول" value={product.creator.products} />
           </div>
         </div>
         <button
           type="button"
           onClick={onCreatorChat}
-          className="group/creatorBtn relative mt-5 inline-flex h-14 w-full cursor-pointer items-center justify-center gap-3 overflow-hidden rounded-[1.45rem] border border-violet-200/80 bg-violet-50/80 px-5 text-base font-black text-violet-700 shadow-[0_10px_24px_rgba(109,40,217,0.06)] transition-all duration-500 ease-out hover:-translate-y-1 hover:border-violet-300 hover:bg-white hover:text-violet-800 hover:shadow-[0_16px_34px_rgba(109,40,217,0.12)] active:translate-y-0 active:scale-[0.985] focus:outline-none focus:ring-4 focus:ring-violet-100"
+          className="group/creatorBtn relative mt-4 inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-[1.25rem] border border-violet-200/80 bg-violet-50/80 px-4 text-sm font-black text-violet-700 shadow-[0_10px_24px_rgba(109,40,217,0.06)] transition-all duration-300 ease-out hover:border-violet-300 hover:bg-white hover:text-violet-800 hover:shadow-[0_14px_30px_rgba(109,40,217,0.12)] active:scale-[0.985] focus:outline-none focus:ring-4 focus:ring-violet-100"
         >
-          <span className="pointer-events-none absolute inset-0 rounded-[1.45rem] border border-transparent transition-all duration-500 group-hover/creatorBtn:border-violet-200" />
-          <span className="pointer-events-none absolute bottom-2 left-8 right-8 h-px origin-center scale-x-0 rounded-full bg-violet-300/80 transition-transform duration-500 ease-out group-hover/creatorBtn:scale-x-100" />
-          <span className="relative grid h-9 w-9 place-items-center rounded-2xl bg-white text-violet-700 shadow-[0_8px_18px_rgba(109,40,217,0.08)] ring-1 ring-violet-100 transition-all duration-500 group-hover/creatorBtn:-translate-y-0.5 group-hover/creatorBtn:rotate-[-6deg] group-hover/creatorBtn:scale-105 group-hover/creatorBtn:bg-violet-100 group-hover/creatorBtn:shadow-[0_12px_24px_rgba(109,40,217,0.12)]">
-            <MessageCircle className="h-5 w-5 transition-transform duration-500 group-hover/creatorBtn:scale-110" />
+          <span className="relative grid h-8 w-8 place-items-center rounded-xl bg-white text-violet-700 shadow-[0_8px_18px_rgba(109,40,217,0.08)] ring-1 ring-violet-100 transition-all duration-300 group-hover/creatorBtn:scale-105 group-hover/creatorBtn:bg-violet-100">
+            <MessageCircle className="h-4 w-4 transition-transform duration-300 group-hover/creatorBtn:scale-110" />
           </span>
-          <span className="relative transition-transform duration-500 group-hover/creatorBtn:-translate-x-1">گفت‌وگو با سازنده</span>
+          <span className="relative">گفت‌وگو با سازنده</span>
         </button>
       </Card>
 
@@ -2018,7 +1999,7 @@ function SimilarProductsTab({ products }: { products: SimilarProduct[] }) {
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {products.map((product) => {
           const card = (
-            <article className="h-full overflow-hidden rounded-3xl border border-slate-200 bg-white p-4 transition duration-300 hover:-translate-y-1 hover:border-violet-200 hover:shadow-[0_18px_42px_rgba(88,28,135,0.08)]">
+            <article className="h-full overflow-hidden rounded-3xl border border-slate-200 bg-white p-4 transition duration-300 hover:border-violet-200 hover:shadow-[0_18px_42px_rgba(88,28,135,0.08)]">
               <div className={cn("mb-4 grid h-16 place-items-center overflow-hidden rounded-2xl bg-gradient-to-br text-sm font-black text-white", product.accent)}>
                 {product.icon || product.cover ? <img src={product.icon || product.cover} alt={product.name} className="h-full w-full object-cover" /> : product.name.slice(0, 2)}
               </div>
@@ -2166,6 +2147,10 @@ export default function RavajProductDetailPage({ product, initialInteraction }: 
   const [highlightDiscussion, setHighlightDiscussion] = useState<string | undefined>(undefined);
 
   useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: "auto" });
+  }, [product.slug]);
+
+  useEffect(() => {
     setExtraDiscussions(0);
   }, [product.slug]);
 
@@ -2174,10 +2159,6 @@ export default function RavajProductDetailPage({ product, initialInteraction }: 
     if (!id) return;
     setHighlightDiscussion(id);
     setActiveTab("discussions");
-    const t = window.setTimeout(() => {
-      document.getElementById(`discussion-${id}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
-    }, 200);
-    return () => window.clearTimeout(t);
   }, [product.slug]);
 
   const handleVoteButtonClick = () => {
