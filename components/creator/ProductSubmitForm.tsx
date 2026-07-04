@@ -13,6 +13,7 @@ import {
   FileText,
   Globe2,
   Image as ImageIcon,
+  ImagePlus,
   Link2,
   Loader2,
   MessageSquare,
@@ -557,8 +558,8 @@ function Step1({
               {form.features.map((feat) => (
                 <li key={feat} className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-2 text-sm font-bold text-[#18133D]">
                   <span className="flex items-center gap-2"><Check size={14} className="text-emerald-500" /> {feat}</span>
-                  <button type="button" onClick={() => setForm((f) => ({ ...f, features: f.features.filter((x) => x !== feat) }))} className="text-slate-400 hover:text-rose-500">
-                    <X size={14} />
+                  <button type="button" onClick={() => setForm((f) => ({ ...f, features: f.features.filter((x) => x !== feat) }))} className="group text-slate-400 hover:text-rose-500">
+                    <X size={14} className="transition-transform duration-300 group-hover:rotate-90" />
                   </button>
                 </li>
               ))}
@@ -593,8 +594,8 @@ function Step1({
               {form.suitableFor.map((s) => (
                 <span key={s} className="flex items-center gap-1 px-3 py-1 rounded-full bg-sky-100 text-sky-700 text-xs font-bold">
                   {s}
-                  <button type="button" onClick={() => setForm((f) => ({ ...f, suitableFor: f.suitableFor.filter((x) => x !== s) }))}>
-                    <X size={12} />
+                  <button type="button" onClick={() => setForm((f) => ({ ...f, suitableFor: f.suitableFor.filter((x) => x !== s) }))} className="group">
+                    <X size={12} className="transition-transform duration-300 group-hover:rotate-90" />
                   </button>
                 </span>
               ))}
@@ -642,8 +643,9 @@ function Step1({
                     onClick={() =>
                       setForm((f) => ({ ...f, tags: f.tags.filter((t) => t !== tag) }))
                     }
+                    className="group"
                   >
-                    <X size={12} />
+                    <X size={12} className="transition-transform duration-300 group-hover:rotate-90" />
                   </button>
                 </span>
               ))}
@@ -696,10 +698,10 @@ function Step1({
                   ) : (
                     <>
                       <button type="button" disabled={badgeImageUploading} onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.badge, () => badgeUploadInputRef.current?.click())} className={["inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border-2 border-violet-100 bg-white px-3 py-2.5 text-xs font-black text-[#35108E] transition hover:bg-violet-50", badgeImageUploading ? "opacity-60" : ""].join(" ")}>
-                        {badgeImageUploading ? <Loader2 size={15} className="animate-spin" /> : <Upload size={15} />}
+                        {badgeImageUploading ? <Loader2 size={15} className="animate-spin" /> : <ImagePlus size={15} />}
                         {badgeDraft.imageUrl ? "تغییر عکس" : "آپلود عکس"}
                       </button>
-                      <input ref={badgeUploadInputRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="hidden" disabled={badgeImageUploading} onChange={(e) => { void uploadBadgeImage(e.target.files?.[0]); e.currentTarget.value = ""; }} />
+                      <input ref={badgeUploadInputRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" disabled={badgeImageUploading} onChange={(e) => { void uploadBadgeImage(e.target.files?.[0]); e.currentTarget.value = ""; }} />
                     </>
                   )}
                 </div>
@@ -709,7 +711,7 @@ function Step1({
                       <img src={badgeDraft.imageUrl} alt={badgeDraft.title || "تصویر نشان"} className="h-full w-full object-cover" />
                     </span>
                     <span className="min-w-0 flex-1 truncate text-right text-[11px] font-black text-slate-500">{badgeImageSource === "upload" ? (badgeImageName || mediaFileNameFromUrl(badgeDraft.imageUrl)) : "لینک تصویر ثبت شده"}</span>
-                    <button type="button" onClick={() => { setBadgeDraft((b) => ({ ...b, imageUrl: "" })); setBadgeImageName(""); }} className="rounded-lg p-1 text-slate-300 transition hover:bg-rose-50 hover:text-rose-500"><X size={13} /></button>
+                    <button type="button" onClick={() => { setBadgeDraft((b) => ({ ...b, imageUrl: "" })); setBadgeImageName(""); }} className="group rounded-lg p-1 text-slate-300 transition hover:bg-rose-50 hover:text-rose-500"><X size={13} className="transition-transform duration-300 group-hover:rotate-90" /></button>
                   </div>
                 ) : null}
                 {badgeUploadError ? <p className="mt-1 text-[11px] font-bold text-rose-500">{badgeUploadError}</p> : null}
@@ -734,7 +736,7 @@ function Step1({
                       <div className="min-w-0 flex-1">
                         <div className="flex items-start justify-between gap-2">
                           <p className="line-clamp-1 text-xs font-black text-slate-900">{badge.title}</p>
-                          <button type="button" onClick={() => setForm((f) => ({ ...f, badges: f.badges.filter((b) => b.title !== badge.title) }))} className="shrink-0 rounded-lg p-1 text-slate-300 transition hover:bg-rose-50 hover:text-rose-500"><X size={13} /></button>
+                          <button type="button" onClick={() => setForm((f) => ({ ...f, badges: f.badges.filter((b) => b.title !== badge.title) }))} className="group shrink-0 rounded-lg p-1 text-slate-300 transition hover:bg-rose-50 hover:text-rose-500"><X size={13} className="transition-transform duration-300 group-hover:rotate-90" /></button>
                         </div>
                         {badge.description ? <p className="mt-1 line-clamp-2 text-[11px] font-bold leading-5 text-slate-500">{badge.description}</p> : null}
                         {badge.link ? <p className="mt-1 truncate text-[10px] font-bold text-violet-500" dir="ltr">{badge.link}</p> : null}
@@ -1063,8 +1065,8 @@ function Step2({
               <div key={url} className="group relative">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={url} alt={form.galleryNames[i] ?? "تصویر"} className="h-20 w-full rounded-xl object-cover" />
-                <button type="button" onClick={() => setForm((f) => ({ ...f, galleryUrls: f.galleryUrls.filter((_, j) => j !== i), galleryNames: f.galleryNames.filter((_, j) => j !== i) }))} className="absolute -right-1 -top-1 grid h-6 w-6 place-items-center rounded-full bg-rose-500 text-white shadow">
-                  <X size={12} />
+                <button type="button" onClick={() => setForm((f) => ({ ...f, galleryUrls: f.galleryUrls.filter((_, j) => j !== i), galleryNames: f.galleryNames.filter((_, j) => j !== i) }))} className="group absolute -right-1 -top-1 grid h-6 w-6 place-items-center rounded-full bg-rose-500 text-white shadow">
+                  <X size={12} className="transition-transform duration-300 group-hover:rotate-90" />
                 </button>
               </div>
             ))}
@@ -1099,8 +1101,8 @@ function Step2({
                 <a href={doc.url} target="_blank" rel="noreferrer" className="flex items-center gap-2 text-sm font-bold text-slate-600 hover:text-violet-700">
                   <FileText size={16} /> {doc.name}
                 </a>
-                <button type="button" onClick={() => setForm((f) => ({ ...f, documents: f.documents.filter((_, j) => j !== i) }))} className="text-slate-400 hover:text-rose-500">
-                  <X size={14} />
+                <button type="button" onClick={() => setForm((f) => ({ ...f, documents: f.documents.filter((_, j) => j !== i) }))} className="group text-slate-400 hover:text-rose-500">
+                  <X size={14} className="transition-transform duration-300 group-hover:rotate-90" />
                 </button>
               </div>
             ))}

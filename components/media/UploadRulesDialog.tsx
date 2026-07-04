@@ -1,5 +1,7 @@
 "use client";
 
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { ShieldCheck, Upload, X } from "lucide-react";
 
 export type UploadRuleKey = "icon" | "cover" | "gallery" | "video" | "document" | "badge" | "avatar";
@@ -69,7 +71,7 @@ export const MEDIA_UPLOAD_RULES: Record<UploadRuleKey, UploadRule> = {
     key: "badge",
     title: "آپلود تصویر نشان",
     description: "برای نشان، مجوز، گواهی یا افتخار محصول تصویر واضح و سبک انتخاب کن.",
-    formats: ["PNG", "JPG", "WEBP", "GIF"],
+    formats: ["PNG", "JPG", "WEBP"],
     maxBytes: 2 * 1024 * 1024,
     maxSizeLabel: "۲ مگابایت",
     recommended: "پیشنهاد: تصویر مربعی یا لوگوی شفاف نشان",
@@ -119,13 +121,36 @@ export function UploadRulesDialog({
   onClose: () => void;
   onContinue: () => void;
 }) {
-  if (!rule) return null;
-  return (
-    <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-slate-950/45 px-4 py-6 backdrop-blur-sm" role="dialog" aria-modal="true">
-      <div className="w-full max-w-md overflow-hidden rounded-[2rem] bg-white text-right shadow-[0_30px_90px_rgba(15,23,42,0.28)] ring-1 ring-violet-100">
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  useEffect(() => {
+    if (!rule) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [onClose, rule]);
+
+  if (!mounted || !rule) return null;
+
+  return createPortal(
+    <div className="fixed inset-0 z-[9999] flex min-h-dvh items-center justify-center bg-slate-950/45 px-4 py-6 backdrop-blur-sm" role="dialog" aria-modal="true" onMouseDown={onClose}>
+      <div className="w-full max-w-md overflow-hidden rounded-[2rem] bg-white text-right shadow-[0_30px_90px_rgba(15,23,42,0.28)] ring-1 ring-violet-100" onMouseDown={(event) => event.stopPropagation()}>
         <div className="relative bg-gradient-to-l from-violet-50 via-white to-slate-50 p-5">
-          <button type="button" onClick={onClose} className="absolute left-4 top-4 grid h-9 w-9 place-items-center rounded-2xl bg-white text-slate-400 ring-1 ring-slate-100 transition hover:bg-rose-50 hover:text-rose-500">
-            <X className="h-4 w-4" />
+          <button type="button" onClick={onClose} className="group absolute left-4 top-4 grid h-9 w-9 place-items-center rounded-2xl bg-white text-slate-400 ring-1 ring-slate-100 transition hover:bg-rose-50 hover:text-rose-500">
+            <X className="h-4 w-4 transition-transform duration-300 group-hover:rotate-90" />
           </button>
           <span className="mb-3 grid h-12 w-12 place-items-center rounded-2xl bg-violet-100 text-violet-700 ring-1 ring-violet-200">
             <ShieldCheck className="h-6 w-6" />
@@ -156,6 +181,7 @@ export function UploadRulesDialog({
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

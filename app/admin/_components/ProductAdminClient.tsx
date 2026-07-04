@@ -1027,7 +1027,7 @@ function ToastNotice({ message, onClose }: { message: { type: "ok" | "error"; te
           <p className="text-xs text-slate-400">{ok ? "عملیات موفق" : "خطا در عملیات"}</p>
           <p className="mt-1 leading-6 text-slate-800">{message.text}</p>
         </div>
-        <button type="button" onClick={onClose} className="grid h-8 w-8 cursor-pointer place-items-center rounded-xl text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"><X className="h-4 w-4" /></button>
+        <button type="button" onClick={onClose} className="group grid h-8 w-8 cursor-pointer place-items-center rounded-xl text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"><X className="h-4 w-4 transition-transform duration-300 group-hover:rotate-90" /></button>
       </div>
     </div>
   );
@@ -1107,7 +1107,7 @@ function ProductListCard({ product, onQuickStatus, onDelete }: { product: AdminP
             <Link href={`/products/${encodeURIComponent(product.slug)}`} target="_blank" className="admin-soft-link bg-blue-50 text-blue-700 ring-blue-100 hover:bg-blue-100">
               <ExternalLink className="h-3.5 w-3.5" /> نمای عمومی
             </Link>
-            <button type="button" onClick={() => onDelete(product)} className="admin-soft-link bg-rose-50 text-rose-700 ring-rose-100 hover:bg-rose-100">
+            <button type="button" onClick={() => onDelete(product)} className="group admin-soft-link bg-rose-50 text-rose-700 ring-rose-100 hover:bg-rose-100">
               <Trash2 className="h-3.5 w-3.5" /> حذف
             </button>
           </div>
@@ -1127,7 +1127,7 @@ function SmartReviewActions({ product, onQuickStatus }: { product: AdminProduct;
     return (
       <>
         <button type="button" onClick={() => onQuickStatus(product, "paused")} className="admin-soft-link bg-violet-50 text-violet-700 ring-violet-100 hover:bg-violet-100"><PauseCircle className="h-3.5 w-3.5" /> توقف</button>
-        <button type="button" onClick={() => onQuickStatus(product, "rejected")} className="admin-soft-link bg-rose-50 text-rose-700 ring-rose-100 hover:bg-rose-100"><Ban className="h-3.5 w-3.5" /> رد</button>
+        <button type="button" onClick={() => onQuickStatus(product, "rejected")} className="group admin-soft-link bg-rose-50 text-rose-700 ring-rose-100 hover:bg-rose-100"><Ban className="h-3.5 w-3.5" /> رد</button>
       </>
     );
   }
@@ -1181,7 +1181,7 @@ function ProductDetail({ product, onDelete, onQuickStatus }: { product: AdminPro
                 <Link href={`/admin/products/${encodeURIComponent(product.id)}/edit`} className="admin-soft-link bg-violet-700 text-white ring-violet-700 hover:bg-violet-800"><PencilLine className="h-3.5 w-3.5" /> ویرایش محصول</Link>
                 {isLive ? <Link href={`/products/${encodeURIComponent(product.slug)}`} target="_blank" className="admin-soft-link bg-blue-50 text-blue-700 ring-blue-100 hover:bg-blue-100"><Globe2 className="h-3.5 w-3.5" /> مشاهده عمومی</Link> : <span className="admin-soft-link cursor-default bg-slate-100 text-slate-400 ring-slate-200"><Clock className="h-3.5 w-3.5" /> هنوز عمومی نیست</span>}
                 <SmartReviewActions product={product} onQuickStatus={onQuickStatus} />
-                <button type="button" onClick={() => onDelete(product)} className="admin-soft-link bg-rose-50 text-rose-700 ring-rose-100 hover:bg-rose-100"><Trash2 className="h-3.5 w-3.5" /> حذف</button>
+                <button type="button" onClick={() => onDelete(product)} className="group admin-soft-link bg-rose-50 text-rose-700 ring-rose-100 hover:bg-rose-100"><Trash2 className="h-3.5 w-3.5" /> حذف</button>
               </div>
             </div>
           </div>
@@ -1901,10 +1901,10 @@ function ProductEditor({
                       ) : (
                         <>
                           <button type="button" disabled={uploading !== null} onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.badge, () => badgeUploadInputRef.current?.click())} className={["inline-flex h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-2xl border border-violet-100 bg-white px-3 text-[11px] font-black text-violet-700 transition hover:bg-violet-50", uploading === "badge" ? "opacity-60" : ""].join(" ")}>
-                            {uploading === "badge" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
+                            {uploading === "badge" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ImagePlus className="h-3.5 w-3.5" />}
                             {badgeDraft.imageUrl ? "تغییر عکس" : "آپلود عکس"}
                           </button>
-                          <input ref={badgeUploadInputRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif" disabled={uploading !== null} className="hidden" onChange={(e) => { void uploadAdminBadgeImage(e.target.files?.[0]); e.currentTarget.value = ""; }} />
+                          <input ref={badgeUploadInputRef} type="file" accept="image/png,image/jpeg,image/webp" disabled={uploading !== null} className="hidden" onChange={(e) => { void uploadAdminBadgeImage(e.target.files?.[0]); e.currentTarget.value = ""; }} />
                         </>
                       )}
                     </div>
@@ -1919,7 +1919,7 @@ function ProductEditor({
                         <img src={badgeDraft.imageUrl} alt={badgeDraft.title || "تصویر نشان"} className="h-full w-full object-cover" />
                       </span>
                       <span className="min-w-0 flex-1 truncate text-right text-[11px] font-black text-slate-500">{badgeImageSource === "upload" ? (badgeImageName || mediaFileNameFromUrl(badgeDraft.imageUrl)) : "لینک تصویر ثبت شده"}</span>
-                      <button type="button" onClick={() => { setBadgeDraft((prev) => ({ ...prev, imageUrl: "" })); setBadgeImageName(""); }} className="rounded-full p-1.5 text-slate-300 transition hover:bg-rose-50 hover:text-rose-500"><X className="h-3.5 w-3.5" /></button>
+                      <button type="button" onClick={() => { setBadgeDraft((prev) => ({ ...prev, imageUrl: "" })); setBadgeImageName(""); }} className="group rounded-full p-1.5 text-slate-300 transition hover:bg-rose-50 hover:text-rose-500"><X className="h-3.5 w-3.5 transition-transform duration-300 group-hover:rotate-90" /></button>
                     </div>
                   ) : null}
                   <button type="button" onClick={saveAdminBadge} disabled={!badgeDraft.title.trim() || !badgeDraft.type?.trim()} className="mt-3 inline-flex h-10 items-center gap-2 rounded-2xl bg-violet-700 px-4 text-xs font-black text-white shadow-lg shadow-violet-100 transition hover:-translate-y-0.5 hover:bg-violet-800 disabled:translate-y-0 disabled:opacity-50">
@@ -1961,7 +1961,7 @@ function ProductEditor({
                     <div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950/45 p-4 backdrop-blur-sm" dir="rtl" onClick={() => setBadgeDeleteCandidate(null)}>
                       <div className="w-full max-w-md overflow-hidden rounded-[2rem] border border-rose-100 bg-white text-right shadow-[0_30px_90px_rgba(15,23,42,0.22)]" onClick={(e) => e.stopPropagation()}>
                         <div className="relative bg-gradient-to-l from-rose-50 via-white to-violet-50 p-5">
-                          <button type="button" onClick={() => setBadgeDeleteCandidate(null)} className="absolute left-4 top-4 grid h-8 w-8 place-items-center rounded-full bg-white/80 text-slate-400 ring-1 ring-slate-100 transition hover:bg-white hover:text-slate-700"><X className="h-4 w-4" /></button>
+                          <button type="button" onClick={() => setBadgeDeleteCandidate(null)} className="group absolute left-4 top-4 grid h-8 w-8 place-items-center rounded-full bg-white/80 text-slate-400 ring-1 ring-slate-100 transition hover:bg-white hover:text-slate-700"><X className="h-4 w-4 transition-transform duration-300 group-hover:rotate-90" /></button>
                           <div className="flex items-center gap-3">
                             <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-rose-100 text-rose-600 shadow-sm"><Trash2 className="h-5 w-5" /></span>
                             <div>
@@ -1999,8 +1999,8 @@ function ProductEditor({
                       className="h-full min-w-0 flex-1 bg-transparent text-xs font-bold text-slate-700 outline-none placeholder:text-slate-400"
                     />
                     {relatedProductSearch ? (
-                      <button type="button" onClick={() => setRelatedProductSearch("")} className="grid h-7 w-7 place-items-center rounded-full text-slate-300 transition hover:bg-slate-100 hover:text-slate-600">
-                        <X className="h-3.5 w-3.5" />
+                      <button type="button" onClick={() => setRelatedProductSearch("")} className="group grid h-7 w-7 place-items-center rounded-full text-slate-300 transition hover:bg-slate-100 hover:text-slate-600">
+                        <X className="h-3.5 w-3.5 transition-transform duration-300 group-hover:rotate-90" />
                       </button>
                     ) : null}
                   </label>
@@ -2109,7 +2109,7 @@ function ProductEditor({
                   <div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950/45 p-4 backdrop-blur-sm" dir="rtl" onClick={() => setUpdateDeleteCandidate(null)}>
                     <div className="w-full max-w-md overflow-hidden rounded-[2rem] border border-rose-100 bg-white text-right shadow-[0_30px_90px_rgba(15,23,42,0.22)]" onClick={(e) => e.stopPropagation()}>
                       <div className="relative bg-gradient-to-l from-rose-50 via-white to-blue-50 p-5">
-                        <button type="button" onClick={() => setUpdateDeleteCandidate(null)} className="absolute left-4 top-4 grid h-8 w-8 place-items-center rounded-full bg-white/80 text-slate-400 ring-1 ring-slate-100 transition hover:bg-white hover:text-slate-700"><X className="h-4 w-4" /></button>
+                        <button type="button" onClick={() => setUpdateDeleteCandidate(null)} className="group absolute left-4 top-4 grid h-8 w-8 place-items-center rounded-full bg-white/80 text-slate-400 ring-1 ring-slate-100 transition hover:bg-white hover:text-slate-700"><X className="h-4 w-4 transition-transform duration-300 group-hover:rotate-90" /></button>
                         <div className="flex items-center gap-3">
                           <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-rose-100 text-rose-600 shadow-sm"><Trash2 className="h-5 w-5" /></span>
                           <div>
@@ -2167,8 +2167,8 @@ function ProductEditor({
                           <Link2 className="h-3.5 w-3.5" /> {manualIconOpen ? "بستن URL آیکون" : "تنظیم URL آیکون"}
                         </button>
                         {draft.iconImage ? (
-                          <button type="button" onClick={() => { void removeIcon(); }} className="admin-soft-link bg-rose-50 text-rose-700 ring-rose-100 hover:bg-rose-100">
-                            <X className="h-3.5 w-3.5" /> حذف/خالی آیکون
+                          <button type="button" onClick={() => { void removeIcon(); }} className="group admin-soft-link bg-rose-50 text-rose-700 ring-rose-100 hover:bg-rose-100">
+                            <X className="h-3.5 w-3.5 transition-transform duration-300 group-hover:rotate-90" /> حذف/خالی آیکون
                           </button>
                         ) : null}
                       </div>
@@ -2200,8 +2200,8 @@ function ProductEditor({
                     <Link2 className="h-3.5 w-3.5" /> {manualCoverOpen ? "بستن URL کاور" : "تنظیم URL کاور"}
                   </button>
                   {draft.coverImage ? (
-                    <button type="button" onClick={() => { void removeCover(); }} className="admin-soft-link bg-rose-50 text-rose-700 ring-rose-100 hover:bg-rose-100">
-                      <X className="h-3.5 w-3.5" /> حذف کاور
+                    <button type="button" onClick={() => { void removeCover(); }} className="group admin-soft-link bg-rose-50 text-rose-700 ring-rose-100 hover:bg-rose-100">
+                      <X className="h-3.5 w-3.5 transition-transform duration-300 group-hover:rotate-90" /> حذف کاور
                     </button>
                   ) : null}
                 </div>
@@ -2251,7 +2251,7 @@ function ProductEditor({
                   <div key={item.src} className="group relative overflow-hidden rounded-2xl bg-white ring-1 ring-slate-100">
                     <img src={item.src} alt={item.alt || "gallery"} className="h-28 w-full object-cover transition duration-500 group-hover:scale-105" />
                     <span className="absolute bottom-2 left-2 rounded-full bg-white/90 px-2 py-1 text-[10px] font-black text-slate-700 shadow">گالری</span>
-                    <button type="button" onClick={() => { void removeGallery(item.src); }} className="absolute left-2 top-2 grid h-7 w-7 place-items-center rounded-full bg-white/90 text-rose-600 opacity-0 shadow transition group-hover:opacity-100"><X className="h-4 w-4" /></button>
+                    <button type="button" onClick={() => { void removeGallery(item.src); }} className="group absolute left-2 top-2 grid h-7 w-7 place-items-center rounded-full bg-white/90 text-rose-600 opacity-0 shadow transition group-hover:opacity-100"><X className="h-4 w-4 transition-transform duration-300 group-hover:rotate-90" /></button>
                   </div>
                 ))}
               </div>
@@ -2267,8 +2267,8 @@ function ProductEditor({
                     <Link2 className="h-3.5 w-3.5" /> {manualVideoOpen ? "بستن لینک دستی" : "تنظیم لینک دستی"}
                   </button>
                   {draft.videoUrl ? (
-                    <button type="button" onClick={() => { void removeVideo(); }} className="admin-soft-link bg-rose-500/15 text-rose-100 ring-rose-400/20 hover:bg-rose-500/25">
-                      <X className="h-3.5 w-3.5" /> حذف ویدیو
+                    <button type="button" onClick={() => { void removeVideo(); }} className="group admin-soft-link bg-rose-500/15 text-rose-100 ring-rose-400/20 hover:bg-rose-500/25">
+                      <X className="h-3.5 w-3.5 transition-transform duration-300 group-hover:rotate-90" /> حذف ویدیو
                     </button>
                   ) : null}
                   <button type="button" disabled={uploading === "video"} onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.video, () => videoUploadInputRef.current?.click())} className={cn("admin-soft-link cursor-pointer bg-white text-slate-950 ring-white hover:bg-slate-100", uploading === "video" && "opacity-75")}>

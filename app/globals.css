@@ -60,3 +60,12 @@ body {
 * {
   box-sizing: border-box;
 }
+/* چرخش یکدست آیکون ضربدر در تمام دکمه‌های سایت */
+button svg.lucide-x {
+  transition: transform 260ms ease;
+}
+
+button:hover svg.lucide-x,
+button:focus-visible svg.lucide-x {
+  transform: rotate(90deg);
+}
