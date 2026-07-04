@@ -32,6 +32,7 @@ type ProductSavePayload = {
   tags?: unknown;
   badges?: unknown;
   relatedProducts?: unknown;
+  updates?: unknown;
   features?: unknown;
   suitableFor?: unknown;
   contact?: unknown;
@@ -81,6 +82,50 @@ function stringArray(value: unknown): string[] {
     .split(/[،,\n]/g)
     .map((x) => x.trim())
     .filter(Boolean);
+}
+
+function badgeArray(value: unknown, fallback: unknown = []): JsonRecord[] {
+  const source = Array.isArray(value) && value.length ? value : fallback;
+  if (!Array.isArray(source)) return stringArray(source).map((title) => ({ title }));
+  return source
+    .map((item): JsonRecord | null => {
+      if (typeof item === "string") {
+        const title = item.trim();
+        return title ? { title } : null;
+      }
+      if (!item || typeof item !== "object") return null;
+      const record = item as JsonRecord;
+      const title = str(record.title ?? record.name ?? record.label);
+      if (!title) return null;
+      return {
+        title,
+        description: str(record.description ?? record.desc),
+        imageUrl: str(record.imageUrl ?? record.image ?? record.src ?? record.url),
+        link: str(record.link ?? record.href),
+        type: str(record.type),
+      };
+    })
+    .filter((item): item is JsonRecord => item !== null);
+}
+
+function updateArray(value: unknown): JsonRecord[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .map((item): JsonRecord | null => {
+      if (!item || typeof item !== "object") return null;
+      const record = item as JsonRecord;
+      const title = str(record.title);
+      const description = str(record.description ?? record.body);
+      if (!title || !description) return null;
+      return {
+        id: str(record.id) || `upd-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+        title,
+        type: str(record.type) || "آپدیت",
+        date: str(record.date) || fa(new Date()).split("،")[0],
+        description,
+      };
+    })
+    .filter((item): item is JsonRecord => item !== null);
 }
 
 function objectArray(value: unknown): JsonRecord[] {
@@ -262,8 +307,9 @@ function buildMetadata(args: {
 }) {
   const meta = asRecord(args.existingMeta);
   const tags = stringArray(args.payload.tags ?? meta.tags);
-  const badges = stringArray(args.payload.badges ?? meta.badges ?? tags.slice(0, 3));
+  const badges = badgeArray(args.payload.badges ?? meta.badges, tags.slice(0, 3));
   const relatedProducts = stringArray(args.payload.relatedProducts ?? meta.relatedProducts);
+  const updates = updateArray(args.payload.updates ?? meta.updates);
   const features = stringArray(args.payload.features ?? meta.features);
   const suitableFor = stringArray(args.payload.suitableFor ?? meta.suitableFor);
   const videoUrl = str(args.payload.videoUrl ?? meta.videoUrl);
@@ -335,7 +381,7 @@ function buildMetadata(args: {
       { key: "later", label: "بعداً بررسی می‌کنم", count: "0", icon: "⏱" },
       { key: "more", label: "اطلاعات بیشتری می‌خوام", count: "0", icon: "ℹ️" },
     ],
-    updates: meta.updates ?? [],
+    updates,
     discussions: meta.discussions ?? [],
     documents,
     platform,
@@ -409,8 +455,9 @@ function toAdminProduct(p: any) {
     }))
     .filter((x) => x.src);
   const tags = stringArray(p.tags ?? meta.tags);
-  const badges = stringArray(meta.badges ?? tags.slice(0, 3));
+  const badges = badgeArray(meta.badges, tags.slice(0, 3));
   const relatedProducts = stringArray(meta.relatedProducts);
+  const updates = updateArray(meta.updates);
   const scheduledApprovalAt = str(meta.scheduledApprovalAt);
   const launchAt = str(meta.launchAt);
   return {
@@ -439,6 +486,7 @@ function toAdminProduct(p: any) {
     tags,
     badges,
     relatedProducts,
+    updates,
     features: stringArray(meta.features),
     suitableFor: stringArray(meta.suitableFor),
     contact,

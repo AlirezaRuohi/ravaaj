@@ -49,6 +49,8 @@ import { AdminInlineComments } from "./AdminInlineComments";
 import { SquareImageCropper } from "@/components/forms/SquareImageCropper";
 
 type GalleryItem = { src: string; alt?: string; title?: string; type?: string };
+type ProductBadgeItem = { title: string; description?: string; imageUrl?: string; link?: string; type?: string };
+type ProductUpdateItem = { id?: string; title: string; type: string; date: string; description: string };
 type UploadKind = "image" | "video" | "document";
 type UploadSlot = "icon" | "cover" | "gallery" | "video" | "document";
 type UploadUsage = "icon" | "cover" | "gallery" | "video" | "document";
@@ -113,8 +115,9 @@ type AdminProduct = {
   coverImage: string;
   gallery: GalleryItem[];
   tags: string[];
-  badges: string[];
+  badges: ProductBadgeItem[];
   relatedProducts: string[];
+  updates: ProductUpdateItem[];
   features: string[];
   suitableFor: string[];
   email: string;
@@ -174,8 +177,9 @@ type Draft = {
   coverImage: string;
   gallery: GalleryItem[];
   tags: string;
-  badges: string;
-  relatedProducts: string;
+  badges: ProductBadgeItem[];
+  relatedProducts: string[];
+  updates: ProductUpdateItem[];
   features: string;
   suitableFor: string;
   email: string;
@@ -225,8 +229,9 @@ const EMPTY_DRAFT: Draft = {
   coverImage: "",
   gallery: [],
   tags: "",
-  badges: "",
-  relatedProducts: "",
+  badges: [],
+  relatedProducts: [],
+  updates: [],
   features: "",
   suitableFor: "",
   email: "",
@@ -332,6 +337,49 @@ function riskLabel(risk: string) {
   return RISK_OPTIONS.find(([value]) => value === risk)?.[1] ?? risk;
 }
 
+function normalizeAdminBadges(value: unknown): ProductBadgeItem[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .map((item): ProductBadgeItem | null => {
+      if (typeof item === "string") {
+        const title = item.trim();
+        return title ? { title } : null;
+      }
+      if (!item || typeof item !== "object") return null;
+      const record = item as Record<string, unknown>;
+      const title = typeof record.title === "string" ? record.title.trim() : typeof record.name === "string" ? record.name.trim() : "";
+      if (!title) return null;
+      return {
+        title,
+        description: typeof record.description === "string" ? record.description.trim() : undefined,
+        imageUrl: typeof record.imageUrl === "string" ? record.imageUrl.trim() : undefined,
+        link: typeof record.link === "string" ? record.link.trim() : undefined,
+        type: typeof record.type === "string" ? record.type.trim() : undefined,
+      };
+    })
+    .filter((item): item is ProductBadgeItem => item !== null);
+}
+
+function normalizeAdminUpdates(value: unknown): ProductUpdateItem[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .map((item): ProductUpdateItem | null => {
+      if (!item || typeof item !== "object") return null;
+      const record = item as Record<string, unknown>;
+      const title = typeof record.title === "string" ? record.title.trim() : "";
+      const description = typeof record.description === "string" ? record.description.trim() : typeof record.body === "string" ? record.body.trim() : "";
+      if (!title || !description) return null;
+      return {
+        id: typeof record.id === "string" ? record.id : undefined,
+        title,
+        type: typeof record.type === "string" && record.type.trim() ? record.type.trim() : "آپدیت",
+        date: typeof record.date === "string" && record.date.trim() ? record.date.trim() : new Date().toLocaleDateString("fa-IR", { year: "numeric", month: "long", day: "numeric" }),
+        description,
+      };
+    })
+    .filter((item): item is ProductUpdateItem => item !== null);
+}
+
 function draftFromProduct(p: AdminProduct): Draft {
   return {
     id: p.id,
@@ -355,8 +403,9 @@ function draftFromProduct(p: AdminProduct): Draft {
     coverImage: p.coverImage ?? "",
     gallery: p.gallery ?? [],
     tags: (p.tags ?? []).join("، "),
-    badges: (p.badges ?? []).join("، "),
-    relatedProducts: (p.relatedProducts ?? []).join("\n"),
+    badges: normalizeAdminBadges(p.badges),
+    relatedProducts: p.relatedProducts ?? [],
+    updates: normalizeAdminUpdates(p.updates),
     features: (p.features ?? []).join("\n"),
     suitableFor: (p.suitableFor ?? []).join("\n"),
     email: p.email ?? "",
@@ -390,8 +439,9 @@ function payloadFromDraft(draft: Draft) {
     telegram,
     phone,
     tags: asList(draft.tags),
-    badges: asList(draft.badges),
-    relatedProducts: asList(draft.relatedProducts),
+    badges: draft.badges,
+    relatedProducts: draft.relatedProducts,
+    updates: draft.updates,
     features: asList(draft.features),
     suitableFor: asList(draft.suitableFor),
     launchAt: localToIso(draft.launchAt),
@@ -715,6 +765,7 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
             setDraft={setDraft}
             set={set}
             owners={owners}
+            productOptions={products}
             selectedProduct={selectedProduct}
             saving={saving}
             uploading={uploading}
@@ -1028,8 +1079,9 @@ function ProductDetail({ product, onDelete, onQuickStatus }: { product: AdminPro
                 <p className="rounded-3xl bg-slate-50 p-4 text-sm font-bold leading-8 text-slate-600 ring-1 ring-slate-100">{product.description || "—"}</p>
               </div>
               <PillList title="تگ‌ها" items={product.tags} />
-              <PillList title="نشان‌های محصول" items={product.badges} />
+              <ProductBadgeList items={product.badges} />
               <PillList title="محصولات مرتبط" items={product.relatedProducts} tone="blue" />
+              <ProductUpdatesList items={product.updates} />
               <PillList title="ویژگی‌ها" items={product.features} tone="emerald" />
               <PillList title="مناسب برای" items={product.suitableFor} tone="blue" />
             </div>
@@ -1254,11 +1306,63 @@ function PillList({ title, items, tone = "violet" }: { title: string; items: str
   );
 }
 
+function ProductBadgeList({ items }: { items: ProductBadgeItem[] }) {
+  return (
+    <div>
+      <p className="mb-2 text-xs font-black text-slate-500">نشان‌ها، رتبه‌ها و مجوزها</p>
+      {items.length ? (
+        <div className="grid gap-3 md:grid-cols-2">
+          {items.map((badge) => (
+            <div key={`${badge.title}-${badge.link || badge.imageUrl || "badge"}`} className="overflow-hidden rounded-3xl bg-gradient-to-br from-violet-50 via-white to-amber-50 p-3 ring-1 ring-violet-100">
+              <div className="flex gap-3">
+                <div className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-violet-100">
+                  {badge.imageUrl ? <img src={badge.imageUrl} alt={badge.title} className="h-full w-full object-cover" /> : <ShieldCheck className="h-6 w-6 text-violet-600" />}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="text-sm font-black text-slate-900">{badge.title}</p>
+                    {badge.type ? <span className="rounded-full bg-white px-2.5 py-1 text-[10px] font-black text-amber-700 ring-1 ring-amber-100">{badge.type}</span> : null}
+                  </div>
+                  {badge.description ? <p className="mt-1 text-xs font-bold leading-6 text-slate-500">{badge.description}</p> : null}
+                  {badge.link ? <a href={badge.link} target="_blank" className="mt-2 inline-flex items-center gap-1 rounded-full bg-violet-600 px-3 py-1.5 text-[11px] font-black text-white transition hover:bg-violet-700"><ExternalLink className="h-3 w-3" /> مشاهده مدرک</a> : null}
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : <span className="text-xs font-bold text-slate-400">—</span>}
+    </div>
+  );
+}
+
+function ProductUpdatesList({ items }: { items: ProductUpdateItem[] }) {
+  return (
+    <div>
+      <p className="mb-2 text-xs font-black text-slate-500">آپدیت‌های محصول</p>
+      {items.length ? (
+        <div className="space-y-2">
+          {items.map((item) => (
+            <div key={item.id || `${item.title}-${item.date}`} className="rounded-3xl bg-slate-50 p-3 ring-1 ring-slate-100">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="rounded-full bg-blue-50 px-2.5 py-1 text-[10px] font-black text-blue-700 ring-1 ring-blue-100">{item.type}</span>
+                <span className="text-[11px] font-black text-slate-400">{item.date}</span>
+              </div>
+              <p className="mt-2 text-sm font-black text-slate-900">{item.title}</p>
+              <p className="mt-1 text-xs font-bold leading-6 text-slate-500">{item.description}</p>
+            </div>
+          ))}
+        </div>
+      ) : <span className="text-xs font-bold text-slate-400">—</span>}
+    </div>
+  );
+}
+
 function ProductEditor({
   draft,
   setDraft,
   set,
   owners,
+  productOptions,
   selectedProduct,
   saving,
   uploading,
@@ -1274,6 +1378,7 @@ function ProductEditor({
   setDraft: (next: Draft | ((prev: Draft) => Draft)) => void;
   set: <K extends keyof Draft>(key: K, value: Draft[K]) => void;
   owners: Owner[];
+  productOptions: AdminProduct[];
   selectedProduct?: AdminProduct;
   saving: boolean;
   uploading: UploadSlot | null;
@@ -1291,6 +1396,59 @@ function ProductEditor({
   const [manualGalleryOpen, setManualGalleryOpen] = useState(false);
   const [manualGalleryUrls, setManualGalleryUrls] = useState("");
   const [manualVideoOpen, setManualVideoOpen] = useState(false);
+  const [badgeDraft, setBadgeDraft] = useState<ProductBadgeItem>({ title: "", type: "", imageUrl: "", link: "", description: "" });
+  const [updateDraft, setUpdateDraft] = useState<ProductUpdateItem>({ title: "", type: "آپدیت", date: new Date().toLocaleDateString("fa-IR", { year: "numeric", month: "long", day: "numeric" }), description: "" });
+
+  const visibleProductOptions = useMemo(
+    () => productOptions.filter((item) => item.id !== draft.id && item.slug !== draft.slug && item.id !== selectedProduct?.id),
+    [draft.id, draft.slug, productOptions, selectedProduct?.id],
+  );
+
+  function addAdminBadge() {
+    const title = badgeDraft.title.trim();
+    if (!title) return;
+    set("badges", [
+      ...draft.badges,
+      {
+        title,
+        type: badgeDraft.type?.trim() || "نشان",
+        imageUrl: badgeDraft.imageUrl?.trim() || "",
+        link: badgeDraft.link?.trim() || "",
+        description: badgeDraft.description?.trim() || "",
+      },
+    ]);
+    setBadgeDraft({ title: "", type: "", imageUrl: "", link: "", description: "" });
+  }
+
+  function removeAdminBadge(index: number) {
+    set("badges", draft.badges.filter((_, i) => i !== index));
+  }
+
+  function toggleRelatedProduct(slug: string) {
+    if (!slug) return;
+    set("relatedProducts", draft.relatedProducts.includes(slug) ? draft.relatedProducts.filter((item) => item !== slug) : [...draft.relatedProducts, slug]);
+  }
+
+  function addAdminUpdate() {
+    const title = updateDraft.title.trim();
+    const description = updateDraft.description.trim();
+    if (!title || !description) return;
+    set("updates", [
+      ...draft.updates,
+      {
+        id: `admin-upd-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
+        title,
+        type: updateDraft.type.trim() || "آپدیت",
+        date: updateDraft.date.trim() || new Date().toLocaleDateString("fa-IR", { year: "numeric", month: "long", day: "numeric" }),
+        description,
+      },
+    ]);
+    setUpdateDraft({ title: "", type: "آپدیت", date: new Date().toLocaleDateString("fa-IR", { year: "numeric", month: "long", day: "numeric" }), description: "" });
+  }
+
+  function removeAdminUpdate(index: number) {
+    set("updates", draft.updates.filter((_, i) => i !== index));
+  }
 
   function addManualGalleryUrls() {
     const urls = parseMediaUrls(manualGalleryUrls);
@@ -1435,9 +1593,116 @@ function ProductEditor({
               <Field label="تگ‌لاین"><TextInput value={draft.tagline} onChange={(v) => set("tagline", v)} placeholder="یک جمله کوتاه برای کارت محصول" /></Field>
               <Field label="توضیحات کامل"><TextArea value={draft.description} onChange={(v) => set("description", v)} rows={6} /></Field>
               <Field label="تگ‌ها" hint="برای جست‌وجو و دسته‌بندی؛ با کاما، ویرگول فارسی یا خط جدید جدا کن."><TextInput value={draft.tags} onChange={(v) => set("tags", v)} placeholder="AI، SaaS، ابزار تیمی" /></Field>
-              <div className="grid gap-3 md:grid-cols-2">
-                <Field label="نشان‌های محصول" hint="نشان‌های نمایشی روی صفحه محصول؛ مثل محصول منتخب، داغ امروز، پاسخ‌گویی بالا."><TextArea value={draft.badges} onChange={(v) => set("badges", v)} rows={3} placeholder={"محصول منتخب\nداغ امروز"} /></Field>
-                <Field label="محصولات مرتبط" hint="اسلاگ یا عنوان محصولات مرتبط؛ هر خط یک مورد."><TextArea value={draft.relatedProducts} onChange={(v) => set("relatedProducts", v)} rows={3} placeholder={"taskino\nفاکتورینو"} /></Field>
+              <div className="grid gap-3 xl:grid-cols-[minmax(0,1.15fr)_minmax(320px,0.85fr)]">
+                <div className="rounded-[1.6rem] bg-gradient-to-br from-violet-50 via-white to-amber-50 p-4 ring-1 ring-violet-100">
+                  <div className="mb-3 flex items-center justify-between gap-2">
+                    <div>
+                      <p className="text-sm font-black text-slate-900">نشان‌ها، رتبه‌ها و مجوزها</p>
+                      <p className="mt-1 text-[11px] font-bold text-slate-500">برای هر نشان می‌توانی تصویر، لینک مدرک و توضیح جدا ثبت کنی.</p>
+                    </div>
+                    <ShieldCheck className="h-5 w-5 text-violet-600" />
+                  </div>
+                  <div className="grid gap-2 md:grid-cols-2">
+                    <TextInput value={badgeDraft.title} onChange={(v) => setBadgeDraft((prev) => ({ ...prev, title: v }))} placeholder="عنوان نشان؛ مثل نماد اعتماد" />
+                    <TextInput value={badgeDraft.type ?? ""} onChange={(v) => setBadgeDraft((prev) => ({ ...prev, type: v }))} placeholder="نوع؛ رتبه، مجوز، گواهی…" />
+                    <TextInput value={badgeDraft.imageUrl ?? ""} onChange={(v) => setBadgeDraft((prev) => ({ ...prev, imageUrl: v }))} placeholder="URL تصویر نشان" />
+                    <TextInput value={badgeDraft.link ?? ""} onChange={(v) => setBadgeDraft((prev) => ({ ...prev, link: v }))} placeholder="لینک مدرک یا صفحه مرجع" />
+                    <div className="md:col-span-2">
+                      <TextArea value={badgeDraft.description ?? ""} onChange={(v) => setBadgeDraft((prev) => ({ ...prev, description: v }))} rows={2} placeholder="توضیح کوتاه درباره اعتبار، رتبه یا مجوز" />
+                    </div>
+                  </div>
+                  <button type="button" onClick={addAdminBadge} className="mt-3 inline-flex h-10 items-center gap-2 rounded-2xl bg-violet-700 px-4 text-xs font-black text-white shadow-lg shadow-violet-100 transition hover:-translate-y-0.5 hover:bg-violet-800">
+                    <Bookmark className="h-4 w-4" /> افزودن نشان
+                  </button>
+                  <div className="mt-4 grid gap-2 md:grid-cols-2">
+                    {draft.badges.length ? draft.badges.map((badge, index) => (
+                      <div key={`${badge.title}-${index}`} className="rounded-3xl bg-white p-3 ring-1 ring-violet-100">
+                        <div className="flex gap-3">
+                          <div className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-2xl bg-violet-50 ring-1 ring-violet-100">
+                            {badge.imageUrl ? <img src={badge.imageUrl} alt={badge.title} className="h-full w-full object-cover" /> : <ShieldCheck className="h-5 w-5 text-violet-600" />}
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <p className="truncate text-xs font-black text-slate-900">{badge.title}</p>
+                                {badge.type ? <p className="mt-0.5 text-[10px] font-black text-amber-600">{badge.type}</p> : null}
+                              </div>
+                              <button type="button" onClick={() => removeAdminBadge(index)} className="rounded-full p-1 text-rose-500 transition hover:bg-rose-50"><Trash2 className="h-3.5 w-3.5" /></button>
+                            </div>
+                            {badge.description ? <p className="mt-1 line-clamp-2 text-[11px] font-bold leading-5 text-slate-500">{badge.description}</p> : null}
+                            {badge.link ? <a href={badge.link} target="_blank" className="mt-2 inline-flex items-center gap-1 text-[10px] font-black text-violet-700"><ExternalLink className="h-3 w-3" /> مشاهده لینک</a> : null}
+                          </div>
+                        </div>
+                      </div>
+                    )) : <p className="rounded-3xl border border-dashed border-violet-200 bg-white/70 p-4 text-center text-xs font-black text-violet-300 md:col-span-2">هنوز نشانی ثبت نشده است.</p>}
+                  </div>
+                </div>
+
+                <div className="rounded-[1.6rem] bg-slate-50 p-4 ring-1 ring-slate-100">
+                  <div className="mb-3 flex items-center justify-between gap-2">
+                    <div>
+                      <p className="text-sm font-black text-slate-900">محصولات مرتبط</p>
+                      <p className="mt-1 text-[11px] font-bold text-slate-500">فقط از محصولات موجود سایت انتخاب می‌شود.</p>
+                    </div>
+                    <Link2 className="h-5 w-5 text-blue-600" />
+                  </div>
+                  <div className="max-h-72 space-y-2 overflow-auto rounded-3xl bg-white p-2 ring-1 ring-slate-100 admin-scrollbar">
+                    {visibleProductOptions.length ? visibleProductOptions.map((option) => {
+                      const checked = draft.relatedProducts.includes(option.slug);
+                      return (
+                        <label key={option.id} className={cn("flex cursor-pointer items-center gap-3 rounded-2xl p-2 transition", checked ? "bg-blue-50 ring-1 ring-blue-100" : "hover:bg-slate-50")}>
+                          <input type="checkbox" checked={checked} onChange={() => toggleRelatedProduct(option.slug)} className="h-4 w-4 accent-blue-600" />
+                          <span className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-xl bg-slate-100 text-[11px] font-black text-slate-500">
+                            {option.iconImage || option.coverImage ? <img src={option.iconImage || option.coverImage} alt={option.title} className="h-full w-full object-cover" /> : option.title.slice(0, 2)}
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-xs font-black text-slate-800">{option.title}</span>
+                            <span dir="ltr" className="block truncate text-left text-[10px] font-bold text-slate-400">{option.slug}</span>
+                          </span>
+                        </label>
+                      );
+                    }) : <p className="p-4 text-center text-xs font-black text-slate-400">محصول دیگری برای انتخاب پیدا نشد.</p>}
+                  </div>
+                  {draft.relatedProducts.length ? <p className="mt-2 text-[11px] font-bold text-blue-700">{draft.relatedProducts.length.toLocaleString("fa-IR")} محصول مرتبط انتخاب شده است.</p> : null}
+                </div>
+              </div>
+
+              <div className="rounded-[1.6rem] bg-gradient-to-br from-blue-50 via-white to-slate-50 p-4 ring-1 ring-blue-100">
+                <div className="mb-3 flex items-center justify-between gap-2">
+                  <div>
+                    <p className="text-sm font-black text-slate-900">آپدیت‌های محصول</p>
+                    <p className="mt-1 text-[11px] font-bold text-slate-500">آپدیت‌ها فقط در پنل کاربر و ادمین ثبت می‌شوند؛ در فرم ثبت اولیه محصول نیستند.</p>
+                  </div>
+                  <CalendarClock className="h-5 w-5 text-blue-600" />
+                </div>
+                <div className="grid gap-2 md:grid-cols-[1fr_150px_180px]">
+                  <TextInput value={updateDraft.title} onChange={(v) => setUpdateDraft((prev) => ({ ...prev, title: v }))} placeholder="عنوان آپدیت" />
+                  <TextInput value={updateDraft.type} onChange={(v) => setUpdateDraft((prev) => ({ ...prev, type: v }))} placeholder="نوع" />
+                  <TextInput value={updateDraft.date} onChange={(v) => setUpdateDraft((prev) => ({ ...prev, date: v }))} placeholder="۱۲ خرداد ۱۴۰۳" />
+                  <div className="md:col-span-3">
+                    <TextArea value={updateDraft.description} onChange={(v) => setUpdateDraft((prev) => ({ ...prev, description: v }))} rows={3} placeholder="شرح آپدیت، تغییرات نسخه یا خبر جدید محصول" />
+                  </div>
+                </div>
+                <button type="button" onClick={addAdminUpdate} className="mt-3 inline-flex h-10 items-center gap-2 rounded-2xl bg-blue-600 px-4 text-xs font-black text-white shadow-lg shadow-blue-100 transition hover:-translate-y-0.5 hover:bg-blue-700">
+                  <CalendarClock className="h-4 w-4" /> افزودن آپدیت
+                </button>
+                <div className="mt-4 space-y-2">
+                  {draft.updates.length ? draft.updates.map((item, index) => (
+                    <div key={item.id || `${item.title}-${index}`} className="rounded-3xl bg-white p-3 ring-1 ring-blue-100">
+                      <div className="flex items-start justify-between gap-3">
+                        <div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <Badge tone="blue">{item.type}</Badge>
+                            <span className="text-[11px] font-black text-slate-400">{item.date}</span>
+                          </div>
+                          <p className="mt-2 text-sm font-black text-slate-900">{item.title}</p>
+                          <p className="mt-1 text-xs font-bold leading-6 text-slate-500">{item.description}</p>
+                        </div>
+                        <button type="button" onClick={() => removeAdminUpdate(index)} className="rounded-full p-1.5 text-rose-500 transition hover:bg-rose-50"><Trash2 className="h-4 w-4" /></button>
+                      </div>
+                    </div>
+                  )) : <p className="rounded-3xl border border-dashed border-blue-200 bg-white/70 p-4 text-center text-xs font-black text-blue-300">هنوز آپدیتی ثبت نشده است.</p>}
+                </div>
               </div>
             </div>
           </Section>

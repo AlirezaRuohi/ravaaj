@@ -1,0 +1,16 @@
+import { NextResponse } from "next/server";
+import { dbAddProductUpdate } from "@/lib/data/products";
+import { getSessionUserId } from "@/lib/auth/session";
+
+export const dynamic = "force-dynamic";
+
+export async function POST(request: Request, { params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
+  const userId = await getSessionUserId();
+  if (!userId) return NextResponse.json({ message: "ابتدا وارد شو." }, { status: 401 });
+
+  const body = (await request.json().catch(() => ({}))) as { title?: string; type?: string; description?: string; body?: string; date?: string };
+  const result = await dbAddProductUpdate(slug, userId, body);
+  if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
+  return NextResponse.json({ ok: true, update: result.update });
+}

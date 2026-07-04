@@ -56,10 +56,19 @@ export type ProductVoteOption = {
 };
 
 export type ProductUpdate = {
+  id?: string;
   title: string;
   type: string;
   date: string;
   description: string;
+};
+
+export type ProductBadge = {
+  title: string;
+  description?: string;
+  imageUrl?: string;
+  link?: string;
+  type?: string;
 };
 
 export type Discussion = {
@@ -89,6 +98,9 @@ export type SimilarProduct = {
   tagline: string;
   rating: string;
   accent: string;
+  slug?: string;
+  icon?: string;
+  cover?: string;
 };
 
 export type ProductDetail = {
@@ -132,7 +144,7 @@ export type ProductDetail = {
     discussions: string;
     rank: string;
   };
-  badges: string[];
+  badges: Array<string | ProductBadge>;
   features: string[];
   suitableFor: string[];
   productInfo: { label: string; value: string }[];
@@ -1815,19 +1827,57 @@ function UpdatesTab({ updates }: { updates: ProductUpdate[] }) {
   );
 }
 
+function normalizeBadgesForDisplay(value: ProductDetail["badges"]): ProductBadge[] {
+  return value
+    .map((badge) => {
+      if (typeof badge === "string") return badge.trim() ? { title: badge.trim() } : null;
+      const title = badge.title?.trim();
+      return title ? {
+        title,
+        description: badge.description?.trim() || undefined,
+        imageUrl: badge.imageUrl?.trim() || undefined,
+        link: badge.link?.trim() || undefined,
+        type: badge.type?.trim() || undefined,
+      } : null;
+    })
+    .filter((badge): badge is ProductBadge => Boolean(badge));
+}
+
 function BadgesTab({ product }: { product: ProductDetail }) {
+  const badges = normalizeBadgesForDisplay(product.badges);
   return (
-    <Card title="نشان‌ها و رتبه‌ها">
-      {product.badges.length === 0 ? (
-        <EmptyTabState text="هنوز نشان یا رتبه‌ای برای این محصول ثبت نشده است." />
+    <Card title="نشان‌ها، رتبه‌ها و مجوزها">
+      {badges.length === 0 ? (
+        <EmptyTabState text="هنوز نشان، رتبه یا مجوزی برای این محصول ثبت نشده است." />
       ) : (
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {product.badges.map((badge) => (
-          <div key={badge} className="rounded-3xl border border-amber-100 bg-amber-50 p-5 text-center">
-            <Trophy className="mx-auto h-8 w-8 text-amber-500" />
-            <p className="mt-3 text-sm font-black text-slate-800">{badge}</p>
-          </div>
-        ))}
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {badges.map((badge, index) => {
+          const content = (
+            <article className="group/badge relative h-full overflow-hidden rounded-[1.75rem] border border-amber-100 bg-gradient-to-br from-white via-amber-50/70 to-violet-50/60 p-4 text-right shadow-[0_14px_36px_rgba(120,53,15,0.06)] transition-all duration-300 hover:-translate-y-1 hover:border-amber-200 hover:shadow-[0_22px_54px_rgba(120,53,15,0.10)]">
+              <span className="pointer-events-none absolute -left-10 -top-10 h-28 w-28 rounded-full bg-amber-200/35 blur-2xl transition duration-500 group-hover/badge:scale-125" />
+              <div className="relative flex items-start gap-3">
+                <span className="grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-3xl bg-white text-2xl shadow-sm ring-1 ring-amber-100">
+                  {badge.imageUrl ? <img src={badge.imageUrl} alt={badge.title} className="h-full w-full object-cover" /> : <Trophy className="h-8 w-8 text-amber-500" />}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="rounded-full bg-amber-100 px-2 py-1 text-[10px] font-black text-amber-700">#{(index + 1).toLocaleString("fa-IR")}</span>
+                    {badge.type ? <span className="rounded-full bg-violet-100 px-2 py-1 text-[10px] font-black text-violet-700">{badge.type}</span> : null}
+                  </div>
+                  <h3 className="mt-2 text-sm font-black leading-6 text-slate-950">{badge.title}</h3>
+                  {badge.description ? <p className="mt-1 text-xs font-semibold leading-6 text-slate-600">{badge.description}</p> : <p className="mt-1 text-xs font-semibold leading-6 text-slate-400">این نشان توسط سازنده برای اعتبار محصول ثبت شده است.</p>}
+                  {badge.link ? <span className="mt-3 inline-flex items-center gap-1.5 rounded-2xl bg-white px-3 py-1.5 text-[11px] font-black text-violet-700 ring-1 ring-violet-100 transition group-hover/badge:bg-violet-50"><ExternalLink className="h-3.5 w-3.5" /> مشاهده مدرک</span> : null}
+                </div>
+              </div>
+            </article>
+          );
+
+          return badge.link ? (
+            <a key={`${badge.title}-${index}`} href={badge.link} target="_blank" rel="noreferrer" className="block">{content}</a>
+          ) : (
+            <div key={`${badge.title}-${index}`}>{content}</div>
+          );
+        })}
       </div>
       )}
     </Card>
@@ -1841,14 +1891,22 @@ function SimilarProductsTab({ products }: { products: SimilarProduct[] }) {
         <EmptyTabState text="فعلاً محصول مشابهی برای نمایش پیدا نشد." />
       ) : (
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {products.map((product) => (
-          <article key={product.name} className="rounded-3xl border border-slate-200 bg-white p-4">
-            <div className={cn("mb-4 h-16 rounded-2xl bg-gradient-to-br", product.accent)} />
-            <h3 className="font-black text-slate-950">{product.name}</h3>
-            <p className="mt-1 text-xs font-semibold leading-5 text-slate-500">{product.tagline}</p>
-            <p className="mt-2 text-[11px] font-black text-amber-500">★ {product.rating}</p>
-          </article>
-        ))}
+        {products.map((product) => {
+          const card = (
+            <article className="h-full overflow-hidden rounded-3xl border border-slate-200 bg-white p-4 transition duration-300 hover:-translate-y-1 hover:border-violet-200 hover:shadow-[0_18px_42px_rgba(88,28,135,0.08)]">
+              <div className={cn("mb-4 grid h-16 place-items-center overflow-hidden rounded-2xl bg-gradient-to-br text-sm font-black text-white", product.accent)}>
+                {product.icon || product.cover ? <img src={product.icon || product.cover} alt={product.name} className="h-full w-full object-cover" /> : product.name.slice(0, 2)}
+              </div>
+              <h3 className="font-black text-slate-950">{product.name}</h3>
+              <p className="mt-1 text-xs font-semibold leading-5 text-slate-500">{product.tagline}</p>
+              <div className="mt-3 flex items-center justify-between gap-2">
+                <p className="text-[11px] font-black text-amber-500">{product.rating === "—" ? "مرتبط" : product.rating}</p>
+                {product.slug ? <span className="text-[11px] font-black text-violet-600">مشاهده</span> : null}
+              </div>
+            </article>
+          );
+          return product.slug ? <a key={product.slug} href={`/products/${encodeURIComponent(product.slug)}`} className="block">{card}</a> : <div key={product.name}>{card}</div>;
+        })}
       </div>
       )}
     </Card>

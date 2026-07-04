@@ -3,6 +3,9 @@ import { prisma } from "@/lib/db/prisma";
 import {
   type ProductDetail,
   type ProductKind,
+  type ProductBadge,
+  type SimilarProduct,
+  type ProductUpdate,
 } from "@/lib/ravaj-products";
 import { getProductRank, computeRanking } from "@/lib/data/ranking";
 import { dbCreateNotification, dbUnreadReplyDiscussionIds } from "@/lib/data/notifications";
@@ -59,13 +62,125 @@ function textListValue(value: unknown): string[] {
     .filter(Boolean);
 }
 
-function relatedProductsToSimilarProducts(value: unknown) {
-  return textListValue(value).map((item) => ({
+export function normalizeProductBadges(value: unknown, fallbackTags: unknown = []): ProductBadge[] {
+  const source = Array.isArray(value) && value.length ? value : fallbackTags;
+  if (Array.isArray(source)) {
+    return source
+      .map((item): ProductBadge | null => {
+        if (typeof item === "string") {
+          const title = item.trim();
+          return title ? { title } : null;
+        }
+        if (item && typeof item === "object") {
+          const record = item as Record<string, unknown>;
+          const title = textValue(record.title ?? record.name ?? record.label);
+          if (!title) return null;
+          return {
+            title,
+            description: textValue(record.description ?? record.desc) || undefined,
+            imageUrl: textValue(record.imageUrl ?? record.image ?? record.src ?? record.url) || undefined,
+            link: textValue(record.link ?? record.href) || undefined,
+            type: textValue(record.type) || undefined,
+          };
+        }
+        return null;
+      })
+      .filter((item): item is ProductBadge => item !== null);
+  }
+  return textListValue(source).map((title) => ({ title }));
+}
+
+function normalizeRelatedProductRefs(value: unknown): string[] {
+  if (!Array.isArray(value)) return textListValue(value);
+  return value
+    .map((item) => {
+      if (typeof item === "string") return item.trim();
+      if (item && typeof item === "object") {
+        const record = item as Record<string, unknown>;
+        return textValue(record.slug ?? record.name ?? record.title);
+      }
+      return "";
+    })
+    .filter(Boolean);
+}
+
+function relatedProductsToSimilarProducts(value: unknown): SimilarProduct[] {
+  return normalizeRelatedProductRefs(value).map((item) => ({
     name: item,
     tagline: "محصول مرتبط در رواج",
     rating: "—",
     accent: "from-violet-500 to-fuchsia-500",
+    slug: item,
   }));
+}
+
+async function resolveSimilarProducts(value: unknown, currentSlug: string): Promise<SimilarProduct[]> {
+  const refs = normalizeRelatedProductRefs(value).filter((item) => item !== currentSlug);
+  if (!refs.length) return [];
+
+  const rows = await prisma.product.findMany({
+    where: {
+      status: { in: PUBLIC_REVIEW_STATUSES },
+      OR: [
+        { slug: { in: refs } },
+        { title: { in: refs } },
+      ],
+    },
+    take: 12,
+  });
+
+  const rankMap = await computeRanking();
+  const bySlug = new Map(rows.map((row) => [row.slug, row]));
+  const byTitle = new Map(rows.map((row) => [row.title, row]));
+  const seen = new Set<string>();
+
+  return refs
+    .map((ref, index): SimilarProduct | null => {
+      const row = bySlug.get(ref) ?? byTitle.get(ref);
+      if (!row) {
+        return {
+          name: ref,
+          tagline: "محصول مرتبط در رواج",
+          rating: "—",
+          accent: ["from-violet-500 to-fuchsia-500", "from-emerald-500 to-teal-600", "from-sky-500 to-indigo-500"][index % 3],
+          slug: ref,
+        } satisfies SimilarProduct;
+      }
+      if (seen.has(row.slug)) return null;
+      seen.add(row.slug);
+      const meta = (row.metadata ?? {}) as PublicProductMetadata;
+      const rank = rankMap.get(row.slug)?.rank;
+      return {
+        name: row.title,
+        tagline: row.tagline ?? textValue(meta.tagline) ?? "محصول مرتبط در رواج",
+        rating: rank ? `رتبه ${rank.toLocaleString("fa-IR")}` : "—",
+        accent: ["from-violet-500 to-fuchsia-500", "from-emerald-500 to-teal-600", "from-sky-500 to-indigo-500"][index % 3],
+        slug: row.slug,
+        icon: resolveProductIcon(meta),
+        cover: resolveProductCover(row.coverImage, row.gallery, meta),
+      } satisfies SimilarProduct;
+    })
+    .filter((item): item is SimilarProduct => Boolean(item));
+}
+
+function normalizeProductUpdates(value: unknown): ProductUpdate[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .map((item): ProductUpdate | null => {
+      if (!item || typeof item !== "object") return null;
+      const record = item as Record<string, unknown>;
+      const title = textValue(record.title);
+      const description = textValue(record.description ?? record.body);
+      if (!title || !description) return null;
+      return {
+        id: textValue(record.id) || undefined,
+        title,
+        type: textValue(record.type) || "آپدیت",
+        date: textValue(record.date) || faDateValue(new Date()),
+        description,
+      };
+    })
+    .filter((item): item is ProductUpdate => item !== null);
 }
 
 export function firstGalleryImage(value: unknown): string {
@@ -188,7 +303,7 @@ export async function dbGetProductBySlug(rawSlug: string, userId?: string): Prom
   const detailGallery = mergeGallerySources(p.gallery, rawMeta.gallery, p.coverImage, p.title);
   const detailVideoUrl = p.videoUrl ?? textValue(rawMeta.videoUrl);
 
-  const [discussions, reactionCounts, rankInfo] = await Promise.all([
+  const [discussions, reactionCounts, rankInfo, resolvedSimilarProducts] = await Promise.all([
     prisma.discussion.findMany({
       where: { productId: p.id },
       orderBy: { createdAt: "desc" },
@@ -196,6 +311,7 @@ export async function dbGetProductBySlug(rawSlug: string, userId?: string): Prom
     }),
     prisma.reaction.groupBy({ by: ["reactionType"], where: { productId: p.id }, _count: { _all: true } }),
     getProductRank(p.slug),
+    resolveSimilarProducts(rawMeta.relatedProducts ?? meta.similarProducts, p.slug),
   ]);
 
   const seededDiscussions = meta.discussions ?? [];
@@ -286,6 +402,9 @@ export async function dbGetProductBySlug(rawSlug: string, userId?: string): Prom
     discussions: [...liveDiscussions, ...seededWithLikes],
     reactions,
     stats,
+    badges: normalizeProductBadges(rawMeta.badges ?? meta.badges, p.tags),
+    updates: normalizeProductUpdates(rawMeta.updates ?? meta.updates),
+    similarProducts: resolvedSimilarProducts.length ? resolvedSimilarProducts : relatedProductsToSimilarProducts(rawMeta.relatedProducts ?? meta.similarProducts),
     ...liveInfo,
   };
 }
@@ -308,7 +427,7 @@ export type ProductSubmission = {
   tagline: string;
   description: string;
   tags: string[];
-  badges?: string[];
+  badges?: ProductBadge[];
   relatedProducts?: string[];
   features?: string[];
   suitableFor?: string[];
@@ -452,7 +571,7 @@ export async function dbCreateProduct(input: ProductSubmission, owner: { id: str
       ...(input.galleryUrls ?? []).map((u, i) => ({ src: u, alt: input.name, title: input.galleryNames?.[i] ?? input.name })),
     ],
     stats: { supporters: "0", followers: "0", discussions: "0", rank: "—" },
-    badges: (input.badges?.length ? input.badges : input.tags?.slice(0, 3)) ?? [],
+    badges: normalizeProductBadges(input.badges, input.tags?.slice(0, 3)),
     features: input.features?.filter(Boolean) ?? [],
     suitableFor: input.suitableFor?.filter(Boolean) ?? [],
     productInfo: [
@@ -496,7 +615,7 @@ export async function dbCreateProduct(input: ProductSubmission, owner: { id: str
       metadata: {
         ...detail,
         documents: input.documents ?? [],
-        badges: input.badges?.length ? input.badges : input.tags?.slice(0, 3) ?? [],
+        badges: normalizeProductBadges(input.badges, input.tags?.slice(0, 3)),
         relatedProducts: input.relatedProducts ?? [],
         similarProducts: input.relatedProducts?.length ? relatedProductsToSimilarProducts(input.relatedProducts) : [],
         iconImage: input.iconImageUrl || "",
@@ -517,7 +636,7 @@ export async function dbCreateProduct(input: ProductSubmission, owner: { id: str
 export async function dbUpdateProduct(
   slug: string,
   userId: string,
-  fields: { name?: string; tagline?: string; description?: string; category?: string; iconUrl?: string; coverUrl?: string; videoUrl?: string; gallery?: unknown; badges?: unknown; relatedProducts?: unknown; website?: string; platform?: string; language?: string; accessModel?: string; launchAt?: string },
+  fields: { name?: string; tagline?: string; description?: string; category?: string; iconUrl?: string; coverUrl?: string; videoUrl?: string; gallery?: unknown; badges?: unknown; relatedProducts?: unknown; updates?: unknown; website?: string; platform?: string; language?: string; accessModel?: string; launchAt?: string },
 ) {
   const p = await prisma.product.findUnique({ where: { slug }, select: { creatorId: true, metadata: true, coverImage: true, gallery: true, title: true } });
   if (!p) return { ok: false as const, status: 404, error: "Product not found" };
@@ -593,18 +712,48 @@ export async function dbUpdateProduct(
   }
 
   if (fields.badges !== undefined) {
-    const badges = textListValue(fields.badges);
-    meta.badges = badges;
+    meta.badges = normalizeProductBadges(fields.badges);
   }
 
   if (fields.relatedProducts !== undefined) {
-    const relatedProducts = textListValue(fields.relatedProducts);
+    const relatedProducts = normalizeRelatedProductRefs(fields.relatedProducts);
     meta.relatedProducts = relatedProducts;
     meta.similarProducts = relatedProducts.length ? relatedProductsToSimilarProducts(relatedProducts) : [];
   }
 
+  if (fields.updates !== undefined) {
+    meta.updates = normalizeProductUpdates(fields.updates);
+  }
+
   await prisma.product.update({ where: { slug }, data: { ...data, metadata: meta as object } });
   return { ok: true as const };
+}
+
+
+export async function dbAddProductUpdate(
+  slug: string,
+  userId: string,
+  input: { title?: string; type?: string; description?: string; body?: string; date?: string },
+) {
+  const p = await prisma.product.findUnique({ where: { slug }, select: { creatorId: true, metadata: true } });
+  if (!p) return { ok: false as const, status: 404, error: "Product not found" };
+  if (p.creatorId !== userId) return { ok: false as const, status: 403, error: "Not your product" };
+
+  const title = textValue(input.title);
+  const description = textValue(input.description ?? input.body);
+  if (!title || !description) return { ok: false as const, status: 400, error: "Title and description are required" };
+
+  const meta = (p.metadata ?? {}) as Record<string, unknown>;
+  const update: ProductUpdate = {
+    id: `upd-${Date.now().toString(36)}`,
+    title,
+    type: textValue(input.type) || "گزارش پیشرفت",
+    date: textValue(input.date) || faDateValue(new Date()),
+    description,
+  };
+  meta.updates = [update, ...normalizeProductUpdates(meta.updates)];
+  await prisma.product.update({ where: { slug }, data: { metadata: meta as object } });
+  return { ok: true as const, update };
 }
 
 // ─── رونمایی‌های بعدی (لانچ‌های زمان‌بندی‌شده) ───────────────────────

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db/prisma";
-import { resolveProductCover, resolveProductIcon, type PublicProductMetadata } from "@/lib/data/products";
+import { normalizeProductBadges, resolveProductCover, resolveProductIcon, type PublicProductMetadata } from "@/lib/data/products";
 import { getSessionUserId } from "@/lib/auth/session";
 
 export const dynamic = "force-dynamic";
@@ -38,7 +38,7 @@ export async function GET() {
   return NextResponse.json({
     loggedIn: true,
     products: rows.map((p) => {
-      const meta = (p.metadata ?? {}) as PublicProductMetadata & { platform?: string; language?: string; accessModel?: string; videoUrl?: string; badges?: unknown; relatedProducts?: unknown };
+      const meta = (p.metadata ?? {}) as PublicProductMetadata & { platform?: string; language?: string; accessModel?: string; videoUrl?: string; badges?: unknown; relatedProducts?: unknown; updates?: unknown };
       const gallery = Array.isArray(p.gallery) ? p.gallery : Array.isArray(meta.gallery) ? meta.gallery : [];
       return {
         slug: p.slug,
@@ -61,8 +61,9 @@ export async function GET() {
         accessModel: meta.accessModel ?? "",
         videoUrl: p.videoUrl ?? (typeof meta.videoUrl === "string" ? meta.videoUrl : ""),
         gallery,
-        badges: Array.isArray(meta.badges) ? meta.badges.filter((x): x is string => typeof x === "string") : [],
-        relatedProducts: Array.isArray(meta.relatedProducts) ? meta.relatedProducts.filter((x): x is string => typeof x === "string") : [],
+        badges: normalizeProductBadges(meta.badges, p.tags),
+        updates: Array.isArray(meta.updates) ? meta.updates : [],
+        relatedProducts: Array.isArray(meta.relatedProducts) ? meta.relatedProducts.map((x) => typeof x === "string" ? x : (x && typeof x === "object" ? String((x as { slug?: unknown; title?: unknown; name?: unknown }).slug ?? (x as { title?: unknown }).title ?? (x as { name?: unknown }).name ?? "") : "")).filter(Boolean) : [],
         createdAt: p.createdAt.toISOString(),
       };
     }),

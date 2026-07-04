@@ -18,10 +18,19 @@ export type ProductReaction = {
 };
 
 export type ProductUpdate = {
+  id?: string;
   title: string;
   type: string;
   date: string;
   description: string;
+};
+
+export type ProductBadge = {
+  title: string;
+  description?: string;
+  imageUrl?: string;
+  link?: string;
+  type?: string;
 };
 
 export type DiscussionReply = {
@@ -50,6 +59,9 @@ export type SimilarProduct = {
   tagline: string;
   rating: string;
   accent: string;
+  slug?: string;
+  icon?: string;
+  cover?: string;
 };
 
 export type ProductDetail = {
@@ -91,7 +103,7 @@ export type ProductDetail = {
     discussions: string;
     rank: string;
   };
-  badges: string[];
+  badges: Array<string | ProductBadge>;
   features: string[];
   suitableFor: string[];
   productInfo: { label: string; value: string }[];

@@ -32,6 +32,7 @@ import {
   ArrowLeft,
   AtSign,
   Award,
+  ExternalLink,
   Bell,
   Bookmark,
   Box,
@@ -1391,7 +1392,8 @@ type ProductDashboardItem = WorkItem & {
   iconImage: string;
   videoUrl: string;
   gallery: ProductGalleryItem[];
-  badges: string[];
+  badges: ProductBadgeItem[];
+  updates: ProductUpdateItem[];
   relatedProducts: string[];
   website: string;
   platform: string;
@@ -1411,6 +1413,51 @@ type ProductManageDiscussion = {
 };
 
 type ProductGalleryItem = { src: string; alt?: string; title?: string; type?: string };
+type ProductBadgeItem = { title: string; description?: string; imageUrl?: string; link?: string; type?: string };
+type ProductUpdateItem = { id?: string; title: string; type: string; date: string; description: string };
+
+function normalizeProductBadgesForDashboard(value: unknown): ProductBadgeItem[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .map((item): ProductBadgeItem | null => {
+      if (typeof item === "string") {
+        const title = item.trim();
+        return title ? { title } : null;
+      }
+      if (!item || typeof item !== "object") return null;
+      const record = item as Record<string, unknown>;
+      const title = typeof record.title === "string" ? record.title.trim() : typeof record.name === "string" ? record.name.trim() : "";
+      if (!title) return null;
+      return {
+        title,
+        description: typeof record.description === "string" ? record.description.trim() : undefined,
+        imageUrl: typeof record.imageUrl === "string" ? record.imageUrl.trim() : undefined,
+        link: typeof record.link === "string" ? record.link.trim() : undefined,
+        type: typeof record.type === "string" ? record.type.trim() : undefined,
+      };
+    })
+    .filter((item): item is ProductBadgeItem => item !== null);
+}
+
+function normalizeProductUpdatesForDashboard(value: unknown): ProductUpdateItem[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .map((item): ProductUpdateItem | null => {
+      if (!item || typeof item !== "object") return null;
+      const record = item as Record<string, unknown>;
+      const title = typeof record.title === "string" ? record.title.trim() : "";
+      const description = typeof record.description === "string" ? record.description.trim() : typeof record.body === "string" ? record.body.trim() : "";
+      if (!title || !description) return null;
+      return {
+        id: typeof record.id === "string" ? record.id : undefined,
+        title,
+        type: typeof record.type === "string" && record.type.trim() ? record.type.trim() : "آپدیت",
+        date: typeof record.date === "string" && record.date.trim() ? record.date.trim() : "امروز",
+        description,
+      };
+    })
+    .filter((item): item is ProductUpdateItem => item !== null);
+}
 
 function productListFromText(value: string): string[] {
   return value
@@ -1419,8 +1466,8 @@ function productListFromText(value: string): string[] {
     .filter(Boolean);
 }
 
-function productTextFromList(value?: string[]): string {
-  return (value ?? []).join("، ");
+function productTextFromList(value?: Array<string | ProductBadgeItem>): string {
+  return (value ?? []).map((item) => typeof item === "string" ? item : item.title).join("، ");
 }
 
 function normalizeProductGallery(value: unknown, fallbackTitle: string): ProductGalleryItem[] {
@@ -1576,7 +1623,7 @@ function ProductManageDetail({
   onBack: () => void;
   onEdit: () => void;
   onDelete: () => void;
-  onMediaSaved?: (media: { cover?: string; iconImage?: string; videoUrl?: string; gallery?: ProductGalleryItem[]; badges?: string[]; relatedProducts?: string[] }) => void;
+  onMediaSaved?: (media: { cover?: string; iconImage?: string; videoUrl?: string; gallery?: ProductGalleryItem[]; badges?: ProductBadgeItem[]; updates?: ProductUpdateItem[]; relatedProducts?: string[] }) => void;
 }) {
   const { user } = useCurrentUser();
   const [discussions, setDiscussions] = useState<ProductManageDiscussion[]>([]);
@@ -1586,6 +1633,13 @@ function ProductManageDetail({
   const [iconCropFile, setIconCropFile] = useState<File | null>(null);
   const [videoUrl, setVideoUrl] = useState(item.videoUrl ?? "");
   const [gallery, setGallery] = useState<ProductGalleryItem[]>(item.gallery ?? []);
+  const [badges, setBadges] = useState<ProductBadgeItem[]>(item.badges ?? []);
+  const [badgeDraft, setBadgeDraft] = useState<ProductBadgeItem>({ title: "", description: "", imageUrl: "", link: "", type: "" });
+  const [updates, setUpdates] = useState<ProductUpdateItem[]>(item.updates ?? []);
+  const [updateTitle, setUpdateTitle] = useState("");
+  const [updateType, setUpdateType] = useState("گزارش پیشرفت");
+  const [updateBody, setUpdateBody] = useState("");
+  const [postingProductUpdate, setPostingProductUpdate] = useState(false);
   const [manualGalleryUrls, setManualGalleryUrls] = useState("");
   const [savingMedia, setSavingMedia] = useState<null | "icon" | "image" | "gallery" | "video">(null);
   const [mediaError, setMediaError] = useState<string | null>(null);
@@ -1617,6 +1671,8 @@ function ProductManageDetail({
         setCover(typeof c === "string" ? c : "");
         setIconImage(typeof i === "string" ? i : "");
         setGallery(gallery);
+        setBadges(normalizeProductBadgesForDashboard(p.badges));
+        setUpdates(normalizeProductUpdatesForDashboard(p.updates));
       })
       .catch(() => {});
     return () => { active = false; };
@@ -1776,6 +1832,61 @@ function ProductManageDetail({
   function removeGalleryImage(src: string) {
     const nextGallery = gallery.filter((g) => g.src !== src);
     void saveGallery(nextGallery);
+  }
+
+  async function saveBadges(nextBadges: ProductBadgeItem[]) {
+    setBadges(nextBadges);
+    onMediaSaved?.({ badges: nextBadges });
+    await fetch(`/api/products/${encodeURIComponent(item.slug)}`, {
+      method: "PATCH",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ badges: nextBadges }),
+    }).catch(() => {});
+  }
+
+  function addProductBadge() {
+    const title = badgeDraft.title.trim();
+    if (!title || badges.length >= 8 || badges.some((badge) => badge.title === title)) return;
+    const next = [...badges, {
+      title,
+      description: badgeDraft.description?.trim() || "",
+      imageUrl: badgeDraft.imageUrl?.trim() || "",
+      link: badgeDraft.link?.trim() || "",
+      type: badgeDraft.type?.trim() || "",
+    }];
+    setBadgeDraft({ title: "", description: "", imageUrl: "", link: "", type: "" });
+    void saveBadges(next);
+  }
+
+  function removeProductBadge(title: string) {
+    void saveBadges(badges.filter((badge) => badge.title !== title));
+  }
+
+  async function postProductUpdate() {
+    const title = updateTitle.trim();
+    const description = updateBody.trim();
+    if (!title || !description || postingProductUpdate) return;
+    setPostingProductUpdate(true);
+    try {
+      const res = await fetch(`/api/products/${encodeURIComponent(item.slug)}/updates`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title, type: updateType, description }),
+      });
+      const data = await res.json();
+      if (res.ok && data.update) {
+        const next = [data.update as ProductUpdateItem, ...updates];
+        setUpdates(next);
+        onMediaSaved?.({ updates: next });
+        setUpdateTitle("");
+        setUpdateBody("");
+        setUpdateType("گزارش پیشرفت");
+      }
+    } catch { /* بی‌صدا */ } finally {
+      setPostingProductUpdate(false);
+    }
   }
 
   async function sendReply(discussionId: string) {
@@ -2107,25 +2218,65 @@ function ProductManageDetail({
             </div>
           </SectionShell>
 
-          <SectionShell title="نشان‌ها و محصولات مرتبط" subtitle="در فرم ویرایش می‌توانی نشان‌ها و ارتباط محصول با محصولات دیگر را مدیریت کنی." icon={Award}>
-            <div className="space-y-4">
-              <div>
-                <p className="mb-2 text-xs font-black text-slate-500">نشان‌های محصول</p>
-                <div className="flex flex-wrap gap-2">
-                  {item.badges.length ? item.badges.map((badge) => (
-                    <span key={badge} className="rounded-full bg-violet-50 px-3 py-1.5 text-[11px] font-black text-violet-700 ring-1 ring-violet-100">{badge}</span>
-                  )) : <span className="text-xs font-bold text-slate-400">هنوز نشانی ثبت نشده است.</span>}
+          <SectionShell title="نشان‌ها، رتبه‌ها و مجوزها" subtitle="برای هر نشان می‌توانی تصویر، لینک مرجع و توضیح کوتاه ثبت کنی." icon={Award}>
+            <div className="space-y-3">
+              <div className="rounded-2xl border border-violet-100 bg-violet-50/50 p-3">
+                <div className="grid gap-2">
+                  <input value={badgeDraft.title} onChange={(e) => setBadgeDraft((b) => ({ ...b, title: e.target.value }))} placeholder="عنوان نشان؛ مثل مجوز دانش‌بنیان" className="w-full rounded-xl border border-violet-100 bg-white px-3 py-2 text-[12px] font-black text-slate-700 outline-none transition focus:border-violet-300 focus:ring-4 focus:ring-violet-100" />
+                  <input value={badgeDraft.type ?? ""} onChange={(e) => setBadgeDraft((b) => ({ ...b, type: e.target.value }))} placeholder="نوع؛ رتبه / مجوز / افتخار" className="w-full rounded-xl border border-violet-100 bg-white px-3 py-2 text-[12px] font-bold text-slate-700 outline-none transition focus:border-violet-300 focus:ring-4 focus:ring-violet-100" />
+                  <input value={badgeDraft.imageUrl ?? ""} onChange={(e) => setBadgeDraft((b) => ({ ...b, imageUrl: e.target.value }))} placeholder="لینک تصویر نشان" dir="ltr" className="w-full rounded-xl border border-violet-100 bg-white px-3 py-2 text-[12px] font-bold text-slate-700 outline-none transition focus:border-violet-300 focus:ring-4 focus:ring-violet-100" />
+                  <input value={badgeDraft.link ?? ""} onChange={(e) => setBadgeDraft((b) => ({ ...b, link: e.target.value }))} placeholder="لینک مدرک یا صفحه مرجع" dir="ltr" className="w-full rounded-xl border border-violet-100 bg-white px-3 py-2 text-[12px] font-bold text-slate-700 outline-none transition focus:border-violet-300 focus:ring-4 focus:ring-violet-100" />
+                  <textarea value={badgeDraft.description ?? ""} onChange={(e) => setBadgeDraft((b) => ({ ...b, description: e.target.value }))} rows={2} placeholder="توضیح کوتاه زیر نشان…" className="w-full resize-none rounded-xl border border-violet-100 bg-white px-3 py-2 text-[12px] font-bold leading-6 text-slate-700 outline-none transition focus:border-violet-300 focus:ring-4 focus:ring-violet-100" />
                 </div>
+                <button type="button" onClick={addProductBadge} disabled={!badgeDraft.title.trim()} className="mt-2 inline-flex items-center gap-1.5 rounded-xl bg-violet-700 px-4 py-2 text-[11px] font-black text-white transition hover:bg-violet-800 disabled:opacity-50"><Plus className="h-3.5 w-3.5" /> افزودن نشان</button>
               </div>
-              <div>
-                <p className="mb-2 text-xs font-black text-slate-500">محصولات مرتبط</p>
-                <div className="flex flex-wrap gap-2">
-                  {item.relatedProducts.length ? item.relatedProducts.map((related) => (
-                    <span key={related} className="rounded-full bg-sky-50 px-3 py-1.5 text-[11px] font-black text-sky-700 ring-1 ring-sky-100" dir="ltr">{related}</span>
-                  )) : <span className="text-xs font-bold text-slate-400">محصول مرتبطی ثبت نشده است.</span>}
+
+              {badges.length ? (
+                <div className="grid gap-2">
+                  {badges.map((badge) => (
+                    <article key={badge.title} className="rounded-2xl border border-amber-100 bg-gradient-to-l from-amber-50 to-white p-3">
+                      <div className="flex items-start gap-3">
+                        <span className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-2xl bg-white text-lg ring-1 ring-amber-100">
+                          {badge.imageUrl ? <img src={badge.imageUrl} alt={badge.title} className="h-full w-full object-cover" /> : "🏆"}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-start justify-between gap-2">
+                            <p className="text-[12px] font-black text-slate-900">{badge.title}</p>
+                            <button type="button" onClick={() => removeProductBadge(badge.title)} className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-slate-300 transition hover:bg-rose-50 hover:text-rose-500"><Trash2 className="h-3.5 w-3.5" /></button>
+                          </div>
+                          {badge.type ? <span className="mt-1 inline-block rounded-full bg-violet-50 px-2 py-0.5 text-[10px] font-black text-violet-700">{badge.type}</span> : null}
+                          {badge.description ? <p className="mt-1 text-[11px] font-semibold leading-6 text-slate-500">{badge.description}</p> : null}
+                          {badge.link ? <a href={badge.link} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1 text-[10px] font-black text-violet-600"><ExternalLink className="h-3.5 w-3.5" /> مشاهده مرجع</a> : null}
+                        </div>
+                      </div>
+                    </article>
+                  ))}
                 </div>
-              </div>
+              ) : <span className="block rounded-2xl border border-dashed border-slate-200 bg-white px-4 py-5 text-center text-xs font-bold text-slate-400">هنوز نشانی ثبت نشده است.</span>}
             </div>
+          </SectionShell>
+
+          <SectionShell title="آپدیت‌های محصول" subtitle="آپدیت‌های اینجا با تاریخ شمسی روی صفحهٔ محصول نمایش داده می‌شوند." icon={Bell}>
+            <div className="space-y-2.5 rounded-2xl border border-emerald-100 bg-emerald-50/40 p-3.5">
+              <input value={updateTitle} onChange={(e) => setUpdateTitle(e.target.value)} placeholder="عنوان آپدیت" className="w-full rounded-xl border border-emerald-100 bg-white px-3 py-2.5 text-[12px] font-black text-slate-700 outline-none transition focus:border-emerald-300 focus:ring-4 focus:ring-emerald-100" />
+              <input value={updateType} onChange={(e) => setUpdateType(e.target.value)} placeholder="نوع آپدیت؛ ویژگی جدید، بهبود، گزارش" className="w-full rounded-xl border border-emerald-100 bg-white px-3 py-2.5 text-[12px] font-bold text-slate-700 outline-none transition focus:border-emerald-300 focus:ring-4 focus:ring-emerald-100" />
+              <textarea value={updateBody} onChange={(e) => setUpdateBody(e.target.value)} rows={3} placeholder="متن آپدیت…" className="w-full resize-none rounded-xl border border-emerald-100 bg-white px-3 py-2.5 text-[12px] font-bold leading-7 text-slate-700 outline-none transition focus:border-emerald-300 focus:ring-4 focus:ring-emerald-100" />
+              <button type="button" onClick={postProductUpdate} disabled={postingProductUpdate || !updateTitle.trim() || !updateBody.trim()} className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2.5 text-[12px] font-black text-white transition hover:bg-emerald-700 disabled:opacity-50"><Send className="h-4 w-4" /> {postingProductUpdate ? "در حال ثبت…" : "ثبت آپدیت"}</button>
+            </div>
+            {updates.length ? (
+              <div className="mt-3 space-y-2.5">
+                {updates.map((u, index) => (
+                  <div key={u.id ?? `${u.title}-${index}`} className="rounded-2xl border border-slate-100 bg-white p-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-[12px] font-black text-slate-900">{u.title}</p>
+                      <span className="shrink-0 text-[10px] font-bold text-slate-400">{u.date}</span>
+                    </div>
+                    <span className="mt-1 inline-block rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-black text-emerald-700">{u.type}</span>
+                    <p className="mt-1 whitespace-pre-wrap text-[11px] font-semibold leading-6 text-slate-500">{u.description}</p>
+                  </div>
+                ))}
+              </div>
+            ) : null}
           </SectionShell>
 
           <SectionShell title="اطلاعات محصول" subtitle="" icon={LayoutGrid}>
@@ -2176,7 +2327,7 @@ function ProductsDashboardPanel() {
     };
     fetch("/api/me/products", { credentials: "include" })
       .then((r) => r.json())
-      .then((d: { products?: Array<{ slug: string; title: string; tagline?: string; description?: string; category?: string; status: string; viewCount?: number; saveCount?: number; reactionCount?: number; discussionCount?: number; supportCount?: number; followerCount?: number; cover?: string; icon?: string; videoUrl?: string; gallery?: ProductGalleryItem[]; badges?: string[]; relatedProducts?: string[]; website?: string; platform?: string; language?: string; accessModel?: string; createdAt?: string }> }) => {
+      .then((d: { products?: Array<{ slug: string; title: string; tagline?: string; description?: string; category?: string; status: string; viewCount?: number; saveCount?: number; reactionCount?: number; discussionCount?: number; supportCount?: number; followerCount?: number; cover?: string; icon?: string; videoUrl?: string; gallery?: ProductGalleryItem[]; badges?: unknown; relatedProducts?: string[]; updates?: unknown; website?: string; platform?: string; language?: string; accessModel?: string; createdAt?: string }> }) => {
         if (!active) return;
         const mapped: ProductDashboardItem[] = (d.products ?? []).map((p, i) => {
           const s = STATUS_FA[p.status] ?? { label: p.status, tone: "violet" as Tone, action: "مشاهده" };
@@ -2207,7 +2358,8 @@ function ProductsDashboardPanel() {
             iconImage: p.icon ?? "",
             videoUrl: p.videoUrl ?? "",
             gallery: normalizeProductGallery(p.gallery, p.title),
-            badges: p.badges ?? [],
+            badges: normalizeProductBadgesForDashboard(p.badges),
+            updates: normalizeProductUpdatesForDashboard(p.updates),
             relatedProducts: p.relatedProducts ?? [],
             website: p.website ?? "",
             platform: p.platform ?? "",
@@ -2286,8 +2438,8 @@ function ProductsDashboardPanel() {
     language: vals.language ?? p.language,
     accessModel: vals.accessModel ?? p.accessModel,
     website: vals.website ?? p.website,
-    badges: productListFromText(vals.badges ?? productTextFromList(p.badges)),
-    relatedProducts: productListFromText(vals.relatedProducts ?? productTextFromList(p.relatedProducts)),
+    badges: productListFromText(vals.badges ?? productTextFromList(p.badges)).map((title) => ({ title })),
+    relatedProducts: p.relatedProducts,
   });
 
   const saveEdit = (vals: Record<string, string>) => {
@@ -2300,7 +2452,7 @@ function ProductsDashboardPanel() {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       credentials: "include",
-      body: JSON.stringify({ name: vals.name, tagline: vals.tagline, description: vals.description, category: vals.category, platform: vals.platform, language: vals.language, accessModel: vals.accessModel, website: vals.website, badges: productListFromText(vals.badges ?? ""), relatedProducts: productListFromText(vals.relatedProducts ?? "") }),
+      body: JSON.stringify({ name: vals.name, tagline: vals.tagline, description: vals.description, category: vals.category, platform: vals.platform, language: vals.language, accessModel: vals.accessModel, website: vals.website, badges: productListFromText(vals.badges ?? "").map((title) => ({ title })) }),
     }).catch(() => {});
   };
 
@@ -2331,10 +2483,9 @@ function ProductsDashboardPanel() {
             { key: "accessModel", label: "مدل دسترسی" },
             { key: "website", label: "لینک رسمی" },
             { key: "badges", label: "نشان‌های محصول", type: "textarea" },
-            { key: "relatedProducts", label: "محصولات مرتبط (اسلاگ یا عنوان، هر خط یکی)", type: "textarea" },
             { key: "description", label: "توضیحات کامل", type: "textarea" },
           ]}
-          initial={{ name: editing.name, tagline: editing.tagline, category: editing.category, platform: editing.platform, language: editing.language, accessModel: editing.accessModel, website: editing.website, badges: productTextFromList(editing.badges), relatedProducts: productTextFromList(editing.relatedProducts), description: editing.description }}
+          initial={{ name: editing.name, tagline: editing.tagline, category: editing.category, platform: editing.platform, language: editing.language, accessModel: editing.accessModel, website: editing.website, badges: productTextFromList(editing.badges), description: editing.description }}
           onSave={saveEdit}
           onCancel={() => setEditing(null)}
         />

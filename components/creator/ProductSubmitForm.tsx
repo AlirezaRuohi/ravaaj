@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import SlugField from "@/components/forms/SlugField";
 import { SquareImageCropper } from "@/components/forms/SquareImageCropper";
 import {
@@ -58,6 +58,22 @@ type ProductCategory =
 
 type ContactMethod = "email" | "telegram" | "phone" | "website";
 
+type ProductBadgeDraft = {
+  title: string;
+  description: string;
+  imageUrl: string;
+  link: string;
+};
+
+type RelatedProductOption = {
+  name: string;
+  slug: string;
+  tagline?: string;
+  category?: string;
+  cover?: string;
+  icon?: string;
+};
+
 interface FormData {
   name: string;
   slug: string;
@@ -66,7 +82,7 @@ interface FormData {
   tagline: string;
   description: string;
   tags: string[];
-  badges: string[];
+  badges: ProductBadgeDraft[];
   relatedProducts: string[];
   features: string[];
   suitableFor: string[];
@@ -336,8 +352,9 @@ function Step1({
   setForm: React.Dispatch<React.SetStateAction<FormData>>;
 }) {
   const [tagInput, setTagInput] = useState("");
-  const [badgeInput, setBadgeInput] = useState("");
-  const [relatedInput, setRelatedInput] = useState("");
+  const [badgeDraft, setBadgeDraft] = useState<ProductBadgeDraft>({ title: "", description: "", imageUrl: "", link: "" });
+  const [relatedOptions, setRelatedOptions] = useState<RelatedProductOption[]>([]);
+  const [relatedLoading, setRelatedLoading] = useState(false);
   const [featureInput, setFeatureInput] = useState("");
   const [suitableInput, setSuitableInput] = useState("");
 
@@ -349,20 +366,42 @@ function Step1({
     }
   }
 
+  useEffect(() => {
+    let active = true;
+    setRelatedLoading(true);
+    fetch("/api/products", { credentials: "include" })
+      .then((r) => r.json())
+      .then((d: { products?: RelatedProductOption[] }) => {
+        if (active) setRelatedOptions(d.products ?? []);
+      })
+      .catch(() => {})
+      .finally(() => { if (active) setRelatedLoading(false); });
+    return () => { active = false; };
+  }, []);
+
   function addBadge() {
-    const t = badgeInput.trim();
-    if (t && !form.badges.includes(t) && form.badges.length < 6) {
-      setForm((f) => ({ ...f, badges: [...f.badges, t] }));
-      setBadgeInput("");
-    }
+    const title = badgeDraft.title.trim();
+    if (!title || form.badges.length >= 8) return;
+    const exists = form.badges.some((badge) => badge.title.trim() === title);
+    if (exists) return;
+    setForm((f) => ({
+      ...f,
+      badges: [...f.badges, {
+        title,
+        description: badgeDraft.description.trim(),
+        imageUrl: badgeDraft.imageUrl.trim(),
+        link: badgeDraft.link.trim(),
+      }],
+    }));
+    setBadgeDraft({ title: "", description: "", imageUrl: "", link: "" });
   }
 
-  function addRelatedProduct() {
-    const t = relatedInput.trim();
-    if (t && !form.relatedProducts.includes(t) && form.relatedProducts.length < 8) {
-      setForm((f) => ({ ...f, relatedProducts: [...f.relatedProducts, t] }));
-      setRelatedInput("");
-    }
+  function toggleRelatedProduct(slug: string) {
+    setForm((f) => {
+      const exists = f.relatedProducts.includes(slug);
+      const next = exists ? f.relatedProducts.filter((item) => item !== slug) : f.relatedProducts.length < 8 ? [...f.relatedProducts, slug] : f.relatedProducts;
+      return { ...f, relatedProducts: next };
+    });
   }
 
   function addFeature() {
@@ -571,59 +610,106 @@ function Step1({
           )}
         </div>
 
-        <div className="mt-4 grid gap-4 lg:grid-cols-2">
-          <div className="rounded-2xl border border-violet-100 bg-violet-50/50 p-3">
-            <FieldLabel>نشان‌های محصول</FieldLabel>
-            <p className="mb-2 text-[11px] font-bold leading-5 text-slate-500">مثل «محصول منتخب»، «داغ امروز»، «پاسخ‌گویی بالا».</p>
-            <div className="flex gap-2">
-              <input
-                type="text"
-                value={badgeInput}
-                onChange={(e) => setBadgeInput(e.target.value)}
-                onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addBadge(); } }}
-                placeholder="نشان را وارد کن…"
-                className="flex-1 rounded-xl border-2 border-violet-100 bg-white px-3 py-2 text-sm focus:border-[#35108E] focus:outline-none"
-                dir="rtl"
-              />
-              <button type="button" onClick={addBadge} className="rounded-xl bg-[#35108E] px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-[#18133D]">+</button>
+        <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
+          <div className="rounded-[1.35rem] border border-violet-100 bg-gradient-to-br from-violet-50 via-white to-amber-50/50 p-4 shadow-sm">
+            <div className="mb-3 flex items-start justify-between gap-3">
+              <div>
+                <FieldLabel>نشان‌ها، رتبه‌ها و مجوزها</FieldLabel>
+                <p className="mt-1 text-[11px] font-bold leading-5 text-slate-500">برای هر مورد می‌توانی عنوان، تصویر یا لینک مدرک/صفحه مرجع و توضیح کوتاه وارد کنی.</p>
+              </div>
+              <span className="shrink-0 rounded-full bg-white px-2.5 py-1 text-[10px] font-black text-violet-700 ring-1 ring-violet-100">{form.badges.length}/۸</span>
             </div>
+
+            <div className="grid gap-3 md:grid-cols-2">
+              <div>
+                <FieldLabel>عنوان نشان</FieldLabel>
+                <TextInput value={badgeDraft.title} onChange={(v) => setBadgeDraft((b) => ({ ...b, title: v }))} placeholder="مثلاً: مجوز دانش‌بنیان" />
+              </div>
+              <div>
+                <FieldLabel>لینک نشان یا مرجع</FieldLabel>
+                <input
+                  type="url"
+                  value={badgeDraft.link}
+                  onChange={(e) => setBadgeDraft((b) => ({ ...b, link: e.target.value }))}
+                  placeholder="https://..."
+                  className="w-full rounded-xl border-2 border-violet-100 bg-white px-4 py-2.5 text-sm text-[#18133D] placeholder:text-slate-400 focus:border-[#35108E] focus:outline-none"
+                  dir="ltr"
+                />
+              </div>
+              <div>
+                <FieldLabel>آدرس تصویر نشان</FieldLabel>
+                <input
+                  type="url"
+                  value={badgeDraft.imageUrl}
+                  onChange={(e) => setBadgeDraft((b) => ({ ...b, imageUrl: e.target.value }))}
+                  placeholder="https://.../badge.png"
+                  className="w-full rounded-xl border-2 border-violet-100 bg-white px-4 py-2.5 text-sm text-[#18133D] placeholder:text-slate-400 focus:border-[#35108E] focus:outline-none"
+                  dir="ltr"
+                />
+              </div>
+              <div>
+                <FieldLabel>توضیحات کوتاه</FieldLabel>
+                <TextInput value={badgeDraft.description} onChange={(v) => setBadgeDraft((b) => ({ ...b, description: v }))} placeholder="این نشان بابت چه چیزی دریافت شده؟" />
+              </div>
+            </div>
+            <button type="button" onClick={addBadge} disabled={!badgeDraft.title.trim()} className="mt-3 inline-flex items-center gap-2 rounded-2xl bg-[#35108E] px-4 py-2.5 text-xs font-black text-white transition hover:bg-[#18133D] disabled:opacity-50">
+              <Tag size={14} /> افزودن نشان
+            </button>
+
             {form.badges.length ? (
-              <div className="mt-3 flex flex-wrap gap-2">
+              <div className="mt-4 grid gap-2 sm:grid-cols-2">
                 {form.badges.map((badge) => (
-                  <span key={badge} className="flex items-center gap-1 rounded-full bg-white px-3 py-1 text-xs font-bold text-violet-700 ring-1 ring-violet-100">
-                    {badge}
-                    <button type="button" onClick={() => setForm((f) => ({ ...f, badges: f.badges.filter((b) => b !== badge) }))}><X size={12} /></button>
-                  </span>
+                  <article key={badge.title} className="group overflow-hidden rounded-2xl border border-violet-100 bg-white p-3 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+                    <div className="flex items-start gap-3">
+                      <span className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-2xl bg-amber-50 text-xl ring-1 ring-amber-100">
+                        {badge.imageUrl ? <img src={badge.imageUrl} alt={badge.title} className="h-full w-full object-cover" /> : "🏆"}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-start justify-between gap-2">
+                          <p className="line-clamp-1 text-xs font-black text-slate-900">{badge.title}</p>
+                          <button type="button" onClick={() => setForm((f) => ({ ...f, badges: f.badges.filter((b) => b.title !== badge.title) }))} className="shrink-0 rounded-lg p-1 text-slate-300 transition hover:bg-rose-50 hover:text-rose-500"><X size={13} /></button>
+                        </div>
+                        {badge.description ? <p className="mt-1 line-clamp-2 text-[11px] font-bold leading-5 text-slate-500">{badge.description}</p> : null}
+                        {badge.link ? <p className="mt-1 truncate text-[10px] font-bold text-violet-500" dir="ltr">{badge.link}</p> : null}
+                      </div>
+                    </div>
+                  </article>
                 ))}
               </div>
             ) : null}
           </div>
 
-          <div className="rounded-2xl border border-sky-100 bg-sky-50/50 p-3">
-            <FieldLabel>محصولات مرتبط</FieldLabel>
-            <p className="mb-2 text-[11px] font-bold leading-5 text-slate-500">اسلاگ یا عنوان محصول مرتبط را وارد کن؛ هر مورد جداگانه ذخیره می‌شود.</p>
-            <div className="flex gap-2">
-              <input
-                type="text"
-                value={relatedInput}
-                onChange={(e) => setRelatedInput(e.target.value)}
-                onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addRelatedProduct(); } }}
-                placeholder="مثلاً taskino یا تسکینو"
-                className="flex-1 rounded-xl border-2 border-sky-100 bg-white px-3 py-2 text-sm focus:border-[#35108E] focus:outline-none"
-                dir="rtl"
-              />
-              <button type="button" onClick={addRelatedProduct} className="rounded-xl bg-sky-600 px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-sky-700">+</button>
-            </div>
-            {form.relatedProducts.length ? (
-              <div className="mt-3 flex flex-wrap gap-2">
-                {form.relatedProducts.map((related) => (
-                  <span key={related} className="flex items-center gap-1 rounded-full bg-white px-3 py-1 text-xs font-bold text-sky-700 ring-1 ring-sky-100">
-                    {related}
-                    <button type="button" onClick={() => setForm((f) => ({ ...f, relatedProducts: f.relatedProducts.filter((r) => r !== related) }))}><X size={12} /></button>
-                  </span>
-                ))}
+          <div className="rounded-[1.35rem] border border-sky-100 bg-gradient-to-br from-sky-50 via-white to-white p-4 shadow-sm">
+            <div className="mb-3 flex items-start justify-between gap-3">
+              <div>
+                <FieldLabel>محصولات مرتبط</FieldLabel>
+                <p className="mt-1 text-[11px] font-bold leading-5 text-slate-500">محصولات مرتبط فقط از بین محصول‌های منتشرشده سایت انتخاب می‌شوند.</p>
               </div>
-            ) : null}
+              <span className="shrink-0 rounded-full bg-white px-2.5 py-1 text-[10px] font-black text-sky-700 ring-1 ring-sky-100">{form.relatedProducts.length}/۸</span>
+            </div>
+            {relatedLoading ? <p className="rounded-2xl bg-white p-4 text-center text-xs font-black text-slate-400 ring-1 ring-slate-100">در حال دریافت محصولات…</p> : null}
+            <div className="max-h-[360px] space-y-2 overflow-y-auto pr-1">
+              {relatedOptions.length ? relatedOptions.map((option) => {
+                const active = form.relatedProducts.includes(option.slug);
+                return (
+                  <button
+                    key={option.slug}
+                    type="button"
+                    onClick={() => toggleRelatedProduct(option.slug)}
+                    className={["flex w-full items-center gap-3 rounded-2xl border p-2.5 text-right transition", active ? "border-sky-300 bg-sky-50 shadow-sm" : "border-slate-100 bg-white hover:border-sky-200 hover:bg-sky-50/50"].join(" ")}
+                  >
+                    <span className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-xl bg-sky-100 text-xs font-black text-sky-700">
+                      {option.icon || option.cover ? <img src={option.icon || option.cover} alt={option.name} className="h-full w-full object-cover" /> : option.name.slice(0, 2)}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-xs font-black text-slate-900">{option.name}</span>
+                      <span className="mt-0.5 block truncate text-[11px] font-bold text-slate-400">/{option.slug}</span>
+                    </span>
+                    <span className={["grid h-5 w-5 shrink-0 place-items-center rounded-full text-[10px] font-black", active ? "bg-sky-600 text-white" : "bg-slate-100 text-slate-300"].join(" ")}>{active ? "✓" : "+"}</span>
+                  </button>
+                );
+              }) : !relatedLoading ? <p className="rounded-2xl bg-white p-4 text-center text-xs font-black text-slate-400 ring-1 ring-slate-100">هنوز محصول منتشرشده‌ای برای انتخاب وجود ندارد.</p> : null}
+            </div>
           </div>
         </div>
 
@@ -1062,7 +1148,7 @@ function Step4({ form }: { form: FormData }) {
         <ReviewRow label="جمله معرفی" value={form.tagline} />
         <ReviewRow label="توضیحات" value={form.description} />
         <ReviewRow label="برچسب‌ها" value={form.tags.join("، ") || undefined} />
-        <ReviewRow label="نشان‌ها" value={form.badges.join("، ") || undefined} />
+        <ReviewRow label="نشان‌ها" value={form.badges.map((badge) => badge.title).join("، ") || undefined} />
         <ReviewRow label="محصولات مرتبط" value={form.relatedProducts.join("، ") || undefined} />
         <ReviewRow label="وبسایت" value={form.website} />
         <ReviewRow label="لینک دمو" value={form.demoUrl} />

@@ -19,7 +19,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ sl
   const { slug } = await params;
   const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ message: "ابتدا وارد شو." }, { status: 401 });
-  const body = (await request.json().catch(() => ({}))) as { name?: string; tagline?: string; description?: string; category?: string; iconUrl?: string; coverUrl?: string; videoUrl?: string; gallery?: unknown; badges?: unknown; relatedProducts?: unknown; website?: string; platform?: string; language?: string; accessModel?: string; launchAt?: string };
+  const body = (await request.json().catch(() => ({}))) as { name?: string; tagline?: string; description?: string; category?: string; iconUrl?: string; coverUrl?: string; videoUrl?: string; gallery?: unknown; badges?: unknown; relatedProducts?: unknown; updates?: unknown; website?: string; platform?: string; language?: string; accessModel?: string; launchAt?: string };
   const result = await dbUpdateProduct(slug, userId, body);
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
   return NextResponse.json({ ok: true });
