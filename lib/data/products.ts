@@ -42,8 +42,12 @@ const BASE_REACTIONS = [
 
 export type PublicProductMetadata = Partial<ProductDetail> & {
   iconImage?: unknown;
+  iconImageUrl?: unknown;
   icon?: unknown;
   logo?: unknown;
+  logoUrl?: unknown;
+  appIcon?: unknown;
+  avatar?: unknown;
   coverImage?: unknown;
   cover?: unknown;
   image?: unknown;
@@ -240,7 +244,15 @@ export function resolveProductCover(coverImage: unknown, gallery: unknown, meta:
 }
 
 export function resolveProductIcon(meta: PublicProductMetadata): string {
-  return textValue(meta.iconImage) || textValue(meta.icon) || textValue(meta.logo);
+  return (
+    textValue(meta.iconImage) ||
+    textValue(meta.iconImageUrl) ||
+    textValue(meta.icon) ||
+    textValue(meta.logo) ||
+    textValue(meta.logoUrl) ||
+    textValue(meta.appIcon) ||
+    textValue(meta.avatar)
+  );
 }
 
 function normalizeGallery(value: unknown): Record<string, unknown>[] {

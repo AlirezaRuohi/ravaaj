@@ -704,6 +704,8 @@ function ProductFallbackIcon({ name, slug }: { name: string; slug: string }) {
 }
 
 function ProductHeroCard({ product, onVoteClick, hasVoted, interaction }: { product: ProductDetail; onVoteClick: () => void; hasVoted: boolean; interaction: ReturnType<typeof useEntityInteraction> }) {
+  const productIconSrc = product.icon || product.gallery.find((item) => item.src)?.src || "";
+
   return (
     <section className="flex h-full min-w-0 flex-col rounded-[1.5rem] border border-purple-100 bg-white p-4 text-right shadow-[0_14px_38px_rgba(88,28,135,0.07)] sm:rounded-[2rem] sm:p-5 sm:shadow-[0_18px_55px_rgba(88,28,135,0.08)]" dir="rtl">
       <div className="flex flex-wrap items-center justify-start gap-2.5 sm:gap-3">
@@ -713,10 +715,10 @@ function ProductHeroCard({ product, onVoteClick, hasVoted, interaction }: { prod
       </div>
 
       <div className="mt-6 flex items-center gap-3 sm:mt-8 sm:gap-4">
-        {product.icon ? (
-          <div className="h-16 w-16 shrink-0 self-center overflow-hidden rounded-[20px] bg-white shadow-[0_14px_30px_rgba(109,40,217,0.20)] ring-1 ring-violet-100/80 sm:h-20 sm:w-20 sm:rounded-[24px] sm:shadow-[0_18px_38px_rgba(109,40,217,0.22)]">
+        {productIconSrc ? (
+          <div className="grid h-16 w-16 shrink-0 self-center place-items-center overflow-hidden rounded-[20px] bg-white p-1.5 shadow-[0_14px_30px_rgba(109,40,217,0.16)] ring-1 ring-violet-100/80 sm:h-20 sm:w-20 sm:rounded-[24px] sm:p-2 sm:shadow-[0_18px_38px_rgba(109,40,217,0.18)]">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={product.icon} alt={`آیکون ${product.name}`} className="h-full w-full object-cover" />
+            <img src={productIconSrc} alt={`آیکون ${product.name}`} className="h-full w-full rounded-[16px] object-contain sm:rounded-[20px]" />
           </div>
         ) : (
           <ProductFallbackIcon name={product.name} slug={product.slug} />
@@ -1933,7 +1935,7 @@ function BadgesTab({ product }: { product: ProductDetail }) {
           return (
             <article
               key={`${badge.title}-${index}`}
-              className="group/badge relative flex min-w-0 flex-col overflow-hidden rounded-[1.9rem] border border-slate-200 bg-white p-3 text-right shadow-[0_16px_42px_rgba(15,23,42,0.055)] transition-all duration-300 hover:-translate-y-1 hover:border-violet-100 hover:shadow-[0_24px_55px_rgba(79,70,229,0.10)]"
+              className="group/badge relative flex min-w-0 flex-col overflow-hidden rounded-[1.9rem] border border-slate-200 bg-white p-3 text-right shadow-[0_16px_42px_rgba(15,23,42,0.055)] transition-shadow duration-300 hover:shadow-[0_24px_55px_rgba(79,70,229,0.10)]"
             >
               <span className={cn("pointer-events-none absolute -left-16 -top-16 h-36 w-36 rounded-full blur-3xl transition duration-500 group-hover/badge:scale-125", tone.glow)} />
 
@@ -1972,16 +1974,16 @@ function BadgesTab({ product }: { product: ProductDetail }) {
                 ) : null}
 
                 {(badge.imageUrl || badge.link) ? (
-                  <div className="mt-4 flex flex-wrap gap-2">
+                  <div className="mt-4 grid gap-2 sm:grid-cols-2">
                     {badge.imageUrl ? (
                       <a
                         href={badge.imageUrl}
                         target="_blank"
                         rel="noreferrer"
-                        className="group/image inline-flex items-center gap-2 rounded-2xl bg-slate-50 px-3 py-2 text-xs font-black text-slate-600 ring-1 ring-slate-200 transition duration-300 hover:bg-violet-50 hover:text-violet-700 hover:ring-violet-100"
+                        className="group/image inline-flex h-11 items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white px-3 text-xs font-black text-slate-700 shadow-sm transition-colors duration-300 hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700 focus:outline-none focus:ring-4 focus:ring-violet-100"
                       >
-                        <ImageIcon className="h-4 w-4 transition duration-300 group-hover/image:scale-110" />
-                        مشاهده تصویر کامل
+                        <ImageIcon className="h-4 w-4 text-violet-500 transition-transform duration-300 group-hover/image:scale-105" />
+                        نمایش تصویر
                       </a>
                     ) : null}
 
@@ -1990,10 +1992,10 @@ function BadgesTab({ product }: { product: ProductDetail }) {
                         href={badge.link}
                         target="_blank"
                         rel="noreferrer"
-                        className="group/link inline-flex items-center gap-2 rounded-2xl bg-violet-600 px-3 py-2 text-xs font-black text-white shadow-[0_12px_24px_rgba(109,40,217,0.14)] transition duration-300 hover:bg-violet-700 hover:shadow-[0_16px_32px_rgba(109,40,217,0.22)]"
+                        className="group/link inline-flex h-11 items-center justify-center gap-2 rounded-2xl border border-violet-200 bg-violet-50 px-3 text-xs font-black text-violet-700 shadow-sm transition-colors duration-300 hover:border-violet-300 hover:bg-violet-100 hover:text-violet-800 focus:outline-none focus:ring-4 focus:ring-violet-100"
                       >
-                        <ExternalLink className="h-4 w-4 transition duration-300 group-hover/link:-translate-x-1" />
-                        صفحه مرجع
+                        <ExternalLink className="h-4 w-4 transition-transform duration-300 group-hover/link:scale-105" />
+                        باز کردن مرجع
                       </a>
                     ) : null}
                   </div>
