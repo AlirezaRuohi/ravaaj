@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import SlugField from "@/components/forms/SlugField";
 import {
   ArrowRight,
@@ -16,6 +16,7 @@ import {
   Rocket,
   type LucideIcon,
 } from "lucide-react";
+import { showDashboardToast } from "@/components/dashboard/DashboardToast";
 
 // ─── Types ─────────────────────────────────────────────────────────────────
 
@@ -315,6 +316,11 @@ export default function CampaignSubmitForm({ embedded = false }: { embedded?: bo
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
+  useEffect(() => {
+    if (!error) return;
+    showDashboardToast({ type: "error", title: "عملیات ناموفق بود", description: error });
+  }, [error]);
+
   function isValid() {
     return !!(
       form.title.trim() &&
@@ -361,6 +367,7 @@ export default function CampaignSubmitForm({ embedded = false }: { embedded?: bo
         setError(data.message || "ثبت همراهی ناموفق بود.");
         return;
       }
+      showDashboardToast({ type: "success", title: "همراهی ثبت شد", description: "همراهی برای بررسی و انتشار ثبت شد." });
       setSubmitted(true);
     } catch {
       setError("ثبت همراهی ناموفق بود. اتصال اینترنت را بررسی کن.");

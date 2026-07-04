@@ -26,6 +26,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { MEDIA_UPLOAD_RULES, UploadRulesDialog, mediaFileNameFromUrl, validateUploadFile, type UploadRule } from "@/components/media/UploadRulesDialog";
+import { showDashboardToast } from "@/components/dashboard/DashboardToast";
 
 async function uploadToServer(
   file: File,
@@ -1324,6 +1325,11 @@ export default function ProductSubmitForm({ embedded = false }: { embedded?: boo
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
+  useEffect(() => {
+    if (!error) return;
+    showDashboardToast({ type: "error", title: "عملیات ناموفق بود", description: error });
+  }, [error]);
+
   function canNext(): boolean {
     if (step === 0) return !!(form.name && form.category && form.tagline && form.shortDescription && form.description);
     if (step === 1) return true;
@@ -1351,12 +1357,15 @@ export default function ProductSubmitForm({ embedded = false }: { embedded?: boo
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.message || "ثبت محصول ناموفق بود.");
+        const message = data.message || "ثبت محصول ناموفق بود.";
+        setError(message);
         return;
       }
+      showDashboardToast({ type: "success", title: "محصول ثبت شد", description: "محصولت برای بررسی و انتشار ثبت شد." });
       setSubmitted(true);
     } catch {
-      setError("ثبت محصول ناموفق بود. اتصال اینترنت را بررسی کن.");
+      const message = "ثبت محصول ناموفق بود. اتصال اینترنت را بررسی کن.";
+      setError(message);
     } finally {
       setLoading(false);
     }

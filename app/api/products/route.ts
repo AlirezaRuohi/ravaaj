@@ -19,7 +19,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ message: "اطلاعات اصلی محصول کامل نیست." }, { status: 400 });
   }
 
-  const product = await dbCreateProduct(body as ProductSubmission, { id: user.id, name: user.name, avatar: user.avatar });
+  const product = await dbCreateProduct(body as ProductSubmission, { id: user.id, name: user.name, avatar: user.avatar, bio: user.bio });
   return NextResponse.json(
     { ok: true, slug: product.slug, message: "محصول ثبت شد و برای بررسی ارسال شد." },
     { status: 201 }

@@ -341,7 +341,7 @@ export async function dbGetProductBySlug(rawSlug: string, userId?: string): Prom
   const slug = decodeSlug(rawSlug); // پارامترِ مسیر ممکن است percent-encoded باشد (اسلاگ فارسی)
   const p = await prisma.product.findUnique({
     where: { slug },
-    include: { creator: { select: { name: true, username: true, avatar: true } } },
+    include: { creator: { select: { name: true, username: true, avatar: true, bio: true, _count: { select: { products: true } } } } },
   });
   if (!p) return undefined;
 
@@ -422,12 +422,14 @@ export async function dbGetProductBySlug(rawSlug: string, userId?: string): Prom
 
   // آواتارِ واقعی/انتخابی سازنده از ردیف User می‌آید؛ اگر نبود پیش‌فرض رواج نمایش داده می‌شود.
   const baseCreator = meta.creator;
+  const creatorProductCount = p.creator?._count?.products;
   const creator = baseCreator
     ? {
         ...baseCreator,
         name: (isUserCreated ? p.creator?.name : baseCreator.name) || baseCreator.name,
-        bio: "",
+        bio: (isUserCreated ? textValue(p.creator?.bio) : textValue(baseCreator.bio)) || textValue(baseCreator.bio),
         avatarUrl: p.creator?.avatar || baseCreator.avatarUrl || "ravag",
+        products: typeof creatorProductCount === "number" ? new Intl.NumberFormat("fa-IR").format(creatorProductCount) : baseCreator.products,
       }
     : baseCreator;
 
@@ -582,7 +584,7 @@ async function uniqueSlug(base: string): Promise<string> {
   return slug;
 }
 
-export async function dbCreateProduct(input: ProductSubmission, owner: { id: string; name: string | null; avatar?: string | null }) {
+export async function dbCreateProduct(input: ProductSubmission, owner: { id: string; name: string | null; avatar?: string | null; bio?: string | null }) {
   const slug = await uniqueSlug(slugify(input.slug?.trim() ? input.slug : input.name));
   const kind = CATEGORY_TO_KIND[input.category] ?? "website";
   const creatorName = owner.name ?? "سازنده رواج";
@@ -607,7 +609,7 @@ export async function dbCreateProduct(input: ProductSubmission, owner: { id: str
     lastUpdate: "همین حالا",
     creator: {
       name: creatorName,
-      bio: "",
+      bio: textValue(owner.bio),
       avatarText: creatorName.slice(0, 2),
       avatarUrl: owner.avatar || "ravag",
       rating: "—",

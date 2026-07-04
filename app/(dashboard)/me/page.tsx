@@ -103,6 +103,7 @@ import {
 } from "lucide-react";
 import { SHORTCUT_VIEWS, DEFAULT_SHORTCUTS, MAX_SHORTCUTS, type ShortcutView } from "@/lib/dashboard/shortcuts";
 import { MEDIA_UPLOAD_RULES, UploadRulesDialog, isProbablyUploadedMediaUrl, mediaFileNameFromUrl, validateUploadFile, type UploadRule } from "@/components/media/UploadRulesDialog";
+import { DashboardToastHost, showDashboardToast } from "@/components/dashboard/DashboardToast";
 
 type Tone = "violet" | "emerald" | "sky" | "orange" | "rose" | "slate";
 
@@ -667,6 +668,8 @@ export default function RavajDashboardTabletHeadersFixedPage() {
         </div>
       </div>
 
+      <DashboardToastHost />
+
       <LogoutConfirmModal
         open={logoutModalOpen}
         onClose={() => setLogoutModalOpen(false)}
@@ -1089,7 +1092,9 @@ function QuickAccessEditor({
     setSelected((prev) => {
       if (prev.includes(view)) return prev.filter((v) => v !== view);
       if (prev.length >= MAX_SHORTCUTS) {
-        setError(`حداکثر ${toFa(MAX_SHORTCUTS)} مورد می‌تونی انتخاب کنی.`);
+        const message = `حداکثر ${toFa(MAX_SHORTCUTS)} مورد می‌تونی انتخاب کنی.`;
+        setError(message);
+        showDashboardToast({ type: "warning", title: "تعداد میان‌برها زیاد است", description: message });
         return prev;
       }
       return [...prev, view];
@@ -1098,7 +1103,9 @@ function QuickAccessEditor({
 
   const save = async () => {
     if (selected.length === 0) {
-      setError("حداقل یک بخش انتخاب کن.");
+      const message = "حداقل یک بخش انتخاب کن.";
+      setError(message);
+      showDashboardToast({ type: "warning", title: "میان‌بر انتخاب نشده", description: message });
       return;
     }
     setSaving(true);
@@ -1112,13 +1119,18 @@ function QuickAccessEditor({
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error ?? "خطا در ذخیره.");
+        const message = data.error ?? "خطا در ذخیره.";
+        setError(message);
+        showDashboardToast({ type: "error", title: "ذخیره میان‌برها ناموفق بود", description: message });
         setSaving(false);
         return;
       }
+      showDashboardToast({ type: "success", title: "میان‌برهای داشبورد ذخیره شدند" });
       onSaved(data.shortcuts as ShortcutView[]);
     } catch {
-      setError("خطا در ارتباط با سرور.");
+      const message = "خطا در ارتباط با سرور.";
+      setError(message);
+      showDashboardToast({ type: "error", title: "ذخیره میان‌برها ناموفق بود", description: message });
       setSaving(false);
     }
   };
@@ -1896,6 +1908,11 @@ function ProductManageDetail({
   const [confirmDelMsg, setConfirmDelMsg] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (!mediaError) return;
+    showDashboardToast({ type: "error", title: "عملیات ناموفق بود", description: mediaError });
+  }, [mediaError]);
+
   function openUploadRule(rule: UploadRule, onContinue: () => void) {
     setUploadRule({
       rule,
@@ -1999,9 +2016,11 @@ function ProductManageDetail({
         setCover(url);
         setGallery(nextGallery);
         onMediaSaved?.({ cover: url, gallery: nextGallery });
+        showDashboardToast({ type: "success", title: "کاور محصول ذخیره شد" });
       } else {
         setVideoUrl(url);
         onMediaSaved?.({ videoUrl: url });
+        showDashboardToast({ type: "success", title: "ویدیوی محصول ذخیره شد" });
       }
     } catch {
       setMediaError("خطا در ارتباط با سرور.");
@@ -2034,6 +2053,7 @@ function ProductManageDetail({
       setIconImage(url);
       setIconCropFile(null);
       onMediaSaved?.({ iconImage: url });
+      showDashboardToast({ type: "success", title: "آیکون محصول ذخیره شد" });
     } catch {
       setMediaError("خطا در ارتباط با سرور.");
     } finally {
@@ -2052,13 +2072,14 @@ function ProductManageDetail({
         body: JSON.stringify(kind === "icon" ? { iconUrl: "" } : kind === "image" ? { coverUrl: "" } : { videoUrl: "" }),
       });
       if (!res.ok) { setMediaError("خالی کردن مدیا ناموفق بود."); return; }
-      if (kind === "icon") { setIconImage(""); onMediaSaved?.({ iconImage: "" }); }
+      if (kind === "icon") { setIconImage(""); onMediaSaved?.({ iconImage: "" }); showDashboardToast({ type: "success", title: "آیکون محصول حذف شد" }); }
       else if (kind === "image") {
         const nextGallery = gallery.filter((g) => g.src !== cover);
         setCover("");
         setGallery(nextGallery);
         onMediaSaved?.({ cover: "", gallery: nextGallery });
-      } else { setVideoUrl(""); onMediaSaved?.({ videoUrl: "" }); }
+        showDashboardToast({ type: "success", title: "کاور محصول حذف شد" });
+      } else { setVideoUrl(""); onMediaSaved?.({ videoUrl: "" }); showDashboardToast({ type: "success", title: "ویدیوی محصول حذف شد" }); }
     } catch {
       setMediaError("خطا در ارتباط با سرور.");
     } finally {
@@ -2079,6 +2100,7 @@ function ProductManageDetail({
       if (!res.ok) { setMediaError("ذخیرهٔ گالری ناموفق بود."); return; }
       setGallery(nextGallery);
       onMediaSaved?.({ gallery: nextGallery });
+      showDashboardToast({ type: "success", title: "تصاویر گالری ذخیره شدند" });
     } catch {
       setMediaError("خطا در ارتباط با سرور.");
     } finally {
@@ -2150,6 +2172,7 @@ function ProductManageDetail({
         setMediaError("ذخیره تغییرات نشان‌ها ناموفق بود. دوباره تلاش کن.");
         return false;
       }
+      showDashboardToast({ type: "success", title: "نشان‌های محصول ذخیره شدند" });
       return true;
     } catch {
       setMediaError("خطا در ارتباط با سرور برای ذخیره نشان‌ها.");
@@ -2175,6 +2198,7 @@ function ProductManageDetail({
       const upData = await up.json();
       if (!up.ok) { setMediaError(upData.message ?? "خطا در آپلود تصویر نشان."); return; }
       setBadgeImageFromUpload(upData.url as string, (upData.name as string | undefined) || file.name);
+      showDashboardToast({ type: "success", title: "تصویر نشان آپلود شد" });
     } catch {
       setMediaError("خطا در ارتباط با سرور.");
     } finally {
@@ -2260,6 +2284,7 @@ function ProductManageDetail({
       setRelatedProducts(unique);
       setRelatedProductsDraft(unique);
       onMediaSaved?.({ relatedProducts: unique });
+      showDashboardToast({ type: "success", title: "محصولات مرتبط ذخیره شدند" });
     } catch {
       setMediaError("خطا در ذخیره محصولات مرتبط.");
     } finally {
@@ -2297,6 +2322,7 @@ function ProductManageDetail({
         setMediaError("ذخیره آپدیت‌ها ناموفق بود.");
         return false;
       }
+      showDashboardToast({ type: "success", title: "آپدیت‌های محصول ذخیره شدند" });
       return true;
     } catch {
       setMediaError("خطا در ذخیره آپدیت‌ها.");
@@ -2359,6 +2385,7 @@ function ProductManageDetail({
       });
       if (res.ok) {
         setDiscussions((ds) => ds.map((d) => (d.id === discussionId ? { ...d, replies: [...d.replies, { user: user?.name ?? "سازنده", role: "سازنده", text }] } : d)));
+        showDashboardToast({ type: "success", title: "پاسخ ارسال شد" });
         setReplyText("");
         setReplyOpen(null);
       }
@@ -2371,7 +2398,12 @@ function ProductManageDetail({
     setDeletingId(discussionId);
     try {
       const res = await fetch(`/api/products/${encodeURIComponent(item.slug)}/discussions/${discussionId}`, { method: "DELETE", credentials: "include" });
-      if (res.ok) setDiscussions((ds) => ds.filter((d) => d.id !== discussionId));
+      if (res.ok) {
+        setDiscussions((ds) => ds.filter((d) => d.id !== discussionId));
+        showDashboardToast({ type: "success", title: "گفت‌وگو حذف شد" });
+      } else {
+        showDashboardToast({ type: "error", title: "حذف گفت‌وگو ناموفق بود" });
+      }
     } catch { /* بی‌صدا */ } finally {
       setDeletingId(null);
       setConfirmDelMsg(null);
@@ -3072,30 +3104,51 @@ function ProductsDashboardPanel() {
     relatedProducts: p.relatedProducts,
   });
 
-  const saveEdit = (vals: Record<string, string>) => {
+  const saveEdit = async (vals: Record<string, string>) => {
     if (!editing) return;
     const slug = editing.slug;
+    const previousProducts = products;
+    const previousSelectedProduct = selectedProduct;
     setProducts((ps) => ps.map((p) => (p.slug === slug ? patchFields(p, vals) : p)));
     setSelectedProduct((sp) => (sp && sp.slug === slug ? patchFields(sp, vals) : sp));
     setEditing(null);
-    fetch(`/api/products/${encodeURIComponent(slug)}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      credentials: "include",
-      body: JSON.stringify({ name: vals.name, tagline: vals.tagline, shortDescription: vals.shortDescription, description: vals.description, category: vals.category, platform: vals.platform, language: vals.language, accessModel: vals.accessModel, website: vals.website }),
-    }).catch(() => {});
+    try {
+      const res = await fetch(`/api/products/${encodeURIComponent(slug)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ name: vals.name, tagline: vals.tagline, shortDescription: vals.shortDescription, description: vals.description, category: vals.category, platform: vals.platform, language: vals.language, accessModel: vals.accessModel, website: vals.website }),
+      });
+      if (!res.ok) throw new Error("save failed");
+      showDashboardToast({ type: "success", title: "تغییرات محصول ذخیره شد" });
+    } catch {
+      setProducts(previousProducts);
+      setSelectedProduct(previousSelectedProduct);
+      showDashboardToast({ type: "error", title: "ذخیره محصول ناموفق بود", description: "لطفاً اتصال اینترنت را بررسی کن و دوباره تلاش کن." });
+    }
   };
 
   const doDelete = () => {
     if (!confirmDel) return;
     const slug = confirmDel.slug;
+    const previousProducts = products;
+    const previousSelectedProduct = selectedProduct;
     setConfirmDel(null);
     setSelectedProduct((sp) => (sp && sp.slug === slug ? null : sp));
     setRemoving(slug);
     window.setTimeout(() => {
       setProducts((ps) => ps.filter((p) => p.slug !== slug));
       setRemoving(null);
-      fetch(`/api/products/${encodeURIComponent(slug)}`, { method: "DELETE", credentials: "include" }).catch(() => {});
+      fetch(`/api/products/${encodeURIComponent(slug)}`, { method: "DELETE", credentials: "include" })
+        .then((res) => {
+          if (!res.ok) throw new Error("delete failed");
+          showDashboardToast({ type: "success", title: "محصول حذف شد" });
+        })
+        .catch(() => {
+          setProducts(previousProducts);
+          setSelectedProduct(previousSelectedProduct);
+          showDashboardToast({ type: "error", title: "حذف محصول ناموفق بود" });
+        });
     }, 230);
   };
 
@@ -3354,30 +3407,51 @@ function NeedsDashboardPanel() {
     };
   }, []);
 
-  const saveEdit = (vals: Record<string, string>) => {
+  const saveEdit = async (vals: Record<string, string>) => {
     if (!editing) return;
     const slug = editing.slug;
+    const previousNeeds = needs;
+    const previousSelectedNeed = selectedNeed;
     setNeeds((ns) => ns.map((n) => (n.slug === slug ? { ...n, title: vals.title, description: vals.description, subtitle: vals.description.slice(0, 120), category: vals.category } : n)));
     setSelectedNeed((s) => (s && s.slug === slug ? { ...s, title: vals.title, description: vals.description, subtitle: vals.description.slice(0, 120), category: vals.category } : s));
     setEditing(null);
-    fetch(`/api/needs/${encodeURIComponent(slug)}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      credentials: "include",
-      body: JSON.stringify({ title: vals.title, description: vals.description, category: vals.category }),
-    }).catch(() => {});
+    try {
+      const res = await fetch(`/api/needs/${encodeURIComponent(slug)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ title: vals.title, description: vals.description, category: vals.category }),
+      });
+      if (!res.ok) throw new Error("save failed");
+      showDashboardToast({ type: "success", title: "نیاز ذخیره شد" });
+    } catch {
+      setNeeds(previousNeeds);
+      setSelectedNeed(previousSelectedNeed);
+      showDashboardToast({ type: "error", title: "ذخیره نیاز ناموفق بود" });
+    }
   };
 
   const doDelete = () => {
     if (!confirmDel) return;
     const slug = confirmDel.slug;
+    const previousNeeds = needs;
+    const previousSelectedNeed = selectedNeed;
     setConfirmDel(null);
     setRemoving(slug);
     window.setTimeout(() => {
       setNeeds((ns) => ns.filter((n) => n.slug !== slug));
       setSelectedNeed((s) => (s && s.slug === slug ? null : s));
       setRemoving(null);
-      fetch(`/api/needs/${encodeURIComponent(slug)}`, { method: "DELETE", credentials: "include" }).catch(() => {});
+      fetch(`/api/needs/${encodeURIComponent(slug)}`, { method: "DELETE", credentials: "include" })
+        .then((res) => {
+          if (!res.ok) throw new Error("delete failed");
+          showDashboardToast({ type: "success", title: "نیاز حذف شد" });
+        })
+        .catch(() => {
+          setNeeds(previousNeeds);
+          setSelectedNeed(previousSelectedNeed);
+          showDashboardToast({ type: "error", title: "حذف نیاز ناموفق بود" });
+        });
     }, 230);
   };
 
@@ -3527,10 +3601,13 @@ function EntityDiscussionManager({ basePath, entityLabel }: { basePath: string; 
       });
       if (res.ok) {
         setDiscussions((ds) => ds.map((d) => (d.id === id ? { ...d, replies: [...d.replies, { user: user?.name ?? "سازنده", role: "سازنده", text, time: "همین الان" }] } : d)));
+        showDashboardToast({ type: "success", title: "پاسخ ارسال شد" });
         setReplyText("");
         setReplyOpen(null);
+      } else {
+        showDashboardToast({ type: "error", title: "ارسال پاسخ ناموفق بود" });
       }
-    } catch { /* بی‌صدا */ } finally {
+    } catch { showDashboardToast({ type: "error", title: "ارسال پاسخ ناموفق بود", description: "اتصال را بررسی کن و دوباره تلاش کن." }); } finally {
       setSending(false);
     }
   }
@@ -3539,8 +3616,13 @@ function EntityDiscussionManager({ basePath, entityLabel }: { basePath: string; 
     setDeleting(id);
     try {
       const res = await fetch(`${basePath}/discussions/${id}`, { method: "DELETE", credentials: "include" });
-      if (res.ok) setDiscussions((ds) => ds.filter((d) => d.id !== id));
-    } catch { /* بی‌صدا */ } finally {
+      if (res.ok) {
+        setDiscussions((ds) => ds.filter((d) => d.id !== id));
+        showDashboardToast({ type: "success", title: "گفت‌وگو حذف شد" });
+      } else {
+        showDashboardToast({ type: "error", title: "حذف گفت‌وگو ناموفق بود" });
+      }
+    } catch { showDashboardToast({ type: "error", title: "حذف گفت‌وگو ناموفق بود", description: "اتصال را بررسی کن و دوباره تلاش کن." }); } finally {
       setDeleting(null);
       setConfirmDel(null);
     }
@@ -3621,11 +3703,13 @@ function NeedManageDetail({ item, onBack, onEdit, onDelete, onCoverSaved }: { it
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ coverUrl: nextCover }),
       });
-      if (!res.ok) { setCoverError("ذخیره تصویر نیاز ناموفق بود."); return; }
+      if (!res.ok) { setCoverError("ذخیره تصویر نیاز ناموفق بود."); showDashboardToast({ type: "error", title: "ذخیره تصویر نیاز ناموفق بود" }); return; }
       setCover(nextCover);
       onCoverSaved?.(nextCover);
+      showDashboardToast({ type: "success", title: nextCover ? "تصویر نیاز ذخیره شد" : "تصویر نیاز حذف شد" });
     } catch {
       setCoverError("خطا در ارتباط با سرور.");
+      showDashboardToast({ type: "error", title: "ذخیره تصویر نیاز ناموفق بود", description: "خطا در ارتباط با سرور." });
     } finally {
       setSavingCover(false);
     }
@@ -3634,7 +3718,7 @@ function NeedManageDetail({ item, onBack, onEdit, onDelete, onCoverSaved }: { it
   async function uploadCover(file?: File | null) {
     if (!file) return;
     const error = validateUploadFile(file, MEDIA_UPLOAD_RULES.cover);
-    if (error) { setCoverError(error); return; }
+    if (error) { setCoverError(error); showDashboardToast({ type: "error", title: "فایل انتخابی معتبر نیست", description: error }); return; }
     setSavingCover(true);
     setCoverError("");
     try {
@@ -3732,8 +3816,12 @@ function CampaignManageDetail({ item, onBack, onEdit, onDelete, onGiftStatus }: 
     setGiftStatus(status);
     onGiftStatus(item.slug, status);
     try {
-      await fetch(`/api/campaigns/${encodeURIComponent(item.slug)}`, { method: "PATCH", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ giftStatus: status }) });
-    } catch { /* بی‌صدا */ } finally {
+      const res = await fetch(`/api/campaigns/${encodeURIComponent(item.slug)}`, { method: "PATCH", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ giftStatus: status }) });
+      if (!res.ok) throw new Error("save failed");
+      showDashboardToast({ type: "success", title: "وضعیت هدیه ذخیره شد" });
+    } catch {
+      showDashboardToast({ type: "error", title: "ذخیره وضعیت هدیه ناموفق بود" });
+    } finally {
       setSavingGift(false);
     }
   }
@@ -3748,10 +3836,13 @@ function CampaignManageDetail({ item, onBack, onEdit, onDelete, onGiftStatus }: 
       const d = await res.json();
       if (res.ok && d.update) {
         setUpdates((u) => [d.update, ...u]);
+        showDashboardToast({ type: "success", title: "آپدیت همراهی ثبت شد" });
         setUpTitle("");
         setUpBody("");
+      } else {
+        showDashboardToast({ type: "error", title: "ثبت آپدیت همراهی ناموفق بود" });
       }
-    } catch { /* بی‌صدا */ } finally {
+    } catch { showDashboardToast({ type: "error", title: "ثبت آپدیت همراهی ناموفق بود", description: "اتصال را بررسی کن و دوباره تلاش کن." }); } finally {
       setPosting(false);
     }
   }
@@ -3859,30 +3950,51 @@ function CampaignsDashboardPanel() {
     };
   }, []);
 
-  const saveEdit = (vals: Record<string, string>) => {
+  const saveEdit = async (vals: Record<string, string>) => {
     if (!editing) return;
     const slug = editing.slug;
+    const previousCampaigns = campaigns;
+    const previousSelectedCampaign = selectedCampaign;
     setCampaigns((cs) => cs.map((c) => (c.slug === slug ? { ...c, title: vals.title, subtitle: vals.subtitle, description: vals.description, giftStatus: vals.giftStatus } : c)));
     setSelectedCampaign((s) => (s && s.slug === slug ? { ...s, title: vals.title, subtitle: vals.subtitle, description: vals.description, giftStatus: vals.giftStatus } : s));
     setEditing(null);
-    fetch(`/api/campaigns/${encodeURIComponent(slug)}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      credentials: "include",
-      body: JSON.stringify({ title: vals.title, subtitle: vals.subtitle, description: vals.description, giftStatus: vals.giftStatus }),
-    }).catch(() => {});
+    try {
+      const res = await fetch(`/api/campaigns/${encodeURIComponent(slug)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ title: vals.title, subtitle: vals.subtitle, description: vals.description, giftStatus: vals.giftStatus }),
+      });
+      if (!res.ok) throw new Error("save failed");
+      showDashboardToast({ type: "success", title: "همراهی ذخیره شد" });
+    } catch {
+      setCampaigns(previousCampaigns);
+      setSelectedCampaign(previousSelectedCampaign);
+      showDashboardToast({ type: "error", title: "ذخیره همراهی ناموفق بود" });
+    }
   };
 
   const doDelete = () => {
     if (!confirmDel) return;
     const slug = confirmDel.slug;
+    const previousCampaigns = campaigns;
+    const previousSelectedCampaign = selectedCampaign;
     setConfirmDel(null);
     setRemoving(slug);
     window.setTimeout(() => {
       setCampaigns((cs) => cs.filter((c) => c.slug !== slug));
       setSelectedCampaign((s) => (s && s.slug === slug ? null : s));
       setRemoving(null);
-      fetch(`/api/campaigns/${encodeURIComponent(slug)}`, { method: "DELETE", credentials: "include" }).catch(() => {});
+      fetch(`/api/campaigns/${encodeURIComponent(slug)}`, { method: "DELETE", credentials: "include" })
+        .then((res) => {
+          if (!res.ok) throw new Error("delete failed");
+          showDashboardToast({ type: "success", title: "همراهی حذف شد" });
+        })
+        .catch(() => {
+          setCampaigns(previousCampaigns);
+          setSelectedCampaign(previousSelectedCampaign);
+          showDashboardToast({ type: "error", title: "حذف همراهی ناموفق بود" });
+        });
     }, 230);
   };
 
@@ -4564,8 +4676,16 @@ function SupportDashboardPanel() {
   const selectedTicket = tickets.find((t) => t.id === selectedTicketId) ?? null;
 
   const closeTicket = async (id: string) => {
+    const previousTickets = tickets;
     setTickets((cur) => cur.map((t) => (t.id === id ? { ...t, status: "closed", statusLabel: "بسته شد" } : t)));
-    await fetch("/api/me/support", { method: "PATCH", headers: { "Content-Type": "application/json" }, credentials: "include", body: JSON.stringify({ id, status: "closed" }) }).catch(() => {});
+    try {
+      const res = await fetch("/api/me/support", { method: "PATCH", headers: { "Content-Type": "application/json" }, credentials: "include", body: JSON.stringify({ id, status: "closed" }) });
+      if (!res.ok) throw new Error("close failed");
+      showDashboardToast({ type: "success", title: "تیکت بسته شد" });
+    } catch {
+      setTickets(previousTickets);
+      showDashboardToast({ type: "error", title: "بستن تیکت ناموفق بود" });
+    }
   };
   const filteredFaq = supportFaqItems.filter((item) => `${item.q} ${item.a}`.includes(query.trim()));
 
@@ -4602,8 +4722,13 @@ function SupportDashboardPanel() {
           setReopenNote(true);
           setTickets((cur) => cur.map((t) => (t.id === selectedTicketId ? { ...t, status: "open", statusLabel: "در انتظار پاسخ" } : t)));
         }
+        showDashboardToast({ type: "success", title: data.reopened ? "تیکت دوباره باز شد" : "پیام ارسال شد" });
         loadTickets();
+      } else {
+        showDashboardToast({ type: "error", title: "ارسال پیام ناموفق بود" });
       }
+    } catch {
+      showDashboardToast({ type: "error", title: "ارسال پیام ناموفق بود", description: "اتصال را بررسی کن و دوباره تلاش کن." });
     } finally {
       setSendingMsg(false);
     }
@@ -4626,9 +4751,14 @@ function SupportDashboardPanel() {
       if (res.ok) {
         setTicketSubject("");
         setTicketMessage("");
+        showDashboardToast({ type: "success", title: "تیکت ثبت شد" });
         loadTickets();
         setSupportMode("overview");
+      } else {
+        showDashboardToast({ type: "error", title: "ثبت تیکت ناموفق بود" });
       }
+    } catch {
+      showDashboardToast({ type: "error", title: "ثبت تیکت ناموفق بود", description: "اتصال را بررسی کن و دوباره تلاش کن." });
     } finally {
       setSubmitting(false);
     }
@@ -6620,13 +6750,18 @@ function AccountDashboardPanel() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setSavedMsg(data.message || "ذخیره ناموفق بود.");
+        const message = data.message || "ذخیره ناموفق بود.";
+        setSavedMsg(message);
+        showDashboardToast({ type: "error", title: "ذخیره پروفایل ناموفق بود", description: message });
         return;
       }
       setSavedMsg("تغییرات ذخیره شد ✓");
+      showDashboardToast({ type: "success", title: "پروفایل ذخیره شد" });
       refresh();
     } catch {
-      setSavedMsg("ذخیره ناموفق بود. اتصال را بررسی کن.");
+      const message = "ذخیره ناموفق بود. اتصال را بررسی کن.";
+      setSavedMsg(message);
+      showDashboardToast({ type: "error", title: "ذخیره پروفایل ناموفق بود", description: message });
     } finally {
       setSaving(false);
     }
@@ -6649,7 +6784,12 @@ function AccountDashboardPanel() {
     fd.append("kind", "image");
     const up = await fetch("/api/upload", { method: "POST", body: fd, credentials: "include" });
     const upData = await up.json();
-    if (!up.ok) { setSavedMsg(upData.message ?? "آپلود ناموفق بود."); return; }
+    if (!up.ok) {
+      const message = upData.message ?? "آپلود ناموفق بود.";
+      setSavedMsg(message);
+      showDashboardToast({ type: "error", title: "آپلود آواتار ناموفق بود", description: message });
+      return;
+    }
     setUploadedAvatar(upData.url as string);
     await saveProfile({ avatar: upData.url as string });
   };

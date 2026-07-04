@@ -1204,27 +1204,33 @@ function Sidebar({ product, onCreatorChat }: { product: ProductDetail; onCreator
   return (
     <aside className="space-y-4 xl:space-y-5" dir="rtl">
       <Card title="سازنده محصول">
-        <div className="group/creator flex items-center gap-3 rounded-[1.35rem] border border-violet-100 bg-white p-3 shadow-[0_12px_28px_rgba(88,28,135,0.05)] transition-all duration-300 hover:border-violet-200 hover:bg-violet-50/40 hover:shadow-[0_16px_34px_rgba(88,28,135,0.08)] sm:gap-4 sm:p-4">
-          <div className="relative shrink-0">
-            <span className="absolute -inset-2 rounded-[1.65rem] bg-violet-500/10 opacity-0 blur-xl transition-all duration-500 group-hover/creator:opacity-100" />
-            <UserAvatar
-              avatar={product.creator.avatarUrl || "ravag"}
-              name={product.creator.name}
-              className="relative h-16 w-16 rounded-[1.35rem] text-2xl shadow-[0_16px_34px_rgba(109,40,217,0.20)] ring-4 ring-violet-50 transition-all duration-500 group-hover/creator:scale-[1.03] group-hover/creator:shadow-[0_20px_42px_rgba(109,40,217,0.26)]"
-              imgClassName={product.creator.avatarUrl?.startsWith("http") || product.creator.avatarUrl?.startsWith("/") || product.creator.avatarUrl?.startsWith("data:") ? "h-full w-full object-cover" : "h-full w-full object-contain p-1"}
-            />
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="text-base font-black text-slate-950 sm:text-lg">{product.creator.name}</p>
+        <div className="rounded-[1.65rem] border border-violet-100 bg-white p-4 shadow-[0_14px_36px_rgba(88,28,135,0.055)] transition-shadow duration-300 hover:shadow-[0_20px_46px_rgba(88,28,135,0.09)] sm:p-5">
+          <div className="flex items-start gap-4">
+            <div className="relative shrink-0">
+              <span className="absolute -inset-2 rounded-[1.75rem] bg-violet-500/10 opacity-80 blur-xl" />
+              <UserAvatar
+                avatar={product.creator.avatarUrl || "ravag"}
+                name={product.creator.name}
+                className="relative h-[4.75rem] w-[4.75rem] rounded-[1.45rem] text-2xl shadow-[0_16px_34px_rgba(109,40,217,0.20)] ring-4 ring-violet-50 transition-shadow duration-300 hover:shadow-[0_20px_42px_rgba(109,40,217,0.26)]"
+                imgClassName={product.creator.avatarUrl?.startsWith("http") || product.creator.avatarUrl?.startsWith("/") || product.creator.avatarUrl?.startsWith("data:") ? "h-full w-full object-cover" : "h-full w-full object-contain p-1"}
+              />
+            </div>
+            <div className="min-w-0 flex-1 pt-1 text-right">
+              <p className="text-xl font-black leading-8 text-slate-950 sm:text-2xl">{product.creator.name}</p>
+              {product.creator.bio ? (
+                <p className="mt-2 text-sm font-bold leading-7 text-slate-500 sm:text-[15px] sm:leading-8">{product.creator.bio}</p>
+              ) : null}
+            </div>
           </div>
         </div>
+
         <button
           type="button"
           onClick={onCreatorChat}
-          className="group/creatorBtn relative mt-4 inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-[1.25rem] border border-violet-200/80 bg-violet-50/80 px-4 text-sm font-black text-violet-700 shadow-[0_10px_24px_rgba(109,40,217,0.06)] transition-all duration-300 ease-out hover:border-violet-300 hover:bg-white hover:text-violet-800 hover:shadow-[0_14px_30px_rgba(109,40,217,0.12)] active:scale-[0.985] focus:outline-none focus:ring-4 focus:ring-violet-100"
+          className="group/creatorBtn relative mt-4 inline-flex h-[3.25rem] w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-[1.35rem] border border-violet-200/80 bg-violet-50/80 px-4 text-sm font-black text-violet-700 shadow-[0_10px_24px_rgba(109,40,217,0.06)] transition-all duration-300 ease-out hover:border-violet-300 hover:bg-white hover:text-violet-800 hover:shadow-[0_14px_30px_rgba(109,40,217,0.12)] active:scale-[0.985] focus:outline-none focus:ring-4 focus:ring-violet-100 sm:h-14 sm:text-base"
         >
-          <span className="relative grid h-8 w-8 place-items-center rounded-xl bg-white text-violet-700 shadow-[0_8px_18px_rgba(109,40,217,0.08)] ring-1 ring-violet-100 transition-all duration-300 group-hover/creatorBtn:scale-105 group-hover/creatorBtn:bg-violet-100">
-            <MessageCircle className="h-4 w-4 transition-transform duration-300 group-hover/creatorBtn:scale-110" />
+          <span className="relative grid h-9 w-9 place-items-center rounded-2xl bg-white text-violet-700 shadow-[0_8px_18px_rgba(109,40,217,0.08)] ring-1 ring-violet-100 transition-all duration-300 group-hover/creatorBtn:scale-105 group-hover/creatorBtn:bg-violet-100">
+            <MessageCircle className="h-5 w-5 transition-transform duration-300 group-hover/creatorBtn:scale-110" />
           </span>
           <span className="relative">گفت‌وگو با سازنده</span>
         </button>

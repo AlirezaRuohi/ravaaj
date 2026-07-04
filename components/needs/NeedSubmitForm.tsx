@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import SlugField from "@/components/forms/SlugField";
 import {
   ArrowRight,
@@ -18,6 +18,7 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
+import { showDashboardToast } from "@/components/dashboard/DashboardToast";
 
 // ─── Types ─────────────────────────────────────────────────────────────────
 
@@ -168,6 +169,11 @@ export default function NeedSubmitForm({ embedded = false }: { embedded?: boolea
 
   const [error, setError] = useState("");
 
+  useEffect(() => {
+    if (!error) return;
+    showDashboardToast({ type: "error", title: "عملیات ناموفق بود", description: error });
+  }, [error]);
+
   async function handleSubmit() {
     if (!isValid()) return;
     setLoading(true);
@@ -184,6 +190,7 @@ export default function NeedSubmitForm({ embedded = false }: { embedded?: boolea
         setError(data.message || "ثبت نیاز ناموفق بود.");
         return;
       }
+      showDashboardToast({ type: "success", title: "نیاز ثبت شد", description: "نیازت برای بررسی و انتشار ثبت شد." });
       setSubmitted(true);
     } catch {
       setError("ثبت نیاز ناموفق بود. اتصال اینترنت را بررسی کن.");

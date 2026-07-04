@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import SlugField from "@/components/forms/SlugField";
 import {
   ArrowRight,
@@ -13,6 +13,7 @@ import {
   Tag,
   X,
 } from "lucide-react";
+import { showDashboardToast } from "@/components/dashboard/DashboardToast";
 
 // ─── Types ─────────────────────────────────────────────────────────────────
 
@@ -102,6 +103,11 @@ export default function IdeaSubmitForm({ embedded = false }: { embedded?: boolea
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
+  useEffect(() => {
+    if (!error) return;
+    showDashboardToast({ type: "error", title: "عملیات ناموفق بود", description: error });
+  }, [error]);
+
   function addTag() {
     const t = tagInput.trim();
     if (t && !form.tags.includes(t) && form.tags.length < 6) {
@@ -146,6 +152,7 @@ export default function IdeaSubmitForm({ embedded = false }: { embedded?: boolea
         setError(data.message || "ثبت ناموفق بود.");
         return;
       }
+      showDashboardToast({ type: "success", title: "ایده ثبت شد", description: "ایده‌ات برای بررسی ثبت شد." });
       setSubmitted(true);
     } catch {
       setError("ثبت ناموفق بود. اتصال اینترنت را بررسی کن.");
