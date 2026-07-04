@@ -77,6 +77,7 @@ export type ProductBadge = {
 export type Discussion = {
   id?: string;
   user: string;
+  avatar?: string | null;
   role?: string;
   question: string;
   answer?: string;
@@ -90,6 +91,7 @@ export type Discussion = {
 
 export type DiscussionReply = {
   user: string;
+  avatar?: string | null;
   role?: string;
   text: string;
   time: string;
@@ -1353,9 +1355,15 @@ function DiscussionOptionSelect({
   );
 }
 
+
+function getVisibleDiscussionTags(tags?: string[]) {
+  const visibleTags = (tags ?? ["سوال"]).filter((tag) => tag !== "قیمت‌گذاری");
+  return visibleTags.length > 0 ? visibleTags : ["سوال"];
+}
+
 function DiscussionsTab({ discussions, slug, onDiscussionAdded, onDiscussionRemoved, highlightId }: { discussions: Discussion[]; slug: string; onDiscussionAdded?: () => void; onDiscussionRemoved?: () => void; highlightId?: string }) {
   const defaultDiscussionTags = useMemo(
-    () => ["سوال", "تجربه استفاده", "امکانات", "قیمت‌گذاری", "پشتیبانی"],
+    () => ["سوال", "تجربه استفاده", "امکانات", "پشتیبانی"],
     [],
   );
 
@@ -1387,7 +1395,7 @@ function DiscussionsTab({ discussions, slug, onDiscussionAdded, onDiscussionRemo
 
   const filteredDiscussions = useMemo(() => {
     if (activeFilter === "همه") return localDiscussions;
-    return localDiscussions.filter((discussion) => (discussion.tags ?? []).includes(activeFilter));
+    return localDiscussions.filter((discussion) => getVisibleDiscussionTags(discussion.tags).includes(activeFilter));
   }, [activeFilter, localDiscussions]);
 
   const submitDiscussion = async () => {
@@ -1396,7 +1404,7 @@ function DiscussionsTab({ discussions, slug, onDiscussionAdded, onDiscussionRemo
 
     // optimistic insert
     setLocalDiscussions((currentDiscussions) => [
-      { user: "تو", role: "کاربر", question: normalizedQuestion, tags: [selectedTag], likes: 0, time: "همین الان" },
+      { user: "شما", role: "کاربر", question: normalizedQuestion, tags: [selectedTag], likes: 0, time: "همین الان", isMine: true },
       ...currentDiscussions,
     ]);
     setQuestionText("");
@@ -1427,7 +1435,7 @@ function DiscussionsTab({ discussions, slug, onDiscussionAdded, onDiscussionRemo
     setDiscussionReplies((currentReplies) => ({
       ...currentReplies,
       [discussionKey]: [
-        { user: "تو", role: "کاربر", text: normalizedReply, time: "همین الان" },
+        { user: "شما", role: "کاربر", text: normalizedReply, time: "همین الان", isMine: true },
         ...(currentReplies[discussionKey] ?? []),
       ],
     }));
@@ -1436,12 +1444,21 @@ function DiscussionsTab({ discussions, slug, onDiscussionAdded, onDiscussionRemo
 
     if (!discussionId) return; // seeded discussions without a DB id can't persist replies yet
     try {
-      await fetch(`/api/products/${encodeURIComponent(slug)}/discussions/${encodeURIComponent(discussionId)}/replies`, {
+      const res = await fetch(`/api/products/${encodeURIComponent(slug)}/discussions/${encodeURIComponent(discussionId)}/replies`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
         body: JSON.stringify({ text: normalizedReply }),
       });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.reply) {
+        setDiscussionReplies((currentReplies) => ({
+          ...currentReplies,
+          [discussionKey]: (currentReplies[discussionKey] ?? []).map((reply, index) =>
+            index === 0 && reply.text === normalizedReply ? (data.reply as DiscussionReply) : reply,
+          ),
+        }));
+      }
     } catch {
       /* keep the optimistic reply */
     }
@@ -1652,9 +1669,12 @@ function DiscussionsTab({ discussions, slug, onDiscussionAdded, onDiscussionRemo
                 )}
               >
                 <div className="flex items-start gap-2.5 sm:gap-3">
-                  <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-violet-50 text-xs font-black text-violet-700 ring-1 ring-violet-100/70 sm:h-11 sm:w-11 sm:rounded-2xl sm:text-sm">
-                    {discussion.user.slice(0, 1)}
-                  </div>
+                  <UserAvatar
+                    avatar={discussion.avatar}
+                    name={discussion.user}
+                    className="h-9 w-9 shrink-0 rounded-xl text-xs shadow-sm ring-1 ring-violet-100/70 sm:h-11 sm:w-11 sm:rounded-2xl sm:text-sm"
+                    imgClassName={discussion.avatar?.startsWith("http") || discussion.avatar?.startsWith("/") || discussion.avatar?.startsWith("data:") ? "h-full w-full object-cover" : "h-full w-full object-contain p-1"}
+                  />
 
                   <div className="min-w-0 flex-1 text-right">
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1666,7 +1686,7 @@ function DiscussionsTab({ discussions, slug, onDiscussionAdded, onDiscussionRemo
                     </div>
 
                     <div className="mt-2 flex flex-wrap gap-1.5">
-                      {(discussion.tags ?? ["بدون تگ"]).map((tag) => (
+                      {getVisibleDiscussionTags(discussion.tags).map((tag) => (
                         <span key={`${discussionKey}-${tag}`} className="inline-flex h-6 items-center gap-1 rounded-full bg-slate-50 px-2.5 text-[10px] font-black text-slate-500 ring-1 ring-slate-200/80">
                           <Tags className="h-3 w-3 text-violet-500" />
                           {tag}
@@ -1704,14 +1724,24 @@ function DiscussionsTab({ discussions, slug, onDiscussionAdded, onDiscussionRemo
                       <div className="mt-3 space-y-2 border-r-2 border-slate-100 pr-3">
                         {extraReplies.map((reply, index) => (
                           <div key={`${discussionKey}-reply-${index}`} className="rounded-2xl bg-slate-50/80 p-3 ring-1 ring-slate-200/70">
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              <div className="flex flex-wrap items-center gap-2">
-                                <span className="text-xs font-black text-slate-700">{reply.isMine ? "شما" : reply.user}</span>
-                                {reply.role && <span className="rounded-full bg-white px-2 py-1 text-[10px] font-black text-slate-400 ring-1 ring-slate-200">{reply.role}</span>}
+                            <div className="flex items-start gap-2.5">
+                              <UserAvatar
+                                avatar={reply.avatar}
+                                name={reply.user}
+                                className="h-8 w-8 shrink-0 rounded-xl text-[11px] shadow-sm ring-1 ring-slate-200/80"
+                                imgClassName={reply.avatar?.startsWith("http") || reply.avatar?.startsWith("/") || reply.avatar?.startsWith("data:") ? "h-full w-full object-cover" : "h-full w-full object-contain p-1"}
+                              />
+                              <div className="min-w-0 flex-1">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <span className="text-xs font-black text-slate-700">{reply.isMine ? "شما" : reply.user}</span>
+                                    {reply.role && <span className="rounded-full bg-white px-2 py-1 text-[10px] font-black text-slate-400 ring-1 ring-slate-200">{reply.role}</span>}
+                                  </div>
+                                  <span className="text-[11px] font-bold text-slate-400">{reply.time}</span>
+                                </div>
+                                <p className="mt-2 text-sm font-semibold leading-7 text-slate-600">{reply.text}</p>
                               </div>
-                              <span className="text-[11px] font-bold text-slate-400">{reply.time}</span>
                             </div>
-                            <p className="mt-2 text-sm font-semibold leading-7 text-slate-600">{reply.text}</p>
                           </div>
                         ))}
                       </div>

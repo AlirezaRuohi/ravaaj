@@ -354,7 +354,10 @@ export async function dbGetProductBySlug(rawSlug: string, userId?: string): Prom
     prisma.discussion.findMany({
       where: { productId: p.id },
       orderBy: { createdAt: "desc" },
-      include: { replies: { orderBy: { createdAt: "asc" } } },
+      include: {
+        user: { select: { avatar: true } },
+        replies: { orderBy: { createdAt: "asc" }, include: { user: { select: { avatar: true } } } },
+      },
     }),
     prisma.reaction.groupBy({ by: ["reactionType"], where: { productId: p.id }, _count: { _all: true } }),
     getProductRank(p.slug),
@@ -373,6 +376,7 @@ export async function dbGetProductBySlug(rawSlug: string, userId?: string): Prom
     return {
       id: d.id,
       user: d.userName ?? "کاربر رواج",
+      avatar: d.user?.avatar ?? undefined,
       role: d.userRole ?? "کاربر",
       question: d.question,
       tags: d.tag ? [d.tag] : ["سوال"],
@@ -382,6 +386,7 @@ export async function dbGetProductBySlug(rawSlug: string, userId?: string): Prom
       time: "همین الان",
       replies: d.replies.map((r) => ({
         user: r.userName ?? "کاربر رواج",
+        avatar: r.user?.avatar ?? undefined,
         role: r.userRole ?? "کاربر",
         text: r.text,
         time: "همین الان",
@@ -909,6 +914,17 @@ export async function resolveUserName(userId: string | undefined, fallbackName?:
   return fallbackName?.trim() || "کاربر رواج";
 }
 
+async function resolveUserDisplay(userId: string | undefined, fallbackName?: string) {
+  if (userId) {
+    const user = await prisma.user.findUnique({ where: { id: userId }, select: { name: true, avatar: true } });
+    return {
+      name: user?.name?.trim() || fallbackName?.trim() || "کاربر رواج",
+      avatar: user?.avatar ?? undefined,
+    };
+  }
+  return { name: fallbackName?.trim() || "کاربر رواج", avatar: undefined as string | undefined };
+}
+
 export async function dbAddDiscussion(
   slug: string,
   input: { question?: string; tag?: string; user?: string; role?: string; userId?: string }
@@ -918,7 +934,8 @@ export async function dbAddDiscussion(
   const question = input.question?.trim();
   if (!question) return { ok: false as const, error: "Question is required", status: 400 };
 
-  const userName = await resolveUserName(input.userId, input.user);
+  const userDisplay = await resolveUserDisplay(input.userId, input.user);
+  const userName = userDisplay.name;
   const discussion = await prisma.discussion.create({
     data: {
       productId: product.id,
@@ -935,6 +952,7 @@ export async function dbAddDiscussion(
     data: {
       id: discussion.id,
       user: discussion.userName,
+      avatar: userDisplay.avatar,
       role: discussion.userRole,
       question: discussion.question,
       tags: [discussion.tag ?? "سوال"],
@@ -1094,6 +1112,7 @@ export async function dbListUserReplies(userId: string) {
 export type EntityDiscussion = {
   id: string;
   user: string;
+  avatar?: string | null;
   role: string;
   question: string;
   tags: string[];
@@ -1101,7 +1120,7 @@ export type EntityDiscussion = {
   likedByMe: boolean;
   isMine: boolean;
   time: string;
-  replies: { user: string; role: string; text: string; time: string }[];
+  replies: { user: string; avatar?: string | null; role: string; text: string; time: string; isMine?: boolean }[];
 };
 
 export async function dbGetNeedDiscussions(slug: string, userId?: string): Promise<EntityDiscussion[]> {
@@ -1110,7 +1129,10 @@ export async function dbGetNeedDiscussions(slug: string, userId?: string): Promi
   const rows = await prisma.discussion.findMany({
     where: { needId: need.id },
     orderBy: { createdAt: "desc" },
-    include: { replies: { orderBy: { createdAt: "asc" } } },
+    include: {
+      user: { select: { avatar: true } },
+      replies: { orderBy: { createdAt: "asc" }, include: { user: { select: { avatar: true } } } },
+    },
   });
   const likeInfo = await dbDiscussionLikeInfo(rows.map((d) => d.id), userId);
   return rows.map((d) => {
@@ -1118,6 +1140,7 @@ export async function dbGetNeedDiscussions(slug: string, userId?: string): Promi
     return {
       id: d.id,
       user: d.userName ?? "کاربر رواج",
+      avatar: d.user?.avatar ?? undefined,
       role: d.userRole ?? "کاربر",
       question: d.question,
       tags: d.tag ? [d.tag] : ["سوال"],
@@ -1125,7 +1148,7 @@ export async function dbGetNeedDiscussions(slug: string, userId?: string): Promi
       likedByMe: li?.likedByMe ?? false,
       isMine: Boolean(userId) && d.userId === userId,
       time: "همین الان",
-      replies: d.replies.map((r) => ({ user: r.userName ?? "کاربر رواج", role: r.userRole ?? "کاربر", text: r.text, time: "همین الان" })),
+      replies: d.replies.map((r) => ({ user: r.userName ?? "کاربر رواج", avatar: r.user?.avatar ?? undefined, role: r.userRole ?? "کاربر", text: r.text, time: "همین الان", isMine: Boolean(userId) && r.userId === userId })),
     };
   });
 }
@@ -1161,7 +1184,8 @@ export async function dbAddReply(
   });
   if (!discussion) return { ok: false as const, error: "Discussion not found", status: 404 };
 
-  const userName = await resolveUserName(input.userId, input.user);
+  const userDisplay = await resolveUserDisplay(input.userId, input.user);
+  const userName = userDisplay.name;
   const reply = await prisma.discussionReply.create({
     data: {
       discussionId,
@@ -1187,5 +1211,5 @@ export async function dbAddReply(
     });
   }
 
-  return { ok: true as const, data: { user: reply.userName, role: reply.userRole, text: reply.text, time: "همین الان" } };
+  return { ok: true as const, data: { user: reply.userName, avatar: userDisplay.avatar, role: reply.userRole, text: reply.text, time: "همین الان", isMine: true } };
 }
