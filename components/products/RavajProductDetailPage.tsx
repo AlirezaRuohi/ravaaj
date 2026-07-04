@@ -1204,23 +1204,21 @@ function Sidebar({ product, onCreatorChat }: { product: ProductDetail; onCreator
   return (
     <aside className="space-y-4 xl:space-y-5" dir="rtl">
       <Card title="سازنده محصول">
-        <div className="rounded-[1.65rem] border border-violet-100 bg-white p-4 shadow-[0_14px_36px_rgba(88,28,135,0.055)] transition-shadow duration-300 hover:shadow-[0_20px_46px_rgba(88,28,135,0.09)] sm:p-5">
-          <div className="flex items-start gap-4">
-            <div className="relative shrink-0">
-              <span className="absolute -inset-2 rounded-[1.75rem] bg-violet-500/10 opacity-80 blur-xl" />
-              <UserAvatar
-                avatar={product.creator.avatarUrl || "ravag"}
-                name={product.creator.name}
-                className="relative h-[4.75rem] w-[4.75rem] rounded-[1.45rem] text-2xl shadow-[0_16px_34px_rgba(109,40,217,0.20)] ring-4 ring-violet-50 transition-shadow duration-300 hover:shadow-[0_20px_42px_rgba(109,40,217,0.26)]"
-                imgClassName={product.creator.avatarUrl?.startsWith("http") || product.creator.avatarUrl?.startsWith("/") || product.creator.avatarUrl?.startsWith("data:") ? "h-full w-full object-cover" : "h-full w-full object-contain p-1"}
-              />
-            </div>
-            <div className="min-w-0 flex-1 pt-1 text-right">
-              <p className="text-xl font-black leading-8 text-slate-950 sm:text-2xl">{product.creator.name}</p>
-              {product.creator.bio ? (
-                <p className="mt-2 text-sm font-bold leading-7 text-slate-500 sm:text-[15px] sm:leading-8">{product.creator.bio}</p>
-              ) : null}
-            </div>
+        <div className="flex items-start gap-4 px-1 py-2 sm:gap-5 sm:px-2 sm:py-3">
+          <div className="relative shrink-0">
+            <span className="absolute -inset-2 rounded-[1.75rem] bg-violet-500/10 opacity-80 blur-xl" />
+            <UserAvatar
+              avatar={product.creator.avatarUrl || "ravag"}
+              name={product.creator.name}
+              className="relative h-[4.75rem] w-[4.75rem] rounded-[1.45rem] text-2xl shadow-[0_16px_34px_rgba(109,40,217,0.20)] ring-4 ring-violet-50 transition-shadow duration-300 hover:shadow-[0_20px_42px_rgba(109,40,217,0.26)]"
+              imgClassName={product.creator.avatarUrl?.startsWith("http") || product.creator.avatarUrl?.startsWith("/") || product.creator.avatarUrl?.startsWith("data:") ? "h-full w-full object-cover" : "h-full w-full object-contain p-1"}
+            />
+          </div>
+          <div className="min-w-0 flex-1 pt-1 text-right">
+            <p className="break-words text-xl font-black leading-8 text-slate-950 [overflow-wrap:anywhere] sm:text-2xl">{product.creator.name}</p>
+            {product.creator.bio ? (
+              <p className="mt-2 line-clamp-4 break-words text-sm font-bold leading-7 text-slate-500 [overflow-wrap:anywhere] sm:text-[15px] sm:leading-8">{product.creator.bio}</p>
+            ) : null}
           </div>
         </div>
 

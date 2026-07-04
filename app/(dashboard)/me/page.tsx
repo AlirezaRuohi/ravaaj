@@ -6687,7 +6687,6 @@ function AccountDashboardPanel() {
   const { user, refresh } = useCurrentUser();
   const [form, setForm] = useState({ name: "", username: "", email: "", city: "", bio: "" });
   const [saving, setSaving] = useState(false);
-  const [savedMsg, setSavedMsg] = useState("");
   const [settings, setSettings] = useState({
     productUpdates: true,
     weeklyDigest: true,
@@ -6740,7 +6739,6 @@ function AccountDashboardPanel() {
 
   async function saveProfile(extra?: { avatar?: string }) {
     setSaving(true);
-    setSavedMsg("");
     try {
       const res = await fetch("/api/auth/profile", {
         method: "POST",
@@ -6751,16 +6749,13 @@ function AccountDashboardPanel() {
       const data = await res.json();
       if (!res.ok) {
         const message = data.message || "ذخیره ناموفق بود.";
-        setSavedMsg(message);
         showDashboardToast({ type: "error", title: "ذخیره پروفایل ناموفق بود", description: message });
         return;
       }
-      setSavedMsg("تغییرات ذخیره شد ✓");
       showDashboardToast({ type: "success", title: "پروفایل ذخیره شد" });
       refresh();
     } catch {
       const message = "ذخیره ناموفق بود. اتصال را بررسی کن.";
-      setSavedMsg(message);
       showDashboardToast({ type: "error", title: "ذخیره پروفایل ناموفق بود", description: message });
     } finally {
       setSaving(false);
@@ -6786,7 +6781,6 @@ function AccountDashboardPanel() {
     const upData = await up.json();
     if (!up.ok) {
       const message = upData.message ?? "آپلود ناموفق بود.";
-      setSavedMsg(message);
       showDashboardToast({ type: "error", title: "آپلود آواتار ناموفق بود", description: message });
       return;
     }
@@ -6878,9 +6872,6 @@ function AccountDashboardPanel() {
                 />
               </label>
 
-              {savedMsg ? (
-                <p className={cn("text-sm font-black", savedMsg.includes("✓") ? "text-emerald-600" : "text-rose-600")}>{savedMsg}</p>
-              ) : null}
 
               <div className="flex flex-col gap-3 sm:flex-row">
                 <button
@@ -6895,8 +6886,7 @@ function AccountDashboardPanel() {
                   type="button"
                   onClick={() => {
                     if (user) setForm({ name: user.name ?? "", username: user.username ?? "", email: user.email ?? "", city: user.city ?? "", bio: user.bio ?? "" });
-                    setSavedMsg("");
-                  }}
+                                  }}
                   className="min-h-[52px] flex-1 rounded-[20px] border border-violet-100 bg-white text-sm font-black text-slate-600 transition hover:-translate-y-0.5 hover:bg-violet-50 hover:text-violet-700"
                 >
                   لغو تغییرات

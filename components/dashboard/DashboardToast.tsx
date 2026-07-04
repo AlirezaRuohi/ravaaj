@@ -76,7 +76,7 @@ export function DashboardToastHost() {
         type: detail.type ?? "info",
         title: detail.title.trim(),
         description: detail.description?.trim() || undefined,
-        duration: detail.duration ?? 4200,
+        duration: detail.duration ?? 3200,
       };
       setToasts((current) => [toast, ...current].slice(0, 4));
     };
@@ -117,11 +117,11 @@ export function DashboardToastHost() {
               tone.glow,
             )}
           >
-            <div className="flex items-start gap-3">
+            <div className="grid grid-cols-[44px_minmax(0,1fr)_36px] items-center gap-3">
               <span className={cn("grid h-11 w-11 shrink-0 place-items-center rounded-2xl ring-1", tone.badge)}>
                 <ToastIcon className="h-5 w-5" />
               </span>
-              <div className="min-w-0 flex-1 pt-0.5">
+              <div className="min-w-0 text-center">
                 <p className="text-sm font-black leading-6 text-slate-950">{toast.title}</p>
                 {toast.description ? <p className="mt-1 text-xs font-bold leading-6 text-slate-500">{toast.description}</p> : null}
               </div>
