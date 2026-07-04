@@ -7,6 +7,8 @@ import { useEntityInteraction } from "@/lib/hooks/useEntityInteraction";
 import { UserAvatar } from "@/components/UserAvatar";
 import { getProductFallbackIconText, getProductFallbackIconTone } from "@/lib/product-fallback-icon";
 import {
+  Award,
+  BadgeCheck,
   CheckCircle2,
   ChevronDown,
   ChevronLeft,
@@ -24,6 +26,7 @@ import {
   ThumbsUp,
   Pencil,
   Trash2,
+  ShieldCheck,
   Trophy,
   Users,
   Image as ImageIcon,
@@ -1864,37 +1867,110 @@ function normalizeBadgesForDisplay(value: ProductDetail["badges"]): ProductBadge
   return badges;
 }
 
+const PRODUCT_BADGE_TYPE_STYLES: Record<
+  string,
+  {
+    chip: string;
+    iconBox: string;
+    icon: string;
+    glow: string;
+  }
+> = {
+  "مجوز": {
+    chip: "bg-emerald-50 text-emerald-700 ring-emerald-100",
+    iconBox: "bg-emerald-50 text-emerald-600 ring-emerald-100",
+    icon: "text-emerald-600",
+    glow: "bg-emerald-200/35",
+  },
+  "گواهی": {
+    chip: "bg-sky-50 text-sky-700 ring-sky-100",
+    iconBox: "bg-sky-50 text-sky-600 ring-sky-100",
+    icon: "text-sky-600",
+    glow: "bg-sky-200/35",
+  },
+  "افتخار": {
+    chip: "bg-amber-50 text-amber-700 ring-amber-100",
+    iconBox: "bg-amber-50 text-amber-600 ring-amber-100",
+    icon: "text-amber-600",
+    glow: "bg-amber-200/40",
+  },
+};
+
+function getProductBadgeTypeStyle(type?: string) {
+  return PRODUCT_BADGE_TYPE_STYLES[type?.trim() || ""] ?? {
+    chip: "bg-violet-50 text-violet-700 ring-violet-100",
+    iconBox: "bg-violet-50 text-violet-600 ring-violet-100",
+    icon: "text-violet-600",
+    glow: "bg-violet-200/30",
+  };
+}
+
+function ProductBadgeTypeIcon({ type, className }: { type?: string; className?: string }) {
+  const trimmedType = type?.trim();
+
+  if (trimmedType === "مجوز") return <ShieldCheck className={className} />;
+  if (trimmedType === "گواهی") return <BadgeCheck className={className} />;
+  if (trimmedType === "افتخار") return <Trophy className={className} />;
+
+  return <Award className={className} />;
+}
+
 function BadgesTab({ product }: { product: ProductDetail }) {
   const badges = normalizeBadgesForDisplay(product.badges);
   if (!badges.length) return null;
   return (
     <Card title="نشان‌ها، رتبه‌ها و مجوزها">
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-4 lg:grid-cols-2">
         {badges.map((badge, index) => {
+          const tone = getProductBadgeTypeStyle(badge.type);
           const content = (
-            <article className="group/badge relative h-full overflow-hidden rounded-[1.75rem] border border-amber-100 bg-gradient-to-br from-white via-amber-50/70 to-violet-50/60 p-4 text-right shadow-[0_14px_36px_rgba(120,53,15,0.06)] transition-all duration-300 hover:-translate-y-1 hover:border-amber-200 hover:shadow-[0_22px_54px_rgba(120,53,15,0.10)]">
-              <span className="pointer-events-none absolute -left-10 -top-10 h-28 w-28 rounded-full bg-amber-200/35 blur-2xl transition duration-500 group-hover/badge:scale-125" />
-              <div className="relative flex items-start gap-3">
-                <span className="grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-3xl bg-white text-2xl shadow-sm ring-1 ring-amber-100">
-                  {badge.imageUrl ? <img src={badge.imageUrl} alt={badge.title} className="h-full w-full object-cover" /> : <Trophy className="h-8 w-8 text-amber-500" />}
+            <article className="group/badge relative h-full overflow-hidden rounded-[2rem] border border-slate-200 bg-white p-4 text-right shadow-[0_18px_45px_rgba(15,23,42,0.06)] transition-all duration-300 hover:-translate-y-1 hover:border-violet-100 hover:shadow-[0_26px_62px_rgba(79,70,229,0.10)] sm:p-5">
+              <span className={cn("pointer-events-none absolute -left-16 -top-16 h-36 w-36 rounded-full blur-3xl transition duration-500 group-hover/badge:scale-125", tone.glow)} />
+              <span className="pointer-events-none absolute inset-x-6 bottom-0 h-px bg-gradient-to-l from-transparent via-violet-100 to-transparent" />
+
+              <div className="relative flex h-full flex-col gap-4 sm:flex-row sm:items-start">
+                <span className={cn("grid h-20 w-20 shrink-0 place-items-center overflow-hidden rounded-[1.65rem] shadow-sm ring-1 transition duration-300 group-hover/badge:scale-105", tone.iconBox)}>
+                  {badge.imageUrl ? (
+                    <img src={badge.imageUrl} alt={badge.title} className="h-full w-full object-contain p-2" />
+                  ) : (
+                    <ProductBadgeTypeIcon type={badge.type} className={cn("h-9 w-9", tone.icon)} />
+                  )}
                 </span>
+
                 <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="rounded-full bg-amber-100 px-2 py-1 text-[10px] font-black text-amber-700">#{(index + 1).toLocaleString("fa-IR")}</span>
-                    {badge.type ? <span className="rounded-full bg-violet-100 px-2 py-1 text-[10px] font-black text-violet-700">{badge.type}</span> : null}
+                  <div className="flex flex-wrap items-center gap-2">
+                    {badge.type ? (
+                      <span className={cn("inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-black ring-1", tone.chip)}>
+                        <ProductBadgeTypeIcon type={badge.type} className="h-3.5 w-3.5" />
+                        {badge.type}
+                      </span>
+                    ) : null}
+                    <span className="rounded-full bg-slate-100 px-3 py-1.5 text-[11px] font-black text-slate-500 ring-1 ring-slate-200">اعتبار محصول</span>
                   </div>
-                  <h3 className="mt-2 text-sm font-black leading-6 text-slate-950">{badge.title}</h3>
-                  {badge.description ? <p className="mt-1 text-xs font-semibold leading-6 text-slate-600">{badge.description}</p> : <p className="mt-1 text-xs font-semibold leading-6 text-slate-400">این نشان توسط سازنده برای اعتبار محصول ثبت شده است.</p>}
-                  {badge.link ? <span className="mt-3 inline-flex items-center gap-1.5 rounded-2xl bg-white px-3 py-1.5 text-[11px] font-black text-violet-700 ring-1 ring-violet-100 transition group-hover/badge:bg-violet-50"><ExternalLink className="h-3.5 w-3.5" /> مشاهده مدرک</span> : null}
+
+                  <h3 className="mt-3 break-words text-lg font-black leading-8 text-slate-950 [overflow-wrap:anywhere]">{badge.title}</h3>
+
+                  {badge.description ? (
+                    <p className="mt-2 overflow-hidden break-words rounded-2xl bg-slate-50/80 px-3 py-2 text-sm font-semibold leading-7 text-slate-600 [display:-webkit-box] [-webkit-box-orient:vertical] [-webkit-line-clamp:3] [overflow-wrap:anywhere]">
+                      {badge.description}
+                    </p>
+                  ) : null}
+
+                  {badge.link ? (
+                    <span className="mt-4 inline-flex items-center gap-2 rounded-2xl bg-violet-50 px-3.5 py-2 text-xs font-black text-violet-700 ring-1 ring-violet-100 transition duration-300 group-hover/badge:bg-violet-600 group-hover/badge:text-white group-hover/badge:ring-violet-600">
+                      <ExternalLink className="h-4 w-4 transition duration-300 group-hover/badge:-translate-x-1" />
+                      مشاهده مدرک
+                    </span>
+                  ) : null}
                 </div>
               </div>
             </article>
           );
 
           return badge.link ? (
-            <a key={`${badge.title}-${index}`} href={badge.link} target="_blank" rel="noreferrer" className="block">{content}</a>
+            <a key={`${badge.title}-${index}`} href={badge.link} target="_blank" rel="noreferrer" className="block h-full">{content}</a>
           ) : (
-            <div key={`${badge.title}-${index}`}>{content}</div>
+            <div key={`${badge.title}-${index}`} className="h-full">{content}</div>
           );
         })}
       </div>
