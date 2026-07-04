@@ -10,6 +10,7 @@ import {
   Bookmark,
   CalendarClock,
   CheckCircle2,
+  ChevronDown,
   Clock,
   ExternalLink,
   Eye,
@@ -286,6 +287,65 @@ const CONTACT_METHOD_OPTIONS = [
   { value: "phone", label: "تلفن", field: "phone", placeholder: "09xxxxxxxxx", hint: "شماره تماس مستقیم برای محصول یا مالک." },
   { value: "website", label: "وب‌سایت", field: "website", placeholder: "https://example.com", hint: "وب‌سایت رسمی محصول؛ با خاموش کردن این روش، فیلدش حذف می‌شود." },
 ] as const;
+
+const PRODUCT_UPDATE_TYPE_OPTIONS = [
+  "گزارش پیشرفت",
+  "ویژگی جدید",
+  "بهبود عملکرد",
+  "رفع باگ",
+  "انتشار نسخه",
+  "خبر مهم",
+  "رشد کاربران",
+  "رویداد/لانچ",
+];
+
+function persianTodayDate() {
+  return new Date().toLocaleDateString("fa-IR", { year: "numeric", month: "long", day: "numeric" });
+}
+
+function UpdateTypeTagPicker({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const activeValue = value.trim() || PRODUCT_UPDATE_TYPE_OPTIONS[0];
+  return (
+    <div className="relative rounded-2xl border border-blue-100 bg-blue-50/60 p-2">
+      <button
+        type="button"
+        onClick={() => setOpen((current) => !current)}
+        className="group inline-flex h-11 w-full items-center justify-between gap-2 rounded-xl bg-white px-3 text-right text-xs font-black text-slate-800 shadow-sm ring-1 ring-blue-100 transition duration-300 hover:-translate-y-0.5 hover:shadow-lg"
+      >
+        <span className="inline-flex items-center gap-2">
+          <span className="grid h-7 w-7 place-items-center rounded-lg bg-blue-50 text-blue-600 transition duration-300 group-hover:rotate-6 group-hover:scale-110"><Sparkles className="h-3.5 w-3.5" /></span>
+          {activeValue}
+        </span>
+        <ChevronDown className={cn("h-4 w-4 text-slate-400 transition duration-300", open && "rotate-180")} />
+      </button>
+      {open ? (
+        <div className="absolute inset-x-0 top-[calc(100%+8px)] z-40 overflow-hidden rounded-3xl border border-white bg-white p-2 shadow-[0_24px_70px_rgba(15,23,42,0.18)] ring-1 ring-blue-100">
+          <div className="mb-2 flex items-center justify-between rounded-2xl bg-gradient-to-l from-blue-50 to-white px-3 py-2">
+            <span className="text-[10px] font-black text-blue-500">نوع آپدیت را انتخاب کن</span>
+            <Sparkles className="h-3.5 w-3.5 text-blue-600" />
+          </div>
+          <div className="grid gap-1.5 sm:grid-cols-2">
+            {PRODUCT_UPDATE_TYPE_OPTIONS.map((option) => {
+              const selected = activeValue === option;
+              return (
+                <button
+                  key={option}
+                  type="button"
+                  onClick={() => { onChange(option); setOpen(false); }}
+                  className={cn("group inline-flex items-center justify-between gap-2 rounded-2xl px-3 py-2 text-[11px] font-black shadow-sm ring-1 ring-blue-100 transition duration-300 hover:-translate-y-0.5 hover:shadow-md", selected ? "bg-blue-600 text-white shadow-blue-100" : "bg-white text-blue-700 hover:bg-blue-50")}
+                >
+                  <span>{option}</span>
+                  <CheckCircle2 className={cn("h-3.5 w-3.5 transition duration-300", selected ? "scale-110 opacity-100" : "opacity-0 group-hover:opacity-50")} />
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
 
 type ContactMethodValue = (typeof CONTACT_METHOD_OPTIONS)[number]["value"];
 type ContactFieldKey = (typeof CONTACT_METHOD_OPTIONS)[number]["field"];
@@ -1408,7 +1468,9 @@ function ProductEditor({
   const [badgeDraft, setBadgeDraft] = useState<ProductBadgeItem>({ title: "", type: "", imageUrl: "", link: "", description: "" });
   const [editingBadgeIndex, setEditingBadgeIndex] = useState<number | null>(null);
   const [badgeDeleteCandidate, setBadgeDeleteCandidate] = useState<{ badge: ProductBadgeItem; index: number } | null>(null);
-  const [updateDraft, setUpdateDraft] = useState<ProductUpdateItem>({ title: "", type: "آپدیت", date: new Date().toLocaleDateString("fa-IR", { year: "numeric", month: "long", day: "numeric" }), description: "" });
+  const [updateDraft, setUpdateDraft] = useState<ProductUpdateItem>({ title: "", type: "گزارش پیشرفت", date: persianTodayDate(), description: "" });
+  const [editingUpdateIndex, setEditingUpdateIndex] = useState<number | null>(null);
+  const [updateDeleteCandidate, setUpdateDeleteCandidate] = useState<{ update: ProductUpdateItem; index: number } | null>(null);
 
   const visibleProductOptions = useMemo(
     () => productOptions.filter((item) => item.id !== draft.id && item.slug !== draft.slug && item.id !== selectedProduct?.id),
@@ -1466,30 +1528,61 @@ function ProductEditor({
     setBadgeDeleteCandidate(null);
   }
 
-  function toggleRelatedProduct(slug: string) {
-    if (!slug) return;
-    set("relatedProducts", draft.relatedProducts.includes(slug) ? draft.relatedProducts.filter((item) => item !== slug) : [...draft.relatedProducts, slug]);
+  function isRelatedProductSelected(option: AdminProduct) {
+    return draft.relatedProducts.includes(option.slug) || draft.relatedProducts.includes(option.id);
   }
 
-  function addAdminUpdate() {
+  function toggleRelatedProduct(option: AdminProduct) {
+    const slug = option.slug.trim();
+    if (!slug) return;
+    const selected = isRelatedProductSelected(option);
+    const cleaned = draft.relatedProducts.filter((item) => item !== option.slug && item !== option.id);
+    set("relatedProducts", selected ? cleaned : [...cleaned, slug]);
+  }
+
+  function resetAdminUpdateEditor() {
+    setUpdateDraft({ title: "", type: "گزارش پیشرفت", date: persianTodayDate(), description: "" });
+    setEditingUpdateIndex(null);
+  }
+
+  function editAdminUpdate(index: number) {
+    const update = draft.updates[index];
+    if (!update) return;
+    setUpdateDraft({
+      id: update.id,
+      title: update.title ?? "",
+      type: update.type || "گزارش پیشرفت",
+      date: update.date || persianTodayDate(),
+      description: update.description ?? "",
+    });
+    setEditingUpdateIndex(index);
+  }
+
+  function saveAdminUpdate() {
     const title = updateDraft.title.trim();
     const description = updateDraft.description.trim();
     if (!title || !description) return;
-    set("updates", [
-      ...draft.updates,
-      {
-        id: `admin-upd-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
-        title,
-        type: updateDraft.type.trim() || "آپدیت",
-        date: updateDraft.date.trim() || new Date().toLocaleDateString("fa-IR", { year: "numeric", month: "long", day: "numeric" }),
-        description,
-      },
-    ]);
-    setUpdateDraft({ title: "", type: "آپدیت", date: new Date().toLocaleDateString("fa-IR", { year: "numeric", month: "long", day: "numeric" }), description: "" });
+    const normalized: ProductUpdateItem = {
+      id: editingUpdateIndex === null ? `admin-upd-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}` : draft.updates[editingUpdateIndex]?.id ?? updateDraft.id,
+      title,
+      type: updateDraft.type.trim() || "گزارش پیشرفت",
+      date: updateDraft.date.trim() || persianTodayDate(),
+      description,
+    };
+    set("updates", editingUpdateIndex === null ? [...draft.updates, normalized] : draft.updates.map((item, index) => (index === editingUpdateIndex ? normalized : item)));
+    resetAdminUpdateEditor();
   }
 
-  function removeAdminUpdate(index: number) {
-    set("updates", draft.updates.filter((_, i) => i !== index));
+  function requestRemoveAdminUpdate(update: ProductUpdateItem, index: number) {
+    setUpdateDeleteCandidate({ update, index });
+  }
+
+  function confirmRemoveAdminUpdate() {
+    if (!updateDeleteCandidate) return;
+    const targetIndex = updateDeleteCandidate.index;
+    set("updates", draft.updates.filter((_, i) => i !== targetIndex));
+    if (editingUpdateIndex === targetIndex) resetAdminUpdateEditor();
+    setUpdateDeleteCandidate(null);
   }
 
   function addManualGalleryUrls() {
@@ -1635,7 +1728,7 @@ function ProductEditor({
               <Field label="تگ‌لاین"><TextInput value={draft.tagline} onChange={(v) => set("tagline", v)} placeholder="یک جمله کوتاه برای کارت محصول" /></Field>
               <Field label="توضیحات کامل"><TextArea value={draft.description} onChange={(v) => set("description", v)} rows={6} /></Field>
               <Field label="تگ‌ها" hint="برای جست‌وجو و دسته‌بندی؛ با کاما، ویرگول فارسی یا خط جدید جدا کن."><TextInput value={draft.tags} onChange={(v) => set("tags", v)} placeholder="AI، SaaS، ابزار تیمی" /></Field>
-              <div className="grid gap-3 xl:grid-cols-[minmax(0,1.15fr)_minmax(320px,0.85fr)]">
+              <div className="space-y-3">
                 <div className="rounded-[1.6rem] bg-gradient-to-br from-violet-50 via-white to-amber-50 p-4 ring-1 ring-violet-100">
                   <div className="mb-3 flex items-center justify-between gap-2">
                     <div>
@@ -1740,24 +1833,32 @@ function ProductEditor({
                     </div>
                     <Link2 className="h-5 w-5 text-blue-600" />
                   </div>
-                  <div className="max-h-72 space-y-2 overflow-auto rounded-3xl bg-white p-2 ring-1 ring-slate-100 admin-scrollbar">
+                  <div className="max-h-80 space-y-2 overflow-auto rounded-3xl bg-white p-2 ring-1 ring-slate-100 admin-scrollbar">
                     {visibleProductOptions.length ? visibleProductOptions.map((option) => {
-                      const checked = draft.relatedProducts.includes(option.slug);
+                      const checked = isRelatedProductSelected(option);
+                      const thumb = option.iconImage || option.coverImage;
                       return (
-                        <label key={option.id} className={cn("flex cursor-pointer items-center gap-3 rounded-2xl p-2 transition", checked ? "bg-blue-50 ring-1 ring-blue-100" : "hover:bg-slate-50")}>
-                          <input type="checkbox" checked={checked} onChange={() => toggleRelatedProduct(option.slug)} className="h-4 w-4 accent-blue-600" />
-                          <span className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-xl bg-slate-100 text-[11px] font-black text-slate-500">
-                            {option.iconImage || option.coverImage ? <img src={option.iconImage || option.coverImage} alt={option.title} className="h-full w-full object-cover" /> : option.title.slice(0, 2)}
+                        <button
+                          key={option.id}
+                          type="button"
+                          onClick={() => toggleRelatedProduct(option)}
+                          className={cn("group flex w-full cursor-pointer items-center gap-3 rounded-2xl p-2.5 text-right ring-1 transition duration-300 hover:-translate-y-0.5 hover:shadow-[0_18px_42px_rgba(37,99,235,0.13)]", checked ? "bg-blue-50 ring-blue-200" : "bg-white ring-slate-100 hover:bg-blue-50/60 hover:ring-blue-100")}
+                        >
+                          <span className={cn("grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-xl text-[11px] font-black transition duration-300 group-hover:scale-105", checked ? "bg-blue-600 text-white shadow-lg shadow-blue-100" : "bg-slate-100 text-slate-500")}>
+                            {thumb ? <img src={thumb} alt={option.title} className="h-full w-full object-cover" /> : option.title.slice(0, 2)}
                           </span>
                           <span className="min-w-0 flex-1">
                             <span className="block truncate text-xs font-black text-slate-800">{option.title}</span>
                             <span dir="ltr" className="block truncate text-left text-[10px] font-bold text-slate-400">{option.slug}</span>
                           </span>
-                        </label>
+                          <span className={cn("grid h-8 w-8 shrink-0 place-items-center rounded-xl transition duration-300 group-hover:rotate-6", checked ? "bg-blue-600 text-white" : "bg-slate-50 text-slate-300 group-hover:bg-white group-hover:text-blue-500")}>
+                            <CheckCircle2 className="h-4 w-4" />
+                          </span>
+                        </button>
                       );
                     }) : <p className="p-4 text-center text-xs font-black text-slate-400">محصول دیگری برای انتخاب پیدا نشد.</p>}
                   </div>
-                  {draft.relatedProducts.length ? <p className="mt-2 text-[11px] font-bold text-blue-700">{draft.relatedProducts.length.toLocaleString("fa-IR")} محصول مرتبط انتخاب شده است.</p> : null}
+                  {draft.relatedProducts.length ? <p className="mt-2 text-[11px] font-bold text-blue-700">{draft.relatedProducts.length.toLocaleString("fa-IR")} محصول مرتبط انتخاب شده است. برای نهایی شدن، ذخیره تغییرات را بزن.</p> : null}
                 </div>
               </div>
 
@@ -1765,26 +1866,48 @@ function ProductEditor({
                 <div className="mb-3 flex items-center justify-between gap-2">
                   <div>
                     <p className="text-sm font-black text-slate-900">آپدیت‌های محصول</p>
-                    <p className="mt-1 text-[11px] font-bold text-slate-500">آپدیت‌ها فقط در پنل کاربر و ادمین ثبت می‌شوند؛ در فرم ثبت اولیه محصول نیستند.</p>
+                    <p className="mt-1 text-[11px] font-bold text-slate-500">آپدیت‌ها فقط در پنل کاربر و ادمین ثبت می‌شوند؛ نوع را از تگ‌های آماده انتخاب کن.</p>
                   </div>
                   <CalendarClock className="h-5 w-5 text-blue-600" />
                 </div>
-                <div className="grid gap-2 md:grid-cols-[1fr_150px_180px]">
-                  <TextInput value={updateDraft.title} onChange={(v) => setUpdateDraft((prev) => ({ ...prev, title: v }))} placeholder="عنوان آپدیت" />
-                  <TextInput value={updateDraft.type} onChange={(v) => setUpdateDraft((prev) => ({ ...prev, type: v }))} placeholder="نوع" />
-                  <TextInput value={updateDraft.date} onChange={(v) => setUpdateDraft((prev) => ({ ...prev, date: v }))} placeholder="۱۲ خرداد ۱۴۰۳" />
-                  <div className="md:col-span-3">
-                    <TextArea value={updateDraft.description} onChange={(v) => setUpdateDraft((prev) => ({ ...prev, description: v }))} rows={3} placeholder="شرح آپدیت، تغییرات نسخه یا خبر جدید محصول" />
+                <div className="rounded-3xl bg-white/75 p-3 ring-1 ring-blue-100">
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="text-xs font-black text-slate-900">{editingUpdateIndex === null ? "ثبت آپدیت جدید" : `ویرایش آپدیت «${draft.updates[editingUpdateIndex]?.title || updateDraft.title || "انتخاب‌شده"}»`}</p>
+                      <p className="mt-1 text-[10px] font-bold text-slate-500">برای ویرایش روی کارت آپدیت کلیک کن.</p>
+                    </div>
+                    {editingUpdateIndex !== null ? (
+                      <button type="button" onClick={resetAdminUpdateEditor} className="group inline-flex h-8 items-center gap-1.5 rounded-xl bg-slate-50 px-3 text-[10px] font-black text-slate-500 ring-1 ring-slate-100 transition duration-300 hover:-translate-y-0.5 hover:bg-blue-50 hover:text-blue-700">
+                        <X className="h-3.5 w-3.5 transition group-hover:rotate-90" /> انصراف
+                      </button>
+                    ) : null}
                   </div>
+                  <div className="grid gap-2 md:grid-cols-[1fr_180px]">
+                    <TextInput value={updateDraft.title} onChange={(v) => setUpdateDraft((prev) => ({ ...prev, title: v }))} placeholder="عنوان آپدیت" />
+                    <TextInput value={updateDraft.date} onChange={(v) => setUpdateDraft((prev) => ({ ...prev, date: v }))} placeholder="۱۲ خرداد ۱۴۰۳" />
+                    <div className="md:col-span-2">
+                      <UpdateTypeTagPicker value={updateDraft.type} onChange={(v) => setUpdateDraft((prev) => ({ ...prev, type: v }))} />
+                    </div>
+                    <div className="md:col-span-2">
+                      <TextArea value={updateDraft.description} onChange={(v) => setUpdateDraft((prev) => ({ ...prev, description: v }))} rows={3} placeholder="شرح آپدیت، تغییرات نسخه یا خبر جدید محصول" />
+                    </div>
+                  </div>
+                  <button type="button" onClick={saveAdminUpdate} className="group mt-3 inline-flex h-10 items-center gap-2 rounded-2xl bg-blue-600 px-4 text-xs font-black text-white shadow-lg shadow-blue-100 transition duration-300 hover:-translate-y-0.5 hover:bg-blue-700 hover:shadow-xl">
+                    {editingUpdateIndex === null ? <CalendarClock className="h-4 w-4 transition duration-300 group-hover:rotate-6" /> : <PencilLine className="h-4 w-4 transition duration-300 group-hover:rotate-6" />} {editingUpdateIndex === null ? "افزودن آپدیت" : "ذخیره ویرایش آپدیت"}
+                  </button>
                 </div>
-                <button type="button" onClick={addAdminUpdate} className="mt-3 inline-flex h-10 items-center gap-2 rounded-2xl bg-blue-600 px-4 text-xs font-black text-white shadow-lg shadow-blue-100 transition hover:-translate-y-0.5 hover:bg-blue-700">
-                  <CalendarClock className="h-4 w-4" /> افزودن آپدیت
-                </button>
                 <div className="mt-4 space-y-2">
                   {draft.updates.length ? draft.updates.map((item, index) => (
-                    <div key={item.id || `${item.title}-${index}`} className="rounded-3xl bg-white p-3 ring-1 ring-blue-100">
+                    <article
+                      key={item.id || `${item.title}-${index}`}
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => editAdminUpdate(index)}
+                      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") editAdminUpdate(index); }}
+                      className={cn("group cursor-pointer rounded-3xl bg-white p-3 ring-1 transition duration-300 hover:-translate-y-0.5 hover:shadow-[0_18px_42px_rgba(37,99,235,0.13)]", editingUpdateIndex === index ? "ring-2 ring-blue-300" : "ring-blue-100")}
+                    >
                       <div className="flex items-start justify-between gap-3">
-                        <div>
+                        <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2">
                             <Badge tone="blue">{item.type}</Badge>
                             <span className="text-[11px] font-black text-slate-400">{item.date}</span>
@@ -1792,11 +1915,37 @@ function ProductEditor({
                           <p className="mt-2 text-sm font-black text-slate-900">{item.title}</p>
                           <p className="mt-1 text-xs font-bold leading-6 text-slate-500">{item.description}</p>
                         </div>
-                        <button type="button" onClick={() => removeAdminUpdate(index)} className="rounded-full p-1.5 text-rose-500 transition hover:bg-rose-50"><Trash2 className="h-4 w-4" /></button>
+                        <div className="flex shrink-0 gap-1">
+                          <button type="button" onClick={(e) => { e.stopPropagation(); editAdminUpdate(index); }} className="rounded-full p-1.5 text-slate-300 transition duration-300 hover:-translate-y-0.5 hover:bg-blue-50 hover:text-blue-600"><PencilLine className="h-4 w-4" /></button>
+                          <button type="button" onClick={(e) => { e.stopPropagation(); requestRemoveAdminUpdate(item, index); }} className="rounded-full p-1.5 text-rose-500 transition duration-300 hover:-translate-y-0.5 hover:bg-rose-50"><Trash2 className="h-4 w-4" /></button>
+                        </div>
+                      </div>
+                    </article>
+                  )) : null}
+                </div>
+                {updateDeleteCandidate ? (
+                  <div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950/45 p-4 backdrop-blur-sm" dir="rtl" onClick={() => setUpdateDeleteCandidate(null)}>
+                    <div className="w-full max-w-md overflow-hidden rounded-[2rem] border border-rose-100 bg-white text-right shadow-[0_30px_90px_rgba(15,23,42,0.22)]" onClick={(e) => e.stopPropagation()}>
+                      <div className="relative bg-gradient-to-l from-rose-50 via-white to-blue-50 p-5">
+                        <button type="button" onClick={() => setUpdateDeleteCandidate(null)} className="absolute left-4 top-4 grid h-8 w-8 place-items-center rounded-full bg-white/80 text-slate-400 ring-1 ring-slate-100 transition hover:bg-white hover:text-slate-700"><X className="h-4 w-4" /></button>
+                        <div className="flex items-center gap-3">
+                          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-rose-100 text-rose-600 shadow-sm"><Trash2 className="h-5 w-5" /></span>
+                          <div>
+                            <h3 className="text-base font-black text-slate-900">حذف آپدیت محصول</h3>
+                            <p className="mt-1 text-[11px] font-bold text-rose-500">این عملیات بدون تایید انجام نمی‌شود.</p>
+                          </div>
+                        </div>
+                      </div>
+                      <div className="p-5 pt-4">
+                        <p className="text-sm font-bold leading-7 text-slate-500">آپدیت «{updateDeleteCandidate.update.title}» از محصول حذف شود؟</p>
+                        <div className="mt-5 flex gap-2">
+                          <button type="button" onClick={confirmRemoveAdminUpdate} className="group inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-2xl bg-rose-600 px-4 text-sm font-black text-white shadow-lg shadow-rose-100 transition duration-300 hover:-translate-y-0.5 hover:bg-rose-700"><Trash2 className="h-4 w-4 transition group-hover:rotate-6" /> بله، حذف شود</button>
+                          <button type="button" onClick={() => setUpdateDeleteCandidate(null)} className="inline-flex h-11 items-center justify-center rounded-2xl bg-slate-100 px-5 text-sm font-black text-slate-600 transition hover:bg-slate-200">انصراف</button>
+                        </div>
                       </div>
                     </div>
-                  )) : <p className="rounded-3xl border border-dashed border-blue-200 bg-white/70 p-4 text-center text-xs font-black text-blue-300">هنوز آپدیتی ثبت نشده است.</p>}
-                </div>
+                  </div>
+                ) : null}
               </div>
             </div>
           </Section>
