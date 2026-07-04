@@ -38,7 +38,6 @@ import {
   Search,
   ShieldCheck,
   Sparkles,
-  Star,
   ThumbsUp,
   Trash2,
   Upload,
@@ -51,6 +50,7 @@ import {
 import { Badge, Button, Card, FilterSelect, PageHeader, PermissionNotice, StatusBadge, cn } from "./AdminPrimitives";
 import { AdminInlineComments } from "./AdminInlineComments";
 import { SquareImageCropper } from "@/components/forms/SquareImageCropper";
+import { MEDIA_UPLOAD_RULES, UploadRulesDialog, isProbablyUploadedMediaUrl, mediaFileNameFromUrl, validateUploadFile, type UploadRule } from "@/components/media/UploadRulesDialog";
 
 type GalleryItem = { src: string; alt?: string; title?: string; type?: string };
 type ProductBadgeItem = { title: string; description?: string; imageUrl?: string; link?: string; type?: string };
@@ -329,7 +329,6 @@ const PRODUCT_UPDATE_BADGE_CLASSES: Record<string, string> = {
 const PRODUCT_BADGE_TYPE_OPTIONS: Array<{ label: string; hint: string; icon: LucideIcon; active: string; inactive: string; iconClass: string }> = [
   { label: "مجوز", hint: "تأیید رسمی یا قانونی", icon: ShieldCheck, active: "border-emerald-300 bg-emerald-50 text-emerald-800 ring-emerald-100 shadow-emerald-100", inactive: "border-slate-100 bg-white text-slate-500 hover:border-emerald-200 hover:bg-emerald-50/70 hover:text-emerald-700", iconClass: "bg-emerald-100 text-emerald-700" },
   { label: "گواهی", hint: "گواهی فنی، آموزشی یا تخصصی", icon: ClipboardList, active: "border-sky-300 bg-sky-50 text-sky-800 ring-sky-100 shadow-sky-100", inactive: "border-slate-100 bg-white text-slate-500 hover:border-sky-200 hover:bg-sky-50/70 hover:text-sky-700", iconClass: "bg-sky-100 text-sky-700" },
-  { label: "رتبه", hint: "جایگاه در ارزیابی یا رقابت", icon: Star, active: "border-amber-300 bg-amber-50 text-amber-800 ring-amber-100 shadow-amber-100", inactive: "border-slate-100 bg-white text-slate-500 hover:border-amber-200 hover:bg-amber-50/70 hover:text-amber-700", iconClass: "bg-amber-100 text-amber-700" },
   { label: "افتخار", hint: "دستاورد، جایزه یا انتخاب ویژه", icon: Award, active: "border-violet-300 bg-violet-50 text-violet-800 ring-violet-100 shadow-violet-100", inactive: "border-slate-100 bg-white text-slate-500 hover:border-violet-200 hover:bg-violet-50/70 hover:text-violet-700", iconClass: "bg-violet-100 text-violet-700" },
 ];
 
@@ -342,7 +341,7 @@ function BadgeTypeButtonGroup({ value, onChange }: { value: string; onChange: (v
   return (
     <div className="rounded-3xl border border-violet-100 bg-white/70 p-2 md:col-span-2">
       <p className="mb-2 text-[10px] font-black text-slate-500">نوع نشان را انتخاب کن</p>
-      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-2 sm:grid-cols-3">
         {PRODUCT_BADGE_TYPE_OPTIONS.map((option) => {
           const selected = selectedValue === option.label;
           const Icon = option.icon;
@@ -788,6 +787,12 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
   }
 
   async function upload(file: File, kind: UploadKind, usage: UploadUsage, slot: UploadSlot) {
+    const rule = MEDIA_UPLOAD_RULES[usage];
+    const fileError = validateUploadFile(file, rule);
+    if (fileError) {
+      setMessage({ type: "error", text: fileError });
+      return null;
+    }
     setUploading(slot);
     setMessage(null);
     try {
@@ -1559,17 +1564,42 @@ function ProductEditor({
 }) {
   const [manualIconOpen, setManualIconOpen] = useState(false);
   const [iconCropFile, setIconCropFile] = useState<File | null>(null);
+  const iconUploadInputRef = useRef<HTMLInputElement>(null);
+  const coverUploadInputRef = useRef<HTMLInputElement>(null);
+  const galleryUploadInputRef = useRef<HTMLInputElement>(null);
+  const videoUploadInputRef = useRef<HTMLInputElement>(null);
+  const badgeUploadInputRef = useRef<HTMLInputElement>(null);
+  const [uploadRule, setUploadRule] = useState<{ rule: UploadRule; onContinue: () => void } | null>(null);
   const [manualCoverOpen, setManualCoverOpen] = useState(false);
   const [manualGalleryOpen, setManualGalleryOpen] = useState(false);
   const [manualGalleryUrls, setManualGalleryUrls] = useState("");
   const [manualVideoOpen, setManualVideoOpen] = useState(false);
   const [badgeDraft, setBadgeDraft] = useState<ProductBadgeItem>({ title: "", type: "", imageUrl: "", link: "", description: "" });
+  const [badgeImageSource, setBadgeImageSource] = useState<"upload" | "url">("upload");
+  const [badgeImageName, setBadgeImageName] = useState("");
   const [editingBadgeIndex, setEditingBadgeIndex] = useState<number | null>(null);
   const [badgeDeleteCandidate, setBadgeDeleteCandidate] = useState<{ badge: ProductBadgeItem; index: number } | null>(null);
   const [updateDraft, setUpdateDraft] = useState<ProductUpdateItem>({ title: "", type: "", date: persianTodayDate(), description: "" });
   const [editingUpdateIndex, setEditingUpdateIndex] = useState<number | null>(null);
   const [updateDeleteCandidate, setUpdateDeleteCandidate] = useState<{ update: ProductUpdateItem; index: number } | null>(null);
   const [relatedProductSearch, setRelatedProductSearch] = useState("");
+
+  function openUploadRule(rule: UploadRule, onContinue: () => void) {
+    setUploadRule({
+      rule,
+      onContinue: () => {
+        setUploadRule(null);
+        window.setTimeout(onContinue, 0);
+      },
+    });
+  }
+
+  function localUploadFileError(file: File | undefined, rule: UploadRule) {
+    if (!file) return "";
+    const error = validateUploadFile(file, rule);
+    if (error) window.alert(error);
+    return error;
+  }
 
   const visibleProductOptions = useMemo(() => {
     const query = relatedProductSearch.trim().toLowerCase();
@@ -1582,19 +1612,25 @@ function ProductEditor({
 
   function resetAdminBadgeEditor() {
     setBadgeDraft({ title: "", type: "", imageUrl: "", link: "", description: "" });
+    setBadgeImageSource("upload");
+    setBadgeImageName("");
     setEditingBadgeIndex(null);
   }
 
   function editAdminBadge(index: number) {
     const badge = draft.badges[index];
     if (!badge) return;
+    const imageUrl = badge.imageUrl ?? "";
+    const uploaded = isProbablyUploadedMediaUrl(imageUrl);
     setBadgeDraft({
       title: badge.title ?? "",
       type: badge.type ?? "",
-      imageUrl: badge.imageUrl ?? "",
+      imageUrl,
       link: badge.link ?? "",
       description: badge.description ?? "",
     });
+    setBadgeImageSource(uploaded || !imageUrl ? "upload" : "url");
+    setBadgeImageName(uploaded ? mediaFileNameFromUrl(imageUrl) : "");
     setEditingBadgeIndex(index);
   }
 
@@ -1605,7 +1641,7 @@ function ProductEditor({
     if (duplicate) return;
     const normalizedBadge: ProductBadgeItem = {
       title,
-      type: badgeDraft.type?.trim() || "نشان",
+      type: badgeDraft.type?.trim() || "",
       imageUrl: badgeDraft.imageUrl?.trim() || "",
       link: badgeDraft.link?.trim() || "",
       description: badgeDraft.description?.trim() || "",
@@ -1615,8 +1651,15 @@ function ProductEditor({
   }
 
   async function uploadAdminBadgeImage(file?: File) {
+    if (!file) return;
+    const error = localUploadFileError(file, MEDIA_UPLOAD_RULES.badge);
+    if (error) return;
     const url = await onUploadBadgeImage(file);
-    if (url) setBadgeDraft((prev) => ({ ...prev, imageUrl: url }));
+    if (url) {
+      setBadgeImageSource("upload");
+      setBadgeDraft((prev) => ({ ...prev, imageUrl: url }));
+      setBadgeImageName(file.name || mediaFileNameFromUrl(url));
+    }
   }
 
 
@@ -1698,6 +1741,7 @@ function ProductEditor({
 
   async function saveCroppedIcon(blob: Blob) {
     const file = new File([blob], "product-icon.jpg", { type: "image/jpeg" });
+    if (validateUploadFile(file, MEDIA_UPLOAD_RULES.icon)) return;
     await onUploadIcon(file);
     setIconCropFile(null);
   }
@@ -1760,6 +1804,7 @@ function ProductEditor({
 
   return (
     <Card className="overflow-hidden">
+      <UploadRulesDialog rule={uploadRule?.rule ?? null} onClose={() => setUploadRule(null)} onContinue={() => uploadRule?.onContinue()} />
       <div className="border-b border-slate-100 bg-gradient-to-l from-violet-50 via-white to-white p-4">
         <div className="flex flex-col justify-between gap-3 lg:flex-row lg:items-start">
           <div>
@@ -1846,13 +1891,22 @@ function ProductEditor({
                   <div className="grid gap-2 md:grid-cols-2">
                     <TextInput value={badgeDraft.title} onChange={(v) => setBadgeDraft((prev) => ({ ...prev, title: v }))} placeholder="عنوان نشان؛ مثل نماد اعتماد" />
                     <BadgeTypeButtonGroup value={badgeDraft.type ?? ""} onChange={(value) => setBadgeDraft((prev) => ({ ...prev, type: value }))} />
-                    <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
-                      <TextInput value={badgeDraft.imageUrl ?? ""} onChange={(v) => setBadgeDraft((prev) => ({ ...prev, imageUrl: v }))} placeholder="URL تصویر نشان یا آپلود کن" />
-                      <label className={["inline-flex h-11 cursor-pointer items-center justify-center gap-1.5 rounded-2xl border border-violet-100 bg-white px-3 text-[11px] font-black text-violet-700 transition hover:bg-violet-50", uploading === "badge" ? "pointer-events-none opacity-60" : ""].join(" ")}>
-                        {uploading === "badge" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
-                        آپلود عکس
-                        <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" disabled={uploading !== null} className="hidden" onChange={(e) => { void uploadAdminBadgeImage(e.target.files?.[0]); e.currentTarget.value = ""; }} />
-                      </label>
+                    <div className="space-y-2 rounded-2xl bg-white/70 p-2 ring-1 ring-violet-100 md:col-span-2">
+                      <div className="grid gap-2 sm:grid-cols-2">
+                        <button type="button" onClick={() => { setBadgeImageSource("upload"); setBadgeDraft((prev) => ({ ...prev, imageUrl: "" })); setBadgeImageName(""); }} className={cn("rounded-2xl px-3 py-2 text-[11px] font-black ring-1 transition", badgeImageSource === "upload" ? "bg-violet-700 text-white ring-violet-700 shadow-lg shadow-violet-100" : "bg-white text-slate-500 ring-violet-100 hover:bg-violet-50 hover:text-violet-700")}>آپلود تصویر</button>
+                        <button type="button" onClick={() => { setBadgeImageSource("url"); setBadgeDraft((prev) => ({ ...prev, imageUrl: "" })); setBadgeImageName(""); }} className={cn("rounded-2xl px-3 py-2 text-[11px] font-black ring-1 transition", badgeImageSource === "url" ? "bg-violet-700 text-white ring-violet-700 shadow-lg shadow-violet-100" : "bg-white text-slate-500 ring-violet-100 hover:bg-violet-50 hover:text-violet-700")}>لینک مستقیم تصویر</button>
+                      </div>
+                      {badgeImageSource === "url" ? (
+                        <TextInput value={badgeDraft.imageUrl ?? ""} onChange={(v) => { setBadgeImageName(""); setBadgeDraft((prev) => ({ ...prev, imageUrl: v })); }} placeholder="https://example.com/badge.png" />
+                      ) : (
+                        <>
+                          <button type="button" disabled={uploading !== null} onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.badge, () => badgeUploadInputRef.current?.click())} className={["inline-flex h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-2xl border border-violet-100 bg-white px-3 text-[11px] font-black text-violet-700 transition hover:bg-violet-50", uploading === "badge" ? "opacity-60" : ""].join(" ")}>
+                            {uploading === "badge" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
+                            {badgeDraft.imageUrl ? "تغییر عکس" : "آپلود عکس"}
+                          </button>
+                          <input ref={badgeUploadInputRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif" disabled={uploading !== null} className="hidden" onChange={(e) => { void uploadAdminBadgeImage(e.target.files?.[0]); e.currentTarget.value = ""; }} />
+                        </>
+                      )}
                     </div>
                     <TextInput value={badgeDraft.link ?? ""} onChange={(v) => setBadgeDraft((prev) => ({ ...prev, link: v }))} placeholder="لینک مدرک یا صفحه مرجع" />
                     <div className="md:col-span-2">
@@ -1864,8 +1918,8 @@ function ProductEditor({
                       <span className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-xl bg-violet-50 ring-1 ring-violet-100">
                         <img src={badgeDraft.imageUrl} alt={badgeDraft.title || "تصویر نشان"} className="h-full w-full object-cover" />
                       </span>
-                      <span className="min-w-0 flex-1 truncate text-left text-[10px] font-bold text-slate-400" dir="ltr">{badgeDraft.imageUrl}</span>
-                      <button type="button" onClick={() => setBadgeDraft((prev) => ({ ...prev, imageUrl: "" }))} className="rounded-full p-1.5 text-slate-300 transition hover:bg-rose-50 hover:text-rose-500"><X className="h-3.5 w-3.5" /></button>
+                      <span className="min-w-0 flex-1 truncate text-right text-[11px] font-black text-slate-500">{badgeImageSource === "upload" ? (badgeImageName || mediaFileNameFromUrl(badgeDraft.imageUrl)) : "لینک تصویر ثبت شده"}</span>
+                      <button type="button" onClick={() => { setBadgeDraft((prev) => ({ ...prev, imageUrl: "" })); setBadgeImageName(""); }} className="rounded-full p-1.5 text-slate-300 transition hover:bg-rose-50 hover:text-rose-500"><X className="h-3.5 w-3.5" /></button>
                     </div>
                   ) : null}
                   <button type="button" onClick={saveAdminBadge} disabled={!badgeDraft.title.trim() || !badgeDraft.type?.trim()} className="mt-3 inline-flex h-10 items-center gap-2 rounded-2xl bg-violet-700 px-4 text-xs font-black text-white shadow-lg shadow-violet-100 transition hover:-translate-y-0.5 hover:bg-violet-800 disabled:translate-y-0 disabled:opacity-50">
@@ -2104,11 +2158,11 @@ function ProductEditor({
                   ) : (
                     <>
                       <div className="flex flex-wrap gap-2">
-                        <label className={cn("inline-flex h-10 cursor-pointer items-center gap-2 rounded-2xl bg-violet-700 px-4 text-xs font-black text-white transition duration-300 hover:-translate-y-0.5 hover:bg-violet-800 hover:shadow-lg hover:shadow-violet-100", uploading === "icon" && "pointer-events-none opacity-75")}>
+                        <button type="button" disabled={uploading === "icon"} onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.icon, () => iconUploadInputRef.current?.click())} className={cn("inline-flex h-10 cursor-pointer items-center gap-2 rounded-2xl bg-violet-700 px-4 text-xs font-black text-white transition duration-300 hover:-translate-y-0.5 hover:bg-violet-800 hover:shadow-lg hover:shadow-violet-100", uploading === "icon" && "opacity-75")}>
                           {uploading === "icon" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
                           {draft.iconImage ? "تغییر آیکون" : "آپلود آیکون"}
-                          <input type="file" accept="image/png,image/jpeg,image/webp" disabled={uploading === "icon"} className="hidden" onChange={(e) => { const file = e.target.files?.[0]; if (file) setIconCropFile(file); e.currentTarget.value = ""; }} />
-                        </label>
+                        </button>
+                        <input ref={iconUploadInputRef} type="file" accept="image/png,image/jpeg,image/webp" disabled={uploading === "icon"} className="hidden" onChange={(e) => { const file = e.target.files?.[0]; if (file && !localUploadFileError(file, MEDIA_UPLOAD_RULES.icon)) setIconCropFile(file); e.currentTarget.value = ""; }} />
                         <button type="button" onClick={() => setManualIconOpen((prev) => !prev)} className="admin-soft-link bg-white text-slate-700 ring-slate-100 hover:bg-slate-100">
                           <Link2 className="h-3.5 w-3.5" /> {manualIconOpen ? "بستن URL آیکون" : "تنظیم URL آیکون"}
                         </button>
@@ -2137,11 +2191,11 @@ function ProductEditor({
               </div>
               <div className="space-y-3">
                 <div className="flex flex-wrap gap-2">
-                  <label className={cn("inline-flex h-10 cursor-pointer items-center gap-2 rounded-2xl bg-violet-700 px-4 text-xs font-black text-white transition duration-300 hover:-translate-y-0.5 hover:bg-violet-800 hover:shadow-lg hover:shadow-violet-100", uploading === "cover" && "pointer-events-none opacity-75")}>
+                  <button type="button" disabled={uploading === "cover"} onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.cover, () => coverUploadInputRef.current?.click())} className={cn("inline-flex h-10 cursor-pointer items-center gap-2 rounded-2xl bg-violet-700 px-4 text-xs font-black text-white transition duration-300 hover:-translate-y-0.5 hover:bg-violet-800 hover:shadow-lg hover:shadow-violet-100", uploading === "cover" && "opacity-75")}>
                     {uploading === "cover" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
                     آپلود کاور
-                    <input type="file" accept="image/png,image/jpeg,image/webp" disabled={uploading === "cover"} className="hidden" onChange={(e) => { void onUploadCover(e.target.files?.[0]); e.currentTarget.value = ""; }} />
-                  </label>
+                  </button>
+                  <input ref={coverUploadInputRef} type="file" accept="image/png,image/jpeg,image/webp" disabled={uploading === "cover"} className="hidden" onChange={(e) => { void onUploadCover(e.target.files?.[0]); e.currentTarget.value = ""; }} />
                   <button type="button" onClick={() => setManualCoverOpen((prev) => !prev)} className="admin-soft-link bg-white text-slate-700 ring-slate-100 hover:bg-slate-100">
                     <Link2 className="h-3.5 w-3.5" /> {manualCoverOpen ? "بستن URL کاور" : "تنظیم URL کاور"}
                   </button>
@@ -2166,10 +2220,10 @@ function ProductEditor({
                 <p className="text-xs font-black text-slate-600">گالری تصاویر ({draft.gallery.length.toLocaleString("fa-IR")})</p>
                 <div className="flex flex-wrap gap-2">
                   <button type="button" onClick={() => setManualGalleryOpen((prev) => !prev)} className="admin-soft-link bg-white text-slate-700 ring-slate-100 hover:bg-slate-100"><ImagePlus className="h-3.5 w-3.5" /> {manualGalleryOpen ? "بستن URL گالری" : "افزودن URL تصاویر"}</button>
-                  <label className={cn("admin-soft-link cursor-pointer bg-white text-slate-700 ring-slate-100 hover:bg-slate-100", uploading === "gallery" && "pointer-events-none opacity-75")}>
+                  <button type="button" disabled={uploading === "gallery"} onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.gallery, () => galleryUploadInputRef.current?.click())} className={cn("admin-soft-link cursor-pointer bg-white text-slate-700 ring-slate-100 hover:bg-slate-100", uploading === "gallery" && "opacity-75")}>
                     {uploading === "gallery" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />} آپلود چند تصویر
-                    <input type="file" multiple accept="image/png,image/jpeg,image/webp" disabled={uploading === "gallery"} className="hidden" onChange={(e) => { void onUploadGallery(e.target.files); e.currentTarget.value = ""; }} />
-                  </label>
+                  </button>
+                  <input ref={galleryUploadInputRef} type="file" multiple accept="image/png,image/jpeg,image/webp" disabled={uploading === "gallery"} className="hidden" onChange={(e) => { void onUploadGallery(e.target.files); e.currentTarget.value = ""; }} />
                 </div>
               </div>
               {manualGalleryOpen ? (
@@ -2217,11 +2271,11 @@ function ProductEditor({
                       <X className="h-3.5 w-3.5" /> حذف ویدیو
                     </button>
                   ) : null}
-                  <label className={cn("admin-soft-link cursor-pointer bg-white text-slate-950 ring-white hover:bg-slate-100", uploading === "video" && "pointer-events-none opacity-75")}>
+                  <button type="button" disabled={uploading === "video"} onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.video, () => videoUploadInputRef.current?.click())} className={cn("admin-soft-link cursor-pointer bg-white text-slate-950 ring-white hover:bg-slate-100", uploading === "video" && "opacity-75")}>
                     {uploading === "video" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Video className="h-3.5 w-3.5" />}
                     آپلود ویدیو
-                    <input type="file" accept="video/mp4,video/webm" disabled={uploading === "video"} className="hidden" onChange={(e) => { void onUploadVideo(e.target.files?.[0]); e.currentTarget.value = ""; }} />
-                  </label>
+                  </button>
+                  <input ref={videoUploadInputRef} type="file" accept="video/mp4,video/webm" disabled={uploading === "video"} className="hidden" onChange={(e) => { void onUploadVideo(e.target.files?.[0]); e.currentTarget.value = ""; }} />
                 </div>
               </div>
               <ProductVideoPlayer src={draft.videoUrl} title={draft.title || "ویدیوی محصول"} compact />

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import SlugField from "@/components/forms/SlugField";
 import { SquareImageCropper } from "@/components/forms/SquareImageCropper";
 import {
@@ -24,6 +24,7 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
+import { MEDIA_UPLOAD_RULES, UploadRulesDialog, mediaFileNameFromUrl, validateUploadFile, type UploadRule } from "@/components/media/UploadRulesDialog";
 
 async function uploadToServer(
   file: File,
@@ -355,12 +356,26 @@ function Step1({
 }) {
   const [tagInput, setTagInput] = useState("");
   const [badgeDraft, setBadgeDraft] = useState<ProductBadgeDraft>({ title: "", description: "", imageUrl: "", link: "" });
+  const badgeUploadInputRef = useRef<HTMLInputElement>(null);
+  const [badgeImageSource, setBadgeImageSource] = useState<"upload" | "url">("upload");
+  const [badgeImageName, setBadgeImageName] = useState("");
   const [badgeImageUploading, setBadgeImageUploading] = useState(false);
   const [badgeUploadError, setBadgeUploadError] = useState<string | null>(null);
+  const [uploadRule, setUploadRule] = useState<{ rule: UploadRule; onContinue: () => void } | null>(null);
   const [relatedOptions, setRelatedOptions] = useState<RelatedProductOption[]>([]);
   const [relatedLoading, setRelatedLoading] = useState(false);
   const [featureInput, setFeatureInput] = useState("");
   const [suitableInput, setSuitableInput] = useState("");
+
+  function openUploadRule(rule: UploadRule, onContinue: () => void) {
+    setUploadRule({
+      rule,
+      onContinue: () => {
+        setUploadRule(null);
+        window.setTimeout(onContinue, 0);
+      },
+    });
+  }
 
   function addTag() {
     const t = tagInput.trim();
@@ -398,15 +413,21 @@ function Step1({
       }],
     }));
     setBadgeDraft({ title: "", description: "", imageUrl: "", link: "" });
+    setBadgeImageSource("upload");
+    setBadgeImageName("");
   }
 
   async function uploadBadgeImage(file?: File) {
     if (!file) return;
+    const error = validateUploadFile(file, MEDIA_UPLOAD_RULES.badge);
+    if (error) { setBadgeUploadError(error); return; }
     setBadgeUploadError(null);
     setBadgeImageUploading(true);
     try {
       const data = await uploadToServer(file, "image", "badge");
+      setBadgeImageSource("upload");
       setBadgeDraft((b) => ({ ...b, imageUrl: data.url }));
+      setBadgeImageName(data.name || file.name || mediaFileNameFromUrl(data.url));
     } catch (err) {
       setBadgeUploadError(err instanceof Error ? err.message : "آپلود تصویر نشان ناموفق بود.");
     } finally {
@@ -441,6 +462,7 @@ function Step1({
 
   return (
     <div className="space-y-5" dir="rtl">
+      <UploadRulesDialog rule={uploadRule?.rule ?? null} onClose={() => setUploadRule(null)} onContinue={() => uploadRule?.onContinue()} />
       <SectionCard title="مشخصات اصلی محصول">
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
@@ -657,28 +679,37 @@ function Step1({
               </div>
               <div>
                 <FieldLabel>تصویر نشان</FieldLabel>
-                <div className="flex gap-2">
-                  <input
-                    type="url"
-                    value={badgeDraft.imageUrl}
-                    onChange={(e) => setBadgeDraft((b) => ({ ...b, imageUrl: e.target.value }))}
-                    placeholder="https://.../badge.png یا آپلود کن"
-                    className="min-w-0 flex-1 rounded-xl border-2 border-violet-100 bg-white px-4 py-2.5 text-sm text-[#18133D] placeholder:text-slate-400 focus:border-[#35108E] focus:outline-none"
-                    dir="ltr"
-                  />
-                  <label className={["inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border-2 border-violet-100 bg-white px-3 text-xs font-black text-[#35108E] transition hover:bg-violet-50", badgeImageUploading ? "pointer-events-none opacity-60" : ""].join(" ")}>
-                    {badgeImageUploading ? <Loader2 size={15} className="animate-spin" /> : <Upload size={15} />}
-                    آپلود
-                    <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="hidden" disabled={badgeImageUploading} onChange={(e) => { void uploadBadgeImage(e.target.files?.[0]); e.currentTarget.value = ""; }} />
-                  </label>
+                <div className="space-y-2 rounded-2xl bg-white/80 p-2 ring-1 ring-violet-100">
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    <button type="button" onClick={() => { setBadgeImageSource("upload"); setBadgeDraft((b) => ({ ...b, imageUrl: "" })); setBadgeImageName(""); }} className={["rounded-xl px-3 py-2 text-xs font-black ring-1 transition", badgeImageSource === "upload" ? "bg-[#35108E] text-white ring-[#35108E]" : "bg-white text-slate-500 ring-violet-100 hover:bg-violet-50 hover:text-[#35108E]"].join(" ")}>آپلود تصویر</button>
+                    <button type="button" onClick={() => { setBadgeImageSource("url"); setBadgeDraft((b) => ({ ...b, imageUrl: "" })); setBadgeImageName(""); }} className={["rounded-xl px-3 py-2 text-xs font-black ring-1 transition", badgeImageSource === "url" ? "bg-[#35108E] text-white ring-[#35108E]" : "bg-white text-slate-500 ring-violet-100 hover:bg-violet-50 hover:text-[#35108E]"].join(" ")}>لینک مستقیم تصویر</button>
+                  </div>
+                  {badgeImageSource === "url" ? (
+                    <input
+                      type="url"
+                      value={badgeDraft.imageUrl}
+                      onChange={(e) => { setBadgeImageName(""); setBadgeDraft((b) => ({ ...b, imageUrl: e.target.value })); }}
+                      placeholder="https://example.com/badge.png"
+                      className="w-full rounded-xl border-2 border-violet-100 bg-white px-4 py-2.5 text-sm text-[#18133D] placeholder:text-slate-400 focus:border-[#35108E] focus:outline-none"
+                      dir="ltr"
+                    />
+                  ) : (
+                    <>
+                      <button type="button" disabled={badgeImageUploading} onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.badge, () => badgeUploadInputRef.current?.click())} className={["inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border-2 border-violet-100 bg-white px-3 py-2.5 text-xs font-black text-[#35108E] transition hover:bg-violet-50", badgeImageUploading ? "opacity-60" : ""].join(" ")}>
+                        {badgeImageUploading ? <Loader2 size={15} className="animate-spin" /> : <Upload size={15} />}
+                        {badgeDraft.imageUrl ? "تغییر عکس" : "آپلود عکس"}
+                      </button>
+                      <input ref={badgeUploadInputRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="hidden" disabled={badgeImageUploading} onChange={(e) => { void uploadBadgeImage(e.target.files?.[0]); e.currentTarget.value = ""; }} />
+                    </>
+                  )}
                 </div>
                 {badgeDraft.imageUrl ? (
                   <div className="mt-2 flex items-center gap-2 rounded-xl bg-white p-2 ring-1 ring-violet-100">
                     <span className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-xl bg-amber-50 ring-1 ring-amber-100">
                       <img src={badgeDraft.imageUrl} alt={badgeDraft.title || "تصویر نشان"} className="h-full w-full object-cover" />
                     </span>
-                    <span className="min-w-0 flex-1 truncate text-left text-[10px] font-bold text-slate-400" dir="ltr">{badgeDraft.imageUrl}</span>
-                    <button type="button" onClick={() => setBadgeDraft((b) => ({ ...b, imageUrl: "" }))} className="rounded-lg p-1 text-slate-300 transition hover:bg-rose-50 hover:text-rose-500"><X size={13} /></button>
+                    <span className="min-w-0 flex-1 truncate text-right text-[11px] font-black text-slate-500">{badgeImageSource === "upload" ? (badgeImageName || mediaFileNameFromUrl(badgeDraft.imageUrl)) : "لینک تصویر ثبت شده"}</span>
+                    <button type="button" onClick={() => { setBadgeDraft((b) => ({ ...b, imageUrl: "" })); setBadgeImageName(""); }} className="rounded-lg p-1 text-slate-300 transition hover:bg-rose-50 hover:text-rose-500"><X size={13} /></button>
                   </div>
                 ) : null}
                 {badgeUploadError ? <p className="mt-1 text-[11px] font-bold text-rose-500">{badgeUploadError}</p> : null}
@@ -846,12 +877,39 @@ function Step2({
   const [busy, setBusy] = useState<string>("");
   const [error, setError] = useState("");
   const [iconCropFile, setIconCropFile] = useState<File | null>(null);
+  const iconUploadInputRef = useRef<HTMLInputElement>(null);
+  const coverUploadInputRef = useRef<HTMLInputElement>(null);
+  const galleryUploadInputRef = useRef<HTMLInputElement>(null);
+  const videoUploadInputRef = useRef<HTMLInputElement>(null);
+  const docsUploadInputRef = useRef<HTMLInputElement>(null);
+  const [uploadRule, setUploadRule] = useState<{ rule: UploadRule; onContinue: () => void } | null>(null);
+
+  function openUploadRule(rule: UploadRule, onContinue: () => void) {
+    setUploadRule({
+      rule,
+      onContinue: () => {
+        setUploadRule(null);
+        window.setTimeout(onContinue, 0);
+      },
+    });
+  }
+
+  function checkFile(file: File | undefined, rule: UploadRule) {
+    if (!file) return false;
+    const fileError = validateUploadFile(file, rule);
+    if (fileError) {
+      setError(fileError);
+      return false;
+    }
+    return true;
+  }
 
   async function uploadCroppedIcon(blob: Blob) {
+    const file = new File([blob], "product-icon.jpg", { type: "image/jpeg" });
+    if (!checkFile(file, MEDIA_UPLOAD_RULES.icon)) return;
     setBusy("icon");
     setError("");
     try {
-      const file = new File([blob], "product-icon.jpg", { type: "image/jpeg" });
       const { url, name } = await uploadToServer(file, "image");
       setForm((f) => ({ ...f, iconImageUrl: url, iconImageName: name }));
       setIconCropFile(null);
@@ -863,7 +921,7 @@ function Step2({
   }
 
   async function handleCover(file: File | undefined) {
-    if (!file) return;
+    if (!checkFile(file, MEDIA_UPLOAD_RULES.cover)) return;
     setBusy("cover");
     setError("");
     try {
@@ -879,6 +937,8 @@ function Step2({
   async function handleGallery(files: File[]) {
     const room = 5 - form.galleryUrls.length;
     if (room <= 0) return;
+    const invalid = files.slice(0, room).map((file) => validateUploadFile(file, MEDIA_UPLOAD_RULES.gallery)).find(Boolean);
+    if (invalid) { setError(invalid); return; }
     setBusy("gallery");
     setError("");
     try {
@@ -894,7 +954,7 @@ function Step2({
   }
 
   async function handleVideoFile(file: File | undefined) {
-    if (!file) return;
+    if (!checkFile(file, MEDIA_UPLOAD_RULES.video)) return;
     setBusy("video");
     setError("");
     try {
@@ -908,6 +968,8 @@ function Step2({
   }
 
   async function handleDocs(files: File[]) {
+    const invalid = files.map((file) => validateUploadFile(file, MEDIA_UPLOAD_RULES.document)).find(Boolean);
+    if (invalid) { setError(invalid); return; }
     setBusy("docs");
     setError("");
     try {
@@ -924,6 +986,7 @@ function Step2({
 
   return (
     <div className="space-y-5" dir="rtl">
+      <UploadRulesDialog rule={uploadRule?.rule ?? null} onClose={() => setUploadRule(null)} onContinue={() => uploadRule?.onContinue()} />
       {error ? (
         <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-bold text-rose-600">{error}</div>
       ) : null}
@@ -944,7 +1007,7 @@ function Step2({
           />
         ) : (
           <>
-            <label className="flex flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-violet-200 bg-violet-50/50 py-8 cursor-pointer hover:border-[#35108E] hover:bg-violet-50 transition-colors">
+            <button type="button" disabled={busy !== ""} onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.icon, () => iconUploadInputRef.current?.click())} className="flex w-full flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-violet-200 bg-violet-50/50 py-8 cursor-pointer hover:border-[#35108E] hover:bg-violet-50 transition-colors disabled:opacity-60">
               {form.iconImageUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={form.iconImageUrl} alt="آیکون محصول" className="h-24 w-24 rounded-[28px] object-cover shadow-lg shadow-violet-100 ring-4 ring-white" />
@@ -954,8 +1017,8 @@ function Step2({
                 </div>
               )}
               <p className="text-sm font-bold text-[#18133D]">{busy === "icon" ? "در حال ذخیره آیکون..." : form.iconImageName || "انتخاب تصویر آیکون"}</p>
-              <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" disabled={busy !== ""} onChange={(e) => { const file = e.target.files?.[0]; if (file) setIconCropFile(file); e.currentTarget.value = ""; }} />
-            </label>
+            </button>
+            <input ref={iconUploadInputRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" disabled={busy !== ""} onChange={(e) => { const file = e.target.files?.[0]; if (file && checkFile(file, MEDIA_UPLOAD_RULES.icon)) setIconCropFile(file); e.currentTarget.value = ""; }} />
             {form.iconImageUrl ? (
               <button type="button" onClick={() => setForm((f) => ({ ...f, iconImageUrl: "", iconImageName: "" }))} className="text-xs font-bold text-rose-500 hover:text-rose-700">
                 حذف/خالی کردن آیکون
@@ -967,7 +1030,7 @@ function Step2({
 
       <SectionCard title="تصویر اصلی (Cover)">
         <p className="text-xs text-slate-500 -mt-3">فرمت مجاز: JPG، PNG یا WEBP — حداکثر ۵ مگابایت</p>
-        <label className="flex flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50 py-8 cursor-pointer hover:border-[#35108E] hover:bg-violet-50 transition-colors">
+        <button type="button" disabled={busy !== ""} onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.cover, () => coverUploadInputRef.current?.click())} className="flex w-full flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50 py-8 cursor-pointer hover:border-[#35108E] hover:bg-violet-50 transition-colors disabled:opacity-60">
           {form.coverImageUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={form.coverImageUrl} alt="کاور" className="h-32 w-auto rounded-xl object-cover" />
@@ -977,8 +1040,8 @@ function Step2({
             </div>
           )}
           <p className="text-sm font-bold text-[#18133D]">{busy === "cover" ? "در حال آپلود..." : form.coverImageName || "برای آپلود کلیک کنید"}</p>
-          <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" disabled={busy !== ""} onChange={(e) => handleCover(e.target.files?.[0])} />
-        </label>
+        </button>
+        <input ref={coverUploadInputRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" disabled={busy !== ""} onChange={(e) => { void handleCover(e.target.files?.[0]); e.currentTarget.value = ""; }} />
         {form.coverImageUrl && (
           <button type="button" onClick={() => setForm((f) => ({ ...f, coverImageUrl: "", coverImageName: "" }))} className="text-xs font-bold text-rose-500 hover:text-rose-700">
             حذف تصویر کاور
@@ -987,11 +1050,11 @@ function Step2({
       </SectionCard>
 
       <SectionCard title={`گالری تصاویر (تا ۵ تصویر) — ${form.galleryUrls.length}/۵`}>
-        <label className="flex items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50 py-6 cursor-pointer hover:border-[#35108E] hover:bg-violet-50 transition-colors">
+        <button type="button" disabled={busy !== "" || form.galleryUrls.length >= 5} onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.gallery, () => galleryUploadInputRef.current?.click())} className="flex w-full items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50 py-6 cursor-pointer hover:border-[#35108E] hover:bg-violet-50 transition-colors disabled:opacity-60">
           {busy === "gallery" ? <Loader2 size={18} className="text-[#35108E] animate-spin" /> : <ImageIcon size={18} className="text-slate-400" />}
           <span className="text-sm text-slate-500">{busy === "gallery" ? "در حال آپلود..." : "تصاویر اضافی را آپلود کنید"}</span>
-          <input type="file" accept="image/png,image/jpeg,image/webp" multiple className="hidden" disabled={busy !== "" || form.galleryUrls.length >= 5} onChange={(e) => handleGallery(Array.from(e.target.files ?? []))} />
-        </label>
+        </button>
+        <input ref={galleryUploadInputRef} type="file" accept="image/png,image/jpeg,image/webp" multiple className="hidden" disabled={busy !== "" || form.galleryUrls.length >= 5} onChange={(e) => { void handleGallery(Array.from(e.target.files ?? [])); e.currentTarget.value = ""; }} />
         {form.galleryUrls.length > 0 && (
           <div className="grid grid-cols-3 gap-2 mt-2 sm:grid-cols-5">
             {form.galleryUrls.map((url, i) => (
@@ -1009,11 +1072,11 @@ function Step2({
 
       <SectionCard title="ویدیوی معرفی (اختیاری)">
         <p className="text-xs text-slate-500 -mt-3">آپلود فایل ویدیو (MP4/WEBM تا ۵۰ مگابایت) یا لینک خارجی</p>
-        <label className="flex items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50 py-5 cursor-pointer hover:border-[#35108E] hover:bg-violet-50 transition-colors">
+        <button type="button" disabled={busy !== ""} onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.video, () => videoUploadInputRef.current?.click())} className="flex w-full items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50 py-5 cursor-pointer hover:border-[#35108E] hover:bg-violet-50 transition-colors disabled:opacity-60">
           {busy === "video" ? <Loader2 size={18} className="text-[#35108E] animate-spin" /> : <Video size={18} className="text-slate-400" />}
           <span className="text-sm text-slate-500">{busy === "video" ? "در حال آپلود..." : form.videoFileUrl ? "ویدیو آپلود شد ✓ (برای تغییر کلیک کن)" : "آپلود فایل ویدیو"}</span>
-          <input type="file" accept="video/mp4,video/webm" className="hidden" disabled={busy !== ""} onChange={(e) => handleVideoFile(e.target.files?.[0])} />
-        </label>
+        </button>
+        <input ref={videoUploadInputRef} type="file" accept="video/mp4,video/webm" className="hidden" disabled={busy !== ""} onChange={(e) => { void handleVideoFile(e.target.files?.[0]); e.currentTarget.value = ""; }} />
         <div className="relative mt-2">
           <Link2 size={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400" />
           <input type="url" value={form.videoUrl} onChange={(e) => setForm((f) => ({ ...f, videoUrl: e.target.value }))} placeholder="یا لینک آپارات/یوتیوب..." className="w-full rounded-xl border-2 border-slate-200 bg-white pr-9 pl-4 py-2.5 text-sm focus:border-[#35108E] focus:outline-none" dir="ltr" />
@@ -1022,11 +1085,11 @@ function Step2({
 
       <SectionCard title="اسناد محصول (اختیاری — PDF)">
         <p className="text-xs text-slate-500 -mt-3">مثلاً کاتالوگ، مستندات یا قرارداد — PDF تا ۱۰ مگابایت</p>
-        <label className="flex items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50 py-5 cursor-pointer hover:border-[#35108E] hover:bg-violet-50 transition-colors">
+        <button type="button" disabled={busy !== ""} onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.document, () => docsUploadInputRef.current?.click())} className="flex w-full items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50 py-5 cursor-pointer hover:border-[#35108E] hover:bg-violet-50 transition-colors disabled:opacity-60">
           {busy === "docs" ? <Loader2 size={18} className="text-[#35108E] animate-spin" /> : <FileText size={18} className="text-slate-400" />}
           <span className="text-sm text-slate-500">{busy === "docs" ? "در حال آپلود..." : "آپلود سند PDF"}</span>
-          <input type="file" accept="application/pdf" multiple className="hidden" disabled={busy !== ""} onChange={(e) => handleDocs(Array.from(e.target.files ?? []))} />
-        </label>
+        </button>
+        <input ref={docsUploadInputRef} type="file" accept="application/pdf" multiple className="hidden" disabled={busy !== ""} onChange={(e) => { void handleDocs(Array.from(e.target.files ?? [])); e.currentTarget.value = ""; }} />
         {form.documents.length > 0 && (
           <div className="space-y-2 mt-2">
             {form.documents.map((doc, i) => (

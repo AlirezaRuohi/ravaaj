@@ -1,0 +1,161 @@
+"use client";
+
+import { ShieldCheck, Upload, X } from "lucide-react";
+
+export type UploadRuleKey = "icon" | "cover" | "gallery" | "video" | "document" | "badge" | "avatar";
+
+export type UploadRule = {
+  key: UploadRuleKey;
+  title: string;
+  description: string;
+  formats: string[];
+  maxBytes: number;
+  maxSizeLabel: string;
+  recommended?: string;
+  multiple?: boolean;
+  maxItemsLabel?: string;
+};
+
+export const MEDIA_UPLOAD_RULES: Record<UploadRuleKey, UploadRule> = {
+  icon: {
+    key: "icon",
+    title: "آپلود آیکون محصول",
+    description: "تصویر آیکون باید سبک، واضح و ترجیحاً مربعی باشد.",
+    formats: ["PNG", "JPG", "WEBP"],
+    maxBytes: 2 * 1024 * 1024,
+    maxSizeLabel: "۲ مگابایت",
+    recommended: "پیشنهاد: تصویر مربعی ۵۱۲×۵۱۲ یا بزرگ‌تر",
+  },
+  cover: {
+    key: "cover",
+    title: "آپلود تصویر کاور",
+    description: "کاور تصویر اصلی محصول است و در کارت‌ها و صفحه محصول نمایش داده می‌شود.",
+    formats: ["PNG", "JPG", "WEBP"],
+    maxBytes: 5 * 1024 * 1024,
+    maxSizeLabel: "۵ مگابایت",
+    recommended: "پیشنهاد: تصویر افقی با عرض حداقل ۱۲۰۰ پیکسل",
+  },
+  gallery: {
+    key: "gallery",
+    title: "آپلود تصاویر گالری",
+    description: "تصاویر تکمیلی محصول را با حجم کم و کیفیت مناسب انتخاب کن.",
+    formats: ["PNG", "JPG", "WEBP"],
+    maxBytes: 5 * 1024 * 1024,
+    maxSizeLabel: "۵ مگابایت برای هر تصویر",
+    recommended: "پیشنهاد: تصاویر شفاف و بدون نوشته‌های ریز",
+    multiple: true,
+    maxItemsLabel: "چند تصویر را می‌توانی انتخاب کنی؛ هر فایل جداگانه بررسی می‌شود.",
+  },
+  video: {
+    key: "video",
+    title: "آپلود ویدیوی محصول",
+    description: "ویدیوی معرفی باید کوتاه، مستقیم و قابل پخش در مرورگر باشد.",
+    formats: ["MP4", "WEBM"],
+    maxBytes: 50 * 1024 * 1024,
+    maxSizeLabel: "۵۰ مگابایت",
+    recommended: "پیشنهاد: ویدیوی کوتاه‌تر از ۹۰ ثانیه",
+  },
+  document: {
+    key: "document",
+    title: "آپلود سند محصول",
+    description: "برای کاتالوگ، مستندات یا فایل‌های PDF مرتبط با محصول استفاده کن.",
+    formats: ["PDF"],
+    maxBytes: 10 * 1024 * 1024,
+    maxSizeLabel: "۱۰ مگابایت برای هر فایل",
+    recommended: "فقط فایل PDF قابل قبول است.",
+    multiple: true,
+  },
+  badge: {
+    key: "badge",
+    title: "آپلود تصویر نشان",
+    description: "برای نشان، مجوز، گواهی یا افتخار محصول تصویر واضح و سبک انتخاب کن.",
+    formats: ["PNG", "JPG", "WEBP", "GIF"],
+    maxBytes: 2 * 1024 * 1024,
+    maxSizeLabel: "۲ مگابایت",
+    recommended: "پیشنهاد: تصویر مربعی یا لوگوی شفاف نشان",
+  },
+  avatar: {
+    key: "avatar",
+    title: "آپلود تصویر پروفایل",
+    description: "تصویر پروفایل باید واضح و سبک باشد.",
+    formats: ["PNG", "JPG", "WEBP"],
+    maxBytes: 2 * 1024 * 1024,
+    maxSizeLabel: "۲ مگابایت",
+    recommended: "پیشنهاد: تصویر مربعی با چهره یا لوگوی واضح",
+  },
+};
+
+export function mediaFileNameFromUrl(value?: string | null) {
+  const clean = (value ?? "").trim();
+  if (!clean) return "";
+  try {
+    const url = new URL(clean);
+    const segment = decodeURIComponent(url.pathname.split("/").filter(Boolean).pop() ?? "");
+    return segment || "فایل آپلودشده";
+  } catch {
+    const segment = clean.split(/[?#]/)[0]?.split("/").filter(Boolean).pop() ?? clean;
+    return decodeURIComponent(segment || "فایل آپلودشده");
+  }
+}
+
+export function isProbablyUploadedMediaUrl(value?: string | null) {
+  const clean = (value ?? "").toLowerCase();
+  return clean.includes("blob.vercel-storage.com") || clean.includes("public.blob.vercel-storage.com") || clean.includes("/uploads/media/");
+}
+
+export function validateUploadFile(file: File, rule: UploadRule) {
+  if (file.size > rule.maxBytes) {
+    return `حجم فایل «${file.name}» بیشتر از حد مجاز ${rule.maxSizeLabel} است.`;
+  }
+  return "";
+}
+
+export function UploadRulesDialog({
+  rule,
+  onClose,
+  onContinue,
+}: {
+  rule: UploadRule | null;
+  onClose: () => void;
+  onContinue: () => void;
+}) {
+  if (!rule) return null;
+  return (
+    <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-slate-950/45 px-4 py-6 backdrop-blur-sm" role="dialog" aria-modal="true">
+      <div className="w-full max-w-md overflow-hidden rounded-[2rem] bg-white text-right shadow-[0_30px_90px_rgba(15,23,42,0.28)] ring-1 ring-violet-100">
+        <div className="relative bg-gradient-to-l from-violet-50 via-white to-slate-50 p-5">
+          <button type="button" onClick={onClose} className="absolute left-4 top-4 grid h-9 w-9 place-items-center rounded-2xl bg-white text-slate-400 ring-1 ring-slate-100 transition hover:bg-rose-50 hover:text-rose-500">
+            <X className="h-4 w-4" />
+          </button>
+          <span className="mb-3 grid h-12 w-12 place-items-center rounded-2xl bg-violet-100 text-violet-700 ring-1 ring-violet-200">
+            <ShieldCheck className="h-6 w-6" />
+          </span>
+          <h3 className="text-lg font-black text-slate-950">{rule.title}</h3>
+          <p className="mt-2 text-xs font-bold leading-6 text-slate-500">{rule.description}</p>
+        </div>
+        <div className="space-y-3 p-5">
+          <div className="grid gap-2 sm:grid-cols-2">
+            <div className="rounded-2xl bg-slate-50 p-3 ring-1 ring-slate-100">
+              <p className="text-[10px] font-black text-slate-400">فرمت‌های مجاز</p>
+              <p className="mt-1 text-sm font-black text-slate-800">{rule.formats.join("، ")}</p>
+            </div>
+            <div className="rounded-2xl bg-violet-50 p-3 ring-1 ring-violet-100">
+              <p className="text-[10px] font-black text-violet-400">حداکثر حجم</p>
+              <p className="mt-1 text-sm font-black text-violet-800">{rule.maxSizeLabel}</p>
+            </div>
+          </div>
+          {rule.maxItemsLabel ? <p className="rounded-2xl bg-amber-50 px-3 py-2 text-[11px] font-bold leading-6 text-amber-700 ring-1 ring-amber-100">{rule.maxItemsLabel}</p> : null}
+          {rule.recommended ? <p className="rounded-2xl bg-slate-50 px-3 py-2 text-[11px] font-bold leading-6 text-slate-500 ring-1 ring-slate-100">{rule.recommended}</p> : null}
+          <div className="flex flex-wrap justify-end gap-2 pt-1">
+            <button type="button" onClick={onClose} className="inline-flex h-11 items-center justify-center rounded-2xl bg-slate-100 px-4 text-xs font-black text-slate-600 transition hover:bg-slate-200">
+              انصراف
+            </button>
+            <button type="button" onClick={onContinue} className="inline-flex h-11 items-center justify-center gap-2 rounded-2xl bg-violet-700 px-5 text-xs font-black text-white shadow-lg shadow-violet-100 transition hover:-translate-y-0.5 hover:bg-violet-800">
+              <Upload className="h-4 w-4" /> انتخاب فایل
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
