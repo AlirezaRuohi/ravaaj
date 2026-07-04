@@ -1833,22 +1833,17 @@ function normalizeBadgesForDisplay(value: ProductDetail["badges"]): ProductBadge
 
   value.forEach((badge) => {
     if (!badge || typeof badge !== "object" || Array.isArray(badge)) return;
-
     const title = badge.title?.trim();
-    const description = badge.description?.trim();
-    const imageUrl = badge.imageUrl?.trim();
-    const link = badge.link?.trim();
-    const type = badge.type?.trim();
+    const hasExplicitFields = Boolean(badge.description?.trim() || badge.imageUrl?.trim() || badge.link?.trim() || badge.type?.trim());
+    if (!title || !hasExplicitFields) return;
 
-    if (!title || !(description || imageUrl || link || type)) return;
-
-    const normalizedBadge: ProductBadge = { title };
-    if (description) normalizedBadge.description = description;
-    if (imageUrl) normalizedBadge.imageUrl = imageUrl;
-    if (link) normalizedBadge.link = link;
-    normalizedBadge.type = type || "نشان";
-
-    badges.push(normalizedBadge);
+    badges.push({
+      title,
+      description: badge.description?.trim() || undefined,
+      imageUrl: badge.imageUrl?.trim() || undefined,
+      link: badge.link?.trim() || undefined,
+      type: badge.type?.trim() || "نشان",
+    });
   });
 
   return badges;

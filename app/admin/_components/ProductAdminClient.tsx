@@ -288,16 +288,33 @@ const CONTACT_METHOD_OPTIONS = [
   { value: "website", label: "وب‌سایت", field: "website", placeholder: "https://example.com", hint: "وب‌سایت رسمی محصول؛ با خاموش کردن این روش، فیلدش حذف می‌شود." },
 ] as const;
 
-const PRODUCT_UPDATE_TYPE_OPTIONS = [
-  "گزارش پیشرفت",
-  "ویژگی جدید",
-  "بهبود عملکرد",
-  "رفع باگ",
-  "انتشار نسخه",
-  "خبر مهم",
-  "رشد کاربران",
-  "رویداد/لانچ",
+type ProductUpdateTypeTone = "slate" | "violet" | "sky" | "rose" | "amber" | "indigo" | "blue" | "fuchsia";
+
+const PRODUCT_UPDATE_TYPE_OPTIONS: Array<{ label: string; icon: LucideIcon; tone: ProductUpdateTypeTone }> = [
+  { label: "گزارش پیشرفت", icon: List, tone: "slate" },
+  { label: "ویژگی جدید", icon: PackagePlus, tone: "violet" },
+  { label: "بهبود عملکرد", icon: RefreshCw, tone: "sky" },
+  { label: "رفع باگ", icon: ShieldCheck, tone: "rose" },
+  { label: "انتشار نسخه", icon: Play, tone: "indigo" },
+  { label: "خبر مهم", icon: Info, tone: "amber" },
+  { label: "رشد کاربران", icon: Users, tone: "blue" },
+  { label: "رویداد/لانچ", icon: CalendarClock, tone: "fuchsia" },
 ];
+
+const PRODUCT_UPDATE_TYPE_TONE_CLASSES: Record<ProductUpdateTypeTone, { icon: string; option: string; selected: string; check: string }> = {
+  slate: { icon: "bg-slate-100 text-slate-600", option: "hover:border-slate-200 hover:bg-slate-50", selected: "border-slate-300 bg-slate-100 text-slate-900 shadow-slate-100", check: "bg-slate-700 text-white" },
+  violet: { icon: "bg-violet-50 text-violet-600", option: "hover:border-violet-200 hover:bg-violet-50", selected: "border-violet-300 bg-violet-50 text-violet-800 shadow-violet-100", check: "bg-violet-600 text-white" },
+  sky: { icon: "bg-sky-50 text-sky-600", option: "hover:border-sky-200 hover:bg-sky-50", selected: "border-sky-300 bg-sky-50 text-sky-800 shadow-sky-100", check: "bg-sky-600 text-white" },
+  rose: { icon: "bg-rose-50 text-rose-600", option: "hover:border-rose-200 hover:bg-rose-50", selected: "border-rose-300 bg-rose-50 text-rose-800 shadow-rose-100", check: "bg-rose-600 text-white" },
+  amber: { icon: "bg-amber-50 text-amber-600", option: "hover:border-amber-200 hover:bg-amber-50", selected: "border-amber-300 bg-amber-50 text-amber-800 shadow-amber-100", check: "bg-amber-500 text-white" },
+  indigo: { icon: "bg-indigo-50 text-indigo-600", option: "hover:border-indigo-200 hover:bg-indigo-50", selected: "border-indigo-300 bg-indigo-50 text-indigo-800 shadow-indigo-100", check: "bg-indigo-600 text-white" },
+  blue: { icon: "bg-blue-50 text-blue-600", option: "hover:border-blue-200 hover:bg-blue-50", selected: "border-blue-300 bg-blue-50 text-blue-800 shadow-blue-100", check: "bg-blue-600 text-white" },
+  fuchsia: { icon: "bg-fuchsia-50 text-fuchsia-600", option: "hover:border-fuchsia-200 hover:bg-fuchsia-50", selected: "border-fuchsia-300 bg-fuchsia-50 text-fuchsia-800 shadow-fuchsia-100", check: "bg-fuchsia-600 text-white" },
+};
+
+function getProductUpdateTypeMeta(value: string) {
+  return PRODUCT_UPDATE_TYPE_OPTIONS.find((option) => option.label === value.trim()) ?? { label: value.trim() || "انتخاب نوع آپدیت", icon: Sparkles, tone: "slate" as ProductUpdateTypeTone };
+}
 
 function persianTodayDate() {
   return new Date().toLocaleDateString("fa-IR", { year: "numeric", month: "long", day: "numeric" });
@@ -305,38 +322,64 @@ function persianTodayDate() {
 
 function UpdateTypeTagPicker({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   const [open, setOpen] = useState(false);
-  const activeValue = value.trim() || PRODUCT_UPDATE_TYPE_OPTIONS[0];
+  const pickerRef = useRef<HTMLDivElement | null>(null);
+  const selectedValue = value.trim();
+  const selectedMeta = getProductUpdateTypeMeta(selectedValue);
+  const SelectedIcon = selectedMeta.icon;
+
+  useEffect(() => {
+    if (!open) return;
+    const handlePointerDown = (event: PointerEvent) => {
+      if (!pickerRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", handlePointerDown);
+    return () => document.removeEventListener("pointerdown", handlePointerDown);
+  }, [open]);
+
   return (
-    <div className="relative rounded-2xl border border-blue-100 bg-blue-50/60 p-2">
+    <div ref={pickerRef} className="relative rounded-2xl border border-slate-100 bg-slate-50/70 p-2">
       <button
         type="button"
         onClick={() => setOpen((current) => !current)}
-        className="group inline-flex h-11 w-full items-center justify-between gap-2 rounded-xl bg-white px-3 text-right text-xs font-black text-slate-800 shadow-sm ring-1 ring-blue-100 transition duration-300 hover:-translate-y-0.5 hover:shadow-lg"
+        className={cn(
+          "group inline-flex h-11 w-full items-center justify-between gap-2 rounded-xl bg-white px-3 text-right text-xs font-black shadow-sm ring-1 ring-slate-100 transition duration-300 hover:-translate-y-0.5 hover:shadow-lg",
+          selectedValue ? "text-slate-900" : "text-slate-400",
+        )}
       >
         <span className="inline-flex items-center gap-2">
-          <span className="grid h-7 w-7 place-items-center rounded-lg bg-blue-50 text-blue-600 transition duration-300 group-hover:rotate-6 group-hover:scale-110"><Sparkles className="h-3.5 w-3.5" /></span>
-          {activeValue}
+          <span className={cn("grid h-7 w-7 place-items-center rounded-lg transition duration-300 group-hover:rotate-6 group-hover:scale-110", PRODUCT_UPDATE_TYPE_TONE_CLASSES[selectedMeta.tone].icon)}>
+            <SelectedIcon className="h-3.5 w-3.5" />
+          </span>
+          {selectedValue || "انتخاب نوع آپدیت"}
         </span>
         <ChevronDown className={cn("h-4 w-4 text-slate-400 transition duration-300", open && "rotate-180")} />
       </button>
       {open ? (
-        <div className="absolute inset-x-0 top-[calc(100%+8px)] z-40 overflow-hidden rounded-3xl border border-white bg-white p-2 shadow-[0_24px_70px_rgba(15,23,42,0.18)] ring-1 ring-blue-100">
-          <div className="mb-2 flex items-center justify-between rounded-2xl bg-gradient-to-l from-blue-50 to-white px-3 py-2">
-            <span className="text-[10px] font-black text-blue-500">نوع آپدیت را انتخاب کن</span>
-            <Sparkles className="h-3.5 w-3.5 text-blue-600" />
-          </div>
+        <div className="absolute inset-x-0 top-[calc(100%+8px)] z-40 overflow-hidden rounded-3xl border border-white bg-white p-2 shadow-[0_24px_70px_rgba(15,23,42,0.18)] ring-1 ring-slate-100">
           <div className="grid gap-1.5 sm:grid-cols-2">
             {PRODUCT_UPDATE_TYPE_OPTIONS.map((option) => {
-              const selected = activeValue === option;
+              const selected = selectedValue === option.label;
+              const Icon = option.icon;
+              const toneClass = PRODUCT_UPDATE_TYPE_TONE_CLASSES[option.tone];
               return (
                 <button
-                  key={option}
+                  key={option.label}
                   type="button"
-                  onClick={() => { onChange(option); setOpen(false); }}
-                  className={cn("group inline-flex items-center justify-between gap-2 rounded-2xl px-3 py-2 text-[11px] font-black shadow-sm ring-1 ring-blue-100 transition duration-300 hover:-translate-y-0.5 hover:shadow-md", selected ? "bg-blue-600 text-white shadow-blue-100" : "bg-white text-blue-700 hover:bg-blue-50")}
+                  onClick={() => { onChange(option.label); setOpen(false); }}
+                  className={cn(
+                    "group inline-flex items-center justify-between gap-2 rounded-2xl border border-slate-100 bg-white px-3 py-2.5 text-[11px] font-black text-slate-700 shadow-sm ring-1 ring-transparent transition duration-300 hover:-translate-y-0.5 hover:shadow-md",
+                    selected ? toneClass.selected : toneClass.option,
+                  )}
                 >
-                  <span>{option}</span>
-                  <CheckCircle2 className={cn("h-3.5 w-3.5 transition duration-300", selected ? "scale-110 opacity-100" : "opacity-0 group-hover:opacity-50")} />
+                  <span className="inline-flex min-w-0 items-center gap-2">
+                    <span className={cn("grid h-7 w-7 shrink-0 place-items-center rounded-xl transition duration-300 group-hover:scale-110", toneClass.icon)}>
+                      <Icon className="h-3.5 w-3.5" />
+                    </span>
+                    <span className="truncate">{option.label}</span>
+                  </span>
+                  <span className={cn("grid h-6 w-6 shrink-0 place-items-center rounded-full transition duration-300", selected ? toneClass.check : "bg-slate-50 text-slate-300 group-hover:bg-white")}>
+                    <CheckCircle2 className={cn("h-3.5 w-3.5 transition duration-300", selected ? "scale-110 opacity-100" : "opacity-0 group-hover:opacity-60")} />
+                  </span>
                 </button>
               );
             })}
@@ -1469,14 +1512,19 @@ function ProductEditor({
   const [badgeDraft, setBadgeDraft] = useState<ProductBadgeItem>({ title: "", type: "", imageUrl: "", link: "", description: "" });
   const [editingBadgeIndex, setEditingBadgeIndex] = useState<number | null>(null);
   const [badgeDeleteCandidate, setBadgeDeleteCandidate] = useState<{ badge: ProductBadgeItem; index: number } | null>(null);
-  const [updateDraft, setUpdateDraft] = useState<ProductUpdateItem>({ title: "", type: "گزارش پیشرفت", date: persianTodayDate(), description: "" });
+  const [updateDraft, setUpdateDraft] = useState<ProductUpdateItem>({ title: "", type: "", date: persianTodayDate(), description: "" });
   const [editingUpdateIndex, setEditingUpdateIndex] = useState<number | null>(null);
   const [updateDeleteCandidate, setUpdateDeleteCandidate] = useState<{ update: ProductUpdateItem; index: number } | null>(null);
+  const [relatedProductSearch, setRelatedProductSearch] = useState("");
 
-  const visibleProductOptions = useMemo(
-    () => productOptions.filter((item) => item.id !== draft.id && item.slug !== draft.slug && item.id !== selectedProduct?.id),
-    [draft.id, draft.slug, productOptions, selectedProduct?.id],
-  );
+  const visibleProductOptions = useMemo(() => {
+    const query = relatedProductSearch.trim().toLowerCase();
+    return productOptions.filter((item) => {
+      if (item.id === draft.id || item.slug === draft.slug || item.id === selectedProduct?.id) return false;
+      if (!query) return true;
+      return [item.title, item.tagline, item.category, item.slug].filter(Boolean).join(" ").toLowerCase().includes(query);
+    });
+  }, [draft.id, draft.slug, productOptions, relatedProductSearch, selectedProduct?.id]);
 
   function resetAdminBadgeEditor() {
     setBadgeDraft({ title: "", type: "", imageUrl: "", link: "", description: "" });
@@ -1542,7 +1590,7 @@ function ProductEditor({
   }
 
   function resetAdminUpdateEditor() {
-    setUpdateDraft({ title: "", type: "گزارش پیشرفت", date: persianTodayDate(), description: "" });
+    setUpdateDraft({ title: "", type: "", date: persianTodayDate(), description: "" });
     setEditingUpdateIndex(null);
   }
 
@@ -1552,7 +1600,7 @@ function ProductEditor({
     setUpdateDraft({
       id: update.id,
       title: update.title ?? "",
-      type: update.type || "گزارش پیشرفت",
+      type: update.type || "",
       date: update.date || persianTodayDate(),
       description: update.description ?? "",
     });
@@ -1562,11 +1610,11 @@ function ProductEditor({
   function saveAdminUpdate() {
     const title = updateDraft.title.trim();
     const description = updateDraft.description.trim();
-    if (!title || !description) return;
+    if (!title || !description || !updateDraft.type.trim()) return;
     const normalized: ProductUpdateItem = {
       id: editingUpdateIndex === null ? `admin-upd-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}` : draft.updates[editingUpdateIndex]?.id ?? updateDraft.id,
       title,
-      type: updateDraft.type.trim() || "گزارش پیشرفت",
+      type: updateDraft.type.trim(),
       date: updateDraft.date.trim() || persianTodayDate(),
       description,
     };
@@ -1830,10 +1878,24 @@ function ProductEditor({
                   <div className="mb-3 flex items-center justify-between gap-2">
                     <div>
                       <p className="text-sm font-black text-slate-900">محصولات مرتبط</p>
-                      <p className="mt-1 text-[11px] font-bold text-slate-500">فقط از محصولات موجود سایت انتخاب می‌شود.</p>
+                      <p className="mt-1 text-[11px] font-bold text-slate-500">بین محصولات سایت جست‌وجو کن، چند محصول را تیک بزن و سپس ثبت کن.</p>
                     </div>
                     <Link2 className="h-5 w-5 text-blue-600" />
                   </div>
+                  <label className="mb-3 flex h-11 items-center gap-2 rounded-2xl bg-white px-3 text-right ring-1 ring-blue-100 transition focus-within:ring-4 focus-within:ring-blue-100">
+                    <Search className="h-4 w-4 shrink-0 text-blue-500" />
+                    <input
+                      value={relatedProductSearch}
+                      onChange={(e) => setRelatedProductSearch(e.target.value)}
+                      placeholder="جست‌وجوی محصول برای انتخاب…"
+                      className="h-full min-w-0 flex-1 bg-transparent text-xs font-bold text-slate-700 outline-none placeholder:text-slate-400"
+                    />
+                    {relatedProductSearch ? (
+                      <button type="button" onClick={() => setRelatedProductSearch("")} className="grid h-7 w-7 place-items-center rounded-full text-slate-300 transition hover:bg-slate-100 hover:text-slate-600">
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    ) : null}
+                  </label>
                   <div className="max-h-80 space-y-2 overflow-auto rounded-3xl bg-white p-2 ring-1 ring-slate-100 admin-scrollbar">
                     {visibleProductOptions.length ? visibleProductOptions.map((option) => {
                       const checked = isRelatedProductSelected(option);
@@ -1845,40 +1907,51 @@ function ProductEditor({
                           onClick={() => toggleRelatedProduct(option)}
                           className={cn("group flex w-full cursor-pointer items-center gap-3 rounded-2xl p-2.5 text-right ring-1 transition duration-300 hover:-translate-y-0.5 hover:shadow-[0_18px_42px_rgba(37,99,235,0.13)]", checked ? "bg-blue-50 ring-blue-200" : "bg-white ring-slate-100 hover:bg-blue-50/60 hover:ring-blue-100")}
                         >
-                          <span className={cn("grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-xl text-[11px] font-black transition duration-300 group-hover:scale-105", checked ? "bg-blue-600 text-white shadow-lg shadow-blue-100" : "bg-slate-100 text-slate-500")}>
+                          <span className={cn("grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-xl text-[11px] font-black transition duration-300 group-hover:scale-105", checked ? "bg-blue-600 text-white shadow-lg shadow-blue-100" : "bg-slate-100 text-slate-500")}>
                             {thumb ? <img src={thumb} alt={option.title} className="h-full w-full object-cover" /> : option.title.slice(0, 2)}
                           </span>
                           <span className="min-w-0 flex-1">
                             <span className="block truncate text-xs font-black text-slate-800">{option.title}</span>
-                            <span dir="ltr" className="block truncate text-left text-[10px] font-bold text-slate-400">{option.slug}</span>
+                            <span className="mt-0.5 block truncate text-[10px] font-bold text-slate-400">{option.tagline || option.category || option.slug}</span>
                           </span>
                           <span className={cn("grid h-8 w-8 shrink-0 place-items-center rounded-xl transition duration-300 group-hover:rotate-6", checked ? "bg-blue-600 text-white" : "bg-slate-50 text-slate-300 group-hover:bg-white group-hover:text-blue-500")}>
                             <CheckCircle2 className="h-4 w-4" />
                           </span>
                         </button>
                       );
-                    }) : <p className="p-4 text-center text-xs font-black text-slate-400">محصول دیگری برای انتخاب پیدا نشد.</p>}
+                    }) : <p className="p-4 text-center text-xs font-black text-slate-400">محصولی مطابق جست‌وجو پیدا نشد.</p>}
                   </div>
-                  {draft.relatedProducts.length ? <p className="mt-2 text-[11px] font-bold text-blue-700">{draft.relatedProducts.length.toLocaleString("fa-IR")} محصول مرتبط انتخاب شده است. برای نهایی شدن، ذخیره تغییرات را بزن.</p> : null}
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-[11px] font-bold text-blue-700">{draft.relatedProducts.length ? `${draft.relatedProducts.length.toLocaleString("fa-IR")} محصول مرتبط انتخاب شده است.` : "هنوز محصولی انتخاب نشده است."}</p>
+                    <button
+                      type="button"
+                      onClick={onSave}
+                      disabled={saving}
+                      className="group inline-flex h-10 items-center gap-2 rounded-2xl bg-blue-600 px-4 text-xs font-black text-white shadow-lg shadow-blue-100 transition duration-300 hover:-translate-y-0.5 hover:bg-blue-700 hover:shadow-xl disabled:translate-y-0 disabled:opacity-50"
+                    >
+                      {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4 transition duration-300 group-hover:scale-110" />}
+                      {saving ? "در حال ثبت…" : "ثبت محصولات مرتبط"}
+                    </button>
+                  </div>
                 </div>
               </div>
 
-              <div className="rounded-[1.6rem] bg-gradient-to-br from-blue-50 via-white to-slate-50 p-4 ring-1 ring-blue-100">
+              <div className="rounded-[1.6rem] bg-gradient-to-br from-slate-50 via-white to-violet-50/50 p-4 ring-1 ring-slate-100">
                 <div className="mb-3 flex items-center justify-between gap-2">
                   <div>
                     <p className="text-sm font-black text-slate-900">آپدیت‌های محصول</p>
                     <p className="mt-1 text-[11px] font-bold text-slate-500">آپدیت‌ها فقط در پنل کاربر و ادمین ثبت می‌شوند؛ نوع را از تگ‌های آماده انتخاب کن.</p>
                   </div>
-                  <CalendarClock className="h-5 w-5 text-blue-600" />
+                  <CalendarClock className="h-5 w-5 text-violet-600" />
                 </div>
-                <div className="rounded-3xl bg-white/75 p-3 ring-1 ring-blue-100">
+                <div className="rounded-3xl bg-white/80 p-3 ring-1 ring-slate-100">
                   <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <p className="text-xs font-black text-slate-900">{editingUpdateIndex === null ? "ثبت آپدیت جدید" : `ویرایش آپدیت «${draft.updates[editingUpdateIndex]?.title || updateDraft.title || "انتخاب‌شده"}»`}</p>
                       <p className="mt-1 text-[10px] font-bold text-slate-500">برای ویرایش روی کارت آپدیت کلیک کن.</p>
                     </div>
                     {editingUpdateIndex !== null ? (
-                      <button type="button" onClick={resetAdminUpdateEditor} className="group inline-flex h-8 items-center gap-1.5 rounded-xl bg-slate-50 px-3 text-[10px] font-black text-slate-500 ring-1 ring-slate-100 transition duration-300 hover:-translate-y-0.5 hover:bg-blue-50 hover:text-blue-700">
+                      <button type="button" onClick={resetAdminUpdateEditor} className="group inline-flex h-8 items-center gap-1.5 rounded-xl bg-slate-50 px-3 text-[10px] font-black text-slate-500 ring-1 ring-slate-100 transition duration-300 hover:-translate-y-0.5 hover:bg-violet-50 hover:text-violet-700">
                         <X className="h-3.5 w-3.5 transition group-hover:rotate-90" /> انصراف
                       </button>
                     ) : null}
@@ -1893,7 +1966,7 @@ function ProductEditor({
                       <TextArea value={updateDraft.description} onChange={(v) => setUpdateDraft((prev) => ({ ...prev, description: v }))} rows={3} placeholder="شرح آپدیت، تغییرات نسخه یا خبر جدید محصول" />
                     </div>
                   </div>
-                  <button type="button" onClick={saveAdminUpdate} className="group mt-3 inline-flex h-10 items-center gap-2 rounded-2xl bg-blue-600 px-4 text-xs font-black text-white shadow-lg shadow-blue-100 transition duration-300 hover:-translate-y-0.5 hover:bg-blue-700 hover:shadow-xl">
+                  <button type="button" onClick={saveAdminUpdate} disabled={!updateDraft.title.trim() || !updateDraft.type.trim() || !updateDraft.description.trim()} className="group mt-3 inline-flex h-10 items-center gap-2 rounded-2xl bg-violet-600 px-4 text-xs font-black text-white shadow-lg shadow-violet-100 transition duration-300 hover:-translate-y-0.5 hover:bg-violet-700 hover:shadow-xl disabled:translate-y-0 disabled:opacity-50">
                     {editingUpdateIndex === null ? <CalendarClock className="h-4 w-4 transition duration-300 group-hover:rotate-6" /> : <PencilLine className="h-4 w-4 transition duration-300 group-hover:rotate-6" />} {editingUpdateIndex === null ? "افزودن آپدیت" : "ذخیره ویرایش آپدیت"}
                   </button>
                 </div>
@@ -1905,19 +1978,19 @@ function ProductEditor({
                       tabIndex={0}
                       onClick={() => editAdminUpdate(index)}
                       onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") editAdminUpdate(index); }}
-                      className={cn("group cursor-pointer rounded-3xl bg-white p-3 ring-1 transition duration-300 hover:-translate-y-0.5 hover:shadow-[0_18px_42px_rgba(37,99,235,0.13)]", editingUpdateIndex === index ? "ring-2 ring-blue-300" : "ring-blue-100")}
+                      className={cn("group cursor-pointer rounded-3xl bg-white p-3 ring-1 transition duration-300 hover:-translate-y-0.5 hover:shadow-[0_18px_42px_rgba(124,58,237,0.12)]", editingUpdateIndex === index ? "ring-2 ring-violet-300" : "ring-slate-100")}
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2">
-                            <Badge tone="blue">{item.type}</Badge>
+                            <span className="rounded-full bg-violet-50 px-2.5 py-1 text-[10px] font-black text-violet-700 ring-1 ring-violet-100">{item.type}</span>
                             <span className="text-[11px] font-black text-slate-400">{item.date}</span>
                           </div>
                           <p className="mt-2 text-sm font-black text-slate-900">{item.title}</p>
                           <p className="mt-1 text-xs font-bold leading-6 text-slate-500">{item.description}</p>
                         </div>
                         <div className="flex shrink-0 gap-1">
-                          <button type="button" onClick={(e) => { e.stopPropagation(); editAdminUpdate(index); }} className="rounded-full p-1.5 text-slate-300 transition duration-300 hover:-translate-y-0.5 hover:bg-blue-50 hover:text-blue-600"><PencilLine className="h-4 w-4" /></button>
+                          <button type="button" onClick={(e) => { e.stopPropagation(); editAdminUpdate(index); }} className="rounded-full p-1.5 text-slate-300 transition duration-300 hover:-translate-y-0.5 hover:bg-violet-50 hover:text-violet-600"><PencilLine className="h-4 w-4" /></button>
                           <button type="button" onClick={(e) => { e.stopPropagation(); requestRemoveAdminUpdate(item, index); }} className="rounded-full p-1.5 text-rose-500 transition duration-300 hover:-translate-y-0.5 hover:bg-rose-50"><Trash2 className="h-4 w-4" /></button>
                         </div>
                       </div>

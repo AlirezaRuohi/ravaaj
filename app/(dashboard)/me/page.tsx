@@ -1419,16 +1419,33 @@ type ProductBadgeItem = { title: string; description?: string; imageUrl?: string
 type ProductUpdateItem = { id?: string; title: string; type: string; date: string; description: string };
 type ProductOptionItem = { slug: string; name: string; tagline?: string; cover?: string; icon?: string; category?: string };
 
-const PRODUCT_UPDATE_TYPE_OPTIONS = [
-  "گزارش پیشرفت",
-  "ویژگی جدید",
-  "بهبود عملکرد",
-  "رفع باگ",
-  "انتشار نسخه",
-  "خبر مهم",
-  "رشد کاربران",
-  "رویداد/لانچ",
+type ProductUpdateTypeTone = "slate" | "violet" | "sky" | "rose" | "amber" | "indigo" | "blue" | "fuchsia";
+
+const PRODUCT_UPDATE_TYPE_OPTIONS: Array<{ label: string; icon: LucideIcon; tone: ProductUpdateTypeTone }> = [
+  { label: "گزارش پیشرفت", icon: ClipboardList, tone: "slate" },
+  { label: "ویژگی جدید", icon: Plus, tone: "violet" },
+  { label: "بهبود عملکرد", icon: Gauge, tone: "sky" },
+  { label: "رفع باگ", icon: ShieldCheck, tone: "rose" },
+  { label: "انتشار نسخه", icon: Rocket, tone: "indigo" },
+  { label: "خبر مهم", icon: Bell, tone: "amber" },
+  { label: "رشد کاربران", icon: TrendingUp, tone: "blue" },
+  { label: "رویداد/لانچ", icon: CalendarRange, tone: "fuchsia" },
 ];
+
+const PRODUCT_UPDATE_TYPE_TONE_CLASSES: Record<ProductUpdateTypeTone, { icon: string; option: string; selected: string; check: string }> = {
+  slate: { icon: "bg-slate-100 text-slate-600", option: "hover:border-slate-200 hover:bg-slate-50", selected: "border-slate-300 bg-slate-100 text-slate-900 shadow-slate-100", check: "bg-slate-700 text-white" },
+  violet: { icon: "bg-violet-50 text-violet-600", option: "hover:border-violet-200 hover:bg-violet-50", selected: "border-violet-300 bg-violet-50 text-violet-800 shadow-violet-100", check: "bg-violet-600 text-white" },
+  sky: { icon: "bg-sky-50 text-sky-600", option: "hover:border-sky-200 hover:bg-sky-50", selected: "border-sky-300 bg-sky-50 text-sky-800 shadow-sky-100", check: "bg-sky-600 text-white" },
+  rose: { icon: "bg-rose-50 text-rose-600", option: "hover:border-rose-200 hover:bg-rose-50", selected: "border-rose-300 bg-rose-50 text-rose-800 shadow-rose-100", check: "bg-rose-600 text-white" },
+  amber: { icon: "bg-amber-50 text-amber-600", option: "hover:border-amber-200 hover:bg-amber-50", selected: "border-amber-300 bg-amber-50 text-amber-800 shadow-amber-100", check: "bg-amber-500 text-white" },
+  indigo: { icon: "bg-indigo-50 text-indigo-600", option: "hover:border-indigo-200 hover:bg-indigo-50", selected: "border-indigo-300 bg-indigo-50 text-indigo-800 shadow-indigo-100", check: "bg-indigo-600 text-white" },
+  blue: { icon: "bg-blue-50 text-blue-600", option: "hover:border-blue-200 hover:bg-blue-50", selected: "border-blue-300 bg-blue-50 text-blue-800 shadow-blue-100", check: "bg-blue-600 text-white" },
+  fuchsia: { icon: "bg-fuchsia-50 text-fuchsia-600", option: "hover:border-fuchsia-200 hover:bg-fuchsia-50", selected: "border-fuchsia-300 bg-fuchsia-50 text-fuchsia-800 shadow-fuchsia-100", check: "bg-fuchsia-600 text-white" },
+};
+
+function getProductUpdateTypeMeta(value: string) {
+  return PRODUCT_UPDATE_TYPE_OPTIONS.find((option) => option.label === value.trim()) ?? { label: value.trim() || "انتخاب نوع آپدیت", icon: Sparkles, tone: "slate" as ProductUpdateTypeTone };
+}
 
 function persianTodayDate() {
   return new Date().toLocaleDateString("fa-IR", { year: "numeric", month: "long", day: "numeric" });
@@ -1455,44 +1472,66 @@ function normalizeProductOptionsForDashboard(value: unknown, currentSlug: string
     .filter((item): item is ProductOptionItem => item !== null);
 }
 
-function ProductUpdateTypePicker({ value, onChange, tone = "emerald" }: { value: string; onChange: (value: string) => void; tone?: "emerald" | "blue" }) {
+function ProductUpdateTypePicker({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   const [open, setOpen] = useState(false);
-  const activeValue = value.trim() || PRODUCT_UPDATE_TYPE_OPTIONS[0];
-  const toneClass = tone === "blue"
-    ? { wrap: "border-blue-100 bg-blue-50/60", active: "bg-blue-600 text-white shadow-blue-100", idle: "bg-white text-blue-700 hover:bg-blue-50 hover:text-blue-800", icon: "text-blue-600" }
-    : { wrap: "border-emerald-100 bg-emerald-50/60", active: "bg-emerald-600 text-white shadow-emerald-100", idle: "bg-white text-emerald-700 hover:bg-emerald-50 hover:text-emerald-800", icon: "text-emerald-600" };
+  const pickerRef = useRef<HTMLDivElement | null>(null);
+  const selectedValue = value.trim();
+  const selectedMeta = getProductUpdateTypeMeta(selectedValue);
+  const SelectedIcon = selectedMeta.icon;
+
+  useEffect(() => {
+    if (!open) return;
+    const handlePointerDown = (event: PointerEvent) => {
+      if (!pickerRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", handlePointerDown);
+    return () => document.removeEventListener("pointerdown", handlePointerDown);
+  }, [open]);
 
   return (
-    <div className={cn("relative rounded-2xl border p-2", toneClass.wrap)}>
+    <div ref={pickerRef} className="relative rounded-2xl border border-slate-100 bg-slate-50/70 p-2">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="group inline-flex w-full items-center justify-between gap-2 rounded-xl bg-white px-3 py-2 text-right text-[12px] font-black text-slate-800 shadow-sm ring-1 ring-slate-100 transition duration-300 hover:-translate-y-0.5 hover:shadow-lg"
+        className={cn(
+          "group inline-flex w-full items-center justify-between gap-2 rounded-xl bg-white px-3 py-2 text-right text-[12px] font-black shadow-sm ring-1 ring-slate-100 transition duration-300 hover:-translate-y-0.5 hover:shadow-lg",
+          selectedValue ? "text-slate-900" : "text-slate-400",
+        )}
       >
         <span className="inline-flex items-center gap-2">
-          <span className={cn("grid h-7 w-7 place-items-center rounded-lg bg-slate-50 transition duration-300 group-hover:rotate-6 group-hover:scale-110", toneClass.icon)}><Sparkles className="h-3.5 w-3.5" /></span>
-          {activeValue}
+          <span className={cn("grid h-7 w-7 place-items-center rounded-lg transition duration-300 group-hover:rotate-6 group-hover:scale-110", PRODUCT_UPDATE_TYPE_TONE_CLASSES[selectedMeta.tone].icon)}>
+            <SelectedIcon className="h-3.5 w-3.5" />
+          </span>
+          {selectedValue || "انتخاب نوع آپدیت"}
         </span>
         <ChevronDown className={cn("h-4 w-4 text-slate-400 transition duration-300", open && "rotate-180")} />
       </button>
       {open ? (
-        <div className="absolute inset-x-0 top-[calc(100%+8px)] z-30 overflow-hidden rounded-2xl border border-white/80 bg-white p-2 shadow-[0_24px_70px_rgba(15,23,42,0.18)] ring-1 ring-slate-100">
-          <div className="mb-2 flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2">
-            <span className="text-[10px] font-black text-slate-400">انتخاب نوع آپدیت</span>
-            <Sparkles className={cn("h-3.5 w-3.5", toneClass.icon)} />
-          </div>
+        <div className="absolute inset-x-0 top-[calc(100%+8px)] z-30 overflow-hidden rounded-3xl border border-white/80 bg-white p-2 shadow-[0_24px_70px_rgba(15,23,42,0.18)] ring-1 ring-slate-100">
           <div className="grid gap-1.5 sm:grid-cols-2">
             {PRODUCT_UPDATE_TYPE_OPTIONS.map((option) => {
-              const selected = activeValue === option;
+              const selected = selectedValue === option.label;
+              const Icon = option.icon;
+              const toneClass = PRODUCT_UPDATE_TYPE_TONE_CLASSES[option.tone];
               return (
                 <button
-                  key={option}
+                  key={option.label}
                   type="button"
-                  onClick={() => { onChange(option); setOpen(false); }}
-                  className={cn("group inline-flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-[11px] font-black shadow-sm ring-1 ring-slate-100 transition duration-300 hover:-translate-y-0.5 hover:shadow-md", selected ? toneClass.active : toneClass.idle)}
+                  onClick={() => { onChange(option.label); setOpen(false); }}
+                  className={cn(
+                    "group inline-flex items-center justify-between gap-2 rounded-2xl border border-slate-100 bg-white px-3 py-2.5 text-[11px] font-black text-slate-700 shadow-sm ring-1 ring-transparent transition duration-300 hover:-translate-y-0.5 hover:shadow-md",
+                    selected ? toneClass.selected : toneClass.option,
+                  )}
                 >
-                  <span>{option}</span>
-                  <CheckCircle2 className={cn("h-3.5 w-3.5 transition duration-300", selected ? "scale-110 opacity-100" : "opacity-0 group-hover:opacity-50")} />
+                  <span className="inline-flex min-w-0 items-center gap-2">
+                    <span className={cn("grid h-7 w-7 shrink-0 place-items-center rounded-xl transition duration-300 group-hover:scale-110", toneClass.icon)}>
+                      <Icon className="h-3.5 w-3.5" />
+                    </span>
+                    <span className="truncate">{option.label}</span>
+                  </span>
+                  <span className={cn("grid h-6 w-6 shrink-0 place-items-center rounded-full transition duration-300", selected ? toneClass.check : "bg-slate-50 text-slate-300 group-hover:bg-white")}>
+                    <CheckCircle2 className={cn("h-3.5 w-3.5 transition duration-300", selected ? "scale-110 opacity-100" : "opacity-0 group-hover:opacity-60")} />
+                  </span>
                 </button>
               );
             })}
@@ -1726,11 +1765,14 @@ function ProductManageDetail({
   const [editingBadgeIndex, setEditingBadgeIndex] = useState<number | null>(null);
   const [badgeDeleteCandidate, setBadgeDeleteCandidate] = useState<{ badge: ProductBadgeItem; index: number } | null>(null);
   const [relatedProducts, setRelatedProducts] = useState<string[]>(item.relatedProducts ?? []);
+  const [relatedProductsDraft, setRelatedProductsDraft] = useState<string[]>(item.relatedProducts ?? []);
+  const [relatedProductSearch, setRelatedProductSearch] = useState("");
   const [relatedProductOptions, setRelatedProductOptions] = useState<ProductOptionItem[]>([]);
   const [relatedProductsLoading, setRelatedProductsLoading] = useState(true);
+  const [savingRelatedProducts, setSavingRelatedProducts] = useState(false);
   const [updates, setUpdates] = useState<ProductUpdateItem[]>(item.updates ?? []);
   const [updateTitle, setUpdateTitle] = useState("");
-  const [updateType, setUpdateType] = useState("گزارش پیشرفت");
+  const [updateType, setUpdateType] = useState("");
   const [updateBody, setUpdateBody] = useState("");
   const [editingUpdateIndex, setEditingUpdateIndex] = useState<number | null>(null);
   const [updateDeleteCandidate, setUpdateDeleteCandidate] = useState<{ update: ProductUpdateItem; index: number } | null>(null);
@@ -1770,7 +1812,9 @@ function ProductManageDetail({
         setBadgeDraft({ title: "", description: "", imageUrl: "", link: "", type: "" });
         setEditingBadgeIndex(null);
         setBadgeDeleteCandidate(null);
-        setRelatedProducts(Array.isArray(p.relatedProducts) ? p.relatedProducts.filter((x): x is string => typeof x === "string" && x.trim().length > 0) : item.relatedProducts ?? []);
+        const normalizedRelatedProducts = Array.isArray(p.relatedProducts) ? p.relatedProducts.filter((x): x is string => typeof x === "string" && x.trim().length > 0) : item.relatedProducts ?? [];
+        setRelatedProducts(normalizedRelatedProducts);
+        setRelatedProductsDraft(normalizedRelatedProducts);
         setUpdates(normalizeProductUpdatesForDashboard(p.updates));
         resetProductUpdateEditor();
       })
@@ -2050,8 +2094,8 @@ function ProductManageDetail({
 
   async function saveRelatedProducts(nextRelatedProducts: string[]) {
     const unique = Array.from(new Set(nextRelatedProducts.map((slug) => slug.trim()).filter(Boolean)));
-    setRelatedProducts(unique);
-    onMediaSaved?.({ relatedProducts: unique });
+    setSavingRelatedProducts(true);
+    setMediaError(null);
     try {
       const res = await fetch(`/api/products/${encodeURIComponent(item.slug)}`, {
         method: "PATCH",
@@ -2059,23 +2103,33 @@ function ProductManageDetail({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ relatedProducts: unique }),
       });
-      if (!res.ok) setMediaError("ذخیره محصولات مرتبط ناموفق بود.");
+      if (!res.ok) {
+        setMediaError("ذخیره محصولات مرتبط ناموفق بود.");
+        return;
+      }
+      setRelatedProducts(unique);
+      setRelatedProductsDraft(unique);
+      onMediaSaved?.({ relatedProducts: unique });
     } catch {
       setMediaError("خطا در ذخیره محصولات مرتبط.");
+    } finally {
+      setSavingRelatedProducts(false);
     }
   }
 
   function toggleRelatedProduct(slug: string) {
     const clean = slug.trim();
     if (!clean) return;
-    const exists = relatedProducts.includes(clean);
-    void saveRelatedProducts(exists ? relatedProducts.filter((item) => item !== clean) : [...relatedProducts, clean]);
+    setRelatedProductsDraft((current) => {
+      const exists = current.includes(clean);
+      return exists ? current.filter((item) => item !== clean) : [...current, clean];
+    });
   }
 
   function resetProductUpdateEditor() {
     setUpdateTitle("");
     setUpdateBody("");
-    setUpdateType("گزارش پیشرفت");
+    setUpdateType("");
     setEditingUpdateIndex(null);
   }
 
@@ -2104,7 +2158,7 @@ function ProductManageDetail({
     const update = updates[index];
     if (!update) return;
     setUpdateTitle(update.title ?? "");
-    setUpdateType(update.type || "گزارش پیشرفت");
+    setUpdateType(update.type || "");
     setUpdateBody(update.description ?? "");
     setEditingUpdateIndex(index);
   }
@@ -2112,12 +2166,12 @@ function ProductManageDetail({
   async function postProductUpdate() {
     const title = updateTitle.trim();
     const description = updateBody.trim();
-    if (!title || !description || postingProductUpdate) return;
+    if (!title || !description || !updateType.trim() || postingProductUpdate) return;
     setPostingProductUpdate(true);
     const normalized: ProductUpdateItem = {
       id: editingUpdateIndex === null ? `upd-${Date.now().toString(36)}` : updates[editingUpdateIndex]?.id ?? `upd-${Date.now().toString(36)}`,
       title,
-      type: updateType.trim() || "گزارش پیشرفت",
+      type: updateType.trim(),
       date: editingUpdateIndex === null ? persianTodayDate() : updates[editingUpdateIndex]?.date || persianTodayDate(),
       description,
     };
@@ -2196,6 +2250,12 @@ function ProductManageDetail({
   ];
 
   const createdFa = item.createdAtISO ? new Date(item.createdAtISO).toLocaleDateString("fa-IR", { year: "numeric", month: "long", day: "numeric" }) : "—";
+  const filteredRelatedProductOptions = relatedProductOptions.filter((option) => {
+    const query = relatedProductSearch.trim().toLowerCase();
+    if (!query) return true;
+    return [option.name, option.tagline, option.category, option.slug].filter(Boolean).join(" ").toLowerCase().includes(query);
+  });
+  const relatedProductsChanged = relatedProductsDraft.slice().sort().join("|") !== relatedProducts.slice().sort().join("|");
 
   return (
     <div className="dashboard-panel-enter space-y-5">
@@ -2523,20 +2583,34 @@ function ProductManageDetail({
             </div>
           </SectionShell>
 
-          <SectionShell title="محصولات مرتبط" subtitle="محصولات مرتبط را از بین محصولات منتشرشده سایت انتخاب کن." icon={Link2}>
+          <SectionShell title="محصولات مرتبط" subtitle="با جست‌وجو بین محصولات سایت، چند محصول را تیک بزن و سپس ثبت کن." icon={Link2}>
             <div className="rounded-3xl border border-blue-100 bg-gradient-to-br from-blue-50 via-white to-slate-50 p-3 ring-1 ring-blue-100/70">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <p className="text-[12px] font-black text-slate-900">انتخاب محصولات مرتبط</p>
-                  <p className="mt-0.5 text-[10px] font-bold text-slate-500">روی کارت محصول کلیک کن؛ تغییرات همان لحظه ذخیره می‌شود.</p>
+                  <p className="mt-0.5 text-[10px] font-bold text-slate-500">محصولات را تیک بزن؛ بعد با دکمه ثبت، تغییرات ذخیره می‌شود.</p>
                 </div>
-                {relatedProducts.length ? <span className="rounded-full bg-blue-600 px-3 py-1 text-[10px] font-black text-white shadow-lg shadow-blue-100">{relatedProducts.length.toLocaleString("fa-IR")} انتخاب</span> : null}
+                {relatedProductsDraft.length ? <span className="rounded-full bg-blue-600 px-3 py-1 text-[10px] font-black text-white shadow-lg shadow-blue-100">{relatedProductsDraft.length.toLocaleString("fa-IR")} انتخاب</span> : null}
               </div>
+              <label className="mb-3 flex h-11 items-center gap-2 rounded-2xl bg-white px-3 text-right ring-1 ring-blue-100 transition focus-within:ring-4 focus-within:ring-blue-100">
+                <Search className="h-4 w-4 shrink-0 text-blue-500" />
+                <input
+                  value={relatedProductSearch}
+                  onChange={(e) => setRelatedProductSearch(e.target.value)}
+                  placeholder="جست‌وجوی محصول برای انتخاب…"
+                  className="h-full min-w-0 flex-1 bg-transparent text-[12px] font-bold text-slate-700 outline-none placeholder:text-slate-400"
+                />
+                {relatedProductSearch ? (
+                  <button type="button" onClick={() => setRelatedProductSearch("")} className="grid h-7 w-7 place-items-center rounded-full text-slate-300 transition hover:bg-slate-100 hover:text-slate-600">
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                ) : null}
+              </label>
               <div className="max-h-80 space-y-2 overflow-auto rounded-2xl bg-white/80 p-2 ring-1 ring-blue-100 ravaj-scroll">
                 {relatedProductsLoading ? (
                   <div className="flex items-center justify-center gap-2 rounded-2xl bg-white p-5 text-xs font-black text-blue-500"><Loader2 className="h-4 w-4 animate-spin" /> در حال دریافت محصولات…</div>
-                ) : relatedProductOptions.length ? relatedProductOptions.map((option) => {
-                  const checked = relatedProducts.includes(option.slug);
+                ) : filteredRelatedProductOptions.length ? filteredRelatedProductOptions.map((option) => {
+                  const checked = relatedProductsDraft.includes(option.slug);
                   const thumb = option.icon || option.cover;
                   return (
                     <button
@@ -2545,19 +2619,31 @@ function ProductManageDetail({
                       onClick={() => toggleRelatedProduct(option.slug)}
                       className={cn("group flex w-full items-center gap-3 rounded-2xl p-2.5 text-right ring-1 transition duration-300 hover:-translate-y-0.5 hover:shadow-[0_18px_42px_rgba(37,99,235,0.13)]", checked ? "bg-blue-50 ring-blue-200" : "bg-white ring-slate-100 hover:bg-blue-50/60 hover:ring-blue-100")}
                     >
-                      <span className={cn("grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-2xl text-[11px] font-black transition duration-300 group-hover:scale-105", checked ? "bg-blue-600 text-white shadow-lg shadow-blue-100" : "bg-slate-100 text-slate-500")}> 
+                      <span className={cn("grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-2xl text-[11px] font-black transition duration-300 group-hover:scale-105", checked ? "bg-blue-600 text-white shadow-lg shadow-blue-100" : "bg-slate-100 text-slate-500")}>
                         {thumb ? <img src={thumb} alt={option.name} className="h-full w-full object-cover" /> : option.name.slice(0, 2)}
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-[12px] font-black text-slate-900">{option.name}</span>
                         <span className="mt-0.5 block truncate text-[10px] font-bold text-slate-400">{option.tagline || option.category || option.slug}</span>
                       </span>
-                      <span className={cn("grid h-8 w-8 shrink-0 place-items-center rounded-xl transition duration-300 group-hover:rotate-6", checked ? "bg-blue-600 text-white" : "bg-slate-50 text-slate-300 group-hover:bg-white group-hover:text-blue-500")}> 
+                      <span className={cn("grid h-8 w-8 shrink-0 place-items-center rounded-xl transition duration-300 group-hover:rotate-6", checked ? "bg-blue-600 text-white" : "bg-slate-50 text-slate-300 group-hover:bg-white group-hover:text-blue-500")}>
                         <CheckCircle2 className="h-4 w-4" />
                       </span>
                     </button>
                   );
-                }) : <p className="rounded-2xl border border-dashed border-blue-100 bg-white p-5 text-center text-xs font-black text-slate-400">محصول قابل انتخابی پیدا نشد.</p>}
+                }) : <p className="rounded-2xl border border-dashed border-blue-100 bg-white p-5 text-center text-xs font-black text-slate-400">محصولی مطابق جست‌وجو پیدا نشد.</p>}
+              </div>
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                <p className="text-[10px] font-bold text-slate-400">{relatedProductsChanged ? "تغییرات انتخاب محصولات هنوز ثبت نشده است." : "انتخاب محصولات مرتبط ذخیره شده است."}</p>
+                <button
+                  type="button"
+                  onClick={() => { void saveRelatedProducts(relatedProductsDraft); }}
+                  disabled={savingRelatedProducts || !relatedProductsChanged}
+                  className="group inline-flex h-10 items-center gap-2 rounded-2xl bg-blue-600 px-4 text-xs font-black text-white shadow-lg shadow-blue-100 transition duration-300 hover:-translate-y-0.5 hover:bg-blue-700 hover:shadow-xl disabled:translate-y-0 disabled:opacity-50"
+                >
+                  {savingRelatedProducts ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4 transition duration-300 group-hover:scale-110" />}
+                  {savingRelatedProducts ? "در حال ثبت…" : "ثبت محصولات مرتبط"}
+                </button>
               </div>
             </div>
           </SectionShell>
@@ -2586,23 +2672,23 @@ function ProductManageDetail({
             </div>
           </SectionShell>
 
-          <SectionShell title="آپدیت‌های محصول" subtitle="آپدیت‌ها با تاریخ شمسی روی صفحهٔ محصول نمایش داده می‌شوند و قابل ویرایش/حذف هستند." icon={Bell}>
-            <div className="space-y-3 rounded-3xl border border-emerald-100 bg-gradient-to-br from-emerald-50 via-white to-teal-50 p-3.5 ring-1 ring-emerald-100/70">
+          <SectionShell title="آپدیت‌های محصول" subtitle="" icon={Bell}>
+            <div className="space-y-3 rounded-3xl border border-slate-100 bg-gradient-to-br from-slate-50 via-white to-violet-50/50 p-3.5 ring-1 ring-slate-100/80">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <p className="text-[12px] font-black text-slate-900">{editingUpdateIndex === null ? "ثبت آپدیت جدید" : `ویرایش آپدیت «${updates[editingUpdateIndex]?.title || updateTitle || "انتخاب‌شده"}»`}</p>
                   <p className="mt-0.5 text-[10px] font-bold text-slate-500">برای ویرایش، روی کارت آپدیت کلیک کن؛ نوع آپدیت را از تگ‌های آماده انتخاب کن.</p>
                 </div>
                 {editingUpdateIndex !== null ? (
-                  <button type="button" onClick={resetProductUpdateEditor} className="group inline-flex items-center gap-1.5 rounded-xl bg-white px-3 py-1.5 text-[10px] font-black text-slate-500 ring-1 ring-emerald-100 transition duration-300 hover:-translate-y-0.5 hover:bg-emerald-50 hover:text-emerald-700">
+                  <button type="button" onClick={resetProductUpdateEditor} className="group inline-flex items-center gap-1.5 rounded-xl bg-white px-3 py-1.5 text-[10px] font-black text-slate-500 ring-1 ring-slate-100 transition duration-300 hover:-translate-y-0.5 hover:bg-violet-50 hover:text-violet-700">
                     <X className="h-3.5 w-3.5 transition group-hover:rotate-90" /> انصراف از ویرایش
                   </button>
                 ) : null}
               </div>
-              <input value={updateTitle} onChange={(e) => setUpdateTitle(e.target.value)} placeholder="عنوان آپدیت" className="w-full rounded-xl border border-emerald-100 bg-white px-3 py-2.5 text-[12px] font-black text-slate-700 outline-none transition focus:border-emerald-300 focus:ring-4 focus:ring-emerald-100" />
+              <input value={updateTitle} onChange={(e) => setUpdateTitle(e.target.value)} placeholder="عنوان آپدیت" className="w-full rounded-xl border border-slate-100 bg-white px-3 py-2.5 text-[12px] font-black text-slate-700 outline-none transition focus:border-violet-300 focus:ring-4 focus:ring-violet-100" />
               <ProductUpdateTypePicker value={updateType} onChange={setUpdateType} />
-              <textarea value={updateBody} onChange={(e) => setUpdateBody(e.target.value)} rows={3} placeholder="متن آپدیت…" className="w-full resize-none rounded-xl border border-emerald-100 bg-white px-3 py-2.5 text-[12px] font-bold leading-7 text-slate-700 outline-none transition focus:border-emerald-300 focus:ring-4 focus:ring-emerald-100" />
-              <button type="button" onClick={postProductUpdate} disabled={postingProductUpdate || !updateTitle.trim() || !updateBody.trim()} className="group inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2.5 text-[12px] font-black text-white shadow-lg shadow-emerald-100 transition duration-300 hover:-translate-y-0.5 hover:bg-emerald-700 hover:shadow-xl disabled:translate-y-0 disabled:opacity-50">
+              <textarea value={updateBody} onChange={(e) => setUpdateBody(e.target.value)} rows={3} placeholder="متن آپدیت…" className="w-full resize-none rounded-xl border border-slate-100 bg-white px-3 py-2.5 text-[12px] font-bold leading-7 text-slate-700 outline-none transition focus:border-violet-300 focus:ring-4 focus:ring-violet-100" />
+              <button type="button" onClick={postProductUpdate} disabled={postingProductUpdate || !updateTitle.trim() || !updateType.trim() || !updateBody.trim()} className="group inline-flex items-center gap-1.5 rounded-xl bg-violet-600 px-4 py-2.5 text-[12px] font-black text-white shadow-lg shadow-violet-100 transition duration-300 hover:-translate-y-0.5 hover:bg-violet-700 hover:shadow-xl disabled:translate-y-0 disabled:opacity-50">
                 {postingProductUpdate ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4 transition duration-300 group-hover:-translate-x-0.5 group-hover:-translate-y-0.5" />} {postingProductUpdate ? "در حال ذخیره…" : editingUpdateIndex === null ? "ثبت آپدیت" : "ذخیره ویرایش آپدیت"}
               </button>
             </div>
@@ -2615,19 +2701,19 @@ function ProductManageDetail({
                     tabIndex={0}
                     onClick={() => editProductUpdate(index)}
                     onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") editProductUpdate(index); }}
-                    className={cn("group cursor-pointer rounded-2xl border bg-white p-3 transition duration-300 hover:-translate-y-0.5 hover:shadow-[0_18px_42px_rgba(16,185,129,0.13)]", editingUpdateIndex === index ? "border-emerald-300 ring-2 ring-emerald-100" : "border-slate-100")}
+                    className={cn("group cursor-pointer rounded-2xl border bg-white p-3 transition duration-300 hover:-translate-y-0.5 hover:shadow-[0_18px_42px_rgba(124,58,237,0.12)]", editingUpdateIndex === index ? "border-violet-300 ring-2 ring-violet-100" : "border-slate-100")}
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-black text-emerald-700 ring-1 ring-emerald-100 transition group-hover:bg-emerald-600 group-hover:text-white">{u.type}</span>
+                          <span className="rounded-full bg-violet-50 px-2 py-0.5 text-[10px] font-black text-violet-700 ring-1 ring-violet-100 transition group-hover:bg-violet-600 group-hover:text-white">{u.type}</span>
                           <span className="shrink-0 text-[10px] font-bold text-slate-400">{u.date}</span>
                         </div>
                         <p className="mt-2 text-[12px] font-black text-slate-900">{u.title}</p>
                         <p className="mt-1 whitespace-pre-wrap text-[11px] font-semibold leading-6 text-slate-500">{u.description}</p>
                       </div>
                       <div className="flex shrink-0 gap-1">
-                        <button type="button" onClick={(e) => { e.stopPropagation(); editProductUpdate(index); }} className="grid h-8 w-8 place-items-center rounded-xl text-slate-300 transition duration-300 hover:-translate-y-0.5 hover:bg-emerald-50 hover:text-emerald-600"><Pencil className="h-3.5 w-3.5" /></button>
+                        <button type="button" onClick={(e) => { e.stopPropagation(); editProductUpdate(index); }} className="grid h-8 w-8 place-items-center rounded-xl text-slate-300 transition duration-300 hover:-translate-y-0.5 hover:bg-violet-50 hover:text-violet-600"><Pencil className="h-3.5 w-3.5" /></button>
                         <button type="button" onClick={(e) => { e.stopPropagation(); requestRemoveProductUpdate(u, index); }} className="grid h-8 w-8 place-items-center rounded-xl text-slate-300 transition duration-300 hover:-translate-y-0.5 hover:bg-rose-50 hover:text-rose-500"><Trash2 className="h-3.5 w-3.5" /></button>
                       </div>
                     </div>
