@@ -28,10 +28,12 @@ import {
 async function uploadToServer(
   file: File,
   kind: "image" | "video" | "document",
+  usage?: string,
 ): Promise<{ url: string; name: string }> {
   const fd = new FormData();
   fd.append("file", file);
   fd.append("kind", kind);
+  if (usage) fd.append("usage", usage);
   const res = await fetch("/api/upload", { method: "POST", credentials: "include", body: fd });
   const data = await res.json();
   if (!res.ok) throw new Error(data.message || "آپلود ناموفق بود.");
@@ -353,6 +355,8 @@ function Step1({
 }) {
   const [tagInput, setTagInput] = useState("");
   const [badgeDraft, setBadgeDraft] = useState<ProductBadgeDraft>({ title: "", description: "", imageUrl: "", link: "" });
+  const [badgeImageUploading, setBadgeImageUploading] = useState(false);
+  const [badgeUploadError, setBadgeUploadError] = useState<string | null>(null);
   const [relatedOptions, setRelatedOptions] = useState<RelatedProductOption[]>([]);
   const [relatedLoading, setRelatedLoading] = useState(false);
   const [featureInput, setFeatureInput] = useState("");
@@ -395,6 +399,21 @@ function Step1({
     }));
     setBadgeDraft({ title: "", description: "", imageUrl: "", link: "" });
   }
+
+  async function uploadBadgeImage(file?: File) {
+    if (!file) return;
+    setBadgeUploadError(null);
+    setBadgeImageUploading(true);
+    try {
+      const data = await uploadToServer(file, "image", "badge");
+      setBadgeDraft((b) => ({ ...b, imageUrl: data.url }));
+    } catch (err) {
+      setBadgeUploadError(err instanceof Error ? err.message : "آپلود تصویر نشان ناموفق بود.");
+    } finally {
+      setBadgeImageUploading(false);
+    }
+  }
+
 
   function toggleRelatedProduct(slug: string) {
     setForm((f) => {
@@ -637,15 +656,32 @@ function Step1({
                 />
               </div>
               <div>
-                <FieldLabel>آدرس تصویر نشان</FieldLabel>
-                <input
-                  type="url"
-                  value={badgeDraft.imageUrl}
-                  onChange={(e) => setBadgeDraft((b) => ({ ...b, imageUrl: e.target.value }))}
-                  placeholder="https://.../badge.png"
-                  className="w-full rounded-xl border-2 border-violet-100 bg-white px-4 py-2.5 text-sm text-[#18133D] placeholder:text-slate-400 focus:border-[#35108E] focus:outline-none"
-                  dir="ltr"
-                />
+                <FieldLabel>تصویر نشان</FieldLabel>
+                <div className="flex gap-2">
+                  <input
+                    type="url"
+                    value={badgeDraft.imageUrl}
+                    onChange={(e) => setBadgeDraft((b) => ({ ...b, imageUrl: e.target.value }))}
+                    placeholder="https://.../badge.png یا آپلود کن"
+                    className="min-w-0 flex-1 rounded-xl border-2 border-violet-100 bg-white px-4 py-2.5 text-sm text-[#18133D] placeholder:text-slate-400 focus:border-[#35108E] focus:outline-none"
+                    dir="ltr"
+                  />
+                  <label className={["inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border-2 border-violet-100 bg-white px-3 text-xs font-black text-[#35108E] transition hover:bg-violet-50", badgeImageUploading ? "pointer-events-none opacity-60" : ""].join(" ")}>
+                    {badgeImageUploading ? <Loader2 size={15} className="animate-spin" /> : <Upload size={15} />}
+                    آپلود
+                    <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="hidden" disabled={badgeImageUploading} onChange={(e) => { void uploadBadgeImage(e.target.files?.[0]); e.currentTarget.value = ""; }} />
+                  </label>
+                </div>
+                {badgeDraft.imageUrl ? (
+                  <div className="mt-2 flex items-center gap-2 rounded-xl bg-white p-2 ring-1 ring-violet-100">
+                    <span className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-xl bg-amber-50 ring-1 ring-amber-100">
+                      <img src={badgeDraft.imageUrl} alt={badgeDraft.title || "تصویر نشان"} className="h-full w-full object-cover" />
+                    </span>
+                    <span className="min-w-0 flex-1 truncate text-left text-[10px] font-bold text-slate-400" dir="ltr">{badgeDraft.imageUrl}</span>
+                    <button type="button" onClick={() => setBadgeDraft((b) => ({ ...b, imageUrl: "" }))} className="rounded-lg p-1 text-slate-300 transition hover:bg-rose-50 hover:text-rose-500"><X size={13} /></button>
+                  </div>
+                ) : null}
+                {badgeUploadError ? <p className="mt-1 text-[11px] font-bold text-rose-500">{badgeUploadError}</p> : null}
               </div>
               <div>
                 <FieldLabel>توضیحات کوتاه</FieldLabel>

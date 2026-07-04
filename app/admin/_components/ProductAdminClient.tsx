@@ -52,8 +52,8 @@ type GalleryItem = { src: string; alt?: string; title?: string; type?: string };
 type ProductBadgeItem = { title: string; description?: string; imageUrl?: string; link?: string; type?: string };
 type ProductUpdateItem = { id?: string; title: string; type: string; date: string; description: string };
 type UploadKind = "image" | "video" | "document";
-type UploadSlot = "icon" | "cover" | "gallery" | "video" | "document";
-type UploadUsage = "icon" | "cover" | "gallery" | "video" | "document";
+type UploadSlot = "icon" | "cover" | "gallery" | "video" | "document" | "badge";
+type UploadUsage = "icon" | "cover" | "gallery" | "video" | "document" | "badge";
 
 function parseMediaUrls(input: string) {
   return input
@@ -693,6 +693,12 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
     if (data) set("videoUrl", data.url);
   }
 
+  async function uploadBadgeImage(file?: File) {
+    if (!file) return "";
+    const data = await upload(file, "image", "badge", "badge");
+    return data?.url ?? "";
+  }
+
 
   async function deleteMediaByUrl(url: string, label = "رسانه") {
     const cleanUrl = url.trim();
@@ -775,6 +781,7 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
             onUploadIcon={uploadIcon}
             onUploadGallery={uploadGallery}
             onUploadVideo={uploadVideo}
+            onUploadBadgeImage={uploadBadgeImage}
             onDeleteMediaUrl={deleteMediaByUrl}
           />
         )}
@@ -1372,6 +1379,7 @@ function ProductEditor({
   onUploadIcon,
   onUploadGallery,
   onUploadVideo,
+  onUploadBadgeImage,
   onDeleteMediaUrl,
 }: {
   draft: Draft;
@@ -1388,6 +1396,7 @@ function ProductEditor({
   onUploadIcon: (file?: File) => void;
   onUploadGallery: (files?: FileList | null) => void;
   onUploadVideo: (file?: File) => void;
+  onUploadBadgeImage: (file?: File) => Promise<string>;
   onDeleteMediaUrl: (url: string, label?: string) => Promise<boolean>;
 }) {
   const [manualIconOpen, setManualIconOpen] = useState(false);
@@ -1419,6 +1428,12 @@ function ProductEditor({
     ]);
     setBadgeDraft({ title: "", type: "", imageUrl: "", link: "", description: "" });
   }
+
+  async function uploadAdminBadgeImage(file?: File) {
+    const url = await onUploadBadgeImage(file);
+    if (url) setBadgeDraft((prev) => ({ ...prev, imageUrl: url }));
+  }
+
 
   function removeAdminBadge(index: number) {
     set("badges", draft.badges.filter((_, i) => i !== index));
@@ -1605,12 +1620,28 @@ function ProductEditor({
                   <div className="grid gap-2 md:grid-cols-2">
                     <TextInput value={badgeDraft.title} onChange={(v) => setBadgeDraft((prev) => ({ ...prev, title: v }))} placeholder="عنوان نشان؛ مثل نماد اعتماد" />
                     <TextInput value={badgeDraft.type ?? ""} onChange={(v) => setBadgeDraft((prev) => ({ ...prev, type: v }))} placeholder="نوع؛ رتبه، مجوز، گواهی…" />
-                    <TextInput value={badgeDraft.imageUrl ?? ""} onChange={(v) => setBadgeDraft((prev) => ({ ...prev, imageUrl: v }))} placeholder="URL تصویر نشان" />
+                    <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
+                      <TextInput value={badgeDraft.imageUrl ?? ""} onChange={(v) => setBadgeDraft((prev) => ({ ...prev, imageUrl: v }))} placeholder="URL تصویر نشان یا آپلود کن" />
+                      <label className={["inline-flex h-11 cursor-pointer items-center justify-center gap-1.5 rounded-2xl border border-violet-100 bg-white px-3 text-[11px] font-black text-violet-700 transition hover:bg-violet-50", uploading === "badge" ? "pointer-events-none opacity-60" : ""].join(" ")}>
+                        {uploading === "badge" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
+                        آپلود عکس
+                        <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" disabled={uploading !== null} className="hidden" onChange={(e) => { void uploadAdminBadgeImage(e.target.files?.[0]); e.currentTarget.value = ""; }} />
+                      </label>
+                    </div>
                     <TextInput value={badgeDraft.link ?? ""} onChange={(v) => setBadgeDraft((prev) => ({ ...prev, link: v }))} placeholder="لینک مدرک یا صفحه مرجع" />
                     <div className="md:col-span-2">
                       <TextArea value={badgeDraft.description ?? ""} onChange={(v) => setBadgeDraft((prev) => ({ ...prev, description: v }))} rows={2} placeholder="توضیح کوتاه درباره اعتبار، رتبه یا مجوز" />
                     </div>
                   </div>
+                  {badgeDraft.imageUrl ? (
+                    <div className="mt-3 flex items-center gap-2 rounded-2xl bg-white p-2 ring-1 ring-violet-100">
+                      <span className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-xl bg-violet-50 ring-1 ring-violet-100">
+                        <img src={badgeDraft.imageUrl} alt={badgeDraft.title || "تصویر نشان"} className="h-full w-full object-cover" />
+                      </span>
+                      <span className="min-w-0 flex-1 truncate text-left text-[10px] font-bold text-slate-400" dir="ltr">{badgeDraft.imageUrl}</span>
+                      <button type="button" onClick={() => setBadgeDraft((prev) => ({ ...prev, imageUrl: "" }))} className="rounded-full p-1.5 text-slate-300 transition hover:bg-rose-50 hover:text-rose-500"><X className="h-3.5 w-3.5" /></button>
+                    </div>
+                  ) : null}
                   <button type="button" onClick={addAdminBadge} className="mt-3 inline-flex h-10 items-center gap-2 rounded-2xl bg-violet-700 px-4 text-xs font-black text-white shadow-lg shadow-violet-100 transition hover:-translate-y-0.5 hover:bg-violet-800">
                     <Bookmark className="h-4 w-4" /> افزودن نشان
                   </button>

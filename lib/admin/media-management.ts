@@ -6,7 +6,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 
 export type MediaKind = "image" | "video" | "document";
-export type MediaUsage = "cover" | "gallery" | "icon" | "video" | "document" | "evidence" | "avatar" | "other";
+export type MediaUsage = "cover" | "gallery" | "icon" | "video" | "document" | "evidence" | "avatar" | "badge" | "other";
 export type MediaOwnerType = "product" | "need" | "idea" | "campaign" | "user" | "creator" | "admin" | "none";
 
 export type MediaUploadContext = {
@@ -77,7 +77,7 @@ function normalizeKind(value: unknown): MediaKind {
 
 function normalizeUsage(value: unknown, kind: MediaKind): MediaUsage {
   const usage = cleanStr(value).toLowerCase();
-  if (["cover", "gallery", "icon", "video", "document", "evidence", "avatar", "other"].includes(usage)) return usage as MediaUsage;
+  if (["cover", "gallery", "icon", "video", "document", "evidence", "avatar", "badge", "other"].includes(usage)) return usage as MediaUsage;
   if (kind === "video") return "video";
   if (kind === "document") return "document";
   return "gallery";
@@ -339,6 +339,7 @@ async function attachToEntity(record: JsonRecord) {
       });
       return;
     }
+    if (usage === "badge") return;
     const nextGallery = appendGallery(product.gallery, galleryItem);
     await prisma.product.update({
       where: { id: product.id },

@@ -1641,7 +1641,7 @@ function ProductManageDetail({
   const [updateBody, setUpdateBody] = useState("");
   const [postingProductUpdate, setPostingProductUpdate] = useState(false);
   const [manualGalleryUrls, setManualGalleryUrls] = useState("");
-  const [savingMedia, setSavingMedia] = useState<null | "icon" | "image" | "gallery" | "video">(null);
+  const [savingMedia, setSavingMedia] = useState<null | "icon" | "image" | "gallery" | "video" | "badge">(null);
   const [mediaError, setMediaError] = useState<string | null>(null);
   const [replyOpen, setReplyOpen] = useState<string | null>(null);
   const [replyText, setReplyText] = useState("");
@@ -1843,6 +1843,30 @@ function ProductManageDetail({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ badges: nextBadges }),
     }).catch(() => {});
+  }
+
+  async function uploadBadgeImage(file?: File) {
+    if (!file) return;
+    setMediaError(null);
+    setSavingMedia("badge");
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      fd.append("kind", "image");
+      fd.append("usage", "badge");
+      fd.append("entityType", "product");
+      fd.append("entityId", item.slug);
+      fd.append("title", badgeDraft.title || file.name || "نشان محصول");
+      fd.append("altText", badgeDraft.title || item.name || "نشان محصول");
+      const up = await fetch("/api/upload", { method: "POST", body: fd, credentials: "include" });
+      const upData = await up.json();
+      if (!up.ok) { setMediaError(upData.message ?? "خطا در آپلود تصویر نشان."); return; }
+      setBadgeDraft((b) => ({ ...b, imageUrl: upData.url as string }));
+    } catch {
+      setMediaError("خطا در ارتباط با سرور.");
+    } finally {
+      setSavingMedia(null);
+    }
   }
 
   function addProductBadge() {
@@ -2193,30 +2217,6 @@ function ProductManageDetail({
               </div>
             )}
           </SectionShell>
-        </div>
-
-        <div className="space-y-5">
-          <SectionShell title="کاملیِ صفحهٔ محصول" subtitle="هرچه کامل‌تر، شانس تأیید و اعتمادِ بیشتر." icon={Gauge}>
-            <div className="mb-3 rounded-2xl bg-violet-50/70 p-3 text-center">
-              <p className="text-2xl font-black text-violet-700">{toFa(completeness)}٪</p>
-              <div className="mt-2 h-2 overflow-hidden rounded-full bg-white">
-                <div className="h-full rounded-full bg-violet-700 transition-all" style={{ width: `${completeness}%` }} />
-              </div>
-            </div>
-            <div className="space-y-2">
-              {checklist.map((c) => (
-                <div key={c.title} className="flex items-start gap-2.5 rounded-2xl border border-slate-100 bg-white p-3 text-right">
-                  <span className={cn("mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full", c.ok ? "bg-emerald-50 text-emerald-600" : "bg-orange-50 text-orange-500")}>
-                    {c.ok ? <CheckCircle2 className="h-4 w-4" /> : <Clock className="h-3.5 w-3.5" />}
-                  </span>
-                  <div className="min-w-0">
-                    <p className="text-xs font-black text-slate-800">{c.title}</p>
-                    <p className="mt-0.5 text-[11px] font-bold text-slate-400">{c.desc}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </SectionShell>
 
           <SectionShell title="نشان‌ها، رتبه‌ها و مجوزها" subtitle="برای هر نشان می‌توانی تصویر، لینک مرجع و توضیح کوتاه ثبت کنی." icon={Award}>
             <div className="space-y-3">
@@ -2224,7 +2224,23 @@ function ProductManageDetail({
                 <div className="grid gap-2">
                   <input value={badgeDraft.title} onChange={(e) => setBadgeDraft((b) => ({ ...b, title: e.target.value }))} placeholder="عنوان نشان؛ مثل مجوز دانش‌بنیان" className="w-full rounded-xl border border-violet-100 bg-white px-3 py-2 text-[12px] font-black text-slate-700 outline-none transition focus:border-violet-300 focus:ring-4 focus:ring-violet-100" />
                   <input value={badgeDraft.type ?? ""} onChange={(e) => setBadgeDraft((b) => ({ ...b, type: e.target.value }))} placeholder="نوع؛ رتبه / مجوز / افتخار" className="w-full rounded-xl border border-violet-100 bg-white px-3 py-2 text-[12px] font-bold text-slate-700 outline-none transition focus:border-violet-300 focus:ring-4 focus:ring-violet-100" />
-                  <input value={badgeDraft.imageUrl ?? ""} onChange={(e) => setBadgeDraft((b) => ({ ...b, imageUrl: e.target.value }))} placeholder="لینک تصویر نشان" dir="ltr" className="w-full rounded-xl border border-violet-100 bg-white px-3 py-2 text-[12px] font-bold text-slate-700 outline-none transition focus:border-violet-300 focus:ring-4 focus:ring-violet-100" />
+                  <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
+                    <input value={badgeDraft.imageUrl ?? ""} onChange={(e) => setBadgeDraft((b) => ({ ...b, imageUrl: e.target.value }))} placeholder="لینک تصویر نشان یا آپلود کن" dir="ltr" className="w-full rounded-xl border border-violet-100 bg-white px-3 py-2 text-[12px] font-bold text-slate-700 outline-none transition focus:border-violet-300 focus:ring-4 focus:ring-violet-100" />
+                    <label className={cn("inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-violet-100 bg-white px-3 py-2 text-[11px] font-black text-violet-700 transition hover:bg-violet-50", savingMedia !== null && "pointer-events-none opacity-60")}>
+                      {savingMedia === "badge" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
+                      {savingMedia === "badge" ? "آپلود…" : "آپلود عکس"}
+                      <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="hidden" disabled={savingMedia !== null} onChange={(e) => { void uploadBadgeImage(e.target.files?.[0]); e.currentTarget.value = ""; }} />
+                    </label>
+                  </div>
+                  {badgeDraft.imageUrl ? (
+                    <div className="flex items-center gap-2 rounded-xl border border-violet-100 bg-white p-2">
+                      <span className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-xl bg-violet-50 ring-1 ring-violet-100">
+                        <img src={badgeDraft.imageUrl} alt={badgeDraft.title || "تصویر نشان"} className="h-full w-full object-cover" />
+                      </span>
+                      <span className="min-w-0 flex-1 truncate text-left text-[10px] font-bold text-slate-400" dir="ltr">{badgeDraft.imageUrl}</span>
+                      <button type="button" onClick={() => setBadgeDraft((b) => ({ ...b, imageUrl: "" }))} className="grid h-7 w-7 place-items-center rounded-lg text-slate-300 transition hover:bg-rose-50 hover:text-rose-500"><X className="h-3.5 w-3.5" /></button>
+                    </div>
+                  ) : null}
                   <input value={badgeDraft.link ?? ""} onChange={(e) => setBadgeDraft((b) => ({ ...b, link: e.target.value }))} placeholder="لینک مدرک یا صفحه مرجع" dir="ltr" className="w-full rounded-xl border border-violet-100 bg-white px-3 py-2 text-[12px] font-bold text-slate-700 outline-none transition focus:border-violet-300 focus:ring-4 focus:ring-violet-100" />
                   <textarea value={badgeDraft.description ?? ""} onChange={(e) => setBadgeDraft((b) => ({ ...b, description: e.target.value }))} rows={2} placeholder="توضیح کوتاه زیر نشان…" className="w-full resize-none rounded-xl border border-violet-100 bg-white px-3 py-2 text-[12px] font-bold leading-6 text-slate-700 outline-none transition focus:border-violet-300 focus:ring-4 focus:ring-violet-100" />
                 </div>
@@ -2253,6 +2269,30 @@ function ProductManageDetail({
                   ))}
                 </div>
               ) : <span className="block rounded-2xl border border-dashed border-slate-200 bg-white px-4 py-5 text-center text-xs font-bold text-slate-400">هنوز نشانی ثبت نشده است.</span>}
+            </div>
+          </SectionShell>
+        </div>
+
+        <div className="space-y-5">
+          <SectionShell title="کاملیِ صفحهٔ محصول" subtitle="هرچه کامل‌تر، شانس تأیید و اعتمادِ بیشتر." icon={Gauge}>
+            <div className="mb-3 rounded-2xl bg-violet-50/70 p-3 text-center">
+              <p className="text-2xl font-black text-violet-700">{toFa(completeness)}٪</p>
+              <div className="mt-2 h-2 overflow-hidden rounded-full bg-white">
+                <div className="h-full rounded-full bg-violet-700 transition-all" style={{ width: `${completeness}%` }} />
+              </div>
+            </div>
+            <div className="space-y-2">
+              {checklist.map((c) => (
+                <div key={c.title} className="flex items-start gap-2.5 rounded-2xl border border-slate-100 bg-white p-3 text-right">
+                  <span className={cn("mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full", c.ok ? "bg-emerald-50 text-emerald-600" : "bg-orange-50 text-orange-500")}>
+                    {c.ok ? <CheckCircle2 className="h-4 w-4" /> : <Clock className="h-3.5 w-3.5" />}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-xs font-black text-slate-800">{c.title}</p>
+                    <p className="mt-0.5 text-[11px] font-bold text-slate-400">{c.desc}</p>
+                  </div>
+                </div>
+              ))}
             </div>
           </SectionShell>
 
