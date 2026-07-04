@@ -1443,6 +1443,63 @@ const PRODUCT_UPDATE_TYPE_TONE_CLASSES: Record<ProductUpdateTypeTone, { icon: st
   fuchsia: { icon: "bg-fuchsia-50 text-fuchsia-600", option: "hover:border-fuchsia-200 hover:bg-fuchsia-50", selected: "border-fuchsia-300 bg-fuchsia-50 text-fuchsia-800 shadow-fuchsia-100", check: "bg-fuchsia-600 text-white" },
 };
 
+const PRODUCT_UPDATE_BADGE_CLASSES: Record<string, string> = {
+  "گزارش پیشرفت": "bg-emerald-50 text-emerald-700 ring-emerald-100 group-hover:bg-emerald-600 group-hover:text-white",
+  "ویژگی جدید": "bg-violet-50 text-violet-700 ring-violet-100 group-hover:bg-violet-600 group-hover:text-white",
+  "بهبود عملکرد": "bg-sky-50 text-sky-700 ring-sky-100 group-hover:bg-sky-600 group-hover:text-white",
+  "رفع باگ": "bg-rose-50 text-rose-700 ring-rose-100 group-hover:bg-rose-600 group-hover:text-white",
+  "انتشار نسخه": "bg-indigo-50 text-indigo-700 ring-indigo-100 group-hover:bg-indigo-600 group-hover:text-white",
+  "خبر مهم": "bg-amber-50 text-amber-700 ring-amber-100 group-hover:bg-amber-500 group-hover:text-white",
+  "رشد کاربران": "bg-blue-50 text-blue-700 ring-blue-100 group-hover:bg-blue-600 group-hover:text-white",
+  "رویداد/لانچ": "bg-fuchsia-50 text-fuchsia-700 ring-fuchsia-100 group-hover:bg-fuchsia-600 group-hover:text-white",
+};
+
+const PRODUCT_BADGE_TYPE_OPTIONS: Array<{ label: string; hint: string; icon: LucideIcon; active: string; inactive: string; iconClass: string }> = [
+  { label: "مجوز", hint: "تأیید رسمی یا قانونی", icon: ShieldCheck, active: "border-emerald-300 bg-emerald-50 text-emerald-800 ring-emerald-100 shadow-emerald-100", inactive: "border-slate-100 bg-white text-slate-500 hover:border-emerald-200 hover:bg-emerald-50/70 hover:text-emerald-700", iconClass: "bg-emerald-100 text-emerald-700" },
+  { label: "گواهی", hint: "گواهی فنی، آموزشی یا تخصصی", icon: ClipboardList, active: "border-sky-300 bg-sky-50 text-sky-800 ring-sky-100 shadow-sky-100", inactive: "border-slate-100 bg-white text-slate-500 hover:border-sky-200 hover:bg-sky-50/70 hover:text-sky-700", iconClass: "bg-sky-100 text-sky-700" },
+  { label: "رتبه", hint: "جایگاه در ارزیابی یا رقابت", icon: Star, active: "border-amber-300 bg-amber-50 text-amber-800 ring-amber-100 shadow-amber-100", inactive: "border-slate-100 bg-white text-slate-500 hover:border-amber-200 hover:bg-amber-50/70 hover:text-amber-700", iconClass: "bg-amber-100 text-amber-700" },
+  { label: "افتخار", hint: "دستاورد، جایزه یا انتخاب ویژه", icon: Award, active: "border-violet-300 bg-violet-50 text-violet-800 ring-violet-100 shadow-violet-100", inactive: "border-slate-100 bg-white text-slate-500 hover:border-violet-200 hover:bg-violet-50/70 hover:text-violet-700", iconClass: "bg-violet-100 text-violet-700" },
+];
+
+function getProductUpdateBadgeClass(value: string) {
+  return PRODUCT_UPDATE_BADGE_CLASSES[value.trim()] ?? "bg-slate-100 text-slate-600 ring-slate-200 group-hover:bg-slate-700 group-hover:text-white";
+}
+
+function BadgeTypeButtonGroup({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const selectedValue = value.trim();
+  return (
+    <div className="rounded-2xl border border-violet-100 bg-white/70 p-2">
+      <p className="mb-2 text-[10px] font-black text-slate-500">نوع نشان را انتخاب کن</p>
+      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        {PRODUCT_BADGE_TYPE_OPTIONS.map((option) => {
+          const selected = selectedValue === option.label;
+          const Icon = option.icon;
+          return (
+            <button
+              key={option.label}
+              type="button"
+              onClick={() => onChange(option.label)}
+              className={cn(
+                "group flex items-center gap-2 rounded-2xl border px-2.5 py-2 text-right shadow-sm ring-1 ring-transparent transition duration-300 hover:-translate-y-0.5 hover:shadow-md",
+                selected ? option.active : option.inactive,
+              )}
+            >
+              <span className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-xl transition duration-300 group-hover:rotate-6 group-hover:scale-105", selected ? option.iconClass : "bg-slate-50 text-slate-300 group-hover:bg-white")}>
+                <Icon className="h-4 w-4" />
+              </span>
+              <span className="min-w-0">
+                <span className="block text-[11px] font-black">{option.label}</span>
+                <span className="mt-0.5 block truncate text-[9px] font-bold opacity-70">{option.hint}</span>
+              </span>
+              {selected ? <CheckCircle2 className="mr-auto h-4 w-4 shrink-0" /> : null}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 function getProductUpdateTypeMeta(value: string) {
   return PRODUCT_UPDATE_TYPE_OPTIONS.find((option) => option.label === value.trim()) ?? { label: value.trim() || "انتخاب نوع آپدیت", icon: Sparkles, tone: "slate" as ProductUpdateTypeTone };
 }
@@ -2515,7 +2572,7 @@ function ProductManageDetail({
                 </div>
                 <div className="grid gap-2">
                   <input value={badgeDraft.title} onChange={(e) => setBadgeDraft((b) => ({ ...b, title: e.target.value }))} placeholder="عنوان نشان؛ مثل مجوز دانش‌بنیان" className="w-full rounded-xl border border-violet-100 bg-white px-3 py-2 text-[12px] font-black text-slate-700 outline-none transition focus:border-violet-300 focus:ring-4 focus:ring-violet-100" />
-                  <input value={badgeDraft.type ?? ""} onChange={(e) => setBadgeDraft((b) => ({ ...b, type: e.target.value }))} placeholder="نوع؛ رتبه / مجوز / افتخار" className="w-full rounded-xl border border-violet-100 bg-white px-3 py-2 text-[12px] font-bold text-slate-700 outline-none transition focus:border-violet-300 focus:ring-4 focus:ring-violet-100" />
+                  <BadgeTypeButtonGroup value={badgeDraft.type ?? ""} onChange={(value) => setBadgeDraft((b) => ({ ...b, type: value }))} />
                   <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
                     <input value={badgeDraft.imageUrl ?? ""} onChange={(e) => setBadgeDraft((b) => ({ ...b, imageUrl: e.target.value }))} placeholder="لینک تصویر نشان یا آپلود کن" dir="ltr" className="w-full rounded-xl border border-violet-100 bg-white px-3 py-2 text-[12px] font-bold text-slate-700 outline-none transition focus:border-violet-300 focus:ring-4 focus:ring-violet-100" />
                     <label className={cn("inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-violet-100 bg-white px-3 py-2 text-[11px] font-black text-violet-700 transition hover:bg-violet-50", savingMedia !== null && "pointer-events-none opacity-60")}>
@@ -2536,7 +2593,7 @@ function ProductManageDetail({
                   <input value={badgeDraft.link ?? ""} onChange={(e) => setBadgeDraft((b) => ({ ...b, link: e.target.value }))} placeholder="لینک مدرک یا صفحه مرجع" dir="ltr" className="w-full rounded-xl border border-violet-100 bg-white px-3 py-2 text-[12px] font-bold text-slate-700 outline-none transition focus:border-violet-300 focus:ring-4 focus:ring-violet-100" />
                   <textarea value={badgeDraft.description ?? ""} onChange={(e) => setBadgeDraft((b) => ({ ...b, description: e.target.value }))} rows={2} placeholder="توضیح کوتاه زیر نشان…" className="w-full resize-none rounded-xl border border-violet-100 bg-white px-3 py-2 text-[12px] font-bold leading-6 text-slate-700 outline-none transition focus:border-violet-300 focus:ring-4 focus:ring-violet-100" />
                 </div>
-                <button type="button" onClick={saveProductBadge} disabled={!badgeDraft.title.trim()} className="mt-2 inline-flex items-center gap-1.5 rounded-xl bg-violet-700 px-4 py-2 text-[11px] font-black text-white transition hover:bg-violet-800 disabled:opacity-50">
+                <button type="button" onClick={saveProductBadge} disabled={!badgeDraft.title.trim() || !badgeDraft.type?.trim()} className="mt-2 inline-flex items-center gap-1.5 rounded-xl bg-violet-700 px-4 py-2 text-[11px] font-black text-white transition hover:bg-violet-800 disabled:opacity-50">
                   {editingBadgeIndex === null ? <Plus className="h-3.5 w-3.5" /> : <Pencil className="h-3.5 w-3.5" />}
                   {editingBadgeIndex === null ? "افزودن نشان" : "ذخیره ویرایش نشان"}
                 </button>
@@ -2577,7 +2634,7 @@ function ProductManageDetail({
             </div>
           </SectionShell>
 
-          <SectionShell title="محصولات مرتبط" icon={Link2}>
+          <SectionShell title="محصولات مرتبط" subtitle="محصولاتی را انتخاب کن که به این محصول نزدیک‌اند یا می‌توانند برای کاربرانش مفید باشند." icon={Link2}>
             <div className="rounded-3xl border border-blue-100 bg-gradient-to-br from-blue-50 via-white to-slate-50 p-3 ring-1 ring-blue-100/70">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <div>
@@ -2666,7 +2723,7 @@ function ProductManageDetail({
             </div>
           </SectionShell>
 
-          <SectionShell title="آپدیت‌های محصول" subtitle="" icon={Bell}>
+          <SectionShell title="آپدیت‌های محصول" subtitle="رویدادها، نسخه‌های جدید و گزارش‌های پیشرفت محصول را در این بخش منتشر کن." icon={Bell}>
             <div className="space-y-3 rounded-3xl border border-slate-100 bg-gradient-to-br from-slate-50 via-white to-violet-50/50 p-3.5 ring-1 ring-slate-100/80">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
@@ -2700,7 +2757,7 @@ function ProductManageDetail({
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="rounded-full bg-violet-50 px-2 py-0.5 text-[10px] font-black text-violet-700 ring-1 ring-violet-100 transition group-hover:bg-violet-600 group-hover:text-white">{u.type}</span>
+                          <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-black ring-1 transition", getProductUpdateBadgeClass(u.type))}>{u.type}</span>
                           <span className="shrink-0 text-[10px] font-bold text-slate-400">{u.date}</span>
                         </div>
                         <p className="mt-2 text-[12px] font-black text-slate-900">{u.title}</p>
@@ -2737,7 +2794,7 @@ function ProductManageDetail({
             />
           ) : null}
 
-          <SectionShell title="اطلاعات محصول" subtitle="" icon={LayoutGrid}>
+          <SectionShell title="اطلاعات محصول" subtitle="مشخصات اصلی محصول را ویرایش کن؛ این اطلاعات پایه نمایش محصول در سایت هستند." icon={LayoutGrid}>
             <div className="space-y-2.5">
               {[
                 { label: "دسته‌بندی", value: item.category || "—" },

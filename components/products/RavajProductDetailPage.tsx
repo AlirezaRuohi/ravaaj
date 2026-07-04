@@ -1805,6 +1805,21 @@ function EmptyTabState({ text }: { text: string }) {
   );
 }
 
+const PRODUCT_UPDATE_TYPE_BADGE_CLASSES: Record<string, string> = {
+  "گزارش پیشرفت": "bg-emerald-50 text-emerald-700 ring-emerald-100",
+  "ویژگی جدید": "bg-violet-50 text-violet-700 ring-violet-100",
+  "بهبود عملکرد": "bg-sky-50 text-sky-700 ring-sky-100",
+  "رفع باگ": "bg-rose-50 text-rose-700 ring-rose-100",
+  "انتشار نسخه": "bg-indigo-50 text-indigo-700 ring-indigo-100",
+  "خبر مهم": "bg-amber-50 text-amber-700 ring-amber-100",
+  "رشد کاربران": "bg-blue-50 text-blue-700 ring-blue-100",
+  "رویداد/لانچ": "bg-fuchsia-50 text-fuchsia-700 ring-fuchsia-100",
+};
+
+function getProductUpdateTypeBadgeClass(type: string) {
+  return PRODUCT_UPDATE_TYPE_BADGE_CLASSES[type.trim()] ?? "bg-slate-100 text-slate-600 ring-slate-200";
+}
+
 function UpdatesTab({ updates }: { updates: ProductUpdate[] }) {
   return (
     <Card title="آپدیت‌های محصول">
@@ -1815,7 +1830,7 @@ function UpdatesTab({ updates }: { updates: ProductUpdate[] }) {
         {updates.map((update) => (
           <article key={update.title} className="rounded-3xl border border-slate-200 bg-white p-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <span className="rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-black text-emerald-700">{update.type}</span>
+              <span className={cn("rounded-full px-3 py-1.5 text-xs font-black ring-1", getProductUpdateTypeBadgeClass(update.type))}>{update.type}</span>
               <span className="text-xs font-bold text-slate-400">{update.date}</span>
             </div>
             <h3 className="mt-3 text-base font-black text-slate-950">{update.title}</h3>
