@@ -1918,59 +1918,91 @@ function ProductBadgeTypeIcon({ type, className }: { type?: string; className?: 
 function BadgesTab({ product }: { product: ProductDetail }) {
   const badges = normalizeBadgesForDisplay(product.badges);
   if (!badges.length) return null;
+
   return (
     <Card title="نشان‌ها، رتبه‌ها و مجوزها">
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-5">
         {badges.map((badge, index) => {
           const tone = getProductBadgeTypeStyle(badge.type);
-          const content = (
-            <article className="group/badge relative h-full overflow-hidden rounded-[2rem] border border-slate-200 bg-white p-4 text-right shadow-[0_18px_45px_rgba(15,23,42,0.06)] transition-all duration-300 hover:-translate-y-1 hover:border-violet-100 hover:shadow-[0_26px_62px_rgba(79,70,229,0.10)] sm:p-5">
-              <span className={cn("pointer-events-none absolute -left-16 -top-16 h-36 w-36 rounded-full blur-3xl transition duration-500 group-hover/badge:scale-125", tone.glow)} />
-              <span className="pointer-events-none absolute inset-x-6 bottom-0 h-px bg-gradient-to-l from-transparent via-violet-100 to-transparent" />
 
-              <div className="relative flex h-full flex-col gap-4 sm:flex-row sm:items-start">
-                <span className={cn("grid h-20 w-20 shrink-0 place-items-center overflow-hidden rounded-[1.65rem] shadow-sm ring-1 transition duration-300 group-hover/badge:scale-105", tone.iconBox)}>
-                  {badge.imageUrl ? (
-                    <img src={badge.imageUrl} alt={badge.title} className="h-full w-full object-contain p-2" />
-                  ) : (
-                    <ProductBadgeTypeIcon type={badge.type} className={cn("h-9 w-9", tone.icon)} />
-                  )}
-                </span>
+          return (
+            <article
+              key={`${badge.title}-${index}`}
+              className="group/badge relative overflow-hidden rounded-[2.15rem] border border-slate-200 bg-gradient-to-br from-white via-white to-slate-50/70 p-3 text-right shadow-[0_18px_50px_rgba(15,23,42,0.055)] transition-all duration-300 hover:border-violet-100 hover:shadow-[0_28px_70px_rgba(79,70,229,0.10)] sm:p-4"
+            >
+              <span className={cn("pointer-events-none absolute -left-20 -top-20 h-44 w-44 rounded-full blur-3xl transition duration-500 group-hover/badge:scale-125", tone.glow)} />
+              <span className="pointer-events-none absolute inset-x-8 bottom-0 h-px bg-gradient-to-l from-transparent via-violet-100 to-transparent" />
 
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    {badge.type ? (
-                      <span className={cn("inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-black ring-1", tone.chip)}>
-                        <ProductBadgeTypeIcon type={badge.type} className="h-3.5 w-3.5" />
-                        {badge.type}
-                      </span>
-                    ) : null}
-                    <span className="rounded-full bg-slate-100 px-3 py-1.5 text-[11px] font-black text-slate-500 ring-1 ring-slate-200">اعتبار محصول</span>
+              <div className="relative grid gap-4 lg:grid-cols-[minmax(260px,380px)_minmax(0,1fr)] lg:items-stretch">
+                <div className="relative overflow-hidden rounded-[1.8rem] border border-slate-200 bg-white p-3 shadow-inner shadow-slate-100/80 ring-1 ring-white/80">
+                  <div className="flex min-h-[220px] items-center justify-center rounded-[1.45rem] bg-[radial-gradient(circle_at_top_right,rgba(124,58,237,0.07),transparent_36%),linear-gradient(135deg,#ffffff,#f8fafc)] p-3 sm:min-h-[260px]">
+                    {badge.imageUrl ? (
+                      <img
+                        src={badge.imageUrl}
+                        alt={badge.title}
+                        className="max-h-[320px] w-full max-w-full rounded-2xl object-contain"
+                      />
+                    ) : (
+                      <div className={cn("grid h-28 w-28 place-items-center rounded-[2rem] ring-1", tone.iconBox)}>
+                        <ProductBadgeTypeIcon type={badge.type} className={cn("h-12 w-12", tone.icon)} />
+                      </div>
+                    )}
                   </div>
 
-                  <h3 className="mt-3 break-words text-lg font-black leading-8 text-slate-950 [overflow-wrap:anywhere]">{badge.title}</h3>
-
-                  {badge.description ? (
-                    <p className="mt-2 overflow-hidden break-words rounded-2xl bg-slate-50/80 px-3 py-2 text-sm font-semibold leading-7 text-slate-600 [display:-webkit-box] [-webkit-box-orient:vertical] [-webkit-line-clamp:3] [overflow-wrap:anywhere]">
-                      {badge.description}
-                    </p>
+                  {badge.imageUrl ? (
+                    <a
+                      href={badge.imageUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="group/image mt-3 inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-slate-50 px-3 py-2.5 text-xs font-black text-slate-600 ring-1 ring-slate-200 transition duration-300 hover:bg-violet-50 hover:text-violet-700 hover:ring-violet-100"
+                    >
+                      <ImageIcon className="h-4 w-4 transition duration-300 group-hover/image:scale-110" />
+                      مشاهده تصویر کامل
+                    </a>
                   ) : null}
+                </div>
+
+                <div className="flex min-w-0 flex-col justify-between rounded-[1.8rem] border border-slate-100 bg-white/90 p-4 sm:p-5">
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {badge.type ? (
+                        <span className={cn("inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-black ring-1", tone.chip)}>
+                          <ProductBadgeTypeIcon type={badge.type} className="h-3.5 w-3.5" />
+                          {badge.type}
+                        </span>
+                      ) : null}
+                      <span className="rounded-full bg-slate-100 px-3 py-1.5 text-[11px] font-black text-slate-500 ring-1 ring-slate-200">مدرک اعتبار محصول</span>
+                    </div>
+
+                    <h3 className="mt-4 break-words text-xl font-black leading-9 text-slate-950 [overflow-wrap:anywhere] sm:text-2xl sm:leading-10">
+                      {badge.title}
+                    </h3>
+
+                    {badge.description ? (
+                      <p className="mt-3 whitespace-pre-line break-words rounded-[1.35rem] bg-slate-50/90 px-4 py-3 text-sm font-semibold leading-8 text-slate-600 ring-1 ring-slate-100 [overflow-wrap:anywhere]">
+                        {badge.description}
+                      </p>
+                    ) : (
+                      <p className="mt-3 rounded-[1.35rem] bg-slate-50/70 px-4 py-3 text-sm font-bold leading-7 text-slate-400 ring-1 ring-slate-100">
+                        برای این نشان هنوز توضیحی ثبت نشده است.
+                      </p>
+                    )}
+                  </div>
 
                   {badge.link ? (
-                    <span className="mt-4 inline-flex items-center gap-2 rounded-2xl bg-violet-50 px-3.5 py-2 text-xs font-black text-violet-700 ring-1 ring-violet-100 transition duration-300 group-hover/badge:bg-violet-600 group-hover/badge:text-white group-hover/badge:ring-violet-600">
-                      <ExternalLink className="h-4 w-4 transition duration-300 group-hover/badge:-translate-x-1" />
-                      مشاهده مدرک
-                    </span>
+                    <a
+                      href={badge.link}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="group/link mt-4 inline-flex w-fit items-center gap-2 rounded-2xl bg-violet-600 px-4 py-2.5 text-xs font-black text-white shadow-[0_14px_28px_rgba(109,40,217,0.16)] transition duration-300 hover:bg-violet-700 hover:shadow-[0_18px_38px_rgba(109,40,217,0.24)]"
+                    >
+                      <ExternalLink className="h-4 w-4 transition duration-300 group-hover/link:-translate-x-1" />
+                      مشاهده صفحه مرجع
+                    </a>
                   ) : null}
                 </div>
               </div>
             </article>
-          );
-
-          return badge.link ? (
-            <a key={`${badge.title}-${index}`} href={badge.link} target="_blank" rel="noreferrer" className="block h-full">{content}</a>
-          ) : (
-            <div key={`${badge.title}-${index}`} className="h-full">{content}</div>
           );
         })}
       </div>

@@ -658,7 +658,7 @@ export default function RavajHeader({
                 action={SEARCH_PATH}
                 method="GET"
                 onSubmit={submitSearch}
-                className={`relative hidden h-12 min-[1360px]:h-[52px] min-[1440px]:h-14 items-center overflow-hidden rounded-[27px] border border-[#EEF2F7] bg-white text-[#111827] shadow-[0_16px_38px_rgba(17,24,39,.08)] transition-[width,box-shadow,transform] duration-300 hover:-translate-y-0.5 hover:shadow-[0_22px_54px_rgba(109,40,217,.12)] min-[1200px]:flex ${
+                className={`relative hidden h-12 min-[1360px]:h-[52px] min-[1440px]:h-14 items-center overflow-hidden rounded-[27px] border border-[#EEF2F7] bg-white text-[#111827] shadow-[0_16px_38px_rgba(17,24,39,.08)] transition-[width,box-shadow] duration-300 hover:shadow-[0_22px_54px_rgba(109,40,217,.12)] min-[1200px]:flex ${
                   isSearchOpen ? "w-[285px] min-[1200px]:w-[270px] min-[1240px]:w-[290px] min-[1360px]:w-[330px] min-[1440px]:w-[380px] 2xl:w-[440px]" : "w-12 min-[1280px]:w-14"
                 }`}
               >
