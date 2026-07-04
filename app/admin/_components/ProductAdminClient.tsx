@@ -1406,6 +1406,8 @@ function ProductEditor({
   const [manualGalleryUrls, setManualGalleryUrls] = useState("");
   const [manualVideoOpen, setManualVideoOpen] = useState(false);
   const [badgeDraft, setBadgeDraft] = useState<ProductBadgeItem>({ title: "", type: "", imageUrl: "", link: "", description: "" });
+  const [editingBadgeIndex, setEditingBadgeIndex] = useState<number | null>(null);
+  const [badgeDeleteCandidate, setBadgeDeleteCandidate] = useState<{ badge: ProductBadgeItem; index: number } | null>(null);
   const [updateDraft, setUpdateDraft] = useState<ProductUpdateItem>({ title: "", type: "آپدیت", date: new Date().toLocaleDateString("fa-IR", { year: "numeric", month: "long", day: "numeric" }), description: "" });
 
   const visibleProductOptions = useMemo(
@@ -1413,20 +1415,38 @@ function ProductEditor({
     [draft.id, draft.slug, productOptions, selectedProduct?.id],
   );
 
-  function addAdminBadge() {
+  function resetAdminBadgeEditor() {
+    setBadgeDraft({ title: "", type: "", imageUrl: "", link: "", description: "" });
+    setEditingBadgeIndex(null);
+  }
+
+  function editAdminBadge(index: number) {
+    const badge = draft.badges[index];
+    if (!badge) return;
+    setBadgeDraft({
+      title: badge.title ?? "",
+      type: badge.type ?? "",
+      imageUrl: badge.imageUrl ?? "",
+      link: badge.link ?? "",
+      description: badge.description ?? "",
+    });
+    setEditingBadgeIndex(index);
+  }
+
+  function saveAdminBadge() {
     const title = badgeDraft.title.trim();
     if (!title) return;
-    set("badges", [
-      ...draft.badges,
-      {
-        title,
-        type: badgeDraft.type?.trim() || "نشان",
-        imageUrl: badgeDraft.imageUrl?.trim() || "",
-        link: badgeDraft.link?.trim() || "",
-        description: badgeDraft.description?.trim() || "",
-      },
-    ]);
-    setBadgeDraft({ title: "", type: "", imageUrl: "", link: "", description: "" });
+    const duplicate = draft.badges.some((badge, index) => badge.title === title && index !== editingBadgeIndex);
+    if (duplicate) return;
+    const normalizedBadge: ProductBadgeItem = {
+      title,
+      type: badgeDraft.type?.trim() || "نشان",
+      imageUrl: badgeDraft.imageUrl?.trim() || "",
+      link: badgeDraft.link?.trim() || "",
+      description: badgeDraft.description?.trim() || "",
+    };
+    set("badges", editingBadgeIndex === null ? [...draft.badges, normalizedBadge] : draft.badges.map((badge, index) => (index === editingBadgeIndex ? normalizedBadge : badge)));
+    resetAdminBadgeEditor();
   }
 
   async function uploadAdminBadgeImage(file?: File) {
@@ -1435,8 +1455,15 @@ function ProductEditor({
   }
 
 
-  function removeAdminBadge(index: number) {
-    set("badges", draft.badges.filter((_, i) => i !== index));
+  function requestRemoveAdminBadge(badge: ProductBadgeItem, index: number) {
+    setBadgeDeleteCandidate({ badge, index });
+  }
+
+  function confirmRemoveAdminBadge() {
+    if (!badgeDeleteCandidate) return;
+    set("badges", draft.badges.filter((_, i) => i !== badgeDeleteCandidate.index));
+    if (editingBadgeIndex === badgeDeleteCandidate.index) resetAdminBadgeEditor();
+    setBadgeDeleteCandidate(null);
   }
 
   function toggleRelatedProduct(slug: string) {
@@ -1612,10 +1639,13 @@ function ProductEditor({
                 <div className="rounded-[1.6rem] bg-gradient-to-br from-violet-50 via-white to-amber-50 p-4 ring-1 ring-violet-100">
                   <div className="mb-3 flex items-center justify-between gap-2">
                     <div>
-                      <p className="text-sm font-black text-slate-900">نشان‌ها، رتبه‌ها و مجوزها</p>
-                      <p className="mt-1 text-[11px] font-bold text-slate-500">برای هر نشان می‌توانی تصویر، لینک مدرک و توضیح جدا ثبت کنی.</p>
+                      <p className="text-sm font-black text-slate-900">{editingBadgeIndex === null ? "ثبت نشان جدید" : `ویرایش نشان «${draft.badges[editingBadgeIndex]?.title || badgeDraft.title || "انتخاب‌شده"}»`}</p>
+                      <p className="mt-1 text-[11px] font-bold text-slate-500">برای هر نشان می‌توانی تصویر، لینک مدرک و توضیح جدا ثبت کنی؛ برای ویرایش روی کارت نشان کلیک کن.</p>
                     </div>
-                    <ShieldCheck className="h-5 w-5 text-violet-600" />
+                    <div className="flex items-center gap-2">
+                      {editingBadgeIndex !== null ? <button type="button" onClick={resetAdminBadgeEditor} className="rounded-2xl bg-white px-3 py-1.5 text-[10px] font-black text-slate-500 ring-1 ring-violet-100 transition hover:bg-violet-50 hover:text-violet-700">انصراف</button> : null}
+                      <ShieldCheck className="h-5 w-5 text-violet-600" />
+                    </div>
                   </div>
                   <div className="grid gap-2 md:grid-cols-2">
                     <TextInput value={badgeDraft.title} onChange={(v) => setBadgeDraft((prev) => ({ ...prev, title: v }))} placeholder="عنوان نشان؛ مثل نماد اعتماد" />
@@ -1642,31 +1672,64 @@ function ProductEditor({
                       <button type="button" onClick={() => setBadgeDraft((prev) => ({ ...prev, imageUrl: "" }))} className="rounded-full p-1.5 text-slate-300 transition hover:bg-rose-50 hover:text-rose-500"><X className="h-3.5 w-3.5" /></button>
                     </div>
                   ) : null}
-                  <button type="button" onClick={addAdminBadge} className="mt-3 inline-flex h-10 items-center gap-2 rounded-2xl bg-violet-700 px-4 text-xs font-black text-white shadow-lg shadow-violet-100 transition hover:-translate-y-0.5 hover:bg-violet-800">
-                    <Bookmark className="h-4 w-4" /> افزودن نشان
+                  <button type="button" onClick={saveAdminBadge} className="mt-3 inline-flex h-10 items-center gap-2 rounded-2xl bg-violet-700 px-4 text-xs font-black text-white shadow-lg shadow-violet-100 transition hover:-translate-y-0.5 hover:bg-violet-800">
+                    {editingBadgeIndex === null ? <Bookmark className="h-4 w-4" /> : <PencilLine className="h-4 w-4" />} {editingBadgeIndex === null ? "افزودن نشان" : "ذخیره ویرایش نشان"}
                   </button>
-                  <div className="mt-4 grid gap-2 md:grid-cols-2">
-                    {draft.badges.length ? draft.badges.map((badge, index) => (
-                      <div key={`${badge.title}-${index}`} className="rounded-3xl bg-white p-3 ring-1 ring-violet-100">
-                        <div className="flex gap-3">
-                          <div className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-2xl bg-violet-50 ring-1 ring-violet-100">
-                            {badge.imageUrl ? <img src={badge.imageUrl} alt={badge.title} className="h-full w-full object-cover" /> : <ShieldCheck className="h-5 w-5 text-violet-600" />}
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-start justify-between gap-2">
-                              <div className="min-w-0">
-                                <p className="truncate text-xs font-black text-slate-900">{badge.title}</p>
-                                {badge.type ? <p className="mt-0.5 text-[10px] font-black text-amber-600">{badge.type}</p> : null}
-                              </div>
-                              <button type="button" onClick={() => removeAdminBadge(index)} className="rounded-full p-1 text-rose-500 transition hover:bg-rose-50"><Trash2 className="h-3.5 w-3.5" /></button>
+                  {draft.badges.length ? (
+                    <div className="mt-4 grid gap-2 md:grid-cols-2">
+                      {draft.badges.map((badge, index) => (
+                        <div
+                          key={`${badge.title}-${index}`}
+                          role="button"
+                          tabIndex={0}
+                          onClick={() => editAdminBadge(index)}
+                          onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") editAdminBadge(index); }}
+                          className={cn("cursor-pointer rounded-3xl bg-white p-3 transition hover:-translate-y-0.5 hover:shadow-[0_16px_36px_rgba(124,58,237,0.10)]", editingBadgeIndex === index ? "ring-2 ring-violet-300" : "ring-1 ring-violet-100")}
+                        >
+                          <div className="flex gap-3">
+                            <div className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-2xl bg-violet-50 ring-1 ring-violet-100">
+                              {badge.imageUrl ? <img src={badge.imageUrl} alt={badge.title} className="h-full w-full object-cover" /> : <ShieldCheck className="h-5 w-5 text-violet-600" />}
                             </div>
-                            {badge.description ? <p className="mt-1 line-clamp-2 text-[11px] font-bold leading-5 text-slate-500">{badge.description}</p> : null}
-                            {badge.link ? <a href={badge.link} target="_blank" className="mt-2 inline-flex items-center gap-1 text-[10px] font-black text-violet-700"><ExternalLink className="h-3 w-3" /> مشاهده لینک</a> : null}
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="min-w-0">
+                                  <p className="truncate text-xs font-black text-slate-900">{badge.title}</p>
+                                  <p className="mt-0.5 text-[10px] font-bold text-violet-500">برای ویرایش انتخاب کن</p>
+                                  {badge.type ? <p className="mt-0.5 text-[10px] font-black text-amber-600">{badge.type}</p> : null}
+                                </div>
+                                <button type="button" onClick={(e) => { e.stopPropagation(); requestRemoveAdminBadge(badge, index); }} className="rounded-full p-1 text-rose-500 transition hover:bg-rose-50"><Trash2 className="h-3.5 w-3.5" /></button>
+                              </div>
+                              {badge.description ? <p className="mt-1 line-clamp-2 text-[11px] font-bold leading-5 text-slate-500">{badge.description}</p> : null}
+                              {badge.link ? <a href={badge.link} target="_blank" onClick={(e) => e.stopPropagation()} className="mt-2 inline-flex items-center gap-1 text-[10px] font-black text-violet-700"><ExternalLink className="h-3 w-3" /> مشاهده لینک</a> : null}
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : null}
+                  {badgeDeleteCandidate ? (
+                    <div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950/45 p-4 backdrop-blur-sm" dir="rtl" onClick={() => setBadgeDeleteCandidate(null)}>
+                      <div className="w-full max-w-md overflow-hidden rounded-[2rem] border border-rose-100 bg-white text-right shadow-[0_30px_90px_rgba(15,23,42,0.22)]" onClick={(e) => e.stopPropagation()}>
+                        <div className="relative bg-gradient-to-l from-rose-50 via-white to-violet-50 p-5">
+                          <button type="button" onClick={() => setBadgeDeleteCandidate(null)} className="absolute left-4 top-4 grid h-8 w-8 place-items-center rounded-full bg-white/80 text-slate-400 ring-1 ring-slate-100 transition hover:bg-white hover:text-slate-700"><X className="h-4 w-4" /></button>
+                          <div className="flex items-center gap-3">
+                            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-rose-100 text-rose-600 shadow-sm"><Trash2 className="h-5 w-5" /></span>
+                            <div>
+                              <h3 className="text-base font-black text-slate-900">حذف نشان محصول</h3>
+                              <p className="mt-1 text-[11px] font-bold text-rose-500">این عملیات بدون تایید انجام نمی‌شود.</p>
+                            </div>
+                          </div>
+                        </div>
+                        <div className="p-5 pt-4">
+                          <p className="text-sm font-bold leading-7 text-slate-500">نشان «{badgeDeleteCandidate.badge.title}» از محصول حذف شود؟</p>
+                          <div className="mt-5 flex gap-2">
+                            <button type="button" onClick={confirmRemoveAdminBadge} className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-2xl bg-rose-600 px-4 text-sm font-black text-white shadow-lg shadow-rose-100 transition hover:-translate-y-0.5 hover:bg-rose-700"><Trash2 className="h-4 w-4" /> بله، حذف شود</button>
+                            <button type="button" onClick={() => setBadgeDeleteCandidate(null)} className="inline-flex h-11 items-center justify-center rounded-2xl bg-slate-100 px-5 text-sm font-black text-slate-600 transition hover:bg-slate-200">انصراف</button>
                           </div>
                         </div>
                       </div>
-                    )) : <p className="rounded-3xl border border-dashed border-violet-200 bg-white/70 p-4 text-center text-xs font-black text-violet-300 md:col-span-2">هنوز نشانی ثبت نشده است.</p>}
-                  </div>
+                    </div>
+                  ) : null}
                 </div>
 
                 <div className="rounded-[1.6rem] bg-slate-50 p-4 ring-1 ring-slate-100">
