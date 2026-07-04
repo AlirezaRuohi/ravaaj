@@ -1477,7 +1477,7 @@ function ProductUpdateTypePicker({ value, onChange }: { value: string; onChange:
   const pickerRef = useRef<HTMLDivElement | null>(null);
   const selectedValue = value.trim();
   const selectedMeta = getProductUpdateTypeMeta(selectedValue);
-  const SelectedIcon = selectedMeta.icon;
+  const TriggerIcon = ClipboardList;
 
   useEffect(() => {
     if (!open) return;
@@ -1500,7 +1500,7 @@ function ProductUpdateTypePicker({ value, onChange }: { value: string; onChange:
       >
         <span className="inline-flex items-center gap-2">
           <span className={cn("grid h-7 w-7 place-items-center rounded-lg transition duration-300 group-hover:rotate-6 group-hover:scale-110", PRODUCT_UPDATE_TYPE_TONE_CLASSES[selectedMeta.tone].icon)}>
-            <SelectedIcon className="h-3.5 w-3.5" />
+            <TriggerIcon className="h-3.5 w-3.5" />
           </span>
           {selectedValue || "انتخاب نوع آپدیت"}
         </span>
@@ -1511,7 +1511,6 @@ function ProductUpdateTypePicker({ value, onChange }: { value: string; onChange:
           <div className="grid gap-1.5 sm:grid-cols-2">
             {PRODUCT_UPDATE_TYPE_OPTIONS.map((option) => {
               const selected = selectedValue === option.label;
-              const Icon = option.icon;
               const toneClass = PRODUCT_UPDATE_TYPE_TONE_CLASSES[option.tone];
               return (
                 <button
@@ -1523,12 +1522,7 @@ function ProductUpdateTypePicker({ value, onChange }: { value: string; onChange:
                     selected ? toneClass.selected : toneClass.option,
                   )}
                 >
-                  <span className="inline-flex min-w-0 items-center gap-2">
-                    <span className={cn("grid h-7 w-7 shrink-0 place-items-center rounded-xl transition duration-300 group-hover:scale-110", toneClass.icon)}>
-                      <Icon className="h-3.5 w-3.5" />
-                    </span>
-                    <span className="truncate">{option.label}</span>
-                  </span>
+                  <span className="min-w-0 truncate">{option.label}</span>
                   <span className={cn("grid h-6 w-6 shrink-0 place-items-center rounded-full transition duration-300", selected ? toneClass.check : "bg-slate-50 text-slate-300 group-hover:bg-white")}>
                     <CheckCircle2 className={cn("h-3.5 w-3.5 transition duration-300", selected ? "scale-110 opacity-100" : "opacity-0 group-hover:opacity-60")} />
                   </span>
@@ -2583,7 +2577,7 @@ function ProductManageDetail({
             </div>
           </SectionShell>
 
-          <SectionShell title="محصولات مرتبط" subtitle="با جست‌وجو بین محصولات سایت، چند محصول را تیک بزن و سپس ثبت کن." icon={Link2}>
+          <SectionShell title="محصولات مرتبط" icon={Link2}>
             <div className="rounded-3xl border border-blue-100 bg-gradient-to-br from-blue-50 via-white to-slate-50 p-3 ring-1 ring-blue-100/70">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <div>
