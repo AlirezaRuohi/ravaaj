@@ -62,32 +62,37 @@ function textListValue(value: unknown): string[] {
     .filter(Boolean);
 }
 
-export function normalizeProductBadges(value: unknown, fallbackTags: unknown = []): ProductBadge[] {
-  const source = Array.isArray(value) && value.length ? value : fallbackTags;
-  if (Array.isArray(source)) {
-    return source
-      .map((item): ProductBadge | null => {
-        if (typeof item === "string") {
-          const title = item.trim();
-          return title ? { title } : null;
-        }
-        if (item && typeof item === "object") {
-          const record = item as Record<string, unknown>;
-          const title = textValue(record.title ?? record.name ?? record.label);
-          if (!title) return null;
-          return {
-            title,
-            description: textValue(record.description ?? record.desc) || undefined,
-            imageUrl: textValue(record.imageUrl ?? record.image ?? record.src ?? record.url) || undefined,
-            link: textValue(record.link ?? record.href) || undefined,
-            type: textValue(record.type) || undefined,
-          };
-        }
-        return null;
-      })
-      .filter((item): item is ProductBadge => item !== null);
-  }
-  return textListValue(source).map((title) => ({ title }));
+function hasExplicitBadgeFields(record: Record<string, unknown>): boolean {
+  return ["description", "desc", "imageUrl", "image", "src", "url", "link", "href", "type"].some((key) => Object.prototype.hasOwnProperty.call(record, key));
+}
+
+export function normalizeProductBadges(value: unknown, _fallbackTags: unknown = []): ProductBadge[] {
+  if (!Array.isArray(value)) return [];
+
+  return value
+    .map((item): ProductBadge | null => {
+      // داده‌های قدیمی محصول، تگ‌ها را به‌صورت string یا آبجکتِ فقط title داخل badges می‌گذاشتند.
+      // این موارد نشان واقعی نیستند و نباید در صفحه جزئیات محصول نمایش داده شوند.
+      if (!item || typeof item !== "object" || Array.isArray(item)) return null;
+
+      const record = item as Record<string, unknown>;
+      const title = textValue(record.title ?? record.name ?? record.label);
+      if (!title || !hasExplicitBadgeFields(record)) return null;
+
+      const description = textValue(record.description ?? record.desc);
+      const imageUrl = textValue(record.imageUrl ?? record.image ?? record.src ?? record.url);
+      const link = textValue(record.link ?? record.href);
+      const type = textValue(record.type) || "نشان";
+
+      return {
+        title,
+        description: description || undefined,
+        imageUrl: imageUrl || undefined,
+        link: link || undefined,
+        type,
+      };
+    })
+    .filter((item): item is ProductBadge => item !== null);
 }
 
 function normalizeRelatedProductRefs(value: unknown): string[] {
@@ -402,7 +407,7 @@ export async function dbGetProductBySlug(rawSlug: string, userId?: string): Prom
     discussions: [...liveDiscussions, ...seededWithLikes],
     reactions,
     stats,
-    badges: normalizeProductBadges(rawMeta.badges ?? meta.badges, p.tags),
+    badges: normalizeProductBadges(rawMeta.badges ?? meta.badges),
     updates: normalizeProductUpdates(rawMeta.updates ?? meta.updates),
     similarProducts: resolvedSimilarProducts.length ? resolvedSimilarProducts : relatedProductsToSimilarProducts(rawMeta.relatedProducts ?? meta.similarProducts),
     ...liveInfo,
@@ -571,7 +576,7 @@ export async function dbCreateProduct(input: ProductSubmission, owner: { id: str
       ...(input.galleryUrls ?? []).map((u, i) => ({ src: u, alt: input.name, title: input.galleryNames?.[i] ?? input.name })),
     ],
     stats: { supporters: "0", followers: "0", discussions: "0", rank: "—" },
-    badges: normalizeProductBadges(input.badges, input.tags?.slice(0, 3)),
+    badges: normalizeProductBadges(input.badges),
     features: input.features?.filter(Boolean) ?? [],
     suitableFor: input.suitableFor?.filter(Boolean) ?? [],
     productInfo: [
@@ -615,7 +620,7 @@ export async function dbCreateProduct(input: ProductSubmission, owner: { id: str
       metadata: {
         ...detail,
         documents: input.documents ?? [],
-        badges: normalizeProductBadges(input.badges, input.tags?.slice(0, 3)),
+        badges: normalizeProductBadges(input.badges),
         relatedProducts: input.relatedProducts ?? [],
         similarProducts: input.relatedProducts?.length ? relatedProductsToSimilarProducts(input.relatedProducts) : [],
         iconImage: input.iconImageUrl || "",

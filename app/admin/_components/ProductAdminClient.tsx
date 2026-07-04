@@ -397,24 +397,25 @@ function riskLabel(risk: string) {
   return RISK_OPTIONS.find(([value]) => value === risk)?.[1] ?? risk;
 }
 
+function hasExplicitAdminBadgeFields(record: Record<string, unknown>): boolean {
+  return ["description", "desc", "imageUrl", "image", "src", "url", "link", "href", "type"].some((key) => Object.prototype.hasOwnProperty.call(record, key));
+}
+
 function normalizeAdminBadges(value: unknown): ProductBadgeItem[] {
   if (!Array.isArray(value)) return [];
   return value
     .map((item): ProductBadgeItem | null => {
-      if (typeof item === "string") {
-        const title = item.trim();
-        return title ? { title } : null;
-      }
-      if (!item || typeof item !== "object") return null;
+      // تگ‌های محصول در دیتای قدیمی به شکل string یا آبجکت فقط-title بوده‌اند؛ این‌ها نشان واقعی نیستند.
+      if (!item || typeof item !== "object" || Array.isArray(item)) return null;
       const record = item as Record<string, unknown>;
       const title = typeof record.title === "string" ? record.title.trim() : typeof record.name === "string" ? record.name.trim() : "";
-      if (!title) return null;
+      if (!title || !hasExplicitAdminBadgeFields(record)) return null;
       return {
         title,
         description: typeof record.description === "string" ? record.description.trim() : undefined,
         imageUrl: typeof record.imageUrl === "string" ? record.imageUrl.trim() : undefined,
         link: typeof record.link === "string" ? record.link.trim() : undefined,
-        type: typeof record.type === "string" ? record.type.trim() : undefined,
+        type: typeof record.type === "string" && record.type.trim() ? record.type.trim() : "نشان",
       };
     })
     .filter((item): item is ProductBadgeItem => item !== null);

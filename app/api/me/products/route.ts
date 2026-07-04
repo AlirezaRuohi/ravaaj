@@ -61,7 +61,7 @@ export async function GET() {
         accessModel: meta.accessModel ?? "",
         videoUrl: p.videoUrl ?? (typeof meta.videoUrl === "string" ? meta.videoUrl : ""),
         gallery,
-        badges: normalizeProductBadges(meta.badges, p.tags),
+        badges: normalizeProductBadges(meta.badges),
         updates: Array.isArray(meta.updates) ? meta.updates : [],
         relatedProducts: Array.isArray(meta.relatedProducts) ? meta.relatedProducts.map((x) => typeof x === "string" ? x : (x && typeof x === "object" ? String((x as { slug?: unknown; title?: unknown; name?: unknown }).slug ?? (x as { title?: unknown }).title ?? (x as { name?: unknown }).name ?? "") : "")).filter(Boolean) : [],
         createdAt: p.createdAt.toISOString(),

@@ -1119,11 +1119,12 @@ function StatsStrip({ product, live, extraDiscussions = 0 }: { product: ProductD
 
 function Tabs({ activeTab, setActiveTab, product }: { activeTab: ActiveTab; setActiveTab: (tab: ActiveTab) => void; product: ProductDetail }) {
   // تب‌های خالی نمایش داده نمی‌شوند — «معرفی» و «گفت‌وگوها» همیشه هستند.
+  const visibleBadges = normalizeBadgesForDisplay(product.badges);
   const tabs: { key: ActiveTab; label: string }[] = [
     { key: "intro", label: "معرفی" },
     { key: "discussions", label: "گفت‌وگوها" },
     ...(product.updates.length > 0 ? [{ key: "updates" as ActiveTab, label: "آپدیت‌ها" }] : []),
-    ...(product.badges.length > 0 ? [{ key: "badges" as ActiveTab, label: "نشان‌ها و رتبه‌ها" }] : []),
+    ...(visibleBadges.length > 0 ? [{ key: "badges" as ActiveTab, label: "نشان‌ها و رتبه‌ها" }] : []),
     ...(product.similarProducts.length > 0 ? [{ key: "similar" as ActiveTab, label: "محصولات مشابه" }] : []),
   ];
 
@@ -1830,14 +1831,15 @@ function UpdatesTab({ updates }: { updates: ProductUpdate[] }) {
 function normalizeBadgesForDisplay(value: ProductDetail["badges"]): ProductBadge[] {
   return value
     .map((badge) => {
-      if (typeof badge === "string") return badge.trim() ? { title: badge.trim() } : null;
+      if (!badge || typeof badge !== "object" || Array.isArray(badge)) return null;
       const title = badge.title?.trim();
-      return title ? {
+      const hasExplicitFields = Boolean(badge.description?.trim() || badge.imageUrl?.trim() || badge.link?.trim() || badge.type?.trim());
+      return title && hasExplicitFields ? {
         title,
         description: badge.description?.trim() || undefined,
         imageUrl: badge.imageUrl?.trim() || undefined,
         link: badge.link?.trim() || undefined,
-        type: badge.type?.trim() || undefined,
+        type: badge.type?.trim() || "نشان",
       } : null;
     })
     .filter((badge): badge is ProductBadge => Boolean(badge));
@@ -1845,11 +1847,9 @@ function normalizeBadgesForDisplay(value: ProductDetail["badges"]): ProductBadge
 
 function BadgesTab({ product }: { product: ProductDetail }) {
   const badges = normalizeBadgesForDisplay(product.badges);
+  if (!badges.length) return null;
   return (
     <Card title="نشان‌ها، رتبه‌ها و مجوزها">
-      {badges.length === 0 ? (
-        <EmptyTabState text="هنوز نشان، رتبه یا مجوزی برای این محصول ثبت نشده است." />
-      ) : (
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {badges.map((badge, index) => {
           const content = (
@@ -1879,7 +1879,6 @@ function BadgesTab({ product }: { product: ProductDetail }) {
           );
         })}
       </div>
-      )}
     </Card>
   );
 }

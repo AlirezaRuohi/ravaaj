@@ -84,25 +84,25 @@ function stringArray(value: unknown): string[] {
     .filter(Boolean);
 }
 
-function badgeArray(value: unknown, fallback: unknown = []): JsonRecord[] {
-  const source = Array.isArray(value) && value.length ? value : fallback;
-  if (!Array.isArray(source)) return stringArray(source).map((title) => ({ title }));
-  return source
+function hasExplicitBadgeFields(record: JsonRecord): boolean {
+  return ["description", "desc", "imageUrl", "image", "src", "url", "link", "href", "type"].some((key) => Object.prototype.hasOwnProperty.call(record, key));
+}
+
+function badgeArray(value: unknown, _fallback: unknown = []): JsonRecord[] {
+  if (!Array.isArray(value)) return [];
+  return value
     .map((item): JsonRecord | null => {
-      if (typeof item === "string") {
-        const title = item.trim();
-        return title ? { title } : null;
-      }
-      if (!item || typeof item !== "object") return null;
+      // stringها و آبجکت‌های فقط-title از تگ‌های قدیمی محصول آمده‌اند، نه از سیستم جدید نشان.
+      if (!item || typeof item !== "object" || Array.isArray(item)) return null;
       const record = item as JsonRecord;
       const title = str(record.title ?? record.name ?? record.label);
-      if (!title) return null;
+      if (!title || !hasExplicitBadgeFields(record)) return null;
       return {
         title,
         description: str(record.description ?? record.desc),
         imageUrl: str(record.imageUrl ?? record.image ?? record.src ?? record.url),
         link: str(record.link ?? record.href),
-        type: str(record.type),
+        type: str(record.type) || "نشان",
       };
     })
     .filter((item): item is JsonRecord => item !== null);
@@ -307,7 +307,7 @@ function buildMetadata(args: {
 }) {
   const meta = asRecord(args.existingMeta);
   const tags = stringArray(args.payload.tags ?? meta.tags);
-  const badges = badgeArray(args.payload.badges ?? meta.badges, tags.slice(0, 3));
+  const badges = badgeArray(args.payload.badges ?? meta.badges);
   const relatedProducts = stringArray(args.payload.relatedProducts ?? meta.relatedProducts);
   const updates = updateArray(args.payload.updates ?? meta.updates);
   const features = stringArray(args.payload.features ?? meta.features);
@@ -455,7 +455,7 @@ function toAdminProduct(p: any) {
     }))
     .filter((x) => x.src);
   const tags = stringArray(p.tags ?? meta.tags);
-  const badges = badgeArray(meta.badges, tags.slice(0, 3));
+  const badges = badgeArray(meta.badges);
   const relatedProducts = stringArray(meta.relatedProducts);
   const updates = updateArray(meta.updates);
   const scheduledApprovalAt = str(meta.scheduledApprovalAt);
