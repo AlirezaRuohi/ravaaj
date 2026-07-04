@@ -88,6 +88,7 @@ import {
   Send,
   Settings,
   Share2,
+  Sparkles,
   ShieldCheck,
   Star,
   Target,
