@@ -921,11 +921,12 @@ function Step2({
   }
 
   async function handleCover(file: File | undefined) {
-    if (!checkFile(file, MEDIA_UPLOAD_RULES.cover)) return;
+    const selectedFile = file;
+    if (!selectedFile || !checkFile(selectedFile, MEDIA_UPLOAD_RULES.cover)) return;
     setBusy("cover");
     setError("");
     try {
-      const { url, name } = await uploadToServer(file, "image");
+      const { url, name } = await uploadToServer(selectedFile, "image");
       setForm((f) => ({ ...f, coverImageUrl: url, coverImageName: name }));
     } catch (err) {
       setError(err instanceof Error ? err.message : "آپلود تصویر ناموفق بود.");
@@ -954,11 +955,12 @@ function Step2({
   }
 
   async function handleVideoFile(file: File | undefined) {
-    if (!checkFile(file, MEDIA_UPLOAD_RULES.video)) return;
+    const selectedFile = file;
+    if (!selectedFile || !checkFile(selectedFile, MEDIA_UPLOAD_RULES.video)) return;
     setBusy("video");
     setError("");
     try {
-      const { url } = await uploadToServer(file, "video");
+      const { url } = await uploadToServer(selectedFile, "video");
       setForm((f) => ({ ...f, videoFileUrl: url }));
     } catch (err) {
       setError(err instanceof Error ? err.message : "آپلود ویدیو ناموفق بود.");
