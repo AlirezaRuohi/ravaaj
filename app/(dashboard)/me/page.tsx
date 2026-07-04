@@ -1457,7 +1457,6 @@ const PRODUCT_UPDATE_BADGE_CLASSES: Record<string, string> = {
 const PRODUCT_BADGE_TYPE_OPTIONS: Array<{ label: string; hint: string; icon: LucideIcon; active: string; inactive: string; iconClass: string }> = [
   { label: "مجوز", hint: "تأیید رسمی یا قانونی", icon: ShieldCheck, active: "border-emerald-300 bg-emerald-50 text-emerald-800 ring-emerald-100 shadow-emerald-100", inactive: "border-slate-100 bg-white text-slate-500 hover:border-emerald-200 hover:bg-emerald-50/70 hover:text-emerald-700", iconClass: "bg-emerald-100 text-emerald-700" },
   { label: "گواهی", hint: "گواهی فنی، آموزشی یا تخصصی", icon: ClipboardList, active: "border-sky-300 bg-sky-50 text-sky-800 ring-sky-100 shadow-sky-100", inactive: "border-slate-100 bg-white text-slate-500 hover:border-sky-200 hover:bg-sky-50/70 hover:text-sky-700", iconClass: "bg-sky-100 text-sky-700" },
-  { label: "رتبه", hint: "جایگاه در ارزیابی یا رقابت", icon: Star, active: "border-amber-300 bg-amber-50 text-amber-800 ring-amber-100 shadow-amber-100", inactive: "border-slate-100 bg-white text-slate-500 hover:border-amber-200 hover:bg-amber-50/70 hover:text-amber-700", iconClass: "bg-amber-100 text-amber-700" },
   { label: "افتخار", hint: "دستاورد، جایزه یا انتخاب ویژه", icon: Award, active: "border-violet-300 bg-violet-50 text-violet-800 ring-violet-100 shadow-violet-100", inactive: "border-slate-100 bg-white text-slate-500 hover:border-violet-200 hover:bg-violet-50/70 hover:text-violet-700", iconClass: "bg-violet-100 text-violet-700" },
 ];
 
@@ -1470,7 +1469,7 @@ function BadgeTypeButtonGroup({ value, onChange }: { value: string; onChange: (v
   return (
     <div className="rounded-2xl border border-violet-100 bg-white/70 p-2">
       <p className="mb-2 text-[10px] font-black text-slate-500">نوع نشان را انتخاب کن</p>
-      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-2 sm:grid-cols-3">
         {PRODUCT_BADGE_TYPE_OPTIONS.map((option) => {
           const selected = selectedValue === option.label;
           const Icon = option.icon;
