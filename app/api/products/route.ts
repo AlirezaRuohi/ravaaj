@@ -15,7 +15,7 @@ export async function POST(request: Request) {
   }
 
   const body = (await request.json().catch(() => ({}))) as Partial<ProductSubmission>;
-  if (!body.name || !body.tagline || !body.description || !body.category) {
+  if (!body.name || !body.tagline || !body.shortDescription || !body.description || !body.category) {
     return NextResponse.json({ message: "اطلاعات اصلی محصول کامل نیست." }, { status: 400 });
   }
 

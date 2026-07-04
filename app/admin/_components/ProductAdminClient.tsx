@@ -101,6 +101,7 @@ type AdminProduct = {
   title: string;
   slug: string;
   tagline: string;
+  shortDescription: string;
   description: string;
   category: string;
   kind: string;
@@ -164,6 +165,7 @@ type Draft = {
   title: string;
   slug: string;
   tagline: string;
+  shortDescription: string;
   description: string;
   category: string;
   kind: string;
@@ -216,6 +218,7 @@ const EMPTY_DRAFT: Draft = {
   title: "",
   slug: "",
   tagline: "",
+  shortDescription: "",
   description: "",
   category: "",
   kind: "website",
@@ -284,6 +287,9 @@ const KIND_OPTIONS = [
   ["api", "API"],
 ];
 const STAGE_OPTIONS = ["ایده اولیه", "در حال ساخت", "نسخه آزمایشی", "آماده عرضه"];
+const PRODUCT_TAGLINE_MAX_LENGTH = 60;
+const PRODUCT_SHORT_DESCRIPTION_MAX_LENGTH = 180;
+const PRODUCT_DESCRIPTION_MAX_LENGTH = 2000;
 const CONTACT_METHOD_OPTIONS = [
   { value: "email", label: "ایمیل", field: "email", placeholder: "hello@example.com", hint: "وقتی این گزینه فعال باشد، فیلد ایمیل ساخته می‌شود و در خروجی تماس محصول ذخیره می‌شود." },
   { value: "telegram", label: "تلگرام", field: "telegram", placeholder: "@ravaj_support", hint: "آیدی یا لینک تلگرام محصول/مالک را وارد کن." },
@@ -543,6 +549,7 @@ function draftFromProduct(p: AdminProduct): Draft {
     title: p.title ?? "",
     slug: p.slug ?? "",
     tagline: p.tagline ?? "",
+    shortDescription: p.shortDescription ?? "",
     description: p.description ?? "",
     category: p.category ?? "",
     kind: p.kind ?? "website",
@@ -624,12 +631,17 @@ function Field({ label, children, hint }: { label: string; children: ReactNode; 
   );
 }
 
-function TextInput({ value, onChange, placeholder, type = "text" }: { value: string; onChange: (value: string) => void; placeholder?: string; type?: string }) {
-  return <input type={type} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} className="admin-input" />;
+function TextInput({ value, onChange, placeholder, type = "text", maxLength }: { value: string; onChange: (value: string) => void; placeholder?: string; type?: string; maxLength?: number }) {
+  return <input type={type} value={value} maxLength={maxLength} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} className="admin-input" />;
 }
 
-function TextArea({ value, onChange, placeholder, rows = 4 }: { value: string; onChange: (value: string) => void; placeholder?: string; rows?: number }) {
-  return <textarea value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} rows={rows} className="admin-textarea" />;
+function TextArea({ value, onChange, placeholder, rows = 4, maxLength }: { value: string; onChange: (value: string) => void; placeholder?: string; rows?: number; maxLength?: number }) {
+  return (
+    <div className="relative">
+      <textarea value={value} maxLength={maxLength} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} rows={rows} className="admin-textarea" />
+      {maxLength ? <span className="pointer-events-none absolute bottom-2 left-3 rounded-full bg-white/85 px-2 py-0.5 text-[10px] font-black text-slate-400">{value.length}/{maxLength}</span> : null}
+    </div>
+  );
 }
 
 function Select({ value, onChange, children }: { value: string; onChange: (value: string) => void; children: ReactNode }) {
@@ -1873,8 +1885,13 @@ function ProductEditor({
               <Field label="تاریخ رونمایی/لانچ"><TextInput type="datetime-local" value={draft.launchAt} onChange={(v) => set("launchAt", v)} /></Field>
             </div>
             <div className="mt-3 space-y-3">
-              <Field label="تگ‌لاین"><TextInput value={draft.tagline} onChange={(v) => set("tagline", v)} placeholder="یک جمله کوتاه برای کارت محصول" /></Field>
-              <Field label="توضیحات کامل"><TextArea value={draft.description} onChange={(v) => set("description", v)} rows={6} /></Field>
+              <Field label="توضیح زیر عنوان" hint={`${draft.tagline.length}/${PRODUCT_TAGLINE_MAX_LENGTH} کاراکتر؛ برای خط کوتاه زیر نام محصول.`}>
+                <TextInput value={draft.tagline} onChange={(v) => set("tagline", v)} placeholder="وب‌سایت رزرو آنلاین میز برای کافه‌ها و رستوران‌ها" maxLength={PRODUCT_TAGLINE_MAX_LENGTH} />
+              </Field>
+              <Field label="توضیح کوتاه هدر محصول" hint="این متن فقط زیر عنوان و آیکون صفحه جزئیات نمایش داده می‌شود و با معرفی کامل فرق دارد.">
+                <TextArea value={draft.shortDescription} onChange={(v) => set("shortDescription", v)} rows={3} maxLength={PRODUCT_SHORT_DESCRIPTION_MAX_LENGTH} placeholder="رزرویار به رستوران‌ها و کافه‌ها کمک می‌کند رزرو میزها را آنلاین، ساده و منظم مدیریت کنند..." />
+              </Field>
+              <Field label="معرفی کامل محصول"><TextArea value={draft.description} onChange={(v) => set("description", v)} rows={6} maxLength={PRODUCT_DESCRIPTION_MAX_LENGTH} /></Field>
               <Field label="تگ‌ها" hint="برای جست‌وجو و دسته‌بندی؛ با کاما، ویرگول فارسی یا خط جدید جدا کن."><TextInput value={draft.tags} onChange={(v) => set("tags", v)} placeholder="AI، SaaS، ابزار تیمی" /></Field>
               <div className="space-y-3">
                 <div className="rounded-[1.6rem] bg-gradient-to-br from-violet-50 via-white to-amber-50 p-4 ring-1 ring-violet-100">

@@ -62,6 +62,10 @@ type ProductCategory =
 
 type ContactMethod = "email" | "telegram" | "phone" | "website";
 
+const PRODUCT_TAGLINE_MAX_LENGTH = 60;
+const PRODUCT_SHORT_DESCRIPTION_MAX_LENGTH = 180;
+const PRODUCT_DESCRIPTION_MAX_LENGTH = 2000;
+
 type ProductBadgeDraft = {
   title: string;
   description: string;
@@ -84,6 +88,7 @@ interface FormData {
   category: ProductCategory;
   stage: ProductStage;
   tagline: string;
+  shortDescription: string;
   description: string;
   tags: string[];
   badges: ProductBadgeDraft[];
@@ -120,6 +125,7 @@ const INITIAL_FORM: FormData = {
   category: "",
   stage: "ایده اولیه",
   tagline: "",
+  shortDescription: "",
   description: "",
   tags: [],
   badges: [],
@@ -510,23 +516,35 @@ function Step1({
         </div>
 
         <div>
-          <FieldLabel required>جمله معرفی (Tagline)</FieldLabel>
+          <FieldLabel required>توضیح زیر عنوان</FieldLabel>
           <TextInput
             value={form.tagline}
             onChange={(v) => setForm((f) => ({ ...f, tagline: v }))}
-            placeholder="در یک جمله کوتاه محصولت رو توصیف کن..."
-            maxLength={120}
+            placeholder="مثلاً: وب‌سایت رزرو آنلاین میز برای کافه‌ها و رستوران‌ها"
+            maxLength={PRODUCT_TAGLINE_MAX_LENGTH}
+          />
+          <p className="mt-1 text-[11px] font-bold text-slate-400">{form.tagline.length}/{PRODUCT_TAGLINE_MAX_LENGTH} کاراکتر</p>
+        </div>
+
+        <div>
+          <FieldLabel required>توضیح کوتاه هدر محصول</FieldLabel>
+          <TextArea
+            value={form.shortDescription}
+            onChange={(v) => setForm((f) => ({ ...f, shortDescription: v }))}
+            placeholder="مثلاً: رزرویار به رستوران‌ها و کافه‌ها کمک می‌کند رزرو میزها را آنلاین، ساده و منظم مدیریت کنند..."
+            rows={3}
+            maxLength={PRODUCT_SHORT_DESCRIPTION_MAX_LENGTH}
           />
         </div>
 
         <div>
-          <FieldLabel required>توضیحات کامل</FieldLabel>
+          <FieldLabel required>معرفی کامل محصول</FieldLabel>
           <TextArea
             value={form.description}
             onChange={(v) => setForm((f) => ({ ...f, description: v }))}
-            placeholder="بنویس محصول چه مشکلی رو حل می‌کنه، برای کیه و چرا ارزش داره..."
+            placeholder="بنویس محصول چه مشکلی رو حل می‌کند، برای چه کسانی است و چرا ارزش دارد..."
             rows={6}
-            maxLength={2000}
+            maxLength={PRODUCT_DESCRIPTION_MAX_LENGTH}
           />
         </div>
       </SectionCard>
@@ -1248,8 +1266,9 @@ function Step4({ form }: { form: FormData }) {
         <ReviewRow label="نام محصول" value={form.name} />
         <ReviewRow label="دسته‌بندی" value={form.category} />
         <ReviewRow label="مرحله" value={form.stage} />
-        <ReviewRow label="جمله معرفی" value={form.tagline} />
-        <ReviewRow label="توضیحات" value={form.description} />
+        <ReviewRow label="توضیح زیر عنوان" value={form.tagline} />
+        <ReviewRow label="توضیح کوتاه هدر" value={form.shortDescription} />
+        <ReviewRow label="معرفی کامل" value={form.description} />
         <ReviewRow label="برچسب‌ها" value={form.tags.join("، ") || undefined} />
         <ReviewRow label="نشان‌ها" value={form.badges.map((badge) => badge.title).join("، ") || undefined} />
         <ReviewRow label="محصولات مرتبط" value={form.relatedProducts.join("، ") || undefined} />
@@ -1305,7 +1324,7 @@ export default function ProductSubmitForm({ embedded = false }: { embedded?: boo
   const [error, setError] = useState("");
 
   function canNext(): boolean {
-    if (step === 0) return !!(form.name && form.category && form.tagline && form.description);
+    if (step === 0) return !!(form.name && form.category && form.tagline && form.shortDescription && form.description);
     if (step === 1) return true;
     if (step === 2) return form.contactMethods.length > 0;
     return true;

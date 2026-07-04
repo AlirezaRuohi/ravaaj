@@ -110,6 +110,8 @@ export type ProductDetail = {
   name: string;
   slug: string;
   tagline: string;
+  /** توضیح کوتاهِ مخصوص هدر صفحه محصول؛ جدا از معرفی کامل. */
+  shortDescription?: string;
   description: string;
   kind: ProductKind;
   status: ProductStatus;
@@ -163,6 +165,7 @@ export const defaultProduct: ProductDetail = {
   name: "رزرویار",
   slug: "rezervyar",
   tagline: "وب‌سایت رزرو آنلاین میز برای کافه‌ها و رستوران‌ها",
+  shortDescription: "رزرویار به رستوران‌ها و کافه‌ها کمک می‌کند رزرو میزها را آنلاین، ساده و منظم مدیریت کنند. کاربران می‌توانند میز دلخواه خود را انتخاب کنند و بدون تماس تلفنی درخواست رزرو ثبت کنند.",
   description:
     "رزرویار به رستوران‌ها و کافه‌ها کمک می‌کند رزرو میزها را آنلاین، ساده و منظم مدیریت کنند. کاربران می‌توانند میز دلخواه خود را انتخاب کنند، زمان رزرو را ببینند و بدون تماس تلفنی درخواست رزرو ثبت کنند.",
   kind: "website",
@@ -724,7 +727,9 @@ function ProductHeroCard({ product, onVoteClick, hasVoted, interaction }: { prod
         </div>
       </div>
 
-      <p className="mt-4 text-[13px] font-semibold leading-7 text-slate-500 sm:mt-5 sm:text-[14px] sm:leading-8 xl:text-[15px]">{product.description}</p>
+      {product.shortDescription ? (
+        <p className="mt-4 text-[13px] font-semibold leading-7 text-slate-500 sm:mt-5 sm:text-[14px] sm:leading-8 xl:text-[15px]">{product.shortDescription}</p>
+      ) : null}
 
       <div className="mt-5 grid grid-cols-1 gap-2 text-sm font-bold text-slate-600 sm:mt-6 sm:grid-cols-2 sm:gap-3">
         <InfoPill label="سازنده" value={product.creator.name} />

@@ -15,6 +15,7 @@ export type ProductSummary = {
   name: string;
   slug: string;
   tagline: string;
+  shortDescription?: string;
   description: string;
   kind: string;
   status: string;
@@ -48,6 +49,9 @@ export type PublicProductMetadata = Partial<ProductDetail> & {
   image?: unknown;
   gallery?: unknown;
   videoUrl?: unknown;
+  shortDescription?: unknown;
+  heroDescription?: unknown;
+  summary?: unknown;
 };
 
 export function textValue(value: unknown): string {
@@ -290,6 +294,7 @@ export async function dbListProducts(): Promise<ProductSummary[]> {
       name: p.title,
       slug: p.slug,
       tagline: p.tagline ?? meta.tagline ?? "",
+      shortDescription: textValue(meta.shortDescription ?? meta.heroDescription ?? meta.summary),
       description: p.description ?? meta.description ?? p.tagline ?? "",
       kind: p.kind ?? meta.kind ?? "website",
       status: p.stage ?? meta.status ?? "active",
@@ -419,6 +424,7 @@ export async function dbGetProductBySlug(rawSlug: string, userId?: string): Prom
     name: meta.name ?? p.title,
     slug: p.slug,
     tagline: p.tagline ?? meta.tagline ?? "",
+    shortDescription: textValue(rawMeta.shortDescription ?? rawMeta.heroDescription ?? rawMeta.summary),
     description: p.description ?? meta.description ?? "",
     category: p.category ?? meta.category ?? "",
     kind: (p.kind ?? meta.kind ?? "website") as ProductKind,
@@ -455,6 +461,7 @@ export type ProductSubmission = {
   category: string;
   stage: string;
   tagline: string;
+  shortDescription?: string;
   description: string;
   tags: string[];
   badges?: ProductBadge[];
@@ -573,6 +580,7 @@ export async function dbCreateProduct(input: ProductSubmission, owner: { id: str
     name: input.name,
     slug,
     tagline: input.tagline,
+    shortDescription: textValue(input.shortDescription),
     description: input.description,
     kind,
     status: "building",
@@ -666,7 +674,7 @@ export async function dbCreateProduct(input: ProductSubmission, owner: { id: str
 export async function dbUpdateProduct(
   slug: string,
   userId: string,
-  fields: { name?: string; tagline?: string; description?: string; category?: string; iconUrl?: string; coverUrl?: string; videoUrl?: string; gallery?: unknown; badges?: unknown; relatedProducts?: unknown; updates?: unknown; website?: string; platform?: string; language?: string; accessModel?: string; launchAt?: string },
+  fields: { name?: string; tagline?: string; shortDescription?: string; description?: string; category?: string; iconUrl?: string; coverUrl?: string; videoUrl?: string; gallery?: unknown; badges?: unknown; relatedProducts?: unknown; updates?: unknown; website?: string; platform?: string; language?: string; accessModel?: string; launchAt?: string },
 ) {
   const p = await prisma.product.findUnique({ where: { slug }, select: { creatorId: true, metadata: true, coverImage: true, gallery: true, title: true, tags: true } });
   if (!p) return { ok: false as const, status: 404, error: "Product not found" };
@@ -676,6 +684,7 @@ export async function dbUpdateProduct(
   const data: { title?: string; tagline?: string | null; description?: string | null; category?: string | null; coverImage?: string | null; videoUrl?: string | null; gallery?: object; website?: string | null } = {};
   if (typeof fields.name === "string" && fields.name.trim()) { data.title = fields.name.trim(); meta.name = data.title; }
   if (typeof fields.tagline === "string") { data.tagline = fields.tagline.trim() || null; meta.tagline = data.tagline || ""; }
+  if (typeof fields.shortDescription === "string") { meta.shortDescription = fields.shortDescription.trim(); meta.heroDescription = meta.shortDescription; }
   if (typeof fields.description === "string") { data.description = fields.description.trim() || null; meta.description = data.description || ""; }
   if (typeof fields.category === "string") { const c = fields.category.trim(); data.category = c || null; meta.category = c; }
   // اطلاعاتِ محصول (قابلِ ویرایش): لینک رسمی + پلتفرم + زبان + مدلِ دسترسی → در metadata.

@@ -1375,6 +1375,10 @@ function StatusList({
 
 type ProductSortMode = "latest" | "needsAction" | "published" | "requests";
 
+const PRODUCT_TAGLINE_MAX_LENGTH = 60;
+const PRODUCT_SHORT_DESCRIPTION_MAX_LENGTH = 180;
+const PRODUCT_DESCRIPTION_MAX_LENGTH = 2000;
+
 type ProductDashboardItem = WorkItem & {
   updatedAt: number;
   requests: number;
@@ -1382,6 +1386,7 @@ type ProductDashboardItem = WorkItem & {
   slug: string;
   name: string;
   tagline: string;
+  shortDescription: string;
   category: string;
   description: string;
   rawStatus: string;
@@ -2904,7 +2909,7 @@ function ProductsDashboardPanel() {
     };
     fetch("/api/me/products", { credentials: "include" })
       .then((r) => r.json())
-      .then((d: { products?: Array<{ slug: string; title: string; tagline?: string; description?: string; category?: string; status: string; viewCount?: number; saveCount?: number; reactionCount?: number; discussionCount?: number; supportCount?: number; followerCount?: number; cover?: string; icon?: string; videoUrl?: string; gallery?: ProductGalleryItem[]; badges?: unknown; relatedProducts?: string[]; updates?: unknown; website?: string; platform?: string; language?: string; accessModel?: string; createdAt?: string }> }) => {
+      .then((d: { products?: Array<{ slug: string; title: string; tagline?: string; shortDescription?: string; description?: string; category?: string; status: string; viewCount?: number; saveCount?: number; reactionCount?: number; discussionCount?: number; supportCount?: number; followerCount?: number; cover?: string; icon?: string; videoUrl?: string; gallery?: ProductGalleryItem[]; badges?: unknown; relatedProducts?: string[]; updates?: unknown; website?: string; platform?: string; language?: string; accessModel?: string; createdAt?: string }> }) => {
         if (!active) return;
         const mapped: ProductDashboardItem[] = (d.products ?? []).map((p, i) => {
           const s = STATUS_FA[p.status] ?? { label: p.status, tone: "violet" as Tone, action: "مشاهده" };
@@ -2922,6 +2927,7 @@ function ProductsDashboardPanel() {
             slug: p.slug,
             name: p.title,
             tagline: p.tagline ?? "",
+            shortDescription: p.shortDescription ?? "",
             category: p.category ?? "",
             description: p.description ?? "",
             rawStatus: p.status,
@@ -3009,6 +3015,7 @@ function ProductsDashboardPanel() {
     name: vals.name,
     tagline: vals.tagline,
     subtitle: vals.tagline || p.category || "محصول رواج",
+    shortDescription: vals.shortDescription,
     description: vals.description,
     category: vals.category,
     platform: vals.platform ?? p.platform,
@@ -3029,7 +3036,7 @@ function ProductsDashboardPanel() {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       credentials: "include",
-      body: JSON.stringify({ name: vals.name, tagline: vals.tagline, description: vals.description, category: vals.category, platform: vals.platform, language: vals.language, accessModel: vals.accessModel, website: vals.website, badges: productListFromText(vals.badges ?? "").map((title) => ({ title })) }),
+      body: JSON.stringify({ name: vals.name, tagline: vals.tagline, shortDescription: vals.shortDescription, description: vals.description, category: vals.category, platform: vals.platform, language: vals.language, accessModel: vals.accessModel, website: vals.website, badges: productListFromText(vals.badges ?? "").map((title) => ({ title })) }),
     }).catch(() => {});
   };
 
@@ -3053,16 +3060,17 @@ function ProductsDashboardPanel() {
           heading="ویرایش محصول"
           fields={[
             { key: "name", label: "نام محصول" },
-            { key: "tagline", label: "جمله معرفی (Tagline)" },
+            { key: "tagline", label: "توضیح زیر عنوان", maxLength: PRODUCT_TAGLINE_MAX_LENGTH, hint: `${(editing.tagline ?? "").length}/${PRODUCT_TAGLINE_MAX_LENGTH} کاراکتر` },
+            { key: "shortDescription", label: "توضیح کوتاه هدر محصول", type: "textarea", maxLength: PRODUCT_SHORT_DESCRIPTION_MAX_LENGTH, hint: "این متن فقط زیر عنوان و آیکون صفحه محصول نمایش داده می‌شود." },
             { key: "category", label: "دسته‌بندی" },
             { key: "platform", label: "پلتفرم" },
             { key: "language", label: "زبان" },
             { key: "accessModel", label: "مدل دسترسی" },
             { key: "website", label: "لینک رسمی" },
             { key: "badges", label: "نشان‌های محصول", type: "textarea" },
-            { key: "description", label: "توضیحات کامل", type: "textarea" },
+            { key: "description", label: "معرفی کامل محصول", type: "textarea", maxLength: PRODUCT_DESCRIPTION_MAX_LENGTH },
           ]}
-          initial={{ name: editing.name, tagline: editing.tagline, category: editing.category, platform: editing.platform, language: editing.language, accessModel: editing.accessModel, website: editing.website, badges: productTextFromList(editing.badges), description: editing.description }}
+          initial={{ name: editing.name, tagline: editing.tagline, shortDescription: editing.shortDescription, category: editing.category, platform: editing.platform, language: editing.language, accessModel: editing.accessModel, website: editing.website, badges: productTextFromList(editing.badges), description: editing.description }}
           onSave={saveEdit}
           onCancel={() => setEditing(null)}
         />
@@ -5275,7 +5283,7 @@ function ConfirmDeleteModal({ message, title = "حذف از داشبورد", con
 }
 
 // مودال ویرایش موجودیت‌های خود کاربر (نیاز/محصول/کمپین)
-type EditField = { key: string; label: string; type?: "input" | "textarea" | "select"; options?: { value: string; label: string }[] };
+type EditField = { key: string; label: string; type?: "input" | "textarea" | "select"; options?: { value: string; label: string }[]; maxLength?: number; hint?: string };
 function EditEntityModal({ heading, fields, initial, onSave, onCancel }: { heading: string; fields: EditField[]; initial: Record<string, string>; onSave: (values: Record<string, string>) => void; onCancel: () => void }) {
   const [values, setValues] = useState<Record<string, string>>(initial);
   const set = (k: string, v: string) => setValues((s) => ({ ...s, [k]: v }));
@@ -5290,8 +5298,12 @@ function EditEntityModal({ heading, fields, initial, onSave, onCancel }: { headi
           {fields.map((f) => (
             <label key={f.key} className="block">
               <span className="mb-1.5 block text-xs font-black text-slate-600">{f.label}</span>
+              {f.hint ? <span className="mb-1.5 block text-[11px] font-bold leading-5 text-slate-400">{f.hint}</span> : null}
               {f.type === "textarea" ? (
-                <textarea value={values[f.key] ?? ""} onChange={(e) => set(f.key, e.target.value)} className="min-h-24 w-full resize-none rounded-2xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-sm font-semibold leading-7 text-slate-700 outline-none transition focus:border-violet-300 focus:bg-white focus:ring-4 focus:ring-violet-100" />
+                <div className="relative">
+                  <textarea value={values[f.key] ?? ""} maxLength={f.maxLength} onChange={(e) => set(f.key, e.target.value)} className="min-h-24 w-full resize-none rounded-2xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-sm font-semibold leading-7 text-slate-700 outline-none transition focus:border-violet-300 focus:bg-white focus:ring-4 focus:ring-violet-100" />
+                  {f.maxLength ? <span className="pointer-events-none absolute bottom-2 left-3 rounded-full bg-white/85 px-2 py-0.5 text-[10px] font-black text-slate-400">{(values[f.key] ?? "").length}/{f.maxLength}</span> : null}
+                </div>
               ) : f.type === "select" ? (
                 <select value={values[f.key] ?? ""} onChange={(e) => set(f.key, e.target.value)} className="h-11 w-full cursor-pointer rounded-2xl border border-slate-200 bg-slate-50/70 px-3 text-sm font-bold text-slate-800 outline-none transition focus:border-violet-300 focus:bg-white focus:ring-4 focus:ring-violet-100">
                   {(f.options ?? []).map((o) => (
@@ -5299,7 +5311,7 @@ function EditEntityModal({ heading, fields, initial, onSave, onCancel }: { headi
                   ))}
                 </select>
               ) : (
-                <input value={values[f.key] ?? ""} onChange={(e) => set(f.key, e.target.value)} className="h-11 w-full rounded-2xl border border-slate-200 bg-slate-50/70 px-3 text-sm font-bold text-slate-800 outline-none transition focus:border-violet-300 focus:bg-white focus:ring-4 focus:ring-violet-100" />
+                <input value={values[f.key] ?? ""} maxLength={f.maxLength} onChange={(e) => set(f.key, e.target.value)} className="h-11 w-full rounded-2xl border border-slate-200 bg-slate-50/70 px-3 text-sm font-bold text-slate-800 outline-none transition focus:border-violet-300 focus:bg-white focus:ring-4 focus:ring-violet-100" />
               )}
             </label>
           ))}

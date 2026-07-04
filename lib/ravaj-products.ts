@@ -68,6 +68,8 @@ export type ProductDetail = {
   name: string;
   slug: string;
   tagline: string;
+  /** توضیح کوتاهِ مخصوص هدر صفحه محصول؛ جدا از معرفی کامل. */
+  shortDescription?: string;
   description: string;
   kind: ProductKind;
   status: ProductStatus;

@@ -13,6 +13,7 @@ type ProductSavePayload = {
   name?: unknown;
   slug?: unknown;
   tagline?: unknown;
+  shortDescription?: unknown;
   description?: unknown;
   category?: unknown;
   kind?: unknown;
@@ -360,6 +361,8 @@ function buildMetadata(args: {
     name: args.title,
     slug: args.slug,
     tagline: str(args.payload.tagline ?? meta.tagline),
+    shortDescription: str(args.payload.shortDescription ?? meta.shortDescription ?? meta.heroDescription ?? meta.summary),
+    heroDescription: str(args.payload.shortDescription ?? meta.shortDescription ?? meta.heroDescription ?? meta.summary),
     description: str(args.payload.description ?? meta.description),
     kind: args.kind,
     status: publicStatusFromReview(args.status),
@@ -494,6 +497,7 @@ function toAdminProduct(p: any) {
     name: p.title,
     slug: p.slug,
     tagline: p.tagline ?? "",
+    shortDescription: str(meta.shortDescription ?? meta.heroDescription ?? meta.summary),
     description: p.description ?? "",
     category: p.category ?? "",
     kind: p.kind ?? "",
@@ -591,7 +595,8 @@ export async function getAdminProduct(idOrSlug: string) {
 export async function createAdminProduct(payload: ProductSavePayload, ctx: ProductAdminContext) {
   const title = str(payload.title ?? payload.name);
   if (!title) return { ok: false as const, status: 400, error: "عنوان محصول الزامی است." };
-  if (!str(payload.tagline)) return { ok: false as const, status: 400, error: "تگ‌لاین محصول الزامی است." };
+  if (!str(payload.tagline)) return { ok: false as const, status: 400, error: "توضیح زیر عنوان محصول الزامی است." };
+  if (!str(payload.shortDescription)) return { ok: false as const, status: 400, error: "توضیح کوتاه هدر محصول الزامی است." };
   if (!str(payload.description)) return { ok: false as const, status: 400, error: "توضیحات محصول الزامی است." };
   if (!str(payload.category)) return { ok: false as const, status: 400, error: "دسته‌بندی محصول الزامی است." };
   const creatorId = str(payload.creatorId);

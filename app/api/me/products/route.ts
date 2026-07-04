@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db/prisma";
-import { normalizeProductBadges, resolveProductCover, resolveProductIcon, type PublicProductMetadata } from "@/lib/data/products";
+import { normalizeProductBadges, resolveProductCover, resolveProductIcon, textValue, type PublicProductMetadata } from "@/lib/data/products";
 import { getSessionUserId } from "@/lib/auth/session";
 
 export const dynamic = "force-dynamic";
@@ -44,6 +44,7 @@ export async function GET() {
         slug: p.slug,
         title: p.title,
         tagline: p.tagline,
+        shortDescription: textValue(meta.shortDescription ?? meta.heroDescription ?? meta.summary),
         description: p.description,
         category: p.category,
         status: p.status,
