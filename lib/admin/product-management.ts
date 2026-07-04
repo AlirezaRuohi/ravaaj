@@ -84,25 +84,53 @@ function stringArray(value: unknown): string[] {
     .filter(Boolean);
 }
 
-function hasExplicitBadgeFields(record: JsonRecord): boolean {
-  return ["description", "desc", "imageUrl", "image", "src", "url", "link", "href", "type"].some((key) => Object.prototype.hasOwnProperty.call(record, key));
+function normalizeComparableText(value: string): string {
+  return value.replace(/[ي]/g, "ی").replace(/[ك]/g, "ک").replace(/‌/g, " ").replace(/\s+/g, " ").trim().toLowerCase();
 }
 
-function badgeArray(value: unknown, _fallback: unknown = []): JsonRecord[] {
+function tagTitleSet(value: unknown): Set<string> {
+  return new Set(stringArray(value).map(normalizeComparableText).filter(Boolean));
+}
+
+function isGenericBadgeType(value: string): boolean {
+  const normalized = normalizeComparableText(value);
+  return !normalized || ["نشان", "badge", "badges", "رتبه", "مجوز", "افتخار"].includes(normalized);
+}
+
+function shouldHideLegacyTagBadge(args: { title: string; type: string; description: string; imageUrl: string; link: string; productTags: Set<string> }): boolean {
+  if (!args.productTags.has(normalizeComparableText(args.title))) return false;
+  return !args.description && !args.imageUrl && !args.link && isGenericBadgeType(args.type);
+}
+
+function badgeArray(value: unknown, productTags: unknown = []): JsonRecord[] {
   if (!Array.isArray(value)) return [];
+  const tagSet = tagTitleSet(productTags);
   return value
     .map((item): JsonRecord | null => {
-      // stringها و آبجکت‌های فقط-title از تگ‌های قدیمی محصول آمده‌اند، نه از سیستم جدید نشان.
+      if (typeof item === "string") {
+        const title = item.trim();
+        if (!title || tagSet.has(normalizeComparableText(title))) return null;
+        return { title };
+      }
+
       if (!item || typeof item !== "object" || Array.isArray(item)) return null;
       const record = item as JsonRecord;
       const title = str(record.title ?? record.name ?? record.label);
-      if (!title || !hasExplicitBadgeFields(record)) return null;
+      if (!title) return null;
+
+      const description = str(record.description ?? record.desc);
+      const imageUrl = str(record.imageUrl ?? record.image ?? record.src ?? record.url);
+      const link = str(record.link ?? record.href);
+      const type = str(record.type);
+
+      if (shouldHideLegacyTagBadge({ title, type, description, imageUrl, link, productTags: tagSet })) return null;
+
       return {
         title,
-        description: str(record.description ?? record.desc),
-        imageUrl: str(record.imageUrl ?? record.image ?? record.src ?? record.url),
-        link: str(record.link ?? record.href),
-        type: str(record.type) || "نشان",
+        description,
+        imageUrl,
+        link,
+        type,
       };
     })
     .filter((item): item is JsonRecord => item !== null);
@@ -307,7 +335,7 @@ function buildMetadata(args: {
 }) {
   const meta = asRecord(args.existingMeta);
   const tags = stringArray(args.payload.tags ?? meta.tags);
-  const badges = badgeArray(args.payload.badges ?? meta.badges);
+  const badges = badgeArray(args.payload.badges ?? meta.badges, tags);
   const relatedProducts = stringArray(args.payload.relatedProducts ?? meta.relatedProducts);
   const updates = updateArray(args.payload.updates ?? meta.updates);
   const features = stringArray(args.payload.features ?? meta.features);
@@ -455,7 +483,7 @@ function toAdminProduct(p: any) {
     }))
     .filter((x) => x.src);
   const tags = stringArray(p.tags ?? meta.tags);
-  const badges = badgeArray(meta.badges);
+  const badges = badgeArray(meta.badges, tags);
   const relatedProducts = stringArray(meta.relatedProducts);
   const updates = updateArray(meta.updates);
   const scheduledApprovalAt = str(meta.scheduledApprovalAt);

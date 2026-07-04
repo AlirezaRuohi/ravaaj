@@ -62,34 +62,59 @@ function textListValue(value: unknown): string[] {
     .filter(Boolean);
 }
 
-function hasExplicitBadgeFields(record: Record<string, unknown>): boolean {
-  return ["description", "desc", "imageUrl", "image", "src", "url", "link", "href", "type"].some((key) => Object.prototype.hasOwnProperty.call(record, key));
+function normalizeComparableText(value: string): string {
+  return value.replace(/[ي]/g, "ی").replace(/[ك]/g, "ک").replace(/‌/g, " ").replace(/\s+/g, " ").trim().toLowerCase();
 }
 
-export function normalizeProductBadges(value: unknown, _fallbackTags: unknown = []): ProductBadge[] {
+function tagTitleSet(value: unknown): Set<string> {
+  return new Set(textListValue(value).map(normalizeComparableText).filter(Boolean));
+}
+
+function isGenericBadgeType(value: string): boolean {
+  const normalized = normalizeComparableText(value);
+  return !normalized || ["نشان", "badge", "badges", "رتبه", "مجوز", "افتخار"].includes(normalized);
+}
+
+function shouldHideLegacyTagBadge(args: { title: string; type: string; description: string; imageUrl: string; link: string; productTags: Set<string> }): boolean {
+  if (!args.productTags.has(normalizeComparableText(args.title))) return false;
+  return !args.description && !args.imageUrl && !args.link && isGenericBadgeType(args.type);
+}
+
+export function normalizeProductBadges(value: unknown, productTags: unknown = []): ProductBadge[] {
   if (!Array.isArray(value)) return [];
+
+  const tagSet = tagTitleSet(productTags);
 
   return value
     .map((item): ProductBadge | null => {
-      // داده‌های قدیمی محصول، تگ‌ها را به‌صورت string یا آبجکتِ فقط title داخل badges می‌گذاشتند.
-      // این موارد نشان واقعی نیستند و نباید در صفحه جزئیات محصول نمایش داده شوند.
+      if (typeof item === "string") {
+        const title = item.trim();
+        if (!title || tagSet.has(normalizeComparableText(title))) return null;
+        return { title };
+      }
+
       if (!item || typeof item !== "object" || Array.isArray(item)) return null;
 
       const record = item as Record<string, unknown>;
       const title = textValue(record.title ?? record.name ?? record.label);
-      if (!title || !hasExplicitBadgeFields(record)) return null;
+      if (!title) return null;
 
       const description = textValue(record.description ?? record.desc);
       const imageUrl = textValue(record.imageUrl ?? record.image ?? record.src ?? record.url);
       const link = textValue(record.link ?? record.href);
-      const type = textValue(record.type) || "نشان";
+      const type = textValue(record.type);
+
+      // ریشهٔ باگ: در نسخه‌های قبلی، تگ‌های محصول داخل metadata.badges ذخیره شده‌اند
+      // و گاهی بعد از یک بار ذخیره با type عمومی «نشان» برمی‌گشتند. اگر عنوانِ badge دقیقاً
+      // یکی از تگ‌های همان محصول باشد و هیچ تصویر/لینک/توضیح معناداری نداشته باشد، نشان واقعی نیست.
+      if (shouldHideLegacyTagBadge({ title, type, description, imageUrl, link, productTags: tagSet })) return null;
 
       return {
         title,
         description: description || undefined,
         imageUrl: imageUrl || undefined,
         link: link || undefined,
-        type,
+        type: type || undefined,
       };
     })
     .filter((item): item is ProductBadge => item !== null);
@@ -407,7 +432,7 @@ export async function dbGetProductBySlug(rawSlug: string, userId?: string): Prom
     discussions: [...liveDiscussions, ...seededWithLikes],
     reactions,
     stats,
-    badges: normalizeProductBadges(rawMeta.badges ?? meta.badges),
+    badges: normalizeProductBadges(rawMeta.badges ?? meta.badges, p.tags),
     updates: normalizeProductUpdates(rawMeta.updates ?? meta.updates),
     similarProducts: resolvedSimilarProducts.length ? resolvedSimilarProducts : relatedProductsToSimilarProducts(rawMeta.relatedProducts ?? meta.similarProducts),
     ...liveInfo,
@@ -576,7 +601,7 @@ export async function dbCreateProduct(input: ProductSubmission, owner: { id: str
       ...(input.galleryUrls ?? []).map((u, i) => ({ src: u, alt: input.name, title: input.galleryNames?.[i] ?? input.name })),
     ],
     stats: { supporters: "0", followers: "0", discussions: "0", rank: "—" },
-    badges: normalizeProductBadges(input.badges),
+    badges: normalizeProductBadges(input.badges, input.tags),
     features: input.features?.filter(Boolean) ?? [],
     suitableFor: input.suitableFor?.filter(Boolean) ?? [],
     productInfo: [
@@ -620,7 +645,7 @@ export async function dbCreateProduct(input: ProductSubmission, owner: { id: str
       metadata: {
         ...detail,
         documents: input.documents ?? [],
-        badges: normalizeProductBadges(input.badges),
+        badges: normalizeProductBadges(input.badges, input.tags),
         relatedProducts: input.relatedProducts ?? [],
         similarProducts: input.relatedProducts?.length ? relatedProductsToSimilarProducts(input.relatedProducts) : [],
         iconImage: input.iconImageUrl || "",
@@ -643,7 +668,7 @@ export async function dbUpdateProduct(
   userId: string,
   fields: { name?: string; tagline?: string; description?: string; category?: string; iconUrl?: string; coverUrl?: string; videoUrl?: string; gallery?: unknown; badges?: unknown; relatedProducts?: unknown; updates?: unknown; website?: string; platform?: string; language?: string; accessModel?: string; launchAt?: string },
 ) {
-  const p = await prisma.product.findUnique({ where: { slug }, select: { creatorId: true, metadata: true, coverImage: true, gallery: true, title: true } });
+  const p = await prisma.product.findUnique({ where: { slug }, select: { creatorId: true, metadata: true, coverImage: true, gallery: true, title: true, tags: true } });
   if (!p) return { ok: false as const, status: 404, error: "Product not found" };
   if (p.creatorId !== userId) return { ok: false as const, status: 403, error: "Not your product" };
 
@@ -717,7 +742,7 @@ export async function dbUpdateProduct(
   }
 
   if (fields.badges !== undefined) {
-    meta.badges = normalizeProductBadges(fields.badges);
+    meta.badges = normalizeProductBadges(fields.badges, p.tags);
   }
 
   if (fields.relatedProducts !== undefined) {
