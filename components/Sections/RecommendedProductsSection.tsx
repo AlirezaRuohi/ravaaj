@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import React, { useEffect, useMemo, useState } from "react";
 import { getProductFallbackIconText, getProductFallbackIconTone } from "@/lib/product-fallback-icon";
+import { UserAvatar } from "@/components/UserAvatar";
 import {
   AppWindow,
   ArrowUpRight,
@@ -19,10 +20,16 @@ import {
   MonitorSmartphone,
   Package,
   PenTool,
+  MessageCircle,
   Rocket,
   Star,
-  Zap,
+  ThumbsUp,
 } from "lucide-react";
+
+type ProductParticipant = {
+  name: string;
+  avatar?: string | null;
+};
 
 type Product = {
   slug: string;
@@ -39,6 +46,8 @@ type Product = {
   votes: string;
   comments: number;
   growth: string;
+  participants: ProductParticipant[];
+  participantCount: number;
   badge?: string;
   badgeTone?: "purple" | "green" | "blue" | "orange";
   visual: "lesson" | "fitness" | "taskino" | "invoice" | "landing" | "box" | "code";
@@ -74,6 +83,8 @@ const products: Record<string, Product> = {
     votes: "1,980",
     comments: 112,
     growth: "+24%",
+    participants: [],
+    participantCount: 0,
     badge: "محبوب",
     badgeTone: "purple",
     visual: "lesson",
@@ -93,6 +104,8 @@ const products: Record<string, Product> = {
     votes: "1,620",
     comments: 68,
     growth: "+12%",
+    participants: [],
+    participantCount: 0,
     badge: "جدید",
     badgeTone: "green",
     visual: "fitness",
@@ -112,6 +125,8 @@ const products: Record<string, Product> = {
     votes: "2,450",
     comments: 124,
     growth: "+18%",
+    participants: [],
+    participantCount: 0,
     badge: "ترند",
     badgeTone: "purple",
     visual: "taskino",
@@ -131,6 +146,8 @@ const products: Record<string, Product> = {
     votes: "1,420",
     comments: 81,
     growth: "+13%",
+    participants: [],
+    participantCount: 0,
     badge: "کاربردی",
     badgeTone: "blue",
     visual: "invoice",
@@ -150,6 +167,8 @@ const products: Record<string, Product> = {
     votes: "1,760",
     comments: 96,
     growth: "+19%",
+    participants: [],
+    participantCount: 0,
     badge: "ترند",
     badgeTone: "purple",
     visual: "landing",
@@ -169,6 +188,8 @@ const products: Record<string, Product> = {
     votes: "1,120",
     comments: 53,
     growth: "+10%",
+    participants: [],
+    participantCount: 0,
     badge: "پرفروش",
     badgeTone: "orange",
     visual: "box",
@@ -188,6 +209,8 @@ const products: Record<string, Product> = {
     votes: "1,340",
     comments: 74,
     growth: "+15%",
+    participants: [],
+    participantCount: 0,
     badge: "در حال رشد",
     badgeTone: "blue",
     visual: "code",
@@ -293,6 +316,34 @@ function Metric({
   );
 }
 
+const PARTICIPANT_FALLBACK_AVATARS = ["violet:i", "emerald:i", "sky:i", "amber:i", "rose:i"] as const;
+
+function ParticipantStack({ participants, total }: { participants: ProductParticipant[]; total: number }) {
+  const visible = participants.slice(0, 3);
+  if (!visible.length) return null;
+
+  const overflow = Math.max(0, total - visible.length);
+
+  return (
+    <div className="flex -space-x-2 space-x-reverse" aria-label="کاربرانی که از این محصول حمایت، رای یا گفت‌وگو ثبت کرده‌اند">
+      {visible.map((participant, index) => (
+        <UserAvatar
+          key={`${participant.name}-${participant.avatar ?? index}`}
+          name={participant.name}
+          avatar={participant.avatar || PARTICIPANT_FALLBACK_AVATARS[index % PARTICIPANT_FALLBACK_AVATARS.length]}
+          className="h-8 w-8 rounded-full border-2 border-white text-[10px] shadow-sm ring-1 ring-slate-100"
+          imgClassName="h-full w-full object-cover"
+        />
+      ))}
+      {overflow > 0 ? (
+        <span className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-white bg-slate-100 text-[10px] font-black text-slate-500 shadow-sm ring-1 ring-slate-100">
+          +{overflow.toLocaleString("fa-IR")}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
 function ProductCard({ product, variant = "regular" }: { product: Product; variant?: CardVariant }) {
   const Icon = product.icon;
   const CategoryIcon = product.categoryIcon;
@@ -344,21 +395,12 @@ function ProductCard({ product, variant = "regular" }: { product: Product; varia
 
           <div className="mt-auto pt-5 sm:pt-6">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex -space-x-2 space-x-reverse">
-                {["م", "س", "ع", "+8"].map((item) => (
-                  <span
-                    key={item}
-                    className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-white bg-slate-100 text-[10px] font-black text-slate-500"
-                  >
-                    {item}
-                  </span>
-                ))}
-              </div>
+              <ParticipantStack participants={product.participants} total={product.participantCount} />
 
               <div className="grid w-full flex-1 grid-cols-3 gap-0">
                 <Metric label="رشد" value={product.growth} positive />
-                <Metric label="نظر" value={String(product.comments)} icon={CheckCircle2} />
-                <Metric label="رای" value={product.votes} icon={Zap} />
+                <Metric label="نظر" value={String(product.comments)} icon={MessageCircle} />
+                <Metric label="رای" value={product.votes} icon={ThumbsUp} />
               </div>
             </div>
 
@@ -440,8 +482,8 @@ function ProductCard({ product, variant = "regular" }: { product: Product; varia
 
         <div className={cn("mt-auto -mx-2 grid grid-cols-3 gap-0 border-t border-slate-50 px-1 pt-4", isCompact ? "pt-4 xl:pt-5" : "pt-4")}>
           <Metric label="رشد" value={product.growth} positive />
-          <Metric label="نظر" value={String(product.comments)} icon={CheckCircle2} />
-          <Metric label="رای" value={product.votes} icon={Zap} />
+          <Metric label="نظر" value={String(product.comments)} icon={MessageCircle} />
+          <Metric label="رای" value={product.votes} icon={ThumbsUp} />
         </div>
 
         <Link
@@ -616,6 +658,9 @@ type ApiProduct = {
   supportCount?: number;
   discussionCount?: number;
   followerCount?: number;
+  growthPercent?: number;
+  participants?: ProductParticipant[];
+  participantCount?: number;
   rank?: number;
 };
 const SLOT_ORDER = ["taskino", "fitness", "lesson", "codesnap", "smartbox", "landino", "factorino"] as const;
@@ -649,7 +694,12 @@ function mergeRealProduct(slot: Product, real: ApiProduct, index: number): Produ
   const Icon = TAB_ICON[tab] ?? slot.icon;
   const supportCount = Number(real.supportCount ?? 0);
   const discussionCount = Number(real.discussionCount ?? 0);
-  const growth = supportCount > 0 ? `+${Math.min(99, Math.max(1, Math.round(supportCount / 2)))}%` : "+0%";
+  const growthPercent = Number.isFinite(Number(real.growthPercent))
+    ? Math.round(Number(real.growthPercent))
+    : supportCount > 0
+      ? Math.min(99, Math.max(1, Math.round(supportCount / 2)))
+      : 0;
+  const growth = `+${Math.max(0, Math.min(99, growthPercent))}%`;
 
   return {
     ...slot,
@@ -667,6 +717,8 @@ function mergeRealProduct(slot: Product, real: ApiProduct, index: number): Produ
     votes: compactCount(supportCount),
     comments: Number.isFinite(discussionCount) ? discussionCount : 0,
     growth,
+    participants: real.participants ?? [],
+    participantCount: Number(real.participantCount ?? real.participants?.length ?? 0),
     badge: index === 0 ? "تازه" : undefined,
     badgeTone: index === 0 ? "green" : undefined,
     visual: VISUAL_ORDER[index % VISUAL_ORDER.length],

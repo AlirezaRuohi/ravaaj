@@ -11,6 +11,11 @@ import { getProductRank, computeRanking } from "@/lib/data/ranking";
 import { dbCreateNotification, dbUnreadReplyDiscussionIds } from "@/lib/data/notifications";
 import { slugify as makeSlug, decodeSlug } from "@/lib/slugify";
 
+export type ProductParticipant = {
+  name: string;
+  avatar?: string | null;
+};
+
 export type ProductSummary = {
   name: string;
   slug: string;
@@ -26,6 +31,9 @@ export type ProductSummary = {
   supportCount: number;
   discussionCount: number;
   followerCount: number;
+  growthPercent: number;
+  participants: ProductParticipant[];
+  participantCount: number;
   rank: number;
   releasedAt: string;
 };
@@ -290,6 +298,52 @@ function clearCoverFromGallery(gallery: unknown, oldCover: string): Record<strin
 
 type ProductRow = NonNullable<Awaited<ReturnType<typeof prisma.product.findUnique>>>;
 
+type ProductGrowthScore = { recent: number; previous: number };
+
+const PRODUCT_GROWTH_WINDOW_DAYS = 7;
+const PRODUCT_GROWTH_MAX_PERCENT = 99;
+const PRODUCT_PARTICIPANT_INTERACTION_TYPES = new Set(["support", "vote"]);
+const PRODUCT_GROWTH_INTERACTION_WEIGHTS: Record<string, number> = {
+  support: 3,
+  vote: 3,
+  follow: 2,
+  save: 1,
+};
+
+function clampProductGrowth(value: number): number {
+  if (!Number.isFinite(value)) return 0;
+  return Math.max(0, Math.min(PRODUCT_GROWTH_MAX_PERCENT, Math.round(value)));
+}
+
+function calculateProductGrowthPercent(score?: ProductGrowthScore): number {
+  const recent = score?.recent ?? 0;
+  const previous = score?.previous ?? 0;
+  if (recent <= 0 && previous <= 0) return 0;
+  if (previous <= 0) return clampProductGrowth(recent * 10);
+  return clampProductGrowth(((recent - previous) / previous) * 100);
+}
+
+function addProductGrowthEvent(map: Map<string, ProductGrowthScore>, slug: string | undefined, weight: number, createdAt: Date, recentStart: Date, previousStart: Date) {
+  if (!slug || weight <= 0 || createdAt < previousStart) return;
+  const current = map.get(slug) ?? { recent: 0, previous: 0 };
+  if (createdAt >= recentStart) current.recent += weight;
+  else current.previous += weight;
+  map.set(slug, current);
+}
+
+function pushProductParticipant(
+  map: Map<string, Map<string, ProductParticipant>>,
+  slug: string | undefined,
+  input: { key?: string | null; name?: string | null; avatar?: string | null },
+) {
+  if (!slug) return;
+  const name = textValue(input.name) || "کاربر رواج";
+  const key = input.key || `${name}:${input.avatar ?? ""}`;
+  const byUser = map.get(slug) ?? new Map<string, ProductParticipant>();
+  if (!byUser.has(key)) byUser.set(key, { name, avatar: input.avatar ?? null });
+  map.set(slug, byUser);
+}
+
 export async function dbListProducts(): Promise<ProductSummary[]> {
   const [rows, rankMap] = await Promise.all([
     prisma.product.findMany({
@@ -300,8 +354,79 @@ export async function dbListProducts(): Promise<ProductSummary[]> {
     }),
     computeRanking(),
   ]);
+
+  if (!rows.length) return [];
+
+  const productIds = rows.map((p) => p.id);
+  const productSlugs = rows.map((p) => p.slug);
+  const slugByProductId = new Map(rows.map((p) => [p.id, p.slug]));
+  const now = new Date();
+  const recentStart = new Date(now.getTime() - PRODUCT_GROWTH_WINDOW_DAYS * 24 * 60 * 60 * 1000);
+  const previousStart = new Date(now.getTime() - PRODUCT_GROWTH_WINDOW_DAYS * 2 * 24 * 60 * 60 * 1000);
+
+  const [interactionRows, reactionRows, discussionRows, replyRows] = await Promise.all([
+    prisma.entityInteraction.findMany({
+      where: { entityType: "product", slug: { in: productSlugs } },
+      orderBy: { createdAt: "desc" },
+      select: { slug: true, type: true, createdAt: true, userId: true, user: { select: { name: true, avatar: true } } },
+    }),
+    prisma.reaction.findMany({
+      where: { productId: { in: productIds } },
+      orderBy: { createdAt: "desc" },
+      select: { productId: true, createdAt: true, userId: true, user: { select: { name: true, avatar: true } } },
+    }),
+    prisma.discussion.findMany({
+      where: { productId: { in: productIds } },
+      orderBy: { createdAt: "desc" },
+      select: { productId: true, createdAt: true, userId: true, userName: true, user: { select: { name: true, avatar: true } } },
+    }),
+    prisma.discussionReply.findMany({
+      where: { discussion: { productId: { in: productIds } } },
+      orderBy: { createdAt: "desc" },
+      select: { createdAt: true, userId: true, userName: true, user: { select: { name: true, avatar: true } }, discussion: { select: { productId: true } } },
+    }),
+  ]);
+
+  const participantsBySlug = new Map<string, Map<string, ProductParticipant>>();
+  const growthBySlug = new Map<string, ProductGrowthScore>();
+  const supportVoteCountBySlug = new Map<string, number>();
+  const reactionCountByProductId = new Map<string, number>();
+
+  for (const row of interactionRows) {
+    const interactionWeight = PRODUCT_GROWTH_INTERACTION_WEIGHTS[row.type] ?? 0;
+    addProductGrowthEvent(growthBySlug, row.slug, interactionWeight, row.createdAt, recentStart, previousStart);
+    if (PRODUCT_PARTICIPANT_INTERACTION_TYPES.has(row.type)) {
+      supportVoteCountBySlug.set(row.slug, (supportVoteCountBySlug.get(row.slug) ?? 0) + 1);
+      pushProductParticipant(participantsBySlug, row.slug, { key: row.userId, name: row.user.name, avatar: row.user.avatar });
+    }
+  }
+
+  for (const row of reactionRows) {
+    const slug = slugByProductId.get(row.productId);
+    reactionCountByProductId.set(row.productId, (reactionCountByProductId.get(row.productId) ?? 0) + 1);
+    addProductGrowthEvent(growthBySlug, slug, 2, row.createdAt, recentStart, previousStart);
+    if (row.userId) pushProductParticipant(participantsBySlug, slug, { key: row.userId, name: row.user?.name, avatar: row.user?.avatar });
+  }
+
+  for (const row of discussionRows) {
+    const slug = slugByProductId.get(row.productId ?? "");
+    addProductGrowthEvent(growthBySlug, slug, 3, row.createdAt, recentStart, previousStart);
+    pushProductParticipant(participantsBySlug, slug, { key: row.userId ?? `discussion:${row.userName ?? row.createdAt.toISOString()}`, name: row.user?.name ?? row.userName, avatar: row.user?.avatar });
+  }
+
+  for (const row of replyRows) {
+    const slug = slugByProductId.get(row.discussion.productId ?? "");
+    addProductGrowthEvent(growthBySlug, slug, 1, row.createdAt, recentStart, previousStart);
+    pushProductParticipant(participantsBySlug, slug, { key: row.userId ?? `reply:${row.userName ?? row.createdAt.toISOString()}`, name: row.user?.name ?? row.userName, avatar: row.user?.avatar });
+  }
+
   return rows.map((p) => {
     const meta = (p.metadata ?? {}) as PublicProductMetadata;
+    const participants = Array.from(participantsBySlug.get(p.slug)?.values() ?? []).slice(0, 3);
+    const participantCount = participantsBySlug.get(p.slug)?.size ?? 0;
+    const reactionCount = Math.max(reactionCountByProductId.get(p.id) ?? 0, p.reactionCount ?? 0);
+    const supportVoteCount = supportVoteCountBySlug.get(p.slug) ?? 0;
+
     return {
       name: p.title,
       slug: p.slug,
@@ -314,9 +439,12 @@ export async function dbListProducts(): Promise<ProductSummary[]> {
       primaryCtaLabel: meta.primaryCtaLabel ?? "مشاهده محصول",
       cover: resolveProductCover(p.coverImage, p.gallery, meta),
       icon: resolveProductIcon(meta),
-      supportCount: p.reactionCount + p.saveCount,
+      supportCount: reactionCount + supportVoteCount,
       discussionCount: p._count.discussions,
       followerCount: p.followCount,
+      growthPercent: calculateProductGrowthPercent(growthBySlug.get(p.slug)),
+      participants,
+      participantCount,
       rank: rankMap.get(p.slug)?.rank ?? 999,
       releasedAt: (p.publishedAt ?? p.createdAt).toISOString(),
     };
