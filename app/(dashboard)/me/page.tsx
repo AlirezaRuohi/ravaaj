@@ -2560,9 +2560,9 @@ function ProductManageDetail({
                 <Clock className="h-4 w-4" /> در انتظار تأیید
               </span>
             )}
-            <button type="button" onClick={onEdit} className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl bg-violet-700 px-4 text-xs font-black text-white transition hover:bg-violet-800">
+            <Link href={`/creator/products/${encodeURIComponent(item.slug)}/edit`} className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl bg-violet-700 px-4 text-xs font-black text-white transition hover:bg-violet-800">
               <Pencil className="h-4 w-4" /> ویرایش محصول
-            </button>
+            </Link>
             <button type="button" onClick={onDelete} className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl border border-rose-100 bg-white px-4 text-xs font-black text-rose-500 transition hover:bg-rose-50">
               <Trash2 className="h-4 w-4" /> حذف
             </button>
@@ -3281,7 +3281,7 @@ function ProductsDashboardPanel() {
         <ProductManageDetail
           item={selectedProduct}
           onBack={() => setSelectedProduct(null)}
-          onEdit={() => setEditing(selectedProduct)}
+          onEdit={() => { window.location.href = `/creator/products/${encodeURIComponent(selectedProduct.slug)}/edit`; }}
           onDelete={() => setConfirmDel(selectedProduct)}
           onMediaSaved={(media) => {
             const slug = selectedProduct.slug;
@@ -3351,7 +3351,7 @@ function ProductsDashboardPanel() {
             {pagedProducts.map((item) => (
               <div key={item.slug || item.title} className={cn("group relative transition-all duration-200 ease-out", removing === item.slug && "scale-95 opacity-0")}>
                 <WorkItemCard item={item} onOpen={() => setSelectedProduct(item)} />
-                <CardHoverActions onEdit={(e) => { e.stopPropagation(); setEditing(item); }} onDelete={(e) => { e.stopPropagation(); setConfirmDel(item); }} />
+                <CardHoverActions onEdit={(e) => { e.stopPropagation(); window.location.href = `/creator/products/${encodeURIComponent(item.slug)}/edit`; }} onDelete={(e) => { e.stopPropagation(); setConfirmDel(item); }} />
               </div>
             ))}
           </div>

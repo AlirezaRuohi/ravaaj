@@ -67,13 +67,13 @@ async function uploadToServer(
   return { url: data.url as string, name: data.name as string };
 }
 
-type ProductStage =
+export type ProductStage =
   | "ایده اولیه"
   | "در حال ساخت"
   | "نسخه آزمایشی"
   | "آماده عرضه";
 
-type ProductCategory =
+export type ProductCategory =
   | ""
   | "اپلیکیشن موبایل"
   | "وب‌سایت و SaaS"
@@ -83,14 +83,14 @@ type ProductCategory =
   | "سخت‌افزار"
   | "آموزش و محتوا";
 
-type PublishMode = "draft" | "review";
+export type PublishMode = "draft" | "review";
 
-type ProductFaqItem = {
+export type ProductFaqItem = {
   question: string;
   answer: string;
 };
 
-type ProductBadgeItem = {
+export type ProductBadgeItem = {
   title: string;
   type: string;
   description: string;
@@ -98,7 +98,7 @@ type ProductBadgeItem = {
   imageUrl: string;
 };
 
-interface ProductFormData {
+export interface ProductFormData {
   name: string;
   slug: string;
   category: ProductCategory;
@@ -148,6 +148,8 @@ interface ProductFormData {
   scheduledAt: string;
   acceptedTerms: boolean;
 }
+
+export type ProductSubmitInitialData = Partial<ProductFormData>;
 
 const INITIAL_FORM: ProductFormData = {
   name: "",
@@ -793,6 +795,7 @@ function WizardActions({
   onDraft,
   onSubmit,
   finalLabel = "ارسال برای بررسی",
+  showDraft = true,
 }: {
   step: number;
   canNext: boolean;
@@ -802,10 +805,11 @@ function WizardActions({
   onDraft: () => void;
   onSubmit: () => void;
   finalLabel?: string;
+  showDraft?: boolean;
 }) {
   const isFinal = step === STEPS.length - 1;
   return (
-    <div className="mt-6 grid gap-3 sm:grid-cols-[minmax(0,0.8fr)_minmax(0,1fr)_minmax(0,1.45fr)]" dir="rtl">
+    <div className={classNames("mt-6 grid gap-3", showDraft ? "sm:grid-cols-[minmax(0,0.8fr)_minmax(0,1fr)_minmax(0,1.45fr)]" : "sm:grid-cols-[minmax(0,0.8fr)_minmax(0,1.45fr)]")} dir="rtl">
       <button
         type="button"
         onClick={onBack}
@@ -815,15 +819,17 @@ function WizardActions({
         <ArrowRight className="h-4 w-4" />
         بازگشت
       </button>
-      <button
-        type="button"
-        onClick={onDraft}
-        disabled={loading}
-        className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl border border-violet-200 bg-white px-5 text-sm font-black text-violet-700 transition hover:bg-violet-50 disabled:opacity-50 sm:h-14"
-      >
-        <Save className="h-5 w-5" />
-        ذخیره پیش‌نویس
-      </button>
+      {showDraft ? (
+        <button
+          type="button"
+          onClick={onDraft}
+          disabled={loading}
+          className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl border border-violet-200 bg-white px-5 text-sm font-black text-violet-700 transition hover:bg-violet-50 disabled:opacity-50 sm:h-14"
+        >
+          <Save className="h-5 w-5" />
+          ذخیره پیش‌نویس
+        </button>
+      ) : null}
       <button
         type="button"
         onClick={isFinal ? onSubmit : onNext}
@@ -2208,10 +2214,21 @@ function Step4({ form, setForm, goToStep }: { form: ProductFormData; setForm: Re
   );
 }
 
-export default function ProductSubmitForm({ embedded = false }: { embedded?: boolean }) {
+type ProductSubmitFormMode = "create" | "edit";
+
+type ProductSubmitFormProps = {
+  embedded?: boolean;
+  mode?: ProductSubmitFormMode;
+  initialData?: ProductSubmitInitialData;
+  productSlug?: string;
+  backHref?: string;
+};
+
+export default function ProductSubmitForm({ embedded = false, mode = "create", initialData, productSlug, backHref = "/me?view=products" }: ProductSubmitFormProps) {
+  const isEditMode = mode === "edit";
   const [step, setStep] = useState(0);
-  const [completedSteps, setCompletedSteps] = useState<boolean[]>(() => STEPS.map(() => false));
-  const [form, setForm] = useState<ProductFormData>(INITIAL_FORM);
+  const [completedSteps, setCompletedSteps] = useState<boolean[]>(() => STEPS.map((_, index) => isEditMode && index < 3));
+  const [form, setForm] = useState<ProductFormData>(() => ({ ...INITIAL_FORM, ...(initialData ?? {}) }));
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
   const [draftSaving, setDraftSaving] = useState(false);
@@ -2341,6 +2358,7 @@ export default function ProductSubmitForm({ embedded = false }: { embedded?: boo
   }
 
   async function saveDraft(showToast = true) {
+    if (isEditMode) return;
     try {
       window.localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(form));
     } catch {
@@ -2380,6 +2398,42 @@ export default function ProductSubmitForm({ embedded = false }: { embedded?: boo
   }
 
   async function handleSubmit() {
+    if (isEditMode) {
+      if (!productSlug) {
+        setError("شناسه محصول برای ویرایش پیدا نشد.");
+        return;
+      }
+      if (!canNextStep(0) || !canNextStep(3)) {
+        setError("اطلاعات ضروری محصول کامل نیست.");
+        return;
+      }
+      setLoading(true);
+      setError("");
+      try {
+        const payload = buildSubmissionPayload(form.publishMode) as Record<string, unknown>;
+        delete payload.draftSlug;
+        delete payload.publishMode;
+        const res = await fetch(`/api/products/${encodeURIComponent(productSlug)}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json().catch(() => ({})) as { message?: string; error?: string };
+        if (!res.ok) {
+          setError(data.message || data.error || "ذخیره تغییرات محصول ناموفق بود.");
+          return;
+        }
+        showDashboardToast({ type: "success", title: "تغییرات محصول ذخیره شد" });
+        setSubmitted(true);
+      } catch {
+        setError("ذخیره تغییرات محصول ناموفق بود. اتصال اینترنت را بررسی کن.");
+      } finally {
+        setLoading(false);
+      }
+      return;
+    }
+
     if (form.publishMode === "draft") {
       await saveDraft(true);
       return;
@@ -2422,25 +2476,31 @@ export default function ProductSubmitForm({ embedded = false }: { embedded?: boo
           <span className="mx-auto grid h-20 w-20 place-items-center rounded-full bg-emerald-100 text-emerald-600">
             <Check className="h-10 w-10" />
           </span>
-          <h1 className="mt-5 text-2xl font-black text-slate-950">محصول با موفقیت ثبت شد</h1>
-          <p className="mt-3 text-sm font-bold leading-7 text-slate-500">تیم رواج محصول شما را بررسی می‌کند. نتیجه را در داشبورد پیگیری کنید.</p>
+          <h1 className="mt-5 text-2xl font-black text-slate-950">{isEditMode ? "تغییرات محصول ذخیره شد" : "محصول با موفقیت ثبت شد"}</h1>
+          <p className="mt-3 text-sm font-bold leading-7 text-slate-500">{isEditMode ? "ویرایش‌های محصول ثبت شد و می‌توانی نتیجه را در داشبورد بررسی کنی." : "تیم رواج محصول شما را بررسی می‌کند. نتیجه را در داشبورد پیگیری کنید."}</p>
           <div className="mt-6 grid gap-3 sm:grid-cols-2">
             <Link href="/me?view=products" className="inline-flex h-12 items-center justify-center rounded-2xl bg-violet-600 text-sm font-black text-white transition hover:bg-violet-700">
               محصولات من
             </Link>
-            <button
-              type="button"
-              onClick={() => {
-                setSubmitted(false);
-                setCompletedSteps(STEPS.map(() => false));
-                changeStep(0);
-                setDraftSlug("");
-                setForm(INITIAL_FORM);
-              }}
-              className="inline-flex h-12 items-center justify-center rounded-2xl border border-violet-200 bg-white text-sm font-black text-violet-700 transition hover:bg-violet-50"
-            >
-              ثبت محصول جدید
-            </button>
+            {isEditMode ? (
+              <Link href={productSlug ? `/products/${encodeURIComponent(productSlug)}` : "/me?view=products"} className="inline-flex h-12 items-center justify-center rounded-2xl border border-violet-200 bg-white text-sm font-black text-violet-700 transition hover:bg-violet-50">
+                مشاهده محصول
+              </Link>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  setSubmitted(false);
+                  setCompletedSteps(STEPS.map(() => false));
+                  changeStep(0);
+                  setDraftSlug("");
+                  setForm(INITIAL_FORM);
+                }}
+                className="inline-flex h-12 items-center justify-center rounded-2xl border border-violet-200 bg-white text-sm font-black text-violet-700 transition hover:bg-violet-50"
+              >
+                ثبت محصول جدید
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -2452,13 +2512,13 @@ export default function ProductSubmitForm({ embedded = false }: { embedded?: boo
       <div ref={formTopRef} className="mx-auto mt-3 w-full max-w-6xl scroll-mt-24 sm:mt-4" dir="rtl">
         <div className="mb-8 rounded-[2rem] border border-slate-200 bg-white/90 px-4 py-6 text-center shadow-[0_24px_80px_rgba(15,23,42,0.06)] backdrop-blur sm:px-8 sm:py-8">
           {!embedded ? (
-            <Link href="/me?view=products" className="mb-4 inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-black text-slate-500 transition hover:border-violet-200 hover:text-violet-700">
+            <Link href={backHref} className="mb-4 inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-black text-slate-500 transition hover:border-violet-200 hover:text-violet-700">
               <ArrowRight className="h-4 w-4" />
               بازگشت به محصولات من
             </Link>
           ) : null}
-          <h1 className="text-2xl font-black tracking-tight text-slate-950 sm:text-3xl">ثبت محصول جدید</h1>
-          <p className="mx-auto mt-3 max-w-xl text-sm font-bold leading-7 text-slate-500">اطلاعات محصول خود را وارد کنید تا برای بررسی و انتشار آماده شود</p>
+          <h1 className="text-2xl font-black tracking-tight text-slate-950 sm:text-3xl">{isEditMode ? "ویرایش محصول" : "ثبت محصول جدید"}</h1>
+          <p className="mx-auto mt-3 max-w-xl text-sm font-bold leading-7 text-slate-500">{isEditMode ? "همه فیلدهای محصول را در یک صفحه مستقل و قابل لینک ویرایش کن." : "اطلاعات محصول خود را وارد کنید تا برای بررسی و انتشار آماده شود"}</p>
           <div className="mt-7">
             <StepBar step={step} isStepComplete={isStepComplete} canNavigateTo={canNavigateToStep} onStepClick={handleStepClick} />
           </div>
@@ -2484,7 +2544,8 @@ export default function ProductSubmitForm({ embedded = false }: { embedded?: boo
             onNext={handleNext}
             onDraft={() => saveDraft(true)}
             onSubmit={handleSubmit}
-            finalLabel={form.publishMode === "draft" ? "ذخیره پیش‌نویس" : "ارسال برای بررسی"}
+            showDraft={!isEditMode}
+            finalLabel={isEditMode ? "ذخیره تغییرات" : form.publishMode === "draft" ? "ذخیره پیش‌نویس" : "ارسال برای بررسی"}
           />
         </div>
       </div>

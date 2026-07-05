@@ -5,6 +5,15 @@ import { getSessionUserId } from "@/lib/auth/session";
 
 export const dynamic = "force-dynamic";
 
+function stringListFromUnknown(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value.map((item) => (typeof item === "string" ? item.trim() : String(item ?? "").trim())).filter(Boolean);
+}
+
+function recordFromUnknown(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
+}
+
 export async function GET() {
   const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ products: [], loggedIn: false });
@@ -38,7 +47,9 @@ export async function GET() {
   return NextResponse.json({
     loggedIn: true,
     products: rows.map((p) => {
-      const meta = (p.metadata ?? {}) as PublicProductMetadata & { platform?: string; language?: string; accessModel?: string; videoUrl?: string; badges?: unknown; relatedProducts?: unknown; updates?: unknown; features?: unknown; suitableFor?: unknown; problem?: unknown; solution?: unknown; competitiveAdvantage?: unknown; faq?: unknown; relatedLinks?: unknown; notes?: unknown };
+      const meta = (p.metadata ?? {}) as PublicProductMetadata & { stage?: unknown; tags?: unknown; platform?: unknown; language?: unknown; accessModel?: unknown; videoUrl?: unknown; badges?: unknown; relatedProducts?: unknown; updates?: unknown; features?: unknown; suitableFor?: unknown; problem?: unknown; solution?: unknown; competitiveAdvantage?: unknown; businessModel?: unknown; targetMarkets?: unknown; faq?: unknown; relatedLinks?: unknown; notes?: unknown; documents?: unknown; engagement?: unknown; publishMode?: unknown; scheduledAt?: unknown; launchAt?: unknown; iconImageName?: unknown; coverImageName?: unknown; demoUrl?: unknown };
+      const contact = recordFromUnknown(p.contact);
+      const engagement = recordFromUnknown(meta.engagement);
       const gallery = Array.isArray(p.gallery) ? p.gallery : Array.isArray(meta.gallery) ? meta.gallery : [];
       return {
         slug: p.slug,
@@ -47,7 +58,9 @@ export async function GET() {
         shortDescription: textValue(meta.shortDescription ?? meta.heroDescription ?? meta.summary),
         description: p.description,
         category: p.category,
+        stage: p.stage ?? textValue(meta.stage),
         status: p.status,
+        tags: stringListFromUnknown(p.tags ?? meta.tags),
         viewCount: p.viewCount,
         reactionCount: p.reactionCount,
         saveCount: p.saveCount,
@@ -55,23 +68,45 @@ export async function GET() {
         supportCount: supMap.get(p.slug) ?? 0,
         followerCount: folMap.get(p.slug) ?? p.followCount,
         cover: resolveProductCover(p.coverImage, p.gallery, meta),
+        coverImageUrl: resolveProductCover(p.coverImage, p.gallery, meta),
+        coverImageName: textValue(meta.coverImageName),
         icon: resolveProductIcon(meta),
+        iconImageUrl: resolveProductIcon(meta),
+        iconImageName: textValue(meta.iconImageName),
         website: p.website ?? "",
-        platform: meta.platform ?? "",
-        language: meta.language ?? "",
-        accessModel: meta.accessModel ?? "",
+        demoUrl: p.demoUrl ?? textValue(meta.demoUrl),
+        platform: textValue(meta.platform),
+        language: textValue(meta.language),
+        accessModel: textValue(meta.accessModel),
+        launchAt: textValue(meta.launchAt),
+        scheduledAt: textValue(meta.scheduledAt),
         price: p.priceLabel ?? "",
         priceNote: p.priceNote ?? "",
-        problem: typeof meta.problem === "string" ? meta.problem : "",
-        solution: typeof meta.solution === "string" ? meta.solution : "",
-        competitiveAdvantage: typeof meta.competitiveAdvantage === "string" ? meta.competitiveAdvantage : "",
-        features: Array.isArray(meta.features) ? meta.features.filter((x) => typeof x === "string") : [],
-        suitableFor: Array.isArray(meta.suitableFor) ? meta.suitableFor.filter((x) => typeof x === "string") : [],
+        problem: textValue(meta.problem),
+        solution: textValue(meta.solution),
+        competitiveAdvantage: textValue(meta.competitiveAdvantage),
+        businessModel: textValue(meta.businessModel),
+        targetMarkets: textValue(meta.targetMarkets),
+        features: stringListFromUnknown(meta.features),
+        suitableFor: stringListFromUnknown(meta.suitableFor),
         faq: Array.isArray(meta.faq) ? meta.faq : [],
-        relatedLinks: typeof meta.relatedLinks === "string" ? meta.relatedLinks : "",
-        notes: typeof meta.notes === "string" ? meta.notes : "",
-        videoUrl: p.videoUrl ?? (typeof meta.videoUrl === "string" ? meta.videoUrl : ""),
+        relatedLinks: textValue(meta.relatedLinks),
+        notes: textValue(meta.notes),
+        documents: Array.isArray(meta.documents) ? meta.documents : [],
+        contactMethods: stringListFromUnknown(contact.methods),
+        email: textValue(contact.email),
+        telegram: textValue(contact.telegram),
+        phone: textValue(contact.phone),
+        purchaseUrl: textValue(contact.purchaseUrl),
+        allowVotes: typeof engagement.allowVotes === "boolean" ? engagement.allowVotes : true,
+        allowDiscussions: typeof engagement.allowDiscussions === "boolean" ? engagement.allowDiscussions : true,
+        allowSupport: typeof engagement.allowSupport === "boolean" ? engagement.allowSupport : false,
+        publishMode: textValue(meta.publishMode) || "review",
+        videoUrl: p.videoUrl ?? textValue(meta.videoUrl),
+        videoFileUrl: p.videoUrl ?? textValue(meta.videoUrl),
         gallery,
+        galleryUrls: gallery.map((item) => textValue((item as Record<string, unknown>).src ?? (item as Record<string, unknown>).url)).filter(Boolean),
+        galleryNames: gallery.map((item, index) => textValue((item as Record<string, unknown>).title ?? (item as Record<string, unknown>).name) || `تصویر ${index + 1}`),
         badges: normalizeProductBadges(meta.badges, p.tags),
         updates: Array.isArray(meta.updates) ? meta.updates : [],
         relatedProducts: Array.isArray(meta.relatedProducts) ? meta.relatedProducts.map((x) => typeof x === "string" ? x : (x && typeof x === "object" ? String((x as { slug?: unknown; title?: unknown; name?: unknown }).slug ?? (x as { title?: unknown }).title ?? (x as { name?: unknown }).name ?? "") : "")).filter(Boolean) : [],

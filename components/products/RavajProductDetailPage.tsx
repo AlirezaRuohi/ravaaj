@@ -32,7 +32,6 @@ import {
   Image as ImageIcon,
   Video,
   Play,
-  type LucideIcon,
 } from "lucide-react";
 
 export type ProductKind = "website" | "app" | "physical" | "saas" | "ai" | "plugin" | "api" | "mvp" | "digital";
@@ -1185,69 +1184,53 @@ function getVisibleFaqItems(product: ProductDetail) {
 
 function IntroTab({ product, onCreatorChat }: { product: ProductDetail; onCreatorChat: () => void }) {
   const storySections = [
-    { title: "مسئله‌ای که حل می‌کند", text: product.problem, icon: Flame },
-    { title: "راه‌حل و ارزش پیشنهادی", text: product.solution, icon: CheckCircle2 },
-    { title: "مزیت رقابتی", text: product.competitiveAdvantage, icon: Trophy },
-  ].map((item) => ({ ...item, text: item.text?.trim() })).filter((item): item is { title: string; text: string; icon: LucideIcon } => Boolean(item.text));
-  const description = product.description?.trim() ?? "";
-  const hasAboutContent = Boolean(description || storySections.length);
+    { title: "مسئله‌ای که حل می‌کند", text: product.problem?.trim() },
+    { title: "راه‌حل و ارزش پیشنهادی", text: product.solution?.trim() },
+    { title: "مزیت رقابتی", text: product.competitiveAdvantage?.trim() },
+  ].filter((item): item is { title: string; text: string } => Boolean(item.text));
 
   return (
     <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px] xl:gap-5" dir="rtl">
       <div className="space-y-5">
-        {hasAboutContent ? (
-          <Card title="درباره محصول">
-            {description ? (
-              <p className="whitespace-pre-line text-sm font-semibold leading-8 text-slate-600">{description}</p>
-            ) : null}
+        <Card title="درباره محصول">
+          {product.description?.trim() ? (
+            <p className="whitespace-pre-line text-sm font-semibold leading-8 text-slate-600">{product.description}</p>
+          ) : null}
 
-            {storySections.length ? (
-              <div className={cn("space-y-4", description ? "mt-8 border-t border-violet-100/70 pt-6" : "")}>
-                {storySections.map((section) => {
-                  const Icon = section.icon;
-                  return (
-                    <section key={section.title} className="group rounded-[1.45rem] border border-slate-100 bg-gradient-to-l from-slate-50/90 to-white px-4 py-3 transition duration-300 hover:-translate-y-0.5 hover:border-violet-100 hover:shadow-[0_14px_34px_rgba(88,28,135,0.07)]">
-                      <div className="mb-2 flex items-center gap-2">
-                        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-violet-50 text-violet-600 ring-1 ring-violet-100 transition duration-300 group-hover:rotate-3 group-hover:bg-violet-600 group-hover:text-white">
-                          <Icon className="h-4 w-4" />
-                        </span>
-                        <h3 className="text-sm font-black text-slate-950">{section.title}</h3>
-                      </div>
-                      <p className="whitespace-pre-line text-sm font-semibold leading-8 text-slate-600">{section.text}</p>
-                    </section>
-                  );
-                })}
-              </div>
-            ) : null}
-          </Card>
-        ) : null}
+          {storySections.length ? (
+            <div className={cn("space-y-5", product.description?.trim() ? "mt-7 border-t border-slate-200 pt-6" : "")}> 
+              {storySections.map((section) => (
+                <div key={section.title}>
+                  <p className="text-sm font-black leading-7 text-slate-900">{section.title}</p>
+                  <p className="mt-1 whitespace-pre-line text-sm font-semibold leading-8 text-slate-600">{section.text}</p>
+                </div>
+              ))}
+            </div>
+          ) : null}
 
-        {product.features.length > 0 ? (
-          <Card title="ویژگی‌های کلیدی">
-            <div className="flex flex-wrap gap-2.5">
+          {product.features.length > 0 ? (
+            <div className="mt-5 grid gap-3 sm:grid-cols-2">
               {product.features.map((feature) => (
-                <div key={feature} className="inline-flex min-h-11 max-w-full items-center gap-2 rounded-2xl border border-violet-100 bg-violet-50/60 px-3 py-2 text-right text-sm font-bold text-slate-700 transition-all duration-300 hover:-translate-y-0.5 hover:bg-violet-50 hover:shadow-[0_10px_24px_rgba(88,28,135,0.08)]">
-                  <CheckCircle2 className="h-4 w-4 shrink-0 text-violet-600" />
-                  <span className="min-w-0 leading-7">{feature}</span>
+                <div key={feature} className="flex items-start justify-start gap-2 rounded-2xl bg-violet-50/60 p-3 text-right text-sm font-bold text-slate-700 transition-all duration-300 hover:-translate-y-0.5 hover:bg-violet-50 hover:shadow-[0_10px_24px_rgba(88,28,135,0.08)]">
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-violet-600" />
+                  <span className="min-w-0 flex-1 leading-7">{feature}</span>
                 </div>
               ))}
             </div>
-          </Card>
-        ) : null}
-
+          ) : null}
+        </Card>
         {product.suitableFor.length > 0 ? (
-          <Card title="مناسب برای">
-            <div className="flex flex-wrap gap-2.5">
-              {product.suitableFor.map((item) => (
-                <div key={item} className="inline-flex min-h-11 max-w-full items-center gap-2 rounded-2xl border border-emerald-100 bg-emerald-50/60 px-3 py-2 text-right text-sm font-black text-slate-700 transition-all duration-300 hover:-translate-y-0.5 hover:border-emerald-200 hover:bg-emerald-50 hover:shadow-[0_10px_24px_rgba(16,185,129,0.08)]">
-                  <Users className="h-4 w-4 shrink-0 text-emerald-600" />
-                  <span className="min-w-0 leading-7">{item}</span>
-                </div>
-              ))}
-            </div>
-          </Card>
+        <Card title="مناسب برای">
+          <div className="grid gap-3 sm:grid-cols-2">
+            {product.suitableFor.map((item) => (
+              <div key={item} className="flex items-center justify-start gap-3 rounded-2xl border border-violet-100 bg-white p-3 text-right text-sm font-black text-slate-700 transition-all duration-300 hover:-translate-y-0.5 hover:border-violet-200 hover:bg-violet-50 hover:shadow-[0_10px_24px_rgba(88,28,135,0.08)]">
+                <Users className="h-5 w-5 shrink-0 text-violet-600" />
+                <span className="min-w-0 flex-1 leading-7">{item}</span>
+              </div>
+            ))}
+          </div>
+        </Card>
         ) : null}
-
         <ShareCard product={product} />
       </div>
       <Sidebar product={product} onCreatorChat={onCreatorChat} />

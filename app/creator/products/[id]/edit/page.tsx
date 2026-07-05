@@ -1,7 +1,9 @@
-import { redirect } from "next/navigation";
+import ProductEditPageClient from "./ProductEditPageClient";
 
-// ویرایش محصول هنوز به بک‌اند وصل نشده است؛ تا آن زمان کاربر را به فهرست محصولاتش می‌بریم.
-// در فاز دیتابیس، این مسیر فرم ثبت محصول را با داده‌ی پیش‌پرشده‌ی همان محصول رندر می‌کند.
-export default function EditProductRedirectPage() {
-  redirect("/me?view=products");
+type EditPageParams = { id?: string };
+type EditPageProps = { params: EditPageParams | Promise<EditPageParams> };
+
+export default async function EditProductPage({ params }: EditPageProps) {
+  const resolvedParams = await params;
+  return <ProductEditPageClient slug={String(resolvedParams?.id ?? "")} />;
 }

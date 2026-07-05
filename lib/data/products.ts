@@ -838,14 +838,14 @@ export async function dbCreateProduct(input: ProductSubmission, owner: { id: str
 export async function dbUpdateProduct(
   slug: string,
   userId: string,
-  fields: { name?: string; tagline?: string; shortDescription?: string; description?: string; category?: string; stage?: string; tags?: unknown; iconUrl?: string; iconImageUrl?: string; iconImageName?: string; coverUrl?: string; coverImageUrl?: string; coverImageName?: string; videoUrl?: string; videoFileUrl?: string; gallery?: unknown; galleryUrls?: unknown; galleryNames?: unknown; documents?: unknown; features?: unknown; suitableFor?: unknown; problem?: string; solution?: string; competitiveAdvantage?: string; businessModel?: string; targetMarkets?: string; faq?: unknown; relatedLinks?: string; notes?: string; allowVotes?: boolean; allowDiscussions?: boolean; allowSupport?: boolean; publishMode?: string; scheduledAt?: string; badges?: unknown; relatedProducts?: unknown; updates?: unknown; price?: string; priceLabel?: string; priceNote?: string; website?: string; platform?: string; language?: string; accessModel?: string; launchAt?: string },
+  fields: { name?: string; tagline?: string; shortDescription?: string; description?: string; category?: string; stage?: string; tags?: unknown; iconUrl?: string; iconImageUrl?: string; iconImageName?: string; coverUrl?: string; coverImageUrl?: string; coverImageName?: string; videoUrl?: string; videoFileUrl?: string; gallery?: unknown; galleryUrls?: unknown; galleryNames?: unknown; documents?: unknown; features?: unknown; suitableFor?: unknown; problem?: string; solution?: string; competitiveAdvantage?: string; businessModel?: string; targetMarkets?: string; faq?: unknown; relatedLinks?: string; notes?: string; allowVotes?: boolean; allowDiscussions?: boolean; allowSupport?: boolean; publishMode?: string; scheduledAt?: string; badges?: unknown; relatedProducts?: unknown; updates?: unknown; price?: string; priceLabel?: string; priceNote?: string; website?: string; demoUrl?: string; platform?: string; language?: string; accessModel?: string; launchAt?: string; contactMethods?: unknown; email?: string; telegram?: string; phone?: string; purchaseUrl?: string },
 ) {
-  const p = await prisma.product.findUnique({ where: { slug }, select: { creatorId: true, metadata: true, coverImage: true, gallery: true, title: true, tags: true } });
+  const p = await prisma.product.findUnique({ where: { slug }, select: { creatorId: true, metadata: true, coverImage: true, gallery: true, title: true, tags: true, contact: true } });
   if (!p) return { ok: false as const, status: 404, error: "Product not found" };
   if (p.creatorId !== userId) return { ok: false as const, status: 403, error: "Not your product" };
 
   const meta = (p.metadata ?? {}) as Record<string, unknown>;
-  const data: { title?: string; tagline?: string | null; description?: string | null; category?: string | null; stage?: string | null; status?: ReviewStatus; tags?: object; coverImage?: string | null; videoUrl?: string | null; gallery?: object; website?: string | null; priceLabel?: string | null; priceNote?: string | null } = {};
+  const data: { title?: string; tagline?: string | null; description?: string | null; category?: string | null; stage?: string | null; status?: ReviewStatus; tags?: object; coverImage?: string | null; videoUrl?: string | null; gallery?: object; website?: string | null; demoUrl?: string | null; contact?: object; priceLabel?: string | null; priceNote?: string | null } = {};
   if (typeof fields.name === "string" && fields.name.trim()) { data.title = fields.name.trim(); meta.name = data.title; }
   if (typeof fields.tagline === "string") { data.tagline = fields.tagline.trim() || null; meta.tagline = data.tagline || ""; }
   if (typeof fields.shortDescription === "string") { meta.shortDescription = fields.shortDescription.trim(); meta.heroDescription = meta.shortDescription; }
@@ -872,6 +872,25 @@ export async function dbUpdateProduct(
     meta.priceNote = priceNote;
   }
   if (typeof fields.website === "string") { const w = fields.website.trim(); data.website = w || null; meta.officialUrl = w; }
+  if (typeof fields.demoUrl === "string") { const d = fields.demoUrl.trim(); data.demoUrl = d || null; meta.demoUrl = d; }
+  if (fields.contactMethods !== undefined || typeof fields.email === "string" || typeof fields.telegram === "string" || typeof fields.phone === "string" || typeof fields.purchaseUrl === "string") {
+    const currentContact = (p.contact && typeof p.contact === "object" && !Array.isArray(p.contact) ? p.contact : {}) as Record<string, unknown>;
+    const nextContact = {
+      ...currentContact,
+      ...(fields.contactMethods !== undefined ? { methods: Array.isArray(fields.contactMethods) ? fields.contactMethods.filter((item) => typeof item === "string" && item.trim()).map((item) => String(item).trim()) : [] } : {}),
+      ...(typeof fields.email === "string" ? { email: fields.email.trim() || null } : {}),
+      ...(typeof fields.telegram === "string" ? { telegram: fields.telegram.trim() || null } : {}),
+      ...(typeof fields.phone === "string" ? { phone: fields.phone.trim() || null } : {}),
+      ...(typeof fields.purchaseUrl === "string" ? { purchaseUrl: fields.purchaseUrl.trim() || null } : {}),
+    };
+    data.contact = nextContact as object;
+    meta.contact = nextContact;
+    if (typeof fields.purchaseUrl === "string") {
+      const purchaseUrl = fields.purchaseUrl.trim();
+      meta.primaryCtaUrl = purchaseUrl || meta.officialUrl || "";
+      meta.primaryCtaLabel = purchaseUrl ? "خرید محصول" : "مشاهده محصول";
+    }
+  }
   if (typeof fields.platform === "string") meta.platform = fields.platform.trim();
   if (typeof fields.language === "string") meta.language = fields.language.trim();
   if (typeof fields.accessModel === "string") meta.accessModel = fields.accessModel.trim();
@@ -912,6 +931,7 @@ export async function dbUpdateProduct(
     }
   }
   if (typeof fields.iconImageName === "string") meta.iconImageName = fields.iconImageName.trim();
+  if (typeof fields.coverImageName === "string") meta.coverImageName = fields.coverImageName.trim();
 
   // مدیریتِ مدیا: تصویرِ اصلی → coverImage + gallery؛ ارسال رشتهٔ خالی یعنی حذف/خالی کردن.
   const incomingCoverUrl = typeof fields.coverImageUrl === "string" ? fields.coverImageUrl : fields.coverUrl;
