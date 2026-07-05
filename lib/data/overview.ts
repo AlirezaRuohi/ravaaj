@@ -13,40 +13,60 @@ export type OverviewActivity = {
 
 const PREFIX: Record<string, string> = { product: "/products/", need: "/needs/", campaign: "/hamrahi/" };
 
+async function safeDb<T>(label: string, fallback: T, run: () => Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (error) {
+    console.error(`dbGetUserOverview ${label} failed`, error);
+    return fallback;
+  }
+}
+
 export async function dbGetUserOverview(userId: string) {
   const [products, needs, campaigns, payAgg, paySuccess, discussions, replies, interactions, unread] = await Promise.all([
-    prisma.product.count({ where: { creatorId: userId } }),
-    prisma.need.count({ where: { authorUserId: userId } }),
-    prisma.campaign.count({ where: { creatorId: userId } }),
-    prisma.payment.aggregate({ where: { userId, status: PaymentStatus.success }, _sum: { amount: true }, _count: { _all: true } }),
-    prisma.payment.count({ where: { userId, status: PaymentStatus.success } }),
-    prisma.discussion.count({ where: { userId } }),
-    prisma.discussionReply.count({ where: { userId } }),
-    prisma.entityInteraction.count({ where: { userId } }),
-    prisma.notification.count({ where: { userId, read: false } }),
+    safeDb("products-count", 0, () => prisma.product.count({ where: { creatorId: userId } })),
+    safeDb("needs-count", 0, () => prisma.need.count({ where: { authorUserId: userId } })),
+    safeDb("campaigns-count", 0, () => prisma.campaign.count({ where: { creatorId: userId } })),
+    safeDb("payments-aggregate", { _sum: { amount: 0 as number | null }, _count: { _all: 0 } }, () =>
+      prisma.payment.aggregate({ where: { userId, status: PaymentStatus.success }, _sum: { amount: true }, _count: { _all: true } }),
+    ),
+    safeDb("payments-count", 0, () => prisma.payment.count({ where: { userId, status: PaymentStatus.success } })),
+    safeDb("discussions-count", 0, () => prisma.discussion.count({ where: { userId } })),
+    safeDb("replies-count", 0, () => prisma.discussionReply.count({ where: { userId } })),
+    safeDb("interactions-count", 0, () => prisma.entityInteraction.count({ where: { userId } })),
+    safeDb("unread-notifications", 0, () => prisma.notification.count({ where: { userId, read: false } })),
   ]);
 
   // «اتفاق‌های امروز» — رویدادهای واقعیِ مرتبط با کاربر از ابتدای امروزِ تهران تا الان.
-  // منابع: اعلان‌های دریافتی + پرداخت‌ها + گفت‌وگوها + پاسخ‌های خودِ کاربر.
+  // هر شمارنده جداگانه امن شده تا خرابی یک جدول کل داشبورد را در loading نگه ندارد.
   const dayStart = startOfTehranDay();
   const [todayNotifs, todayPayments, todayDiscussions, todayReplies] = await Promise.all([
-    prisma.notification.count({ where: { userId, createdAt: { gte: dayStart } } }),
-    prisma.payment.count({ where: { userId, createdAt: { gte: dayStart } } }),
-    prisma.discussion.count({ where: { userId, createdAt: { gte: dayStart } } }),
-    prisma.discussionReply.count({ where: { userId, createdAt: { gte: dayStart } } }),
+    safeDb("today-notifications", 0, () => prisma.notification.count({ where: { userId, createdAt: { gte: dayStart } } })),
+    safeDb("today-payments", 0, () => prisma.payment.count({ where: { userId, createdAt: { gte: dayStart } } })),
+    safeDb("today-discussions", 0, () => prisma.discussion.count({ where: { userId, createdAt: { gte: dayStart } } })),
+    safeDb("today-replies", 0, () => prisma.discussionReply.count({ where: { userId, createdAt: { gte: dayStart } } })),
   ]);
   const todayCount = todayNotifs + todayPayments + todayDiscussions + todayReplies;
 
-  // فید فعالیت اخیر از منابع واقعی
+  // فید فعالیت اخیر از منابع واقعی. در صورت خطای هر منبع، همان منبع خالی می‌شود نه کل API.
   const [recentPayments, recentDiscussions, recentNotifs] = await Promise.all([
-    prisma.payment.findMany({ where: { userId }, orderBy: { createdAt: "desc" }, take: 12 }),
-    prisma.discussion.findMany({
-      where: { userId },
-      orderBy: { createdAt: "desc" },
-      take: 12,
-      include: { product: { select: { slug: true, title: true } }, need: { select: { slug: true, title: true } }, campaign: { select: { slug: true, title: true } } },
-    }),
-    prisma.notification.findMany({ where: { userId }, orderBy: { createdAt: "desc" }, take: 12 }),
+    safeDb("recent-payments", [] as Array<{ metadata: unknown; status: PaymentStatus; title: string; orderCode: string; createdAt: Date }>, () => prisma.payment.findMany({ where: { userId }, orderBy: { createdAt: "desc" }, take: 12 })),
+    safeDb("recent-discussions", [] as Array<{ id: string; question: string; createdAt: Date; product: { slug: string } | null; need: { slug: string } | null; campaign: { slug: string } | null }>, () =>
+      prisma.discussion.findMany({
+        where: { userId },
+        orderBy: { createdAt: "desc" },
+        take: 12,
+        include: { product: { select: { slug: true, title: true } }, need: { select: { slug: true, title: true } }, campaign: { select: { slug: true, title: true } } },
+      }),
+    ),
+    safeDb("recent-notifications", [] as Array<{ title: string; body: string | null; entityType: string | null; entitySlug: string | null; createdAt: Date }>, () =>
+      prisma.notification.findMany({
+        where: { userId },
+        select: { title: true, body: true, entityType: true, entitySlug: true, createdAt: true },
+        orderBy: { createdAt: "desc" },
+        take: 12,
+      }),
+    ),
   ]);
 
   const activity: OverviewActivity[] = [];

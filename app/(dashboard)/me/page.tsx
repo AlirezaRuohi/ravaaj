@@ -864,6 +864,19 @@ function DashboardTabContent({
 type OverviewMetrics = { products: number; needs: number; campaigns: number; paymentsCount: number; paymentsTotal: number; discussions: number; replies: number; interactions: number; unreadNotifications: number; todayCount: number };
 type OverviewActivity = { kind: string; title: string; detail: string; href: string | null; orderCode?: string | null; createdAt: string };
 
+const EMPTY_OVERVIEW_METRICS: OverviewMetrics = {
+  products: 0,
+  needs: 0,
+  campaigns: 0,
+  paymentsCount: 0,
+  paymentsTotal: 0,
+  discussions: 0,
+  replies: 0,
+  interactions: 0,
+  unreadNotifications: 0,
+  todayCount: 0,
+};
+
 function ForMeDashboardPanel({
   todayStats,
 }: {
@@ -875,14 +888,18 @@ function ForMeDashboardPanel({
   useEffect(() => {
     let active = true;
     const loadOverview = () => {
-      fetch("/api/me/overview", { credentials: "include" })
-        .then((r) => r.json())
+      fetch("/api/me/overview", { credentials: "include", cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : Promise.reject(new Error("overview_failed"))))
         .then((d) => {
           if (!active) return;
-          if (d.metrics) setMetrics(d.metrics);
+          setMetrics(d.metrics ?? EMPTY_OVERVIEW_METRICS);
           setActivity(d.activity ?? []);
         })
-        .catch(() => {});
+        .catch(() => {
+          if (!active) return;
+          setMetrics(EMPTY_OVERVIEW_METRICS);
+          setActivity([]);
+        });
     };
     loadOverview();
     window.addEventListener("ravaj:notifications-changed", loadOverview);

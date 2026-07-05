@@ -26,23 +26,103 @@ type CreateInput = {
   targetHref?: string | null;
 };
 
+function isMissingTargetHrefColumn(error: unknown) {
+  const err = error as { code?: string; meta?: { column?: string }; message?: string } | null;
+  return (
+    err?.code === "P2022" &&
+    (err.meta?.column === "notifications.targetHref" || String(err.message ?? "").includes("notifications.targetHref"))
+  );
+}
+
+const notificationSelect = {
+  id: true,
+  type: true,
+  actorName: true,
+  title: true,
+  body: true,
+  entityType: true,
+  entitySlug: true,
+  discussionId: true,
+  targetHref: true,
+  read: true,
+  createdAt: true,
+} as const;
+
+const notificationSelectWithoutTargetHref = {
+  id: true,
+  type: true,
+  actorName: true,
+  title: true,
+  body: true,
+  entityType: true,
+  entitySlug: true,
+  discussionId: true,
+  read: true,
+  createdAt: true,
+} as const;
+
+type NotificationRow = {
+  id: string;
+  type: string;
+  actorName: string | null;
+  title: string;
+  body: string | null;
+  entityType: string | null;
+  entitySlug: string | null;
+  discussionId: string | null;
+  targetHref?: string | null;
+  read: boolean;
+  createdAt: Date;
+};
+
 export async function dbCreateNotification(input: CreateInput) {
+  const data = {
+    userId: input.userId,
+    type: input.type,
+    actorName: input.actorName ?? null,
+    title: input.title,
+    body: input.body ?? null,
+    entityType: input.entityType ?? null,
+    entitySlug: input.entitySlug ?? null,
+    discussionId: input.discussionId ?? null,
+    targetHref: input.targetHref ?? null,
+  };
+
   try {
-    await prisma.notification.create({
-      data: {
-        userId: input.userId,
-        type: input.type,
-        actorName: input.actorName ?? null,
-        title: input.title,
-        body: input.body ?? null,
-        entityType: input.entityType ?? null,
-        entitySlug: input.entitySlug ?? null,
-        discussionId: input.discussionId ?? null,
-        targetHref: input.targetHref ?? null,
-      },
-    });
-  } catch {
+    await prisma.notification.create({ data });
+  } catch (error) {
+    if (isMissingTargetHrefColumn(error)) {
+      const { targetHref: _targetHref, ...fallbackData } = data;
+      try {
+        await prisma.notification.create({ data: fallbackData });
+      } catch {
+        // اعلان نباید مسیر اصلی (مثلاً ثبت پاسخ) را بشکند
+      }
+      return;
+    }
     // اعلان نباید مسیر اصلی (مثلاً ثبت پاسخ) را بشکند
+  }
+}
+
+async function findNotificationsSafely(
+  where: { userId: string; read?: boolean },
+  take: number,
+): Promise<NotificationRow[]> {
+  try {
+    return (await prisma.notification.findMany({
+      where,
+      select: notificationSelect,
+      orderBy: { createdAt: "desc" },
+      take,
+    })) as NotificationRow[];
+  } catch (error) {
+    if (!isMissingTargetHrefColumn(error)) throw error;
+    return (await prisma.notification.findMany({
+      where,
+      select: notificationSelectWithoutTargetHref,
+      orderBy: { createdAt: "desc" },
+      take,
+    })) as NotificationRow[];
   }
 }
 
@@ -52,7 +132,7 @@ export async function dbListNotifications(
 ): Promise<{ notifications: NotificationView[]; unread: number }> {
   const where = { userId, ...(options.unreadOnly ? { read: false } : {}) };
   const [rows, unread] = await Promise.all([
-    prisma.notification.findMany({ where, orderBy: { createdAt: "desc" }, take: 50 }),
+    findNotificationsSafely(where, 50),
     prisma.notification.count({ where: { userId, read: false } }),
   ]);
   return {
@@ -66,7 +146,7 @@ export async function dbListNotifications(
       entityType: (n.entityType as NotificationView["entityType"]) ?? null,
       entitySlug: n.entitySlug,
       discussionId: n.discussionId,
-      targetHref: n.targetHref,
+      targetHref: n.targetHref ?? null,
       read: n.read,
       createdAt: n.createdAt.toISOString(),
     })),
@@ -142,28 +222,38 @@ function notificationTypeToView(type: string, extraText = ""): string | undefine
 }
 
 export async function dbNavBadgeCounts(userId: string): Promise<Record<string, number>> {
-  const rows = await prisma.notification.findMany({
-    where: { userId, read: false },
-    select: { type: true, title: true, body: true, entityType: true, entitySlug: true },
-    orderBy: { createdAt: "desc" },
-    take: 500,
-  });
-  const out: Record<string, number> = {};
-  for (const r of rows) {
-    const view = notificationTypeToView(r.type, `${r.entityType ?? ""} ${r.entitySlug ?? ""} ${r.title ?? ""} ${r.body ?? ""}`);
-    if (view) out[view] = (out[view] ?? 0) + 1;
+  try {
+    const rows = await prisma.notification.findMany({
+      where: { userId, read: false },
+      select: { type: true, title: true, body: true, entityType: true, entitySlug: true },
+      orderBy: { createdAt: "desc" },
+      take: 500,
+    });
+    const out: Record<string, number> = {};
+    for (const r of rows) {
+      const view = notificationTypeToView(r.type, `${r.entityType ?? ""} ${r.entitySlug ?? ""} ${r.title ?? ""} ${r.body ?? ""}`);
+      if (view) out[view] = (out[view] ?? 0) + 1;
+    }
+    return out;
+  } catch (error) {
+    console.error("dbNavBadgeCounts failed", error);
+    return {};
   }
-  return out;
 }
 
 // شناسهٔ گفت‌وگوهایی که پاسخِ خوانده‌نشده دارند (برای دایرهٔ قرمز روی پیام در داشبورد)
 export async function dbUnreadReplyDiscussionIds(userId: string): Promise<Record<string, number>> {
-  const rows = await prisma.notification.groupBy({
-    by: ["discussionId"],
-    where: { userId, read: false, type: "reply", discussionId: { not: null } },
-    _count: { _all: true },
-  });
-  const out: Record<string, number> = {};
-  for (const r of rows) if (r.discussionId) out[r.discussionId] = r._count._all;
-  return out;
+  try {
+    const rows = await prisma.notification.groupBy({
+      by: ["discussionId"],
+      where: { userId, read: false, type: "reply", discussionId: { not: null } },
+      _count: { _all: true },
+    });
+    const out: Record<string, number> = {};
+    for (const r of rows) if (r.discussionId) out[r.discussionId] = r._count._all;
+    return out;
+  } catch (error) {
+    console.error("dbUnreadReplyDiscussionIds failed", error);
+    return {};
+  }
 }
