@@ -10,6 +10,7 @@ import {
   ArrowRight,
   Award,
   Box,
+  ClipboardList,
   CalendarDays,
   Check,
   Clock3,
@@ -18,16 +19,20 @@ import {
   ExternalLink,
   FileText,
   Image as ImageIcon,
+  ImagePlus,
   Info,
   Link2,
   ListChecks,
   Loader2,
   Pencil,
+  Plus,
   Save,
+  Search,
   Send,
   ShieldCheck,
   Sparkles,
   Tag,
+  Trophy,
   Upload,
   Video,
   X,
@@ -90,6 +95,7 @@ type ProductBadgeItem = {
   type: string;
   description: string;
   link: string;
+  imageUrl: string;
 };
 
 interface ProductFormData {
@@ -212,7 +218,13 @@ const STAGES: ProductStage[] = [
 ];
 
 const ACCESS_MODELS = ["رایگان", "پرداخت یک‌باره", "اشتراک ماهانه", "فریمیوم", "دعوت‌نامه‌ای", "سفارشی"];
-const BADGE_TYPE_OPTIONS = ["نشان", "رتبه", "مجوز", "گواهی", "افتخار", "تأییدیه", "حمایت رسمی"];
+const PRODUCT_BADGE_TYPE_OPTIONS: Array<{ label: string; hint: string; icon: LucideIcon; active: string; inactive: string; iconClass: string }> = [
+  { label: "مجوز", hint: "تأیید رسمی یا قانونی", icon: ShieldCheck, active: "border-emerald-300 bg-emerald-50 text-emerald-800 ring-emerald-100 shadow-emerald-100", inactive: "border-slate-100 bg-white text-slate-500 hover:border-emerald-200 hover:bg-emerald-50/70 hover:text-emerald-700", iconClass: "bg-emerald-100 text-emerald-700" },
+  { label: "گواهی", hint: "گواهی فنی یا تخصصی", icon: ClipboardList, active: "border-sky-300 bg-sky-50 text-sky-800 ring-sky-100 shadow-sky-100", inactive: "border-slate-100 bg-white text-slate-500 hover:border-sky-200 hover:bg-sky-50/70 hover:text-sky-700", iconClass: "bg-sky-100 text-sky-700" },
+  { label: "رتبه", hint: "رتبه یا جایگاه معتبر", icon: Trophy, active: "border-amber-300 bg-amber-50 text-amber-800 ring-amber-100 shadow-amber-100", inactive: "border-slate-100 bg-white text-slate-500 hover:border-amber-200 hover:bg-amber-50/70 hover:text-amber-700", iconClass: "bg-amber-100 text-amber-700" },
+  { label: "افتخار", hint: "جایزه، انتخاب ویژه یا دستاورد", icon: Award, active: "border-violet-300 bg-violet-50 text-violet-800 ring-violet-100 shadow-violet-100", inactive: "border-slate-100 bg-white text-slate-500 hover:border-violet-200 hover:bg-violet-50/70 hover:text-violet-700", iconClass: "bg-violet-100 text-violet-700" },
+];
+const DEFAULT_BADGE_TYPE = PRODUCT_BADGE_TYPE_OPTIONS[0]?.label ?? "مجوز";
 const LANGUAGE_OPTIONS = ["فارسی", "انگلیسی", "فارسی و انگلیسی", "چندزبانه", "وابسته به بازار هدف"];
 const PLATFORM_OPTIONS_BY_CATEGORY: Partial<Record<ProductCategory, string[]>> = {
   "اپلیکیشن موبایل": ["Android", "iOS", "Android و iOS", "وب‌اپلیکیشن", "PWA"],
@@ -273,8 +285,9 @@ function normalizeBadgeItems(items: ProductBadgeItem[]) {
     .map((item) => ({
       title: normalizeText(item.title),
       type: normalizeText(item.type),
-      description: item.description.trim(),
-      link: item.link.trim(),
+      description: (item.description || "").trim(),
+      link: (item.link || "").trim(),
+      imageUrl: (item.imageUrl || "").trim(),
     }))
     .filter((item) => item.title)
     .map((item) => ({
@@ -282,6 +295,7 @@ function normalizeBadgeItems(items: ProductBadgeItem[]) {
       ...(item.type ? { type: item.type } : {}),
       ...(item.description ? { description: item.description } : {}),
       ...(item.link ? { link: item.link } : {}),
+      ...(item.imageUrl ? { imageUrl: item.imageUrl } : {}),
     }));
 }
 
@@ -519,7 +533,7 @@ function SelectInput({
   }, [open]);
 
   return (
-    <div ref={ref} className="relative" dir="rtl">
+    <div ref={ref} className={classNames("relative", open ? "z-[90]" : "z-0")} dir="rtl">
       <button
         type="button"
         onClick={() => setOpen((current) => !current)}
@@ -536,7 +550,7 @@ function SelectInput({
       </button>
 
       {open ? (
-        <div className="absolute right-0 top-[calc(100%+8px)] z-50 w-full overflow-hidden rounded-2xl border border-violet-100 bg-white p-1.5 text-right shadow-[0_22px_54px_rgba(76,29,149,0.16)] ring-1 ring-violet-50">
+        <div className="absolute right-0 top-[calc(100%+8px)] z-[999] w-full overflow-hidden rounded-2xl border border-violet-100 bg-white p-1.5 text-right shadow-[0_28px_70px_rgba(76,29,149,0.22)] ring-1 ring-violet-50">
           <div className="max-h-64 overflow-y-auto overscroll-contain py-1">
             <button
               type="button"
@@ -565,7 +579,7 @@ function SelectInput({
                   aria-selected={selected}
                 >
                   <span>{option}</span>
-                  {selected ? <Check className="h-4 w-4" /> : null}
+                  {selected ? <CheckCircle2 className="h-4 w-4" /> : null}
                 </button>
               );
             })}
@@ -648,34 +662,126 @@ function getSuggestedTags(category: ProductCategory, selected: string[]) {
 }
 
 
-function AddListInput({
+function BadgeTypeButtonGroup({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const selectedValue = value.trim();
+  return (
+    <div className="rounded-2xl border border-violet-100 bg-white/70 p-2">
+      <p className="mb-2 text-[10px] font-black text-slate-500">نوع نشان را انتخاب کن</p>
+      <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+        {PRODUCT_BADGE_TYPE_OPTIONS.map((option) => {
+          const selected = selectedValue === option.label;
+          const Icon = option.icon;
+          return (
+            <button
+              key={option.label}
+              type="button"
+              onClick={() => onChange(option.label)}
+              className={classNames(
+                "group flex items-center gap-2 rounded-2xl border px-2.5 py-2 text-right shadow-sm ring-1 ring-transparent transition duration-300 hover:-translate-y-0.5 hover:shadow-md",
+                selected ? option.active : option.inactive,
+              )}
+            >
+              <span className={classNames("grid h-9 w-9 shrink-0 place-items-center rounded-xl transition duration-300 group-hover:rotate-6 group-hover:scale-105", selected ? option.iconClass : "bg-slate-50 text-slate-300 group-hover:bg-white")}>
+                <Icon className="h-4 w-4" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[11px] font-black">{option.label}</span>
+                <span className="mt-0.5 block truncate text-[9px] font-bold opacity-70">{option.hint}</span>
+              </span>
+              {selected ? <CheckCircle2 className="h-4 w-4 shrink-0" /> : null}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function TagEditorCard({
+  title,
+  description,
   value,
   onChange,
   onAdd,
   placeholder,
   buttonLabel,
+  items,
+  onRemove,
+  icon,
+  tone = "violet",
 }: {
+  title: string;
+  description?: string;
   value: string;
   onChange: (value: string) => void;
   onAdd: () => void;
   placeholder: string;
   buttonLabel: string;
+  items: string[];
+  onRemove: (item: string) => void;
+  icon: ReactNode;
+  tone?: "violet" | "blue" | "emerald";
 }) {
+  const toneClasses = {
+    violet: {
+      shell: "border-violet-100 bg-gradient-to-br from-violet-50/80 via-white to-white ring-violet-100/70",
+      icon: "bg-violet-600 text-white shadow-violet-100",
+      button: "border-violet-200 bg-violet-50 text-violet-700 hover:bg-violet-100",
+      chip: "border-violet-100 bg-white text-slate-700 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600",
+    },
+    blue: {
+      shell: "border-blue-100 bg-gradient-to-br from-blue-50/80 via-white to-white ring-blue-100/70",
+      icon: "bg-blue-600 text-white shadow-blue-100",
+      button: "border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100",
+      chip: "border-blue-100 bg-white text-slate-700 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600",
+    },
+    emerald: {
+      shell: "border-emerald-100 bg-gradient-to-br from-emerald-50/80 via-white to-white ring-emerald-100/70",
+      icon: "bg-emerald-600 text-white shadow-emerald-100",
+      button: "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100",
+      chip: "border-emerald-100 bg-white text-slate-700 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600",
+    },
+  }[tone];
+
   return (
-    <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
-      <TextInput
-        value={value}
-        onChange={onChange}
-        placeholder={placeholder}
-      />
-      <button
-        type="button"
-        onClick={onAdd}
-        className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl border border-violet-200 bg-violet-50 px-4 text-xs font-black text-violet-700 transition hover:bg-violet-100"
-      >
-        <Check className="h-4 w-4" />
-        {buttonLabel}
-      </button>
+    <div className={classNames("rounded-[1.65rem] border p-3 ring-1", toneClasses.shell)}>
+      <div className="mb-3 flex items-start justify-between gap-3">
+        <div className="text-right">
+          <p className="text-sm font-black text-slate-950">{title}</p>
+          {description ? <p className="mt-1 text-[11px] font-bold leading-5 text-slate-500">{description}</p> : null}
+        </div>
+        <span className={classNames("grid h-10 w-10 shrink-0 place-items-center rounded-2xl shadow-lg", toneClasses.icon)}>{icon}</span>
+      </div>
+      <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
+        <TextInput value={value} onChange={onChange} placeholder={placeholder} />
+        <button
+          type="button"
+          onClick={onAdd}
+          disabled={!normalizeText(value)}
+          className={classNames("inline-flex h-12 items-center justify-center gap-2 rounded-2xl border px-4 text-xs font-black transition disabled:cursor-not-allowed disabled:opacity-50", toneClasses.button)}
+        >
+          <Plus className="h-4 w-4" />
+          {buttonLabel}
+        </button>
+      </div>
+      {items.length ? (
+        <div className="mt-3 flex flex-wrap gap-2">
+          {items.map((item) => (
+            <button
+              key={item}
+              type="button"
+              onClick={() => onRemove(item)}
+              className={classNames("group inline-flex min-h-9 max-w-full items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-black transition", toneClasses.chip)}
+              title="برای حذف کلیک کنید"
+            >
+              <span className="min-w-0 truncate">{item}</span>
+              <X className="h-3.5 w-3.5 shrink-0 text-slate-300 transition group-hover:rotate-90 group-hover:text-rose-500" />
+            </button>
+          ))}
+        </div>
+      ) : (
+        <p className="mt-3 rounded-2xl border border-dashed border-slate-200 bg-white/75 px-3 py-3 text-center text-[11px] font-black text-slate-400">هنوز موردی اضافه نشده است.</p>
+      )}
     </div>
   );
 }
@@ -844,16 +950,25 @@ function Step2({ form, setForm }: { form: ProductFormData; setForm: React.Dispat
   const [featureInput, setFeatureInput] = useState("");
   const [audienceInput, setAudienceInput] = useState("");
   const [badgeTitleInput, setBadgeTitleInput] = useState("");
-  const [badgeTypeInput, setBadgeTypeInput] = useState(BADGE_TYPE_OPTIONS[0]);
+  const [badgeTypeInput, setBadgeTypeInput] = useState(DEFAULT_BADGE_TYPE);
   const [badgeDescriptionInput, setBadgeDescriptionInput] = useState("");
   const [badgeLinkInput, setBadgeLinkInput] = useState("");
+  const [badgeImageInput, setBadgeImageInput] = useState("");
+  const [badgeImageSource, setBadgeImageSource] = useState<"upload" | "url">("upload");
+  const [badgeImageName, setBadgeImageName] = useState("");
+  const [badgeUploading, setBadgeUploading] = useState(false);
+  const [editingBadgeIndex, setEditingBadgeIndex] = useState<number | null>(null);
   const [relatedProductInput, setRelatedProductInput] = useState("");
   const [faqQuestionInput, setFaqQuestionInput] = useState("");
   const [faqAnswerInput, setFaqAnswerInput] = useState("");
+  const [uploadRule, setUploadRule] = useState<{ rule: UploadRule; onContinue: () => void } | null>(null);
+  const badgeUploadInputRef = useRef<HTMLInputElement>(null);
   const platformOptions = getPlatformOptions(form.category);
   const showPlatform = hasPlatformField(form.category);
   const showLanguage = hasLanguageField(form.category);
   const showAccessModel = hasAccessModelField(form.category);
+  const activeBadgeImageUrl = badgeImageSource === "url" ? badgeImageInput.trim() : badgeImageInput;
+  const badgeSubmitDisabled = !normalizeText(badgeTitleInput) || !normalizeText(badgeTypeInput) || form.badges.length >= 8 && editingBadgeIndex === null;
 
   useEffect(() => {
     setForm((current) => {
@@ -864,6 +979,36 @@ function Step2({ form, setForm }: { form: ProductFormData; setForm: React.Dispat
       return next.platform === current.platform && next.language === current.language && next.accessModel === current.accessModel ? current : next;
     });
   }, [form.category, setForm]);
+
+  function openUploadRule(rule: UploadRule, onContinue: () => void) {
+    setUploadRule({
+      rule,
+      onContinue: () => {
+        setUploadRule(null);
+        window.setTimeout(onContinue, 0);
+      },
+    });
+  }
+
+  async function uploadBadgeImage(file?: File) {
+    if (!file) return;
+    const error = validateUploadFile(file, MEDIA_UPLOAD_RULES.badge);
+    if (error) {
+      showDashboardToast({ type: "error", title: "فایل مناسب نیست", description: error });
+      return;
+    }
+    setBadgeUploading(true);
+    try {
+      const data = await uploadToServer(file, "image", "product-badge");
+      setBadgeImageSource("upload");
+      setBadgeImageInput(data.url);
+      setBadgeImageName(data.name || file.name);
+    } catch (error) {
+      showDashboardToast({ type: "error", title: "آپلود ناموفق بود", description: error instanceof Error ? error.message : "تصویر نشان آپلود نشد." });
+    } finally {
+      setBadgeUploading(false);
+    }
+  }
 
   function addFeature() {
     const feature = normalizeText(featureInput);
@@ -879,17 +1024,56 @@ function Step2({ form, setForm }: { form: ProductFormData; setForm: React.Dispat
     setAudienceInput("");
   }
 
-  function addBadge() {
-    const title = normalizeText(badgeTitleInput);
-    if (!title || form.badges.some((badge) => normalizeText(badge.title) === title) || form.badges.length >= 8) return;
-    setForm((current) => ({
-      ...current,
-      badges: [...current.badges, { title, type: normalizeText(badgeTypeInput), description: badgeDescriptionInput.trim(), link: badgeLinkInput.trim() }],
-    }));
+  function resetBadgeEditor() {
+    setEditingBadgeIndex(null);
     setBadgeTitleInput("");
-    setBadgeTypeInput(BADGE_TYPE_OPTIONS[0]);
+    setBadgeTypeInput(DEFAULT_BADGE_TYPE);
     setBadgeDescriptionInput("");
     setBadgeLinkInput("");
+    setBadgeImageInput("");
+    setBadgeImageSource("upload");
+    setBadgeImageName("");
+  }
+
+  function editBadge(index: number) {
+    const badge = form.badges[index];
+    if (!badge) return;
+    setEditingBadgeIndex(index);
+    setBadgeTitleInput(badge.title || "");
+    setBadgeTypeInput(badge.type || DEFAULT_BADGE_TYPE);
+    setBadgeDescriptionInput(badge.description || "");
+    setBadgeLinkInput(badge.link || "");
+    setBadgeImageInput(badge.imageUrl || "");
+    setBadgeImageSource(badge.imageUrl ? "url" : "upload");
+    setBadgeImageName(badge.imageUrl ? mediaFileNameFromUrl(badge.imageUrl) : "");
+  }
+
+  function saveBadge() {
+    const title = normalizeText(badgeTitleInput);
+    const type = normalizeText(badgeTypeInput || DEFAULT_BADGE_TYPE);
+    if (!title || !type) return;
+    const duplicate = form.badges.some((badge, index) => normalizeText(badge.title) === title && index !== editingBadgeIndex);
+    if (duplicate) {
+      showDashboardToast({ type: "warning", title: "این نشان قبلاً اضافه شده است" });
+      return;
+    }
+    const nextBadge: ProductBadgeItem = {
+      title,
+      type,
+      description: badgeDescriptionInput.trim(),
+      link: badgeLinkInput.trim(),
+      imageUrl: activeBadgeImageUrl,
+    };
+    setForm((current) => {
+      if (editingBadgeIndex === null) return { ...current, badges: [...current.badges, nextBadge].slice(0, 8) };
+      return { ...current, badges: current.badges.map((badge, index) => index === editingBadgeIndex ? nextBadge : badge) };
+    });
+    resetBadgeEditor();
+  }
+
+  function removeBadge(index: number) {
+    setForm((current) => ({ ...current, badges: current.badges.filter((_, itemIndex) => itemIndex !== index) }));
+    if (editingBadgeIndex === index) resetBadgeEditor();
   }
 
   function addRelatedProduct() {
@@ -910,9 +1094,12 @@ function Step2({ form, setForm }: { form: ProductFormData; setForm: React.Dispat
 
   return (
     <div className="space-y-5" dir="rtl">
-      <SectionCard title="جزئیات محصول" description="این متن‌ها داخل بخش درباره محصول نمایش داده می‌شوند تا معرفی کامل‌تر و مرتب‌تر باشد." icon={<ListChecks className="h-5 w-5" />}>
+      <UploadRulesDialog rule={uploadRule?.rule ?? null} onClose={() => setUploadRule(null)} onContinue={() => uploadRule?.onContinue()} />
+      <input ref={badgeUploadInputRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" disabled={badgeUploading} onChange={(event) => { void uploadBadgeImage(event.target.files?.[0]); event.currentTarget.value = ""; }} />
+
+      <SectionCard title="جزئیات محصول" description="این بخش درباره محصول را کامل‌تر می‌کند، اما ویژگی‌ها و مخاطبان در جای مناسب خودشان جدا نمایش داده می‌شوند." icon={<ListChecks className="h-5 w-5" />}>
         <div className="grid gap-4 lg:grid-cols-2">
-          <div>
+          <div className="rounded-[1.65rem] border border-slate-200 bg-gradient-to-br from-white to-slate-50 p-3 ring-1 ring-slate-100">
             <FieldLabel>مسئله‌ای که محصول حل می‌کند</FieldLabel>
             <TextArea
               value={form.problem}
@@ -922,7 +1109,7 @@ function Step2({ form, setForm }: { form: ProductFormData; setForm: React.Dispat
               maxLength={300}
             />
           </div>
-          <div>
+          <div className="rounded-[1.65rem] border border-slate-200 bg-gradient-to-br from-white to-violet-50/40 p-3 ring-1 ring-violet-100/60">
             <FieldLabel>راه‌حل / ارزش پیشنهادی</FieldLabel>
             <TextArea
               value={form.solution}
@@ -934,62 +1121,55 @@ function Step2({ form, setForm }: { form: ProductFormData; setForm: React.Dispat
           </div>
         </div>
 
-        <div className="mt-4 grid gap-4 lg:grid-cols-2">
-          <div>
-            <FieldLabel>مزیت رقابتی</FieldLabel>
-            <TextInput
-              value={form.competitiveAdvantage}
-              onChange={(value) => setForm((current) => ({ ...current, competitiveAdvantage: value }))}
-              placeholder="چه چیزی محصول شما را از گزینه‌های مشابه متمایز می‌کند؟"
-            />
+        <div className="mt-4 rounded-[1.65rem] border border-amber-100 bg-gradient-to-br from-amber-50/70 via-white to-white p-3 ring-1 ring-amber-100/70">
+          <div className="mb-3 flex items-start justify-between gap-3">
+            <div className="text-right">
+              <p className="text-sm font-black text-slate-950">مزیت رقابتی</p>
+              <p className="mt-1 text-[11px] font-bold leading-5 text-slate-500">یک جمله روشن بنویسید که محصول شما را متفاوت کند.</p>
+            </div>
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-amber-500 text-white shadow-lg shadow-amber-100"><Trophy className="h-5 w-5" /></span>
           </div>
-          <div>
-            <FieldLabel>مناسب برای</FieldLabel>
-            <AddListInput
-              value={audienceInput}
-              onChange={setAudienceInput}
-              onAdd={addAudience}
-              placeholder="مثلاً: مدیران فروش، فریلنسرها، دانشجوها"
-              buttonLabel="افزودن مورد"
-            />
-            {form.suitableFor.length ? (
-              <div className="mt-3 flex flex-wrap gap-2">
-                {form.suitableFor.map((audience) => (
-                  <Chip key={audience} onRemove={() => setForm((current) => ({ ...current, suitableFor: current.suitableFor.filter((item) => item !== audience) }))}>
-                    {audience}
-                  </Chip>
-                ))}
-              </div>
-            ) : null}
-          </div>
+          <TextInput
+            value={form.competitiveAdvantage}
+            onChange={(value) => setForm((current) => ({ ...current, competitiveAdvantage: value }))}
+            placeholder="مثلاً: راه‌اندازی سریع‌تر، قیمت مناسب‌تر، پشتیبانی تخصصی‌تر"
+          />
         </div>
 
-        <div className="mt-4">
-          <FieldLabel>ویژگی‌های کلیدی</FieldLabel>
-          <p className="mb-3 text-xs font-bold leading-6 text-slate-500">این موارد جداگانه در بخش ویژگی‌های صفحه محصول نمایش داده می‌شوند.</p>
-          <AddListInput
+        <div className="mt-4 grid gap-4 lg:grid-cols-2">
+          <TagEditorCard
+            title="مناسب برای"
+            description="این‌ها در بخش «مناسب برای» صفحه محصول نمایش داده می‌شوند."
+            value={audienceInput}
+            onChange={setAudienceInput}
+            onAdd={addAudience}
+            placeholder="مثلاً: مدیران فروش، فریلنسرها، دانشجوها"
+            buttonLabel="افزودن مورد"
+            items={form.suitableFor}
+            onRemove={(item) => setForm((current) => ({ ...current, suitableFor: current.suitableFor.filter((audience) => audience !== item) }))}
+            icon={<CheckCircle2 className="h-5 w-5" />}
+            tone="emerald"
+          />
+          <TagEditorCard
+            title="ویژگی‌های کلیدی"
+            description="این موارد جداگانه در بخش ویژگی‌های صفحه محصول نمایش داده می‌شوند."
             value={featureInput}
             onChange={setFeatureInput}
             onAdd={addFeature}
             placeholder="مثلاً: گزارش‌گیری خودکار، پرداخت آنلاین، اتصال به تلگرام"
             buttonLabel="افزودن ویژگی"
+            items={form.features}
+            onRemove={(item) => setForm((current) => ({ ...current, features: current.features.filter((feature) => feature !== item) }))}
+            icon={<ListChecks className="h-5 w-5" />}
+            tone="violet"
           />
-          {form.features.length ? (
-            <div className="mt-3 flex flex-wrap gap-2">
-              {form.features.map((feature) => (
-                <Chip key={feature} onRemove={() => setForm((current) => ({ ...current, features: current.features.filter((item) => item !== feature) }))}>
-                  {feature}
-                </Chip>
-              ))}
-            </div>
-          ) : null}
         </div>
       </SectionCard>
 
-      <SectionCard title="پلتفرم و دسترسی" description="فقط فیلدهای مرتبط با نوع محصول نمایش داده می‌شوند. لینک رسمی برای همه محصولات قابل ثبت است." icon={<Sparkles className="h-5 w-5" />}>
+      <SectionCard title="پلتفرم و دسترسی" description="فقط فیلدهای مرتبط با نوع محصول نمایش داده می‌شوند. لینک رسمی برای همه محصولات قابل ثبت است." icon={<Link2 className="h-5 w-5" />}>
         <div className="grid gap-4 lg:grid-cols-2">
           {showPlatform ? (
-            <div>
+            <div className="relative z-30">
               <FieldLabel>پلتفرم</FieldLabel>
               <SelectInput
                 value={form.platform}
@@ -1000,7 +1180,7 @@ function Step2({ form, setForm }: { form: ProductFormData; setForm: React.Dispat
             </div>
           ) : null}
           {showLanguage ? (
-            <div>
+            <div className="relative z-20">
               <FieldLabel>زبان</FieldLabel>
               <SelectInput
                 value={form.language}
@@ -1011,7 +1191,7 @@ function Step2({ form, setForm }: { form: ProductFormData; setForm: React.Dispat
             </div>
           ) : null}
           {showAccessModel ? (
-            <div>
+            <div className="relative z-10">
               <FieldLabel>نوع دسترسی</FieldLabel>
               <SelectInput
                 value={form.accessModel}
@@ -1034,155 +1214,191 @@ function Step2({ form, setForm }: { form: ProductFormData; setForm: React.Dispat
         </div>
       </SectionCard>
 
-
-      <SectionCard title="نشان‌ها، رتبه‌ها و مجوزها" description="نشان‌های معتبر، رتبه‌ها، مجوزها یا تأییدیه‌هایی که ارزش محصول را بهتر نشان می‌دهند." icon={<Award className="h-5 w-5" />}>
-        <div className="grid gap-3 lg:grid-cols-[minmax(0,0.9fr)_220px]">
-          <div>
-            <FieldLabel>عنوان</FieldLabel>
-            <TextInput
-              value={badgeTitleInput}
-              onChange={setBadgeTitleInput}
-              placeholder="مثلاً: مجوز دانش‌بنیان، رتبه ۱ جشنواره، محصول منتخب"
-            />
+      <SectionCard title="نشان‌ها، رتبه‌ها و مجوزها" description="مانند صفحه ویرایش محصول، می‌توانید نوع، تصویر، لینک مرجع و توضیح کوتاه نشان را ثبت کنید." icon={<Award className="h-5 w-5" />}>
+        <div className="rounded-3xl border border-violet-100 bg-gradient-to-br from-violet-50/70 via-white to-slate-50 p-3 ring-1 ring-violet-100/70">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-[12px] font-black text-slate-900">{editingBadgeIndex === null ? "ثبت نشان جدید" : `ویرایش نشان «${form.badges[editingBadgeIndex]?.title || badgeTitleInput || "انتخاب‌شده"}»`}</p>
+              <p className="mt-0.5 text-[10px] font-bold text-slate-500">برای ویرایش، روی کارت نشان کلیک کنید تا همین‌جا باز شود.</p>
+            </div>
+            <span className="rounded-full bg-violet-600 px-3 py-1 text-[10px] font-black text-white shadow-lg shadow-violet-100">{form.badges.length.toLocaleString("fa-IR")} / ۸ نشان</span>
           </div>
-          <div>
-            <FieldLabel>نوع</FieldLabel>
-            <SelectInput
-              value={badgeTypeInput}
-              onChange={setBadgeTypeInput}
-              options={BADGE_TYPE_OPTIONS}
-              placeholder="انتخاب نوع"
-            />
-          </div>
-        </div>
-        <div className="mt-3 grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)_auto]">
-          <div>
-            <FieldLabel>توضیح کوتاه</FieldLabel>
-            <TextArea
-              value={badgeDescriptionInput}
-              onChange={setBadgeDescriptionInput}
-              placeholder="توضیح کوتاه درباره اعتبار این نشان یا مجوز"
-              rows={2}
-              maxLength={240}
-            />
-          </div>
-          <div>
-            <FieldLabel>لینک اعتبارسنجی</FieldLabel>
-            <TextInput
-              value={badgeLinkInput}
-              onChange={setBadgeLinkInput}
-              placeholder="https://..."
-              dir="ltr"
-              icon={<Link2 className="h-4 w-4" />}
-            />
-          </div>
-          <button
-            type="button"
-            onClick={addBadge}
-            disabled={!normalizeText(badgeTitleInput) || form.badges.length >= 8}
-            className="mt-6 inline-flex h-12 items-center justify-center gap-2 rounded-2xl border border-violet-200 bg-violet-50 px-4 text-xs font-black text-violet-700 transition hover:bg-violet-100 disabled:cursor-not-allowed disabled:opacity-50 lg:mt-7"
-          >
-            <ShieldCheck className="h-4 w-4" />
-            افزودن نشان
-          </button>
-        </div>
-        {form.badges.length ? (
-          <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            {form.badges.map((badge, index) => (
-              <div key={`${badge.title}-${index}`} className="rounded-2xl border border-violet-100 bg-violet-50/40 p-4 text-right">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <span className="mb-2 inline-flex rounded-full bg-white px-3 py-1 text-[11px] font-black text-violet-700 ring-1 ring-violet-100">{badge.type || "نشان"}</span>
-                    <p className="text-sm font-black text-slate-900">{badge.title}</p>
-                    {badge.description ? <p className="mt-1 text-xs font-bold leading-6 text-slate-500">{badge.description}</p> : null}
-                    {badge.link ? <p className="mt-2 truncate text-[11px] font-bold text-violet-600" dir="ltr">{badge.link}</p> : null}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setForm((current) => ({ ...current, badges: current.badges.filter((_, itemIndex) => itemIndex !== index) }))}
-                    className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white text-slate-400 ring-1 ring-slate-200 transition hover:bg-rose-50 hover:text-rose-600 hover:ring-rose-200"
-                    aria-label="حذف نشان"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                </div>
+          <div className="grid gap-3">
+            <TextInput value={badgeTitleInput} onChange={setBadgeTitleInput} placeholder="عنوان نشان؛ مثل مجوز دانش‌بنیان یا رتبه ۱ جشنواره" />
+            <BadgeTypeButtonGroup value={badgeTypeInput} onChange={setBadgeTypeInput} />
+            <div className="space-y-2 rounded-2xl border border-violet-100 bg-white/70 p-2">
+              <div className="grid gap-2 sm:grid-cols-2">
+                <button type="button" onClick={() => { setBadgeImageSource("upload"); setBadgeImageInput(""); setBadgeImageName(""); }} className={classNames("rounded-xl px-3 py-2 text-[11px] font-black ring-1 transition", badgeImageSource === "upload" ? "bg-violet-700 text-white ring-violet-700 shadow-lg shadow-violet-100" : "bg-white text-slate-500 ring-violet-100 hover:bg-violet-50 hover:text-violet-700")}>
+                  آپلود تصویر
+                </button>
+                <button type="button" onClick={() => { setBadgeImageSource("url"); setBadgeImageInput(""); setBadgeImageName(""); }} className={classNames("rounded-xl px-3 py-2 text-[11px] font-black ring-1 transition", badgeImageSource === "url" ? "bg-violet-700 text-white ring-violet-700 shadow-lg shadow-violet-100" : "bg-white text-slate-500 ring-violet-100 hover:bg-violet-50 hover:text-violet-700")}>
+                  لینک مستقیم تصویر
+                </button>
               </div>
-            ))}
+              {badgeImageSource === "url" ? (
+                <TextInput value={badgeImageInput} onChange={setBadgeImageInput} placeholder="https://example.com/badge.png" dir="ltr" />
+              ) : (
+                <button type="button" disabled={badgeUploading} onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.badge, () => badgeUploadInputRef.current?.click())} className={classNames("inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-violet-100 bg-white px-3 py-2 text-[11px] font-black text-violet-700 transition hover:bg-violet-50", badgeUploading && "opacity-60")}>
+                  {badgeUploading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ImagePlus className="h-3.5 w-3.5" />}
+                  {badgeUploading ? "آپلود…" : activeBadgeImageUrl ? "تغییر عکس" : "آپلود عکس"}
+                </button>
+              )}
+              {activeBadgeImageUrl ? (
+                <div className="flex items-center gap-2 rounded-xl border border-violet-100 bg-white p-2">
+                  <span className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-xl bg-violet-50 ring-1 ring-violet-100">
+                    <img src={activeBadgeImageUrl} alt={badgeTitleInput || "تصویر نشان"} className="h-full w-full object-cover" />
+                  </span>
+                  <span className="min-w-0 flex-1 truncate text-right text-[11px] font-black text-slate-500">{badgeImageSource === "upload" ? (badgeImageName || mediaFileNameFromUrl(activeBadgeImageUrl)) : "لینک تصویر ثبت شده"}</span>
+                  <button type="button" onClick={() => { setBadgeImageInput(""); setBadgeImageName(""); }} className="group grid h-7 w-7 place-items-center rounded-lg text-slate-300 transition hover:bg-rose-50 hover:text-rose-500"><X className="h-3.5 w-3.5 transition-transform duration-300 group-hover:rotate-90" /></button>
+                </div>
+              ) : null}
+            </div>
+            <TextInput value={badgeLinkInput} onChange={setBadgeLinkInput} placeholder="لینک مدرک یا صفحه مرجع" dir="ltr" icon={<Link2 className="h-4 w-4" />} />
+            <TextArea value={badgeDescriptionInput} onChange={setBadgeDescriptionInput} rows={2} maxLength={240} placeholder="توضیح کوتاه زیر نشان…" />
           </div>
-        ) : null}
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <button type="button" onClick={saveBadge} disabled={badgeSubmitDisabled} className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-violet-700 px-4 text-[11px] font-black text-white transition hover:bg-violet-800 disabled:opacity-50">
+              {editingBadgeIndex === null ? <Plus className="h-3.5 w-3.5" /> : <Pencil className="h-3.5 w-3.5" />}
+              {editingBadgeIndex === null ? "افزودن نشان" : "ذخیره ویرایش نشان"}
+            </button>
+            {editingBadgeIndex !== null ? (
+              <button type="button" onClick={resetBadgeEditor} className="inline-flex h-10 items-center rounded-xl bg-white px-4 text-[11px] font-black text-slate-500 ring-1 ring-violet-100 transition hover:bg-violet-50 hover:text-violet-700">انصراف از ویرایش</button>
+            ) : null}
+          </div>
+
+          {form.badges.length ? (
+            <div className="mt-4 grid gap-2 sm:grid-cols-2">
+              {form.badges.map((badge, index) => (
+                <article
+                  key={`${badge.title}-${index}`}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => editBadge(index)}
+                  onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") editBadge(index); }}
+                  className={classNames("cursor-pointer rounded-2xl border bg-gradient-to-l p-3 transition hover:-translate-y-0.5 hover:shadow-[0_16px_36px_rgba(124,58,237,0.10)]", editingBadgeIndex === index ? "border-violet-300 from-violet-50 to-white ring-2 ring-violet-100" : "border-amber-100 from-amber-50 to-white")}
+                >
+                  <div className="flex items-start gap-3">
+                    <span className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-2xl bg-white text-lg ring-1 ring-amber-100">
+                      {badge.imageUrl ? <img src={badge.imageUrl} alt={badge.title} className="h-full w-full object-cover" /> : "🏆"}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="truncate text-[12px] font-black text-slate-900">{badge.title}</p>
+                          <p className="mt-0.5 text-[10px] font-bold text-violet-500">برای ویرایش انتخاب کن</p>
+                        </div>
+                        <button type="button" onClick={(event) => { event.stopPropagation(); removeBadge(index); }} className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-slate-300 transition hover:bg-rose-50 hover:text-rose-500"><X className="h-3.5 w-3.5" /></button>
+                      </div>
+                      {badge.type ? <span className="mt-1 inline-block rounded-full bg-violet-50 px-2 py-0.5 text-[10px] font-black text-violet-700">{badge.type}</span> : null}
+                      {badge.description ? <p className="mt-1 line-clamp-2 text-[11px] font-semibold leading-6 text-slate-500">{badge.description}</p> : null}
+                      {badge.link ? <a href={badge.link} target="_blank" rel="noreferrer" onClick={(event) => event.stopPropagation()} className="mt-2 inline-flex items-center gap-1 text-[10px] font-black text-violet-600"><ExternalLink className="h-3.5 w-3.5" /> مشاهده مرجع</a> : null}
+                    </div>
+                  </div>
+                </article>
+              ))}
+            </div>
+          ) : null}
+        </div>
       </SectionCard>
 
-      <SectionCard title="محصولات مرتبط" description="نام یا اسلاگ محصولاتی را وارد کنید که باید در تب محصولات مرتبط نمایش داده شوند." icon={<Box className="h-5 w-5" />}>
-        <AddListInput
-          value={relatedProductInput}
-          onChange={setRelatedProductInput}
-          onAdd={addRelatedProduct}
-          placeholder="نام یا slug محصول مرتبط"
-          buttonLabel="افزودن محصول"
-        />
-        {form.relatedProducts.length ? (
-          <div className="mt-3 flex flex-wrap gap-2">
-            {form.relatedProducts.map((product) => (
-              <Chip key={product} onRemove={() => setForm((current) => ({ ...current, relatedProducts: current.relatedProducts.filter((item) => item !== product) }))}>
-                {product}
-              </Chip>
-            ))}
+      <SectionCard title="محصولات مرتبط" description="نام یا اسلاگ محصولاتی را وارد کنید که به این محصول نزدیک‌اند یا می‌توانند برای کاربرانش مفید باشند." icon={<Link2 className="h-5 w-5" />}>
+        <div className="rounded-3xl border border-blue-100 bg-gradient-to-br from-blue-50 via-white to-slate-50 p-3 ring-1 ring-blue-100/70">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-[12px] font-black text-slate-900">انتخاب محصولات مرتبط</p>
+              <p className="mt-0.5 text-[10px] font-bold text-slate-500">نام یا slug را بنویسید و اضافه کنید؛ انتخاب‌ها هنگام ثبت محصول ذخیره می‌شوند.</p>
+            </div>
+            {form.relatedProducts.length ? <span className="rounded-full bg-blue-600 px-3 py-1 text-[10px] font-black text-white shadow-lg shadow-blue-100">{form.relatedProducts.length.toLocaleString("fa-IR")} انتخاب</span> : null}
           </div>
-        ) : null}
+          <label className="mb-3 flex h-12 items-center gap-2 rounded-2xl bg-white px-3 text-right ring-1 ring-blue-100 transition focus-within:ring-4 focus-within:ring-blue-100">
+            <Search className="h-4 w-4 shrink-0 text-blue-500" />
+            <input
+              value={relatedProductInput}
+              onChange={(event) => setRelatedProductInput(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  addRelatedProduct();
+                }
+              }}
+              placeholder="نام یا slug محصول مرتبط را وارد کنید…"
+              className="h-full min-w-0 flex-1 bg-transparent text-[12px] font-bold text-slate-700 outline-none placeholder:text-slate-400"
+            />
+            <button type="button" onClick={addRelatedProduct} disabled={!normalizeText(relatedProductInput) || form.relatedProducts.length >= 8} className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl bg-blue-600 px-3 text-[11px] font-black text-white transition hover:bg-blue-700 disabled:opacity-50">
+              <Plus className="h-3.5 w-3.5" />
+              افزودن
+            </button>
+          </label>
+          <div className="max-h-72 space-y-2 overflow-auto rounded-2xl bg-white/80 p-2 ring-1 ring-blue-100">
+            {form.relatedProducts.length ? form.relatedProducts.map((product) => (
+              <div key={product} className="group flex w-full items-center gap-3 rounded-2xl bg-white p-2.5 text-right ring-1 ring-blue-100 transition duration-300 hover:-translate-y-0.5 hover:bg-blue-50/60 hover:shadow-[0_18px_42px_rgba(37,99,235,0.10)]">
+                <span className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-2xl bg-blue-600 text-[11px] font-black text-white shadow-lg shadow-blue-100 transition duration-300 group-hover:scale-105">{product.slice(0, 2)}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[12px] font-black text-slate-900">{product}</span>
+                  <span className="mt-0.5 block text-[10px] font-bold text-slate-400">محصول مرتبط در رواج</span>
+                </span>
+                <button type="button" onClick={() => setForm((current) => ({ ...current, relatedProducts: current.relatedProducts.filter((item) => item !== product) }))} className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-slate-50 text-slate-300 transition hover:bg-rose-50 hover:text-rose-500">
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            )) : <p className="rounded-2xl border border-dashed border-blue-100 bg-white p-5 text-center text-xs font-black text-slate-400">هنوز محصول مرتبطی اضافه نشده است.</p>}
+          </div>
+        </div>
       </SectionCard>
 
       <SectionCard title="پرسش‌های متداول" description="هر پرسش را با پاسخ خودش جدا ثبت کنید تا در تب پرسش‌های متداول صفحه محصول نمایش داده شود." icon={<FileText className="h-5 w-5" />}>
-        <div className="grid gap-3 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)_auto]">
-          <div>
-            <FieldLabel>پرسش</FieldLabel>
-            <TextInput
-              value={faqQuestionInput}
-              onChange={setFaqQuestionInput}
-              placeholder="سؤال کاربر را بنویسید"
-            />
+        <div className="rounded-3xl border border-violet-100 bg-gradient-to-br from-white via-violet-50/60 to-white p-3 ring-1 ring-violet-100/70">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-[12px] font-black text-slate-900">افزودن پرسش و پاسخ</p>
+              <p className="mt-0.5 text-[10px] font-bold text-slate-500">پرسش‌ها در کنار تب‌های معرفی و گفت‌وگو نمایش داده می‌شوند.</p>
+            </div>
+            <span className="rounded-full bg-violet-600 px-3 py-1 text-[10px] font-black text-white shadow-lg shadow-violet-100">{form.faq.length.toLocaleString("fa-IR")} / ۸ پرسش</span>
           </div>
-          <div>
-            <FieldLabel>پاسخ</FieldLabel>
-            <TextArea
-              value={faqAnswerInput}
-              onChange={setFaqAnswerInput}
-              placeholder="پاسخ کوتاه و شفاف را وارد کنید"
-              rows={2}
-              maxLength={350}
-            />
+          <div className="grid gap-3 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
+            <div>
+              <FieldLabel>پرسش</FieldLabel>
+              <TextInput value={faqQuestionInput} onChange={setFaqQuestionInput} placeholder="مثلاً: آیا نسخه رایگان هم دارد؟" />
+            </div>
+            <div>
+              <FieldLabel>پاسخ</FieldLabel>
+              <TextArea value={faqAnswerInput} onChange={setFaqAnswerInput} placeholder="پاسخ کوتاه و شفاف را وارد کنید" rows={3} maxLength={350} />
+            </div>
           </div>
           <button
             type="button"
             onClick={addFaq}
             disabled={!normalizeText(faqQuestionInput) || !faqAnswerInput.trim() || form.faq.length >= 8}
-            className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl border border-violet-200 bg-violet-50 px-4 text-xs font-black text-violet-700 transition hover:bg-violet-100 disabled:cursor-not-allowed disabled:opacity-50"
+            className="mt-3 inline-flex h-11 items-center justify-center gap-2 rounded-2xl bg-violet-700 px-4 text-xs font-black text-white shadow-lg shadow-violet-100 transition hover:-translate-y-0.5 hover:bg-violet-800 disabled:translate-y-0 disabled:opacity-50"
           >
-            <Check className="h-4 w-4" />
+            <Plus className="h-4 w-4" />
             افزودن پرسش
           </button>
-        </div>
-        {form.faq.length ? (
-          <div className="mt-4 grid gap-3">
-            {form.faq.map((item, index) => (
-              <div key={`${item.question}-${index}`} className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-right">
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <p className="text-sm font-black text-slate-900">{item.question}</p>
-                    <p className="mt-2 whitespace-pre-line text-xs font-bold leading-6 text-slate-500">{item.answer}</p>
+
+          {form.faq.length ? (
+            <div className="mt-4 grid gap-3">
+              {form.faq.map((item, index) => (
+                <div key={`${item.question}-${index}`} className="group overflow-hidden rounded-2xl border border-violet-100 bg-white shadow-sm transition duration-300 hover:-translate-y-0.5 hover:shadow-[0_16px_38px_rgba(124,58,237,0.10)]">
+                  <div className="flex items-start gap-3 p-3">
+                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-violet-600 text-xs font-black text-white shadow-lg shadow-violet-100">{(index + 1).toLocaleString("fa-IR")}</span>
+                    <div className="min-w-0 flex-1 text-right">
+                      <p className="text-sm font-black leading-7 text-slate-900">{item.question}</p>
+                      <p className="mt-1 whitespace-pre-line text-xs font-bold leading-6 text-slate-500">{item.answer}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setForm((current) => ({ ...current, faq: current.faq.filter((_, itemIndex) => itemIndex !== index) }))}
+                      className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-slate-50 text-slate-300 transition hover:bg-rose-50 hover:text-rose-600"
+                      aria-label="حذف پرسش متداول"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setForm((current) => ({ ...current, faq: current.faq.filter((_, itemIndex) => itemIndex !== index) }))}
-                    className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white text-slate-400 ring-1 ring-slate-200 transition hover:bg-rose-50 hover:text-rose-600 hover:ring-rose-200"
-                    aria-label="حذف پرسش متداول"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
                 </div>
-              </div>
-            ))}
-          </div>
-        ) : null}
+              ))}
+            </div>
+          ) : null}
+        </div>
       </SectionCard>
 
       <SectionCard title="نکات تکمیلی" description="اختیاری است، اما به تیم بررسی کمک می‌کند تصویر کامل‌تری از محصول داشته باشد." icon={<FileText className="h-5 w-5" />}>
