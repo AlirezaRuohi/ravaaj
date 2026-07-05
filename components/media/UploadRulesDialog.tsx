@@ -152,9 +152,11 @@ export function UploadRulesDialog({
           <button type="button" onClick={onClose} className="group absolute left-4 top-4 grid h-9 w-9 place-items-center rounded-2xl bg-white text-slate-400 ring-1 ring-slate-100 transition hover:bg-rose-50 hover:text-rose-500">
             <X className="h-4 w-4 transition-transform duration-300 group-hover:rotate-90" />
           </button>
-          <span className="mb-3 mr-0 grid h-12 w-12 place-items-center rounded-2xl bg-violet-100 text-violet-700 ring-1 ring-violet-200">
-            <ShieldCheck className="h-6 w-6" />
-          </span>
+          <div className="mb-3 flex justify-start">
+            <span className="grid h-12 w-12 place-items-center rounded-2xl bg-violet-100 text-violet-700 ring-1 ring-violet-200">
+              <ShieldCheck className="h-6 w-6" />
+            </span>
+          </div>
           <h3 className="text-lg font-black text-slate-950">{rule.title}</h3>
           <p className="mt-2 text-xs font-bold leading-6 text-slate-500">{rule.description}</p>
         </div>

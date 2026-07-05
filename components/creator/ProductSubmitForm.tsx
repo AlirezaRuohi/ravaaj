@@ -1,6 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import DatePicker, { DateObject } from "react-multi-date-picker";
+import persian from "react-date-object/calendars/persian";
+import persian_fa from "react-date-object/locales/persian_fa";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   ArrowLeft,
@@ -196,7 +199,16 @@ const STAGES: ProductStage[] = [
 const ACCESS_MODELS = ["رایگان", "پرداخت یک‌باره", "اشتراک ماهانه", "فریمیوم", "سفارشی"];
 const BUSINESS_MODELS = ["فروش مستقیم", "اشتراک", "فریمیوم", "کمیسیون", "تبلیغات", "درآمد هنوز مشخص نیست"];
 const TARGET_MARKETS = ["ایران", "فارسی‌زبانان", "خاورمیانه", "بازار جهانی", "بازار محلی"];
-const SUGGESTED_TAGS = ["هوش مصنوعی", "SaaS", "بهره‌وری", "فین‌تک", "آموزش", "سلامت دیجیتال", "ابزار کسب‌وکار", "تجربه کاربری", "تحلیل داده", "مارکت‌پلیس", "اتوماسیون", "محصول فیزیکی"];
+const DEFAULT_SUGGESTED_TAGS = ["نوآوری", "کسب‌وکار", "کاربردی"];
+const CATEGORY_TAG_SUGGESTIONS: Partial<Record<ProductCategory, string[]>> = {
+  "اپلیکیشن موبایل": ["اپلیکیشن", "موبایل", "اندروید"],
+  "وب‌سایت و SaaS": ["SaaS", "اتوماسیون", "ابزار کسب‌وکار"],
+  "ابزار دیجیتال": ["ابزار دیجیتال", "بهره‌وری", "تحلیل داده"],
+  "محصول فیزیکی": ["محصول فیزیکی", "طراحی صنعتی", "روزمره"],
+  "خدمات": ["خدمات", "مشاوره", "پشتیبانی"],
+  "سخت‌افزار": ["سخت‌افزار", "IoT", "نمونه اولیه"],
+  "آموزش و محتوا": ["آموزش", "محتوا", "مهارت‌آموزی"],
+};
 
 const STEPS: { label: string; icon: LucideIcon }[] = [
   { label: "اطلاعات پایه", icon: Box },
@@ -239,41 +251,44 @@ function buildDescription(form: ProductFormData) {
 function StepBar({ step }: { step: number }) {
   return (
     <nav className="mx-auto mb-7 w-full max-w-5xl" aria-label="مراحل ثبت محصول" dir="rtl">
-      <ol className="grid grid-cols-4 items-start gap-1 sm:gap-4">
+      <ol className="grid gap-3 md:grid-cols-4">
         {STEPS.map((item, index) => {
           const active = index === step;
           const done = index < step;
           const Icon = item.icon;
           return (
-            <li key={item.label} className="relative flex flex-col items-center gap-2 text-center">
-              {index < STEPS.length - 1 ? (
-                <span
-                  className={classNames(
-                    "absolute right-1/2 top-5 z-0 hidden h-px w-full translate-x-1/2 sm:block",
-                    done ? "bg-violet-300" : "bg-slate-200",
-                  )}
-                />
-              ) : null}
-              <span
+            <li key={item.label}>
+              <div
                 className={classNames(
-                  "relative z-10 grid h-10 w-10 place-items-center rounded-full border shadow-sm transition sm:h-12 sm:w-12",
+                  "flex h-full items-center justify-between gap-3 rounded-3xl border px-4 py-3 text-right transition",
                   active
-                    ? "border-violet-500 bg-violet-600 text-white shadow-[0_12px_28px_rgba(124,58,237,0.28)]"
+                    ? "border-violet-200 bg-violet-50 text-violet-700 shadow-[0_14px_36px_rgba(124,58,237,0.12)]"
                     : done
-                    ? "border-violet-200 bg-violet-50 text-violet-600"
+                    ? "border-violet-100 bg-white text-violet-500"
                     : "border-slate-200 bg-white text-slate-400",
                 )}
               >
-                <Icon className="h-5 w-5" strokeWidth={active ? 2.8 : 2.25} />
-              </span>
-              <span
-                className={classNames(
-                  "text-[10px] font-black leading-5 sm:text-xs",
-                  active ? "text-violet-700" : done ? "text-violet-500" : "text-slate-400",
-                )}
-              >
-                {item.label}
-              </span>
+                <span className="min-w-0">
+                  <span className={classNames("block text-xs font-black", active ? "text-violet-700" : done ? "text-violet-500" : "text-slate-400")}>
+                    {item.label}
+                  </span>
+                  <span className="mt-1 hidden text-[11px] font-bold text-slate-400 sm:block">
+                    {active ? "در حال تکمیل" : done ? "تکمیل شده" : "در انتظار"}
+                  </span>
+                </span>
+                <span
+                  className={classNames(
+                    "grid h-11 w-11 shrink-0 place-items-center rounded-2xl border transition",
+                    active
+                      ? "border-violet-500 bg-violet-600 text-white shadow-lg shadow-violet-200"
+                      : done
+                      ? "border-violet-200 bg-violet-50 text-violet-600"
+                      : "border-slate-200 bg-slate-50 text-slate-400",
+                  )}
+                >
+                  <Icon className="h-5 w-5" strokeWidth={active ? 2.8 : 2.25} />
+                </span>
+              </div>
             </li>
           );
         })}
@@ -469,53 +484,52 @@ function Chip({ children, onRemove }: { children: ReactNode; onRemove?: () => vo
     <button
       type="button"
       onClick={onRemove}
-      className="group inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1.5 text-xs font-black text-slate-600 ring-1 ring-slate-200 transition hover:bg-rose-50 hover:text-rose-600 hover:ring-rose-200"
+      className="group relative inline-flex items-center rounded-full bg-slate-100 px-3 py-1.5 text-xs font-black text-slate-600 ring-1 ring-slate-200 transition hover:bg-rose-50 hover:text-rose-600 hover:ring-rose-200"
       aria-label="حذف برچسب"
       title="برای حذف کلیک کنید"
     >
-      <span className="transition group-hover:line-through">{children}</span>
-      <X className="h-3 w-3 opacity-0 transition group-hover:rotate-90 group-hover:opacity-100" />
+      <span className="relative">
+        {children}
+        <span className="pointer-events-none absolute left-0 right-0 top-1/2 h-[2px] origin-center scale-x-0 rounded-full bg-rose-500 transition-transform group-hover:scale-x-100" />
+      </span>
     </button>
   );
 }
 
-function ToggleCard({
-  title,
-  description,
-  icon,
-  checked,
-  onChange,
-}: {
-  title: string;
-  description: string;
-  icon: ReactNode;
-  checked: boolean;
-  onChange: (value: boolean) => void;
-}) {
+function StageChoiceGroup({ value, onChange }: { value: ProductStage; onChange: (value: ProductStage) => void }) {
   return (
-    <button
-      type="button"
-      onClick={() => onChange(!checked)}
-      className={classNames(
-        "flex min-h-[116px] flex-col items-start justify-between rounded-3xl border p-4 text-right transition hover:-translate-y-0.5 hover:shadow-lg sm:min-h-[132px]",
-        checked ? "border-violet-200 bg-violet-50/60 shadow-violet-100" : "border-slate-200 bg-white shadow-slate-100",
-      )}
-    >
-      <span className="flex w-full items-start justify-between gap-3">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-white text-violet-600 ring-1 ring-violet-100">
-          {icon}
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block text-sm font-black text-slate-900">{title}</span>
-          <span className="mt-1 block text-xs font-bold leading-6 text-slate-500">{description}</span>
-        </span>
-      </span>
-      <span className={classNames("relative mt-3 h-6 w-11 rounded-full transition", checked ? "bg-violet-600" : "bg-slate-200")}>
-        <span className={classNames("absolute top-1 h-4 w-4 rounded-full bg-white shadow transition", checked ? "right-6" : "right-1")} />
-      </span>
-    </button>
+    <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4" dir="rtl">
+      {STAGES.map((stage) => {
+        const active = value === stage;
+        return (
+          <button
+            key={stage}
+            type="button"
+            onClick={() => onChange(stage)}
+            className={classNames(
+              "flex min-h-16 items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-right transition hover:-translate-y-0.5",
+              active
+                ? "border-violet-300 bg-violet-50 text-violet-700 shadow-[0_14px_32px_rgba(124,58,237,0.12)] ring-2 ring-violet-100"
+                : "border-slate-200 bg-white text-slate-600 hover:border-violet-200 hover:bg-violet-50/50",
+            )}
+          >
+            <span className="text-sm font-black">{stage}</span>
+            <span className={classNames("grid h-6 w-6 shrink-0 place-items-center rounded-full border", active ? "border-violet-600 bg-violet-600 text-white" : "border-slate-200 bg-white text-transparent")}>
+              <Check className="h-3.5 w-3.5" />
+            </span>
+          </button>
+        );
+      })}
+    </div>
   );
 }
+
+function getSuggestedTags(category: ProductCategory, selected: string[]) {
+  return (CATEGORY_TAG_SUGGESTIONS[category] ?? DEFAULT_SUGGESTED_TAGS)
+    .filter((tag) => !selected.includes(tag))
+    .slice(0, 3);
+}
+
 
 function AddListInput({
   value,
@@ -604,9 +618,6 @@ function WizardActions({
 
 function Step1({ form, setForm }: { form: ProductFormData; setForm: React.Dispatch<React.SetStateAction<ProductFormData>> }) {
   const [tagInput, setTagInput] = useState("");
-  const iconInputRef = useRef<HTMLInputElement>(null);
-  const [iconBusy, setIconBusy] = useState(false);
-  const [uploadRule, setUploadRule] = useState<{ rule: UploadRule; onContinue: () => void } | null>(null);
 
   function addTag(value = tagInput) {
     const tag = normalizeText(value);
@@ -615,73 +626,11 @@ function Step1({ form, setForm }: { form: ProductFormData; setForm: React.Dispat
     setTagInput("");
   }
 
-  function openIconUpload() {
-    setUploadRule({
-      rule: MEDIA_UPLOAD_RULES.icon,
-      onContinue: () => {
-        setUploadRule(null);
-        window.setTimeout(() => iconInputRef.current?.click(), 0);
-      },
-    });
-  }
-
-  async function uploadIcon(file?: File) {
-    if (!file) return;
-    const error = validateUploadFile(file, MEDIA_UPLOAD_RULES.icon);
-    if (error) {
-      showDashboardToast({ type: "error", title: "فایل مناسب نیست", description: error });
-      return;
-    }
-    setIconBusy(true);
-    try {
-      const data = await uploadToServer(file, "image", "product-icon");
-      setForm((current) => ({ ...current, iconImageUrl: data.url, iconImageName: data.name || file.name }));
-    } catch (error) {
-      showDashboardToast({ type: "error", title: "آپلود ناموفق بود", description: error instanceof Error ? error.message : "آیکون محصول آپلود نشد." });
-    } finally {
-      setIconBusy(false);
-    }
-  }
-
-  const suggestedTags = SUGGESTED_TAGS.filter((tag) => !form.tags.includes(tag)).slice(0, 8);
+  const suggestedTags = getSuggestedTags(form.category, form.tags);
 
   return (
     <div className="space-y-5" dir="rtl">
-      <UploadRulesDialog rule={uploadRule?.rule ?? null} onClose={() => setUploadRule(null)} onContinue={() => uploadRule?.onContinue()} />
-      <input ref={iconInputRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(event) => { void uploadIcon(event.target.files?.[0]); event.currentTarget.value = ""; }} />
-
       <SectionCard title="اطلاعات پایه" description="اطلاعاتی که کارت و صفحه محصول را معرفی می‌کند." icon={<Box className="h-5 w-5" />}>
-        <div className="mb-5 grid gap-4 lg:grid-cols-[132px_minmax(0,1fr)]">
-          <button
-            type="button"
-            onClick={openIconUpload}
-            className="group relative grid aspect-square place-items-center overflow-hidden rounded-[2rem] border border-violet-100 bg-violet-50/70 text-violet-600 transition hover:border-violet-300 hover:bg-violet-50"
-            aria-label="انتخاب آیکون محصول"
-          >
-            {form.iconImageUrl ? (
-              <>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={form.iconImageUrl} alt={form.iconImageName || form.name || "آیکون محصول"} className="h-full w-full object-cover" />
-                <span className="absolute inset-0 grid place-items-center bg-slate-950/0 text-xs font-black text-white opacity-0 transition group-hover:bg-slate-950/45 group-hover:opacity-100">تغییر آیکون</span>
-              </>
-            ) : (
-              <span className="flex flex-col items-center gap-2 text-center text-xs font-black">
-                {iconBusy ? <Loader2 className="h-7 w-7 animate-spin" /> : <Upload className="h-7 w-7" />}
-                آیکون محصول
-              </span>
-            )}
-          </button>
-          <div className="rounded-[1.5rem] border border-slate-200 bg-slate-50/70 p-4 text-right">
-            <h4 className="text-sm font-black text-slate-900">آیکون محصول</h4>
-            <p className="mt-2 text-xs font-bold leading-6 text-slate-500">لوگو یا آیکون مربعی محصول را وارد کن تا در کارت‌ها، داشبورد و صفحه محصول نمایش داده شود.</p>
-            <div className="mt-3 flex flex-wrap gap-2 text-[11px] font-black text-slate-500">
-              <span className="rounded-full bg-white px-3 py-1 ring-1 ring-slate-100">PNG / JPG / WEBP</span>
-              <span className="rounded-full bg-white px-3 py-1 ring-1 ring-slate-100">حداکثر ۲MB</span>
-              <span className="rounded-full bg-white px-3 py-1 ring-1 ring-slate-100">پیشنهاد: ۵۱۲×۵۱۲</span>
-            </div>
-          </div>
-        </div>
-
         <div className="grid gap-4 lg:grid-cols-2">
           <div>
             <FieldLabel required>نام محصول</FieldLabel>
@@ -716,7 +665,7 @@ function Step1({ form, setForm }: { form: ProductFormData; setForm: React.Dispat
         </div>
 
         <div className="mt-4">
-          <FieldLabel>معرفی محصول</FieldLabel>
+          <FieldLabel required>معرفی محصول</FieldLabel>
           <TextArea
             value={form.description}
             onChange={(value) => setForm((current) => ({ ...current, description: value }))}
@@ -764,11 +713,9 @@ function Step1({ form, setForm }: { form: ProductFormData; setForm: React.Dispat
 
         <div className="mt-4">
           <FieldLabel required>وضعیت توسعه</FieldLabel>
-          <SelectInput
+          <StageChoiceGroup
             value={form.stage}
-            onChange={(value) => setForm((current) => ({ ...current, stage: value as ProductStage }))}
-            options={STAGES}
-            placeholder="انتخاب وضعیت"
+            onChange={(value) => setForm((current) => ({ ...current, stage: value }))}
           />
         </div>
       </SectionCard>
@@ -799,7 +746,7 @@ function Step2({ form, setForm }: { form: ProductFormData; setForm: React.Dispat
       <SectionCard title="جزئیات محصول" description="اینجا درباره مسئله، راه‌حل و ارزش واقعی محصول توضیح بده." icon={<ListChecks className="h-5 w-5" />}>
         <div className="grid gap-4 lg:grid-cols-2">
           <div>
-            <FieldLabel required>مسئله‌ای که محصول حل می‌کند</FieldLabel>
+            <FieldLabel>مسئله‌ای که محصول حل می‌کند</FieldLabel>
             <TextArea
               value={form.problem}
               onChange={(value) => setForm((current) => ({ ...current, problem: value }))}
@@ -809,7 +756,7 @@ function Step2({ form, setForm }: { form: ProductFormData; setForm: React.Dispat
             />
           </div>
           <div>
-            <FieldLabel required>راه‌حل / ارزش پیشنهادی</FieldLabel>
+            <FieldLabel>راه‌حل / ارزش پیشنهادی</FieldLabel>
             <TextArea
               value={form.solution}
               onChange={(value) => setForm((current) => ({ ...current, solution: value }))}
@@ -821,7 +768,7 @@ function Step2({ form, setForm }: { form: ProductFormData; setForm: React.Dispat
         </div>
 
         <div className="mt-4">
-          <FieldLabel required>ویژگی‌های کلیدی</FieldLabel>
+          <FieldLabel>ویژگی‌های کلیدی</FieldLabel>
           <p className="mb-3 text-xs font-bold leading-6 text-slate-500">مهم‌ترین قابلیت‌ها و امکانات محصول را فهرست کنید تا ارزش محصول سریع‌تر درک شود.</p>
           <AddListInput
             value={featureInput}
@@ -845,7 +792,7 @@ function Step2({ form, setForm }: { form: ProductFormData; setForm: React.Dispat
       <SectionCard title="بازار و مدل محصول" description="این اطلاعات برای بررسی بهتر و نمایش دقیق‌تر محصول استفاده می‌شود." icon={<Sparkles className="h-5 w-5" />}>
         <div className="grid gap-4 lg:grid-cols-2">
           <div>
-            <FieldLabel required>مخاطبان هدف</FieldLabel>
+            <FieldLabel>مخاطبان هدف</FieldLabel>
             <AddListInput
               value={audienceInput}
               onChange={setAudienceInput}
@@ -986,11 +933,12 @@ function UploadDropZone({
 }
 
 function Step3({ form, setForm }: { form: ProductFormData; setForm: React.Dispatch<React.SetStateAction<ProductFormData>> }) {
+  const iconInputRef = useRef<HTMLInputElement>(null);
   const coverInputRef = useRef<HTMLInputElement>(null);
   const galleryInputRef = useRef<HTMLInputElement>(null);
   const videoInputRef = useRef<HTMLInputElement>(null);
   const docsInputRef = useRef<HTMLInputElement>(null);
-  const [busy, setBusy] = useState<"" | "cover" | "gallery" | "video" | "docs">("");
+  const [busy, setBusy] = useState<"" | "icon" | "cover" | "gallery" | "video" | "docs">("");
   const [uploadRule, setUploadRule] = useState<{ rule: UploadRule; onContinue: () => void } | null>(null);
 
   function openUploadRule(rule: UploadRule, onContinue: () => void) {
@@ -1001,6 +949,24 @@ function Step3({ form, setForm }: { form: ProductFormData; setForm: React.Dispat
         window.setTimeout(onContinue, 0);
       },
     });
+  }
+
+  async function uploadIcon(file?: File) {
+    if (!file) return;
+    const error = validateUploadFile(file, MEDIA_UPLOAD_RULES.icon);
+    if (error) {
+      showDashboardToast({ type: "error", title: "فایل مناسب نیست", description: error });
+      return;
+    }
+    setBusy("icon");
+    try {
+      const data = await uploadToServer(file, "image", "product-icon");
+      setForm((current) => ({ ...current, iconImageUrl: data.url, iconImageName: data.name || file.name }));
+    } catch (error) {
+      showDashboardToast({ type: "error", title: "آپلود ناموفق بود", description: error instanceof Error ? error.message : "آیکون محصول آپلود نشد." });
+    } finally {
+      setBusy("");
+    }
   }
 
   async function uploadCover(file?: File) {
@@ -1087,10 +1053,43 @@ function Step3({ form, setForm }: { form: ProductFormData; setForm: React.Dispat
   return (
     <div className="space-y-5" dir="rtl">
       <UploadRulesDialog rule={uploadRule?.rule ?? null} onClose={() => setUploadRule(null)} onContinue={() => uploadRule?.onContinue()} />
+      <input ref={iconInputRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(event) => { void uploadIcon(event.target.files?.[0]); event.currentTarget.value = ""; }} />
       <input ref={coverInputRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(event) => { void uploadCover(event.target.files?.[0]); event.currentTarget.value = ""; }} />
       <input ref={galleryInputRef} type="file" multiple accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(event) => { void uploadGallery(Array.from(event.target.files ?? [])); event.currentTarget.value = ""; }} />
       <input ref={videoInputRef} type="file" accept="video/mp4,video/webm" className="hidden" onChange={(event) => { void uploadVideo(event.target.files?.[0]); event.currentTarget.value = ""; }} />
       <input ref={docsInputRef} type="file" multiple accept="application/pdf" className="hidden" onChange={(event) => { void uploadDocs(Array.from(event.target.files ?? [])); event.currentTarget.value = ""; }} />
+
+      <SectionCard title="آیکون محصول" description="لوگو یا آیکون مربعی محصول در کارت‌ها و هدر صفحه محصول نمایش داده می‌شود." icon={<Box className="h-5 w-5" />}>
+        <div className="grid gap-4 lg:grid-cols-[160px_minmax(0,1fr)]">
+          <button
+            type="button"
+            onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.icon, () => iconInputRef.current?.click())}
+            className="group relative grid aspect-square place-items-center overflow-hidden rounded-[2rem] border border-violet-100 bg-violet-50/70 text-violet-600 transition hover:border-violet-300 hover:bg-violet-50"
+            aria-label="انتخاب آیکون محصول"
+          >
+            {form.iconImageUrl ? (
+              <>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={form.iconImageUrl} alt={form.iconImageName || form.name || "آیکون محصول"} className="h-full w-full object-cover" />
+                <span className="absolute inset-0 grid place-items-center bg-slate-950/0 text-xs font-black text-white opacity-0 transition group-hover:bg-slate-950/45 group-hover:opacity-100">تغییر آیکون</span>
+              </>
+            ) : (
+              <span className="flex flex-col items-center gap-2 text-center text-xs font-black">
+                {busy === "icon" ? <Loader2 className="h-7 w-7 animate-spin" /> : <Upload className="h-7 w-7" />}
+                آیکون محصول
+              </span>
+            )}
+          </button>
+          <UploadDropZone
+            title="برای آپلود آیکون، فایل را اینجا بکشید یا کلیک کنید"
+            description="فرمت‌های مجاز: JPG، PNG، WEBP — حداکثر حجم ۲MB — پیشنهاد: تصویر مربعی ۵۱۲×۵۱۲"
+            busy={busy === "icon"}
+            onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.icon, () => iconInputRef.current?.click())}
+            onDrop={(files) => void uploadIcon(files[0])}
+            compact
+          />
+        </div>
+      </SectionCard>
 
       <SectionCard title="تصویر کاور" description="تصویر اصلی محصول که در صفحه محصول و کارت‌ها نمایش داده می‌شود." icon={<ImageIcon className="h-5 w-5" />}>
         <div className="grid gap-4 lg:grid-cols-[220px_minmax(0,1fr)]">
@@ -1258,70 +1257,57 @@ function Step3({ form, setForm }: { form: ProductFormData; setForm: React.Dispat
   );
 }
 
-function toEnglishDigits(value: string) {
-  return value.replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit))).replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)));
-}
-
-function jalaliParts(date: Date) {
-  const parts = new Intl.DateTimeFormat("fa-IR-u-ca-persian", { year: "numeric", month: "numeric", day: "numeric" }).formatToParts(date);
-  const get = (type: string) => Number(toEnglishDigits(parts.find((part) => part.type === type)?.value ?? "0"));
-  return { year: get("year"), month: get("month"), day: get("day") };
-}
-
-function findGregorianDateFromJalali(year: number, month: number, day: number) {
-  const start = new Date(year + 620, 0, 1);
-  const end = new Date(year + 623, 0, 1);
-  for (let date = new Date(start); date < end; date.setDate(date.getDate() + 1)) {
-    const parts = jalaliParts(date);
-    if (parts.year === year && parts.month === month && parts.day === day) return new Date(date);
-  }
-  return null;
-}
-
-function localIsoFromJalali(year: string, month: string, day: string, hour: string, minute: string) {
-  const gDate = findGregorianDateFromJalali(Number(year), Number(month), Number(day));
-  if (!gDate) return "";
-  gDate.setHours(Number(hour), Number(minute), 0, 0);
+function localIsoFromDateAndTime(date: DateObject | null, time: string) {
+  if (!date) return "";
+  const jsDate = date.toDate();
+  const [hour = "00", minute = "00"] = time.split(":");
+  jsDate.setHours(Number(hour), Number(minute), 0, 0);
   const pad = (value: number) => String(value).padStart(2, "0");
-  return `${gDate.getFullYear()}-${pad(gDate.getMonth() + 1)}-${pad(gDate.getDate())}T${pad(gDate.getHours())}:${pad(gDate.getMinutes())}`;
+  return `${jsDate.getFullYear()}-${pad(jsDate.getMonth() + 1)}-${pad(jsDate.getDate())}T${pad(jsDate.getHours())}:${pad(jsDate.getMinutes())}`;
 }
 
 function PersianSchedulePicker({ value, onChange }: { value: string; onChange: (value: string) => void }) {
-  const baseDate = value ? new Date(value) : new Date(Date.now() + 24 * 60 * 60 * 1000);
-  const base = Number.isNaN(baseDate.getTime()) ? new Date(Date.now() + 24 * 60 * 60 * 1000) : baseDate;
-  const current = jalaliParts(base);
-  const now = jalaliParts(new Date());
-  const [year, setYear] = useState(String(current.year));
-  const [month, setMonth] = useState(String(current.month));
-  const [day, setDay] = useState(String(current.day));
-  const [hour, setHour] = useState(String(base.getHours()).padStart(2, "0"));
-  const [minute, setMinute] = useState(String(Math.round(base.getMinutes() / 15) * 15).padStart(2, "0").replace("60", "45"));
+  const initialDate = value && !Number.isNaN(new Date(value).getTime()) ? new Date(value) : new Date(Date.now() + 24 * 60 * 60 * 1000);
+  const [date, setDate] = useState<DateObject | null>(() => new DateObject({ date: initialDate, calendar: persian, locale: persian_fa }));
+  const [time, setTime] = useState(() => {
+    const hour = String(initialDate.getHours()).padStart(2, "0");
+    const roundedMinute = Math.min(45, Math.floor(initialDate.getMinutes() / 15) * 15);
+    return `${hour}:${String(roundedMinute).padStart(2, "0")}`;
+  });
 
   useEffect(() => {
-    const next = localIsoFromJalali(year, month, day, hour, minute);
-    if (next) onChange(next);
-  }, [day, hour, minute, month, onChange, year]);
+    const next = localIsoFromDateAndTime(date, time);
+    if (next && next !== value) onChange(next);
+  }, [date, onChange, time, value]);
 
-  const years = Array.from({ length: 4 }, (_, index) => String(now.year + index));
-  const months = Array.from({ length: 12 }, (_, index) => String(index + 1));
-  const days = Array.from({ length: 31 }, (_, index) => String(index + 1));
-  const hours = Array.from({ length: 24 }, (_, index) => String(index).padStart(2, "0"));
-  const minutes = ["00", "15", "30", "45"];
+  const timeOptions = Array.from({ length: 24 }, (_, hour) => ["00", "15", "30", "45"].map((minute) => `${String(hour).padStart(2, "0")}:${minute}`)).flat();
 
   return (
     <div className="rounded-3xl border border-violet-100 bg-violet-50/40 p-4" dir="rtl">
-      <div className="mb-3 flex items-center gap-2 text-right text-xs font-black text-violet-700">
-        <CalendarDays className="h-4 w-4" />
-        تاریخ شمسی ارسال برای بررسی
+      <div className="mb-3 flex items-center justify-between gap-3 text-right">
+        <div>
+          <p className="text-xs font-black text-violet-700">زمان ارسال برای بررسی</p>
+          <p className="mt-1 text-[11px] font-bold text-slate-500">تقویم شمسی و فارسی برای زمان‌بندی ارسال محصول.</p>
+        </div>
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-white text-violet-600 ring-1 ring-violet-100">
+          <CalendarDays className="h-5 w-5" />
+        </span>
       </div>
-      <div className="grid gap-3 sm:grid-cols-5">
-        <SelectInput value={year} onChange={setYear} options={years} placeholder="سال" />
-        <SelectInput value={month} onChange={setMonth} options={months} placeholder="ماه" />
-        <SelectInput value={day} onChange={setDay} options={days} placeholder="روز" />
-        <SelectInput value={hour} onChange={setHour} options={hours} placeholder="ساعت" />
-        <SelectInput value={minute} onChange={setMinute} options={minutes} placeholder="دقیقه" />
+      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_150px]">
+        <div className="[&_.rmdp-container]:w-full [&_.rmdp-input]:h-12 [&_.rmdp-input]:w-full [&_.rmdp-input]:rounded-2xl [&_.rmdp-input]:border [&_.rmdp-input]:border-slate-200 [&_.rmdp-input]:bg-white [&_.rmdp-input]:px-4 [&_.rmdp-input]:text-right [&_.rmdp-input]:text-sm [&_.rmdp-input]:font-bold [&_.rmdp-input]:text-slate-800 [&_.rmdp-input]:outline-none">
+          <DatePicker
+            value={date}
+            onChange={(next) => setDate(Array.isArray(next) ? next[0] ?? null : next)}
+            calendar={persian}
+            locale={persian_fa}
+            calendarPosition="bottom-right"
+            format="YYYY/MM/DD"
+            placeholder="انتخاب تاریخ"
+            inputClass="ravaj-jalali-datepicker"
+          />
+        </div>
+        <SelectInput value={time} onChange={setTime} options={timeOptions} placeholder="ساعت" />
       </div>
-      <p className="mt-3 text-xs font-bold leading-6 text-slate-500">اگر زمان‌بندی را انتخاب نکنی، این بخش نمایش داده نمی‌شود و محصول مستقیم برای بررسی ارسال می‌شود.</p>
     </div>
   );
 }
@@ -1347,7 +1333,7 @@ function ReviewRow({ title, summary, icon, onEdit }: { title: string; summary: s
 function Step4({ form, setForm, goToStep }: { form: ProductFormData; setForm: React.Dispatch<React.SetStateAction<ProductFormData>>; goToStep: (step: number) => void }) {
   const readyItems = [
     { label: "اطلاعات پایه تکمیل شده است", done: Boolean(form.name && form.category && form.tagline) },
-    { label: "جزئیات محصول تکمیل شده است", done: Boolean(form.problem && form.solution && form.features.length) },
+    { label: "جزئیات محصول بررسی شده است", done: true },
     { label: "رسانه‌ها بررسی شده است", done: true },
     { label: "قوانین و شرایط تأیید شده است", done: form.acceptedTerms },
   ];
@@ -1469,6 +1455,7 @@ export default function ProductSubmitForm({ embedded = false }: { embedded?: boo
   const [draftSaving, setDraftSaving] = useState(false);
   const [draftSlug, setDraftSlug] = useState("");
   const [error, setError] = useState("");
+  const formTopRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     try {
@@ -1487,9 +1474,20 @@ export default function ProductSubmitForm({ embedded = false }: { embedded?: boo
     showDashboardToast({ type: "error", title: "عملیات ناموفق بود", description: error });
   }, [error]);
 
+  function scrollToFormTop() {
+    window.requestAnimationFrame(() => {
+      formTopRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  }
+
+  function changeStep(nextStep: number) {
+    setStep(Math.max(0, Math.min(nextStep, STEPS.length - 1)));
+    scrollToFormTop();
+  }
+
   function canNextStep(currentStep = step) {
-    if (currentStep === 0) return Boolean(normalizeText(form.name) && form.category && normalizeText(form.tagline) && form.stage);
-    if (currentStep === 1) return Boolean(normalizeText(form.problem) && normalizeText(form.solution) && form.features.length > 0);
+    if (currentStep === 0) return Boolean(normalizeText(form.name) && form.category && normalizeText(form.tagline) && normalizeText(form.description) && form.stage);
+    if (currentStep === 1) return true;
     if (currentStep === 2) return true;
     return Boolean(form.acceptedTerms && (form.publishMode !== "scheduled" || form.scheduledAt));
   }
@@ -1544,11 +1542,11 @@ export default function ProductSubmitForm({ embedded = false }: { embedded?: boo
   function handleNext() {
     if (!canNextStep()) return;
     void saveDraft(false);
-    setStep((current) => Math.min(current + 1, STEPS.length - 1));
+    changeStep(step + 1);
   }
 
   function handleBack() {
-    setStep((current) => Math.max(current - 1, 0));
+    changeStep(step - 1);
   }
 
   async function handleSubmit() {
@@ -1557,7 +1555,7 @@ export default function ProductSubmitForm({ embedded = false }: { embedded?: boo
       return;
     }
 
-    if (!canNextStep(0) || !canNextStep(1) || !canNextStep(3)) {
+    if (!canNextStep(0) || !canNextStep(3)) {
       setError("اطلاعات ضروری محصول کامل نیست.");
       return;
     }
@@ -1604,7 +1602,7 @@ export default function ProductSubmitForm({ embedded = false }: { embedded?: boo
               type="button"
               onClick={() => {
                 setSubmitted(false);
-                setStep(0);
+                changeStep(0);
                 setDraftSlug("");
                 setForm(INITIAL_FORM);
               }}
@@ -1620,7 +1618,7 @@ export default function ProductSubmitForm({ embedded = false }: { embedded?: boo
 
   return (
     <div className={embedded ? "w-full" : "min-h-screen bg-slate-50 px-4 py-10"}>
-      <div className="mx-auto w-full max-w-6xl" dir="rtl">
+      <div ref={formTopRef} className="mx-auto w-full max-w-6xl scroll-mt-6" dir="rtl">
         <div className="mb-8 rounded-[2rem] border border-slate-200 bg-white/90 px-4 py-6 text-center shadow-[0_24px_80px_rgba(15,23,42,0.06)] backdrop-blur sm:px-8 sm:py-8">
           {!embedded ? (
             <Link href="/me?view=products" className="mb-4 inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-black text-slate-500 transition hover:border-violet-200 hover:text-violet-700">
@@ -1639,7 +1637,7 @@ export default function ProductSubmitForm({ embedded = false }: { embedded?: boo
           {step === 0 ? <Step1 form={form} setForm={setForm} /> : null}
           {step === 1 ? <Step2 form={form} setForm={setForm} /> : null}
           {step === 2 ? <Step3 form={form} setForm={setForm} /> : null}
-          {step === 3 ? <Step4 form={form} setForm={setForm} goToStep={setStep} /> : null}
+          {step === 3 ? <Step4 form={form} setForm={setForm} goToStep={changeStep} /> : null}
 
           {error ? (
             <div className="mt-5 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-black text-rose-600">
