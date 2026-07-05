@@ -1347,11 +1347,23 @@ function clampMinute(value: string) {
   return String(minute).padStart(2, "0");
 }
 
-function parseTimeText(value: string) {
+function splitTimeDigits(value: string) {
   const normalized = normalizeDigits(value).replace(/[^0-9:]/g, "");
-  const [rawHour = "", rawMinute = ""] = normalized.includes(":")
-    ? normalized.split(":")
-    : [normalized.slice(0, 2), normalized.slice(2, 4)];
+  if (normalized.includes(":")) {
+    const [rawHour = "", rawMinute = ""] = normalized.split(":");
+    return { rawHour, rawMinute };
+  }
+
+  const digits = normalized.replace(/\D/g, "").slice(0, 4);
+  if (digits.length === 3 && Number(digits.slice(0, 2)) > 23) {
+    return { rawHour: digits.slice(0, 1), rawMinute: digits.slice(1, 3) };
+  }
+
+  return { rawHour: digits.slice(0, 2), rawMinute: digits.slice(2, 4) };
+}
+
+function parseTimeText(value: string) {
+  const { rawHour, rawMinute } = splitTimeDigits(value);
 
   return {
     hour: clampHour(rawHour),
@@ -1360,7 +1372,12 @@ function parseTimeText(value: string) {
 }
 
 function sanitizeTimeText(value: string) {
-  return normalizeDigits(value).replace(/[^0-9:]/g, "").slice(0, 5);
+  const digits = normalizeDigits(value).replace(/\D/g, "").slice(0, 4);
+  if (digits.length <= 2) return digits;
+  if (digits.length === 3 && Number(digits.slice(0, 2)) > 23) {
+    return `${digits.slice(0, 1)}:${digits.slice(1, 3)}`;
+  }
+  return `${digits.slice(0, 2)}:${digits.slice(2, 4)}`;
 }
 
 function formatTimeText(value: string) {
@@ -1413,7 +1430,7 @@ function PersianSchedulePicker({ value, onChange }: { value: string; onChange: (
       </label>
 
       <label className="block rounded-2xl border border-slate-200 bg-slate-50/70 p-3 transition focus-within:border-violet-300 focus-within:bg-white focus-within:ring-4 focus-within:ring-violet-100/70" dir="rtl">
-        <span className="mb-2 block text-xs font-black text-slate-700">زمان انتشار</span>
+        <span className="mb-2 block text-xs font-black text-slate-700">ساعت انتشار</span>
         <div className="relative">
           <Clock3 className="pointer-events-none absolute right-4 top-1/2 h-5 w-5 -translate-y-1/2 text-violet-500" />
           <input
@@ -1424,7 +1441,7 @@ function PersianSchedulePicker({ value, onChange }: { value: string; onChange: (
             placeholder="09:30"
             className="h-12 w-full rounded-2xl border border-slate-200 bg-white px-4 pr-12 text-center font-mono text-xl font-black tabular-nums text-slate-950 outline-none transition placeholder:text-slate-300 hover:border-violet-200 focus:border-violet-400 focus:ring-4 focus:ring-violet-100"
             dir="ltr"
-            aria-label="زمان انتشار"
+            aria-label="ساعت انتشار"
           />
         </div>
       </label>
@@ -1480,7 +1497,7 @@ function LaunchDateModal({
           <PersianSchedulePicker value={draftValue} onChange={setDraftValue} />
         </div>
 
-        <div className="grid gap-3 border-t border-slate-100 bg-slate-50/70 px-4 py-4 sm:grid-cols-2 sm:px-5">
+        <div className="grid gap-3 rounded-b-[1.6rem] border-t border-slate-100 bg-slate-50/70 px-4 py-4 sm:grid-cols-2 sm:px-5">
           <button
             type="button"
             onClick={onClose}
