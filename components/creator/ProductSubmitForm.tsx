@@ -12,19 +12,16 @@ import {
   ChevronDown,
   ExternalLink,
   FileText,
-  HeartHandshake,
   Image as ImageIcon,
   Info,
   Link2,
   ListChecks,
   Loader2,
-  MessageSquare,
   Pencil,
   Save,
   Send,
   Sparkles,
   Tag,
-  ThumbsUp,
   Upload,
   Video,
   X,
@@ -199,6 +196,7 @@ const STAGES: ProductStage[] = [
 const ACCESS_MODELS = ["رایگان", "پرداخت یک‌باره", "اشتراک ماهانه", "فریمیوم", "سفارشی"];
 const BUSINESS_MODELS = ["فروش مستقیم", "اشتراک", "فریمیوم", "کمیسیون", "تبلیغات", "درآمد هنوز مشخص نیست"];
 const TARGET_MARKETS = ["ایران", "فارسی‌زبانان", "خاورمیانه", "بازار جهانی", "بازار محلی"];
+const SUGGESTED_TAGS = ["هوش مصنوعی", "SaaS", "بهره‌وری", "فین‌تک", "آموزش", "سلامت دیجیتال", "ابزار کسب‌وکار", "تجربه کاربری", "تحلیل داده", "مارکت‌پلیس", "اتوماسیون", "محصول فیزیکی"];
 
 const STEPS: { label: string; icon: LucideIcon }[] = [
   { label: "اطلاعات پایه", icon: Box },
@@ -208,6 +206,7 @@ const STEPS: { label: string; icon: LucideIcon }[] = [
 ];
 
 const DRAFT_STORAGE_KEY = "ravaj-product-submit-draft";
+const DRAFT_SLUG_STORAGE_KEY = "ravaj-product-submit-draft-slug";
 const PRODUCT_TAGLINE_MAX_LENGTH = 160;
 const PRODUCT_SHORT_DESCRIPTION_MAX_LENGTH = 220;
 const PRODUCT_DESCRIPTION_MAX_LENGTH = 2600;
@@ -239,8 +238,8 @@ function buildDescription(form: ProductFormData) {
 
 function StepBar({ step }: { step: number }) {
   return (
-    <nav className="mx-auto mb-7 w-full max-w-4xl" aria-label="مراحل ثبت محصول" dir="rtl">
-      <ol className="grid grid-cols-4 items-start gap-1 sm:gap-3">
+    <nav className="mx-auto mb-7 w-full max-w-5xl" aria-label="مراحل ثبت محصول" dir="rtl">
+      <ol className="grid grid-cols-4 items-start gap-1 sm:gap-4">
         {STEPS.map((item, index) => {
           const active = index === step;
           const done = index < step;
@@ -251,26 +250,26 @@ function StepBar({ step }: { step: number }) {
                 <span
                   className={classNames(
                     "absolute right-1/2 top-5 z-0 hidden h-px w-full translate-x-1/2 sm:block",
-                    index < step ? "bg-violet-500" : "bg-slate-200",
+                    done ? "bg-violet-300" : "bg-slate-200",
                   )}
                 />
               ) : null}
               <span
                 className={classNames(
-                  "relative z-10 grid h-9 w-9 place-items-center rounded-full border text-xs font-black shadow-sm transition sm:h-11 sm:w-11 sm:text-sm",
+                  "relative z-10 grid h-10 w-10 place-items-center rounded-full border shadow-sm transition sm:h-12 sm:w-12",
                   active
-                    ? "border-violet-500 bg-violet-600 text-white shadow-violet-200"
+                    ? "border-violet-500 bg-violet-600 text-white shadow-[0_12px_28px_rgba(124,58,237,0.28)]"
                     : done
-                    ? "border-violet-500 bg-violet-50 text-violet-700"
+                    ? "border-violet-200 bg-violet-50 text-violet-600"
                     : "border-slate-200 bg-white text-slate-400",
                 )}
               >
-                {done ? <Check className="h-4 w-4" /> : active ? index + 1 : <Icon className="h-4 w-4" />}
+                <Icon className="h-5 w-5" strokeWidth={active ? 2.8 : 2.25} />
               </span>
               <span
                 className={classNames(
                   "text-[10px] font-black leading-5 sm:text-xs",
-                  active ? "text-violet-700" : done ? "text-slate-700" : "text-slate-400",
+                  active ? "text-violet-700" : done ? "text-violet-500" : "text-slate-400",
                 )}
               >
                 {item.label}
@@ -372,24 +371,72 @@ function SelectInput({
   options: string[];
   placeholder: string;
 }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const handlePointerDown = (event: PointerEvent) => {
+      if (ref.current && !ref.current.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", handlePointerDown);
+    return () => document.removeEventListener("pointerdown", handlePointerDown);
+  }, [open]);
+
   return (
-    <div className="relative">
-      <select
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        className="h-12 w-full appearance-none rounded-2xl border border-slate-200 bg-white px-4 pl-10 text-sm font-bold text-slate-800 outline-none transition focus:border-violet-400 focus:ring-4 focus:ring-violet-100"
-        dir="rtl"
+    <div ref={ref} className="relative" dir="rtl">
+      <button
+        type="button"
+        onClick={() => setOpen((current) => !current)}
+        className={classNames(
+          "flex h-12 w-full items-center justify-between gap-3 rounded-2xl border bg-white px-4 text-right text-sm font-bold outline-none transition",
+          open ? "border-violet-400 ring-4 ring-violet-100" : "border-slate-200 hover:border-violet-200",
+          value ? "text-slate-800" : "text-slate-400",
+        )}
+        aria-haspopup="listbox"
+        aria-expanded={open}
       >
-        <option value="" disabled>
-          {placeholder}
-        </option>
-        {options.map((option) => (
-          <option key={option} value={option}>
-            {option}
-          </option>
-        ))}
-      </select>
-      <ChevronDown className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+        <span className="truncate">{value || placeholder}</span>
+        <ChevronDown className={classNames("h-4 w-4 shrink-0 text-slate-400 transition", open && "rotate-180 text-violet-600")} />
+      </button>
+
+      {open ? (
+        <div className="absolute right-0 top-[calc(100%+8px)] z-50 w-full overflow-hidden rounded-2xl border border-violet-100 bg-white p-1.5 text-right shadow-[0_22px_54px_rgba(76,29,149,0.16)] ring-1 ring-violet-50">
+          <div className="max-h-64 overflow-y-auto overscroll-contain py-1">
+            <button
+              type="button"
+              onClick={() => { onChange(""); setOpen(false); }}
+              className={classNames(
+                "flex h-10 w-full items-center justify-between rounded-xl px-3 text-sm font-black transition",
+                !value ? "bg-violet-600 text-white" : "text-slate-500 hover:bg-violet-50 hover:text-violet-700",
+              )}
+              role="option"
+              aria-selected={!value}
+            >
+              {placeholder}
+            </button>
+            {options.map((option) => {
+              const selected = option === value;
+              return (
+                <button
+                  key={option}
+                  type="button"
+                  onClick={() => { onChange(option); setOpen(false); }}
+                  className={classNames(
+                    "mt-1 flex h-10 w-full items-center justify-between rounded-xl px-3 text-sm font-black transition",
+                    selected ? "bg-violet-600 text-white" : "text-slate-700 hover:bg-violet-50 hover:text-violet-700",
+                  )}
+                  role="option"
+                  aria-selected={selected}
+                >
+                  <span>{option}</span>
+                  {selected ? <Check className="h-4 w-4" /> : null}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -410,15 +457,25 @@ function SectionCard({ title, description, icon, children }: { title: string; de
 }
 
 function Chip({ children, onRemove }: { children: ReactNode; onRemove?: () => void }) {
+  if (!onRemove) {
+    return (
+      <span className="inline-flex items-center rounded-full bg-slate-100 px-3 py-1.5 text-xs font-black text-slate-600 ring-1 ring-slate-200">
+        {children}
+      </span>
+    );
+  }
+
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1.5 text-xs font-black text-slate-600 ring-1 ring-slate-200">
-      {children}
-      {onRemove ? (
-        <button type="button" onClick={onRemove} className="group rounded-full text-slate-400 transition hover:text-rose-500" aria-label="حذف">
-          <X className="h-3 w-3 transition-transform group-hover:rotate-90" />
-        </button>
-      ) : null}
-    </span>
+    <button
+      type="button"
+      onClick={onRemove}
+      className="group inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1.5 text-xs font-black text-slate-600 ring-1 ring-slate-200 transition hover:bg-rose-50 hover:text-rose-600 hover:ring-rose-200"
+      aria-label="حذف برچسب"
+      title="برای حذف کلیک کنید"
+    >
+      <span className="transition group-hover:line-through">{children}</span>
+      <X className="h-3 w-3 opacity-0 transition group-hover:rotate-90 group-hover:opacity-100" />
+    </button>
   );
 }
 
@@ -500,6 +557,7 @@ function WizardActions({
   onNext,
   onDraft,
   onSubmit,
+  finalLabel = "ارسال برای بررسی",
 }: {
   step: number;
   canNext: boolean;
@@ -508,6 +566,7 @@ function WizardActions({
   onNext: () => void;
   onDraft: () => void;
   onSubmit: () => void;
+  finalLabel?: string;
 }) {
   const isFinal = step === STEPS.length - 1;
   return (
@@ -537,7 +596,7 @@ function WizardActions({
         className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl bg-violet-600 px-6 text-sm font-black text-white shadow-lg shadow-violet-200 transition hover:-translate-y-0.5 hover:bg-violet-700 disabled:cursor-not-allowed disabled:opacity-45 sm:h-14"
       >
         {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : isFinal ? <Send className="h-5 w-5" /> : <ArrowLeft className="h-5 w-5" />}
-        {loading ? "در حال ارسال..." : isFinal ? "ارسال برای بررسی" : "ثبت و ادامه"}
+        {loading ? "در حال ارسال..." : isFinal ? finalLabel : "ثبت و ادامه"}
       </button>
     </div>
   );
@@ -545,17 +604,84 @@ function WizardActions({
 
 function Step1({ form, setForm }: { form: ProductFormData; setForm: React.Dispatch<React.SetStateAction<ProductFormData>> }) {
   const [tagInput, setTagInput] = useState("");
+  const iconInputRef = useRef<HTMLInputElement>(null);
+  const [iconBusy, setIconBusy] = useState(false);
+  const [uploadRule, setUploadRule] = useState<{ rule: UploadRule; onContinue: () => void } | null>(null);
 
-  function addTag() {
-    const tag = normalizeText(tagInput);
+  function addTag(value = tagInput) {
+    const tag = normalizeText(value);
     if (!tag || form.tags.includes(tag) || form.tags.length >= 8) return;
     setForm((current) => ({ ...current, tags: [...current.tags, tag] }));
     setTagInput("");
   }
 
+  function openIconUpload() {
+    setUploadRule({
+      rule: MEDIA_UPLOAD_RULES.icon,
+      onContinue: () => {
+        setUploadRule(null);
+        window.setTimeout(() => iconInputRef.current?.click(), 0);
+      },
+    });
+  }
+
+  async function uploadIcon(file?: File) {
+    if (!file) return;
+    const error = validateUploadFile(file, MEDIA_UPLOAD_RULES.icon);
+    if (error) {
+      showDashboardToast({ type: "error", title: "فایل مناسب نیست", description: error });
+      return;
+    }
+    setIconBusy(true);
+    try {
+      const data = await uploadToServer(file, "image", "product-icon");
+      setForm((current) => ({ ...current, iconImageUrl: data.url, iconImageName: data.name || file.name }));
+    } catch (error) {
+      showDashboardToast({ type: "error", title: "آپلود ناموفق بود", description: error instanceof Error ? error.message : "آیکون محصول آپلود نشد." });
+    } finally {
+      setIconBusy(false);
+    }
+  }
+
+  const suggestedTags = SUGGESTED_TAGS.filter((tag) => !form.tags.includes(tag)).slice(0, 8);
+
   return (
     <div className="space-y-5" dir="rtl">
+      <UploadRulesDialog rule={uploadRule?.rule ?? null} onClose={() => setUploadRule(null)} onContinue={() => uploadRule?.onContinue()} />
+      <input ref={iconInputRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(event) => { void uploadIcon(event.target.files?.[0]); event.currentTarget.value = ""; }} />
+
       <SectionCard title="اطلاعات پایه" description="اطلاعاتی که کارت و صفحه محصول را معرفی می‌کند." icon={<Box className="h-5 w-5" />}>
+        <div className="mb-5 grid gap-4 lg:grid-cols-[132px_minmax(0,1fr)]">
+          <button
+            type="button"
+            onClick={openIconUpload}
+            className="group relative grid aspect-square place-items-center overflow-hidden rounded-[2rem] border border-violet-100 bg-violet-50/70 text-violet-600 transition hover:border-violet-300 hover:bg-violet-50"
+            aria-label="انتخاب آیکون محصول"
+          >
+            {form.iconImageUrl ? (
+              <>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={form.iconImageUrl} alt={form.iconImageName || form.name || "آیکون محصول"} className="h-full w-full object-cover" />
+                <span className="absolute inset-0 grid place-items-center bg-slate-950/0 text-xs font-black text-white opacity-0 transition group-hover:bg-slate-950/45 group-hover:opacity-100">تغییر آیکون</span>
+              </>
+            ) : (
+              <span className="flex flex-col items-center gap-2 text-center text-xs font-black">
+                {iconBusy ? <Loader2 className="h-7 w-7 animate-spin" /> : <Upload className="h-7 w-7" />}
+                آیکون محصول
+              </span>
+            )}
+          </button>
+          <div className="rounded-[1.5rem] border border-slate-200 bg-slate-50/70 p-4 text-right">
+            <h4 className="text-sm font-black text-slate-900">آیکون محصول</h4>
+            <p className="mt-2 text-xs font-bold leading-6 text-slate-500">لوگو یا آیکون مربعی محصول را وارد کن تا در کارت‌ها، داشبورد و صفحه محصول نمایش داده شود.</p>
+            <div className="mt-3 flex flex-wrap gap-2 text-[11px] font-black text-slate-500">
+              <span className="rounded-full bg-white px-3 py-1 ring-1 ring-slate-100">PNG / JPG / WEBP</span>
+              <span className="rounded-full bg-white px-3 py-1 ring-1 ring-slate-100">حداکثر ۲MB</span>
+              <span className="rounded-full bg-white px-3 py-1 ring-1 ring-slate-100">پیشنهاد: ۵۱۲×۵۱۲</span>
+            </div>
+          </div>
+        </div>
+
         <div className="grid gap-4 lg:grid-cols-2">
           <div>
             <FieldLabel required>نام محصول</FieldLabel>
@@ -590,6 +716,17 @@ function Step1({ form, setForm }: { form: ProductFormData; setForm: React.Dispat
         </div>
 
         <div className="mt-4">
+          <FieldLabel>معرفی محصول</FieldLabel>
+          <TextArea
+            value={form.description}
+            onChange={(value) => setForm((current) => ({ ...current, description: value }))}
+            placeholder="محصول را معرفی کنید؛ برای چه کسی ساخته شده و چه کمکی می‌کند؟"
+            rows={5}
+            maxLength={PRODUCT_SHORT_DESCRIPTION_MAX_LENGTH * 6}
+          />
+        </div>
+
+        <div className="mt-4">
           <FieldLabel>برچسب‌ها</FieldLabel>
           <div className="rounded-3xl border border-slate-200 bg-white p-3 transition focus-within:border-violet-400 focus-within:ring-4 focus-within:ring-violet-100">
             <input
@@ -601,7 +738,7 @@ function Step1({ form, setForm }: { form: ProductFormData; setForm: React.Dispat
                   addTag();
                 }
               }}
-              placeholder="برچسب‌ها را وارد کنید و Enter بزنید"
+              placeholder="برچسب را بنویسید و Enter بزنید"
               className="mb-3 w-full border-none bg-transparent text-sm font-bold text-slate-800 outline-none placeholder:text-slate-400"
               dir="rtl"
             />
@@ -611,76 +748,27 @@ function Step1({ form, setForm }: { form: ProductFormData; setForm: React.Dispat
                   {tag}
                 </Chip>
               ))}
-              {!form.tags.length ? (
-                ["هوش مصنوعی", "آموزش", "فین‌تک", "تحلیل داده"].map((tag) => (
-                  <button
-                    key={tag}
-                    type="button"
-                    onClick={() => !form.tags.includes(tag) && setForm((current) => ({ ...current, tags: [...current.tags, tag].slice(0, 8) }))}
-                    className="rounded-full bg-slate-50 px-3 py-1.5 text-xs font-black text-slate-400 ring-1 ring-slate-100 transition hover:bg-violet-50 hover:text-violet-700"
-                  >
-                    {tag} +
-                  </button>
-                ))
-              ) : null}
+              {suggestedTags.map((tag) => (
+                <button
+                  key={tag}
+                  type="button"
+                  onClick={() => addTag(tag)}
+                  className="rounded-full bg-violet-50 px-3 py-1.5 text-xs font-black text-violet-600 ring-1 ring-violet-100 transition hover:bg-violet-600 hover:text-white"
+                >
+                  + {tag}
+                </button>
+              ))}
             </div>
           </div>
         </div>
 
-        <div className="mt-4 grid gap-4 lg:grid-cols-2">
-          <div>
-            <FieldLabel required>وضعیت توسعه</FieldLabel>
-            <SelectInput
-              value={form.stage}
-              onChange={(value) => setForm((current) => ({ ...current, stage: value as ProductStage }))}
-              options={STAGES}
-              placeholder="انتخاب وضعیت"
-            />
-          </div>
-          <div>
-            <FieldLabel>قابلیت‌ها / تنظیمات اولیه</FieldLabel>
-            <div className="rounded-3xl border border-slate-200 bg-slate-50 p-3">
-              <p className="mb-3 text-xs font-bold leading-6 text-slate-500">قابلیت‌ها و تنظیمات اصلی محصول را انتخاب کنید.</p>
-              <button
-                type="button"
-                onClick={() => {
-                  const next = form.allowVotes && form.allowDiscussions && form.allowSupport
-                    ? { allowVotes: false, allowDiscussions: false, allowSupport: false }
-                    : { allowVotes: true, allowDiscussions: true, allowSupport: true };
-                  setForm((current) => ({ ...current, ...next }));
-                }}
-                className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-2xl border border-violet-200 bg-white text-xs font-black text-violet-700 transition hover:bg-violet-50"
-              >
-                <Sparkles className="h-4 w-4" />
-                انتخاب قابلیت‌ها
-              </button>
-            </div>
-          </div>
-        </div>
-      </SectionCard>
-
-      <SectionCard title="تنظیمات محصول" description="این گزینه‌ها در metadata محصول ذخیره می‌شود و برای تجربه تعامل محصول قابل استفاده است." icon={<ListChecks className="h-5 w-5" />}>
-        <div className="grid gap-3 lg:grid-cols-3">
-          <ToggleCard
-            title="دریافت رأی"
-            description="کاربران بتوانند به پروژه رأی دهند و بازخورد ثبت کنند."
-            icon={<ThumbsUp className="h-5 w-5" />}
-            checked={form.allowVotes}
-            onChange={(value) => setForm((current) => ({ ...current, allowVotes: value }))}
-          />
-          <ToggleCard
-            title="فعال‌سازی گفت‌وگو"
-            description="امکان گفت‌وگو و تبادل نظر در بخش نظرات محصول فعال شود."
-            icon={<MessageSquare className="h-5 w-5" />}
-            checked={form.allowDiscussions}
-            onChange={(value) => setForm((current) => ({ ...current, allowDiscussions: value }))}
-          />
-          <ToggleCard
-            title="دریافت حمایت مالی"
-            description="امکان دریافت حمایت مالی از کاربران برای پروژه شما فعال شود."
-            icon={<HeartHandshake className="h-5 w-5" />}
-            checked={form.allowSupport}
-            onChange={(value) => setForm((current) => ({ ...current, allowSupport: value }))}
+        <div className="mt-4">
+          <FieldLabel required>وضعیت توسعه</FieldLabel>
+          <SelectInput
+            value={form.stage}
+            onChange={(value) => setForm((current) => ({ ...current, stage: value as ProductStage }))}
+            options={STAGES}
+            placeholder="انتخاب وضعیت"
           />
         </div>
       </SectionCard>
@@ -730,17 +818,6 @@ function Step2({ form, setForm }: { form: ProductFormData; setForm: React.Dispat
               maxLength={300}
             />
           </div>
-        </div>
-
-        <div className="mt-4">
-          <FieldLabel>معرفی کامل محصول</FieldLabel>
-          <TextArea
-            value={form.description}
-            onChange={(value) => setForm((current) => ({ ...current, description: value }))}
-            placeholder="در صورت نیاز توضیح کامل‌تری درباره محصول، مسیر استفاده، مزیت‌ها و محدودیت‌ها بنویسید."
-            rows={4}
-            maxLength={PRODUCT_DESCRIPTION_MAX_LENGTH}
-          />
         </div>
 
         <div className="mt-4">
@@ -1084,26 +1161,11 @@ function Step3({ form, setForm }: { form: ProductFormData; setForm: React.Dispat
             </button>
           ) : null}
         </div>
-        <p className="mt-3 text-xs font-bold text-slate-400">حداقل ۲ و حداکثر ۱۰ تصویر — هر تصویر حداکثر ۵MB</p>
+        <p className="mt-3 text-xs font-bold text-slate-400">حداکثر ۱۰ تصویر — هر تصویر حداکثر ۵MB</p>
       </SectionCard>
 
-      <SectionCard title="ویدیو معرفی (اختیاری)" description="برای معرفی بهتر محصول، لینک ویدیو یا فایل کوتاه معرفی را وارد کنید." icon={<Video className="h-5 w-5" />}>
-        <div className="grid gap-4 lg:grid-cols-[260px_minmax(0,1fr)]">
-          <button
-            type="button"
-            onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.video, () => videoInputRef.current?.click())}
-            className="group relative overflow-hidden rounded-3xl border border-slate-200 bg-slate-950 text-white"
-          >
-            {form.videoFileUrl ? (
-              <video src={form.videoFileUrl} className="aspect-video w-full object-cover" controls />
-            ) : (
-              <div className="grid aspect-video place-items-center bg-gradient-to-br from-slate-900 to-violet-900">
-                <span className="grid h-14 w-14 place-items-center rounded-full bg-white/15 text-white ring-1 ring-white/30 transition group-hover:scale-105">
-                  <Video className="h-6 w-6" />
-                </span>
-              </div>
-            )}
-          </button>
+      <SectionCard title="ویدیو معرفی (اختیاری)" description="یک ویدیوی کوتاه یا لینک معتبر کمک می‌کند کاربران سریع‌تر محصول را بفهمند." icon={<Video className="h-5 w-5" />}>
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
           <div className="space-y-3">
             <FieldLabel>لینک ویدیو</FieldLabel>
             <TextInput
@@ -1113,15 +1175,41 @@ function Step3({ form, setForm }: { form: ProductFormData; setForm: React.Dispat
               dir="ltr"
               icon={<Link2 className="h-4 w-4" />}
             />
-            <UploadDropZone
-              title={form.videoFileUrl ? "برای تغییر ویدیو کلیک کنید" : "آپلود فایل ویدیو"}
-              description="MP4 یا WEBM — حداکثر ۵۰MB"
-              busy={busy === "video"}
-              compact
-              onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.video, () => videoInputRef.current?.click())}
-              onDrop={(files) => void uploadVideo(files[0])}
-            />
+            <div className="grid gap-3 sm:grid-cols-2">
+              <UploadDropZone
+                title={form.videoFileUrl ? "تغییر فایل ویدیو" : "آپلود فایل ویدیو"}
+                description="MP4 یا WEBM — حداکثر ۵۰MB"
+                busy={busy === "video"}
+                compact
+                onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.video, () => videoInputRef.current?.click())}
+                onDrop={(files) => void uploadVideo(files[0])}
+              />
+              <div className="rounded-3xl border border-slate-200 bg-slate-50 p-4 text-right">
+                <h4 className="text-sm font-black text-slate-900">پیشنهاد برای ویدیو</h4>
+                <ul className="mt-3 space-y-2 text-xs font-bold leading-6 text-slate-500">
+                  <li>• کمتر از ۹۰ ثانیه باشد.</li>
+                  <li>• مسئله، راه‌حل و خروجی محصول را نشان دهد.</li>
+                  <li>• بدون واترمارک سنگین و متن‌های ریز باشد.</li>
+                </ul>
+              </div>
+            </div>
           </div>
+          <button
+            type="button"
+            onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.video, () => videoInputRef.current?.click())}
+            className="group relative overflow-hidden rounded-3xl border border-slate-200 bg-slate-950 text-white shadow-sm"
+          >
+            {form.videoFileUrl ? (
+              <video src={form.videoFileUrl} className="aspect-video h-full w-full object-cover" controls />
+            ) : (
+              <div className="grid aspect-video min-h-44 place-items-center bg-[radial-gradient(circle_at_top_right,rgba(124,58,237,0.45),transparent_35%),linear-gradient(135deg,#0f172a,#3b0764)]">
+                <span className="grid h-16 w-16 place-items-center rounded-full bg-white/15 text-white ring-1 ring-white/30 transition group-hover:scale-105 group-hover:bg-white/20">
+                  <Video className="h-7 w-7" />
+                </span>
+                <span className="absolute bottom-4 right-4 rounded-full bg-white/12 px-3 py-1 text-[11px] font-black backdrop-blur">پیش‌نمایش ویدیو</span>
+              </div>
+            )}
+          </button>
         </div>
       </SectionCard>
 
@@ -1170,20 +1258,88 @@ function Step3({ form, setForm }: { form: ProductFormData; setForm: React.Dispat
   );
 }
 
+function toEnglishDigits(value: string) {
+  return value.replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit))).replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)));
+}
+
+function jalaliParts(date: Date) {
+  const parts = new Intl.DateTimeFormat("fa-IR-u-ca-persian", { year: "numeric", month: "numeric", day: "numeric" }).formatToParts(date);
+  const get = (type: string) => Number(toEnglishDigits(parts.find((part) => part.type === type)?.value ?? "0"));
+  return { year: get("year"), month: get("month"), day: get("day") };
+}
+
+function findGregorianDateFromJalali(year: number, month: number, day: number) {
+  const start = new Date(year + 620, 0, 1);
+  const end = new Date(year + 623, 0, 1);
+  for (let date = new Date(start); date < end; date.setDate(date.getDate() + 1)) {
+    const parts = jalaliParts(date);
+    if (parts.year === year && parts.month === month && parts.day === day) return new Date(date);
+  }
+  return null;
+}
+
+function localIsoFromJalali(year: string, month: string, day: string, hour: string, minute: string) {
+  const gDate = findGregorianDateFromJalali(Number(year), Number(month), Number(day));
+  if (!gDate) return "";
+  gDate.setHours(Number(hour), Number(minute), 0, 0);
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${gDate.getFullYear()}-${pad(gDate.getMonth() + 1)}-${pad(gDate.getDate())}T${pad(gDate.getHours())}:${pad(gDate.getMinutes())}`;
+}
+
+function PersianSchedulePicker({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const baseDate = value ? new Date(value) : new Date(Date.now() + 24 * 60 * 60 * 1000);
+  const base = Number.isNaN(baseDate.getTime()) ? new Date(Date.now() + 24 * 60 * 60 * 1000) : baseDate;
+  const current = jalaliParts(base);
+  const now = jalaliParts(new Date());
+  const [year, setYear] = useState(String(current.year));
+  const [month, setMonth] = useState(String(current.month));
+  const [day, setDay] = useState(String(current.day));
+  const [hour, setHour] = useState(String(base.getHours()).padStart(2, "0"));
+  const [minute, setMinute] = useState(String(Math.round(base.getMinutes() / 15) * 15).padStart(2, "0").replace("60", "45"));
+
+  useEffect(() => {
+    const next = localIsoFromJalali(year, month, day, hour, minute);
+    if (next) onChange(next);
+  }, [day, hour, minute, month, onChange, year]);
+
+  const years = Array.from({ length: 4 }, (_, index) => String(now.year + index));
+  const months = Array.from({ length: 12 }, (_, index) => String(index + 1));
+  const days = Array.from({ length: 31 }, (_, index) => String(index + 1));
+  const hours = Array.from({ length: 24 }, (_, index) => String(index).padStart(2, "0"));
+  const minutes = ["00", "15", "30", "45"];
+
+  return (
+    <div className="rounded-3xl border border-violet-100 bg-violet-50/40 p-4" dir="rtl">
+      <div className="mb-3 flex items-center gap-2 text-right text-xs font-black text-violet-700">
+        <CalendarDays className="h-4 w-4" />
+        تاریخ شمسی ارسال برای بررسی
+      </div>
+      <div className="grid gap-3 sm:grid-cols-5">
+        <SelectInput value={year} onChange={setYear} options={years} placeholder="سال" />
+        <SelectInput value={month} onChange={setMonth} options={months} placeholder="ماه" />
+        <SelectInput value={day} onChange={setDay} options={days} placeholder="روز" />
+        <SelectInput value={hour} onChange={setHour} options={hours} placeholder="ساعت" />
+        <SelectInput value={minute} onChange={setMinute} options={minutes} placeholder="دقیقه" />
+      </div>
+      <p className="mt-3 text-xs font-bold leading-6 text-slate-500">اگر زمان‌بندی را انتخاب نکنی، این بخش نمایش داده نمی‌شود و محصول مستقیم برای بررسی ارسال می‌شود.</p>
+    </div>
+  );
+}
+
 function ReviewRow({ title, summary, icon, onEdit }: { title: string; summary: string; icon: ReactNode; onEdit: () => void }) {
   return (
-    <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4">
-      <button type="button" onClick={onEdit} className="inline-flex items-center gap-1.5 rounded-xl border border-violet-100 bg-violet-50 px-3 py-2 text-xs font-black text-violet-700 transition hover:bg-violet-100">
-        <Pencil className="h-3.5 w-3.5" />
-        ویرایش
-      </button>
-      <div className="flex min-w-0 flex-1 items-center justify-end gap-3 text-right">
-        <div className="min-w-0">
+    <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-right sm:flex-row sm:items-center sm:justify-between" dir="rtl">
+      <div className="flex min-w-0 flex-1 items-center gap-3">
+        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-violet-50 text-violet-600 ring-1 ring-violet-100">{icon}</span>
+        <div className="min-w-0 text-right">
           <p className="text-sm font-black text-slate-900">{title}</p>
           <p className="mt-1 truncate text-xs font-bold text-slate-500">{summary}</p>
         </div>
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-violet-50 text-violet-600 ring-1 ring-violet-100">{icon}</span>
       </div>
+      <button type="button" onClick={onEdit} className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-violet-100 bg-violet-50 px-3 text-xs font-black text-violet-700 transition hover:bg-violet-100 sm:w-auto">
+        <Pencil className="h-3.5 w-3.5" />
+        ویرایش
+      </button>
     </div>
   );
 }
@@ -1192,8 +1348,7 @@ function Step4({ form, setForm, goToStep }: { form: ProductFormData; setForm: Re
   const readyItems = [
     { label: "اطلاعات پایه تکمیل شده است", done: Boolean(form.name && form.category && form.tagline) },
     { label: "جزئیات محصول تکمیل شده است", done: Boolean(form.problem && form.solution && form.features.length) },
-    { label: "تصاویر و رسانه‌ها بررسی شده است", done: true },
-    { label: "تنظیمات تعامل پیکربندی شده است", done: true },
+    { label: "رسانه‌ها بررسی شده است", done: true },
     { label: "قوانین و شرایط تأیید شده است", done: form.acceptedTerms },
   ];
 
@@ -1201,7 +1356,7 @@ function Step4({ form, setForm, goToStep }: { form: ProductFormData; setForm: Re
     <div className="space-y-5" dir="rtl">
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1.25fr)_minmax(340px,0.75fr)]">
         <SectionCard title="خلاصه اطلاعات ثبت‌شده" icon={<FileText className="h-5 w-5" />}>
-          <div className="space-y-3">
+          <div className="space-y-3" dir="rtl">
             <ReviewRow
               title="اطلاعات پایه"
               summary={`${form.name || "نام محصول"} • ${form.category || "دسته‌بندی"} • ${form.stage}`}
@@ -1216,15 +1371,9 @@ function Step4({ form, setForm, goToStep }: { form: ProductFormData; setForm: Re
             />
             <ReviewRow
               title="رسانه"
-              summary={`${form.coverImageUrl ? "۱ کاور" : "بدون کاور"} • ${form.galleryUrls.length} تصویر • ${form.videoFileUrl || form.videoUrl ? "۱ ویدیو" : "بدون ویدیو"}`}
+              summary={`${form.iconImageUrl ? "۱ آیکون" : "بدون آیکون"} • ${form.coverImageUrl ? "۱ کاور" : "بدون کاور"} • ${form.galleryUrls.length} تصویر • ${form.videoFileUrl || form.videoUrl ? "۱ ویدیو" : "بدون ویدیو"}`}
               icon={<ImageIcon className="h-5 w-5" />}
               onEdit={() => goToStep(2)}
-            />
-            <ReviewRow
-              title="تنظیمات تعامل"
-              summary={`${form.allowVotes ? "رأی فعال" : "رأی غیرفعال"} • ${form.allowDiscussions ? "گفت‌وگو فعال" : "گفت‌وگو غیرفعال"} • ${form.allowSupport ? "حمایت فعال" : "حمایت غیرفعال"}`}
-              icon={<Sparkles className="h-5 w-5" />}
-              onEdit={() => goToStep(0)}
             />
           </div>
         </SectionCard>
@@ -1250,7 +1399,7 @@ function Step4({ form, setForm, goToStep }: { form: ProductFormData; setForm: Re
               </span>
               <div>
                 <h3 className="text-sm font-black text-amber-900">پس از ارسال برای بررسی</h3>
-                <p className="mt-2 text-xs font-bold leading-6 text-amber-700">محصول شما برای تیم بررسی ارسال می‌شود. پس از تأیید، در صفحه محصول منتشر می‌شود و کاربران می‌توانند آن را مشاهده کنند.</p>
+                <p className="mt-2 text-xs font-bold leading-6 text-amber-700">محصول برای تیم بررسی ارسال می‌شود. بعد از تأیید، در صفحه محصول منتشر می‌شود.</p>
               </div>
             </div>
           </div>
@@ -1263,12 +1412,12 @@ function Step4({ form, setForm, goToStep }: { form: ProductFormData; setForm: Re
             {[
               { key: "draft" as const, title: "ذخیره به‌عنوان پیش‌نویس", description: "برای ادامه بعدی ذخیره شود" },
               { key: "review" as const, title: "ارسال برای بررسی", description: "اکنون برای بررسی تیم ارسال شود" },
-              { key: "scheduled" as const, title: "زمان‌بندی انتشار", description: "زمان ارسال را مشخص کنید" },
+              { key: "scheduled" as const, title: "زمان‌بندی ارسال", description: "زمان ارسال برای بررسی را مشخص کنید" },
             ].map((option) => (
               <button
                 key={option.key}
                 type="button"
-                onClick={() => setForm((current) => ({ ...current, publishMode: option.key }))}
+                onClick={() => setForm((current) => ({ ...current, publishMode: option.key, scheduledAt: option.key === "scheduled" ? current.scheduledAt : "", launchAt: option.key === "scheduled" ? current.launchAt : "" }))}
                 className={classNames(
                   "rounded-2xl border p-4 text-right transition hover:bg-violet-50",
                   form.publishMode === option.key ? "border-violet-300 bg-violet-50 ring-2 ring-violet-100" : "border-slate-200 bg-white",
@@ -1282,15 +1431,14 @@ function Step4({ form, setForm, goToStep }: { form: ProductFormData; setForm: Re
               </button>
             ))}
           </div>
-          <div className="mt-4">
-            <FieldLabel>تاریخ و زمان ارسال</FieldLabel>
-            <TextInput
-              type="datetime-local"
-              value={form.scheduledAt}
-              onChange={(value) => setForm((current) => ({ ...current, scheduledAt: value, launchAt: value }))}
-              dir="ltr"
-            />
-          </div>
+          {form.publishMode === "scheduled" ? (
+            <div className="mt-4">
+              <PersianSchedulePicker
+                value={form.scheduledAt}
+                onChange={(value) => setForm((current) => current.scheduledAt === value ? current : ({ ...current, scheduledAt: value, launchAt: value }))}
+              />
+            </div>
+          ) : null}
         </SectionCard>
 
         <SectionCard title="قوانین و شرایط انتشار" icon={<FileText className="h-5 w-5" />}>
@@ -1318,6 +1466,8 @@ export default function ProductSubmitForm({ embedded = false }: { embedded?: boo
   const [form, setForm] = useState<ProductFormData>(INITIAL_FORM);
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [draftSaving, setDraftSaving] = useState(false);
+  const [draftSlug, setDraftSlug] = useState("");
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -1326,6 +1476,7 @@ export default function ProductSubmitForm({ embedded = false }: { embedded?: boo
       if (!raw) return;
       const parsed = JSON.parse(raw) as Partial<ProductFormData>;
       setForm((current) => ({ ...current, ...parsed }));
+      setDraftSlug(window.localStorage.getItem(DRAFT_SLUG_STORAGE_KEY) || "");
     } catch {
       // ignore corrupted local draft
     }
@@ -1340,21 +1491,59 @@ export default function ProductSubmitForm({ embedded = false }: { embedded?: boo
     if (currentStep === 0) return Boolean(normalizeText(form.name) && form.category && normalizeText(form.tagline) && form.stage);
     if (currentStep === 1) return Boolean(normalizeText(form.problem) && normalizeText(form.solution) && form.features.length > 0);
     if (currentStep === 2) return true;
-    return form.acceptedTerms;
+    return Boolean(form.acceptedTerms && (form.publishMode !== "scheduled" || form.scheduledAt));
   }
 
-  function saveDraft(showToast = true) {
+  function buildSubmissionPayload(mode: PublishMode = form.publishMode) {
+    const description = buildDescription(form);
+    return {
+      ...form,
+      draftSlug: draftSlug || undefined,
+      publishMode: mode,
+      name: normalizeText(form.name),
+      tagline: normalizeText(form.tagline),
+      shortDescription: normalizeText(form.shortDescription || form.tagline),
+      description: description || normalizeText(form.description || form.tagline),
+      tags: form.tags.map(normalizeText).filter(Boolean),
+      website: form.website.trim(),
+      demoUrl: form.demoUrl.trim(),
+      purchaseUrl: form.purchaseUrl.trim(),
+      videoUrl: form.videoUrl.trim(),
+    };
+  }
+
+  async function saveDraft(showToast = true) {
     try {
       window.localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(form));
-      if (showToast) showDashboardToast({ type: "success", title: "پیش‌نویس ذخیره شد" });
     } catch {
-      if (showToast) showDashboardToast({ type: "error", title: "پیش‌نویس ذخیره نشد" });
+      // local backup is best-effort; server draft still runs.
+    }
+
+    setDraftSaving(true);
+    try {
+      const res = await fetch("/api/products", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify(buildSubmissionPayload("draft")),
+      });
+      const data = await res.json().catch(() => ({})) as { slug?: string; message?: string };
+      if (!res.ok) throw new Error(data.message || "پیش‌نویس ذخیره نشد.");
+      if (data.slug) {
+        setDraftSlug(data.slug);
+        window.localStorage.setItem(DRAFT_SLUG_STORAGE_KEY, data.slug);
+      }
+      if (showToast) showDashboardToast({ type: "success", title: "پیش‌نویس ذخیره شد" });
+    } catch (error) {
+      if (showToast) showDashboardToast({ type: "error", title: "پیش‌نویس ذخیره نشد", description: error instanceof Error ? error.message : undefined });
+    } finally {
+      setDraftSaving(false);
     }
   }
 
   function handleNext() {
     if (!canNextStep()) return;
-    saveDraft(false);
+    void saveDraft(false);
     setStep((current) => Math.min(current + 1, STEPS.length - 1));
   }
 
@@ -1363,6 +1552,11 @@ export default function ProductSubmitForm({ embedded = false }: { embedded?: boo
   }
 
   async function handleSubmit() {
+    if (form.publishMode === "draft") {
+      await saveDraft(true);
+      return;
+    }
+
     if (!canNextStep(0) || !canNextStep(1) || !canNextStep(3)) {
       setError("اطلاعات ضروری محصول کامل نیست.");
       return;
@@ -1370,36 +1564,7 @@ export default function ProductSubmitForm({ embedded = false }: { embedded?: boo
     setLoading(true);
     setError("");
     try {
-      const description = buildDescription(form);
-      const payload = {
-        ...form,
-        name: normalizeText(form.name),
-        tagline: normalizeText(form.tagline),
-        shortDescription: normalizeText(form.shortDescription || form.tagline),
-        description: description || normalizeText(form.tagline),
-        tags: form.tags.map(normalizeText).filter(Boolean),
-        website: form.website.trim(),
-        demoUrl: form.demoUrl.trim(),
-        purchaseUrl: form.purchaseUrl.trim(),
-        videoUrl: form.videoUrl.trim(),
-        metadata: {
-          problem: form.problem,
-          solution: form.solution,
-          competitiveAdvantage: form.competitiveAdvantage,
-          businessModel: form.businessModel,
-          targetMarkets: form.targetMarkets,
-          faq: form.faq,
-          relatedLinks: form.relatedLinks,
-          notes: form.notes,
-          engagement: {
-            allowVotes: form.allowVotes,
-            allowDiscussions: form.allowDiscussions,
-            allowSupport: form.allowSupport,
-          },
-          publishMode: form.publishMode,
-          scheduledAt: form.scheduledAt,
-        },
-      };
+      const payload = buildSubmissionPayload(form.publishMode);
 
       const res = await fetch("/api/products", {
         method: "POST",
@@ -1413,6 +1578,7 @@ export default function ProductSubmitForm({ embedded = false }: { embedded?: boo
         return;
       }
       window.localStorage.removeItem(DRAFT_STORAGE_KEY);
+      window.localStorage.removeItem(DRAFT_SLUG_STORAGE_KEY);
       showDashboardToast({ type: "success", title: "محصول ثبت شد", description: "محصول برای بررسی ارسال شد." });
       setSubmitted(true);
     } catch {
@@ -1440,6 +1606,7 @@ export default function ProductSubmitForm({ embedded = false }: { embedded?: boo
               onClick={() => {
                 setSubmitted(false);
                 setStep(0);
+                setDraftSlug("");
                 setForm(INITIAL_FORM);
               }}
               className="inline-flex h-12 items-center justify-center rounded-2xl border border-violet-200 bg-white text-sm font-black text-violet-700 transition hover:bg-violet-50"
@@ -1484,11 +1651,12 @@ export default function ProductSubmitForm({ embedded = false }: { embedded?: boo
           <WizardActions
             step={step}
             canNext={canNextStep()}
-            loading={loading}
+            loading={loading || draftSaving}
             onBack={handleBack}
             onNext={handleNext}
             onDraft={() => saveDraft(true)}
             onSubmit={handleSubmit}
+            finalLabel={form.publishMode === "draft" ? "ذخیره پیش‌نویس" : form.publishMode === "scheduled" ? "زمان‌بندی بررسی" : "ارسال برای بررسی"}
           />
         </div>
       </div>

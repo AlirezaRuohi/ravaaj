@@ -353,8 +353,16 @@ const sidebarGroups: SidebarNavGroup[] = [
   },
 ];
 
+function sidebarComparableView(view: DashboardView): DashboardView {
+  if (view === "product-submit") return "products";
+  if (view === "need-submit" || view === "idea-submit") return "needs";
+  if (view === "hamrahi-submit") return "campaigns";
+  return view;
+}
+
 function getSidebarGroupId(view: DashboardView): SidebarGroupId | null {
-  const group = sidebarGroups.find((item) => item.items.some((child) => child.id === view));
+  const comparableView = sidebarComparableView(view);
+  const group = sidebarGroups.find((item) => item.items.some((child) => child.id === comparableView));
   return group?.id ?? null;
 }
 
@@ -7017,7 +7025,6 @@ type TopbarNotif = {
   entityType: "product" | "need" | "campaign" | null;
   entitySlug: string | null;
   discussionId: string | null;
-  targetHref: string | null;
   read: boolean;
   createdAt: string;
 };
@@ -7153,11 +7160,7 @@ function DashboardTopbar({
     fetch("/api/me/notifications", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "include", body: JSON.stringify({ ids: [n.id] }) })
       .then(() => notifyNotificationsChanged(nextNotifs, nextUnread))
       .catch(() => {});
-    if (n.targetHref) {
-      window.location.href = n.targetHref;
-    } else if (notificationViewKey(n) === "payments") {
-      navigateTo("payments");
-    } else if (notificationViewKey(n) === "support") {
+    if (notificationViewKey(n) === "support") {
       navigateTo("support");
     } else if (n.entityType && n.entitySlug) {
       const prefix = n.entityType === "product" ? "/products/" : n.entityType === "need" ? "/needs/" : "/hamrahi/";
@@ -7692,7 +7695,8 @@ function SidebarSubmenuGroup({
   onSelectChild: (item: NavItem) => void;
 }) {
   const Icon = group.icon;
-  const hasActiveChild = group.items.some((item) => item.id === activeView);
+  const comparableActiveView = sidebarComparableView(activeView);
+  const hasActiveChild = group.items.some((item) => item.id === comparableActiveView);
   // مجموعِ بَجِ زیرآیتم‌ها روی خودِ گروه نمایش داده می‌شود (وقتی گروه بسته است هم دیده شود).
   const groupCount = group.items.reduce((sum, item) => sum + (badges[item.id] ?? 0), 0);
 
@@ -7759,7 +7763,7 @@ function SidebarSubmenuGroup({
           <div className="mr-5 mt-2 space-y-1.5 border-r border-violet-100 pr-2.5 pl-1">
             {group.items.map((child) => {
               const ChildIcon = child.icon;
-              const active = activeView === child.id;
+              const active = comparableActiveView === child.id;
 
               return (
                 <button

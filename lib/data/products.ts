@@ -11,11 +11,6 @@ import { getProductRank, computeRanking } from "@/lib/data/ranking";
 import { dbCreateNotification, dbUnreadReplyDiscussionIds } from "@/lib/data/notifications";
 import { slugify as makeSlug, decodeSlug } from "@/lib/slugify";
 
-export type ProductParticipant = {
-  name: string;
-  avatar?: string | null;
-};
-
 export type ProductSummary = {
   name: string;
   slug: string;
@@ -31,9 +26,6 @@ export type ProductSummary = {
   supportCount: number;
   discussionCount: number;
   followerCount: number;
-  growthPercent: number;
-  participants: ProductParticipant[];
-  participantCount: number;
   rank: number;
   releasedAt: string;
 };
@@ -298,52 +290,6 @@ function clearCoverFromGallery(gallery: unknown, oldCover: string): Record<strin
 
 type ProductRow = NonNullable<Awaited<ReturnType<typeof prisma.product.findUnique>>>;
 
-type ProductGrowthScore = { recent: number; previous: number };
-
-const PRODUCT_GROWTH_WINDOW_DAYS = 7;
-const PRODUCT_GROWTH_MAX_PERCENT = 99;
-const PRODUCT_PARTICIPANT_INTERACTION_TYPES = new Set(["support", "vote"]);
-const PRODUCT_GROWTH_INTERACTION_WEIGHTS: Record<string, number> = {
-  support: 3,
-  vote: 3,
-  follow: 2,
-  save: 1,
-};
-
-function clampProductGrowth(value: number): number {
-  if (!Number.isFinite(value)) return 0;
-  return Math.max(0, Math.min(PRODUCT_GROWTH_MAX_PERCENT, Math.round(value)));
-}
-
-function calculateProductGrowthPercent(score?: ProductGrowthScore): number {
-  const recent = score?.recent ?? 0;
-  const previous = score?.previous ?? 0;
-  if (recent <= 0 && previous <= 0) return 0;
-  if (previous <= 0) return clampProductGrowth(recent * 10);
-  return clampProductGrowth(((recent - previous) / previous) * 100);
-}
-
-function addProductGrowthEvent(map: Map<string, ProductGrowthScore>, slug: string | undefined, weight: number, createdAt: Date, recentStart: Date, previousStart: Date) {
-  if (!slug || weight <= 0 || createdAt < previousStart) return;
-  const current = map.get(slug) ?? { recent: 0, previous: 0 };
-  if (createdAt >= recentStart) current.recent += weight;
-  else current.previous += weight;
-  map.set(slug, current);
-}
-
-function pushProductParticipant(
-  map: Map<string, Map<string, ProductParticipant>>,
-  slug: string | undefined,
-  input: { key?: string | null; name?: string | null; avatar?: string | null },
-) {
-  if (!slug) return;
-  const name = textValue(input.name) || "کاربر رواج";
-  const key = input.key || `${name}:${input.avatar ?? ""}`;
-  const byUser = map.get(slug) ?? new Map<string, ProductParticipant>();
-  if (!byUser.has(key)) byUser.set(key, { name, avatar: input.avatar ?? null });
-  map.set(slug, byUser);
-}
-
 export async function dbListProducts(): Promise<ProductSummary[]> {
   const [rows, rankMap] = await Promise.all([
     prisma.product.findMany({
@@ -354,79 +300,8 @@ export async function dbListProducts(): Promise<ProductSummary[]> {
     }),
     computeRanking(),
   ]);
-
-  if (!rows.length) return [];
-
-  const productIds = rows.map((p) => p.id);
-  const productSlugs = rows.map((p) => p.slug);
-  const slugByProductId = new Map(rows.map((p) => [p.id, p.slug]));
-  const now = new Date();
-  const recentStart = new Date(now.getTime() - PRODUCT_GROWTH_WINDOW_DAYS * 24 * 60 * 60 * 1000);
-  const previousStart = new Date(now.getTime() - PRODUCT_GROWTH_WINDOW_DAYS * 2 * 24 * 60 * 60 * 1000);
-
-  const [interactionRows, reactionRows, discussionRows, replyRows] = await Promise.all([
-    prisma.entityInteraction.findMany({
-      where: { entityType: "product", slug: { in: productSlugs } },
-      orderBy: { createdAt: "desc" },
-      select: { slug: true, type: true, createdAt: true, userId: true, user: { select: { name: true, avatar: true } } },
-    }),
-    prisma.reaction.findMany({
-      where: { productId: { in: productIds } },
-      orderBy: { createdAt: "desc" },
-      select: { productId: true, createdAt: true, userId: true, user: { select: { name: true, avatar: true } } },
-    }),
-    prisma.discussion.findMany({
-      where: { productId: { in: productIds } },
-      orderBy: { createdAt: "desc" },
-      select: { productId: true, createdAt: true, userId: true, userName: true, user: { select: { name: true, avatar: true } } },
-    }),
-    prisma.discussionReply.findMany({
-      where: { discussion: { productId: { in: productIds } } },
-      orderBy: { createdAt: "desc" },
-      select: { createdAt: true, userId: true, userName: true, user: { select: { name: true, avatar: true } }, discussion: { select: { productId: true } } },
-    }),
-  ]);
-
-  const participantsBySlug = new Map<string, Map<string, ProductParticipant>>();
-  const growthBySlug = new Map<string, ProductGrowthScore>();
-  const supportVoteCountBySlug = new Map<string, number>();
-  const reactionCountByProductId = new Map<string, number>();
-
-  for (const row of interactionRows) {
-    const interactionWeight = PRODUCT_GROWTH_INTERACTION_WEIGHTS[row.type] ?? 0;
-    addProductGrowthEvent(growthBySlug, row.slug, interactionWeight, row.createdAt, recentStart, previousStart);
-    if (PRODUCT_PARTICIPANT_INTERACTION_TYPES.has(row.type)) {
-      supportVoteCountBySlug.set(row.slug, (supportVoteCountBySlug.get(row.slug) ?? 0) + 1);
-      pushProductParticipant(participantsBySlug, row.slug, { key: row.userId, name: row.user.name, avatar: row.user.avatar });
-    }
-  }
-
-  for (const row of reactionRows) {
-    const slug = slugByProductId.get(row.productId);
-    reactionCountByProductId.set(row.productId, (reactionCountByProductId.get(row.productId) ?? 0) + 1);
-    addProductGrowthEvent(growthBySlug, slug, 2, row.createdAt, recentStart, previousStart);
-    if (row.userId) pushProductParticipant(participantsBySlug, slug, { key: row.userId, name: row.user?.name, avatar: row.user?.avatar });
-  }
-
-  for (const row of discussionRows) {
-    const slug = slugByProductId.get(row.productId ?? "");
-    addProductGrowthEvent(growthBySlug, slug, 3, row.createdAt, recentStart, previousStart);
-    pushProductParticipant(participantsBySlug, slug, { key: row.userId ?? `discussion:${row.userName ?? row.createdAt.toISOString()}`, name: row.user?.name ?? row.userName, avatar: row.user?.avatar });
-  }
-
-  for (const row of replyRows) {
-    const slug = slugByProductId.get(row.discussion.productId ?? "");
-    addProductGrowthEvent(growthBySlug, slug, 1, row.createdAt, recentStart, previousStart);
-    pushProductParticipant(participantsBySlug, slug, { key: row.userId ?? `reply:${row.userName ?? row.createdAt.toISOString()}`, name: row.user?.name ?? row.userName, avatar: row.user?.avatar });
-  }
-
   return rows.map((p) => {
     const meta = (p.metadata ?? {}) as PublicProductMetadata;
-    const participants = Array.from(participantsBySlug.get(p.slug)?.values() ?? []).slice(0, 3);
-    const participantCount = participantsBySlug.get(p.slug)?.size ?? 0;
-    const reactionCount = Math.max(reactionCountByProductId.get(p.id) ?? 0, p.reactionCount ?? 0);
-    const supportVoteCount = supportVoteCountBySlug.get(p.slug) ?? 0;
-
     return {
       name: p.title,
       slug: p.slug,
@@ -439,12 +314,9 @@ export async function dbListProducts(): Promise<ProductSummary[]> {
       primaryCtaLabel: meta.primaryCtaLabel ?? "مشاهده محصول",
       cover: resolveProductCover(p.coverImage, p.gallery, meta),
       icon: resolveProductIcon(meta),
-      supportCount: reactionCount + supportVoteCount,
+      supportCount: p.reactionCount + p.saveCount,
       discussionCount: p._count.discussions,
       followerCount: p.followCount,
-      growthPercent: calculateProductGrowthPercent(growthBySlug.get(p.slug)),
-      participants,
-      participantCount,
       rank: rankMap.get(p.slug)?.rank ?? 999,
       releasedAt: (p.publishedAt ?? p.createdAt).toISOString(),
     };
@@ -637,6 +509,19 @@ export type ProductSubmission = {
   language?: string;
   accessModel?: string;
   launchAt?: string; // تاریخِ رونماییِ زمان‌بندی‌شده (ISO)؛ اگر آینده باشد، در «رونمایی‌های بعدی» می‌آید.
+  problem?: string;
+  solution?: string;
+  competitiveAdvantage?: string;
+  businessModel?: string;
+  targetMarkets?: string;
+  faq?: string;
+  relatedLinks?: string;
+  notes?: string;
+  allowVotes?: boolean;
+  allowDiscussions?: boolean;
+  allowSupport?: boolean;
+  publishMode?: string;
+  scheduledAt?: string;
 };
 
 function normalizeProductDetailStatus(value: unknown): ProductDetail["status"] {
@@ -717,7 +602,17 @@ async function uniqueSlug(base: string): Promise<string> {
   return slug;
 }
 
-export async function dbCreateProduct(input: ProductSubmission, owner: { id: string; name: string | null; avatar?: string | null; bio?: string | null }) {
+export async function dbCreateProduct(input: ProductSubmission, owner: { id: string; name: string | null; avatar?: string | null; bio?: string | null }, options: { status?: ReviewStatus } = {}) {
+  input = {
+    ...input,
+    name: textValue(input.name) || "پیش‌نویس بدون عنوان",
+    category: textValue(input.category) || "وب‌سایت و SaaS",
+    stage: textValue(input.stage) || "ایده اولیه",
+    tagline: textValue(input.tagline) || "پیش‌نویس محصول",
+    shortDescription: textValue(input.shortDescription) || textValue(input.tagline) || "پیش‌نویس محصول",
+    description: textValue(input.description) || textValue(input.tagline) || "پیش‌نویس محصول",
+    tags: Array.isArray(input.tags) ? input.tags : [],
+  };
   const slug = await uniqueSlug(slugify(input.slug?.trim() ? input.slug : input.name));
   const kind = CATEGORY_TO_KIND[input.category] ?? "website";
   const creatorName = owner.name ?? "سازنده رواج";
@@ -763,6 +658,9 @@ export async function dbCreateProduct(input: ProductSubmission, owner: { id: str
     productInfo: [
       { label: "دسته‌بندی", value: input.category },
       { label: "مرحله", value: input.stage },
+      ...(input.accessModel ? [{ label: "مدل دسترسی", value: input.accessModel }] : []),
+      ...(input.businessModel ? [{ label: "مدل کسب‌وکار", value: input.businessModel }] : []),
+      ...(input.targetMarkets ? [{ label: "بازار هدف", value: input.targetMarkets }] : []),
       ...(input.price ? [{ label: "قیمت", value: input.price }] : []),
     ],
     reactions: BASE_REACTIONS,
@@ -780,7 +678,7 @@ export async function dbCreateProduct(input: ProductSubmission, owner: { id: str
       category: input.category,
       kind,
       stage: input.stage,
-      status: ReviewStatus.pending_review,
+      status: options.status ?? ReviewStatus.pending_review,
       priceLabel: input.price || null,
       priceNote: input.priceNote || null,
       website: input.website || null,
@@ -812,6 +710,21 @@ export async function dbCreateProduct(input: ProductSubmission, owner: { id: str
         language: input.language || "",
         accessModel: input.accessModel || "",
         launchAt: input.launchAt || "",
+        problem: input.problem || "",
+        solution: input.solution || "",
+        competitiveAdvantage: input.competitiveAdvantage || "",
+        businessModel: input.businessModel || "",
+        targetMarkets: input.targetMarkets || "",
+        faq: input.faq || "",
+        relatedLinks: input.relatedLinks || "",
+        notes: input.notes || "",
+        engagement: {
+          allowVotes: input.allowVotes ?? true,
+          allowDiscussions: input.allowDiscussions ?? true,
+          allowSupport: input.allowSupport ?? false,
+        },
+        publishMode: input.publishMode || "review",
+        scheduledAt: input.scheduledAt || "",
         _userCreated: true, // تا «اطلاعات محصول» در صفحهٔ جزئیات زنده ساخته شود
       } as object,
     },
@@ -822,29 +735,57 @@ export async function dbCreateProduct(input: ProductSubmission, owner: { id: str
 export async function dbUpdateProduct(
   slug: string,
   userId: string,
-  fields: { name?: string; tagline?: string; shortDescription?: string; description?: string; category?: string; iconUrl?: string; coverUrl?: string; videoUrl?: string; gallery?: unknown; badges?: unknown; relatedProducts?: unknown; updates?: unknown; website?: string; platform?: string; language?: string; accessModel?: string; launchAt?: string },
+  fields: { name?: string; tagline?: string; shortDescription?: string; description?: string; category?: string; stage?: string; tags?: unknown; iconUrl?: string; iconImageUrl?: string; iconImageName?: string; coverUrl?: string; coverImageUrl?: string; coverImageName?: string; videoUrl?: string; videoFileUrl?: string; gallery?: unknown; galleryUrls?: unknown; galleryNames?: unknown; documents?: unknown; features?: unknown; suitableFor?: unknown; problem?: string; solution?: string; competitiveAdvantage?: string; businessModel?: string; targetMarkets?: string; faq?: string; relatedLinks?: string; notes?: string; allowVotes?: boolean; allowDiscussions?: boolean; allowSupport?: boolean; publishMode?: string; scheduledAt?: string; badges?: unknown; relatedProducts?: unknown; updates?: unknown; website?: string; platform?: string; language?: string; accessModel?: string; launchAt?: string },
 ) {
   const p = await prisma.product.findUnique({ where: { slug }, select: { creatorId: true, metadata: true, coverImage: true, gallery: true, title: true, tags: true } });
   if (!p) return { ok: false as const, status: 404, error: "Product not found" };
   if (p.creatorId !== userId) return { ok: false as const, status: 403, error: "Not your product" };
 
   const meta = (p.metadata ?? {}) as Record<string, unknown>;
-  const data: { title?: string; tagline?: string | null; description?: string | null; category?: string | null; coverImage?: string | null; videoUrl?: string | null; gallery?: object; website?: string | null } = {};
+  const data: { title?: string; tagline?: string | null; description?: string | null; category?: string | null; stage?: string | null; status?: ReviewStatus; tags?: object; coverImage?: string | null; videoUrl?: string | null; gallery?: object; website?: string | null } = {};
   if (typeof fields.name === "string" && fields.name.trim()) { data.title = fields.name.trim(); meta.name = data.title; }
   if (typeof fields.tagline === "string") { data.tagline = fields.tagline.trim() || null; meta.tagline = data.tagline || ""; }
   if (typeof fields.shortDescription === "string") { meta.shortDescription = fields.shortDescription.trim(); meta.heroDescription = meta.shortDescription; }
   if (typeof fields.description === "string") { data.description = fields.description.trim() || null; meta.description = data.description || ""; }
   if (typeof fields.category === "string") { const c = fields.category.trim(); data.category = c || null; meta.category = c; }
+  if (typeof fields.stage === "string") { const stage = fields.stage.trim(); data.stage = stage || null; meta.stage = stage; }
+  if (Array.isArray(fields.tags)) { data.tags = fields.tags.filter((item) => typeof item === "string" && item.trim()).map((item) => String(item).trim()) as object; meta.tags = data.tags; }
+  if (typeof fields.publishMode === "string") {
+    meta.publishMode = fields.publishMode;
+    if (fields.publishMode === "draft") data.status = ReviewStatus.draft;
+    if (fields.publishMode === "review" || fields.publishMode === "scheduled") data.status = ReviewStatus.pending_review;
+  }
   // اطلاعاتِ محصول (قابلِ ویرایش): لینک رسمی + پلتفرم + زبان + مدلِ دسترسی → در metadata.
   if (typeof fields.website === "string") { const w = fields.website.trim(); data.website = w || null; meta.officialUrl = w; }
   if (typeof fields.platform === "string") meta.platform = fields.platform.trim();
   if (typeof fields.language === "string") meta.language = fields.language.trim();
   if (typeof fields.accessModel === "string") meta.accessModel = fields.accessModel.trim();
   if (typeof fields.launchAt === "string") meta.launchAt = fields.launchAt.trim();
+  if (typeof fields.scheduledAt === "string") meta.scheduledAt = fields.scheduledAt.trim();
+  if (Array.isArray(fields.features)) meta.features = fields.features.filter((item) => typeof item === "string" && item.trim()).map((item) => String(item).trim());
+  if (Array.isArray(fields.suitableFor)) meta.suitableFor = fields.suitableFor.filter((item) => typeof item === "string" && item.trim()).map((item) => String(item).trim());
+  if (typeof fields.problem === "string") meta.problem = fields.problem.trim();
+  if (typeof fields.solution === "string") meta.solution = fields.solution.trim();
+  if (typeof fields.competitiveAdvantage === "string") meta.competitiveAdvantage = fields.competitiveAdvantage.trim();
+  if (typeof fields.businessModel === "string") meta.businessModel = fields.businessModel.trim();
+  if (typeof fields.targetMarkets === "string") meta.targetMarkets = fields.targetMarkets.trim();
+  if (typeof fields.faq === "string") meta.faq = fields.faq.trim();
+  if (typeof fields.relatedLinks === "string") meta.relatedLinks = fields.relatedLinks.trim();
+  if (typeof fields.notes === "string") meta.notes = fields.notes.trim();
+  if (Array.isArray(fields.documents)) meta.documents = fields.documents;
+  if (typeof fields.allowVotes === "boolean" || typeof fields.allowDiscussions === "boolean" || typeof fields.allowSupport === "boolean") {
+    meta.engagement = {
+      ...((meta.engagement && typeof meta.engagement === "object") ? meta.engagement as Record<string, unknown> : {}),
+      ...(typeof fields.allowVotes === "boolean" ? { allowVotes: fields.allowVotes } : {}),
+      ...(typeof fields.allowDiscussions === "boolean" ? { allowDiscussions: fields.allowDiscussions } : {}),
+      ...(typeof fields.allowSupport === "boolean" ? { allowSupport: fields.allowSupport } : {}),
+    };
+  }
   // آیکون محصول مستقل از کاور است و برای کارت‌های لندینگ و هدر جزئیات استفاده می‌شود.
   // ارسال رشتهٔ خالی یعنی حذف/خالی کردن آیکون.
-  if (typeof fields.iconUrl === "string") {
-    const iconUrl = fields.iconUrl.trim();
+  const incomingIconUrl = typeof fields.iconImageUrl === "string" ? fields.iconImageUrl : fields.iconUrl;
+  if (typeof incomingIconUrl === "string") {
+    const iconUrl = incomingIconUrl.trim();
     if (iconUrl) {
       meta.iconImage = iconUrl;
       meta.icon = iconUrl;
@@ -855,10 +796,12 @@ export async function dbUpdateProduct(
       delete meta.iconImageName;
     }
   }
+  if (typeof fields.iconImageName === "string") meta.iconImageName = fields.iconImageName.trim();
 
   // مدیریتِ مدیا: تصویرِ اصلی → coverImage + gallery؛ ارسال رشتهٔ خالی یعنی حذف/خالی کردن.
-  if (typeof fields.coverUrl === "string") {
-    const coverUrl = fields.coverUrl.trim();
+  const incomingCoverUrl = typeof fields.coverImageUrl === "string" ? fields.coverImageUrl : fields.coverUrl;
+  if (typeof incomingCoverUrl === "string") {
+    const coverUrl = incomingCoverUrl.trim();
     const title = (data.title as string) || textValue(meta.name) || p.title || "محصول";
 
     if (coverUrl) {
@@ -880,10 +823,24 @@ export async function dbUpdateProduct(
       data.gallery = gallery as object;
     }
   }
-  if (typeof fields.videoUrl === "string") {
-    const videoUrl = fields.videoUrl.trim();
+  const incomingVideoUrl = typeof fields.videoFileUrl === "string" && fields.videoFileUrl.trim() ? fields.videoFileUrl : fields.videoUrl;
+  if (typeof incomingVideoUrl === "string") {
+    const videoUrl = incomingVideoUrl.trim();
     data.videoUrl = videoUrl || null;
     meta.videoUrl = videoUrl;
+  }
+
+  if (Array.isArray(fields.galleryUrls)) {
+    const title = (data.title as string) || textValue(meta.name) || p.title || "محصول";
+    const names = Array.isArray(fields.galleryNames) ? fields.galleryNames : [];
+    const nextGallery = fields.galleryUrls.map((url, index) => ({
+      src: typeof url === "string" ? url : String(url ?? ""),
+      alt: title,
+      title: typeof names[index] === "string" ? names[index] : `تصویر ${index + 1}`,
+      type: "image",
+    })).filter((item) => item.src.trim());
+    meta.gallery = nextGallery;
+    data.gallery = nextGallery as object;
   }
 
   if (Array.isArray(fields.gallery)) {
@@ -1005,7 +962,7 @@ export async function dbDeleteProduct(slug: string, userId: string) {
 const QUICK_REACTION_KEYS = ["interesting", "use", "buy", "later", "more"];
 
 export async function dbAddReaction(slug: string, reactionKey: string, userId?: string) {
-  const product = await prisma.product.findUnique({ where: { slug }, select: { id: true, slug: true, title: true, creatorId: true } });
+  const product = await prisma.product.findUnique({ where: { slug }, select: { id: true } });
   if (!product) return { ok: false as const, error: "Product not found", status: 404 };
   if (!reactionKey) return { ok: false as const, error: "Reaction key required", status: 400 };
 
@@ -1057,7 +1014,7 @@ export async function dbAddDiscussion(
   slug: string,
   input: { question?: string; tag?: string; user?: string; role?: string; userId?: string }
 ) {
-  const product = await prisma.product.findUnique({ where: { slug }, select: { id: true, slug: true, title: true, creatorId: true } });
+  const product = await prisma.product.findUnique({ where: { slug }, select: { id: true } });
   if (!product) return { ok: false as const, error: "Product not found", status: 404 };
   const question = input.question?.trim();
   if (!question) return { ok: false as const, error: "Question is required", status: 400 };
@@ -1074,20 +1031,6 @@ export async function dbAddDiscussion(
       tag: input.tag?.trim() || "سوال",
     },
   });
-
-  if (product.creatorId && product.creatorId !== input.userId) {
-    await dbCreateNotification({
-      userId: product.creatorId,
-      type: "discussion",
-      actorName: userName,
-      title: "گفت‌وگوی جدید روی محصولت",
-      body: product.title,
-      entityType: "product",
-      entitySlug: product.slug,
-      discussionId: discussion.id,
-      targetHref: discussionTargetHref("product", product.slug, discussion.id),
-    });
-  }
 
   return {
     ok: true as const,
@@ -1109,39 +1052,22 @@ export async function dbAddDiscussion(
 
 // همه گفت‌وگوهایی که این کاربر در صفحات محصول‌ها ثبت کرده (برای داشبورد)
 // موجودیتِ یک گفت‌وگو را تشخیص می‌دهد (محصول/نیاز/همراهی) تا لینک داشبورد درست باشد
-type DiscussionEntityType = "product" | "need" | "campaign";
 type DiscussionEntityRow = {
-  product?: { slug: string; title: string; creatorId?: string | null } | null;
-  need?: { slug: string; title: string; authorUserId?: string | null } | null;
-  campaign?: { slug: string; title: string; creatorId?: string | null } | null;
+  product?: { slug: string; title: string } | null;
+  need?: { slug: string; title: string } | null;
+  campaign?: { slug: string; title: string } | null;
 };
-
-const DISCUSSION_ENTITY_PREFIX: Record<DiscussionEntityType, string> = {
-  product: "/products/",
-  need: "/needs/",
-  campaign: "/hamrahi/",
-};
-
-function discussionTargetHref(entityType: DiscussionEntityType, entitySlug: string, discussionId?: string | null) {
-  const base = `${DISCUSSION_ENTITY_PREFIX[entityType]}${encodeURIComponent(entitySlug)}`;
-  return discussionId ? `${base}?discussion=${encodeURIComponent(discussionId)}#discussions` : base;
-}
-
-function resolveDiscussionEntity(d: DiscussionEntityRow): { entityType: DiscussionEntityType; entitySlug: string; entityName: string } | null {
+function resolveDiscussionEntity(d: DiscussionEntityRow): { entityType: "product" | "need" | "campaign"; entitySlug: string; entityName: string } | null {
   if (d.product) return { entityType: "product", entitySlug: d.product.slug, entityName: d.product.title };
   if (d.need) return { entityType: "need", entitySlug: d.need.slug, entityName: d.need.title };
   if (d.campaign) return { entityType: "campaign", entitySlug: d.campaign.slug, entityName: d.campaign.title };
   return null;
 }
 
-function resolveDiscussionEntityOwnerId(d: DiscussionEntityRow): string | null {
-  return d.product?.creatorId ?? d.need?.authorUserId ?? d.campaign?.creatorId ?? null;
-}
-
 const DISCUSSION_ENTITY_INCLUDE = {
-  product: { select: { slug: true, title: true, creatorId: true } },
-  need: { select: { slug: true, title: true, authorUserId: true } },
-  campaign: { select: { slug: true, title: true, creatorId: true } },
+  product: { select: { slug: true, title: true } },
+  need: { select: { slug: true, title: true } },
+  campaign: { select: { slug: true, title: true } },
 } as const;
 
 export async function dbListUserDiscussions(userId: string) {
@@ -1316,7 +1242,7 @@ export async function dbAddNeedDiscussion(
   slug: string,
   input: { question?: string; tag?: string; user?: string; role?: string; userId?: string },
 ) {
-  const need = await prisma.need.findUnique({ where: { slug }, select: { id: true, slug: true, title: true, authorUserId: true } });
+  const need = await prisma.need.findUnique({ where: { slug }, select: { id: true } });
   if (!need) return { ok: false as const, error: "Need not found", status: 404 };
   const question = input.question?.trim();
   if (!question) return { ok: false as const, error: "Question is required", status: 400 };
@@ -1324,19 +1250,6 @@ export async function dbAddNeedDiscussion(
   const d = await prisma.discussion.create({
     data: { needId: need.id, userId: input.userId ?? null, userName, userRole: input.role?.trim() || "کاربر", question, tag: input.tag?.trim() || "سوال" },
   });
-  if (need.authorUserId && need.authorUserId !== input.userId) {
-    await dbCreateNotification({
-      userId: need.authorUserId,
-      type: "discussion",
-      actorName: userName,
-      title: "گفت‌وگوی جدید روی نیازت",
-      body: need.title,
-      entityType: "need",
-      entitySlug: need.slug,
-      discussionId: d.id,
-      targetHref: discussionTargetHref("need", need.slug, d.id),
-    });
-  }
   return {
     ok: true as const,
     data: { id: d.id, user: d.userName ?? "کاربر رواج", role: d.userRole ?? "کاربر", question: d.question, tags: [d.tag ?? "سوال"], likes: 0, likedByMe: false, isMine: true, time: "همین الان", replies: [] as EntityDiscussion["replies"] },
@@ -1368,39 +1281,18 @@ export async function dbAddReply(
     },
   });
 
-  const e = resolveDiscussionEntity(discussion);
-  const targetHref = e ? discussionTargetHref(e.entityType, e.entitySlug, discussionId) : undefined;
-
-  // پاسخ جدید باید هم به صاحب پیام برسد و هم به صاحب محصول/نیاز/همراهی؛
-  // اگر هر دو یک نفر باشند فقط یک اعلان می‌سازیم.
-  const notified = new Set<string>();
+  // اگر پاسخ‌دهنده خودِ صاحب گفت‌وگو نباشد، برای صاحب گفت‌وگو اعلان بساز
   if (discussion.userId && discussion.userId !== input.userId) {
-    notified.add(discussion.userId);
+    const e = resolveDiscussionEntity(discussion);
     await dbCreateNotification({
       userId: discussion.userId,
       type: "reply",
       actorName: userName,
-      title: `${userName} پاسخ داد`,
-      body: e?.entityName ?? null,
+      title: `${userName} به گفت‌وگوی تو پاسخ داد`,
+      body: text.slice(0, 120),
       entityType: e?.entityType ?? null,
       entitySlug: e?.entitySlug ?? null,
       discussionId,
-      targetHref,
-    });
-  }
-
-  const entityOwnerId = resolveDiscussionEntityOwnerId(discussion);
-  if (entityOwnerId && entityOwnerId !== input.userId && !notified.has(entityOwnerId)) {
-    await dbCreateNotification({
-      userId: entityOwnerId,
-      type: "reply",
-      actorName: userName,
-      title: "پاسخ جدید",
-      body: e?.entityName ?? null,
-      entityType: e?.entityType ?? null,
-      entitySlug: e?.entitySlug ?? null,
-      discussionId,
-      targetHref,
     });
   }
 

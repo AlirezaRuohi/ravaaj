@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { dbCreateProduct, dbListProducts, type ProductSubmission } from "@/lib/data/products";
+import { ReviewStatus } from "@prisma/client";
+import { dbCreateProduct, dbListProducts, dbUpdateProduct, type ProductSubmission } from "@/lib/data/products";
 import { getCurrentUser } from "@/lib/auth/session";
 
 export const dynamic = "force-dynamic";
@@ -14,14 +15,41 @@ export async function POST(request: Request) {
     return NextResponse.json({ message: "برای ثبت محصول ابتدا وارد شو." }, { status: 401 });
   }
 
-  const body = (await request.json().catch(() => ({}))) as Partial<ProductSubmission>;
-  if (!body.name || !body.tagline || !body.shortDescription || !body.description || !body.category) {
+  const body = (await request.json().catch(() => ({}))) as Partial<ProductSubmission> & { draftSlug?: string };
+  const isDraft = body.publishMode === "draft";
+
+  if (!isDraft && (!body.name || !body.tagline || !body.shortDescription || !body.description || !body.category)) {
     return NextResponse.json({ message: "اطلاعات اصلی محصول کامل نیست." }, { status: 400 });
   }
 
-  const product = await dbCreateProduct(body as ProductSubmission, { id: user.id, name: user.name, avatar: user.avatar, bio: user.bio });
+  const submission = {
+    ...body,
+    name: body.name?.trim() || "پیش‌نویس بدون عنوان",
+    tagline: body.tagline?.trim() || "پیش‌نویس محصول",
+    shortDescription: body.shortDescription?.trim() || body.tagline?.trim() || "پیش‌نویس محصول",
+    description: body.description?.trim() || body.tagline?.trim() || "پیش‌نویس محصول",
+    category: body.category?.trim() || "وب‌سایت و SaaS",
+    stage: body.stage?.trim() || "ایده اولیه",
+    tags: Array.isArray(body.tags) ? body.tags : [],
+  } as ProductSubmission;
+
+  if (body.draftSlug) {
+    const updated = await dbUpdateProduct(body.draftSlug, user.id, { ...submission, publishMode: body.publishMode });
+    if (updated.ok) {
+      return NextResponse.json(
+        { ok: true, slug: body.draftSlug, message: isDraft ? "پیش‌نویس ذخیره شد." : "محصول برای بررسی ارسال شد." },
+        { status: 200 },
+      );
+    }
+  }
+
+  const product = await dbCreateProduct(
+    submission,
+    { id: user.id, name: user.name, avatar: user.avatar, bio: user.bio },
+    { status: isDraft ? ReviewStatus.draft : ReviewStatus.pending_review },
+  );
   return NextResponse.json(
-    { ok: true, slug: product.slug, message: "محصول ثبت شد و برای بررسی ارسال شد." },
+    { ok: true, slug: product.slug, message: isDraft ? "پیش‌نویس ذخیره شد." : "محصول ثبت شد و برای بررسی ارسال شد." },
     { status: 201 }
   );
 }

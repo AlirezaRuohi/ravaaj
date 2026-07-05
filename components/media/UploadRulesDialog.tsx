@@ -147,12 +147,12 @@ export function UploadRulesDialog({
 
   return createPortal(
     <div className="fixed inset-0 z-[9999] flex min-h-dvh items-center justify-center bg-slate-950/45 px-4 py-6 backdrop-blur-sm" role="dialog" aria-modal="true" onMouseDown={onClose}>
-      <div className="w-full max-w-md overflow-hidden rounded-[2rem] bg-white text-right shadow-[0_30px_90px_rgba(15,23,42,0.28)] ring-1 ring-violet-100" onMouseDown={(event) => event.stopPropagation()}>
+      <div dir="rtl" className="w-full max-w-md overflow-hidden rounded-[2rem] bg-white text-right shadow-[0_30px_90px_rgba(15,23,42,0.28)] ring-1 ring-violet-100" onMouseDown={(event) => event.stopPropagation()}>
         <div className="relative bg-gradient-to-l from-violet-50 via-white to-slate-50 p-5">
           <button type="button" onClick={onClose} className="group absolute left-4 top-4 grid h-9 w-9 place-items-center rounded-2xl bg-white text-slate-400 ring-1 ring-slate-100 transition hover:bg-rose-50 hover:text-rose-500">
             <X className="h-4 w-4 transition-transform duration-300 group-hover:rotate-90" />
           </button>
-          <span className="mb-3 grid h-12 w-12 place-items-center rounded-2xl bg-violet-100 text-violet-700 ring-1 ring-violet-200">
+          <span className="mb-3 mr-0 grid h-12 w-12 place-items-center rounded-2xl bg-violet-100 text-violet-700 ring-1 ring-violet-200">
             <ShieldCheck className="h-6 w-6" />
           </span>
           <h3 className="text-lg font-black text-slate-950">{rule.title}</h3>
@@ -171,7 +171,7 @@ export function UploadRulesDialog({
           </div>
           {rule.maxItemsLabel ? <p className="rounded-2xl bg-amber-50 px-3 py-2 text-[11px] font-bold leading-6 text-amber-700 ring-1 ring-amber-100">{rule.maxItemsLabel}</p> : null}
           {rule.recommended ? <p className="rounded-2xl bg-slate-50 px-3 py-2 text-[11px] font-bold leading-6 text-slate-500 ring-1 ring-slate-100">{rule.recommended}</p> : null}
-          <div className="flex flex-wrap justify-end gap-2 pt-1">
+          <div className="flex flex-wrap justify-start gap-2 pt-1 sm:justify-end">
             <button type="button" onClick={onClose} className="inline-flex h-11 items-center justify-center rounded-2xl bg-slate-100 px-4 text-xs font-black text-slate-600 transition hover:bg-slate-200">
               انصراف
             </button>
