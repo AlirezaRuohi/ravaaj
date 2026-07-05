@@ -1579,7 +1579,6 @@ export default function ProductSubmitForm({ embedded = false }: { embedded?: boo
       }
       window.localStorage.removeItem(DRAFT_STORAGE_KEY);
       window.localStorage.removeItem(DRAFT_SLUG_STORAGE_KEY);
-      showDashboardToast({ type: "success", title: "محصول ثبت شد", description: "محصول برای بررسی ارسال شد." });
       setSubmitted(true);
     } catch {
       setError("ثبت محصول ناموفق بود. اتصال اینترنت را بررسی کن.");
@@ -1590,8 +1589,8 @@ export default function ProductSubmitForm({ embedded = false }: { embedded?: boo
 
   if (submitted) {
     return (
-      <div className={embedded ? "w-full" : "min-h-screen bg-slate-50 px-4 py-12"}>
-        <div className="mx-auto max-w-md rounded-[2rem] border border-slate-200 bg-white p-8 text-center shadow-[0_24px_80px_rgba(15,23,42,0.08)]" dir="rtl">
+      <div className={embedded ? "w-full pt-10 sm:pt-16" : "min-h-screen bg-slate-50 px-4 py-20 sm:py-24"}>
+        <div className="mx-auto mt-4 max-w-md rounded-[2rem] border border-slate-200 bg-white p-8 text-center shadow-[0_24px_80px_rgba(15,23,42,0.08)] sm:mt-8" dir="rtl">
           <span className="mx-auto grid h-20 w-20 place-items-center rounded-full bg-emerald-100 text-emerald-600">
             <Check className="h-10 w-10" />
           </span>
