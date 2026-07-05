@@ -248,47 +248,52 @@ function buildDescription(form: ProductFormData) {
   return sections.join("\n\n").slice(0, PRODUCT_DESCRIPTION_MAX_LENGTH);
 }
 
-function StepBar({ step }: { step: number }) {
+function StepBar({ step, onStepClick }: { step: number; onStepClick: (step: number) => void }) {
   return (
-    <nav className="mx-auto mb-7 w-full max-w-5xl" aria-label="مراحل ثبت محصول" dir="rtl">
-      <ol className="grid gap-3 md:grid-cols-4">
+    <nav className="mx-auto w-full" aria-label="مراحل ثبت محصول" dir="rtl">
+      <ol className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {STEPS.map((item, index) => {
           const active = index === step;
           const done = index < step;
           const Icon = item.icon;
+          const stateText = active ? "در حال تکمیل" : done ? "تکمیل شده" : "در انتظار";
+
           return (
             <li key={item.label}>
-              <div
+              <button
+                type="button"
+                onClick={() => onStepClick(index)}
                 className={classNames(
-                  "flex h-full items-center justify-between gap-3 rounded-3xl border px-4 py-3 text-right transition",
+                  "group flex min-h-[88px] w-full items-center justify-between gap-4 rounded-[1.4rem] border px-4 py-4 text-right transition duration-200",
                   active
-                    ? "border-violet-200 bg-violet-50 text-violet-700 shadow-[0_14px_36px_rgba(124,58,237,0.12)]"
+                    ? "border-violet-200 bg-violet-50 text-violet-700 shadow-[0_16px_40px_rgba(124,58,237,0.12)] ring-1 ring-violet-100"
                     : done
-                    ? "border-violet-100 bg-white text-violet-500"
-                    : "border-slate-200 bg-white text-slate-400",
+                    ? "border-violet-100 bg-white text-violet-600 hover:border-violet-200 hover:bg-violet-50/60"
+                    : "border-slate-200 bg-white text-slate-400 hover:border-slate-300 hover:bg-slate-50",
                 )}
+                aria-current={active ? "step" : undefined}
               >
-                <span className="min-w-0">
-                  <span className={classNames("block text-xs font-black", active ? "text-violet-700" : done ? "text-violet-500" : "text-slate-400")}>
-                    {item.label}
-                  </span>
-                  <span className="mt-1 hidden text-[11px] font-bold text-slate-400 sm:block">
-                    {active ? "در حال تکمیل" : done ? "تکمیل شده" : "در انتظار"}
-                  </span>
-                </span>
                 <span
                   className={classNames(
-                    "grid h-11 w-11 shrink-0 place-items-center rounded-2xl border transition",
+                    "grid h-12 w-12 shrink-0 place-items-center rounded-2xl border transition",
                     active
-                      ? "border-violet-500 bg-violet-600 text-white shadow-lg shadow-violet-200"
+                      ? "border-violet-600 bg-violet-600 text-white shadow-lg shadow-violet-200"
                       : done
                       ? "border-violet-200 bg-violet-50 text-violet-600"
-                      : "border-slate-200 bg-slate-50 text-slate-400",
+                      : "border-slate-200 bg-slate-50 text-slate-400 group-hover:bg-white",
                   )}
                 >
                   <Icon className="h-5 w-5" strokeWidth={active ? 2.8 : 2.25} />
                 </span>
-              </div>
+                <span className="min-w-0 flex-1">
+                  <span className={classNames("block text-sm font-black", active ? "text-violet-700" : done ? "text-violet-600" : "text-slate-500")}>
+                    {item.label}
+                  </span>
+                  <span className={classNames("mt-1 block text-xs font-bold", active ? "text-violet-500" : done ? "text-slate-500" : "text-slate-400")}>
+                    {stateText}
+                  </span>
+                </span>
+              </button>
             </li>
           );
         })}
@@ -484,14 +489,11 @@ function Chip({ children, onRemove }: { children: ReactNode; onRemove?: () => vo
     <button
       type="button"
       onClick={onRemove}
-      className="group relative inline-flex items-center rounded-full bg-slate-100 px-3 py-1.5 text-xs font-black text-slate-600 ring-1 ring-slate-200 transition hover:bg-rose-50 hover:text-rose-600 hover:ring-rose-200"
+      className="inline-flex items-center rounded-full bg-slate-100 px-3 py-1.5 text-xs font-black text-slate-600 ring-1 ring-slate-200 transition hover:bg-rose-50 hover:text-rose-600 hover:line-through hover:decoration-2 hover:decoration-rose-500 hover:ring-rose-200"
       aria-label="حذف برچسب"
       title="برای حذف کلیک کنید"
     >
-      <span className="relative">
-        {children}
-        <span className="pointer-events-none absolute left-0 right-0 top-1/2 h-[2px] origin-center scale-x-0 rounded-full bg-rose-500 transition-transform group-hover:scale-x-100" />
-      </span>
+      {children}
     </button>
   );
 }
@@ -1283,18 +1285,18 @@ function PersianSchedulePicker({ value, onChange }: { value: string; onChange: (
   const timeOptions = Array.from({ length: 24 }, (_, hour) => ["00", "15", "30", "45"].map((minute) => `${String(hour).padStart(2, "0")}:${minute}`)).flat();
 
   return (
-    <div className="rounded-3xl border border-violet-100 bg-violet-50/40 p-4" dir="rtl">
-      <div className="mb-3 flex items-center justify-between gap-3 text-right">
+    <div className="rounded-[1.4rem] border border-violet-100 bg-white p-4 shadow-[0_12px_34px_rgba(124,58,237,0.06)]" dir="rtl">
+      <div className="mb-4 flex items-start justify-between gap-3 text-right">
         <div>
-          <p className="text-xs font-black text-violet-700">زمان ارسال برای بررسی</p>
-          <p className="mt-1 text-[11px] font-bold text-slate-500">تقویم شمسی و فارسی برای زمان‌بندی ارسال محصول.</p>
+          <p className="text-sm font-black text-slate-900">زمان‌بندی ارسال برای بررسی</p>
+          <p className="mt-1 text-xs font-bold leading-6 text-slate-500">تاریخ را با تقویم شمسی انتخاب کنید و ساعت ارسال را مشخص کنید.</p>
         </div>
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-white text-violet-600 ring-1 ring-violet-100">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-violet-50 text-violet-600 ring-1 ring-violet-100">
           <CalendarDays className="h-5 w-5" />
         </span>
       </div>
       <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_150px]">
-        <div className="[&_.rmdp-container]:w-full [&_.rmdp-input]:h-12 [&_.rmdp-input]:w-full [&_.rmdp-input]:rounded-2xl [&_.rmdp-input]:border [&_.rmdp-input]:border-slate-200 [&_.rmdp-input]:bg-white [&_.rmdp-input]:px-4 [&_.rmdp-input]:text-right [&_.rmdp-input]:text-sm [&_.rmdp-input]:font-bold [&_.rmdp-input]:text-slate-800 [&_.rmdp-input]:outline-none">
+        <div className="[&_.rmdp-container]:w-full [&_.rmdp-input]:h-12 [&_.rmdp-input]:w-full [&_.rmdp-input]:rounded-2xl [&_.rmdp-input]:border [&_.rmdp-input]:border-slate-200 [&_.rmdp-input]:bg-white [&_.rmdp-input]:px-4 [&_.rmdp-input]:text-right [&_.rmdp-input]:text-sm [&_.rmdp-input]:font-black [&_.rmdp-input]:text-slate-800 [&_.rmdp-input]:outline-none [&_.rmdp-input]:transition [&_.rmdp-input:focus]:border-violet-400">
           <DatePicker
             value={date}
             onChange={(next) => setDate(Array.isArray(next) ? next[0] ?? null : next)}
@@ -1304,6 +1306,7 @@ function PersianSchedulePicker({ value, onChange }: { value: string; onChange: (
             format="YYYY/MM/DD"
             placeholder="انتخاب تاریخ"
             inputClass="ravaj-jalali-datepicker"
+            containerClassName="w-full"
           />
         </div>
         <SelectInput value={time} onChange={setTime} options={timeOptions} placeholder="ساعت" />
@@ -1629,7 +1632,7 @@ export default function ProductSubmitForm({ embedded = false }: { embedded?: boo
           <h1 className="text-2xl font-black tracking-tight text-slate-950 sm:text-3xl">ثبت محصول جدید</h1>
           <p className="mx-auto mt-3 max-w-xl text-sm font-bold leading-7 text-slate-500">اطلاعات محصول خود را وارد کنید تا برای بررسی و انتشار آماده شود</p>
           <div className="mt-7">
-            <StepBar step={step} />
+            <StepBar step={step} onStepClick={changeStep} />
           </div>
         </div>
 

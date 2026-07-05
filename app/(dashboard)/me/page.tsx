@@ -2988,7 +2988,6 @@ function ProductManageDetail({
 function ProductsDashboardPanel() {
   const [sortMode, setSortMode] = useState<ProductSortMode>("needsAction");
   const [page, setPage] = useState(1);
-  const [showAllProductTasks, setShowAllProductTasks] = useState(false);
   const [editing, setEditing] = useState<ProductDashboardItem | null>(null);
   const [confirmDel, setConfirmDel] = useState<ProductDashboardItem | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
@@ -3062,22 +3061,6 @@ function ProductsDashboardPanel() {
       active = false;
     };
   }, []);
-
-  // اقدام‌های فوریِ واقعی: محصول‌هایی که وضعیتشان نیازمند رسیدگی است
-  const productTasks = products
-    .filter((p) => p.status === "نیازمند اصلاح" || p.status === "در انتظار تأیید" || p.status === "پیش‌نویس")
-    .map((p) => {
-      const meta =
-        p.status === "نیازمند اصلاح"
-          ? { status: "نیازمند اصلاح", tone: "orange" as Tone, icon: ClipboardList, action: "تکمیل اطلاعات" }
-          : p.status === "در انتظار تأیید"
-            ? { status: "در انتظار تأیید", tone: "violet" as Tone, icon: Clock, action: "مشاهده وضعیت" }
-            : { status: "پیش‌نویس", tone: "sky" as Tone, icon: Pencil, action: "ادامه ویرایش" };
-      return { title: p.title, product: p.category || "محصول", meta: p.subtitle, slug: p.slug, ...meta };
-    });
-
-  const visibleProductTasks = showAllProductTasks ? productTasks : productTasks.slice(0, 3);
-  const hiddenProductTasksCount = Math.max(0, productTasks.length - 3);
 
   const sortOptions: Array<{ value: ProductSortMode; label: string; hint: string }> = [
     { value: "needsAction", label: "نیازمند اقدام", hint: "اول نقص‌ها" },
@@ -3241,67 +3224,6 @@ function ProductsDashboardPanel() {
         ]}
       />
 
-      {productTasks.length > 0 ? (
-      <section className="dashboard-card p-3 sm:p-4">
-        <div className="mb-3 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-          <div className="flex items-center gap-3 text-right">
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-orange-50 text-orange-700">
-              <Target className="h-5 w-5" />
-            </span>
-            <div>
-              <h2 className="text-base font-black text-slate-950">اقدام‌های فوری محصولات</h2>
-              <p className="mt-1 text-xs font-bold text-slate-500">
-                محصول‌هایی که برای انتشار یا تأیید نیاز به رسیدگی دارند.
-              </p>
-            </div>
-          </div>
-
-          {hiddenProductTasksCount > 0 ? (
-            <button
-              type="button"
-              onClick={() => setShowAllProductTasks((current) => !current)}
-              className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-2xl bg-violet-50 px-4 py-2 text-xs font-black text-violet-700 transition hover:bg-violet-100"
-            >
-              {showAllProductTasks ? "نمایش کمتر" : `مشاهده ${hiddenProductTasksCount} مورد دیگر`}
-              <ArrowLeft className={cn("h-4 w-4 transition", showAllProductTasks ? "rotate-90" : "")} />
-            </button>
-          ) : null}
-        </div>
-
-        <div className="grid gap-2 xl:grid-cols-3">
-          {visibleProductTasks.map((task) => {
-            const Icon = task.icon;
-            const tone = toneClasses[task.tone];
-
-            return (
-              <article
-                key={`${task.product}-${task.title}`}
-                className="group grid min-h-[104px] gap-3 rounded-[1.25rem] border border-violet-100 bg-white p-3 text-right transition hover:-translate-y-0.5 hover:border-violet-200 hover:bg-violet-50/25 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-center xl:grid-cols-[auto_minmax(0,1fr)_auto]"
-              >
-                <span className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-2xl", tone.soft, tone.text)}>
-                  <Icon className="h-5 w-5" />
-                </span>
-
-                <div className="min-w-0">
-                  <div className="mb-1 flex flex-wrap items-center gap-2">
-                    <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-black", tone.soft, tone.text)}>
-                      {task.status}
-                    </span>
-                    <p className="truncate text-[11px] font-black text-slate-400">{task.product}</p>
-                  </div>
-                  <h3 className="text-sm font-black leading-6 text-slate-950">{task.title}</h3>
-                  <p className="mt-0.5 truncate text-[11px] font-bold text-slate-500">{task.meta}</p>
-                </div>
-
-                <Link href={`/products/${encodeURIComponent(task.slug)}`} className="inline-flex cursor-pointer items-center justify-center rounded-2xl bg-white px-3 py-2 text-[11px] font-black text-violet-700 ring-1 ring-violet-100 transition hover:bg-violet-50 sm:self-center lg:col-span-2 xl:col-span-1">
-                  {task.action}
-                </Link>
-              </article>
-            );
-          })}
-        </div>
-      </section>
-      ) : null}
 
       <SectionShell title="لیست محصولات" subtitle="مرتب‌سازی و صفحه‌بندی واقعی روی همین لیست اعمال می‌شود." icon={LayoutGrid}>
         <div className="mb-5 rounded-[1.4rem] border border-violet-100 bg-violet-50/35 p-2.5">
