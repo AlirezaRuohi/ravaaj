@@ -1392,54 +1392,42 @@ function PersianSchedulePicker({ value, onChange }: { value: string; onChange: (
   }, [date, onChange, timeText, value]);
 
   return (
-    <div className="rounded-[1.7rem] border border-slate-200 bg-white p-4 shadow-[0_18px_50px_rgba(15,23,42,0.05)]" dir="rtl">
-      <div className="mb-4 flex items-center justify-between gap-4 text-right">
-        <div className="min-w-0">
-          <p className="text-sm font-black text-slate-950">تاریخ انتشار</p>
-          <p className="mt-1 text-xs font-bold leading-6 text-slate-500">تاریخ شمسی و زمان انتشار محصول را وارد کنید.</p>
+    <div className="grid gap-3" dir="rtl">
+      <label className="block rounded-2xl border border-slate-200 bg-slate-50/70 p-3 transition focus-within:border-violet-300 focus-within:bg-white focus-within:ring-4 focus-within:ring-violet-100/70">
+        <span className="mb-2 block text-xs font-black text-slate-700">تاریخ انتشار</span>
+        <div className="relative">
+          <CalendarDays className="pointer-events-none absolute right-4 top-1/2 z-10 h-5 w-5 -translate-y-1/2 text-violet-500" />
+          <DatePicker
+            value={date}
+            onChange={(next) => setDate(Array.isArray(next) ? next[0] ?? null : next)}
+            calendar={persian}
+            locale={persian_fa}
+            calendarPosition="bottom-right"
+            format="YYYY/MM/DD"
+            placeholder="انتخاب تاریخ"
+            portal
+            inputClass="h-12 w-full rounded-2xl border border-slate-200 bg-white px-4 pr-12 text-right text-base font-black text-slate-950 outline-none transition placeholder:text-slate-400 hover:border-violet-200 focus:border-violet-400 focus:ring-4 focus:ring-violet-100"
+            containerClassName="w-full"
+          />
         </div>
-        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-violet-50 text-violet-600 ring-1 ring-violet-100">
-          <CalendarDays className="h-5 w-5" />
-        </span>
-      </div>
+      </label>
 
-      <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_11.5rem]">
-        <label className="block rounded-2xl border border-slate-200 bg-slate-50/60 p-3 transition focus-within:border-violet-300 focus-within:bg-white focus-within:ring-4 focus-within:ring-violet-100/70">
-          <span className="mb-2 block text-xs font-black text-slate-700">تاریخ انتشار</span>
-          <div className="relative">
-            <CalendarDays className="pointer-events-none absolute right-4 top-1/2 z-10 h-5 w-5 -translate-y-1/2 text-violet-500" />
-            <DatePicker
-              value={date}
-              onChange={(next) => setDate(Array.isArray(next) ? next[0] ?? null : next)}
-              calendar={persian}
-              locale={persian_fa}
-              calendarPosition="bottom-right"
-              format="YYYY/MM/DD"
-              placeholder="انتخاب تاریخ"
-              portal
-              inputClass="h-14 w-full rounded-2xl border border-slate-200 bg-white px-4 pr-12 text-right text-lg font-black text-slate-950 outline-none transition placeholder:text-slate-400 hover:border-violet-200 focus:border-violet-400 focus:ring-4 focus:ring-violet-100"
-              containerClassName="w-full"
-            />
-          </div>
-        </label>
-
-        <label className="block rounded-2xl border border-slate-200 bg-slate-50/60 p-3 transition focus-within:border-violet-300 focus-within:bg-white focus-within:ring-4 focus-within:ring-violet-100/70" dir="rtl">
-          <span className="mb-2 block text-xs font-black text-slate-700">زمان انتشار</span>
-          <div className="relative">
-            <Clock3 className="pointer-events-none absolute right-4 top-1/2 h-5 w-5 -translate-y-1/2 text-violet-500" />
-            <input
-              value={timeText}
-              onChange={(event) => setTimeText(sanitizeTimeText(event.target.value))}
-              onBlur={() => setTimeText((current) => formatTimeText(current))}
-              inputMode="numeric"
-              placeholder="09:30"
-              className="h-14 w-full rounded-2xl border border-slate-200 bg-white px-4 pr-12 text-center font-mono text-2xl font-black tabular-nums text-slate-950 outline-none transition placeholder:text-slate-300 hover:border-violet-200 focus:border-violet-400 focus:ring-4 focus:ring-violet-100"
-              dir="ltr"
-              aria-label="زمان انتشار"
-            />
-          </div>
-        </label>
-      </div>
+      <label className="block rounded-2xl border border-slate-200 bg-slate-50/70 p-3 transition focus-within:border-violet-300 focus-within:bg-white focus-within:ring-4 focus-within:ring-violet-100/70" dir="rtl">
+        <span className="mb-2 block text-xs font-black text-slate-700">زمان انتشار</span>
+        <div className="relative">
+          <Clock3 className="pointer-events-none absolute right-4 top-1/2 h-5 w-5 -translate-y-1/2 text-violet-500" />
+          <input
+            value={timeText}
+            onChange={(event) => setTimeText(sanitizeTimeText(event.target.value))}
+            onBlur={() => setTimeText((current) => formatTimeText(current))}
+            inputMode="numeric"
+            placeholder="09:30"
+            className="h-12 w-full rounded-2xl border border-slate-200 bg-white px-4 pr-12 text-center font-mono text-xl font-black tabular-nums text-slate-950 outline-none transition placeholder:text-slate-300 hover:border-violet-200 focus:border-violet-400 focus:ring-4 focus:ring-violet-100"
+            dir="ltr"
+            aria-label="زمان انتشار"
+          />
+        </div>
+      </label>
     </div>
   );
 }
@@ -1471,22 +1459,32 @@ function LaunchDateModal({
   const hasSelectedDate = Boolean(draftValue);
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-end justify-center bg-slate-950/45 p-4 backdrop-blur-sm sm:items-center sm:p-6" dir="rtl" role="dialog" aria-modal="true" aria-label="انتخاب تاریخ انتشار">
-      <div className="w-full max-w-xl overflow-visible rounded-[2rem] border border-white/60 bg-white shadow-[0_32px_90px_rgba(15,23,42,0.28)] animate-in fade-in zoom-in-95 slide-in-from-bottom-4 duration-200">
-        <div className="border-b border-slate-100 px-5 py-4 text-right sm:px-6">
-          <h3 className="text-lg font-black text-slate-950">تاریخ انتشار محصول</h3>
-          <p className="mt-1 text-xs font-bold leading-6 text-slate-500">تاریخ و زمان لانچ محصول را مشخص کنید.</p>
-        </div>
-
-        <div className="min-h-[440px] px-5 py-5 sm:min-h-[470px] sm:px-6 sm:py-6">
-          <PersianSchedulePicker value={draftValue} onChange={setDraftValue} />
-        </div>
-
-        <div className="grid gap-3 border-t border-slate-100 bg-slate-50/70 px-5 py-4 sm:grid-cols-2 sm:px-6">
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-sm" dir="rtl" role="dialog" aria-modal="true" aria-label="انتخاب تاریخ انتشار">
+      <div className="w-full max-w-md overflow-visible rounded-[1.6rem] border border-white/70 bg-white shadow-[0_26px_70px_rgba(15,23,42,0.24)] animate-in fade-in zoom-in-95 slide-in-from-bottom-4 duration-200">
+        <div className="flex items-start justify-between gap-4 border-b border-slate-100 px-4 py-4 text-right sm:px-5">
+          <div className="min-w-0">
+            <h3 className="text-base font-black text-slate-950">تاریخ انتشار محصول</h3>
+            <p className="mt-1 text-xs font-bold leading-5 text-slate-500">تاریخ و زمان لانچ محصول را مشخص کنید.</p>
+          </div>
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex h-12 items-center justify-center rounded-2xl border border-slate-200 bg-white px-5 text-xs font-black text-slate-600 transition hover:bg-slate-100"
+            className="grid h-9 w-9 shrink-0 place-items-center rounded-2xl border border-slate-200 bg-white text-slate-500 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
+            aria-label="بستن"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <div className="px-4 py-4 sm:px-5">
+          <PersianSchedulePicker value={draftValue} onChange={setDraftValue} />
+        </div>
+
+        <div className="grid gap-3 border-t border-slate-100 bg-slate-50/70 px-4 py-4 sm:grid-cols-2 sm:px-5">
+          <button
+            type="button"
+            onClick={onClose}
+            className="inline-flex h-11 items-center justify-center rounded-2xl border border-slate-200 bg-white px-5 text-xs font-black text-slate-600 transition hover:bg-slate-100"
           >
             انصراف
           </button>
@@ -1494,7 +1492,7 @@ function LaunchDateModal({
             type="button"
             onClick={() => hasSelectedDate && onConfirm(draftValue)}
             disabled={!hasSelectedDate}
-            className="inline-flex h-12 items-center justify-center rounded-2xl bg-violet-600 px-6 text-xs font-black text-white shadow-lg shadow-violet-200 transition hover:-translate-y-0.5 hover:bg-violet-700 disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:translate-y-0"
+            className="inline-flex h-11 items-center justify-center rounded-2xl bg-violet-600 px-6 text-xs font-black text-white shadow-lg shadow-violet-200 transition hover:-translate-y-0.5 hover:bg-violet-700 disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:translate-y-0"
           >
             تأیید
           </button>
@@ -1530,7 +1528,7 @@ function Step4({ form, setForm, goToStep }: { form: ProductFormData; setForm: Re
     { label: "قوانین و شرایط تأیید شده است", done: form.acceptedTerms },
   ];
   const [launchDateModalOpen, setLaunchDateModalOpen] = useState(false);
-  const selectedLaunchAt = form.publishMode === "draft" ? "" : form.launchAt || form.scheduledAt;
+  const selectedLaunchAt = form.launchAt || form.scheduledAt;
 
   function openLaunchDateModal() {
     setLaunchDateModalOpen(true);
@@ -1619,7 +1617,7 @@ function Step4({ form, setForm, goToStep }: { form: ProductFormData; setForm: Re
                   <button
                     key={option.key}
                     type="button"
-                    onClick={() => setForm((current) => ({ ...current, publishMode: option.key, ...(option.key === "draft" ? { launchAt: "", scheduledAt: "" } : {}) }))}
+                    onClick={() => setForm((current) => ({ ...current, publishMode: option.key }))}
                     className={classNames(
                       "group relative overflow-hidden rounded-[1.45rem] border p-4 text-right transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_18px_42px_rgba(124,58,237,0.14)]",
                       active
@@ -1645,8 +1643,7 @@ function Step4({ form, setForm, goToStep }: { form: ProductFormData; setForm: Re
               })}
             </div>
 
-            {form.publishMode !== "draft" ? (
-              <div className="rounded-[1.5rem] border border-slate-200 bg-white p-4 text-right transition-all duration-300 hover:-translate-y-0.5 hover:border-violet-200 hover:shadow-[0_16px_38px_rgba(124,58,237,0.10)]">
+            <div className="rounded-[1.5rem] border border-slate-200 bg-white p-4 text-right transition-all duration-300 hover:-translate-y-0.5 hover:border-violet-200 hover:shadow-[0_16px_38px_rgba(124,58,237,0.10)]">
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                   <div className="flex min-w-0 items-start gap-3">
                     <span className={classNames("grid h-11 w-11 shrink-0 place-items-center rounded-2xl ring-1", selectedLaunchAt ? "bg-violet-600 text-white shadow-lg shadow-violet-200 ring-violet-200" : "bg-violet-50 text-violet-600 ring-violet-100")}>
@@ -1681,7 +1678,6 @@ function Step4({ form, setForm, goToStep }: { form: ProductFormData; setForm: Re
                   </div>
                 </div>
               </div>
-            ) : null}
           </div>
         </SectionCard>
 
@@ -1843,8 +1839,8 @@ export default function ProductSubmitForm({ embedded = false }: { embedded?: boo
       demoUrl: form.demoUrl.trim(),
       purchaseUrl: form.purchaseUrl.trim(),
       videoUrl: form.videoUrl.trim(),
-      launchAt: mode === "draft" ? "" : form.launchAt,
-      scheduledAt: mode === "draft" ? "" : form.scheduledAt,
+      launchAt: form.launchAt,
+      scheduledAt: form.scheduledAt,
     };
   }
 
@@ -1957,8 +1953,8 @@ export default function ProductSubmitForm({ embedded = false }: { embedded?: boo
   }
 
   return (
-    <div className={embedded ? "w-full pt-8 sm:pt-10" : "min-h-screen bg-slate-50 px-4 pb-10 pt-20 sm:pt-24"}>
-      <div ref={formTopRef} className="mx-auto mt-8 w-full max-w-6xl scroll-mt-28 sm:mt-10" dir="rtl">
+    <div className={embedded ? "w-full pt-4 sm:pt-5" : "min-h-screen bg-slate-50 px-4 pb-10 pt-14 sm:pt-16"}>
+      <div ref={formTopRef} className="mx-auto mt-3 w-full max-w-6xl scroll-mt-24 sm:mt-4" dir="rtl">
         <div className="mb-8 rounded-[2rem] border border-slate-200 bg-white/90 px-4 py-6 text-center shadow-[0_24px_80px_rgba(15,23,42,0.06)] backdrop-blur sm:px-8 sm:py-8">
           {!embedded ? (
             <Link href="/me?view=products" className="mb-4 inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-black text-slate-500 transition hover:border-violet-200 hover:text-violet-700">
