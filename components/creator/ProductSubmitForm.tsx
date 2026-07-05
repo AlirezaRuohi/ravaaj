@@ -2,30 +2,41 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import SlugField from "@/components/forms/SlugField";
-import { SquareImageCropper } from "@/components/forms/SquareImageCropper";
 import {
   ArrowLeft,
   ArrowRight,
   Box,
+  CalendarDays,
   Check,
+  CheckCircle2,
   ChevronDown,
+  ExternalLink,
   FileText,
-  Globe2,
+  HeartHandshake,
   Image as ImageIcon,
-  ImagePlus,
+  Info,
   Link2,
+  ListChecks,
   Loader2,
   MessageSquare,
-  Phone,
+  Pencil,
+  Save,
   Send,
+  Sparkles,
   Tag,
+  ThumbsUp,
   Upload,
   Video,
   X,
   type LucideIcon,
 } from "lucide-react";
-import { MEDIA_UPLOAD_RULES, UploadRulesDialog, mediaFileNameFromUrl, validateUploadFile, type UploadRule } from "@/components/media/UploadRulesDialog";
+import {
+  MEDIA_UPLOAD_RULES,
+  UploadRulesDialog,
+  mediaFileNameFromUrl,
+  validateUploadFile,
+  type UploadRule,
+} from "@/components/media/UploadRulesDialog";
 import { showDashboardToast } from "@/components/dashboard/DashboardToast";
 
 async function uploadToServer(
@@ -37,13 +48,16 @@ async function uploadToServer(
   fd.append("file", file);
   fd.append("kind", kind);
   if (usage) fd.append("usage", usage);
-  const res = await fetch("/api/upload", { method: "POST", credentials: "include", body: fd });
+
+  const res = await fetch("/api/upload", {
+    method: "POST",
+    credentials: "include",
+    body: fd,
+  });
   const data = await res.json();
   if (!res.ok) throw new Error(data.message || "آپلود ناموفق بود.");
   return { url: data.url as string, name: data.name as string };
 }
-
-// ─── Types ─────────────────────────────────────────────────────────────────
 
 type ProductStage =
   | "ایده اولیه"
@@ -61,29 +75,9 @@ type ProductCategory =
   | "سخت‌افزار"
   | "آموزش و محتوا";
 
-type ContactMethod = "email" | "telegram" | "phone" | "website";
+type PublishMode = "draft" | "review" | "scheduled";
 
-const PRODUCT_TAGLINE_MAX_LENGTH = 60;
-const PRODUCT_SHORT_DESCRIPTION_MAX_LENGTH = 180;
-const PRODUCT_DESCRIPTION_MAX_LENGTH = 2000;
-
-type ProductBadgeDraft = {
-  title: string;
-  description: string;
-  imageUrl: string;
-  link: string;
-};
-
-type RelatedProductOption = {
-  name: string;
-  slug: string;
-  tagline?: string;
-  category?: string;
-  cover?: string;
-  icon?: string;
-};
-
-interface FormData {
+interface ProductFormData {
   name: string;
   slug: string;
   category: ProductCategory;
@@ -92,7 +86,7 @@ interface FormData {
   shortDescription: string;
   description: string;
   tags: string[];
-  badges: ProductBadgeDraft[];
+  badges: never[];
   relatedProducts: string[];
   features: string[];
   suitableFor: string[];
@@ -111,16 +105,30 @@ interface FormData {
   videoUrl: string;
   videoFileUrl: string;
   documents: { name: string; url: string }[];
-  contactMethods: ContactMethod[];
+  contactMethods: string[];
   email: string;
   telegram: string;
   phone: string;
   purchaseUrl: string;
   price: string;
   priceNote: string;
+  problem: string;
+  solution: string;
+  competitiveAdvantage: string;
+  businessModel: string;
+  targetMarkets: string;
+  faq: string;
+  relatedLinks: string;
+  notes: string;
+  allowVotes: boolean;
+  allowDiscussions: boolean;
+  allowSupport: boolean;
+  publishMode: PublishMode;
+  scheduledAt: string;
+  acceptedTerms: boolean;
 }
 
-const INITIAL_FORM: FormData = {
+const INITIAL_FORM: ProductFormData = {
   name: "",
   slug: "",
   category: "",
@@ -155,6 +163,20 @@ const INITIAL_FORM: FormData = {
   purchaseUrl: "",
   price: "",
   priceNote: "",
+  problem: "",
+  solution: "",
+  competitiveAdvantage: "",
+  businessModel: "",
+  targetMarkets: "",
+  faq: "",
+  relatedLinks: "",
+  notes: "",
+  allowVotes: true,
+  allowDiscussions: true,
+  allowSupport: false,
+  publishMode: "review",
+  scheduledAt: "",
+  acceptedTerms: true,
 };
 
 const CATEGORIES: ProductCategory[] = [
@@ -174,75 +196,98 @@ const STAGES: ProductStage[] = [
   "آماده عرضه",
 ];
 
-const STAGE_COLORS: Record<ProductStage, string> = {
-  "ایده اولیه": "bg-orange-100 text-orange-700",
-  "در حال ساخت": "bg-sky-100 text-sky-700",
-  "نسخه آزمایشی": "bg-violet-100 text-violet-700",
-  "آماده عرضه": "bg-emerald-100 text-emerald-700",
-};
+const ACCESS_MODELS = ["رایگان", "پرداخت یک‌باره", "اشتراک ماهانه", "فریمیوم", "سفارشی"];
+const BUSINESS_MODELS = ["فروش مستقیم", "اشتراک", "فریمیوم", "کمیسیون", "تبلیغات", "درآمد هنوز مشخص نیست"];
+const TARGET_MARKETS = ["ایران", "فارسی‌زبانان", "خاورمیانه", "بازار جهانی", "بازار محلی"];
 
-const STEPS = [
-  { label: "اطلاعات اصلی", icon: Box },
+const STEPS: { label: string; icon: LucideIcon }[] = [
+  { label: "اطلاعات پایه", icon: Box },
+  { label: "جزئیات", icon: ListChecks },
   { label: "رسانه", icon: ImageIcon },
-  { label: "ارتباط و خرید", icon: MessageSquare },
-  { label: "بررسی و ارسال", icon: Send },
+  { label: "بازبینی و انتشار", icon: Send },
 ];
 
-// ─── Step Progress Bar ──────────────────────────────────────────────────────
+const DRAFT_STORAGE_KEY = "ravaj-product-submit-draft";
+const PRODUCT_TAGLINE_MAX_LENGTH = 160;
+const PRODUCT_SHORT_DESCRIPTION_MAX_LENGTH = 220;
+const PRODUCT_DESCRIPTION_MAX_LENGTH = 2600;
+
+function classNames(...values: Array<string | false | null | undefined>) {
+  return values.filter(Boolean).join(" ");
+}
+
+function normalizeText(value: string) {
+  return value.trim().replace(/\s+/g, " ");
+}
+
+function buildDescription(form: ProductFormData) {
+  const sections = [
+    form.description.trim() ? `معرفی محصول:\n${form.description.trim()}` : "",
+    form.problem.trim() ? `مسئله‌ای که حل می‌کند:\n${form.problem.trim()}` : "",
+    form.solution.trim() ? `راه‌حل و ارزش پیشنهادی:\n${form.solution.trim()}` : "",
+    form.competitiveAdvantage.trim() ? `مزیت رقابتی:\n${form.competitiveAdvantage.trim()}` : "",
+    form.features.length ? `ویژگی‌های کلیدی:\n${form.features.map((feature) => `- ${feature}`).join("\n")}` : "",
+    form.suitableFor.length ? `مخاطبان هدف:\n${form.suitableFor.map((item) => `- ${item}`).join("\n")}` : "",
+    form.businessModel.trim() ? `مدل کسب‌وکار:\n${form.businessModel.trim()}` : "",
+    form.targetMarkets.trim() ? `بازار هدف:\n${form.targetMarkets.trim()}` : "",
+    form.faq.trim() ? `سؤالات متداول:\n${form.faq.trim()}` : "",
+    form.notes.trim() ? `یادداشت تکمیلی:\n${form.notes.trim()}` : "",
+  ].filter(Boolean);
+
+  return sections.join("\n\n").slice(0, PRODUCT_DESCRIPTION_MAX_LENGTH);
+}
 
 function StepBar({ step }: { step: number }) {
   return (
-    <div className="flex items-center justify-center gap-2 mb-8" dir="rtl">
-      {STEPS.map((s, i) => {
-        const active = i === step;
-        const done = i < step;
-        const Icon = s.icon;
-        return (
-          <div key={i} className="flex items-center gap-2">
-            <div className="flex flex-col items-center gap-1">
-              <div
-                className={[
-                  "w-9 h-9 rounded-full flex items-center justify-center border-2 transition-all",
-                  done
-                    ? "bg-[#35108E] border-[#35108E] text-white"
-                    : active
-                    ? "bg-white border-[#35108E] text-[#35108E]"
-                    : "bg-white border-slate-200 text-slate-400",
-                ].join(" ")}
-              >
-                {done ? <Check size={16} /> : <Icon size={16} />}
-              </div>
+    <nav className="mx-auto mb-7 w-full max-w-4xl" aria-label="مراحل ثبت محصول" dir="rtl">
+      <ol className="grid grid-cols-4 items-start gap-1 sm:gap-3">
+        {STEPS.map((item, index) => {
+          const active = index === step;
+          const done = index < step;
+          const Icon = item.icon;
+          return (
+            <li key={item.label} className="relative flex flex-col items-center gap-2 text-center">
+              {index < STEPS.length - 1 ? (
+                <span
+                  className={classNames(
+                    "absolute right-1/2 top-5 z-0 hidden h-px w-full translate-x-1/2 sm:block",
+                    index < step ? "bg-violet-500" : "bg-slate-200",
+                  )}
+                />
+              ) : null}
               <span
-                className={[
-                  "text-xs font-bold hidden sm:block",
-                  active ? "text-[#35108E]" : done ? "text-[#18133D]" : "text-slate-400",
-                ].join(" ")}
+                className={classNames(
+                  "relative z-10 grid h-9 w-9 place-items-center rounded-full border text-xs font-black shadow-sm transition sm:h-11 sm:w-11 sm:text-sm",
+                  active
+                    ? "border-violet-500 bg-violet-600 text-white shadow-violet-200"
+                    : done
+                    ? "border-violet-500 bg-violet-50 text-violet-700"
+                    : "border-slate-200 bg-white text-slate-400",
+                )}
               >
-                {s.label}
+                {done ? <Check className="h-4 w-4" /> : active ? index + 1 : <Icon className="h-4 w-4" />}
               </span>
-            </div>
-            {i < STEPS.length - 1 && (
-              <div
-                className={[
-                  "w-8 sm:w-14 h-0.5 mb-4",
-                  i < step ? "bg-[#35108E]" : "bg-slate-200",
-                ].join(" ")}
-              />
-            )}
-          </div>
-        );
-      })}
-    </div>
+              <span
+                className={classNames(
+                  "text-[10px] font-black leading-5 sm:text-xs",
+                  active ? "text-violet-700" : done ? "text-slate-700" : "text-slate-400",
+                )}
+              >
+                {item.label}
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+    </nav>
   );
 }
 
-// ─── Shared UI helpers ──────────────────────────────────────────────────────
-
 function FieldLabel({ children, required }: { children: ReactNode; required?: boolean }) {
   return (
-    <label className="block text-sm font-bold text-[#18133D] mb-1.5">
+    <label className="mb-2 block text-right text-xs font-black text-slate-800 sm:text-sm">
       {children}
-      {required && <span className="text-rose-500 mr-1">*</span>}
+      {required ? <span className="mr-1 text-rose-500">*</span> : null}
     </label>
   );
 }
@@ -253,23 +298,33 @@ function TextInput({
   placeholder,
   maxLength,
   type = "text",
+  dir = "rtl",
+  icon,
 }: {
   value: string;
-  onChange: (v: string) => void;
+  onChange: (value: string) => void;
   placeholder?: string;
   maxLength?: number;
   type?: string;
+  dir?: "rtl" | "ltr";
+  icon?: ReactNode;
 }) {
   return (
-    <input
-      type={type}
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      placeholder={placeholder}
-      maxLength={maxLength}
-      className="w-full rounded-xl border-2 border-slate-200 bg-white px-4 py-2.5 text-sm text-[#18133D] placeholder:text-slate-400 focus:border-[#35108E] focus:outline-none transition-colors"
-      dir="rtl"
-    />
+    <div className="relative">
+      {icon ? <span className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400">{icon}</span> : null}
+      <input
+        type={type}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        placeholder={placeholder}
+        maxLength={maxLength}
+        className={classNames(
+          "h-12 w-full rounded-2xl border border-slate-200 bg-white px-4 text-sm font-bold text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-violet-400 focus:ring-4 focus:ring-violet-100",
+          icon ? "pr-10" : "",
+        )}
+        dir={dir}
+      />
+    </div>
   );
 }
 
@@ -281,7 +336,7 @@ function TextArea({
   maxLength,
 }: {
   value: string;
-  onChange: (v: string) => void;
+  onChange: (value: string) => void;
   placeholder?: string;
   rows?: number;
   maxLength?: number;
@@ -290,18 +345,18 @@ function TextArea({
     <div className="relative">
       <textarea
         value={value}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}
         rows={rows}
         maxLength={maxLength}
-        className="w-full rounded-xl border-2 border-slate-200 bg-white px-4 py-2.5 text-sm text-[#18133D] placeholder:text-slate-400 focus:border-[#35108E] focus:outline-none transition-colors resize-none"
+        className="w-full resize-none rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold leading-7 text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-violet-400 focus:ring-4 focus:ring-violet-100"
         dir="rtl"
       />
-      {maxLength && (
-        <span className="absolute left-3 bottom-2 text-xs text-slate-400">
+      {maxLength ? (
+        <span className="absolute bottom-3 left-4 text-[11px] font-bold text-slate-400">
           {value.length}/{maxLength}
         </span>
-      )}
+      ) : null}
     </div>
   );
 }
@@ -313,597 +368,552 @@ function SelectInput({
   placeholder,
 }: {
   value: string;
-  onChange: (v: string) => void;
+  onChange: (value: string) => void;
   options: string[];
-  placeholder?: string;
+  placeholder: string;
 }) {
   return (
     <div className="relative">
       <select
         value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="w-full appearance-none rounded-xl border-2 border-slate-200 bg-white px-4 py-2.5 text-sm text-[#18133D] focus:border-[#35108E] focus:outline-none transition-colors cursor-pointer"
+        onChange={(event) => onChange(event.target.value)}
+        className="h-12 w-full appearance-none rounded-2xl border border-slate-200 bg-white px-4 pl-10 text-sm font-bold text-slate-800 outline-none transition focus:border-violet-400 focus:ring-4 focus:ring-violet-100"
         dir="rtl"
       >
-        {placeholder && (
-          <option value="" disabled>
-            {placeholder}
-          </option>
-        )}
-        {options.map((opt) => (
-          <option key={opt} value={opt}>
-            {opt}
+        <option value="" disabled>
+          {placeholder}
+        </option>
+        {options.map((option) => (
+          <option key={option} value={option}>
+            {option}
           </option>
         ))}
       </select>
-      <ChevronDown
-        size={16}
-        className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-      />
+      <ChevronDown className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
     </div>
   );
 }
 
-function SectionCard({ title, children }: { title: string; children: ReactNode }) {
+function SectionCard({ title, description, icon, children }: { title: string; description?: string; icon?: ReactNode; children: ReactNode }) {
   return (
-    <div className="rounded-2xl border border-slate-100 bg-white p-6 shadow-sm space-y-5">
-      <h3 className="text-base font-black text-[#18133D]">{title}</h3>
+    <section className="rounded-[1.7rem] border border-slate-200/80 bg-white p-4 shadow-[0_18px_60px_rgba(15,23,42,0.05)] sm:p-6" dir="rtl">
+      <div className="mb-5 flex items-start justify-between gap-4">
+        <div className="text-right">
+          <h3 className="text-base font-black text-slate-950 sm:text-lg">{title}</h3>
+          {description ? <p className="mt-1 text-xs font-bold leading-6 text-slate-500">{description}</p> : null}
+        </div>
+        {icon ? <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-violet-50 text-violet-600 ring-1 ring-violet-100">{icon}</span> : null}
+      </div>
       {children}
+    </section>
+  );
+}
+
+function Chip({ children, onRemove }: { children: ReactNode; onRemove?: () => void }) {
+  return (
+    <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1.5 text-xs font-black text-slate-600 ring-1 ring-slate-200">
+      {children}
+      {onRemove ? (
+        <button type="button" onClick={onRemove} className="group rounded-full text-slate-400 transition hover:text-rose-500" aria-label="حذف">
+          <X className="h-3 w-3 transition-transform group-hover:rotate-90" />
+        </button>
+      ) : null}
+    </span>
+  );
+}
+
+function ToggleCard({
+  title,
+  description,
+  icon,
+  checked,
+  onChange,
+}: {
+  title: string;
+  description: string;
+  icon: ReactNode;
+  checked: boolean;
+  onChange: (value: boolean) => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={() => onChange(!checked)}
+      className={classNames(
+        "flex min-h-[116px] flex-col items-start justify-between rounded-3xl border p-4 text-right transition hover:-translate-y-0.5 hover:shadow-lg sm:min-h-[132px]",
+        checked ? "border-violet-200 bg-violet-50/60 shadow-violet-100" : "border-slate-200 bg-white shadow-slate-100",
+      )}
+    >
+      <span className="flex w-full items-start justify-between gap-3">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-white text-violet-600 ring-1 ring-violet-100">
+          {icon}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-black text-slate-900">{title}</span>
+          <span className="mt-1 block text-xs font-bold leading-6 text-slate-500">{description}</span>
+        </span>
+      </span>
+      <span className={classNames("relative mt-3 h-6 w-11 rounded-full transition", checked ? "bg-violet-600" : "bg-slate-200")}>
+        <span className={classNames("absolute top-1 h-4 w-4 rounded-full bg-white shadow transition", checked ? "right-6" : "right-1")} />
+      </span>
+    </button>
+  );
+}
+
+function AddListInput({
+  value,
+  onChange,
+  onAdd,
+  placeholder,
+  buttonLabel,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  onAdd: () => void;
+  placeholder: string;
+  buttonLabel: string;
+}) {
+  return (
+    <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
+      <TextInput
+        value={value}
+        onChange={onChange}
+        placeholder={placeholder}
+      />
+      <button
+        type="button"
+        onClick={onAdd}
+        className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl border border-violet-200 bg-violet-50 px-4 text-xs font-black text-violet-700 transition hover:bg-violet-100"
+      >
+        <Check className="h-4 w-4" />
+        {buttonLabel}
+      </button>
     </div>
   );
 }
 
-// ─── Step 1 — اطلاعات اصلی ────────────────────────────────────────────────
-
-function Step1({
-  form,
-  setForm,
+function WizardActions({
+  step,
+  canNext,
+  loading,
+  onBack,
+  onNext,
+  onDraft,
+  onSubmit,
 }: {
-  form: FormData;
-  setForm: React.Dispatch<React.SetStateAction<FormData>>;
+  step: number;
+  canNext: boolean;
+  loading: boolean;
+  onBack: () => void;
+  onNext: () => void;
+  onDraft: () => void;
+  onSubmit: () => void;
 }) {
-  const [tagInput, setTagInput] = useState("");
-  const [badgeDraft, setBadgeDraft] = useState<ProductBadgeDraft>({ title: "", description: "", imageUrl: "", link: "" });
-  const badgeUploadInputRef = useRef<HTMLInputElement>(null);
-  const [badgeImageSource, setBadgeImageSource] = useState<"upload" | "url">("upload");
-  const [badgeImageName, setBadgeImageName] = useState("");
-  const [badgeImageUploading, setBadgeImageUploading] = useState(false);
-  const [badgeUploadError, setBadgeUploadError] = useState<string | null>(null);
-  const [uploadRule, setUploadRule] = useState<{ rule: UploadRule; onContinue: () => void } | null>(null);
-  const [relatedOptions, setRelatedOptions] = useState<RelatedProductOption[]>([]);
-  const [relatedLoading, setRelatedLoading] = useState(false);
-  const [featureInput, setFeatureInput] = useState("");
-  const [suitableInput, setSuitableInput] = useState("");
+  const isFinal = step === STEPS.length - 1;
+  return (
+    <div className="mt-6 grid gap-3 sm:grid-cols-[minmax(0,0.8fr)_minmax(0,1fr)_minmax(0,1.45fr)]" dir="rtl">
+      <button
+        type="button"
+        onClick={onBack}
+        disabled={step === 0 || loading}
+        className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white px-5 text-sm font-black text-slate-600 transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 sm:h-14"
+      >
+        <ArrowRight className="h-4 w-4" />
+        بازگشت
+      </button>
+      <button
+        type="button"
+        onClick={onDraft}
+        disabled={loading}
+        className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl border border-violet-200 bg-white px-5 text-sm font-black text-violet-700 transition hover:bg-violet-50 disabled:opacity-50 sm:h-14"
+      >
+        <Save className="h-5 w-5" />
+        ذخیره پیش‌نویس
+      </button>
+      <button
+        type="button"
+        onClick={isFinal ? onSubmit : onNext}
+        disabled={loading || !canNext}
+        className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl bg-violet-600 px-6 text-sm font-black text-white shadow-lg shadow-violet-200 transition hover:-translate-y-0.5 hover:bg-violet-700 disabled:cursor-not-allowed disabled:opacity-45 sm:h-14"
+      >
+        {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : isFinal ? <Send className="h-5 w-5" /> : <ArrowLeft className="h-5 w-5" />}
+        {loading ? "در حال ارسال..." : isFinal ? "ارسال برای بررسی" : "ثبت و ادامه"}
+      </button>
+    </div>
+  );
+}
 
-  function openUploadRule(rule: UploadRule, onContinue: () => void) {
-    setUploadRule({
-      rule,
-      onContinue: () => {
-        setUploadRule(null);
-        window.setTimeout(onContinue, 0);
-      },
-    });
-  }
+function Step1({ form, setForm }: { form: ProductFormData; setForm: React.Dispatch<React.SetStateAction<ProductFormData>> }) {
+  const [tagInput, setTagInput] = useState("");
 
   function addTag() {
-    const t = tagInput.trim();
-    if (t && !form.tags.includes(t) && form.tags.length < 8) {
-      setForm((f) => ({ ...f, tags: [...f.tags, t] }));
-      setTagInput("");
-    }
-  }
-
-  useEffect(() => {
-    let active = true;
-    setRelatedLoading(true);
-    fetch("/api/products", { credentials: "include" })
-      .then((r) => r.json())
-      .then((d: { products?: RelatedProductOption[] }) => {
-        if (active) setRelatedOptions(d.products ?? []);
-      })
-      .catch(() => {})
-      .finally(() => { if (active) setRelatedLoading(false); });
-    return () => { active = false; };
-  }, []);
-
-  function addBadge() {
-    const title = badgeDraft.title.trim();
-    if (!title || form.badges.length >= 8) return;
-    const exists = form.badges.some((badge) => badge.title.trim() === title);
-    if (exists) return;
-    setForm((f) => ({
-      ...f,
-      badges: [...f.badges, {
-        title,
-        description: badgeDraft.description.trim(),
-        imageUrl: badgeDraft.imageUrl.trim(),
-        link: badgeDraft.link.trim(),
-      }],
-    }));
-    setBadgeDraft({ title: "", description: "", imageUrl: "", link: "" });
-    setBadgeImageSource("upload");
-    setBadgeImageName("");
-  }
-
-  async function uploadBadgeImage(file?: File) {
-    if (!file) return;
-    const error = validateUploadFile(file, MEDIA_UPLOAD_RULES.badge);
-    if (error) { setBadgeUploadError(error); return; }
-    setBadgeUploadError(null);
-    setBadgeImageUploading(true);
-    try {
-      const data = await uploadToServer(file, "image", "badge");
-      setBadgeImageSource("upload");
-      setBadgeDraft((b) => ({ ...b, imageUrl: data.url }));
-      setBadgeImageName(data.name || file.name || mediaFileNameFromUrl(data.url));
-    } catch (err) {
-      setBadgeUploadError(err instanceof Error ? err.message : "آپلود تصویر نشان ناموفق بود.");
-    } finally {
-      setBadgeImageUploading(false);
-    }
-  }
-
-
-  function toggleRelatedProduct(slug: string) {
-    setForm((f) => {
-      const exists = f.relatedProducts.includes(slug);
-      const next = exists ? f.relatedProducts.filter((item) => item !== slug) : f.relatedProducts.length < 8 ? [...f.relatedProducts, slug] : f.relatedProducts;
-      return { ...f, relatedProducts: next };
-    });
-  }
-
-  function addFeature() {
-    const t = featureInput.trim();
-    if (t && !form.features.includes(t) && form.features.length < 10) {
-      setForm((f) => ({ ...f, features: [...f.features, t] }));
-      setFeatureInput("");
-    }
-  }
-
-  function addSuitable() {
-    const t = suitableInput.trim();
-    if (t && !form.suitableFor.includes(t) && form.suitableFor.length < 8) {
-      setForm((f) => ({ ...f, suitableFor: [...f.suitableFor, t] }));
-      setSuitableInput("");
-    }
+    const tag = normalizeText(tagInput);
+    if (!tag || form.tags.includes(tag) || form.tags.length >= 8) return;
+    setForm((current) => ({ ...current, tags: [...current.tags, tag] }));
+    setTagInput("");
   }
 
   return (
     <div className="space-y-5" dir="rtl">
-      <UploadRulesDialog rule={uploadRule?.rule ?? null} onClose={() => setUploadRule(null)} onContinue={() => uploadRule?.onContinue()} />
-      <SectionCard title="مشخصات اصلی محصول">
-        <div className="grid gap-4 sm:grid-cols-2">
+      <SectionCard title="اطلاعات پایه" description="اطلاعاتی که کارت و صفحه محصول را معرفی می‌کند." icon={<Box className="h-5 w-5" />}>
+        <div className="grid gap-4 lg:grid-cols-2">
           <div>
             <FieldLabel required>نام محصول</FieldLabel>
             <TextInput
               value={form.name}
-              onChange={(v) => setForm((f) => ({ ...f, name: v }))}
-              placeholder="مثلاً: رواج‌پی، دیجی‌کار، ..."
+              onChange={(value) => setForm((current) => ({ ...current, name: value }))}
+              placeholder="نام محصول خود را وارد کنید"
               maxLength={80}
+              icon={<Tag className="h-4 w-4" />}
             />
           </div>
           <div>
             <FieldLabel required>دسته‌بندی</FieldLabel>
             <SelectInput
               value={form.category}
-              onChange={(v) => setForm((f) => ({ ...f, category: v as ProductCategory }))}
+              onChange={(value) => setForm((current) => ({ ...current, category: value as ProductCategory }))}
               options={CATEGORIES}
-              placeholder="انتخاب کنید..."
-            />
-          </div>
-        </div>
-
-        <SlugField name={form.name} value={form.slug} onChange={(s) => setForm((f) => ({ ...f, slug: s }))} segment="products" />
-
-        <div>
-          <FieldLabel required>مرحله محصول</FieldLabel>
-          <div className="flex flex-wrap gap-2 mt-1">
-            {STAGES.map((stage) => (
-              <button
-                key={stage}
-                type="button"
-                onClick={() => setForm((f) => ({ ...f, stage }))}
-                className={[
-                  "px-3 py-1.5 rounded-full text-xs font-bold border-2 transition-all",
-                  form.stage === stage
-                    ? "border-[#35108E] " + STAGE_COLORS[stage]
-                    : "border-slate-200 bg-slate-50 text-slate-500",
-                ].join(" ")}
-              >
-                {stage}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div>
-          <FieldLabel required>توضیح زیر عنوان</FieldLabel>
-          <TextInput
-            value={form.tagline}
-            onChange={(v) => setForm((f) => ({ ...f, tagline: v }))}
-            placeholder="مثلاً: وب‌سایت رزرو آنلاین میز برای کافه‌ها و رستوران‌ها"
-            maxLength={PRODUCT_TAGLINE_MAX_LENGTH}
-          />
-          <p className="mt-1 text-[11px] font-bold text-slate-400">{form.tagline.length}/{PRODUCT_TAGLINE_MAX_LENGTH} کاراکتر</p>
-        </div>
-
-        <div>
-          <FieldLabel required>توضیح کوتاه</FieldLabel>
-          <p className="mb-2 mt-1 text-[11px] font-bold text-slate-400">این متن زیر نام و آیکون صفحه محصول نمایش داده می‌شود و از معرفی کامل جداست.</p>
-          <TextArea
-            value={form.shortDescription}
-            onChange={(v) => setForm((f) => ({ ...f, shortDescription: v }))}
-            placeholder="مثلاً: رزرویار به رستوران‌ها و کافه‌ها کمک می‌کند رزرو میزها را آنلاین، ساده و منظم مدیریت کنند..."
-            rows={3}
-            maxLength={PRODUCT_SHORT_DESCRIPTION_MAX_LENGTH}
-          />
-        </div>
-
-        <div>
-          <FieldLabel required>معرفی کامل محصول</FieldLabel>
-          <TextArea
-            value={form.description}
-            onChange={(v) => setForm((f) => ({ ...f, description: v }))}
-            placeholder="بنویس محصول چه مشکلی رو حل می‌کند، برای چه کسانی است و چرا ارزش دارد..."
-            rows={6}
-            maxLength={PRODUCT_DESCRIPTION_MAX_LENGTH}
-          />
-        </div>
-      </SectionCard>
-
-      <SectionCard title="امکانات و مخاطب محصول">
-        <div>
-          <FieldLabel>امکانات / ویژگی‌های محصول (تا ۱۰ مورد)</FieldLabel>
-          <div className="flex gap-2">
-            <input
-              type="text"
-              value={featureInput}
-              onChange={(e) => setFeatureInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  addFeature();
-                }
-              }}
-              placeholder="مثلاً: رزرو آنلاین بدون تماس تلفنی — Enter بزن"
-              className="flex-1 rounded-xl border-2 border-slate-200 bg-white px-3 py-2 text-sm focus:border-[#35108E] focus:outline-none"
-              dir="rtl"
-            />
-            <button type="button" onClick={addFeature} className="px-4 py-2 rounded-xl bg-[#35108E] text-white text-sm font-bold hover:bg-[#18133D] transition-colors">
-              <Check size={16} />
-            </button>
-          </div>
-          {form.features.length > 0 && (
-            <ul className="mt-3 space-y-2">
-              {form.features.map((feat) => (
-                <li key={feat} className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-2 text-sm font-bold text-[#18133D]">
-                  <span className="flex items-center gap-2"><Check size={14} className="text-emerald-500" /> {feat}</span>
-                  <button type="button" onClick={() => setForm((f) => ({ ...f, features: f.features.filter((x) => x !== feat) }))} className="group text-slate-400 hover:text-rose-500">
-                    <X size={14} className="transition-transform duration-300 group-hover:rotate-90" />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-          <p className="text-xs text-slate-400 mt-1">همین‌ها در صفحهٔ محصول به‌صورت فهرست «امکانات» نمایش داده می‌شوند.</p>
-        </div>
-
-        <div>
-          <FieldLabel>مناسب برای چه کسانی؟ (تا ۸ مورد)</FieldLabel>
-          <div className="flex gap-2">
-            <input
-              type="text"
-              value={suitableInput}
-              onChange={(e) => setSuitableInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  addSuitable();
-                }
-              }}
-              placeholder="مثلاً: کافه‌ها و رستوران‌ها — Enter بزن"
-              className="flex-1 rounded-xl border-2 border-slate-200 bg-white px-3 py-2 text-sm focus:border-[#35108E] focus:outline-none"
-              dir="rtl"
-            />
-            <button type="button" onClick={addSuitable} className="px-4 py-2 rounded-xl bg-[#35108E] text-white text-sm font-bold hover:bg-[#18133D] transition-colors">
-              <Tag size={16} />
-            </button>
-          </div>
-          {form.suitableFor.length > 0 && (
-            <div className="mt-3 flex flex-wrap gap-2">
-              {form.suitableFor.map((s) => (
-                <span key={s} className="flex items-center gap-1 px-3 py-1 rounded-full bg-sky-100 text-sky-700 text-xs font-bold">
-                  {s}
-                  <button type="button" onClick={() => setForm((f) => ({ ...f, suitableFor: f.suitableFor.filter((x) => x !== s) }))} className="group">
-                    <X size={12} className="transition-transform duration-300 group-hover:rotate-90" />
-                  </button>
-                </span>
-              ))}
-            </div>
-          )}
-        </div>
-      </SectionCard>
-
-      <SectionCard title="برچسب‌ها و لینک‌ها">
-        <div>
-          <FieldLabel>برچسب‌ها (تا ۸ برچسب)</FieldLabel>
-          <div className="flex gap-2">
-            <input
-              type="text"
-              value={tagInput}
-              onChange={(e) => setTagInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  addTag();
-                }
-              }}
-              placeholder="برچسب بزن و Enter بزن..."
-              className="flex-1 rounded-xl border-2 border-slate-200 bg-white px-3 py-2 text-sm focus:border-[#35108E] focus:outline-none"
-              dir="rtl"
-            />
-            <button
-              type="button"
-              onClick={addTag}
-              className="px-4 py-2 rounded-xl bg-[#35108E] text-white text-sm font-bold hover:bg-[#18133D] transition-colors"
-            >
-              <Tag size={16} />
-            </button>
-          </div>
-          {form.tags.length > 0 && (
-            <div className="flex flex-wrap gap-2 mt-3">
-              {form.tags.map((tag) => (
-                <span
-                  key={tag}
-                  className="flex items-center gap-1 px-3 py-1 rounded-full bg-violet-100 text-violet-700 text-xs font-bold"
-                >
-                  {tag}
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setForm((f) => ({ ...f, tags: f.tags.filter((t) => t !== tag) }))
-                    }
-                    className="group"
-                  >
-                    <X size={12} className="transition-transform duration-300 group-hover:rotate-90" />
-                  </button>
-                </span>
-              ))}
-            </div>
-          )}
-        </div>
-
-        <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
-          <div className="rounded-[1.35rem] border border-violet-100 bg-gradient-to-br from-violet-50 via-white to-amber-50/50 p-4 shadow-sm">
-            <div className="mb-3 flex items-start justify-between gap-3">
-              <div>
-                <FieldLabel>نشان‌ها، رتبه‌ها و مجوزها</FieldLabel>
-                <p className="mt-1 text-[11px] font-bold leading-5 text-slate-500">برای هر مورد می‌توانی عنوان، تصویر یا لینک مدرک/صفحه مرجع و توضیح کوتاه وارد کنی.</p>
-              </div>
-              <span className="shrink-0 rounded-full bg-white px-2.5 py-1 text-[10px] font-black text-violet-700 ring-1 ring-violet-100">{form.badges.length}/۸</span>
-            </div>
-
-            <div className="grid gap-3 md:grid-cols-2">
-              <div>
-                <FieldLabel>عنوان نشان</FieldLabel>
-                <TextInput value={badgeDraft.title} onChange={(v) => setBadgeDraft((b) => ({ ...b, title: v }))} placeholder="مثلاً: مجوز دانش‌بنیان" />
-              </div>
-              <div>
-                <FieldLabel>لینک نشان یا مرجع</FieldLabel>
-                <input
-                  type="url"
-                  value={badgeDraft.link}
-                  onChange={(e) => setBadgeDraft((b) => ({ ...b, link: e.target.value }))}
-                  placeholder="https://..."
-                  className="w-full rounded-xl border-2 border-violet-100 bg-white px-4 py-2.5 text-sm text-[#18133D] placeholder:text-slate-400 focus:border-[#35108E] focus:outline-none"
-                  dir="ltr"
-                />
-              </div>
-              <div>
-                <FieldLabel>تصویر نشان</FieldLabel>
-                <div className="space-y-2 rounded-2xl bg-white/80 p-2 ring-1 ring-violet-100">
-                  <div className="grid gap-2 sm:grid-cols-2">
-                    <button type="button" onClick={() => { setBadgeImageSource("upload"); setBadgeDraft((b) => ({ ...b, imageUrl: "" })); setBadgeImageName(""); }} className={["rounded-xl px-3 py-2 text-xs font-black ring-1 transition", badgeImageSource === "upload" ? "bg-[#35108E] text-white ring-[#35108E]" : "bg-white text-slate-500 ring-violet-100 hover:bg-violet-50 hover:text-[#35108E]"].join(" ")}>آپلود تصویر</button>
-                    <button type="button" onClick={() => { setBadgeImageSource("url"); setBadgeDraft((b) => ({ ...b, imageUrl: "" })); setBadgeImageName(""); }} className={["rounded-xl px-3 py-2 text-xs font-black ring-1 transition", badgeImageSource === "url" ? "bg-[#35108E] text-white ring-[#35108E]" : "bg-white text-slate-500 ring-violet-100 hover:bg-violet-50 hover:text-[#35108E]"].join(" ")}>لینک مستقیم تصویر</button>
-                  </div>
-                  {badgeImageSource === "url" ? (
-                    <input
-                      type="url"
-                      value={badgeDraft.imageUrl}
-                      onChange={(e) => { setBadgeImageName(""); setBadgeDraft((b) => ({ ...b, imageUrl: e.target.value })); }}
-                      placeholder="https://example.com/badge.png"
-                      className="w-full rounded-xl border-2 border-violet-100 bg-white px-4 py-2.5 text-sm text-[#18133D] placeholder:text-slate-400 focus:border-[#35108E] focus:outline-none"
-                      dir="ltr"
-                    />
-                  ) : (
-                    <>
-                      <button type="button" disabled={badgeImageUploading} onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.badge, () => badgeUploadInputRef.current?.click())} className={["inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border-2 border-violet-100 bg-white px-3 py-2.5 text-xs font-black text-[#35108E] transition hover:bg-violet-50", badgeImageUploading ? "opacity-60" : ""].join(" ")}>
-                        {badgeImageUploading ? <Loader2 size={15} className="animate-spin" /> : <ImagePlus size={15} />}
-                        {badgeDraft.imageUrl ? "تغییر عکس" : "آپلود عکس"}
-                      </button>
-                      <input ref={badgeUploadInputRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" disabled={badgeImageUploading} onChange={(e) => { void uploadBadgeImage(e.target.files?.[0]); e.currentTarget.value = ""; }} />
-                    </>
-                  )}
-                </div>
-                {badgeDraft.imageUrl ? (
-                  <div className="mt-2 flex items-center gap-2 rounded-xl bg-white p-2 ring-1 ring-violet-100">
-                    <span className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-xl bg-amber-50 ring-1 ring-amber-100">
-                      <img src={badgeDraft.imageUrl} alt={badgeDraft.title || "تصویر نشان"} className="h-full w-full object-cover" />
-                    </span>
-                    <span className="min-w-0 flex-1 truncate text-right text-[11px] font-black text-slate-500">{badgeImageSource === "upload" ? (badgeImageName || mediaFileNameFromUrl(badgeDraft.imageUrl)) : "لینک تصویر ثبت شده"}</span>
-                    <button type="button" onClick={() => { setBadgeDraft((b) => ({ ...b, imageUrl: "" })); setBadgeImageName(""); }} className="group rounded-lg p-1 text-slate-300 transition hover:bg-rose-50 hover:text-rose-500"><X size={13} className="transition-transform duration-300 group-hover:rotate-90" /></button>
-                  </div>
-                ) : null}
-                {badgeUploadError ? <p className="mt-1 text-[11px] font-bold text-rose-500">{badgeUploadError}</p> : null}
-              </div>
-              <div>
-                <FieldLabel>توضیحات کوتاه</FieldLabel>
-                <TextInput value={badgeDraft.description} onChange={(v) => setBadgeDraft((b) => ({ ...b, description: v }))} placeholder="این نشان بابت چه چیزی دریافت شده؟" />
-              </div>
-            </div>
-            <button type="button" onClick={addBadge} disabled={!badgeDraft.title.trim()} className="mt-3 inline-flex items-center gap-2 rounded-2xl bg-[#35108E] px-4 py-2.5 text-xs font-black text-white transition hover:bg-[#18133D] disabled:opacity-50">
-              <Tag size={14} /> افزودن نشان
-            </button>
-
-            {form.badges.length ? (
-              <div className="mt-4 grid gap-2 sm:grid-cols-2">
-                {form.badges.map((badge) => (
-                  <article key={badge.title} className="group overflow-hidden rounded-2xl border border-violet-100 bg-white p-3 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
-                    <div className="flex items-start gap-3">
-                      <span className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-2xl bg-amber-50 text-xl ring-1 ring-amber-100">
-                        {badge.imageUrl ? <img src={badge.imageUrl} alt={badge.title} className="h-full w-full object-cover" /> : "🏆"}
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-start justify-between gap-2">
-                          <p className="line-clamp-1 text-xs font-black text-slate-900">{badge.title}</p>
-                          <button type="button" onClick={() => setForm((f) => ({ ...f, badges: f.badges.filter((b) => b.title !== badge.title) }))} className="group shrink-0 rounded-lg p-1 text-slate-300 transition hover:bg-rose-50 hover:text-rose-500"><X size={13} className="transition-transform duration-300 group-hover:rotate-90" /></button>
-                        </div>
-                        {badge.description ? <p className="mt-1 line-clamp-2 text-[11px] font-bold leading-5 text-slate-500">{badge.description}</p> : null}
-                        {badge.link ? <p className="mt-1 truncate text-[10px] font-bold text-violet-500" dir="ltr">{badge.link}</p> : null}
-                      </div>
-                    </div>
-                  </article>
-                ))}
-              </div>
-            ) : null}
-          </div>
-
-          <div className="rounded-[1.35rem] border border-sky-100 bg-gradient-to-br from-sky-50 via-white to-white p-4 shadow-sm">
-            <div className="mb-3 flex items-start justify-between gap-3">
-              <div>
-                <FieldLabel>محصولات مرتبط</FieldLabel>
-                <p className="mt-1 text-[11px] font-bold leading-5 text-slate-500">محصولات مرتبط فقط از بین محصول‌های منتشرشده سایت انتخاب می‌شوند.</p>
-              </div>
-              <span className="shrink-0 rounded-full bg-white px-2.5 py-1 text-[10px] font-black text-sky-700 ring-1 ring-sky-100">{form.relatedProducts.length}/۸</span>
-            </div>
-            {relatedLoading ? <p className="rounded-2xl bg-white p-4 text-center text-xs font-black text-slate-400 ring-1 ring-slate-100">در حال دریافت محصولات…</p> : null}
-            <div className="max-h-[360px] space-y-2 overflow-y-auto pr-1">
-              {relatedOptions.length ? relatedOptions.map((option) => {
-                const active = form.relatedProducts.includes(option.slug);
-                return (
-                  <button
-                    key={option.slug}
-                    type="button"
-                    onClick={() => toggleRelatedProduct(option.slug)}
-                    className={["flex w-full items-center gap-3 rounded-2xl border p-2.5 text-right transition", active ? "border-sky-300 bg-sky-50 shadow-sm" : "border-slate-100 bg-white hover:border-sky-200 hover:bg-sky-50/50"].join(" ")}
-                  >
-                    <span className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-xl bg-sky-100 text-xs font-black text-sky-700">
-                      {option.icon || option.cover ? <img src={option.icon || option.cover} alt={option.name} className="h-full w-full object-cover" /> : option.name.slice(0, 2)}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-xs font-black text-slate-900">{option.name}</span>
-                      <span className="mt-0.5 block truncate text-[11px] font-bold text-slate-400">/{option.slug}</span>
-                    </span>
-                    <span className={["grid h-5 w-5 shrink-0 place-items-center rounded-full text-[10px] font-black", active ? "bg-sky-600 text-white" : "bg-slate-100 text-slate-300"].join(" ")}>{active ? "✓" : "+"}</span>
-                  </button>
-                );
-              }) : !relatedLoading ? <p className="rounded-2xl bg-white p-4 text-center text-xs font-black text-slate-400 ring-1 ring-slate-100">هنوز محصول منتشرشده‌ای برای انتخاب وجود ندارد.</p> : null}
-            </div>
-          </div>
-        </div>
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <FieldLabel>وبسایت</FieldLabel>
-            <div className="relative">
-              <Globe2
-                size={16}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400"
-              />
-              <input
-                type="url"
-                value={form.website}
-                onChange={(e) => setForm((f) => ({ ...f, website: e.target.value }))}
-                placeholder="https://myproduct.ir"
-                className="w-full rounded-xl border-2 border-slate-200 bg-white pr-9 pl-4 py-2.5 text-sm focus:border-[#35108E] focus:outline-none"
-                dir="ltr"
-              />
-            </div>
-          </div>
-          <div>
-            <FieldLabel>لینک دمو / ویدیو معرفی</FieldLabel>
-            <div className="relative">
-              <Link2
-                size={16}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400"
-              />
-              <input
-                type="url"
-                value={form.demoUrl}
-                onChange={(e) => setForm((f) => ({ ...f, demoUrl: e.target.value }))}
-                placeholder="https://demo.myproduct.ir"
-                className="w-full rounded-xl border-2 border-slate-200 bg-white pr-9 pl-4 py-2.5 text-sm focus:border-[#35108E] focus:outline-none"
-                dir="ltr"
-              />
-            </div>
-          </div>
-        </div>
-
-        <div className="mt-4 grid gap-4 sm:grid-cols-3">
-          <div>
-            <FieldLabel>پلتفرم</FieldLabel>
-            <input
-              value={form.platform}
-              onChange={(e) => setForm((f) => ({ ...f, platform: e.target.value }))}
-              placeholder="مثلاً وب، اندروید، iOS"
-              className="w-full rounded-xl border-2 border-slate-200 bg-white px-4 py-2.5 text-sm focus:border-[#35108E] focus:outline-none"
-            />
-          </div>
-          <div>
-            <FieldLabel>زبان</FieldLabel>
-            <input
-              value={form.language}
-              onChange={(e) => setForm((f) => ({ ...f, language: e.target.value }))}
-              placeholder="مثلاً فارسی"
-              className="w-full rounded-xl border-2 border-slate-200 bg-white px-4 py-2.5 text-sm focus:border-[#35108E] focus:outline-none"
-            />
-          </div>
-          <div>
-            <FieldLabel>مدل دسترسی</FieldLabel>
-            <input
-              value={form.accessModel}
-              onChange={(e) => setForm((f) => ({ ...f, accessModel: e.target.value }))}
-              placeholder="مثلاً رایگان / اشتراکی"
-              className="w-full rounded-xl border-2 border-slate-200 bg-white px-4 py-2.5 text-sm focus:border-[#35108E] focus:outline-none"
+              placeholder="انتخاب دسته‌بندی"
             />
           </div>
         </div>
 
         <div className="mt-4">
-          <FieldLabel>تاریخ رونمایی (اختیاری)</FieldLabel>
-          <input
-            type="datetime-local"
-            value={form.launchAt}
-            onChange={(e) => setForm((f) => ({ ...f, launchAt: e.target.value }))}
-            className="w-full rounded-xl border-2 border-slate-200 bg-white px-4 py-2.5 text-sm focus:border-[#35108E] focus:outline-none"
-            dir="ltr"
+          <FieldLabel required>خلاصه کوتاه</FieldLabel>
+          <TextArea
+            value={form.tagline}
+            onChange={(value) => setForm((current) => ({ ...current, tagline: value, shortDescription: value }))}
+            placeholder="در یک جمله محصول خود را توصیف کنید"
+            rows={3}
+            maxLength={PRODUCT_TAGLINE_MAX_LENGTH}
           />
-          <p className="mt-1.5 text-xs font-semibold leading-6 text-slate-400">
-            اگر تاریخی در آینده بگذاری، محصولت در «رونمایی‌های بعدی» با شمارشِ معکوس نمایش داده می‌شود و کاربران می‌توانند یادآوریِ لانچ فعال کنند.
-          </p>
+        </div>
+
+        <div className="mt-4">
+          <FieldLabel>برچسب‌ها</FieldLabel>
+          <div className="rounded-3xl border border-slate-200 bg-white p-3 transition focus-within:border-violet-400 focus-within:ring-4 focus-within:ring-violet-100">
+            <input
+              value={tagInput}
+              onChange={(event) => setTagInput(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  addTag();
+                }
+              }}
+              placeholder="برچسب‌ها را وارد کنید و Enter بزنید"
+              className="mb-3 w-full border-none bg-transparent text-sm font-bold text-slate-800 outline-none placeholder:text-slate-400"
+              dir="rtl"
+            />
+            <div className="flex flex-wrap gap-2">
+              {form.tags.map((tag) => (
+                <Chip key={tag} onRemove={() => setForm((current) => ({ ...current, tags: current.tags.filter((item) => item !== tag) }))}>
+                  {tag}
+                </Chip>
+              ))}
+              {!form.tags.length ? (
+                ["هوش مصنوعی", "آموزش", "فین‌تک", "تحلیل داده"].map((tag) => (
+                  <button
+                    key={tag}
+                    type="button"
+                    onClick={() => !form.tags.includes(tag) && setForm((current) => ({ ...current, tags: [...current.tags, tag].slice(0, 8) }))}
+                    className="rounded-full bg-slate-50 px-3 py-1.5 text-xs font-black text-slate-400 ring-1 ring-slate-100 transition hover:bg-violet-50 hover:text-violet-700"
+                  >
+                    {tag} +
+                  </button>
+                ))
+              ) : null}
+            </div>
+          </div>
+        </div>
+
+        <div className="mt-4 grid gap-4 lg:grid-cols-2">
+          <div>
+            <FieldLabel required>وضعیت توسعه</FieldLabel>
+            <SelectInput
+              value={form.stage}
+              onChange={(value) => setForm((current) => ({ ...current, stage: value as ProductStage }))}
+              options={STAGES}
+              placeholder="انتخاب وضعیت"
+            />
+          </div>
+          <div>
+            <FieldLabel>قابلیت‌ها / تنظیمات اولیه</FieldLabel>
+            <div className="rounded-3xl border border-slate-200 bg-slate-50 p-3">
+              <p className="mb-3 text-xs font-bold leading-6 text-slate-500">قابلیت‌ها و تنظیمات اصلی محصول را انتخاب کنید.</p>
+              <button
+                type="button"
+                onClick={() => {
+                  const next = form.allowVotes && form.allowDiscussions && form.allowSupport
+                    ? { allowVotes: false, allowDiscussions: false, allowSupport: false }
+                    : { allowVotes: true, allowDiscussions: true, allowSupport: true };
+                  setForm((current) => ({ ...current, ...next }));
+                }}
+                className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-2xl border border-violet-200 bg-white text-xs font-black text-violet-700 transition hover:bg-violet-50"
+              >
+                <Sparkles className="h-4 w-4" />
+                انتخاب قابلیت‌ها
+              </button>
+            </div>
+          </div>
+        </div>
+      </SectionCard>
+
+      <SectionCard title="تنظیمات محصول" description="این گزینه‌ها در metadata محصول ذخیره می‌شود و برای تجربه تعامل محصول قابل استفاده است." icon={<ListChecks className="h-5 w-5" />}>
+        <div className="grid gap-3 lg:grid-cols-3">
+          <ToggleCard
+            title="دریافت رأی"
+            description="کاربران بتوانند به پروژه رأی دهند و بازخورد ثبت کنند."
+            icon={<ThumbsUp className="h-5 w-5" />}
+            checked={form.allowVotes}
+            onChange={(value) => setForm((current) => ({ ...current, allowVotes: value }))}
+          />
+          <ToggleCard
+            title="فعال‌سازی گفت‌وگو"
+            description="امکان گفت‌وگو و تبادل نظر در بخش نظرات محصول فعال شود."
+            icon={<MessageSquare className="h-5 w-5" />}
+            checked={form.allowDiscussions}
+            onChange={(value) => setForm((current) => ({ ...current, allowDiscussions: value }))}
+          />
+          <ToggleCard
+            title="دریافت حمایت مالی"
+            description="امکان دریافت حمایت مالی از کاربران برای پروژه شما فعال شود."
+            icon={<HeartHandshake className="h-5 w-5" />}
+            checked={form.allowSupport}
+            onChange={(value) => setForm((current) => ({ ...current, allowSupport: value }))}
+          />
         </div>
       </SectionCard>
     </div>
   );
 }
 
-// ─── Step 2 — رسانه ───────────────────────────────────────────────────────
+function Step2({ form, setForm }: { form: ProductFormData; setForm: React.Dispatch<React.SetStateAction<ProductFormData>> }) {
+  const [featureInput, setFeatureInput] = useState("");
+  const [audienceInput, setAudienceInput] = useState("");
 
-function Step2({
-  form,
-  setForm,
+  function addFeature() {
+    const feature = normalizeText(featureInput);
+    if (!feature || form.features.includes(feature) || form.features.length >= 10) return;
+    setForm((current) => ({ ...current, features: [...current.features, feature] }));
+    setFeatureInput("");
+  }
+
+  function addAudience() {
+    const audience = normalizeText(audienceInput);
+    if (!audience || form.suitableFor.includes(audience) || form.suitableFor.length >= 8) return;
+    setForm((current) => ({ ...current, suitableFor: [...current.suitableFor, audience] }));
+    setAudienceInput("");
+  }
+
+  return (
+    <div className="space-y-5" dir="rtl">
+      <SectionCard title="جزئیات محصول" description="اینجا درباره مسئله، راه‌حل و ارزش واقعی محصول توضیح بده." icon={<ListChecks className="h-5 w-5" />}>
+        <div className="grid gap-4 lg:grid-cols-2">
+          <div>
+            <FieldLabel required>مسئله‌ای که محصول حل می‌کند</FieldLabel>
+            <TextArea
+              value={form.problem}
+              onChange={(value) => setForm((current) => ({ ...current, problem: value }))}
+              placeholder="مشکل یا نیازی که محصول شما برای کاربران حل می‌کند را توضیح دهید"
+              rows={4}
+              maxLength={300}
+            />
+          </div>
+          <div>
+            <FieldLabel required>راه‌حل / ارزش پیشنهادی</FieldLabel>
+            <TextArea
+              value={form.solution}
+              onChange={(value) => setForm((current) => ({ ...current, solution: value }))}
+              placeholder="محصول شما چگونه این مشکل را بهتر از راه‌حل‌های موجود حل می‌کند؟"
+              rows={4}
+              maxLength={300}
+            />
+          </div>
+        </div>
+
+        <div className="mt-4">
+          <FieldLabel>معرفی کامل محصول</FieldLabel>
+          <TextArea
+            value={form.description}
+            onChange={(value) => setForm((current) => ({ ...current, description: value }))}
+            placeholder="در صورت نیاز توضیح کامل‌تری درباره محصول، مسیر استفاده، مزیت‌ها و محدودیت‌ها بنویسید."
+            rows={4}
+            maxLength={PRODUCT_DESCRIPTION_MAX_LENGTH}
+          />
+        </div>
+
+        <div className="mt-4">
+          <FieldLabel required>ویژگی‌های کلیدی</FieldLabel>
+          <p className="mb-3 text-xs font-bold leading-6 text-slate-500">مهم‌ترین قابلیت‌ها و امکانات محصول را فهرست کنید تا ارزش محصول سریع‌تر درک شود.</p>
+          <AddListInput
+            value={featureInput}
+            onChange={setFeatureInput}
+            onAdd={addFeature}
+            placeholder="مثلاً: گزارش‌گیری خودکار، پرداخت آنلاین، اتصال به تلگرام"
+            buttonLabel="افزودن ویژگی"
+          />
+          {form.features.length ? (
+            <div className="mt-3 flex flex-wrap gap-2">
+              {form.features.map((feature) => (
+                <Chip key={feature} onRemove={() => setForm((current) => ({ ...current, features: current.features.filter((item) => item !== feature) }))}>
+                  {feature}
+                </Chip>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      </SectionCard>
+
+      <SectionCard title="بازار و مدل محصول" description="این اطلاعات برای بررسی بهتر و نمایش دقیق‌تر محصول استفاده می‌شود." icon={<Sparkles className="h-5 w-5" />}>
+        <div className="grid gap-4 lg:grid-cols-2">
+          <div>
+            <FieldLabel required>مخاطبان هدف</FieldLabel>
+            <AddListInput
+              value={audienceInput}
+              onChange={setAudienceInput}
+              onAdd={addAudience}
+              placeholder="مثلاً: مدیران فروش، فریلنسرها، دانشجوها"
+              buttonLabel="افزودن مخاطب"
+            />
+            {form.suitableFor.length ? (
+              <div className="mt-3 flex flex-wrap gap-2">
+                {form.suitableFor.map((audience) => (
+                  <Chip key={audience} onRemove={() => setForm((current) => ({ ...current, suitableFor: current.suitableFor.filter((item) => item !== audience) }))}>
+                    {audience}
+                  </Chip>
+                ))}
+              </div>
+            ) : null}
+          </div>
+          <div>
+            <FieldLabel>مزیت رقابتی</FieldLabel>
+            <TextInput
+              value={form.competitiveAdvantage}
+              onChange={(value) => setForm((current) => ({ ...current, competitiveAdvantage: value }))}
+              placeholder="چه چیزی محصول شما را از رقبا متمایز می‌کند؟"
+            />
+          </div>
+          <div>
+            <FieldLabel>نحوه درآمد / مدل کسب‌وکار</FieldLabel>
+            <SelectInput
+              value={form.businessModel}
+              onChange={(value) => setForm((current) => ({ ...current, businessModel: value }))}
+              options={BUSINESS_MODELS}
+              placeholder="انتخاب مدل درآمد"
+            />
+          </div>
+          <div>
+            <FieldLabel>بازار هدف / کشورها</FieldLabel>
+            <SelectInput
+              value={form.targetMarkets}
+              onChange={(value) => setForm((current) => ({ ...current, targetMarkets: value }))}
+              options={TARGET_MARKETS}
+              placeholder="انتخاب بازار هدف"
+            />
+          </div>
+          <div>
+            <FieldLabel>مدل دسترسی</FieldLabel>
+            <SelectInput
+              value={form.accessModel}
+              onChange={(value) => setForm((current) => ({ ...current, accessModel: value }))}
+              options={ACCESS_MODELS}
+              placeholder="انتخاب مدل دسترسی"
+            />
+          </div>
+          <div>
+            <FieldLabel>وب‌سایت یا صفحه رسمی</FieldLabel>
+            <TextInput
+              value={form.website}
+              onChange={(value) => setForm((current) => ({ ...current, website: value }))}
+              placeholder="https://yourwebsite.com"
+              dir="ltr"
+              icon={<Link2 className="h-4 w-4" />}
+            />
+          </div>
+        </div>
+      </SectionCard>
+
+      <SectionCard title="نکات تکمیلی" description="اختیاری است، اما به تیم بررسی کمک می‌کند تصویر کامل‌تری از محصول داشته باشد." icon={<FileText className="h-5 w-5" />}>
+        <div className="space-y-3">
+          <details className="group rounded-2xl border border-slate-200 bg-white p-4 open:bg-slate-50">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-black text-slate-900">
+              سؤالات متداول (FAQ)
+              <ChevronDown className="h-4 w-4 text-slate-400 transition group-open:rotate-180" />
+            </summary>
+            <div className="mt-3">
+              <TextArea value={form.faq} onChange={(value) => setForm((current) => ({ ...current, faq: value }))} placeholder="سؤال و پاسخ‌های پرتکرار کاربران را وارد کنید." rows={3} />
+            </div>
+          </details>
+          <details className="group rounded-2xl border border-slate-200 bg-white p-4 open:bg-slate-50">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-black text-slate-900">
+              لینک‌های مرتبط
+              <ChevronDown className="h-4 w-4 text-slate-400 transition group-open:rotate-180" />
+            </summary>
+            <div className="mt-3">
+              <TextArea value={form.relatedLinks} onChange={(value) => setForm((current) => ({ ...current, relatedLinks: value }))} placeholder="لینک دمو، شبکه‌های اجتماعی، مستندات یا منابع مرتبط را وارد کنید." rows={3} />
+            </div>
+          </details>
+          <details className="group rounded-2xl border border-slate-200 bg-white p-4 open:bg-slate-50">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-black text-slate-900">
+              یادداشت‌های اضافی
+              <ChevronDown className="h-4 w-4 text-slate-400 transition group-open:rotate-180" />
+            </summary>
+            <div className="mt-3">
+              <TextArea value={form.notes} onChange={(value) => setForm((current) => ({ ...current, notes: value }))} placeholder="هر نکته‌ای که لازم است تیم بررسی بداند را اینجا بنویسید." rows={3} />
+            </div>
+          </details>
+        </div>
+      </SectionCard>
+    </div>
+  );
+}
+
+function UploadDropZone({
+  title,
+  description,
+  busy,
+  onClick,
+  onDrop,
+  compact = false,
 }: {
-  form: FormData;
-  setForm: React.Dispatch<React.SetStateAction<FormData>>;
+  title: string;
+  description: string;
+  busy: boolean;
+  onClick: () => void;
+  onDrop: (files: FileList) => void;
+  compact?: boolean;
 }) {
-  const [busy, setBusy] = useState<string>("");
-  const [error, setError] = useState("");
-  const [iconCropFile, setIconCropFile] = useState<File | null>(null);
-  const iconUploadInputRef = useRef<HTMLInputElement>(null);
-  const coverUploadInputRef = useRef<HTMLInputElement>(null);
-  const galleryUploadInputRef = useRef<HTMLInputElement>(null);
-  const videoUploadInputRef = useRef<HTMLInputElement>(null);
-  const docsUploadInputRef = useRef<HTMLInputElement>(null);
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={busy}
+      onDragOver={(event) => event.preventDefault()}
+      onDrop={(event) => {
+        event.preventDefault();
+        if (event.dataTransfer.files.length) onDrop(event.dataTransfer.files);
+      }}
+      className={classNames(
+        "group flex w-full flex-col items-center justify-center rounded-3xl border border-dashed border-violet-300 bg-violet-50/30 text-center transition hover:border-violet-500 hover:bg-violet-50 disabled:opacity-60",
+        compact ? "min-h-32 p-5" : "min-h-44 p-7",
+      )}
+    >
+      <span className="mb-3 grid h-12 w-12 place-items-center rounded-2xl bg-white text-violet-600 shadow-sm ring-1 ring-violet-100">
+        {busy ? <Loader2 className="h-6 w-6 animate-spin" /> : <Upload className="h-6 w-6" />}
+      </span>
+      <span className="text-sm font-black text-violet-700">{busy ? "در حال آپلود..." : title}</span>
+      <span className="mt-2 max-w-md text-xs font-bold leading-6 text-slate-500">{description}</span>
+    </button>
+  );
+}
+
+function Step3({ form, setForm }: { form: ProductFormData; setForm: React.Dispatch<React.SetStateAction<ProductFormData>> }) {
+  const coverInputRef = useRef<HTMLInputElement>(null);
+  const galleryInputRef = useRef<HTMLInputElement>(null);
+  const videoInputRef = useRef<HTMLInputElement>(null);
+  const docsInputRef = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState<"" | "cover" | "gallery" | "video" | "docs">("");
   const [uploadRule, setUploadRule] = useState<{ rule: UploadRule; onContinue: () => void } | null>(null);
 
   function openUploadRule(rule: UploadRule, onContinue: () => void) {
@@ -916,93 +926,82 @@ function Step2({
     });
   }
 
-  function checkFile(file: File | undefined, rule: UploadRule) {
-    if (!file) return false;
-    const fileError = validateUploadFile(file, rule);
-    if (fileError) {
-      setError(fileError);
-      return false;
+  async function uploadCover(file?: File) {
+    if (!file) return;
+    const error = validateUploadFile(file, MEDIA_UPLOAD_RULES.cover);
+    if (error) {
+      showDashboardToast({ type: "error", title: "فایل مناسب نیست", description: error });
+      return;
     }
-    return true;
-  }
-
-  async function uploadCroppedIcon(blob: Blob) {
-    const file = new File([blob], "product-icon.jpg", { type: "image/jpeg" });
-    if (!checkFile(file, MEDIA_UPLOAD_RULES.icon)) return;
-    setBusy("icon");
-    setError("");
-    try {
-      const { url, name } = await uploadToServer(file, "image");
-      setForm((f) => ({ ...f, iconImageUrl: url, iconImageName: name }));
-      setIconCropFile(null);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "آپلود آیکون ناموفق بود.");
-    } finally {
-      setBusy("");
-    }
-  }
-
-  async function handleCover(file: File | undefined) {
-    const selectedFile = file;
-    if (!selectedFile || !checkFile(selectedFile, MEDIA_UPLOAD_RULES.cover)) return;
     setBusy("cover");
-    setError("");
     try {
-      const { url, name } = await uploadToServer(selectedFile, "image");
-      setForm((f) => ({ ...f, coverImageUrl: url, coverImageName: name }));
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "آپلود تصویر ناموفق بود.");
+      const data = await uploadToServer(file, "image", "product-cover");
+      setForm((current) => ({ ...current, coverImageUrl: data.url, coverImageName: data.name || file.name }));
+    } catch (error) {
+      showDashboardToast({ type: "error", title: "آپلود ناموفق بود", description: error instanceof Error ? error.message : "تصویر کاور آپلود نشد." });
     } finally {
       setBusy("");
     }
   }
 
-  async function handleGallery(files: File[]) {
-    const room = 5 - form.galleryUrls.length;
-    if (room <= 0) return;
-    const invalid = files.slice(0, room).map((file) => validateUploadFile(file, MEDIA_UPLOAD_RULES.gallery)).find(Boolean);
-    if (invalid) { setError(invalid); return; }
+  async function uploadGallery(files: File[]) {
+    const room = Math.max(0, 10 - form.galleryUrls.length);
+    const selected = files.slice(0, room);
+    if (!selected.length) return;
+    const error = selected.map((file) => validateUploadFile(file, MEDIA_UPLOAD_RULES.gallery)).find(Boolean);
+    if (error) {
+      showDashboardToast({ type: "error", title: "فایل مناسب نیست", description: error });
+      return;
+    }
     setBusy("gallery");
-    setError("");
     try {
-      for (const file of files.slice(0, room)) {
-        const { url, name } = await uploadToServer(file, "image");
-        setForm((f) => ({ ...f, galleryUrls: [...f.galleryUrls, url], galleryNames: [...f.galleryNames, name] }));
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "آپلود گالری ناموفق بود.");
+      const uploaded = await Promise.all(selected.map((file) => uploadToServer(file, "image", "product-gallery")));
+      setForm((current) => ({
+        ...current,
+        galleryUrls: [...current.galleryUrls, ...uploaded.map((item) => item.url)].slice(0, 10),
+        galleryNames: [...current.galleryNames, ...uploaded.map((item, index) => item.name || selected[index]?.name || "تصویر")].slice(0, 10),
+      }));
+    } catch (error) {
+      showDashboardToast({ type: "error", title: "آپلود ناموفق بود", description: error instanceof Error ? error.message : "تصاویر گالری آپلود نشد." });
     } finally {
       setBusy("");
     }
   }
 
-  async function handleVideoFile(file: File | undefined) {
-    const selectedFile = file;
-    if (!selectedFile || !checkFile(selectedFile, MEDIA_UPLOAD_RULES.video)) return;
+  async function uploadVideo(file?: File) {
+    if (!file) return;
+    const error = validateUploadFile(file, MEDIA_UPLOAD_RULES.video);
+    if (error) {
+      showDashboardToast({ type: "error", title: "فایل مناسب نیست", description: error });
+      return;
+    }
     setBusy("video");
-    setError("");
     try {
-      const { url } = await uploadToServer(selectedFile, "video");
-      setForm((f) => ({ ...f, videoFileUrl: url }));
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "آپلود ویدیو ناموفق بود.");
+      const data = await uploadToServer(file, "video", "product-video");
+      setForm((current) => ({ ...current, videoFileUrl: data.url }));
+    } catch (error) {
+      showDashboardToast({ type: "error", title: "آپلود ناموفق بود", description: error instanceof Error ? error.message : "ویدیو آپلود نشد." });
     } finally {
       setBusy("");
     }
   }
 
-  async function handleDocs(files: File[]) {
-    const invalid = files.map((file) => validateUploadFile(file, MEDIA_UPLOAD_RULES.document)).find(Boolean);
-    if (invalid) { setError(invalid); return; }
+  async function uploadDocs(files: File[]) {
+    if (!files.length) return;
+    const error = files.map((file) => validateUploadFile(file, MEDIA_UPLOAD_RULES.document)).find(Boolean);
+    if (error) {
+      showDashboardToast({ type: "error", title: "فایل مناسب نیست", description: error });
+      return;
+    }
     setBusy("docs");
-    setError("");
     try {
-      for (const file of files) {
-        const { url, name } = await uploadToServer(file, "document");
-        setForm((f) => ({ ...f, documents: [...f.documents, { name, url }] }));
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "آپلود سند ناموفق بود.");
+      const uploaded = await Promise.all(files.map((file) => uploadToServer(file, "document", "product-document")));
+      setForm((current) => ({
+        ...current,
+        documents: [...current.documents, ...uploaded.map((item, index) => ({ name: item.name || files[index]?.name || mediaFileNameFromUrl(item.url), url: item.url }))],
+      }));
+    } catch (error) {
+      showDashboardToast({ type: "error", title: "آپلود ناموفق بود", description: error instanceof Error ? error.message : "فایل‌ها آپلود نشد." });
     } finally {
       setBusy("");
     }
@@ -1011,395 +1010,439 @@ function Step2({
   return (
     <div className="space-y-5" dir="rtl">
       <UploadRulesDialog rule={uploadRule?.rule ?? null} onClose={() => setUploadRule(null)} onContinue={() => uploadRule?.onContinue()} />
-      {error ? (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-bold text-rose-600">{error}</div>
-      ) : null}
+      <input ref={coverInputRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(event) => { void uploadCover(event.target.files?.[0]); event.currentTarget.value = ""; }} />
+      <input ref={galleryInputRef} type="file" multiple accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(event) => { void uploadGallery(Array.from(event.target.files ?? [])); event.currentTarget.value = ""; }} />
+      <input ref={videoInputRef} type="file" accept="video/mp4,video/webm" className="hidden" onChange={(event) => { void uploadVideo(event.target.files?.[0]); event.currentTarget.value = ""; }} />
+      <input ref={docsInputRef} type="file" multiple accept="application/pdf" className="hidden" onChange={(event) => { void uploadDocs(Array.from(event.target.files ?? [])); event.currentTarget.value = ""; }} />
 
-      <SectionCard title="آیکون محصول">
-        <p className="text-xs text-slate-500 -mt-3">این تصویر در کارت‌های لندینگ و کنار نام محصول نمایش داده می‌شود. تصویر را بعد از انتخاب، داخل کادر جابه‌جا و کراپ کن.</p>
-        {iconCropFile ? (
-          <SquareImageCropper
-            file={iconCropFile}
-            busy={busy === "icon"}
-            viewport={220}
-            output={320}
-            title="تنظیم آیکون محصول"
-            hint="همین کادر تقریباً نسبت آیکون‌های لندینگ را نشان می‌دهد؛ بخش دلخواه را وسط بیاور."
-            confirmLabel="ذخیره آیکون"
-            onCancel={() => setIconCropFile(null)}
-            onConfirm={(blob) => { void uploadCroppedIcon(blob); }}
-          />
-        ) : (
-          <>
-            <button type="button" disabled={busy !== ""} onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.icon, () => iconUploadInputRef.current?.click())} className="flex w-full flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-violet-200 bg-violet-50/50 py-8 cursor-pointer hover:border-[#35108E] hover:bg-violet-50 transition-colors disabled:opacity-60">
-              {form.iconImageUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={form.iconImageUrl} alt="آیکون محصول" className="h-24 w-24 rounded-[28px] object-cover shadow-lg shadow-violet-100 ring-4 ring-white" />
-              ) : (
-                <div className="w-16 h-16 rounded-[24px] bg-violet-100 flex items-center justify-center text-[#35108E]">
-                  {busy === "icon" ? <Loader2 size={24} className="animate-spin" /> : <ImageIcon size={24} />}
-                </div>
-              )}
-              <p className="text-sm font-bold text-[#18133D]">{busy === "icon" ? "در حال ذخیره آیکون..." : form.iconImageName || "انتخاب تصویر آیکون"}</p>
-            </button>
-            <input ref={iconUploadInputRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" disabled={busy !== ""} onChange={(e) => { const file = e.target.files?.[0]; if (file && checkFile(file, MEDIA_UPLOAD_RULES.icon)) setIconCropFile(file); e.currentTarget.value = ""; }} />
-            {form.iconImageUrl ? (
-              <button type="button" onClick={() => setForm((f) => ({ ...f, iconImageUrl: "", iconImageName: "" }))} className="text-xs font-bold text-rose-500 hover:text-rose-700">
-                حذف/خالی کردن آیکون
-              </button>
-            ) : null}
-          </>
-        )}
-      </SectionCard>
-
-      <SectionCard title="تصویر اصلی (Cover)">
-        <p className="text-xs text-slate-500 -mt-3">فرمت مجاز: JPG، PNG یا WEBP — حداکثر ۵ مگابایت</p>
-        <button type="button" disabled={busy !== ""} onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.cover, () => coverUploadInputRef.current?.click())} className="flex w-full flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50 py-8 cursor-pointer hover:border-[#35108E] hover:bg-violet-50 transition-colors disabled:opacity-60">
-          {form.coverImageUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={form.coverImageUrl} alt="کاور" className="h-32 w-auto rounded-xl object-cover" />
-          ) : (
-            <div className="w-12 h-12 rounded-full bg-violet-100 flex items-center justify-center">
-              {busy === "cover" ? <Loader2 size={22} className="text-[#35108E] animate-spin" /> : <Upload size={22} className="text-[#35108E]" />}
-            </div>
-          )}
-          <p className="text-sm font-bold text-[#18133D]">{busy === "cover" ? "در حال آپلود..." : form.coverImageName || "برای آپلود کلیک کنید"}</p>
-        </button>
-        <input ref={coverUploadInputRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" disabled={busy !== ""} onChange={(e) => { void handleCover(e.target.files?.[0]); e.currentTarget.value = ""; }} />
-        {form.coverImageUrl && (
-          <button type="button" onClick={() => setForm((f) => ({ ...f, coverImageUrl: "", coverImageName: "" }))} className="text-xs font-bold text-rose-500 hover:text-rose-700">
-            حذف تصویر کاور
-          </button>
-        )}
-      </SectionCard>
-
-      <SectionCard title={`گالری تصاویر (تا ۵ تصویر) — ${form.galleryUrls.length}/۵`}>
-        <button type="button" disabled={busy !== "" || form.galleryUrls.length >= 5} onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.gallery, () => galleryUploadInputRef.current?.click())} className="flex w-full items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50 py-6 cursor-pointer hover:border-[#35108E] hover:bg-violet-50 transition-colors disabled:opacity-60">
-          {busy === "gallery" ? <Loader2 size={18} className="text-[#35108E] animate-spin" /> : <ImageIcon size={18} className="text-slate-400" />}
-          <span className="text-sm text-slate-500">{busy === "gallery" ? "در حال آپلود..." : "تصاویر اضافی را آپلود کنید"}</span>
-        </button>
-        <input ref={galleryUploadInputRef} type="file" accept="image/png,image/jpeg,image/webp" multiple className="hidden" disabled={busy !== "" || form.galleryUrls.length >= 5} onChange={(e) => { void handleGallery(Array.from(e.target.files ?? [])); e.currentTarget.value = ""; }} />
-        {form.galleryUrls.length > 0 && (
-          <div className="grid grid-cols-3 gap-2 mt-2 sm:grid-cols-5">
-            {form.galleryUrls.map((url, i) => (
-              <div key={url} className="group relative">
+      <SectionCard title="تصویر کاور" description="تصویر اصلی محصول که در صفحه محصول و کارت‌ها نمایش داده می‌شود." icon={<ImageIcon className="h-5 w-5" />}>
+        <div className="grid gap-4 lg:grid-cols-[220px_minmax(0,1fr)]">
+          <div className="overflow-hidden rounded-3xl border border-slate-200 bg-slate-50">
+            {form.coverImageUrl ? (
+              <div className="group relative aspect-[4/3]">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={url} alt={form.galleryNames[i] ?? "تصویر"} className="h-20 w-full rounded-xl object-cover" />
-                <button type="button" onClick={() => setForm((f) => ({ ...f, galleryUrls: f.galleryUrls.filter((_, j) => j !== i), galleryNames: f.galleryNames.filter((_, j) => j !== i) }))} className="group absolute -right-1 -top-1 grid h-6 w-6 place-items-center rounded-full bg-rose-500 text-white shadow">
-                  <X size={12} className="transition-transform duration-300 group-hover:rotate-90" />
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
-      </SectionCard>
-
-      <SectionCard title="ویدیوی معرفی (اختیاری)">
-        <p className="text-xs text-slate-500 -mt-3">آپلود فایل ویدیو (MP4/WEBM تا ۵۰ مگابایت) یا لینک خارجی</p>
-        <button type="button" disabled={busy !== ""} onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.video, () => videoUploadInputRef.current?.click())} className="flex w-full items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50 py-5 cursor-pointer hover:border-[#35108E] hover:bg-violet-50 transition-colors disabled:opacity-60">
-          {busy === "video" ? <Loader2 size={18} className="text-[#35108E] animate-spin" /> : <Video size={18} className="text-slate-400" />}
-          <span className="text-sm text-slate-500">{busy === "video" ? "در حال آپلود..." : form.videoFileUrl ? "ویدیو آپلود شد ✓ (برای تغییر کلیک کن)" : "آپلود فایل ویدیو"}</span>
-        </button>
-        <input ref={videoUploadInputRef} type="file" accept="video/mp4,video/webm" className="hidden" disabled={busy !== ""} onChange={(e) => { void handleVideoFile(e.target.files?.[0]); e.currentTarget.value = ""; }} />
-        <div className="relative mt-2">
-          <Link2 size={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400" />
-          <input type="url" value={form.videoUrl} onChange={(e) => setForm((f) => ({ ...f, videoUrl: e.target.value }))} placeholder="یا لینک آپارات/یوتیوب..." className="w-full rounded-xl border-2 border-slate-200 bg-white pr-9 pl-4 py-2.5 text-sm focus:border-[#35108E] focus:outline-none" dir="ltr" />
-        </div>
-      </SectionCard>
-
-      <SectionCard title="اسناد محصول (اختیاری — PDF)">
-        <p className="text-xs text-slate-500 -mt-3">مثلاً کاتالوگ، مستندات یا قرارداد — PDF تا ۱۰ مگابایت</p>
-        <button type="button" disabled={busy !== ""} onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.document, () => docsUploadInputRef.current?.click())} className="flex w-full items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50 py-5 cursor-pointer hover:border-[#35108E] hover:bg-violet-50 transition-colors disabled:opacity-60">
-          {busy === "docs" ? <Loader2 size={18} className="text-[#35108E] animate-spin" /> : <FileText size={18} className="text-slate-400" />}
-          <span className="text-sm text-slate-500">{busy === "docs" ? "در حال آپلود..." : "آپلود سند PDF"}</span>
-        </button>
-        <input ref={docsUploadInputRef} type="file" accept="application/pdf" multiple className="hidden" disabled={busy !== ""} onChange={(e) => { void handleDocs(Array.from(e.target.files ?? [])); e.currentTarget.value = ""; }} />
-        {form.documents.length > 0 && (
-          <div className="space-y-2 mt-2">
-            {form.documents.map((doc, i) => (
-              <div key={doc.url} className="flex items-center justify-between rounded-xl bg-slate-50 border border-slate-200 px-4 py-2">
-                <a href={doc.url} target="_blank" rel="noreferrer" className="flex items-center gap-2 text-sm font-bold text-slate-600 hover:text-violet-700">
-                  <FileText size={16} /> {doc.name}
-                </a>
-                <button type="button" onClick={() => setForm((f) => ({ ...f, documents: f.documents.filter((_, j) => j !== i) }))} className="group text-slate-400 hover:text-rose-500">
-                  <X size={14} className="transition-transform duration-300 group-hover:rotate-90" />
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
-      </SectionCard>
-    </div>
-  );
-}
-
-// ─── Step 3 — ارتباط و خرید ──────────────────────────────────────────────
-
-const CONTACT_OPTIONS: { key: ContactMethod; label: string; icon: LucideIcon; placeholder: string }[] = [
-  { key: "email", label: "ایمیل", icon: MessageSquare, placeholder: "info@myproduct.ir" },
-  { key: "telegram", label: "تلگرام", icon: Send, placeholder: "@myproduct" },
-  { key: "phone", label: "تلفن", icon: Phone, placeholder: "۰۹۱۲۳۴۵۶۷۸۹" },
-  { key: "website", label: "وبسایت", icon: Globe2, placeholder: "https://myproduct.ir" },
-];
-
-function Step3({
-  form,
-  setForm,
-}: {
-  form: FormData;
-  setForm: React.Dispatch<React.SetStateAction<FormData>>;
-}) {
-  function toggleContact(method: ContactMethod) {
-    setForm((f) => ({
-      ...f,
-      contactMethods: f.contactMethods.includes(method)
-        ? f.contactMethods.filter((m) => m !== method)
-        : [...f.contactMethods, method],
-    }));
-  }
-
-  return (
-    <div className="space-y-5" dir="rtl">
-      <SectionCard title="روش‌های ارتباط با سازنده">
-        <p className="text-xs text-slate-500 -mt-3">حداقل یک روش ارتباطی انتخاب کنید</p>
-        <div className="grid gap-3 sm:grid-cols-2">
-          {CONTACT_OPTIONS.map(({ key, label, icon: Icon, placeholder }) => {
-            const active = form.contactMethods.includes(key);
-            return (
-              <div key={key}>
+                <img src={form.coverImageUrl} alt={form.coverImageName || form.name || "تصویر کاور"} className="h-full w-full object-cover" />
                 <button
                   type="button"
-                  onClick={() => toggleContact(key)}
-                  className={[
-                    "w-full flex items-center gap-3 rounded-xl border-2 px-4 py-3 text-sm font-bold transition-all",
-                    active
-                      ? "border-[#35108E] bg-violet-50 text-[#35108E]"
-                      : "border-slate-200 bg-white text-slate-600",
-                  ].join(" ")}
+                  onClick={() => setForm((current) => ({ ...current, coverImageName: "", coverImageUrl: "" }))}
+                  className="absolute right-3 top-3 grid h-8 w-8 place-items-center rounded-full bg-white/90 text-slate-500 shadow transition hover:bg-rose-50 hover:text-rose-500"
+                  aria-label="حذف تصویر کاور"
                 >
-                  <div
-                    className={[
-                      "w-7 h-7 rounded-full flex items-center justify-center",
-                      active ? "bg-[#35108E] text-white" : "bg-slate-100",
-                    ].join(" ")}
-                  >
-                    {active ? <Check size={14} /> : <Icon size={14} />}
-                  </div>
-                  {label}
+                  <X className="h-4 w-4" />
                 </button>
-                {active && (
-                  <div className="mt-2">
-                    <input
-                      type="text"
-                      value={form[key as keyof FormData] as string}
-                      onChange={(e) =>
-                        setForm((f) => ({ ...f, [key]: e.target.value }))
-                      }
-                      placeholder={placeholder}
-                      className="w-full rounded-xl border-2 border-violet-200 bg-violet-50 px-4 py-2 text-sm focus:border-[#35108E] focus:outline-none"
-                      dir={key === "telegram" || key === "website" ? "ltr" : "rtl"}
-                    />
-                  </div>
-                )}
               </div>
-            );
-          })}
-        </div>
-      </SectionCard>
-
-      <SectionCard title="خرید و تهیه محصول (اختیاری)">
-        <div>
-          <FieldLabel>لینک خرید / صفحه فروش</FieldLabel>
-          <div className="relative">
-            <Link2
-              size={16}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400"
-            />
-            <input
-              type="url"
-              value={form.purchaseUrl}
-              onChange={(e) => setForm((f) => ({ ...f, purchaseUrl: e.target.value }))}
-              placeholder="https://myproduct.ir/buy"
-              className="w-full rounded-xl border-2 border-slate-200 bg-white pr-9 pl-4 py-2.5 text-sm focus:border-[#35108E] focus:outline-none"
-              dir="ltr"
-            />
+            ) : (
+              <div className="grid aspect-[4/3] place-items-center text-center text-slate-400">
+                <div>
+                  <ImageIcon className="mx-auto h-9 w-9" />
+                  <p className="mt-2 text-xs font-black">پیش‌نمایش</p>
+                </div>
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.cover, () => coverInputRef.current?.click())}
+              className="h-12 w-full border-t border-slate-200 bg-white text-xs font-black text-violet-700 transition hover:bg-violet-50"
+            >
+              {form.coverImageUrl ? "تغییر تصویر" : "انتخاب تصویر"}
+            </button>
           </div>
-        </div>
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <FieldLabel>قیمت (تومان)</FieldLabel>
-            <TextInput
-              value={form.price}
-              onChange={(v) => setForm((f) => ({ ...f, price: v }))}
-              placeholder="مثلاً: ۱۵۰,۰۰۰ یا رایگان"
-            />
-          </div>
-          <div>
-            <FieldLabel>توضیح قیمت</FieldLabel>
-            <TextInput
-              value={form.priceNote}
-              onChange={(v) => setForm((f) => ({ ...f, priceNote: v }))}
-              placeholder="مثلاً: هزینه اشتراک ماهانه"
-            />
-          </div>
-        </div>
-      </SectionCard>
-    </div>
-  );
-}
-
-// ─── Step 4 — بررسی و ارسال ──────────────────────────────────────────────
-
-function ReviewRow({ label, value }: { label: string; value?: string }) {
-  if (!value) return null;
-  return (
-    <div className="flex justify-between gap-4 py-2 border-b border-slate-100 last:border-0">
-      <span className="text-xs text-slate-500 shrink-0">{label}</span>
-      <span className="text-sm font-bold text-[#18133D] text-left break-all">{value}</span>
-    </div>
-  );
-}
-
-function Step4({ form }: { form: FormData }) {
-  return (
-    <div className="space-y-5" dir="rtl">
-      <SectionCard title="اطلاعات اصلی">
-        <ReviewRow label="نام محصول" value={form.name} />
-        <ReviewRow label="دسته‌بندی" value={form.category} />
-        <ReviewRow label="مرحله" value={form.stage} />
-        <ReviewRow label="توضیح زیر عنوان" value={form.tagline} />
-        <ReviewRow label="توضیح کوتاه" value={form.shortDescription} />
-        <ReviewRow label="معرفی کامل محصول" value={form.description} />
-        <ReviewRow label="برچسب‌ها" value={form.tags.join("، ") || undefined} />
-        <ReviewRow label="نشان‌ها" value={form.badges.map((badge) => badge.title).join("، ") || undefined} />
-        <ReviewRow label="محصولات مرتبط" value={form.relatedProducts.join("، ") || undefined} />
-        <ReviewRow label="وبسایت" value={form.website} />
-        <ReviewRow label="لینک دمو" value={form.demoUrl} />
-      </SectionCard>
-
-      <SectionCard title="رسانه">
-        <ReviewRow label="آیکون محصول" value={form.iconImageName} />
-        <ReviewRow label="تصویر کاور" value={form.coverImageName} />
-        <ReviewRow
-          label="گالری"
-          value={form.galleryNames.length ? `${form.galleryNames.length} تصویر` : undefined}
-        />
-        <ReviewRow label="لینک ویدیو" value={form.videoUrl} />
-      </SectionCard>
-
-      <SectionCard title="ارتباط و خرید">
-        {form.contactMethods.map((m) => (
-          <ReviewRow
-            key={m}
-            label={CONTACT_OPTIONS.find((o) => o.key === m)?.label ?? m}
-            value={form[m as keyof FormData] as string}
+          <UploadDropZone
+            title="برای آپلود تصویر، فایل را اینجا بکشید یا کلیک کنید"
+            description="فرمت‌های مجاز: JPG، PNG، WEBP — حداکثر حجم ۵MB — ابعاد پیشنهادی 1280×720"
+            busy={busy === "cover"}
+            onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.cover, () => coverInputRef.current?.click())}
+            onDrop={(files) => void uploadCover(files[0])}
           />
-        ))}
-        <ReviewRow label="لینک خرید" value={form.purchaseUrl} />
-        <ReviewRow label="قیمت" value={form.price} />
-        <ReviewRow label="توضیح قیمت" value={form.priceNote} />
+        </div>
       </SectionCard>
 
-      <div className="rounded-2xl border-2 border-amber-200 bg-amber-50 p-5">
-        <p className="text-sm font-bold text-amber-700">
-          📋 پس از ارسال، تیم رواج محصول شما را بررسی می‌کند. معمولاً ظرف ۲ تا ۳ روز کاری پاسخ
-          دریافت می‌کنید.
-        </p>
+      <SectionCard title="گالری تصاویر" description="تصاویر بیشتر از محصول برای نمایش جزئیات بهتر." icon={<ImageIcon className="h-5 w-5" />}>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          {form.galleryUrls.map((url, index) => (
+            <div key={`${url}-${index}`} className="group relative overflow-hidden rounded-2xl border border-slate-200 bg-slate-50">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={url} alt={form.galleryNames[index] || `تصویر ${index + 1}`} className="aspect-square h-full w-full object-cover" />
+              <button
+                type="button"
+                onClick={() => setForm((current) => ({ ...current, galleryUrls: current.galleryUrls.filter((_, itemIndex) => itemIndex !== index), galleryNames: current.galleryNames.filter((_, itemIndex) => itemIndex !== index) }))}
+                className="absolute right-2 top-2 grid h-7 w-7 place-items-center rounded-full bg-white/90 text-slate-500 shadow transition hover:bg-rose-50 hover:text-rose-500"
+                aria-label="حذف تصویر"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          ))}
+          {form.galleryUrls.length < 10 ? (
+            <button
+              type="button"
+              onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.gallery, () => galleryInputRef.current?.click())}
+              className="flex aspect-square flex-col items-center justify-center rounded-2xl border border-dashed border-violet-300 bg-violet-50/30 text-xs font-black text-violet-700 transition hover:border-violet-500 hover:bg-violet-50"
+            >
+              {busy === "gallery" ? <Loader2 className="mb-2 h-6 w-6 animate-spin" /> : <Upload className="mb-2 h-6 w-6" />}
+              افزودن تصویر
+            </button>
+          ) : null}
+        </div>
+        <p className="mt-3 text-xs font-bold text-slate-400">حداقل ۲ و حداکثر ۱۰ تصویر — هر تصویر حداکثر ۵MB</p>
+      </SectionCard>
+
+      <SectionCard title="ویدیو معرفی (اختیاری)" description="برای معرفی بهتر محصول، لینک ویدیو یا فایل کوتاه معرفی را وارد کنید." icon={<Video className="h-5 w-5" />}>
+        <div className="grid gap-4 lg:grid-cols-[260px_minmax(0,1fr)]">
+          <button
+            type="button"
+            onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.video, () => videoInputRef.current?.click())}
+            className="group relative overflow-hidden rounded-3xl border border-slate-200 bg-slate-950 text-white"
+          >
+            {form.videoFileUrl ? (
+              <video src={form.videoFileUrl} className="aspect-video w-full object-cover" controls />
+            ) : (
+              <div className="grid aspect-video place-items-center bg-gradient-to-br from-slate-900 to-violet-900">
+                <span className="grid h-14 w-14 place-items-center rounded-full bg-white/15 text-white ring-1 ring-white/30 transition group-hover:scale-105">
+                  <Video className="h-6 w-6" />
+                </span>
+              </div>
+            )}
+          </button>
+          <div className="space-y-3">
+            <FieldLabel>لینک ویدیو</FieldLabel>
+            <TextInput
+              value={form.videoUrl}
+              onChange={(value) => setForm((current) => ({ ...current, videoUrl: value }))}
+              placeholder="https://www.aparat.com/v/xyz"
+              dir="ltr"
+              icon={<Link2 className="h-4 w-4" />}
+            />
+            <UploadDropZone
+              title={form.videoFileUrl ? "برای تغییر ویدیو کلیک کنید" : "آپلود فایل ویدیو"}
+              description="MP4 یا WEBM — حداکثر ۵۰MB"
+              busy={busy === "video"}
+              compact
+              onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.video, () => videoInputRef.current?.click())}
+              onDrop={(files) => void uploadVideo(files[0])}
+            />
+          </div>
+        </div>
+      </SectionCard>
+
+      <SectionCard title="فایل‌های ضمیمه / کاتالوگ / بروشور (اختیاری)" description="کاتالوگ، بروشور یا فایل‌های راهنما را در قالب PDF اضافه کنید." icon={<FileText className="h-5 w-5" />}>
+        <UploadDropZone
+          title="برای آپلود فایل، فایل را اینجا بکشید یا کلیک کنید"
+          description="فرمت مجاز: PDF — حداکثر حجم هر فایل ۱۰MB"
+          busy={busy === "docs"}
+          onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.document, () => docsInputRef.current?.click())}
+          onDrop={(files) => void uploadDocs(Array.from(files))}
+          compact
+        />
+        {form.documents.length ? (
+          <div className="mt-3 grid gap-2 sm:grid-cols-2">
+            {form.documents.map((document, index) => (
+              <div key={`${document.url}-${index}`} className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-3 py-2">
+                <a href={document.url} target="_blank" rel="noreferrer" className="min-w-0 truncate text-xs font-black text-slate-700 hover:text-violet-700">
+                  {document.name}
+                </a>
+                <button type="button" onClick={() => setForm((current) => ({ ...current, documents: current.documents.filter((_, itemIndex) => itemIndex !== index) }))} className="text-slate-400 hover:text-rose-500" aria-label="حذف فایل">
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            ))}
+          </div>
+        ) : null}
+      </SectionCard>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <SectionCard title="فرمت‌های مجاز" icon={<Info className="h-5 w-5" />}>
+          <div className="grid grid-cols-2 gap-3 text-center text-xs font-black text-slate-600 sm:grid-cols-5">
+            {["JPG", "PNG", "WEBP", "MP4", "PDF"].map((format) => (
+              <span key={format} className="rounded-2xl bg-slate-50 px-3 py-3 ring-1 ring-slate-100">{format}</span>
+            ))}
+          </div>
+        </SectionCard>
+        <SectionCard title="نکات کیفیت تصویر" icon={<Sparkles className="h-5 w-5" />}>
+          <ul className="space-y-2 text-xs font-bold leading-6 text-slate-500">
+            <li>• از تصاویر روشن، واضح و بدون واترمارک استفاده کنید.</li>
+            <li>• ابعاد پیشنهادی کاور حداقل ۱۲۸۰×۷۲۰ پیکسل است.</li>
+            <li>• محصول را از زاویه‌های مختلف نمایش دهید.</li>
+          </ul>
+        </SectionCard>
       </div>
     </div>
   );
 }
 
-// ─── Reusable Form ─────────────────────────────────────────────────────────
+function ReviewRow({ title, summary, icon, onEdit }: { title: string; summary: string; icon: ReactNode; onEdit: () => void }) {
+  return (
+    <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4">
+      <button type="button" onClick={onEdit} className="inline-flex items-center gap-1.5 rounded-xl border border-violet-100 bg-violet-50 px-3 py-2 text-xs font-black text-violet-700 transition hover:bg-violet-100">
+        <Pencil className="h-3.5 w-3.5" />
+        ویرایش
+      </button>
+      <div className="flex min-w-0 flex-1 items-center justify-end gap-3 text-right">
+        <div className="min-w-0">
+          <p className="text-sm font-black text-slate-900">{title}</p>
+          <p className="mt-1 truncate text-xs font-bold text-slate-500">{summary}</p>
+        </div>
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-violet-50 text-violet-600 ring-1 ring-violet-100">{icon}</span>
+      </div>
+    </div>
+  );
+}
 
-/**
- * فرم چندمرحله‌ای ثبت محصول.
- * - embedded=false → استفاده مستقل (در صفحه‌ی اختصاصی، با هدر/فوتر اطراف از خود صفحه).
- * - embedded=true  → استفاده داخل داشبورد /me (بدون پس‌زمینه‌ی تمام‌صفحه).
- */
+function Step4({ form, setForm, goToStep }: { form: ProductFormData; setForm: React.Dispatch<React.SetStateAction<ProductFormData>>; goToStep: (step: number) => void }) {
+  const readyItems = [
+    { label: "اطلاعات پایه تکمیل شده است", done: Boolean(form.name && form.category && form.tagline) },
+    { label: "جزئیات محصول تکمیل شده است", done: Boolean(form.problem && form.solution && form.features.length) },
+    { label: "تصاویر و رسانه‌ها بررسی شده است", done: true },
+    { label: "تنظیمات تعامل پیکربندی شده است", done: true },
+    { label: "قوانین و شرایط تأیید شده است", done: form.acceptedTerms },
+  ];
+
+  return (
+    <div className="space-y-5" dir="rtl">
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.25fr)_minmax(340px,0.75fr)]">
+        <SectionCard title="خلاصه اطلاعات ثبت‌شده" icon={<FileText className="h-5 w-5" />}>
+          <div className="space-y-3">
+            <ReviewRow
+              title="اطلاعات پایه"
+              summary={`${form.name || "نام محصول"} • ${form.category || "دسته‌بندی"} • ${form.stage}`}
+              icon={<Box className="h-5 w-5" />}
+              onEdit={() => goToStep(0)}
+            />
+            <ReviewRow
+              title="جزئیات محصول"
+              summary={`${form.features.length || 0} ویژگی • ${form.suitableFor.length || 0} مخاطب هدف • ${form.businessModel || "مدل درآمد مشخص نشده"}`}
+              icon={<ListChecks className="h-5 w-5" />}
+              onEdit={() => goToStep(1)}
+            />
+            <ReviewRow
+              title="رسانه"
+              summary={`${form.coverImageUrl ? "۱ کاور" : "بدون کاور"} • ${form.galleryUrls.length} تصویر • ${form.videoFileUrl || form.videoUrl ? "۱ ویدیو" : "بدون ویدیو"}`}
+              icon={<ImageIcon className="h-5 w-5" />}
+              onEdit={() => goToStep(2)}
+            />
+            <ReviewRow
+              title="تنظیمات تعامل"
+              summary={`${form.allowVotes ? "رأی فعال" : "رأی غیرفعال"} • ${form.allowDiscussions ? "گفت‌وگو فعال" : "گفت‌وگو غیرفعال"} • ${form.allowSupport ? "حمایت فعال" : "حمایت غیرفعال"}`}
+              icon={<Sparkles className="h-5 w-5" />}
+              onEdit={() => goToStep(0)}
+            />
+          </div>
+        </SectionCard>
+
+        <div className="space-y-5">
+          <SectionCard title="چک‌لیست آمادگی برای انتشار" icon={<CheckCircle2 className="h-5 w-5" />}>
+            <ul className="space-y-3">
+              {readyItems.map((item) => (
+                <li key={item.label} className="flex items-center justify-between gap-3 rounded-2xl bg-slate-50 px-3 py-2 text-xs font-black text-slate-600 ring-1 ring-slate-100">
+                  <span>{item.label}</span>
+                  <span className={classNames("grid h-7 w-7 shrink-0 place-items-center rounded-full", item.done ? "bg-emerald-100 text-emerald-600" : "bg-amber-100 text-amber-600")}>
+                    {item.done ? <Check className="h-4 w-4" /> : <Info className="h-4 w-4" />}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </SectionCard>
+
+          <div className="rounded-[1.7rem] border border-amber-200 bg-amber-50 p-5 text-right shadow-sm" dir="rtl">
+            <div className="flex items-start gap-3">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-white text-amber-600 ring-1 ring-amber-200">
+                <Info className="h-5 w-5" />
+              </span>
+              <div>
+                <h3 className="text-sm font-black text-amber-900">پس از ارسال برای بررسی</h3>
+                <p className="mt-2 text-xs font-bold leading-6 text-amber-700">محصول شما برای تیم بررسی ارسال می‌شود. پس از تأیید، در صفحه محصول منتشر می‌شود و کاربران می‌توانند آن را مشاهده کنند.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="grid gap-5 xl:grid-cols-2">
+        <SectionCard title="تنظیمات انتشار" icon={<CalendarDays className="h-5 w-5" />}>
+          <div className="grid gap-3 sm:grid-cols-3">
+            {[
+              { key: "draft" as const, title: "ذخیره به‌عنوان پیش‌نویس", description: "برای ادامه بعدی ذخیره شود" },
+              { key: "review" as const, title: "ارسال برای بررسی", description: "اکنون برای بررسی تیم ارسال شود" },
+              { key: "scheduled" as const, title: "زمان‌بندی انتشار", description: "زمان ارسال را مشخص کنید" },
+            ].map((option) => (
+              <button
+                key={option.key}
+                type="button"
+                onClick={() => setForm((current) => ({ ...current, publishMode: option.key }))}
+                className={classNames(
+                  "rounded-2xl border p-4 text-right transition hover:bg-violet-50",
+                  form.publishMode === option.key ? "border-violet-300 bg-violet-50 ring-2 ring-violet-100" : "border-slate-200 bg-white",
+                )}
+              >
+                <span className="mb-3 block h-5 w-5 rounded-full border border-slate-300 bg-white p-1">
+                  <span className={classNames("block h-full w-full rounded-full", form.publishMode === option.key ? "bg-violet-600" : "bg-transparent")} />
+                </span>
+                <span className="block text-xs font-black text-slate-900">{option.title}</span>
+                <span className="mt-1 block text-[11px] font-bold leading-5 text-slate-500">{option.description}</span>
+              </button>
+            ))}
+          </div>
+          <div className="mt-4">
+            <FieldLabel>تاریخ و زمان ارسال</FieldLabel>
+            <TextInput
+              type="datetime-local"
+              value={form.scheduledAt}
+              onChange={(value) => setForm((current) => ({ ...current, scheduledAt: value, launchAt: value }))}
+              dir="ltr"
+            />
+          </div>
+        </SectionCard>
+
+        <SectionCard title="قوانین و شرایط انتشار" icon={<FileText className="h-5 w-5" />}>
+          <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-4 text-right">
+            <input
+              type="checkbox"
+              checked={form.acceptedTerms}
+              onChange={(event) => setForm((current) => ({ ...current, acceptedTerms: event.target.checked }))}
+              className="mt-1 h-5 w-5 rounded border-slate-300 text-violet-600 focus:ring-violet-500"
+            />
+            <span className="text-xs font-bold leading-7 text-slate-600">اینجانب قوانین و شرایط انتشار را مطالعه کرده‌ام و تأیید می‌کنم که اطلاعات واردشده صحیح و متعلق به من است.</span>
+          </label>
+          <Link href="/terms" target="_blank" className="mt-4 inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl border border-violet-200 bg-white text-xs font-black text-violet-700 transition hover:bg-violet-50">
+            <ExternalLink className="h-4 w-4" />
+            مشاهده قوانین و شرایط
+          </Link>
+        </SectionCard>
+      </div>
+    </div>
+  );
+}
+
 export default function ProductSubmitForm({ embedded = false }: { embedded?: boolean }) {
   const [step, setStep] = useState(0);
-  const [form, setForm] = useState<FormData>(INITIAL_FORM);
+  const [form, setForm] = useState<ProductFormData>(INITIAL_FORM);
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(DRAFT_STORAGE_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw) as Partial<ProductFormData>;
+      setForm((current) => ({ ...current, ...parsed }));
+    } catch {
+      // ignore corrupted local draft
+    }
+  }, []);
 
   useEffect(() => {
     if (!error) return;
     showDashboardToast({ type: "error", title: "عملیات ناموفق بود", description: error });
   }, [error]);
 
-  function canNext(): boolean {
-    if (step === 0) return !!(form.name && form.category && form.tagline && form.shortDescription && form.description);
-    if (step === 1) return true;
-    if (step === 2) return form.contactMethods.length > 0;
-    return true;
+  function canNextStep(currentStep = step) {
+    if (currentStep === 0) return Boolean(normalizeText(form.name) && form.category && normalizeText(form.tagline) && form.stage);
+    if (currentStep === 1) return Boolean(normalizeText(form.problem) && normalizeText(form.solution) && form.features.length > 0);
+    if (currentStep === 2) return true;
+    return form.acceptedTerms;
+  }
+
+  function saveDraft(showToast = true) {
+    try {
+      window.localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(form));
+      if (showToast) showDashboardToast({ type: "success", title: "پیش‌نویس ذخیره شد" });
+    } catch {
+      if (showToast) showDashboardToast({ type: "error", title: "پیش‌نویس ذخیره نشد" });
+    }
   }
 
   function handleNext() {
-    if (step < STEPS.length - 1) setStep((s) => s + 1);
+    if (!canNextStep()) return;
+    saveDraft(false);
+    setStep((current) => Math.min(current + 1, STEPS.length - 1));
   }
 
   function handleBack() {
-    if (step > 0) setStep((s) => s - 1);
+    setStep((current) => Math.max(current - 1, 0));
   }
 
   async function handleSubmit() {
+    if (!canNextStep(0) || !canNextStep(1) || !canNextStep(3)) {
+      setError("اطلاعات ضروری محصول کامل نیست.");
+      return;
+    }
     setLoading(true);
     setError("");
     try {
+      const description = buildDescription(form);
+      const payload = {
+        ...form,
+        name: normalizeText(form.name),
+        tagline: normalizeText(form.tagline),
+        shortDescription: normalizeText(form.shortDescription || form.tagline),
+        description: description || normalizeText(form.tagline),
+        tags: form.tags.map(normalizeText).filter(Boolean),
+        website: form.website.trim(),
+        demoUrl: form.demoUrl.trim(),
+        purchaseUrl: form.purchaseUrl.trim(),
+        videoUrl: form.videoUrl.trim(),
+        metadata: {
+          problem: form.problem,
+          solution: form.solution,
+          competitiveAdvantage: form.competitiveAdvantage,
+          businessModel: form.businessModel,
+          targetMarkets: form.targetMarkets,
+          faq: form.faq,
+          relatedLinks: form.relatedLinks,
+          notes: form.notes,
+          engagement: {
+            allowVotes: form.allowVotes,
+            allowDiscussions: form.allowDiscussions,
+            allowSupport: form.allowSupport,
+          },
+          publishMode: form.publishMode,
+          scheduledAt: form.scheduledAt,
+        },
+      };
+
       const res = await fetch("/api/products", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify(form),
+        body: JSON.stringify(payload),
       });
       const data = await res.json();
       if (!res.ok) {
-        const message = data.message || "ثبت محصول ناموفق بود.";
-        setError(message);
+        setError(data.message || "ثبت محصول ناموفق بود.");
         return;
       }
-      showDashboardToast({ type: "success", title: "محصول ثبت شد", description: "محصولت برای بررسی و انتشار ثبت شد." });
+      window.localStorage.removeItem(DRAFT_STORAGE_KEY);
+      showDashboardToast({ type: "success", title: "محصول ثبت شد", description: "محصول برای بررسی ارسال شد." });
       setSubmitted(true);
     } catch {
-      const message = "ثبت محصول ناموفق بود. اتصال اینترنت را بررسی کن.";
-      setError(message);
+      setError("ثبت محصول ناموفق بود. اتصال اینترنت را بررسی کن.");
     } finally {
       setLoading(false);
     }
   }
 
-  const wrapperClass = embedded
-    ? "w-full"
-    : "min-h-screen bg-[#f9f7fe] py-10 px-4";
-
   if (submitted) {
     return (
-      <div className={embedded ? "w-full" : "min-h-screen bg-[#f9f7fe] flex items-center justify-center px-4 py-20"}>
-        <div className="max-w-md w-full mx-auto text-center space-y-6" dir="rtl">
-          <div className="w-20 h-20 mx-auto rounded-full bg-emerald-100 flex items-center justify-center">
-            <Check size={36} className="text-emerald-600" />
-          </div>
-          <h1 className="text-2xl font-black text-[#18133D]">محصول با موفقیت ثبت شد!</h1>
-          <p className="text-slate-600 text-sm leading-relaxed">
-            تیم رواج محصول شما را بررسی می‌کند. نتیجه را در داشبورد پیگیری کنید.
-          </p>
-          <div className="flex flex-col sm:flex-row gap-3 justify-center">
-            <Link
-              href="/me?view=products"
-              className="px-6 py-3 rounded-2xl bg-[#35108E] text-white font-bold text-sm hover:bg-[#18133D] transition-colors"
-            >
+      <div className={embedded ? "w-full" : "min-h-screen bg-slate-50 px-4 py-12"}>
+        <div className="mx-auto max-w-md rounded-[2rem] border border-slate-200 bg-white p-8 text-center shadow-[0_24px_80px_rgba(15,23,42,0.08)]" dir="rtl">
+          <span className="mx-auto grid h-20 w-20 place-items-center rounded-full bg-emerald-100 text-emerald-600">
+            <Check className="h-10 w-10" />
+          </span>
+          <h1 className="mt-5 text-2xl font-black text-slate-950">محصول با موفقیت ثبت شد</h1>
+          <p className="mt-3 text-sm font-bold leading-7 text-slate-500">تیم رواج محصول شما را بررسی می‌کند. نتیجه را در داشبورد پیگیری کنید.</p>
+          <div className="mt-6 grid gap-3 sm:grid-cols-2">
+            <Link href="/me?view=products" className="inline-flex h-12 items-center justify-center rounded-2xl bg-violet-600 text-sm font-black text-white transition hover:bg-violet-700">
               محصولات من
             </Link>
             <button
+              type="button"
               onClick={() => {
                 setSubmitted(false);
                 setStep(0);
                 setForm(INITIAL_FORM);
               }}
-              className="px-6 py-3 rounded-2xl border-2 border-[#35108E] text-[#35108E] font-bold text-sm hover:bg-violet-50 transition-colors"
+              className="inline-flex h-12 items-center justify-center rounded-2xl border border-violet-200 bg-white text-sm font-black text-violet-700 transition hover:bg-violet-50"
             >
               ثبت محصول جدید
             </button>
@@ -1410,73 +1453,43 @@ export default function ProductSubmitForm({ embedded = false }: { embedded?: boo
   }
 
   return (
-    <div className={wrapperClass}>
-      <div className="max-w-2xl mx-auto">
-        <div className="mb-8 text-center" dir="rtl">
-          <Link
-            href="/me?view=products"
-            className="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-[#35108E] mb-4"
-          >
-            <ArrowRight size={16} />
-            بازگشت به محصولات من
-          </Link>
-          <h1 className="text-2xl sm:text-3xl font-black text-[#18133D]">ثبت محصول جدید</h1>
-          <p className="text-slate-500 text-sm mt-1">
-            اطلاعات محصول ایرانی‌ات رو وارد کن تا منتشرش کنیم
-          </p>
-        </div>
-
-        <StepBar step={step} />
-
-        <div className="mb-8">
-          {step === 0 && <Step1 form={form} setForm={setForm} />}
-          {step === 1 && <Step2 form={form} setForm={setForm} />}
-          {step === 2 && <Step3 form={form} setForm={setForm} />}
-          {step === 3 && <Step4 form={form} />}
-        </div>
-
-        {error ? (
-          <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-bold text-rose-600" dir="rtl">
-            {error}
+    <div className={embedded ? "w-full" : "min-h-screen bg-slate-50 px-4 py-10"}>
+      <div className="mx-auto w-full max-w-6xl" dir="rtl">
+        <div className="mb-8 rounded-[2rem] border border-slate-200 bg-white/90 px-4 py-6 text-center shadow-[0_24px_80px_rgba(15,23,42,0.06)] backdrop-blur sm:px-8 sm:py-8">
+          {!embedded ? (
+            <Link href="/me?view=products" className="mb-4 inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-black text-slate-500 transition hover:border-violet-200 hover:text-violet-700">
+              <ArrowRight className="h-4 w-4" />
+              بازگشت به محصولات من
+            </Link>
+          ) : null}
+          <h1 className="text-2xl font-black tracking-tight text-slate-950 sm:text-3xl">ثبت محصول جدید</h1>
+          <p className="mx-auto mt-3 max-w-xl text-sm font-bold leading-7 text-slate-500">اطلاعات محصول خود را وارد کنید تا برای بررسی و انتشار آماده شود</p>
+          <div className="mt-7">
+            <StepBar step={step} />
           </div>
-        ) : null}
+        </div>
 
-        <div className="flex items-center justify-between gap-3" dir="rtl">
-          <button
-            type="button"
-            onClick={handleBack}
-            disabled={step === 0}
-            className="flex items-center gap-2 px-5 py-3 rounded-2xl border-2 border-slate-200 text-slate-600 font-bold text-sm hover:border-slate-300 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-          >
-            <ArrowLeft size={16} />
-            قبلی
-          </button>
+        <div className="rounded-[2rem] border border-slate-200 bg-white/80 p-3 shadow-[0_24px_80px_rgba(15,23,42,0.06)] sm:p-5">
+          {step === 0 ? <Step1 form={form} setForm={setForm} /> : null}
+          {step === 1 ? <Step2 form={form} setForm={setForm} /> : null}
+          {step === 2 ? <Step3 form={form} setForm={setForm} /> : null}
+          {step === 3 ? <Step4 form={form} setForm={setForm} goToStep={setStep} /> : null}
 
-          <span className="text-xs text-slate-400 font-bold">
-            مرحله {step + 1} از {STEPS.length}
-          </span>
+          {error ? (
+            <div className="mt-5 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-black text-rose-600">
+              {error}
+            </div>
+          ) : null}
 
-          {step < STEPS.length - 1 ? (
-            <button
-              type="button"
-              onClick={handleNext}
-              disabled={!canNext()}
-              className="flex items-center gap-2 px-5 py-3 rounded-2xl bg-[#35108E] text-white font-bold text-sm hover:bg-[#18133D] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-            >
-              بعدی
-              <ArrowRight size={16} />
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={handleSubmit}
-              disabled={loading}
-              className="flex items-center gap-2 px-6 py-3 rounded-2xl bg-emerald-600 text-white font-bold text-sm hover:bg-emerald-700 transition-colors disabled:opacity-60"
-            >
-              <Send size={16} />
-              {loading ? "در حال ارسال..." : "ارسال برای بررسی"}
-            </button>
-          )}
+          <WizardActions
+            step={step}
+            canNext={canNextStep()}
+            loading={loading}
+            onBack={handleBack}
+            onNext={handleNext}
+            onDraft={() => saveDraft(true)}
+            onSubmit={handleSubmit}
+          />
         </div>
       </div>
     </div>
