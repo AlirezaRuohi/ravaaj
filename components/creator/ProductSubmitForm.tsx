@@ -1340,40 +1340,49 @@ function clampHour(value: string) {
   return String(hour).padStart(2, "0");
 }
 
-function localIsoFromDateAndHour(date: DateObject | null, hour: string) {
+function clampMinute(value: string) {
+  const digits = normalizeDigits(value).replace(/\D/g, "").slice(0, 2);
+  if (!digits) return "00";
+  const minute = Math.max(0, Math.min(59, Number(digits)));
+  return String(minute).padStart(2, "0");
+}
+
+function localIsoFromDateAndTime(date: DateObject | null, hour: string, minute: string) {
   if (!date) return "";
   const jsDate = date.toDate();
-  jsDate.setHours(Number(clampHour(hour)), 0, 0, 0);
+  jsDate.setHours(Number(clampHour(hour)), Number(clampMinute(minute)), 0, 0);
   const pad = (value: number) => String(value).padStart(2, "0");
-  return `${jsDate.getFullYear()}-${pad(jsDate.getMonth() + 1)}-${pad(jsDate.getDate())}T${pad(jsDate.getHours())}:00`;
+  return `${jsDate.getFullYear()}-${pad(jsDate.getMonth() + 1)}-${pad(jsDate.getDate())}T${pad(jsDate.getHours())}:${pad(jsDate.getMinutes())}`;
 }
 
 function PersianSchedulePicker({ value, onChange }: { value: string; onChange: (value: string) => void }) {
-  const initialDate = value && !Number.isNaN(new Date(value).getTime()) ? new Date(value) : new Date(Date.now() + 24 * 60 * 60 * 1000);
-  const [date, setDate] = useState<DateObject | null>(() => new DateObject({ date: initialDate, calendar: persian, locale: persian_fa }));
-  const [hour, setHour] = useState(() => String(initialDate.getHours() || 9).padStart(2, "0"));
+  const parsedValue = value && !Number.isNaN(new Date(value).getTime()) ? new Date(value) : null;
+  const [date, setDate] = useState<DateObject | null>(() => parsedValue ? new DateObject({ date: parsedValue, calendar: persian, locale: persian_fa }) : null);
+  const [hour, setHour] = useState(() => parsedValue ? String(parsedValue.getHours()).padStart(2, "0") : "09");
+  const [minute, setMinute] = useState(() => parsedValue ? String(parsedValue.getMinutes()).padStart(2, "0") : "00");
 
   useEffect(() => {
-    const next = localIsoFromDateAndHour(date, hour);
-    if (next && next !== value) onChange(next);
-  }, [date, hour, onChange, value]);
+    const next = localIsoFromDateAndTime(date, hour, minute);
+    if (next !== value) onChange(next);
+  }, [date, hour, minute, onChange, value]);
 
-  const selectedDateLabel = date ? date.format("YYYY/MM/DD") : "انتخاب تاریخ";
+  const selectedDateLabel = date ? date.format("YYYY/MM/DD") : "";
   const normalizedHour = clampHour(hour);
+  const normalizedMinute = clampMinute(minute);
 
   return (
     <div className="rounded-[1.7rem] border border-slate-200 bg-white p-4 shadow-[0_18px_50px_rgba(15,23,42,0.05)]" dir="rtl">
       <div className="mb-4 flex items-center justify-between gap-4 text-right">
         <div className="min-w-0">
           <p className="text-sm font-black text-slate-950">تاریخ انتشار</p>
-          <p className="mt-1 text-xs font-bold leading-6 text-slate-500">تاریخ شمسی و ساعت انتشار محصول را مشخص کنید.</p>
+          <p className="mt-1 text-xs font-bold leading-6 text-slate-500">تاریخ شمسی و زمان انتشار محصول را وارد کنید.</p>
         </div>
         <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-violet-50 text-violet-600 ring-1 ring-violet-100">
           <CalendarDays className="h-5 w-5" />
         </span>
       </div>
 
-      <div className="grid gap-3 md:grid-cols-[1fr_150px]">
+      <div className="grid gap-3 md:grid-cols-[1fr_240px]">
         <label className="block rounded-2xl border border-slate-200 bg-slate-50/60 p-3 transition focus-within:border-violet-300 focus-within:bg-white focus-within:ring-4 focus-within:ring-violet-100/70">
           <span className="mb-2 block text-xs font-black text-slate-700">تاریخ انتشار</span>
           <div className="relative">
@@ -1386,42 +1395,55 @@ function PersianSchedulePicker({ value, onChange }: { value: string; onChange: (
               calendarPosition="bottom-right"
               format="YYYY/MM/DD"
               placeholder="انتخاب تاریخ"
-              inputClass="h-14 w-full rounded-2xl border border-slate-200 bg-white px-4 pr-12 text-right text-lg font-black text-slate-950 outline-none transition placeholder:text-slate-400 focus:border-violet-400 focus:ring-4 focus:ring-violet-100"
+              inputClass="h-14 w-full rounded-2xl border border-slate-200 bg-white px-4 pr-12 text-right text-lg font-black text-slate-950 outline-none transition placeholder:text-slate-400 hover:border-violet-200 focus:border-violet-400 focus:ring-4 focus:ring-violet-100"
               containerClassName="w-full"
             />
           </div>
         </label>
 
-        <label className="block rounded-2xl border border-slate-200 bg-slate-50/60 p-3 transition focus-within:border-violet-300 focus-within:bg-white focus-within:ring-4 focus-within:ring-violet-100/70" dir="rtl">
-          <span className="mb-2 block text-xs font-black text-slate-700">ساعت</span>
-          <div className="flex h-14 items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 transition focus-within:border-violet-400 focus-within:ring-4 focus-within:ring-violet-100">
+        <div className="block rounded-2xl border border-slate-200 bg-slate-50/60 p-3 transition focus-within:border-violet-300 focus-within:bg-white focus-within:ring-4 focus-within:ring-violet-100/70" dir="rtl">
+          <span className="mb-2 block text-xs font-black text-slate-700">زمان انتشار</span>
+          <div className="flex h-14 items-center gap-3 rounded-2xl border border-slate-200 bg-white px-3 transition hover:border-violet-200 focus-within:border-violet-400 focus-within:ring-4 focus-within:ring-violet-100" dir="ltr">
             <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-violet-50 text-violet-600 ring-1 ring-violet-100">
               <Clock3 className="h-5 w-5" />
             </span>
-            <div className="grid min-w-0 flex-1 grid-cols-[1fr_auto_auto] items-center gap-3" dir="ltr">
-              <input
-                value={hour}
-                onChange={(event) => setHour(normalizeDigits(event.target.value).replace(/\D/g, "").slice(0, 2))}
-                onBlur={() => setHour((current) => clampHour(current))}
-                inputMode="numeric"
-                placeholder="09"
-                className="w-full border-none bg-transparent text-left font-mono text-2xl font-black tabular-nums text-slate-950 outline-none placeholder:text-slate-300"
-                dir="ltr"
-                aria-label="ساعت انتشار"
-              />
+            <div className="flex min-w-0 flex-1 items-center justify-center gap-2">
+              <label className="min-w-0 flex-1">
+                <span className="sr-only">ساعت انتشار</span>
+                <input
+                  value={hour}
+                  onChange={(event) => setHour(normalizeDigits(event.target.value).replace(/\D/g, "").slice(0, 2))}
+                  onBlur={() => setHour((current) => clampHour(current))}
+                  inputMode="numeric"
+                  placeholder="09"
+                  className="h-10 w-full rounded-xl border border-slate-100 bg-slate-50 text-center font-mono text-xl font-black tabular-nums text-slate-950 outline-none transition placeholder:text-slate-300 hover:border-violet-100 focus:border-violet-300 focus:bg-white"
+                  dir="ltr"
+                />
+              </label>
               <span className="text-2xl font-black text-slate-300">:</span>
-              <span className="inline-flex min-w-[3.25rem] items-center justify-center rounded-xl bg-violet-50 px-3 py-2 text-lg font-black text-violet-600 ring-1 ring-violet-100" dir="ltr">
-                00
-              </span>
+              <label className="min-w-0 flex-1">
+                <span className="sr-only">دقیقه انتشار</span>
+                <input
+                  value={minute}
+                  onChange={(event) => setMinute(normalizeDigits(event.target.value).replace(/\D/g, "").slice(0, 2))}
+                  onBlur={() => setMinute((current) => clampMinute(current))}
+                  inputMode="numeric"
+                  placeholder="00"
+                  className="h-10 w-full rounded-xl border border-slate-100 bg-slate-50 text-center font-mono text-xl font-black tabular-nums text-slate-950 outline-none transition placeholder:text-slate-300 hover:border-violet-100 focus:border-violet-300 focus:bg-white"
+                  dir="ltr"
+                />
+              </label>
             </div>
           </div>
-        </label>
+        </div>
       </div>
 
-      <div className="mt-3 flex flex-col gap-2 rounded-2xl border border-violet-100 bg-violet-50/60 px-4 py-3 text-xs font-black text-slate-600 sm:flex-row sm:items-center sm:justify-between">
-        <span className="text-slate-500">تاریخ انتخاب‌شده</span>
-        <span className="text-violet-700" dir="ltr">{selectedDateLabel} · {normalizedHour}:00</span>
-      </div>
+      {date ? (
+        <div className="mt-3 flex flex-col gap-2 rounded-2xl border border-violet-100 bg-violet-50/60 px-4 py-3 text-xs font-black text-slate-600 sm:flex-row sm:items-center sm:justify-between">
+          <span className="text-slate-500">تاریخ انتخاب‌شده</span>
+          <span className="text-violet-700" dir="ltr">{selectedDateLabel} · {normalizedHour}:{normalizedMinute}</span>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -1432,19 +1454,17 @@ function formatLaunchDateLabel(value: string) {
   if (Number.isNaN(parsed.getTime())) return "تاریخی انتخاب نشده";
   const date = new DateObject({ date: parsed, calendar: persian, locale: persian_fa });
   const pad = (item: number) => String(item).padStart(2, "0");
-  return `${date.format("YYYY/MM/DD")} · ${pad(parsed.getHours())}:00`;
+  return `${date.format("YYYY/MM/DD")} · ${pad(parsed.getHours())}:${pad(parsed.getMinutes())}`;
 }
 
 function LaunchDateModal({
   initialValue,
   onClose,
   onConfirm,
-  onClear,
 }: {
   initialValue: string;
   onClose: () => void;
   onConfirm: (value: string) => void;
-  onClear: () => void;
 }) {
   const [draftValue, setDraftValue] = useState(initialValue);
 
@@ -1452,40 +1472,21 @@ function LaunchDateModal({
     setDraftValue(initialValue);
   }, [initialValue]);
 
+  const hasSelectedDate = Boolean(draftValue);
+
   return (
     <div className="fixed inset-0 z-[100] flex items-end justify-center bg-slate-950/45 p-3 backdrop-blur-sm sm:items-center" dir="rtl" role="dialog" aria-modal="true" aria-label="انتخاب تاریخ انتشار">
       <div className="w-full max-w-2xl overflow-hidden rounded-[2rem] border border-white/60 bg-white shadow-[0_32px_90px_rgba(15,23,42,0.28)] animate-in fade-in zoom-in-95 slide-in-from-bottom-4 duration-200">
-        <div className="flex items-start justify-between gap-4 border-b border-slate-100 px-5 py-4 sm:px-6">
-          <div className="text-right">
-            <h3 className="text-lg font-black text-slate-950">تاریخ انتشار محصول</h3>
-            <p className="mt-1 text-xs font-bold leading-6 text-slate-500">این تاریخ برای ادمین ارسال می‌شود و بعد از تأیید محصول، در بخش یادآوری لانچ استفاده می‌شود.</p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl border border-slate-200 bg-white text-slate-400 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-500"
-            aria-label="بستن"
-          >
-            <X className="h-5 w-5" />
-          </button>
+        <div className="border-b border-slate-100 px-5 py-4 text-right sm:px-6">
+          <h3 className="text-lg font-black text-slate-950">تاریخ انتشار محصول</h3>
+          <p className="mt-1 text-xs font-bold leading-6 text-slate-500">تاریخ و زمان لانچ محصول را مشخص کنید.</p>
         </div>
 
         <div className="px-5 py-5 sm:px-6">
           <PersianSchedulePicker value={draftValue} onChange={setDraftValue} />
-          <div className="mt-4 rounded-2xl border border-violet-100 bg-violet-50/70 px-4 py-3 text-right">
-            <p className="text-xs font-black text-violet-700">تاریخ انتخاب‌شده</p>
-            <p className="mt-1 font-mono text-sm font-black text-slate-900" dir="ltr">{formatLaunchDateLabel(draftValue)}</p>
-          </div>
         </div>
 
-        <div className="grid gap-3 border-t border-slate-100 bg-slate-50/70 px-5 py-4 sm:grid-cols-[auto_1fr_auto] sm:px-6">
-          <button
-            type="button"
-            onClick={onClear}
-            className="inline-flex h-12 items-center justify-center rounded-2xl border border-slate-200 bg-white px-5 text-xs font-black text-slate-500 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
-          >
-            حذف تاریخ
-          </button>
+        <div className="grid gap-3 border-t border-slate-100 bg-slate-50/70 px-5 py-4 sm:grid-cols-2 sm:px-6">
           <button
             type="button"
             onClick={onClose}
@@ -1495,10 +1496,11 @@ function LaunchDateModal({
           </button>
           <button
             type="button"
-            onClick={() => onConfirm(draftValue)}
-            className="inline-flex h-12 items-center justify-center rounded-2xl bg-violet-600 px-6 text-xs font-black text-white shadow-lg shadow-violet-200 transition hover:-translate-y-0.5 hover:bg-violet-700"
+            onClick={() => hasSelectedDate && onConfirm(draftValue)}
+            disabled={!hasSelectedDate}
+            className="inline-flex h-12 items-center justify-center rounded-2xl bg-violet-600 px-6 text-xs font-black text-white shadow-lg shadow-violet-200 transition hover:-translate-y-0.5 hover:bg-violet-700 disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:translate-y-0"
           >
-            ثبت تاریخ انتشار
+            تأیید
           </button>
         </div>
       </div>
@@ -1595,7 +1597,7 @@ function Step4({ form, setForm, goToStep }: { form: ProductFormData; setForm: Re
               </span>
               <div>
                 <h3 className="text-sm font-black text-amber-900">پس از ارسال برای بررسی</h3>
-                <p className="mt-2 text-xs font-bold leading-6 text-amber-700">محصول برای تیم بررسی ارسال می‌شود. اگر «تاریخ انتشار» انتخاب شده باشد، همان تاریخ برای ادمین ارسال می‌شود و بعد از تأیید محصول در بخش یادآوری لانچ قرار می‌گیرد.</p>
+                <p className="mt-2 text-xs font-bold leading-6 text-amber-700">محصول برای تیم بررسی ارسال می‌شود و نتیجه را از داشبورد پیگیری می‌کنید.</p>
               </div>
             </div>
           </div>
@@ -1607,7 +1609,7 @@ function Step4({ form, setForm, goToStep }: { form: ProductFormData; setForm: Re
           <div className="space-y-4">
             <div className="rounded-[1.5rem] border border-violet-100 bg-gradient-to-l from-violet-50/90 to-white p-4 text-right">
               <p className="text-sm font-black text-slate-950">وضعیت ثبت محصول</p>
-              <p className="mt-1 text-xs font-bold leading-6 text-slate-500">محصول یا به عنوان پیش‌نویس ذخیره می‌شود یا برای بررسی ادمین ارسال می‌شود. تاریخ انتشار یک فیلد جدا و اختیاری است.</p>
+              <p className="mt-1 text-xs font-bold leading-6 text-slate-500">محصول را پیش‌نویس نگه دارید یا برای بررسی ارسال کنید. تاریخ انتشار مستقل و اختیاری است.</p>
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2">
@@ -1655,7 +1657,7 @@ function Step4({ form, setForm, goToStep }: { form: ProductFormData; setForm: Re
                   </span>
                   <div className="min-w-0">
                     <p className="text-sm font-black text-slate-950">تاریخ انتشار</p>
-                    <p className="mt-1 text-xs font-bold leading-6 text-slate-500">اختیاری است؛ برای ادمین ارسال می‌شود و بعد از تأیید، محصول وارد یادآوری لانچ می‌شود.</p>
+                    <p className="mt-1 text-xs font-bold leading-6 text-slate-500">اختیاری است؛ زمان لانچ محصول را مشخص می‌کند.</p>
                     <p className={classNames("mt-2 inline-flex rounded-full px-3 py-1 text-xs font-black", selectedLaunchAt ? "bg-violet-50 text-violet-700 ring-1 ring-violet-100" : "bg-slate-100 text-slate-400") } dir={selectedLaunchAt ? "ltr" : "rtl"}>
                       {selectedLaunchAt ? formatLaunchDateLabel(selectedLaunchAt) : "تاریخی انتخاب نشده"}
                     </p>
@@ -1707,7 +1709,6 @@ function Step4({ form, setForm, goToStep }: { form: ProductFormData; setForm: Re
           initialValue={selectedLaunchAt}
           onClose={() => setLaunchDateModalOpen(false)}
           onConfirm={applyLaunchDate}
-          onClear={clearLaunchDate}
         />
       ) : null}
     </div>
@@ -1732,6 +1733,19 @@ export default function ProductSubmitForm({ embedded = false }: { embedded?: boo
     if (!error) return;
     showDashboardToast({ type: "error", title: "عملیات ناموفق بود", description: error });
   }, [error]);
+
+  useEffect(() => {
+    const previousScrollRestoration = window.history.scrollRestoration;
+    window.history.scrollRestoration = "manual";
+    const timeout = window.setTimeout(() => {
+      window.scrollTo({ top: 0, behavior: "auto" });
+    }, 0);
+
+    return () => {
+      window.clearTimeout(timeout);
+      window.history.scrollRestoration = previousScrollRestoration;
+    };
+  }, []);
 
   function scrollToFormTop() {
     window.requestAnimationFrame(() => {
@@ -1934,8 +1948,8 @@ export default function ProductSubmitForm({ embedded = false }: { embedded?: boo
   }
 
   return (
-    <div className={embedded ? "w-full" : "min-h-screen bg-slate-50 px-4 py-10"}>
-      <div ref={formTopRef} className="mx-auto w-full max-w-6xl scroll-mt-6" dir="rtl">
+    <div className={embedded ? "w-full" : "min-h-screen bg-slate-50 px-4 pb-10 pt-16 sm:pt-20"}>
+      <div ref={formTopRef} className="mx-auto w-full max-w-6xl scroll-mt-20" dir="rtl">
         <div className="mb-8 rounded-[2rem] border border-slate-200 bg-white/90 px-4 py-6 text-center shadow-[0_24px_80px_rgba(15,23,42,0.06)] backdrop-blur sm:px-8 sm:py-8">
           {!embedded ? (
             <Link href="/me?view=products" className="mb-4 inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-black text-slate-500 transition hover:border-violet-200 hover:text-violet-700">
