@@ -1371,18 +1371,32 @@ function parseTimeText(value: string) {
   };
 }
 
-function sanitizeTimeText(value: string) {
+function normalizeTimeText(value: string, completed = false) {
   const digits = normalizeDigits(value).replace(/\D/g, "").slice(0, 4);
-  if (digits.length <= 2) return digits;
-  if (digits.length === 3 && Number(digits.slice(0, 2)) > 23) {
-    return `${digits.slice(0, 1)}:${digits.slice(1, 3)}`;
+  if (!digits) return completed ? "09:00" : "";
+
+  if (digits.length <= 2) {
+    if (completed) return `${clampHour(digits)}:00`;
+    if (Number(digits) > 23) return `${digits.slice(0, 1)}:${digits.slice(1, 2)}`;
+    return digits;
   }
-  return `${digits.slice(0, 2)}:${digits.slice(2, 4)}`;
+
+  const hasSingleDigitHour = digits.length === 3 && Number(digits.slice(0, 2)) > 23;
+  const rawHour = hasSingleDigitHour ? digits.slice(0, 1) : digits.slice(0, 2);
+  const rawMinute = hasSingleDigitHour ? digits.slice(1, 3) : digits.slice(2, 4);
+  const hour = clampHour(rawHour);
+  const minuteNumber = Math.max(0, Math.min(59, Number(rawMinute || "0")));
+  const minute = completed || rawMinute.length === 2 ? String(minuteNumber).padStart(2, "0") : rawMinute;
+
+  return `${hasSingleDigitHour || completed ? hour : rawHour}:${minute}`;
+}
+
+function sanitizeTimeText(value: string) {
+  return normalizeTimeText(value);
 }
 
 function formatTimeText(value: string) {
-  const { hour, minute } = parseTimeText(value);
-  return `${hour}:${minute}`;
+  return normalizeTimeText(value, true);
 }
 
 function localIsoFromDateAndTime(date: DateObject | null, hour: string, minute: string) {
@@ -1422,8 +1436,9 @@ function PersianSchedulePicker({ value, onChange }: { value: string; onChange: (
             calendarPosition="bottom-right"
             format="YYYY/MM/DD"
             placeholder="انتخاب تاریخ"
+            editable={false}
             portal
-            inputClass="h-12 w-full rounded-2xl border border-slate-200 bg-white px-4 pr-12 text-right text-base font-black text-slate-950 outline-none transition placeholder:text-slate-400 hover:border-violet-200 focus:border-violet-400 focus:ring-4 focus:ring-violet-100"
+            inputClass="h-12 w-full cursor-pointer select-none rounded-2xl border border-slate-200 bg-white px-4 pr-12 text-right text-base font-black text-slate-950 caret-transparent outline-none transition placeholder:text-slate-400 hover:border-violet-200 focus:border-violet-400 focus:ring-4 focus:ring-violet-100"
             containerClassName="w-full"
           />
         </div>
@@ -1438,6 +1453,8 @@ function PersianSchedulePicker({ value, onChange }: { value: string; onChange: (
             onChange={(event) => setTimeText(sanitizeTimeText(event.target.value))}
             onBlur={() => setTimeText((current) => formatTimeText(current))}
             inputMode="numeric"
+            pattern="[0-9]*"
+            maxLength={5}
             placeholder="09:30"
             className="h-12 w-full rounded-2xl border border-slate-200 bg-white px-4 pr-12 text-center font-mono text-xl font-black tabular-nums text-slate-950 outline-none transition placeholder:text-slate-300 hover:border-violet-200 focus:border-violet-400 focus:ring-4 focus:ring-violet-100"
             dir="ltr"
