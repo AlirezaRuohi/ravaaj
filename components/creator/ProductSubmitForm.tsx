@@ -76,7 +76,7 @@ type ProductCategory =
   | "سخت‌افزار"
   | "آموزش و محتوا";
 
-type PublishMode = "draft" | "review" | "scheduled";
+type PublishMode = "draft" | "review";
 
 interface ProductFormData {
   name: string;
@@ -262,58 +262,83 @@ function StepBar({
 }) {
   return (
     <nav className="mx-auto w-full" aria-label="مراحل ثبت محصول" dir="rtl">
-      <ol className="grid gap-3 rounded-[2rem] border border-slate-200/80 bg-white/85 p-2 shadow-[0_22px_70px_rgba(15,23,42,0.06)] backdrop-blur sm:grid-cols-2 xl:grid-cols-4">
+      <ol className="grid gap-y-7 px-1 pt-4 sm:grid-cols-2 sm:gap-x-6 xl:grid-cols-4 xl:gap-x-0">
         {STEPS.map((item, index) => {
           const active = index === step;
           const done = isStepComplete(index) && !active;
           const accessible = canNavigateTo(index);
+          const clickable = accessible && !active;
           const Icon = item.icon;
-          const stateText = active ? "در حال تکمیل" : done ? "تکمیل شده" : accessible ? "آماده" : "قفل شده";
+          const stateText = active ? "در حال تکمیل" : done ? "تکمیل شده" : accessible ? "آماده تکمیل" : "قفل شده";
+          const lineActive = active || done;
 
           return (
-            <li key={item.label}>
+            <li key={item.label} className="relative min-w-0">
+              {index < STEPS.length - 1 ? (
+                <span
+                  aria-hidden="true"
+                  className={classNames(
+                    "pointer-events-none absolute top-[31px] z-0 hidden h-1 rounded-full transition-colors duration-300 xl:block",
+                    "start-[calc(50%+42px)] w-[calc(100%-84px)]",
+                    lineActive
+                      ? "bg-gradient-to-l from-violet-500/45 to-violet-400/45"
+                      : "bg-slate-200",
+                  )}
+                />
+              ) : null}
               <button
                 type="button"
                 onClick={() => accessible && onStepClick(index)}
                 disabled={!accessible}
                 className={classNames(
-                  "group relative flex min-h-[92px] w-full items-center gap-3 overflow-hidden rounded-[1.5rem] border px-4 py-4 text-right transition-all duration-300 ease-out",
-                  active
-                    ? "border-violet-300 bg-gradient-to-br from-violet-600 to-indigo-600 text-white shadow-[0_18px_44px_rgba(124,58,237,0.25)]"
-                    : done
-                    ? "border-violet-200 bg-violet-50/90 text-violet-700 shadow-[0_12px_28px_rgba(124,58,237,0.10)] hover:-translate-y-0.5 hover:bg-violet-100/80 hover:shadow-[0_18px_42px_rgba(124,58,237,0.16)]"
-                    : accessible
-                    ? "border-slate-200 bg-white text-slate-600 hover:-translate-y-0.5 hover:border-violet-200 hover:bg-violet-50/60 hover:text-violet-700 hover:shadow-[0_14px_36px_rgba(124,58,237,0.10)]"
-                    : "cursor-not-allowed border-slate-200 bg-slate-50/80 text-slate-300 opacity-70",
+                  "group relative z-10 flex w-full min-w-0 flex-col items-center gap-2.5 rounded-[1.4rem] border border-transparent bg-transparent px-2 py-1 text-center outline-none transition duration-300 ease-out focus-visible:border-violet-200 focus-visible:bg-white/80 focus-visible:ring-4 focus-visible:ring-violet-100",
+                  clickable ? "cursor-pointer hover:opacity-100 hover:saturate-[1.06]" : "",
+                  done ? "opacity-65 hover:opacity-100" : "",
+                  !accessible ? "cursor-not-allowed opacity-40" : "",
                 )}
                 aria-current={active ? "step" : undefined}
                 aria-disabled={!accessible}
               >
                 <span
                   className={classNames(
-                    "absolute inset-x-4 bottom-0 h-1 rounded-t-full transition-all duration-300",
-                    active ? "bg-white/80" : done ? "bg-violet-500" : "bg-transparent group-hover:bg-violet-200",
-                  )}
-                />
-                <span
-                  className={classNames(
-                    "grid h-12 w-12 shrink-0 place-items-center rounded-2xl border transition-all duration-300",
+                    "relative grid h-[62px] w-[62px] shrink-0 place-items-center overflow-hidden rounded-full border-2 bg-white shadow-[0_10px_24px_rgba(15,23,42,0.08)] transition duration-300 ease-out",
                     active
-                      ? "border-white/25 bg-white/15 text-white shadow-inner"
+                      ? "animate-[productStepFloat_2.4s_ease-in-out_infinite] border-transparent bg-gradient-to-br from-violet-700 to-violet-500 text-white shadow-[0_20px_55px_rgba(109,40,217,0.22)]"
                       : done
-                      ? "border-violet-200 bg-violet-600 text-white shadow-md shadow-violet-100"
+                      ? "border-violet-200 text-violet-700 shadow-[0_10px_22px_rgba(109,40,217,0.07)] group-hover:-translate-y-1 group-hover:border-violet-300 group-hover:text-violet-700 group-hover:shadow-[0_16px_34px_rgba(109,40,217,0.14)]"
                       : accessible
-                      ? "border-violet-100 bg-violet-50 text-violet-500 group-hover:scale-105 group-hover:border-violet-200 group-hover:bg-white"
-                      : "border-slate-200 bg-white text-slate-400",
+                      ? "border-slate-200 text-slate-400 group-hover:-translate-y-1 group-hover:border-violet-300 group-hover:text-violet-700 group-hover:shadow-[0_16px_34px_rgba(109,40,217,0.14)]"
+                      : "border-slate-200 text-slate-400 shadow-none",
                   )}
                 >
-                  {done ? <Check className="h-5 w-5" strokeWidth={3} /> : <Icon className="h-5 w-5" strokeWidth={active ? 2.8 : 2.25} />}
+                  {active ? (
+                    <span className="pointer-events-none absolute inset-[-45%] animate-[productStepShine_2.8s_ease-in-out_infinite] bg-[linear-gradient(115deg,transparent_28%,rgba(255,255,255,0.34)_45%,transparent_63%)]" />
+                  ) : null}
+                  <span className="relative z-10">
+                    {done ? <Check className="h-6 w-6" strokeWidth={3} /> : <Icon className="h-6 w-6" strokeWidth={active ? 2.8 : 2.35} />}
+                  </span>
                 </span>
-                <span className="min-w-0 flex-1">
-                  <span className={classNames("block text-sm font-black", active ? "text-white" : done ? "text-violet-700" : accessible ? "text-slate-700 group-hover:text-violet-700" : "text-slate-400")}>
+                <span className="min-w-0 transition duration-300 ease-out group-hover:-translate-y-0.5">
+                  <span
+                    className={classNames(
+                      "block truncate text-sm font-black transition-colors duration-300",
+                      active ? "text-violet-700" : done ? "text-violet-700" : accessible ? "text-slate-500 group-hover:text-violet-700" : "text-slate-400",
+                    )}
+                  >
                     {item.label}
                   </span>
-                  <span className={classNames("mt-1 inline-flex rounded-full px-2.5 py-1 text-[11px] font-black", active ? "bg-white/15 text-white/90" : done ? "bg-white text-violet-600" : accessible ? "bg-slate-100 text-slate-400 group-hover:bg-white group-hover:text-violet-500" : "bg-slate-100 text-slate-300")}>
+                  <span
+                    className={classNames(
+                      "mt-1 inline-flex min-h-6 items-center justify-center rounded-full px-3 py-0.5 text-[11px] font-black transition duration-300",
+                      active
+                        ? "animate-[productStepStatePulse_1.9s_ease-in-out_infinite] bg-violet-100 text-violet-700"
+                        : done
+                        ? "bg-violet-50 text-violet-500 group-hover:bg-violet-100 group-hover:text-violet-700"
+                        : accessible
+                        ? "bg-slate-100 text-slate-400 group-hover:bg-violet-50 group-hover:text-violet-600"
+                        : "bg-slate-100 text-slate-300",
+                    )}
+                  >
                     {stateText}
                   </span>
                 </span>
@@ -322,6 +347,20 @@ function StepBar({
           );
         })}
       </ol>
+      <style>{`
+        @keyframes productStepFloat {
+          0%, 100% { transform: translateY(0) scale(1); }
+          50% { transform: translateY(-5px) scale(1.035); }
+        }
+        @keyframes productStepShine {
+          0%, 35% { transform: translateX(85%) rotate(10deg); }
+          55%, 100% { transform: translateX(-85%) rotate(10deg); }
+        }
+        @keyframes productStepStatePulse {
+          0%, 100% { box-shadow: 0 0 0 0 rgba(109, 40, 217, 0.12); }
+          50% { box-shadow: 0 0 0 8px rgba(109, 40, 217, 0); }
+        }
+      `}</style>
     </nav>
   );
 }
@@ -1326,8 +1365,8 @@ function PersianSchedulePicker({ value, onChange }: { value: string; onChange: (
     <div className="rounded-[1.7rem] border border-slate-200 bg-white p-4 shadow-[0_18px_50px_rgba(15,23,42,0.05)]" dir="rtl">
       <div className="mb-4 flex items-center justify-between gap-4 text-right">
         <div className="min-w-0">
-          <p className="text-sm font-black text-slate-950">زمان ارسال برای بررسی</p>
-          <p className="mt-1 text-xs font-bold leading-6 text-slate-500">تاریخ شمسی را انتخاب کنید و فقط ساعت را وارد کنید.</p>
+          <p className="text-sm font-black text-slate-950">تاریخ انتشار</p>
+          <p className="mt-1 text-xs font-bold leading-6 text-slate-500">تاریخ شمسی و ساعت انتشار محصول را مشخص کنید.</p>
         </div>
         <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-violet-50 text-violet-600 ring-1 ring-violet-100">
           <CalendarDays className="h-5 w-5" />
@@ -1336,7 +1375,7 @@ function PersianSchedulePicker({ value, onChange }: { value: string; onChange: (
 
       <div className="grid gap-3 md:grid-cols-[1fr_150px]">
         <label className="block rounded-2xl border border-slate-200 bg-slate-50/60 p-3 transition focus-within:border-violet-300 focus-within:bg-white focus-within:ring-4 focus-within:ring-violet-100/70">
-          <span className="mb-2 block text-xs font-black text-slate-700">تاریخ ارسال</span>
+          <span className="mb-2 block text-xs font-black text-slate-700">تاریخ انتشار</span>
           <div className="relative">
             <CalendarDays className="pointer-events-none absolute right-4 top-1/2 z-10 h-5 w-5 -translate-y-1/2 text-violet-500" />
             <DatePicker
@@ -1368,7 +1407,7 @@ function PersianSchedulePicker({ value, onChange }: { value: string; onChange: (
                 placeholder="09"
                 className="w-full border-none bg-transparent text-left font-mono text-2xl font-black tabular-nums text-slate-950 outline-none placeholder:text-slate-300"
                 dir="ltr"
-                aria-label="ساعت ارسال"
+                aria-label="ساعت انتشار"
               />
               <span className="text-2xl font-black text-slate-300">:</span>
               <span className="inline-flex min-w-[3.25rem] items-center justify-center rounded-xl bg-violet-50 px-3 py-2 text-lg font-black text-violet-600 ring-1 ring-violet-100" dir="ltr">
@@ -1380,8 +1419,88 @@ function PersianSchedulePicker({ value, onChange }: { value: string; onChange: (
       </div>
 
       <div className="mt-3 flex flex-col gap-2 rounded-2xl border border-violet-100 bg-violet-50/60 px-4 py-3 text-xs font-black text-slate-600 sm:flex-row sm:items-center sm:justify-between">
-        <span className="text-slate-500">زمان انتخاب‌شده</span>
+        <span className="text-slate-500">تاریخ انتخاب‌شده</span>
         <span className="text-violet-700" dir="ltr">{selectedDateLabel} · {normalizedHour}:00</span>
+      </div>
+    </div>
+  );
+}
+
+function formatLaunchDateLabel(value: string) {
+  if (!value) return "تاریخی انتخاب نشده";
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return "تاریخی انتخاب نشده";
+  const date = new DateObject({ date: parsed, calendar: persian, locale: persian_fa });
+  const pad = (item: number) => String(item).padStart(2, "0");
+  return `${date.format("YYYY/MM/DD")} · ${pad(parsed.getHours())}:00`;
+}
+
+function LaunchDateModal({
+  initialValue,
+  onClose,
+  onConfirm,
+  onClear,
+}: {
+  initialValue: string;
+  onClose: () => void;
+  onConfirm: (value: string) => void;
+  onClear: () => void;
+}) {
+  const [draftValue, setDraftValue] = useState(initialValue);
+
+  useEffect(() => {
+    setDraftValue(initialValue);
+  }, [initialValue]);
+
+  return (
+    <div className="fixed inset-0 z-[100] flex items-end justify-center bg-slate-950/45 p-3 backdrop-blur-sm sm:items-center" dir="rtl" role="dialog" aria-modal="true" aria-label="انتخاب تاریخ انتشار">
+      <div className="w-full max-w-2xl overflow-hidden rounded-[2rem] border border-white/60 bg-white shadow-[0_32px_90px_rgba(15,23,42,0.28)] animate-in fade-in zoom-in-95 slide-in-from-bottom-4 duration-200">
+        <div className="flex items-start justify-between gap-4 border-b border-slate-100 px-5 py-4 sm:px-6">
+          <div className="text-right">
+            <h3 className="text-lg font-black text-slate-950">تاریخ انتشار محصول</h3>
+            <p className="mt-1 text-xs font-bold leading-6 text-slate-500">این تاریخ برای ادمین ارسال می‌شود و بعد از تأیید محصول، در بخش یادآوری لانچ استفاده می‌شود.</p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl border border-slate-200 bg-white text-slate-400 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-500"
+            aria-label="بستن"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        <div className="px-5 py-5 sm:px-6">
+          <PersianSchedulePicker value={draftValue} onChange={setDraftValue} />
+          <div className="mt-4 rounded-2xl border border-violet-100 bg-violet-50/70 px-4 py-3 text-right">
+            <p className="text-xs font-black text-violet-700">تاریخ انتخاب‌شده</p>
+            <p className="mt-1 font-mono text-sm font-black text-slate-900" dir="ltr">{formatLaunchDateLabel(draftValue)}</p>
+          </div>
+        </div>
+
+        <div className="grid gap-3 border-t border-slate-100 bg-slate-50/70 px-5 py-4 sm:grid-cols-[auto_1fr_auto] sm:px-6">
+          <button
+            type="button"
+            onClick={onClear}
+            className="inline-flex h-12 items-center justify-center rounded-2xl border border-slate-200 bg-white px-5 text-xs font-black text-slate-500 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
+          >
+            حذف تاریخ
+          </button>
+          <button
+            type="button"
+            onClick={onClose}
+            className="inline-flex h-12 items-center justify-center rounded-2xl border border-slate-200 bg-white px-5 text-xs font-black text-slate-600 transition hover:bg-slate-100"
+          >
+            انصراف
+          </button>
+          <button
+            type="button"
+            onClick={() => onConfirm(draftValue)}
+            className="inline-flex h-12 items-center justify-center rounded-2xl bg-violet-600 px-6 text-xs font-black text-white shadow-lg shadow-violet-200 transition hover:-translate-y-0.5 hover:bg-violet-700"
+          >
+            ثبت تاریخ انتشار
+          </button>
+        </div>
       </div>
     </div>
   );
@@ -1412,6 +1531,22 @@ function Step4({ form, setForm, goToStep }: { form: ProductFormData; setForm: Re
     { label: "رسانه‌ها بررسی شده است", done: true },
     { label: "قوانین و شرایط تأیید شده است", done: form.acceptedTerms },
   ];
+  const [launchDateModalOpen, setLaunchDateModalOpen] = useState(false);
+  const selectedLaunchAt = form.launchAt || form.scheduledAt;
+
+  function openLaunchDateModal() {
+    setLaunchDateModalOpen(true);
+  }
+
+  function applyLaunchDate(value: string) {
+    setForm((current) => ({ ...current, launchAt: value, scheduledAt: value }));
+    setLaunchDateModalOpen(false);
+  }
+
+  function clearLaunchDate() {
+    setForm((current) => ({ ...current, launchAt: "", scheduledAt: "" }));
+    setLaunchDateModalOpen(false);
+  }
 
   return (
     <div className="space-y-5" dir="rtl">
@@ -1460,7 +1595,7 @@ function Step4({ form, setForm, goToStep }: { form: ProductFormData; setForm: Re
               </span>
               <div>
                 <h3 className="text-sm font-black text-amber-900">پس از ارسال برای بررسی</h3>
-                <p className="mt-2 text-xs font-bold leading-6 text-amber-700">محصول برای تیم بررسی ارسال می‌شود. بعد از تأیید، در صفحه محصول منتشر می‌شود.</p>
+                <p className="mt-2 text-xs font-bold leading-6 text-amber-700">محصول برای تیم بررسی ارسال می‌شود. اگر «تاریخ انتشار» انتخاب شده باشد، همان تاریخ برای ادمین ارسال می‌شود و بعد از تأیید محصول در بخش یادآوری لانچ قرار می‌گیرد.</p>
               </div>
             </div>
           </div>
@@ -1469,51 +1604,85 @@ function Step4({ form, setForm, goToStep }: { form: ProductFormData; setForm: Re
 
       <div className="grid gap-5 xl:grid-cols-2">
         <SectionCard title="تنظیمات انتشار" icon={<CalendarDays className="h-5 w-5" />}>
-          <div className="grid gap-3 sm:grid-cols-3">
-            {[
-              { key: "draft" as const, title: "پیش‌نویس", description: "فقط ذخیره شود", icon: FileText },
-              { key: "review" as const, title: "ارسال برای بررسی", description: "آماده ارسال به تیم بررسی", icon: Send },
-              { key: "scheduled" as const, title: "زمان‌بندی", description: "ارسال در زمان مشخص", icon: CalendarDays },
-            ].map((option) => {
-              const active = form.publishMode === option.key;
-              const OptionIcon = option.icon;
-              return (
-                <button
-                  key={option.key}
-                  type="button"
-                  onClick={() => setForm((current) => ({ ...current, publishMode: option.key, scheduledAt: option.key === "scheduled" ? current.scheduledAt : "", launchAt: option.key === "scheduled" ? current.launchAt : "" }))}
-                  className={classNames(
-                    "group relative overflow-hidden rounded-[1.35rem] border p-4 text-right transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_18px_42px_rgba(124,58,237,0.14)]",
-                    active
-                      ? "border-violet-300 bg-gradient-to-br from-violet-50 to-white ring-2 ring-violet-100"
-                      : "border-slate-200 bg-white hover:border-violet-200 hover:bg-violet-50/60",
-                  )}
-                >
-                  <span className={classNames("absolute inset-x-4 bottom-0 h-1 rounded-t-full transition-all", active ? "bg-violet-600" : "bg-transparent group-hover:bg-violet-200")} />
-                  <span className="flex items-start justify-between gap-3">
-                    <span className={classNames("grid h-10 w-10 shrink-0 place-items-center rounded-2xl transition-all duration-300", active ? "bg-violet-600 text-white shadow-lg shadow-violet-200" : "bg-violet-50 text-violet-500 group-hover:scale-105 group-hover:bg-white")}>
-                      <OptionIcon className="h-5 w-5" />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className={classNames("block text-sm font-black", active ? "text-violet-700" : "text-slate-900 group-hover:text-violet-700")}>{option.title}</span>
-                      <span className="mt-1 block text-[11px] font-bold leading-5 text-slate-500">{option.description}</span>
-                    </span>
-                  </span>
-                  <span className={classNames("mt-4 flex h-8 items-center justify-center rounded-full border text-[11px] font-black transition", active ? "border-violet-200 bg-white text-violet-700" : "border-slate-200 bg-slate-50 text-slate-400 group-hover:border-violet-200 group-hover:bg-white group-hover:text-violet-600")}> 
-                    {active ? "انتخاب شده" : "انتخاب"}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-          {form.publishMode === "scheduled" ? (
-            <div className="mt-4 animate-in fade-in slide-in-from-top-2 duration-300">
-              <PersianSchedulePicker
-                value={form.scheduledAt}
-                onChange={(value) => setForm((current) => current.scheduledAt === value ? current : ({ ...current, scheduledAt: value, launchAt: value }))}
-              />
+          <div className="space-y-4">
+            <div className="rounded-[1.5rem] border border-violet-100 bg-gradient-to-l from-violet-50/90 to-white p-4 text-right">
+              <p className="text-sm font-black text-slate-950">وضعیت ثبت محصول</p>
+              <p className="mt-1 text-xs font-bold leading-6 text-slate-500">محصول یا به عنوان پیش‌نویس ذخیره می‌شود یا برای بررسی ادمین ارسال می‌شود. تاریخ انتشار یک فیلد جدا و اختیاری است.</p>
             </div>
-          ) : null}
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              {[
+                { key: "draft" as const, title: "ذخیره پیش‌نویس", description: "فعلاً فقط ذخیره شود و برای ادمین ارسال نشود", icon: FileText },
+                { key: "review" as const, title: "ارسال برای بررسی", description: "محصول برای بررسی ادمین ارسال شود", icon: Send },
+              ].map((option) => {
+                const active = form.publishMode === option.key;
+                const OptionIcon = option.icon;
+                return (
+                  <button
+                    key={option.key}
+                    type="button"
+                    onClick={() => setForm((current) => ({ ...current, publishMode: option.key }))}
+                    className={classNames(
+                      "group relative overflow-hidden rounded-[1.45rem] border p-4 text-right transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_18px_42px_rgba(124,58,237,0.14)]",
+                      active
+                        ? "border-violet-300 bg-gradient-to-br from-violet-50 to-white ring-2 ring-violet-100"
+                        : "border-slate-200 bg-white hover:border-violet-200 hover:bg-violet-50/60",
+                    )}
+                  >
+                    <span className={classNames("absolute inset-x-4 bottom-0 h-1 rounded-t-full transition-all", active ? "bg-violet-600" : "bg-transparent group-hover:bg-violet-200")} />
+                    <span className="flex items-start justify-between gap-3">
+                      <span className={classNames("grid h-11 w-11 shrink-0 place-items-center rounded-2xl transition-all duration-300", active ? "bg-violet-600 text-white shadow-lg shadow-violet-200" : "bg-violet-50 text-violet-500 group-hover:scale-105 group-hover:bg-white") }>
+                        <OptionIcon className="h-5 w-5" />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className={classNames("block text-sm font-black", active ? "text-violet-700" : "text-slate-900 group-hover:text-violet-700")}>{option.title}</span>
+                        <span className="mt-1 block text-[11px] font-bold leading-5 text-slate-500">{option.description}</span>
+                      </span>
+                    </span>
+                    <span className={classNames("mt-4 flex h-8 items-center justify-center rounded-full border text-[11px] font-black transition", active ? "border-violet-200 bg-white text-violet-700" : "border-slate-200 bg-slate-50 text-slate-400 group-hover:border-violet-200 group-hover:bg-white group-hover:text-violet-600")}>
+                      {active ? "انتخاب شده" : "انتخاب"}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="rounded-[1.5rem] border border-slate-200 bg-white p-4 text-right transition-all duration-300 hover:-translate-y-0.5 hover:border-violet-200 hover:shadow-[0_16px_38px_rgba(124,58,237,0.10)]">
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex min-w-0 items-start gap-3">
+                  <span className={classNames("grid h-11 w-11 shrink-0 place-items-center rounded-2xl ring-1", selectedLaunchAt ? "bg-violet-600 text-white shadow-lg shadow-violet-200 ring-violet-200" : "bg-violet-50 text-violet-600 ring-violet-100")}>
+                    <CalendarDays className="h-5 w-5" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-sm font-black text-slate-950">تاریخ انتشار</p>
+                    <p className="mt-1 text-xs font-bold leading-6 text-slate-500">اختیاری است؛ برای ادمین ارسال می‌شود و بعد از تأیید، محصول وارد یادآوری لانچ می‌شود.</p>
+                    <p className={classNames("mt-2 inline-flex rounded-full px-3 py-1 text-xs font-black", selectedLaunchAt ? "bg-violet-50 text-violet-700 ring-1 ring-violet-100" : "bg-slate-100 text-slate-400") } dir={selectedLaunchAt ? "ltr" : "rtl"}>
+                      {selectedLaunchAt ? formatLaunchDateLabel(selectedLaunchAt) : "تاریخی انتخاب نشده"}
+                    </p>
+                  </div>
+                </div>
+                <div className="grid gap-2 sm:min-w-36">
+                  <button
+                    type="button"
+                    onClick={openLaunchDateModal}
+                    className="inline-flex h-11 items-center justify-center gap-2 rounded-2xl bg-violet-600 px-4 text-xs font-black text-white shadow-lg shadow-violet-200 transition hover:-translate-y-0.5 hover:bg-violet-700"
+                  >
+                    <CalendarDays className="h-4 w-4" />
+                    {selectedLaunchAt ? "ویرایش تاریخ" : "انتخاب تاریخ"}
+                  </button>
+                  {selectedLaunchAt ? (
+                    <button
+                      type="button"
+                      onClick={clearLaunchDate}
+                      className="inline-flex h-10 items-center justify-center rounded-2xl border border-slate-200 bg-white px-4 text-xs font-black text-slate-500 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
+                    >
+                      حذف تاریخ
+                    </button>
+                  ) : null}
+                </div>
+              </div>
+            </div>
+          </div>
         </SectionCard>
 
         <SectionCard title="قوانین و شرایط انتشار" icon={<FileText className="h-5 w-5" />}>
@@ -1532,6 +1701,15 @@ function Step4({ form, setForm, goToStep }: { form: ProductFormData; setForm: Re
           </Link>
         </SectionCard>
       </div>
+
+      {launchDateModalOpen ? (
+        <LaunchDateModal
+          initialValue={selectedLaunchAt}
+          onClose={() => setLaunchDateModalOpen(false)}
+          onConfirm={applyLaunchDate}
+          onClear={clearLaunchDate}
+        />
+      ) : null}
     </div>
   );
 }
@@ -1570,7 +1748,7 @@ export default function ProductSubmitForm({ embedded = false }: { embedded?: boo
     if (currentStep === 0) return Boolean(normalizeText(form.name) && form.category && normalizeText(form.tagline) && normalizeText(form.description) && form.stage);
     if (currentStep === 1) return true;
     if (currentStep === 2) return true;
-    return Boolean(form.acceptedTerms && (form.publishMode !== "scheduled" || form.scheduledAt));
+    return Boolean(form.acceptedTerms);
   }
 
   function markStepComplete(stepIndex: number) {
@@ -1792,7 +1970,7 @@ export default function ProductSubmitForm({ embedded = false }: { embedded?: boo
             onNext={handleNext}
             onDraft={() => saveDraft(true)}
             onSubmit={handleSubmit}
-            finalLabel={form.publishMode === "draft" ? "ذخیره پیش‌نویس" : form.publishMode === "scheduled" ? "زمان‌بندی بررسی" : "ارسال برای بررسی"}
+            finalLabel={form.publishMode === "draft" ? "ذخیره پیش‌نویس" : "ارسال برای بررسی"}
           />
         </div>
       </div>
