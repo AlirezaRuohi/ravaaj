@@ -1327,15 +1327,14 @@ function FaqTab({ product }: { product: ProductDetail }) {
                 >
                   <div className="min-h-0 overflow-hidden">
                     <div className="px-4 pb-4 sm:px-5 sm:pb-5">
-                      <div
-                        className={cn(
-                          "rounded-[1.35rem] border px-4 py-3 text-right transition-all duration-500",
-                          isOpen
-                            ? "border-violet-100/80 bg-white/90 shadow-inner shadow-violet-50/70"
-                            : "border-transparent bg-white/0 shadow-none"
-                        )}
-                      >
-                        <p className="whitespace-pre-line text-sm font-semibold leading-8 text-slate-600">{item.answer}</p>
+                      <div className="pt-3 text-right sm:pt-4">
+                        <span
+                          className={cn(
+                            "mb-3 block h-px rounded-full bg-gradient-to-l from-transparent via-slate-200 to-transparent transition-all duration-500 sm:mb-4",
+                            isOpen ? "scale-x-100 opacity-100" : "scale-x-75 opacity-0"
+                          )}
+                        />
+                        <p className="whitespace-pre-line px-1 text-sm font-semibold leading-8 text-slate-600 sm:px-2">{item.answer}</p>
                       </div>
                     </div>
                   </div>
