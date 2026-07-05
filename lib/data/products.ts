@@ -838,14 +838,14 @@ export async function dbCreateProduct(input: ProductSubmission, owner: { id: str
 export async function dbUpdateProduct(
   slug: string,
   userId: string,
-  fields: { name?: string; tagline?: string; shortDescription?: string; description?: string; category?: string; stage?: string; tags?: unknown; iconUrl?: string; iconImageUrl?: string; iconImageName?: string; coverUrl?: string; coverImageUrl?: string; coverImageName?: string; videoUrl?: string; videoFileUrl?: string; gallery?: unknown; galleryUrls?: unknown; galleryNames?: unknown; documents?: unknown; features?: unknown; suitableFor?: unknown; problem?: string; solution?: string; competitiveAdvantage?: string; businessModel?: string; targetMarkets?: string; faq?: unknown; relatedLinks?: string; notes?: string; allowVotes?: boolean; allowDiscussions?: boolean; allowSupport?: boolean; publishMode?: string; scheduledAt?: string; badges?: unknown; relatedProducts?: unknown; updates?: unknown; website?: string; platform?: string; language?: string; accessModel?: string; launchAt?: string },
+  fields: { name?: string; tagline?: string; shortDescription?: string; description?: string; category?: string; stage?: string; tags?: unknown; iconUrl?: string; iconImageUrl?: string; iconImageName?: string; coverUrl?: string; coverImageUrl?: string; coverImageName?: string; videoUrl?: string; videoFileUrl?: string; gallery?: unknown; galleryUrls?: unknown; galleryNames?: unknown; documents?: unknown; features?: unknown; suitableFor?: unknown; problem?: string; solution?: string; competitiveAdvantage?: string; businessModel?: string; targetMarkets?: string; faq?: unknown; relatedLinks?: string; notes?: string; allowVotes?: boolean; allowDiscussions?: boolean; allowSupport?: boolean; publishMode?: string; scheduledAt?: string; badges?: unknown; relatedProducts?: unknown; updates?: unknown; price?: string; priceLabel?: string; priceNote?: string; website?: string; platform?: string; language?: string; accessModel?: string; launchAt?: string },
 ) {
   const p = await prisma.product.findUnique({ where: { slug }, select: { creatorId: true, metadata: true, coverImage: true, gallery: true, title: true, tags: true } });
   if (!p) return { ok: false as const, status: 404, error: "Product not found" };
   if (p.creatorId !== userId) return { ok: false as const, status: 403, error: "Not your product" };
 
   const meta = (p.metadata ?? {}) as Record<string, unknown>;
-  const data: { title?: string; tagline?: string | null; description?: string | null; category?: string | null; stage?: string | null; status?: ReviewStatus; tags?: object; coverImage?: string | null; videoUrl?: string | null; gallery?: object; website?: string | null } = {};
+  const data: { title?: string; tagline?: string | null; description?: string | null; category?: string | null; stage?: string | null; status?: ReviewStatus; tags?: object; coverImage?: string | null; videoUrl?: string | null; gallery?: object; website?: string | null; priceLabel?: string | null; priceNote?: string | null } = {};
   if (typeof fields.name === "string" && fields.name.trim()) { data.title = fields.name.trim(); meta.name = data.title; }
   if (typeof fields.tagline === "string") { data.tagline = fields.tagline.trim() || null; meta.tagline = data.tagline || ""; }
   if (typeof fields.shortDescription === "string") { meta.shortDescription = fields.shortDescription.trim(); meta.heroDescription = meta.shortDescription; }
@@ -859,6 +859,18 @@ export async function dbUpdateProduct(
     if (fields.publishMode === "review" || fields.publishMode === "scheduled") data.status = ReviewStatus.pending_review;
   }
   // اطلاعاتِ محصول (قابلِ ویرایش): لینک رسمی + پلتفرم + زبان + مدلِ دسترسی → در metadata.
+  const incomingPriceLabel = typeof fields.priceLabel === "string" ? fields.priceLabel : fields.price;
+  if (typeof incomingPriceLabel === "string") {
+    const priceLabel = incomingPriceLabel.trim();
+    data.priceLabel = priceLabel || null;
+    meta.price = priceLabel;
+    meta.priceLabel = priceLabel;
+  }
+  if (typeof fields.priceNote === "string") {
+    const priceNote = fields.priceNote.trim();
+    data.priceNote = priceNote || null;
+    meta.priceNote = priceNote;
+  }
   if (typeof fields.website === "string") { const w = fields.website.trim(); data.website = w || null; meta.officialUrl = w; }
   if (typeof fields.platform === "string") meta.platform = fields.platform.trim();
   if (typeof fields.language === "string") meta.language = fields.language.trim();

@@ -38,7 +38,7 @@ export async function GET() {
   return NextResponse.json({
     loggedIn: true,
     products: rows.map((p) => {
-      const meta = (p.metadata ?? {}) as PublicProductMetadata & { platform?: string; language?: string; accessModel?: string; videoUrl?: string; badges?: unknown; relatedProducts?: unknown; updates?: unknown };
+      const meta = (p.metadata ?? {}) as PublicProductMetadata & { platform?: string; language?: string; accessModel?: string; videoUrl?: string; badges?: unknown; relatedProducts?: unknown; updates?: unknown; features?: unknown; suitableFor?: unknown; problem?: unknown; solution?: unknown; competitiveAdvantage?: unknown; faq?: unknown; relatedLinks?: unknown; notes?: unknown };
       const gallery = Array.isArray(p.gallery) ? p.gallery : Array.isArray(meta.gallery) ? meta.gallery : [];
       return {
         slug: p.slug,
@@ -60,6 +60,16 @@ export async function GET() {
         platform: meta.platform ?? "",
         language: meta.language ?? "",
         accessModel: meta.accessModel ?? "",
+        price: p.priceLabel ?? "",
+        priceNote: p.priceNote ?? "",
+        problem: typeof meta.problem === "string" ? meta.problem : "",
+        solution: typeof meta.solution === "string" ? meta.solution : "",
+        competitiveAdvantage: typeof meta.competitiveAdvantage === "string" ? meta.competitiveAdvantage : "",
+        features: Array.isArray(meta.features) ? meta.features.filter((x) => typeof x === "string") : [],
+        suitableFor: Array.isArray(meta.suitableFor) ? meta.suitableFor.filter((x) => typeof x === "string") : [],
+        faq: Array.isArray(meta.faq) ? meta.faq : [],
+        relatedLinks: typeof meta.relatedLinks === "string" ? meta.relatedLinks : "",
+        notes: typeof meta.notes === "string" ? meta.notes : "",
         videoUrl: p.videoUrl ?? (typeof meta.videoUrl === "string" ? meta.videoUrl : ""),
         gallery,
         badges: normalizeProductBadges(meta.badges, p.tags),

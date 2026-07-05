@@ -1490,6 +1490,16 @@ type ProductDashboardItem = WorkItem & {
   platform: string;
   language: string;
   accessModel: string;
+  price: string;
+  priceNote: string;
+  problem: string;
+  solution: string;
+  competitiveAdvantage: string;
+  features: string[];
+  suitableFor: string[];
+  faq: ProductFaqItem[];
+  relatedLinks: string;
+  notes: string;
   createdAtISO: string;
 };
 
@@ -1506,6 +1516,30 @@ type ProductManageDiscussion = {
 type ProductGalleryItem = { src: string; alt?: string; title?: string; type?: string };
 type ProductBadgeItem = { title: string; description?: string; imageUrl?: string; link?: string; type?: string };
 type ProductUpdateItem = { id?: string; title: string; type: string; date: string; description: string };
+type ProductFaqItem = { question: string; answer: string };
+type ProductEditValues = {
+  name: string;
+  tagline: string;
+  shortDescription: string;
+  description: string;
+  category: string;
+  platform: string;
+  language: string;
+  accessModel: string;
+  website: string;
+  price: string;
+  priceNote: string;
+  problem: string;
+  solution: string;
+  competitiveAdvantage: string;
+  features: string[];
+  suitableFor: string[];
+  faq: ProductFaqItem[];
+  badges: ProductBadgeItem[];
+  relatedProducts: string[];
+  relatedLinks: string;
+  notes: string;
+};
 type ProductOptionItem = { slug: string; name: string; tagline?: string; cover?: string; icon?: string; category?: string };
 
 type ProductUpdateTypeTone = "slate" | "violet" | "sky" | "rose" | "amber" | "indigo" | "blue" | "fuchsia";
@@ -1723,6 +1757,32 @@ function normalizeProductUpdatesForDashboard(value: unknown): ProductUpdateItem[
       };
     })
     .filter((item): item is ProductUpdateItem => item !== null);
+}
+
+
+function normalizeProductFaqForDashboard(value: unknown): ProductFaqItem[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .map((item): ProductFaqItem | null => {
+      if (!item || typeof item !== "object" || Array.isArray(item)) return null;
+      const record = item as Record<string, unknown>;
+      const question = typeof record.question === "string" ? record.question.trim() : "";
+      const answer = typeof record.answer === "string" ? record.answer.trim() : "";
+      if (!question || !answer) return null;
+      return { question, answer };
+    })
+    .filter((item): item is ProductFaqItem => item !== null);
+}
+
+function dashboardListFromText(value: string): string[] {
+  return value
+    .split(/[\n،,]/g)
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
+function dashboardTextFromList(value: string[]): string {
+  return value.join("\n");
 }
 
 function productListFromText(value: string): string[] {
@@ -3011,7 +3071,7 @@ function ProductsDashboardPanel() {
     };
     fetch("/api/me/products", { credentials: "include" })
       .then((r) => r.json())
-      .then((d: { products?: Array<{ slug: string; title: string; tagline?: string; shortDescription?: string; description?: string; category?: string; status: string; viewCount?: number; saveCount?: number; reactionCount?: number; discussionCount?: number; supportCount?: number; followerCount?: number; cover?: string; icon?: string; videoUrl?: string; gallery?: ProductGalleryItem[]; badges?: unknown; relatedProducts?: string[]; updates?: unknown; website?: string; platform?: string; language?: string; accessModel?: string; createdAt?: string }> }) => {
+      .then((d: { products?: Array<{ slug: string; title: string; tagline?: string; shortDescription?: string; description?: string; category?: string; status: string; viewCount?: number; saveCount?: number; reactionCount?: number; discussionCount?: number; supportCount?: number; followerCount?: number; cover?: string; icon?: string; videoUrl?: string; gallery?: ProductGalleryItem[]; badges?: unknown; relatedProducts?: string[]; updates?: unknown; features?: unknown; suitableFor?: unknown; faq?: unknown; website?: string; platform?: string; language?: string; accessModel?: string; price?: string; priceNote?: string; problem?: string; solution?: string; competitiveAdvantage?: string; relatedLinks?: string; notes?: string; createdAt?: string }> }) => {
         if (!active) return;
         const mapped: ProductDashboardItem[] = (d.products ?? []).map((p, i) => {
           const s = STATUS_FA[p.status] ?? { label: p.status, tone: "violet" as Tone, action: "مشاهده" };
@@ -3050,6 +3110,16 @@ function ProductsDashboardPanel() {
             platform: p.platform ?? "",
             language: p.language ?? "",
             accessModel: p.accessModel ?? "",
+            price: p.price ?? "",
+            priceNote: p.priceNote ?? "",
+            problem: p.problem ?? "",
+            solution: p.solution ?? "",
+            competitiveAdvantage: p.competitiveAdvantage ?? "",
+            features: Array.isArray(p.features) ? p.features.filter((item): item is string => typeof item === "string") : [],
+            suitableFor: Array.isArray(p.suitableFor) ? p.suitableFor.filter((item): item is string => typeof item === "string") : [],
+            faq: normalizeProductFaqForDashboard(p.faq),
+            relatedLinks: p.relatedLinks ?? "",
+            notes: p.notes ?? "",
             createdAtISO: p.createdAt ?? "",
           };
         });
@@ -3095,7 +3165,7 @@ function ProductsDashboardPanel() {
     setPage(1);
   }
 
-  const patchFields = (p: ProductDashboardItem, vals: Record<string, string>): ProductDashboardItem => ({
+  const patchFields = (p: ProductDashboardItem, vals: ProductEditValues): ProductDashboardItem => ({
     ...p,
     title: vals.name,
     name: vals.name,
@@ -3104,15 +3174,25 @@ function ProductsDashboardPanel() {
     shortDescription: vals.shortDescription,
     description: vals.description,
     category: vals.category,
-    platform: vals.platform ?? p.platform,
-    language: vals.language ?? p.language,
-    accessModel: vals.accessModel ?? p.accessModel,
-    website: vals.website ?? p.website,
-    badges: p.badges,
-    relatedProducts: p.relatedProducts,
+    platform: vals.platform,
+    language: vals.language,
+    accessModel: vals.accessModel,
+    website: vals.website,
+    price: vals.price,
+    priceNote: vals.priceNote,
+    problem: vals.problem,
+    solution: vals.solution,
+    competitiveAdvantage: vals.competitiveAdvantage,
+    features: vals.features,
+    suitableFor: vals.suitableFor,
+    faq: vals.faq,
+    badges: vals.badges,
+    relatedProducts: vals.relatedProducts,
+    relatedLinks: vals.relatedLinks,
+    notes: vals.notes,
   });
 
-  const saveEdit = async (vals: Record<string, string>) => {
+  const saveEdit = async (vals: ProductEditValues) => {
     if (!editing) return;
     const slug = editing.slug;
     const previousProducts = products;
@@ -3125,7 +3205,29 @@ function ProductsDashboardPanel() {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ name: vals.name, tagline: vals.tagline, shortDescription: vals.shortDescription, description: vals.description, category: vals.category, platform: vals.platform, language: vals.language, accessModel: vals.accessModel, website: vals.website }),
+        body: JSON.stringify({
+          name: vals.name,
+          tagline: vals.tagline,
+          shortDescription: vals.shortDescription,
+          description: vals.description,
+          category: vals.category,
+          platform: vals.platform,
+          language: vals.language,
+          accessModel: vals.accessModel,
+          website: vals.website,
+          price: vals.price,
+          priceNote: vals.priceNote,
+          problem: vals.problem,
+          solution: vals.solution,
+          competitiveAdvantage: vals.competitiveAdvantage,
+          features: vals.features,
+          suitableFor: vals.suitableFor,
+          faq: vals.faq,
+          badges: vals.badges,
+          relatedProducts: vals.relatedProducts,
+          relatedLinks: vals.relatedLinks,
+          notes: vals.notes,
+        }),
       });
       if (!res.ok) throw new Error("save failed");
       showDashboardToast({ type: "success", title: "تغییرات محصول ذخیره شد" });
@@ -3163,20 +3265,8 @@ function ProductsDashboardPanel() {
   const productModals = (
     <>
       {editing ? (
-        <EditEntityModal
-          heading="ویرایش محصول"
-          fields={[
-            { key: "name", label: "نام محصول" },
-            { key: "tagline", label: "توضیح زیر عنوان", maxLength: PRODUCT_TAGLINE_MAX_LENGTH, hint: `${(editing.tagline ?? "").length}/${PRODUCT_TAGLINE_MAX_LENGTH} کاراکتر` },
-            { key: "shortDescription", label: "توضیح کوتاه", type: "textarea", maxLength: PRODUCT_SHORT_DESCRIPTION_MAX_LENGTH, hint: "یک توضیح کوتاه که زیر نام و آیکون صفحه محصول نمایش داده می‌شود." },
-            { key: "description", label: "معرفی کامل محصول", type: "textarea", maxLength: PRODUCT_DESCRIPTION_MAX_LENGTH },
-            { key: "category", label: "دسته‌بندی" },
-            { key: "platform", label: "پلتفرم" },
-            { key: "language", label: "زبان" },
-            { key: "accessModel", label: "مدل دسترسی" },
-            { key: "website", label: "لینک رسمی" },
-          ]}
-          initial={{ name: editing.name, tagline: editing.tagline, shortDescription: editing.shortDescription, category: editing.category, platform: editing.platform, language: editing.language, accessModel: editing.accessModel, website: editing.website, description: editing.description }}
+        <ProductEditModal
+          product={editing}
           onSave={saveEdit}
           onCancel={() => setEditing(null)}
         />
@@ -5401,6 +5491,275 @@ function ConfirmDeleteModal({ message, title = "حذف از داشبورد", con
         </div>
       </div>
     </ModalPortal>
+  );
+}
+
+
+function ProductEditModal({ product, onSave, onCancel }: { product: ProductDashboardItem; onSave: (values: ProductEditValues) => void; onCancel: () => void }) {
+  const [values, setValues] = useState<ProductEditValues>({
+    name: product.name,
+    tagline: product.tagline,
+    shortDescription: product.shortDescription,
+    description: product.description,
+    category: product.category,
+    platform: product.platform,
+    language: product.language,
+    accessModel: product.accessModel,
+    website: product.website,
+    price: product.price,
+    priceNote: product.priceNote,
+    problem: product.problem,
+    solution: product.solution,
+    competitiveAdvantage: product.competitiveAdvantage,
+    features: product.features,
+    suitableFor: product.suitableFor,
+    faq: product.faq,
+    badges: product.badges,
+    relatedProducts: product.relatedProducts,
+    relatedLinks: product.relatedLinks,
+    notes: product.notes,
+  });
+  const [featuresText, setFeaturesText] = useState(dashboardTextFromList(product.features));
+  const [suitableForText, setSuitableForText] = useState(dashboardTextFromList(product.suitableFor));
+  const [relatedProductsText, setRelatedProductsText] = useState(dashboardTextFromList(product.relatedProducts));
+  const [faqQuestion, setFaqQuestion] = useState("");
+  const [faqAnswer, setFaqAnswer] = useState("");
+  const [badgeDraft, setBadgeDraft] = useState<ProductBadgeItem>({ title: "", type: "", description: "", imageUrl: "", link: "" });
+
+  const set = <K extends keyof ProductEditValues>(key: K, value: ProductEditValues[K]) => setValues((current) => ({ ...current, [key]: value }));
+  const setBadge = <K extends keyof ProductBadgeItem>(key: K, value: ProductBadgeItem[K]) => setBadgeDraft((current) => ({ ...current, [key]: value }));
+
+  function addFaqItem() {
+    const question = faqQuestion.trim();
+    const answer = faqAnswer.trim();
+    if (!question || !answer || values.faq.length >= 8) return;
+    set("faq", [...values.faq, { question, answer }]);
+    setFaqQuestion("");
+    setFaqAnswer("");
+  }
+
+  function addBadgeItem() {
+    const title = badgeDraft.title.trim();
+    if (!title || values.badges.length >= 8) return;
+    const exists = values.badges.some((badge) => badge.title.trim() === title);
+    if (exists) {
+      showDashboardToast({ type: "warning", title: "این نشان قبلاً اضافه شده است" });
+      return;
+    }
+    set("badges", [
+      ...values.badges,
+      {
+        title,
+        type: badgeDraft.type?.trim() || "نشان",
+        description: badgeDraft.description?.trim() || "",
+        imageUrl: badgeDraft.imageUrl?.trim() || "",
+        link: badgeDraft.link?.trim() || "",
+      },
+    ]);
+    setBadgeDraft({ title: "", type: "", description: "", imageUrl: "", link: "" });
+  }
+
+  function submit() {
+    const name = values.name.trim();
+    if (!name) {
+      showDashboardToast({ type: "warning", title: "نام محصول را وارد کن" });
+      return;
+    }
+    onSave({
+      ...values,
+      name,
+      tagline: values.tagline.trim(),
+      shortDescription: values.shortDescription.trim(),
+      description: values.description.trim(),
+      category: values.category.trim(),
+      platform: values.platform.trim(),
+      language: values.language.trim(),
+      accessModel: values.accessModel.trim(),
+      website: values.website.trim(),
+      price: values.price.trim(),
+      priceNote: values.priceNote.trim(),
+      problem: values.problem.trim(),
+      solution: values.solution.trim(),
+      competitiveAdvantage: values.competitiveAdvantage.trim(),
+      relatedLinks: values.relatedLinks.trim(),
+      notes: values.notes.trim(),
+      features: dashboardListFromText(featuresText),
+      suitableFor: dashboardListFromText(suitableForText),
+      relatedProducts: dashboardListFromText(relatedProductsText),
+      faq: values.faq.map((item) => ({ question: item.question.trim(), answer: item.answer.trim() })).filter((item) => item.question && item.answer),
+      badges: values.badges
+        .map((badge) => ({
+          title: badge.title.trim(),
+          type: badge.type?.trim() || "نشان",
+          description: badge.description?.trim() || "",
+          imageUrl: badge.imageUrl?.trim() || "",
+          link: badge.link?.trim() || "",
+        }))
+        .filter((badge) => badge.title),
+    });
+  }
+
+  return (
+    <ModalPortal onClose={onCancel}>
+      <div className="ravaj-scroll dashboard-panel-enter max-h-[calc(100dvh-32px)] w-full max-w-4xl overflow-auto rounded-[1.8rem] border border-slate-100 bg-white text-right shadow-[0_30px_90px_rgba(76,29,149,0.18)]" onClick={(e) => e.stopPropagation()}>
+        <div className="sticky top-0 z-10 border-b border-slate-100 bg-white/92 px-5 py-4 backdrop-blur-xl">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-violet-50 text-violet-600"><Pencil className="h-5 w-5" /></span>
+              <div>
+                <h3 className="text-base font-black text-slate-900">ویرایش محصول</h3>
+                <p className="mt-1 text-[11px] font-bold text-slate-400">فیلدهای اصلی فرم ثبت محصول اینجا هم قابل ویرایش هستند.</p>
+              </div>
+            </div>
+            <button type="button" onClick={onCancel} className="grid h-9 w-9 place-items-center rounded-2xl bg-slate-50 text-slate-400 ring-1 ring-slate-100 transition hover:bg-rose-50 hover:text-rose-600"><X className="h-4 w-4" /></button>
+          </div>
+        </div>
+
+        <div className="grid gap-4 p-5 lg:grid-cols-2">
+          <section className="rounded-[1.4rem] border border-slate-100 bg-slate-50/60 p-4 lg:col-span-2">
+            <div className="mb-3 flex items-center gap-2 text-sm font-black text-slate-900"><Box className="h-4 w-4 text-violet-600" /> اطلاعات اصلی</div>
+            <div className="grid gap-3 md:grid-cols-2">
+              <DashboardEditInput label="نام محصول" value={values.name} onChange={(v) => set("name", v)} />
+              <DashboardEditInput label="دسته‌بندی" value={values.category} onChange={(v) => set("category", v)} />
+              <DashboardEditInput label="توضیح زیر عنوان" value={values.tagline} onChange={(v) => set("tagline", v)} maxLength={PRODUCT_TAGLINE_MAX_LENGTH} />
+              <DashboardEditInput label="توضیح کوتاه" value={values.shortDescription} onChange={(v) => set("shortDescription", v)} maxLength={PRODUCT_SHORT_DESCRIPTION_MAX_LENGTH} />
+              <div className="md:col-span-2">
+                <DashboardEditTextArea label="معرفی کامل محصول" value={values.description} onChange={(v) => set("description", v)} maxLength={PRODUCT_DESCRIPTION_MAX_LENGTH} rows={5} />
+              </div>
+            </div>
+          </section>
+
+          <section className="rounded-[1.4rem] border border-slate-100 bg-white p-4">
+            <div className="mb-3 flex items-center gap-2 text-sm font-black text-slate-900"><Sparkles className="h-4 w-4 text-violet-600" /> درباره و ارزش محصول</div>
+            <div className="space-y-3">
+              <DashboardEditTextArea label="مسئله‌ای که محصول حل می‌کند" value={values.problem} onChange={(v) => set("problem", v)} rows={3} />
+              <DashboardEditTextArea label="راه‌حل / ارزش پیشنهادی" value={values.solution} onChange={(v) => set("solution", v)} rows={3} />
+              <DashboardEditInput label="مزیت رقابتی" value={values.competitiveAdvantage} onChange={(v) => set("competitiveAdvantage", v)} />
+            </div>
+          </section>
+
+          <section className="rounded-[1.4rem] border border-slate-100 bg-white p-4">
+            <div className="mb-3 flex items-center gap-2 text-sm font-black text-slate-900"><Link2 className="h-4 w-4 text-violet-600" /> پلتفرم، دسترسی و قیمت</div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <DashboardEditInput label="پلتفرم" value={values.platform} onChange={(v) => set("platform", v)} />
+              <DashboardEditInput label="زبان" value={values.language} onChange={(v) => set("language", v)} />
+              <DashboardEditInput label="نوع دسترسی" value={values.accessModel} onChange={(v) => set("accessModel", v)} />
+              <DashboardEditInput label="قیمت نمایشی" value={values.price} onChange={(v) => set("price", v)} />
+              <div className="sm:col-span-2">
+                <DashboardEditInput label="لینک رسمی" value={values.website} onChange={(v) => set("website", v)} dir="ltr" />
+              </div>
+              <div className="sm:col-span-2">
+                <DashboardEditTextArea label="یادداشت قیمت" value={values.priceNote} onChange={(v) => set("priceNote", v)} rows={2} />
+              </div>
+            </div>
+          </section>
+
+          <section className="rounded-[1.4rem] border border-slate-100 bg-white p-4">
+            <div className="mb-3 flex items-center gap-2 text-sm font-black text-slate-900"><ClipboardList className="h-4 w-4 text-violet-600" /> ویژگی‌ها و مناسب برای</div>
+            <div className="space-y-3">
+              <DashboardEditTextArea label="ویژگی‌های کلیدی" hint="هر خط یک ویژگی." value={featuresText} onChange={setFeaturesText} rows={5} />
+              <DashboardEditTextArea label="مناسب برای" hint="هر خط یک مخاطب." value={suitableForText} onChange={setSuitableForText} rows={5} />
+            </div>
+          </section>
+
+          <section className="rounded-[1.4rem] border border-slate-100 bg-white p-4">
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-sm font-black text-slate-900"><HelpCircle className="h-4 w-4 text-violet-600" /> پرسش‌های متداول</div>
+              <span className="rounded-full bg-violet-50 px-2.5 py-1 text-[10px] font-black text-violet-700 ring-1 ring-violet-100">{values.faq.length.toLocaleString("fa-IR")} / ۸</span>
+            </div>
+            <div className="space-y-2 rounded-2xl bg-slate-50 p-3 ring-1 ring-slate-100">
+              <DashboardEditInput label="سؤال" value={faqQuestion} onChange={setFaqQuestion} />
+              <DashboardEditTextArea label="پاسخ" value={faqAnswer} onChange={setFaqAnswer} rows={2} />
+              <button type="button" onClick={addFaqItem} disabled={!faqQuestion.trim() || !faqAnswer.trim() || values.faq.length >= 8} className="inline-flex h-10 items-center gap-2 rounded-2xl bg-violet-700 px-4 text-xs font-black text-white transition hover:bg-violet-800 disabled:opacity-50"><Plus className="h-4 w-4" /> افزودن پرسش</button>
+            </div>
+            {values.faq.length ? (
+              <div className="mt-3 space-y-2">
+                {values.faq.map((item, index) => (
+                  <article key={`${item.question}-${index}`} className="rounded-2xl border border-slate-100 bg-white p-3">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs font-black text-slate-900">{item.question}</p>
+                        <p className="mt-1 whitespace-pre-line text-[11px] font-bold leading-6 text-slate-500">{item.answer}</p>
+                      </div>
+                      <button type="button" onClick={() => set("faq", values.faq.filter((_, itemIndex) => itemIndex !== index))} className="grid h-8 w-8 shrink-0 place-items-center rounded-xl text-slate-300 transition hover:bg-rose-50 hover:text-rose-500"><Trash2 className="h-3.5 w-3.5" /></button>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            ) : null}
+          </section>
+
+          <section className="rounded-[1.4rem] border border-slate-100 bg-white p-4">
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-sm font-black text-slate-900"><Award className="h-4 w-4 text-violet-600" /> نشان‌ها، رتبه‌ها و مجوزها</div>
+              <span className="rounded-full bg-amber-50 px-2.5 py-1 text-[10px] font-black text-amber-700 ring-1 ring-amber-100">{values.badges.length.toLocaleString("fa-IR")} / ۸</span>
+            </div>
+            <div className="grid gap-2 rounded-2xl bg-amber-50/50 p-3 ring-1 ring-amber-100 sm:grid-cols-2">
+              <DashboardEditInput label="عنوان نشان" value={badgeDraft.title} onChange={(v) => setBadge("title", v)} />
+              <DashboardEditInput label="نوع" value={badgeDraft.type ?? ""} onChange={(v) => setBadge("type", v)} placeholder="نشان / رتبه / مجوز" />
+              <DashboardEditInput label="لینک مرجع" value={badgeDraft.link ?? ""} onChange={(v) => setBadge("link", v)} dir="ltr" />
+              <DashboardEditInput label="تصویر نشان" value={badgeDraft.imageUrl ?? ""} onChange={(v) => setBadge("imageUrl", v)} dir="ltr" />
+              <div className="sm:col-span-2">
+                <DashboardEditTextArea label="توضیح" value={badgeDraft.description ?? ""} onChange={(v) => setBadge("description", v)} rows={2} />
+              </div>
+              <button type="button" onClick={addBadgeItem} disabled={!badgeDraft.title.trim() || values.badges.length >= 8} className="inline-flex h-10 w-fit items-center gap-2 rounded-2xl bg-amber-500 px-4 text-xs font-black text-white transition hover:bg-amber-600 disabled:opacity-50"><Plus className="h-4 w-4" /> افزودن نشان</button>
+            </div>
+            {values.badges.length ? (
+              <div className="mt-3 flex flex-wrap gap-2">
+                {values.badges.map((badge, index) => (
+                  <span key={`${badge.title}-${index}`} className="group inline-flex items-center gap-2 rounded-2xl bg-white px-3 py-2 text-xs font-black text-slate-700 ring-1 ring-amber-100">
+                    <span className="text-amber-700">{badge.type || "نشان"}</span>
+                    {badge.title}
+                    <button type="button" onClick={() => set("badges", values.badges.filter((_, itemIndex) => itemIndex !== index))} className="grid h-5 w-5 place-items-center rounded-full text-slate-300 transition group-hover:text-rose-500"><X className="h-3.5 w-3.5" /></button>
+                  </span>
+                ))}
+              </div>
+            ) : null}
+          </section>
+
+          <section className="rounded-[1.4rem] border border-slate-100 bg-white p-4">
+            <div className="mb-3 flex items-center gap-2 text-sm font-black text-slate-900"><Link2 className="h-4 w-4 text-violet-600" /> محصولات و لینک‌های مرتبط</div>
+            <div className="space-y-3">
+              <DashboardEditTextArea label="محصولات مرتبط" hint="هر خط نام یا اسلاگ یک محصول." value={relatedProductsText} onChange={setRelatedProductsText} rows={4} />
+              <DashboardEditTextArea label="لینک‌های مرتبط" value={values.relatedLinks} onChange={(v) => set("relatedLinks", v)} rows={3} />
+              <DashboardEditTextArea label="یادداشت‌های اضافی" value={values.notes} onChange={(v) => set("notes", v)} rows={3} />
+            </div>
+          </section>
+        </div>
+
+        <div className="sticky bottom-0 z-10 flex gap-2 border-t border-slate-100 bg-white/92 px-5 py-4 backdrop-blur-xl">
+          <button type="button" onClick={submit} className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-2xl bg-violet-700 px-4 text-sm font-black text-white transition hover:-translate-y-0.5 hover:bg-violet-800">
+            <CheckCircle2 className="h-4 w-4" /> ذخیره تغییرات
+          </button>
+          <button type="button" onClick={onCancel} className="inline-flex h-11 items-center justify-center rounded-2xl bg-slate-100 px-5 text-sm font-black text-slate-600 transition hover:bg-slate-200">انصراف</button>
+        </div>
+      </div>
+    </ModalPortal>
+  );
+}
+
+function DashboardEditInput({ label, value, onChange, placeholder, maxLength, dir = "rtl" }: { label: string; value: string; onChange: (value: string) => void; placeholder?: string; maxLength?: number; dir?: "rtl" | "ltr" }) {
+  return (
+    <label className="block">
+      <span className="mb-1.5 block text-xs font-black text-slate-600">{label}</span>
+      <div className="relative">
+        <input value={value} maxLength={maxLength} dir={dir} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} className="h-11 w-full rounded-2xl border border-slate-200 bg-white px-3 text-sm font-bold text-slate-800 outline-none transition placeholder:text-slate-300 focus:border-violet-300 focus:ring-4 focus:ring-violet-100" />
+        {maxLength ? <span className="pointer-events-none absolute bottom-1.5 left-2 rounded-full bg-white/85 px-2 py-0.5 text-[10px] font-black text-slate-400">{value.length}/{maxLength}</span> : null}
+      </div>
+    </label>
+  );
+}
+
+function DashboardEditTextArea({ label, value, onChange, placeholder, maxLength, rows = 3, hint }: { label: string; value: string; onChange: (value: string) => void; placeholder?: string; maxLength?: number; rows?: number; hint?: string }) {
+  return (
+    <label className="block">
+      <span className="mb-1.5 block text-xs font-black text-slate-600">{label}</span>
+      {hint ? <span className="mb-1.5 block text-[11px] font-bold leading-5 text-slate-400">{hint}</span> : null}
+      <div className="relative">
+        <textarea value={value} rows={rows} maxLength={maxLength} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} className="w-full resize-none rounded-2xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold leading-7 text-slate-700 outline-none transition placeholder:text-slate-300 focus:border-violet-300 focus:ring-4 focus:ring-violet-100" />
+        {maxLength ? <span className="pointer-events-none absolute bottom-2 left-3 rounded-full bg-white/85 px-2 py-0.5 text-[10px] font-black text-slate-400">{value.length}/{maxLength}</span> : null}
+      </div>
+    </label>
   );
 }
 
