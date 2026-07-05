@@ -1257,46 +1257,92 @@ function IntroTab({ product, onCreatorChat }: { product: ProductDetail; onCreato
 
 function FaqTab({ product }: { product: ProductDetail }) {
   const faqItems = getVisibleFaqItems(product);
+  const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(faqItems.length ? 0 : null);
+
+  useEffect(() => {
+    setOpenFaqIndex((current) => {
+      if (!faqItems.length) return null;
+      if (current === null || current >= faqItems.length) return 0;
+      return current;
+    });
+  }, [faqItems.length]);
 
   return (
     <Card title="پرسش‌های متداول">
       {faqItems.length ? (
-        <div className="space-y-3">
-          {faqItems.map((item, index) => (
-            <details
-              key={`${item.question}-${index}`}
-              className="group relative overflow-hidden rounded-[1.55rem] border border-slate-200 bg-gradient-to-l from-white via-white to-violet-50/50 p-1 shadow-[0_10px_28px_rgba(88,28,135,0.04)] transition-all duration-300 open:border-violet-200 open:shadow-[0_22px_60px_rgba(109,40,217,0.12)] hover:-translate-y-1 hover:border-violet-200 hover:shadow-[0_18px_48px_rgba(109,40,217,0.10)]"
-            >
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-[1.35rem] px-3 py-3 text-right text-sm font-black text-slate-900 transition duration-300 group-open:bg-white sm:px-4 sm:py-4 [&::-webkit-details-marker]:hidden">
-                <span className="flex min-w-0 items-center gap-3 leading-7">
-                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-violet-50 text-violet-600 ring-1 ring-violet-100 transition duration-300 group-open:scale-105 group-open:bg-violet-600 group-open:text-white group-hover:rotate-3 group-hover:bg-violet-600 group-hover:text-white">
-                    <MessageCircle className="h-4 w-4" />
+        <div className="space-y-4">
+          {faqItems.map((item, index) => {
+            const isOpen = openFaqIndex === index;
+
+            return (
+              <div
+                key={`${item.question}-${index}`}
+                className={cn(
+                  "group relative overflow-hidden rounded-[1.75rem] border bg-white transition-[transform,box-shadow,border-color,background] duration-300 ease-out will-change-transform",
+                  "shadow-[0_7px_0_#f0e9ff,0_18px_44px_rgba(88,28,135,0.06)]",
+                  isOpen
+                    ? "-translate-y-0.5 border-violet-200 bg-gradient-to-l from-white via-white to-violet-50/80 shadow-[0_8px_0_#d8c7ff,0_28px_64px_rgba(109,40,217,0.14)]"
+                    : "border-violet-100/80 hover:[transform:perspective(900px)_rotateX(1.2deg)_translateY(-4px)] hover:border-violet-200 hover:shadow-[0_12px_0_#eee7ff,0_24px_55px_rgba(109,40,217,0.12)]"
+                )}
+              >
+                <button
+                  type="button"
+                  aria-expanded={isOpen}
+                  onClick={() => setOpenFaqIndex(isOpen ? null : index)}
+                  className={cn(
+                    "flex min-h-[4.35rem] w-full cursor-pointer items-center justify-between gap-3 rounded-[1.55rem] px-4 py-3 text-right outline-none transition duration-300 sm:min-h-[4.75rem] sm:px-5",
+                    isOpen ? "text-violet-700" : "text-slate-950 hover:text-violet-700 focus-visible:bg-violet-50/70 focus-visible:text-violet-700"
+                  )}
+                >
+                  <span className="flex min-w-0 flex-1 items-center gap-3">
+                    <span
+                      className={cn(
+                        "grid h-11 w-11 shrink-0 place-items-center rounded-2xl ring-1 transition duration-300 ease-out",
+                        isOpen
+                          ? "scale-105 bg-violet-600 text-white ring-violet-600 shadow-[0_12px_28px_rgba(109,40,217,0.22)]"
+                          : "bg-violet-50 text-violet-600 ring-violet-100 group-hover:rotate-3 group-hover:bg-white group-hover:text-violet-700 group-hover:shadow-[0_10px_24px_rgba(109,40,217,0.10)]"
+                      )}
+                    >
+                      <MessageCircle className="h-[1.125rem] w-[1.125rem]" />
+                    </span>
+                    <span className="min-w-0 text-sm font-black leading-7 sm:text-[0.95rem]">{item.question}</span>
                   </span>
-                  <span className="min-w-0 text-sm font-black text-slate-950 transition group-hover:text-violet-700">{item.question}</span>
-                </span>
-                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white text-slate-400 ring-1 ring-slate-200 transition duration-300 group-open:rotate-180 group-open:bg-violet-600 group-open:text-white group-open:ring-violet-600 group-hover:text-violet-600 group-hover:ring-violet-200">
-                  <ChevronDown className="h-4 w-4" />
-                </span>
-              </summary>
-              <div className="animate-[productFaqAnswerIn_260ms_ease-out] px-3 pb-3 sm:px-4 sm:pb-4">
-                <div className="rounded-[1.25rem] border border-violet-100/70 bg-white/85 px-4 py-3 text-right shadow-inner shadow-violet-50/60">
-                  <p className="whitespace-pre-line text-sm font-semibold leading-8 text-slate-600">{item.answer}</p>
+                  <span
+                    className={cn(
+                      "grid h-10 w-10 shrink-0 place-items-center rounded-full ring-1 transition duration-300 ease-out",
+                      isOpen
+                        ? "rotate-180 bg-violet-600 text-white ring-violet-600"
+                        : "bg-white text-slate-400 ring-slate-200 group-hover:text-violet-600 group-hover:ring-violet-200 group-hover:shadow-[0_8px_22px_rgba(109,40,217,0.10)]"
+                    )}
+                  >
+                    <ChevronDown className="h-4 w-4" />
+                  </span>
+                </button>
+
+                <div
+                  className={cn(
+                    "grid transition-[grid-template-rows,opacity,transform] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]",
+                    isOpen ? "grid-rows-[1fr] translate-y-0 opacity-100" : "grid-rows-[0fr] -translate-y-2 opacity-0"
+                  )}
+                >
+                  <div className="min-h-0 overflow-hidden">
+                    <div className="px-4 pb-4 sm:px-5 sm:pb-5">
+                      <div
+                        className={cn(
+                          "rounded-[1.35rem] border px-4 py-3 text-right transition-all duration-500",
+                          isOpen
+                            ? "border-violet-100/80 bg-white/90 shadow-inner shadow-violet-50/70"
+                            : "border-transparent bg-white/0 shadow-none"
+                        )}
+                      >
+                        <p className="whitespace-pre-line text-sm font-semibold leading-8 text-slate-600">{item.answer}</p>
+                      </div>
+                    </div>
+                  </div>
                 </div>
               </div>
-            </details>
-          ))}
-          <style jsx global>{`
-            @keyframes productFaqAnswerIn {
-              from {
-                opacity: 0;
-                transform: translateY(-8px);
-              }
-              to {
-                opacity: 1;
-                transform: translateY(0);
-              }
-            }
-          `}</style>
+            );
+          })}
         </div>
       ) : (
         <EmptyTabState text="فعلاً پرسش متداولی برای این محصول ثبت نشده است." />
