@@ -1347,6 +1347,27 @@ function clampMinute(value: string) {
   return String(minute).padStart(2, "0");
 }
 
+function parseTimeText(value: string) {
+  const normalized = normalizeDigits(value).replace(/[^0-9:]/g, "");
+  const [rawHour = "", rawMinute = ""] = normalized.includes(":")
+    ? normalized.split(":")
+    : [normalized.slice(0, 2), normalized.slice(2, 4)];
+
+  return {
+    hour: clampHour(rawHour),
+    minute: clampMinute(rawMinute),
+  };
+}
+
+function sanitizeTimeText(value: string) {
+  return normalizeDigits(value).replace(/[^0-9:]/g, "").slice(0, 5);
+}
+
+function formatTimeText(value: string) {
+  const { hour, minute } = parseTimeText(value);
+  return `${hour}:${minute}`;
+}
+
 function localIsoFromDateAndTime(date: DateObject | null, hour: string, minute: string) {
   if (!date) return "";
   const jsDate = date.toDate();
@@ -1358,17 +1379,17 @@ function localIsoFromDateAndTime(date: DateObject | null, hour: string, minute: 
 function PersianSchedulePicker({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   const parsedValue = value && !Number.isNaN(new Date(value).getTime()) ? new Date(value) : null;
   const [date, setDate] = useState<DateObject | null>(() => parsedValue ? new DateObject({ date: parsedValue, calendar: persian, locale: persian_fa }) : null);
-  const [hour, setHour] = useState(() => parsedValue ? String(parsedValue.getHours()).padStart(2, "0") : "09");
-  const [minute, setMinute] = useState(() => parsedValue ? String(parsedValue.getMinutes()).padStart(2, "0") : "00");
+  const [timeText, setTimeText] = useState(() => parsedValue ? `${String(parsedValue.getHours()).padStart(2, "0")}:${String(parsedValue.getMinutes()).padStart(2, "0")}` : "09:00");
 
   useEffect(() => {
+    if (!date) {
+      if (value) onChange("");
+      return;
+    }
+    const { hour, minute } = parseTimeText(timeText);
     const next = localIsoFromDateAndTime(date, hour, minute);
     if (next !== value) onChange(next);
-  }, [date, hour, minute, onChange, value]);
-
-  const selectedDateLabel = date ? date.format("YYYY/MM/DD") : "";
-  const normalizedHour = clampHour(hour);
-  const normalizedMinute = clampMinute(minute);
+  }, [date, onChange, timeText, value]);
 
   return (
     <div className="rounded-[1.7rem] border border-slate-200 bg-white p-4 shadow-[0_18px_50px_rgba(15,23,42,0.05)]" dir="rtl">
@@ -1382,7 +1403,7 @@ function PersianSchedulePicker({ value, onChange }: { value: string; onChange: (
         </span>
       </div>
 
-      <div className="grid gap-3 md:grid-cols-[1fr_240px]">
+      <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_11.5rem]">
         <label className="block rounded-2xl border border-slate-200 bg-slate-50/60 p-3 transition focus-within:border-violet-300 focus-within:bg-white focus-within:ring-4 focus-within:ring-violet-100/70">
           <span className="mb-2 block text-xs font-black text-slate-700">تاریخ انتشار</span>
           <div className="relative">
@@ -1395,55 +1416,30 @@ function PersianSchedulePicker({ value, onChange }: { value: string; onChange: (
               calendarPosition="bottom-right"
               format="YYYY/MM/DD"
               placeholder="انتخاب تاریخ"
+              portal
               inputClass="h-14 w-full rounded-2xl border border-slate-200 bg-white px-4 pr-12 text-right text-lg font-black text-slate-950 outline-none transition placeholder:text-slate-400 hover:border-violet-200 focus:border-violet-400 focus:ring-4 focus:ring-violet-100"
               containerClassName="w-full"
             />
           </div>
         </label>
 
-        <div className="block rounded-2xl border border-slate-200 bg-slate-50/60 p-3 transition focus-within:border-violet-300 focus-within:bg-white focus-within:ring-4 focus-within:ring-violet-100/70" dir="rtl">
+        <label className="block rounded-2xl border border-slate-200 bg-slate-50/60 p-3 transition focus-within:border-violet-300 focus-within:bg-white focus-within:ring-4 focus-within:ring-violet-100/70" dir="rtl">
           <span className="mb-2 block text-xs font-black text-slate-700">زمان انتشار</span>
-          <div className="flex h-14 items-center gap-3 rounded-2xl border border-slate-200 bg-white px-3 transition hover:border-violet-200 focus-within:border-violet-400 focus-within:ring-4 focus-within:ring-violet-100" dir="ltr">
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-violet-50 text-violet-600 ring-1 ring-violet-100">
-              <Clock3 className="h-5 w-5" />
-            </span>
-            <div className="flex min-w-0 flex-1 items-center justify-center gap-2">
-              <label className="min-w-0 flex-1">
-                <span className="sr-only">ساعت انتشار</span>
-                <input
-                  value={hour}
-                  onChange={(event) => setHour(normalizeDigits(event.target.value).replace(/\D/g, "").slice(0, 2))}
-                  onBlur={() => setHour((current) => clampHour(current))}
-                  inputMode="numeric"
-                  placeholder="09"
-                  className="h-10 w-full rounded-xl border border-slate-100 bg-slate-50 text-center font-mono text-xl font-black tabular-nums text-slate-950 outline-none transition placeholder:text-slate-300 hover:border-violet-100 focus:border-violet-300 focus:bg-white"
-                  dir="ltr"
-                />
-              </label>
-              <span className="text-2xl font-black text-slate-300">:</span>
-              <label className="min-w-0 flex-1">
-                <span className="sr-only">دقیقه انتشار</span>
-                <input
-                  value={minute}
-                  onChange={(event) => setMinute(normalizeDigits(event.target.value).replace(/\D/g, "").slice(0, 2))}
-                  onBlur={() => setMinute((current) => clampMinute(current))}
-                  inputMode="numeric"
-                  placeholder="00"
-                  className="h-10 w-full rounded-xl border border-slate-100 bg-slate-50 text-center font-mono text-xl font-black tabular-nums text-slate-950 outline-none transition placeholder:text-slate-300 hover:border-violet-100 focus:border-violet-300 focus:bg-white"
-                  dir="ltr"
-                />
-              </label>
-            </div>
+          <div className="relative">
+            <Clock3 className="pointer-events-none absolute right-4 top-1/2 h-5 w-5 -translate-y-1/2 text-violet-500" />
+            <input
+              value={timeText}
+              onChange={(event) => setTimeText(sanitizeTimeText(event.target.value))}
+              onBlur={() => setTimeText((current) => formatTimeText(current))}
+              inputMode="numeric"
+              placeholder="09:30"
+              className="h-14 w-full rounded-2xl border border-slate-200 bg-white px-4 pr-12 text-center font-mono text-2xl font-black tabular-nums text-slate-950 outline-none transition placeholder:text-slate-300 hover:border-violet-200 focus:border-violet-400 focus:ring-4 focus:ring-violet-100"
+              dir="ltr"
+              aria-label="زمان انتشار"
+            />
           </div>
-        </div>
+        </label>
       </div>
-
-      {date ? (
-        <div className="mt-3 flex flex-col gap-2 rounded-2xl border border-violet-100 bg-violet-50/60 px-4 py-3 text-xs font-black text-slate-600 sm:flex-row sm:items-center sm:justify-between">
-          <span className="text-slate-500">تاریخ انتخاب‌شده</span>
-          <span className="text-violet-700" dir="ltr">{selectedDateLabel} · {normalizedHour}:{normalizedMinute}</span>
-        </div>
-      ) : null}
     </div>
   );
 }
@@ -1475,14 +1471,14 @@ function LaunchDateModal({
   const hasSelectedDate = Boolean(draftValue);
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-end justify-center bg-slate-950/45 p-3 backdrop-blur-sm sm:items-center" dir="rtl" role="dialog" aria-modal="true" aria-label="انتخاب تاریخ انتشار">
-      <div className="w-full max-w-2xl overflow-hidden rounded-[2rem] border border-white/60 bg-white shadow-[0_32px_90px_rgba(15,23,42,0.28)] animate-in fade-in zoom-in-95 slide-in-from-bottom-4 duration-200">
+    <div className="fixed inset-0 z-[100] flex items-end justify-center bg-slate-950/45 p-4 backdrop-blur-sm sm:items-center sm:p-6" dir="rtl" role="dialog" aria-modal="true" aria-label="انتخاب تاریخ انتشار">
+      <div className="w-full max-w-xl overflow-visible rounded-[2rem] border border-white/60 bg-white shadow-[0_32px_90px_rgba(15,23,42,0.28)] animate-in fade-in zoom-in-95 slide-in-from-bottom-4 duration-200">
         <div className="border-b border-slate-100 px-5 py-4 text-right sm:px-6">
           <h3 className="text-lg font-black text-slate-950">تاریخ انتشار محصول</h3>
           <p className="mt-1 text-xs font-bold leading-6 text-slate-500">تاریخ و زمان لانچ محصول را مشخص کنید.</p>
         </div>
 
-        <div className="px-5 py-5 sm:px-6">
+        <div className="min-h-[440px] px-5 py-5 sm:min-h-[470px] sm:px-6 sm:py-6">
           <PersianSchedulePicker value={draftValue} onChange={setDraftValue} />
         </div>
 
@@ -1534,7 +1530,7 @@ function Step4({ form, setForm, goToStep }: { form: ProductFormData; setForm: Re
     { label: "قوانین و شرایط تأیید شده است", done: form.acceptedTerms },
   ];
   const [launchDateModalOpen, setLaunchDateModalOpen] = useState(false);
-  const selectedLaunchAt = form.launchAt || form.scheduledAt;
+  const selectedLaunchAt = form.publishMode === "draft" ? "" : form.launchAt || form.scheduledAt;
 
   function openLaunchDateModal() {
     setLaunchDateModalOpen(true);
@@ -1623,7 +1619,7 @@ function Step4({ form, setForm, goToStep }: { form: ProductFormData; setForm: Re
                   <button
                     key={option.key}
                     type="button"
-                    onClick={() => setForm((current) => ({ ...current, publishMode: option.key }))}
+                    onClick={() => setForm((current) => ({ ...current, publishMode: option.key, ...(option.key === "draft" ? { launchAt: "", scheduledAt: "" } : {}) }))}
                     className={classNames(
                       "group relative overflow-hidden rounded-[1.45rem] border p-4 text-right transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_18px_42px_rgba(124,58,237,0.14)]",
                       active
@@ -1649,46 +1645,57 @@ function Step4({ form, setForm, goToStep }: { form: ProductFormData; setForm: Re
               })}
             </div>
 
-            <div className="rounded-[1.5rem] border border-slate-200 bg-white p-4 text-right transition-all duration-300 hover:-translate-y-0.5 hover:border-violet-200 hover:shadow-[0_16px_38px_rgba(124,58,237,0.10)]">
-              <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                <div className="flex min-w-0 items-start gap-3">
-                  <span className={classNames("grid h-11 w-11 shrink-0 place-items-center rounded-2xl ring-1", selectedLaunchAt ? "bg-violet-600 text-white shadow-lg shadow-violet-200 ring-violet-200" : "bg-violet-50 text-violet-600 ring-violet-100")}>
-                    <CalendarDays className="h-5 w-5" />
-                  </span>
-                  <div className="min-w-0">
-                    <p className="text-sm font-black text-slate-950">تاریخ انتشار</p>
-                    <p className="mt-1 text-xs font-bold leading-6 text-slate-500">اختیاری است؛ زمان لانچ محصول را مشخص می‌کند.</p>
-                    <p className={classNames("mt-2 inline-flex rounded-full px-3 py-1 text-xs font-black", selectedLaunchAt ? "bg-violet-50 text-violet-700 ring-1 ring-violet-100" : "bg-slate-100 text-slate-400") } dir={selectedLaunchAt ? "ltr" : "rtl"}>
-                      {selectedLaunchAt ? formatLaunchDateLabel(selectedLaunchAt) : "تاریخی انتخاب نشده"}
-                    </p>
+            {form.publishMode !== "draft" ? (
+              <div className="rounded-[1.5rem] border border-slate-200 bg-white p-4 text-right transition-all duration-300 hover:-translate-y-0.5 hover:border-violet-200 hover:shadow-[0_16px_38px_rgba(124,58,237,0.10)]">
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex min-w-0 items-start gap-3">
+                    <span className={classNames("grid h-11 w-11 shrink-0 place-items-center rounded-2xl ring-1", selectedLaunchAt ? "bg-violet-600 text-white shadow-lg shadow-violet-200 ring-violet-200" : "bg-violet-50 text-violet-600 ring-violet-100")}>
+                      <CalendarDays className="h-5 w-5" />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-sm font-black text-slate-950">تاریخ انتشار</p>
+                      <p className="mt-1 text-xs font-bold leading-6 text-slate-500">اختیاری است؛ زمان لانچ محصول را مشخص می‌کند.</p>
+                      <p className={classNames("mt-2 inline-flex rounded-full px-3 py-1 text-xs font-black", selectedLaunchAt ? "bg-violet-50 text-violet-700 ring-1 ring-violet-100" : "bg-slate-100 text-slate-400") } dir={selectedLaunchAt ? "ltr" : "rtl"}>
+                        {selectedLaunchAt ? formatLaunchDateLabel(selectedLaunchAt) : "تاریخی انتخاب نشده"}
+                      </p>
+                    </div>
                   </div>
-                </div>
-                <div className="grid gap-2 sm:min-w-36">
-                  <button
-                    type="button"
-                    onClick={openLaunchDateModal}
-                    className="inline-flex h-11 items-center justify-center gap-2 rounded-2xl bg-violet-600 px-4 text-xs font-black text-white shadow-lg shadow-violet-200 transition hover:-translate-y-0.5 hover:bg-violet-700"
-                  >
-                    <CalendarDays className="h-4 w-4" />
-                    {selectedLaunchAt ? "ویرایش تاریخ" : "انتخاب تاریخ"}
-                  </button>
-                  {selectedLaunchAt ? (
+                  <div className="grid gap-2 sm:min-w-36">
                     <button
                       type="button"
-                      onClick={clearLaunchDate}
-                      className="inline-flex h-10 items-center justify-center rounded-2xl border border-slate-200 bg-white px-4 text-xs font-black text-slate-500 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
+                      onClick={openLaunchDateModal}
+                      className="inline-flex h-11 items-center justify-center gap-2 rounded-2xl bg-violet-600 px-4 text-xs font-black text-white shadow-lg shadow-violet-200 transition hover:-translate-y-0.5 hover:bg-violet-700"
                     >
-                      حذف تاریخ
+                      <CalendarDays className="h-4 w-4" />
+                      {selectedLaunchAt ? "ویرایش تاریخ" : "انتخاب تاریخ"}
                     </button>
-                  ) : null}
+                    {selectedLaunchAt ? (
+                      <button
+                        type="button"
+                        onClick={clearLaunchDate}
+                        className="inline-flex h-10 items-center justify-center rounded-2xl border border-slate-200 bg-white px-4 text-xs font-black text-slate-500 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
+                      >
+                        حذف تاریخ
+                      </button>
+                    ) : null}
+                  </div>
                 </div>
               </div>
-            </div>
+            ) : null}
           </div>
         </SectionCard>
 
         <SectionCard title="قوانین و شرایط انتشار" icon={<FileText className="h-5 w-5" />}>
-          <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-4 text-right">
+          <div className="space-y-3 rounded-[1.4rem] border border-slate-200 bg-gradient-to-l from-slate-50 to-white p-4 text-right">
+            <p className="text-xs font-bold leading-7 text-slate-600">با ثبت محصول، اطلاعات واردشده برای بررسی در اختیار تیم رواج قرار می‌گیرد. محصول باید متعلق به شما یا تیم شما باشد و توضیحات، تصاویر، فایل‌ها و لینک‌ها نباید گمراه‌کننده یا ناقض حقوق دیگران باشند.</p>
+            <ul className="grid gap-2 text-xs font-bold leading-6 text-slate-500">
+              <li className="flex items-start gap-2"><Check className="mt-1 h-4 w-4 shrink-0 text-emerald-500" /> اطلاعات محصول دقیق، قابل بررسی و بدون ادعای نادرست باشد.</li>
+              <li className="flex items-start gap-2"><Check className="mt-1 h-4 w-4 shrink-0 text-emerald-500" /> تصاویر، ویدیوها و فایل‌های ضمیمه مجاز و مرتبط با محصول باشند.</li>
+              <li className="flex items-start gap-2"><Check className="mt-1 h-4 w-4 shrink-0 text-emerald-500" /> لینک‌های وب‌سایت، دمو یا خرید باید سالم و مرتبط با همین محصول باشند.</li>
+              <li className="flex items-start gap-2"><Check className="mt-1 h-4 w-4 shrink-0 text-emerald-500" /> تیم بررسی می‌تواند قبل از تأیید، محصول را برای اصلاح به شما برگرداند.</li>
+            </ul>
+          </div>
+          <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-4 text-right transition hover:border-violet-200 hover:bg-violet-50/40">
             <input
               type="checkbox"
               checked={form.acceptedTerms}
@@ -1738,8 +1745,8 @@ export default function ProductSubmitForm({ embedded = false }: { embedded?: boo
     const previousScrollRestoration = window.history.scrollRestoration;
     window.history.scrollRestoration = "manual";
     const timeout = window.setTimeout(() => {
-      window.scrollTo({ top: 0, behavior: "auto" });
-    }, 0);
+      formTopRef.current?.scrollIntoView({ behavior: "auto", block: "start" });
+    }, 40);
 
     return () => {
       window.clearTimeout(timeout);
@@ -1836,6 +1843,8 @@ export default function ProductSubmitForm({ embedded = false }: { embedded?: boo
       demoUrl: form.demoUrl.trim(),
       purchaseUrl: form.purchaseUrl.trim(),
       videoUrl: form.videoUrl.trim(),
+      launchAt: mode === "draft" ? "" : form.launchAt,
+      scheduledAt: mode === "draft" ? "" : form.scheduledAt,
     };
   }
 
@@ -1948,8 +1957,8 @@ export default function ProductSubmitForm({ embedded = false }: { embedded?: boo
   }
 
   return (
-    <div className={embedded ? "w-full" : "min-h-screen bg-slate-50 px-4 pb-10 pt-16 sm:pt-20"}>
-      <div ref={formTopRef} className="mx-auto w-full max-w-6xl scroll-mt-20" dir="rtl">
+    <div className={embedded ? "w-full pt-8 sm:pt-10" : "min-h-screen bg-slate-50 px-4 pb-10 pt-20 sm:pt-24"}>
+      <div ref={formTopRef} className="mx-auto mt-8 w-full max-w-6xl scroll-mt-28 sm:mt-10" dir="rtl">
         <div className="mb-8 rounded-[2rem] border border-slate-200 bg-white/90 px-4 py-6 text-center shadow-[0_24px_80px_rgba(15,23,42,0.06)] backdrop-blur sm:px-8 sm:py-8">
           {!embedded ? (
             <Link href="/me?view=products" className="mb-4 inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-black text-slate-500 transition hover:border-violet-200 hover:text-violet-700">
