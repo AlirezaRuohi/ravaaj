@@ -7017,6 +7017,7 @@ type TopbarNotif = {
   entityType: "product" | "need" | "campaign" | null;
   entitySlug: string | null;
   discussionId: string | null;
+  targetHref: string | null;
   read: boolean;
   createdAt: string;
 };
@@ -7152,7 +7153,11 @@ function DashboardTopbar({
     fetch("/api/me/notifications", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "include", body: JSON.stringify({ ids: [n.id] }) })
       .then(() => notifyNotificationsChanged(nextNotifs, nextUnread))
       .catch(() => {});
-    if (notificationViewKey(n) === "support") {
+    if (n.targetHref) {
+      window.location.href = n.targetHref;
+    } else if (notificationViewKey(n) === "payments") {
+      navigateTo("payments");
+    } else if (notificationViewKey(n) === "support") {
       navigateTo("support");
     } else if (n.entityType && n.entitySlug) {
       const prefix = n.entityType === "product" ? "/products/" : n.entityType === "need" ? "/needs/" : "/hamrahi/";

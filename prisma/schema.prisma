@@ -140,6 +140,7 @@ model Notification {
   entityType   String? // "product" | "need" | "campaign"
   entitySlug   String?
   discussionId String?
+  targetHref   String?
   read         Boolean  @default(false)
   createdAt    DateTime @default(now())
 

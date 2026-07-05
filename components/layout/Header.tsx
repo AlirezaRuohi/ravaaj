@@ -219,7 +219,7 @@ export default function RavajHeader({
   const bellBtnRef = useRef<HTMLButtonElement | null>(null);
 
   // اعلان‌های واقعیِ کاربر در آیکون زنگِ هدر
-  type HeaderNotif = { id: string; type?: string | null; title: string; body: string | null; entityType: string | null; entitySlug: string | null; discussionId: string | null; read: boolean; createdAt: string };
+  type HeaderNotif = { id: string; type?: string | null; title: string; body: string | null; entityType: string | null; entitySlug: string | null; discussionId: string | null; targetHref: string | null; read: boolean; createdAt: string };
   const [notifs, setNotifs] = useState<HeaderNotif[]>([]);
   const [unread, setUnread] = useState(0);
   const notifSignatureRef = useRef("");
@@ -314,6 +314,8 @@ export default function RavajHeader({
       .catch(() => {});
   };
   const notifHref = (n: HeaderNotif) => {
+    if (n.targetHref) return n.targetHref;
+    if (notificationViewKey(n) === "payments") return "/me?view=payments";
     if (notificationViewKey(n) === "support") return "/me?view=support";
     if (!n.entityType || !n.entitySlug) return "/me?view=messages";
     const prefix = n.entityType === "product" ? "/products/" : n.entityType === "need" ? "/needs/" : "/hamrahi/";

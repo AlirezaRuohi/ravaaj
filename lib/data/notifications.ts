@@ -9,6 +9,7 @@ export type NotificationView = {
   entityType: "product" | "need" | "campaign" | null;
   entitySlug: string | null;
   discussionId: string | null;
+  targetHref: string | null;
   read: boolean;
   createdAt: string;
 };
@@ -22,6 +23,7 @@ type CreateInput = {
   entityType?: "product" | "need" | "campaign" | null;
   entitySlug?: string | null;
   discussionId?: string | null;
+  targetHref?: string | null;
 };
 
 export async function dbCreateNotification(input: CreateInput) {
@@ -36,6 +38,7 @@ export async function dbCreateNotification(input: CreateInput) {
         entityType: input.entityType ?? null,
         entitySlug: input.entitySlug ?? null,
         discussionId: input.discussionId ?? null,
+        targetHref: input.targetHref ?? null,
       },
     });
   } catch {
@@ -63,6 +66,7 @@ export async function dbListNotifications(
       entityType: (n.entityType as NotificationView["entityType"]) ?? null,
       entitySlug: n.entitySlug,
       discussionId: n.discussionId,
+      targetHref: n.targetHref,
       read: n.read,
       createdAt: n.createdAt.toISOString(),
     })),
@@ -99,6 +103,8 @@ const NOTIF_TYPE_TO_VIEW: Record<string, string> = {
   ticket_answer: "support",
   ticket_answered: "support",
   payment: "payments",
+  payment_success: "payments",
+  payment_failed: "payments",
   credit: "payments",
   wallet: "payments",
   refund: "payments",

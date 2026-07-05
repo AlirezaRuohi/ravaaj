@@ -2,9 +2,15 @@ import { PaymentStatus, Prisma, ReviewStatus } from "@prisma/client";
 import type { HamrahiSummary } from "@/lib/ravaj-hamrahi";
 import { prisma } from "@/lib/db/prisma";
 import { dbDiscussionLikeInfo, resolveUserName } from "@/lib/data/products";
+import { dbCreateNotification } from "@/lib/data/notifications";
 import { slugify as makeSlug, decodeSlug } from "@/lib/slugify";
 
 const PUBLIC_REVIEW_STATUSES: ReviewStatus[] = [ReviewStatus.approved, ReviewStatus.published];
+
+function campaignDiscussionTargetHref(slug: string, discussionId?: string | null) {
+  const base = `/hamrahi/${encodeURIComponent(slug)}`;
+  return discussionId ? `${base}?discussion=${encodeURIComponent(discussionId)}#discussions` : base;
+}
 
 export type CampaignDiscussion = {
   id: string;
@@ -82,7 +88,7 @@ export async function dbAddCampaignDiscussion(
   slug: string,
   input: { question?: string; tag?: string; user?: string; role?: string; userId?: string },
 ) {
-  const campaign = await prisma.campaign.findUnique({ where: { slug }, select: { id: true } });
+  const campaign = await prisma.campaign.findUnique({ where: { slug }, select: { id: true, slug: true, title: true, creatorId: true } });
   if (!campaign) return { ok: false as const, error: "Campaign not found", status: 404 };
   const question = input.question?.trim();
   if (!question) return { ok: false as const, error: "Question is required", status: 400 };
@@ -90,6 +96,19 @@ export async function dbAddCampaignDiscussion(
   const d = await prisma.discussion.create({
     data: { campaignId: campaign.id, userId: input.userId ?? null, userName, userRole: input.role?.trim() || "کاربر", question, tag: input.tag?.trim() || "سوال" },
   });
+  if (campaign.creatorId && campaign.creatorId !== input.userId) {
+    await dbCreateNotification({
+      userId: campaign.creatorId,
+      type: "discussion",
+      actorName: userName,
+      title: "گفت‌وگوی جدید روی همراهی‌ات",
+      body: campaign.title,
+      entityType: "campaign",
+      entitySlug: campaign.slug,
+      discussionId: d.id,
+      targetHref: campaignDiscussionTargetHref(campaign.slug, d.id),
+    });
+  }
   return {
     ok: true as const,
     data: { id: d.id, user: d.userName ?? "کاربر رواج", role: d.userRole ?? "کاربر", question: d.question, tags: [d.tag ?? "سوال"], likes: 0, likedByMe: false, isMine: true, time: "همین الان", replies: [] as CampaignDiscussion["replies"] },

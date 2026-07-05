@@ -3,6 +3,7 @@ import crypto from "crypto";
 import { PaymentMethod, PaymentStatus } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { getSessionUserId } from "@/lib/auth/session";
+import { dbCreateNotification } from "@/lib/data/notifications";
 
 export const dynamic = "force-dynamic";
 
@@ -11,6 +12,35 @@ function toNumber(value: unknown): number {
     .replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)))
     .replace(/[^\d]/g, "");
   return Number(en) || 0;
+}
+
+function toFaDigits(value: string | number) {
+  return String(value).replace(/\d/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[Number(d)]);
+}
+
+function formatToman(amount: number) {
+  return `${toFaDigits(amount.toLocaleString("en-US"))} تومان`;
+}
+
+const ENTITY_PREFIX: Record<"product" | "campaign" | "need", string> = {
+  product: "/products/",
+  campaign: "/hamrahi/",
+  need: "/needs/",
+};
+
+const ENTITY_LABEL: Record<"product" | "campaign" | "need", string> = {
+  product: "محصول",
+  campaign: "همراهی",
+  need: "نیاز",
+};
+
+function entityHref(kind: "product" | "campaign" | "need" | null, slug: string | null) {
+  return kind && slug ? `${ENTITY_PREFIX[kind]}${encodeURIComponent(slug)}` : null;
+}
+
+function paymentReceiptHref(status: PaymentStatus, orderCode: string) {
+  const page = status === PaymentStatus.success ? "/payment/success" : "/payment/failed";
+  return `${page}?order=${encodeURIComponent(orderCode)}`;
 }
 
 // Mock gateway: a single POST records a real, final Payment row (success or
@@ -41,26 +71,27 @@ export async function POST(req: Request) {
   let entityKind: "product" | "campaign" | "need" | null = null;
   let entitySlug: string | null = null;
   let entityName: string | null = null;
+  let entityOwnerId: string | null = null;
   if (!campaignId && body.campaignSlug) {
-    const c = await prisma.campaign.findUnique({ where: { slug: body.campaignSlug }, select: { id: true, title: true } });
+    const c = await prisma.campaign.findUnique({ where: { slug: body.campaignSlug }, select: { id: true, title: true, creatorId: true } });
     campaignId = c?.id ?? null;
-    if (c) { entityKind = "campaign"; entitySlug = body.campaignSlug; entityName = c.title; }
+    if (c) { entityKind = "campaign"; entitySlug = body.campaignSlug; entityName = c.title; entityOwnerId = c.creatorId; }
   } else if (body.campaignId) {
-    const c = await prisma.campaign.findUnique({ where: { id: body.campaignId }, select: { slug: true, title: true } });
-    if (c) { entityKind = "campaign"; entitySlug = c.slug; entityName = c.title; }
+    const c = await prisma.campaign.findUnique({ where: { id: body.campaignId }, select: { slug: true, title: true, creatorId: true } });
+    if (c) { entityKind = "campaign"; entitySlug = c.slug; entityName = c.title; entityOwnerId = c.creatorId; }
   }
   let productId = body.productId || null;
   if (!productId && body.productSlug) {
-    const p = await prisma.product.findUnique({ where: { slug: body.productSlug }, select: { id: true, title: true } });
+    const p = await prisma.product.findUnique({ where: { slug: body.productSlug }, select: { id: true, title: true, creatorId: true } });
     productId = p?.id ?? null;
-    if (p) { entityKind = "product"; entitySlug = body.productSlug; entityName = p.title; }
+    if (p) { entityKind = "product"; entitySlug = body.productSlug; entityName = p.title; entityOwnerId = p.creatorId; }
   } else if (body.productId) {
-    const p = await prisma.product.findUnique({ where: { id: body.productId }, select: { slug: true, title: true } });
-    if (p) { entityKind = "product"; entitySlug = p.slug; entityName = p.title; }
+    const p = await prisma.product.findUnique({ where: { id: body.productId }, select: { slug: true, title: true, creatorId: true } });
+    if (p) { entityKind = "product"; entitySlug = p.slug; entityName = p.title; entityOwnerId = p.creatorId; }
   }
   if (!entityKind && body.needSlug) {
-    const n = await prisma.need.findUnique({ where: { slug: body.needSlug }, select: { title: true } });
-    if (n) { entityKind = "need"; entitySlug = body.needSlug; entityName = n.title; }
+    const n = await prisma.need.findUnique({ where: { slug: body.needSlug }, select: { title: true, authorUserId: true } });
+    if (n) { entityKind = "need"; entitySlug = body.needSlug; entityName = n.title; entityOwnerId = n.authorUserId; }
   }
 
   const orderCode = `RVJ-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(2).toString("hex").toUpperCase()}`;
@@ -127,6 +158,37 @@ export async function POST(req: Request) {
         ...(isNewSupporter ? { willingToPayCount: { increment: 1 }, wantsCount: { increment: 1 } } : {}),
       },
     }).catch(() => {});
+  }
+
+  const isSuccess = status === PaymentStatus.success;
+  const paymentTitle = isSuccess ? "پرداخت موفق شد" : "پرداخت ناموفق بود";
+  const paymentType = isSuccess ? "payment_success" : "payment_failed";
+  const receiptHref = paymentReceiptHref(status, payment.orderCode);
+  const linkedEntityHref = entityHref(entityKind, entitySlug);
+
+  if (userId) {
+    await dbCreateNotification({
+      userId,
+      type: paymentType,
+      title: paymentTitle,
+      body: entityName ?? formatToman(amount),
+      entityType: entityKind,
+      entitySlug,
+      targetHref: receiptHref,
+    });
+  }
+
+  if (entityOwnerId && entityOwnerId !== userId) {
+    const label = entityKind ? ENTITY_LABEL[entityKind] : "مورد";
+    await dbCreateNotification({
+      userId: entityOwnerId,
+      type: paymentType,
+      title: `${isSuccess ? "پرداخت موفق" : "پرداخت ناموفق"} برای ${label}`,
+      body: entityName ?? formatToman(amount),
+      entityType: entityKind,
+      entitySlug,
+      targetHref: linkedEntityHref ?? receiptHref,
+    });
   }
 
   return NextResponse.json({

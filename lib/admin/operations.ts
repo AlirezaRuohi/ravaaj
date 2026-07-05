@@ -147,11 +147,12 @@ async function registerSupport(p: Payload, ctx: OperationContext): Promise<Opera
   if (user) {
     await dbCreateNotification({
       userId: user.id,
-      type: "support",
-      title: "حمایت شما ثبت شد",
-      body: `حمایت ${faMoney(amount)} شما برای «${entityName}» توسط پشتیبانی به‌صورت دستی ثبت شد.`,
+      type: "payment_success",
+      title: "پرداخت موفق شد",
+      body: entityName,
       entityType: entityKind,
       entitySlug,
+      targetHref: `/payment/success?order=${encodeURIComponent(orderCode)}`,
     });
   }
 

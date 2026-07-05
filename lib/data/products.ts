@@ -877,7 +877,7 @@ export async function dbDeleteProduct(slug: string, userId: string) {
 const QUICK_REACTION_KEYS = ["interesting", "use", "buy", "later", "more"];
 
 export async function dbAddReaction(slug: string, reactionKey: string, userId?: string) {
-  const product = await prisma.product.findUnique({ where: { slug }, select: { id: true } });
+  const product = await prisma.product.findUnique({ where: { slug }, select: { id: true, slug: true, title: true, creatorId: true } });
   if (!product) return { ok: false as const, error: "Product not found", status: 404 };
   if (!reactionKey) return { ok: false as const, error: "Reaction key required", status: 400 };
 
@@ -929,7 +929,7 @@ export async function dbAddDiscussion(
   slug: string,
   input: { question?: string; tag?: string; user?: string; role?: string; userId?: string }
 ) {
-  const product = await prisma.product.findUnique({ where: { slug }, select: { id: true } });
+  const product = await prisma.product.findUnique({ where: { slug }, select: { id: true, slug: true, title: true, creatorId: true } });
   if (!product) return { ok: false as const, error: "Product not found", status: 404 };
   const question = input.question?.trim();
   if (!question) return { ok: false as const, error: "Question is required", status: 400 };
@@ -946,6 +946,20 @@ export async function dbAddDiscussion(
       tag: input.tag?.trim() || "سوال",
     },
   });
+
+  if (product.creatorId && product.creatorId !== input.userId) {
+    await dbCreateNotification({
+      userId: product.creatorId,
+      type: "discussion",
+      actorName: userName,
+      title: "گفت‌وگوی جدید روی محصولت",
+      body: product.title,
+      entityType: "product",
+      entitySlug: product.slug,
+      discussionId: discussion.id,
+      targetHref: discussionTargetHref("product", product.slug, discussion.id),
+    });
+  }
 
   return {
     ok: true as const,
@@ -967,22 +981,39 @@ export async function dbAddDiscussion(
 
 // همه گفت‌وگوهایی که این کاربر در صفحات محصول‌ها ثبت کرده (برای داشبورد)
 // موجودیتِ یک گفت‌وگو را تشخیص می‌دهد (محصول/نیاز/همراهی) تا لینک داشبورد درست باشد
+type DiscussionEntityType = "product" | "need" | "campaign";
 type DiscussionEntityRow = {
-  product?: { slug: string; title: string } | null;
-  need?: { slug: string; title: string } | null;
-  campaign?: { slug: string; title: string } | null;
+  product?: { slug: string; title: string; creatorId?: string | null } | null;
+  need?: { slug: string; title: string; authorUserId?: string | null } | null;
+  campaign?: { slug: string; title: string; creatorId?: string | null } | null;
 };
-function resolveDiscussionEntity(d: DiscussionEntityRow): { entityType: "product" | "need" | "campaign"; entitySlug: string; entityName: string } | null {
+
+const DISCUSSION_ENTITY_PREFIX: Record<DiscussionEntityType, string> = {
+  product: "/products/",
+  need: "/needs/",
+  campaign: "/hamrahi/",
+};
+
+function discussionTargetHref(entityType: DiscussionEntityType, entitySlug: string, discussionId?: string | null) {
+  const base = `${DISCUSSION_ENTITY_PREFIX[entityType]}${encodeURIComponent(entitySlug)}`;
+  return discussionId ? `${base}?discussion=${encodeURIComponent(discussionId)}#discussions` : base;
+}
+
+function resolveDiscussionEntity(d: DiscussionEntityRow): { entityType: DiscussionEntityType; entitySlug: string; entityName: string } | null {
   if (d.product) return { entityType: "product", entitySlug: d.product.slug, entityName: d.product.title };
   if (d.need) return { entityType: "need", entitySlug: d.need.slug, entityName: d.need.title };
   if (d.campaign) return { entityType: "campaign", entitySlug: d.campaign.slug, entityName: d.campaign.title };
   return null;
 }
 
+function resolveDiscussionEntityOwnerId(d: DiscussionEntityRow): string | null {
+  return d.product?.creatorId ?? d.need?.authorUserId ?? d.campaign?.creatorId ?? null;
+}
+
 const DISCUSSION_ENTITY_INCLUDE = {
-  product: { select: { slug: true, title: true } },
-  need: { select: { slug: true, title: true } },
-  campaign: { select: { slug: true, title: true } },
+  product: { select: { slug: true, title: true, creatorId: true } },
+  need: { select: { slug: true, title: true, authorUserId: true } },
+  campaign: { select: { slug: true, title: true, creatorId: true } },
 } as const;
 
 export async function dbListUserDiscussions(userId: string) {
@@ -1157,7 +1188,7 @@ export async function dbAddNeedDiscussion(
   slug: string,
   input: { question?: string; tag?: string; user?: string; role?: string; userId?: string },
 ) {
-  const need = await prisma.need.findUnique({ where: { slug }, select: { id: true } });
+  const need = await prisma.need.findUnique({ where: { slug }, select: { id: true, slug: true, title: true, authorUserId: true } });
   if (!need) return { ok: false as const, error: "Need not found", status: 404 };
   const question = input.question?.trim();
   if (!question) return { ok: false as const, error: "Question is required", status: 400 };
@@ -1165,6 +1196,19 @@ export async function dbAddNeedDiscussion(
   const d = await prisma.discussion.create({
     data: { needId: need.id, userId: input.userId ?? null, userName, userRole: input.role?.trim() || "کاربر", question, tag: input.tag?.trim() || "سوال" },
   });
+  if (need.authorUserId && need.authorUserId !== input.userId) {
+    await dbCreateNotification({
+      userId: need.authorUserId,
+      type: "discussion",
+      actorName: userName,
+      title: "گفت‌وگوی جدید روی نیازت",
+      body: need.title,
+      entityType: "need",
+      entitySlug: need.slug,
+      discussionId: d.id,
+      targetHref: discussionTargetHref("need", need.slug, d.id),
+    });
+  }
   return {
     ok: true as const,
     data: { id: d.id, user: d.userName ?? "کاربر رواج", role: d.userRole ?? "کاربر", question: d.question, tags: [d.tag ?? "سوال"], likes: 0, likedByMe: false, isMine: true, time: "همین الان", replies: [] as EntityDiscussion["replies"] },
@@ -1196,18 +1240,39 @@ export async function dbAddReply(
     },
   });
 
-  // اگر پاسخ‌دهنده خودِ صاحب گفت‌وگو نباشد، برای صاحب گفت‌وگو اعلان بساز
+  const e = resolveDiscussionEntity(discussion);
+  const targetHref = e ? discussionTargetHref(e.entityType, e.entitySlug, discussionId) : undefined;
+
+  // پاسخ جدید باید هم به صاحب پیام برسد و هم به صاحب محصول/نیاز/همراهی؛
+  // اگر هر دو یک نفر باشند فقط یک اعلان می‌سازیم.
+  const notified = new Set<string>();
   if (discussion.userId && discussion.userId !== input.userId) {
-    const e = resolveDiscussionEntity(discussion);
+    notified.add(discussion.userId);
     await dbCreateNotification({
       userId: discussion.userId,
       type: "reply",
       actorName: userName,
-      title: `${userName} به گفت‌وگوی تو پاسخ داد`,
-      body: text.slice(0, 120),
+      title: `${userName} پاسخ داد`,
+      body: e?.entityName ?? null,
       entityType: e?.entityType ?? null,
       entitySlug: e?.entitySlug ?? null,
       discussionId,
+      targetHref,
+    });
+  }
+
+  const entityOwnerId = resolveDiscussionEntityOwnerId(discussion);
+  if (entityOwnerId && entityOwnerId !== input.userId && !notified.has(entityOwnerId)) {
+    await dbCreateNotification({
+      userId: entityOwnerId,
+      type: "reply",
+      actorName: userName,
+      title: "پاسخ جدید",
+      body: e?.entityName ?? null,
+      entityType: e?.entityType ?? null,
+      entitySlug: e?.entitySlug ?? null,
+      discussionId,
+      targetHref,
     });
   }
 
