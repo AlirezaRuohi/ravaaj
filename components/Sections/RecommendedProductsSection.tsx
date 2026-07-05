@@ -316,8 +316,6 @@ function Metric({
   );
 }
 
-const PARTICIPANT_FALLBACK_AVATARS = ["violet:i", "emerald:i", "sky:i", "amber:i", "rose:i"] as const;
-
 function ParticipantStack({ participants, total }: { participants: ProductParticipant[]; total: number }) {
   const visible = participants.slice(0, 3);
   if (!visible.length) return null;
@@ -330,7 +328,7 @@ function ParticipantStack({ participants, total }: { participants: ProductPartic
         <UserAvatar
           key={`${participant.name}-${participant.avatar ?? index}`}
           name={participant.name}
-          avatar={participant.avatar || PARTICIPANT_FALLBACK_AVATARS[index % PARTICIPANT_FALLBACK_AVATARS.length]}
+          avatar={participant.avatar || undefined}
           className="h-8 w-8 rounded-full border-2 border-white text-[10px] shadow-sm ring-1 ring-slate-100"
           imgClassName="h-full w-full object-cover"
         />
