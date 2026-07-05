@@ -1387,7 +1387,7 @@ function HoverActionButton({ label, icon: Icon, onClick, danger }: { label: stri
 function CardHoverActions({ onEdit, onDelete }: { onEdit: (e: ReactMouseEvent<HTMLButtonElement>) => void; onDelete: (e: ReactMouseEvent<HTMLButtonElement>) => void }) {
   return (
     <div className="absolute left-2 top-12 z-20 flex -translate-y-1 gap-1.5 opacity-0 transition duration-200 ease-out focus-within:translate-y-0 focus-within:opacity-100 group-hover:translate-y-0 group-hover:opacity-100">
-      <HoverActionButton label="ویرایش سریع" icon={Pencil} onClick={onEdit} />
+      <HoverActionButton label="مدیریت محصول" icon={Pencil} onClick={onEdit} />
       <HoverActionButton label="حذف" icon={Trash2} onClick={onDelete} danger />
     </div>
   );
@@ -1471,6 +1471,7 @@ type ProductDashboardItem = WorkItem & {
   tagline: string;
   shortDescription: string;
   category: string;
+  stage: string;
   description: string;
   rawStatus: string;
   views: number;
@@ -1487,14 +1488,28 @@ type ProductDashboardItem = WorkItem & {
   updates: ProductUpdateItem[];
   relatedProducts: string[];
   website: string;
+  demoUrl: string;
+  purchaseUrl: string;
   platform: string;
   language: string;
   accessModel: string;
+  launchAt: string;
+  scheduledAt: string;
   price: string;
   priceNote: string;
   problem: string;
   solution: string;
   competitiveAdvantage: string;
+  businessModel: string;
+  targetMarkets: string;
+  tags: string[];
+  contactMethods: string[];
+  email: string;
+  telegram: string;
+  phone: string;
+  allowVotes: boolean;
+  allowDiscussions: boolean;
+  allowSupport: boolean;
   features: string[];
   suitableFor: string[];
   faq: ProductFaqItem[];
@@ -1523,15 +1538,30 @@ type ProductEditValues = {
   shortDescription: string;
   description: string;
   category: string;
+  stage: string;
   platform: string;
   language: string;
   accessModel: string;
   website: string;
+  demoUrl: string;
+  purchaseUrl: string;
+  launchAt: string;
+  scheduledAt: string;
   price: string;
   priceNote: string;
   problem: string;
   solution: string;
   competitiveAdvantage: string;
+  businessModel: string;
+  targetMarkets: string;
+  tags: string[];
+  contactMethods: string[];
+  email: string;
+  telegram: string;
+  phone: string;
+  allowVotes: boolean;
+  allowDiscussions: boolean;
+  allowSupport: boolean;
   features: string[];
   suitableFor: string[];
   faq: ProductFaqItem[];
@@ -1541,6 +1571,14 @@ type ProductEditValues = {
   notes: string;
 };
 type ProductOptionItem = { slug: string; name: string; tagline?: string; cover?: string; icon?: string; category?: string };
+
+type ProductManageTab = "edit" | "media" | "growth" | "messages" | "updates" | "info";
+
+const PRODUCT_EDIT_CATEGORIES = ["اپلیکیشن موبایل", "وب‌سایت و SaaS", "ابزار دیجیتال", "محصول فیزیکی", "خدمات", "سخت‌افزار", "آموزش و محتوا"];
+const PRODUCT_EDIT_STAGES = ["ایده اولیه", "در حال ساخت", "نسخه آزمایشی", "آماده عرضه"];
+const PRODUCT_EDIT_LANGUAGES = ["فارسی", "انگلیسی", "فارسی و انگلیسی", "چندزبانه", "وابسته به بازار هدف"];
+const PRODUCT_EDIT_ACCESS_MODELS = ["رایگان", "پرداخت یک‌باره", "اشتراک ماهانه", "فریمیوم", "دعوت‌نامه‌ای", "سفارشی"];
+const PRODUCT_EDIT_PLATFORMS = ["وب", "SaaS", "Android", "iOS", "Android و iOS", "PWA", "دسکتاپ", "موبایل", "افزونه مرورگر", "بات تلگرام", "API", "ویدیو", "متن", "صوت", "دوره آنلاین"];
 
 type ProductUpdateTypeTone = "slate" | "violet" | "sky" | "rose" | "amber" | "indigo" | "blue" | "fuchsia";
 
@@ -1785,6 +1823,170 @@ function dashboardTextFromList(value: string[]): string {
   return value.join("\n");
 }
 
+function dashboardBoolean(value: unknown, fallback = false): boolean {
+  return typeof value === "boolean" ? value : fallback;
+}
+
+function dashboardStringList(value: unknown): string[] {
+  if (Array.isArray(value)) return value.map((item) => (typeof item === "string" ? item.trim() : String(item ?? "").trim())).filter(Boolean);
+  if (typeof value === "string") return dashboardListFromText(value);
+  return [];
+}
+
+function dashboardTextValue(value: unknown): string {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+function productEditValuesSignature(values: ProductEditValues) {
+  return JSON.stringify({
+    ...values,
+    tags: [...values.tags].map((item) => item.trim()).filter(Boolean).sort(),
+    contactMethods: [...values.contactMethods].map((item) => item.trim()).filter(Boolean).sort(),
+    features: [...values.features].map((item) => item.trim()).filter(Boolean).sort(),
+    suitableFor: [...values.suitableFor].map((item) => item.trim()).filter(Boolean).sort(),
+    relatedProducts: [...values.relatedProducts].map((item) => item.trim()).filter(Boolean).sort(),
+    faq: values.faq.map((item) => ({ question: item.question.trim(), answer: item.answer.trim() })),
+    badges: values.badges.map((item) => ({
+      title: item.title.trim(),
+      type: item.type?.trim() || "",
+      description: item.description?.trim() || "",
+      imageUrl: item.imageUrl?.trim() || "",
+      link: item.link?.trim() || "",
+    })),
+  });
+}
+
+function uniqueStringList(values: string[]) {
+  return Array.from(new Set(values.map((item) => item.trim()).filter(Boolean)));
+}
+
+function normalizeProductEditValues(values: ProductEditValues): ProductEditValues {
+  return {
+    ...values,
+    name: values.name.trim(),
+    tagline: values.tagline.trim(),
+    shortDescription: values.shortDescription.trim(),
+    description: values.description.trim(),
+    category: values.category.trim(),
+    stage: values.stage.trim(),
+    platform: values.platform.trim(),
+    language: values.language.trim(),
+    accessModel: values.accessModel.trim(),
+    website: values.website.trim(),
+    demoUrl: values.demoUrl.trim(),
+    purchaseUrl: values.purchaseUrl.trim(),
+    launchAt: values.launchAt.trim(),
+    scheduledAt: values.scheduledAt.trim(),
+    price: values.price.trim(),
+    priceNote: values.priceNote.trim(),
+    problem: values.problem.trim(),
+    solution: values.solution.trim(),
+    competitiveAdvantage: values.competitiveAdvantage.trim(),
+    businessModel: values.businessModel.trim(),
+    targetMarkets: values.targetMarkets.trim(),
+    tags: uniqueStringList(values.tags),
+    contactMethods: uniqueStringList(values.contactMethods),
+    features: uniqueStringList(values.features),
+    suitableFor: uniqueStringList(values.suitableFor),
+    relatedProducts: uniqueStringList(values.relatedProducts),
+    faq: values.faq.map((item) => ({ question: item.question.trim(), answer: item.answer.trim() })).filter((item) => item.question && item.answer).slice(0, 8),
+    badges: values.badges.map((item) => ({
+      title: item.title.trim(),
+      type: item.type?.trim() || "",
+      description: item.description?.trim() || "",
+      imageUrl: item.imageUrl?.trim() || "",
+      link: item.link?.trim() || "",
+    })).filter((item) => item.title).slice(0, 8),
+    relatedLinks: values.relatedLinks.trim(),
+    notes: values.notes.trim(),
+  };
+}
+
+function productEditValuesFromItem(item: ProductDashboardItem): ProductEditValues {
+  return {
+    name: item.name ?? "",
+    tagline: item.tagline ?? "",
+    shortDescription: item.shortDescription ?? "",
+    description: item.description ?? "",
+    category: item.category ?? "",
+    stage: item.stage ?? "",
+    platform: item.platform ?? "",
+    language: item.language ?? "",
+    accessModel: item.accessModel ?? "",
+    website: item.website ?? "",
+    demoUrl: item.demoUrl ?? "",
+    purchaseUrl: item.purchaseUrl ?? "",
+    launchAt: item.launchAt ?? "",
+    scheduledAt: item.scheduledAt ?? "",
+    price: item.price ?? "",
+    priceNote: item.priceNote ?? "",
+    problem: item.problem ?? "",
+    solution: item.solution ?? "",
+    competitiveAdvantage: item.competitiveAdvantage ?? "",
+    businessModel: item.businessModel ?? "",
+    targetMarkets: item.targetMarkets ?? "",
+    tags: item.tags ?? [],
+    contactMethods: item.contactMethods ?? [],
+    email: item.email ?? "",
+    telegram: item.telegram ?? "",
+    phone: item.phone ?? "",
+    allowVotes: item.allowVotes ?? true,
+    allowDiscussions: item.allowDiscussions ?? true,
+    allowSupport: item.allowSupport ?? false,
+    features: item.features ?? [],
+    suitableFor: item.suitableFor ?? [],
+    faq: item.faq ?? [],
+    badges: item.badges ?? [],
+    relatedProducts: item.relatedProducts ?? [],
+    relatedLinks: item.relatedLinks ?? "",
+    notes: item.notes ?? "",
+  };
+}
+
+function productEditValuesFromRecord(record: Record<string, unknown>, fallback: ProductDashboardItem): ProductEditValues {
+  const contact = (record.contact && typeof record.contact === "object" && !Array.isArray(record.contact) ? record.contact : {}) as Record<string, unknown>;
+  const engagement = (record.engagement && typeof record.engagement === "object" && !Array.isArray(record.engagement) ? record.engagement : {}) as Record<string, unknown>;
+  return normalizeProductEditValues({
+    ...productEditValuesFromItem(fallback),
+    name: dashboardTextValue(record.name) || fallback.name,
+    tagline: dashboardTextValue(record.tagline) || fallback.tagline,
+    shortDescription: dashboardTextValue(record.shortDescription ?? record.heroDescription ?? record.summary) || fallback.shortDescription,
+    description: dashboardTextValue(record.description) || fallback.description,
+    category: dashboardTextValue(record.category) || fallback.category,
+    stage: dashboardTextValue(record.stage) || fallback.stage,
+    platform: dashboardTextValue(record.platform) || fallback.platform,
+    language: dashboardTextValue(record.language) || fallback.language,
+    accessModel: dashboardTextValue(record.accessModel) || fallback.accessModel,
+    website: dashboardTextValue(record.officialUrl ?? record.website) || fallback.website,
+    demoUrl: dashboardTextValue(record.demoUrl) || fallback.demoUrl,
+    purchaseUrl: dashboardTextValue(contact.purchaseUrl ?? record.purchaseUrl) || fallback.purchaseUrl,
+    launchAt: dashboardTextValue(record.launchAt) || fallback.launchAt,
+    scheduledAt: dashboardTextValue(record.scheduledAt) || fallback.scheduledAt,
+    price: dashboardTextValue(record.price ?? record.priceLabel) || fallback.price,
+    priceNote: dashboardTextValue(record.priceNote) || fallback.priceNote,
+    problem: dashboardTextValue(record.problem) || fallback.problem,
+    solution: dashboardTextValue(record.solution) || fallback.solution,
+    competitiveAdvantage: dashboardTextValue(record.competitiveAdvantage) || fallback.competitiveAdvantage,
+    businessModel: dashboardTextValue(record.businessModel) || fallback.businessModel,
+    targetMarkets: dashboardTextValue(record.targetMarkets) || fallback.targetMarkets,
+    tags: dashboardStringList(record.tags).length ? dashboardStringList(record.tags) : fallback.tags,
+    contactMethods: dashboardStringList(contact.methods ?? record.contactMethods).length ? dashboardStringList(contact.methods ?? record.contactMethods) : fallback.contactMethods,
+    email: dashboardTextValue(contact.email ?? record.email) || fallback.email,
+    telegram: dashboardTextValue(contact.telegram ?? record.telegram) || fallback.telegram,
+    phone: dashboardTextValue(contact.phone ?? record.phone) || fallback.phone,
+    allowVotes: dashboardBoolean(engagement.allowVotes ?? record.allowVotes, fallback.allowVotes),
+    allowDiscussions: dashboardBoolean(engagement.allowDiscussions ?? record.allowDiscussions, fallback.allowDiscussions),
+    allowSupport: dashboardBoolean(engagement.allowSupport ?? record.allowSupport, fallback.allowSupport),
+    features: dashboardStringList(record.features).length ? dashboardStringList(record.features) : fallback.features,
+    suitableFor: dashboardStringList(record.suitableFor).length ? dashboardStringList(record.suitableFor) : fallback.suitableFor,
+    faq: normalizeProductFaqForDashboard(record.faq).length ? normalizeProductFaqForDashboard(record.faq) : fallback.faq,
+    badges: normalizeProductBadgesForDashboard(record.badges).length ? normalizeProductBadgesForDashboard(record.badges) : fallback.badges,
+    relatedProducts: dashboardStringList(record.relatedProducts).length ? dashboardStringList(record.relatedProducts) : fallback.relatedProducts,
+    relatedLinks: dashboardTextValue(record.relatedLinks) || fallback.relatedLinks,
+    notes: dashboardTextValue(record.notes) || fallback.notes,
+  });
+}
+
 function productListFromText(value: string): string[] {
   return value
     .split(/[،,\n]/g)
@@ -1941,15 +2143,13 @@ function DashboardProductVideoPlayer({ src, title, compact = false }: { src?: st
 function ProductManageDetail({
   item,
   onBack,
-  onEdit,
   onDelete,
   onMediaSaved,
 }: {
   item: ProductDashboardItem;
   onBack: () => void;
-  onEdit: () => void;
   onDelete: () => void;
-  onMediaSaved?: (media: { cover?: string; iconImage?: string; videoUrl?: string; gallery?: ProductGalleryItem[]; badges?: ProductBadgeItem[]; updates?: ProductUpdateItem[]; relatedProducts?: string[] }) => void;
+  onMediaSaved?: (changes: Partial<ProductDashboardItem>) => void;
 }) {
   const { user } = useCurrentUser();
   const [discussions, setDiscussions] = useState<ProductManageDiscussion[]>([]);
@@ -1992,6 +2192,14 @@ function ProductManageDetail({
   const [sendingReply, setSendingReply] = useState(false);
   const [confirmDelMsg, setConfirmDelMsg] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [activeManageTab, setActiveManageTab] = useState<ProductManageTab>("edit");
+  const [savedEditValues, setSavedEditValues] = useState<ProductEditValues>(() => normalizeProductEditValues(productEditValuesFromItem(item)));
+  const [editValues, setEditValues] = useState<ProductEditValues>(() => normalizeProductEditValues(productEditValuesFromItem(item)));
+  const [savingProductChanges, setSavingProductChanges] = useState(false);
+  const [productEditError, setProductEditError] = useState<string | null>(null);
+  const [faqQuestionDraft, setFaqQuestionDraft] = useState("");
+  const [faqAnswerDraft, setFaqAnswerDraft] = useState("");
+  const [relatedProductDraft, setRelatedProductDraft] = useState("");
 
   useEffect(() => {
     if (!mediaError) return;
@@ -2055,6 +2263,9 @@ function ProductManageDetail({
         const normalizedRelatedProducts = Array.isArray(p.relatedProducts) ? p.relatedProducts.filter((x): x is string => typeof x === "string" && x.trim().length > 0) : item.relatedProducts ?? [];
         setRelatedProducts(normalizedRelatedProducts);
         setRelatedProductsDraft(normalizedRelatedProducts);
+        const nextEditValues = productEditValuesFromRecord(p, item);
+        setEditValues(nextEditValues);
+        setSavedEditValues(nextEditValues);
         setUpdates(normalizeProductUpdatesForDashboard(p.updates));
         resetProductUpdateEditor();
       })
@@ -2075,6 +2286,149 @@ function ProductManageDetail({
       });
     return () => { active = false; };
   }, [item.slug]);
+
+  const normalizedEditValues = normalizeProductEditValues(editValues);
+  const productEditDirty = productEditValuesSignature(normalizedEditValues) !== productEditValuesSignature(savedEditValues);
+
+  function setEditField<K extends keyof ProductEditValues>(key: K, value: ProductEditValues[K]) {
+    setEditValues((current) => normalizeProductEditValues({ ...current, [key]: value }));
+  }
+
+  function resetProductChanges() {
+    setEditValues(savedEditValues);
+    setProductEditError(null);
+    setFaqQuestionDraft("");
+    setFaqAnswerDraft("");
+    setRelatedProductDraft("");
+    resetBadgeEditor();
+  }
+
+  function addFaqDraft() {
+    const question = faqQuestionDraft.trim();
+    const answer = faqAnswerDraft.trim();
+    if (!question || !answer || editValues.faq.length >= 8) return;
+    setEditField("faq", [...editValues.faq, { question, answer }]);
+    setFaqQuestionDraft("");
+    setFaqAnswerDraft("");
+  }
+
+  function addRelatedProductDraft() {
+    const value = relatedProductDraft.trim();
+    if (!value || editValues.relatedProducts.includes(value) || editValues.relatedProducts.length >= 8) return;
+    setEditField("relatedProducts", [...editValues.relatedProducts, value]);
+    setRelatedProductDraft("");
+  }
+
+  async function saveProductChanges() {
+    const values = normalizeProductEditValues(editValues);
+    if (!values.name || !values.tagline || !values.description || savingProductChanges) {
+      setProductEditError("نام محصول، جمله معرفی و توضیح کامل باید تکمیل باشند.");
+      return;
+    }
+    setSavingProductChanges(true);
+    setProductEditError(null);
+    try {
+      const res = await fetch(`/api/products/${encodeURIComponent(item.slug)}`, {
+        method: "PATCH",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: values.name,
+          tagline: values.tagline,
+          shortDescription: values.shortDescription || values.tagline,
+          description: values.description,
+          category: values.category,
+          stage: values.stage,
+          tags: values.tags,
+          platform: values.platform,
+          language: values.language,
+          accessModel: values.accessModel,
+          website: values.website,
+          demoUrl: values.demoUrl,
+          purchaseUrl: values.purchaseUrl,
+          launchAt: values.launchAt,
+          scheduledAt: values.scheduledAt,
+          price: values.price,
+          priceNote: values.priceNote,
+          problem: values.problem,
+          solution: values.solution,
+          competitiveAdvantage: values.competitiveAdvantage,
+          businessModel: values.businessModel,
+          targetMarkets: values.targetMarkets,
+          contactMethods: values.contactMethods,
+          email: values.email,
+          telegram: values.telegram,
+          phone: values.phone,
+          allowVotes: values.allowVotes,
+          allowDiscussions: values.allowDiscussions,
+          allowSupport: values.allowSupport,
+          features: values.features,
+          suitableFor: values.suitableFor,
+          faq: values.faq,
+          badges: values.badges,
+          relatedProducts: values.relatedProducts,
+          relatedLinks: values.relatedLinks,
+          notes: values.notes,
+        }),
+      });
+      if (!res.ok) {
+        setProductEditError("ثبت تغییرات محصول ناموفق بود. دوباره تلاش کن.");
+        showDashboardToast({ type: "error", title: "ثبت تغییرات محصول ناموفق بود" });
+        return;
+      }
+      setSavedEditValues(values);
+      setEditValues(values);
+      setBadges(values.badges);
+      setRelatedProducts(values.relatedProducts);
+      setRelatedProductsDraft(values.relatedProducts);
+      onMediaSaved?.({
+        name: values.name,
+        title: values.name,
+        tagline: values.tagline,
+        description: values.description,
+        shortDescription: values.shortDescription,
+        category: values.category,
+        stage: values.stage,
+        platform: values.platform,
+        language: values.language,
+        accessModel: values.accessModel,
+        website: values.website,
+        demoUrl: values.demoUrl,
+        purchaseUrl: values.purchaseUrl,
+        launchAt: values.launchAt,
+        scheduledAt: values.scheduledAt,
+        price: values.price,
+        priceNote: values.priceNote,
+        problem: values.problem,
+        solution: values.solution,
+        competitiveAdvantage: values.competitiveAdvantage,
+        businessModel: values.businessModel,
+        targetMarkets: values.targetMarkets,
+        tags: values.tags,
+        contactMethods: values.contactMethods,
+        email: values.email,
+        telegram: values.telegram,
+        phone: values.phone,
+        allowVotes: values.allowVotes,
+        allowDiscussions: values.allowDiscussions,
+        allowSupport: values.allowSupport,
+        features: values.features,
+        suitableFor: values.suitableFor,
+        faq: values.faq,
+        badges: values.badges,
+        relatedProducts: values.relatedProducts,
+        relatedLinks: values.relatedLinks,
+        notes: values.notes,
+      });
+      resetBadgeEditor();
+      showDashboardToast({ type: "success", title: "تغییرات محصول ثبت شد" });
+    } catch {
+      setProductEditError("خطا در ارتباط با سرور برای ثبت تغییرات.");
+      showDashboardToast({ type: "error", title: "ثبت تغییرات محصول ناموفق بود" });
+    } finally {
+      setSavingProductChanges(false);
+    }
+  }
 
   async function uploadMedia(file: File | undefined, kind: "image" | "video") {
     if (!file) return;
@@ -2299,7 +2653,7 @@ function ProductManageDetail({
   }
 
   function editProductBadge(index: number) {
-    const badge = badges[index];
+    const badge = editValues.badges[index];
     if (!badge) return;
     const imageUrl = badge.imageUrl ?? "";
     const uploaded = isProbablyUploadedMediaUrl(imageUrl);
@@ -2318,12 +2672,12 @@ function ProductManageDetail({
   function saveProductBadge() {
     const title = badgeDraft.title.trim();
     if (!title) return;
-    const duplicate = badges.some((badge, index) => badge.title === title && index !== editingBadgeIndex);
+    const duplicate = editValues.badges.some((badge, index) => badge.title === title && index !== editingBadgeIndex);
     if (duplicate) {
       setMediaError("نشانی با همین عنوان قبلاً ثبت شده است.");
       return;
     }
-    if (editingBadgeIndex === null && badges.length >= 8) return;
+    if (editingBadgeIndex === null && editValues.badges.length >= 8) return;
     const normalizedBadge: ProductBadgeItem = {
       title,
       description: badgeDraft.description?.trim() || "",
@@ -2332,10 +2686,11 @@ function ProductManageDetail({
       type: badgeDraft.type?.trim() || "",
     };
     const next = editingBadgeIndex === null
-      ? [...badges, normalizedBadge]
-      : badges.map((badge, index) => (index === editingBadgeIndex ? normalizedBadge : badge));
+      ? [...editValues.badges, normalizedBadge]
+      : editValues.badges.map((badge, index) => (index === editingBadgeIndex ? normalizedBadge : badge));
+    setEditField("badges", next);
+    setBadges(next);
     resetBadgeEditor();
-    void saveBadges(next);
   }
 
   function requestRemoveProductBadge(badge: ProductBadgeItem, index: number) {
@@ -2345,10 +2700,11 @@ function ProductManageDetail({
   function confirmRemoveProductBadge() {
     if (!badgeDeleteCandidate) return;
     const targetIndex = badgeDeleteCandidate.index;
-    const next = badges.filter((_, index) => index !== targetIndex);
+    const next = editValues.badges.filter((_, index) => index !== targetIndex);
     if (editingBadgeIndex === targetIndex) resetBadgeEditor();
     setBadgeDeleteCandidate(null);
-    void saveBadges(next);
+    setEditField("badges", next);
+    setBadges(next);
   }
 
   async function saveRelatedProducts(nextRelatedProducts: string[]) {
@@ -2382,7 +2738,9 @@ function ProductManageDetail({
     if (!clean) return;
     setRelatedProductsDraft((current) => {
       const exists = current.includes(clean);
-      return exists ? current.filter((item) => item !== clean) : [...current, clean];
+      const next = exists ? current.filter((item) => item !== clean) : [...current, clean];
+      setEditField("relatedProducts", next);
+      return next;
     });
   }
 
@@ -2550,7 +2908,7 @@ function ProductManageDetail({
               <p className="mt-1 line-clamp-2 max-w-3xl text-sm font-bold leading-7 text-slate-500">{item.tagline || item.description}</p>
             </div>
           </div>
-          <div className="grid w-full gap-2.5 sm:w-auto sm:grid-cols-3 xl:flex">
+          <div className="grid w-full gap-2.5 sm:w-auto sm:grid-cols-2 xl:flex">
             {isLive ? (
               <Link href={`/products/${encodeURIComponent(item.slug)}`} className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl border border-violet-100 bg-white px-4 text-xs font-black text-violet-700 transition hover:bg-violet-50">
                 <Globe2 className="h-4 w-4" /> مشاهده صفحهٔ عمومی
@@ -2560,9 +2918,12 @@ function ProductManageDetail({
                 <Clock className="h-4 w-4" /> در انتظار تأیید
               </span>
             )}
-            <Link href={`/creator/products/${encodeURIComponent(item.slug)}/edit`} className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl bg-violet-700 px-4 text-xs font-black text-white transition hover:bg-violet-800">
-              <Pencil className="h-4 w-4" /> ویرایش محصول
-            </Link>
+            {productEditDirty ? (
+              <button type="button" onClick={() => { void saveProductChanges(); }} disabled={savingProductChanges} className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-4 text-xs font-black text-white shadow-lg shadow-emerald-100 transition hover:-translate-y-0.5 hover:bg-emerald-700 disabled:translate-y-0 disabled:opacity-60">
+                {savingProductChanges ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
+                {savingProductChanges ? "در حال ثبت…" : "ثبت تغییرات محصول"}
+              </button>
+            ) : null}
             <button type="button" onClick={onDelete} className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl border border-rose-100 bg-white px-4 text-xs font-black text-rose-500 transition hover:bg-rose-50">
               <Trash2 className="h-4 w-4" /> حذف
             </button>
@@ -2584,6 +2945,190 @@ function ProductManageDetail({
         })}
       </section>
 
+      <section className="dashboard-card p-3 sm:p-4">
+        <div className="flex flex-wrap gap-2">
+          {[
+            { id: "edit" as ProductManageTab, label: "ویرایش اطلاعات", icon: Pencil },
+            { id: "media" as ProductManageTab, label: "مدیا و تکمیلی", icon: Video },
+            { id: "growth" as ProductManageTab, label: "نشان‌ها و مرتبط", icon: Award },
+            { id: "messages" as ProductManageTab, label: "گفت‌وگوها", icon: MessageCircle },
+            { id: "updates" as ProductManageTab, label: "آپدیت‌ها", icon: Bell },
+            { id: "info" as ProductManageTab, label: "وضعیت", icon: Gauge },
+          ].map((tab) => {
+            const TabIcon = tab.icon;
+            const active = activeManageTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveManageTab(tab.id)}
+                className={cn("inline-flex h-11 items-center gap-2 rounded-2xl px-4 text-xs font-black transition duration-300", active ? "bg-violet-700 text-white shadow-lg shadow-violet-100" : "bg-slate-50 text-slate-500 hover:bg-violet-50 hover:text-violet-700")}
+              >
+                <TabIcon className="h-4 w-4" /> {tab.label}
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {activeManageTab === "edit" ? (
+        <SectionShell title="ویرایش اطلاعات محصول" subtitle="همه فیلدهای فرم ثبت محصول همین‌جا قابل تغییر هستند؛ تا وقتی دکمه ثبت تغییرات را نزنی چیزی ذخیره نمی‌شود." icon={Pencil}>
+          <div className="space-y-5">
+            {productEditDirty ? (
+              <div className="sticky top-3 z-20 flex flex-col gap-3 rounded-[1.4rem] border border-emerald-100 bg-white/95 p-3 shadow-[0_18px_50px_rgba(16,185,129,0.13)] backdrop-blur-xl sm:flex-row sm:items-center sm:justify-between">
+                <div className="text-right">
+                  <p className="text-sm font-black text-slate-900">تغییرات محصول هنوز ثبت نشده است</p>
+                  <p className="mt-1 text-[11px] font-bold text-slate-500">با ثبت تغییرات، اطلاعات روی همین محصول ذخیره می‌شود.</p>
+                </div>
+                <div className="flex gap-2">
+                  <button type="button" onClick={resetProductChanges} disabled={savingProductChanges} className="h-11 rounded-2xl bg-slate-100 px-4 text-xs font-black text-slate-500 transition hover:bg-slate-200 disabled:opacity-60">لغو تغییرات</button>
+                  <button type="button" onClick={() => { void saveProductChanges(); }} disabled={savingProductChanges} className="inline-flex h-11 items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-5 text-xs font-black text-white shadow-lg shadow-emerald-100 transition hover:-translate-y-0.5 hover:bg-emerald-700 disabled:translate-y-0 disabled:opacity-60">
+                    {savingProductChanges ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
+                    {savingProductChanges ? "در حال ثبت…" : "ثبت تغییرات محصول"}
+                  </button>
+                </div>
+              </div>
+            ) : null}
+            {productEditError ? <p className="rounded-2xl bg-rose-50 px-4 py-3 text-xs font-black text-rose-600 ring-1 ring-rose-100">{productEditError}</p> : null}
+
+            <div className="grid gap-4 xl:grid-cols-2">
+              <section className="rounded-[1.5rem] border border-slate-100 bg-slate-50/50 p-4">
+                <div className="mb-4 flex items-center gap-2 text-sm font-black text-slate-900"><LayoutGrid className="h-4 w-4 text-violet-600" /> اطلاعات اصلی</div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <DashboardEditInput label="نام محصول" value={editValues.name} onChange={(v) => setEditField("name", v)} maxLength={70} />
+                  <DashboardEditSelect label="دسته‌بندی" value={editValues.category} onChange={(v) => setEditField("category", v)} options={PRODUCT_EDIT_CATEGORIES} />
+                  <DashboardEditSelect label="مرحله محصول" value={editValues.stage} onChange={(v) => setEditField("stage", v)} options={PRODUCT_EDIT_STAGES} />
+                  <DashboardEditInput label="جمله معرفی کوتاه" value={editValues.tagline} onChange={(v) => setEditField("tagline", v)} maxLength={PRODUCT_TAGLINE_MAX_LENGTH} />
+                  <div className="sm:col-span-2"><DashboardEditTextArea label="خلاصه کوتاه" value={editValues.shortDescription} onChange={(v) => setEditField("shortDescription", v)} rows={3} maxLength={PRODUCT_SHORT_DESCRIPTION_MAX_LENGTH} /></div>
+                  <div className="sm:col-span-2"><DashboardEditTextArea label="معرفی محصول" value={editValues.description} onChange={(v) => setEditField("description", v)} rows={6} maxLength={PRODUCT_DESCRIPTION_MAX_LENGTH} /></div>
+                  <div className="sm:col-span-2"><DashboardEditTextArea label="برچسب‌ها" hint="هر خط یک برچسب" value={dashboardTextFromList(editValues.tags)} onChange={(v) => setEditField("tags", dashboardListFromText(v))} rows={3} /></div>
+                </div>
+              </section>
+
+              <section className="rounded-[1.5rem] border border-slate-100 bg-white p-4">
+                <div className="mb-4 flex items-center gap-2 text-sm font-black text-slate-900"><Sparkles className="h-4 w-4 text-violet-600" /> درباره و ارزش محصول</div>
+                <div className="space-y-3">
+                  <DashboardEditTextArea label="مسئله‌ای که حل می‌کند" value={editValues.problem} onChange={(v) => setEditField("problem", v)} rows={3} />
+                  <DashboardEditTextArea label="راه‌حل و ارزش پیشنهادی" value={editValues.solution} onChange={(v) => setEditField("solution", v)} rows={3} />
+                  <DashboardEditInput label="مزیت رقابتی" value={editValues.competitiveAdvantage} onChange={(v) => setEditField("competitiveAdvantage", v)} />
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <DashboardEditTextArea label="ویژگی‌های کلیدی" hint="هر خط یک ویژگی" value={dashboardTextFromList(editValues.features)} onChange={(v) => setEditField("features", dashboardListFromText(v))} rows={4} />
+                    <DashboardEditTextArea label="مناسب برای" hint="هر خط یک مخاطب" value={dashboardTextFromList(editValues.suitableFor)} onChange={(v) => setEditField("suitableFor", dashboardListFromText(v))} rows={4} />
+                  </div>
+                  <DashboardEditInput label="مدل کسب‌وکار" value={editValues.businessModel} onChange={(v) => setEditField("businessModel", v)} />
+                  <DashboardEditInput label="بازار هدف" value={editValues.targetMarkets} onChange={(v) => setEditField("targetMarkets", v)} />
+                </div>
+              </section>
+            </div>
+
+            <section className="rounded-[1.5rem] border border-violet-100 bg-violet-50/35 p-4">
+              <div className="mb-4 flex items-center gap-2 text-sm font-black text-slate-900"><Link2 className="h-4 w-4 text-violet-600" /> پلتفرم، دسترسی و ارتباط</div>
+              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                <DashboardEditSelect label="پلتفرم" value={editValues.platform} onChange={(v) => setEditField("platform", v)} options={PRODUCT_EDIT_PLATFORMS} placeholder="انتخاب یا خالی" />
+                <DashboardEditSelect label="زبان" value={editValues.language} onChange={(v) => setEditField("language", v)} options={PRODUCT_EDIT_LANGUAGES} placeholder="انتخاب یا خالی" />
+                <DashboardEditSelect label="نوع دسترسی" value={editValues.accessModel} onChange={(v) => setEditField("accessModel", v)} options={PRODUCT_EDIT_ACCESS_MODELS} placeholder="انتخاب یا خالی" />
+                <DashboardEditInput label="لینک رسمی" value={editValues.website} onChange={(v) => setEditField("website", v)} dir="ltr" />
+                <DashboardEditInput label="لینک دمو" value={editValues.demoUrl} onChange={(v) => setEditField("demoUrl", v)} dir="ltr" />
+                <DashboardEditInput label="لینک خرید/ثبت‌نام" value={editValues.purchaseUrl} onChange={(v) => setEditField("purchaseUrl", v)} dir="ltr" />
+                <DashboardEditInput label="قیمت نمایشی" value={editValues.price} onChange={(v) => setEditField("price", v)} />
+                <DashboardEditInput label="تاریخ انتشار محصول" value={editValues.launchAt} onChange={(v) => setEditField("launchAt", v)} dir="ltr" placeholder="YYYY-MM-DDTHH:mm" />
+                <DashboardEditInput label="زمان‌بندی ارسال" value={editValues.scheduledAt} onChange={(v) => setEditField("scheduledAt", v)} dir="ltr" placeholder="اختیاری" />
+                <DashboardEditInput label="ایمیل" value={editValues.email} onChange={(v) => setEditField("email", v)} dir="ltr" />
+                <DashboardEditInput label="تلگرام" value={editValues.telegram} onChange={(v) => setEditField("telegram", v)} dir="ltr" />
+                <DashboardEditInput label="تلفن" value={editValues.phone} onChange={(v) => setEditField("phone", v)} dir="ltr" />
+                <div className="sm:col-span-2 xl:col-span-3"><DashboardEditTextArea label="روش‌های ارتباط" hint="هر خط یک روش ارتباط" value={dashboardTextFromList(editValues.contactMethods)} onChange={(v) => setEditField("contactMethods", dashboardListFromText(v))} rows={3} /></div>
+                <div className="sm:col-span-2 xl:col-span-3"><DashboardEditTextArea label="یادداشت قیمت" value={editValues.priceNote} onChange={(v) => setEditField("priceNote", v)} rows={3} /></div>
+              </div>
+            </section>
+
+            <div className="grid gap-4 xl:grid-cols-2">
+              <section className="rounded-[1.5rem] border border-slate-100 bg-white p-4">
+                <div className="mb-4 flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-sm font-black text-slate-900"><HelpCircle className="h-4 w-4 text-violet-600" /> پرسش‌های متداول</div>
+                  <span className="rounded-full bg-violet-50 px-2.5 py-1 text-[10px] font-black text-violet-700 ring-1 ring-violet-100">{editValues.faq.length.toLocaleString("fa-IR")} / ۸</span>
+                </div>
+                <div className="grid gap-2 rounded-2xl bg-slate-50 p-3 ring-1 ring-slate-100">
+                  <DashboardEditInput label="پرسش" value={faqQuestionDraft} onChange={setFaqQuestionDraft} />
+                  <DashboardEditTextArea label="پاسخ" value={faqAnswerDraft} onChange={setFaqAnswerDraft} rows={3} />
+                  <button type="button" onClick={addFaqDraft} disabled={!faqQuestionDraft.trim() || !faqAnswerDraft.trim() || editValues.faq.length >= 8} className="inline-flex h-10 w-fit items-center gap-2 rounded-2xl bg-violet-700 px-4 text-xs font-black text-white transition hover:bg-violet-800 disabled:opacity-50"><Plus className="h-4 w-4" /> افزودن پرسش</button>
+                </div>
+                {editValues.faq.length ? (
+                  <div className="mt-3 space-y-2">
+                    {editValues.faq.map((faq, index) => (
+                      <article key={`${faq.question}-${index}`} className="rounded-2xl border border-violet-100 bg-violet-50/30 p-3">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0 flex-1"><p className="text-xs font-black leading-6 text-slate-900">{faq.question}</p><p className="mt-1 whitespace-pre-line text-[11px] font-bold leading-6 text-slate-500">{faq.answer}</p></div>
+                          <button type="button" onClick={() => setEditField("faq", editValues.faq.filter((_, itemIndex) => itemIndex !== index))} className="grid h-8 w-8 shrink-0 place-items-center rounded-xl text-slate-300 transition hover:bg-rose-50 hover:text-rose-500"><Trash2 className="h-3.5 w-3.5" /></button>
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                ) : null}
+              </section>
+
+              <section className="rounded-[1.5rem] border border-amber-100 bg-amber-50/35 p-4">
+                <div className="mb-4 flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-sm font-black text-slate-900"><Award className="h-4 w-4 text-amber-600" /> نشان‌ها، رتبه‌ها و مجوزها</div>
+                  <span className="rounded-full bg-amber-100 px-2.5 py-1 text-[10px] font-black text-amber-700 ring-1 ring-amber-200">{editValues.badges.length.toLocaleString("fa-IR")} / ۸</span>
+                </div>
+                <div className="grid gap-2 rounded-2xl bg-white/80 p-3 ring-1 ring-amber-100 sm:grid-cols-2">
+                  <DashboardEditInput label="عنوان" value={badgeDraft.title} onChange={(v) => setBadgeDraft((b) => ({ ...b, title: v }))} />
+                  <DashboardEditInput label="نوع" value={badgeDraft.type ?? ""} onChange={(v) => setBadgeDraft((b) => ({ ...b, type: v }))} placeholder="مجوز / رتبه / گواهی" />
+                  <DashboardEditInput label="لینک مرجع" value={badgeDraft.link ?? ""} onChange={(v) => setBadgeDraft((b) => ({ ...b, link: v }))} dir="ltr" />
+                  <DashboardEditInput label="تصویر نشان" value={badgeDraft.imageUrl ?? ""} onChange={(v) => setBadgeDraft((b) => ({ ...b, imageUrl: v }))} dir="ltr" />
+                  <div className="sm:col-span-2"><DashboardEditTextArea label="توضیح" value={badgeDraft.description ?? ""} onChange={(v) => setBadgeDraft((b) => ({ ...b, description: v }))} rows={2} /></div>
+                  <button type="button" onClick={saveProductBadge} disabled={!badgeDraft.title.trim() || !badgeDraft.type?.trim()} className="inline-flex h-10 w-fit items-center gap-2 rounded-2xl bg-amber-500 px-4 text-xs font-black text-white transition hover:bg-amber-600 disabled:opacity-50">{editingBadgeIndex === null ? <Plus className="h-4 w-4" /> : <Pencil className="h-4 w-4" />} {editingBadgeIndex === null ? "افزودن نشان" : "ذخیره ویرایش نشان"}</button>
+                </div>
+                {editValues.badges.length ? (
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {editValues.badges.map((badge, index) => (
+                      <button key={`${badge.title}-${index}`} type="button" onClick={() => editProductBadge(index)} className={cn("group inline-flex max-w-full items-center gap-2 rounded-2xl bg-white px-3 py-2 text-xs font-black text-slate-700 ring-1 transition hover:-translate-y-0.5", editingBadgeIndex === index ? "ring-violet-300 shadow-lg shadow-violet-100" : "ring-amber-100 hover:ring-amber-200")}>
+                        <span className="min-w-0 truncate"><span className="text-amber-700">{badge.type || "نشان"}</span> · {badge.title}</span>
+                        <span onClick={(event) => { event.stopPropagation(); requestRemoveProductBadge(badge, index); }} className="grid h-5 w-5 shrink-0 place-items-center rounded-full text-slate-300 transition group-hover:text-rose-500"><X className="h-3.5 w-3.5" /></span>
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
+              </section>
+            </div>
+
+            <section className="rounded-[1.5rem] border border-blue-100 bg-blue-50/35 p-4">
+              <div className="mb-4 flex items-center gap-2 text-sm font-black text-slate-900"><Link2 className="h-4 w-4 text-blue-600" /> محصولات مرتبط و تنظیمات تکمیلی</div>
+              <div className="grid gap-4 xl:grid-cols-2">
+                <div>
+                  <label className="flex h-11 items-center gap-2 rounded-2xl bg-white px-3 ring-1 ring-blue-100 focus-within:ring-4 focus-within:ring-blue-100">
+                    <input value={relatedProductDraft} onChange={(e) => setRelatedProductDraft(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addRelatedProductDraft(); } }} placeholder="نام یا slug محصول مرتبط" className="h-full min-w-0 flex-1 bg-transparent text-xs font-bold text-slate-700 outline-none" />
+                    <button type="button" onClick={addRelatedProductDraft} disabled={!relatedProductDraft.trim() || editValues.relatedProducts.length >= 8} className="inline-flex h-8 items-center gap-1 rounded-xl bg-blue-600 px-3 text-[11px] font-black text-white disabled:opacity-50"><Plus className="h-3.5 w-3.5" /> افزودن</button>
+                  </label>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {editValues.relatedProducts.length ? editValues.relatedProducts.map((product) => (
+                      <span key={product} className="group inline-flex max-w-full items-center gap-2 rounded-full border border-blue-100 bg-white px-3 py-2 text-xs font-black text-slate-700">
+                        <span className="min-w-0 truncate">{product}</span>
+                        <button type="button" onClick={() => setEditField("relatedProducts", editValues.relatedProducts.filter((item) => item !== product))} className="grid h-5 w-5 shrink-0 place-items-center rounded-full text-slate-300 transition group-hover:text-rose-500"><X className="h-3.5 w-3.5" /></button>
+                      </span>
+                    )) : <p className="w-full rounded-2xl border border-dashed border-blue-100 bg-white/70 p-4 text-center text-xs font-black text-slate-400">هنوز محصول مرتبطی اضافه نشده است.</p>}
+                  </div>
+                </div>
+                <div className="space-y-3">
+                  <DashboardEditTextArea label="لینک‌های مرتبط" value={editValues.relatedLinks} onChange={(v) => setEditField("relatedLinks", v)} rows={3} />
+                  <DashboardEditTextArea label="یادداشت تکمیلی" value={editValues.notes} onChange={(v) => setEditField("notes", v)} rows={3} />
+                  <div className="grid gap-2 sm:grid-cols-3">
+                    {[
+                      { key: "allowVotes" as const, label: "واکنش‌ها" },
+                      { key: "allowDiscussions" as const, label: "گفت‌وگو" },
+                      { key: "allowSupport" as const, label: "حمایت" },
+                    ].map((option) => (
+                      <button key={option.key} type="button" onClick={() => setEditField(option.key, !editValues[option.key])} className={cn("h-11 rounded-2xl px-3 text-xs font-black ring-1 transition", editValues[option.key] ? "bg-emerald-50 text-emerald-700 ring-emerald-100" : "bg-white text-slate-400 ring-slate-100")}>{option.label}: {editValues[option.key] ? "فعال" : "غیرفعال"}</button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </section>
+          </div>
+        </SectionShell>
+      ) : null}
+
+      {activeManageTab !== "edit" ? (
       <section className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
         <div className="space-y-5">
           <SectionShell title="مدیریت مدیا" subtitle="اول آیکون و کاور را کنار هم مدیریت کن؛ بعد گالری محصول و در آخر ویدیوی معرفی." icon={Video}>
@@ -3041,6 +3586,7 @@ function ProductManageDetail({
           </SectionShell>
         </div>
       </section>
+      ) : null}
     </div>
   );
 }
@@ -3071,7 +3617,7 @@ function ProductsDashboardPanel() {
     };
     fetch("/api/me/products", { credentials: "include" })
       .then((r) => r.json())
-      .then((d: { products?: Array<{ slug: string; title: string; tagline?: string; shortDescription?: string; description?: string; category?: string; status: string; viewCount?: number; saveCount?: number; reactionCount?: number; discussionCount?: number; supportCount?: number; followerCount?: number; cover?: string; icon?: string; videoUrl?: string; gallery?: ProductGalleryItem[]; badges?: unknown; relatedProducts?: string[]; updates?: unknown; features?: unknown; suitableFor?: unknown; faq?: unknown; website?: string; platform?: string; language?: string; accessModel?: string; price?: string; priceNote?: string; problem?: string; solution?: string; competitiveAdvantage?: string; relatedLinks?: string; notes?: string; createdAt?: string }> }) => {
+      .then((d: { products?: Array<{ slug: string; title: string; tagline?: string; shortDescription?: string; description?: string; category?: string; stage?: string; status: string; viewCount?: number; saveCount?: number; reactionCount?: number; discussionCount?: number; supportCount?: number; followerCount?: number; cover?: string; icon?: string; videoUrl?: string; gallery?: ProductGalleryItem[]; badges?: unknown; relatedProducts?: string[]; updates?: unknown; features?: unknown; suitableFor?: unknown; faq?: unknown; tags?: unknown; contactMethods?: unknown; email?: string; telegram?: string; phone?: string; allowVotes?: boolean; allowDiscussions?: boolean; allowSupport?: boolean; website?: string; demoUrl?: string; purchaseUrl?: string; platform?: string; language?: string; accessModel?: string; launchAt?: string; scheduledAt?: string; price?: string; priceNote?: string; problem?: string; solution?: string; competitiveAdvantage?: string; businessModel?: string; targetMarkets?: string; relatedLinks?: string; notes?: string; createdAt?: string }> }) => {
         if (!active) return;
         const mapped: ProductDashboardItem[] = (d.products ?? []).map((p, i) => {
           const s = STATUS_FA[p.status] ?? { label: p.status, tone: "violet" as Tone, action: "مشاهده" };
@@ -3091,6 +3637,7 @@ function ProductsDashboardPanel() {
             tagline: p.tagline ?? "",
             shortDescription: p.shortDescription ?? "",
             category: p.category ?? "",
+            stage: p.stage ?? "",
             description: p.description ?? "",
             rawStatus: p.status,
             views: p.viewCount ?? 0,
@@ -3107,14 +3654,28 @@ function ProductsDashboardPanel() {
             updates: normalizeProductUpdatesForDashboard(p.updates),
             relatedProducts: p.relatedProducts ?? [],
             website: p.website ?? "",
+            demoUrl: p.demoUrl ?? "",
+            purchaseUrl: p.purchaseUrl ?? "",
             platform: p.platform ?? "",
             language: p.language ?? "",
             accessModel: p.accessModel ?? "",
+            launchAt: p.launchAt ?? "",
+            scheduledAt: p.scheduledAt ?? "",
             price: p.price ?? "",
             priceNote: p.priceNote ?? "",
             problem: p.problem ?? "",
             solution: p.solution ?? "",
             competitiveAdvantage: p.competitiveAdvantage ?? "",
+            businessModel: p.businessModel ?? "",
+            targetMarkets: p.targetMarkets ?? "",
+            tags: dashboardStringList(p.tags),
+            contactMethods: dashboardStringList(p.contactMethods),
+            email: p.email ?? "",
+            telegram: p.telegram ?? "",
+            phone: p.phone ?? "",
+            allowVotes: p.allowVotes ?? true,
+            allowDiscussions: p.allowDiscussions ?? true,
+            allowSupport: p.allowSupport ?? false,
             features: Array.isArray(p.features) ? p.features.filter((item): item is string => typeof item === "string") : [],
             suitableFor: Array.isArray(p.suitableFor) ? p.suitableFor.filter((item): item is string => typeof item === "string") : [],
             faq: normalizeProductFaqForDashboard(p.faq),
@@ -3174,15 +3735,30 @@ function ProductsDashboardPanel() {
     shortDescription: vals.shortDescription,
     description: vals.description,
     category: vals.category,
+    stage: vals.stage,
     platform: vals.platform,
     language: vals.language,
     accessModel: vals.accessModel,
     website: vals.website,
+    demoUrl: vals.demoUrl,
+    purchaseUrl: vals.purchaseUrl,
+    launchAt: vals.launchAt,
+    scheduledAt: vals.scheduledAt,
     price: vals.price,
     priceNote: vals.priceNote,
     problem: vals.problem,
     solution: vals.solution,
     competitiveAdvantage: vals.competitiveAdvantage,
+    businessModel: vals.businessModel,
+    targetMarkets: vals.targetMarkets,
+    tags: vals.tags,
+    contactMethods: vals.contactMethods,
+    email: vals.email,
+    telegram: vals.telegram,
+    phone: vals.phone,
+    allowVotes: vals.allowVotes,
+    allowDiscussions: vals.allowDiscussions,
+    allowSupport: vals.allowSupport,
     features: vals.features,
     suitableFor: vals.suitableFor,
     faq: vals.faq,
@@ -3211,15 +3787,30 @@ function ProductsDashboardPanel() {
           shortDescription: vals.shortDescription,
           description: vals.description,
           category: vals.category,
+          stage: vals.stage,
           platform: vals.platform,
           language: vals.language,
           accessModel: vals.accessModel,
           website: vals.website,
+          demoUrl: vals.demoUrl,
+          purchaseUrl: vals.purchaseUrl,
+          launchAt: vals.launchAt,
+          scheduledAt: vals.scheduledAt,
           price: vals.price,
           priceNote: vals.priceNote,
           problem: vals.problem,
           solution: vals.solution,
           competitiveAdvantage: vals.competitiveAdvantage,
+          businessModel: vals.businessModel,
+          targetMarkets: vals.targetMarkets,
+          tags: vals.tags,
+          contactMethods: vals.contactMethods,
+          email: vals.email,
+          telegram: vals.telegram,
+          phone: vals.phone,
+          allowVotes: vals.allowVotes,
+          allowDiscussions: vals.allowDiscussions,
+          allowSupport: vals.allowSupport,
           features: vals.features,
           suitableFor: vals.suitableFor,
           faq: vals.faq,
@@ -3281,7 +3872,6 @@ function ProductsDashboardPanel() {
         <ProductManageDetail
           item={selectedProduct}
           onBack={() => setSelectedProduct(null)}
-          onEdit={() => { window.location.href = `/creator/products/${encodeURIComponent(selectedProduct.slug)}/edit`; }}
           onDelete={() => setConfirmDel(selectedProduct)}
           onMediaSaved={(media) => {
             const slug = selectedProduct.slug;
@@ -3351,7 +3941,7 @@ function ProductsDashboardPanel() {
             {pagedProducts.map((item) => (
               <div key={item.slug || item.title} className={cn("group relative transition-all duration-200 ease-out", removing === item.slug && "scale-95 opacity-0")}>
                 <WorkItemCard item={item} onOpen={() => setSelectedProduct(item)} />
-                <CardHoverActions onEdit={(e) => { e.stopPropagation(); window.location.href = `/creator/products/${encodeURIComponent(item.slug)}/edit`; }} onDelete={(e) => { e.stopPropagation(); setConfirmDel(item); }} />
+                <CardHoverActions onEdit={(e) => { e.stopPropagation(); setSelectedProduct(item); }} onDelete={(e) => { e.stopPropagation(); setConfirmDel(item); }} />
               </div>
             ))}
           </div>
@@ -5502,15 +6092,30 @@ function ProductEditModal({ product, onSave, onCancel }: { product: ProductDashb
     shortDescription: product.shortDescription,
     description: product.description,
     category: product.category,
+    stage: product.stage,
     platform: product.platform,
     language: product.language,
     accessModel: product.accessModel,
     website: product.website,
+    demoUrl: product.demoUrl,
+    purchaseUrl: product.purchaseUrl,
+    launchAt: product.launchAt,
+    scheduledAt: product.scheduledAt,
     price: product.price,
     priceNote: product.priceNote,
     problem: product.problem,
     solution: product.solution,
     competitiveAdvantage: product.competitiveAdvantage,
+    businessModel: product.businessModel,
+    targetMarkets: product.targetMarkets,
+    tags: product.tags,
+    contactMethods: product.contactMethods,
+    email: product.email,
+    telegram: product.telegram,
+    phone: product.phone,
+    allowVotes: product.allowVotes,
+    allowDiscussions: product.allowDiscussions,
+    allowSupport: product.allowSupport,
     features: product.features,
     suitableFor: product.suitableFor,
     faq: product.faq,
@@ -5745,6 +6350,21 @@ function DashboardEditInput({ label, value, onChange, placeholder, maxLength, di
       <div className="relative">
         <input value={value} maxLength={maxLength} dir={dir} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} className="h-11 w-full rounded-2xl border border-slate-200 bg-white px-3 text-sm font-bold text-slate-800 outline-none transition placeholder:text-slate-300 focus:border-violet-300 focus:ring-4 focus:ring-violet-100" />
         {maxLength ? <span className="pointer-events-none absolute bottom-1.5 left-2 rounded-full bg-white/85 px-2 py-0.5 text-[10px] font-black text-slate-400">{value.length}/{maxLength}</span> : null}
+      </div>
+    </label>
+  );
+}
+
+function DashboardEditSelect({ label, value, onChange, options, placeholder = "انتخاب کن" }: { label: string; value: string; onChange: (value: string) => void; options: string[]; placeholder?: string }) {
+  return (
+    <label className="block">
+      <span className="mb-1.5 block text-xs font-black text-slate-600">{label}</span>
+      <div className="relative">
+        <select value={value} onChange={(e) => onChange(e.target.value)} className="h-11 w-full appearance-none rounded-2xl border border-slate-200 bg-white px-3 pl-9 text-sm font-bold text-slate-800 outline-none transition focus:border-violet-300 focus:ring-4 focus:ring-violet-100">
+          <option value="">{placeholder}</option>
+          {options.map((option) => <option key={option} value={option}>{option}</option>)}
+        </select>
+        <ChevronDown className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
       </div>
     </label>
   );
