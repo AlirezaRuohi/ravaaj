@@ -1263,19 +1263,40 @@ function FaqTab({ product }: { product: ProductDetail }) {
       {faqItems.length ? (
         <div className="space-y-3">
           {faqItems.map((item, index) => (
-            <details key={`${item.question}-${index}`} className="group overflow-hidden rounded-[1.35rem] border border-violet-100 bg-white shadow-sm transition duration-300 open:border-violet-200 open:bg-violet-50/40 hover:-translate-y-0.5 hover:shadow-[0_16px_38px_rgba(124,58,237,0.10)]">
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-right text-sm font-black text-slate-900">
+            <details
+              key={`${item.question}-${index}`}
+              className="group relative overflow-hidden rounded-[1.55rem] border border-slate-200 bg-gradient-to-l from-white via-white to-violet-50/50 p-1 shadow-[0_10px_28px_rgba(88,28,135,0.04)] transition-all duration-300 open:border-violet-200 open:shadow-[0_22px_60px_rgba(109,40,217,0.12)] hover:-translate-y-1 hover:border-violet-200 hover:shadow-[0_18px_48px_rgba(109,40,217,0.10)]"
+            >
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-[1.35rem] px-3 py-3 text-right text-sm font-black text-slate-900 transition duration-300 group-open:bg-white sm:px-4 sm:py-4 [&::-webkit-details-marker]:hidden">
                 <span className="flex min-w-0 items-center gap-3 leading-7">
-                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-2xl bg-violet-600 text-xs font-black text-white shadow-lg shadow-violet-100">{(index + 1).toLocaleString("fa-IR")}</span>
-                  <span className="min-w-0">{item.question}</span>
+                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-violet-50 text-violet-600 ring-1 ring-violet-100 transition duration-300 group-open:scale-105 group-open:bg-violet-600 group-open:text-white group-hover:rotate-3 group-hover:bg-violet-600 group-hover:text-white">
+                    <MessageCircle className="h-4 w-4" />
+                  </span>
+                  <span className="min-w-0 text-sm font-black text-slate-950 transition group-hover:text-violet-700">{item.question}</span>
                 </span>
-                <ChevronDown className="h-4 w-4 shrink-0 text-slate-400 transition group-open:rotate-180 group-open:text-violet-600" />
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white text-slate-400 ring-1 ring-slate-200 transition duration-300 group-open:rotate-180 group-open:bg-violet-600 group-open:text-white group-open:ring-violet-600 group-hover:text-violet-600 group-hover:ring-violet-200">
+                  <ChevronDown className="h-4 w-4" />
+                </span>
               </summary>
-              <div className="border-t border-violet-100/70 bg-white/70 px-4 pb-4 pt-3">
-                <p className="whitespace-pre-line text-sm font-semibold leading-8 text-slate-600">{item.answer}</p>
+              <div className="animate-[productFaqAnswerIn_260ms_ease-out] px-3 pb-3 sm:px-4 sm:pb-4">
+                <div className="rounded-[1.25rem] border border-violet-100/70 bg-white/85 px-4 py-3 text-right shadow-inner shadow-violet-50/60">
+                  <p className="whitespace-pre-line text-sm font-semibold leading-8 text-slate-600">{item.answer}</p>
+                </div>
               </div>
             </details>
           ))}
+          <style jsx global>{`
+            @keyframes productFaqAnswerIn {
+              from {
+                opacity: 0;
+                transform: translateY(-8px);
+              }
+              to {
+                opacity: 1;
+                transform: translateY(0);
+              }
+            }
+          `}</style>
         </div>
       ) : (
         <EmptyTabState text="فعلاً پرسش متداولی برای این محصول ثبت نشده است." />

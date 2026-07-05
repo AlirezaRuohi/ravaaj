@@ -533,7 +533,7 @@ function SelectInput({
   }, [open]);
 
   return (
-    <div ref={ref} className={classNames("relative", open ? "z-[90]" : "z-0")} dir="rtl">
+    <div ref={ref} className={classNames("relative", open ? "z-[120]" : "z-10")} dir="rtl">
       <button
         type="button"
         onClick={() => setOpen((current) => !current)}
@@ -550,7 +550,7 @@ function SelectInput({
       </button>
 
       {open ? (
-        <div className="absolute right-0 top-[calc(100%+8px)] z-[999] w-full overflow-hidden rounded-2xl border border-violet-100 bg-white p-1.5 text-right shadow-[0_28px_70px_rgba(76,29,149,0.22)] ring-1 ring-violet-50">
+        <div className="absolute right-0 top-[calc(100%+8px)] z-[1000] w-full overflow-hidden rounded-2xl border border-violet-100 bg-white p-1.5 text-right shadow-[0_28px_70px_rgba(76,29,149,0.22)] ring-1 ring-violet-50">
           <div className="max-h-64 overflow-y-auto overscroll-contain py-1">
             <button
               type="button"
@@ -579,7 +579,7 @@ function SelectInput({
                   aria-selected={selected}
                 >
                   <span>{option}</span>
-                  {selected ? <CheckCircle2 className="h-4 w-4" /> : null}
+                  {selected ? <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-white/20"><Check className="h-3.5 w-3.5" /></span> : null}
                 </button>
               );
             })}
@@ -592,8 +592,8 @@ function SelectInput({
 
 function SectionCard({ title, description, icon, children }: { title: string; description?: string; icon?: ReactNode; children: ReactNode }) {
   return (
-    <section className="rounded-[1.7rem] border border-slate-200/80 bg-white p-4 shadow-[0_18px_60px_rgba(15,23,42,0.05)] transition-all duration-300 hover:-translate-y-0.5 hover:border-violet-200 hover:shadow-[0_24px_70px_rgba(124,58,237,0.10)] sm:p-6" dir="rtl">
-      <div className="mb-5 flex items-start justify-between gap-4">
+    <section className="relative overflow-visible rounded-[1.7rem] border border-slate-200/80 bg-white p-4 shadow-[0_18px_60px_rgba(15,23,42,0.05)] transition-colors duration-300 hover:border-violet-200 sm:p-6" dir="rtl">
+      <div className={classNames("flex items-start justify-between gap-4", description ? "mb-5" : "mb-4")}>
         <div className="text-right">
           <h3 className="text-base font-black text-slate-950 sm:text-lg">{title}</h3>
           {description ? <p className="mt-1 text-xs font-bold leading-6 text-slate-500">{description}</p> : null}
@@ -666,7 +666,6 @@ function BadgeTypeButtonGroup({ value, onChange }: { value: string; onChange: (v
   const selectedValue = value.trim();
   return (
     <div className="rounded-2xl border border-violet-100 bg-white/70 p-2">
-      <p className="mb-2 text-[10px] font-black text-slate-500">نوع نشان را انتخاب کن</p>
       <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
         {PRODUCT_BADGE_TYPE_OPTIONS.map((option) => {
           const selected = selectedValue === option.label;
@@ -699,7 +698,6 @@ function BadgeTypeButtonGroup({ value, onChange }: { value: string; onChange: (v
 
 function TagEditorCard({
   title,
-  description,
   value,
   onChange,
   onAdd,
@@ -724,46 +722,48 @@ function TagEditorCard({
 }) {
   const toneClasses = {
     violet: {
-      shell: "border-violet-100 bg-gradient-to-br from-violet-50/80 via-white to-white ring-violet-100/70",
-      icon: "bg-violet-600 text-white shadow-violet-100",
-      button: "border-violet-200 bg-violet-50 text-violet-700 hover:bg-violet-100",
+      shell: "border-violet-100 bg-violet-50/35",
+      icon: "bg-violet-50 text-violet-600 ring-violet-100",
+      button: "bg-violet-700 text-white hover:bg-violet-800 disabled:bg-violet-300",
       chip: "border-violet-100 bg-white text-slate-700 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600",
     },
     blue: {
-      shell: "border-blue-100 bg-gradient-to-br from-blue-50/80 via-white to-white ring-blue-100/70",
-      icon: "bg-blue-600 text-white shadow-blue-100",
-      button: "border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100",
+      shell: "border-blue-100 bg-blue-50/35",
+      icon: "bg-blue-50 text-blue-600 ring-blue-100",
+      button: "bg-blue-600 text-white hover:bg-blue-700 disabled:bg-blue-300",
       chip: "border-blue-100 bg-white text-slate-700 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600",
     },
     emerald: {
-      shell: "border-emerald-100 bg-gradient-to-br from-emerald-50/80 via-white to-white ring-emerald-100/70",
-      icon: "bg-emerald-600 text-white shadow-emerald-100",
-      button: "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100",
+      shell: "border-emerald-100 bg-emerald-50/35",
+      icon: "bg-emerald-50 text-emerald-600 ring-emerald-100",
+      button: "bg-emerald-600 text-white hover:bg-emerald-700 disabled:bg-emerald-300",
       chip: "border-emerald-100 bg-white text-slate-700 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600",
     },
   }[tone];
 
   return (
-    <div className={classNames("rounded-[1.65rem] border p-3 ring-1", toneClasses.shell)}>
-      <div className="mb-3 flex items-start justify-between gap-3">
-        <div className="text-right">
+    <div className={classNames("rounded-[1.45rem] border p-3", toneClasses.shell)}>
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2 text-right">
+          <span className={classNames("grid h-9 w-9 shrink-0 place-items-center rounded-xl ring-1", toneClasses.icon)}>{icon}</span>
           <p className="text-sm font-black text-slate-950">{title}</p>
-          {description ? <p className="mt-1 text-[11px] font-bold leading-5 text-slate-500">{description}</p> : null}
         </div>
-        <span className={classNames("grid h-10 w-10 shrink-0 place-items-center rounded-2xl shadow-lg", toneClasses.icon)}>{icon}</span>
+        {items.length ? <span className="rounded-full bg-white px-2.5 py-1 text-[10px] font-black text-slate-400 ring-1 ring-slate-200">{items.length.toLocaleString("fa-IR")}</span> : null}
       </div>
+
       <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
         <TextInput value={value} onChange={onChange} placeholder={placeholder} />
         <button
           type="button"
           onClick={onAdd}
           disabled={!normalizeText(value)}
-          className={classNames("inline-flex h-12 items-center justify-center gap-2 rounded-2xl border px-4 text-xs font-black transition disabled:cursor-not-allowed disabled:opacity-50", toneClasses.button)}
+          className={classNames("inline-flex h-12 items-center justify-center gap-2 rounded-2xl px-4 text-xs font-black transition", toneClasses.button)}
         >
           <Plus className="h-4 w-4" />
           {buttonLabel}
         </button>
       </div>
+
       {items.length ? (
         <div className="mt-3 flex flex-wrap gap-2">
           {items.map((item) => (
@@ -775,13 +775,11 @@ function TagEditorCard({
               title="برای حذف کلیک کنید"
             >
               <span className="min-w-0 truncate">{item}</span>
-              <X className="h-3.5 w-3.5 shrink-0 text-slate-300 transition group-hover:rotate-90 group-hover:text-rose-500" />
+              <X className="h-3.5 w-3.5 shrink-0 opacity-40 transition group-hover:rotate-90 group-hover:opacity-100" />
             </button>
           ))}
         </div>
-      ) : (
-        <p className="mt-3 rounded-2xl border border-dashed border-slate-200 bg-white/75 px-3 py-3 text-center text-[11px] font-black text-slate-400">هنوز موردی اضافه نشده است.</p>
-      )}
+      ) : null}
     </div>
   );
 }
@@ -1097,9 +1095,9 @@ function Step2({ form, setForm }: { form: ProductFormData; setForm: React.Dispat
       <UploadRulesDialog rule={uploadRule?.rule ?? null} onClose={() => setUploadRule(null)} onContinue={() => uploadRule?.onContinue()} />
       <input ref={badgeUploadInputRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" disabled={badgeUploading} onChange={(event) => { void uploadBadgeImage(event.target.files?.[0]); event.currentTarget.value = ""; }} />
 
-      <SectionCard title="جزئیات محصول" description="این بخش درباره محصول را کامل‌تر می‌کند، اما ویژگی‌ها و مخاطبان در جای مناسب خودشان جدا نمایش داده می‌شوند." icon={<ListChecks className="h-5 w-5" />}>
+      <SectionCard title="جزئیات محصول" icon={<ListChecks className="h-5 w-5" />}>
         <div className="grid gap-4 lg:grid-cols-2">
-          <div className="rounded-[1.65rem] border border-slate-200 bg-gradient-to-br from-white to-slate-50 p-3 ring-1 ring-slate-100">
+          <div>
             <FieldLabel>مسئله‌ای که محصول حل می‌کند</FieldLabel>
             <TextArea
               value={form.problem}
@@ -1109,7 +1107,7 @@ function Step2({ form, setForm }: { form: ProductFormData; setForm: React.Dispat
               maxLength={300}
             />
           </div>
-          <div className="rounded-[1.65rem] border border-slate-200 bg-gradient-to-br from-white to-violet-50/40 p-3 ring-1 ring-violet-100/60">
+          <div>
             <FieldLabel>راه‌حل / ارزش پیشنهادی</FieldLabel>
             <TextArea
               value={form.solution}
@@ -1121,13 +1119,12 @@ function Step2({ form, setForm }: { form: ProductFormData; setForm: React.Dispat
           </div>
         </div>
 
-        <div className="mt-4 rounded-[1.65rem] border border-amber-100 bg-gradient-to-br from-amber-50/70 via-white to-white p-3 ring-1 ring-amber-100/70">
-          <div className="mb-3 flex items-start justify-between gap-3">
+        <div className="mt-4">
+          <div className="mb-2 flex items-center justify-between gap-3">
             <div className="text-right">
               <p className="text-sm font-black text-slate-950">مزیت رقابتی</p>
-              <p className="mt-1 text-[11px] font-bold leading-5 text-slate-500">یک جمله روشن بنویسید که محصول شما را متفاوت کند.</p>
             </div>
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-amber-500 text-white shadow-lg shadow-amber-100"><Trophy className="h-5 w-5" /></span>
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-amber-50 text-amber-600 ring-1 ring-amber-100"><Trophy className="h-4 w-4" /></span>
           </div>
           <TextInput
             value={form.competitiveAdvantage}
@@ -1139,7 +1136,6 @@ function Step2({ form, setForm }: { form: ProductFormData; setForm: React.Dispat
         <div className="mt-4 grid gap-4 lg:grid-cols-2">
           <TagEditorCard
             title="مناسب برای"
-            description="این‌ها در بخش «مناسب برای» صفحه محصول نمایش داده می‌شوند."
             value={audienceInput}
             onChange={setAudienceInput}
             onAdd={addAudience}
@@ -1152,7 +1148,6 @@ function Step2({ form, setForm }: { form: ProductFormData; setForm: React.Dispat
           />
           <TagEditorCard
             title="ویژگی‌های کلیدی"
-            description="این موارد جداگانه در بخش ویژگی‌های صفحه محصول نمایش داده می‌شوند."
             value={featureInput}
             onChange={setFeatureInput}
             onAdd={addFeature}
@@ -1166,7 +1161,7 @@ function Step2({ form, setForm }: { form: ProductFormData; setForm: React.Dispat
         </div>
       </SectionCard>
 
-      <SectionCard title="پلتفرم و دسترسی" description="فقط فیلدهای مرتبط با نوع محصول نمایش داده می‌شوند. لینک رسمی برای همه محصولات قابل ثبت است." icon={<Link2 className="h-5 w-5" />}>
+      <SectionCard title="پلتفرم و دسترسی" icon={<Link2 className="h-5 w-5" />}>
         <div className="grid gap-4 lg:grid-cols-2">
           {showPlatform ? (
             <div className="relative z-30">
@@ -1214,12 +1209,11 @@ function Step2({ form, setForm }: { form: ProductFormData; setForm: React.Dispat
         </div>
       </SectionCard>
 
-      <SectionCard title="نشان‌ها، رتبه‌ها و مجوزها" description="مانند صفحه ویرایش محصول، می‌توانید نوع، تصویر، لینک مرجع و توضیح کوتاه نشان را ثبت کنید." icon={<Award className="h-5 w-5" />}>
-        <div className="rounded-3xl border border-violet-100 bg-gradient-to-br from-violet-50/70 via-white to-slate-50 p-3 ring-1 ring-violet-100/70">
+      <SectionCard title="نشان‌ها، رتبه‌ها و مجوزها" icon={<Award className="h-5 w-5" />}>
+        <div className="space-y-3">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div>
               <p className="text-[12px] font-black text-slate-900">{editingBadgeIndex === null ? "ثبت نشان جدید" : `ویرایش نشان «${form.badges[editingBadgeIndex]?.title || badgeTitleInput || "انتخاب‌شده"}»`}</p>
-              <p className="mt-0.5 text-[10px] font-bold text-slate-500">برای ویرایش، روی کارت نشان کلیک کنید تا همین‌جا باز شود.</p>
             </div>
             <span className="rounded-full bg-violet-600 px-3 py-1 text-[10px] font-black text-white shadow-lg shadow-violet-100">{form.badges.length.toLocaleString("fa-IR")} / ۸ نشان</span>
           </div>
@@ -1285,7 +1279,6 @@ function Step2({ form, setForm }: { form: ProductFormData; setForm: React.Dispat
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
                           <p className="truncate text-[12px] font-black text-slate-900">{badge.title}</p>
-                          <p className="mt-0.5 text-[10px] font-bold text-violet-500">برای ویرایش انتخاب کن</p>
                         </div>
                         <button type="button" onClick={(event) => { event.stopPropagation(); removeBadge(index); }} className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-slate-300 transition hover:bg-rose-50 hover:text-rose-500"><X className="h-3.5 w-3.5" /></button>
                       </div>
@@ -1301,12 +1294,11 @@ function Step2({ form, setForm }: { form: ProductFormData; setForm: React.Dispat
         </div>
       </SectionCard>
 
-      <SectionCard title="محصولات مرتبط" description="نام یا اسلاگ محصولاتی را وارد کنید که به این محصول نزدیک‌اند یا می‌توانند برای کاربرانش مفید باشند." icon={<Link2 className="h-5 w-5" />}>
-        <div className="rounded-3xl border border-blue-100 bg-gradient-to-br from-blue-50 via-white to-slate-50 p-3 ring-1 ring-blue-100/70">
+      <SectionCard title="محصولات مرتبط" icon={<Link2 className="h-5 w-5" />}>
+        <div className="space-y-3">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div>
               <p className="text-[12px] font-black text-slate-900">انتخاب محصولات مرتبط</p>
-              <p className="mt-0.5 text-[10px] font-bold text-slate-500">نام یا slug را بنویسید و اضافه کنید؛ انتخاب‌ها هنگام ثبت محصول ذخیره می‌شوند.</p>
             </div>
             {form.relatedProducts.length ? <span className="rounded-full bg-blue-600 px-3 py-1 text-[10px] font-black text-white shadow-lg shadow-blue-100">{form.relatedProducts.length.toLocaleString("fa-IR")} انتخاب</span> : null}
           </div>
@@ -1329,29 +1321,24 @@ function Step2({ form, setForm }: { form: ProductFormData; setForm: React.Dispat
               افزودن
             </button>
           </label>
-          <div className="max-h-72 space-y-2 overflow-auto rounded-2xl bg-white/80 p-2 ring-1 ring-blue-100">
+          <div className="flex flex-wrap gap-2">
             {form.relatedProducts.length ? form.relatedProducts.map((product) => (
-              <div key={product} className="group flex w-full items-center gap-3 rounded-2xl bg-white p-2.5 text-right ring-1 ring-blue-100 transition duration-300 hover:-translate-y-0.5 hover:bg-blue-50/60 hover:shadow-[0_18px_42px_rgba(37,99,235,0.10)]">
-                <span className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-2xl bg-blue-600 text-[11px] font-black text-white shadow-lg shadow-blue-100 transition duration-300 group-hover:scale-105">{product.slice(0, 2)}</span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[12px] font-black text-slate-900">{product}</span>
-                  <span className="mt-0.5 block text-[10px] font-bold text-slate-400">محصول مرتبط در رواج</span>
-                </span>
-                <button type="button" onClick={() => setForm((current) => ({ ...current, relatedProducts: current.relatedProducts.filter((item) => item !== product) }))} className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-slate-50 text-slate-300 transition hover:bg-rose-50 hover:text-rose-500">
-                  <X className="h-4 w-4" />
+              <div key={product} className="group inline-flex max-w-full items-center gap-2 rounded-full border border-blue-100 bg-blue-50/60 px-3 py-2 text-right text-xs font-black text-slate-700 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600">
+                <span className="min-w-0 truncate">{product}</span>
+                <button type="button" onClick={() => setForm((current) => ({ ...current, relatedProducts: current.relatedProducts.filter((item) => item !== product) }))} className="grid h-5 w-5 shrink-0 place-items-center rounded-full text-slate-300 transition group-hover:text-rose-500">
+                  <X className="h-3.5 w-3.5" />
                 </button>
               </div>
-            )) : <p className="rounded-2xl border border-dashed border-blue-100 bg-white p-5 text-center text-xs font-black text-slate-400">هنوز محصول مرتبطی اضافه نشده است.</p>}
+            )) : <p className="w-full rounded-2xl border border-dashed border-blue-100 bg-blue-50/40 p-4 text-center text-xs font-black text-slate-400">هنوز محصول مرتبطی اضافه نشده است.</p>}
           </div>
         </div>
       </SectionCard>
 
-      <SectionCard title="پرسش‌های متداول" description="هر پرسش را با پاسخ خودش جدا ثبت کنید تا در تب پرسش‌های متداول صفحه محصول نمایش داده شود." icon={<FileText className="h-5 w-5" />}>
-        <div className="rounded-3xl border border-violet-100 bg-gradient-to-br from-white via-violet-50/60 to-white p-3 ring-1 ring-violet-100/70">
+      <SectionCard title="پرسش‌های متداول" icon={<FileText className="h-5 w-5" />}>
+        <div className="space-y-3">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div>
               <p className="text-[12px] font-black text-slate-900">افزودن پرسش و پاسخ</p>
-              <p className="mt-0.5 text-[10px] font-bold text-slate-500">پرسش‌ها در کنار تب‌های معرفی و گفت‌وگو نمایش داده می‌شوند.</p>
             </div>
             <span className="rounded-full bg-violet-600 px-3 py-1 text-[10px] font-black text-white shadow-lg shadow-violet-100">{form.faq.length.toLocaleString("fa-IR")} / ۸ پرسش</span>
           </div>
@@ -1369,7 +1356,7 @@ function Step2({ form, setForm }: { form: ProductFormData; setForm: React.Dispat
             type="button"
             onClick={addFaq}
             disabled={!normalizeText(faqQuestionInput) || !faqAnswerInput.trim() || form.faq.length >= 8}
-            className="mt-3 inline-flex h-11 items-center justify-center gap-2 rounded-2xl bg-violet-700 px-4 text-xs font-black text-white shadow-lg shadow-violet-100 transition hover:-translate-y-0.5 hover:bg-violet-800 disabled:translate-y-0 disabled:opacity-50"
+            className="mt-3 inline-flex h-11 items-center justify-center gap-2 rounded-2xl bg-violet-700 px-4 text-xs font-black text-white transition hover:bg-violet-800 disabled:opacity-50"
           >
             <Plus className="h-4 w-4" />
             افزودن پرسش
@@ -1378,7 +1365,7 @@ function Step2({ form, setForm }: { form: ProductFormData; setForm: React.Dispat
           {form.faq.length ? (
             <div className="mt-4 grid gap-3">
               {form.faq.map((item, index) => (
-                <div key={`${item.question}-${index}`} className="group overflow-hidden rounded-2xl border border-violet-100 bg-white shadow-sm transition duration-300 hover:-translate-y-0.5 hover:shadow-[0_16px_38px_rgba(124,58,237,0.10)]">
+                <div key={`${item.question}-${index}`} className="group overflow-hidden rounded-2xl border border-violet-100 bg-violet-50/30 transition duration-300 hover:border-violet-200 hover:bg-white">
                   <div className="flex items-start gap-3 p-3">
                     <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-violet-600 text-xs font-black text-white shadow-lg shadow-violet-100">{(index + 1).toLocaleString("fa-IR")}</span>
                     <div className="min-w-0 flex-1 text-right">
@@ -1401,9 +1388,9 @@ function Step2({ form, setForm }: { form: ProductFormData; setForm: React.Dispat
         </div>
       </SectionCard>
 
-      <SectionCard title="نکات تکمیلی" description="اختیاری است، اما به تیم بررسی کمک می‌کند تصویر کامل‌تری از محصول داشته باشد." icon={<FileText className="h-5 w-5" />}>
+      <SectionCard title="نکات تکمیلی" icon={<FileText className="h-5 w-5" />}>
         <div className="space-y-3">
-          <details className="group rounded-2xl border border-slate-200 bg-white p-4 open:bg-slate-50">
+          <details className="group rounded-2xl border border-slate-200 bg-slate-50/40 p-4 open:bg-white">
             <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-black text-slate-900">
               لینک‌های مرتبط
               <ChevronDown className="h-4 w-4 text-slate-400 transition group-open:rotate-180" />
@@ -1412,7 +1399,7 @@ function Step2({ form, setForm }: { form: ProductFormData; setForm: React.Dispat
               <TextArea value={form.relatedLinks} onChange={(value) => setForm((current) => ({ ...current, relatedLinks: value }))} placeholder="لینک دمو، شبکه‌های اجتماعی، مستندات یا منابع مرتبط را وارد کنید." rows={3} />
             </div>
           </details>
-          <details className="group rounded-2xl border border-slate-200 bg-white p-4 open:bg-slate-50">
+          <details className="group rounded-2xl border border-slate-200 bg-slate-50/40 p-4 open:bg-white">
             <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-black text-slate-900">
               یادداشت‌های اضافی
               <ChevronDown className="h-4 w-4 text-slate-400 transition group-open:rotate-180" />
