@@ -74,6 +74,11 @@ export type ProductBadge = {
   type?: string;
 };
 
+export type ProductFaqItem = {
+  question: string;
+  answer: string;
+};
+
 export type Discussion = {
   id?: string;
   user: string;
@@ -115,6 +120,10 @@ export type ProductDetail = {
   /** توضیح کوتاهِ مخصوص هدر صفحه محصول؛ جدا از معرفی کامل. */
   shortDescription?: string;
   description: string;
+  problem?: string;
+  solution?: string;
+  competitiveAdvantage?: string;
+  faq?: ProductFaqItem[];
   kind: ProductKind;
   status: ProductStatus;
   category: string;
@@ -1169,32 +1178,74 @@ function Card({ title, children }: { title: string; children: ReactNode }) {
 }
 
 function IntroTab({ product, onCreatorChat }: { product: ProductDetail; onCreatorChat: () => void }) {
+  const storySections = [
+    { title: "مسئله‌ای که حل می‌کند", text: product.problem },
+    { title: "راه‌حل و ارزش پیشنهادی", text: product.solution },
+    { title: "مزیت رقابتی", text: product.competitiveAdvantage },
+  ].map((item) => ({ ...item, text: item.text?.trim() })).filter((item): item is { title: string; text: string } => Boolean(item.text));
+  const faqItems = (product.faq ?? []).filter((item) => item.question?.trim() && item.answer?.trim());
+
   return (
     <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px] xl:gap-5" dir="rtl">
       <div className="space-y-5">
-        <Card title="درباره محصول">
-          <p className="text-sm font-semibold leading-8 text-slate-600">{product.description}</p>
-          <div className="mt-5 grid gap-3 sm:grid-cols-2">
-            {product.features.map((feature) => (
-              <div key={feature} className="flex items-start justify-start gap-2 rounded-2xl bg-violet-50/60 p-3 text-right text-sm font-bold text-slate-700 transition-all duration-300 hover:-translate-y-0.5 hover:bg-violet-50 hover:shadow-[0_10px_24px_rgba(88,28,135,0.08)]">
-                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-violet-600" />
-                <span className="min-w-0 flex-1 leading-7">{feature}</span>
-              </div>
-            ))}
-          </div>
-        </Card>
-        {product.suitableFor.length > 0 ? (
-        <Card title="مناسب برای">
-          <div className="grid gap-3 sm:grid-cols-2">
-            {product.suitableFor.map((item) => (
-              <div key={item} className="flex items-center justify-start gap-3 rounded-2xl border border-violet-100 bg-white p-3 text-right text-sm font-black text-slate-700 transition-all duration-300 hover:-translate-y-0.5 hover:border-violet-200 hover:bg-violet-50 hover:shadow-[0_10px_24px_rgba(88,28,135,0.08)]">
-                <Users className="h-5 w-5 shrink-0 text-violet-600" />
-                <span className="min-w-0 flex-1 leading-7">{item}</span>
-              </div>
-            ))}
-          </div>
-        </Card>
+        {product.description?.trim() ? (
+          <Card title="درباره محصول">
+            <p className="whitespace-pre-line text-sm font-semibold leading-8 text-slate-600">{product.description.trim()}</p>
+          </Card>
         ) : null}
+
+        {storySections.length ? (
+          <div className="grid gap-4 lg:grid-cols-3">
+            {storySections.map((section) => (
+              <Card key={section.title} title={section.title}>
+                <p className="whitespace-pre-line text-sm font-semibold leading-8 text-slate-600">{section.text}</p>
+              </Card>
+            ))}
+          </div>
+        ) : null}
+
+        {product.features.length > 0 ? (
+          <Card title="ویژگی‌های کلیدی">
+            <div className="grid gap-3 sm:grid-cols-2">
+              {product.features.map((feature) => (
+                <div key={feature} className="flex items-start justify-start gap-2 rounded-2xl bg-violet-50/60 p-3 text-right text-sm font-bold text-slate-700 transition-all duration-300 hover:-translate-y-0.5 hover:bg-violet-50 hover:shadow-[0_10px_24px_rgba(88,28,135,0.08)]">
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-violet-600" />
+                  <span className="min-w-0 flex-1 leading-7">{feature}</span>
+                </div>
+              ))}
+            </div>
+          </Card>
+        ) : null}
+
+        {product.suitableFor.length > 0 ? (
+          <Card title="مناسب برای">
+            <div className="grid gap-3 sm:grid-cols-2">
+              {product.suitableFor.map((item) => (
+                <div key={item} className="flex items-center justify-start gap-3 rounded-2xl border border-violet-100 bg-white p-3 text-right text-sm font-black text-slate-700 transition-all duration-300 hover:-translate-y-0.5 hover:border-violet-200 hover:bg-violet-50 hover:shadow-[0_10px_24px_rgba(88,28,135,0.08)]">
+                  <Users className="h-5 w-5 shrink-0 text-violet-600" />
+                  <span className="min-w-0 flex-1 leading-7">{item}</span>
+                </div>
+              ))}
+            </div>
+          </Card>
+        ) : null}
+
+        {faqItems.length ? (
+          <Card title="پرسش‌های متداول">
+            <div className="space-y-3">
+              {faqItems.map((item, index) => (
+                <details key={`${item.question}-${index}`} className="group rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 open:border-violet-200 open:bg-violet-50/40">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-right text-sm font-black text-slate-900">
+                    <span className="leading-7">{item.question}</span>
+                    <ChevronDown className="h-4 w-4 shrink-0 text-slate-400 transition group-open:rotate-180 group-open:text-violet-600" />
+                  </summary>
+                  <p className="mt-2 whitespace-pre-line text-sm font-semibold leading-8 text-slate-600">{item.answer}</p>
+                </details>
+              ))}
+            </div>
+          </Card>
+        ) : null}
+
         <ShareCard product={product} />
       </div>
       <Sidebar product={product} onCreatorChat={onCreatorChat} />

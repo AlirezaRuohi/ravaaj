@@ -33,6 +33,11 @@ export type ProductBadge = {
   type?: string;
 };
 
+export type ProductFaqItem = {
+  question: string;
+  answer: string;
+};
+
 export type DiscussionReply = {
   user: string;
   role?: string;
@@ -71,6 +76,10 @@ export type ProductDetail = {
   /** توضیح کوتاهِ مخصوص هدر صفحه محصول؛ جدا از معرفی کامل. */
   shortDescription?: string;
   description: string;
+  problem?: string;
+  solution?: string;
+  competitiveAdvantage?: string;
+  faq?: ProductFaqItem[];
   kind: ProductKind;
   status: ProductStatus;
   category: string;

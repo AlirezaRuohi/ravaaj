@@ -78,6 +78,11 @@ type ProductCategory =
 
 type PublishMode = "draft" | "review";
 
+type ProductFaqItem = {
+  question: string;
+  answer: string;
+};
+
 interface ProductFormData {
   name: string;
   slug: string;
@@ -118,7 +123,7 @@ interface ProductFormData {
   competitiveAdvantage: string;
   businessModel: string;
   targetMarkets: string;
-  faq: string;
+  faq: ProductFaqItem[];
   relatedLinks: string;
   notes: string;
   allowVotes: boolean;
@@ -169,7 +174,7 @@ const INITIAL_FORM: ProductFormData = {
   competitiveAdvantage: "",
   businessModel: "",
   targetMarkets: "",
-  faq: "",
+  faq: [],
   relatedLinks: "",
   notes: "",
   allowVotes: true,
@@ -197,9 +202,16 @@ const STAGES: ProductStage[] = [
   "آماده عرضه",
 ];
 
-const ACCESS_MODELS = ["رایگان", "پرداخت یک‌باره", "اشتراک ماهانه", "فریمیوم", "سفارشی"];
-const BUSINESS_MODELS = ["فروش مستقیم", "اشتراک", "فریمیوم", "کمیسیون", "تبلیغات", "درآمد هنوز مشخص نیست"];
-const TARGET_MARKETS = ["ایران", "فارسی‌زبانان", "خاورمیانه", "بازار جهانی", "بازار محلی"];
+const ACCESS_MODELS = ["رایگان", "پرداخت یک‌باره", "اشتراک ماهانه", "فریمیوم", "دعوت‌نامه‌ای", "سفارشی"];
+const LANGUAGE_OPTIONS = ["فارسی", "انگلیسی", "فارسی و انگلیسی", "چندزبانه", "وابسته به بازار هدف"];
+const PLATFORM_OPTIONS_BY_CATEGORY: Partial<Record<ProductCategory, string[]>> = {
+  "اپلیکیشن موبایل": ["Android", "iOS", "Android و iOS", "وب‌اپلیکیشن", "PWA"],
+  "وب‌سایت و SaaS": ["وب", "SaaS", "PWA", "API", "افزونه مرورگر"],
+  "ابزار دیجیتال": ["وب", "دسکتاپ", "موبایل", "افزونه مرورگر", "بات تلگرام", "API"],
+  "آموزش و محتوا": ["وب", "ویدیو", "متن", "صوت", "دوره آنلاین"],
+};
+const CATEGORY_HAS_LANGUAGE: ProductCategory[] = ["اپلیکیشن موبایل", "وب‌سایت و SaaS", "ابزار دیجیتال", "آموزش و محتوا"];
+const CATEGORY_HAS_ACCESS_MODEL: ProductCategory[] = ["اپلیکیشن موبایل", "وب‌سایت و SaaS", "ابزار دیجیتال", "آموزش و محتوا", "خدمات"];
 const DEFAULT_SUGGESTED_TAGS = ["نوآوری", "کسب‌وکار", "کاربردی"];
 const CATEGORY_TAG_SUGGESTIONS: Partial<Record<ProductCategory, string[]>> = {
   "اپلیکیشن موبایل": ["اپلیکیشن", "موبایل", "اندروید"],
@@ -233,20 +245,29 @@ function normalizeText(value: string) {
 }
 
 function buildDescription(form: ProductFormData) {
-  const sections = [
-    form.description.trim() ? `معرفی محصول:\n${form.description.trim()}` : "",
-    form.problem.trim() ? `مسئله‌ای که حل می‌کند:\n${form.problem.trim()}` : "",
-    form.solution.trim() ? `راه‌حل و ارزش پیشنهادی:\n${form.solution.trim()}` : "",
-    form.competitiveAdvantage.trim() ? `مزیت رقابتی:\n${form.competitiveAdvantage.trim()}` : "",
-    form.features.length ? `ویژگی‌های کلیدی:\n${form.features.map((feature) => `- ${feature}`).join("\n")}` : "",
-    form.suitableFor.length ? `مخاطبان هدف:\n${form.suitableFor.map((item) => `- ${item}`).join("\n")}` : "",
-    form.businessModel.trim() ? `مدل کسب‌وکار:\n${form.businessModel.trim()}` : "",
-    form.targetMarkets.trim() ? `بازار هدف:\n${form.targetMarkets.trim()}` : "",
-    form.faq.trim() ? `سؤالات متداول:\n${form.faq.trim()}` : "",
-    form.notes.trim() ? `یادداشت تکمیلی:\n${form.notes.trim()}` : "",
-  ].filter(Boolean);
+  return form.description.trim().slice(0, PRODUCT_DESCRIPTION_MAX_LENGTH);
+}
 
-  return sections.join("\n\n").slice(0, PRODUCT_DESCRIPTION_MAX_LENGTH);
+function normalizeFaqItems(items: ProductFaqItem[]) {
+  return items
+    .map((item) => ({ question: normalizeText(item.question), answer: item.answer.trim() }))
+    .filter((item) => item.question && item.answer);
+}
+
+function getPlatformOptions(category: ProductCategory) {
+  return PLATFORM_OPTIONS_BY_CATEGORY[category] ?? [];
+}
+
+function hasPlatformField(category: ProductCategory) {
+  return getPlatformOptions(category).length > 0;
+}
+
+function hasLanguageField(category: ProductCategory) {
+  return CATEGORY_HAS_LANGUAGE.includes(category);
+}
+
+function hasAccessModelField(category: ProductCategory) {
+  return CATEGORY_HAS_ACCESS_MODEL.includes(category);
 }
 
 function StepBar({
@@ -708,7 +729,7 @@ function Step1({ form, setForm }: { form: ProductFormData; setForm: React.Dispat
             />
           </div>
           <div>
-            <FieldLabel required>دسته‌بندی</FieldLabel>
+            <FieldLabel required>نوع محصول / دسته‌بندی</FieldLabel>
             <SelectInput
               value={form.category}
               onChange={(value) => setForm((current) => ({ ...current, category: value as ProductCategory }))}
@@ -791,6 +812,22 @@ function Step1({ form, setForm }: { form: ProductFormData; setForm: React.Dispat
 function Step2({ form, setForm }: { form: ProductFormData; setForm: React.Dispatch<React.SetStateAction<ProductFormData>> }) {
   const [featureInput, setFeatureInput] = useState("");
   const [audienceInput, setAudienceInput] = useState("");
+  const [faqQuestionInput, setFaqQuestionInput] = useState("");
+  const [faqAnswerInput, setFaqAnswerInput] = useState("");
+  const platformOptions = getPlatformOptions(form.category);
+  const showPlatform = hasPlatformField(form.category);
+  const showLanguage = hasLanguageField(form.category);
+  const showAccessModel = hasAccessModelField(form.category);
+
+  useEffect(() => {
+    setForm((current) => {
+      const next = { ...current };
+      if (!hasPlatformField(current.category)) next.platform = "";
+      if (!hasLanguageField(current.category)) next.language = "";
+      if (!hasAccessModelField(current.category)) next.accessModel = "";
+      return next.platform === current.platform && next.language === current.language && next.accessModel === current.accessModel ? current : next;
+    });
+  }, [form.category, setForm]);
 
   function addFeature() {
     const feature = normalizeText(featureInput);
@@ -806,16 +843,25 @@ function Step2({ form, setForm }: { form: ProductFormData; setForm: React.Dispat
     setAudienceInput("");
   }
 
+  function addFaq() {
+    const question = normalizeText(faqQuestionInput);
+    const answer = faqAnswerInput.trim();
+    if (!question || !answer || form.faq.length >= 8) return;
+    setForm((current) => ({ ...current, faq: [...current.faq, { question, answer }] }));
+    setFaqQuestionInput("");
+    setFaqAnswerInput("");
+  }
+
   return (
     <div className="space-y-5" dir="rtl">
-      <SectionCard title="جزئیات محصول" description="اینجا درباره مسئله، راه‌حل و ارزش واقعی محصول توضیح بده." icon={<ListChecks className="h-5 w-5" />}>
+      <SectionCard title="جزئیات محصول" description="متن‌های این بخش در صفحه محصول به شکل بخش‌های جدا نمایش داده می‌شوند، نه داخل متن معرفی." icon={<ListChecks className="h-5 w-5" />}>
         <div className="grid gap-4 lg:grid-cols-2">
           <div>
             <FieldLabel>مسئله‌ای که محصول حل می‌کند</FieldLabel>
             <TextArea
               value={form.problem}
               onChange={(value) => setForm((current) => ({ ...current, problem: value }))}
-              placeholder="مشکل یا نیازی که محصول شما برای کاربران حل می‌کند را توضیح دهید"
+              placeholder="مشکل یا نیازی که محصول برای کاربران حل می‌کند را توضیح دهید"
               rows={4}
               maxLength={300}
             />
@@ -825,16 +871,46 @@ function Step2({ form, setForm }: { form: ProductFormData; setForm: React.Dispat
             <TextArea
               value={form.solution}
               onChange={(value) => setForm((current) => ({ ...current, solution: value }))}
-              placeholder="محصول شما چگونه این مشکل را بهتر از راه‌حل‌های موجود حل می‌کند؟"
+              placeholder="محصول شما چطور این مسئله را حل می‌کند و چه ارزشی می‌سازد؟"
               rows={4}
               maxLength={300}
             />
           </div>
         </div>
 
+        <div className="mt-4 grid gap-4 lg:grid-cols-2">
+          <div>
+            <FieldLabel>مزیت رقابتی</FieldLabel>
+            <TextInput
+              value={form.competitiveAdvantage}
+              onChange={(value) => setForm((current) => ({ ...current, competitiveAdvantage: value }))}
+              placeholder="چه چیزی محصول شما را از گزینه‌های مشابه متمایز می‌کند؟"
+            />
+          </div>
+          <div>
+            <FieldLabel>مناسب برای</FieldLabel>
+            <AddListInput
+              value={audienceInput}
+              onChange={setAudienceInput}
+              onAdd={addAudience}
+              placeholder="مثلاً: مدیران فروش، فریلنسرها، دانشجوها"
+              buttonLabel="افزودن مورد"
+            />
+            {form.suitableFor.length ? (
+              <div className="mt-3 flex flex-wrap gap-2">
+                {form.suitableFor.map((audience) => (
+                  <Chip key={audience} onRemove={() => setForm((current) => ({ ...current, suitableFor: current.suitableFor.filter((item) => item !== audience) }))}>
+                    {audience}
+                  </Chip>
+                ))}
+              </div>
+            ) : null}
+          </div>
+        </div>
+
         <div className="mt-4">
           <FieldLabel>ویژگی‌های کلیدی</FieldLabel>
-          <p className="mb-3 text-xs font-bold leading-6 text-slate-500">مهم‌ترین قابلیت‌ها و امکانات محصول را فهرست کنید تا ارزش محصول سریع‌تر درک شود.</p>
+          <p className="mb-3 text-xs font-bold leading-6 text-slate-500">این موارد در بخش ویژگی‌های صفحه محصول نمایش داده می‌شوند و وارد متن معرفی نمی‌شوند.</p>
           <AddListInput
             value={featureInput}
             onChange={setFeatureInput}
@@ -854,64 +930,43 @@ function Step2({ form, setForm }: { form: ProductFormData; setForm: React.Dispat
         </div>
       </SectionCard>
 
-      <SectionCard title="بازار و مدل محصول" description="این اطلاعات برای بررسی بهتر و نمایش دقیق‌تر محصول استفاده می‌شود." icon={<Sparkles className="h-5 w-5" />}>
+      <SectionCard title="پلتفرم و دسترسی" description="فقط فیلدهای مرتبط با نوع محصول نمایش داده می‌شوند. لینک رسمی برای همه محصولات قابل ثبت است." icon={<Sparkles className="h-5 w-5" />}>
         <div className="grid gap-4 lg:grid-cols-2">
-          <div>
-            <FieldLabel>مخاطبان هدف</FieldLabel>
-            <AddListInput
-              value={audienceInput}
-              onChange={setAudienceInput}
-              onAdd={addAudience}
-              placeholder="مثلاً: مدیران فروش، فریلنسرها، دانشجوها"
-              buttonLabel="افزودن مخاطب"
-            />
-            {form.suitableFor.length ? (
-              <div className="mt-3 flex flex-wrap gap-2">
-                {form.suitableFor.map((audience) => (
-                  <Chip key={audience} onRemove={() => setForm((current) => ({ ...current, suitableFor: current.suitableFor.filter((item) => item !== audience) }))}>
-                    {audience}
-                  </Chip>
-                ))}
-              </div>
-            ) : null}
-          </div>
-          <div>
-            <FieldLabel>مزیت رقابتی</FieldLabel>
-            <TextInput
-              value={form.competitiveAdvantage}
-              onChange={(value) => setForm((current) => ({ ...current, competitiveAdvantage: value }))}
-              placeholder="چه چیزی محصول شما را از رقبا متمایز می‌کند؟"
-            />
-          </div>
-          <div>
-            <FieldLabel>نحوه درآمد / مدل کسب‌وکار</FieldLabel>
-            <SelectInput
-              value={form.businessModel}
-              onChange={(value) => setForm((current) => ({ ...current, businessModel: value }))}
-              options={BUSINESS_MODELS}
-              placeholder="انتخاب مدل درآمد"
-            />
-          </div>
-          <div>
-            <FieldLabel>بازار هدف / کشورها</FieldLabel>
-            <SelectInput
-              value={form.targetMarkets}
-              onChange={(value) => setForm((current) => ({ ...current, targetMarkets: value }))}
-              options={TARGET_MARKETS}
-              placeholder="انتخاب بازار هدف"
-            />
-          </div>
-          <div>
-            <FieldLabel>مدل دسترسی</FieldLabel>
-            <SelectInput
-              value={form.accessModel}
-              onChange={(value) => setForm((current) => ({ ...current, accessModel: value }))}
-              options={ACCESS_MODELS}
-              placeholder="انتخاب مدل دسترسی"
-            />
-          </div>
-          <div>
-            <FieldLabel>وب‌سایت یا صفحه رسمی</FieldLabel>
+          {showPlatform ? (
+            <div>
+              <FieldLabel>پلتفرم</FieldLabel>
+              <SelectInput
+                value={form.platform}
+                onChange={(value) => setForm((current) => ({ ...current, platform: value }))}
+                options={platformOptions}
+                placeholder="انتخاب پلتفرم"
+              />
+            </div>
+          ) : null}
+          {showLanguage ? (
+            <div>
+              <FieldLabel>زبان</FieldLabel>
+              <SelectInput
+                value={form.language}
+                onChange={(value) => setForm((current) => ({ ...current, language: value }))}
+                options={LANGUAGE_OPTIONS}
+                placeholder="انتخاب زبان"
+              />
+            </div>
+          ) : null}
+          {showAccessModel ? (
+            <div>
+              <FieldLabel>نوع دسترسی</FieldLabel>
+              <SelectInput
+                value={form.accessModel}
+                onChange={(value) => setForm((current) => ({ ...current, accessModel: value }))}
+                options={ACCESS_MODELS}
+                placeholder="انتخاب نوع دسترسی"
+              />
+            </div>
+          ) : null}
+          <div className={classNames(!showPlatform && !showLanguage && !showAccessModel ? "lg:col-span-2" : "")}>
+            <FieldLabel>لینک رسمی</FieldLabel>
             <TextInput
               value={form.website}
               onChange={(value) => setForm((current) => ({ ...current, website: value }))}
@@ -923,17 +978,56 @@ function Step2({ form, setForm }: { form: ProductFormData; setForm: React.Dispat
         </div>
       </SectionCard>
 
+      <SectionCard title="پرسش‌های متداول" description="هر پرسش و پاسخ به شکل جداگانه در صفحه جزئیات محصول نمایش داده می‌شود." icon={<FileText className="h-5 w-5" />}>
+        <div className="grid gap-3 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)_auto]">
+          <TextInput
+            value={faqQuestionInput}
+            onChange={setFaqQuestionInput}
+            placeholder="سؤال کاربر را بنویسید"
+          />
+          <TextArea
+            value={faqAnswerInput}
+            onChange={setFaqAnswerInput}
+            placeholder="پاسخ کوتاه و شفاف را وارد کنید"
+            rows={2}
+            maxLength={350}
+          />
+          <button
+            type="button"
+            onClick={addFaq}
+            disabled={!normalizeText(faqQuestionInput) || !faqAnswerInput.trim() || form.faq.length >= 8}
+            className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl border border-violet-200 bg-violet-50 px-4 text-xs font-black text-violet-700 transition hover:bg-violet-100 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <Check className="h-4 w-4" />
+            افزودن FAQ
+          </button>
+        </div>
+        {form.faq.length ? (
+          <div className="mt-4 grid gap-3">
+            {form.faq.map((item, index) => (
+              <div key={`${item.question}-${index}`} className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-right">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-black text-slate-900">{item.question}</p>
+                    <p className="mt-2 whitespace-pre-line text-xs font-bold leading-6 text-slate-500">{item.answer}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setForm((current) => ({ ...current, faq: current.faq.filter((_, itemIndex) => itemIndex !== index) }))}
+                    className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white text-slate-400 ring-1 ring-slate-200 transition hover:bg-rose-50 hover:text-rose-600 hover:ring-rose-200"
+                    aria-label="حذف پرسش متداول"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : null}
+      </SectionCard>
+
       <SectionCard title="نکات تکمیلی" description="اختیاری است، اما به تیم بررسی کمک می‌کند تصویر کامل‌تری از محصول داشته باشد." icon={<FileText className="h-5 w-5" />}>
         <div className="space-y-3">
-          <details className="group rounded-2xl border border-slate-200 bg-white p-4 open:bg-slate-50">
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-black text-slate-900">
-              سؤالات متداول (FAQ)
-              <ChevronDown className="h-4 w-4 text-slate-400 transition group-open:rotate-180" />
-            </summary>
-            <div className="mt-3">
-              <TextArea value={form.faq} onChange={(value) => setForm((current) => ({ ...current, faq: value }))} placeholder="سؤال و پاسخ‌های پرتکرار کاربران را وارد کنید." rows={3} />
-            </div>
-          </details>
           <details className="group rounded-2xl border border-slate-200 bg-white p-4 open:bg-slate-50">
             <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-black text-slate-900">
               لینک‌های مرتبط
@@ -1591,7 +1685,7 @@ function Step4({ form, setForm, goToStep }: { form: ProductFormData; setForm: Re
             />
             <ReviewRow
               title="جزئیات محصول"
-              summary={`${form.features.length || 0} ویژگی • ${form.suitableFor.length || 0} مخاطب هدف • ${form.businessModel || "مدل درآمد مشخص نشده"}`}
+              summary={`${form.features.length || 0} ویژگی • ${form.suitableFor.length || 0} مورد مناسب برای • ${form.faq.length || 0} پرسش متداول`}
               icon={<ListChecks className="h-5 w-5" />}
               onEdit={() => goToStep(1)}
             />
@@ -1872,6 +1966,9 @@ export default function ProductSubmitForm({ embedded = false }: { embedded?: boo
       demoUrl: form.demoUrl.trim(),
       purchaseUrl: form.purchaseUrl.trim(),
       videoUrl: form.videoUrl.trim(),
+      faq: normalizeFaqItems(form.faq),
+      businessModel: "",
+      targetMarkets: "",
       launchAt: form.launchAt,
       scheduledAt: form.scheduledAt,
     };

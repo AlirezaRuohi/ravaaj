@@ -4,6 +4,7 @@ import {
   type ProductDetail,
   type ProductKind,
   type ProductBadge,
+  type ProductFaqItem,
   type SimilarProduct,
   type ProductUpdate,
 } from "@/lib/ravaj-products";
@@ -68,6 +69,94 @@ function textListValue(value: unknown): string[] {
     .split(/[،,\n]/g)
     .map((item) => item.trim())
     .filter(Boolean);
+}
+
+
+function normalizeProductFaq(value: unknown): ProductFaqItem[] {
+  if (Array.isArray(value)) {
+    return value
+      .map((item): ProductFaqItem | null => {
+        if (!item || typeof item !== "object" || Array.isArray(item)) return null;
+        const record = item as Record<string, unknown>;
+        const question = textValue(record.question ?? record.q ?? record.title);
+        const answer = textValue(record.answer ?? record.a ?? record.description ?? record.text);
+        if (!question || !answer) return null;
+        return { question, answer };
+      })
+      .filter((item): item is ProductFaqItem => item !== null)
+      .slice(0, 12);
+  }
+
+  const raw = textValue(value);
+  if (!raw) return [];
+  const lines = raw.split(/\n+/g).map((line) => line.trim()).filter(Boolean);
+  if (!lines.length) return [];
+
+  const items: ProductFaqItem[] = [];
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index];
+    const normalized = line.replace(/^(سوال|سؤال|پرسش)\s*[:：-]\s*/i, "").trim();
+    const answerLine = lines[index + 1]?.replace(/^(پاسخ|جواب)\s*[:：-]\s*/i, "").trim();
+    if ((line.includes("؟") || line.includes("?")) && answerLine) {
+      items.push({ question: normalized || line, answer: answerLine });
+      index += 1;
+    }
+  }
+
+  if (items.length) return items.slice(0, 12);
+  return [{ question: "پرسش متداول", answer: raw }];
+}
+
+const LEGACY_DESCRIPTION_LABELS = [
+  "معرفی محصول",
+  "مسئله‌ای که حل می‌کند",
+  "مسئله ای که حل می کند",
+  "راه‌حل و ارزش پیشنهادی",
+  "راه حل و ارزش پیشنهادی",
+  "مزیت رقابتی",
+  "ویژگی‌های کلیدی",
+  "ویژگی های کلیدی",
+  "مخاطبان هدف",
+  "مدل کسب‌وکار",
+  "مدل کسب و کار",
+  "بازار هدف",
+  "سؤالات متداول",
+  "سوالات متداول",
+  "یادداشت تکمیلی",
+];
+
+function findLegacySection(source: string, label: string): string {
+  const normalizedSource = source.replace(/\r/g, "").trim();
+  if (!normalizedSource) return "";
+  const alternatives = label === "سؤالات متداول" ? ["سؤالات متداول", "سوالات متداول"] : [label];
+
+  for (const currentLabel of alternatives) {
+    const startMatch = new RegExp(`${currentLabel}\\s*[:：]`, "u").exec(normalizedSource);
+    if (!startMatch || typeof startMatch.index !== "number") continue;
+    const contentStart = startMatch.index + startMatch[0].length;
+    let contentEnd = normalizedSource.length;
+    for (const nextLabel of LEGACY_DESCRIPTION_LABELS) {
+      if (nextLabel === currentLabel) continue;
+      const nextMatch = new RegExp(`${nextLabel}\\s*[:：]`, "u").exec(normalizedSource.slice(contentStart));
+      if (nextMatch && typeof nextMatch.index === "number") {
+        contentEnd = Math.min(contentEnd, contentStart + nextMatch.index);
+      }
+    }
+    return normalizedSource.slice(contentStart, contentEnd).trim();
+  }
+
+  return "";
+}
+
+function normalizeProductDescriptionForDisplay(value: unknown): string {
+  const raw = textValue(value);
+  if (!raw) return "";
+  const intro = findLegacySection(raw, "معرفی محصول");
+  if (intro) return intro;
+  if (LEGACY_DESCRIPTION_LABELS.some((label) => new RegExp(`${label}\\s*[:：]`, "u").test(raw))) {
+    return raw.split(/\n{2,}/g)[0]?.replace(/^معرفی محصول\s*[:：]\s*/u, "").trim() || raw;
+  }
+  return raw;
 }
 
 function normalizeComparableText(value: string): string {
@@ -438,13 +527,21 @@ export async function dbGetProductBySlug(rawSlug: string, userId?: string): Prom
       }
     : baseCreator;
 
+  const rawDescription = p.description ?? meta.description ?? "";
+  const normalizedFaq = normalizeProductFaq(rawMeta.faq ?? meta.faq);
+  const legacyFaq = normalizedFaq.length ? normalizedFaq : normalizeProductFaq(findLegacySection(textValue(rawDescription), "سؤالات متداول"));
+
   return {
     ...meta,
     name: meta.name ?? p.title,
     slug: p.slug,
     tagline: p.tagline ?? meta.tagline ?? "",
     shortDescription: textValue(rawMeta.shortDescription ?? rawMeta.heroDescription ?? rawMeta.summary),
-    description: p.description ?? meta.description ?? "",
+    description: normalizeProductDescriptionForDisplay(rawDescription),
+    problem: textValue(rawMeta.problem ?? meta.problem) || findLegacySection(textValue(rawDescription), "مسئله‌ای که حل می‌کند"),
+    solution: textValue(rawMeta.solution ?? meta.solution) || findLegacySection(textValue(rawDescription), "راه‌حل و ارزش پیشنهادی"),
+    competitiveAdvantage: textValue(rawMeta.competitiveAdvantage ?? meta.competitiveAdvantage) || findLegacySection(textValue(rawDescription), "مزیت رقابتی"),
+    faq: legacyFaq,
     category: p.category ?? meta.category ?? "",
     kind: (p.kind ?? meta.kind ?? "website") as ProductKind,
     status: normalizeProductDetailStatus(p.stage ?? meta.status ?? p.status ?? "active"),
@@ -514,7 +611,7 @@ export type ProductSubmission = {
   competitiveAdvantage?: string;
   businessModel?: string;
   targetMarkets?: string;
-  faq?: string;
+  faq?: unknown;
   relatedLinks?: string;
   notes?: string;
   allowVotes?: boolean;
@@ -579,7 +676,7 @@ function buildCreatedProductInfo(p: ProductRowForInfo, meta: Record<string, unkn
   };
   add("دسته‌بندی", p.category ?? meta.category);
   add("پلتفرم", meta.platform);
-  add("مدل دسترسی", meta.accessModel);
+  add("نوع دسترسی", meta.accessModel);
   add("لینک رسمی", p.website ?? meta.officialUrl);
   add("زبان", meta.language);
   add("قیمت", p.priceLabel);
@@ -610,12 +707,13 @@ export async function dbCreateProduct(input: ProductSubmission, owner: { id: str
     stage: textValue(input.stage) || "ایده اولیه",
     tagline: textValue(input.tagline) || "پیش‌نویس محصول",
     shortDescription: textValue(input.shortDescription) || textValue(input.tagline) || "پیش‌نویس محصول",
-    description: textValue(input.description) || textValue(input.tagline) || "پیش‌نویس محصول",
+    description: normalizeProductDescriptionForDisplay(input.description) || textValue(input.tagline) || "پیش‌نویس محصول",
     tags: Array.isArray(input.tags) ? input.tags : [],
   };
   const slug = await uniqueSlug(slugify(input.slug?.trim() ? input.slug : input.name));
   const kind = CATEGORY_TO_KIND[input.category] ?? "website";
   const creatorName = owner.name ?? "سازنده رواج";
+  const normalizedFaq = normalizeProductFaq(input.faq);
 
   // Build a ProductDetail so the public detail page can render the submission.
   const detail: ProductDetail = {
@@ -624,6 +722,10 @@ export async function dbCreateProduct(input: ProductSubmission, owner: { id: str
     tagline: input.tagline,
     shortDescription: textValue(input.shortDescription),
     description: input.description,
+    problem: textValue(input.problem),
+    solution: textValue(input.solution),
+    competitiveAdvantage: textValue(input.competitiveAdvantage),
+    faq: normalizedFaq,
     kind,
     status: "building",
     category: input.category,
@@ -658,9 +760,10 @@ export async function dbCreateProduct(input: ProductSubmission, owner: { id: str
     productInfo: [
       { label: "دسته‌بندی", value: input.category },
       { label: "مرحله", value: input.stage },
-      ...(input.accessModel ? [{ label: "مدل دسترسی", value: input.accessModel }] : []),
-      ...(input.businessModel ? [{ label: "مدل کسب‌وکار", value: input.businessModel }] : []),
-      ...(input.targetMarkets ? [{ label: "بازار هدف", value: input.targetMarkets }] : []),
+      ...(input.platform ? [{ label: "پلتفرم", value: input.platform }] : []),
+      ...(input.accessModel ? [{ label: "نوع دسترسی", value: input.accessModel }] : []),
+      ...(input.language ? [{ label: "زبان", value: input.language }] : []),
+      ...(input.website ? [{ label: "لینک رسمی", value: input.website }] : []),
       ...(input.price ? [{ label: "قیمت", value: input.price }] : []),
     ],
     reactions: BASE_REACTIONS,
@@ -715,7 +818,7 @@ export async function dbCreateProduct(input: ProductSubmission, owner: { id: str
         competitiveAdvantage: input.competitiveAdvantage || "",
         businessModel: input.businessModel || "",
         targetMarkets: input.targetMarkets || "",
-        faq: input.faq || "",
+        faq: normalizedFaq,
         relatedLinks: input.relatedLinks || "",
         notes: input.notes || "",
         engagement: {
@@ -735,7 +838,7 @@ export async function dbCreateProduct(input: ProductSubmission, owner: { id: str
 export async function dbUpdateProduct(
   slug: string,
   userId: string,
-  fields: { name?: string; tagline?: string; shortDescription?: string; description?: string; category?: string; stage?: string; tags?: unknown; iconUrl?: string; iconImageUrl?: string; iconImageName?: string; coverUrl?: string; coverImageUrl?: string; coverImageName?: string; videoUrl?: string; videoFileUrl?: string; gallery?: unknown; galleryUrls?: unknown; galleryNames?: unknown; documents?: unknown; features?: unknown; suitableFor?: unknown; problem?: string; solution?: string; competitiveAdvantage?: string; businessModel?: string; targetMarkets?: string; faq?: string; relatedLinks?: string; notes?: string; allowVotes?: boolean; allowDiscussions?: boolean; allowSupport?: boolean; publishMode?: string; scheduledAt?: string; badges?: unknown; relatedProducts?: unknown; updates?: unknown; website?: string; platform?: string; language?: string; accessModel?: string; launchAt?: string },
+  fields: { name?: string; tagline?: string; shortDescription?: string; description?: string; category?: string; stage?: string; tags?: unknown; iconUrl?: string; iconImageUrl?: string; iconImageName?: string; coverUrl?: string; coverImageUrl?: string; coverImageName?: string; videoUrl?: string; videoFileUrl?: string; gallery?: unknown; galleryUrls?: unknown; galleryNames?: unknown; documents?: unknown; features?: unknown; suitableFor?: unknown; problem?: string; solution?: string; competitiveAdvantage?: string; businessModel?: string; targetMarkets?: string; faq?: unknown; relatedLinks?: string; notes?: string; allowVotes?: boolean; allowDiscussions?: boolean; allowSupport?: boolean; publishMode?: string; scheduledAt?: string; badges?: unknown; relatedProducts?: unknown; updates?: unknown; website?: string; platform?: string; language?: string; accessModel?: string; launchAt?: string },
 ) {
   const p = await prisma.product.findUnique({ where: { slug }, select: { creatorId: true, metadata: true, coverImage: true, gallery: true, title: true, tags: true } });
   if (!p) return { ok: false as const, status: 404, error: "Product not found" };
@@ -746,7 +849,7 @@ export async function dbUpdateProduct(
   if (typeof fields.name === "string" && fields.name.trim()) { data.title = fields.name.trim(); meta.name = data.title; }
   if (typeof fields.tagline === "string") { data.tagline = fields.tagline.trim() || null; meta.tagline = data.tagline || ""; }
   if (typeof fields.shortDescription === "string") { meta.shortDescription = fields.shortDescription.trim(); meta.heroDescription = meta.shortDescription; }
-  if (typeof fields.description === "string") { data.description = fields.description.trim() || null; meta.description = data.description || ""; }
+  if (typeof fields.description === "string") { data.description = normalizeProductDescriptionForDisplay(fields.description) || null; meta.description = data.description || ""; }
   if (typeof fields.category === "string") { const c = fields.category.trim(); data.category = c || null; meta.category = c; }
   if (typeof fields.stage === "string") { const stage = fields.stage.trim(); data.stage = stage || null; meta.stage = stage; }
   if (Array.isArray(fields.tags)) { data.tags = fields.tags.filter((item) => typeof item === "string" && item.trim()).map((item) => String(item).trim()) as object; meta.tags = data.tags; }
@@ -769,7 +872,7 @@ export async function dbUpdateProduct(
   if (typeof fields.competitiveAdvantage === "string") meta.competitiveAdvantage = fields.competitiveAdvantage.trim();
   if (typeof fields.businessModel === "string") meta.businessModel = fields.businessModel.trim();
   if (typeof fields.targetMarkets === "string") meta.targetMarkets = fields.targetMarkets.trim();
-  if (typeof fields.faq === "string") meta.faq = fields.faq.trim();
+  if (fields.faq !== undefined) meta.faq = normalizeProductFaq(fields.faq);
   if (typeof fields.relatedLinks === "string") meta.relatedLinks = fields.relatedLinks.trim();
   if (typeof fields.notes === "string") meta.notes = fields.notes.trim();
   if (Array.isArray(fields.documents)) meta.documents = fields.documents;

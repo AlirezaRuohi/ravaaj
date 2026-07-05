@@ -3225,7 +3225,7 @@ function ProductsDashboardPanel() {
       />
 
 
-      <SectionShell title="لیست محصولات" subtitle="مرتب‌سازی روی همین لیست اعمال می‌شود و محصولات ۶ تا ۶ تا صفحه‌بندی می‌شوند." icon={LayoutGrid}>
+      <SectionShell title="لیست محصولات" icon={LayoutGrid}>
         <div className="mb-5 rounded-[1.4rem] border border-violet-100 bg-violet-50/35 p-2.5">
           <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
             {sortOptions.map((option) => (
