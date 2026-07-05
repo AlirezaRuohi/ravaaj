@@ -2992,7 +2992,7 @@ function ProductsDashboardPanel() {
   const [confirmDel, setConfirmDel] = useState<ProductDashboardItem | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
   const [selectedProduct, setSelectedProduct] = useState<ProductDashboardItem | null>(null);
-  const perPage = 4;
+  const perPage = Number.MAX_SAFE_INTEGER;
 
   const [products, setProducts] = useState<ProductDashboardItem[]>([]);
   const [productsLoading, setProductsLoading] = useState(true);
@@ -3225,7 +3225,7 @@ function ProductsDashboardPanel() {
       />
 
 
-      <SectionShell title="لیست محصولات" subtitle="مرتب‌سازی و صفحه‌بندی واقعی روی همین لیست اعمال می‌شود." icon={LayoutGrid}>
+      <SectionShell title="لیست محصولات" subtitle="مرتب‌سازی روی همین لیست اعمال می‌شود و همه محصولات در همین صفحه دیده می‌شوند." icon={LayoutGrid}>
         <div className="mb-5 rounded-[1.4rem] border border-violet-100 bg-violet-50/35 p-2.5">
           <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
             {sortOptions.map((option) => (

@@ -675,7 +675,7 @@ function WizardActions({
         className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl bg-violet-600 px-6 text-sm font-black text-white shadow-lg shadow-violet-200 transition hover:-translate-y-0.5 hover:bg-violet-700 disabled:cursor-not-allowed disabled:opacity-45 sm:h-14"
       >
         {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : isFinal ? <Send className="h-5 w-5" /> : <ArrowLeft className="h-5 w-5" />}
-        {loading ? "در حال ارسال..." : isFinal ? finalLabel : "ثبت و ادامه"}
+        {loading ? "در حال ارسال..." : isFinal ? finalLabel : "ادامه"}
       </button>
     </div>
   );
@@ -1839,7 +1839,6 @@ export default function ProductSubmitForm({ embedded = false }: { embedded?: boo
         return;
       }
       markStepComplete(step);
-      void saveDraft(false);
       changeStep(targetStep);
       return;
     }
@@ -1910,7 +1909,6 @@ export default function ProductSubmitForm({ embedded = false }: { embedded?: boo
   function handleNext() {
     if (!canNextStep()) return;
     markStepComplete(step);
-    void saveDraft(false);
     changeStep(step + 1);
   }
 
