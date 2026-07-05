@@ -262,13 +262,13 @@ function StepBar({
 }) {
   return (
     <nav className="mx-auto w-full" aria-label="مراحل ثبت محصول" dir="rtl">
-      <ol className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <ol className="grid gap-3 rounded-[2rem] border border-slate-200/80 bg-white/85 p-2 shadow-[0_22px_70px_rgba(15,23,42,0.06)] backdrop-blur sm:grid-cols-2 xl:grid-cols-4">
         {STEPS.map((item, index) => {
           const active = index === step;
           const done = isStepComplete(index) && !active;
           const accessible = canNavigateTo(index);
           const Icon = item.icon;
-          const stateText = active ? "در حال تکمیل" : done ? "تکمیل شده" : accessible ? "قابل تکمیل" : "در انتظار";
+          const stateText = active ? "در حال تکمیل" : done ? "تکمیل شده" : accessible ? "آماده" : "قفل شده";
 
           return (
             <li key={item.label}>
@@ -277,37 +277,43 @@ function StepBar({
                 onClick={() => accessible && onStepClick(index)}
                 disabled={!accessible}
                 className={classNames(
-                  "group flex min-h-[88px] w-full items-center justify-between gap-4 rounded-[1.4rem] border px-4 py-4 text-right transition duration-200",
+                  "group relative flex min-h-[92px] w-full items-center gap-3 overflow-hidden rounded-[1.5rem] border px-4 py-4 text-right transition-all duration-300 ease-out",
                   active
-                    ? "border-violet-200 bg-violet-50 text-violet-700 shadow-[0_16px_40px_rgba(124,58,237,0.12)] ring-1 ring-violet-100"
+                    ? "border-violet-300 bg-gradient-to-br from-violet-600 to-indigo-600 text-white shadow-[0_18px_44px_rgba(124,58,237,0.25)]"
                     : done
-                    ? "border-violet-200 bg-white text-violet-700 shadow-[0_10px_26px_rgba(124,58,237,0.08)] hover:bg-violet-50/70"
+                    ? "border-violet-200 bg-violet-50/90 text-violet-700 shadow-[0_12px_28px_rgba(124,58,237,0.10)] hover:-translate-y-0.5 hover:bg-violet-100/80 hover:shadow-[0_18px_42px_rgba(124,58,237,0.16)]"
                     : accessible
-                    ? "border-slate-200 bg-white text-slate-500 hover:border-violet-200 hover:bg-violet-50/50"
-                    : "cursor-not-allowed border-slate-200 bg-slate-50/70 text-slate-300 opacity-70",
+                    ? "border-slate-200 bg-white text-slate-600 hover:-translate-y-0.5 hover:border-violet-200 hover:bg-violet-50/60 hover:text-violet-700 hover:shadow-[0_14px_36px_rgba(124,58,237,0.10)]"
+                    : "cursor-not-allowed border-slate-200 bg-slate-50/80 text-slate-300 opacity-70",
                 )}
                 aria-current={active ? "step" : undefined}
                 aria-disabled={!accessible}
               >
                 <span
                   className={classNames(
-                    "grid h-12 w-12 shrink-0 place-items-center rounded-2xl border transition",
+                    "absolute inset-x-4 bottom-0 h-1 rounded-t-full transition-all duration-300",
+                    active ? "bg-white/80" : done ? "bg-violet-500" : "bg-transparent group-hover:bg-violet-200",
+                  )}
+                />
+                <span
+                  className={classNames(
+                    "grid h-12 w-12 shrink-0 place-items-center rounded-2xl border transition-all duration-300",
                     active
-                      ? "border-violet-600 bg-violet-600 text-white shadow-lg shadow-violet-200"
+                      ? "border-white/25 bg-white/15 text-white shadow-inner"
                       : done
-                      ? "border-violet-600 bg-violet-600 text-white shadow-md shadow-violet-100"
+                      ? "border-violet-200 bg-violet-600 text-white shadow-md shadow-violet-100"
                       : accessible
-                      ? "border-violet-100 bg-white text-violet-500 group-hover:border-violet-200 group-hover:bg-violet-50"
+                      ? "border-violet-100 bg-violet-50 text-violet-500 group-hover:scale-105 group-hover:border-violet-200 group-hover:bg-white"
                       : "border-slate-200 bg-white text-slate-400",
                   )}
                 >
                   {done ? <Check className="h-5 w-5" strokeWidth={3} /> : <Icon className="h-5 w-5" strokeWidth={active ? 2.8 : 2.25} />}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className={classNames("block text-sm font-black", active || done ? "text-violet-700" : accessible ? "text-slate-600" : "text-slate-400")}>
+                  <span className={classNames("block text-sm font-black", active ? "text-white" : done ? "text-violet-700" : accessible ? "text-slate-700 group-hover:text-violet-700" : "text-slate-400")}>
                     {item.label}
                   </span>
-                  <span className={classNames("mt-1 block text-xs font-bold", active ? "text-violet-500" : done ? "text-violet-500" : accessible ? "text-slate-400" : "text-slate-300")}>
+                  <span className={classNames("mt-1 inline-flex rounded-full px-2.5 py-1 text-[11px] font-black", active ? "bg-white/15 text-white/90" : done ? "bg-white text-violet-600" : accessible ? "bg-slate-100 text-slate-400 group-hover:bg-white group-hover:text-violet-500" : "bg-slate-100 text-slate-300")}>
                     {stateText}
                   </span>
                 </span>
@@ -356,7 +362,7 @@ function TextInput({
         placeholder={placeholder}
         maxLength={maxLength}
         className={classNames(
-          "h-12 w-full rounded-2xl border border-slate-200 bg-white px-4 text-sm font-bold text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-violet-400 focus:ring-4 focus:ring-violet-100",
+          "h-12 w-full rounded-2xl border border-slate-200 bg-white px-4 text-sm font-bold text-slate-800 outline-none transition placeholder:text-slate-400 hover:border-violet-200 focus:border-violet-400 focus:ring-4 focus:ring-violet-100",
           icon ? "pr-10" : "",
         )}
         dir={dir}
@@ -386,7 +392,7 @@ function TextArea({
         placeholder={placeholder}
         rows={rows}
         maxLength={maxLength}
-        className="w-full resize-none rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold leading-7 text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-violet-400 focus:ring-4 focus:ring-violet-100"
+        className="w-full resize-none rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold leading-7 text-slate-800 outline-none transition placeholder:text-slate-400 hover:border-violet-200 focus:border-violet-400 focus:ring-4 focus:ring-violet-100"
         dir="rtl"
       />
       {maxLength ? (
@@ -481,7 +487,7 @@ function SelectInput({
 
 function SectionCard({ title, description, icon, children }: { title: string; description?: string; icon?: ReactNode; children: ReactNode }) {
   return (
-    <section className="rounded-[1.7rem] border border-slate-200/80 bg-white p-4 shadow-[0_18px_60px_rgba(15,23,42,0.05)] sm:p-6" dir="rtl">
+    <section className="rounded-[1.7rem] border border-slate-200/80 bg-white p-4 shadow-[0_18px_60px_rgba(15,23,42,0.05)] transition-all duration-300 hover:-translate-y-0.5 hover:border-violet-200 hover:shadow-[0_24px_70px_rgba(124,58,237,0.10)] sm:p-6" dir="rtl">
       <div className="mb-5 flex items-start justify-between gap-4">
         <div className="text-right">
           <h3 className="text-base font-black text-slate-950 sm:text-lg">{title}</h3>
@@ -1383,7 +1389,7 @@ function PersianSchedulePicker({ value, onChange }: { value: string; onChange: (
 
 function ReviewRow({ title, summary, icon, onEdit }: { title: string; summary: string; icon: ReactNode; onEdit: () => void }) {
   return (
-    <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-right sm:flex-row sm:items-center sm:justify-between" dir="rtl">
+    <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-right transition-all duration-300 hover:-translate-y-0.5 hover:border-violet-200 hover:shadow-[0_16px_38px_rgba(124,58,237,0.10)] sm:flex-row sm:items-center sm:justify-between" dir="rtl">
       <div className="flex min-w-0 flex-1 items-center gap-3">
         <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-violet-50 text-violet-600 ring-1 ring-violet-100">{icon}</span>
         <div className="min-w-0 text-right">
@@ -1465,29 +1471,43 @@ function Step4({ form, setForm, goToStep }: { form: ProductFormData; setForm: Re
         <SectionCard title="تنظیمات انتشار" icon={<CalendarDays className="h-5 w-5" />}>
           <div className="grid gap-3 sm:grid-cols-3">
             {[
-              { key: "draft" as const, title: "ذخیره به‌عنوان پیش‌نویس", description: "برای ادامه بعدی ذخیره شود" },
-              { key: "review" as const, title: "ارسال برای بررسی", description: "اکنون برای بررسی تیم ارسال شود" },
-              { key: "scheduled" as const, title: "زمان‌بندی ارسال", description: "زمان ارسال برای بررسی را مشخص کنید" },
-            ].map((option) => (
-              <button
-                key={option.key}
-                type="button"
-                onClick={() => setForm((current) => ({ ...current, publishMode: option.key, scheduledAt: option.key === "scheduled" ? current.scheduledAt : "", launchAt: option.key === "scheduled" ? current.launchAt : "" }))}
-                className={classNames(
-                  "rounded-2xl border p-4 text-right transition hover:bg-violet-50",
-                  form.publishMode === option.key ? "border-violet-300 bg-violet-50 ring-2 ring-violet-100" : "border-slate-200 bg-white",
-                )}
-              >
-                <span className="mb-3 block h-5 w-5 rounded-full border border-slate-300 bg-white p-1">
-                  <span className={classNames("block h-full w-full rounded-full", form.publishMode === option.key ? "bg-violet-600" : "bg-transparent")} />
-                </span>
-                <span className="block text-xs font-black text-slate-900">{option.title}</span>
-                <span className="mt-1 block text-[11px] font-bold leading-5 text-slate-500">{option.description}</span>
-              </button>
-            ))}
+              { key: "draft" as const, title: "پیش‌نویس", description: "فقط ذخیره شود", icon: FileText },
+              { key: "review" as const, title: "ارسال برای بررسی", description: "آماده ارسال به تیم بررسی", icon: Send },
+              { key: "scheduled" as const, title: "زمان‌بندی", description: "ارسال در زمان مشخص", icon: CalendarDays },
+            ].map((option) => {
+              const active = form.publishMode === option.key;
+              const OptionIcon = option.icon;
+              return (
+                <button
+                  key={option.key}
+                  type="button"
+                  onClick={() => setForm((current) => ({ ...current, publishMode: option.key, scheduledAt: option.key === "scheduled" ? current.scheduledAt : "", launchAt: option.key === "scheduled" ? current.launchAt : "" }))}
+                  className={classNames(
+                    "group relative overflow-hidden rounded-[1.35rem] border p-4 text-right transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_18px_42px_rgba(124,58,237,0.14)]",
+                    active
+                      ? "border-violet-300 bg-gradient-to-br from-violet-50 to-white ring-2 ring-violet-100"
+                      : "border-slate-200 bg-white hover:border-violet-200 hover:bg-violet-50/60",
+                  )}
+                >
+                  <span className={classNames("absolute inset-x-4 bottom-0 h-1 rounded-t-full transition-all", active ? "bg-violet-600" : "bg-transparent group-hover:bg-violet-200")} />
+                  <span className="flex items-start justify-between gap-3">
+                    <span className={classNames("grid h-10 w-10 shrink-0 place-items-center rounded-2xl transition-all duration-300", active ? "bg-violet-600 text-white shadow-lg shadow-violet-200" : "bg-violet-50 text-violet-500 group-hover:scale-105 group-hover:bg-white")}>
+                      <OptionIcon className="h-5 w-5" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className={classNames("block text-sm font-black", active ? "text-violet-700" : "text-slate-900 group-hover:text-violet-700")}>{option.title}</span>
+                      <span className="mt-1 block text-[11px] font-bold leading-5 text-slate-500">{option.description}</span>
+                    </span>
+                  </span>
+                  <span className={classNames("mt-4 flex h-8 items-center justify-center rounded-full border text-[11px] font-black transition", active ? "border-violet-200 bg-white text-violet-700" : "border-slate-200 bg-slate-50 text-slate-400 group-hover:border-violet-200 group-hover:bg-white group-hover:text-violet-600")}> 
+                    {active ? "انتخاب شده" : "انتخاب"}
+                  </span>
+                </button>
+              );
+            })}
           </div>
           {form.publishMode === "scheduled" ? (
-            <div className="mt-4">
+            <div className="mt-4 animate-in fade-in slide-in-from-top-2 duration-300">
               <PersianSchedulePicker
                 value={form.scheduledAt}
                 onChange={(value) => setForm((current) => current.scheduledAt === value ? current : ({ ...current, scheduledAt: value, launchAt: value }))}
@@ -1527,17 +1547,8 @@ export default function ProductSubmitForm({ embedded = false }: { embedded?: boo
   const [error, setError] = useState("");
   const formTopRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    try {
-      const raw = window.localStorage.getItem(DRAFT_STORAGE_KEY);
-      if (!raw) return;
-      const parsed = JSON.parse(raw) as Partial<ProductFormData>;
-      setForm((current) => ({ ...current, ...parsed }));
-      setDraftSlug(window.localStorage.getItem(DRAFT_SLUG_STORAGE_KEY) || "");
-    } catch {
-      // ignore corrupted local draft
-    }
-  }, []);
+  // فرم ثبت محصول جدید همیشه خالی شروع می‌شود.
+  // پیش‌نویس ذخیره‌شده نباید بدون انتخاب کاربر وارد فرم جدید شود.
 
   useEffect(() => {
     if (!error) return;
