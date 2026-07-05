@@ -8,6 +8,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   ArrowLeft,
   ArrowRight,
+  Award,
   Box,
   CalendarDays,
   Check,
@@ -24,6 +25,7 @@ import {
   Pencil,
   Save,
   Send,
+  ShieldCheck,
   Sparkles,
   Tag,
   Upload,
@@ -83,6 +85,13 @@ type ProductFaqItem = {
   answer: string;
 };
 
+type ProductBadgeItem = {
+  title: string;
+  type: string;
+  description: string;
+  link: string;
+};
+
 interface ProductFormData {
   name: string;
   slug: string;
@@ -92,7 +101,7 @@ interface ProductFormData {
   shortDescription: string;
   description: string;
   tags: string[];
-  badges: never[];
+  badges: ProductBadgeItem[];
   relatedProducts: string[];
   features: string[];
   suitableFor: string[];
@@ -203,6 +212,7 @@ const STAGES: ProductStage[] = [
 ];
 
 const ACCESS_MODELS = ["رایگان", "پرداخت یک‌باره", "اشتراک ماهانه", "فریمیوم", "دعوت‌نامه‌ای", "سفارشی"];
+const BADGE_TYPE_OPTIONS = ["نشان", "رتبه", "مجوز", "گواهی", "افتخار", "تأییدیه", "حمایت رسمی"];
 const LANGUAGE_OPTIONS = ["فارسی", "انگلیسی", "فارسی و انگلیسی", "چندزبانه", "وابسته به بازار هدف"];
 const PLATFORM_OPTIONS_BY_CATEGORY: Partial<Record<ProductCategory, string[]>> = {
   "اپلیکیشن موبایل": ["Android", "iOS", "Android و iOS", "وب‌اپلیکیشن", "PWA"],
@@ -252,6 +262,27 @@ function normalizeFaqItems(items: ProductFaqItem[]) {
   return items
     .map((item) => ({ question: normalizeText(item.question), answer: item.answer.trim() }))
     .filter((item) => item.question && item.answer);
+}
+
+function normalizeStringList(items: string[]) {
+  return items.map(normalizeText).filter(Boolean);
+}
+
+function normalizeBadgeItems(items: ProductBadgeItem[]) {
+  return items
+    .map((item) => ({
+      title: normalizeText(item.title),
+      type: normalizeText(item.type),
+      description: item.description.trim(),
+      link: item.link.trim(),
+    }))
+    .filter((item) => item.title)
+    .map((item) => ({
+      title: item.title,
+      ...(item.type ? { type: item.type } : {}),
+      ...(item.description ? { description: item.description } : {}),
+      ...(item.link ? { link: item.link } : {}),
+    }));
 }
 
 function getPlatformOptions(category: ProductCategory) {
@@ -812,6 +843,11 @@ function Step1({ form, setForm }: { form: ProductFormData; setForm: React.Dispat
 function Step2({ form, setForm }: { form: ProductFormData; setForm: React.Dispatch<React.SetStateAction<ProductFormData>> }) {
   const [featureInput, setFeatureInput] = useState("");
   const [audienceInput, setAudienceInput] = useState("");
+  const [badgeTitleInput, setBadgeTitleInput] = useState("");
+  const [badgeTypeInput, setBadgeTypeInput] = useState(BADGE_TYPE_OPTIONS[0]);
+  const [badgeDescriptionInput, setBadgeDescriptionInput] = useState("");
+  const [badgeLinkInput, setBadgeLinkInput] = useState("");
+  const [relatedProductInput, setRelatedProductInput] = useState("");
   const [faqQuestionInput, setFaqQuestionInput] = useState("");
   const [faqAnswerInput, setFaqAnswerInput] = useState("");
   const platformOptions = getPlatformOptions(form.category);
@@ -843,6 +879,26 @@ function Step2({ form, setForm }: { form: ProductFormData; setForm: React.Dispat
     setAudienceInput("");
   }
 
+  function addBadge() {
+    const title = normalizeText(badgeTitleInput);
+    if (!title || form.badges.some((badge) => normalizeText(badge.title) === title) || form.badges.length >= 8) return;
+    setForm((current) => ({
+      ...current,
+      badges: [...current.badges, { title, type: normalizeText(badgeTypeInput), description: badgeDescriptionInput.trim(), link: badgeLinkInput.trim() }],
+    }));
+    setBadgeTitleInput("");
+    setBadgeTypeInput(BADGE_TYPE_OPTIONS[0]);
+    setBadgeDescriptionInput("");
+    setBadgeLinkInput("");
+  }
+
+  function addRelatedProduct() {
+    const product = normalizeText(relatedProductInput);
+    if (!product || form.relatedProducts.includes(product) || form.relatedProducts.length >= 8) return;
+    setForm((current) => ({ ...current, relatedProducts: [...current.relatedProducts, product] }));
+    setRelatedProductInput("");
+  }
+
   function addFaq() {
     const question = normalizeText(faqQuestionInput);
     const answer = faqAnswerInput.trim();
@@ -854,7 +910,7 @@ function Step2({ form, setForm }: { form: ProductFormData; setForm: React.Dispat
 
   return (
     <div className="space-y-5" dir="rtl">
-      <SectionCard title="جزئیات محصول" description="متن‌های این بخش در صفحه محصول به شکل بخش‌های جدا نمایش داده می‌شوند، نه داخل متن معرفی." icon={<ListChecks className="h-5 w-5" />}>
+      <SectionCard title="جزئیات محصول" description="این متن‌ها داخل بخش درباره محصول نمایش داده می‌شوند تا معرفی کامل‌تر و مرتب‌تر باشد." icon={<ListChecks className="h-5 w-5" />}>
         <div className="grid gap-4 lg:grid-cols-2">
           <div>
             <FieldLabel>مسئله‌ای که محصول حل می‌کند</FieldLabel>
@@ -910,7 +966,7 @@ function Step2({ form, setForm }: { form: ProductFormData; setForm: React.Dispat
 
         <div className="mt-4">
           <FieldLabel>ویژگی‌های کلیدی</FieldLabel>
-          <p className="mb-3 text-xs font-bold leading-6 text-slate-500">این موارد در بخش ویژگی‌های صفحه محصول نمایش داده می‌شوند و وارد متن معرفی نمی‌شوند.</p>
+          <p className="mb-3 text-xs font-bold leading-6 text-slate-500">این موارد جداگانه در بخش ویژگی‌های صفحه محصول نمایش داده می‌شوند.</p>
           <AddListInput
             value={featureInput}
             onChange={setFeatureInput}
@@ -978,20 +1034,123 @@ function Step2({ form, setForm }: { form: ProductFormData; setForm: React.Dispat
         </div>
       </SectionCard>
 
-      <SectionCard title="پرسش‌های متداول" description="هر پرسش و پاسخ به شکل جداگانه در صفحه جزئیات محصول نمایش داده می‌شود." icon={<FileText className="h-5 w-5" />}>
+
+      <SectionCard title="نشان‌ها، رتبه‌ها و مجوزها" description="نشان‌های معتبر، رتبه‌ها، مجوزها یا تأییدیه‌هایی که ارزش محصول را بهتر نشان می‌دهند." icon={<Award className="h-5 w-5" />}>
+        <div className="grid gap-3 lg:grid-cols-[minmax(0,0.9fr)_220px]">
+          <div>
+            <FieldLabel>عنوان</FieldLabel>
+            <TextInput
+              value={badgeTitleInput}
+              onChange={setBadgeTitleInput}
+              placeholder="مثلاً: مجوز دانش‌بنیان، رتبه ۱ جشنواره، محصول منتخب"
+            />
+          </div>
+          <div>
+            <FieldLabel>نوع</FieldLabel>
+            <SelectInput
+              value={badgeTypeInput}
+              onChange={setBadgeTypeInput}
+              options={BADGE_TYPE_OPTIONS}
+              placeholder="انتخاب نوع"
+            />
+          </div>
+        </div>
+        <div className="mt-3 grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)_auto]">
+          <div>
+            <FieldLabel>توضیح کوتاه</FieldLabel>
+            <TextArea
+              value={badgeDescriptionInput}
+              onChange={setBadgeDescriptionInput}
+              placeholder="توضیح کوتاه درباره اعتبار این نشان یا مجوز"
+              rows={2}
+              maxLength={240}
+            />
+          </div>
+          <div>
+            <FieldLabel>لینک اعتبارسنجی</FieldLabel>
+            <TextInput
+              value={badgeLinkInput}
+              onChange={setBadgeLinkInput}
+              placeholder="https://..."
+              dir="ltr"
+              icon={<Link2 className="h-4 w-4" />}
+            />
+          </div>
+          <button
+            type="button"
+            onClick={addBadge}
+            disabled={!normalizeText(badgeTitleInput) || form.badges.length >= 8}
+            className="mt-6 inline-flex h-12 items-center justify-center gap-2 rounded-2xl border border-violet-200 bg-violet-50 px-4 text-xs font-black text-violet-700 transition hover:bg-violet-100 disabled:cursor-not-allowed disabled:opacity-50 lg:mt-7"
+          >
+            <ShieldCheck className="h-4 w-4" />
+            افزودن نشان
+          </button>
+        </div>
+        {form.badges.length ? (
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            {form.badges.map((badge, index) => (
+              <div key={`${badge.title}-${index}`} className="rounded-2xl border border-violet-100 bg-violet-50/40 p-4 text-right">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <span className="mb-2 inline-flex rounded-full bg-white px-3 py-1 text-[11px] font-black text-violet-700 ring-1 ring-violet-100">{badge.type || "نشان"}</span>
+                    <p className="text-sm font-black text-slate-900">{badge.title}</p>
+                    {badge.description ? <p className="mt-1 text-xs font-bold leading-6 text-slate-500">{badge.description}</p> : null}
+                    {badge.link ? <p className="mt-2 truncate text-[11px] font-bold text-violet-600" dir="ltr">{badge.link}</p> : null}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setForm((current) => ({ ...current, badges: current.badges.filter((_, itemIndex) => itemIndex !== index) }))}
+                    className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white text-slate-400 ring-1 ring-slate-200 transition hover:bg-rose-50 hover:text-rose-600 hover:ring-rose-200"
+                    aria-label="حذف نشان"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : null}
+      </SectionCard>
+
+      <SectionCard title="محصولات مرتبط" description="نام یا اسلاگ محصولاتی را وارد کنید که باید در تب محصولات مرتبط نمایش داده شوند." icon={<Box className="h-5 w-5" />}>
+        <AddListInput
+          value={relatedProductInput}
+          onChange={setRelatedProductInput}
+          onAdd={addRelatedProduct}
+          placeholder="نام یا slug محصول مرتبط"
+          buttonLabel="افزودن محصول"
+        />
+        {form.relatedProducts.length ? (
+          <div className="mt-3 flex flex-wrap gap-2">
+            {form.relatedProducts.map((product) => (
+              <Chip key={product} onRemove={() => setForm((current) => ({ ...current, relatedProducts: current.relatedProducts.filter((item) => item !== product) }))}>
+                {product}
+              </Chip>
+            ))}
+          </div>
+        ) : null}
+      </SectionCard>
+
+      <SectionCard title="پرسش‌های متداول" description="هر پرسش را با پاسخ خودش جدا ثبت کنید تا در تب پرسش‌های متداول صفحه محصول نمایش داده شود." icon={<FileText className="h-5 w-5" />}>
         <div className="grid gap-3 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)_auto]">
-          <TextInput
-            value={faqQuestionInput}
-            onChange={setFaqQuestionInput}
-            placeholder="سؤال کاربر را بنویسید"
-          />
-          <TextArea
-            value={faqAnswerInput}
-            onChange={setFaqAnswerInput}
-            placeholder="پاسخ کوتاه و شفاف را وارد کنید"
-            rows={2}
-            maxLength={350}
-          />
+          <div>
+            <FieldLabel>پرسش</FieldLabel>
+            <TextInput
+              value={faqQuestionInput}
+              onChange={setFaqQuestionInput}
+              placeholder="سؤال کاربر را بنویسید"
+            />
+          </div>
+          <div>
+            <FieldLabel>پاسخ</FieldLabel>
+            <TextArea
+              value={faqAnswerInput}
+              onChange={setFaqAnswerInput}
+              placeholder="پاسخ کوتاه و شفاف را وارد کنید"
+              rows={2}
+              maxLength={350}
+            />
+          </div>
           <button
             type="button"
             onClick={addFaq}
@@ -999,7 +1158,7 @@ function Step2({ form, setForm }: { form: ProductFormData; setForm: React.Dispat
             className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl border border-violet-200 bg-violet-50 px-4 text-xs font-black text-violet-700 transition hover:bg-violet-100 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Check className="h-4 w-4" />
-            افزودن FAQ
+            افزودن پرسش
           </button>
         </div>
         {form.faq.length ? (
@@ -1685,7 +1844,7 @@ function Step4({ form, setForm, goToStep }: { form: ProductFormData; setForm: Re
             />
             <ReviewRow
               title="جزئیات محصول"
-              summary={`${form.features.length || 0} ویژگی • ${form.suitableFor.length || 0} مورد مناسب برای • ${form.faq.length || 0} پرسش متداول`}
+              summary={`${form.features.length || 0} ویژگی • ${form.suitableFor.length || 0} مناسب برای • ${form.badges.length || 0} نشان • ${form.relatedProducts.length || 0} محصول مرتبط • ${form.faq.length || 0} پرسش`}
               icon={<ListChecks className="h-5 w-5" />}
               onEdit={() => goToStep(1)}
             />
@@ -1961,7 +2120,11 @@ export default function ProductSubmitForm({ embedded = false }: { embedded?: boo
       tagline: normalizeText(form.tagline),
       shortDescription: normalizeText(form.shortDescription || form.tagline),
       description: description || normalizeText(form.description || form.tagline),
-      tags: form.tags.map(normalizeText).filter(Boolean),
+      tags: normalizeStringList(form.tags),
+      badges: normalizeBadgeItems(form.badges),
+      relatedProducts: normalizeStringList(form.relatedProducts),
+      features: normalizeStringList(form.features),
+      suitableFor: normalizeStringList(form.suitableFor),
       website: form.website.trim(),
       demoUrl: form.demoUrl.trim(),
       purchaseUrl: form.purchaseUrl.trim(),

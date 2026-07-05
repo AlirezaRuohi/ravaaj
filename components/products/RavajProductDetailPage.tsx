@@ -36,7 +36,7 @@ import {
 
 export type ProductKind = "website" | "app" | "physical" | "saas" | "ai" | "plugin" | "api" | "mvp" | "digital";
 export type ProductStatus = "active" | "beta" | "building" | "ready" | "preorder" | "out-of-stock" | "prototype" | "stopped";
-type ActiveTab = "intro" | "discussions" | "updates" | "badges" | "similar";
+type ActiveTab = "intro" | "faq" | "discussions" | "updates" | "badges" | "similar";
 
 export type ProductImage = {
   src: string;
@@ -1141,12 +1141,14 @@ function StatsStrip({ product, live, extraDiscussions = 0 }: { product: ProductD
 function Tabs({ activeTab, setActiveTab, product }: { activeTab: ActiveTab; setActiveTab: (tab: ActiveTab) => void; product: ProductDetail }) {
   // تب‌های خالی نمایش داده نمی‌شوند — «معرفی» و «گفت‌وگوها» همیشه هستند.
   const visibleBadges = normalizeBadgesForDisplay(product.badges);
+  const faqItems = getVisibleFaqItems(product);
   const tabs: { key: ActiveTab; label: string }[] = [
     { key: "intro", label: "معرفی" },
+    ...(faqItems.length > 0 ? [{ key: "faq" as ActiveTab, label: "پرسش‌های متداول" }] : []),
     { key: "discussions", label: "گفت‌وگوها" },
     ...(product.updates.length > 0 ? [{ key: "updates" as ActiveTab, label: "آپدیت‌ها" }] : []),
     ...(visibleBadges.length > 0 ? [{ key: "badges" as ActiveTab, label: "نشان‌ها و رتبه‌ها" }] : []),
-    ...(product.similarProducts.length > 0 ? [{ key: "similar" as ActiveTab, label: "محصولات مشابه" }] : []),
+    ...(product.similarProducts.length > 0 ? [{ key: "similar" as ActiveTab, label: "محصولات مرتبط" }] : []),
   ];
 
   return (
@@ -1177,31 +1179,39 @@ function Card({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
+function getVisibleFaqItems(product: ProductDetail) {
+  return (product.faq ?? []).filter((item) => item.question?.trim() && item.answer?.trim());
+}
+
 function IntroTab({ product, onCreatorChat }: { product: ProductDetail; onCreatorChat: () => void }) {
   const storySections = [
     { title: "مسئله‌ای که حل می‌کند", text: product.problem },
     { title: "راه‌حل و ارزش پیشنهادی", text: product.solution },
     { title: "مزیت رقابتی", text: product.competitiveAdvantage },
   ].map((item) => ({ ...item, text: item.text?.trim() })).filter((item): item is { title: string; text: string } => Boolean(item.text));
-  const faqItems = (product.faq ?? []).filter((item) => item.question?.trim() && item.answer?.trim());
+  const description = product.description?.trim() ?? "";
+  const hasAboutContent = Boolean(description || storySections.length);
 
   return (
     <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px] xl:gap-5" dir="rtl">
       <div className="space-y-5">
-        {product.description?.trim() ? (
+        {hasAboutContent ? (
           <Card title="درباره محصول">
-            <p className="whitespace-pre-line text-sm font-semibold leading-8 text-slate-600">{product.description.trim()}</p>
-          </Card>
-        ) : null}
+            {description ? (
+              <p className="whitespace-pre-line text-sm font-semibold leading-8 text-slate-600">{description}</p>
+            ) : null}
 
-        {storySections.length ? (
-          <div className="grid gap-4 lg:grid-cols-3">
-            {storySections.map((section) => (
-              <Card key={section.title} title={section.title}>
-                <p className="whitespace-pre-line text-sm font-semibold leading-8 text-slate-600">{section.text}</p>
-              </Card>
-            ))}
-          </div>
+            {storySections.length ? (
+              <div className={cn("space-y-5", description ? "mt-8 border-t border-slate-100 pt-6" : "")}>
+                {storySections.map((section) => (
+                  <section key={section.title} className="rounded-2xl bg-slate-50/70 px-4 py-3">
+                    <h3 className="text-sm font-black text-slate-950">{section.title}</h3>
+                    <p className="mt-2 whitespace-pre-line text-sm font-semibold leading-8 text-slate-600">{section.text}</p>
+                  </section>
+                ))}
+              </div>
+            ) : null}
+          </Card>
         ) : null}
 
         {product.features.length > 0 ? (
@@ -1230,26 +1240,34 @@ function IntroTab({ product, onCreatorChat }: { product: ProductDetail; onCreato
           </Card>
         ) : null}
 
-        {faqItems.length ? (
-          <Card title="پرسش‌های متداول">
-            <div className="space-y-3">
-              {faqItems.map((item, index) => (
-                <details key={`${item.question}-${index}`} className="group rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 open:border-violet-200 open:bg-violet-50/40">
-                  <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-right text-sm font-black text-slate-900">
-                    <span className="leading-7">{item.question}</span>
-                    <ChevronDown className="h-4 w-4 shrink-0 text-slate-400 transition group-open:rotate-180 group-open:text-violet-600" />
-                  </summary>
-                  <p className="mt-2 whitespace-pre-line text-sm font-semibold leading-8 text-slate-600">{item.answer}</p>
-                </details>
-              ))}
-            </div>
-          </Card>
-        ) : null}
-
         <ShareCard product={product} />
       </div>
       <Sidebar product={product} onCreatorChat={onCreatorChat} />
     </div>
+  );
+}
+
+function FaqTab({ product }: { product: ProductDetail }) {
+  const faqItems = getVisibleFaqItems(product);
+
+  return (
+    <Card title="پرسش‌های متداول">
+      {faqItems.length ? (
+        <div className="space-y-3">
+          {faqItems.map((item, index) => (
+            <details key={`${item.question}-${index}`} className="group rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 open:border-violet-200 open:bg-violet-50/40">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-right text-sm font-black text-slate-900">
+                <span className="leading-7">{item.question}</span>
+                <ChevronDown className="h-4 w-4 shrink-0 text-slate-400 transition group-open:rotate-180 group-open:text-violet-600" />
+              </summary>
+              <p className="mt-2 whitespace-pre-line text-sm font-semibold leading-8 text-slate-600">{item.answer}</p>
+            </details>
+          ))}
+        </div>
+      ) : (
+        <EmptyTabState text="فعلاً پرسش متداولی برای این محصول ثبت نشده است." />
+      )}
+    </Card>
   );
 }
 
@@ -2092,9 +2110,9 @@ function BadgesTab({ product }: { product: ProductDetail }) {
 
 function SimilarProductsTab({ products }: { products: SimilarProduct[] }) {
   return (
-    <Card title="محصولات مشابه">
+    <Card title="محصولات مرتبط">
       {products.length === 0 ? (
-        <EmptyTabState text="فعلاً محصول مشابهی برای نمایش پیدا نشد." />
+        <EmptyTabState text="فعلاً محصول مرتبطی برای نمایش ثبت نشده است." />
       ) : (
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {products.map((product) => {
@@ -2277,6 +2295,7 @@ export default function RavajProductDetailPage({ product, initialInteraction }: 
 
   const tabsContent = useMemo(() => {
     if (activeTab === "intro") return <IntroTab product={product} onCreatorChat={goToDiscussions} />;
+    if (activeTab === "faq") return <FaqTab product={product} />;
     if (activeTab === "discussions") return <DiscussionsTab discussions={product.discussions} slug={product.slug} onDiscussionAdded={() => setExtraDiscussions((n) => n + 1)} onDiscussionRemoved={() => setExtraDiscussions((n) => n - 1)} highlightId={highlightDiscussion} />;
     if (activeTab === "updates") return <UpdatesTab updates={product.updates} />;
     if (activeTab === "badges") return <BadgesTab product={product} />;
