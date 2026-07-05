@@ -1,15 +1,15 @@
 "use client";
 
-import { type CSSProperties, useEffect, useMemo, useState } from "react";
+import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { AlertTriangle, CheckCircle2, Info, X, XCircle, type LucideIcon } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Info, PencilLine, Trash2, X, XCircle, type LucideIcon } from "lucide-react";
 function cn(...classes: Array<string | false | null | undefined>) {
   return classes.filter(Boolean).join(" ");
 }
 
 const DASHBOARD_TOAST_EVENT = "ravaj:dashboard-toast";
 
-type DashboardToastType = "success" | "error" | "info" | "warning";
+type DashboardToastType = "success" | "error" | "info" | "warning" | "delete" | "edit" | "create";
 
 export type DashboardToastInput = {
   type?: DashboardToastType;
@@ -30,6 +30,27 @@ const TOAST_TONE: Record<DashboardToastType, { icon: LucideIcon; badge: string; 
     border: "border-emerald-100",
     glow: "shadow-[0_24px_70px_rgba(16,185,129,0.14)]",
     progress: "bg-emerald-500",
+  },
+  create: {
+    icon: CheckCircle2,
+    badge: "bg-emerald-50 text-emerald-600 ring-emerald-100",
+    border: "border-emerald-100",
+    glow: "shadow-[0_24px_70px_rgba(16,185,129,0.14)]",
+    progress: "bg-emerald-500",
+  },
+  delete: {
+    icon: Trash2,
+    badge: "bg-rose-50 text-rose-600 ring-rose-100",
+    border: "border-rose-100",
+    glow: "shadow-[0_24px_70px_rgba(244,63,94,0.14)]",
+    progress: "bg-rose-500",
+  },
+  edit: {
+    icon: PencilLine,
+    badge: "bg-orange-50 text-orange-600 ring-orange-100",
+    border: "border-orange-100",
+    glow: "shadow-[0_24px_70px_rgba(249,115,22,0.14)]",
+    progress: "bg-orange-500",
   },
   error: {
     icon: XCircle,
@@ -54,6 +75,21 @@ const TOAST_TONE: Record<DashboardToastType, { icon: LucideIcon; badge: string; 
   },
 };
 
+const DELETE_SUCCESS_KEYWORDS = ["حذف شد", "پاک شد", "برداشته شد", "remove شد", "deleted"];
+const EDIT_SUCCESS_KEYWORDS = ["ویرایش شد", "ویرایش", "تغییرات", "آپدیت", "به‌روزرسانی", "بروزرسانی", "updated"];
+const CREATE_SUCCESS_KEYWORDS = ["ثبت شد", "ایجاد شد", "ساخته شد", "ذخیره شد", "created", "saved"];
+
+function resolveToastType(inputType: DashboardToastType | undefined, title: string): DashboardToastType {
+  if (inputType && inputType !== "success" && inputType !== "info" && inputType !== "create") return inputType;
+
+  const normalizedTitle = title.trim().toLowerCase();
+  if (DELETE_SUCCESS_KEYWORDS.some((keyword) => normalizedTitle.includes(keyword.toLowerCase()))) return "delete";
+  if (EDIT_SUCCESS_KEYWORDS.some((keyword) => normalizedTitle.includes(keyword.toLowerCase()))) return "edit";
+  if (inputType === "success" || CREATE_SUCCESS_KEYWORDS.some((keyword) => normalizedTitle.includes(keyword.toLowerCase()))) return "create";
+
+  return inputType ?? "info";
+}
+
 export function showDashboardToast(input: DashboardToastInput) {
   if (typeof window === "undefined") return;
   window.dispatchEvent(new CustomEvent<DashboardToastInput>(DASHBOARD_TOAST_EVENT, { detail: input }));
@@ -73,7 +109,7 @@ export function DashboardToastHost() {
       if (!detail?.title?.trim()) return;
       const toast: DashboardToastItem = {
         id: `toast-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
-        type: detail.type ?? "info",
+        type: resolveToastType(detail.type, detail.title),
         title: detail.title.trim(),
         description: detail.description?.trim() || undefined,
         duration: detail.duration ?? 3200,
@@ -84,9 +120,10 @@ export function DashboardToastHost() {
     return () => window.removeEventListener(DASHBOARD_TOAST_EVENT, handleToast);
   }, []);
 
-  const timers = useMemo(() => new Map<string, number>(), []);
+  const timersRef = useRef(new Map<string, number>());
 
   useEffect(() => {
+    const timers = timersRef.current;
     toasts.forEach((toast) => {
       if (timers.has(toast.id)) return;
       const timer = window.setTimeout(() => {
@@ -95,11 +132,15 @@ export function DashboardToastHost() {
       }, toast.duration);
       timers.set(toast.id, timer);
     });
+  }, [toasts]);
+
+  useEffect(() => {
+    const timers = timersRef.current;
     return () => {
       timers.forEach((timer) => window.clearTimeout(timer));
       timers.clear();
     };
-  }, [timers, toasts]);
+  }, []);
 
   if (!mounted) return null;
 
@@ -117,11 +158,11 @@ export function DashboardToastHost() {
               tone.glow,
             )}
           >
-            <div className="flex items-start gap-3">
+            <div className="flex min-h-14 items-center gap-3">
               <span className={cn("grid h-11 w-11 shrink-0 place-items-center rounded-2xl ring-1", tone.badge)}>
                 <ToastIcon className="h-5 w-5" />
               </span>
-              <div className="min-w-0 flex-1 pt-0.5 text-center">
+              <div className="flex min-w-0 flex-1 flex-col items-center justify-center text-center">
                 <p className="text-center text-sm font-black leading-6 text-slate-950">{toast.title}</p>
                 {toast.description ? <p className="mt-1 text-center text-xs font-bold leading-6 text-slate-500">{toast.description}</p> : null}
               </div>
