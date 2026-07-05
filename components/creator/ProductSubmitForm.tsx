@@ -1263,32 +1263,18 @@ function Step3({ form, setForm }: { form: ProductFormData; setForm: React.Dispat
 function localIsoFromDateAndTime(date: DateObject | null, time: string) {
   if (!date) return "";
   const jsDate = date.toDate();
-  const [hour = "00", minute = "00"] = time.split(":");
-  jsDate.setHours(Number(hour), Number(minute), 0, 0);
+  const [hour = "00"] = time.split(":");
+  jsDate.setHours(Number(hour), 0, 0, 0);
   const pad = (value: number) => String(value).padStart(2, "0");
-  return `${jsDate.getFullYear()}-${pad(jsDate.getMonth() + 1)}-${pad(jsDate.getDate())}T${pad(jsDate.getHours())}:${pad(jsDate.getMinutes())}`;
-}
-
-function timeToMinutes(value: string) {
-  const [hour = "0", minute = "0"] = value.split(":");
-  return Number(hour) * 60 + Number(minute);
-}
-
-function minutesToTime(totalMinutes: number) {
-  const normalized = ((totalMinutes % (24 * 60)) + 24 * 60) % (24 * 60);
-  const hour = Math.floor(normalized / 60);
-  const minute = normalized % 60;
-  return `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
+  return `${jsDate.getFullYear()}-${pad(jsDate.getMonth() + 1)}-${pad(jsDate.getDate())}T${pad(jsDate.getHours())}:00`;
 }
 
 function PersianSchedulePicker({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   const initialDate = value && !Number.isNaN(new Date(value).getTime()) ? new Date(value) : new Date(Date.now() + 24 * 60 * 60 * 1000);
   const [date, setDate] = useState<DateObject | null>(() => new DateObject({ date: initialDate, calendar: persian, locale: persian_fa }));
-  const [time, setTime] = useState(() => {
-    const hour = String(initialDate.getHours()).padStart(2, "0");
-    const roundedMinute = Math.min(45, Math.floor(initialDate.getMinutes() / 15) * 15);
-    return `${hour}:${String(roundedMinute).padStart(2, "0")}`;
-  });
+  const [hour, setHour] = useState(() => String(initialDate.getHours() || 9).padStart(2, "0"));
+  const hours = Array.from({ length: 16 }, (_, index) => String(index + 7).padStart(2, "0"));
+  const time = `${hour}:00`;
 
   useEffect(() => {
     const next = localIsoFromDateAndTime(date, time);
@@ -1296,32 +1282,29 @@ function PersianSchedulePicker({ value, onChange }: { value: string; onChange: (
   }, [date, onChange, time, value]);
 
   const selectedDateLabel = date ? date.format("YYYY/MM/DD") : "انتخاب نشده";
-  const quickTimes = ["09:00", "12:00", "15:00", "18:00"];
-
-  function shiftTime(delta: number) {
-    setTime((current) => minutesToTime(timeToMinutes(current) + delta));
-  }
 
   return (
-    <div className="rounded-[1.6rem] border border-violet-100 bg-gradient-to-br from-violet-50/70 via-white to-white p-4 shadow-[0_14px_40px_rgba(124,58,237,0.08)]" dir="rtl">
+    <div className="rounded-[1.6rem] border border-violet-100 bg-white p-4 shadow-sm" dir="rtl">
       <div className="mb-4 flex items-start gap-3 text-right">
-        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-white text-violet-600 shadow-sm ring-1 ring-violet-100">
+        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-violet-50 text-violet-600 ring-1 ring-violet-100">
           <CalendarDays className="h-5 w-5" />
         </span>
         <div className="min-w-0 flex-1">
           <p className="text-sm font-black text-slate-950">زمان ارسال برای بررسی</p>
-          <p className="mt-1 text-xs font-bold leading-6 text-slate-500">تاریخ شمسی و ساعت ارسال را دقیق انتخاب کنید.</p>
+          <p className="mt-1 text-xs font-bold leading-6 text-slate-500">یک تاریخ شمسی و ساعت ارسال را انتخاب کنید.</p>
         </div>
       </div>
 
-      <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(260px,0.9fr)]">
-        <div className="rounded-[1.35rem] border border-slate-200 bg-white p-3 shadow-sm">
+      <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_220px]">
+        <div className="rounded-3xl border border-slate-200 bg-slate-50/70 p-3 transition focus-within:border-violet-300 focus-within:bg-white focus-within:ring-4 focus-within:ring-violet-100/70">
           <div className="mb-2 flex items-center justify-between gap-3">
             <span className="text-xs font-black text-slate-800">تاریخ ارسال</span>
-            <span className="rounded-full bg-violet-50 px-2.5 py-1 text-[11px] font-black text-violet-700">شمسی</span>
+            <span className="rounded-full bg-violet-100 px-2.5 py-1 text-[11px] font-black text-violet-700">تقویم شمسی</span>
           </div>
-          <div className="relative [&_.rmdp-container]:w-full [&_.rmdp-input]:h-14 [&_.rmdp-input]:w-full [&_.rmdp-input]:rounded-2xl [&_.rmdp-input]:border [&_.rmdp-input]:border-slate-200 [&_.rmdp-input]:bg-slate-50/70 [&_.rmdp-input]:px-4 [&_.rmdp-input]:pr-11 [&_.rmdp-input]:text-right [&_.rmdp-input]:text-base [&_.rmdp-input]:font-black [&_.rmdp-input]:text-slate-950 [&_.rmdp-input]:outline-none [&_.rmdp-input]:transition [&_.rmdp-input:focus]:border-violet-400 [&_.rmdp-input:focus]:bg-white">
-            <CalendarDays className="pointer-events-none absolute right-4 top-1/2 z-10 h-5 w-5 -translate-y-1/2 text-violet-500" />
+          <div className="flex items-center gap-3 rounded-2xl bg-white px-3 py-2 ring-1 ring-slate-100">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-violet-50 text-violet-600">
+              <CalendarDays className="h-5 w-5" />
+            </span>
             <DatePicker
               value={date}
               onChange={(next) => setDate(Array.isArray(next) ? next[0] ?? null : next)}
@@ -1330,61 +1313,35 @@ function PersianSchedulePicker({ value, onChange }: { value: string; onChange: (
               calendarPosition="bottom-right"
               format="YYYY/MM/DD"
               placeholder="انتخاب تاریخ"
-              inputClass="ravaj-jalali-datepicker"
+              inputClass="h-10 w-full border-0 bg-transparent text-right text-lg font-black text-slate-950 outline-none placeholder:text-slate-400 focus:outline-none"
               containerClassName="w-full"
             />
           </div>
         </div>
 
-        <div className="rounded-[1.35rem] border border-slate-200 bg-white p-3 shadow-sm">
+        <div className="rounded-3xl border border-slate-200 bg-slate-50/70 p-3 transition focus-within:border-violet-300 focus-within:bg-white focus-within:ring-4 focus-within:ring-violet-100/70">
           <div className="mb-2 flex items-center justify-between gap-3">
             <span className="text-xs font-black text-slate-800">ساعت ارسال</span>
-            <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-black text-slate-500">
-              <Clock3 className="h-3.5 w-3.5" />
-              هر ۱۵ دقیقه
-            </span>
+            <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-black text-slate-500">دقیقۀ صفر</span>
           </div>
-          <div className="flex items-center gap-2 rounded-2xl border border-violet-100 bg-violet-50/60 p-2">
-            <button
-              type="button"
-              onClick={() => shiftTime(15)}
-              className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white text-violet-700 shadow-sm ring-1 ring-violet-100 transition hover:bg-violet-600 hover:text-white"
-              aria-label="۱۵ دقیقه بعد"
+          <div className="relative rounded-2xl bg-white ring-1 ring-slate-100">
+            <Clock3 className="pointer-events-none absolute right-4 top-1/2 h-5 w-5 -translate-y-1/2 text-violet-500" />
+            <select
+              value={hour}
+              onChange={(event) => setHour(event.target.value)}
+              className="h-14 w-full appearance-none rounded-2xl border-0 bg-transparent px-12 text-center font-mono text-2xl font-black tabular-nums text-slate-950 outline-none"
+              dir="ltr"
             >
-              +
-            </button>
-            <div className="min-w-0 flex-1 rounded-xl bg-white px-3 py-2 text-center shadow-sm ring-1 ring-violet-100" dir="ltr">
-              <span className="block font-mono text-2xl font-black tabular-nums text-slate-950">{time}</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => shiftTime(-15)}
-              className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white text-violet-700 shadow-sm ring-1 ring-violet-100 transition hover:bg-violet-600 hover:text-white"
-              aria-label="۱۵ دقیقه قبل"
-            >
-              −
-            </button>
-          </div>
-          <div className="mt-2 grid grid-cols-4 gap-1.5">
-            {quickTimes.map((quickTime) => (
-              <button
-                key={quickTime}
-                type="button"
-                onClick={() => setTime(quickTime)}
-                className={classNames(
-                  "h-8 rounded-xl text-[11px] font-black transition",
-                  time === quickTime ? "bg-violet-600 text-white shadow-sm shadow-violet-200" : "bg-slate-50 text-slate-500 ring-1 ring-slate-100 hover:bg-violet-50 hover:text-violet-700",
-                )}
-                dir="ltr"
-              >
-                {quickTime}
-              </button>
-            ))}
+              {hours.map((item) => (
+                <option key={item} value={item}>{item}:00</option>
+              ))}
+            </select>
+            <ChevronDown className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
           </div>
         </div>
       </div>
 
-      <div className="mt-3 flex flex-col gap-2 rounded-2xl border border-violet-100 bg-white/80 px-4 py-3 text-xs font-black text-slate-600 sm:flex-row sm:items-center sm:justify-between">
+      <div className="mt-3 flex flex-col gap-2 rounded-2xl border border-violet-100 bg-violet-50/60 px-4 py-3 text-xs font-black text-slate-600 sm:flex-row sm:items-center sm:justify-between">
         <span className="text-slate-500">زمان انتخاب‌شده</span>
         <span className="text-violet-700" dir="ltr">{selectedDateLabel} · {time}</span>
       </div>
