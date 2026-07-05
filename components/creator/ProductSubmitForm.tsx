@@ -249,30 +249,45 @@ function buildDescription(form: ProductFormData) {
   return sections.join("\n\n").slice(0, PRODUCT_DESCRIPTION_MAX_LENGTH);
 }
 
-function StepBar({ step, onStepClick }: { step: number; onStepClick: (step: number) => void }) {
+function StepBar({
+  step,
+  isStepComplete,
+  canNavigateTo,
+  onStepClick,
+}: {
+  step: number;
+  isStepComplete: (step: number) => boolean;
+  canNavigateTo: (step: number) => boolean;
+  onStepClick: (step: number) => void;
+}) {
   return (
     <nav className="mx-auto w-full" aria-label="مراحل ثبت محصول" dir="rtl">
       <ol className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {STEPS.map((item, index) => {
           const active = index === step;
-          const done = index < step;
+          const done = isStepComplete(index) && !active;
+          const accessible = canNavigateTo(index);
           const Icon = item.icon;
-          const stateText = active ? "در حال تکمیل" : done ? "تکمیل شده" : "در انتظار";
+          const stateText = active ? "در حال تکمیل" : done ? "تکمیل شده" : accessible ? "قابل تکمیل" : "در انتظار";
 
           return (
             <li key={item.label}>
               <button
                 type="button"
-                onClick={() => onStepClick(index)}
+                onClick={() => accessible && onStepClick(index)}
+                disabled={!accessible}
                 className={classNames(
                   "group flex min-h-[88px] w-full items-center justify-between gap-4 rounded-[1.4rem] border px-4 py-4 text-right transition duration-200",
                   active
                     ? "border-violet-200 bg-violet-50 text-violet-700 shadow-[0_16px_40px_rgba(124,58,237,0.12)] ring-1 ring-violet-100"
                     : done
-                    ? "border-violet-100 bg-white text-violet-600 hover:border-violet-200 hover:bg-violet-50/60"
-                    : "border-slate-200 bg-white text-slate-400 hover:border-slate-300 hover:bg-slate-50",
+                    ? "border-violet-200 bg-white text-violet-700 shadow-[0_10px_26px_rgba(124,58,237,0.08)] hover:bg-violet-50/70"
+                    : accessible
+                    ? "border-slate-200 bg-white text-slate-500 hover:border-violet-200 hover:bg-violet-50/50"
+                    : "cursor-not-allowed border-slate-200 bg-slate-50/70 text-slate-300 opacity-70",
                 )}
                 aria-current={active ? "step" : undefined}
+                aria-disabled={!accessible}
               >
                 <span
                   className={classNames(
@@ -280,17 +295,19 @@ function StepBar({ step, onStepClick }: { step: number; onStepClick: (step: numb
                     active
                       ? "border-violet-600 bg-violet-600 text-white shadow-lg shadow-violet-200"
                       : done
-                      ? "border-violet-200 bg-violet-50 text-violet-600"
-                      : "border-slate-200 bg-slate-50 text-slate-400 group-hover:bg-white",
+                      ? "border-violet-600 bg-violet-600 text-white shadow-md shadow-violet-100"
+                      : accessible
+                      ? "border-violet-100 bg-white text-violet-500 group-hover:border-violet-200 group-hover:bg-violet-50"
+                      : "border-slate-200 bg-white text-slate-400",
                   )}
                 >
-                  <Icon className="h-5 w-5" strokeWidth={active ? 2.8 : 2.25} />
+                  {done ? <Check className="h-5 w-5" strokeWidth={3} /> : <Icon className="h-5 w-5" strokeWidth={active ? 2.8 : 2.25} />}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className={classNames("block text-sm font-black", active ? "text-violet-700" : done ? "text-violet-600" : "text-slate-500")}>
+                  <span className={classNames("block text-sm font-black", active || done ? "text-violet-700" : accessible ? "text-slate-600" : "text-slate-400")}>
                     {item.label}
                   </span>
-                  <span className={classNames("mt-1 block text-xs font-bold", active ? "text-violet-500" : done ? "text-slate-500" : "text-slate-400")}>
+                  <span className={classNames("mt-1 block text-xs font-bold", active ? "text-violet-500" : done ? "text-violet-500" : accessible ? "text-slate-400" : "text-slate-300")}>
                     {stateText}
                   </span>
                 </span>
@@ -1486,6 +1503,7 @@ function Step4({ form, setForm, goToStep }: { form: ProductFormData; setForm: Re
 
 export default function ProductSubmitForm({ embedded = false }: { embedded?: boolean }) {
   const [step, setStep] = useState(0);
+  const [completedSteps, setCompletedSteps] = useState<boolean[]>(() => STEPS.map(() => false));
   const [form, setForm] = useState<ProductFormData>(INITIAL_FORM);
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -1528,6 +1546,62 @@ export default function ProductSubmitForm({ embedded = false }: { embedded?: boo
     if (currentStep === 2) return true;
     return Boolean(form.acceptedTerms && (form.publishMode !== "scheduled" || form.scheduledAt));
   }
+
+  function markStepComplete(stepIndex: number) {
+    setCompletedSteps((current) => current.map((item, index) => index === stepIndex ? true : item));
+  }
+
+  function isStepComplete(stepIndex: number) {
+    if (stepIndex === 0) return completedSteps[0] && canNextStep(0);
+    if (stepIndex === 1 || stepIndex === 2) return completedSteps[stepIndex];
+    return false;
+  }
+
+  function arePreviousStepsComplete(targetStep: number) {
+    for (let index = 0; index < targetStep; index += 1) {
+      if (!isStepComplete(index)) return false;
+    }
+    return true;
+  }
+
+  function canNavigateToStep(targetStep: number) {
+    const safeTarget = Math.max(0, Math.min(targetStep, STEPS.length - 1));
+    if (safeTarget === step) return true;
+    if (safeTarget < step) return true;
+    if (safeTarget === step + 1) return canNextStep(step);
+    return arePreviousStepsComplete(safeTarget);
+  }
+
+  function handleStepClick(targetStep: number) {
+    if (targetStep === step) return;
+    if (targetStep < step) {
+      changeStep(targetStep);
+      return;
+    }
+    if (targetStep === step + 1) {
+      if (!canNextStep(step)) {
+        setError("برای رفتن به مرحله بعد، اطلاعات ضروری همین مرحله را کامل کن.");
+        return;
+      }
+      markStepComplete(step);
+      void saveDraft(false);
+      changeStep(targetStep);
+      return;
+    }
+    if (arePreviousStepsComplete(targetStep)) {
+      changeStep(targetStep);
+      return;
+    }
+    setError("برای رفتن به این مرحله، اول مرحله‌های قبل را تکمیل کن.");
+  }
+
+  useEffect(() => {
+    if (canNextStep(0)) return;
+    setCompletedSteps((current) => {
+      if (!current.some(Boolean)) return current;
+      return current.map((item, index) => index === 0 || index === 1 || index === 2 ? false : item);
+    });
+  }, [form.name, form.category, form.tagline, form.description, form.stage]);
 
   function buildSubmissionPayload(mode: PublishMode = form.publishMode) {
     const description = buildDescription(form);
@@ -1578,6 +1652,7 @@ export default function ProductSubmitForm({ embedded = false }: { embedded?: boo
 
   function handleNext() {
     if (!canNextStep()) return;
+    markStepComplete(step);
     void saveDraft(false);
     changeStep(step + 1);
   }
@@ -1639,6 +1714,7 @@ export default function ProductSubmitForm({ embedded = false }: { embedded?: boo
               type="button"
               onClick={() => {
                 setSubmitted(false);
+                setCompletedSteps(STEPS.map(() => false));
                 changeStep(0);
                 setDraftSlug("");
                 setForm(INITIAL_FORM);
@@ -1666,7 +1742,7 @@ export default function ProductSubmitForm({ embedded = false }: { embedded?: boo
           <h1 className="text-2xl font-black tracking-tight text-slate-950 sm:text-3xl">ثبت محصول جدید</h1>
           <p className="mx-auto mt-3 max-w-xl text-sm font-bold leading-7 text-slate-500">اطلاعات محصول خود را وارد کنید تا برای بررسی و انتشار آماده شود</p>
           <div className="mt-7">
-            <StepBar step={step} onStepClick={changeStep} />
+            <StepBar step={step} isStepComplete={isStepComplete} canNavigateTo={canNavigateToStep} onStepClick={handleStepClick} />
           </div>
         </div>
 
