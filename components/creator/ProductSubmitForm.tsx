@@ -1347,21 +1347,28 @@ function PersianSchedulePicker({ value, onChange }: { value: string; onChange: (
           </div>
         </label>
 
-        <label className="block rounded-2xl border border-slate-200 bg-slate-50/60 p-3 transition focus-within:border-violet-300 focus-within:bg-white focus-within:ring-4 focus-within:ring-violet-100/70">
+        <label className="block rounded-2xl border border-slate-200 bg-slate-50/60 p-3 transition focus-within:border-violet-300 focus-within:bg-white focus-within:ring-4 focus-within:ring-violet-100/70" dir="rtl">
           <span className="mb-2 block text-xs font-black text-slate-700">ساعت</span>
-          <div className="relative">
-            <Clock3 className="pointer-events-none absolute right-4 top-1/2 h-5 w-5 -translate-y-1/2 text-violet-500" />
-            <input
-              value={hour}
-              onChange={(event) => setHour(normalizeDigits(event.target.value).replace(/\D/g, "").slice(0, 2))}
-              onBlur={() => setHour((current) => clampHour(current))}
-              inputMode="numeric"
-              placeholder="09"
-              className="h-14 w-full rounded-2xl border border-slate-200 bg-white px-4 pr-12 text-center font-mono text-2xl font-black tabular-nums text-slate-950 outline-none transition placeholder:text-slate-300 focus:border-violet-400 focus:ring-4 focus:ring-violet-100"
-              dir="ltr"
-              aria-label="ساعت ارسال"
-            />
-            <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-sm font-black text-slate-400">:۰۰</span>
+          <div className="flex h-14 items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 transition focus-within:border-violet-400 focus-within:ring-4 focus-within:ring-violet-100">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-violet-50 text-violet-600 ring-1 ring-violet-100">
+              <Clock3 className="h-5 w-5" />
+            </span>
+            <div className="grid min-w-0 flex-1 grid-cols-[1fr_auto_auto] items-center gap-3" dir="ltr">
+              <input
+                value={hour}
+                onChange={(event) => setHour(normalizeDigits(event.target.value).replace(/\D/g, "").slice(0, 2))}
+                onBlur={() => setHour((current) => clampHour(current))}
+                inputMode="numeric"
+                placeholder="09"
+                className="w-full border-none bg-transparent text-left font-mono text-2xl font-black tabular-nums text-slate-950 outline-none placeholder:text-slate-300"
+                dir="ltr"
+                aria-label="ساعت ارسال"
+              />
+              <span className="text-2xl font-black text-slate-300">:</span>
+              <span className="inline-flex min-w-[3.25rem] items-center justify-center rounded-xl bg-violet-50 px-3 py-2 text-lg font-black text-violet-600 ring-1 ring-violet-100" dir="ltr">
+                00
+              </span>
+            </div>
           </div>
         </label>
       </div>
