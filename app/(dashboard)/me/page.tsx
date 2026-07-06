@@ -2376,6 +2376,98 @@ function ProductManageDetail({
     setRelatedProductDraft("");
   }
 
+  function resetProductInfoFields() {
+    setEditValues((current) => normalizeProductEditValues({
+      ...current,
+      name: savedEditValues.name,
+      tagline: savedEditValues.tagline,
+      shortDescription: savedEditValues.shortDescription,
+      description: savedEditValues.description,
+      category: savedEditValues.category,
+      platform: savedEditValues.platform,
+      language: savedEditValues.language,
+      accessModel: savedEditValues.accessModel,
+      website: savedEditValues.website,
+    }));
+    setProductEditError(null);
+  }
+
+  async function saveProductInfoChanges() {
+    if (savingProductChanges) return;
+    const normalized = normalizeProductEditValues(editValues);
+    if (!normalized.name) {
+      setProductEditError("نام محصول را وارد کن.");
+      showDashboardToast({ type: "warning", title: "نام محصول را وارد کن" });
+      return;
+    }
+    const previousValues = savedEditValues;
+    setSavingProductChanges(true);
+    setProductEditError(null);
+    try {
+      const res = await fetch(`/api/products/${encodeURIComponent(item.slug)}`, {
+        method: "PATCH",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: normalized.name,
+          tagline: normalized.tagline,
+          shortDescription: normalized.shortDescription,
+          description: normalized.description,
+          category: normalized.category,
+          platform: normalized.platform,
+          language: normalized.language,
+          accessModel: normalized.accessModel,
+          website: normalized.website,
+        }),
+      });
+      if (!res.ok) throw new Error("save failed");
+      const nextSavedValues = normalizeProductEditValues({
+        ...previousValues,
+        name: normalized.name,
+        tagline: normalized.tagline,
+        shortDescription: normalized.shortDescription,
+        description: normalized.description,
+        category: normalized.category,
+        platform: normalized.platform,
+        language: normalized.language,
+        accessModel: normalized.accessModel,
+        website: normalized.website,
+      });
+      setSavedEditValues(nextSavedValues);
+      setEditValues((current) => normalizeProductEditValues({
+        ...current,
+        name: nextSavedValues.name,
+        tagline: nextSavedValues.tagline,
+        shortDescription: nextSavedValues.shortDescription,
+        description: nextSavedValues.description,
+        category: nextSavedValues.category,
+        platform: nextSavedValues.platform,
+        language: nextSavedValues.language,
+        accessModel: nextSavedValues.accessModel,
+        website: nextSavedValues.website,
+      }));
+      onMediaSaved?.({
+        title: nextSavedValues.name,
+        name: nextSavedValues.name,
+        subtitle: nextSavedValues.tagline || nextSavedValues.category || "محصول رواج",
+        tagline: nextSavedValues.tagline,
+        shortDescription: nextSavedValues.shortDescription,
+        description: nextSavedValues.description,
+        category: nextSavedValues.category,
+        platform: nextSavedValues.platform,
+        language: nextSavedValues.language,
+        accessModel: nextSavedValues.accessModel,
+        website: nextSavedValues.website,
+      });
+      showDashboardToast({ type: "success", title: "تغییرات محصول ذخیره شد" });
+    } catch {
+      setProductEditError("ذخیره تغییرات محصول ناموفق بود. دوباره تلاش کن.");
+      showDashboardToast({ type: "error", title: "ذخیره محصول ناموفق بود" });
+    } finally {
+      setSavingProductChanges(false);
+    }
+  }
+
   async function uploadMedia(file: File | undefined, kind: "image" | "video") {
     if (!file) return;
     if (!validateProductUploadFile(file, kind === "image" ? MEDIA_UPLOAD_RULES.cover : MEDIA_UPLOAD_RULES.video)) return;
@@ -2827,6 +2919,16 @@ function ProductManageDetail({
     return [option.name, option.tagline, option.category, option.slug].filter(Boolean).join(" ").toLowerCase().includes(query);
   });
   const relatedProductsChanged = relatedProductsDraft.slice().sort().join("|") !== relatedProducts.slice().sort().join("|");
+  const productInfoChanged =
+    editValues.name !== savedEditValues.name ||
+    editValues.tagline !== savedEditValues.tagline ||
+    editValues.shortDescription !== savedEditValues.shortDescription ||
+    editValues.description !== savedEditValues.description ||
+    editValues.category !== savedEditValues.category ||
+    editValues.platform !== savedEditValues.platform ||
+    editValues.language !== savedEditValues.language ||
+    editValues.accessModel !== savedEditValues.accessModel ||
+    editValues.website !== savedEditValues.website;
 
   return (
     <div className="dashboard-panel-enter space-y-5">
@@ -2890,6 +2992,54 @@ function ProductManageDetail({
 
       <section className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
         <div className="space-y-5">
+          <SectionShell title="ویرایش اطلاعات محصول" subtitle="فیلدهای داخل دکمه ویرایش محصول، حالا مستقیم همین‌جا قابل مدیریت هستند." icon={Pencil}>
+            <div className="rounded-[1.35rem] border border-violet-100/70 bg-gradient-to-l from-violet-50/70 via-white to-white p-3 ring-1 ring-violet-100/40 sm:p-4">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2 text-right">
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-2xl bg-white text-violet-700 shadow-sm ring-1 ring-violet-100">
+                    <Pencil className="h-4 w-4" />
+                  </span>
+                  <div>
+                    <p className="text-sm font-black text-slate-950">اطلاعات اصلی و دسترسی محصول</p>
+                    <p className="mt-0.5 text-[11px] font-bold text-slate-400">همان موارد فرم ویرایش، بدون باز شدن مودال.</p>
+                  </div>
+                </div>
+                {productInfoChanged ? <span className="rounded-full bg-amber-50 px-3 py-1 text-[10px] font-black text-amber-700 ring-1 ring-amber-100">تغییرات ذخیره‌نشده</span> : <span className="rounded-full bg-emerald-50 px-3 py-1 text-[10px] font-black text-emerald-700 ring-1 ring-emerald-100">به‌روز</span>}
+              </div>
+
+              {productEditError ? <p className="mb-3 rounded-2xl bg-rose-50 px-3 py-2.5 text-[11px] font-black text-rose-600 ring-1 ring-rose-100">{productEditError}</p> : null}
+
+              <div className="grid gap-3 md:grid-cols-2">
+                <DashboardEditInput label="نام محصول" value={editValues.name} onChange={(v) => setEditField("name", v)} />
+                <DashboardEditInput label="دسته‌بندی" value={editValues.category} onChange={(v) => setEditField("category", v)} />
+                <DashboardEditInput label="توضیح زیر عنوان" value={editValues.tagline} onChange={(v) => setEditField("tagline", v)} maxLength={PRODUCT_TAGLINE_MAX_LENGTH} />
+                <DashboardEditTextArea label="توضیح کوتاه" value={editValues.shortDescription} onChange={(v) => setEditField("shortDescription", v)} maxLength={PRODUCT_SHORT_DESCRIPTION_MAX_LENGTH} rows={2} />
+                <div className="md:col-span-2">
+                  <DashboardEditTextArea label="معرفی کامل محصول" value={editValues.description} onChange={(v) => setEditField("description", v)} maxLength={PRODUCT_DESCRIPTION_MAX_LENGTH} rows={5} />
+                </div>
+                <DashboardEditInput label="پلتفرم" value={editValues.platform} onChange={(v) => setEditField("platform", v)} />
+                <DashboardEditInput label="زبان" value={editValues.language} onChange={(v) => setEditField("language", v)} />
+                <DashboardEditInput label="مدل دسترسی" value={editValues.accessModel} onChange={(v) => setEditField("accessModel", v)} />
+                <DashboardEditInput label="لینک رسمی" value={editValues.website} onChange={(v) => setEditField("website", v)} dir="ltr" />
+              </div>
+
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-violet-100/70 pt-3">
+                <p className="text-[11px] font-bold leading-5 text-slate-400">بعد از تغییر این فیلدها، برای ثبت نهایی از همین دکمه استفاده کن.</p>
+                <div className="flex flex-wrap items-center gap-2">
+                  {productInfoChanged ? (
+                    <button type="button" onClick={resetProductInfoFields} disabled={savingProductChanges} className="inline-flex h-10 items-center gap-2 rounded-2xl bg-white px-4 text-xs font-black text-slate-500 ring-1 ring-slate-200 transition hover:bg-slate-50 hover:text-slate-700 disabled:cursor-not-allowed disabled:opacity-50">
+                      <X className="h-4 w-4" /> انصراف از تغییرات
+                    </button>
+                  ) : null}
+                  <button type="button" onClick={() => { void saveProductInfoChanges(); }} disabled={savingProductChanges || !productInfoChanged} className="inline-flex h-10 items-center gap-2 rounded-2xl bg-violet-700 px-4 text-xs font-black text-white shadow-[0_14px_30px_rgba(109,40,217,0.18)] transition hover:-translate-y-0.5 hover:bg-violet-800 disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50">
+                    {savingProductChanges ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
+                    {savingProductChanges ? "در حال ثبت…" : "ثبت تغییرات محصول"}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </SectionShell>
+
           <SectionShell title="مدیریت مدیا" subtitle="اول آیکون و کاور را کنار هم مدیریت کن؛ بعد گالری محصول و در آخر ویدیوی معرفی." icon={Video}>
             <div className="grid gap-3 lg:grid-cols-2">
               <div className="rounded-3xl border border-violet-100 bg-violet-50/60 p-3 text-right ring-1 ring-violet-100/60">
