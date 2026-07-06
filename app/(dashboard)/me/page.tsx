@@ -3554,7 +3554,7 @@ function ProductsDashboardPanel() {
     setPage(1);
   }
 
-  const patchFields = (p: ProductDashboardItem, vals: ProductEditValues): ProductDashboardItem => ({
+  const patchFields = (p: ProductDashboardItem, vals: Record<string, string>): ProductDashboardItem => ({
     ...p,
     title: vals.name,
     name: vals.name,
@@ -3563,40 +3563,13 @@ function ProductsDashboardPanel() {
     shortDescription: vals.shortDescription,
     description: vals.description,
     category: vals.category,
-    stage: vals.stage,
-    platform: vals.platform,
-    language: vals.language,
-    accessModel: vals.accessModel,
-    website: vals.website,
-    demoUrl: vals.demoUrl,
-    purchaseUrl: vals.purchaseUrl,
-    launchAt: vals.launchAt,
-    scheduledAt: vals.scheduledAt,
-    price: vals.price,
-    priceNote: vals.priceNote,
-    problem: vals.problem,
-    solution: vals.solution,
-    competitiveAdvantage: vals.competitiveAdvantage,
-    businessModel: vals.businessModel,
-    targetMarkets: vals.targetMarkets,
-    tags: vals.tags,
-    contactMethods: vals.contactMethods,
-    email: vals.email,
-    telegram: vals.telegram,
-    phone: vals.phone,
-    allowVotes: vals.allowVotes,
-    allowDiscussions: vals.allowDiscussions,
-    allowSupport: vals.allowSupport,
-    features: vals.features,
-    suitableFor: vals.suitableFor,
-    faq: vals.faq,
-    badges: vals.badges,
-    relatedProducts: vals.relatedProducts,
-    relatedLinks: vals.relatedLinks,
-    notes: vals.notes,
+    platform: vals.platform ?? p.platform,
+    language: vals.language ?? p.language,
+    accessModel: vals.accessModel ?? p.accessModel,
+    website: vals.website ?? p.website,
   });
 
-  const saveEdit = async (vals: ProductEditValues) => {
+  const saveEdit = async (vals: Record<string, string>) => {
     if (!editing) return;
     const slug = editing.slug;
     const previousProducts = products;
@@ -3615,37 +3588,10 @@ function ProductsDashboardPanel() {
           shortDescription: vals.shortDescription,
           description: vals.description,
           category: vals.category,
-          stage: vals.stage,
           platform: vals.platform,
           language: vals.language,
           accessModel: vals.accessModel,
           website: vals.website,
-          demoUrl: vals.demoUrl,
-          purchaseUrl: vals.purchaseUrl,
-          launchAt: vals.launchAt,
-          scheduledAt: vals.scheduledAt,
-          price: vals.price,
-          priceNote: vals.priceNote,
-          problem: vals.problem,
-          solution: vals.solution,
-          competitiveAdvantage: vals.competitiveAdvantage,
-          businessModel: vals.businessModel,
-          targetMarkets: vals.targetMarkets,
-          tags: vals.tags,
-          contactMethods: vals.contactMethods,
-          email: vals.email,
-          telegram: vals.telegram,
-          phone: vals.phone,
-          allowVotes: vals.allowVotes,
-          allowDiscussions: vals.allowDiscussions,
-          allowSupport: vals.allowSupport,
-          features: vals.features,
-          suitableFor: vals.suitableFor,
-          faq: vals.faq,
-          badges: vals.badges,
-          relatedProducts: vals.relatedProducts,
-          relatedLinks: vals.relatedLinks,
-          notes: vals.notes,
         }),
       });
       if (!res.ok) throw new Error("save failed");
@@ -3684,8 +3630,30 @@ function ProductsDashboardPanel() {
   const productModals = (
     <>
       {editing ? (
-        <ProductEditModal
-          product={editing}
+        <EditEntityModal
+          heading="ویرایش محصول"
+          fields={[
+            { key: "name", label: "نام محصول" },
+            { key: "tagline", label: "توضیح زیر عنوان", maxLength: PRODUCT_TAGLINE_MAX_LENGTH, hint: `${(editing.tagline ?? "").length}/${PRODUCT_TAGLINE_MAX_LENGTH} کاراکتر` },
+            { key: "shortDescription", label: "توضیح کوتاه", type: "textarea", maxLength: PRODUCT_SHORT_DESCRIPTION_MAX_LENGTH, hint: "یک توضیح کوتاه که زیر نام و آیکون صفحه محصول نمایش داده می‌شود." },
+            { key: "description", label: "معرفی کامل محصول", type: "textarea", maxLength: PRODUCT_DESCRIPTION_MAX_LENGTH },
+            { key: "category", label: "دسته‌بندی" },
+            { key: "platform", label: "پلتفرم" },
+            { key: "language", label: "زبان" },
+            { key: "accessModel", label: "مدل دسترسی" },
+            { key: "website", label: "لینک رسمی" },
+          ]}
+          initial={{
+            name: editing.name,
+            tagline: editing.tagline,
+            shortDescription: editing.shortDescription,
+            category: editing.category,
+            platform: editing.platform,
+            language: editing.language,
+            accessModel: editing.accessModel,
+            website: editing.website,
+            description: editing.description,
+          }}
           onSave={saveEdit}
           onCancel={() => setEditing(null)}
         />
