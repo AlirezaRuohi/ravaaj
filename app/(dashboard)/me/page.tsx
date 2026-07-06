@@ -2142,11 +2142,13 @@ function DashboardProductVideoPlayer({ src, title, compact = false }: { src?: st
 function ProductManageDetail({
   item,
   onBack,
+  onEdit,
   onDelete,
   onMediaSaved,
 }: {
   item: ProductDashboardItem;
   onBack: () => void;
+  onEdit: () => void;
   onDelete: () => void;
   onMediaSaved?: (changes: Partial<ProductDashboardItem>) => void;
 }) {
@@ -2852,7 +2854,7 @@ function ProductManageDetail({
               <p className="mt-1 line-clamp-2 max-w-3xl text-sm font-bold leading-7 text-slate-500">{item.tagline || item.description}</p>
             </div>
           </div>
-          <div className="grid w-full gap-2.5 sm:w-auto sm:grid-cols-2 xl:flex">
+          <div className="grid w-full gap-2.5 sm:w-auto sm:grid-cols-3 xl:flex">
             {isLive ? (
               <Link href={`/products/${encodeURIComponent(item.slug)}`} className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl border border-violet-100 bg-white px-4 text-xs font-black text-violet-700 transition hover:bg-violet-50">
                 <Globe2 className="h-4 w-4" /> مشاهده صفحهٔ عمومی
@@ -2862,6 +2864,9 @@ function ProductManageDetail({
                 <Clock className="h-4 w-4" /> در انتظار تأیید
               </span>
             )}
+            <button type="button" onClick={onEdit} className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl bg-violet-700 px-4 text-xs font-black text-white shadow-[0_14px_28px_rgba(109,40,217,0.18)] transition hover:-translate-y-0.5 hover:bg-violet-800">
+              <Pencil className="h-4 w-4" /> ویرایش محصول
+            </button>
             <button type="button" onClick={onDelete} className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl border border-rose-100 bg-white px-4 text-xs font-black text-rose-500 transition hover:bg-rose-50">
               <Trash2 className="h-4 w-4" /> حذف
             </button>
@@ -3420,6 +3425,13 @@ function ProductsDashboardPanel() {
   const [productsLoading, setProductsLoading] = useState(true);
 
   useEffect(() => {
+    if (!selectedProduct) return;
+    window.requestAnimationFrame(() => {
+      window.scrollTo({ top: 0, behavior: "auto" });
+    });
+  }, [selectedProduct?.slug]);
+
+  useEffect(() => {
     let active = true;
     const STATUS_FA: Record<string, { label: string; tone: Tone; action: string }> = {
       published: { label: "منتشر شده", tone: "emerald", action: "مشاهده محصول" },
@@ -3688,6 +3700,7 @@ function ProductsDashboardPanel() {
         <ProductManageDetail
           item={selectedProduct}
           onBack={() => setSelectedProduct(null)}
+          onEdit={() => setEditing(selectedProduct)}
           onDelete={() => setConfirmDel(selectedProduct)}
           onMediaSaved={(media) => {
             const slug = selectedProduct.slug;
@@ -6917,7 +6930,7 @@ function PaymentsDashboardPanel() {
   useEffect(() => {
     if (!highlight || loading) return;
     const el = document.getElementById(`payment-${highlight}`);
-    if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
+    if (el) el.scrollIntoView({ behavior: "auto", block: "center" });
     const t = setTimeout(() => setHighlight(null), 2600);
     return () => clearTimeout(t);
   }, [highlight, loading]);
