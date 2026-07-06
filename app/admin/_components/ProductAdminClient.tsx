@@ -34,6 +34,7 @@ import {
   PauseCircle,
   PencilLine,
   Play,
+  Plus,
   RefreshCw,
   Save,
   Search,
