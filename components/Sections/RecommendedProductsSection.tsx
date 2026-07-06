@@ -381,14 +381,10 @@ function ProductCard({ product, variant = "regular" }: { product: Product; varia
           </div>
         </Link>
 
-        <div className="flex flex-1 flex-col pt-7 text-right sm:pt-8">
+        <div className="flex flex-1 flex-col pt-10 text-right sm:pt-12">
           <div>
             <h3 id={`${product.slug}-title`} itemProp="name" data-tooltip={product.title} className="text-xl font-black text-slate-950 sm:text-2xl"><Link href={product.productHref} className="transition-colors hover:text-violet-700">{product.title}</Link></h3>
             <p id={`${product.slug}-description`} itemProp="description" data-tooltip={product.subtitle} className="mt-2 text-xs font-semibold leading-6 text-slate-500 sm:mt-3 sm:text-sm sm:leading-7">{product.subtitle}</p>
-            <div className="mt-3 inline-flex items-center gap-2 rounded-full bg-orange-50 px-3 py-1.5 text-[11px] font-black text-orange-500 sm:text-xs">
-              <Star className="h-4 w-4 fill-current" />
-              به خاطر رشد سریع و بازخورد بالا
-            </div>
           </div>
 
           <div className="mt-auto pt-5 sm:pt-6">

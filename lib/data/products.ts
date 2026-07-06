@@ -4,7 +4,6 @@ import {
   type ProductDetail,
   type ProductKind,
   type ProductBadge,
-  type ProductFaqItem,
   type SimilarProduct,
   type ProductUpdate,
 } from "@/lib/ravaj-products";
@@ -69,94 +68,6 @@ function textListValue(value: unknown): string[] {
     .split(/[،,\n]/g)
     .map((item) => item.trim())
     .filter(Boolean);
-}
-
-
-function normalizeProductFaq(value: unknown): ProductFaqItem[] {
-  if (Array.isArray(value)) {
-    return value
-      .map((item): ProductFaqItem | null => {
-        if (!item || typeof item !== "object" || Array.isArray(item)) return null;
-        const record = item as Record<string, unknown>;
-        const question = textValue(record.question ?? record.q ?? record.title);
-        const answer = textValue(record.answer ?? record.a ?? record.description ?? record.text);
-        if (!question || !answer) return null;
-        return { question, answer };
-      })
-      .filter((item): item is ProductFaqItem => item !== null)
-      .slice(0, 12);
-  }
-
-  const raw = textValue(value);
-  if (!raw) return [];
-  const lines = raw.split(/\n+/g).map((line) => line.trim()).filter(Boolean);
-  if (!lines.length) return [];
-
-  const items: ProductFaqItem[] = [];
-  for (let index = 0; index < lines.length; index += 1) {
-    const line = lines[index];
-    const normalized = line.replace(/^(سوال|سؤال|پرسش)\s*[:：-]\s*/i, "").trim();
-    const answerLine = lines[index + 1]?.replace(/^(پاسخ|جواب)\s*[:：-]\s*/i, "").trim();
-    if ((line.includes("؟") || line.includes("?")) && answerLine) {
-      items.push({ question: normalized || line, answer: answerLine });
-      index += 1;
-    }
-  }
-
-  if (items.length) return items.slice(0, 12);
-  return [{ question: "پرسش متداول", answer: raw }];
-}
-
-const LEGACY_DESCRIPTION_LABELS = [
-  "معرفی محصول",
-  "مسئله‌ای که حل می‌کند",
-  "مسئله ای که حل می کند",
-  "راه‌حل و ارزش پیشنهادی",
-  "راه حل و ارزش پیشنهادی",
-  "مزیت رقابتی",
-  "ویژگی‌های کلیدی",
-  "ویژگی های کلیدی",
-  "مخاطبان هدف",
-  "مدل کسب‌وکار",
-  "مدل کسب و کار",
-  "بازار هدف",
-  "سؤالات متداول",
-  "سوالات متداول",
-  "یادداشت تکمیلی",
-];
-
-function findLegacySection(source: string, label: string): string {
-  const normalizedSource = source.replace(/\r/g, "").trim();
-  if (!normalizedSource) return "";
-  const alternatives = label === "سؤالات متداول" ? ["سؤالات متداول", "سوالات متداول"] : [label];
-
-  for (const currentLabel of alternatives) {
-    const startMatch = new RegExp(`${currentLabel}\\s*[:：]`, "u").exec(normalizedSource);
-    if (!startMatch || typeof startMatch.index !== "number") continue;
-    const contentStart = startMatch.index + startMatch[0].length;
-    let contentEnd = normalizedSource.length;
-    for (const nextLabel of LEGACY_DESCRIPTION_LABELS) {
-      if (nextLabel === currentLabel) continue;
-      const nextMatch = new RegExp(`${nextLabel}\\s*[:：]`, "u").exec(normalizedSource.slice(contentStart));
-      if (nextMatch && typeof nextMatch.index === "number") {
-        contentEnd = Math.min(contentEnd, contentStart + nextMatch.index);
-      }
-    }
-    return normalizedSource.slice(contentStart, contentEnd).trim();
-  }
-
-  return "";
-}
-
-function normalizeProductDescriptionForDisplay(value: unknown): string {
-  const raw = textValue(value);
-  if (!raw) return "";
-  const intro = findLegacySection(raw, "معرفی محصول");
-  if (intro) return intro;
-  if (LEGACY_DESCRIPTION_LABELS.some((label) => new RegExp(`${label}\\s*[:：]`, "u").test(raw))) {
-    return raw.split(/\n{2,}/g)[0]?.replace(/^معرفی محصول\s*[:：]\s*/u, "").trim() || raw;
-  }
-  return raw;
 }
 
 function normalizeComparableText(value: string): string {
@@ -421,7 +332,8 @@ export async function dbIncrementProductView(rawSlug: string, viewerId?: string)
     if (!p) return;
     if (viewerId && p.creatorId === viewerId) return; // بازدیدِ سازنده از محصولِ خودش شمرده نشود
     await prisma.product.update({ where: { slug }, data: { viewCount: { increment: 1 } } });
-  } catch {
+  } catch (error) {
+    console.error("Failed to increment product view:", error);
     // بی‌خطر: شمارشِ بازدید نباید رندرِ صفحه را خراب کند
   }
 }
@@ -527,21 +439,13 @@ export async function dbGetProductBySlug(rawSlug: string, userId?: string): Prom
       }
     : baseCreator;
 
-  const rawDescription = p.description ?? meta.description ?? "";
-  const normalizedFaq = normalizeProductFaq(rawMeta.faq ?? meta.faq);
-  const legacyFaq = normalizedFaq.length ? normalizedFaq : normalizeProductFaq(findLegacySection(textValue(rawDescription), "سؤالات متداول"));
-
   return {
     ...meta,
     name: meta.name ?? p.title,
     slug: p.slug,
     tagline: p.tagline ?? meta.tagline ?? "",
     shortDescription: textValue(rawMeta.shortDescription ?? rawMeta.heroDescription ?? rawMeta.summary),
-    description: normalizeProductDescriptionForDisplay(rawDescription),
-    problem: textValue(rawMeta.problem ?? meta.problem) || findLegacySection(textValue(rawDescription), "مسئله‌ای که حل می‌کند"),
-    solution: textValue(rawMeta.solution ?? meta.solution) || findLegacySection(textValue(rawDescription), "راه‌حل و ارزش پیشنهادی"),
-    competitiveAdvantage: textValue(rawMeta.competitiveAdvantage ?? meta.competitiveAdvantage) || findLegacySection(textValue(rawDescription), "مزیت رقابتی"),
-    faq: legacyFaq,
+    description: p.description ?? meta.description ?? "",
     category: p.category ?? meta.category ?? "",
     kind: (p.kind ?? meta.kind ?? "website") as ProductKind,
     status: normalizeProductDetailStatus(p.stage ?? meta.status ?? p.status ?? "active"),
@@ -611,7 +515,7 @@ export type ProductSubmission = {
   competitiveAdvantage?: string;
   businessModel?: string;
   targetMarkets?: string;
-  faq?: unknown;
+  faq?: string;
   relatedLinks?: string;
   notes?: string;
   allowVotes?: boolean;
@@ -676,7 +580,7 @@ function buildCreatedProductInfo(p: ProductRowForInfo, meta: Record<string, unkn
   };
   add("دسته‌بندی", p.category ?? meta.category);
   add("پلتفرم", meta.platform);
-  add("نوع دسترسی", meta.accessModel);
+  add("مدل دسترسی", meta.accessModel);
   add("لینک رسمی", p.website ?? meta.officialUrl);
   add("زبان", meta.language);
   add("قیمت", p.priceLabel);
@@ -707,13 +611,12 @@ export async function dbCreateProduct(input: ProductSubmission, owner: { id: str
     stage: textValue(input.stage) || "ایده اولیه",
     tagline: textValue(input.tagline) || "پیش‌نویس محصول",
     shortDescription: textValue(input.shortDescription) || textValue(input.tagline) || "پیش‌نویس محصول",
-    description: normalizeProductDescriptionForDisplay(input.description) || textValue(input.tagline) || "پیش‌نویس محصول",
+    description: textValue(input.description) || textValue(input.tagline) || "پیش‌نویس محصول",
     tags: Array.isArray(input.tags) ? input.tags : [],
   };
   const slug = await uniqueSlug(slugify(input.slug?.trim() ? input.slug : input.name));
   const kind = CATEGORY_TO_KIND[input.category] ?? "website";
   const creatorName = owner.name ?? "سازنده رواج";
-  const normalizedFaq = normalizeProductFaq(input.faq);
 
   // Build a ProductDetail so the public detail page can render the submission.
   const detail: ProductDetail = {
@@ -722,10 +625,6 @@ export async function dbCreateProduct(input: ProductSubmission, owner: { id: str
     tagline: input.tagline,
     shortDescription: textValue(input.shortDescription),
     description: input.description,
-    problem: textValue(input.problem),
-    solution: textValue(input.solution),
-    competitiveAdvantage: textValue(input.competitiveAdvantage),
-    faq: normalizedFaq,
     kind,
     status: "building",
     category: input.category,
@@ -760,10 +659,9 @@ export async function dbCreateProduct(input: ProductSubmission, owner: { id: str
     productInfo: [
       { label: "دسته‌بندی", value: input.category },
       { label: "مرحله", value: input.stage },
-      ...(input.platform ? [{ label: "پلتفرم", value: input.platform }] : []),
-      ...(input.accessModel ? [{ label: "نوع دسترسی", value: input.accessModel }] : []),
-      ...(input.language ? [{ label: "زبان", value: input.language }] : []),
-      ...(input.website ? [{ label: "لینک رسمی", value: input.website }] : []),
+      ...(input.accessModel ? [{ label: "مدل دسترسی", value: input.accessModel }] : []),
+      ...(input.businessModel ? [{ label: "مدل کسب‌وکار", value: input.businessModel }] : []),
+      ...(input.targetMarkets ? [{ label: "بازار هدف", value: input.targetMarkets }] : []),
       ...(input.price ? [{ label: "قیمت", value: input.price }] : []),
     ],
     reactions: BASE_REACTIONS,
@@ -818,7 +716,7 @@ export async function dbCreateProduct(input: ProductSubmission, owner: { id: str
         competitiveAdvantage: input.competitiveAdvantage || "",
         businessModel: input.businessModel || "",
         targetMarkets: input.targetMarkets || "",
-        faq: normalizedFaq,
+        faq: input.faq || "",
         relatedLinks: input.relatedLinks || "",
         notes: input.notes || "",
         engagement: {
@@ -838,18 +736,18 @@ export async function dbCreateProduct(input: ProductSubmission, owner: { id: str
 export async function dbUpdateProduct(
   slug: string,
   userId: string,
-  fields: { name?: string; tagline?: string; shortDescription?: string; description?: string; category?: string; stage?: string; tags?: unknown; iconUrl?: string; iconImageUrl?: string; iconImageName?: string; coverUrl?: string; coverImageUrl?: string; coverImageName?: string; videoUrl?: string; videoFileUrl?: string; gallery?: unknown; galleryUrls?: unknown; galleryNames?: unknown; documents?: unknown; features?: unknown; suitableFor?: unknown; problem?: string; solution?: string; competitiveAdvantage?: string; businessModel?: string; targetMarkets?: string; faq?: unknown; relatedLinks?: string; notes?: string; allowVotes?: boolean; allowDiscussions?: boolean; allowSupport?: boolean; publishMode?: string; scheduledAt?: string; badges?: unknown; relatedProducts?: unknown; updates?: unknown; price?: string; priceLabel?: string; priceNote?: string; website?: string; demoUrl?: string; platform?: string; language?: string; accessModel?: string; launchAt?: string; contactMethods?: unknown; email?: string; telegram?: string; phone?: string; purchaseUrl?: string },
+  fields: { name?: string; tagline?: string; shortDescription?: string; description?: string; category?: string; stage?: string; tags?: unknown; iconUrl?: string; iconImageUrl?: string; iconImageName?: string; coverUrl?: string; coverImageUrl?: string; coverImageName?: string; videoUrl?: string; videoFileUrl?: string; gallery?: unknown; galleryUrls?: unknown; galleryNames?: unknown; documents?: unknown; features?: unknown; suitableFor?: unknown; problem?: string; solution?: string; competitiveAdvantage?: string; businessModel?: string; targetMarkets?: string; faq?: string; relatedLinks?: string; notes?: string; allowVotes?: boolean; allowDiscussions?: boolean; allowSupport?: boolean; publishMode?: string; scheduledAt?: string; badges?: unknown; relatedProducts?: unknown; updates?: unknown; website?: string; platform?: string; language?: string; accessModel?: string; launchAt?: string },
 ) {
-  const p = await prisma.product.findUnique({ where: { slug }, select: { creatorId: true, metadata: true, coverImage: true, gallery: true, title: true, tags: true, contact: true } });
+  const p = await prisma.product.findUnique({ where: { slug }, select: { creatorId: true, metadata: true, coverImage: true, gallery: true, title: true, tags: true } });
   if (!p) return { ok: false as const, status: 404, error: "Product not found" };
   if (p.creatorId !== userId) return { ok: false as const, status: 403, error: "Not your product" };
 
   const meta = (p.metadata ?? {}) as Record<string, unknown>;
-  const data: { title?: string; tagline?: string | null; description?: string | null; category?: string | null; stage?: string | null; status?: ReviewStatus; tags?: object; coverImage?: string | null; videoUrl?: string | null; gallery?: object; website?: string | null; demoUrl?: string | null; contact?: object; priceLabel?: string | null; priceNote?: string | null } = {};
+  const data: { title?: string; tagline?: string | null; description?: string | null; category?: string | null; stage?: string | null; status?: ReviewStatus; tags?: object; coverImage?: string | null; videoUrl?: string | null; gallery?: object; website?: string | null } = {};
   if (typeof fields.name === "string" && fields.name.trim()) { data.title = fields.name.trim(); meta.name = data.title; }
   if (typeof fields.tagline === "string") { data.tagline = fields.tagline.trim() || null; meta.tagline = data.tagline || ""; }
   if (typeof fields.shortDescription === "string") { meta.shortDescription = fields.shortDescription.trim(); meta.heroDescription = meta.shortDescription; }
-  if (typeof fields.description === "string") { data.description = normalizeProductDescriptionForDisplay(fields.description) || null; meta.description = data.description || ""; }
+  if (typeof fields.description === "string") { data.description = fields.description.trim() || null; meta.description = data.description || ""; }
   if (typeof fields.category === "string") { const c = fields.category.trim(); data.category = c || null; meta.category = c; }
   if (typeof fields.stage === "string") { const stage = fields.stage.trim(); data.stage = stage || null; meta.stage = stage; }
   if (Array.isArray(fields.tags)) { data.tags = fields.tags.filter((item) => typeof item === "string" && item.trim()).map((item) => String(item).trim()) as object; meta.tags = data.tags; }
@@ -859,38 +757,7 @@ export async function dbUpdateProduct(
     if (fields.publishMode === "review" || fields.publishMode === "scheduled") data.status = ReviewStatus.pending_review;
   }
   // اطلاعاتِ محصول (قابلِ ویرایش): لینک رسمی + پلتفرم + زبان + مدلِ دسترسی → در metadata.
-  const incomingPriceLabel = typeof fields.priceLabel === "string" ? fields.priceLabel : fields.price;
-  if (typeof incomingPriceLabel === "string") {
-    const priceLabel = incomingPriceLabel.trim();
-    data.priceLabel = priceLabel || null;
-    meta.price = priceLabel;
-    meta.priceLabel = priceLabel;
-  }
-  if (typeof fields.priceNote === "string") {
-    const priceNote = fields.priceNote.trim();
-    data.priceNote = priceNote || null;
-    meta.priceNote = priceNote;
-  }
   if (typeof fields.website === "string") { const w = fields.website.trim(); data.website = w || null; meta.officialUrl = w; }
-  if (typeof fields.demoUrl === "string") { const d = fields.demoUrl.trim(); data.demoUrl = d || null; meta.demoUrl = d; }
-  if (fields.contactMethods !== undefined || typeof fields.email === "string" || typeof fields.telegram === "string" || typeof fields.phone === "string" || typeof fields.purchaseUrl === "string") {
-    const currentContact = (p.contact && typeof p.contact === "object" && !Array.isArray(p.contact) ? p.contact : {}) as Record<string, unknown>;
-    const nextContact = {
-      ...currentContact,
-      ...(fields.contactMethods !== undefined ? { methods: Array.isArray(fields.contactMethods) ? fields.contactMethods.filter((item) => typeof item === "string" && item.trim()).map((item) => String(item).trim()) : [] } : {}),
-      ...(typeof fields.email === "string" ? { email: fields.email.trim() || null } : {}),
-      ...(typeof fields.telegram === "string" ? { telegram: fields.telegram.trim() || null } : {}),
-      ...(typeof fields.phone === "string" ? { phone: fields.phone.trim() || null } : {}),
-      ...(typeof fields.purchaseUrl === "string" ? { purchaseUrl: fields.purchaseUrl.trim() || null } : {}),
-    };
-    data.contact = nextContact as object;
-    meta.contact = nextContact;
-    if (typeof fields.purchaseUrl === "string") {
-      const purchaseUrl = fields.purchaseUrl.trim();
-      meta.primaryCtaUrl = purchaseUrl || meta.officialUrl || "";
-      meta.primaryCtaLabel = purchaseUrl ? "خرید محصول" : "مشاهده محصول";
-    }
-  }
   if (typeof fields.platform === "string") meta.platform = fields.platform.trim();
   if (typeof fields.language === "string") meta.language = fields.language.trim();
   if (typeof fields.accessModel === "string") meta.accessModel = fields.accessModel.trim();
@@ -903,7 +770,7 @@ export async function dbUpdateProduct(
   if (typeof fields.competitiveAdvantage === "string") meta.competitiveAdvantage = fields.competitiveAdvantage.trim();
   if (typeof fields.businessModel === "string") meta.businessModel = fields.businessModel.trim();
   if (typeof fields.targetMarkets === "string") meta.targetMarkets = fields.targetMarkets.trim();
-  if (fields.faq !== undefined) meta.faq = normalizeProductFaq(fields.faq);
+  if (typeof fields.faq === "string") meta.faq = fields.faq.trim();
   if (typeof fields.relatedLinks === "string") meta.relatedLinks = fields.relatedLinks.trim();
   if (typeof fields.notes === "string") meta.notes = fields.notes.trim();
   if (Array.isArray(fields.documents)) meta.documents = fields.documents;
@@ -931,7 +798,6 @@ export async function dbUpdateProduct(
     }
   }
   if (typeof fields.iconImageName === "string") meta.iconImageName = fields.iconImageName.trim();
-  if (typeof fields.coverImageName === "string") meta.coverImageName = fields.coverImageName.trim();
 
   // مدیریتِ مدیا: تصویرِ اصلی → coverImage + gallery؛ ارسال رشتهٔ خالی یعنی حذف/خالی کردن.
   const incomingCoverUrl = typeof fields.coverImageUrl === "string" ? fields.coverImageUrl : fields.coverUrl;

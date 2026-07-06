@@ -18,6 +18,7 @@ import {
   Eye,
   Globe2,
   Heart,
+  HelpCircle,
   ImagePlus,
   Images,
   Info,
@@ -55,6 +56,7 @@ import { MEDIA_UPLOAD_RULES, UploadRulesDialog, isProbablyUploadedMediaUrl, medi
 type GalleryItem = { src: string; alt?: string; title?: string; type?: string };
 type ProductBadgeItem = { title: string; description?: string; imageUrl?: string; link?: string; type?: string };
 type ProductUpdateItem = { id?: string; title: string; type: string; date: string; description: string };
+type ProductFaqItem = { question: string; answer: string };
 type UploadKind = "image" | "video" | "document";
 type UploadSlot = "icon" | "cover" | "gallery" | "video" | "document" | "badge";
 type UploadUsage = "icon" | "cover" | "gallery" | "video" | "document" | "badge";
@@ -123,6 +125,17 @@ type AdminProduct = {
   badges: ProductBadgeItem[];
   relatedProducts: string[];
   updates: ProductUpdateItem[];
+  faq: ProductFaqItem[];
+  problem: string;
+  solution: string;
+  competitiveAdvantage: string;
+  businessModel: string;
+  targetMarkets: string;
+  relatedLinks: string;
+  notes: string;
+  allowVotes: boolean;
+  allowDiscussions: boolean;
+  allowSupport: boolean;
   features: string[];
   suitableFor: string[];
   email: string;
@@ -186,6 +199,17 @@ type Draft = {
   badges: ProductBadgeItem[];
   relatedProducts: string[];
   updates: ProductUpdateItem[];
+  faq: ProductFaqItem[];
+  problem: string;
+  solution: string;
+  competitiveAdvantage: string;
+  businessModel: string;
+  targetMarkets: string;
+  relatedLinks: string;
+  notes: string;
+  allowVotes: boolean;
+  allowDiscussions: boolean;
+  allowSupport: boolean;
   features: string;
   suitableFor: string;
   email: string;
@@ -239,6 +263,17 @@ const EMPTY_DRAFT: Draft = {
   badges: [],
   relatedProducts: [],
   updates: [],
+  faq: [],
+  problem: "",
+  solution: "",
+  competitiveAdvantage: "",
+  businessModel: "",
+  targetMarkets: "",
+  relatedLinks: "",
+  notes: "",
+  allowVotes: true,
+  allowDiscussions: true,
+  allowSupport: true,
   features: "",
   suitableFor: "",
   email: "",
@@ -287,6 +322,11 @@ const KIND_OPTIONS = [
   ["api", "API"],
 ];
 const STAGE_OPTIONS = ["ایده اولیه", "در حال ساخت", "نسخه آزمایشی", "آماده عرضه"];
+const PRODUCT_EDIT_PLATFORMS = ["وب", "SaaS", "Android", "iOS", "Android و iOS", "PWA", "دسکتاپ", "موبایل", "افزونه مرورگر", "بات تلگرام", "API", "ویدیو", "متن", "صوت", "دوره آنلاین"];
+const PRODUCT_EDIT_LANGUAGES = ["فارسی", "انگلیسی", "فارسی و انگلیسی", "چندزبانه", "وابسته به بازار هدف"];
+const PRODUCT_EDIT_ACCESS_MODELS = ["رایگان", "پرداخت یک‌باره", "اشتراک ماهانه", "فریمیوم", "دعوت‌نامه‌ای", "سفارشی"];
+const PRODUCT_EDIT_BUSINESS_MODELS = ["فروش مستقیم", "اشتراک", "فریمیوم", "کمیسیون", "تبلیغات", "درآمد هنوز مشخص نیست"];
+const PRODUCT_EDIT_TARGET_MARKETS = ["ایران", "فارسی‌زبانان", "خاورمیانه", "بازار جهانی", "بازار محلی"];
 const PRODUCT_TAGLINE_MAX_LENGTH = 60;
 const PRODUCT_SHORT_DESCRIPTION_MAX_LENGTH = 180;
 const PRODUCT_DESCRIPTION_MAX_LENGTH = 2000;
@@ -570,6 +610,17 @@ function draftFromProduct(p: AdminProduct): Draft {
     badges: normalizeAdminBadges(p.badges),
     relatedProducts: p.relatedProducts ?? [],
     updates: normalizeAdminUpdates(p.updates),
+    faq: p.faq ?? [],
+    problem: p.problem ?? "",
+    solution: p.solution ?? "",
+    competitiveAdvantage: p.competitiveAdvantage ?? "",
+    businessModel: p.businessModel ?? "",
+    targetMarkets: p.targetMarkets ?? "",
+    relatedLinks: p.relatedLinks ?? "",
+    notes: p.notes ?? "",
+    allowVotes: p.allowVotes ?? true,
+    allowDiscussions: p.allowDiscussions ?? true,
+    allowSupport: p.allowSupport ?? true,
     features: (p.features ?? []).join("\n"),
     suitableFor: (p.suitableFor ?? []).join("\n"),
     email: p.email ?? "",
@@ -606,6 +657,7 @@ function payloadFromDraft(draft: Draft) {
     badges: draft.badges,
     relatedProducts: draft.relatedProducts,
     updates: draft.updates,
+    faq: draft.faq.map((item) => ({ question: item.question.trim(), answer: item.answer.trim() })).filter((item) => item.question && item.answer).slice(0, 8),
     features: asList(draft.features),
     suitableFor: asList(draft.suitableFor),
     launchAt: localToIso(draft.launchAt),
@@ -1250,6 +1302,11 @@ function ProductDetail({ product, onDelete, onQuickStatus }: { product: AdminPro
               <InfoRow label="انتشار/تأیید" value={product.publishedAtFa} />
               <InfoRow label="لانچ" value={faDate(product.launchAt)} />
               <InfoRow label="زمان‌بندی تأیید" value={faDate(product.scheduledApprovalAt)} />
+              <InfoRow label="رأی‌ها" value={product.allowVotes ? "فعال" : "غیرفعال"} />
+              <InfoRow label="گفت‌وگو" value={product.allowDiscussions ? "فعال" : "غیرفعال"} />
+              <InfoRow label="حمایت" value={product.allowSupport ? "فعال" : "غیرفعال"} />
+              <InfoRow label="مدل کسب‌وکار" value={product.businessModel} />
+              <InfoRow label="بازار هدف" value={product.targetMarkets} />
               <InfoRow label="تعداد مدیا" value={product.mediaCount.toLocaleString("fa-IR")} />
             </div>
           </Section>
@@ -1260,6 +1317,8 @@ function ProductDetail({ product, onDelete, onQuickStatus }: { product: AdminPro
                 <p className="mb-2 text-xs font-black text-slate-500">توضیح کامل</p>
                 <p className="rounded-3xl bg-slate-50 p-4 text-sm font-bold leading-8 text-slate-600 ring-1 ring-slate-100">{product.description || "—"}</p>
               </div>
+              <DetailTextBlocks product={product} />
+              <ProductFaqList items={product.faq} />
               <PillList title="تگ‌ها" items={product.tags} />
               <ProductBadgeList items={product.badges} />
               <PillList title="محصولات مرتبط" items={product.relatedProducts} tone="blue" />
@@ -1595,6 +1654,8 @@ function ProductEditor({
   const [editingUpdateIndex, setEditingUpdateIndex] = useState<number | null>(null);
   const [updateDeleteCandidate, setUpdateDeleteCandidate] = useState<{ update: ProductUpdateItem; index: number } | null>(null);
   const [relatedProductSearch, setRelatedProductSearch] = useState("");
+  const [faqDraft, setFaqDraft] = useState<ProductFaqItem>({ question: "", answer: "" });
+  const [editingFaqIndex, setEditingFaqIndex] = useState<number | null>(null);
 
   function openUploadRule(rule: UploadRule, onContinue: () => void) {
     setUploadRule({
@@ -1741,6 +1802,33 @@ function ProductEditor({
     set("updates", draft.updates.filter((_, i) => i !== targetIndex));
     if (editingUpdateIndex === targetIndex) resetAdminUpdateEditor();
     setUpdateDeleteCandidate(null);
+  }
+
+  function resetAdminFaqEditor() {
+    setFaqDraft({ question: "", answer: "" });
+    setEditingFaqIndex(null);
+  }
+
+  function editAdminFaq(index: number) {
+    const item = draft.faq[index];
+    if (!item) return;
+    setFaqDraft({ question: item.question ?? "", answer: item.answer ?? "" });
+    setEditingFaqIndex(index);
+  }
+
+  function saveAdminFaq() {
+    const question = faqDraft.question.trim();
+    const answer = faqDraft.answer.trim();
+    if (!question || !answer) return;
+    if (editingFaqIndex === null && draft.faq.length >= 8) return;
+    const normalized = { question, answer };
+    set("faq", editingFaqIndex === null ? [...draft.faq, normalized] : draft.faq.map((item, index) => (index === editingFaqIndex ? normalized : item)));
+    resetAdminFaqEditor();
+  }
+
+  function removeAdminFaq(index: number) {
+    set("faq", draft.faq.filter((_, itemIndex) => itemIndex !== index));
+    if (editingFaqIndex === index) resetAdminFaqEditor();
   }
 
   function addManualGalleryUrls() {
@@ -2313,12 +2401,93 @@ function ProductEditor({
               <Field label="قیمت نمایشی"><TextInput value={draft.priceLabel} onChange={(v) => set("priceLabel", v)} placeholder="مثلاً رایگان / ۲۹۹ هزار تومان" /></Field>
               <Field label="مبلغ عددی"><TextInput value={draft.priceAmount} onChange={(v) => set("priceAmount", v)} /></Field>
               <Field label="نوع قیمت"><TextInput value={draft.priceType} onChange={(v) => set("priceType", v)} placeholder="free / paid / subscription" /></Field>
-              <Field label="پلتفرم"><TextInput value={draft.platform} onChange={(v) => set("platform", v)} placeholder="Web / Android / iOS" /></Field>
-              <Field label="زبان"><TextInput value={draft.language} onChange={(v) => set("language", v)} /></Field>
+              <Field label="پلتفرم">
+                <Select value={draft.platform} onChange={(v) => set("platform", v)}>
+                  <option value="">انتخاب پلتفرم…</option>
+                  {PRODUCT_EDIT_PLATFORMS.map((item) => <option key={item} value={item}>{item}</option>)}
+                </Select>
+              </Field>
+              <Field label="زبان">
+                <Select value={draft.language} onChange={(v) => set("language", v)}>
+                  <option value="">انتخاب زبان…</option>
+                  {PRODUCT_EDIT_LANGUAGES.map((item) => <option key={item} value={item}>{item}</option>)}
+                </Select>
+              </Field>
             </div>
             <div className="mt-3 space-y-3">
-              <Field label="مدل دسترسی"><TextInput value={draft.accessModel} onChange={(v) => set("accessModel", v)} placeholder="اشتراک ماهانه، فریمیوم، خرید یک‌باره…" /></Field>
+              <Field label="مدل دسترسی">
+                <Select value={draft.accessModel} onChange={(v) => set("accessModel", v)}>
+                  <option value="">انتخاب مدل دسترسی…</option>
+                  {PRODUCT_EDIT_ACCESS_MODELS.map((item) => <option key={item} value={item}>{item}</option>)}
+                </Select>
+              </Field>
               <Field label="یادداشت قیمت"><TextArea value={draft.priceNote} onChange={(v) => set("priceNote", v)} rows={3} /></Field>
+            </div>
+          </Section>
+
+          <Section title="جزئیات صفحه محصول و تنظیمات تعامل" icon={ClipboardList}>
+            <div className="grid gap-3 md:grid-cols-2">
+              <Field label="مسئله‌ای که حل می‌کند"><TextArea value={draft.problem} onChange={(v) => set("problem", v)} rows={3} placeholder="کاربر با چه مسئله‌ای روبه‌روست؟" /></Field>
+              <Field label="راه‌حل و ارزش پیشنهادی"><TextArea value={draft.solution} onChange={(v) => set("solution", v)} rows={3} placeholder="محصول چطور مسئله را حل می‌کند؟" /></Field>
+              <Field label="مزیت رقابتی"><TextArea value={draft.competitiveAdvantage} onChange={(v) => set("competitiveAdvantage", v)} rows={3} placeholder="تفاوت اصلی با گزینه‌های دیگر" /></Field>
+              <Field label="مدل کسب‌وکار">
+                <Select value={draft.businessModel} onChange={(v) => set("businessModel", v)}>
+                  <option value="">انتخاب مدل کسب‌وکار…</option>
+                  {PRODUCT_EDIT_BUSINESS_MODELS.map((item) => <option key={item} value={item}>{item}</option>)}
+                </Select>
+              </Field>
+              <Field label="بازار هدف">
+                <Select value={draft.targetMarkets} onChange={(v) => set("targetMarkets", v)}>
+                  <option value="">انتخاب بازار هدف…</option>
+                  {PRODUCT_EDIT_TARGET_MARKETS.map((item) => <option key={item} value={item}>{item}</option>)}
+                </Select>
+              </Field>
+              <Field label="لینک‌های مرتبط"><TextArea value={draft.relatedLinks} onChange={(v) => set("relatedLinks", v)} rows={2} placeholder="هر خط یک لینک یا منبع مرتبط" /></Field>
+              <div className="md:col-span-2">
+                <Field label="یادداشت تکمیلی"><TextArea value={draft.notes} onChange={(v) => set("notes", v)} rows={3} /></Field>
+              </div>
+            </div>
+            <div className="mt-4 grid gap-2 sm:grid-cols-3">
+              <InteractionToggle title="رأی‌ها" active={draft.allowVotes} onClick={() => set("allowVotes", !draft.allowVotes)} />
+              <InteractionToggle title="گفت‌وگوها" active={draft.allowDiscussions} onClick={() => set("allowDiscussions", !draft.allowDiscussions)} />
+              <InteractionToggle title="حمایت" active={draft.allowSupport} onClick={() => set("allowSupport", !draft.allowSupport)} />
+            </div>
+          </Section>
+
+          <Section title="پرسش‌های متداول محصول" icon={HelpCircle}>
+            <div className="space-y-3">
+              <div className="rounded-3xl bg-slate-50 p-3 ring-1 ring-slate-100">
+                <div className="grid gap-3 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+                  <Field label="سؤال"><TextInput value={faqDraft.question} onChange={(v) => setFaqDraft((prev) => ({ ...prev, question: v }))} placeholder="مثلاً آیا نسخه رایگان دارد؟" /></Field>
+                  <Field label="پاسخ"><TextArea value={faqDraft.answer} onChange={(v) => setFaqDraft((prev) => ({ ...prev, answer: v }))} rows={2} placeholder="پاسخ کوتاه و شفاف" /></Field>
+                </div>
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <button type="button" onClick={saveAdminFaq} disabled={!faqDraft.question.trim() || !faqDraft.answer.trim() || (editingFaqIndex === null && draft.faq.length >= 8)} className="inline-flex h-10 items-center gap-2 rounded-2xl bg-violet-700 px-4 text-xs font-black text-white shadow-lg shadow-violet-100 transition hover:-translate-y-0.5 hover:bg-violet-800 disabled:translate-y-0 disabled:opacity-50">
+                    {editingFaqIndex === null ? <Plus className="h-4 w-4" /> : <PencilLine className="h-4 w-4" />}
+                    {editingFaqIndex === null ? "افزودن پرسش" : "ذخیره ویرایش پرسش"}
+                  </button>
+                  {editingFaqIndex !== null ? <button type="button" onClick={resetAdminFaqEditor} className="admin-soft-link bg-white text-slate-600 ring-slate-200 hover:bg-slate-50"><X className="h-3.5 w-3.5" /> انصراف</button> : null}
+                  <span className="rounded-full bg-violet-50 px-3 py-1 text-[10px] font-black text-violet-700 ring-1 ring-violet-100">{draft.faq.length.toLocaleString("fa-IR")} / ۸</span>
+                </div>
+              </div>
+              {draft.faq.length ? (
+                <div className="space-y-2">
+                  {draft.faq.map((item, index) => (
+                    <article key={`${item.question}-${index}`} className={cn("rounded-3xl border bg-white p-3 transition hover:border-violet-100 hover:shadow-[0_14px_34px_rgba(76,29,149,0.07)]", editingFaqIndex === index ? "border-violet-200 ring-4 ring-violet-50" : "border-slate-100")}>
+                      <div className="flex items-start justify-between gap-3">
+                        <button type="button" onClick={() => editAdminFaq(index)} className="min-w-0 flex-1 text-right">
+                          <p className="text-xs font-black leading-6 text-slate-900">{item.question}</p>
+                          <p className="mt-2 whitespace-pre-line border-t border-slate-100 pt-2 text-xs font-bold leading-7 text-slate-500">{item.answer}</p>
+                        </button>
+                        <div className="flex shrink-0 gap-1">
+                          <button type="button" onClick={() => editAdminFaq(index)} className="grid h-8 w-8 place-items-center rounded-xl text-slate-300 transition hover:bg-violet-50 hover:text-violet-600" aria-label="ویرایش پرسش"><PencilLine className="h-3.5 w-3.5" /></button>
+                          <button type="button" onClick={() => removeAdminFaq(index)} className="grid h-8 w-8 place-items-center rounded-xl text-slate-300 transition hover:bg-rose-50 hover:text-rose-500" aria-label="حذف پرسش"><Trash2 className="h-3.5 w-3.5" /></button>
+                        </div>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              ) : <p className="rounded-3xl border border-dashed border-slate-200 bg-slate-50 px-4 py-5 text-center text-xs font-black text-slate-400">هنوز پرسش متداولی ثبت نشده است.</p>}
             </div>
           </Section>
 
@@ -2377,6 +2546,61 @@ function ProductEditor({
         </div>
       </div>
     </Card>
+  );
+}
+
+
+function InteractionToggle({ title, active, onClick }: { title: string; active: boolean; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        "flex items-center justify-between gap-3 rounded-2xl border px-3 py-2.5 text-right text-xs font-black transition duration-300 hover:-translate-y-0.5",
+        active ? "border-emerald-100 bg-emerald-50 text-emerald-800 shadow-sm shadow-emerald-100" : "border-slate-100 bg-white text-slate-500 hover:bg-slate-50",
+      )}
+    >
+      <span>{title}</span>
+      <span className={cn("grid h-7 w-7 place-items-center rounded-xl transition", active ? "bg-emerald-600 text-white" : "bg-slate-100 text-slate-300")}>✓</span>
+    </button>
+  );
+}
+
+function DetailTextBlocks({ product }: { product: AdminProduct }) {
+  const items = [
+    ["مسئله‌ای که حل می‌کند", product.problem],
+    ["راه‌حل و ارزش پیشنهادی", product.solution],
+    ["مزیت رقابتی", product.competitiveAdvantage],
+    ["لینک‌های مرتبط", product.relatedLinks],
+    ["یادداشت تکمیلی", product.notes],
+  ].filter(([, value]) => String(value ?? "").trim());
+  if (!items.length) return null;
+  return (
+    <div className="grid gap-2 md:grid-cols-2">
+      {items.map(([label, value]) => (
+        <div key={label} className="rounded-3xl bg-slate-50 p-3 ring-1 ring-slate-100">
+          <p className="text-[11px] font-black text-slate-500">{label}</p>
+          <p className="mt-2 whitespace-pre-line text-xs font-bold leading-7 text-slate-700">{value}</p>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function ProductFaqList({ items }: { items: ProductFaqItem[] }) {
+  if (!items.length) return null;
+  return (
+    <div>
+      <p className="mb-2 text-xs font-black text-slate-500">پرسش‌های متداول</p>
+      <div className="space-y-2">
+        {items.map((item, index) => (
+          <article key={`${item.question}-${index}`} className="rounded-3xl bg-violet-50/45 p-3 ring-1 ring-violet-100">
+            <p className="text-xs font-black leading-6 text-slate-900">{item.question}</p>
+            <p className="mt-2 whitespace-pre-line border-t border-violet-100 pt-2 text-xs font-bold leading-7 text-slate-600">{item.answer}</p>
+          </article>
+        ))}
+      </div>
+    </div>
   );
 }
 

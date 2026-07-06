@@ -1375,7 +1375,7 @@ function HoverActionButton({ label, icon: Icon, onClick, danger }: { label: stri
       aria-label={label}
       data-tooltip={label}
       className={cn(
-        "grid h-8 w-8 place-items-center rounded-full border border-slate-100 bg-white/95 text-slate-400 shadow-sm transition hover:scale-110",
+        "grid h-8 w-8 place-items-center rounded-full border border-slate-100 bg-white/95 text-slate-400 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:scale-110",
         danger ? "hover:border-rose-200 hover:text-rose-500" : "hover:border-violet-200 hover:text-violet-600",
       )}
     >
@@ -1387,7 +1387,7 @@ function HoverActionButton({ label, icon: Icon, onClick, danger }: { label: stri
 // لایهٔ شناورِ اکشن‌ها که زیرِ نشانِ وضعیت (بالا-چپ کارت) و با انیمیشن وارد می‌شود.
 function CardHoverActions({ onEdit, onDelete }: { onEdit: (e: ReactMouseEvent<HTMLButtonElement>) => void; onDelete: (e: ReactMouseEvent<HTMLButtonElement>) => void }) {
   return (
-    <div className="absolute left-2 top-12 z-20 flex -translate-y-1 gap-1.5 opacity-0 transition duration-200 ease-out focus-within:translate-y-0 focus-within:opacity-100 group-hover:translate-y-0 group-hover:opacity-100">
+    <div className="absolute left-5 top-14 z-20 flex -translate-x-2 translate-y-1 scale-95 gap-2 opacity-0 transition-all duration-300 ease-out focus-within:translate-x-0 focus-within:translate-y-0 focus-within:scale-100 focus-within:opacity-100 group-hover:translate-x-0 group-hover:translate-y-0 group-hover:scale-100 group-hover:opacity-100">
       <HoverActionButton label="مدیریت محصول" icon={Pencil} onClick={onEdit} />
       <HoverActionButton label="حذف" icon={Trash2} onClick={onDelete} danger />
     </div>
@@ -3075,17 +3075,11 @@ function ProductManageDetail({
 
       <section className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
         <div className="space-y-5">
-          <SectionShell title="ویرایش اطلاعات محصول" icon={Pencil}>
+          <SectionShell title="ویرایش اطلاعات محصول" icon={ClipboardList}>
             <div className="space-y-4">
               {productEditError ? <p className="rounded-2xl bg-rose-50 px-3 py-2.5 text-[11px] font-black text-rose-600 ring-1 ring-rose-100">{productEditError}</p> : null}
 
-              <div className="rounded-3xl border border-slate-100 bg-white/70 p-4 text-right shadow-[0_18px_45px_rgba(15,23,42,0.035)]">
-                <div className="mb-4 flex items-center gap-2">
-                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-2xl bg-violet-50 text-violet-700 ring-1 ring-violet-100"><ClipboardList className="h-4 w-4" /></span>
-                  <h3 className="text-sm font-black text-slate-950">جزئیات محصول</h3>
-                </div>
-
-                <div className="grid gap-3 md:grid-cols-2">
+              <div className="grid gap-3 md:grid-cols-2">
                   <DashboardEditInput label="نام محصول" value={editValues.name} onChange={(v) => setEditField("name", v)} />
                   <DashboardEditSelect label="دسته‌بندی" value={editValues.category} onChange={(v) => setEditField("category", v)} options={PRODUCT_EDIT_CATEGORIES} placeholder="انتخاب دسته‌بندی" />
 
@@ -3103,7 +3097,6 @@ function ProductManageDetail({
                   <div className="md:col-span-2">
                     <DashboardEditInput label="مزیت رقابتی" value={editValues.competitiveAdvantage} onChange={(v) => setEditField("competitiveAdvantage", v)} />
                   </div>
-                </div>
               </div>
 
               <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 pt-4">
@@ -3120,13 +3113,12 @@ function ProductManageDetail({
             </div>
           </SectionShell>
 
-          <SectionShell title="مدیریت مدیا" subtitle="اول آیکون و کاور را کنار هم مدیریت کن؛ بعد گالری محصول و در آخر ویدیوی معرفی." icon={Video}>
+          <SectionShell title="مدیریت مدیا" icon={Video}>
             <div className="grid gap-3 lg:grid-cols-2">
               <div className="rounded-3xl border border-violet-100 bg-violet-50/60 p-3 text-right ring-1 ring-violet-100/60">
                 <div className="mb-3 flex items-start justify-between gap-3">
                   <div>
                     <p className="text-xs font-black text-slate-800">آیکون محصول</p>
-                    <p className="mt-1 text-[11px] font-bold leading-5 text-slate-500">برای لندینگ و کنار نام محصول؛ مستقل از کاور.</p>
                   </div>
                   <span className="rounded-full bg-white px-2 py-1 text-[10px] font-black text-violet-700 ring-1 ring-violet-100">Icon</span>
                 </div>
@@ -3203,7 +3195,6 @@ function ProductManageDetail({
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <p className="text-xs font-black text-slate-800">مدیریت گالری محصول</p>
-                  <p className="mt-1 text-[11px] font-bold leading-5 text-slate-500">تصاویر تکمیلی محصول را اضافه، مرتب‌سازی دستی یا حذف کن.</p>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <button type="button" disabled={savingMedia !== null} onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.gallery, () => galleryUploadInputRef.current?.click())} className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-violet-100 bg-white px-3 py-2 text-[11px] font-black text-violet-700 transition hover:bg-violet-50 disabled:opacity-60">
@@ -3239,7 +3230,6 @@ function ProductManageDetail({
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <p className="text-xs font-black text-white">ویدیوی محصول</p>
-                  <p className="mt-1 text-[11px] font-bold text-slate-400">پلیر اختصاصی مشابه پنل ادمین، با پخش/توقف، تایم‌لاین و تمام‌صفحه.</p>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <button type="button" disabled={savingMedia !== null} onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.video, () => videoUploadInputRef.current?.click())} className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-white px-3 py-2 text-[11px] font-black text-slate-950 transition hover:bg-slate-100 disabled:opacity-60">
@@ -3259,7 +3249,7 @@ function ProductManageDetail({
             {mediaError ? <p className="mt-2 text-xs font-black text-rose-600">{mediaError}</p> : null}
           </SectionShell>
 
-          <SectionShell title="گفت‌وگوها و پیام‌های کاربران" subtitle="پاسخ بده یا پیامِ نامناسب را حذف کن." icon={MessageCircle}>
+          <SectionShell title="گفت‌وگوها و پیام‌های کاربران" icon={MessageCircle}>
             {loadingDisc ? (
               <p className="text-center text-sm font-bold text-slate-400">در حال بارگذاری…</p>
             ) : discussions.length === 0 ? (
@@ -3309,7 +3299,7 @@ function ProductManageDetail({
             )}
           </SectionShell>
 
-          <SectionShell title="نشان‌ها، رتبه‌ها و مجوزها" subtitle="برای هر نشان می‌توانی تصویر، لینک مرجع و توضیح کوتاه ثبت کنی." icon={Award}>
+          <SectionShell title="نشان‌ها، رتبه‌ها و مجوزها" icon={Award}>
             <div className="space-y-3">
               <div className="rounded-2xl border border-violet-100 bg-violet-50/50 p-3">
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -3398,7 +3388,7 @@ function ProductManageDetail({
             </div>
           </SectionShell>
 
-          <SectionShell title="محصولات مرتبط" subtitle="محصولاتی را انتخاب کن که به این محصول نزدیک‌اند یا می‌توانند برای کاربرانش مفید باشند." icon={Link2}>
+          <SectionShell title="محصولات مرتبط" icon={Link2}>
             <div className="rounded-3xl border border-blue-100 bg-gradient-to-br from-blue-50 via-white to-slate-50 p-3 ring-1 ring-blue-100/70">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <div>
@@ -3462,7 +3452,7 @@ function ProductManageDetail({
               </div>
             </div>
           </SectionShell>
-          <section className="dashboard-card scroll-mt-24 p-3 sm:p-4">
+          <section className="scroll-mt-24 p-0">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2 text-right">
                 <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-violet-50 text-violet-700 ring-1 ring-violet-100">
@@ -3470,7 +3460,6 @@ function ProductManageDetail({
                 </span>
                 <div>
                   <h2 className="text-sm font-black text-slate-950">پرسش‌های متداول محصول</h2>
-                  <p className="mt-0.5 text-[11px] font-bold leading-5 text-slate-500">سؤال و جواب‌های صفحه جزئیات محصول را اینجا مدیریت کن.</p>
                 </div>
               </div>
               <span className="rounded-full bg-violet-50 px-3 py-1 text-[10px] font-black text-violet-700 ring-1 ring-violet-100">{editValues.faq.length.toLocaleString("fa-IR")} / ۸</span>
@@ -3479,7 +3468,7 @@ function ProductManageDetail({
             <div className="space-y-3">
               {productEditError ? <p className="rounded-2xl bg-rose-50 px-3 py-2.5 text-[11px] font-black text-rose-600 ring-1 ring-rose-100">{productEditError}</p> : null}
 
-              <div className="rounded-2xl border border-slate-100 bg-slate-50/70 p-3">
+              <div className="rounded-2xl bg-slate-50/70 p-3 ring-1 ring-slate-100">
                 <div className="grid gap-2.5 md:grid-cols-[minmax(0,0.92fr)_minmax(0,1.08fr)]">
                   <DashboardEditInput label="سؤال" value={faqQuestionDraft} onChange={setFaqQuestionDraft} />
                   <DashboardEditTextArea label="پاسخ" value={faqAnswerDraft} onChange={setFaqAnswerDraft} rows={1} />
@@ -3527,7 +3516,7 @@ function ProductManageDetail({
         </div>
 
         <div className="space-y-5">
-          <SectionShell title="کاملیِ صفحهٔ محصول" subtitle="هرچه کامل‌تر، شانس تأیید و اعتمادِ بیشتر." icon={Gauge}>
+          <SectionShell title="کاملیِ صفحهٔ محصول" icon={Gauge}>
             <div className="mb-3 rounded-2xl bg-violet-50/70 p-3 text-center">
               <p className="text-2xl font-black text-violet-700">{toFa(completeness)}٪</p>
               <div className="mt-2 h-2 overflow-hidden rounded-full bg-white">
@@ -3549,7 +3538,7 @@ function ProductManageDetail({
             </div>
           </SectionShell>
 
-          <SectionShell title="آپدیت‌های محصول" subtitle="رویدادها، نسخه‌های جدید و گزارش‌های پیشرفت محصول را در این بخش منتشر کن." icon={Bell}>
+          <SectionShell title="آپدیت‌های محصول" icon={Bell}>
             <div className="space-y-3 rounded-3xl border border-slate-100 bg-gradient-to-br from-slate-50 via-white to-violet-50/50 p-3.5 ring-1 ring-slate-100/80">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
@@ -3620,7 +3609,7 @@ function ProductManageDetail({
             />
           ) : null}
 
-          <SectionShell title="اطلاعات محصول" subtitle="خلاصه وضعیت محصول و تنظیمات تکمیلی مدیریت." icon={LayoutGrid}>
+          <SectionShell title="اطلاعات محصول" icon={LayoutGrid}>
             <div className="space-y-2.5">
               {[
                 { label: "دسته‌بندی", value: item.category || "—" },

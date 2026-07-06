@@ -34,6 +34,17 @@ type ProductSavePayload = {
   badges?: unknown;
   relatedProducts?: unknown;
   updates?: unknown;
+  faq?: unknown;
+  problem?: unknown;
+  solution?: unknown;
+  competitiveAdvantage?: unknown;
+  businessModel?: unknown;
+  targetMarkets?: unknown;
+  relatedLinks?: unknown;
+  notes?: unknown;
+  allowVotes?: unknown;
+  allowDiscussions?: unknown;
+  allowSupport?: unknown;
   features?: unknown;
   suitableFor?: unknown;
   contact?: unknown;
@@ -75,6 +86,15 @@ function intOrNull(value: unknown): number | null {
   if (!normalized) return null;
   const n = Number(normalized);
   return Number.isFinite(n) ? n : null;
+}
+
+function bool(value: unknown, fallback = true): boolean {
+  if (typeof value === "boolean") return value;
+  if (typeof value === "number") return value !== 0;
+  const normalized = str(value).toLowerCase();
+  if (["true", "1", "yes", "on", "فعال"].includes(normalized)) return true;
+  if (["false", "0", "no", "off", "غیرفعال"].includes(normalized)) return false;
+  return fallback;
 }
 
 function stringArray(value: unknown): string[] {
@@ -155,6 +175,21 @@ function updateArray(value: unknown): JsonRecord[] {
       };
     })
     .filter((item): item is JsonRecord => item !== null);
+}
+
+function faqArray(value: unknown): JsonRecord[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .map((item): JsonRecord | null => {
+      if (!item || typeof item !== "object") return null;
+      const record = item as JsonRecord;
+      const question = str(record.question ?? record.title ?? record.q);
+      const answer = str(record.answer ?? record.description ?? record.body ?? record.a);
+      if (!question || !answer) return null;
+      return { question, answer };
+    })
+    .filter((item): item is JsonRecord => item !== null)
+    .slice(0, 8);
 }
 
 function objectArray(value: unknown): JsonRecord[] {
@@ -339,6 +374,17 @@ function buildMetadata(args: {
   const badges = badgeArray(args.payload.badges ?? meta.badges, tags);
   const relatedProducts = stringArray(args.payload.relatedProducts ?? meta.relatedProducts);
   const updates = updateArray(args.payload.updates ?? meta.updates);
+  const faq = faqArray(args.payload.faq ?? meta.faq);
+  const problem = str(args.payload.problem ?? meta.problem);
+  const solution = str(args.payload.solution ?? meta.solution);
+  const competitiveAdvantage = str(args.payload.competitiveAdvantage ?? meta.competitiveAdvantage);
+  const businessModel = str(args.payload.businessModel ?? meta.businessModel);
+  const targetMarkets = str(args.payload.targetMarkets ?? meta.targetMarkets);
+  const relatedLinks = str(args.payload.relatedLinks ?? meta.relatedLinks);
+  const notes = str(args.payload.notes ?? meta.notes);
+  const allowVotes = bool(args.payload.allowVotes ?? meta.allowVotes, true);
+  const allowDiscussions = bool(args.payload.allowDiscussions ?? meta.allowDiscussions, true);
+  const allowSupport = bool(args.payload.allowSupport ?? meta.allowSupport, true);
   const features = stringArray(args.payload.features ?? meta.features);
   const suitableFor = stringArray(args.payload.suitableFor ?? meta.suitableFor);
   const videoUrl = str(args.payload.videoUrl ?? meta.videoUrl);
@@ -403,6 +449,8 @@ function buildMetadata(args: {
       ...(platform ? [{ label: "پلتفرم", value: platform }] : []),
       ...(language ? [{ label: "زبان", value: language }] : []),
       ...(accessModel ? [{ label: "مدل دسترسی", value: accessModel }] : []),
+      ...(businessModel ? [{ label: "مدل کسب‌وکار", value: businessModel }] : []),
+      ...(targetMarkets ? [{ label: "بازار هدف", value: targetMarkets }] : []),
     ],
     stats: meta.stats ?? { supporters: "0", followers: "0", discussions: "0", rank: "—" },
     reactions: meta.reactions ?? [
@@ -413,6 +461,17 @@ function buildMetadata(args: {
       { key: "more", label: "اطلاعات بیشتری می‌خوام", count: "0", icon: "ℹ️" },
     ],
     updates,
+    faq,
+    problem,
+    solution,
+    competitiveAdvantage,
+    businessModel,
+    targetMarkets,
+    relatedLinks,
+    notes,
+    allowVotes,
+    allowDiscussions,
+    allowSupport,
     discussions: meta.discussions ?? [],
     documents,
     platform,
@@ -489,6 +548,7 @@ function toAdminProduct(p: any) {
   const badges = badgeArray(meta.badges, tags);
   const relatedProducts = stringArray(meta.relatedProducts);
   const updates = updateArray(meta.updates);
+  const faq = faqArray(meta.faq);
   const scheduledApprovalAt = str(meta.scheduledApprovalAt);
   const launchAt = str(meta.launchAt);
   return {
@@ -519,6 +579,17 @@ function toAdminProduct(p: any) {
     badges,
     relatedProducts,
     updates,
+    faq,
+    problem: str(meta.problem),
+    solution: str(meta.solution),
+    competitiveAdvantage: str(meta.competitiveAdvantage),
+    businessModel: str(meta.businessModel),
+    targetMarkets: str(meta.targetMarkets),
+    relatedLinks: str(meta.relatedLinks),
+    notes: str(meta.notes),
+    allowVotes: bool(meta.allowVotes, true),
+    allowDiscussions: bool(meta.allowDiscussions, true),
+    allowSupport: bool(meta.allowSupport, true),
     features: stringArray(meta.features),
     suitableFor: stringArray(meta.suitableFor),
     contact,
