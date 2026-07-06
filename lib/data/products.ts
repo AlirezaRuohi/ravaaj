@@ -736,7 +736,7 @@ export async function dbCreateProduct(input: ProductSubmission, owner: { id: str
 export async function dbUpdateProduct(
   slug: string,
   userId: string,
-  fields: { name?: string; tagline?: string; shortDescription?: string; description?: string; category?: string; stage?: string; tags?: unknown; iconUrl?: string; iconImageUrl?: string; iconImageName?: string; coverUrl?: string; coverImageUrl?: string; coverImageName?: string; videoUrl?: string; videoFileUrl?: string; gallery?: unknown; galleryUrls?: unknown; galleryNames?: unknown; documents?: unknown; features?: unknown; suitableFor?: unknown; problem?: string; solution?: string; competitiveAdvantage?: string; businessModel?: string; targetMarkets?: string; faq?: string; relatedLinks?: string; notes?: string; allowVotes?: boolean; allowDiscussions?: boolean; allowSupport?: boolean; publishMode?: string; scheduledAt?: string; badges?: unknown; relatedProducts?: unknown; updates?: unknown; website?: string; platform?: string; language?: string; accessModel?: string; launchAt?: string },
+  fields: { name?: string; tagline?: string; shortDescription?: string; description?: string; category?: string; stage?: string; tags?: unknown; iconUrl?: string; iconImageUrl?: string; iconImageName?: string; coverUrl?: string; coverImageUrl?: string; coverImageName?: string; videoUrl?: string; videoFileUrl?: string; gallery?: unknown; galleryUrls?: unknown; galleryNames?: unknown; documents?: unknown; features?: unknown; suitableFor?: unknown; problem?: string; solution?: string; competitiveAdvantage?: string; businessModel?: string; targetMarkets?: string; faq?: unknown; relatedLinks?: string; notes?: string; allowVotes?: boolean; allowDiscussions?: boolean; allowSupport?: boolean; publishMode?: string; scheduledAt?: string; badges?: unknown; relatedProducts?: unknown; updates?: unknown; website?: string; platform?: string; language?: string; accessModel?: string; launchAt?: string },
 ) {
   const p = await prisma.product.findUnique({ where: { slug }, select: { creatorId: true, metadata: true, coverImage: true, gallery: true, title: true, tags: true } });
   if (!p) return { ok: false as const, status: 404, error: "Product not found" };
@@ -770,7 +770,22 @@ export async function dbUpdateProduct(
   if (typeof fields.competitiveAdvantage === "string") meta.competitiveAdvantage = fields.competitiveAdvantage.trim();
   if (typeof fields.businessModel === "string") meta.businessModel = fields.businessModel.trim();
   if (typeof fields.targetMarkets === "string") meta.targetMarkets = fields.targetMarkets.trim();
-  if (typeof fields.faq === "string") meta.faq = fields.faq.trim();
+  if (fields.faq !== undefined) {
+    if (Array.isArray(fields.faq)) {
+      meta.faq = fields.faq
+        .map((item) => {
+          if (!item || typeof item !== "object" || Array.isArray(item)) return null;
+          const record = item as Record<string, unknown>;
+          const question = textValue(record.question ?? record.q ?? record.title);
+          const answer = textValue(record.answer ?? record.a ?? record.description ?? record.body);
+          return question && answer ? { question, answer } : null;
+        })
+        .filter((item): item is { question: string; answer: string } => item !== null)
+        .slice(0, 8);
+    } else if (typeof fields.faq === "string") {
+      meta.faq = fields.faq.trim();
+    }
+  }
   if (typeof fields.relatedLinks === "string") meta.relatedLinks = fields.relatedLinks.trim();
   if (typeof fields.notes === "string") meta.notes = fields.notes.trim();
   if (Array.isArray(fields.documents)) meta.documents = fields.documents;
