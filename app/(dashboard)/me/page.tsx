@@ -3227,6 +3227,68 @@ function ProductManageDetail({
               </div>
             </div>
           </SectionShell>
+          <section className="dashboard-card scroll-mt-24 p-3 sm:p-4">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2 text-right">
+                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-violet-50 text-violet-700 ring-1 ring-violet-100">
+                  <HelpCircle className="h-4 w-4" />
+                </span>
+                <div>
+                  <h2 className="text-sm font-black text-slate-950">پرسش‌های متداول محصول</h2>
+                  <p className="mt-0.5 text-[11px] font-bold leading-5 text-slate-500">سؤال و جواب‌های صفحه جزئیات محصول را اینجا مدیریت کن.</p>
+                </div>
+              </div>
+              <span className="rounded-full bg-violet-50 px-3 py-1 text-[10px] font-black text-violet-700 ring-1 ring-violet-100">{editValues.faq.length.toLocaleString("fa-IR")} / ۸</span>
+            </div>
+
+            <div className="space-y-3">
+              {productEditError ? <p className="rounded-2xl bg-rose-50 px-3 py-2.5 text-[11px] font-black text-rose-600 ring-1 ring-rose-100">{productEditError}</p> : null}
+
+              <div className="rounded-2xl border border-slate-100 bg-slate-50/70 p-3">
+                <div className="grid gap-2.5 md:grid-cols-[minmax(0,0.92fr)_minmax(0,1.08fr)]">
+                  <DashboardEditInput label="سؤال" value={faqQuestionDraft} onChange={setFaqQuestionDraft} />
+                  <DashboardEditTextArea label="پاسخ" value={faqAnswerDraft} onChange={setFaqAnswerDraft} rows={1} />
+                </div>
+                <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                  <button type="button" onClick={submitFaqDraft} disabled={!faqQuestionDraft.trim() || !faqAnswerDraft.trim() || (editingFaqIndex === null && editValues.faq.length >= 8) || savingProductChanges} className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-violet-700 px-3 text-[11px] font-black text-white transition hover:bg-violet-800 disabled:cursor-not-allowed disabled:opacity-50">
+                    {savingProductChanges ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : editingFaqIndex === null ? <Plus className="h-3.5 w-3.5" /> : <Pencil className="h-3.5 w-3.5" />}
+                    {editingFaqIndex === null ? "افزودن پرسش" : "ذخیره ویرایش پرسش"}
+                  </button>
+                  {editingFaqIndex !== null ? (
+                    <button type="button" onClick={resetFaqDraft} disabled={savingProductChanges} className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-white px-3 text-[11px] font-black text-slate-500 ring-1 ring-slate-200 transition hover:bg-slate-50 hover:text-slate-700 disabled:cursor-not-allowed disabled:opacity-50">
+                      <X className="h-3.5 w-3.5" /> انصراف از ویرایش
+                    </button>
+                  ) : null}
+                  {editValues.faq.length >= 8 && editingFaqIndex === null ? <span className="text-[10px] font-black text-amber-600">حداکثر ۸ پرسش قابل ثبت است.</span> : null}
+                </div>
+              </div>
+
+              {editValues.faq.length ? (
+                <div className="space-y-2">
+                  {editValues.faq.map((faq, index) => (
+                    <article key={`${faq.question}-${faq.answer}-${index}`} className={cn("group rounded-2xl border bg-white p-3 transition hover:border-violet-100 hover:shadow-[0_12px_28px_rgba(76,29,149,0.07)]", editingFaqIndex === index ? "border-violet-200 ring-4 ring-violet-50" : "border-slate-100")}>
+                      <div className="flex items-start justify-between gap-3">
+                        <button type="button" onClick={() => startEditFaqDraft(index)} disabled={savingProductChanges} className="min-w-0 flex-1 text-right disabled:cursor-not-allowed disabled:opacity-70" aria-label="ویرایش پرسش متداول">
+                          <p className="text-[11px] font-black leading-6 text-slate-900">{faq.question}</p>
+                          <p className="mt-1.5 whitespace-pre-line border-t border-slate-100 pt-1.5 text-[11px] font-bold leading-6 text-slate-500">{faq.answer}</p>
+                        </button>
+                        <div className="flex shrink-0 items-center gap-1">
+                          <button type="button" onClick={() => startEditFaqDraft(index)} disabled={savingProductChanges} className="grid h-7 w-7 place-items-center rounded-lg text-slate-300 transition hover:bg-violet-50 hover:text-violet-600 disabled:cursor-not-allowed disabled:opacity-50" aria-label="ویرایش پرسش">
+                            <Pencil className="h-3.5 w-3.5" />
+                          </button>
+                          <button type="button" onClick={() => removeFaqDraft(index)} disabled={savingProductChanges} className="grid h-7 w-7 place-items-center rounded-lg text-slate-300 transition hover:bg-rose-50 hover:text-rose-500 disabled:cursor-not-allowed disabled:opacity-50" aria-label="حذف پرسش">
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              ) : (
+                <p className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-5 text-center text-[11px] font-black text-slate-400">هنوز پرسش متداولی برای این محصول ثبت نشده است.</p>
+              )}
+            </div>
+          </section>
         </div>
 
         <div className="space-y-5">
@@ -3341,68 +3403,6 @@ function ProductManageDetail({
         </div>
       </section>
 
-      <section className="dashboard-card scroll-mt-24 p-3 sm:p-4">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2 text-right">
-            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-violet-50 text-violet-700 ring-1 ring-violet-100">
-              <HelpCircle className="h-4 w-4" />
-            </span>
-            <div>
-              <h2 className="text-sm font-black text-slate-950">پرسش‌های متداول محصول</h2>
-              <p className="mt-0.5 text-[11px] font-bold leading-5 text-slate-500">سؤال و جواب‌های صفحه جزئیات محصول را اینجا مدیریت کن.</p>
-            </div>
-          </div>
-          <span className="rounded-full bg-violet-50 px-3 py-1 text-[10px] font-black text-violet-700 ring-1 ring-violet-100">{editValues.faq.length.toLocaleString("fa-IR")} / ۸</span>
-        </div>
-
-        <div className="space-y-3">
-          {productEditError ? <p className="rounded-2xl bg-rose-50 px-3 py-2.5 text-[11px] font-black text-rose-600 ring-1 ring-rose-100">{productEditError}</p> : null}
-
-          <div className="rounded-2xl border border-slate-100 bg-slate-50/70 p-3">
-            <div className="grid gap-2.5 md:grid-cols-[minmax(0,0.92fr)_minmax(0,1.08fr)]">
-              <DashboardEditInput label="سؤال" value={faqQuestionDraft} onChange={setFaqQuestionDraft} />
-              <DashboardEditTextArea label="پاسخ" value={faqAnswerDraft} onChange={setFaqAnswerDraft} rows={1} />
-            </div>
-            <div className="mt-2.5 flex flex-wrap items-center gap-2">
-              <button type="button" onClick={submitFaqDraft} disabled={!faqQuestionDraft.trim() || !faqAnswerDraft.trim() || (editingFaqIndex === null && editValues.faq.length >= 8) || savingProductChanges} className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-violet-700 px-3 text-[11px] font-black text-white transition hover:bg-violet-800 disabled:cursor-not-allowed disabled:opacity-50">
-                {savingProductChanges ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : editingFaqIndex === null ? <Plus className="h-3.5 w-3.5" /> : <Pencil className="h-3.5 w-3.5" />}
-                {editingFaqIndex === null ? "افزودن پرسش" : "ذخیره ویرایش پرسش"}
-              </button>
-              {editingFaqIndex !== null ? (
-                <button type="button" onClick={resetFaqDraft} disabled={savingProductChanges} className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-white px-3 text-[11px] font-black text-slate-500 ring-1 ring-slate-200 transition hover:bg-slate-50 hover:text-slate-700 disabled:cursor-not-allowed disabled:opacity-50">
-                  <X className="h-3.5 w-3.5" /> انصراف از ویرایش
-                </button>
-              ) : null}
-              {editValues.faq.length >= 8 && editingFaqIndex === null ? <span className="text-[10px] font-black text-amber-600">حداکثر ۸ پرسش قابل ثبت است.</span> : null}
-            </div>
-          </div>
-
-          {editValues.faq.length ? (
-            <div className="space-y-2">
-              {editValues.faq.map((faq, index) => (
-                <article key={`${faq.question}-${faq.answer}-${index}`} className={cn("group rounded-2xl border bg-white p-3 transition hover:border-violet-100 hover:shadow-[0_12px_28px_rgba(76,29,149,0.07)]", editingFaqIndex === index ? "border-violet-200 ring-4 ring-violet-50" : "border-slate-100")}>
-                  <div className="flex items-start justify-between gap-3">
-                    <button type="button" onClick={() => startEditFaqDraft(index)} disabled={savingProductChanges} className="min-w-0 flex-1 text-right disabled:cursor-not-allowed disabled:opacity-70" aria-label="ویرایش پرسش متداول">
-                      <p className="text-[11px] font-black leading-6 text-slate-900">{faq.question}</p>
-                      <p className="mt-1.5 whitespace-pre-line border-t border-slate-100 pt-1.5 text-[11px] font-bold leading-6 text-slate-500">{faq.answer}</p>
-                    </button>
-                    <div className="flex shrink-0 items-center gap-1">
-                      <button type="button" onClick={() => startEditFaqDraft(index)} disabled={savingProductChanges} className="grid h-7 w-7 place-items-center rounded-lg text-slate-300 transition hover:bg-violet-50 hover:text-violet-600 disabled:cursor-not-allowed disabled:opacity-50" aria-label="ویرایش پرسش">
-                        <Pencil className="h-3.5 w-3.5" />
-                      </button>
-                      <button type="button" onClick={() => removeFaqDraft(index)} disabled={savingProductChanges} className="grid h-7 w-7 place-items-center rounded-lg text-slate-300 transition hover:bg-rose-50 hover:text-rose-500 disabled:cursor-not-allowed disabled:opacity-50" aria-label="حذف پرسش">
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  </div>
-                </article>
-              ))}
-            </div>
-          ) : (
-            <p className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-5 text-center text-[11px] font-black text-slate-400">هنوز پرسش متداولی برای این محصول ثبت نشده است.</p>
-          )}
-        </div>
-      </section>
     </div>
   );
 }
