@@ -2197,6 +2197,7 @@ function ProductManageDetail({
   const [productEditError, setProductEditError] = useState<string | null>(null);
   const [faqQuestionDraft, setFaqQuestionDraft] = useState("");
   const [faqAnswerDraft, setFaqAnswerDraft] = useState("");
+  const [editingFaqIndex, setEditingFaqIndex] = useState<number | null>(null);
   const [relatedProductDraft, setRelatedProductDraft] = useState("");
 
   useEffect(() => {
@@ -2264,6 +2265,9 @@ function ProductManageDetail({
         const nextEditValues = productEditValuesFromRecord(p, item);
         setEditValues(nextEditValues);
         setSavedEditValues(nextEditValues);
+        setFaqQuestionDraft("");
+        setFaqAnswerDraft("");
+        setEditingFaqIndex(null);
         setUpdates(normalizeProductUpdatesForDashboard(p.updates));
         resetProductUpdateEditor();
       })
@@ -2285,30 +2289,82 @@ function ProductManageDetail({
     return () => { active = false; };
   }, [item.slug]);
 
-  const normalizedEditValues = normalizeProductEditValues(editValues);
-  const productFaqSignature = (items: ProductFaqItem[]) => JSON.stringify(items.map((item) => ({ question: item.question.trim(), answer: item.answer.trim() })));
-  const productEditDirty = productFaqSignature(normalizedEditValues.faq) !== productFaqSignature(savedEditValues.faq);
-
   function setEditField<K extends keyof ProductEditValues>(key: K, value: ProductEditValues[K]) {
     setEditValues((current) => normalizeProductEditValues({ ...current, [key]: value }));
   }
 
-  function resetProductChanges() {
-    setEditValues(savedEditValues);
+  async function persistFaqChanges(nextFaq: ProductFaqItem[], successTitle: string) {
+    if (savingProductChanges) return false;
+    const normalizedFaq = normalizeProductEditValues({ ...editValues, faq: nextFaq }).faq;
+    const previousValues = savedEditValues;
     setProductEditError(null);
-    setFaqQuestionDraft("");
-    setFaqAnswerDraft("");
-    setRelatedProductDraft("");
-    resetBadgeEditor();
+    setSavingProductChanges(true);
+    try {
+      const res = await fetch(`/api/products/${encodeURIComponent(item.slug)}`, {
+        method: "PATCH",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ faq: normalizedFaq }),
+      });
+      if (!res.ok) {
+        setEditValues(previousValues);
+        setProductEditError("ثبت تغییرات پرسش‌های متداول ناموفق بود. دوباره تلاش کن.");
+        showDashboardToast({ type: "error", title: "ثبت تغییرات FAQ ناموفق بود" });
+        return false;
+      }
+      const nextValues = normalizeProductEditValues({ ...previousValues, ...editValues, faq: normalizedFaq });
+      setSavedEditValues(nextValues);
+      setEditValues(nextValues);
+      onMediaSaved?.({ faq: normalizedFaq });
+      showDashboardToast({ type: "success", title: successTitle });
+      return true;
+    } catch {
+      setEditValues(previousValues);
+      setProductEditError("خطا در ارتباط با سرور برای ثبت تغییرات پرسش‌های متداول.");
+      showDashboardToast({ type: "error", title: "ثبت تغییرات FAQ ناموفق بود" });
+      return false;
+    } finally {
+      setSavingProductChanges(false);
+    }
   }
 
-  function addFaqDraft() {
-    const question = faqQuestionDraft.trim();
-    const answer = faqAnswerDraft.trim();
-    if (!question || !answer || editValues.faq.length >= 8) return;
-    setEditField("faq", [...editValues.faq, { question, answer }]);
+  function resetFaqDraft() {
     setFaqQuestionDraft("");
     setFaqAnswerDraft("");
+    setEditingFaqIndex(null);
+  }
+
+  async function submitFaqDraft() {
+    const question = faqQuestionDraft.trim();
+    const answer = faqAnswerDraft.trim();
+    if (!question || !answer || savingProductChanges) return;
+    if (editingFaqIndex === null && editValues.faq.length >= 8) return;
+    const nextFaq = editingFaqIndex === null
+      ? [...editValues.faq, { question, answer }]
+      : editValues.faq.map((faq, itemIndex) => (itemIndex === editingFaqIndex ? { question, answer } : faq));
+    setEditField("faq", nextFaq);
+    const saved = await persistFaqChanges(nextFaq, editingFaqIndex === null ? "پرسش متداول محصول ثبت شد" : "پرسش متداول محصول ویرایش شد");
+    if (saved) resetFaqDraft();
+  }
+
+  function startEditFaqDraft(index: number) {
+    if (savingProductChanges) return;
+    const faq = editValues.faq[index];
+    if (!faq) return;
+    setFaqQuestionDraft(faq.question);
+    setFaqAnswerDraft(faq.answer);
+    setEditingFaqIndex(index);
+  }
+
+  async function removeFaqDraft(index: number) {
+    if (savingProductChanges) return;
+    const nextFaq = editValues.faq.filter((_, itemIndex) => itemIndex !== index);
+    setEditField("faq", nextFaq);
+    const saved = await persistFaqChanges(nextFaq, "پرسش متداول محصول حذف شد");
+    if (saved) {
+      if (editingFaqIndex === index) resetFaqDraft();
+      else if (editingFaqIndex !== null && editingFaqIndex > index) setEditingFaqIndex(editingFaqIndex - 1);
+    }
   }
 
   function addRelatedProductDraft() {
@@ -2316,36 +2372,6 @@ function ProductManageDetail({
     if (!value || editValues.relatedProducts.includes(value) || editValues.relatedProducts.length >= 8) return;
     setEditField("relatedProducts", [...editValues.relatedProducts, value]);
     setRelatedProductDraft("");
-  }
-
-  async function saveProductChanges() {
-    const values = normalizeProductEditValues(editValues);
-    if (savingProductChanges) return;
-    setSavingProductChanges(true);
-    setProductEditError(null);
-    try {
-      const res = await fetch(`/api/products/${encodeURIComponent(item.slug)}`, {
-        method: "PATCH",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ faq: values.faq }),
-      });
-      if (!res.ok) {
-        setProductEditError("ثبت پرسش‌های متداول ناموفق بود. دوباره تلاش کن.");
-        showDashboardToast({ type: "error", title: "ثبت پرسش‌های متداول ناموفق بود" });
-        return;
-      }
-      const nextValues = normalizeProductEditValues({ ...savedEditValues, faq: values.faq });
-      setSavedEditValues(nextValues);
-      setEditValues(nextValues);
-      onMediaSaved?.({ faq: values.faq });
-      showDashboardToast({ type: "success", title: "پرسش‌های متداول محصول ثبت شد" });
-    } catch {
-      setProductEditError("خطا در ارتباط با سرور برای ثبت پرسش‌های متداول.");
-      showDashboardToast({ type: "error", title: "ثبت پرسش‌های متداول ناموفق بود" });
-    } finally {
-      setSavingProductChanges(false);
-    }
   }
 
   async function uploadMedia(file: File | undefined, kind: "image" | "video") {
@@ -2836,12 +2862,6 @@ function ProductManageDetail({
                 <Clock className="h-4 w-4" /> در انتظار تأیید
               </span>
             )}
-            {productEditDirty ? (
-              <button type="button" onClick={() => { void saveProductChanges(); }} disabled={savingProductChanges} className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-4 text-xs font-black text-white shadow-lg shadow-emerald-100 transition hover:-translate-y-0.5 hover:bg-emerald-700 disabled:translate-y-0 disabled:opacity-60">
-                {savingProductChanges ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
-                {savingProductChanges ? "در حال ثبت…" : "ثبت تغییرات محصول"}
-              </button>
-            ) : null}
             <button type="button" onClick={onDelete} className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl border border-rose-100 bg-white px-4 text-xs font-black text-rose-500 transition hover:bg-rose-50">
               <Trash2 className="h-4 w-4" /> حذف
             </button>
@@ -3336,49 +3356,51 @@ function ProductManageDetail({
         </div>
 
         <div className="space-y-3">
-          {productEditDirty ? (
-            <div className="flex flex-col gap-2 rounded-2xl border border-emerald-100 bg-emerald-50/70 p-2.5 sm:flex-row sm:items-center sm:justify-between">
-              <p className="text-[11px] font-black text-emerald-700">تغییرات FAQ هنوز ثبت نشده است.</p>
-              <div className="flex gap-2">
-                <button type="button" onClick={resetProductChanges} disabled={savingProductChanges} className="h-9 rounded-xl bg-white px-3 text-[11px] font-black text-slate-500 ring-1 ring-slate-100 transition hover:bg-slate-50 disabled:opacity-60">لغو</button>
-                <button type="button" onClick={() => { void saveProductChanges(); }} disabled={savingProductChanges} className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3 text-[11px] font-black text-white shadow-lg shadow-emerald-100 transition hover:-translate-y-0.5 hover:bg-emerald-700 disabled:translate-y-0 disabled:opacity-60">
-                  {savingProductChanges ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
-                  {savingProductChanges ? "در حال ثبت…" : "ثبت تغییرات"}
-                </button>
-              </div>
-            </div>
-          ) : null}
           {productEditError ? <p className="rounded-2xl bg-rose-50 px-3 py-2.5 text-[11px] font-black text-rose-600 ring-1 ring-rose-100">{productEditError}</p> : null}
 
-          <div className="grid gap-3 lg:grid-cols-[minmax(0,0.9fr)_minmax(280px,1.1fr)]">
-            <div className="grid gap-2.5 rounded-2xl border border-slate-100 bg-slate-50/70 p-3">
+          <div className="rounded-2xl border border-slate-100 bg-slate-50/70 p-3">
+            <div className="grid gap-2.5 md:grid-cols-[minmax(0,0.92fr)_minmax(0,1.08fr)]">
               <DashboardEditInput label="سؤال" value={faqQuestionDraft} onChange={setFaqQuestionDraft} />
-              <DashboardEditTextArea label="پاسخ" value={faqAnswerDraft} onChange={setFaqAnswerDraft} rows={2} />
-              <button type="button" onClick={addFaqDraft} disabled={!faqQuestionDraft.trim() || !faqAnswerDraft.trim() || editValues.faq.length >= 8} className="inline-flex h-9 w-fit items-center gap-1.5 rounded-xl bg-violet-700 px-3 text-[11px] font-black text-white transition hover:bg-violet-800 disabled:opacity-50">
-                <Plus className="h-3.5 w-3.5" /> افزودن پرسش
-              </button>
+              <DashboardEditTextArea label="پاسخ" value={faqAnswerDraft} onChange={setFaqAnswerDraft} rows={1} />
             </div>
+            <div className="mt-2.5 flex flex-wrap items-center gap-2">
+              <button type="button" onClick={submitFaqDraft} disabled={!faqQuestionDraft.trim() || !faqAnswerDraft.trim() || (editingFaqIndex === null && editValues.faq.length >= 8) || savingProductChanges} className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-violet-700 px-3 text-[11px] font-black text-white transition hover:bg-violet-800 disabled:cursor-not-allowed disabled:opacity-50">
+                {savingProductChanges ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : editingFaqIndex === null ? <Plus className="h-3.5 w-3.5" /> : <Pencil className="h-3.5 w-3.5" />}
+                {editingFaqIndex === null ? "افزودن پرسش" : "ذخیره ویرایش پرسش"}
+              </button>
+              {editingFaqIndex !== null ? (
+                <button type="button" onClick={resetFaqDraft} disabled={savingProductChanges} className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-white px-3 text-[11px] font-black text-slate-500 ring-1 ring-slate-200 transition hover:bg-slate-50 hover:text-slate-700 disabled:cursor-not-allowed disabled:opacity-50">
+                  <X className="h-3.5 w-3.5" /> انصراف از ویرایش
+                </button>
+              ) : null}
+              {editValues.faq.length >= 8 && editingFaqIndex === null ? <span className="text-[10px] font-black text-amber-600">حداکثر ۸ پرسش قابل ثبت است.</span> : null}
+            </div>
+          </div>
 
-            {editValues.faq.length ? (
-              <div className="max-h-72 space-y-2 overflow-auto rounded-2xl border border-slate-100 bg-white/70 p-2 ravaj-scroll">
-                {editValues.faq.map((faq, index) => (
-                  <article key={`${faq.question}-${index}`} className="group rounded-2xl border border-slate-100 bg-white p-3 transition hover:border-violet-100 hover:shadow-[0_12px_28px_rgba(76,29,149,0.07)]">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0 flex-1">
-                        <p className="text-[11px] font-black leading-6 text-slate-900">{faq.question}</p>
-                        <p className="mt-1.5 whitespace-pre-line border-t border-slate-100 pt-1.5 text-[11px] font-bold leading-6 text-slate-500">{faq.answer}</p>
-                      </div>
-                      <button type="button" onClick={() => setEditField("faq", editValues.faq.filter((_, itemIndex) => itemIndex !== index))} className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-slate-300 transition hover:bg-rose-50 hover:text-rose-500" aria-label="حذف پرسش">
+          {editValues.faq.length ? (
+            <div className="space-y-2">
+              {editValues.faq.map((faq, index) => (
+                <article key={`${faq.question}-${faq.answer}-${index}`} className={cn("group rounded-2xl border bg-white p-3 transition hover:border-violet-100 hover:shadow-[0_12px_28px_rgba(76,29,149,0.07)]", editingFaqIndex === index ? "border-violet-200 ring-4 ring-violet-50" : "border-slate-100")}>
+                  <div className="flex items-start justify-between gap-3">
+                    <button type="button" onClick={() => startEditFaqDraft(index)} disabled={savingProductChanges} className="min-w-0 flex-1 text-right disabled:cursor-not-allowed disabled:opacity-70" aria-label="ویرایش پرسش متداول">
+                      <p className="text-[11px] font-black leading-6 text-slate-900">{faq.question}</p>
+                      <p className="mt-1.5 whitespace-pre-line border-t border-slate-100 pt-1.5 text-[11px] font-bold leading-6 text-slate-500">{faq.answer}</p>
+                    </button>
+                    <div className="flex shrink-0 items-center gap-1">
+                      <button type="button" onClick={() => startEditFaqDraft(index)} disabled={savingProductChanges} className="grid h-7 w-7 place-items-center rounded-lg text-slate-300 transition hover:bg-violet-50 hover:text-violet-600 disabled:cursor-not-allowed disabled:opacity-50" aria-label="ویرایش پرسش">
+                        <Pencil className="h-3.5 w-3.5" />
+                      </button>
+                      <button type="button" onClick={() => removeFaqDraft(index)} disabled={savingProductChanges} className="grid h-7 w-7 place-items-center rounded-lg text-slate-300 transition hover:bg-rose-50 hover:text-rose-500 disabled:cursor-not-allowed disabled:opacity-50" aria-label="حذف پرسش">
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
                     </div>
-                  </article>
-                ))}
-              </div>
-            ) : (
-              <p className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-5 text-center text-[11px] font-black text-slate-400">هنوز پرسش متداولی برای این محصول ثبت نشده است.</p>
-            )}
-          </div>
+                  </div>
+                </article>
+              ))}
+            </div>
+          ) : (
+            <p className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-5 text-center text-[11px] font-black text-slate-400">هنوز پرسش متداولی برای این محصول ثبت نشده است.</p>
+          )}
         </div>
       </section>
     </div>
