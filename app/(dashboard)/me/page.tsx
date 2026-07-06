@@ -1578,6 +1578,8 @@ const PRODUCT_EDIT_CATEGORIES = ["اپلیکیشن موبایل", "وب‌سای
 const PRODUCT_EDIT_STAGES = ["ایده اولیه", "در حال ساخت", "نسخه آزمایشی", "آماده عرضه"];
 const PRODUCT_EDIT_LANGUAGES = ["فارسی", "انگلیسی", "فارسی و انگلیسی", "چندزبانه", "وابسته به بازار هدف"];
 const PRODUCT_EDIT_ACCESS_MODELS = ["رایگان", "پرداخت یک‌باره", "اشتراک ماهانه", "فریمیوم", "دعوت‌نامه‌ای", "سفارشی"];
+const PRODUCT_EDIT_BUSINESS_MODELS = ["فروش مستقیم", "اشتراک", "فریمیوم", "کمیسیون", "تبلیغات", "درآمد هنوز مشخص نیست"];
+const PRODUCT_EDIT_TARGET_MARKETS = ["ایران", "فارسی‌زبانان", "خاورمیانه", "بازار جهانی", "بازار محلی"];
 const PRODUCT_EDIT_PLATFORMS = ["وب", "SaaS", "Android", "iOS", "Android و iOS", "PWA", "دسکتاپ", "موبایل", "افزونه مرورگر", "بات تلگرام", "API", "ویدیو", "متن", "صوت", "دوره آنلاین"];
 const PRODUCT_EDIT_DEFAULT_TAGS = ["نوآوری", "کسب‌وکار", "کاربردی"];
 const PRODUCT_EDIT_TAG_SUGGESTIONS: Record<string, string[]> = {
@@ -3082,85 +3084,31 @@ function ProductManageDetail({
             <div className="space-y-4">
               {productEditError ? <p className="rounded-2xl bg-rose-50 px-3 py-2.5 text-[11px] font-black text-rose-600 ring-1 ring-rose-100">{productEditError}</p> : null}
 
-              <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(300px,0.72fr)]">
-                <div className="rounded-3xl bg-slate-50/70 p-4 ring-1 ring-slate-100">
-                  <div className="mb-4 flex items-center gap-2 text-right">
-                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-2xl bg-white text-violet-700 ring-1 ring-violet-100"><Sparkles className="h-4 w-4" /></span>
-                    <h3 className="text-sm font-black text-slate-950">جزئیات محصول</h3>
-                  </div>
-                  <div className="grid gap-3 md:grid-cols-2">
-                    <DashboardEditInput label="نام محصول" value={editValues.name} onChange={(v) => setEditField("name", v)} />
-                    <DashboardEditSelect label="دسته‌بندی" value={editValues.category} onChange={(v) => setEditField("category", v)} options={PRODUCT_EDIT_CATEGORIES} placeholder="انتخاب دسته‌بندی" />
-                    <div className="md:col-span-2">
-                      <DashboardEditTextArea label="توضیح کوتاه" value={editValues.shortDescription || editValues.tagline} onChange={setProductSummaryField} maxLength={PRODUCT_SHORT_DESCRIPTION_MAX_LENGTH} rows={2} />
-                    </div>
-                    <div className="md:col-span-2">
-                      <DashboardEditTextArea label="معرفی کامل محصول" value={editValues.description} onChange={(v) => setEditField("description", v)} maxLength={PRODUCT_DESCRIPTION_MAX_LENGTH} rows={5} />
-                    </div>
-                    <DashboardEditTextArea label="مسئله‌ای که حل می‌کند" value={editValues.problem} onChange={(v) => setEditField("problem", v)} rows={3} />
-                    <DashboardEditTextArea label="راه‌حل و ارزش پیشنهادی" value={editValues.solution} onChange={(v) => setEditField("solution", v)} rows={3} />
-                    <div className="md:col-span-2">
-                      <DashboardEditInput label="مزیت رقابتی" value={editValues.competitiveAdvantage} onChange={(v) => setEditField("competitiveAdvantage", v)} />
-                    </div>
-                  </div>
+              <div className="rounded-3xl border border-slate-100 bg-white/70 p-4 text-right shadow-[0_18px_45px_rgba(15,23,42,0.035)]">
+                <div className="mb-4 flex items-center gap-2">
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-2xl bg-violet-50 text-violet-700 ring-1 ring-violet-100"><Sparkles className="h-4 w-4" /></span>
+                  <h3 className="text-sm font-black text-slate-950">جزئیات محصول</h3>
                 </div>
 
-                <aside className="space-y-4">
-                  <div className="rounded-3xl bg-white p-4 ring-1 ring-slate-100">
-                    <div className="mb-4 flex items-center gap-2 text-right">
-                      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-2xl bg-violet-50 text-violet-700"><Gauge className="h-4 w-4" /></span>
-                      <h3 className="text-sm font-black text-slate-950">وضعیت و دسترسی</h3>
-                    </div>
-                    <div className="grid gap-3">
-                      <DashboardEditSelect label="وضعیت توسعه" value={editValues.stage} onChange={(v) => setEditField("stage", v)} options={PRODUCT_EDIT_STAGES} placeholder="انتخاب وضعیت" />
-                      <DashboardEditSelect label="پلتفرم" value={editValues.platform} onChange={(v) => setEditField("platform", v)} options={PRODUCT_EDIT_PLATFORMS} placeholder="انتخاب پلتفرم" />
-                      <DashboardEditSelect label="زبان" value={editValues.language} onChange={(v) => setEditField("language", v)} options={PRODUCT_EDIT_LANGUAGES} placeholder="انتخاب زبان" />
-                      <DashboardEditSelect label="نوع دسترسی" value={editValues.accessModel} onChange={(v) => setEditField("accessModel", v)} options={PRODUCT_EDIT_ACCESS_MODELS} placeholder="انتخاب نوع دسترسی" />
-                      <DashboardEditInput label="لینک رسمی" value={editValues.website} onChange={(v) => setEditField("website", v)} dir="ltr" />
-                    </div>
+                <div className="grid gap-3 md:grid-cols-2">
+                  <DashboardEditInput label="نام محصول" value={editValues.name} onChange={(v) => setEditField("name", v)} />
+                  <DashboardEditSelect label="دسته‌بندی" value={editValues.category} onChange={(v) => setEditField("category", v)} options={PRODUCT_EDIT_CATEGORIES} placeholder="انتخاب دسته‌بندی" />
+
+                  <div className="md:col-span-2">
+                    <DashboardEditTextArea label="توضیح کوتاه" value={editValues.shortDescription || editValues.tagline} onChange={setProductSummaryField} maxLength={PRODUCT_SHORT_DESCRIPTION_MAX_LENGTH} rows={2} />
+                  </div>
+                  <div className="md:col-span-2">
+                    <DashboardEditTextArea label="معرفی کامل محصول" value={editValues.description} onChange={(v) => setEditField("description", v)} maxLength={PRODUCT_DESCRIPTION_MAX_LENGTH} rows={5} />
                   </div>
 
-                  <div className="rounded-3xl bg-white p-4 ring-1 ring-slate-100">
-                    <div className="mb-3 flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2 text-right">
-                        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-2xl bg-amber-50 text-amber-600"><Tag className="h-4 w-4" /></span>
-                        <h3 className="text-sm font-black text-slate-950">برچسب‌ها</h3>
-                      </div>
-                      <span className="rounded-full bg-slate-50 px-2.5 py-1 text-[10px] font-black text-slate-500 ring-1 ring-slate-100">{editValues.tags.length.toLocaleString("fa-IR")} / ۸</span>
-                    </div>
-                    <div className="flex h-11 items-center gap-2 rounded-2xl bg-slate-50 px-3 ring-1 ring-slate-100 transition focus-within:ring-4 focus-within:ring-violet-100">
-                      <input
-                        value={productTagDraft}
-                        onChange={(e) => setProductTagDraft(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter") {
-                            e.preventDefault();
-                            addProductTag();
-                          }
-                        }}
-                        placeholder="برچسب را بنویس و Enter بزن"
-                        className="h-full min-w-0 flex-1 bg-transparent text-xs font-bold text-slate-700 outline-none placeholder:text-slate-400"
-                      />
-                      <button type="button" onClick={() => addProductTag()} disabled={!productTagDraft.trim() || editValues.tags.length >= 8} className="grid h-8 w-8 place-items-center rounded-xl bg-violet-700 text-white transition hover:bg-violet-800 disabled:cursor-not-allowed disabled:opacity-40"><Plus className="h-4 w-4" /></button>
-                    </div>
-                    <div className="mt-3 flex flex-wrap gap-2">
-                      {editValues.tags.map((tag) => (
-                        <span key={tag} className="group inline-flex items-center gap-2 rounded-full bg-violet-50 px-3 py-1.5 text-[11px] font-black text-violet-700 ring-1 ring-violet-100">
-                          {tag}
-                          <button type="button" onClick={() => removeProductTag(tag)} className="grid h-5 w-5 place-items-center rounded-full text-violet-300 transition group-hover:bg-white group-hover:text-rose-500"><X className="h-3.5 w-3.5" /></button>
-                        </span>
-                      ))}
-                      {!editValues.tags.length ? <span className="rounded-full bg-slate-50 px-3 py-1.5 text-[11px] font-black text-slate-400 ring-1 ring-slate-100">برچسبی ثبت نشده</span> : null}
-                    </div>
-                    {productTagSuggestions.length ? (
-                      <div className="mt-3 flex flex-wrap gap-2 border-t border-slate-100 pt-3">
-                        {productTagSuggestions.slice(0, 4).map((tag) => (
-                          <button key={tag} type="button" onClick={() => addProductTag(tag)} disabled={editValues.tags.length >= 8} className="rounded-full bg-white px-3 py-1.5 text-[10px] font-black text-slate-500 ring-1 ring-slate-100 transition hover:bg-violet-50 hover:text-violet-700 disabled:opacity-40">+ {tag}</button>
-                        ))}
-                      </div>
-                    ) : null}
+                  <DashboardEditTextArea label="مسئله‌ای که حل می‌کند" value={editValues.problem} onChange={(v) => setEditField("problem", v)} rows={3} />
+                  <DashboardEditTextArea label="راه‌حل و ارزش پیشنهادی" value={editValues.solution} onChange={(v) => setEditField("solution", v)} rows={3} />
+                  <DashboardEditSelect label="مدل کسب‌وکار" value={editValues.businessModel} onChange={(v) => setEditField("businessModel", v)} options={PRODUCT_EDIT_BUSINESS_MODELS} placeholder="انتخاب مدل کسب‌وکار" />
+                  <DashboardEditSelect label="بازار هدف" value={editValues.targetMarkets} onChange={(v) => setEditField("targetMarkets", v)} options={PRODUCT_EDIT_TARGET_MARKETS} placeholder="انتخاب بازار هدف" />
+                  <div className="md:col-span-2">
+                    <DashboardEditInput label="مزیت رقابتی" value={editValues.competitiveAdvantage} onChange={(v) => setEditField("competitiveAdvantage", v)} />
                   </div>
-                </aside>
+                </div>
               </div>
 
               <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 pt-4">
@@ -3677,7 +3625,7 @@ function ProductManageDetail({
             />
           ) : null}
 
-          <SectionShell title="اطلاعات محصول" subtitle="مشخصات اصلی محصول را ویرایش کن؛ این اطلاعات پایه نمایش محصول در سایت هستند." icon={LayoutGrid}>
+          <SectionShell title="اطلاعات محصول" subtitle="خلاصه وضعیت محصول و تنظیمات تکمیلی مدیریت." icon={LayoutGrid}>
             <div className="space-y-2.5">
               {[
                 { label: "دسته‌بندی", value: item.category || "—" },
@@ -3690,6 +3638,60 @@ function ProductManageDetail({
                   <span className="truncate text-xs font-black text-slate-800" dir={f.label === "نشانی صفحه" ? "ltr" : "rtl"}>{f.value}</span>
                 </div>
               ))}
+            </div>
+
+            <div className="mt-4 space-y-3 border-t border-slate-100 pt-4">
+              <div className="flex items-center gap-2 text-right">
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-2xl bg-violet-50 text-violet-700"><Gauge className="h-4 w-4" /></span>
+                <h3 className="text-sm font-black text-slate-950">وضعیت و دسترسی</h3>
+              </div>
+              <DashboardEditSelect label="وضعیت توسعه" value={editValues.stage} onChange={(v) => setEditField("stage", v)} options={PRODUCT_EDIT_STAGES} placeholder="انتخاب وضعیت" />
+              <DashboardEditSelect label="پلتفرم" value={editValues.platform} onChange={(v) => setEditField("platform", v)} options={PRODUCT_EDIT_PLATFORMS} placeholder="انتخاب پلتفرم" />
+              <DashboardEditSelect label="زبان" value={editValues.language} onChange={(v) => setEditField("language", v)} options={PRODUCT_EDIT_LANGUAGES} placeholder="انتخاب زبان" />
+              <DashboardEditSelect label="نوع دسترسی" value={editValues.accessModel} onChange={(v) => setEditField("accessModel", v)} options={PRODUCT_EDIT_ACCESS_MODELS} placeholder="انتخاب نوع دسترسی" />
+              <DashboardEditInput label="لینک رسمی" value={editValues.website} onChange={(v) => setEditField("website", v)} dir="ltr" />
+            </div>
+
+            <div className="mt-4 border-t border-slate-100 pt-4">
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-right">
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-2xl bg-amber-50 text-amber-600"><Tag className="h-4 w-4" /></span>
+                  <h3 className="text-sm font-black text-slate-950">برچسب‌ها</h3>
+                </div>
+                <span className="rounded-full bg-slate-50 px-2.5 py-1 text-[10px] font-black text-slate-500 ring-1 ring-slate-100">{editValues.tags.length.toLocaleString("fa-IR")} / ۸</span>
+              </div>
+              <div className="flex h-11 items-center gap-2 rounded-2xl bg-white px-3 ring-1 ring-slate-200 transition focus-within:ring-4 focus-within:ring-violet-100">
+                <input
+                  value={productTagDraft}
+                  onChange={(e) => setProductTagDraft(e.target.value)}
+                  onKeyDown={(e) => {
+                    e.stopPropagation();
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      addProductTag();
+                    }
+                  }}
+                  placeholder="برچسب را بنویس و Enter بزن"
+                  className="h-full min-w-0 flex-1 bg-transparent text-xs font-bold text-slate-700 outline-none placeholder:text-slate-400"
+                />
+                <button type="button" onClick={() => addProductTag()} disabled={!productTagDraft.trim() || editValues.tags.length >= 8} className="grid h-8 w-8 place-items-center rounded-xl bg-violet-700 text-white transition hover:bg-violet-800 disabled:cursor-not-allowed disabled:opacity-40"><Plus className="h-4 w-4" /></button>
+              </div>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {editValues.tags.map((tag) => (
+                  <span key={tag} className="group inline-flex items-center gap-2 rounded-full bg-violet-50 px-3 py-1.5 text-[11px] font-black text-violet-700 ring-1 ring-violet-100">
+                    {tag}
+                    <button type="button" onClick={() => removeProductTag(tag)} className="grid h-5 w-5 place-items-center rounded-full text-violet-300 transition group-hover:bg-white group-hover:text-rose-500"><X className="h-3.5 w-3.5" /></button>
+                  </span>
+                ))}
+                {!editValues.tags.length ? <span className="rounded-full bg-slate-50 px-3 py-1.5 text-[11px] font-black text-slate-400 ring-1 ring-slate-100">برچسبی ثبت نشده</span> : null}
+              </div>
+              {productTagSuggestions.length ? (
+                <div className="mt-3 flex flex-wrap gap-2 border-t border-slate-100 pt-3">
+                  {productTagSuggestions.slice(0, 4).map((tag) => (
+                    <button key={tag} type="button" onClick={() => addProductTag(tag)} disabled={editValues.tags.length >= 8} className="rounded-full bg-white px-3 py-1.5 text-[10px] font-black text-slate-500 ring-1 ring-slate-100 transition hover:bg-violet-50 hover:text-violet-700 disabled:opacity-40">+ {tag}</button>
+                  ))}
+                </div>
+              ) : null}
             </div>
           </SectionShell>
         </div>
@@ -6432,7 +6434,15 @@ function DashboardEditInput({ label, value, onChange, placeholder, maxLength, di
     <label className="block">
       <span className="mb-1.5 block text-xs font-black text-slate-600">{label}</span>
       <div className="relative">
-        <input value={value} maxLength={maxLength} dir={dir} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} className="h-11 w-full rounded-2xl border border-slate-200 bg-white px-3 text-sm font-bold text-slate-800 outline-none transition placeholder:text-slate-300 focus:border-violet-300 focus:ring-4 focus:ring-violet-100" />
+        <input
+          value={value}
+          maxLength={maxLength}
+          dir={dir}
+          placeholder={placeholder}
+          onChange={(e) => onChange(e.target.value)}
+          onKeyDown={(e) => e.stopPropagation()}
+          className="h-11 w-full rounded-2xl border border-slate-200 bg-white px-3 text-sm font-bold text-slate-800 outline-none transition placeholder:text-slate-300 focus:border-violet-300 focus:ring-4 focus:ring-violet-100"
+        />
         {maxLength ? <span className="pointer-events-none absolute bottom-1.5 left-2 rounded-full bg-white/85 px-2 py-0.5 text-[10px] font-black text-slate-400">{value.length}/{maxLength}</span> : null}
       </div>
     </label>
@@ -6440,17 +6450,87 @@ function DashboardEditInput({ label, value, onChange, placeholder, maxLength, di
 }
 
 function DashboardEditSelect({ label, value, onChange, options, placeholder = "انتخاب کن" }: { label: string; value: string; onChange: (value: string) => void; options: string[]; placeholder?: string }) {
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef<HTMLDivElement | null>(null);
+  const selectedLabel = value || placeholder;
+
+  useEffect(() => {
+    if (!open) return;
+    const handlePointerDown = (event: PointerEvent) => {
+      if (wrapRef.current && !wrapRef.current.contains(event.target as Node)) setOpen(false);
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [open]);
+
+  const choose = (nextValue: string) => {
+    onChange(nextValue);
+    setOpen(false);
+  };
+
   return (
-    <label className="block">
+    <div ref={wrapRef} className="relative">
       <span className="mb-1.5 block text-xs font-black text-slate-600">{label}</span>
-      <div className="relative">
-        <select value={value} onChange={(e) => onChange(e.target.value)} className="h-11 w-full appearance-none rounded-2xl border border-slate-200 bg-white px-3 pl-9 text-sm font-bold text-slate-800 outline-none transition focus:border-violet-300 focus:ring-4 focus:ring-violet-100">
-          <option value="">{placeholder}</option>
-          {options.map((option) => <option key={option} value={option}>{option}</option>)}
-        </select>
-        <ChevronDown className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-      </div>
-    </label>
+      <button
+        type="button"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => setOpen((current) => !current)}
+        onKeyDown={(e) => e.stopPropagation()}
+        className={cn(
+          "group flex h-11 w-full items-center justify-between gap-3 rounded-2xl border bg-white px-3 text-right text-sm font-bold outline-none transition",
+          open ? "border-violet-300 ring-4 ring-violet-100" : "border-slate-200 hover:border-violet-200 hover:bg-violet-50/40",
+          value ? "text-slate-800" : "text-slate-400",
+        )}
+      >
+        <span className="min-w-0 flex-1 truncate">{selectedLabel}</span>
+        <span className={cn("grid h-7 w-7 shrink-0 place-items-center rounded-xl bg-slate-50 text-slate-400 transition group-hover:bg-white group-hover:text-violet-600", open && "rotate-180 bg-violet-50 text-violet-700")}>
+          <ChevronDown className="h-4 w-4" />
+        </span>
+      </button>
+      {open ? (
+        <div className="absolute left-0 right-0 top-[calc(100%+8px)] z-[80] overflow-hidden rounded-2xl border border-violet-100 bg-white p-1.5 text-right shadow-[0_24px_70px_rgba(49,32,105,0.18)] ring-1 ring-violet-50" role="listbox">
+          <button
+            type="button"
+            onClick={() => choose("")}
+            className={cn("flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-xs font-black transition", !value ? "bg-violet-50 text-violet-700" : "text-slate-400 hover:bg-slate-50 hover:text-slate-600")}
+            role="option"
+            aria-selected={!value}
+          >
+            <span>{placeholder}</span>
+            {!value ? <CheckCircle2 className="h-4 w-4" /> : null}
+          </button>
+          <div className="max-h-60 overflow-y-auto py-1">
+            {options.map((option) => {
+              const selected = option === value;
+              return (
+                <button
+                  key={option}
+                  type="button"
+                  onClick={() => choose(option)}
+                  className={cn(
+                    "flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-xs font-black transition",
+                    selected ? "bg-violet-600 text-white shadow-sm shadow-violet-100" : "text-slate-600 hover:bg-violet-50 hover:text-violet-700",
+                  )}
+                  role="option"
+                  aria-selected={selected}
+                >
+                  <span className="truncate">{option}</span>
+                  {selected ? <CheckCircle2 className="h-4 w-4" /> : null}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ) : null}
+    </div>
   );
 }
 
@@ -6460,7 +6540,15 @@ function DashboardEditTextArea({ label, value, onChange, placeholder, maxLength,
       <span className="mb-1.5 block text-xs font-black text-slate-600">{label}</span>
       {hint ? <span className="mb-1.5 block text-[11px] font-bold leading-5 text-slate-400">{hint}</span> : null}
       <div className="relative">
-        <textarea value={value} rows={rows} maxLength={maxLength} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} className="w-full resize-none rounded-2xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold leading-7 text-slate-700 outline-none transition placeholder:text-slate-300 focus:border-violet-300 focus:ring-4 focus:ring-violet-100" />
+        <textarea
+          value={value}
+          rows={rows}
+          maxLength={maxLength}
+          placeholder={placeholder}
+          onChange={(e) => onChange(e.target.value)}
+          onKeyDown={(e) => e.stopPropagation()}
+          className="w-full resize-none rounded-2xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold leading-7 text-slate-700 outline-none transition placeholder:text-slate-300 focus:border-violet-300 focus:ring-4 focus:ring-violet-100"
+        />
         {maxLength ? <span className="pointer-events-none absolute bottom-2 left-3 rounded-full bg-white/85 px-2 py-0.5 text-[10px] font-black text-slate-400">{value.length}/{maxLength}</span> : null}
       </div>
     </label>
