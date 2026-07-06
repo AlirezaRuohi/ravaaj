@@ -92,6 +92,7 @@ import {
   ShieldCheck,
   Star,
   Target,
+  Tag,
   Ticket,
   TrendingUp,
   User,
@@ -1578,6 +1579,16 @@ const PRODUCT_EDIT_STAGES = ["ایده اولیه", "در حال ساخت", "ن�
 const PRODUCT_EDIT_LANGUAGES = ["فارسی", "انگلیسی", "فارسی و انگلیسی", "چندزبانه", "وابسته به بازار هدف"];
 const PRODUCT_EDIT_ACCESS_MODELS = ["رایگان", "پرداخت یک‌باره", "اشتراک ماهانه", "فریمیوم", "دعوت‌نامه‌ای", "سفارشی"];
 const PRODUCT_EDIT_PLATFORMS = ["وب", "SaaS", "Android", "iOS", "Android و iOS", "PWA", "دسکتاپ", "موبایل", "افزونه مرورگر", "بات تلگرام", "API", "ویدیو", "متن", "صوت", "دوره آنلاین"];
+const PRODUCT_EDIT_DEFAULT_TAGS = ["نوآوری", "کسب‌وکار", "کاربردی"];
+const PRODUCT_EDIT_TAG_SUGGESTIONS: Record<string, string[]> = {
+  "اپلیکیشن موبایل": ["اپلیکیشن", "موبایل", "اندروید"],
+  "وب‌سایت و SaaS": ["SaaS", "اتوماسیون", "ابزار کسب‌وکار"],
+  "ابزار دیجیتال": ["ابزار دیجیتال", "بهره‌وری", "تحلیل داده"],
+  "محصول فیزیکی": ["محصول فیزیکی", "طراحی صنعتی", "روزمره"],
+  "خدمات": ["خدمات", "مشاوره", "پشتیبانی"],
+  "سخت‌افزار": ["سخت‌افزار", "IoT", "نمونه اولیه"],
+  "آموزش و محتوا": ["آموزش", "محتوا", "مهارت‌آموزی"],
+};
 
 type ProductUpdateTypeTone = "slate" | "violet" | "sky" | "rose" | "amber" | "indigo" | "blue" | "fuchsia";
 
@@ -2201,6 +2212,7 @@ function ProductManageDetail({
   const [faqAnswerDraft, setFaqAnswerDraft] = useState("");
   const [editingFaqIndex, setEditingFaqIndex] = useState<number | null>(null);
   const [relatedProductDraft, setRelatedProductDraft] = useState("");
+  const [productTagDraft, setProductTagDraft] = useState("");
 
   useEffect(() => {
     if (!mediaError) return;
@@ -2292,7 +2304,22 @@ function ProductManageDetail({
   }, [item.slug]);
 
   function setEditField<K extends keyof ProductEditValues>(key: K, value: ProductEditValues[K]) {
-    setEditValues((current) => normalizeProductEditValues({ ...current, [key]: value }));
+    setEditValues((current) => ({ ...current, [key]: value }));
+  }
+
+  function setProductSummaryField(value: string) {
+    setEditValues((current) => ({ ...current, shortDescription: value, tagline: value }));
+  }
+
+  function addProductTag(value = productTagDraft) {
+    const tag = value.trim();
+    if (!tag || editValues.tags.includes(tag) || editValues.tags.length >= 8) return;
+    setEditField("tags", [...editValues.tags, tag]);
+    setProductTagDraft("");
+  }
+
+  function removeProductTag(tag: string) {
+    setEditField("tags", editValues.tags.filter((item) => item !== tag));
   }
 
   async function persistFaqChanges(nextFaq: ProductFaqItem[], successTitle: string) {
@@ -2388,13 +2415,24 @@ function ProductManageDetail({
       language: savedEditValues.language,
       accessModel: savedEditValues.accessModel,
       website: savedEditValues.website,
+      stage: savedEditValues.stage,
+      price: savedEditValues.price,
+      priceNote: savedEditValues.priceNote,
+      problem: savedEditValues.problem,
+      solution: savedEditValues.solution,
+      competitiveAdvantage: savedEditValues.competitiveAdvantage,
+      businessModel: savedEditValues.businessModel,
+      targetMarkets: savedEditValues.targetMarkets,
+      tags: savedEditValues.tags,
     }));
+    setProductTagDraft("");
     setProductEditError(null);
   }
 
   async function saveProductInfoChanges() {
     if (savingProductChanges) return;
     const normalized = normalizeProductEditValues(editValues);
+    const summary = normalized.shortDescription || normalized.tagline;
     if (!normalized.name) {
       setProductEditError("نام محصول را وارد کن.");
       showDashboardToast({ type: "warning", title: "نام محصول را وارد کن" });
@@ -2410,28 +2448,46 @@ function ProductManageDetail({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name: normalized.name,
-          tagline: normalized.tagline,
-          shortDescription: normalized.shortDescription,
+          tagline: summary,
+          shortDescription: summary,
           description: normalized.description,
           category: normalized.category,
+          stage: normalized.stage,
           platform: normalized.platform,
           language: normalized.language,
           accessModel: normalized.accessModel,
           website: normalized.website,
+          price: normalized.price,
+          priceNote: normalized.priceNote,
+          problem: normalized.problem,
+          solution: normalized.solution,
+          competitiveAdvantage: normalized.competitiveAdvantage,
+          businessModel: normalized.businessModel,
+          targetMarkets: normalized.targetMarkets,
+          tags: normalized.tags,
         }),
       });
       if (!res.ok) throw new Error("save failed");
       const nextSavedValues = normalizeProductEditValues({
         ...previousValues,
         name: normalized.name,
-        tagline: normalized.tagline,
-        shortDescription: normalized.shortDescription,
+        tagline: summary,
+        shortDescription: summary,
         description: normalized.description,
         category: normalized.category,
+        stage: normalized.stage,
         platform: normalized.platform,
         language: normalized.language,
         accessModel: normalized.accessModel,
         website: normalized.website,
+        price: normalized.price,
+        priceNote: normalized.priceNote,
+        problem: normalized.problem,
+        solution: normalized.solution,
+        competitiveAdvantage: normalized.competitiveAdvantage,
+        businessModel: normalized.businessModel,
+        targetMarkets: normalized.targetMarkets,
+        tags: normalized.tags,
       });
       setSavedEditValues(nextSavedValues);
       setEditValues((current) => normalizeProductEditValues({
@@ -2441,23 +2497,42 @@ function ProductManageDetail({
         shortDescription: nextSavedValues.shortDescription,
         description: nextSavedValues.description,
         category: nextSavedValues.category,
+        stage: nextSavedValues.stage,
         platform: nextSavedValues.platform,
         language: nextSavedValues.language,
         accessModel: nextSavedValues.accessModel,
         website: nextSavedValues.website,
+        price: nextSavedValues.price,
+        priceNote: nextSavedValues.priceNote,
+        problem: nextSavedValues.problem,
+        solution: nextSavedValues.solution,
+        competitiveAdvantage: nextSavedValues.competitiveAdvantage,
+        businessModel: nextSavedValues.businessModel,
+        targetMarkets: nextSavedValues.targetMarkets,
+        tags: nextSavedValues.tags,
       }));
+      setProductTagDraft("");
       onMediaSaved?.({
         title: nextSavedValues.name,
         name: nextSavedValues.name,
-        subtitle: nextSavedValues.tagline || nextSavedValues.category || "محصول رواج",
+        subtitle: nextSavedValues.shortDescription || nextSavedValues.category || "محصول رواج",
         tagline: nextSavedValues.tagline,
         shortDescription: nextSavedValues.shortDescription,
         description: nextSavedValues.description,
         category: nextSavedValues.category,
+        stage: nextSavedValues.stage,
         platform: nextSavedValues.platform,
         language: nextSavedValues.language,
         accessModel: nextSavedValues.accessModel,
         website: nextSavedValues.website,
+        price: nextSavedValues.price,
+        priceNote: nextSavedValues.priceNote,
+        problem: nextSavedValues.problem,
+        solution: nextSavedValues.solution,
+        competitiveAdvantage: nextSavedValues.competitiveAdvantage,
+        businessModel: nextSavedValues.businessModel,
+        targetMarkets: nextSavedValues.targetMarkets,
+        tags: nextSavedValues.tags,
       });
       showDashboardToast({ type: "success", title: "تغییرات محصول ذخیره شد" });
     } catch {
@@ -2919,16 +2994,27 @@ function ProductManageDetail({
     return [option.name, option.tagline, option.category, option.slug].filter(Boolean).join(" ").toLowerCase().includes(query);
   });
   const relatedProductsChanged = relatedProductsDraft.slice().sort().join("|") !== relatedProducts.slice().sort().join("|");
-  const productInfoChanged =
-    editValues.name !== savedEditValues.name ||
-    editValues.tagline !== savedEditValues.tagline ||
-    editValues.shortDescription !== savedEditValues.shortDescription ||
-    editValues.description !== savedEditValues.description ||
-    editValues.category !== savedEditValues.category ||
-    editValues.platform !== savedEditValues.platform ||
-    editValues.language !== savedEditValues.language ||
-    editValues.accessModel !== savedEditValues.accessModel ||
-    editValues.website !== savedEditValues.website;
+  const productInfoSignature = (values: ProductEditValues) => JSON.stringify({
+    name: values.name.trim(),
+    summary: (values.shortDescription || values.tagline).trim(),
+    description: values.description.trim(),
+    category: values.category.trim(),
+    stage: values.stage.trim(),
+    platform: values.platform.trim(),
+    language: values.language.trim(),
+    accessModel: values.accessModel.trim(),
+    website: values.website.trim(),
+    price: values.price.trim(),
+    priceNote: values.priceNote.trim(),
+    problem: values.problem.trim(),
+    solution: values.solution.trim(),
+    competitiveAdvantage: values.competitiveAdvantage.trim(),
+    businessModel: values.businessModel.trim(),
+    targetMarkets: values.targetMarkets.trim(),
+    tags: uniqueStringList(values.tags).sort(),
+  });
+  const productInfoChanged = productInfoSignature(editValues) !== productInfoSignature(savedEditValues);
+  const productTagSuggestions = (PRODUCT_EDIT_TAG_SUGGESTIONS[editValues.category] ?? PRODUCT_EDIT_DEFAULT_TAGS).filter((tag) => !editValues.tags.includes(tag));
 
   return (
     <div className="dashboard-panel-enter space-y-5">
@@ -2992,50 +3078,101 @@ function ProductManageDetail({
 
       <section className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
         <div className="space-y-5">
-          <SectionShell title="ویرایش اطلاعات محصول" subtitle="فیلدهای داخل دکمه ویرایش محصول، حالا مستقیم همین‌جا قابل مدیریت هستند." icon={Pencil}>
-            <div className="rounded-[1.35rem] border border-violet-100/70 bg-gradient-to-l from-violet-50/70 via-white to-white p-3 ring-1 ring-violet-100/40 sm:p-4">
-              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-2 text-right">
-                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-2xl bg-white text-violet-700 shadow-sm ring-1 ring-violet-100">
-                    <Pencil className="h-4 w-4" />
-                  </span>
-                  <div>
-                    <p className="text-sm font-black text-slate-950">اطلاعات اصلی و دسترسی محصول</p>
-                    <p className="mt-0.5 text-[11px] font-bold text-slate-400">همان موارد فرم ویرایش، بدون باز شدن مودال.</p>
+          <SectionShell title="ویرایش اطلاعات محصول" icon={Pencil}>
+            <div className="space-y-4">
+              {productEditError ? <p className="rounded-2xl bg-rose-50 px-3 py-2.5 text-[11px] font-black text-rose-600 ring-1 ring-rose-100">{productEditError}</p> : null}
+
+              <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(300px,0.72fr)]">
+                <div className="rounded-3xl bg-slate-50/70 p-4 ring-1 ring-slate-100">
+                  <div className="mb-4 flex items-center gap-2 text-right">
+                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-2xl bg-white text-violet-700 ring-1 ring-violet-100"><Sparkles className="h-4 w-4" /></span>
+                    <h3 className="text-sm font-black text-slate-950">جزئیات محصول</h3>
+                  </div>
+                  <div className="grid gap-3 md:grid-cols-2">
+                    <DashboardEditInput label="نام محصول" value={editValues.name} onChange={(v) => setEditField("name", v)} />
+                    <DashboardEditSelect label="دسته‌بندی" value={editValues.category} onChange={(v) => setEditField("category", v)} options={PRODUCT_EDIT_CATEGORIES} placeholder="انتخاب دسته‌بندی" />
+                    <div className="md:col-span-2">
+                      <DashboardEditTextArea label="توضیح کوتاه" value={editValues.shortDescription || editValues.tagline} onChange={setProductSummaryField} maxLength={PRODUCT_SHORT_DESCRIPTION_MAX_LENGTH} rows={2} />
+                    </div>
+                    <div className="md:col-span-2">
+                      <DashboardEditTextArea label="معرفی کامل محصول" value={editValues.description} onChange={(v) => setEditField("description", v)} maxLength={PRODUCT_DESCRIPTION_MAX_LENGTH} rows={5} />
+                    </div>
+                    <DashboardEditTextArea label="مسئله‌ای که حل می‌کند" value={editValues.problem} onChange={(v) => setEditField("problem", v)} rows={3} />
+                    <DashboardEditTextArea label="راه‌حل و ارزش پیشنهادی" value={editValues.solution} onChange={(v) => setEditField("solution", v)} rows={3} />
+                    <div className="md:col-span-2">
+                      <DashboardEditInput label="مزیت رقابتی" value={editValues.competitiveAdvantage} onChange={(v) => setEditField("competitiveAdvantage", v)} />
+                    </div>
                   </div>
                 </div>
-                {productInfoChanged ? <span className="rounded-full bg-amber-50 px-3 py-1 text-[10px] font-black text-amber-700 ring-1 ring-amber-100">تغییرات ذخیره‌نشده</span> : <span className="rounded-full bg-emerald-50 px-3 py-1 text-[10px] font-black text-emerald-700 ring-1 ring-emerald-100">به‌روز</span>}
+
+                <aside className="space-y-4">
+                  <div className="rounded-3xl bg-white p-4 ring-1 ring-slate-100">
+                    <div className="mb-4 flex items-center gap-2 text-right">
+                      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-2xl bg-violet-50 text-violet-700"><Gauge className="h-4 w-4" /></span>
+                      <h3 className="text-sm font-black text-slate-950">وضعیت و دسترسی</h3>
+                    </div>
+                    <div className="grid gap-3">
+                      <DashboardEditSelect label="وضعیت توسعه" value={editValues.stage} onChange={(v) => setEditField("stage", v)} options={PRODUCT_EDIT_STAGES} placeholder="انتخاب وضعیت" />
+                      <DashboardEditSelect label="پلتفرم" value={editValues.platform} onChange={(v) => setEditField("platform", v)} options={PRODUCT_EDIT_PLATFORMS} placeholder="انتخاب پلتفرم" />
+                      <DashboardEditSelect label="زبان" value={editValues.language} onChange={(v) => setEditField("language", v)} options={PRODUCT_EDIT_LANGUAGES} placeholder="انتخاب زبان" />
+                      <DashboardEditSelect label="نوع دسترسی" value={editValues.accessModel} onChange={(v) => setEditField("accessModel", v)} options={PRODUCT_EDIT_ACCESS_MODELS} placeholder="انتخاب نوع دسترسی" />
+                      <DashboardEditInput label="لینک رسمی" value={editValues.website} onChange={(v) => setEditField("website", v)} dir="ltr" />
+                    </div>
+                  </div>
+
+                  <div className="rounded-3xl bg-white p-4 ring-1 ring-slate-100">
+                    <div className="mb-3 flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 text-right">
+                        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-2xl bg-amber-50 text-amber-600"><Tag className="h-4 w-4" /></span>
+                        <h3 className="text-sm font-black text-slate-950">برچسب‌ها</h3>
+                      </div>
+                      <span className="rounded-full bg-slate-50 px-2.5 py-1 text-[10px] font-black text-slate-500 ring-1 ring-slate-100">{editValues.tags.length.toLocaleString("fa-IR")} / ۸</span>
+                    </div>
+                    <div className="flex h-11 items-center gap-2 rounded-2xl bg-slate-50 px-3 ring-1 ring-slate-100 transition focus-within:ring-4 focus-within:ring-violet-100">
+                      <input
+                        value={productTagDraft}
+                        onChange={(e) => setProductTagDraft(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            addProductTag();
+                          }
+                        }}
+                        placeholder="برچسب را بنویس و Enter بزن"
+                        className="h-full min-w-0 flex-1 bg-transparent text-xs font-bold text-slate-700 outline-none placeholder:text-slate-400"
+                      />
+                      <button type="button" onClick={() => addProductTag()} disabled={!productTagDraft.trim() || editValues.tags.length >= 8} className="grid h-8 w-8 place-items-center rounded-xl bg-violet-700 text-white transition hover:bg-violet-800 disabled:cursor-not-allowed disabled:opacity-40"><Plus className="h-4 w-4" /></button>
+                    </div>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {editValues.tags.map((tag) => (
+                        <span key={tag} className="group inline-flex items-center gap-2 rounded-full bg-violet-50 px-3 py-1.5 text-[11px] font-black text-violet-700 ring-1 ring-violet-100">
+                          {tag}
+                          <button type="button" onClick={() => removeProductTag(tag)} className="grid h-5 w-5 place-items-center rounded-full text-violet-300 transition group-hover:bg-white group-hover:text-rose-500"><X className="h-3.5 w-3.5" /></button>
+                        </span>
+                      ))}
+                      {!editValues.tags.length ? <span className="rounded-full bg-slate-50 px-3 py-1.5 text-[11px] font-black text-slate-400 ring-1 ring-slate-100">برچسبی ثبت نشده</span> : null}
+                    </div>
+                    {productTagSuggestions.length ? (
+                      <div className="mt-3 flex flex-wrap gap-2 border-t border-slate-100 pt-3">
+                        {productTagSuggestions.slice(0, 4).map((tag) => (
+                          <button key={tag} type="button" onClick={() => addProductTag(tag)} disabled={editValues.tags.length >= 8} className="rounded-full bg-white px-3 py-1.5 text-[10px] font-black text-slate-500 ring-1 ring-slate-100 transition hover:bg-violet-50 hover:text-violet-700 disabled:opacity-40">+ {tag}</button>
+                        ))}
+                      </div>
+                    ) : null}
+                  </div>
+                </aside>
               </div>
 
-              {productEditError ? <p className="mb-3 rounded-2xl bg-rose-50 px-3 py-2.5 text-[11px] font-black text-rose-600 ring-1 ring-rose-100">{productEditError}</p> : null}
-
-              <div className="grid gap-3 md:grid-cols-2">
-                <DashboardEditInput label="نام محصول" value={editValues.name} onChange={(v) => setEditField("name", v)} />
-                <DashboardEditInput label="دسته‌بندی" value={editValues.category} onChange={(v) => setEditField("category", v)} />
-                <DashboardEditInput label="توضیح زیر عنوان" value={editValues.tagline} onChange={(v) => setEditField("tagline", v)} maxLength={PRODUCT_TAGLINE_MAX_LENGTH} />
-                <DashboardEditTextArea label="توضیح کوتاه" value={editValues.shortDescription} onChange={(v) => setEditField("shortDescription", v)} maxLength={PRODUCT_SHORT_DESCRIPTION_MAX_LENGTH} rows={2} />
-                <div className="md:col-span-2">
-                  <DashboardEditTextArea label="معرفی کامل محصول" value={editValues.description} onChange={(v) => setEditField("description", v)} maxLength={PRODUCT_DESCRIPTION_MAX_LENGTH} rows={5} />
-                </div>
-                <DashboardEditInput label="پلتفرم" value={editValues.platform} onChange={(v) => setEditField("platform", v)} />
-                <DashboardEditInput label="زبان" value={editValues.language} onChange={(v) => setEditField("language", v)} />
-                <DashboardEditInput label="مدل دسترسی" value={editValues.accessModel} onChange={(v) => setEditField("accessModel", v)} />
-                <DashboardEditInput label="لینک رسمی" value={editValues.website} onChange={(v) => setEditField("website", v)} dir="ltr" />
-              </div>
-
-              <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-violet-100/70 pt-3">
-                <p className="text-[11px] font-bold leading-5 text-slate-400">بعد از تغییر این فیلدها، برای ثبت نهایی از همین دکمه استفاده کن.</p>
-                <div className="flex flex-wrap items-center gap-2">
-                  {productInfoChanged ? (
-                    <button type="button" onClick={resetProductInfoFields} disabled={savingProductChanges} className="inline-flex h-10 items-center gap-2 rounded-2xl bg-white px-4 text-xs font-black text-slate-500 ring-1 ring-slate-200 transition hover:bg-slate-50 hover:text-slate-700 disabled:cursor-not-allowed disabled:opacity-50">
-                      <X className="h-4 w-4" /> انصراف از تغییرات
-                    </button>
-                  ) : null}
-                  <button type="button" onClick={() => { void saveProductInfoChanges(); }} disabled={savingProductChanges || !productInfoChanged} className="inline-flex h-10 items-center gap-2 rounded-2xl bg-violet-700 px-4 text-xs font-black text-white shadow-[0_14px_30px_rgba(109,40,217,0.18)] transition hover:-translate-y-0.5 hover:bg-violet-800 disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50">
-                    {savingProductChanges ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
-                    {savingProductChanges ? "در حال ثبت…" : "ثبت تغییرات محصول"}
+              <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 pt-4">
+                {productInfoChanged ? (
+                  <button type="button" onClick={resetProductInfoFields} disabled={savingProductChanges} className="inline-flex h-10 items-center gap-2 rounded-2xl bg-slate-50 px-4 text-xs font-black text-slate-500 ring-1 ring-slate-100 transition hover:bg-slate-100 hover:text-slate-700 disabled:cursor-not-allowed disabled:opacity-50">
+                    <X className="h-4 w-4" /> انصراف
                   </button>
-                </div>
+                ) : null}
+                <button type="button" onClick={() => { void saveProductInfoChanges(); }} disabled={savingProductChanges || !productInfoChanged} className="inline-flex h-10 items-center gap-2 rounded-2xl bg-violet-700 px-5 text-xs font-black text-white shadow-[0_14px_30px_rgba(109,40,217,0.18)] transition hover:-translate-y-0.5 hover:bg-violet-800 disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50">
+                  {savingProductChanges ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
+                  {savingProductChanges ? "در حال ثبت…" : "ثبت تغییرات محصول"}
+                </button>
               </div>
             </div>
           </SectionShell>
