@@ -6185,40 +6185,92 @@ type EditField = { key: string; label: string; type?: "input" | "textarea" | "se
 function EditEntityModal({ heading, fields, initial, onSave, onCancel }: { heading: string; fields: EditField[]; initial: Record<string, string>; onSave: (values: Record<string, string>) => void; onCancel: () => void }) {
   const [values, setValues] = useState<Record<string, string>>(initial);
   const set = (k: string, v: string) => setValues((s) => ({ ...s, [k]: v }));
+
   return (
     <ModalPortal onClose={onCancel}>
-      <div className="ravaj-scroll dashboard-panel-enter max-h-[calc(100dvh-32px)] w-full max-w-lg overflow-auto rounded-[1.6rem] border border-slate-100 bg-white p-5 text-right shadow-[0_30px_90px_rgba(76,29,149,0.18)]" onClick={(e) => e.stopPropagation()}>
-        <div className="mb-4 flex items-center gap-3">
-          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-violet-50 text-violet-600"><Pencil className="h-5 w-5" /></span>
-          <h3 className="text-base font-black text-slate-900">{heading}</h3>
+      <div className="dashboard-panel-enter relative flex max-h-[calc(100dvh-32px)] w-full max-w-2xl flex-col overflow-hidden rounded-[2rem] border border-violet-100/80 bg-white text-right shadow-[0_34px_110px_rgba(49,32,105,0.24)]" onClick={(e) => e.stopPropagation()}>
+        <div className="pointer-events-none absolute -right-16 -top-16 h-44 w-44 rounded-full bg-violet-100/90 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-20 left-8 h-40 w-40 rounded-full bg-fuchsia-100/70 blur-3xl" />
+
+        <div className="relative border-b border-violet-100/80 bg-gradient-to-l from-violet-50 via-white to-white px-5 py-4 sm:px-6">
+          <div className="flex items-start justify-between gap-4">
+            <div className="flex min-w-0 items-center gap-3">
+              <span className="grid h-12 w-12 shrink-0 place-items-center rounded-[1.2rem] bg-white text-violet-700 shadow-sm ring-1 ring-violet-100">
+                <Pencil className="h-5 w-5" />
+              </span>
+              <div className="min-w-0">
+                <h3 className="text-lg font-black leading-7 text-slate-950">{heading}</h3>
+                <p className="mt-1 text-[11px] font-bold leading-5 text-slate-400">تغییرات را بررسی کن و در پایان ذخیره کن.</p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={onCancel}
+              aria-label="بستن فرم ویرایش"
+              className="group grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-white text-slate-400 shadow-sm ring-1 ring-slate-100 transition hover:-translate-y-0.5 hover:bg-rose-50 hover:text-rose-600 hover:ring-rose-100"
+            >
+              <X className="h-5 w-5 transition-transform duration-300 group-hover:rotate-90" />
+            </button>
+          </div>
         </div>
-        <div className="space-y-3">
-          {fields.map((f) => (
-            <label key={f.key} className="block">
-              <span className="mb-1.5 block text-xs font-black text-slate-600">{f.label}</span>
-              {f.hint ? <span className="mb-1.5 block text-[11px] font-bold leading-5 text-slate-400">{f.hint}</span> : null}
-              {f.type === "textarea" ? (
-                <div className="relative">
-                  <textarea value={values[f.key] ?? ""} maxLength={f.maxLength} onChange={(e) => set(f.key, e.target.value)} className="min-h-24 w-full resize-none rounded-2xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-sm font-semibold leading-7 text-slate-700 outline-none transition focus:border-violet-300 focus:bg-white focus:ring-4 focus:ring-violet-100" />
-                  {f.maxLength ? <span className="pointer-events-none absolute bottom-2 left-3 rounded-full bg-white/85 px-2 py-0.5 text-[10px] font-black text-slate-400">{(values[f.key] ?? "").length}/{f.maxLength}</span> : null}
-                </div>
-              ) : f.type === "select" ? (
-                <select value={values[f.key] ?? ""} onChange={(e) => set(f.key, e.target.value)} className="h-11 w-full cursor-pointer rounded-2xl border border-slate-200 bg-slate-50/70 px-3 text-sm font-bold text-slate-800 outline-none transition focus:border-violet-300 focus:bg-white focus:ring-4 focus:ring-violet-100">
-                  {(f.options ?? []).map((o) => (
-                    <option key={o.value} value={o.value}>{o.label}</option>
-                  ))}
-                </select>
-              ) : (
-                <input value={values[f.key] ?? ""} maxLength={f.maxLength} onChange={(e) => set(f.key, e.target.value)} className="h-11 w-full rounded-2xl border border-slate-200 bg-slate-50/70 px-3 text-sm font-bold text-slate-800 outline-none transition focus:border-violet-300 focus:bg-white focus:ring-4 focus:ring-violet-100" />
-              )}
-            </label>
-          ))}
+
+        <div className="ravaj-scroll relative flex-1 overflow-y-auto px-5 py-5 sm:px-6">
+          <div className="grid gap-3 sm:grid-cols-2">
+            {fields.map((f) => {
+              const isTextarea = f.type === "textarea";
+              const value = values[f.key] ?? "";
+
+              return (
+                <label key={f.key} className={cn("group block rounded-[1.35rem] border border-slate-100 bg-slate-50/70 p-3 transition focus-within:border-violet-200 focus-within:bg-white focus-within:shadow-[0_16px_34px_rgba(124,58,237,0.08)]", isTextarea ? "sm:col-span-2" : "")}>
+                  <span className="mb-1.5 block text-xs font-black text-slate-700 transition group-focus-within:text-violet-700">{f.label}</span>
+                  {f.hint ? <span className="mb-2 block text-[11px] font-bold leading-5 text-slate-400">{f.hint}</span> : null}
+                  {isTextarea ? (
+                    <div className="relative">
+                      <textarea
+                        value={value}
+                        maxLength={f.maxLength}
+                        rows={f.key === "description" ? 5 : 3}
+                        onChange={(e) => set(f.key, e.target.value)}
+                        className="min-h-24 w-full resize-none rounded-[1.05rem] border border-transparent bg-white px-3 py-2.5 text-sm font-semibold leading-7 text-slate-700 outline-none ring-1 ring-slate-100 transition placeholder:text-slate-300 focus:ring-2 focus:ring-violet-200"
+                      />
+                      {f.maxLength ? <span className="pointer-events-none absolute bottom-2 left-3 rounded-full bg-white/90 px-2 py-0.5 text-[10px] font-black text-slate-400 shadow-sm ring-1 ring-slate-100">{value.length}/{f.maxLength}</span> : null}
+                    </div>
+                  ) : f.type === "select" ? (
+                    <div className="relative">
+                      <select
+                        value={value}
+                        onChange={(e) => set(f.key, e.target.value)}
+                        className="h-12 w-full cursor-pointer appearance-none rounded-[1.05rem] border border-transparent bg-white px-3 pl-10 text-sm font-bold text-slate-800 outline-none ring-1 ring-slate-100 transition focus:ring-2 focus:ring-violet-200"
+                      >
+                        {(f.options ?? []).some((o) => o.value === "") ? null : <option value="">انتخاب کن</option>}
+                        {(f.options ?? []).map((o) => (
+                          <option key={o.value} value={o.value}>{o.label}</option>
+                        ))}
+                      </select>
+                      <ChevronDown className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                    </div>
+                  ) : (
+                    <input
+                      value={value}
+                      maxLength={f.maxLength}
+                      onChange={(e) => set(f.key, e.target.value)}
+                      className="h-12 w-full rounded-[1.05rem] border border-transparent bg-white px-3 text-sm font-bold text-slate-800 outline-none ring-1 ring-slate-100 transition placeholder:text-slate-300 focus:ring-2 focus:ring-violet-200"
+                    />
+                  )}
+                </label>
+              );
+            })}
+          </div>
         </div>
-        <div className="mt-5 flex gap-2">
-          <button type="button" onClick={() => onSave(values)} className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-2xl bg-violet-700 px-4 text-sm font-black text-white transition hover:-translate-y-0.5 hover:bg-violet-800">
-            <CheckCircle2 className="h-4 w-4" /> ذخیره تغییرات
-          </button>
-          <button type="button" onClick={onCancel} className="inline-flex h-11 items-center justify-center rounded-2xl bg-slate-100 px-5 text-sm font-black text-slate-600 transition hover:bg-slate-200">انصراف</button>
+
+        <div className="relative border-t border-violet-100/70 bg-white/92 px-5 py-4 backdrop-blur-xl sm:px-6">
+          <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
+            <button type="button" onClick={() => onSave(values)} className="inline-flex h-12 items-center justify-center gap-2 rounded-[1.15rem] bg-gradient-to-l from-violet-700 to-purple-500 px-5 text-sm font-black text-white shadow-[0_18px_38px_rgba(124,58,237,0.22)] transition hover:-translate-y-0.5 hover:shadow-[0_22px_44px_rgba(124,58,237,0.28)]">
+              <CheckCircle2 className="h-4 w-4" /> ذخیره تغییرات
+            </button>
+            <button type="button" onClick={onCancel} className="inline-flex h-12 items-center justify-center rounded-[1.15rem] border border-slate-200 bg-white px-5 text-sm font-black text-slate-600 transition hover:bg-slate-50 hover:text-slate-800">انصراف</button>
+          </div>
         </div>
       </div>
     </ModalPortal>
