@@ -2155,13 +2155,11 @@ function DashboardProductVideoPlayer({ src, title, compact = false }: { src?: st
 function ProductManageDetail({
   item,
   onBack,
-  onEdit,
   onDelete,
   onMediaSaved,
 }: {
   item: ProductDashboardItem;
   onBack: () => void;
-  onEdit: () => void;
   onDelete: () => void;
   onMediaSaved?: (changes: Partial<ProductDashboardItem>) => void;
 }) {
@@ -3044,7 +3042,7 @@ function ProductManageDetail({
               <p className="mt-1 line-clamp-2 max-w-3xl text-sm font-bold leading-7 text-slate-500">{item.tagline || item.description}</p>
             </div>
           </div>
-          <div className="grid w-full gap-2.5 sm:w-auto sm:grid-cols-3 xl:flex">
+          <div className="grid w-full gap-2.5 sm:w-auto sm:grid-cols-2 xl:flex">
             {isLive ? (
               <Link href={`/products/${encodeURIComponent(item.slug)}`} className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl border border-violet-100 bg-white px-4 text-xs font-black text-violet-700 transition hover:bg-violet-50">
                 <Globe2 className="h-4 w-4" /> مشاهده صفحهٔ عمومی
@@ -3054,9 +3052,6 @@ function ProductManageDetail({
                 <Clock className="h-4 w-4" /> در انتظار تأیید
               </span>
             )}
-            <button type="button" onClick={onEdit} className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl bg-violet-700 px-4 text-xs font-black text-white shadow-[0_14px_28px_rgba(109,40,217,0.18)] transition hover:-translate-y-0.5 hover:bg-violet-800">
-              <Pencil className="h-4 w-4" /> ویرایش محصول
-            </button>
             <button type="button" onClick={onDelete} className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl border border-rose-100 bg-white px-4 text-xs font-black text-rose-500 transition hover:bg-rose-50">
               <Trash2 className="h-4 w-4" /> حذف
             </button>
@@ -3086,7 +3081,7 @@ function ProductManageDetail({
 
               <div className="rounded-3xl border border-slate-100 bg-white/70 p-4 text-right shadow-[0_18px_45px_rgba(15,23,42,0.035)]">
                 <div className="mb-4 flex items-center gap-2">
-                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-2xl bg-violet-50 text-violet-700 ring-1 ring-violet-100"><Sparkles className="h-4 w-4" /></span>
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-2xl bg-violet-50 text-violet-700 ring-1 ring-violet-100"><ClipboardList className="h-4 w-4" /></span>
                   <h3 className="text-sm font-black text-slate-950">جزئیات محصول</h3>
                 </div>
 
@@ -3957,7 +3952,6 @@ function ProductsDashboardPanel() {
         <ProductManageDetail
           item={selectedProduct}
           onBack={() => setSelectedProduct(null)}
-          onEdit={() => setEditing(selectedProduct)}
           onDelete={() => setConfirmDel(selectedProduct)}
           onMediaSaved={(media) => {
             const slug = selectedProduct.slug;
