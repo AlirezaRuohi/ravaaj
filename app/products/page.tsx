@@ -80,7 +80,7 @@ const PRODUCTS_PER_PAGE = 16;
 // این صفحه داده نمونه ندارد؛ فقط محصولات واقعی دیتابیس از /api/products نمایش داده می‌شوند.
 // نگاشتِ محصولِ واقعیِ DB (/api/products) به مدلِ این صفحه
 type ApiProduct = {
-  name: string; slug: string; tagline: string; description: string; kind: string;
+  name: string; slug: string; tagline: string; shortDescription?: string; description: string; kind: string;
   status: string; category: string; cover: string; supportCount: number;
   discussionCount: number; followerCount: number; rank: number; releasedAt: string;
 };
@@ -106,8 +106,8 @@ function apiToProduct(p: ApiProduct, i: number): Product {
     id: i + 1,
     slug: p.slug,
     name: p.name,
-    subtitle: p.tagline || p.category || "محصول رواج",
-    description: p.description || p.tagline || "",
+    subtitle: p.tagline || p.shortDescription || p.category || "محصول رواج",
+    description: p.tagline || p.shortDescription || "",
     type: KIND_TO_TYPE[(p.kind || "").toLowerCase()] ?? "وب‌سایت",
     status: mapApiStatus(p.status),
     category: p.category || "رواج",
@@ -214,12 +214,7 @@ export default function RavajProductsPage() {
           );
         if (sort === "support") return b.supportCount - a.supportCount;
 
-        const hotScore = (product: Product) =>
-          product.todaySupport * 5 +
-          product.discussionCount * 3 +
-          product.followerCount * 2 +
-          product.supportCount;
-        return hotScore(b) - hotScore(a);
+        return a.rank - b.rank;
       });
   }, [products, activeType, activeStatuses, search, sort]);
 
@@ -1281,7 +1276,7 @@ function HotProducts({ products }: { products: Product[] }) {
               🔥
             </span>
             <h2 className="min-w-0 truncate text-base font-black tracking-[-0.03em] text-slate-950 sm:text-2xl lg:text-[2rem]">
-              محصولات برتر امروز
+              محصولات برتر
             </h2>
           </div>
 
@@ -1440,7 +1435,7 @@ const ProductCard = memo(function ProductCard({ product }: { product: Product })
   const interaction = useEntityInteraction("product", product.slug);
   const isSupported = interaction.state.support;
   const isSaved = interaction.state.save;
-  const supportCount = product.supportCount + (interaction.counts.support || (isSupported ? 1 : 0));
+  const supportCount = interaction.countsReady ? interaction.counts.support : product.supportCount;
 
   // logged-out → ذخیره انتخاب و هدایت به ورود (بعد از ورود همان اعمال می‌شود)
   const act = (type: "support" | "save") => {
@@ -1469,6 +1464,7 @@ const ProductCard = memo(function ProductCard({ product }: { product: Product })
             loading="lazy"
             decoding="async"
             className="h-full w-full object-cover"
+            onError={(event) => { event.currentTarget.style.display = "none"; }}
           />
         ) : null}
         <div className="absolute inset-0 bg-gradient-to-t from-slate-950/10 via-transparent to-white/5" />
@@ -1527,7 +1523,7 @@ const ProductCard = memo(function ProductCard({ product }: { product: Product })
         </div>
 
         <p className="line-clamp-2 min-h-[42px] text-[13px] font-semibold leading-5 text-slate-600 sm:min-h-[48px] sm:text-sm sm:leading-6">
-          {product.description}
+          {product.subtitle}
         </p>
 
         {/* فاصله‌گیرِ منعطف: آمار و دکمه‌ها را به کفِ کارت می‌چسباند وقتی توضیحات کوتاه است */}

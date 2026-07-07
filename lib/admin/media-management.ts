@@ -405,10 +405,14 @@ export async function saveMediaUpload(file: File, raw: Record<string, unknown> =
   const base: JsonRecord = existing ?? {};
   let stored: StoredMedia;
   try {
-    stored = cleanStr(base.url)
+    const currentProvider = storageProvider();
+    const existingUrl = cleanStr(base.url);
+    const existingProvider = (cleanStr(base.storageProvider) || (isVercelBlobUrl(existingUrl) ? "vercel-blob" : "local")) as StorageProvider;
+    const canReuseExisting = Boolean(existingUrl) && !(currentProvider === "vercel-blob" && existingProvider === "local");
+    stored = canReuseExisting
       ? {
-          provider: (cleanStr(base.storageProvider) || (isVercelBlobUrl(cleanStr(base.url)) ? "vercel-blob" : "local")) as StorageProvider,
-          url: cleanStr(base.url),
+          provider: existingProvider,
+          url: existingUrl,
           pathname: cleanStr(base.pathname ?? base.storagePath),
           downloadUrl: cleanStr(base.downloadUrl),
           contentType: cleanStr(base.mimeType) || file.type,

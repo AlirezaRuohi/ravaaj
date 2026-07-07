@@ -367,8 +367,16 @@ function getPrimaryCta(_product: ProductDetail) {
   return "مشاهده محصول";
 }
 
+function normalizeExternalUrl(value: string | undefined) {
+  const url = (value || "").trim();
+  if (!url) return "#";
+  if (/^(https?:|mailto:|tel:)/i.test(url)) return url;
+  if (url.startsWith("//")) return `https:${url}`;
+  return `https://${url.replace(/^\/+/, "")}`;
+}
+
 function getPrimaryCtaUrl(product: ProductDetail) {
-  return product.demoUrl || product.primaryCtaUrl || product.officialUrl;
+  return normalizeExternalUrl(product.demoUrl || product.primaryCtaUrl || product.officialUrl);
 }
 
 function ProductGallery({ images, videoUrl }: { images: ProductImage[]; videoUrl?: string }) {
@@ -906,7 +914,6 @@ function ProductInfoCard({ product }: { product: ProductDetail }) {
 
 function ProductInfoRow({ item, product }: { item: ProductDetail["productInfo"][number]; product: ProductDetail }) {
   const isOfficialLink = item.label === "لینک رسمی";
-  const isProductViewLink = item.label === "لینک مشاهده محصول" || item.label === "لینک دمو";
   const isStatus = item.label === "وضعیت";
   const isDate = isProductInfoDate(item.label);
 
@@ -930,9 +937,9 @@ function ProductInfoRow({ item, product }: { item: ProductDetail["productInfo"][
           <CheckCircle2 className="h-4 w-4" />
           {item.value}
         </span>
-      ) : isOfficialLink || isProductViewLink ? (
+      ) : isOfficialLink ? (
         <a
-          href={isProductViewLink ? product.demoUrl || item.value : product.officialUrl}
+          href={normalizeExternalUrl(product.officialUrl || item.value)}
           target="_blank"
           rel="noreferrer"
           className="group/infoLink inline-flex max-w-full items-center gap-1.5 rounded-xl bg-sky-50 px-2.5 py-1.5 text-left text-xs font-black text-sky-700 no-underline transition-colors duration-200 hover:bg-sky-100 hover:text-sky-800 focus:outline-none focus:ring-2 focus:ring-sky-100 sm:max-w-[220px] sm:text-[13px]"
@@ -1108,8 +1115,10 @@ function parseFaNumber(s: string): number {
 }
 
 function StatsStrip({ product, live, extraDiscussions = 0 }: { product: ProductDetail; live?: { support: number; follow: number }; extraDiscussions?: number }) {
-  const supporters = parseFaNumber(product.stats.supporters) + (live?.support ?? 0);
-  const followers = parseFaNumber(product.stats.followers) + (live?.follow ?? 0);
+  const baseSupporters = parseFaNumber(product.stats.supporters);
+  const baseFollowers = parseFaNumber(product.stats.followers);
+  const supporters = typeof live?.support === "number" ? live.support : baseSupporters;
+  const followers = typeof live?.follow === "number" ? live.follow : baseFollowers;
   const discussions = parseFaNumber(product.stats.discussions) + extraDiscussions;
   const items = [
     { label: "حمایت", value: supporters.toLocaleString("fa-IR"), icon: Heart },
@@ -2186,13 +2195,13 @@ function SimilarProductsTab({ products }: { products: SimilarProduct[] }) {
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {products.map((product, index) => {
-            const thumb = product.icon || product.cover;
+            const thumb = product.icon;
             const card = (
               <article className="group relative h-full overflow-hidden rounded-[1.75rem] border border-violet-100 bg-gradient-to-br from-white via-white to-violet-50/70 p-3 text-right shadow-[0_16px_42px_rgba(88,28,135,0.06)] transition duration-300 hover:-translate-y-1 hover:border-violet-200 hover:shadow-[0_24px_60px_rgba(88,28,135,0.12)]">
                 <div className="absolute -left-10 -top-10 h-28 w-28 rounded-full bg-violet-100/70 blur-2xl transition duration-300 group-hover:bg-violet-200/80" />
                 <div className="relative flex items-start gap-3">
                   <span className={cn("grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-[1.35rem] bg-gradient-to-br text-sm font-black text-white shadow-lg transition duration-300 group-hover:scale-105 group-hover:rotate-2", product.accent || "from-violet-500 to-fuchsia-500")}>
-                    {thumb ? <img src={thumb} alt={product.name} className="h-full w-full object-cover" /> : product.name.slice(0, 2)}
+                    {thumb ? <img src={thumb} alt={`آیکون ${product.name}`} className="h-full w-full object-contain p-1.5" onError={(event) => { event.currentTarget.style.display = "none"; }} /> : product.name.slice(0, 2)}
                   </span>
                   <div className="min-w-0 flex-1 pt-1">
                     <div className="mb-2 flex flex-wrap items-center gap-1.5">

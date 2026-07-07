@@ -47,7 +47,7 @@ export async function GET() {
   return NextResponse.json({
     loggedIn: true,
     products: rows.map((p) => {
-      const meta = (p.metadata ?? {}) as PublicProductMetadata & { stage?: unknown; tags?: unknown; platform?: unknown; language?: unknown; accessModel?: unknown; videoUrl?: unknown; badges?: unknown; relatedProducts?: unknown; updates?: unknown; features?: unknown; suitableFor?: unknown; problem?: unknown; solution?: unknown; competitiveAdvantage?: unknown; businessModel?: unknown; targetMarkets?: unknown; faq?: unknown; relatedLinks?: unknown; notes?: unknown; documents?: unknown; engagement?: unknown; publishMode?: unknown; scheduledAt?: unknown; launchAt?: unknown; iconImageName?: unknown; coverImageName?: unknown; demoUrl?: unknown; email?: unknown; phone?: unknown; telegram?: unknown; socialNetwork?: unknown; socialUrl?: unknown; reviewNote?: unknown; editReason?: unknown; needsEditNote?: unknown };
+      const meta = (p.metadata ?? {}) as PublicProductMetadata & { stage?: unknown; tags?: unknown; platform?: unknown; language?: unknown; accessModel?: unknown; videoUrl?: unknown; badges?: unknown; relatedProducts?: unknown; updates?: unknown; features?: unknown; suitableFor?: unknown; problem?: unknown; solution?: unknown; competitiveAdvantage?: unknown; businessModel?: unknown; targetMarkets?: unknown; faq?: unknown; relatedLinks?: unknown; documents?: unknown; engagement?: unknown; publishMode?: unknown; scheduledAt?: unknown; launchAt?: unknown; iconImageName?: unknown; coverImageName?: unknown; demoUrl?: unknown; email?: unknown; phone?: unknown; telegram?: unknown; socialNetwork?: unknown; socialUrl?: unknown; reviewNote?: unknown; editReason?: unknown; needsEditNote?: unknown };
       const contact = recordFromUnknown(p.contact);
       const engagement = recordFromUnknown(meta.engagement);
       const gallery = Array.isArray(p.gallery) ? p.gallery : Array.isArray(meta.gallery) ? meta.gallery : [];
@@ -92,7 +92,6 @@ export async function GET() {
         suitableFor: stringListFromUnknown(meta.suitableFor),
         faq: Array.isArray(meta.faq) ? meta.faq : [],
         relatedLinks: textValue(meta.relatedLinks),
-        notes: textValue(meta.notes),
         documents: Array.isArray(meta.documents) ? meta.documents : [],
         contactMethods: stringListFromUnknown(contact.methods),
         email: textValue(contact.email),

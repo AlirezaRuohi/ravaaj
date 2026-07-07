@@ -46,7 +46,6 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ sl
     competitiveAdvantage?: string;
     faq?: unknown;
     relatedLinks?: string;
-    notes?: string;
     price?: string;
     priceLabel?: string;
     priceNote?: string;

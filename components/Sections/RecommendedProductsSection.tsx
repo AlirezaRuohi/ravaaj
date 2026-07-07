@@ -1,8 +1,7 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { getProductFallbackIconText, getProductFallbackIconTone } from "@/lib/product-fallback-icon";
 import { UserAvatar } from "@/components/UserAvatar";
 import {
@@ -232,13 +231,18 @@ function ProductIcon({
   className?: string;
   size?: number;
 }) {
-  if (product.iconSrc) {
+  const [failed, setFailed] = useState(false);
+
+  if (product.iconSrc && !failed) {
     return (
-      <Image
+      <img
         src={product.iconSrc}
         alt={product.iconAlt ?? `آیکون ${product.title}`}
         width={size}
         height={size}
+        loading="lazy"
+        decoding="async"
+        onError={() => setFailed(true)}
         className={cn("object-cover", className)}
       />
     );
@@ -278,6 +282,7 @@ function ProductVisual({ imageSrc, imageAlt, title }: { type: Product["visual"];
           loading="lazy"
           decoding="async"
           className="h-full w-full object-cover object-center"
+          onError={(event) => { event.currentTarget.style.display = "none"; }}
         />
         <div className="absolute inset-0 bg-gradient-to-t from-slate-950/18 via-transparent to-transparent" />
       </div>
@@ -644,6 +649,7 @@ type ApiProduct = {
   slug: string;
   name: string;
   tagline: string;
+  shortDescription?: string;
   description: string;
   kind?: string;
   status?: string;
@@ -717,7 +723,7 @@ function mergeRealProduct(slot: Product, real: ApiProduct, index: number): Produ
     ...slot,
     slug: real.slug,
     title: real.name,
-    subtitle: real.tagline || real.description || "بدون توضیح",
+    subtitle: real.tagline || real.shortDescription || real.description || "بدون توضیح",
     category: real.category || tab,
     categoryIcon: Icon,
     icon: Icon,
@@ -742,7 +748,7 @@ export default function RecommendedProductsSection() {
   const [activeTab, setActiveTab] = useState("همه");
   const [realProducts, setRealProducts] = useState<ApiProduct[]>([]);
 
-  useEffect(() => {
+  const refreshProducts = useCallback(() => {
     let active = true;
     fetch("/api/products", { cache: "no-store" })
       .then((r) => r.json())
@@ -750,6 +756,20 @@ export default function RecommendedProductsSection() {
       .catch(() => {});
     return () => { active = false; };
   }, []);
+
+  useEffect(() => refreshProducts(), [refreshProducts]);
+
+  useEffect(() => {
+    const refreshOnFocus = () => { if (document.visibilityState === "visible") refreshProducts(); };
+    window.addEventListener("focus", refreshOnFocus);
+    window.addEventListener("pageshow", refreshOnFocus);
+    document.addEventListener("visibilitychange", refreshOnFocus);
+    return () => {
+      window.removeEventListener("focus", refreshOnFocus);
+      window.removeEventListener("pageshow", refreshOnFocus);
+      document.removeEventListener("visibilitychange", refreshOnFocus);
+    };
+  }, [refreshProducts]);
 
   const rankedProducts = useMemo(
     () => [...realProducts].sort((a, b) => (Number(a.rank ?? 999) - Number(b.rank ?? 999)) || (Number(b.supportCount ?? 0) - Number(a.supportCount ?? 0))),

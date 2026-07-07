@@ -69,7 +69,6 @@ type ProductEditApiItem = {
   targetMarkets?: string;
   faq?: unknown;
   relatedLinks?: string;
-  notes?: string;
   allowVotes?: boolean;
   allowDiscussions?: boolean;
   allowSupport?: boolean;
@@ -200,7 +199,6 @@ function mapProductToInitialData(product: ProductEditApiItem): ProductSubmitInit
       return { question, answer };
     }),
     relatedLinks: textValue(product.relatedLinks),
-    notes: textValue(product.notes),
     allowVotes: typeof product.allowVotes === "boolean" ? product.allowVotes : true,
     allowDiscussions: typeof product.allowDiscussions === "boolean" ? product.allowDiscussions : true,
     allowSupport: typeof product.allowSupport === "boolean" ? product.allowSupport : false,

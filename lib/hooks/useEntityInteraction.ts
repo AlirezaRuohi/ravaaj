@@ -23,6 +23,7 @@ export function useEntityInteraction(entityType: EntityType, slug: string, init?
   const skipFetch = init?.skipFetch ?? false;
   const [state, setState] = useState<State>(() => ({ ...EMPTY_STATE, ...init?.state }));
   const [counts, setCounts] = useState<Counts>(() => init?.counts ?? EMPTY_COUNTS);
+  const [countsReady, setCountsReady] = useState(() => Boolean(init?.counts));
   const [pending, setPending] = useState<InteractionType | "">("");
   const [needLogin, setNeedLogin] = useState(false);
   const [loggedIn, setLoggedIn] = useState(init?.loggedIn ?? false);
@@ -48,7 +49,10 @@ export function useEntityInteraction(entityType: EntityType, slug: string, init?
         const data = await res.json();
         if (res.ok) {
           setState((s) => ({ ...s, [type]: data.active }));
-          if (data.counts) setCounts(data.counts);
+          if (data.counts) {
+            setCounts(data.counts);
+            setCountsReady(true);
+          }
         }
       } finally {
         setPending("");
@@ -66,7 +70,10 @@ export function useEntityInteraction(entityType: EntityType, slug: string, init?
         .then((d) => {
           if (!active) return;
           if (d.state) setState(d.state);
-          if (d.counts) setCounts(d.counts);
+          if (d.counts) {
+            setCounts(d.counts);
+            setCountsReady(true);
+          }
           setLoggedIn(Boolean(d.loggedIn));
         })
         .catch(() => {});
@@ -90,5 +97,5 @@ export function useEntityInteraction(entityType: EntityType, slug: string, init?
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [entityType, slug]);
 
-  return { state, counts, pending, needLogin, loggedIn, toggle };
+  return { state, counts, countsReady, pending, needLogin, loggedIn, toggle };
 }
