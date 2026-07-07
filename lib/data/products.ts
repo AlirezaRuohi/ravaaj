@@ -24,6 +24,7 @@ export type ProductSummary = {
   cover: string;
   icon: string;
   supportCount: number;
+  growthPercent: number;
   discussionCount: number;
   followerCount: number;
   rank: number;
@@ -194,11 +195,12 @@ async function resolveSimilarProducts(value: unknown, currentSlug: string): Prom
       const rank = rankMap.get(row.slug)?.rank;
       return {
         name: row.title,
-        tagline: textValue(meta.shortDescription ?? meta.heroDescription ?? meta.summary) || row.tagline || textValue(meta.tagline) || "محصول مرتبط در رواج",
+        tagline: row.tagline ?? textValue(meta.tagline) ?? "محصول مرتبط در رواج",
         rating: rank ? `رتبه ${rank.toLocaleString("fa-IR")}` : "—",
         accent: ["from-violet-500 to-fuchsia-500", "from-emerald-500 to-teal-600", "from-sky-500 to-indigo-500"][index % 3],
         slug: row.slug,
         icon: resolveProductIcon(meta),
+        cover: resolveProductCover(row.coverImage, row.gallery, meta),
       } satisfies SimilarProduct;
     })
     .filter((item): item is SimilarProduct => Boolean(item));
@@ -309,12 +311,15 @@ export async function dbListProducts(): Promise<ProductSummary[]> {
     }),
   ]);
   const supportMap = new Map(supportGroups.map((item) => [item.slug, item._count._all]));
+  const maxScore = Math.max(0, ...Array.from(rankMap.values()).map((info) => info.score));
   return rows
     .map((p) => {
       const meta = (p.metadata ?? {}) as PublicProductMetadata & { landingFlags?: unknown; isLandingFeatured?: unknown };
       const tags = textListValue(p.tags ?? meta.tags);
       const badges = normalizeProductBadges(meta.badges, p.tags).map((badge) => typeof badge === "string" ? badge : badge.title).filter(Boolean);
-      const rank = rankMap.get(p.slug)?.rank ?? 999;
+      const rankInfo = rankMap.get(p.slug);
+      const rank = rankInfo?.rank ?? 999;
+      const growthPercent = maxScore > 0 ? Math.round(((rankInfo?.score ?? 0) / maxScore) * 100) : 0;
       const titleSet = new Set([...tags, ...badges].map(normalizeComparableText));
       const isLandingFeatured = Boolean(meta.isLandingFeatured) || ["ترند", "trend", "منتخب امروز", "selected today", "selected_today"].some((tag) => titleSet.has(normalizeComparableText(tag)));
       return {
@@ -322,14 +327,15 @@ export async function dbListProducts(): Promise<ProductSummary[]> {
         slug: p.slug,
         tagline: p.tagline ?? meta.tagline ?? "",
         shortDescription: textValue(meta.shortDescription ?? meta.heroDescription ?? meta.summary),
-        description: textValue(meta.shortDescription ?? meta.heroDescription ?? meta.summary) || p.tagline || textValue(meta.tagline) || p.description || "",
+        description: p.description ?? meta.description ?? p.tagline ?? "",
         kind: p.kind ?? meta.kind ?? "website",
         status: p.stage ?? meta.status ?? "active",
         category: p.category ?? meta.category ?? "",
         primaryCtaLabel: meta.primaryCtaLabel ?? "مشاهده محصول",
         cover: resolveProductCover(p.coverImage, p.gallery, meta),
         icon: resolveProductIcon(meta),
-        supportCount: supportMap.get(p.slug) ?? 0,
+        supportCount: supportMap.get(p.slug) ?? p.reactionCount,
+        growthPercent,
         discussionCount: p._count.discussions,
         followerCount: p.followCount,
         rank,
@@ -540,8 +546,9 @@ export type ProductSubmission = {
   competitiveAdvantage?: string;
   businessModel?: string;
   targetMarkets?: string;
-  faq?: unknown;
+  faq?: string;
   relatedLinks?: string;
+  notes?: string;
   allowVotes?: boolean;
   allowDiscussions?: boolean;
   allowSupport?: boolean;
@@ -606,6 +613,7 @@ function buildCreatedProductInfo(p: ProductRowForInfo, meta: Record<string, unkn
   add("پلتفرم", meta.platform);
   add("مدل دسترسی", meta.accessModel);
   add("لینک رسمی", p.website ?? meta.officialUrl);
+  add("لینک مشاهده محصول", p.demoUrl ?? meta.demoUrl);
   add("زبان", meta.language);
   const contact = (typeof p.contact === "object" && p.contact !== null && !Array.isArray(p.contact) ? p.contact : {}) as Record<string, unknown>;
   add("ایمیل", contact.email ?? meta.email);
@@ -690,6 +698,9 @@ export async function dbCreateProduct(input: ProductSubmission, owner: { id: str
       { label: "مرحله", value: input.stage },
       ...(input.accessModel ? [{ label: "مدل دسترسی", value: input.accessModel }] : []),
       ...(input.website ? [{ label: "لینک رسمی", value: input.website }] : []),
+      ...(input.businessModel ? [{ label: "مدل کسب‌وکار", value: input.businessModel }] : []),
+      ...(input.targetMarkets ? [{ label: "بازار هدف", value: input.targetMarkets }] : []),
+      ...(input.demoUrl ? [{ label: "لینک مشاهده محصول", value: input.demoUrl }] : []),
     ],
     reactions: BASE_REACTIONS,
     updates: [],
@@ -751,7 +762,7 @@ export async function dbCreateProduct(input: ProductSubmission, owner: { id: str
         businessModel: input.businessModel || "",
         targetMarkets: input.targetMarkets || "",
         faq: input.faq || "",
-        relatedLinks: input.relatedLinks || "",
+        notes: input.notes || "",
         engagement: {
           allowVotes: input.allowVotes ?? true,
           allowDiscussions: input.allowDiscussions ?? true,
@@ -769,7 +780,7 @@ export async function dbCreateProduct(input: ProductSubmission, owner: { id: str
 export async function dbUpdateProduct(
   slug: string,
   userId: string,
-  fields: { name?: string; tagline?: string; shortDescription?: string; description?: string; category?: string; stage?: string; tags?: unknown; iconUrl?: string; iconImageUrl?: string; iconImageName?: string; coverUrl?: string; coverImageUrl?: string; coverImageName?: string; videoUrl?: string; videoFileUrl?: string; gallery?: unknown; galleryUrls?: unknown; galleryNames?: unknown; documents?: unknown; features?: unknown; suitableFor?: unknown; problem?: string; solution?: string; competitiveAdvantage?: string; businessModel?: string; targetMarkets?: string; faq?: unknown; relatedLinks?: string; allowVotes?: boolean; allowDiscussions?: boolean; allowSupport?: boolean; publishMode?: string; scheduledAt?: string; price?: string; priceLabel?: string; priceNote?: string; badges?: unknown; relatedProducts?: unknown; updates?: unknown; website?: string; demoUrl?: string; email?: string; telegram?: string; socialNetwork?: string; socialUrl?: string; phone?: string; purchaseUrl?: string; contactMethods?: unknown; platform?: string; language?: string; accessModel?: string; launchAt?: string },
+  fields: { name?: string; tagline?: string; shortDescription?: string; description?: string; category?: string; stage?: string; tags?: unknown; iconUrl?: string; iconImageUrl?: string; iconImageName?: string; coverUrl?: string; coverImageUrl?: string; coverImageName?: string; videoUrl?: string; videoFileUrl?: string; gallery?: unknown; galleryUrls?: unknown; galleryNames?: unknown; documents?: unknown; features?: unknown; suitableFor?: unknown; problem?: string; solution?: string; competitiveAdvantage?: string; businessModel?: string; targetMarkets?: string; faq?: unknown; relatedLinks?: string; notes?: string; allowVotes?: boolean; allowDiscussions?: boolean; allowSupport?: boolean; publishMode?: string; scheduledAt?: string; price?: string; priceLabel?: string; priceNote?: string; badges?: unknown; relatedProducts?: unknown; updates?: unknown; website?: string; demoUrl?: string; email?: string; telegram?: string; socialNetwork?: string; socialUrl?: string; phone?: string; purchaseUrl?: string; contactMethods?: unknown; platform?: string; language?: string; accessModel?: string; launchAt?: string },
 ) {
   const p = await prisma.product.findUnique({ where: { slug }, select: { creatorId: true, status: true, metadata: true, coverImage: true, gallery: true, title: true, tags: true, contact: true, website: true, demoUrl: true } });
   if (!p) return { ok: false as const, status: 404, error: "Product not found" };
@@ -847,8 +858,7 @@ export async function dbUpdateProduct(
       meta.faq = fields.faq.trim();
     }
   }
-  if (typeof fields.relatedLinks === "string") meta.relatedLinks = fields.relatedLinks.trim();
-  delete meta.notes;
+  if (typeof fields.notes === "string") meta.notes = fields.notes.trim();
   if (Array.isArray(fields.documents)) meta.documents = fields.documents;
   if (typeof fields.allowVotes === "boolean" || typeof fields.allowDiscussions === "boolean" || typeof fields.allowSupport === "boolean") {
     meta.engagement = {

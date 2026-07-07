@@ -144,6 +144,7 @@ export interface ProductFormData {
   targetMarkets: string;
   faq: ProductFaqItem[];
   relatedLinks: string;
+  notes: string;
   allowVotes: boolean;
   allowDiscussions: boolean;
   allowSupport: boolean;
@@ -198,6 +199,7 @@ const INITIAL_FORM: ProductFormData = {
   targetMarkets: "",
   faq: [],
   relatedLinks: "",
+  notes: "",
   allowVotes: true,
   allowDiscussions: true,
   allowSupport: false,
@@ -1426,8 +1428,18 @@ function Step2({ form, setForm }: { form: ProductFormData; setForm: Dispatch<Set
         </div>
       </SectionCard>
 
-      <SectionCard title="لینک‌های مرتبط" icon={<Link2 className="h-5 w-5" />}>
-        <TextArea value={form.relatedLinks} onChange={(value) => setForm((current) => ({ ...current, relatedLinks: value }))} placeholder="لینک صفحه معرفی، شبکه‌های اجتماعی، مستندات یا منابع مرتبط را وارد کنید." rows={3} />
+      <SectionCard title="نکات تکمیلی" icon={<FileText className="h-5 w-5" />}>
+        <div className="space-y-3">
+          <details className="group rounded-2xl border border-slate-200 bg-slate-50/40 p-4 open:bg-white">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-black text-slate-900">
+              یادداشت‌های اضافی
+              <ChevronDown className="h-4 w-4 text-slate-400 transition group-open:rotate-180" />
+            </summary>
+            <div className="mt-3">
+              <TextArea value={form.notes} onChange={(value) => setForm((current) => ({ ...current, notes: value }))} placeholder="هر نکته‌ای که لازم است تیم بررسی بداند را اینجا بنویسید." rows={3} />
+            </div>
+          </details>
+        </div>
       </SectionCard>
     </div>
   );
@@ -2377,6 +2389,7 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
       targetMarkets: "",
       launchAt: form.launchAt,
       scheduledAt: form.scheduledAt,
+      relatedLinks: undefined,
     };
   }
 

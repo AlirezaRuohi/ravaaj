@@ -1,7 +1,8 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { getProductFallbackIconText, getProductFallbackIconTone } from "@/lib/product-fallback-icon";
 import { UserAvatar } from "@/components/UserAvatar";
 import {
@@ -231,18 +232,13 @@ function ProductIcon({
   className?: string;
   size?: number;
 }) {
-  const [failed, setFailed] = useState(false);
-
-  if (product.iconSrc && !failed) {
+  if (product.iconSrc) {
     return (
-      <img
+      <Image
         src={product.iconSrc}
         alt={product.iconAlt ?? `آیکون ${product.title}`}
         width={size}
         height={size}
-        loading="lazy"
-        decoding="async"
-        onError={() => setFailed(true)}
         className={cn("object-cover", className)}
       />
     );
@@ -282,7 +278,6 @@ function ProductVisual({ imageSrc, imageAlt, title }: { type: Product["visual"];
           loading="lazy"
           decoding="async"
           className="h-full w-full object-cover object-center"
-          onError={(event) => { event.currentTarget.style.display = "none"; }}
         />
         <div className="absolute inset-0 bg-gradient-to-t from-slate-950/18 via-transparent to-transparent" />
       </div>
@@ -564,12 +559,11 @@ function LeadersCard({ products }: { products: Product[] }) {
               index === 0 && "bg-amber-50 ring-1 ring-amber-200 hover:bg-amber-50 hover:ring-amber-300"
             )}
           >
-            <div dir="rtl" className="text-center text-[11px] font-black transition-transform duration-300 group-hover/leader:-translate-x-0.5 sm:text-xs">
-              <div dir="ltr" className="inline-flex items-center justify-center gap-1 text-emerald-600">
-                <span>{item.growth}</span>
-                <span>↑</span>
+            <div dir="rtl" className="text-center text-[11px] font-black transition-transform duration-300 group-hover/leader:-translate-x-0.5 sm:text-xs" aria-label={`درصد پیشرفت ${item.title}: ${item.growth}`}>
+              <div dir="ltr" className="inline-flex min-w-[50px] items-center justify-center rounded-2xl bg-emerald-50 px-2.5 py-1.5 text-emerald-600 ring-1 ring-emerald-100">
+                <span>{item.growth.replace(/^\+/, "")}</span>
               </div>
-              <div className="mt-1 text-[10px] font-bold text-slate-500 sm:text-[11px]">{item.votes} حمایت</div>
+              <div className="mt-1 text-[10px] font-bold text-slate-500 sm:text-[11px]">پیشرفت</div>
             </div>
 
             <div dir="rtl" className="min-w-0 text-right">
@@ -649,7 +643,6 @@ type ApiProduct = {
   slug: string;
   name: string;
   tagline: string;
-  shortDescription?: string;
   description: string;
   kind?: string;
   status?: string;
@@ -716,14 +709,14 @@ function mergeRealProduct(slot: Product, real: ApiProduct, index: number): Produ
     : supportCount > 0
       ? Math.min(99, Math.max(1, Math.round(supportCount / 2)))
       : 0;
-  const growth = `+${Math.max(0, Math.min(99, growthPercent))}%`;
+  const growth = `${Math.max(0, Math.min(100, growthPercent))}%`;
   const landingBadge = landingBadgeFromProduct(real);
 
   return {
     ...slot,
     slug: real.slug,
     title: real.name,
-    subtitle: real.tagline || real.shortDescription || real.description || "بدون توضیح",
+    subtitle: real.tagline || real.description || "بدون توضیح",
     category: real.category || tab,
     categoryIcon: Icon,
     icon: Icon,
@@ -748,7 +741,7 @@ export default function RecommendedProductsSection() {
   const [activeTab, setActiveTab] = useState("همه");
   const [realProducts, setRealProducts] = useState<ApiProduct[]>([]);
 
-  const refreshProducts = useCallback(() => {
+  useEffect(() => {
     let active = true;
     fetch("/api/products", { cache: "no-store" })
       .then((r) => r.json())
@@ -756,20 +749,6 @@ export default function RecommendedProductsSection() {
       .catch(() => {});
     return () => { active = false; };
   }, []);
-
-  useEffect(() => refreshProducts(), [refreshProducts]);
-
-  useEffect(() => {
-    const refreshOnFocus = () => { if (document.visibilityState === "visible") refreshProducts(); };
-    window.addEventListener("focus", refreshOnFocus);
-    window.addEventListener("pageshow", refreshOnFocus);
-    document.addEventListener("visibilitychange", refreshOnFocus);
-    return () => {
-      window.removeEventListener("focus", refreshOnFocus);
-      window.removeEventListener("pageshow", refreshOnFocus);
-      document.removeEventListener("visibilitychange", refreshOnFocus);
-    };
-  }, [refreshProducts]);
 
   const rankedProducts = useMemo(
     () => [...realProducts].sort((a, b) => (Number(a.rank ?? 999) - Number(b.rank ?? 999)) || (Number(b.supportCount ?? 0) - Number(a.supportCount ?? 0))),

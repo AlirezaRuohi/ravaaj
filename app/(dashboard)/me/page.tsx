@@ -1519,6 +1519,7 @@ type ProductDashboardItem = WorkItem & {
   suitableFor: string[];
   faq: ProductFaqItem[];
   relatedLinks: string;
+  notes: string;
   createdAtISO: string;
 };
 
@@ -1574,6 +1575,7 @@ type ProductEditValues = {
   badges: ProductBadgeItem[];
   relatedProducts: string[];
   relatedLinks: string;
+  notes: string;
 };
 type ProductOptionItem = { slug: string; name: string; tagline?: string; cover?: string; icon?: string; category?: string };
 
@@ -1899,8 +1901,8 @@ function normalizeProductEditValues(values: ProductEditValues): ProductEditValue
     problem: values.problem.trim(),
     solution: values.solution.trim(),
     competitiveAdvantage: values.competitiveAdvantage.trim(),
-    businessModel: "",
-    targetMarkets: "",
+    businessModel: values.businessModel.trim(),
+    targetMarkets: values.targetMarkets.trim(),
     tags: uniqueStringList(values.tags),
     contactMethods: uniqueStringList(values.contactMethods),
     socialNetwork: values.socialNetwork.trim(),
@@ -1916,7 +1918,7 @@ function normalizeProductEditValues(values: ProductEditValues): ProductEditValue
       imageUrl: item.imageUrl?.trim() || "",
       link: item.link?.trim() || "",
     })).filter((item) => item.title).slice(0, 8),
-    relatedLinks: values.relatedLinks.trim(),
+    notes: values.notes.trim(),
   };
 }
 
@@ -1958,7 +1960,8 @@ function productEditValuesFromItem(item: ProductDashboardItem): ProductEditValue
     faq: item.faq ?? [],
     badges: item.badges ?? [],
     relatedProducts: item.relatedProducts ?? [],
-    relatedLinks: item.relatedLinks ?? "",
+    relatedLinks: "",
+    notes: item.notes ?? "",
   };
 }
 
@@ -2003,7 +2006,8 @@ function productEditValuesFromRecord(record: Record<string, unknown>, fallback: 
     faq: normalizeProductFaqForDashboard(record.faq).length ? normalizeProductFaqForDashboard(record.faq) : fallback.faq,
     badges: normalizeProductBadgesForDashboard(record.badges).length ? normalizeProductBadgesForDashboard(record.badges) : fallback.badges,
     relatedProducts: dashboardStringList(record.relatedProducts).length ? dashboardStringList(record.relatedProducts) : fallback.relatedProducts,
-    relatedLinks: dashboardTextValue(record.relatedLinks) || fallback.relatedLinks,
+    relatedLinks: "",
+    notes: dashboardTextValue(record.notes) || fallback.notes,
   });
 }
 
@@ -2447,6 +2451,7 @@ function ProductManageDetail({
       badges: savedEditValues.badges,
       relatedProducts: savedEditValues.relatedProducts,
       relatedLinks: savedEditValues.relatedLinks,
+      notes: savedEditValues.notes,
     }));
     setProductTagDraft("");
     setProductEditError(null);
@@ -2507,6 +2512,7 @@ function ProductManageDetail({
           badges: normalized.badges,
           relatedProducts: normalized.relatedProducts,
           relatedLinks: normalized.relatedLinks,
+          notes: normalized.notes,
         }),
       });
       if (!res.ok) throw new Error("save failed");
@@ -2549,6 +2555,7 @@ function ProductManageDetail({
         badges: normalized.badges,
         relatedProducts: normalized.relatedProducts,
         relatedLinks: normalized.relatedLinks,
+        notes: normalized.notes,
       });
       setSavedEditValues(nextSavedValues);
       setEditValues((current) => normalizeProductEditValues({
@@ -2590,6 +2597,7 @@ function ProductManageDetail({
         badges: nextSavedValues.badges,
         relatedProducts: nextSavedValues.relatedProducts,
         relatedLinks: nextSavedValues.relatedLinks,
+        notes: nextSavedValues.notes,
       }));
       setProductTagDraft("");
       setRelatedProducts(nextSavedValues.relatedProducts);
@@ -2634,6 +2642,7 @@ function ProductManageDetail({
         badges: nextSavedValues.badges,
         relatedProducts: nextSavedValues.relatedProducts,
         relatedLinks: nextSavedValues.relatedLinks,
+        notes: nextSavedValues.notes,
       });
       showDashboardToast({ type: "success", title: "تغییرات محصول ذخیره شد" });
     } catch {
@@ -3113,8 +3122,8 @@ function ProductManageDetail({
     problem: values.problem.trim(),
     solution: values.solution.trim(),
     competitiveAdvantage: values.competitiveAdvantage.trim(),
-    businessModel: "",
-    targetMarkets: "",
+    businessModel: values.businessModel.trim(),
+    targetMarkets: values.targetMarkets.trim(),
     tags: uniqueStringList(values.tags).sort(),
     demoUrl: values.demoUrl.trim(),
     purchaseUrl: values.purchaseUrl.trim(),
@@ -3134,7 +3143,7 @@ function ProductManageDetail({
     faq: values.faq,
     badges: values.badges,
     relatedProducts: uniqueStringList(values.relatedProducts).sort(),
-    relatedLinks: values.relatedLinks.trim(),
+    notes: values.notes.trim(),
   });
   const productInfoChanged = productInfoSignature(editValues) !== productInfoSignature(savedEditValues);
   const productTagSuggestions = (PRODUCT_EDIT_TAG_SUGGESTIONS[editValues.category] ?? PRODUCT_EDIT_DEFAULT_TAGS).filter((tag) => !editValues.tags.includes(tag));
@@ -3215,6 +3224,8 @@ function ProductManageDetail({
 
                   <DashboardEditTextArea label="مسئله‌ای که حل می‌کند" value={editValues.problem} onChange={(v) => setEditField("problem", v)} rows={3} />
                   <DashboardEditTextArea label="راه‌حل و ارزش پیشنهادی" value={editValues.solution} onChange={(v) => setEditField("solution", v)} rows={3} />
+                  <DashboardEditSelect label="مدل کسب‌وکار" value={editValues.businessModel} onChange={(v) => setEditField("businessModel", v)} options={PRODUCT_EDIT_BUSINESS_MODELS} placeholder="انتخاب مدل کسب‌وکار" />
+                  <DashboardEditSelect label="بازار هدف" value={editValues.targetMarkets} onChange={(v) => setEditField("targetMarkets", v)} options={PRODUCT_EDIT_TARGET_MARKETS} placeholder="انتخاب بازار هدف" />
                   <div className="md:col-span-2">
                     <DashboardEditInput label="مزیت رقابتی" value={editValues.competitiveAdvantage} onChange={(v) => setEditField("competitiveAdvantage", v)} />
                   </div>
@@ -3842,7 +3853,7 @@ function ProductsDashboardPanel() {
     };
     fetch("/api/me/products", { credentials: "include" })
       .then((r) => r.json())
-      .then((d: { products?: Array<{ slug: string; title: string; tagline?: string; shortDescription?: string; description?: string; category?: string; stage?: string; status: string; needsEditNote?: string; viewCount?: number; saveCount?: number; reactionCount?: number; discussionCount?: number; supportCount?: number; followerCount?: number; cover?: string; icon?: string; videoUrl?: string; gallery?: ProductGalleryItem[]; badges?: unknown; relatedProducts?: string[]; updates?: unknown; features?: unknown; suitableFor?: unknown; faq?: unknown; tags?: unknown; contactMethods?: unknown; email?: string; telegram?: string; socialNetwork?: string; socialUrl?: string; phone?: string; allowVotes?: boolean; allowDiscussions?: boolean; allowSupport?: boolean; website?: string; demoUrl?: string; purchaseUrl?: string; platform?: string; language?: string; accessModel?: string; launchAt?: string; scheduledAt?: string; price?: string; priceNote?: string; problem?: string; solution?: string; competitiveAdvantage?: string; businessModel?: string; targetMarkets?: string; relatedLinks?: string; createdAt?: string }> }) => {
+      .then((d: { products?: Array<{ slug: string; title: string; tagline?: string; shortDescription?: string; description?: string; category?: string; stage?: string; status: string; needsEditNote?: string; viewCount?: number; saveCount?: number; reactionCount?: number; discussionCount?: number; supportCount?: number; followerCount?: number; cover?: string; icon?: string; videoUrl?: string; gallery?: ProductGalleryItem[]; badges?: unknown; relatedProducts?: string[]; updates?: unknown; features?: unknown; suitableFor?: unknown; faq?: unknown; tags?: unknown; contactMethods?: unknown; email?: string; telegram?: string; socialNetwork?: string; socialUrl?: string; phone?: string; allowVotes?: boolean; allowDiscussions?: boolean; allowSupport?: boolean; website?: string; demoUrl?: string; purchaseUrl?: string; platform?: string; language?: string; accessModel?: string; launchAt?: string; scheduledAt?: string; price?: string; priceNote?: string; problem?: string; solution?: string; competitiveAdvantage?: string; businessModel?: string; targetMarkets?: string; relatedLinks?: string; notes?: string; createdAt?: string }> }) => {
         if (!active) return;
         const mapped: ProductDashboardItem[] = (d.products ?? []).map((p, i) => {
           const s = STATUS_FA[p.status] ?? { label: p.status, tone: "violet" as Tone, action: "مشاهده" };
@@ -3908,6 +3919,7 @@ function ProductsDashboardPanel() {
             suitableFor: Array.isArray(p.suitableFor) ? p.suitableFor.filter((item): item is string => typeof item === "string") : [],
             faq: normalizeProductFaqForDashboard(p.faq),
             relatedLinks: p.relatedLinks ?? "",
+            notes: p.notes ?? "",
             createdAtISO: p.createdAt ?? "",
           };
         });
@@ -6319,6 +6331,7 @@ function ProductEditModal({ product, onSave, onCancel }: { product: ProductDashb
     badges: product.badges,
     relatedProducts: product.relatedProducts,
     relatedLinks: product.relatedLinks,
+    notes: product.notes,
   });
   const [featuresText, setFeaturesText] = useState(dashboardTextFromList(product.features));
   const [suitableForText, setSuitableForText] = useState(dashboardTextFromList(product.suitableFor));
@@ -6389,9 +6402,7 @@ function ProductEditModal({ product, onSave, onCancel }: { product: ProductDashb
       problem: values.problem.trim(),
       solution: values.solution.trim(),
       competitiveAdvantage: values.competitiveAdvantage.trim(),
-      businessModel: "",
-      targetMarkets: "",
-      relatedLinks: values.relatedLinks.trim(),
+      notes: values.notes.trim(),
       features: dashboardListFromText(featuresText),
       suitableFor: dashboardListFromText(suitableForText),
       relatedProducts: dashboardListFromText(relatedProductsText),
@@ -6532,10 +6543,10 @@ function ProductEditModal({ product, onSave, onCancel }: { product: ProductDashb
           </section>
 
           <section className="rounded-[1.4rem] border border-slate-100 bg-white p-4">
-            <div className="mb-3 flex items-center gap-2 text-sm font-black text-slate-900"><Link2 className="h-4 w-4 text-violet-600" /> محصولات و لینک‌های مرتبط</div>
+            <div className="mb-3 flex items-center gap-2 text-sm font-black text-slate-900"><Link2 className="h-4 w-4 text-violet-600" /> محصولات مرتبط و یادداشت‌ها</div>
             <div className="space-y-3">
               <DashboardEditTextArea label="محصولات مرتبط" hint="هر خط نام یا اسلاگ یک محصول." value={relatedProductsText} onChange={setRelatedProductsText} rows={4} />
-              <DashboardEditTextArea label="لینک‌های مرتبط" value={values.relatedLinks} onChange={(v) => set("relatedLinks", v)} rows={3} />
+              <DashboardEditTextArea label="یادداشت‌های اضافی" value={values.notes} onChange={(v) => set("notes", v)} rows={3} />
             </div>
           </section>
         </div>

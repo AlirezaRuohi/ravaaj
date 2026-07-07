@@ -41,6 +41,7 @@ type ProductSavePayload = {
   businessModel?: unknown;
   targetMarkets?: unknown;
   relatedLinks?: unknown;
+  notes?: unknown;
   allowVotes?: unknown;
   allowDiscussions?: unknown;
   allowSupport?: unknown;
@@ -373,7 +374,6 @@ function buildMetadata(args: {
   iconImage: string;
 }) {
   const meta = asRecord(args.existingMeta);
-  delete meta.notes;
   const tags = stringArray(args.payload.tags ?? meta.tags);
   const badges = badgeArray(args.payload.badges ?? meta.badges, tags);
   const relatedProducts = stringArray(args.payload.relatedProducts ?? meta.relatedProducts);
@@ -382,7 +382,9 @@ function buildMetadata(args: {
   const problem = str(args.payload.problem ?? meta.problem);
   const solution = str(args.payload.solution ?? meta.solution);
   const competitiveAdvantage = str(args.payload.competitiveAdvantage ?? meta.competitiveAdvantage);
-  const relatedLinks = str(args.payload.relatedLinks ?? meta.relatedLinks);
+  const businessModel = str(args.payload.businessModel ?? meta.businessModel);
+  const targetMarkets = str(args.payload.targetMarkets ?? meta.targetMarkets);
+  const notes = str(args.payload.notes ?? meta.notes);
   const reviewNote = str(args.payload.reason ?? meta.needsEditNote ?? meta.editReason ?? meta.reviewNote);
   const allowVotes = bool(args.payload.allowVotes ?? meta.allowVotes, true);
   const allowDiscussions = bool(args.payload.allowDiscussions ?? meta.allowDiscussions, true);
@@ -451,9 +453,12 @@ function buildMetadata(args: {
       { label: "دسته‌بندی", value: args.category },
       { label: "مرحله", value: args.stage },
       ...(website ? [{ label: "لینک رسمی", value: website }] : []),
+      ...(demoUrl ? [{ label: "لینک مشاهده محصول", value: demoUrl }] : []),
       ...(platform ? [{ label: "پلتفرم", value: platform }] : []),
       ...(language ? [{ label: "زبان", value: language }] : []),
       ...(accessModel ? [{ label: "مدل دسترسی", value: accessModel }] : []),
+      ...(businessModel ? [{ label: "مدل کسب‌وکار", value: businessModel }] : []),
+      ...(targetMarkets ? [{ label: "بازار هدف", value: targetMarkets }] : []),
       ...(email ? [{ label: "ایمیل", value: email }] : []),
       ...(phone ? [{ label: "تلفن", value: phone }] : []),
       ...(socialUrl ? [{ label: socialNetwork ? `شبکه اجتماعی (${socialNetwork})` : "شبکه اجتماعی", value: socialUrl }] : []),
@@ -471,7 +476,9 @@ function buildMetadata(args: {
     problem,
     solution,
     competitiveAdvantage,
-    relatedLinks,
+    businessModel,
+    targetMarkets,
+    notes,
     reviewNote,
     editReason: reviewNote,
     needsEditNote: reviewNote,
@@ -594,9 +601,10 @@ function toAdminProduct(p: any) {
     problem: str(meta.problem),
     solution: str(meta.solution),
     competitiveAdvantage: str(meta.competitiveAdvantage),
-    businessModel: "",
-    targetMarkets: "",
-    relatedLinks: str(meta.relatedLinks),
+    businessModel: str(meta.businessModel),
+    targetMarkets: str(meta.targetMarkets),
+    relatedLinks: "",
+    notes: str(meta.notes),
     allowVotes: bool(meta.allowVotes, true),
     allowDiscussions: bool(meta.allowDiscussions, true),
     allowSupport: bool(meta.allowSupport, true),

@@ -136,6 +136,7 @@ type AdminProduct = {
   businessModel: string;
   targetMarkets: string;
   relatedLinks: string;
+  notes: string;
   allowVotes: boolean;
   allowDiscussions: boolean;
   allowSupport: boolean;
@@ -211,6 +212,7 @@ type Draft = {
   businessModel: string;
   targetMarkets: string;
   relatedLinks: string;
+  notes: string;
   allowVotes: boolean;
   allowDiscussions: boolean;
   allowSupport: boolean;
@@ -276,6 +278,7 @@ const EMPTY_DRAFT: Draft = {
   businessModel: "",
   targetMarkets: "",
   relatedLinks: "",
+  notes: "",
   allowVotes: true,
   allowDiscussions: true,
   allowSupport: true,
@@ -633,6 +636,7 @@ function draftFromProduct(p: AdminProduct): Draft {
     businessModel: p.businessModel ?? "",
     targetMarkets: p.targetMarkets ?? "",
     relatedLinks: p.relatedLinks ?? "",
+    notes: p.notes ?? "",
     allowVotes: p.allowVotes ?? true,
     allowDiscussions: p.allowDiscussions ?? true,
     allowSupport: p.allowSupport ?? true,
@@ -673,8 +677,6 @@ function payloadFromDraft(draft: Draft) {
     priceLabel: "",
     priceAmount: "",
     priceNote: "",
-    businessModel: "",
-    targetMarkets: "",
     website,
     email,
     telegram,
@@ -1424,6 +1426,8 @@ function ProductDetail({ product, onDelete, onQuickStatus }: { product: AdminPro
               <InfoRow label="رأی‌ها" value={product.allowVotes ? "فعال" : "غیرفعال"} />
               <InfoRow label="گفت‌وگو" value={product.allowDiscussions ? "فعال" : "غیرفعال"} />
               <InfoRow label="حمایت" value={product.allowSupport ? "فعال" : "غیرفعال"} />
+              <InfoRow label="مدل کسب‌وکار" value={product.businessModel} />
+              <InfoRow label="بازار هدف" value={product.targetMarkets} />
               <InfoRow label="تعداد مدیا" value={product.mediaCount.toLocaleString("fa-IR")} />
             </div>
           </Section>
@@ -2545,7 +2549,21 @@ function ProductEditor({
               <Field label="مسئله‌ای که حل می‌کند"><TextArea value={draft.problem} onChange={(v) => set("problem", v)} rows={3} placeholder="کاربر با چه مسئله‌ای روبه‌روست؟" /></Field>
               <Field label="راه‌حل و ارزش پیشنهادی"><TextArea value={draft.solution} onChange={(v) => set("solution", v)} rows={3} placeholder="محصول چطور مسئله را حل می‌کند؟" /></Field>
               <Field label="مزیت رقابتی"><TextArea value={draft.competitiveAdvantage} onChange={(v) => set("competitiveAdvantage", v)} rows={3} placeholder="تفاوت اصلی با گزینه‌های دیگر" /></Field>
-              <Field label="لینک‌های مرتبط"><TextArea value={draft.relatedLinks} onChange={(v) => set("relatedLinks", v)} rows={2} placeholder="هر خط یک لینک یا منبع مرتبط" /></Field>
+              <Field label="مدل کسب‌وکار">
+                <Select value={draft.businessModel} onChange={(v) => set("businessModel", v)}>
+                  <option value="">انتخاب مدل کسب‌وکار…</option>
+                  {PRODUCT_EDIT_BUSINESS_MODELS.map((item) => <option key={item} value={item}>{item}</option>)}
+                </Select>
+              </Field>
+              <Field label="بازار هدف">
+                <Select value={draft.targetMarkets} onChange={(v) => set("targetMarkets", v)}>
+                  <option value="">انتخاب بازار هدف…</option>
+                  {PRODUCT_EDIT_TARGET_MARKETS.map((item) => <option key={item} value={item}>{item}</option>)}
+                </Select>
+              </Field>
+              <div className="md:col-span-2">
+                <Field label="یادداشت تکمیلی"><TextArea value={draft.notes} onChange={(v) => set("notes", v)} rows={3} /></Field>
+              </div>
             </div>
             <div className="mt-4 grid gap-2 sm:grid-cols-3">
               <InteractionToggle title="رأی‌ها" active={draft.allowVotes} onClick={() => set("allowVotes", !draft.allowVotes)} />
@@ -2671,7 +2689,7 @@ function DetailTextBlocks({ product }: { product: AdminProduct }) {
     ["مسئله‌ای که حل می‌کند", product.problem],
     ["راه‌حل و ارزش پیشنهادی", product.solution],
     ["مزیت رقابتی", product.competitiveAdvantage],
-    ["لینک‌های مرتبط", product.relatedLinks],
+    ["یادداشت تکمیلی", product.notes],
   ].filter(([, value]) => String(value ?? "").trim());
   if (!items.length) return null;
   return (
