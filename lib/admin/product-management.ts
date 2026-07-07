@@ -50,6 +50,8 @@ type ProductSavePayload = {
   contact?: unknown;
   email?: unknown;
   telegram?: unknown;
+  socialNetwork?: unknown;
+  socialUrl?: unknown;
   phone?: unknown;
   purchaseUrl?: unknown;
   contactMethods?: unknown;
@@ -348,9 +350,11 @@ function buildContact(payload: ProductSavePayload, current?: unknown) {
   return {
     methods: stringArray(payload.contactMethods ?? fromPayload.methods ?? currentRecord.methods),
     email: nullable(payload.email ?? fromPayload.email ?? currentRecord.email),
-    telegram: nullable(payload.telegram ?? fromPayload.telegram ?? currentRecord.telegram),
+    telegram: nullable(payload.telegram ?? payload.socialUrl ?? fromPayload.telegram ?? fromPayload.socialUrl ?? currentRecord.telegram ?? currentRecord.socialUrl),
+    socialNetwork: nullable(payload.socialNetwork ?? fromPayload.socialNetwork ?? currentRecord.socialNetwork),
+    socialUrl: nullable(payload.socialUrl ?? payload.telegram ?? fromPayload.socialUrl ?? fromPayload.telegram ?? currentRecord.socialUrl ?? currentRecord.telegram),
     phone: nullable(payload.phone ?? fromPayload.phone ?? currentRecord.phone),
-    purchaseUrl: nullable(payload.purchaseUrl ?? fromPayload.purchaseUrl ?? currentRecord.purchaseUrl),
+    purchaseUrl: null,
   };
 }
 
@@ -382,6 +386,7 @@ function buildMetadata(args: {
   const targetMarkets = str(args.payload.targetMarkets ?? meta.targetMarkets);
   const relatedLinks = str(args.payload.relatedLinks ?? meta.relatedLinks);
   const notes = str(args.payload.notes ?? meta.notes);
+  const reviewNote = str(args.payload.reason ?? meta.needsEditNote ?? meta.editReason ?? meta.reviewNote);
   const allowVotes = bool(args.payload.allowVotes ?? meta.allowVotes, true);
   const allowDiscussions = bool(args.payload.allowDiscussions ?? meta.allowDiscussions, true);
   const allowSupport = bool(args.payload.allowSupport ?? meta.allowSupport, true);
@@ -394,9 +399,12 @@ function buildMetadata(args: {
   const launchAt = isoOrEmpty(args.payload.launchAt ?? meta.launchAt);
   const scheduledApprovalAt = isoOrEmpty(args.payload.scheduledApprovalAt ?? meta.scheduledApprovalAt);
   const documents = objectArray(args.payload.documents ?? meta.documents);
-  const priceLabel = str(args.payload.priceLabel ?? meta.priceLabel);
   const website = str(args.payload.website ?? meta.officialUrl);
   const demoUrl = str(args.payload.demoUrl ?? meta.demoUrl);
+  const email = str(args.contact.email);
+  const phone = str(args.contact.phone);
+  const socialNetwork = str(args.contact.socialNetwork) || (str(args.contact.socialUrl) || str(args.contact.telegram) ? "تلگرام" : "");
+  const socialUrl = str(args.contact.socialUrl) || str(args.contact.telegram);
   const iconImage = Object.prototype.hasOwnProperty.call(args.payload, "iconImage")
     ? str(args.payload.iconImage)
     : args.iconImage || str(meta.iconImage ?? meta.icon ?? meta.logo);
@@ -416,8 +424,8 @@ function buildMetadata(args: {
     subCategory: args.category,
     officialUrl: website,
     demoUrl,
-    primaryCtaLabel: args.contact.purchaseUrl ? "خرید محصول" : website ? "مشاهده محصول" : "مشاهده محصول",
-    primaryCtaUrl: args.contact.purchaseUrl || website || demoUrl || "",
+    primaryCtaLabel: "مشاهده محصول",
+    primaryCtaUrl: demoUrl || website || "",
     secondaryCtaLabel: "ذخیره در رواج",
     creator: {
       ...(asRecord(meta.creator)),
@@ -445,18 +453,22 @@ function buildMetadata(args: {
       { label: "وضعیت", value: statusFa(args.status) },
       { label: "دسته‌بندی", value: args.category },
       { label: "مرحله", value: args.stage },
-      ...(priceLabel ? [{ label: "قیمت", value: priceLabel }] : []),
+      ...(website ? [{ label: "لینک رسمی", value: website }] : []),
+      ...(demoUrl ? [{ label: "لینک مشاهده محصول", value: demoUrl }] : []),
       ...(platform ? [{ label: "پلتفرم", value: platform }] : []),
       ...(language ? [{ label: "زبان", value: language }] : []),
       ...(accessModel ? [{ label: "مدل دسترسی", value: accessModel }] : []),
       ...(businessModel ? [{ label: "مدل کسب‌وکار", value: businessModel }] : []),
       ...(targetMarkets ? [{ label: "بازار هدف", value: targetMarkets }] : []),
+      ...(email ? [{ label: "ایمیل", value: email }] : []),
+      ...(phone ? [{ label: "تلفن", value: phone }] : []),
+      ...(socialUrl ? [{ label: socialNetwork ? `شبکه اجتماعی (${socialNetwork})` : "شبکه اجتماعی", value: socialUrl }] : []),
     ],
     stats: meta.stats ?? { supporters: "0", followers: "0", discussions: "0", rank: "—" },
     reactions: meta.reactions ?? [
       { key: "interesting", label: "جالبه", count: "0", icon: "😍" },
       { key: "use", label: "استفاده می‌کنم", count: "0", icon: "👍" },
-      { key: "buy", label: "می‌خرم", count: "0", icon: "🛒" },
+      { key: "want", label: "می‌خوامش", count: "0", icon: "🙌" },
       { key: "later", label: "بعداً بررسی می‌کنم", count: "0", icon: "⏱" },
       { key: "more", label: "اطلاعات بیشتری می‌خوام", count: "0", icon: "ℹ️" },
     ],
@@ -469,9 +481,17 @@ function buildMetadata(args: {
     targetMarkets,
     relatedLinks,
     notes,
+    reviewNote,
+    editReason: reviewNote,
+    needsEditNote: reviewNote,
     allowVotes,
     allowDiscussions,
     allowSupport,
+    email,
+    phone,
+    telegram: socialUrl,
+    socialNetwork,
+    socialUrl,
     discussions: meta.discussions ?? [],
     documents,
     platform,
@@ -480,7 +500,7 @@ function buildMetadata(args: {
     launchAt,
     scheduledApprovalAt,
     coverImage: args.coverImage,
-    priceLabel,
+    priceLabel: "",
   } as Prisma.InputJsonValue;
 }
 
@@ -594,7 +614,9 @@ function toAdminProduct(p: any) {
     suitableFor: stringArray(meta.suitableFor),
     contact,
     email: contact.email ?? "",
-    telegram: contact.telegram ?? "",
+    telegram: contact.telegram ?? contact.socialUrl ?? "",
+    socialNetwork: contact.socialNetwork ?? "",
+    socialUrl: contact.socialUrl ?? contact.telegram ?? "",
     phone: contact.phone ?? "",
     purchaseUrl: contact.purchaseUrl ?? "",
     contactMethods: contact.methods,
@@ -700,10 +722,10 @@ export async function createAdminProduct(payload: ProductSavePayload, ctx: Produ
       stage,
       status: status as ReviewStatus,
       riskLevel: normalizeRisk(payload.riskLevel) as RiskLevel,
-      priceType: nullable(payload.priceType),
-      priceLabel: nullable(payload.priceLabel),
-      priceAmount: intOrNull(payload.priceAmount),
-      priceNote: nullable(payload.priceNote),
+      priceType: null,
+      priceLabel: null,
+      priceAmount: null,
+      priceNote: null,
       website: nullable(payload.website),
       demoUrl: nullable(payload.demoUrl),
       videoUrl: nullable(payload.videoUrl),
@@ -765,10 +787,10 @@ export async function updateAdminProduct(idOrSlug: string, payload: ProductSaveP
       stage,
       status: status as ReviewStatus,
       riskLevel: normalizeRisk(payload.riskLevel ?? current.riskLevel) as RiskLevel,
-      priceType: payload.priceType !== undefined ? nullable(payload.priceType) : current.priceType,
-      priceLabel: payload.priceLabel !== undefined ? nullable(payload.priceLabel) : current.priceLabel,
-      priceAmount: payload.priceAmount !== undefined ? intOrNull(payload.priceAmount) : current.priceAmount,
-      priceNote: payload.priceNote !== undefined ? nullable(payload.priceNote) : current.priceNote,
+      priceType: null,
+      priceLabel: null,
+      priceAmount: null,
+      priceNote: null,
       website: payload.website !== undefined ? nullable(payload.website) : current.website,
       demoUrl: payload.demoUrl !== undefined ? nullable(payload.demoUrl) : current.demoUrl,
       videoUrl: payload.videoUrl !== undefined ? nullable(payload.videoUrl) : current.videoUrl,

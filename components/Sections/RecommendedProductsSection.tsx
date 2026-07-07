@@ -50,6 +50,7 @@ type Product = {
   participantCount: number;
   badge?: string;
   badgeTone?: "purple" | "green" | "blue" | "orange";
+  isLandingFeatured?: boolean;
   visual: "lesson" | "fitness" | "taskino" | "invoice" | "landing" | "box" | "code";
 };
 
@@ -323,7 +324,7 @@ function ParticipantStack({ participants, total }: { participants: ProductPartic
   const overflow = Math.max(0, total - visible.length);
 
   return (
-    <div className="flex -space-x-2 space-x-reverse" aria-label="کاربرانی که از این محصول حمایت، رای یا گفت‌وگو ثبت کرده‌اند">
+    <div className="flex -space-x-2 space-x-reverse" aria-label="کاربرانی که از این محصول حمایت یا گفت‌وگو ثبت کرده‌اند">
       {visible.map((participant, index) => (
         <UserAvatar
           key={`${participant.name}-${participant.avatar ?? index}`}
@@ -373,7 +374,7 @@ function ProductCard({ product, variant = "regular" }: { product: Product; varia
 
           <div className="absolute right-3 top-3 flex items-center gap-1.5 rounded-full bg-yellow-400 px-3 py-1.5 text-[11px] font-black text-slate-950 shadow-lg shadow-yellow-400/25 sm:right-5 sm:top-5 sm:gap-2 sm:px-4 sm:py-2 sm:text-xs">
             <Star className="h-4 w-4 fill-current" />
-            منتخب امروز
+            {product.badge === "منتخب امروز" ? "منتخب امروز" : "برگزیده"}
           </div>
 
           <div className="absolute -bottom-7 right-5 flex h-14 w-14 items-center justify-center overflow-hidden rounded-[20px] border-[5px] border-white bg-violet-700 text-white shadow-xl shadow-violet-700/35 sm:-bottom-8 sm:right-6 sm:h-16 sm:w-16 sm:rounded-[22px] sm:border-[6px]">
@@ -381,7 +382,7 @@ function ProductCard({ product, variant = "regular" }: { product: Product; varia
           </div>
         </Link>
 
-        <div className="flex flex-1 flex-col pt-10 text-right sm:pt-12">
+        <div className="flex flex-1 flex-col pt-12 text-right sm:pt-14">
           <div>
             <h3 id={`${product.slug}-title`} itemProp="name" data-tooltip={product.title} className="text-xl font-black text-slate-950 sm:text-2xl"><Link href={product.productHref} className="transition-colors hover:text-violet-700">{product.title}</Link></h3>
             <p id={`${product.slug}-description`} itemProp="description" data-tooltip={product.subtitle} className="mt-2 text-xs font-semibold leading-6 text-slate-500 sm:mt-3 sm:text-sm sm:leading-7">{product.subtitle}</p>
@@ -394,7 +395,7 @@ function ProductCard({ product, variant = "regular" }: { product: Product; varia
               <div className="grid w-full flex-1 grid-cols-3 gap-0">
                 <Metric label="رشد" value={product.growth} positive />
                 <Metric label="نظر" value={String(product.comments)} icon={MessageCircle} />
-                <Metric label="رای" value={product.votes} icon={ThumbsUp} />
+                <Metric label="حمایت" value={product.votes} icon={ThumbsUp} />
               </div>
             </div>
 
@@ -477,7 +478,7 @@ function ProductCard({ product, variant = "regular" }: { product: Product; varia
         <div className={cn("mt-auto -mx-2 grid grid-cols-3 gap-0 border-t border-slate-50 px-1 pt-4", isCompact ? "pt-4 xl:pt-5" : "pt-4")}>
           <Metric label="رشد" value={product.growth} positive />
           <Metric label="نظر" value={String(product.comments)} icon={MessageCircle} />
-          <Metric label="رای" value={product.votes} icon={ThumbsUp} />
+          <Metric label="حمایت" value={product.votes} icon={ThumbsUp} />
         </div>
 
         <Link
@@ -540,7 +541,7 @@ function LeadersCard({ products }: { products: Product[] }) {
   return (
     <aside dir="rtl" aria-labelledby="products-leaders-title" className="rounded-[24px] bg-white p-4 shadow-[0_18px_50px_rgba(15,23,42,0.07)] ring-1 ring-slate-100 sm:rounded-[30px] sm:p-5 lg:sticky lg:top-24">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3 sm:mb-6">
-        <h3 id="products-leaders-title" className="text-base font-black text-slate-950 sm:text-lg">محصولات برتر امروز</h3>
+        <h3 id="products-leaders-title" className="text-base font-black text-slate-950 sm:text-lg">محصولات برتر</h3>
         <span className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-orange-50 px-3 py-2 text-xs font-black text-orange-500 ring-1 ring-orange-100 transition-all duration-300 hover:-translate-y-0.5 hover:bg-orange-100 hover:shadow-lg hover:shadow-orange-500/10">
           زنده
           <BarChart3 className="h-4 w-4 transition-transform duration-200 group-hover/tab:scale-110" />
@@ -563,7 +564,7 @@ function LeadersCard({ products }: { products: Product[] }) {
                 <span>{item.growth}</span>
                 <span>↑</span>
               </div>
-              <div className="mt-1 text-[10px] font-bold text-slate-500 sm:text-[11px]">{item.votes} رای</div>
+              <div className="mt-1 text-[10px] font-bold text-slate-500 sm:text-[11px]">{item.votes} حمایت</div>
             </div>
 
             <div dir="rtl" className="min-w-0 text-right">
@@ -656,6 +657,9 @@ type ApiProduct = {
   participants?: ProductParticipant[];
   participantCount?: number;
   rank?: number;
+  tags?: string[];
+  badges?: string[];
+  isLandingFeatured?: boolean;
 };
 const SLOT_ORDER = ["taskino", "fitness", "lesson", "codesnap", "smartbox", "landino", "factorino"] as const;
 const VISUAL_ORDER: Product["visual"][] = ["taskino", "fitness", "lesson", "code", "box", "landing", "invoice"];
@@ -683,6 +687,19 @@ function tabForRealProduct(product: Pick<ApiProduct, "kind" | "category">) {
   return "وبسایت";
 }
 
+function normalizedLabel(value: string) {
+  return value.replace(/[ي]/g, "ی").replace(/[ك]/g, "ک").replace(/‌/g, " ").replace(/\s+/g, " ").trim().toLowerCase();
+}
+
+function landingBadgeFromProduct(real: ApiProduct): { badge?: string; badgeTone?: Product["badgeTone"]; isLandingFeatured: boolean } {
+  const labels = [...(real.tags ?? []), ...(real.badges ?? [])].map(normalizedLabel);
+  const hasTrend = labels.some((item) => ["ترند", "trend"].includes(item));
+  const hasSelected = labels.some((item) => ["منتخب امروز", "selected today", "selected_today"].includes(item));
+  if (hasTrend) return { badge: "ترند", badgeTone: "purple", isLandingFeatured: true };
+  if (hasSelected) return { badge: "منتخب امروز", badgeTone: "orange", isLandingFeatured: true };
+  return { isLandingFeatured: Boolean(real.isLandingFeatured) };
+}
+
 function mergeRealProduct(slot: Product, real: ApiProduct, index: number): Product {
   const tab = tabForRealProduct(real);
   const Icon = TAB_ICON[tab] ?? slot.icon;
@@ -694,6 +711,7 @@ function mergeRealProduct(slot: Product, real: ApiProduct, index: number): Produ
       ? Math.min(99, Math.max(1, Math.round(supportCount / 2)))
       : 0;
   const growth = `+${Math.max(0, Math.min(99, growthPercent))}%`;
+  const landingBadge = landingBadgeFromProduct(real);
 
   return {
     ...slot,
@@ -713,8 +731,9 @@ function mergeRealProduct(slot: Product, real: ApiProduct, index: number): Produ
     growth,
     participants: real.participants ?? [],
     participantCount: Number(real.participantCount ?? real.participants?.length ?? 0),
-    badge: index === 0 ? "تازه" : undefined,
-    badgeTone: index === 0 ? "green" : undefined,
+    badge: landingBadge.badge,
+    badgeTone: landingBadge.badgeTone,
+    isLandingFeatured: landingBadge.isLandingFeatured,
     visual: VISUAL_ORDER[index % VISUAL_ORDER.length],
   };
 }
@@ -732,9 +751,14 @@ export default function RecommendedProductsSection() {
     return () => { active = false; };
   }, []);
 
-  const displayProducts = useMemo(
-    () => realProducts.slice(0, 12).map((real, i) => mergeRealProduct(products[SLOT_ORDER[i % SLOT_ORDER.length]], real, i)),
+  const rankedProducts = useMemo(
+    () => [...realProducts].sort((a, b) => (Number(a.rank ?? 999) - Number(b.rank ?? 999)) || (Number(b.supportCount ?? 0) - Number(a.supportCount ?? 0))),
     [realProducts],
+  );
+
+  const displayProducts = useMemo(
+    () => rankedProducts.slice(0, 12).map((real, i) => mergeRealProduct(products[SLOT_ORDER[i % SLOT_ORDER.length]], real, i)),
+    [rankedProducts],
   );
 
   const filtered = useMemo(
@@ -742,11 +766,13 @@ export default function RecommendedProductsSection() {
     [activeTab, displayProducts],
   );
 
-  const [featured, ...restProducts] = displayProducts;
-  if (!featured) return null;
+  const featuredIndex = displayProducts.findIndex((product) => product.isLandingFeatured);
+  const featured = featuredIndex >= 0 ? displayProducts[featuredIndex] : null;
+  const restProducts = featured ? displayProducts.filter((_, index) => index !== featuredIndex) : displayProducts;
+  if (!displayProducts.length) return null;
 
-  const compactProducts = restProducts.slice(0, 2);
-  const regularProducts = restProducts.slice(2);
+  const compactProducts = featured ? restProducts.slice(0, 2) : [];
+  const regularProducts = featured ? restProducts.slice(2) : restProducts;
 
   return (
     <section id="recommended-products" dir="rtl" aria-labelledby={SECTION_TITLE_ID} aria-describedby={SECTION_DESCRIPTION_ID} className="bg-[#f8f7fc] px-3 py-6 text-slate-900 sm:px-5 sm:py-8 lg:px-6 2xl:px-8">
@@ -765,17 +791,19 @@ export default function RecommendedProductsSection() {
 
             {activeTab === "همه" ? (
               <div className="mt-6 space-y-4 sm:mt-8 sm:space-y-5">
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:auto-rows-fr xl:grid-cols-[repeat(14,minmax(0,1fr))] 2xl:gap-5">
-                  <div className="md:col-span-2 xl:col-span-6">
-                    <ProductCard product={featured} variant="featured" />
-                  </div>
-
-                  {compactProducts.map((p) => (
-                    <div key={p.slug} className="xl:col-span-4">
-                      <ProductCard product={p} variant="compact" />
+                {featured ? (
+                  <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:auto-rows-fr xl:grid-cols-[repeat(14,minmax(0,1fr))] 2xl:gap-5">
+                    <div className="md:col-span-2 xl:col-span-6">
+                      <ProductCard product={featured} variant="featured" />
                     </div>
-                  ))}
-                </div>
+
+                    {compactProducts.map((p) => (
+                      <div key={p.slug} className="xl:col-span-4">
+                        <ProductCard product={p} variant="compact" />
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
 
                 {regularProducts.length ? (
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:auto-rows-fr xl:grid-cols-4 2xl:gap-5">

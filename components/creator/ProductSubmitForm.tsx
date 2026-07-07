@@ -4,7 +4,7 @@ import Link from "next/link";
 import DatePicker, { DateObject } from "react-multi-date-picker";
 import persian from "react-date-object/calendars/persian";
 import persian_fa from "react-date-object/locales/persian_fa";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -46,6 +46,8 @@ import {
   type UploadRule,
 } from "@/components/media/UploadRulesDialog";
 import { showDashboardToast } from "@/components/dashboard/DashboardToast";
+
+type ProductMediaBusy = "" | "icon" | "cover" | "gallery" | "video" | "docs";
 
 async function uploadToServer(
   file: File,
@@ -129,6 +131,8 @@ export interface ProductFormData {
   contactMethods: string[];
   email: string;
   telegram: string;
+  socialNetwork: string;
+  socialUrl: string;
   phone: string;
   purchaseUrl: string;
   price: string;
@@ -182,6 +186,8 @@ const INITIAL_FORM: ProductFormData = {
   contactMethods: [],
   email: "",
   telegram: "",
+  socialNetwork: "",
+  socialUrl: "",
   phone: "",
   purchaseUrl: "",
   price: "",
@@ -220,6 +226,7 @@ const STAGES: ProductStage[] = [
 ];
 
 const ACCESS_MODELS = ["رایگان", "پرداخت یک‌باره", "اشتراک ماهانه", "فریمیوم", "دعوت‌نامه‌ای", "سفارشی"];
+const SOCIAL_NETWORK_OPTIONS = ["تلگرام", "واتساپ", "اینستاگرام", "ایتا", "بله", "روبیکا"];
 const PRODUCT_BADGE_TYPE_OPTIONS: Array<{ label: string; hint: string; icon: LucideIcon; active: string; inactive: string; iconClass: string }> = [
   { label: "مجوز", hint: "تأیید رسمی یا قانونی", icon: ShieldCheck, active: "border-emerald-300 bg-emerald-50 text-emerald-800 ring-emerald-100 shadow-emerald-100", inactive: "border-slate-100 bg-white text-slate-500 hover:border-emerald-200 hover:bg-emerald-50/70 hover:text-emerald-700", iconClass: "bg-emerald-100 text-emerald-700" },
   { label: "گواهی", hint: "گواهی فنی یا تخصصی", icon: ClipboardList, active: "border-sky-300 bg-sky-50 text-sky-800 ring-sky-100 shadow-sky-100", inactive: "border-slate-100 bg-white text-slate-500 hover:border-sky-200 hover:bg-sky-50/70 hover:text-sky-700", iconClass: "bg-sky-100 text-sky-700" },
@@ -843,7 +850,7 @@ function WizardActions({
   );
 }
 
-function Step1({ form, setForm }: { form: ProductFormData; setForm: React.Dispatch<React.SetStateAction<ProductFormData>> }) {
+function Step1({ form, setForm }: { form: ProductFormData; setForm: Dispatch<SetStateAction<ProductFormData>> }) {
   const [tagInput, setTagInput] = useState("");
 
   function addTag(value = tagInput) {
@@ -881,11 +888,11 @@ function Step1({ form, setForm }: { form: ProductFormData; setForm: React.Dispat
         </div>
 
         <div className="mt-4">
-          <FieldLabel required>خلاصه کوتاه</FieldLabel>
+          <FieldLabel required>توضیح زیر عنوان</FieldLabel>
           <TextArea
             value={form.tagline}
             onChange={(value) => setForm((current) => ({ ...current, tagline: value, shortDescription: value }))}
-            placeholder="در یک جمله محصول خود را توصیف کنید"
+            placeholder="متنی که زیر عنوان محصول نمایش داده می‌شود"
             rows={3}
             maxLength={PRODUCT_TAGLINE_MAX_LENGTH}
           />
@@ -950,7 +957,7 @@ function Step1({ form, setForm }: { form: ProductFormData; setForm: React.Dispat
   );
 }
 
-function Step2({ form, setForm }: { form: ProductFormData; setForm: React.Dispatch<React.SetStateAction<ProductFormData>> }) {
+function Step2({ form, setForm }: { form: ProductFormData; setForm: Dispatch<SetStateAction<ProductFormData>> }) {
   const [featureInput, setFeatureInput] = useState("");
   const [audienceInput, setAudienceInput] = useState("");
   const [badgeTitleInput, setBadgeTitleInput] = useState("");
@@ -1135,7 +1142,7 @@ function Step2({ form, setForm }: { form: ProductFormData; setForm: React.Dispat
           <TextInput
             value={form.competitiveAdvantage}
             onChange={(value) => setForm((current) => ({ ...current, competitiveAdvantage: value }))}
-            placeholder="مثلاً: راه‌اندازی سریع‌تر، قیمت مناسب‌تر، پشتیبانی تخصصی‌تر"
+            placeholder="مثلاً: راه‌اندازی سریع‌تر، تجربه ساده‌تر، پشتیبانی تخصصی‌تر"
           />
         </div>
 
@@ -1211,6 +1218,33 @@ function Step2({ form, setForm }: { form: ProductFormData; setForm: React.Dispat
               dir="ltr"
               icon={<Link2 className="h-4 w-4" />}
             />
+          </div>
+          <div>
+            <FieldLabel>لینک مشاهده محصول</FieldLabel>
+            <TextInput
+              value={form.demoUrl}
+              onChange={(value) => setForm((current) => ({ ...current, demoUrl: value }))}
+              placeholder="https://example.com/product"
+              dir="ltr"
+              icon={<ExternalLink className="h-4 w-4" />}
+            />
+            <p className="mt-2 text-xs font-bold leading-6 text-slate-500">این لینک دکمه اصلی «مشاهده محصول» در صفحه جزئیات محصول می‌شود.</p>
+          </div>
+          <div>
+            <FieldLabel>ایمیل تماس</FieldLabel>
+            <TextInput value={form.email} onChange={(value) => setForm((current) => ({ ...current, email: value }))} placeholder="hello@example.com" dir="ltr" />
+          </div>
+          <div>
+            <FieldLabel>تلفن تماس</FieldLabel>
+            <TextInput value={form.phone} onChange={(value) => setForm((current) => ({ ...current, phone: value }))} placeholder="09xxxxxxxxx" dir="ltr" />
+          </div>
+          <div className="relative z-10">
+            <FieldLabel>نوع شبکه اجتماعی</FieldLabel>
+            <SelectInput value={form.socialNetwork} onChange={(value) => setForm((current) => ({ ...current, socialNetwork: value }))} options={SOCIAL_NETWORK_OPTIONS} placeholder="انتخاب شبکه اجتماعی" />
+          </div>
+          <div>
+            <FieldLabel>لینک یا آیدی شبکه اجتماعی</FieldLabel>
+            <TextInput value={form.socialUrl} onChange={(value) => setForm((current) => ({ ...current, socialUrl: value, telegram: value }))} placeholder="لینک یا آیدی" dir="ltr" />
           </div>
         </div>
       </SectionCard>
@@ -1402,7 +1436,7 @@ function Step2({ form, setForm }: { form: ProductFormData; setForm: React.Dispat
               <ChevronDown className="h-4 w-4 text-slate-400 transition group-open:rotate-180" />
             </summary>
             <div className="mt-3">
-              <TextArea value={form.relatedLinks} onChange={(value) => setForm((current) => ({ ...current, relatedLinks: value }))} placeholder="لینک دمو، شبکه‌های اجتماعی، مستندات یا منابع مرتبط را وارد کنید." rows={3} />
+              <TextArea value={form.relatedLinks} onChange={(value) => setForm((current) => ({ ...current, relatedLinks: value }))} placeholder="لینک صفحه معرفی، شبکه‌های اجتماعی، مستندات یا منابع مرتبط را وارد کنید." rows={3} />
             </div>
           </details>
           <details className="group rounded-2xl border border-slate-200 bg-slate-50/40 p-4 open:bg-white">
@@ -1459,13 +1493,12 @@ function UploadDropZone({
   );
 }
 
-function Step3({ form, setForm }: { form: ProductFormData; setForm: React.Dispatch<React.SetStateAction<ProductFormData>> }) {
+function Step3({ form, setForm, busy, setBusy }: { form: ProductFormData; setForm: Dispatch<SetStateAction<ProductFormData>>; busy: ProductMediaBusy; setBusy: Dispatch<SetStateAction<ProductMediaBusy>> }) {
   const iconInputRef = useRef<HTMLInputElement>(null);
   const coverInputRef = useRef<HTMLInputElement>(null);
   const galleryInputRef = useRef<HTMLInputElement>(null);
   const videoInputRef = useRef<HTMLInputElement>(null);
   const docsInputRef = useRef<HTMLInputElement>(null);
-  const [busy, setBusy] = useState<"" | "icon" | "cover" | "gallery" | "video" | "docs">("");
   const [uploadRule, setUploadRule] = useState<{ rule: UploadRule; onContinue: () => void } | null>(null);
 
   function openUploadRule(rule: UploadRule, onContinue: () => void) {
@@ -1598,6 +1631,7 @@ function Step3({ form, setForm }: { form: ProductFormData; setForm: React.Dispat
               <>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={form.iconImageUrl} alt={form.iconImageName || form.name || "آیکون محصول"} className="h-full w-full object-cover" />
+                {busy === "icon" ? <span className="absolute inset-0 grid place-items-center bg-slate-950/45 text-white"><Loader2 className="h-8 w-8 animate-spin" /></span> : null}
                 <span className="absolute inset-0 grid place-items-center bg-slate-950/0 text-xs font-black text-white opacity-0 transition group-hover:bg-slate-950/45 group-hover:opacity-100">تغییر آیکون</span>
               </>
             ) : (
@@ -1625,6 +1659,7 @@ function Step3({ form, setForm }: { form: ProductFormData; setForm: React.Dispat
               <div className="group relative aspect-[4/3]">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={form.coverImageUrl} alt={form.coverImageName || form.name || "تصویر کاور"} className="h-full w-full object-cover" />
+                {busy === "cover" ? <span className="absolute inset-0 grid place-items-center bg-slate-950/45 text-white"><Loader2 className="h-8 w-8 animate-spin" /></span> : null}
                 <button
                   type="button"
                   onClick={() => setForm((current) => ({ ...current, coverImageName: "", coverImageUrl: "" }))}
@@ -2016,7 +2051,7 @@ function ReviewRow({ title, summary, icon, onEdit }: { title: string; summary: s
   );
 }
 
-function Step4({ form, setForm, goToStep }: { form: ProductFormData; setForm: React.Dispatch<React.SetStateAction<ProductFormData>>; goToStep: (step: number) => void }) {
+function Step4({ form, setForm, goToStep }: { form: ProductFormData; setForm: Dispatch<SetStateAction<ProductFormData>>; goToStep: (step: number) => void }) {
   const readyItems = [
     { label: "اطلاعات پایه تکمیل شده است", done: Boolean(form.name && form.category && form.tagline) },
     { label: "جزئیات محصول بررسی شده است", done: true },
@@ -2183,7 +2218,7 @@ function Step4({ form, setForm, goToStep }: { form: ProductFormData; setForm: Re
             <ul className="grid gap-2 text-xs font-bold leading-6 text-slate-500">
               <li className="flex items-start gap-2"><Check className="mt-1 h-4 w-4 shrink-0 text-emerald-500" /> اطلاعات محصول دقیق، قابل بررسی و بدون ادعای نادرست باشد.</li>
               <li className="flex items-start gap-2"><Check className="mt-1 h-4 w-4 shrink-0 text-emerald-500" /> تصاویر، ویدیوها و فایل‌های ضمیمه مجاز و مرتبط با محصول باشند.</li>
-              <li className="flex items-start gap-2"><Check className="mt-1 h-4 w-4 shrink-0 text-emerald-500" /> لینک‌های وب‌سایت، دمو یا خرید باید سالم و مرتبط با همین محصول باشند.</li>
+              <li className="flex items-start gap-2"><Check className="mt-1 h-4 w-4 shrink-0 text-emerald-500" /> لینک رسمی و لینک مشاهده محصول باید سالم و مرتبط با همین محصول باشند.</li>
               <li className="flex items-start gap-2"><Check className="mt-1 h-4 w-4 shrink-0 text-emerald-500" /> تیم بررسی می‌تواند قبل از تأیید، محصول را برای اصلاح به شما برگرداند.</li>
             </ul>
           </div>
@@ -2232,6 +2267,7 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
   const [draftSaving, setDraftSaving] = useState(false);
+  const [mediaBusy, setMediaBusy] = useState<ProductMediaBusy>("");
   const [draftSlug, setDraftSlug] = useState("");
   const [error, setError] = useState("");
   const formTopRef = useRef<HTMLDivElement>(null);
@@ -2347,7 +2383,15 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
       suitableFor: normalizeStringList(form.suitableFor),
       website: form.website.trim(),
       demoUrl: form.demoUrl.trim(),
-      purchaseUrl: form.purchaseUrl.trim(),
+      purchaseUrl: "",
+      price: "",
+      priceNote: "",
+      email: form.email.trim(),
+      phone: form.phone.trim(),
+      socialNetwork: form.socialNetwork.trim(),
+      socialUrl: form.socialUrl.trim(),
+      telegram: form.socialUrl.trim() || form.telegram.trim(),
+      contactMethods: [form.email.trim() ? "email" : "", form.phone.trim() ? "phone" : "", form.socialUrl.trim() ? "social" : ""].filter(Boolean),
       videoUrl: form.videoUrl.trim(),
       faq: normalizeFaqItems(form.faq),
       businessModel: "",
@@ -2398,6 +2442,10 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
   }
 
   async function handleSubmit() {
+    if (mediaBusy) {
+      setError("تا پایان آپلود فایل‌ها صبر کن.");
+      return;
+    }
     if (isEditMode) {
       if (!productSlug) {
         setError("شناسه محصول برای ویرایش پیدا نشد.");
@@ -2527,7 +2575,7 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
         <div className="rounded-[2rem] border border-slate-200 bg-white/80 p-3 shadow-[0_24px_80px_rgba(15,23,42,0.06)] sm:p-5">
           {step === 0 ? <Step1 form={form} setForm={setForm} /> : null}
           {step === 1 ? <Step2 form={form} setForm={setForm} /> : null}
-          {step === 2 ? <Step3 form={form} setForm={setForm} /> : null}
+          {step === 2 ? <Step3 form={form} setForm={setForm} busy={mediaBusy} setBusy={setMediaBusy} /> : null}
           {step === 3 ? <Step4 form={form} setForm={setForm} goToStep={changeStep} /> : null}
 
           {error ? (
@@ -2539,13 +2587,13 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
           <WizardActions
             step={step}
             canNext={canNextStep()}
-            loading={loading || draftSaving}
+            loading={loading || draftSaving || Boolean(mediaBusy)}
             onBack={handleBack}
             onNext={handleNext}
             onDraft={() => saveDraft(true)}
             onSubmit={handleSubmit}
             showDraft={!isEditMode}
-            finalLabel={isEditMode ? "ذخیره تغییرات" : form.publishMode === "draft" ? "ذخیره پیش‌نویس" : "ارسال برای بررسی"}
+            finalLabel={mediaBusy ? "در حال آپلود فایل…" : isEditMode ? "ذخیره تغییرات" : form.publishMode === "draft" ? "ذخیره پیش‌نویس" : "ارسال برای بررسی"}
           />
         </div>
       </div>

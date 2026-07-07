@@ -2,7 +2,10 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Children, isValidElement, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import DatePicker, { DateObject } from "react-multi-date-picker";
+import persian from "react-date-object/calendars/persian";
+import persian_fa from "react-date-object/locales/persian_fa";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -141,6 +144,8 @@ type AdminProduct = {
   suitableFor: string[];
   email: string;
   telegram: string;
+  socialNetwork: string;
+  socialUrl: string;
   phone: string;
   purchaseUrl: string;
   contactMethods: string[];
@@ -215,6 +220,8 @@ type Draft = {
   suitableFor: string;
   email: string;
   telegram: string;
+  socialNetwork: string;
+  socialUrl: string;
   phone: string;
   purchaseUrl: string;
   contactMethods: string[];
@@ -279,6 +286,8 @@ const EMPTY_DRAFT: Draft = {
   suitableFor: "",
   email: "",
   telegram: "",
+  socialNetwork: "",
+  socialUrl: "",
   phone: "",
   purchaseUrl: "",
   contactMethods: [],
@@ -318,10 +327,23 @@ const KIND_OPTIONS = [
   ["saas", "SaaS"],
   ["digital", "Digital"],
   ["physical", "Physical"],
+  ["service", "Service"],
+  ["hardware", "Hardware"],
+  ["content", "Content"],
   ["ai", "AI"],
   ["plugin", "Plugin"],
   ["api", "API"],
 ];
+
+const KIND_BY_CATEGORY: Record<string, string> = {
+  "اپلیکیشن موبایل": "app",
+  "وب‌سایت و SaaS": "saas",
+  "ابزار دیجیتال": "digital",
+  "محصول فیزیکی": "physical",
+  "خدمات": "service",
+  "سخت‌افزار": "hardware",
+  "آموزش و محتوا": "content",
+};
 const STAGE_OPTIONS = ["ایده اولیه", "در حال ساخت", "نسخه آزمایشی", "آماده عرضه"];
 const PRODUCT_EDIT_PLATFORMS = ["وب", "SaaS", "Android", "iOS", "Android و iOS", "PWA", "دسکتاپ", "موبایل", "افزونه مرورگر", "بات تلگرام", "API", "ویدیو", "متن", "صوت", "دوره آنلاین"];
 const PRODUCT_EDIT_LANGUAGES = ["فارسی", "انگلیسی", "فارسی و انگلیسی", "چندزبانه", "وابسته به بازار هدف"];
@@ -333,10 +355,13 @@ const PRODUCT_SHORT_DESCRIPTION_MAX_LENGTH = 180;
 const PRODUCT_DESCRIPTION_MAX_LENGTH = 2000;
 const CONTACT_METHOD_OPTIONS = [
   { value: "email", label: "ایمیل", field: "email", placeholder: "hello@example.com", hint: "وقتی این گزینه فعال باشد، فیلد ایمیل ساخته می‌شود و در خروجی تماس محصول ذخیره می‌شود." },
-  { value: "telegram", label: "تلگرام", field: "telegram", placeholder: "@ravaj_support", hint: "آیدی یا لینک تلگرام محصول/مالک را وارد کن." },
+  { value: "social", label: "شبکه اجتماعی", field: "socialUrl", placeholder: "لینک یا آیدی شبکه اجتماعی", hint: "نوع شبکه را انتخاب کن و آیدی یا لینک رسمی را وارد کن." },
   { value: "phone", label: "تلفن", field: "phone", placeholder: "09xxxxxxxxx", hint: "شماره تماس مستقیم برای محصول یا مالک." },
   { value: "website", label: "وب‌سایت", field: "website", placeholder: "https://example.com", hint: "وب‌سایت رسمی محصول؛ با خاموش کردن این روش، فیلدش حذف می‌شود." },
 ] as const;
+
+const SOCIAL_NETWORK_OPTIONS = ["تلگرام", "واتساپ", "اینستاگرام", "ایتا", "بله", "روبیکا"] as const;
+const LANDING_BADGE_TAGS = ["ترند", "منتخب امروز"] as const;
 
 type ProductUpdateTypeTone = "slate" | "violet" | "sky" | "rose" | "amber" | "indigo" | "blue" | "fuchsia";
 
@@ -521,13 +546,6 @@ function faDate(iso?: string) {
   return d.toLocaleString("fa-IR", { dateStyle: "medium", timeStyle: "short" });
 }
 
-function money(value: string | number) {
-  if (value === "" || value == null) return "—";
-  if (typeof value === "number") return value.toLocaleString("fa-IR");
-  return value;
-}
-
-
 function statusTone(status: string): "emerald" | "amber" | "rose" | "violet" | "slate" | "blue" {
   if (["approved", "published"].includes(status)) return "emerald";
   if (["pending_review", "needs_edit", "draft"].includes(status)) return "amber";
@@ -625,7 +643,9 @@ function draftFromProduct(p: AdminProduct): Draft {
     features: (p.features ?? []).join("\n"),
     suitableFor: (p.suitableFor ?? []).join("\n"),
     email: p.email ?? "",
-    telegram: p.telegram ?? "",
+    telegram: p.telegram ?? p.socialUrl ?? "",
+    socialNetwork: p.socialNetwork ?? "",
+    socialUrl: p.socialUrl ?? p.telegram ?? "",
     phone: p.phone ?? "",
     purchaseUrl: p.purchaseUrl ?? "",
     contactMethods: p.contactMethods ?? [],
@@ -645,14 +665,23 @@ function payloadFromDraft(draft: Draft) {
   const activeMethods = new Set(draft.contactMethods);
   const website = activeMethods.has("website") ? draft.website : "";
   const email = activeMethods.has("email") ? draft.email : "";
-  const telegram = activeMethods.has("telegram") ? draft.telegram : "";
+  const socialUrl = activeMethods.has("social") ? (draft.socialUrl || draft.telegram) : "";
+  const socialNetwork = activeMethods.has("social") ? draft.socialNetwork : "";
+  const telegram = socialUrl;
   const phone = activeMethods.has("phone") ? draft.phone : "";
 
   return {
     ...draft,
+    purchaseUrl: "",
+    priceType: "",
+    priceLabel: "",
+    priceAmount: "",
+    priceNote: "",
     website,
     email,
     telegram,
+    socialNetwork,
+    socialUrl,
     phone,
     tags: asList(draft.tags),
     badges: draft.badges,
@@ -668,8 +697,10 @@ function payloadFromDraft(draft: Draft) {
       methods: draft.contactMethods,
       email,
       telegram,
+      socialNetwork,
+      socialUrl,
       phone,
-      purchaseUrl: draft.purchaseUrl,
+      purchaseUrl: "",
     },
   };
 }
@@ -697,8 +728,100 @@ function TextArea({ value, onChange, placeholder, rows = 4, maxLength }: { value
   );
 }
 
+function nodeText(value: ReactNode): string {
+  return Children.toArray(value).map((child) => typeof child === "string" || typeof child === "number" ? String(child) : "").join("").trim();
+}
+
 function Select({ value, onChange, children }: { value: string; onChange: (value: string) => void; children: ReactNode }) {
-  return <select value={value} onChange={(e) => onChange(e.target.value)} className="admin-select">{children}</select>;
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement | null>(null);
+  const options = useMemo(() => Children.toArray(children).flatMap((child) => {
+    if (!isValidElement(child)) return [];
+    const props = child.props as { value?: unknown; children?: ReactNode };
+    return [{ value: String(props.value ?? ""), label: nodeText(props.children) || String(props.value ?? "") }];
+  }), [children]);
+  const selected = options.find((option) => option.value === value) ?? options[0];
+
+  useEffect(() => {
+    if (!open) return;
+    const close = (event: PointerEvent) => { if (!ref.current?.contains(event.target as Node)) setOpen(false); };
+    document.addEventListener("pointerdown", close);
+    return () => document.removeEventListener("pointerdown", close);
+  }, [open]);
+
+  return (
+    <div ref={ref} className="relative">
+      <button type="button" onClick={() => setOpen((current) => !current)} className="admin-select flex items-center justify-between gap-2 text-right">
+        <span className={cn("truncate", value ? "text-slate-800" : "text-slate-400")}>{selected?.label || "انتخاب کنید"}</span>
+        <ChevronDown className={cn("h-4 w-4 shrink-0 text-violet-500 transition", open && "rotate-180")} />
+      </button>
+      {open ? (
+        <div className="absolute inset-x-0 top-[calc(100%+8px)] z-50 max-h-64 overflow-auto rounded-3xl border border-violet-100 bg-white p-2 shadow-[0_24px_70px_rgba(76,29,149,0.18)] admin-scrollbar">
+          {options.map((option) => {
+            const selectedOption = option.value === value;
+            return (
+              <button key={`${option.value}-${option.label}`} type="button" onClick={() => { onChange(option.value); setOpen(false); }} className={cn("flex w-full items-center justify-between gap-2 rounded-2xl px-3 py-2.5 text-right text-xs font-black transition", selectedOption ? "bg-violet-600 text-white shadow-lg shadow-violet-100" : "text-slate-600 hover:bg-violet-50 hover:text-violet-700")}>
+                <span className="truncate">{option.label}</span>
+                {selectedOption ? <CheckCircle2 className="h-4 w-4" /> : null}
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function toJalaliDateObject(value: string) {
+  if (!value) return null;
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? null : new DateObject({ date: parsed, calendar: persian, locale: persian_fa });
+}
+
+function localDateTimeFromJalali(date: DateObject | null, currentValue: string) {
+  if (!date) return "";
+  const base = currentValue && !Number.isNaN(new Date(currentValue).getTime()) ? new Date(currentValue) : new Date();
+  const next = date.toDate();
+  next.setHours(base.getHours(), base.getMinutes(), 0, 0);
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${next.getFullYear()}-${pad(next.getMonth() + 1)}-${pad(next.getDate())}T${pad(next.getHours())}:${pad(next.getMinutes())}`;
+}
+
+function JalaliDateTimeInput({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const parsed = value && !Number.isNaN(new Date(value).getTime()) ? new Date(value) : null;
+  const timeValue = parsed ? `${String(parsed.getHours()).padStart(2, "0")}:${String(parsed.getMinutes()).padStart(2, "0")}` : "";
+  return (
+    <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_112px]">
+      <DatePicker
+        value={toJalaliDateObject(value)}
+        onChange={(next) => { const selected = (Array.isArray(next) ? next[0] ?? null : next) as DateObject | null; onChange(localDateTimeFromJalali(selected, value)); }}
+        calendar={persian}
+        locale={persian_fa}
+        format="YYYY/MM/DD"
+        editable={false}
+        calendarPosition="bottom-right"
+        inputClass="admin-input cursor-pointer caret-transparent"
+        containerClassName="w-full"
+        portal
+      />
+      <input
+        value={timeValue}
+        onChange={(event) => {
+          const digits = event.target.value.replace(/[^0-9۰-۹٠-٩]/g, "").replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))).replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).slice(0, 4);
+          const hour = digits.slice(0, 2).padEnd(2, "0");
+          const minute = digits.slice(2, 4).padEnd(2, "0");
+          const base = value && !Number.isNaN(new Date(value).getTime()) ? new Date(value) : new Date();
+          base.setHours(Math.min(23, Number(hour || 0)), Math.min(59, Number(minute || 0)), 0, 0);
+          const pad = (n: number) => String(n).padStart(2, "0");
+          onChange(`${base.getFullYear()}-${pad(base.getMonth() + 1)}-${pad(base.getDate())}T${pad(base.getHours())}:${pad(base.getMinutes())}`);
+        }}
+        placeholder="09:00"
+        className="admin-input text-center font-mono"
+        dir="ltr"
+        inputMode="numeric"
+      />
+    </div>
+  );
 }
 
 export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: string; mode?: "list" | "detail" | "edit" | "new" }) {
@@ -960,7 +1083,7 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
           mode === "list"
             ? "مرور، جستجو، فیلتر، بررسی و اقدام سریع روی محصولات ثبت‌شده."
             : mode === "edit" || mode === "new"
-              ? "مشخصات محصول، مالک، وضعیت، رسانه‌ها، قیمت و ارتباطات فعال را مدیریت کن."
+              ? "مشخصات محصول، مالک، وضعیت، رسانه‌ها، لینک مشاهده محصول و ارتباطات فعال را مدیریت کن."
               : "نمای کامل محصول، مالک، رسانه‌ها، ارتباطات، وضعیت بررسی و آمار عملکرد."
         }
         parent={mode !== "list" ? { href: backHref, label: backLabel } : undefined}
@@ -1218,7 +1341,7 @@ function ProductDetail({ product, onDelete, onQuickStatus }: { product: AdminPro
     { ok: product.tagline.trim().length >= 8, title: "تگ‌لاین", desc: product.tagline || "جمله معرفی کوتاه ندارد." },
     { ok: product.description.trim().length >= 60, title: "توضیح کامل", desc: product.description.trim().length >= 60 ? "توضیح به‌اندازه کافی کامل است." : "توضیح محصول کوتاه است." },
     { ok: Boolean(product.category), title: "دسته‌بندی", desc: product.category || "دسته‌بندی انتخاب نشده." },
-    { ok: Boolean(product.website || product.demoUrl || product.purchaseUrl), title: "لینک عملیاتی", desc: product.website || product.demoUrl || product.purchaseUrl || "هیچ لینک اصلی ثبت نشده." },
+    { ok: Boolean(product.demoUrl || product.website), title: "لینک مشاهده محصول", desc: product.demoUrl || product.website || "هیچ لینک اصلی ثبت نشده." },
     { ok: product.gallery.length > 0 || Boolean(product.videoUrl), title: "مدیا", desc: `${product.gallery.length.toLocaleString("fa-IR")} تصویر · ${product.videoUrl ? "ویدیو دارد" : "ویدیو ندارد"}` },
   ];
   const completeness = Math.round((checklist.filter((item) => item.ok).length / checklist.length) * 100);
@@ -1292,9 +1415,6 @@ function ProductDetail({ product, onDelete, onQuickStatus }: { product: AdminPro
               <InfoRow label="نوع فنی" value={product.kind} />
               <InfoRow label="مرحله" value={product.stage} />
               <InfoRow label="وضعیت" value={product.statusLabel} />
-              <InfoRow label="قیمت نمایشی" value={product.priceLabel} />
-              <InfoRow label="مبلغ عددی" value={money(product.priceAmount)} />
-              <InfoRow label="نوع قیمت" value={product.priceType} />
               <InfoRow label="مدل دسترسی" value={product.accessModel} />
               <InfoRow label="پلتفرم" value={product.platform} />
               <InfoRow label="زبان" value={product.language} />
@@ -1332,14 +1452,12 @@ function ProductDetail({ product, onDelete, onQuickStatus }: { product: AdminPro
           <Section title="لینک‌ها و روش‌های ارتباط" icon={Link2}>
             <div className="grid gap-2 md:grid-cols-2">
               <UrlRow label="وب‌سایت" value={product.website} />
-              <UrlRow label="دمو" value={product.demoUrl} />
-              <UrlRow label="خرید" value={product.purchaseUrl} />
+              <UrlRow label="مشاهده محصول" value={product.demoUrl} />
               <InfoRow label="ایمیل تماس" value={product.email} dir="ltr" />
-              <InfoRow label="تلگرام" value={product.telegram} dir="ltr" />
+              <InfoRow label={product.socialNetwork ? `شبکه اجتماعی (${product.socialNetwork})` : "شبکه اجتماعی"} value={product.socialUrl || product.telegram} dir="ltr" />
               <InfoRow label="تلفن" value={product.phone} dir="ltr" />
               <InfoRow label="روش‌های فعال" value={product.contactMethods.length ? product.contactMethods.join("، ") : "—"} />
             </div>
-            {product.priceNote ? <p className="mt-3 rounded-3xl bg-amber-50 p-4 text-xs font-bold leading-7 text-amber-800 ring-1 ring-amber-100">یادداشت قیمت: {product.priceNote}</p> : null}
           </Section>
 
           <Section title="رسانه‌ها" icon={Images}>
@@ -1677,11 +1795,12 @@ function ProductEditor({
 
   const visibleProductOptions = useMemo(() => {
     const query = relatedProductSearch.trim().toLowerCase();
-    return productOptions.filter((item) => {
+    const filtered = productOptions.filter((item) => {
       if (item.id === draft.id || item.slug === draft.slug || item.id === selectedProduct?.id) return false;
       if (!query) return true;
       return [item.title, item.tagline, item.category, item.slug].filter(Boolean).join(" ").toLowerCase().includes(query);
     });
+    return query ? filtered : filtered.slice(0, 4);
   }, [draft.id, draft.slug, productOptions, relatedProductSearch, selectedProduct?.id]);
 
   function resetAdminBadgeEditor() {
@@ -1911,7 +2030,7 @@ function ProductEditor({
           <div>
             <p className="text-xs font-black text-violet-700">{draft.id ? "ویرایش" : "ثبت محصول جدید"}</p>
             <h2 className="mt-1 text-xl font-black text-slate-950">{draft.title || "محصول به نام کاربر"}</h2>
-            <p className="mt-1 text-xs font-bold leading-6 text-slate-500">مشخصات محصول، رسانه‌ها، قیمت، وضعیت و روش‌های ارتباط فعال را دقیق و قابل پیگیری ویرایش کن.</p>
+            <p className="mt-1 text-xs font-bold leading-6 text-slate-500">مشخصات محصول، رسانه‌ها، وضعیت، لینک مشاهده محصول و روش‌های ارتباط فعال را دقیق و قابل پیگیری ویرایش کن.</p>
           </div>
           <div className="flex flex-wrap gap-2">
             {draft.id ? <StatusBadge status={draft.status} /> : <Badge tone="violet">New</Badge>}
@@ -1947,10 +2066,10 @@ function ProductEditor({
                 </Select>
               </Field>
               <Field label="زمان‌بندی تأیید" hint="اگر برای آینده بگذاری و وضعیت approved/published باشد، تا زمان سررسید در pending_review می‌ماند.">
-                <TextInput type="datetime-local" value={draft.scheduledApprovalAt} onChange={(v) => set("scheduledApprovalAt", v)} />
+                <JalaliDateTimeInput value={draft.scheduledApprovalAt} onChange={(v) => set("scheduledApprovalAt", v)} />
               </Field>
               <Field label="تاریخ انتشار/تأیید">
-                <TextInput type="datetime-local" value={draft.publishedAt} onChange={(v) => set("publishedAt", v)} />
+                <JalaliDateTimeInput value={draft.publishedAt} onChange={(v) => set("publishedAt", v)} />
               </Field>
             </div>
           </Section>
@@ -1960,7 +2079,7 @@ function ProductEditor({
               <Field label="عنوان محصول"><TextInput value={draft.title} onChange={(v) => set("title", v)} placeholder="نام محصول" /></Field>
               <Field label="Slug"><TextInput value={draft.slug} onChange={(v) => set("slug", v)} placeholder="اگر خالی باشد خودکار ساخته می‌شود" /></Field>
               <Field label="دسته‌بندی">
-                <Select value={draft.category} onChange={(v) => set("category", v)}>
+                <Select value={draft.category} onChange={(v) => { set("category", v); set("kind", KIND_BY_CATEGORY[v] ?? draft.kind); }}>
                   <option value="">انتخاب دسته…</option>
                   {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
                 </Select>
@@ -1971,7 +2090,7 @@ function ProductEditor({
               <Field label="مرحله محصول">
                 <Select value={draft.stage} onChange={(v) => set("stage", v)}>{STAGE_OPTIONS.map((s) => <option key={s} value={s}>{s}</option>)}</Select>
               </Field>
-              <Field label="تاریخ رونمایی/لانچ"><TextInput type="datetime-local" value={draft.launchAt} onChange={(v) => set("launchAt", v)} /></Field>
+              <Field label="تاریخ رونمایی/لانچ"><JalaliDateTimeInput value={draft.launchAt} onChange={(v) => set("launchAt", v)} /></Field>
             </div>
             <div className="mt-3 space-y-3">
               <Field label="توضیح زیر عنوان" hint={`${draft.tagline.length}/${PRODUCT_TAGLINE_MAX_LENGTH} کاراکتر؛ برای خط کوتاه زیر نام محصول.`}>
@@ -1982,6 +2101,20 @@ function ProductEditor({
               </Field>
               <Field label="معرفی کامل محصول"><TextArea value={draft.description} onChange={(v) => set("description", v)} rows={6} maxLength={PRODUCT_DESCRIPTION_MAX_LENGTH} /></Field>
               <Field label="تگ‌ها" hint="برای جست‌وجو و دسته‌بندی؛ با کاما، ویرگول فارسی یا خط جدید جدا کن."><TextInput value={draft.tags} onChange={(v) => set("tags", v)} placeholder="AI، SaaS، ابزار تیمی" /></Field>
+              <div className="rounded-3xl border border-amber-100 bg-amber-50/50 p-3">
+                <p className="mb-2 text-xs font-black text-slate-700">نمایش ویژه در لندینگ</p>
+                <div className="flex flex-wrap gap-2">
+                  {LANDING_BADGE_TAGS.map((tag) => {
+                    const tags = asList(draft.tags);
+                    const active = tags.includes(tag);
+                    return (
+                      <button key={tag} type="button" onClick={() => set("tags", active ? tags.filter((item) => item !== tag).join("، ") : [...tags, tag].join("، "))} className={cn("rounded-2xl px-3 py-2 text-[11px] font-black ring-1 transition", active ? "bg-amber-400 text-slate-950 ring-amber-300 shadow-lg shadow-amber-100" : "bg-white text-slate-500 ring-amber-100 hover:bg-amber-50 hover:text-amber-700")}>
+                        {active ? "✓ " : "+ "}{tag}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
               <div className="space-y-3">
                 <div className="rounded-[1.6rem] bg-gradient-to-br from-violet-50 via-white to-amber-50 p-4 ring-1 ring-violet-100">
                   <div className="mb-3 flex items-center justify-between gap-2">
@@ -2137,15 +2270,7 @@ function ProductEditor({
                   </div>
                   <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
                     <p className="text-[11px] font-bold text-blue-700">{draft.relatedProducts.length ? `${draft.relatedProducts.length.toLocaleString("fa-IR")} محصول مرتبط انتخاب شده است.` : "هنوز محصولی انتخاب نشده است."}</p>
-                    <button
-                      type="button"
-                      onClick={onSave}
-                      disabled={saving}
-                      className="group inline-flex h-10 items-center gap-2 rounded-2xl bg-blue-600 px-4 text-xs font-black text-white shadow-lg shadow-blue-100 transition duration-300 hover:-translate-y-0.5 hover:bg-blue-700 hover:shadow-xl disabled:translate-y-0 disabled:opacity-50"
-                    >
-                      {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4 transition duration-300 group-hover:scale-110" />}
-                      {saving ? "در حال ثبت…" : "ثبت محصولات مرتبط"}
-                    </button>
+                    <p className="text-[10px] font-bold text-slate-400">تغییرات این بخش با دکمه اصلی ذخیره محصول ثبت می‌شود.</p>
                   </div>
                 </div>
               </div>
@@ -2395,13 +2520,9 @@ function ProductEditor({
             </div>
           </Section>
 
-          <Section title="لینک‌های محصول، قیمت و اطلاعات تکمیلی" icon={Link2}>
+          <Section title="لینک‌های محصول و اطلاعات تکمیلی" icon={Link2}>
             <div className="grid gap-3 md:grid-cols-2">
-              <Field label="لینک دمو"><TextInput value={draft.demoUrl} onChange={(v) => set("demoUrl", v)} /></Field>
-              <Field label="لینک خرید"><TextInput value={draft.purchaseUrl} onChange={(v) => set("purchaseUrl", v)} /></Field>
-              <Field label="قیمت نمایشی"><TextInput value={draft.priceLabel} onChange={(v) => set("priceLabel", v)} placeholder="مثلاً رایگان / ۲۹۹ هزار تومان" /></Field>
-              <Field label="مبلغ عددی"><TextInput value={draft.priceAmount} onChange={(v) => set("priceAmount", v)} /></Field>
-              <Field label="نوع قیمت"><TextInput value={draft.priceType} onChange={(v) => set("priceType", v)} placeholder="free / paid / subscription" /></Field>
+              <Field label="لینک مشاهده محصول" hint="این لینک دکمه اصلی «مشاهده محصول» در صفحه جزئیات محصول می‌شود."><TextInput value={draft.demoUrl} onChange={(v) => set("demoUrl", v)} placeholder="https://example.com/product" /></Field>
               <Field label="پلتفرم">
                 <Select value={draft.platform} onChange={(v) => set("platform", v)}>
                   <option value="">انتخاب پلتفرم…</option>
@@ -2414,15 +2535,12 @@ function ProductEditor({
                   {PRODUCT_EDIT_LANGUAGES.map((item) => <option key={item} value={item}>{item}</option>)}
                 </Select>
               </Field>
-            </div>
-            <div className="mt-3 space-y-3">
               <Field label="مدل دسترسی">
                 <Select value={draft.accessModel} onChange={(v) => set("accessModel", v)}>
                   <option value="">انتخاب مدل دسترسی…</option>
                   {PRODUCT_EDIT_ACCESS_MODELS.map((item) => <option key={item} value={item}>{item}</option>)}
                 </Select>
               </Field>
-              <Field label="یادداشت قیمت"><TextArea value={draft.priceNote} onChange={(v) => set("priceNote", v)} rows={3} /></Field>
             </div>
           </Section>
 
@@ -2529,9 +2647,9 @@ function ProductEditor({
             <Field label="دلیل تغییر / یادداشت Audit"><TextArea value={draft.reason} onChange={(v) => set("reason", v)} rows={4} placeholder="مثلاً: اصلاح اطلاعات کاور و تأیید محصول بعد از بررسی" /></Field>
             {selectedProduct ? <div className="mt-3 rounded-2xl bg-slate-50 p-3 text-xs font-bold leading-6 text-slate-500 ring-1 ring-slate-100">آخرین آپدیت: {selectedProduct.updatedAtFa} · انتشار: {selectedProduct.publishedAtFa} · بازدید: {selectedProduct.viewCount.toLocaleString("fa-IR")}</div> : null}
             <div className="mt-4 flex flex-col gap-2">
-              <Button onClick={onSave} disabled={saving} className="w-full">
-                {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-                {draft.id ? "ذخیره تغییرات" : "ثبت محصول"}
+              <Button onClick={onSave} disabled={saving || uploading !== null} className="w-full">
+                {saving || uploading !== null ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                {uploading !== null ? "در حال آپلود فایل…" : draft.id ? "ذخیره تغییرات" : "ثبت محصول"}
               </Button>
               <Button variant="secondary" onClick={onCancel} className="w-full">انصراف / بازگشت</Button>
             </div>
@@ -2610,7 +2728,7 @@ function DynamicContactFields({ draft, set }: { draft: Draft; set: <K extends ke
 
   function setContactField(field: ContactFieldKey, value: string) {
     if (field === "email") set("email", value);
-    else if (field === "telegram") set("telegram", value);
+    else if (field === "socialUrl") { set("socialUrl", value); set("telegram", value); }
     else if (field === "phone") set("phone", value);
     else if (field === "website") set("website", value);
   }
@@ -2628,9 +2746,23 @@ function DynamicContactFields({ draft, set }: { draft: Draft; set: <K extends ke
         const value = draft[option.field] as string;
         return (
           <div key={option.value} className="rounded-3xl bg-violet-50/55 p-3 ring-1 ring-violet-100 transition duration-300 hover:-translate-y-0.5 hover:shadow-[0_12px_30px_rgba(109,40,217,0.08)]">
-            <Field label={option.label} hint={option.hint}>
-              <TextInput value={value} onChange={(v) => setContactField(option.field, v)} placeholder={option.placeholder} />
-            </Field>
+            {option.value === "social" ? (
+              <div className="grid gap-3">
+                <Field label="نوع شبکه اجتماعی" hint="کاربر مشخص می‌کند این لینک برای کدام شبکه است.">
+                  <Select value={draft.socialNetwork} onChange={(v) => set("socialNetwork", v)}>
+                    <option value="">انتخاب شبکه…</option>
+                    {SOCIAL_NETWORK_OPTIONS.map((network) => <option key={network} value={network}>{network}</option>)}
+                  </Select>
+                </Field>
+                <Field label="لینک یا آیدی شبکه اجتماعی" hint={option.hint}>
+                  <TextInput value={value} onChange={(v) => setContactField(option.field, v)} placeholder={option.placeholder} />
+                </Field>
+              </div>
+            ) : (
+              <Field label={option.label} hint={option.hint}>
+                <TextInput value={value} onChange={(v) => setContactField(option.field, v)} placeholder={option.placeholder} />
+              </Field>
+            )}
           </div>
         );
       })}

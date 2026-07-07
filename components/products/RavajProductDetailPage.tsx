@@ -266,7 +266,7 @@ export const defaultProduct: ProductDetail = {
   reactions: [
     { key: "interesting", label: "جالبه", count: "2,431", icon: "😍" },
     { key: "use", label: "استفاده می‌کنم", count: "1,336", icon: "👍" },
-    { key: "buy", label: "می‌خرم", count: "893", icon: "🛒" },
+    { key: "want", label: "می‌خوامش", count: "893", icon: "🙌" },
     { key: "later", label: "بعداً بررسی می‌کنم", count: "762", icon: "⏱" },
     { key: "more", label: "اطلاعات بیشتری می‌خوام", count: "564", icon: "ℹ️" },
   ],
@@ -348,7 +348,7 @@ export const statusLabel: Record<ProductStatus, string> = {
   beta: "بتا",
   building: "در حال ساخت",
   ready: "آماده عرضه",
-  preorder: "پیش‌فروش",
+  preorder: "در انتظار عرضه",
   "out-of-stock": "ناموجود",
   prototype: "نمونه اولیه",
   stopped: "متوقف شده",
@@ -359,25 +359,16 @@ function cn(...classes: Array<string | false | null | undefined>) {
   return classes.filter(Boolean).join(" ");
 }
 
-export function getDefaultPrimaryCta(kind: ProductKind, status?: ProductStatus) {
-  if (status === "out-of-stock") return "خبرم کن وقتی موجود شد";
-  if (status === "preorder") return "مشاهده شرایط پیش‌فروش";
-  if (kind === "website") return "بازدید از وب‌سایت";
-  if (kind === "app") return "مشاهده / نصب اپلیکیشن";
-  if (kind === "physical") return "مشاهده جزئیات خرید";
-  if (kind === "ai") return "تست ابزار";
-  if (kind === "plugin") return "مشاهده مستندات / نصب";
-  if (kind === "api") return "مشاهده مستندات";
-  if (kind === "mvp") return "درخواست تست";
-  return "مشاهده دمو";
+export function getDefaultPrimaryCta(_kind: ProductKind, _status?: ProductStatus) {
+  return "مشاهده محصول";
 }
 
-function getPrimaryCta(product: ProductDetail) {
-  return product.primaryCtaLabel ?? getDefaultPrimaryCta(product.kind, product.status);
+function getPrimaryCta(_product: ProductDetail) {
+  return "مشاهده محصول";
 }
 
 function getPrimaryCtaUrl(product: ProductDetail) {
-  return product.primaryCtaUrl ?? product.officialUrl;
+  return product.demoUrl || product.primaryCtaUrl || product.officialUrl;
 }
 
 function ProductGallery({ images, videoUrl }: { images: ProductImage[]; videoUrl?: string }) {
@@ -915,6 +906,7 @@ function ProductInfoCard({ product }: { product: ProductDetail }) {
 
 function ProductInfoRow({ item, product }: { item: ProductDetail["productInfo"][number]; product: ProductDetail }) {
   const isOfficialLink = item.label === "لینک رسمی";
+  const isProductViewLink = item.label === "لینک مشاهده محصول" || item.label === "لینک دمو";
   const isStatus = item.label === "وضعیت";
   const isDate = isProductInfoDate(item.label);
 
@@ -938,9 +930,9 @@ function ProductInfoRow({ item, product }: { item: ProductDetail["productInfo"][
           <CheckCircle2 className="h-4 w-4" />
           {item.value}
         </span>
-      ) : isOfficialLink ? (
+      ) : isOfficialLink || isProductViewLink ? (
         <a
-          href={product.officialUrl}
+          href={isProductViewLink ? product.demoUrl || item.value : product.officialUrl}
           target="_blank"
           rel="noreferrer"
           className="group/infoLink inline-flex max-w-full items-center gap-1.5 rounded-xl bg-sky-50 px-2.5 py-1.5 text-left text-xs font-black text-sky-700 no-underline transition-colors duration-200 hover:bg-sky-100 hover:text-sky-800 focus:outline-none focus:ring-2 focus:ring-sky-100 sm:max-w-[220px] sm:text-[13px]"
@@ -2192,24 +2184,38 @@ function SimilarProductsTab({ products }: { products: SimilarProduct[] }) {
       {products.length === 0 ? (
         <EmptyTabState text="فعلاً محصول مرتبطی برای نمایش ثبت نشده است." />
       ) : (
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {products.map((product) => {
-          const card = (
-            <article className="h-full overflow-hidden rounded-3xl border border-slate-200 bg-white p-4 transition duration-300 hover:border-violet-200 hover:shadow-[0_18px_42px_rgba(88,28,135,0.08)]">
-              <div className={cn("mb-4 grid h-16 place-items-center overflow-hidden rounded-2xl bg-gradient-to-br text-sm font-black text-white", product.accent)}>
-                {product.icon || product.cover ? <img src={product.icon || product.cover} alt={product.name} className="h-full w-full object-cover" /> : product.name.slice(0, 2)}
-              </div>
-              <h3 className="font-black text-slate-950">{product.name}</h3>
-              <p className="mt-1 text-xs font-semibold leading-5 text-slate-500">{product.tagline}</p>
-              <div className="mt-3 flex items-center justify-between gap-2">
-                <p className="text-[11px] font-black text-amber-500">{product.rating === "—" ? "مرتبط" : product.rating}</p>
-                {product.slug ? <span className="text-[11px] font-black text-violet-600">مشاهده</span> : null}
-              </div>
-            </article>
-          );
-          return product.slug ? <a key={product.slug} href={`/products/${encodeURIComponent(product.slug)}`} className="block">{card}</a> : <div key={product.name}>{card}</div>;
-        })}
-      </div>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {products.map((product, index) => {
+            const thumb = product.icon || product.cover;
+            const card = (
+              <article className="group relative h-full overflow-hidden rounded-[1.75rem] border border-violet-100 bg-gradient-to-br from-white via-white to-violet-50/70 p-3 text-right shadow-[0_16px_42px_rgba(88,28,135,0.06)] transition duration-300 hover:-translate-y-1 hover:border-violet-200 hover:shadow-[0_24px_60px_rgba(88,28,135,0.12)]">
+                <div className="absolute -left-10 -top-10 h-28 w-28 rounded-full bg-violet-100/70 blur-2xl transition duration-300 group-hover:bg-violet-200/80" />
+                <div className="relative flex items-start gap-3">
+                  <span className={cn("grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-[1.35rem] bg-gradient-to-br text-sm font-black text-white shadow-lg transition duration-300 group-hover:scale-105 group-hover:rotate-2", product.accent || "from-violet-500 to-fuchsia-500")}>
+                    {thumb ? <img src={thumb} alt={product.name} className="h-full w-full object-cover" /> : product.name.slice(0, 2)}
+                  </span>
+                  <div className="min-w-0 flex-1 pt-1">
+                    <div className="mb-2 flex flex-wrap items-center gap-1.5">
+                      <span className="rounded-full bg-white/90 px-2.5 py-1 text-[10px] font-black text-violet-700 ring-1 ring-violet-100">{product.rating === "—" ? `مرتبط ${index + 1}` : product.rating}</span>
+                    </div>
+                    <h3 className="line-clamp-1 text-sm font-black text-slate-950 transition group-hover:text-violet-700 sm:text-base">{product.name}</h3>
+                    <p className="mt-1.5 line-clamp-2 text-[11px] font-bold leading-6 text-slate-500">{product.tagline}</p>
+                  </div>
+                </div>
+                <div className="relative mt-4 flex items-center justify-between border-t border-slate-100 pt-3">
+                  <span className="text-[10px] font-black text-slate-400">پیشنهاد مرتبط</span>
+                  {product.slug ? (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-violet-600 px-3 py-1.5 text-[10px] font-black text-white shadow-lg shadow-violet-100 transition duration-300 group-hover:-translate-x-1">
+                      مشاهده
+                      <ChevronLeft className="h-3.5 w-3.5" />
+                    </span>
+                  ) : null}
+                </div>
+              </article>
+            );
+            return product.slug ? <a key={product.slug} href={`/products/${encodeURIComponent(product.slug)}`} className="block h-full">{card}</a> : <div key={product.name} className="h-full">{card}</div>;
+          })}
+        </div>
       )}
     </Card>
   );

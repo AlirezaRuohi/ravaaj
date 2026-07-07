@@ -47,7 +47,7 @@ export async function GET() {
   return NextResponse.json({
     loggedIn: true,
     products: rows.map((p) => {
-      const meta = (p.metadata ?? {}) as PublicProductMetadata & { stage?: unknown; tags?: unknown; platform?: unknown; language?: unknown; accessModel?: unknown; videoUrl?: unknown; badges?: unknown; relatedProducts?: unknown; updates?: unknown; features?: unknown; suitableFor?: unknown; problem?: unknown; solution?: unknown; competitiveAdvantage?: unknown; businessModel?: unknown; targetMarkets?: unknown; faq?: unknown; relatedLinks?: unknown; notes?: unknown; documents?: unknown; engagement?: unknown; publishMode?: unknown; scheduledAt?: unknown; launchAt?: unknown; iconImageName?: unknown; coverImageName?: unknown; demoUrl?: unknown };
+      const meta = (p.metadata ?? {}) as PublicProductMetadata & { stage?: unknown; tags?: unknown; platform?: unknown; language?: unknown; accessModel?: unknown; videoUrl?: unknown; badges?: unknown; relatedProducts?: unknown; updates?: unknown; features?: unknown; suitableFor?: unknown; problem?: unknown; solution?: unknown; competitiveAdvantage?: unknown; businessModel?: unknown; targetMarkets?: unknown; faq?: unknown; relatedLinks?: unknown; notes?: unknown; documents?: unknown; engagement?: unknown; publishMode?: unknown; scheduledAt?: unknown; launchAt?: unknown; iconImageName?: unknown; coverImageName?: unknown; demoUrl?: unknown; email?: unknown; phone?: unknown; telegram?: unknown; socialNetwork?: unknown; socialUrl?: unknown; reviewNote?: unknown; editReason?: unknown; needsEditNote?: unknown };
       const contact = recordFromUnknown(p.contact);
       const engagement = recordFromUnknown(meta.engagement);
       const gallery = Array.isArray(p.gallery) ? p.gallery : Array.isArray(meta.gallery) ? meta.gallery : [];
@@ -60,6 +60,7 @@ export async function GET() {
         category: p.category,
         stage: p.stage ?? textValue(meta.stage),
         status: p.status,
+        needsEditNote: textValue(meta.needsEditNote ?? meta.editReason ?? meta.reviewNote),
         tags: stringListFromUnknown(p.tags ?? meta.tags),
         viewCount: p.viewCount,
         reactionCount: p.reactionCount,
@@ -95,7 +96,9 @@ export async function GET() {
         documents: Array.isArray(meta.documents) ? meta.documents : [],
         contactMethods: stringListFromUnknown(contact.methods),
         email: textValue(contact.email),
-        telegram: textValue(contact.telegram),
+        telegram: textValue(contact.telegram ?? contact.socialUrl),
+        socialNetwork: textValue(contact.socialNetwork ?? meta.socialNetwork),
+        socialUrl: textValue(contact.socialUrl ?? contact.telegram ?? meta.socialUrl ?? meta.telegram),
         phone: textValue(contact.phone),
         purchaseUrl: textValue(contact.purchaseUrl),
         allowVotes: typeof engagement.allowVotes === "boolean" ? engagement.allowVotes : true,

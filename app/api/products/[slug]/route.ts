@@ -54,6 +54,8 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ sl
     contactMethods?: unknown;
     email?: string;
     telegram?: string;
+    socialNetwork?: string;
+    socialUrl?: string;
     phone?: string;
     purchaseUrl?: string;
     businessModel?: string;
