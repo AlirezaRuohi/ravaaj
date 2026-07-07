@@ -38,7 +38,7 @@ const PUBLIC_REVIEW_STATUSES: ReviewStatus[] = [ReviewStatus.approved, ReviewSta
 const BASE_REACTIONS = [
   { key: "interesting", label: "جالبه", count: "0", icon: "😍" },
   { key: "use", label: "استفاده می‌کنم", count: "0", icon: "👍" },
-  { key: "want", label: "می‌خوامش", count: "0", icon: "🙌" },
+  { key: "buy", label: "می‌خرم", count: "0", icon: "🛒" },
   { key: "later", label: "بعداً بررسی می‌کنم", count: "0", icon: "⏱" },
   { key: "more", label: "اطلاعات بیشتری می‌خوام", count: "0", icon: "ℹ️" },
 ];
@@ -59,6 +59,7 @@ export type PublicProductMetadata = Partial<ProductDetail> & {
   shortDescription?: unknown;
   heroDescription?: unknown;
   summary?: unknown;
+  tags?: unknown;
 };
 
 export function textValue(value: unknown): string {
@@ -472,8 +473,6 @@ export async function dbGetProductBySlug(rawSlug: string, userId?: string): Prom
     status: normalizeProductDetailStatus(p.stage ?? meta.status ?? p.status ?? "active"),
     officialUrl: p.website ?? meta.officialUrl ?? "",
     demoUrl: p.demoUrl ?? meta.demoUrl ?? "",
-    primaryCtaLabel: "مشاهده محصول",
-    primaryCtaUrl: p.demoUrl || textValue(meta.demoUrl) || textValue(meta.primaryCtaUrl) || p.website || "",
     icon: resolveProductIcon(rawMeta as PublicProductMetadata),
     gallery: detailGallery as ProductDetail["gallery"],
     videoUrl: detailVideoUrl,
@@ -594,7 +593,7 @@ function faDateValue(d: Date): string {
 // «اطلاعات محصول» را برای محصولِ ساخته‌شده، زنده از ردیفِ دیتابیس می‌سازد:
 // فیلدهای ورودیِ کاربر از metadata + فیلدهای خودکار (وضعیت/معرفی/آخرین آپدیت) از ستون‌ها.
 type ProductRowForInfo = {
-  category: string | null; website: string | null; demoUrl?: string | null; priceLabel: string | null; contact?: unknown;
+  category: string | null; website: string | null; priceLabel: string | null; contact?: unknown;
   status: string; createdAt: Date; updatedAt: Date;
 };
 function buildCreatedProductInfo(p: ProductRowForInfo, meta: Record<string, unknown>): { label: string; value: string }[] {
@@ -607,7 +606,6 @@ function buildCreatedProductInfo(p: ProductRowForInfo, meta: Record<string, unkn
   add("پلتفرم", meta.platform);
   add("مدل دسترسی", meta.accessModel);
   add("لینک رسمی", p.website ?? meta.officialUrl);
-  add("لینک مشاهده محصول", p.demoUrl ?? meta.demoUrl);
   add("زبان", meta.language);
   const contact = (typeof p.contact === "object" && p.contact !== null && !Array.isArray(p.contact) ? p.contact : {}) as Record<string, unknown>;
   add("ایمیل", contact.email ?? meta.email);
@@ -615,6 +613,7 @@ function buildCreatedProductInfo(p: ProductRowForInfo, meta: Record<string, unkn
   const socialNetwork = textValue(contact.socialNetwork ?? meta.socialNetwork) || (textValue(contact.telegram ?? meta.telegram) ? "تلگرام" : "");
   const socialUrl = contact.socialUrl ?? contact.telegram ?? meta.socialUrl ?? meta.telegram;
   add(socialNetwork ? `شبکه اجتماعی (${socialNetwork})` : "شبکه اجتماعی", socialUrl);
+  add("قیمت", p.priceLabel);
   rows.push({ label: "وضعیت", value: productStatusLabel(p.status) });
   rows.push({ label: "معرفی در رواج", value: faDateValue(p.createdAt) });
   rows.push({ label: "آخرین آپدیت", value: faDateValue(p.updatedAt) });
@@ -662,8 +661,8 @@ export async function dbCreateProduct(input: ProductSubmission, owner: { id: str
     subCategory: input.category,
     officialUrl: input.website || "",
     demoUrl: input.demoUrl || "",
-    primaryCtaLabel: "مشاهده محصول",
-    primaryCtaUrl: input.demoUrl || input.website || "",
+    primaryCtaLabel: input.purchaseUrl ? "خرید محصول" : "مشاهده محصول",
+    primaryCtaUrl: input.purchaseUrl || input.website || "",
     secondaryCtaLabel: "ذخیره در رواج",
     introducedAt: "همین حالا",
     lastUpdate: "همین حالا",
@@ -691,10 +690,9 @@ export async function dbCreateProduct(input: ProductSubmission, owner: { id: str
       { label: "دسته‌بندی", value: input.category },
       { label: "مرحله", value: input.stage },
       ...(input.accessModel ? [{ label: "مدل دسترسی", value: input.accessModel }] : []),
-      ...(input.website ? [{ label: "لینک رسمی", value: input.website }] : []),
       ...(input.businessModel ? [{ label: "مدل کسب‌وکار", value: input.businessModel }] : []),
       ...(input.targetMarkets ? [{ label: "بازار هدف", value: input.targetMarkets }] : []),
-      ...(input.demoUrl ? [{ label: "لینک مشاهده محصول", value: input.demoUrl }] : []),
+      ...(input.price ? [{ label: "قیمت", value: input.price }] : []),
     ],
     reactions: BASE_REACTIONS,
     updates: [],
@@ -712,8 +710,8 @@ export async function dbCreateProduct(input: ProductSubmission, owner: { id: str
       kind,
       stage: input.stage,
       status: options.status ?? ReviewStatus.pending_review,
-      priceLabel: null,
-      priceNote: null,
+      priceLabel: input.price || null,
+      priceNote: input.priceNote || null,
       website: input.website || null,
       demoUrl: input.demoUrl || null,
       videoUrl: input.videoFileUrl || input.videoUrl || null,
@@ -727,7 +725,7 @@ export async function dbCreateProduct(input: ProductSubmission, owner: { id: str
         socialNetwork: input.socialNetwork ?? null,
         socialUrl: input.socialUrl ?? input.telegram ?? null,
         phone: input.phone ?? null,
-        purchaseUrl: null,
+        purchaseUrl: input.purchaseUrl ?? null,
       },
       creatorId: owner.id,
       creatorName,
@@ -802,8 +800,8 @@ export async function dbUpdateProduct(
   // اطلاعاتِ محصول (قابلِ ویرایش): لینک رسمی + پلتفرم + زبان + مدلِ دسترسی → در metadata.
   if (typeof fields.website === "string") { const w = fields.website.trim(); data.website = w || null; meta.officialUrl = w; }
   if (typeof fields.demoUrl === "string") { const d = fields.demoUrl.trim(); data.demoUrl = d || null; meta.demoUrl = d; }
-  if (typeof fields.price === "string" || typeof fields.priceLabel === "string") { data.priceLabel = null; meta.priceLabel = ""; }
-  if (typeof fields.priceNote === "string") { data.priceNote = null; meta.priceNote = ""; }
+  if (typeof fields.price === "string" || typeof fields.priceLabel === "string") { const priceLabel = (typeof fields.price === "string" ? fields.price : fields.priceLabel ?? "").trim(); data.priceLabel = priceLabel || null; meta.priceLabel = priceLabel; }
+  if (typeof fields.priceNote === "string") { const priceNote = fields.priceNote.trim(); data.priceNote = priceNote || null; meta.priceNote = priceNote; }
   if (fields.email !== undefined || fields.telegram !== undefined || fields.socialNetwork !== undefined || fields.socialUrl !== undefined || fields.phone !== undefined || fields.purchaseUrl !== undefined || fields.contactMethods !== undefined) {
     const currentContact = (typeof p.contact === "object" && p.contact !== null && !Array.isArray(p.contact) ? p.contact : {}) as Record<string, unknown>;
     const nextContact = {
@@ -814,7 +812,7 @@ export async function dbUpdateProduct(
       socialNetwork: typeof fields.socialNetwork === "string" ? fields.socialNetwork.trim() || null : currentContact.socialNetwork ?? null,
       socialUrl: typeof fields.socialUrl === "string" ? fields.socialUrl.trim() || null : currentContact.socialUrl ?? null,
       phone: typeof fields.phone === "string" ? fields.phone.trim() || null : currentContact.phone ?? null,
-      purchaseUrl: typeof fields.purchaseUrl === "string" ? null : currentContact.purchaseUrl ?? null,
+      purchaseUrl: typeof fields.purchaseUrl === "string" ? fields.purchaseUrl.trim() || null : currentContact.purchaseUrl ?? null,
     };
     data.contact = nextContact as object;
     meta.email = nextContact.email ?? "";
@@ -822,8 +820,6 @@ export async function dbUpdateProduct(
     meta.socialNetwork = nextContact.socialNetwork ?? "";
     meta.socialUrl = nextContact.socialUrl ?? "";
     meta.phone = nextContact.phone ?? "";
-    meta.primaryCtaLabel = "مشاهده محصول";
-    meta.primaryCtaUrl = textValue(data.demoUrl ?? p.demoUrl ?? meta.demoUrl) || textValue(data.website ?? meta.officialUrl) || "";
   }
   if (typeof fields.platform === "string") meta.platform = fields.platform.trim();
   if (typeof fields.language === "string") meta.language = fields.language.trim();
