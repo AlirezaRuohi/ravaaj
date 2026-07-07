@@ -52,8 +52,11 @@ type Product = {
   supportCount: number;
   discussionCount: number;
   followerCount: number;
+  voteCount: number;
   todaySupport: number;
   rank: number;
+  growthRank: number;
+  growthScore: number;
   releasedAt: string;
 };
 
@@ -80,9 +83,9 @@ const PRODUCTS_PER_PAGE = 16;
 // این صفحه داده نمونه ندارد؛ فقط محصولات واقعی دیتابیس از /api/products نمایش داده می‌شوند.
 // نگاشتِ محصولِ واقعیِ DB (/api/products) به مدلِ این صفحه
 type ApiProduct = {
-  name: string; slug: string; tagline: string; shortDescription?: string; description: string; kind: string;
-  status: string; category: string; cover: string; supportCount: number;
-  discussionCount: number; followerCount: number; rank: number; releasedAt: string;
+  name: string; slug: string; tagline: string; description: string; kind: string;
+  status: string; category: string; cover: string; supportCount: number; voteCount?: number;
+  discussionCount: number; followerCount: number; rank: number; growthRank?: number; growthScore?: number; releasedAt: string;
 };
 
 const KIND_TO_TYPE: Record<string, Exclude<ProductType, "همه">> = {
@@ -106,8 +109,8 @@ function apiToProduct(p: ApiProduct, i: number): Product {
     id: i + 1,
     slug: p.slug,
     name: p.name,
-    subtitle: p.tagline || p.shortDescription || p.category || "محصول رواج",
-    description: p.tagline || p.shortDescription || "",
+    subtitle: p.tagline || p.category || "محصول رواج",
+    description: p.description || p.tagline || "",
     type: KIND_TO_TYPE[(p.kind || "").toLowerCase()] ?? "وب‌سایت",
     status: mapApiStatus(p.status),
     category: p.category || "رواج",
@@ -116,8 +119,11 @@ function apiToProduct(p: ApiProduct, i: number): Product {
     supportCount: p.supportCount || 0,
     discussionCount: p.discussionCount || 0,
     followerCount: p.followerCount || 0,
+    voteCount: p.voteCount || 0,
     todaySupport: 0,
     rank: p.rank || 999,
+    growthRank: p.growthRank || 999,
+    growthScore: p.growthScore || 0,
     releasedAt: p.releasedAt || new Date().toISOString(),
   };
 }
@@ -214,7 +220,13 @@ export default function RavajProductsPage() {
           );
         if (sort === "support") return b.supportCount - a.supportCount;
 
-        return a.rank - b.rank;
+        const hotScore = (product: Product) =>
+          product.growthScore ||
+          product.voteCount * 14 +
+          product.supportCount * 10 +
+          product.discussionCount * 8 +
+          product.followerCount * 6;
+        return hotScore(b) - hotScore(a) || a.growthRank - b.growthRank || a.rank - b.rank;
       });
   }, [products, activeType, activeStatuses, search, sort]);
 
@@ -234,7 +246,7 @@ export default function RavajProductsPage() {
   }, [safeCurrentPage, visibleProducts]);
 
   const hotProducts = useMemo(
-    () => [...products].sort((a, b) => a.rank - b.rank).slice(0, 4),
+    () => [...products].sort((a, b) => (a.growthRank - b.growthRank) || (b.growthScore - a.growthScore) || (a.rank - b.rank)).slice(0, 4),
     [products],
   );
 
@@ -1435,7 +1447,7 @@ const ProductCard = memo(function ProductCard({ product }: { product: Product })
   const interaction = useEntityInteraction("product", product.slug);
   const isSupported = interaction.state.support;
   const isSaved = interaction.state.save;
-  const supportCount = interaction.countsReady ? interaction.counts.support : product.supportCount;
+  const supportCount = product.supportCount + (interaction.counts.support || (isSupported ? 1 : 0));
 
   // logged-out → ذخیره انتخاب و هدایت به ورود (بعد از ورود همان اعمال می‌شود)
   const act = (type: "support" | "save") => {
@@ -1464,7 +1476,6 @@ const ProductCard = memo(function ProductCard({ product }: { product: Product })
             loading="lazy"
             decoding="async"
             className="h-full w-full object-cover"
-            onError={(event) => { event.currentTarget.style.display = "none"; }}
           />
         ) : null}
         <div className="absolute inset-0 bg-gradient-to-t from-slate-950/10 via-transparent to-white/5" />
@@ -1523,7 +1534,7 @@ const ProductCard = memo(function ProductCard({ product }: { product: Product })
         </div>
 
         <p className="line-clamp-2 min-h-[42px] text-[13px] font-semibold leading-5 text-slate-600 sm:min-h-[48px] sm:text-sm sm:leading-6">
-          {product.subtitle}
+          {product.description}
         </p>
 
         {/* فاصله‌گیرِ منعطف: آمار و دکمه‌ها را به کفِ کارت می‌چسباند وقتی توضیحات کوتاه است */}

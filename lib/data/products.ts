@@ -7,7 +7,7 @@ import {
   type SimilarProduct,
   type ProductUpdate,
 } from "@/lib/ravaj-products";
-import { getProductRank, computeRanking } from "@/lib/data/ranking";
+import { getProductRank, computeRanking, computeProductGrowth } from "@/lib/data/ranking";
 import { dbCreateNotification, dbUnreadReplyDiscussionIds } from "@/lib/data/notifications";
 import { slugify as makeSlug, decodeSlug } from "@/lib/slugify";
 
@@ -24,10 +24,13 @@ export type ProductSummary = {
   cover: string;
   icon: string;
   supportCount: number;
-  growthPercent: number;
   discussionCount: number;
   followerCount: number;
+  voteCount: number;
   rank: number;
+  growthRank: number;
+  growthScore: number;
+  growthPercent: number;
   releasedAt: string;
   tags?: string[];
   badges?: string[];
@@ -296,7 +299,7 @@ function clearCoverFromGallery(gallery: unknown, oldCover: string): Record<strin
 type ProductRow = NonNullable<Awaited<ReturnType<typeof prisma.product.findUnique>>>;
 
 export async function dbListProducts(): Promise<ProductSummary[]> {
-  const [rows, rankMap, supportGroups] = await Promise.all([
+  const [rows, rankMap, growthMap, interactionGroups] = await Promise.all([
     prisma.product.findMany({
       // «تأیید» ادمین وضعیت را approved و «انتشار» آن را published می‌کند؛ هر دو در فهرست عمومی دیده می‌شوند.
       where: { status: { in: PUBLIC_REVIEW_STATUSES } },
@@ -304,22 +307,28 @@ export async function dbListProducts(): Promise<ProductSummary[]> {
       include: { _count: { select: { discussions: true } } },
     }),
     computeRanking(),
+    computeProductGrowth(),
     prisma.entityInteraction.groupBy({
-      by: ["slug"],
-      where: { entityType: "product", type: "support" },
+      by: ["slug", "type"],
+      where: { entityType: "product" },
       _count: { _all: true },
     }),
   ]);
-  const supportMap = new Map(supportGroups.map((item) => [item.slug, item._count._all]));
-  const maxScore = Math.max(0, ...Array.from(rankMap.values()).map((info) => info.score));
+  const supportMap = new Map<string, number>();
+  const voteMap = new Map<string, number>();
+  const followMap = new Map<string, number>();
+  for (const item of interactionGroups) {
+    if (item.type === "support") supportMap.set(item.slug, item._count._all);
+    if (item.type === "vote") voteMap.set(item.slug, item._count._all);
+    if (item.type === "follow") followMap.set(item.slug, item._count._all);
+  }
   return rows
     .map((p) => {
       const meta = (p.metadata ?? {}) as PublicProductMetadata & { landingFlags?: unknown; isLandingFeatured?: unknown };
       const tags = textListValue(p.tags ?? meta.tags);
       const badges = normalizeProductBadges(meta.badges, p.tags).map((badge) => typeof badge === "string" ? badge : badge.title).filter(Boolean);
-      const rankInfo = rankMap.get(p.slug);
-      const rank = rankInfo?.rank ?? 999;
-      const growthPercent = maxScore > 0 ? Math.round(((rankInfo?.score ?? 0) / maxScore) * 100) : 0;
+      const rank = rankMap.get(p.slug)?.rank ?? 999;
+      const growthInfo = growthMap.get(p.slug);
       const titleSet = new Set([...tags, ...badges].map(normalizeComparableText));
       const isLandingFeatured = Boolean(meta.isLandingFeatured) || ["ترند", "trend", "منتخب امروز", "selected today", "selected_today"].some((tag) => titleSet.has(normalizeComparableText(tag)));
       return {
@@ -334,11 +343,14 @@ export async function dbListProducts(): Promise<ProductSummary[]> {
         primaryCtaLabel: meta.primaryCtaLabel ?? "مشاهده محصول",
         cover: resolveProductCover(p.coverImage, p.gallery, meta),
         icon: resolveProductIcon(meta),
-        supportCount: supportMap.get(p.slug) ?? p.reactionCount,
-        growthPercent,
+        supportCount: supportMap.get(p.slug) ?? 0,
         discussionCount: p._count.discussions,
-        followerCount: p.followCount,
+        followerCount: followMap.get(p.slug) ?? p.followCount,
+        voteCount: voteMap.get(p.slug) ?? 0,
         rank,
+        growthRank: growthInfo?.growthRank ?? 999,
+        growthScore: growthInfo?.growthScore ?? 0,
+        growthPercent: growthInfo?.growthPercent ?? 0,
         releasedAt: (p.publishedAt ?? p.createdAt).toISOString(),
         tags,
         badges,
@@ -762,6 +774,7 @@ export async function dbCreateProduct(input: ProductSubmission, owner: { id: str
         businessModel: input.businessModel || "",
         targetMarkets: input.targetMarkets || "",
         faq: input.faq || "",
+        relatedLinks: input.relatedLinks || "",
         notes: input.notes || "",
         engagement: {
           allowVotes: input.allowVotes ?? true,
@@ -858,6 +871,7 @@ export async function dbUpdateProduct(
       meta.faq = fields.faq.trim();
     }
   }
+  if (typeof fields.relatedLinks === "string") meta.relatedLinks = fields.relatedLinks.trim();
   if (typeof fields.notes === "string") meta.notes = fields.notes.trim();
   if (Array.isArray(fields.documents)) meta.documents = fields.documents;
   if (typeof fields.allowVotes === "boolean" || typeof fields.allowDiscussions === "boolean" || typeof fields.allowSupport === "boolean") {

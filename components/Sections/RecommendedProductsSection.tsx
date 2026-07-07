@@ -555,10 +555,14 @@ function LeadersCard({ products }: { products: Product[] }) {
             href={item.productHref}
             dir="ltr"
             className={cn(
-              "group/leader relative grid cursor-pointer grid-cols-[minmax(0,1fr)_44px_28px] items-center gap-2 rounded-2xl px-3 py-3 transition-all duration-300 ease-out hover:-translate-y-0.5 hover:bg-white hover:shadow-[0_16px_40px_rgba(124,58,237,0.12)] hover:ring-1 hover:ring-violet-100 sm:grid-cols-[minmax(0,1fr)_48px_30px]",
+              "group/leader relative grid cursor-pointer grid-cols-[68px_minmax(0,1fr)_44px_28px] items-center gap-2 rounded-2xl px-2 py-2.5 transition-all duration-300 ease-out hover:-translate-y-0.5 hover:bg-white hover:shadow-[0_16px_40px_rgba(124,58,237,0.12)] hover:ring-1 hover:ring-violet-100 sm:grid-cols-[72px_minmax(0,1fr)_48px_30px]",
               index === 0 && "bg-amber-50 ring-1 ring-amber-200 hover:bg-amber-50 hover:ring-amber-300"
             )}
           >
+            <div dir="rtl" className="text-center text-[11px] font-black text-slate-500 transition-transform duration-300 group-hover/leader:-translate-x-0.5 sm:text-xs">
+              <div className="inline-flex items-center justify-center rounded-xl bg-slate-50 px-2.5 py-1.5 ring-1 ring-slate-100">{item.votes} حمایت</div>
+            </div>
+
             <div dir="rtl" className="min-w-0 text-right">
               <HoverFullText text={item.title} className="text-sm font-black text-slate-950 sm:text-[15px]" />
               <HoverFullText text={item.category} className="mt-1 text-[10px] font-bold text-slate-500 sm:text-[11px]" />
@@ -643,8 +647,11 @@ type ApiProduct = {
   cover: string;
   icon: string;
   supportCount?: number;
+  voteCount?: number;
   discussionCount?: number;
   followerCount?: number;
+  growthRank?: number;
+  growthScore?: number;
   growthPercent?: number;
   participants?: ProductParticipant[];
   participantCount?: number;
@@ -697,12 +704,8 @@ function mergeRealProduct(slot: Product, real: ApiProduct, index: number): Produ
   const Icon = TAB_ICON[tab] ?? slot.icon;
   const supportCount = Number(real.supportCount ?? 0);
   const discussionCount = Number(real.discussionCount ?? 0);
-  const growthPercent = Number.isFinite(Number(real.growthPercent))
-    ? Math.round(Number(real.growthPercent))
-    : supportCount > 0
-      ? Math.min(99, Math.max(1, Math.round(supportCount / 2)))
-      : 0;
-  const growth = `${Math.max(0, Math.min(100, growthPercent))}%`;
+  const growthPercent = Number.isFinite(Number(real.growthPercent)) ? Math.round(Number(real.growthPercent)) : 0;
+  const growth = growthPercent > 0 ? `+${Math.max(0, Math.min(100, growthPercent))}%` : "—";
   const landingBadge = landingBadgeFromProduct(real);
 
   return {
@@ -744,7 +747,7 @@ export default function RecommendedProductsSection() {
   }, []);
 
   const rankedProducts = useMemo(
-    () => [...realProducts].sort((a, b) => (Number(a.rank ?? 999) - Number(b.rank ?? 999)) || (Number(b.supportCount ?? 0) - Number(a.supportCount ?? 0))),
+    () => [...realProducts].sort((a, b) => (Number(a.growthRank ?? 999) - Number(b.growthRank ?? 999)) || (Number(b.growthScore ?? 0) - Number(a.growthScore ?? 0)) || (Number(a.rank ?? 999) - Number(b.rank ?? 999))),
     [realProducts],
   );
 

@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
-import { listRankedProducts } from "@/lib/data/ranking";
+import { listRankedProducts, listProductGrowth } from "@/lib/data/ranking";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const ranking = await listRankedProducts();
-  return NextResponse.json({ ranking });
+  const [ranking, growth] = await Promise.all([listRankedProducts(), listProductGrowth()]);
+  return NextResponse.json({ ranking, growth });
 }

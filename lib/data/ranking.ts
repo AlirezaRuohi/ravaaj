@@ -12,7 +12,25 @@ export type RankInfo = {
   score: number;
 };
 
+export type ProductGrowthInfo = {
+  growthRank: number;
+  growthTotal: number;
+  growthScore: number;
+  growthPercent: number;
+  recentScore: number;
+  velocityScore: number;
+  freshnessScore: number;
+};
+
 type Scored = { slug: string; score: number; createdAt: Date };
+type ProductGrowthScored = Scored & Pick<ProductGrowthInfo, "recentScore" | "velocityScore" | "freshnessScore">;
+
+type InteractionTotals = {
+  support: Map<string, number>;
+  follow: Map<string, number>;
+  vote: Map<string, number>;
+  save: Map<string, number>;
+};
 
 function rankSorted(scored: Scored[]): Map<string, RankInfo> {
   // امتیاز بیشتر بالاتر؛ در تساوی، جدیدتر بالاتر
@@ -22,8 +40,35 @@ function rankSorted(scored: Scored[]): Map<string, RankInfo> {
   return map;
 }
 
+function clamp(value: number, min: number, max: number) {
+  return Math.max(min, Math.min(max, value));
+}
+
+function daysBetween(from: Date, to: Date) {
+  const diff = to.getTime() - from.getTime();
+  return Math.max(1, Math.ceil(diff / 86_400_000));
+}
+
+function rankGrowth(scored: ProductGrowthScored[]): Map<string, ProductGrowthInfo> {
+  scored.sort((a, b) => b.score - a.score || b.createdAt.getTime() - a.createdAt.getTime());
+  const maxScore = Math.max(0, ...scored.map((item) => item.score));
+  const map = new Map<string, ProductGrowthInfo>();
+  scored.forEach((item, index) => {
+    map.set(item.slug, {
+      growthRank: index + 1,
+      growthTotal: scored.length,
+      growthScore: Number(item.score.toFixed(2)),
+      growthPercent: maxScore > 0 ? clamp(Math.round((item.score / maxScore) * 100), 1, 100) : 0,
+      recentScore: Number(item.recentScore.toFixed(2)),
+      velocityScore: Number(item.velocityScore.toFixed(2)),
+      freshnessScore: Number(item.freshnessScore.toFixed(2)),
+    });
+  });
+  return map;
+}
+
 // تجمیع تعامل‌ها (support/follow/vote/save) برای یک نوع موجودیت
-async function interactionTotals(entityType: "product" | "need" | "campaign") {
+async function interactionTotals(entityType: "product" | "need" | "campaign"): Promise<InteractionTotals> {
   const rows = await prisma.entityInteraction.groupBy({
     by: ["slug", "type"],
     where: { entityType },
@@ -70,6 +115,141 @@ export async function computeRanking(): Promise<Map<string, RankInfo>> {
       (p.reactionCount ?? 0) * PRODUCT_WEIGHTS.reaction,
   }));
   return rankSorted(scored);
+}
+
+// رشد محصول با «امتیاز حرکت» محاسبه می‌شود، نه با درصد ثابت یا شمارنده خام.
+// وزن اصلی با تعامل‌های تازه است؛ رأی و حمایت اثر بیشتری دارند، بعد گفت‌وگو، دنبال، ذخیره و واکنش.
+// تعامل‌های قدیمی هم فقط به‌صورت سرعتِ نسبی نسبت به عمر محصول اثر می‌گذارند تا محصول‌های قدیمی همیشه بالا نمانند.
+const PRODUCT_GROWTH_WEIGHTS = {
+  vote: 14,
+  support: 10,
+  discussion: 8,
+  follow: 6,
+  save: 4,
+  reaction: 3,
+  viewVelocity: 0.35,
+} as const;
+
+async function productInteractionsSince(since?: Date): Promise<InteractionTotals> {
+  const rows = await prisma.entityInteraction.groupBy({
+    by: ["slug", "type"],
+    where: { entityType: "product", ...(since ? { createdAt: { gte: since } } : {}) },
+    _count: { _all: true },
+  });
+  const totals: InteractionTotals = {
+    support: new Map<string, number>(),
+    follow: new Map<string, number>(),
+    vote: new Map<string, number>(),
+    save: new Map<string, number>(),
+  };
+  for (const row of rows) {
+    const target = totals[row.type as keyof InteractionTotals];
+    if (target) target.set(row.slug, (target.get(row.slug) ?? 0) + row._count._all);
+  }
+  return totals;
+}
+
+function weightedInteractionScore(totals: InteractionTotals, slug: string) {
+  return (
+    (totals.vote.get(slug) ?? 0) * PRODUCT_GROWTH_WEIGHTS.vote +
+    (totals.support.get(slug) ?? 0) * PRODUCT_GROWTH_WEIGHTS.support +
+    (totals.follow.get(slug) ?? 0) * PRODUCT_GROWTH_WEIGHTS.follow +
+    (totals.save.get(slug) ?? 0) * PRODUCT_GROWTH_WEIGHTS.save
+  );
+}
+
+async function productDiscussionTotals(idToSlug: Map<string, string>, since?: Date) {
+  const rows = await prisma.discussion.groupBy({
+    by: ["productId"],
+    where: { productId: { not: null }, ...(since ? { createdAt: { gte: since } } : {}) },
+    _count: { _all: true },
+  });
+  const map = new Map<string, number>();
+  for (const row of rows) {
+    if (!row.productId) continue;
+    const slug = idToSlug.get(row.productId);
+    if (slug) map.set(slug, (map.get(slug) ?? 0) + row._count._all);
+  }
+  return map;
+}
+
+async function productReactionTotals(idToSlug: Map<string, string>, since?: Date) {
+  const rows = await prisma.reaction.groupBy({
+    by: ["productId"],
+    where: { ...(since ? { createdAt: { gte: since } } : {}) },
+    _count: { _all: true },
+  });
+  const map = new Map<string, number>();
+  for (const row of rows) {
+    const slug = idToSlug.get(row.productId);
+    if (slug) map.set(slug, (map.get(slug) ?? 0) + row._count._all);
+  }
+  return map;
+}
+
+export async function computeProductGrowth(): Promise<Map<string, ProductGrowthInfo>> {
+  const now = new Date();
+  const sevenDaysAgo = new Date(now.getTime() - 7 * 86_400_000);
+  const thirtyDaysAgo = new Date(now.getTime() - 30 * 86_400_000);
+
+  const products = await prisma.product.findMany({
+    where: { status: { in: PUBLIC_REVIEW_STATUSES } },
+    select: { id: true, slug: true, viewCount: true, createdAt: true, publishedAt: true },
+  });
+  if (products.length === 0) return new Map();
+
+  const idToSlug = new Map(products.map((p) => [p.id, p.slug] as const));
+  const [allInteractions, interactions30d, interactions7d, allDiscussions, discussions30d, discussions7d, allReactions, reactions30d, reactions7d] = await Promise.all([
+    productInteractionsSince(),
+    productInteractionsSince(thirtyDaysAgo),
+    productInteractionsSince(sevenDaysAgo),
+    productDiscussionTotals(idToSlug),
+    productDiscussionTotals(idToSlug, thirtyDaysAgo),
+    productDiscussionTotals(idToSlug, sevenDaysAgo),
+    productReactionTotals(idToSlug),
+    productReactionTotals(idToSlug, thirtyDaysAgo),
+    productReactionTotals(idToSlug, sevenDaysAgo),
+  ]);
+
+  const scored = products.map((p): ProductGrowthScored => {
+    const launchDate = p.publishedAt ?? p.createdAt;
+    const ageDays = daysBetween(launchDate, now);
+    const score7d =
+      weightedInteractionScore(interactions7d, p.slug) +
+      (discussions7d.get(p.slug) ?? 0) * PRODUCT_GROWTH_WEIGHTS.discussion +
+      (reactions7d.get(p.slug) ?? 0) * PRODUCT_GROWTH_WEIGHTS.reaction;
+    const score30d =
+      weightedInteractionScore(interactions30d, p.slug) +
+      (discussions30d.get(p.slug) ?? 0) * PRODUCT_GROWTH_WEIGHTS.discussion +
+      (reactions30d.get(p.slug) ?? 0) * PRODUCT_GROWTH_WEIGHTS.reaction;
+    const allTimeScore =
+      weightedInteractionScore(allInteractions, p.slug) +
+      (allDiscussions.get(p.slug) ?? 0) * PRODUCT_GROWTH_WEIGHTS.discussion +
+      (allReactions.get(p.slug) ?? 0) * PRODUCT_GROWTH_WEIGHTS.reaction;
+
+    const recentScore = score7d * 1.45 + score30d * 0.65;
+    const velocityScore = allTimeScore / Math.sqrt(Math.max(4, ageDays));
+    const viewVelocityScore = Math.min(18, ((p.viewCount ?? 0) / Math.max(7, ageDays)) * PRODUCT_GROWTH_WEIGHTS.viewVelocity);
+    const freshnessScore = Math.max(0, 14 - Math.log1p(ageDays) * 3);
+
+    return {
+      slug: p.slug,
+      createdAt: p.createdAt,
+      recentScore,
+      velocityScore,
+      freshnessScore,
+      score: recentScore + velocityScore * 0.9 + viewVelocityScore + freshnessScore,
+    };
+  });
+
+  return rankGrowth(scored);
+}
+
+export async function listProductGrowth(): Promise<{ slug: string; growthRank: number; growthScore: number; growthPercent: number }[]> {
+  const map = await computeProductGrowth();
+  return [...map.entries()]
+    .map(([slug, info]) => ({ slug, growthRank: info.growthRank, growthScore: info.growthScore, growthPercent: info.growthPercent }))
+    .sort((a, b) => a.growthRank - b.growthRank);
 }
 
 export async function getProductRank(slug: string): Promise<RankInfo | null> {
