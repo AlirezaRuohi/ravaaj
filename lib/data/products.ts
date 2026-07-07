@@ -1,4 +1,4 @@
-import { ReviewStatus } from "@prisma/client";
+import { ReviewStatus, type Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import {
   type ProductDetail,
@@ -719,7 +719,7 @@ export async function dbCreateProduct(input: ProductSubmission, owner: { id: str
       demoUrl: input.demoUrl || null,
       videoUrl: input.videoFileUrl || input.videoUrl || null,
       coverImage: input.coverImageUrl || null,
-      gallery: detail.gallery as object,
+      gallery: detail.gallery as Prisma.InputJsonValue,
       tags: input.tags ?? [],
       contact: {
         methods: input.contactMethods ?? [],
@@ -767,7 +767,7 @@ export async function dbCreateProduct(input: ProductSubmission, owner: { id: str
         publishMode: input.publishMode || "review",
         scheduledAt: input.scheduledAt || "",
         _userCreated: true, // تا «اطلاعات محصول» در صفحهٔ جزئیات زنده ساخته شود
-      } as object,
+      } as Prisma.InputJsonValue,
     },
   });
 }
@@ -783,14 +783,14 @@ export async function dbUpdateProduct(
   if (p.creatorId !== userId) return { ok: false as const, status: 403, error: "Not your product" };
 
   const meta = (p.metadata ?? {}) as Record<string, unknown>;
-  const data: { title?: string; tagline?: string | null; description?: string | null; category?: string | null; stage?: string | null; status?: ReviewStatus; tags?: object; coverImage?: string | null; videoUrl?: string | null; gallery?: object; website?: string | null; demoUrl?: string | null; priceLabel?: string | null; priceNote?: string | null; contact?: object | null } = {};
+  const data: Prisma.ProductUpdateInput = {};
   if (typeof fields.name === "string" && fields.name.trim()) { data.title = fields.name.trim(); meta.name = data.title; }
   if (typeof fields.tagline === "string") { data.tagline = fields.tagline.trim() || null; meta.tagline = data.tagline || ""; }
   if (typeof fields.shortDescription === "string") { meta.shortDescription = fields.shortDescription.trim(); meta.heroDescription = meta.shortDescription; }
   if (typeof fields.description === "string") { data.description = fields.description.trim() || null; meta.description = data.description || ""; }
   if (typeof fields.category === "string") { const c = fields.category.trim(); data.category = c || null; meta.category = c; }
   if (typeof fields.stage === "string") { const stage = fields.stage.trim(); data.stage = stage || null; meta.stage = stage; }
-  if (Array.isArray(fields.tags)) { data.tags = fields.tags.filter((item) => typeof item === "string" && item.trim()).map((item) => String(item).trim()) as object; meta.tags = data.tags; }
+  if (Array.isArray(fields.tags)) { data.tags = fields.tags.filter((item) => typeof item === "string" && item.trim()).map((item) => String(item).trim()) as Prisma.InputJsonValue; meta.tags = data.tags; }
   if (typeof fields.publishMode === "string") {
     meta.publishMode = fields.publishMode;
     if (fields.publishMode === "draft") data.status = ReviewStatus.draft;
@@ -817,7 +817,7 @@ export async function dbUpdateProduct(
       phone: typeof fields.phone === "string" ? fields.phone.trim() || null : currentContact.phone ?? null,
       purchaseUrl: typeof fields.purchaseUrl === "string" ? null : currentContact.purchaseUrl ?? null,
     };
-    data.contact = nextContact as object;
+    data.contact = nextContact as Prisma.InputJsonValue;
     meta.email = nextContact.email ?? "";
     meta.telegram = nextContact.telegram ?? "";
     meta.socialNetwork = nextContact.socialNetwork ?? "";
@@ -895,7 +895,7 @@ export async function dbUpdateProduct(
       meta.image = coverUrl;
       const gallery = mergeGallerySources(p.gallery, meta.gallery, coverUrl, title);
       meta.gallery = gallery;
-      data.gallery = gallery as object;
+      data.gallery = gallery as Prisma.InputJsonValue;
     } else {
       const oldCover = resolveProductCover(p.coverImage, p.gallery, meta as PublicProductMetadata);
       data.coverImage = null;
@@ -904,7 +904,7 @@ export async function dbUpdateProduct(
       delete meta.image;
       const gallery = mergeGallerySources(p.gallery, meta.gallery, "", title).filter((item) => (textValue(item.src) || textValue(item.url)) !== oldCover);
       meta.gallery = gallery;
-      data.gallery = gallery as object;
+      data.gallery = gallery as Prisma.InputJsonValue;
     }
   }
   const incomingVideoUrl = typeof fields.videoFileUrl === "string" && fields.videoFileUrl.trim() ? fields.videoFileUrl : fields.videoUrl;
@@ -924,7 +924,7 @@ export async function dbUpdateProduct(
       type: "image",
     })).filter((item) => item.src.trim());
     meta.gallery = nextGallery;
-    data.gallery = nextGallery as object;
+    data.gallery = nextGallery as Prisma.InputJsonValue;
   }
 
   if (Array.isArray(fields.gallery)) {
@@ -936,7 +936,7 @@ export async function dbUpdateProduct(
       type: textValue(item.type) || "image",
     }));
     meta.gallery = nextGallery;
-    data.gallery = nextGallery as object;
+    data.gallery = nextGallery as Prisma.InputJsonValue;
   }
 
   if (fields.badges !== undefined) {
@@ -953,7 +953,7 @@ export async function dbUpdateProduct(
     meta.updates = normalizeProductUpdates(fields.updates);
   }
 
-  await prisma.product.update({ where: { slug }, data: { ...data, metadata: meta as object } });
+  await prisma.product.update({ where: { slug }, data: { ...data, metadata: meta as Prisma.InputJsonValue } });
   return { ok: true as const };
 }
 
@@ -980,7 +980,7 @@ export async function dbAddProductUpdate(
     description,
   };
   meta.updates = [update, ...normalizeProductUpdates(meta.updates)];
-  await prisma.product.update({ where: { slug }, data: { metadata: meta as object } });
+  await prisma.product.update({ where: { slug }, data: { metadata: meta as Prisma.InputJsonValue } });
   return { ok: true as const, update };
 }
 
