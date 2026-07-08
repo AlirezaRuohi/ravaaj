@@ -1,14 +1,5 @@
-import NeedSubmitForm from "@/components/needs/NeedSubmitForm";
+import { AdminNeedSubmitForm } from "../../_components/AdminNeedSubmitForm";
 
 export default function Page() {
-  return (
-    <NeedSubmitForm
-      embedded
-      backHref="/admin/needs"
-      successPrimaryHref="/admin/needs"
-      successPrimaryLabel="بازگشت به مدیریت نیازها"
-      successSecondaryHref="/needs"
-      successSecondaryLabel="مشاهده نیازها"
-    />
-  );
+  return <AdminNeedSubmitForm />;
 }
