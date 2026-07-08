@@ -373,14 +373,14 @@ export default function CampaignSubmitForm({
     setForm((current) => ({ ...current, ...patchValue }));
   }
 
-  function canCompleteStep(target = step) {
+  function canCompleteStep(target: number = step): boolean {
     if (target === 0) return Boolean(form.title.trim());
     if (target === 1) return Boolean(form.campaignType && form.goalAmount && form.durationDays);
     if (target === 2) return Boolean(form.pitch.trim().length >= 30 && form.bankAccountIban.trim());
     return canCompleteStep(0) && canCompleteStep(1) && canCompleteStep(2) && form.agreeTerms;
   }
 
-  function canNavigateTo(target: number) {
+  function canNavigateTo(target: number): boolean {
     if (target <= step) return true;
     if (target === 1) return canCompleteStep(0);
     if (target === 2) return canCompleteStep(0) && canCompleteStep(1);
@@ -394,7 +394,7 @@ export default function CampaignSubmitForm({
     window.setTimeout(() => topRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 30);
   }
 
-  function isValid() {
+  function isValid(): boolean {
     return canCompleteStep(3);
   }
 

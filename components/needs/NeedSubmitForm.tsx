@@ -343,13 +343,13 @@ export default function NeedSubmitForm({
     setTagInput("");
   }
 
-  function canCompleteStep(target = step) {
+  function canCompleteStep(target: number = step): boolean {
     if (target === 0) return Boolean(form.title.trim() && form.category && form.description.trim().length >= 20);
     if (target === 1) return !uploadingCover;
     return canCompleteStep(0) && form.allowPublic !== undefined;
   }
 
-  function canNavigateTo(target: number) {
+  function canNavigateTo(target: number): boolean {
     if (target <= step) return true;
     if (target === 1) return canCompleteStep(0);
     if (target === 2) return canCompleteStep(0) && canCompleteStep(1);
@@ -362,7 +362,7 @@ export default function NeedSubmitForm({
     window.setTimeout(() => topRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 30);
   }
 
-  function isValid() {
+  function isValid(): boolean {
     return canCompleteStep(0) && canCompleteStep(1);
   }
 
