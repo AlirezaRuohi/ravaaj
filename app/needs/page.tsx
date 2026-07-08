@@ -57,6 +57,8 @@ type Need = {
   supportCount: number;
   readyCount: number;
   collectedAmount: number;
+  rank: number | null;
+  rankScore: number;
   hot?: boolean;
   createdAt: string;
 };
@@ -118,6 +120,8 @@ type ApiNeed = {
   supportCount: number;
   readyCount: number;
   collectedAmount: number;
+  rank?: number | null;
+  rankScore?: number;
   hasSolution: boolean;
   hasRelatedProduct?: boolean;
   solutionStatus?: string;
@@ -146,6 +150,8 @@ function apiToNeed(item: ApiNeed, index: number): Need {
     supportCount: item.supportCount ?? 0,
     readyCount: item.readyCount ?? 0,
     collectedAmount: item.collectedAmount ?? 0,
+    rank: item.rank ?? null,
+    rankScore: item.rankScore ?? 0,
     createdAt: item.createdAt ?? new Date().toISOString(),
   };
 }
@@ -265,9 +271,7 @@ export default function Needs() {
           return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
         }
 
-        const hotScore = (need: Need) =>
-          need.supportCount * 3 + need.readyCount * 4 + need.collectedAmount / 1000000;
-        return hotScore(b) - hotScore(a);
+        return (b.rankScore || 0) - (a.rankScore || 0);
       });
   }, [needs, activeCategory, activeStatuses, searchQuery, sort]);
 

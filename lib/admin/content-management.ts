@@ -46,6 +46,14 @@ type ContentSavePayload = {
   expectedPrice?: unknown;
   urgency?: unknown;
   referenceUrl?: unknown;
+  relatedProducts?: unknown;
+  relatedProductSlugs?: unknown;
+  similarNeeds?: unknown;
+  similarNeedSlugs?: unknown;
+  currentSolutions?: unknown;
+  timelineSteps?: unknown;
+  builderUpdateText?: unknown;
+  builderUpdateAt?: unknown;
   allowPublic?: unknown;
   stage?: unknown;
   problem?: unknown;
@@ -385,6 +393,14 @@ function buildNeedMeta(payload: ContentSavePayload, existingMeta: unknown, args:
   const expectedPrice = intOrNull(payload.expectedPrice ?? meta.expectedPrice);
   const videoUrl = str(payload.videoUrl ?? meta.videoUrl);
   const scheduledApprovalAt = isoOrEmpty(payload.scheduledApprovalAt ?? meta.scheduledApprovalAt);
+  const relatedProductSlugs = stringArray(payload.relatedProductSlugs ?? meta.relatedProductSlugs ?? meta.relatedProductSlug);
+  const similarNeedSlugs = stringArray(payload.similarNeedSlugs ?? meta.similarNeedSlugs ?? meta.similarNeedSlug);
+  const currentSolutions = safeJson(payload.currentSolutions ?? meta.currentSolutions, []);
+  const timelineSteps = safeJson(payload.timelineSteps ?? meta.timelineSteps ?? meta.customTimeline, []);
+  const relatedProducts = safeJson(payload.relatedProducts ?? meta.relatedProducts, []);
+  const similarNeeds = safeJson(payload.similarNeeds ?? meta.similarNeeds, []);
+  const builderUpdateText = str(payload.builderUpdateText ?? meta.builderUpdateText);
+  const builderUpdateAt = isoOrEmpty(payload.builderUpdateAt ?? meta.builderUpdateAt) || (builderUpdateText ? new Date().toISOString() : "");
   return {
     ...meta,
     _kind: "need",
@@ -401,6 +417,15 @@ function buildNeedMeta(payload: ContentSavePayload, existingMeta: unknown, args:
     tags,
     badges: stringArray(payload.badges ?? meta.badges ?? tags).slice(0, 4),
     referenceUrl: str(payload.referenceUrl ?? meta.referenceUrl) || null,
+    relatedProducts,
+    relatedProductSlugs,
+    similarNeeds,
+    similarNeedSlugs,
+    currentSolutions,
+    timelineSteps,
+    customTimeline: timelineSteps,
+    builderUpdateText: builderUpdateText || null,
+    builderUpdateAt: builderUpdateText ? builderUpdateAt : null,
     allowPublic: bool(payload.allowPublic ?? meta.allowPublic, true),
     cover: args.coverImage,
     coverImage: args.coverImage,
@@ -456,6 +481,14 @@ function toAdminNeed(n: any) {
     expectedPrice: meta.expectedPrice ?? "",
     urgency: str(meta.urgency),
     referenceUrl: str(meta.referenceUrl),
+    relatedProducts: safeJson(meta.relatedProducts, []),
+    relatedProductSlugs: stringArray(meta.relatedProductSlugs ?? meta.relatedProductSlug),
+    similarNeeds: safeJson(meta.similarNeeds, []),
+    similarNeedSlugs: stringArray(meta.similarNeedSlugs ?? meta.similarNeedSlug),
+    currentSolutions: safeJson(meta.currentSolutions, []),
+    timelineSteps: safeJson(meta.timelineSteps ?? meta.customTimeline, []),
+    builderUpdateText: str(meta.builderUpdateText ?? asRecord(meta.builderUpdate).text),
+    builderUpdateAt: str(meta.builderUpdateAt ?? asRecord(meta.builderUpdate).date),
     allowPublic: meta.allowPublic ?? true,
     stage: n.stage ?? "",
     problem: n.problem ?? "",

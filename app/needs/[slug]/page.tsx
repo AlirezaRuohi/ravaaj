@@ -97,6 +97,7 @@ type NeedDetail = {
   title: string;
   description: string;
   author: string;
+  authorAvatar?: string | null;
   rank: string;
   supportCount: number;
   testers: number;
@@ -109,6 +110,9 @@ type NeedDetail = {
   paymentCount?: number;
   relatedProducts?: { title: string; slug: string; subtitle: string }[];
   similarNeeds?: { title: string; slug: string; support: number }[];
+  timelineSteps?: { title: string; date?: string; done?: boolean }[];
+  builderUpdate?: { text: string; date?: string } | null;
+  currentSolutions?: { title: string; description: string; badge?: string }[];
   introducedAt?: string;
   lastUpdate?: string;
   currentSolution?: string | null;
@@ -172,6 +176,9 @@ function emptyNeedDetail(slug?: string): NeedDetail {
     paymentCount: 0,
     relatedProducts: [],
     similarNeeds: [],
+    timelineSteps: [],
+    currentSolutions: [],
+    builderUpdate: null,
     tags: [],
   };
 }
@@ -1560,14 +1567,16 @@ export default function NeedDetailsPage() {
     [collectedAmount, isFollowing, isSupported, isTester, need, paidUsers, needRank],
   );
 
-  const realNeedFacts = useMemo(() => [
-    need.currentSolution ? { label: "راه‌حل فعلی", value: need.currentSolution, icon: "refresh" as IconName, tone: "emerald" as Tone } : null,
-    need.problem ? { label: "مسئله اصلی", value: need.problem, icon: "zap" as IconName, tone: "orange" as Tone } : null,
-    need.solution ? { label: "پیشنهاد راه‌حل", value: need.solution, icon: "lightbulb" as IconName, tone: "violet" as Tone } : null,
-    need.audience ? { label: "مخاطب هدف", value: need.audience, icon: "users" as IconName, tone: "indigo" as Tone } : null,
-    need.stage ? { label: "مرحله ایده", value: need.stage, icon: "rocket" as IconName, tone: "green" as Tone } : null,
-    need.urgency ? { label: "فوریت", value: need.urgency, icon: "flame" as IconName, tone: "rose" as Tone } : null,
-  ].filter(Boolean) as Array<{ label: string; value: string; icon: IconName; tone: Tone }>, [need]);
+  const realNeedFacts = useMemo(() => {
+    const managed = (need.currentSolutions ?? []).map((item, index) => ({
+      label: item.title || `راه‌حل فعلی ${toPersianDigits(index + 1)}`,
+      value: item.description,
+      icon: (index % 3 === 0 ? "refresh" : index % 3 === 1 ? "message" : "monitor") as IconName,
+      tone: (index % 3 === 0 ? "emerald" : index % 3 === 1 ? "violet" : "indigo") as Tone,
+      badge: item.badge,
+    })).filter((item) => item.value);
+    return managed;
+  }, [need.currentSolutions]);
 
   const supportCount = formatNumber(need.supportCount + (isSupported ? 1 : 0));
   const payerCount = formatNumber(paidUsers);
@@ -1696,6 +1705,7 @@ export default function NeedDetailsPage() {
   }, [discussionItems, isComposerOpen, isDesktopDiscussionPreview]);
 
   const previewDiscussionItems = discussionItems.slice(0, visibleDiscussionCount);
+  const hasHiddenDiscussions = discussionItems.length > previewDiscussionItems.length;
 
   // بارگذاری وضعیت داوطلبی تست از DB
   useEffect(() => {
@@ -1948,9 +1958,13 @@ export default function NeedDetailsPage() {
 
               <div className="flex flex-wrap items-center gap-3 text-xs font-black text-slate-500 sm:text-sm">
                 <span className="safe-line inline-flex items-center gap-2 rounded-2xl bg-slate-50 px-3.5 py-2 ring-1 ring-slate-100">
-                  <span className="grid h-8 w-8 place-items-center rounded-full bg-gradient-to-br from-slate-900 to-slate-600 text-white">
-                    {need.author.slice(0, 1)}
-                  </span>
+                  {need.authorAvatar ? (
+                    <img src={need.authorAvatar} alt={need.author} className="h-8 w-8 rounded-full object-cover ring-2 ring-white shadow-sm" />
+                  ) : (
+                    <span className="grid h-8 w-8 place-items-center rounded-full bg-gradient-to-br from-slate-900 to-slate-600 text-white">
+                      {need.author.slice(0, 1)}
+                    </span>
+                  )}
                   ثبت‌شده توسط: {need.author}
                 </span>
                 <span className="safe-line inline-flex items-center gap-2 rounded-2xl bg-emerald-50 px-3.5 py-2 text-emerald-600 ring-1 ring-emerald-100">
@@ -2168,47 +2182,54 @@ export default function NeedDetailsPage() {
 
               <div className="mt-3 min-h-0 flex-1 overflow-hidden">
                 <div className="space-y-2.5 rounded-[22px]">
-                  {previewDiscussionItems.map((comment) => (
-                    <DiscussionCommentCard
-                      key={comment.id}
-                      comment={comment}
-                      compact
-                      highlighted={Boolean(highlightDbId && comment.dbId === highlightDbId)}
-                      repliesOpen={isDesktopDiscussionPreview ? false : openReplyIds.includes(comment.id)}
-                      replyOpen={isDesktopDiscussionPreview ? false : replyingToId === comment.id}
-                      replyText={isDesktopDiscussionPreview ? "" : replyText}
-                      onReplyTextChange={setReplyText}
-                      onSubmitReply={submitReply}
-                      onCancelReply={closeReplyForm}
-                      onToggleLike={toggleDiscussionLike}
-                      onToggleReplying={(commentId) => {
-                        if (!isDesktopDiscussionPreview) {
-                          setReplyingToId(replyingToId === commentId ? null : commentId);
-                          return;
-                        }
+                  {previewDiscussionItems.length > 0 ? (
+                    previewDiscussionItems.map((comment) => (
+                      <DiscussionCommentCard
+                        key={comment.id}
+                        comment={comment}
+                        compact
+                        highlighted={Boolean(highlightDbId && comment.dbId === highlightDbId)}
+                        repliesOpen={isDesktopDiscussionPreview ? false : openReplyIds.includes(comment.id)}
+                        replyOpen={isDesktopDiscussionPreview ? false : replyingToId === comment.id}
+                        replyText={isDesktopDiscussionPreview ? "" : replyText}
+                        onReplyTextChange={setReplyText}
+                        onSubmitReply={submitReply}
+                        onCancelReply={closeReplyForm}
+                        onToggleLike={toggleDiscussionLike}
+                        onToggleReplying={(commentId) => {
+                          if (!isDesktopDiscussionPreview) {
+                            setReplyingToId(replyingToId === commentId ? null : commentId);
+                            return;
+                          }
 
-                        setSelectedDiscussionId(commentId);
-                        setIsDiscussionDrawerOpen(true);
-                        setReplyingToId(commentId);
-                        setOpenReplyIds((current) =>
-                          current.includes(commentId) ? current : [...current, commentId],
-                        );
-                      }}
-                      onToggleReplies={(commentId) => {
-                        if (!isDesktopDiscussionPreview) {
-                          toggleReplies(commentId);
-                          return;
-                        }
+                          setSelectedDiscussionId(commentId);
+                          setIsDiscussionDrawerOpen(true);
+                          setReplyingToId(commentId);
+                          setOpenReplyIds((current) =>
+                            current.includes(commentId) ? current : [...current, commentId],
+                          );
+                        }}
+                        onToggleReplies={(commentId) => {
+                          if (!isDesktopDiscussionPreview) {
+                            toggleReplies(commentId);
+                            return;
+                          }
 
-                        setSelectedDiscussionId(commentId);
-                        setIsDiscussionDrawerOpen(true);
-                        setReplyingToId(null);
-                        setOpenReplyIds((current) =>
-                          current.includes(commentId) ? current : [...current, commentId],
-                        );
-                      }}
-                    />
-                  ))}
+                          setSelectedDiscussionId(commentId);
+                          setIsDiscussionDrawerOpen(true);
+                          setReplyingToId(null);
+                          setOpenReplyIds((current) =>
+                            current.includes(commentId) ? current : [...current, commentId],
+                          );
+                        }}
+                      />
+                    ))
+                  ) : (
+                    <div className="rounded-[24px] border border-dashed border-violet-200 bg-violet-50/[0.35] p-6 text-center">
+                      <p className="text-sm font-black text-[#18133D]">هنوز گفت‌وگویی برای این نیاز ثبت نشده است.</p>
+                      <p className="mt-2 text-xs font-bold leading-6 text-slate-500">اولین تجربه، سوال یا پیشنهاد را ثبت کن تا بحث شروع شود.</p>
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -2237,19 +2258,23 @@ export default function NeedDetailsPage() {
                 </div>
               </div>
 
-              <button
-                ref={discussionFooterRef}
-                type="button"
-                onClick={() => {
-                  setSelectedDiscussionId(null);
-                  setReplyingToId(null);
-                  setIsDiscussionDrawerOpen(true);
-                }}
-                className="group mt-4 inline-flex w-full shrink-0 items-center justify-center gap-2 rounded-2xl border border-violet-200 bg-violet-50 px-4 py-3 text-sm font-black text-violet-700 transition-[background-color,border-color,box-shadow,color] duration-300 hover:border-violet-300 hover:bg-violet-100 hover:shadow-[0_12px_28px_rgba(109,40,217,0.12)]"
-              >
-                مشاهده همه {toPersianDigits(discussionCount)} گفت‌وگو
-                <ChevronLeft className="h-4 w-4 transition-transform duration-300 group-hover:-translate-x-1" strokeWidth={2} />
-              </button>
+              {hasHiddenDiscussions ? (
+                <button
+                  ref={discussionFooterRef}
+                  type="button"
+                  onClick={() => {
+                    setSelectedDiscussionId(null);
+                    setReplyingToId(null);
+                    setIsDiscussionDrawerOpen(true);
+                  }}
+                  className="group mt-4 inline-flex w-full shrink-0 items-center justify-center gap-2 rounded-2xl border border-violet-200 bg-violet-50 px-4 py-3 text-sm font-black text-violet-700 transition-[background-color,border-color,box-shadow,color] duration-300 hover:border-violet-300 hover:bg-violet-100 hover:shadow-[0_12px_28px_rgba(109,40,217,0.12)]"
+                >
+                  مشاهده همه {toPersianDigits(discussionCount)} گفت‌وگو
+                  <ChevronLeft className="h-4 w-4 transition-transform duration-300 group-hover:-translate-x-1" strokeWidth={2} />
+                </button>
+              ) : (
+                <span ref={discussionFooterRef} className="mt-1 block h-px shrink-0" aria-hidden="true" />
+              )}
             </section>
 
             <RelatedProductsSection className="hidden lg:block" delay={320} items={need.relatedProducts} />
@@ -2258,17 +2283,17 @@ export default function NeedDetailsPage() {
 
           <div className="space-y-3 sm:space-y-4">
   <SectionCard title="شرح نیاز" icon="doc" delay={120}>
-              <p className="text-sm font-bold leading-7 text-slate-600 sm:leading-8">
-                مدیران ساختمان معمولاً برای محاسبه شارژ، پیگیری بدهی واحدها،
-                ارسال یادآوری و ارائه گزارش ماهانه از چند ابزار جدا استفاده
-                می‌کنند. نتیجه این روند، خطای انسانی، زمان زیاد و نارضایتی
-                ساکنان است.
+              <p className="whitespace-pre-wrap text-sm font-bold leading-7 text-slate-600 sm:leading-8">
+                {need.description}
               </p>
-              <p className="mt-2 text-sm font-bold leading-7 text-slate-600 sm:mt-3 sm:leading-8">
-                این نیاز روی یک محصول ساده و موبایل‌محور تمرکز دارد که پرداخت،
-                گزارش، اعلان و شفافیت مالی ساختمان را در یک تجربه یکپارچه جمع
-                کند.
-              </p>
+              {need.audience || need.problem || need.solution ? (
+                <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                  {need.audience ? <MiniInfoCard title="مخاطب هدف" value={need.audience} icon="users" tone="indigo" /> : null}
+                  {need.problem ? <MiniInfoCard title="مسئله اصلی" value={need.problem} icon="zap" tone="orange" /> : null}
+                  {need.solution ? <MiniInfoCard title="راه‌حل پیشنهادی" value={need.solution} icon="lightbulb" tone="violet" /> : null}
+                  {need.urgency ? <MiniInfoCard title="فوریت" value={need.urgency} icon="flame" tone="rose" /> : null}
+                </div>
+              ) : null}
             </SectionCard>
 
   <SectionCard
@@ -2350,11 +2375,11 @@ export default function NeedDetailsPage() {
                 ) : null}
               </div>
 
-              <p className="safe-line mt-3 rounded-2xl bg-slate-50 px-4 py-3 text-xs font-bold leading-6 text-slate-500 ring-1 ring-slate-100">
-                {(need.paymentCount ?? 0) > 0
-                  ? `بر اساس ${toPersianDigits(need.paymentCount ?? 0)} پرداخت واقعیِ ثبت‌شده برای این نیاز.`
-                  : "این بخش فقط پرداخت‌های ثبت‌شده را نشان می‌دهد، نه علاقه‌مندی یا وعده پرداخت کاربران."}
-              </p>
+              {(need.paymentCount ?? 0) > 0 ? (
+                <p className="safe-line mt-3 rounded-2xl bg-slate-50 px-4 py-3 text-xs font-bold leading-6 text-slate-500 ring-1 ring-slate-100">
+                  بر اساس {toPersianDigits(need.paymentCount ?? 0)} پرداخت واقعیِ ثبت‌شده برای این نیاز.
+                </p>
+              ) : null}
             </SectionCard>
 
   <SectionCard
@@ -2372,7 +2397,7 @@ export default function NeedDetailsPage() {
               <div className="mt-4 grid gap-3 sm:grid-cols-2">
                 {[
                   { label: "تاریخ انتشار", value: need.introducedAt || "—", icon: "doc" as IconName, tone: "violet" as Tone },
-                  { label: "آخرین آپدیت", value: need.lastUpdate || "—", icon: "refresh" as IconName, tone: "emerald" as Tone },
+                  ...(need.builderUpdate ? [{ label: "آخرین آپدیت سازنده", value: need.builderUpdate.date || need.lastUpdate || "—", icon: "refresh" as IconName, tone: "emerald" as Tone }] : []),
                 ].map((item) => (
                   <div
                     key={item.label}
@@ -2400,13 +2425,21 @@ export default function NeedDetailsPage() {
                 ))}
               </div>
 
+              {need.builderUpdate ? (
+                <div className="mt-4 rounded-2xl border border-emerald-100 bg-emerald-50/60 p-4 text-sm font-bold leading-7 text-emerald-800">
+                  {need.builderUpdate.text}
+                </div>
+              ) : null}
+
               <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                <AnimatedButton icon="rocket" active className="w-full">
-                  روی این نیاز کار می‌کنم
-                </AnimatedButton>
-                <AnimatedButton icon="package" variant="orange" className="w-full">
-                  محصول من مرتبط است
-                </AnimatedButton>
+                <Link href={`/creator/campaigns/new?need=${encodeURIComponent(need.slug)}`} className="ravaj-btn ravaj-btn-primary group relative inline-flex min-h-11 w-full items-center justify-center gap-2 overflow-hidden rounded-2xl border px-3 py-2.5 text-xs font-black leading-[1.9] transition-[background-color,border-color,box-shadow,color,filter,transform] duration-300 ease-out sm:min-h-[58px] sm:px-5 sm:py-3.5 sm:text-sm">
+                  <span className="ravaj-btn-icon relative z-10 grid h-7 w-7 shrink-0 place-items-center rounded-full ring-1 ring-current/10 sm:h-8 sm:w-8"><Icon name="rocket" className="h-4 w-4" /></span>
+                  <span className="safe-text relative z-10">روی این نیاز کار می‌کنم</span>
+                </Link>
+                <Link href={`/creator/products/new?need=${encodeURIComponent(need.slug)}`} className="ravaj-btn ravaj-btn-orange group relative inline-flex min-h-11 w-full items-center justify-center gap-2 overflow-hidden rounded-2xl border px-3 py-2.5 text-xs font-black leading-[1.9] transition-[background-color,border-color,box-shadow,color,filter,transform] duration-300 ease-out sm:min-h-[58px] sm:px-5 sm:py-3.5 sm:text-sm">
+                  <span className="ravaj-btn-icon relative z-10 grid h-7 w-7 shrink-0 place-items-center rounded-full ring-1 ring-current/10 sm:h-8 sm:w-8"><Icon name="package" className="h-4 w-4" /></span>
+                  <span className="safe-text relative z-10">محصول من مرتبط است</span>
+                </Link>
               </div>
             </SectionCard>
 
@@ -2431,7 +2464,7 @@ export default function NeedDetailsPage() {
           <div className="relative grid gap-4 md:grid-cols-5">
             <div className="absolute bottom-8 right-6 top-8 w-px bg-gradient-to-b from-violet-200 via-violet-300 to-emerald-200 md:hidden" />
             <div className="absolute left-8 right-8 top-6 hidden h-px bg-gradient-to-l from-violet-200 via-violet-300 to-emerald-200 md:block" />
-            {[{ title: "ثبت نیاز", date: need.introducedAt ?? "—", done: true }, { title: "آخرین به‌روزرسانی", date: need.lastUpdate ?? "—", done: true }, { title: "بررسی جامعه", date: discussionItems.length ? `${toPersianDigits(discussionItems.length)} گفت‌وگو` : "در انتظار گفت‌وگو", done: discussionItems.length > 0 }, { title: "پرداخت واقعی", date: collectedAmount > 0 ? formatToman(collectedAmount) : "هنوز ثبت نشده", done: collectedAmount > 0 }].map((item) => (
+            {(need.timelineSteps && need.timelineSteps.length > 0 ? need.timelineSteps : [{ title: "ثبت نیاز", date: need.introducedAt ?? "—", done: true }]).map((item) => (
               <div
                 key={item.title}
                 className="relative z-10 flex items-center gap-3 rounded-2xl bg-white p-3 ring-1 ring-slate-100 transition-colors duration-300 md:block md:bg-transparent md:p-0 md:text-center md:ring-0"
@@ -2454,6 +2487,9 @@ export default function NeedDetailsPage() {
                   <h3 className="safe-line text-sm font-black text-[#18133D] md:mt-3">
                     {item.title}
                   </h3>
+                  {item.date ? (
+                    <p className="safe-line mt-1 text-[11px] font-bold leading-5 text-slate-400">{item.date}</p>
+                  ) : null}
                 </div>
               </div>
             ))}

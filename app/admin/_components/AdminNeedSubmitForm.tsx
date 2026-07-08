@@ -59,6 +59,12 @@ type AdminNeedForm = {
   summary: string;
   description: string;
   currentSolution: string;
+  currentSolutions: string;
+  relatedProductSlugs: string;
+  similarNeedSlugs: string;
+  timelineSteps: string;
+  builderUpdateText: string;
+  builderUpdateAt: string;
   audience: string;
   expectedPrice: string;
   referenceUrl: string;
@@ -87,6 +93,12 @@ const INITIAL_FORM: AdminNeedForm = {
   summary: "",
   description: "",
   currentSolution: "",
+  currentSolutions: "",
+  relatedProductSlugs: "",
+  similarNeedSlugs: "",
+  timelineSteps: "",
+  builderUpdateText: "",
+  builderUpdateAt: "",
   audience: "",
   expectedPrice: "",
   referenceUrl: "",
@@ -404,6 +416,12 @@ export function AdminNeedSubmitForm() {
           description: form.description.trim(),
           audience: form.audience.trim() || undefined,
           currentSolution: form.currentSolution.trim() || undefined,
+          currentSolutions: form.currentSolutions.trim() || undefined,
+          relatedProductSlugs: form.relatedProductSlugs.trim() || undefined,
+          similarNeedSlugs: form.similarNeedSlugs.trim() || undefined,
+          timelineSteps: form.timelineSteps.trim() || undefined,
+          builderUpdateText: form.builderUpdateText.trim() || undefined,
+          builderUpdateAt: form.builderUpdateAt || undefined,
           solutionStatus: form.solutionStatus,
           expectedPrice: form.expectedPrice.trim() || undefined,
           urgency: form.urgency,
@@ -554,6 +572,35 @@ export function AdminNeedSubmitForm() {
             <div>
               <FieldLabel>زمینه و وضعیت فعلی مشکل</FieldLabel>
               <TextArea value={form.currentSolution} onChange={(currentSolution) => patch({ currentSolution })} placeholder="الان کاربر چطور این مشکل را حل می‌کند؟ راه‌حل فعلی چیست؟" rows={3} maxLength={700} />
+            </div>
+            <div>
+              <FieldLabel>راه‌حل‌های فعلی کاربران</FieldLabel>
+              <TextArea value={form.currentSolutions} onChange={(currentSolutions) => patch({ currentSolutions })} placeholder={"هر خط یک راه‌حل؛ مثلاً: اکسل برای پیگیری دستی\nپیامک برای یادآوری"} rows={4} maxLength={900} />
+              <FieldHint>این بخش در «راه‌حل‌های فعلی کاربران» صفحه جزئیات نیاز نمایش داده می‌شود.</FieldHint>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <FieldLabel>محصولات مرتبط</FieldLabel>
+                <TextArea value={form.relatedProductSlugs} onChange={(relatedProductSlugs) => patch({ relatedProductSlugs })} placeholder="هر خط slug یک محصول مرتبط" rows={3} />
+              </div>
+              <div>
+                <FieldLabel>نیازهای مشابه</FieldLabel>
+                <TextArea value={form.similarNeedSlugs} onChange={(similarNeedSlugs) => patch({ similarNeedSlugs })} placeholder="هر خط slug یک نیاز مشابه" rows={3} />
+              </div>
+            </div>
+            <div>
+              <FieldLabel>مسیر سفارشی نیاز تا محصول</FieldLabel>
+              <TextArea value={form.timelineSteps} onChange={(timelineSteps) => patch({ timelineSteps })} placeholder="هر خط یک مرحله اختصاصی؛ مراحل ثابت رواج هم خودکار اضافه می‌شوند." rows={3} />
+            </div>
+            <div className="grid gap-4 sm:grid-cols-[1fr_220px]">
+              <div>
+                <FieldLabel>آخرین آپدیت سازنده</FieldLabel>
+                <TextArea value={form.builderUpdateText} onChange={(builderUpdateText) => patch({ builderUpdateText })} placeholder="اگر خالی باشد، آپدیتی در صفحه جزئیات نمایش داده نمی‌شود." rows={3} />
+              </div>
+              <div>
+                <FieldLabel>تاریخ آپدیت</FieldLabel>
+                <TextInput type="datetime-local" value={form.builderUpdateAt} onChange={(builderUpdateAt) => patch({ builderUpdateAt })} dir="ltr" />
+              </div>
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <div>

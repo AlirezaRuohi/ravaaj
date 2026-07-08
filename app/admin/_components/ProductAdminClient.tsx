@@ -1074,6 +1074,8 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
   const currentProductDetailHref = currentProductId ? `/admin/products/${encodeURIComponent(currentProductId)}` : "/admin/products";
   const backHref = mode === "edit" && currentProductId ? currentProductDetailHref : "/admin/products";
   const backLabel = mode === "edit" && currentProductId ? "جزئیات محصول" : "لیست محصولات";
+  const pristineProductDraft = selectedProduct ? draftFromProduct(selectedProduct) : null;
+  const productHasDraftChanges = !draft.id || !pristineProductDraft || JSON.stringify(draft) !== JSON.stringify(pristineProductDraft);
 
   const common = (
     <>
@@ -1106,7 +1108,29 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
       <div className="space-y-4">
         {common}
         {loading ? <LoadingState text="در حال دریافت جزئیات محصول…" /> : selectedProduct ? (
-          <ProductDetail product={selectedProduct} onDelete={deleteProduct} onQuickStatus={quickStatus} />
+          <>
+            <ProductDetail product={selectedProduct} onDelete={deleteProduct} onQuickStatus={quickStatus} />
+            <ProductEditor
+              draft={draft}
+              setDraft={setDraft}
+              set={set}
+              owners={owners}
+              productOptions={products}
+              selectedProduct={selectedProduct}
+              saving={saving}
+              uploading={uploading}
+              onSave={saveDraft}
+              onCancel={() => router.push("/admin/products")}
+              onUploadCover={uploadCover}
+              onUploadIcon={uploadIcon}
+              onUploadGallery={uploadGallery}
+              onUploadVideo={uploadVideo}
+              onUploadBadgeImage={uploadBadgeImage}
+              onDeleteMediaUrl={deleteMediaByUrl}
+              hasChanges={productHasDraftChanges}
+              showCancel={false}
+            />
+          </>
         ) : <EmptyProductState />}
       </div>
     );
@@ -1366,7 +1390,6 @@ function ProductDetail({ product, onDelete, onQuickStatus }: { product: AdminPro
               <h1 className="break-words text-2xl font-black leading-tight text-slate-950">{product.title}</h1>
               <p className="mt-2 max-w-4xl text-sm font-bold leading-7 text-slate-500">{product.tagline || product.description || "توضیح کوتاهی ثبت نشده است."}</p>
               <div className="mt-4 flex flex-wrap gap-2">
-                <Link href={`/admin/products/${encodeURIComponent(product.id)}/edit`} className="admin-soft-link bg-violet-700 text-white ring-violet-700 hover:bg-violet-800"><PencilLine className="h-3.5 w-3.5" /> ویرایش محصول</Link>
                 {isLive ? <Link href={`/products/${encodeURIComponent(product.slug)}`} target="_blank" className="admin-soft-link bg-blue-50 text-blue-700 ring-blue-100 hover:bg-blue-100"><Globe2 className="h-3.5 w-3.5" /> مشاهده عمومی</Link> : <span className="admin-soft-link cursor-default bg-slate-100 text-slate-400 ring-slate-200"><Clock className="h-3.5 w-3.5" /> هنوز عمومی نیست</span>}
                 <SmartReviewActions product={product} onQuickStatus={onQuickStatus} />
                 <button type="button" onClick={() => onDelete(product)} className="group admin-soft-link bg-rose-50 text-rose-700 ring-rose-100 hover:bg-rose-100"><Trash2 className="h-3.5 w-3.5" /> حذف</button>
@@ -1734,6 +1757,8 @@ function ProductEditor({
   onUploadVideo,
   onUploadBadgeImage,
   onDeleteMediaUrl,
+  hasChanges = true,
+  showCancel = true,
 }: {
   draft: Draft;
   setDraft: (next: Draft | ((prev: Draft) => Draft)) => void;
@@ -1751,6 +1776,8 @@ function ProductEditor({
   onUploadVideo: (file?: File) => void;
   onUploadBadgeImage: (file?: File) => Promise<string>;
   onDeleteMediaUrl: (url: string, label?: string) => Promise<boolean>;
+  hasChanges?: boolean;
+  showCancel?: boolean;
 }) {
   const [manualIconOpen, setManualIconOpen] = useState(false);
   const [iconCropFile, setIconCropFile] = useState<File | null>(null);
@@ -2646,11 +2673,15 @@ function ProductEditor({
             <Field label="دلیل تغییر / یادداشت Audit"><TextArea value={draft.reason} onChange={(v) => set("reason", v)} rows={4} placeholder="مثلاً: اصلاح اطلاعات کاور و تأیید محصول بعد از بررسی" /></Field>
             {selectedProduct ? <div className="mt-3 rounded-2xl bg-slate-50 p-3 text-xs font-bold leading-6 text-slate-500 ring-1 ring-slate-100">آخرین آپدیت: {selectedProduct.updatedAtFa} · انتشار: {selectedProduct.publishedAtFa} · بازدید: {selectedProduct.viewCount.toLocaleString("fa-IR")}</div> : null}
             <div className="mt-4 flex flex-col gap-2">
-              <Button onClick={onSave} disabled={saving || uploading !== null} className="w-full">
-                {saving || uploading !== null ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-                {uploading !== null ? "در حال آپلود فایل…" : draft.id ? "ذخیره تغییرات" : "ثبت محصول"}
-              </Button>
-              <Button variant="secondary" onClick={onCancel} className="w-full">انصراف / بازگشت</Button>
+              {hasChanges ? (
+                <Button onClick={onSave} disabled={saving || uploading !== null} className="w-full">
+                  {saving || uploading !== null ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                  {uploading !== null ? "در حال آپلود فایل…" : draft.id ? "ثبت تغییرات محصول" : "ثبت محصول"}
+                </Button>
+              ) : (
+                <Badge tone="slate">تغییر ثبت‌نشده‌ای وجود ندارد</Badge>
+              )}
+              {showCancel ? <Button variant="secondary" onClick={onCancel} className="w-full">انصراف / بازگشت</Button> : null}
             </div>
           </Section>
 

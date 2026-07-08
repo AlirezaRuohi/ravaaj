@@ -138,10 +138,18 @@ type AdminContent = {
   // need
   audience?: string;
   currentSolution?: string;
+  currentSolutions?: unknown;
   solutionStatus?: string;
   expectedPrice?: string | number;
   urgency?: string;
   referenceUrl?: string;
+  relatedProducts?: unknown;
+  relatedProductSlugs?: string[];
+  similarNeeds?: unknown;
+  similarNeedSlugs?: string[];
+  timelineSteps?: unknown;
+  builderUpdateText?: string;
+  builderUpdateAt?: string;
   allowPublic?: boolean;
   stage?: string;
   problem?: string;
@@ -204,10 +212,18 @@ type Draft = {
 
   audience: string;
   currentSolution: string;
+  currentSolutions: string;
   solutionStatus: string;
   expectedPrice: string;
   urgency: string;
   referenceUrl: string;
+  relatedProducts: string;
+  relatedProductSlugs: string;
+  similarNeeds: string;
+  similarNeedSlugs: string;
+  timelineSteps: string;
+  builderUpdateText: string;
+  builderUpdateAt: string;
   allowPublic: string;
   stage: string;
   problem: string;
@@ -332,10 +348,18 @@ const EMPTY_DRAFT: Draft = {
   reason: "",
   audience: "",
   currentSolution: "",
+  currentSolutions: "[]",
   solutionStatus: "بدون راه‌حل",
   expectedPrice: "",
   urgency: "",
   referenceUrl: "",
+  relatedProducts: "[]",
+  relatedProductSlugs: "",
+  similarNeeds: "[]",
+  similarNeedSlugs: "",
+  timelineSteps: "[]",
+  builderUpdateText: "",
+  builderUpdateAt: "",
   allowPublic: "true",
   stage: "",
   problem: "",
@@ -491,10 +515,18 @@ function draftFromItem(item: AdminContent, entity: Entity): Draft {
     publishedAt: toLocalInput(item.publishedAt),
     audience: item.audience ?? "",
     currentSolution: item.currentSolution ?? "",
+    currentSolutions: jsonText(item.currentSolutions),
     solutionStatus: item.solutionStatus ?? "بدون راه‌حل",
     expectedPrice: String(item.expectedPrice ?? ""),
     urgency: item.urgency ?? "",
     referenceUrl: item.referenceUrl ?? "",
+    relatedProducts: jsonText(item.relatedProducts),
+    relatedProductSlugs: (item.relatedProductSlugs ?? []).join("\n"),
+    similarNeeds: jsonText(item.similarNeeds),
+    similarNeedSlugs: (item.similarNeedSlugs ?? []).join("\n"),
+    timelineSteps: jsonText(item.timelineSteps),
+    builderUpdateText: item.builderUpdateText ?? "",
+    builderUpdateAt: toLocalInput(item.builderUpdateAt),
     allowPublic: String(item.allowPublic ?? true),
     stage: item.stage ?? (entity === "campaigns" ? "نمونه اولیه" : ""),
     problem: item.problem ?? "",
@@ -550,6 +582,14 @@ function payloadFromDraft(draft: Draft, entity: Entity) {
       ...common,
       targetAudience: draft.audience,
       problemContext: draft.currentSolution,
+      currentSolutions: draft.currentSolutions,
+      relatedProducts: draft.relatedProducts,
+      relatedProductSlugs: asList(draft.relatedProductSlugs),
+      similarNeeds: draft.similarNeeds,
+      similarNeedSlugs: asList(draft.similarNeedSlugs),
+      timelineSteps: draft.timelineSteps,
+      builderUpdateText: draft.builderUpdateText,
+      builderUpdateAt: localToIso(draft.builderUpdateAt),
       allowPublic: draft.allowPublic === "true",
       contentKind: entity === "ideas" ? "idea" : "need",
     };
@@ -1335,18 +1375,19 @@ export function ContentAdminClient({
 
   const current = selectedItem ?? ({ ...draft, entity } as unknown as AdminContent);
   const publicPath = contentPublicPath(entity, current);
+  const pristineDraft = selectedItem ? draftFromItem(selectedItem, entity) : null;
+  const hasDraftChanges = !draft.id || !pristineDraft || JSON.stringify(draft) !== JSON.stringify(pristineDraft);
 
   if (isDetailMode) {
     return (
       <div className="space-y-4">
         <PageHeader
           title={`جزئیات ${copy.singular}`}
-          description="نمای کامل همان چیزی است که صاحب محتوا/کاربر در سمت سایت می‌بیند؛ مدیریت و ویرایش از همین صفحه جدا شده است."
+          description="نمای کامل محتوا و فرم مدیریت در همین صفحه قرار دارد؛ دکمه ذخیره فقط وقتی تغییری انجام شده باشد نمایش داده می‌شود."
           badge={copy.badge}
           action={
             <div className="flex flex-wrap gap-2">
               <Link href={adminBasePath} className="admin-soft-link">بازگشت به لیست</Link>
-              <Link href={`${adminBasePath}/${encodeURIComponent(current.id)}/edit`} className="admin-soft-link bg-violet-700 text-white ring-violet-700 hover:bg-violet-800">ویرایش محتوا</Link>
               <Link href={publicPath} target="_blank" className="admin-soft-link">مشاهده عمومی</Link>
               <Button variant="secondary" onClick={load} disabled={loading}><RefreshCw className="h-4 w-4" /> به‌روزرسانی</Button>
             </div>
@@ -1355,11 +1396,30 @@ export function ContentAdminClient({
         <PermissionNotice critical />
         {message ? <ToastNotice message={message} onClose={() => setMessage(null)} /> : null}
         <ContentDetailPreview item={current} entity={entity} />
+        <Editor
+          entity={entity}
+          draft={draft}
+          setDraft={setDraft}
+          set={set}
+          owners={owners}
+          selectedItem={selectedItem}
+          saving={saving}
+          uploading={uploading}
+          onSave={saveDraft}
+          onCreate={startCreate}
+          onUploadCover={uploadCover}
+          onUploadGallery={uploadGallery}
+          onUploadVideo={uploadVideo}
+          onDeleteMediaUrl={deleteMediaByUrl}
+          showCreateAction={false}
+          showComments={false}
+          hasChanges={hasDraftChanges}
+        />
         <Card className="p-4">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div>
               <p className="text-sm font-black text-slate-950">اقدام‌های مدیریتی</p>
-              <p className="mt-1 text-xs font-bold text-slate-500">تغییر وضعیت یا حذف از همین صفحه انجام می‌شود؛ ویرایش محتوا در صفحه ویرایش جداست.</p>
+              <p className="mt-1 text-xs font-bold text-slate-500">تغییر وضعیت، حذف، رسانه و محتوای نیاز از همین صفحه انجام می‌شود.</p>
             </div>
             <div className="flex flex-wrap justify-end gap-2">
               <SmartContentActions item={current} onStatus={quickStatus} />
@@ -1413,6 +1473,7 @@ export function ContentAdminClient({
         onDeleteMediaUrl={deleteMediaByUrl}
         showCreateAction={false}
         showComments={false}
+        hasChanges={hasDraftChanges}
       />
     </div>
   );
@@ -1476,11 +1537,22 @@ function ContentDetailPreview({
             </p>
           </div>
           {entity !== "campaigns" ? (
-            <div className="grid gap-3 md:grid-cols-2">
-              <InfoTile title="مخاطب / مسئله" value={item.audience || item.problem || "—"} multiline />
-              <InfoTile title="راه‌حل / وضعیت فعلی" value={item.solution || item.currentSolution || item.solutionStatus || "—"} multiline />
-              <InfoTile title="قیمت/بودجه مورد انتظار" value={String(item.expectedPrice || "—")} />
-              <InfoTile title="لینک مرجع/دمو" value={item.demoUrl || item.referenceUrl || "—"} />
+            <div className="space-y-3">
+              <div className="grid gap-3 md:grid-cols-2">
+                <InfoTile title="مخاطب / مسئله" value={item.audience || item.problem || "—"} multiline />
+                <InfoTile title="راه‌حل / وضعیت فعلی" value={item.solution || item.currentSolution || item.solutionStatus || "—"} multiline />
+                <InfoTile title="قیمت/بودجه مورد انتظار" value={String(item.expectedPrice || "—")} />
+                <InfoTile title="لینک مرجع/دمو" value={item.demoUrl || item.referenceUrl || "—"} />
+              </div>
+              <div className="grid gap-3 md:grid-cols-2">
+                <InfoTile title="راه‌حل‌های فعلی کاربران" value={jsonText(item.currentSolutions)} multiline />
+                <InfoTile title="مسیر اختصاصی نیاز" value={jsonText(item.timelineSteps)} multiline />
+                <InfoTile title="محصولات مرتبط" value={(item.relatedProductSlugs ?? []).join("، ") || jsonText(item.relatedProducts)} multiline />
+                <InfoTile title="نیازهای مشابه" value={(item.similarNeedSlugs ?? []).join("، ") || jsonText(item.similarNeeds)} multiline />
+              </div>
+              {item.builderUpdateText ? (
+                <InfoTile title="آخرین آپدیت سازنده" value={`${item.builderUpdateText}${item.builderUpdateAt ? `\n${item.builderUpdateAt}` : ""}`} multiline />
+              ) : null}
             </div>
           ) : (
             <div className="space-y-3 rounded-[1.5rem] bg-emerald-50/70 p-4 ring-1 ring-emerald-100">
@@ -2139,6 +2211,7 @@ function Editor({
   onDeleteMediaUrl,
   showCreateAction = true,
   showComments = true,
+  hasChanges = true,
 }: {
   entity: Entity;
   draft: Draft;
@@ -2156,6 +2229,7 @@ function Editor({
   onDeleteMediaUrl: (url: string, label?: string) => Promise<boolean>;
   showCreateAction?: boolean;
   showComments?: boolean;
+  hasChanges?: boolean;
 }) {
   const copy = ENTITY_COPY[entity];
   const categories =
@@ -2596,10 +2670,14 @@ function Editor({
             />
           </Field>
           <div className="mt-4 flex flex-wrap gap-2">
-            <Button onClick={onSave} disabled={saving}>
-              <Save className="h-4 w-4" />{" "}
-              {saving ? "در حال ذخیره…" : "ذخیره تغییرات"}
-            </Button>
+            {hasChanges ? (
+              <Button onClick={onSave} disabled={saving}>
+                <Save className="h-4 w-4" />{" "}
+                {saving ? "در حال ذخیره…" : draft.id ? "ثبت تغییرات" : "ثبت محتوا"}
+              </Button>
+            ) : (
+              <Badge tone="slate">تغییر ثبت‌نشده‌ای وجود ندارد</Badge>
+            )}
             {showCreateAction ? (
               <Button variant="secondary" onClick={onCreate}>
                 فرم جدید
@@ -2839,11 +2917,18 @@ function NeedFields({
         </Field>
       </div>
       <div className="mt-3 space-y-3">
-        <Field label="راه‌حل فعلی / Context">
+        <Field label="راه‌حل فعلی / Context" hint="این فیلد قدیمی برای متن کلی مسئله نگه داشته شده است.">
           <TextArea
             value={draft.currentSolution}
             onChange={(v) => set("currentSolution", v)}
             rows={3}
+          />
+        </Field>
+        <Field label="راه‌حل‌های فعلی کاربران" hint='JSON یا هر خط یک راه‌حل؛ نمونه JSON: [{"title":"اکسل","description":"پیگیری دستی با اکسل"}]'>
+          <TextArea
+            value={draft.currentSolutions}
+            onChange={(v) => set("currentSolutions", v)}
+            rows={4}
           />
         </Field>
         <Field label="صورت مسئله">
@@ -2860,6 +2945,59 @@ function NeedFields({
             rows={3}
           />
         </Field>
+        <div className="grid gap-3 md:grid-cols-2">
+          <Field label="محصولات مرتبط" hint="هر خط slug یک محصول یا JSON با title/slug/subtitle.">
+            <TextArea
+              value={draft.relatedProductSlugs}
+              onChange={(v) => set("relatedProductSlugs", v)}
+              rows={4}
+            />
+          </Field>
+          <Field label="محصولات مرتبط دستی" hint='اختیاری؛ JSON مثل [{"title":"نام محصول","slug":"product-slug","subtitle":"توضیح کوتاه"}]'>
+            <TextArea
+              value={draft.relatedProducts}
+              onChange={(v) => set("relatedProducts", v)}
+              rows={4}
+            />
+          </Field>
+          <Field label="نیازهای مشابه" hint="هر خط slug یک نیاز مشابه یا JSON.">
+            <TextArea
+              value={draft.similarNeedSlugs}
+              onChange={(v) => set("similarNeedSlugs", v)}
+              rows={4}
+            />
+          </Field>
+          <Field label="نیازهای مشابه دستی" hint='اختیاری؛ JSON مثل [{"title":"عنوان نیاز","slug":"need-slug","support":12}]'>
+            <TextArea
+              value={draft.similarNeeds}
+              onChange={(v) => set("similarNeeds", v)}
+              rows={4}
+            />
+          </Field>
+        </div>
+        <Field label="مسیر سفارشی نیاز تا محصول" hint='مراحل ثابت رواج خودکار نمایش داده می‌شوند؛ این بخش فقط مرحله‌های اختصاصی را اضافه می‌کند. JSON یا هر خط یک مرحله.'>
+          <TextArea
+            value={draft.timelineSteps}
+            onChange={(v) => set("timelineSteps", v)}
+            rows={4}
+          />
+        </Field>
+        <div className="grid gap-3 md:grid-cols-[1fr_220px]">
+          <Field label="آخرین آپدیت سازنده" hint="اگر خالی باشد، در صفحه جزئیات نیازی نمایش داده نمی‌شود.">
+            <TextArea
+              value={draft.builderUpdateText}
+              onChange={(v) => set("builderUpdateText", v)}
+              rows={3}
+            />
+          </Field>
+          <Field label="تاریخ آپدیت سازنده">
+            <TextInput
+              type="datetime-local"
+              value={draft.builderUpdateAt}
+              onChange={(v) => set("builderUpdateAt", v)}
+            />
+          </Field>
+        </div>
       </div>
       <div className="mt-3 grid gap-3 md:grid-cols-3">
         <Field label="خواهان‌ها">

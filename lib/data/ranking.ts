@@ -1,4 +1,4 @@
-import { ReviewStatus } from "@prisma/client";
+import { PaymentStatus, ReviewStatus } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 
 const PUBLIC_REVIEW_STATUSES: ReviewStatus[] = [ReviewStatus.approved, ReviewStatus.published];
@@ -251,28 +251,84 @@ export async function listRankedProducts(): Promise<{ slug: string; rank: number
 }
 
 // ─── نیازها («کاش یکی می‌ساخت») ─────────────────────────────
-// علاوه بر تعامل عمومی، سیگنال‌های اختصاصی نیاز (می‌خواهم / حاضرم تست کنم) هم وزن دارند.
-const NEED_WEIGHTS = { vote: 5, support: 4, want: 3, follow: 2, tester: 2, save: 1 } as const;
+// رتبه‌بندی نیازها باید بر اساس تقاضای واقعی باشد، نه فقط شمارنده خام.
+// سیگنال‌های قوی‌تر: پرداخت واقعی و آمادگی پرداخت؛ سپس خواستن، تست، گفت‌وگو، دنبال‌کردن و ذخیره.
+const NEED_WEIGHTS = {
+  paidAmount: 0.00008,
+  willingToPay: 7,
+  want: 6,
+  tester: 5,
+  discussion: 4,
+  support: 4,
+  follow: 2,
+  save: 1,
+  freshness: 3,
+} as const;
+
+function freshnessBonus(createdAt: Date, now = new Date()) {
+  const age = daysBetween(createdAt, now);
+  return Math.max(0, 18 - Math.log1p(age) * NEED_WEIGHTS.freshness);
+}
 
 export async function computeNeedRanking(): Promise<Map<string, RankInfo>> {
   const needs = await prisma.need.findMany({
     where: { status: { in: PUBLIC_REVIEW_STATUSES } },
-    select: { slug: true, wantsCount: true, testersCount: true, createdAt: true },
+    select: {
+      id: true,
+      slug: true,
+      wantsCount: true,
+      testersCount: true,
+      willingToPayCount: true,
+      followerCount: true,
+      collectedAmount: true,
+      createdAt: true,
+    },
   });
   if (needs.length === 0) return new Map();
 
-  const it = await interactionTotals("need");
-  const scored = needs.map((n) => ({
-    slug: n.slug,
-    createdAt: n.createdAt,
-    score:
-      (it.vote.get(n.slug) ?? 0) * NEED_WEIGHTS.vote +
-      (it.support.get(n.slug) ?? 0) * NEED_WEIGHTS.support +
+  const idToSlug = new Map(needs.map((n) => [n.id, n.slug] as const));
+  const [it, discussions, payments] = await Promise.all([
+    interactionTotals("need"),
+    prisma.discussion.groupBy({ by: ["needId"], where: { needId: { not: null } }, _count: { _all: true } }),
+    prisma.payment.findMany({
+      where: { status: PaymentStatus.success, metadata: { path: ["entityKind"], equals: "need" } },
+      select: { amount: true, metadata: true },
+    }).catch(() => [] as Array<{ amount: number; metadata: unknown }>),
+  ]);
+
+  const discussionBy = new Map<string, number>();
+  for (const row of discussions) {
+    if (!row.needId) continue;
+    const slug = idToSlug.get(row.needId);
+    if (slug) discussionBy.set(slug, row._count._all);
+  }
+
+  const paidBySlug = new Map<string, number>();
+  for (const row of payments) {
+    const meta = row.metadata as Record<string, unknown> | null;
+    const slug = typeof meta?.entitySlug === "string" ? meta.entitySlug : "";
+    if (!slug) continue;
+    paidBySlug.set(slug, (paidBySlug.get(slug) ?? 0) + row.amount);
+  }
+
+  const scored = needs.map((n) => {
+    const realDemand =
       (n.wantsCount ?? 0) * NEED_WEIGHTS.want +
-      (it.follow.get(n.slug) ?? 0) * NEED_WEIGHTS.follow +
       (n.testersCount ?? 0) * NEED_WEIGHTS.tester +
-      (it.save.get(n.slug) ?? 0) * NEED_WEIGHTS.save,
-  }));
+      (n.willingToPayCount ?? 0) * NEED_WEIGHTS.willingToPay +
+      (n.followerCount ?? 0) * NEED_WEIGHTS.follow;
+    const engagement =
+      (it.support.get(n.slug) ?? 0) * NEED_WEIGHTS.support +
+      (it.follow.get(n.slug) ?? 0) * NEED_WEIGHTS.follow +
+      (it.save.get(n.slug) ?? 0) * NEED_WEIGHTS.save +
+      (discussionBy.get(n.slug) ?? 0) * NEED_WEIGHTS.discussion;
+    const moneySignal = Math.log1p((n.collectedAmount ?? 0) + (paidBySlug.get(n.slug) ?? 0)) * NEED_WEIGHTS.paidAmount * 100000;
+    return {
+      slug: n.slug,
+      createdAt: n.createdAt,
+      score: realDemand + engagement + moneySignal + freshnessBonus(n.createdAt),
+    };
+  });
   return rankSorted(scored);
 }
 
@@ -282,7 +338,7 @@ export async function getNeedRank(slug: string): Promise<RankInfo | null> {
 
 export async function listRankedNeeds(): Promise<{ slug: string; rank: number; score: number }[]> {
   const map = await computeNeedRanking();
-  return [...map.entries()].map(([slug, info]) => ({ slug, rank: info.rank, score: info.score })).sort((a, b) => a.rank - b.rank);
+  return [...map.entries()].map(([slug, info]) => ({ slug, rank: info.rank, score: Number(info.score.toFixed(2)) })).sort((a, b) => a.rank - b.rank);
 }
 
 // ─── همراهی‌ها (campaign) ───────────────────────────────────

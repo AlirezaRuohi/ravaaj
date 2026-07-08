@@ -1,17 +1,21 @@
 import { NextResponse } from "next/server";
 import { dbCreateNeed, dbListNeeds, type NeedSubmission } from "@/lib/data/needs";
+import { listRankedNeeds } from "@/lib/data/ranking";
 import { getCurrentUser } from "@/lib/auth/session";
 
 export const dynamic = "force-dynamic";
 
 // فهرستِ نیازهای منتشر/تأییدشده برای صفحهٔ عمومی /needs (تا نیازهای ساخته‌شده دیده شوند).
 export async function GET() {
-  const rows = await dbListNeeds();
-  const needs = rows.map((n) => {
+  const [rows, ranking] = await Promise.all([dbListNeeds(), listRankedNeeds()]);
+  const rankBySlug = new Map(ranking.map((item) => [item.slug, item] as const));
+  const sortedRows = [...rows].sort((a, b) => (rankBySlug.get(a.slug)?.rank ?? 999_999) - (rankBySlug.get(b.slug)?.rank ?? 999_999));
+  const needs = sortedRows.map((n) => {
     const meta = (n.metadata ?? {}) as Record<string, unknown>;
     const relatedProducts = Array.isArray(meta.relatedProducts) ? meta.relatedProducts : [];
     const hasRelatedProduct =
       (typeof meta.relatedProductSlug === "string" && meta.relatedProductSlug.trim().length > 0) ||
+      (Array.isArray(meta.relatedProductSlugs) && meta.relatedProductSlugs.some((item) => typeof item === "string" && item.trim().length > 0)) ||
       relatedProducts.some((item) => Boolean(item));
     const rawSolutionStatus = typeof meta.solutionStatus === "string" ? meta.solutionStatus.trim() : "";
     const hasWorkInProgress = Boolean(n.currentSolution || n.solution || n.demoUrl || (n.stage && n.stage !== "idea"));
@@ -33,6 +37,8 @@ export async function GET() {
       hasRelatedProduct,
       solutionStatus,
       createdAt: n.createdAt.toISOString(),
+      rank: rankBySlug.get(n.slug)?.rank ?? null,
+      rankScore: rankBySlug.get(n.slug)?.score ?? 0,
     };
   });
   return NextResponse.json({ needs });

@@ -57,11 +57,15 @@ interface NeedForm {
   summary: string;
   description: string;
   problemContext: string;
+  currentSolutions: string;
   targetAudience: string;
   expectedPrice: string;
   urgency: NeedUrgency;
   tags: string[];
   referenceUrl: string;
+  relatedProductSlugs: string;
+  similarNeedSlugs: string;
+  timelineSteps: string;
   coverImageUrl: string;
   coverImageName: string;
   allowPublic: boolean;
@@ -75,11 +79,15 @@ const INITIAL: NeedForm = {
   summary: "",
   description: "",
   problemContext: "",
+  currentSolutions: "",
   targetAudience: "",
   expectedPrice: "",
   urgency: "متوسط",
   tags: [],
   referenceUrl: "",
+  relatedProductSlugs: "",
+  similarNeedSlugs: "",
+  timelineSteps: "",
   coverImageUrl: "",
   coverImageName: "",
   allowPublic: true,
@@ -411,9 +419,13 @@ export default function NeedSubmitForm({
           subtitle: form.summary.trim() || undefined,
           description: form.description.trim(),
           problemContext: form.problemContext.trim() || undefined,
+          currentSolutions: form.currentSolutions.trim() || undefined,
           targetAudience: form.targetAudience.trim() || undefined,
           expectedPrice: form.expectedPrice.trim() || undefined,
           referenceUrl: form.referenceUrl.trim() || undefined,
+          relatedProductSlugs: form.relatedProductSlugs.trim() || undefined,
+          similarNeedSlugs: form.similarNeedSlugs.trim() || undefined,
+          timelineSteps: form.timelineSteps.trim() || undefined,
           tags: form.tags.map((tag) => tag.trim()).filter(Boolean),
         }),
       });
@@ -581,6 +593,12 @@ export default function NeedSubmitForm({
                   <FieldLabel>زمینه و بستر مشکل</FieldLabel>
                   <TextArea value={form.problemContext} onChange={(problemContext) => patch({ problemContext })} placeholder="کجا و چه زمانی با این مشکل روبه‌رو می‌شوی؟" rows={3} maxLength={600} />
                 </div>
+
+                <div>
+                  <FieldLabel>راه‌حل‌های فعلی کاربران</FieldLabel>
+                  <TextArea value={form.currentSolutions} onChange={(currentSolutions) => patch({ currentSolutions })} placeholder="هر خط یک راه‌حل فعلی؛ مثلاً: اکسل و دفترچه برای پیگیری دستی" rows={3} maxLength={700} />
+                  <FieldHint>این موارد در بخش «راه‌حل‌های فعلی کاربران» صفحه جزئیات نمایش داده می‌شوند.</FieldHint>
+                </div>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div>
                     <FieldLabel>برای چه کسانی مفیده؟</FieldLabel>
@@ -594,6 +612,21 @@ export default function NeedSubmitForm({
                 <div>
                   <FieldLabel>لینک مرجع یا نمونه مشابه</FieldLabel>
                   <TextInput value={form.referenceUrl} onChange={(referenceUrl) => patch({ referenceUrl })} placeholder="https://example.com" type="url" dir="ltr" icon={<Link2 className="h-4 w-4" />} />
+                </div>
+
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <FieldLabel>محصولات مرتبط</FieldLabel>
+                    <TextArea value={form.relatedProductSlugs} onChange={(relatedProductSlugs) => patch({ relatedProductSlugs })} placeholder="هر خط slug یک محصول مرتبط" rows={3} />
+                  </div>
+                  <div>
+                    <FieldLabel>نیازهای مشابه</FieldLabel>
+                    <TextArea value={form.similarNeedSlugs} onChange={(similarNeedSlugs) => patch({ similarNeedSlugs })} placeholder="هر خط slug یک نیاز مشابه" rows={3} />
+                  </div>
+                </div>
+                <div>
+                  <FieldLabel>مسیر سفارشی نیاز تا محصول</FieldLabel>
+                  <TextArea value={form.timelineSteps} onChange={(timelineSteps) => patch({ timelineSteps })} placeholder="هر خط یک مرحله؛ مراحل ثابت رواج هم خودکار اضافه می‌شوند." rows={3} />
                 </div>
                 <div>
                   <FieldLabel>برچسب‌ها</FieldLabel>
@@ -614,6 +647,8 @@ export default function NeedSubmitForm({
                   <ReviewItem label="متن کارت" value={form.summary} />
                   <ReviewItem label="مخاطب" value={form.targetAudience} />
                   <ReviewItem label="قیمت موردانتظار" value={form.expectedPrice ? `${Number(form.expectedPrice).toLocaleString("fa-IR")} تومان` : "—"} />
+                  <ReviewItem label="محصولات مرتبط" value={form.relatedProductSlugs || "—"} />
+                  <ReviewItem label="نیازهای مشابه" value={form.similarNeedSlugs || "—"} />
                 </div>
                 <ReviewItem label="توضیح کامل" value={form.description} />
               </SectionCard>
