@@ -127,7 +127,7 @@ function cleanText(value: unknown): string {
 function normalizeCampaignMedia(value: unknown, coverImage?: string | null, videoUrl?: string | null, videoPosterUrl?: string | null): HamrahiMedia[] {
   const rows = Array.isArray(value) ? value : [];
   const items: HamrahiMedia[] = rows
-    .map((raw, index) => {
+    .map((raw, index): HamrahiMedia | null => {
       if (!raw || typeof raw !== "object") return null;
       const item = raw as JsonRecord;
       const type = cleanText(item.type) === "video" ? "video" : "image";
@@ -144,7 +144,7 @@ function normalizeCampaignMedia(value: unknown, coverImage?: string | null, vide
         duration: cleanText(item.duration) || undefined,
       } satisfies HamrahiMedia;
     })
-    .filter((item): item is HamrahiMedia => Boolean(item));
+    .filter((item): item is HamrahiMedia => item !== null);
 
   const cover = cleanText(coverImage);
   if (cover && !items.some((item) => item.src === cover)) {
@@ -175,7 +175,7 @@ function formatPackagePrice(value: unknown): string {
 function normalizeCampaignPackages(value: unknown): HamrahiSupportPackage[] {
   const rows = Array.isArray(value) ? value : [];
   return rows
-    .map((raw, index) => {
+    .map((raw, index): HamrahiSupportPackage | null => {
       if (!raw || typeof raw !== "object") return null;
       const item = raw as JsonRecord;
       const title = cleanText(item.title);
@@ -191,7 +191,7 @@ function normalizeCampaignPackages(value: unknown): HamrahiSupportPackage[] {
         category: index === 0 ? "starter" : index === 1 ? "popular" : "vip",
       } satisfies HamrahiSupportPackage;
     })
-    .filter((item): item is HamrahiSupportPackage => Boolean(item));
+    .filter((item): item is HamrahiSupportPackage => item !== null);
 }
 
 function buildHamrahi(c: CampaignRow): HamrahiSummary {
