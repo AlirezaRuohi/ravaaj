@@ -1,8 +1,32 @@
 import { ravajSearchItems } from "@/data/ravaj-search-data";
 import { normalizeRavajBadges } from "@/lib/ravaj-badges";
 
+export type HamrahiMedia = {
+  id: string;
+  type: "image" | "video";
+  src: string;
+  poster?: string;
+  title: string;
+  alt: string;
+  duration?: string;
+};
+
+export type HamrahiSupportPackage = {
+  id: string;
+  title: string;
+  price: string;
+  description?: string;
+  delivery?: string;
+  perks?: string[];
+  category?: "starter" | "popular" | "vip";
+};
+
 export type HamrahiSummary = {
   id: number; slug: string; title: string; subtitle: string; description: string; category: string; stage: string; gift: string; badges: string[]; image: string; tone: "shop" | "education" | "travel" | "city" | "code" | "price" | "booking" | "plant"; maker: string; makerRole: string; avatar: string; collected: number; goal: number; companions: number; daysLeft: number; createdAt: string; verified?: boolean;
+  gallery?: HamrahiMedia[];
+  videoUrl?: string;
+  videoPosterUrl?: string;
+  supportPackages?: HamrahiSupportPackage[];
 };
 
 export const hamrahiItems: HamrahiSummary[] = [

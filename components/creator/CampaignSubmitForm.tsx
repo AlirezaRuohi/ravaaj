@@ -15,12 +15,15 @@ import {
   Gift,
   Heart,
   Image as ImageIcon,
+  Images,
   Info,
   Loader2,
   Rocket,
   Send,
   ShieldCheck,
+  Trash2,
   Upload,
+  Video,
   X,
   type LucideIcon,
 } from "lucide-react";
@@ -46,6 +49,15 @@ interface Reward {
   limit: string;
 }
 
+interface CampaignMediaItem {
+  id: string;
+  type: "image" | "video";
+  src: string;
+  title: string;
+  alt: string;
+  poster?: string;
+}
+
 interface CampaignForm {
   title: string;
   slug: string;
@@ -55,6 +67,9 @@ interface CampaignForm {
   gift: string;
   coverImageUrl: string;
   coverImageName: string;
+  gallery: CampaignMediaItem[];
+  videoUrl: string;
+  videoName: string;
   productId: string;
   campaignType: CampaignType;
   fundingModel: FundingModel;
@@ -78,6 +93,9 @@ const INITIAL: CampaignForm = {
   gift: "",
   coverImageUrl: "",
   coverImageName: "",
+  gallery: [],
+  videoUrl: "",
+  videoName: "",
   productId: "",
   campaignType: "pre-access",
   fundingModel: "all-or-nothing",
@@ -368,6 +386,8 @@ export default function CampaignSubmitForm({
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
   const [uploadingCover, setUploadingCover] = useState(false);
+  const [uploadingGallery, setUploadingGallery] = useState(false);
+  const [uploadingVideo, setUploadingVideo] = useState(false);
   const [uploadError, setUploadError] = useState("");
   const [error, setError] = useState("");
   const topRef = useRef<HTMLDivElement>(null);
@@ -429,6 +449,74 @@ export default function CampaignSubmitForm({
     }
   }
 
+  async function uploadGalleryImages(files?: FileList | null) {
+    const selected = Array.from(files ?? []).slice(0, Math.max(0, 8 - form.gallery.filter((item) => item.type === "image").length));
+    if (!selected.length) return;
+    setUploadError("");
+    setUploadingGallery(true);
+    try {
+      const uploaded: CampaignMediaItem[] = [];
+      for (const file of selected) {
+        const fd = new FormData();
+        fd.append("file", file);
+        fd.append("kind", "image");
+        fd.append("usage", "gallery");
+        fd.append("title", file.name.replace(/\.[^.]+$/, ""));
+        const res = await fetch("/api/upload", { method: "POST", body: fd, credentials: "include" });
+        const data = await res.json().catch(() => ({})) as { url?: string; name?: string; message?: string };
+        if (!res.ok || !data.url) {
+          setUploadError(data.message || `آپلود ${file.name} ناموفق بود.`);
+          continue;
+        }
+        const title = data.name || file.name;
+        uploaded.push({ id: `image-${Date.now()}-${uploaded.length}`, type: "image", src: data.url, title, alt: title });
+      }
+      if (uploaded.length) patch({ gallery: [...form.gallery, ...uploaded].slice(0, 9) });
+    } catch {
+      setUploadError("آپلود تصاویر گالری ناموفق بود.");
+    } finally {
+      setUploadingGallery(false);
+    }
+  }
+
+  async function uploadVideo(file?: File | null) {
+    if (!file) return;
+    setUploadError("");
+    setUploadingVideo(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      fd.append("kind", "video");
+      fd.append("usage", "video");
+      fd.append("title", file.name.replace(/\.[^.]+$/, ""));
+      const res = await fetch("/api/upload", { method: "POST", body: fd, credentials: "include" });
+      const data = await res.json().catch(() => ({})) as { url?: string; name?: string; message?: string };
+      if (!res.ok || !data.url) {
+        setUploadError(data.message || "آپلود ویدیو ناموفق بود.");
+        return;
+      }
+      const title = data.name || file.name;
+      const videoItem: CampaignMediaItem = { id: `video-${Date.now()}`, type: "video", src: data.url, poster: form.coverImageUrl || undefined, title, alt: title };
+      patch({
+        videoUrl: data.url,
+        videoName: title,
+        gallery: [...form.gallery.filter((item) => item.type !== "video"), videoItem],
+      });
+    } catch {
+      setUploadError("آپلود ویدیو ناموفق بود.");
+    } finally {
+      setUploadingVideo(false);
+    }
+  }
+
+  function removeMedia(id: string) {
+    const target = form.gallery.find((item) => item.id === id);
+    patch({
+      gallery: form.gallery.filter((item) => item.id !== id),
+      ...(target?.type === "video" ? { videoUrl: "", videoName: "" } : {}),
+    });
+  }
+
   async function handleSubmit() {
     if (!isValid()) {
       setError("اطلاعات ضروری همراهی کامل نیست.");
@@ -451,6 +539,9 @@ export default function CampaignSubmitForm({
           stage: form.stage.trim() || undefined,
           gift: form.gift.trim() || form.rewards[0]?.title || undefined,
           image: form.coverImageUrl.trim() || undefined,
+          gallery: form.gallery,
+          videoUrl: form.videoUrl.trim() || undefined,
+          videoPosterUrl: form.coverImageUrl.trim() || undefined,
           durationDays: Number((form.durationDays || "").replace(/\D/g, "")) || undefined,
           type: "hamrahi",
           campaignType: form.campaignType,
@@ -581,6 +672,50 @@ export default function CampaignSubmitForm({
                   <TextInput value={form.coverImageUrl} onChange={(coverImageUrl) => patch({ coverImageUrl })} placeholder="https://… یا /images/hamrahi/..." type="url" dir="ltr" />
                 </div>
               </SectionCard>
+
+              <SectionCard title="گالری و ویدیو" description="تصاویر و ویدیویی که در صفحه جزئیات همراهی نمایش داده می‌شوند." icon={<Images className="h-5 w-5" />}>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className={cn("inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-2xl px-4 py-3 text-xs font-black text-white transition", uploadingGallery ? "bg-slate-400" : "bg-violet-700 hover:bg-violet-800")}>
+                    {uploadingGallery ? <Loader2 className="h-4 w-4 animate-spin" /> : <Images className="h-4 w-4" />}
+                    {uploadingGallery ? "در حال آپلود تصاویر…" : "آپلود تصاویر گالری"}
+                    <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple className="hidden" disabled={uploadingGallery} onChange={(event) => { void uploadGalleryImages(event.target.files); event.currentTarget.value = ""; }} />
+                  </label>
+                  <label className={cn("inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-2xl px-4 py-3 text-xs font-black text-white transition", uploadingVideo ? "bg-slate-400" : "bg-slate-900 hover:bg-slate-800")}>
+                    {uploadingVideo ? <Loader2 className="h-4 w-4 animate-spin" /> : <Video className="h-4 w-4" />}
+                    {uploadingVideo ? "در حال آپلود ویدیو…" : form.videoUrl ? "تغییر ویدیو" : "آپلود ویدیو معرفی"}
+                    <input type="file" accept="video/mp4,video/webm" className="hidden" disabled={uploadingVideo} onChange={(event) => { void uploadVideo(event.target.files?.[0]); event.currentTarget.value = ""; }} />
+                  </label>
+                </div>
+                <FieldHint>حداکثر ۸ تصویر و یک ویدیو. ویدیوهای MP4/WEBM تا ۸۰ مگابایت پشتیبانی می‌شوند.</FieldHint>
+                {form.gallery.length ? (
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {form.gallery.map((item) => (
+                      <div key={item.id} className="group relative overflow-hidden rounded-2xl border border-slate-200 bg-slate-50">
+                        <div className="aspect-video bg-slate-100">
+                          {item.type === "video" ? (
+                            <video src={item.src} poster={item.poster} className="h-full w-full object-cover" muted playsInline preload="metadata" />
+                          ) : (
+                            <img src={item.src} alt={item.alt} className="h-full w-full object-cover" />
+                          )}
+                        </div>
+                        <div className="flex items-center justify-between gap-2 px-3 py-2">
+                          <span className="inline-flex min-w-0 items-center gap-1 text-xs font-black text-slate-600">
+                            {item.type === "video" ? <Video className="h-3.5 w-3.5 shrink-0 text-violet-600" /> : <ImageIcon className="h-3.5 w-3.5 shrink-0 text-violet-600" />}
+                            <span className="truncate">{item.title}</span>
+                          </span>
+                          <button type="button" onClick={() => removeMedia(item.id)} className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-white text-slate-400 ring-1 ring-slate-100 transition hover:bg-rose-50 hover:text-rose-500" aria-label="حذف رسانه">
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-8 text-center text-xs font-bold leading-6 text-slate-400">
+                    هنوز تصویر یا ویدیویی برای گالری اضافه نشده است.
+                  </div>
+                )}
+              </SectionCard>
             </div>
           ) : null}
 
@@ -694,6 +829,7 @@ export default function CampaignSubmitForm({
                   <ReviewItem label="مدت" value={`${Number(form.durationDays).toLocaleString("fa-IR")} روز`} />
                   <ReviewItem label="مرحله ساخت" value={form.stage} />
                   <ReviewItem label="هدیه اصلی" value={form.gift || form.rewards[0]?.title} />
+                  <ReviewItem label="رسانه‌ها" value={`${form.gallery.filter((item) => item.type === "image").length.toLocaleString("fa-IR")} تصویر${form.videoUrl ? " + ویدیو" : ""}`} />
                 </div>
                 <ReviewItem label="Pitch" value={form.pitch} />
               </SectionCard>
@@ -720,11 +856,11 @@ export default function CampaignSubmitForm({
               <ArrowRight className="h-4 w-4" /> قبلی
             </button>
             {step < STEPS.length - 1 ? (
-              <button type="button" onClick={() => changeStep(step + 1)} disabled={!canCompleteStep(step) || loading || uploadingCover} className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl bg-violet-700 px-6 text-sm font-black text-white shadow-lg shadow-violet-100 transition hover:-translate-y-0.5 hover:bg-violet-800 disabled:translate-y-0 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none">
+              <button type="button" onClick={() => changeStep(step + 1)} disabled={!canCompleteStep(step) || loading || uploadingCover || uploadingGallery || uploadingVideo} className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl bg-violet-700 px-6 text-sm font-black text-white shadow-lg shadow-violet-100 transition hover:-translate-y-0.5 hover:bg-violet-800 disabled:translate-y-0 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none">
                 ادامه <ArrowLeft className="h-4 w-4" />
               </button>
             ) : (
-              <button type="button" onClick={handleSubmit} disabled={!isValid() || loading || uploadingCover} className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl bg-violet-700 px-6 text-sm font-black text-white shadow-lg shadow-violet-100 transition hover:-translate-y-0.5 hover:bg-violet-800 disabled:translate-y-0 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none">
+              <button type="button" onClick={handleSubmit} disabled={!isValid() || loading || uploadingCover || uploadingGallery || uploadingVideo} className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl bg-violet-700 px-6 text-sm font-black text-white shadow-lg shadow-violet-100 transition hover:-translate-y-0.5 hover:bg-violet-800 disabled:translate-y-0 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none">
                 {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
                 {loading ? "در حال ارسال…" : "ارسال برای بررسی"}
               </button>

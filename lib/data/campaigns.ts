@@ -1,5 +1,5 @@
 import { PaymentStatus, Prisma, ReviewStatus } from "@prisma/client";
-import type { HamrahiSummary } from "@/lib/ravaj-hamrahi";
+import type { HamrahiMedia, HamrahiSummary, HamrahiSupportPackage } from "@/lib/ravaj-hamrahi";
 import { prisma } from "@/lib/db/prisma";
 import { dbDiscussionLikeInfo, resolveUserName } from "@/lib/data/products";
 import { dbCreateNotification } from "@/lib/data/notifications";
@@ -117,8 +117,89 @@ export async function dbAddCampaignDiscussion(
 
 type CampaignRow = NonNullable<Awaited<ReturnType<typeof prisma.campaign.findUnique>>>;
 
+
+type JsonRecord = Record<string, unknown>;
+
+function cleanText(value: unknown): string {
+  return typeof value === "string" ? value.trim() : value == null ? "" : String(value).trim();
+}
+
+function normalizeCampaignMedia(value: unknown, coverImage?: string | null, videoUrl?: string | null, videoPosterUrl?: string | null): HamrahiMedia[] {
+  const rows = Array.isArray(value) ? value : [];
+  const items: HamrahiMedia[] = rows
+    .map((raw, index) => {
+      if (!raw || typeof raw !== "object") return null;
+      const item = raw as JsonRecord;
+      const type = cleanText(item.type) === "video" ? "video" : "image";
+      const src = cleanText(item.src ?? item.url ?? item.publicUrl);
+      if (!src) return null;
+      const title = cleanText(item.title) || (type === "video" ? "ویدیو معرفی" : `تصویر ${index + 1}`);
+      return {
+        id: cleanText(item.id) || `${type}-${index + 1}`,
+        type,
+        src,
+        poster: cleanText(item.poster ?? item.posterUrl) || undefined,
+        title,
+        alt: cleanText(item.alt ?? item.altText) || title,
+        duration: cleanText(item.duration) || undefined,
+      } satisfies HamrahiMedia;
+    })
+    .filter((item): item is HamrahiMedia => Boolean(item));
+
+  const cover = cleanText(coverImage);
+  if (cover && !items.some((item) => item.src === cover)) {
+    items.unshift({ id: "cover", type: "image", src: cover, title: "تصویر کاور", alt: "تصویر کاور همراهی" });
+  }
+
+  const video = cleanText(videoUrl);
+  if (video && !items.some((item) => item.src === video)) {
+    items.push({
+      id: "intro-video",
+      type: "video",
+      src: video,
+      poster: cleanText(videoPosterUrl || cover) || undefined,
+      title: "ویدیو معرفی",
+      alt: "ویدیو معرفی همراهی",
+    });
+  }
+
+  return items;
+}
+
+function formatPackagePrice(value: unknown): string {
+  const amount = typeof value === "number" ? value : Number(cleanText(value).replace(/[^0-9]/g, ""));
+  if (!Number.isFinite(amount) || amount <= 0) return "۰ تومان";
+  return `${amount.toLocaleString("fa-IR")} تومان`;
+}
+
+function normalizeCampaignPackages(value: unknown): HamrahiSupportPackage[] {
+  const rows = Array.isArray(value) ? value : [];
+  return rows
+    .map((raw, index) => {
+      if (!raw || typeof raw !== "object") return null;
+      const item = raw as JsonRecord;
+      const title = cleanText(item.title);
+      const minAmount = cleanText(item.minAmount ?? item.amount ?? item.price);
+      if (!title || !minAmount) return null;
+      return {
+        id: cleanText(item.id) || `reward-${index + 1}`,
+        title,
+        price: formatPackagePrice(minAmount),
+        description: cleanText(item.description) || undefined,
+        delivery: cleanText(item.delivery) || "پس از رسیدن پروژه به هدف و شروع تحویل",
+        perks: [cleanText(item.description), "دریافت آپدیت‌های مسیر ساخت", "ثبت نام در فهرست همراهان"].filter(Boolean).slice(0, 3),
+        category: index === 0 ? "starter" : index === 1 ? "popular" : "vip",
+      } satisfies HamrahiSupportPackage;
+    })
+    .filter((item): item is HamrahiSupportPackage => Boolean(item));
+}
+
 function buildHamrahi(c: CampaignRow): HamrahiSummary {
-  const meta = (c.metadata ?? {}) as Partial<HamrahiSummary> & { _kind?: string; tone?: HamrahiSummary["tone"] };
+  const meta = (c.metadata ?? {}) as Partial<HamrahiSummary> & JsonRecord & { _kind?: string; tone?: HamrahiSummary["tone"] };
+  const coverImage = cleanText(meta.image ?? meta.coverImage ?? meta.cover) || "/images/hamrahi/cards/instagram-order-manager.webp";
+  const gallery = normalizeCampaignMedia(meta.gallery, coverImage, meta.videoUrl as string | undefined, meta.videoPosterUrl as string | undefined);
+  const packages = normalizeCampaignPackages(c.rewards ?? meta.rewards);
+
   if (meta._kind === "hamrahi" && meta.tone && meta.maker) {
     // داده‌ی نمایشی (تصویر، سازنده، مرحله، هدیه و …) از metadata می‌آید، اما «پیشرفت»
     // باید از ستون‌های زنده‌ی دیتابیس خوانده شود تا پرداخت‌های واقعیِ روی کمپینِ
@@ -126,9 +207,14 @@ function buildHamrahi(c: CampaignRow): HamrahiSummary {
     return {
       ...(meta as HamrahiSummary),
       slug: c.slug,
+      image: coverImage,
       collected: c.currentAmount,
       companions: c.supporterCount,
       goal: c.targetAmount ?? meta.goal ?? c.currentAmount,
+      gallery,
+      videoUrl: cleanText(meta.videoUrl) || undefined,
+      videoPosterUrl: cleanText(meta.videoPosterUrl) || undefined,
+      supportPackages: packages,
     };
   }
   return {
@@ -138,19 +224,23 @@ function buildHamrahi(c: CampaignRow): HamrahiSummary {
     subtitle: c.summary ?? "",
     description: c.description ?? c.summary ?? c.title,
     category: c.type ?? "همراهی",
-    stage: "در حال اجرا",
-    gift: "هدیه همراهی",
+    stage: cleanText(meta.stage) || "در حال اجرا",
+    gift: cleanText(meta.gift) || packages[0]?.title || "هدیه همراهی",
     badges: ["دعوت فعال"],
-    image: "/images/hamrahi/cards/instagram-order-manager.webp",
+    image: coverImage,
     tone: "shop",
-    maker: "تیم سازنده",
-    makerRole: "سازنده دعوت به همراهی",
-    avatar: c.title.slice(0, 1),
+    maker: cleanText(meta.maker) || "تیم سازنده",
+    makerRole: cleanText(meta.makerRole) || "سازنده دعوت به همراهی",
+    avatar: (cleanText(meta.maker) || c.title).slice(0, 1),
     collected: c.currentAmount,
     goal: c.targetAmount ?? c.currentAmount,
     companions: c.supporterCount,
-    daysLeft: 10,
+    daysLeft: Number(meta.daysLeft) || 10,
     createdAt: c.createdAt.toISOString(),
+    gallery,
+    videoUrl: cleanText(meta.videoUrl) || undefined,
+    videoPosterUrl: cleanText(meta.videoPosterUrl) || undefined,
+    supportPackages: packages,
   };
 }
 
@@ -298,6 +388,9 @@ export type CampaignSubmission = {
   stage?: string;
   gift?: string;
   image?: string;
+  gallery?: HamrahiMedia[];
+  videoUrl?: string;
+  videoPosterUrl?: string;
   durationDays?: number;
   campaignType?: string;
   whyNow?: string;
@@ -333,6 +426,8 @@ export async function dbCreateCampaign(
   const creatorName = (typeof creator === "object" ? creator?.name : null) || "سازنده رواج";
   const slug = await uniqueSlug(slugify(input.slug?.trim() ? input.slug : input.title));
   const goal = input.targetAmount ?? 0;
+  const gallery = normalizeCampaignMedia(input.gallery, input.image, input.videoUrl, input.videoPosterUrl);
+  const supportPackages = normalizeCampaignPackages(input.rewards);
 
   // یک HamrahiSummary کامل می‌سازیم تا صفحه جزئیات همراهی، کمپینِ ثبت‌شده را کامل رندر کند
   const hamrahi: HamrahiSummary & { _kind: string } = {
@@ -347,6 +442,10 @@ export async function dbCreateCampaign(
     gift: input.gift || "هدیه همراهی",
     badges: ["دعوت فعال"],
     image: input.image || "/images/hamrahi/cards/instagram-order-manager.webp",
+    gallery,
+    videoUrl: cleanText(input.videoUrl) || undefined,
+    videoPosterUrl: cleanText(input.videoPosterUrl) || undefined,
+    supportPackages,
     tone: "shop",
     maker: creatorName,
     makerRole: "سازنده دعوت به همراهی",

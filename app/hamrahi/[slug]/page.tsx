@@ -224,6 +224,56 @@ export const defaultHamrahiMediaItems: HamrahiMediaItem[] = [
   },
 ];
 
+function mediaItemsFromCampaign(item: HamrahiSummary): HamrahiMediaItem[] {
+  const rawGallery = Array.isArray(item.gallery) ? item.gallery : [];
+  const gallery = rawGallery
+    .map((media, index) => {
+      const type = media?.type === "video" ? "video" : "image";
+      const src = String(media?.src ?? "").trim();
+      if (!src) return null;
+      const title = String(media?.title ?? "").trim() || (type === "video" ? "ویدیو معرفی" : `تصویر ${index + 1}`);
+      return {
+        id: String(media?.id ?? "").trim() || `${type}-${index + 1}`,
+        type,
+        src,
+        poster: String(media?.poster ?? "").trim() || undefined,
+        title,
+        alt: String(media?.alt ?? "").trim() || title,
+        duration: String(media?.duration ?? "").trim() || undefined,
+      } satisfies HamrahiMediaItem;
+    })
+    .filter((media): media is HamrahiMediaItem => Boolean(media));
+
+  if (item.image?.trim() && !gallery.some((media) => media.src === item.image)) {
+    gallery.unshift({ id: "cover", type: "image", src: item.image, title: "تصویر کاور", alt: item.title });
+  }
+
+  if (item.videoUrl?.trim() && !gallery.some((media) => media.src === item.videoUrl)) {
+    gallery.push({ id: "intro-video", type: "video", src: item.videoUrl, poster: item.videoPosterUrl || item.image, title: "ویدیو معرفی", alt: item.title });
+  }
+
+  return gallery.length ? gallery : defaultHamrahiMediaItems;
+}
+
+function supportPackagesFromCampaign(item?: HamrahiSummary | null): SupportPackage[] {
+  const custom = item?.supportPackages ?? [];
+  if (!custom.length) return supportPackages;
+  const icons = [Gift, Heart, Crown, Rocket, PackageCheck, Star];
+  const tones: Tone[] = ["violet", "emerald", "orange", "sky", "amber", "rose"];
+  return custom.map((pkg, index) => ({
+    id: String(pkg.id || `reward-${index + 1}`),
+    title: pkg.title || `هدیه ${index + 1}`,
+    price: pkg.price || "۰ تومان",
+    badge: index === 0 ? "پیشنهادی" : undefined,
+    icon: icons[index % icons.length],
+    tone: tones[index % tones.length],
+    category: pkg.category ?? (index === 0 ? "starter" : index === 1 ? "popular" : "vip"),
+    shortDescription: pkg.description || "هدیه‌ای که سازنده برای همراهان این پروژه تعریف کرده است.",
+    delivery: pkg.delivery || "پس از رسیدن پروژه به هدف و شروع تحویل",
+    perks: pkg.perks?.length ? pkg.perks : [pkg.description || "دریافت هدیه همراهی", "دریافت آپدیت‌های مسیر ساخت", "ثبت نام در فهرست همراهان"],
+  }));
+}
+
 const toneClasses: Record<Tone, { text: string; border: string; soft: string; icon: string; rgb: string }> = {
   violet: {
     text: "text-violet-700",
@@ -1445,33 +1495,36 @@ function ProductIntro({ intro = defaultProductIntroTemplate }: { intro?: Product
   );
 }
 
-function SupportPackages({ selectedPackage, onSelect, campaignSlug, campaignTitle }: { selectedPackage: string; onSelect: (id: string) => void; campaignSlug?: string; campaignTitle?: string }) {
+function SupportPackages({ selectedPackage, onSelect, campaignSlug, campaignTitle, packages }: { selectedPackage: string; onSelect: (id: string) => void; campaignSlug?: string; campaignTitle?: string; packages?: SupportPackage[] }) {
   const goToPayment = (price: string, packageTitle: string) => {
     if (!campaignSlug) return;
     const title = `همراهی ${campaignTitle ?? ""} — ${packageTitle}`.trim();
     window.location.href = `/payment/gateway?amount=${encodeURIComponent(price)}&title=${encodeURIComponent(title)}&campaign=${encodeURIComponent(campaignSlug)}`;
   };
+  const availablePackages = packages?.length ? packages : supportPackages;
   const [showAllGifts, setShowAllGifts] = useState(false);
   const [giftTab, setGiftTab] = useState<"all" | "starter" | "popular" | "vip">("all");
 
   // مبلغِ فارسیِ پلن را به عدد تبدیل می‌کند تا مرتب‌سازی درست انجام شود
   const priceOf = (p: SupportPackage) => Number(String(p.price).replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))).replace(/[^\d]/g, "")) || 0;
   const previewPackageIds = ["gold", "silver", "pro", "basic"];
-  const previewPackages = previewPackageIds
-    .map((id) => supportPackages.find((item) => item.id === id))
-    .filter((item): item is SupportPackage => Boolean(item))
+  const previewPackages = (packages?.length
+    ? availablePackages.slice(0, 4)
+    : previewPackageIds
+        .map((id) => availablePackages.find((item) => item.id === id))
+        .filter((item): item is SupportPackage => Boolean(item)))
     .sort((a, b) => priceOf(a) - priceOf(b)); // از کم‌ترین به بیشترین
-  const filteredPackages = giftTab === "all" ? supportPackages : supportPackages.filter((item) => item.category === giftTab);
+  const filteredPackages = giftTab === "all" ? availablePackages : availablePackages.filter((item) => item.category === giftTab);
 
   const giftTabs = [
-    { id: "all", title: "همه پلن‌ها", count: supportPackages.length },
-    { id: "starter", title: "شروع ساده", count: supportPackages.filter((item) => item.category === "starter").length },
-    { id: "popular", title: "محبوب", count: supportPackages.filter((item) => item.category === "popular").length },
-    { id: "vip", title: "ویژه", count: supportPackages.filter((item) => item.category === "vip").length },
+    { id: "all", title: "همه پلن‌ها", count: availablePackages.length },
+    { id: "starter", title: "شروع ساده", count: availablePackages.filter((item) => item.category === "starter").length },
+    { id: "popular", title: "محبوب", count: availablePackages.filter((item) => item.category === "popular").length },
+    { id: "vip", title: "ویژه", count: availablePackages.filter((item) => item.category === "vip").length },
   ] as const;
 
   // پلنِ انتخاب‌شده برای نوارِ پرداخت: اول انتخاب، بعد پرداخت (نه پرداختِ مستقیم با یک کلیک).
-  const selectedItem = supportPackages.find((item) => item.id === selectedPackage) ?? null;
+  const selectedItem = availablePackages.find((item) => item.id === selectedPackage) ?? availablePackages[0] ?? null;
   const SelectedIcon = selectedItem?.icon ?? Gift;
 
   const paymentCta = selectedItem ? (
@@ -1520,7 +1573,7 @@ function SupportPackages({ selectedPackage, onSelect, campaignSlug, campaignTitl
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4 xl:gap-4">
         {previewPackages.map((item, index) => {
           const Icon = item.icon;
-          const selected = selectedPackage === item.id;
+          const selected = (selectedPackage || selectedItem?.id) === item.id;
           const highlighted = item.id === "silver";
           const t = toneClasses[item.tone];
 
@@ -1645,7 +1698,7 @@ function SupportPackages({ selectedPackage, onSelect, campaignSlug, campaignTitl
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {filteredPackages.map((item, index) => {
               const Icon = item.icon;
-              const selected = selectedPackage === item.id;
+              const selected = (selectedPackage || selectedItem?.id) === item.id;
               const t = toneClasses[item.tone];
 
               return (
@@ -3573,15 +3626,17 @@ function PersistentDecisionSections({
   onSelectPackage,
   campaignSlug,
   campaignTitle,
+  packages,
 }: {
   selectedPackage: string;
   onSelectPackage: (id: string) => void;
   campaignSlug?: string;
   campaignTitle?: string;
+  packages?: SupportPackage[];
 }) {
   return (
     <div className="space-y-6" dir="rtl">
-      <SupportPackages selectedPackage={selectedPackage} onSelect={onSelectPackage} campaignSlug={campaignSlug} campaignTitle={campaignTitle} />
+      <SupportPackages selectedPackage={selectedPackage} onSelect={onSelectPackage} campaignSlug={campaignSlug} campaignTitle={campaignTitle} packages={packages} />
     </div>
   );
 }
@@ -3678,6 +3733,9 @@ function HamrahiDetailFunctionalPageContent({ mediaItems = defaultHamrahiMediaIt
     }
   };
 
+  const liveMediaItems = mediaItemsFromCampaign(item);
+  const liveSupportPackages = supportPackagesFromCampaign(item);
+
   return (
     <main
       dir="rtl"
@@ -3689,14 +3747,14 @@ function HamrahiDetailFunctionalPageContent({ mediaItems = defaultHamrahiMediaIt
         <section id="hamrahi-top" className="relative overflow-visible scroll-mt-24" dir="rtl">
           <div className="grid gap-4 lg:grid-cols-[minmax(320px,420px)_minmax(0,1fr)] xl:grid-cols-[minmax(360px,470px)_minmax(0,1fr)] 2xl:grid-cols-[minmax(390px,490px)_minmax(0,1fr)]">
             <HeroSummary item={item} onShare={handleShare} initialInteraction={interactionSeed} onSupportChange={setYouSupport} />
-            <MediaGallery items={mediaItems} />
+            <MediaGallery items={liveMediaItems.length ? liveMediaItems : mediaItems} />
           </div>
         </section>
 
         <ProgressStrip item={item} rank={rank} supporters={supporters} youSupport={youSupport} />
         <Tabs activeTab={activeTab} onTabClick={handleTabClick} />
         <ActiveTabPanel activeTab={activeTab} slug={item.slug} supporters={supporters} youSupport={youSupport} isOwner={isOwner} campaign={{ title: item.title, subtitle: item.subtitle, description: item.description }} />
-        <PersistentDecisionSections selectedPackage={selectedPackage} onSelectPackage={setSelectedPackage} campaignSlug={item.slug} campaignTitle={item.title} />
+        <PersistentDecisionSections selectedPackage={selectedPackage} onSelectPackage={setSelectedPackage} campaignSlug={item.slug} campaignTitle={item.title} packages={liveSupportPackages} />
         <QuestionsSection slug={item.slug} isOwner={isOwner} />
         <FinalCta />
       </div>
