@@ -227,7 +227,7 @@ export const defaultHamrahiMediaItems: HamrahiMediaItem[] = [
 function mediaItemsFromCampaign(item: HamrahiSummary): HamrahiMediaItem[] {
   const rawGallery = Array.isArray(item.gallery) ? item.gallery : [];
   const gallery = rawGallery
-    .map((media, index) => {
+    .map((media, index): HamrahiMediaItem | null => {
       const type = media?.type === "video" ? "video" : "image";
       const src = String(media?.src ?? "").trim();
       if (!src) return null;
@@ -240,9 +240,9 @@ function mediaItemsFromCampaign(item: HamrahiSummary): HamrahiMediaItem[] {
         title,
         alt: String(media?.alt ?? "").trim() || title,
         duration: String(media?.duration ?? "").trim() || undefined,
-      } satisfies HamrahiMediaItem;
+      };
     })
-    .filter((media): media is HamrahiMediaItem => Boolean(media));
+    .filter((media): media is HamrahiMediaItem => media !== null);
 
   if (item.image?.trim() && !gallery.some((media) => media.src === item.image)) {
     gallery.unshift({ id: "cover", type: "image", src: item.image, title: "تصویر کاور", alt: item.title });
