@@ -7,6 +7,9 @@ const PUBLIC_REVIEW_STATUSES: ReviewStatus[] = [ReviewStatus.approved, ReviewSta
 
 type JsonRecord = Record<string, unknown>;
 
+type ManagedProductRef = { title?: string; slug: string; subtitle?: string };
+type ManagedNeedRef = { title?: string; slug: string; support?: number };
+
 export type NeedCurrentSolution = {
   title: string;
   description: string;
@@ -18,9 +21,6 @@ export type NeedTimelineStep = {
   date?: string;
   done?: boolean;
 };
-
-type ManagedProductRef = { title?: string; slug: string; subtitle?: string };
-type ManagedNeedRef = { title?: string; slug: string; support?: number };
 
 export type NeedSubmission = {
   title: string;
@@ -123,16 +123,16 @@ function faNeedDate(d: Date): string {
 }
 
 function parseManagedProducts(value: unknown): ManagedProductRef[] {
-  const rows = objectArray(value)
-    .map((item) => ({ title: str(item.title), slug: str(item.slug), subtitle: str(item.subtitle ?? item.tagline ?? item.description) }))
+  const rows: ManagedProductRef[] = objectArray(value)
+    .map((item): ManagedProductRef => ({ title: str(item.title) || undefined, slug: str(item.slug), subtitle: str(item.subtitle ?? item.tagline ?? item.description) || undefined }))
     .filter((item) => item.slug);
   if (rows.length) return rows;
   return stringArray(value).map((slug) => ({ slug }));
 }
 
 function parseManagedNeeds(value: unknown): ManagedNeedRef[] {
-  const rows = objectArray(value)
-    .map((item) => ({ title: str(item.title), slug: str(item.slug), support: Number(item.support ?? item.wantsCount ?? 0) || 0 }))
+  const rows: ManagedNeedRef[] = objectArray(value)
+    .map((item): ManagedNeedRef => ({ title: str(item.title) || undefined, slug: str(item.slug), support: Number(item.support ?? item.wantsCount ?? 0) || 0 }))
     .filter((item) => item.slug);
   if (rows.length) return rows;
   return stringArray(value).map((slug) => ({ slug }));

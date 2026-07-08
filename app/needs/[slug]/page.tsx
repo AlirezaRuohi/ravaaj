@@ -183,6 +183,25 @@ function emptyNeedDetail(slug?: string): NeedDetail {
   };
 }
 
+
+function parseRankFromText(value?: string | null): number | null {
+  const normalized = String(value ?? "")
+    .replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)))
+    .replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)))
+    .replace(/[^\d]/g, "");
+  const rank = Number(normalized);
+  return Number.isFinite(rank) && rank > 0 ? rank : null;
+}
+
+function normalizeSlugForCompare(value?: string | null) {
+  const text = String(value ?? "").trim();
+  try {
+    return decodeURIComponent(text);
+  } catch {
+    return text;
+  }
+}
+
 const NEED_DISCUSSION_TAGS: DiscussionTag[] = ["تجربه مشابه", "پیشنهاد", "سوال", "گزارش مشکل"];
 function asDiscussionTag(t: string | undefined): DiscussionTag {
   return NEED_DISCUSSION_TAGS.includes(t as DiscussionTag) ? (t as DiscussionTag) : "تجربه مشابه";
@@ -1421,6 +1440,7 @@ export default function NeedDetailsPage() {
   const [need, setNeed] = useState<NeedDetail>(() => emptyNeedDetail(slug));
   const [isNeedLoading, setIsNeedLoading] = useState(true);
   const [needNotFound, setNeedNotFound] = useState(false);
+  const [needRank, setNeedRank] = useState<{ rank: number; total: number } | null>(null);
 
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: "auto" });
@@ -1471,7 +1491,6 @@ export default function NeedDetailsPage() {
   const [payOpen, setPayOpen] = useState(false);
   const [payAmount, setPayAmount] = useState("");
   const [isCopied, setIsCopied] = useState(false);
-  const [needRank, setNeedRank] = useState<{ rank: number; total: number } | null>(null);
 
   // رتبه‌ی این نیاز در میان «کاش یکی می‌ساخت»ها
   useEffect(() => {
@@ -1482,7 +1501,8 @@ export default function NeedDetailsPage() {
       .then((d) => {
         if (!active) return;
         const list = (d.ranking ?? []) as { slug: string; rank: number }[];
-        const found = list.find((x) => x.slug === slug);
+        const currentSlug = normalizeSlugForCompare(slug);
+        const found = list.find((x) => normalizeSlugForCompare(x.slug) === currentSlug);
         if (found) setNeedRank({ rank: found.rank, total: list.length });
       })
       .catch(() => {});
@@ -1516,6 +1536,9 @@ export default function NeedDetailsPage() {
   const paidUsers = need.payers + (isPayer ? 1 : 0);
   const realCollected = need.collectedAmount ?? 0;
   const collectedAmount = realCollected;
+  const serverRank = parseRankFromText(need.rank);
+  const resolvedNeedRank = needRank?.rank ?? serverRank;
+  const resolvedNeedRankTotal = needRank?.total;
 
   const dynamicStats = useMemo<Stat[]>(
     () => [
@@ -1551,8 +1574,8 @@ export default function NeedDetailsPage() {
       {
         // به‌جای «رشد این هفته» رتبه در نیازها نمایش داده می‌شود، با همان رنگ سبز
         label: "رتبه در نیازها",
-        value: needRank ? `#${toPersianDigits(needRank.rank)}` : "—",
-        hint: needRank ? `از ${toPersianDigits(needRank.total)} نیاز` : "در حال محاسبه",
+        value: resolvedNeedRank ? `#${toPersianDigits(resolvedNeedRank)}` : "—",
+        hint: resolvedNeedRankTotal ? `از ${toPersianDigits(resolvedNeedRankTotal)} نیاز` : resolvedNeedRank ? "رتبه واقعی براساس سیگنال‌های نیاز" : "در حال محاسبه",
         icon: "trend",
         tone: "green",
       },
@@ -1564,7 +1587,7 @@ export default function NeedDetailsPage() {
         tone: "violet",
       },
     ],
-    [collectedAmount, isFollowing, isSupported, isTester, need, paidUsers, needRank],
+    [collectedAmount, isFollowing, isSupported, isTester, need, paidUsers, resolvedNeedRank, resolvedNeedRankTotal],
   );
 
   const realNeedFacts = useMemo(() => {

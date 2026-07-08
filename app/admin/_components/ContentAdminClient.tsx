@@ -112,6 +112,9 @@ type AdminContent = {
   ownerName: string;
   creatorName?: string;
   ownerPhone?: string;
+  ownerAvatar?: string | null;
+  rank?: string;
+  rankingScore?: number;
   coverImage?: string;
   image?: string;
   gallery?: GalleryItem[];
@@ -1526,7 +1529,7 @@ function ContentDetailPreview({
         <div className="space-y-5 p-5">
           <ContentStatPills item={item} entity={entity} />
           <div className="grid gap-3 md:grid-cols-3">
-            <InfoTile title="مالک" value={item.ownerName || item.creatorName || "—"} />
+            <OwnerInfoTile item={item} />
             <InfoTile title="مرحله" value={item.stage || item.statusLabel || item.status || "—"} />
             <InfoTile title="آخرین تغییر" value={item.updatedAtFa || item.publishedAtFa || item.createdAtFa || "—"} />
           </div>
@@ -1588,6 +1591,7 @@ function ContentDetailPreview({
           <div className="mt-4 grid gap-2">
             <InfoTile title="شناسه" value={item.id} />
             <InfoTile title="Slug" value={item.slug || "—"} />
+            {entity !== "campaigns" ? <InfoTile title="رتبه واقعی نیاز" value={item.rank || "—"} /> : null}
             <InfoTile title="انتشار" value={item.publishedAtFa || item.createdAtFa || "—"} />
             <InfoTile title="گفت‌وگو" value={`${metricDiscussion(item).toLocaleString("fa-IR")} پیام`} />
           </div>
@@ -1612,6 +1616,28 @@ function ContentDetailPreview({
             </div>
           </Card>
         ) : null}
+      </div>
+    </div>
+  );
+}
+
+function OwnerInfoTile({ item }: { item: AdminContent }) {
+  const name = item.ownerName || item.creatorName || "—";
+  return (
+    <div className="rounded-2xl bg-white p-3 ring-1 ring-slate-100">
+      <p className="text-[11px] font-black text-slate-400">مالک</p>
+      <div className="mt-2 flex min-w-0 items-center gap-2">
+        {item.ownerAvatar ? (
+          <img src={item.ownerAvatar} alt={name} className="h-9 w-9 shrink-0 rounded-full object-cover ring-2 ring-violet-100" />
+        ) : (
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-violet-50 text-sm font-black text-violet-700 ring-1 ring-violet-100">
+            {name.slice(0, 1)}
+          </span>
+        )}
+        <div className="min-w-0">
+          <p className="truncate text-sm font-black text-slate-800">{name}</p>
+          {item.ownerPhone ? <p className="truncate text-[11px] font-bold text-slate-400">{item.ownerPhone}</p> : null}
+        </div>
       </div>
     </div>
   );
@@ -1697,7 +1723,6 @@ function ContentRow({
         : Megaphone;
   const publicPath = contentPublicPath(entity, item);
   const detailPath = `${contentAdminPath(entity)}/${encodeURIComponent(item.id)}`;
-  const editPath = `${detailPath}/edit`;
   const isLive = item.status === "approved" || item.status === "published";
   const toneIcon =
     entity === "campaigns"
@@ -1765,9 +1790,6 @@ function ContentRow({
             <div className="flex shrink-0 flex-wrap items-center gap-2 xl:justify-end">
               <Link href={detailPath} className="admin-soft-link min-h-10 justify-center px-3 text-xs">
                 <Eye className="h-4 w-4" /> جزئیات
-              </Link>
-              <Link href={editPath} className="admin-soft-link min-h-10 justify-center bg-violet-700 px-3 text-xs text-white ring-violet-700 hover:bg-violet-800">
-                ویرایش محتوا
               </Link>
             </div>
           </div>
@@ -1845,6 +1867,13 @@ function ContentStatPills({
   const ready = entity === "ideas" ? metricReady(item) : 0;
   const pills = [
     {
+      key: "rank",
+      label: "رتبه",
+      value: item.rank || "—",
+      icon: BarChart3,
+      show: entity !== "campaigns" && Boolean(item.rank && item.rank !== "—"),
+    },
+    {
       key: "views",
       label: "بازدید",
       value: views,
@@ -1900,7 +1929,7 @@ function ContentStatPills({
             className="inline-flex items-center gap-1.5 rounded-2xl bg-slate-50 px-2.5 py-1 text-[11px] font-black text-slate-500 ring-1 ring-slate-100"
           >
             <Icon className="h-3.5 w-3.5 text-violet-500" />
-            {pill.value.toLocaleString("fa-IR")} {pill.label}
+            {typeof pill.value === "number" ? pill.value.toLocaleString("fa-IR") : pill.value} {pill.label}
           </span>
         );
       })}

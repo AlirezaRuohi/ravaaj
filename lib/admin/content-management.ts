@@ -2,11 +2,14 @@ import crypto from "crypto";
 import { Prisma, ReviewStatus, RiskLevel } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { slugify as makeSlug, decodeSlug } from "@/lib/slugify";
+import { getNeedRank, listRankedNeeds } from "@/lib/data/ranking";
 
 export type ContentEntity = "needs" | "campaigns";
 export type ContentAdminContext = { actorEmail?: string; actorAdminId?: string };
 
 type JsonRecord = Record<string, unknown>;
+
+type NeedAdminRank = { rank: number; score: number };
 type AdminResult<T = unknown> =
   | { ok: true; message: string; data: T }
   | { ok: false; status: number; error: string };
@@ -439,7 +442,7 @@ function buildNeedMeta(payload: ContentSavePayload, existingMeta: unknown, args:
   } as Prisma.InputJsonValue;
 }
 
-function toAdminNeed(n: any) {
+function toAdminNeed(n: any, rankInfo?: NeedAdminRank | null) {
   const meta = asRecord(n.metadata);
   const gallery = galleryFrom({}, meta, n.title);
   const coverImage = (n.coverImage ?? str(meta.coverImage ?? meta.cover ?? meta.image)) || gallery[0]?.src || "";
@@ -462,6 +465,9 @@ function toAdminNeed(n: any) {
     ownerId: n.authorUserId ?? "",
     ownerName,
     ownerPhone: n.author?.phone ?? "",
+    ownerAvatar: n.author?.avatar ?? (str(meta.ownerAvatar ?? meta.authorAvatar) || null),
+    rank: rankInfo ? `#${rankInfo.rank.toLocaleString("fa-IR")}` : "—",
+    rankingScore: rankInfo?.score ?? 0,
     coverImage,
     gallery,
     videoUrl: str(meta.videoUrl),
@@ -636,7 +642,9 @@ export async function listAdminNeeds(params?: { q?: string; status?: string; ris
     include: { author: { select: { id: true, name: true, username: true, phone: true, avatar: true } }, _count: { select: { discussions: true } } },
     take: 300,
   });
-  let data = rows.map(toAdminNeed);
+  const ranked = await listRankedNeeds().catch(() => [] as Array<{ slug: string; rank: number; score: number }>);
+  const rankBySlug = new Map(ranked.map((item) => [item.slug, { rank: item.rank, score: item.score }] as const));
+  let data = rows.map((row) => toAdminNeed(row, rankBySlug.get(row.slug)));
   const q = str(params?.q).toLowerCase();
   if (q) data = data.filter((x: ReturnType<typeof toAdminNeed>) => JSON.stringify(x).toLowerCase().includes(q));
   const status = str(params?.status);
@@ -653,7 +661,8 @@ export async function getAdminNeed(idOrSlug: string) {
     where: { OR: [{ id: lookup }, { slug: lookup }] },
     include: { author: { select: { id: true, name: true, username: true, phone: true, avatar: true } }, _count: { select: { discussions: true } } },
   });
-  return row ? toAdminNeed(row) : null;
+  const rank = row ? await getNeedRank(row.slug).catch(() => null) : null;
+  return row ? toAdminNeed(row, rank ? { rank: rank.rank, score: Number(rank.score.toFixed(2)) } : null) : null;
 }
 
 export async function createAdminNeed(payload: ContentSavePayload, ctx: ContentAdminContext): Promise<AdminResult> {
