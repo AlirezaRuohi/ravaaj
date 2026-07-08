@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useParams } from "next/navigation";
 import { useEntityInteraction } from "@/lib/hooks/useEntityInteraction";
+import { UserAvatar } from "@/components/UserAvatar";
 import {
   X,
   ArrowLeft,
@@ -1981,13 +1982,12 @@ export default function NeedDetailsPage() {
 
               <div className="flex flex-wrap items-center gap-3 text-xs font-black text-slate-500 sm:text-sm">
                 <span className="safe-line inline-flex items-center gap-2 rounded-2xl bg-slate-50 px-3.5 py-2 ring-1 ring-slate-100">
-                  {need.authorAvatar ? (
-                    <img src={need.authorAvatar} alt={need.author} className="h-8 w-8 rounded-full object-cover ring-2 ring-white shadow-sm" />
-                  ) : (
-                    <span className="grid h-8 w-8 place-items-center rounded-full bg-gradient-to-br from-slate-900 to-slate-600 text-white">
-                      {need.author.slice(0, 1)}
-                    </span>
-                  )}
+                  <UserAvatar
+                    avatar={need.authorAvatar}
+                    name={need.author}
+                    className="h-8 w-8 shrink-0 rounded-full text-[11px] ring-2 ring-white shadow-sm"
+                    imgClassName="h-full w-full object-cover"
+                  />
                   ثبت‌شده توسط: {need.author}
                 </span>
                 <span className="safe-line inline-flex items-center gap-2 rounded-2xl bg-emerald-50 px-3.5 py-2 text-emerald-600 ring-1 ring-emerald-100">

@@ -41,6 +41,7 @@ import {
   cn,
 } from "./AdminPrimitives";
 import { AdminInlineComments } from "./AdminInlineComments";
+import { UserAvatar } from "@/components/UserAvatar";
 
 type Entity = "needs" | "ideas" | "campaigns";
 type ContentSortKey =
@@ -93,6 +94,7 @@ type Owner = {
   phone?: string;
   email?: string | null;
   city?: string | null;
+  avatar?: string | null;
 };
 
 type AdminContent = {
@@ -993,9 +995,18 @@ export function ContentAdminClient({
   async function load() {
     setLoading(true);
     try {
-      const [itemsRes, ownersRes] = await Promise.all([
+      const detailId = selectedId || initialId;
+      const detailPromise = detailId
+        ? fetch(`${copy.endpoint}/${encodeURIComponent(detailId)}`, { cache: "no-store" })
+            .then((res) => (res.ok ? res.json() : null))
+            .then((json) => (json?.data ?? null) as AdminContent | null)
+            .catch(() => null)
+        : Promise.resolve(null);
+
+      const [itemsRes, ownersRes, detailItem] = await Promise.all([
         fetch(copy.endpoint, { cache: "no-store" }),
         fetch("/api/admin/content-users", { cache: "no-store" }),
+        detailPromise,
       ]);
       const itemsJson = await readJson(itemsRes);
       const ownersJson = await readJson(ownersRes);
@@ -1006,23 +1017,29 @@ export function ContentAdminClient({
           : entity === "needs"
             ? rawRows.filter((item) => !isIdeaRecord(item))
             : rawRows;
+
+      if (detailItem) {
+        const withoutCurrent = rows.filter((item) => item.id !== detailItem.id && item.slug !== detailItem.slug);
+        rows = [detailItem, ...withoutCurrent];
+      }
+
       if (
         entity === "ideas" &&
-        selectedId &&
-        !rows.some((item) => item.id === selectedId || item.slug === selectedId)
+        detailId &&
+        !rows.some((item) => item.id === detailId || item.slug === detailId)
       ) {
         const direct = rawRows.find(
-          (item) => item.id === selectedId || item.slug === selectedId,
+          (item) => item.id === detailId || item.slug === detailId,
         );
         if (direct) rows = [direct, ...rows];
       }
       setItems(rows);
       setOwners(ownersJson.data ?? []);
-      const wanted = selectedId
+      const wanted = detailItem ?? (detailId
         ? rows.find(
-            (item) => item.id === selectedId || item.slug === selectedId,
+            (item) => item.id === detailId || item.slug === detailId,
           )
-        : null;
+        : null);
       if (wanted) {
         setDraft(draftFromItem(wanted, entity));
         setSelectedId(wanted.id);
@@ -1398,7 +1415,6 @@ export function ContentAdminClient({
         />
         <PermissionNotice critical />
         {message ? <ToastNotice message={message} onClose={() => setMessage(null)} /> : null}
-        <ContentDetailPreview item={current} entity={entity} />
         <Editor
           entity={entity}
           draft={draft}
@@ -1417,7 +1433,9 @@ export function ContentAdminClient({
           showCreateAction={false}
           showComments={false}
           hasChanges={hasDraftChanges}
+          fullPage
         />
+        <ContentDetailPreview item={current} entity={entity} />
         <Card className="p-4">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div>
@@ -1627,13 +1645,12 @@ function OwnerInfoTile({ item }: { item: AdminContent }) {
     <div className="rounded-2xl bg-white p-3 ring-1 ring-slate-100">
       <p className="text-[11px] font-black text-slate-400">مالک</p>
       <div className="mt-2 flex min-w-0 items-center gap-2">
-        {item.ownerAvatar ? (
-          <img src={item.ownerAvatar} alt={name} className="h-9 w-9 shrink-0 rounded-full object-cover ring-2 ring-violet-100" />
-        ) : (
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-violet-50 text-sm font-black text-violet-700 ring-1 ring-violet-100">
-            {name.slice(0, 1)}
-          </span>
-        )}
+        <UserAvatar
+          avatar={item.ownerAvatar}
+          name={name}
+          className="h-9 w-9 shrink-0 rounded-full text-xs ring-2 ring-violet-100"
+          imgClassName="h-full w-full object-cover"
+        />
         <div className="min-w-0">
           <p className="truncate text-sm font-black text-slate-800">{name}</p>
           {item.ownerPhone ? <p className="truncate text-[11px] font-bold text-slate-400">{item.ownerPhone}</p> : null}
@@ -2241,6 +2258,7 @@ function Editor({
   showCreateAction = true,
   showComments = true,
   hasChanges = true,
+  fullPage = false,
 }: {
   entity: Entity;
   draft: Draft;
@@ -2259,6 +2277,7 @@ function Editor({
   showCreateAction?: boolean;
   showComments?: boolean;
   hasChanges?: boolean;
+  fullPage?: boolean;
 }) {
   const copy = ENTITY_COPY[entity];
   const categories =
@@ -2272,6 +2291,8 @@ function Editor({
   const [manualGalleryOpen, setManualGalleryOpen] = useState(false);
   const [manualGalleryUrls, setManualGalleryUrls] = useState("");
   const [manualVideoOpen, setManualVideoOpen] = useState(false);
+  const selectedOwner = owners.find((owner) => owner.id === draft.ownerId);
+  const displayedOwnerAvatar = selectedOwner?.avatar ?? selectedItem?.ownerAvatar ?? null;
 
   function addManualGalleryUrls() {
     const urls = parseMediaUrls(manualGalleryUrls);
@@ -2320,7 +2341,7 @@ function Editor({
   }
 
   return (
-    <Card className="admin-right-rail overflow-hidden">
+    <Card className={cn(fullPage ? "overflow-visible" : "admin-right-rail overflow-hidden")}>
       <div className="border-b border-slate-100 bg-gradient-to-l from-violet-50 via-white to-white p-4">
         <div className="flex items-start justify-between gap-3">
           <div>
@@ -2340,6 +2361,11 @@ function Editor({
             ) : (
               <Badge tone="violet">New</Badge>
             )}
+            {hasChanges ? (
+              <Button size="sm" onClick={onSave} disabled={saving}>
+                <Save className="h-4 w-4" /> {saving ? "در حال ذخیره…" : draft.id ? "ثبت تغییرات" : "ثبت محتوا"}
+              </Button>
+            ) : null}
             {draft.id ? (
               <Link
                 href={contentPublicPath(entity, { id: draft.id || "", slug: draft.slug })}
@@ -2353,8 +2379,23 @@ function Editor({
         </div>
       </div>
 
-      <div className="max-h-[calc(100dvh-190px)] space-y-5 overflow-y-auto p-4 admin-scrollbar">
+      <div className={cn("space-y-5 p-4", fullPage ? "" : "max-h-[calc(100dvh-190px)] overflow-y-auto admin-scrollbar")}>
         <Section title="مالک و وضعیت">
+          <div className="mb-3 flex items-center gap-3 rounded-3xl bg-slate-50 p-3 ring-1 ring-slate-100">
+            <UserAvatar
+              avatar={displayedOwnerAvatar}
+              name={draft.ownerName || selectedOwner?.label}
+              className="h-12 w-12 shrink-0 rounded-2xl text-sm ring-2 ring-white shadow-sm"
+              imgClassName="h-full w-full object-cover"
+            />
+            <div className="min-w-0">
+              <p className="text-xs font-black text-slate-400">مالک فعلی محتوا</p>
+              <p className="truncate text-sm font-black text-slate-900">{draft.ownerName || selectedOwner?.label || "کاربر انتخاب نشده"}</p>
+              {selectedOwner?.phone || selectedOwner?.email ? (
+                <p className="truncate text-[11px] font-bold text-slate-400">{selectedOwner?.phone || selectedOwner?.email}</p>
+              ) : null}
+            </div>
+          </div>
           <div className="grid gap-3 md:grid-cols-2">
             <Field
               label="ثبت/انتساب به نام کاربر"
