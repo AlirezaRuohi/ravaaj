@@ -117,80 +117,51 @@ export async function computeRanking(): Promise<Map<string, RankInfo>> {
   return rankSorted(scored);
 }
 
-// رشد محصول با «امتیاز حرکت» محاسبه می‌شود، نه با درصد ثابت یا شمارنده خام.
-// وزن اصلی با تعامل‌های تازه است؛ رأی و حمایت اثر بیشتری دارند، بعد گفت‌وگو، دنبال، ذخیره و واکنش.
-// تعامل‌های قدیمی هم فقط به‌صورت سرعتِ نسبی نسبت به عمر محصول اثر می‌گذارند تا محصول‌های قدیمی همیشه بالا نمانند.
+// رشد محصول با «امتیاز مومنتوم» محاسبه می‌شود؛ یعنی چیزی که واقعاً در روزهای اخیر حرکت گرفته، نه صرفاً محصولی که از قدیم عدد بزرگ دارد.
+// ایدهٔ اصلی: هر تعامل با گذشت زمان کم‌اثر می‌شود، جهش ۷ روز اخیر نسبت به ۳۰ روز اخیر امتیاز اضافه می‌گیرد،
+// و بازدیدِ تجمعی فقط یک اثر کمکیِ سقف‌دار دارد چون هنوز تاریخچهٔ روزانهٔ بازدید نداریم.
 const PRODUCT_GROWTH_WEIGHTS = {
+  support: 18,
   vote: 14,
-  support: 10,
-  discussion: 8,
-  follow: 6,
-  save: 4,
+  discussion: 9,
+  follow: 7,
+  save: 5,
   reaction: 3,
-  viewVelocity: 0.35,
+  viewVelocity: 2,
 } as const;
 
-async function productInteractionsSince(since?: Date): Promise<InteractionTotals> {
-  const rows = await prisma.entityInteraction.groupBy({
-    by: ["slug", "type"],
-    where: { entityType: "product", ...(since ? { createdAt: { gte: since } } : {}) },
-    _count: { _all: true },
-  });
-  const totals: InteractionTotals = {
-    support: new Map<string, number>(),
-    follow: new Map<string, number>(),
-    vote: new Map<string, number>(),
-    save: new Map<string, number>(),
-  };
-  for (const row of rows) {
-    const target = totals[row.type as keyof InteractionTotals];
-    if (target) target.set(row.slug, (target.get(row.slug) ?? 0) + row._count._all);
-  }
-  return totals;
+const GROWTH_LOOKBACK_DAYS = 90;
+const GROWTH_HALF_LIFE_DAYS = 14;
+
+function eventAgeDays(date: Date, now: Date) {
+  return Math.max(0, (now.getTime() - date.getTime()) / 86_400_000);
 }
 
-function weightedInteractionScore(totals: InteractionTotals, slug: string) {
-  return (
-    (totals.vote.get(slug) ?? 0) * PRODUCT_GROWTH_WEIGHTS.vote +
-    (totals.support.get(slug) ?? 0) * PRODUCT_GROWTH_WEIGHTS.support +
-    (totals.follow.get(slug) ?? 0) * PRODUCT_GROWTH_WEIGHTS.follow +
-    (totals.save.get(slug) ?? 0) * PRODUCT_GROWTH_WEIGHTS.save
-  );
+function decayByAge(date: Date, now: Date) {
+  return Math.pow(0.5, eventAgeDays(date, now) / GROWTH_HALF_LIFE_DAYS);
 }
 
-async function productDiscussionTotals(idToSlug: Map<string, string>, since?: Date) {
-  const rows = await prisma.discussion.groupBy({
-    by: ["productId"],
-    where: { productId: { not: null }, ...(since ? { createdAt: { gte: since } } : {}) },
-    _count: { _all: true },
-  });
-  const map = new Map<string, number>();
-  for (const row of rows) {
-    if (!row.productId) continue;
-    const slug = idToSlug.get(row.productId);
-    if (slug) map.set(slug, (map.get(slug) ?? 0) + row._count._all);
-  }
-  return map;
+function addScore(map: Map<string, number>, slug: string, amount: number) {
+  map.set(slug, (map.get(slug) ?? 0) + amount);
 }
 
-async function productReactionTotals(idToSlug: Map<string, string>, since?: Date) {
-  const rows = await prisma.reaction.groupBy({
-    by: ["productId"],
-    where: { ...(since ? { createdAt: { gte: since } } : {}) },
-    _count: { _all: true },
-  });
-  const map = new Map<string, number>();
-  for (const row of rows) {
-    const slug = idToSlug.get(row.productId);
-    if (slug) map.set(slug, (map.get(slug) ?? 0) + row._count._all);
-  }
-  return map;
+function growthInteractionWeight(type: string) {
+  if (type === "support") return PRODUCT_GROWTH_WEIGHTS.support;
+  if (type === "vote") return PRODUCT_GROWTH_WEIGHTS.vote;
+  if (type === "follow") return PRODUCT_GROWTH_WEIGHTS.follow;
+  if (type === "save") return PRODUCT_GROWTH_WEIGHTS.save;
+  return 0;
+}
+
+function compressedScore(value: number, factor: number) {
+  return Math.log1p(Math.max(0, value)) * factor;
 }
 
 export async function computeProductGrowth(): Promise<Map<string, ProductGrowthInfo>> {
   const now = new Date();
   const sevenDaysAgo = new Date(now.getTime() - 7 * 86_400_000);
   const thirtyDaysAgo = new Date(now.getTime() - 30 * 86_400_000);
+  const lookbackStart = new Date(now.getTime() - GROWTH_LOOKBACK_DAYS * 86_400_000);
 
   const products = await prisma.product.findMany({
     where: { status: { in: PUBLIC_REVIEW_STATUSES } },
@@ -199,38 +170,56 @@ export async function computeProductGrowth(): Promise<Map<string, ProductGrowthI
   if (products.length === 0) return new Map();
 
   const idToSlug = new Map(products.map((p) => [p.id, p.slug] as const));
-  const [allInteractions, interactions30d, interactions7d, allDiscussions, discussions30d, discussions7d, allReactions, reactions30d, reactions7d] = await Promise.all([
-    productInteractionsSince(),
-    productInteractionsSince(thirtyDaysAgo),
-    productInteractionsSince(sevenDaysAgo),
-    productDiscussionTotals(idToSlug),
-    productDiscussionTotals(idToSlug, thirtyDaysAgo),
-    productDiscussionTotals(idToSlug, sevenDaysAgo),
-    productReactionTotals(idToSlug),
-    productReactionTotals(idToSlug, thirtyDaysAgo),
-    productReactionTotals(idToSlug, sevenDaysAgo),
+  const productIds = products.map((p) => p.id);
+
+  const [interactions, discussions, reactions] = await Promise.all([
+    prisma.entityInteraction.findMany({
+      where: { entityType: "product", createdAt: { gte: lookbackStart } },
+      select: { slug: true, type: true, createdAt: true },
+    }),
+    prisma.discussion.findMany({
+      where: { productId: { in: productIds }, createdAt: { gte: lookbackStart } },
+      select: { productId: true, createdAt: true },
+    }),
+    prisma.reaction.findMany({
+      where: { productId: { in: productIds }, createdAt: { gte: lookbackStart } },
+      select: { productId: true, createdAt: true },
+    }),
   ]);
+
+  const decayedBySlug = new Map<string, number>();
+  const score7dBySlug = new Map<string, number>();
+  const score30dBySlug = new Map<string, number>();
+
+  const addEvent = (slug: string | undefined, typeWeight: number, createdAt: Date) => {
+    if (!slug || typeWeight <= 0) return;
+    addScore(decayedBySlug, slug, typeWeight * decayByAge(createdAt, now));
+    if (createdAt >= sevenDaysAgo) addScore(score7dBySlug, slug, typeWeight);
+    if (createdAt >= thirtyDaysAgo) addScore(score30dBySlug, slug, typeWeight);
+  };
+
+  for (const row of interactions) addEvent(row.slug, growthInteractionWeight(row.type), row.createdAt);
+  for (const row of discussions) addEvent(row.productId ? idToSlug.get(row.productId) : undefined, PRODUCT_GROWTH_WEIGHTS.discussion, row.createdAt);
+  for (const row of reactions) addEvent(idToSlug.get(row.productId), PRODUCT_GROWTH_WEIGHTS.reaction, row.createdAt);
 
   const scored = products.map((p): ProductGrowthScored => {
     const launchDate = p.publishedAt ?? p.createdAt;
     const ageDays = daysBetween(launchDate, now);
-    const score7d =
-      weightedInteractionScore(interactions7d, p.slug) +
-      (discussions7d.get(p.slug) ?? 0) * PRODUCT_GROWTH_WEIGHTS.discussion +
-      (reactions7d.get(p.slug) ?? 0) * PRODUCT_GROWTH_WEIGHTS.reaction;
-    const score30d =
-      weightedInteractionScore(interactions30d, p.slug) +
-      (discussions30d.get(p.slug) ?? 0) * PRODUCT_GROWTH_WEIGHTS.discussion +
-      (reactions30d.get(p.slug) ?? 0) * PRODUCT_GROWTH_WEIGHTS.reaction;
-    const allTimeScore =
-      weightedInteractionScore(allInteractions, p.slug) +
-      (allDiscussions.get(p.slug) ?? 0) * PRODUCT_GROWTH_WEIGHTS.discussion +
-      (allReactions.get(p.slug) ?? 0) * PRODUCT_GROWTH_WEIGHTS.reaction;
+    const score7d = score7dBySlug.get(p.slug) ?? 0;
+    const score30d = score30dBySlug.get(p.slug) ?? 0;
+    const previous23dScore = Math.max(0, score30d - score7d);
+    const expected7dFromPreviousRate = (previous23dScore / 23) * 7;
+    const accelerationScore = Math.max(0, score7d - expected7dFromPreviousRate);
+    const decayedScore = decayedBySlug.get(p.slug) ?? 0;
 
-    const recentScore = score7d * 1.45 + score30d * 0.65;
-    const velocityScore = allTimeScore / Math.sqrt(Math.max(4, ageDays));
-    const viewVelocityScore = Math.min(18, ((p.viewCount ?? 0) / Math.max(7, ageDays)) * PRODUCT_GROWTH_WEIGHTS.viewVelocity);
-    const freshnessScore = Math.max(0, 14 - Math.log1p(ageDays) * 3);
+    // چون viewCount تاریخچه ندارد، فقط به‌عنوان سیگنال کمکی و سقف‌دار استفاده می‌شود تا رشد واقعی را خراب نکند.
+    const averageViewsPerDay = (p.viewCount ?? 0) / Math.max(7, ageDays);
+    const viewVelocityScore = Math.min(12, compressedScore(averageViewsPerDay, PRODUCT_GROWTH_WEIGHTS.viewVelocity));
+    const freshnessScore = Math.max(0, 10 - Math.log1p(ageDays) * 2.2);
+
+    const recentScore = compressedScore(decayedScore, 26) + compressedScore(score7d, 10);
+    const velocityScore = compressedScore(accelerationScore, 18);
+    const confidencePenalty = score30d > 0 ? 1 : 0.72;
 
     return {
       slug: p.slug,
@@ -238,7 +227,7 @@ export async function computeProductGrowth(): Promise<Map<string, ProductGrowthI
       recentScore,
       velocityScore,
       freshnessScore,
-      score: recentScore + velocityScore * 0.9 + viewVelocityScore + freshnessScore,
+      score: (recentScore + velocityScore + viewVelocityScore + freshnessScore) * confidencePenalty,
     };
   });
 
