@@ -1,28 +1,42 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import SlugField from "@/components/forms/SlugField";
 import {
+  ArrowLeft,
   ArrowRight,
   CalendarCheck,
   Check,
+  CheckCircle2,
   ChevronDown,
+  Eye,
+  FileText,
   Gift,
   Heart,
+  Image as ImageIcon,
   Info,
-  ShieldCheck,
-  Send,
+  Loader2,
   Rocket,
+  Send,
+  ShieldCheck,
+  Upload,
+  X,
   type LucideIcon,
 } from "lucide-react";
 import { showDashboardToast } from "@/components/dashboard/DashboardToast";
 
-// ─── Types ─────────────────────────────────────────────────────────────────
-
 type FundingModel = "all-or-nothing" | "keep-what-you-raise";
-// مدل سازگار با سند MVP: فقط پاداش مصرفی / پیش‌دسترسی / پیش‌فروش — بدون ادبیات سرمایه‌گذاری
 type CampaignType = "pre-access" | "pre-order" | "reward";
+
+type CampaignSubmitFormProps = {
+  embedded?: boolean;
+  backHref?: string;
+  successPrimaryHref?: string;
+  successPrimaryLabel?: string;
+  successSecondaryHref?: string;
+  successSecondaryLabel?: string;
+};
 
 interface Reward {
   id: number;
@@ -33,7 +47,6 @@ interface Reward {
 }
 
 interface CampaignForm {
-  // معرفی همراهی (هم‌تراز با صفحه جزئیات همراهی)
   title: string;
   slug: string;
   subtitle: string;
@@ -79,262 +92,340 @@ const INITIAL: CampaignForm = {
   agreeTerms: false,
 };
 
-const CAMPAIGN_TYPES: {
-  key: CampaignType;
-  label: string;
-  description: string;
-  icon: LucideIcon;
-}[] = [
-  {
-    key: "pre-access",
-    label: "پیش‌دسترسی / Founder Pass",
-    description: "حامیان زودتر از بقیه به نسخه‌ی اولیه یا بتای محصول دسترسی پیدا می‌کنند",
-    icon: Rocket,
-  },
-  {
-    key: "pre-order",
-    label: "پیش‌فروش محصول",
-    description: "کاربران محصول را پیش‌خرید می‌کنند و پس از تولید دریافت می‌کنند",
-    icon: CalendarCheck,
-  },
-  {
-    key: "reward",
-    label: "پاداش مصرفی",
-    description: "حامیان در ازای حمایت، پاداش مصرفی مثل تخفیف، اعتبار خرید یا نسخه ویژه می‌گیرند",
-    icon: Heart,
-  },
+const CAMPAIGN_TYPES: { key: CampaignType; label: string; description: string; icon: LucideIcon }[] = [
+  { key: "pre-access", label: "پیش‌دسترسی / Founder Pass", description: "حامیان زودتر از بقیه به نسخه اولیه یا بتای محصول دسترسی می‌گیرند.", icon: Rocket },
+  { key: "pre-order", label: "پیش‌فروش محصول", description: "کاربران محصول را پیش‌خرید می‌کنند و پس از تولید دریافت می‌کنند.", icon: CalendarCheck },
+  { key: "reward", label: "پاداش مصرفی", description: "حامیان در ازای حمایت، پاداش مصرفی مثل تخفیف یا اعتبار خرید می‌گیرند.", icon: Heart },
 ];
 
-const FUNDING_MODELS: {
-  key: FundingModel;
-  label: string;
-  description: string;
-}[] = [
-  {
-    key: "all-or-nothing",
-    label: "همه یا هیچ",
-    description: "اگر کمپین به حد نصاب نرسد، پرداخت‌ها به حامیان بازگردانده می‌شود",
-  },
-  {
-    key: "keep-what-you-raise",
-    label: "هر مقداری که جمع شد",
-    description: "صرف‌نظر از رسیدن به حد نصاب، مبلغ جمع‌شده پس از تأیید رواج تسویه می‌شود",
-  },
+const FUNDING_MODELS: { key: FundingModel; label: string; description: string }[] = [
+  { key: "all-or-nothing", label: "همه یا هیچ", description: "اگر همراهی به حد نصاب نرسد، پرداخت‌ها به حامیان بازگردانده می‌شود." },
+  { key: "keep-what-you-raise", label: "هر مقداری که جمع شد", description: "صرف‌نظر از رسیدن به حد نصاب، مبلغ جمع‌شده پس از تأیید رواج تسویه می‌شود." },
 ];
 
-// ─── Shared UI ─────────────────────────────────────────────────────────────
+const STAGE_OPTIONS = ["ایده", "نمونه اولیه", "دموی آماده", "بتا", "در حال ساخت"];
+const DURATION_OPTIONS = ["15", "30", "45", "60"];
+
+const STEPS = [
+  { label: "معرفی همراهی", description: "عنوان، دسته، مرحله و کاور", icon: Rocket },
+  { label: "مدل و هدف", description: "نوع همراهی، هدف مالی و زمان", icon: CalendarCheck },
+  { label: "روایت و هدیه", description: "Pitch، ریسک‌ها، هدیه و شبا", icon: Gift },
+  { label: "بررسی و ارسال", description: "مرور نهایی و قوانین", icon: CheckCircle2 },
+] as const;
+
+function cn(...classes: Array<string | false | null | undefined>) {
+  return classes.filter(Boolean).join(" ");
+}
 
 function FieldLabel({ children, required }: { children: ReactNode; required?: boolean }) {
   return (
-    <label className="block text-sm font-bold text-[#18133D] mb-1.5">
+    <label className="mb-2 block text-right text-xs font-black text-slate-800 sm:text-sm">
       {children}
-      {required && <span className="text-rose-500 mr-1">*</span>}
+      {required ? <span className="mr-1 text-rose-500">*</span> : null}
     </label>
   );
 }
 
 function FieldHint({ children }: { children: ReactNode }) {
-  return <p className="text-xs text-slate-400 mt-1">{children}</p>;
+  return <p className="mt-1.5 text-xs font-bold leading-6 text-slate-400">{children}</p>;
 }
 
-function SectionCard({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <div className="rounded-2xl border border-slate-100 bg-white p-6 shadow-sm space-y-4">
-      <h3 className="text-base font-black text-[#18133D]">{title}</h3>
-      {children}
-    </div>
-  );
-}
-
-function AmountInput({
+function TextInput({
   value,
   onChange,
   placeholder,
+  maxLength,
+  type = "text",
+  dir = "rtl",
 }: {
   value: string;
-  onChange: (v: string) => void;
+  onChange: (value: string) => void;
   placeholder?: string;
+  maxLength?: number;
+  type?: string;
+  dir?: "rtl" | "ltr";
+}) {
+  return (
+    <input
+      type={type}
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+      placeholder={placeholder}
+      maxLength={maxLength}
+      className={cn(
+        "h-12 w-full rounded-2xl border border-slate-200 bg-white px-4 text-sm font-bold text-slate-800 outline-none transition placeholder:text-slate-400 hover:border-violet-200 focus:border-violet-400 focus:ring-4 focus:ring-violet-100",
+        dir === "ltr" ? "text-left" : "text-right",
+      )}
+      dir={dir}
+    />
+  );
+}
+
+function TextArea({
+  value,
+  onChange,
+  placeholder,
+  rows = 4,
+  maxLength,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  placeholder?: string;
+  rows?: number;
+  maxLength?: number;
 }) {
   return (
     <div className="relative">
-      <input
-        type="text"
-        inputMode="numeric"
+      <textarea
         value={value}
-        onChange={(e) => onChange(e.target.value.replace(/[^0-9]/g, ""))}
+        onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}
-        className="w-full rounded-xl border-2 border-slate-200 bg-white px-4 py-2.5 pl-14 text-sm text-[#18133D] placeholder:text-slate-400 focus:border-[#35108E] focus:outline-none transition-colors"
+        rows={rows}
+        maxLength={maxLength}
+        className="w-full resize-none rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold leading-7 text-slate-800 outline-none transition placeholder:text-slate-400 hover:border-violet-200 focus:border-violet-400 focus:ring-4 focus:ring-violet-100"
         dir="rtl"
       />
-      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-slate-400 font-bold">
-        تومان
-      </span>
+      {maxLength ? <span className="absolute bottom-3 left-4 text-[11px] font-bold text-slate-400">{value.length}/{maxLength}</span> : null}
     </div>
   );
 }
 
-// ─── Rewards Manager ────────────────────────────────────────────────────────
+function SelectInput({ value, onChange, options }: { value: string; onChange: (value: string) => void; options: string[] }) {
+  return (
+    <div className="relative">
+      <select
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        className="h-12 w-full appearance-none rounded-2xl border border-slate-200 bg-white px-4 text-right text-sm font-bold text-slate-800 outline-none transition hover:border-violet-200 focus:border-violet-400 focus:ring-4 focus:ring-violet-100"
+      >
+        {options.map((option) => <option key={option} value={option}>{option}</option>)}
+      </select>
+      <ChevronDown className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+    </div>
+  );
+}
 
-function RewardsManager({
-  rewards,
-  setRewards,
-}: {
-  rewards: Reward[];
-  setRewards: (r: Reward[]) => void;
-}) {
+function AmountInput({ value, onChange, placeholder }: { value: string; onChange: (value: string) => void; placeholder?: string }) {
+  return (
+    <div className="relative">
+      <TextInput value={value} onChange={(next) => onChange(next.replace(/[^0-9]/g, ""))} placeholder={placeholder} dir="ltr" />
+      <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-xs font-black text-slate-400">تومان</span>
+    </div>
+  );
+}
+
+function SectionCard({ title, description, icon, children }: { title: string; description?: string; icon?: ReactNode; children: ReactNode }) {
+  return (
+    <section className="rounded-[1.6rem] border border-slate-200 bg-white p-4 shadow-[0_16px_48px_rgba(15,23,42,0.05)] sm:p-6">
+      <div className="mb-5 flex items-start gap-3">
+        {icon ? <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-violet-50 text-violet-700 ring-1 ring-violet-100">{icon}</span> : null}
+        <div>
+          <h2 className="text-base font-black text-slate-950 sm:text-lg">{title}</h2>
+          {description ? <p className="mt-1 text-xs font-bold leading-6 text-slate-500">{description}</p> : null}
+        </div>
+      </div>
+      <div className="space-y-5">{children}</div>
+    </section>
+  );
+}
+
+function StepBar({ step, onStepClick, canNavigateTo }: { step: number; onStepClick: (step: number) => void; canNavigateTo: (step: number) => boolean }) {
+  return (
+    <nav aria-label="مراحل ثبت همراهی" dir="rtl">
+      <ol className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {STEPS.map((item, index) => {
+          const active = index === step;
+          const available = canNavigateTo(index);
+          const done = index < step;
+          const Icon = item.icon;
+          return (
+            <li key={item.label}>
+              <button
+                type="button"
+                onClick={() => available && onStepClick(index)}
+                disabled={!available}
+                className={cn(
+                  "group flex h-full w-full items-center gap-3 rounded-3xl border p-3 text-right transition duration-300",
+                  active ? "border-violet-200 bg-violet-50 shadow-[0_16px_36px_rgba(124,58,237,0.10)]" : "border-slate-200 bg-white/80 hover:border-violet-100 hover:bg-white",
+                  !available ? "cursor-not-allowed opacity-45" : "",
+                )}
+              >
+                <span className={cn("grid h-12 w-12 shrink-0 place-items-center rounded-2xl border transition", active ? "border-violet-500 bg-violet-600 text-white" : done ? "border-violet-200 bg-violet-50 text-violet-700" : "border-slate-200 bg-white text-slate-400 group-hover:text-violet-600")}>
+                  {done && !active ? <Check className="h-5 w-5" strokeWidth={3} /> : <Icon className="h-5 w-5" />}
+                </span>
+                <span className="min-w-0">
+                  <span className={cn("block text-sm font-black", active ? "text-violet-700" : "text-slate-700")}>{item.label}</span>
+                  <span className="mt-1 block text-[11px] font-bold leading-5 text-slate-400">{item.description}</span>
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+    </nav>
+  );
+}
+
+function RewardsManager({ rewards, setRewards }: { rewards: Reward[]; setRewards: (rewards: Reward[]) => void }) {
   const [adding, setAdding] = useState(false);
-  const [draft, setDraft] = useState<Omit<Reward, "id">>({
-    title: "",
-    minAmount: "",
-    description: "",
-    limit: "",
-  });
+  const [draft, setDraft] = useState<Omit<Reward, "id">>({ title: "", minAmount: "", description: "", limit: "" });
 
   function saveReward() {
-    if (!draft.title || !draft.minAmount) return;
-    setRewards([...rewards, { ...draft, id: Date.now() }]);
+    if (!draft.title.trim() || !draft.minAmount.trim()) return;
+    setRewards([...rewards, { ...draft, title: draft.title.trim(), minAmount: draft.minAmount.trim(), id: Date.now() }]);
     setDraft({ title: "", minAmount: "", description: "", limit: "" });
     setAdding(false);
   }
 
   return (
     <div className="space-y-3">
-      {rewards.length > 0 && (
+      {rewards.length ? (
         <div className="space-y-2">
-          {rewards.map((r) => (
-            <div
-              key={r.id}
-              className="flex items-start justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4"
-            >
+          {rewards.map((reward) => (
+            <div key={reward.id} className="flex items-start justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-4">
               <div>
-                <p className="text-sm font-bold text-[#18133D]">{r.title}</p>
-                <p className="text-xs text-slate-500">
-                  حداقل{" "}
-                  {Number(r.minAmount).toLocaleString("fa-IR")} تومان
-                  {r.limit ? ` — ${r.limit} عدد` : ""}
+                <p className="text-sm font-black text-slate-900">{reward.title}</p>
+                <p className="mt-1 text-xs font-bold text-slate-500">
+                  حداقل {Number(reward.minAmount).toLocaleString("fa-IR")} تومان{reward.limit ? ` — ${Number(reward.limit).toLocaleString("fa-IR")} عدد` : ""}
                 </p>
-                {r.description && (
-                  <p className="text-xs text-slate-600 mt-1">{r.description}</p>
-                )}
+                {reward.description ? <p className="mt-1 text-xs font-bold leading-6 text-slate-500">{reward.description}</p> : null}
               </div>
-              <button
-                type="button"
-                onClick={() => setRewards(rewards.filter((x) => x.id !== r.id))}
-                className="text-slate-400 hover:text-rose-500 shrink-0"
-              >
-                ✕
+              <button type="button" onClick={() => setRewards(rewards.filter((item) => item.id !== reward.id))} className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-white text-slate-400 ring-1 ring-slate-100 transition hover:bg-rose-50 hover:text-rose-500">
+                <X className="h-4 w-4" />
               </button>
             </div>
           ))}
         </div>
-      )}
+      ) : null}
 
       {adding ? (
-        <div className="rounded-xl border-2 border-violet-200 bg-violet-50 p-4 space-y-3">
+        <div className="rounded-3xl border border-violet-200 bg-violet-50/70 p-4 ring-1 ring-violet-100">
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
               <FieldLabel required>عنوان هدیه</FieldLabel>
-              <input
-                type="text"
-                value={draft.title}
-                onChange={(e) => setDraft((d) => ({ ...d, title: e.target.value }))}
-                placeholder="مثلاً: دسترسی زودهنگام"
-                className="w-full rounded-xl border-2 border-slate-200 bg-white px-3 py-2 text-sm focus:border-[#35108E] focus:outline-none"
-              />
+              <TextInput value={draft.title} onChange={(title) => setDraft((current) => ({ ...current, title }))} placeholder="مثلاً دسترسی زودهنگام" />
             </div>
             <div>
-              <FieldLabel required>حداقل مبلغ (تومان)</FieldLabel>
-              <AmountInput
-                value={draft.minAmount}
-                onChange={(v) => setDraft((d) => ({ ...d, minAmount: v }))}
-                placeholder="۵۰۰۰۰"
-              />
+              <FieldLabel required>حداقل مبلغ</FieldLabel>
+              <AmountInput value={draft.minAmount} onChange={(minAmount) => setDraft((current) => ({ ...current, minAmount }))} placeholder="۵۰۰۰۰" />
             </div>
           </div>
-          <div>
-            <FieldLabel>توضیح هدیه</FieldLabel>
-            <input
-              type="text"
-              value={draft.description}
-              onChange={(e) => setDraft((d) => ({ ...d, description: e.target.value }))}
-              placeholder="حامی چه چیزی دریافت می‌کند؟"
-              className="w-full rounded-xl border-2 border-slate-200 bg-white px-3 py-2 text-sm focus:border-[#35108E] focus:outline-none"
-            />
+          <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_160px]">
+            <div>
+              <FieldLabel>توضیح هدیه</FieldLabel>
+              <TextInput value={draft.description} onChange={(description) => setDraft((current) => ({ ...current, description }))} placeholder="حامی چه چیزی دریافت می‌کند؟" />
+            </div>
+            <div>
+              <FieldLabel>محدودیت تعداد</FieldLabel>
+              <TextInput value={draft.limit} onChange={(limit) => setDraft((current) => ({ ...current, limit: limit.replace(/\D/g, "") }))} placeholder="۵۰" dir="ltr" />
+            </div>
           </div>
-          <div>
-            <FieldLabel>محدودیت تعداد (اختیاری)</FieldLabel>
-            <input
-              type="text"
-              inputMode="numeric"
-              value={draft.limit}
-              onChange={(e) => setDraft((d) => ({ ...d, limit: e.target.value.replace(/\D/g, "") }))}
-              placeholder="مثلاً ۵۰ (خالی = بی‌محدودیت)"
-              className="w-full rounded-xl border-2 border-slate-200 bg-white px-3 py-2 text-sm focus:border-[#35108E] focus:outline-none"
-            />
-          </div>
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={saveReward}
-              disabled={!draft.title || !draft.minAmount}
-              className="flex-1 py-2 rounded-xl bg-[#35108E] text-white text-sm font-bold hover:bg-[#18133D] disabled:opacity-40 transition-colors"
-            >
+          <div className="mt-4 flex flex-wrap gap-2">
+            <button type="button" onClick={saveReward} disabled={!draft.title || !draft.minAmount} className="inline-flex h-11 items-center justify-center rounded-2xl bg-violet-700 px-5 text-xs font-black text-white transition hover:bg-violet-800 disabled:cursor-not-allowed disabled:bg-slate-300">
               ذخیره هدیه
             </button>
-            <button
-              type="button"
-              onClick={() => setAdding(false)}
-              className="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 text-sm hover:bg-slate-50"
-            >
+            <button type="button" onClick={() => setAdding(false)} className="inline-flex h-11 items-center justify-center rounded-2xl bg-white px-4 text-xs font-black text-slate-600 ring-1 ring-slate-200 transition hover:bg-slate-50">
               انصراف
             </button>
           </div>
         </div>
       ) : (
-        <button
-          type="button"
-          onClick={() => setAdding(true)}
-          className="w-full flex items-center justify-center gap-2 rounded-xl border-2 border-dashed border-violet-200 py-3 text-sm text-[#35108E] font-bold hover:bg-violet-50 transition-colors"
-        >
-          <Gift size={16} />
-          افزودن هدیه همراهی
+        <button type="button" onClick={() => setAdding(true)} className="inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-violet-200 bg-violet-50/60 py-3 text-sm font-black text-violet-700 transition hover:bg-violet-50">
+          <Gift className="h-4 w-4" /> افزودن هدیه همراهی
         </button>
       )}
     </div>
   );
 }
 
-// ─── Reusable Form ─────────────────────────────────────────────────────────
+function ReviewItem({ label, value }: { label: string; value?: ReactNode }) {
+  return (
+    <div className="rounded-2xl bg-slate-50 px-4 py-3 ring-1 ring-slate-100">
+      <p className="text-[11px] font-black text-slate-400">{label}</p>
+      <p className="mt-1 text-sm font-black leading-7 text-slate-800">{value || "—"}</p>
+    </div>
+  );
+}
 
-/**
- * فرم درخواست ساخت کمپین همراهی.
- * مدل مالی سازگار با سند MVP رواج: پاداش مصرفی / پیش‌دسترسی، بدون ادبیات سرمایه‌گذاری.
- */
-export default function CampaignSubmitForm({ embedded = false }: { embedded?: boolean }) {
+export default function CampaignSubmitForm({
+  embedded = false,
+  backHref = "/me?view=campaigns",
+  successPrimaryHref = "/me?view=campaigns",
+  successPrimaryLabel = "همراهی‌های من",
+  successSecondaryHref = "/hamrahi",
+  successSecondaryLabel = "مشاهده همراهی‌ها",
+}: CampaignSubmitFormProps) {
   const [form, setForm] = useState<CampaignForm>(INITIAL);
+  const [step, setStep] = useState(0);
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [uploadingCover, setUploadingCover] = useState(false);
+  const [uploadError, setUploadError] = useState("");
   const [error, setError] = useState("");
+  const topRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!error) return;
     showDashboardToast({ type: "error", title: "عملیات ناموفق بود", description: error });
   }, [error]);
 
+  function patch(patchValue: Partial<CampaignForm>) {
+    setForm((current) => ({ ...current, ...patchValue }));
+  }
+
+  function canCompleteStep(target = step) {
+    if (target === 0) return Boolean(form.title.trim());
+    if (target === 1) return Boolean(form.campaignType && form.goalAmount && form.durationDays);
+    if (target === 2) return Boolean(form.pitch.trim().length >= 30 && form.bankAccountIban.trim());
+    return canCompleteStep(0) && canCompleteStep(1) && canCompleteStep(2) && form.agreeTerms;
+  }
+
+  function canNavigateTo(target: number) {
+    if (target <= step) return true;
+    if (target === 1) return canCompleteStep(0);
+    if (target === 2) return canCompleteStep(0) && canCompleteStep(1);
+    if (target === 3) return canCompleteStep(0) && canCompleteStep(1) && canCompleteStep(2);
+    return false;
+  }
+
+  function changeStep(next: number) {
+    if (next < 0 || next >= STEPS.length || !canNavigateTo(next)) return;
+    setStep(next);
+    window.setTimeout(() => topRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 30);
+  }
+
   function isValid() {
-    return !!(
-      form.title.trim() &&
-      form.campaignType &&
-      form.goalAmount &&
-      form.durationDays &&
-      form.pitch.length >= 30 &&
-      form.bankAccountIban &&
-      form.agreeTerms
-    );
+    return canCompleteStep(3);
+  }
+
+  async function uploadCover(file?: File | null) {
+    if (!file) return;
+    setUploadError("");
+    setUploadingCover(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      fd.append("kind", "image");
+      fd.append("usage", "cover");
+      const res = await fetch("/api/upload", { method: "POST", body: fd, credentials: "include" });
+      const data = await res.json().catch(() => ({})) as { url?: string; name?: string; message?: string };
+      if (!res.ok) {
+        setUploadError(data.message || "آپلود تصویر ناموفق بود.");
+        return;
+      }
+      patch({ coverImageUrl: data.url ?? "", coverImageName: data.name ?? file.name });
+    } catch {
+      setUploadError("آپلود تصویر ناموفق بود.");
+    } finally {
+      setUploadingCover(false);
+    }
   }
 
   async function handleSubmit() {
-    if (!isValid()) return;
+    if (!isValid()) {
+      setError("اطلاعات ضروری همراهی کامل نیست.");
+      return;
+    }
     setLoading(true);
     setError("");
     try {
@@ -344,25 +435,28 @@ export default function CampaignSubmitForm({ embedded = false }: { embedded?: bo
         credentials: "include",
         body: JSON.stringify({
           title: form.title.trim(),
-          slug: form.slug || undefined,
-          subtitle: form.subtitle || undefined,
-          summary: form.subtitle || form.whyNow || undefined,
-          description: form.pitch,
-          category: form.category || undefined,
-          stage: form.stage || undefined,
-          gift: form.gift || form.rewards[0]?.title || undefined,
-          image: form.coverImageUrl || undefined,
+          slug: form.slug.trim() || undefined,
+          subtitle: form.subtitle.trim() || undefined,
+          summary: form.subtitle.trim() || form.whyNow.trim() || undefined,
+          description: form.pitch.trim(),
+          category: form.category.trim() || undefined,
+          stage: form.stage.trim() || undefined,
+          gift: form.gift.trim() || form.rewards[0]?.title || undefined,
+          image: form.coverImageUrl.trim() || undefined,
           durationDays: Number((form.durationDays || "").replace(/\D/g, "")) || undefined,
           type: "hamrahi",
           campaignType: form.campaignType,
+          fundingModel: form.fundingModel,
           targetAmount: Number((form.goalAmount || "").replace(/\D/g, "")) || undefined,
-          refundPolicy: form.risks || undefined,
-          whyNow: form.whyNow || undefined,
+          minPledge: Number((form.minPledge || "").replace(/\D/g, "")) || undefined,
+          refundPolicy: form.risks.trim() || undefined,
+          whyNow: form.whyNow.trim() || undefined,
           rewards: form.rewards,
-          productId: form.productId || undefined,
+          productId: form.productId.trim() || undefined,
+          bankAccountIban: form.bankAccountIban.trim() || undefined,
         }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({})) as { message?: string };
       if (!res.ok) {
         setError(data.message || "ثبت همراهی ناموفق بود.");
         return;
@@ -376,411 +470,258 @@ export default function CampaignSubmitForm({ embedded = false }: { embedded?: bo
     }
   }
 
-  // ── Success state ────────────────────────────────────────────────────────
   if (submitted) {
     return (
-      <div className={embedded ? "w-full" : "min-h-screen bg-[#f9f7fe] flex items-center justify-center px-4 py-20"}>
-        <div className="max-w-md w-full mx-auto text-center space-y-6" dir="rtl">
-          <div className="w-20 h-20 mx-auto rounded-full bg-emerald-100 flex items-center justify-center">
-            <Check size={36} className="text-emerald-600" />
-          </div>
-          <h1 className="text-2xl font-black text-[#18133D]">درخواست همراهی ارسال شد!</h1>
-          <p className="text-slate-600 text-sm leading-relaxed">
-            تیم رواج درخواست شما را بررسی می‌کند. معمولاً ظرف ۳ تا ۵ روز کاری پاسخ دریافت
-            می‌کنید. در صورت تأیید، کمپین همراهی شما منتشر می‌شود.
-          </p>
-          <div className="flex flex-col sm:flex-row gap-3 justify-center">
-            <Link
-              href="/me?view=campaigns"
-              className="px-6 py-3 rounded-2xl bg-[#35108E] text-white font-bold text-sm hover:bg-[#18133D] transition-colors"
-            >
-              کمپین‌های من
+      <div className={embedded ? "w-full pt-10 sm:pt-16" : "min-h-screen bg-slate-50 px-4 py-20 sm:py-24"}>
+        <div className="mx-auto max-w-md rounded-[2rem] border border-slate-200 bg-white p-8 text-center shadow-[0_24px_80px_rgba(15,23,42,0.08)]" dir="rtl">
+          <span className="mx-auto grid h-20 w-20 place-items-center rounded-full bg-emerald-100 text-emerald-600">
+            <Check className="h-10 w-10" />
+          </span>
+          <h1 className="mt-5 text-2xl font-black text-slate-950">درخواست همراهی ارسال شد</h1>
+          <p className="mt-3 text-sm font-bold leading-7 text-slate-500">تیم رواج همراهی را بررسی می‌کند و بعد از تأیید، صفحه همراهی منتشر می‌شود.</p>
+          <div className="mt-6 grid gap-3 sm:grid-cols-2">
+            <Link href={successPrimaryHref} className="inline-flex h-12 items-center justify-center rounded-2xl bg-violet-700 text-sm font-black text-white transition hover:bg-violet-800">
+              {successPrimaryLabel}
             </Link>
-            <Link
-              href="/hamrahi"
-              className="px-6 py-3 rounded-2xl border-2 border-[#35108E] text-[#35108E] font-bold text-sm hover:bg-violet-50 transition-colors"
-            >
-              مشاهده همراهی‌ها
-            </Link>
+            {successSecondaryHref ? (
+              <Link href={successSecondaryHref} className="inline-flex h-12 items-center justify-center rounded-2xl border border-violet-200 bg-white text-sm font-black text-violet-700 transition hover:bg-violet-50">
+                {successSecondaryLabel}
+              </Link>
+            ) : null}
           </div>
         </div>
       </div>
     );
   }
 
-  // ── Form ─────────────────────────────────────────────────────────────────
   return (
-    <div className={embedded ? "w-full" : "min-h-screen bg-[#f9f7fe] py-10 px-4"}>
-      <div className="max-w-2xl mx-auto" dir="rtl">
-        {/* Header */}
-        <div className="mb-8">
-          <Link
-            href="/me?view=campaigns"
-            className="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-[#35108E] mb-4"
-          >
-            <ArrowRight size={16} />
-            بازگشت به کمپین‌های من
+    <div className={embedded ? "w-full pt-4 sm:pt-5" : "min-h-screen bg-slate-50 px-4 pb-10 pt-14 sm:pt-16"}>
+      <div ref={topRef} className="mx-auto mt-3 w-full max-w-6xl scroll-mt-24 sm:mt-4" dir="rtl">
+        <div className="mb-8 rounded-[2rem] border border-slate-200 bg-white/90 px-4 py-6 text-center shadow-[0_24px_80px_rgba(15,23,42,0.06)] backdrop-blur sm:px-8 sm:py-8">
+          <Link href={backHref} className="mb-4 inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-black text-slate-500 transition hover:border-violet-200 hover:text-violet-700">
+            <ArrowRight className="h-4 w-4" />
+            بازگشت
           </Link>
-          <h1 className="text-2xl sm:text-3xl font-black text-[#18133D]">
-            درخواست ساخت همراهی
-          </h1>
-          <p className="text-slate-500 text-sm mt-1.5 leading-relaxed">
-            همراهی (کمپین) ابزاری برای جمع‌آوری حمایت اولیه از کاربران رواج برای محصول ایرانی تو
-            است.
-          </p>
-        </div>
-
-        {/* بنر شفاف‌سازی حقوقی — الزامی طبق سند MVP */}
-        <div className="mb-5 flex items-start gap-3 rounded-2xl border-2 border-amber-200 bg-amber-50 p-4" dir="rtl">
-          <ShieldCheck size={18} className="text-amber-600 shrink-0 mt-0.5" />
-          <p className="text-xs text-amber-800 leading-relaxed">
-            همراهی در رواج <b>سرمایه‌گذاری نیست</b> و هیچ سود، سهم یا بازده مالی ایجاد نمی‌کند.
-            حامی فقط یک پاداش مصرفی مشخص (پیش‌دسترسی، تخفیف، اعتبار خرید یا نسخه ویژه) دریافت
-            می‌کند. استفاده از ادبیات سود/سهم/تضمین مجاز نیست.
-          </p>
-        </div>
-
-        <div className="space-y-5">
-          {/* معرفی همراهی — هم‌تراز با صفحه جزئیات همراهی */}
-          <SectionCard title="معرفی همراهی">
-            <div>
-              <FieldLabel required>عنوان همراهی</FieldLabel>
-              <input
-                type="text"
-                value={form.title}
-                onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
-                placeholder="مثلاً: پنل مدیریت سفارش فروشگاه‌های اینستاگرامی"
-                maxLength={120}
-                className="w-full rounded-xl border-2 border-slate-200 bg-white px-4 py-2.5 text-sm text-[#18133D] placeholder:text-slate-400 focus:border-[#35108E] focus:outline-none transition-colors"
-              />
-            </div>
-
-            <SlugField name={form.title} value={form.slug} onChange={(s) => setForm((f) => ({ ...f, slug: s }))} segment="hamrahi" />
-
-            <div>
-              <FieldLabel>زیرعنوان کوتاه</FieldLabel>
-              <input
-                type="text"
-                value={form.subtitle}
-                onChange={(e) => setForm((f) => ({ ...f, subtitle: e.target.value }))}
-                placeholder="یک خط کوتاه که زیر عنوان دیده می‌شود"
-                maxLength={120}
-                className="w-full rounded-xl border-2 border-slate-200 bg-white px-4 py-2.5 text-sm text-[#18133D] placeholder:text-slate-400 focus:border-[#35108E] focus:outline-none transition-colors"
-              />
-            </div>
-
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div>
-                <FieldLabel>دسته‌بندی</FieldLabel>
-                <input
-                  type="text"
-                  value={form.category}
-                  onChange={(e) => setForm((f) => ({ ...f, category: e.target.value }))}
-                  placeholder="مثلاً: فروشگاه، آموزش، خدمات"
-                  className="w-full rounded-xl border-2 border-slate-200 bg-white px-4 py-2.5 text-sm text-[#18133D] placeholder:text-slate-400 focus:border-[#35108E] focus:outline-none transition-colors"
-                />
-              </div>
-              <div>
-                <FieldLabel>مرحله ساخت</FieldLabel>
-                <div className="relative">
-                  <select
-                    value={form.stage}
-                    onChange={(e) => setForm((f) => ({ ...f, stage: e.target.value }))}
-                    className="w-full appearance-none rounded-xl border-2 border-slate-200 bg-white px-4 py-2.5 text-sm text-[#18133D] focus:border-[#35108E] focus:outline-none transition-colors cursor-pointer"
-                  >
-                    {["ایده", "نمونه اولیه", "دموی آماده", "بتا", "در حال ساخت"].map((s) => (
-                      <option key={s} value={s}>{s}</option>
-                    ))}
-                  </select>
-                  <ChevronDown size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                </div>
-              </div>
-            </div>
-
-            <div>
-              <FieldLabel>هدیه‌ی اصلی همراهی</FieldLabel>
-              <input
-                type="text"
-                value={form.gift}
-                onChange={(e) => setForm((f) => ({ ...f, gift: e.target.value }))}
-                placeholder="مثلاً: ۳ ماه استفاده رایگان پس از انتشار"
-                maxLength={120}
-                className="w-full rounded-xl border-2 border-slate-200 bg-white px-4 py-2.5 text-sm text-[#18133D] placeholder:text-slate-400 focus:border-[#35108E] focus:outline-none transition-colors"
-              />
-              <FieldHint>اگر خالی بگذاری، از عنوان اولین هدیه‌ی پایین فرم استفاده می‌شود.</FieldHint>
-            </div>
-
-            <div>
-              <FieldLabel>لینک تصویر کاور</FieldLabel>
-              <input
-                type="url"
-                value={form.coverImageUrl}
-                onChange={(e) => setForm((f) => ({ ...f, coverImageUrl: e.target.value }))}
-                placeholder="https://… یا /images/hamrahi/..."
-                dir="ltr"
-                className="w-full rounded-xl border-2 border-slate-200 bg-white px-4 py-2.5 text-left text-sm focus:border-[#35108E] focus:outline-none transition-colors"
-              />
-              <FieldHint>تصویر کارت و بنر صفحهٔ همراهی از این لینک گرفته می‌شود.</FieldHint>
-            </div>
-          </SectionCard>
-
-          {/* نوع کمپین */}
-          <SectionCard title="نوع همراهی">
-            <div className="grid gap-3">
-              {CAMPAIGN_TYPES.map(({ key, label, description, icon: Icon }) => {
-                const active = form.campaignType === key;
-                return (
-                  <button
-                    key={key}
-                    type="button"
-                    onClick={() => setForm((f) => ({ ...f, campaignType: key }))}
-                    className={[
-                      "flex items-start gap-4 rounded-xl border-2 p-4 text-right transition-all",
-                      active
-                        ? "border-[#35108E] bg-violet-50"
-                        : "border-slate-200 bg-white hover:border-slate-300",
-                    ].join(" ")}
-                  >
-                    <div
-                      className={[
-                        "w-9 h-9 rounded-full flex items-center justify-center shrink-0 mt-0.5",
-                        active ? "bg-[#35108E] text-white" : "bg-slate-100 text-slate-500",
-                      ].join(" ")}
-                    >
-                      <Icon size={16} />
-                    </div>
-                    <div>
-                      <p
-                        className={[
-                          "text-sm font-bold",
-                          active ? "text-[#35108E]" : "text-[#18133D]",
-                        ].join(" ")}
-                      >
-                        {label}
-                      </p>
-                      <p className="text-xs text-slate-500 mt-0.5">{description}</p>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </SectionCard>
-
-          {/* هدف مالی */}
-          <SectionCard title="هدف مالی و بازه زمانی">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <FieldLabel required>هدف مالی (حد نصاب)</FieldLabel>
-                <AmountInput
-                  value={form.goalAmount}
-                  onChange={(v) => setForm((f) => ({ ...f, goalAmount: v }))}
-                  placeholder="مثلاً ۵۰۰۰۰۰۰۰"
-                />
-                <FieldHint>حداقل ۱ میلیون تومان</FieldHint>
-              </div>
-              <div>
-                <FieldLabel required>حداقل مبلغ حمایت</FieldLabel>
-                <AmountInput
-                  value={form.minPledge}
-                  onChange={(v) => setForm((f) => ({ ...f, minPledge: v }))}
-                  placeholder="مثلاً ۵۰۰۰۰"
-                />
-              </div>
-            </div>
-
-            <div>
-              <FieldLabel required>مدت زمان کمپین</FieldLabel>
-              <div className="relative">
-                <select
-                  value={form.durationDays}
-                  onChange={(e) => setForm((f) => ({ ...f, durationDays: e.target.value }))}
-                  className="w-full appearance-none rounded-xl border-2 border-slate-200 bg-white px-4 py-2.5 text-sm text-[#18133D] focus:border-[#35108E] focus:outline-none"
-                >
-                  <option value="15">۱۵ روز</option>
-                  <option value="30">۳۰ روز</option>
-                  <option value="45">۴۵ روز</option>
-                  <option value="60">۶۰ روز</option>
-                </select>
-                <ChevronDown
-                  size={16}
-                  className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-                />
-              </div>
-            </div>
-
-            <div>
-              <FieldLabel required>مدل تسویه</FieldLabel>
-              <div className="grid gap-3">
-                {FUNDING_MODELS.map(({ key, label, description }) => {
-                  const active = form.fundingModel === key;
-                  return (
-                    <button
-                      key={key}
-                      type="button"
-                      onClick={() => setForm((f) => ({ ...f, fundingModel: key }))}
-                      className={[
-                        "flex items-start gap-3 rounded-xl border-2 p-3 text-right transition-all",
-                        active
-                          ? "border-[#35108E] bg-violet-50"
-                          : "border-slate-200 bg-white hover:border-slate-300",
-                      ].join(" ")}
-                    >
-                      <div
-                        className={[
-                          "w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 mt-0.5",
-                          active ? "border-[#35108E] bg-[#35108E]" : "border-slate-300",
-                        ].join(" ")}
-                      >
-                        {active && <Check size={10} className="text-white" />}
-                      </div>
-                      <div>
-                        <p
-                          className={[
-                            "text-sm font-bold",
-                            active ? "text-[#35108E]" : "text-[#18133D]",
-                          ].join(" ")}
-                        >
-                          {label}
-                        </p>
-                        <p className="text-xs text-slate-500 mt-0.5">{description}</p>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </SectionCard>
-
-          {/* Pitch */}
-          <SectionCard title="معرفی کمپین">
-            <div>
-              <FieldLabel required>توضیح کمپین (Pitch)</FieldLabel>
-              <div className="relative">
-                <textarea
-                  value={form.pitch}
-                  onChange={(e) => setForm((f) => ({ ...f, pitch: e.target.value }))}
-                  placeholder="چه چیزی می‌خواهی بسازی و حمایت اولیه چطور به کارت می‌آید؟ کاربران باید متقاعد شوند که همراهت شوند..."
-                  rows={6}
-                  maxLength={2000}
-                  className="w-full rounded-xl border-2 border-slate-200 bg-white px-4 py-2.5 text-sm text-[#18133D] placeholder:text-slate-400 focus:border-[#35108E] focus:outline-none resize-none"
-                />
-                <span className="absolute left-3 bottom-2 text-xs text-slate-400">
-                  {form.pitch.length}/2000
-                </span>
-              </div>
-            </div>
-
-            <div>
-              <FieldLabel>چرا الان؟ (اختیاری)</FieldLabel>
-              <textarea
-                value={form.whyNow}
-                onChange={(e) => setForm((f) => ({ ...f, whyNow: e.target.value }))}
-                placeholder="چه اتفاقی یا نیازی باعث شد الان این کمپین را راه‌اندازی کنی؟"
-                rows={3}
-                maxLength={600}
-                className="w-full rounded-xl border-2 border-slate-200 bg-white px-4 py-2.5 text-sm text-[#18133D] placeholder:text-slate-400 focus:border-[#35108E] focus:outline-none resize-none"
-              />
-            </div>
-
-            <div>
-              <FieldLabel>ریسک‌ها و چالش‌ها (اختیاری)</FieldLabel>
-              <textarea
-                value={form.risks}
-                onChange={(e) => setForm((f) => ({ ...f, risks: e.target.value }))}
-                placeholder="چه ریسک‌هایی وجود دارد و چطور با آن‌ها کنار می‌آیی؟ صداقت اعتماد ایجاد می‌کند."
-                rows={3}
-                maxLength={600}
-                className="w-full rounded-xl border-2 border-slate-200 bg-white px-4 py-2.5 text-sm text-[#18133D] placeholder:text-slate-400 focus:border-[#35108E] focus:outline-none resize-none"
-              />
-            </div>
-          </SectionCard>
-
-          {/* هدیه همراهی */}
-          <SectionCard title="هدیه‌های همراهی (پاداش مصرفی — توصیه می‌شود)">
-            <p className="text-xs text-slate-500 -mt-2">
-              هدیه‌هایی تعریف کنید که حامیان با پرداخت مبلغ مشخص دریافت می‌کنند (تخفیف، اعتبار،
-              دسترسی زودهنگام، نسخه ویژه)
-            </p>
-            <RewardsManager
-              rewards={form.rewards}
-              setRewards={(r) => setForm((f) => ({ ...f, rewards: r }))}
-            />
-          </SectionCard>
-
-          {/* شبا */}
-          <SectionCard title="اطلاعات حساب بانکی">
-            <div>
-              <FieldLabel required>شماره شبا</FieldLabel>
-              <input
-                type="text"
-                value={form.bankAccountIban}
-                onChange={(e) =>
-                  setForm((f) => ({
-                    ...f,
-                    bankAccountIban: e.target.value.replace(/\s/g, ""),
-                  }))
-                }
-                placeholder="IR..."
-                maxLength={26}
-                className="w-full rounded-xl border-2 border-slate-200 bg-white px-4 py-2.5 text-sm text-[#18133D] placeholder:text-slate-400 focus:border-[#35108E] focus:outline-none font-mono tracking-wider"
-                dir="ltr"
-              />
-              <FieldHint>تسویه پس از تحقق شرایط کمپین به این حساب انجام می‌شود</FieldHint>
-            </div>
-
-            <div className="flex items-start gap-3 rounded-xl bg-sky-50 border border-sky-200 p-4">
-              <Info size={16} className="text-sky-600 shrink-0 mt-0.5" />
-              <p className="text-xs text-sky-700">
-                شبا باید به نام صاحب حساب رواج شما باشد. مدارک هویتی و قرارداد سازنده درخواست
-                می‌شود.
-              </p>
-            </div>
-          </SectionCard>
-
-          {/* شرایط */}
-          <div className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm">
-            <label className="flex items-start gap-3 cursor-pointer">
-              <div className="mt-0.5">
-                <input
-                  type="checkbox"
-                  checked={form.agreeTerms}
-                  onChange={(e) => setForm((f) => ({ ...f, agreeTerms: e.target.checked }))}
-                  className="w-4 h-4 accent-[#35108E]"
-                />
-              </div>
-              <p className="text-sm text-slate-600">
-                با{" "}
-                <Link href="/terms" className="text-[#35108E] font-bold hover:underline">
-                  شرایط استفاده
-                </Link>{" "}
-                و{" "}
-                <Link href="/privacy" className="text-[#35108E] font-bold hover:underline">
-                  سیاست حریم خصوصی
-                </Link>{" "}
-                رواج موافقم و تأیید می‌کنم اطلاعات وارد‌شده صحیح است.
-              </p>
-            </label>
+          <h1 className="text-2xl font-black tracking-tight text-slate-950 sm:text-3xl">درخواست ساخت همراهی</h1>
+          <p className="mx-auto mt-3 max-w-xl text-sm font-bold leading-7 text-slate-500">فرم همراهی هم مثل ثبت محصول مرحله‌ای شده تا اطلاعات مالی، روایت، هدیه و قوانین جداگانه بررسی شوند.</p>
+          <div className="mt-5 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-right text-xs font-bold leading-6 text-amber-800">
+            <ShieldCheck className="ml-1 inline h-4 w-4 text-amber-600" /> همراهی در رواج سرمایه‌گذاری نیست؛ هیچ سود، سهم یا بازده مالی ایجاد نمی‌کند و فقط پاداش مصرفی مشخص دارد.
           </div>
+          <div className="mt-7">
+            <StepBar step={step} onStepClick={changeStep} canNavigateTo={canNavigateTo} />
+          </div>
+        </div>
 
-          {/* Submit */}
-          {error ? (
-            <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-bold text-rose-600">
-              {error}
+        <div className="rounded-[2rem] border border-slate-200 bg-white/80 p-3 shadow-[0_24px_80px_rgba(15,23,42,0.06)] sm:p-5">
+          {step === 0 ? (
+            <div className="grid gap-5 lg:grid-cols-[1.05fr_0.95fr]">
+              <SectionCard title="معرفی همراهی" description="اطلاعات اصلی که روی کارت و صفحه همراهی دیده می‌شود." icon={<Rocket className="h-5 w-5" />}>
+                <div>
+                  <FieldLabel required>عنوان همراهی</FieldLabel>
+                  <TextInput value={form.title} onChange={(title) => patch({ title })} placeholder="مثلاً: پنل مدیریت سفارش فروشگاه‌های اینستاگرامی" maxLength={120} />
+                </div>
+                <SlugField name={form.title} value={form.slug} onChange={(slug) => patch({ slug })} segment="hamrahi" />
+                <div>
+                  <FieldLabel>زیرعنوان کوتاه</FieldLabel>
+                  <TextInput value={form.subtitle} onChange={(subtitle) => patch({ subtitle })} placeholder="یک خط کوتاه برای زیر عنوان" maxLength={120} />
+                </div>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <FieldLabel>دسته‌بندی</FieldLabel>
+                    <TextInput value={form.category} onChange={(category) => patch({ category })} placeholder="مثلاً فروشگاه، آموزش، سلامت" />
+                  </div>
+                  <div>
+                    <FieldLabel>مرحله ساخت</FieldLabel>
+                    <SelectInput value={form.stage} onChange={(stage) => patch({ stage })} options={STAGE_OPTIONS} />
+                  </div>
+                </div>
+                <div>
+                  <FieldLabel>هدیه اصلی همراهی</FieldLabel>
+                  <TextInput value={form.gift} onChange={(gift) => patch({ gift })} placeholder="مثلاً ۳ ماه استفاده رایگان پس از انتشار" maxLength={120} />
+                  <FieldHint>اگر خالی باشد، از عنوان اولین هدیه در مرحله سوم استفاده می‌شود.</FieldHint>
+                </div>
+              </SectionCard>
+
+              <SectionCard title="کاور همراهی" description="می‌توانی تصویر را آپلود کنی یا لینک مستقیم بدهی." icon={<ImageIcon className="h-5 w-5" />}>
+                <div className="rounded-3xl border border-dashed border-slate-200 bg-slate-50 p-3">
+                  {form.coverImageUrl ? (
+                    <div className="mb-3 overflow-hidden rounded-2xl bg-white ring-1 ring-slate-100">
+                      <img src={form.coverImageUrl} alt="تصویر همراهی" className="h-48 w-full object-cover" />
+                    </div>
+                  ) : (
+                    <div className="mb-3 grid h-36 place-items-center rounded-2xl bg-white text-center text-xs font-bold leading-6 text-slate-400 ring-1 ring-slate-100">
+                      تصویر اختیاری است؛ اگر خالی باشد از تصویر پیش‌فرض همراهی استفاده می‌شود.
+                    </div>
+                  )}
+                  <div className="flex flex-wrap gap-2">
+                    <label className={cn("inline-flex cursor-pointer items-center gap-2 rounded-2xl px-4 py-2.5 text-xs font-black text-white transition", uploadingCover ? "bg-slate-400" : "bg-violet-700 hover:bg-violet-800")}>
+                      {uploadingCover ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
+                      {uploadingCover ? "در حال آپلود…" : form.coverImageUrl ? "تغییر تصویر" : "بارگذاری تصویر"}
+                      <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" disabled={uploadingCover} onChange={(event) => { void uploadCover(event.target.files?.[0]); event.currentTarget.value = ""; }} />
+                    </label>
+                    {form.coverImageUrl ? (
+                      <button type="button" onClick={() => patch({ coverImageUrl: "", coverImageName: "" })} className="inline-flex items-center gap-2 rounded-2xl border border-rose-100 bg-white px-4 py-2.5 text-xs font-black text-rose-600 transition hover:bg-rose-50">
+                        <X className="h-4 w-4" /> حذف تصویر
+                      </button>
+                    ) : null}
+                  </div>
+                  {form.coverImageName ? <p className="mt-2 text-xs font-bold text-slate-500">{form.coverImageName}</p> : null}
+                  {uploadError ? <p className="mt-2 text-xs font-bold text-rose-500">{uploadError}</p> : null}
+                </div>
+                <div>
+                  <FieldLabel>یا لینک تصویر کاور</FieldLabel>
+                  <TextInput value={form.coverImageUrl} onChange={(coverImageUrl) => patch({ coverImageUrl })} placeholder="https://… یا /images/hamrahi/..." type="url" dir="ltr" />
+                </div>
+              </SectionCard>
             </div>
           ) : null}
-          <button
-            type="button"
-            onClick={handleSubmit}
-            disabled={!isValid() || loading}
-            className="w-full flex items-center justify-center gap-2 py-4 rounded-2xl bg-[#35108E] text-white font-black text-base hover:bg-[#18133D] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-          >
-            {loading ? (
-              <span className="inline-block w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+
+          {step === 1 ? (
+            <div className="grid gap-5 lg:grid-cols-[0.95fr_1.05fr]">
+              <SectionCard title="نوع همراهی" description="نوع پاداش یا دسترسی‌ای که حامی دریافت می‌کند." icon={<Heart className="h-5 w-5" />}>
+                <div className="grid gap-3">
+                  {CAMPAIGN_TYPES.map(({ key, label, description, icon: Icon }) => {
+                    const active = form.campaignType === key;
+                    return (
+                      <button key={key} type="button" onClick={() => patch({ campaignType: key })} className={cn("flex items-start gap-3 rounded-2xl border p-4 text-right transition", active ? "border-violet-300 bg-violet-50 text-violet-800 ring-1 ring-violet-100" : "border-slate-200 bg-white text-slate-600 hover:border-violet-200 hover:bg-violet-50/40")}>
+                        <span className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-2xl", active ? "bg-violet-600 text-white" : "bg-slate-50 text-slate-400")}><Icon className="h-5 w-5" /></span>
+                        <span>
+                          <span className="block text-sm font-black">{label}</span>
+                          <span className="mt-1 block text-xs font-bold leading-6 opacity-75">{description}</span>
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </SectionCard>
+
+              <SectionCard title="هدف مالی و بازه زمانی" description="عددها با احتیاط و شفافیت نمایش داده می‌شوند." icon={<CalendarCheck className="h-5 w-5" />}>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <FieldLabel required>هدف مالی</FieldLabel>
+                    <AmountInput value={form.goalAmount} onChange={(goalAmount) => patch({ goalAmount })} placeholder="۵۰۰۰۰۰۰۰" />
+                  </div>
+                  <div>
+                    <FieldLabel>حداقل مبلغ حمایت</FieldLabel>
+                    <AmountInput value={form.minPledge} onChange={(minPledge) => patch({ minPledge })} placeholder="۵۰۰۰۰" />
+                  </div>
+                </div>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <FieldLabel required>مدت زمان همراهی</FieldLabel>
+                    <SelectInput value={form.durationDays} onChange={(durationDays) => patch({ durationDays })} options={DURATION_OPTIONS} />
+                    <FieldHint>{Number(form.durationDays).toLocaleString("fa-IR")} روز</FieldHint>
+                  </div>
+                  <div>
+                    <FieldLabel>شناسه محصول مرتبط</FieldLabel>
+                    <TextInput value={form.productId} onChange={(productId) => patch({ productId })} placeholder="اختیاری؛ اگر محصول قبلاً ثبت شده" dir="ltr" />
+                  </div>
+                </div>
+                <div>
+                  <FieldLabel required>مدل تسویه</FieldLabel>
+                  <div className="grid gap-3">
+                    {FUNDING_MODELS.map(({ key, label, description }) => {
+                      const active = form.fundingModel === key;
+                      return (
+                        <button key={key} type="button" onClick={() => patch({ fundingModel: key })} className={cn("flex items-start gap-3 rounded-2xl border p-3 text-right transition", active ? "border-violet-300 bg-violet-50" : "border-slate-200 bg-white hover:border-violet-200 hover:bg-violet-50/40")}>
+                          <span className={cn("mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full border-2", active ? "border-violet-700 bg-violet-700" : "border-slate-300")}>{active ? <Check className="h-3 w-3 text-white" /> : null}</span>
+                          <span>
+                            <span className="block text-sm font-black text-slate-900">{label}</span>
+                            <span className="mt-1 block text-xs font-bold leading-6 text-slate-500">{description}</span>
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </SectionCard>
+            </div>
+          ) : null}
+
+          {step === 2 ? (
+            <div className="grid gap-5 lg:grid-cols-[1.05fr_0.95fr]">
+              <SectionCard title="معرفی کمپین" description="متن اصلی صفحه همراهی؛ باید شفاف و قابل اعتماد باشد." icon={<FileText className="h-5 w-5" />}>
+                <div>
+                  <FieldLabel required>توضیح کمپین / Pitch</FieldLabel>
+                  <TextArea value={form.pitch} onChange={(pitch) => patch({ pitch })} placeholder="چه چیزی می‌خواهی بسازی و حمایت اولیه دقیقاً چطور به ساخت آن کمک می‌کند؟" rows={7} maxLength={2000} />
+                  <FieldHint>حداقل ۳۰ کاراکتر؛ از واژه‌های سود، سهم، تضمین بازده و سرمایه‌گذاری استفاده نکن.</FieldHint>
+                </div>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <FieldLabel>چرا الان؟</FieldLabel>
+                    <TextArea value={form.whyNow} onChange={(whyNow) => patch({ whyNow })} placeholder="چه نیازی باعث شده الان این همراهی را شروع کنی؟" rows={4} maxLength={600} />
+                  </div>
+                  <div>
+                    <FieldLabel>ریسک‌ها و چالش‌ها</FieldLabel>
+                    <TextArea value={form.risks} onChange={(risks) => patch({ risks })} placeholder="چه ریسک‌هایی وجود دارد و چطور مدیریت می‌شوند؟" rows={4} maxLength={600} />
+                  </div>
+                </div>
+              </SectionCard>
+
+              <SectionCard title="هدیه و اطلاعات تسویه" description="هدیه مصرفی برای حامی و شبا برای بررسی مالی." icon={<Gift className="h-5 w-5" />}>
+                <div>
+                  <FieldLabel>هدیه‌های همراهی</FieldLabel>
+                  <RewardsManager rewards={form.rewards} setRewards={(rewards) => patch({ rewards })} />
+                </div>
+                <div>
+                  <FieldLabel required>شماره شبا</FieldLabel>
+                  <TextInput value={form.bankAccountIban} onChange={(bankAccountIban) => patch({ bankAccountIban: bankAccountIban.replace(/\s/g, "") })} placeholder="IR..." maxLength={26} dir="ltr" />
+                  <FieldHint>شبا باید متعلق به صاحب حساب/سازنده باشد و برای بررسی مالی استفاده می‌شود.</FieldHint>
+                </div>
+                <div className="flex items-start gap-3 rounded-2xl border border-sky-100 bg-sky-50 p-4 text-xs font-bold leading-6 text-sky-700">
+                  <Info className="mt-0.5 h-4 w-4 shrink-0" />
+                  تسویه فقط بعد از بررسی، تحقق شرایط و رعایت قوانین همراهی انجام می‌شود.
+                </div>
+              </SectionCard>
+            </div>
+          ) : null}
+
+          {step === 3 ? (
+            <div className="grid gap-5 lg:grid-cols-[1.1fr_0.9fr]">
+              <SectionCard title="خلاصه همراهی" description="قبل از ارسال برای بررسی، اطلاعات کلیدی را مرور کن." icon={<Eye className="h-5 w-5" />}>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <ReviewItem label="عنوان" value={form.title} />
+                  <ReviewItem label="نوع" value={CAMPAIGN_TYPES.find((item) => item.key === form.campaignType)?.label} />
+                  <ReviewItem label="هدف مالی" value={form.goalAmount ? `${Number(form.goalAmount).toLocaleString("fa-IR")} تومان` : "—"} />
+                  <ReviewItem label="مدت" value={`${Number(form.durationDays).toLocaleString("fa-IR")} روز`} />
+                  <ReviewItem label="مرحله ساخت" value={form.stage} />
+                  <ReviewItem label="هدیه اصلی" value={form.gift || form.rewards[0]?.title} />
+                </div>
+                <ReviewItem label="Pitch" value={form.pitch} />
+              </SectionCard>
+
+              <SectionCard title="قوانین و ارسال" description="همراهی بعد از ارسال وارد صف بررسی می‌شود." icon={<CheckCircle2 className="h-5 w-5" />}>
+                <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs font-bold leading-6 text-amber-800">
+                  <ShieldCheck className="ml-1 inline h-4 w-4" /> متن همراهی نباید وعده سود، سهم، بازده مالی یا تضمین سرمایه بدهد.
+                </div>
+                <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-slate-200 bg-white p-4 transition hover:border-violet-200 hover:bg-violet-50/40">
+                  <input type="checkbox" checked={form.agreeTerms} onChange={(event) => patch({ agreeTerms: event.target.checked })} className="mt-1 h-4 w-4 accent-violet-700" />
+                  <span className="text-sm font-bold leading-7 text-slate-600">
+                    با <Link href="/terms" className="font-black text-violet-700 hover:underline">شرایط استفاده</Link> و <Link href="/privacy" className="font-black text-violet-700 hover:underline">حریم خصوصی</Link> موافقم و تأیید می‌کنم اطلاعات واردشده صحیح است.
+                  </span>
+                </label>
+                {!isValid() ? <p className="rounded-2xl bg-rose-50 px-4 py-3 text-xs font-black leading-6 text-rose-600 ring-1 ring-rose-100">عنوان، هدف مالی، Pitch حداقل ۳۰ کاراکتری، شبا و پذیرش قوانین لازم است.</p> : null}
+              </SectionCard>
+            </div>
+          ) : null}
+
+          {error ? <div className="mt-5 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-black text-rose-600">{error}</div> : null}
+
+          <div className="mt-6 flex flex-col-reverse gap-3 border-t border-slate-100 pt-5 sm:flex-row sm:items-center sm:justify-between">
+            <button type="button" onClick={() => changeStep(step - 1)} disabled={step === 0 || loading} className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white px-5 text-sm font-black text-slate-600 transition hover:border-violet-200 hover:text-violet-700 disabled:cursor-not-allowed disabled:opacity-40">
+              <ArrowRight className="h-4 w-4" /> قبلی
+            </button>
+            {step < STEPS.length - 1 ? (
+              <button type="button" onClick={() => changeStep(step + 1)} disabled={!canCompleteStep(step) || loading || uploadingCover} className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl bg-violet-700 px-6 text-sm font-black text-white shadow-lg shadow-violet-100 transition hover:-translate-y-0.5 hover:bg-violet-800 disabled:translate-y-0 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none">
+                ادامه <ArrowLeft className="h-4 w-4" />
+              </button>
             ) : (
-              <Send size={18} />
+              <button type="button" onClick={handleSubmit} disabled={!isValid() || loading || uploadingCover} className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl bg-violet-700 px-6 text-sm font-black text-white shadow-lg shadow-violet-100 transition hover:-translate-y-0.5 hover:bg-violet-800 disabled:translate-y-0 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none">
+                {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+                {loading ? "در حال ارسال…" : "ارسال برای بررسی"}
+              </button>
             )}
-            {loading ? "در حال ارسال..." : "ارسال درخواست همراهی"}
-          </button>
+          </div>
         </div>
       </div>
     </div>

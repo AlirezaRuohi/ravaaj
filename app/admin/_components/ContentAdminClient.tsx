@@ -19,6 +19,7 @@ import {
   RefreshCw,
   Pause,
   Play,
+  Plus,
   Save,
   Search,
   Sparkles,
@@ -879,6 +880,7 @@ export function ContentAdminClient({
   const isDetailMode = viewMode === "detail";
   const isEditMode = viewMode === "edit";
   const adminBasePath = contentAdminPath(entity);
+  const newFormHref = entity === "needs" || entity === "campaigns" ? `${adminBasePath}/new` : "";
   const [items, setItems] = useState<AdminContent[]>([]);
   const [owners, setOwners] = useState<Owner[]>([]);
   const [draft, setDraft] = useState<Draft>(() => ({ ...EMPTY_DRAFT }));
@@ -1210,9 +1212,16 @@ export function ContentAdminClient({
           description={`این صفحه فقط لیست ${copy.singular}ها را نشان می‌دهد. برای مشاهده کامل یا ویرایش، وارد صفحه جزئیات همان مورد شو.`}
           badge={copy.badge}
           action={
-            <Button variant="secondary" onClick={load} disabled={loading}>
-              <RefreshCw className="h-4 w-4" /> به‌روزرسانی
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              {newFormHref ? (
+                <Link href={newFormHref} className="admin-soft-link bg-violet-700 text-white ring-violet-700 hover:bg-violet-800">
+                  <Plus className="h-4 w-4" /> {copy.createVerb}
+                </Link>
+              ) : null}
+              <Button variant="secondary" onClick={load} disabled={loading}>
+                <RefreshCw className="h-4 w-4" /> به‌روزرسانی
+              </Button>
+            </div>
           }
         />
         <PermissionNotice critical />
