@@ -19,6 +19,9 @@ export type NeedTimelineStep = {
   done?: boolean;
 };
 
+type ManagedProductRef = { title?: string; slug: string; subtitle?: string };
+type ManagedNeedRef = { title?: string; slug: string; support?: number };
+
 export type NeedSubmission = {
   title: string;
   slug?: string;
@@ -119,7 +122,7 @@ function faNeedDate(d: Date): string {
   }
 }
 
-function parseManagedProducts(value: unknown): { title?: string; slug: string; subtitle?: string }[] {
+function parseManagedProducts(value: unknown): ManagedProductRef[] {
   const rows = objectArray(value)
     .map((item) => ({ title: str(item.title), slug: str(item.slug), subtitle: str(item.subtitle ?? item.tagline ?? item.description) }))
     .filter((item) => item.slug);
@@ -127,7 +130,7 @@ function parseManagedProducts(value: unknown): { title?: string; slug: string; s
   return stringArray(value).map((slug) => ({ slug }));
 }
 
-function parseManagedNeeds(value: unknown): { title?: string; slug: string; support?: number }[] {
+function parseManagedNeeds(value: unknown): ManagedNeedRef[] {
   const rows = objectArray(value)
     .map((item) => ({ title: str(item.title), slug: str(item.slug), support: Number(item.support ?? item.wantsCount ?? 0) || 0 }))
     .filter((item) => item.slug);
@@ -170,9 +173,9 @@ function defaultTimeline(introducedAt: string, discussionCount: number, collecte
 }
 
 async function resolveRelatedProducts(meta: JsonRecord, category: string | null) {
-  const managed = [
+  const managed: ManagedProductRef[] = [
     ...parseManagedProducts(meta.relatedProducts),
-    ...stringArray(meta.relatedProductSlugs ?? meta.relatedProductSlug).map((slug) => ({ slug })),
+    ...stringArray(meta.relatedProductSlugs ?? meta.relatedProductSlug).map((slug): ManagedProductRef => ({ slug })),
   ];
   const uniqueSlugs = [...new Set(managed.map((item) => item.slug).filter(Boolean))];
   if (uniqueSlugs.length) {
@@ -202,9 +205,9 @@ async function resolveRelatedProducts(meta: JsonRecord, category: string | null)
 }
 
 async function resolveSimilarNeeds(meta: JsonRecord, category: string | null, excludeSlug: string) {
-  const managed = [
+  const managed: ManagedNeedRef[] = [
     ...parseManagedNeeds(meta.similarNeeds),
-    ...stringArray(meta.similarNeedSlugs ?? meta.similarNeedSlug).map((slug) => ({ slug })),
+    ...stringArray(meta.similarNeedSlugs ?? meta.similarNeedSlug).map((slug): ManagedNeedRef => ({ slug })),
   ];
   const uniqueSlugs = [...new Set(managed.map((item) => item.slug).filter((slug) => slug && slug !== excludeSlug))];
   if (uniqueSlugs.length) {
