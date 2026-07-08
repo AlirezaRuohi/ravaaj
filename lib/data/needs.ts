@@ -10,6 +10,8 @@ export type NeedSubmission = {
   category?: string;
   solutionStatus?: string; // وضعیت فعلی راه‌حل (تگ صفحه جزئیات)
   description: string;
+  summary?: string; // متن کوتاه زیر عنوان کارت نیاز
+  subtitle?: string; // alias برای سازگاری با فرم‌ها/پنل ادمین
   problemContext?: string;
   targetAudience?: string;
   expectedPrice?: string | number; // قیمت موردانتظار (medianPrice صفحه جزئیات)
@@ -188,6 +190,8 @@ export async function dbCreateNeed(input: NeedSubmission, authorUserId?: string)
       demoUrl: input.demoUrl || null,
       authorUserId: authorUserId ?? null,
       metadata: {
+        summary: input.summary?.trim() || input.subtitle?.trim() || null,
+        subtitle: input.summary?.trim() || input.subtitle?.trim() || null,
         solutionStatus: input.solutionStatus ?? null,
         expectedPrice: input.expectedPrice ? Number(input.expectedPrice) || null : null,
         urgency: input.urgency ?? null,

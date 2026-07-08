@@ -380,6 +380,7 @@ export async function listContentOwners(q = "") {
 function buildNeedMeta(payload: ContentSavePayload, existingMeta: unknown, args: { title: string; slug: string; status: string; ownerName: string; coverImage: string; gallery: JsonRecord[] }) {
   const meta = asRecord(existingMeta);
   const tags = stringArray(payload.tags ?? meta.tags);
+  const summary = str(payload.summary ?? payload.subtitle ?? meta.summary ?? meta.subtitle);
   const solutionStatus = str(payload.solutionStatus ?? meta.solutionStatus);
   const expectedPrice = intOrNull(payload.expectedPrice ?? meta.expectedPrice);
   const videoUrl = str(payload.videoUrl ?? meta.videoUrl);
@@ -390,6 +391,8 @@ function buildNeedMeta(payload: ContentSavePayload, existingMeta: unknown, args:
     contentKind: str(payload.contentKind ?? payload.sourceKind ?? meta.contentKind ?? meta.sourceKind) || "need",
     title: args.title,
     slug: args.slug,
+    summary: summary || null,
+    subtitle: summary || null,
     statusLabel: statusFa(args.status),
     publicStatus: publicStatusFromReview(args.status),
     solutionStatus: solutionStatus || null,
@@ -424,7 +427,8 @@ function toAdminNeed(n: any) {
     title: n.title,
     name: n.title,
     slug: n.slug,
-    summary: n.description?.slice(0, 160) ?? "",
+    summary: str(meta.summary ?? meta.subtitle) || (n.description?.slice(0, 96) ?? ""),
+    subtitle: str(meta.summary ?? meta.subtitle) || (n.description?.slice(0, 96) ?? ""),
     description: n.description ?? "",
     category: n.category ?? "",
     status: n.status,

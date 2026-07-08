@@ -49,6 +49,7 @@ type Need = {
   slug: string;
   title: string;
   description: string;
+  fullDescription: string;
   category: Exclude<NeedCategory, "همه نیازها">;
   status: NeedStatus;
   imageTone: "travel" | "city" | "key" | "shop" | "invoice" | "wallet";
@@ -99,10 +100,19 @@ const NEED_CATEGORIES = new Set<Need["category"]>([
 ]);
 const NEED_TONES: Need["imageTone"][] = ["travel", "city", "key", "shop", "invoice", "wallet"];
 
+const NEED_CARD_SUMMARY_LIMIT = 96;
+
+function makeNeedCardSummary(summary: string | null | undefined, description: string | null | undefined) {
+  const source = (summary || description || "").replace(/\s+/g, " ").trim();
+  if (source.length <= NEED_CARD_SUMMARY_LIMIT) return source;
+  return `${source.slice(0, NEED_CARD_SUMMARY_LIMIT).trim()}…`;
+}
+
 type ApiNeed = {
   slug: string;
   title: string;
   description: string;
+  summary: string | null;
   category: string | null;
   cover: string | null;
   supportCount: number;
@@ -123,7 +133,8 @@ function apiToNeed(item: ApiNeed, index: number): Need {
     id: index + 1,
     slug: item.slug,
     title: item.title,
-    description: item.description ?? "",
+    description: makeNeedCardSummary(item.summary, item.description),
+    fullDescription: item.description ?? "",
     category,
     status: item.solutionStatus === "محصول مرتبط دارد" && item.hasRelatedProduct
       ? "محصول مرتبط دارد"
@@ -241,7 +252,7 @@ export default function Needs() {
       .filter((need) => {
         if (!normalizedSearch) return true;
 
-        return [need.title, need.description, need.category, need.status]
+        return [need.title, need.description, need.fullDescription, need.category, need.status]
           .join(" ")
           .toLowerCase()
           .includes(normalizedSearch);
@@ -854,7 +865,7 @@ function NeedCard({ need, index }: { need: Need; index: number }) {
           {need.title}
         </Link>
       </h3>
-      <p className="mt-2 min-h-[48px] text-sm font-semibold leading-6 text-slate-500">
+      <p className="mt-2 line-clamp-2 min-h-[48px] text-sm font-semibold leading-6 text-slate-500">
         {need.description}
       </p>
 

@@ -56,6 +56,7 @@ type AdminNeedForm = {
   category: NeedCategory;
   solutionStatus: SolutionStatus;
   urgency: NeedUrgency;
+  summary: string;
   description: string;
   currentSolution: string;
   audience: string;
@@ -83,6 +84,7 @@ const INITIAL_FORM: AdminNeedForm = {
   category: "",
   solutionStatus: "بدون راه‌حل",
   urgency: "متوسط",
+  summary: "",
   description: "",
   currentSolution: "",
   audience: "",
@@ -371,7 +373,8 @@ export function AdminNeedSubmitForm() {
     if (!form.ownerId) return "برای ثبت نیاز در پنل ادمین باید مالک نیاز را انتخاب کنی.";
     if (!form.title.trim()) return "عنوان نیاز الزامی است.";
     if (!form.category) return "دسته‌بندی نیاز الزامی است.";
-    if (form.description.trim().length < 20) return "توضیح نیاز باید حداقل ۲۰ کاراکتر باشد.";
+    if (form.summary.trim().length < 12) return "متن کوتاه زیر عنوان کارت باید حداقل ۱۲ کاراکتر باشد.";
+    if (form.description.trim().length < 20) return "توضیح کامل نیاز باید حداقل ۲۰ کاراکتر باشد.";
     return "";
   }
 
@@ -396,6 +399,8 @@ export function AdminNeedSubmitForm() {
           title: form.title.trim(),
           slug: form.slug.trim() || undefined,
           category: form.category,
+          summary: form.summary.trim() || undefined,
+          subtitle: form.summary.trim() || undefined,
           description: form.description.trim(),
           audience: form.audience.trim() || undefined,
           currentSolution: form.currentSolution.trim() || undefined,
@@ -524,9 +529,14 @@ export function AdminNeedSubmitForm() {
               </div>
             </div>
             <div>
-              <FieldLabel required>توضیح نیاز</FieldLabel>
+              <FieldLabel required>متن کوتاه زیر عنوان کارت</FieldLabel>
+              <TextInput value={form.summary} onChange={(summary) => patch({ summary })} placeholder="مثلاً: ساخت قرارداد ساده، پیگیری پرداخت‌ها و یادآوری تعهدات پروژه‌ها." maxLength={96} />
+              <FieldHint>{`${form.summary.trim().length.toLocaleString("fa-IR")} / ۹۶ کاراکتر؛ این متن در کارت‌های نیاز نمایش داده می‌شود.`}</FieldHint>
+            </div>
+            <div>
+              <FieldLabel required>توضیح کامل نیاز</FieldLabel>
               <TextArea value={form.description} onChange={(description) => patch({ description })} placeholder="مسئله چیست، چه خروجی‌ای می‌خواهیم، و چه کسی از حل‌شدنش سود می‌برد؟" rows={7} maxLength={1800} />
-              <FieldHint>حداقل ۲۰ کاراکتر؛ این متن در صفحه نیاز نمایش داده می‌شود.</FieldHint>
+              <FieldHint>حداقل ۲۰ کاراکتر؛ این متن در صفحه جزئیات نیاز نمایش داده می‌شود.</FieldHint>
             </div>
           </SectionCard>
 
@@ -665,7 +675,8 @@ export function AdminNeedSubmitForm() {
           <div className="flex flex-wrap items-center gap-2 text-xs font-black text-slate-500">
             <Badge tone={form.ownerId ? "emerald" : "rose"}>{form.ownerId ? "مالک انتخاب شده" : "مالک انتخاب نشده"}</Badge>
             <Badge tone={form.title.trim() ? "emerald" : "amber"}>{form.title.trim() ? "عنوان کامل" : "عنوان لازم است"}</Badge>
-            <Badge tone={form.description.trim().length >= 20 ? "emerald" : "amber"}>{form.description.trim().length >= 20 ? "توضیح کافی" : "توضیح کوتاه"}</Badge>
+            <Badge tone={form.summary.trim().length >= 12 ? "emerald" : "amber"}>{form.summary.trim().length >= 12 ? "متن کارت کامل" : "متن کارت لازم است"}</Badge>
+            <Badge tone={form.description.trim().length >= 20 ? "emerald" : "amber"}>{form.description.trim().length >= 20 ? "توضیح کامل" : "توضیح کوتاه"}</Badge>
           </div>
           <div className="flex flex-col-reverse gap-2 sm:flex-row">
             <Button type="button" variant="secondary" disabled={disabled} onClick={() => { setForm(INITIAL_FORM); setTagInput(""); setCreatedSlug(""); setError(""); }}>

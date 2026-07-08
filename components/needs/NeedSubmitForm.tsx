@@ -54,6 +54,7 @@ interface NeedForm {
   slug: string;
   category: NeedCategory;
   solutionStatus: SolutionStatus;
+  summary: string;
   description: string;
   problemContext: string;
   targetAudience: string;
@@ -71,6 +72,7 @@ const INITIAL: NeedForm = {
   slug: "",
   category: "",
   solutionStatus: "بدون راه‌حل",
+  summary: "",
   description: "",
   problemContext: "",
   targetAudience: "",
@@ -103,7 +105,7 @@ const URGENCY_OPTIONS: { value: NeedUrgency; label: string; hint: string; icon: 
 ];
 
 const STEPS = [
-  { label: "اطلاعات پایه", description: "عنوان، دسته و توضیح اصلی", icon: ClipboardList },
+  { label: "اطلاعات پایه", description: "عنوان، متن کارت و توضیح کامل", icon: ClipboardList },
   { label: "جزئیات و رسانه", description: "مخاطب، فوریت، تصویر و تگ‌ها", icon: ImageIcon },
   { label: "بررسی و انتشار", description: "مرور نهایی قبل از ارسال", icon: CheckCircle2 },
 ] as const;
@@ -344,7 +346,7 @@ export default function NeedSubmitForm({
   }
 
   function canCompleteStep(target: number = step): boolean {
-    if (target === 0) return Boolean(form.title.trim() && form.category && form.description.trim().length >= 20);
+    if (target === 0) return Boolean(form.title.trim() && form.category && form.summary.trim().length >= 12 && form.description.trim().length >= 20);
     if (target === 1) return !uploadingCover;
     return canCompleteStep(0) && form.allowPublic !== undefined;
   }
@@ -391,7 +393,7 @@ export default function NeedSubmitForm({
 
   async function handleSubmit() {
     if (!isValid()) {
-      setError("عنوان، دسته‌بندی و توضیح حداقل ۲۰ کاراکتری را کامل کن.");
+      setError("عنوان، دسته‌بندی، متن کوتاه کارت و توضیح کامل نیاز را کامل کن.");
       return;
     }
     setLoading(true);
@@ -405,6 +407,8 @@ export default function NeedSubmitForm({
           ...form,
           title: form.title.trim(),
           slug: form.slug.trim() || undefined,
+          summary: form.summary.trim() || undefined,
+          subtitle: form.summary.trim() || undefined,
           description: form.description.trim(),
           problemContext: form.problemContext.trim() || undefined,
           targetAudience: form.targetAudience.trim() || undefined,
@@ -499,9 +503,14 @@ export default function NeedSubmitForm({
                   </div>
                 </div>
                 <div>
-                  <FieldLabel required>توضیح نیاز</FieldLabel>
+                  <FieldLabel required>متن کوتاه زیر عنوان کارت</FieldLabel>
+                  <TextInput value={form.summary} onChange={(summary) => patch({ summary })} placeholder="مثلاً: ساخت قرارداد ساده، پیگیری پرداخت‌ها و یادآوری تعهدات پروژه‌ها." maxLength={96} />
+                  <FieldHint>{`${form.summary.trim().length.toLocaleString("fa-IR")} / ۹۶ کاراکتر؛ این متن دقیقاً زیر عنوان کارت نیاز نمایش داده می‌شود.`}</FieldHint>
+                </div>
+                <div>
+                  <FieldLabel required>توضیح کامل نیاز</FieldLabel>
                   <TextArea value={form.description} onChange={(description) => patch({ description })} placeholder="چه چیزی لازم داری؟ الان چه مشکلی داری؟ چه خروجی‌ای از محصول انتظار داری؟" rows={6} maxLength={1500} />
-                  <FieldHint>حداقل ۲۰ کاراکتر؛ توضیح بهتر یعنی شانس بیشتر برای ساخته‌شدن.</FieldHint>
+                  <FieldHint>حداقل ۲۰ کاراکتر؛ این متن فقط در صفحه جزئیات نیاز نمایش داده می‌شود.</FieldHint>
                 </div>
               </SectionCard>
 
@@ -602,10 +611,11 @@ export default function NeedSubmitForm({
                   <ReviewItem label="دسته" value={form.category} />
                   <ReviewItem label="وضعیت راه‌حل" value={form.solutionStatus} />
                   <ReviewItem label="فوریت" value={form.urgency} />
+                  <ReviewItem label="متن کارت" value={form.summary} />
                   <ReviewItem label="مخاطب" value={form.targetAudience} />
                   <ReviewItem label="قیمت موردانتظار" value={form.expectedPrice ? `${Number(form.expectedPrice).toLocaleString("fa-IR")} تومان` : "—"} />
                 </div>
-                <ReviewItem label="توضیح" value={form.description} />
+                <ReviewItem label="توضیح کامل" value={form.description} />
               </SectionCard>
 
               <SectionCard title="تنظیمات انتشار" description="بعد از ارسال، نیاز برای بررسی ادمین ثبت می‌شود." icon={<CheckCircle2 className="h-5 w-5" />}>

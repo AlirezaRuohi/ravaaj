@@ -23,6 +23,7 @@ export async function GET() {
       slug: n.slug,
       title: n.title,
       description: n.description,
+      summary: typeof meta.summary === "string" ? meta.summary : typeof meta.subtitle === "string" ? meta.subtitle : null,
       category: n.category ?? null,
       cover: (typeof meta.coverImage === "string" && meta.coverImage) || (typeof meta.cover === "string" && meta.cover) || (typeof meta.image === "string" && meta.image) || null,
       supportCount: n.wantsCount,
