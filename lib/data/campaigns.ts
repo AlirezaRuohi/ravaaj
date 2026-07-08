@@ -115,7 +115,9 @@ export async function dbAddCampaignDiscussion(
   };
 }
 
-type CampaignRow = NonNullable<Awaited<ReturnType<typeof prisma.campaign.findUnique>>>;
+type CampaignRow = Prisma.CampaignGetPayload<{
+  include: { creator: { select: { name: true; avatar: true } } };
+}>;
 
 
 type JsonRecord = Record<string, unknown>;
@@ -199,6 +201,9 @@ function buildHamrahi(c: CampaignRow): HamrahiSummary {
   const coverImage = cleanText(meta.image ?? meta.coverImage ?? meta.cover) || "/images/hamrahi/cards/instagram-order-manager.webp";
   const gallery = normalizeCampaignMedia(meta.gallery, coverImage, meta.videoUrl as string | undefined, meta.videoPosterUrl as string | undefined);
   const packages = normalizeCampaignPackages(c.rewards ?? meta.rewards);
+  const ownerName = cleanText(c.creator?.name) || cleanText(meta.maker) || "تیم سازنده";
+  const ownerAvatar = cleanText(c.creator?.avatar) || cleanText(meta.ownerAvatar);
+  const fallbackAvatar = cleanText(meta.avatar) || ownerName.slice(0, 1);
 
   if (meta._kind === "hamrahi" && meta.tone && meta.maker) {
     // داده‌ی نمایشی (تصویر، سازنده، مرحله، هدیه و …) از metadata می‌آید، اما «پیشرفت»
@@ -208,6 +213,9 @@ function buildHamrahi(c: CampaignRow): HamrahiSummary {
       ...(meta as HamrahiSummary),
       slug: c.slug,
       image: coverImage,
+      maker: ownerName,
+      avatar: fallbackAvatar,
+      ownerAvatar: ownerAvatar || undefined,
       collected: c.currentAmount,
       companions: c.supporterCount,
       goal: c.targetAmount ?? meta.goal ?? c.currentAmount,
@@ -229,9 +237,10 @@ function buildHamrahi(c: CampaignRow): HamrahiSummary {
     badges: ["دعوت فعال"],
     image: coverImage,
     tone: "shop",
-    maker: cleanText(meta.maker) || "تیم سازنده",
+    maker: ownerName,
     makerRole: cleanText(meta.makerRole) || "سازنده دعوت به همراهی",
-    avatar: (cleanText(meta.maker) || c.title).slice(0, 1),
+    avatar: fallbackAvatar || (ownerName || c.title).slice(0, 1),
+    ownerAvatar: ownerAvatar || undefined,
     collected: c.currentAmount,
     goal: c.targetAmount ?? c.currentAmount,
     companions: c.supporterCount,
@@ -244,15 +253,23 @@ function buildHamrahi(c: CampaignRow): HamrahiSummary {
   };
 }
 
+const campaignOwnerInclude = {
+  creator: { select: { name: true, avatar: true } },
+} satisfies Prisma.CampaignInclude;
+
 export async function dbListHamrahi(): Promise<HamrahiSummary[]> {
   // «تأیید» ادمین وضعیت را approved و «انتشار» آن را published می‌کند؛ هر دو در فهرست عمومی دیده شوند.
-  const rows = await prisma.campaign.findMany({ where: { status: { in: PUBLIC_REVIEW_STATUSES } }, orderBy: { createdAt: "desc" } });
+  const rows = await prisma.campaign.findMany({
+    where: { status: { in: PUBLIC_REVIEW_STATUSES } },
+    orderBy: { createdAt: "desc" },
+    include: campaignOwnerInclude,
+  });
   return rows.map(buildHamrahi);
 }
 
 export async function dbGetHamrahiBySlug(rawSlug: string): Promise<HamrahiSummary | null> {
   const slug = decodeSlug(rawSlug);
-  const c = await prisma.campaign.findUnique({ where: { slug } });
+  const c = await prisma.campaign.findUnique({ where: { slug }, include: campaignOwnerInclude });
   if (!c) return null;
   return buildHamrahi(c);
 }

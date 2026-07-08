@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { UserAvatar } from "@/components/UserAvatar";
 import { useEntityInteraction } from "@/lib/hooks/useEntityInteraction";
 import {
   ArrowLeft,
@@ -121,6 +122,7 @@ type Invitation = {
   maker: string;
   makerRole: string;
   avatar: string;
+  ownerAvatar?: string;
   collected: number;
   goal: number;
   companions: number;
@@ -337,6 +339,10 @@ function badgeClasses(label: string) {
   if (label.includes("زمان"))
     return "bg-amber-50 text-amber-600 ring-amber-100";
   return "bg-violet-50 text-violet-600 ring-violet-100";
+}
+
+function invitationCardText(invitation: Invitation) {
+  return invitation.subtitle?.trim() || invitation.description?.trim() || "";
 }
 
 export default function RavajHamrahiPage() {
@@ -1240,11 +1246,11 @@ function FeaturedInvitation({ invitation }: { invitation: Invitation }) {
           >
             {invitation.title}
           </h2>
-          <p className="mt-3 line-clamp-3 max-w-xl text-sm font-semibold leading-7 text-slate-500">
-            {invitation.description}
+          <p className="mt-3 line-clamp-2 max-w-xl text-sm font-semibold leading-7 text-slate-500">
+            {invitationCardText(invitation)}
           </p>
           <div className="mt-5 flex items-center gap-3">
-            <Avatar text={invitation.avatar} />
+            <OwnerAvatar invitation={invitation} />
             <div className="min-w-0">
               <p className="truncate text-sm font-black text-slate-800">{invitation.maker}</p>
               <p className="truncate text-xs font-bold text-slate-400">{invitation.makerRole}</p>
@@ -1406,14 +1412,11 @@ function InvitationCard({ invitation }: { invitation: Invitation }) {
             {invitation.title}
           </h3>
         </Link>
-        <p className="mt-1 line-clamp-1 text-sm font-extrabold text-slate-400">
-          {invitation.subtitle}
-        </p>
         <p
           itemProp="description"
-          className="mt-3 line-clamp-2 min-h-[3.35rem] text-sm font-semibold leading-7 text-slate-500"
+          className="mt-2 line-clamp-2 min-h-[3.35rem] text-sm font-semibold leading-7 text-slate-500"
         >
-          {invitation.description}
+          {invitationCardText(invitation)}
         </p>
 
         <div className="mt-4 flex items-center justify-between gap-3 rounded-[1.35rem] border border-slate-100 bg-slate-50/80 px-3.5 py-3 shadow-[0_12px_32px_rgba(15,23,42,.03)]">
@@ -1430,7 +1433,7 @@ function InvitationCard({ invitation }: { invitation: Invitation }) {
               {invitation.makerRole}
             </p>
           </div>
-          <Avatar text={invitation.avatar} />
+          <OwnerAvatar invitation={invitation} />
         </div>
 
         <div className="mt-4">
@@ -1656,6 +1659,28 @@ function Badge({ label }: { label: string }) {
       {label}
     </span>
   );
+}
+
+function OwnerAvatar({ invitation, size = "md" }: { invitation: Invitation; size?: "sm" | "md" }) {
+  const profileAvatar = invitation.ownerAvatar?.trim();
+  const fallbackText = (invitation.avatar || invitation.maker || "ر").slice(0, 2);
+  const className = cn(
+    "shrink-0 rounded-full border-2 border-white shadow-sm",
+    size === "sm" ? "h-8 w-8 text-xs" : "h-11 w-11 text-sm",
+  );
+
+  if (profileAvatar) {
+    return (
+      <UserAvatar
+        avatar={profileAvatar}
+        name={invitation.maker}
+        className={className}
+        imgClassName="h-full w-full object-cover"
+      />
+    );
+  }
+
+  return <Avatar text={fallbackText} size={size} />;
 }
 
 function Avatar({ text, size = "md" }: { text: string; size?: "sm" | "md" }) {

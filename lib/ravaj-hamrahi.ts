@@ -22,7 +22,7 @@ export type HamrahiSupportPackage = {
 };
 
 export type HamrahiSummary = {
-  id: number; slug: string; title: string; subtitle: string; description: string; category: string; stage: string; gift: string; badges: string[]; image: string; tone: "shop" | "education" | "travel" | "city" | "code" | "price" | "booking" | "plant"; maker: string; makerRole: string; avatar: string; collected: number; goal: number; companions: number; daysLeft: number; createdAt: string; verified?: boolean;
+  id: number; slug: string; title: string; subtitle: string; description: string; category: string; stage: string; gift: string; badges: string[]; image: string; tone: "shop" | "education" | "travel" | "city" | "code" | "price" | "booking" | "plant"; maker: string; makerRole: string; avatar: string; ownerAvatar?: string; collected: number; goal: number; companions: number; daysLeft: number; createdAt: string; verified?: boolean;
   gallery?: HamrahiMedia[];
   videoUrl?: string;
   videoPosterUrl?: string;
