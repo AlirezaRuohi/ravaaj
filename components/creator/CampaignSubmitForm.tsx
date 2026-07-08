@@ -208,7 +208,15 @@ function SelectInput({ value, onChange, options }: { value: string; onChange: (v
 function AmountInput({ value, onChange, placeholder }: { value: string; onChange: (value: string) => void; placeholder?: string }) {
   return (
     <div className="relative">
-      <TextInput value={value} onChange={(next) => onChange(next.replace(/[^0-9]/g, ""))} placeholder={placeholder} dir="ltr" />
+      <input
+        type="text"
+        inputMode="numeric"
+        value={value}
+        onChange={(event) => onChange(event.target.value.replace(/[^0-9]/g, ""))}
+        placeholder={placeholder}
+        className="h-12 w-full rounded-2xl border border-slate-200 bg-white py-3 pl-20 pr-4 text-right text-sm font-bold text-slate-800 outline-none transition placeholder:text-slate-400 hover:border-violet-200 focus:border-violet-400 focus:ring-4 focus:ring-violet-100"
+        dir="rtl"
+      />
       <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-xs font-black text-slate-400">تومان</span>
     </div>
   );
