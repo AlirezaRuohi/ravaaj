@@ -61,7 +61,9 @@ type AdminNeedForm = {
   currentSolution: string;
   currentSolutions: string;
   relatedProductSlugs: string;
+  relatedProducts: string;
   similarNeedSlugs: string;
+  similarNeeds: string;
   timelineSteps: string;
   builderUpdateText: string;
   builderUpdateAt: string;
@@ -95,7 +97,9 @@ const INITIAL_FORM: AdminNeedForm = {
   currentSolution: "",
   currentSolutions: "",
   relatedProductSlugs: "",
+  relatedProducts: "",
   similarNeedSlugs: "",
+  similarNeeds: "",
   timelineSteps: "",
   builderUpdateText: "",
   builderUpdateAt: "",
@@ -418,7 +422,9 @@ export function AdminNeedSubmitForm() {
           currentSolution: form.currentSolution.trim() || undefined,
           currentSolutions: form.currentSolutions.trim() || undefined,
           relatedProductSlugs: form.relatedProductSlugs.trim() || undefined,
+          relatedProducts: form.relatedProducts.trim() || undefined,
           similarNeedSlugs: form.similarNeedSlugs.trim() || undefined,
+          similarNeeds: form.similarNeeds.trim() || undefined,
           timelineSteps: form.timelineSteps.trim() || undefined,
           builderUpdateText: form.builderUpdateText.trim() || undefined,
           builderUpdateAt: form.builderUpdateAt || undefined,
@@ -575,22 +581,23 @@ export function AdminNeedSubmitForm() {
             </div>
             <div>
               <FieldLabel>راه‌حل‌های فعلی کاربران</FieldLabel>
-              <TextArea value={form.currentSolutions} onChange={(currentSolutions) => patch({ currentSolutions })} placeholder={"هر خط یک راه‌حل؛ مثلاً: اکسل برای پیگیری دستی\nپیامک برای یادآوری"} rows={4} maxLength={900} />
+              <TextArea value={form.currentSolutions} onChange={(currentSolutions) => patch({ currentSolutions })} placeholder={"هر خط: عنوان راه‌حل | توضیح کوتاه | برچسب اختیاری\nمثلاً: اکسل | پیگیری دستی پرداخت‌ها و تعهدات | دستی"} rows={4} maxLength={900} />
               <FieldHint>این بخش در «راه‌حل‌های فعلی کاربران» صفحه جزئیات نیاز نمایش داده می‌شود.</FieldHint>
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <FieldLabel>محصولات مرتبط</FieldLabel>
-                <TextArea value={form.relatedProductSlugs} onChange={(relatedProductSlugs) => patch({ relatedProductSlugs })} placeholder="هر خط slug یک محصول مرتبط" rows={3} />
+                <TextArea value={form.relatedProducts} onChange={(relatedProducts) => patch({ relatedProducts })} placeholder={"هر خط: slug | عنوان اختیاری | توضیح کوتاه\nمثلاً: taskino | تسکینو | مدیریت کارهای تیمی"} rows={3} />
+                <FieldHint>اگر فقط slug داری، همان را در خط جدا وارد کن.</FieldHint>
               </div>
               <div>
                 <FieldLabel>نیازهای مشابه</FieldLabel>
-                <TextArea value={form.similarNeedSlugs} onChange={(similarNeedSlugs) => patch({ similarNeedSlugs })} placeholder="هر خط slug یک نیاز مشابه" rows={3} />
+                <TextArea value={form.similarNeeds} onChange={(similarNeeds) => patch({ similarNeeds })} placeholder={"هر خط: slug | عنوان اختیاری | تعداد حمایت اختیاری\nمثلاً: online-factor | فاکتور آنلاین | 24"} rows={3} />
               </div>
             </div>
             <div>
               <FieldLabel>مسیر سفارشی نیاز تا محصول</FieldLabel>
-              <TextArea value={form.timelineSteps} onChange={(timelineSteps) => patch({ timelineSteps })} placeholder="هر خط یک مرحله اختصاصی؛ مراحل ثابت رواج هم خودکار اضافه می‌شوند." rows={3} />
+              <TextArea value={form.timelineSteps} onChange={(timelineSteps) => patch({ timelineSteps })} placeholder={"هر خط: عنوان مرحله | زمان/وضعیت اختیاری | done اختیاری\nمثلاً: طراحی نمونه اولیه | هفته آینده | false"} rows={3} />
             </div>
             <div className="grid gap-4 sm:grid-cols-[1fr_220px]">
               <div>

@@ -64,7 +64,9 @@ interface NeedForm {
   tags: string[];
   referenceUrl: string;
   relatedProductSlugs: string;
+  relatedProducts: string;
   similarNeedSlugs: string;
+  similarNeeds: string;
   timelineSteps: string;
   coverImageUrl: string;
   coverImageName: string;
@@ -86,7 +88,9 @@ const INITIAL: NeedForm = {
   tags: [],
   referenceUrl: "",
   relatedProductSlugs: "",
+  relatedProducts: "",
   similarNeedSlugs: "",
+  similarNeeds: "",
   timelineSteps: "",
   coverImageUrl: "",
   coverImageName: "",
@@ -424,7 +428,9 @@ export default function NeedSubmitForm({
           expectedPrice: form.expectedPrice.trim() || undefined,
           referenceUrl: form.referenceUrl.trim() || undefined,
           relatedProductSlugs: form.relatedProductSlugs.trim() || undefined,
+          relatedProducts: form.relatedProducts.trim() || undefined,
           similarNeedSlugs: form.similarNeedSlugs.trim() || undefined,
+          similarNeeds: form.similarNeeds.trim() || undefined,
           timelineSteps: form.timelineSteps.trim() || undefined,
           tags: form.tags.map((tag) => tag.trim()).filter(Boolean),
         }),
@@ -596,7 +602,7 @@ export default function NeedSubmitForm({
 
                 <div>
                   <FieldLabel>راه‌حل‌های فعلی کاربران</FieldLabel>
-                  <TextArea value={form.currentSolutions} onChange={(currentSolutions) => patch({ currentSolutions })} placeholder="هر خط یک راه‌حل فعلی؛ مثلاً: اکسل و دفترچه برای پیگیری دستی" rows={3} maxLength={700} />
+                  <TextArea value={form.currentSolutions} onChange={(currentSolutions) => patch({ currentSolutions })} placeholder={"هر خط: عنوان راه‌حل | توضیح کوتاه | برچسب اختیاری\nمثلاً: اکسل | پیگیری دستی پرداخت‌ها و تعهدات | دستی"} rows={3} maxLength={700} />
                   <FieldHint>این موارد در بخش «راه‌حل‌های فعلی کاربران» صفحه جزئیات نمایش داده می‌شوند.</FieldHint>
                 </div>
                 <div className="grid gap-4 sm:grid-cols-2">
@@ -617,16 +623,18 @@ export default function NeedSubmitForm({
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div>
                     <FieldLabel>محصولات مرتبط</FieldLabel>
-                    <TextArea value={form.relatedProductSlugs} onChange={(relatedProductSlugs) => patch({ relatedProductSlugs })} placeholder="هر خط slug یک محصول مرتبط" rows={3} />
+                    <TextArea value={form.relatedProducts} onChange={(relatedProducts) => patch({ relatedProducts })} placeholder={"هر خط: slug | عنوان اختیاری | توضیح کوتاه\nمثلاً: taskino | تسکینو | مدیریت کارهای تیمی"} rows={3} />
+                    <FieldHint>اگر فقط slug داری، همان را در خط جدا وارد کن.</FieldHint>
                   </div>
                   <div>
                     <FieldLabel>نیازهای مشابه</FieldLabel>
-                    <TextArea value={form.similarNeedSlugs} onChange={(similarNeedSlugs) => patch({ similarNeedSlugs })} placeholder="هر خط slug یک نیاز مشابه" rows={3} />
+                    <TextArea value={form.similarNeeds} onChange={(similarNeeds) => patch({ similarNeeds })} placeholder={"هر خط: slug | عنوان اختیاری | تعداد حمایت اختیاری\nمثلاً: online-factor | فاکتور آنلاین | 24"} rows={3} />
+                    <FieldHint>این موارد در بخش «نیازهای مشابه» صفحه جزئیات نمایش داده می‌شوند.</FieldHint>
                   </div>
                 </div>
                 <div>
                   <FieldLabel>مسیر سفارشی نیاز تا محصول</FieldLabel>
-                  <TextArea value={form.timelineSteps} onChange={(timelineSteps) => patch({ timelineSteps })} placeholder="هر خط یک مرحله؛ مراحل ثابت رواج هم خودکار اضافه می‌شوند." rows={3} />
+                  <TextArea value={form.timelineSteps} onChange={(timelineSteps) => patch({ timelineSteps })} placeholder={"هر خط: عنوان مرحله | زمان/وضعیت اختیاری | done اختیاری\nمثلاً: طراحی نمونه اولیه | هفته آینده | false"} rows={3} />
                 </div>
                 <div>
                   <FieldLabel>برچسب‌ها</FieldLabel>
@@ -647,8 +655,8 @@ export default function NeedSubmitForm({
                   <ReviewItem label="متن کارت" value={form.summary} />
                   <ReviewItem label="مخاطب" value={form.targetAudience} />
                   <ReviewItem label="قیمت موردانتظار" value={form.expectedPrice ? `${Number(form.expectedPrice).toLocaleString("fa-IR")} تومان` : "—"} />
-                  <ReviewItem label="محصولات مرتبط" value={form.relatedProductSlugs || "—"} />
-                  <ReviewItem label="نیازهای مشابه" value={form.similarNeedSlugs || "—"} />
+                  <ReviewItem label="محصولات مرتبط" value={form.relatedProducts || form.relatedProductSlugs || "—"} />
+                  <ReviewItem label="نیازهای مشابه" value={form.similarNeeds || form.similarNeedSlugs || "—"} />
                 </div>
                 <ReviewItem label="توضیح کامل" value={form.description} />
               </SectionCard>

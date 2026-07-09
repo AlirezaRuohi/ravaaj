@@ -122,12 +122,26 @@ function faNeedDate(d: Date): string {
   }
 }
 
+function splitManagedLine(line: string) {
+  return line.split("|").map((part) => part.trim()).filter(Boolean);
+}
+
+function truthyDone(value: string): boolean | undefined {
+  const clean = value.trim().toLowerCase();
+  if (["true", "1", "done", "yes", "انجام شده", "انجام‌شده"].includes(clean)) return true;
+  if (["false", "0", "todo", "no", "در انتظار"].includes(clean)) return false;
+  return undefined;
+}
+
 function parseManagedProducts(value: unknown): ManagedProductRef[] {
   const rows: ManagedProductRef[] = objectArray(value)
     .map((item): ManagedProductRef => ({ title: str(item.title) || undefined, slug: str(item.slug), subtitle: str(item.subtitle ?? item.tagline ?? item.description) || undefined }))
     .filter((item) => item.slug);
   if (rows.length) return rows;
-  return stringArray(value).map((slug) => ({ slug }));
+  return stringArray(value).map((line) => {
+    const [slug, title, subtitle] = splitManagedLine(line);
+    return { slug: slug || line, title, subtitle };
+  });
 }
 
 function parseManagedNeeds(value: unknown): ManagedNeedRef[] {
@@ -135,7 +149,10 @@ function parseManagedNeeds(value: unknown): ManagedNeedRef[] {
     .map((item): ManagedNeedRef => ({ title: str(item.title) || undefined, slug: str(item.slug), support: Number(item.support ?? item.wantsCount ?? 0) || 0 }))
     .filter((item) => item.slug);
   if (rows.length) return rows;
-  return stringArray(value).map((slug) => ({ slug }));
+  return stringArray(value).map((line) => {
+    const [slug, title, support] = splitManagedLine(line);
+    return { slug: slug || line, title, support: Number(support ?? 0) || 0 };
+  });
 }
 
 function parseCurrentSolutions(value: unknown): NeedCurrentSolution[] {
@@ -144,15 +161,21 @@ function parseCurrentSolutions(value: unknown): NeedCurrentSolution[] {
     .filter((item) => item.title || item.description)
     .map((item) => ({ title: item.title || "راه‌حل فعلی", description: item.description || item.title, badge: item.badge }));
   if (rows.length) return rows;
-  return stringArray(value).map((line) => ({ title: line, description: line }));
+  return stringArray(value).map((line) => {
+    const [title, description, badge] = splitManagedLine(line);
+    return { title: title || line, description: description || title || line, badge };
+  });
 }
 
 function parseTimelineSteps(value: unknown): NeedTimelineStep[] {
   const rows = objectArray(value)
-    .map((item) => ({ title: str(item.title), date: str(item.date) || undefined, done: typeof item.done === "boolean" ? item.done : undefined }))
+    .map((item) => ({ title: str(item.title), date: str(item.date) || undefined, done: typeof item.done === "boolean" ? item.done : truthyDone(str(item.done)) }))
     .filter((item) => item.title);
   if (rows.length) return rows;
-  return stringArray(value).map((line) => ({ title: line, done: false }));
+  return stringArray(value).map((line) => {
+    const [title, date, done] = splitManagedLine(line);
+    return { title: title || line, date, done: truthyDone(done ?? "") ?? false };
+  });
 }
 
 function builderUpdateFrom(meta: JsonRecord): { text: string; date?: string } | null {

@@ -470,6 +470,72 @@ function jsonText(value: unknown) {
   }
 }
 
+type DraftJsonRow = Record<string, string | boolean | number | undefined>;
+
+function parseDraftJsonRows(value: string): DraftJsonRow[] {
+  const text = value.trim();
+  if (!text || text === "[]") return [];
+  try {
+    const parsed = JSON.parse(text);
+    if (Array.isArray(parsed)) {
+      return parsed
+        .map((row): DraftJsonRow | null => {
+          if (typeof row === "string") return { title: row, description: row };
+          if (typeof row !== "object" || row === null || Array.isArray(row)) return null;
+          const next: DraftJsonRow = {};
+          for (const [key, val] of Object.entries(row)) {
+            if (typeof val === "boolean" || typeof val === "number") next[key] = val;
+            else if (val != null) next[key] = String(val);
+          }
+          return next;
+        })
+        .filter((row): row is DraftJsonRow => row !== null);
+    }
+  } catch {}
+  return text
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => ({ title: line, description: line }));
+}
+
+function stringifyDraftRows(rows: DraftJsonRow[]) {
+  const clean = rows
+    .map((row) => {
+      const next: DraftJsonRow = {};
+      for (const [key, value] of Object.entries(row)) {
+        if (typeof value === "boolean") next[key] = value;
+        else if (typeof value === "number" && Number.isFinite(value)) next[key] = value;
+        else if (typeof value === "string" && value.trim()) next[key] = value.trim();
+      }
+      return next;
+    })
+    .filter((row) => Object.keys(row).length > 0);
+  return clean.length ? JSON.stringify(clean, null, 2) : "[]";
+}
+
+function relationDraftText(value: unknown, slugs?: string[], kind: "product" | "need" = "product") {
+  const rows = parseDraftJsonRows(jsonText(value)).map((row) => {
+    const slug = String(row.slug ?? "").trim();
+    if (slug) return row;
+    const raw = String(row.title ?? row.description ?? "").trim();
+    if (!raw) return row;
+    const [lineSlug, title, third] = raw.split("|").map((part) => part.trim());
+    if (!lineSlug) return row;
+    return kind === "need"
+      ? { slug: lineSlug, title, support: third }
+      : { slug: lineSlug, title, subtitle: third };
+  });
+  const seen = new Set(rows.map((row) => String(row.slug ?? "").trim()).filter(Boolean));
+  for (const slug of slugs ?? []) {
+    const cleanSlug = slug.trim();
+    if (!cleanSlug || seen.has(cleanSlug)) continue;
+    seen.add(cleanSlug);
+    rows.push({ slug: cleanSlug });
+  }
+  return stringifyDraftRows(rows);
+}
+
 function commentsEntityType(entity: Entity) {
   if (entity === "campaigns") return "campaign";
   if (entity === "ideas") return "idea";
@@ -525,10 +591,10 @@ function draftFromItem(item: AdminContent, entity: Entity): Draft {
     expectedPrice: String(item.expectedPrice ?? ""),
     urgency: item.urgency ?? "",
     referenceUrl: item.referenceUrl ?? "",
-    relatedProducts: jsonText(item.relatedProducts),
-    relatedProductSlugs: (item.relatedProductSlugs ?? []).join("\n"),
-    similarNeeds: jsonText(item.similarNeeds),
-    similarNeedSlugs: (item.similarNeedSlugs ?? []).join("\n"),
+    relatedProducts: relationDraftText(item.relatedProducts, item.relatedProductSlugs, "product"),
+    relatedProductSlugs: "",
+    similarNeeds: relationDraftText(item.similarNeeds, item.similarNeedSlugs, "need"),
+    similarNeedSlugs: "",
     timelineSteps: jsonText(item.timelineSteps),
     builderUpdateText: item.builderUpdateText ?? "",
     builderUpdateAt: toLocalInput(item.builderUpdateAt),
@@ -589,9 +655,9 @@ function payloadFromDraft(draft: Draft, entity: Entity) {
       problemContext: draft.currentSolution,
       currentSolutions: draft.currentSolutions,
       relatedProducts: draft.relatedProducts,
-      relatedProductSlugs: asList(draft.relatedProductSlugs),
+      relatedProductSlugs: [],
       similarNeeds: draft.similarNeeds,
-      similarNeedSlugs: asList(draft.similarNeedSlugs),
+      similarNeedSlugs: [],
       timelineSteps: draft.timelineSteps,
       builderUpdateText: draft.builderUpdateText,
       builderUpdateAt: localToIso(draft.builderUpdateAt),
@@ -2745,9 +2811,7 @@ function Editor({
                 <Save className="h-4 w-4" />{" "}
                 {saving ? "در حال ذخیره…" : draft.id ? "ثبت تغییرات" : "ثبت محتوا"}
               </Button>
-            ) : (
-              <Badge tone="slate">تغییر ثبت‌نشده‌ای وجود ندارد</Badge>
-            )}
+            ) : null}
             {showCreateAction ? (
               <Button variant="secondary" onClick={onCreate}>
                 فرم جدید
@@ -2908,6 +2972,75 @@ function ContentVideoPlayer({ src, title }: { src?: string; title: string }) {
   );
 }
 
+function StructuredRowsEditor({
+  title,
+  hint,
+  value,
+  onChange,
+  emptyRow,
+  renderRow,
+  addLabel = "افزودن مورد",
+}: {
+  title: string;
+  hint?: string;
+  value: string;
+  onChange: (value: string) => void;
+  emptyRow: DraftJsonRow;
+  renderRow: (args: {
+    row: DraftJsonRow;
+    index: number;
+    update: (patch: DraftJsonRow) => void;
+  }) => ReactNode;
+  addLabel?: string;
+}) {
+  const rows = parseDraftJsonRows(value);
+  const visibleRows = rows.length ? rows : [emptyRow];
+  const commit = (nextRows: DraftJsonRow[]) => onChange(stringifyDraftRows(nextRows));
+
+  return (
+    <div className="rounded-[1.35rem] bg-slate-50 p-3 ring-1 ring-slate-100">
+      <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <p className="text-xs font-black text-slate-700">{title}</p>
+          {hint ? <p className="mt-1 text-[11px] font-bold leading-5 text-slate-400">{hint}</p> : null}
+        </div>
+        <button
+          type="button"
+          onClick={() => commit([...rows, emptyRow])}
+          className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-xl bg-violet-700 px-3 text-[11px] font-black text-white transition hover:bg-violet-800"
+        >
+          <Plus className="h-3.5 w-3.5" /> {addLabel}
+        </button>
+      </div>
+      <div className="space-y-3">
+        {visibleRows.map((row, index) => (
+          <div key={index} className="rounded-2xl bg-white p-3 ring-1 ring-slate-100">
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <span className="text-[11px] font-black text-slate-400">مورد {String(index + 1).toLocaleString("fa-IR")}</span>
+              <button
+                type="button"
+                onClick={() => commit(rows.filter((_, i) => i !== index))}
+                className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-xl bg-rose-50 px-2 text-[11px] font-black text-rose-600 ring-1 ring-rose-100 hover:bg-rose-100"
+              >
+                <Trash2 className="h-3.5 w-3.5" /> حذف
+              </button>
+            </div>
+            {renderRow({
+              row,
+              index,
+              update: (patch) => {
+                const base = rows.length ? rows : [emptyRow];
+                const next = base.map((item, i) => (i === index ? { ...item, ...patch } : item));
+                commit(next);
+              },
+            })}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function NeedFields({
   draft,
   set,
@@ -2986,21 +3119,40 @@ function NeedFields({
           />
         </Field>
       </div>
+
       <div className="mt-3 space-y-3">
-        <Field label="راه‌حل فعلی / Context" hint="این فیلد قدیمی برای متن کلی مسئله نگه داشته شده است.">
+        <Field label="راه‌حل فعلی / Context" hint="متن کلی زمینه مشکل؛ اگر راه‌حل‌های کاربران را پایین‌تر وارد کنی، کارت‌های صفحه جزئیات از همان لیست ساخته می‌شوند.">
           <TextArea
             value={draft.currentSolution}
             onChange={(v) => set("currentSolution", v)}
             rows={3}
           />
         </Field>
-        <Field label="راه‌حل‌های فعلی کاربران" hint='JSON یا هر خط یک راه‌حل؛ نمونه JSON: [{"title":"اکسل","description":"پیگیری دستی با اکسل"}]'>
-          <TextArea
-            value={draft.currentSolutions}
-            onChange={(v) => set("currentSolutions", v)}
-            rows={4}
-          />
-        </Field>
+
+        <StructuredRowsEditor
+          title="راه‌حل‌های فعلی کاربران"
+          hint="هر مورد اینجا در بخش «راه‌حل‌های فعلی کاربران» صفحه جزئیات نمایش داده می‌شود."
+          value={draft.currentSolutions}
+          onChange={(value) => set("currentSolutions", value)}
+          emptyRow={{ title: "", description: "", badge: "" }}
+          addLabel="افزودن راه‌حل"
+          renderRow={({ row, update }) => (
+            <div className="grid gap-3 md:grid-cols-[1fr_160px]">
+              <Field label="عنوان راه‌حل">
+                <TextInput value={String(row.title ?? "")} onChange={(v) => update({ title: v })} placeholder="مثلاً اکسل و پیامک دستی" />
+              </Field>
+              <Field label="برچسب">
+                <TextInput value={String(row.badge ?? "")} onChange={(v) => update({ badge: v })} placeholder="فعلی، دستی…" />
+              </Field>
+              <div className="md:col-span-2">
+                <Field label="توضیح کوتاه">
+                  <TextArea value={String(row.description ?? "")} onChange={(v) => update({ description: v })} rows={2} placeholder="کاربرها الان چطور این نیاز را دور می‌زنند؟" />
+                </Field>
+              </div>
+            </div>
+          )}
+        />
+
         <Field label="صورت مسئله">
           <TextArea
             value={draft.problem}
@@ -3015,45 +3167,78 @@ function NeedFields({
             rows={3}
           />
         </Field>
-        <div className="grid gap-3 md:grid-cols-2">
-          <Field label="محصولات مرتبط" hint="هر خط slug یک محصول یا JSON با title/slug/subtitle.">
-            <TextArea
-              value={draft.relatedProductSlugs}
-              onChange={(v) => set("relatedProductSlugs", v)}
-              rows={4}
-            />
-          </Field>
-          <Field label="محصولات مرتبط دستی" hint='اختیاری؛ JSON مثل [{"title":"نام محصول","slug":"product-slug","subtitle":"توضیح کوتاه"}]'>
-            <TextArea
-              value={draft.relatedProducts}
-              onChange={(v) => set("relatedProducts", v)}
-              rows={4}
-            />
-          </Field>
-          <Field label="نیازهای مشابه" hint="هر خط slug یک نیاز مشابه یا JSON.">
-            <TextArea
-              value={draft.similarNeedSlugs}
-              onChange={(v) => set("similarNeedSlugs", v)}
-              rows={4}
-            />
-          </Field>
-          <Field label="نیازهای مشابه دستی" hint='اختیاری؛ JSON مثل [{"title":"عنوان نیاز","slug":"need-slug","support":12}]'>
-            <TextArea
-              value={draft.similarNeeds}
-              onChange={(v) => set("similarNeeds", v)}
-              rows={4}
-            />
-          </Field>
-        </div>
-        <Field label="مسیر سفارشی نیاز تا محصول" hint='مراحل ثابت رواج خودکار نمایش داده می‌شوند؛ این بخش فقط مرحله‌های اختصاصی را اضافه می‌کند. JSON یا هر خط یک مرحله.'>
-          <TextArea
-            value={draft.timelineSteps}
-            onChange={(v) => set("timelineSteps", v)}
-            rows={4}
-          />
-        </Field>
+
+        <StructuredRowsEditor
+          title="محصولات مرتبط"
+          hint="slug محصول را وارد کن؛ اگر محصول هنوز در دیتابیس نیست، عنوان و زیرعنوان هم بنویس تا در صفحه نیاز نمایش داده شود."
+          value={draft.relatedProducts}
+          onChange={(value) => set("relatedProducts", value)}
+          emptyRow={{ title: "", slug: "", subtitle: "" }}
+          addLabel="افزودن محصول مرتبط"
+          renderRow={({ row, update }) => (
+            <div className="grid gap-3 md:grid-cols-3">
+              <Field label="عنوان نمایشی">
+                <TextInput value={String(row.title ?? "")} onChange={(v) => update({ title: v })} placeholder="نام محصول" />
+              </Field>
+              <Field label="Slug محصول">
+                <TextInput value={String(row.slug ?? "")} onChange={(v) => update({ slug: v })} placeholder="product-slug" />
+              </Field>
+              <Field label="زیرعنوان">
+                <TextInput value={String(row.subtitle ?? "")} onChange={(v) => update({ subtitle: v })} placeholder="توضیح کوتاه" />
+              </Field>
+            </div>
+          )}
+        />
+
+        <StructuredRowsEditor
+          title="نیازهای مشابه"
+          hint="slug نیاز مشابه را وارد کن؛ عنوان و مقدار حمایت فقط برای نمایش دستی استفاده می‌شود."
+          value={draft.similarNeeds}
+          onChange={(value) => set("similarNeeds", value)}
+          emptyRow={{ title: "", slug: "", support: "" }}
+          addLabel="افزودن نیاز مشابه"
+          renderRow={({ row, update }) => (
+            <div className="grid gap-3 md:grid-cols-[1fr_1fr_120px]">
+              <Field label="عنوان نمایشی">
+                <TextInput value={String(row.title ?? "")} onChange={(v) => update({ title: v })} placeholder="عنوان نیاز" />
+              </Field>
+              <Field label="Slug نیاز">
+                <TextInput value={String(row.slug ?? "")} onChange={(v) => update({ slug: v })} placeholder="need-slug" />
+              </Field>
+              <Field label="حمایت">
+                <TextInput value={String(row.support ?? "")} onChange={(v) => update({ support: v.replace(/[^0-9]/g, "") })} placeholder="0" />
+              </Field>
+            </div>
+          )}
+        />
+
+        <StructuredRowsEditor
+          title="مسیر سفارشی نیاز تا محصول"
+          hint="مراحل ثابت رواج خودکار در صفحه جزئیات می‌آیند؛ اینجا فقط مراحل اختصاصی همین نیاز را کم، زیاد یا ویرایش کن."
+          value={draft.timelineSteps}
+          onChange={(value) => set("timelineSteps", value)}
+          emptyRow={{ title: "", date: "", done: false }}
+          addLabel="افزودن مرحله مسیر"
+          renderRow={({ row, update }) => (
+            <div className="grid gap-3 md:grid-cols-[1fr_180px_150px]">
+              <Field label="عنوان مرحله">
+                <TextInput value={String(row.title ?? "")} onChange={(v) => update({ title: v })} placeholder="مثلاً طراحی MVP" />
+              </Field>
+              <Field label="زمان/وضعیت نمایشی">
+                <TextInput value={String(row.date ?? "")} onChange={(v) => update({ date: v })} placeholder="مثلاً هفته آینده" />
+              </Field>
+              <Field label="انجام شده؟">
+                <Select value={row.done === true ? "true" : "false"} onChange={(v) => update({ done: v === "true" })}>
+                  <option value="false">در انتظار</option>
+                  <option value="true">انجام شده</option>
+                </Select>
+              </Field>
+            </div>
+          )}
+        />
+
         <div className="grid gap-3 md:grid-cols-[1fr_220px]">
-          <Field label="آخرین آپدیت سازنده" hint="اگر خالی باشد، در صفحه جزئیات نیازی نمایش داده نمی‌شود.">
+          <Field label="آخرین آپدیت سازنده" hint="اگر خالی باشد، در صفحه جزئیات هیچ باکس آخرین آپدیت نمایش داده نمی‌شود.">
             <TextArea
               value={draft.builderUpdateText}
               onChange={(v) => set("builderUpdateText", v)}

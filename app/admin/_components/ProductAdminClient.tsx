@@ -1312,9 +1312,6 @@ function ProductListCard({ product, onQuickStatus, onDelete }: { product: AdminP
             <Link href={`/admin/products/${encodeURIComponent(product.id)}`} className="admin-soft-link bg-violet-50 text-violet-700 ring-violet-100 hover:bg-violet-100">
               <Eye className="h-3.5 w-3.5" /> جزئیات محصول
             </Link>
-            <Link href={`/admin/products/${encodeURIComponent(product.id)}/edit`} className="admin-soft-link bg-slate-100 text-slate-700 ring-slate-200 hover:bg-slate-200">
-              <PencilLine className="h-3.5 w-3.5" /> ویرایش
-            </Link>
             <SmartReviewActions product={product} onQuickStatus={onQuickStatus} />
             <Link href={`/products/${encodeURIComponent(product.slug)}`} target="_blank" className="admin-soft-link bg-blue-50 text-blue-700 ring-blue-100 hover:bg-blue-100">
               <ExternalLink className="h-3.5 w-3.5" /> نمای عمومی
@@ -2678,10 +2675,7 @@ function ProductEditor({
                   {saving || uploading !== null ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
                   {uploading !== null ? "در حال آپلود فایل…" : draft.id ? "ثبت تغییرات محصول" : "ثبت محصول"}
                 </Button>
-              ) : (
-                <Badge tone="slate">تغییر ثبت‌نشده‌ای وجود ندارد</Badge>
-              )}
-              {showCancel ? <Button variant="secondary" onClick={onCancel} className="w-full">انصراف / بازگشت</Button> : null}
+              ) : null}
             </div>
           </Section>
 
