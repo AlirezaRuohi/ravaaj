@@ -3016,7 +3016,7 @@ function StructuredRowsEditor({
         {visibleRows.map((row, index) => (
           <div key={index} className="rounded-2xl bg-white p-3 ring-1 ring-slate-100">
             <div className="mb-3 flex items-center justify-between gap-2">
-              <span className="text-[11px] font-black text-slate-400">مورد {String(index + 1).toLocaleString("fa-IR")}</span>
+              <span className="text-[11px] font-black text-slate-400">مورد {(index + 1).toLocaleString("fa-IR")}</span>
               <button
                 type="button"
                 onClick={() => commit(rows.filter((_, i) => i !== index))}
