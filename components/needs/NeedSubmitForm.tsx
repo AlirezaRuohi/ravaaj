@@ -18,10 +18,12 @@ import {
   Link2,
   ListChecks,
   Loader2,
+  Plus,
   Rocket,
   Send,
   Tag,
   Upload,
+  Trash2,
   X,
   type LucideIcon,
 } from "lucide-react";
@@ -310,6 +312,142 @@ function TagEditor({ tags, value, onValue, onAdd, onRemove }: { tags: string[]; 
         </div>
       ) : null}
       <FieldHint>حداکثر ۶ برچسب؛ برای جستجو و اتصال به محصول‌های مرتبط استفاده می‌شود.</FieldHint>
+    </div>
+  );
+}
+
+
+type NeedStructuredRow = Record<string, string | boolean | undefined>;
+type NeedStructuredField = {
+  key: string;
+  label: string;
+  placeholder?: string;
+  type?: "input" | "textarea" | "select";
+  options?: { value: string; label: string }[];
+};
+
+function parseNeedStructuredRows(value: string, fields: NeedStructuredField[]) {
+  return value
+    .split(/\n+/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => {
+      const parts = line.split("|").map((part) => part.trim());
+      const row: NeedStructuredRow = {};
+      fields.forEach((field, index) => {
+        const raw = parts[index] ?? "";
+        row[field.key] = field.type === "select" ? raw === "true" : raw;
+      });
+      return row;
+    });
+}
+
+function stringifyNeedStructuredRows(rows: NeedStructuredRow[], fields: NeedStructuredField[]) {
+  return rows
+    .map((row) => {
+      const parts = fields.map((field) => {
+        const value = row[field.key];
+        if (typeof value === "boolean") return value ? "true" : "false";
+        return String(value ?? "").trim();
+      });
+      while (parts.length > 0 && !parts[parts.length - 1]) parts.pop();
+      return parts.join(" | ");
+    })
+    .filter(Boolean)
+    .join("\n");
+}
+
+function NeedStructuredRowsEditor({
+  title,
+  hint,
+  value,
+  onChange,
+  fields,
+  emptyRow,
+  addLabel,
+}: {
+  title: string;
+  hint?: string;
+  value: string;
+  onChange: (value: string) => void;
+  fields: NeedStructuredField[];
+  emptyRow: NeedStructuredRow;
+  addLabel: string;
+}) {
+  const [rows, setRows] = useState<NeedStructuredRow[]>(() => parseNeedStructuredRows(value, fields));
+
+  useEffect(() => {
+    setRows(parseNeedStructuredRows(value, fields));
+    // fields are static for each editor instance; sync only from saved form value.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value]);
+
+  function commit(nextRows: NeedStructuredRow[]) {
+    setRows(nextRows);
+    onChange(stringifyNeedStructuredRows(nextRows, fields));
+  }
+
+  function updateRow(index: number, patch: NeedStructuredRow) {
+    commit(rows.map((row, rowIndex) => (rowIndex === index ? { ...row, ...patch } : row)));
+  }
+
+  function removeRow(index: number) {
+    commit(rows.filter((_, rowIndex) => rowIndex !== index));
+  }
+
+  return (
+    <div className="rounded-[1.35rem] border border-slate-200 bg-white p-3 shadow-sm shadow-slate-100/70">
+      <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <FieldLabel>{title}</FieldLabel>
+          {hint ? <FieldHint>{hint}</FieldHint> : null}
+        </div>
+        <button type="button" onClick={() => setRows((current) => [...current, { ...emptyRow }])} className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-2xl bg-violet-700 px-4 text-xs font-black text-white transition hover:bg-violet-800">
+          <Plus className="h-4 w-4" /> {addLabel}
+        </button>
+      </div>
+      {rows.length === 0 ? (
+        <button type="button" onClick={() => setRows([{ ...emptyRow }])} className="w-full rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-5 text-center text-xs font-black text-slate-400 transition hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700">
+          هنوز موردی اضافه نشده؛ برای شروع کلیک کن.
+        </button>
+      ) : (
+        <div className="space-y-3">
+          {rows.map((row, index) => (
+            <div key={index} className="rounded-2xl border border-slate-100 bg-slate-50/70 p-3">
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <span className="text-[11px] font-black text-slate-500">مورد {(index + 1).toLocaleString("fa-IR")}</span>
+                <button type="button" onClick={() => removeRow(index)} className="inline-flex h-8 items-center justify-center gap-1 rounded-xl border border-rose-100 bg-white px-2.5 text-[10px] font-black text-rose-500 transition hover:bg-rose-50">
+                  <Trash2 className="h-3.5 w-3.5" /> حذف
+                </button>
+              </div>
+              <div className="grid gap-3 md:grid-cols-2">
+                {fields.map((field) => {
+                  const fieldValue = typeof row[field.key] === "boolean" ? (row[field.key] ? "true" : "false") : String(row[field.key] ?? "");
+                  if (field.type === "textarea") {
+                    return <div key={field.key} className="md:col-span-2"><TextArea value={fieldValue} onChange={(next) => updateRow(index, { [field.key]: next })} placeholder={field.placeholder} rows={2} /></div>;
+                  }
+                  if (field.type === "select") {
+                    return (
+                      <div key={field.key}>
+                        <FieldLabel>{field.label}</FieldLabel>
+                        <select value={fieldValue || "false"} onChange={(event) => updateRow(index, { [field.key]: event.target.value === "true" })} className="h-12 w-full rounded-2xl border border-slate-200 bg-white px-4 text-sm font-bold text-slate-800 outline-none transition focus:border-violet-400 focus:ring-4 focus:ring-violet-100">
+                          {(field.options ?? []).map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                        </select>
+                      </div>
+                    );
+                  }
+                  return (
+                    <div key={field.key}>
+                      <FieldLabel>{field.label}</FieldLabel>
+                      <TextInput value={fieldValue} onChange={(next) => updateRow(index, { [field.key]: next })} placeholder={field.placeholder} dir={field.key === "slug" || field.key === "support" ? "ltr" : "rtl"} />
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

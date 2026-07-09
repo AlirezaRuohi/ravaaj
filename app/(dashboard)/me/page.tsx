@@ -4278,6 +4278,140 @@ type NeedEditValues = {
   demoUrl: string;
 };
 
+type DashboardStructuredRow = Record<string, string | boolean | undefined>;
+type DashboardStructuredField = {
+  key: string;
+  label: string;
+  placeholder?: string;
+  type?: "input" | "textarea" | "select";
+  options?: { value: string; label: string }[];
+};
+
+function parseDashboardStructuredRows(value: string, fields: DashboardStructuredField[]) {
+  return value
+    .split(/\n+/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => {
+      const parts = line.split("|").map((part) => part.trim());
+      const row: DashboardStructuredRow = {};
+      fields.forEach((field, index) => {
+        const raw = parts[index] ?? "";
+        row[field.key] = field.type === "select" ? raw === "true" : raw;
+      });
+      return row;
+    });
+}
+
+function stringifyDashboardStructuredRows(rows: DashboardStructuredRow[], fields: DashboardStructuredField[]) {
+  return rows
+    .map((row) => {
+      const parts = fields.map((field) => {
+        const value = row[field.key];
+        if (typeof value === "boolean") return value ? "true" : "false";
+        return String(value ?? "").trim();
+      });
+      while (parts.length > 0 && !parts[parts.length - 1]) parts.pop();
+      return parts.join(" | ");
+    })
+    .filter(Boolean)
+    .join("\n");
+}
+
+function DashboardStructuredRowsEditor({
+  title,
+  hint,
+  value,
+  onChange,
+  fields,
+  emptyRow,
+  addLabel,
+}: {
+  title: string;
+  hint?: string;
+  value: string;
+  onChange: (value: string) => void;
+  fields: DashboardStructuredField[];
+  emptyRow: DashboardStructuredRow;
+  addLabel: string;
+}) {
+  const [rows, setRows] = useState<DashboardStructuredRow[]>(() => parseDashboardStructuredRows(value, fields));
+
+  useEffect(() => {
+    setRows(parseDashboardStructuredRows(value, fields));
+    // fields are intentionally static per editor instance; syncing only on value keeps empty rows usable before typing.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value]);
+
+  function commit(nextRows: DashboardStructuredRow[]) {
+    setRows(nextRows);
+    onChange(stringifyDashboardStructuredRows(nextRows, fields));
+  }
+
+  function updateRow(index: number, patch: DashboardStructuredRow) {
+    commit(rows.map((row, rowIndex) => (rowIndex === index ? { ...row, ...patch } : row)));
+  }
+
+  function removeRow(index: number) {
+    commit(rows.filter((_, rowIndex) => rowIndex !== index));
+  }
+
+  return (
+    <div className="rounded-[1.35rem] border border-slate-100 bg-white/75 p-3 shadow-sm shadow-slate-100/60">
+      <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <p className="text-sm font-black text-slate-900">{title}</p>
+          {hint ? <p className="mt-1 text-[11px] font-bold leading-5 text-slate-400">{hint}</p> : null}
+        </div>
+        <button type="button" onClick={() => setRows((current) => [...current, { ...emptyRow }])} className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-violet-700 px-3 text-[11px] font-black text-white transition hover:bg-violet-800">
+          <Plus className="h-3.5 w-3.5" /> {addLabel}
+        </button>
+      </div>
+      {rows.length === 0 ? (
+        <button type="button" onClick={() => setRows([{ ...emptyRow }])} className="flex w-full items-center justify-center rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-5 text-center text-xs font-black text-slate-400 transition hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700">
+          هنوز موردی ثبت نشده؛ برای اضافه کردن کلیک کن.
+        </button>
+      ) : (
+        <div className="space-y-3">
+          {rows.map((row, index) => (
+            <div key={index} className="rounded-2xl border border-slate-100 bg-slate-50/70 p-3">
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <span className="text-[11px] font-black text-slate-500">مورد {(index + 1).toLocaleString("fa-IR")}</span>
+                <button type="button" onClick={() => removeRow(index)} className="inline-flex h-8 items-center justify-center gap-1 rounded-xl border border-rose-100 bg-white px-2.5 text-[10px] font-black text-rose-500 transition hover:bg-rose-50">
+                  <Trash2 className="h-3.5 w-3.5" /> حذف
+                </button>
+              </div>
+              <div className="grid gap-3 md:grid-cols-2">
+                {fields.map((field) => {
+                  const fieldValue = typeof row[field.key] === "boolean" ? (row[field.key] ? "true" : "false") : String(row[field.key] ?? "");
+                  if (field.type === "textarea") {
+                    return <div key={field.key} className="md:col-span-2"><DashboardEditTextArea label={field.label} value={fieldValue} onChange={(next) => updateRow(index, { [field.key]: next })} placeholder={field.placeholder} rows={2} /></div>;
+                  }
+                  if (field.type === "select") {
+                    return (
+                      <label key={field.key} className="block">
+                        <span className="mb-1.5 block text-xs font-black text-slate-600">{field.label}</span>
+                        <select
+                          value={fieldValue || "false"}
+                          onChange={(event) => updateRow(index, { [field.key]: event.target.value === "true" })}
+                          className="h-11 w-full rounded-2xl border border-slate-200 bg-white px-3 text-sm font-bold text-slate-800 outline-none transition focus:border-violet-300 focus:ring-4 focus:ring-violet-100"
+                        >
+                          {(field.options ?? []).map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                        </select>
+                      </label>
+                    );
+                  }
+                  return <DashboardEditInput key={field.key} label={field.label} value={fieldValue} onChange={(next) => updateRow(index, { [field.key]: next })} placeholder={field.placeholder} dir={field.key === "slug" || field.key === "support" ? "ltr" : "rtl"} />;
+                })}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function needCurrentSolutionsToText(items: DashboardNeedCurrentSolution[] = []) {
   return items.map((item) => [item.title, item.description, item.badge].filter(Boolean).join(" | ")).join("\n");
 }
@@ -4467,20 +4601,34 @@ function NeedsDashboardPanel() {
           <p className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-sm font-bold text-slate-400">هنوز نیازی ثبت نکرده‌ای. از دکمهٔ «ثبت نیاز جدید» شروع کن.</p>
         ) : (
           <>
-          <div className="grid items-stretch gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="grid items-stretch gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {pageItems.map((n) => (
-              <div key={n.slug} className={cn("group relative h-full transition-all duration-200 ease-out", removing === n.slug && "scale-95 opacity-0")}>
-                <button type="button" onClick={() => setSelectedNeed(n)} className="flex h-full w-full flex-col rounded-2xl border border-slate-100 bg-white p-4 text-right shadow-sm transition group-hover:-translate-y-0.5 group-hover:border-violet-200 group-hover:shadow-md">
-                  <div className="mb-1 flex items-center justify-between gap-2">
-                    <span className="rounded-full bg-sky-50 px-2 py-0.5 text-[10px] font-black text-sky-600">{reviewStatusFa(n.status)}</span>
-                    <span className="text-[10px] font-black text-slate-400">{n.category}</span>
+              <article key={n.slug} className={cn("group flex h-full flex-col overflow-hidden rounded-[1.6rem] border border-slate-100 bg-white text-right shadow-sm shadow-slate-100 transition-all duration-200 ease-out hover:-translate-y-0.5 hover:border-violet-200 hover:shadow-xl hover:shadow-violet-100/60", removing === n.slug && "scale-95 opacity-0")}>
+                <button type="button" onClick={() => setSelectedNeed(n)} className="flex flex-1 flex-col text-right">
+                  <div className="relative h-28 overflow-hidden bg-gradient-to-br from-violet-50 via-sky-50 to-white">
+                    {n.cover ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={n.cover} alt={n.title} className="h-full w-full object-cover transition duration-500 group-hover:scale-105" />
+                    ) : (
+                      <div className="grid h-full w-full place-items-center text-sky-300"><ClipboardList className="h-10 w-10" /></div>
+                    )}
+                    <span className="absolute right-3 top-3 rounded-full bg-white/90 px-2.5 py-1 text-[10px] font-black text-sky-600 shadow-sm ring-1 ring-sky-100">{reviewStatusFa(n.status)}</span>
+                    {n.category ? <span className="absolute left-3 top-3 rounded-full bg-white/90 px-2.5 py-1 text-[10px] font-black text-slate-500 shadow-sm ring-1 ring-slate-100">{n.category}</span> : null}
                   </div>
-                  <p className="line-clamp-1 pl-14 text-sm font-black text-slate-900 group-hover:text-violet-700">{n.title}</p>
-                  <p className="mt-1 line-clamp-2 min-h-[3rem] text-xs font-bold leading-6 text-slate-500">{n.subtitle}</p>
-                  <p className="mt-auto pt-2 text-[11px] font-black text-violet-600">{toFa(n.wants)} حمایت · {toFa(n.testers)} حاضر به تست</p>
+                  <div className="flex flex-1 flex-col p-4">
+                    <h3 className="line-clamp-1 text-base font-black leading-7 text-slate-950 transition group-hover:text-violet-700">{n.title}</h3>
+                    <p className="mt-1 line-clamp-2 min-h-[3.25rem] text-xs font-bold leading-6 text-slate-500">{n.summary || n.subtitle || n.description}</p>
+                    <div className="mt-4 grid grid-cols-2 gap-2 text-center">
+                      <span className="rounded-2xl bg-violet-50 px-3 py-2 text-[11px] font-black text-violet-700 ring-1 ring-violet-100">{toFa(n.wants)} حمایت</span>
+                      <span className="rounded-2xl bg-emerald-50 px-3 py-2 text-[11px] font-black text-emerald-700 ring-1 ring-emerald-100">{toFa(n.testers)} تستر</span>
+                    </div>
+                  </div>
                 </button>
-                <CardHoverActions editLabel="مدیریت نیاز" onEdit={(e) => { e.preventDefault(); setSelectedNeed(n); }} onDelete={(e) => { e.preventDefault(); setConfirmDel(n); }} />
-              </div>
+                <div className="grid grid-cols-2 gap-2 border-t border-slate-100 bg-slate-50/50 p-3">
+                  <button type="button" onClick={() => setSelectedNeed(n)} className="inline-flex h-10 items-center justify-center gap-1.5 rounded-2xl bg-violet-700 px-3 text-xs font-black text-white transition hover:bg-violet-800"><Pencil className="h-3.5 w-3.5" /> مدیریت</button>
+                  <button type="button" onClick={() => setConfirmDel(n)} className="inline-flex h-10 items-center justify-center gap-1.5 rounded-2xl border border-rose-100 bg-white px-3 text-xs font-black text-rose-500 transition hover:bg-rose-50"><Trash2 className="h-3.5 w-3.5" /> حذف</button>
+                </div>
+              </article>
             ))}
           </div>
           <Paginator page={page} pageCount={pageCount} onChange={setPage} total={total} perPage={9} />
@@ -4882,10 +5030,58 @@ function NeedManageDetail({
 
           <SectionShell title="بخش‌های صفحه جزئیات نیاز" icon={LayoutGrid}>
             <div className="grid gap-3">
-              <DashboardEditTextArea label="راه‌حل‌های فعلی کاربران" value={needValues.currentSolutionsText} onChange={(v) => setNeedField("currentSolutionsText", v)} rows={4} placeholder="عنوان | توضیح | برچسب" hint="هر خط یک راه‌حل؛ مثال: اکسل دستی | مدیرها فعلاً با اکسل پیگیری می‌کنند | رایج" />
-              <DashboardEditTextArea label="محصولات مرتبط" value={needValues.relatedProductsText} onChange={(v) => setNeedField("relatedProductsText", v)} rows={4} placeholder="slug | عنوان | توضیح کوتاه" hint="هر خط یک محصول؛ اگر slug محصول واقعی باشد، اطلاعات واقعی محصول جایگزین می‌شود." />
-              <DashboardEditTextArea label="نیازهای مشابه" value={needValues.similarNeedsText} onChange={(v) => setNeedField("similarNeedsText", v)} rows={4} placeholder="slug | عنوان | تعداد حمایت" />
-              <DashboardEditTextArea label="مسیر سفارشی نیاز تا محصول" value={needValues.timelineStepsText} onChange={(v) => setNeedField("timelineStepsText", v)} rows={4} placeholder="عنوان مرحله | تاریخ/وضعیت | true/false" hint="مسیر ثابت رواج همیشه نمایش داده می‌شود؛ این‌ها کنار آن اضافه می‌شوند." />
+              <DashboardStructuredRowsEditor
+                title="راه‌حل‌های فعلی کاربران"
+                hint="بدون فرمت‌نویسی؛ هر راه‌حل را با عنوان، توضیح و برچسب جدا مدیریت کن."
+                value={needValues.currentSolutionsText}
+                onChange={(v) => setNeedField("currentSolutionsText", v)}
+                emptyRow={{ title: "", description: "", badge: "" }}
+                addLabel="افزودن راه‌حل"
+                fields={[
+                  { key: "title", label: "عنوان راه‌حل", placeholder: "مثلاً اکسل دستی" },
+                  { key: "badge", label: "برچسب", placeholder: "فعلی / دستی / گران" },
+                  { key: "description", label: "توضیح کوتاه", placeholder: "کاربرها الان چطور این نیاز را حل می‌کنند؟", type: "textarea" },
+                ]}
+              />
+              <DashboardStructuredRowsEditor
+                title="محصولات مرتبط"
+                hint="محصول‌های مرتبط را مثل کارت واقعی مدیریت کن؛ اگر slug محصول وجود داشته باشد، دیتای اصلی محصول جایگزین می‌شود."
+                value={needValues.relatedProductsText}
+                onChange={(v) => setNeedField("relatedProductsText", v)}
+                emptyRow={{ slug: "", title: "", subtitle: "" }}
+                addLabel="افزودن محصول"
+                fields={[
+                  { key: "slug", label: "Slug محصول", placeholder: "product-slug" },
+                  { key: "title", label: "عنوان نمایشی", placeholder: "نام محصول" },
+                  { key: "subtitle", label: "توضیح کوتاه", placeholder: "مثلاً مدیریت کارهای تیمی" },
+                ]}
+              />
+              <DashboardStructuredRowsEditor
+                title="نیازهای مشابه"
+                hint="نیازهای مشابه را به‌صورت آیتم‌های جدا اضافه کن؛ دیگر نیازی به کاما یا خط جدا نیست."
+                value={needValues.similarNeedsText}
+                onChange={(v) => setNeedField("similarNeedsText", v)}
+                emptyRow={{ slug: "", title: "", support: "" }}
+                addLabel="افزودن نیاز"
+                fields={[
+                  { key: "slug", label: "Slug نیاز", placeholder: "need-slug" },
+                  { key: "title", label: "عنوان نمایشی", placeholder: "عنوان نیاز مشابه" },
+                  { key: "support", label: "تعداد حمایت", placeholder: "0" },
+                ]}
+              />
+              <DashboardStructuredRowsEditor
+                title="مسیر سفارشی نیاز تا محصول"
+                hint="مراحل ثابت رواج خودکار نمایش داده می‌شوند؛ اینجا فقط مسیر اختصاصی همین نیاز را اضافه یا ویرایش کن."
+                value={needValues.timelineStepsText}
+                onChange={(v) => setNeedField("timelineStepsText", v)}
+                emptyRow={{ title: "", date: "", done: false }}
+                addLabel="افزودن مرحله"
+                fields={[
+                  { key: "title", label: "عنوان مرحله", placeholder: "مثلاً طراحی MVP" },
+                  { key: "date", label: "زمان / وضعیت", placeholder: "مثلاً هفته آینده" },
+                  { key: "done", label: "وضعیت", type: "select", options: [{ value: "false", label: "در انتظار" }, { value: "true", label: "انجام شده" }] },
+                ]}
+              />
               <DashboardEditTextArea label="آخرین آپدیت سازنده" value={needValues.builderUpdateText} onChange={(v) => setNeedField("builderUpdateText", v)} rows={3} hint="اگر خالی باشد، بخش آخرین آپدیت در صفحه عمومی نمایش داده نمی‌شود." />
             </div>
           </SectionShell>
