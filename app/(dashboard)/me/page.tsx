@@ -4206,14 +4206,23 @@ function ProductsDashboardPanel() {
 
 
 const REVIEW_STATUS_LABEL: Record<string, string> = {
-  published: "منتشر شده",
+  approved: "تأییدشده",
+  published: "منتشرشده",
+  pending: "در انتظار بررسی",
   pending_review: "در انتظار بررسی",
+  in_review: "در حال بررسی",
+  needs_edit: "نیازمند اصلاح",
   needs_changes: "نیازمند اصلاح",
-  rejected: "رد شده",
+  rejected: "ردشده",
   draft: "پیش‌نویس",
+  paused: "متوقف‌شده",
+  hidden: "مخفی",
+  removed: "حذف‌شده",
+  archived: "آرشیوشده",
 };
 function reviewStatusFa(status: string) {
-  return REVIEW_STATUS_LABEL[status] ?? status;
+  const normalized = String(status ?? "").trim();
+  return REVIEW_STATUS_LABEL[normalized] ?? normalized || "نامشخص";
 }
 
 type DashboardNeedCurrentSolution = { title: string; description: string; badge?: string };
@@ -4438,7 +4447,10 @@ function needSimilarNeedsToText(items: DashboardNeedSimilarNeed[] = []) {
 }
 
 function needTimelineToText(items: DashboardNeedTimelineStep[] = []) {
-  return items.map((item) => [item.title, item.date, typeof item.done === "boolean" ? String(item.done) : ""].filter(Boolean).join(" | ")).join("\n");
+  return items
+    .filter((item) => item.title?.trim())
+    .map((item) => [item.title, item.date ?? "", typeof item.done === "boolean" ? String(item.done) : ""].join(" | "))
+    .join("\n");
 }
 
 function needEditValuesFromItem(item: MyNeed): NeedEditValues {
@@ -4829,6 +4841,10 @@ function NeedManageDetail({
   const [needValues, setNeedValues] = useState<NeedEditValues>(() => normalizeNeedEditValues(needEditValuesFromItem(item)));
   const [savingNeedChanges, setSavingNeedChanges] = useState(false);
   const [needEditError, setNeedEditError] = useState<string | null>(null);
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }, [item.slug]);
 
   useEffect(() => {
     const next = normalizeNeedEditValues(needEditValuesFromItem(item));

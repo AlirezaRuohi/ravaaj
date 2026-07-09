@@ -276,9 +276,17 @@ function SectionCard({ title, description, icon, children }: { title: string; de
 
 type AdminTimelineRow = { title: string; date: string; done: boolean };
 
+const DEFAULT_ADMIN_NEED_TIMELINE_ROWS: AdminTimelineRow[] = [
+  { title: "ثبت نیاز", date: "شروع مسیر", done: true },
+  { title: "اعتبارسنجی با کاربران", date: "در انتظار مشارکت", done: false },
+  { title: "جمع‌آوری حمایت و تستر", date: "در حال پیگیری", done: false },
+  { title: "دعوت سازنده یا همراهی", date: "پس از رسیدن به شواهد کافی", done: false },
+  { title: "ساخت نسخه اولیه محصول", date: "پس از شروع همراهی", done: false },
+];
+
 function parseAdminTimelineRows(value: string): AdminTimelineRow[] {
   const text = value.trim();
-  if (!text) return [];
+  if (!text) return DEFAULT_ADMIN_NEED_TIMELINE_ROWS.map((row) => ({ ...row }));
   try {
     const parsed = JSON.parse(text);
     if (Array.isArray(parsed)) {
@@ -290,8 +298,8 @@ function parseAdminTimelineRows(value: string): AdminTimelineRow[] {
           if (!title) return null;
           return {
             title,
-            date: String(item.date ?? item.status ?? item.time ?? "").trim(),
-            done: typeof item.done === "boolean" ? item.done : ["true", "1", "done", "yes", "انجام شده", "انجام‌شده"].includes(String(item.done ?? "").trim().toLowerCase()),
+            date: ["true", "false", "1", "0", "done", "yes", "no", "انجام شده", "انجام‌شده", "در انتظار"].includes(String(item.date ?? item.status ?? item.time ?? "").trim().toLowerCase()) ? "" : String(item.date ?? item.status ?? item.time ?? "").trim(),
+            done: typeof item.done === "boolean" ? item.done : ["true", "1", "done", "yes", "completed", "انجام شده", "انجام‌شده", "تکمیل شده", "تکمیل‌شده"].includes(String(item.done ?? item.status ?? "").trim().toLowerCase()),
           };
         })
         .filter((row): row is AdminTimelineRow => row !== null);
@@ -303,7 +311,7 @@ function parseAdminTimelineRows(value: string): AdminTimelineRow[] {
     .filter(Boolean)
     .map((line) => {
       const [title, date, done] = line.split("|").map((part) => part.trim());
-      return { title: title || line, date: date || "", done: ["true", "1", "done", "yes", "انجام شده", "انجام‌شده"].includes((done ?? "").toLowerCase()) };
+      return { title: title || line, date: ["true", "false", "1", "0", "done", "yes", "no", "انجام شده", "انجام‌شده", "در انتظار"].includes((date ?? "").toLowerCase()) ? "" : date || "", done: ["true", "1", "done", "yes", "completed", "انجام شده", "انجام‌شده", "تکمیل شده", "تکمیل‌شده"].includes((done ?? "").toLowerCase()) };
     });
 }
 
@@ -316,10 +324,10 @@ function stringifyAdminTimelineRows(rows: AdminTimelineRow[]) {
 
 function AdminTimelineEditor({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   const rows = parseAdminTimelineRows(value);
-  const visibleRows = rows.length ? rows : [{ title: "", date: "", done: false }];
+  const visibleRows = rows.length ? rows : DEFAULT_ADMIN_NEED_TIMELINE_ROWS.map((row) => ({ ...row }));
   const commit = (nextRows: AdminTimelineRow[]) => onChange(stringifyAdminTimelineRows(nextRows));
   const updateRow = (index: number, patch: Partial<AdminTimelineRow>) => {
-    const base = rows.length ? rows : [{ title: "", date: "", done: false }];
+    const base = rows.length ? rows : DEFAULT_ADMIN_NEED_TIMELINE_ROWS.map((row) => ({ ...row }));
     commit(base.map((row, rowIndex) => (rowIndex === index ? { ...row, ...patch } : row)));
   };
   const moveRow = (index: number, direction: -1 | 1) => {
@@ -336,7 +344,7 @@ function AdminTimelineEditor({ value, onChange }: { value: string; onChange: (va
       <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
         <div>
           <FieldLabel>مسیر یک نیاز تا محصول</FieldLabel>
-          <FieldHint>همه مرحله‌ها را ادمین مدیریت می‌کند؛ ترتیب همین آیتم‌ها در صفحه جزئیات نمایش داده می‌شود.</FieldHint>
+          <FieldHint>مسیر با مرحله‌های پیش‌فرض رواج شروع می‌شود؛ ادمین می‌تواند مرحله‌ها را کم، زیاد، ویرایش یا جابه‌جا کند.</FieldHint>
         </div>
         <button type="button" onClick={() => commit([...rows, { title: "", date: "", done: false }])} className="inline-flex h-10 items-center gap-1.5 rounded-2xl bg-violet-700 px-4 text-xs font-black text-white transition hover:bg-violet-800">
           <Plus className="h-4 w-4" /> افزودن مرحله

@@ -136,14 +136,33 @@ function faNeedDate(d: Date): string {
 }
 
 function splitManagedLine(line: string) {
-  return line.split("|").map((part) => part.trim()).filter(Boolean);
+  return line.split("|").map((part) => part.trim());
 }
 
-function truthyDone(value: string): boolean | undefined {
-  const clean = value.trim().toLowerCase();
-  if (["true", "1", "done", "yes", "انجام شده", "انجام‌شده"].includes(clean)) return true;
-  if (["false", "0", "todo", "no", "در انتظار"].includes(clean)) return false;
+export const DEFAULT_NEED_TIMELINE_STEPS: NeedTimelineStep[] = [
+  { title: "ثبت نیاز", date: "شروع مسیر", done: true },
+  { title: "اعتبارسنجی با کاربران", date: "در انتظار مشارکت", done: false },
+  { title: "جمع‌آوری حمایت و تستر", date: "در حال پیگیری", done: false },
+  { title: "دعوت سازنده یا همراهی", date: "پس از رسیدن به شواهد کافی", done: false },
+  { title: "ساخت نسخه اولیه محصول", date: "پس از شروع همراهی", done: false },
+];
+
+function defaultNeedTimelineSteps(): NeedTimelineStep[] {
+  return DEFAULT_NEED_TIMELINE_STEPS.map((step) => ({ ...step }));
+}
+
+function truthyDone(value: unknown): boolean | undefined {
+  if (typeof value === "boolean") return value;
+  const clean = str(value).trim().toLowerCase();
+  if (["true", "1", "done", "yes", "completed", "complete", "انجام شده", "انجام‌شده", "انجام شد", "تکمیل شده", "تکمیل‌شده"].includes(clean)) return true;
+  if (["false", "0", "todo", "no", "pending", "planned", "در انتظار", "انجام نشده", "انجام‌نشده"].includes(clean)) return false;
   return undefined;
+}
+
+function timelineDateFrom(value: unknown): string | undefined {
+  const text = str(value);
+  if (!text) return undefined;
+  return truthyDone(text) === undefined ? text : undefined;
 }
 
 function parseManagedProducts(value: unknown): ManagedProductRef[] {
@@ -184,16 +203,17 @@ function parseTimelineSteps(value: unknown): NeedTimelineStep[] {
   const rows = objectArray(value)
     .map((item) => ({
       title: str(item.title ?? item.name ?? item.label),
-      date: str(item.date ?? item.status ?? item.time ?? item.dueAt) || undefined,
-      done: typeof item.done === "boolean" ? item.done : truthyDone(str(item.done ?? item.completed ?? item.isDone)),
+      date: timelineDateFrom(item.date ?? item.time ?? item.dueAt ?? item.status),
+      done: truthyDone(item.done ?? item.completed ?? item.isDone ?? item.status) ?? false,
     }))
-    .filter((item) => item.title)
-    .map((item) => ({ ...item, done: item.done ?? false }));
+    .filter((item) => item.title);
   if (rows.length) return rows;
-  return stringArray(value).map((line) => {
-    const [title, date, done] = splitManagedLine(line);
-    return { title: title || line, date, done: truthyDone(done ?? "") ?? false };
-  });
+  return stringArray(value)
+    .map((line) => {
+      const [title, date, done] = splitManagedLine(line);
+      return { title: title || line, date: timelineDateFrom(date), done: truthyDone(done) ?? false };
+    })
+    .filter((item) => item.title);
 }
 
 function builderUpdateFrom(meta: JsonRecord): { text: string; date?: string } | null {
@@ -322,7 +342,8 @@ export async function dbGetNeedDetailBySlug(rawSlug: string): Promise<NeedDetail
   if (currentSolutions.length === 0 && n.problem) {
     currentSolutions.push({ title: "صورت مسئله", description: n.problem, badge: "مسئله اصلی" });
   }
-  const timelineSteps = parseTimelineSteps(meta.timelineSteps ?? meta.customTimeline);
+  const parsedTimelineSteps = parseTimelineSteps(meta.timelineSteps ?? meta.customTimeline);
+  const timelineSteps = parsedTimelineSteps.length ? parsedTimelineSteps : defaultNeedTimelineSteps();
   const builderUpdate = builderUpdateFrom(meta);
   return {
     paymentDistribution: dist.rows,
@@ -381,7 +402,7 @@ function buildNeedMetadata(input: NeedSubmission) {
   const similarNeeds = parseManagedNeeds(input.similarNeeds).slice(0, 8);
   const similarNeedSlugs = stringArray(input.similarNeedSlugs).slice(0, 8);
   const currentSolutions = parseCurrentSolutions(input.currentSolutions).slice(0, 8);
-  const timelineSteps = parseTimelineSteps(input.timelineSteps).slice(0, 8);
+  const timelineSteps = (parseTimelineSteps(input.timelineSteps).length ? parseTimelineSteps(input.timelineSteps) : defaultNeedTimelineSteps()).slice(0, 8);
   const builderUpdateText = str(input.builderUpdateText);
   return {
     summary,

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db/prisma";
 import { getSessionUserId } from "@/lib/auth/session";
+import { DEFAULT_NEED_TIMELINE_STEPS } from "@/lib/data/needs";
 
 export const dynamic = "force-dynamic";
 
@@ -47,10 +48,29 @@ function normalizeSimilarNeeds(value: unknown) {
     .filter((item) => item.slug || item.title);
 }
 
+function truthyDone(value: unknown): boolean | undefined {
+  if (typeof value === "boolean") return value;
+  const clean = str(value).toLowerCase();
+  if (["true", "1", "done", "yes", "completed", "انجام شده", "انجام‌شده", "تکمیل شده", "تکمیل‌شده"].includes(clean)) return true;
+  if (["false", "0", "todo", "no", "pending", "planned", "در انتظار", "انجام نشده", "انجام‌نشده"].includes(clean)) return false;
+  return undefined;
+}
+
+function timelineDateFrom(value: unknown): string {
+  const text = str(value);
+  if (!text) return "";
+  return truthyDone(text) === undefined ? text : "";
+}
+
 function normalizeTimeline(value: unknown) {
-  return objectArray(value)
-    .map((item) => ({ title: str(item.title), date: str(item.date), done: typeof item.done === "boolean" ? item.done : ["true", "1", "done", "yes", "انجام شده", "انجام‌شده"].includes(str(item.done).toLowerCase()) }))
+  const rows = objectArray(value)
+    .map((item) => ({
+      title: str(item.title ?? item.name ?? item.label),
+      date: timelineDateFrom(item.date ?? item.time ?? item.dueAt ?? item.status),
+      done: truthyDone(item.done ?? item.completed ?? item.isDone ?? item.status) ?? false,
+    }))
     .filter((item) => item.title);
+  return rows.length ? rows : DEFAULT_NEED_TIMELINE_STEPS.map((step) => ({ ...step }));
 }
 
 export async function GET() {

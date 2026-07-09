@@ -3,6 +3,7 @@ import { Prisma, ReviewStatus, RiskLevel } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { slugify as makeSlug, decodeSlug } from "@/lib/slugify";
 import { getNeedRank, listRankedNeeds } from "@/lib/data/ranking";
+import { DEFAULT_NEED_TIMELINE_STEPS } from "@/lib/data/needs";
 
 export type ContentEntity = "needs" | "campaigns";
 export type ContentAdminContext = { actorEmail?: string; actorAdminId?: string };
@@ -399,7 +400,7 @@ function buildNeedMeta(payload: ContentSavePayload, existingMeta: unknown, args:
   const relatedProductSlugs = stringArray(payload.relatedProductSlugs ?? meta.relatedProductSlugs ?? meta.relatedProductSlug);
   const similarNeedSlugs = stringArray(payload.similarNeedSlugs ?? meta.similarNeedSlugs ?? meta.similarNeedSlug);
   const currentSolutions = safeJson(payload.currentSolutions ?? meta.currentSolutions, []);
-  const timelineSteps = safeJson(payload.timelineSteps ?? meta.timelineSteps ?? meta.customTimeline, []);
+  const timelineSteps = safeJson(payload.timelineSteps ?? meta.timelineSteps ?? meta.customTimeline, DEFAULT_NEED_TIMELINE_STEPS);
   const relatedProducts = safeJson(payload.relatedProducts ?? meta.relatedProducts, []);
   const similarNeeds = safeJson(payload.similarNeeds ?? meta.similarNeeds, []);
   const builderUpdateText = str(payload.builderUpdateText ?? meta.builderUpdateText);
@@ -492,7 +493,7 @@ function toAdminNeed(n: any, rankInfo?: NeedAdminRank | null) {
     similarNeeds: safeJson(meta.similarNeeds, []),
     similarNeedSlugs: stringArray(meta.similarNeedSlugs ?? meta.similarNeedSlug),
     currentSolutions: safeJson(meta.currentSolutions, []),
-    timelineSteps: safeJson(meta.timelineSteps ?? meta.customTimeline, []),
+    timelineSteps: safeJson(meta.timelineSteps ?? meta.customTimeline, DEFAULT_NEED_TIMELINE_STEPS),
     builderUpdateText: str(meta.builderUpdateText ?? asRecord(meta.builderUpdate).text),
     builderUpdateAt: str(meta.builderUpdateAt ?? asRecord(meta.builderUpdate).date),
     allowPublic: meta.allowPublic ?? true,

@@ -51,6 +51,17 @@ type NeedSubmitFormProps = {
   successSecondaryLabel?: string;
 };
 
+const DEFAULT_NEED_TIMELINE_TEXT = [
+  { title: "ثبت نیاز", date: "شروع مسیر", done: true },
+  { title: "اعتبارسنجی با کاربران", date: "در انتظار مشارکت", done: false },
+  { title: "جمع‌آوری حمایت و تستر", date: "در حال پیگیری", done: false },
+  { title: "دعوت سازنده یا همراهی", date: "پس از رسیدن به شواهد کافی", done: false },
+  { title: "ساخت نسخه اولیه محصول", date: "پس از شروع همراهی", done: false },
+]
+  .map((item) => [item.title, item.date, String(item.done)].join(" | "))
+  .join("\n");
+
+
 interface NeedForm {
   title: string;
   slug: string;
@@ -93,7 +104,7 @@ const INITIAL: NeedForm = {
   relatedProducts: "",
   similarNeedSlugs: "",
   similarNeeds: "",
-  timelineSteps: "",
+  timelineSteps: DEFAULT_NEED_TIMELINE_TEXT,
   coverImageUrl: "",
   coverImageName: "",
   allowPublic: true,
@@ -336,7 +347,7 @@ function parseNeedStructuredRows(value: string, fields: NeedStructuredField[]) {
       const row: NeedStructuredRow = {};
       fields.forEach((field, index) => {
         const raw = parts[index] ?? "";
-        row[field.key] = field.type === "select" ? raw === "true" : raw;
+        row[field.key] = field.type === "select" ? ["true", "1", "done", "yes", "انجام شده", "انجام‌شده", "تکمیل شده", "تکمیل‌شده"].includes(raw.toLowerCase()) : raw;
       });
       return row;
     });
@@ -785,7 +796,7 @@ export default function NeedSubmitForm({
                 </div>
                 <NeedStructuredRowsEditor
                   title="مسیر یک نیاز تا محصول"
-                  hint="مرحله‌های مسیر را خودت بساز؛ ترتیب همین آیتم‌ها در صفحه جزئیات نمایش داده می‌شود و هیچ مرحله ثابت اجباری اضافه نمی‌شود."
+                  hint="مسیر با مرحله‌های پیش‌فرض رواج شروع می‌شود؛ می‌توانی مرحله‌ها را کم، زیاد، ویرایش یا جابه‌جا کنی."
                   value={form.timelineSteps}
                   onChange={(timelineSteps) => patch({ timelineSteps })}
                   fields={[

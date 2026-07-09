@@ -472,6 +472,18 @@ function jsonText(value: unknown) {
 
 type DraftJsonRow = Record<string, string | boolean | number | undefined>;
 
+const DEFAULT_NEED_TIMELINE_DRAFT_ROWS: DraftJsonRow[] = [
+  { title: "ثبت نیاز", date: "شروع مسیر", done: true },
+  { title: "اعتبارسنجی با کاربران", date: "در انتظار مشارکت", done: false },
+  { title: "جمع‌آوری حمایت و تستر", date: "در حال پیگیری", done: false },
+  { title: "دعوت سازنده یا همراهی", date: "پس از رسیدن به شواهد کافی", done: false },
+  { title: "ساخت نسخه اولیه محصول", date: "پس از شروع همراهی", done: false },
+];
+
+function defaultNeedTimelineDraftText() {
+  return stringifyDraftRows(DEFAULT_NEED_TIMELINE_DRAFT_ROWS);
+}
+
 function parseDraftJsonRows(value: string): DraftJsonRow[] {
   const text = value.trim();
   if (!text || text === "[]") return [];
@@ -595,7 +607,7 @@ function draftFromItem(item: AdminContent, entity: Entity): Draft {
     relatedProductSlugs: "",
     similarNeeds: relationDraftText(item.similarNeeds, item.similarNeedSlugs, "need"),
     similarNeedSlugs: "",
-    timelineSteps: jsonText(item.timelineSteps),
+    timelineSteps: parseDraftJsonRows(jsonText(item.timelineSteps)).length ? jsonText(item.timelineSteps) : defaultNeedTimelineDraftText(),
     builderUpdateText: item.builderUpdateText ?? "",
     builderUpdateAt: toLocalInput(item.builderUpdateAt),
     allowPublic: String(item.allowPublic ?? true),
@@ -3226,7 +3238,7 @@ function NeedFields({
 
         <StructuredRowsEditor
           title="مسیر یک نیاز تا محصول"
-          hint="همه مرحله‌های مسیر این نیاز را همین‌جا مدیریت کن؛ ترتیب آیتم‌ها همان ترتیب نمایش در صفحه جزئیات است."
+          hint="مسیر با مرحله‌های پیش‌فرض رواج شروع می‌شود؛ ادمین می‌تواند مرحله‌ها را کم، زیاد، ویرایش یا جابه‌جا کند."
           value={draft.timelineSteps}
           onChange={(value) => set("timelineSteps", value)}
           emptyRow={{ title: "", date: "", done: false }}
