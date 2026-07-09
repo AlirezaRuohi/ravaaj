@@ -4222,7 +4222,7 @@ const REVIEW_STATUS_LABEL: Record<string, string> = {
 };
 function reviewStatusFa(status: string) {
   const normalized = String(status ?? "").trim();
-  return REVIEW_STATUS_LABEL[normalized] ?? normalized || "نامشخص";
+  return REVIEW_STATUS_LABEL[normalized] ?? (normalized || "نامشخص");
 }
 
 type DashboardNeedCurrentSolution = { title: string; description: string; badge?: string };
