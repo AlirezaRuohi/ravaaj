@@ -1386,10 +1386,10 @@ function HoverActionButton({ label, icon: Icon, onClick, danger }: { label: stri
 }
 
 // لایهٔ شناورِ اکشن‌ها که زیرِ نشانِ وضعیت (بالا-چپ کارت) و با انیمیشن وارد می‌شود.
-function CardHoverActions({ onEdit, onDelete }: { onEdit: (e: ReactMouseEvent<HTMLButtonElement>) => void; onDelete: (e: ReactMouseEvent<HTMLButtonElement>) => void }) {
+function CardHoverActions({ onEdit, onDelete, editLabel = "مدیریت" }: { onEdit: (e: ReactMouseEvent<HTMLButtonElement>) => void; onDelete: (e: ReactMouseEvent<HTMLButtonElement>) => void; editLabel?: string }) {
   return (
     <div className="absolute left-5 top-14 z-20 flex -translate-x-2 translate-y-1 scale-95 gap-2 opacity-0 transition-all duration-300 ease-out focus-within:translate-x-0 focus-within:translate-y-0 focus-within:scale-100 focus-within:opacity-100 group-hover:translate-x-0 group-hover:translate-y-0 group-hover:scale-100 group-hover:opacity-100">
-      <HoverActionButton label="مدیریت محصول" icon={Pencil} onClick={onEdit} />
+      <HoverActionButton label={editLabel} icon={Pencil} onClick={onEdit} />
       <HoverActionButton label="حذف" icon={Trash2} onClick={onDelete} danger />
     </div>
   );
@@ -4148,7 +4148,7 @@ function ProductsDashboardPanel() {
             {pagedProducts.map((item) => (
               <div key={item.slug || item.title} className={cn("group relative transition-all duration-200 ease-out", removing === item.slug && "scale-95 opacity-0")}>
                 <WorkItemCard item={item} onOpen={() => setSelectedProduct(item)} />
-                <CardHoverActions onEdit={(e) => { e.stopPropagation(); setSelectedProduct(item); }} onDelete={(e) => { e.stopPropagation(); setConfirmDel(item); }} />
+                <CardHoverActions editLabel="مدیریت محصول" onEdit={(e) => { e.stopPropagation(); setSelectedProduct(item); }} onDelete={(e) => { e.stopPropagation(); setConfirmDel(item); }} />
               </div>
             ))}
           </div>
@@ -4216,7 +4216,137 @@ function reviewStatusFa(status: string) {
   return REVIEW_STATUS_LABEL[status] ?? status;
 }
 
-type MyNeed = { slug: string; title: string; subtitle: string; description?: string; category: string; status: string; wants: number; testers: number; cover: string; createdAt: string };
+type DashboardNeedCurrentSolution = { title: string; description: string; badge?: string };
+type DashboardNeedRelatedProduct = { slug: string; title?: string; subtitle?: string };
+type DashboardNeedSimilarNeed = { slug: string; title?: string; support?: number };
+type DashboardNeedTimelineStep = { title: string; date?: string; done?: boolean };
+
+type MyNeed = {
+  slug: string;
+  title: string;
+  subtitle: string;
+  summary?: string;
+  description?: string;
+  category: string;
+  status: string;
+  wants: number;
+  testers: number;
+  willingToPay?: number;
+  followers?: number;
+  collectedAmount?: number;
+  cover: string;
+  solutionStatus?: string;
+  expectedPrice?: string;
+  urgency?: string;
+  tags?: string[];
+  referenceUrl?: string;
+  targetAudience?: string;
+  currentSolution?: string;
+  currentSolutions?: DashboardNeedCurrentSolution[];
+  relatedProducts?: DashboardNeedRelatedProduct[];
+  similarNeeds?: DashboardNeedSimilarNeed[];
+  timelineSteps?: DashboardNeedTimelineStep[];
+  builderUpdateText?: string;
+  builderUpdateAt?: string;
+  stage?: string;
+  problem?: string;
+  solution?: string;
+  demoUrl?: string;
+  createdAt: string;
+};
+
+type NeedEditValues = {
+  title: string;
+  summary: string;
+  description: string;
+  category: string;
+  solutionStatus: string;
+  expectedPrice: string;
+  urgency: string;
+  tagsText: string;
+  referenceUrl: string;
+  targetAudience: string;
+  currentSolution: string;
+  currentSolutionsText: string;
+  relatedProductsText: string;
+  similarNeedsText: string;
+  timelineStepsText: string;
+  builderUpdateText: string;
+  stage: string;
+  problem: string;
+  solution: string;
+  demoUrl: string;
+};
+
+function needCurrentSolutionsToText(items: DashboardNeedCurrentSolution[] = []) {
+  return items.map((item) => [item.title, item.description, item.badge].filter(Boolean).join(" | ")).join("\n");
+}
+
+function needRelatedProductsToText(items: DashboardNeedRelatedProduct[] = []) {
+  return items.map((item) => [item.slug, item.title, item.subtitle].filter(Boolean).join(" | ")).join("\n");
+}
+
+function needSimilarNeedsToText(items: DashboardNeedSimilarNeed[] = []) {
+  return items.map((item) => [item.slug, item.title, item.support ? String(item.support) : ""].filter(Boolean).join(" | ")).join("\n");
+}
+
+function needTimelineToText(items: DashboardNeedTimelineStep[] = []) {
+  return items.map((item) => [item.title, item.date, typeof item.done === "boolean" ? String(item.done) : ""].filter(Boolean).join(" | ")).join("\n");
+}
+
+function needEditValuesFromItem(item: MyNeed): NeedEditValues {
+  return {
+    title: item.title ?? "",
+    summary: item.summary ?? item.subtitle ?? "",
+    description: item.description ?? item.subtitle ?? "",
+    category: item.category ?? "",
+    solutionStatus: item.solutionStatus ?? "",
+    expectedPrice: item.expectedPrice ?? "",
+    urgency: item.urgency ?? "",
+    tagsText: dashboardTextFromList(item.tags ?? []),
+    referenceUrl: item.referenceUrl ?? "",
+    targetAudience: item.targetAudience ?? "",
+    currentSolution: item.currentSolution ?? "",
+    currentSolutionsText: needCurrentSolutionsToText(item.currentSolutions),
+    relatedProductsText: needRelatedProductsToText(item.relatedProducts),
+    similarNeedsText: needSimilarNeedsToText(item.similarNeeds),
+    timelineStepsText: needTimelineToText(item.timelineSteps),
+    builderUpdateText: item.builderUpdateText ?? "",
+    stage: item.stage ?? "",
+    problem: item.problem ?? "",
+    solution: item.solution ?? "",
+    demoUrl: item.demoUrl ?? "",
+  };
+}
+
+function normalizeNeedEditValues(values: NeedEditValues): NeedEditValues {
+  return {
+    title: values.title.trim(),
+    summary: values.summary.trim(),
+    description: values.description.trim(),
+    category: values.category.trim(),
+    solutionStatus: values.solutionStatus.trim(),
+    expectedPrice: values.expectedPrice.trim(),
+    urgency: values.urgency.trim(),
+    tagsText: dashboardTextFromList(dashboardListFromText(values.tagsText).slice(0, 12)),
+    referenceUrl: values.referenceUrl.trim(),
+    targetAudience: values.targetAudience.trim(),
+    currentSolution: values.currentSolution.trim(),
+    currentSolutionsText: values.currentSolutionsText.trim(),
+    relatedProductsText: values.relatedProductsText.trim(),
+    similarNeedsText: values.similarNeedsText.trim(),
+    timelineStepsText: values.timelineStepsText.trim(),
+    builderUpdateText: values.builderUpdateText.trim(),
+    stage: values.stage.trim(),
+    problem: values.problem.trim(),
+    solution: values.solution.trim(),
+    demoUrl: values.demoUrl.trim(),
+  };
+}
+
+function needEditValuesSignature(values: NeedEditValues) {
+  return JSON.stringify(normalizeNeedEditValues(values));
+}
 
 function NeedsDashboardPanel() {
   const [needs, setNeeds] = useState<MyNeed[]>([]);
@@ -4306,6 +4436,11 @@ function NeedsDashboardPanel() {
             setNeeds((ns) => ns.map((n) => (n.slug === slug ? { ...n, cover } : n)));
             setSelectedNeed((n) => (n ? { ...n, cover } : n));
           }}
+          onNeedSaved={(changes) => {
+            const slug = selectedNeed.slug;
+            setNeeds((ns) => ns.map((n) => (n.slug === slug ? { ...n, ...changes } : n)));
+            setSelectedNeed((n) => (n ? { ...n, ...changes } : n));
+          }}
         />
       ) : (
         <>
@@ -4344,7 +4479,7 @@ function NeedsDashboardPanel() {
                   <p className="mt-1 line-clamp-2 min-h-[3rem] text-xs font-bold leading-6 text-slate-500">{n.subtitle}</p>
                   <p className="mt-auto pt-2 text-[11px] font-black text-violet-600">{toFa(n.wants)} حمایت · {toFa(n.testers)} حاضر به تست</p>
                 </button>
-                <CardHoverActions onEdit={(e) => { e.preventDefault(); setEditing(n); }} onDelete={(e) => { e.preventDefault(); setConfirmDel(n); }} />
+                <CardHoverActions editLabel="مدیریت نیاز" onEdit={(e) => { e.preventDefault(); setSelectedNeed(n); }} onDelete={(e) => { e.preventDefault(); setConfirmDel(n); }} />
               </div>
             ))}
           </div>
@@ -4507,8 +4642,21 @@ function EntityDiscussionManager({ basePath, entityLabel }: { basePath: string; 
   );
 }
 
-// صفحهٔ مدیریتِ یک نیاز در داشبورد: آمار + اطلاعات + گفت‌وگوها + ویرایش/حذف.
-function NeedManageDetail({ item, onBack, onEdit, onDelete, onCoverSaved }: { item: MyNeed; onBack: () => void; onEdit: () => void; onDelete: () => void; onCoverSaved?: (cover: string) => void }) {
+// صفحهٔ مدیریتِ یک نیاز در داشبورد: فرم کامل مدیریت نیاز، تصویر، بخش‌های عمومی و گفت‌وگوها.
+function NeedManageDetail({
+  item,
+  onBack,
+  onDelete,
+  onCoverSaved,
+  onNeedSaved,
+}: {
+  item: MyNeed;
+  onBack: () => void;
+  onEdit: () => void;
+  onDelete: () => void;
+  onCoverSaved?: (cover: string) => void;
+  onNeedSaved?: (changes: Partial<MyNeed>) => void;
+}) {
   const isLive = item.status === "published" || item.status === "approved";
   const createdFa = item.createdAt ? new Date(item.createdAt).toLocaleDateString("fa-IR", { year: "numeric", month: "long", day: "numeric" }) : "—";
   const [cover, setCover] = useState(item.cover ?? "");
@@ -4516,6 +4664,24 @@ function NeedManageDetail({ item, onBack, onEdit, onDelete, onCoverSaved }: { it
   const [coverError, setCoverError] = useState("");
   const coverInputRef = useRef<HTMLInputElement>(null);
   const [uploadRule, setUploadRule] = useState<{ rule: UploadRule; onContinue: () => void } | null>(null);
+  const [savedNeedValues, setSavedNeedValues] = useState<NeedEditValues>(() => normalizeNeedEditValues(needEditValuesFromItem(item)));
+  const [needValues, setNeedValues] = useState<NeedEditValues>(() => normalizeNeedEditValues(needEditValuesFromItem(item)));
+  const [savingNeedChanges, setSavingNeedChanges] = useState(false);
+  const [needEditError, setNeedEditError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const next = normalizeNeedEditValues(needEditValuesFromItem(item));
+    setSavedNeedValues(next);
+    setNeedValues(next);
+    setCover(item.cover ?? "");
+    setNeedEditError(null);
+  }, [item.slug]);
+
+  const hasNeedChanges = needEditValuesSignature(needValues) !== needEditValuesSignature(savedNeedValues);
+
+  function setNeedField<K extends keyof NeedEditValues>(key: K, value: NeedEditValues[K]) {
+    setNeedValues((current) => ({ ...current, [key]: value }));
+  }
 
   function openUploadRule(rule: UploadRule, onContinue: () => void) {
     setUploadRule({
@@ -4525,6 +4691,88 @@ function NeedManageDetail({ item, onBack, onEdit, onDelete, onCoverSaved }: { it
         window.setTimeout(onContinue, 0);
       },
     });
+  }
+
+  async function saveNeedInfoChanges() {
+    if (savingNeedChanges) return;
+    const normalized = normalizeNeedEditValues(needValues);
+    if (!normalized.title) {
+      setNeedEditError("عنوان نیاز را وارد کن.");
+      showDashboardToast({ type: "warning", title: "عنوان نیاز را وارد کن" });
+      return;
+    }
+    if (!normalized.summary) {
+      setNeedEditError("متن کوتاه زیر عنوان کارت را وارد کن.");
+      showDashboardToast({ type: "warning", title: "متن کوتاه نیاز را وارد کن" });
+      return;
+    }
+    if (!normalized.description) {
+      setNeedEditError("توضیح کامل نیاز را وارد کن.");
+      showDashboardToast({ type: "warning", title: "توضیح کامل نیاز را وارد کن" });
+      return;
+    }
+
+    setSavingNeedChanges(true);
+    setNeedEditError(null);
+    try {
+      const res = await fetch(`/api/needs/${encodeURIComponent(item.slug)}`, {
+        method: "PATCH",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: normalized.title,
+          summary: normalized.summary,
+          subtitle: normalized.summary,
+          description: normalized.description,
+          category: normalized.category,
+          solutionStatus: normalized.solutionStatus,
+          expectedPrice: normalized.expectedPrice,
+          urgency: normalized.urgency,
+          tags: dashboardListFromText(normalized.tagsText),
+          referenceUrl: normalized.referenceUrl,
+          targetAudience: normalized.targetAudience,
+          audience: normalized.targetAudience,
+          currentSolution: normalized.currentSolution,
+          currentSolutions: normalized.currentSolutionsText,
+          relatedProducts: normalized.relatedProductsText,
+          similarNeeds: normalized.similarNeedsText,
+          timelineSteps: normalized.timelineStepsText,
+          builderUpdateText: normalized.builderUpdateText,
+          stage: normalized.stage,
+          problem: normalized.problem,
+          solution: normalized.solution,
+          demoUrl: normalized.demoUrl,
+        }),
+      });
+      if (!res.ok) throw new Error("save failed");
+      setSavedNeedValues(normalized);
+      setNeedValues(normalized);
+      onNeedSaved?.({
+        title: normalized.title,
+        summary: normalized.summary,
+        subtitle: normalized.summary,
+        description: normalized.description,
+        category: normalized.category,
+        solutionStatus: normalized.solutionStatus,
+        expectedPrice: normalized.expectedPrice,
+        urgency: normalized.urgency,
+        tags: dashboardListFromText(normalized.tagsText),
+        referenceUrl: normalized.referenceUrl,
+        targetAudience: normalized.targetAudience,
+        currentSolution: normalized.currentSolution,
+        builderUpdateText: normalized.builderUpdateText,
+        stage: normalized.stage,
+        problem: normalized.problem,
+        solution: normalized.solution,
+        demoUrl: normalized.demoUrl,
+      });
+      showDashboardToast({ type: "success", title: "تغییرات نیاز ذخیره شد" });
+    } catch {
+      setNeedEditError("ذخیره تغییرات نیاز ناموفق بود. دوباره تلاش کن.");
+      showDashboardToast({ type: "error", title: "ذخیره نیاز ناموفق بود" });
+    } finally {
+      setSavingNeedChanges(false);
+    }
   }
 
   async function saveCoverUrl(nextCover: string) {
@@ -4573,52 +4821,119 @@ function NeedManageDetail({ item, onBack, onEdit, onDelete, onCoverSaved }: { it
   return (
     <div className="dashboard-panel-enter space-y-5">
       <UploadRulesDialog rule={uploadRule?.rule ?? null} onClose={() => setUploadRule(null)} onContinue={() => uploadRule?.onContinue()} />
+
       <section className="dashboard-card p-4 sm:p-5 lg:p-6">
         <button type="button" onClick={onBack} className="mb-4 inline-flex items-center gap-1.5 text-[12px] font-black text-violet-700 transition hover:text-violet-900"><ChevronRight className="h-4 w-4" /> بازگشت به فهرست نیازها</button>
-        <div className="flex items-start justify-between gap-3">
+        <div className="flex flex-col justify-between gap-4 xl:flex-row xl:items-start">
           <div className="flex min-w-0 items-center gap-3">
             <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-sky-50 text-sky-600"><ClipboardList className="h-6 w-6" /></span>
             <div className="min-w-0">
-              <h2 className="line-clamp-1 text-lg font-black text-slate-950">{item.title}</h2>
-              <p className="mt-0.5 text-[11px] font-bold text-slate-400">{item.category || "نیاز"} · ثبت در {createdFa}</p>
+              <div className="mb-1 flex flex-wrap items-center gap-2">
+                <span className="rounded-full bg-sky-50 px-2.5 py-1 text-[10px] font-black text-sky-600">{reviewStatusFa(item.status)}</span>
+                <span className="text-[11px] font-bold text-slate-400">ثبت در {createdFa}</span>
+              </div>
+              <h2 className="break-words text-xl font-black leading-tight text-slate-950 sm:text-2xl">{needValues.title || item.title}</h2>
+              <p className="mt-1 line-clamp-2 max-w-3xl text-sm font-bold leading-7 text-slate-500">{needValues.summary || item.subtitle}</p>
             </div>
           </div>
-          <span className="shrink-0 rounded-full bg-sky-50 px-2.5 py-1 text-[10px] font-black text-sky-600">{reviewStatusFa(item.status)}</span>
-        </div>
-        <p className="mt-3 whitespace-pre-wrap text-[13px] font-semibold leading-7 text-slate-600">{item.description || item.subtitle}</p>
-        <div className="mt-4 rounded-2xl border border-slate-100 bg-slate-50 p-3">
-          <p className="mb-2 text-[12px] font-black text-slate-700">تصویر نیاز</p>
-          {cover ? (
-            <img src={cover} alt={item.title} className="mb-3 h-40 w-full rounded-xl object-cover" />
-          ) : (
-            <div className="mb-3 grid h-32 w-full place-items-center rounded-xl border border-dashed border-slate-200 bg-white text-xs font-black text-slate-300">بدون تصویر</div>
-          )}
-          <div className="flex flex-wrap gap-2">
-            <button type="button" disabled={savingCover} onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.cover, () => coverInputRef.current?.click())} className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-violet-700 px-3 py-2 text-[11px] font-black text-white transition hover:bg-violet-800 disabled:opacity-60">
-              <Upload className={cn("h-3.5 w-3.5", savingCover && "animate-pulse")} />
-              {cover ? "تغییر تصویر" : "بارگذاری تصویر"}
-            </button>
-            <input ref={coverInputRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" disabled={savingCover} onChange={(e) => { void uploadCover(e.target.files?.[0]); e.currentTarget.value = ""; }} />
-            {cover ? (
-              <button type="button" disabled={savingCover} onClick={() => { void saveCoverUrl(""); }} className="inline-flex items-center gap-1.5 rounded-xl border border-rose-100 bg-white px-3 py-2 text-[11px] font-black text-rose-600 transition hover:bg-rose-50 disabled:opacity-60">
-                <Trash2 className="h-3.5 w-3.5" /> حذف/خالی
-              </button>
-            ) : null}
+          <div className="grid w-full gap-2 sm:w-auto sm:grid-cols-2 xl:flex">
+            {isLive ? (
+              <Link href={`/needs/${encodeURIComponent(item.slug)}`} className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl border border-violet-100 bg-white px-4 text-xs font-black text-violet-700 transition hover:bg-violet-50"><Globe2 className="h-4 w-4" /> مشاهده صفحه عمومی</Link>
+            ) : (
+              <span className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl border border-slate-100 bg-slate-50 px-4 text-xs font-black text-slate-400"><Clock className="h-4 w-4" /> در انتظار تأیید</span>
+            )}
+            <button type="button" onClick={onDelete} className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl border border-rose-100 bg-white px-4 text-xs font-black text-rose-500 transition hover:bg-rose-50"><Trash2 className="h-4 w-4" /> حذف</button>
           </div>
-          {coverError ? <p className="mt-2 text-xs font-black text-rose-500">{coverError}</p> : null}
-        </div>
-        <div className="mt-4 grid grid-cols-2 gap-2">
-          <ManageStat icon={Heart} label="حمایت کاربران" value={toFa(item.wants)} tone="rose" />
-          <ManageStat icon={CheckCircle2} label="حاضر به تست" value={toFa(item.testers)} tone="emerald" />
-        </div>
-        <div className="mt-4 flex flex-wrap gap-2">
-          {isLive ? (
-            <Link href={`/needs/${encodeURIComponent(item.slug)}`} className="inline-flex items-center gap-1.5 rounded-2xl bg-gradient-to-l from-violet-700 to-violet-600 px-4 py-2.5 text-[12px] font-black text-white transition hover:-translate-y-0.5"><ArrowLeft className="h-4 w-4" /> مشاهده صفحهٔ عمومی</Link>
-          ) : null}
-          <button type="button" onClick={onEdit} className="inline-flex items-center gap-1.5 rounded-2xl border border-violet-100 bg-white px-4 py-2.5 text-[12px] font-black text-violet-700 transition hover:bg-violet-50"><Pencil className="h-4 w-4" /> ویرایش</button>
-          <button type="button" onClick={onDelete} className="inline-flex items-center gap-1.5 rounded-2xl border border-rose-100 bg-white px-4 py-2.5 text-[12px] font-black text-rose-500 transition hover:bg-rose-50"><Trash2 className="h-4 w-4" /> حذف</button>
         </div>
       </section>
+
+      <section className="grid gap-3 min-[520px]:grid-cols-2 xl:grid-cols-4">
+        <ManageStat icon={Heart} label="حمایت کاربران" value={toFa(item.wants)} tone="rose" />
+        <ManageStat icon={CheckCircle2} label="حاضر به تست" value={toFa(item.testers)} tone="emerald" />
+        <ManageStat icon={CircleDollarSign} label="آماده پرداخت" value={toFa(item.willingToPay ?? 0)} tone="orange" />
+        <ManageStat icon={Users} label="دنبال‌کننده" value={toFa(item.followers ?? 0)} tone="violet" />
+      </section>
+
+      <section className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="space-y-5">
+          <SectionShell title="ویرایش اطلاعات نیاز" icon={ClipboardList}>
+            <div className="space-y-4">
+              {needEditError ? <p className="rounded-2xl bg-rose-50 px-3 py-2.5 text-[11px] font-black text-rose-600 ring-1 ring-rose-100">{needEditError}</p> : null}
+              <div className="grid gap-3 md:grid-cols-2">
+                <DashboardEditInput label="عنوان نیاز" value={needValues.title} onChange={(v) => setNeedField("title", v)} />
+                <DashboardEditInput label="دسته‌بندی" value={needValues.category} onChange={(v) => setNeedField("category", v)} />
+                <div className="md:col-span-2"><DashboardEditTextArea label="متن کوتاه زیر عنوان کارت" value={needValues.summary} onChange={(v) => setNeedField("summary", v)} maxLength={96} rows={2} hint="همان متنی که در کارت‌های نیاز نمایش داده می‌شود." /></div>
+                <div className="md:col-span-2"><DashboardEditTextArea label="توضیح کامل نیاز" value={needValues.description} onChange={(v) => setNeedField("description", v)} rows={5} /></div>
+                <DashboardEditInput label="وضعیت راه‌حل" value={needValues.solutionStatus} onChange={(v) => setNeedField("solutionStatus", v)} placeholder="بدون راه‌حل / در حال ساخت / محصول مرتبط دارد" />
+                <DashboardEditInput label="قیمت مورد انتظار" value={needValues.expectedPrice} onChange={(v) => setNeedField("expectedPrice", v)} dir="ltr" />
+                <DashboardEditInput label="فوریت" value={needValues.urgency} onChange={(v) => setNeedField("urgency", v)} />
+                <DashboardEditInput label="مخاطب هدف" value={needValues.targetAudience} onChange={(v) => setNeedField("targetAudience", v)} />
+                <DashboardEditInput label="مرحله فعلی" value={needValues.stage} onChange={(v) => setNeedField("stage", v)} />
+                <DashboardEditInput label="لینک مرجع / نمونه" value={needValues.referenceUrl} onChange={(v) => setNeedField("referenceUrl", v)} dir="ltr" />
+                <div className="md:col-span-2"><DashboardEditTextArea label="برچسب‌ها" value={needValues.tagsText} onChange={(v) => setNeedField("tagsText", v)} rows={2} hint="هر خط یا با ویرگول جدا کن." /></div>
+                <DashboardEditTextArea label="مسئله اصلی" value={needValues.problem} onChange={(v) => setNeedField("problem", v)} rows={3} />
+                <DashboardEditTextArea label="راه‌حل پیشنهادی" value={needValues.solution} onChange={(v) => setNeedField("solution", v)} rows={3} />
+                <div className="md:col-span-2"><DashboardEditTextArea label="راه‌حل فعلی کوتاه" value={needValues.currentSolution} onChange={(v) => setNeedField("currentSolution", v)} rows={3} /></div>
+                <div className="md:col-span-2"><DashboardEditInput label="لینک دمو / نمونه اولیه" value={needValues.demoUrl} onChange={(v) => setNeedField("demoUrl", v)} dir="ltr" /></div>
+              </div>
+              <p className="border-t border-slate-100 pt-3 text-[10px] font-bold text-slate-400">دکمه «ثبت تغییرات نیاز» فقط وقتی چیزی را تغییر بدهی نمایش داده می‌شود.</p>
+            </div>
+          </SectionShell>
+
+          <SectionShell title="بخش‌های صفحه جزئیات نیاز" icon={LayoutGrid}>
+            <div className="grid gap-3">
+              <DashboardEditTextArea label="راه‌حل‌های فعلی کاربران" value={needValues.currentSolutionsText} onChange={(v) => setNeedField("currentSolutionsText", v)} rows={4} placeholder="عنوان | توضیح | برچسب" hint="هر خط یک راه‌حل؛ مثال: اکسل دستی | مدیرها فعلاً با اکسل پیگیری می‌کنند | رایج" />
+              <DashboardEditTextArea label="محصولات مرتبط" value={needValues.relatedProductsText} onChange={(v) => setNeedField("relatedProductsText", v)} rows={4} placeholder="slug | عنوان | توضیح کوتاه" hint="هر خط یک محصول؛ اگر slug محصول واقعی باشد، اطلاعات واقعی محصول جایگزین می‌شود." />
+              <DashboardEditTextArea label="نیازهای مشابه" value={needValues.similarNeedsText} onChange={(v) => setNeedField("similarNeedsText", v)} rows={4} placeholder="slug | عنوان | تعداد حمایت" />
+              <DashboardEditTextArea label="مسیر سفارشی نیاز تا محصول" value={needValues.timelineStepsText} onChange={(v) => setNeedField("timelineStepsText", v)} rows={4} placeholder="عنوان مرحله | تاریخ/وضعیت | true/false" hint="مسیر ثابت رواج همیشه نمایش داده می‌شود؛ این‌ها کنار آن اضافه می‌شوند." />
+              <DashboardEditTextArea label="آخرین آپدیت سازنده" value={needValues.builderUpdateText} onChange={(v) => setNeedField("builderUpdateText", v)} rows={3} hint="اگر خالی باشد، بخش آخرین آپدیت در صفحه عمومی نمایش داده نمی‌شود." />
+            </div>
+          </SectionShell>
+        </div>
+
+        <aside className="space-y-4">
+          <SectionShell title="ثبت تغییرات نیاز" icon={Save}>
+            {hasNeedChanges ? (
+              <button type="button" disabled={savingNeedChanges} onClick={() => { void saveNeedInfoChanges(); }} className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-l from-violet-700 to-violet-600 px-4 text-xs font-black text-white transition hover:-translate-y-0.5 hover:shadow-lg hover:shadow-violet-100 disabled:opacity-60">
+                {savingNeedChanges ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                {savingNeedChanges ? "در حال ثبت…" : "ثبت تغییرات نیاز"}
+              </button>
+            ) : (
+              <p className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-5 text-center text-xs font-black text-slate-400">هنوز تغییری برای ثبت وجود ندارد.</p>
+            )}
+          </SectionShell>
+
+          <SectionShell title="تصویر نیاز" icon={ImageIcon}>
+            <div className="overflow-hidden rounded-2xl border border-slate-100 bg-slate-50">
+              {cover ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={cover} alt={item.title} className="h-44 w-full object-cover" />
+              ) : (
+                <div className="grid h-44 w-full place-items-center text-slate-300"><ImageIcon className="h-10 w-10" /></div>
+              )}
+            </div>
+            <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-1">
+              <button type="button" disabled={savingCover} onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.cover, () => coverInputRef.current?.click())} className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-violet-700 px-3 py-2 text-[11px] font-black text-white transition hover:bg-violet-800 disabled:opacity-60">
+                <Upload className={cn("h-3.5 w-3.5", savingCover && "animate-pulse")} />
+                {cover ? "تغییر تصویر" : "بارگذاری تصویر"}
+              </button>
+              <input ref={coverInputRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" disabled={savingCover} onChange={(e) => { void uploadCover(e.target.files?.[0]); e.currentTarget.value = ""; }} />
+              {cover ? (
+                <button type="button" disabled={savingCover} onClick={() => { void saveCoverUrl(""); }} className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-rose-100 bg-white px-3 py-2 text-[11px] font-black text-rose-600 transition hover:bg-rose-50 disabled:opacity-60"><Trash2 className="h-3.5 w-3.5" /> حذف تصویر</button>
+              ) : null}
+            </div>
+            {coverError ? <p className="mt-2 text-xs font-black text-rose-500">{coverError}</p> : null}
+          </SectionShell>
+
+          <SectionShell title="دسترسی سریع" icon={Rocket}>
+            <div className="grid gap-2">
+              <Link href={`/creator/campaigns/new?need=${encodeURIComponent(item.slug)}`} className="inline-flex h-11 items-center justify-center gap-2 rounded-2xl border border-violet-100 bg-white px-4 text-xs font-black text-violet-700 transition hover:bg-violet-50"><Rocket className="h-4 w-4" /> شروع همراهی برای این نیاز</Link>
+              <Link href={`/creator/products/new?need=${encodeURIComponent(item.slug)}`} className="inline-flex h-11 items-center justify-center gap-2 rounded-2xl border border-sky-100 bg-white px-4 text-xs font-black text-sky-700 transition hover:bg-sky-50"><Box className="h-4 w-4" /> ثبت محصول مرتبط</Link>
+            </div>
+          </SectionShell>
+        </aside>
+      </section>
+
       <EntityDiscussionManager basePath={`/api/needs/${encodeURIComponent(item.slug)}`} entityLabel="نیاز" />
     </div>
   );
@@ -4884,7 +5199,7 @@ function CampaignsDashboardPanel() {
                     <p className="mt-1 line-clamp-2 min-h-[3rem] text-xs font-bold leading-6 text-slate-500">{c.subtitle}</p>
                     <p className="mt-auto pt-2 text-[11px] font-black text-violet-600">{toFa(c.supporterCount)} همراه · {toFa(c.currentAmount)} تومان</p>
                   </button>
-                  <CardHoverActions onEdit={(e) => { e.preventDefault(); setEditing(c); }} onDelete={(e) => { e.preventDefault(); setConfirmDel(c); }} />
+                  <CardHoverActions editLabel="ویرایش همراهی" onEdit={(e) => { e.preventDefault(); setEditing(c); }} onDelete={(e) => { e.preventDefault(); setConfirmDel(c); }} />
                 </div>
               );
             })}

@@ -425,21 +425,78 @@ export async function dbListNeeds() {
 export async function dbUpdateNeed(
   slug: string,
   userId: string,
-  fields: { title?: string; description?: string; category?: string; coverUrl?: string; summary?: string },
+  fields: Partial<NeedSubmission> & { coverUrl?: string },
 ) {
   const n = await prisma.need.findUnique({ where: { slug }, select: { authorUserId: true, metadata: true } });
   if (!n) return { ok: false as const, status: 404, error: "Need not found" };
   if (n.authorUserId !== userId) return { ok: false as const, status: 403, error: "Not your need" };
+
   const meta = asRecord(n.metadata);
-  const data: { title?: string; description?: string; category?: string | null; metadata?: Prisma.InputJsonValue } = {};
+  const data: {
+    title?: string;
+    description?: string;
+    category?: string | null;
+    audience?: string | null;
+    currentSolution?: string | null;
+    stage?: string | null;
+    problem?: string | null;
+    solution?: string | null;
+    demoUrl?: string | null;
+    metadata?: Prisma.InputJsonValue;
+  } = {};
+
+  const markMeta = () => {
+    data.metadata = meta as Prisma.InputJsonValue;
+  };
+
   if (typeof fields.title === "string" && fields.title.trim()) data.title = fields.title.trim();
   if (typeof fields.description === "string") data.description = fields.description.trim();
   if (typeof fields.category === "string") data.category = fields.category.trim() || null;
-  if (typeof fields.summary === "string") {
-    meta.summary = fields.summary.trim() || null;
-    meta.subtitle = fields.summary.trim() || null;
-    data.metadata = meta as Prisma.InputJsonValue;
+  if (typeof fields.targetAudience === "string" || typeof fields.audience === "string") data.audience = str(fields.targetAudience ?? fields.audience) || null;
+  if (typeof fields.currentSolution === "string") data.currentSolution = fields.currentSolution.trim() || null;
+  if (typeof fields.stage === "string") data.stage = fields.stage.trim() || null;
+  if (typeof fields.problem === "string") data.problem = fields.problem.trim() || null;
+  if (typeof fields.solution === "string") data.solution = fields.solution.trim() || null;
+  if (typeof fields.demoUrl === "string") data.demoUrl = fields.demoUrl.trim() || null;
+
+  if (typeof fields.summary === "string" || typeof fields.subtitle === "string") {
+    const summary = str(fields.summary ?? fields.subtitle);
+    meta.summary = summary || null;
+    meta.subtitle = summary || null;
+    markMeta();
   }
+
+  if (typeof fields.solutionStatus === "string") { meta.solutionStatus = fields.solutionStatus.trim() || null; markMeta(); }
+  if (typeof fields.expectedPrice === "string" || typeof fields.expectedPrice === "number") {
+    const price = Number(fields.expectedPrice);
+    meta.expectedPrice = Number.isFinite(price) && price > 0 ? price : null;
+    markMeta();
+  }
+  if (typeof fields.urgency === "string") { meta.urgency = fields.urgency.trim() || null; markMeta(); }
+  if (typeof fields.referenceUrl === "string") { meta.referenceUrl = fields.referenceUrl.trim() || null; markMeta(); }
+  if (fields.tags !== undefined) { meta.tags = stringArray(fields.tags).slice(0, 12); markMeta(); }
+
+  if (fields.currentSolutions !== undefined) { meta.currentSolutions = parseCurrentSolutions(fields.currentSolutions).slice(0, 8) as unknown as Prisma.InputJsonValue; markMeta(); }
+  if (fields.relatedProducts !== undefined || fields.relatedProductSlugs !== undefined) {
+    meta.relatedProducts = parseManagedProducts(fields.relatedProducts).slice(0, 8) as unknown as Prisma.InputJsonValue;
+    meta.relatedProductSlugs = stringArray(fields.relatedProductSlugs).slice(0, 8);
+    markMeta();
+  }
+  if (fields.similarNeeds !== undefined || fields.similarNeedSlugs !== undefined) {
+    meta.similarNeeds = parseManagedNeeds(fields.similarNeeds).slice(0, 8) as unknown as Prisma.InputJsonValue;
+    meta.similarNeedSlugs = stringArray(fields.similarNeedSlugs).slice(0, 8);
+    markMeta();
+  }
+  if (fields.timelineSteps !== undefined) { meta.timelineSteps = parseTimelineSteps(fields.timelineSteps).slice(0, 10) as unknown as Prisma.InputJsonValue; markMeta(); }
+
+  if (fields.builderUpdateText !== undefined || fields.builderUpdate !== undefined) {
+    const updateRecord = asRecord(fields.builderUpdate);
+    const text = str(fields.builderUpdateText ?? updateRecord.text ?? updateRecord.description);
+    meta.builderUpdateText = text || null;
+    meta.builderUpdateAt = text ? str(fields.builderUpdateAt ?? updateRecord.date) || new Date().toISOString() : null;
+    markMeta();
+  }
+
   if (typeof fields.coverUrl === "string") {
     const cover = fields.coverUrl.trim();
     if (cover) {
@@ -452,8 +509,9 @@ export async function dbUpdateNeed(
       delete meta.image;
       delete meta.coverImageName;
     }
-    data.metadata = meta as Prisma.InputJsonValue;
+    markMeta();
   }
+
   await prisma.need.update({ where: { slug }, data });
   return { ok: true as const };
 }
