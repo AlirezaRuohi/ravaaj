@@ -101,13 +101,26 @@ function asRecord(value: unknown): JsonRecord {
   return typeof value === "object" && value !== null && !Array.isArray(value) ? { ...(value as JsonRecord) } : {};
 }
 
+function parseJsonValue(value: unknown): unknown {
+  if (typeof value !== "string") return value;
+  const text = value.trim();
+  if (!text || !["[", "{"].includes(text[0] ?? "")) return value;
+  try {
+    return JSON.parse(text);
+  } catch {
+    return value;
+  }
+}
+
 function objectArray(value: unknown): JsonRecord[] {
-  if (!Array.isArray(value)) return [];
-  return value.filter((x): x is JsonRecord => typeof x === "object" && x !== null && !Array.isArray(x)).map((x) => ({ ...x }));
+  const parsed = parseJsonValue(value);
+  if (!Array.isArray(parsed)) return [];
+  return parsed.filter((x): x is JsonRecord => typeof x === "object" && x !== null && !Array.isArray(x)).map((x) => ({ ...x }));
 }
 
 function stringArray(value: unknown): string[] {
-  if (Array.isArray(value)) return value.map(str).filter(Boolean);
+  const parsed = parseJsonValue(value);
+  if (Array.isArray(parsed)) return parsed.map(str).filter(Boolean);
   return str(value)
     .split(/[،,\n]/g)
     .map((x) => x.trim())
@@ -169,8 +182,13 @@ function parseCurrentSolutions(value: unknown): NeedCurrentSolution[] {
 
 function parseTimelineSteps(value: unknown): NeedTimelineStep[] {
   const rows = objectArray(value)
-    .map((item) => ({ title: str(item.title), date: str(item.date) || undefined, done: typeof item.done === "boolean" ? item.done : truthyDone(str(item.done)) }))
-    .filter((item) => item.title);
+    .map((item) => ({
+      title: str(item.title ?? item.name ?? item.label),
+      date: str(item.date ?? item.status ?? item.time ?? item.dueAt) || undefined,
+      done: typeof item.done === "boolean" ? item.done : truthyDone(str(item.done ?? item.completed ?? item.isDone)),
+    }))
+    .filter((item) => item.title)
+    .map((item) => ({ ...item, done: item.done ?? false }));
   if (rows.length) return rows;
   return stringArray(value).map((line) => {
     const [title, date, done] = splitManagedLine(line);
@@ -304,10 +322,7 @@ export async function dbGetNeedDetailBySlug(rawSlug: string): Promise<NeedDetail
   if (currentSolutions.length === 0 && n.problem) {
     currentSolutions.push({ title: "صورت مسئله", description: n.problem, badge: "مسئله اصلی" });
   }
-  const customTimeline = parseTimelineSteps(meta.timelineSteps ?? meta.customTimeline);
-  const timelineSteps = customTimeline.length
-    ? [...defaultTimeline(introducedAt, n._count.discussions, n.collectedAmount).slice(0, 2), ...customTimeline]
-    : defaultTimeline(introducedAt, n._count.discussions, n.collectedAmount);
+  const timelineSteps = parseTimelineSteps(meta.timelineSteps ?? meta.customTimeline);
   const builderUpdate = builderUpdateFrom(meta);
   return {
     paymentDistribution: dist.rows,

@@ -395,6 +395,15 @@ function NeedStructuredRowsEditor({
     commit(rows.filter((_, rowIndex) => rowIndex !== index));
   }
 
+  function moveRow(index: number, direction: -1 | 1) {
+    const target = index + direction;
+    if (target < 0 || target >= rows.length) return;
+    const nextRows = [...rows];
+    const [item] = nextRows.splice(index, 1);
+    nextRows.splice(target, 0, item);
+    commit(nextRows);
+  }
+
   return (
     <div className="rounded-[1.35rem] border border-slate-200 bg-white p-3 shadow-sm shadow-slate-100/70">
       <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
@@ -414,11 +423,15 @@ function NeedStructuredRowsEditor({
         <div className="space-y-3">
           {rows.map((row, index) => (
             <div key={index} className="rounded-2xl border border-slate-100 bg-slate-50/70 p-3">
-              <div className="mb-3 flex items-center justify-between gap-2">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <span className="text-[11px] font-black text-slate-500">مورد {(index + 1).toLocaleString("fa-IR")}</span>
-                <button type="button" onClick={() => removeRow(index)} className="inline-flex h-8 items-center justify-center gap-1 rounded-xl border border-rose-100 bg-white px-2.5 text-[10px] font-black text-rose-500 transition hover:bg-rose-50">
-                  <Trash2 className="h-3.5 w-3.5" /> حذف
-                </button>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button type="button" onClick={() => moveRow(index, -1)} disabled={index === 0} className="inline-flex h-8 items-center justify-center rounded-xl border border-slate-100 bg-white px-2.5 text-[10px] font-black text-slate-500 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40">بالا</button>
+                  <button type="button" onClick={() => moveRow(index, 1)} disabled={index === rows.length - 1} className="inline-flex h-8 items-center justify-center rounded-xl border border-slate-100 bg-white px-2.5 text-[10px] font-black text-slate-500 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40">پایین</button>
+                  <button type="button" onClick={() => removeRow(index)} className="inline-flex h-8 items-center justify-center gap-1 rounded-xl border border-rose-100 bg-white px-2.5 text-[10px] font-black text-rose-500 transition hover:bg-rose-50">
+                    <Trash2 className="h-3.5 w-3.5" /> حذف
+                  </button>
+                </div>
               </div>
               <div className="grid gap-3 md:grid-cols-2">
                 {fields.map((field) => {
@@ -770,10 +783,19 @@ export default function NeedSubmitForm({
                     <FieldHint>این موارد در بخش «نیازهای مشابه» صفحه جزئیات نمایش داده می‌شوند.</FieldHint>
                   </div>
                 </div>
-                <div>
-                  <FieldLabel>مسیر سفارشی نیاز تا محصول</FieldLabel>
-                  <TextArea value={form.timelineSteps} onChange={(timelineSteps) => patch({ timelineSteps })} placeholder={"هر خط: عنوان مرحله | زمان/وضعیت اختیاری | done اختیاری\nمثلاً: طراحی نمونه اولیه | هفته آینده | false"} rows={3} />
-                </div>
+                <NeedStructuredRowsEditor
+                  title="مسیر یک نیاز تا محصول"
+                  hint="مرحله‌های مسیر را خودت بساز؛ ترتیب همین آیتم‌ها در صفحه جزئیات نمایش داده می‌شود و هیچ مرحله ثابت اجباری اضافه نمی‌شود."
+                  value={form.timelineSteps}
+                  onChange={(timelineSteps) => patch({ timelineSteps })}
+                  fields={[
+                    { key: "title", label: "عنوان مرحله", placeholder: "مثلاً طراحی نمونه اولیه" },
+                    { key: "date", label: "زمان یا وضعیت", placeholder: "مثلاً هفته آینده / انجام شده" },
+                    { key: "done", label: "وضعیت مرحله", type: "select", options: [{ value: "false", label: "در انتظار" }, { value: "true", label: "انجام شده" }] },
+                  ]}
+                  emptyRow={{ title: "", date: "", done: false }}
+                  addLabel="افزودن مرحله مسیر"
+                />
                 <div>
                   <FieldLabel>برچسب‌ها</FieldLabel>
                   <TagEditor tags={form.tags} value={tagInput} onValue={setTagInput} onAdd={addTag} onRemove={(tag) => patch({ tags: form.tags.filter((item) => item !== tag) })} />

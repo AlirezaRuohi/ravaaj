@@ -2484,39 +2484,47 @@ export default function NeedDetailsPage() {
           className="mt-3 sm:mt-4"
           hover={false}
         >
-          <div className="relative grid gap-4 md:grid-cols-5">
-            <div className="absolute bottom-8 right-6 top-8 w-px bg-gradient-to-b from-violet-200 via-violet-300 to-emerald-200 md:hidden" />
-            <div className="absolute left-8 right-8 top-6 hidden h-px bg-gradient-to-l from-violet-200 via-violet-300 to-emerald-200 md:block" />
-            {(need.timelineSteps && need.timelineSteps.length > 0 ? need.timelineSteps : [{ title: "ثبت نیاز", date: need.introducedAt ?? "—", done: true }]).map((item) => (
-              <div
-                key={item.title}
-                className="relative z-10 flex items-center gap-3 rounded-2xl bg-white p-3 ring-1 ring-slate-100 transition-colors duration-300 md:block md:bg-transparent md:p-0 md:text-center md:ring-0"
-              >
-                <span
-                  className={cn(
-                    "grid h-12 w-12 shrink-0 place-items-center rounded-full border-4 border-white shadow-lg transition duration-300 md:mx-auto",
-                    item.done
-                      ? "bg-emerald-100 text-emerald-600 shadow-emerald-100"
-                      : "bg-violet-100 text-violet-700 shadow-violet-100",
-                  )}
+          {need.timelineSteps && need.timelineSteps.length > 0 ? (
+            <div className="relative grid gap-4 md:grid-cols-5">
+              <div className="absolute bottom-8 right-6 top-8 w-px bg-gradient-to-b from-violet-200 via-violet-300 to-emerald-200 md:hidden" />
+              <div className="absolute left-8 right-8 top-6 hidden h-px bg-gradient-to-l from-violet-200 via-violet-300 to-emerald-200 md:block" />
+              {need.timelineSteps.map((item, index) => (
+                <div
+                  key={`${item.title}-${index}`}
+                  className="relative z-10 flex items-center gap-3 rounded-2xl bg-white p-3 ring-1 ring-slate-100 transition-colors duration-300 md:block md:bg-transparent md:p-0 md:text-center md:ring-0"
                 >
-                  {item.done ? (
-                    <Check className="h-5 w-5" />
-                  ) : (
-                    <Rocket className="h-5 w-5" />
-                  )}
-                </span>
-                <div>
-                  <h3 className="safe-line text-sm font-black text-[#18133D] md:mt-3">
-                    {item.title}
-                  </h3>
-                  {item.date ? (
-                    <p className="safe-line mt-1 text-[11px] font-bold leading-5 text-slate-400">{item.date}</p>
-                  ) : null}
+                  <span
+                    className={cn(
+                      "grid h-12 w-12 shrink-0 place-items-center rounded-full border-4 border-white shadow-lg transition duration-300 md:mx-auto",
+                      item.done
+                        ? "bg-emerald-100 text-emerald-600 shadow-emerald-100"
+                        : "bg-violet-100 text-violet-700 shadow-violet-100",
+                    )}
+                  >
+                    {item.done ? (
+                      <Check className="h-5 w-5" />
+                    ) : (
+                      <Rocket className="h-5 w-5" />
+                    )}
+                  </span>
+                  <div>
+                    <h3 className="safe-line text-sm font-black text-[#18133D] md:mt-3">
+                      {item.title}
+                    </h3>
+                    {item.date ? (
+                      <p className="safe-line mt-1 text-[11px] font-bold leading-5 text-slate-400">{item.date}</p>
+                    ) : null}
+                  </div>
                 </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          ) : (
+            <div className="rounded-3xl border border-dashed border-violet-100 bg-violet-50/40 px-5 py-8 text-center">
+              <Rocket className="mx-auto h-8 w-8 text-violet-500" />
+              <p className="mt-3 text-sm font-black text-slate-800">هنوز مسیری برای این نیاز ثبت نشده</p>
+              <p className="mt-2 text-xs font-bold leading-6 text-slate-500">مالک نیاز یا ادمین می‌تواند مرحله‌های مسیر تبدیل این نیاز به محصول را از صفحه مدیریت اضافه کند.</p>
+            </div>
+          )}
         </SectionCard>
 
         <section className="need-card-animate relative mt-4 overflow-hidden rounded-[1.6rem] border border-violet-100 bg-gradient-to-l from-violet-100 via-purple-50 to-white p-5 shadow-[0_18px_60px_rgba(76,29,149,0.075)] sm:rounded-[2rem] sm:p-6">

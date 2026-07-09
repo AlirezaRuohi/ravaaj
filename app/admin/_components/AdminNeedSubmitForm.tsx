@@ -10,6 +10,7 @@ import {
   Image as ImageIcon,
   Link2,
   Loader2,
+  Plus,
   Search,
   Send,
   ShieldCheck,
@@ -270,6 +271,111 @@ function SectionCard({ title, description, icon, children }: { title: string; de
       </div>
       <div className="space-y-5">{children}</div>
     </Card>
+  );
+}
+
+type AdminTimelineRow = { title: string; date: string; done: boolean };
+
+function parseAdminTimelineRows(value: string): AdminTimelineRow[] {
+  const text = value.trim();
+  if (!text) return [];
+  try {
+    const parsed = JSON.parse(text);
+    if (Array.isArray(parsed)) {
+      return parsed
+        .map((row): AdminTimelineRow | null => {
+          if (!row || typeof row !== "object" || Array.isArray(row)) return null;
+          const item = row as Record<string, unknown>;
+          const title = String(item.title ?? item.name ?? "").trim();
+          if (!title) return null;
+          return {
+            title,
+            date: String(item.date ?? item.status ?? item.time ?? "").trim(),
+            done: typeof item.done === "boolean" ? item.done : ["true", "1", "done", "yes", "انجام شده", "انجام‌شده"].includes(String(item.done ?? "").trim().toLowerCase()),
+          };
+        })
+        .filter((row): row is AdminTimelineRow => row !== null);
+    }
+  } catch {}
+  return text
+    .split(/\n+/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => {
+      const [title, date, done] = line.split("|").map((part) => part.trim());
+      return { title: title || line, date: date || "", done: ["true", "1", "done", "yes", "انجام شده", "انجام‌شده"].includes((done ?? "").toLowerCase()) };
+    });
+}
+
+function stringifyAdminTimelineRows(rows: AdminTimelineRow[]) {
+  const clean = rows
+    .map((row) => ({ title: row.title.trim(), date: row.date.trim(), done: Boolean(row.done) }))
+    .filter((row) => row.title);
+  return clean.length ? JSON.stringify(clean, null, 2) : "[]";
+}
+
+function AdminTimelineEditor({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const rows = parseAdminTimelineRows(value);
+  const visibleRows = rows.length ? rows : [{ title: "", date: "", done: false }];
+  const commit = (nextRows: AdminTimelineRow[]) => onChange(stringifyAdminTimelineRows(nextRows));
+  const updateRow = (index: number, patch: Partial<AdminTimelineRow>) => {
+    const base = rows.length ? rows : [{ title: "", date: "", done: false }];
+    commit(base.map((row, rowIndex) => (rowIndex === index ? { ...row, ...patch } : row)));
+  };
+  const moveRow = (index: number, direction: -1 | 1) => {
+    const target = index + direction;
+    if (target < 0 || target >= rows.length) return;
+    const nextRows = [...rows];
+    const [item] = nextRows.splice(index, 1);
+    nextRows.splice(target, 0, item);
+    commit(nextRows);
+  };
+
+  return (
+    <div className="rounded-[1.35rem] border border-slate-200 bg-white p-3 shadow-sm shadow-slate-100/70">
+      <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <FieldLabel>مسیر یک نیاز تا محصول</FieldLabel>
+          <FieldHint>همه مرحله‌ها را ادمین مدیریت می‌کند؛ ترتیب همین آیتم‌ها در صفحه جزئیات نمایش داده می‌شود.</FieldHint>
+        </div>
+        <button type="button" onClick={() => commit([...rows, { title: "", date: "", done: false }])} className="inline-flex h-10 items-center gap-1.5 rounded-2xl bg-violet-700 px-4 text-xs font-black text-white transition hover:bg-violet-800">
+          <Plus className="h-4 w-4" /> افزودن مرحله
+        </button>
+      </div>
+      <div className="space-y-3">
+        {visibleRows.map((row, index) => (
+          <div key={index} className="rounded-2xl border border-slate-100 bg-slate-50/70 p-3">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <span className="text-[11px] font-black text-slate-500">مرحله {(index + 1).toLocaleString("fa-IR")}</span>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button type="button" onClick={() => moveRow(index, -1)} disabled={index === 0 || !rows.length} className="inline-flex h-8 items-center rounded-xl border border-slate-100 bg-white px-2.5 text-[10px] font-black text-slate-500 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40">بالا</button>
+                <button type="button" onClick={() => moveRow(index, 1)} disabled={index === rows.length - 1 || !rows.length} className="inline-flex h-8 items-center rounded-xl border border-slate-100 bg-white px-2.5 text-[10px] font-black text-slate-500 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40">پایین</button>
+                <button type="button" onClick={() => commit(rows.filter((_, rowIndex) => rowIndex !== index))} className="inline-flex h-8 items-center gap-1 rounded-xl border border-rose-100 bg-white px-2.5 text-[10px] font-black text-rose-500 transition hover:bg-rose-50">
+                  <Trash2 className="h-3.5 w-3.5" /> حذف
+                </button>
+              </div>
+            </div>
+            <div className="grid gap-3 md:grid-cols-[1fr_1fr_160px]">
+              <div>
+                <FieldLabel>عنوان مرحله</FieldLabel>
+                <TextInput value={row.title} onChange={(title) => updateRow(index, { title })} placeholder="مثلاً طراحی نمونه اولیه" />
+              </div>
+              <div>
+                <FieldLabel>زمان یا وضعیت</FieldLabel>
+                <TextInput value={row.date} onChange={(date) => updateRow(index, { date })} placeholder="مثلاً هفته آینده" />
+              </div>
+              <div>
+                <FieldLabel>وضعیت</FieldLabel>
+                <SelectInput value={row.done ? "true" : "false"} onChange={(done) => updateRow(index, { done: done === "true" })}>
+                  <option value="false">در انتظار</option>
+                  <option value="true">انجام شده</option>
+                </SelectInput>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -595,10 +701,7 @@ export function AdminNeedSubmitForm() {
                 <TextArea value={form.similarNeeds} onChange={(similarNeeds) => patch({ similarNeeds })} placeholder={"هر خط: slug | عنوان اختیاری | تعداد حمایت اختیاری\nمثلاً: online-factor | فاکتور آنلاین | 24"} rows={3} />
               </div>
             </div>
-            <div>
-              <FieldLabel>مسیر سفارشی نیاز تا محصول</FieldLabel>
-              <TextArea value={form.timelineSteps} onChange={(timelineSteps) => patch({ timelineSteps })} placeholder={"هر خط: عنوان مرحله | زمان/وضعیت اختیاری | done اختیاری\nمثلاً: طراحی نمونه اولیه | هفته آینده | false"} rows={3} />
-            </div>
+            <AdminTimelineEditor value={form.timelineSteps} onChange={(timelineSteps) => patch({ timelineSteps })} />
             <div className="grid gap-4 sm:grid-cols-[1fr_220px]">
               <div>
                 <FieldLabel>آخرین آپدیت سازنده</FieldLabel>

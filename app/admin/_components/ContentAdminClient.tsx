@@ -2996,6 +2996,14 @@ function StructuredRowsEditor({
   const rows = parseDraftJsonRows(value);
   const visibleRows = rows.length ? rows : [emptyRow];
   const commit = (nextRows: DraftJsonRow[]) => onChange(stringifyDraftRows(nextRows));
+  const moveRow = (index: number, direction: -1 | 1) => {
+    const target = index + direction;
+    if (target < 0 || target >= rows.length) return;
+    const nextRows = [...rows];
+    const [item] = nextRows.splice(index, 1);
+    nextRows.splice(target, 0, item);
+    commit(nextRows);
+  };
 
   return (
     <div className="rounded-[1.35rem] bg-slate-50 p-3 ring-1 ring-slate-100">
@@ -3015,15 +3023,19 @@ function StructuredRowsEditor({
       <div className="space-y-3">
         {visibleRows.map((row, index) => (
           <div key={index} className="rounded-2xl bg-white p-3 ring-1 ring-slate-100">
-            <div className="mb-3 flex items-center justify-between gap-2">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <span className="text-[11px] font-black text-slate-400">مورد {(index + 1).toLocaleString("fa-IR")}</span>
-              <button
-                type="button"
-                onClick={() => commit(rows.filter((_, i) => i !== index))}
-                className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-xl bg-rose-50 px-2 text-[11px] font-black text-rose-600 ring-1 ring-rose-100 hover:bg-rose-100"
-              >
-                <Trash2 className="h-3.5 w-3.5" /> حذف
-              </button>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button type="button" onClick={() => moveRow(index, -1)} disabled={index === 0 || !rows.length} className="inline-flex h-7 cursor-pointer items-center rounded-xl bg-white px-2 text-[11px] font-black text-slate-500 ring-1 ring-slate-100 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40">بالا</button>
+                <button type="button" onClick={() => moveRow(index, 1)} disabled={index === rows.length - 1 || !rows.length} className="inline-flex h-7 cursor-pointer items-center rounded-xl bg-white px-2 text-[11px] font-black text-slate-500 ring-1 ring-slate-100 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40">پایین</button>
+                <button
+                  type="button"
+                  onClick={() => commit(rows.filter((_, i) => i !== index))}
+                  className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-xl bg-rose-50 px-2 text-[11px] font-black text-rose-600 ring-1 ring-rose-100 hover:bg-rose-100"
+                >
+                  <Trash2 className="h-3.5 w-3.5" /> حذف
+                </button>
+              </div>
             </div>
             {renderRow({
               row,
@@ -3213,8 +3225,8 @@ function NeedFields({
         />
 
         <StructuredRowsEditor
-          title="مسیر سفارشی نیاز تا محصول"
-          hint="مراحل ثابت رواج خودکار در صفحه جزئیات می‌آیند؛ اینجا فقط مراحل اختصاصی همین نیاز را کم، زیاد یا ویرایش کن."
+          title="مسیر یک نیاز تا محصول"
+          hint="همه مرحله‌های مسیر این نیاز را همین‌جا مدیریت کن؛ ترتیب آیتم‌ها همان ترتیب نمایش در صفحه جزئیات است."
           value={draft.timelineSteps}
           onChange={(value) => set("timelineSteps", value)}
           emptyRow={{ title: "", date: "", done: false }}
