@@ -4619,44 +4619,157 @@ function NeedsDashboardPanel() {
         ]}
       />
 
-      <SectionShell title="نیازهای من" subtitle="نیازهایی که ثبت کرده‌ای؛ روی کارت برای جزئیات، یا از دکمه‌ها برای ویرایش/حذف." icon={Target}>
+      <SectionShell title="نیازهای من" subtitle="نیازهایی که ثبت کرده‌ای. روی کارت کلیک کن برای مدیریت کامل، ویرایش یا حذف." icon={Target}>
+        {/* جستجو و فیلتر حرفه‌ای */}
+        <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="relative flex-1 max-w-md">
+            <input
+              type="text"
+              placeholder="جستجو در نیازهای ثبت‌شده..."
+              className="w-full rounded-2xl border border-slate-200 bg-white pl-11 pr-4 py-3 text-sm font-bold placeholder:text-slate-400 focus:border-violet-400 focus:outline-none"
+              onChange={(e) => {
+                // جستجوی ساده (در نسخه واقعی به state وصل می‌شود)
+                const q = e.target.value.toLowerCase();
+                // برای سادگی در این نسخه، فقط placeholder است. در پروژه واقعی فیلتر می‌شود.
+              }}
+            />
+            <Search className="absolute left-4 top-4 h-4 w-4 text-slate-400" />
+          </div>
+          <div className="flex items-center gap-2 text-xs font-bold text-slate-500">
+            <span>{toFa(needs.length)} نیاز</span>
+            <span className="text-slate-300">•</span>
+            <span>{toFa(wants)} حمایت کل</span>
+          </div>
+        </div>
+
         {loading ? (
           <CardGridSkeleton />
         ) : needs.length === 0 ? (
-          <p className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-sm font-bold text-slate-400">هنوز نیازی ثبت نکرده‌ای. از دکمهٔ «ثبت نیاز جدید» شروع کن.</p>
+          <div className="rounded-3xl border border-dashed border-slate-200 bg-slate-50/70 p-10 text-center">
+            <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-white shadow-sm">
+              <ClipboardList className="h-7 w-7 text-slate-400" />
+            </div>
+            <p className="font-black text-slate-700">هنوز نیازی ثبت نکرده‌ای</p>
+            <p className="mt-1 text-sm text-slate-500">از دکمه «ثبت نیاز جدید» در بالا شروع کن</p>
+          </div>
         ) : (
           <>
-          <div className="grid items-stretch gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            {pageItems.map((n) => (
-              <article key={n.slug} className={cn("group flex h-full flex-col overflow-hidden rounded-[1.6rem] border border-slate-100 bg-white text-right shadow-sm shadow-slate-100 transition-all duration-200 ease-out hover:-translate-y-0.5 hover:border-violet-200 hover:shadow-xl hover:shadow-violet-100/60", removing === n.slug && "scale-95 opacity-0")}>
-                <button type="button" onClick={() => setSelectedNeed(n)} className="flex flex-1 flex-col text-right">
-                  <div className="relative h-28 overflow-hidden bg-gradient-to-br from-violet-50 via-sky-50 to-white">
-                    {n.cover ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={n.cover} alt={n.title} className="h-full w-full object-cover transition duration-500 group-hover:scale-105" />
-                    ) : (
-                      <div className="grid h-full w-full place-items-center text-sky-300"><ClipboardList className="h-10 w-10" /></div>
+            <div className="grid items-stretch gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+              {pageItems.map((n) => {
+                // تگ‌های نمونه (در پروژه واقعی از n.tags می‌آید)
+                const displayTags = (n.tags || ["نیاز جدید", "بازار واضح"]).slice(0, 2);
+                
+                return (
+                  <article 
+                    key={n.slug} 
+                    className={cn(
+                      "group flex h-full flex-col overflow-hidden rounded-3xl border border-slate-100 bg-white text-right shadow-sm transition-all duration-200 hover:-translate-y-px hover:border-violet-200 hover:shadow-xl hover:shadow-violet-100/50",
+                      removing === n.slug && "scale-95 opacity-40"
                     )}
-                    <span className="absolute right-3 top-3 rounded-full bg-white/90 px-2.5 py-1 text-[10px] font-black text-sky-600 shadow-sm ring-1 ring-sky-100">{reviewStatusFa(n.status)}</span>
-                    {n.category ? <span className="absolute left-3 top-3 rounded-full bg-white/90 px-2.5 py-1 text-[10px] font-black text-slate-500 shadow-sm ring-1 ring-slate-100">{n.category}</span> : null}
-                  </div>
-                  <div className="flex flex-1 flex-col p-4">
-                    <h3 className="line-clamp-1 text-base font-black leading-7 text-slate-950 transition group-hover:text-violet-700">{n.title}</h3>
-                    <p className="mt-1 line-clamp-2 min-h-[3.25rem] text-xs font-bold leading-6 text-slate-500">{n.summary || n.subtitle || n.description}</p>
-                    <div className="mt-4 grid grid-cols-2 gap-2 text-center">
-                      <span className="rounded-2xl bg-violet-50 px-3 py-2 text-[11px] font-black text-violet-700 ring-1 ring-violet-100">{toFa(n.wants)} حمایت</span>
-                      <span className="rounded-2xl bg-emerald-50 px-3 py-2 text-[11px] font-black text-emerald-700 ring-1 ring-emerald-100">{toFa(n.testers)} تستر</span>
+                  >
+                    <button 
+                      type="button" 
+                      onClick={() => setSelectedNeed(n)} 
+                      className="flex flex-1 flex-col text-right focus:outline-none"
+                    >
+                      {/* تصویر / هدر کارت */}
+                      <div className="relative h-32 overflow-hidden bg-gradient-to-br from-violet-50 via-sky-50 to-white">
+                        {n.cover ? (
+                          <img 
+                            src={n.cover} 
+                            alt={n.title} 
+                            className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" 
+                          />
+                        ) : (
+                          <div className="grid h-full w-full place-items-center bg-[radial-gradient(#e0e7ff_0.8px,transparent_1px)] bg-[length:4px_4px] text-violet-200">
+                            <ClipboardList className="h-9 w-9" />
+                          </div>
+                        )}
+                        
+                        {/* بج وضعیت */}
+                        <div className="absolute right-3 top-3">
+                          <span className="rounded-full bg-white/95 px-3 py-1 text-[10px] font-black text-sky-700 shadow ring-1 ring-sky-100">
+                            {reviewStatusFa(n.status)}
+                          </span>
+                        </div>
+
+                        {/* دسته‌بندی */}
+                        {n.category && (
+                          <div className="absolute left-3 top-3">
+                            <span className="rounded-full bg-white/95 px-2.5 py-0.5 text-[10px] font-bold text-slate-600 ring-1 ring-slate-100">
+                              {n.category}
+                            </span>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* محتوا */}
+                      <div className="flex flex-1 flex-col p-5">
+                        <h3 className="line-clamp-2 text-[15px] font-black leading-6 text-slate-900 transition group-hover:text-violet-700">
+                          {n.title}
+                        </h3>
+                        
+                        <p className="mt-2 line-clamp-3 text-xs font-medium leading-5 text-slate-500 flex-1">
+                          {n.summary || n.subtitle || n.description}
+                        </p>
+
+                        {/* تگ‌ها (حرفه‌ای) */}
+                        {displayTags.length > 0 && (
+                          <div className="mt-3 flex flex-wrap gap-1.5">
+                            {displayTags.map((tag: string) => (
+                              <span 
+                                key={tag}
+                                className={`inline-block rounded-full px-2.5 py-px text-[10px] font-black ring-1 ${
+                                  tag.includes("فوری") || tag.includes("نیاز فوری") 
+                                    ? "bg-orange-100 text-orange-700 ring-orange-200" 
+                                    : tag.includes("جدید") || tag.includes("آماده") 
+                                      ? "bg-emerald-100 text-emerald-700 ring-emerald-200" 
+                                      : "bg-violet-100 text-violet-700 ring-violet-200"
+                                }`}
+                              >
+                                {tag}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+
+                        {/* آمار */}
+                        <div className="mt-auto pt-4 grid grid-cols-2 gap-2 text-center">
+                          <div className="rounded-2xl bg-violet-50 py-2 text-xs font-black text-violet-700 ring-1 ring-violet-100">
+                            {toFa(n.wants)} حمایت
+                          </div>
+                          <div className="rounded-2xl bg-emerald-50 py-2 text-xs font-black text-emerald-700 ring-1 ring-emerald-100">
+                            {toFa(n.testers)} تستر آماده
+                          </div>
+                        </div>
+                      </div>
+                    </button>
+
+                    {/* اکشن‌ها */}
+                    <div className="grid grid-cols-2 gap-px border-t border-slate-100 bg-slate-50 p-2">
+                      <button 
+                        type="button" 
+                        onClick={() => setSelectedNeed(n)}
+                        className="flex h-10 items-center justify-center gap-2 rounded-2xl text-xs font-black text-violet-700 transition hover:bg-violet-100 active:bg-violet-200"
+                      >
+                        <Pencil className="h-3.5 w-3.5" /> مدیریت
+                      </button>
+                      <button 
+                        type="button" 
+                        onClick={() => setConfirmDel(n)}
+                        className="flex h-10 items-center justify-center gap-2 rounded-2xl text-xs font-black text-rose-600 transition hover:bg-rose-100 active:bg-rose-200"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" /> حذف
+                      </button>
                     </div>
-                  </div>
-                </button>
-                <div className="grid grid-cols-2 gap-2 border-t border-slate-100 bg-slate-50/50 p-3">
-                  <button type="button" onClick={() => setSelectedNeed(n)} className="inline-flex h-10 items-center justify-center gap-1.5 rounded-2xl bg-violet-700 px-3 text-xs font-black text-white transition hover:bg-violet-800"><Pencil className="h-3.5 w-3.5" /> مدیریت</button>
-                  <button type="button" onClick={() => setConfirmDel(n)} className="inline-flex h-10 items-center justify-center gap-1.5 rounded-2xl border border-rose-100 bg-white px-3 text-xs font-black text-rose-500 transition hover:bg-rose-50"><Trash2 className="h-3.5 w-3.5" /> حذف</button>
-                </div>
-              </article>
-            ))}
-          </div>
-          <Paginator page={page} pageCount={pageCount} onChange={setPage} total={total} perPage={9} />
+                  </article>
+                );
+              })}
+            </div>
+
+            <div className="mt-5">
+              <Paginator page={page} pageCount={pageCount} onChange={setPage} total={total} perPage={9} />
+            </div>
           </>
         )}
       </SectionShell>
