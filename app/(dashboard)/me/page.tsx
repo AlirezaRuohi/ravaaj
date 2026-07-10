@@ -37,6 +37,7 @@ import {
   AtSign,
   Award,
   ExternalLink,
+  FileText,
   Bell,
   Bookmark,
   Box,
