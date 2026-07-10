@@ -30,6 +30,16 @@ export function normalizeContentCategory(value: unknown): ContentCategory {
   return "سایر";
 }
 
+
+export const NEED_TAG_SUGGESTIONS = [
+  "نیاز فوری",
+  "نیاز پرتکرار",
+  "بازار واضح",
+  "مناسب سازنده‌ها",
+  "بدون راه‌حل",
+  "آماده اعتبارسنجی",
+] as const;
+
 export const NEED_URGENCY_OPTIONS = [
   { value: "low", label: "کم" },
   { value: "medium", label: "متوسط" },

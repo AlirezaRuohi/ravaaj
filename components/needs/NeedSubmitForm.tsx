@@ -1,67 +1,365 @@
 "use client";
 
-import { useRef, useState, type FormEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import {
   AlertCircle,
+  ArrowLeft,
+  ArrowRight,
+  Check,
   CheckCircle2,
+  ChevronDown,
+  ClipboardList,
   FileText,
   ImagePlus,
-  Lightbulb,
   Loader2,
-  Plus,
-  Sparkles,
-  Tag as TagIcon,
+  Send,
+  Target,
+  Trash2,
   Users,
   WalletCards,
   X,
+  type LucideIcon,
 } from "lucide-react";
-import { CONTENT_CATEGORIES, NEED_URGENCY_OPTIONS, type NeedUrgency } from "@/lib/content-taxonomy";
+import {
+  CONTENT_CATEGORIES,
+  NEED_TAG_SUGGESTIONS,
+  NEED_URGENCY_OPTIONS,
+  type NeedUrgency,
+} from "@/lib/content-taxonomy";
 
 interface NeedSubmitFormProps {
   embedded?: boolean;
   onSuccess?: () => void;
 }
 
-const SUGGESTED_TAGS = [
-  "نیاز فوری",
-  "نیاز پرتکرار",
-  "بازار واضح",
-  "مناسب سازنده‌ها",
-  "بدون راه‌حل",
-  "آماده اعتبارسنجی",
-];
+type SelectOption = { value: string; label: string };
 
-const inputClass =
-  "mt-2 w-full rounded-2xl border border-violet-100 bg-white px-4 py-3.5 text-sm font-bold text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-violet-400 focus:ring-4 focus:ring-violet-100/80";
-
-function FormSection({
-  icon: Icon,
-  title,
-  description,
-  children,
-}: {
-  icon: typeof FileText;
+type StepDefinition = {
   title: string;
   description: string;
+  icon: LucideIcon;
+};
+
+const STEPS: StepDefinition[] = [
+  { title: "معرفی نیاز", description: "عنوان، دسته و برچسب‌ها", icon: ClipboardList },
+  { title: "شرح مسئله", description: "مسئله، تجربه و مخاطب", icon: FileText },
+  { title: "ارزیابی نیاز", description: "راه‌حل، فوریت و ارزش", icon: Target },
+  { title: "کاور و ارسال", description: "کاور کارت و مرور نهایی", icon: ImagePlus },
+];
+
+const categoryOptions: SelectOption[] = CONTENT_CATEGORIES.map((item) => ({ value: item, label: item }));
+const urgencyOptions: SelectOption[] = NEED_URGENCY_OPTIONS.map((item) => ({ value: item.value, label: item.label }));
+
+function classNames(...values: Array<string | false | null | undefined>) {
+  return values.filter(Boolean).join(" ");
+}
+
+function normalizeDigits(value: string) {
+  const persianDigits = "۰۱۲۳۴۵۶۷۸۹";
+  const arabicDigits = "٠١٢٣٤٥٦٧٨٩";
+  return value.replace(/[۰-۹٠-٩]/g, (digit) => {
+    const faIndex = persianDigits.indexOf(digit);
+    if (faIndex >= 0) return String(faIndex);
+    const arIndex = arabicDigits.indexOf(digit);
+    return arIndex >= 0 ? String(arIndex) : digit;
+  });
+}
+
+function numericText(value: string) {
+  return normalizeDigits(value).replace(/\D/g, "");
+}
+
+function FieldLabel({ children, required }: { children: ReactNode; required?: boolean }) {
+  return (
+    <span className="mb-2 block text-sm font-black text-slate-700">
+      {children}
+      {required ? <span className="mr-1 text-rose-500">*</span> : null}
+    </span>
+  );
+}
+
+function TextInput({
+  value,
+  onChange,
+  placeholder,
+  maxLength,
+  dir = "rtl",
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  placeholder?: string;
+  maxLength?: number;
+  dir?: "rtl" | "ltr";
+}) {
+  return (
+    <div className="relative">
+      <input
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        placeholder={placeholder}
+        maxLength={maxLength}
+        dir={dir}
+        className="h-12 w-full rounded-2xl border border-slate-200 bg-white px-4 text-sm font-bold text-slate-800 outline-none transition placeholder:text-slate-400 hover:border-violet-200 focus:border-violet-400 focus:ring-4 focus:ring-violet-100"
+      />
+      {maxLength ? (
+        <span className="pointer-events-none absolute bottom-1.5 left-3 rounded-full bg-white/90 px-2 py-0.5 text-[10px] font-black text-slate-400">
+          {value.length}/{maxLength}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+function TextArea({
+  value,
+  onChange,
+  placeholder,
+  rows = 4,
+  maxLength,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  placeholder?: string;
+  rows?: number;
+  maxLength?: number;
+}) {
+  return (
+    <div className="relative">
+      <textarea
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        placeholder={placeholder}
+        rows={rows}
+        maxLength={maxLength}
+        className="w-full resize-none rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold leading-7 text-slate-800 outline-none transition placeholder:text-slate-400 hover:border-violet-200 focus:border-violet-400 focus:ring-4 focus:ring-violet-100"
+      />
+      {maxLength ? (
+        <span className="pointer-events-none absolute bottom-2 left-3 rounded-full bg-white/90 px-2 py-0.5 text-[10px] font-black text-slate-400">
+          {value.length}/{maxLength}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+function SelectInput({
+  value,
+  onChange,
+  options,
+  placeholder,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  options: SelectOption[];
+  placeholder: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const selected = options.find((option) => option.value === value);
+
+  useEffect(() => {
+    if (!open) return;
+    const closeOutside = (event: PointerEvent) => {
+      if (ref.current && !ref.current.contains(event.target as Node)) setOpen(false);
+    };
+    const closeWithEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("pointerdown", closeOutside);
+    document.addEventListener("keydown", closeWithEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOutside);
+      document.removeEventListener("keydown", closeWithEscape);
+    };
+  }, [open]);
+
+  return (
+    <div ref={ref} className={classNames("relative", open ? "z-[120]" : "z-10")} dir="rtl">
+      <button
+        type="button"
+        onClick={() => setOpen((current) => !current)}
+        className={classNames(
+          "group flex h-12 w-full items-center justify-between gap-3 rounded-2xl border bg-white px-4 text-right text-sm font-bold outline-none transition",
+          open ? "border-violet-400 ring-4 ring-violet-100" : "border-slate-200 hover:border-violet-200 hover:bg-violet-50/30",
+          selected ? "text-slate-800" : "text-slate-400",
+        )}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+      >
+        <span className="truncate">{selected?.label || placeholder}</span>
+        <span className={classNames("grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-slate-50 text-slate-400 transition group-hover:bg-white group-hover:text-violet-600", open && "rotate-180 bg-violet-50 text-violet-700")}>
+          <ChevronDown className="h-4 w-4" />
+        </span>
+      </button>
+
+      {open ? (
+        <div className="absolute right-0 top-[calc(100%+8px)] z-[1000] w-full overflow-hidden rounded-2xl border border-violet-100 bg-white p-1.5 text-right shadow-[0_28px_70px_rgba(76,29,149,0.20)] ring-1 ring-violet-50" role="listbox">
+          <div className="max-h-64 overflow-y-auto overscroll-contain py-1">
+            {options.map((option) => {
+              const active = option.value === value;
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  onClick={() => {
+                    onChange(option.value);
+                    setOpen(false);
+                  }}
+                  className={classNames(
+                    "mt-1 flex min-h-10 w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-sm font-black transition first:mt-0",
+                    active ? "bg-violet-600 text-white shadow-sm shadow-violet-100" : "text-slate-700 hover:bg-violet-50 hover:text-violet-700",
+                  )}
+                  role="option"
+                  aria-selected={active}
+                >
+                  <span>{option.label}</span>
+                  {active ? <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-white/20"><Check className="h-3.5 w-3.5" /></span> : null}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function SectionCard({
+  title,
+  description,
+  icon: Icon,
+  children,
+}: {
+  title: string;
+  description?: string;
+  icon: LucideIcon;
   children: ReactNode;
 }) {
   return (
-    <section className="rounded-[1.75rem] border border-violet-100 bg-white p-5 shadow-[0_16px_45px_rgba(91,33,182,0.055)] sm:p-6">
-      <div className="mb-5 flex items-start gap-3">
-        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-violet-100 text-violet-700">
+    <section className="relative overflow-visible rounded-[1.7rem] border border-slate-200/80 bg-white p-4 shadow-[0_18px_60px_rgba(15,23,42,0.05)] transition-colors hover:border-violet-200 sm:p-6" dir="rtl">
+      <div className={classNames("flex items-start justify-between gap-4", description ? "mb-5" : "mb-4")}>
+        <div className="text-right">
+          <h3 className="text-base font-black text-slate-950 sm:text-lg">{title}</h3>
+          {description ? <p className="mt-1 text-xs font-bold leading-6 text-slate-500">{description}</p> : null}
+        </div>
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-violet-50 text-violet-600 ring-1 ring-violet-100">
           <Icon className="h-5 w-5" />
         </span>
-        <div>
-          <h3 className="text-base font-black text-[#21183f]">{title}</h3>
-          <p className="mt-1 text-xs font-bold leading-6 text-slate-500">{description}</p>
-        </div>
       </div>
       {children}
     </section>
   );
 }
 
+function StepBar({ step, completed, onSelect }: { step: number; completed: boolean[]; onSelect: (step: number) => void }) {
+  return (
+    <nav aria-label="مراحل ثبت نیاز" dir="rtl">
+      <ol className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {STEPS.map((item, index) => {
+          const Icon = item.icon;
+          const active = step === index;
+          const done = completed[index];
+          const accessible = index <= step || completed.slice(0, index).every(Boolean);
+          return (
+            <li key={item.title}>
+              <button
+                type="button"
+                disabled={!accessible}
+                onClick={() => onSelect(index)}
+                className={classNames(
+                  "flex w-full items-center gap-3 rounded-2xl border p-3 text-right transition",
+                  active
+                    ? "border-violet-300 bg-violet-50 text-violet-800 shadow-[0_12px_30px_rgba(124,58,237,0.10)]"
+                    : done
+                      ? "border-emerald-100 bg-emerald-50/60 text-emerald-700"
+                      : "border-slate-200 bg-white text-slate-500 hover:border-violet-200 hover:bg-violet-50/40",
+                  !accessible && "cursor-not-allowed opacity-45",
+                )}
+              >
+                <span className={classNames("grid h-10 w-10 shrink-0 place-items-center rounded-xl", active ? "bg-violet-600 text-white" : done ? "bg-emerald-500 text-white" : "bg-slate-50 text-slate-400")}>
+                  {done && !active ? <Check className="h-4 w-4" /> : <Icon className="h-4 w-4" />}
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-xs font-black sm:text-sm">{item.title}</span>
+                  <span className="mt-0.5 block truncate text-[10px] font-bold opacity-65">{item.description}</span>
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+    </nav>
+  );
+}
+
+function TagEditor({
+  tags,
+  input,
+  setInput,
+  addTag,
+  removeTag,
+}: {
+  tags: string[];
+  input: string;
+  setInput: (value: string) => void;
+  addTag: (tag?: string) => void;
+  removeTag: (tag: string) => void;
+}) {
+  const suggestions = NEED_TAG_SUGGESTIONS.filter((tag) => !tags.includes(tag)).slice(0, 4);
+  return (
+    <div className="rounded-3xl border border-slate-200 bg-white p-3 transition focus-within:border-violet-400 focus-within:ring-4 focus-within:ring-violet-100">
+      <input
+        value={input}
+        onChange={(event) => setInput(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" || event.key === ",") {
+            event.preventDefault();
+            addTag();
+          }
+          if (event.key === "Backspace" && !input && tags.length > 0) removeTag(tags[tags.length - 1]);
+        }}
+        placeholder="برچسب را بنویسید و Enter بزنید"
+        className="mb-3 w-full border-none bg-transparent text-sm font-bold text-slate-800 outline-none placeholder:text-slate-400"
+        dir="rtl"
+      />
+      <div className="flex min-h-8 flex-wrap gap-2">
+        {tags.map((tag) => (
+          <button
+            key={tag}
+            type="button"
+            onClick={() => removeTag(tag)}
+            className="group inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1.5 text-xs font-black text-slate-600 ring-1 ring-slate-200 transition hover:bg-rose-50 hover:text-rose-600 hover:ring-rose-200"
+            title="برای حذف کلیک کنید"
+          >
+            {tag}
+            <X className="h-3.5 w-3.5 opacity-45 transition group-hover:rotate-90 group-hover:opacity-100" />
+          </button>
+        ))}
+        {suggestions.map((tag) => (
+          <button
+            key={tag}
+            type="button"
+            onClick={() => addTag(tag)}
+            className="rounded-full bg-violet-50 px-3 py-1.5 text-xs font-black text-violet-600 ring-1 ring-violet-100 transition hover:bg-violet-600 hover:text-white"
+          >
+            + {tag}
+          </button>
+        ))}
+        {!tags.length && !suggestions.length ? <span className="text-xs font-bold text-slate-400">هنوز برچسبی اضافه نشده است.</span> : null}
+      </div>
+    </div>
+  );
+}
+
 export default function NeedSubmitForm({ embedded = false, onSuccess }: NeedSubmitFormProps) {
+  const [step, setStep] = useState(0);
+  const [completedSteps, setCompletedSteps] = useState<boolean[]>(STEPS.map(() => false));
   const [title, setTitle] = useState("");
   const [summary, setSummary] = useState("");
   const [problem, setProblem] = useState("");
@@ -80,19 +378,67 @@ export default function NeedSubmitForm({ embedded = false, onSuccess }: NeedSubm
   const [submitStatus, setSubmitStatus] = useState<"idle" | "success" | "error">("idle");
   const [errorMessage, setErrorMessage] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
+  const formTopRef = useRef<HTMLDivElement>(null);
 
-  const addTag = (tag: string) => {
+  useEffect(() => {
+    const timeout = window.setTimeout(() => formTopRef.current?.scrollIntoView({ behavior: "auto", block: "start" }), 40);
+    return () => window.clearTimeout(timeout);
+  }, []);
+
+  const addTag = (tag = tagInput) => {
     const clean = tag.trim();
     if (!clean || selectedTags.includes(clean) || selectedTags.length >= 8) return;
     setSelectedTags((items) => [...items, clean]);
     setTagInput("");
   };
 
-  const removeTag = (tag: string) => {
-    setSelectedTags((items) => items.filter((item) => item !== tag));
-  };
+  const removeTag = (tag: string) => setSelectedTags((items) => items.filter((item) => item !== tag));
+
+  function isStepComplete(index: number) {
+    if (index === 0) return Boolean(title.trim() && summary.trim() && category);
+    if (index === 1) return Boolean(problem.trim() && description.trim());
+    if (index === 2) return Boolean(urgency);
+    return true;
+  }
+
+  function scrollTop() {
+    window.requestAnimationFrame(() => formTopRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  }
+
+  function changeStep(next: number) {
+    setStep(Math.max(0, Math.min(next, STEPS.length - 1)));
+    setErrorMessage("");
+    setSubmitStatus("idle");
+    scrollTop();
+  }
+
+  function goNext() {
+    if (!isStepComplete(step)) {
+      setSubmitStatus("error");
+      setErrorMessage(step === 0 ? "عنوان، خلاصه و دسته‌بندی نیاز را کامل کن." : "صورت مسئله و شرح کامل نیاز را وارد کن.");
+      return;
+    }
+    setCompletedSteps((items) => items.map((item, index) => (index === step ? true : item)));
+    changeStep(step + 1);
+  }
+
+  function selectStep(target: number) {
+    if (target < step) {
+      changeStep(target);
+      return;
+    }
+    if (target === step) return;
+    if (target === step + 1 && isStepComplete(step)) {
+      setCompletedSteps((items) => items.map((item, index) => (index === step ? true : item)));
+      changeStep(target);
+      return;
+    }
+    if (completedSteps.slice(0, target).every(Boolean)) changeStep(target);
+  }
 
   const resetForm = () => {
+    setStep(0);
+    setCompletedSteps(STEPS.map(() => false));
     setTitle("");
     setSummary("");
     setProblem("");
@@ -142,8 +488,8 @@ export default function NeedSubmitForm({ embedded = false, onSuccess }: NeedSubm
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!title.trim() || !problem.trim() || !description.trim()) {
-      setErrorMessage("عنوان، صورت مسئله و شرح کامل نیاز الزامی است.");
+    if (!title.trim() || !summary.trim() || !category || !problem.trim() || !description.trim()) {
+      setErrorMessage("اطلاعات ضروری مراحل قبل کامل نیست.");
       setSubmitStatus("error");
       return;
     }
@@ -168,11 +514,11 @@ export default function NeedSubmitForm({ embedded = false, onSuccess }: NeedSubm
           summary: summary.trim(),
           problem: problem.trim(),
           description: description.trim(),
-          category: category.trim(),
+          category,
           audience: audience.trim(),
           currentSolutions,
           solution: solution.trim(),
-          expectedPrice: Number(expectedPrice.replace(/\D/g, "")) || undefined,
+          expectedPrice: Number(numericText(expectedPrice)) || undefined,
           urgency,
           tags: selectedTags,
           coverImageUrl,
@@ -193,41 +539,27 @@ export default function NeedSubmitForm({ embedded = false, onSuccess }: NeedSubm
     }
   }
 
-  const containerClass = embedded
-    ? "mx-auto w-full max-w-4xl"
-    : "mx-auto w-full max-w-4xl px-4 py-8 sm:px-6";
+  const outerClass = embedded ? "w-full pt-4 sm:pt-5" : "min-h-screen bg-slate-50 px-4 pb-10 pt-14 sm:pt-16";
 
   if (submitStatus === "success") {
     return (
-      <div className={containerClass} dir="rtl">
-        <div className="overflow-hidden rounded-[2rem] border border-violet-100 bg-white text-center shadow-[0_24px_80px_rgba(91,33,182,0.10)]">
-          <div className="bg-gradient-to-l from-violet-700 via-purple-700 to-fuchsia-600 px-6 py-9 text-white">
-            <span className="mx-auto grid h-16 w-16 place-items-center rounded-3xl bg-white/15 ring-1 ring-white/25 backdrop-blur">
-              <CheckCircle2 className="h-9 w-9" />
-            </span>
-            <h3 className="mt-5 text-2xl font-black">نیازت با موفقیت ثبت شد</h3>
-            <p className="mx-auto mt-2 max-w-xl text-sm font-bold leading-7 text-violet-100">
-              نیاز برای بررسی ارسال شد و پس از تأیید در فهرست نیازها قرار می‌گیرد.
-            </p>
-          </div>
-          <div className="flex flex-wrap justify-center gap-3 p-6">
+      <div className={embedded ? "w-full pt-10 sm:pt-16" : "min-h-screen bg-slate-50 px-4 py-20 sm:py-24"} dir="rtl">
+        <div className="mx-auto max-w-md rounded-[2rem] border border-slate-200 bg-white p-8 text-center shadow-[0_24px_80px_rgba(15,23,42,0.08)]">
+          <span className="mx-auto grid h-20 w-20 place-items-center rounded-full bg-emerald-100 text-emerald-600">
+            <CheckCircle2 className="h-10 w-10" />
+          </span>
+          <h1 className="mt-5 text-2xl font-black text-slate-950">نیاز با موفقیت ثبت شد</h1>
+          <p className="mt-3 text-sm font-bold leading-7 text-slate-500">نیاز برای بررسی ارسال شد و نتیجه را می‌توانی از بخش «نیازهای من» پیگیری کنی.</p>
+          <div className="mt-6 grid gap-3 sm:grid-cols-2">
             <button
               type="button"
-              onClick={() =>
-                embedded
-                  ? window.dispatchEvent(new CustomEvent("ravaj:view-change", { detail: { view: "needs" } }))
-                  : window.location.assign("/needs")
-              }
-              className="rounded-2xl bg-violet-700 px-6 py-3 text-sm font-black text-white transition hover:bg-violet-800"
+              onClick={() => embedded ? window.dispatchEvent(new CustomEvent("ravaj:view-change", { detail: { view: "needs" } })) : window.location.assign("/needs")}
+              className="inline-flex h-12 items-center justify-center rounded-2xl bg-violet-600 text-sm font-black text-white transition hover:bg-violet-700"
             >
               مشاهده نیازها
             </button>
-            <button
-              type="button"
-              onClick={resetForm}
-              className="rounded-2xl border border-violet-200 bg-violet-50 px-6 py-3 text-sm font-black text-violet-700 transition hover:bg-violet-100"
-            >
-              ثبت نیاز دیگر
+            <button type="button" onClick={resetForm} className="inline-flex h-12 items-center justify-center rounded-2xl border border-violet-200 bg-white text-sm font-black text-violet-700 transition hover:bg-violet-50">
+              ثبت نیاز جدید
             </button>
           </div>
         </div>
@@ -236,305 +568,195 @@ export default function NeedSubmitForm({ embedded = false, onSuccess }: NeedSubm
   }
 
   return (
-    <div className={containerClass} dir="rtl">
-      <div className="mb-5 overflow-hidden rounded-[2rem] bg-gradient-to-l from-violet-800 via-purple-700 to-fuchsia-600 p-6 text-white shadow-[0_22px_65px_rgba(91,33,182,0.20)] sm:p-8">
-        <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
-          <span className="grid h-16 w-16 shrink-0 place-items-center rounded-[1.4rem] bg-white/15 ring-1 ring-white/20 backdrop-blur">
-            <Sparkles className="h-7 w-7" />
+    <div className={outerClass}>
+      <div ref={formTopRef} className="mx-auto mt-3 w-full max-w-6xl scroll-mt-24 sm:mt-4" dir="rtl">
+        <div className="mb-8 rounded-[2rem] border border-slate-200 bg-white/90 px-4 py-6 text-center shadow-[0_24px_80px_rgba(15,23,42,0.06)] backdrop-blur sm:px-8 sm:py-8">
+          <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-violet-50 text-violet-700 ring-1 ring-violet-100">
+            <ClipboardList className="h-6 w-6" />
           </span>
-          <div>
-            <p className="text-xs font-black text-violet-100">بانک نیازهای رواج</p>
-            <h2 className="mt-1 text-2xl font-black sm:text-3xl">ثبت نیاز جدید</h2>
-            <p className="mt-2 max-w-2xl text-sm font-bold leading-7 text-violet-100/90">
-              مسئله را واضح و واقعی بنویس تا کاربران و سازنده‌ها بتوانند آن را درست ارزیابی کنند.
-            </p>
+          <h1 className="mt-4 text-2xl font-black tracking-tight text-slate-950 sm:text-3xl">ثبت نیاز جدید</h1>
+          <p className="mx-auto mt-3 max-w-xl text-sm font-bold leading-7 text-slate-500">نیاز را مرحله‌به‌مرحله ثبت کن تا برای کاربران و سازنده‌ها واضح و قابل ارزیابی باشد.</p>
+          <div className="mt-7">
+            <StepBar step={step} completed={completedSteps} onSelect={selectStep} />
           </div>
         </div>
-      </div>
 
-      <form onSubmit={handleSubmit} className="space-y-5">
-        <FormSection
-          icon={FileText}
-          title="معرفی نیاز"
-          description="اطلاعاتی که روی کارت نیاز و ابتدای صفحه نمایش داده می‌شود."
-        >
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="sm:col-span-2">
-              <label className="text-sm font-black text-slate-700">عنوان نیاز *</label>
-              <input
-                value={title}
-                onChange={(event) => setTitle(event.target.value)}
-                maxLength={110}
-                className={inputClass}
-                placeholder="مثلاً ابزار ساده مدیریت سفارش‌های اینستاگرام"
-              />
-            </div>
-            <div className="sm:col-span-2">
-              <label className="text-sm font-black text-slate-700">خلاصه کوتاه کارت</label>
-              <input
-                value={summary}
-                onChange={(event) => setSummary(event.target.value)}
-                maxLength={180}
-                className={inputClass}
-                placeholder="در یک جمله کوتاه بگو این نیاز چیست"
-              />
-              <p className="mt-1.5 text-[11px] font-bold text-slate-400">این متن فقط در کارت‌های فهرست نیازها استفاده می‌شود.</p>
-            </div>
-            <div>
-              <label className="text-sm font-black text-slate-700">دسته‌بندی</label>
-              <select value={category} onChange={(event) => setCategory(event.target.value)} className={inputClass}>
-                <option value="">انتخاب دسته‌بندی</option>
-                {CONTENT_CATEGORIES.map((item) => (
-                  <option key={item} value={item}>{item}</option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="text-sm font-black text-slate-700">مخاطب اصلی</label>
-              <input
-                value={audience}
-                onChange={(event) => setAudience(event.target.value)}
-                className={inputClass}
-                placeholder="چه کسانی این مشکل را دارند؟"
-              />
-            </div>
-          </div>
-        </FormSection>
-
-        <FormSection
-          icon={Users}
-          title="شرح مسئله"
-          description="مشکل را کوتاه تعریف کن و بعد تجربه کامل آن را توضیح بده."
-        >
-          <div className="space-y-4">
-            <div>
-              <label className="text-sm font-black text-slate-700">صورت مسئله کوتاه و دقیق *</label>
-              <textarea
-                value={problem}
-                onChange={(event) => setProblem(event.target.value)}
-                rows={3}
-                maxLength={500}
-                className={inputClass}
-                placeholder="مشکل دقیق چیست و چه نتیجه نامطلوبی ایجاد می‌کند؟"
-              />
-            </div>
-            <div>
-              <label className="text-sm font-black text-slate-700">شرح کامل تجربه و مسئله *</label>
-              <textarea
-                value={description}
-                onChange={(event) => setDescription(event.target.value)}
-                rows={6}
-                maxLength={3000}
-                className={inputClass}
-                placeholder="سناریو، دفعات تکرار، افراد درگیر و اثر مشکل را توضیح بده."
-              />
-              <p className="mt-1.5 text-[11px] font-bold text-slate-400">هرچه مثال واقعی‌تر باشد، ارزیابی نیاز برای دیگران ساده‌تر می‌شود.</p>
-            </div>
-          </div>
-        </FormSection>
-
-        <FormSection
-          icon={Lightbulb}
-          title="راه‌حل‌های موجود و پیشنهادی"
-          description="روش‌های فعلی را از ایده‌ای که برای حل مسئله داری جدا ثبت کن."
-        >
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <label className="text-sm font-black text-slate-700">راه‌حل‌های فعلی</label>
-              <textarea
-                value={currentSolutionsText}
-                onChange={(event) => setCurrentSolutionsText(event.target.value)}
-                rows={4}
-                className={inputClass}
-                placeholder="هر راه‌حل فعلی را در یک خط بنویس؛ مثلاً اکسل یا فرایند دستی"
-              />
-            </div>
-            <div>
-              <label className="text-sm font-black text-slate-700">راه‌حل پیشنهادی</label>
-              <textarea
-                value={solution}
-                onChange={(event) => setSolution(event.target.value)}
-                rows={4}
-                className={inputClass}
-                placeholder="راه‌حل مناسب از نظر تو چه شکلی است؟"
-              />
-            </div>
-          </div>
-        </FormSection>
-
-        <FormSection
-          icon={WalletCards}
-          title="ارزش و فوریت"
-          description="این اطلاعات به مرتب‌سازی و ارزیابی بهتر نیاز کمک می‌کند."
-        >
-          <div className="grid gap-5 sm:grid-cols-2">
-            <div>
-              <label className="text-sm font-black text-slate-700">مبلغ مورد انتظار مالک نیاز</label>
-              <input
-                inputMode="numeric"
-                value={expectedPrice}
-                onChange={(event) => setExpectedPrice(event.target.value)}
-                className={inputClass}
-                placeholder="مثلاً ۱۵۰۰۰۰ تومان"
-              />
-            </div>
-            <div>
-              <label className="text-sm font-black text-slate-700">فوریت نیاز</label>
-              <div className="mt-2 grid grid-cols-3 gap-2">
-                {NEED_URGENCY_OPTIONS.map((item) => (
-                  <button
-                    key={item.value}
-                    type="button"
-                    onClick={() => setUrgency(item.value)}
-                    className={`rounded-2xl border px-2 py-3.5 text-xs font-black transition ${
-                      urgency === item.value
-                        ? "border-violet-500 bg-violet-600 text-white shadow-lg shadow-violet-100"
-                        : "border-violet-100 bg-white text-slate-500 hover:bg-violet-50 hover:text-violet-700"
-                    }`}
-                  >
-                    {item.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-        </FormSection>
-
-        <FormSection
-          icon={ImagePlus}
-          title="کاور نیاز"
-          description="این تصویر فقط روی کارت‌ها و فهرست نیازها نمایش داده می‌شود و داخل صفحه جزئیات قرار نمی‌گیرد."
-        >
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-            <div className="h-36 w-full overflow-hidden rounded-3xl border border-dashed border-violet-200 bg-gradient-to-br from-violet-50 to-fuchsia-50 sm:w-56">
-              {coverImageUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={coverImageUrl} alt="کاور نیاز" className="h-full w-full object-cover" />
-              ) : (
-                <div className="grid h-full place-items-center text-violet-300">
-                  <div className="text-center">
-                    <ImagePlus className="mx-auto h-8 w-8" />
-                    <span className="mt-2 block text-xs font-black">کاور نیاز</span>
+        <form onSubmit={handleSubmit} className="rounded-[2rem] border border-slate-200 bg-white/80 p-3 shadow-[0_24px_80px_rgba(15,23,42,0.06)] sm:p-5">
+          {step === 0 ? (
+            <div className="space-y-5">
+              <SectionCard title="اطلاعات پایه" description="اطلاعاتی که کارت نیاز را معرفی می‌کند." icon={ClipboardList}>
+                <div className="grid gap-4 lg:grid-cols-2">
+                  <div>
+                    <FieldLabel required>عنوان نیاز</FieldLabel>
+                    <TextInput value={title} onChange={setTitle} maxLength={110} placeholder="مثلاً ابزار ساده مدیریت سفارش‌های اینستاگرام" />
+                  </div>
+                  <div>
+                    <FieldLabel required>دسته‌بندی</FieldLabel>
+                    <SelectInput value={category} onChange={setCategory} options={categoryOptions} placeholder="انتخاب دسته‌بندی" />
                   </div>
                 </div>
-              )}
-            </div>
-            <div className="flex flex-1 flex-wrap gap-2">
-              <input
-                ref={fileRef}
-                type="file"
-                accept="image/*"
-                className="hidden"
-                onChange={(event) => uploadCover(event.target.files?.[0])}
-              />
-              <button
-                type="button"
-                disabled={isUploading}
-                onClick={() => fileRef.current?.click()}
-                className="inline-flex h-11 items-center justify-center gap-2 rounded-2xl bg-violet-700 px-5 text-sm font-black text-white transition hover:bg-violet-800 disabled:opacity-50"
-              >
-                {isUploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <ImagePlus className="h-4 w-4" />}
-                {isUploading ? "در حال آپلود..." : coverImageUrl ? "تغییر کاور" : "انتخاب کاور"}
-              </button>
-              {coverImageUrl ? (
-                <button
-                  type="button"
-                  onClick={() => setCoverImageUrl("")}
-                  className="h-11 rounded-2xl border border-rose-100 bg-white px-4 text-sm font-black text-rose-600 transition hover:bg-rose-50"
-                >
-                  حذف کاور
-                </button>
-              ) : null}
-            </div>
-          </div>
-        </FormSection>
-
-        <FormSection
-          icon={TagIcon}
-          title="برچسب‌های مرتبط"
-          description="برچسب‌ها کمک می‌کنند نیاز در جست‌وجو و دسته‌بندی بهتر پیدا شود."
-        >
-          {selectedTags.length > 0 ? (
-            <div className="mb-3 flex flex-wrap gap-2">
-              {selectedTags.map((tag) => (
-                <span key={tag} className="inline-flex items-center gap-1.5 rounded-2xl border border-violet-100 bg-violet-50 px-3 py-1.5 text-xs font-black text-violet-700">
-                  {tag}
-                  <button type="button" onClick={() => removeTag(tag)} className="rounded-full p-0.5 transition hover:bg-violet-100" aria-label={`حذف برچسب ${tag}`}>
-                    <X className="h-3.5 w-3.5" />
-                  </button>
-                </span>
-              ))}
+                <div className="mt-4">
+                  <FieldLabel required>توضیح زیر عنوان</FieldLabel>
+                  <TextArea value={summary} onChange={setSummary} rows={3} maxLength={140} placeholder="در یک یا دو جمله بگو این نیاز برای چه کسی و چه کاری است." />
+                </div>
+                <div className="mt-4">
+                  <FieldLabel>برچسب‌ها</FieldLabel>
+                  <TagEditor tags={selectedTags} input={tagInput} setInput={setTagInput} addTag={addTag} removeTag={removeTag} />
+                  <p className="mt-2 text-[11px] font-bold text-slate-400">حداکثر ۸ برچسب؛ برچسب تکراری اضافه نمی‌شود.</p>
+                </div>
+              </SectionCard>
             </div>
           ) : null}
 
-          <div className="flex gap-2">
-            <input
-              value={tagInput}
-              onChange={(event) => setTagInput(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Enter" || event.key === ",") {
-                  event.preventDefault();
-                  addTag(tagInput);
-                }
-                if (event.key === "Backspace" && !tagInput && selectedTags.length > 0) {
-                  removeTag(selectedTags[selectedTags.length - 1]);
-                }
-              }}
-              className={inputClass.replace("mt-2 ", "")}
-              placeholder="برچسب را بنویس و Enter بزن"
-            />
+          {step === 1 ? (
+            <div className="space-y-5">
+              <SectionCard title="مسئله و تجربه واقعی" description="مسئله را کوتاه و سپس با جزئیات توضیح بده." icon={FileText}>
+                <div className="grid gap-4 lg:grid-cols-2">
+                  <div>
+                    <FieldLabel required>صورت مسئله</FieldLabel>
+                    <TextArea value={problem} onChange={setProblem} rows={5} maxLength={500} placeholder="مشکل دقیق چیست و چه نتیجه نامطلوبی ایجاد می‌کند؟" />
+                  </div>
+                  <div>
+                    <FieldLabel required>شرح کامل نیاز</FieldLabel>
+                    <TextArea value={description} onChange={setDescription} rows={5} maxLength={3000} placeholder="سناریو، دفعات تکرار، افراد درگیر و اثر مشکل را توضیح بده." />
+                  </div>
+                </div>
+                <div className="mt-4">
+                  <FieldLabel>مخاطب این نیاز</FieldLabel>
+                  <TextInput value={audience} onChange={setAudience} maxLength={140} placeholder="مثلاً فروشگاه‌های کوچک آنلاین" />
+                </div>
+              </SectionCard>
+            </div>
+          ) : null}
+
+          {step === 2 ? (
+            <div className="space-y-5">
+              <SectionCard title="راه‌حل‌های فعلی" description="روش‌های فعلی را از راه‌حل پیشنهادی جدا نگه دار." icon={Users}>
+                <div className="grid gap-4 lg:grid-cols-2">
+                  <div>
+                    <FieldLabel>راه‌حل‌های فعلی کاربران</FieldLabel>
+                    <TextArea value={currentSolutionsText} onChange={setCurrentSolutionsText} rows={5} placeholder="هر راه‌حل فعلی را در یک خط بنویس؛ مثلاً اکسل یا فرایند دستی" />
+                  </div>
+                  <div>
+                    <FieldLabel>راه‌حل پیشنهادی</FieldLabel>
+                    <TextArea value={solution} onChange={setSolution} rows={5} maxLength={700} placeholder="راه‌حل مناسب از نظر تو چه شکلی است؟" />
+                  </div>
+                </div>
+              </SectionCard>
+
+              <SectionCard title="ارزش و فوریت" icon={WalletCards}>
+                <div className="grid gap-4 lg:grid-cols-2">
+                  <div>
+                    <FieldLabel>فوریت نیاز</FieldLabel>
+                    <SelectInput value={urgency} onChange={(value) => setUrgency(value as NeedUrgency)} options={urgencyOptions} placeholder="انتخاب فوریت" />
+                  </div>
+                  <div>
+                    <FieldLabel>مبلغ مورد انتظار</FieldLabel>
+                    <TextInput value={expectedPrice} onChange={(value) => setExpectedPrice(numericText(value))} placeholder="مثلاً ۱۵۰۰۰۰ تومان" dir="ltr" />
+                  </div>
+                </div>
+              </SectionCard>
+            </div>
+          ) : null}
+
+          {step === 3 ? (
+            <div className="space-y-5">
+              <SectionCard title="کاور نیاز" description="کاور فقط روی کارت‌ها و فهرست نیازها نمایش داده می‌شود." icon={ImagePlus}>
+                <div className="grid gap-5 lg:grid-cols-[320px_minmax(0,1fr)] lg:items-center">
+                  <div className="aspect-[16/10] overflow-hidden rounded-3xl border border-dashed border-violet-200 bg-violet-50/50">
+                    {coverImageUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={coverImageUrl} alt="کاور نیاز" className="h-full w-full object-cover" />
+                    ) : (
+                      <div className="grid h-full place-items-center text-violet-300">
+                        <div className="text-center">
+                          <ImagePlus className="mx-auto h-9 w-9" />
+                          <span className="mt-2 block text-xs font-black">هنوز کاوری انتخاب نشده</span>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                  <div>
+                    <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(event) => void uploadCover(event.target.files?.[0])} />
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        disabled={isUploading}
+                        onClick={() => fileRef.current?.click()}
+                        className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl bg-violet-600 px-5 text-sm font-black text-white transition hover:bg-violet-700 disabled:opacity-50"
+                      >
+                        {isUploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <ImagePlus className="h-4 w-4" />}
+                        {isUploading ? "در حال آپلود…" : coverImageUrl ? "تغییر کاور" : "انتخاب کاور"}
+                      </button>
+                      {coverImageUrl ? (
+                        <button type="button" onClick={() => setCoverImageUrl("")} className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl border border-rose-100 bg-white px-5 text-sm font-black text-rose-600 transition hover:bg-rose-50">
+                          <Trash2 className="h-4 w-4" /> حذف کاور
+                        </button>
+                      ) : null}
+                    </div>
+                    <p className="mt-3 text-xs font-bold leading-6 text-slate-400">فرمت پیشنهادی JPG، PNG یا WEBP با تصویر افقی و واضح است.</p>
+                  </div>
+                </div>
+              </SectionCard>
+
+              <SectionCard title="مرور نهایی" icon={CheckCircle2}>
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  {[
+                    { label: "عنوان و دسته", done: Boolean(title.trim() && category) },
+                    { label: "خلاصه کارت", done: Boolean(summary.trim()) },
+                    { label: "مسئله و توضیح", done: Boolean(problem.trim() && description.trim()) },
+                    { label: "کاور کارت", done: Boolean(coverImageUrl), optional: true },
+                  ].map((item) => (
+                    <div key={item.label} className={classNames("flex items-center gap-2 rounded-2xl px-3 py-3 text-xs font-black", item.done ? "bg-emerald-50 text-emerald-700" : item.optional ? "bg-slate-50 text-slate-500" : "bg-rose-50 text-rose-600")}>
+                      <span className={classNames("grid h-7 w-7 shrink-0 place-items-center rounded-full", item.done ? "bg-emerald-100" : "bg-white ring-1 ring-current/10")}>
+                        {item.done ? <Check className="h-3.5 w-3.5" /> : <AlertCircle className="h-3.5 w-3.5" />}
+                      </span>
+                      {item.label}{item.optional && !item.done ? " (اختیاری)" : ""}
+                    </div>
+                  ))}
+                </div>
+              </SectionCard>
+            </div>
+          ) : null}
+
+          {submitStatus === "error" && errorMessage ? (
+            <div className="mt-5 flex items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-black leading-7 text-rose-600">
+              <AlertCircle className="mt-1 h-5 w-5 shrink-0" />
+              <span>{errorMessage}</span>
+            </div>
+          ) : null}
+
+          <div className="mt-6 grid gap-3 sm:grid-cols-[minmax(0,0.8fr)_minmax(0,1.45fr)]">
             <button
               type="button"
-              onClick={() => addTag(tagInput)}
-              disabled={!tagInput.trim() || selectedTags.length >= 8}
-              className="grid h-[50px] w-[50px] shrink-0 place-items-center rounded-2xl bg-violet-700 text-white transition hover:bg-violet-800 disabled:opacity-40"
-              aria-label="افزودن برچسب"
+              onClick={() => changeStep(step - 1)}
+              disabled={step === 0 || isSubmitting || isUploading}
+              className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white px-5 text-sm font-black text-slate-600 transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 sm:h-14"
             >
-              <Plus className="h-5 w-5" />
+              <ArrowRight className="h-4 w-4" /> بازگشت
             </button>
-          </div>
-
-          <div className="mt-3 flex flex-wrap gap-2">
-            {SUGGESTED_TAGS.filter((tag) => !selectedTags.includes(tag)).map((tag) => (
+            {step < STEPS.length - 1 ? (
               <button
-                key={tag}
                 type="button"
-                onClick={() => addTag(tag)}
-                className="rounded-2xl border border-violet-100 bg-white px-3 py-1.5 text-xs font-bold text-slate-500 transition hover:bg-violet-50 hover:text-violet-700"
+                onClick={goNext}
+                disabled={!isStepComplete(step)}
+                className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl bg-violet-600 px-6 text-sm font-black text-white shadow-lg shadow-violet-200 transition hover:-translate-y-0.5 hover:bg-violet-700 disabled:cursor-not-allowed disabled:opacity-45 sm:h-14"
               >
-                {tag}
+                ادامه <ArrowLeft className="h-5 w-5" />
               </button>
-            ))}
-          </div>
-        </FormSection>
-
-        {submitStatus === "error" && errorMessage ? (
-          <div className="flex items-start gap-3 rounded-3xl border border-rose-200 bg-rose-50 p-4 text-sm font-bold leading-7 text-rose-700">
-            <AlertCircle className="mt-1 h-5 w-5 shrink-0" />
-            <span>{errorMessage}</span>
-          </div>
-        ) : null}
-
-        <div className="rounded-[1.75rem] border border-violet-100 bg-white p-4 shadow-[0_16px_45px_rgba(91,33,182,0.055)] sm:p-5">
-          <button
-            type="submit"
-            disabled={isSubmitting || isUploading || !title.trim() || !problem.trim() || !description.trim()}
-            className="flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-l from-violet-700 to-fuchsia-600 text-base font-black text-white shadow-lg shadow-violet-100 transition hover:-translate-y-0.5 hover:shadow-xl disabled:cursor-not-allowed disabled:translate-y-0 disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none"
-          >
-            {isSubmitting ? (
-              <>
-                <Loader2 className="h-5 w-5 animate-spin" />
-                در حال ثبت نیاز...
-              </>
             ) : (
-              "ثبت و ارسال برای بررسی"
+              <button
+                type="submit"
+                disabled={isSubmitting || isUploading || !title.trim() || !summary.trim() || !category || !problem.trim() || !description.trim()}
+                className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl bg-violet-600 px-6 text-sm font-black text-white shadow-lg shadow-violet-200 transition hover:-translate-y-0.5 hover:bg-violet-700 disabled:cursor-not-allowed disabled:opacity-45 sm:h-14"
+              >
+                {isSubmitting ? <Loader2 className="h-5 w-5 animate-spin" /> : <Send className="h-5 w-5" />}
+                {isSubmitting ? "در حال ثبت…" : "ارسال برای بررسی"}
+              </button>
             )}
-          </button>
-          <p className="mt-3 text-center text-xs font-bold leading-6 text-slate-400">
-            پس از ثبت، نیاز برای بررسی اولیه ارسال می‌شود و نتیجه از بخش «نیازهای من» قابل پیگیری است.
-          </p>
-        </div>
-      </form>
+          </div>
+        </form>
+      </div>
     </div>
   );
 }

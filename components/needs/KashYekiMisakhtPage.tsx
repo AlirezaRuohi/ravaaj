@@ -21,7 +21,6 @@ import {
   Rocket,
   Search,
   Smartphone,
-  Sparkles,
   Users,
   Wrench,
   X,
@@ -534,7 +533,7 @@ function AboutPageSection() {
       <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
         <div className="max-w-4xl xl:max-w-2xl">
           <span className="inline-flex items-center gap-2 rounded-full bg-violet-50 px-3 py-1.5 text-xs font-black text-violet-700 ring-1 ring-violet-100">
-            <Sparkles className="h-4 w-4" />
+            <Globe2 className="h-4 w-4" />
             درباره این صفحه
           </span>
           <h2 className="mt-3 text-xl font-black tracking-[-0.03em] text-[#18133D] sm:text-2xl lg:text-3xl">

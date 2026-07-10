@@ -30,7 +30,6 @@ import {
   Search,
   Send,
   ShieldCheck,
-  Sparkles,
   Tag,
   Trophy,
   Upload,
@@ -1798,7 +1797,7 @@ function Step3({ form, setForm, busy, setBusy }: { form: ProductFormData; setFor
             ))}
           </div>
         </SectionCard>
-        <SectionCard title="نکات کیفیت تصویر" icon={<Sparkles className="h-5 w-5" />}>
+        <SectionCard title="نکات کیفیت تصویر" icon={<ImageIcon className="h-5 w-5" />}>
           <ul className="space-y-2 text-xs font-bold leading-6 text-slate-500">
             <li>• از تصاویر روشن، واضح و بدون واترمارک استفاده کنید.</li>
             <li>• ابعاد پیشنهادی کاور حداقل ۱۲۸۰×۷۲۰ پیکسل است.</li>
