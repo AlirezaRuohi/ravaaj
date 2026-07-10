@@ -4,6 +4,10 @@ import { getSessionUserId } from "@/lib/auth/session";
 
 export const dynamic = "force-dynamic";
 
+function text(value: unknown) {
+  return typeof value === "string" ? value.trim() : "";
+}
+
 export async function GET() {
   const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ campaigns: [], loggedIn: false });
@@ -21,6 +25,16 @@ export async function GET() {
       title: c.title,
       subtitle: c.summary ?? (c.description ?? "").slice(0, 120),
       description: c.description ?? "",
+      category: text(meta.category) || "همراهی",
+      stage: text(meta.stage) || "نمونه اولیه",
+      gift: text(meta.gift) || "هدیه همراهی",
+      image: text(meta.image),
+      campaignType: text(meta.campaignType),
+      durationDays: Number(meta.durationDays) || 30,
+      whyNow: text(meta.whyNow),
+      risks: text(meta.refundPolicy),
+      mediaCount: Array.isArray(meta.gallery) ? meta.gallery.length : 0,
+      rewardCount: Array.isArray(meta.rewards) ? meta.rewards.length : 0,
       type: c.type ?? "hamrahi",
       status: c.status,
       targetAmount: c.targetAmount ?? 0,

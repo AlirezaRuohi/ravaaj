@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import SlugField from "@/components/forms/SlugField";
 import {
   ArrowLeft,
@@ -373,6 +373,22 @@ function ReviewItem({ label, value }: { label: string; value?: ReactNode }) {
   );
 }
 
+function CampaignMiniPreview({ form, completion }: { form: CampaignForm; completion: number }) {
+  return (
+    <div className="overflow-hidden rounded-[1.75rem] border border-white/15 bg-white/10 p-3 text-right shadow-2xl shadow-violet-950/20 backdrop-blur">
+      <div className="relative h-28 overflow-hidden rounded-2xl bg-gradient-to-br from-violet-400/30 via-fuchsia-300/20 to-white/10">
+        {form.coverImageUrl ? <img src={form.coverImageUrl} alt="پیش‌نمایش همراهی" className="h-full w-full object-cover" /> : <div className="grid h-full place-items-center text-violet-200"><Rocket className="h-9 w-9" /></div>}
+        <span className="absolute right-2.5 top-2.5 rounded-full bg-slate-950/55 px-2.5 py-1 text-[9px] font-black text-white backdrop-blur">{form.stage}</span>
+      </div>
+      <p className="mt-3 line-clamp-1 text-sm font-black text-white">{form.title.trim() || "عنوان همراهی"}</p>
+      <p className="mt-1 line-clamp-2 min-h-10 text-[10px] font-bold leading-5 text-violet-100/75">{form.subtitle.trim() || form.pitch.trim() || "خلاصه‌ای روشن از چیزی که می‌سازی و ارزشی که همراه دریافت می‌کند."}</p>
+      <div className="mt-3 flex items-center justify-between text-[10px] font-black text-violet-100"><span>کامل بودن فرم</span><span>{completion.toLocaleString("fa-IR")}٪</span></div>
+      <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/15"><div className="h-full rounded-full bg-gradient-to-l from-fuchsia-300 to-emerald-300 transition-all duration-500" style={{ width: `${completion}%` }} /></div>
+      <div className="mt-3 grid grid-cols-2 gap-2 text-center text-[9px] font-black"><span className="rounded-xl bg-white/10 px-2 py-2 text-violet-100">{form.category || "دسته‌بندی"}</span><span className="rounded-xl bg-white/10 px-2 py-2 text-violet-100">{form.goalAmount ? `${Number(form.goalAmount).toLocaleString("fa-IR")} تومان` : "هدف مالی"}</span></div>
+    </div>
+  );
+}
+
 export default function CampaignSubmitForm({
   embedded = false,
   backHref = "/me?view=campaigns",
@@ -391,6 +407,10 @@ export default function CampaignSubmitForm({
   const [uploadError, setUploadError] = useState("");
   const [error, setError] = useState("");
   const topRef = useRef<HTMLDivElement>(null);
+  const formCompletion = useMemo(() => {
+    const checks = [form.title.trim(), form.subtitle.trim(), form.category.trim(), form.coverImageUrl.trim(), form.goalAmount, form.pitch.trim().length >= 30, form.bankAccountIban.trim(), form.rewards.length || form.gift.trim()];
+    return Math.round((checks.filter(Boolean).length / checks.length) * 100);
+  }, [form]);
 
   useEffect(() => {
     if (!error) return;
@@ -596,22 +616,27 @@ export default function CampaignSubmitForm({
   return (
     <div className={embedded ? "w-full pt-4 sm:pt-5" : "min-h-screen bg-slate-50 px-4 pb-10 pt-14 sm:pt-16"}>
       <div ref={topRef} className="mx-auto mt-3 w-full max-w-6xl scroll-mt-24 sm:mt-4" dir="rtl">
-        <div className="mb-8 rounded-[2rem] border border-slate-200 bg-white/90 px-4 py-6 text-center shadow-[0_24px_80px_rgba(15,23,42,0.06)] backdrop-blur sm:px-8 sm:py-8">
-          <Link href={backHref} className="mb-4 inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-black text-slate-500 transition hover:border-violet-200 hover:text-violet-700">
-            <ArrowRight className="h-4 w-4" />
-            بازگشت
-          </Link>
-          <h1 className="text-2xl font-black tracking-tight text-slate-950 sm:text-3xl">درخواست ساخت همراهی</h1>
-          <p className="mx-auto mt-3 max-w-xl text-sm font-bold leading-7 text-slate-500">فرم همراهی هم مثل ثبت محصول مرحله‌ای شده تا اطلاعات مالی، روایت، هدیه و قوانین جداگانه بررسی شوند.</p>
-          <div className="mt-5 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-right text-xs font-bold leading-6 text-amber-800">
-            <ShieldCheck className="ml-1 inline h-4 w-4 text-amber-600" /> همراهی در رواج سرمایه‌گذاری نیست؛ هیچ سود، سهم یا بازده مالی ایجاد نمی‌کند و فقط پاداش مصرفی مشخص دارد.
+        <div className="relative mb-7 overflow-hidden rounded-[2.25rem] border border-violet-900/20 bg-gradient-to-br from-violet-950 via-violet-900 to-fuchsia-900 px-4 py-6 shadow-[0_28px_90px_rgba(76,29,149,0.22)] sm:px-7 sm:py-8">
+          <div className="absolute -left-16 -top-20 h-56 w-56 rounded-full bg-fuchsia-400/15 blur-3xl" />
+          <div className="absolute -bottom-24 right-1/3 h-52 w-52 rounded-full bg-sky-300/10 blur-3xl" />
+          <div className="relative grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-center">
+            <div className="text-right text-white">
+              <Link href={backHref} className="mb-4 inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-4 py-2 text-xs font-black text-violet-100 backdrop-blur transition hover:bg-white/15 hover:text-white">
+                <ArrowRight className="h-4 w-4" /> بازگشت به مدیریت همراهی‌ها
+              </Link>
+              <p className="text-[11px] font-black text-fuchsia-200">از یک دعوت روشن تا یک همراهی قابل اعتماد</p>
+              <h1 className="mt-2 text-2xl font-black tracking-tight sm:text-3xl">ساخت صفحه همراهی</h1>
+              <p className="mt-3 max-w-2xl text-sm font-bold leading-7 text-violet-100/75">روایت، هدف مالی، رسانه‌ها و هدیه‌ها را همان‌طور وارد کن که بعد از تأیید در صفحه جزئیات همراهی دیده می‌شوند.</p>
+              <div className="mt-5 rounded-2xl border border-amber-200/20 bg-amber-300/10 px-4 py-3 text-right text-xs font-bold leading-6 text-amber-100 backdrop-blur">
+                <ShieldCheck className="ml-1 inline h-4 w-4 text-amber-300" /> همراهی در رواج سرمایه‌گذاری نیست؛ سود، سهم یا بازده مالی ایجاد نمی‌کند و فقط پاداش مصرفی مشخص دارد.
+              </div>
+            </div>
+            <CampaignMiniPreview form={form} completion={formCompletion} />
           </div>
-          <div className="mt-7">
-            <StepBar step={step} onStepClick={changeStep} canNavigateTo={canNavigateTo} />
-          </div>
+          <div className="relative mt-7"><StepBar step={step} onStepClick={changeStep} canNavigateTo={canNavigateTo} /></div>
         </div>
 
-        <div className="rounded-[2rem] border border-slate-200 bg-white/80 p-3 shadow-[0_24px_80px_rgba(15,23,42,0.06)] sm:p-5">
+        <div className="rounded-[2rem] border border-violet-100 bg-gradient-to-b from-white to-violet-50/25 p-3 shadow-[0_24px_80px_rgba(76,29,149,0.07)] sm:p-5">
           {step === 0 ? (
             <div className="grid gap-5 lg:grid-cols-[1.05fr_0.95fr]">
               <SectionCard title="معرفی همراهی" description="اطلاعات اصلی که روی کارت و صفحه همراهی دیده می‌شود." icon={<Rocket className="h-5 w-5" />}>

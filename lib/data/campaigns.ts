@@ -29,7 +29,7 @@ export type CampaignDiscussion = {
 export async function dbUpdateCampaign(
   slug: string,
   userId: string,
-  fields: { title?: string; subtitle?: string; description?: string; category?: string; giftStatus?: string },
+  fields: Partial<CampaignSubmission> & { giftStatus?: string },
 ) {
   const c = await prisma.campaign.findUnique({ where: { slug }, select: { creatorId: true, metadata: true } });
   if (!c) return { ok: false as const, status: 404, error: "Campaign not found" };
@@ -41,6 +41,13 @@ export async function dbUpdateCampaign(
   if (typeof fields.subtitle === "string") { data.summary = fields.subtitle.trim() || null; meta.subtitle = fields.subtitle.trim(); }
   if (typeof fields.description === "string" && fields.description.trim()) { data.description = fields.description.trim(); meta.description = data.description; }
   if (typeof fields.category === "string") { meta.category = fields.category.trim(); }
+  if (typeof fields.stage === "string") { meta.stage = fields.stage.trim(); }
+  if (typeof fields.gift === "string") { meta.gift = fields.gift.trim(); }
+  if (typeof fields.image === "string") { meta.image = fields.image.trim(); }
+  if (typeof fields.campaignType === "string") { meta.campaignType = fields.campaignType.trim(); }
+  if (typeof fields.whyNow === "string") { meta.whyNow = fields.whyNow.trim(); }
+  if (typeof fields.refundPolicy === "string") { meta.refundPolicy = fields.refundPolicy.trim(); }
+  if (typeof fields.durationDays === "number" && Number.isFinite(fields.durationDays)) { meta.durationDays = Math.max(1, Math.round(fields.durationDays)); }
   // وضعیتِ تحویلِ هدیه (سازنده تعیین می‌کند): در انتظار / در حال آماده‌سازی / تحویل‌شده.
   if (typeof fields.giftStatus === "string" && ["pending", "delivering", "delivered"].includes(fields.giftStatus)) {
     meta.giftStatus = fields.giftStatus;
@@ -389,7 +396,10 @@ export async function dbGetCampaignSupporters(slug: string, limit = 14): Promise
   // تعداد همراهان = کاربرانِ یکتا با پرداخت موفق (+ پرداخت‌های مهمان)
   const uniqueUsers = new Set<string>();
   let guest = 0;
-  for (const d of distinct) (d.userId ? uniqueUsers.add(d.userId) : guest++);
+  for (const d of distinct) {
+    if (d.userId) uniqueUsers.add(d.userId);
+    else guest += 1;
+  }
   const count = uniqueUsers.size + guest;
 
   return { recent: recent.slice(0, limit), count, collected: campaign.currentAmount };

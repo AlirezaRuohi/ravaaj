@@ -4514,6 +4514,8 @@ function NeedsDashboardPanel() {
   const [confirmDel, setConfirmDel] = useState<MyNeed | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
   const [selectedNeed, setSelectedNeed] = useState<MyNeed | null>(null);
+  const [needQuery, setNeedQuery] = useState("");
+  const [needStatus, setNeedStatus] = useState<"all" | "live" | "review">("all");
 
   useEffect(() => {
     let active = true;
@@ -4580,7 +4582,19 @@ function NeedsDashboardPanel() {
 
   const wants = needs.reduce((s, n) => s + n.wants, 0);
   const testers = needs.reduce((s, n) => s + n.testers, 0);
-  const { page, setPage, pageCount, pageItems, total } = usePaginated(needs, 9);
+  const filteredNeeds = useMemo(() => {
+    const query = needQuery.trim().toLocaleLowerCase("fa-IR");
+    return needs.filter((need) => {
+      const live = need.status === "published" || need.status === "approved";
+      if (needStatus === "live" && !live) return false;
+      if (needStatus === "review" && live) return false;
+      if (!query) return true;
+      return [need.title, need.summary, need.subtitle, need.description, need.category, ...(need.tags ?? [])]
+        .filter(Boolean)
+        .some((value) => String(value).toLocaleLowerCase("fa-IR").includes(query));
+    });
+  }, [needQuery, needStatus, needs]);
+  const { page, setPage, pageCount, pageItems, total } = usePaginated(filteredNeeds, 9);
 
   return (
     <div className="dashboard-panel-enter space-y-5">
@@ -4620,26 +4634,31 @@ function NeedsDashboardPanel() {
       />
 
       <SectionShell title="نیازهای من" subtitle="نیازهایی که ثبت کرده‌ای. روی کارت کلیک کن برای مدیریت کامل، ویرایش یا حذف." icon={Target}>
-        {/* جستجو و فیلتر حرفه‌ای */}
-        <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="relative flex-1 max-w-md">
+        <div className="mb-5 rounded-3xl border border-sky-100 bg-gradient-to-l from-sky-50/80 to-white p-3 sm:p-4">
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div className="relative min-w-0 flex-1 lg:max-w-lg">
             <input
               type="text"
+              value={needQuery}
               placeholder="جستجو در نیازهای ثبت‌شده..."
-              className="w-full rounded-2xl border border-slate-200 bg-white pl-11 pr-4 py-3 text-sm font-bold placeholder:text-slate-400 focus:border-violet-400 focus:outline-none"
-              onChange={(e) => {
-                // جستجوی ساده (در نسخه واقعی به state وصل می‌شود)
-                const q = e.target.value.toLowerCase();
-                // برای سادگی در این نسخه، فقط placeholder است. در پروژه واقعی فیلتر می‌شود.
-              }}
+              className="h-12 w-full rounded-2xl border border-sky-100 bg-white pl-11 pr-4 text-sm font-bold placeholder:text-slate-400 focus:border-sky-400 focus:outline-none focus:ring-4 focus:ring-sky-100"
+              onChange={(e) => setNeedQuery(e.target.value)}
             />
             <Search className="absolute left-4 top-4 h-4 w-4 text-slate-400" />
           </div>
-          <div className="flex items-center gap-2 text-xs font-bold text-slate-500">
-            <span>{toFa(needs.length)} نیاز</span>
-            <span className="text-slate-300">•</span>
-            <span>{toFa(wants)} حمایت کل</span>
+          <div className="flex flex-wrap gap-2">
+            {([
+              { value: "all", label: "همه", count: needs.length },
+              { value: "live", label: "منتشرشده", count: needs.filter((need) => need.status === "published" || need.status === "approved").length },
+              { value: "review", label: "در حال بررسی", count: needs.filter((need) => need.status !== "published" && need.status !== "approved").length },
+            ] as const).map((filter) => (
+              <button key={filter.value} type="button" onClick={() => { setNeedStatus(filter.value); setPage(1); }} className={cn("inline-flex h-10 items-center gap-2 rounded-2xl px-3.5 text-[11px] font-black transition", needStatus === filter.value ? "bg-sky-600 text-white shadow-lg shadow-sky-100" : "bg-white text-slate-500 ring-1 ring-sky-100 hover:bg-sky-50 hover:text-sky-700")}>
+                {filter.label}<span className={cn("rounded-full px-1.5 py-0.5 text-[9px]", needStatus === filter.value ? "bg-white/15" : "bg-slate-50")}>{toFa(filter.count)}</span>
+              </button>
+            ))}
           </div>
+          </div>
+          <div className="mt-3 flex items-center justify-between border-t border-sky-100 pt-3 text-[11px] font-bold text-slate-400"><span>{toFa(filteredNeeds.length)} نتیجه</span><span>{toFa(wants)} حمایت کل</span></div>
         </div>
 
         {loading ? (
@@ -4652,12 +4671,17 @@ function NeedsDashboardPanel() {
             <p className="font-black text-slate-700">هنوز نیازی ثبت نکرده‌ای</p>
             <p className="mt-1 text-sm text-slate-500">از دکمه «ثبت نیاز جدید» در بالا شروع کن</p>
           </div>
+        ) : filteredNeeds.length === 0 ? (
+          <div className="rounded-3xl border border-dashed border-sky-200 bg-sky-50/40 p-10 text-center">
+            <Search className="mx-auto h-8 w-8 text-sky-300" />
+            <p className="mt-3 font-black text-slate-700">نیازی با این جست‌وجو پیدا نشد</p>
+            <button type="button" onClick={() => { setNeedQuery(""); setNeedStatus("all"); }} className="mt-3 text-xs font-black text-sky-700 hover:underline">پاک کردن فیلترها</button>
+          </div>
         ) : (
           <>
             <div className="grid items-stretch gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
               {pageItems.map((n) => {
-                // تگ‌های نمونه (در پروژه واقعی از n.tags می‌آید)
-                const displayTags = (n.tags || ["نیاز جدید", "بازار واضح"]).slice(0, 2);
+                const displayTags = (n.tags ?? []).slice(0, 2);
                 
                 return (
                   <article 
@@ -4795,19 +4819,35 @@ function NeedsDashboardPanel() {
 }
 
 
-type MyCampaign = { slug: string; title: string; subtitle: string; description?: string; type: string; status: string; targetAmount: number; currentAmount: number; supporterCount: number; giftStatus?: string; createdAt: string };
+type MyCampaign = {
+  slug: string;
+  title: string;
+  subtitle: string;
+  description?: string;
+  category: string;
+  stage: string;
+  gift: string;
+  image: string;
+  campaignType?: string;
+  durationDays: number;
+  whyNow?: string;
+  risks?: string;
+  mediaCount: number;
+  rewardCount: number;
+  type: string;
+  status: string;
+  targetAmount: number;
+  currentAmount: number;
+  supporterCount: number;
+  giftStatus?: string;
+  createdAt: string;
+};
 
 const GIFT_STATUS_OPTIONS = [
   { value: "pending", label: "در انتظار (هنوز فعال نشده)" },
   { value: "delivering", label: "در حال آماده‌سازی / ارسال" },
   { value: "delivered", label: "تحویل‌شده" },
 ];
-const GIFT_STATUS_LABEL: Record<string, string> = {
-  pending: "در انتظار",
-  delivering: "در حال ارسال",
-  delivered: "تحویل‌شده",
-};
-
 // کارتِ آماریِ کوچک برای صفحاتِ مدیریت.
 function ManageStat({ icon: Icon, label, value, tone }: { icon: LucideIcon; label: string; value: string; tone: Tone }) {
   const t = toneClasses[tone];
@@ -5336,48 +5376,42 @@ function CampaignManageDetail({ item, onBack, onEdit, onDelete, onGiftStatus }: 
 
   return (
     <div className="dashboard-panel-enter space-y-5">
-      <section className="dashboard-card p-4 sm:p-5 lg:p-6">
-        <button type="button" onClick={onBack} className="mb-4 inline-flex items-center gap-1.5 text-[12px] font-black text-violet-700 transition hover:text-violet-900"><ChevronRight className="h-4 w-4" /> بازگشت به فهرست همراهی‌ها</button>
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-3">
-            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-violet-50 text-violet-700"><Rocket className="h-6 w-6" /></span>
-            <div className="min-w-0">
-              <h2 className="line-clamp-1 text-lg font-black text-slate-950">{item.title}</h2>
-              <p className="mt-0.5 text-[11px] font-bold text-slate-400">همراهی · ثبت در {createdFa}</p>
+      <section className="dashboard-card overflow-hidden p-0">
+        <div className="relative h-48 overflow-hidden bg-gradient-to-br from-violet-950 via-violet-800 to-fuchsia-700 sm:h-56">
+          {item.image ? <img src={item.image} alt={item.title} className="h-full w-full object-cover" /> : <div className="grid h-full place-items-center bg-[radial-gradient(rgba(255,255,255,.18)_0.8px,transparent_1px)] bg-[length:6px_6px] text-white/35"><Rocket className="h-16 w-16" /></div>}
+          <div className="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/20 to-slate-950/20" />
+          <button type="button" onClick={onBack} className="absolute right-4 top-4 inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-slate-950/35 px-3.5 py-2 text-[11px] font-black text-white backdrop-blur transition hover:bg-slate-950/55"><ChevronRight className="h-4 w-4" /> فهرست همراهی‌ها</button>
+          <span className="absolute left-4 top-4 rounded-full bg-white/90 px-3 py-1.5 text-[10px] font-black text-violet-700 shadow">{reviewStatusFa(item.status)}</span>
+          <div className="absolute inset-x-4 bottom-4 text-white sm:inset-x-6 sm:bottom-5">
+            <div className="mb-2 flex flex-wrap gap-2"><span className="rounded-full bg-white/15 px-2.5 py-1 text-[10px] font-black backdrop-blur">{item.category}</span><span className="rounded-full bg-white/15 px-2.5 py-1 text-[10px] font-black backdrop-blur">{item.stage}</span><span className="rounded-full bg-white/15 px-2.5 py-1 text-[10px] font-black backdrop-blur">{toFa(item.durationDays)} روز</span></div>
+            <h2 className="line-clamp-2 text-xl font-black leading-8 sm:text-2xl">{item.title}</h2>
+          </div>
+        </div>
+
+        <div className="p-4 sm:p-6">
+          <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_330px]">
+            <div>
+              <p className="text-xs font-black text-slate-400">ثبت در {createdFa}</p>
+              <p className="mt-2 text-sm font-bold leading-7 text-slate-600">{item.subtitle || item.description}</p>
+              <div className="mt-4 rounded-3xl border border-violet-100 bg-gradient-to-l from-violet-50/80 to-white p-4">
+                <div className="mb-2 flex items-center justify-between text-[11px] font-black"><span className="text-violet-700">{toFa(item.currentAmount)} از {toFa(item.targetAmount)} تومان</span><span className="rounded-full bg-white px-2 py-1 text-violet-700 ring-1 ring-violet-100">{toFa(pct)}٪</span></div>
+                <div className="h-2.5 w-full overflow-hidden rounded-full bg-violet-100"><div className="h-full rounded-full bg-gradient-to-l from-violet-600 via-fuchsia-500 to-rose-400 transition-all" style={{ width: `${pct}%` }} /></div>
+                <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4"><ManageStat icon={Users} label="همراهان" value={toFa(item.supporterCount)} tone="violet" /><ManageStat icon={WalletCards} label="جمع‌آوری‌شده" value={toFa(item.currentAmount)} tone="emerald" /><ManageStat icon={Gift} label="هدیه‌ها" value={toFa(item.rewardCount)} tone="orange" /><ManageStat icon={ImageIcon} label="رسانه‌ها" value={toFa(item.mediaCount)} tone="sky" /></div>
+              </div>
             </div>
+
+            <aside className="space-y-3">
+              <div className="rounded-3xl border border-emerald-100 bg-emerald-50/60 p-4">
+                <div className="flex items-start gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-white text-emerald-600 ring-1 ring-emerald-100"><Gift className="h-5 w-5" /></span><div><p className="text-xs font-black text-emerald-800">هدیه اصلی همراهی</p><p className="mt-1 text-[11px] font-bold leading-5 text-emerald-700/75">{item.gift}</p></div></div>
+                <div className="mt-3 grid gap-2">{GIFT_STATUS_OPTIONS.map((opt) => <button key={opt.value} type="button" disabled={savingGift} onClick={() => changeGift(opt.value)} className={cn("rounded-2xl px-3 py-2.5 text-[10px] font-black transition", giftStatus === opt.value ? "bg-emerald-600 text-white shadow-lg shadow-emerald-100" : "bg-white text-slate-500 ring-1 ring-emerald-100 hover:bg-emerald-100/70 hover:text-emerald-700")}>{opt.label}</button>)}</div>
+              </div>
+              <div className="grid gap-2 sm:grid-cols-3 xl:grid-cols-1">
+                {isLive ? <Link href={`/hamrahi/${encodeURIComponent(item.slug)}`} className="inline-flex h-11 items-center justify-center gap-2 rounded-2xl bg-gradient-to-l from-violet-700 to-violet-600 px-4 text-[11px] font-black text-white transition hover:-translate-y-0.5"><ArrowLeft className="h-4 w-4" /> مشاهده صفحه عمومی</Link> : null}
+                <button type="button" onClick={onEdit} className="inline-flex h-11 items-center justify-center gap-2 rounded-2xl border border-violet-100 bg-white px-4 text-[11px] font-black text-violet-700 transition hover:bg-violet-50"><Pencil className="h-4 w-4" /> ویرایش اطلاعات</button>
+                <button type="button" onClick={onDelete} className="inline-flex h-11 items-center justify-center gap-2 rounded-2xl border border-rose-100 bg-white px-4 text-[11px] font-black text-rose-500 transition hover:bg-rose-50"><Trash2 className="h-4 w-4" /> حذف همراهی</button>
+              </div>
+            </aside>
           </div>
-          <span className="shrink-0 rounded-full bg-violet-50 px-2.5 py-1 text-[10px] font-black text-violet-700">{reviewStatusFa(item.status)}</span>
-        </div>
-
-        <div className="mt-4 rounded-2xl border border-slate-100 bg-slate-50/70 p-3.5">
-          <div className="mb-2 flex items-center justify-between text-[11px] font-black">
-            <span className="text-violet-700">{toFa(item.currentAmount)} از {toFa(item.targetAmount)} تومان</span>
-            <span className="text-slate-500">{toFa(pct)}٪</span>
-          </div>
-          <div className="h-2.5 w-full overflow-hidden rounded-full bg-violet-100"><div className="h-full rounded-full bg-gradient-to-l from-violet-600 to-fuchsia-500" style={{ width: `${Math.max(3, pct)}%` }} /></div>
-        </div>
-
-        <div className="mt-3 grid grid-cols-2 gap-2">
-          <ManageStat icon={Users} label="همراهان" value={toFa(item.supporterCount)} tone="violet" />
-          <ManageStat icon={WalletCards} label="جمع‌آوری‌شده" value={toFa(item.currentAmount)} tone="emerald" />
-        </div>
-
-        {/* مدیریتِ وضعیتِ تحویلِ هدیه */}
-        <div className="mt-4 rounded-2xl border border-emerald-100 bg-emerald-50/50 p-3.5">
-          <div className="mb-2 flex items-center gap-1.5 text-[12px] font-black text-emerald-700"><Gift className="h-4 w-4" /> وضعیت تحویل هدیه به همراهان</div>
-          <div className="flex flex-wrap gap-2">
-            {GIFT_STATUS_OPTIONS.map((opt) => (
-              <button key={opt.value} type="button" disabled={savingGift} onClick={() => changeGift(opt.value)} className={cn("rounded-xl px-3 py-2 text-[11px] font-black transition", giftStatus === opt.value ? "bg-emerald-600 text-white" : "bg-white text-slate-500 ring-1 ring-slate-100 hover:bg-emerald-100/60 hover:text-emerald-700")}>{opt.label}</button>
-            ))}
-          </div>
-        </div>
-
-        <div className="mt-4 flex flex-wrap gap-2">
-          {isLive ? (
-            <Link href={`/hamrahi/${encodeURIComponent(item.slug)}`} className="inline-flex items-center gap-1.5 rounded-2xl bg-gradient-to-l from-violet-700 to-violet-600 px-4 py-2.5 text-[12px] font-black text-white transition hover:-translate-y-0.5"><ArrowLeft className="h-4 w-4" /> مشاهده صفحهٔ عمومی</Link>
-          ) : null}
-          <button type="button" onClick={onEdit} className="inline-flex items-center gap-1.5 rounded-2xl border border-violet-100 bg-white px-4 py-2.5 text-[12px] font-black text-violet-700 transition hover:bg-violet-50"><Pencil className="h-4 w-4" /> ویرایش</button>
-          <button type="button" onClick={onDelete} className="inline-flex items-center gap-1.5 rounded-2xl border border-rose-100 bg-white px-4 py-2.5 text-[12px] font-black text-rose-500 transition hover:bg-rose-50"><Trash2 className="h-4 w-4" /> حذف</button>
         </div>
       </section>
 
@@ -5415,6 +5449,8 @@ function CampaignsDashboardPanel() {
   const [confirmDel, setConfirmDel] = useState<MyCampaign | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
   const [selectedCampaign, setSelectedCampaign] = useState<MyCampaign | null>(null);
+  const [campaignQuery, setCampaignQuery] = useState("");
+  const [campaignStatus, setCampaignStatus] = useState<"all" | "live" | "review">("all");
 
   // وقتی وضعیتِ هدیه از صفحهٔ مدیریت عوض می‌شود، فهرست و آیتمِ انتخاب‌شده را هم‌گام نگه می‌داریم.
   const handleGiftStatus = (slug: string, status: string) => {
@@ -5442,15 +5478,16 @@ function CampaignsDashboardPanel() {
     const slug = editing.slug;
     const previousCampaigns = campaigns;
     const previousSelectedCampaign = selectedCampaign;
-    setCampaigns((cs) => cs.map((c) => (c.slug === slug ? { ...c, title: vals.title, subtitle: vals.subtitle, description: vals.description, giftStatus: vals.giftStatus } : c)));
-    setSelectedCampaign((s) => (s && s.slug === slug ? { ...s, title: vals.title, subtitle: vals.subtitle, description: vals.description, giftStatus: vals.giftStatus } : s));
+    const changes = { title: vals.title, subtitle: vals.subtitle, description: vals.description, category: vals.category, stage: vals.stage, gift: vals.gift, giftStatus: vals.giftStatus };
+    setCampaigns((cs) => cs.map((c) => (c.slug === slug ? { ...c, ...changes } : c)));
+    setSelectedCampaign((s) => (s && s.slug === slug ? { ...s, ...changes } : s));
     setEditing(null);
     try {
       const res = await fetch(`/api/campaigns/${encodeURIComponent(slug)}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ title: vals.title, subtitle: vals.subtitle, description: vals.description, giftStatus: vals.giftStatus }),
+        body: JSON.stringify(changes),
       });
       if (!res.ok) throw new Error("save failed");
       showDashboardToast({ type: "success", title: "همراهی ذخیره شد" });
@@ -5487,7 +5524,19 @@ function CampaignsDashboardPanel() {
 
   const collected = campaigns.reduce((s, c) => s + c.currentAmount, 0);
   const supporters = campaigns.reduce((s, c) => s + c.supporterCount, 0);
-  const { page, setPage, pageCount, pageItems, total } = usePaginated(campaigns, 9);
+  const filteredCampaigns = useMemo(() => {
+    const query = campaignQuery.trim().toLocaleLowerCase("fa-IR");
+    return campaigns.filter((campaign) => {
+      const live = campaign.status === "published" || campaign.status === "approved";
+      if (campaignStatus === "live" && !live) return false;
+      if (campaignStatus === "review" && live) return false;
+      if (!query) return true;
+      return [campaign.title, campaign.subtitle, campaign.description, campaign.category, campaign.stage, campaign.gift]
+        .filter(Boolean)
+        .some((value) => String(value).toLocaleLowerCase("fa-IR").includes(query));
+    });
+  }, [campaignQuery, campaignStatus, campaigns]);
+  const { page, setPage, pageCount, pageItems, total } = usePaginated(filteredCampaigns, 9);
 
   return (
     <div className="dashboard-panel-enter space-y-5">
@@ -5512,33 +5561,52 @@ function CampaignsDashboardPanel() {
       />
 
       <SectionShell title="ایده‌ها و کمپین‌ها" subtitle="کمپین‌هایی که ثبت کرده‌ای؛ روی کارت برای جزئیات، یا از دکمه‌ها برای ویرایش/حذف." icon={LayoutGrid}>
+        <div className="mb-5 rounded-3xl border border-violet-100 bg-gradient-to-l from-violet-50/80 to-white p-3 sm:p-4">
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+            <div className="relative min-w-0 flex-1 lg:max-w-lg">
+              <input value={campaignQuery} onChange={(event) => { setCampaignQuery(event.target.value); setPage(1); }} placeholder="جستجو در عنوان، دسته یا هدیه همراهی…" className="h-12 w-full rounded-2xl border border-violet-100 bg-white pl-11 pr-4 text-sm font-bold text-slate-700 outline-none placeholder:text-slate-400 focus:border-violet-400 focus:ring-4 focus:ring-violet-100" />
+              <Search className="absolute left-4 top-4 h-4 w-4 text-slate-400" />
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {([
+                { value: "all", label: "همه", count: campaigns.length },
+                { value: "live", label: "فعال", count: campaigns.filter((campaign) => campaign.status === "published" || campaign.status === "approved").length },
+                { value: "review", label: "در حال بررسی", count: campaigns.filter((campaign) => campaign.status !== "published" && campaign.status !== "approved").length },
+              ] as const).map((filter) => <button key={filter.value} type="button" onClick={() => { setCampaignStatus(filter.value); setPage(1); }} className={cn("inline-flex h-10 items-center gap-2 rounded-2xl px-3.5 text-[11px] font-black transition", campaignStatus === filter.value ? "bg-violet-700 text-white shadow-lg shadow-violet-100" : "bg-white text-slate-500 ring-1 ring-violet-100 hover:bg-violet-50 hover:text-violet-700")}>{filter.label}<span className={cn("rounded-full px-1.5 py-0.5 text-[9px]", campaignStatus === filter.value ? "bg-white/15" : "bg-slate-50")}>{toFa(filter.count)}</span></button>)}
+            </div>
+          </div>
+          <div className="mt-3 flex items-center justify-between border-t border-violet-100 pt-3 text-[11px] font-bold text-slate-400"><span>{toFa(filteredCampaigns.length)} نتیجه</span><span>{toFa(supporters)} همراه در مجموع</span></div>
+        </div>
         {loading ? (
           <CardGridSkeleton />
         ) : campaigns.length === 0 ? (
           <p className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-sm font-bold text-slate-400">هنوز کمپین یا همراهی‌ای ثبت نکرده‌ای.</p>
+        ) : filteredCampaigns.length === 0 ? (
+          <div className="rounded-3xl border border-dashed border-violet-200 bg-violet-50/40 p-9 text-center"><Search className="mx-auto h-8 w-8 text-violet-300" /><p className="mt-3 text-sm font-black text-slate-700">همراهی‌ای با این فیلتر پیدا نشد</p><button type="button" onClick={() => { setCampaignQuery(""); setCampaignStatus("all"); }} className="mt-3 text-xs font-black text-violet-700 hover:underline">پاک کردن فیلترها</button></div>
         ) : (
           <>
-          <div className="grid items-stretch gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="grid items-stretch gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {pageItems.map((c) => {
               const pct = c.targetAmount > 0 ? Math.min(100, Math.round((c.currentAmount / c.targetAmount) * 100)) : 0;
               return (
-                <div key={c.slug} className={cn("group relative h-full transition-all duration-200 ease-out", removing === c.slug && "scale-95 opacity-0")}>
-                  <button type="button" onClick={() => setSelectedCampaign(c)} className="flex h-full w-full flex-col rounded-2xl border border-slate-100 bg-white p-4 text-right shadow-sm transition group-hover:-translate-y-0.5 group-hover:border-violet-200 group-hover:shadow-md">
-                    <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
-                      <span className="flex flex-wrap items-center gap-1.5">
-                        <span className="rounded-full bg-violet-50 px-2 py-0.5 text-[10px] font-black text-violet-600">{reviewStatusFa(c.status)}</span>
-                        {c.giftStatus && c.giftStatus !== "pending" ? (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-black text-emerald-600"><Gift className="h-3 w-3" />هدیه: {GIFT_STATUS_LABEL[c.giftStatus] ?? c.giftStatus}</span>
-                        ) : null}
-                      </span>
-                      <span className="text-[10px] font-black text-slate-400">{toFa(pct)}٪</span>
+                <article key={c.slug} className={cn("group relative flex h-full flex-col overflow-hidden rounded-3xl border border-slate-100 bg-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-violet-200 hover:shadow-xl hover:shadow-violet-100/60", removing === c.slug && "scale-95 opacity-0")}>
+                  <button type="button" onClick={() => setSelectedCampaign(c)} className="flex flex-1 flex-col text-right">
+                    <div className="relative h-36 overflow-hidden bg-gradient-to-br from-violet-100 via-fuchsia-50 to-white">
+                      {c.image ? <img src={c.image} alt={c.title} className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]" /> : <div className="grid h-full place-items-center bg-[radial-gradient(#ddd6fe_0.8px,transparent_1px)] bg-[length:5px_5px] text-violet-300"><Rocket className="h-10 w-10" /></div>}
+                      <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-slate-950/45 to-transparent" />
+                      <span className="absolute right-3 top-3 rounded-full bg-white/95 px-2.5 py-1 text-[10px] font-black text-violet-700 shadow-sm">{reviewStatusFa(c.status)}</span>
+                      <span className="absolute left-3 top-3 rounded-full bg-slate-950/55 px-2.5 py-1 text-[10px] font-black text-white backdrop-blur">{c.stage}</span>
+                      <span className="absolute bottom-3 right-3 text-[10px] font-black text-white">{c.category}</span>
                     </div>
-                    <p className="line-clamp-1 pl-14 text-sm font-black text-slate-900 group-hover:text-violet-700">{c.title}</p>
-                    <p className="mt-1 line-clamp-2 min-h-[3rem] text-xs font-bold leading-6 text-slate-500">{c.subtitle}</p>
-                    <p className="mt-auto pt-2 text-[11px] font-black text-violet-600">{toFa(c.supporterCount)} همراه · {toFa(c.currentAmount)} تومان</p>
+                    <div className="flex flex-1 flex-col p-4">
+                      <p className="line-clamp-2 text-sm font-black leading-6 text-slate-900 transition group-hover:text-violet-700">{c.title}</p>
+                      <p className="mt-1 line-clamp-2 min-h-12 text-xs font-bold leading-6 text-slate-500">{c.subtitle}</p>
+                      <div className="mt-3 rounded-2xl bg-slate-50 p-3 ring-1 ring-slate-100"><div className="mb-2 flex items-center justify-between text-[10px] font-black"><span className="text-violet-700">{toFa(c.currentAmount)} تومان</span><span className="text-slate-400">{toFa(pct)}٪</span></div><div className="h-1.5 overflow-hidden rounded-full bg-violet-100"><div className="h-full rounded-full bg-gradient-to-l from-violet-600 to-fuchsia-500" style={{ width: `${pct}%` }} /></div></div>
+                      <div className="mt-3 flex items-center justify-between text-[10px] font-black text-slate-400"><span className="inline-flex items-center gap-1"><Users className="h-3.5 w-3.5 text-violet-500" />{toFa(c.supporterCount)} همراه</span><span className="inline-flex items-center gap-1"><Gift className="h-3.5 w-3.5 text-emerald-500" />{c.rewardCount ? `${toFa(c.rewardCount)} هدیه` : c.gift}</span></div>
+                    </div>
                   </button>
-                  <CardHoverActions editLabel="ویرایش همراهی" onEdit={(e) => { e.preventDefault(); setEditing(c); }} onDelete={(e) => { e.preventDefault(); setConfirmDel(c); }} />
-                </div>
+                  <div className="grid grid-cols-2 gap-px border-t border-slate-100 bg-slate-50 p-2"><button type="button" onClick={() => setSelectedCampaign(c)} className="inline-flex h-10 items-center justify-center gap-2 rounded-2xl text-xs font-black text-violet-700 transition hover:bg-violet-100"><Pencil className="h-3.5 w-3.5" /> مدیریت</button><button type="button" onClick={() => setConfirmDel(c)} className="inline-flex h-10 items-center justify-center gap-2 rounded-2xl text-xs font-black text-rose-600 transition hover:bg-rose-100"><Trash2 className="h-3.5 w-3.5" /> حذف</button></div>
+                </article>
               );
             })}
           </div>
@@ -5555,10 +5623,13 @@ function CampaignsDashboardPanel() {
           fields={[
             { key: "title", label: "عنوان همراهی" },
             { key: "subtitle", label: "زیرعنوان" },
+            { key: "category", label: "دسته‌بندی" },
+            { key: "stage", label: "مرحله ساخت", type: "select", options: ["ایده", "نمونه اولیه", "دموی آماده", "بتا", "در حال ساخت"].map((value) => ({ value, label: value })) },
+            { key: "gift", label: "هدیه اصلی" },
             { key: "description", label: "توضیح", type: "textarea" },
             { key: "giftStatus", label: "وضعیت تحویل هدیه", type: "select", options: GIFT_STATUS_OPTIONS },
           ]}
-          initial={{ title: editing.title, subtitle: editing.subtitle, description: editing.description ?? editing.subtitle, giftStatus: editing.giftStatus ?? "pending" }}
+          initial={{ title: editing.title, subtitle: editing.subtitle, category: editing.category, stage: editing.stage, gift: editing.gift, description: editing.description ?? editing.subtitle, giftStatus: editing.giftStatus ?? "pending" }}
           onSave={saveEdit}
           onCancel={() => setEditing(null)}
         />
