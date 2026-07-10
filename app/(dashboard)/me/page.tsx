@@ -4434,6 +4434,102 @@ function DashboardStructuredRowsEditor({
   );
 }
 
+type NeedTimelineEditorRow = { title: string; date: string; done: boolean };
+
+function parseNeedTimelineEditorRows(value: string): NeedTimelineEditorRow[] {
+  return value
+    .split(/\n+/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => {
+      const [title = "", date = "", rawDone = "false"] = line.split("|").map((part) => part.trim());
+      return { title, date, done: ["true", "1", "done", "completed", "انجام شده", "انجام‌شده"].includes(rawDone.toLowerCase()) };
+    });
+}
+
+function stringifyNeedTimelineEditorRows(rows: NeedTimelineEditorRow[]) {
+  return rows.map((row) => `${row.title.trim()} | ${row.date.trim()} | ${row.done ? "true" : "false"}`).join("\n");
+}
+
+function NeedTimelineEditor({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const [rows, setRows] = useState<NeedTimelineEditorRow[]>(() => parseNeedTimelineEditorRows(value));
+
+  useEffect(() => {
+    setRows(parseNeedTimelineEditorRows(value));
+  }, [value]);
+
+  function commit(nextRows: NeedTimelineEditorRow[]) {
+    setRows(nextRows);
+    onChange(stringifyNeedTimelineEditorRows(nextRows));
+  }
+
+  function updateRow(index: number, patch: Partial<NeedTimelineEditorRow>) {
+    commit(rows.map((row, rowIndex) => (rowIndex === index ? { ...row, ...patch } : row)));
+  }
+
+  function moveRow(index: number, direction: -1 | 1) {
+    const target = index + direction;
+    if (target < 0 || target >= rows.length) return;
+    const nextRows = [...rows];
+    const [moving] = nextRows.splice(index, 1);
+    nextRows.splice(target, 0, moving);
+    commit(nextRows);
+  }
+
+  return (
+    <div className="rounded-[1.6rem] border border-violet-100 bg-gradient-to-b from-violet-50/60 to-white p-4 shadow-[0_14px_38px_rgba(76,29,149,0.06)] sm:p-5">
+      <div className="flex flex-col gap-3 border-b border-violet-100 pb-4 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <div className="flex items-center gap-2">
+            <span className="grid h-9 w-9 place-items-center rounded-2xl bg-violet-100 text-violet-700"><Rocket className="h-4 w-4" /></span>
+            <div><p className="text-sm font-black text-slate-900">مسیر یک نیاز تا محصول</p><p className="mt-0.5 text-[10px] font-bold text-violet-600">تایم‌لاین مراحل پیشرفت</p></div>
+          </div>
+          <p className="mt-2 max-w-xl text-[11px] font-bold leading-5 text-slate-400">مراحل به همین ترتیب در صفحه جزئیات دیده می‌شوند؛ مرحله‌های تکمیل‌شده با علامت تأیید نمایش داده خواهند شد.</p>
+        </div>
+        <button type="button" onClick={() => setRows((current) => [...current, { title: "", date: "", done: false }])} className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-2xl bg-violet-700 px-4 text-[11px] font-black text-white shadow-md shadow-violet-100 transition hover:-translate-y-0.5 hover:bg-violet-800"><Plus className="h-4 w-4" /> افزودن مرحله</button>
+      </div>
+
+      {rows.length === 0 ? (
+        <button type="button" onClick={() => setRows([{ title: "", date: "", done: false }])} className="mt-4 flex w-full flex-col items-center justify-center rounded-3xl border border-dashed border-violet-200 bg-white/80 px-4 py-8 text-center transition hover:border-violet-300 hover:bg-violet-50">
+          <span className="grid h-12 w-12 place-items-center rounded-2xl bg-violet-50 text-violet-400"><Plus className="h-5 w-5" /></span>
+          <span className="mt-3 text-xs font-black text-violet-700">اولین مرحله مسیر را اضافه کن</span>
+          <span className="mt-1 text-[10px] font-bold text-slate-400">مثلاً اعتبارسنجی نیاز یا طراحی نسخه اولیه</span>
+        </button>
+      ) : (
+        <div className="mt-5 space-y-0">
+          {rows.map((row, index) => (
+            <div key={index} className="relative grid grid-cols-[44px_minmax(0,1fr)] gap-3 pb-4 last:pb-0">
+              {index < rows.length - 1 ? <span className={cn("absolute right-[21px] top-11 h-[calc(100%-28px)] w-0.5", row.done ? "bg-violet-300" : "bg-violet-100")} /> : null}
+              <div className={cn("relative z-10 grid h-11 w-11 place-items-center rounded-2xl border-2 text-xs font-black shadow-sm transition", row.done ? "border-violet-600 bg-violet-600 text-white" : "border-violet-200 bg-white text-violet-500")}>
+                {row.done ? <CheckCircle2 className="h-5 w-5" /> : (index + 1).toLocaleString("fa-IR")}
+              </div>
+
+              <div className={cn("rounded-[1.35rem] border bg-white p-3.5 transition sm:p-4", row.done ? "border-violet-200 shadow-[0_12px_30px_rgba(76,29,149,0.08)]" : "border-slate-200 shadow-sm")}>
+                <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_220px]">
+                  <label className="block"><span className="mb-1.5 block text-[11px] font-black text-slate-600">عنوان مرحله</span><input value={row.title} onChange={(event) => updateRow(index, { title: event.target.value })} placeholder="مثلاً طراحی و ساخت MVP" className="h-11 w-full rounded-2xl border border-violet-100 bg-violet-50/30 px-3 text-sm font-bold text-slate-800 outline-none transition placeholder:text-slate-300 focus:border-violet-300 focus:bg-white focus:ring-4 focus:ring-violet-100" /></label>
+                  <label className="block"><span className="mb-1.5 block text-[11px] font-black text-slate-600">زمان یا توضیح کوتاه</span><input value={row.date} onChange={(event) => updateRow(index, { date: event.target.value })} placeholder="مثلاً هفته آینده" className="h-11 w-full rounded-2xl border border-violet-100 bg-violet-50/30 px-3 text-sm font-bold text-slate-800 outline-none transition placeholder:text-slate-300 focus:border-violet-300 focus:bg-white focus:ring-4 focus:ring-violet-100" /></label>
+                </div>
+
+                <div className="mt-3 flex flex-col gap-2 border-t border-violet-50 pt-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="inline-flex rounded-2xl bg-slate-50 p-1 ring-1 ring-slate-100">
+                    <button type="button" onClick={() => updateRow(index, { done: false })} className={cn("inline-flex h-8 items-center gap-1.5 rounded-xl px-3 text-[10px] font-black transition", !row.done ? "bg-white text-slate-700 shadow-sm ring-1 ring-slate-100" : "text-slate-400 hover:text-slate-600")}><Clock className="h-3.5 w-3.5" /> در انتظار</button>
+                    <button type="button" onClick={() => updateRow(index, { done: true })} className={cn("inline-flex h-8 items-center gap-1.5 rounded-xl px-3 text-[10px] font-black transition", row.done ? "bg-violet-600 text-white shadow-sm" : "text-slate-400 hover:text-violet-600")}><CheckCircle2 className="h-3.5 w-3.5" /> انجام شده</button>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button type="button" disabled={index === 0} onClick={() => moveRow(index, -1)} className="h-8 rounded-xl border border-violet-100 bg-white px-2.5 text-[10px] font-black text-violet-600 transition hover:bg-violet-50 disabled:cursor-not-allowed disabled:opacity-35">یک مرحله بالاتر</button>
+                    <button type="button" disabled={index === rows.length - 1} onClick={() => moveRow(index, 1)} className="h-8 rounded-xl border border-violet-100 bg-white px-2.5 text-[10px] font-black text-violet-600 transition hover:bg-violet-50 disabled:cursor-not-allowed disabled:opacity-35">یک مرحله پایین‌تر</button>
+                    <button type="button" onClick={() => commit(rows.filter((_, rowIndex) => rowIndex !== index))} className="inline-flex h-8 items-center gap-1 rounded-xl border border-rose-100 bg-rose-50 px-2.5 text-[10px] font-black text-rose-500 transition hover:bg-rose-100"><Trash2 className="h-3.5 w-3.5" /> حذف</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function needCurrentSolutionsToText(items: DashboardNeedCurrentSolution[] = []) {
   return items.map((item) => [item.title, item.description, item.badge].filter(Boolean).join(" | ")).join("\n");
 }
@@ -5279,7 +5375,7 @@ function NeedManageDetail({
               <DashboardStructuredRowsEditor title="راه‌حل‌های فعلی کاربران" hint="هر راه‌حل را با عنوان، توضیح و برچسب جدا مدیریت کن." value={needValues.currentSolutionsText} onChange={(v) => setNeedField("currentSolutionsText", v)} emptyRow={{ title: "", description: "", badge: "" }} addLabel="افزودن راه‌حل" fields={[{ key: "title", label: "عنوان راه‌حل", placeholder: "مثلاً اکسل دستی" }, { key: "badge", label: "برچسب", placeholder: "فعلی / دستی / گران" }, { key: "description", label: "توضیح کوتاه", placeholder: "کاربرها الان چطور این نیاز را حل می‌کنند؟", type: "textarea" }]} />
               <DashboardStructuredRowsEditor title="محصولات مرتبط" hint="اگر slug محصول وجود داشته باشد، اطلاعات اصلی محصول جایگزین می‌شود." value={needValues.relatedProductsText} onChange={(v) => setNeedField("relatedProductsText", v)} emptyRow={{ slug: "", title: "", subtitle: "" }} addLabel="افزودن محصول" fields={[{ key: "slug", label: "Slug محصول", placeholder: "product-slug" }, { key: "title", label: "عنوان نمایشی", placeholder: "نام محصول" }, { key: "subtitle", label: "توضیح کوتاه", placeholder: "توضیح کارت محصول" }]} />
               <DashboardStructuredRowsEditor title="نیازهای مشابه" hint="نیازهای مرتبط را برای ادامه جست‌وجوی کاربران اضافه کن." value={needValues.similarNeedsText} onChange={(v) => setNeedField("similarNeedsText", v)} emptyRow={{ slug: "", title: "", support: "" }} addLabel="افزودن نیاز" fields={[{ key: "slug", label: "Slug نیاز", placeholder: "need-slug" }, { key: "title", label: "عنوان نمایشی", placeholder: "عنوان نیاز مشابه" }, { key: "support", label: "تعداد حمایت", placeholder: "0" }]} />
-              <DashboardStructuredRowsEditor title="مسیر یک نیاز تا محصول" hint="ترتیب آیتم‌ها همان ترتیب نمایش در صفحه جزئیات است." value={needValues.timelineStepsText} onChange={(v) => setNeedField("timelineStepsText", v)} emptyRow={{ title: "", date: "", done: false }} addLabel="افزودن مرحله" fields={[{ key: "title", label: "عنوان مرحله", placeholder: "مثلاً طراحی MVP" }, { key: "date", label: "زمان / وضعیت", placeholder: "مثلاً هفته آینده" }, { key: "done", label: "وضعیت", type: "select", options: [{ value: "false", label: "در انتظار" }, { value: "true", label: "انجام شده" }] }]} />
+              <NeedTimelineEditor value={needValues.timelineStepsText} onChange={(v) => setNeedField("timelineStepsText", v)} />
               <NeedManageFieldCard><DashboardEditTextArea label="آخرین آپدیت سازنده" value={needValues.builderUpdateText} onChange={(v) => setNeedField("builderUpdateText", v)} placeholder="آخرین خبر از اعتبارسنجی، طراحی یا ساخت راه‌حل را بنویس." rows={3} maxLength={700} hint="اگر خالی باشد، بخش آخرین آپدیت در صفحه عمومی نمایش داده نمی‌شود." /></NeedManageFieldCard>
             </div>
           </SectionShell>
