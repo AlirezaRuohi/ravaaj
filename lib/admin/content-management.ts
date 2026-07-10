@@ -4,6 +4,8 @@ import { prisma } from "@/lib/db/prisma";
 import { slugify as makeSlug, decodeSlug } from "@/lib/slugify";
 import { getNeedRank, listRankedNeeds } from "@/lib/data/ranking";
 import { DEFAULT_NEED_TIMELINE_STEPS } from "@/lib/data/needs";
+import { getNeedSignalCounts, getNeedSignalCountsForSlugs } from "@/lib/data/interactions";
+import { normalizeContentCategory } from "@/lib/content-taxonomy";
 
 export type ContentEntity = "needs" | "campaigns";
 export type ContentAdminContext = { actorEmail?: string; actorAdminId?: string };
@@ -59,6 +61,7 @@ type ContentSavePayload = {
   builderUpdateText?: unknown;
   builderUpdateAt?: unknown;
   allowPublic?: unknown;
+  showTimeline?: unknown;
   stage?: unknown;
   problem?: unknown;
   solution?: unknown;
@@ -257,6 +260,50 @@ function safeJson(value: unknown, fallback: unknown[] = []) {
     .filter(Boolean);
 }
 
+function relationSlugs(value: unknown): string[] {
+  const parsed = safeJson(value, []);
+  const rows = Array.isArray(parsed) ? parsed : [];
+  return [...new Set(rows.map((row) => {
+    if (typeof row === "string") return row.split("|")[0]?.trim() ?? "";
+    if (row && typeof row === "object" && !Array.isArray(row)) return str((row as JsonRecord).slug);
+    return "";
+  }).filter(Boolean))];
+}
+
+async function validateNeedReferenceSlugs(payload: ContentSavePayload, selfSlug?: string): Promise<string | null> {
+  const productSlugs = [...new Set([
+    ...relationSlugs(payload.relatedProducts),
+    ...stringArray(payload.relatedProductSlugs),
+  ])];
+  const needSlugs = [...new Set([
+    ...relationSlugs(payload.similarNeeds),
+    ...stringArray(payload.similarNeedSlugs),
+  ])];
+
+  if (selfSlug && needSlugs.includes(selfSlug)) return "یک نیاز نمی‌تواند به خودش به‌عنوان نیاز مشابه متصل شود.";
+
+  if (productSlugs.length) {
+    const products = await prisma.product.findMany({
+      where: { slug: { in: productSlugs }, status: { in: [ReviewStatus.approved, ReviewStatus.published] } },
+      select: { slug: true },
+    });
+    const found = new Set(products.map((item) => item.slug));
+    const invalid = productSlugs.filter((slug) => !found.has(slug));
+    if (invalid.length) return `محصول مرتبط با slug «${invalid.join("، ")}» پیدا نشد یا هنوز عمومی نیست.`;
+  }
+
+  if (needSlugs.length) {
+    const needs = await prisma.need.findMany({
+      where: { slug: { in: needSlugs }, status: { in: [ReviewStatus.approved, ReviewStatus.published] } },
+      select: { slug: true, metadata: true },
+    });
+    const found = new Set(needs.filter((item) => asRecord(item.metadata).allowPublic !== false).map((item) => item.slug));
+    const invalid = needSlugs.filter((slug) => !found.has(slug));
+    if (invalid.length) return `نیاز مشابه با slug «${invalid.join("، ")}» پیدا نشد، عمومی نیست یا هنوز منتشر نشده است.`;
+  }
+  return null;
+}
+
 async function userLabel(userId: string, fallback = "") {
   if (!userId) return fallback || "کاربر رواج";
   const user = await prisma.user.findUnique({ where: { id: userId }, select: { name: true, username: true, phone: true } });
@@ -393,18 +440,27 @@ function buildNeedMeta(payload: ContentSavePayload, existingMeta: unknown, args:
   const meta = asRecord(existingMeta);
   const tags = stringArray(payload.tags ?? meta.tags);
   const summary = str(payload.summary ?? payload.subtitle ?? meta.summary ?? meta.subtitle);
-  const solutionStatus = str(payload.solutionStatus ?? meta.solutionStatus);
   const expectedPrice = intOrNull(payload.expectedPrice ?? meta.expectedPrice);
   const videoUrl = str(payload.videoUrl ?? meta.videoUrl);
   const scheduledApprovalAt = isoOrEmpty(payload.scheduledApprovalAt ?? meta.scheduledApprovalAt);
-  const relatedProductSlugs = stringArray(payload.relatedProductSlugs ?? meta.relatedProductSlugs ?? meta.relatedProductSlug);
-  const similarNeedSlugs = stringArray(payload.similarNeedSlugs ?? meta.similarNeedSlugs ?? meta.similarNeedSlug);
+  const relatedProductSlugs = [...new Set([
+    ...relationSlugs(payload.relatedProducts ?? meta.relatedProducts),
+    ...stringArray(payload.relatedProductSlugs ?? meta.relatedProductSlugs ?? meta.relatedProductSlug),
+  ])];
+  const similarNeedSlugs = [...new Set([
+    ...relationSlugs(payload.similarNeeds ?? meta.similarNeeds),
+    ...stringArray(payload.similarNeedSlugs ?? meta.similarNeedSlugs ?? meta.similarNeedSlug),
+  ])];
   const currentSolutions = safeJson(payload.currentSolutions ?? meta.currentSolutions, []);
-  const timelineSteps = safeJson(payload.timelineSteps ?? meta.timelineSteps ?? meta.customTimeline, DEFAULT_NEED_TIMELINE_STEPS);
-  const relatedProducts = safeJson(payload.relatedProducts ?? meta.relatedProducts, []);
-  const similarNeeds = safeJson(payload.similarNeeds ?? meta.similarNeeds, []);
+  const hasTimelinePayload = Object.prototype.hasOwnProperty.call(payload, "timelineSteps");
+  const hasStoredTimeline = Object.prototype.hasOwnProperty.call(meta, "timelineSteps") || Object.prototype.hasOwnProperty.call(meta, "customTimeline");
+  const timelineSteps = hasTimelinePayload ? safeJson(payload.timelineSteps, []) : hasStoredTimeline ? safeJson(meta.timelineSteps ?? meta.customTimeline, []) : DEFAULT_NEED_TIMELINE_STEPS;
+  const relatedProducts = relatedProductSlugs.map((slug) => ({ slug }));
+  const similarNeeds = similarNeedSlugs.map((slug) => ({ slug }));
+  const previousBuilderUpdateText = str(meta.builderUpdateText);
   const builderUpdateText = str(payload.builderUpdateText ?? meta.builderUpdateText);
-  const builderUpdateAt = isoOrEmpty(payload.builderUpdateAt ?? meta.builderUpdateAt) || (builderUpdateText ? new Date().toISOString() : "");
+  const builderTextChanged = Object.prototype.hasOwnProperty.call(payload, "builderUpdateText") && builderUpdateText !== previousBuilderUpdateText;
+  const builderUpdateAt = builderUpdateText ? (builderTextChanged ? new Date().toISOString() : isoOrEmpty(meta.builderUpdateAt)) : "";
   return {
     ...meta,
     _kind: "need",
@@ -415,7 +471,6 @@ function buildNeedMeta(payload: ContentSavePayload, existingMeta: unknown, args:
     subtitle: summary || null,
     statusLabel: statusFa(args.status),
     publicStatus: publicStatusFromReview(args.status),
-    solutionStatus: solutionStatus || null,
     expectedPrice,
     urgency: str(payload.urgency ?? meta.urgency) || null,
     tags,
@@ -431,6 +486,7 @@ function buildNeedMeta(payload: ContentSavePayload, existingMeta: unknown, args:
     builderUpdateText: builderUpdateText || null,
     builderUpdateAt: builderUpdateText ? builderUpdateAt : null,
     allowPublic: bool(payload.allowPublic ?? meta.allowPublic, true),
+    showTimeline: bool(payload.showTimeline ?? meta.showTimeline, true),
     cover: args.coverImage,
     coverImage: args.coverImage,
     image: args.coverImage,
@@ -459,7 +515,7 @@ function toAdminNeed(n: any, rankInfo?: NeedAdminRank | null) {
     summary: str(meta.summary ?? meta.subtitle) || (n.description?.slice(0, 96) ?? ""),
     subtitle: str(meta.summary ?? meta.subtitle) || (n.description?.slice(0, 96) ?? ""),
     description: n.description ?? "",
-    category: n.category ?? "",
+    category: normalizeContentCategory(n.category),
     status: n.status,
     statusLabel: statusFa(n.status),
     riskLevel: n.riskLevel,
@@ -483,8 +539,6 @@ function toAdminNeed(n: any, rankInfo?: NeedAdminRank | null) {
     updatedAtFa: fa(n.updatedAt),
     publishedAtFa: fa(n.publishedAt),
     audience: n.audience ?? "",
-    currentSolution: n.currentSolution ?? "",
-    solutionStatus: str(meta.solutionStatus),
     expectedPrice: meta.expectedPrice ?? "",
     urgency: str(meta.urgency),
     referenceUrl: str(meta.referenceUrl),
@@ -497,7 +551,7 @@ function toAdminNeed(n: any, rankInfo?: NeedAdminRank | null) {
     builderUpdateText: str(meta.builderUpdateText ?? asRecord(meta.builderUpdate).text),
     builderUpdateAt: str(meta.builderUpdateAt ?? asRecord(meta.builderUpdate).date),
     allowPublic: meta.allowPublic ?? true,
-    stage: n.stage ?? "",
+    showTimeline: meta.showTimeline ?? true,
     problem: n.problem ?? "",
     solution: n.solution ?? "",
     demoUrl: n.demoUrl ?? "",
@@ -643,9 +697,16 @@ export async function listAdminNeeds(params?: { q?: string; status?: string; ris
     include: { author: { select: { id: true, name: true, username: true, phone: true, avatar: true } }, _count: { select: { discussions: true } } },
     take: 300,
   });
-  const ranked = await listRankedNeeds().catch(() => [] as Array<{ slug: string; rank: number; score: number }>);
+  const [ranked, signals] = await Promise.all([
+    listRankedNeeds().catch(() => [] as Array<{ slug: string; rank: number; score: number }>),
+    getNeedSignalCountsForSlugs(rows.map((row) => row.slug)),
+  ]);
   const rankBySlug = new Map(ranked.map((item) => [item.slug, { rank: item.rank, score: item.score }] as const));
-  let data = rows.map((row) => toAdminNeed(row, rankBySlug.get(row.slug)));
+  let data = rows.map((row) => {
+    const counts = signals.get(row.slug);
+    const normalizedRow = counts ? { ...row, wantsCount: counts.support, testersCount: counts.tester, willingToPayCount: counts.willingToPay, followerCount: counts.follow } : row;
+    return toAdminNeed(normalizedRow, rankBySlug.get(row.slug));
+  });
   const q = str(params?.q).toLowerCase();
   if (q) data = data.filter((x: ReturnType<typeof toAdminNeed>) => JSON.stringify(x).toLowerCase().includes(q));
   const status = str(params?.status);
@@ -662,8 +723,10 @@ export async function getAdminNeed(idOrSlug: string) {
     where: { OR: [{ id: lookup }, { slug: lookup }] },
     include: { author: { select: { id: true, name: true, username: true, phone: true, avatar: true } }, _count: { select: { discussions: true } } },
   });
-  const rank = row ? await getNeedRank(row.slug).catch(() => null) : null;
-  return row ? toAdminNeed(row, rank ? { rank: rank.rank, score: Number(rank.score.toFixed(2)) } : null) : null;
+  if (!row) return null;
+  const [rank, counts] = await Promise.all([getNeedRank(row.slug).catch(() => null), getNeedSignalCounts(row.slug)]);
+  const normalizedRow = { ...row, wantsCount: counts.support, testersCount: counts.tester, willingToPayCount: counts.willingToPay, followerCount: counts.follow };
+  return toAdminNeed(normalizedRow, rank ? { rank: rank.rank, score: Number(rank.score.toFixed(2)) } : null);
 }
 
 export async function createAdminNeed(payload: ContentSavePayload, ctx: ContentAdminContext): Promise<AdminResult> {
@@ -678,7 +741,10 @@ export async function createAdminNeed(payload: ContentSavePayload, ctx: ContentA
 
   const scheduledApprovalAt = isoOrEmpty(payload.scheduledApprovalAt);
   const status = normalizeStatus(payload.status, scheduledApprovalAt);
-  const slug = await uniqueNeedSlug(str(payload.slug) || title);
+  const requestedSlug = makeSlug(str(payload.slug) || title, "need");
+  const referenceError = await validateNeedReferenceSlugs(payload, requestedSlug);
+  if (referenceError) return { ok: false, status: 400, error: referenceError };
+  const slug = await uniqueNeedSlug(requestedSlug);
   const ownerName = str(payload.ownerName ?? payload.authorName) || owner.name || owner.username || owner.phone;
   const gallery = galleryFrom(payload, {}, title);
   const coverImage = str(payload.coverImage ?? payload.image) || gallery[0]?.src || "";
@@ -690,23 +756,23 @@ export async function createAdminNeed(payload: ContentSavePayload, ctx: ContentA
       slug,
       title,
       description: str(payload.description),
-      category: nullable(payload.category),
+      category: normalizeContentCategory(payload.category),
       audience: nullable(payload.audience ?? payload.targetAudience),
-      currentSolution: nullable(payload.currentSolution ?? payload.problemContext),
+      currentSolution: null,
       status: status as ReviewStatus,
       riskLevel: normalizeRisk(payload.riskLevel) as RiskLevel,
-      stage: nullable(payload.stage),
+      stage: null,
       problem: nullable(payload.problem),
       solution: nullable(payload.solution),
       demoUrl: nullable(payload.demoUrl),
       readinessScore: intOrNull(payload.readinessScore),
       authorUserId: ownerId,
-      wantsCount: intOrZero(payload.wantsCount),
-      testersCount: intOrZero(payload.testersCount),
-      willingToPayCount: intOrZero(payload.willingToPayCount),
-      followerCount: intOrZero(payload.followerCount),
-      commentCount: intOrZero(payload.commentCount),
-      collectedAmount: intOrZero(payload.collectedAmount),
+      wantsCount: 0,
+      testersCount: 0,
+      willingToPayCount: 0,
+      followerCount: 0,
+      commentCount: 0,
+      collectedAmount: 0,
       metadata: meta,
       publishedAt: publishAt,
     },
@@ -729,6 +795,11 @@ export async function updateAdminNeed(idOrSlug: string, payload: ContentSavePayl
   const title = str(payload.title ?? payload.name) || current.title;
   const requestedSlug = str(payload.slug) || current.slug;
   const slug = requestedSlug !== current.slug ? await uniqueNeedSlug(requestedSlug, current.id) : current.slug;
+  const hasReferencePayload = Object.prototype.hasOwnProperty.call(payload, "relatedProducts") || Object.prototype.hasOwnProperty.call(payload, "relatedProductSlugs") || Object.prototype.hasOwnProperty.call(payload, "similarNeeds") || Object.prototype.hasOwnProperty.call(payload, "similarNeedSlugs");
+  if (hasReferencePayload) {
+    const referenceError = await validateNeedReferenceSlugs(payload, slug);
+    if (referenceError) return { ok: false, status: 400, error: referenceError };
+  }
   const scheduledApprovalAt = isoOrEmpty(payload.scheduledApprovalAt ?? currentMeta.scheduledApprovalAt);
   const status = normalizeStatus(payload.status ?? current.status, scheduledApprovalAt);
   const ownerId = str(payload.ownerId ?? payload.authorUserId) || current.authorUserId || "";
@@ -747,23 +818,24 @@ export async function updateAdminNeed(idOrSlug: string, payload: ContentSavePayl
       slug,
       title,
       description: payload.description !== undefined ? str(payload.description) : current.description,
-      category: payload.category !== undefined ? nullable(payload.category) : current.category,
+      category: payload.category !== undefined ? normalizeContentCategory(payload.category) : current.category,
       audience: payload.audience !== undefined || payload.targetAudience !== undefined ? nullable(payload.audience ?? payload.targetAudience) : current.audience,
-      currentSolution: payload.currentSolution !== undefined || payload.problemContext !== undefined ? nullable(payload.currentSolution ?? payload.problemContext) : current.currentSolution,
+      currentSolution: null,
       status: status as ReviewStatus,
       riskLevel: normalizeRisk(payload.riskLevel ?? current.riskLevel) as RiskLevel,
-      stage: payload.stage !== undefined ? nullable(payload.stage) : current.stage,
+      stage: null,
       problem: payload.problem !== undefined ? nullable(payload.problem) : current.problem,
       solution: payload.solution !== undefined ? nullable(payload.solution) : current.solution,
       demoUrl: payload.demoUrl !== undefined ? nullable(payload.demoUrl) : current.demoUrl,
       readinessScore: payload.readinessScore !== undefined ? intOrNull(payload.readinessScore) : current.readinessScore,
       authorUserId: ownerId || null,
-      wantsCount: payload.wantsCount !== undefined ? intOrZero(payload.wantsCount) : current.wantsCount,
-      testersCount: payload.testersCount !== undefined ? intOrZero(payload.testersCount) : current.testersCount,
-      willingToPayCount: payload.willingToPayCount !== undefined ? intOrZero(payload.willingToPayCount) : current.willingToPayCount,
-      followerCount: payload.followerCount !== undefined ? intOrZero(payload.followerCount) : current.followerCount,
-      commentCount: payload.commentCount !== undefined ? intOrZero(payload.commentCount) : current.commentCount,
-      collectedAmount: payload.collectedAmount !== undefined ? intOrZero(payload.collectedAmount) : current.collectedAmount,
+      // شمارنده‌ها دادهٔ سیستمی‌اند و از فرم مدیریت قابل بازنویسی نیستند.
+      wantsCount: current.wantsCount,
+      testersCount: current.testersCount,
+      willingToPayCount: current.willingToPayCount,
+      followerCount: current.followerCount,
+      commentCount: current.commentCount,
+      collectedAmount: current.collectedAmount,
       metadata: meta,
       publishedAt: publishAt,
     },

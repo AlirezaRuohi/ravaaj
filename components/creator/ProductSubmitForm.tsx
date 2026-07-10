@@ -2248,9 +2248,10 @@ type ProductSubmitFormProps = {
   initialData?: ProductSubmitInitialData;
   productSlug?: string;
   backHref?: string;
+  needSlug?: string;
 };
 
-export default function ProductSubmitForm({ embedded = false, mode = "create", initialData, productSlug, backHref = "/me?view=products" }: ProductSubmitFormProps) {
+export default function ProductSubmitForm({ embedded = false, mode = "create", initialData, productSlug, backHref = "/me?view=products", needSlug: needSlugProp }: ProductSubmitFormProps) {
   const isEditMode = mode === "edit";
   const [step, setStep] = useState(0);
   const [completedSteps, setCompletedSteps] = useState<boolean[]>(() => STEPS.map((_, index) => isEditMode && index < 3));
@@ -2261,10 +2262,12 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
   const [mediaBusy, setMediaBusy] = useState<ProductMediaBusy>("");
   const [draftSlug, setDraftSlug] = useState("");
   const [error, setError] = useState("");
+  const sourceNeedSlug = (needSlugProp ?? "").trim();
   const formTopRef = useRef<HTMLDivElement>(null);
 
   // فرم ثبت محصول جدید همیشه خالی شروع می‌شود.
   // پیش‌نویس ذخیره‌شده نباید بدون انتخاب کاربر وارد فرم جدید شود.
+
 
   useEffect(() => {
     if (!error) return;
@@ -2390,6 +2393,7 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
       launchAt: form.launchAt,
       scheduledAt: form.scheduledAt,
       relatedLinks: undefined,
+      needSlug: sourceNeedSlug || undefined,
     };
   }
 
@@ -2559,6 +2563,7 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
           ) : null}
           <h1 className="text-2xl font-black tracking-tight text-slate-950 sm:text-3xl">{isEditMode ? "ویرایش محصول" : "ثبت محصول جدید"}</h1>
           <p className="mx-auto mt-3 max-w-xl text-sm font-bold leading-7 text-slate-500">{isEditMode ? "همه فیلدهای محصول را در یک صفحه مستقل و قابل لینک ویرایش کن." : "اطلاعات محصول خود را وارد کنید تا برای بررسی و انتشار آماده شود"}</p>
+          {sourceNeedSlug && !isEditMode ? <div className="mx-auto mt-4 max-w-xl rounded-2xl border border-violet-200 bg-violet-50 px-4 py-3 text-xs font-black leading-6 text-violet-700">این محصول پس از انتشار به نیاز «{sourceNeedSlug}» متصل می‌شود. slug نیاز هنگام ثبت اعتبارسنجی خواهد شد.</div> : null}
           <div className="mt-7">
             <StepBar step={step} isStepComplete={isStepComplete} canNavigateTo={canNavigateToStep} onStepClick={handleStepClick} />
           </div>

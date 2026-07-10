@@ -2,6 +2,9 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import DatePicker, { DateObject } from "react-multi-date-picker";
+import persian from "react-date-object/calendars/persian";
+import persian_fa from "react-date-object/locales/persian_fa";
 import {
   ArrowRight,
   Check,
@@ -14,7 +17,6 @@ import {
   Search,
   Send,
   ShieldCheck,
-  Tag,
   Trash2,
   Upload,
   UserRound,
@@ -22,6 +24,7 @@ import {
 } from "lucide-react";
 import SlugField from "@/components/forms/SlugField";
 import { showDashboardToast } from "@/components/dashboard/DashboardToast";
+import { CONTENT_CATEGORIES, NEED_URGENCY_OPTIONS } from "@/lib/content-taxonomy";
 import { Badge, Button, Card, PageHeader, cn } from "./AdminPrimitives";
 
 type Owner = {
@@ -34,18 +37,8 @@ type Owner = {
   city?: string | null;
 };
 
-type NeedCategory =
-  | ""
-  | "اپلیکیشن موبایل"
-  | "وب‌سایت"
-  | "ابزار دیجیتال"
-  | "محصول فیزیکی"
-  | "کسب‌وکار"
-  | "خانه و سبک زندگی"
-  | "آموزش و محتوا";
-
-type NeedUrgency = "کم" | "متوسط" | "زیاد" | "خیلی زیاد";
-type SolutionStatus = "بدون راه‌حل" | "در حال ساخت" | "محصول مرتبط دارد";
+type NeedCategory = "" | (typeof CONTENT_CATEGORIES)[number];
+type NeedUrgency = (typeof NEED_URGENCY_OPTIONS)[number]["value"];
 type ReviewStatusValue = "draft" | "pending_review" | "approved" | "published";
 type RiskLevelValue = "low" | "medium" | "high" | "critical";
 
@@ -55,33 +48,26 @@ type AdminNeedForm = {
   title: string;
   slug: string;
   category: NeedCategory;
-  solutionStatus: SolutionStatus;
   urgency: NeedUrgency;
   summary: string;
   description: string;
-  currentSolution: string;
+  problem: string;
+  solution: string;
+  demoUrl: string;
   currentSolutions: string;
-  relatedProductSlugs: string;
   relatedProducts: string;
-  similarNeedSlugs: string;
   similarNeeds: string;
   timelineSteps: string;
+  showTimeline: boolean;
   builderUpdateText: string;
-  builderUpdateAt: string;
   audience: string;
   expectedPrice: string;
   referenceUrl: string;
   coverImage: string;
-  coverImageName: string;
   tags: string[];
   status: ReviewStatusValue;
   riskLevel: RiskLevelValue;
   allowPublic: boolean;
-  wantsCount: string;
-  testersCount: string;
-  willingToPayCount: string;
-  followerCount: string;
-  collectedAmount: string;
   reason: string;
 };
 
@@ -91,48 +77,28 @@ const INITIAL_FORM: AdminNeedForm = {
   title: "",
   slug: "",
   category: "",
-  solutionStatus: "بدون راه‌حل",
-  urgency: "متوسط",
+  urgency: "medium",
   summary: "",
   description: "",
-  currentSolution: "",
+  problem: "",
+  solution: "",
+  demoUrl: "",
   currentSolutions: "",
-  relatedProductSlugs: "",
   relatedProducts: "",
-  similarNeedSlugs: "",
   similarNeeds: "",
   timelineSteps: "",
+  showTimeline: true,
   builderUpdateText: "",
-  builderUpdateAt: "",
   audience: "",
   expectedPrice: "",
   referenceUrl: "",
   coverImage: "",
-  coverImageName: "",
   tags: [],
   status: "pending_review",
   riskLevel: "low",
   allowPublic: true,
-  wantsCount: "0",
-  testersCount: "0",
-  willingToPayCount: "0",
-  followerCount: "0",
-  collectedAmount: "0",
   reason: "ثبت نیاز توسط ادمین به نام کاربر",
 };
-
-const CATEGORIES: NeedCategory[] = [
-  "اپلیکیشن موبایل",
-  "وب‌سایت",
-  "ابزار دیجیتال",
-  "محصول فیزیکی",
-  "کسب‌وکار",
-  "خانه و سبک زندگی",
-  "آموزش و محتوا",
-];
-
-const SOLUTION_STATUSES: SolutionStatus[] = ["بدون راه‌حل", "در حال ساخت", "محصول مرتبط دارد"];
-const URGENCY_OPTIONS: NeedUrgency[] = ["کم", "متوسط", "زیاد", "خیلی زیاد"];
 
 const REVIEW_STATUS_OPTIONS: Array<{ value: ReviewStatusValue; label: string; hint: string }> = [
   { value: "draft", label: "پیش‌نویس", hint: "فعلاً عمومی نشود" },
@@ -274,62 +240,47 @@ function SectionCard({ title, description, icon, children }: { title: string; de
   );
 }
 
-type AdminTimelineRow = { title: string; date: string; done: boolean };
+type AdminTimelineRow = { title: string; date: string; status: "done" | "current" | "planned" };
 
 const DEFAULT_ADMIN_NEED_TIMELINE_ROWS: AdminTimelineRow[] = [
-  { title: "ثبت نیاز", date: "شروع مسیر", done: true },
-  { title: "اعتبارسنجی با کاربران", date: "در انتظار مشارکت", done: false },
-  { title: "جمع‌آوری حمایت و تستر", date: "در حال پیگیری", done: false },
-  { title: "دعوت سازنده یا همراهی", date: "پس از رسیدن به شواهد کافی", done: false },
-  { title: "ساخت نسخه اولیه محصول", date: "پس از شروع همراهی", done: false },
+  { title: "ثبت نیاز", date: "", status: "done" },
+  { title: "اعتبارسنجی با کاربران", date: "", status: "current" },
+  { title: "جمع‌آوری حمایت و تستر", date: "", status: "planned" },
+  { title: "دعوت سازنده یا شروع همراهی", date: "", status: "planned" },
+  { title: "ساخت نسخه اولیه محصول", date: "", status: "planned" },
 ];
 
 function parseAdminTimelineRows(value: string): AdminTimelineRow[] {
   const text = value.trim();
   if (!text) return DEFAULT_ADMIN_NEED_TIMELINE_ROWS.map((row) => ({ ...row }));
-  try {
-    const parsed = JSON.parse(text);
-    if (Array.isArray(parsed)) {
-      return parsed
-        .map((row): AdminTimelineRow | null => {
-          if (!row || typeof row !== "object" || Array.isArray(row)) return null;
-          const item = row as Record<string, unknown>;
-          const title = String(item.title ?? item.name ?? "").trim();
-          if (!title) return null;
-          return {
-            title,
-            date: ["true", "false", "1", "0", "done", "yes", "no", "انجام شده", "انجام‌شده", "در انتظار"].includes(String(item.date ?? item.status ?? item.time ?? "").trim().toLowerCase()) ? "" : String(item.date ?? item.status ?? item.time ?? "").trim(),
-            done: typeof item.done === "boolean" ? item.done : ["true", "1", "done", "yes", "completed", "انجام شده", "انجام‌شده", "تکمیل شده", "تکمیل‌شده"].includes(String(item.done ?? item.status ?? "").trim().toLowerCase()),
-          };
-        })
-        .filter((row): row is AdminTimelineRow => row !== null);
+  let source: unknown = text;
+  try { source = JSON.parse(text); } catch {}
+  const rows = Array.isArray(source) ? source : String(source).split(/\n+/).filter(Boolean);
+  return rows.map((raw): AdminTimelineRow | null => {
+    let item: Record<string, unknown> | null = null;
+    if (typeof raw === "string") {
+      const [title, date, status] = raw.split("|").map((part) => part.trim());
+      item = { title, date, status };
+    } else if (raw && typeof raw === "object" && !Array.isArray(raw)) {
+      item = raw as Record<string, unknown>;
     }
-  } catch {}
-  return text
-    .split(/\n+/)
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .map((line) => {
-      const [title, date, done] = line.split("|").map((part) => part.trim());
-      return { title: title || line, date: ["true", "false", "1", "0", "done", "yes", "no", "انجام شده", "انجام‌شده", "در انتظار"].includes((date ?? "").toLowerCase()) ? "" : date || "", done: ["true", "1", "done", "yes", "completed", "انجام شده", "انجام‌شده", "تکمیل شده", "تکمیل‌شده"].includes((done ?? "").toLowerCase()) };
-    });
+    if (!item) return null;
+    const title = String(item.title ?? item.name ?? "").trim();
+    if (!title) return null;
+    const rawStatus = String(item.status ?? "").trim();
+    const status: AdminTimelineRow["status"] = rawStatus === "current" ? "current" : rawStatus === "done" || item.done === true ? "done" : "planned";
+    return { title, date: String(item.date ?? "").trim(), status };
+  }).filter((row): row is AdminTimelineRow => row !== null);
 }
 
 function stringifyAdminTimelineRows(rows: AdminTimelineRow[]) {
-  const clean = rows
-    .map((row) => ({ title: row.title.trim(), date: row.date.trim(), done: Boolean(row.done) }))
-    .filter((row) => row.title);
-  return clean.length ? JSON.stringify(clean, null, 2) : "[]";
+  return JSON.stringify(rows.map((row) => ({ title: row.title.trim(), date: row.date.trim(), status: row.status })).filter((row) => row.title), null, 2);
 }
 
 function AdminTimelineEditor({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   const rows = parseAdminTimelineRows(value);
-  const visibleRows = rows.length ? rows : DEFAULT_ADMIN_NEED_TIMELINE_ROWS.map((row) => ({ ...row }));
   const commit = (nextRows: AdminTimelineRow[]) => onChange(stringifyAdminTimelineRows(nextRows));
-  const updateRow = (index: number, patch: Partial<AdminTimelineRow>) => {
-    const base = rows.length ? rows : DEFAULT_ADMIN_NEED_TIMELINE_ROWS.map((row) => ({ ...row }));
-    commit(base.map((row, rowIndex) => (rowIndex === index ? { ...row, ...patch } : row)));
-  };
+  const updateRow = (index: number, patch: Partial<AdminTimelineRow>) => commit(rows.map((row, rowIndex) => rowIndex === index ? { ...row, ...patch } : row));
   const moveRow = (index: number, direction: -1 | 1) => {
     const target = index + direction;
     if (target < 0 || target >= rows.length) return;
@@ -338,51 +289,22 @@ function AdminTimelineEditor({ value, onChange }: { value: string; onChange: (va
     nextRows.splice(target, 0, item);
     commit(nextRows);
   };
-
   return (
     <div className="rounded-[1.35rem] border border-slate-200 bg-white p-3 shadow-sm shadow-slate-100/70">
       <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <FieldLabel>مسیر یک نیاز تا محصول</FieldLabel>
-          <FieldHint>مسیر با مرحله‌های پیش‌فرض رواج شروع می‌شود؛ ادمین می‌تواند مرحله‌ها را کم، زیاد، ویرایش یا جابه‌جا کند.</FieldHint>
-        </div>
-        <button type="button" onClick={() => commit([...rows, { title: "", date: "", done: false }])} className="inline-flex h-10 items-center gap-1.5 rounded-2xl bg-violet-700 px-4 text-xs font-black text-white transition hover:bg-violet-800">
-          <Plus className="h-4 w-4" /> افزودن مرحله
-        </button>
+        <div><FieldLabel>مسیر یک نیاز تا محصول</FieldLabel><FieldHint>مسیر پیش‌فرض برای همه نیازها یکسان است؛ تاریخ هر مرحله را با تقویم شمسی تعیین کن.</FieldHint></div>
+        <button type="button" onClick={() => commit([...rows, { title: "", date: "", status: "planned" }])} className="inline-flex h-10 items-center gap-1.5 rounded-2xl bg-violet-700 px-4 text-xs font-black text-white transition hover:bg-violet-800"><Plus className="h-4 w-4" /> افزودن مرحله</button>
       </div>
-      <div className="space-y-3">
-        {visibleRows.map((row, index) => (
-          <div key={index} className="rounded-2xl border border-slate-100 bg-slate-50/70 p-3">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <span className="text-[11px] font-black text-slate-500">مرحله {(index + 1).toLocaleString("fa-IR")}</span>
-              <div className="flex flex-wrap items-center gap-1.5">
-                <button type="button" onClick={() => moveRow(index, -1)} disabled={index === 0 || !rows.length} className="inline-flex h-8 items-center rounded-xl border border-slate-100 bg-white px-2.5 text-[10px] font-black text-slate-500 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40">بالا</button>
-                <button type="button" onClick={() => moveRow(index, 1)} disabled={index === rows.length - 1 || !rows.length} className="inline-flex h-8 items-center rounded-xl border border-slate-100 bg-white px-2.5 text-[10px] font-black text-slate-500 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40">پایین</button>
-                <button type="button" onClick={() => commit(rows.filter((_, rowIndex) => rowIndex !== index))} className="inline-flex h-8 items-center gap-1 rounded-xl border border-rose-100 bg-white px-2.5 text-[10px] font-black text-rose-500 transition hover:bg-rose-50">
-                  <Trash2 className="h-3.5 w-3.5" /> حذف
-                </button>
-              </div>
-            </div>
-            <div className="grid gap-3 md:grid-cols-[1fr_1fr_160px]">
-              <div>
-                <FieldLabel>عنوان مرحله</FieldLabel>
-                <TextInput value={row.title} onChange={(title) => updateRow(index, { title })} placeholder="مثلاً طراحی نمونه اولیه" />
-              </div>
-              <div>
-                <FieldLabel>زمان یا وضعیت</FieldLabel>
-                <TextInput value={row.date} onChange={(date) => updateRow(index, { date })} placeholder="مثلاً هفته آینده" />
-              </div>
-              <div>
-                <FieldLabel>وضعیت</FieldLabel>
-                <SelectInput value={row.done ? "true" : "false"} onChange={(done) => updateRow(index, { done: done === "true" })}>
-                  <option value="false">در انتظار</option>
-                  <option value="true">انجام شده</option>
-                </SelectInput>
-              </div>
-            </div>
+      {rows.length ? <div className="space-y-3">{rows.map((row, index) => (
+        <div key={index} className="rounded-2xl border border-slate-100 bg-slate-50/70 p-3">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><span className="text-[11px] font-black text-slate-500">مرحله {(index + 1).toLocaleString("fa-IR")}</span><div className="flex flex-wrap gap-1.5"><button type="button" onClick={() => moveRow(index, -1)} disabled={index === 0} className="h-8 rounded-xl border bg-white px-2.5 text-[10px] font-black disabled:opacity-40">بالا</button><button type="button" onClick={() => moveRow(index, 1)} disabled={index === rows.length - 1} className="h-8 rounded-xl border bg-white px-2.5 text-[10px] font-black disabled:opacity-40">پایین</button><button type="button" onClick={() => commit(rows.filter((_, i) => i !== index))} className="inline-flex h-8 items-center gap-1 rounded-xl border border-rose-100 bg-white px-2.5 text-[10px] font-black text-rose-500"><Trash2 className="h-3.5 w-3.5" /> حذف</button></div></div>
+          <div className="grid gap-3 md:grid-cols-[1fr_220px_200px]">
+            <div><FieldLabel>عنوان مرحله</FieldLabel><TextInput value={row.title} onChange={(title) => updateRow(index, { title })} placeholder="مثلاً طراحی نمونه اولیه" /></div>
+            <div><FieldLabel>تاریخ شمسی</FieldLabel><DatePicker value={row.date || undefined} onChange={(date: DateObject | null) => updateRow(index, { date: date ? date.format("YYYY/MM/DD") : "" })} calendar={persian} locale={persian_fa} format="YYYY/MM/DD" calendarPosition="bottom-right" inputClass="h-12 w-full rounded-2xl border border-slate-200 bg-white px-4 text-sm font-bold text-slate-800 outline-none focus:border-violet-400 focus:ring-4 focus:ring-violet-100" /></div>
+            <div><FieldLabel>وضعیت</FieldLabel><SelectInput value={row.status} onChange={(status) => updateRow(index, { status: status as AdminTimelineRow["status"] })}><option value="done">انجام‌شده</option><option value="current">مرحله فعلی</option><option value="planned">برنامه‌ریزی‌شده</option></SelectInput></div>
           </div>
-        ))}
-      </div>
+        </div>
+      ))}</div> : <button type="button" onClick={() => commit(DEFAULT_ADMIN_NEED_TIMELINE_ROWS)} className="w-full rounded-2xl border border-dashed border-violet-200 py-5 text-xs font-black text-violet-600">بازیابی مسیر پیش‌فرض</button>}
     </div>
   );
 }
@@ -491,7 +413,7 @@ export function AdminNeedSubmitForm() {
       const res = await fetch("/api/upload", { method: "POST", body: fd, credentials: "include" });
       const data = (await res.json().catch(() => ({}))) as { url?: string; name?: string; message?: string; error?: string };
       if (!res.ok) throw new Error(data.message || data.error || "آپلود تصویر ناموفق بود.");
-      patch({ coverImage: data.url ?? "", coverImageName: data.name ?? file.name });
+      patch({ coverImage: data.url ?? "" });
     } catch (err) {
       setUploadError(err instanceof Error ? err.message : "آپلود تصویر ناموفق بود.");
     } finally {
@@ -532,17 +454,16 @@ export function AdminNeedSubmitForm() {
           summary: form.summary.trim() || undefined,
           subtitle: form.summary.trim() || undefined,
           description: form.description.trim(),
+          problem: form.problem.trim() || undefined,
+          solution: form.solution.trim() || undefined,
+          demoUrl: form.demoUrl.trim() || undefined,
           audience: form.audience.trim() || undefined,
-          currentSolution: form.currentSolution.trim() || undefined,
           currentSolutions: form.currentSolutions.trim() || undefined,
-          relatedProductSlugs: form.relatedProductSlugs.trim() || undefined,
           relatedProducts: form.relatedProducts.trim() || undefined,
-          similarNeedSlugs: form.similarNeedSlugs.trim() || undefined,
           similarNeeds: form.similarNeeds.trim() || undefined,
           timelineSteps: form.timelineSteps.trim() || undefined,
+          showTimeline: form.showTimeline,
           builderUpdateText: form.builderUpdateText.trim() || undefined,
-          builderUpdateAt: form.builderUpdateAt || undefined,
-          solutionStatus: form.solutionStatus,
           expectedPrice: form.expectedPrice.trim() || undefined,
           urgency: form.urgency,
           referenceUrl: form.referenceUrl.trim() || undefined,
@@ -552,11 +473,6 @@ export function AdminNeedSubmitForm() {
           status: form.status,
           riskLevel: form.riskLevel,
           allowPublic: form.allowPublic,
-          wantsCount: form.wantsCount || "0",
-          testersCount: form.testersCount || "0",
-          willingToPayCount: form.willingToPayCount || "0",
-          followerCount: form.followerCount || "0",
-          collectedAmount: form.collectedAmount || "0",
           reason: form.reason.trim() || "ثبت نیاز توسط ادمین به نام کاربر",
         }),
       });
@@ -651,31 +567,28 @@ export function AdminNeedSubmitForm() {
               <TextInput value={form.title} onChange={(title) => patch({ title })} placeholder="مثلاً: اپ مدیریت سفارش برای فروشگاه اینستاگرامی" maxLength={120} />
             </div>
             <SlugField name={form.title} value={form.slug} onChange={(slug) => patch({ slug })} segment="needs" />
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <FieldLabel required>دسته‌بندی</FieldLabel>
-                <SelectInput value={form.category} onChange={(category) => patch({ category: category as NeedCategory })}>
-                  <option value="">انتخاب دسته</option>
-                  {CATEGORIES.map((category) => <option key={category} value={category}>{category}</option>)}
-                </SelectInput>
-              </div>
-              <div>
-                <FieldLabel>وضعیت فعلی راه‌حل</FieldLabel>
-                <SelectInput value={form.solutionStatus} onChange={(solutionStatus) => patch({ solutionStatus: solutionStatus as SolutionStatus })}>
-                  {SOLUTION_STATUSES.map((status) => <option key={status} value={status}>{status}</option>)}
-                </SelectInput>
-              </div>
+            <div>
+              <FieldLabel required>دسته‌بندی</FieldLabel>
+              <SelectInput value={form.category} onChange={(category) => patch({ category: category as NeedCategory })}>
+                <option value="">انتخاب دسته</option>
+                {CONTENT_CATEGORIES.map((category) => <option key={category} value={category}>{category}</option>)}
+              </SelectInput>
             </div>
             <div>
-              <FieldLabel required>متن کوتاه زیر عنوان کارت</FieldLabel>
+              <FieldLabel required>خلاصه کوتاه — فقط برای کارت</FieldLabel>
               <TextInput value={form.summary} onChange={(summary) => patch({ summary })} placeholder="مثلاً: ساخت قرارداد ساده، پیگیری پرداخت‌ها و یادآوری تعهدات پروژه‌ها." maxLength={96} />
               <FieldHint>{`${form.summary.trim().length.toLocaleString("fa-IR")} / ۹۶ کاراکتر؛ این متن در کارت‌های نیاز نمایش داده می‌شود.`}</FieldHint>
             </div>
             <div>
               <FieldLabel required>توضیح کامل نیاز</FieldLabel>
               <TextArea value={form.description} onChange={(description) => patch({ description })} placeholder="مسئله چیست، چه خروجی‌ای می‌خواهیم، و چه کسی از حل‌شدنش سود می‌برد؟" rows={7} maxLength={1800} />
-              <FieldHint>حداقل ۲۰ کاراکتر؛ این متن در صفحه جزئیات نیاز نمایش داده می‌شود.</FieldHint>
+              <FieldHint>شرح کامل تجربه و مسئله؛ فقط یک‌بار در صفحه جزئیات نمایش داده می‌شود.</FieldHint>
             </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div><FieldLabel>صورت مسئله کوتاه و دقیق</FieldLabel><TextArea value={form.problem} onChange={(problem) => patch({ problem })} placeholder="دقیقاً چه مسئله‌ای باید حل شود؟" rows={4} maxLength={700} /></div>
+              <div><FieldLabel>راه‌حل پیشنهادی</FieldLabel><TextArea value={form.solution} onChange={(solution) => patch({ solution })} placeholder="راه‌حل مطلوب چه ویژگی‌هایی دارد؟" rows={4} maxLength={700} /></div>
+            </div>
+            <div><FieldLabel>لینک دمو / نمونه</FieldLabel><TextInput value={form.demoUrl} onChange={(demoUrl) => patch({ demoUrl })} placeholder="https://demo.example.com" type="url" dir="ltr" icon={<Link2 className="h-4 w-4" />} /></div>
           </SectionCard>
 
           <SectionCard title="جزئیات تکمیلی" description="همان اطلاعات مرحله دوم فرم عمومی، اما یک‌جا برای ادمین." icon={<ClipboardList className="h-5 w-5" />}>
@@ -690,10 +603,6 @@ export function AdminNeedSubmitForm() {
               </div>
             </div>
             <div>
-              <FieldLabel>زمینه و وضعیت فعلی مشکل</FieldLabel>
-              <TextArea value={form.currentSolution} onChange={(currentSolution) => patch({ currentSolution })} placeholder="الان کاربر چطور این مشکل را حل می‌کند؟ راه‌حل فعلی چیست؟" rows={3} maxLength={700} />
-            </div>
-            <div>
               <FieldLabel>راه‌حل‌های فعلی کاربران</FieldLabel>
               <TextArea value={form.currentSolutions} onChange={(currentSolutions) => patch({ currentSolutions })} placeholder={"هر خط: عنوان راه‌حل | توضیح کوتاه | برچسب اختیاری\nمثلاً: اکسل | پیگیری دستی پرداخت‌ها و تعهدات | دستی"} rows={4} maxLength={900} />
               <FieldHint>این بخش در «راه‌حل‌های فعلی کاربران» صفحه جزئیات نیاز نمایش داده می‌شود.</FieldHint>
@@ -701,30 +610,26 @@ export function AdminNeedSubmitForm() {
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <FieldLabel>محصولات مرتبط</FieldLabel>
-                <TextArea value={form.relatedProducts} onChange={(relatedProducts) => patch({ relatedProducts })} placeholder={"هر خط: slug | عنوان اختیاری | توضیح کوتاه\nمثلاً: taskino | تسکینو | مدیریت کارهای تیمی"} rows={3} />
-                <FieldHint>اگر فقط slug داری، همان را در خط جدا وارد کن.</FieldHint>
+                <TextArea value={form.relatedProducts} onChange={(relatedProducts) => patch({ relatedProducts })} placeholder={"هر خط فقط slug محصول منتشرشده\nمثلاً: taskino"} rows={3} />
+                <FieldHint>slug هنگام ذخیره اعتبارسنجی می‌شود و فقط محصول عمومی پذیرفته خواهد شد.</FieldHint>
               </div>
               <div>
                 <FieldLabel>نیازهای مشابه</FieldLabel>
-                <TextArea value={form.similarNeeds} onChange={(similarNeeds) => patch({ similarNeeds })} placeholder={"هر خط: slug | عنوان اختیاری | تعداد حمایت اختیاری\nمثلاً: online-factor | فاکتور آنلاین | 24"} rows={3} />
+                <TextArea value={form.similarNeeds} onChange={(similarNeeds) => patch({ similarNeeds })} placeholder={"هر خط فقط slug نیاز منتشرشده\nمثلاً: online-factor"} rows={3} />
               </div>
             </div>
+            <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-violet-100 bg-violet-50/40 p-4"><input type="checkbox" checked={form.showTimeline} onChange={(event) => patch({ showTimeline: event.target.checked })} className="mt-1 h-4 w-4 accent-violet-700" /><span><span className="block text-sm font-black text-slate-900">نمایش مسیر در صفحه عمومی</span><span className="mt-1 block text-xs font-bold text-slate-500">خاموش‌کردن این گزینه مسیر را پنهان می‌کند، بدون اینکه اطلاعات مرحله‌ها پاک شود.</span></span></label>
             <AdminTimelineEditor value={form.timelineSteps} onChange={(timelineSteps) => patch({ timelineSteps })} />
-            <div className="grid gap-4 sm:grid-cols-[1fr_220px]">
-              <div>
-                <FieldLabel>آخرین آپدیت سازنده</FieldLabel>
-                <TextArea value={form.builderUpdateText} onChange={(builderUpdateText) => patch({ builderUpdateText })} placeholder="اگر خالی باشد، آپدیتی در صفحه جزئیات نمایش داده نمی‌شود." rows={3} />
-              </div>
-              <div>
-                <FieldLabel>تاریخ آپدیت</FieldLabel>
-                <TextInput type="datetime-local" value={form.builderUpdateAt} onChange={(builderUpdateAt) => patch({ builderUpdateAt })} dir="ltr" />
-              </div>
+            <div>
+              <FieldLabel>آخرین آپدیت سازنده</FieldLabel>
+              <TextArea value={form.builderUpdateText} onChange={(builderUpdateText) => patch({ builderUpdateText })} placeholder="اگر خالی باشد، آپدیتی در صفحه جزئیات نمایش داده نمی‌شود." rows={3} />
+              <FieldHint>تاریخ این بخش به‌صورت خودکار و فقط هنگام تغییر متن ثبت می‌شود.</FieldHint>
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <FieldLabel>فوریت</FieldLabel>
                 <SelectInput value={form.urgency} onChange={(urgency) => patch({ urgency: urgency as NeedUrgency })}>
-                  {URGENCY_OPTIONS.map((urgency) => <option key={urgency} value={urgency}>{urgency}</option>)}
+                  {NEED_URGENCY_OPTIONS.map((urgency) => <option key={urgency.value} value={urgency.value}>{urgency.label}</option>)}
                 </SelectInput>
               </div>
               <div>
@@ -740,15 +645,15 @@ export function AdminNeedSubmitForm() {
         </div>
 
         <div className="space-y-5">
-          <SectionCard title="رسانه نیاز" description="تصویر اختیاری است؛ ادمین می‌تواند آپلود کند یا لینک مستقیم بدهد." icon={<ImageIcon className="h-5 w-5" />}>
+          <SectionCard title="تصویر کار" description="تصویر اصلی نیاز؛ همان تصویری که در کارت و صفحه جزئیات نمایش داده می‌شود." icon={<ImageIcon className="h-5 w-5" />}>
             <div className="rounded-3xl border border-dashed border-slate-200 bg-slate-50 p-3">
               {form.coverImage ? (
                 <div className="mb-3 overflow-hidden rounded-2xl bg-white ring-1 ring-slate-100">
-                  <img src={form.coverImage} alt="تصویر نیاز" className="h-48 w-full object-cover" />
+                  <img src={form.coverImage} alt="تصویر کار" className="h-48 w-full object-cover" />
                 </div>
               ) : (
                 <div className="mb-3 grid h-36 place-items-center rounded-2xl bg-white text-center text-xs font-bold leading-6 text-slate-400 ring-1 ring-slate-100">
-                  تصویر نیاز اینجا نمایش داده می‌شود.
+                  تصویر کار اینجا نمایش داده می‌شود.
                 </div>
               )}
               <div className="mb-3">
@@ -762,17 +667,16 @@ export function AdminNeedSubmitForm() {
                   <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" disabled={uploadingCover} onChange={(event) => { void uploadCover(event.target.files?.[0]); event.currentTarget.value = ""; }} />
                 </label>
                 {form.coverImage ? (
-                  <button type="button" onClick={() => patch({ coverImage: "", coverImageName: "" })} className="inline-flex items-center gap-2 rounded-2xl border border-rose-100 bg-white px-4 py-2.5 text-xs font-black text-rose-600 transition hover:bg-rose-50">
+                  <button type="button" onClick={() => patch({ coverImage: "" })} className="inline-flex items-center gap-2 rounded-2xl border border-rose-100 bg-white px-4 py-2.5 text-xs font-black text-rose-600 transition hover:bg-rose-50">
                     <Trash2 className="h-4 w-4" /> حذف تصویر
                   </button>
                 ) : null}
               </div>
-              {form.coverImageName ? <p className="mt-2 text-xs font-bold text-slate-500">{form.coverImageName}</p> : null}
               {uploadError ? <p className="mt-2 text-xs font-bold text-rose-500">{uploadError}</p> : null}
             </div>
           </SectionCard>
 
-          <SectionCard title="تنظیمات ادمین و انتشار" description="وضعیت، ریسک و سیگنال‌های اولیه را بدون مرحله‌بندی تعیین کن." icon={<ShieldCheck className="h-5 w-5" />}>
+          <SectionCard title="تنظیمات ادمین و انتشار" description="وضعیت انتشار، سطح ریسک و دسترسی عمومی را تعیین کن." icon={<ShieldCheck className="h-5 w-5" />}>
             <div className="grid gap-3 sm:grid-cols-2">
               {REVIEW_STATUS_OPTIONS.map((option) => {
                 const selected = form.status === option.value;
@@ -803,35 +707,11 @@ export function AdminNeedSubmitForm() {
               <input type="checkbox" checked={form.allowPublic} onChange={(event) => patch({ allowPublic: event.target.checked })} className="mt-1 h-4 w-4 accent-violet-700" />
               <span>
                 <span className="block text-sm font-black text-slate-900">بعد از تأیید/انتشار، نیاز عمومی دیده شود</span>
-                <span className="mt-1 block text-xs font-bold leading-6 text-slate-500">این مقدار در متادیتا ذخیره می‌شود و برای کنترل نمایش عمومی قابل استفاده است.</span>
+                <span className="mt-1 block text-xs font-bold leading-6 text-slate-500">در صورت خاموش بودن، حتی با لینک مستقیم نیز برای کاربران عمومی قابل مشاهده نیست.</span>
               </span>
             </label>
           </SectionCard>
 
-          <SectionCard title="سیگنال‌های اولیه" description="برای انتقال نیازهای قدیمی یا ثبت دستی آمار اولیه." icon={<Tag className="h-5 w-5" />}>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <FieldLabel>حمایت‌ها</FieldLabel>
-                <TextInput value={form.wantsCount} onChange={(wantsCount) => patch({ wantsCount: onlyDigits(wantsCount) })} dir="ltr" />
-              </div>
-              <div>
-                <FieldLabel>آماده تست</FieldLabel>
-                <TextInput value={form.testersCount} onChange={(testersCount) => patch({ testersCount: onlyDigits(testersCount) })} dir="ltr" />
-              </div>
-              <div>
-                <FieldLabel>حاضر به پرداخت</FieldLabel>
-                <TextInput value={form.willingToPayCount} onChange={(willingToPayCount) => patch({ willingToPayCount: onlyDigits(willingToPayCount) })} dir="ltr" />
-              </div>
-              <div>
-                <FieldLabel>دنبال‌کننده</FieldLabel>
-                <TextInput value={form.followerCount} onChange={(followerCount) => patch({ followerCount: onlyDigits(followerCount) })} dir="ltr" />
-              </div>
-              <div className="sm:col-span-2">
-                <FieldLabel>مبلغ جمع‌شده</FieldLabel>
-                <TextInput value={form.collectedAmount} onChange={(collectedAmount) => patch({ collectedAmount: onlyDigits(collectedAmount) })} dir="ltr" />
-              </div>
-            </div>
-          </SectionCard>
         </div>
       </div>
 

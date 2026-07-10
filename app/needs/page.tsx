@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   ArrowLeft,
-  ArrowUpDown,
   BarChart3,
   Box,
   Briefcase,
@@ -17,7 +16,6 @@ import {
   Globe2,
   Lightbulb,
   Heart,
-  Home,
   LayoutGrid,
   Loader2,
   MessageSquare,
@@ -31,17 +29,10 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useEntityInteraction } from "@/lib/hooks/useEntityInteraction";
+import { CONTENT_CATEGORIES, NEED_SOLUTION_STATUS, normalizeContentCategory, type NeedSolutionStatus } from "@/lib/content-taxonomy";
 
-type NeedCategory =
-  | "همه نیازها"
-  | "اپلیکیشن"
-  | "وب‌سایت"
-  | "محصول فیزیکی"
-  | "ابزار دیجیتال"
-  | "کسب‌وکار"
-  | "خانه و سبک زندگی";
-
-type NeedStatus = "بدون راه‌حل" | "در حال ساخت" | "محصول مرتبط دارد";
+type NeedCategory = "همه نیازها" | (typeof CONTENT_CATEGORIES)[number];
+type NeedStatus = NeedSolutionStatus;
 type SortKey = "today" | "support" | "fund" | "ready" | "newest";
 
 type Need = {
@@ -50,7 +41,7 @@ type Need = {
   title: string;
   description: string;
   fullDescription: string;
-  category: Exclude<NeedCategory, "همه نیازها">;
+  category: string;
   status: NeedStatus;
   imageTone: "travel" | "city" | "key" | "shop" | "invoice" | "wallet";
   image: string | null;
@@ -59,6 +50,8 @@ type Need = {
   collectedAmount: number;
   rank: number | null;
   rankScore: number;
+  supported: boolean;
+  loggedIn: boolean;
   hot?: boolean;
   createdAt: string;
 };
@@ -68,14 +61,22 @@ type CategoryItem = {
   icon: LucideIcon;
 };
 
+const categoryIcons: Record<(typeof CONTENT_CATEGORIES)[number], LucideIcon> = {
+  "اپلیکیشن موبایل": Smartphone,
+  "وب‌سایت و SaaS": Globe2,
+  "ابزار دیجیتال": Wrench,
+  "خدمات": Briefcase,
+  "آموزش و محتوا": MessageSquare,
+  "سلامت": Heart,
+  "مالی": BarChart3,
+  "فروش و بازاریابی": Rocket,
+  "بهره‌وری": CheckCircle2,
+  "سایر": Box,
+};
+
 const categories: CategoryItem[] = [
-  { label: "همه نیازها", icon: Box },
-  { label: "اپلیکیشن", icon: LayoutGrid },
-  { label: "وب‌سایت", icon: Globe2 },
-  { label: "محصول فیزیکی", icon: Box },
-  { label: "ابزار دیجیتال", icon: Wrench },
-  { label: "کسب‌وکار", icon: Briefcase },
-  { label: "خانه و سبک زندگی", icon: Home },
+  { label: "همه نیازها", icon: LayoutGrid },
+  ...CONTENT_CATEGORIES.map((label) => ({ label, icon: categoryIcons[label] })),
 ];
 
 const sortOptions: { key: SortKey; label: string; icon: LucideIcon }[] = [
@@ -86,21 +87,9 @@ const sortOptions: { key: SortKey; label: string; icon: LucideIcon }[] = [
   { key: "newest", label: "جدیدترین", icon: Clock3 },
 ];
 
-const needStatuses: NeedStatus[] = [
-  "بدون راه‌حل",
-  "در حال ساخت",
-  "محصول مرتبط دارد",
-];
-
-const NEED_CATEGORIES = new Set<Need["category"]>([
-  "اپلیکیشن",
-  "وب‌سایت",
-  "محصول فیزیکی",
-  "ابزار دیجیتال",
-  "کسب‌وکار",
-  "خانه و سبک زندگی",
-]);
+const needStatuses: NeedStatus[] = Object.values(NEED_SOLUTION_STATUS);
 const NEED_TONES: Need["imageTone"][] = ["travel", "city", "key", "shop", "invoice", "wallet"];
+const NEED_STATUS_SET = new Set<string>(needStatuses);
 
 const NEED_CARD_SUMMARY_LIMIT = 96;
 
@@ -125,14 +114,17 @@ type ApiNeed = {
   hasSolution: boolean;
   hasRelatedProduct?: boolean;
   solutionStatus?: string;
+  supported?: boolean;
+  loggedIn?: boolean;
   createdAt: string;
 };
 
 // نگاشتِ نیازِ دیتابیس به شکلِ نمایشیِ صفحه (با coercionِ دسته/وضعیت به مقادیر مجاز).
 function apiToNeed(item: ApiNeed, index: number): Need {
-  const category = NEED_CATEGORIES.has(item.category as Need["category"])
-    ? (item.category as Need["category"])
-    : "ابزار دیجیتال";
+  const category = normalizeContentCategory(item.category);
+  const status = typeof item.solutionStatus === "string" && NEED_STATUS_SET.has(item.solutionStatus)
+    ? (item.solutionStatus as NeedStatus)
+    : NEED_SOLUTION_STATUS.none;
   return {
     id: index + 1,
     slug: item.slug,
@@ -140,11 +132,7 @@ function apiToNeed(item: ApiNeed, index: number): Need {
     description: makeNeedCardSummary(item.summary, item.description),
     fullDescription: item.description ?? "",
     category,
-    status: item.solutionStatus === "محصول مرتبط دارد" && item.hasRelatedProduct
-      ? "محصول مرتبط دارد"
-      : item.solutionStatus === "در حال ساخت" || item.hasSolution
-        ? "در حال ساخت"
-        : "بدون راه‌حل",
+    status,
     imageTone: NEED_TONES[index % NEED_TONES.length],
     image: item.cover || null,
     supportCount: item.supportCount ?? 0,
@@ -152,6 +140,8 @@ function apiToNeed(item: ApiNeed, index: number): Need {
     collectedAmount: item.collectedAmount ?? 0,
     rank: item.rank ?? null,
     rankScore: item.rankScore ?? 0,
+    supported: item.supported === true,
+    loggedIn: item.loggedIn === true,
     createdAt: item.createdAt ?? new Date().toISOString(),
   };
 }
@@ -422,8 +412,8 @@ function HeroBanner() {
               <ArrowLeft className="relative h-[22px] w-[22px] shrink-0 transition-transform duration-300 group-hover:-translate-x-1.5" />
             </a>
 
-            <button
-              type="button"
+            <Link
+              href="/needs/submit"
               dir="ltr"
               className="group relative flex h-[52px] w-full items-center justify-center gap-3 overflow-hidden rounded-[1.25rem] border border-violet-700 bg-violet-700 px-6 text-base font-black text-white shadow-[0_16px_34px_rgba(109,40,217,.22)] transition-all duration-300 hover:-translate-y-0.5 hover:bg-violet-800 hover:shadow-[0_22px_48px_rgba(109,40,217,.32)] active:scale-[.98] sm:h-[58px] sm:w-auto sm:min-w-[168px] sm:px-8 sm:text-[17px]"
               aria-label="ثبت نیاز جدید"
@@ -433,7 +423,7 @@ function HeroBanner() {
               <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/16 text-white ring-1 ring-white/20 transition-all duration-300 group-hover:rotate-90 group-hover:scale-110 group-hover:bg-white group-hover:text-violet-700">
                 <Plus className="h-[22px] w-[22px]" />
               </span>
-            </button>
+            </Link>
           </div>
         </div>
 
@@ -814,10 +804,14 @@ function ActiveFilterChip({ children, onRemove }: { children: ReactNode; onRemov
 
 
 function NeedCard({ need, index }: { need: Need; index: number }) {
-  const interaction = useEntityInteraction("need", need.slug);
+  const interaction = useEntityInteraction("need", need.slug, {
+    state: { support: need.supported },
+    counts: { save: 0, support: need.supportCount, follow: 0, vote: 0 },
+    loggedIn: need.loggedIn,
+  });
   const isSupported = interaction.state.support;
   const isSaved = interaction.state.save;
-  const supportCount = need.supportCount + (interaction.counts.support || (isSupported ? 1 : 0));
+  const supportCount = interaction.countsReady ? interaction.counts.support : need.supportCount;
   const act = (type: "support" | "save") => {
     if (!interaction.loggedIn) {
       try {

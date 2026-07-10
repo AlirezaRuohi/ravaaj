@@ -39,6 +39,7 @@ type CampaignSubmitFormProps = {
   successPrimaryLabel?: string;
   successSecondaryHref?: string;
   successSecondaryLabel?: string;
+  needSlug?: string;
 };
 
 interface Reward {
@@ -396,6 +397,7 @@ export default function CampaignSubmitForm({
   successPrimaryLabel = "همراهی‌های من",
   successSecondaryHref = "/hamrahi",
   successSecondaryLabel = "مشاهده همراهی‌ها",
+  needSlug: needSlugProp,
 }: CampaignSubmitFormProps) {
   const [form, setForm] = useState<CampaignForm>(INITIAL);
   const [step, setStep] = useState(0);
@@ -406,11 +408,13 @@ export default function CampaignSubmitForm({
   const [uploadingVideo, setUploadingVideo] = useState(false);
   const [uploadError, setUploadError] = useState("");
   const [error, setError] = useState("");
+  const sourceNeedSlug = (needSlugProp ?? "").trim();
   const topRef = useRef<HTMLDivElement>(null);
   const formCompletion = useMemo(() => {
     const checks = [form.title.trim(), form.subtitle.trim(), form.category.trim(), form.coverImageUrl.trim(), form.goalAmount, form.pitch.trim().length >= 30, form.bankAccountIban.trim(), form.rewards.length || form.gift.trim()];
     return Math.round((checks.filter(Boolean).length / checks.length) * 100);
   }, [form]);
+
 
   useEffect(() => {
     if (!error) return;
@@ -573,6 +577,7 @@ export default function CampaignSubmitForm({
           rewards: form.rewards,
           productId: form.productId.trim() || undefined,
           bankAccountIban: form.bankAccountIban.trim() || undefined,
+          needSlug: sourceNeedSlug || undefined,
         }),
       });
       const data = await res.json().catch(() => ({})) as { message?: string };
@@ -630,6 +635,7 @@ export default function CampaignSubmitForm({
               <div className="mt-5 rounded-2xl border border-amber-200/20 bg-amber-300/10 px-4 py-3 text-right text-xs font-bold leading-6 text-amber-100 backdrop-blur">
                 <ShieldCheck className="ml-1 inline h-4 w-4 text-amber-300" /> همراهی در رواج سرمایه‌گذاری نیست؛ سود، سهم یا بازده مالی ایجاد نمی‌کند و فقط پاداش مصرفی مشخص دارد.
               </div>
+              {sourceNeedSlug ? <div className="mt-3 rounded-2xl border border-white/15 bg-white/10 px-4 py-3 text-right text-xs font-black leading-6 text-violet-50 backdrop-blur">این همراهی پس از انتشار به نیاز «{sourceNeedSlug}» متصل می‌شود. slug نیاز هنگام ثبت اعتبارسنجی خواهد شد.</div> : null}
             </div>
             <CampaignMiniPreview form={form} completion={formCompletion} />
           </div>

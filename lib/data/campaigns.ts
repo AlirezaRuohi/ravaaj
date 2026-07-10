@@ -277,7 +277,7 @@ export async function dbListHamrahi(): Promise<HamrahiSummary[]> {
 export async function dbGetHamrahiBySlug(rawSlug: string): Promise<HamrahiSummary | null> {
   const slug = decodeSlug(rawSlug);
   const c = await prisma.campaign.findUnique({ where: { slug }, include: campaignOwnerInclude });
-  if (!c) return null;
+  if (!c || !PUBLIC_REVIEW_STATUSES.includes(c.status)) return null;
   return buildHamrahi(c);
 }
 
@@ -430,6 +430,7 @@ export type CampaignSubmission = {
   milestones?: unknown;
   productId?: string;
   needId?: string;
+  needSlug?: string;
 };
 
 function slugify(value: string): string {
@@ -451,6 +452,16 @@ export async function dbCreateCampaign(
 ) {
   const creatorId = typeof creator === "string" ? creator : creator?.id;
   const creatorName = (typeof creator === "object" ? creator?.name : null) || "سازنده رواج";
+  const needSlug = cleanText(input.needSlug);
+  let resolvedNeedId = input.needId || null;
+  if (needSlug) {
+    const need = await prisma.need.findUnique({ where: { slug: needSlug }, select: { id: true, status: true, metadata: true } });
+    const needMeta = (need?.metadata ?? {}) as Record<string, unknown>;
+    if (!need || !PUBLIC_REVIEW_STATUSES.includes(need.status) || needMeta.allowPublic === false) {
+      throw new Error("نیاز مبدا معتبر یا منتشرشده نیست.");
+    }
+    resolvedNeedId = need.id;
+  }
   const slug = await uniqueSlug(slugify(input.slug?.trim() ? input.slug : input.title));
   const goal = input.targetAmount ?? 0;
   const gallery = normalizeCampaignMedia(input.gallery, input.image, input.videoUrl, input.videoPosterUrl);
@@ -495,14 +506,14 @@ export async function dbCreateCampaign(
       status: ReviewStatus.pending_review,
       creatorId: creatorId ?? null,
       productId: input.productId || null,
-      needId: input.needId || null,
+      needId: resolvedNeedId,
       targetAmount: goal || null,
       feePercent: input.feePercent ?? 0,
       refundPolicy: input.refundPolicy || null,
       deliveryDate: input.deliveryDate ? new Date(input.deliveryDate) : null,
       rewards: (input.rewards as object) ?? undefined,
       milestones: (input.milestones as object) ?? undefined,
-      metadata: { ...input, ...hamrahi } as object,
+      metadata: { ...input, needSlug: needSlug || undefined, ...hamrahi } as object,
     },
   });
 }

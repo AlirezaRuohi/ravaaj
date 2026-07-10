@@ -1,6 +1,8 @@
 import { redirect } from "next/navigation";
 
-// منبع حقیقت فرم ساخت همراهی/کمپین داخل داشبورد /me است.
-export default function NewCampaignRedirectPage() {
-  redirect("/me?view=hamrahi-submit");
+export default async function NewCampaignRedirectPage({ searchParams }: { searchParams: Promise<{ need?: string }> }) {
+  const { need } = await searchParams;
+  const query = new URLSearchParams({ view: "hamrahi-submit" });
+  if (need?.trim()) query.set("need", need.trim());
+  redirect(`/me?${query.toString()}`);
 }

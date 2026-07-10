@@ -1,3 +1,4 @@
+import { ReviewStatus } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { decodeSlug } from "@/lib/slugify";
 
@@ -14,9 +15,73 @@ export function isInteractionType(v: unknown): v is InteractionType {
 export function isEntityType(v: unknown): v is EntityType {
   return typeof v === "string" && (ENTITY_TYPES as readonly string[]).includes(v);
 }
+const PUBLIC_REVIEW_STATUSES: ReviewStatus[] = [ReviewStatus.approved, ReviewStatus.published];
+
+function metadataIsPublic(value: unknown): boolean {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return true;
+  return (value as Record<string, unknown>).allowPublic !== false;
+}
+
+export async function publicEntityExists(entityType: EntityType, rawSlug: string): Promise<boolean> {
+  const slug = decodeSlug(rawSlug);
+  if (!slug) return false;
+  if (entityType === "need") {
+    const row = await prisma.need.findUnique({ where: { slug }, select: { status: true, metadata: true } });
+    return Boolean(row && PUBLIC_REVIEW_STATUSES.includes(row.status) && metadataIsPublic(row.metadata));
+  }
+  if (entityType === "product") {
+    const row = await prisma.product.findUnique({ where: { slug }, select: { status: true } });
+    return Boolean(row && PUBLIC_REVIEW_STATUSES.includes(row.status));
+  }
+  const row = await prisma.campaign.findUnique({ where: { slug }, select: { status: true } });
+  return Boolean(row && PUBLIC_REVIEW_STATUSES.includes(row.status));
+}
+
 
 export type InteractionState = Record<InteractionType, boolean>;
 export type InteractionCounts = Record<InteractionType, number>;
+
+export type NeedSignalCounts = {
+  support: number;
+  follow: number;
+  tester: number;
+  willingToPay: number;
+};
+
+function emptyNeedSignalCounts(): NeedSignalCounts {
+  return { support: 0, follow: 0, tester: 0, willingToPay: 0 };
+}
+
+export async function getNeedSignalCountsForSlugs(slugs: string[]): Promise<Map<string, NeedSignalCounts>> {
+  const cleanSlugs = [...new Set(slugs.map((slug) => decodeSlug(slug)).filter(Boolean))];
+  const result = new Map<string, NeedSignalCounts>(cleanSlugs.map((slug) => [slug, emptyNeedSignalCounts()]));
+  if (!cleanSlugs.length) return result;
+
+  const rows = await prisma.entityInteraction.groupBy({
+    by: ["slug", "type"],
+    where: {
+      entityType: "need",
+      slug: { in: cleanSlugs },
+      type: { in: ["support", "follow", "tester", "willing_to_pay"] },
+    },
+    _count: { _all: true },
+  });
+  for (const row of rows) {
+    const counts = result.get(String(row.slug));
+    if (!counts) continue;
+    const type = String(row.type);
+    if (type === "support") counts.support = row._count._all;
+    else if (type === "follow") counts.follow = row._count._all;
+    else if (type === "tester") counts.tester = row._count._all;
+    else if (type === "willing_to_pay") counts.willingToPay = row._count._all;
+  }
+  return result;
+}
+
+export async function getNeedSignalCounts(slug: string): Promise<NeedSignalCounts> {
+  const cleanSlug = decodeSlug(slug);
+  return (await getNeedSignalCountsForSlugs([cleanSlug])).get(cleanSlug) ?? emptyNeedSignalCounts();
+}
 
 export async function toggleEntityInteraction(
   userId: string,
@@ -25,13 +90,34 @@ export async function toggleEntityInteraction(
   type: InteractionType,
 ) {
   slug = decodeSlug(slug);
-  const existing = await prisma.entityInteraction.findFirst({ where: { userId, entityType, slug, type } });
-  if (existing) {
-    await prisma.entityInteraction.delete({ where: { id: existing.id } });
-    return { active: false as const, type };
-  }
-  await prisma.entityInteraction.create({ data: { userId, entityType, slug, type } });
-  return { active: true as const, type };
+  return prisma.$transaction(async (tx) => {
+    const existing = await tx.entityInteraction.findUnique({
+      where: { userId_entityType_slug_type: { userId, entityType, slug, type } },
+    });
+    const active = !existing;
+    if (existing) await tx.entityInteraction.delete({ where: { id: existing.id } });
+    else await tx.entityInteraction.create({ data: { userId, entityType, slug, type } });
+
+    const rows = await tx.entityInteraction.groupBy({
+      by: ["type"],
+      where: { entityType, slug },
+      _count: { _all: true },
+    });
+    const counts: InteractionCounts = { save: 0, support: 0, follow: 0, vote: 0 };
+    for (const row of rows) {
+      const interactionType = String(row.type);
+      if (isInteractionType(interactionType)) counts[interactionType] = row._count._all;
+    }
+
+    // شمارنده‌های denormalized همیشه از جدول تعامل‌ها بازسازی می‌شوند؛ بنابراین با لغو، پرداخت یا درخواست همزمان از مسیر خارج نمی‌شوند.
+    if (entityType === "need") {
+      await tx.need.updateMany({ where: { slug }, data: { wantsCount: counts.support, followerCount: counts.follow } });
+    } else if (entityType === "product") {
+      await tx.product.updateMany({ where: { slug }, data: { saveCount: counts.save, followCount: counts.follow } });
+    }
+
+    return { active, type, counts };
+  });
 }
 
 export async function getEntityState(userId: string, entityType: EntityType, slug: string): Promise<InteractionState> {
@@ -55,7 +141,9 @@ export async function getEntityStatesForSlugs(
     select: { slug: true, type: true },
   });
   for (const r of rows) {
-    if (result[r.slug] && isInteractionType(r.type)) result[r.slug][r.type] = true;
+    const interactionType = String(r.type);
+    const rowSlug = String(r.slug);
+    if (result[rowSlug] && isInteractionType(interactionType)) result[rowSlug][interactionType] = true;
   }
   return result;
 }
@@ -69,7 +157,8 @@ export async function getEntityCounts(entityType: EntityType, slug: string): Pro
   });
   const counts: InteractionCounts = { save: 0, support: 0, follow: 0, vote: 0 };
   for (const r of rows) {
-    if (isInteractionType(r.type)) counts[r.type] = r._count._all;
+    const interactionType = String(r.type);
+    if (isInteractionType(interactionType)) counts[interactionType] = r._count._all;
   }
   return counts;
 }
@@ -104,7 +193,8 @@ export async function listUserInteractions(userId: string) {
   const grouped: Record<InteractionType, InteractionCard[]> = { save: [], support: [], follow: [], vote: [] };
   for (const r of rows) {
     const card = lookup.get(`${r.entityType}:${r.slug}`);
-    if (card && isInteractionType(r.type)) grouped[r.type].push(card);
+    const interactionType = String(r.type);
+    if (card && isInteractionType(interactionType)) grouped[interactionType].push(card);
   }
   return grouped;
 }

@@ -141,22 +141,26 @@ export async function POST(req: Request) {
     }
   }
 
-  // پرداخت موفقِ نیاز («حاضرم هزینه بدهم») → ثبت حمایت کاربر روی نیاز + افزایش شمارنده‌ها
+  // پرداخت موفقِ نیاز: «حمایت» و «تمایل به پرداخت» دو سیگنال مستقل‌اند.
+  // اگر کاربر قبلاً حمایت کرده باشد، اولین پرداخت او همچنان willingToPayCount را افزایش می‌دهد.
   if (status === PaymentStatus.success && userId && body.needSlug) {
-    const existing = await prisma.entityInteraction.findFirst({
-      where: { userId, entityType: "need", slug: body.needSlug, type: "support" },
-    });
-    const isNewSupporter = !existing;
-    if (isNewSupporter) {
-      await prisma.entityInteraction.create({ data: { userId, entityType: "need", slug: body.needSlug, type: "support" } });
-    }
-    // مبلغ پرداختی همیشه به جمع‌آوری‌شده اضافه می‌شود؛ شمارنده‌ها فقط برای حامیِ جدید
-    await prisma.need.update({
-      where: { slug: body.needSlug },
-      data: {
-        collectedAmount: { increment: amount },
-        ...(isNewSupporter ? { willingToPayCount: { increment: 1 }, wantsCount: { increment: 1 } } : {}),
-      },
+    await prisma.$transaction(async (tx) => {
+      const supportKey = { userId, entityType: "need", slug: body.needSlug!, type: "support" };
+      const willingKey = { userId, entityType: "need", slug: body.needSlug!, type: "willing_to_pay" };
+      const [support, willing] = await Promise.all([
+        tx.entityInteraction.findUnique({ where: { userId_entityType_slug_type: supportKey } }),
+        tx.entityInteraction.findUnique({ where: { userId_entityType_slug_type: willingKey } }),
+      ]);
+      if (!support) await tx.entityInteraction.create({ data: supportKey });
+      if (!willing) await tx.entityInteraction.create({ data: willingKey });
+      const [supportCount, willingCount] = await Promise.all([
+        tx.entityInteraction.count({ where: { entityType: "need", slug: body.needSlug!, type: "support" } }),
+        tx.entityInteraction.count({ where: { entityType: "need", slug: body.needSlug!, type: "willing_to_pay" } }),
+      ]);
+      await tx.need.updateMany({
+        where: { slug: body.needSlug! },
+        data: { collectedAmount: { increment: amount }, wantsCount: supportCount, willingToPayCount: willingCount },
+      });
     }).catch(() => {});
   }
 

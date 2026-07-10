@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { dbUpdateNeed, dbDeleteNeed, dbGetNeedDetailBySlug, type NeedSubmission } from "@/lib/data/needs";
+import { dbUpdateNeed, dbDeleteNeed, dbGetNeedDetailBySlug, NeedReferenceValidationError, type NeedSubmission } from "@/lib/data/needs";
 import { getSessionUserId } from "@/lib/auth/session";
 
 export const dynamic = "force-dynamic";
@@ -16,9 +16,14 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ sl
   const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ message: "ابتدا وارد شو." }, { status: 401 });
   const body = (await request.json().catch(() => ({}))) as Partial<NeedSubmission> & { coverUrl?: string };
-  const result = await dbUpdateNeed(slug, userId, body);
-  if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
-  return NextResponse.json({ ok: true });
+  try {
+    const result = await dbUpdateNeed(slug, userId, body);
+    if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
+    return NextResponse.json({ ok: true });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "ویرایش نیاز ناموفق بود.";
+    return NextResponse.json({ error: message }, { status: error instanceof NeedReferenceValidationError ? 400 : 500 });
+  }
 }
 
 export async function DELETE(_req: Request, { params }: { params: Promise<{ slug: string }> }) {

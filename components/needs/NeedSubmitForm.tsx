@@ -1,77 +1,76 @@
 "use client";
 
-import { useState } from "react";
-import { 
-  Plus, X, CheckCircle2, Loader2, AlertCircle, Tag as TagIcon 
-} from "lucide-react";
+import { useRef, useState, type FormEvent } from "react";
+import { AlertCircle, CheckCircle2, ImagePlus, Loader2, Plus, Tag as TagIcon, X } from "lucide-react";
+import { CONTENT_CATEGORIES, NEED_URGENCY_OPTIONS, type NeedUrgency } from "@/lib/content-taxonomy";
 
 interface NeedSubmitFormProps {
   embedded?: boolean;
   onSuccess?: () => void;
 }
 
-const SUGGESTED_TAGS = [
-  "نیاز جدید",
-  "نیاز فوری", 
-  "نیاز پرتکرار",
-  "آماده ساخت",
-  "حل‌نشده",
-  "بازار واضح",
-  "مناسب سازنده‌ها"
-];
-
-const TONE_COLORS: Record<string, string> = {
-  "نیاز جدید": "bg-emerald-100 text-emerald-700 border-emerald-200",
-  "نیاز فوری": "bg-orange-100 text-orange-700 border-orange-200",
-  "نیاز پرتکرار": "bg-violet-100 text-violet-700 border-violet-200",
-  "آماده ساخت": "bg-emerald-100 text-emerald-700 border-emerald-200",
-  "حل‌نشده": "bg-slate-100 text-slate-700 border-slate-200",
-  "بازار واضح": "bg-amber-100 text-amber-700 border-amber-200",
-  "مناسب سازنده‌ها": "bg-violet-100 text-violet-700 border-violet-200",
-};
+const SUGGESTED_TAGS = ["نیاز فوری", "نیاز پرتکرار", "بازار واضح", "مناسب سازنده‌ها", "بدون راه‌حل", "آماده اعتبارسنجی"];
 
 export default function NeedSubmitForm({ embedded = false, onSuccess }: NeedSubmitFormProps) {
   const [title, setTitle] = useState("");
+  const [summary, setSummary] = useState("");
+  const [problem, setProblem] = useState("");
   const [description, setDescription] = useState("");
+  const [category, setCategory] = useState("");
+  const [audience, setAudience] = useState("");
+  const [currentSolutionsText, setCurrentSolutionsText] = useState("");
+  const [solution, setSolution] = useState("");
+  const [expectedPrice, setExpectedPrice] = useState("");
+  const [coverImageUrl, setCoverImageUrl] = useState("");
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [tagInput, setTagInput] = useState("");
-  const [urgency, setUrgency] = useState<"low" | "medium" | "high">("medium");
+  const [urgency, setUrgency] = useState<NeedUrgency>("medium");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isUploading, setIsUploading] = useState(false);
   const [submitStatus, setSubmitStatus] = useState<"idle" | "success" | "error">("idle");
   const [errorMessage, setErrorMessage] = useState("");
+  const fileRef = useRef<HTMLInputElement>(null);
 
   const addTag = (tag: string) => {
-    const cleanTag = tag.trim();
-    if (!cleanTag) return;
-    if (selectedTags.includes(cleanTag)) return;
-    if (selectedTags.length >= 6) return; // limit
-    setSelectedTags([...selectedTags, cleanTag]);
+    const clean = tag.trim();
+    if (!clean || selectedTags.includes(clean) || selectedTags.length >= 8) return;
+    setSelectedTags((items) => [...items, clean]);
     setTagInput("");
   };
 
-  const removeTag = (tagToRemove: string) => {
-    setSelectedTags(selectedTags.filter(tag => tag !== tagToRemove));
+  const resetForm = () => {
+    setTitle(""); setSummary(""); setProblem(""); setDescription(""); setCategory(""); setAudience("");
+    setCurrentSolutionsText(""); setSolution(""); setExpectedPrice(""); setCoverImageUrl("");
+    setSelectedTags([]); setTagInput(""); setUrgency("medium"); setSubmitStatus("idle"); setErrorMessage("");
   };
 
-  const handleTagInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Enter" || e.key === ",") {
-      e.preventDefault();
-      addTag(tagInput);
+  async function uploadCover(file?: File | null) {
+    if (!file) return;
+    setIsUploading(true);
+    setErrorMessage("");
+    try {
+      const data = new FormData();
+      data.append("file", file);
+      data.append("kind", "image");
+      data.append("usage", "cover");
+      data.append("title", title.trim() || "تصویر نیاز");
+      const response = await fetch("/api/upload", { method: "POST", body: data, credentials: "include" });
+      const payload = await response.json().catch(() => ({})) as { url?: string; message?: string };
+      if (!response.ok || !payload.url) throw new Error(payload.message || "آپلود تصویر ناموفق بود.");
+      setCoverImageUrl(payload.url);
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : "آپلود تصویر ناموفق بود.");
+      setSubmitStatus("error");
+    } finally {
+      setIsUploading(false);
+      if (fileRef.current) fileRef.current.value = "";
     }
-    if (e.key === "Backspace" && !tagInput && selectedTags.length > 0) {
-      removeTag(selectedTags[selectedTags.length - 1]);
-    }
-  };
+  }
 
-  const handleSuggestedTagClick = (tag: string) => {
-    addTag(tag);
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    
-    if (!title.trim() || !description.trim()) {
-      setErrorMessage("عنوان و توضیحات نیاز الزامی است.");
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!title.trim() || !problem.trim() || !description.trim()) {
+      setErrorMessage("عنوان، صورت مسئله و شرح کامل نیاز الزامی است.");
       setSubmitStatus("error");
       return;
     }
@@ -79,239 +78,133 @@ export default function NeedSubmitForm({ embedded = false, onSuccess }: NeedSubm
     setIsSubmitting(true);
     setSubmitStatus("idle");
     setErrorMessage("");
-
     try {
-      // شبیه‌سازی API call (در پروژه واقعی به /api/needs وصل می‌شود)
-      await new Promise(resolve => setTimeout(resolve, 1200));
-
-      // موفقیت
+      const currentSolutions = currentSolutionsText.split("\n").map((line) => line.trim()).filter(Boolean).map((line) => ({ title: "راه‌حل فعلی", description: line }));
+      const response = await fetch("/api/needs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          title: title.trim(),
+          summary: summary.trim(),
+          problem: problem.trim(),
+          description: description.trim(),
+          category: category.trim(),
+          audience: audience.trim(),
+          currentSolutions,
+          solution: solution.trim(),
+          expectedPrice: Number(expectedPrice.replace(/\D/g, "")) || undefined,
+          urgency,
+          tags: selectedTags,
+          coverImageUrl,
+          allowPublic: true,
+          showTimeline: true,
+        }),
+      });
+      const payload = await response.json().catch(() => ({})) as { message?: string };
+      if (!response.ok) throw new Error(payload.message || "ثبت نیاز ناموفق بود.");
       setSubmitStatus("success");
-      
-      // ریست فرم بعد از ۲.۵ ثانیه
-      setTimeout(() => {
-        setTitle("");
-        setDescription("");
-        setSelectedTags([]);
-        setTagInput("");
-        setUrgency("medium");
-        setSubmitStatus("idle");
-        setIsSubmitting(false);
-        
-        if (onSuccess) onSuccess();
-        
-        // اگر embedded است، کاربر را به لیست نیازها بفرست
-        if (embedded) {
-          window.dispatchEvent(new CustomEvent("ravaj:view-change", { detail: { view: "needs" } }));
-        }
-      }, 2500);
-
-    } catch (err) {
+      onSuccess?.();
+    } catch (error) {
       setSubmitStatus("error");
-      setErrorMessage("خطایی رخ داد. لطفاً دوباره تلاش کنید.");
+      setErrorMessage(error instanceof Error ? error.message : "ثبت نیاز ناموفق بود.");
+    } finally {
       setIsSubmitting(false);
     }
-  };
-
-  const containerClass = embedded 
-    ? "w-full max-w-2xl mx-auto" 
-    : "w-full max-w-3xl mx-auto p-6";
-
-  if (submitStatus === "success") {
-    return (
-      <div className={containerClass}>
-        <div className="rounded-3xl border border-emerald-200 bg-emerald-50/80 p-8 text-center shadow-sm">
-          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100">
-            <CheckCircle2 className="h-9 w-9 text-emerald-600" />
-          </div>
-          <h3 className="text-2xl font-black text-emerald-800">نیاز شما با موفقیت ثبت شد!</h3>
-          <p className="mt-2 text-emerald-700">
-            نیاز شما برای بررسی اولیه ارسال شد. به زودی در لیست نیازها نمایش داده می‌شود.
-          </p>
-          <div className="mt-6 flex flex-wrap justify-center gap-3">
-            <button
-              onClick={() => {
-                setSubmitStatus("idle");
-                if (embedded) {
-                  window.dispatchEvent(new CustomEvent("ravaj:view-change", { detail: { view: "needs" } }));
-                }
-              }}
-              className="inline-flex items-center gap-2 rounded-2xl bg-emerald-600 px-6 py-3 text-sm font-black text-white transition hover:bg-emerald-700"
-            >
-              مشاهده نیازهای من
-            </button>
-            <button
-              onClick={() => setSubmitStatus("idle")}
-              className="inline-flex items-center gap-2 rounded-2xl border border-emerald-300 bg-white px-6 py-3 text-sm font-black text-emerald-700 transition hover:bg-emerald-50"
-            >
-              ثبت نیاز جدید
-            </button>
-          </div>
-        </div>
-      </div>
-    );
   }
 
-  return (
-    <div className={containerClass}>
-      <div className="mb-6">
-        <div className="flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-sky-100 text-sky-600">
-            <TagIcon className="h-5 w-5" />
-          </div>
-          <div>
-            <h2 className="text-2xl font-black text-slate-900">ثبت نیاز جدید</h2>
-            <p className="text-sm text-slate-600">نیاز بازار را توصیف کنید تا سازنده‌ها و همراهان آن را پیدا کنند</p>
-          </div>
+  const containerClass = embedded ? "mx-auto w-full max-w-3xl" : "mx-auto w-full max-w-3xl p-6";
+  const fieldClass = "mt-2 w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold text-slate-800 outline-none transition focus:border-violet-400 focus:ring-4 focus:ring-violet-100";
+
+  if (submitStatus === "success") {
+    return <div className={containerClass}>
+      <div className="rounded-3xl border border-emerald-200 bg-emerald-50 p-8 text-center">
+        <CheckCircle2 className="mx-auto h-14 w-14 text-emerald-600" />
+        <h3 className="mt-4 text-2xl font-black text-emerald-900">نیاز واقعاً ثبت شد</h3>
+        <p className="mt-2 text-sm font-bold leading-7 text-emerald-700">اطلاعات در دیتابیس ذخیره شد و پس از بررسی قابل انتشار است.</p>
+        <div className="mt-6 flex flex-wrap justify-center gap-3">
+          <button type="button" onClick={() => embedded ? window.dispatchEvent(new CustomEvent("ravaj:view-change", { detail: { view: "needs" } })) : window.location.assign("/needs")} className="rounded-2xl bg-emerald-600 px-5 py-3 text-sm font-black text-white">مشاهده نیازها</button>
+          <button type="button" onClick={resetForm} className="rounded-2xl border border-emerald-300 bg-white px-5 py-3 text-sm font-black text-emerald-700">ثبت نیاز دیگر</button>
+        </div>
+      </div>
+    </div>;
+  }
+
+  return <div className={containerClass} dir="rtl">
+    <div className="mb-6">
+      <h2 className="text-2xl font-black text-[#18133D]">ثبت نیاز</h2>
+      <p className="mt-2 text-sm font-bold leading-7 text-slate-500">مسئله را شفاف ثبت کن؛ وضعیت ساخت بعداً فقط از محصول یا همراهی متصل استخراج می‌شود.</p>
+    </div>
+
+    <form onSubmit={handleSubmit} className="space-y-5 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
+      <div>
+        <label className="text-sm font-black text-slate-700">عنوان نیاز *</label>
+        <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={110} className={fieldClass} placeholder="مثلاً ابزار ساده مدیریت سفارش‌های اینستاگرام" />
+      </div>
+
+      <div>
+        <label className="text-sm font-black text-slate-700">خلاصه کوتاه (فقط برای کارت)</label>
+        <input value={summary} onChange={(e) => setSummary(e.target.value)} maxLength={180} className={fieldClass} placeholder="یک جمله کوتاه برای فهرست نیازها" />
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div><label className="text-sm font-black text-slate-700">دسته‌بندی</label><select value={category} onChange={(e) => setCategory(e.target.value)} className={fieldClass}><option value="">انتخاب دسته‌بندی</option>{CONTENT_CATEGORIES.map((item) => <option key={item}>{item}</option>)}</select></div>
+        <div><label className="text-sm font-black text-slate-700">مخاطب اصلی</label><input value={audience} onChange={(e) => setAudience(e.target.value)} className={fieldClass} placeholder="چه کسانی این مشکل را دارند؟" /></div>
+      </div>
+
+      <div>
+        <label className="text-sm font-black text-slate-700">صورت مسئله کوتاه و دقیق *</label>
+        <textarea value={problem} onChange={(e) => setProblem(e.target.value)} rows={3} maxLength={500} className={fieldClass} placeholder="مشکل دقیق چیست و نتیجه نامطلوب آن چیست؟" />
+      </div>
+
+      <div>
+        <label className="text-sm font-black text-slate-700">شرح کامل تجربه و مسئله *</label>
+        <textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={6} maxLength={3000} className={fieldClass} placeholder="سناریو، دفعات تکرار، افراد درگیر و اثر مشکل را توضیح بده." />
+      </div>
+
+      <div>
+        <label className="text-sm font-black text-slate-700">راه‌حل‌های فعلی</label>
+        <textarea value={currentSolutionsText} onChange={(e) => setCurrentSolutionsText(e.target.value)} rows={3} className={fieldClass} placeholder="هر راه‌حل فعلی را در یک خط بنویس؛ مثلاً اکسل، پیام‌رسان یا فرایند دستی" />
+      </div>
+
+      <div>
+        <label className="text-sm font-black text-slate-700">راه‌حل پیشنهادی (اختیاری)</label>
+        <textarea value={solution} onChange={(e) => setSolution(e.target.value)} rows={3} className={fieldClass} placeholder="فقط ایده پیشنهادی؛ وجود این متن به‌معنای در حال ساخت بودن نیست." />
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div><label className="text-sm font-black text-slate-700">مبلغ مورد انتظار مالک نیاز</label><input inputMode="numeric" value={expectedPrice} onChange={(e) => setExpectedPrice(e.target.value)} className={fieldClass} placeholder="مثلاً ۱۵۰۰۰۰ تومان" /></div>
+        <div><label className="text-sm font-black text-slate-700">فوریت</label><div className="mt-2 grid grid-cols-3 gap-2">{NEED_URGENCY_OPTIONS.map((item) => <button key={item.value} type="button" onClick={() => setUrgency(item.value)} className={`rounded-2xl border px-2 py-3 text-xs font-black transition ${urgency === item.value ? "border-violet-500 bg-violet-50 text-violet-700" : "border-slate-200 text-slate-600"}`}>{item.label}</button>)}</div></div>
+      </div>
+
+      <div>
+        <label className="text-sm font-black text-slate-700">تصویر کار</label>
+        <div className="mt-2 flex flex-wrap items-center gap-3">
+          {coverImageUrl ? (
+            <>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={coverImageUrl} alt="تصویر نیاز" className="h-24 w-36 rounded-2xl object-cover ring-1 ring-slate-200" />
+            </>
+          ) : <div className="grid h-24 w-36 place-items-center rounded-2xl border border-dashed border-slate-300 bg-slate-50"><ImagePlus className="h-7 w-7 text-slate-400" /></div>}
+          <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => uploadCover(e.target.files?.[0])} />
+          <button type="button" disabled={isUploading} onClick={() => fileRef.current?.click()} className="rounded-2xl border border-violet-200 px-4 py-2.5 text-sm font-black text-violet-700 disabled:opacity-50">{isUploading ? "در حال آپلود..." : coverImageUrl ? "تغییر تصویر" : "انتخاب تصویر"}</button>
+          {coverImageUrl ? <button type="button" onClick={() => setCoverImageUrl("")} className="rounded-2xl px-3 py-2 text-sm font-black text-rose-600">حذف</button> : null}
         </div>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-6 rounded-3xl border border-slate-200 bg-white p-7 shadow-sm">
-        {/* عنوان نیاز */}
-        <div>
-          <label className="mb-2 block text-sm font-bold text-slate-700">عنوان نیاز *</label>
-          <input
-            type="text"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            placeholder="مثال: نیاز به ابزار مدیریت تسک‌های تیمی"
-            className="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3.5 text-base placeholder:text-slate-400 focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-200"
-            required
-          />
+      <div>
+        <label className="flex items-center gap-2 text-sm font-black text-slate-700"><TagIcon className="h-4 w-4" /> تگ‌ها</label>
+        <div className="mt-2 flex min-h-14 flex-wrap items-center gap-2 rounded-2xl border border-slate-200 p-2 focus-within:border-violet-400">
+          {selectedTags.map((tag) => <span key={tag} className="inline-flex items-center gap-1 rounded-xl bg-violet-50 px-2.5 py-1.5 text-xs font-black text-violet-700">{tag}<button type="button" onClick={() => setSelectedTags((items) => items.filter((item) => item !== tag))}><X className="h-3.5 w-3.5" /></button></span>)}
+          <input value={tagInput} onChange={(e) => setTagInput(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === ",") { e.preventDefault(); addTag(tagInput); } }} className="min-w-36 flex-1 px-2 py-2 text-sm font-bold outline-none" placeholder="تگ را بنویس" />
+          <button type="button" onClick={() => addTag(tagInput)} className="grid h-9 w-9 place-items-center rounded-xl bg-violet-600 text-white"><Plus className="h-4 w-4" /></button>
         </div>
+        <div className="mt-2 flex flex-wrap gap-2">{SUGGESTED_TAGS.filter((tag) => !selectedTags.includes(tag)).map((tag) => <button key={tag} type="button" onClick={() => addTag(tag)} className="rounded-xl border border-slate-200 px-2.5 py-1.5 text-xs font-bold text-slate-500">{tag}</button>)}</div>
+      </div>
 
-        {/* توضیحات */}
-        <div>
-          <label className="mb-2 block text-sm font-bold text-slate-700">توضیحات کامل نیاز *</label>
-          <textarea
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            rows={5}
-            placeholder="مسئله‌ای که کاربران با آن مواجه هستند را دقیق توصیف کنید. چه کسی این نیاز را دارد؟ چرا مهم است؟"
-            className="w-full resize-y rounded-2xl border border-slate-300 bg-white px-4 py-3.5 text-base placeholder:text-slate-400 focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-200"
-            required
-          />
-          <p className="mt-1.5 text-xs text-slate-500">حداقل ۳۰ کاراکتر بنویسید</p>
-        </div>
+      {submitStatus === "error" && errorMessage ? <div className="flex items-start gap-2 rounded-2xl border border-rose-200 bg-rose-50 p-3 text-sm font-bold text-rose-700"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />{errorMessage}</div> : null}
 
-        {/* تگ‌ها - فیکس شده با چیپ‌های زیبا */}
-        <div>
-          <label className="mb-2 block text-sm font-bold text-slate-700">تگ‌های مرتبط (حداکثر ۶ تگ)</label>
-          
-          {/* چیپ‌های انتخاب‌شده */}
-          {selectedTags.length > 0 && (
-            <div className="mb-3 flex flex-wrap gap-2">
-              {selectedTags.map((tag) => (
-                <div
-                  key={tag}
-                  className={`inline-flex items-center gap-1.5 rounded-2xl border px-3 py-1 text-sm font-bold ${TONE_COLORS[tag] || "bg-slate-100 text-slate-700 border-slate-200"}`}
-                >
-                  {tag}
-                  <button
-                    type="button"
-                    onClick={() => removeTag(tag)}
-                    className="ml-0.5 rounded-full p-0.5 hover:bg-black/10"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {/* اینپوت تگ + پیشنهادها */}
-          <div className="flex flex-col gap-3">
-            <div className="flex gap-2">
-              <input
-                type="text"
-                value={tagInput}
-                onChange={(e) => setTagInput(e.target.value)}
-                onKeyDown={handleTagInputKeyDown}
-                placeholder="تگ دلخواه بنویسید و Enter بزنید"
-                className="flex-1 rounded-2xl border border-slate-300 bg-white px-4 py-3 text-sm placeholder:text-slate-400 focus:border-sky-500 focus:outline-none"
-              />
-              <button
-                type="button"
-                onClick={() => addTag(tagInput)}
-                disabled={!tagInput.trim()}
-                className="inline-flex items-center justify-center rounded-2xl bg-sky-600 px-5 text-sm font-black text-white disabled:opacity-40"
-              >
-                <Plus className="h-4 w-4" />
-              </button>
-            </div>
-
-            {/* تگ‌های پیشنهادی از سند سیستم تگ‌ها */}
-            <div>
-              <p className="mb-1.5 text-xs font-bold text-slate-500">تگ‌های پیشنهادی:</p>
-              <div className="flex flex-wrap gap-2">
-                {SUGGESTED_TAGS.filter(t => !selectedTags.includes(t)).map((tag) => (
-                  <button
-                    key={tag}
-                    type="button"
-                    onClick={() => handleSuggestedTagClick(tag)}
-                    className={`rounded-2xl border px-3 py-1 text-xs font-bold transition hover:scale-[1.02] ${TONE_COLORS[tag] || "bg-white text-slate-600 border-slate-300 hover:bg-slate-50"}`}
-                  >
-                    {tag}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-          <p className="mt-1.5 text-[11px] text-slate-500">تگ‌ها به پیدا کردن سریع‌تر نیاز توسط سازنده‌ها کمک می‌کنند.</p>
-        </div>
-
-        {/* اولویت / فوریت */}
-        <div>
-          <label className="mb-2 block text-sm font-bold text-slate-700">اولویت نیاز</label>
-          <div className="grid grid-cols-3 gap-3">
-            {[
-              { value: "low", label: "کم", color: "emerald" },
-              { value: "medium", label: "متوسط", color: "amber" },
-              { value: "high", label: "بالا (فوری)", color: "rose" },
-            ].map((opt) => (
-              <button
-                key={opt.value}
-                type="button"
-                onClick={() => setUrgency(opt.value as any)}
-                className={`rounded-2xl border py-3 text-sm font-black transition ${
-                  urgency === opt.value 
-                    ? `border-${opt.color}-500 bg-${opt.color}-50 text-${opt.color}-700` 
-                    : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* خطا */}
-        {submitStatus === "error" && errorMessage && (
-          <div className="flex items-center gap-2 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
-            <AlertCircle className="h-4 w-4 flex-shrink-0" />
-            {errorMessage}
-          </div>
-        )}
-
-        {/* دکمه ثبت */}
-        <button
-          type="submit"
-          disabled={isSubmitting || !title.trim() || !description.trim()}
-          className="mt-2 flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-sky-600 text-base font-black text-white transition hover:bg-sky-700 disabled:cursor-not-allowed disabled:bg-slate-300"
-        >
-          {isSubmitting ? (
-            <>
-              <Loader2 className="h-5 w-5 animate-spin" />
-              در حال ثبت نیاز...
-            </>
-          ) : (
-            "ثبت نیاز"
-          )}
-        </button>
-
-        <p className="text-center text-xs text-slate-500">
-          نیاز شما پس از ثبت برای بررسی اولیه ارسال می‌شود و سپس در بخش نیازها نمایش داده خواهد شد.
-        </p>
-      </form>
-    </div>
-  );
+      <button type="submit" disabled={isSubmitting || isUploading || !title.trim() || !problem.trim() || !description.trim()} className="flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-violet-700 text-base font-black text-white transition hover:bg-violet-800 disabled:cursor-not-allowed disabled:bg-slate-300">{isSubmitting ? <><Loader2 className="h-5 w-5 animate-spin" />در حال ثبت...</> : "ثبت و ارسال برای بررسی"}</button>
+    </form>
+  </div>;
 }

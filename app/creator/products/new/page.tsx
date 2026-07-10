@@ -1,7 +1,8 @@
 import { redirect } from "next/navigation";
 
-// منبع حقیقت فرم ثبت محصول داخل داشبورد /me است.
-// این مسیر برای سازگاری با لینک‌های قدیمی، کاربر را به همان‌جا هدایت می‌کند.
-export default function NewProductRedirectPage() {
-  redirect("/me?view=product-submit");
+export default async function NewProductRedirectPage({ searchParams }: { searchParams: Promise<{ need?: string }> }) {
+  const { need } = await searchParams;
+  const query = new URLSearchParams({ view: "product-submit" });
+  if (need?.trim()) query.set("need", need.trim());
+  redirect(`/me?${query.toString()}`);
 }

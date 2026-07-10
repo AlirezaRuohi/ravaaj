@@ -19,6 +19,7 @@ import {
   CreditCard,
   FileSpreadsheet,
   FileText,
+  ExternalLink,
   Flame,
   FlaskConical,
   Heart,
@@ -97,6 +98,8 @@ type NeedDetail = {
   tag: string;
   title: string;
   description: string;
+  summary: string;
+  cover?: string | null;
   author: string;
   authorAvatar?: string | null;
   rank: string;
@@ -104,14 +107,15 @@ type NeedDetail = {
   testers: number;
   payers: number;
   followers: number;
-  medianPrice: number;
+  expectedPrice: number;
   weeklyGrowth: number;
   collectedAmount?: number; // مبلغ واقعیِ جمع‌آوری‌شده از پرداخت‌ها (نیازهای DB)
   paymentDistribution?: { label: string; percent: number }[];
   paymentCount?: number;
   relatedProducts?: { title: string; slug: string; subtitle: string }[];
   similarNeeds?: { title: string; slug: string; support: number }[];
-  timelineSteps?: { title: string; date?: string; done?: boolean }[];
+  timelineSteps?: { title: string; date?: string; status: "done" | "current" | "planned" }[];
+  showTimeline?: boolean;
   builderUpdate?: { text: string; date?: string } | null;
   currentSolutions?: { title: string; description: string; badge?: string }[];
   introducedAt?: string;
@@ -164,13 +168,15 @@ function emptyNeedDetail(slug?: string): NeedDetail {
     tag: "در حال دریافت",
     title: "",
     description: "",
+    summary: "",
+    cover: null,
     author: "",
     rank: "—",
     supportCount: 0,
     testers: 0,
     payers: 0,
     followers: 0,
-    medianPrice: 0,
+    expectedPrice: 0,
     weeklyGrowth: 0,
     collectedAmount: 0,
     paymentDistribution: [],
@@ -178,6 +184,7 @@ function emptyNeedDetail(slug?: string): NeedDetail {
     relatedProducts: [],
     similarNeeds: [],
     timelineSteps: [],
+    showTimeline: true,
     currentSolutions: [],
     builderUpdate: null,
     tags: [],
@@ -1201,37 +1208,6 @@ function StatCard({ stat, index }: { stat: Stat; index: number }) {
   );
 }
 
-function MiniInfoCard({
-  title,
-  value,
-  icon,
-  tone,
-}: {
-  title: string;
-  value: string;
-  icon: IconName;
-  tone: Tone;
-}) {
-  return (
-    <div className="rounded-2xl border border-slate-200/80 bg-white p-4 transition-colors duration-300">
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <p className="safe-line text-xs font-extrabold text-slate-500">{title}</p>
-          <p className="safe-number mt-2 text-xl font-black text-[#18133D]">{value}</p>
-        </div>
-        <span
-          className={cn(
-            "grid h-11 w-11 place-items-center rounded-2xl ring-1 transition duration-300",
-            toneClasses(tone),
-          )}
-        >
-          <Icon name={icon} className="h-5 w-5" />
-        </span>
-      </div>
-    </div>
-  );
-}
-
 function SmallInteractiveCard({
   title,
   subtitle,
@@ -1488,6 +1464,7 @@ export default function NeedDetailsPage() {
   };
 
   const [isTester, setIsTester] = useState(false);
+  const [testerCountOverride, setTesterCountOverride] = useState<number | null>(null);
   const [isPayer, setIsPayer] = useState(false);
   const [payOpen, setPayOpen] = useState(false);
   const [payAmount, setPayAmount] = useState("");
@@ -1534,7 +1511,10 @@ export default function NeedDetailsPage() {
   const discussionFooterRef = useRef<HTMLButtonElement | null>(null);
   const discussionMeasureRef = useRef<HTMLDivElement | null>(null);
 
-  const paidUsers = need.payers + (isPayer ? 1 : 0);
+  const paidUsers = need.payers;
+  const supportValue = interaction.countsReady ? interaction.counts.support : need.supportCount;
+  const followerValue = interaction.countsReady ? interaction.counts.follow : need.followers;
+  const testerValue = testerCountOverride ?? need.testers;
   const realCollected = need.collectedAmount ?? 0;
   const collectedAmount = realCollected;
   const serverRank = parseRankFromText(need.rank);
@@ -1545,14 +1525,14 @@ export default function NeedDetailsPage() {
     () => [
       {
         label: "حمایت ثبت‌شده",
-        value: need.supportCount + (isSupported ? 1 : 0),
+        value: supportValue,
         hint: "کاربر علاقه‌مند",
         icon: "users",
         tone: "violet",
       },
       {
         label: "داوطلب تست",
-        value: need.testers + (isTester ? 1 : 0),
+        value: testerValue,
         hint: "آماده تجربه نسخه اولیه",
         icon: "flask",
         tone: "emerald",
@@ -1582,13 +1562,13 @@ export default function NeedDetailsPage() {
       },
       {
         label: "دنبال‌کننده",
-        value: need.followers + (isFollowing ? 1 : 0),
+        value: followerValue,
         hint: "منتظر به‌روزرسانی‌ها",
         icon: "user",
         tone: "violet",
       },
     ],
-    [collectedAmount, isFollowing, isSupported, isTester, need, paidUsers, resolvedNeedRank, resolvedNeedRankTotal],
+    [collectedAmount, followerValue, paidUsers, resolvedNeedRank, resolvedNeedRankTotal, supportValue, testerValue],
   );
 
   const realNeedFacts = useMemo(() => {
@@ -1602,7 +1582,7 @@ export default function NeedDetailsPage() {
     return managed;
   }, [need.currentSolutions]);
 
-  const supportCount = formatNumber(need.supportCount + (isSupported ? 1 : 0));
+  const supportCount = formatNumber(supportValue);
   const payerCount = formatNumber(paidUsers);
   const discussionCount = discussionItems.length;
   const replyCount = getTotalReplies(discussionItems);
@@ -1747,18 +1727,21 @@ export default function NeedDetailsPage() {
   }, [slug]);
 
   const toggleTester = () => {
-    setIsTester((c) => !c); // optimistic
     fetch(`/api/needs/${encodeURIComponent(slug ?? "")}/tester`, { method: "POST", credentials: "include" })
-      .then((r) => {
-        if (r.status === 401) {
-          window.location.href = "/auth";
-        }
+      .then(async (r) => {
+        if (r.status === 401) { window.location.href = "/auth"; return null; }
+        return r.json();
+      })
+      .then((data) => {
+        if (!data) return;
+        setIsTester(Boolean(data.active));
+        if (typeof data.count === "number") setTesterCountOverride(data.count);
       })
       .catch(() => {});
   };
 
   const goToNeedPayment = (amount: number) => {
-    const finalAmount = Math.max(1000, Math.round(amount) || need.medianPrice);
+    const finalAmount = Math.max(1000, Math.round(amount) || need.expectedPrice);
     const title = `همراهی نیاز: ${need.title}`;
     window.location.href = `/payment/gateway?amount=${encodeURIComponent(formatToman(finalAmount))}&title=${encodeURIComponent(title)}&need=${encodeURIComponent(slug ?? "")}`;
   };
@@ -1904,7 +1887,7 @@ export default function NeedDetailsPage() {
       if (navigator.share) {
         await navigator.share({
           title: need.title,
-          text: need.description,
+          text: need.summary || need.description,
           url: shareUrl,
         });
         return;
@@ -1971,13 +1954,21 @@ export default function NeedDetailsPage() {
                 </span>
               </div>
 
+              {need.cover ? (
+                <div className="overflow-hidden rounded-[1.5rem] border border-violet-100 bg-slate-50">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={need.cover} alt={need.title} className="max-h-[420px] w-full object-cover" />
+                </div>
+              ) : null}
+
               <div>
                 <h1 className="safe-line max-w-4xl text-2xl font-black leading-[1.62] tracking-[-0.04em] text-[#18133D] sm:text-4xl lg:text-5xl">
                   {need.title}
                 </h1>
                 <p className="safe-line mt-4 max-w-3xl text-sm font-bold leading-8 text-slate-600 sm:text-base">
-                  {need.description}
+                  {need.summary || need.description}
                 </p>
+                {need.tags?.length ? <div className="mt-4 flex flex-wrap gap-2">{need.tags.map((tag) => <span key={tag} className="rounded-full bg-violet-50 px-3 py-1.5 text-[11px] font-black text-violet-700 ring-1 ring-violet-100">#{tag}</span>)}</div> : null}
               </div>
 
               <div className="flex flex-wrap items-center gap-3 text-xs font-black text-slate-500 sm:text-sm">
@@ -2019,7 +2010,7 @@ export default function NeedDetailsPage() {
                   variant="violet"
                   active={isPayer}
                   onClick={() => {
-                    setPayAmount(String(need.medianPrice || 50000));
+                    setPayAmount(String(need.expectedPrice || 50000));
                     setPayOpen(true);
                   }}
                   className="w-full"
@@ -2097,7 +2088,7 @@ export default function NeedDetailsPage() {
                       </span>
                       <div className="min-w-0">
                         <span className="text-[11px] font-black text-slate-400">مورد {toPersianDigits(index + 1)}</span>
-                        <h3 className="safe-line mt-1 text-base font-black text-[#18133D]">{fact.label}</h3>
+                        <div className="mt-1 flex flex-wrap items-center gap-2"><h3 className="safe-line text-base font-black text-[#18133D]">{fact.label}</h3>{fact.badge ? <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-black text-emerald-700 ring-1 ring-emerald-100">{fact.badge}</span> : null}</div>
                         <p className="safe-line mt-1 text-sm font-bold leading-7 text-slate-500">{fact.value}</p>
                       </div>
                     </div>
@@ -2110,9 +2101,9 @@ export default function NeedDetailsPage() {
               )}
             </SectionCard>
 
-  <SectionCard title="چرا این نیاز مهم است؟" icon="star" delay={160}>
+  <SectionCard title="صورت مسئله و مسیر پیشنهادی" icon="star" delay={160}>
               <ul className="space-y-3">
-                {[need.description, need.audience ? `مخاطب هدف: ${need.audience}` : null, need.solution ? `راه‌حل پیشنهادی: ${need.solution}` : null]
+                {[need.problem ? `صورت مسئله: ${need.problem}` : null, need.audience ? `مخاطب هدف: ${need.audience}` : null, need.urgency ? `فوریت: ${need.urgency}` : null, need.solution ? `راه‌حل پیشنهادی: ${need.solution}` : null]
                   .filter(Boolean)
                   .map((reason) => (
                     <li key={String(reason)} className="flex gap-3 text-sm font-bold leading-7 text-slate-600">
@@ -2309,14 +2300,6 @@ export default function NeedDetailsPage() {
               <p className="whitespace-pre-wrap text-sm font-bold leading-7 text-slate-600 sm:leading-8">
                 {need.description}
               </p>
-              {need.audience || need.problem || need.solution ? (
-                <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                  {need.audience ? <MiniInfoCard title="مخاطب هدف" value={need.audience} icon="users" tone="indigo" /> : null}
-                  {need.problem ? <MiniInfoCard title="مسئله اصلی" value={need.problem} icon="zap" tone="orange" /> : null}
-                  {need.solution ? <MiniInfoCard title="راه‌حل پیشنهادی" value={need.solution} icon="lightbulb" tone="violet" /> : null}
-                  {need.urgency ? <MiniInfoCard title="فوریت" value={need.urgency} icon="flame" tone="rose" /> : null}
-                </div>
-              ) : null}
             </SectionCard>
 
   <SectionCard
@@ -2353,14 +2336,14 @@ export default function NeedDetailsPage() {
                 <div className="rounded-[1.1rem] border border-slate-200/80 bg-slate-50/[0.55] p-3 sm:rounded-[1.35rem] sm:p-4">
                   <div className="mb-3 flex items-center justify-between gap-3">
                     <p className="safe-line text-xs font-black text-slate-500">
-                      میانگین پرداخت هر نفر
+                      مبلغ مورد انتظار مالک نیاز
                     </p>
                     <span className="grid h-9 w-9 place-items-center rounded-2xl bg-white text-violet-700 ring-1 ring-violet-100">
                       <Icon name="bar" className="h-[18px] w-[18px]" />
                     </span>
                   </div>
                   <p className="safe-number text-2xl font-black tracking-[-0.04em] text-[#18133D] sm:text-3xl">
-                    {need.medianPrice > 0 ? formatToman(need.medianPrice) : "مبلغ آزاد"}
+                    {need.expectedPrice > 0 ? formatToman(need.expectedPrice) : "مبلغ آزاد"}
                   </p>
                 </div>
               </div>
@@ -2454,14 +2437,17 @@ export default function NeedDetailsPage() {
                 </div>
               ) : null}
 
-              <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                <Link href={`/creator/campaigns/new?need=${encodeURIComponent(need.slug)}`} className="ravaj-btn ravaj-btn-primary group relative inline-flex min-h-11 w-full items-center justify-center gap-2 overflow-hidden rounded-2xl border px-3 py-2.5 text-xs font-black leading-[1.9] transition-[background-color,border-color,box-shadow,color,filter,transform] duration-300 ease-out sm:min-h-[58px] sm:px-5 sm:py-3.5 sm:text-sm">
-                  <span className="ravaj-btn-icon relative z-10 grid h-7 w-7 shrink-0 place-items-center rounded-full ring-1 ring-current/10 sm:h-8 sm:w-8"><Icon name="rocket" className="h-4 w-4" /></span>
-                  <span className="safe-text relative z-10">روی این نیاز کار می‌کنم</span>
+              {(need.demoUrl || need.referenceUrl) ? <div className="mt-4 flex flex-wrap gap-3">
+                {need.demoUrl ? <a href={need.demoUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-2 rounded-2xl bg-violet-700 px-4 py-2.5 text-xs font-black text-white"><ExternalLink className="h-4 w-4" />مشاهده نمونه</a> : null}
+                {need.referenceUrl ? <a href={need.referenceUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-2 rounded-2xl border border-violet-200 bg-white px-4 py-2.5 text-xs font-black text-violet-700"><ExternalLink className="h-4 w-4" />منبع و نمونه مشابه</a> : null}
+              </div> : null}
+
+              <div className="mt-5 grid gap-3 sm:grid-cols-2">
+                <Link href={`/creator/campaigns/new?need=${encodeURIComponent(need.slug)}`} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-gradient-to-l from-violet-700 to-fuchsia-700 px-4 py-3 text-xs font-black text-white shadow-lg shadow-violet-100 transition hover:-translate-y-0.5">
+                  <Rocket className="h-4 w-4" /> شروع همراهی برای این نیاز
                 </Link>
-                <Link href={`/creator/products/new?need=${encodeURIComponent(need.slug)}`} className="ravaj-btn ravaj-btn-orange group relative inline-flex min-h-11 w-full items-center justify-center gap-2 overflow-hidden rounded-2xl border px-3 py-2.5 text-xs font-black leading-[1.9] transition-[background-color,border-color,box-shadow,color,filter,transform] duration-300 ease-out sm:min-h-[58px] sm:px-5 sm:py-3.5 sm:text-sm">
-                  <span className="ravaj-btn-icon relative z-10 grid h-7 w-7 shrink-0 place-items-center rounded-full ring-1 ring-current/10 sm:h-8 sm:w-8"><Icon name="package" className="h-4 w-4" /></span>
-                  <span className="safe-text relative z-10">محصول من مرتبط است</span>
+                <Link href={`/creator/products/new?need=${encodeURIComponent(need.slug)}`} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl border border-violet-200 bg-white px-4 py-3 text-xs font-black text-violet-700 transition hover:bg-violet-50">
+                  <Package className="h-4 w-4" /> ثبت محصول مرتبط
                 </Link>
               </div>
             </SectionCard>
@@ -2477,7 +2463,7 @@ export default function NeedDetailsPage() {
           <SimilarNeedsSection delay={360} items={need.similarNeeds} />
         </section>
 
-        <SectionCard
+        {need.showTimeline ? <SectionCard
           title="مسیر یک نیاز تا محصول"
           icon="bar"
           delay={400}
@@ -2496,16 +2482,14 @@ export default function NeedDetailsPage() {
                   <span
                     className={cn(
                       "grid h-12 w-12 shrink-0 place-items-center rounded-full border-4 border-white shadow-lg transition duration-300 md:mx-auto",
-                      item.done
+                      item.status === "done"
                         ? "bg-emerald-100 text-emerald-600 shadow-emerald-100"
-                        : "bg-violet-100 text-violet-700 shadow-violet-100",
+                        : item.status === "current"
+                          ? "bg-orange-100 text-orange-600 shadow-orange-100 ring-4 ring-orange-50"
+                          : "bg-violet-100 text-violet-700 shadow-violet-100",
                     )}
                   >
-                    {item.done ? (
-                      <Check className="h-5 w-5" />
-                    ) : (
-                      <Rocket className="h-5 w-5" />
-                    )}
+                    {item.status === "done" ? <Check className="h-5 w-5" /> : <Rocket className="h-5 w-5" />}
                   </span>
                   <div>
                     <h3 className="safe-line text-sm font-black text-[#18133D] md:mt-3">
@@ -2525,7 +2509,7 @@ export default function NeedDetailsPage() {
               <p className="mt-2 text-xs font-bold leading-6 text-slate-500">مالک نیاز یا ادمین می‌تواند مرحله‌های مسیر تبدیل این نیاز به محصول را از صفحه مدیریت اضافه کند.</p>
             </div>
           )}
-        </SectionCard>
+        </SectionCard> : null}
 
         <section className="need-card-animate relative mt-4 overflow-hidden rounded-[1.6rem] border border-violet-100 bg-gradient-to-l from-violet-100 via-purple-50 to-white p-5 shadow-[0_18px_60px_rgba(76,29,149,0.075)] sm:rounded-[2rem] sm:p-6">
           <div className="relative grid gap-5 lg:grid-cols-[1fr_auto] lg:items-center">
@@ -2677,13 +2661,13 @@ export default function NeedDetailsPage() {
                 inputMode="numeric"
                 value={payAmount}
                 onChange={(e) => setPayAmount(e.target.value.replace(/[^\d]/g, ""))}
-                placeholder={String(need.medianPrice || 50000)}
+                placeholder={String(need.expectedPrice || 50000)}
                 className="h-12 w-full rounded-2xl border border-slate-200 bg-slate-50/70 px-4 text-left text-base font-black text-slate-800 outline-none transition focus:border-violet-300 focus:bg-white focus:ring-4 focus:ring-violet-100"
               />
             </label>
 
             <div className="mt-3 flex flex-wrap gap-2">
-              {[need.medianPrice || 50000, (need.medianPrice || 50000) * 2, (need.medianPrice || 50000) * 5].map((preset) => (
+              {[need.expectedPrice || 50000, (need.expectedPrice || 50000) * 2, (need.expectedPrice || 50000) * 5].map((preset) => (
                 <button
                   key={preset}
                   type="button"

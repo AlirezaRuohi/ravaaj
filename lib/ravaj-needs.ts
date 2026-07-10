@@ -40,7 +40,7 @@ export type NeedDetail = {
   testers: number;
   payers: number;
   followers: number;
-  medianPrice: number;
+  expectedPrice: number;
   weeklyGrowth: number;
 };
 
@@ -357,7 +357,7 @@ const needDetailOverrides: Record<string, Partial<NeedDetail>> = {
     testers: 980,
     payers: 312,
     followers: 1340,
-    medianPrice: 24800,
+    expectedPrice: 24800,
     weeklyGrowth: 18,
   },
   "fabric-planner": {
@@ -387,7 +387,7 @@ const needDetailOverrides: Record<string, Partial<NeedDetail>> = {
     testers: 280,
     payers: 96,
     followers: 1480,
-    medianPrice: 22000,
+    expectedPrice: 22000,
     weeklyGrowth: 14,
   },
   "building-insurance": {
@@ -401,7 +401,7 @@ const needDetailOverrides: Record<string, Partial<NeedDetail>> = {
     testers: 210,
     payers: 74,
     followers: 1100,
-    medianPrice: 26000,
+    expectedPrice: 26000,
     weeklyGrowth: 11,
   },
   "building-inspection": {
@@ -415,7 +415,7 @@ const needDetailOverrides: Record<string, Partial<NeedDetail>> = {
     testers: 310,
     payers: 102,
     followers: 1610,
-    medianPrice: 24000,
+    expectedPrice: 24000,
     weeklyGrowth: 16,
   },
 };
@@ -433,7 +433,7 @@ function detailFromListItem(item: NeedListItem): NeedDetail {
     testers: item.readyCount,
     payers: Math.max(4, Math.round(item.readyCount / 3)),
     followers: item.supportCount + item.readyCount,
-    medianPrice: Math.max(18000, Math.round(item.collectedAmount / Math.max(1, item.supportCount))),
+    expectedPrice: Math.max(18000, Math.round(item.collectedAmount / Math.max(1, item.supportCount))),
     weeklyGrowth: item.hot ? 18 : Math.max(5, Math.round(item.supportCount / 45)),
   };
 }
@@ -459,7 +459,7 @@ function makeNeedFromSearchItem(slug: string): NeedDetail | undefined {
     testers: ideaMetrics.testerCount ?? (item.isTestable ? item.comments : Math.max(8, Math.round(item.comments / 2))),
     payers: ideaMetrics.willingToPayCount ?? Math.max(4, Math.round(item.popularity / 3)),
     followers: item.views,
-    medianPrice: 24000 + item.growth * 1200,
+    expectedPrice: 24000 + item.growth * 1200,
     weeklyGrowth: item.growth,
   };
 }
@@ -487,7 +487,7 @@ export function makeMissingNeedDetail(slug?: string): NeedDetail {
     testers: 0,
     payers: 0,
     followers: 0,
-    medianPrice: 0,
+    expectedPrice: 0,
     weeklyGrowth: 0,
   };
 }

@@ -1,9 +1,11 @@
 "use client";
 
+import Image from "next/image";
+import Link from "next/link";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { CONTENT_CATEGORIES, NEED_SOLUTION_STATUS, normalizeContentCategory, type NeedSolutionStatus } from "@/lib/content-taxonomy";
 import {
   ArrowLeft,
-  ArrowUpDown,
   BarChart3,
   Box,
   Briefcase,
@@ -13,7 +15,6 @@ import {
   Flame,
   Globe2,
   Heart,
-  Home,
   LayoutGrid,
   MessageSquare,
   Plus,
@@ -27,25 +28,20 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-type NeedCategory =
-  | "همه نیازها"
-  | "اپلیکیشن"
-  | "وب‌سایت"
-  | "محصول فیزیکی"
-  | "ابزار دیجیتال"
-  | "کسب‌وکار"
-  | "خانه و سبک زندگی";
-
-type NeedStatus = "بدون راه‌حل" | "در حال ساخت" | "محصول مرتبط دارد";
+type NeedCategory = "همه نیازها" | (typeof CONTENT_CATEGORIES)[number];
+type NeedStatus = NeedSolutionStatus;
 type SortKey = "today" | "support" | "fund" | "ready" | "newest";
+type ImageTone = "travel" | "city" | "key" | "shop" | "invoice" | "wallet";
 
 type Need = {
-  id: number;
+  id: string;
+  slug: string;
   title: string;
   description: string;
-  category: Exclude<NeedCategory, "همه نیازها">;
+  category: string;
   status: NeedStatus;
-  imageTone: "travel" | "city" | "key" | "shop" | "invoice" | "wallet";
+  imageTone: ImageTone;
+  cover?: string | null;
   supportCount: number;
   readyCount: number;
   collectedAmount: number;
@@ -53,19 +49,43 @@ type Need = {
   createdAt: string;
 };
 
+type ApiNeed = {
+  slug?: unknown;
+  title?: unknown;
+  description?: unknown;
+  summary?: unknown;
+  category?: unknown;
+  cover?: unknown;
+  supportCount?: unknown;
+  readyCount?: unknown;
+  collectedAmount?: unknown;
+  solutionStatus?: unknown;
+  createdAt?: unknown;
+  rank?: unknown;
+  supported?: unknown;
+};
+
 type CategoryItem = {
   label: NeedCategory;
   icon: LucideIcon;
 };
 
+const categoryIcons: Record<(typeof CONTENT_CATEGORIES)[number], LucideIcon> = {
+  "اپلیکیشن موبایل": Smartphone,
+  "وب‌سایت و SaaS": Globe2,
+  "ابزار دیجیتال": Wrench,
+  "خدمات": Briefcase,
+  "آموزش و محتوا": MessageSquare,
+  "سلامت": Heart,
+  "مالی": BarChart3,
+  "فروش و بازاریابی": Rocket,
+  "بهره‌وری": CheckCircle2,
+  "سایر": Box,
+};
+
 const categories: CategoryItem[] = [
-  { label: "همه نیازها", icon: Box },
-  { label: "اپلیکیشن", icon: LayoutGrid },
-  { label: "وب‌سایت", icon: Globe2 },
-  { label: "محصول فیزیکی", icon: Box },
-  { label: "ابزار دیجیتال", icon: Wrench },
-  { label: "کسب‌وکار", icon: Briefcase },
-  { label: "خانه و سبک زندگی", icon: Home },
+  { label: "همه نیازها", icon: LayoutGrid },
+  ...CONTENT_CATEGORIES.map((label) => ({ label, icon: categoryIcons[label] })),
 ];
 
 const sortOptions: { key: SortKey; label: string; icon: LucideIcon }[] = [
@@ -76,252 +96,48 @@ const sortOptions: { key: SortKey; label: string; icon: LucideIcon }[] = [
   { key: "newest", label: "جدیدترین", icon: Clock3 },
 ];
 
-const needStatuses: NeedStatus[] = [
-  "بدون راه‌حل",
-  "در حال ساخت",
-  "محصول مرتبط دارد",
-];
+const needStatuses: NeedStatus[] = Object.values(NEED_SOLUTION_STATUS);
+const imageTones: ImageTone[] = ["travel", "city", "key", "shop", "invoice", "wallet"];
+const needStatusSet = new Set<string>(needStatuses);
 
-const needs: Need[] = [
-  {
-    id: 1,
-    title: "اپلیکیشن تقسیم هزینه سفر گروهی",
-    description:
-      "اپلیکیشنی که هزینه‌های سفر گروهی را ساده و شفاف بین همه تقسیم کند.",
-    category: "اپلیکیشن",
-    status: "بدون راه‌حل",
-    imageTone: "travel",
-    supportCount: 734,
-    readyCount: 87,
-    collectedAmount: 34000000,
-    createdAt: "2026-05-23",
-  },
-  {
-    id: 2,
-    title: "ابزار مقایسه قیمت خدمات شهری",
-    description:
-      "وب‌سایتی برای مقایسه قیمت و کیفیت خدمات شهری در محله‌های مختلف.",
-    category: "وب‌سایت",
-    status: "در حال ساخت",
-    imageTone: "city",
-    supportCount: 365,
-    readyCount: 42,
-    collectedAmount: 75000000,
-    hot: true,
-    createdAt: "2026-05-22",
-  },
-  {
-    id: 3,
-    title: "تگ هوشمند پیدا کردن اشیای گمشده",
-    description:
-      "محصول کوچکی که به وسایل بند می‌شود و با موبایل مکانشان را پیدا می‌کنید.",
-    category: "محصول فیزیکی",
-    status: "محصول مرتبط دارد",
-    imageTone: "key",
-    supportCount: 487,
-    readyCount: 193,
-    collectedAmount: 126800000,
-    createdAt: "2026-05-20",
-  },
-  {
-    id: 4,
-    title: "سامانه رزرو نوبت کسب‌وکارهای محلی",
-    description:
-      "سامانه‌ای برای رزرو آنلاین نوبت در آرایشگاه‌ها، کلینیک‌ها و خدمات محلی.",
-    category: "وب‌سایت",
-    status: "بدون راه‌حل",
-    imageTone: "shop",
-    supportCount: 216,
-    readyCount: 94,
-    collectedAmount: 27000000,
-    createdAt: "2026-05-19",
-  },
-  {
-    id: 5,
-    title: "ابزار ساخت فاکتور آنلاین برای فریلنسرها",
-    description:
-      "ابزار ساده و سریع برای ساخت فاکتور حرفه‌ای و ارسال برای مشتری.",
-    category: "ابزار دیجیتال",
-    status: "در حال ساخت",
-    imageTone: "invoice",
-    supportCount: 312,
-    readyCount: 125,
-    collectedAmount: 42600000,
-    createdAt: "2026-05-18",
-  },
-  {
-    id: 6,
-    title: "پلتفرم ساده مدیریت اشتراک‌ها",
-    description:
-      "اپلیکیشنی برای مدیریت همه اشتراک‌ها و پرداخت‌ها و هشدار تمدید.",
-    category: "اپلیکیشن",
-    status: "بدون راه‌حل",
-    imageTone: "wallet",
-    supportCount: 281,
-    readyCount: 110,
-    collectedAmount: 36500000,
-    createdAt: "2026-05-16",
-  },
-  {
-    id: 7,
-    title: "اپلیکیشن مدیریت داروهای خانواده",
-    description:
-      "یادآوری مصرف دارو، ثبت نسخه‌ها و هشدار تداخل برای اعضای خانواده.",
-    category: "اپلیکیشن",
-    status: "در حال ساخت",
-    imageTone: "wallet",
-    supportCount: 429,
-    readyCount: 76,
-    collectedAmount: 58300000,
-    hot: true,
-    createdAt: "2026-05-14",
-  },
-  {
-    id: 8,
-    title: "وب‌سایت پیدا کردن هم‌مسیر محلی",
-    description:
-      "پلتفرمی برای پیدا کردن هم‌مسیرهای مطمئن در مسیرهای روزانه و شهری.",
-    category: "وب‌سایت",
-    status: "بدون راه‌حل",
-    imageTone: "travel",
-    supportCount: 354,
-    readyCount: 52,
-    collectedAmount: 31500000,
-    createdAt: "2026-05-13",
-  },
-  {
-    id: 9,
-    title: "ابزار مدیریت قراردادهای فریلنسری",
-    description:
-      "ساخت قرارداد ساده، پیگیری پرداخت‌ها و یادآوری تعهدات پروژه‌ها.",
-    category: "ابزار دیجیتال",
-    status: "محصول مرتبط دارد",
-    imageTone: "invoice",
-    supportCount: 518,
-    readyCount: 149,
-    collectedAmount: 91700000,
-    createdAt: "2026-05-12",
-  },
-  {
-    id: 10,
-    title: "محصول هوشمند پایش گیاهان آپارتمانی",
-    description:
-      "سنسور کوچک برای سنجش رطوبت خاک، نور و یادآوری زمان آبیاری.",
-    category: "محصول فیزیکی",
-    status: "در حال ساخت",
-    imageTone: "key",
-    supportCount: 641,
-    readyCount: 88,
-    collectedAmount: 102400000,
-    createdAt: "2026-05-11",
-  },
-  {
-    id: 11,
-    title: "سامانه مدیریت سفارش فروشگاه‌های کوچک",
-    description:
-      "مدیریت سفارش، موجودی، پیامک وضعیت و گزارش فروش برای فروشگاه‌ها.",
-    category: "کسب‌وکار",
-    status: "بدون راه‌حل",
-    imageTone: "shop",
-    supportCount: 296,
-    readyCount: 67,
-    collectedAmount: 48400000,
-    createdAt: "2026-05-10",
-  },
-  {
-    id: 12,
-    title: "اپلیکیشن برنامه‌ریزی وعده‌های غذایی",
-    description:
-      "پیشنهاد غذای هفتگی، لیست خرید و محاسبه هزینه مواد اولیه.",
-    category: "خانه و سبک زندگی",
-    status: "محصول مرتبط دارد",
-    imageTone: "city",
-    supportCount: 583,
-    readyCount: 204,
-    collectedAmount: 78200000,
-    createdAt: "2026-05-09",
-  },
-  {
-    id: 13,
-    title: "داشبورد ساده تحلیل شبکه‌های اجتماعی",
-    description:
-      "نمایش رشد، بهترین پست‌ها و پیشنهاد زمان انتشار برای کسب‌وکارها.",
-    category: "ابزار دیجیتال",
-    status: "در حال ساخت",
-    imageTone: "city",
-    supportCount: 472,
-    readyCount: 121,
-    collectedAmount: 66800000,
-    createdAt: "2026-05-08",
-  },
-  {
-    id: 14,
-    title: "پلتفرم رزرو فضای کار اشتراکی",
-    description:
-      "جستجو، مقایسه قیمت و رزرو میز یا اتاق جلسه در شهرهای مختلف.",
-    category: "وب‌سایت",
-    status: "بدون راه‌حل",
-    imageTone: "shop",
-    supportCount: 388,
-    readyCount: 69,
-    collectedAmount: 54200000,
-    createdAt: "2026-05-07",
-  },
-  {
-    id: 15,
-    title: "دستگاه کوچک هشدار نشتی آب خانه",
-    description:
-      "سنسور ارزان برای تشخیص نشتی زیر سینک، ماشین لباسشویی و حمام.",
-    category: "محصول فیزیکی",
-    status: "در حال ساخت",
-    imageTone: "key",
-    supportCount: 753,
-    readyCount: 176,
-    collectedAmount: 138900000,
-    hot: true,
-    createdAt: "2026-05-06",
-  },
-  {
-    id: 16,
-    title: "اپلیکیشن ثبت و تقسیم کارهای خانه",
-    description:
-      "تقسیم کارهای خانه بین اعضا، امتیازدهی و یادآوری کارهای تکراری.",
-    category: "خانه و سبک زندگی",
-    status: "بدون راه‌حل",
-    imageTone: "wallet",
-    supportCount: 331,
-    readyCount: 55,
-    collectedAmount: 29800000,
-    createdAt: "2026-05-05",
-  },
-  {
-    id: 17,
-    title: "ابزار ساخت صفحه معرفی محصول بدون کدنویسی",
-    description:
-      "ساخت لندینگ پیج، فرم انتظار و اتصال به پرداخت با چند کلیک.",
-    category: "ابزار دیجیتال",
-    status: "محصول مرتبط دارد",
-    imageTone: "invoice",
-    supportCount: 612,
-    readyCount: 213,
-    collectedAmount: 156300000,
-    createdAt: "2026-05-04",
-  },
-  {
-    id: 18,
-    title: "سامانه پیدا کردن مربی خصوصی محلی",
-    description:
-      "جستجو و رزرو مربی آموزشی، ورزشی یا هنری نزدیک محل زندگی.",
-    category: "وب‌سایت",
-    status: "در حال ساخت",
-    imageTone: "travel",
-    supportCount: 407,
-    readyCount: 92,
-    collectedAmount: 60400000,
-    createdAt: "2026-05-03",
-  },
-];
+function imageToneForSlug(slug: string): ImageTone {
+  const score = [...slug].reduce((total, character) => total + character.charCodeAt(0), 0);
+  return imageTones[score % imageTones.length] ?? "travel";
+}
 
+function normalizeNeedStatus(value: unknown): NeedStatus {
+  return typeof value === "string" && needStatusSet.has(value)
+    ? (value as NeedStatus)
+    : NEED_SOLUTION_STATUS.none;
+}
+
+function normalizeApiNeed(value: ApiNeed): Need | null {
+  const slug = typeof value.slug === "string" ? value.slug.trim() : "";
+  const title = typeof value.title === "string" ? value.title.trim() : "";
+  if (!slug || !title) return null;
+
+  const fullDescription = typeof value.description === "string" ? value.description.trim() : "";
+  const summary = typeof value.summary === "string" ? value.summary.trim() : "";
+  const category = normalizeContentCategory(value.category);
+  const createdAt = typeof value.createdAt === "string" && value.createdAt ? value.createdAt : new Date(0).toISOString();
+  const rank = Number(value.rank);
+
+  return {
+    id: slug,
+    slug,
+    title,
+    description: summary || fullDescription,
+    category,
+    status: normalizeNeedStatus(value.solutionStatus),
+    imageTone: imageToneForSlug(slug),
+    cover: typeof value.cover === "string" && value.cover.trim() ? value.cover.trim() : null,
+    supportCount: Math.max(0, Number(value.supportCount) || 0),
+    readyCount: Math.max(0, Number(value.readyCount) || 0),
+    collectedAmount: Math.max(0, Number(value.collectedAmount) || 0),
+    hot: Number.isFinite(rank) && rank > 0 && rank <= 3,
+    createdAt,
+  };
+}
 
 function cn(...classes: Array<string | false | null | undefined>) {
   return classes.filter(Boolean).join(" ");
@@ -390,13 +206,53 @@ function useResponsivePageSize() {
 }
 
 export default function KashYekiMisakhtPage() {
+  const [needs, setNeeds] = useState<Need[]>([]);
   const [activeCategory, setActiveCategory] = useState<NeedCategory>("همه نیازها");
   const [activeStatuses, setActiveStatuses] = useState<NeedStatus[]>([]);
   const [sort, setSort] = useState<SortKey>("today");
   const [searchQuery, setSearchQuery] = useState("");
-  const [supportedIds, setSupportedIds] = useState<number[]>([2]);
+  const [supportedIds, setSupportedIds] = useState<string[]>([]);
+  const [supportBusyIds, setSupportBusyIds] = useState<string[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = useResponsivePageSize();
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    async function loadNeeds() {
+      setIsLoading(true);
+      setLoadError(null);
+      try {
+        const response = await fetch("/api/needs", {
+          credentials: "include",
+          cache: "no-store",
+          signal: controller.signal,
+        });
+        const payload = (await response.json().catch(() => ({}))) as { needs?: ApiNeed[]; message?: string };
+        if (!response.ok) throw new Error(payload.message || "دریافت نیازها ناموفق بود.");
+
+        const rawNeeds = Array.isArray(payload.needs) ? payload.needs : [];
+        const normalizedNeeds = rawNeeds.map(normalizeApiNeed).filter((item): item is Need => Boolean(item));
+        setNeeds(normalizedNeeds);
+        setSupportedIds(
+          rawNeeds
+            .filter((item) => item.supported === true && typeof item.slug === "string")
+            .map((item) => String(item.slug)),
+        );
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        setLoadError(error instanceof Error ? error.message : "دریافت نیازها ناموفق بود.");
+      } finally {
+        if (!controller.signal.aborted) setIsLoading(false);
+      }
+    }
+
+    void loadNeeds();
+    return () => controller.abort();
+  }, []);
 
   const filteredNeeds = useMemo(() => {
     const normalizedSearch = searchQuery.trim().toLowerCase();
@@ -424,7 +280,7 @@ export default function KashYekiMisakhtPage() {
           need.supportCount * 3 + need.readyCount * 4 + need.collectedAmount / 1000000;
         return hotScore(b) - hotScore(a);
       });
-  }, [activeCategory, activeStatuses, searchQuery, sort]);
+  }, [activeCategory, activeStatuses, needs, searchQuery, sort]);
 
   const totalPages = Math.max(1, Math.ceil(filteredNeeds.length / itemsPerPage));
   const paginatedNeeds = useMemo(() => {
@@ -440,13 +296,48 @@ export default function KashYekiMisakhtPage() {
     if (currentPage > totalPages) setCurrentPage(totalPages);
   }, [currentPage, totalPages]);
 
-  function toggleSupport(id: number) {
-    setSupportedIds((current) =>
-      current.includes(id)
-        ? current.filter((item) => item !== id)
-        : [...current, id],
-    );
+  async function toggleSupport(slug: string) {
+    if (supportBusyIds.includes(slug)) return;
+    setActionError(null);
+    setSupportBusyIds((current) => [...current, slug]);
+
+    try {
+      const response = await fetch("/api/interactions", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ entityType: "need", slug, type: "support" }),
+      });
+      const payload = (await response.json().catch(() => ({}))) as {
+        active?: boolean;
+        counts?: { support?: number };
+        message?: string;
+      };
+
+      if (response.status === 401) {
+        window.location.assign("/auth");
+        return;
+      }
+      if (!response.ok) throw new Error(payload.message || "ثبت حمایت ناموفق بود.");
+
+      const active = payload.active === true;
+      setSupportedIds((current) =>
+        active ? [...new Set([...current, slug])] : current.filter((item) => item !== slug),
+      );
+      setNeeds((current) =>
+        current.map((need) =>
+          need.slug === slug
+            ? { ...need, supportCount: Math.max(0, Number(payload.counts?.support) || 0) }
+            : need,
+        ),
+      );
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : "ثبت حمایت ناموفق بود.");
+    } finally {
+      setSupportBusyIds((current) => current.filter((item) => item !== slug));
+    }
   }
+
 
   return (
     <main dir="rtl" className="min-h-screen bg-[#f9f7fe] text-[#151126]">
@@ -516,19 +407,37 @@ export default function KashYekiMisakhtPage() {
         />
 
         <section className="relative z-0 mt-4">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
-            {paginatedNeeds.map((need, index) => (
-              <NeedCard
-                key={need.id}
-                need={need}
-                index={index}
-                isSupported={supportedIds.includes(need.id)}
-                onSupport={toggleSupport}
-              />
-            ))}
-          </div>
+          {loadError ? (
+            <div className="mb-4 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-black text-rose-700">
+              {loadError}
+            </div>
+          ) : null}
+          {actionError ? (
+            <div className="mb-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-black text-amber-800">
+              {actionError}
+            </div>
+          ) : null}
 
-          {filteredNeeds.length === 0 ? (
+          {isLoading ? (
+            <div className="rounded-[1.5rem] border border-violet-100 bg-white px-5 py-12 text-center text-sm font-black text-violet-700 shadow-sm">
+              در حال دریافت نیازهای تأییدشده…
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
+              {paginatedNeeds.map((need, index) => (
+                <NeedCard
+                  key={need.id}
+                  need={need}
+                  index={index}
+                  isSupported={supportedIds.includes(need.id)}
+                  isSupportBusy={supportBusyIds.includes(need.id)}
+                  onSupport={toggleSupport}
+                />
+              ))}
+            </div>
+          )}
+
+          {!isLoading && filteredNeeds.length === 0 ? (
             <EmptyState
               onReset={() => {
                 setActiveCategory("همه نیازها");
@@ -536,7 +445,7 @@ export default function KashYekiMisakhtPage() {
                 setSearchQuery("");
               }}
             />
-          ) : (
+          ) : !isLoading ? (
             <PaginationControls
               currentPage={currentPage}
               totalPages={totalPages}
@@ -544,7 +453,7 @@ export default function KashYekiMisakhtPage() {
               totalItems={filteredNeeds.length}
               onPageChange={setCurrentPage}
             />
-          )}
+          ) : null}
         </section>
 
         <WhyImportantSection />
@@ -571,8 +480,8 @@ function HeroBanner() {
           </div>
 
           <div className="mt-6 flex items-center justify-center sm:mt-7 lg:justify-start">
-            <button
-              type="button"
+            <Link
+              href="/needs/submit"
               className="group relative flex h-[52px] w-full items-center justify-center gap-3 overflow-hidden rounded-[1.25rem] border border-violet-700 bg-violet-700 px-8 text-sm font-black text-white shadow-[0_16px_34px_rgba(109,40,217,.22)] transition-all duration-300 hover:-translate-y-1 hover:bg-violet-800 hover:shadow-[0_22px_48px_rgba(109,40,217,.32)] active:scale-[.98] sm:h-14 sm:w-auto sm:min-w-[250px] sm:px-10 sm:text-base"
             >
               <span className="absolute inset-0 translate-x-full bg-gradient-to-r from-transparent via-white/18 to-transparent transition-transform duration-700 group-hover:-translate-x-full" />
@@ -580,14 +489,16 @@ function HeroBanner() {
                 <Plus className="h-5 w-5" />
               </span>
               <span className="relative">ثبت نیاز جدید</span>
-            </button>
+            </Link>
           </div>
         </div>
 
         <div className="order-2 flex min-w-0 justify-center lg:justify-start">
-          <img
+          <Image
             src="/images/kash-yeki-misakht-hero-illustration.png"
             alt="تصویر سه‌بعدی ایده‌ها و حمایت‌ها"
+            width={1180}
+            height={900}
             className="h-auto w-full max-w-[420px] select-none bg-transparent object-contain sm:max-w-[500px] lg:max-w-[455px] xl:max-w-[590px]"
           />
         </div>
@@ -1024,12 +935,14 @@ function NeedCard({
   need,
   index,
   isSupported,
+  isSupportBusy,
   onSupport,
 }: {
   need: Need;
   index: number;
   isSupported: boolean;
-  onSupport: (id: number) => void;
+  isSupportBusy: boolean;
+  onSupport: (slug: string) => void;
 }) {
   return (
     <article
@@ -1037,7 +950,24 @@ function NeedCard({
       className="need-card-animate group relative overflow-hidden rounded-[1.45rem] border border-slate-200/75 bg-white p-2.5 shadow-[0_16px_50px_rgba(15,23,42,0.055)] transition-all duration-300 ease-out hover:-translate-y-2 hover:scale-[1.012] hover:border-violet-200 hover:shadow-[0_28px_80px_rgba(76,29,149,0.15)] focus-within:-translate-y-2 focus-within:border-violet-200 focus-within:shadow-[0_28px_80px_rgba(76,29,149,0.15)] sm:rounded-[1.7rem] sm:p-3"
     >
       <div className="pointer-events-none absolute inset-x-6 top-0 h-px bg-gradient-to-l from-transparent via-violet-300/70 to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
-      <NeedIllustration tone={need.imageTone} hot={need.hot} />
+      {need.cover ? (
+        <div className="relative h-[132px] overflow-hidden rounded-[1.2rem] bg-violet-50 sm:h-[154px] sm:rounded-[1.35rem]">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={need.cover}
+            alt={`تصویر ${need.title}`}
+            className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+            loading="lazy"
+          />
+          {need.hot ? (
+            <span className="absolute right-3 top-3 rounded-full bg-orange-50 px-2.5 py-1 text-[11px] font-black text-orange-500 ring-1 ring-orange-100">
+              🔥 داغ امروز
+            </span>
+          ) : null}
+        </div>
+      ) : (
+        <NeedIllustration tone={need.imageTone} hot={need.hot} />
+      )}
 
       <div className="mt-3 flex items-center justify-between gap-2">
         <span className={cn("rounded-full border px-3 py-1 text-[11px] font-black", statusClass(need.status))}>
@@ -1067,17 +997,19 @@ function NeedCard({
       </div>
 
       <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2" dir="ltr">
-        <button
+        <Link
+          href={`/needs/${encodeURIComponent(need.slug)}`}
           dir="rtl"
           className="group/details flex h-11 min-w-0 items-center justify-center gap-2 rounded-2xl border border-violet-300 bg-white px-3 text-sm font-black leading-none text-violet-700 transition-all duration-300 hover:-translate-y-0.5 hover:border-violet-500 hover:bg-violet-50 hover:shadow-[0_12px_24px_rgba(109,40,217,0.13)] active:translate-y-0 active:scale-[0.98]"
         >
           <ArrowLeft className="h-4 w-4 shrink-0 transition-transform duration-300 group-hover/details:-translate-x-1" />
           <span className="truncate">جزئیات نیاز</span>
-        </button>
+        </Link>
         <button
           dir="rtl"
           type="button"
-          onClick={() => onSupport(need.id)}
+          onClick={() => onSupport(need.slug)}
+          disabled={isSupportBusy}
           className={cn(
             "group/support flex h-11 min-w-0 items-center justify-center gap-2 rounded-2xl px-3 text-sm font-black leading-none transition-all duration-300 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98]",
             isSupported
@@ -1086,7 +1018,9 @@ function NeedCard({
           )}
         >
           <Heart className="h-4 w-4 shrink-0 transition-transform duration-300 group-hover/support:scale-125" fill={isSupported ? "currentColor" : "none"} />
-          <span className="truncate">{isSupported ? "حمایت شد" : "حمایت می‌کنم"}</span>
+          <span className="truncate">
+            {isSupportBusy ? "در حال ثبت…" : isSupported ? "حمایت شد" : "حمایت می‌کنم"}
+          </span>
         </button>
       </div>
     </article>

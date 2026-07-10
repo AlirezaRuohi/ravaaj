@@ -17,6 +17,9 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import DatePicker, { DateObject } from "react-multi-date-picker";
+import persian from "react-date-object/calendars/persian";
+import persian_fa from "react-date-object/locales/persian_fa";
 import { type ChangeEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type SyntheticEvent, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import ProductSubmitForm from "@/components/creator/ProductSubmitForm";
@@ -28,6 +31,7 @@ import { useCurrentUser } from "@/lib/hooks/useCurrentUser";
 import { emojiFor } from "@/lib/emoji-icon";
 import { avatarById, readyAvatars, type ReadyAvatar } from "@/lib/avatars";
 import { UserAvatar } from "@/components/UserAvatar";
+import { CONTENT_CATEGORIES, NEED_URGENCY_OPTIONS } from "@/lib/content-taxonomy";
 import {
   ArrowLeft,
   AtSign,
@@ -587,14 +591,17 @@ function MascotImage() {
 export default function RavajDashboardTabletHeadersFixedPage() {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [activeView, setActiveView] = useState<DashboardView>("for-me");
+  const [sourceNeedSlug, setSourceNeedSlug] = useState("");
   const [logoutModalOpen, setLogoutModalOpen] = useState(false);
 
   // همگام‌سازی تب فعال با پارامتر ?view= در URL تا لینک‌های /me?view=... کار کنند
   // (ورود مستقیم، دکمه‌های میان‌بر، بازگشت مرورگر و …).
   useEffect(() => {
     const syncFromUrl = () => {
-      const view = new URLSearchParams(window.location.search).get("view");
+      const params = new URLSearchParams(window.location.search);
+      const view = params.get("view");
       setActiveView(isDashboardView(view) ? view : "for-me");
+      setSourceNeedSlug(params.get("need")?.trim() ?? "");
     };
     syncFromUrl();
     window.addEventListener("popstate", syncFromUrl);
@@ -674,7 +681,7 @@ export default function RavajDashboardTabletHeadersFixedPage() {
         />
 
         <div className="mx-auto w-full max-w-[1560px] min-w-0 space-y-4 px-3 pb-8 pt-4 sm:space-y-5 sm:px-5 sm:pt-5 md:px-6 xl:px-8">
-          <DashboardTabContent activeView={activeView} todayStats={todayStats} />
+          <DashboardTabContent activeView={activeView} todayStats={todayStats} sourceNeedSlug={sourceNeedSlug} />
         </div>
       </div>
 
@@ -814,9 +821,11 @@ export default function RavajDashboardTabletHeadersFixedPage() {
 function DashboardTabContent({
   activeView,
   todayStats,
+  sourceNeedSlug,
 }: {
   activeView: DashboardView;
   todayStats: Array<{ label: string; value: string; icon: LucideIcon; tone: Tone }>;
+  sourceNeedSlug: string;
 }) {
   switch (activeView) {
     case "products":
@@ -850,13 +859,13 @@ function DashboardTabContent({
     case "account":
       return <AccountDashboardPanel />;
     case "product-submit":
-      return <ProductSubmitForm embedded />;
+      return <ProductSubmitForm embedded needSlug={sourceNeedSlug || undefined} />;
     case "need-submit":
       return <NeedSubmitForm embedded />;
     case "idea-submit":
       return <IdeaSubmitForm embedded />;
     case "hamrahi-submit":
-      return <CampaignSubmitForm embedded />;
+      return <CampaignSubmitForm embedded needSlug={sourceNeedSlug || undefined} />;
     case "for-me":
     default:
       return <ForMeDashboardPanel todayStats={todayStats} />;
@@ -2480,7 +2489,6 @@ function ProductManageDetail({
           shortDescription: summary,
           description: normalized.description,
           category: normalized.category,
-          stage: normalized.stage,
           platform: normalized.platform,
           language: normalized.language,
           accessModel: normalized.accessModel,
@@ -2515,7 +2523,8 @@ function ProductManageDetail({
           notes: normalized.notes,
         }),
       });
-      if (!res.ok) throw new Error("save failed");
+      const responseBody = await res.json().catch(() => null) as { error?: string } | null;
+      if (!res.ok) throw new Error(responseBody?.error || "ذخیره تغییرات نیاز ناموفق بود.");
       const nextSavedValues = normalizeProductEditValues({
         ...previousValues,
         name: normalized.name,
@@ -2523,7 +2532,6 @@ function ProductManageDetail({
         shortDescription: summary,
         description: normalized.description,
         category: normalized.category,
-        stage: normalized.stage,
         platform: normalized.platform,
         language: normalized.language,
         accessModel: normalized.accessModel,
@@ -3112,7 +3120,6 @@ function ProductManageDetail({
     summary: (values.shortDescription || values.tagline).trim(),
     description: values.description.trim(),
     category: values.category.trim(),
-    stage: values.stage.trim(),
     platform: values.platform.trim(),
     language: values.language.trim(),
     accessModel: values.accessModel.trim(),
@@ -4005,7 +4012,8 @@ function ProductsDashboardPanel() {
           website: vals.website,
         }),
       });
-      if (!res.ok) throw new Error("save failed");
+      const responseBody = await res.json().catch(() => null) as { error?: string } | null;
+      if (!res.ok) throw new Error(responseBody?.error || "ذخیره تغییرات نیاز ناموفق بود.");
       showDashboardToast({ type: "success", title: "تغییرات محصول ذخیره شد" });
     } catch {
       setProducts(previousProducts);
@@ -4228,7 +4236,7 @@ function reviewStatusFa(status: string) {
 type DashboardNeedCurrentSolution = { title: string; description: string; badge?: string };
 type DashboardNeedRelatedProduct = { slug: string; title?: string; subtitle?: string };
 type DashboardNeedSimilarNeed = { slug: string; title?: string; support?: number };
-type DashboardNeedTimelineStep = { title: string; date?: string; done?: boolean };
+type DashboardNeedTimelineStep = { title: string; date?: string; status: "done" | "current" | "planned" };
 
 type MyNeed = {
   slug: string;
@@ -4244,20 +4252,19 @@ type MyNeed = {
   followers?: number;
   collectedAmount?: number;
   cover: string;
-  solutionStatus?: string;
   expectedPrice?: string;
   urgency?: string;
   tags?: string[];
   referenceUrl?: string;
   targetAudience?: string;
-  currentSolution?: string;
   currentSolutions?: DashboardNeedCurrentSolution[];
   relatedProducts?: DashboardNeedRelatedProduct[];
   similarNeeds?: DashboardNeedSimilarNeed[];
   timelineSteps?: DashboardNeedTimelineStep[];
   builderUpdateText?: string;
   builderUpdateAt?: string;
-  stage?: string;
+  showTimeline?: boolean;
+  allowPublic?: boolean;
   problem?: string;
   solution?: string;
   demoUrl?: string;
@@ -4269,19 +4276,18 @@ type NeedEditValues = {
   summary: string;
   description: string;
   category: string;
-  solutionStatus: string;
   expectedPrice: string;
   urgency: string;
   tagsText: string;
   referenceUrl: string;
   targetAudience: string;
-  currentSolution: string;
   currentSolutionsText: string;
   relatedProductsText: string;
   similarNeedsText: string;
   timelineStepsText: string;
   builderUpdateText: string;
-  stage: string;
+  showTimeline: boolean;
+  allowPublic: boolean;
   problem: string;
   solution: string;
   demoUrl: string;
@@ -4434,7 +4440,7 @@ function DashboardStructuredRowsEditor({
   );
 }
 
-type NeedTimelineEditorRow = { title: string; date: string; done: boolean };
+type NeedTimelineEditorRow = { title: string; date: string; status: "done" | "current" | "planned" };
 
 function parseNeedTimelineEditorRows(value: string): NeedTimelineEditorRow[] {
   return value
@@ -4442,21 +4448,25 @@ function parseNeedTimelineEditorRows(value: string): NeedTimelineEditorRow[] {
     .map((line) => line.trim())
     .filter(Boolean)
     .map((line) => {
-      const [title = "", date = "", rawDone = "false"] = line.split("|").map((part) => part.trim());
-      return { title, date, done: ["true", "1", "done", "completed", "انجام شده", "انجام‌شده"].includes(rawDone.toLowerCase()) };
+      const [title = "", date = "", rawStatus = "planned"] = line.split("|").map((part) => part.trim());
+      const normalized = rawStatus.toLowerCase();
+      const status: NeedTimelineEditorRow["status"] = ["true", "1", "done", "completed", "انجام شده", "انجام‌شده"].includes(normalized)
+        ? "done"
+        : ["current", "active", "فعلی", "مرحله فعلی", "در حال انجام"].includes(normalized)
+          ? "current"
+          : "planned";
+      return { title, date, status };
     });
 }
 
 function stringifyNeedTimelineEditorRows(rows: NeedTimelineEditorRow[]) {
-  return rows.map((row) => `${row.title.trim()} | ${row.date.trim()} | ${row.done ? "true" : "false"}`).join("\n");
+  return rows.map((row) => `${row.title.trim()} | ${row.date.trim()} | ${row.status}`).join("\n");
 }
 
 function NeedTimelineEditor({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   const [rows, setRows] = useState<NeedTimelineEditorRow[]>(() => parseNeedTimelineEditorRows(value));
 
-  useEffect(() => {
-    setRows(parseNeedTimelineEditorRows(value));
-  }, [value]);
+  useEffect(() => { setRows(parseNeedTimelineEditorRows(value)); }, [value]);
 
   function commit(nextRows: NeedTimelineEditorRow[]) {
     setRows(nextRows);
@@ -4479,53 +4489,21 @@ function NeedTimelineEditor({ value, onChange }: { value: string; onChange: (val
   return (
     <div className="rounded-[1.6rem] border border-violet-100 bg-gradient-to-b from-violet-50/60 to-white p-4 shadow-[0_14px_38px_rgba(76,29,149,0.06)] sm:p-5">
       <div className="flex flex-col gap-3 border-b border-violet-100 pb-4 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="grid h-9 w-9 place-items-center rounded-2xl bg-violet-100 text-violet-700"><Rocket className="h-4 w-4" /></span>
-            <div><p className="text-sm font-black text-slate-900">مسیر یک نیاز تا محصول</p><p className="mt-0.5 text-[10px] font-bold text-violet-600">تایم‌لاین مراحل پیشرفت</p></div>
-          </div>
-          <p className="mt-2 max-w-xl text-[11px] font-bold leading-5 text-slate-400">مراحل به همین ترتیب در صفحه جزئیات دیده می‌شوند؛ مرحله‌های تکمیل‌شده با علامت تأیید نمایش داده خواهند شد.</p>
-        </div>
-        <button type="button" onClick={() => setRows((current) => [...current, { title: "", date: "", done: false }])} className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-2xl bg-violet-700 px-4 text-[11px] font-black text-white shadow-md shadow-violet-100 transition hover:-translate-y-0.5 hover:bg-violet-800"><Plus className="h-4 w-4" /> افزودن مرحله</button>
+        <div><div className="flex items-center gap-2"><span className="grid h-9 w-9 place-items-center rounded-2xl bg-violet-100 text-violet-700"><Rocket className="h-4 w-4" /></span><div><p className="text-sm font-black text-slate-900">مسیر یک نیاز تا محصول</p><p className="mt-0.5 text-[10px] font-bold text-violet-600">تاریخ‌ها با تقویم شمسی انتخاب می‌شوند</p></div></div><p className="mt-2 max-w-xl text-[11px] font-bold leading-5 text-slate-400">هر مرحله یکی از سه وضعیت «انجام‌شده»، «مرحله فعلی» یا «برنامه‌ریزی‌شده» دارد.</p></div>
+        <button type="button" onClick={() => commit([...rows, { title: "", date: "", status: "planned" }])} className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-2xl bg-violet-700 px-4 text-[11px] font-black text-white"><Plus className="h-4 w-4" /> افزودن مرحله</button>
       </div>
-
-      {rows.length === 0 ? (
-        <button type="button" onClick={() => setRows([{ title: "", date: "", done: false }])} className="mt-4 flex w-full flex-col items-center justify-center rounded-3xl border border-dashed border-violet-200 bg-white/80 px-4 py-8 text-center transition hover:border-violet-300 hover:bg-violet-50">
-          <span className="grid h-12 w-12 place-items-center rounded-2xl bg-violet-50 text-violet-400"><Plus className="h-5 w-5" /></span>
-          <span className="mt-3 text-xs font-black text-violet-700">اولین مرحله مسیر را اضافه کن</span>
-          <span className="mt-1 text-[10px] font-bold text-slate-400">مثلاً اعتبارسنجی نیاز یا طراحی نسخه اولیه</span>
-        </button>
-      ) : (
-        <div className="mt-5 space-y-0">
-          {rows.map((row, index) => (
-            <div key={index} className="relative grid grid-cols-[44px_minmax(0,1fr)] gap-3 pb-4 last:pb-0">
-              {index < rows.length - 1 ? <span className={cn("absolute right-[21px] top-11 h-[calc(100%-28px)] w-0.5", row.done ? "bg-violet-300" : "bg-violet-100")} /> : null}
-              <div className={cn("relative z-10 grid h-11 w-11 place-items-center rounded-2xl border-2 text-xs font-black shadow-sm transition", row.done ? "border-violet-600 bg-violet-600 text-white" : "border-violet-200 bg-white text-violet-500")}>
-                {row.done ? <CheckCircle2 className="h-5 w-5" /> : (index + 1).toLocaleString("fa-IR")}
-              </div>
-
-              <div className={cn("rounded-[1.35rem] border bg-white p-3.5 transition sm:p-4", row.done ? "border-violet-200 shadow-[0_12px_30px_rgba(76,29,149,0.08)]" : "border-slate-200 shadow-sm")}>
-                <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_220px]">
-                  <label className="block"><span className="mb-1.5 block text-[11px] font-black text-slate-600">عنوان مرحله</span><input value={row.title} onChange={(event) => updateRow(index, { title: event.target.value })} placeholder="مثلاً طراحی و ساخت MVP" className="h-11 w-full rounded-2xl border border-violet-100 bg-violet-50/30 px-3 text-sm font-bold text-slate-800 outline-none transition placeholder:text-slate-300 focus:border-violet-300 focus:bg-white focus:ring-4 focus:ring-violet-100" /></label>
-                  <label className="block"><span className="mb-1.5 block text-[11px] font-black text-slate-600">زمان یا توضیح کوتاه</span><input value={row.date} onChange={(event) => updateRow(index, { date: event.target.value })} placeholder="مثلاً هفته آینده" className="h-11 w-full rounded-2xl border border-violet-100 bg-violet-50/30 px-3 text-sm font-bold text-slate-800 outline-none transition placeholder:text-slate-300 focus:border-violet-300 focus:bg-white focus:ring-4 focus:ring-violet-100" /></label>
-                </div>
-
-                <div className="mt-3 flex flex-col gap-2 border-t border-violet-50 pt-3 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="inline-flex rounded-2xl bg-slate-50 p-1 ring-1 ring-slate-100">
-                    <button type="button" onClick={() => updateRow(index, { done: false })} className={cn("inline-flex h-8 items-center gap-1.5 rounded-xl px-3 text-[10px] font-black transition", !row.done ? "bg-white text-slate-700 shadow-sm ring-1 ring-slate-100" : "text-slate-400 hover:text-slate-600")}><Clock className="h-3.5 w-3.5" /> در انتظار</button>
-                    <button type="button" onClick={() => updateRow(index, { done: true })} className={cn("inline-flex h-8 items-center gap-1.5 rounded-xl px-3 text-[10px] font-black transition", row.done ? "bg-violet-600 text-white shadow-sm" : "text-slate-400 hover:text-violet-600")}><CheckCircle2 className="h-3.5 w-3.5" /> انجام شده</button>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <button type="button" disabled={index === 0} onClick={() => moveRow(index, -1)} className="h-8 rounded-xl border border-violet-100 bg-white px-2.5 text-[10px] font-black text-violet-600 transition hover:bg-violet-50 disabled:cursor-not-allowed disabled:opacity-35">یک مرحله بالاتر</button>
-                    <button type="button" disabled={index === rows.length - 1} onClick={() => moveRow(index, 1)} className="h-8 rounded-xl border border-violet-100 bg-white px-2.5 text-[10px] font-black text-violet-600 transition hover:bg-violet-50 disabled:cursor-not-allowed disabled:opacity-35">یک مرحله پایین‌تر</button>
-                    <button type="button" onClick={() => commit(rows.filter((_, rowIndex) => rowIndex !== index))} className="inline-flex h-8 items-center gap-1 rounded-xl border border-rose-100 bg-rose-50 px-2.5 text-[10px] font-black text-rose-500 transition hover:bg-rose-100"><Trash2 className="h-3.5 w-3.5" /> حذف</button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          ))}
+      {rows.length === 0 ? <button type="button" onClick={() => commit([{ title: "", date: "", status: "current" }])} className="mt-4 flex w-full flex-col items-center justify-center rounded-3xl border border-dashed border-violet-200 bg-white/80 px-4 py-8 text-center"><Plus className="h-5 w-5 text-violet-500" /><span className="mt-3 text-xs font-black text-violet-700">افزودن اولین مرحله</span></button> : <div className="mt-5 space-y-4">{rows.map((row, index) => (
+        <div key={index} className="rounded-[1.35rem] border border-violet-100 bg-white p-4 shadow-sm">
+          <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_220px]">
+            <label><span className="mb-1.5 block text-[11px] font-black text-slate-600">عنوان مرحله</span><input value={row.title} onChange={(event) => updateRow(index, { title: event.target.value })} className="h-11 w-full rounded-2xl border border-violet-100 px-3 text-sm font-bold outline-none focus:border-violet-300" placeholder="مثلاً ساخت نسخه اولیه" /></label>
+            <label><span className="mb-1.5 block text-[11px] font-black text-slate-600">تاریخ شمسی</span><DatePicker value={row.date || undefined} onChange={(date: DateObject | null) => updateRow(index, { date: date ? date.format("YYYY/MM/DD") : "" })} calendar={persian} locale={persian_fa} format="YYYY/MM/DD" calendarPosition="bottom-right" inputClass="h-11 w-full rounded-2xl border border-violet-100 px-3 text-sm font-bold outline-none focus:border-violet-300" /></label>
+          </div>
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-violet-50 pt-3">
+            <div className="inline-flex flex-wrap rounded-2xl bg-slate-50 p-1">{([{ value: "done", label: "انجام‌شده" }, { value: "current", label: "مرحله فعلی" }, { value: "planned", label: "برنامه‌ریزی‌شده" }] as const).map((option) => <button key={option.value} type="button" onClick={() => updateRow(index, { status: option.value })} className={cn("h-8 rounded-xl px-3 text-[10px] font-black", row.status === option.value ? "bg-violet-600 text-white" : "text-slate-500")}>{option.label}</button>)}</div>
+            <div className="flex flex-wrap gap-1.5"><button type="button" disabled={index === 0} onClick={() => moveRow(index, -1)} className="h-8 rounded-xl border border-violet-100 px-2 text-[10px] font-black text-violet-600 disabled:opacity-30">بالاتر</button><button type="button" disabled={index === rows.length - 1} onClick={() => moveRow(index, 1)} className="h-8 rounded-xl border border-violet-100 px-2 text-[10px] font-black text-violet-600 disabled:opacity-30">پایین‌تر</button><button type="button" onClick={() => commit(rows.filter((_, rowIndex) => rowIndex !== index))} className="h-8 rounded-xl bg-rose-50 px-2 text-[10px] font-black text-rose-500">حذف</button></div>
+          </div>
         </div>
-      )}
+      ))}</div>}
     </div>
   );
 }
@@ -4545,7 +4523,7 @@ function needSimilarNeedsToText(items: DashboardNeedSimilarNeed[] = []) {
 function needTimelineToText(items: DashboardNeedTimelineStep[] = []) {
   return items
     .filter((item) => item.title?.trim())
-    .map((item) => [item.title, item.date ?? "", typeof item.done === "boolean" ? String(item.done) : ""].join(" | "))
+    .map((item) => [item.title, item.date ?? "", item.status ?? "planned"].join(" | "))
     .join("\n");
 }
 
@@ -4555,19 +4533,18 @@ function needEditValuesFromItem(item: MyNeed): NeedEditValues {
     summary: item.summary ?? item.subtitle ?? "",
     description: item.description ?? item.subtitle ?? "",
     category: item.category ?? "",
-    solutionStatus: item.solutionStatus ?? "",
     expectedPrice: item.expectedPrice ?? "",
     urgency: item.urgency ?? "",
     tagsText: dashboardTextFromList(item.tags ?? []),
     referenceUrl: item.referenceUrl ?? "",
     targetAudience: item.targetAudience ?? "",
-    currentSolution: item.currentSolution ?? "",
     currentSolutionsText: needCurrentSolutionsToText(item.currentSolutions),
     relatedProductsText: needRelatedProductsToText(item.relatedProducts),
     similarNeedsText: needSimilarNeedsToText(item.similarNeeds),
     timelineStepsText: needTimelineToText(item.timelineSteps),
     builderUpdateText: item.builderUpdateText ?? "",
-    stage: item.stage ?? "",
+    showTimeline: item.showTimeline !== false,
+    allowPublic: item.allowPublic !== false,
     problem: item.problem ?? "",
     solution: item.solution ?? "",
     demoUrl: item.demoUrl ?? "",
@@ -4580,19 +4557,18 @@ function normalizeNeedEditValues(values: NeedEditValues): NeedEditValues {
     summary: values.summary.trim(),
     description: values.description.trim(),
     category: values.category.trim(),
-    solutionStatus: values.solutionStatus.trim(),
     expectedPrice: values.expectedPrice.trim(),
     urgency: values.urgency.trim(),
     tagsText: dashboardTextFromList(dashboardListFromText(values.tagsText).slice(0, 12)),
     referenceUrl: values.referenceUrl.trim(),
     targetAudience: values.targetAudience.trim(),
-    currentSolution: values.currentSolution.trim(),
     currentSolutionsText: values.currentSolutionsText.trim(),
     relatedProductsText: values.relatedProductsText.trim(),
     similarNeedsText: values.similarNeedsText.trim(),
     timelineStepsText: values.timelineStepsText.trim(),
     builderUpdateText: values.builderUpdateText.trim(),
-    stage: values.stage.trim(),
+    showTimeline: values.showTimeline,
+    allowPublic: values.allowPublic,
     problem: values.problem.trim(),
     solution: values.solution.trim(),
     demoUrl: values.demoUrl.trim(),
@@ -4643,7 +4619,8 @@ function NeedsDashboardPanel() {
         credentials: "include",
         body: JSON.stringify({ title: vals.title, description: vals.description, category: vals.category }),
       });
-      if (!res.ok) throw new Error("save failed");
+      const responseBody = await res.json().catch(() => null) as { error?: string } | null;
+      if (!res.ok) throw new Error(responseBody?.error || "ذخیره تغییرات نیاز ناموفق بود.");
       showDashboardToast({ type: "success", title: "نیاز ذخیره شد" });
     } catch {
       setNeeds(previousNeeds);
@@ -4921,7 +4898,6 @@ type MyCampaign = {
   subtitle: string;
   description?: string;
   category: string;
-  stage: string;
   gift: string;
   image: string;
   campaignType?: string;
@@ -4932,6 +4908,7 @@ type MyCampaign = {
   rewardCount: number;
   type: string;
   status: string;
+  stage: string;
   targetAmount: number;
   currentAmount: number;
   supporterCount: number;
@@ -5161,26 +5138,26 @@ function NeedManageDetail({
           subtitle: normalized.summary,
           description: normalized.description,
           category: normalized.category,
-          solutionStatus: normalized.solutionStatus,
           expectedPrice: normalized.expectedPrice,
           urgency: normalized.urgency,
           tags: dashboardListFromText(normalized.tagsText),
           referenceUrl: normalized.referenceUrl,
           targetAudience: normalized.targetAudience,
           audience: normalized.targetAudience,
-          currentSolution: normalized.currentSolution,
           currentSolutions: normalized.currentSolutionsText,
           relatedProducts: normalized.relatedProductsText,
           similarNeeds: normalized.similarNeedsText,
           timelineSteps: normalized.timelineStepsText,
           builderUpdateText: normalized.builderUpdateText,
-          stage: normalized.stage,
+          showTimeline: normalized.showTimeline,
+          allowPublic: normalized.allowPublic,
           problem: normalized.problem,
           solution: normalized.solution,
           demoUrl: normalized.demoUrl,
         }),
       });
-      if (!res.ok) throw new Error("save failed");
+      const responseBody = await res.json().catch(() => null) as { error?: string } | null;
+      if (!res.ok) throw new Error(responseBody?.error || "ذخیره تغییرات نیاز ناموفق بود.");
       setSavedNeedValues(normalized);
       setNeedValues(normalized);
       onNeedSaved?.({
@@ -5189,23 +5166,23 @@ function NeedManageDetail({
         subtitle: normalized.summary,
         description: normalized.description,
         category: normalized.category,
-        solutionStatus: normalized.solutionStatus,
         expectedPrice: normalized.expectedPrice,
         urgency: normalized.urgency,
         tags: dashboardListFromText(normalized.tagsText),
         referenceUrl: normalized.referenceUrl,
         targetAudience: normalized.targetAudience,
-        currentSolution: normalized.currentSolution,
         builderUpdateText: normalized.builderUpdateText,
-        stage: normalized.stage,
+        showTimeline: normalized.showTimeline,
+        allowPublic: normalized.allowPublic,
         problem: normalized.problem,
         solution: normalized.solution,
         demoUrl: normalized.demoUrl,
       });
       showDashboardToast({ type: "success", title: "تغییرات نیاز ذخیره شد" });
-    } catch {
-      setNeedEditError("ذخیره تغییرات نیاز ناموفق بود. دوباره تلاش کن.");
-      showDashboardToast({ type: "error", title: "ذخیره نیاز ناموفق بود" });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "ذخیره تغییرات نیاز ناموفق بود. دوباره تلاش کن.";
+      setNeedEditError(message);
+      showDashboardToast({ type: "error", title: message });
     } finally {
       setSavingNeedChanges(false);
     }
@@ -5271,7 +5248,7 @@ function NeedManageDetail({
           <span className="absolute left-4 top-4 rounded-full bg-white/90 px-3 py-1.5 text-[10px] font-black text-violet-700 shadow">{reviewStatusFa(item.status)}</span>
           <div className="relative flex min-h-52 items-end px-4 pb-5 pt-20 sm:min-h-60 sm:px-6 sm:pb-6">
             <div className="max-w-4xl text-white">
-              <div className="mb-2 flex flex-wrap items-center gap-2 text-[10px] font-black"><span className="rounded-full bg-white/15 px-2.5 py-1 backdrop-blur">{needValues.category || "بدون دسته‌بندی"}</span>{needValues.solutionStatus ? <span className="rounded-full bg-white/15 px-2.5 py-1 backdrop-blur">{needValues.solutionStatus}</span> : null}<span className="text-violet-100/70">ثبت در {createdFa}</span></div>
+              <div className="mb-2 flex flex-wrap items-center gap-2 text-[10px] font-black"><span className="rounded-full bg-white/15 px-2.5 py-1 backdrop-blur">{needValues.category || "بدون دسته‌بندی"}</span><span className="text-violet-100/70">ثبت در {createdFa}</span></div>
               <h2 className="break-words text-xl font-black leading-8 sm:text-3xl">{needValues.title || item.title}</h2>
               <p className="mt-2 line-clamp-2 text-xs font-bold leading-6 text-violet-100/80 sm:text-sm">{needValues.summary || item.subtitle}</p>
             </div>
@@ -5309,7 +5286,7 @@ function NeedManageDetail({
               {needEditError ? <p className="mb-4 rounded-2xl bg-rose-50 px-3 py-2.5 text-[11px] font-black text-rose-600 ring-1 ring-rose-100">{needEditError}</p> : null}
               <div className="grid gap-4 md:grid-cols-2">
                 <NeedManageFieldCard><DashboardEditInput label="عنوان نیاز" value={needValues.title} onChange={(v) => setNeedField("title", v)} placeholder="عنوانی کوتاه و روشن برای نیاز" maxLength={120} /></NeedManageFieldCard>
-                <NeedManageFieldCard><DashboardEditSelect label="دسته‌بندی" value={needValues.category} onChange={(v) => setNeedField("category", v)} placeholder="دسته نیاز را انتخاب کن" options={["کسب‌وکار", "فناوری", "آموزش", "سلامت", "مالی", "خدمات", "سبک زندگی", "سایر"]} /></NeedManageFieldCard>
+                <NeedManageFieldCard><DashboardEditSelect label="دسته‌بندی" value={needValues.category} onChange={(v) => setNeedField("category", v)} placeholder="دسته نیاز را انتخاب کن" options={[...CONTENT_CATEGORIES]} /></NeedManageFieldCard>
                 <NeedManageFieldCard className="md:col-span-2"><DashboardEditTextArea label="متن کوتاه کارت" value={needValues.summary} onChange={(v) => setNeedField("summary", v)} placeholder="در یک یا دو جمله بگو این نیاز برای چه کسی و چه کاری است." maxLength={96} rows={2} hint="این متن زیر عنوان کارت نیاز نمایش داده می‌شود." /></NeedManageFieldCard>
                 <NeedManageFieldCard className="md:col-span-2"><DashboardEditTextArea label="توضیح کامل نیاز" value={needValues.description} onChange={(v) => setNeedField("description", v)} placeholder="مسئله، شرایط رخ دادن آن و نتیجه‌ای که انتظار داری را دقیق توضیح بده." maxLength={1800} rows={5} hint="یک توضیح شفاف به کاربران و سازنده‌ها کمک می‌کند نیاز را درست ارزیابی کنند." /></NeedManageFieldCard>
               </div>
@@ -5317,12 +5294,11 @@ function NeedManageDetail({
 
             <SectionShell title="وضعیت و شواهد نیاز" subtitle="این اطلاعات به کاربران و سازنده‌ها کمک می‌کند اهمیت نیاز را بهتر بسنجند." icon={Target}>
               <div className="grid gap-4 md:grid-cols-2">
-                <NeedManageFieldCard><DashboardEditSelect label="وضعیت راه‌حل" value={needValues.solutionStatus} onChange={(v) => setNeedField("solutionStatus", v)} placeholder="وضعیت فعلی را انتخاب کن" options={["حل‌نشده", "راه‌حل موقت دارد", "محصول مرتبط دارد", "در حال ساخت", "حل‌شده"]} /></NeedManageFieldCard>
-                <NeedManageFieldCard><DashboardEditSelect label="مرحله فعلی" value={needValues.stage} onChange={(v) => setNeedField("stage", v)} placeholder="مرحله نیاز را انتخاب کن" options={["ایده اولیه", "اعتبارسنجی", "طراحی راه‌حل", "ساخت MVP", "آماده تست", "عرضه‌شده"]} /></NeedManageFieldCard>
-                <NeedManageFieldCard><DashboardEditSelect label="فوریت نیاز" value={needValues.urgency} onChange={(v) => setNeedField("urgency", v)} placeholder="میزان فوریت را انتخاب کن" options={["کم", "متوسط", "زیاد", "فوری"]} /></NeedManageFieldCard>
-                <NeedManageFieldCard><DashboardEditInput label="قیمت مورد انتظار" value={needValues.expectedPrice} onChange={(v) => setNeedField("expectedPrice", v.replace(/\D/g, ""))} placeholder="مثلاً ۳۰۰۰۰۰ تومان" dir="ltr" /></NeedManageFieldCard>
+                <NeedManageFieldCard><DashboardEditSelect label="فوریت نیاز" value={needValues.urgency} onChange={(v) => setNeedField("urgency", v)} placeholder="میزان فوریت را انتخاب کن" options={NEED_URGENCY_OPTIONS.map((item) => item.label)} /></NeedManageFieldCard>
+                <NeedManageFieldCard><DashboardEditInput label="مبلغ مورد انتظار مالک نیاز" value={needValues.expectedPrice} onChange={(v) => setNeedField("expectedPrice", v.replace(/\D/g, ""))} placeholder="مثلاً ۳۰۰۰۰۰ تومان" dir="ltr" /></NeedManageFieldCard>
                 <NeedManageFieldCard><DashboardEditInput label="مخاطب هدف" value={needValues.targetAudience} onChange={(v) => setNeedField("targetAudience", v)} placeholder="مثلاً فروشگاه‌های کوچک آنلاین" maxLength={140} /></NeedManageFieldCard>
                 <NeedManageFieldCard><DashboardEditInput label="لینک مرجع / نمونه" value={needValues.referenceUrl} onChange={(v) => setNeedField("referenceUrl", v)} placeholder="https://example.com" dir="ltr" /></NeedManageFieldCard>
+                <NeedManageFieldCard><label className="flex items-center justify-between gap-3"><span><span className="block text-xs font-black text-slate-800">نمایش عمومی نیاز</span><span className="mt-1 block text-[10px] font-bold text-slate-400">در صورت خاموش بودن، حتی با لینک مستقیم نمایش داده نمی‌شود.</span></span><input type="checkbox" checked={needValues.allowPublic} onChange={(event) => setNeedField("allowPublic", event.target.checked)} className="h-5 w-5 rounded border-slate-300 text-violet-600" /></label></NeedManageFieldCard>
                 <NeedManageFieldCard className="md:col-span-2"><DashboardEditTextArea label="برچسب‌ها" value={needValues.tagsText} onChange={(v) => setNeedField("tagsText", v)} placeholder="نیاز فوری، بازار واضح، مناسب سازنده‌ها" rows={2} hint="هر برچسب را با ویرگول یا در یک خط جدا بنویس؛ حداکثر ۱۲ برچسب ذخیره می‌شود." /></NeedManageFieldCard>
               </div>
             </SectionShell>
@@ -5331,14 +5307,13 @@ function NeedManageDetail({
               <div className="grid gap-4 md:grid-cols-2">
                 <NeedManageFieldCard><DashboardEditTextArea label="مسئله اصلی" value={needValues.problem} onChange={(v) => setNeedField("problem", v)} placeholder="مهم‌ترین مسئله‌ای که باید حل شود چیست؟" rows={4} maxLength={700} /></NeedManageFieldCard>
                 <NeedManageFieldCard><DashboardEditTextArea label="راه‌حل پیشنهادی" value={needValues.solution} onChange={(v) => setNeedField("solution", v)} placeholder="یک راه‌حل مناسب چه ویژگی‌ها و نتیجه‌ای دارد؟" rows={4} maxLength={700} /></NeedManageFieldCard>
-                <NeedManageFieldCard className="md:col-span-2"><DashboardEditTextArea label="راه‌حل فعلی کاربران" value={needValues.currentSolution} onChange={(v) => setNeedField("currentSolution", v)} placeholder="کاربران در حال حاضر چگونه این مسئله را مدیریت می‌کنند؟" rows={3} maxLength={600} /></NeedManageFieldCard>
                 <NeedManageFieldCard className="md:col-span-2"><DashboardEditInput label="لینک دمو / نمونه اولیه" value={needValues.demoUrl} onChange={(v) => setNeedField("demoUrl", v)} placeholder="https://demo.example.com" dir="ltr" /></NeedManageFieldCard>
               </div>
             </SectionShell>
           </div>
 
           <aside className="space-y-4 xl:sticky xl:top-24">
-            <SectionShell title="تصویر نیاز" icon={ImageIcon}>
+            <SectionShell title="تصویر کار" icon={ImageIcon}>
               <div className="overflow-hidden rounded-2xl border border-violet-100 bg-violet-50">
                 {cover ? <img src={cover} alt={item.title} className="h-48 w-full object-cover" /> : <div className="grid h-48 w-full place-items-center text-violet-300"><ImageIcon className="h-11 w-11" /></div>}
               </div>
@@ -5355,8 +5330,8 @@ function NeedManageDetail({
                 {[
                   { label: "عنوان و خلاصه کامل", done: Boolean(needValues.title && needValues.summary) },
                   { label: "توضیح کامل نیاز", done: Boolean(needValues.description) },
-                  { label: "مخاطب و راه‌حل فعلی", done: Boolean(needValues.targetAudience && needValues.currentSolution) },
-                  { label: "تصویر نیاز", done: Boolean(cover) },
+                  { label: "مخاطب و راه‌حل فعلی", done: Boolean(needValues.targetAudience && needValues.currentSolutionsText) },
+                  { label: "تصویر کار", done: Boolean(cover) },
                 ].map((check) => <div key={check.label} className={cn("flex items-center gap-2 rounded-2xl px-3 py-2.5 text-[11px] font-black", check.done ? "bg-emerald-50 text-emerald-700" : "bg-slate-50 text-slate-400")}><span className={cn("grid h-6 w-6 place-items-center rounded-full", check.done ? "bg-emerald-100" : "bg-white ring-1 ring-slate-200")}>{check.done ? <CheckCircle2 className="h-3.5 w-3.5" /> : <Clock className="h-3.5 w-3.5" />}</span>{check.label}</div>)}
               </div>
             </SectionShell>
@@ -5373,8 +5348,9 @@ function NeedManageDetail({
           <SectionShell title="محتوای تکمیلی صفحه عمومی" subtitle="ارتباط‌ها، راه‌حل‌ها و مسیر ساخت دقیقاً با همین ترتیب در صفحه جزئیات استفاده می‌شوند." icon={LayoutGrid}>
             <div className="grid gap-3">
               <DashboardStructuredRowsEditor title="راه‌حل‌های فعلی کاربران" hint="هر راه‌حل را با عنوان، توضیح و برچسب جدا مدیریت کن." value={needValues.currentSolutionsText} onChange={(v) => setNeedField("currentSolutionsText", v)} emptyRow={{ title: "", description: "", badge: "" }} addLabel="افزودن راه‌حل" fields={[{ key: "title", label: "عنوان راه‌حل", placeholder: "مثلاً اکسل دستی" }, { key: "badge", label: "برچسب", placeholder: "فعلی / دستی / گران" }, { key: "description", label: "توضیح کوتاه", placeholder: "کاربرها الان چطور این نیاز را حل می‌کنند؟", type: "textarea" }]} />
-              <DashboardStructuredRowsEditor title="محصولات مرتبط" hint="اگر slug محصول وجود داشته باشد، اطلاعات اصلی محصول جایگزین می‌شود." value={needValues.relatedProductsText} onChange={(v) => setNeedField("relatedProductsText", v)} emptyRow={{ slug: "", title: "", subtitle: "" }} addLabel="افزودن محصول" fields={[{ key: "slug", label: "Slug محصول", placeholder: "product-slug" }, { key: "title", label: "عنوان نمایشی", placeholder: "نام محصول" }, { key: "subtitle", label: "توضیح کوتاه", placeholder: "توضیح کارت محصول" }]} />
-              <DashboardStructuredRowsEditor title="نیازهای مشابه" hint="نیازهای مرتبط را برای ادامه جست‌وجوی کاربران اضافه کن." value={needValues.similarNeedsText} onChange={(v) => setNeedField("similarNeedsText", v)} emptyRow={{ slug: "", title: "", support: "" }} addLabel="افزودن نیاز" fields={[{ key: "slug", label: "Slug نیاز", placeholder: "need-slug" }, { key: "title", label: "عنوان نمایشی", placeholder: "عنوان نیاز مشابه" }, { key: "support", label: "تعداد حمایت", placeholder: "0" }]} />
+              <DashboardStructuredRowsEditor title="محصولات مرتبط" hint="اگر slug محصول وجود داشته باشد، اطلاعات اصلی محصول جایگزین می‌شود." value={needValues.relatedProductsText} onChange={(v) => setNeedField("relatedProductsText", v)} emptyRow={{ slug: "" }} addLabel="افزودن محصول" fields={[{ key: "slug", label: "Slug محصول منتشرشده", placeholder: "product-slug" }]} />
+              <DashboardStructuredRowsEditor title="نیازهای مشابه" hint="نیازهای مرتبط را برای ادامه جست‌وجوی کاربران اضافه کن." value={needValues.similarNeedsText} onChange={(v) => setNeedField("similarNeedsText", v)} emptyRow={{ slug: "" }} addLabel="افزودن نیاز" fields={[{ key: "slug", label: "Slug نیاز منتشرشده", placeholder: "need-slug" }]} />
+              <NeedManageFieldCard><label className="flex items-center justify-between gap-3"><span><span className="block text-xs font-black text-slate-800">نمایش مسیر در صفحه عمومی</span><span className="mt-1 block text-[10px] font-bold text-slate-400">مسیر ثابت می‌ماند، اما می‌توانی نمایش آن را خاموش کنی.</span></span><input type="checkbox" checked={needValues.showTimeline} onChange={(event) => setNeedField("showTimeline", event.target.checked)} className="h-5 w-5 rounded border-slate-300 text-violet-600" /></label></NeedManageFieldCard>
               <NeedTimelineEditor value={needValues.timelineStepsText} onChange={(v) => setNeedField("timelineStepsText", v)} />
               <NeedManageFieldCard><DashboardEditTextArea label="آخرین آپدیت سازنده" value={needValues.builderUpdateText} onChange={(v) => setNeedField("builderUpdateText", v)} placeholder="آخرین خبر از اعتبارسنجی، طراحی یا ساخت راه‌حل را بنویس." rows={3} maxLength={700} hint="اگر خالی باشد، بخش آخرین آپدیت در صفحه عمومی نمایش داده نمی‌شود." /></NeedManageFieldCard>
             </div>
@@ -5383,7 +5359,7 @@ function NeedManageDetail({
           <aside className="space-y-4 xl:sticky xl:top-24">
             <section className="overflow-hidden rounded-3xl border border-violet-100 bg-white shadow-[0_18px_55px_rgba(124,58,237,0.08)]">
               <div className="h-36 bg-gradient-to-br from-violet-100 via-fuchsia-50 to-white">{cover ? <img src={cover} alt={needValues.title} className="h-full w-full object-cover" /> : <div className="grid h-full place-items-center text-violet-300"><ClipboardList className="h-10 w-10" /></div>}</div>
-              <div className="p-4"><div className="flex flex-wrap gap-1.5"><span className="rounded-full bg-violet-50 px-2.5 py-1 text-[10px] font-black text-violet-700">{needValues.category || "نیاز"}</span>{needValues.stage ? <span className="rounded-full bg-violet-50 px-2.5 py-1 text-[10px] font-black text-violet-700">{needValues.stage}</span> : null}</div><h3 className="mt-3 text-sm font-black leading-6 text-slate-950">{needValues.title || item.title}</h3><p className="mt-1 line-clamp-3 text-[11px] font-bold leading-6 text-slate-500">{needValues.summary || item.subtitle}</p><div className="mt-3 grid grid-cols-2 gap-2 text-center text-[10px] font-black"><span className="rounded-xl bg-rose-50 py-2 text-rose-600">{toFa(item.wants)} حمایت</span><span className="rounded-xl bg-emerald-50 py-2 text-emerald-600">{toFa(item.testers)} تستر</span></div></div>
+              <div className="p-4"><div className="flex flex-wrap gap-1.5"><span className="rounded-full bg-violet-50 px-2.5 py-1 text-[10px] font-black text-violet-700">{needValues.category || "نیاز"}</span></div><h3 className="mt-3 text-sm font-black leading-6 text-slate-950">{needValues.title || item.title}</h3><p className="mt-1 line-clamp-3 text-[11px] font-bold leading-6 text-slate-500">{needValues.summary || item.subtitle}</p><div className="mt-3 grid grid-cols-2 gap-2 text-center text-[10px] font-black"><span className="rounded-xl bg-rose-50 py-2 text-rose-600">{toFa(item.wants)} حمایت</span><span className="rounded-xl bg-emerald-50 py-2 text-emerald-600">{toFa(item.testers)} تستر</span></div></div>
             </section>
             <div className="rounded-3xl border border-violet-100 bg-violet-50/60 p-4"><p className="text-xs font-black text-violet-800">راهنمای صفحه عمومی</p><p className="mt-2 text-[11px] font-bold leading-6 text-violet-700/70">فقط بخش‌هایی که داده دارند نمایش داده می‌شوند. محصول مرتبط و نیاز مشابه با slug به صفحه اصلی خود متصل خواهند شد.</p></div>
           </aside>
@@ -5429,7 +5405,8 @@ function CampaignManageDetail({ item, onBack, onEdit, onDelete, onGiftStatus }: 
     onGiftStatus(item.slug, status);
     try {
       const res = await fetch(`/api/campaigns/${encodeURIComponent(item.slug)}`, { method: "PATCH", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ giftStatus: status }) });
-      if (!res.ok) throw new Error("save failed");
+      const responseBody = await res.json().catch(() => null) as { error?: string } | null;
+      if (!res.ok) throw new Error(responseBody?.error || "ذخیره وضعیت همراهی ناموفق بود.");
       showDashboardToast({ type: "success", title: "وضعیت هدیه ذخیره شد" });
     } catch {
       showDashboardToast({ type: "error", title: "ذخیره وضعیت هدیه ناموفق بود" });
@@ -5574,7 +5551,8 @@ function CampaignsDashboardPanel() {
         credentials: "include",
         body: JSON.stringify(changes),
       });
-      if (!res.ok) throw new Error("save failed");
+      const responseBody = await res.json().catch(() => null) as { error?: string } | null;
+      if (!res.ok) throw new Error(responseBody?.error || "ذخیره تغییرات نیاز ناموفق بود.");
       showDashboardToast({ type: "success", title: "همراهی ذخیره شد" });
     } catch {
       setCampaigns(previousCampaigns);
@@ -5849,8 +5827,8 @@ type TrackedCampaign = {
   maker: string;
   makerRole: string;
   summary: string | null;
-  stage: string;
   statusLabel: string;
+  stage: string;
   gift: string | null;
   badges: string[];
   collected: number;

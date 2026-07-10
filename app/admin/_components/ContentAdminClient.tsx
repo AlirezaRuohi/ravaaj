@@ -2,6 +2,9 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import DatePicker, { DateObject } from "react-multi-date-picker";
+import persian from "react-date-object/calendars/persian";
+import persian_fa from "react-date-object/locales/persian_fa";
 import {
   AlertTriangle,
   BarChart3,
@@ -42,6 +45,7 @@ import {
 } from "./AdminPrimitives";
 import { AdminInlineComments } from "./AdminInlineComments";
 import { UserAvatar } from "@/components/UserAvatar";
+import { CONTENT_CATEGORIES, NEED_URGENCY_OPTIONS } from "@/lib/content-taxonomy";
 
 type Entity = "needs" | "ideas" | "campaigns";
 type ContentSortKey =
@@ -156,6 +160,7 @@ type AdminContent = {
   builderUpdateText?: string;
   builderUpdateAt?: string;
   allowPublic?: boolean;
+  showTimeline?: boolean;
   stage?: string;
   problem?: string;
   solution?: string;
@@ -230,6 +235,7 @@ type Draft = {
   builderUpdateText: string;
   builderUpdateAt: string;
   allowPublic: string;
+  showTimeline: string;
   stage: string;
   problem: string;
   solution: string;
@@ -284,17 +290,7 @@ const RISK_OPTIONS = [
   ["critical", "بحرانی"],
 ];
 
-const NEED_CATEGORIES = [
-  "اپلیکیشن",
-  "وب‌سایت",
-  "محصول فیزیکی",
-  "ابزار دیجیتال",
-  "کسب‌وکار",
-  "خانه و سبک زندگی",
-  "آموزش",
-  "سلامت",
-  "مالی",
-];
+const NEED_CATEGORIES = [...CONTENT_CATEGORIES];
 const IDEA_CATEGORIES = [
   "ایده محصول",
   "اعتبارسنجی",
@@ -317,7 +313,7 @@ const CAMPAIGN_CATEGORIES = [
   "خانه و زندگی",
   "محصول فیزیکی",
 ];
-const NEED_STAGE_OPTIONS = [
+const IDEA_STAGE_OPTIONS = [
   "",
   "ایده خام",
   "اعتبارسنجی",
@@ -325,6 +321,7 @@ const NEED_STAGE_OPTIONS = [
   "راه‌حل پیشنهادی دارد",
   "محصول مرتبط دارد",
 ];
+
 const CAMPAIGN_STAGE_OPTIONS = [
   "ایده",
   "نمونه اولیه",
@@ -366,6 +363,7 @@ const EMPTY_DRAFT: Draft = {
   builderUpdateText: "",
   builderUpdateAt: "",
   allowPublic: "true",
+  showTimeline: "true",
   stage: "",
   problem: "",
   solution: "",
@@ -611,6 +609,7 @@ function draftFromItem(item: AdminContent, entity: Entity): Draft {
     builderUpdateText: item.builderUpdateText ?? "",
     builderUpdateAt: toLocalInput(item.builderUpdateAt),
     allowPublic: String(item.allowPublic ?? true),
+    showTimeline: String(item.showTimeline ?? true),
     stage: item.stage ?? (entity === "campaigns" ? "نمونه اولیه" : ""),
     problem: item.problem ?? "",
     solution: item.solution ?? "",
@@ -660,7 +659,7 @@ function payloadFromDraft(draft: Draft, entity: Entity) {
     deliveryDate: localToIso(draft.deliveryDate),
     paymentEnabled: draft.paymentEnabled === "true",
   };
-  if (entity !== "campaigns") {
+  if (entity === "ideas") {
     return {
       ...common,
       targetAudience: draft.audience,
@@ -674,7 +673,23 @@ function payloadFromDraft(draft: Draft, entity: Entity) {
       builderUpdateText: draft.builderUpdateText,
       builderUpdateAt: localToIso(draft.builderUpdateAt),
       allowPublic: draft.allowPublic === "true",
-      contentKind: entity === "ideas" ? "idea" : "need",
+      contentKind: "idea",
+    };
+  }
+  if (entity === "needs") {
+    return {
+      ...common,
+      targetAudience: draft.audience,
+      currentSolutions: draft.currentSolutions,
+      relatedProducts: draft.relatedProducts,
+      relatedProductSlugs: [],
+      similarNeeds: draft.similarNeeds,
+      similarNeedSlugs: [],
+      timelineSteps: draft.timelineSteps,
+      builderUpdateText: draft.builderUpdateText,
+      allowPublic: draft.allowPublic === "true",
+      showTimeline: draft.showTimeline === "true",
+      contentKind: "need",
     };
   }
   return common;
@@ -2789,14 +2804,10 @@ function Editor({
 
         {entity === "campaigns" ? (
           <CampaignFields draft={draft} set={set} />
+        ) : entity === "ideas" ? (
+          <IdeaFields draft={draft} set={set} title="فیلدهای تخصصی ایده" />
         ) : (
-          <NeedFields
-            draft={draft}
-            set={set}
-            title={
-              entity === "ideas" ? "فیلدهای تخصصی ایده" : "فیلدهای تخصصی نیاز"
-            }
-          />
+          <NeedFields draft={draft} set={set} title="فیلدهای تخصصی نیاز" />
         )}
 
         {showComments && draft.id ? (
@@ -3065,7 +3076,7 @@ function StructuredRowsEditor({
   );
 }
 
-function NeedFields({
+function IdeaFields({
   draft,
   set,
   title = "فیلدهای تخصصی نیاز",
@@ -3102,7 +3113,7 @@ function NeedFields({
         </Field>
         <Field label="مرحله ایده/نیاز">
           <Select value={draft.stage} onChange={(v) => set("stage", v)}>
-            {NEED_STAGE_OPTIONS.map((s) => (
+            {IDEA_STAGE_OPTIONS.map((s) => (
               <option key={s} value={s}>
                 {s || "بدون مرحله"}
               </option>
@@ -3325,6 +3336,104 @@ function NeedFields({
             <option value="true">بله، عمومی باشد</option>
             <option value="false">خیر، مخفی بماند</option>
           </Select>
+        </Field>
+      </div>
+    </Section>
+  );
+}
+
+
+function NeedFields({
+  draft,
+  set,
+  title = "فیلدهای تخصصی نیاز",
+}: {
+  draft: Draft;
+  set: <K extends keyof Draft>(key: K, value: Draft[K]) => void;
+  title?: string;
+}) {
+  return (
+    <Section title={title}>
+      <div className="grid gap-3 md:grid-cols-2">
+        <Field label="مخاطب هدف"><TextInput value={draft.audience} onChange={(v) => set("audience", v)} /></Field>
+        <Field label="مبلغ مورد انتظار مالک نیاز"><TextInput value={draft.expectedPrice} onChange={(v) => set("expectedPrice", v.replace(/[^0-9]/g, ""))} placeholder="مثلاً 150000" /></Field>
+        <Field label="فوریت">
+          <Select value={draft.urgency || "medium"} onChange={(v) => set("urgency", v)}>
+            {NEED_URGENCY_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+          </Select>
+        </Field>
+        <Field label="لینک مرجع / نمونه مشابه"><TextInput value={draft.referenceUrl} onChange={(v) => set("referenceUrl", v)} /></Field>
+        <Field label="لینک دمو / نمونه"><TextInput value={draft.demoUrl} onChange={(v) => set("demoUrl", v)} /></Field>
+      </div>
+
+      <div className="mt-3 space-y-3">
+        <div className="grid gap-3 md:grid-cols-2">
+          <Field label="صورت مسئله کوتاه و دقیق"><TextArea value={draft.problem} onChange={(v) => set("problem", v)} rows={3} /></Field>
+          <Field label="راه‌حل پیشنهادی"><TextArea value={draft.solution} onChange={(v) => set("solution", v)} rows={3} /></Field>
+        </div>
+
+        <StructuredRowsEditor
+          title="راه‌حل‌های فعلی کاربران"
+          hint="فیلد تکی راه‌حل فعلی حذف شده است؛ همه راه‌حل‌ها با عنوان، توضیح و برچسب از این فهرست مدیریت می‌شوند."
+          value={draft.currentSolutions}
+          onChange={(value) => set("currentSolutions", value)}
+          emptyRow={{ title: "", description: "", badge: "" }}
+          addLabel="افزودن راه‌حل"
+          renderRow={({ row, update }) => (
+            <div className="grid gap-3 md:grid-cols-[1fr_160px]">
+              <Field label="عنوان راه‌حل"><TextInput value={String(row.title ?? "")} onChange={(v) => update({ title: v })} placeholder="مثلاً اکسل و پیامک دستی" /></Field>
+              <Field label="برچسب"><TextInput value={String(row.badge ?? "")} onChange={(v) => update({ badge: v })} placeholder="دستی، گران…" /></Field>
+              <div className="md:col-span-2"><Field label="توضیح کوتاه"><TextArea value={String(row.description ?? "")} onChange={(v) => update({ description: v })} rows={2} /></Field></div>
+            </div>
+          )}
+        />
+
+        <StructuredRowsEditor
+          title="محصولات مرتبط"
+          hint="فقط slug محصول منتشرشده را وارد کن؛ عنوان و توضیح از دیتابیس خوانده و slug هنگام ذخیره اعتبارسنجی می‌شود."
+          value={draft.relatedProducts}
+          onChange={(value) => set("relatedProducts", value)}
+          emptyRow={{ slug: "" }}
+          addLabel="افزودن محصول مرتبط"
+          renderRow={({ row, update }) => <Field label="Slug محصول"><TextInput value={String(row.slug ?? "")} onChange={(v) => update({ slug: v })} placeholder="product-slug" /></Field>}
+        />
+
+        <StructuredRowsEditor
+          title="نیازهای مشابه"
+          hint="فقط slug نیاز عمومی را وارد کن؛ تعداد حمایت همیشه از دیتابیس خوانده می‌شود و قابل ویرایش دستی نیست."
+          value={draft.similarNeeds}
+          onChange={(value) => set("similarNeeds", value)}
+          emptyRow={{ slug: "" }}
+          addLabel="افزودن نیاز مشابه"
+          renderRow={({ row, update }) => <Field label="Slug نیاز"><TextInput value={String(row.slug ?? "")} onChange={(v) => update({ slug: v })} placeholder="need-slug" /></Field>}
+        />
+
+        <Field label="نمایش مسیر در صفحه عمومی" hint="مسیر ثابت می‌ماند؛ با این گزینه می‌توان نمایش آن را بدون حذف اطلاعات خاموش کرد.">
+          <Select value={draft.showTimeline} onChange={(v) => set("showTimeline", v)}><option value="true">نمایش داده شود</option><option value="false">پنهان باشد</option></Select>
+        </Field>
+
+        <StructuredRowsEditor
+          title="مسیر یک نیاز تا محصول"
+          hint="برای هر مرحله تاریخ شمسی و یکی از سه وضعیت انجام‌شده، مرحله فعلی یا برنامه‌ریزی‌شده را تعیین کن."
+          value={draft.timelineSteps}
+          onChange={(value) => set("timelineSteps", value)}
+          emptyRow={{ title: "", date: "", status: "planned" }}
+          addLabel="افزودن مرحله مسیر"
+          renderRow={({ row, update }) => (
+            <div className="grid gap-3 md:grid-cols-[1fr_220px_180px]">
+              <Field label="عنوان مرحله"><TextInput value={String(row.title ?? "")} onChange={(v) => update({ title: v })} placeholder="مثلاً طراحی MVP" /></Field>
+              <Field label="تاریخ شمسی">
+                <DatePicker value={String(row.date ?? "") || undefined} onChange={(date: DateObject | null) => update({ date: date ? date.format("YYYY/MM/DD") : "" })} calendar={persian} locale={persian_fa} format="YYYY/MM/DD" calendarPosition="bottom-right" inputClass="h-11 w-full rounded-2xl border border-slate-200 bg-white px-3 text-sm font-bold outline-none focus:border-violet-300" />
+              </Field>
+              <Field label="وضعیت"><Select value={String(row.status ?? (row.done === true ? "done" : "planned"))} onChange={(v) => update({ status: v, done: undefined })}><option value="done">انجام‌شده</option><option value="current">مرحله فعلی</option><option value="planned">برنامه‌ریزی‌شده</option></Select></Field>
+            </div>
+          )}
+        />
+
+        <Field label="آخرین آپدیت سازنده" hint="تاریخ این بخش به‌صورت خودکار و فقط هنگام تغییر متن ثبت می‌شود."><TextArea value={draft.builderUpdateText} onChange={(v) => set("builderUpdateText", v)} rows={3} /></Field>
+
+        <Field label="نمایش عمومی" hint="در حالت مخفی، نیاز حتی با لینک مستقیم برای کاربر عمومی باز نمی‌شود.">
+          <Select value={draft.allowPublic} onChange={(v) => set("allowPublic", v)}><option value="true">بله، عمومی باشد</option><option value="false">خیر، مخفی بماند</option></Select>
         </Field>
       </div>
     </Section>

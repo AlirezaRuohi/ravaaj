@@ -381,7 +381,7 @@ export async function dbGetProductBySlug(rawSlug: string, userId?: string): Prom
     where: { slug },
     include: { creator: { select: { name: true, username: true, avatar: true, bio: true, _count: { select: { products: true } } } } },
   });
-  if (!p) return undefined;
+  if (!p || !PUBLIC_REVIEW_STATUSES.includes(p.status)) return undefined;
 
   const rawMeta = (p.metadata ?? {}) as Record<string, unknown>;
   const meta = rawMeta as ProductDetail;
@@ -566,6 +566,7 @@ export type ProductSubmission = {
   allowSupport?: boolean;
   publishMode?: string;
   scheduledAt?: string;
+  needSlug?: string;
 };
 
 function normalizeProductDetailStatus(value: unknown): ProductDetail["status"] {
@@ -663,6 +664,14 @@ export async function dbCreateProduct(input: ProductSubmission, owner: { id: str
     description: textValue(input.description) || textValue(input.tagline) || "پیش‌نویس محصول",
     tags: Array.isArray(input.tags) ? input.tags : [],
   };
+  const needSlug = textValue(input.needSlug);
+  if (needSlug) {
+    const need = await prisma.need.findUnique({ where: { slug: needSlug }, select: { status: true, metadata: true } });
+    const needMeta = (need?.metadata ?? {}) as Record<string, unknown>;
+    if (!need || !PUBLIC_REVIEW_STATUSES.includes(need.status) || needMeta.allowPublic === false) {
+      throw new Error("نیاز مبدا معتبر یا منتشرشده نیست.");
+    }
+  }
   const slug = await uniqueSlug(slugify(input.slug?.trim() ? input.slug : input.name));
   const kind = CATEGORY_TO_KIND[input.category] ?? "website";
   const creatorName = owner.name ?? "سازنده رواج";
@@ -783,6 +792,7 @@ export async function dbCreateProduct(input: ProductSubmission, owner: { id: str
         },
         publishMode: input.publishMode || "review",
         scheduledAt: input.scheduledAt || "",
+        needSlug: needSlug || "",
         _userCreated: true, // تا «اطلاعات محصول» در صفحهٔ جزئیات زنده ساخته شود
       } as Prisma.InputJsonValue,
     },
@@ -793,7 +803,7 @@ export async function dbCreateProduct(input: ProductSubmission, owner: { id: str
 export async function dbUpdateProduct(
   slug: string,
   userId: string,
-  fields: { name?: string; tagline?: string; shortDescription?: string; description?: string; category?: string; stage?: string; tags?: unknown; iconUrl?: string; iconImageUrl?: string; iconImageName?: string; coverUrl?: string; coverImageUrl?: string; coverImageName?: string; videoUrl?: string; videoFileUrl?: string; gallery?: unknown; galleryUrls?: unknown; galleryNames?: unknown; documents?: unknown; features?: unknown; suitableFor?: unknown; problem?: string; solution?: string; competitiveAdvantage?: string; businessModel?: string; targetMarkets?: string; faq?: unknown; relatedLinks?: string; notes?: string; allowVotes?: boolean; allowDiscussions?: boolean; allowSupport?: boolean; publishMode?: string; scheduledAt?: string; price?: string; priceLabel?: string; priceNote?: string; badges?: unknown; relatedProducts?: unknown; updates?: unknown; website?: string; demoUrl?: string; email?: string; telegram?: string; socialNetwork?: string; socialUrl?: string; phone?: string; purchaseUrl?: string; contactMethods?: unknown; platform?: string; language?: string; accessModel?: string; launchAt?: string },
+  fields: { name?: string; tagline?: string; shortDescription?: string; description?: string; category?: string; stage?: string; tags?: unknown; iconUrl?: string; iconImageUrl?: string; iconImageName?: string; coverUrl?: string; coverImageUrl?: string; coverImageName?: string; videoUrl?: string; videoFileUrl?: string; gallery?: unknown; galleryUrls?: unknown; galleryNames?: unknown; documents?: unknown; features?: unknown; suitableFor?: unknown; problem?: string; solution?: string; competitiveAdvantage?: string; businessModel?: string; targetMarkets?: string; faq?: unknown; relatedLinks?: string; notes?: string; allowVotes?: boolean; allowDiscussions?: boolean; allowSupport?: boolean; publishMode?: string; scheduledAt?: string; price?: string; priceLabel?: string; priceNote?: string; badges?: unknown; relatedProducts?: unknown; updates?: unknown; website?: string; demoUrl?: string; email?: string; telegram?: string; socialNetwork?: string; socialUrl?: string; phone?: string; purchaseUrl?: string; contactMethods?: unknown; platform?: string; language?: string; accessModel?: string; launchAt?: string; needSlug?: string },
 ) {
   const p = await prisma.product.findUnique({ where: { slug }, select: { creatorId: true, status: true, metadata: true, coverImage: true, gallery: true, title: true, tags: true, contact: true, website: true, demoUrl: true } });
   if (!p) return { ok: false as const, status: 404, error: "Product not found" };
@@ -848,6 +858,17 @@ export async function dbUpdateProduct(
   if (typeof fields.accessModel === "string") meta.accessModel = fields.accessModel.trim();
   if (typeof fields.launchAt === "string") meta.launchAt = fields.launchAt.trim();
   if (typeof fields.scheduledAt === "string") meta.scheduledAt = fields.scheduledAt.trim();
+  if (typeof fields.needSlug === "string") {
+    const needSlug = fields.needSlug.trim();
+    if (needSlug) {
+      const need = await prisma.need.findUnique({ where: { slug: needSlug }, select: { status: true, metadata: true } });
+      const needMeta = (need?.metadata ?? {}) as Record<string, unknown>;
+      if (!need || !PUBLIC_REVIEW_STATUSES.includes(need.status) || needMeta.allowPublic === false) {
+        return { ok: false as const, status: 400, error: "نیاز مبدا معتبر یا منتشرشده نیست." };
+      }
+    }
+    meta.needSlug = needSlug;
+  }
   if (Array.isArray(fields.features)) meta.features = fields.features.filter((item) => typeof item === "string" && item.trim()).map((item) => String(item).trim());
   if (Array.isArray(fields.suitableFor)) meta.suitableFor = fields.suitableFor.filter((item) => typeof item === "string" && item.trim()).map((item) => String(item).trim());
   if (typeof fields.problem === "string") meta.problem = fields.problem.trim();

@@ -41,15 +41,22 @@ export async function POST(request: Request) {
         { status: 200 },
       );
     }
+    if (updated.status !== 404) {
+      return NextResponse.json({ message: updated.error }, { status: updated.status });
+    }
   }
 
-  const product = await dbCreateProduct(
-    submission,
-    { id: user.id, name: user.name, avatar: user.avatar, bio: user.bio },
-    { status: isDraft ? ReviewStatus.draft : ReviewStatus.pending_review },
-  );
-  return NextResponse.json(
-    { ok: true, slug: product.slug, message: isDraft ? "پیش‌نویس ذخیره شد." : "محصول ثبت شد و برای بررسی ارسال شد." },
-    { status: 201 }
-  );
+  try {
+    const product = await dbCreateProduct(
+      submission,
+      { id: user.id, name: user.name, avatar: user.avatar, bio: user.bio },
+      { status: isDraft ? ReviewStatus.draft : ReviewStatus.pending_review },
+    );
+    return NextResponse.json(
+      { ok: true, slug: product.slug, message: isDraft ? "پیش‌نویس ذخیره شد." : "محصول ثبت شد و برای بررسی ارسال شد." },
+      { status: 201 }
+    );
+  } catch (error) {
+    return NextResponse.json({ message: error instanceof Error ? error.message : "ثبت محصول ناموفق بود." }, { status: 400 });
+  }
 }

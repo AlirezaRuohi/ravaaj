@@ -15,9 +15,13 @@ export async function POST(request: Request) {
     return NextResponse.json({ message: "عنوان همراهی را وارد کن." }, { status: 400 });
   }
 
-  const campaign = await dbCreateCampaign(body as CampaignSubmission, { id: user.id, name: user.name });
-  return NextResponse.json(
-    { ok: true, slug: campaign.slug, message: "همراهی ثبت شد و برای بررسی ارسال شد." },
-    { status: 201 }
-  );
+  try {
+    const campaign = await dbCreateCampaign(body as CampaignSubmission, { id: user.id, name: user.name });
+    return NextResponse.json(
+      { ok: true, slug: campaign.slug, message: "همراهی ثبت شد و برای بررسی ارسال شد." },
+      { status: 201 }
+    );
+  } catch (error) {
+    return NextResponse.json({ message: error instanceof Error ? error.message : "ثبت همراهی ناموفق بود." }, { status: 400 });
+  }
 }

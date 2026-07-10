@@ -1,5 +1,6 @@
-import { PaymentStatus, ReviewStatus } from "@prisma/client";
+import { ReviewStatus } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
+import { getNeedSignalCountsForSlugs } from "@/lib/data/interactions";
 
 const PUBLIC_REVIEW_STATUSES: ReviewStatus[] = [ReviewStatus.approved, ReviewStatus.published];
 
@@ -259,7 +260,6 @@ const NEED_WEIGHTS = {
   want: 6,
   tester: 5,
   discussion: 4,
-  support: 4,
   follow: 2,
   save: 1,
   freshness: 3,
@@ -271,7 +271,7 @@ function freshnessBonus(createdAt: Date, now = new Date()) {
 }
 
 export async function computeNeedRanking(): Promise<Map<string, RankInfo>> {
-  const needs = await prisma.need.findMany({
+  const allNeeds = await prisma.need.findMany({
     where: { status: { in: PUBLIC_REVIEW_STATUSES } },
     select: {
       id: true,
@@ -281,19 +281,18 @@ export async function computeNeedRanking(): Promise<Map<string, RankInfo>> {
       willingToPayCount: true,
       followerCount: true,
       collectedAmount: true,
+      metadata: true,
       createdAt: true,
     },
   });
+  const needs = allNeeds.filter((item) => ((item.metadata ?? {}) as Record<string, unknown>).allowPublic !== false);
   if (needs.length === 0) return new Map();
 
   const idToSlug = new Map(needs.map((n) => [n.id, n.slug] as const));
-  const [it, discussions, payments] = await Promise.all([
+  const [it, discussions, needSignals] = await Promise.all([
     interactionTotals("need"),
     prisma.discussion.groupBy({ by: ["needId"], where: { needId: { not: null } }, _count: { _all: true } }),
-    prisma.payment.findMany({
-      where: { status: PaymentStatus.success, metadata: { path: ["entityKind"], equals: "need" } },
-      select: { amount: true, metadata: true },
-    }).catch(() => [] as Array<{ amount: number; metadata: unknown }>),
+    getNeedSignalCountsForSlugs(needs.map((need) => need.slug)),
   ]);
 
   const discussionBy = new Map<string, number>();
@@ -303,31 +302,20 @@ export async function computeNeedRanking(): Promise<Map<string, RankInfo>> {
     if (slug) discussionBy.set(slug, row._count._all);
   }
 
-  const paidBySlug = new Map<string, number>();
-  for (const row of payments) {
-    const meta = row.metadata as Record<string, unknown> | null;
-    const slug = typeof meta?.entitySlug === "string" ? meta.entitySlug : "";
-    if (!slug) continue;
-    paidBySlug.set(slug, (paidBySlug.get(slug) ?? 0) + row.amount);
-  }
-
   const scored = needs.map((n) => {
+    const signals = needSignals.get(n.slug) ?? { support: 0, follow: 0, tester: 0, willingToPay: 0 };
+    // سیگنال‌های تقاضا مستقیماً از Interaction خوانده می‌شوند؛ شمارنده‌های قدیمی یا همزمانی درخواست‌ها رتبه را خراب نمی‌کنند.
     const realDemand =
-      (n.wantsCount ?? 0) * NEED_WEIGHTS.want +
-      (n.testersCount ?? 0) * NEED_WEIGHTS.tester +
-      (n.willingToPayCount ?? 0) * NEED_WEIGHTS.willingToPay +
-      (n.followerCount ?? 0) * NEED_WEIGHTS.follow;
+      signals.support * NEED_WEIGHTS.want +
+      signals.tester * NEED_WEIGHTS.tester +
+      signals.willingToPay * NEED_WEIGHTS.willingToPay +
+      signals.follow * NEED_WEIGHTS.follow;
     const engagement =
-      (it.support.get(n.slug) ?? 0) * NEED_WEIGHTS.support +
-      (it.follow.get(n.slug) ?? 0) * NEED_WEIGHTS.follow +
       (it.save.get(n.slug) ?? 0) * NEED_WEIGHTS.save +
       (discussionBy.get(n.slug) ?? 0) * NEED_WEIGHTS.discussion;
-    const moneySignal = Math.log1p((n.collectedAmount ?? 0) + (paidBySlug.get(n.slug) ?? 0)) * NEED_WEIGHTS.paidAmount * 100000;
-    return {
-      slug: n.slug,
-      createdAt: n.createdAt,
-      score: realDemand + engagement + moneySignal + freshnessBonus(n.createdAt),
-    };
+    // collectedAmount منبع واحد مبلغ موفق است؛ پرداخت‌ها جداگانه دوباره جمع نمی‌شوند.
+    const moneySignal = Math.log1p(n.collectedAmount ?? 0) * NEED_WEIGHTS.paidAmount * 100000;
+    return { slug: n.slug, createdAt: n.createdAt, score: realDemand + engagement + moneySignal + freshnessBonus(n.createdAt) };
   });
   return rankSorted(scored);
 }

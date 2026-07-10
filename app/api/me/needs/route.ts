@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db/prisma";
 import { getSessionUserId } from "@/lib/auth/session";
 import { DEFAULT_NEED_TIMELINE_STEPS } from "@/lib/data/needs";
+import { needUrgencyLabel, normalizeContentCategory } from "@/lib/content-taxonomy";
+import { getNeedSignalCountsForSlugs } from "@/lib/data/interactions";
 
 export const dynamic = "force-dynamic";
 
@@ -48,29 +50,23 @@ function normalizeSimilarNeeds(value: unknown) {
     .filter((item) => item.slug || item.title);
 }
 
-function truthyDone(value: unknown): boolean | undefined {
-  if (typeof value === "boolean") return value;
-  const clean = str(value).toLowerCase();
-  if (["true", "1", "done", "yes", "completed", "انجام شده", "انجام‌شده", "تکمیل شده", "تکمیل‌شده"].includes(clean)) return true;
-  if (["false", "0", "todo", "no", "pending", "planned", "در انتظار", "انجام نشده", "انجام‌نشده"].includes(clean)) return false;
-  return undefined;
+function normalizeTimelineStatus(value: unknown, legacyDone?: unknown): "done" | "current" | "planned" {
+  const raw = str(value).toLowerCase();
+  if (["done", "completed", "انجام شده", "انجام‌شده", "تکمیل شده", "تکمیل‌شده"].includes(raw)) return "done";
+  if (["current", "active", "مرحله فعلی", "فعلی", "در حال انجام"].includes(raw)) return "current";
+  if (typeof legacyDone === "boolean") return legacyDone ? "done" : "planned";
+  return "planned";
 }
 
-function timelineDateFrom(value: unknown): string {
-  const text = str(value);
-  if (!text) return "";
-  return truthyDone(text) === undefined ? text : "";
-}
-
-function normalizeTimeline(value: unknown) {
+function normalizeTimeline(value: unknown, hasStoredValue: boolean) {
   const rows = objectArray(value)
     .map((item) => ({
       title: str(item.title ?? item.name ?? item.label),
-      date: timelineDateFrom(item.date ?? item.time ?? item.dueAt ?? item.status),
-      done: truthyDone(item.done ?? item.completed ?? item.isDone ?? item.status) ?? false,
+      date: str(item.date ?? item.time ?? item.dueAt),
+      status: normalizeTimelineStatus(item.status, item.done ?? item.completed ?? item.isDone),
     }))
     .filter((item) => item.title);
-  return rows.length ? rows : DEFAULT_NEED_TIMELINE_STEPS.map((step) => ({ ...step }));
+  return hasStoredValue ? rows : DEFAULT_NEED_TIMELINE_STEPS.map((step) => ({ ...step }));
 }
 
 export async function GET() {
@@ -83,8 +79,10 @@ export async function GET() {
     take: 50,
   });
 
+  const signals = await getNeedSignalCountsForSlugs(rows.map((row) => row.slug));
   const needs = rows.map((n) => {
     const meta = asRecord(n.metadata);
+    const counts = signals.get(n.slug);
     const summary = str(meta.summary ?? meta.subtitle) || n.description.slice(0, 120);
     const cover = str(meta.coverImage ?? meta.cover ?? meta.image);
     return {
@@ -93,28 +91,27 @@ export async function GET() {
       subtitle: summary,
       summary,
       description: n.description,
-      category: n.category ?? "",
+      category: normalizeContentCategory(n.category),
       status: n.status,
-      wants: n.wantsCount,
-      testers: n.testersCount,
-      willingToPay: n.willingToPayCount,
-      followers: n.followerCount,
+      wants: counts?.support ?? n.wantsCount,
+      testers: counts?.tester ?? n.testersCount,
+      willingToPay: counts?.willingToPay ?? n.willingToPayCount,
+      followers: counts?.follow ?? n.followerCount,
       collectedAmount: n.collectedAmount,
       cover,
-      solutionStatus: str(meta.solutionStatus),
       expectedPrice: meta.expectedPrice == null ? "" : String(meta.expectedPrice),
-      urgency: str(meta.urgency),
+      urgency: needUrgencyLabel(meta.urgency),
       tags: stringArray(meta.tags),
       referenceUrl: str(meta.referenceUrl),
       targetAudience: n.audience ?? "",
-      currentSolution: n.currentSolution ?? "",
       currentSolutions: normalizeCurrentSolutions(meta.currentSolutions),
       relatedProducts: normalizeRelatedProducts(meta.relatedProducts),
       similarNeeds: normalizeSimilarNeeds(meta.similarNeeds),
-      timelineSteps: normalizeTimeline(meta.timelineSteps ?? meta.customTimeline),
+      timelineSteps: normalizeTimeline(meta.timelineSteps ?? meta.customTimeline, Object.prototype.hasOwnProperty.call(meta, "timelineSteps") || Object.prototype.hasOwnProperty.call(meta, "customTimeline")),
+      showTimeline: meta.showTimeline !== false,
+      allowPublic: meta.allowPublic !== false,
       builderUpdateText: str(meta.builderUpdateText ?? asRecord(meta.builderUpdate).text),
       builderUpdateAt: str(meta.builderUpdateAt ?? asRecord(meta.builderUpdate).date),
-      stage: n.stage ?? "",
       problem: n.problem ?? "",
       solution: n.solution ?? "",
       demoUrl: n.demoUrl ?? "",

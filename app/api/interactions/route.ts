@@ -5,6 +5,7 @@ import {
   getEntityState,
   isEntityType,
   isInteractionType,
+  publicEntityExists,
   toggleEntityInteraction,
 } from "@/lib/data/interactions";
 
@@ -16,6 +17,10 @@ export async function GET(req: Request) {
   const slug = url.searchParams.get("slug");
   if (!isEntityType(entityType) || !slug) {
     return NextResponse.json({ message: "پارامتر نامعتبر است." }, { status: 400 });
+  }
+
+  if (!(await publicEntityExists(entityType, slug))) {
+    return NextResponse.json({ message: "مورد عمومی پیدا نشد." }, { status: 404 });
   }
 
   const userId = await getSessionUserId();
@@ -37,8 +42,10 @@ export async function POST(req: Request) {
   if (!isEntityType(body.entityType) || !body.slug || !isInteractionType(body.type)) {
     return NextResponse.json({ message: "درخواست نامعتبر است." }, { status: 400 });
   }
+  if (!(await publicEntityExists(body.entityType, body.slug))) {
+    return NextResponse.json({ message: "مورد عمومی پیدا نشد." }, { status: 404 });
+  }
 
   const result = await toggleEntityInteraction(userId, body.entityType, body.slug, body.type);
-  const counts = await getEntityCounts(body.entityType, body.slug);
-  return NextResponse.json({ ok: true, active: result.active, type: result.type, counts });
+  return NextResponse.json({ ok: true, active: result.active, type: result.type, counts: result.counts });
 }
