@@ -424,7 +424,7 @@ function handleDashboardLinkClick(href: string, event: ReactMouseEvent<HTMLAncho
 
 const quickActions: { title: string; description: string; icon: LucideIcon; tone: Tone; view: DashboardView }[] = [
   { title: "ثبت محصول", description: "محصول جدید ثبت کن", icon: Box, tone: "emerald", view: "product-submit" },
-  { title: "ثبت نیاز", description: "نیاز جدید ثبت کن", icon: ClipboardList, tone: "sky", view: "need-submit" },
+  { title: "ثبت نیاز", description: "نیاز جدید ثبت کن", icon: ClipboardList, tone: "violet", view: "need-submit" },
   { title: "ثبت ایده", description: "ایده جدید بساز", icon: Lightbulb, tone: "orange", view: "idea-submit" },
   { title: "ساخت همراهی", description: "همراهی جدید بساز", icon: Heart, tone: "violet", view: "hamrahi-submit" },
 ];
@@ -432,11 +432,11 @@ const quickActions: { title: string; description: string; icon: LucideIcon; tone
 // نمایشِ هر مقصدِ قابل‌انتخاب برای «دسترسی سریع» (برچسب/آیکون/رنگ). کلیدها = ShortcutView.
 const SHORTCUT_META: Record<ShortcutView, { label: string; description: string; icon: LucideIcon; tone: Tone }> = {
   "product-submit": { label: "ثبت محصول", description: "محصول جدید ثبت کن", icon: Box, tone: "emerald" },
-  "need-submit": { label: "ثبت نیاز", description: "نیاز جدید ثبت کن", icon: ClipboardList, tone: "sky" },
+  "need-submit": { label: "ثبت نیاز", description: "نیاز جدید ثبت کن", icon: ClipboardList, tone: "violet" },
   "idea-submit": { label: "ثبت ایده", description: "ایده جدید بساز", icon: Lightbulb, tone: "orange" },
   "hamrahi-submit": { label: "ساخت همراهی", description: "همراهی جدید بساز", icon: Heart, tone: "violet" },
   products: { label: "محصولات من", description: "مدیریت محصول‌ها", icon: Box, tone: "violet" },
-  needs: { label: "نیازهای من", description: "نیازهای ثبت‌شده", icon: ClipboardList, tone: "sky" },
+  needs: { label: "نیازهای من", description: "نیازهای ثبت‌شده", icon: ClipboardList, tone: "violet" },
   campaigns: { label: "ایده‌ها و همراهی‌ها", description: "کمپین‌های تو", icon: Lightbulb, tone: "orange" },
   supports: { label: "حمایت‌های من", description: "حمایت‌ها و پاداش", icon: Heart, tone: "rose" },
   messages: { label: "گفت‌وگوهای من", description: "پیام‌ها و پاسخ‌ها", icon: MessageCircle, tone: "violet" },
@@ -488,7 +488,7 @@ const taskItems: TaskItem[] = [
 
 const summaryCards: SummaryCard[] = [
   { title: "محصولات من", value: "۲", detail: "۱ در انتظار تأیید", icon: Box, tone: "violet", href: "/me?view=products" },
-  { title: "نیازهای من", value: "۳", detail: "۱ نیاز داغ شده", icon: ClipboardList, tone: "sky", href: "/me?view=needs" },
+  { title: "نیازهای من", value: "۳", detail: "۱ نیاز داغ شده", icon: ClipboardList, tone: "violet", href: "/me?view=needs" },
   { title: "ایده‌ها و همراهی‌های من", value: "۲", detail: "۱ کمپین فعال", icon: Lightbulb, tone: "orange", href: "/me?view=campaigns" },
   { title: "حمایت‌های من", value: "۴", detail: "۱ پاداش آماده", icon: Heart, tone: "rose", href: "/me?view=supports" },
 ];
@@ -1247,7 +1247,7 @@ function QuickAccessEditor({
 function ForMeOverviewCards({ metrics }: { metrics: OverviewMetrics | null }) {
   const cards = [
     { title: "محصولات من", value: metrics ? toFa(metrics.products) : "…", detail: "محصول‌هایی که ثبت کرده‌ای", icon: Box, tone: "violet" as Tone, href: "/me?view=products" },
-    { title: "نیازهای من", value: metrics ? toFa(metrics.needs) : "…", detail: "نیازهای ثبت‌شده توسط تو", icon: Target, tone: "sky" as Tone, href: "/me?view=needs" },
+    { title: "نیازهای من", value: metrics ? toFa(metrics.needs) : "…", detail: "نیازهای ثبت‌شده توسط تو", icon: Target, tone: "violet" as Tone, href: "/me?view=needs" },
     { title: "ایده‌ها و همراهی‌ها", value: metrics ? toFa(metrics.campaigns) : "…", detail: "کمپین‌های همراهی تو", icon: Lightbulb, tone: "orange" as Tone, href: "/me?view=campaigns" },
     { title: "پرداخت‌های من", value: metrics ? toFa(metrics.paymentsCount) : "…", detail: `${metrics ? toFa(metrics.paymentsTotal) : "۰"} تومان حمایت موفق`, icon: WalletCards, tone: "emerald" as Tone, href: "/me?view=payments" },
   ];
@@ -4700,21 +4700,21 @@ function NeedsDashboardPanel() {
       />
       <DashboardMetricCards
         items={[
-          { label: "نیازهای ثبت‌شده", value: toFa(needs.length), detail: "نیازهای تو", icon: ClipboardList, tone: "sky" },
+          { label: "نیازهای ثبت‌شده", value: toFa(needs.length), detail: "نیازهای تو", icon: ClipboardList, tone: "violet" },
           { label: "حمایت کاربران", value: toFa(wants), detail: "روی نیازهای تو", icon: Heart, tone: "rose" },
           { label: "حاضر به تست", value: toFa(testers), detail: "کاربر علاقه‌مند", icon: CheckCircle2, tone: "emerald" },
         ]}
       />
 
       <SectionShell title="نیازهای من" subtitle="نیازهایی که ثبت کرده‌ای. روی کارت کلیک کن برای مدیریت کامل، ویرایش یا حذف." icon={Target}>
-        <div className="mb-5 rounded-3xl border border-sky-100 bg-gradient-to-l from-sky-50/80 to-white p-3 sm:p-4">
+        <div className="mb-5 rounded-3xl border border-violet-100 bg-gradient-to-l from-violet-50/80 to-white p-3 sm:p-4">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="relative min-w-0 flex-1 lg:max-w-lg">
             <input
               type="text"
               value={needQuery}
               placeholder="جستجو در نیازهای ثبت‌شده..."
-              className="h-12 w-full rounded-2xl border border-sky-100 bg-white pl-11 pr-4 text-sm font-bold placeholder:text-slate-400 focus:border-sky-400 focus:outline-none focus:ring-4 focus:ring-sky-100"
+              className="h-12 w-full rounded-2xl border border-violet-100 bg-white pl-11 pr-4 text-sm font-bold placeholder:text-slate-400 focus:border-violet-400 focus:outline-none focus:ring-4 focus:ring-violet-100"
               onChange={(e) => setNeedQuery(e.target.value)}
             />
             <Search className="absolute left-4 top-4 h-4 w-4 text-slate-400" />
@@ -4725,13 +4725,13 @@ function NeedsDashboardPanel() {
               { value: "live", label: "منتشرشده", count: needs.filter((need) => need.status === "published" || need.status === "approved").length },
               { value: "review", label: "در حال بررسی", count: needs.filter((need) => need.status !== "published" && need.status !== "approved").length },
             ] as const).map((filter) => (
-              <button key={filter.value} type="button" onClick={() => { setNeedStatus(filter.value); setPage(1); }} className={cn("inline-flex h-10 items-center gap-2 rounded-2xl px-3.5 text-[11px] font-black transition", needStatus === filter.value ? "bg-sky-600 text-white shadow-lg shadow-sky-100" : "bg-white text-slate-500 ring-1 ring-sky-100 hover:bg-sky-50 hover:text-sky-700")}>
+              <button key={filter.value} type="button" onClick={() => { setNeedStatus(filter.value); setPage(1); }} className={cn("inline-flex h-10 items-center gap-2 rounded-2xl px-3.5 text-[11px] font-black transition", needStatus === filter.value ? "bg-violet-600 text-white shadow-lg shadow-violet-100" : "bg-white text-slate-500 ring-1 ring-violet-100 hover:bg-violet-50 hover:text-violet-700")}>
                 {filter.label}<span className={cn("rounded-full px-1.5 py-0.5 text-[9px]", needStatus === filter.value ? "bg-white/15" : "bg-slate-50")}>{toFa(filter.count)}</span>
               </button>
             ))}
           </div>
           </div>
-          <div className="mt-3 flex items-center justify-between border-t border-sky-100 pt-3 text-[11px] font-bold text-slate-400"><span>{toFa(filteredNeeds.length)} نتیجه</span><span>{toFa(wants)} حمایت کل</span></div>
+          <div className="mt-3 flex items-center justify-between border-t border-violet-100 pt-3 text-[11px] font-bold text-slate-400"><span>{toFa(filteredNeeds.length)} نتیجه</span><span>{toFa(wants)} حمایت کل</span></div>
         </div>
 
         {loading ? (
@@ -4745,10 +4745,10 @@ function NeedsDashboardPanel() {
             <p className="mt-1 text-sm text-slate-500">از دکمه «ثبت نیاز جدید» در بالا شروع کن</p>
           </div>
         ) : filteredNeeds.length === 0 ? (
-          <div className="rounded-3xl border border-dashed border-sky-200 bg-sky-50/40 p-10 text-center">
-            <Search className="mx-auto h-8 w-8 text-sky-300" />
+          <div className="rounded-3xl border border-dashed border-violet-200 bg-violet-50/40 p-10 text-center">
+            <Search className="mx-auto h-8 w-8 text-violet-300" />
             <p className="mt-3 font-black text-slate-700">نیازی با این جست‌وجو پیدا نشد</p>
-            <button type="button" onClick={() => { setNeedQuery(""); setNeedStatus("all"); }} className="mt-3 text-xs font-black text-sky-700 hover:underline">پاک کردن فیلترها</button>
+            <button type="button" onClick={() => { setNeedQuery(""); setNeedStatus("all"); }} className="mt-3 text-xs font-black text-violet-700 hover:underline">پاک کردن فیلترها</button>
           </div>
         ) : (
           <>
@@ -4770,7 +4770,7 @@ function NeedsDashboardPanel() {
                       className="flex flex-1 flex-col text-right focus:outline-none"
                     >
                       {/* تصویر / هدر کارت */}
-                      <div className="relative h-32 overflow-hidden bg-gradient-to-br from-violet-50 via-sky-50 to-white">
+                      <div className="relative h-32 overflow-hidden bg-gradient-to-br from-violet-50 via-violet-50 to-white">
                         {n.cover ? (
                           <img 
                             src={n.cover} 
@@ -4785,7 +4785,7 @@ function NeedsDashboardPanel() {
                         
                         {/* بج وضعیت */}
                         <div className="absolute right-3 top-3">
-                          <span className="rounded-full bg-white/95 px-3 py-1 text-[10px] font-black text-sky-700 shadow ring-1 ring-sky-100">
+                          <span className="rounded-full bg-white/95 px-3 py-1 text-[10px] font-black text-violet-700 shadow ring-1 ring-violet-100">
                             {reviewStatusFa(n.status)}
                           </span>
                         </div>
@@ -5198,13 +5198,13 @@ function NeedManageDetail({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ coverUrl: nextCover }),
       });
-      if (!res.ok) { setCoverError("ذخیره تصویر نیاز ناموفق بود."); showDashboardToast({ type: "error", title: "ذخیره تصویر نیاز ناموفق بود" }); return; }
+      if (!res.ok) { setCoverError("ذخیره کاور نیاز ناموفق بود."); showDashboardToast({ type: "error", title: "ذخیره کاور نیاز ناموفق بود" }); return; }
       setCover(nextCover);
       onCoverSaved?.(nextCover);
-      showDashboardToast({ type: "success", title: nextCover ? "تصویر نیاز ذخیره شد" : "تصویر نیاز حذف شد" });
+      showDashboardToast({ type: "success", title: nextCover ? "کاور نیاز ذخیره شد" : "کاور نیاز حذف شد" });
     } catch {
       setCoverError("خطا در ارتباط با سرور.");
-      showDashboardToast({ type: "error", title: "ذخیره تصویر نیاز ناموفق بود", description: "خطا در ارتباط با سرور." });
+      showDashboardToast({ type: "error", title: "ذخیره کاور نیاز ناموفق بود", description: "خطا در ارتباط با سرور." });
     } finally {
       setSavingCover(false);
     }
@@ -5222,14 +5222,49 @@ function NeedManageDetail({
       fd.append("kind", "image");
       const up = await fetch("/api/upload", { method: "POST", body: fd, credentials: "include" });
       const data = await up.json();
-      if (!up.ok) { setCoverError(data.message ?? "آپلود تصویر ناموفق بود."); return; }
+      if (!up.ok) { setCoverError(data.message ?? "آپلود کاور ناموفق بود."); return; }
       await saveCoverUrl(data.url ?? "");
     } catch {
-      setCoverError("آپلود تصویر ناموفق بود.");
+      setCoverError("آپلود کاور ناموفق بود.");
     } finally {
       setSavingCover(false);
     }
   }
+
+  const needChangesPanel = hasNeedChanges ? (
+    <section className="rounded-3xl border border-violet-200 bg-white p-4 shadow-[0_18px_55px_rgba(124,58,237,0.12)]">
+      <div className="flex items-center gap-3">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-violet-100 text-violet-700">
+          <Save className="h-4 w-4" />
+        </span>
+        <div>
+          <p className="text-xs font-black text-violet-900">ثبت تغییرات</p>
+          <p className="mt-1 text-[10px] font-bold leading-5 text-slate-400">تغییرات ذخیره‌نشده داری. بعد از ثبت، کارت و صفحه عمومی به‌روز می‌شوند.</p>
+        </div>
+      </div>
+      {needEditError ? <p className="mt-3 rounded-2xl bg-rose-50 px-3 py-2 text-[10px] font-black leading-5 text-rose-600 ring-1 ring-rose-100">{needEditError}</p> : null}
+      <div className="mt-4 grid grid-cols-2 gap-2">
+        <button
+          type="button"
+          disabled={savingNeedChanges}
+          onClick={() => { setNeedValues(savedNeedValues); setNeedEditError(null); }}
+          className="inline-flex h-11 items-center justify-center rounded-2xl border border-violet-100 bg-white px-3 text-[11px] font-black text-slate-500 transition hover:bg-violet-50 disabled:opacity-60"
+        >
+          لغو تغییرات
+        </button>
+        <button
+          type="button"
+          disabled={savingNeedChanges}
+          onClick={() => { void saveNeedInfoChanges(); }}
+          className="inline-flex h-11 items-center justify-center gap-2 rounded-2xl bg-gradient-to-l from-violet-700 to-fuchsia-600 px-3 text-[11px] font-black text-white transition hover:-translate-y-0.5 disabled:opacity-60"
+        >
+          {savingNeedChanges ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+          {savingNeedChanges ? "در حال ثبت…" : "ثبت تغییرات"}
+        </button>
+      </div>
+    </section>
+  ) : null;
+
 
   return (
     <div className="dashboard-panel-enter space-y-5">
@@ -5244,9 +5279,9 @@ function NeedManageDetail({
             <div className="absolute inset-0 bg-[radial-gradient(rgba(255,255,255,.2)_0.8px,transparent_1px)] bg-[length:6px_6px]" />
           )}
           <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-violet-950/55 to-slate-950/15" />
-          <button type="button" onClick={onBack} className="absolute right-4 top-4 inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-slate-950/35 px-3.5 py-2 text-[11px] font-black text-white backdrop-blur transition hover:bg-slate-950/55"><ChevronRight className="h-4 w-4" /> فهرست نیازها</button>
-          <span className="absolute left-4 top-4 rounded-full bg-white/90 px-3 py-1.5 text-[10px] font-black text-violet-700 shadow">{reviewStatusFa(item.status)}</span>
-          <div className="relative flex min-h-52 items-end px-4 pb-5 pt-20 sm:min-h-60 sm:px-6 sm:pb-6">
+          <button type="button" onClick={onBack} className="absolute right-4 top-4 z-30 inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-slate-950/45 px-3.5 py-2 text-[11px] font-black text-white backdrop-blur transition hover:bg-slate-950/65"><ChevronRight className="h-4 w-4" /> فهرست نیازها</button>
+          <span className="absolute left-4 top-4 z-20 rounded-full bg-white/90 px-3 py-1.5 text-[10px] font-black text-violet-700 shadow">{reviewStatusFa(item.status)}</span>
+          <div className="relative z-10 flex min-h-52 items-end px-4 pb-5 pt-20 sm:min-h-60 sm:px-6 sm:pb-6">
             <div className="max-w-4xl text-white">
               <div className="mb-2 flex flex-wrap items-center gap-2 text-[10px] font-black"><span className="rounded-full bg-white/15 px-2.5 py-1 backdrop-blur">{needValues.category || "بدون دسته‌بندی"}</span><span className="text-violet-100/70">ثبت در {createdFa}</span></div>
               <h2 className="break-words text-xl font-black leading-8 sm:text-3xl">{needValues.title || item.title}</h2>
@@ -5269,7 +5304,7 @@ function NeedManageDetail({
 
       <nav className="dashboard-card grid gap-2 p-2 sm:grid-cols-3" aria-label="بخش‌های مدیریت نیاز">
         {([
-          { id: "info", label: "اطلاعات اصلی", hint: "معرفی، مسئله و تصویر", icon: ClipboardList },
+          { id: "info", label: "اطلاعات اصلی", hint: "معرفی، مسئله و کاور", icon: ClipboardList },
           { id: "public", label: "صفحه عمومی", hint: "ارتباط‌ها و مسیر ساخت", icon: LayoutGrid },
           { id: "discussions", label: "گفت‌وگوها", hint: "پرسش‌ها و پاسخ‌ها", icon: MessageCircle },
         ] as const).map((tab) => {
@@ -5313,14 +5348,14 @@ function NeedManageDetail({
           </div>
 
           <aside className="space-y-4 xl:sticky xl:top-24">
-            <SectionShell title="تصویر کار" icon={ImageIcon}>
+            <SectionShell title="کاور نیاز" icon={ImageIcon}>
               <div className="overflow-hidden rounded-2xl border border-violet-100 bg-violet-50">
                 {cover ? <img src={cover} alt={item.title} className="h-48 w-full object-cover" /> : <div className="grid h-48 w-full place-items-center text-violet-300"><ImageIcon className="h-11 w-11" /></div>}
               </div>
               <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-1">
-                <button type="button" disabled={savingCover} onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.cover, () => coverInputRef.current?.click())} className="inline-flex h-11 items-center justify-center gap-2 rounded-2xl bg-violet-600 px-3 text-[11px] font-black text-white transition hover:bg-violet-700 disabled:opacity-60"><Upload className={cn("h-4 w-4", savingCover && "animate-pulse")} />{cover ? "تغییر تصویر" : "بارگذاری تصویر"}</button>
+                <button type="button" disabled={savingCover} onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.cover, () => coverInputRef.current?.click())} className="inline-flex h-11 items-center justify-center gap-2 rounded-2xl bg-violet-600 px-3 text-[11px] font-black text-white transition hover:bg-violet-700 disabled:opacity-60"><Upload className={cn("h-4 w-4", savingCover && "animate-pulse")} />{cover ? "تغییر کاور" : "بارگذاری کاور"}</button>
                 <input ref={coverInputRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" disabled={savingCover} onChange={(e) => { void uploadCover(e.target.files?.[0]); e.currentTarget.value = ""; }} />
-                {cover ? <button type="button" disabled={savingCover} onClick={() => { void saveCoverUrl(""); }} className="inline-flex h-11 items-center justify-center gap-2 rounded-2xl border border-rose-100 bg-white px-3 text-[11px] font-black text-rose-600 transition hover:bg-rose-50 disabled:opacity-60"><Trash2 className="h-4 w-4" /> حذف تصویر</button> : null}
+                {cover ? <button type="button" disabled={savingCover} onClick={() => { void saveCoverUrl(""); }} className="inline-flex h-11 items-center justify-center gap-2 rounded-2xl border border-rose-100 bg-white px-3 text-[11px] font-black text-rose-600 transition hover:bg-rose-50 disabled:opacity-60"><Trash2 className="h-4 w-4" /> حذف کاور</button> : null}
               </div>
               {coverError ? <p className="mt-2 text-xs font-black text-rose-500">{coverError}</p> : null}
             </SectionShell>
@@ -5331,7 +5366,7 @@ function NeedManageDetail({
                   { label: "عنوان و خلاصه کامل", done: Boolean(needValues.title && needValues.summary) },
                   { label: "توضیح کامل نیاز", done: Boolean(needValues.description) },
                   { label: "مخاطب و راه‌حل فعلی", done: Boolean(needValues.targetAudience && needValues.currentSolutionsText) },
-                  { label: "تصویر کار", done: Boolean(cover) },
+                  { label: "کاور نیاز", done: Boolean(cover) },
                 ].map((check) => <div key={check.label} className={cn("flex items-center gap-2 rounded-2xl px-3 py-2.5 text-[11px] font-black", check.done ? "bg-emerald-50 text-emerald-700" : "bg-slate-50 text-slate-400")}><span className={cn("grid h-6 w-6 place-items-center rounded-full", check.done ? "bg-emerald-100" : "bg-white ring-1 ring-slate-200")}>{check.done ? <CheckCircle2 className="h-3.5 w-3.5" /> : <Clock className="h-3.5 w-3.5" />}</span>{check.label}</div>)}
               </div>
             </SectionShell>
@@ -5339,6 +5374,7 @@ function NeedManageDetail({
             <SectionShell title="دسترسی سریع" icon={Rocket}>
               <div className="grid gap-2"><Link href={`/creator/campaigns/new?need=${encodeURIComponent(item.slug)}`} className="inline-flex h-11 items-center justify-center gap-2 rounded-2xl border border-violet-100 bg-white px-4 text-xs font-black text-violet-700 transition hover:bg-violet-50"><Rocket className="h-4 w-4" /> شروع همراهی</Link><Link href={`/creator/products/new?need=${encodeURIComponent(item.slug)}`} className="inline-flex h-11 items-center justify-center gap-2 rounded-2xl border border-violet-100 bg-white px-4 text-xs font-black text-violet-700 transition hover:bg-violet-50"><Box className="h-4 w-4" /> ثبت محصول مرتبط</Link></div>
             </SectionShell>
+            {needChangesPanel}
           </aside>
         </section>
       ) : null}
@@ -5361,19 +5397,13 @@ function NeedManageDetail({
               <div className="h-36 bg-gradient-to-br from-violet-100 via-fuchsia-50 to-white">{cover ? <img src={cover} alt={needValues.title} className="h-full w-full object-cover" /> : <div className="grid h-full place-items-center text-violet-300"><ClipboardList className="h-10 w-10" /></div>}</div>
               <div className="p-4"><div className="flex flex-wrap gap-1.5"><span className="rounded-full bg-violet-50 px-2.5 py-1 text-[10px] font-black text-violet-700">{needValues.category || "نیاز"}</span></div><h3 className="mt-3 text-sm font-black leading-6 text-slate-950">{needValues.title || item.title}</h3><p className="mt-1 line-clamp-3 text-[11px] font-bold leading-6 text-slate-500">{needValues.summary || item.subtitle}</p><div className="mt-3 grid grid-cols-2 gap-2 text-center text-[10px] font-black"><span className="rounded-xl bg-rose-50 py-2 text-rose-600">{toFa(item.wants)} حمایت</span><span className="rounded-xl bg-emerald-50 py-2 text-emerald-600">{toFa(item.testers)} تستر</span></div></div>
             </section>
-            <div className="rounded-3xl border border-violet-100 bg-violet-50/60 p-4"><p className="text-xs font-black text-violet-800">راهنمای صفحه عمومی</p><p className="mt-2 text-[11px] font-bold leading-6 text-violet-700/70">فقط بخش‌هایی که داده دارند نمایش داده می‌شوند. محصول مرتبط و نیاز مشابه با slug به صفحه اصلی خود متصل خواهند شد.</p></div>
+            {needChangesPanel}
           </aside>
         </section>
       ) : null}
 
       {manageTab === "discussions" ? <EntityDiscussionManager basePath={`/api/needs/${encodeURIComponent(item.slug)}`} entityLabel="نیاز" /> : null}
 
-      {hasNeedChanges ? (
-        <div className="sticky bottom-3 z-20 flex flex-col gap-3 rounded-3xl border border-violet-200 bg-white/95 p-3 shadow-[0_20px_60px_rgba(124,58,237,0.20)] backdrop-blur sm:flex-row sm:items-center sm:justify-between sm:p-4">
-          <div className="flex items-center gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-violet-50 text-violet-600"><Save className="h-4 w-4" /></span><div><p className="text-xs font-black text-slate-900">تغییرات ذخیره‌نشده داری</p><p className="mt-0.5 text-[10px] font-bold text-slate-400">پس از ذخیره، اطلاعات کارت و صفحه عمومی به‌روز می‌شود.</p></div></div>
-          <div className="grid grid-cols-2 gap-2"><button type="button" disabled={savingNeedChanges} onClick={() => { setNeedValues(savedNeedValues); setNeedEditError(null); }} className="inline-flex h-11 items-center justify-center rounded-2xl border border-slate-200 bg-white px-4 text-[11px] font-black text-slate-500 transition hover:bg-slate-50">لغو تغییرات</button><button type="button" disabled={savingNeedChanges} onClick={() => { void saveNeedInfoChanges(); }} className="inline-flex h-11 items-center justify-center gap-2 rounded-2xl bg-gradient-to-l from-violet-600 to-fuchsia-600 px-5 text-[11px] font-black text-white transition hover:-translate-y-0.5 disabled:opacity-60">{savingNeedChanges ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}{savingNeedChanges ? "در حال ثبت…" : "ذخیره تغییرات"}</button></div>
-        </div>
-      ) : null}
     </div>
   );
 }
@@ -6457,7 +6487,7 @@ function SupportDashboardPanel() {
                 onChange={setTicketCategory}
                 options={[
                   { label: "محصولات", value: "products", hint: "ثبت، ویرایش یا انتشار محصول", tone: "violet" },
-                  { label: "نیازها", value: "needs", hint: "ثبت نیاز، پاسخ‌ها و اتصال به سازنده", tone: "sky" },
+                  { label: "نیازها", value: "needs", hint: "ثبت نیاز، پاسخ‌ها و اتصال به سازنده", tone: "violet" },
                   { label: "همراهی‌ها", value: "campaigns", hint: "کمپین، پاداش و گزارش ساخت", tone: "emerald" },
                   { label: "پرداخت و پاداش", value: "payments", hint: "رسید، پرداخت، پاداش و بازگشت وجه", tone: "orange" },
                   { label: "حساب کاربری", value: "account", hint: "ورود، احراز، پروفایل و تنظیمات", tone: "slate" },

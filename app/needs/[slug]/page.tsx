@@ -1954,13 +1954,6 @@ export default function NeedDetailsPage() {
                 </span>
               </div>
 
-              {need.cover ? (
-                <div className="overflow-hidden rounded-[1.5rem] border border-violet-100 bg-slate-50">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={need.cover} alt={need.title} className="max-h-[420px] w-full object-cover" />
-                </div>
-              ) : null}
-
               <div>
                 <h1 className="safe-line max-w-4xl text-2xl font-black leading-[1.62] tracking-[-0.04em] text-[#18133D] sm:text-4xl lg:text-5xl">
                   {need.title}
