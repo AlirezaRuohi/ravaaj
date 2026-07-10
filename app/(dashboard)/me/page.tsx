@@ -4375,29 +4375,29 @@ function DashboardStructuredRowsEditor({
   }
 
   return (
-    <div className="rounded-[1.35rem] border border-slate-100 bg-white/75 p-3 shadow-sm shadow-slate-100/60">
-      <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+    <div className="rounded-[1.5rem] border border-violet-100/80 bg-gradient-to-b from-white to-violet-50/30 p-3.5 shadow-[0_12px_32px_rgba(76,29,149,0.05)] sm:p-4">
+      <div className="mb-4 flex flex-col gap-2 border-b border-violet-100/70 pb-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <p className="text-sm font-black text-slate-900">{title}</p>
           {hint ? <p className="mt-1 text-[11px] font-bold leading-5 text-slate-400">{hint}</p> : null}
         </div>
-        <button type="button" onClick={() => setRows((current) => [...current, { ...emptyRow }])} className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-violet-700 px-3 text-[11px] font-black text-white transition hover:bg-violet-800">
+        <button type="button" onClick={() => setRows((current) => [...current, { ...emptyRow }])} className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-2xl bg-gradient-to-l from-violet-700 to-violet-600 px-4 text-[11px] font-black text-white shadow-sm shadow-violet-100 transition hover:-translate-y-0.5 hover:shadow-md">
           <Plus className="h-3.5 w-3.5" /> {addLabel}
         </button>
       </div>
       {rows.length === 0 ? (
-        <button type="button" onClick={() => setRows([{ ...emptyRow }])} className="flex w-full items-center justify-center rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-5 text-center text-xs font-black text-slate-400 transition hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700">
+        <button type="button" onClick={() => setRows([{ ...emptyRow }])} className="flex w-full items-center justify-center rounded-2xl border border-dashed border-violet-200 bg-white/80 px-4 py-6 text-center text-xs font-black text-violet-400 transition hover:border-violet-300 hover:bg-violet-50 hover:text-violet-700">
           هنوز موردی ثبت نشده؛ برای اضافه کردن کلیک کن.
         </button>
       ) : (
         <div className="space-y-3">
           {rows.map((row, index) => (
-            <div key={index} className="rounded-2xl border border-slate-100 bg-slate-50/70 p-3">
+            <div key={index} className="rounded-[1.25rem] border border-violet-100 bg-white p-3.5 shadow-sm shadow-violet-100/50">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <span className="text-[11px] font-black text-slate-500">مورد {(index + 1).toLocaleString("fa-IR")}</span>
+                <span className="rounded-full bg-violet-50 px-2.5 py-1 text-[10px] font-black text-violet-700">مورد {(index + 1).toLocaleString("fa-IR")}</span>
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <button type="button" onClick={() => moveRow(index, -1)} disabled={index === 0} className="inline-flex h-8 items-center justify-center rounded-xl border border-slate-100 bg-white px-2.5 text-[10px] font-black text-slate-500 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40">بالا</button>
-                  <button type="button" onClick={() => moveRow(index, 1)} disabled={index === rows.length - 1} className="inline-flex h-8 items-center justify-center rounded-xl border border-slate-100 bg-white px-2.5 text-[10px] font-black text-slate-500 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40">پایین</button>
+                  <button type="button" onClick={() => moveRow(index, -1)} disabled={index === 0} className="inline-flex h-8 items-center justify-center rounded-xl border border-violet-100 bg-violet-50/60 px-2.5 text-[10px] font-black text-violet-600 transition hover:bg-violet-100 disabled:cursor-not-allowed disabled:opacity-40">بالا</button>
+                  <button type="button" onClick={() => moveRow(index, 1)} disabled={index === rows.length - 1} className="inline-flex h-8 items-center justify-center rounded-xl border border-violet-100 bg-violet-50/60 px-2.5 text-[10px] font-black text-violet-600 transition hover:bg-violet-100 disabled:cursor-not-allowed disabled:opacity-40">پایین</button>
                   <button type="button" onClick={() => removeRow(index)} className="inline-flex h-8 items-center justify-center gap-1 rounded-xl border border-rose-100 bg-white px-2.5 text-[10px] font-black text-rose-500 transition hover:bg-rose-50">
                     <Trash2 className="h-3.5 w-3.5" /> حذف
                   </button>
@@ -4968,6 +4968,14 @@ function EntityDiscussionManager({ basePath, entityLabel }: { basePath: string; 
   );
 }
 
+function NeedManageFieldCard({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <div className={cn("rounded-[1.4rem] border border-violet-100/80 bg-gradient-to-b from-white to-violet-50/30 p-3.5 shadow-[0_10px_28px_rgba(76,29,149,0.04)] transition focus-within:border-violet-200 focus-within:shadow-[0_14px_34px_rgba(76,29,149,0.08)]", className)}>
+      {children}
+    </div>
+  );
+}
+
 // صفحهٔ مدیریتِ یک نیاز در داشبورد: فرم کامل مدیریت نیاز، تصویر، بخش‌های عمومی و گفت‌وگوها.
 function NeedManageDetail({
   item,
@@ -5155,21 +5163,21 @@ function NeedManageDetail({
       <UploadRulesDialog rule={uploadRule?.rule ?? null} onClose={() => setUploadRule(null)} onContinue={() => uploadRule?.onContinue()} />
 
       <section className="dashboard-card overflow-hidden p-0">
-        <div className="relative min-h-52 overflow-hidden bg-gradient-to-br from-sky-950 via-sky-800 to-cyan-700 sm:min-h-60">
+        <div className="relative min-h-52 overflow-hidden bg-gradient-to-br from-violet-950 via-violet-800 to-fuchsia-700 sm:min-h-60">
           {cover ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={cover} alt={item.title} className="absolute inset-0 h-full w-full object-cover" />
           ) : (
             <div className="absolute inset-0 bg-[radial-gradient(rgba(255,255,255,.2)_0.8px,transparent_1px)] bg-[length:6px_6px]" />
           )}
-          <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-sky-950/55 to-slate-950/15" />
+          <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-violet-950/55 to-slate-950/15" />
           <button type="button" onClick={onBack} className="absolute right-4 top-4 inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-slate-950/35 px-3.5 py-2 text-[11px] font-black text-white backdrop-blur transition hover:bg-slate-950/55"><ChevronRight className="h-4 w-4" /> فهرست نیازها</button>
-          <span className="absolute left-4 top-4 rounded-full bg-white/90 px-3 py-1.5 text-[10px] font-black text-sky-700 shadow">{reviewStatusFa(item.status)}</span>
+          <span className="absolute left-4 top-4 rounded-full bg-white/90 px-3 py-1.5 text-[10px] font-black text-violet-700 shadow">{reviewStatusFa(item.status)}</span>
           <div className="relative flex min-h-52 items-end px-4 pb-5 pt-20 sm:min-h-60 sm:px-6 sm:pb-6">
             <div className="max-w-4xl text-white">
-              <div className="mb-2 flex flex-wrap items-center gap-2 text-[10px] font-black"><span className="rounded-full bg-white/15 px-2.5 py-1 backdrop-blur">{needValues.category || "بدون دسته‌بندی"}</span>{needValues.solutionStatus ? <span className="rounded-full bg-white/15 px-2.5 py-1 backdrop-blur">{needValues.solutionStatus}</span> : null}<span className="text-sky-100/70">ثبت در {createdFa}</span></div>
+              <div className="mb-2 flex flex-wrap items-center gap-2 text-[10px] font-black"><span className="rounded-full bg-white/15 px-2.5 py-1 backdrop-blur">{needValues.category || "بدون دسته‌بندی"}</span>{needValues.solutionStatus ? <span className="rounded-full bg-white/15 px-2.5 py-1 backdrop-blur">{needValues.solutionStatus}</span> : null}<span className="text-violet-100/70">ثبت در {createdFa}</span></div>
               <h2 className="break-words text-xl font-black leading-8 sm:text-3xl">{needValues.title || item.title}</h2>
-              <p className="mt-2 line-clamp-2 text-xs font-bold leading-6 text-sky-100/80 sm:text-sm">{needValues.summary || item.subtitle}</p>
+              <p className="mt-2 line-clamp-2 text-xs font-bold leading-6 text-violet-100/80 sm:text-sm">{needValues.summary || item.subtitle}</p>
             </div>
           </div>
         </div>
@@ -5180,7 +5188,7 @@ function NeedManageDetail({
           <ManageStat icon={CircleDollarSign} label="آماده پرداخت" value={toFa(item.willingToPay ?? 0)} tone="orange" />
           <ManageStat icon={Users} label="دنبال‌کننده" value={toFa(item.followers ?? 0)} tone="violet" />
           <div className="grid gap-2 sm:col-span-2 sm:grid-cols-2 xl:col-span-1 xl:grid-cols-1">
-            {isLive ? <Link href={`/needs/${encodeURIComponent(item.slug)}`} className="inline-flex h-11 items-center justify-center gap-2 rounded-2xl bg-sky-600 px-4 text-[11px] font-black text-white transition hover:bg-sky-700"><Globe2 className="h-4 w-4" /> صفحه عمومی</Link> : <span className="inline-flex h-11 items-center justify-center gap-2 rounded-2xl bg-slate-50 px-4 text-[11px] font-black text-slate-400 ring-1 ring-slate-100"><Clock className="h-4 w-4" /> در انتظار تأیید</span>}
+            {isLive ? <Link href={`/needs/${encodeURIComponent(item.slug)}`} className="inline-flex h-11 items-center justify-center gap-2 rounded-2xl bg-violet-600 px-4 text-[11px] font-black text-white transition hover:bg-violet-700"><Globe2 className="h-4 w-4" /> صفحه عمومی</Link> : <span className="inline-flex h-11 items-center justify-center gap-2 rounded-2xl bg-slate-50 px-4 text-[11px] font-black text-slate-400 ring-1 ring-slate-100"><Clock className="h-4 w-4" /> در انتظار تأیید</span>}
             <button type="button" onClick={onDelete} className="inline-flex h-11 items-center justify-center gap-2 rounded-2xl border border-rose-100 bg-white px-4 text-[11px] font-black text-rose-500 transition hover:bg-rose-50"><Trash2 className="h-4 w-4" /> حذف نیاز</button>
           </div>
         </div>
@@ -5194,7 +5202,7 @@ function NeedManageDetail({
         ] as const).map((tab) => {
           const Icon = tab.icon;
           const active = manageTab === tab.id;
-          return <button key={tab.id} type="button" onClick={() => setManageTab(tab.id)} className={cn("flex items-center gap-3 rounded-2xl border p-3 text-right transition", active ? "border-sky-200 bg-sky-50 text-sky-800 shadow-[0_12px_30px_rgba(14,165,233,0.10)]" : "border-transparent bg-white text-slate-500 hover:border-slate-100 hover:bg-slate-50")}><span className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-xl", active ? "bg-sky-600 text-white" : "bg-slate-50 text-slate-400")}><Icon className="h-4 w-4" /></span><span><span className="block text-xs font-black sm:text-sm">{tab.label}</span><span className="mt-0.5 block text-[10px] font-bold opacity-65">{tab.hint}</span></span></button>;
+          return <button key={tab.id} type="button" onClick={() => setManageTab(tab.id)} className={cn("flex items-center gap-3 rounded-2xl border p-3 text-right transition", active ? "border-violet-200 bg-violet-50 text-violet-800 shadow-[0_12px_30px_rgba(124,58,237,0.10)]" : "border-transparent bg-white text-slate-500 hover:border-slate-100 hover:bg-slate-50")}><span className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-xl", active ? "bg-violet-600 text-white" : "bg-slate-50 text-slate-400")}><Icon className="h-4 w-4" /></span><span><span className="block text-xs font-black sm:text-sm">{tab.label}</span><span className="mt-0.5 block text-[10px] font-bold opacity-65">{tab.hint}</span></span></button>;
         })}
       </nav>
 
@@ -5203,43 +5211,43 @@ function NeedManageDetail({
           <div className="space-y-5">
             <SectionShell title="معرفی نیاز" subtitle="اطلاعاتی که روی کارت و ابتدای صفحه عمومی نمایش داده می‌شوند." icon={ClipboardList}>
               {needEditError ? <p className="mb-4 rounded-2xl bg-rose-50 px-3 py-2.5 text-[11px] font-black text-rose-600 ring-1 ring-rose-100">{needEditError}</p> : null}
-              <div className="grid gap-3 md:grid-cols-2">
-                <DashboardEditInput label="عنوان نیاز" value={needValues.title} onChange={(v) => setNeedField("title", v)} />
-                <DashboardEditInput label="دسته‌بندی" value={needValues.category} onChange={(v) => setNeedField("category", v)} />
-                <div className="md:col-span-2"><DashboardEditTextArea label="متن کوتاه کارت" value={needValues.summary} onChange={(v) => setNeedField("summary", v)} maxLength={96} rows={2} hint="همان توضیح کوتاهی که زیر عنوان کارت نیاز دیده می‌شود." /></div>
-                <div className="md:col-span-2"><DashboardEditTextArea label="توضیح کامل نیاز" value={needValues.description} onChange={(v) => setNeedField("description", v)} rows={5} /></div>
+              <div className="grid gap-4 md:grid-cols-2">
+                <NeedManageFieldCard><DashboardEditInput label="عنوان نیاز" value={needValues.title} onChange={(v) => setNeedField("title", v)} placeholder="عنوانی کوتاه و روشن برای نیاز" maxLength={120} /></NeedManageFieldCard>
+                <NeedManageFieldCard><DashboardEditSelect label="دسته‌بندی" value={needValues.category} onChange={(v) => setNeedField("category", v)} placeholder="دسته نیاز را انتخاب کن" options={["کسب‌وکار", "فناوری", "آموزش", "سلامت", "مالی", "خدمات", "سبک زندگی", "سایر"]} /></NeedManageFieldCard>
+                <NeedManageFieldCard className="md:col-span-2"><DashboardEditTextArea label="متن کوتاه کارت" value={needValues.summary} onChange={(v) => setNeedField("summary", v)} placeholder="در یک یا دو جمله بگو این نیاز برای چه کسی و چه کاری است." maxLength={96} rows={2} hint="این متن زیر عنوان کارت نیاز نمایش داده می‌شود." /></NeedManageFieldCard>
+                <NeedManageFieldCard className="md:col-span-2"><DashboardEditTextArea label="توضیح کامل نیاز" value={needValues.description} onChange={(v) => setNeedField("description", v)} placeholder="مسئله، شرایط رخ دادن آن و نتیجه‌ای که انتظار داری را دقیق توضیح بده." maxLength={1800} rows={5} hint="یک توضیح شفاف به کاربران و سازنده‌ها کمک می‌کند نیاز را درست ارزیابی کنند." /></NeedManageFieldCard>
               </div>
             </SectionShell>
 
             <SectionShell title="وضعیت و شواهد نیاز" subtitle="این اطلاعات به کاربران و سازنده‌ها کمک می‌کند اهمیت نیاز را بهتر بسنجند." icon={Target}>
-              <div className="grid gap-3 md:grid-cols-2">
-                <DashboardEditInput label="وضعیت راه‌حل" value={needValues.solutionStatus} onChange={(v) => setNeedField("solutionStatus", v)} placeholder="حل‌نشده / در حال ساخت / محصول مرتبط دارد" />
-                <DashboardEditInput label="مرحله فعلی" value={needValues.stage} onChange={(v) => setNeedField("stage", v)} placeholder="اعتبارسنجی / طراحی / ساخت MVP" />
-                <DashboardEditInput label="فوریت" value={needValues.urgency} onChange={(v) => setNeedField("urgency", v)} placeholder="کم / متوسط / زیاد" />
-                <DashboardEditInput label="قیمت مورد انتظار" value={needValues.expectedPrice} onChange={(v) => setNeedField("expectedPrice", v)} dir="ltr" />
-                <DashboardEditInput label="مخاطب هدف" value={needValues.targetAudience} onChange={(v) => setNeedField("targetAudience", v)} />
-                <DashboardEditInput label="لینک مرجع / نمونه" value={needValues.referenceUrl} onChange={(v) => setNeedField("referenceUrl", v)} dir="ltr" />
-                <div className="md:col-span-2"><DashboardEditTextArea label="برچسب‌ها" value={needValues.tagsText} onChange={(v) => setNeedField("tagsText", v)} rows={2} hint="هر برچسب را با ویرگول یا در یک خط جدا بنویس." /></div>
+              <div className="grid gap-4 md:grid-cols-2">
+                <NeedManageFieldCard><DashboardEditSelect label="وضعیت راه‌حل" value={needValues.solutionStatus} onChange={(v) => setNeedField("solutionStatus", v)} placeholder="وضعیت فعلی را انتخاب کن" options={["حل‌نشده", "راه‌حل موقت دارد", "محصول مرتبط دارد", "در حال ساخت", "حل‌شده"]} /></NeedManageFieldCard>
+                <NeedManageFieldCard><DashboardEditSelect label="مرحله فعلی" value={needValues.stage} onChange={(v) => setNeedField("stage", v)} placeholder="مرحله نیاز را انتخاب کن" options={["ایده اولیه", "اعتبارسنجی", "طراحی راه‌حل", "ساخت MVP", "آماده تست", "عرضه‌شده"]} /></NeedManageFieldCard>
+                <NeedManageFieldCard><DashboardEditSelect label="فوریت نیاز" value={needValues.urgency} onChange={(v) => setNeedField("urgency", v)} placeholder="میزان فوریت را انتخاب کن" options={["کم", "متوسط", "زیاد", "فوری"]} /></NeedManageFieldCard>
+                <NeedManageFieldCard><DashboardEditInput label="قیمت مورد انتظار" value={needValues.expectedPrice} onChange={(v) => setNeedField("expectedPrice", v.replace(/\D/g, ""))} placeholder="مثلاً ۳۰۰۰۰۰ تومان" dir="ltr" /></NeedManageFieldCard>
+                <NeedManageFieldCard><DashboardEditInput label="مخاطب هدف" value={needValues.targetAudience} onChange={(v) => setNeedField("targetAudience", v)} placeholder="مثلاً فروشگاه‌های کوچک آنلاین" maxLength={140} /></NeedManageFieldCard>
+                <NeedManageFieldCard><DashboardEditInput label="لینک مرجع / نمونه" value={needValues.referenceUrl} onChange={(v) => setNeedField("referenceUrl", v)} placeholder="https://example.com" dir="ltr" /></NeedManageFieldCard>
+                <NeedManageFieldCard className="md:col-span-2"><DashboardEditTextArea label="برچسب‌ها" value={needValues.tagsText} onChange={(v) => setNeedField("tagsText", v)} placeholder="نیاز فوری، بازار واضح، مناسب سازنده‌ها" rows={2} hint="هر برچسب را با ویرگول یا در یک خط جدا بنویس؛ حداکثر ۱۲ برچسب ذخیره می‌شود." /></NeedManageFieldCard>
               </div>
             </SectionShell>
 
             <SectionShell title="مسئله و مسیر راه‌حل" subtitle="شرح دقیق‌تری که در بخش معرفی صفحه نیاز نمایش داده می‌شود." icon={Lightbulb}>
-              <div className="grid gap-3 md:grid-cols-2">
-                <DashboardEditTextArea label="مسئله اصلی" value={needValues.problem} onChange={(v) => setNeedField("problem", v)} rows={4} />
-                <DashboardEditTextArea label="راه‌حل پیشنهادی" value={needValues.solution} onChange={(v) => setNeedField("solution", v)} rows={4} />
-                <div className="md:col-span-2"><DashboardEditTextArea label="راه‌حل فعلی کاربران" value={needValues.currentSolution} onChange={(v) => setNeedField("currentSolution", v)} rows={3} /></div>
-                <div className="md:col-span-2"><DashboardEditInput label="لینک دمو / نمونه اولیه" value={needValues.demoUrl} onChange={(v) => setNeedField("demoUrl", v)} dir="ltr" /></div>
+              <div className="grid gap-4 md:grid-cols-2">
+                <NeedManageFieldCard><DashboardEditTextArea label="مسئله اصلی" value={needValues.problem} onChange={(v) => setNeedField("problem", v)} placeholder="مهم‌ترین مسئله‌ای که باید حل شود چیست؟" rows={4} maxLength={700} /></NeedManageFieldCard>
+                <NeedManageFieldCard><DashboardEditTextArea label="راه‌حل پیشنهادی" value={needValues.solution} onChange={(v) => setNeedField("solution", v)} placeholder="یک راه‌حل مناسب چه ویژگی‌ها و نتیجه‌ای دارد؟" rows={4} maxLength={700} /></NeedManageFieldCard>
+                <NeedManageFieldCard className="md:col-span-2"><DashboardEditTextArea label="راه‌حل فعلی کاربران" value={needValues.currentSolution} onChange={(v) => setNeedField("currentSolution", v)} placeholder="کاربران در حال حاضر چگونه این مسئله را مدیریت می‌کنند؟" rows={3} maxLength={600} /></NeedManageFieldCard>
+                <NeedManageFieldCard className="md:col-span-2"><DashboardEditInput label="لینک دمو / نمونه اولیه" value={needValues.demoUrl} onChange={(v) => setNeedField("demoUrl", v)} placeholder="https://demo.example.com" dir="ltr" /></NeedManageFieldCard>
               </div>
             </SectionShell>
           </div>
 
           <aside className="space-y-4 xl:sticky xl:top-24">
             <SectionShell title="تصویر نیاز" icon={ImageIcon}>
-              <div className="overflow-hidden rounded-2xl border border-sky-100 bg-sky-50">
-                {cover ? <img src={cover} alt={item.title} className="h-48 w-full object-cover" /> : <div className="grid h-48 w-full place-items-center text-sky-300"><ImageIcon className="h-11 w-11" /></div>}
+              <div className="overflow-hidden rounded-2xl border border-violet-100 bg-violet-50">
+                {cover ? <img src={cover} alt={item.title} className="h-48 w-full object-cover" /> : <div className="grid h-48 w-full place-items-center text-violet-300"><ImageIcon className="h-11 w-11" /></div>}
               </div>
               <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-1">
-                <button type="button" disabled={savingCover} onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.cover, () => coverInputRef.current?.click())} className="inline-flex h-11 items-center justify-center gap-2 rounded-2xl bg-sky-600 px-3 text-[11px] font-black text-white transition hover:bg-sky-700 disabled:opacity-60"><Upload className={cn("h-4 w-4", savingCover && "animate-pulse")} />{cover ? "تغییر تصویر" : "بارگذاری تصویر"}</button>
+                <button type="button" disabled={savingCover} onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.cover, () => coverInputRef.current?.click())} className="inline-flex h-11 items-center justify-center gap-2 rounded-2xl bg-violet-600 px-3 text-[11px] font-black text-white transition hover:bg-violet-700 disabled:opacity-60"><Upload className={cn("h-4 w-4", savingCover && "animate-pulse")} />{cover ? "تغییر تصویر" : "بارگذاری تصویر"}</button>
                 <input ref={coverInputRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" disabled={savingCover} onChange={(e) => { void uploadCover(e.target.files?.[0]); e.currentTarget.value = ""; }} />
                 {cover ? <button type="button" disabled={savingCover} onClick={() => { void saveCoverUrl(""); }} className="inline-flex h-11 items-center justify-center gap-2 rounded-2xl border border-rose-100 bg-white px-3 text-[11px] font-black text-rose-600 transition hover:bg-rose-50 disabled:opacity-60"><Trash2 className="h-4 w-4" /> حذف تصویر</button> : null}
               </div>
@@ -5258,7 +5266,7 @@ function NeedManageDetail({
             </SectionShell>
 
             <SectionShell title="دسترسی سریع" icon={Rocket}>
-              <div className="grid gap-2"><Link href={`/creator/campaigns/new?need=${encodeURIComponent(item.slug)}`} className="inline-flex h-11 items-center justify-center gap-2 rounded-2xl border border-violet-100 bg-white px-4 text-xs font-black text-violet-700 transition hover:bg-violet-50"><Rocket className="h-4 w-4" /> شروع همراهی</Link><Link href={`/creator/products/new?need=${encodeURIComponent(item.slug)}`} className="inline-flex h-11 items-center justify-center gap-2 rounded-2xl border border-sky-100 bg-white px-4 text-xs font-black text-sky-700 transition hover:bg-sky-50"><Box className="h-4 w-4" /> ثبت محصول مرتبط</Link></div>
+              <div className="grid gap-2"><Link href={`/creator/campaigns/new?need=${encodeURIComponent(item.slug)}`} className="inline-flex h-11 items-center justify-center gap-2 rounded-2xl border border-violet-100 bg-white px-4 text-xs font-black text-violet-700 transition hover:bg-violet-50"><Rocket className="h-4 w-4" /> شروع همراهی</Link><Link href={`/creator/products/new?need=${encodeURIComponent(item.slug)}`} className="inline-flex h-11 items-center justify-center gap-2 rounded-2xl border border-violet-100 bg-white px-4 text-xs font-black text-violet-700 transition hover:bg-violet-50"><Box className="h-4 w-4" /> ثبت محصول مرتبط</Link></div>
             </SectionShell>
           </aside>
         </section>
@@ -5272,14 +5280,14 @@ function NeedManageDetail({
               <DashboardStructuredRowsEditor title="محصولات مرتبط" hint="اگر slug محصول وجود داشته باشد، اطلاعات اصلی محصول جایگزین می‌شود." value={needValues.relatedProductsText} onChange={(v) => setNeedField("relatedProductsText", v)} emptyRow={{ slug: "", title: "", subtitle: "" }} addLabel="افزودن محصول" fields={[{ key: "slug", label: "Slug محصول", placeholder: "product-slug" }, { key: "title", label: "عنوان نمایشی", placeholder: "نام محصول" }, { key: "subtitle", label: "توضیح کوتاه", placeholder: "توضیح کارت محصول" }]} />
               <DashboardStructuredRowsEditor title="نیازهای مشابه" hint="نیازهای مرتبط را برای ادامه جست‌وجوی کاربران اضافه کن." value={needValues.similarNeedsText} onChange={(v) => setNeedField("similarNeedsText", v)} emptyRow={{ slug: "", title: "", support: "" }} addLabel="افزودن نیاز" fields={[{ key: "slug", label: "Slug نیاز", placeholder: "need-slug" }, { key: "title", label: "عنوان نمایشی", placeholder: "عنوان نیاز مشابه" }, { key: "support", label: "تعداد حمایت", placeholder: "0" }]} />
               <DashboardStructuredRowsEditor title="مسیر یک نیاز تا محصول" hint="ترتیب آیتم‌ها همان ترتیب نمایش در صفحه جزئیات است." value={needValues.timelineStepsText} onChange={(v) => setNeedField("timelineStepsText", v)} emptyRow={{ title: "", date: "", done: false }} addLabel="افزودن مرحله" fields={[{ key: "title", label: "عنوان مرحله", placeholder: "مثلاً طراحی MVP" }, { key: "date", label: "زمان / وضعیت", placeholder: "مثلاً هفته آینده" }, { key: "done", label: "وضعیت", type: "select", options: [{ value: "false", label: "در انتظار" }, { value: "true", label: "انجام شده" }] }]} />
-              <DashboardEditTextArea label="آخرین آپدیت سازنده" value={needValues.builderUpdateText} onChange={(v) => setNeedField("builderUpdateText", v)} rows={3} hint="اگر خالی باشد، بخش آخرین آپدیت در صفحه عمومی نمایش داده نمی‌شود." />
+              <NeedManageFieldCard><DashboardEditTextArea label="آخرین آپدیت سازنده" value={needValues.builderUpdateText} onChange={(v) => setNeedField("builderUpdateText", v)} placeholder="آخرین خبر از اعتبارسنجی، طراحی یا ساخت راه‌حل را بنویس." rows={3} maxLength={700} hint="اگر خالی باشد، بخش آخرین آپدیت در صفحه عمومی نمایش داده نمی‌شود." /></NeedManageFieldCard>
             </div>
           </SectionShell>
 
           <aside className="space-y-4 xl:sticky xl:top-24">
-            <section className="overflow-hidden rounded-3xl border border-sky-100 bg-white shadow-[0_18px_55px_rgba(14,165,233,0.08)]">
-              <div className="h-36 bg-gradient-to-br from-sky-100 via-cyan-50 to-white">{cover ? <img src={cover} alt={needValues.title} className="h-full w-full object-cover" /> : <div className="grid h-full place-items-center text-sky-300"><ClipboardList className="h-10 w-10" /></div>}</div>
-              <div className="p-4"><div className="flex flex-wrap gap-1.5"><span className="rounded-full bg-sky-50 px-2.5 py-1 text-[10px] font-black text-sky-700">{needValues.category || "نیاز"}</span>{needValues.stage ? <span className="rounded-full bg-violet-50 px-2.5 py-1 text-[10px] font-black text-violet-700">{needValues.stage}</span> : null}</div><h3 className="mt-3 text-sm font-black leading-6 text-slate-950">{needValues.title || item.title}</h3><p className="mt-1 line-clamp-3 text-[11px] font-bold leading-6 text-slate-500">{needValues.summary || item.subtitle}</p><div className="mt-3 grid grid-cols-2 gap-2 text-center text-[10px] font-black"><span className="rounded-xl bg-rose-50 py-2 text-rose-600">{toFa(item.wants)} حمایت</span><span className="rounded-xl bg-emerald-50 py-2 text-emerald-600">{toFa(item.testers)} تستر</span></div></div>
+            <section className="overflow-hidden rounded-3xl border border-violet-100 bg-white shadow-[0_18px_55px_rgba(124,58,237,0.08)]">
+              <div className="h-36 bg-gradient-to-br from-violet-100 via-fuchsia-50 to-white">{cover ? <img src={cover} alt={needValues.title} className="h-full w-full object-cover" /> : <div className="grid h-full place-items-center text-violet-300"><ClipboardList className="h-10 w-10" /></div>}</div>
+              <div className="p-4"><div className="flex flex-wrap gap-1.5"><span className="rounded-full bg-violet-50 px-2.5 py-1 text-[10px] font-black text-violet-700">{needValues.category || "نیاز"}</span>{needValues.stage ? <span className="rounded-full bg-violet-50 px-2.5 py-1 text-[10px] font-black text-violet-700">{needValues.stage}</span> : null}</div><h3 className="mt-3 text-sm font-black leading-6 text-slate-950">{needValues.title || item.title}</h3><p className="mt-1 line-clamp-3 text-[11px] font-bold leading-6 text-slate-500">{needValues.summary || item.subtitle}</p><div className="mt-3 grid grid-cols-2 gap-2 text-center text-[10px] font-black"><span className="rounded-xl bg-rose-50 py-2 text-rose-600">{toFa(item.wants)} حمایت</span><span className="rounded-xl bg-emerald-50 py-2 text-emerald-600">{toFa(item.testers)} تستر</span></div></div>
             </section>
             <div className="rounded-3xl border border-violet-100 bg-violet-50/60 p-4"><p className="text-xs font-black text-violet-800">راهنمای صفحه عمومی</p><p className="mt-2 text-[11px] font-bold leading-6 text-violet-700/70">فقط بخش‌هایی که داده دارند نمایش داده می‌شوند. محصول مرتبط و نیاز مشابه با slug به صفحه اصلی خود متصل خواهند شد.</p></div>
           </aside>
@@ -5289,9 +5297,9 @@ function NeedManageDetail({
       {manageTab === "discussions" ? <EntityDiscussionManager basePath={`/api/needs/${encodeURIComponent(item.slug)}`} entityLabel="نیاز" /> : null}
 
       {hasNeedChanges ? (
-        <div className="sticky bottom-3 z-20 flex flex-col gap-3 rounded-3xl border border-sky-200 bg-white/95 p-3 shadow-[0_20px_60px_rgba(14,165,233,0.20)] backdrop-blur sm:flex-row sm:items-center sm:justify-between sm:p-4">
-          <div className="flex items-center gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-sky-50 text-sky-600"><Save className="h-4 w-4" /></span><div><p className="text-xs font-black text-slate-900">تغییرات ذخیره‌نشده داری</p><p className="mt-0.5 text-[10px] font-bold text-slate-400">پس از ذخیره، اطلاعات کارت و صفحه عمومی به‌روز می‌شود.</p></div></div>
-          <div className="grid grid-cols-2 gap-2"><button type="button" disabled={savingNeedChanges} onClick={() => { setNeedValues(savedNeedValues); setNeedEditError(null); }} className="inline-flex h-11 items-center justify-center rounded-2xl border border-slate-200 bg-white px-4 text-[11px] font-black text-slate-500 transition hover:bg-slate-50">لغو تغییرات</button><button type="button" disabled={savingNeedChanges} onClick={() => { void saveNeedInfoChanges(); }} className="inline-flex h-11 items-center justify-center gap-2 rounded-2xl bg-gradient-to-l from-sky-600 to-cyan-600 px-5 text-[11px] font-black text-white transition hover:-translate-y-0.5 disabled:opacity-60">{savingNeedChanges ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}{savingNeedChanges ? "در حال ثبت…" : "ذخیره تغییرات"}</button></div>
+        <div className="sticky bottom-3 z-20 flex flex-col gap-3 rounded-3xl border border-violet-200 bg-white/95 p-3 shadow-[0_20px_60px_rgba(124,58,237,0.20)] backdrop-blur sm:flex-row sm:items-center sm:justify-between sm:p-4">
+          <div className="flex items-center gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-violet-50 text-violet-600"><Save className="h-4 w-4" /></span><div><p className="text-xs font-black text-slate-900">تغییرات ذخیره‌نشده داری</p><p className="mt-0.5 text-[10px] font-bold text-slate-400">پس از ذخیره، اطلاعات کارت و صفحه عمومی به‌روز می‌شود.</p></div></div>
+          <div className="grid grid-cols-2 gap-2"><button type="button" disabled={savingNeedChanges} onClick={() => { setNeedValues(savedNeedValues); setNeedEditError(null); }} className="inline-flex h-11 items-center justify-center rounded-2xl border border-slate-200 bg-white px-4 text-[11px] font-black text-slate-500 transition hover:bg-slate-50">لغو تغییرات</button><button type="button" disabled={savingNeedChanges} onClick={() => { void saveNeedInfoChanges(); }} className="inline-flex h-11 items-center justify-center gap-2 rounded-2xl bg-gradient-to-l from-violet-600 to-fuchsia-600 px-5 text-[11px] font-black text-white transition hover:-translate-y-0.5 disabled:opacity-60">{savingNeedChanges ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}{savingNeedChanges ? "در حال ثبت…" : "ذخیره تغییرات"}</button></div>
         </div>
       ) : null}
     </div>
