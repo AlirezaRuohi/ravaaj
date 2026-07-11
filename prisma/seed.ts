@@ -16,7 +16,6 @@ import bcrypt from "bcryptjs";
 
 import { testProducts } from "@/lib/ravaj-products";
 import { ravajNeeds } from "@/lib/ravaj-needs";
-import { hamrahiItems } from "@/lib/ravaj-hamrahi";
 import { ravajTemplateDb } from "@/app/api/admin/_mock/ravaj-template-db";
 
 const prisma = new PrismaClient();
@@ -49,6 +48,14 @@ const CORE_ENTITIES = new Set(["users", "creators", "products", "needs", "ideas"
 async function wipe() {
   await prisma.adminAuditLog.deleteMany();
   await prisma.adminRecord.deleteMany();
+  await prisma.campaignStopRequest.deleteMany();
+  await prisma.campaignSettlement.deleteMany();
+  await prisma.campaignOrder.deleteMany();
+  await prisma.campaignReward.deleteMany();
+  await prisma.campaignRoadmapItem.deleteMany();
+  await prisma.campaignFaq.deleteMany();
+  await prisma.campaignMedia.deleteMany();
+  await prisma.discussionReport.deleteMany();
   await prisma.payment.deleteMany();
   await prisma.reaction.deleteMany();
   await prisma.discussionReply.deleteMany();
@@ -265,30 +272,6 @@ async function seedCampaigns(creatorMap: Map<string, { creatorId: string; userId
   console.log(`✓ campaigns: ${count}`);
 }
 
-// «دعوت‌های همراهی» — the public hamrahi campaigns (published) backed by the DB.
-async function seedHamrahi() {
-  let count = 0;
-  for (const h of hamrahiItems) {
-    await prisma.campaign.create({
-      data: {
-        slug: h.slug,
-        title: h.title,
-        summary: h.subtitle,
-        description: h.description,
-        type: "hamrahi",
-        status: "published",
-        targetAmount: h.goal,
-        currentAmount: h.collected,
-        supporterCount: h.companions,
-        publishedAt: new Date(h.createdAt),
-        metadata: { ...h, _kind: "hamrahi" } as object,
-      },
-    });
-    count += 1;
-  }
-  console.log(`✓ hamrahi campaigns: ${count}`);
-}
-
 function paymentStatus(value: unknown): PaymentStatus {
   const v = String(value ?? "");
   if (["created", "pending_gateway", "success", "failed", "refunded"].includes(v)) return v as PaymentStatus;
@@ -377,7 +360,6 @@ async function main() {
   await seedProducts(creatorMap);
   await seedNeeds(userMap);
   await seedCampaigns(creatorMap);
-  await seedHamrahi();
   await seedPayments(userMap);
   await seedAuditLogs();
   await seedAdminRecords();

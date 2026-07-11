@@ -28,6 +28,7 @@ export async function GET() {
     where: { userId },
     orderBy: { createdAt: "desc" },
     take: 100,
+    include: { campaign: { select: { slug: true } }, campaignOrder: { select: { fulfillmentStatus: true, trackingCode: true, reward: { select: { title: true, kind: true } } } } },
   });
 
   type MyPayment = {
@@ -37,12 +38,15 @@ export async function GET() {
     status: string;
     success: boolean;
     createdAt: string;
+    fulfillmentStatus: string;
+    trackingCode: string | null;
+    rewardTitle: string | null;
   };
   const paymentsBySlug = new Map<string, MyPayment[]>();
   for (const p of paymentRows) {
     const meta = (p.metadata ?? {}) as Record<string, unknown>;
     if (meta.entityKind !== "campaign") continue;
-    const slug = typeof meta.entitySlug === "string" ? meta.entitySlug : null;
+    const slug = p.campaign?.slug ?? (typeof meta.entitySlug === "string" ? meta.entitySlug : null);
     if (!slug) continue;
     const list = paymentsBySlug.get(slug) ?? [];
     list.push({
@@ -52,6 +56,9 @@ export async function GET() {
       status: p.status,
       success: SUCCESS_STATUSES.includes(p.status),
       createdAt: p.createdAt.toISOString(),
+      fulfillmentStatus: p.campaignOrder?.fulfillmentStatus ?? (p.status === "refunded" ? "canceled" : "pending_preparation"),
+      trackingCode: p.campaignOrder?.trackingCode ?? null,
+      rewardTitle: p.campaignOrder?.reward?.title ?? null,
     });
     paymentsBySlug.set(slug, list);
   }
@@ -76,6 +83,7 @@ export async function GET() {
     include: {
       updates: { orderBy: { createdAt: "desc" }, take: 20 },
       _count: { select: { discussions: true } },
+      roadmapItems: { orderBy: { sortOrder: "asc" } },
     },
   });
 
@@ -88,9 +96,7 @@ export async function GET() {
       .reduce((sum, p) => sum + p.amount, 0);
     const goal = c.targetAmount ?? c.currentAmount ?? 0;
     const progress = goal > 0 ? Math.min(100, Math.round((c.currentAmount / goal) * 100)) : 0;
-    const roadmap: RoadmapStage[] = Array.isArray(meta.roadmap)
-      ? (meta.roadmap as RoadmapStage[])
-      : [];
+    const roadmap: RoadmapStage[] = c.roadmapItems.length ? c.roadmapItems.map((item) => ({ id: item.id, title: item.title, description: item.description ?? "", status: item.isCurrent ? "active" : item.status === "done" ? "done" : "planned" })) : Array.isArray(meta.roadmap) ? (meta.roadmap as RoadmapStage[]) : [];
 
     return {
       slug: c.slug,
@@ -108,9 +114,10 @@ export async function GET() {
       goal,
       progress,
       supporters: c.supporterCount,
-      daysLeft: typeof rich.daysLeft === "number" ? (rich.daysLeft as number) : null,
+      daysLeft: c.endAt ? Math.max(0, Math.ceil((c.endAt.getTime() - Date.now()) / 86_400_000)) : null,
       deliveryDate: c.deliveryDate ? c.deliveryDate.toISOString() : null,
-      giftStatus: typeof meta.giftStatus === "string" ? (meta.giftStatus as string) : "pending",
+      lifecycleStatus: c.lifecycleStatus,
+      fundStatus: c.fundStatus,
       discussionsCount: c._count.discussions,
       myContribution,
       myPayments,

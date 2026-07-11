@@ -108,6 +108,9 @@ type Invitation = {
   daysLeft: number;
   createdAt: string;
   verified?: boolean;
+  videoUrl?: string;
+  endsAt?: string;
+  lifecycleStatus?: string;
   // وضعیت تعامل کاربر که از API می‌آید تا کارت بدون flash رندر شود
   interaction?: { save: boolean; support: boolean; follow: boolean; vote: boolean };
   loggedIn?: boolean;
@@ -143,40 +146,6 @@ const sortOptions: { value: SortKey; label: string }[] = [
   { value: "supporters", label: "بیشترین همراه" },
   { value: "newest", label: "جدیدترین" },
 ];
-
-// Hamrahi data is loaded from the database at runtime (see RavajHamrahiPage).
-// This module-level array stays empty; it only feeds the static SEO JSON-LD.
-const invitations: Invitation[] = [];
-
-const hamrahiPageJsonLd = {
-  "@context": "https://schema.org",
-  "@type": "CollectionPage",
-  name: "دعوت‌های همراهی رواج",
-  description:
-    "در صفحه همراهی رواج، ایده‌ها و نمونه‌های اولیه ایرانی برای پیدا کردن همراهان اولیه، دریافت بازخورد و گرفتن هدیه همراهی معرفی می‌شوند.",
-  inLanguage: "fa-IR",
-  isPartOf: {
-    "@type": "WebSite",
-    name: "رواج",
-  },
-  about: [
-    "دعوت به همراهی",
-    "همراهان اولیه",
-    "هدیه همراهی",
-    "محصول‌های ایرانی",
-    "ایده‌های تازه",
-  ],
-  mainEntity: {
-    "@type": "ItemList",
-    itemListElement: invitations.map((item, index) => ({
-      "@type": "ListItem",
-      position: index + 1,
-      name: item.title,
-      description: item.description,
-      url: `/hamrahi#${item.slug}`,
-    })),
-  },
-};
 
 function cn(...classes: Array<string | false | null | undefined>) {
   return classes.filter(Boolean).join(" ");
@@ -270,8 +239,16 @@ function quickFilterMatches(item: Invitation, active: QuickFilter) {
   if (active === "همه") return true;
   if (active === "نزدیک هدف") return percentOf(item) >= 75;
   if (active === "زمان رو به پایان") return item.daysLeft <= 4;
-  return item.badges.includes(active);
+  if (active === "دعوت فعال") return item.lifecycleStatus === "active" && item.daysLeft > 0;
+  if (active === "تازه") return Date.now() - new Date(item.createdAt).getTime() <= 14 * 86_400_000;
+  if (active === "دارای دمو") return Boolean(item.videoUrl) || /دمو|بتا/i.test(item.stage);
+  if (active === "سازنده تاییدشده") return Boolean(item.verified);
+  return true;
 }
+
+const quickFilterApiKey: Record<QuickFilter, string> = {
+  "همه": "all", "دعوت فعال": "active", "نزدیک هدف": "closest", "تازه": "fresh", "زمان رو به پایان": "ending", "دارای دمو": "demo", "سازنده تاییدشده": "verified",
+};
 
 function toneClasses(tone: Stat["tone"]) {
   if (tone === "orange") return "bg-orange-50 text-orange-500 ring-orange-100";
@@ -308,20 +285,34 @@ export default function RavajHamrahiPage() {
   const [gift, setGift] = useState<GiftKind>("همه هدیه‌ها");
   const [sort, setSort] = useState<SortKey>("suggested");
   const [currentPage, setCurrentPage] = useState(1);
+  const [serverTotal, setServerTotal] = useState(0);
+  const [serverPages, setServerPages] = useState(1);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [retryKey, setRetryKey] = useState(0);
   const itemsPerPage = useResponsiveInvitationPageSize();
 
   useEffect(() => {
-    let active = true;
-    fetch("/api/hamrahi", { credentials: "include" })
-      .then((r) => r.json())
-      .then((d) => {
-        if (active) setInvitations((d.items ?? []) as Invitation[]);
+    const controller = new AbortController();
+    const params = new URLSearchParams({ page: String(currentPage), limit: String(itemsPerPage), q: search.trim(), category, stage, gift, quick: quickFilterApiKey[quickFilter], sort });
+    setLoading(true);
+    setLoadError("");
+    fetch(`/api/hamrahi?${params}`, { credentials: "include", signal: controller.signal })
+      .then(async (response) => {
+        const data = await response.json();
+        if (!response.ok) throw new Error(response.status === 404 ? "همراهی‌ای پیدا نشد." : data.error || "دریافت همراهی‌ها ناموفق بود.");
+        setInvitations((data.items ?? []) as Invitation[]);
+        setServerTotal(Number(data.total) || 0);
+        setServerPages(Number(data.pages) || 1);
       })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, []);
+      .catch((cause) => {
+        if (cause instanceof DOMException && cause.name === "AbortError") return;
+        setInvitations([]);
+        setLoadError(cause instanceof Error ? cause.message : "دریافت همراهی‌ها ناموفق بود.");
+      })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [category, currentPage, gift, itemsPerPage, quickFilter, retryKey, search, sort, stage]);
 
   const featured = invitations[0];
   const giftKinds = useMemo<GiftKind[]>(() => [
@@ -387,12 +378,11 @@ export default function RavajHamrahiPage() {
       });
   }, [invitations, category, gift, quickFilter, search, sort, stage]);
 
-  const totalPages = Math.max(1, Math.ceil(visibleInvitations.length / itemsPerPage));
+  const totalPages = serverPages;
 
   const paginatedInvitations = useMemo(() => {
-    const startIndex = (currentPage - 1) * itemsPerPage;
-    return visibleInvitations.slice(startIndex, startIndex + itemsPerPage);
-  }, [currentPage, itemsPerPage, visibleInvitations]);
+    return visibleInvitations;
+  }, [visibleInvitations]);
 
   useEffect(() => {
     setCurrentPage(1);
@@ -459,10 +449,6 @@ export default function RavajHamrahiPage() {
           }
         }
       `}</style>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(hamrahiPageJsonLd) }}
-      />
       <BackgroundGlow />
       <div className="relative mx-auto w-full max-w-[1536px] px-3 pb-8 pt-[84px] sm:px-5 sm:pb-10 md:pt-[92px] lg:px-8 xl:px-10">
         <Hero stats={stats} />
@@ -505,11 +491,20 @@ export default function RavajHamrahiPage() {
               </h2>
             </div>
             <p className="hidden text-sm font-bold text-slate-400 md:block">
-              {toPersianDigits(visibleInvitations.length)} دعوت مطابق انتخاب شما
+              {toPersianDigits(serverTotal)} دعوت مطابق انتخاب شما
             </p>
           </div>
 
-          {visibleInvitations.length > 0 ? (
+          {loading ? (
+            <ul aria-label="در حال بارگذاری" className="mt-5 grid list-none grid-cols-1 gap-4 p-0 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              {Array.from({ length: itemsPerPage }).map((_, index) => <li key={index} className="h-[390px] animate-pulse rounded-[2rem] border border-violet-100 bg-white"><div className="h-44 rounded-t-[2rem] bg-violet-50" /><div className="space-y-3 p-5"><div className="h-5 w-2/3 rounded bg-slate-100" /><div className="h-4 w-full rounded bg-slate-100" /><div className="h-4 w-4/5 rounded bg-slate-100" /></div></li>)}
+            </ul>
+          ) : loadError ? (
+            <div role="alert" className="mt-5 rounded-[2rem] border border-rose-100 bg-white p-8 text-center shadow-sm">
+              <X className="mx-auto h-8 w-8 text-rose-500" /><p className="mt-3 text-base font-black text-slate-900">دریافت همراهی‌ها انجام نشد</p><p className="mt-2 text-sm font-bold text-slate-500">{loadError}</p>
+              <button type="button" onClick={() => setRetryKey((value) => value + 1)} className="mt-5 rounded-2xl bg-violet-700 px-5 py-3 text-sm font-black text-white">تلاش دوباره</button>
+            </div>
+          ) : visibleInvitations.length > 0 ? (
             <>
               <ul className="mt-5 grid list-none grid-cols-1 gap-4 p-0 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                 {paginatedInvitations.map((invitation) => (
@@ -523,7 +518,7 @@ export default function RavajHamrahiPage() {
                 currentPage={currentPage}
                 totalPages={totalPages}
                 itemsPerPage={itemsPerPage}
-                totalItems={visibleInvitations.length}
+                totalItems={serverTotal}
                 onPageChange={handlePageChange}
               />
             </>

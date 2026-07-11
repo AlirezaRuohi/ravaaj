@@ -18,7 +18,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ sl
   const { slug: rawSlug } = await params;
   const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ message: "ابتدا وارد شو." }, { status: 401 });
-  const body = (await request.json().catch(() => ({}))) as Partial<CampaignSubmission> & { giftStatus?: string };
+  const body = (await request.json().catch(() => ({}))) as Partial<CampaignSubmission>;
   const result = await dbUpdateCampaign(decodeSlug(rawSlug), userId, body);
   if (!result.ok) return NextResponse.json({ message: result.error }, { status: result.status });
   return NextResponse.json({ ok: true, slug: result.slug });

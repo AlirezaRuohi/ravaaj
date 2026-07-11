@@ -4959,15 +4959,12 @@ type MyCampaign = {
   targetAmount: number;
   currentAmount: number;
   supporterCount: number;
-  giftStatus?: string;
+  orderCount?: number;
+  lifecycleStatus?: string;
+  fundStatus?: string;
   createdAt: string;
 };
 
-const GIFT_STATUS_OPTIONS = [
-  { value: "pending", label: "در انتظار (هنوز فعال نشده)" },
-  { value: "delivering", label: "در حال آماده‌سازی / ارسال" },
-  { value: "delivered", label: "تحویل‌شده" },
-];
 // کارتِ آماریِ کوچک برای صفحاتِ مدیریت.
 function ManageStat({ icon: Icon, label, value, tone }: { icon: LucideIcon; label: string; value: string; tone: Tone }) {
   const t = toneClasses[tone];
@@ -5721,9 +5718,7 @@ function NeedManageDetail({
 }
 
 // صفحهٔ مدیریتِ یک همراهی در داشبورد: پیشرفت + وضعیتِ تحویلِ هدیه + ثبتِ آپدیت + گفت‌وگوها.
-function CampaignManageDetail({ item, onBack, onEdit, onDelete, onGiftStatus }: { item: MyCampaign; onBack: () => void; onEdit: () => void; onDelete: () => void; onGiftStatus: (slug: string, status: string) => void }) {
-  const [giftStatus, setGiftStatus] = useState(item.giftStatus ?? "pending");
-  const [savingGift, setSavingGift] = useState(false);
+function CampaignManageDetail({ item, onBack, onEdit, onDelete }: { item: MyCampaign; onBack: () => void; onEdit: () => void; onDelete: () => void }) {
   const [updates, setUpdates] = useState<{ id: string; title: string; body: string; timeAgo: string }[]>([]);
   const [upTitle, setUpTitle] = useState("");
   const [upBody, setUpBody] = useState("");
@@ -5740,30 +5735,6 @@ function CampaignManageDetail({ item, onBack, onEdit, onDelete, onGiftStatus }: 
       .catch(() => {});
     return () => { active = false; };
   }, [item.slug]);
-
-  async function changeGift(status: string) {
-    if (savingGift || status === giftStatus) return;
-    const previousStatus = giftStatus;
-    setSavingGift(true);
-    setGiftStatus(status);
-    onGiftStatus(item.slug, status);
-    try {
-      const res = await fetch(`/api/campaigns/${encodeURIComponent(item.slug)}`, { method: "PATCH", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ giftStatus: status }) });
-      const responseBody = await res.json().catch(() => null) as { error?: string; message?: string } | null;
-      if (!res.ok) throw new Error(responseBody?.error || responseBody?.message || "ذخیره وضعیت همراهی ناموفق بود.");
-      showDashboardToast({ type: "success", title: "وضعیت هدیه ذخیره شد" });
-    } catch (error) {
-      setGiftStatus(previousStatus);
-      onGiftStatus(item.slug, previousStatus);
-      showDashboardToast({
-        type: "error",
-        title: "ذخیره وضعیت هدیه ناموفق بود",
-        description: error instanceof Error ? error.message : undefined,
-      });
-    } finally {
-      setSavingGift(false);
-    }
-  }
 
   async function postUpdate() {
     const title = upTitle.trim();
@@ -5814,8 +5785,8 @@ function CampaignManageDetail({ item, onBack, onEdit, onDelete, onGiftStatus }: 
 
             <aside className="space-y-3">
               <div className="rounded-3xl border border-emerald-100 bg-emerald-50/60 p-4">
-                <div className="flex items-start gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-white text-emerald-600 ring-1 ring-emerald-100"><Gift className="h-5 w-5" /></span><div><p className="text-xs font-black text-emerald-800">هدیه اصلی همراهی</p><p className="mt-1 text-[11px] font-bold leading-5 text-emerald-700/75">{item.gift}</p></div></div>
-                <div className="mt-3 grid gap-2">{GIFT_STATUS_OPTIONS.map((opt) => <button key={opt.value} type="button" disabled={savingGift} onClick={() => changeGift(opt.value)} className={cn("rounded-2xl px-3 py-2.5 text-[10px] font-black transition", giftStatus === opt.value ? "bg-emerald-600 text-white shadow-lg shadow-emerald-100" : "bg-white text-slate-500 ring-1 ring-emerald-100 hover:bg-emerald-100/70 hover:text-emerald-700")}>{opt.label}</button>)}</div>
+                <div className="flex items-start gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-white text-emerald-600 ring-1 ring-emerald-100"><PackageCheck className="h-5 w-5" /></span><div><p className="text-xs font-black text-emerald-800">تحویل سفارش‌ها</p><p className="mt-1 text-[11px] font-bold leading-5 text-emerald-700/75">هر پرداخت وضعیت، گیرنده و کد رهگیری مستقل دارد.</p></div></div>
+                <Link href={`/hamrahi/${encodeURIComponent(item.slug)}#hamrahi-top`} className="mt-3 inline-flex h-10 w-full items-center justify-center rounded-2xl bg-emerald-600 px-3 text-[10px] font-black text-white">مدیریت {toFa(item.orderCount ?? 0)} سفارش</Link>
               </div>
               <div className="grid gap-2 sm:grid-cols-3 xl:grid-cols-1">
                 {isLive ? <Link href={`/hamrahi/${encodeURIComponent(item.slug)}`} className="inline-flex h-11 items-center justify-center gap-2 rounded-2xl bg-gradient-to-l from-violet-700 to-violet-600 px-4 text-[11px] font-black text-white transition hover:-translate-y-0.5"><ArrowLeft className="h-4 w-4" /> مشاهده صفحه عمومی</Link> : null}
@@ -5864,10 +5835,6 @@ function CampaignsDashboardPanel() {
   const [campaignStatus, setCampaignStatus] = useState<"all" | "live" | "review">("all");
 
   // وقتی وضعیتِ هدیه از صفحهٔ مدیریت عوض می‌شود، فهرست و آیتمِ انتخاب‌شده را هم‌گام نگه می‌داریم.
-  const handleGiftStatus = (slug: string, status: string) => {
-    setCampaigns((cs) => cs.map((c) => (c.slug === slug ? { ...c, giftStatus: status } : c)));
-    setSelectedCampaign((s) => (s && s.slug === slug ? { ...s, giftStatus: status } : s));
-  };
 
   useEffect(() => {
     let active = true;
@@ -5939,7 +5906,6 @@ function CampaignsDashboardPanel() {
           onBack={() => setSelectedCampaign(null)}
           onEdit={() => { window.location.href = `/me?view=hamrahi-submit&edit=${encodeURIComponent(selectedCampaign.slug)}`; }}
           onDelete={() => setConfirmDel(selectedCampaign)}
-          onGiftStatus={handleGiftStatus}
         />
       ) : (
         <>
@@ -6135,7 +6101,7 @@ function SupportsDashboardPanel() {
 }
 
 
-type TrackedCampaignPayment = { orderCode: string; title: string; amount: number; status: string; success: boolean; createdAt: string };
+type TrackedCampaignPayment = { orderCode: string; title: string; amount: number; status: string; success: boolean; createdAt: string; fulfillmentStatus: string; trackingCode?: string | null; rewardTitle?: string | null };
 type TrackedCampaignUpdate = { id: string; title: string; body: string; createdAt: string };
 type TrackedRoadmapStage = { id: string; title: string; description: string; status: "done" | "active" | "planned" };
 type TrackedCampaign = {
@@ -6156,7 +6122,8 @@ type TrackedCampaign = {
   supporters: number;
   daysLeft: number | null;
   deliveryDate: string | null;
-  giftStatus: string;
+  lifecycleStatus: string;
+  fundStatus: string;
   discussionsCount: number;
   myContribution: number;
   myPayments: TrackedCampaignPayment[];
@@ -6167,11 +6134,10 @@ type TrackedCampaign = {
 };
 
 // وضعیتِ نمایشیِ تحویلِ هدیه: ترکیبِ وضعیتِ تعیین‌شدهٔ سازنده و رسیدنِ همراهی به هدف.
-function giftDeliveryDisplay(giftStatus: string, reached: boolean): { label: string; cls: string; done: boolean } {
-  if (giftStatus === "delivered") return { label: "تحویل‌شده", cls: "bg-emerald-50 text-emerald-600", done: true };
-  if (giftStatus === "delivering") return { label: "در حال ارسال", cls: "bg-sky-50 text-sky-600", done: false };
-  if (reached) return { label: "آمادهٔ فعال‌سازی", cls: "bg-emerald-50 text-emerald-600", done: true };
-  return { label: "پس از رسیدن به هدف", cls: "bg-amber-50 text-amber-600", done: false };
+function giftDeliveryDisplay(status: string): { label: string; cls: string; done: boolean } {
+  const labels: Record<string, string> = { pending_preparation: "در انتظار آماده‌سازی", ready_to_ship: "آماده ارسال", shipped: "ارسال‌شده", delivered: "تحویل‌شده", returned: "برگشتی", canceled: "لغوشده", digital_ready: "فایل آماده", digital_delivered: "دیجیتال تحویل‌شده", service_scheduled: "خدمت زمان‌بندی‌شده", service_completed: "خدمت انجام‌شده" };
+  const done = ["delivered", "digital_delivered", "service_completed"].includes(status);
+  return { label: labels[status] ?? "در انتظار آماده‌سازی", cls: done ? "bg-emerald-50 text-emerald-600" : status === "canceled" || status === "returned" ? "bg-rose-50 text-rose-600" : "bg-sky-50 text-sky-600", done };
 }
 
 // چیپِ «کد هدیه» با امکانِ کپی — همراهان با این کد هدیهٔ همراهی را دریافت می‌کنند.
@@ -6257,7 +6223,7 @@ function CampaignTrackingCard({ c }: { c: TrackedCampaign }) {
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="line-clamp-1 text-[12px] font-black text-slate-800">{p.title}</p>
                     {(() => {
-                      const gd = giftDeliveryDisplay(c.giftStatus, reached);
+                      const gd = giftDeliveryDisplay(p.fulfillmentStatus);
                       return (
                         <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-black", gd.cls)}>
                           {gd.done ? <CheckCircle2 className="h-3 w-3" /> : <Clock className="h-3 w-3" />}
@@ -6269,6 +6235,7 @@ function CampaignTrackingCard({ c }: { c: TrackedCampaign }) {
                   <div className="mt-2 flex flex-wrap items-center gap-2">
                     <GiftCodeChip code={p.orderCode} />
                     <span className="text-[10.5px] font-black text-slate-400">{toFa(p.amount)} تومان</span>
+                    {p.trackingCode ? <span className="text-[10.5px] font-black text-sky-600">رهگیری: {p.trackingCode}</span> : null}
                     <Link href={`/payment/receipt?order=${encodeURIComponent(p.orderCode)}`} className="mr-auto inline-flex items-center gap-1 text-[10.5px] font-black text-violet-700 transition hover:text-violet-900">
                       <ReceiptText className="h-3.5 w-3.5" /> رسید
                     </Link>
@@ -8406,8 +8373,8 @@ type RewardItem = {
   campaignTitle: string;
   campaignHref: string;
   amount: number;
-  reached: boolean;
-  giftStatus: string;
+  fulfillmentStatus: string;
+  trackingCode?: string | null;
   createdAt: string;
 };
 
@@ -8434,12 +8401,12 @@ function RewardsDashboardPanel() {
         campaignTitle: c.title,
         campaignHref: c.href,
         amount: p.amount,
-        reached: c.progress >= 100,
-        giftStatus: c.giftStatus,
+        fulfillmentStatus: p.fulfillmentStatus,
+        trackingCode: p.trackingCode,
         createdAt: p.createdAt,
       })),
   );
-  const ready = rewards.filter((r) => giftDeliveryDisplay(r.giftStatus, r.reached).done).length;
+  const ready = rewards.filter((r) => giftDeliveryDisplay(r.fulfillmentStatus).done).length;
   const pending = rewards.length - ready;
 
   return (
@@ -8482,7 +8449,7 @@ function RewardsDashboardPanel() {
                   <div className="flex flex-wrap items-center gap-2">
                     <p className="text-sm font-black text-slate-900">{r.gift}</p>
                     {(() => {
-                      const gd = giftDeliveryDisplay(r.giftStatus, r.reached);
+                      const gd = giftDeliveryDisplay(r.fulfillmentStatus);
                       return (
                         <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-black", gd.cls)}>
                           {gd.done ? <CheckCircle2 className="h-3 w-3" /> : <Clock className="h-3 w-3" />}
@@ -8495,6 +8462,7 @@ function RewardsDashboardPanel() {
                   <div className="mt-2 flex flex-wrap items-center gap-2">
                     <GiftCodeChip code={r.orderCode} />
                     <span className="text-[10.5px] font-black text-slate-400">{toFa(r.amount)} تومان</span>
+                    {r.trackingCode ? <span className="text-[10.5px] font-black text-sky-600">رهگیری: {r.trackingCode}</span> : null}
                   </div>
                 </div>
                 <Link href={`/payment/receipt?order=${encodeURIComponent(r.orderCode)}`} aria-label="مشاهده رسید" className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-violet-100 bg-violet-50 px-3 py-2 text-[11px] font-black text-violet-700 transition hover:-translate-y-0.5 hover:border-violet-300 hover:bg-violet-100">

@@ -54,7 +54,6 @@ import { CONTENT_CATEGORIES, NEED_URGENCY_OPTIONS } from "@/lib/content-taxonomy
 import {
   CAMPAIGN_CATEGORIES,
   CAMPAIGN_FUNDING_OPTIONS,
-  CAMPAIGN_GIFT_STATUS_OPTIONS,
   CAMPAIGN_STAGE_OPTIONS,
   CAMPAIGN_TYPE_OPTIONS,
   normalizeDigits,
@@ -193,7 +192,6 @@ type AdminContent = {
   campaignType?: string;
   fundingModel?: string;
   gift?: string;
-  giftStatus?: string;
   makerRole?: string;
   productId?: string;
   needId?: string;
@@ -265,7 +263,6 @@ type Draft = {
   campaignType: string;
   fundingModel: string;
   gift: string;
-  giftStatus: string;
   makerRole: string;
   productId: string;
   needId: string;
@@ -375,7 +372,6 @@ const EMPTY_DRAFT: Draft = {
   campaignType: "pre-access",
   fundingModel: "all-or-nothing",
   gift: "",
-  giftStatus: "pending",
   makerRole: "سازنده دعوت به همراهی",
   productId: "",
   needId: "",
@@ -453,6 +449,28 @@ function localToIso(value: string) {
   if (!value) return "";
   const d = new Date(value);
   return Number.isNaN(d.getTime()) ? "" : d.toISOString();
+}
+
+function JalaliAdminDateTime({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const parsed = value ? new Date(value) : null;
+  const dateValue = parsed && !Number.isNaN(parsed.getTime()) ? parsed : undefined;
+  const time = value.includes("T") ? value.split("T")[1]?.slice(0, 5) || "09:00" : "09:00";
+  const pad = (number: number) => String(number).padStart(2, "0");
+  const withDate = (next: DateObject | null) => {
+    if (!next) return onChange("");
+    const date = next.toDate();
+    onChange(`${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${time}`);
+  };
+  const withTime = (nextTime: string) => {
+    if (!dateValue) return;
+    onChange(`${dateValue.getFullYear()}-${pad(dateValue.getMonth() + 1)}-${pad(dateValue.getDate())}T${nextTime}`);
+  };
+  return (
+    <div className="grid gap-2 sm:grid-cols-[1fr_120px]">
+      <DatePicker value={dateValue} onChange={(next) => withDate(Array.isArray(next) ? next[0] ?? null : next)} calendar={persian} locale={persian_fa} format="YYYY/MM/DD" calendarPosition="bottom-right" editable={false} portal placeholder="انتخاب تاریخ شمسی" inputClass="h-11 w-full cursor-pointer rounded-2xl border border-slate-200 bg-white px-3 text-right text-sm font-bold outline-none focus:border-violet-300 focus:ring-4 focus:ring-violet-100" containerClassName="w-full" />
+      <input type="time" value={time} onChange={(event) => withTime(event.target.value)} className="h-11 rounded-2xl border border-slate-200 bg-white px-3 text-sm font-bold outline-none focus:border-violet-300" />
+    </div>
+  );
 }
 
 function jsonText(value: unknown) {
@@ -621,7 +639,6 @@ function draftFromItem(item: AdminContent, entity: Entity): Draft {
     campaignType: item.campaignType ?? "pre-access",
     fundingModel: item.fundingModel ?? "all-or-nothing",
     gift: item.gift ?? "",
-    giftStatus: item.giftStatus ?? "pending",
     makerRole: item.makerRole ?? "سازنده دعوت به همراهی",
     productId: item.productId ?? "",
     needId: item.needId ?? "",
@@ -2698,18 +2715,10 @@ function Editor({
               label="زمان‌بندی تأیید"
               hint="اگر برای آینده باشد و وضعیت را approved/published بزنی، تا سررسید در صف بررسی می‌ماند."
             >
-              <TextInput
-                type="datetime-local"
-                value={draft.scheduledApprovalAt}
-                onChange={(v) => set("scheduledApprovalAt", v)}
-              />
+              <JalaliAdminDateTime value={draft.scheduledApprovalAt} onChange={(v) => set("scheduledApprovalAt", v)} />
             </Field>
             <Field label="تاریخ انتشار/تأیید">
-              <TextInput
-                type="datetime-local"
-                value={draft.publishedAt}
-                onChange={(v) => set("publishedAt", v)}
-              />
+              <JalaliAdminDateTime value={draft.publishedAt} onChange={(v) => set("publishedAt", v)} />
             </Field>
           </div>
         </Section>
@@ -3615,11 +3624,6 @@ function CampaignFields({
               {CAMPAIGN_FUNDING_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
             </Select>
           </Field>
-          <Field label="وضعیت تحویل">
-            <Select value={draft.giftStatus || "pending"} onChange={(v) => set("giftStatus", v)}>
-              {CAMPAIGN_GIFT_STATUS_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-            </Select>
-          </Field>
           <Field label="عنوان هدیه یا دسترسی" hint="فقط وقتی همراهی پاداش، پیش‌خرید یا دسترسی مشخص دارد پر شود.">
             <TextInput value={draft.gift} onChange={(v) => set("gift", v)} placeholder="مثلاً دسترسی سه‌ماهه نسخه حرفه‌ای" />
           </Field>
@@ -3665,8 +3669,8 @@ function CampaignFields({
               <option value="true">فعال</option>
             </Select>
           </Field>
-          <Field label="تاریخ تحویل احتمالی">
-            <TextInput type="datetime-local" value={draft.deliveryDate} onChange={(v) => set("deliveryDate", v)} />
+          <Field label="تاریخ تحویل احتمالی" hint="باید بعد از پایان همراهی باشد.">
+            <JalaliAdminDateTime value={draft.deliveryDate} onChange={(v) => set("deliveryDate", v)} />
           </Field>
           <div className="md:col-span-3">
             <Field label="شماره شبای تسویه" hint="فقط در پنل مدیریت و برای تسویه نگهداری می‌شود؛ در صفحه عمومی نمایش داده نخواهد شد.">
@@ -3688,7 +3692,7 @@ function CampaignFields({
             hint="هر سطح باید عنوان و حداقل مبلغ مشخص داشته باشد."
             value={draft.rewards}
             onChange={(value) => set("rewards", value)}
-            emptyRow={{ title: "", minAmount: "", description: "", delivery: "" }}
+            emptyRow={{ title: "", minAmount: "", description: "", delivery: "", kind: "physical", requiresShipping: true }}
             addLabel="افزودن سطح"
             renderRow={({ row, update }) => (
               <div className="grid gap-3 md:grid-cols-2">
@@ -3696,6 +3700,16 @@ function CampaignFields({
                 <Field label="حداقل مبلغ"><TextInput value={String(row.minAmount ?? row.amount ?? "")} onChange={(v) => update({ minAmount: digitsOnly(v), amount: undefined })} placeholder="100000" /></Field>
                 <Field label="شرح"><TextArea value={String(row.description ?? "")} onChange={(v) => update({ description: v })} rows={2} /></Field>
                 <Field label="زمان یا شیوه تحویل"><TextArea value={String(row.delivery ?? "")} onChange={(v) => update({ delivery: v })} rows={2} /></Field>
+                <Field label="نوع هدیه">
+                  <Select value={String(row.kind ?? "physical")} onChange={(v) => update({ kind: v, requiresShipping: v === "physical" })}>
+                    <option value="physical">فیزیکی</option><option value="digital">دیجیتال</option><option value="service">خدمت</option><option value="access">دسترسی</option><option value="donation">بدون هدیه</option>
+                  </Select>
+                </Field>
+                <Field label="ارسال پستی">
+                  <Select value={String(Boolean(row.requiresShipping))} onChange={(v) => update({ requiresShipping: v === "true" })}>
+                    <option value="true">نیازمند آدرس</option><option value="false">بدون آدرس</option>
+                  </Select>
+                </Field>
               </div>
             )}
           />

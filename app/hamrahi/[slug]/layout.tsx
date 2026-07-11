@@ -12,10 +12,24 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     title: item.title,
     description: desc,
     alternates: { canonical: `/hamrahi/${item.slug}` },
-    openGraph: { title: `${item.title} | رواج`, description: desc, type: "article" },
+    openGraph: { title: `${item.title} | رواج`, description: desc, type: "article", url: `/hamrahi/${item.slug}`, images: item.image ? [{ url: item.image, alt: item.title }] : undefined },
+    twitter: { card: "summary_large_image", title: item.title, description: desc, images: item.image ? [item.image] : undefined },
   };
 }
 
-export default function HamrahiDetailLayout({ children }: { children: ReactNode }) {
-  return children;
+export default async function HamrahiDetailLayout({ children, params }: { children: ReactNode; params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
+  const item = await dbGetHamrahiBySlug(slug).catch(() => null);
+  const schema = item ? {
+    "@context": "https://schema.org",
+    "@type": "CreativeWork",
+    name: item.title,
+    description: item.description,
+    image: item.image || undefined,
+    url: `${process.env.NEXT_PUBLIC_SITE_URL || "https://ravaj.ir"}/hamrahi/${item.slug}`,
+    dateCreated: item.createdAt,
+    creator: { "@type": item.verified ? "Organization" : "Person", name: item.maker },
+    funding: { "@type": "MonetaryGrant", amount: item.goal, currency: "IRR" },
+  } : null;
+  return <>{schema ? <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schema).replace(/</g, "\\u003c") }} /> : null}{children}</>;
 }

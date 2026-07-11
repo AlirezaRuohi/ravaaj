@@ -6,6 +6,7 @@ import { getNeedRank, listRankedNeeds } from "@/lib/data/ranking";
 import { DEFAULT_NEED_TIMELINE_STEPS } from "@/lib/data/needs";
 import { getNeedSignalCounts, getNeedSignalCountsForSlugs } from "@/lib/data/interactions";
 import { normalizeContentCategory } from "@/lib/content-taxonomy";
+import { calculateEndAt, normalizeRewardKind, rewardNeedsShipping } from "@/lib/campaign-finance";
 import {
   isValidIranIban,
   normalizeCampaignCategory,
@@ -13,7 +14,6 @@ import {
   normalizeCampaignStage,
   normalizeCampaignType,
   normalizeFundingModel,
-  normalizeGiftStatus,
   normalizeIranIban,
   parseCampaignAmount,
 } from "@/lib/campaign-taxonomy";
@@ -92,7 +92,6 @@ type ContentSavePayload = {
   campaignType?: unknown;
   fundingModel?: unknown;
   gift?: unknown;
-  giftStatus?: unknown;
   makerRole?: unknown;
   productId?: unknown;
   needId?: unknown;
@@ -395,28 +394,6 @@ async function applyDueNeedSchedules() {
   }));
 }
 
-async function applyDueCampaignSchedules() {
-  const rows = await prisma.campaign.findMany({
-    where: { status: { in: ADMIN_REVIEW_QUEUE_STATUSES } },
-    select: { id: true, metadata: true, status: true },
-    take: 500,
-  });
-  const now = Date.now();
-  await Promise.all(rows.map(async (row) => {
-    const meta = asRecord(row.metadata);
-    const dueAt = dateOrNull(meta.scheduledApprovalAt);
-    if (!dueAt || dueAt.getTime() > now) return;
-    await prisma.campaign.update({
-      where: { id: row.id },
-      data: {
-        status: ReviewStatus.approved,
-        publishedAt: dueAt,
-        metadata: { ...meta, scheduledApprovalAt: "", approvedByScheduleAt: new Date().toISOString(), previousScheduledStatus: row.status } as Prisma.InputJsonValue,
-      },
-    });
-  }));
-}
-
 export async function listContentOwners(q = "") {
   const query = q.trim();
   const users = await prisma.user.findMany({
@@ -579,6 +556,29 @@ function toAdminNeed(n: any, rankInfo?: NeedAdminRank | null) {
   };
 }
 
+function campaignRewardRows(value: unknown) {
+  const rows = Array.isArray(value) ? value : [];
+  return rows.flatMap((raw, index) => {
+    const item = asRecord(raw);
+    const title = str(item.title);
+    const amount = parseCampaignAmount(item.minAmount ?? item.amount);
+    if (!title || amount <= 0) return [];
+    const kind = normalizeRewardKind(item.kind);
+    const requiresShipping = item.requiresShipping === undefined ? rewardNeedsShipping(kind) : bool(item.requiresShipping);
+    return [{
+      legacyId: str(item.id) || `reward-${index + 1}`,
+      title,
+      description: nullable(item.description),
+      kind,
+      amount,
+      capacity: parseCampaignAmount(item.limit) || null,
+      deliveryEstimate: nullable(item.delivery),
+      requiresShipping,
+      addressRequired: item.addressRequired === undefined ? requiresShipping : bool(item.addressRequired),
+    }];
+  });
+}
+
 function buildCampaignMeta(payload: ContentSavePayload, existingMeta: unknown, args: { title: string; slug: string; status: string; creatorName: string; coverImage: string; gallery: JsonRecord[]; goal: number }) {
   const meta = asRecord(existingMeta);
   // این مقادیر باید فقط از پرداخت‌های موفق محاسبه شوند، نه از metadata.
@@ -608,7 +608,6 @@ function buildCampaignMeta(payload: ContentSavePayload, existingMeta: unknown, a
     category,
     stage,
     gift,
-    giftStatus: normalizeGiftStatus(payload.giftStatus ?? meta.giftStatus),
     badges,
     tags: stringArray(payload.tags ?? meta.tags ?? badges),
     image: args.coverImage,
@@ -621,7 +620,6 @@ function buildCampaignMeta(payload: ContentSavePayload, existingMeta: unknown, a
     avatar: args.creatorName.slice(0, 1) || "ر",
     goal: args.goal,
     durationDays,
-    verified: ["approved", "published"].includes(args.status),
     publicStatus: publicStatusFromReview(args.status),
     campaignType: normalizeCampaignType(payload.campaignType ?? meta.campaignType),
     fundingModel: normalizeFundingModel(payload.fundingModel ?? meta.fundingModel),
@@ -697,7 +695,7 @@ function toAdminCampaign(c: any, stats?: CampaignAdminStats, refs?: CampaignAdmi
   const gallery = galleryFrom({}, meta, c.title);
   const coverImage = str(meta.coverImage ?? meta.image) || gallery[0]?.src || "";
   const tags = stringArray(meta.tags ?? meta.badges);
-  const scheduledApprovalAt = str(meta.scheduledApprovalAt);
+  const scheduledApprovalAt = c.scheduledPublishAt?.toISOString() ?? str(meta.scheduledApprovalAt);
   const ownerName = c.creator?.name || c.creator?.username || c.creator?.phone || str(meta.maker ?? meta.ownerName) || "—";
   return {
     entity: "campaigns",
@@ -711,7 +709,10 @@ function toAdminCampaign(c: any, stats?: CampaignAdminStats, refs?: CampaignAdmi
     category: str(meta.category) || c.type || "همراهی",
     type: c.type ?? "hamrahi",
     campaignType: str(meta.campaignType),
-    fundingModel: str(meta.fundingModel),
+    fundingModel: c.fundingModel || str(meta.fundingModel),
+    lifecycleStatus: c.lifecycleStatus,
+    fundStatus: c.fundStatus,
+    endAt: c.endAt?.toISOString() ?? "",
     status: c.status,
     statusLabel: statusFa(c.status),
     riskLevel: c.riskLevel,
@@ -731,7 +732,6 @@ function toAdminCampaign(c: any, stats?: CampaignAdminStats, refs?: CampaignAdmi
     mediaCount: gallery.length + (str(meta.videoUrl) ? 1 : 0),
     stage: str(meta.stage),
     gift: str(meta.gift),
-    giftStatus: str(meta.giftStatus),
     makerRole: str(meta.makerRole),
     targetAmount: c.targetAmount ?? "",
     currentAmount: stats?.amount ?? c.currentAmount,
@@ -945,7 +945,6 @@ export async function deleteAdminNeed(idOrSlug: string, ctx: ContentAdminContext
 }
 
 export async function listAdminCampaigns(params?: { q?: string; status?: string; risk?: string }) {
-  await applyDueCampaignSchedules();
   const rows = await prisma.campaign.findMany({
     orderBy: { updatedAt: "desc" },
     include: { creator: { select: { id: true, name: true, username: true, phone: true, avatar: true } }, _count: { select: { discussions: true, payments: true, updates: true } } },
@@ -963,7 +962,6 @@ export async function listAdminCampaigns(params?: { q?: string; status?: string;
 }
 
 export async function getAdminCampaign(idOrSlug: string) {
-  await applyDueCampaignSchedules();
   const lookup = decodeSlug(idOrSlug);
   const row = await prisma.campaign.findFirst({
     where: { OR: [{ id: lookup }, { slug: lookup }] },
@@ -1003,7 +1001,14 @@ export async function createAdminCampaign(payload: ContentSavePayload, ctx: Cont
   if (str(payload.needId) && !need) return { ok: false, status: 400, error: "نیاز مرتبط پیدا نشد." };
   const normalizedPayload = { ...payload, bankAccountIban: iban };
   const meta = buildCampaignMeta(normalizedPayload, {}, { title, slug, status, creatorName, coverImage, gallery, goal });
-  const publishAt = dateOrNull(payload.publishedAt) ?? (["approved", "published"].includes(status) ? new Date() : null);
+  const scheduleAt = dateOrNull(scheduledApprovalAt);
+  const publishAt = scheduleAt && scheduleAt > new Date() ? null : dateOrNull(payload.publishedAt) ?? (["approved", "published"].includes(status) ? new Date() : null);
+  const wantsSchedule = Boolean(scheduleAt && scheduleAt > new Date() && ["approved", "published"].includes(str(payload.status)));
+  const lifecycleStatus = wantsSchedule ? "scheduled" : ["approved", "published"].includes(status) ? "active" : status === "draft" ? "draft" : "pending_review";
+  const endAt = calculateEndAt((wantsSchedule ? scheduleAt : publishAt) ?? new Date(), normalizeCampaignDuration(payload.durationDays));
+  const deliveryDate = dateOrNull(payload.deliveryDate);
+  if (deliveryDate && deliveryDate < endAt) return { ok: false, status: 400, error: "تاریخ تحویل باید بعد از پایان همراهی باشد." };
+  const rewards = campaignRewardRows(payload.rewards);
 
   const row = await prisma.campaign.create({
     data: {
@@ -1013,6 +1018,11 @@ export async function createAdminCampaign(payload: ContentSavePayload, ctx: Cont
       description: nullable(payload.description ?? payload.summary ?? payload.subtitle),
       type: "hamrahi",
       status: status as ReviewStatus,
+      lifecycleStatus,
+      fundingModel: normalizeFundingModel(payload.fundingModel),
+      fundStatus: "collecting",
+      scheduledPublishAt: wantsSchedule ? scheduleAt : null,
+      endAt,
       riskLevel: normalizeRisk(payload.riskLevel) as RiskLevel,
       creatorId: ownerId,
       productId: product?.id ?? null,
@@ -1021,13 +1031,14 @@ export async function createAdminCampaign(payload: ContentSavePayload, ctx: Cont
       currentAmount: 0,
       supporterCount: 0,
       feePercent: floatOrZero(payload.feePercent),
-      paymentEnabled,
+      paymentEnabled: paymentEnabled && lifecycleStatus === "active",
       refundPolicy: nullable(payload.refundPolicy),
-      deliveryDate: dateOrNull(payload.deliveryDate),
+      deliveryDate,
       rewards: safeJson(normalizedPayload.rewards) as Prisma.InputJsonValue,
       milestones: safeJson(normalizedPayload.milestones) as Prisma.InputJsonValue,
       metadata: meta,
       publishedAt: publishAt,
+      rewardTiers: { create: rewards.map((reward, index) => ({ ...reward, sortOrder: index })) },
     },
   });
 
@@ -1077,7 +1088,15 @@ export async function updateAdminCampaign(idOrSlug: string, payload: ContentSave
   const stats = context.stats.get(current.id) ?? { amount: 0, supporters: 0, paymentCount: 0 };
   const normalizedPayload = { ...payload, bankAccountIban: iban };
   const meta = buildCampaignMeta(normalizedPayload, current.metadata, { title, slug, status, creatorName, coverImage, gallery, goal });
-  const publishAt = dateOrNull(payload.publishedAt) ?? (["approved", "published"].includes(status) ? current.publishedAt ?? new Date() : current.publishedAt);
+  const scheduleAt = dateOrNull(scheduledApprovalAt);
+  const publishAt = scheduleAt && scheduleAt > new Date() ? current.publishedAt : dateOrNull(payload.publishedAt) ?? (["approved", "published"].includes(status) ? current.publishedAt ?? new Date() : current.publishedAt);
+  const wantsSchedule = Boolean(scheduleAt && scheduleAt > new Date() && (["approved", "published"].includes(str(payload.status)) || current.lifecycleStatus === "scheduled"));
+  const lifecycleStatus = wantsSchedule ? "scheduled" : ["approved", "published"].includes(status) ? (current.lifecycleStatus === "paused" ? "paused" : "active") : status === "draft" ? "draft" : "pending_review";
+  const durationDays = normalizeCampaignDuration(payload.durationDays ?? currentMeta.durationDays);
+  const endAt = calculateEndAt((wantsSchedule ? scheduleAt : publishAt) ?? current.createdAt, durationDays);
+  const deliveryDate = payload.deliveryDate !== undefined ? dateOrNull(payload.deliveryDate) : current.deliveryDate;
+  if (deliveryDate && deliveryDate < endAt) return { ok: false, status: 400, error: "تاریخ تحویل باید بعد از پایان همراهی باشد." };
+  const rewards = payload.rewards !== undefined ? campaignRewardRows(payload.rewards) : undefined;
 
   await prisma.campaign.update({
     where: { id: current.id },
@@ -1088,6 +1107,10 @@ export async function updateAdminCampaign(idOrSlug: string, payload: ContentSave
       description: payload.description !== undefined ? nullable(payload.description) : current.description,
       type: "hamrahi",
       status: status as ReviewStatus,
+      lifecycleStatus,
+      fundingModel: payload.fundingModel !== undefined ? normalizeFundingModel(payload.fundingModel) : current.fundingModel,
+      scheduledPublishAt: wantsSchedule ? scheduleAt : null,
+      endAt,
       riskLevel: normalizeRisk(payload.riskLevel ?? current.riskLevel) as RiskLevel,
       creatorId: ownerId || null,
       productId: payload.productId !== undefined ? product?.id ?? null : current.productId,
@@ -1096,13 +1119,14 @@ export async function updateAdminCampaign(idOrSlug: string, payload: ContentSave
       currentAmount: stats.amount,
       supporterCount: stats.supporters,
       feePercent: payload.feePercent !== undefined ? floatOrZero(payload.feePercent) : current.feePercent,
-      paymentEnabled,
+      paymentEnabled: paymentEnabled && lifecycleStatus === "active",
       refundPolicy: payload.refundPolicy !== undefined ? nullable(payload.refundPolicy) : current.refundPolicy,
-      deliveryDate: payload.deliveryDate !== undefined ? dateOrNull(payload.deliveryDate) : current.deliveryDate,
+      deliveryDate,
       rewards: payload.rewards !== undefined ? (safeJson(payload.rewards) as Prisma.InputJsonValue) : undefined,
       milestones: payload.milestones !== undefined ? (safeJson(payload.milestones) as Prisma.InputJsonValue) : undefined,
       metadata: meta,
       publishedAt: publishAt,
+      rewardTiers: rewards ? { deleteMany: {}, create: rewards.map((reward, index) => ({ ...reward, sortOrder: index })) } : undefined,
     },
   });
 
@@ -1124,13 +1148,13 @@ export async function deleteAdminCampaign(idOrSlug: string, ctx: ContentAdminCon
   const before = { id: current.id, slug: current.slug, title: current.title, status: current.status };
   let mode: "hard" | "soft" = successfulPayments > 0 ? "soft" : "hard";
   if (mode === "soft") {
-    await prisma.campaign.update({ where: { id: current.id }, data: { status: ReviewStatus.removed, paymentEnabled: false } });
+    await prisma.campaign.update({ where: { id: current.id }, data: { status: ReviewStatus.removed, lifecycleStatus: "archived", paymentEnabled: false } });
   } else {
     try {
       await prisma.campaign.delete({ where: { id: current.id } });
     } catch {
       mode = "soft";
-      await prisma.campaign.update({ where: { id: current.id }, data: { status: ReviewStatus.removed, paymentEnabled: false } });
+      await prisma.campaign.update({ where: { id: current.id }, data: { status: ReviewStatus.removed, lifecycleStatus: "archived", paymentEnabled: false } });
     }
   }
   await writeContentAudit(ctx, "campaigns", {

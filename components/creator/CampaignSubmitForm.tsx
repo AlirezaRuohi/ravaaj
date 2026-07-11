@@ -1,6 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import DatePicker, { DateObject } from "react-multi-date-picker";
+import persian from "react-date-object/calendars/persian";
+import persian_fa from "react-date-object/locales/persian_fa";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import SlugField from "@/components/forms/SlugField";
@@ -33,7 +36,6 @@ import {
   CAMPAIGN_CATEGORIES,
   CAMPAIGN_DURATION_OPTIONS,
   CAMPAIGN_FUNDING_OPTIONS,
-  CAMPAIGN_GIFT_STATUS_OPTIONS,
   CAMPAIGN_STAGE_OPTIONS,
   CAMPAIGN_TYPE_OPTIONS,
   campaignStageLabel,
@@ -59,11 +61,13 @@ type CampaignSubmitFormProps = {
 };
 
 interface Reward {
-  id: number;
+  id: number | string;
   title: string;
   minAmount: string;
   description: string;
   limit: string;
+  kind: "physical" | "digital" | "service" | "access" | "donation";
+  requiresShipping: boolean;
 }
 
 interface CampaignMediaItem {
@@ -99,7 +103,6 @@ interface CampaignForm {
   risks: string;
   refundPolicy: string;
   deliveryDate: string;
-  giftStatus: string;
   rewards: Reward[];
   bankAccountIban: string;
   agreeTerms: boolean;
@@ -129,7 +132,6 @@ const INITIAL: CampaignForm = {
   risks: "",
   refundPolicy: "",
   deliveryDate: "",
-  giftStatus: "pending",
   rewards: [],
   bankAccountIban: "",
   agreeTerms: false,
@@ -202,6 +204,32 @@ function TextInput({
         dir === "ltr" ? "text-left" : "text-right",
       )}
       dir={dir}
+    />
+  );
+}
+
+function JalaliDateInput({ value, onChange, minDate, disabled = false }: { value: string; onChange: (value: string) => void; minDate?: string; disabled?: boolean }) {
+  return (
+    <DatePicker
+      value={value ? new Date(`${value.slice(0, 10)}T12:00:00`) : ""}
+      onChange={(next) => {
+        const picked = Array.isArray(next) ? next[0] : next;
+        if (!picked) return onChange("");
+        const date = (picked as DateObject).toDate();
+        const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
+        onChange(local.toISOString().slice(0, 10));
+      }}
+      minDate={minDate ? new Date(`${minDate}T12:00:00`) : undefined}
+      calendar={persian}
+      locale={persian_fa}
+      calendarPosition="bottom-right"
+      format="YYYY/MM/DD"
+      placeholder="انتخاب تاریخ شمسی"
+      editable={false}
+      disabled={disabled}
+      portal
+      inputClass="h-12 w-full cursor-pointer rounded-2xl border border-slate-200 bg-white px-4 text-right text-sm font-black text-slate-900 outline-none transition hover:border-violet-200 focus:border-violet-400 focus:ring-4 focus:ring-violet-100 disabled:cursor-not-allowed disabled:bg-slate-100"
+      containerClassName="w-full"
     />
   );
 }
@@ -374,12 +402,12 @@ function StepBar({ step, onStepClick, canNavigateTo }: { step: number; onStepCli
 
 function RewardsManager({ rewards, setRewards, disabled = false }: { rewards: Reward[]; setRewards: (rewards: Reward[]) => void; disabled?: boolean }) {
   const [adding, setAdding] = useState(false);
-  const [draft, setDraft] = useState<Omit<Reward, "id">>({ title: "", minAmount: "", description: "", limit: "" });
+  const [draft, setDraft] = useState<Omit<Reward, "id">>({ title: "", minAmount: "", description: "", limit: "", kind: "physical", requiresShipping: true });
 
   function saveReward() {
     if (!draft.title.trim() || !draft.minAmount.trim()) return;
     setRewards([...rewards, { ...draft, title: draft.title.trim(), minAmount: draft.minAmount.trim(), id: Date.now() }]);
-    setDraft({ title: "", minAmount: "", description: "", limit: "" });
+    setDraft({ title: "", minAmount: "", description: "", limit: "", kind: "physical", requiresShipping: true });
     setAdding(false);
   }
 
@@ -394,6 +422,7 @@ function RewardsManager({ rewards, setRewards, disabled = false }: { rewards: Re
                 <p className="mt-1 text-xs font-bold text-slate-500">
                   حداقل {Number(reward.minAmount).toLocaleString("fa-IR")} تومان{reward.limit ? ` — ${Number(reward.limit).toLocaleString("fa-IR")} عدد` : ""}
                 </p>
+                <p className="mt-1 text-[11px] font-black text-violet-600">{reward.kind === "physical" ? "فیزیکی" : reward.kind === "digital" ? "دیجیتال" : reward.kind === "service" ? "خدمت" : reward.kind === "access" ? "دسترسی" : "بدون هدیه"}{reward.requiresShipping ? " — نیازمند ارسال" : " — بدون آدرس پستی"}</p>
                 {reward.description ? <p className="mt-1 text-xs font-bold leading-6 text-slate-500">{reward.description}</p> : null}
               </div>
               <button type="button" disabled={disabled} onClick={() => setRewards(rewards.filter((item) => item.id !== reward.id))} className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-white text-slate-400 ring-1 ring-slate-100 transition hover:bg-rose-50 hover:text-rose-500 disabled:cursor-not-allowed disabled:opacity-40">
@@ -425,6 +454,17 @@ function RewardsManager({ rewards, setRewards, disabled = false }: { rewards: Re
               <FieldLabel>محدودیت تعداد</FieldLabel>
               <TextInput value={draft.limit} onChange={(limit) => setDraft((current) => ({ ...current, limit: normalizeDigits(limit).replace(/\D/g, "") }))} placeholder="۵۰" dir="ltr" />
             </div>
+          </div>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            <div>
+              <FieldLabel required>نوع هدیه</FieldLabel>
+              <SelectInput value={draft.kind} onChange={(kind) => setDraft((current) => ({ ...current, kind: kind as Reward["kind"], requiresShipping: kind === "physical" }))} options={[
+                { value: "physical", label: "کالای فیزیکی" }, { value: "digital", label: "فایل یا محصول دیجیتال" }, { value: "service", label: "خدمت" }, { value: "access", label: "دسترسی/عضویت" }, { value: "donation", label: "همراهی بدون هدیه" },
+              ]} />
+            </div>
+            <label className="mt-6 flex h-12 cursor-pointer items-center gap-3 rounded-2xl border border-violet-100 bg-white px-4 text-xs font-black text-slate-600">
+              <input type="checkbox" checked={draft.requiresShipping} disabled={draft.kind !== "physical"} onChange={(event) => setDraft((current) => ({ ...current, requiresShipping: event.target.checked }))} className="accent-violet-700" /> نیازمند آدرس و ارسال پستی
+            </label>
           </div>
           <div className="mt-4 flex flex-wrap gap-2">
             <button type="button" onClick={saveReward} disabled={!draft.title || !draft.minAmount} className="inline-flex h-11 items-center justify-center rounded-2xl bg-violet-700 px-5 text-xs font-black text-white transition hover:bg-violet-800 disabled:cursor-not-allowed disabled:bg-slate-300">
@@ -565,13 +605,14 @@ export default function CampaignSubmitForm({
           risks: campaign.risks ?? "",
           refundPolicy: campaign.refundPolicy ?? "",
           deliveryDate: loadedDeliveryDate,
-          giftStatus: campaign.giftStatus ?? "pending",
           rewards: Array.isArray(campaign.rewards) ? campaign.rewards.map((reward: Record<string, unknown>, index: number) => ({
-            id: Number(reward.id) || Date.now() + index,
+            id: String(reward.id ?? Date.now() + index),
             title: String(reward.title ?? ""),
             minAmount: String(reward.minAmount ?? ""),
             description: String(reward.description ?? ""),
             limit: reward.limit ? String(reward.limit) : "",
+            kind: (["physical", "digital", "service", "access", "donation"].includes(String(reward.kind)) ? String(reward.kind) : "physical") as Reward["kind"],
+            requiresShipping: reward.requiresShipping === undefined ? String(reward.kind ?? "physical") === "physical" : Boolean(reward.requiresShipping),
           })) : [],
           bankAccountIban: campaign.bankAccountIban ?? "",
           agreeTerms: true,
@@ -608,7 +649,12 @@ export default function CampaignSubmitForm({
     const local = new Date(now.getTime() - now.getTimezoneOffset() * 60_000);
     return local.toISOString().slice(0, 10);
   }, []);
-  const deliveryDateIsValid = !form.deliveryDate || form.deliveryDate === initialDeliveryDate || form.deliveryDate >= todayIso;
+  const estimatedEndIso = useMemo(() => {
+    const end = new Date(`${todayIso}T00:00:00`);
+    end.setDate(end.getDate() + (Number(form.durationDays) || 30));
+    return end.toISOString().slice(0, 10);
+  }, [form.durationDays, todayIso]);
+  const deliveryDateIsValid = !form.deliveryDate || form.deliveryDate === initialDeliveryDate || form.deliveryDate >= estimatedEndIso;
 
   function canCompleteStep(target: number = step): boolean {
     if (target === 0) return Boolean(form.title.trim().length >= 4 && form.category.trim());
@@ -771,7 +817,6 @@ export default function CampaignSubmitForm({
           productSlug: form.productId.trim(),
           needSlug: form.needSlug.trim(),
           deliveryDate: form.deliveryDate || undefined,
-          giftStatus: form.giftStatus,
           bankAccountIban: normalizeIranIban(form.bankAccountIban),
         }),
       });
@@ -1079,16 +1124,11 @@ export default function CampaignSubmitForm({
                   <FieldLabel>شرایط بازگشت وجه</FieldLabel>
                   <TextArea value={form.refundPolicy} onChange={(refundPolicy) => patch({ refundPolicy })} placeholder="اگر هدف تأمین نشد یا اجرای پروژه متوقف شد، وجه در چه شرایطی بازگردانده می‌شود؟" rows={3} maxLength={800} disabled={financialTermsLocked} />
                 </div>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div>
-                    <FieldLabel>تاریخ تحویل احتمالی</FieldLabel>
-                    <TextInput type="date" value={form.deliveryDate} onChange={(deliveryDate) => patch({ deliveryDate })} min={todayIso} dir="ltr" disabled={financialTermsLocked} />
-                    {!deliveryDateIsValid ? <FieldHint>تاریخ تحویل نمی‌تواند در گذشته باشد.</FieldHint> : null}
-                  </div>
-                  <div>
-                    <FieldLabel>وضعیت تحویل</FieldLabel>
-                    <SelectInput value={form.giftStatus} onChange={(giftStatus) => patch({ giftStatus })} options={CAMPAIGN_GIFT_STATUS_OPTIONS} />
-                  </div>
+                <div>
+                  <FieldLabel>تاریخ تحویل احتمالی</FieldLabel>
+                  <JalaliDateInput value={form.deliveryDate} onChange={(deliveryDate) => patch({ deliveryDate })} minDate={estimatedEndIso} disabled={financialTermsLocked} />
+                  <FieldHint>تاریخ به شمسی انتخاب می‌شود و باید بعد از پایان همراهی ({new Date(`${estimatedEndIso}T12:00:00`).toLocaleDateString("fa-IR")}) باشد.</FieldHint>
+                  {!deliveryDateIsValid ? <p className="mt-2 text-xs font-black text-rose-600">تاریخ تحویل نمی‌تواند قبل از پایان همراهی باشد.</p> : null}
                 </div>
               </SectionCard>
 

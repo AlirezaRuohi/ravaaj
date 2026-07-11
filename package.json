@@ -17,7 +17,8 @@
     "db:studio": "prisma studio",
     "db:reset": "prisma migrate reset",
     "vercel-build": "prisma generate && prisma migrate deploy && tsx prisma/ensure-admin.ts && next build",
-    "admin:ensure": "tsx prisma/ensure-admin.ts"
+    "admin:ensure": "tsx prisma/ensure-admin.ts",
+    "test:campaigns": "node --import tsx --test lib/campaign-finance.test.ts lib/campaign-schema.test.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

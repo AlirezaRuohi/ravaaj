@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { CheckCircle2, Loader2, ShieldCheck, WalletCards, XCircle } from "lucide-react";
+import { CheckCircle2, EyeOff, Loader2, ShieldCheck, Truck, UserRound, WalletCards, XCircle } from "lucide-react";
 
 export default function GatewayClient() {
   const sp = useSearchParams();
@@ -14,21 +14,45 @@ export default function GatewayClient() {
   const productSlug = sp.get("product") || "";
   const needSlug = sp.get("need") || "";
   const [loading, setLoading] = useState<"" | "success" | "failed">("");
+  const [privacyMode, setPrivacyMode] = useState<"public" | "display_name" | "anonymous">("anonymous");
+  const [hideAmount, setHideAmount] = useState(false);
+  const [publicDisplayName, setPublicDisplayName] = useState("");
+  const [recipientName, setRecipientName] = useState("");
+  const [recipientPhone, setRecipientPhone] = useState("");
+  const [shippingAddress, setShippingAddress] = useState("");
+  const [postalCode, setPostalCode] = useState("");
+  const [rewardInfo, setRewardInfo] = useState<{ title: string; kind: string; requiresShipping: boolean; addressRequired: boolean } | null>(null);
+  const [error, setError] = useState("");
+  const idempotencyKey = useRef("");
+
+  useEffect(() => {
+    if (!campaignSlug || !rewardId) return;
+    fetch(`/api/hamrahi/${encodeURIComponent(campaignSlug)}/checkout?reward=${encodeURIComponent(rewardId)}`, { credentials: "include" })
+      .then(async (response) => {
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "اطلاعات هدیه دریافت نشد.");
+        setRewardInfo(data.reward ?? null);
+      })
+      .catch((cause) => setError(cause instanceof Error ? cause.message : "اطلاعات هدیه دریافت نشد."));
+  }, [campaignSlug, rewardId]);
 
   async function pay(decision: "success" | "failed") {
+    if (!idempotencyKey.current) idempotencyKey.current = crypto.randomUUID();
     setLoading(decision);
+    setError("");
     try {
       const res = await fetch("/api/payments", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "Idempotency-Key": idempotencyKey.current },
         credentials: "include",
-        body: JSON.stringify({ decision, amountLabel: amount, title, orderReference, campaignSlug, rewardId, productSlug, needSlug }),
+        body: JSON.stringify({ decision, amountLabel: amount, title, orderReference, campaignSlug, rewardId, productSlug, needSlug, privacyMode, hideAmount, publicDisplayName, recipientName, recipientPhone, shippingAddress, postalCode }),
       });
       const data = await res.json();
-      window.location.href =
-        data.redirectTo || (decision === "success" ? "/payment/success" : "/payment/failed");
-    } catch {
-      window.location.href = "/payment/failed";
+      if (!res.ok) throw new Error(data.message || "ثبت پرداخت ناموفق بود.");
+      window.location.href = data.redirectTo || (decision === "success" ? "/payment/success" : "/payment/failed");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "ثبت پرداخت ناموفق بود.");
+      setLoading("");
     }
   }
 
@@ -58,6 +82,47 @@ export default function GatewayClient() {
             </p>
           ) : null}
         </div>
+
+        {campaignSlug ? (
+          <div className="mt-5 space-y-4">
+            <div className="rounded-2xl border border-violet-100 bg-violet-50/40 p-4">
+              <div className="flex items-center gap-2 text-sm font-black text-slate-900"><EyeOff className="h-4 w-4 text-violet-600" /> حریم خصوصی نمایش حمایت</div>
+              <div className="mt-3 grid gap-2 text-xs font-bold text-slate-600">
+                {[
+                  ["anonymous", "نمایش ناشناس"],
+                  ["public", "نمایش نام حساب من"],
+                  ["display_name", "نمایش فقط نام نمایشی"],
+                ].map(([value, label]) => (
+                  <label key={value} className="flex cursor-pointer items-center gap-2 rounded-xl bg-white px-3 py-2 ring-1 ring-violet-100">
+                    <input type="radio" name="privacy" value={value} checked={privacyMode === value} onChange={() => setPrivacyMode(value as typeof privacyMode)} className="accent-violet-700" />
+                    {label}
+                  </label>
+                ))}
+              </div>
+              {privacyMode === "display_name" ? <input value={publicDisplayName} onChange={(event) => setPublicDisplayName(event.target.value)} maxLength={80} placeholder="نامی که عمومی نمایش داده شود" className="mt-3 h-11 w-full rounded-xl border border-violet-100 bg-white px-3 text-sm font-bold outline-none focus:border-violet-400" /> : null}
+              <label className="mt-3 flex cursor-pointer items-center gap-2 text-xs font-bold text-slate-600">
+                <input type="checkbox" checked={hideAmount} onChange={(event) => setHideAmount(event.target.checked)} className="accent-violet-700" /> مبلغ حمایت من نمایش داده نشود
+              </label>
+            </div>
+
+            {rewardInfo?.requiresShipping ? (
+              <div className="rounded-2xl border border-violet-100 bg-white p-4 shadow-sm">
+                <div className="flex items-center gap-2 text-sm font-black text-slate-900"><Truck className="h-4 w-4 text-violet-600" /> اطلاعات تحویل هدیه فیزیکی</div>
+                <p className="mt-1 text-[11px] font-bold leading-5 text-slate-400">این اطلاعات فقط در اختیار سازنده و تیم پشتیبانی قرار می‌گیرد.</p>
+                <div className="mt-3 grid gap-2">
+                  <input value={recipientName} onChange={(event) => setRecipientName(event.target.value)} maxLength={120} placeholder="نام و نام خانوادگی گیرنده" className="h-11 rounded-xl border border-slate-200 px-3 text-sm font-bold outline-none focus:border-violet-400" />
+                  <input value={recipientPhone} onChange={(event) => setRecipientPhone(event.target.value)} maxLength={30} placeholder="شماره همراه گیرنده" dir="ltr" className="h-11 rounded-xl border border-slate-200 px-3 text-right text-sm font-bold outline-none focus:border-violet-400" />
+                  {rewardInfo.addressRequired ? <textarea value={shippingAddress} onChange={(event) => setShippingAddress(event.target.value)} maxLength={800} rows={3} placeholder="نشانی کامل تحویل" className="rounded-xl border border-slate-200 p-3 text-sm font-bold outline-none focus:border-violet-400" /> : null}
+                  <input value={postalCode} onChange={(event) => setPostalCode(event.target.value)} maxLength={20} placeholder="کد پستی (اختیاری)" dir="ltr" className="h-11 rounded-xl border border-slate-200 px-3 text-right text-sm font-bold outline-none focus:border-violet-400" />
+                </div>
+              </div>
+            ) : rewardInfo ? (
+              <div className="flex items-start gap-2 rounded-2xl border border-emerald-100 bg-emerald-50 p-3 text-xs font-bold leading-6 text-emerald-700"><UserRound className="mt-0.5 h-4 w-4 shrink-0" /> این هدیه {rewardInfo.kind === "digital" ? "دیجیتال" : rewardInfo.kind === "service" ? "خدمت" : "غیرفیزیکی"} است و نیازی به آدرس پستی ندارد.</div>
+            ) : null}
+          </div>
+        ) : null}
+
+        {error ? <p role="alert" className="mt-4 rounded-2xl border border-rose-100 bg-rose-50 px-4 py-3 text-xs font-black leading-6 text-rose-600">{error}</p> : null}
 
         <div className="mt-6 grid gap-3">
           <button

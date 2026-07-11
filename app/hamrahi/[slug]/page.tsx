@@ -11,6 +11,7 @@ import { useParams } from "next/navigation";
 import type { HamrahiSummary } from "@/lib/ravaj-hamrahi";
 import { useEntityInteraction } from "@/lib/hooks/useEntityInteraction";
 import {
+  Activity,
   ArrowLeft,
   BarChart3,
   Bell,
@@ -1102,11 +1103,12 @@ function HeroSummary({ item, onShare, initialInteraction, onSupportChange }: { i
     item.fundingModel ? `مدل تأمین مالی: ${item.fundingModel}` : "شرایط تأمین مالی پیش از پرداخت نمایش داده می‌شود",
     item.refundPolicy || "شرایط تحویل و بازگشت وجه باید توسط سازنده شفاف اعلام شود",
   ];
+  const lifecycleLabel: Record<string, string> = { active: "دعوت فعال", paused: "متوقف‌شده", successful: "هدف محقق شد", failed: "ناموفق", ended: "پایان‌یافته", archived: "آرشیوشده", scheduled: "زمان‌بندی‌شده", pending_review: "در انتظار بررسی", draft: "پیش‌نویس", stop_requested: "درخواست توقف" };
 
   return (
     <div className="flex h-full flex-col rounded-[1.35rem] border border-slate-200/75 bg-white p-4 shadow-[0_12px_34px_rgba(15,23,42,0.045)] sm:rounded-[1.65rem] sm:p-5 sm:shadow-[0_18px_50px_rgba(15,23,42,0.055)]" dir="rtl">
       <div className="mb-4 flex flex-wrap items-center justify-start gap-2 sm:mb-5">
-        <Pill tone="emerald"><CheckCircle2 className="h-3.5 w-3.5" /> دعوت فعال</Pill>
+        <Pill tone={item.lifecycleStatus === "active" ? "emerald" : item.lifecycleStatus === "failed" ? "rose" : "violet"}><CheckCircle2 className="h-3.5 w-3.5" /> {lifecycleLabel[item.lifecycleStatus || "active"] || "وضعیت همراهی"}</Pill>
         <Pill tone="violet">{item.category}</Pill>
         <Pill tone="orange">{item.stage}</Pill>
       </div>
@@ -1129,7 +1131,7 @@ function HeroSummary({ item, onShare, initialInteraction, onSupportChange }: { i
             <p className="mt-1 text-xs text-slate-500">{item.makerRole}</p>
           </div>
         </div>
-        <span className="rounded-full bg-white px-3 py-1.5 text-xs font-black text-violet-700 shadow-sm">{item.verified ? "تأییدشده" : "در حال بررسی"}</span>
+        {item.verified ? <span className="rounded-full bg-white px-3 py-1.5 text-xs font-black text-violet-700 shadow-sm">سازنده تأییدشده</span> : null}
       </div>
 
       <div className="mt-6 space-y-3">
@@ -1199,7 +1201,7 @@ function ProgressStrip({ item, rank, supporters, youSupport }: { item: HamrahiSu
   const fa = (value: number) => new Intl.NumberFormat("fa-IR").format(value);
   const progress = item.goal > 0 ? Math.min(100, Math.round((item.collected / item.goal) * 100)) : 0;
   const remaining = Math.max(0, item.goal - item.collected);
-  const ended = item.daysLeft <= 0;
+  const ended = item.daysLeft <= 0 || ["successful", "failed", "ended", "archived"].includes(item.lifecycleStatus || "");
   const funded = item.goal > 0 && item.collected >= item.goal;
   const fundingState = funded
     ? { eyebrow: "هدف تأمین شد", title: "همراهی وارد مرحله اجرا شده است", description: "از اینجا به بعد، گزارش پیشرفت و وضعیت تحویل هدیه‌ها باید توسط سازنده به‌روز شود.", icon: CheckCircle2 }
@@ -1807,14 +1809,11 @@ function SupportersSection({ liveSupporters, youSupport }: { liveSupporters?: Ca
   const collected = liveSupporters?.collected ?? 0;
   const fa = (n: number) => new Intl.NumberFormat("fa-IR").format(n);
   const toman = (n: number) => `${fa(n)} تومان`;
-  const paid = realRecent.filter((s) => s.amount != null);
-  const avg = paid.length ? Math.round(paid.reduce((a, s) => a + (s.amount ?? 0), 0) / paid.length) : 0;
   const amountText = (a: number | null) => (a != null ? toman(a) : "حمایت ثبت‌شده");
 
   const supporterStats = [
     { value: `${fa(count)} نفر`, label: "همراه فعال", icon: Users, tone: "violet" as Tone },
     { value: toman(collected), label: "مجموع همراهی", icon: CircleDollarSign, tone: "emerald" as Tone },
-    { value: avg ? toman(avg) : "—", label: "میانگین همراهی", icon: BarChart3, tone: "sky" as Tone },
   ];
 
   const visibleSupporters = showAllSupporters ? realRecent : realRecent.slice(0, 6);
@@ -1829,7 +1828,7 @@ function SupportersSection({ liveSupporters, youSupport }: { liveSupporters?: Ca
         </span>
         <h2 className="text-2xl font-black text-slate-950 md:text-3xl">همراهان این پروژه</h2>
         <p className="mt-2 text-sm leading-7 text-slate-500">
-          آدم‌های واقعی که این ایده را همراهی کرده‌اند؛ مبلغ و زمان همراهی شفاف نمایش داده می‌شود.
+          همراهان این ایده؛ نام و مبلغ فقط مطابق انتخاب حامی در زمان پرداخت نمایش داده می‌شود.
           {youSupport ? <span className="font-black text-emerald-600"> شما هم همراه این پروژه شدید ✓</span> : null}
         </p>
       </div>
@@ -1843,7 +1842,7 @@ function SupportersSection({ liveSupporters, youSupport }: { liveSupporters?: Ca
       ) : (
         <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_330px]">
           <div className="space-y-4">
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid gap-3 sm:grid-cols-2">
               {supporterStats.map(({ value, label, icon: Icon, tone }) => {
                 const t = toneClasses[tone];
                 return (
@@ -3445,11 +3444,12 @@ type CampaignDiscussionItem = {
   likedByMe: boolean;
   isMine: boolean;
   time: string;
+  replies?: { user: string; role: string; text: string; time: string }[];
 };
 
 const CAMPAIGN_DISCUSSION_TAGS = ["سوال", "تجربه مشابه", "پیشنهاد", "نگرانی"];
 
-function CampaignDiscussions({ slug }: { slug: string }) {
+function CampaignDiscussions({ slug, isOwner = false, initialClosed = false }: { slug: string; isOwner?: boolean; initialClosed?: boolean }) {
   const [items, setItems] = useState<CampaignDiscussionItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [text, setText] = useState("");
@@ -3458,6 +3458,8 @@ function CampaignDiscussions({ slug }: { slug: string }) {
   const [editText, setEditText] = useState("");
   const [busy, setBusy] = useState(false);
   const [highlightId, setHighlightId] = useState<string | null>(null);
+  const [error, setError] = useState("");
+  const [closed, setClosed] = useState(initialClosed);
 
   useEffect(() => {
     let active = true;
@@ -3488,6 +3490,7 @@ function CampaignDiscussions({ slug }: { slug: string }) {
     const q = text.trim();
     if (!q || busy) return;
     setBusy(true);
+    setError("");
     try {
       const res = await fetch(`/api/hamrahi/${encodeURIComponent(slug)}/discussions`, {
         method: "POST",
@@ -3503,7 +3506,7 @@ function CampaignDiscussions({ slug }: { slug: string }) {
       if (res.ok && data.discussion) {
         setItems((cur) => [data.discussion as CampaignDiscussionItem, ...cur]);
         setText("");
-      }
+      } else setError(data.error || data.message || "ثبت گفت‌وگو ناموفق بود.");
     } finally {
       setBusy(false);
     }
@@ -3520,7 +3523,7 @@ function CampaignDiscussions({ slug }: { slug: string }) {
     if (res && res.ok) {
       const data = await res.json();
       setItems((cur) => cur.map((x) => (x.id === d.id ? { ...x, likes: data.likes, likedByMe: data.liked } : x)));
-    }
+    } else setItems((cur) => cur.map((x) => (x.id === d.id ? d : x)));
   };
 
   const saveEdit = async (d: CampaignDiscussionItem) => {
@@ -3528,18 +3531,35 @@ function CampaignDiscussions({ slug }: { slug: string }) {
     setEditingId(null);
     if (!q || q === d.question) return;
     setItems((cur) => cur.map((x) => (x.id === d.id ? { ...x, question: q } : x)));
-    await fetch(`/api/hamrahi/${encodeURIComponent(slug)}/discussions/${encodeURIComponent(d.id)}`, {
+    const response = await fetch(`/api/hamrahi/${encodeURIComponent(slug)}/discussions/${encodeURIComponent(d.id)}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       credentials: "include",
       body: JSON.stringify({ question: q }),
-    }).catch(() => {});
+    }).catch(() => null);
+    if (!response?.ok) {
+      setItems((cur) => cur.map((x) => (x.id === d.id ? d : x)));
+      setError("ویرایش ذخیره نشد و متن قبلی برگردانده شد.");
+    }
   };
 
   const remove = async (d: CampaignDiscussionItem) => {
     if (typeof window !== "undefined" && !window.confirm("این گفت‌وگو حذف شود؟")) return;
     setItems((cur) => cur.filter((x) => x.id !== d.id));
-    await fetch(`/api/hamrahi/${encodeURIComponent(slug)}/discussions/${encodeURIComponent(d.id)}`, { method: "DELETE", credentials: "include" }).catch(() => {});
+    const response = await fetch(`/api/hamrahi/${encodeURIComponent(slug)}/discussions/${encodeURIComponent(d.id)}`, { method: "DELETE", credentials: "include" }).catch(() => null);
+    if (!response?.ok) { setItems((cur) => [d, ...cur]); setError("حذف انجام نشد و گفت‌وگو برگردانده شد."); }
+  };
+
+  const report = async (d: CampaignDiscussionItem) => {
+    const response = await fetch(`/api/hamrahi/${encodeURIComponent(slug)}/discussions/${encodeURIComponent(d.id)}/report`, { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "include", body: JSON.stringify({ reason: "محتوای نامناسب" }) });
+    const data = await response.json();
+    setError(response.ok ? "گزارش برای بررسی ادمین ثبت شد." : data.error || "ثبت گزارش ناموفق بود.");
+  };
+
+  const toggleClosed = async () => {
+    const next = !closed;
+    const response = await fetch(`/api/campaigns/${encodeURIComponent(slug)}/discussion-settings`, { method: "PATCH", headers: { "Content-Type": "application/json" }, credentials: "include", body: JSON.stringify({ closed: next }) });
+    if (response.ok) setClosed(next); else setError("تغییر وضعیت گفت‌وگوها ذخیره نشد.");
   };
 
   return (
@@ -3549,9 +3569,13 @@ function CampaignDiscussions({ slug }: { slug: string }) {
           <MessageCircle className="h-5 w-5 text-violet-600" />
           گفت‌وگو درباره این همراهی
         </div>
+        {isOwner ? <button type="button" onClick={toggleClosed} className="mb-3 rounded-xl border border-violet-100 bg-violet-50 px-3 py-2 text-xs font-black text-violet-700">{closed ? "بازکردن گفت‌وگوها" : "بستن گفت‌وگوهای جدید"}</button> : null}
+        {error ? <p className="mb-3 rounded-xl bg-amber-50 px-3 py-2 text-xs font-black text-amber-700">{error}</p> : null}
         <textarea
           value={text}
           onChange={(e) => setText(e.target.value)}
+          maxLength={1000}
+          disabled={closed && !isOwner}
           placeholder="سوال، تجربه یا پیشنهادت درباره این همراهی را بنویس…"
           className="min-h-20 w-full resize-none rounded-2xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-sm font-semibold leading-7 text-slate-700 outline-none focus:border-violet-300 focus:bg-white focus:ring-4 focus:ring-violet-100"
         />
@@ -3568,7 +3592,7 @@ function CampaignDiscussions({ slug }: { slug: string }) {
               </button>
             ))}
           </div>
-          <button type="button" onClick={submit} disabled={busy || !text.trim()} className="inline-flex h-10 items-center gap-2 rounded-2xl bg-violet-700 px-5 text-xs font-black text-white transition hover:bg-violet-800 disabled:opacity-60">
+          <button type="button" onClick={submit} disabled={busy || !text.trim() || (closed && !isOwner)} className="inline-flex h-10 items-center gap-2 rounded-2xl bg-violet-700 px-5 text-xs font-black text-white transition hover:bg-violet-800 disabled:opacity-60">
             {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <MessageCircle className="h-4 w-4" />} ثبت گفت‌وگو
           </button>
         </div>
@@ -3616,6 +3640,8 @@ function CampaignDiscussions({ slug }: { slug: string }) {
                     <p className="mt-2 text-sm font-semibold leading-7 text-slate-600">{d.question}</p>
                   )}
 
+                  {d.replies?.length ? <div className="mt-3 space-y-2 border-r-2 border-violet-100 pr-3">{d.replies.map((reply, index) => <div key={`${d.id}-reply-${index}`} className="rounded-xl bg-violet-50/50 p-3"><div className="flex gap-2 text-[11px] font-black text-slate-500"><span>{reply.user}</span><span>·</span><span>{reply.role}</span><span className="text-slate-400">{reply.time}</span></div><p className="mt-1 text-xs font-bold leading-6 text-slate-600">{reply.text}</p></div>)}</div> : null}
+
                   <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-slate-100 pt-2.5">
                     <button type="button" onClick={() => toggleLike(d)} className={cn("inline-flex items-center gap-1 text-xs font-black transition", d.likedByMe ? "text-violet-700" : "text-slate-400 hover:text-violet-700")}>
                       <Heart className={cn("h-4 w-4", d.likedByMe && "fill-current")} /> مفید بود ({d.likes})
@@ -3630,6 +3656,7 @@ function CampaignDiscussions({ slug }: { slug: string }) {
                         </button>
                       </>
                     )}
+                    {!d.isMine ? <button type="button" onClick={() => report(d)} className="inline-flex items-center gap-1 text-xs font-black text-slate-400 transition hover:text-rose-600"><ShieldCheck className="h-3.5 w-3.5" /> گزارش</button> : null}
                   </div>
                 </div>
               </div>
@@ -3641,7 +3668,7 @@ function CampaignDiscussions({ slug }: { slug: string }) {
   );
 }
 
-function CampaignOverview({ item }: { item: Pick<HamrahiSummary, "title" | "subtitle" | "description" | "whyNow" | "risks" | "refundPolicy" | "campaignType" | "fundingModel" | "stage" | "minPledge" | "deliveryDate" | "giftStatus"> }) {
+function CampaignOverview({ item }: { item: Pick<HamrahiSummary, "title" | "subtitle" | "description" | "whyNow" | "risks" | "refundPolicy" | "campaignType" | "fundingModel" | "stage" | "minPledge" | "deliveryDate" | "lifecycleStatus" | "fundStatus"> }) {
   const paragraphs = item.description.split(/\n+/).map((paragraph) => paragraph.trim()).filter(Boolean);
   const facts = [
     item.campaignType ? { label: "نوع همراهی", value: item.campaignType, icon: Heart } : null,
@@ -3649,7 +3676,8 @@ function CampaignOverview({ item }: { item: Pick<HamrahiSummary, "title" | "subt
     item.stage ? { label: "مرحله ساخت", value: item.stage, icon: Rocket } : null,
     item.minPledge ? { label: "حداقل همراهی", value: `${item.minPledge.toLocaleString("fa-IR")} تومان`, icon: CircleDollarSign } : null,
     item.deliveryDate ? { label: "زمان تحویل", value: new Date(item.deliveryDate).toLocaleDateString("fa-IR"), icon: Clock3 } : null,
-    item.giftStatus ? { label: "وضعیت هدیه", value: item.giftStatus, icon: Gift } : null,
+    item.lifecycleStatus ? { label: "وضعیت همراهی", value: item.lifecycleStatus, icon: Activity } : null,
+    item.fundStatus ? { label: "وضعیت وجوه", value: item.fundStatus, icon: WalletCards } : null,
   ].filter((fact): fact is NonNullable<typeof fact> => Boolean(fact));
   const details = [
     item.whyNow ? { title: "چرا الان؟", body: item.whyNow, icon: Lightbulb, tone: "bg-amber-50 text-amber-700 ring-amber-100" } : null,
@@ -3696,8 +3724,78 @@ export function ActiveTabPanel({ activeTab, slug, supporters, youSupport, isOwne
       {activeTab === "supporters" ? <SupportersSection liveSupporters={supporters} youSupport={youSupport} /> : null}
       {activeTab === "roadmap" ? <RoadmapSection slug={slug} isOwner={isOwner} /> : null}
       {activeTab === "updates" ? <UpdatesSection slug={slug} isOwner={isOwner} /> : null}
-      {activeTab === "discussions" ? (slug ? <CampaignDiscussions slug={slug} /> : <DiscussionsSection />) : null}
+      {activeTab === "discussions" ? (slug ? <CampaignDiscussions slug={slug} isOwner={isOwner} initialClosed={Boolean(campaign?.discussionsClosed)} /> : <DiscussionsSection />) : null}
     </div>
+  );
+}
+
+type OwnerOrder = {
+  id: string;
+  amount: number;
+  fulfillmentStatus: string;
+  recipientName?: string | null;
+  recipientPhone?: string | null;
+  shippingAddress?: string | null;
+  trackingCode?: string | null;
+  reward?: { title: string; kind: string; requiresShipping: boolean } | null;
+  payment: { orderCode: string };
+};
+
+function OwnerCampaignOperations({ campaign }: { campaign: HamrahiSummary }) {
+  const [orders, setOrders] = useState<OwnerOrder[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [message, setMessage] = useState("");
+  const [stopOpen, setStopOpen] = useState(false);
+  const [reason, setReason] = useState("");
+  const [refundDecision, setRefundDecision] = useState("review");
+  const [tracking, setTracking] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    fetch(`/api/campaigns/${encodeURIComponent(campaign.slug)}/orders`, { credentials: "include" })
+      .then(async (response) => {
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "دریافت سفارش‌ها ناموفق بود.");
+        setOrders(data.orders ?? []);
+      })
+      .catch((cause) => setMessage(cause instanceof Error ? cause.message : "دریافت سفارش‌ها ناموفق بود."))
+      .finally(() => setLoading(false));
+  }, [campaign.slug]);
+
+  async function updateOrder(order: OwnerOrder, status: string) {
+    setMessage("");
+    const response = await fetch(`/api/campaigns/${encodeURIComponent(campaign.slug)}/orders/${encodeURIComponent(order.id)}`, {
+      method: "PATCH", headers: { "Content-Type": "application/json" }, credentials: "include",
+      body: JSON.stringify({ status, trackingCode: tracking[order.id] ?? order.trackingCode ?? "" }),
+    });
+    const data = await response.json();
+    if (!response.ok) return setMessage(data.error || "به‌روزرسانی سفارش ناموفق بود.");
+    setOrders((current) => current.map((item) => item.id === order.id ? { ...item, ...data.order } : item));
+    setMessage("وضعیت سفارش ذخیره شد.");
+  }
+
+  async function requestStop() {
+    const response = await fetch(`/api/campaigns/${encodeURIComponent(campaign.slug)}/stop-request`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, credentials: "include", body: JSON.stringify({ reason, refundDecision }),
+    });
+    const data = await response.json();
+    if (!response.ok) return setMessage(data.error || "ثبت درخواست توقف ناموفق بود.");
+    setStopOpen(false);
+    setMessage("دریافت حمایت جدید متوقف شد و درخواست برای بررسی ادمین ارسال شد.");
+  }
+
+  const statusOptions = [
+    ["pending_preparation", "در انتظار آماده‌سازی"], ["ready_to_ship", "آماده ارسال"], ["shipped", "ارسال‌شده"], ["delivered", "تحویل‌شده"], ["returned", "برگشتی"], ["canceled", "لغوشده"], ["digital_ready", "فایل آماده"], ["digital_delivered", "دیجیتال تحویل‌شده"], ["service_scheduled", "خدمت زمان‌بندی‌شده"], ["service_completed", "خدمت انجام‌شده"],
+  ];
+
+  return (
+    <SectionCard className="p-4 sm:p-6" dir="rtl">
+      <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-black text-violet-600">عملیات سازنده</p><h2 className="mt-1 text-xl font-black text-slate-950">سفارش‌ها و توقف همراهی</h2></div>{campaign.lifecycleStatus === "active" ? <button type="button" onClick={() => setStopOpen((value) => !value)} className="rounded-2xl border border-rose-200 bg-white px-4 py-2.5 text-xs font-black text-rose-600 hover:bg-rose-50">درخواست توقف</button> : null}</div>
+      {message ? <p className="mt-4 rounded-2xl bg-violet-50 px-4 py-3 text-xs font-black leading-6 text-violet-700">{message}</p> : null}
+      {stopOpen ? <div className="mt-4 grid gap-3 rounded-3xl border border-rose-100 bg-rose-50/40 p-4"><textarea value={reason} onChange={(event) => setReason(event.target.value)} rows={4} maxLength={1200} placeholder="دلیل توقف و وضعیت اجرای پروژه را شفاف توضیح بده…" className="rounded-2xl border border-rose-100 bg-white p-3 text-sm font-bold outline-none focus:border-violet-300" /><select value={refundDecision} onChange={(event) => setRefundDecision(event.target.value)} className="h-12 rounded-2xl border border-rose-100 bg-white px-3 text-sm font-black"><option value="review">تعیین تکلیف با بررسی ادمین</option><option value="refund_all">درخواست بازپرداخت کامل</option><option value="settle_collected">درخواست تسویه مبلغ جمع‌شده</option></select><button type="button" disabled={reason.trim().length < 20} onClick={requestStop} className="h-12 rounded-2xl bg-rose-600 px-5 text-sm font-black text-white disabled:opacity-40">ثبت و توقف دریافت پول جدید</button></div> : null}
+      <div className="mt-5 space-y-3">
+        {loading ? <div className="h-24 animate-pulse rounded-2xl bg-violet-50" /> : orders.length === 0 ? <p className="rounded-2xl border border-dashed border-violet-200 p-6 text-center text-sm font-bold text-slate-500">هنوز سفارش موفقی ثبت نشده است.</p> : orders.map((order) => <article key={order.id} className="rounded-2xl border border-violet-100 bg-white p-4 shadow-sm"><div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-sm font-black text-slate-900">{order.reward?.title || "همراهی بدون هدیه"}</p><p className="mt-1 text-xs font-bold text-slate-400" dir="ltr">{order.payment.orderCode}</p></div><span className="rounded-full bg-violet-50 px-3 py-1 text-xs font-black text-violet-700">{new Intl.NumberFormat("fa-IR").format(order.amount)} تومان</span></div>{order.reward?.requiresShipping ? <div className="mt-3 rounded-xl bg-slate-50 p-3 text-xs font-bold leading-6 text-slate-600"><p>{order.recipientName || "—"} · {order.recipientPhone || "—"}</p><p>{order.shippingAddress || "نشانی ثبت نشده"}</p></div> : <p className="mt-3 text-xs font-black text-emerald-600">هدیه غیرفیزیکی؛ آدرس پستی لازم نیست.</p>}<div className="mt-3 grid gap-2 sm:grid-cols-[1fr_1fr_auto]"><select value={order.fulfillmentStatus} onChange={(event) => updateOrder(order, event.target.value)} className="h-11 rounded-xl border border-violet-100 bg-white px-3 text-xs font-black">{statusOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>{order.reward?.requiresShipping ? <input value={tracking[order.id] ?? order.trackingCode ?? ""} onChange={(event) => setTracking((current) => ({ ...current, [order.id]: event.target.value }))} placeholder="کد رهگیری" className="h-11 rounded-xl border border-violet-100 px-3 text-xs font-bold outline-none focus:border-violet-400" /> : <span />}{order.reward?.requiresShipping ? <button type="button" onClick={() => updateOrder(order, order.fulfillmentStatus)} className="h-11 rounded-xl bg-violet-700 px-4 text-xs font-black text-white">ذخیره رهگیری</button> : null}</div></article>)}
+      </div>
+    </SectionCard>
   );
 }
 
@@ -3728,6 +3826,8 @@ function PersistentDecisionSections({
 function HamrahiDetailFunctionalPageContent() {
   const params = useParams<{ slug: string }>();
   const [item, setItem] = useState<HamrahiSummary | null | undefined>(undefined);
+  const [loadError, setLoadError] = useState<{ message: string; status: number } | null>(null);
+  const [retryKey, setRetryKey] = useState(0);
   const [interactionSeed, setInteractionSeed] = useState<{ state?: { save: boolean; support: boolean; follow: boolean; vote: boolean }; loggedIn?: boolean } | undefined>(undefined);
   const [rank, setRank] = useState<{ rank: number; total: number } | null>(null);
   const [supporters, setSupporters] = useState<CampaignSupportersData | null>(null);
@@ -3747,8 +3847,13 @@ function HamrahiDetailFunctionalPageContent() {
       setItem(null);
       return;
     }
+    setLoadError(null);
     fetch(`/api/hamrahi/${encodeURIComponent(slug)}`, { credentials: "include" })
-      .then((r) => (r.ok ? r.json() : null))
+      .then(async (response) => {
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw Object.assign(new Error(data.error || "دریافت همراهی ناموفق بود."), { status: response.status });
+        return data;
+      })
       .then((d) => {
         if (!active) return;
         setItem((d?.item ?? null) as HamrahiSummary | null);
@@ -3758,11 +3863,15 @@ function HamrahiDetailFunctionalPageContent() {
         setYouSupport(Boolean(d?.interaction?.state?.support));
         setIsOwner(Boolean(d?.isOwner));
       })
-      .catch(() => active && setItem(null));
+      .catch((cause) => {
+        if (!active) return;
+        setLoadError({ message: cause instanceof Error ? cause.message : "دریافت همراهی ناموفق بود.", status: Number((cause as { status?: number })?.status) || 500 });
+        setItem(null);
+      });
     return () => {
       active = false;
     };
-  }, [params?.slug]);
+  }, [params?.slug, retryKey]);
 
   // اگر از داشبورد/اعلان با ?discussion=ID آمده‌ایم، تب گفت‌وگوها را باز کن
   useEffect(() => {
@@ -3781,10 +3890,10 @@ function HamrahiDetailFunctionalPageContent() {
     return (
       <main dir="rtl" className="min-h-screen bg-[#fbf9ff] px-4 pt-28 text-slate-900 [font-family:var(--font-vazirmatn),var(--font-iransans),Tahoma,sans-serif]">
         <div className="mx-auto max-w-2xl rounded-[2rem] border border-violet-100 bg-white p-6 text-right shadow-[0_20px_70px_rgba(76,29,149,0.075)]">
-          <span className="inline-flex rounded-full bg-slate-100 px-4 py-2 text-xs font-black text-slate-500">دعوت پیدا نشد</span>
-          <h1 className="mt-4 text-2xl font-black text-slate-950">این دعوت به همراهی در رواج وجود ندارد</h1>
-          <p className="mt-3 text-sm font-bold leading-8 text-slate-500">ممکن است لینک تغییر کرده باشد یا این دعوت هنوز منتشر نشده باشد.</p>
-          <a href="/hamrahi" className="mt-5 inline-flex rounded-2xl bg-violet-700 px-5 py-3 text-sm font-black text-white">بازگشت به همراهی‌ها</a>
+          <span className="inline-flex rounded-full bg-slate-100 px-4 py-2 text-xs font-black text-slate-500">{loadError?.status === 404 ? "دعوت پیدا نشد" : loadError?.status === 403 ? "دعوت عمومی نیست" : "خطا در دریافت"}</span>
+          <h1 className="mt-4 text-2xl font-black text-slate-950">{loadError?.status === 404 ? "این دعوت به همراهی وجود ندارد" : loadError?.status === 403 ? "امکان نمایش عمومی این همراهی نیست" : "دریافت جزئیات همراهی انجام نشد"}</h1>
+          <p className="mt-3 text-sm font-bold leading-8 text-slate-500">{loadError?.message || "ممکن است لینک تغییر کرده باشد."}</p>
+          <div className="mt-5 flex flex-wrap gap-2"><a href="/hamrahi" className="inline-flex rounded-2xl bg-violet-700 px-5 py-3 text-sm font-black text-white">بازگشت به همراهی‌ها</a>{loadError && loadError.status >= 500 ? <button type="button" onClick={() => { setItem(undefined); setRetryKey((value) => value + 1); }} className="rounded-2xl border border-violet-200 bg-white px-5 py-3 text-sm font-black text-violet-700">تلاش دوباره</button> : null}</div>
         </div>
       </main>
     );
@@ -3839,6 +3948,7 @@ function HamrahiDetailFunctionalPageContent() {
 
         <ProgressStrip item={item} rank={rank} supporters={supporters} youSupport={youSupport} />
         <LinkedCampaignContext item={item} />
+        {isOwner ? <OwnerCampaignOperations campaign={item} /> : null}
         <Tabs activeTab={activeTab} onTabClick={handleTabClick} />
         <ActiveTabPanel activeTab={activeTab} slug={item.slug} supporters={supporters} youSupport={youSupport} isOwner={isOwner} campaign={item} />
         <PersistentDecisionSections selectedPackage={selectedPackage} onSelectPackage={setSelectedPackage} campaignSlug={item.slug} campaignTitle={item.title} packages={liveSupportPackages} paymentEnabled={paymentOpen} paymentUnavailableLabel={paymentUnavailableLabel} />

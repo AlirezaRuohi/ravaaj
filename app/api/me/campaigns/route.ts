@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { PaymentStatus } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { getSessionUserId } from "@/lib/auth/session";
-import { campaignStageLabel, campaignTypeLabel, normalizeCampaignDuration, normalizeCampaignCategory, normalizeGiftStatus } from "@/lib/campaign-taxonomy";
+import { campaignStageLabel, campaignTypeLabel, normalizeCampaignDuration, normalizeCampaignCategory } from "@/lib/campaign-taxonomy";
 
 export const dynamic = "force-dynamic";
 
@@ -18,6 +18,7 @@ export async function GET() {
     where: { creatorId: userId },
     orderBy: { createdAt: "desc" },
     take: 100,
+    include: { _count: { select: { orders: true } } },
   });
   const payments = rows.length
     ? await prisma.payment.findMany({
@@ -57,7 +58,9 @@ export async function GET() {
       targetAmount: campaign.targetAmount ?? 0,
       currentAmount: stat?.amount ?? 0,
       supporterCount: stat ? stat.users.size + stat.guests : 0,
-      giftStatus: normalizeGiftStatus(meta.giftStatus),
+      orderCount: campaign._count.orders,
+      lifecycleStatus: campaign.lifecycleStatus,
+      fundStatus: campaign.fundStatus,
       paymentEnabled: campaign.paymentEnabled,
       createdAt: campaign.createdAt.toISOString(),
     };

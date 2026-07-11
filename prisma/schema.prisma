@@ -59,40 +59,43 @@ enum PaymentMethod {
 // ─── Identity ────────────────────────────────────────────────────────────────
 
 model User {
-  id               String    @id @default(cuid())
-  phone            String    @unique
-  email            String?   @unique
-  name             String?
-  username         String?   @unique
-  role             UserRole?
-  status           String    @default("active")
-  riskLevel        RiskLevel @default(low)
-  profileCompleted Boolean   @default(false)
-  city             String?
-  bio              String?
-  avatar           String?
-  credit           Int       @default(0)
+  id                   String    @id @default(cuid())
+  phone                String    @unique
+  email                String?   @unique
+  name                 String?
+  username             String?   @unique
+  role                 UserRole?
+  status               String    @default("active")
+  riskLevel            RiskLevel @default(low)
+  profileCompleted     Boolean   @default(false)
+  city                 String?
+  bio                  String?
+  avatar               String?
+  credit               Int       @default(0)
   notificationSettings Json?
-  dashboardShortcuts Json?
-  referralCode     String?   @unique
-  referredById     String?
-  lastLoginAt      DateTime?
-  createdAt        DateTime  @default(now())
-  updatedAt        DateTime  @updatedAt
+  dashboardShortcuts   Json?
+  referralCode         String?   @unique
+  referredById         String?
+  lastLoginAt          DateTime?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
 
-  referredBy   User?     @relation("UserReferrals", fields: [referredById], references: [id])
-  referrals    User[]    @relation("UserReferrals")
-  creator      Creator?
-  products     Product[]
-  needs        Need[]
-  campaigns    Campaign[]
-  payments     Payment[]
-  discussions  Discussion[]
-  replies      DiscussionReply[]
-  reactions    Reaction[]
-  interactions EntityInteraction[]
-  notifications Notification[]
-  supportTickets SupportTicket[]
+  referredBy           User?                 @relation("UserReferrals", fields: [referredById], references: [id])
+  referrals            User[]                @relation("UserReferrals")
+  creator              Creator?
+  products             Product[]
+  needs                Need[]
+  campaigns            Campaign[]
+  payments             Payment[]
+  campaignOrders       CampaignOrder[]
+  campaignStopRequests CampaignStopRequest[]
+  discussionReports    DiscussionReport[]
+  discussions          Discussion[]
+  replies              DiscussionReply[]
+  reactions            Reaction[]
+  interactions         EntityInteraction[]
+  notifications        Notification[]
+  supportTickets       SupportTicket[]
 
   @@map("users")
 }
@@ -110,7 +113,7 @@ model SupportTicket {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  messages  SupportMessage[]
+  messages SupportMessage[]
 
   @@index([userId, createdAt])
   @@map("support_tickets")
@@ -120,7 +123,7 @@ model SupportMessage {
   id        String        @id @default(cuid())
   ticketId  String
   ticket    SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
-  sender    String        // "user" | "support"
+  sender    String // "user" | "support"
   body      String
   createdAt DateTime      @default(now())
 
@@ -166,19 +169,19 @@ model EntityInteraction {
 }
 
 model Creator {
-  id           String   @id @default(cuid())
-  userId       String   @unique
-  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id           String    @id @default(cuid())
+  userId       String    @unique
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   brandName    String
   bio          String?
   websiteUrl   String?
-  trustLevel   String   @default("normal")
-  status       String   @default("pending_review")
-  verification String   @default("unverified")
+  trustLevel   String    @default("normal")
+  status       String    @default("pending_review")
+  verification String    @default("unverified")
   riskLevel    RiskLevel @default(low)
   metadata     Json?
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
 
   @@map("creators")
 }
@@ -197,10 +200,10 @@ model Product {
   status      ReviewStatus @default(pending_review)
   riskLevel   RiskLevel    @default(low)
 
-  priceType  String?
-  priceLabel String?
+  priceType   String?
+  priceLabel  String?
   priceAmount Int?
-  priceNote  String?
+  priceNote   String?
 
   website  String?
   demoUrl  String?
@@ -228,33 +231,55 @@ model Product {
   discussions Discussion[]
   reactions   Reaction[]
   payments    Payment[]
+  campaigns   Campaign[]
 
   @@index([status])
   @@map("products")
 }
 
 model Discussion {
-  id         String    @id @default(cuid())
-  productId  String?
-  product    Product?  @relation(fields: [productId], references: [id], onDelete: Cascade)
-  campaignId String?
-  campaign   Campaign? @relation(fields: [campaignId], references: [id], onDelete: Cascade)
-  needId     String?
-  need       Need?     @relation(fields: [needId], references: [id], onDelete: Cascade)
-  userId     String?
-  user       User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
-  userName   String?
-  userRole   String?
-  question   String
-  tag        String?
-  createdAt  DateTime  @default(now())
+  id               String    @id @default(cuid())
+  productId        String?
+  product          Product?  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  campaignId       String?
+  campaign         Campaign? @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  needId           String?
+  need             Need?     @relation(fields: [needId], references: [id], onDelete: Cascade)
+  userId           String?
+  user             User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  userName         String?
+  userRole         String?
+  question         String
+  tag              String?
+  moderationStatus String    @default("published")
+  reportCount      Int       @default(0)
+  editedAt         DateTime?
+  deletedAt        DateTime?
+  createdAt        DateTime  @default(now())
 
   replies DiscussionReply[]
+  reports DiscussionReport[]
 
   @@index([productId])
   @@index([campaignId])
   @@index([needId])
   @@map("discussions")
+}
+
+model DiscussionReport {
+  id           String     @id @default(cuid())
+  discussionId String
+  discussion   Discussion @relation(fields: [discussionId], references: [id], onDelete: Cascade)
+  reporterId   String
+  reporter     User       @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+  reason       String
+  note         String?
+  status       String     @default("pending")
+  createdAt    DateTime   @default(now())
+
+  @@unique([discussionId, reporterId])
+  @@index([status, createdAt])
+  @@map("discussion_reports")
 }
 
 model DiscussionReply {
@@ -288,15 +313,15 @@ model Reaction {
 // ─── Needs (the unified "کاش یکی می‌ساخت" — ideas are merged into this) ────────
 
 model Need {
-  id           String       @id @default(cuid())
-  slug         String       @unique
-  title        String
-  description  String
-  category     String?
-  audience     String?
+  id              String       @id @default(cuid())
+  slug            String       @unique
+  title           String
+  description     String
+  category        String?
+  audience        String?
   currentSolution String?
-  status       ReviewStatus @default(pending_review)
-  riskLevel    RiskLevel    @default(low)
+  status          ReviewStatus @default(pending_review)
+  riskLevel       RiskLevel    @default(low)
 
   // Merged "idea" fields (optional): a need can carry a proposed build.
   stage          String?
@@ -308,12 +333,12 @@ model Need {
   authorUserId String?
   author       User?   @relation(fields: [authorUserId], references: [id], onDelete: SetNull)
 
-  wantsCount       Int @default(0)
-  testersCount     Int @default(0)
+  wantsCount        Int @default(0)
+  testersCount      Int @default(0)
   willingToPayCount Int @default(0)
-  followerCount    Int @default(0)
-  commentCount     Int @default(0)
-  collectedAmount  Int @default(0)
+  followerCount     Int @default(0)
+  commentCount      Int @default(0)
+  collectedAmount   Int @default(0)
 
   metadata    Json?
   publishedAt DateTime?
@@ -321,6 +346,7 @@ model Need {
   updatedAt   DateTime  @updatedAt
 
   discussions Discussion[]
+  campaigns   Campaign[]
 
   @@index([status])
   @@map("needs")
@@ -339,17 +365,32 @@ model Campaign {
   riskLevel   RiskLevel    @default(low)
 
   creatorId String?
-  creator   User?   @relation(fields: [creatorId], references: [id], onDelete: SetNull)
+  creator   User?    @relation(fields: [creatorId], references: [id], onDelete: SetNull)
   productId String?
+  product   Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
   needId    String?
+  need      Need?    @relation(fields: [needId], references: [id], onDelete: SetNull)
 
-  targetAmount   Int?
-  currentAmount  Int     @default(0)
-  supporterCount Int     @default(0)
-  feePercent     Float   @default(0)
-  paymentEnabled Boolean @default(false)
-  refundPolicy   String?
-  deliveryDate   DateTime?
+  // ReviewStatus remains the moderation state. lifecycleStatus is the
+  // business state used by payment and public pages.
+  lifecycleStatus    String    @default("draft")
+  fundingModel       String    @default("all-or-nothing")
+  fundStatus         String    @default("collecting")
+  endAt              DateTime?
+  scheduledPublishAt DateTime?
+  endedAt            DateTime?
+  failedAt           DateTime?
+  discussionsClosed  Boolean   @default(false)
+
+  targetAmount      Int?
+  currentAmount     Int       @default(0)
+  supporterCount    Int       @default(0)
+  feePercent        Float     @default(0)
+  platformFeeAmount Int       @default(0)
+  creatorNetAmount  Int       @default(0)
+  paymentEnabled    Boolean   @default(false)
+  refundPolicy      String?
+  deliveryDate      DateTime?
 
   rewards    Json?
   milestones Json?
@@ -359,22 +400,182 @@ model Campaign {
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
-  payments    Payment[]
-  discussions Discussion[]
-  updates     CampaignUpdate[]
+  payments     Payment[]
+  discussions  Discussion[]
+  updates      CampaignUpdate[]
+  rewardTiers  CampaignReward[]
+  orders       CampaignOrder[]
+  settlement   CampaignSettlement?
+  stopRequests CampaignStopRequest[]
+  roadmapItems CampaignRoadmapItem[]
+  faqItems     CampaignFaq[]
+  mediaItems   CampaignMedia[]
 
   @@index([status])
+  @@index([lifecycleStatus, endAt])
+  @@index([scheduledPublishAt])
+  @@index([productId])
+  @@index([needId])
   @@map("campaigns")
+}
+
+model CampaignReward {
+  id               String   @id @default(cuid())
+  campaignId       String
+  campaign         Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  legacyId         String?
+  title            String
+  description      String?
+  kind             String   @default("physical") // physical | digital | service | access | donation
+  amount           Int
+  capacity         Int?
+  reservedCount    Int      @default(0)
+  sortOrder        Int      @default(0)
+  deliveryEstimate String?
+  requiresShipping Boolean  @default(true)
+  addressRequired  Boolean  @default(true)
+  active           Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  orders CampaignOrder[]
+
+  @@unique([campaignId, legacyId])
+  @@index([campaignId, active, sortOrder])
+  @@map("campaign_rewards")
+}
+
+model CampaignOrder {
+  id                String          @id @default(cuid())
+  campaignId        String
+  campaign          Campaign        @relation(fields: [campaignId], references: [id], onDelete: Restrict)
+  paymentId         String          @unique
+  payment           Payment         @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  userId            String?
+  user              User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
+  rewardId          String?
+  reward            CampaignReward? @relation(fields: [rewardId], references: [id], onDelete: SetNull)
+  amount            Int
+  fulfillmentStatus String          @default("pending_preparation")
+  privacyMode       String          @default("anonymous") // public | display_name | anonymous
+  hideAmount        Boolean         @default(false)
+  publicDisplayName String?
+  recipientName     String?
+  recipientPhone    String?
+  shippingAddress   String?
+  postalCode        String?
+  trackingCode      String?
+  carrier           String?
+  fulfillmentNote   String?
+  fulfilledAt       DateTime?
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+
+  @@index([campaignId, fulfillmentStatus])
+  @@index([userId, createdAt])
+  @@index([rewardId])
+  @@map("campaign_orders")
+}
+
+model CampaignSettlement {
+  id             String    @id @default(cuid())
+  campaignId     String    @unique
+  campaign       Campaign  @relation(fields: [campaignId], references: [id], onDelete: Restrict)
+  status         String    @default("pending") // pending | eligible | processing | settled | refunding | refunded | rejected
+  grossAmount    Int       @default(0)
+  feeAmount      Int       @default(0)
+  netAmount      Int       @default(0)
+  refundedAmount Int       @default(0)
+  eligibleAt     DateTime?
+  processedAt    DateTime?
+  settledAt      DateTime?
+  metadata       Json?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([status, eligibleAt])
+  @@map("campaign_settlements")
+}
+
+model CampaignStopRequest {
+  id             String    @id @default(cuid())
+  campaignId     String
+  campaign       Campaign  @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  requestedById  String?
+  requestedBy    User?     @relation(fields: [requestedById], references: [id], onDelete: SetNull)
+  reason         String
+  status         String    @default("pending") // pending | approved | rejected | canceled
+  refundDecision String    @default("review") // review | refund_all | settle_collected
+  adminNote      String?
+  reviewedAt     DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([campaignId, status])
+  @@index([status, createdAt])
+  @@map("campaign_stop_requests")
+}
+
+model CampaignRoadmapItem {
+  id          String    @id @default(cuid())
+  campaignId  String
+  campaign    Campaign  @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  title       String
+  description String?
+  status      String    @default("planned")
+  isCurrent   Boolean   @default(false)
+  plannedAt   DateTime?
+  actualAt    DateTime?
+  sortOrder   Int       @default(0)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([campaignId, sortOrder])
+  @@map("campaign_roadmap_items")
+}
+
+model CampaignFaq {
+  id         String   @id @default(cuid())
+  campaignId String
+  campaign   Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  question   String
+  answer     String
+  sortOrder  Int      @default(0)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([campaignId, sortOrder])
+  @@map("campaign_faqs")
+}
+
+model CampaignMedia {
+  id         String   @id @default(cuid())
+  campaignId String
+  campaign   Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  type       String
+  url        String
+  posterUrl  String?
+  title      String?
+  alt        String?
+  sortOrder  Int      @default(0)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([campaignId, sortOrder])
+  @@map("campaign_media")
 }
 
 // آپدیت‌های مسیر ساختِ یک کمپین (سازنده می‌نویسد، همراهان می‌بینند)
 model CampaignUpdate {
-  id         String   @id @default(cuid())
-  campaignId String
-  campaign   Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
-  title      String
-  body       String
-  createdAt  DateTime @default(now())
+  id          String   @id @default(cuid())
+  campaignId  String
+  campaign    Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  title       String
+  body        String
+  sortOrder   Int      @default(0)
+  publishedAt DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  createdAt   DateTime @default(now())
 
   @@index([campaignId, createdAt])
   @@map("campaign_updates")
@@ -383,16 +584,17 @@ model CampaignUpdate {
 // ─── Payments (mock gateway, but real records) ───────────────────────────────
 
 model Payment {
-  id          String        @id @default(cuid())
-  orderCode   String        @unique
-  title       String
-  description String?
-  amount      Int
-  currency    String        @default("IRR")
-  status      PaymentStatus @default(created)
-  method      PaymentMethod @default(mock_gateway)
-  mock        Boolean       @default(true)
-  gatewayRef  String?
+  id             String        @id @default(cuid())
+  orderCode      String        @unique
+  title          String
+  description    String?
+  amount         Int
+  currency       String        @default("IRR")
+  status         PaymentStatus @default(created)
+  method         PaymentMethod @default(mock_gateway)
+  mock           Boolean       @default(true)
+  gatewayRef     String?
+  idempotencyKey String?       @unique
 
   userId     String?
   user       User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
@@ -401,29 +603,34 @@ model Payment {
   campaignId String?
   campaign   Campaign? @relation(fields: [campaignId], references: [id], onDelete: SetNull)
 
-  metadata   Json?
-  verifiedAt DateTime?
-  failedAt   DateTime?
-  createdAt  DateTime  @default(now())
-  updatedAt  DateTime  @updatedAt
+  metadata     Json?
+  verifiedAt   DateTime?
+  failedAt     DateTime?
+  refundedAt   DateTime?
+  refundReason String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  campaignOrder CampaignOrder?
 
   @@index([status])
+  @@index([campaignId, status])
   @@map("payments")
 }
 
 // ─── Admin (separate email + password login) ─────────────────────────────────
 
 model AdminUser {
-  id           String   @id @default(cuid())
-  email        String   @unique
+  id           String    @id @default(cuid())
+  email        String    @unique
   passwordHash String
   name         String
-  role         String   @default("super_admin")
-  permissions  String[] @default([])
-  status       String   @default("active")
+  role         String    @default("super_admin")
+  permissions  String[]  @default([])
+  status       String    @default("active")
   lastSeenAt   DateTime?
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
 
   auditLogs AdminAuditLog[]
 
@@ -431,21 +638,21 @@ model AdminUser {
 }
 
 model AdminAuditLog {
-  id             String   @id @default(cuid())
-  actorAdminId   String?
-  actor          AdminUser? @relation(fields: [actorAdminId], references: [id], onDelete: SetNull)
-  actorEmail     String?
-  actionType     String
-  targetEntity   String
-  targetId       String
-  beforeValue    Json?
-  afterValue     Json?
-  reason         String?
-  ipAddress      String?
-  userAgent      String?
-  hash           String?
-  previousHash   String?
-  createdAt      DateTime @default(now())
+  id           String     @id @default(cuid())
+  actorAdminId String?
+  actor        AdminUser? @relation(fields: [actorAdminId], references: [id], onDelete: SetNull)
+  actorEmail   String?
+  actionType   String
+  targetEntity String
+  targetId     String
+  beforeValue  Json?
+  afterValue   Json?
+  reason       String?
+  ipAddress    String?
+  userAgent    String?
+  hash         String?
+  previousHash String?
+  createdAt    DateTime   @default(now())
 
   @@index([targetEntity, targetId])
   @@map("admin_audit_logs")

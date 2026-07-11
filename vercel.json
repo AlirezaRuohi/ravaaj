@@ -2,6 +2,9 @@
   "framework": "nextjs",
   "installCommand": "corepack enable && corepack prepare yarn@1.22.22 --activate && yarn install --no-lockfile --non-interactive --network-timeout 600000 --ignore-engines",
   "buildCommand": "yarn build",
+  "crons": [
+    { "path": "/api/cron/campaign-lifecycle", "schedule": "*/5 * * * *" }
+  ],
   "env": {
     "NEXT_TELEMETRY_DISABLED": "1",
     "COREPACK_ENABLE_DOWNLOAD_PROMPT": "0"
