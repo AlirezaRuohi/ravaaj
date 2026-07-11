@@ -2262,6 +2262,7 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
   const [draftSlug, setDraftSlug] = useState("");
   const [error, setError] = useState("");
   const sourceNeedSlug = (needSlugProp ?? "").trim();
+  const sourceNeedHref = sourceNeedSlug ? `/needs/${encodeURIComponent(sourceNeedSlug)}` : "";
   const formTopRef = useRef<HTMLDivElement>(null);
 
   // فرم ثبت محصول جدید همیشه خالی شروع می‌شود.
@@ -2520,29 +2521,51 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
             <Check className="h-10 w-10" />
           </span>
           <h1 className="mt-5 text-2xl font-black text-slate-950">{isEditMode ? "تغییرات محصول ذخیره شد" : "محصول با موفقیت ثبت شد"}</h1>
-          <p className="mt-3 text-sm font-bold leading-7 text-slate-500">{isEditMode ? "ویرایش‌های محصول ثبت شد و می‌توانی نتیجه را در داشبورد بررسی کنی." : "تیم رواج محصول شما را بررسی می‌کند. نتیجه را در داشبورد پیگیری کنید."}</p>
+          <p className="mt-3 text-sm font-bold leading-7 text-slate-500">
+            {isEditMode
+              ? "ویرایش‌های محصول ثبت شد و می‌توانی نتیجه را در داشبورد بررسی کنی."
+              : sourceNeedSlug
+                ? "اتصال محصول به نیاز هم ثبت شد. پس از تأیید و انتشار محصول، کارت آن به‌صورت خودکار در صفحه نیاز نمایش داده می‌شود."
+                : "تیم رواج محصول شما را بررسی می‌کند. نتیجه را در داشبورد پیگیری کنید."}
+          </p>
           <div className="mt-6 grid gap-3 sm:grid-cols-2">
-            <Link href="/me?view=products" className="inline-flex h-12 items-center justify-center rounded-2xl bg-violet-600 text-sm font-black text-white transition hover:bg-violet-700">
-              محصولات من
-            </Link>
-            {isEditMode ? (
+            {sourceNeedSlug && !isEditMode ? (
+              <>
+                <Link href={sourceNeedHref} className="inline-flex h-12 items-center justify-center rounded-2xl bg-violet-600 text-sm font-black text-white transition hover:bg-violet-700">
+                  بازگشت به صفحه نیاز
+                </Link>
+                <Link href="/me?view=products" className="inline-flex h-12 items-center justify-center rounded-2xl border border-violet-200 bg-white text-sm font-black text-violet-700 transition hover:bg-violet-50">
+                  محصولات من
+                </Link>
+              </>
+            ) : isEditMode ? (
+              <>
+                <Link href="/me?view=products" className="inline-flex h-12 items-center justify-center rounded-2xl bg-violet-600 text-sm font-black text-white transition hover:bg-violet-700">
+                  محصولات من
+                </Link>
               <Link href={productSlug ? `/products/${encodeURIComponent(productSlug)}` : "/me?view=products"} className="inline-flex h-12 items-center justify-center rounded-2xl border border-violet-200 bg-white text-sm font-black text-violet-700 transition hover:bg-violet-50">
                 مشاهده محصول
               </Link>
+              </>
             ) : (
-              <button
-                type="button"
-                onClick={() => {
-                  setSubmitted(false);
-                  setCompletedSteps(STEPS.map(() => false));
-                  changeStep(0);
-                  setDraftSlug("");
-                  setForm(INITIAL_FORM);
-                }}
-                className="inline-flex h-12 items-center justify-center rounded-2xl border border-violet-200 bg-white text-sm font-black text-violet-700 transition hover:bg-violet-50"
-              >
-                ثبت محصول جدید
-              </button>
+              <>
+                <Link href="/me?view=products" className="inline-flex h-12 items-center justify-center rounded-2xl bg-violet-600 text-sm font-black text-white transition hover:bg-violet-700">
+                  محصولات من
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSubmitted(false);
+                    setCompletedSteps(STEPS.map(() => false));
+                    changeStep(0);
+                    setDraftSlug("");
+                    setForm(INITIAL_FORM);
+                  }}
+                  className="inline-flex h-12 items-center justify-center rounded-2xl border border-violet-200 bg-white text-sm font-black text-violet-700 transition hover:bg-violet-50"
+                >
+                  ثبت محصول جدید
+                </button>
+              </>
             )}
           </div>
         </div>
@@ -2562,7 +2585,12 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
           ) : null}
           <h1 className="text-2xl font-black tracking-tight text-slate-950 sm:text-3xl">{isEditMode ? "ویرایش محصول" : "ثبت محصول جدید"}</h1>
           <p className="mx-auto mt-3 max-w-xl text-sm font-bold leading-7 text-slate-500">{isEditMode ? "همه فیلدهای محصول را در یک صفحه مستقل و قابل لینک ویرایش کن." : "اطلاعات محصول خود را وارد کنید تا برای بررسی و انتشار آماده شود"}</p>
-          {sourceNeedSlug && !isEditMode ? <div className="mx-auto mt-4 max-w-xl rounded-2xl border border-violet-200 bg-violet-50 px-4 py-3 text-xs font-black leading-6 text-violet-700">این محصول پس از انتشار به نیاز «{sourceNeedSlug}» متصل می‌شود. slug نیاز هنگام ثبت اعتبارسنجی خواهد شد.</div> : null}
+          {sourceNeedSlug && !isEditMode ? (
+            <div className="mx-auto mt-4 max-w-xl rounded-2xl border border-violet-200 bg-violet-50 px-4 py-3 text-xs font-black leading-6 text-violet-700">
+              این محصول برای نیاز انتخاب‌شده ثبت می‌شود و بعد از تأیید در صفحه همان نیاز نمایش داده خواهد شد.
+              <Link href={sourceNeedHref} className="mr-1 underline decoration-violet-300 underline-offset-4">مشاهده نیاز</Link>
+            </div>
+          ) : null}
           <div className="mt-7">
             <StepBar step={step} isStepComplete={isStepComplete} canNavigateTo={canNavigateToStep} onStepClick={handleStepClick} />
           </div>

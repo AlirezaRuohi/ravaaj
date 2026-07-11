@@ -6,7 +6,8 @@ export const dynamic = "force-dynamic";
 
 export async function GET(_req: Request, { params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const updates = await dbListCampaignUpdates(slug);
+  const userId = await getSessionUserId();
+  const updates = await dbListCampaignUpdates(slug, userId);
   return NextResponse.json({ updates });
 }
 

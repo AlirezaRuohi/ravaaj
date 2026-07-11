@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
+import { PaymentStatus } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { getSessionUserId } from "@/lib/auth/session";
+import { campaignStageLabel, campaignTypeLabel, normalizeCampaignDuration, normalizeCampaignCategory, normalizeGiftStatus } from "@/lib/campaign-taxonomy";
 
 export const dynamic = "force-dynamic";
 
@@ -15,33 +17,49 @@ export async function GET() {
   const rows = await prisma.campaign.findMany({
     where: { creatorId: userId },
     orderBy: { createdAt: "desc" },
-    take: 50,
+    take: 100,
   });
+  const payments = rows.length
+    ? await prisma.payment.findMany({
+        where: { campaignId: { in: rows.map((row) => row.id) }, status: PaymentStatus.success },
+        select: { campaignId: true, userId: true, amount: true },
+      })
+    : [];
+  const stats = new Map<string, { amount: number; users: Set<string>; guests: number }>();
+  for (const payment of payments) {
+    if (!payment.campaignId) continue;
+    const current = stats.get(payment.campaignId) ?? { amount: 0, users: new Set<string>(), guests: 0 };
+    current.amount += payment.amount;
+    if (payment.userId) current.users.add(payment.userId); else current.guests += 1;
+    stats.set(payment.campaignId, current);
+  }
 
-  const campaigns = rows.map((c) => {
-    const meta = (c.metadata ?? {}) as Record<string, unknown>;
+  const campaigns = rows.map((campaign) => {
+    const meta = (campaign.metadata ?? {}) as Record<string, unknown>;
+    const stat = stats.get(campaign.id);
     return {
-      slug: c.slug,
-      title: c.title,
-      subtitle: c.summary ?? (c.description ?? "").slice(0, 120),
-      description: c.description ?? "",
-      category: text(meta.category) || "همراهی",
-      stage: text(meta.stage) || "نمونه اولیه",
-      gift: text(meta.gift) || "هدیه همراهی",
+      slug: campaign.slug,
+      title: campaign.title,
+      subtitle: campaign.summary ?? (campaign.description ?? "").slice(0, 120),
+      description: campaign.description ?? "",
+      category: normalizeCampaignCategory(meta.category),
+      stage: campaignStageLabel(meta.stage),
+      gift: text(meta.gift),
       image: text(meta.image),
-      campaignType: text(meta.campaignType),
-      durationDays: Number(meta.durationDays) || 30,
+      campaignType: campaignTypeLabel(meta.campaignType),
+      durationDays: normalizeCampaignDuration(meta.durationDays),
       whyNow: text(meta.whyNow),
-      risks: text(meta.refundPolicy),
+      risks: text(meta.risks),
       mediaCount: Array.isArray(meta.gallery) ? meta.gallery.length : 0,
-      rewardCount: Array.isArray(meta.rewards) ? meta.rewards.length : 0,
-      type: c.type ?? "hamrahi",
-      status: c.status,
-      targetAmount: c.targetAmount ?? 0,
-      currentAmount: c.currentAmount,
-      supporterCount: c.supporterCount,
-      giftStatus: typeof meta.giftStatus === "string" ? (meta.giftStatus as string) : "pending",
-      createdAt: c.createdAt.toISOString(),
+      rewardCount: Array.isArray(campaign.rewards) ? campaign.rewards.length : 0,
+      type: campaign.type ?? "hamrahi",
+      status: campaign.status,
+      targetAmount: campaign.targetAmount ?? 0,
+      currentAmount: stat?.amount ?? 0,
+      supporterCount: stat ? stat.users.size + stat.guests : 0,
+      giftStatus: normalizeGiftStatus(meta.giftStatus),
+      paymentEnabled: campaign.paymentEnabled,
+      createdAt: campaign.createdAt.toISOString(),
     };
   });
 

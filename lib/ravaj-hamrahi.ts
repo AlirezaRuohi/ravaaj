@@ -19,14 +19,58 @@ export type HamrahiSupportPackage = {
   delivery?: string;
   perks?: string[];
   category?: "starter" | "popular" | "vip";
+  limit?: number;
+  claimed?: number;
+  remaining?: number;
+  soldOut?: boolean;
+};
+
+export type HamrahiLinkedItem = {
+  slug: string;
+  title: string;
+  subtitle?: string;
+  image?: string;
 };
 
 export type HamrahiSummary = {
-  id: number; slug: string; title: string; subtitle: string; description: string; category: string; stage: string; gift: string; badges: string[]; image: string; tone: "shop" | "education" | "travel" | "city" | "code" | "price" | "booking" | "plant"; maker: string; makerRole: string; avatar: string; ownerAvatar?: string; collected: number; goal: number; companions: number; daysLeft: number; createdAt: string; verified?: boolean;
+  id: number;
+  slug: string;
+  title: string;
+  subtitle: string;
+  description: string;
+  category: string;
+  stage: string;
+  gift: string;
+  badges: string[];
+  image: string;
+  tone: "shop" | "education" | "travel" | "city" | "code" | "price" | "booking" | "plant";
+  maker: string;
+  makerRole: string;
+  avatar: string;
+  ownerAvatar?: string;
+  collected: number;
+  goal: number;
+  companions: number;
+  daysLeft: number;
+  createdAt: string;
+  verified?: boolean;
   gallery?: HamrahiMedia[];
   videoUrl?: string;
   videoPosterUrl?: string;
   supportPackages?: HamrahiSupportPackage[];
+  campaignType?: string;
+  fundingModel?: string;
+  minPledge?: number;
+  paymentEnabled?: boolean;
+  refundPolicy?: string;
+  whyNow?: string;
+  risks?: string;
+  giftStatus?: string;
+  deliveryDate?: string;
+  endsAt?: string;
+  durationDays?: number;
+  linkedNeed?: HamrahiLinkedItem;
+  linkedProduct?: HamrahiLinkedItem;
 };
 
 export const hamrahiItems: HamrahiSummary[] = [

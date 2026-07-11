@@ -83,6 +83,26 @@ export async function getNeedSignalCounts(slug: string): Promise<NeedSignalCount
   return (await getNeedSignalCountsForSlugs([cleanSlug])).get(cleanSlug) ?? emptyNeedSignalCounts();
 }
 
+export type NeedViewerSignalState = {
+  tester: boolean;
+  willingToPay: boolean;
+};
+
+export async function getNeedViewerSignalState(userId: string, slug: string): Promise<NeedViewerSignalState> {
+  const cleanSlug = decodeSlug(slug);
+  const rows = await prisma.entityInteraction.findMany({
+    where: {
+      userId,
+      entityType: "need",
+      slug: cleanSlug,
+      type: { in: ["tester", "willing_to_pay"] },
+    },
+    select: { type: true },
+  });
+  const types = new Set(rows.map((row) => String(row.type)));
+  return { tester: types.has("tester"), willingToPay: types.has("willing_to_pay") };
+}
+
 export async function toggleEntityInteraction(
   userId: string,
   entityType: EntityType,

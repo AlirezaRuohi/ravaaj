@@ -13,6 +13,11 @@ import {
   Eye,
   Flame,
   HeartHandshake,
+  ExternalLink,
+  Link2,
+  Package,
+  Pencil,
+  Rocket,
   ImagePlus,
   Loader2,
   Maximize2,
@@ -25,7 +30,7 @@ import {
   Plus,
   Save,
   Search,
-  Sparkles,
+  Lightbulb,
   Star,
   Trash2,
   Upload,
@@ -46,6 +51,14 @@ import {
 import { AdminInlineComments } from "./AdminInlineComments";
 import { UserAvatar } from "@/components/UserAvatar";
 import { CONTENT_CATEGORIES, NEED_URGENCY_OPTIONS } from "@/lib/content-taxonomy";
+import {
+  CAMPAIGN_CATEGORIES,
+  CAMPAIGN_FUNDING_OPTIONS,
+  CAMPAIGN_GIFT_STATUS_OPTIONS,
+  CAMPAIGN_STAGE_OPTIONS,
+  CAMPAIGN_TYPE_OPTIONS,
+  normalizeDigits,
+} from "@/lib/campaign-taxonomy";
 
 type Entity = "needs" | "ideas" | "campaigns";
 type ContentSortKey =
@@ -302,17 +315,6 @@ const IDEA_CATEGORIES = [
   "سلامت",
   "خانه و سبک زندگی",
 ];
-const CAMPAIGN_CATEGORIES = [
-  "فروشگاه",
-  "حمل‌ونقل",
-  "خدمات شهری",
-  "آموزش",
-  "ابزار وب",
-  "مالی",
-  "سلامت",
-  "خانه و زندگی",
-  "محصول فیزیکی",
-];
 const IDEA_STAGE_OPTIONS = [
   "",
   "ایده خام",
@@ -322,13 +324,7 @@ const IDEA_STAGE_OPTIONS = [
   "محصول مرتبط دارد",
 ];
 
-const CAMPAIGN_STAGE_OPTIONS = [
-  "ایده",
-  "نمونه اولیه",
-  "دموی آماده",
-  "بتا",
-  "آماده عرضه",
-];
+
 
 const EMPTY_DRAFT: Draft = {
   title: "",
@@ -1529,6 +1525,7 @@ export function ContentAdminClient({
           fullPage
         />
         <ContentDetailPreview item={current} entity={entity} />
+        {entity === "needs" ? <AdminNeedConnections needSlug={current.slug} /> : null}
         <Card className="p-4">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div>
@@ -1589,7 +1586,163 @@ export function ContentAdminClient({
         showComments={false}
         hasChanges={hasDraftChanges}
       />
+      {entity === "needs" ? <AdminNeedConnections needSlug={current.slug} /> : null}
     </div>
+  );
+}
+
+
+type AdminNeedConnection = {
+  kind: "product" | "campaign";
+  slug: string;
+  title: string;
+  subtitle: string;
+  status: string;
+  statusLabel: string;
+  isPublic: boolean;
+  ownerName?: string | null;
+  canManage?: boolean;
+};
+
+type AdminNeedConnectionsResponse = {
+  products?: AdminNeedConnection[];
+  campaigns?: AdminNeedConnection[];
+  connectedProducts?: AdminNeedConnection[];
+  connectedCampaigns?: AdminNeedConnection[];
+};
+
+function AdminNeedConnections({ needSlug }: { needSlug: string }) {
+  const [data, setData] = useState<AdminNeedConnectionsResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [busyKey, setBusyKey] = useState("");
+  const [query, setQuery] = useState("");
+  const [message, setMessage] = useState<string | null>(null);
+
+  async function loadConnections() {
+    setLoading(true);
+    setMessage(null);
+    try {
+      const response = await fetch(`/api/needs/${encodeURIComponent(needSlug)}/connections`, { cache: "no-store", credentials: "include" });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body?.message || "دریافت ارتباط‌های نیاز ناموفق بود.");
+      setData(body);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "دریافت ارتباط‌های نیاز ناموفق بود.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    void loadConnections();
+  }, [needSlug]);
+
+  async function updateConnection(item: AdminNeedConnection, method: "POST" | "DELETE") {
+    if (busyKey) return;
+    const key = `${method}-${item.kind}-${item.slug}`;
+    setBusyKey(key);
+    setMessage(null);
+    try {
+      const response = await fetch(`/api/needs/${encodeURIComponent(needSlug)}/connections`, {
+        method,
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ kind: item.kind, entitySlug: item.slug }),
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body?.message || "عملیات ناموفق بود.");
+      setMessage(body?.message || (method === "POST" ? "مورد به نیاز اضافه شد." : "مورد از نیاز جدا شد."));
+      await loadConnections();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "عملیات ناموفق بود.");
+    } finally {
+      setBusyKey("");
+    }
+  }
+
+  const connected = [...(data?.connectedCampaigns ?? []), ...(data?.connectedProducts ?? [])];
+  const normalizedQuery = query.trim().toLocaleLowerCase("fa-IR");
+  const available = [...(data?.campaigns ?? []), ...(data?.products ?? [])]
+    .filter((item) => !normalizedQuery || [item.title, item.subtitle, item.slug, item.ownerName].filter(Boolean).some((value) => String(value).toLocaleLowerCase("fa-IR").includes(normalizedQuery)))
+    .slice(0, 24);
+
+  function editHref(item: AdminNeedConnection) {
+    return item.kind === "product"
+      ? `/admin/products/${encodeURIComponent(item.slug)}/edit`
+      : `/admin/campaigns/${encodeURIComponent(item.slug)}/edit`;
+  }
+
+  function publicHref(item: AdminNeedConnection) {
+    return item.kind === "product"
+      ? `/products/${encodeURIComponent(item.slug)}`
+      : `/hamrahi/${encodeURIComponent(item.slug)}`;
+  }
+
+  function renderItem(item: AdminNeedConnection, connectedMode: boolean) {
+    const isBusy = busyKey.endsWith(`-${item.kind}-${item.slug}`);
+    return (
+      <article key={`${connectedMode ? "connected" : "available"}-${item.kind}-${item.slug}`} className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm">
+        <div className="flex items-start gap-3">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-violet-50 text-violet-700 ring-1 ring-violet-100">
+            {item.kind === "product" ? <Package className="h-4.5 w-4.5" /> : <Rocket className="h-4.5 w-4.5" />}
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="truncate text-sm font-black text-slate-950">{item.title}</p>
+              <Badge tone={item.isPublic ? "emerald" : "amber"}>{item.statusLabel}</Badge>
+            </div>
+            <p className="mt-1 line-clamp-2 text-[11px] font-bold leading-5 text-slate-500">{item.subtitle}</p>
+            <p className="mt-1 text-[10px] font-bold text-slate-400">{item.ownerName ? `مالک: ${item.ownerName} · ` : ""}{item.slug}</p>
+          </div>
+        </div>
+        <div className="mt-3 flex flex-wrap gap-2 border-t border-slate-100 pt-3">
+          {connectedMode ? (
+            <>
+              <Link href={editHref(item)} className="admin-soft-link"><Pencil className="h-3.5 w-3.5" /> ویرایش</Link>
+              {item.isPublic ? <Link href={publicHref(item)} target="_blank" className="admin-soft-link"><ExternalLink className="h-3.5 w-3.5" /> مشاهده</Link> : null}
+              <Button size="sm" variant="danger" disabled={Boolean(busyKey)} onClick={() => { if (window.confirm(`«${item.title}» از این نیاز جدا شود؟`)) void updateConnection(item, "DELETE"); }}>{isBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Link2 className="h-3.5 w-3.5" />} جدا کردن</Button>
+            </>
+          ) : (
+            <Button size="sm" disabled={Boolean(busyKey)} onClick={() => void updateConnection(item, "POST")}>{isBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />} افزودن به نیاز</Button>
+          )}
+        </div>
+      </article>
+    );
+  }
+
+  return (
+    <Card className="space-y-5 p-5">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div>
+          <div className="flex items-center gap-2"><Link2 className="h-5 w-5 text-violet-700" /><h2 className="text-base font-black text-slate-950">محصول‌ها و همراهی‌های نیاز</h2></div>
+          <p className="mt-1 text-xs font-bold leading-6 text-slate-500">ادمین می‌تواند مورد موجود را اضافه کند، ارتباط را جدا کند یا مستقیماً وارد صفحه ویرایش شود.</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Link href="/admin/campaigns/new" className="admin-soft-link"><Rocket className="h-4 w-4" /> همراهی جدید</Link>
+          <Link href="/admin/products/new" className="admin-soft-link"><Package className="h-4 w-4" /> محصول جدید</Link>
+          <Button variant="secondary" size="sm" onClick={() => void loadConnections()} disabled={loading}><RefreshCw className={cn("h-4 w-4", loading && "animate-spin")} /> به‌روزرسانی</Button>
+        </div>
+      </div>
+
+      {message ? <div className="rounded-2xl border border-violet-100 bg-violet-50 px-4 py-3 text-xs font-black leading-6 text-violet-700">{message}</div> : null}
+
+      {loading ? <div className="grid min-h-32 place-items-center rounded-2xl border border-dashed border-violet-200 bg-violet-50/30"><Loader2 className="h-6 w-6 animate-spin text-violet-700" /></div> : (
+        <>
+          <div>
+            <p className="mb-3 text-xs font-black text-slate-700">موارد متصل</p>
+            {connected.length ? <div className="grid gap-3 xl:grid-cols-2">{connected.map((item) => renderItem(item, true))}</div> : <p className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-xs font-bold text-slate-500">هنوز محصول یا همراهی‌ای به این نیاز اضافه نشده است.</p>}
+          </div>
+
+          <div className="border-t border-slate-100 pt-5">
+            <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-xs font-black text-slate-700">افزودن مورد موجود</p>
+              <div className="relative w-full sm:max-w-sm"><Search className="absolute right-3 top-3 h-4 w-4 text-slate-400" /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="جست‌وجوی محصول، همراهی یا مالک…" className="h-10 w-full rounded-2xl border border-slate-200 bg-white pr-9 pl-3 text-xs font-bold outline-none focus:border-violet-300 focus:ring-4 focus:ring-violet-100" /></div>
+            </div>
+            {available.length ? <div className="grid gap-3 xl:grid-cols-2">{available.map((item) => renderItem(item, false))}</div> : <p className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-xs font-bold text-slate-500">مورد قابل افزودنی پیدا نشد.</p>}
+          </div>
+        </>
+      )}
+    </Card>
   );
 }
 
@@ -1606,7 +1759,7 @@ function ContentDetailPreview({
     entity === "campaigns"
       ? HeartHandshake
       : entity === "ideas"
-        ? Sparkles
+        ? Lightbulb
         : Megaphone;
   const cover = item.coverImage || item.image;
   const gallery = Array.isArray(item.gallery) ? item.gallery : [];
@@ -1829,7 +1982,7 @@ function ContentRow({
     entity === "campaigns"
       ? HeartHandshake
       : entity === "ideas"
-        ? Sparkles
+        ? Lightbulb
         : Megaphone;
   const publicPath = contentPublicPath(entity, item);
   const detailPath = `${contentAdminPath(entity)}/${encodeURIComponent(item.id)}`;
@@ -1866,7 +2019,7 @@ function ContentRow({
             {entity === "campaigns" ? (
               <HeartHandshake className="h-5 w-5" />
             ) : entity === "ideas" ? (
-              <Sparkles className="h-5 w-5" />
+              <Lightbulb className="h-5 w-5" />
             ) : (
               <Megaphone className="h-5 w-5" />
             )}
@@ -3389,16 +3542,6 @@ function NeedFields({
         />
 
         <StructuredRowsEditor
-          title="محصولات مرتبط"
-          hint="فقط slug محصول منتشرشده را وارد کن؛ عنوان و توضیح از دیتابیس خوانده و slug هنگام ذخیره اعتبارسنجی می‌شود."
-          value={draft.relatedProducts}
-          onChange={(value) => set("relatedProducts", value)}
-          emptyRow={{ slug: "" }}
-          addLabel="افزودن محصول مرتبط"
-          renderRow={({ row, update }) => <Field label="Slug محصول"><TextInput value={String(row.slug ?? "")} onChange={(v) => update({ slug: v })} placeholder="product-slug" /></Field>}
-        />
-
-        <StructuredRowsEditor
           title="نیازهای مشابه"
           hint="فقط slug نیاز عمومی را وارد کن؛ تعداد حمایت همیشه از دیتابیس خوانده می‌شود و قابل ویرایش دستی نیست."
           value={draft.similarNeeds}
@@ -3447,164 +3590,164 @@ function CampaignFields({
   draft: Draft;
   set: <K extends keyof Draft>(key: K, value: Draft[K]) => void;
 }) {
+  const digitsOnly = (value: string) => normalizeDigits(value).replace(/[^0-9]/g, "");
+  const moneyLabel = (value: string) => {
+    const amount = Number(digitsOnly(value));
+    return Number.isFinite(amount) && amount > 0 ? `${amount.toLocaleString("fa-IR")} تومان` : "۰ تومان";
+  };
+
   return (
-    <Section title="فیلدهای تخصصی همراهی">
-      <div className="grid gap-3 md:grid-cols-2">
-        <Field label="مرحله ساخت">
-          <Select value={draft.stage} onChange={(v) => set("stage", v)}>
-            {CAMPAIGN_STAGE_OPTIONS.map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <Field label="نوع همراهی">
-          <Select
-            value={draft.campaignType}
-            onChange={(v) => set("campaignType", v)}
-          >
-            <option value="pre-access">پیش‌دسترسی</option>
-            <option value="pre-order">پیش‌فروش</option>
-            <option value="reward">پاداش مصرفی</option>
-          </Select>
-        </Field>
-        <Field label="مدل جمع‌آوری">
-          <Select
-            value={draft.fundingModel}
-            onChange={(v) => set("fundingModel", v)}
-          >
-            <option value="all-or-nothing">همه یا هیچ</option>
-            <option value="keep-what-you-raise">هر مقداری که جمع شد</option>
-          </Select>
-        </Field>
-        <Field label="هدیه/پاداش اصلی">
-          <TextInput value={draft.gift} onChange={(v) => set("gift", v)} />
-        </Field>
-        <Field label="وضعیت تحویل هدیه">
-          <Select
-            value={draft.giftStatus}
-            onChange={(v) => set("giftStatus", v)}
-          >
-            <option value="pending">در انتظار</option>
-            <option value="delivering">در حال آماده‌سازی</option>
-            <option value="delivered">تحویل‌شده</option>
-          </Select>
-        </Field>
-        <Field label="نقش نمایشی سازنده">
-          <TextInput
-            value={draft.makerRole}
-            onChange={(v) => set("makerRole", v)}
-          />
-        </Field>
-        <Field label="Product ID مرتبط">
-          <TextInput
-            value={draft.productId}
-            onChange={(v) => set("productId", v)}
-          />
-        </Field>
-        <Field label="Need ID مرتبط">
-          <TextInput value={draft.needId} onChange={(v) => set("needId", v)} />
-        </Field>
-      </div>
-      <div className="mt-3 grid gap-3 md:grid-cols-3">
-        <Field label="هدف مالی">
-          <TextInput
-            value={draft.targetAmount}
-            onChange={(v) => set("targetAmount", v)}
-          />
-        </Field>
-        <Field label="مبلغ فعلی">
-          <TextInput
-            value={draft.currentAmount}
-            onChange={(v) => set("currentAmount", v)}
-          />
-        </Field>
-        <Field label="تعداد همراهان">
-          <TextInput
-            value={draft.supporterCount}
-            onChange={(v) => set("supporterCount", v)}
-          />
-        </Field>
-        <Field label="کارمزد رواج (%)">
-          <TextInput
-            value={draft.feePercent}
-            onChange={(v) => set("feePercent", v)}
-          />
-        </Field>
-        <Field label="حداقل حمایت">
-          <TextInput
-            value={draft.minPledge}
-            onChange={(v) => set("minPledge", v)}
-          />
-        </Field>
-        <Field label="مدت روز">
-          <TextInput
-            value={draft.durationDays}
-            onChange={(v) => set("durationDays", v)}
-          />
-        </Field>
-        <Field label="پرداخت فعال؟">
-          <Select
-            value={draft.paymentEnabled}
-            onChange={(v) => set("paymentEnabled", v)}
-          >
-            <option value="false">خیر</option>
-            <option value="true">بله</option>
-          </Select>
-        </Field>
-        <Field label="تاریخ تحویل">
-          <TextInput
-            type="datetime-local"
-            value={draft.deliveryDate}
-            onChange={(v) => set("deliveryDate", v)}
-          />
-        </Field>
-        <Field label="شماره شبا/IBAN داخلی">
-          <TextInput
-            value={draft.bankAccountIban}
-            onChange={(v) => set("bankAccountIban", v)}
-          />
-        </Field>
-      </div>
-      <div className="mt-3 space-y-3">
-        <Field label="سیاست بازگشت وجه">
-          <TextArea
-            value={draft.refundPolicy}
-            onChange={(v) => set("refundPolicy", v)}
-            rows={3}
-          />
-        </Field>
-        <Field label="Rewards JSON یا خطی">
-          <TextArea
+    <div className="space-y-4">
+      <Section title="ساختار و نوع همراهی">
+        <div className="grid gap-3 md:grid-cols-2">
+          <Field label="مرحله ساخت">
+            <Select value={draft.stage || "idea"} onChange={(v) => set("stage", v)}>
+              {CAMPAIGN_STAGE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+            </Select>
+          </Field>
+          <Field label="نوع همراهی">
+            <Select value={draft.campaignType || "pre-access"} onChange={(v) => set("campaignType", v)}>
+              {CAMPAIGN_TYPE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+            </Select>
+          </Field>
+          <Field label="مدل تأمین مالی">
+            <Select value={draft.fundingModel || "all-or-nothing"} onChange={(v) => set("fundingModel", v)}>
+              {CAMPAIGN_FUNDING_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+            </Select>
+          </Field>
+          <Field label="وضعیت تحویل">
+            <Select value={draft.giftStatus || "pending"} onChange={(v) => set("giftStatus", v)}>
+              {CAMPAIGN_GIFT_STATUS_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+            </Select>
+          </Field>
+          <Field label="عنوان هدیه یا دسترسی" hint="فقط وقتی همراهی پاداش، پیش‌خرید یا دسترسی مشخص دارد پر شود.">
+            <TextInput value={draft.gift} onChange={(v) => set("gift", v)} placeholder="مثلاً دسترسی سه‌ماهه نسخه حرفه‌ای" />
+          </Field>
+          <Field label="نقش سازنده">
+            <TextInput value={draft.makerRole} onChange={(v) => set("makerRole", v)} placeholder="مثلاً بنیان‌گذار و مدیر محصول" />
+          </Field>
+          <Field label="Slug نیاز مبنا" hint="اختیاری؛ نیاز باید در سیستم وجود داشته باشد.">
+            <TextInput value={draft.needId} onChange={(v) => set("needId", v.trim())} placeholder="need-slug" />
+          </Field>
+          <Field label="Slug محصول مرتبط" hint="اختیاری؛ محصول باید در سیستم وجود داشته باشد.">
+            <TextInput value={draft.productId} onChange={(v) => set("productId", v.trim())} placeholder="product-slug" />
+          </Field>
+        </div>
+      </Section>
+
+      <Section title="هدف مالی و پرداخت">
+        <div className="mb-3 grid gap-3 sm:grid-cols-2">
+          <div className="rounded-2xl bg-violet-50 px-4 py-3 ring-1 ring-violet-100">
+            <p className="text-[11px] font-black text-violet-500">مبلغ جمع‌شده از پرداخت موفق</p>
+            <p className="mt-1 text-lg font-black text-violet-900">{moneyLabel(draft.currentAmount)}</p>
+          </div>
+          <div className="rounded-2xl bg-violet-50 px-4 py-3 ring-1 ring-violet-100">
+            <p className="text-[11px] font-black text-violet-500">همراهان واقعی</p>
+            <p className="mt-1 text-lg font-black text-violet-900">{Number(digitsOnly(draft.supporterCount) || 0).toLocaleString("fa-IR")} نفر</p>
+          </div>
+        </div>
+        <div className="grid gap-3 md:grid-cols-3">
+          <Field label="هدف مالی">
+            <TextInput value={draft.targetAmount} onChange={(v) => set("targetAmount", digitsOnly(v))} placeholder="مثلاً 50000000" />
+          </Field>
+          <Field label="حداقل مبلغ همراهی">
+            <TextInput value={draft.minPledge} onChange={(v) => set("minPledge", digitsOnly(v))} placeholder="مثلاً 100000" />
+          </Field>
+          <Field label="مدت کمپین (روز)">
+            <TextInput value={draft.durationDays} onChange={(v) => set("durationDays", digitsOnly(v))} placeholder="30" />
+          </Field>
+          <Field label="کارمزد رواج (%)">
+            <TextInput value={draft.feePercent} onChange={(v) => set("feePercent", normalizeDigits(v).replace(/[^0-9.]/g, ""))} placeholder="0" />
+          </Field>
+          <Field label="امکان پرداخت">
+            <Select value={draft.paymentEnabled} onChange={(v) => set("paymentEnabled", v)}>
+              <option value="false">غیرفعال</option>
+              <option value="true">فعال</option>
+            </Select>
+          </Field>
+          <Field label="تاریخ تحویل احتمالی">
+            <TextInput type="datetime-local" value={draft.deliveryDate} onChange={(v) => set("deliveryDate", v)} />
+          </Field>
+          <div className="md:col-span-3">
+            <Field label="شماره شبای تسویه" hint="فقط در پنل مدیریت و برای تسویه نگهداری می‌شود؛ در صفحه عمومی نمایش داده نخواهد شد.">
+              <TextInput value={draft.bankAccountIban} onChange={(v) => set("bankAccountIban", normalizeDigits(v).toUpperCase().replace(/[^A-Z0-9]/g, ""))} placeholder="IR000000000000000000000000" />
+            </Field>
+          </div>
+        </div>
+        <div className="mt-3">
+          <Field label="سیاست بازگشت وجه">
+            <TextArea value={draft.refundPolicy} onChange={(v) => set("refundPolicy", v)} rows={3} placeholder="شرایط بازگشت وجه را شفاف و کوتاه بنویس." />
+          </Field>
+        </div>
+      </Section>
+
+      <Section title="پاداش‌ها و برنامه اجرا">
+        <div className="space-y-3">
+          <StructuredRowsEditor
+            title="سطح‌های همراهی"
+            hint="هر سطح باید عنوان و حداقل مبلغ مشخص داشته باشد."
             value={draft.rewards}
-            onChange={(v) => set("rewards", v)}
-            rows={5}
+            onChange={(value) => set("rewards", value)}
+            emptyRow={{ title: "", minAmount: "", description: "", delivery: "" }}
+            addLabel="افزودن سطح"
+            renderRow={({ row, update }) => (
+              <div className="grid gap-3 md:grid-cols-2">
+                <Field label="عنوان"><TextInput value={String(row.title ?? "")} onChange={(v) => update({ title: v })} placeholder="مثلاً همراه آغازین" /></Field>
+                <Field label="حداقل مبلغ"><TextInput value={String(row.minAmount ?? row.amount ?? "")} onChange={(v) => update({ minAmount: digitsOnly(v), amount: undefined })} placeholder="100000" /></Field>
+                <Field label="شرح"><TextArea value={String(row.description ?? "")} onChange={(v) => update({ description: v })} rows={2} /></Field>
+                <Field label="زمان یا شیوه تحویل"><TextArea value={String(row.delivery ?? "")} onChange={(v) => update({ delivery: v })} rows={2} /></Field>
+              </div>
+            )}
           />
-        </Field>
-        <Field label="Milestones JSON یا خطی">
-          <TextArea
+
+          <StructuredRowsEditor
+            title="نقاط عطف مالی"
+            hint="مشخص کن با رسیدن به هر مبلغ، چه خروجی‌ای تحویل می‌شود."
             value={draft.milestones}
-            onChange={(v) => set("milestones", v)}
-            rows={5}
+            onChange={(value) => set("milestones", value)}
+            emptyRow={{ title: "", targetAmount: "", description: "" }}
+            addLabel="افزودن نقطه عطف"
+            renderRow={({ row, update }) => (
+              <div className="grid gap-3 md:grid-cols-[1fr_180px]">
+                <Field label="عنوان"><TextInput value={String(row.title ?? "")} onChange={(v) => update({ title: v })} /></Field>
+                <Field label="مبلغ هدف"><TextInput value={String(row.targetAmount ?? "")} onChange={(v) => update({ targetAmount: digitsOnly(v) })} /></Field>
+                <div className="md:col-span-2"><Field label="خروجی"><TextArea value={String(row.description ?? "")} onChange={(v) => update({ description: v })} rows={2} /></Field></div>
+              </div>
+            )}
           />
-        </Field>
-        <Field label="Roadmap JSON">
-          <TextArea
+
+          <StructuredRowsEditor
+            title="نقشه راه"
             value={draft.roadmap}
-            onChange={(v) => set("roadmap", v)}
-            rows={5}
+            onChange={(value) => set("roadmap", value)}
+            emptyRow={{ title: "", description: "", date: "", status: "planned" }}
+            addLabel="افزودن مرحله"
+            renderRow={({ row, update }) => (
+              <div className="grid gap-3 md:grid-cols-2">
+                <Field label="عنوان"><TextInput value={String(row.title ?? "")} onChange={(v) => update({ title: v })} /></Field>
+                <Field label="وضعیت"><Select value={String(row.status ?? "planned")} onChange={(v) => update({ status: v })}><option value="done">انجام‌شده</option><option value="active">در حال انجام</option><option value="planned">برنامه‌ریزی‌شده</option></Select></Field>
+                <Field label="زمان"><TextInput value={String(row.date ?? "")} onChange={(v) => update({ date: v })} placeholder="مثلاً شهریور ۱۴۰۵" /></Field>
+                <Field label="توضیح"><TextArea value={String(row.description ?? "")} onChange={(v) => update({ description: v })} rows={2} /></Field>
+              </div>
+            )}
           />
-        </Field>
-        <Field label="FAQ JSON">
-          <TextArea
+
+          <StructuredRowsEditor
+            title="پرسش‌های پرتکرار"
             value={draft.faq}
-            onChange={(v) => set("faq", v)}
-            rows={5}
+            onChange={(value) => set("faq", value)}
+            emptyRow={{ question: "", answer: "" }}
+            addLabel="افزودن پرسش"
+            renderRow={({ row, update }) => (
+              <div className="grid gap-3 md:grid-cols-2">
+                <Field label="پرسش"><TextArea value={String(row.question ?? row.title ?? "")} onChange={(v) => update({ question: v, title: undefined })} rows={2} /></Field>
+                <Field label="پاسخ"><TextArea value={String(row.answer ?? row.description ?? "")} onChange={(v) => update({ answer: v, description: undefined })} rows={2} /></Field>
+              </div>
+            )}
           />
-        </Field>
-      </div>
-    </Section>
+        </div>
+      </Section>
+    </div>
   );
 }
 

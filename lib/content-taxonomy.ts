@@ -31,6 +31,8 @@ export function normalizeContentCategory(value: unknown): ContentCategory {
 }
 
 
+export const NEED_TAG_LIMIT = 8;
+
 export const NEED_TAG_SUGGESTIONS = [
   "نیاز فوری",
   "نیاز پرتکرار",
@@ -58,9 +60,19 @@ export type NeedSolutionStatus = (typeof NEED_SOLUTION_STATUS)[keyof typeof NEED
 
 export function normalizeNeedUrgency(value: unknown): NeedUrgency {
   const raw = typeof value === "string" ? value.trim().toLowerCase() : "";
-  if (["high", "بالا", "فوری", "زیاد"].includes(raw)) return "high";
-  if (["low", "کم", "پایین"].includes(raw)) return "low";
+  const compact = raw.replace(/[()（）]/g, " ").replace(/\s+/g, " ").trim();
+  if (compact === "high" || compact.includes("بالا") || compact.includes("فوری") || compact.includes("زیاد")) return "high";
+  if (compact === "low" || compact.includes("کم") || compact.includes("پایین")) return "low";
   return "medium";
+}
+
+export function normalizeNeedTags(value: unknown): string[] {
+  const source = Array.isArray(value) ? value : [value];
+  const tags = source
+    .flatMap((item) => (typeof item === "string" || typeof item === "number" ? String(item) : "").split(/[،,؛;\n\r]+/g))
+    .map((item) => item.trim().replace(/^#+/, ""))
+    .filter(Boolean);
+  return [...new Set(tags)].slice(0, NEED_TAG_LIMIT);
 }
 
 export function needUrgencyLabel(value: unknown): string {

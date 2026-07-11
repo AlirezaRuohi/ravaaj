@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { dbCreateNeed, dbListNeeds, deriveNeedSolutionStatus, NeedReferenceValidationError, type NeedSubmission } from "@/lib/data/needs";
+import { dbCreateNeed, dbListNeeds, deriveNeedSolutionStatuses, NeedReferenceValidationError, NeedValidationError, type NeedSubmission } from "@/lib/data/needs";
 import { listRankedNeeds } from "@/lib/data/ranking";
 import { getCurrentUser } from "@/lib/auth/session";
 import { getEntityStatesForSlugs, type InteractionState } from "@/lib/data/interactions";
@@ -15,9 +15,10 @@ export async function GET() {
   const interactionStates: Record<string, InteractionState> = user
     ? await getEntityStatesForSlugs(user.id, "need", sortedRows.map((row) => row.slug))
     : {};
-  const needs = await Promise.all(sortedRows.map(async (n) => {
+  const solutionStatuses = await deriveNeedSolutionStatuses(sortedRows);
+  const needs = sortedRows.map((n) => {
     const meta = (n.metadata ?? {}) as Record<string, unknown>;
-    const solutionStatus = await deriveNeedSolutionStatus(n.id, n.slug, meta);
+    const solutionStatus = solutionStatuses.get(n.slug) ?? "بدون راه‌حل";
     return {
       slug: n.slug,
       title: n.title,
@@ -37,7 +38,7 @@ export async function GET() {
       supported: interactionStates[n.slug]?.support ?? false,
       loggedIn: Boolean(user),
     };
-  }));
+  });
   return NextResponse.json({ needs });
 }
 
@@ -46,8 +47,8 @@ export async function POST(request: Request) {
   if (!user) return NextResponse.json({ message: "برای ثبت نیاز ابتدا وارد شو." }, { status: 401 });
 
   const body = (await request.json().catch(() => ({}))) as Partial<NeedSubmission>;
-  if (!body.title?.trim() || !body.description?.trim()) {
-    return NextResponse.json({ message: "عنوان و شرح کامل نیاز را وارد کن." }, { status: 400 });
+  if (!body.title?.trim() || !body.summary?.trim() || !body.category?.trim() || !body.problem?.trim() || !body.description?.trim()) {
+    return NextResponse.json({ message: "عنوان، توضیح کوتاه، دسته‌بندی، صورت مسئله و شرح کامل نیاز را وارد کن." }, { status: 400 });
   }
 
   try {
@@ -55,6 +56,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true, slug: need.slug, message: "نیاز ثبت شد و برای بررسی ارسال شد." }, { status: 201 });
   } catch (error) {
     const message = error instanceof Error ? error.message : "ثبت نیاز ناموفق بود.";
-    return NextResponse.json({ message }, { status: error instanceof NeedReferenceValidationError ? 400 : 500 });
+    const status = error instanceof NeedReferenceValidationError || error instanceof NeedValidationError ? 400 : 500;
+    return NextResponse.json({ message }, { status });
   }
 }

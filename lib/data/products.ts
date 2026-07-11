@@ -1187,9 +1187,9 @@ function resolveDiscussionEntity(d: DiscussionEntityRow): { entityType: "product
 }
 
 const DISCUSSION_ENTITY_INCLUDE = {
-  product: { select: { slug: true, title: true } },
-  need: { select: { slug: true, title: true } },
-  campaign: { select: { slug: true, title: true } },
+  product: { select: { slug: true, title: true, creatorId: true } },
+  need: { select: { slug: true, title: true, authorUserId: true } },
+  campaign: { select: { slug: true, title: true, creatorId: true } },
 } as const;
 
 export async function dbListUserDiscussions(userId: string) {
@@ -1256,10 +1256,18 @@ export async function dbUpdateDiscussion(userId: string, discussionId: string, q
 }
 
 export async function dbDeleteDiscussion(userId: string, discussionId: string) {
-  // نویسندهٔ پیام یا سازندهٔ خودِ محصول می‌تواند پیام را حذف کند (مدیریتِ پیام‌ها توسط صاحب محصول).
-  const d = await prisma.discussion.findUnique({ where: { id: discussionId }, select: { userId: true, product: { select: { creatorId: true } } } });
-  if (!d) return { ok: false as const, status: 404, error: "Discussion not found" };
-  if (d.userId !== userId && d.product?.creatorId !== userId) return { ok: false as const, status: 403, error: "Not allowed" };
+  const d = await prisma.discussion.findUnique({
+    where: { id: discussionId },
+    select: {
+      userId: true,
+      product: { select: { creatorId: true } },
+      need: { select: { authorUserId: true } },
+      campaign: { select: { creatorId: true } },
+    },
+  });
+  if (!d) return { ok: false as const, status: 404, error: "گفت‌وگو پیدا نشد." };
+  const entityOwnerId = d.product?.creatorId ?? d.need?.authorUserId ?? d.campaign?.creatorId ?? null;
+  if (d.userId !== userId && entityOwnerId !== userId) return { ok: false as const, status: 403, error: "اجازه حذف این گفت‌وگو را نداری." };
   await prisma.discussion.delete({ where: { id: discussionId } });
   await prisma.entityInteraction.deleteMany({ where: { ...DISCUSSION_LIKE, slug: discussionId } });
   return { ok: true as const };
@@ -1383,13 +1391,16 @@ export async function dbAddReply(
   discussionId: string,
   input: { text?: string; user?: string; role?: string; userId?: string }
 ) {
+  if (!input.userId) return { ok: false as const, error: "برای ثبت پاسخ ابتدا وارد شو.", status: 401 };
   const text = input.text?.trim();
-  if (!text) return { ok: false as const, error: "Reply text is required", status: 400 };
+  if (!text) return { ok: false as const, error: "متن پاسخ لازم است.", status: 400 };
   const discussion = await prisma.discussion.findUnique({
     where: { id: discussionId },
     include: DISCUSSION_ENTITY_INCLUDE,
   });
-  if (!discussion) return { ok: false as const, error: "Discussion not found", status: 404 };
+  if (!discussion) return { ok: false as const, error: "گفت‌وگو پیدا نشد.", status: 404 };
+  const entity = resolveDiscussionEntity(discussion);
+  if (!entity || entity.entitySlug !== slug) return { ok: false as const, error: "گفت‌وگو متعلق به این صفحه نیست.", status: 404 };
 
   const userDisplay = await resolveUserDisplay(input.userId, input.user);
   const userName = userDisplay.name;

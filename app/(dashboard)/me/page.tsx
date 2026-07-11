@@ -31,7 +31,7 @@ import { useCurrentUser } from "@/lib/hooks/useCurrentUser";
 import { emojiFor } from "@/lib/emoji-icon";
 import { avatarById, readyAvatars, type ReadyAvatar } from "@/lib/avatars";
 import { UserAvatar } from "@/components/UserAvatar";
-import { CONTENT_CATEGORIES, NEED_TAG_SUGGESTIONS, NEED_URGENCY_OPTIONS } from "@/lib/content-taxonomy";
+import { CONTENT_CATEGORIES, NEED_TAG_LIMIT, NEED_TAG_SUGGESTIONS, NEED_URGENCY_OPTIONS, normalizeNeedTags, normalizeNeedUrgency } from "@/lib/content-taxonomy";
 import {
   ArrowLeft,
   AtSign,
@@ -332,7 +332,7 @@ const sidebarGroups: SidebarNavGroup[] = [
     items: [
       { id: "products", title: "محصولات من", icon: Box },
       { id: "needs", title: "نیازهای من", icon: ClipboardList },
-      { id: "campaigns", title: "ایده‌ها و همراهی‌های من", icon: Lightbulb },
+      { id: "campaigns", title: "همراهی‌های من", icon: Rocket },
     ],
   },
   {
@@ -437,7 +437,7 @@ const SHORTCUT_META: Record<ShortcutView, { label: string; description: string; 
   "hamrahi-submit": { label: "ساخت همراهی", description: "همراهی جدید بساز", icon: Heart, tone: "violet" },
   products: { label: "محصولات من", description: "مدیریت محصول‌ها", icon: Box, tone: "violet" },
   needs: { label: "نیازهای من", description: "نیازهای ثبت‌شده", icon: ClipboardList, tone: "violet" },
-  campaigns: { label: "ایده‌ها و همراهی‌ها", description: "کمپین‌های تو", icon: Lightbulb, tone: "orange" },
+  campaigns: { label: "همراهی‌ها", description: "دعوت‌های همراهی تو", icon: Rocket, tone: "violet" },
   supports: { label: "حمایت‌های من", description: "حمایت‌ها و پاداش", icon: Heart, tone: "rose" },
   messages: { label: "گفت‌وگوهای من", description: "پیام‌ها و پاسخ‌ها", icon: MessageCircle, tone: "violet" },
   saved: { label: "ذخیره‌شده‌ها", description: "موارد ذخیره‌شده", icon: Bookmark, tone: "sky" },
@@ -1842,13 +1842,20 @@ function normalizeProductFaqForDashboard(value: unknown): ProductFaqItem[] {
 
 function dashboardListFromText(value: string): string[] {
   return value
-    .split(/[\n،,]/g)
+    .split(/[\n\r،,؛;]/g)
     .map((item) => item.trim())
     .filter(Boolean);
 }
 
 function dashboardTextFromList(value: string[]): string {
   return value.join("\n");
+}
+
+function dashboardNumericText(value: string): string {
+  return value
+    .replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)))
+    .replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)))
+    .replace(/\D/g, "");
 }
 
 function dashboardBoolean(value: unknown, fallback = false): boolean {
@@ -4509,7 +4516,22 @@ function NeedTimelineEditor({ value, onChange }: { value: string; onChange: (val
 }
 
 function needCurrentSolutionsToText(items: DashboardNeedCurrentSolution[] = []) {
-  return items.map((item) => [item.title, item.description, item.badge].filter(Boolean).join(" | ")).join("\n");
+  return items
+    .map((item) => [item.title, item.description, item.badge ?? ""].join(" | ").replace(/(?:\s*\|\s*)+$/g, ""))
+    .join("\n");
+}
+
+function needCurrentSolutionsFromText(value: string): DashboardNeedCurrentSolution[] {
+  return value
+    .split(/\n+/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => {
+      const [title = "", description = "", badge = ""] = line.split("|").map((part) => part.trim());
+      return { title: title || "راه‌حل فعلی", description: description || title, ...(badge ? { badge } : {}) };
+    })
+    .filter((item) => item.title || item.description)
+    .slice(0, 8);
 }
 
 function needRelatedProductsToText(items: DashboardNeedRelatedProduct[] = []) {
@@ -4525,6 +4547,31 @@ function needTimelineToText(items: DashboardNeedTimelineStep[] = []) {
     .filter((item) => item.title?.trim())
     .map((item) => [item.title, item.date ?? "", item.status ?? "planned"].join(" | "))
     .join("\n");
+}
+
+function needRelatedProductsFromText(value: string): DashboardNeedRelatedProduct[] {
+  return value
+    .split(/\n+/)
+    .map((line) => line.split("|")[0]?.trim() ?? "")
+    .filter(Boolean)
+    .slice(0, 8)
+    .map((slug) => ({ slug }));
+}
+
+function needSimilarNeedsFromText(value: string): DashboardNeedSimilarNeed[] {
+  return value
+    .split(/\n+/)
+    .map((line) => line.split("|")[0]?.trim() ?? "")
+    .filter(Boolean)
+    .slice(0, 8)
+    .map((slug) => ({ slug }));
+}
+
+function needTimelineFromText(value: string): DashboardNeedTimelineStep[] {
+  return parseNeedTimelineEditorRows(value)
+    .filter((item) => item.title.trim())
+    .slice(0, 10)
+    .map((item) => ({ title: item.title.trim(), date: item.date.trim() || undefined, status: item.status }));
 }
 
 function needEditValuesFromItem(item: MyNeed): NeedEditValues {
@@ -4557,9 +4604,9 @@ function normalizeNeedEditValues(values: NeedEditValues): NeedEditValues {
     summary: values.summary.trim(),
     description: values.description.trim(),
     category: values.category.trim(),
-    expectedPrice: values.expectedPrice.trim(),
-    urgency: values.urgency.trim(),
-    tagsText: dashboardTextFromList(dashboardListFromText(values.tagsText).slice(0, 8)),
+    expectedPrice: dashboardNumericText(values.expectedPrice),
+    urgency: normalizeNeedUrgency(values.urgency),
+    tagsText: dashboardTextFromList(normalizeNeedTags(values.tagsText)),
     referenceUrl: values.referenceUrl.trim(),
     targetAudience: values.targetAudience.trim(),
     currentSolutionsText: values.currentSolutionsText.trim(),
@@ -5079,17 +5126,17 @@ function NeedToggleField({ title, checked, onChange }: { title: string; checked:
 
 function NeedTagsEditor({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   const [input, setInput] = useState("");
-  const tags = dashboardListFromText(value).slice(0, 8);
+  const tags = normalizeNeedTags(value);
   const suggestions = NEED_TAG_SUGGESTIONS.filter((tag) => !tags.includes(tag)).slice(0, 4);
 
   function commit(nextTags: string[]) {
-    onChange(dashboardTextFromList(nextTags.slice(0, 8)));
+    onChange(dashboardTextFromList(normalizeNeedTags(nextTags)));
   }
 
   function addTag(raw = input) {
-    const tag = raw.trim();
-    if (!tag || tags.includes(tag) || tags.length >= 8) return;
-    commit([...tags, tag]);
+    const incoming = normalizeNeedTags(raw);
+    if (!incoming.length) return;
+    commit([...tags, ...incoming]);
     setInput("");
   }
 
@@ -5104,9 +5151,16 @@ function NeedTagsEditor({ value, onChange }: { value: string; onChange: (value: 
         <input
           value={input}
           onChange={(event) => setInput(event.target.value)}
+          onPaste={(event) => {
+            const pasted = event.clipboardData.getData("text");
+            if (!/[،,؛;\n\r]/.test(pasted)) return;
+            event.preventDefault();
+            addTag(pasted);
+          }}
+          onBlur={() => { if (input.trim()) addTag(); }}
           onKeyDown={(event) => {
             event.stopPropagation();
-            if (event.key === "Enter" || event.key === ",") {
+            if (["Enter", ",", "،", ";", "؛"].includes(event.key)) {
               event.preventDefault();
               addTag();
             }
@@ -5117,19 +5171,179 @@ function NeedTagsEditor({ value, onChange }: { value: string; onChange: (value: 
         />
         <div className="flex min-h-8 flex-wrap gap-2">
           {tags.map((tag) => (
-            <button key={tag} type="button" onClick={() => removeTag(tag)} className="group inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1.5 text-xs font-black text-slate-600 ring-1 ring-slate-200 transition hover:bg-rose-50 hover:text-rose-600 hover:ring-rose-200" title="برای حذف کلیک کن">
+            <button key={tag} type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => removeTag(tag)} className="group inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1.5 text-xs font-black text-slate-600 ring-1 ring-slate-200 transition hover:bg-rose-50 hover:text-rose-600 hover:ring-rose-200" title="برای حذف کلیک کن">
               {tag}
               <X className="h-3.5 w-3.5 opacity-45 transition group-hover:rotate-90 group-hover:opacity-100" />
             </button>
           ))}
           {suggestions.map((tag) => (
-            <button key={tag} type="button" onClick={() => addTag(tag)} className="rounded-full bg-violet-50 px-3 py-1.5 text-xs font-black text-violet-600 ring-1 ring-violet-100 transition hover:bg-violet-600 hover:text-white">
+            <button key={tag} type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => addTag(tag)} className="rounded-full bg-violet-50 px-3 py-1.5 text-xs font-black text-violet-600 ring-1 ring-violet-100 transition hover:bg-violet-600 hover:text-white">
               + {tag}
             </button>
           ))}
         </div>
       </div>
-      <p className="mt-2 text-[10px] font-bold text-slate-400">حداکثر ۸ برچسب</p>
+      <p className="mt-2 text-[10px] font-bold text-slate-400">حداکثر {NEED_TAG_LIMIT.toLocaleString("fa-IR")} برچسب</p>
+    </div>
+  );
+}
+
+
+type ManagedNeedConnection = {
+  kind: "product" | "campaign";
+  slug: string;
+  title: string;
+  subtitle: string;
+  status: string;
+  statusLabel: string;
+  isPublic: boolean;
+  ownerName?: string | null;
+  canManage?: boolean;
+  canEdit?: boolean;
+};
+
+type NeedConnectionsPayload = {
+  products?: ManagedNeedConnection[];
+  campaigns?: ManagedNeedConnection[];
+  connectedProducts?: ManagedNeedConnection[];
+  connectedCampaigns?: ManagedNeedConnection[];
+};
+
+function NeedConnectionsManager({ needSlug }: { needSlug: string }) {
+  const [data, setData] = useState<NeedConnectionsPayload | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [busyKey, setBusyKey] = useState("");
+  const [error, setError] = useState("");
+
+  async function loadConnections() {
+    setLoading(true);
+    setError("");
+    try {
+      const response = await fetch(`/api/needs/${encodeURIComponent(needSlug)}/connections`, {
+        credentials: "include",
+        cache: "no-store",
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body?.message || "دریافت ارتباط‌های نیاز ناموفق بود.");
+      setData(body);
+    } catch (loadError) {
+      setError(loadError instanceof Error ? loadError.message : "دریافت ارتباط‌های نیاز ناموفق بود.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    void loadConnections();
+  }, [needSlug]);
+
+  async function updateConnection(item: ManagedNeedConnection, method: "POST" | "DELETE") {
+    const key = `${method}-${item.kind}-${item.slug}`;
+    if (busyKey) return;
+    setBusyKey(key);
+    setError("");
+    try {
+      const response = await fetch(`/api/needs/${encodeURIComponent(needSlug)}/connections`, {
+        method,
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ kind: item.kind, entitySlug: item.slug }),
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body?.message || "انجام عملیات ناموفق بود.");
+      showDashboardToast({
+        type: "success",
+        title: method === "POST" ? "به نیاز اضافه شد" : "از نیاز جدا شد",
+        description: body?.message,
+      });
+      await loadConnections();
+    } catch (updateError) {
+      const message = updateError instanceof Error ? updateError.message : "انجام عملیات ناموفق بود.";
+      setError(message);
+      showDashboardToast({ type: "error", title: "عملیات انجام نشد", description: message });
+    } finally {
+      setBusyKey("");
+    }
+  }
+
+  const connected = [...(data?.connectedCampaigns ?? []), ...(data?.connectedProducts ?? [])];
+  const available = [...(data?.campaigns ?? []), ...(data?.products ?? [])];
+
+  function manageHref(item: ManagedNeedConnection) {
+    return item.kind === "product"
+      ? `/creator/products/${encodeURIComponent(item.slug)}/edit`
+      : `/me?view=campaigns&manage=${encodeURIComponent(item.slug)}`;
+  }
+
+  function publicHref(item: ManagedNeedConnection) {
+    return item.kind === "product"
+      ? `/products/${encodeURIComponent(item.slug)}`
+      : `/hamrahi/${encodeURIComponent(item.slug)}`;
+  }
+
+  function itemCard(item: ManagedNeedConnection, mode: "connected" | "available") {
+    const key = `${mode}-${item.kind}-${item.slug}`;
+    const isBusy = busyKey.endsWith(`-${item.kind}-${item.slug}`);
+    return (
+      <article key={key} className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm">
+        <div className="flex items-start gap-3">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-violet-50 text-violet-700 ring-1 ring-violet-100">
+            {item.kind === "product" ? <Box className="h-4.5 w-4.5" /> : <Rocket className="h-4.5 w-4.5" />}
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="truncate text-sm font-black text-slate-900">{item.title}</p>
+              <span className={cn("rounded-full px-2 py-0.5 text-[9px] font-black", item.isPublic ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700")}>{item.statusLabel}</span>
+            </div>
+            <p className="mt-1 line-clamp-2 text-[11px] font-bold leading-5 text-slate-500">{item.subtitle}</p>
+            {item.ownerName ? <p className="mt-1 text-[10px] font-bold text-slate-400">مالک: {item.ownerName}</p> : null}
+          </div>
+        </div>
+        <div className="mt-3 flex flex-wrap gap-2 border-t border-slate-100 pt-3">
+          {mode === "connected" ? (
+            <>
+              {item.canEdit !== false ? <Link href={manageHref(item)} className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-violet-600 px-3 text-[10px] font-black text-white transition hover:bg-violet-700"><Pencil className="h-3.5 w-3.5" /> مدیریت {item.kind === "product" ? "محصول" : "همراهی"}</Link> : null}
+              {item.isPublic ? <Link href={publicHref(item)} target="_blank" className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-[10px] font-black text-slate-600 transition hover:bg-slate-50"><ExternalLink className="h-3.5 w-3.5" /> مشاهده</Link> : null}
+              {item.canManage !== false ? <button type="button" disabled={Boolean(busyKey)} onClick={() => { if (window.confirm(`«${item.title}» از این نیاز جدا شود؟`)) void updateConnection(item, "DELETE"); }} className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-rose-100 bg-rose-50 px-3 text-[10px] font-black text-rose-600 transition hover:bg-rose-100 disabled:opacity-50">{isBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Link2 className="h-3.5 w-3.5" />} جدا کردن</button> : null}
+            </>
+          ) : (
+            <button type="button" disabled={Boolean(busyKey)} onClick={() => void updateConnection(item, "POST")} className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-violet-600 px-3 text-[10px] font-black text-white transition hover:bg-violet-700 disabled:opacity-50">{isBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />} افزودن به نیاز</button>
+          )}
+        </div>
+      </article>
+    );
+  }
+
+  return (
+    <div className="space-y-5">
+      <NeedManageSection title="ساخت مورد جدید" icon={Plus}>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Link href={`/creator/campaigns/new?need=${encodeURIComponent(needSlug)}`} className="group flex min-h-16 items-center gap-3 rounded-2xl border border-violet-200 bg-violet-50/70 p-3.5 transition hover:border-violet-300 hover:bg-violet-100/70">
+            <span className="grid h-10 w-10 place-items-center rounded-2xl bg-white text-violet-700 ring-1 ring-violet-100"><Rocket className="h-4.5 w-4.5" /></span>
+            <div><p className="text-xs font-black text-slate-900">راه‌اندازی همراهی جدید</p><p className="mt-1 text-[10px] font-bold text-slate-500">برای جمع‌کردن تیم، حمایت و مسیر ساخت</p></div>
+          </Link>
+          <Link href={`/creator/products/new?need=${encodeURIComponent(needSlug)}`} className="group flex min-h-16 items-center gap-3 rounded-2xl border border-violet-200 bg-white p-3.5 transition hover:border-violet-300 hover:bg-violet-50">
+            <span className="grid h-10 w-10 place-items-center rounded-2xl bg-violet-50 text-violet-700 ring-1 ring-violet-100"><Box className="h-4.5 w-4.5" /></span>
+            <div><p className="text-xs font-black text-slate-900">ثبت محصول جدید</p><p className="mt-1 text-[10px] font-bold text-slate-500">محصولی که این نیاز را حل می‌کند</p></div>
+          </Link>
+        </div>
+      </NeedManageSection>
+
+      {error ? <p className="rounded-2xl border border-rose-100 bg-rose-50 px-4 py-3 text-xs font-black leading-6 text-rose-600">{error}</p> : null}
+
+      {loading ? (
+        <div className="grid min-h-40 place-items-center rounded-3xl border border-dashed border-violet-200 bg-violet-50/30"><div className="text-center"><Loader2 className="mx-auto h-6 w-6 animate-spin text-violet-600" /><p className="mt-3 text-xs font-black text-slate-500">در حال دریافت موارد متصل…</p></div></div>
+      ) : (
+        <>
+          <NeedManageSection title="محصول‌ها و همراهی‌های متصل" icon={Link2}>
+            {connected.length ? <div className="grid gap-3 lg:grid-cols-2">{connected.map((item) => itemCard(item, "connected"))}</div> : <p className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-7 text-center text-xs font-bold text-slate-500">هنوز محصول یا همراهی‌ای به این نیاز اضافه نشده است.</p>}
+          </NeedManageSection>
+
+          <NeedManageSection title="افزودن از موارد قبلی من" icon={PackageCheck}>
+            {available.length ? <div className="grid gap-3 lg:grid-cols-2">{available.map((item) => itemCard(item, "available"))}</div> : <p className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-7 text-center text-xs font-bold text-slate-500">مورد قابل افزودنی وجود ندارد. می‌توانی از بخش بالا مورد جدیدی بسازی.</p>}
+          </NeedManageSection>
+        </>
+      )}
     </div>
   );
 }
@@ -5160,7 +5374,7 @@ function NeedManageDetail({
   const [needValues, setNeedValues] = useState<NeedEditValues>(() => normalizeNeedEditValues(needEditValuesFromItem(item)));
   const [savingNeedChanges, setSavingNeedChanges] = useState(false);
   const [needEditError, setNeedEditError] = useState<string | null>(null);
-  const [manageTab, setManageTab] = useState<"info" | "public" | "discussions">("info");
+  const [manageTab, setManageTab] = useState<"info" | "public" | "connections" | "discussions">("info");
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -5204,6 +5418,16 @@ function NeedManageDetail({
       showDashboardToast({ type: "warning", title: "متن کوتاه نیاز را وارد کن" });
       return;
     }
+    if (!normalized.category) {
+      setNeedEditError("دسته‌بندی نیاز را انتخاب کن.");
+      showDashboardToast({ type: "warning", title: "دسته‌بندی نیاز را انتخاب کن" });
+      return;
+    }
+    if (!normalized.problem) {
+      setNeedEditError("صورت مسئله را وارد کن.");
+      showDashboardToast({ type: "warning", title: "صورت مسئله را وارد کن" });
+      return;
+    }
     if (!normalized.description) {
       setNeedEditError("توضیح کامل نیاز را وارد کن.");
       showDashboardToast({ type: "warning", title: "توضیح کامل نیاز را وارد کن" });
@@ -5225,7 +5449,7 @@ function NeedManageDetail({
           category: normalized.category,
           expectedPrice: normalized.expectedPrice,
           urgency: normalized.urgency,
-          tags: dashboardListFromText(normalized.tagsText),
+          tags: normalizeNeedTags(normalized.tagsText),
           referenceUrl: normalized.referenceUrl,
           targetAudience: normalized.targetAudience,
           audience: normalized.targetAudience,
@@ -5253,10 +5477,17 @@ function NeedManageDetail({
         category: normalized.category,
         expectedPrice: normalized.expectedPrice,
         urgency: normalized.urgency,
-        tags: dashboardListFromText(normalized.tagsText),
+        tags: normalizeNeedTags(normalized.tagsText),
         referenceUrl: normalized.referenceUrl,
         targetAudience: normalized.targetAudience,
+        currentSolutions: needCurrentSolutionsFromText(normalized.currentSolutionsText),
+        relatedProducts: needRelatedProductsFromText(normalized.relatedProductsText),
+        similarNeeds: needSimilarNeedsFromText(normalized.similarNeedsText),
+        timelineSteps: needTimelineFromText(normalized.timelineStepsText),
         builderUpdateText: normalized.builderUpdateText,
+        builderUpdateAt: normalized.builderUpdateText !== savedNeedValues.builderUpdateText
+          ? (normalized.builderUpdateText ? new Date().toISOString() : "")
+          : item.builderUpdateAt,
         showTimeline: normalized.showTimeline,
         allowPublic: normalized.allowPublic,
         problem: normalized.problem,
@@ -5389,10 +5620,11 @@ function NeedManageDetail({
         </div>
       </section>
 
-      <nav className="dashboard-card grid gap-2 p-2 sm:grid-cols-3" aria-label="بخش‌های مدیریت نیاز">
+      <nav className="dashboard-card grid gap-2 p-2 sm:grid-cols-2 xl:grid-cols-4" aria-label="بخش‌های مدیریت نیاز">
         {([
           { id: "info", label: "اطلاعات اصلی", icon: ClipboardList },
           { id: "public", label: "صفحه عمومی", icon: LayoutGrid },
+          { id: "connections", label: "محصول و همراهی", icon: Link2 },
           { id: "discussions", label: "گفت‌وگوها", icon: MessageCircle },
         ] as const).map((tab) => {
           const Icon = tab.icon;
@@ -5419,8 +5651,8 @@ function NeedManageDetail({
 
             <NeedManageSection title="ارزیابی نیاز" icon={Target}>
               <div className="grid gap-4 md:grid-cols-2">
-                <DashboardEditSelect label="فوریت نیاز" value={needValues.urgency} onChange={(v) => setNeedField("urgency", v)} placeholder="میزان فوریت را انتخاب کن" options={NEED_URGENCY_OPTIONS.map((option) => option.label)} />
-                <DashboardEditInput label="مبلغ مورد انتظار" value={needValues.expectedPrice} onChange={(v) => setNeedField("expectedPrice", v.replace(/\D/g, ""))} placeholder="مثلاً ۳۰۰۰۰۰ تومان" dir="ltr" />
+                <DashboardEditSelect label="فوریت نیاز" value={needValues.urgency} onChange={(v) => setNeedField("urgency", v)} placeholder="میزان فوریت را انتخاب کن" options={[...NEED_URGENCY_OPTIONS]} />
+                <DashboardEditInput label="مبلغ مورد انتظار" value={needValues.expectedPrice} onChange={(v) => setNeedField("expectedPrice", dashboardNumericText(v))} placeholder="مثلاً ۳۰۰۰۰۰ تومان" dir="ltr" />
                 <DashboardEditInput label="مخاطب نیاز" value={needValues.targetAudience} onChange={(v) => setNeedField("targetAudience", v)} placeholder="مثلاً فروشگاه‌های کوچک آنلاین" maxLength={140} />
                 <NeedToggleField title="نمایش عمومی نیاز" checked={needValues.allowPublic} onChange={(checked) => setNeedField("allowPublic", checked)} />
                 <div className="md:col-span-2">
@@ -5450,8 +5682,8 @@ function NeedManageDetail({
               </div>
               {coverError ? <p className="mt-2 text-xs font-black text-rose-500">{coverError}</p> : null}
               <div className="mt-4 grid gap-2 border-t border-slate-100 pt-4">
-                <Link href={`/creator/campaigns/new?need=${encodeURIComponent(item.slug)}`} className="inline-flex h-10 items-center justify-center gap-2 rounded-2xl border border-violet-100 bg-white px-4 text-[11px] font-black text-violet-700 transition hover:bg-violet-50"><Rocket className="h-4 w-4" /> شروع همراهی</Link>
-                <Link href={`/creator/products/new?need=${encodeURIComponent(item.slug)}`} className="inline-flex h-10 items-center justify-center gap-2 rounded-2xl border border-violet-100 bg-white px-4 text-[11px] font-black text-violet-700 transition hover:bg-violet-50"><Box className="h-4 w-4" /> ثبت محصول مرتبط</Link>
+                <Link href={`/creator/campaigns/new?need=${encodeURIComponent(item.slug)}`} className="inline-flex h-10 items-center justify-center gap-2 rounded-2xl border border-violet-100 bg-white px-4 text-[11px] font-black text-violet-700 transition hover:bg-violet-50"><Rocket className="h-4 w-4" /> راه‌اندازی همراهی جدید</Link>
+                <Link href={`/creator/products/new?need=${encodeURIComponent(item.slug)}`} className="inline-flex h-10 items-center justify-center gap-2 rounded-2xl border border-violet-100 bg-white px-4 text-[11px] font-black text-violet-700 transition hover:bg-violet-50"><Box className="h-4 w-4" /> ثبت محصول جدید</Link>
               </div>
             </NeedManageSection>
           </aside>
@@ -5461,8 +5693,7 @@ function NeedManageDetail({
       {manageTab === "public" ? (
         <section className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
           <div className="space-y-4">
-            <DashboardStructuredRowsEditor title="راه‌حل‌های فعلی کاربران" value={needValues.currentSolutionsText} onChange={(v) => setNeedField("currentSolutionsText", v)} emptyRow={{ title: "", description: "", badge: "" }} addLabel="افزودن راه‌حل" fields={[{ key: "title", label: "عنوان راه‌حل", placeholder: "مثلاً اکسل دستی" }, { key: "badge", label: "برچسب", placeholder: "فعلی / دستی / گران" }, { key: "description", label: "توضیح کوتاه", placeholder: "کاربرها الان چطور این نیاز را حل می‌کنند؟", type: "textarea" }]} />
-            <DashboardStructuredRowsEditor title="محصولات مرتبط" value={needValues.relatedProductsText} onChange={(v) => setNeedField("relatedProductsText", v)} emptyRow={{ slug: "" }} addLabel="افزودن محصول" fields={[{ key: "slug", label: "Slug محصول منتشرشده", placeholder: "product-slug" }]} />
+            <DashboardStructuredRowsEditor title="راه‌حل‌های فعلی کاربران" value={needValues.currentSolutionsText} onChange={(v) => setNeedField("currentSolutionsText", v)} emptyRow={{ title: "", description: "", badge: "" }} addLabel="افزودن راه‌حل" fields={[{ key: "title", label: "عنوان راه‌حل", placeholder: "مثلاً اکسل دستی" }, { key: "description", label: "توضیح کوتاه", placeholder: "کاربرها الان چطور این نیاز را حل می‌کنند؟", type: "textarea" }, { key: "badge", label: "برچسب", placeholder: "فعلی / دستی / گران" }]} />
             <DashboardStructuredRowsEditor title="نیازهای مشابه" value={needValues.similarNeedsText} onChange={(v) => setNeedField("similarNeedsText", v)} emptyRow={{ slug: "" }} addLabel="افزودن نیاز" fields={[{ key: "slug", label: "Slug نیاز منتشرشده", placeholder: "need-slug" }]} />
             <NeedToggleField title="نمایش مسیر در صفحه عمومی" checked={needValues.showTimeline} onChange={(checked) => setNeedField("showTimeline", checked)} />
             <NeedTimelineEditor value={needValues.timelineStepsText} onChange={(v) => setNeedField("timelineStepsText", v)} />
@@ -5480,6 +5711,8 @@ function NeedManageDetail({
           </aside>
         </section>
       ) : null}
+
+      {manageTab === "connections" ? <NeedConnectionsManager needSlug={item.slug} /> : null}
 
       {manageTab === "discussions" ? <EntityDiscussionManager basePath={`/api/needs/${encodeURIComponent(item.slug)}`} entityLabel="نیاز" /> : null}
 
@@ -5509,16 +5742,24 @@ function CampaignManageDetail({ item, onBack, onEdit, onDelete, onGiftStatus }: 
   }, [item.slug]);
 
   async function changeGift(status: string) {
+    if (savingGift || status === giftStatus) return;
+    const previousStatus = giftStatus;
     setSavingGift(true);
     setGiftStatus(status);
     onGiftStatus(item.slug, status);
     try {
       const res = await fetch(`/api/campaigns/${encodeURIComponent(item.slug)}`, { method: "PATCH", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ giftStatus: status }) });
-      const responseBody = await res.json().catch(() => null) as { error?: string } | null;
-      if (!res.ok) throw new Error(responseBody?.error || "ذخیره وضعیت همراهی ناموفق بود.");
+      const responseBody = await res.json().catch(() => null) as { error?: string; message?: string } | null;
+      if (!res.ok) throw new Error(responseBody?.error || responseBody?.message || "ذخیره وضعیت همراهی ناموفق بود.");
       showDashboardToast({ type: "success", title: "وضعیت هدیه ذخیره شد" });
-    } catch {
-      showDashboardToast({ type: "error", title: "ذخیره وضعیت هدیه ناموفق بود" });
+    } catch (error) {
+      setGiftStatus(previousStatus);
+      onGiftStatus(item.slug, previousStatus);
+      showDashboardToast({
+        type: "error",
+        title: "ذخیره وضعیت هدیه ناموفق بود",
+        description: error instanceof Error ? error.message : undefined,
+      });
     } finally {
       setSavingGift(false);
     }
@@ -5616,7 +5857,6 @@ function CampaignManageDetail({ item, onBack, onEdit, onDelete, onGiftStatus }: 
 function CampaignsDashboardPanel() {
   const [campaigns, setCampaigns] = useState<MyCampaign[]>([]);
   const [loading, setLoading] = useState(true);
-  const [editing, setEditing] = useState<MyCampaign | null>(null);
   const [confirmDel, setConfirmDel] = useState<MyCampaign | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
   const [selectedCampaign, setSelectedCampaign] = useState<MyCampaign | null>(null);
@@ -5635,7 +5875,10 @@ function CampaignsDashboardPanel() {
       .then((r) => r.json())
       .then((d) => {
         if (!active) return;
-        setCampaigns(d.campaigns ?? []);
+        const nextCampaigns = (d.campaigns ?? []) as MyCampaign[];
+        setCampaigns(nextCampaigns);
+        const manageSlug = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("manage") : null;
+        if (manageSlug) setSelectedCampaign(nextCampaigns.find((campaign) => campaign.slug === manageSlug) ?? null);
         setLoading(false);
       })
       .catch(() => active && setLoading(false));
@@ -5644,32 +5887,6 @@ function CampaignsDashboardPanel() {
     };
   }, []);
 
-  const saveEdit = async (vals: Record<string, string>) => {
-    if (!editing) return;
-    const slug = editing.slug;
-    const previousCampaigns = campaigns;
-    const previousSelectedCampaign = selectedCampaign;
-    const changes = { title: vals.title, subtitle: vals.subtitle, description: vals.description, category: vals.category, stage: vals.stage, gift: vals.gift, giftStatus: vals.giftStatus };
-    setCampaigns((cs) => cs.map((c) => (c.slug === slug ? { ...c, ...changes } : c)));
-    setSelectedCampaign((s) => (s && s.slug === slug ? { ...s, ...changes } : s));
-    setEditing(null);
-    try {
-      const res = await fetch(`/api/campaigns/${encodeURIComponent(slug)}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify(changes),
-      });
-      const responseBody = await res.json().catch(() => null) as { error?: string } | null;
-      if (!res.ok) throw new Error(responseBody?.error || "ذخیره تغییرات نیاز ناموفق بود.");
-      showDashboardToast({ type: "success", title: "همراهی ذخیره شد" });
-    } catch {
-      setCampaigns(previousCampaigns);
-      setSelectedCampaign(previousSelectedCampaign);
-      showDashboardToast({ type: "error", title: "ذخیره همراهی ناموفق بود" });
-    }
-  };
-
   const doDelete = () => {
     if (!confirmDel) return;
     const slug = confirmDel.slug;
@@ -5677,20 +5894,24 @@ function CampaignsDashboardPanel() {
     const previousSelectedCampaign = selectedCampaign;
     setConfirmDel(null);
     setRemoving(slug);
-    window.setTimeout(() => {
-      setCampaigns((cs) => cs.filter((c) => c.slug !== slug));
-      setSelectedCampaign((s) => (s && s.slug === slug ? null : s));
+    window.setTimeout(async () => {
+      setCampaigns((items) => items.filter((item) => item.slug !== slug));
+      setSelectedCampaign((item) => (item?.slug === slug ? null : item));
       setRemoving(null);
-      fetch(`/api/campaigns/${encodeURIComponent(slug)}`, { method: "DELETE", credentials: "include" })
-        .then((res) => {
-          if (!res.ok) throw new Error("delete failed");
-          showDashboardToast({ type: "success", title: "همراهی حذف شد" });
-        })
-        .catch(() => {
-          setCampaigns(previousCampaigns);
-          setSelectedCampaign(previousSelectedCampaign);
-          showDashboardToast({ type: "error", title: "حذف همراهی ناموفق بود" });
+      try {
+        const response = await fetch(`/api/campaigns/${encodeURIComponent(slug)}`, { method: "DELETE", credentials: "include" });
+        const data = await response.json().catch(() => ({})) as { error?: string; message?: string };
+        if (!response.ok) throw new Error(data.error || data.message || "حذف همراهی ناموفق بود.");
+        showDashboardToast({ type: "success", title: "همراهی حذف شد" });
+      } catch (deleteError) {
+        setCampaigns(previousCampaigns);
+        setSelectedCampaign(previousSelectedCampaign);
+        showDashboardToast({
+          type: "error",
+          title: "حذف همراهی ناموفق بود",
+          description: deleteError instanceof Error ? deleteError.message : "دوباره تلاش کن.",
         });
+      }
     }, 230);
   };
 
@@ -5713,26 +5934,32 @@ function CampaignsDashboardPanel() {
   return (
     <div className="dashboard-panel-enter space-y-5">
       {selectedCampaign ? (
-        <CampaignManageDetail item={selectedCampaign} onBack={() => setSelectedCampaign(null)} onEdit={() => setEditing(selectedCampaign)} onDelete={() => setConfirmDel(selectedCampaign)} onGiftStatus={handleGiftStatus} />
+        <CampaignManageDetail
+          item={selectedCampaign}
+          onBack={() => setSelectedCampaign(null)}
+          onEdit={() => { window.location.href = `/me?view=hamrahi-submit&edit=${encodeURIComponent(selectedCampaign.slug)}`; }}
+          onDelete={() => setConfirmDel(selectedCampaign)}
+          onGiftStatus={handleGiftStatus}
+        />
       ) : (
         <>
       <TabPageHeader
-        eyebrow="ایده‌ها و همراهی‌ها"
-        title="ایده‌ها و همراهی‌های من"
-        subtitle="اینجا کمپین‌های همراهی و ایده‌هایی که خودت ثبت کرده‌ای مدیریت می‌شوند؛ هرکدام را می‌توانی ویرایش یا حذف کنی."
-        icon={Lightbulb}
+        eyebrow="مدیریت همراهی‌ها"
+        title="همراهی‌های من"
+        subtitle="همراهی‌هایی که ثبت کرده‌ای، وضعیت بررسی، پرداخت‌ها، هدیه‌ها و گزارش‌های مسیر ساخت را از اینجا مدیریت کن."
+        icon={Rocket}
         primaryAction="ساخت همراهی جدید"
         primaryActionView="hamrahi-submit"
       />
       <DashboardMetricCards
         items={[
-          { label: "کمپین‌ها", value: toFa(campaigns.length), detail: "ثبت‌شده توسط تو", icon: Lightbulb, tone: "orange" },
+          { label: "همراهی‌ها", value: toFa(campaigns.length), detail: "ثبت‌شده توسط تو", icon: Rocket, tone: "violet" },
           { label: "همراهان", value: toFa(supporters), detail: "روی کمپین‌های تو", icon: Heart, tone: "violet" },
           { label: "مبلغ جمع‌آوری‌شده", value: toFa(collected), detail: "تومان تا امروز", icon: WalletCards, tone: "emerald" },
         ]}
       />
 
-      <SectionShell title="ایده‌ها و کمپین‌ها" subtitle="کمپین‌هایی که ثبت کرده‌ای؛ روی کارت برای جزئیات، یا از دکمه‌ها برای ویرایش/حذف." icon={LayoutGrid}>
+      <SectionShell title="فهرست همراهی‌ها" subtitle="برای دیدن جزئیات، مدیریت هدیه‌ها، ثبت گزارش یا ویرایش کامل، یکی از همراهی‌ها را باز کن." icon={LayoutGrid}>
         <div className="mb-5 rounded-3xl border border-violet-100 bg-gradient-to-l from-violet-50/80 to-white p-3 sm:p-4">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <div className="relative min-w-0 flex-1 lg:max-w-lg">
@@ -5752,7 +5979,7 @@ function CampaignsDashboardPanel() {
         {loading ? (
           <CardGridSkeleton />
         ) : campaigns.length === 0 ? (
-          <p className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-sm font-bold text-slate-400">هنوز کمپین یا همراهی‌ای ثبت نکرده‌ای.</p>
+          <p className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-sm font-bold text-slate-400">هنوز همراهی‌ای ثبت نکرده‌ای.</p>
         ) : filteredCampaigns.length === 0 ? (
           <div className="rounded-3xl border border-dashed border-violet-200 bg-violet-50/40 p-9 text-center"><Search className="mx-auto h-8 w-8 text-violet-300" /><p className="mt-3 text-sm font-black text-slate-700">همراهی‌ای با این فیلتر پیدا نشد</p><button type="button" onClick={() => { setCampaignQuery(""); setCampaignStatus("all"); }} className="mt-3 text-xs font-black text-violet-700 hover:underline">پاک کردن فیلترها</button></div>
         ) : (
@@ -5789,23 +6016,6 @@ function CampaignsDashboardPanel() {
         </>
       )}
 
-      {editing ? (
-        <EditEntityModal
-          heading="ویرایش همراهی"
-          fields={[
-            { key: "title", label: "عنوان همراهی" },
-            { key: "subtitle", label: "زیرعنوان" },
-            { key: "category", label: "دسته‌بندی" },
-            { key: "stage", label: "مرحله ساخت", type: "select", options: ["ایده", "نمونه اولیه", "دموی آماده", "بتا", "در حال ساخت"].map((value) => ({ value, label: value })) },
-            { key: "gift", label: "هدیه اصلی" },
-            { key: "description", label: "توضیح", type: "textarea" },
-            { key: "giftStatus", label: "وضعیت تحویل هدیه", type: "select", options: GIFT_STATUS_OPTIONS },
-          ]}
-          initial={{ title: editing.title, subtitle: editing.subtitle, category: editing.category, stage: editing.stage, gift: editing.gift, description: editing.description ?? editing.subtitle, giftStatus: editing.giftStatus ?? "pending" }}
-          onSave={saveEdit}
-          onCancel={() => setEditing(null)}
-        />
-      ) : null}
       {confirmDel ? <ConfirmDeleteModal message={`همراهی «${confirmDel.title}» برای همیشه حذف شود؟`} onConfirm={doDelete} onCancel={() => setConfirmDel(null)} /> : null}
     </div>
   );
@@ -7478,10 +7688,13 @@ function DashboardEditInput({ label, value, onChange, placeholder, maxLength, di
   );
 }
 
-function DashboardEditSelect({ label, value, onChange, options, placeholder = "انتخاب کن" }: { label: string; value: string; onChange: (value: string) => void; options: string[]; placeholder?: string }) {
+type DashboardSelectOption = string | { value: string; label: string };
+
+function DashboardEditSelect({ label, value, onChange, options, placeholder = "انتخاب کن" }: { label: string; value: string; onChange: (value: string) => void; options: DashboardSelectOption[]; placeholder?: string }) {
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement | null>(null);
-  const selectedLabel = value || placeholder;
+  const normalizedOptions = options.map((option) => typeof option === "string" ? { value: option, label: option } : option);
+  const selectedLabel = normalizedOptions.find((option) => option.value === value)?.label || placeholder;
 
   useEffect(() => {
     if (!open) return;
@@ -7537,13 +7750,13 @@ function DashboardEditSelect({ label, value, onChange, options, placeholder = "�
             {!value ? <CheckCircle2 className="h-4 w-4" /> : null}
           </button>
           <div className="max-h-60 overflow-y-auto py-1">
-            {options.map((option) => {
-              const selected = option === value;
+            {normalizedOptions.map((option) => {
+              const selected = option.value === value;
               return (
                 <button
-                  key={option}
+                  key={option.value}
                   type="button"
-                  onClick={() => choose(option)}
+                  onClick={() => choose(option.value)}
                   className={cn(
                     "flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-xs font-black transition",
                     selected ? "bg-violet-600 text-white shadow-sm shadow-violet-100" : "text-slate-600 hover:bg-violet-50 hover:text-violet-700",
@@ -7551,7 +7764,7 @@ function DashboardEditSelect({ label, value, onChange, options, placeholder = "�
                   role="option"
                   aria-selected={selected}
                 >
-                  <span className="truncate">{option}</span>
+                  <span className="truncate">{option.label}</span>
                   {selected ? <CheckCircle2 className="h-4 w-4" /> : null}
                 </button>
               );

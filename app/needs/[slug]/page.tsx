@@ -27,10 +27,13 @@ import {
   MessageCircle,
   Monitor,
   Package,
+  Pencil,
   Rocket,
   Share2,
   ShieldCheck,
   Lightbulb,
+  Link2,
+  Plus,
   RefreshCw,
   Star,
   TrendingUp,
@@ -91,6 +94,21 @@ type Stat = {
   tone: Tone;
 };
 
+type ConnectionKind = "product" | "campaign";
+
+type ConnectionOption = {
+  kind: ConnectionKind;
+  slug: string;
+  title: string;
+  subtitle: string;
+  status: string;
+  statusLabel: string;
+  isPublic: boolean;
+  ownerName?: string | null;
+  canManage?: boolean;
+  canEdit?: boolean;
+};
+
 type NeedDetail = {
   slug: string;
   category: string;
@@ -98,7 +116,6 @@ type NeedDetail = {
   title: string;
   description: string;
   summary: string;
-  cover?: string | null;
   author: string;
   authorAvatar?: string | null;
   rank: string;
@@ -111,7 +128,9 @@ type NeedDetail = {
   collectedAmount?: number; // مبلغ واقعیِ جمع‌آوری‌شده از پرداخت‌ها (نیازهای DB)
   paymentDistribution?: { label: string; percent: number }[];
   paymentCount?: number;
-  relatedProducts?: { title: string; slug: string; subtitle: string }[];
+  relatedProducts?: { title: string; slug: string; subtitle: string; icon?: string | null }[];
+  relatedCampaigns?: { title: string; slug: string; subtitle: string; stage?: string | null; supporterCount: number }[];
+  relatedCampaign?: { title: string; slug: string; subtitle: string; stage?: string | null; supporterCount: number } | null;
   similarNeeds?: { title: string; slug: string; support: number }[];
   timelineSteps?: { title: string; date?: string; status: "done" | "current" | "planned" }[];
   showTimeline?: boolean;
@@ -119,9 +138,7 @@ type NeedDetail = {
   currentSolutions?: { title: string; description: string; badge?: string }[];
   introducedAt?: string;
   lastUpdate?: string;
-  currentSolution?: string | null;
   audience?: string | null;
-  stage?: string | null;
   problem?: string | null;
   solution?: string | null;
   demoUrl?: string | null;
@@ -168,7 +185,6 @@ function emptyNeedDetail(slug?: string): NeedDetail {
     title: "",
     description: "",
     summary: "",
-    cover: null,
     author: "",
     rank: "—",
     supportCount: 0,
@@ -181,6 +197,8 @@ function emptyNeedDetail(slug?: string): NeedDetail {
     paymentDistribution: [],
     paymentCount: 0,
     relatedProducts: [],
+    relatedCampaigns: [],
+    relatedCampaign: null,
     similarNeeds: [],
     timelineSteps: [],
     showTimeline: true,
@@ -246,179 +264,6 @@ const iconMap: Record<IconName, LucideIcon> = {
   zap: Zap,
 };
 
-const pains = [
-  {
-    title: "اکسل و دفترچه",
-    problem: "خطای محاسبه و گزارش‌گیری سخت",
-    badge: "ریسک: خطای بالا",
-    icon: "sheet",
-    tone: "green",
-  },
-  {
-    title: "گروه‌های پیام‌رسان",
-    problem: "پیام‌های گم‌شده و پیگیری نامنظم",
-    badge: "نتیجه: زمان‌بر",
-    icon: "message",
-    tone: "emerald",
-  },
-  {
-    title: "نرم‌افزارهای قدیمی",
-    problem: "کاربری پیچیده و پرداخت غیرسریع",
-    badge: "مانع: تجربه سخت",
-    icon: "monitor",
-    tone: "indigo",
-  },
-] as const satisfies ReadonlyArray<{
-  title: string;
-  problem: string;
-  badge: string;
-  icon: IconName;
-  tone: Tone;
-}>;
-
-const reasons = [
-  "مدیریت ساختمان نیاز تکرارشونده، واقعی و قابل‌اندازه‌گیری است.",
-  "شفافیت پرداخت‌ها اعتماد بین مدیر، ساکنان و هیئت‌مدیره را بیشتر می‌کند.",
-  "بخشی از کاربران حاضرند برای نسخه مطمئن و ساده هزینه ماهانه پرداخت کنند.",
-  "امکان شروع با یک MVP کوچک و رشد تدریجی به محصول کامل وجود دارد.",
-] as const;
-
-const comments: Comment[] = [
-  {
-    id: 1,
-    name: "سارا شریفی",
-    badge: "تجربه مشابه",
-    time: "۲ روز پیش",
-    avatar: "س",
-    text: "ما در ساختمان از اکسل استفاده می‌کنیم، اما گزارش‌گیری و پیگیری پرداخت‌ها واقعاً زمان‌بر است. اگر پرداخت و یادآوری خودکار باشد، خیلی کمک می‌کند.",
-    likes: 23,
-    replies: [
-      {
-        id: 101,
-        name: "رواج",
-        avatar: "ر",
-        time: "دیروز",
-        text: "دقیقاً همین مورد یکی از معیارهای اصلی طراحی MVP است؛ گزارش ماهانه و یادآوری پرداخت باید بدون کار دستی انجام شود.",
-        likes: 7,
-      },
-    ],
-  },
-  {
-    id: 2,
-    name: "علی قاسمی",
-    badge: "پیشنهاد",
-    time: "۲ روز پیش",
-    avatar: "ع",
-    text: "خروجی PDF ماهانه و تاریخچه بدهی هر واحد برای مدیرها ضروری است. این دو قابلیت می‌تواند ارزش محصول را خیلی بالا ببرد.",
-    likes: 15,
-    replies: [],
-  },
-  {
-    id: 3,
-    name: "نگین صادقی",
-    badge: "سوال",
-    time: "۳ روز پیش",
-    avatar: "ن",
-    text: "آیا امکان اتصال به درگاه پرداخت مستقیم و ارسال رسید برای ساکنان هم در نسخه اولیه دیده شده؟",
-    likes: 9,
-    replies: [
-      {
-        id: 301,
-        name: "علی قاسمی",
-        avatar: "ع",
-        time: "۲ روز پیش",
-        text: "به نظرم اگر در نسخه اول هم رسید ساده پیامکی یا داخل پنل داشته باشد، اعتماد ساکنان خیلی بیشتر می‌شود.",
-        likes: 4,
-      },
-    ],
-  },
-  {
-    id: 4,
-    name: "محسن زمانی",
-    badge: "گزارش مشکل",
-    time: "۴ روز پیش",
-    avatar: "م",
-    text: "در ساختمان ما مشکل اصلی این است که مشخص نیست هر پرداخت دقیقاً برای کدام ماه یا کدام هزینه ثبت شده. اگر دسته‌بندی پرداخت‌ها واضح باشد، خیلی کمک می‌کند.",
-    likes: 18,
-    replies: [],
-  },
-];
-
-const paymentRows = [
-  { label: "بیش از ۳۰٬۰۰۰ تومان", percent: 38 },
-  { label: "۲۰٬۰۰۰ تا ۳۰٬۰۰۰ تومان", percent: 45 },
-  { label: "کمتر از ۱۰٬۰۰۰ تومان", percent: 17 },
-] as const;
-
-const relatedProducts = [
-  {
-    title: "شارژینو",
-    price: 24500,
-    score: 4.6,
-    growth: 20,
-    icon: "wallet",
-    href: "/products/sharjino",
-  },
-  {
-    title: "همیار ساختمان",
-    price: 19800,
-    score: 4.4,
-    growth: 18,
-    icon: "building",
-    href: "/products/hamyar-building",
-  },
-  {
-    title: "مدیرساختمون",
-    price: 31300,
-    score: 4.7,
-    growth: 30,
-    icon: "users",
-    href: "/products/modir-sakhtemoon",
-  },
-] as const satisfies ReadonlyArray<{
-  title: string;
-  price: number;
-  score: number;
-  growth: number;
-  icon: IconName;
-  href: string;
-}>;
-
-const similarNeeds = [
-  {
-    title: "درخواست خدمات ساختمان",
-    support: 1200,
-    icon: "package",
-    href: "/needs/building-services",
-  },
-  {
-    title: "پلتفرم بیمه جمعی ساختمان",
-    support: 890,
-    icon: "shield",
-    href: "/needs/building-insurance",
-  },
-  {
-    title: "سامانه بازرسی آنلاین ساختمان",
-    support: 1300,
-    icon: "check",
-    href: "/needs/building-inspection",
-  },
-] as const satisfies ReadonlyArray<{
-  title: string;
-  support: number;
-  icon: IconName;
-  href: string;
-}>;
-
-const timeline = [
-  { title: "ثبت نیاز", date: "۲۷ اردیبهشت ۱۴۰۳", done: true },
-  { title: "رسیدن به ۵۰۰ حمایت", date: "۳۰ اردیبهشت ۱۴۰۳", done: true },
-  { title: "۱۰۰ پرداخت ثبت‌شده", date: "۳ خرداد ۱۴۰۳", done: true },
-  { title: "اعلام علاقه سازنده", date: "۱۰ خرداد ۱۴۰۳", done: true },
-  { title: "شروع اعتبارسنجی MVP", date: "۲۴ خرداد ۱۴۰۳", done: false },
-] as const;
-
-
 function cn(...classes: Array<string | false | null | undefined>) {
   return classes.filter(Boolean).join(" ");
 }
@@ -433,6 +278,13 @@ function formatNumber(value: number) {
 
 function formatToman(value: number) {
   return `${formatNumber(value)} تومان`;
+}
+
+function numericInput(value: string): string {
+  return value
+    .replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)))
+    .replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)))
+    .replace(/\D/g, "");
 }
 
 const discussionTags: DiscussionTag[] = ["تجربه مشابه", "پیشنهاد", "سوال", "گزارش مشکل"];
@@ -1211,12 +1063,16 @@ function SmallInteractiveCard({
   title,
   subtitle,
   icon,
+  imageUrl,
+  badge,
   tone = "violet",
   href,
 }: {
   title: string;
   subtitle: string;
   icon: IconName;
+  imageUrl?: string | null;
+  badge?: string;
   tone?: Tone;
   href: string;
 }) {
@@ -1227,14 +1083,23 @@ function SmallInteractiveCard({
     >
       <span
         className={cn(
-          "grid h-11 w-11 shrink-0 place-items-center rounded-2xl ring-1 transition duration-300 group-hover:rotate-6 group-hover:scale-105 sm:h-12 sm:w-12",
+          "grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-2xl ring-1 transition duration-300 group-hover:scale-105 sm:h-12 sm:w-12",
           toneClasses(tone),
         )}
       >
-        <Icon name={icon} className="h-5 w-5" />
+        {imageUrl ? (
+          <img src={imageUrl} alt="" className="h-full w-full object-cover" />
+        ) : (
+          <Icon name={icon} className="h-5 w-5 transition-transform duration-300 group-hover:rotate-6" />
+        )}
       </span>
 
       <div className="min-w-0 sm:mt-4">
+        {badge ? (
+          <span className="mb-1.5 inline-flex rounded-full bg-violet-50 px-2 py-1 text-[9px] font-black text-violet-700 ring-1 ring-violet-100">
+            {badge}
+          </span>
+        ) : null}
         <h3 className="safe-line truncate text-sm font-black leading-6 text-[#18133D] transition-colors duration-300 group-hover:text-violet-700 sm:min-h-10 sm:whitespace-normal">
           {title}
         </h3>
@@ -1258,10 +1123,10 @@ function RelatedProductsSection({
 }: {
   className?: string;
   delay?: number;
-  items?: { title: string; slug: string; subtitle: string }[];
+  items?: { title: string; slug: string; subtitle: string; icon?: string | null }[];
 }) {
   // محصولات واقعیِ هم‌دسته؛ در نبودِ آن‌ها فال‌بک نمونه
-  const list = items && items.length > 0 ? items.map((p) => ({ title: p.title, subtitle: p.subtitle, icon: "package" as const, href: `/products/${p.slug}` })) : [];
+  const list = items && items.length > 0 ? items.map((p) => ({ title: p.title, subtitle: p.subtitle, icon: "package" as const, imageUrl: p.icon, href: `/products/${p.slug}` })) : [];
   if (list.length === 0) return null;
   return (
     <SectionCard title="محصولات مرتبط" icon="package" delay={delay} className={className}>
@@ -1272,8 +1137,39 @@ function RelatedProductsSection({
             title={product.title}
             subtitle={product.subtitle}
             icon={product.icon}
+            imageUrl={product.imageUrl}
             tone="violet"
             href={product.href}
+          />
+        ))}
+      </div>
+    </SectionCard>
+  );
+}
+
+function RelatedCampaignsSection({
+  className,
+  delay = 300,
+  items,
+}: {
+  className?: string;
+  delay?: number;
+  items?: { title: string; slug: string; subtitle: string; stage?: string | null; supporterCount: number }[];
+}) {
+  const list = items && items.length > 0 ? items : [];
+  if (list.length === 0) return null;
+  return (
+    <SectionCard title="همراهی‌های متصل" icon="rocket" delay={delay} className={className}>
+      <div className="grid gap-2 sm:gap-3 sm:grid-cols-3">
+        {list.map((campaign) => (
+          <SmallInteractiveCard
+            key={campaign.slug}
+            title={campaign.title}
+            subtitle={`${campaign.subtitle}${campaign.supporterCount > 0 ? ` • ${formatNumber(campaign.supporterCount)} همراه` : ""}`}
+            badge={campaign.stage || "همراهی متصل"}
+            icon="rocket"
+            tone="emerald"
+            href={`/hamrahi/${campaign.slug}`}
           />
         ))}
       </div>
@@ -1422,7 +1318,7 @@ export default function NeedDetailsPage() {
     window.scrollTo({ top: 0, left: 0, behavior: "auto" });
   }, [slug]);
 
-  // داده‌ی زندهٔ نیاز را فقط از DB بگیر؛ داده نمونه یا fallback نمایشی نداریم.
+  // اطلاعات عمومی نیاز و وضعیت‌های وابسته به کاربر را یکجا دریافت می‌کنیم.
   useEffect(() => {
     if (!slug) return;
     let active = true;
@@ -1438,6 +1334,8 @@ export default function NeedDetailsPage() {
           return;
         }
         setNeed(d.need);
+        setIsTester(Boolean(d.viewer?.isTester));
+        setIsPayer(Boolean(d.viewer?.isPayer));
       })
       .catch(() => { if (active) setNeedNotFound(true); })
       .finally(() => { if (active) setIsNeedLoading(false); });
@@ -1468,6 +1366,127 @@ export default function NeedDetailsPage() {
   const [payOpen, setPayOpen] = useState(false);
   const [payAmount, setPayAmount] = useState("");
   const [isCopied, setIsCopied] = useState(false);
+  const [connectionKind, setConnectionKind] = useState<ConnectionKind | null>(null);
+  const [connectionOptions, setConnectionOptions] = useState<ConnectionOption[]>([]);
+  const [managedConnections, setManagedConnections] = useState<ConnectionOption[]>([]);
+  const [connectionLoading, setConnectionLoading] = useState(false);
+  const [connectionError, setConnectionError] = useState("");
+  const [connectionNotice, setConnectionNotice] = useState("");
+  const [connectionRequiresLogin, setConnectionRequiresLogin] = useState(false);
+  const [connectingSlug, setConnectingSlug] = useState("");
+
+  useEffect(() => {
+    if (!connectionKind || !slug) return;
+    let active = true;
+    setConnectionLoading(true);
+    setConnectionError("");
+    setConnectionNotice("");
+    setConnectionRequiresLogin(false);
+    fetch(`/api/needs/${encodeURIComponent(slug)}/connections?kind=${connectionKind}`, { cache: "no-store" })
+      .then(async (response) => {
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          const error = new Error(data?.message || "دریافت موارد قابل افزودن ناموفق بود.") as Error & { status?: number };
+          error.status = response.status;
+          throw error;
+        }
+        return data;
+      })
+      .then((data) => {
+        if (!active) return;
+        const options = connectionKind === "product" ? data?.products : data?.campaigns;
+        const connected = connectionKind === "product" ? data?.connectedProducts : data?.connectedCampaigns;
+        setConnectionOptions(Array.isArray(options) ? options : []);
+        setManagedConnections(Array.isArray(connected) ? connected.filter((item: ConnectionOption) => item.canManage || item.canEdit) : []);
+      })
+      .catch((error: Error & { status?: number }) => {
+        if (!active) return;
+        setConnectionOptions([]);
+        setManagedConnections([]);
+        setConnectionRequiresLogin(error.status === 401);
+        setConnectionError(error.message || "دریافت موارد قابل افزودن ناموفق بود.");
+      })
+      .finally(() => { if (active) setConnectionLoading(false); });
+    return () => { active = false; };
+  }, [connectionKind, slug]);
+
+  useEffect(() => {
+    if (!connectionKind) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !connectingSlug) setConnectionKind(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [connectionKind, connectingSlug]);
+
+  const openConnectionModal = (kind: ConnectionKind) => {
+    setConnectionOptions([]);
+    setManagedConnections([]);
+    setConnectionError("");
+    setConnectionNotice("");
+    setConnectionRequiresLogin(false);
+    setConnectingSlug("");
+    setConnectionKind(kind);
+  };
+
+  const refreshNeedConnections = async () => {
+    if (!slug) return;
+    const response = await fetch(`/api/needs/${encodeURIComponent(slug)}`, { cache: "no-store" });
+    if (!response.ok) return;
+    const data = await response.json().catch(() => null);
+    if (data?.need) setNeed(data.need);
+  };
+
+  const connectExistingItem = async (option: ConnectionOption) => {
+    if (!slug || connectingSlug) return;
+    setConnectingSlug(option.slug);
+    setConnectionError("");
+    setConnectionNotice("");
+    try {
+      const response = await fetch(`/api/needs/${encodeURIComponent(slug)}/connections`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ kind: option.kind, entitySlug: option.slug }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data?.message || "افزودن انجام نشد.");
+      setConnectionOptions((current) => current.filter((item) => item.slug !== option.slug));
+      setConnectionNotice(data?.message || "مورد با موفقیت به نیاز اضافه شد.");
+      await refreshNeedConnections();
+    } catch (error) {
+      setConnectionError(error instanceof Error ? error.message : "افزودن انجام نشد.");
+    } finally {
+      setConnectingSlug("");
+    }
+  };
+
+  const disconnectManagedItem = async (option: ConnectionOption) => {
+    if (!slug || connectingSlug) return;
+    setConnectingSlug(option.slug);
+    setConnectionError("");
+    setConnectionNotice("");
+    try {
+      const response = await fetch(`/api/needs/${encodeURIComponent(slug)}/connections`, {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ kind: option.kind, entitySlug: option.slug }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data?.message || "جداکردن انجام نشد.");
+      setManagedConnections((current) => current.filter((item) => item.slug !== option.slug));
+      setConnectionNotice(data?.message || "مورد از نیاز جدا شد.");
+      await refreshNeedConnections();
+    } catch (error) {
+      setConnectionError(error instanceof Error ? error.message : "جداکردن انجام نشد.");
+    } finally {
+      setConnectingSlug("");
+    }
+  };
 
   // رتبه‌ی این نیاز در میان «کاش یکی می‌ساخت»ها
   useEffect(() => {
@@ -1710,21 +1729,6 @@ export default function NeedDetailsPage() {
   const previewDiscussionItems = discussionItems.slice(0, visibleDiscussionCount);
   const hasHiddenDiscussions = discussionItems.length > previewDiscussionItems.length;
 
-  // بارگذاری وضعیت داوطلبی تست از DB
-  useEffect(() => {
-    if (!slug) return;
-    let active = true;
-    fetch(`/api/needs/${encodeURIComponent(slug)}/tester`, { credentials: "include" })
-      .then((r) => r.json())
-      .then((d) => {
-        if (active && d.active) setIsTester(true);
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, [slug]);
-
   const toggleTester = () => {
     fetch(`/api/needs/${encodeURIComponent(slug ?? "")}/tester`, { method: "POST", credentials: "include" })
       .then(async (r) => {
@@ -1907,8 +1911,8 @@ export default function NeedDetailsPage() {
       <main dir="rtl" className="persian-ui min-h-screen bg-[#f9f7fe] px-4 py-24 text-[#151126]">
         <div className="mx-auto max-w-3xl rounded-[2rem] border border-violet-100 bg-white p-8 text-center shadow-[0_22px_70px_rgba(76,29,149,0.08)]">
           <div className="mx-auto h-16 w-16 animate-pulse rounded-3xl bg-violet-100" />
-          <h1 className="mt-6 text-2xl font-black text-slate-900">در حال دریافت نیاز واقعی...</h1>
-          <p className="mt-3 text-sm font-bold leading-7 text-slate-500">این صفحه فقط از دیتابیس بارگذاری می‌شود و داده نمونه نمایش نمی‌دهد.</p>
+          <h1 className="mt-6 text-2xl font-black text-slate-900">در حال دریافت اطلاعات نیاز...</h1>
+          <p className="mt-3 text-sm font-bold leading-7 text-slate-500">چند لحظه صبر کن تا اطلاعات کامل نیاز بارگذاری شود.</p>
         </div>
       </main>
     );
@@ -1919,7 +1923,7 @@ export default function NeedDetailsPage() {
       <main dir="rtl" className="persian-ui min-h-screen bg-[#f9f7fe] px-4 py-24 text-[#151126]">
         <div className="mx-auto max-w-3xl rounded-[2rem] border border-violet-100 bg-white p-8 text-center shadow-[0_22px_70px_rgba(76,29,149,0.08)]">
           <h1 className="text-2xl font-black text-slate-900">این نیاز پیدا نشد</h1>
-          <p className="mt-3 text-sm font-bold leading-7 text-slate-500">برای جلوگیری از نمایش محتوای نمایشی، اگر نیاز واقعی در دیتابیس وجود نداشته باشد صفحه خالی/خطا نشان داده می‌شود.</p>
+          <p className="mt-3 text-sm font-bold leading-7 text-slate-500">ممکن است این نیاز حذف شده باشد، هنوز منتشر نشده باشد یا نمایش عمومی آن غیرفعال شده باشد.</p>
           <Link href="/needs" className="mt-6 inline-flex h-12 items-center justify-center rounded-2xl bg-violet-700 px-6 text-sm font-black text-white">بازگشت به نیازها</Link>
         </div>
       </main>
@@ -2007,7 +2011,7 @@ export default function NeedDetailsPage() {
                   }}
                   className="w-full"
                 >
-                  حاضرم هزینه بدهم
+                  {isPayer ? "پرداختت ثبت شده" : "حاضرم هزینه بدهم"}
                 </AnimatedButton>
               </div>
               <p className="mt-3 text-center text-[11px] font-bold leading-6 text-slate-400">
@@ -2065,7 +2069,7 @@ export default function NeedDetailsPage() {
               }
             >
               <p className="safe-line mb-3 max-w-xl text-sm font-bold leading-7 text-slate-500 sm:mb-5">
-                این بخش فقط اطلاعات ثبت‌شده همین نیاز را نشان می‌دهد؛ داده نمونه یا سناریوی نمایشی استفاده نمی‌شود.
+                راه‌هایی که کاربران در حال حاضر برای کنار آمدن با این مسئله استفاده می‌کنند.
               </p>
 
               {realNeedFacts.length > 0 ? (
@@ -2283,6 +2287,8 @@ export default function NeedDetailsPage() {
               )}
             </section>
 
+            <RelatedCampaignsSection className="hidden lg:block" delay={300} items={need.relatedCampaigns} />
+
             <RelatedProductsSection className="hidden lg:block" delay={320} items={need.relatedProducts} />
 
           </div>
@@ -2434,14 +2440,24 @@ export default function NeedDetailsPage() {
                 {need.referenceUrl ? <a href={need.referenceUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-2 rounded-2xl border border-violet-200 bg-white px-4 py-2.5 text-xs font-black text-violet-700"><ExternalLink className="h-4 w-4" />منبع و نمونه مشابه</a> : null}
               </div> : null}
 
+              {(need.relatedCampaigns?.length || need.relatedProducts?.length) ? (
+                <div className="mt-4 rounded-2xl border border-violet-100 bg-violet-50/60 px-4 py-3 text-xs font-bold leading-6 text-violet-800">
+                  {need.relatedCampaigns?.length ? `${toPersianDigits(need.relatedCampaigns.length)} همراهی` : ""}
+                  {need.relatedCampaigns?.length && need.relatedProducts?.length ? " و " : ""}
+                  {need.relatedProducts?.length ? `${toPersianDigits(need.relatedProducts.length)} محصول` : ""}
+                  {" به این نیاز متصل است و در کارت‌های همین صفحه نمایش داده می‌شود."}
+                </div>
+              ) : null}
+
               <div className="mt-5 grid gap-3 sm:grid-cols-2">
-                <Link href={`/creator/campaigns/new?need=${encodeURIComponent(need.slug)}`} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-gradient-to-l from-violet-700 to-fuchsia-700 px-4 py-3 text-xs font-black text-white shadow-lg shadow-violet-100 transition hover:-translate-y-0.5">
-                  <Rocket className="h-4 w-4" /> شروع همراهی برای این نیاز
-                </Link>
-                <Link href={`/creator/products/new?need=${encodeURIComponent(need.slug)}`} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl border border-violet-200 bg-white px-4 py-3 text-xs font-black text-violet-700 transition hover:bg-violet-50">
-                  <Package className="h-4 w-4" /> ثبت محصول مرتبط
-                </Link>
+                <button type="button" onClick={() => openConnectionModal("campaign")} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-gradient-to-l from-violet-700 to-fuchsia-700 px-4 py-3 text-xs font-black text-white shadow-lg shadow-violet-100 transition hover:-translate-y-0.5">
+                  <Rocket className="h-4 w-4" /> راه‌اندازی همراهی
+                </button>
+                <button type="button" onClick={() => openConnectionModal("product")} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl border border-violet-200 bg-white px-4 py-3 text-xs font-black text-violet-700 transition hover:bg-violet-50">
+                  <Package className="h-4 w-4" /> افزودن محصول مرتبط
+                </button>
               </div>
+              <p className="mt-3 text-[11px] font-bold leading-6 text-slate-400">برای این نیاز می‌توانی یک همراهی تازه راه بیندازی، محصولی ثبت کنی یا یکی از موارد قبلی خودت را اضافه کنی.</p>
             </SectionCard>
 
             <SimilarNeedsSection className="hidden lg:block" delay={360} items={need.similarNeeds} />
@@ -2450,6 +2466,8 @@ export default function NeedDetailsPage() {
         </section>
 
         <section className="mt-3 grid grid-cols-1 items-start gap-3 sm:mt-4 sm:gap-4 lg:hidden">
+          <RelatedCampaignsSection delay={300} items={need.relatedCampaigns} />
+
           <RelatedProductsSection delay={320} items={need.relatedProducts} />
 
           <SimilarNeedsSection delay={360} items={need.similarNeeds} />
@@ -2628,13 +2646,197 @@ export default function NeedDetailsPage() {
         </div>
       )}
 
+      {connectionKind && (
+        <div
+          className="fixed inset-0 z-[1000] flex items-center justify-center overflow-y-auto bg-slate-950/50 p-3 backdrop-blur-sm sm:p-5"
+          dir="rtl"
+          onClick={() => { if (!connectingSlug) setConnectionKind(null); }}
+        >
+          <div
+            className="my-auto w-full max-w-2xl overflow-hidden rounded-[2rem] border border-violet-100 bg-white shadow-[0_32px_100px_rgba(46,16,101,0.24)]"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="border-b border-violet-100 bg-gradient-to-l from-violet-50 via-fuchsia-50/60 to-white p-5 sm:p-6">
+              <div className="flex items-start justify-between gap-4">
+                <div className="flex min-w-0 items-start gap-3">
+                  <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-violet-700 text-white shadow-lg shadow-violet-200">
+                    {connectionKind === "product" ? <Package className="h-6 w-6" /> : <Rocket className="h-6 w-6" />}
+                  </span>
+                  <div className="min-w-0">
+                    <h3 className="text-lg font-black text-[#18133D] sm:text-xl">
+                      {connectionKind === "product" ? "افزودن محصول مرتبط" : "راه‌اندازی همراهی"}
+                    </h3>
+                    <p className="mt-1 text-xs font-bold leading-6 text-slate-500">
+                      {connectionKind === "product" ? "محصول تازه‌ای ثبت کن یا یکی از محصولات خودت را انتخاب کن." : "همراهی تازه‌ای بساز یا یکی از همراهی‌های خودت را انتخاب کن."}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  aria-label="بستن"
+                  disabled={Boolean(connectingSlug)}
+                  onClick={() => setConnectionKind(null)}
+                  className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white text-slate-500 ring-1 ring-slate-200 transition hover:bg-rose-50 hover:text-rose-500 disabled:opacity-50"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+
+            <div className="max-h-[min(72dvh,680px)] overflow-y-auto p-4 sm:p-6">
+              <Link
+                href={connectionKind === "product"
+                  ? `/creator/products/new?need=${encodeURIComponent(need.slug)}`
+                  : `/creator/campaigns/new?need=${encodeURIComponent(need.slug)}`}
+                className="group flex items-center justify-between gap-4 rounded-[1.4rem] border border-violet-200 bg-violet-50/70 p-4 transition hover:-translate-y-0.5 hover:border-violet-300 hover:bg-violet-100/70"
+              >
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-white text-violet-700 shadow-sm ring-1 ring-violet-100">
+                    <Plus className="h-5 w-5" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-sm font-black text-[#18133D]">
+                      {connectionKind === "product" ? "ثبت محصول جدید" : "ایجاد همراهی جدید"}
+                    </p>
+                    <p className="mt-1 text-[11px] font-bold leading-5 text-slate-500">
+                      این نیاز به‌صورت خودکار به فرم متصل می‌شود.
+                    </p>
+                  </div>
+                </div>
+                <ArrowLeft className="h-5 w-5 shrink-0 text-violet-600 transition group-hover:-translate-x-1" />
+              </Link>
+
+              {managedConnections.length > 0 ? (
+                <>
+                  <div className="my-5 flex items-center gap-3">
+                    <span className="h-px flex-1 bg-slate-100" />
+                    <span className="text-[11px] font-black text-slate-400">موارد متصل قابل مدیریت</span>
+                    <span className="h-px flex-1 bg-slate-100" />
+                  </div>
+                  <div className="space-y-2.5">
+                    {managedConnections.map((option) => (
+                      <div key={`managed-${option.kind}-${option.slug}`} className="rounded-[1.25rem] border border-violet-100 bg-violet-50/35 p-3.5">
+                        <div className="flex items-start gap-3">
+                          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-white text-violet-700 ring-1 ring-violet-100">
+                            {option.kind === "product" ? <Package className="h-4.5 w-4.5" /> : <Rocket className="h-4.5 w-4.5" />}
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <p className="truncate text-sm font-black text-[#18133D]">{option.title}</p>
+                              <span className={cn("rounded-full px-2 py-0.5 text-[9px] font-black", option.isPublic ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700")}>{option.statusLabel}</span>
+                            </div>
+                            <p className="mt-1 line-clamp-1 text-[11px] font-bold text-slate-500">{option.subtitle}</p>
+                          </div>
+                        </div>
+                        <div className="mt-3 flex flex-wrap gap-2 border-t border-violet-100 pt-3">
+                          {option.canEdit ? (
+                            <Link
+                              href={option.kind === "product" ? `/creator/products/${encodeURIComponent(option.slug)}/edit` : `/me?view=campaigns&manage=${encodeURIComponent(option.slug)}`}
+                              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-violet-700 px-3 text-[10px] font-black text-white transition hover:bg-violet-800"
+                            >
+                              <Pencil className="h-3.5 w-3.5" /> مدیریت
+                            </Link>
+                          ) : null}
+                          {option.canManage ? (
+                            <button
+                              type="button"
+                              disabled={Boolean(connectingSlug)}
+                              onClick={() => { if (window.confirm(`«${option.title}» از این نیاز جدا شود؟`)) void disconnectManagedItem(option); }}
+                              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-rose-100 bg-white px-3 text-[10px] font-black text-rose-600 transition hover:bg-rose-50 disabled:opacity-50"
+                            >
+                              {connectingSlug === option.slug ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <Link2 className="h-3.5 w-3.5" />}
+                              {connectingSlug === option.slug ? "در حال جداکردن" : "جدا کردن از نیاز"}
+                            </button>
+                          ) : null}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              ) : null}
+
+              <div className="my-5 flex items-center gap-3">
+                <span className="h-px flex-1 bg-slate-100" />
+                <span className="text-[11px] font-black text-slate-400">{connectionKind === "product" ? "انتخاب از محصولات من" : "انتخاب از همراهی‌های من"}</span>
+                <span className="h-px flex-1 bg-slate-100" />
+              </div>
+
+              {connectionNotice ? (
+                <div className="mb-4 flex items-start gap-2 rounded-2xl border border-emerald-100 bg-emerald-50 px-4 py-3 text-xs font-black leading-6 text-emerald-700">
+                  <Check className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>{connectionNotice}</span>
+                </div>
+              ) : null}
+              {connectionError ? (
+                <div className="mb-4 rounded-2xl border border-rose-100 bg-rose-50 px-4 py-3 text-xs font-black leading-6 text-rose-700">
+                  {connectionError}
+                  {connectionRequiresLogin ? (
+                    <Link href="/auth" className="mr-2 inline-flex rounded-xl bg-rose-600 px-3 py-1.5 text-white">ورود به حساب</Link>
+                  ) : null}
+                </div>
+              ) : null}
+
+              {connectionLoading ? (
+                <div className="grid min-h-36 place-items-center rounded-[1.4rem] border border-dashed border-violet-200 bg-violet-50/30">
+                  <div className="text-center">
+                    <RefreshCw className="mx-auto h-6 w-6 animate-spin text-violet-600" />
+                    <p className="mt-3 text-xs font-black text-slate-500">در حال دریافت موارد شما...</p>
+                  </div>
+                </div>
+              ) : !connectionRequiresLogin && connectionOptions.length > 0 ? (
+                <div className="space-y-2.5">
+                  {connectionOptions.map((option) => (
+                    <div key={`${option.kind}-${option.slug}`} className="flex items-center justify-between gap-3 rounded-[1.25rem] border border-slate-200 bg-white p-3.5 transition hover:border-violet-200 hover:bg-violet-50/30">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-slate-100 text-slate-600">
+                          {option.kind === "product" ? <Package className="h-4.5 w-4.5" /> : <Rocket className="h-4.5 w-4.5" />}
+                        </span>
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p className="truncate text-sm font-black text-[#18133D]">{option.title}</p>
+                            <span className={cn(
+                              "rounded-full px-2 py-0.5 text-[9px] font-black",
+                              option.isPublic ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700",
+                            )}>
+                              {option.statusLabel}
+                            </span>
+                          </div>
+                          <p className="mt-1 line-clamp-1 text-[11px] font-bold text-slate-500">{option.subtitle}</p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={Boolean(connectingSlug)}
+                        onClick={() => connectExistingItem(option)}
+                        className="inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-violet-700 px-3 text-[11px] font-black text-white transition hover:bg-violet-800 disabled:cursor-wait disabled:opacity-60"
+                      >
+                        {connectingSlug === option.slug ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <Link2 className="h-3.5 w-3.5" />}
+                        {connectingSlug === option.slug ? "در حال افزودن" : "افزودن به نیاز"}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              ) : !connectionRequiresLogin && !connectionError ? (
+                <div className="rounded-[1.4rem] border border-dashed border-violet-200 bg-violet-50/30 p-6 text-center">
+                  <Link2 className="mx-auto h-6 w-6 text-violet-500" />
+                  <p className="mt-3 text-sm font-black text-[#18133D]">{connectionKind === "product" ? "محصول قابل افزودنی نداری" : "همراهی قابل افزودنی نداری"}</p>
+                  <p className="mt-2 text-xs font-bold leading-6 text-slate-500">
+                    مواردی که قبلاً به نیاز دیگری اضافه شده‌اند اینجا نمایش داده نمی‌شوند. از گزینه بالا می‌توانی مورد تازه‌ای بسازی.
+                  </p>
+                </div>
+              ) : null}
+            </div>
+          </div>
+        </div>
+      )}
+
       {payOpen && (
         <div className="fixed inset-0 z-[200] flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-sm" dir="rtl" onClick={() => setPayOpen(false)}>
           <div className="w-full max-w-md rounded-[1.75rem] border border-violet-100 bg-white p-5 shadow-[0_30px_90px_rgba(76,29,149,0.18)] sm:p-6" onClick={(e) => e.stopPropagation()}>
             <div className="mb-4 flex items-start justify-between gap-3">
               <div>
                 <h3 className="text-lg font-black text-[#18133D]">مبلغ همراهی را مشخص کن</h3>
-                <p className="mt-1 text-xs font-bold leading-6 text-slate-500">مبلغی که حاضری برای ساخت این نیاز بپردازی را وارد کن، سپس به درگاه پرداخت تستی می‌روی.</p>
+                <p className="mt-1 text-xs font-bold leading-6 text-slate-500">مبلغی را که حاضری برای ساخت این نیاز بپردازی وارد کن؛ در مرحله بعد جزئیات پرداخت را بررسی می‌کنی.</p>
               </div>
               <button
                 type="button"
@@ -2652,7 +2854,7 @@ export default function NeedDetailsPage() {
                 dir="ltr"
                 inputMode="numeric"
                 value={payAmount}
-                onChange={(e) => setPayAmount(e.target.value.replace(/[^\d]/g, ""))}
+                onChange={(e) => setPayAmount(numericInput(e.target.value))}
                 placeholder={String(need.expectedPrice || 50000)}
                 className="h-12 w-full rounded-2xl border border-slate-200 bg-slate-50/70 px-4 text-left text-base font-black text-slate-800 outline-none transition focus:border-violet-300 focus:bg-white focus:ring-4 focus:ring-violet-100"
               />
@@ -2671,7 +2873,7 @@ export default function NeedDetailsPage() {
               ))}
             </div>
 
-            <p className="mt-3 text-[11px] font-bold text-slate-400">پرداخت آزمایشی است؛ مبلغ واقعی کسر نمی‌شود.</p>
+            <p className="mt-3 text-[11px] font-bold text-slate-400">حداقل مبلغ قابل ثبت ۱٬۰۰۰ تومان است.</p>
 
             <div className="mt-5 flex gap-2">
               <button

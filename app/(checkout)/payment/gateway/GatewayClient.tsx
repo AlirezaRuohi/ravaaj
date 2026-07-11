@@ -10,6 +10,7 @@ export default function GatewayClient() {
   const title = sp.get("title") || "پرداخت سفارش رواج";
   const orderReference = sp.get("order") || "";
   const campaignSlug = sp.get("campaign") || "";
+  const rewardId = sp.get("reward") || "";
   const productSlug = sp.get("product") || "";
   const needSlug = sp.get("need") || "";
   const [loading, setLoading] = useState<"" | "success" | "failed">("");
@@ -21,7 +22,7 @@ export default function GatewayClient() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ decision, amountLabel: amount, title, orderReference, campaignSlug, productSlug, needSlug }),
+        body: JSON.stringify({ decision, amountLabel: amount, title, orderReference, campaignSlug, rewardId, productSlug, needSlug }),
       });
       const data = await res.json();
       window.location.href =

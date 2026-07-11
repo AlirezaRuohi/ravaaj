@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useSearchParams } from "next/navigation";
 import SlugField from "@/components/forms/SlugField";
 import {
   ArrowLeft,
@@ -28,9 +29,24 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { showDashboardToast } from "@/components/dashboard/DashboardToast";
+import {
+  CAMPAIGN_CATEGORIES,
+  CAMPAIGN_DURATION_OPTIONS,
+  CAMPAIGN_FUNDING_OPTIONS,
+  CAMPAIGN_GIFT_STATUS_OPTIONS,
+  CAMPAIGN_STAGE_OPTIONS,
+  CAMPAIGN_TYPE_OPTIONS,
+  campaignStageLabel,
+  isValidIranIban,
+  normalizeDigits,
+  normalizeIranIban,
+  type CampaignFundingModel,
+  type CampaignStage,
+  type CampaignType as CampaignTypeValue,
+} from "@/lib/campaign-taxonomy";
 
-type FundingModel = "all-or-nothing" | "keep-what-you-raise";
-type CampaignType = "pre-access" | "pre-order" | "reward";
+type FundingModel = CampaignFundingModel;
+type CampaignType = CampaignTypeValue;
 
 type CampaignSubmitFormProps = {
   embedded?: boolean;
@@ -64,7 +80,7 @@ interface CampaignForm {
   slug: string;
   subtitle: string;
   category: string;
-  stage: string;
+  stage: CampaignStage;
   gift: string;
   coverImageUrl: string;
   coverImageName: string;
@@ -72,6 +88,7 @@ interface CampaignForm {
   videoUrl: string;
   videoName: string;
   productId: string;
+  needSlug: string;
   campaignType: CampaignType;
   fundingModel: FundingModel;
   goalAmount: string;
@@ -80,6 +97,9 @@ interface CampaignForm {
   pitch: string;
   whyNow: string;
   risks: string;
+  refundPolicy: string;
+  deliveryDate: string;
+  giftStatus: string;
   rewards: Reward[];
   bankAccountIban: string;
   agreeTerms: boolean;
@@ -90,7 +110,7 @@ const INITIAL: CampaignForm = {
   slug: "",
   subtitle: "",
   category: "",
-  stage: "نمونه اولیه",
+  stage: "prototype",
   gift: "",
   coverImageUrl: "",
   coverImageName: "",
@@ -98,6 +118,7 @@ const INITIAL: CampaignForm = {
   videoUrl: "",
   videoName: "",
   productId: "",
+  needSlug: "",
   campaignType: "pre-access",
   fundingModel: "all-or-nothing",
   goalAmount: "",
@@ -106,24 +127,23 @@ const INITIAL: CampaignForm = {
   pitch: "",
   whyNow: "",
   risks: "",
+  refundPolicy: "",
+  deliveryDate: "",
+  giftStatus: "pending",
   rewards: [],
   bankAccountIban: "",
   agreeTerms: false,
 };
 
-const CAMPAIGN_TYPES: { key: CampaignType; label: string; description: string; icon: LucideIcon }[] = [
-  { key: "pre-access", label: "پیش‌دسترسی / Founder Pass", description: "حامیان زودتر از بقیه به نسخه اولیه یا بتای محصول دسترسی می‌گیرند.", icon: Rocket },
-  { key: "pre-order", label: "پیش‌فروش محصول", description: "کاربران محصول را پیش‌خرید می‌کنند و پس از تولید دریافت می‌کنند.", icon: CalendarCheck },
-  { key: "reward", label: "پاداش مصرفی", description: "حامیان در ازای حمایت، پاداش مصرفی مثل تخفیف یا اعتبار خرید می‌گیرند.", icon: Heart },
-];
+const CAMPAIGN_TYPES: { key: CampaignType; label: string; description: string; icon: LucideIcon }[] = CAMPAIGN_TYPE_OPTIONS.map((item, index) => ({
+  key: item.value,
+  label: item.label,
+  description: item.description,
+  icon: [Rocket, CalendarCheck, Heart][index] ?? Rocket,
+}));
 
-const FUNDING_MODELS: { key: FundingModel; label: string; description: string }[] = [
-  { key: "all-or-nothing", label: "همه یا هیچ", description: "اگر همراهی به حد نصاب نرسد، پرداخت‌ها به حامیان بازگردانده می‌شود." },
-  { key: "keep-what-you-raise", label: "هر مقداری که جمع شد", description: "صرف‌نظر از رسیدن به حد نصاب، مبلغ جمع‌شده پس از تأیید رواج تسویه می‌شود." },
-];
-
-const STAGE_OPTIONS = ["ایده", "نمونه اولیه", "دموی آماده", "بتا", "در حال ساخت"];
-const DURATION_OPTIONS = ["15", "30", "45", "60"];
+const FUNDING_MODELS = CAMPAIGN_FUNDING_OPTIONS.map((item) => ({ key: item.value, label: item.label, description: item.description }));
+const DURATION_OPTIONS = CAMPAIGN_DURATION_OPTIONS.map(String);
 
 const STEPS = [
   { label: "معرفی همراهی", description: "عنوان، دسته، مرحله و کاور", icon: Rocket },
@@ -156,6 +176,8 @@ function TextInput({
   maxLength,
   type = "text",
   dir = "rtl",
+  min,
+  disabled = false,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -163,6 +185,8 @@ function TextInput({
   maxLength?: number;
   type?: string;
   dir?: "rtl" | "ltr";
+  min?: string;
+  disabled?: boolean;
 }) {
   return (
     <input
@@ -171,8 +195,10 @@ function TextInput({
       onChange={(event) => onChange(event.target.value)}
       placeholder={placeholder}
       maxLength={maxLength}
+      min={min}
+      disabled={disabled}
       className={cn(
-        "h-12 w-full rounded-2xl border border-slate-200 bg-white px-4 text-sm font-bold text-slate-800 outline-none transition placeholder:text-slate-400 hover:border-violet-200 focus:border-violet-400 focus:ring-4 focus:ring-violet-100",
+        "h-12 w-full rounded-2xl border border-slate-200 bg-white px-4 text-sm font-bold text-slate-800 outline-none transition placeholder:text-slate-400 hover:border-violet-200 focus:border-violet-400 focus:ring-4 focus:ring-violet-100 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500 disabled:hover:border-slate-200",
         dir === "ltr" ? "text-left" : "text-right",
       )}
       dir={dir}
@@ -186,12 +212,14 @@ function TextArea({
   placeholder,
   rows = 4,
   maxLength,
+  disabled = false,
 }: {
   value: string;
   onChange: (value: string) => void;
   placeholder?: string;
   rows?: number;
   maxLength?: number;
+  disabled?: boolean;
 }) {
   return (
     <div className="relative">
@@ -201,7 +229,8 @@ function TextArea({
         placeholder={placeholder}
         rows={rows}
         maxLength={maxLength}
-        className="w-full resize-none rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold leading-7 text-slate-800 outline-none transition placeholder:text-slate-400 hover:border-violet-200 focus:border-violet-400 focus:ring-4 focus:ring-violet-100"
+        disabled={disabled}
+        className="w-full resize-none rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold leading-7 text-slate-800 outline-none transition placeholder:text-slate-400 hover:border-violet-200 focus:border-violet-400 focus:ring-4 focus:ring-violet-100 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500 disabled:hover:border-slate-200"
         dir="rtl"
       />
       {maxLength ? <span className="absolute bottom-3 left-4 text-[11px] font-bold text-slate-400">{value.length}/{maxLength}</span> : null}
@@ -209,31 +238,81 @@ function TextArea({
   );
 }
 
-function SelectInput({ value, onChange, options }: { value: string; onChange: (value: string) => void; options: string[] }) {
+function SelectInput({
+  value,
+  onChange,
+  options,
+  placeholder = "انتخاب کن",
+  disabled = false,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  options: ReadonlyArray<string | { value: string; label: string; description?: string }>;
+  placeholder?: string;
+  disabled?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const normalized = options.map((option) => typeof option === "string" ? { value: option, label: option } : option);
+  const selected = normalized.find((option) => option.value === value);
   return (
-    <div className="relative">
-      <select
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        className="h-12 w-full appearance-none rounded-2xl border border-slate-200 bg-white px-4 text-right text-sm font-bold text-slate-800 outline-none transition hover:border-violet-200 focus:border-violet-400 focus:ring-4 focus:ring-violet-100"
+    <div className="relative" onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOpen(false); }}>
+      <button
+        type="button"
+        onClick={() => !disabled && setOpen((current) => !current)}
+        disabled={disabled}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        className={cn(
+          "flex min-h-12 w-full items-center justify-between gap-3 rounded-2xl border bg-white px-4 text-right text-sm font-bold outline-none transition",
+          open ? "border-violet-400 ring-4 ring-violet-100" : "border-slate-200 hover:border-violet-200",
+          selected ? "text-slate-800" : "text-slate-400",
+          disabled && "cursor-not-allowed bg-slate-100 text-slate-500 hover:border-slate-200",
+        )}
       >
-        {options.map((option) => <option key={option} value={option}>{option}</option>)}
-      </select>
-      <ChevronDown className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+        <span className="min-w-0">
+          <span className="block truncate">{selected?.label ?? placeholder}</span>
+          {selected?.description ? <span className="mt-0.5 block truncate text-[10px] font-bold text-slate-400">{selected.description}</span> : null}
+        </span>
+        <ChevronDown className={cn("h-4 w-4 shrink-0 text-slate-400 transition", open && "rotate-180 text-violet-600")} />
+      </button>
+      {open ? (
+        <div className="absolute z-40 mt-2 max-h-72 w-full overflow-auto rounded-2xl border border-violet-100 bg-white p-2 shadow-[0_22px_60px_rgba(76,29,149,0.18)]" role="listbox">
+          {normalized.map((option) => {
+            const active = option.value === value;
+            return (
+              <button
+                key={option.value}
+                type="button"
+                role="option"
+                aria-selected={active}
+                onClick={() => { onChange(option.value); setOpen(false); }}
+                className={cn("flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-right transition", active ? "bg-violet-600 text-white" : "text-slate-700 hover:bg-violet-50")}
+              >
+                <span className="min-w-0">
+                  <span className="block text-xs font-black">{option.label}</span>
+                  {option.description ? <span className={cn("mt-0.5 block text-[10px] font-bold", active ? "text-violet-100" : "text-slate-400")}>{option.description}</span> : null}
+                </span>
+                {active ? <Check className="h-4 w-4 shrink-0" /> : null}
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
     </div>
   );
 }
 
-function AmountInput({ value, onChange, placeholder }: { value: string; onChange: (value: string) => void; placeholder?: string }) {
+function AmountInput({ value, onChange, placeholder, disabled = false }: { value: string; onChange: (value: string) => void; placeholder?: string; disabled?: boolean }) {
   return (
     <div className="relative">
       <input
         type="text"
         inputMode="numeric"
         value={value}
-        onChange={(event) => onChange(event.target.value.replace(/[^0-9]/g, ""))}
+        onChange={(event) => onChange(normalizeDigits(event.target.value).replace(/[^0-9]/g, ""))}
         placeholder={placeholder}
-        className="h-12 w-full rounded-2xl border border-slate-200 bg-white py-3 pl-20 pr-4 text-right text-sm font-bold text-slate-800 outline-none transition placeholder:text-slate-400 hover:border-violet-200 focus:border-violet-400 focus:ring-4 focus:ring-violet-100"
+        disabled={disabled}
+        className="h-12 w-full rounded-2xl border border-slate-200 bg-white py-3 pl-20 pr-4 text-right text-sm font-bold text-slate-800 outline-none transition placeholder:text-slate-400 hover:border-violet-200 focus:border-violet-400 focus:ring-4 focus:ring-violet-100 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500 disabled:hover:border-slate-200"
         dir="rtl"
       />
       <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-xs font-black text-slate-400">تومان</span>
@@ -293,7 +372,7 @@ function StepBar({ step, onStepClick, canNavigateTo }: { step: number; onStepCli
   );
 }
 
-function RewardsManager({ rewards, setRewards }: { rewards: Reward[]; setRewards: (rewards: Reward[]) => void }) {
+function RewardsManager({ rewards, setRewards, disabled = false }: { rewards: Reward[]; setRewards: (rewards: Reward[]) => void; disabled?: boolean }) {
   const [adding, setAdding] = useState(false);
   const [draft, setDraft] = useState<Omit<Reward, "id">>({ title: "", minAmount: "", description: "", limit: "" });
 
@@ -317,7 +396,7 @@ function RewardsManager({ rewards, setRewards }: { rewards: Reward[]; setRewards
                 </p>
                 {reward.description ? <p className="mt-1 text-xs font-bold leading-6 text-slate-500">{reward.description}</p> : null}
               </div>
-              <button type="button" onClick={() => setRewards(rewards.filter((item) => item.id !== reward.id))} className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-white text-slate-400 ring-1 ring-slate-100 transition hover:bg-rose-50 hover:text-rose-500">
+              <button type="button" disabled={disabled} onClick={() => setRewards(rewards.filter((item) => item.id !== reward.id))} className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-white text-slate-400 ring-1 ring-slate-100 transition hover:bg-rose-50 hover:text-rose-500 disabled:cursor-not-allowed disabled:opacity-40">
                 <X className="h-4 w-4" />
               </button>
             </div>
@@ -344,7 +423,7 @@ function RewardsManager({ rewards, setRewards }: { rewards: Reward[]; setRewards
             </div>
             <div>
               <FieldLabel>محدودیت تعداد</FieldLabel>
-              <TextInput value={draft.limit} onChange={(limit) => setDraft((current) => ({ ...current, limit: limit.replace(/\D/g, "") }))} placeholder="۵۰" dir="ltr" />
+              <TextInput value={draft.limit} onChange={(limit) => setDraft((current) => ({ ...current, limit: normalizeDigits(limit).replace(/\D/g, "") }))} placeholder="۵۰" dir="ltr" />
             </div>
           </div>
           <div className="mt-4 flex flex-wrap gap-2">
@@ -357,7 +436,7 @@ function RewardsManager({ rewards, setRewards }: { rewards: Reward[]; setRewards
           </div>
         </div>
       ) : (
-        <button type="button" onClick={() => setAdding(true)} className="inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-violet-200 bg-violet-50/60 py-3 text-sm font-black text-violet-700 transition hover:bg-violet-50">
+        <button type="button" disabled={disabled} onClick={() => setAdding(true)} className="inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-violet-200 bg-violet-50/60 py-3 text-sm font-black text-violet-700 transition hover:bg-violet-50 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400">
           <Gift className="h-4 w-4" /> افزودن هدیه همراهی
         </button>
       )}
@@ -379,7 +458,7 @@ function CampaignMiniPreview({ form, completion }: { form: CampaignForm; complet
     <div className="overflow-hidden rounded-[1.75rem] border border-white/15 bg-white/10 p-3 text-right shadow-2xl shadow-violet-950/20 backdrop-blur">
       <div className="relative h-28 overflow-hidden rounded-2xl bg-gradient-to-br from-violet-400/30 via-fuchsia-300/20 to-white/10">
         {form.coverImageUrl ? <img src={form.coverImageUrl} alt="پیش‌نمایش همراهی" className="h-full w-full object-cover" /> : <div className="grid h-full place-items-center text-violet-200"><Rocket className="h-9 w-9" /></div>}
-        <span className="absolute right-2.5 top-2.5 rounded-full bg-slate-950/55 px-2.5 py-1 text-[9px] font-black text-white backdrop-blur">{form.stage}</span>
+        <span className="absolute right-2.5 top-2.5 rounded-full bg-slate-950/55 px-2.5 py-1 text-[9px] font-black text-white backdrop-blur">{campaignStageLabel(form.stage)}</span>
       </div>
       <p className="mt-3 line-clamp-1 text-sm font-black text-white">{form.title.trim() || "عنوان همراهی"}</p>
       <p className="mt-1 line-clamp-2 min-h-10 text-[10px] font-bold leading-5 text-violet-100/75">{form.subtitle.trim() || form.pitch.trim() || "خلاصه‌ای روشن از چیزی که می‌سازی و ارزشی که همراه دریافت می‌کند."}</p>
@@ -399,7 +478,13 @@ export default function CampaignSubmitForm({
   successSecondaryLabel = "مشاهده همراهی‌ها",
   needSlug: needSlugProp,
 }: CampaignSubmitFormProps) {
+  const searchParams = useSearchParams();
+  const editSlug = searchParams.get("edit")?.trim() || "";
+  const isEditing = Boolean(editSlug);
   const [form, setForm] = useState<CampaignForm>(INITIAL);
+  const [initialLoading, setInitialLoading] = useState(isEditing);
+  const [availableProducts, setAvailableProducts] = useState<Array<{ slug: string; title: string }>>([]);
+  const [availableNeeds, setAvailableNeeds] = useState<Array<{ slug: string; title: string }>>([]);
   const [step, setStep] = useState(0);
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -408,7 +493,100 @@ export default function CampaignSubmitForm({
   const [uploadingVideo, setUploadingVideo] = useState(false);
   const [uploadError, setUploadError] = useState("");
   const [error, setError] = useState("");
+  const [financialTermsLocked, setFinancialTermsLocked] = useState(false);
+  const [initialDeliveryDate, setInitialDeliveryDate] = useState("");
   const sourceNeedSlug = (needSlugProp ?? "").trim();
+
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([
+      fetch("/api/me/products", { credentials: "include", cache: "no-store" }).then((response) => response.json()),
+      fetch("/api/me/needs", { credentials: "include", cache: "no-store" }).then((response) => response.json()),
+    ])
+      .then(([productData, needData]) => {
+        if (!active) return;
+        const products = Array.isArray(productData?.products) ? productData.products : [];
+        setAvailableProducts(products
+          .filter((product: { status?: string }) => product.status === "approved" || product.status === "published")
+          .map((product: { slug?: string; title?: string }) => ({ slug: String(product.slug ?? ""), title: String(product.title ?? "") }))
+          .filter((product: { slug: string; title: string }) => product.slug && product.title));
+        const needs = Array.isArray(needData?.needs) ? needData.needs : [];
+        setAvailableNeeds(needs
+          .filter((need: { status?: string; allowPublic?: boolean }) => (need.status === "approved" || need.status === "published") && need.allowPublic !== false)
+          .map((need: { slug?: string; title?: string }) => ({ slug: String(need.slug ?? ""), title: String(need.title ?? "") }))
+          .filter((need: { slug: string; title: string }) => need.slug && need.title));
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    if (!sourceNeedSlug || isEditing) return;
+    setForm((current) => current.needSlug ? current : { ...current, needSlug: sourceNeedSlug });
+  }, [isEditing, sourceNeedSlug]);
+
+  useEffect(() => {
+    if (!editSlug) { setInitialLoading(false); return; }
+    let active = true;
+    setInitialLoading(true);
+    fetch(`/api/campaigns/${encodeURIComponent(editSlug)}`, { credentials: "include", cache: "no-store" })
+      .then(async (response) => {
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data?.message || "دریافت اطلاعات همراهی ناموفق بود.");
+        return data?.campaign;
+      })
+      .then((campaign) => {
+        if (!active || !campaign) return;
+        const loadedDeliveryDate = campaign.deliveryDate ? String(campaign.deliveryDate).slice(0, 10) : "";
+        setFinancialTermsLocked(Boolean(campaign.financialTermsLocked));
+        setInitialDeliveryDate(loadedDeliveryDate);
+        setForm({
+          title: campaign.title ?? "",
+          slug: campaign.slug ?? editSlug,
+          subtitle: campaign.subtitle ?? "",
+          category: campaign.category ?? "",
+          stage: campaign.stage ?? "prototype",
+          gift: campaign.gift ?? "",
+          coverImageUrl: campaign.image ?? "",
+          coverImageName: "",
+          gallery: Array.isArray(campaign.gallery) ? campaign.gallery : [],
+          videoUrl: campaign.videoUrl ?? "",
+          videoName: campaign.videoUrl ? "ویدیو فعلی" : "",
+          productId: campaign.product?.slug ?? "",
+          needSlug: campaign.need?.slug ?? sourceNeedSlug,
+          campaignType: campaign.campaignType ?? "pre-access",
+          fundingModel: campaign.fundingModel ?? "all-or-nothing",
+          goalAmount: String(campaign.targetAmount || ""),
+          minPledge: String(campaign.minPledge || ""),
+          durationDays: String(campaign.durationDays || 30),
+          pitch: campaign.description ?? "",
+          whyNow: campaign.whyNow ?? "",
+          risks: campaign.risks ?? "",
+          refundPolicy: campaign.refundPolicy ?? "",
+          deliveryDate: loadedDeliveryDate,
+          giftStatus: campaign.giftStatus ?? "pending",
+          rewards: Array.isArray(campaign.rewards) ? campaign.rewards.map((reward: Record<string, unknown>, index: number) => ({
+            id: Number(reward.id) || Date.now() + index,
+            title: String(reward.title ?? ""),
+            minAmount: String(reward.minAmount ?? ""),
+            description: String(reward.description ?? ""),
+            limit: reward.limit ? String(reward.limit) : "",
+          })) : [],
+          bankAccountIban: campaign.bankAccountIban ?? "",
+          agreeTerms: true,
+        });
+      })
+      .catch((loadError) => { if (active) setError(loadError instanceof Error ? loadError.message : "دریافت اطلاعات همراهی ناموفق بود."); })
+      .finally(() => { if (active) setInitialLoading(false); });
+    return () => { active = false; };
+  }, [editSlug, sourceNeedSlug]);
+  const resolvedNeedSlug = form.needSlug.trim() || sourceNeedSlug;
+  const sourceNeedHref = resolvedNeedSlug ? `/needs/${encodeURIComponent(resolvedNeedSlug)}` : "";
+  const resolvedSuccessPrimaryHref = resolvedNeedSlug ? sourceNeedHref : successPrimaryHref;
+  const resolvedSuccessPrimaryLabel = resolvedNeedSlug ? "بازگشت به صفحه نیاز" : successPrimaryLabel;
+  const resolvedSuccessSecondaryHref = resolvedNeedSlug ? "/me?view=campaigns" : successSecondaryHref;
+  const resolvedSuccessSecondaryLabel = resolvedNeedSlug ? "همراهی‌های من" : successSecondaryLabel;
   const topRef = useRef<HTMLDivElement>(null);
   const formCompletion = useMemo(() => {
     const checks = [form.title.trim(), form.subtitle.trim(), form.category.trim(), form.coverImageUrl.trim(), form.goalAmount, form.pitch.trim().length >= 30, form.bankAccountIban.trim(), form.rewards.length || form.gift.trim()];
@@ -425,10 +603,24 @@ export default function CampaignSubmitForm({
     setForm((current) => ({ ...current, ...patchValue }));
   }
 
+  const todayIso = useMemo(() => {
+    const now = new Date();
+    const local = new Date(now.getTime() - now.getTimezoneOffset() * 60_000);
+    return local.toISOString().slice(0, 10);
+  }, []);
+  const deliveryDateIsValid = !form.deliveryDate || form.deliveryDate === initialDeliveryDate || form.deliveryDate >= todayIso;
+
   function canCompleteStep(target: number = step): boolean {
-    if (target === 0) return Boolean(form.title.trim());
-    if (target === 1) return Boolean(form.campaignType && form.goalAmount && form.durationDays);
-    if (target === 2) return Boolean(form.pitch.trim().length >= 30 && form.bankAccountIban.trim());
+    if (target === 0) return Boolean(form.title.trim().length >= 4 && form.category.trim());
+    if (target === 1) {
+      const goal = Number(normalizeDigits(form.goalAmount).replace(/[^0-9]/g, ""));
+      const minimum = Number(normalizeDigits(form.minPledge).replace(/[^0-9]/g, ""));
+      return Boolean(form.campaignType && goal > 0 && minimum > 0 && form.durationDays && minimum <= goal);
+    }
+    if (target === 2) {
+      const financialDetailsReady = financialTermsLocked || (isValidIranIban(form.bankAccountIban) && Boolean(form.gift.trim() || form.rewards.length) && deliveryDateIsValid);
+      return Boolean(form.pitch.trim().length >= 30 && financialDetailsReady);
+    }
     return canCompleteStep(0) && canCompleteStep(1) && canCompleteStep(2) && form.agreeTerms;
   }
 
@@ -549,8 +741,8 @@ export default function CampaignSubmitForm({
     setLoading(true);
     setError("");
     try {
-      const res = await fetch("/api/campaigns", {
-        method: "POST",
+      const res = await fetch(isEditing ? `/api/campaigns/${encodeURIComponent(editSlug)}` : "/api/campaigns", {
+        method: isEditing ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
         body: JSON.stringify({
@@ -566,18 +758,21 @@ export default function CampaignSubmitForm({
           gallery: form.gallery,
           videoUrl: form.videoUrl.trim() || undefined,
           videoPosterUrl: form.coverImageUrl.trim() || undefined,
-          durationDays: Number((form.durationDays || "").replace(/\D/g, "")) || undefined,
+          durationDays: Number(normalizeDigits(form.durationDays).replace(/[^0-9]/g, "")) || undefined,
           type: "hamrahi",
           campaignType: form.campaignType,
           fundingModel: form.fundingModel,
-          targetAmount: Number((form.goalAmount || "").replace(/\D/g, "")) || undefined,
-          minPledge: Number((form.minPledge || "").replace(/\D/g, "")) || undefined,
-          refundPolicy: form.risks.trim() || undefined,
+          targetAmount: Number(normalizeDigits(form.goalAmount).replace(/[^0-9]/g, "")) || undefined,
+          minPledge: Number(normalizeDigits(form.minPledge).replace(/[^0-9]/g, "")) || undefined,
+          risks: form.risks.trim() || undefined,
+          refundPolicy: form.refundPolicy.trim() || undefined,
           whyNow: form.whyNow.trim() || undefined,
           rewards: form.rewards,
-          productId: form.productId.trim() || undefined,
-          bankAccountIban: form.bankAccountIban.trim() || undefined,
-          needSlug: sourceNeedSlug || undefined,
+          productSlug: form.productId.trim(),
+          needSlug: form.needSlug.trim(),
+          deliveryDate: form.deliveryDate || undefined,
+          giftStatus: form.giftStatus,
+          bankAccountIban: normalizeIranIban(form.bankAccountIban),
         }),
       });
       const data = await res.json().catch(() => ({})) as { message?: string };
@@ -585,13 +780,23 @@ export default function CampaignSubmitForm({
         setError(data.message || "ثبت همراهی ناموفق بود.");
         return;
       }
-      showDashboardToast({ type: "success", title: "همراهی ثبت شد", description: "همراهی برای بررسی و انتشار ثبت شد." });
+      showDashboardToast({ type: "success", title: isEditing ? "همراهی ذخیره شد" : "همراهی ثبت شد", description: isEditing ? "تغییرات همراهی ذخیره شد." : "همراهی برای بررسی و انتشار ثبت شد." });
       setSubmitted(true);
     } catch {
       setError("ثبت همراهی ناموفق بود. اتصال اینترنت را بررسی کن.");
     } finally {
       setLoading(false);
     }
+  }
+
+  if (initialLoading) {
+    return (
+      <div className={embedded ? "grid min-h-[420px] place-items-center" : "grid min-h-screen place-items-center bg-slate-50"} dir="rtl">
+        <div className="flex items-center gap-3 rounded-2xl border border-violet-100 bg-white px-5 py-4 text-sm font-black text-violet-700 shadow-sm">
+          <Loader2 className="h-5 w-5 animate-spin" /> در حال دریافت اطلاعات همراهی…
+        </div>
+      </div>
+    );
   }
 
   if (submitted) {
@@ -601,15 +806,21 @@ export default function CampaignSubmitForm({
           <span className="mx-auto grid h-20 w-20 place-items-center rounded-full bg-emerald-100 text-emerald-600">
             <Check className="h-10 w-10" />
           </span>
-          <h1 className="mt-5 text-2xl font-black text-slate-950">درخواست همراهی ارسال شد</h1>
-          <p className="mt-3 text-sm font-bold leading-7 text-slate-500">تیم رواج همراهی را بررسی می‌کند و بعد از تأیید، صفحه همراهی منتشر می‌شود.</p>
+          <h1 className="mt-5 text-2xl font-black text-slate-950">{isEditing ? "تغییرات همراهی ذخیره شد" : "درخواست همراهی ارسال شد"}</h1>
+          <p className="mt-3 text-sm font-bold leading-7 text-slate-500">
+            {isEditing
+              ? "اطلاعات جدید ذخیره شد و در مدیریت همراهی در دسترس است."
+              : resolvedNeedSlug
+                ? "اتصال همراهی به نیاز هم ثبت شد. بعد از تأیید و انتشار، کارت همراهی در صفحه نیاز نمایش داده می‌شود."
+                : "تیم رواج همراهی را بررسی می‌کند و بعد از تأیید، صفحه همراهی منتشر می‌شود."}
+          </p>
           <div className="mt-6 grid gap-3 sm:grid-cols-2">
-            <Link href={successPrimaryHref} className="inline-flex h-12 items-center justify-center rounded-2xl bg-violet-700 text-sm font-black text-white transition hover:bg-violet-800">
-              {successPrimaryLabel}
+            <Link href={resolvedSuccessPrimaryHref} className="inline-flex h-12 items-center justify-center rounded-2xl bg-violet-700 text-sm font-black text-white transition hover:bg-violet-800">
+              {resolvedSuccessPrimaryLabel}
             </Link>
-            {successSecondaryHref ? (
-              <Link href={successSecondaryHref} className="inline-flex h-12 items-center justify-center rounded-2xl border border-violet-200 bg-white text-sm font-black text-violet-700 transition hover:bg-violet-50">
-                {successSecondaryLabel}
+            {resolvedSuccessSecondaryHref ? (
+              <Link href={resolvedSuccessSecondaryHref} className="inline-flex h-12 items-center justify-center rounded-2xl border border-violet-200 bg-white text-sm font-black text-violet-700 transition hover:bg-violet-50">
+                {resolvedSuccessSecondaryLabel}
               </Link>
             ) : null}
           </div>
@@ -627,20 +838,32 @@ export default function CampaignSubmitForm({
           <div className="relative grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-center">
             <div className="text-right text-white">
               <Link href={backHref} className="mb-4 inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-4 py-2 text-xs font-black text-violet-100 backdrop-blur transition hover:bg-white/15 hover:text-white">
-                <ArrowRight className="h-4 w-4" /> بازگشت به مدیریت همراهی‌ها
+                <ArrowRight className="h-4 w-4" /> بازگشت به همراهی‌های من
               </Link>
               <p className="text-[11px] font-black text-fuchsia-200">از یک دعوت روشن تا یک همراهی قابل اعتماد</p>
-              <h1 className="mt-2 text-2xl font-black tracking-tight sm:text-3xl">ساخت صفحه همراهی</h1>
+              <h1 className="mt-2 text-2xl font-black tracking-tight sm:text-3xl">{isEditing ? "ویرایش همراهی" : "ساخت صفحه همراهی"}</h1>
               <p className="mt-3 max-w-2xl text-sm font-bold leading-7 text-violet-100/75">روایت، هدف مالی، رسانه‌ها و هدیه‌ها را همان‌طور وارد کن که بعد از تأیید در صفحه جزئیات همراهی دیده می‌شوند.</p>
               <div className="mt-5 rounded-2xl border border-amber-200/20 bg-amber-300/10 px-4 py-3 text-right text-xs font-bold leading-6 text-amber-100 backdrop-blur">
                 <ShieldCheck className="ml-1 inline h-4 w-4 text-amber-300" /> همراهی در رواج سرمایه‌گذاری نیست؛ سود، سهم یا بازده مالی ایجاد نمی‌کند و فقط پاداش مصرفی مشخص دارد.
               </div>
-              {sourceNeedSlug ? <div className="mt-3 rounded-2xl border border-white/15 bg-white/10 px-4 py-3 text-right text-xs font-black leading-6 text-violet-50 backdrop-blur">این همراهی پس از انتشار به نیاز «{sourceNeedSlug}» متصل می‌شود. slug نیاز هنگام ثبت اعتبارسنجی خواهد شد.</div> : null}
+              {resolvedNeedSlug ? (
+                <div className="mt-3 rounded-2xl border border-white/15 bg-white/10 px-4 py-3 text-right text-xs font-black leading-6 text-violet-50 backdrop-blur">
+                  این همراهی به یک نیاز متصل است و بعد از تأیید در صفحه همان نیاز نمایش داده خواهد شد.
+                  <Link href={sourceNeedHref} className="mr-1 underline decoration-violet-200/60 underline-offset-4">مشاهده نیاز</Link>
+                </div>
+              ) : null}
             </div>
             <CampaignMiniPreview form={form} completion={formCompletion} />
           </div>
           <div className="relative mt-7"><StepBar step={step} onStepClick={changeStep} canNavigateTo={canNavigateTo} /></div>
         </div>
+
+        {financialTermsLocked ? (
+          <div className="mb-5 flex items-start gap-3 rounded-3xl border border-amber-200 bg-amber-50 px-4 py-4 text-right text-xs font-bold leading-7 text-amber-800 shadow-sm">
+            <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
+            <p><span className="font-black">شرایط مالی این همراهی قفل شده است.</span> چون حداقل یک پرداخت موفق ثبت شده، نوع همراهی، هدف و حداقل حمایت، مدت، مدل تسویه، هدیه‌ها، شبا و شرایط تحویل قابل تغییر نیستند. عنوان، محتوا، رسانه‌ها، اتصال‌ها و وضعیت تحویل همچنان قابل ویرایش‌اند.</p>
+          </div>
+        ) : null}
 
         <div className="rounded-[2rem] border border-violet-100 bg-gradient-to-b from-white to-violet-50/25 p-3 shadow-[0_24px_80px_rgba(76,29,149,0.07)] sm:p-5">
           {step === 0 ? (
@@ -658,16 +881,16 @@ export default function CampaignSubmitForm({
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div>
                     <FieldLabel>دسته‌بندی</FieldLabel>
-                    <TextInput value={form.category} onChange={(category) => patch({ category })} placeholder="مثلاً فروشگاه، آموزش، سلامت" />
+                    <SelectInput value={form.category} onChange={(category) => patch({ category })} options={CAMPAIGN_CATEGORIES.map((label) => ({ value: label, label }))} placeholder="دسته‌بندی را انتخاب کن" />
                   </div>
                   <div>
                     <FieldLabel>مرحله ساخت</FieldLabel>
-                    <SelectInput value={form.stage} onChange={(stage) => patch({ stage })} options={STAGE_OPTIONS} />
+                    <SelectInput value={form.stage} onChange={(stage) => patch({ stage: stage as CampaignStage })} options={CAMPAIGN_STAGE_OPTIONS} />
                   </div>
                 </div>
                 <div>
                   <FieldLabel>هدیه اصلی همراهی</FieldLabel>
-                  <TextInput value={form.gift} onChange={(gift) => patch({ gift })} placeholder="مثلاً ۳ ماه استفاده رایگان پس از انتشار" maxLength={120} />
+                  <TextInput value={form.gift} onChange={(gift) => patch({ gift })} placeholder="مثلاً ۳ ماه استفاده رایگان پس از انتشار" maxLength={120} disabled={financialTermsLocked} />
                   <FieldHint>اگر خالی باشد، از عنوان اولین هدیه در مرحله سوم استفاده می‌شود.</FieldHint>
                 </div>
               </SectionCard>
@@ -680,7 +903,7 @@ export default function CampaignSubmitForm({
                     </div>
                   ) : (
                     <div className="mb-3 grid h-36 place-items-center rounded-2xl bg-white text-center text-xs font-bold leading-6 text-slate-400 ring-1 ring-slate-100">
-                      تصویر اختیاری است؛ اگر خالی باشد از تصویر پیش‌فرض همراهی استفاده می‌شود.
+                      برای کارت و گالری همراهی یک تصویر مناسب اضافه کن.
                     </div>
                   )}
                   <div className="flex flex-wrap gap-2">
@@ -757,7 +980,7 @@ export default function CampaignSubmitForm({
                   {CAMPAIGN_TYPES.map(({ key, label, description, icon: Icon }) => {
                     const active = form.campaignType === key;
                     return (
-                      <button key={key} type="button" onClick={() => patch({ campaignType: key })} className={cn("flex items-start gap-3 rounded-2xl border p-4 text-right transition", active ? "border-violet-300 bg-violet-50 text-violet-800 ring-1 ring-violet-100" : "border-slate-200 bg-white text-slate-600 hover:border-violet-200 hover:bg-violet-50/40")}>
+                      <button key={key} type="button" disabled={financialTermsLocked} onClick={() => patch({ campaignType: key })} className={cn("flex items-start gap-3 rounded-2xl border p-4 text-right transition", active ? "border-violet-300 bg-violet-50 text-violet-800 ring-1 ring-violet-100" : "border-slate-200 bg-white text-slate-600 hover:border-violet-200 hover:bg-violet-50/40", financialTermsLocked && "cursor-not-allowed opacity-60")}>
                         <span className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-2xl", active ? "bg-violet-600 text-white" : "bg-slate-50 text-slate-400")}><Icon className="h-5 w-5" /></span>
                         <span>
                           <span className="block text-sm font-black">{label}</span>
@@ -773,22 +996,44 @@ export default function CampaignSubmitForm({
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div>
                     <FieldLabel required>هدف مالی</FieldLabel>
-                    <AmountInput value={form.goalAmount} onChange={(goalAmount) => patch({ goalAmount })} placeholder="۵۰۰۰۰۰۰۰" />
+                    <AmountInput value={form.goalAmount} onChange={(goalAmount) => patch({ goalAmount })} placeholder="۵۰۰۰۰۰۰۰" disabled={financialTermsLocked} />
                   </div>
                   <div>
-                    <FieldLabel>حداقل مبلغ حمایت</FieldLabel>
-                    <AmountInput value={form.minPledge} onChange={(minPledge) => patch({ minPledge })} placeholder="۵۰۰۰۰" />
+                    <FieldLabel required>حداقل مبلغ همراهی</FieldLabel>
+                    <AmountInput value={form.minPledge} onChange={(minPledge) => patch({ minPledge })} placeholder="۵۰۰۰۰" disabled={financialTermsLocked} />
                   </div>
                 </div>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div>
                     <FieldLabel required>مدت زمان همراهی</FieldLabel>
-                    <SelectInput value={form.durationDays} onChange={(durationDays) => patch({ durationDays })} options={DURATION_OPTIONS} />
+                    <SelectInput value={form.durationDays} onChange={(durationDays) => patch({ durationDays })} options={DURATION_OPTIONS} disabled={financialTermsLocked} />
                     <FieldHint>{Number(form.durationDays).toLocaleString("fa-IR")} روز</FieldHint>
                   </div>
                   <div>
-                    <FieldLabel>شناسه محصول مرتبط</FieldLabel>
-                    <TextInput value={form.productId} onChange={(productId) => patch({ productId })} placeholder="اختیاری؛ اگر محصول قبلاً ثبت شده" dir="ltr" />
+                    <FieldLabel>محصول مرتبط</FieldLabel>
+                    <SelectInput
+                      value={form.productId}
+                      onChange={(productId) => patch({ productId })}
+                      options={[{ value: "", label: "بدون محصول متصل" }, ...availableProducts.map((product) => ({ value: product.slug, label: product.title, description: product.slug }))]}
+                      placeholder="یکی از محصولات منتشرشده‌ات را انتخاب کن"
+                    />
+                    <FieldHint>فقط محصولات منتشرشده‌ای که متعلق به خودت هستند قابل اتصال‌اند.</FieldHint>
+                  </div>
+                  <div>
+                    <FieldLabel>نیاز مبنا</FieldLabel>
+                    <SelectInput
+                      value={form.needSlug}
+                      onChange={(needSlug) => patch({ needSlug })}
+                      options={[
+                        { value: "", label: "بدون نیاز متصل" },
+                        ...(form.needSlug && !availableNeeds.some((need) => need.slug === form.needSlug)
+                          ? [{ value: form.needSlug, label: "نیاز مبنای این همراهی", description: form.needSlug }]
+                          : []),
+                        ...availableNeeds.map((need) => ({ value: need.slug, label: need.title, description: need.slug })),
+                      ]}
+                      placeholder="یک نیاز منتشرشده را انتخاب کن"
+                    />
+                    <FieldHint>اتصال باعث می‌شود همراهی پس از تأیید در صفحه همان نیاز نمایش داده شود.</FieldHint>
                   </div>
                 </div>
                 <div>
@@ -797,7 +1042,7 @@ export default function CampaignSubmitForm({
                     {FUNDING_MODELS.map(({ key, label, description }) => {
                       const active = form.fundingModel === key;
                       return (
-                        <button key={key} type="button" onClick={() => patch({ fundingModel: key })} className={cn("flex items-start gap-3 rounded-2xl border p-3 text-right transition", active ? "border-violet-300 bg-violet-50" : "border-slate-200 bg-white hover:border-violet-200 hover:bg-violet-50/40")}>
+                        <button key={key} type="button" disabled={financialTermsLocked} onClick={() => patch({ fundingModel: key })} className={cn("flex items-start gap-3 rounded-2xl border p-3 text-right transition", active ? "border-violet-300 bg-violet-50" : "border-slate-200 bg-white hover:border-violet-200 hover:bg-violet-50/40", financialTermsLocked && "cursor-not-allowed opacity-60")}>
                           <span className={cn("mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full border-2", active ? "border-violet-700 bg-violet-700" : "border-slate-300")}>{active ? <Check className="h-3 w-3 text-white" /> : null}</span>
                           <span>
                             <span className="block text-sm font-black text-slate-900">{label}</span>
@@ -830,16 +1075,31 @@ export default function CampaignSubmitForm({
                     <TextArea value={form.risks} onChange={(risks) => patch({ risks })} placeholder="چه ریسک‌هایی وجود دارد و چطور مدیریت می‌شوند؟" rows={4} maxLength={600} />
                   </div>
                 </div>
+                <div>
+                  <FieldLabel>شرایط بازگشت وجه</FieldLabel>
+                  <TextArea value={form.refundPolicy} onChange={(refundPolicy) => patch({ refundPolicy })} placeholder="اگر هدف تأمین نشد یا اجرای پروژه متوقف شد، وجه در چه شرایطی بازگردانده می‌شود؟" rows={3} maxLength={800} disabled={financialTermsLocked} />
+                </div>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <FieldLabel>تاریخ تحویل احتمالی</FieldLabel>
+                    <TextInput type="date" value={form.deliveryDate} onChange={(deliveryDate) => patch({ deliveryDate })} min={todayIso} dir="ltr" disabled={financialTermsLocked} />
+                    {!deliveryDateIsValid ? <FieldHint>تاریخ تحویل نمی‌تواند در گذشته باشد.</FieldHint> : null}
+                  </div>
+                  <div>
+                    <FieldLabel>وضعیت تحویل</FieldLabel>
+                    <SelectInput value={form.giftStatus} onChange={(giftStatus) => patch({ giftStatus })} options={CAMPAIGN_GIFT_STATUS_OPTIONS} />
+                  </div>
+                </div>
               </SectionCard>
 
               <SectionCard title="هدیه و اطلاعات تسویه" description="هدیه مصرفی برای حامی و شبا برای بررسی مالی." icon={<Gift className="h-5 w-5" />}>
                 <div>
                   <FieldLabel>هدیه‌های همراهی</FieldLabel>
-                  <RewardsManager rewards={form.rewards} setRewards={(rewards) => patch({ rewards })} />
+                  <RewardsManager rewards={form.rewards} setRewards={(rewards) => patch({ rewards })} disabled={financialTermsLocked} />
                 </div>
                 <div>
                   <FieldLabel required>شماره شبا</FieldLabel>
-                  <TextInput value={form.bankAccountIban} onChange={(bankAccountIban) => patch({ bankAccountIban: bankAccountIban.replace(/\s/g, "") })} placeholder="IR..." maxLength={26} dir="ltr" />
+                  <TextInput value={form.bankAccountIban} onChange={(bankAccountIban) => patch({ bankAccountIban: normalizeIranIban(bankAccountIban) })} placeholder="IR..." maxLength={26} dir="ltr" disabled={financialTermsLocked} />
                   <FieldHint>شبا باید متعلق به صاحب حساب/سازنده باشد و برای بررسی مالی استفاده می‌شود.</FieldHint>
                 </div>
                 <div className="flex items-start gap-3 rounded-2xl border border-sky-100 bg-sky-50 p-4 text-xs font-bold leading-6 text-sky-700">
@@ -858,9 +1118,11 @@ export default function CampaignSubmitForm({
                   <ReviewItem label="نوع" value={CAMPAIGN_TYPES.find((item) => item.key === form.campaignType)?.label} />
                   <ReviewItem label="هدف مالی" value={form.goalAmount ? `${Number(form.goalAmount).toLocaleString("fa-IR")} تومان` : "—"} />
                   <ReviewItem label="مدت" value={`${Number(form.durationDays).toLocaleString("fa-IR")} روز`} />
-                  <ReviewItem label="مرحله ساخت" value={form.stage} />
+                  <ReviewItem label="مرحله ساخت" value={campaignStageLabel(form.stage)} />
                   <ReviewItem label="هدیه اصلی" value={form.gift || form.rewards[0]?.title} />
                   <ReviewItem label="رسانه‌ها" value={`${form.gallery.filter((item) => item.type === "image").length.toLocaleString("fa-IR")} تصویر${form.videoUrl ? " + ویدیو" : ""}`} />
+                  <ReviewItem label="نیاز مبنا" value={availableNeeds.find((item) => item.slug === form.needSlug)?.title || form.needSlug || "بدون اتصال"} />
+                  <ReviewItem label="محصول مرتبط" value={availableProducts.find((item) => item.slug === form.productId)?.title || form.productId || "بدون اتصال"} />
                 </div>
                 <ReviewItem label="Pitch" value={form.pitch} />
               </SectionCard>
@@ -875,7 +1137,7 @@ export default function CampaignSubmitForm({
                     با <Link href="/terms" className="font-black text-violet-700 hover:underline">شرایط استفاده</Link> و <Link href="/privacy" className="font-black text-violet-700 hover:underline">حریم خصوصی</Link> موافقم و تأیید می‌کنم اطلاعات واردشده صحیح است.
                   </span>
                 </label>
-                {!isValid() ? <p className="rounded-2xl bg-rose-50 px-4 py-3 text-xs font-black leading-6 text-rose-600 ring-1 ring-rose-100">عنوان، هدف مالی، Pitch حداقل ۳۰ کاراکتری، شبا و پذیرش قوانین لازم است.</p> : null}
+                {!isValid() ? <p className="rounded-2xl bg-rose-50 px-4 py-3 text-xs font-black leading-6 text-rose-600 ring-1 ring-rose-100">عنوان، دسته‌بندی، هدف مالی، شرح حداقل ۳۰ کاراکتری، هدیه یا سطح همراهی، شبای معتبر و پذیرش قوانین لازم است.</p> : null}
               </SectionCard>
             </div>
           ) : null}
@@ -893,7 +1155,7 @@ export default function CampaignSubmitForm({
             ) : (
               <button type="button" onClick={handleSubmit} disabled={!isValid() || loading || uploadingCover || uploadingGallery || uploadingVideo} className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl bg-violet-700 px-6 text-sm font-black text-white shadow-lg shadow-violet-100 transition hover:-translate-y-0.5 hover:bg-violet-800 disabled:translate-y-0 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none">
                 {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-                {loading ? "در حال ارسال…" : "ارسال برای بررسی"}
+                {loading ? (isEditing ? "در حال ذخیره…" : "در حال ارسال…") : (isEditing ? "ذخیره تغییرات" : "ارسال برای بررسی")}
               </button>
             )}
           </div>

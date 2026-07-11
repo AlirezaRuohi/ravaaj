@@ -28,8 +28,10 @@ import {
 } from "lucide-react";
 import {
   CONTENT_CATEGORIES,
+  NEED_TAG_LIMIT,
   NEED_TAG_SUGGESTIONS,
   NEED_URGENCY_OPTIONS,
+  normalizeNeedTags,
   type NeedUrgency,
 } from "@/lib/content-taxonomy";
 
@@ -317,8 +319,15 @@ function TagEditor({
       <input
         value={input}
         onChange={(event) => setInput(event.target.value)}
+        onPaste={(event) => {
+          const pasted = event.clipboardData.getData("text");
+          if (!/[،,؛;\n\r]/.test(pasted)) return;
+          event.preventDefault();
+          addTag(pasted);
+        }}
+        onBlur={() => { if (input.trim()) addTag(); }}
         onKeyDown={(event) => {
-          if (event.key === "Enter" || event.key === ",") {
+          if (["Enter", ",", "،", ";", "؛"].includes(event.key)) {
             event.preventDefault();
             addTag();
           }
@@ -333,6 +342,7 @@ function TagEditor({
           <button
             key={tag}
             type="button"
+            onMouseDown={(event) => event.preventDefault()}
             onClick={() => removeTag(tag)}
             className="group inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1.5 text-xs font-black text-slate-600 ring-1 ring-slate-200 transition hover:bg-rose-50 hover:text-rose-600 hover:ring-rose-200"
             title="برای حذف کلیک کنید"
@@ -345,6 +355,7 @@ function TagEditor({
           <button
             key={tag}
             type="button"
+            onMouseDown={(event) => event.preventDefault()}
             onClick={() => addTag(tag)}
             className="rounded-full bg-violet-50 px-3 py-1.5 text-xs font-black text-violet-600 ring-1 ring-violet-100 transition hover:bg-violet-600 hover:text-white"
           >
@@ -386,9 +397,9 @@ export default function NeedSubmitForm({ embedded = false, onSuccess }: NeedSubm
   }, []);
 
   const addTag = (tag = tagInput) => {
-    const clean = tag.trim();
-    if (!clean || selectedTags.includes(clean) || selectedTags.length >= 8) return;
-    setSelectedTags((items) => [...items, clean]);
+    const incoming = normalizeNeedTags(tag);
+    if (!incoming.length) return;
+    setSelectedTags((items) => normalizeNeedTags([...items, ...incoming]));
     setTagInput("");
   };
 
@@ -602,7 +613,7 @@ export default function NeedSubmitForm({ embedded = false, onSuccess }: NeedSubm
                 <div className="mt-4">
                   <FieldLabel>برچسب‌ها</FieldLabel>
                   <TagEditor tags={selectedTags} input={tagInput} setInput={setTagInput} addTag={addTag} removeTag={removeTag} />
-                  <p className="mt-2 text-[11px] font-bold text-slate-400">حداکثر ۸ برچسب؛ برچسب تکراری اضافه نمی‌شود.</p>
+                  <p className="mt-2 text-[11px] font-bold text-slate-400">حداکثر {NEED_TAG_LIMIT.toLocaleString("fa-IR")} برچسب؛ برچسب تکراری اضافه نمی‌شود.</p>
                 </div>
               </SectionCard>
             </div>

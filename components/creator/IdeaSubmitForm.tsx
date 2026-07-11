@@ -14,18 +14,11 @@ import {
   X,
 } from "lucide-react";
 import { showDashboardToast } from "@/components/dashboard/DashboardToast";
+import { CONTENT_CATEGORIES, type ContentCategory } from "@/lib/content-taxonomy";
 
 // ─── Types ─────────────────────────────────────────────────────────────────
 
-type IdeaCategory =
-  | ""
-  | "اپلیکیشن موبایل"
-  | "وب‌سایت و SaaS"
-  | "ابزار دیجیتال"
-  | "محصول فیزیکی"
-  | "خدمات"
-  | "سخت‌افزار"
-  | "آموزش و محتوا";
+type IdeaCategory = "" | ContentCategory;
 
 type BuildStage = "ایده خام" | "در حال طراحی" | "نمونه اولیه" | "آماده لانچ";
 
@@ -59,15 +52,7 @@ const INITIAL: IdeaForm = {
   tags: [],
 };
 
-const CATEGORIES: IdeaCategory[] = [
-  "اپلیکیشن موبایل",
-  "وب‌سایت و SaaS",
-  "ابزار دیجیتال",
-  "محصول فیزیکی",
-  "خدمات",
-  "سخت‌افزار",
-  "آموزش و محتوا",
-];
+const CATEGORIES: ContentCategory[] = [...CONTENT_CATEGORIES];
 
 const STAGES: { value: BuildStage; color: string }[] = [
   { value: "ایده خام", color: "bg-orange-100 text-orange-700 border-orange-200" },
@@ -134,14 +119,12 @@ export default function IdeaSubmitForm({ embedded = false }: { embedded?: boolea
           title: form.title,
           slug: form.slug,
           category: form.category,
-          description: form.solution || form.problem,
+          summary: form.problem.trim().replace(/\s+/g, " ").slice(0, 140),
+          description: form.problem,
           problem: form.problem,
           solution: form.solution,
-          problemContext: form.problem,
           targetAudience: form.targetAudience,
-          stage: form.stage,
-          // مرحلهٔ ساخت → تگِ وضعیتِ صفحهٔ جزئیات نیاز (به‌جای فال‌بکِ دسته‌بندی)
-          solutionStatus: form.stage,
+          ideaMaturity: form.stage,
           demoUrl: form.demoUrl,
           referenceUrl: form.demoUrl,
           tags: form.tags,

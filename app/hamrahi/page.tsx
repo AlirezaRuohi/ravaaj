@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { UserAvatar } from "@/components/UserAvatar";
 import { useEntityInteraction } from "@/lib/hooks/useEntityInteraction";
+import { CAMPAIGN_CATEGORIES, CAMPAIGN_STAGE_OPTIONS } from "@/lib/campaign-taxonomy";
 import {
   ArrowLeft,
   BarChart3,
@@ -71,31 +72,9 @@ type QuickFilter =
   | "دارای دمو"
   | "سازنده تاییدشده";
 
-type InvitationCategory =
-  | "همه دسته‌بندی‌ها"
-  | "فروشگاه"
-  | "حمل‌ونقل"
-  | "خدمات شهری"
-  | "آموزش"
-  | "ابزار وب"
-  | "مالی"
-  | "سلامت"
-  | "خانه و زندگی";
-
-type BuildStage =
-  | "همه مرحله‌ها"
-  | "ایده"
-  | "نمونه اولیه"
-  | "دموی آماده"
-  | "بتا"
-  | "آماده عرضه";
-type GiftKind =
-  | "همه هدیه‌ها"
-  | "یک ماه رایگان"
-  | "تخفیف ویژه"
-  | "دسترسی زودتر"
-  | "اعتبار خرید"
-  | "هدیه اختصاصی";
+type InvitationCategory = string;
+type BuildStage = string;
+type GiftKind = string;
 type SortKey = "suggested" | "closest" | "funded" | "supporters" | "newest";
 type ArtTone =
   | "shop"
@@ -113,9 +92,9 @@ type Invitation = {
   title: string;
   subtitle: string;
   description: string;
-  category: Exclude<InvitationCategory, "همه دسته‌بندی‌ها">;
-  stage: Exclude<BuildStage, "همه مرحله‌ها">;
-  gift: Exclude<GiftKind, "همه هدیه‌ها">;
+  category: string;
+  stage: string;
+  gift: string;
   badges: Exclude<QuickFilter, "همه">[];
   image: string;
   tone: ArtTone;
@@ -151,35 +130,11 @@ const quickFilters: QuickFilter[] = [
   "سازنده تاییدشده",
 ];
 
-const categories: InvitationCategory[] = [
-  "همه دسته‌بندی‌ها",
-  "فروشگاه",
-  "حمل‌ونقل",
-  "خدمات شهری",
-  "آموزش",
-  "ابزار وب",
-  "مالی",
-  "سلامت",
-  "خانه و زندگی",
-];
+const categories: InvitationCategory[] = ["همه دسته‌بندی‌ها", ...CAMPAIGN_CATEGORIES];
 
-const buildStages: BuildStage[] = [
-  "همه مرحله‌ها",
-  "ایده",
-  "نمونه اولیه",
-  "دموی آماده",
-  "بتا",
-  "آماده عرضه",
-];
+const buildStages: BuildStage[] = ["همه مرحله‌ها", ...CAMPAIGN_STAGE_OPTIONS.map((item) => item.label)];
 
-const giftKinds: GiftKind[] = [
-  "همه هدیه‌ها",
-  "یک ماه رایگان",
-  "تخفیف ویژه",
-  "دسترسی زودتر",
-  "اعتبار خرید",
-  "هدیه اختصاصی",
-];
+
 
 const sortOptions: { value: SortKey; label: string }[] = [
   { value: "suggested", label: "پیشنهادی" },
@@ -272,10 +227,8 @@ function formatCompactToman(value: number) {
 }
 
 function percentOf(invitation: Pick<Invitation, "collected" | "goal">) {
-  return Math.min(
-    100,
-    Math.round((invitation.collected / invitation.goal) * 100),
-  );
+  if (!Number.isFinite(invitation.goal) || invitation.goal <= 0) return 0;
+  return Math.max(0, Math.min(100, Math.round((invitation.collected / invitation.goal) * 100)));
 }
 
 function getResponsiveInvitationPageSize() {
@@ -371,6 +324,14 @@ export default function RavajHamrahiPage() {
   }, []);
 
   const featured = invitations[0];
+  const giftKinds = useMemo<GiftKind[]>(() => [
+    "همه هدیه‌ها",
+    ...Array.from(new Set(invitations.map((item) => item.gift.trim()).filter(Boolean))),
+  ], [invitations]);
+
+  useEffect(() => {
+    if (gift !== "همه هدیه‌ها" && !giftKinds.includes(gift)) setGift("همه هدیه‌ها");
+  }, [gift, giftKinds]);
 
   const stats: Stat[] = useMemo(
     () => [
@@ -518,6 +479,7 @@ export default function RavajHamrahiPage() {
           stage={stage}
           onStageChange={setStage}
           gift={gift}
+          giftOptions={giftKinds}
           onGiftChange={setGift}
           sort={sort}
           onSortChange={setSort}
@@ -794,6 +756,7 @@ function FiltersPanel({
   stage,
   onStageChange,
   gift,
+  giftOptions,
   onGiftChange,
   sort,
   onSortChange,
@@ -809,6 +772,7 @@ function FiltersPanel({
   stage: BuildStage;
   onStageChange: (value: BuildStage) => void;
   gift: GiftKind;
+  giftOptions: GiftKind[];
   onGiftChange: (value: GiftKind) => void;
   sort: SortKey;
   onSortChange: (value: SortKey) => void;
@@ -970,7 +934,7 @@ function FiltersPanel({
             isOpen={openDropdown === "gift"}
             onToggle={() => toggleDropdown("gift")}
           >
-            {giftKinds.map((item) => (
+            {giftOptions.map((item) => (
               <DropdownOption
                 key={item}
                 active={gift === item}

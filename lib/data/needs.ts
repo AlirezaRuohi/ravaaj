@@ -3,7 +3,7 @@ import { prisma } from "@/lib/db/prisma";
 import { slugify as makeSlug, decodeSlug } from "@/lib/slugify";
 import { getNeedRank } from "@/lib/data/ranking";
 import { getNeedSignalCounts, getNeedSignalCountsForSlugs } from "@/lib/data/interactions";
-import { NEED_SOLUTION_STATUS, needUrgencyLabel, normalizeContentCategory, normalizeNeedUrgency, type NeedSolutionStatus } from "@/lib/content-taxonomy";
+import { NEED_SOLUTION_STATUS, needUrgencyLabel, normalizeContentCategory, normalizeNeedTags, normalizeNeedUrgency, type NeedSolutionStatus } from "@/lib/content-taxonomy";
 
 const PUBLIC_REVIEW_STATUSES: ReviewStatus[] = [ReviewStatus.approved, ReviewStatus.published];
 
@@ -15,6 +15,13 @@ export class NeedReferenceValidationError extends Error {
   constructor(message: string) {
     super(message);
     this.name = "NeedReferenceValidationError";
+  }
+}
+
+export class NeedValidationError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "NeedValidationError";
   }
 }
 
@@ -38,9 +45,8 @@ export type NeedSubmission = {
   description: string;
   summary?: string;
   subtitle?: string;
-  problemContext?: string; // legacy alias; converted to currentSolutions[]
-  currentSolution?: string; // legacy alias; no longer stored in the single DB field
   currentSolutions?: unknown;
+  ideaMaturity?: string;
   targetAudience?: string;
   audience?: string;
   expectedPrice?: string | number;
@@ -61,9 +67,6 @@ export type NeedSubmission = {
   problem?: string;
   solution?: string;
   demoUrl?: string;
-  // legacy fields are accepted for old clients but ignored as sources of progress status.
-  solutionStatus?: string;
-  stage?: string;
 };
 
 export type NeedDetailView = {
@@ -73,7 +76,6 @@ export type NeedDetailView = {
   title: string;
   summary: string;
   description: string;
-  cover?: string | null;
   author: string;
   authorAvatar?: string | null;
   rank: string;
@@ -86,7 +88,9 @@ export type NeedDetailView = {
   collectedAmount: number;
   paymentDistribution: { label: string; percent: number }[];
   paymentCount: number;
-  relatedProducts: { title: string; slug: string; subtitle: string }[];
+  relatedProducts: { title: string; slug: string; subtitle: string; icon?: string | null }[];
+  relatedCampaigns: { title: string; slug: string; subtitle: string; stage?: string | null; supporterCount: number }[];
+  relatedCampaign?: { title: string; slug: string; subtitle: string; stage?: string | null; supporterCount: number } | null;
   similarNeeds: { title: string; slug: string; support: number }[];
   timelineSteps: NeedTimelineStep[];
   showTimeline: boolean;
@@ -105,6 +109,15 @@ export type NeedDetailView = {
 
 function str(value: unknown): string {
   return typeof value === "string" ? value.trim() : value == null ? "" : String(value).trim();
+}
+
+function positiveNumber(value: unknown): number | null {
+  const normalized = str(value)
+    .replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)))
+    .replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)))
+    .replace(/[^\d.]/g, "");
+  const number = Number(normalized);
+  return Number.isFinite(number) && number > 0 ? number : null;
 }
 
 function asRecord(value: unknown): JsonRecord {
@@ -127,7 +140,7 @@ function objectArray(value: unknown): JsonRecord[] {
 function stringArray(value: unknown): string[] {
   const parsed = parseJsonValue(value);
   if (Array.isArray(parsed)) return [...new Set(parsed.map(str).filter(Boolean))];
-  return [...new Set(str(value).split(/[،,\n]/g).map((x) => x.trim()).filter(Boolean))];
+  return [...new Set(str(value).split(/[،,؛;\n\r]+/g).map((x) => x.trim()).filter(Boolean))];
 }
 
 function faNeedDate(d: Date): string {
@@ -227,6 +240,19 @@ function explicitRelatedProductSlugs(meta: JsonRecord): string[] {
   ].filter(Boolean))];
 }
 
+function productIconFromMetadata(value: unknown): string | null {
+  const meta = asRecord(value);
+  return str(
+    meta.iconImage ??
+      meta.iconImageUrl ??
+      meta.icon ??
+      meta.logo ??
+      meta.logoUrl ??
+      meta.appIcon ??
+      meta.avatar,
+  ) || null;
+}
+
 async function linkedProducts(needSlug: string, meta: JsonRecord) {
   const explicit = explicitRelatedProductSlugs(meta);
   return prisma.product.findMany({
@@ -238,12 +264,12 @@ async function linkedProducts(needSlug: string, meta: JsonRecord) {
       ],
     },
     orderBy: { updatedAt: "desc" },
-    select: { title: true, slug: true, tagline: true, category: true },
+    select: { title: true, slug: true, tagline: true, category: true, metadata: true },
   });
 }
 
-async function linkedCampaignCount(needId: string, needSlug: string): Promise<number> {
-  return prisma.campaign.count({
+async function linkedCampaigns(needId: string, needSlug: string) {
+  return prisma.campaign.findMany({
     where: {
       status: { in: PUBLIC_REVIEW_STATUSES },
       OR: [
@@ -251,15 +277,73 @@ async function linkedCampaignCount(needId: string, needSlug: string): Promise<nu
         { metadata: { path: ["needSlug"], equals: needSlug } },
       ],
     },
+    orderBy: { updatedAt: "desc" },
+    take: 6,
+    select: {
+      title: true,
+      slug: true,
+      summary: true,
+      description: true,
+      type: true,
+      supporterCount: true,
+      metadata: true,
+    },
   });
 }
 
-export async function deriveNeedSolutionStatus(needId: string, needSlug: string, metadata: unknown): Promise<NeedSolutionStatus> {
-  const meta = asRecord(metadata);
-  const [products, campaigns] = await Promise.all([linkedProducts(needSlug, meta), linkedCampaignCount(needId, needSlug)]);
-  if (products.length > 0) return NEED_SOLUTION_STATUS.product;
-  if (campaigns > 0) return NEED_SOLUTION_STATUS.building;
-  return NEED_SOLUTION_STATUS.none;
+export async function deriveNeedSolutionStatuses(
+  rows: Array<{ id: string; slug: string; metadata: unknown }>,
+): Promise<Map<string, NeedSolutionStatus>> {
+  const result = new Map<string, NeedSolutionStatus>(rows.map((row) => [row.slug, NEED_SOLUTION_STATUS.none]));
+  if (!rows.length) return result;
+
+  const needIds = rows.map((row) => row.id);
+  const needSlugs = rows.map((row) => row.slug);
+  const explicitByNeed = new Map<string, Set<string>>();
+  const allExplicitProductSlugs = new Set<string>();
+  for (const row of rows) {
+    const explicit = new Set(explicitRelatedProductSlugs(asRecord(row.metadata)));
+    explicitByNeed.set(row.slug, explicit);
+    explicit.forEach((slug) => allExplicitProductSlugs.add(slug));
+  }
+
+  const productOr = [
+    ...(allExplicitProductSlugs.size ? [{ slug: { in: [...allExplicitProductSlugs] } }] : []),
+    ...needSlugs.map((slug) => ({ metadata: { path: ["needSlug"], equals: slug } })),
+  ];
+  const campaignOr = [
+    { needId: { in: needIds } },
+    ...needSlugs.map((slug) => ({ metadata: { path: ["needSlug"], equals: slug } })),
+  ];
+
+  const [products, campaigns] = await Promise.all([
+    productOr.length
+      ? prisma.product.findMany({
+          where: { status: { in: PUBLIC_REVIEW_STATUSES }, OR: productOr },
+          select: { slug: true, metadata: true },
+        })
+      : [],
+    prisma.campaign.findMany({
+      where: { status: { in: PUBLIC_REVIEW_STATUSES }, OR: campaignOr },
+      select: { needId: true, metadata: true },
+    }),
+  ]);
+
+  const slugById = new Map(rows.map((row) => [row.id, row.slug]));
+  for (const campaign of campaigns) {
+    const linkedSlug = campaign.needId ? slugById.get(campaign.needId) : str(asRecord(campaign.metadata).needSlug);
+    if (linkedSlug && result.has(linkedSlug)) result.set(linkedSlug, NEED_SOLUTION_STATUS.building);
+  }
+
+  for (const product of products) {
+    const metadataNeedSlug = str(asRecord(product.metadata).needSlug);
+    if (metadataNeedSlug && result.has(metadataNeedSlug)) result.set(metadataNeedSlug, NEED_SOLUTION_STATUS.product);
+    for (const row of rows) {
+      if (explicitByNeed.get(row.slug)?.has(product.slug)) result.set(row.slug, NEED_SOLUTION_STATUS.product);
+    }
+  }
+
+  return result;
 }
 
 async function resolveRelatedProducts(meta: JsonRecord, needSlug: string) {
@@ -270,7 +354,26 @@ async function resolveRelatedProducts(meta: JsonRecord, needSlug: string) {
     title: product.title,
     slug: product.slug,
     subtitle: managedBySlug.get(product.slug)?.subtitle ?? product.tagline ?? product.category ?? "محصول مرتبط",
+    icon: productIconFromMetadata(product.metadata),
   }));
+}
+
+function resolveRelatedCampaigns(
+  campaigns: Awaited<ReturnType<typeof linkedCampaigns>>,
+): NeedDetailView["relatedCampaigns"] {
+  return campaigns.map((campaign) => {
+    const meta = asRecord(campaign.metadata);
+    return {
+      title: campaign.title,
+      slug: campaign.slug,
+      subtitle:
+        str(campaign.summary) ||
+        str(meta.subtitle ?? meta.summary ?? campaign.description) ||
+        "همراهی برای ساخت این نیاز",
+      stage: str(meta.stage) || campaign.type || null,
+      supporterCount: campaign.supporterCount,
+    };
+  });
 }
 
 async function resolveSimilarNeeds(meta: JsonRecord, category: string | null, excludeSlug: string) {
@@ -313,7 +416,8 @@ async function needPaymentDistribution(slug: string): Promise<{ rows: { label: s
     { label: "کمتر از ۱۰۰٬۰۰۰ تومان", test: (a: number) => a < 100_000, n: 0 },
   ];
   for (const payment of payments) for (const bucket of buckets) if (bucket.test(payment.amount)) { bucket.n += 1; break; }
-  return { rows: buckets.map((bucket) => ({ label: bucket.label, percent: count ? Math.round((bucket.n / count) * 100) : 0 })), count };
+  if (count === 0) return { rows: [], count: 0 };
+  return { rows: buckets.map((bucket) => ({ label: bucket.label, percent: Math.round((bucket.n / count) * 100) })), count };
 }
 
 async function validateReferenceSlugs(input: Pick<NeedSubmission, "relatedProducts" | "relatedProductSlugs" | "similarNeeds" | "similarNeedSlugs">, selfSlug?: string) {
@@ -354,14 +458,21 @@ export async function dbGetNeedDetailBySlug(rawSlug: string): Promise<NeedDetail
   if (!metadataIsPublic(meta)) return null;
 
   const introducedAt = faNeedDate(n.createdAt);
-  const [dist, relatedProducts, similarNeeds, rank, solutionStatus, signalCounts] = await Promise.all([
+  const [dist, relatedProducts, campaignRows, similarNeeds, rank, signalCounts] = await Promise.all([
     needPaymentDistribution(slug),
     resolveRelatedProducts(meta, slug),
+    linkedCampaigns(n.id, n.slug),
     resolveSimilarNeeds(meta, n.category, slug),
     getNeedRank(slug),
-    deriveNeedSolutionStatus(n.id, n.slug, meta),
     getNeedSignalCounts(slug),
   ]);
+  const relatedCampaigns = resolveRelatedCampaigns(campaignRows);
+  const relatedCampaign = relatedCampaigns[0] ?? null;
+  const solutionStatus = relatedProducts.length > 0
+    ? NEED_SOLUTION_STATUS.product
+    : relatedCampaigns.length > 0
+      ? NEED_SOLUTION_STATUS.building
+      : NEED_SOLUTION_STATUS.none;
 
   const currentSolutions = parseCurrentSolutions(meta.currentSolutions);
   if (!currentSolutions.length && n.currentSolution) currentSolutions.push({ title: "راه‌حل فعلی", description: n.currentSolution });
@@ -373,6 +484,8 @@ export async function dbGetNeedDetailBySlug(rawSlug: string): Promise<NeedDetail
     paymentDistribution: dist.rows,
     paymentCount: dist.count,
     relatedProducts,
+    relatedCampaigns,
+    relatedCampaign,
     similarNeeds,
     timelineSteps,
     showTimeline: meta.showTimeline !== false,
@@ -382,7 +495,6 @@ export async function dbGetNeedDetailBySlug(rawSlug: string): Promise<NeedDetail
     title: n.title,
     summary,
     description: n.description,
-    cover: str(meta.coverImage ?? meta.cover ?? meta.image) || null,
     author: n.author?.name?.trim() || n.author?.username?.trim() || n.author?.phone?.trim() || "کاربر رواج",
     authorAvatar: n.author?.avatar ?? null,
     rank: rank ? `#${rank.rank.toLocaleString("fa-IR")}` : "—",
@@ -402,7 +514,7 @@ export async function dbGetNeedDetailBySlug(rawSlug: string): Promise<NeedDetail
     solution: n.solution,
     demoUrl: n.demoUrl,
     urgency: needUrgencyLabel(meta.urgency),
-    tags: stringArray(meta.tags),
+    tags: normalizeNeedTags(meta.tags),
     referenceUrl: str(meta.referenceUrl) || null,
   };
 }
@@ -417,10 +529,7 @@ async function uniqueSlug(base: string): Promise<string> {
 }
 
 function normalizedCurrentSolutions(input: NeedSubmission): NeedCurrentSolution[] {
-  const parsed = parseCurrentSolutions(input.currentSolutions);
-  if (parsed.length) return parsed.slice(0, 8);
-  const legacy = str(input.problemContext ?? input.currentSolution);
-  return legacy ? [{ title: "راه‌حل فعلی", description: legacy }] : [];
+  return parseCurrentSolutions(input.currentSolutions).slice(0, 8);
 }
 
 function buildNeedMetadata(input: NeedSubmission, refs: { productSlugs: string[]; needSlugs: string[] }) {
@@ -431,9 +540,9 @@ function buildNeedMetadata(input: NeedSubmission, refs: { productSlugs: string[]
   return {
     summary,
     subtitle: summary,
-    expectedPrice: Number(input.expectedPrice) > 0 ? Number(input.expectedPrice) : null,
+    expectedPrice: positiveNumber(input.expectedPrice),
     urgency: normalizeNeedUrgency(input.urgency),
-    tags: stringArray(input.tags).slice(0, 12),
+    tags: normalizeNeedTags(input.tags),
     referenceUrl: str(input.referenceUrl) || null,
     cover: str(input.coverImageUrl) || null,
     coverImage: str(input.coverImageUrl) || null,
@@ -444,6 +553,7 @@ function buildNeedMetadata(input: NeedSubmission, refs: { productSlugs: string[]
     similarNeeds: refs.needSlugs.map((slug) => ({ slug })),
     similarNeedSlugs: refs.needSlugs,
     currentSolutions: normalizedCurrentSolutions(input),
+    ideaMaturity: str(input.ideaMaturity) || null,
     timelineSteps,
     showTimeline: input.showTimeline ?? true,
     builderUpdateText: builderUpdateText || null,
@@ -453,8 +563,13 @@ function buildNeedMetadata(input: NeedSubmission, refs: { productSlugs: string[]
 
 export async function dbCreateNeed(input: NeedSubmission, authorUserId?: string) {
   const title = str(input.title);
+  const summary = str(input.summary ?? input.subtitle);
+  const category = str(input.category);
+  const problem = str(input.problem);
   const description = str(input.description);
-  if (!title || !str(input.problem) || !description) throw new Error("عنوان، صورت مسئله و شرح کامل نیاز الزامی است.");
+  if (!title || !summary || !category || !problem || !description) {
+    throw new NeedValidationError("عنوان، توضیح کوتاه، دسته‌بندی، صورت مسئله و شرح کامل نیاز الزامی است.");
+  }
   const refs = await validateReferenceSlugs(input);
   const slug = await uniqueSlug(slugify(input.slug?.trim() ? input.slug : title));
   return prisma.need.create({
@@ -462,12 +577,12 @@ export async function dbCreateNeed(input: NeedSubmission, authorUserId?: string)
       slug,
       title,
       description,
-      category: normalizeContentCategory(input.category),
+      category: normalizeContentCategory(category),
       audience: str(input.targetAudience ?? input.audience) || null,
       currentSolution: null,
       status: ReviewStatus.pending_review,
       stage: null,
-      problem: str(input.problem) || null,
+      problem,
       solution: str(input.solution) || null,
       demoUrl: str(input.demoUrl) || null,
       authorUserId: authorUserId ?? null,
@@ -487,20 +602,41 @@ export async function dbListNeeds() {
 }
 
 export async function dbUpdateNeed(slug: string, userId: string, fields: Partial<NeedSubmission> & { coverUrl?: string }) {
-  const n = await prisma.need.findUnique({ where: { slug }, select: { authorUserId: true, metadata: true } });
+  const n = await prisma.need.findUnique({
+    where: { slug },
+    select: { authorUserId: true, metadata: true, title: true, description: true, category: true, problem: true },
+  });
   if (!n) return { ok: false as const, status: 404, error: "Need not found" };
   if (n.authorUserId !== userId) return { ok: false as const, status: 403, error: "Not your need" };
 
   const meta = asRecord(n.metadata);
+  const nextTitle = fields.title !== undefined ? str(fields.title) : n.title;
+  const nextSummary = fields.summary !== undefined || fields.subtitle !== undefined
+    ? str(fields.summary ?? fields.subtitle)
+    : str(meta.summary ?? meta.subtitle);
+  const nextCategory = fields.category !== undefined ? str(fields.category) : str(n.category);
+  const nextProblem = fields.problem !== undefined ? str(fields.problem) : str(n.problem);
+  const nextDescription = fields.description !== undefined ? str(fields.description) : n.description;
+  const summaryWasProvided = Object.prototype.hasOwnProperty.call(fields, "summary") || Object.prototype.hasOwnProperty.call(fields, "subtitle");
+  const missingRequiredField =
+    (Object.prototype.hasOwnProperty.call(fields, "title") && !nextTitle) ||
+    (summaryWasProvided && !nextSummary) ||
+    (Object.prototype.hasOwnProperty.call(fields, "category") && !nextCategory) ||
+    (Object.prototype.hasOwnProperty.call(fields, "problem") && !nextProblem) ||
+    (Object.prototype.hasOwnProperty.call(fields, "description") && !nextDescription);
+  if (missingRequiredField) {
+    throw new NeedValidationError("فیلدهای ضروری نیاز نباید خالی باشند.");
+  }
+
   const data: Prisma.NeedUpdateInput = {};
   let metaChanged = false;
   const markMeta = () => { metaChanged = true; };
 
-  if (typeof fields.title === "string" && fields.title.trim()) data.title = fields.title.trim();
-  if (typeof fields.description === "string") data.description = fields.description.trim();
-  if (typeof fields.category === "string") data.category = normalizeContentCategory(fields.category);
+  if (fields.title !== undefined) data.title = nextTitle;
+  if (fields.description !== undefined) data.description = nextDescription;
+  if (fields.category !== undefined) data.category = normalizeContentCategory(nextCategory);
   if (typeof fields.targetAudience === "string" || typeof fields.audience === "string") data.audience = str(fields.targetAudience ?? fields.audience) || null;
-  if (typeof fields.problem === "string") data.problem = fields.problem.trim() || null;
+  if (fields.problem !== undefined) data.problem = nextProblem;
   if (typeof fields.solution === "string") data.solution = fields.solution.trim() || null;
   if (typeof fields.demoUrl === "string") data.demoUrl = fields.demoUrl.trim() || null;
 
@@ -509,16 +645,17 @@ export async function dbUpdateNeed(slug: string, userId: string, fields: Partial
     meta.summary = summary || null; meta.subtitle = summary || null; markMeta();
   }
   if (typeof fields.expectedPrice === "string" || typeof fields.expectedPrice === "number") {
-    const price = Number(fields.expectedPrice); meta.expectedPrice = Number.isFinite(price) && price > 0 ? price : null; markMeta();
+    meta.expectedPrice = positiveNumber(fields.expectedPrice); markMeta();
   }
   if (typeof fields.urgency === "string") { meta.urgency = normalizeNeedUrgency(fields.urgency); markMeta(); }
   if (typeof fields.referenceUrl === "string") { meta.referenceUrl = fields.referenceUrl.trim() || null; markMeta(); }
-  if (fields.tags !== undefined) { meta.tags = stringArray(fields.tags).slice(0, 12); markMeta(); }
+  if (fields.tags !== undefined) { meta.tags = normalizeNeedTags(fields.tags); markMeta(); }
   if (typeof fields.allowPublic === "boolean") { meta.allowPublic = fields.allowPublic; markMeta(); }
   if (typeof fields.showTimeline === "boolean") { meta.showTimeline = fields.showTimeline; markMeta(); }
-  if (fields.currentSolutions !== undefined || fields.currentSolution !== undefined || fields.problemContext !== undefined) {
-    meta.currentSolutions = normalizedCurrentSolutions(fields as NeedSubmission).slice(0, 8) as unknown as Prisma.InputJsonValue; markMeta();
+  if (fields.currentSolutions !== undefined) {
+    meta.currentSolutions = normalizedCurrentSolutions(fields as NeedSubmission) as unknown as Prisma.InputJsonValue; markMeta();
   }
+  if (typeof fields.ideaMaturity === "string") { meta.ideaMaturity = fields.ideaMaturity.trim() || null; markMeta(); }
 
   if (fields.relatedProducts !== undefined || fields.relatedProductSlugs !== undefined) {
     const refs = await validateReferenceSlugs({ relatedProducts: fields.relatedProducts, relatedProductSlugs: fields.relatedProductSlugs });
@@ -549,7 +686,7 @@ export async function dbUpdateNeed(slug: string, userId: string, fields: Partial
   }
 
   if (metaChanged) data.metadata = meta as Prisma.InputJsonValue;
-  await prisma.need.update({ where: { slug }, data });
+  if (Object.keys(data).length > 0) await prisma.need.update({ where: { slug }, data });
   return { ok: true as const };
 }
 

@@ -6,6 +6,7 @@
 // The intro section remains universal for physical, digital, service, and non-physical products.
 
 import React, { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useParams } from "next/navigation";
 import type { HamrahiSummary } from "@/lib/ravaj-hamrahi";
 import { useEntityInteraction } from "@/lib/hooks/useEntityInteraction";
@@ -73,6 +74,9 @@ type SupportPackage = {
   shortDescription: string;
   delivery: string;
   perks: string[];
+  limit?: number;
+  remaining?: number;
+  soldOut?: boolean;
 };
 
 type Supporter = {
@@ -252,15 +256,14 @@ function mediaItemsFromCampaign(item: HamrahiSummary): HamrahiMediaItem[] {
     gallery.push({ id: "intro-video", type: "video", src: item.videoUrl, poster: item.videoPosterUrl || item.image, title: "ویدیو معرفی", alt: item.title });
   }
 
-  return gallery.length ? gallery : defaultHamrahiMediaItems;
+  return gallery;
 }
 
 function supportPackagesFromCampaign(item?: HamrahiSummary | null): SupportPackage[] {
   const custom = item?.supportPackages ?? [];
-  if (!custom.length) return supportPackages;
   const icons = [Gift, Heart, Crown, Rocket, PackageCheck, Star];
   const tones: Tone[] = ["violet", "emerald", "orange", "sky", "amber", "rose"];
-  return custom.map((pkg, index) => ({
+  const mapped = custom.map((pkg, index) => ({
     id: String(pkg.id || `reward-${index + 1}`),
     title: pkg.title || `هدیه ${index + 1}`,
     price: pkg.price || "۰ تومان",
@@ -269,9 +272,29 @@ function supportPackagesFromCampaign(item?: HamrahiSummary | null): SupportPacka
     tone: tones[index % tones.length],
     category: pkg.category ?? (index === 0 ? "starter" : index === 1 ? "popular" : "vip"),
     shortDescription: pkg.description || "هدیه‌ای که سازنده برای همراهان این پروژه تعریف کرده است.",
-    delivery: pkg.delivery || "پس از رسیدن پروژه به هدف و شروع تحویل",
-    perks: pkg.perks?.length ? pkg.perks : [pkg.description || "دریافت هدیه همراهی", "دریافت آپدیت‌های مسیر ساخت", "ثبت نام در فهرست همراهان"],
-  }));
+    delivery: pkg.delivery || item?.gift || "زمان تحویل توسط سازنده اعلام می‌شود",
+    perks: pkg.perks?.length ? pkg.perks : [pkg.description || item?.gift || "دریافت گزارش‌های مسیر ساخت"],
+    limit: pkg.limit,
+    remaining: pkg.remaining,
+    soldOut: pkg.soldOut,
+  })) satisfies SupportPackage[];
+
+  const minimum = item?.minPledge ?? 0;
+  if (minimum <= 0) return mapped;
+  const amountOf = (price: string) => Number(String(price).replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit))).replace(/[^0-9]/g, "")) || 0;
+  if (mapped.some((pkg) => amountOf(pkg.price) === minimum)) return mapped;
+  const basePackage: SupportPackage = {
+    id: "open-support",
+    title: "همراهی پایه",
+    price: `${minimum.toLocaleString("fa-IR")} تومان`,
+    icon: Heart,
+    tone: "violet",
+    category: "starter",
+    shortDescription: "حداقل مبلغ تعریف‌شده برای همراهی با این پروژه",
+    delivery: item?.gift || "بدون هدیه اختصاصی",
+    perks: item?.gift ? [item.gift] : ["دریافت گزارش‌های مسیر ساخت"],
+  };
+  return [basePackage, ...mapped];
 }
 
 const toneClasses: Record<Tone, { text: string; border: string; soft: string; icon: string; rgb: string }> = {
@@ -738,6 +761,7 @@ function AnimatedButton({
   onClick,
   className,
   type = "button",
+  disabled = false,
 }: {
   children: React.ReactNode;
   icon?: LucideIcon;
@@ -746,15 +770,18 @@ function AnimatedButton({
   onClick?: () => void;
   className?: string;
   type?: "button" | "submit" | "reset";
+  disabled?: boolean;
 }) {
   return (
     <button
       type={type}
       onClick={onClick}
+      disabled={disabled}
       className={cn(
         "ravaj-btn group relative inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-2xl border px-4 py-3 text-sm font-black transition-[background-color,border-color,box-shadow,color,filter,transform] duration-300 ease-out active:shadow-none",
         `ravaj-btn-${variant}`,
         active && "is-active",
+        disabled && "cursor-not-allowed opacity-55 active:translate-y-0",
         className,
       )}
     >
@@ -819,8 +846,8 @@ function DashboardPlaceholder({ compact = false }: { compact?: boolean }) {
   );
 }
 
-function MediaGallery({ items = defaultHamrahiMediaItems }: { items?: HamrahiMediaItem[] }) {
-  const safeItems = items.length > 0 ? items : defaultHamrahiMediaItems;
+function MediaGallery({ items = [] }: { items?: HamrahiMediaItem[] }) {
+  const safeItems = items;
   const [activeIndex, setActiveIndex] = useState(0);
   const [mediaMode, setMediaMode] = useState<"image" | "video">(safeItems.some((item) => item.type === "image") ? "image" : safeItems[0]?.type ?? "image");
   const [slideDirection, setSlideDirection] = useState<"next" | "prev">("next");
@@ -859,7 +886,7 @@ function MediaGallery({ items = defaultHamrahiMediaItems }: { items?: HamrahiMed
     if (firstItem) selectItem(firstItem, mode === "video" ? "prev" : "next");
   };
 
-  const currentVisibleIndex = visibleItems.findIndex((item) => item.id === activeItem.id);
+  const currentVisibleIndex = visibleItems.findIndex((item) => item.id === activeItem?.id);
   const normalizedVisibleIndex = currentVisibleIndex >= 0 ? currentVisibleIndex : 0;
 
   // RTL visual order:
@@ -884,7 +911,7 @@ function MediaGallery({ items = defaultHamrahiMediaItems }: { items?: HamrahiMed
       <div className="flex flex-col gap-3 px-3 pb-3 pt-3 md:flex-row md:items-center md:justify-between sm:px-4 sm:pt-4">
         <div className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-violet-50 px-3 py-2 text-xs font-black text-violet-700 ring-1 ring-violet-100 sm:w-fit sm:justify-start">
           <Upload className="h-4 w-4" />
-          آماده دریافت {galleryStats.images} عکس و {galleryStats.videos} ویدیو
+          {galleryStats.images || galleryStats.videos ? `${galleryStats.images.toLocaleString("fa-IR")} تصویر و ${galleryStats.videos.toLocaleString("fa-IR")} ویدیو` : "رسانه‌های معرفی"}
         </div>
 
         <div className="relative flex w-full rounded-full border border-violet-100 bg-white p-1 text-xs font-black text-slate-500 shadow-sm sm:w-fit">
@@ -922,7 +949,7 @@ function MediaGallery({ items = defaultHamrahiMediaItems }: { items?: HamrahiMed
           {activeSrc ? (
             isVideo ? (
               <video
-                key={`video-${activeItem.id}`}
+                key={`video-${activeItem?.id ?? "empty"}`}
                 className={cn("ravaj-media-frame h-full w-full object-cover object-center", slideDirection === "next" ? "from-next" : "from-prev")}
                 controls
                 playsInline
@@ -934,15 +961,21 @@ function MediaGallery({ items = defaultHamrahiMediaItems }: { items?: HamrahiMed
               </video>
             ) : (
               <img
-                key={`image-${activeItem.id}`}
+                key={`image-${activeItem?.id ?? "empty"}`}
                 src={activeSrc}
-                alt={activeItem.alt}
+                alt={activeItem?.alt ?? "رسانه همراهی"}
                 className={cn("ravaj-media-frame h-full w-full object-cover object-center", slideDirection === "next" ? "from-next" : "from-prev")}
               />
             )
           ) : (
             <div className="h-full w-full">
-              <DashboardPlaceholder />
+              <div className="grid h-full place-items-center bg-gradient-to-br from-violet-950 via-violet-900 to-slate-950 px-6 text-center">
+                <div>
+                  <ImageIcon className="mx-auto h-10 w-10 text-violet-300" />
+                  <p className="mt-3 text-sm font-black text-white">هنوز رسانه‌ای منتشر نشده است</p>
+                  <p className="mt-1 text-xs font-bold leading-6 text-violet-200/70">سازنده می‌تواند از بخش مدیریت تصویر یا ویدیو اضافه کند.</p>
+                </div>
+              </div>
             </div>
           )}
 
@@ -982,8 +1015,8 @@ function MediaGallery({ items = defaultHamrahiMediaItems }: { items?: HamrahiMed
             </button>
           ) : null}
 
-          {activeItem.duration ? <span className="absolute bottom-5 right-5 rounded-full bg-black/55 px-3 py-1.5 text-xs font-bold text-white backdrop-blur">{activeItem.duration}</span> : null}
-          <span className="absolute left-3 top-3 max-w-[70%] truncate rounded-full bg-white/92 px-3 py-1.5 text-[11px] font-black text-violet-700 shadow-sm backdrop-blur sm:left-5 sm:top-5 sm:px-4 sm:py-2 sm:text-xs">{activeItem.title}</span>
+          {activeItem?.duration ? <span className="absolute bottom-5 right-5 rounded-full bg-black/55 px-3 py-1.5 text-xs font-bold text-white backdrop-blur">{activeItem.duration}</span> : null}
+          <span className="absolute left-3 top-3 max-w-[70%] truncate rounded-full bg-white/92 px-3 py-1.5 text-[11px] font-black text-violet-700 shadow-sm backdrop-blur sm:left-5 sm:top-5 sm:px-4 sm:py-2 sm:text-xs">{activeItem?.title ?? "رسانه‌ای ثبت نشده"}</span>
         </div>
       </div>
 
@@ -991,7 +1024,7 @@ function MediaGallery({ items = defaultHamrahiMediaItems }: { items?: HamrahiMed
         <div className="ravaj-media-scroll flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-smooth px-1 pb-4" dir="rtl">
           {visibleItems.map((item) => {
             const originalIndex = safeItems.findIndex((media) => media.id === item.id);
-            const active = item.id === activeItem.id;
+            const active = item.id === activeItem?.id;
             const thumbSrc = item.poster?.trim() || item.src?.trim();
             return (
               <button
@@ -1035,7 +1068,7 @@ function MediaGallery({ items = defaultHamrahiMediaItems }: { items?: HamrahiMed
               aria-label={`رفتن به ${item.title}`}
               className={cn(
                 "h-2.5 cursor-pointer rounded-full transition-all duration-300",
-                item.id === activeItem.id ? "w-8 bg-violet-700" : "w-2.5 bg-violet-200 hover:bg-violet-400",
+                item.id === activeItem?.id ? "w-8 bg-violet-700" : "w-2.5 bg-violet-200 hover:bg-violet-400",
               )}
             />
           ))}
@@ -1062,8 +1095,13 @@ function HeroSummary({ item, onShare, initialInteraction, onSupportChange }: { i
       return;
     }
     interaction.toggle(type);
-    if (type === "support") onSupportChange?.(!isSupported); // به‌روزرسانی لحظه‌ایِ نشانگرِ «شما همراه شدید»
+    if (type === "support") onSupportChange?.(!isSupported);
   };
+  const trustNotes = [
+    "پرداخت فقط پس از فعال‌سازی همراهی توسط رواج",
+    item.fundingModel ? `مدل تأمین مالی: ${item.fundingModel}` : "شرایط تأمین مالی پیش از پرداخت نمایش داده می‌شود",
+    item.refundPolicy || "شرایط تحویل و بازگشت وجه باید توسط سازنده شفاف اعلام شود",
+  ];
 
   return (
     <div className="flex h-full flex-col rounded-[1.35rem] border border-slate-200/75 bg-white p-4 shadow-[0_12px_34px_rgba(15,23,42,0.045)] sm:rounded-[1.65rem] sm:p-5 sm:shadow-[0_18px_50px_rgba(15,23,42,0.055)]" dir="rtl">
@@ -1114,10 +1152,10 @@ function HeroSummary({ item, onShare, initialInteraction, onSupportChange }: { i
           قبل از همراهی بدان
         </h3>
         <ul className="space-y-2 text-right text-xs leading-6 text-slate-600">
-          {["پرداخت امن و بدون کارمزد", "در صورت عدم تحقق هدف، بازگشت وجه", "به‌روزرسانی منظم و شفاف"].map((item) => (
-            <li key={item} className="flex items-center gap-2">
-              <Check className="h-4 w-4 shrink-0 text-violet-600" />
-              <span>{item}</span>
+          {trustNotes.map((note) => (
+            <li key={note} className="flex items-start gap-2">
+              <Check className="mt-1 h-4 w-4 shrink-0 text-violet-600" />
+              <span>{note}</span>
             </li>
           ))}
         </ul>
@@ -1127,20 +1165,52 @@ function HeroSummary({ item, onShare, initialInteraction, onSupportChange }: { i
   );
 }
 
+function LinkedCampaignContext({ item }: { item: HamrahiSummary }) {
+  const links = [
+    item.linkedNeed ? { kind: "نیاز مبدا", href: `/needs/${encodeURIComponent(item.linkedNeed.slug)}`, title: item.linkedNeed.title, subtitle: item.linkedNeed.subtitle, icon: Target } : null,
+    item.linkedProduct ? { kind: "محصول مرتبط", href: `/products/${encodeURIComponent(item.linkedProduct.slug)}`, title: item.linkedProduct.title, subtitle: item.linkedProduct.subtitle, icon: PackageCheck } : null,
+  ].filter((value): value is NonNullable<typeof value> => Boolean(value));
+  if (!links.length) return null;
+  return (
+    <section className="grid gap-3 sm:grid-cols-2" dir="rtl" aria-label="ارتباط‌های همراهی">
+      {links.map((link) => {
+        const Icon = link.icon;
+        return (
+          <Link key={link.href} href={link.href} className="group flex items-center gap-3 rounded-3xl border border-violet-100 bg-white p-4 text-right shadow-sm transition hover:-translate-y-0.5 hover:border-violet-300 hover:shadow-lg hover:shadow-violet-100/60">
+            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-violet-50 text-violet-700 ring-1 ring-violet-100"><Icon className="h-5 w-5" /></span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[10px] font-black text-violet-600">{link.kind}</span>
+              <span className="mt-1 block truncate text-sm font-black text-slate-900">{link.title}</span>
+              {link.subtitle ? <span className="mt-0.5 block truncate text-xs font-bold text-slate-500">{link.subtitle}</span> : null}
+            </span>
+            <ArrowLeft className="h-4 w-4 shrink-0 text-slate-300 transition group-hover:-translate-x-1 group-hover:text-violet-600" />
+          </Link>
+        );
+      })}
+    </section>
+  );
+}
+
 function ProgressStrip({ item, rank, supporters, youSupport }: { item: HamrahiSummary; rank?: { rank: number; total: number } | null; supporters?: CampaignSupportersData | null; youSupport?: boolean }) {
-  // آواتارهای واقعیِ آخرین همراهان (در صورت نبود، فال‌بک حروف نمونه)
   const realRecent = supporters?.recent ?? [];
-  const recentSupporters = realRecent.length ? realRecent.slice(0, 5).map((s) => s.initial) : ["س", "ح", "م", "ع", "ن"];
-  const extraSupporters = Math.max(0, (supporters?.count ?? item.companions) - recentSupporters.length);
-  const fa = (n: number) => new Intl.NumberFormat("fa-IR").format(n);
-  const progress = Math.min(100, Math.round((item.collected / Math.max(1, item.goal)) * 100));
-  const avgSupport = item.companions > 0 ? Math.round(item.collected / item.companions) : 0;
+  const recentSupporters = realRecent.slice(0, 5).map((supporter) => supporter.initial);
+  const supporterCount = supporters?.count ?? item.companions;
+  const extraSupporters = Math.max(0, supporterCount - recentSupporters.length);
+  const fa = (value: number) => new Intl.NumberFormat("fa-IR").format(value);
+  const progress = item.goal > 0 ? Math.min(100, Math.round((item.collected / item.goal) * 100)) : 0;
+  const remaining = Math.max(0, item.goal - item.collected);
+  const ended = item.daysLeft <= 0;
+  const funded = item.goal > 0 && item.collected >= item.goal;
+  const fundingState = funded
+    ? { eyebrow: "هدف تأمین شد", title: "همراهی وارد مرحله اجرا شده است", description: "از اینجا به بعد، گزارش پیشرفت و وضعیت تحویل هدیه‌ها باید توسط سازنده به‌روز شود.", icon: CheckCircle2 }
+    : ended
+      ? { eyebrow: "مهلت پایان یافته", title: "دوره جذب همراه به پایان رسیده است", description: "نتیجه نهایی و تصمیم بعدی سازنده را در بخش آپدیت‌ها دنبال کن.", icon: Clock3 }
+      : { eyebrow: "هدف بعدی", title: "رسیدن به هدف مالی", description: `${fa(remaining)} تومان تا تکمیل هدف این همراهی باقی مانده است.`, icon: Target };
+  const FundingIcon = fundingState.icon;
   const quickStats = [
-    { value: `${fa(item.companions)} همراه`, label: "تا امروز" },
-    { value: `${fa(item.daysLeft)} روز`, label: "مانده تا پایان" },
-    rank
-      ? { value: `#${fa(rank.rank)}`, label: `رتبه در همراهی‌ها (از ${fa(rank.total)})` }
-      : { value: `${fa(avgSupport)} تومان`, label: "میانگین همراهی" },
+    { value: `${fa(supporterCount)} همراه`, label: "همراه مالی" },
+    { value: ended ? "پایان یافته" : `${fa(item.daysLeft)} روز`, label: ended ? "وضعیت مهلت" : "مانده تا پایان" },
+    rank ? { value: `#${fa(rank.rank)}`, label: `رتبه از ${fa(rank.total)}` } : { value: `${fa(remaining)} تومان`, label: "مانده تا هدف" },
   ];
 
   return (
@@ -1152,27 +1222,16 @@ function ProgressStrip({ item, rank, supporters, youSupport }: { item: HamrahiSu
             <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
               <div className="text-right">
                 <div className="inline-flex items-center gap-2 rounded-full border border-violet-100 bg-violet-50 px-3 py-1 text-xs font-extrabold text-violet-700">
-                  <TrendingUp className="h-4 w-4" />
-                  وضعیت همراهی این ایده
+                  <TrendingUp className="h-4 w-4" /> وضعیت تأمین مالی
                 </div>
-                <h3 className="mt-3 text-xl font-black text-slate-950 md:text-2xl">
-                  {fa(progress)}٪ مسیر همراهی تکمیل شده
-                </h3>
-                <p className="mt-2 text-sm font-semibold leading-7 text-slate-500">
-                  {fa(item.collected)} تومان از هدف {fa(item.goal)} تومان جمع‌آوری شده است.
-                </p>
+                <h3 className="mt-3 text-xl font-black text-slate-950 md:text-2xl">{fa(progress)}٪ از هدف تأمین شده</h3>
+                <p className="mt-2 text-sm font-semibold leading-7 text-slate-500">{fa(item.collected)} تومان از هدف {fa(item.goal)} تومان جمع‌آوری شده است.</p>
               </div>
-
               <div className="flex w-full items-center gap-3 rounded-3xl border border-violet-100 bg-white px-4 py-3 shadow-[0_10px_28px_rgba(109,40,217,0.06)] md:w-auto">
                 <div className="relative grid h-16 w-16 shrink-0 place-items-center rounded-full" style={{ background: `conic-gradient(#6d28d9 0 ${progress}%, #ede9fe ${progress}% 100%)` }}>
-                  <div className="grid h-12 w-12 place-items-center rounded-full bg-white text-center">
-                    <span className="text-lg font-black text-slate-950">{fa(progress)}٪</span>
-                  </div>
+                  <div className="grid h-12 w-12 place-items-center rounded-full bg-white text-center"><span className="text-lg font-black text-slate-950">{fa(progress)}٪</span></div>
                 </div>
-                <div className="text-right">
-                  <p className="text-xs font-bold text-slate-400">تکمیل شده</p>
-                  <p className="mt-1 text-sm font-black text-slate-900">تا هدف بعدی نزدیکیم</p>
-                </div>
+                <div className="text-right"><p className="text-xs font-bold text-slate-400">مرحله فعلی</p><p className="mt-1 text-sm font-black text-slate-900">{item.stage}</p></div>
               </div>
             </div>
 
@@ -1181,8 +1240,8 @@ function ProgressStrip({ item, rank, supporters, youSupport }: { item: HamrahiSu
                 <div className="h-full rounded-full bg-violet-700 shadow-[0_8px_22px_rgba(109,40,217,0.24)]" style={{ width: `${progress}%` }} />
               </div>
               <div className="mt-3 flex flex-col gap-2 text-xs font-bold text-slate-500 sm:flex-row sm:items-center sm:justify-between">
-                <span>شروع مسیر: اعتبارسنجی و جذب همراه</span>
-                <span className="text-violet-700">گام بعدی: انتشار نسخه بتا عمومی</span>
+                <span>{item.campaignType ? `نوع همراهی: ${item.campaignType}` : "دعوت به همراهی"}</span>
+                <span className="text-violet-700">{item.fundingModel ? `مدل مالی: ${item.fundingModel}` : "شرایط مالی در جزئیات ثبت شده است"}</span>
               </div>
             </div>
 
@@ -1191,52 +1250,31 @@ function ProgressStrip({ item, rank, supporters, youSupport }: { item: HamrahiSu
                 {quickStats.map((stat, index) => (
                   <div key={stat.label} className="flex items-center gap-4">
                     {index !== 0 ? <span className="hidden h-8 w-px bg-violet-100 sm:block" /> : null}
-                    <div className="text-right">
-                      <p className="text-sm font-black text-slate-950">{stat.value}</p>
-                      <p className="mt-1 text-xs font-bold text-slate-400">{stat.label}</p>
-                    </div>
+                    <div className="text-right"><p className="text-sm font-black text-slate-950">{stat.value}</p><p className="mt-1 text-xs font-bold text-slate-400">{stat.label}</p></div>
                   </div>
                 ))}
               </div>
 
               <div className="flex w-full items-center justify-between gap-3 rounded-2xl bg-violet-50 px-3 py-2 xl:w-auto xl:justify-start">
-                <span className="text-xs font-extrabold text-violet-700">{youSupport ? "شما هم همراه شدید ✓" : "آخرین همراه‌ها"}</span>
-                <div className="flex -space-x-2 space-x-reverse">
-                  {recentSupporters.map((avatar, i) => (
-                    <Avatar key={`${avatar}-${i}`} label={avatar} className="h-8 w-8 border-2 border-white text-[11px]" />
-                  ))}
-                  {extraSupporters > 0 ? (
-                    <span className="grid h-8 min-w-8 place-items-center rounded-full border-2 border-white bg-white px-2 text-[10px] font-black text-violet-700">
-                      +{fa(extraSupporters)}
-                    </span>
-                  ) : null}
-                </div>
+                <span className="text-xs font-extrabold text-violet-700">{youSupport ? "شما هم همراه شدید ✓" : recentSupporters.length ? "آخرین همراه‌ها" : "هنوز همراه مالی ثبت نشده"}</span>
+                {recentSupporters.length ? (
+                  <div className="flex -space-x-2 space-x-reverse">
+                    {recentSupporters.map((avatar, index) => <Avatar key={`${avatar}-${index}`} label={avatar} className="h-8 w-8 border-2 border-white text-[11px]" />)}
+                    {extraSupporters > 0 ? <span className="grid h-8 min-w-8 place-items-center rounded-full border-2 border-white bg-white px-2 text-[10px] font-black text-violet-700">+{fa(extraSupporters)}</span> : null}
+                  </div>
+                ) : null}
               </div>
             </div>
           </div>
 
           <div className="flex flex-col justify-between rounded-3xl border border-violet-100 bg-violet-50/70 p-4 text-right sm:p-5">
             <div className="flex items-start justify-between gap-4">
-              <div>
-                <p className="text-xs font-bold text-slate-500">گام بعدی</p>
-                <h4 className="mt-2 text-lg font-black text-slate-950">انتشار نسخه بتا عمومی</h4>
-                <p className="mt-3 text-sm font-semibold leading-7 text-slate-500">
-                  با رسیدن به هدف مالی، دسترسی نسخه بتا برای همراهان فعال می‌شود.
-                </p>
-              </div>
-              <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-white text-violet-700 shadow-[0_10px_24px_rgba(109,40,217,0.08)]">
-                <Target className="h-6 w-6" />
-              </div>
+              <div><p className="text-xs font-bold text-slate-500">{fundingState.eyebrow}</p><h4 className="mt-2 text-lg font-black text-slate-950">{fundingState.title}</h4><p className="mt-3 text-sm font-semibold leading-7 text-slate-500">{fundingState.description}</p></div>
+              <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-white text-violet-700 shadow-[0_10px_24px_rgba(109,40,217,0.08)]"><FundingIcon className="h-6 w-6" /></div>
             </div>
-
             <div className="mt-5 rounded-2xl border border-white/80 bg-white p-3">
-              <div className="flex items-center justify-between gap-3 text-xs font-bold text-slate-500">
-                <span>مانده تا گام بعدی</span>
-                <span className="text-violet-700">۳۰۸٬۰۰۰٬۰۰۰ تومان</span>
-              </div>
-              <div className="mt-3 h-2 overflow-hidden rounded-full bg-violet-100" dir="rtl">
-                <div className="h-full w-[74%] rounded-full bg-violet-600" />
-              </div>
+              <div className="flex items-center justify-between gap-3 text-xs font-bold text-slate-500"><span>{funded ? "مبلغ تأمین‌شده" : "مانده تا هدف"}</span><span className="text-violet-700">{fa(funded ? item.collected : remaining)} تومان</span></div>
+              <div className="mt-3 h-2 overflow-hidden rounded-full bg-violet-100" dir="rtl"><div className="h-full rounded-full bg-violet-600" style={{ width: `${progress}%` }} /></div>
             </div>
           </div>
         </div>
@@ -1495,25 +1533,19 @@ function ProductIntro({ intro = defaultProductIntroTemplate }: { intro?: Product
   );
 }
 
-function SupportPackages({ selectedPackage, onSelect, campaignSlug, campaignTitle, packages }: { selectedPackage: string; onSelect: (id: string) => void; campaignSlug?: string; campaignTitle?: string; packages?: SupportPackage[] }) {
-  const goToPayment = (price: string, packageTitle: string) => {
+function SupportPackages({ selectedPackage, onSelect, campaignSlug, campaignTitle, packages, paymentEnabled = false, paymentUnavailableLabel = "پرداخت هنوز فعال نیست" }: { selectedPackage: string; onSelect: (id: string) => void; campaignSlug?: string; campaignTitle?: string; packages?: SupportPackage[]; paymentEnabled?: boolean; paymentUnavailableLabel?: string }) {
+  const goToPayment = (price: string, packageTitle: string, rewardId: string) => {
     if (!campaignSlug) return;
     const title = `همراهی ${campaignTitle ?? ""} — ${packageTitle}`.trim();
-    window.location.href = `/payment/gateway?amount=${encodeURIComponent(price)}&title=${encodeURIComponent(title)}&campaign=${encodeURIComponent(campaignSlug)}`;
+    window.location.href = `/payment/gateway?amount=${encodeURIComponent(price)}&title=${encodeURIComponent(title)}&campaign=${encodeURIComponent(campaignSlug)}&reward=${encodeURIComponent(rewardId)}`;
   };
-  const availablePackages = packages?.length ? packages : supportPackages;
+  const availablePackages = packages ?? [];
   const [showAllGifts, setShowAllGifts] = useState(false);
   const [giftTab, setGiftTab] = useState<"all" | "starter" | "popular" | "vip">("all");
 
   // مبلغِ فارسیِ پلن را به عدد تبدیل می‌کند تا مرتب‌سازی درست انجام شود
   const priceOf = (p: SupportPackage) => Number(String(p.price).replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))).replace(/[^\d]/g, "")) || 0;
-  const previewPackageIds = ["gold", "silver", "pro", "basic"];
-  const previewPackages = (packages?.length
-    ? availablePackages.slice(0, 4)
-    : previewPackageIds
-        .map((id) => availablePackages.find((item) => item.id === id))
-        .filter((item): item is SupportPackage => Boolean(item)))
-    .sort((a, b) => priceOf(a) - priceOf(b)); // از کم‌ترین به بیشترین
+  const previewPackages = availablePackages.slice(0, 4).sort((a, b) => priceOf(a) - priceOf(b));
   const filteredPackages = giftTab === "all" ? availablePackages : availablePackages.filter((item) => item.category === giftTab);
 
   const giftTabs = [
@@ -1524,7 +1556,8 @@ function SupportPackages({ selectedPackage, onSelect, campaignSlug, campaignTitl
   ] as const;
 
   // پلنِ انتخاب‌شده برای نوارِ پرداخت: اول انتخاب، بعد پرداخت (نه پرداختِ مستقیم با یک کلیک).
-  const selectedItem = availablePackages.find((item) => item.id === selectedPackage) ?? availablePackages[0] ?? null;
+  const selectablePackages = availablePackages.filter((item) => !item.soldOut);
+  const selectedItem = selectablePackages.find((item) => item.id === selectedPackage) ?? selectablePackages[0] ?? null;
   const SelectedIcon = selectedItem?.icon ?? Gift;
 
   const paymentCta = selectedItem ? (
@@ -1544,16 +1577,17 @@ function SupportPackages({ selectedPackage, onSelect, campaignSlug, campaignTitl
       <AnimatedButton
         icon={ArrowLeft}
         variant="solid"
-        onClick={() => goToPayment(selectedItem.price, selectedItem.title)}
+        onClick={() => paymentEnabled && goToPayment(selectedItem.price, selectedItem.title, selectedItem.id)}
+        disabled={!paymentEnabled || selectedItem.soldOut}
         className="w-full sm:w-auto sm:min-w-[210px]"
       >
-        ادامه به پرداخت
+        {selectedItem.soldOut ? "ظرفیت تکمیل شده" : paymentEnabled ? "ادامه به پرداخت" : paymentUnavailableLabel}
       </AnimatedButton>
     </div>
   ) : (
     <div className="mt-6 flex items-center justify-center gap-2 rounded-[1.75rem] border border-dashed border-violet-200 bg-violet-50/40 px-4 py-5 text-center text-sm font-bold text-slate-500">
       <Gift className="h-4 w-4 shrink-0 text-violet-400" />
-      ابتدا یک پلن همراهی را انتخاب کن تا دکمه پرداخت فعال شود.
+      {availablePackages.length ? "ظرفیت همه سطح‌های همراهی تکمیل شده است." : "سازنده هنوز هدیه یا حداقل مبلغی برای همراهی تعریف نکرده است."}
     </div>
   );
 
@@ -1566,7 +1600,7 @@ function SupportPackages({ selectedPackage, onSelect, campaignSlug, campaignTitl
             انتخاب سطح همراهی
           </span>
           <h2 className="text-2xl font-black text-slate-950 md:text-3xl">هدیه‌های همراهی</h2>
-          <p className="mt-2 text-sm leading-7 text-slate-500">چهار پیشنهاد اصلی را سریع مقایسه کن؛ برای دیدن همه پلن‌ها، پنل کامل را باز کن.</p>
+          <p className="mt-2 text-sm leading-7 text-slate-500">سطح همراهی مناسب را انتخاب کن و جزئیات هدیه، مبلغ و زمان تحویل را پیش از پرداخت ببین.</p>
         </div>
       </div>
 
@@ -1574,7 +1608,7 @@ function SupportPackages({ selectedPackage, onSelect, campaignSlug, campaignTitl
         {previewPackages.map((item, index) => {
           const Icon = item.icon;
           const selected = (selectedPackage || selectedItem?.id) === item.id;
-          const highlighted = item.id === "silver";
+          const highlighted = item.category === "popular" || index === 1;
           const t = toneClasses[item.tone];
 
           return (
@@ -1587,6 +1621,7 @@ function SupportPackages({ selectedPackage, onSelect, campaignSlug, campaignTitl
                   : "border-violet-100 hover:border-violet-200 hover:shadow-[0_18px_40px_rgba(76,29,149,0.08)]",
                 item.badge && "pt-11 xl:pt-12",
                 selected && "border-violet-600 ring-2 ring-violet-500 ring-offset-2 shadow-[0_22px_55px_rgba(124,58,237,0.2)]",
+                item.soldOut && "opacity-70",
               )}
               style={{ animationDelay: `${index * 70}ms` }}
             >
@@ -1613,6 +1648,7 @@ function SupportPackages({ selectedPackage, onSelect, campaignSlug, campaignTitl
                 <div>
                   <h3 className="text-lg font-black text-slate-950 xl:text-xl">{item.title}</h3>
                   <p className="mt-2 text-lg font-black text-violet-700 lg:text-xl xl:text-2xl">{item.price}</p>
+                  {item.limit ? <p className={cn("mt-1 text-[10px] font-black", item.soldOut ? "text-rose-600" : "text-slate-400")}>{item.soldOut ? "ظرفیت تکمیل شده" : `${toPersianDigits(item.remaining ?? item.limit)} ظرفیت باقی‌مانده`}</p> : null}
                 </div>
                 <span
                   className={cn(
@@ -1639,10 +1675,11 @@ function SupportPackages({ selectedPackage, onSelect, campaignSlug, campaignTitl
                 icon={selected ? CheckCircle2 : PackageCheck}
                 variant={selected ? "solid" : "ghost"}
                 active={selected}
-                onClick={() => onSelect(item.id)}
+                onClick={() => !item.soldOut && onSelect(item.id)}
+                disabled={item.soldOut}
                 className="relative mt-6 w-full"
               >
-                {selected ? "انتخاب شد" : "انتخاب این پلن"}
+                {item.soldOut ? "تکمیل ظرفیت" : selected ? "انتخاب شد" : "انتخاب این پلن"}
               </AnimatedButton>
             </article>
           );
@@ -1707,6 +1744,7 @@ function SupportPackages({ selectedPackage, onSelect, campaignSlug, campaignTitl
                   className={cn(
                     "gift-list-card group rounded-3xl border bg-white p-4 text-right transition duration-300 hover:-translate-y-1 hover:border-violet-200 hover:shadow-[0_16px_36px_rgba(76,29,149,0.08)]",
                     selected ? "border-violet-500 ring-2 ring-violet-200" : "border-violet-100",
+                    item.soldOut && "opacity-70",
                   )}
                   style={{ animationDelay: `${index * 45}ms` }}
                 >
@@ -1717,6 +1755,7 @@ function SupportPackages({ selectedPackage, onSelect, campaignSlug, campaignTitl
                         {item.badge ? <span className="rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-black text-violet-700">{item.badge}</span> : null}
                       </div>
                       <p className="mt-1 text-xl font-black text-violet-700">{item.price}</p>
+                      {item.limit ? <p className={cn("mt-1 text-[10px] font-black", item.soldOut ? "text-rose-600" : "text-slate-400")}>{item.soldOut ? "ظرفیت تکمیل شده" : `${toPersianDigits(item.remaining ?? item.limit)} ظرفیت باقی‌مانده`}</p> : null}
                     </div>
                     <span className={cn("grid h-11 w-11 shrink-0 place-items-center rounded-2xl", t.icon)}>
                       <Icon className="h-5 w-5" />
@@ -1743,10 +1782,11 @@ function SupportPackages({ selectedPackage, onSelect, campaignSlug, campaignTitl
                     icon={PackageCheck}
                     variant={selected ? "solid" : "ghost"}
                     active={selected}
-                    onClick={() => onSelect(item.id)}
+                    onClick={() => !item.soldOut && onSelect(item.id)}
+                    disabled={item.soldOut}
                     className="mt-4 w-full"
                   >
-                    {selected ? "انتخاب شده" : "انتخاب این پلن"}
+                    {item.soldOut ? "تکمیل ظرفیت" : selected ? "انتخاب شده" : "انتخاب این پلن"}
                   </AnimatedButton>
                 </article>
               );
@@ -2593,7 +2633,7 @@ function DiscussionsSection() {
 
 type FaqEntry = { id: string; q: string; a: string };
 
-function QuestionsSection({ slug, isOwner }: { slug?: string; isOwner?: boolean }) {
+function QuestionsSection({ slug, isOwner, fundingModel, refundPolicy }: { slug?: string; isOwner?: boolean; fundingModel?: string; refundPolicy?: string }) {
   const [items, setItems] = useState<FaqEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [openId, setOpenId] = useState<string>("");
@@ -2641,15 +2681,18 @@ function QuestionsSection({ slug, isOwner }: { slug?: string; isOwner?: boolean 
         <p className="mt-2 max-w-3xl text-sm leading-7 text-slate-500">پاسخ سازنده به پرسش‌های مهم دربارهٔ این همراهی.</p>
       </div>
 
-      <div className="mb-4 rounded-3xl border border-emerald-100 bg-emerald-50/60 p-4 text-right">
-        <div className="flex items-start gap-3">
-          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-white text-emerald-700"><ShieldCheck className="h-5 w-5" /></span>
-          <div>
-            <p className="text-sm font-black text-slate-950">مهم‌ترین نکته</p>
-            <p className="mt-1 text-sm leading-7 text-slate-600">اگر پروژه به حداقل هدف نرسد، مبلغ همراهی طبق قوانین رواج بازگردانده می‌شود.</p>
+      {(fundingModel || refundPolicy) ? (
+        <div className="mb-4 rounded-3xl border border-emerald-100 bg-emerald-50/60 p-4 text-right">
+          <div className="flex items-start gap-3">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-white text-emerald-700"><ShieldCheck className="h-5 w-5" /></span>
+            <div>
+              <p className="text-sm font-black text-slate-950">شرایط مالی این همراهی</p>
+              {fundingModel ? <p className="mt-1 text-xs font-black text-emerald-700">مدل تأمین مالی: {fundingModel}</p> : null}
+              {refundPolicy ? <p className="mt-2 whitespace-pre-line text-sm leading-7 text-slate-600">{refundPolicy}</p> : null}
+            </div>
           </div>
         </div>
-      </div>
+      ) : null}
 
       {isOwner ? (
         <div className="mb-5 rounded-2xl border border-violet-200 bg-violet-50/50 p-4">
@@ -2698,18 +2741,18 @@ function QuestionsSection({ slug, isOwner }: { slug?: string; isOwner?: boolean 
   );
 }
 
-function FinalCta() {
+function FinalCta({ title, paymentOpen, hasPackages }: { title: string; paymentOpen: boolean; hasPackages: boolean }) {
   const scrollTo = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
   return (
     <section className="overflow-hidden rounded-[1.5rem] border border-violet-100 bg-violet-50/55 p-4 sm:p-6 md:rounded-[2rem] md:p-8" dir="rtl">
       <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
         <div className="max-w-3xl text-center md:text-right">
-          <h2 className="text-2xl font-black text-slate-950 md:text-3xl">اگر این ابزار برایت مفید است, همراهش شو</h2>
-          <p className="mt-3 text-sm leading-7 text-slate-500">با همراهی تو، ساخت محصول سریع‌تر جلو می‌رود و نسخه بهتر زودتر به دست فروشگاه‌های اینستاگرامی می‌رسد.</p>
+          <h2 className="text-2xl font-black text-slate-950 md:text-3xl">مسیر «{title}» را دنبال کن</h2>
+          <p className="mt-3 text-sm leading-7 text-slate-500">حمایت، گفت‌وگو و گزارش‌های سازنده کمک می‌کنند تصمیم آگاهانه‌تری برای همراهی بگیری.</p>
         </div>
         <div className="mx-auto flex w-full flex-col gap-3 md:mx-0 md:w-[300px] lg:w-[330px]">
-          <AnimatedButton icon={Heart} className="w-full" onClick={() => scrollTo("hamrahi-top")}>حمایت از این ایده</AnimatedButton>
-          <AnimatedButton icon={Gift} variant="ghost" className="w-full" onClick={() => scrollTo("gifts")}>مشاهده هدیه‌ها</AnimatedButton>
+          <AnimatedButton icon={paymentOpen && hasPackages ? Gift : Heart} className="w-full" onClick={() => scrollTo(paymentOpen && hasPackages ? "gifts" : "hamrahi-top")}>{paymentOpen && hasPackages ? "انتخاب سطح همراهی" : "مشاهده وضعیت همراهی"}</AnimatedButton>
+          <AnimatedButton icon={Bell} variant="ghost" className="w-full" onClick={() => scrollTo("tab-panel")}>دنبال کردن گزارش‌ها</AnimatedButton>
         </div>
       </div>
     </section>
@@ -3598,21 +3641,58 @@ function CampaignDiscussions({ slug }: { slug: string }) {
   );
 }
 
-export function ActiveTabPanel({ activeTab, slug, supporters, youSupport, isOwner, campaign }: { activeTab: string; slug?: string; supporters?: CampaignSupportersData | null; youSupport?: boolean; isOwner?: boolean; campaign?: { title: string; subtitle: string; description: string } }) {
-  // معرفیِ واقعی از داده‌ی کمپین ساخته می‌شود؛ در نبودِ آن، قالب پیش‌فرض
-  const intro: ProductIntroTemplate | undefined = campaign && campaign.description?.trim()
-    ? {
-        ...defaultProductIntroTemplate,
-        eyebrow: "معرفی این همراهی",
-        title: campaign.title,
-        subtitle: campaign.subtitle || defaultProductIntroTemplate.subtitle,
-        bodyTitle: `${campaign.title} چیست و چرا ساخته می‌شود؟`,
-        paragraphs: campaign.description.split(/\n+/).map((p) => p.trim()).filter(Boolean),
-      }
-    : undefined;
+function CampaignOverview({ item }: { item: Pick<HamrahiSummary, "title" | "subtitle" | "description" | "whyNow" | "risks" | "refundPolicy" | "campaignType" | "fundingModel" | "stage" | "minPledge" | "deliveryDate" | "giftStatus"> }) {
+  const paragraphs = item.description.split(/\n+/).map((paragraph) => paragraph.trim()).filter(Boolean);
+  const facts = [
+    item.campaignType ? { label: "نوع همراهی", value: item.campaignType, icon: Heart } : null,
+    item.fundingModel ? { label: "مدل تأمین مالی", value: item.fundingModel, icon: WalletCards } : null,
+    item.stage ? { label: "مرحله ساخت", value: item.stage, icon: Rocket } : null,
+    item.minPledge ? { label: "حداقل همراهی", value: `${item.minPledge.toLocaleString("fa-IR")} تومان`, icon: CircleDollarSign } : null,
+    item.deliveryDate ? { label: "زمان تحویل", value: new Date(item.deliveryDate).toLocaleDateString("fa-IR"), icon: Clock3 } : null,
+    item.giftStatus ? { label: "وضعیت هدیه", value: item.giftStatus, icon: Gift } : null,
+  ].filter((fact): fact is NonNullable<typeof fact> => Boolean(fact));
+  const details = [
+    item.whyNow ? { title: "چرا الان؟", body: item.whyNow, icon: Lightbulb, tone: "bg-amber-50 text-amber-700 ring-amber-100" } : null,
+    item.risks ? { title: "ریسک‌ها و محدودیت‌ها", body: item.risks, icon: ShieldCheck, tone: "bg-rose-50 text-rose-700 ring-rose-100" } : null,
+    item.refundPolicy ? { title: "شرایط بازگشت وجه", body: item.refundPolicy, icon: WalletCards, tone: "bg-emerald-50 text-emerald-700 ring-emerald-100" } : null,
+  ].filter((detail): detail is NonNullable<typeof detail> => Boolean(detail));
+
+  return (
+    <SectionCard id="intro" className="scroll-mt-24 p-4 sm:p-5 md:scroll-mt-28 md:p-8" dir="rtl">
+      <div className="max-w-4xl text-right">
+        <span className="inline-flex items-center gap-2 rounded-full bg-violet-50 px-4 py-2 text-xs font-black text-violet-700"><Info className="h-4 w-4" /> درباره این همراهی</span>
+        <h2 className="mt-4 text-2xl font-black text-slate-950 md:text-3xl">{item.title}</h2>
+        {item.subtitle ? <p className="mt-2 text-sm font-bold leading-7 text-violet-700">{item.subtitle}</p> : null}
+        <div className="mt-5 space-y-4 text-sm font-semibold leading-8 text-slate-600">
+          {(paragraphs.length ? paragraphs : ["سازنده هنوز شرح تکمیلی این همراهی را ثبت نکرده است."]).map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
+        </div>
+      </div>
+
+      {facts.length ? (
+        <div className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {facts.map((fact) => {
+            const Icon = fact.icon;
+            return <div key={fact.label} className="flex items-center gap-3 rounded-2xl border border-violet-100 bg-violet-50/45 p-4 text-right"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white text-violet-700 shadow-sm"><Icon className="h-4.5 w-4.5" /></span><div><p className="text-[10px] font-black text-slate-400">{fact.label}</p><p className="mt-1 text-sm font-black text-slate-800">{fact.value}</p></div></div>;
+          })}
+        </div>
+      ) : null}
+
+      {details.length ? (
+        <div className="mt-6 grid gap-4 lg:grid-cols-3">
+          {details.map((detail) => {
+            const Icon = detail.icon;
+            return <article key={detail.title} className="rounded-3xl border border-slate-100 bg-white p-5 text-right shadow-sm"><span className={cn("grid h-11 w-11 place-items-center rounded-2xl ring-1", detail.tone)}><Icon className="h-5 w-5" /></span><h3 className="mt-4 text-sm font-black text-slate-950">{detail.title}</h3><p className="mt-2 whitespace-pre-line text-sm font-semibold leading-7 text-slate-600">{detail.body}</p></article>;
+          })}
+        </div>
+      ) : null}
+    </SectionCard>
+  );
+}
+
+export function ActiveTabPanel({ activeTab, slug, supporters, youSupport, isOwner, campaign }: { activeTab: string; slug?: string; supporters?: CampaignSupportersData | null; youSupport?: boolean; isOwner?: boolean; campaign?: HamrahiSummary }) {
   return (
     <div id="tab-panel" className="tab-panel" dir="rtl">
-      {activeTab === "intro" ? <ProductIntro intro={intro} /> : null}
+      {activeTab === "intro" && campaign ? <CampaignOverview item={campaign} /> : null}
       {activeTab === "supporters" ? <SupportersSection liveSupporters={supporters} youSupport={youSupport} /> : null}
       {activeTab === "roadmap" ? <RoadmapSection slug={slug} isOwner={isOwner} /> : null}
       {activeTab === "updates" ? <UpdatesSection slug={slug} isOwner={isOwner} /> : null}
@@ -3627,21 +3707,25 @@ function PersistentDecisionSections({
   campaignSlug,
   campaignTitle,
   packages,
+  paymentEnabled,
+  paymentUnavailableLabel,
 }: {
   selectedPackage: string;
   onSelectPackage: (id: string) => void;
   campaignSlug?: string;
   campaignTitle?: string;
   packages?: SupportPackage[];
+  paymentEnabled?: boolean;
+  paymentUnavailableLabel?: string;
 }) {
   return (
     <div className="space-y-6" dir="rtl">
-      <SupportPackages selectedPackage={selectedPackage} onSelect={onSelectPackage} campaignSlug={campaignSlug} campaignTitle={campaignTitle} packages={packages} />
+      <SupportPackages selectedPackage={selectedPackage} onSelect={onSelectPackage} campaignSlug={campaignSlug} campaignTitle={campaignTitle} packages={packages} paymentEnabled={paymentEnabled} paymentUnavailableLabel={paymentUnavailableLabel} />
     </div>
   );
 }
 
-function HamrahiDetailFunctionalPageContent({ mediaItems = defaultHamrahiMediaItems }: { mediaItems?: HamrahiMediaItem[] }) {
+function HamrahiDetailFunctionalPageContent() {
   const params = useParams<{ slug: string }>();
   const [item, setItem] = useState<HamrahiSummary | null | undefined>(undefined);
   const [interactionSeed, setInteractionSeed] = useState<{ state?: { save: boolean; support: boolean; follow: boolean; vote: boolean }; loggedIn?: boolean } | undefined>(undefined);
@@ -3650,7 +3734,7 @@ function HamrahiDetailFunctionalPageContent({ mediaItems = defaultHamrahiMediaIt
   const [isOwner, setIsOwner] = useState(false);
   const [youSupport, setYouSupport] = useState(false);
   const [activeTab, setActiveTab] = useState<string>("intro");
-  const [selectedPackage, setSelectedPackage] = useState("silver");
+  const [selectedPackage, setSelectedPackage] = useState("");
 
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: "auto" });
@@ -3735,6 +3819,8 @@ function HamrahiDetailFunctionalPageContent({ mediaItems = defaultHamrahiMediaIt
 
   const liveMediaItems = mediaItemsFromCampaign(item);
   const liveSupportPackages = supportPackagesFromCampaign(item);
+  const paymentOpen = Boolean(item.paymentEnabled && item.daysLeft > 0 && item.goal > 0);
+  const paymentUnavailableLabel = item.daysLeft <= 0 ? "مهلت همراهی پایان یافته" : "پرداخت هنوز فعال نیست";
 
   return (
     <main
@@ -3747,42 +3833,22 @@ function HamrahiDetailFunctionalPageContent({ mediaItems = defaultHamrahiMediaIt
         <section id="hamrahi-top" className="relative overflow-visible scroll-mt-24" dir="rtl">
           <div className="grid gap-4 lg:grid-cols-[minmax(320px,420px)_minmax(0,1fr)] xl:grid-cols-[minmax(360px,470px)_minmax(0,1fr)] 2xl:grid-cols-[minmax(390px,490px)_minmax(0,1fr)]">
             <HeroSummary item={item} onShare={handleShare} initialInteraction={interactionSeed} onSupportChange={setYouSupport} />
-            <MediaGallery items={liveMediaItems.length ? liveMediaItems : mediaItems} />
+            <MediaGallery items={liveMediaItems} />
           </div>
         </section>
 
         <ProgressStrip item={item} rank={rank} supporters={supporters} youSupport={youSupport} />
+        <LinkedCampaignContext item={item} />
         <Tabs activeTab={activeTab} onTabClick={handleTabClick} />
-        <ActiveTabPanel activeTab={activeTab} slug={item.slug} supporters={supporters} youSupport={youSupport} isOwner={isOwner} campaign={{ title: item.title, subtitle: item.subtitle, description: item.description }} />
-        <PersistentDecisionSections selectedPackage={selectedPackage} onSelectPackage={setSelectedPackage} campaignSlug={item.slug} campaignTitle={item.title} packages={liveSupportPackages} />
-        <QuestionsSection slug={item.slug} isOwner={isOwner} />
-        <FinalCta />
+        <ActiveTabPanel activeTab={activeTab} slug={item.slug} supporters={supporters} youSupport={youSupport} isOwner={isOwner} campaign={item} />
+        <PersistentDecisionSections selectedPackage={selectedPackage} onSelectPackage={setSelectedPackage} campaignSlug={item.slug} campaignTitle={item.title} packages={liveSupportPackages} paymentEnabled={paymentOpen} paymentUnavailableLabel={paymentUnavailableLabel} />
+        <QuestionsSection slug={item.slug} isOwner={isOwner} fundingModel={item.fundingModel} refundPolicy={item.refundPolicy} />
+        <FinalCta title={item.title} paymentOpen={paymentOpen} hasPackages={liveSupportPackages.length > 0} />
       </div>
     </main>
   );
 }
 
-/**
- * نمونه اتصال ۴ عکس و ۱ ویدیو واقعی:
- *
- * <HamrahiDetailFunctionalPageContent
- *   mediaItems={[
- *     {
- *       id: "demo-video",
- *       type: "video",
- *       src: "/images/hamrahi/order/demo.mp4",
- *       poster: "/images/hamrahi/order/image-1.png",
- *       title: "دموی محصول",
- *       alt: "دموی محصول",
- *       duration: "۱:۲۵",
- *     },
- *     { id: "image-1", type: "image", src: "/images/hamrahi/order/image-1.png", title: "نمای داشبورد", alt: "نمای داشبورد" },
- *     { id: "image-2", type: "image", src: "/images/hamrahi/order/image-2.png", title: "مدیریت سفارش‌ها", alt: "مدیریت سفارش‌ها" },
- *     { id: "image-3", type: "image", src: "/images/hamrahi/order/image-3.png", title: "گزارش فروش", alt: "گزارش فروش" },
- *     { id: "image-4", type: "image", src: "/images/hamrahi/order/image-4.png", title: "نمای موبایل", alt: "نمای موبایل" },
- *   ]}
- * />
- */
 export default function HamrahiDetailGiftsTablet2x2Page() {
   return <HamrahiDetailFunctionalPageContent />;
 }

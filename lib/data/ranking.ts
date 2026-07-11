@@ -1,4 +1,4 @@
-import { ReviewStatus } from "@prisma/client";
+import { PaymentStatus, ReviewStatus } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { getNeedSignalCountsForSlugs } from "@/lib/data/interactions";
 
@@ -335,22 +335,44 @@ const CAMPAIGN_WEIGHTS = { support: 4, supporter: 3, follow: 2, save: 1, progres
 
 export async function computeCampaignRanking(): Promise<Map<string, RankInfo>> {
   const campaigns = await prisma.campaign.findMany({
-    where: { status: { in: PUBLIC_REVIEW_STATUSES }, type: "hamrahi" },
-    select: { slug: true, supporterCount: true, currentAmount: true, targetAmount: true, createdAt: true },
+    where: { status: { in: PUBLIC_REVIEW_STATUSES } },
+    select: { id: true, slug: true, targetAmount: true, createdAt: true },
   });
   if (campaigns.length === 0) return new Map();
 
-  const it = await interactionTotals("campaign");
-  const scored = campaigns.map((c) => {
-    const progressPct = c.targetAmount && c.targetAmount > 0 ? Math.min(100, (c.currentAmount / c.targetAmount) * 100) : 0;
+  const [it, payments] = await Promise.all([
+    interactionTotals("campaign"),
+    prisma.payment.findMany({
+      where: { campaignId: { in: campaigns.map((campaign) => campaign.id) }, status: PaymentStatus.success },
+      select: { campaignId: true, userId: true, amount: true, id: true },
+    }),
+  ]);
+  const amountByCampaign = new Map<string, number>();
+  const usersByCampaign = new Map<string, Set<string>>();
+  const guestsByCampaign = new Map<string, number>();
+  for (const payment of payments) {
+    if (!payment.campaignId) continue;
+    amountByCampaign.set(payment.campaignId, (amountByCampaign.get(payment.campaignId) ?? 0) + Math.max(0, payment.amount));
+    if (payment.userId) {
+      const users = usersByCampaign.get(payment.campaignId) ?? new Set<string>();
+      users.add(payment.userId);
+      usersByCampaign.set(payment.campaignId, users);
+    } else {
+      guestsByCampaign.set(payment.campaignId, (guestsByCampaign.get(payment.campaignId) ?? 0) + 1);
+    }
+  }
+  const scored = campaigns.map((campaign) => {
+    const currentAmount = amountByCampaign.get(campaign.id) ?? 0;
+    const supporters = (usersByCampaign.get(campaign.id)?.size ?? 0) + (guestsByCampaign.get(campaign.id) ?? 0);
+    const progressPct = campaign.targetAmount && campaign.targetAmount > 0 ? Math.min(100, (currentAmount / campaign.targetAmount) * 100) : 0;
     return {
-      slug: c.slug,
-      createdAt: c.createdAt,
+      slug: campaign.slug,
+      createdAt: campaign.createdAt,
       score:
-        (it.support.get(c.slug) ?? 0) * CAMPAIGN_WEIGHTS.support +
-        (c.supporterCount ?? 0) * CAMPAIGN_WEIGHTS.supporter +
-        (it.follow.get(c.slug) ?? 0) * CAMPAIGN_WEIGHTS.follow +
-        (it.save.get(c.slug) ?? 0) * CAMPAIGN_WEIGHTS.save +
+        (it.support.get(campaign.slug) ?? 0) * CAMPAIGN_WEIGHTS.support +
+        supporters * CAMPAIGN_WEIGHTS.supporter +
+        (it.follow.get(campaign.slug) ?? 0) * CAMPAIGN_WEIGHTS.follow +
+        (it.save.get(campaign.slug) ?? 0) * CAMPAIGN_WEIGHTS.save +
         progressPct * CAMPAIGN_WEIGHTS.progress,
     };
   });

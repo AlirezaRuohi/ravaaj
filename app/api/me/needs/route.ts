@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db/prisma";
 import { getSessionUserId } from "@/lib/auth/session";
 import { DEFAULT_NEED_TIMELINE_STEPS } from "@/lib/data/needs";
-import { needUrgencyLabel, normalizeContentCategory } from "@/lib/content-taxonomy";
+import { normalizeContentCategory, normalizeNeedTags, normalizeNeedUrgency } from "@/lib/content-taxonomy";
 import { getNeedSignalCountsForSlugs } from "@/lib/data/interactions";
 
 export const dynamic = "force-dynamic";
@@ -15,14 +15,6 @@ function asRecord(value: unknown): JsonRecord {
 
 function str(value: unknown): string {
   return typeof value === "string" ? value.trim() : value == null ? "" : String(value).trim();
-}
-
-function stringArray(value: unknown): string[] {
-  if (Array.isArray(value)) return value.map(str).filter(Boolean);
-  return str(value)
-    .split(/[،,\n]/g)
-    .map((item) => item.trim())
-    .filter(Boolean);
 }
 
 function objectArray(value: unknown): JsonRecord[] {
@@ -100,8 +92,8 @@ export async function GET() {
       collectedAmount: n.collectedAmount,
       cover,
       expectedPrice: meta.expectedPrice == null ? "" : String(meta.expectedPrice),
-      urgency: needUrgencyLabel(meta.urgency),
-      tags: stringArray(meta.tags),
+      urgency: normalizeNeedUrgency(meta.urgency),
+      tags: normalizeNeedTags(meta.tags),
       referenceUrl: str(meta.referenceUrl),
       targetAudience: n.audience ?? "",
       currentSolutions: normalizeCurrentSolutions(meta.currentSolutions),

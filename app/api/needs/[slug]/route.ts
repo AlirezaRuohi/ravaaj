@@ -1,14 +1,23 @@
 import { NextResponse } from "next/server";
-import { dbUpdateNeed, dbDeleteNeed, dbGetNeedDetailBySlug, NeedReferenceValidationError, type NeedSubmission } from "@/lib/data/needs";
+import { dbUpdateNeed, dbDeleteNeed, dbGetNeedDetailBySlug, NeedReferenceValidationError, NeedValidationError, type NeedSubmission } from "@/lib/data/needs";
 import { getSessionUserId } from "@/lib/auth/session";
+import { getNeedViewerSignalState } from "@/lib/data/interactions";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(_req: Request, { params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const need = await dbGetNeedDetailBySlug(slug);
+  const [need, userId] = await Promise.all([dbGetNeedDetailBySlug(slug), getSessionUserId()]);
   if (!need) return NextResponse.json({ error: "Need not found" }, { status: 404 });
-  return NextResponse.json({ need });
+  const signalState = userId ? await getNeedViewerSignalState(userId, slug) : { tester: false, willingToPay: false };
+  return NextResponse.json({
+    need,
+    viewer: {
+      loggedIn: Boolean(userId),
+      isTester: signalState.tester,
+      isPayer: signalState.willingToPay,
+    },
+  });
 }
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ slug: string }> }) {
@@ -22,7 +31,8 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ sl
     return NextResponse.json({ ok: true });
   } catch (error) {
     const message = error instanceof Error ? error.message : "ویرایش نیاز ناموفق بود.";
-    return NextResponse.json({ error: message }, { status: error instanceof NeedReferenceValidationError ? 400 : 500 });
+    const status = error instanceof NeedReferenceValidationError || error instanceof NeedValidationError ? 400 : 500;
+    return NextResponse.json({ error: message }, { status });
   }
 }
 

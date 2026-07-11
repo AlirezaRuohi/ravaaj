@@ -12,6 +12,7 @@ export async function POST(
   const { slug, discussionId } = await params;
   const body = (await request.json().catch(() => ({}))) as { text?: string; user?: string; role?: string };
   const userId = (await getSessionUserId()) ?? undefined;
+  if (!userId) return NextResponse.json({ message: "برای ثبت پاسخ ابتدا وارد شو." }, { status: 401 });
 
   const result = await dbAddReply(slug, discussionId, { ...body, userId });
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
