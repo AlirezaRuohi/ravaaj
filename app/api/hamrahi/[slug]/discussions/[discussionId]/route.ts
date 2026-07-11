@@ -1,14 +1,21 @@
 import { NextResponse } from "next/server";
 import { dbUpdateDiscussion, dbDeleteDiscussion } from "@/lib/data/products";
 import { dbCampaignDiscussionMatches } from "@/lib/data/campaigns";
+import { dbGetCampaignAccess } from "@/lib/data/campaign-access";
 import { getSessionUserId } from "@/lib/auth/session";
 
 export const dynamic = "force-dynamic";
+
+async function assertEditable(slug: string, userId: string) {
+  const access = await dbGetCampaignAccess(slug, { userId });
+  return access.canInteract;
+}
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ slug: string; discussionId: string }> }) {
   const { slug, discussionId } = await params;
   const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ message: "ابتدا وارد شو." }, { status: 401 });
+  if (!(await assertEditable(slug, userId))) return NextResponse.json({ message: "گفت‌وگوهای این همراهی در حالت فقط‌خواندنی هستند." }, { status: 409 });
   if (!(await dbCampaignDiscussionMatches(slug, discussionId))) return NextResponse.json({ message: "گفت‌وگو پیدا نشد." }, { status: 404 });
   const body = (await request.json().catch(() => ({}))) as { question?: string };
   const result = await dbUpdateDiscussion(userId, discussionId, body.question ?? "");
@@ -20,6 +27,7 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
   const { slug, discussionId } = await params;
   const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ message: "ابتدا وارد شو." }, { status: 401 });
+  if (!(await assertEditable(slug, userId))) return NextResponse.json({ message: "گفت‌وگوهای این همراهی در حالت فقط‌خواندنی هستند." }, { status: 409 });
   if (!(await dbCampaignDiscussionMatches(slug, discussionId))) return NextResponse.json({ message: "گفت‌وگو پیدا نشد." }, { status: 404 });
   const result = await dbDeleteDiscussion(userId, discussionId);
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });

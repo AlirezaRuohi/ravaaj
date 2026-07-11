@@ -3,7 +3,7 @@ import RavajHeader from "@/components/layout/Header";
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 
-const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://ravaj.ir").replace(/\/$/, "");
+const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://rawag.ir").replace(/\/$/, "");
 const PRODUCTS_PATH = "/products";
 const OG_IMAGE = "/images/og/products.png";
 

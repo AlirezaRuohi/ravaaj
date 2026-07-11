@@ -148,6 +148,7 @@ const useCases = [
 export default function ContactPage() {
   const [subject, setSubject] = useState("product");
   const [submitted, setSubmitted] = useState(false);
+  const [trackingId, setTrackingId] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
   const successMessageRef = useRef<HTMLDivElement>(null);
@@ -188,6 +189,8 @@ export default function ContactPage() {
         setError(d.message || "ارسال پیام ناموفق بود.");
         return;
       }
+      const data = (await res.json()) as { trackingId?: string };
+      setTrackingId(data.trackingId ?? "");
       setSubmitted(true);
     } catch {
       setError("ارسال پیام ناموفق بود. اتصالت را بررسی کن.");
@@ -339,9 +342,14 @@ export default function ContactPage() {
                   ممنون که با رواج در ارتباط هستید. تیم پشتیبانی به‌زودی پاسخ
                   خواهد داد.
                 </p>
+                {trackingId ? (
+                  <p dir="ltr" className="mx-auto mt-3 w-fit rounded-xl bg-white px-4 py-2 font-mono text-sm font-black text-emerald-800 ring-1 ring-emerald-200">
+                    {trackingId}
+                  </p>
+                ) : null}
                 <button
                   type="button"
-                  onClick={() => setSubmitted(false)}
+                  onClick={() => { setSubmitted(false); setTrackingId(""); }}
                   className="mt-5 cursor-pointer rounded-xl border border-emerald-300 bg-white px-5 py-2.5 text-sm font-bold text-emerald-700 transition duration-300 hover:-translate-y-0.5 hover:bg-emerald-100 hover:shadow-md active:scale-[.98]"
                 >
                   ارسال پیام جدید

@@ -6,7 +6,7 @@ import RavajHeader from "@/components/layout/Header";
 import RavajFooter from "@/components/layout/Footer";
 
 const SITE_URL =
-  process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ?? "https://ravaj.com";
+  process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ?? "https://rawag.ir";
 
 const PAGE_PATH = "/terms";
 const PAGE_URL = `${SITE_URL}${PAGE_PATH}`;

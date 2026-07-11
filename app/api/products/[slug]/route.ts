@@ -74,7 +74,12 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ sl
   };
   const result = await dbUpdateProduct(slug, userId, body);
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({
+    ok: true,
+    pendingReview: result.pendingReview,
+    requestId: result.requestId,
+    message: result.pendingReview ? "تغییرات برای بررسی ادمین ارسال شد." : "تغییرات محصول ذخیره شد.",
+  });
 }
 
 export async function DELETE(_req: Request, { params }: { params: Promise<{ slug: string }> }) {

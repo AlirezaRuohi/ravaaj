@@ -15,13 +15,23 @@ function key(id: string) {
   return `adm_sess:${id}`;
 }
 
-export async function adminLogin(email: string, password: string) {
+export async function verifyAdminCredentials(email: string, password: string) {
   const admin = await prisma.adminUser.findUnique({ where: { email: email.toLowerCase().trim() } });
   if (!admin || admin.status !== "active") return null;
 
   const ok = await bcrypt.compare(password, admin.passwordHash);
   if (!ok) return null;
 
+  return admin;
+}
+
+export async function createAdminSession(admin: {
+  id: string;
+  email: string;
+  name: string;
+  role: string;
+  permissions: string[];
+}) {
   const id = crypto.randomBytes(24).toString("hex");
   const session: AdminSession = {
     adminId: admin.id,
@@ -43,6 +53,12 @@ export async function adminLogin(email: string, password: string) {
 
   await prisma.adminUser.update({ where: { id: admin.id }, data: { lastSeenAt: new Date() } });
   return admin;
+}
+
+export async function adminLogin(email: string, password: string) {
+  const admin = await verifyAdminCredentials(email, password);
+  if (!admin) return null;
+  return createAdminSession(admin);
 }
 
 export async function getAdminSession(): Promise<AdminSession | null> {

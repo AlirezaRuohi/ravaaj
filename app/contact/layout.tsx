@@ -3,7 +3,7 @@ import RavajHeader from "@/components/layout/Header";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://example.com";
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://rawag.ir";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),

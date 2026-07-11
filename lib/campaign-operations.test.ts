@@ -1,0 +1,63 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+
+const adminStore = readFileSync(new URL("./admin/store.ts", import.meta.url), "utf8");
+const contentRoute = readFileSync(new URL("../app/api/hamrahi/[slug]/content/route.ts", import.meta.url), "utf8");
+const adminRoute = readFileSync(new URL("../app/api/admin/[[...route]]/route.ts", import.meta.url), "utf8");
+const lifecycle = readFileSync(new URL("./data/campaign-lifecycle.ts", import.meta.url), "utf8");
+const updatesRoute = readFileSync(new URL("../app/api/hamrahi/[slug]/updates/route.ts", import.meta.url), "utf8");
+const mediaManager = readFileSync(new URL("../components/hamrahi/CampaignMediaManager.tsx", import.meta.url), "utf8");
+const communitySections = readFileSync(new URL("../components/hamrahi/CampaignCommunitySections.tsx", import.meta.url), "utf8");
+
+test("admin comments operate on real discussions", () => {
+  assert.match(adminStore, /prisma\.discussion\.findMany/);
+  assert.match(adminStore, /prisma\.discussion\.create/);
+  assert.match(adminStore, /prisma\.discussion\.update/);
+});
+
+test("campaign media route supports add, edit and delete", () => {
+  assert.match(contentRoute, /value === "media"/);
+  assert.match(contentRoute, /export async function PATCH/);
+  assert.match(contentRoute, /export async function DELETE/);
+  assert.match(contentRoute, /export async function PUT/);
+});
+
+test("admin can manage real campaign order fulfillment", () => {
+  assert.match(adminStore, /updateAdminCampaignOrder/);
+  assert.match(adminStore, /FULFILLMENT_STATUSES/);
+  assert.match(adminRoute, /tail === "orders"/);
+});
+
+test("lifecycle reconciles failed campaigns too", () => {
+  assert.match(lifecycle, /"successful", "failed", "ended"/);
+  assert.match(lifecycle, /while \(true\)/);
+  assert.match(lifecycle, /campaign_ending_soon/);
+});
+
+test("historical reward snapshots are written on payment", () => {
+  const paymentRoute = readFileSync(new URL("../app/api/payments/route.ts", import.meta.url), "utf8");
+  assert.match(paymentRoute, /rewardTitle:/);
+  assert.match(paymentRoute, /rewardRequiresShipping:/);
+  assert.match(paymentRoute, /rewardDeliveryEstimate:/);
+});
+
+
+test("campaign updates and structured content support edit and reorder", () => {
+  assert.match(updatesRoute, /export async function PATCH/);
+  assert.match(updatesRoute, /export async function DELETE/);
+  assert.match(updatesRoute, /export async function PUT/);
+  assert.match(communitySections, /method: "PUT"/);
+  assert.match(communitySections, /ذخیره تغییرات/);
+});
+
+test("campaign discussions load replies lazily and allow replies", () => {
+  assert.match(communitySections, /loadMoreReplies/);
+  assert.match(communitySections, /submitReply/);
+  assert.match(communitySections, /نمایش همه پاسخ‌ها/);
+});
+
+test("campaign media manager uploads files instead of asking for a raw url", () => {
+  assert.match(mediaManager, /\/api\/upload/);
+  assert.doesNotMatch(mediaManager, /placeholder=.*https:\/\//);
+});

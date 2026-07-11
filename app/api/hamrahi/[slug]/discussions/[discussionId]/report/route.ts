@@ -2,11 +2,14 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db/prisma";
 import { getSessionUserId } from "@/lib/auth/session";
 import { decodeSlug } from "@/lib/slugify";
+import { dbGetCampaignAccess } from "@/lib/data/campaign-access";
 
 export async function POST(request: Request, { params }: { params: Promise<{ slug: string; discussionId: string }> }) {
   const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ error: "ابتدا وارد شو." }, { status: 401 });
   const { slug, discussionId } = await params;
+  const access = await dbGetCampaignAccess(slug, { userId });
+  if (!access.canView) return NextResponse.json({ error: "همراهی در دسترس نیست." }, { status: 404 });
   const body = (await request.json().catch(() => ({}))) as { reason?: string; note?: string };
   const reason = String(body.reason ?? "").trim();
   if (!reason) return NextResponse.json({ error: "دلیل گزارش را انتخاب کن." }, { status: 400 });

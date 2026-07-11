@@ -1,14 +1,22 @@
 import { NextResponse } from "next/server";
 import { dbGetCampaignDiscussions, dbAddCampaignDiscussion } from "@/lib/data/campaigns";
 import { getSessionUserId } from "@/lib/auth/session";
+import { getAdminSession } from "@/lib/auth/admin-auth";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(_req: Request, { params }: { params: Promise<{ slug: string }> }) {
+export async function GET(request: Request, { params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const userId = await getSessionUserId();
-  const discussions = await dbGetCampaignDiscussions(slug, userId ?? undefined);
-  return NextResponse.json({ discussions, loggedIn: Boolean(userId) });
+  const [userId, admin] = await Promise.all([getSessionUserId(), getAdminSession()]);
+  const search = new URL(request.url).searchParams;
+  const result = await dbGetCampaignDiscussions(slug, {
+    userId,
+    isAdmin: Boolean(admin),
+    cursor: search.get("cursor"),
+    limit: Number(search.get("limit")) || 20,
+    replyLimit: Number(search.get("replyLimit")) || 5,
+  });
+  return NextResponse.json({ ...result, loggedIn: Boolean(userId) });
 }
 
 export async function POST(request: Request, { params }: { params: Promise<{ slug: string }> }) {

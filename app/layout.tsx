@@ -6,7 +6,7 @@ import ScrollManager from "@/components/ScrollManager";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next"
 
-const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://ravaj.ir").replace(/\/$/, "");
+const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://rawag.ir").replace(/\/$/, "");
 
 // تایتلِ پایه. هر سکشن (محصولات/نیازها/همراهی/راهنما) قالبِ «%s | رواج»ِ خودش را دارد؛ پس اینجا
 // قالبِ سراسری نمی‌گذاریم تا روی صفحاتِ آن سکشن‌ها «رواج» تکراری نشود.

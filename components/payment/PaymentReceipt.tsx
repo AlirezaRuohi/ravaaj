@@ -287,10 +287,10 @@ export default function PaymentReceipt({
                 </div>
 
                 <div>
-                  <h2 className="text-xl font-black text-violet-700">پرداخت امن و مطمئن</h2>
+                  <h2 className="text-xl font-black text-violet-700">ثبت آزمایشی پرداخت</h2>
                   <p className="mt-3 text-sm font-bold leading-7 text-slate-500 sm:text-base">
-                    این تراکنش با موفقیت و از طریق درگاه پرداخت معتبر انجام شده است.
-                    در صورت وجود هرگونه سوال، با پشتیبانی ما در تماس باشید.
+                    این رسید مربوط به درگاه آزمایشی رواج است و جابه‌جایی بانکی واقعی انجام نشده است.
+                    رکورد برای آزمودن جریان سفارش و پیگیری داخل سامانه ثبت شده است.
                   </p>
                 </div>
               </div>
@@ -418,4 +418,3 @@ function DeliveryInfo({ label, value, icon, valueDir = "rtl" }: DeliveryInfoProp
     </div>
   );
 }
-

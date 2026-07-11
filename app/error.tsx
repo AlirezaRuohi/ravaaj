@@ -166,7 +166,7 @@ export default function ErrorPage({
 
                 <ContactItem
                   title="ایمیل"
-                  value="support@ravaj.ir"
+                  value="support@rawag.ir"
                   icon={<MailIcon />}
                 />
 

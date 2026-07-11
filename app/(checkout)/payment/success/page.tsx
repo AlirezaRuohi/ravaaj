@@ -5,7 +5,7 @@ import { getPaymentReceipt } from "@/lib/data/payments";
 
 export const dynamic = "force-dynamic";
 
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://example.com";
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://rawag.ir";
 const pageUrl = `${siteUrl}/payment/success`;
 
 export const metadata: Metadata = {

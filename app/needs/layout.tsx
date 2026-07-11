@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import RavajFooter from "@/components/layout/Footer";
 import RavajHeader from "@/components/layout/Header";
 
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://ravaj.ir";
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://rawag.ir";
 const pagePath = "/needs";
 const pageUrl = `${siteUrl}${pagePath}`;
 const ogImage = "/images/og/needs.png";

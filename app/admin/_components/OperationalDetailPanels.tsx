@@ -26,7 +26,7 @@ import {
   UserCog,
   WalletCards,
 } from "lucide-react";
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { EntityKind } from "../_data/ravaj-template-db";
 import { entityDisplayName, formatMoney, getRisk, getStatus, mapStatusToFa, operationsFor, type AdminOperation, type AnyRecord } from "../_lib/admin-config";
 import { Badge, Button, Card, EmptyState, MetricCard, RiskBadge, StatusBadge, cn } from "./AdminPrimitives";
@@ -687,8 +687,119 @@ function MilestoneGrid({ milestones, settlements }: { milestones: AnyRecord[]; s
 }
 
 function SupporterTable({ supporters }: { supporters: AnyRecord[] }) {
-  if (!supporters.length) return <EmptyState title="همراهی ثبت نشده" description="هنوز پرداخت‌کننده یا همراه مستقیم برای این کمپین ثبت نشده است." />;
-  return <div className="overflow-x-auto admin-scrollbar"><table className="w-full min-w-[720px] text-right text-sm"><thead><tr className="border-b text-xs font-black text-slate-500"><th className="p-3">همراه</th><th className="p-3">پاداش</th><th className="p-3">پرداخت</th><th className="p-3">تحویل</th><th className="p-3">تیکت</th></tr></thead><tbody>{supporters.map((s) => <tr key={s.id} className="border-b border-slate-100"><td className="p-3 font-black">{s.userId}</td><td className="p-3">{s.rewardId}</td><td className="p-3">{s.paymentId}</td><td className="p-3"><StatusBadge status={s.deliveryStatus} /></td><td className="p-3">{(s.ticketIds ?? []).join(", ") || "—"}</td></tr>)}</tbody></table></div>;
+  const [rows, setRows] = useState<AnyRecord[]>(supporters);
+  const [savingId, setSavingId] = useState("");
+  const [message, setMessage] = useState("");
+
+  useEffect(() => setRows(supporters), [supporters]);
+
+  const fulfillmentOptions = [
+    ["pending_preparation", "در انتظار آماده‌سازی"],
+    ["ready_to_ship", "آماده ارسال"],
+    ["shipped", "ارسال‌شده"],
+    ["delivered", "تحویل‌شده"],
+    ["returned", "برگشتی"],
+    ["canceled", "لغوشده"],
+    ["digital_ready", "فایل آماده است"],
+    ["digital_delivered", "فایل تحویل شد"],
+    ["service_scheduled", "خدمت زمان‌بندی شد"],
+    ["service_completed", "خدمت انجام شد"],
+  ] as const;
+
+  const updateLocal = (id: string, patch: AnyRecord) => {
+    setRows((current) => current.map((row) => String(row.id) === id ? { ...row, ...patch } : row));
+  };
+
+  const save = async (row: AnyRecord) => {
+    const id = String(row.id ?? "");
+    const campaignId = String(row.campaignId ?? "");
+    if (!id || !campaignId) return;
+    setSavingId(id);
+    setMessage("");
+    try {
+      const response = await fetch(`/api/admin/campaigns/${encodeURIComponent(campaignId)}/orders/${encodeURIComponent(id)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fulfillmentStatus: row.deliveryStatus,
+          trackingCode: row.trackingCode,
+          carrier: row.carrier,
+          fulfillmentNote: row.fulfillmentNote,
+          reason: "مدیریت سفارش از پنل ادمین",
+        }),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.error || "ذخیره وضعیت سفارش انجام نشد.");
+      if (payload.data) updateLocal(id, payload.data);
+      setMessage(payload.message || "وضعیت سفارش ذخیره شد.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "ذخیره وضعیت سفارش انجام نشد.");
+    } finally {
+      setSavingId("");
+    }
+  };
+
+  if (!rows.length) return <EmptyState title="همراهی ثبت نشده" description="هنوز پرداخت‌کننده یا سفارش هدیه‌ای برای این همراهی ثبت نشده است." />;
+
+  return (
+    <div className="space-y-3">
+      {message ? <div className="rounded-2xl border border-violet-100 bg-violet-50 px-4 py-3 text-xs font-black text-violet-700">{message}</div> : null}
+      <div className="space-y-3">
+        {rows.map((row) => {
+          const id = String(row.id ?? "");
+          return (
+            <div key={id} className="rounded-3xl border border-slate-100 bg-white p-4 shadow-sm">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <p className="text-sm font-black text-slate-900">{row.userName || row.userId || "همراه ناشناس"}</p>
+                  <p className="mt-1 text-xs font-bold text-slate-500">{row.rewardTitle || "بدون هدیه"} · سفارش {row.orderCode || "—"} · {formatMoney(row.amount)}</p>
+                </div>
+                <StatusBadge status={String(row.deliveryStatus ?? "pending_preparation")} />
+              </div>
+
+              <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+                <label className="space-y-1.5">
+                  <span className="text-[11px] font-black text-slate-500">وضعیت تحویل</span>
+                  <select
+                    value={String(row.deliveryStatus ?? "pending_preparation")}
+                    onChange={(event) => updateLocal(id, { deliveryStatus: event.target.value })}
+                    className="h-11 w-full rounded-2xl border border-slate-200 bg-white px-3 text-xs font-black text-slate-700 outline-none focus:border-violet-400 focus:ring-4 focus:ring-violet-100"
+                  >
+                    {fulfillmentOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                  </select>
+                </label>
+                <label className="space-y-1.5">
+                  <span className="text-[11px] font-black text-slate-500">شرکت ارسال</span>
+                  <input value={String(row.carrier ?? "")} onChange={(event) => updateLocal(id, { carrier: event.target.value })} className="h-11 w-full rounded-2xl border border-slate-200 px-3 text-xs font-bold outline-none focus:border-violet-400 focus:ring-4 focus:ring-violet-100" placeholder="پست، تیپاکس یا ..." />
+                </label>
+                <label className="space-y-1.5">
+                  <span className="text-[11px] font-black text-slate-500">کد رهگیری</span>
+                  <input value={String(row.trackingCode ?? "")} onChange={(event) => updateLocal(id, { trackingCode: event.target.value })} className="h-11 w-full rounded-2xl border border-slate-200 px-3 text-xs font-bold outline-none focus:border-violet-400 focus:ring-4 focus:ring-violet-100" placeholder="کد رهگیری سفارش" />
+                </label>
+                <div className="flex items-end">
+                  <button type="button" disabled={savingId === id} onClick={() => save(row)} className="h-11 w-full rounded-2xl bg-violet-700 px-4 text-xs font-black text-white transition hover:bg-violet-800 disabled:cursor-not-allowed disabled:opacity-60">
+                    {savingId === id ? "در حال ذخیره..." : "ذخیره وضعیت"}
+                  </button>
+                </div>
+              </div>
+
+              <label className="mt-3 block space-y-1.5">
+                <span className="text-[11px] font-black text-slate-500">یادداشت تحویل</span>
+                <textarea value={String(row.fulfillmentNote ?? "")} onChange={(event) => updateLocal(id, { fulfillmentNote: event.target.value })} className="min-h-20 w-full resize-y rounded-2xl border border-slate-200 p-3 text-xs font-bold outline-none focus:border-violet-400 focus:ring-4 focus:ring-violet-100" placeholder="یادداشت داخلی درباره آماده‌سازی یا تحویل" />
+              </label>
+
+              {(row.recipientName || row.recipientPhone || row.shippingAddress) ? (
+                <div className="mt-3 rounded-2xl bg-slate-50 p-3 text-xs font-bold leading-6 text-slate-600">
+                  <span className="font-black text-slate-800">گیرنده:</span> {row.recipientName || "—"} · {row.recipientPhone || "—"}
+                  {row.shippingAddress ? <p className="mt-1"><span className="font-black text-slate-800">نشانی:</span> {row.shippingAddress}</p> : null}
+                </div>
+              ) : null}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
 }
 
 function CampaignRightRail({ record, milestones, refunds, settlements, onAction }: { record: AnyRecord; milestones: AnyRecord[]; refunds: AnyRecord[]; settlements: AnyRecord[]; onAction: () => void }) {

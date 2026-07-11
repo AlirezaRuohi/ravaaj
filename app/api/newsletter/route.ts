@@ -1,11 +1,25 @@
 import { NextResponse } from "next/server";
 import crypto from "crypto";
 import { prisma } from "@/lib/db/prisma";
+import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
+import {
+  createNewsletterToken,
+  hashNewsletterToken,
+  sendNewsletterConfirmation,
+} from "@/lib/communications/newsletter";
 
 export const dynamic = "force-dynamic";
 
 // ثبتِ ایمیلِ خبرنامه در AdminRecord (با جلوگیری از ثبتِ تکراری).
 export async function POST(req: Request) {
+  const limit = await consumeRateLimit({
+    namespace: "newsletter",
+    identifier: getClientIp(req),
+    limit: 8,
+    windowSeconds: 60 * 60,
+  });
+  if (!limit.allowed) return rateLimitResponse(limit.retryAfter);
+
   const body = (await req.json().catch(() => ({}))) as { email?: string };
   const email = String(body.email ?? "").slice(0, 160).trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -13,13 +27,39 @@ export async function POST(req: Request) {
   }
 
   const rows = await prisma.adminRecord.findMany({ where: { entity: "newsletter" } });
-  const exists = rows.some((r) => ((r.data ?? {}) as { email?: string }).email === email);
-  if (!exists) {
-    const id = `NL-${Date.now()}-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
-    await prisma.adminRecord.create({
-      data: { entity: "newsletter", recordId: id, status: "active", data: { id, email, status: "active", createdAt: new Date().toISOString() } },
-    });
+  const existing = rows.find((r) => ((r.data ?? {}) as { email?: string }).email === email);
+  if (existing?.status === "active") {
+    return NextResponse.json({ ok: true, alreadySubscribed: true });
   }
 
-  return NextResponse.json({ ok: true });
+  const id = existing?.recordId || `NL-${Date.now()}-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
+  const confirmToken = createNewsletterToken();
+  const unsubscribeToken = createNewsletterToken();
+  const data = {
+    id,
+    email,
+    status: "pending",
+    confirmTokenHash: hashNewsletterToken(confirmToken),
+    unsubscribeTokenHash: hashNewsletterToken(unsubscribeToken),
+    createdAt: existing?.createdAt.toISOString() || new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  };
+  if (existing) {
+    await prisma.adminRecord.update({ where: { id: existing.id }, data: { status: "pending", data } });
+  } else {
+    await prisma.adminRecord.create({ data: { entity: "newsletter", recordId: id, status: "pending", data } });
+  }
+
+  try {
+    const result = await sendNewsletterConfirmation({ email, recordId: id, confirmToken, unsubscribeToken });
+    if (!result.sent) {
+      await prisma.adminRecord.updateMany({ where: { entity: "newsletter", recordId: id }, data: { status: "active", data: { ...data, status: "active", confirmedAt: new Date().toISOString() } } });
+      return NextResponse.json({ ok: true, requiresConfirmation: false });
+    }
+  } catch (error) {
+    console.error("Newsletter confirmation failed", error);
+    return NextResponse.json({ message: "ارسال ایمیل تایید انجام نشد؛ کمی بعد دوباره تلاش کن." }, { status: 503 });
+  }
+
+  return NextResponse.json({ ok: true, requiresConfirmation: true, message: "لینک تایید به ایمیلت ارسال شد." });
 }

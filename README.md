@@ -3,17 +3,19 @@
 پلتفرم کشف، بازخورد و همراهی محصول‌های ایرانی — Next.js 16 + PostgreSQL + Redis.
 
 این نسخه از حالت «دموی in-memory» به یک اپ **عملیاتی و ماندگار** تبدیل شده است: همه‌ی کنش‌های
-کاربر و ادمین در PostgreSQL ذخیره می‌شوند. فقط **درگاه پرداخت** و **ارسال پیامک OTP** به‌صورت
-mock هستند (چون هنوز درگاه و پنل SMS نداریم):
+کاربر و ادمین در PostgreSQL ذخیره می‌شوند. **درگاه پرداخت** همچنان آزمایشی است، اما OTP
+از طریق SMS.ir برای موبایل و Resend برای ایمیل ارسال می‌شود:
 
-- **OTP:** کدِ تایید به‌جای پیامک، روی همان صفحه نمایش داده می‌شود تا کاربر واردش کند.
+- **OTP موبایل:** قالب SMS.ir با شناسه `115980` و پارامتر `CODE`.
+- **OTP ایمیل:** ارسال از دامنه تاییدشده `rawag.ir` با Resend.
+- کد OTP در Production نه در پاسخ API و نه در لاگ نمایش داده نمی‌شود.
 - **پرداخت:** یک درگاه آزمایشی با دو دکمه «تایید پرداخت» و «پرداخت ناموفق» — هر دو یک رکورد
   پرداخت واقعی در دیتابیس ثبت می‌کنند.
 
 ---
 
 ## پیش‌نیازها
-- [Node.js](https://nodejs.org) ۲۰ به بالا
+- [Node.js](https://nodejs.org) ۲۴
 - [Docker Desktop](https://www.docker.com/) (برای PostgreSQL و Redis)
 
 ## راه‌اندازی (Windows / macOS / Linux)
@@ -23,30 +25,27 @@ mock هستند (چون هنوز درگاه و پنل SMS نداریم):
 cp .env.example .env        # روی ویندوز PowerShell: Copy-Item .env.example .env
 
 # ۲) نصب وابستگی‌ها
-npm install
+yarn install --frozen-lockfile
 
 # ۳) بالا آوردن دیتابیس‌ها روی Docker (PostgreSQL + Redis)
-npm run db:up
+yarn db:up
 
 # ۴) ساخت جدول‌ها و ریختن داده‌ی نمونه
-npm run db:migrate
-npm run db:seed
+yarn db:migrate
+yarn db:seed
 
 # ۵) اجرای برنامه
-npm run dev
+yarn dev
 ```
 
-سپس [http://localhost:3000](http://localhost:3000) را باز کنید (اگر پورت ۳۰۰۰ اشغال باشد،
-Next خودش پورت بعدی را انتخاب می‌کند).
+سپس [http://localhost:3005](http://localhost:3005) را باز کنید.
 
-> پورت‌ها: PostgreSQL روی `localhost:55432` و Redis روی `localhost:6379` بالا می‌آیند (پورت
-> ۵۴۳۲ روی این سیستم اشغال بود، به همین دلیل ۵۵۴۳۲ انتخاب شد). این‌ها در `docker-compose.yml`
+> پورت‌ها: PostgreSQL روی `localhost:55433` و Redis روی `localhost:6380` بالا می‌آیند. این‌ها در `docker-compose.yml`
 > و `.env` قابل تغییر هستند.
 
 ## ورود
 
-- **کاربر:** صفحه‌ی `/auth` → شماره موبایل (`09xxxxxxxxx`) → کد OTP **روی صفحه نمایش داده
-  می‌شود** → ورود → تکمیل پروفایل. همان جریان از دکمه‌ی «ورود» در هدر هم در دسترس است.
+- **کاربر:** صفحه‌ی `/auth` → موبایل یا ایمیل → کد OTP ارسال‌شده → ورود → تکمیل پروفایل.
 - **ادمین:** صفحه‌ی `/admin/login` با ایمیل و رمز عبور. مقدار پیش‌فرض seed:
   - ایمیل: `admin@ravaj.local`
   - رمز: `Admin@12345`
@@ -56,11 +55,11 @@ Next خودش پورت بعدی را انتخاب می‌کند).
 `/admin` و `/me` با گارد محافظت می‌شوند؛ بدون ورود به صفحه‌ی ورود مربوطه ریدایرکت می‌شوید.
 
 ## تست سریعِ «همه‌چیز ذخیره می‌شود»
-1. وارد شو (OTP روی صفحه) و پروفایل را کامل کن → کاربر در جدول `users` می‌ماند.
+1. با OTP موبایل یا ایمیل وارد شو و پروفایل را کامل کن → کاربر در جدول `users` می‌ماند.
 2. از `/me?view=product-submit` یک محصول ثبت کن → در `/admin/products` دیده می‌شود.
 3. در `/admin` با اکانت ادمین وارد شو و وضعیت همان محصول را تغییر بده → در `/admin/audit`
    لاگ می‌خورد و بعد از ری‌استارت سرور هم باقی می‌ماند.
-4. سبد خرید → `/payment` → «پرداخت و انتقال به درگاه» → یکی از دو دکمه → رکورد در
+4. سبد خرید → `/payment` → «ادامه به درگاه آزمایشی» → یکی از دو دکمه → رکورد در
    `/admin/payments`.
 
 ---
@@ -81,16 +80,25 @@ Next خودش پورت بعدی را انتخاب می‌کند).
 ## اسکریپت‌ها
 | دستور | کار |
 | --- | --- |
-| `npm run dev` | اجرای توسعه |
-| `npm run build` / `npm start` | بیلد و اجرای پروداکشن |
-| `npm run typecheck` | بررسی تایپ‌ها (`tsc --noEmit`) |
-| `npm run db:up` / `db:down` | روشن/خاموش کردن کانتینرهای دیتابیس |
-| `npm run db:migrate` | اجرای migration ها |
-| `npm run db:seed` | ریختن داده‌ی نمونه |
-| `npm run db:studio` | Prisma Studio (مرور دیتابیس) |
-| `npm run db:reset` | پاک‌سازی و ساخت دوباره‌ی دیتابیس |
+| `yarn dev` | اجرای توسعه |
+| `yarn build` / `yarn start` | بیلد و اجرای پروداکشن (بدون تغییر دیتابیس) |
+| `yarn release` | اجرای Migration و اطمینان از وجود ادمین؛ در مرحله Release اجرا شود |
+| `yarn typecheck` | بررسی تایپ‌ها (`tsc --noEmit`) |
+| `yarn test` | تست‌های Campaign و Payment |
+| `yarn db:up` / `yarn db:down` | روشن/خاموش کردن کانتینرهای دیتابیس |
+| `yarn db:migrate` | ساخت migration توسعه |
+| `yarn db:deploy` | اعمال migration های آماده در Production |
+| `yarn db:seed` | ریختن داده‌ی نمونه |
+| `yarn db:studio` | Prisma Studio (مرور دیتابیس) |
 
 ## مسیر تا پروداکشن واقعی (باقی‌مانده)
-- اتصال **درگاه پرداخت واقعی** (مثلاً زرین‌پال) به‌جای `/payment/gateway` mock.
-- اتصال **پنل پیامک** (مثلاً sms.ir) در `app/api/auth/request-otp` به‌جای نمایش `devCode`.
-- پیش از انتشار، `SESSION_SECRET` و رمز ادمین را در `.env` عوض کنید و `NODE_ENV=production`.
+- اتصال درگاه پرداخت واقعی و تطبیق دوباره متن قوانین مالی پیش از فعال‌سازی دریافت وجه.
+
+## انتشار روی Vercel
+
+متغیرهای `DATABASE_URL`، `DIRECT_URL`، `REDIS_URL`، `SESSION_SECRET`، `NEXT_PUBLIC_SITE_URL`،
+`SMS_IR_API_KEY` و برای ورود ایمیلی `RESEND_API_KEY` را در Vercel تنظیم کنید. مقدار
+`NEXT_PUBLIC_SITE_URL` باید `https://rawag.ir` باشد. Migration دیگر هنگام Build اجرا نمی‌شود؛
+پیش از انتشار نسخه دارای Migration، `yarn release` را با متغیرهای Production در یک Job امن اجرا کنید.
+پیش از انتشار، `SESSION_SECRET` و رمز ادمین را عوض کنید، ایمیل واقعی ادمین‌ها را ثبت کنید و پس از
+آزمایش ارسال ایمیل، `ADMIN_REQUIRE_MFA=true` و `NODE_ENV=production` باشد.

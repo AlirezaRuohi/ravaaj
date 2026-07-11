@@ -1,18 +1,23 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { verifyOtp } from "@/lib/auth/otp";
-import { validateOtpCode, validatePhone } from "@/lib/auth/phone";
-import { findOrCreateUserByPhone } from "@/lib/auth/users";
+import { validateOtpCode } from "@/lib/auth/phone";
+import { validateAuthIdentity } from "@/lib/auth/identity";
+import { findOrCreateUserByIdentity } from "@/lib/auth/users";
 import { createSession } from "@/lib/auth/session";
 import { applyReferralOnSignup, REFERRAL_COOKIE } from "@/lib/auth/referrals";
+import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
 
 export async function POST(request: Request) {
   try {
     const body = await request.json();
 
-    const phoneResult = validatePhone(body.phone);
-    if (!phoneResult.ok) {
-      return NextResponse.json({ message: phoneResult.message }, { status: 400 });
+    const identityResult = validateAuthIdentity(
+      body.identifier ?? body.email ?? body.phone,
+      body.channel
+    );
+    if (!identityResult.ok) {
+      return NextResponse.json({ message: identityResult.message }, { status: 400 });
     }
 
     const codeResult = validateOtpCode(body.code);
@@ -20,12 +25,23 @@ export async function POST(request: Request) {
       return NextResponse.json({ message: codeResult.message }, { status: 400 });
     }
 
-    const otpResult = await verifyOtp(phoneResult.phone, codeResult.code);
+    const ipLimit = await consumeRateLimit({
+      namespace: "otp-verify-ip",
+      identifier: getClientIp(request),
+      limit: 30,
+      windowSeconds: 15 * 60,
+    });
+    if (!ipLimit.allowed) return rateLimitResponse(ipLimit.retryAfter);
+
+    const otpResult = await verifyOtp(identityResult.identifier, codeResult.code);
     if (!otpResult.ok) {
       return NextResponse.json({ message: otpResult.message }, { status: 400 });
     }
 
-    const { user, isNewUser } = await findOrCreateUserByPhone(phoneResult.phone);
+    const { user, isNewUser } = await findOrCreateUserByIdentity({
+      phone: identityResult.phone,
+      email: identityResult.email,
+    });
 
     // اگر کاربرِ جدید با لینکِ دعوت آمده، او را به دعوت‌کننده وصل کن و کوکی را پاک کن.
     if (isNewUser) {
@@ -42,13 +58,18 @@ export async function POST(request: Request) {
     const redirectTo = user.profileCompleted ? "/me" : "/complete-profile";
 
     return NextResponse.json({
-      user: { id: user.id, phone: user.phone, profileCompleted: user.profileCompleted },
+      user: {
+        id: user.id,
+        phone: user.phone,
+        email: user.email,
+        profileCompleted: user.profileCompleted,
+      },
       isNewUser,
       next: user.profileCompleted ? "me" : "complete-profile",
       redirectTo,
       message: user.profileCompleted
         ? "ورود با موفقیت انجام شد."
-        : "شماره تایید شد. حالا مشخصاتت را کامل کن.",
+        : "راه ارتباطی شما تایید شد. حالا مشخصاتت را کامل کن.",
     });
   } catch {
     return NextResponse.json(

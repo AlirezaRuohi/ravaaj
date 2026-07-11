@@ -1,21 +1,65 @@
 import { NextResponse } from "next/server";
+import { PaymentStatus, type Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { getSessionUserId } from "@/lib/auth/session";
+import { FULFILLMENT_STATUSES } from "@/lib/campaign-finance";
 import { decodeSlug } from "@/lib/slugify";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(_request: Request, { params }: { params: Promise<{ slug: string }> }) {
+function clampLimit(value: string | null) {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? Math.min(50, Math.max(5, Math.trunc(parsed))) : 15;
+}
+
+export async function GET(request: Request, { params }: { params: Promise<{ slug: string }> }) {
   const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ error: "ابتدا وارد شو." }, { status: 401 });
   const { slug } = await params;
-  const campaign = await prisma.campaign.findUnique({ where: { slug: decodeSlug(slug) }, select: { id: true, creatorId: true } });
+  const campaign = await prisma.campaign.findUnique({
+    where: { slug: decodeSlug(slug) },
+    select: { id: true, creatorId: true },
+  });
   if (!campaign) return NextResponse.json({ error: "همراهی پیدا نشد." }, { status: 404 });
   if (campaign.creatorId !== userId) return NextResponse.json({ error: "اجازه مشاهده سفارش‌ها را نداری." }, { status: 403 });
-  const orders = await prisma.campaignOrder.findMany({
-    where: { campaignId: campaign.id, payment: { status: "success" } },
-    orderBy: { createdAt: "desc" },
-    include: { reward: { select: { title: true, kind: true, requiresShipping: true } }, payment: { select: { orderCode: true, status: true } } },
+
+  const url = new URL(request.url);
+  const limit = clampLimit(url.searchParams.get("limit"));
+  const cursor = String(url.searchParams.get("cursor") ?? "").trim();
+  const requestedStatus = String(url.searchParams.get("status") ?? "all").trim();
+  const fulfillmentStatus = (FULFILLMENT_STATUSES as readonly string[]).includes(requestedStatus) ? requestedStatus : undefined;
+  const where: Prisma.CampaignOrderWhereInput = {
+    campaignId: campaign.id,
+    payment: { status: PaymentStatus.success },
+    ...(fulfillmentStatus ? { fulfillmentStatus } : {}),
+  };
+
+  const [rows, total] = await Promise.all([
+    prisma.campaignOrder.findMany({
+      where,
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      take: limit + 1,
+      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+      include: {
+        reward: { select: { title: true, kind: true, requiresShipping: true } },
+        payment: { select: { orderCode: true, status: true } },
+      },
+    }),
+    prisma.campaignOrder.count({ where }),
+  ]);
+  const hasMore = rows.length > limit;
+  const pageRows = hasMore ? rows.slice(0, limit) : rows;
+  const orders = pageRows.map((order) => ({
+    ...order,
+    reward: {
+      title: order.rewardTitle ?? order.reward?.title ?? "همراهی بدون هدیه",
+      kind: order.rewardKind ?? order.reward?.kind ?? "donation",
+      requiresShipping: order.rewardRequiresShipping || Boolean(order.reward?.requiresShipping),
+    },
+  }));
+  return NextResponse.json({
+    orders,
+    total,
+    nextCursor: hasMore ? pageRows.at(-1)?.id ?? null : null,
   });
-  return NextResponse.json({ orders });
 }

@@ -692,7 +692,7 @@ export async function createAdminProduct(payload: ProductSavePayload, ctx: Produ
   if (!str(payload.category)) return { ok: false as const, status: 400, error: "دسته‌بندی محصول الزامی است." };
   const creatorId = str(payload.creatorId);
   if (!creatorId) return { ok: false as const, status: 400, error: "برای ثبت محصول به نام کاربر، کاربر مالک را انتخاب کن." };
-  const owner = await prisma.user.findUnique({ where: { id: creatorId }, select: { id: true, name: true, username: true, phone: true } });
+  const owner = await prisma.user.findUnique({ where: { id: creatorId }, select: { id: true, name: true, username: true, phone: true, email: true } });
   if (!owner) return { ok: false as const, status: 404, error: "کاربر مالک پیدا نشد." };
 
   const scheduledApprovalAt = isoOrEmpty(payload.scheduledApprovalAt);
@@ -701,7 +701,7 @@ export async function createAdminProduct(payload: ProductSavePayload, ctx: Produ
   const category = str(payload.category);
   const kind = str(payload.kind) || "website";
   const stage = str(payload.stage) || "ایده اولیه";
-  const creatorName = str(payload.creatorName) || owner.name || owner.username || owner.phone;
+  const creatorName = str(payload.creatorName) || owner.name || owner.username || owner.phone || owner.email || "کاربر رواج";
   const contact = buildContact(payload);
   const coverImage = str(payload.coverImage);
   const gallery = buildGallery(payload, {}, title);
@@ -841,4 +841,3 @@ export async function saveAdminUpload(file: File, kindRaw: string, extra: Record
   if (!result.ok) return result;
   return { ok: true as const, data: { ...result.data, name: result.data.originalName ?? result.data.title, kind: result.data.assetType ?? result.data.kind } };
 }
-

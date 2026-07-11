@@ -5,7 +5,7 @@ import { prisma } from "@/lib/db/prisma";
 import { getSessionUserId } from "@/lib/auth/session";
 import { dbCreateNotification } from "@/lib/data/notifications";
 import { isValidIranIban, parseCampaignAmount } from "@/lib/campaign-taxonomy";
-import { canAcceptCampaignPayment, normalizePrivacyMode, normalizeRewardKind, rewardNeedsShipping } from "@/lib/campaign-finance";
+import { CAMPAIGN_CURRENCY, canAcceptCampaignPayment, normalizePrivacyMode, normalizeRewardKind, rewardNeedsShipping } from "@/lib/campaign-finance";
 
 export const dynamic = "force-dynamic";
 
@@ -79,7 +79,19 @@ export async function POST(request: Request) {
   let entitySlug: string | null = null;
   let entityName: string | null = null;
   let entityOwnerId: string | null = null;
-  let reward: { id: string; title: string; amount: number; capacity: number | null; reservedCount: number; kind: string; requiresShipping: boolean; addressRequired: boolean } | null = null;
+  let reward: {
+    id: string;
+    legacyId?: string | null;
+    title: string;
+    description?: string | null;
+    amount: number;
+    capacity: number | null;
+    reservedCount: number;
+    kind: string;
+    deliveryEstimate?: string | null;
+    requiresShipping: boolean;
+    addressRequired: boolean;
+  } | null = null;
 
   const campaign = body.campaignSlug || campaignId
     ? await prisma.campaign.findFirst({
@@ -105,7 +117,7 @@ export async function POST(request: Request) {
     const minPledge = parseCampaignAmount(meta.minPledge);
     const rewardKey = clean(body.rewardId);
     if (rewardKey === "open-support") {
-      reward = { id: "open-support", title: "همراهی پایه", amount: minPledge, capacity: null, reservedCount: 0, kind: "donation", requiresShipping: false, addressRequired: false };
+      reward = { id: "open-support", legacyId: "open-support", title: "همراهی پایه", description: null, amount: minPledge, capacity: null, reservedCount: 0, kind: "donation", deliveryEstimate: null, requiresShipping: false, addressRequired: false };
     } else {
       const selected = campaign.rewardTiers.find((item) => item.id === rewardKey || item.legacyId === rewardKey);
       if (selected) reward = selected;
@@ -170,6 +182,7 @@ export async function POST(request: Request) {
           idempotencyKey,
           title,
           amount,
+          currency: CAMPAIGN_CURRENCY,
           status,
           method: PaymentMethod.mock_gateway,
           mock: true,
@@ -200,6 +213,15 @@ export async function POST(request: Request) {
             paymentId: created.id,
             userId,
             rewardId: reward?.id === "open-support" ? null : reward?.id,
+            rewardLegacyId: reward?.legacyId ?? (reward?.id === "open-support" ? "open-support" : null),
+            rewardTitle: reward?.title ?? null,
+            rewardDescription: reward?.description ?? null,
+            rewardKind: reward?.kind ?? null,
+            rewardAmount: reward?.amount ?? amount,
+            rewardDeliveryEstimate: reward?.deliveryEstimate ?? null,
+            rewardRequiresShipping: reward ? (reward.requiresShipping || rewardNeedsShipping(normalizeRewardKind(reward.kind))) : false,
+            rewardAddressRequired: reward?.addressRequired ?? false,
+            rewardCapacity: reward?.capacity ?? null,
             amount,
             fulfillmentStatus: status === PaymentStatus.success ? "pending_preparation" : "canceled",
             privacyMode,

@@ -18,7 +18,11 @@ export async function GET() {
     where: { creatorId: userId },
     orderBy: { createdAt: "desc" },
     take: 100,
-    include: { _count: { select: { orders: true } } },
+    include: {
+      mediaItems: { orderBy: { sortOrder: "asc" }, select: { url: true, type: true, role: true } },
+      rewardTiers: { where: { active: true }, select: { id: true } },
+      _count: { select: { orders: true } },
+    },
   });
   const payments = rows.length
     ? await prisma.payment.findMany({
@@ -46,13 +50,15 @@ export async function GET() {
       category: normalizeCampaignCategory(meta.category),
       stage: campaignStageLabel(meta.stage),
       gift: text(meta.gift),
-      image: text(meta.image),
+      image: campaign.mediaItems.find((item) => item.role === "cover" && item.type === "image")?.url
+        ?? campaign.mediaItems.find((item) => item.type === "image")?.url
+        ?? "",
       campaignType: campaignTypeLabel(meta.campaignType),
       durationDays: normalizeCampaignDuration(meta.durationDays),
       whyNow: text(meta.whyNow),
       risks: text(meta.risks),
-      mediaCount: Array.isArray(meta.gallery) ? meta.gallery.length : 0,
-      rewardCount: Array.isArray(campaign.rewards) ? campaign.rewards.length : 0,
+      mediaCount: campaign.mediaItems.length,
+      rewardCount: campaign.rewardTiers.length,
       type: campaign.type ?? "hamrahi",
       status: campaign.status,
       targetAmount: campaign.targetAmount ?? 0,

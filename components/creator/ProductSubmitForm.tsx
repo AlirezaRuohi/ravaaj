@@ -2463,12 +2463,16 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
           credentials: "include",
           body: JSON.stringify(payload),
         });
-        const data = await res.json().catch(() => ({})) as { message?: string; error?: string };
+        const data = await res.json().catch(() => ({})) as { message?: string; error?: string; pendingReview?: boolean };
         if (!res.ok) {
           setError(data.message || data.error || "ذخیره تغییرات محصول ناموفق بود.");
           return;
         }
-        showDashboardToast({ type: "success", title: "تغییرات محصول ذخیره شد" });
+        showDashboardToast({
+          type: "success",
+          title: data.pendingReview ? "درخواست ویرایش ثبت شد" : "تغییرات محصول ذخیره شد",
+          description: data.message,
+        });
         setSubmitted(true);
       } catch {
         setError("ذخیره تغییرات محصول ناموفق بود. اتصال اینترنت را بررسی کن.");

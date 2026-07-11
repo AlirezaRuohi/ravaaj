@@ -9,6 +9,8 @@ import {
   type RavajTemplateDb,
 } from "@/app/api/admin/_mock/ravaj-template-db";
 import { getStatus, nextStatusFor, type AnyRecord } from "@/app/admin/_lib/admin-config";
+import { FULFILLMENT_STATUSES } from "@/lib/campaign-finance";
+import { dbApplyApprovedProductEdit } from "@/lib/data/products";
 
 // Entities backed by real, normalized tables. Everything else in the template
 // DB is persisted generically in `admin_records`.
@@ -22,8 +24,8 @@ const PAYMENT_STATUS = new Set(["created", "pending_gateway", "success", "failed
 function fa(date: Date) {
   return date.toLocaleString("fa-IR");
 }
-function maskPhone(phone: string) {
-  return phone && phone.length >= 8 ? `${phone.slice(0, 4)}***${phone.slice(-4)}` : phone;
+function maskPhone(phone: string | null | undefined) {
+  return phone && phone.length >= 8 ? `${phone.slice(0, 4)}***${phone.slice(-4)}` : phone ?? "";
 }
 
 // ماژول‌های مالیِ ادمین را از پرداخت‌های واقعی می‌سازد (Ledger / Refund / تسویه / مغایرت)
@@ -76,7 +78,7 @@ function deriveFinancials(payments: RawPayment[], campaigns: { id: string; title
 // ─── Read: hydrate a template-DB-shaped object from Postgres ──────────────────
 
 async function loadCore() {
-  const [users, creators, products, needs, campaigns, payments, supportTickets] = await Promise.all([
+  const [users, creators, products, needs, campaigns, payments, supportTickets, discussions, campaignRewards, campaignOrders] = await Promise.all([
     prisma.user.findMany({ orderBy: { createdAt: "desc" } }),
     prisma.creator.findMany({ include: { user: true }, orderBy: { createdAt: "desc" } }),
     prisma.product.findMany({ orderBy: { createdAt: "desc" } }),
@@ -84,20 +86,38 @@ async function loadCore() {
     prisma.campaign.findMany({ orderBy: { createdAt: "desc" } }),
     prisma.payment.findMany({ orderBy: { createdAt: "desc" } }),
     prisma.supportTicket.findMany({ include: { user: true, messages: { orderBy: { createdAt: "asc" } } }, orderBy: { updatedAt: "desc" }, take: 500 }),
+    prisma.discussion.findMany({
+      include: {
+        user: { select: { name: true, phone: true } },
+        product: { select: { title: true, slug: true } },
+        need: { select: { title: true, slug: true } },
+        campaign: { select: { title: true, slug: true } },
+        replies: { select: { id: true } },
+        reports: { select: { id: true, reason: true, status: true } },
+      },
+      orderBy: { createdAt: "desc" },
+      take: 1000,
+    }),
+    prisma.campaignReward.findMany({ orderBy: [{ campaignId: "asc" }, { sortOrder: "asc" }] }),
+    prisma.campaignOrder.findMany({
+      include: { reward: { select: { title: true } }, payment: { select: { orderCode: true, status: true } }, user: { select: { name: true, phone: true } } },
+      orderBy: { createdAt: "desc" },
+      take: 2000,
+    }),
   ]);
 
   return {
     users: users.map((u) => ({
       id: u.id,
       name: u.name ?? "بدون نام",
-      title: u.name ?? u.phone,
+      title: u.name ?? u.phone ?? u.email ?? "بدون نام",
       username: u.username ?? "",
-      displayName: u.name ?? u.username ?? u.phone,
+      displayName: u.name ?? u.username ?? u.phone ?? u.email ?? "کاربر رواج",
       status: u.status,
       role: u.role ?? "explorer",
       userRole: u.role ?? "explorer",
       userRoleLabel: userRoleLabel(u.role ?? "explorer"),
-      phone: u.phone,
+      phone: u.phone ?? "",
       maskedPhone: maskPhone(u.phone),
       email: u.email ?? "",
       city: u.city ?? "",
@@ -140,6 +160,68 @@ async function loadCore() {
       productId: p.productId ?? "", campaignId: p.campaignId ?? "", financialDocumentNumber: p.orderCode,
       gatewayRef: p.gatewayRef ?? "", reconciliationStatus: p.status === "success" ? "matched" : "—", riskLevel: "low",
       createdAt: fa(p.createdAt), updatedAt: fa(p.updatedAt),
+    })),
+    comments: discussions.map((d) => {
+      const entityType = d.campaignId ? "campaign" : d.productId ? "product" : d.needId ? "need" : "unknown";
+      const entityId = d.campaignId ?? d.productId ?? d.needId ?? "";
+      const entity = d.campaign ?? d.product ?? d.need;
+      return {
+        id: d.id,
+        title: `${d.tag || "گفت‌وگو"} · ${entity?.title || entityId || "بدون مقصد"}`,
+        status: d.moderationStatus,
+        moderationStatus: d.moderationStatus,
+        entityType,
+        entityId,
+        entitySlug: entity?.slug ?? "",
+        entityTitle: entity?.title ?? "",
+        authorUserId: d.userId ?? "",
+        authorName: d.userName ?? d.user?.name ?? d.user?.phone ?? "کاربر رواج",
+        body: d.question,
+        originalBody: d.question,
+        tag: d.tag ?? "",
+        reportCount: d.reportCount,
+        replyCount: d.replies.length,
+        reports: d.reports,
+        riskLevel: d.reportCount >= 3 ? "high" : d.reportCount > 0 ? "medium" : "low",
+        coreDiscussion: true,
+        deleted: Boolean(d.deletedAt),
+        createdAt: fa(d.createdAt),
+        updatedAt: fa(d.editedAt ?? d.createdAt),
+      };
+    }),
+    campaignRewards: campaignRewards.map((r) => ({
+      id: r.id,
+      campaignId: r.campaignId,
+      title: r.title,
+      amount: r.amount,
+      capacity: r.capacity ?? "نامحدود",
+      claimed: r.reservedCount,
+      deliveryStatus: r.active ? "active" : "inactive",
+      kind: r.kind,
+      createdAt: fa(r.createdAt),
+      updatedAt: fa(r.updatedAt),
+    })),
+    supporters: campaignOrders.map((o) => ({
+      id: o.id,
+      campaignId: o.campaignId,
+      userId: o.userId ?? "مهمان",
+      userName: o.user?.name ?? o.user?.phone ?? o.recipientName ?? "همراه ناشناس",
+      rewardId: o.rewardId ?? "",
+      rewardTitle: o.reward?.title ?? "همراهی بدون هدیه",
+      paymentId: o.paymentId,
+      orderCode: o.payment.orderCode,
+      paymentStatus: o.payment.status,
+      amount: o.amount,
+      deliveryStatus: o.fulfillmentStatus,
+      recipientName: o.recipientName ?? "",
+      recipientPhone: o.recipientPhone ?? "",
+      shippingAddress: o.shippingAddress ?? "",
+      trackingCode: o.trackingCode ?? "",
+      carrier: o.carrier ?? "",
+      ticketIds: [],
+      realCampaignOrder: true,
+      createdAt: fa(o.createdAt),
+      updatedAt: fa(o.updatedAt),
     })),
     tickets: supportTickets.map((t) => {
       const dbMessages = t.messages.map((m) => ({ id: m.id, sender: m.sender, body: m.body, createdAt: fa(m.createdAt) }));
@@ -232,6 +314,21 @@ export async function loadDb(): Promise<RavajTemplateDb> {
     db.tickets = Array.from(mergedTickets.values()).sort((a, b) => String(b.updatedAt ?? "").localeCompare(String(a.updatedAt ?? "")));
   }
 
+
+  // گفت‌وگوهای واقعی محصول/نیاز/همراهی منبع اصلی بخش کامنت ادمین هستند.
+  // رکوردهای admin-only نیز برای پیام‌هایی که ادمین مستقیماً ساخته نگه داشته می‌شوند.
+  const mergedComments = new Map<string, AnyRecord>();
+  for (const comment of (((core as AnyRecord).comments ?? []) as AnyRecord[])) {
+    const id = String(comment.id ?? "");
+    if (id) mergedComments.set(id, { ...comment, coreDiscussion: true });
+  }
+  for (const comment of (adminRecords.comments ?? [])) {
+    const id = String(comment.id ?? comment.recordId ?? "");
+    if (!id) continue;
+    mergedComments.set(id, { ...(mergedComments.get(id) ?? {}), ...comment, id });
+  }
+  db.comments = Array.from(mergedComments.values()).sort((a, b) => String(b.updatedAt ?? b.createdAt ?? "").localeCompare(String(a.updatedAt ?? a.createdAt ?? "")));
+
   // Admin-only user profile overlay: the user page has fields that may not exist
   // in the core public user table yet (email, internal note, restrictions, verification).
   // Keep those values functional and auditable without forcing a generic form on users.
@@ -318,12 +415,90 @@ async function writeAdminRecordAudit(
   });
 }
 
+
+async function resolveCoreDiscussionTarget(entityTypeValue: unknown, entityIdValue: unknown) {
+  const entityType = normalizeEntityType(entityTypeValue);
+  const entityId = cleanStr(entityIdValue);
+  if (!entityId || !["product", "campaign", "need"].includes(entityType)) return null;
+  if (entityType === "product") {
+    const row = await prisma.product.findFirst({ where: { OR: [{ id: entityId }, { slug: entityId }] }, select: { id: true, title: true, slug: true } });
+    return row ? { entityType, entityId: row.id, entityTitle: row.title, entitySlug: row.slug, relation: { productId: row.id } } : null;
+  }
+  if (entityType === "campaign") {
+    const row = await prisma.campaign.findFirst({ where: { OR: [{ id: entityId }, { slug: entityId }] }, select: { id: true, title: true, slug: true } });
+    return row ? { entityType, entityId: row.id, entityTitle: row.title, entitySlug: row.slug, relation: { campaignId: row.id } } : null;
+  }
+  const row = await prisma.need.findFirst({ where: { OR: [{ id: entityId }, { slug: entityId }] }, select: { id: true, title: true, slug: true } });
+  return row ? { entityType, entityId: row.id, entityTitle: row.title, entitySlug: row.slug, relation: { needId: row.id } } : null;
+}
+
+function coreDiscussionAdminRow(d: {
+  id: string;
+  userId: string | null;
+  userName: string | null;
+  userRole: string | null;
+  question: string;
+  tag: string | null;
+  moderationStatus: string;
+  reportCount: number;
+  editedAt: Date | null;
+  deletedAt: Date | null;
+  createdAt: Date;
+}, target?: { entityType: string; entityId: string; entityTitle: string; entitySlug: string } | null): AnyRecord {
+  return {
+    id: d.id,
+    title: `${d.tag || "گفت‌وگو"} · ${target?.entityTitle || target?.entityId || "بدون مقصد"}`,
+    status: d.moderationStatus,
+    moderationStatus: d.moderationStatus,
+    entityType: target?.entityType ?? "",
+    entityId: target?.entityId ?? "",
+    entityTitle: target?.entityTitle ?? "",
+    entitySlug: target?.entitySlug ?? "",
+    authorUserId: d.userId ?? "ADMIN",
+    authorName: d.userName ?? "ادمین رواج",
+    body: d.question,
+    originalBody: d.question,
+    tag: d.tag ?? "",
+    reportCount: d.reportCount,
+    coreDiscussion: true,
+    deleted: Boolean(d.deletedAt),
+    createdAt: fa(d.createdAt),
+    updatedAt: fa(d.editedAt ?? d.createdAt),
+  };
+}
+
 export async function createAdminComment(body: Record<string, unknown>, ctx: AdminRecordMutationContext): Promise<MutationResult> {
   const commentBody = cleanStr(body.body);
   if (!commentBody) return { ok: false, status: 400, error: "متن کامنت الزامی است." };
 
   const entityId = cleanStr(body.entityId);
   if (!entityId) return { ok: false, status: 400, error: "شناسه موجودیت مقصد الزامی است." };
+
+  const coreTarget = await resolveCoreDiscussionTarget(body.entityType, entityId);
+  if (["product", "campaign", "need"].includes(normalizeEntityType(body.entityType)) && !coreTarget) {
+    return { ok: false, status: 404, error: "محصول، نیاز یا همراهی مقصد پیدا نشد." };
+  }
+  if (coreTarget) {
+    const authorId = cleanStr(body.authorUserId ?? body.userId);
+    const author = authorId && authorId !== "ADMIN" ? await prisma.user.findUnique({ where: { id: authorId }, select: { id: true, name: true } }) : null;
+    const status = normalizeCommentStatus(body.status ?? body.moderationStatus);
+    const created = await prisma.discussion.create({
+      data: {
+        ...coreTarget.relation,
+        userId: author?.id ?? null,
+        userName: author?.name ?? (cleanStr(body.authorName) || "ادمین رواج"),
+        userRole: "ادمین",
+        question: commentBody,
+        tag: cleanStr(body.tag) || "اطلاع‌رسانی",
+        moderationStatus: status,
+        reportCount: Math.max(0, toSafeNumber(body.reportCount, 0)),
+        deletedAt: status === "removed" ? new Date() : null,
+      },
+    });
+    const data = coreDiscussionAdminRow(created, coreTarget);
+    await writeAdminRecordAudit(ctx, { actionType: "comment_create", targetEntity: "comments", targetId: created.id, after: data, reason: cleanStr(body.adminNote) || "ثبت گفت‌وگو توسط ادمین" });
+    return { ok: true, status: 201, message: "گفت‌وگو با موفقیت ثبت شد.", data };
+  }
 
   const now = fa(new Date());
   const recordId = cleanStr(body.id) || `CMT-${Date.now().toString(36).toUpperCase()}`;
@@ -363,9 +538,167 @@ export async function createAdminComment(body: Record<string, unknown>, ctx: Adm
   return { ok: true, status: 201, message: "کامنت با موفقیت ثبت شد.", data };
 }
 
+export async function updateAdminCampaignOrder(
+  id: string,
+  body: Record<string, unknown>,
+  ctx: AdminRecordMutationContext,
+): Promise<MutationResult> {
+  const orderId = cleanStr(id);
+  if (!orderId) return { ok: false, status: 400, error: "شناسه سفارش معتبر نیست." };
+
+  const order = await prisma.campaignOrder.findUnique({
+    where: { id: orderId },
+    include: {
+      campaign: { select: { id: true, title: true, slug: true } },
+      reward: { select: { id: true, title: true, requiresShipping: true } },
+      payment: { select: { id: true, orderCode: true, status: true } },
+      user: { select: { id: true, name: true, phone: true } },
+    },
+  });
+  if (!order) return { ok: false, status: 404, error: "سفارش همراهی پیدا نشد." };
+
+  const requestedStatus = body.fulfillmentStatus ?? body.deliveryStatus ?? body.status;
+  const fulfillmentStatus = requestedStatus === undefined
+    ? order.fulfillmentStatus
+    : cleanStr(requestedStatus);
+  if (!(FULFILLMENT_STATUSES as readonly string[]).includes(fulfillmentStatus)) {
+    return { ok: false, status: 400, error: "وضعیت تحویل معتبر نیست." };
+  }
+
+  const completed = ["delivered", "digital_delivered", "service_completed"].includes(fulfillmentStatus);
+  const before: AnyRecord = {
+    id: order.id,
+    campaignId: order.campaignId,
+    fulfillmentStatus: order.fulfillmentStatus,
+    trackingCode: order.trackingCode ?? "",
+    carrier: order.carrier ?? "",
+    fulfillmentNote: order.fulfillmentNote ?? "",
+    fulfilledAt: order.fulfilledAt?.toISOString() ?? null,
+  };
+
+  const trackingCode = body.trackingCode !== undefined ? cleanStr(body.trackingCode) : (order.trackingCode ?? "");
+  const requiresShipping = order.rewardRequiresShipping || Boolean(order.reward?.requiresShipping);
+  if (fulfillmentStatus === "shipped" && requiresShipping && !trackingCode) {
+    return { ok: false, status: 400, error: "برای هدیه فیزیکی کد رهگیری لازم است." };
+  }
+  const releasedStatuses = ["canceled", "returned"];
+  const wasReleased = releasedStatuses.includes(order.fulfillmentStatus);
+  const becomesReleased = releasedStatuses.includes(fulfillmentStatus);
+  const updated = await prisma.$transaction(async (tx) => {
+    const saved = await tx.campaignOrder.update({
+      where: { id: order.id },
+      data: {
+        fulfillmentStatus,
+        trackingCode: trackingCode || null,
+        carrier: body.carrier !== undefined ? cleanStr(body.carrier) || null : order.carrier,
+        fulfillmentNote: body.fulfillmentNote !== undefined || body.note !== undefined
+          ? cleanStr(body.fulfillmentNote ?? body.note) || null
+          : order.fulfillmentNote,
+        fulfilledAt: completed ? (order.fulfilledAt ?? new Date()) : null,
+      },
+      include: {
+        campaign: { select: { id: true, title: true, slug: true } },
+        reward: { select: { id: true, title: true, requiresShipping: true } },
+        payment: { select: { id: true, orderCode: true, status: true } },
+        user: { select: { id: true, name: true, phone: true } },
+      },
+    });
+    if (order.rewardId && wasReleased !== becomesReleased) {
+      if (becomesReleased) {
+        await tx.campaignReward.updateMany({ where: { id: order.rewardId, reservedCount: { gt: 0 } }, data: { reservedCount: { decrement: 1 } } });
+      } else {
+        await tx.campaignReward.update({ where: { id: order.rewardId }, data: { reservedCount: { increment: 1 } } });
+      }
+    }
+    return saved;
+  });
+
+  const data: AnyRecord = {
+    id: updated.id,
+    campaignId: updated.campaignId,
+    campaignTitle: updated.campaign.title,
+    campaignSlug: updated.campaign.slug,
+    userId: updated.userId ?? "مهمان",
+    userName: updated.user?.name ?? updated.user?.phone ?? updated.recipientName ?? "همراه ناشناس",
+    rewardId: updated.rewardId ?? "",
+    rewardTitle: updated.rewardTitle ?? updated.reward?.title ?? "همراهی بدون هدیه",
+    paymentId: updated.paymentId,
+    orderCode: updated.payment.orderCode,
+    paymentStatus: updated.payment.status,
+    amount: updated.amount,
+    deliveryStatus: updated.fulfillmentStatus,
+    fulfillmentStatus: updated.fulfillmentStatus,
+    recipientName: updated.recipientName ?? "",
+    recipientPhone: updated.recipientPhone ?? "",
+    shippingAddress: updated.shippingAddress ?? "",
+    postalCode: updated.postalCode ?? "",
+    trackingCode: updated.trackingCode ?? "",
+    carrier: updated.carrier ?? "",
+    fulfillmentNote: updated.fulfillmentNote ?? "",
+    fulfilledAt: updated.fulfilledAt ? fa(updated.fulfilledAt) : "",
+    realCampaignOrder: true,
+    createdAt: fa(updated.createdAt),
+    updatedAt: fa(updated.updatedAt),
+  };
+
+  await writeAdminRecordAudit(ctx, {
+    actionType: "campaign_order_fulfillment_update",
+    targetEntity: "campaign_orders",
+    targetId: updated.id,
+    before,
+    after: data,
+    reason: cleanStr(body.reason) || cleanStr(body.adminNote) || "به‌روزرسانی وضعیت تحویل سفارش همراهی",
+  });
+
+  if (updated.userId && order.fulfillmentStatus !== updated.fulfillmentStatus) {
+    await dbCreateNotification({
+      userId: updated.userId,
+      type: "campaign_order_status",
+      title: "وضعیت سفارش همراهی تغییر کرد",
+      body: `${updated.rewardTitle ?? updated.reward?.title ?? "سفارش همراهی"} · ${updated.fulfillmentStatus}`,
+      entityType: "campaign",
+      entitySlug: updated.campaign.slug,
+      targetHref: `/hamrahi/${encodeURIComponent(updated.campaign.slug)}`,
+      dedupeKey: `campaign-order:${updated.id}:${updated.fulfillmentStatus}`,
+    });
+  }
+
+  return { ok: true, message: "وضعیت سفارش همراهی ذخیره شد.", data };
+}
+
 export async function updateAdminComment(id: string, body: Record<string, unknown>, ctx: AdminRecordMutationContext): Promise<MutationResult> {
   const recordId = cleanStr(id);
   if (!recordId) return { ok: false, status: 400, error: "شناسه کامنت معتبر نیست." };
+
+  const core = await prisma.discussion.findUnique({
+    where: { id: recordId },
+    include: {
+      product: { select: { id: true, title: true, slug: true } },
+      campaign: { select: { id: true, title: true, slug: true } },
+      need: { select: { id: true, title: true, slug: true } },
+    },
+  });
+  if (core) {
+    const status = body.status !== undefined || body.moderationStatus !== undefined ? normalizeCommentStatus(body.status ?? body.moderationStatus) : core.moderationStatus;
+    const question = body.body !== undefined ? cleanStr(body.body) : core.question;
+    if (!question) return { ok: false, status: 400, error: "متن کامنت نمی‌تواند خالی باشد." };
+    const beforeTarget = core.campaign ? { entityType: "campaign", entityId: core.campaign.id, entityTitle: core.campaign.title, entitySlug: core.campaign.slug } : core.product ? { entityType: "product", entityId: core.product.id, entityTitle: core.product.title, entitySlug: core.product.slug } : core.need ? { entityType: "need", entityId: core.need.id, entityTitle: core.need.title, entitySlug: core.need.slug } : null;
+    const before = coreDiscussionAdminRow(core, beforeTarget);
+    const updated = await prisma.discussion.update({
+      where: { id: core.id },
+      data: {
+        question,
+        tag: body.tag !== undefined ? cleanStr(body.tag) || null : core.tag,
+        moderationStatus: status,
+        reportCount: body.reportCount !== undefined ? Math.max(0, toSafeNumber(body.reportCount, core.reportCount)) : core.reportCount,
+        editedAt: question !== core.question ? new Date() : core.editedAt,
+        deletedAt: status === "removed" ? (core.deletedAt ?? new Date()) : null,
+      },
+    });
+    const data = coreDiscussionAdminRow(updated, beforeTarget);
+    await writeAdminRecordAudit(ctx, { actionType: "comment_update", targetEntity: "comments", targetId: recordId, before, after: data, reason: cleanStr(body.adminNote) || cleanStr(body.reason) || "مدیریت گفت‌وگو توسط ادمین" });
+    return { ok: true, message: "گفت‌وگو با موفقیت ویرایش شد.", data };
+  }
 
   const rec = await prisma.adminRecord.findFirst({ where: { entity: "comments", recordId: { equals: recordId, mode: "insensitive" } } });
   if (!rec) return { ok: false, status: 404, error: "کامنت پیدا نشد." };
@@ -419,6 +752,22 @@ export async function updateAdminComment(id: string, body: Record<string, unknow
 export async function deleteAdminComment(id: string, ctx: AdminRecordMutationContext, reason?: string): Promise<MutationResult> {
   const recordId = cleanStr(id);
   if (!recordId) return { ok: false, status: 400, error: "شناسه کامنت معتبر نیست." };
+  const core = await prisma.discussion.findUnique({
+    where: { id: recordId },
+    include: {
+      product: { select: { id: true, title: true, slug: true } },
+      campaign: { select: { id: true, title: true, slug: true } },
+      need: { select: { id: true, title: true, slug: true } },
+    },
+  });
+  if (core) {
+    const target = core.campaign ? { entityType: "campaign", entityId: core.campaign.id, entityTitle: core.campaign.title, entitySlug: core.campaign.slug } : core.product ? { entityType: "product", entityId: core.product.id, entityTitle: core.product.title, entitySlug: core.product.slug } : core.need ? { entityType: "need", entityId: core.need.id, entityTitle: core.need.title, entitySlug: core.need.slug } : null;
+    const before = coreDiscussionAdminRow(core, target);
+    await prisma.discussion.update({ where: { id: core.id }, data: { moderationStatus: "removed", deletedAt: new Date(), editedAt: new Date() } });
+    await writeAdminRecordAudit(ctx, { actionType: "comment_remove", targetEntity: "comments", targetId: recordId, before, after: { ...before, status: "removed", moderationStatus: "removed", deleted: true }, reason: cleanStr(reason) || "حذف گفت‌وگو توسط ادمین" });
+    return { ok: true, message: "گفت‌وگو از نمایش عمومی حذف شد.", data: { id: recordId, deleted: true } };
+  }
+
   const rec = await prisma.adminRecord.findFirst({ where: { entity: "comments", recordId: { equals: recordId, mode: "insensitive" } } });
   if (!rec) return { ok: false, status: 404, error: "کامنت پیدا نشد." };
 
@@ -1315,20 +1664,28 @@ export async function applyAction(params: ActionParams) {
     if (!ok) return { notFound: true as const };
     afterStatus = "deleted";
   } else if (CORE_ENTITIES.includes(entity)) {
-    const delegate = CORE_DELEGATE[entity];
-    if (!delegate) throw new Error("unknown core entity");
-    const current = await delegate.find(id);
-    if (!current) return { notFound: true as const };
-    beforeStatus = current.status;
-    afterStatus = params.nextStatus || nextStatusFor(entity, beforeStatus);
-    if (validStatusFor(entity, afterStatus)) {
-      await delegate.update(id, afterStatus);
-      // Refund واقعی: با برگشتِ یک پرداخت، اثر مالی روی کمپین/نیاز معکوس می‌شود
-      if (entity === "payments" && afterStatus === "refunded" && beforeStatus !== "refunded") {
-        await reversePaymentEffect(id);
-      }
+    if (entity === "creators" && params.decisionType === "verify") {
+      const current = await prisma.creator.findUnique({ where: { id }, select: { status: true, verification: true } });
+      if (!current) return { notFound: true as const };
+      beforeStatus = current.status;
+      await prisma.creator.update({ where: { id }, data: { status: "active", verification: "verified" } });
+      afterStatus = "active";
     } else {
-      afterStatus = beforeStatus; // keep — action is still audited below
+      const delegate = CORE_DELEGATE[entity];
+      if (!delegate) throw new Error("unknown core entity");
+      const current = await delegate.find(id);
+      if (!current) return { notFound: true as const };
+      beforeStatus = current.status;
+      afterStatus = params.nextStatus || nextStatusFor(entity, beforeStatus);
+      if (validStatusFor(entity, afterStatus)) {
+        await delegate.update(id, afterStatus);
+        // Refund واقعی: با برگشتِ یک پرداخت، اثر مالی روی کمپین/نیاز معکوس می‌شود
+        if (entity === "payments" && afterStatus === "refunded" && beforeStatus !== "refunded") {
+          await reversePaymentEffect(id);
+        }
+      } else {
+        afterStatus = beforeStatus; // keep — action is still audited below
+      }
     }
   } else {
     const rec = await prisma.adminRecord.findFirst({
@@ -1337,7 +1694,25 @@ export async function applyAction(params: ActionParams) {
     if (!rec) return { notFound: true as const };
     beforeStatus = getStatus(rec.data as AnyRecord);
     afterStatus = params.nextStatus || nextStatusFor(entity, beforeStatus);
-    const data = { ...(rec.data as AnyRecord), status: afterStatus, updatedAt: fa(new Date()) };
+    const data: AnyRecord = { ...(rec.data as AnyRecord), status: afterStatus, updatedAt: fa(new Date()) };
+    if (
+      entity === "productEditRequests" &&
+      ["approved", "published"].includes(afterStatus) &&
+      !data.appliedAt
+    ) {
+      const productSlug = cleanStr(data.productSlug);
+      const ownerUserId = cleanStr(data.ownerUserId);
+      const proposedFields = data.proposedFields && typeof data.proposedFields === "object" && !Array.isArray(data.proposedFields)
+        ? data.proposedFields as Record<string, unknown>
+        : null;
+      if (!productSlug || !ownerUserId || !proposedFields) {
+        throw new Error("اطلاعات درخواست ویرایش محصول ناقص است.");
+      }
+      const applied = await dbApplyApprovedProductEdit({ productSlug, ownerUserId, proposedFields });
+      if (!applied.ok) throw new Error(applied.error);
+      data.appliedAt = new Date().toISOString();
+      data.appliedBy = params.actorEmail ?? params.actorAdminId ?? "admin";
+    }
     await prisma.adminRecord.update({ where: { id: rec.id }, data: { data, status: afterStatus } });
   }
 

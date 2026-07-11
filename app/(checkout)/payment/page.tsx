@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import CheckoutPayment from "@/components/payment/CheckoutPayment";
 
-const pageTitle = "پرداخت سفارش | انتقال به درگاه";
+const pageTitle = "ثبت پرداخت آزمایشی سفارش";
 const pageDescription =
-  "بررسی مبلغ قابل پرداخت، مشاهده سفارش، اعمال کد تخفیف، مشاهده مالیات و انتقال امن به درگاه پرداخت.";
+  "بررسی مبلغ سفارش و آزمایش جریان پرداخت رواج؛ در این نسخه هیچ مبلغ بانکی جابه‌جا نمی‌شود.";
 
 export const metadata: Metadata = {
   title: pageTitle,

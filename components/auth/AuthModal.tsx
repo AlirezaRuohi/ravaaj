@@ -502,7 +502,7 @@ export default function AuthModal({
                   {devCode ? (
                     <div className="mb-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-center">
                       <p className="text-[11px] font-bold text-amber-700">
-                        چون هنوز پیامک نداریم، کد تایید اینجا نمایش داده می‌شود:
+                        حالت توسعه: کد تایید برای تست محلی نمایش داده شده است.
                       </p>
                       <button
                         type="button"

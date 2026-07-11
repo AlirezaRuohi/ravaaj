@@ -6,7 +6,7 @@ import { faqItems } from "../../data/faq-data";
 const SITE_URL = (
   process.env.SITE_URL ??
   process.env.NEXT_PUBLIC_SITE_URL ??
-  "https://ravaj.ir"
+  "https://rawag.ir"
 ).replace(/\/$/, "");
 
 const FAQ_PATH = "/faq";

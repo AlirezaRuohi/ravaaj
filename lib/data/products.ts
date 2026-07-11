@@ -381,7 +381,9 @@ export async function dbGetProductBySlug(rawSlug: string, userId?: string): Prom
     where: { slug },
     include: { creator: { select: { name: true, username: true, avatar: true, bio: true, _count: { select: { products: true } } } } },
   });
-  if (!p || !PUBLIC_REVIEW_STATUSES.includes(p.status)) return undefined;
+  if (!p) return undefined;
+  const canPreview = Boolean(userId) && p.creatorId === userId;
+  if (!PUBLIC_REVIEW_STATUSES.includes(p.status) && !canPreview) return undefined;
 
   const rawMeta = (p.metadata ?? {}) as Record<string, unknown>;
   const meta = rawMeta as ProductDetail;
@@ -403,7 +405,8 @@ export async function dbGetProductBySlug(rawSlug: string, userId?: string): Prom
     prisma.entityInteraction.count({ where: { entityType: "product", slug: p.slug, type: "support" } }),
   ]);
 
-  const seededDiscussions = meta.discussions ?? [];
+  const isUserCreated = rawMeta._userCreated === true || meta.lastUpdate === "همین حالا";
+  const seededDiscussions = isUserCreated ? [] : meta.discussions ?? [];
   const allDiscussionIds = [
     ...discussions.map((d) => d.id),
     ...seededDiscussions.map((s) => s.id).filter((id): id is string => Boolean(id)),
@@ -440,7 +443,7 @@ export async function dbGetProductBySlug(rawSlug: string, userId?: string): Prom
     return { ...s, likes: (s.likes ?? 0) + (li?.likes ?? 0), likedByMe: li?.likedByMe ?? false };
   });
 
-  const baseReactions = meta.reactions ?? BASE_REACTIONS;
+  const baseReactions = isUserCreated ? (meta.reactions ?? []) : (meta.reactions ?? BASE_REACTIONS);
   const reactions = baseReactions.map((r) => {
     const extra = reactionCounts.find((x) => x.reactionType === r.key)?._count._all ?? 0;
     if (!extra) return r;
@@ -456,7 +459,6 @@ export async function dbGetProductBySlug(rawSlug: string, userId?: string): Prom
 
   // محصولِ ساخته‌شدهٔ کاربر: «اطلاعات محصول» و تاریخ‌ها را زنده از ردیفِ دیتابیس می‌سازیم
   // (وضعیت/معرفی/آخرین آپدیت خودکار، فیلدهای ورودی از metadata) — نه از مقدارِ منجمدِ زمانِ ثبت.
-  const isUserCreated = rawMeta._userCreated === true || meta.lastUpdate === "همین حالا";
   const liveInfo = isUserCreated
     ? {
         productInfo: buildCreatedProductInfo(p, rawMeta),
@@ -804,12 +806,14 @@ export async function dbUpdateProduct(
   slug: string,
   userId: string,
   fields: { name?: string; tagline?: string; shortDescription?: string; description?: string; category?: string; stage?: string; tags?: unknown; iconUrl?: string; iconImageUrl?: string; iconImageName?: string; coverUrl?: string; coverImageUrl?: string; coverImageName?: string; videoUrl?: string; videoFileUrl?: string; gallery?: unknown; galleryUrls?: unknown; galleryNames?: unknown; documents?: unknown; features?: unknown; suitableFor?: unknown; problem?: string; solution?: string; competitiveAdvantage?: string; businessModel?: string; targetMarkets?: string; faq?: unknown; relatedLinks?: string; notes?: string; allowVotes?: boolean; allowDiscussions?: boolean; allowSupport?: boolean; publishMode?: string; scheduledAt?: string; price?: string; priceLabel?: string; priceNote?: string; badges?: unknown; relatedProducts?: unknown; updates?: unknown; website?: string; demoUrl?: string; email?: string; telegram?: string; socialNetwork?: string; socialUrl?: string; phone?: string; purchaseUrl?: string; contactMethods?: unknown; platform?: string; language?: string; accessModel?: string; launchAt?: string; needSlug?: string },
+  options?: { bypassReview?: boolean },
 ) {
-  const p = await prisma.product.findUnique({ where: { slug }, select: { creatorId: true, status: true, metadata: true, coverImage: true, gallery: true, title: true, tags: true, contact: true, website: true, demoUrl: true } });
+  const p = await prisma.product.findUnique({ where: { slug }, select: { id: true, creatorId: true, status: true, metadata: true, coverImage: true, gallery: true, title: true, tags: true, contact: true, website: true, demoUrl: true } });
   if (!p) return { ok: false as const, status: 404, error: "Product not found" };
   if (p.creatorId !== userId) return { ok: false as const, status: 403, error: "Not your product" };
 
-  const meta = (p.metadata ?? {}) as Record<string, unknown>;
+  const beforeMeta = structuredClone((p.metadata ?? {}) as Record<string, unknown>);
+  const meta = structuredClone(beforeMeta);
   const data: Prisma.ProductUpdateInput = {};
   if (typeof fields.name === "string" && fields.name.trim()) { data.title = fields.name.trim(); meta.name = data.title; }
   if (typeof fields.tagline === "string") { data.tagline = fields.tagline.trim() || null; meta.tagline = data.tagline || ""; }
@@ -991,8 +995,65 @@ export async function dbUpdateProduct(
     meta.updates = normalizeProductUpdates(fields.updates);
   }
 
+  const needsAdminReview = PUBLIC_REVIEW_STATUSES.includes(p.status) && !options?.bypassReview;
+  if (needsAdminReview) {
+    const safeFields = JSON.parse(JSON.stringify(fields)) as Record<string, unknown>;
+    const changedFields = Object.keys(safeFields).filter((key) => safeFields[key] !== undefined);
+    const requestId = `PER-${Date.now().toString(36).toUpperCase()}`;
+    const highRiskFields = new Set(["website", "demoUrl", "purchaseUrl", "price", "priceLabel", "coverUrl", "coverImageUrl", "videoUrl", "gallery", "galleryUrls"]);
+    const riskLevel = changedFields.some((field) => highRiskFields.has(field)) ? "high" : "medium";
+    const requestData = {
+      id: requestId,
+      title: `ویرایش «${p.title}»`,
+      status: "submitted",
+      productId: p.id,
+      productSlug: slug,
+      ownerUserId: userId,
+      changedFields,
+      proposedFields: safeFields,
+      currentSnapshot: { title: p.title, metadata: beforeMeta },
+      diff: changedFields.map((field) => ({ field, before: beforeMeta[field] ?? null, after: safeFields[field] ?? null, risk: highRiskFields.has(field) ? "high" : "medium" })),
+      publicImpact: "پس از تایید ادمین روی صفحه عمومی محصول اعمال می‌شود.",
+      riskLevel,
+      priority: riskLevel === "high" ? "important" : "normal",
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    const pendingRows = await prisma.adminRecord.findMany({
+      where: { entity: "productEditRequests", status: { in: ["submitted", "in_review"] } },
+      orderBy: { updatedAt: "desc" },
+      take: 100,
+    });
+    const pending = pendingRows.find((row) => {
+      const value = (row.data ?? {}) as Record<string, unknown>;
+      return value.productSlug === slug && value.ownerUserId === userId;
+    });
+    const pendingData = (pending?.data ?? {}) as Record<string, unknown>;
+    if (pending && pendingData.productSlug === slug && pendingData.ownerUserId === userId) {
+      await prisma.adminRecord.update({ where: { id: pending.id }, data: { data: { ...requestData, id: pending.recordId } as Prisma.InputJsonValue, status: "submitted" } });
+      return { ok: true as const, pendingReview: true as const, requestId: pending.recordId };
+    }
+    await prisma.adminRecord.create({
+      data: { entity: "productEditRequests", recordId: requestId, status: "submitted", data: requestData as Prisma.InputJsonValue },
+    });
+    return { ok: true as const, pendingReview: true as const, requestId };
+  }
+
   await prisma.product.update({ where: { slug }, data: { ...data, metadata: meta as Prisma.InputJsonValue } });
-  return { ok: true as const };
+  return { ok: true as const, pendingReview: false as const };
+}
+
+export async function dbApplyApprovedProductEdit(input: {
+  productSlug: string;
+  ownerUserId: string;
+  proposedFields: Record<string, unknown>;
+}) {
+  return dbUpdateProduct(
+    input.productSlug,
+    input.ownerUserId,
+    input.proposedFields as Parameters<typeof dbUpdateProduct>[2],
+    { bypassReview: true }
+  );
 }
 
 
@@ -1429,5 +1490,5 @@ export async function dbAddReply(
     });
   }
 
-  return { ok: true as const, data: { user: reply.userName, avatar: userDisplay.avatar, role: reply.userRole, text: reply.text, time: "همین الان", isMine: true } };
+  return { ok: true as const, data: { id: reply.id, user: reply.userName, avatar: userDisplay.avatar, role: reply.userRole, text: reply.text, time: "همین الان", isMine: true } };
 }

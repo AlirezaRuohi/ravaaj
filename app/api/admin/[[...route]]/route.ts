@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { type EntityKind, type RavajTemplateDb } from "../_mock/ravaj-template-db";
 import { entityRows, getStatus, isSensitiveEntity, routeBySlug, type AnyRecord } from "../../../admin/_lib/admin-config";
-import { applyAction, createAdminComment, createAdminComplaint, createAdminTicket, createAdminUser, deleteAdminComment, deleteAdminComplaint, deleteAdminTicket, deleteAdminTicketMessage, deleteAdminUser, loadDb, revealSensitive, updateAdminComment, updateAdminComplaint, updateAdminTicket, updateAdminTicketMessage, updateAdminUser } from "@/lib/admin/store";
+import { applyAction, createAdminComment, createAdminComplaint, createAdminTicket, createAdminUser, deleteAdminComment, deleteAdminComplaint, deleteAdminTicket, deleteAdminTicketMessage, deleteAdminUser, loadDb, revealSensitive, updateAdminCampaignOrder, updateAdminComment, updateAdminComplaint, updateAdminTicket, updateAdminTicketMessage, updateAdminUser } from "@/lib/admin/store";
 import { runOperation } from "@/lib/admin/operations";
 import { getAdminSession } from "@/lib/auth/admin-auth";
 import { accessSummary, checkEntityActionAccess, checkOperationAccess, checkSlugAccess, filterDbByPermissions } from "@/lib/auth/admin-rbac";
@@ -755,6 +755,13 @@ export async function PATCH(req: Request) {
     const body = await req.json().catch(() => ({}));
     const result = await updateAdminComment(id, body, { actorEmail: session.email, actorAdminId: session.adminId });
     if (!result.ok) return json({ status: "error", error_code: "COMMENT_UPDATE_FAILED", error: result.error }, { status: result.status });
+    return json({ request_id: crypto.randomUUID(), status: "ok", message: result.message, data: result.data });
+  }
+
+  if (slug === "campaigns" && id && tail === "orders" && childId) {
+    const body = await req.json().catch(() => ({}));
+    const result = await updateAdminCampaignOrder(childId, body, { actorEmail: session.email, actorAdminId: session.adminId });
+    if (!result.ok) return json({ status: "error", error_code: "CAMPAIGN_ORDER_UPDATE_FAILED", error: result.error }, { status: result.status });
     return json({ request_id: crypto.randomUUID(), status: "ok", message: result.message, data: result.data });
   }
 

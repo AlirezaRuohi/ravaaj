@@ -2232,7 +2232,8 @@ function SimilarProductsTab({ products }: { products: SimilarProduct[] }) {
 
 function ShareCard({ product }: { product: ProductDetail }) {
   const [copied, setCopied] = useState(false);
-  const url = `https://ravaj.ir/products/${product.slug}`;
+  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://rawag.ir").replace(/\/$/, "");
+  const url = `${siteUrl}/products/${product.slug}`;
   const telegramUrl = `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(product.name)}`;
 
   const handleCopy = async () => {

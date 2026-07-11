@@ -8,7 +8,7 @@ const description =
   "صفحه حریم خصوصی رواج؛ توضیح شفاف درباره داده‌های جمع‌آوری‌شده، شیوه استفاده، اشتراک‌گذاری، امنیت، کوکی‌ها و حقوق کاربران.";
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "https://ravach.example"),
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "https://rawag.ir"),
   title,
   description,
   applicationName: "رواج",

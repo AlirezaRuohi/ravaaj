@@ -2,11 +2,21 @@ import { NextResponse } from "next/server";
 import crypto from "crypto";
 import { prisma } from "@/lib/db/prisma";
 import { getCurrentUser } from "@/lib/auth/session";
+import { sendContactNotification } from "@/lib/communications/email";
+import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
 
 export const dynamic = "force-dynamic";
 
 // ثبتِ پیامِ تماس در AdminRecord (مثلِ بقیه‌ی موجودیت‌های عملیاتی) تا در پنل ادمین دیده شود.
 export async function POST(req: Request) {
+  const limit = await consumeRateLimit({
+    namespace: "contact",
+    identifier: getClientIp(req),
+    limit: 5,
+    windowSeconds: 60 * 60,
+  });
+  if (!limit.allowed) return rateLimitResponse(limit.retryAfter);
+
   const body = (await req.json().catch(() => ({}))) as {
     name?: string;
     contact?: string;
@@ -33,5 +43,17 @@ export async function POST(req: Request) {
     },
   });
 
-  return NextResponse.json({ ok: true });
+  await sendContactNotification({
+    trackingId: id,
+    name,
+    contact,
+    subject: subject || "بدون موضوع",
+    message,
+  }).catch((error) => console.error("Contact notification failed", error));
+
+  return NextResponse.json({
+    ok: true,
+    trackingId: id,
+    message: `پیام شما ثبت شد. کد پیگیری: ${id}`,
+  });
 }

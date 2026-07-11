@@ -53,7 +53,7 @@ import {
 } from "./terms-data";
 
 
-const LAST_UPDATED = "۲۱ خرداد ۱۴۰۵";
+const LAST_UPDATED = "۲۰ تیر ۱۴۰۵";
 
 type Tone = {
   icon: string;
@@ -550,6 +550,18 @@ export default function TermsPage() {
                   className="object-contain"
                 />
               </div>
+            </div>
+          </div>
+        </section>
+
+        <section className="mt-4 rounded-[22px] border border-amber-300 bg-amber-50 p-4 sm:mt-6 sm:p-5" aria-labelledby="mvp-finance-notice">
+          <div className="flex items-start gap-3">
+            <AlertTriangle className="mt-1 size-6 shrink-0 text-amber-600" aria-hidden="true" />
+            <div>
+              <h2 id="mvp-finance-notice" className="font-black text-amber-900">اطلاعیه مهم درباره پرداخت در نسخه فعلی</h2>
+              <p className="mt-2 text-sm font-bold leading-7 text-amber-800">
+                درگاه، بازپرداخت و تسویه در نسخه فعلی رواج آزمایشی‌اند. هیچ مبلغ بانکی واقعی دریافت، نگهداری، بازپرداخت یا با سازنده تسویه نمی‌شود. بندهای مالی این سند چارچوب نسخه عملیاتی آینده‌اند و تا زمان اعلام رسمی فعال نیستند.
+              </p>
             </div>
           </div>
         </section>

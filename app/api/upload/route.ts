@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth/session";
 import { saveMediaUpload } from "@/lib/admin/media-management";
+import { consumeRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -11,6 +12,14 @@ function json(data: unknown, init?: ResponseInit) {
 export async function POST(req: Request) {
   const userId = await getSessionUserId();
   if (!userId) return json({ ok: false, message: "برای آپلود ابتدا وارد شو." }, { status: 401 });
+
+  const limit = await consumeRateLimit({
+    namespace: "upload-user",
+    identifier: userId,
+    limit: 30,
+    windowSeconds: 60 * 60,
+  });
+  if (!limit.allowed) return rateLimitResponse(limit.retryAfter);
 
   const form = await req.formData().catch(() => null);
   const file = form?.get("file");

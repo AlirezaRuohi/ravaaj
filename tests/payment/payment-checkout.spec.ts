@@ -12,7 +12,7 @@ test.describe("minimal checkout payment page", () => {
     await expect(page.getByRole("button", { name: "اعمال کد" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "جزئیات مبلغ" })).toBeVisible();
     await expect(page.getByText("مالیات")).toBeVisible();
-    await expect(page.getByText("پرداخت و انتقال به درگاه")).toBeVisible();
+    await expect(page.getByText("ادامه به درگاه آزمایشی")).toBeVisible();
   });
 
   test("manual clearing discount immediately removes applied discount", async ({ page }) => {

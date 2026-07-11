@@ -24,6 +24,7 @@ type CreateInput = {
   entitySlug?: string | null;
   discussionId?: string | null;
   targetHref?: string | null;
+  dedupeKey?: string | null;
 };
 
 function isMissingTargetHrefColumn(error: unknown) {
@@ -86,11 +87,14 @@ export async function dbCreateNotification(input: CreateInput) {
     entitySlug: input.entitySlug ?? null,
     discussionId: input.discussionId ?? null,
     targetHref: input.targetHref ?? null,
+    dedupeKey: input.dedupeKey ?? null,
   };
 
   try {
     await prisma.notification.create({ data });
   } catch (error) {
+    const code = error && typeof error === "object" && "code" in error ? String(error.code) : "";
+    if (code === "P2002" && input.dedupeKey) return;
     if (isMissingTargetHrefColumn(error)) {
       const { targetHref: _targetHref, ...fallbackData } = data;
       try {

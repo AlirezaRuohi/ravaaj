@@ -23,6 +23,7 @@ import {
   UsersRound,
 } from "lucide-react";
 import { normalizeIranPhone, validatePhone } from "@/lib/auth/phone";
+import { normalizeEmail, validateEmail } from "@/lib/auth/identity";
 
 type AuthMode = "mobile" | "email";
 type AuthStep = "login" | "verify" | "profile" | "success";
@@ -96,16 +97,16 @@ function LeftHero({ isSuccess }: { isSuccess: boolean }) {
   );
 }
 
-function AuthCardHeader({ step, normalizedPhone }: { step: AuthStep; normalizedPhone: string }) {
+function AuthCardHeader({ step, identifier, mode }: { step: AuthStep; identifier: string; mode: AuthMode }) {
   if (step === "verify") {
     return (
       <div className="text-center">
         <StepDots step={step} />
         <div className="mt-3 inline-flex items-center gap-2 rounded-2xl bg-violet-50 px-3.5 py-1.5 text-xs font-extrabold text-violet-700">
-          <LockKeyhole className="h-4 w-4" /> تایید شماره موبایل
+          <LockKeyhole className="h-4 w-4" /> {mode === "email" ? "تایید ایمیل" : "تایید شماره موبایل"}
         </div>
         <h1 className="mt-4 text-3xl font-black tracking-tight text-slate-950 sm:text-4xl">کد <span className="text-violet-700">تایید</span> را وارد کن</h1>
-        <p className="mx-auto mt-2 max-w-md text-xs font-medium leading-6 text-slate-500 sm:text-sm">یک کد ۵ رقمی برای {normalizedPhone || "شماره واردشده"} ساخته شد.</p>
+        <p className="mx-auto mt-2 max-w-md text-xs font-medium leading-6 text-slate-500 sm:text-sm">کد ۵ رقمی برای {identifier || "راه ارتباطی واردشده"} ارسال شد.</p>
       </div>
     );
   }
@@ -153,6 +154,7 @@ export default function AuthFlowClient() {
   const [mode, setMode] = useState<AuthMode>("mobile");
   const [step, setStep] = useState<AuthStep>("login");
   const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState("");
   const [code, setCode] = useState<string[]>(Array(OTP_LENGTH).fill(""));
   const [devCode, setDevCode] = useState("");
   const [name, setName] = useState("");
@@ -170,13 +172,15 @@ export default function AuthFlowClient() {
 
   const isSuccess = step === "success";
   const normalizedPhone = normalizeIranPhone(phone);
+  const normalizedIdentifier = mode === "email" ? normalizeEmail(email) : normalizedPhone;
 
   async function requestOtp() {
-    const valid = validatePhone(phone);
+    const valid = mode === "email" ? validateEmail(email) : validatePhone(phone);
     if (!valid.ok) {
       setError(valid.message);
       return;
     }
+    const identifier = "email" in valid ? valid.email : valid.phone;
     setLoading(true);
     setError("");
     try {
@@ -184,7 +188,10 @@ export default function AuthFlowClient() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ phone: valid.phone }),
+        body: JSON.stringify({
+          identifier,
+          channel: mode === "email" ? "email" : "sms",
+        }),
       });
       const data = await res.json();
       if (!res.ok || !data.ok) throw new Error(data.message || "ارسال کد با خطا روبه‌رو شد.");
@@ -211,7 +218,11 @@ export default function AuthFlowClient() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ phone: normalizedPhone, code: value }),
+        body: JSON.stringify({
+          identifier: normalizedIdentifier,
+          channel: mode === "email" ? "email" : "sms",
+          code: value,
+        }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.message || "کد واردشده صحیح نیست.");
@@ -250,36 +261,40 @@ export default function AuthFlowClient() {
   }
 
   return (
-    <main lang="fa" dir="rtl" className="relative min-h-dvh overflow-hidden bg-[#fbfbff] px-4 py-5 text-right [direction:rtl] sm:px-6 sm:py-6 lg:px-8 lg:py-7">
+    <main lang="fa" dir="rtl" className="relative h-dvh overflow-hidden bg-[#fbfbff] px-4 py-4 text-right [direction:rtl] sm:px-6 lg:px-8">
       <div className="pointer-events-none absolute inset-0 -z-10">
         <div className="absolute -right-24 top-10 h-96 w-96 rounded-full bg-violet-200/35 blur-3xl" />
         <div className="absolute left-0 top-32 h-96 w-96 rounded-full bg-amber-100/40 blur-3xl" />
         <div className="absolute bottom-0 right-0 h-[22rem] w-[22rem] rounded-full bg-violet-100/45 blur-3xl" />
       </div>
 
-      <section className="mx-auto grid min-h-[calc(100dvh-3rem)] max-w-7xl items-center gap-7 lg:grid-cols-[0.95fr_1.05fr] lg:gap-10 lg:[direction:ltr]">
-        <div dir="rtl" className="order-2 lg:order-1">
+      <section className="mx-auto grid h-full max-w-7xl items-center gap-7 lg:grid-cols-[0.95fr_1.05fr] lg:gap-10 lg:[direction:ltr]">
+        <div dir="rtl" className="order-2 hidden lg:order-1 lg:block">
           <LeftHero isSuccess={isSuccess} />
         </div>
 
         <div dir="rtl" className="order-1 lg:order-2">
-          <section className="mx-auto w-full max-w-[32.5rem] rounded-[2rem] border border-violet-100 bg-white/92 p-5 shadow-2xl shadow-violet-100/65 backdrop-blur-xl transition duration-200 hover:shadow-violet-200/75 sm:p-6 lg:p-7">
-            <AuthCardHeader step={step} normalizedPhone={normalizedPhone} />
+          <section className="mx-auto w-full max-w-[32.5rem] rounded-[2rem] border border-violet-100 bg-white/92 p-5 shadow-2xl shadow-violet-100/65 backdrop-blur-xl transition duration-200 hover:shadow-violet-200/75 sm:p-6 lg:p-7 [@media(max-height:720px)]:p-4">
+            <AuthCardHeader step={step} identifier={normalizedIdentifier} mode={mode} />
 
             {step === "login" ? (
               <div>
                 <div className="mt-5 grid grid-cols-2 rounded-2xl border border-violet-100 bg-white p-1 shadow-inner shadow-violet-100/60">
-                  <button type="button" onClick={() => setMode("mobile")} className={`flex cursor-pointer items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm font-extrabold transition ${mode === "mobile" ? "bg-violet-50 text-violet-700 ring-1 ring-violet-100" : "text-slate-500 hover:text-violet-700"}`}>
+                  <button type="button" onClick={() => { setMode("mobile"); setError(""); }} className={`flex cursor-pointer items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm font-extrabold transition ${mode === "mobile" ? "bg-violet-50 text-violet-700 ring-1 ring-violet-100" : "text-slate-500 hover:text-violet-700"}`}>
                     <Phone className="h-5 w-5" /> شماره موبایل
                   </button>
-                  <button type="button" onClick={() => setMode("email")} className={`flex cursor-pointer items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm font-extrabold transition ${mode === "email" ? "bg-violet-50 text-violet-700 ring-1 ring-violet-100" : "text-slate-500 hover:text-violet-700"}`}>
+                  <button type="button" onClick={() => { setMode("email"); setError(""); }} className={`flex cursor-pointer items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm font-extrabold transition ${mode === "email" ? "bg-violet-50 text-violet-700 ring-1 ring-violet-100" : "text-slate-500 hover:text-violet-700"}`}>
                     <Mail className="h-5 w-5" /> ایمیل
                   </button>
                 </div>
 
                 {mode === "email" ? (
-                  <div className="mt-5 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-center text-xs font-bold leading-6 text-amber-700">
-                    ورود با ایمیل به‌زودی فعال می‌شود. فعلاً با شماره موبایل وارد شو.
+                  <div className="mt-5">
+                    <label className="mb-2 block text-sm font-extrabold text-slate-700">آدرس ایمیل</label>
+                    <div className="flex h-13 items-center gap-3 rounded-2xl border border-violet-100 bg-white px-4 shadow-sm shadow-violet-100 focus-within:border-violet-300">
+                      <Mail className="h-5 w-5 shrink-0 text-violet-600" />
+                      <input dir="ltr" inputMode="email" autoComplete="email" value={email} onChange={(e) => { setEmail(e.target.value); if (error) setError(""); }} onKeyDown={(e) => { if (e.key === "Enter") requestOtp(); }} placeholder="name@example.com" className="h-13 min-w-0 flex-1 bg-transparent text-left text-sm font-bold text-slate-800 outline-none placeholder:text-slate-300" />
+                    </div>
                   </div>
                 ) : (
                   <div className="mt-5">
@@ -291,7 +306,7 @@ export default function AuthFlowClient() {
                   </div>
                 )}
 
-                <button type="button" onClick={requestOtp} disabled={loading || mode === "email"} className="group relative mt-4 inline-flex w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-2xl bg-gradient-to-l from-violet-900 via-violet-700 to-purple-600 px-6 py-3.5 text-sm font-black text-white shadow-xl shadow-violet-200 transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-60">
+                <button type="button" onClick={requestOtp} disabled={loading} className="group relative mt-4 inline-flex w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-2xl bg-gradient-to-l from-violet-900 via-violet-700 to-purple-600 px-6 py-3.5 text-sm font-black text-white shadow-xl shadow-violet-200 transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-60">
                   {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <ArrowLeft className="h-5 w-5" />} دریافت کد ورود
                 </button>
                 <ErrorBox error={error} />
@@ -306,7 +321,7 @@ export default function AuthFlowClient() {
               <div className="mt-4">
                 {devCode ? (
                   <div className="mb-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-center">
-                    <p className="text-[11px] font-bold text-amber-700">چون هنوز پیامک نداریم، کد تایید اینجا نمایش داده می‌شود:</p>
+                    <p className="text-[11px] font-bold text-amber-700">حالت توسعه: کد تایید برای تست محلی نمایش داده شده است.</p>
                     <button type="button" dir="ltr" onClick={() => { setCode(devCode.split("").slice(0, OTP_LENGTH)); setError(""); }} className="mt-1 inline-block cursor-pointer rounded-xl bg-white px-4 py-1 text-2xl font-black tracking-[0.4em] text-amber-700 shadow-sm transition hover:bg-amber-100" title="برای وارد کردن خودکار کلیک کن">
                       {devCode}
                     </button>
@@ -323,7 +338,7 @@ export default function AuthFlowClient() {
                   {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <ArrowLeft className="h-5 w-5" />} تایید و ادامه
                 </button>
                 <button type="button" onClick={() => { setStep("login"); setError(""); }} className="mx-auto mt-3 inline-flex cursor-pointer items-center justify-center gap-2 rounded-2xl border border-violet-200 bg-white px-7 py-2.5 text-sm font-extrabold text-slate-500 transition hover:bg-violet-50 hover:text-violet-700">
-                  تغییر شماره <ArrowLeft className="h-4 w-4" />
+                  {mode === "email" ? "تغییر ایمیل" : "تغییر شماره"} <ArrowLeft className="h-4 w-4" />
                 </button>
                 <ErrorBox error={error} />
               </div>

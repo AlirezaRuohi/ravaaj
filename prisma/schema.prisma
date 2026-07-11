@@ -60,7 +60,7 @@ enum PaymentMethod {
 
 model User {
   id                   String    @id @default(cuid())
-  phone                String    @unique
+  phone                String?   @unique
   email                String?   @unique
   name                 String?
   username             String?   @unique
@@ -144,6 +144,7 @@ model Notification {
   entitySlug   String?
   discussionId String?
   targetHref   String?
+  dedupeKey    String?  @unique
   read         Boolean  @default(false)
   createdAt    DateTime @default(now())
 
@@ -455,6 +456,15 @@ model CampaignOrder {
   user              User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
   rewardId          String?
   reward            CampaignReward? @relation(fields: [rewardId], references: [id], onDelete: SetNull)
+  rewardLegacyId    String?
+  rewardTitle       String?
+  rewardDescription String?
+  rewardKind        String?
+  rewardAmount      Int?
+  rewardDeliveryEstimate String?
+  rewardRequiresShipping Boolean @default(false)
+  rewardAddressRequired Boolean @default(false)
+  rewardCapacity     Int?
   amount            Int
   fulfillmentStatus String          @default("pending_preparation")
   privacyMode       String          @default("anonymous") // public | display_name | anonymous
@@ -553,6 +563,7 @@ model CampaignMedia {
   campaignId String
   campaign   Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
   type       String
+  role       String   @default("gallery") // cover | intro_video | gallery | update
   url        String
   posterUrl  String?
   title      String?
@@ -562,6 +573,7 @@ model CampaignMedia {
   updatedAt  DateTime @updatedAt
 
   @@index([campaignId, sortOrder])
+  @@index([campaignId, role])
   @@map("campaign_media")
 }
 
@@ -589,7 +601,7 @@ model Payment {
   title          String
   description    String?
   amount         Int
-  currency       String        @default("IRR")
+  currency       String        @default("IRT")
   status         PaymentStatus @default(created)
   method         PaymentMethod @default(mock_gateway)
   mock           Boolean       @default(true)
@@ -628,6 +640,7 @@ model AdminUser {
   role         String    @default("super_admin")
   permissions  String[]  @default([])
   status       String    @default("active")
+  mfaEnabled   Boolean   @default(false)
   lastSeenAt   DateTime?
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt

@@ -1,7 +1,7 @@
 import type { User } from "@prisma/client";
 
-export function maskPhone(phone: string) {
-  return phone && phone.length >= 8 ? `${phone.slice(0, 4)}***${phone.slice(-4)}` : phone;
+export function maskPhone(phone: string | null | undefined) {
+  return phone && phone.length >= 8 ? `${phone.slice(0, 4)}***${phone.slice(-4)}` : phone ?? "";
 }
 
 // Fields that count toward "profile completion".

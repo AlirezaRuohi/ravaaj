@@ -1,6 +1,17 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { calculateSettlement, canAcceptCampaignPayment, closeCampaign, normalizePrivacyMode, rewardNeedsShipping } from "./campaign-finance";
+import {
+  CAMPAIGN_CURRENCY,
+  PUBLIC_CAMPAIGN_LIFECYCLES,
+  calculateSettlement,
+  campaignLifecycleLabel,
+  canAcceptCampaignPayment,
+  closeCampaign,
+  formatCampaignMoney,
+  isPublicCampaignLifecycle,
+  normalizePrivacyMode,
+  rewardNeedsShipping,
+} from "./campaign-finance";
 
 test("all-or-nothing refunds when target is not reached", () => {
   assert.deepEqual(closeCampaign({ fundingModel: "all-or-nothing", collected: 90, target: 100 }), {
@@ -22,12 +33,26 @@ test("platform fee is deterministic", () => {
   assert.deepEqual(calculateSettlement(1_000_000, 5), { gross: 1_000_000, fee: 50_000, net: 950_000 });
 });
 
-test("campaign cannot accept payment after end", () => {
+test("campaign cannot accept payment after end or outside active lifecycle", () => {
   assert.equal(canAcceptCampaignPayment({ lifecycleStatus: "active", paymentEnabled: true, endAt: new Date(0), now: new Date(1) }).ok, false);
+  assert.equal(canAcceptCampaignPayment({ lifecycleStatus: "paused", paymentEnabled: true, endAt: new Date(10), now: new Date(1) }).ok, false);
 });
 
 test("privacy defaults to anonymous and only physical rewards need shipping", () => {
   assert.equal(normalizePrivacyMode("unknown"), "anonymous");
   assert.equal(rewardNeedsShipping("physical"), true);
   assert.equal(rewardNeedsShipping("digital"), false);
+});
+
+test("public lifecycle includes stopped and failed campaigns but not drafts", () => {
+  assert.equal(isPublicCampaignLifecycle("failed"), true);
+  assert.equal(isPublicCampaignLifecycle("paused"), true);
+  assert.equal(isPublicCampaignLifecycle("draft"), false);
+  assert.equal(PUBLIC_CAMPAIGN_LIFECYCLES.includes("ended"), true);
+  assert.equal(campaignLifecycleLabel("failed"), "ناموفق");
+});
+
+test("campaign money is consistently labeled as toman", () => {
+  assert.equal(CAMPAIGN_CURRENCY, "IRT");
+  assert.match(formatCampaignMoney(125_000), /تومان/);
 });

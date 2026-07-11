@@ -20,6 +20,7 @@ test("reward capacity and per-payment fulfillment are normalized", () => {
   assert.match(schema, /model CampaignOrder[\s\S]*paymentId\s+String\s+@unique/);
   assert.match(schema, /fulfillmentStatus\s+String/);
   assert.match(schema, /trackingCode\s+String\?/);
+  assert.match(schema, /fulfillmentNote\s+String\?/);
 });
 
 test("campaign stop, refund and settlement have explicit records", () => {
@@ -32,4 +33,10 @@ test("supporter privacy is stored per order", () => {
   assert.match(schema, /privacyMode\s+String/);
   assert.match(schema, /hideAmount\s+Boolean/);
   assert.match(schema, /publicDisplayName\s+String\?/);
+});
+
+test("campaign media is normalized and payment currency defaults to toman", () => {
+  assert.match(schema, /model CampaignMedia[\s\S]*campaignId\s+String/);
+  assert.match(schema, /mediaItems\s+CampaignMedia\[\]/);
+  assert.match(schema, /currency\s+String\s+@default\("IRT"\)/);
 });

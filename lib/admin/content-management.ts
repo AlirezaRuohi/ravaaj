@@ -7,6 +7,8 @@ import { DEFAULT_NEED_TIMELINE_STEPS } from "@/lib/data/needs";
 import { getNeedSignalCounts, getNeedSignalCountsForSlugs } from "@/lib/data/interactions";
 import { normalizeContentCategory } from "@/lib/content-taxonomy";
 import { calculateEndAt, normalizeRewardKind, rewardNeedsShipping } from "@/lib/campaign-finance";
+import { syncCampaignRewards } from "@/lib/data/campaign-rewards";
+import { syncCampaignMedia } from "@/lib/data/campaign-media";
 import {
   isValidIranIban,
   normalizeCampaignCategory,
@@ -491,6 +493,7 @@ function toAdminNeed(n: any, rankInfo?: NeedAdminRank | null) {
   const meta = asRecord(n.metadata);
   const gallery = galleryFrom({}, meta, n.title);
   const coverImage = (n.coverImage ?? str(meta.coverImage ?? meta.cover ?? meta.image)) || gallery[0]?.src || "";
+  const introVideo = gallery.find((item) => item.type === "video")?.src || str(meta.videoUrl);
   const tags = stringArray(meta.tags ?? meta.badges);
   const scheduledApprovalAt = str(meta.scheduledApprovalAt);
   const ownerName = n.author?.name || n.author?.username || n.author?.phone || str(meta.ownerName ?? meta.authorName) || "—";
@@ -515,10 +518,10 @@ function toAdminNeed(n: any, rankInfo?: NeedAdminRank | null) {
     rankingScore: rankInfo?.score ?? 0,
     coverImage,
     gallery,
-    videoUrl: str(meta.videoUrl),
+    videoUrl: introVideo,
     tags,
     badges: stringArray(meta.badges ?? tags),
-    mediaCount: gallery.length + (str(meta.videoUrl) ? 1 : 0),
+    mediaCount: gallery.length,
     scheduledApprovalAt,
     publishedAt: n.publishedAt?.toISOString() ?? "",
     createdAt: n.createdAt.toISOString(),
@@ -575,6 +578,29 @@ function campaignRewardRows(value: unknown) {
       deliveryEstimate: nullable(item.delivery),
       requiresShipping,
       addressRequired: item.addressRequired === undefined ? requiresShipping : bool(item.addressRequired),
+    }];
+  });
+}
+
+function adminCampaignMediaRows(gallery: JsonRecord[], coverImage: string, videoUrl: string) {
+  let coverAssigned = false;
+  let videoAssigned = false;
+  return gallery.flatMap((item, index) => {
+    const src = str(item.src ?? item.url ?? item.publicUrl);
+    if (!src) return [];
+    const type: "image" | "video" = str(item.type) === "video" ? "video" : "image";
+    let role: "cover" | "intro_video" | "gallery" = "gallery";
+    if (type === "image" && !coverAssigned && (src === coverImage || (!coverImage && index === 0))) { role = "cover"; coverAssigned = true; }
+    if (type === "video" && !videoAssigned && (src === videoUrl || !videoUrl)) { role = "intro_video"; videoAssigned = true; }
+    return [{
+      id: str(item.id) || undefined,
+      type,
+      role,
+      url: src,
+      posterUrl: nullable(item.poster ?? item.posterUrl),
+      title: nullable(item.title),
+      alt: nullable(item.alt ?? item.altText),
+      sortOrder: index,
     }];
   });
 }
@@ -692,8 +718,11 @@ async function resolveCampaignNeed(value: unknown) {
 
 function toAdminCampaign(c: any, stats?: CampaignAdminStats, refs?: CampaignAdminRefs) {
   const meta = asRecord(c.metadata);
-  const gallery = galleryFrom({}, meta, c.title);
-  const coverImage = str(meta.coverImage ?? meta.image) || gallery[0]?.src || "";
+  const gallery = Array.isArray(c.mediaItems)
+    ? c.mediaItems.map((item: any) => ({ id: item.id, type: item.type === "video" ? "video" : "image", role: item.role, src: item.url, poster: item.posterUrl ?? "", title: item.title ?? "", alt: item.alt ?? "", sortOrder: item.sortOrder }))
+    : [];
+  const coverImage = gallery.find((item: any) => item.role === "cover" && item.type === "image")?.src || gallery.find((item: any) => item.type === "image")?.src || "";
+  const introVideo = gallery.find((item: any) => item.role === "intro_video" && item.type === "video")?.src || gallery.find((item: any) => item.type === "video")?.src || "";
   const tags = stringArray(meta.tags ?? meta.badges);
   const scheduledApprovalAt = c.scheduledPublishAt?.toISOString() ?? str(meta.scheduledApprovalAt);
   const ownerName = c.creator?.name || c.creator?.username || c.creator?.phone || str(meta.maker ?? meta.ownerName) || "—";
@@ -726,10 +755,10 @@ function toAdminCampaign(c: any, stats?: CampaignAdminStats, refs?: CampaignAdmi
     coverImage,
     image: coverImage,
     gallery,
-    videoUrl: str(meta.videoUrl),
+    videoUrl: introVideo,
     tags,
     badges: stringArray(meta.badges ?? tags),
-    mediaCount: gallery.length + (str(meta.videoUrl) ? 1 : 0),
+    mediaCount: gallery.length,
     stage: str(meta.stage),
     gift: str(meta.gift),
     makerRole: str(meta.makerRole),
@@ -742,7 +771,9 @@ function toAdminCampaign(c: any, stats?: CampaignAdminStats, refs?: CampaignAdmi
     deliveryDate: c.deliveryDate?.toISOString() ?? "",
     durationDays: meta.durationDays ?? meta.daysLeft ?? "",
     minPledge: meta.minPledge ?? "",
-    rewards: Array.isArray(c.rewards) ? c.rewards : safeJson(c.rewards ?? meta.rewards),
+    rewards: Array.isArray(c.rewardTiers) && c.rewardTiers.length
+      ? c.rewardTiers.map((reward: any) => ({ id: reward.legacyId || reward.id, databaseId: reward.id, title: reward.title, description: reward.description ?? "", kind: reward.kind, amount: reward.amount, minAmount: reward.amount, limit: reward.capacity ?? 0, delivery: reward.deliveryEstimate ?? "", requiresShipping: reward.requiresShipping, addressRequired: reward.addressRequired, active: reward.active }))
+      : Array.isArray(c.rewards) ? c.rewards : safeJson(c.rewards ?? meta.rewards),
     milestones: Array.isArray(c.milestones) ? c.milestones : safeJson(c.milestones ?? meta.milestones),
     roadmap: safeJson(meta.roadmap),
     faq: safeJson(meta.faq),
@@ -807,7 +838,7 @@ export async function createAdminNeed(payload: ContentSavePayload, ctx: ContentA
   if (!str(payload.category)) return { ok: false, status: 400, error: "دسته‌بندی نیاز الزامی است." };
   const ownerId = str(payload.ownerId ?? payload.authorUserId);
   if (!ownerId) return { ok: false, status: 400, error: "برای ثبت نیاز به نام کاربر، کاربر مالک را انتخاب کن." };
-  const owner = await prisma.user.findUnique({ where: { id: ownerId }, select: { id: true, name: true, username: true, phone: true } });
+  const owner = await prisma.user.findUnique({ where: { id: ownerId }, select: { id: true, name: true, username: true, phone: true, email: true } });
   if (!owner) return { ok: false, status: 404, error: "کاربر مالک پیدا نشد." };
 
   const scheduledApprovalAt = isoOrEmpty(payload.scheduledApprovalAt);
@@ -816,7 +847,7 @@ export async function createAdminNeed(payload: ContentSavePayload, ctx: ContentA
   const referenceError = await validateNeedReferenceSlugs(payload, requestedSlug);
   if (referenceError) return { ok: false, status: 400, error: referenceError };
   const slug = await uniqueNeedSlug(requestedSlug);
-  const ownerName = str(payload.ownerName ?? payload.authorName) || owner.name || owner.username || owner.phone;
+  const ownerName = str(payload.ownerName ?? payload.authorName) || owner.name || owner.username || owner.phone || owner.email || "کاربر رواج";
   const gallery = galleryFrom(payload, {}, title);
   const coverImage = str(payload.coverImage ?? payload.image) || gallery[0]?.src || "";
   const meta = buildNeedMeta(payload, {}, { title, slug, status, ownerName, coverImage, gallery });
@@ -947,7 +978,7 @@ export async function deleteAdminNeed(idOrSlug: string, ctx: ContentAdminContext
 export async function listAdminCampaigns(params?: { q?: string; status?: string; risk?: string }) {
   const rows = await prisma.campaign.findMany({
     orderBy: { updatedAt: "desc" },
-    include: { creator: { select: { id: true, name: true, username: true, phone: true, avatar: true } }, _count: { select: { discussions: true, payments: true, updates: true } } },
+    include: { creator: { select: { id: true, name: true, username: true, phone: true, avatar: true } }, rewardTiers: { orderBy: { sortOrder: "asc" } }, mediaItems: { orderBy: { sortOrder: "asc" } }, _count: { select: { discussions: true, payments: true, updates: true } } },
     take: 300,
   });
   const context = await campaignAdminContext(rows);
@@ -965,7 +996,7 @@ export async function getAdminCampaign(idOrSlug: string) {
   const lookup = decodeSlug(idOrSlug);
   const row = await prisma.campaign.findFirst({
     where: { OR: [{ id: lookup }, { slug: lookup }] },
-    include: { creator: { select: { id: true, name: true, username: true, phone: true, avatar: true } }, _count: { select: { discussions: true, payments: true, updates: true } } },
+    include: { creator: { select: { id: true, name: true, username: true, phone: true, avatar: true } }, rewardTiers: { orderBy: { sortOrder: "asc" } }, mediaItems: { orderBy: { sortOrder: "asc" } }, _count: { select: { discussions: true, payments: true, updates: true } } },
   });
   if (!row) return null;
   const context = await campaignAdminContext([row]);
@@ -978,13 +1009,13 @@ export async function createAdminCampaign(payload: ContentSavePayload, ctx: Cont
   if (!str(payload.summary ?? payload.subtitle ?? payload.description)) return { ok: false, status: 400, error: "خلاصه/توضیح همراهی الزامی است." };
   const ownerId = str(payload.ownerId ?? payload.creatorId);
   if (!ownerId) return { ok: false, status: 400, error: "برای ثبت همراهی به نام کاربر، کاربر مالک را انتخاب کن." };
-  const owner = await prisma.user.findUnique({ where: { id: ownerId }, select: { id: true, name: true, username: true, phone: true } });
+  const owner = await prisma.user.findUnique({ where: { id: ownerId }, select: { id: true, name: true, username: true, phone: true, email: true } });
   if (!owner) return { ok: false, status: 404, error: "کاربر مالک پیدا نشد." };
 
   const scheduledApprovalAt = isoOrEmpty(payload.scheduledApprovalAt);
   const status = normalizeStatus(payload.status, scheduledApprovalAt);
   const slug = await uniqueCampaignSlug(str(payload.slug) || title);
-  const creatorName = str(payload.ownerName ?? payload.creatorName) || owner.name || owner.username || owner.phone;
+  const creatorName = str(payload.ownerName ?? payload.creatorName) || owner.name || owner.username || owner.phone || owner.email || "کاربر رواج";
   const gallery = galleryFrom(payload, {}, title);
   const coverImage = str(payload.coverImage ?? payload.image) || gallery[0]?.src || "";
   const goal = parseCampaignAmount(payload.targetAmount);
@@ -1039,6 +1070,9 @@ export async function createAdminCampaign(payload: ContentSavePayload, ctx: Cont
       metadata: meta,
       publishedAt: publishAt,
       rewardTiers: { create: rewards.map((reward, index) => ({ ...reward, sortOrder: index })) },
+      mediaItems: { create: adminCampaignMediaRows(gallery, coverImage, str(payload.videoUrl)).map((media) => ({
+        type: media.type, role: media.role, url: media.url, posterUrl: media.posterUrl, title: media.title, alt: media.alt, sortOrder: media.sortOrder,
+      })) },
     },
   });
 
@@ -1098,36 +1132,44 @@ export async function updateAdminCampaign(idOrSlug: string, payload: ContentSave
   if (deliveryDate && deliveryDate < endAt) return { ok: false, status: 400, error: "تاریخ تحویل باید بعد از پایان همراهی باشد." };
   const rewards = payload.rewards !== undefined ? campaignRewardRows(payload.rewards) : undefined;
 
-  await prisma.campaign.update({
-    where: { id: current.id },
-    data: {
-      slug,
-      title,
-      summary: payload.summary !== undefined || payload.subtitle !== undefined ? nullable(payload.summary ?? payload.subtitle) : current.summary,
-      description: payload.description !== undefined ? nullable(payload.description) : current.description,
-      type: "hamrahi",
-      status: status as ReviewStatus,
-      lifecycleStatus,
-      fundingModel: payload.fundingModel !== undefined ? normalizeFundingModel(payload.fundingModel) : current.fundingModel,
-      scheduledPublishAt: wantsSchedule ? scheduleAt : null,
-      endAt,
-      riskLevel: normalizeRisk(payload.riskLevel ?? current.riskLevel) as RiskLevel,
-      creatorId: ownerId || null,
-      productId: payload.productId !== undefined ? product?.id ?? null : current.productId,
-      needId: payload.needId !== undefined ? need?.id ?? null : current.needId,
-      targetAmount: goal,
-      currentAmount: stats.amount,
-      supporterCount: stats.supporters,
-      feePercent: payload.feePercent !== undefined ? floatOrZero(payload.feePercent) : current.feePercent,
-      paymentEnabled: paymentEnabled && lifecycleStatus === "active",
-      refundPolicy: payload.refundPolicy !== undefined ? nullable(payload.refundPolicy) : current.refundPolicy,
-      deliveryDate,
-      rewards: payload.rewards !== undefined ? (safeJson(payload.rewards) as Prisma.InputJsonValue) : undefined,
-      milestones: payload.milestones !== undefined ? (safeJson(payload.milestones) as Prisma.InputJsonValue) : undefined,
-      metadata: meta,
-      publishedAt: publishAt,
-      rewardTiers: rewards ? { deleteMany: {}, create: rewards.map((reward, index) => ({ ...reward, sortOrder: index })) } : undefined,
-    },
+  const mediaChanged = payload.gallery !== undefined || payload.coverImage !== undefined || payload.image !== undefined || payload.videoUrl !== undefined;
+  await prisma.$transaction(async (tx) => {
+    await tx.campaign.update({
+      where: { id: current.id },
+      data: {
+        slug,
+        title,
+        summary: payload.summary !== undefined || payload.subtitle !== undefined ? nullable(payload.summary ?? payload.subtitle) : current.summary,
+        description: payload.description !== undefined ? nullable(payload.description) : current.description,
+        type: "hamrahi",
+        status: status as ReviewStatus,
+        lifecycleStatus,
+        fundingModel: payload.fundingModel !== undefined ? normalizeFundingModel(payload.fundingModel) : current.fundingModel,
+        scheduledPublishAt: wantsSchedule ? scheduleAt : null,
+        endAt,
+        riskLevel: normalizeRisk(payload.riskLevel ?? current.riskLevel) as RiskLevel,
+        creatorId: ownerId || null,
+        productId: payload.productId !== undefined ? product?.id ?? null : current.productId,
+        needId: payload.needId !== undefined ? need?.id ?? null : current.needId,
+        targetAmount: goal,
+        currentAmount: stats.amount,
+        supporterCount: stats.supporters,
+        feePercent: payload.feePercent !== undefined ? floatOrZero(payload.feePercent) : current.feePercent,
+        paymentEnabled: paymentEnabled && lifecycleStatus === "active",
+        refundPolicy: payload.refundPolicy !== undefined ? nullable(payload.refundPolicy) : current.refundPolicy,
+        deliveryDate,
+        rewards: payload.rewards !== undefined ? (safeJson(payload.rewards) as Prisma.InputJsonValue) : undefined,
+        milestones: payload.milestones !== undefined ? (safeJson(payload.milestones) as Prisma.InputJsonValue) : undefined,
+        metadata: meta,
+        publishedAt: publishAt,
+      },
+    });
+    if (rewards) {
+      await syncCampaignRewards(tx, current.id, rewards.map((reward, index) => ({ ...reward, sortOrder: index })));
+    }
+    if (mediaChanged) {
+      await syncCampaignMedia(tx, current.id, adminCampaignMediaRows(gallery, coverImage, str(payload.videoUrl ?? currentMeta.videoUrl)));
+    }
   });
 
   await writeContentAudit(ctx, "campaigns", {

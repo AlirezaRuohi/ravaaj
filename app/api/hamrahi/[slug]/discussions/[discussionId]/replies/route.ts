@@ -3,18 +3,39 @@ import { dbAddReply } from "@/lib/data/products";
 import { getSessionUserId } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/prisma";
 import { decodeSlug } from "@/lib/slugify";
+import { dbGetCampaignAccess } from "@/lib/data/campaign-access";
 
 export const dynamic = "force-dynamic";
 
-// پاسخ به گفت‌وگوی یک همراهی (سازندهٔ همراهی از داشبورد پاسخ می‌دهد).
-export async function POST(
-  request: Request,
-  { params }: { params: Promise<{ slug: string; discussionId: string }> },
-) {
+export async function GET(request: Request, { params }: { params: Promise<{ slug: string; discussionId: string }> }) {
+  const { slug, discussionId } = await params;
+  const userId = await getSessionUserId();
+  const access = await dbGetCampaignAccess(slug, { userId });
+  if (!access.canView || !access.campaign) return NextResponse.json({ error: "همراهی در دسترس نیست." }, { status: 404 });
+  const search = new URL(request.url).searchParams;
+  const limit = Math.min(50, Math.max(1, Number(search.get("limit")) || 20));
+  const cursor = search.get("cursor");
+  const rows = await prisma.discussionReply.findMany({
+    where: { discussionId, discussion: { campaignId: access.campaign.id, deletedAt: null } },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    take: limit + 1,
+    ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+  });
+  const hasMore = rows.length > limit;
+  const pageRows = hasMore ? rows.slice(0, limit) : rows;
+  return NextResponse.json({
+    replies: pageRows.map((reply) => ({ id: reply.id, user: reply.userName ?? "کاربر رواج", role: reply.userRole ?? "کاربر", text: reply.text, createdAt: reply.createdAt.toISOString() })),
+    nextCursor: hasMore ? pageRows[pageRows.length - 1]?.id ?? null : null,
+  });
+}
+
+export async function POST(request: Request, { params }: { params: Promise<{ slug: string; discussionId: string }> }) {
   const { slug, discussionId } = await params;
   const body = (await request.json().catch(() => ({}))) as { text?: string; user?: string; role?: string };
   const userId = (await getSessionUserId()) ?? undefined;
   if (!userId) return NextResponse.json({ message: "برای ثبت پاسخ ابتدا وارد شو." }, { status: 401 });
+  const access = await dbGetCampaignAccess(slug, { userId });
+  if (!access.canInteract) return NextResponse.json({ error: "گفت‌وگوهای این همراهی در حالت فقط‌خواندنی هستند." }, { status: 409 });
   const text = String(body.text ?? "").trim();
   if (text.length < 2 || text.length > 1000) return NextResponse.json({ error: "پاسخ باید بین ۲ تا ۱۰۰۰ نویسه باشد." }, { status: 400 });
   const discussion = await prisma.discussion.findFirst({ where: { id: discussionId, campaign: { slug: decodeSlug(slug) } }, select: { campaign: { select: { creatorId: true, discussionsClosed: true } } } });

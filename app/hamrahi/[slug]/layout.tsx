@@ -26,10 +26,10 @@ export default async function HamrahiDetailLayout({ children, params }: { childr
     name: item.title,
     description: item.description,
     image: item.image || undefined,
-    url: `${process.env.NEXT_PUBLIC_SITE_URL || "https://ravaj.ir"}/hamrahi/${item.slug}`,
+    url: `${process.env.NEXT_PUBLIC_SITE_URL || "https://rawag.ir"}/hamrahi/${item.slug}`,
     dateCreated: item.createdAt,
     creator: { "@type": item.verified ? "Organization" : "Person", name: item.maker },
-    funding: { "@type": "MonetaryGrant", amount: item.goal, currency: "IRR" },
+    funding: { "@type": "MonetaryGrant", amount: item.goal, currency: "IRT" },
   } : null;
   return <>{schema ? <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schema).replace(/</g, "\\u003c") }} /> : null}{children}</>;
 }

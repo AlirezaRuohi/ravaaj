@@ -2,6 +2,7 @@ import crypto from "crypto";
 import { PaymentMethod, PaymentStatus } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { dbCreateNotification } from "@/lib/data/notifications";
+import { CAMPAIGN_CURRENCY } from "@/lib/campaign-finance";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // لایهٔ عملیاتِ واقعیِ ادمین.
@@ -104,6 +105,7 @@ async function registerSupport(p: Payload, ctx: OperationContext): Promise<Opera
       orderCode,
       title: `حمایت دستی · ${entityName}`,
       amount,
+      currency: CAMPAIGN_CURRENCY,
       status: PaymentStatus.success,
       method,
       mock: true,

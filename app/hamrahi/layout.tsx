@@ -6,7 +6,7 @@ import { dbListHamrahiPage } from "@/lib/data/campaigns";
 
 export const dynamic = "force-dynamic";
 
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://ravaj.ir";
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://rawag.ir";
 const pageUrl = `${siteUrl}/hamrahi`;
 const pageTitle = "همراهی رواج | حمایت از ایده‌ها و محصولات در حال ساخت";
 const pageDescription = "دعوت‌های فعال همراهی، مدل تأمین مالی، پیشرفت واقعی، هدیه‌ها و وضعیت سازنده را در رواج بررسی کن.";

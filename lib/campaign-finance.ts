@@ -16,6 +16,43 @@ export type CampaignFundingModel = "all-or-nothing" | "keep-what-you-raise";
 export type SupporterPrivacyMode = "public" | "display_name" | "anonymous";
 export type RewardKind = "physical" | "digital" | "service" | "access" | "donation";
 
+export const CAMPAIGN_CURRENCY = "IRT" as const;
+export const CAMPAIGN_CURRENCY_LABEL = "تومان" as const;
+
+export const PUBLIC_CAMPAIGN_LIFECYCLES: readonly CampaignLifecycle[] = [
+  "active",
+  "stop_requested",
+  "paused",
+  "successful",
+  "failed",
+  "ended",
+] as const;
+
+const CAMPAIGN_LIFECYCLE_LABELS: Record<CampaignLifecycle, string> = {
+  draft: "پیش‌نویس",
+  pending_review: "در انتظار بررسی",
+  scheduled: "زمان‌بندی‌شده",
+  active: "فعال",
+  stop_requested: "درخواست توقف",
+  paused: "متوقف‌شده",
+  successful: "هدف محقق شد",
+  failed: "ناموفق",
+  ended: "پایان‌یافته",
+  archived: "آرشیوشده",
+};
+
+export function isPublicCampaignLifecycle(value: unknown): value is CampaignLifecycle {
+  return PUBLIC_CAMPAIGN_LIFECYCLES.includes(normalizeLifecycle(value));
+}
+
+export function campaignLifecycleLabel(value: unknown): string {
+  return CAMPAIGN_LIFECYCLE_LABELS[normalizeLifecycle(value)];
+}
+
+export function formatCampaignMoney(value: number): string {
+  return `${new Intl.NumberFormat("fa-IR").format(Math.max(0, Math.trunc(value || 0)))} ${CAMPAIGN_CURRENCY_LABEL}`;
+}
+
 export const FULFILLMENT_STATUSES = [
   "pending_preparation",
   "ready_to_ship",

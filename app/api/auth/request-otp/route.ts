@@ -1,30 +1,70 @@
 import { NextResponse } from "next/server";
 import crypto from "crypto";
-import { createOtp } from "@/lib/auth/otp";
-import { validatePhone } from "@/lib/auth/phone";
+import { createOtp, deleteOtp } from "@/lib/auth/otp";
+import { validateAuthIdentity } from "@/lib/auth/identity";
+import { canExposeDevelopmentOtp, deliverOtp } from "@/lib/auth/delivery";
+import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
 
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const result = validatePhone(body.phone);
+    const rawIdentifier = body.identifier ?? body.email ?? body.phone;
+    const result = validateAuthIdentity(rawIdentifier, body.channel);
 
     if (!result.ok) {
       return NextResponse.json({ ok: false, message: result.message }, { status: 400 });
     }
 
-    const { code, expiresIn } = await createOtp(result.phone);
+    const ipLimit = await consumeRateLimit({
+      namespace: "otp-request-ip",
+      identifier: getClientIp(request),
+      limit: 12,
+      windowSeconds: 15 * 60,
+    });
+    if (!ipLimit.allowed) return rateLimitResponse(ipLimit.retryAfter);
 
-    // No SMS provider yet: log it and return it so the UI can show it on screen.
-    console.log("RAVAJ OTP CODE:", { phone: result.phone, code });
+    const identityLimit = await consumeRateLimit({
+      namespace: "otp-request-identity",
+      identifier: result.identifier,
+      limit: 5,
+      windowSeconds: 15 * 60,
+    });
+    if (!identityLimit.allowed) return rateLimitResponse(identityLimit.retryAfter);
+
+    const cooldown = await consumeRateLimit({
+      namespace: "otp-request-cooldown",
+      identifier: result.identifier,
+      limit: 1,
+      windowSeconds: 60,
+    });
+    if (!cooldown.allowed) {
+      return rateLimitResponse(cooldown.retryAfter, "برای ارسال دوباره کد، یک دقیقه صبر کن.");
+    }
+
+    const { code, expiresIn } = await createOtp(result.identifier);
+    const exposeDevCode = canExposeDevelopmentOtp();
+
+    try {
+      if (!exposeDevCode) await deliverOtp(result.channel, result.identifier, code);
+    } catch (error) {
+      await deleteOtp(result.identifier);
+      console.error("OTP delivery failed", error instanceof Error ? error.message : "unknown error");
+      return NextResponse.json(
+        { ok: false, message: "ارسال کد انجام نشد. لطفاً کمی بعد دوباره تلاش کن." },
+        { status: 503 }
+      );
+    }
 
     return NextResponse.json({
       ok: true,
       requestId: crypto.randomUUID(),
       expiresIn,
-      devCode: code,
-      message: "کد تایید ساخته شد. (فعلاً به‌جای پیامک، روی صفحه نمایش داده می‌شود)",
+      ...(exposeDevCode ? { devCode: code } : {}),
+      channel: result.channel,
+      message: result.channel === "email" ? "کد تایید ایمیل شد." : "کد تایید پیامک شد.",
     });
-  } catch {
+  } catch (error) {
+    console.error("OTP request failed", error instanceof Error ? error.message : "unknown error");
     return NextResponse.json(
       { ok: false, message: "مشکلی پیش آمد. لطفاً دوباره تلاش کن." },
       { status: 500 }
