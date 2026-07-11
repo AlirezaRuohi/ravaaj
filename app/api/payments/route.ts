@@ -96,7 +96,11 @@ export async function POST(req: Request) {
 
   if (body.campaignSlug || body.campaignId) {
     if (!userId) return NextResponse.json({ message: "برای همراهی مالی ابتدا وارد شو." }, { status: 401 });
-    if (!resolvedCampaign || ![ReviewStatus.approved, ReviewStatus.published].includes(resolvedCampaign.status)) {
+    if (
+      !resolvedCampaign ||
+      (resolvedCampaign.status !== ReviewStatus.approved &&
+        resolvedCampaign.status !== ReviewStatus.published)
+    ) {
       return NextResponse.json({ message: "این همراهی برای پرداخت در دسترس نیست." }, { status: 404 });
     }
     if (!resolvedCampaign.paymentEnabled) {
