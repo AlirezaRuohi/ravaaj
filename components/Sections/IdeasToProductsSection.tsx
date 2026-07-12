@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import Image from "next/image";
+import { readJsonResponse } from "@/lib/http/read-json-response";
 import {
   Children,
   useEffect,
@@ -507,9 +508,12 @@ export default function IdeasToProductsSection() {
   useEffect(() => {
     let active = true;
     fetch("/api/hamrahi", { cache: "no-store", credentials: "include" })
-      .then((r) => (r.ok ? r.json() : { items: [] }))
-      .then((d) => {
-        if (active) setRealIdeas(Array.isArray(d.items) ? (d.items as ApiHamrahiItem[]).slice(0, 3).map(apiHamrahiToIdea) : []);
+      .then(async (response) => {
+        if (!response.ok) return { items: [] as ApiHamrahiItem[] };
+        return readJsonResponse<{ items?: ApiHamrahiItem[] }>(response, "دریافت همراهی‌ها");
+      })
+      .then((data) => {
+        if (active) setRealIdeas(Array.isArray(data.items) ? data.items.slice(0, 3).map(apiHamrahiToIdea) : []);
       })
       .catch(() => { if (active) setRealIdeas([]); });
     return () => { active = false; };

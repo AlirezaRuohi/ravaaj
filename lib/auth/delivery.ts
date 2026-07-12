@@ -1,7 +1,7 @@
 import type { AuthChannel } from "@/lib/auth/identity";
+import { getSmsIrConfig } from "@/lib/communications/sms-ir-config";
 
 const SMS_IR_VERIFY_URL = "https://api.sms.ir/v1/send/verify";
-const DEVELOPMENT_SMS_TEMPLATE_ID = 115980;
 
 function deliveryError(message: string) {
   const error = new Error(message);
@@ -10,16 +10,10 @@ function deliveryError(message: string) {
 }
 
 async function sendSmsOtp(phone: string, code: string) {
-  const apiKey = process.env.SMS_IR_API_KEY?.trim();
-  const templateValue = process.env.SMS_IR_TEMPLATE_ID?.trim()
-    || (process.env.NODE_ENV === "production" ? "" : String(DEVELOPMENT_SMS_TEMPLATE_ID));
-  const templateId = Number(templateValue);
-  const parameterName = process.env.SMS_IR_CODE_PARAMETER?.trim() || "CODE";
+  const { apiKey, templateId, codeParameter } = getSmsIrConfig();
 
   if (!apiKey) throw deliveryError("SMS_IR_API_KEY تنظیم نشده است.");
-  if (!Number.isInteger(templateId) || templateId <= 0) {
-    throw deliveryError("SMS_IR_TEMPLATE_ID معتبر نیست.");
-  }
+  if (!templateId) throw deliveryError("SMS_IR_TEMPLATE_ID معتبر نیست.");
 
   const response = await fetch(SMS_IR_VERIFY_URL, {
     method: "POST",
@@ -31,7 +25,7 @@ async function sendSmsOtp(phone: string, code: string) {
     body: JSON.stringify({
       mobile: phone,
       templateId,
-      parameters: [{ name: parameterName, value: code }],
+      parameters: [{ name: codeParameter, value: code }],
     }),
     signal: AbortSignal.timeout(10_000),
   });
@@ -40,6 +34,11 @@ async function sendSmsOtp(phone: string, code: string) {
     | { status?: number; message?: string }
     | null;
   if (!response.ok || (typeof payload?.status === "number" && payload.status !== 1)) {
+    console.error("SMS.ir verify request failed", {
+      httpStatus: response.status,
+      providerStatus: payload?.status,
+      providerMessage: payload?.message,
+    });
     throw deliveryError(payload?.message || "ارسال پیامک از سمت سرویس‌دهنده ناموفق بود.");
   }
 }

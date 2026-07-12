@@ -1,9 +1,10 @@
 import { existsSync, rmSync } from "node:fs";
 
-for (const path of ["package-lock.json", "tsconfig.tsbuildinfo"]) {
-  if (existsSync(path)) {
-    rmSync(path, { force: true });
-    console.log(`Removed ${path}`);
+for (const file of ["package-lock.json", "tsconfig.tsbuildinfo"]) {
+  if (existsSync(file)) {
+    rmSync(file, { force: true });
+    console.log(`Removed stale file: ${file}`);
   }
 }
-console.log("Deploy typecheck patch applied.");
+
+console.log("SMS.ir and production data-loading patch applied.");

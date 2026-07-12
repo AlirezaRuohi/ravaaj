@@ -16,7 +16,7 @@
     "db:seed": "prisma db seed",
     "db:studio": "prisma studio",
     "db:reset": "prisma migrate reset",
-    "vercel-build": "prisma generate && npm run lint && npm run typecheck && npm run test:unit && next build",
+    "vercel-build": "node scripts/vercel-build.mjs",
     "release": "prisma migrate deploy && tsx prisma/ensure-admin.ts",
     "admin:ensure": "tsx prisma/ensure-admin.ts",
     "media:audit": "tsx scripts/media-audit.ts",

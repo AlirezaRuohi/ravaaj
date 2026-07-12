@@ -2,6 +2,7 @@ import { list } from "@vercel/blob";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db/prisma";
 import { redis } from "@/lib/redis";
+import { getSmsIrConfig } from "@/lib/communications/sms-ir-config";
 
 export const dynamic = "force-dynamic";
 
@@ -36,10 +37,9 @@ function protectedHealthRequest(request: Request) {
 }
 
 async function checkSmsIrCredential() {
-  const apiKey = process.env.SMS_IR_API_KEY?.trim();
+  const { apiKey, healthcheckUrl } = getSmsIrConfig();
   if (!apiKey) throw new Error("missing-key");
-  const endpoint = process.env.SMS_IR_HEALTHCHECK_URL?.trim() || "https://api.sms.ir/v1/credit";
-  const response = await fetch(endpoint, {
+  const response = await fetch(healthcheckUrl, {
     method: "GET",
     headers: { "x-api-key": apiKey, accept: "application/json" },
     cache: "no-store",
@@ -181,12 +181,16 @@ async function buildReadiness() {
         : "در توسعه از Storage محلی یا Blob معتبر استفاده کن.",
     },
     smsIr: {
-      ok: sms.status === "fulfilled"
-        && configured(process.env.SMS_IR_TEMPLATE_ID)
-        && configured(process.env.SMS_IR_LINE_NUMBER)
-        && configured(process.env.SMS_IR_CODE_PARAMETER),
+      ok: (() => {
+        const config = getSmsIrConfig();
+        return sms.status === "fulfilled"
+          && Boolean(config.apiKey)
+          && Boolean(config.templateId)
+          && Boolean(config.lineNumber)
+          && Boolean(config.codeParameter);
+      })(),
       required: production,
-      message: "Credential، شناسه قالب، شماره خط یا پارامتر کد SMS.ir معتبر نیست.",
+      message: "API Key یا تنظیمات پروژه SMS.ir معتبر نیست.",
     },
     resend: {
       ok: resend.status === "fulfilled" && configured(process.env.EMAIL_OTP_FROM),

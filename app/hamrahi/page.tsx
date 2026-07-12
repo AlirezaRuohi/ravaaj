@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { UserAvatar } from "@/components/UserAvatar";
 import { useEntityInteraction } from "@/lib/hooks/useEntityInteraction";
 import { CAMPAIGN_CATEGORIES, CAMPAIGN_STAGE_OPTIONS } from "@/lib/campaign-taxonomy";
+import { readJsonResponse } from "@/lib/http/read-json-response";
 import {
   ArrowLeft,
   BarChart3,
@@ -300,9 +301,22 @@ export default function RavajHamrahiPage() {
     setLoadError("");
     fetch(`/api/hamrahi?${params}`, { credentials: "include", signal: controller.signal })
       .then(async (response) => {
-        const data = await response.json();
-        if (!response.ok) throw new Error(response.status === 404 ? "همراهی‌ای پیدا نشد." : data.error || "دریافت همراهی‌ها ناموفق بود.");
-        setInvitations((data.items ?? []) as Invitation[]);
+        const data = await readJsonResponse<{
+          items?: Invitation[];
+          total?: number;
+          pages?: number;
+          error?: string;
+          message?: string;
+          code?: string;
+        }>(response, "دریافت همراهی‌ها");
+        if (!response.ok) {
+          throw new Error(
+            response.status === 404
+              ? "همراهی‌ای پیدا نشد."
+              : data.error || data.message || "دریافت همراهی‌ها ناموفق بود.",
+          );
+        }
+        setInvitations(Array.isArray(data.items) ? data.items : []);
         setServerTotal(Number(data.total) || 0);
         setServerPages(Number(data.pages) || 1);
       })
