@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState, type ElementType, type FormEvent } from "react";
 import {
   ArrowLeft,
@@ -130,7 +131,7 @@ export default function CompleteProfileForm({
         <section className="grid w-full overflow-hidden rounded-[34px] border border-violet-100 bg-white shadow-[0_26px_90px_rgba(43,31,93,0.10)] lg:grid-cols-[0.92fr_1.08fr]">
           <aside className="relative hidden overflow-hidden bg-gradient-to-br from-violet-700 via-violet-600 to-violet-400 p-8 text-white lg:block">
             <div className="relative z-10 flex h-full min-h-[620px] flex-col justify-between">
-              <a href="/" className="inline-flex items-center gap-3 no-underline">
+              <Link href="/" className="inline-flex items-center gap-3 no-underline">
                 <span className="grid h-14 w-14 place-items-center rounded-[22px] bg-white/15 text-white backdrop-blur">
                   <Rocket className="h-7 w-7" />
                 </span>
@@ -140,7 +141,7 @@ export default function CompleteProfileForm({
                     شروع تجربه شخصی‌سازی‌شده
                   </span>
                 </span>
-              </a>
+              </Link>
 
               <div>
                 <div className="mb-5 inline-flex items-center gap-2 rounded-2xl bg-white/12 px-3 py-2 text-[12px] font-black">
@@ -167,13 +168,13 @@ export default function CompleteProfileForm({
 
           <div className="p-5 sm:p-8 lg:p-10">
             <div className="mx-auto max-w-[560px]">
-              <a
+              <Link
                 href="/"
                 className="mb-6 inline-flex items-center gap-2 rounded-2xl bg-violet-50 px-3 py-2 text-[12px] font-black text-violet-700 no-underline transition-all duration-300 hover:-translate-x-1"
               >
                 <ArrowLeft className="h-4 w-4" />
                 <span>بازگشت به رواج</span>
-              </a>
+              </Link>
 
               <h2 className="text-[28px] font-black leading-tight text-slate-950 sm:text-[34px]">
                 تکمیل مشخصات

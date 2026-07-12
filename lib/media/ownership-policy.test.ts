@@ -1,0 +1,74 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { decideUserMediaOwnerAccess } from "./ownership-policy";
+
+test("foreign owner cannot attach media", () => {
+  assert.deepEqual(
+    decideUserMediaOwnerAccess({
+      ownerType: "product",
+      requestedOwnerId: "slug",
+      userId: "u1",
+      ownerUserId: "u2",
+      canonicalOwnerId: "p1",
+      found: true,
+      status: "draft",
+    }),
+    {
+      ok: false,
+      status: 403,
+      error: "اجازه تغییر رسانه محصول دیگری را نداری.",
+    },
+  );
+});
+
+test("owner can attach directly to a draft", () => {
+  assert.deepEqual(
+    decideUserMediaOwnerAccess({
+      ownerType: "need",
+      requestedOwnerId: "need-slug",
+      userId: "u1",
+      ownerUserId: "u1",
+      canonicalOwnerId: "n1",
+      found: true,
+      status: "draft",
+    }),
+    {
+      ok: true,
+      canAttach: true,
+      canonicalOwnerId: "n1",
+    },
+  );
+});
+
+test("published media upload is review-only", () => {
+  assert.deepEqual(
+    decideUserMediaOwnerAccess({
+      ownerType: "campaign",
+      requestedOwnerId: "campaign-slug",
+      userId: "u1",
+      ownerUserId: "u1",
+      canonicalOwnerId: "c1",
+      found: true,
+      status: "published",
+    }),
+    {
+      ok: true,
+      canAttach: false,
+      canonicalOwnerId: "c1",
+    },
+  );
+});
+
+test("unbound upload is allowed but never attached", () => {
+  assert.deepEqual(
+    decideUserMediaOwnerAccess({
+      ownerType: "none",
+      requestedOwnerId: "",
+      userId: "u1",
+    }),
+    {
+      ok: true,
+      canAttach: false,
+    },
+  );
+});

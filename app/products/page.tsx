@@ -24,6 +24,7 @@ import {
   X,
 } from "lucide-react";
 import { useEntityInteraction } from "@/lib/hooks/useEntityInteraction";
+import { ResilientImage } from "@/components/media/ResilientImage";
 
 type ProductType =
   | "همه"
@@ -1411,7 +1412,7 @@ const HotProductShowcaseCard = memo(function HotProductShowcaseCard({
         style={{ background: product.imageFallback }}
       >
         {product.image ? (
-          <img
+          <ResilientImage
             src={product.image}
             alt=""
             loading="lazy"
@@ -1495,7 +1496,7 @@ const ProductCard = memo(function ProductCard({ product }: { product: Product })
         style={{ background: product.imageFallback }}
       >
         {product.image ? (
-          <img
+          <ResilientImage
             src={product.image}
             alt={product.name}
             loading="lazy"

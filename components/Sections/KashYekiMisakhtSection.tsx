@@ -260,7 +260,7 @@ function CardCarousel({
             let z = "1";
             let pointer = "none";
             let saturation = "0.94";
-            let transition = isDragging ? "none" : "transform 260ms cubic-bezier(.2,.8,.2,1), opacity 220ms ease, filter 220ms ease";
+            const transition = isDragging ? "none" : "transform 260ms cubic-bezier(.2,.8,.2,1), opacity 220ms ease, filter 220ms ease";
 
             if (isActive) {
               x = `${dragOffset}px`;

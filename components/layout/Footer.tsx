@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import {
   ArrowLeft,
@@ -159,21 +160,21 @@ function FooterCta() {
         </div>
 
         <div className="flex flex-col gap-3 sm:flex-row lg:justify-end">
-          <a
+          <Link
             href="/me?view=product-submit"
             className="group inline-flex h-12 items-center justify-center gap-2 rounded-2xl bg-white px-5 text-[13px] font-black text-violet-700 no-underline shadow-[0_18px_45px_rgba(255,255,255,0.18)] transition-all duration-300 hover:-translate-y-0.5 hover:bg-violet-50"
           >
             <Rocket className="h-5 w-5 transition-transform duration-300 group-hover:-translate-y-0.5" />
             <span>معرفی محصول</span>
-          </a>
+          </Link>
 
-          <a
+          <Link
             href="/products"
             className="group inline-flex h-12 items-center justify-center gap-2 rounded-2xl border border-white/25 bg-white/10 px-5 text-[13px] font-black text-white no-underline backdrop-blur transition-all duration-300 hover:-translate-y-0.5 hover:bg-white/15"
           >
             <span>دیدن همه محصولات</span>
             <ArrowLeft className="h-4 w-4 transition-transform duration-300 group-hover:-translate-x-1" />
-          </a>
+          </Link>
         </div>
       </div>
     </section>
@@ -224,21 +225,21 @@ function FooterIdeaCta({ hasTopGap }: { hasTopGap: boolean }) {
           </p>
 
           <div className="mx-auto mt-4 grid max-w-[460px] gap-3 sm:grid-cols-2 md:mx-0 md:mt-5">
-            <a
+            <Link
               href="/hamrahi#submit"
               className="group/button inline-flex h-[44px] cursor-pointer items-center justify-center gap-2 rounded-[1.15rem] bg-white px-6 text-sm font-black text-violet-700 no-underline shadow-[0_16px_36px_rgba(0,0,0,.14)] transition-all duration-300 ease-out hover:-translate-y-0.5 hover:bg-violet-50 hover:shadow-[0_22px_48px_rgba(0,0,0,.2)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/30 sm:h-[46px]"
             >
               <span>ثبت ایده</span>
               <Plus className={cn("h-4 w-4", submitIdeaIconMotion)} />
-            </a>
+            </Link>
 
-            <a
+            <Link
               href="/hamrahi#guide"
               className="group/button inline-flex h-[44px] cursor-pointer items-center justify-center gap-2 rounded-[1.15rem] border border-white/25 bg-white/10 px-6 text-sm font-black text-white no-underline backdrop-blur-xl transition-all duration-300 ease-out hover:-translate-y-0.5 hover:border-white/45 hover:bg-white/20 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/30 sm:h-[46px]"
             >
               <span>راهنمای سازنده‌ها</span>
               <ArrowLeft className={cn("h-4 w-4", ideaCtaArrowMotion)} />
-            </a>
+            </Link>
           </div>
         </div>
       </div>
@@ -280,7 +281,7 @@ function FooterNeedsCta({ hasTopGap }: { hasTopGap: boolean }) {
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2 lg:min-w-[390px]">
-          <a
+          <Link
             href="/needs"
             dir="ltr"
             className="group/button relative flex h-[52px] w-full items-center justify-center gap-3 overflow-hidden rounded-[1.25rem] border border-violet-700 bg-violet-700 px-6 text-base font-black text-white no-underline shadow-[0_16px_34px_rgba(109,40,217,.26)] transition-all duration-300 ease-out hover:-translate-y-0.5 hover:bg-violet-800 hover:shadow-[0_22px_48px_rgba(109,40,217,.36)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-200 active:scale-[.98] sm:h-[58px] sm:px-7 sm:text-[16px]"
@@ -290,15 +291,15 @@ function FooterNeedsCta({ hasTopGap }: { hasTopGap: boolean }) {
             <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/16 text-white ring-1 ring-white/20 transition-all duration-300 group-hover/button:rotate-90 group-hover/button:scale-110 group-hover/button:bg-white group-hover/button:text-violet-700">
               <Plus className="h-[22px] w-[22px]" />
             </span>
-          </a>
+          </Link>
 
-          <a
+          <Link
             href="/needs#needs-list"
             className="group/button inline-flex h-[52px] items-center justify-center gap-2 rounded-[1.25rem] border border-violet-300 bg-white/85 px-6 text-base font-black text-violet-800 no-underline shadow-[0_14px_34px_rgba(76,29,149,0.10)] backdrop-blur transition-all duration-300 ease-out hover:-translate-y-0.5 hover:border-violet-400 hover:bg-white hover:text-violet-900 hover:shadow-[0_20px_44px_rgba(76,29,149,0.16)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-100 active:scale-[.98] sm:h-[58px] sm:px-7 sm:text-[16px]"
           >
             <span className="whitespace-nowrap">آموزش ثبت نیاز</span>
             <ArrowLeft className={cn("h-5 w-5", ideaCtaArrowMotion)} />
-          </a>
+          </Link>
         </div>
       </div>
     </section>
@@ -309,7 +310,7 @@ function BrandBlock() {
   return (
     <div className="min-w-0 md:grid md:grid-cols-[minmax(0,1fr)_minmax(320px,0.82fr)] md:items-start md:gap-6 xl:block">
       <div className="min-w-0">
-        <a
+        <Link
           href="/"
           className="group inline-flex max-w-full items-center gap-3 no-underline"
           aria-label="رواج - صفحه اصلی"
@@ -330,7 +331,7 @@ function BrandBlock() {
               کشف و رشد محصول‌های تازه
             </span>
           </span>
-        </a>
+        </Link>
 
         <p className="mt-5 max-w-[720px] text-right text-[13.5px] font-semibold leading-8 text-slate-600 sm:text-[14px] md:max-w-none xl:max-w-[500px] xl:leading-8">
           در رواج، محصول‌های تازه را زودتر کشف کن و تجربه کاربران واقعی را ببین.

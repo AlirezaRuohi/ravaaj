@@ -34,6 +34,7 @@ import {
   Play,
   type LucideIcon,
 } from "lucide-react";
+import { ResilientImage } from "@/components/media/ResilientImage";
 
 export type ProductKind = "website" | "app" | "physical" | "saas" | "ai" | "plugin" | "api" | "mvp" | "digital";
 export type ProductStatus = "active" | "beta" | "building" | "ready" | "preorder" | "out-of-stock" | "prototype" | "stopped";
@@ -562,7 +563,7 @@ function ProductGallery({ images, videoUrl }: { images: ProductImage[]; videoUrl
           >
             {images.map((image) => (
               <div key={image.src} className="relative h-full w-full shrink-0 overflow-hidden">
-                <img
+                <ResilientImage
                   src={image.src}
                   alt={image.alt}
                   className="absolute inset-0 h-full w-full object-cover object-center transition-transform duration-700 lg:scale-[1.08] xl:scale-[1.1]"
@@ -662,7 +663,7 @@ function ProductGallery({ images, videoUrl }: { images: ProductImage[]; videoUrl
             aria-label="ویدیوی محصول"
           >
             {posterSrc ? (
-              <img src={posterSrc} alt="ویدیوی محصول" className="h-full w-full object-cover object-center opacity-80" draggable={false} />
+              <ResilientImage src={posterSrc} alt="ویدیوی محصول" className="h-full w-full object-cover object-center opacity-80" draggable={false} />
             ) : null}
             <span className="absolute inset-0 grid place-items-center bg-slate-950/35">
               <span className="grid h-8 w-8 place-items-center rounded-full bg-white/92 text-violet-700 shadow-sm transition duration-300 group-hover/vthumb:scale-110">
@@ -685,7 +686,7 @@ function ProductGallery({ images, videoUrl }: { images: ProductImage[]; videoUrl
             )}
             aria-label={image.title}
           >
-            <img src={image.src} alt={image.alt} className="h-full w-full rounded-xl object-cover object-center" draggable={false} />
+            <ResilientImage src={image.src} alt={image.alt} className="h-full w-full rounded-xl object-cover object-center" draggable={false} />
           </button>
         ))}
       </div>

@@ -67,19 +67,19 @@ export async function dbListPublicSearchItems(): Promise<SearchableItem[]> {
       where: { status: { in: PUBLIC_REVIEW_STATUSES } },
       orderBy: { createdAt: "desc" },
       include: { _count: { select: { discussions: true } } },
-      take: 80,
     }),
     prisma.need.findMany({
       where: { status: { in: PUBLIC_REVIEW_STATUSES } },
       orderBy: { createdAt: "desc" },
       include: { _count: { select: { discussions: true } } },
-      take: 80,
     }),
     prisma.campaign.findMany({
       where: { status: { in: PUBLIC_REVIEW_STATUSES } },
       orderBy: { createdAt: "desc" },
-      include: { _count: { select: { discussions: true } } },
-      take: 80,
+      include: {
+        creator: { select: { creator: { select: { status: true, verification: true, trustLevel: true } } } },
+        _count: { select: { discussions: true } },
+      },
     }),
   ]);
 
@@ -148,11 +148,15 @@ export async function dbListPublicSearchItems(): Promise<SearchableItem[]> {
       hasPrototype: hasIdea,
       isTestable: n.testersCount > 0 || Boolean(n.demoUrl),
       isCampaignable: n.willingToPayCount > 0 || n.collectedAmount > 0,
-      isCollaborationOpen: true,
+      isCollaborationOpen: Boolean(meta.isCollaborationOpen ?? meta.openToCollaboration ?? meta.allowCollaboration),
       isInterestOnly: !hasIdea,
-      riskType: "technical",
-      rewardType: "early_access",
-      rewardLabel: "همراهی اولیه",
+      riskType: (["time", "technical", "production", "license", "delivery"].includes(asString(meta.riskType))
+        ? asString(meta.riskType)
+        : undefined) as SearchableItem["riskType"],
+      rewardType: (["discount", "credit", "early_access", "free_usage", "special_version"].includes(asString(meta.rewardType))
+        ? asString(meta.rewardType)
+        : undefined) as SearchableItem["rewardType"],
+      rewardLabel: asString(meta.rewardLabel),
       interestedCount: n.wantsCount,
       testerCount: n.testersCount,
       willingToPayCount: n.willingToPayCount,
@@ -175,6 +179,35 @@ export async function dbListPublicSearchItems(): Promise<SearchableItem[]> {
     if (percent >= 100) fundingLevel = "completed";
     else if (percent >= 75) fundingLevel = "near_goal";
     else if (percent > 0) fundingLevel = "growing";
+
+    const lifecycle = asString(c.lifecycleStatus, "building").toLowerCase();
+    const campaignStatus: SearchableItem["campaignStatus"] = lifecycle === "delivered"
+      ? "delivered"
+      : lifecycle === "successful" || lifecycle === "settled"
+        ? "successful"
+        : lifecycle === "ended" || lifecycle === "failed" || lifecycle === "removed"
+          ? "ended"
+          : lifecycle === "active" || lifecycle === "collecting"
+            ? "active"
+            : "building";
+    const deliveryBase = c.publishedAt ?? c.createdAt;
+    const deliveryDays = c.deliveryDate ? Math.ceil((c.deliveryDate.getTime() - deliveryBase.getTime()) / 86_400_000) : null;
+    const deliveryTime: SearchableItem["deliveryTime"] = deliveryDays == null
+      ? undefined
+      : deliveryDays <= 30
+        ? "lt_1m"
+        : deliveryDays <= 90
+          ? "1_3m"
+          : "gt_3m";
+    const creatorProfile = c.creator?.creator;
+    const trustLevel: SearchableItem["trustLevel"] = Boolean(meta.stagedSettlement ?? meta.milestoneSettlement)
+      ? "staged_settlement"
+      : Boolean(meta.contractId ?? meta.contractSignedAt ?? meta.hasContract)
+        ? "contracted"
+        : creatorProfile?.verification === "verified" || creatorProfile?.status === "approved"
+          ? "verified_creator"
+          : "reviewed";
+    const hasDelay = Boolean(c.deliveryDate && c.deliveryDate.getTime() < Date.now() && campaignStatus !== "delivered");
     return {
       id: c.slug,
       kind: "campaigns",
@@ -194,7 +227,7 @@ export async function dbListPublicSearchItems(): Promise<SearchableItem[]> {
       isFeatured: percent >= 50 || popularity >= 10,
       isIranian: true,
       hasTrial: Boolean(meta.demoUrl),
-      campaignStatus: c.status === "published" || c.status === "approved" ? "active" : "building",
+      campaignStatus,
       fundingLevel,
       fundingPercent: percent,
       progressPercent: percent,
@@ -202,10 +235,12 @@ export async function dbListPublicSearchItems(): Promise<SearchableItem[]> {
       targetAmount: goal,
       supporters: c.supporterCount,
       backers: c.supporterCount,
-      deliveryTime: "1_3m",
-      trustLevel: "reviewed",
-      hasDelay: false,
-      rewardType: "early_access",
+      deliveryTime,
+      trustLevel,
+      hasDelay,
+      rewardType: (["discount", "credit", "early_access", "free_usage", "special_version"].includes(asString(meta.rewardType))
+        ? asString(meta.rewardType)
+        : undefined) as SearchableItem["rewardType"],
       statusGroup: "funding",
       accessType: "iranian",
       reception: normalizeReception(c.createdAt, popularity),

@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { Prisma } from "@prisma/client";
+import { prisma } from "@/lib/db/prisma";
 import { type EntityKind, type RavajTemplateDb } from "../_mock/ravaj-template-db";
 import { entityRows, getStatus, isSensitiveEntity, routeBySlug, type AnyRecord } from "../../../admin/_lib/admin-config";
 import { applyAction, createAdminComment, createAdminComplaint, createAdminTicket, createAdminUser, deleteAdminComment, deleteAdminComplaint, deleteAdminTicket, deleteAdminTicketMessage, deleteAdminUser, loadDb, revealSensitive, updateAdminCampaignOrder, updateAdminComment, updateAdminComplaint, updateAdminTicket, updateAdminTicketMessage, updateAdminUser } from "@/lib/admin/store";
@@ -418,9 +420,8 @@ export async function GET(req: Request) {
     });
   }
 
-  const database = await loadDb();
-
   if (!slug || slug === "db") {
+    const database = await loadDb();
     return json({ request_id: crypto.randomUUID(), status: "ok", version: DB_VERSION, data: filterDbByPermissions(database, session), meta: accessSummary(session) });
   }
 
@@ -445,12 +446,14 @@ export async function GET(req: Request) {
   if (slug === "needs") {
     const url = new URL(req.url);
     if (!id) {
-      const data = await listAdminNeeds({
+      const result = await listAdminNeeds({
         q: url.searchParams.get("q") ?? "",
         status: url.searchParams.get("status") ?? "",
         risk: url.searchParams.get("risk") ?? "",
+        page: Number(url.searchParams.get("page") ?? 1),
+        pageSize: Number(url.searchParams.get("pageSize") ?? 50),
       });
-      return json({ request_id: crypto.randomUUID(), status: "ok", entity: "needs", slug, total: data.length, data });
+      return json({ request_id: crypto.randomUUID(), status: "ok", entity: "needs", slug, ...result });
     }
     if (!tail) {
       const item = await getAdminNeed(id);
@@ -462,12 +465,14 @@ export async function GET(req: Request) {
   if (slug === "campaigns") {
     const url = new URL(req.url);
     if (!id) {
-      const data = await listAdminCampaigns({
+      const result = await listAdminCampaigns({
         q: url.searchParams.get("q") ?? "",
         status: url.searchParams.get("status") ?? "",
         risk: url.searchParams.get("risk") ?? "",
+        page: Number(url.searchParams.get("page") ?? 1),
+        pageSize: Number(url.searchParams.get("pageSize") ?? 50),
       });
-      return json({ request_id: crypto.randomUUID(), status: "ok", entity: "campaigns", slug, total: data.length, data });
+      return json({ request_id: crypto.randomUUID(), status: "ok", entity: "campaigns", slug, ...result });
     }
     if (!tail) {
       const item = await getAdminCampaign(id);
@@ -479,12 +484,14 @@ export async function GET(req: Request) {
   if (slug === "products") {
     const url = new URL(req.url);
     if (!id) {
-      const data = await listAdminProducts({
+      const result = await listAdminProducts({
         q: url.searchParams.get("q") ?? "",
         status: url.searchParams.get("status") ?? "",
         risk: url.searchParams.get("risk") ?? "",
+        page: Number(url.searchParams.get("page") ?? 1),
+        pageSize: Number(url.searchParams.get("pageSize") ?? 50),
       });
-      return json({ request_id: crypto.randomUUID(), status: "ok", entity: "products", slug, total: data.length, data });
+      return json({ request_id: crypto.randomUUID(), status: "ok", entity: "products", slug, ...result });
     }
     if (!tail) {
       const item = await getAdminProduct(id);
@@ -498,22 +505,66 @@ export async function GET(req: Request) {
 
   if (!id) {
     const url = new URL(req.url);
-    const search = url.searchParams.get("q")?.toLowerCase() ?? "";
+    const search = url.searchParams.get("q")?.trim() ?? "";
     const risk = url.searchParams.get("risk");
     const status = url.searchParams.get("status");
     const entityType = url.searchParams.get("entityType");
     const entityId = url.searchParams.get("entityId");
-    const page = Number(url.searchParams.get("page") ?? 1);
-    const pageSize = Math.min(100, Number(url.searchParams.get("pageSize") ?? 50));
+    const page = Math.max(1, Number(url.searchParams.get("page") ?? 1));
+    const pageSize = Math.min(100, Math.max(10, Number(url.searchParams.get("pageSize") ?? 50)));
+
+    // Operational entities live in AdminRecord. Query and paginate them directly
+    // instead of hydrating every core table and every admin row for each list page.
+    const persistedCount = await prisma.adminRecord.count({ where: { entity: String(entity) } });
+    if (persistedCount > 0) {
+      const filters: Prisma.Sql[] = [Prisma.sql`"entity" = ${String(entity)}`];
+      if (search) filters.push(Prisma.sql`("recordId" ILIKE ${`%${search}%`} OR "data"::text ILIKE ${`%${search}%`})`);
+      if (risk && risk !== "all") filters.push(Prisma.sql`COALESCE("riskLevel", "data"->>'riskLevel', "data"->>'severity') = ${risk}`);
+      if (status && status !== "all") filters.push(Prisma.sql`COALESCE("status", "data"->>'status', '') ILIKE ${`%${status}%`}`);
+      if (entity === "comments" && entityType) filters.push(Prisma.sql`LOWER(COALESCE("data"->>'entityType', '')) = ${normalizeCommentEntityType(entityType)}`);
+      if (entity === "comments" && entityId) filters.push(Prisma.sql`COALESCE("data"->>'entityId', '') = ${entityId}`);
+      const whereSql = Prisma.join(filters, " AND ");
+      const offset = (page - 1) * pageSize;
+      const [records, totals] = await Promise.all([
+        prisma.$queryRaw<Array<{ recordId: string; data: Prisma.JsonValue; status: string | null; riskLevel: string | null }>>(Prisma.sql`
+          SELECT "recordId", "data", "status", "riskLevel"
+          FROM "admin_records"
+          WHERE ${whereSql}
+          ORDER BY "updatedAt" DESC
+          LIMIT ${pageSize} OFFSET ${offset}
+        `),
+        prisma.$queryRaw<Array<{ count: bigint }>>(Prisma.sql`
+          SELECT COUNT(*)::bigint AS count
+          FROM "admin_records"
+          WHERE ${whereSql}
+        `),
+      ]);
+      const data = records.map((row) => {
+        const value = row.data && typeof row.data === "object" && !Array.isArray(row.data) ? row.data as AnyRecord : {};
+        return {
+          ...value,
+          id: value.id ?? row.recordId,
+          status: value.status ?? row.status,
+          riskLevel: value.riskLevel ?? row.riskLevel,
+        };
+      });
+      return json({ request_id: crypto.randomUUID(), status: "ok", entity, slug, total: Number(totals[0]?.count ?? 0), page, pageSize, data });
+    }
+
+    // A small set of legacy/core pages are still projected by loadDb. They keep
+    // compatibility, while operational AdminRecord pages avoid this heavy path.
+    const database = await loadDb();
     let rows = entityRows(database, entity);
     if (entity === "comments" && (entityType || entityId)) rows = rows.filter((row) => matchesCommentScope(row, entityType, entityId));
-    if (search) rows = rows.filter((row) => JSON.stringify(row).toLowerCase().includes(search));
+    if (search) rows = rows.filter((row) => JSON.stringify(row).toLowerCase().includes(search.toLowerCase()));
     if (risk && risk !== "all") rows = rows.filter((row) => (row.riskLevel ?? row.severity) === risk);
     if (status && status !== "all") rows = rows.filter((row) => getStatus(row).includes(status));
     const total = rows.length;
-    const paginated = rows.slice((page - 1) * pageSize, page * pageSize);
-    return json({ request_id: crypto.randomUUID(), status: "ok", entity, slug, total, page, pageSize, data: paginated });
+    const data = rows.slice((page - 1) * pageSize, page * pageSize);
+    return json({ request_id: crypto.randomUUID(), status: "ok", entity, slug, total, page, pageSize, data });
   }
+
+  const database = await loadDb();
 
   const record = findRecord(database, entity, id);
   if (!record) {

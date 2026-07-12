@@ -1038,6 +1038,7 @@ export function ContentAdminClient({
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("all");
   const [sort, setSort] = useState<ContentSortKey>("updated");
+  const [metricsSnapshotAt] = useState(() => Date.now());
   const [page, setPage] = useState(1);
   const [selectedId, setSelectedId] = useState<string | undefined>(initialId);
   const [loading, setLoading] = useState(true);
@@ -1077,7 +1078,7 @@ export function ContentAdminClient({
     const scheduled = items.filter(
       (item) =>
         item.scheduledApprovalAt &&
-        new Date(item.scheduledApprovalAt).getTime() > Date.now(),
+        new Date(item.scheduledApprovalAt).getTime() > metricsSnapshotAt,
     ).length;
     return {
       total: items.length,
@@ -1089,7 +1090,7 @@ export function ContentAdminClient({
       ).length,
       scheduled,
     };
-  }, [items]);
+  }, [items, metricsSnapshotAt]);
 
   async function readJson(res: Response) {
     const data = await res.json().catch(() => ({}));

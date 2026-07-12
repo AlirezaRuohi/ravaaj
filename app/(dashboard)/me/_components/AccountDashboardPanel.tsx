@@ -1,0 +1,1379 @@
+"use client";
+
+import { createPortal } from "react-dom";
+import {
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+import {
+  AtSign,
+  Bell,
+  Box,
+  CalendarRange,
+  CheckCircle2,
+  Globe2,
+  Heart,
+  LockKeyhole,
+  Mail,
+  Pencil,
+  Phone,
+  Settings,
+  ShieldCheck,
+  UploadCloud,
+  User,
+  X,
+  type LucideIcon,
+} from "lucide-react";
+import { UserAvatar } from "@/components/UserAvatar";
+import { avatarById, readyAvatars } from "@/lib/avatars";
+import { useCurrentUser } from "@/lib/hooks/useCurrentUser";
+import {
+  MEDIA_UPLOAD_RULES,
+  UploadRulesDialog,
+  validateUploadFile,
+  type UploadRule,
+} from "@/components/media/UploadRulesDialog";
+import { showDashboardToast } from "@/components/dashboard/DashboardToast";
+
+type Tone = "violet" | "emerald" | "orange";
+
+const toneClasses: Record<Tone, { soft: string; text: string }> = {
+  violet: { soft: "bg-violet-50", text: "text-violet-700" },
+  emerald: { soft: "bg-emerald-50", text: "text-emerald-700" },
+  orange: { soft: "bg-orange-50", text: "text-orange-700" },
+};
+
+function cn(...classes: Array<string | false | null | undefined>) {
+  return classes.filter(Boolean).join(" ");
+}
+
+function toFa(value: number) {
+  return value.toLocaleString("fa-IR");
+}
+
+function TabPageHeader({
+  eyebrow,
+  title,
+  subtitle,
+  icon: Icon,
+}: {
+  eyebrow: string;
+  title: string;
+  subtitle: string;
+  icon: LucideIcon;
+}) {
+  return (
+    <section className="dashboard-card dashboard-panel-enter overflow-hidden p-4 sm:p-5 xl:p-6">
+      <div className="min-w-0 text-right">
+        <span className="mb-3 inline-flex max-w-full items-center gap-2 rounded-full bg-violet-50 px-4 py-2 text-xs font-black text-violet-700">
+          <Icon className="h-4 w-4 shrink-0" />
+          <span className="truncate">{eyebrow}</span>
+        </span>
+        <h1 className="break-words text-2xl font-black tracking-tight text-slate-950 sm:text-3xl">
+          {title}
+        </h1>
+        <p className="mt-2 max-w-3xl break-words text-sm font-bold leading-7 text-slate-500">
+          {subtitle}
+        </p>
+      </div>
+    </section>
+  );
+}
+
+function SectionShell({
+  title,
+  subtitle,
+  icon: Icon,
+  children,
+}: {
+  title: string;
+  subtitle?: string;
+  icon: LucideIcon;
+  children: ReactNode;
+}) {
+  return (
+    <section className="dashboard-card p-4 sm:p-5">
+      <div className="mb-4 flex items-start gap-3 text-right">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-violet-50 text-violet-700">
+          <Icon className="h-5 w-5" />
+        </span>
+        <div>
+          <h2 className="text-lg font-black text-slate-950">{title}</h2>
+          {subtitle ? (
+            <p className="mt-1 text-xs font-bold leading-6 text-slate-500">
+              {subtitle}
+            </p>
+          ) : null}
+        </div>
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function StatusList({
+  items,
+}: {
+  items: Array<{
+    title: string;
+    description: string;
+    status: string;
+    tone: Tone;
+    icon: LucideIcon;
+  }>;
+}) {
+  return (
+    <div className="space-y-3">
+      {items.map((item) => {
+        const Icon = item.icon;
+        const tone = toneClasses[item.tone];
+        return (
+          <article
+            key={item.title}
+            className="grid gap-3 rounded-3xl border border-violet-100 bg-white p-3 text-right transition hover:bg-violet-50/35 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-center"
+          >
+            <span
+              className={cn(
+                "grid h-10 w-10 place-items-center rounded-2xl",
+                tone.soft,
+                tone.text,
+              )}
+            >
+              <Icon className="h-5 w-5" />
+            </span>
+            <div>
+              <p className="text-sm font-black text-slate-950">{item.title}</p>
+              <p className="mt-1 text-xs font-bold leading-6 text-slate-500">
+                {item.description}
+              </p>
+            </div>
+            <span
+              className={cn(
+                "w-fit rounded-full px-3 py-1 text-[11px] font-black",
+                tone.soft,
+                tone.text,
+              )}
+            >
+              {item.status}
+            </span>
+          </article>
+        );
+      })}
+    </div>
+  );
+}
+
+// آواتارهای آماده از ماژول مشترک (تا هدر سایت هم همان آواتار را نشان دهد) — [[lib/avatars]]
+// readyAvatars + ReadyAvatar از "@/lib/avatars" import می‌شوند.
+
+function AccountSettingsField({
+  label,
+  value,
+  icon: Icon,
+  dir = "rtl",
+}: {
+  label: string;
+  value: string;
+  icon: LucideIcon;
+  dir?: "rtl" | "ltr";
+}) {
+  return (
+    <label className="block text-right">
+      <span className="mb-2 block text-xs font-black text-slate-600">
+        {label}
+      </span>
+      <span className="flex h-[54px] items-center gap-3 rounded-[22px] border border-violet-100 bg-white px-4 shadow-[0_10px_28px_rgba(76,29,149,0.035)] transition focus-within:border-violet-300 focus-within:ring-4 focus-within:ring-violet-100">
+        <Icon className="h-5 w-5 shrink-0 text-violet-600" />
+        <input
+          dir={dir}
+          value={value}
+          readOnly
+          aria-readonly="true"
+          className="h-full min-w-0 flex-1 bg-transparent text-sm font-extrabold text-slate-700 outline-none placeholder:text-slate-300"
+        />
+      </span>
+    </label>
+  );
+}
+
+function EditableField({
+  label,
+  value,
+  onChange,
+  icon: Icon,
+  placeholder,
+  dir = "rtl",
+  type = "text",
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  icon: LucideIcon;
+  placeholder?: string;
+  dir?: "rtl" | "ltr";
+  type?: string;
+}) {
+  return (
+    <label className="block text-right">
+      <span className="mb-2 block text-xs font-black text-slate-600">
+        {label}
+      </span>
+      <span className="flex h-[54px] items-center gap-3 rounded-[22px] border border-violet-100 bg-white px-4 shadow-[0_10px_28px_rgba(76,29,149,0.035)] transition focus-within:border-violet-300 focus-within:ring-4 focus-within:ring-violet-100">
+        <Icon className="h-5 w-5 shrink-0 text-violet-600" />
+        <input
+          dir={dir}
+          type={type}
+          value={value}
+          placeholder={placeholder}
+          onChange={(event) => onChange(event.target.value)}
+          className="h-full min-w-0 flex-1 bg-transparent text-sm font-extrabold text-slate-700 outline-none placeholder:text-slate-300"
+        />
+      </span>
+    </label>
+  );
+}
+
+function SettingsToggleRow({
+  title,
+  desc,
+  checked,
+  onChange,
+  icon: Icon,
+}: {
+  title: string;
+  desc: string;
+  checked: boolean;
+  onChange: () => void;
+  icon: LucideIcon;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onChange}
+      className={cn(
+        "group flex w-full items-center justify-between gap-4 rounded-[24px] border p-4 text-right transition-all duration-300 hover:-translate-y-0.5",
+        checked
+          ? "border-violet-100 bg-violet-50/80 shadow-[0_14px_34px_rgba(124,58,237,0.08)]"
+          : "border-slate-100 bg-slate-50/80 hover:border-violet-100 hover:bg-white",
+      )}
+    >
+      <span className="flex min-w-0 items-center gap-3">
+        <span
+          className={cn(
+            "grid h-11 w-11 shrink-0 place-items-center rounded-2xl transition",
+            checked
+              ? "bg-white text-violet-700"
+              : "bg-white text-slate-400 group-hover:text-violet-700",
+          )}
+        >
+          <Icon className="h-5 w-5" />
+        </span>
+        <span className="min-w-0">
+          <span className="block text-sm font-black text-slate-800">
+            {title}
+          </span>
+          <span className="mt-1 block text-xs font-semibold leading-6 text-slate-500">
+            {desc}
+          </span>
+        </span>
+      </span>
+      <span
+        className={cn(
+          "relative h-8 w-14 shrink-0 rounded-full p-1 transition",
+          checked ? "bg-violet-600" : "bg-slate-200",
+        )}
+      >
+        <span
+          className={cn(
+            "absolute top-1 h-6 w-6 rounded-full bg-white shadow transition-all duration-300",
+            checked ? "right-7" : "right-1",
+          )}
+        />
+      </span>
+    </button>
+  );
+}
+
+// کراپرِ آواتار: تصویر را در یک ویوپورتِ دایره‌ایِ ثابت نشان می‌دهد؛ کاربر می‌کشد و زوم می‌کند
+// تا قسمتِ دلخواه را انتخاب کند، سپس همان ناحیه روی canvas برش خورده و آپلود می‌شود.
+function AvatarCropper({
+  file,
+  busy,
+  onCancel,
+  onConfirm,
+}: {
+  file: File;
+  busy: boolean;
+  onCancel: () => void;
+  onConfirm: (blob: Blob) => void;
+}) {
+  const VIEWPORT = 264;
+  const OUTPUT = 320;
+  const [src, setSrc] = useState("");
+  const [nat, setNat] = useState<{ w: number; h: number } | null>(null);
+  const [zoom, setZoom] = useState(1);
+  const [offset, setOffset] = useState({ x: 0, y: 0 });
+  const drag = useRef<{ x: number; y: number; ox: number; oy: number } | null>(
+    null,
+  );
+
+  useEffect(() => {
+    const url = URL.createObjectURL(file);
+    setSrc(url);
+    const im = document.createElement("img");
+    im.onload = () => setNat({ w: im.naturalWidth, h: im.naturalHeight });
+    im.src = url;
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+
+  const coverScale = nat ? Math.max(VIEWPORT / nat.w, VIEWPORT / nat.h) : 1;
+  const eff = coverScale * zoom;
+  const dispW = nat ? nat.w * eff : VIEWPORT;
+  const dispH = nat ? nat.h * eff : VIEWPORT;
+
+  const clamp = (o: { x: number; y: number }) => ({
+    x: Math.min(0, Math.max(VIEWPORT - dispW, o.x)),
+    y: Math.min(0, Math.max(VIEWPORT - dispH, o.y)),
+  });
+
+  useEffect(() => {
+    if (!nat) return;
+    setOffset(clamp({ x: (VIEWPORT - dispW) / 2, y: (VIEWPORT - dispH) / 2 }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nat, zoom]);
+
+  const onDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    drag.current = { x: e.clientX, y: e.clientY, ox: offset.x, oy: offset.y };
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+  const onMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (!drag.current) return;
+    setOffset(
+      clamp({
+        x: drag.current.ox + (e.clientX - drag.current.x),
+        y: drag.current.oy + (e.clientY - drag.current.y),
+      }),
+    );
+  };
+  const onUp = () => {
+    drag.current = null;
+  };
+
+  async function confirm() {
+    if (!nat || !src) return;
+    const img = document.createElement("img");
+    img.src = src;
+    try {
+      await img.decode();
+    } catch {
+      /* ادامه */
+    }
+    const canvas = document.createElement("canvas");
+    canvas.width = OUTPUT;
+    canvas.height = OUTPUT;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.drawImage(
+      img,
+      -offset.x / eff,
+      -offset.y / eff,
+      VIEWPORT / eff,
+      VIEWPORT / eff,
+      0,
+      0,
+      OUTPUT,
+      OUTPUT,
+    );
+    canvas.toBlob(
+      (blob) => {
+        if (blob) onConfirm(blob);
+      },
+      "image/jpeg",
+      0.9,
+    );
+  }
+
+  return (
+    <div className="flex flex-col items-center">
+      <div
+        className="relative overflow-hidden rounded-full bg-slate-800 shadow-[0_18px_44px_rgba(15,23,42,0.18)] ring-4 ring-white"
+        style={{
+          width: VIEWPORT,
+          height: VIEWPORT,
+          touchAction: "none",
+          cursor: "grab",
+        }}
+        onPointerDown={onDown}
+        onPointerMove={onMove}
+        onPointerUp={onUp}
+        onPointerCancel={onUp}
+      >
+        {src ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={src}
+            alt=""
+            draggable={false}
+            className="absolute max-w-none select-none"
+            style={{
+              left: offset.x,
+              top: offset.y,
+              width: dispW,
+              height: dispH,
+            }}
+          />
+        ) : null}
+        <div className="pointer-events-none absolute inset-0 rounded-full ring-1 ring-black/10" />
+      </div>
+      <p className="mt-3 text-[11px] font-bold text-slate-500">
+        تصویر را بکش تا قسمتِ دلخواه داخل دایره بیفتد.
+      </p>
+      <div className="mt-2 flex w-full max-w-[280px] items-center gap-2">
+        <span className="text-xs font-black text-slate-400">−</span>
+        <input
+          type="range"
+          min={1}
+          max={3}
+          step={0.01}
+          value={zoom}
+          onChange={(e) => setZoom(Number(e.target.value))}
+          className="h-1.5 flex-1 cursor-pointer accent-violet-600"
+        />
+        <span className="text-xs font-black text-slate-400">+</span>
+      </div>
+      <div className="mt-4 flex w-full max-w-[280px] gap-2">
+        <button
+          type="button"
+          disabled={busy}
+          onClick={confirm}
+          className="flex-1 rounded-2xl bg-violet-700 py-2.5 text-xs font-black text-white transition hover:bg-violet-800 disabled:opacity-60"
+        >
+          {busy ? "در حال ذخیره…" : "برش و ذخیرهٔ آواتار"}
+        </button>
+        <button
+          type="button"
+          onClick={onCancel}
+          className="rounded-2xl border border-violet-100 bg-white px-4 py-2.5 text-xs font-black text-slate-600 transition hover:bg-violet-50"
+        >
+          انصراف
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function AccountAvatarModal({
+  selectedAvatarId,
+  uploadedAvatar,
+  name,
+  showInitials,
+  onToggleInitials,
+  onSelectAvatar,
+  onUploadCropped,
+  onClose,
+}: {
+  selectedAvatarId: string;
+  uploadedAvatar: string | null;
+  name?: string | null;
+  showInitials: boolean;
+  onToggleInitials: (v: boolean) => void;
+  onSelectAvatar: (id: string) => void;
+  onUploadCropped: (blob: Blob) => Promise<void>;
+  onClose: () => void;
+}) {
+  const [activeTab, setActiveTab] = useState<"ready" | "upload">("ready");
+  const [cropFile, setCropFile] = useState<File | null>(null);
+  const avatarInputRef = useRef<HTMLInputElement>(null);
+  const [avatarError, setAvatarError] = useState("");
+  const [uploadRule, setUploadRule] = useState<{
+    rule: UploadRule;
+    onContinue: () => void;
+  } | null>(null);
+  const [uploadBusy, setUploadBusy] = useState(false);
+  const baseSelected = selectedAvatarId.replace(/:i$/, "");
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  function openUploadRule(rule: UploadRule, onContinue: () => void) {
+    setUploadRule({
+      rule,
+      onContinue: () => {
+        setUploadRule(null);
+        window.setTimeout(onContinue, 0);
+      },
+    });
+  }
+
+  if (!mounted) {
+    return null;
+  }
+
+  return createPortal(
+    <div
+      className="fixed inset-0 z-[130] flex items-center justify-center bg-slate-950/35 px-3 py-4 backdrop-blur-sm"
+      dir="rtl"
+      role="dialog"
+      aria-modal="true"
+    >
+      <UploadRulesDialog
+        rule={uploadRule?.rule ?? null}
+        onClose={() => setUploadRule(null)}
+        onContinue={() => uploadRule?.onContinue()}
+      />
+      <button
+        type="button"
+        className="absolute inset-0 cursor-default"
+        onClick={onClose}
+        aria-label="بستن انتخاب تصویر پروفایل"
+      />
+
+      <div className="dashboard-panel-enter relative max-h-[calc(100dvh-28px)] w-full max-w-[720px] overflow-hidden rounded-[32px] border border-violet-100 bg-white text-right shadow-[0_34px_110px_rgba(15,23,42,0.22)]">
+        <div className="pointer-events-none absolute -right-20 -top-20 h-52 w-52 rounded-full bg-violet-100/90 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-24 left-8 h-52 w-52 rounded-full bg-amber-100/70 blur-3xl" />
+
+        <div className="relative grid md:grid-cols-[220px_1fr]">
+          <div className="hidden border-l border-violet-100/80 bg-gradient-to-b from-violet-50/95 to-white p-5 md:block">
+            <div className="flex h-full min-h-[330px] flex-col justify-between rounded-[26px] border border-white/80 bg-white/70 p-4">
+              <div>
+                <span className="inline-flex rounded-full bg-white px-3 py-2 text-xs font-black text-violet-700 shadow-sm">
+                  پیش‌نمایش پروفایل
+                </span>
+                <UserAvatar
+                  avatar={uploadedAvatar ?? selectedAvatarId}
+                  name={name}
+                  className="mx-auto mt-7 h-28 w-28 rounded-[34px] text-3xl shadow-[0_24px_52px_rgba(124,58,237,0.25)]"
+                  imgClassName={
+                    uploadedAvatar
+                      ? "h-full w-full object-cover"
+                      : "h-full w-full object-contain p-3"
+                  }
+                />
+                <p className="mt-5 text-center text-sm font-black text-slate-800">
+                  {name?.trim() || "کاربر رواج"}
+                </p>
+                <p className="mt-1 text-center text-xs font-bold text-slate-500">
+                  پیش‌نمایش آواتار
+                </p>
+              </div>
+              <div className="rounded-[22px] bg-violet-50 px-4 py-3 text-center text-xs font-bold leading-6 text-slate-500">
+                تصویر انتخاب‌شده در هدر، پروفایل و حساب کاربری نمایش داده
+                می‌شود.
+              </div>
+            </div>
+          </div>
+
+          <div className="relative p-4 sm:p-5">
+            <div className="mb-5 flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-xl font-black text-slate-950 sm:text-2xl">
+                  انتخاب تصویر پروفایل
+                </h3>
+                <p className="mt-1 text-xs font-bold leading-6 text-slate-500">
+                  یکی از آواتارهای آماده را انتخاب کن یا تصویر خودت را بارگذاری
+                  کن.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={onClose}
+                className="group grid h-10 w-10 place-items-center rounded-2xl bg-slate-50 text-slate-500 transition hover:bg-violet-50 hover:text-violet-700"
+              >
+                <X className="h-5 w-5 transition-transform duration-300 group-hover:rotate-90" />
+              </button>
+            </div>
+
+            <div className="mb-4 grid grid-cols-2 gap-2 rounded-[22px] bg-violet-50 p-1">
+              {[
+                { id: "ready", label: "آواتار آماده" },
+                { id: "upload", label: "آپلود تصویر" },
+              ].map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveTab(tab.id as "ready" | "upload")}
+                  className={cn(
+                    "rounded-[18px] px-4 py-3 text-xs font-black transition",
+                    activeTab === tab.id
+                      ? "bg-white text-violet-700 shadow-sm"
+                      : "text-slate-500 hover:text-violet-700",
+                  )}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            {activeTab === "ready" ? (
+              <>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  {readyAvatars.map((avatar) => {
+                    const grad = !avatar.image;
+                    const value =
+                      grad && showInitials ? `${avatar.id}:i` : avatar.id;
+                    const isSelected =
+                      !uploadedAvatar && baseSelected === avatar.id;
+                    return (
+                      <button
+                        key={avatar.id}
+                        type="button"
+                        onClick={() => onSelectAvatar(value)}
+                        className={cn(
+                          "group relative flex min-h-[92px] flex-col items-center justify-center gap-2 rounded-[24px] border p-2 text-center transition-all duration-300 hover:-translate-y-0.5",
+                          isSelected
+                            ? "border-violet-300 bg-violet-50 shadow-[0_16px_34px_rgba(124,58,237,0.10)]"
+                            : "border-violet-100 bg-white hover:border-violet-200",
+                        )}
+                      >
+                        <UserAvatar
+                          avatar={value}
+                          name={name}
+                          className="h-11 w-11 rounded-2xl text-sm shadow-sm"
+                          imgClassName="h-full w-full object-contain p-1"
+                        />
+                        <span className="text-[11px] font-black text-slate-600">
+                          {avatar.label}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <label className="mt-3 flex cursor-pointer items-start gap-2.5 rounded-2xl border border-violet-100 bg-violet-50/50 p-3">
+                  <input
+                    type="checkbox"
+                    checked={showInitials}
+                    onChange={(e) => onToggleInitials(e.target.checked)}
+                    className="mt-0.5 h-4 w-4 cursor-pointer accent-violet-600"
+                  />
+                  <span className="min-w-0">
+                    <span className="block text-xs font-black text-slate-800">
+                      مخففِ نامم را روی آواتار نشان بده
+                    </span>
+                    <span className="mt-0.5 block text-[11px] font-bold leading-5 text-slate-500">
+                      فقط روی آواتارهای رنگی اثر دارد؛ روی لوگوی رواج یا عکسِ
+                      آپلودی نمایش داده نمی‌شود.
+                    </span>
+                  </span>
+                </label>
+              </>
+            ) : cropFile ? (
+              <AvatarCropper
+                file={cropFile}
+                busy={uploadBusy}
+                onCancel={() => setCropFile(null)}
+                onConfirm={async (blob) => {
+                  setUploadBusy(true);
+                  try {
+                    await onUploadCropped(blob);
+                  } finally {
+                    setUploadBusy(false);
+                    setCropFile(null);
+                  }
+                }}
+              />
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={() =>
+                    openUploadRule(MEDIA_UPLOAD_RULES.avatar, () =>
+                      avatarInputRef.current?.click(),
+                    )
+                  }
+                  className="flex min-h-[220px] w-full cursor-pointer flex-col items-center justify-center rounded-[26px] border border-dashed border-violet-200 bg-violet-50/50 p-5 text-center transition hover:bg-violet-50"
+                >
+                  <span className="grid h-16 w-16 place-items-center overflow-hidden rounded-[24px] bg-white text-violet-700 shadow-[0_18px_38px_rgba(124,58,237,0.10)]">
+                    {uploadedAvatar ? (
+                      <img
+                        src={uploadedAvatar}
+                        alt="پیش‌نمایش عکس پروفایل"
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <UploadCloud className="h-8 w-8" />
+                    )}
+                  </span>
+                  <span className="mt-4 block text-sm font-black text-slate-800">
+                    برای انتخاب عکس کلیک کن
+                  </span>
+                  <span className="mt-1 block text-xs font-bold leading-6 text-slate-500">
+                    PNG، JPG یا WEBP — بعد از انتخاب، قاب را تنظیم می‌کنی.
+                  </span>
+                </button>
+                <input
+                  ref={avatarInputRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    const error = f
+                      ? validateUploadFile(f, MEDIA_UPLOAD_RULES.avatar)
+                      : "";
+                    if (error) setAvatarError(error);
+                    else if (f) {
+                      setAvatarError("");
+                      setCropFile(f);
+                    }
+                    e.target.value = "";
+                  }}
+                  className="hidden"
+                />
+                {avatarError ? (
+                  <p className="mt-2 rounded-2xl bg-rose-50 px-3 py-2 text-xs font-black text-rose-600 ring-1 ring-rose-100">
+                    {avatarError}
+                  </p>
+                ) : null}
+              </>
+            )}
+
+            <div className="mt-5 flex justify-end">
+              <button
+                type="button"
+                onClick={onClose}
+                className="rounded-2xl bg-violet-700 px-6 py-2.5 text-xs font-black text-white transition hover:bg-violet-800"
+              >
+                تمام
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+export default function AccountDashboardPanel() {
+  const { user, refresh } = useCurrentUser();
+  const [form, setForm] = useState({
+    name: "",
+    username: "",
+    email: "",
+    city: "",
+    bio: "",
+  });
+  const [saving, setSaving] = useState(false);
+  const [emailDraft, setEmailDraft] = useState("");
+  const [emailCode, setEmailCode] = useState("");
+  const [emailStep, setEmailStep] = useState<"idle" | "code">("idle");
+  const [emailBusy, setEmailBusy] = useState(false);
+  const [settings, setSettings] = useState({
+    productUpdates: true,
+    weeklyDigest: true,
+    launchStatus: true,
+    emailAlerts: false,
+    twoFactor: false,
+    publicProfile: true,
+  });
+  const [avatarModalOpen, setAvatarModalOpen] = useState(false);
+  const [selectedAvatarId, setSelectedAvatarId] = useState(readyAvatars[0].id);
+  const [uploadedAvatar, setUploadedAvatar] = useState<string | null>(null);
+  const [device, setDevice] = useState("—");
+
+  // مرورگر/سیستم‌عاملِ فعلی برای «خلاصه حساب» (سمت کلاینت تا hydration mismatch نشود)
+  useEffect(() => {
+    const ua = navigator.userAgent;
+    const browser = /Edg/.test(ua)
+      ? "Edge"
+      : /Chrome/.test(ua)
+        ? "Chrome"
+        : /Firefox/.test(ua)
+          ? "Firefox"
+          : /Safari/.test(ua)
+            ? "Safari"
+            : "مرورگر";
+    const os = /Windows/.test(ua)
+      ? "Windows"
+      : /Mac/.test(ua)
+        ? "macOS"
+        : /Android/.test(ua)
+          ? "Android"
+          : /iPhone|iPad/.test(ua)
+            ? "iOS"
+            : /Linux/.test(ua)
+              ? "Linux"
+              : "";
+    setDevice(os ? `${browser} روی ${os}` : browser);
+  }, []);
+
+  useEffect(() => {
+    if (!user) return;
+    setForm({
+      name: user.name ?? "",
+      username: user.username ?? "",
+      email: user.email ?? "",
+      city: user.city ?? "",
+      bio: user.bio ?? "",
+    });
+    setEmailDraft(user.email ?? "");
+    setEmailStep("idle");
+    setEmailCode("");
+    if (user.avatar) {
+      const isUrl =
+        user.avatar.startsWith("/") ||
+        user.avatar.startsWith("http") ||
+        user.avatar.startsWith("data:");
+      if (isUrl) setUploadedAvatar(user.avatar);
+      else if (avatarById(user.avatar)) {
+        setSelectedAvatarId(user.avatar);
+        setUploadedAvatar(null);
+      }
+    }
+  }, [user]);
+
+  // تنظیمات ذخیره‌شدهٔ کاربر را بارگذاری کن
+  useEffect(() => {
+    fetch("/api/me/notification-settings", { credentials: "include" })
+      .then((r) => r.json())
+      .then((d) => {
+        if (d.settings) setSettings((prev) => ({ ...prev, ...d.settings }));
+      })
+      .catch(() => {});
+  }, []);
+
+  const userName = form.name.trim() || user?.name?.trim() || "—";
+  const baseSelected = selectedAvatarId.replace(/:i$/, "");
+  const showInitials = selectedAvatarId.endsWith(":i");
+  const avatarName = form.name.trim() || user?.name || "";
+  const toggle = (key: keyof typeof settings) =>
+    setSettings((prev) => {
+      const next = { ...prev, [key]: !prev[key] };
+      fetch("/api/me/notification-settings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify(next),
+      }).catch(() => {});
+      return next;
+    });
+
+  async function saveProfile(extra?: { avatar?: string }) {
+    setSaving(true);
+    try {
+      const res = await fetch("/api/auth/profile", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          name: form.name,
+          username: form.username,
+          city: form.city,
+          bio: form.bio,
+          ...extra,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        const message = data.message || "ذخیره ناموفق بود.";
+        showDashboardToast({
+          type: "error",
+          title: "ذخیره پروفایل ناموفق بود",
+          description: message,
+        });
+        return;
+      }
+      showDashboardToast({ type: "success", title: "پروفایل ذخیره شد" });
+      refresh();
+    } catch {
+      const message = "ذخیره ناموفق بود. اتصال را بررسی کن.";
+      showDashboardToast({
+        type: "error",
+        title: "ذخیره پروفایل ناموفق بود",
+        description: message,
+      });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function requestEmailVerification() {
+    setEmailBusy(true);
+    try {
+      const res = await fetch("/api/auth/email/request", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ email: emailDraft }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || "ارسال کد ناموفق بود.");
+      if (data.alreadyVerified) {
+        await refresh();
+        showDashboardToast({
+          type: "success",
+          title: "ایمیل قبلاً تأیید شده است",
+        });
+        return;
+      }
+      setEmailStep("code");
+      if (data.devCode) setEmailCode(data.devCode);
+      showDashboardToast({
+        type: "success",
+        title: "کد تأیید ارسال شد",
+        description: "کد ۵ رقمی ایمیل را وارد کن.",
+      });
+    } catch (error) {
+      showDashboardToast({
+        type: "error",
+        title: "ارسال کد ناموفق بود",
+        description: error instanceof Error ? error.message : "دوباره تلاش کن.",
+      });
+    } finally {
+      setEmailBusy(false);
+    }
+  }
+
+  async function verifyAndLinkEmail() {
+    setEmailBusy(true);
+    try {
+      const res = await fetch("/api/auth/email/verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ email: emailDraft, code: emailCode }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || "تأیید ایمیل ناموفق بود.");
+      setEmailStep("idle");
+      setEmailCode("");
+      await refresh();
+      showDashboardToast({
+        type: "success",
+        title: "ایمیل تأیید شد",
+        description: "در صورت وجود حساب ایمیلی قبلی، اطلاعات آن نیز ادغام شد.",
+      });
+    } catch (error) {
+      showDashboardToast({
+        type: "error",
+        title: "تأیید ایمیل ناموفق بود",
+        description: error instanceof Error ? error.message : "دوباره تلاش کن.",
+      });
+    } finally {
+      setEmailBusy(false);
+    }
+  }
+
+  const handleSelectAvatar = (id: string) => {
+    setSelectedAvatarId(id);
+    setUploadedAvatar(null);
+    void saveProfile({ avatar: id });
+  };
+  const handleToggleInitials = (v: boolean) => {
+    const a = avatarById(baseSelected);
+    if (!a || a.image) return; // فقط روی آواتارهای گرادینتی اثر دارد
+    handleSelectAvatar(v ? `${baseSelected}:i` : baseSelected);
+  };
+  // آواتارِ کراپ‌شده را واقعاً آپلود و ذخیره می‌کند.
+  const uploadCroppedAvatar = async (blob: Blob) => {
+    const fd = new FormData();
+    fd.append("file", new File([blob], "avatar.jpg", { type: "image/jpeg" }));
+    fd.append("kind", "image");
+    const up = await fetch("/api/upload", {
+      method: "POST",
+      body: fd,
+      credentials: "include",
+    });
+    const upData = await up.json();
+    if (!up.ok) {
+      const message = upData.message ?? "آپلود ناموفق بود.";
+      showDashboardToast({
+        type: "error",
+        title: "آپلود آواتار ناموفق بود",
+        description: message,
+      });
+      return;
+    }
+    setUploadedAvatar(upData.url as string);
+    await saveProfile({ avatar: upData.url as string });
+  };
+
+  const completion = user?.profileCompletion ?? 0;
+  const isCreatorRole = user?.role === "maker" || user?.role === "both";
+  const trustItems = [
+    {
+      title: "تکمیل پروفایل",
+      description: "نام، نام‌کاربری، ایمیل، شهر، بیو و آواتار را کامل کن.",
+      status: `${toFa(completion)}٪`,
+      tone: (completion >= 80
+        ? "emerald"
+        : completion >= 40
+          ? "violet"
+          : "orange") as Tone,
+      icon: User,
+    },
+    {
+      title: "موبایل",
+      description: "شماره موبایل برای ورود و اعلان‌های مهم تأیید شده است.",
+      status: "تأیید شده",
+      tone: "emerald" as Tone,
+      icon: CheckCircle2,
+    },
+    {
+      title: "ایمیل",
+      description: user?.emailVerifiedAt
+        ? `ایمیل تأییدشده: ${user.email}`
+        : "برای رسیدها و بازیابی حساب، ایمیلت را با کد تأیید کن.",
+      status: user?.emailVerifiedAt ? "تأیید شده" : "اقدام لازم",
+      tone: (user?.emailVerifiedAt ? "emerald" : "orange") as Tone,
+      icon: Mail,
+    },
+    {
+      title: "احراز سازنده",
+      description: "برای ساخت کمپین پولی و دریافت حمایت مالی لازم می‌شود.",
+      status: isCreatorRole ? "فعال" : "شروع نشده",
+      tone: (isCreatorRole ? "emerald" : "violet") as Tone,
+      icon: ShieldCheck,
+    },
+  ];
+
+  const memberSince = user?.createdAt
+    ? new Date(user.createdAt).toLocaleDateString("fa-IR", {
+        year: "numeric",
+        month: "long",
+        day: "numeric",
+      })
+    : "—";
+  const lastLogin = user?.lastLoginAt
+    ? new Date(user.lastLoginAt).toLocaleString("fa-IR", {
+        dateStyle: "short",
+        timeStyle: "short",
+      })
+    : "—";
+  const accountStats = [
+    {
+      label: "شناسه حساب",
+      value: user ? `RVJ-${user.id.slice(-6).toUpperCase()}` : "—",
+    },
+    { label: "عضویت", value: memberSince },
+    { label: "آخرین ورود", value: lastLogin },
+    { label: "مرورگر فعال", value: device },
+  ];
+
+  return (
+    <div className="dashboard-panel-enter space-y-5">
+      <TabPageHeader
+        eyebrow="تنظیمات و اعتماد"
+        title="حساب من"
+        subtitle="اطلاعات پنل سازنده، امنیت حساب، اعلان‌ها و ترجیحات نمایش داشبوردت را از این بخش مدیریت کن."
+        icon={Settings}
+      />
+
+      <section className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_390px]">
+        <div className="space-y-5">
+          <SectionShell
+            title="اطلاعات پروفایل"
+            subtitle="این اطلاعات در حساب سازنده و بخش‌های عمومی نمایش داده می‌شود."
+            icon={User}
+          >
+            <div className="space-y-5">
+              <div className="flex flex-col items-center gap-4 rounded-[1.75rem] border border-violet-100 bg-white p-4 text-center sm:flex-row sm:items-center sm:justify-between sm:text-right">
+                <div className="flex flex-col items-center gap-3 sm:flex-row">
+                  <button
+                    type="button"
+                    onClick={() => setAvatarModalOpen(true)}
+                    className="group relative grid h-20 w-20 shrink-0 place-items-center overflow-hidden rounded-[28px] text-lg shadow-[0_18px_38px_rgba(124,58,237,0.22)] transition hover:-translate-y-1"
+                    aria-label="انتخاب تصویر پروفایل"
+                  >
+                    <UserAvatar
+                      avatar={uploadedAvatar ?? selectedAvatarId}
+                      name={avatarName}
+                      className="absolute inset-0 h-full w-full rounded-[28px] text-lg"
+                      imgClassName={
+                        uploadedAvatar
+                          ? "h-full w-full object-cover"
+                          : "h-full w-full object-contain p-2.5"
+                      }
+                    />
+                    <span className="absolute bottom-1.5 left-1.5 z-10 grid h-7 w-7 place-items-center rounded-full bg-white/95 text-violet-700 shadow-lg transition group-hover:scale-110">
+                      <Pencil className="h-3.5 w-3.5" />
+                    </span>
+                  </button>
+
+                  <div>
+                    <h3 className="text-lg font-black text-slate-950">
+                      {userName}
+                    </h3>
+                    <p
+                      className="mt-1 text-xs font-bold text-slate-500"
+                      dir="ltr"
+                    >
+                      {user?.maskedPhone ?? "—"}
+                    </p>
+                    <div className="mt-3 inline-flex items-center gap-2 rounded-2xl border border-emerald-100 bg-emerald-50 px-3 py-2 text-xs font-black text-emerald-700">
+                      <CheckCircle2 className="h-4 w-4" />
+                      حساب فعال و تأیید شده
+                    </div>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setAvatarModalOpen(true)}
+                  className="rounded-2xl bg-violet-50 px-4 py-2 text-xs font-black text-violet-700 transition hover:bg-violet-100"
+                >
+                  تغییر تصویر
+                </button>
+              </div>
+
+              <div className="grid gap-4 md:grid-cols-2">
+                <EditableField
+                  label="نام نمایشی"
+                  icon={User}
+                  value={form.name}
+                  onChange={(v) => setForm((f) => ({ ...f, name: v }))}
+                  placeholder="نام و نام خانوادگی"
+                />
+                <EditableField
+                  label="نام کاربری"
+                  icon={AtSign}
+                  value={form.username}
+                  onChange={(v) => setForm((f) => ({ ...f, username: v }))}
+                  placeholder="username"
+                  dir="ltr"
+                />
+                <AccountSettingsField
+                  label="ایمیل تأییدشده"
+                  value={
+                    user?.emailVerifiedAt && user.email
+                      ? user.email
+                      : "ثبت نشده"
+                  }
+                  icon={Mail}
+                  dir="ltr"
+                />
+                <AccountSettingsField
+                  label="شماره تماس"
+                  value={user?.maskedPhone ?? "—"}
+                  icon={Phone}
+                  dir="ltr"
+                />
+                <EditableField
+                  label="شهر"
+                  icon={Globe2}
+                  value={form.city}
+                  onChange={(v) => setForm((f) => ({ ...f, city: v }))}
+                  placeholder="مثلاً تهران"
+                />
+              </div>
+
+              <div className="rounded-[24px] border border-violet-100 bg-violet-50/50 p-4">
+                <div className="mb-3 text-right">
+                  <p className="text-sm font-black text-slate-800">
+                    افزودن یا تغییر ایمیل با تأیید
+                  </p>
+                  <p className="mt-1 text-xs font-bold leading-6 text-slate-500">
+                    ایمیل بدون کد تغییر نمی‌کند. اگر این ایمیل حساب دیگری داشته
+                    باشد، پس از تأیید داده‌ها به حساب فعلی منتقل می‌شوند.
+                  </p>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_160px]">
+                  <input
+                    type="email"
+                    dir="ltr"
+                    value={emailDraft}
+                    onChange={(event) => {
+                      setEmailDraft(event.target.value);
+                      setEmailStep("idle");
+                      setEmailCode("");
+                    }}
+                    placeholder="example@email.com"
+                    className="min-h-[48px] rounded-2xl border border-violet-100 bg-white px-4 text-sm font-bold text-slate-700 outline-none focus:border-violet-300 focus:ring-4 focus:ring-violet-100"
+                  />
+                  <button
+                    type="button"
+                    onClick={requestEmailVerification}
+                    disabled={emailBusy || !emailDraft.trim()}
+                    className="min-h-[48px] rounded-2xl bg-violet-700 px-4 text-xs font-black text-white disabled:opacity-50"
+                  >
+                    {emailBusy && emailStep === "idle"
+                      ? "در حال ارسال..."
+                      : "ارسال کد تأیید"}
+                  </button>
+                </div>
+                {emailStep === "code" ? (
+                  <div className="mt-3 grid gap-3 sm:grid-cols-[minmax(0,1fr)_160px]">
+                    <input
+                      inputMode="numeric"
+                      dir="ltr"
+                      value={emailCode}
+                      onChange={(event) =>
+                        setEmailCode(
+                          event.target.value.replace(/\D/g, "").slice(0, 5),
+                        )
+                      }
+                      placeholder="کد ۵ رقمی"
+                      className="min-h-[48px] rounded-2xl border border-emerald-100 bg-white px-4 text-center text-lg font-black tracking-[0.35em] text-slate-800 outline-none focus:ring-4 focus:ring-emerald-100"
+                    />
+                    <button
+                      type="button"
+                      onClick={verifyAndLinkEmail}
+                      disabled={emailBusy || emailCode.length !== 5}
+                      className="min-h-[48px] rounded-2xl bg-emerald-600 px-4 text-xs font-black text-white disabled:opacity-50"
+                    >
+                      {emailBusy ? "در حال تأیید..." : "تأیید و اتصال"}
+                    </button>
+                  </div>
+                ) : null}
+              </div>
+
+              <label className="block text-right">
+                <span className="mb-2 block text-sm font-black text-slate-700">
+                  معرفی کوتاه
+                </span>
+                <textarea
+                  dir="rtl"
+                  value={form.bio}
+                  onChange={(event) =>
+                    setForm((f) => ({ ...f, bio: event.target.value }))
+                  }
+                  maxLength={400}
+                  placeholder="چند جمله درباره خودت بنویس..."
+                  className="min-h-[126px] w-full resize-none rounded-[24px] border border-violet-100 bg-white p-4 text-sm font-semibold leading-8 text-slate-700 outline-none transition focus:border-violet-300 focus:ring-4 focus:ring-violet-100"
+                />
+              </label>
+
+              <div className="flex flex-col gap-3 sm:flex-row">
+                <button
+                  type="button"
+                  onClick={() => saveProfile()}
+                  disabled={saving}
+                  className="group relative min-h-[52px] flex-1 overflow-hidden rounded-[20px] bg-gradient-to-l from-violet-700 to-purple-500 text-sm font-black text-white shadow-[0_18px_38px_rgba(124,58,237,0.22)] transition hover:-translate-y-0.5 disabled:opacity-60"
+                >
+                  <span className="relative">
+                    {saving ? "در حال ذخیره..." : "ذخیره تغییرات"}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (user)
+                      setForm({
+                        name: user.name ?? "",
+                        username: user.username ?? "",
+                        email: user.email ?? "",
+                        city: user.city ?? "",
+                        bio: user.bio ?? "",
+                      });
+                  }}
+                  className="min-h-[52px] flex-1 rounded-[20px] border border-violet-100 bg-white text-sm font-black text-slate-600 transition hover:-translate-y-0.5 hover:bg-violet-50 hover:text-violet-700"
+                >
+                  لغو تغییرات
+                </button>
+              </div>
+            </div>
+          </SectionShell>
+
+          <SectionShell
+            title="امنیت و احراز"
+            subtitle="برای کمپین پولی، احراز کامل لازم می‌شود."
+            icon={LockKeyhole}
+          >
+            <div className="space-y-3">
+              <SettingsToggleRow
+                title="تأیید دومرحله‌ای"
+                desc="برای ورودهای حساس یک مرحله امنیتی اضافه کن."
+                checked={settings.twoFactor}
+                onChange={() => toggle("twoFactor")}
+                icon={LockKeyhole}
+              />
+              <SettingsToggleRow
+                title="هشدار ایمیلی"
+                desc="برای ورود جدید، تغییر رمز و رسیدهای مالی ایمیل بگیر."
+                checked={settings.emailAlerts}
+                onChange={() => toggle("emailAlerts")}
+                icon={Mail}
+              />
+              <SettingsToggleRow
+                title="پروفایل عمومی"
+                desc="نام، نشان‌ها و مشارکت‌های عمومی در پروفایل نمایش داده شود."
+                checked={settings.publicProfile}
+                onChange={() => toggle("publicProfile")}
+                icon={User}
+              />
+            </div>
+          </SectionShell>
+        </div>
+
+        <div className="space-y-5">
+          <SectionShell
+            title="خلاصه حساب"
+            subtitle="اطلاعات کاربردی برای اعتماد و امنیت."
+            icon={ShieldCheck}
+          >
+            <div className="space-y-3">
+              {accountStats.map((item) => (
+                <div
+                  key={item.label}
+                  className="rounded-3xl border border-violet-100 bg-white p-4"
+                >
+                  <p className="text-xs font-bold text-slate-500">
+                    {item.label}
+                  </p>
+                  <p className="mt-2 text-sm font-black leading-6 text-slate-950">
+                    {item.value}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </SectionShell>
+
+          <SectionShell
+            title="اعلان‌ها"
+            subtitle="انتخاب کن چه پیام‌هایی دریافت کنی."
+            icon={Bell}
+          >
+            <div className="space-y-3">
+              <SettingsToggleRow
+                title="آپدیت محصول‌ها"
+                desc="وقتی محصول‌های تو بازخورد یا تغییر وضعیت دارند."
+                checked={settings.productUpdates}
+                onChange={() => toggle("productUpdates")}
+                icon={Box}
+              />
+              <SettingsToggleRow
+                title="خلاصه هفتگی"
+                desc="گزارش کوتاه از بازدید، رأی و گفت‌وگوها."
+                checked={settings.weeklyDigest}
+                onChange={() => toggle("weeklyDigest")}
+                icon={CalendarRange}
+              />
+              <SettingsToggleRow
+                title="وضعیت همراهی‌ها"
+                desc="گزارش پیشرفت کمپین‌ها و پاداش‌ها."
+                checked={settings.launchStatus}
+                onChange={() => toggle("launchStatus")}
+                icon={Heart}
+              />
+            </div>
+          </SectionShell>
+
+          <SectionShell
+            title="وضعیت اعتماد"
+            subtitle="مواردی که روی امکان ساخت کمپین، پرداخت و تعامل اثر دارند."
+            icon={ShieldCheck}
+          >
+            <StatusList items={trustItems} />
+          </SectionShell>
+        </div>
+      </section>
+
+      {avatarModalOpen ? (
+        <AccountAvatarModal
+          selectedAvatarId={selectedAvatarId}
+          uploadedAvatar={uploadedAvatar}
+          name={avatarName}
+          showInitials={showInitials}
+          onToggleInitials={handleToggleInitials}
+          onSelectAvatar={handleSelectAvatar}
+          onUploadCropped={uploadCroppedAvatar}
+          onClose={() => setAvatarModalOpen(false)}
+        />
+      ) : null}
+    </div>
+  );
+}

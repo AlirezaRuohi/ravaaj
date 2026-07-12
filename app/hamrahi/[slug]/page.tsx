@@ -13,11 +13,10 @@ import { useEntityInteraction } from "@/lib/hooks/useEntityInteraction";
 import { CampaignMediaManager } from "@/components/hamrahi/CampaignMediaManager";
 import { CampaignOverview } from "@/components/hamrahi/CampaignOverview";
 import { CampaignOwnerOperations } from "@/components/hamrahi/CampaignOwnerOperations";
+import { ResilientImage } from "@/components/media/ResilientImage";
 import { CampaignDiscussions, QuestionsSection, RoadmapSection, UpdatesSection } from "@/components/hamrahi/CampaignCommunitySections";
 import {
-  Activity,
   ArrowLeft,
-  BarChart3,
   Bell,
   Bookmark,
   Check,
@@ -28,16 +27,11 @@ import {
   CircleDollarSign,
   Clock3,
   Crown,
-  Eye,
   Gift,
-  Globe2,
   Heart,
   Image as ImageIcon,
   Info,
-  Lightbulb,
-  ListChecks,
   Loader2,
-  Lock,
   MessageCircle,
   PackageCheck,
   Play,
@@ -50,8 +44,6 @@ import {
   Upload,
   Users,
   Video,
-  WalletCards,
-  Zap,
   type LucideIcon,
 } from "lucide-react";
 
@@ -427,11 +419,12 @@ function MediaGallery({ items = [] }: { items?: HamrahiMediaItem[] }) {
                 مرورگر شما از نمایش ویدیو پشتیبانی نمی‌کند.
               </video>
             ) : (
-              <img
+              <ResilientImage
                 key={`image-${activeItem?.id ?? "empty"}`}
                 src={activeSrc}
                 alt={activeItem?.alt ?? "رسانه همراهی"}
                 className={cn("ravaj-media-frame h-full w-full object-cover object-center", slideDirection === "next" ? "from-next" : "from-prev")}
+                fallback={<div className="grid h-full place-items-center bg-violet-950 text-violet-200"><ImageIcon className="h-12 w-12" /></div>}
               />
             )
           ) : (
@@ -507,7 +500,7 @@ function MediaGallery({ items = [] }: { items?: HamrahiMediaItem[] }) {
                 )}
                 aria-label={item.title}
               >
-                {thumbSrc ? <img src={thumbSrc} alt={item.alt} className="h-full w-full object-cover object-center transition duration-500 group-hover/thumb:scale-110" /> : <span className="grid h-full w-full place-items-center bg-violet-50 text-violet-300"><ImageIcon className="h-6 w-6" /></span>}
+                {thumbSrc ? <ResilientImage src={thumbSrc} alt={item.alt} className="h-full w-full object-cover object-center transition duration-500 group-hover/thumb:scale-110" fallback={<span className="grid h-full w-full place-items-center bg-violet-50 text-violet-300"><ImageIcon className="h-6 w-6" /></span>} /> : <span className="grid h-full w-full place-items-center bg-violet-50 text-violet-300"><ImageIcon className="h-6 w-6" /></span>}
                 <span className="absolute inset-0 bg-gradient-to-t from-slate-950/42 via-transparent to-transparent opacity-0 transition-opacity duration-300 group-hover/thumb:opacity-100" />
                 {item.type === "video" ? (
                   <span className="absolute inset-0 grid place-items-center bg-violet-950/16 text-white">
@@ -2122,7 +2115,7 @@ function HamrahiDetailFunctionalPageContent() {
           <span className="inline-flex rounded-full bg-slate-100 px-4 py-2 text-xs font-black text-slate-500">{loadError?.status === 404 ? "دعوت پیدا نشد" : loadError?.status === 403 ? "دعوت عمومی نیست" : "خطا در دریافت"}</span>
           <h1 className="mt-4 text-2xl font-black text-slate-950">{loadError?.status === 404 ? "این دعوت به همراهی وجود ندارد" : loadError?.status === 403 ? "امکان نمایش عمومی این همراهی نیست" : "دریافت جزئیات همراهی انجام نشد"}</h1>
           <p className="mt-3 text-sm font-bold leading-8 text-slate-500">{loadError?.message || "ممکن است لینک تغییر کرده باشد."}</p>
-          <div className="mt-5 flex flex-wrap gap-2"><a href="/hamrahi" className="inline-flex rounded-2xl bg-violet-700 px-5 py-3 text-sm font-black text-white">بازگشت به همراهی‌ها</a>{loadError && loadError.status >= 500 ? <button type="button" onClick={() => { setItem(undefined); setRetryKey((value) => value + 1); }} className="rounded-2xl border border-violet-200 bg-white px-5 py-3 text-sm font-black text-violet-700">تلاش دوباره</button> : null}</div>
+          <div className="mt-5 flex flex-wrap gap-2"><Link href="/hamrahi" className="inline-flex rounded-2xl bg-violet-700 px-5 py-3 text-sm font-black text-white">بازگشت به همراهی‌ها</Link>{loadError && loadError.status >= 500 ? <button type="button" onClick={() => { setItem(undefined); setRetryKey((value) => value + 1); }} className="rounded-2xl border border-violet-200 bg-white px-5 py-3 text-sm font-black text-violet-700">تلاش دوباره</button> : null}</div>
         </div>
       </main>
     );

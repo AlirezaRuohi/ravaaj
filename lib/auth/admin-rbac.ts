@@ -40,7 +40,7 @@ const ROLE_DEFAULT_PERMISSIONS: Record<string, string[]> = {
 export const ROUTE_POLICIES: Record<string, RoutePolicy> = {
   queues: { title: "صف‌های کاری", entity: "reviewQueues", read: ["queues.view"], update: ["queues.assign", "queues.lock"] },
   products: { title: "محصولات", entity: "products", read: ["products.view"], create: ["products.create_on_behalf", "products.edit_review"], update: ["products.edit_review", "products.approve", "products.reject", "products.pause"], delete: ["products.reject", "products.delete"] },
-  "product-edits": { title: "درخواست ویرایش محصول", entity: "productEditRequests", read: ["products.view", "products.edit_review"], update: ["products.edit_review"] },
+  "product-edits": { title: "درخواست ویرایش محتوا", entity: "productEditRequests", read: ["products.view", "products.edit_review"], update: ["products.edit_review"] },
   media: { title: "رسانه‌ها", entity: "mediaAssets", read: ["product_media.view", "product_media.approve", "media.view"], create: ["evidence.upload", "product_media.set_cover", "media.upload"], update: ["product_media.approve", "product_media.reject", "product_media.hide"], delete: ["product_media.hide", "media.delete"] },
   needs: { title: "نیازها", entity: "needs", read: ["needs.view"], create: ["needs.approve", "needs.create"], update: ["needs.approve", "needs.merge"], delete: ["needs.remove", "needs.approve"] },
   ideas: { title: "ایده‌ها", entity: "ideas", read: ["ideas.view"], create: ["ideas.approve", "ideas.create"], update: ["ideas.approve", "ideas.convert_campaign"], delete: ["ideas.remove", "ideas.approve"] },

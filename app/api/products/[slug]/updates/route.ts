@@ -12,5 +12,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
   const body = (await request.json().catch(() => ({}))) as { title?: string; type?: string; description?: string; body?: string; date?: string };
   const result = await dbAddProductUpdate(slug, userId, body);
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
-  return NextResponse.json({ ok: true, update: result.update });
+  return NextResponse.json({
+    ok: true,
+    update: result.update,
+    pendingReview: result.pendingReview,
+    requestId: result.requestId,
+    message: result.pendingReview ? "به‌روزرسانی برای بررسی ادمین ارسال شد." : "به‌روزرسانی منتشر شد.",
+  });
 }

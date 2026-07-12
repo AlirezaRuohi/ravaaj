@@ -76,12 +76,12 @@ async function registerSupport(p: Payload, ctx: OperationContext): Promise<Opera
   if (amount <= 0) return { ok: false, status: 400, error: "مبلغ حمایت باید بزرگ‌تر از صفر باشد." };
 
   // هدف: کمپین یا نیاز (با id یا slug)
-  let campaign = p.campaignId
+  const campaign = p.campaignId
     ? await prisma.campaign.findUnique({ where: { id: str(p.campaignId) } })
     : p.campaignSlug
       ? await prisma.campaign.findUnique({ where: { slug: str(p.campaignSlug) } })
       : null;
-  let need = !campaign && p.needId
+  const need = !campaign && p.needId
     ? await prisma.need.findUnique({ where: { id: str(p.needId) } })
     : !campaign && p.needSlug
       ? await prisma.need.findUnique({ where: { slug: str(p.needSlug) } })

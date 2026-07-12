@@ -21,6 +21,8 @@ import {
   normalizeIranIban,
   parseCampaignAmount,
 } from "@/lib/campaign-taxonomy";
+import { isDeploySafeMediaUrl } from "@/lib/media/public-url";
+import { queueContentEditRequest } from "@/lib/data/content-review";
 
 export const PUBLIC_CAMPAIGN_STATUSES: ReviewStatus[] = [ReviewStatus.approved, ReviewStatus.published];
 const PUBLIC_LIFECYCLE_VALUES = [...PUBLIC_CAMPAIGN_LIFECYCLES];
@@ -64,21 +66,29 @@ function asJsonRecord(value: Prisma.JsonValue | null | undefined): JsonRecord {
   return value && typeof value === "object" && !Array.isArray(value) ? (value as JsonRecord) : {};
 }
 
-function normalizeCampaignMedia(value: unknown, coverImage?: string | null, videoUrl?: string | null, videoPosterUrl?: string | null): HamrahiMedia[] {
+function validatedCampaignMediaUrl(value: unknown, label: string, strict: boolean): string {
+  const url = cleanText(value);
+  if (!url) return "";
+  if (isDeploySafeMediaUrl(url)) return url;
+  if (strict) throw new Error(`آدرس ${label} برای محیط عمومی معتبر نیست؛ فایل را دوباره آپلود کن.`);
+  return "";
+}
+
+function normalizeCampaignMedia(value: unknown, coverImage?: string | null, videoUrl?: string | null, videoPosterUrl?: string | null, strict = false): HamrahiMedia[] {
   const rows = Array.isArray(value) ? value : [];
   const items = rows
     .map((raw, index): HamrahiMedia | null => {
       if (!raw || typeof raw !== "object") return null;
       const item = raw as JsonRecord;
       const type = cleanText(item.type) === "video" ? "video" : "image";
-      const src = cleanText(item.src ?? item.url ?? item.publicUrl);
+      const src = validatedCampaignMediaUrl(item.src ?? item.url ?? item.publicUrl, type === "video" ? "ویدیو" : "تصویر گالری", strict);
       if (!src) return null;
       const title = cleanText(item.title) || (type === "video" ? "ویدیو معرفی" : `تصویر ${index + 1}`);
       return {
         id: cleanText(item.id) || `${type}-${index + 1}`,
         type,
         src,
-        poster: cleanText(item.poster ?? item.posterUrl) || undefined,
+        poster: validatedCampaignMediaUrl(item.poster ?? item.posterUrl, "پوستر ویدیو", strict) || undefined,
         title,
         alt: cleanText(item.alt ?? item.altText) || title,
         duration: cleanText(item.duration) || undefined,
@@ -86,17 +96,17 @@ function normalizeCampaignMedia(value: unknown, coverImage?: string | null, vide
     })
     .filter((item): item is HamrahiMedia => item !== null);
 
-  const cover = cleanText(coverImage);
+  const cover = validatedCampaignMediaUrl(coverImage, "کاور", strict);
   if (cover && !items.some((item) => item.src === cover)) {
     items.unshift({ id: "cover", type: "image", src: cover, title: "تصویر کاور", alt: "تصویر کاور همراهی" });
   }
-  const video = cleanText(videoUrl);
+  const video = validatedCampaignMediaUrl(videoUrl, "ویدیو", strict);
   if (video && !items.some((item) => item.src === video)) {
     items.push({
       id: "intro-video",
       type: "video",
       src: video,
-      poster: cleanText(videoPosterUrl || cover) || undefined,
+      poster: validatedCampaignMediaUrl(videoPosterUrl || cover, "پوستر ویدیو", strict) || undefined,
       title: "ویدیو معرفی",
       alt: "ویدیو معرفی همراهی",
     });
@@ -595,7 +605,7 @@ export async function dbCreateCampaign(input: CampaignSubmission, creator?: stri
   const valid = validateCampaign(input, true);
   const connections = await resolveCampaignConnections(input, creatorId);
   const slug = await uniqueSlug(slugify(cleanText(input.slug) || valid.title));
-  const gallery = normalizeCampaignMedia(input.gallery, input.image, input.videoUrl, input.videoPosterUrl);
+  const gallery = normalizeCampaignMedia(input.gallery, input.image, input.videoUrl, input.videoPosterUrl, true);
   const rewards = normalizeRewardStorage(input.rewards);
   if (!cleanText(input.category)) throw new Error("دسته‌بندی همراهی را انتخاب کن.");
   if (!cleanText(input.gift) && !rewards.length) throw new Error("حداقل یک هدیه یا مزیت برای همراهی تعریف کن.");
@@ -757,7 +767,12 @@ export async function dbGetCampaignForOwner(slug: string, userId: string) {
   };
 }
 
-export async function dbUpdateCampaign(slug: string, userId: string, fields: Partial<CampaignSubmission>) {
+export async function dbUpdateCampaign(
+  slug: string,
+  userId: string,
+  fields: Partial<CampaignSubmission>,
+  options?: { bypassReview?: boolean },
+) {
   const c = await prisma.campaign.findUnique({
     where: { slug: decodeSlug(slug) },
     include: { mediaItems: { orderBy: { sortOrder: "asc" } } },
@@ -825,12 +840,13 @@ export async function dbUpdateCampaign(slug: string, userId: string, fields: Par
       || "";
     const currentIntroVideo = c.mediaItems.find((media) => media.role === "intro_video" && media.type === "video")
       || c.mediaItems.find((media) => media.type === "video");
-    const gallery = fields.gallery !== undefined || fields.image !== undefined || fields.videoUrl !== undefined
+    const gallery = fields.gallery !== undefined || fields.image !== undefined || fields.videoUrl !== undefined || fields.videoPosterUrl !== undefined
       ? normalizeCampaignMedia(
           fields.gallery ?? currentMedia,
           fields.image !== undefined ? cleanText(fields.image) : currentCover,
           fields.videoUrl !== undefined ? cleanText(fields.videoUrl) : currentIntroVideo?.url,
           fields.videoPosterUrl !== undefined ? cleanText(fields.videoPosterUrl) : currentIntroVideo?.posterUrl,
+          true,
         )
       : undefined;
 
@@ -862,6 +878,24 @@ export async function dbUpdateCampaign(slug: string, userId: string, fields: Par
       ? (cleanText(fields.deliveryDate).slice(0, 10) === (c.deliveryDate?.toISOString().slice(0, 10) ?? "") ? c.deliveryDate : campaignDateOrNull(fields.deliveryDate, true))
       : c.deliveryDate;
     if (nextDeliveryDate && nextDeliveryDate < nextEndAt) throw new Error("تاریخ تحویل باید بعد از پایان همراهی باشد.");
+
+    if (PUBLIC_CAMPAIGN_STATUSES.includes(c.status) && !options?.bypassReview) {
+      const queued = await queueContentEditRequest({
+        contentType: "campaign",
+        contentId: c.id,
+        contentSlug: c.slug,
+        contentTitle: c.title,
+        ownerUserId: userId,
+        proposedFields: fields as Record<string, unknown>,
+        currentSnapshot: {
+          title: c.title, summary: c.summary, description: c.description, targetAmount: c.targetAmount,
+          fundingModel: c.fundingModel, refundPolicy: c.refundPolicy, deliveryDate: c.deliveryDate?.toISOString() ?? null,
+          rewards: c.rewards, milestones: c.milestones, metadata: c.metadata,
+        },
+        highRiskFields: ["image", "gallery", "videoUrl", "videoPosterUrl", "targetAmount", "minPledge", "fundingModel", "rewards", "bankAccountIban", "refundPolicy", "deliveryDate"],
+      });
+      return { ok: true as const, slug: c.slug, pendingReview: true as const, requestId: queued.requestId };
+    }
 
     await prisma.$transaction(async (tx) => {
       await tx.campaign.update({
@@ -901,21 +935,38 @@ export async function dbUpdateCampaign(slug: string, userId: string, fields: Par
         await syncCampaignMedia(tx, c.id, campaignMediaRows(gallery, fields.image ?? cleanText(nextMeta.image), fields.videoUrl ?? cleanText(nextMeta.videoUrl)));
       }
     });
-    return { ok: true as const, slug: newSlug };
+    return { ok: true as const, slug: newSlug, pendingReview: false as const };
   } catch (error) {
     const message = error instanceof Error ? error.message : "ذخیره همراهی ناموفق بود.";
     return { ok: false as const, status: message.startsWith("پس از ثبت اولین پرداخت موفق") ? 409 : 400, error: message };
   }
 }
 
+export async function dbApplyApprovedCampaignEdit(input: { campaignSlug: string; ownerUserId: string; proposedFields: Record<string, unknown> }) {
+  return dbUpdateCampaign(input.campaignSlug, input.ownerUserId, input.proposedFields as Partial<CampaignSubmission>, { bypassReview: true });
+}
+
 export async function dbDeleteCampaign(slug: string, userId: string) {
-  const c = await prisma.campaign.findUnique({ where: { slug: decodeSlug(slug) }, select: { id: true, creatorId: true } });
+  const c = await prisma.campaign.findUnique({ where: { slug: decodeSlug(slug) }, select: { id: true, creatorId: true, status: true, lifecycleStatus: true, metadata: true } });
   if (!c) return { ok: false as const, status: 404, error: "همراهی پیدا نشد." };
   if (c.creatorId !== userId) return { ok: false as const, status: 403, error: "اجازه حذف این همراهی را نداری." };
   const paymentCount = await prisma.payment.count({ where: { campaignId: c.id } });
   if (paymentCount > 0) return { ok: false as const, status: 409, error: "همراهی دارای سابقه پرداخت است و قابل حذف نیست؛ از جریان درخواست توقف استفاده کن." };
+  if (PUBLIC_CAMPAIGN_STATUSES.includes(c.status)) {
+    const meta = asJsonRecord(c.metadata);
+    await prisma.campaign.update({
+      where: { id: c.id },
+      data: {
+        status: ReviewStatus.removed,
+        lifecycleStatus: "removed",
+        paymentEnabled: false,
+        metadata: { ...meta, removedAt: new Date().toISOString(), removedByUserId: userId, previousStatus: c.status, previousLifecycleStatus: c.lifecycleStatus } as Prisma.InputJsonValue,
+      },
+    });
+    return { ok: true as const, softDeleted: true as const };
+  }
   await prisma.campaign.delete({ where: { id: c.id } });
-  return { ok: true as const };
+  return { ok: true as const, softDeleted: false as const };
 }
 
 export type CampaignSupporter = { name: string; initial: string; amount: number | null; timeAgo: string };

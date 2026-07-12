@@ -1,5 +1,6 @@
 "use client";
 
+import type { HomeSectionConfig } from "@/lib/data/homepage-cms";
 import Image from "next/image";
 import Link from "next/link";
 import type { ElementType } from "react";
@@ -138,7 +139,7 @@ function cn(...classes: Array<string | false | null | undefined>) {
   return classes.filter(Boolean).join(" ");
 }
 
-export default function RavajPromoCardsSectionTitleFixed() {
+export default function RavajPromoCardsSectionTitleFixed({ config }: { config?: HomeSectionConfig }) {
   return (
     <section
       id="ravaj-promo-cards"
@@ -149,20 +150,20 @@ export default function RavajPromoCardsSectionTitleFixed() {
       itemType="https://schema.org/WebPageElement"
       className="w-full overflow-hidden bg-[#fbfbff] px-4 py-8 sm:px-5 md:px-6 lg:px-8 xl:py-10"
     >
-      <meta itemProp="name" content="مسیرهای اصلی مشارکت در رواج" />
+      <meta itemProp="name" content={config?.title || "مسیرهای اصلی مشارکت در رواج"} />
       <meta
         itemProp="description"
-        content="کارت‌های راهنما برای ثبت نیاز، معرفی محصول و همراهی اولیه با محصولات تازه در رواج."
+        content={config?.description || "کارت‌های راهنما برای ثبت نیاز، معرفی محصول و همراهی اولیه با محصولات تازه در رواج."}
       />
       <meta itemProp="mainEntity" content={PROMO_LIST_NAME} />
 
       <div className="mx-auto w-full max-w-[1900px]">
         <header className="sr-only">
           <h2 id={SECTION_TITLE_ID} itemProp="headline">
-            مسیرهای اصلی مشارکت در رواج
+            {config?.title || "مسیرهای اصلی مشارکت در رواج"}
           </h2>
           <p id={SECTION_DESCRIPTION_ID} itemProp="description">
-            در این بخش می‌توانی نیاز تازه ثبت کنی، محصول خودت را معرفی کنی یا همراه اولیه محصولات تازه رواج شوی.
+            {config?.description || "در این بخش می‌توانی نیاز تازه ثبت کنی، محصول خودت را معرفی کنی یا همراه اولیه محصولات تازه رواج شوی."}
           </p>
         </header>
 

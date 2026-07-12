@@ -2,6 +2,7 @@ import crypto from "crypto";
 import { cookies } from "next/headers";
 import { redis } from "@/lib/redis";
 import { prisma } from "@/lib/db/prisma";
+import { resolveMergedUserId } from "@/lib/auth/account-merge";
 
 // User sessions are stored in Redis; the cookie only carries an opaque id.
 export const USER_SESSION_COOKIE = "ravaj_session";
@@ -32,7 +33,8 @@ export async function getSessionUserId(): Promise<string | null> {
   if (!id) return null;
   const raw = await redis.get(key(id));
   if (!raw) return null;
-  return (JSON.parse(raw) as { userId: string }).userId;
+  const storedUserId = (JSON.parse(raw) as { userId: string }).userId;
+  return resolveMergedUserId(storedUserId);
 }
 
 export async function getCurrentUser() {

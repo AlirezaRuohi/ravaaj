@@ -9,6 +9,7 @@ const COMPLETION_FIELDS: Array<keyof User> = ["name", "username", "email", "city
 
 export function profileCompletion(user: User): number {
   const filled = COMPLETION_FIELDS.filter((f) => {
+    if (f === "email") return Boolean(user.email && user.emailVerifiedAt);
     const v = user[f];
     return typeof v === "string" ? v.trim().length > 0 : v != null;
   }).length;
@@ -21,6 +22,8 @@ export function publicUser(user: User) {
     name: user.name,
     username: user.username,
     email: user.email,
+    emailVerifiedAt: user.emailVerifiedAt ? user.emailVerifiedAt.toISOString() : null,
+    phoneVerifiedAt: user.phoneVerifiedAt ? user.phoneVerifiedAt.toISOString() : null,
     role: user.role,
     phone: user.phone,
     maskedPhone: maskPhone(user.phone),

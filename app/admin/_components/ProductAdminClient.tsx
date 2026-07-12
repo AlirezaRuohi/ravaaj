@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ResilientImage } from "@/components/media/ResilientImage";
 import { useRouter } from "next/navigation";
 import { Children, isValidElement, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import DatePicker, { DateObject } from "react-multi-date-picker";
@@ -831,6 +832,7 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("all");
+  const [metricsSnapshotAt] = useState(() => Date.now());
   const [viewMode, setViewMode] = useState<"single" | "double">("double");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -847,14 +849,14 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
   }, [products, query, status]);
 
   const metrics = useMemo(() => {
-    const scheduled = products.filter((p) => p.scheduledApprovalAt && new Date(p.scheduledApprovalAt).getTime() > Date.now()).length;
+    const scheduled = products.filter((p) => p.scheduledApprovalAt && new Date(p.scheduledApprovalAt).getTime() > metricsSnapshotAt).length;
     return {
       total: products.length,
       pending: products.filter((p) => ["pending_review", "needs_edit", "draft"].includes(p.status)).length,
       live: products.filter((p) => ["approved", "published"].includes(p.status)).length,
       scheduled,
     };
-  }, [products]);
+  }, [metricsSnapshotAt, products]);
 
   const selectedProduct = useMemo(() => {
     if (mode === "new") return undefined;
@@ -1283,7 +1285,7 @@ function ProductListCard({ product, onQuickStatus, onDelete }: { product: AdminP
       <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-l from-violet-600 via-fuchsia-400 to-amber-300 opacity-0 transition duration-300 group-hover:opacity-100" />
       <div className="flex gap-3">
         <Link href={`/admin/products/${encodeURIComponent(product.id)}`} className="block h-20 w-20 shrink-0 cursor-pointer overflow-hidden rounded-3xl bg-slate-100 ring-1 ring-slate-100 transition duration-300 group-hover:scale-[1.03]">
-          {product.coverImage ? <img src={product.coverImage} alt={product.title} className="h-full w-full object-cover" /> : <div className="grid h-full place-items-center text-xs font-black text-slate-400">بدون کاور</div>}
+          {product.coverImage ? <ResilientImage src={product.coverImage} alt={product.title} className="h-full w-full object-cover" fallback={<div className="grid h-full place-items-center text-xs font-black text-rose-500">کاور قابل دریافت نیست</div>} /> : <div className="grid h-full place-items-center text-xs font-black text-slate-400">بدون کاور</div>}
         </Link>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-start justify-between gap-2">
@@ -1376,7 +1378,7 @@ function ProductDetail({ product, onDelete, onQuickStatus }: { product: AdminPro
         <div className="grid gap-5 p-4 xl:grid-cols-[1fr_340px] xl:p-5">
           <div className="flex min-w-0 flex-col gap-4 md:flex-row">
             <div className="h-32 w-full shrink-0 overflow-hidden rounded-[2rem] bg-slate-100 ring-1 ring-slate-100 md:w-40">
-              {product.coverImage ? <img src={product.coverImage} alt={product.title} className="h-full w-full object-cover" /> : <div className="grid h-full place-items-center text-xs font-black text-slate-400">بدون کاور</div>}
+              {product.coverImage ? <ResilientImage src={product.coverImage} alt={product.title} className="h-full w-full object-cover" fallback={<div className="grid h-full place-items-center text-xs font-black text-rose-500">کاور قابل دریافت نیست</div>} /> : <div className="grid h-full place-items-center text-xs font-black text-slate-400">بدون کاور</div>}
             </div>
             <div className="min-w-0 flex-1">
               <div className="mb-2 flex flex-wrap items-center gap-2">
@@ -2441,7 +2443,7 @@ function ProductEditor({
             </div>
             <div className="grid gap-3 md:grid-cols-[160px_1fr]">
               <div className="relative overflow-hidden rounded-3xl bg-slate-100 ring-1 ring-slate-100">
-                {draft.coverImage ? <img src={draft.coverImage} alt="cover" className="h-36 w-full object-cover" /> : <div className="grid h-36 place-items-center text-xs font-black text-slate-400">کاور</div>}
+                {draft.coverImage ? <ResilientImage src={draft.coverImage} alt="cover" className="h-36 w-full object-cover" fallback={<div className="grid h-36 place-items-center text-xs font-black text-rose-500">کاور قابل دریافت نیست</div>} /> : <div className="grid h-36 place-items-center text-xs font-black text-slate-400">کاور</div>}
                 {draft.coverImage ? <span className="absolute bottom-2 right-2 rounded-full bg-white/90 px-2 py-1 text-[10px] font-black text-violet-700 shadow">کاور فعلی</span> : null}
               </div>
               <div className="space-y-3">

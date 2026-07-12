@@ -4,6 +4,7 @@
 // Put transparent PNG/WebP files inside /public/images/categories/ with these names:
 // ai.png, articles.png, tools.png, websites.png, apps.png, physical.png
 
+import type { HomeSectionConfig } from "@/lib/data/homepage-cms";
 import Image from "next/image";
 import Link from "next/link";
 import type { ElementType } from "react";
@@ -133,7 +134,7 @@ function cn(...classes: Array<string | false | null | undefined>) {
   return classes.filter(Boolean).join(" ");
 }
 
-export default function DasteBandiSection() {
+export default function DasteBandiSection({ config }: { config?: HomeSectionConfig }) {
   return (
     <section
       id="popular-categories"
@@ -144,21 +145,21 @@ export default function DasteBandiSection() {
       itemType="https://schema.org/WebPageElement"
       className="w-full overflow-hidden bg-[#fbfbff] px-4 py-9 sm:px-5 sm:py-10 md:px-6 lg:px-8 xl:py-12"
     >
-      <meta itemProp="name" content="دسته‌بندی‌های محبوب رواج" />
+      <meta itemProp="name" content={config?.title || "دسته‌بندی‌های محبوب رواج"} />
       <meta
         itemProp="description"
-        content="کشف دسته‌بندی‌های محبوب رواج برای پیدا کردن محصولات، اپلیکیشن‌ها، وب‌سایت‌ها، ابزارها و محتواهای تازه."
+        content={config?.description || "کشف دسته‌بندی‌های محبوب رواج برای پیدا کردن محصولات، اپلیکیشن‌ها، وب‌سایت‌ها، ابزارها و محتواهای تازه."}
       />
       <div className="mx-auto w-full max-w-[1900px]">
         <header className="relative mb-7 flex flex-col items-center text-center md:mb-8 lg:mb-10 lg:block lg:text-right">
           <div className="mx-auto min-w-0 max-w-[1060px] px-0 lg:mx-0 lg:w-full lg:max-w-none lg:pl-[300px]">
             <h2 id={SECTION_TITLE_ID} itemProp="headline" className="flex flex-wrap items-center justify-center gap-2 text-[21px] font-black leading-tight tracking-tight text-slate-950 sm:text-[24px] md:gap-2 md:text-[27px] lg:mr-0 lg:ml-auto lg:w-fit lg:justify-end lg:text-[28px] xl:text-[30px]">
               <Star className="h-7 w-7 shrink-0 fill-violet-600 text-violet-600 drop-shadow-[0_12px_22px_rgba(109,40,217,0.24)] sm:h-7 sm:w-7 md:h-7 md:w-7 lg:h-8 lg:w-8" />
-              <span>دسته‌بندی‌های محبوب</span>
+              <span>{config?.title || "دسته‌بندی‌های محبوب"}</span>
             </h2>
 
             <p id={SECTION_DESCRIPTION_ID} itemProp="description" className="mx-auto mt-2.5 max-w-[590px] text-[12px] font-semibold leading-6 text-slate-500 sm:max-w-[650px] sm:text-[13px] sm:leading-7 md:max-w-[720px] md:text-[13px] lg:mr-0 lg:ml-auto lg:w-fit lg:max-w-[980px] lg:text-right lg:text-[13px] xl:whitespace-nowrap">
-              محصولات، اپلیکیشن‌ها، وب‌سایت‌ها، ابزارهای آنلاین و محتواهای تازه را بر اساس علاقه‌ات در رواج کشف کن.
+              {config?.description || "محصولات، اپلیکیشن‌ها، وب‌سایت‌ها، ابزارهای آنلاین و محتواهای تازه را بر اساس علاقه‌ات در رواج کشف کن."}
             </p>
           </div>
 
@@ -179,7 +180,7 @@ export default function DasteBandiSection() {
           aria-label="فهرست دسته‌بندی‌های محبوب رواج"
           className="grid grid-cols-1 gap-3.5 [direction:rtl] sm:grid-cols-2 md:grid-cols-3 md:gap-4 lg:grid-cols-6 lg:gap-2.5 xl:gap-3 min-[1440px]:gap-3.5 2xl:gap-4"
         >
-          <meta itemProp="name" content="دسته‌بندی‌های محبوب رواج" />
+          <meta itemProp="name" content={config?.title || "دسته‌بندی‌های محبوب رواج"} />
           <meta itemProp="numberOfItems" content={String(categories.length)} />
           {categories.map((category, index) => (
             <CategoryCard key={category.title} category={category} position={index + 1} />

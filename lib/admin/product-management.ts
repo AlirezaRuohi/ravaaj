@@ -649,25 +649,37 @@ function toAdminProduct(p: any) {
   };
 }
 
-export async function listAdminProducts(params?: { q?: string; status?: string; risk?: string }) {
+export async function listAdminProducts(params?: { q?: string; status?: string; risk?: string; page?: number; pageSize?: number }) {
   await applyDueProductSchedules();
-  const q = str(params?.q).toLowerCase();
+  const q = str(params?.q);
   const status = str(params?.status);
   const risk = str(params?.risk);
-  const rows = await prisma.product.findMany({
-    orderBy: { updatedAt: "desc" },
-    include: {
-      creator: { select: { id: true, name: true, username: true, phone: true, email: true, city: true, avatar: true } },
-      _count: { select: { discussions: true, reactions: true, payments: true } },
-    },
-    take: 300,
-  });
+  const page = Math.max(1, Number(params?.page) || 1);
+  const pageSize = Math.min(100, Math.max(10, Number(params?.pageSize) || 50));
+  const where: Prisma.ProductWhereInput = {};
+  if (q) {
+    where.OR = ["title", "slug", "tagline", "description", "category", "creatorName"].map((field) => ({
+      [field]: { contains: q, mode: "insensitive" },
+    })) as Prisma.ProductWhereInput[];
+  }
+  if (Object.values(ReviewStatus).includes(status as ReviewStatus)) where.status = status as ReviewStatus;
+  if (Object.values(RiskLevel).includes(risk as RiskLevel)) where.riskLevel = risk as RiskLevel;
 
-  let data = rows.map(toAdminProduct);
-  if (q) data = data.filter((p) => JSON.stringify(p).toLowerCase().includes(q));
-  if (status && status !== "all") data = data.filter((p) => p.status === status || String(p.status).includes(status));
-  if (risk && risk !== "all") data = data.filter((p) => p.riskLevel === risk);
-  return data;
+  const [rows, total] = await Promise.all([
+    prisma.product.findMany({
+      where,
+      orderBy: { updatedAt: "desc" },
+      include: {
+        creator: { select: { id: true, name: true, username: true, phone: true, email: true, city: true, avatar: true } },
+        _count: { select: { discussions: true, reactions: true, payments: true } },
+      },
+      skip: (page - 1) * pageSize,
+      take: pageSize,
+    }),
+    prisma.product.count({ where }),
+  ]);
+
+  return { data: rows.map(toAdminProduct), total, page, pageSize };
 }
 
 export async function getAdminProduct(idOrSlug: string) {

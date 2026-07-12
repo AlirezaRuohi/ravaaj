@@ -15,7 +15,7 @@ export type AdminRouteConfig = {
 export const adminRoutes: AdminRouteConfig[] = [
   { slug: "queues", entity: "reviewQueues", title: "صف‌های کاری", singular: "آیتم صف", description: "Assignment، SLA، Locking، Escalation و کارهای فوری", group: "عملیات", badge: "P0", primaryAction: "تخصیص آیتم" },
   { slug: "products", entity: "products", title: "محصولات", singular: "محصول", description: "Review، رسانه، پرداخت خارج از رواج، تگ، اتصال و Audit", group: "موجودیت‌ها", badge: "Review", primaryAction: "ثبت محصول از طرف سازنده" },
-  { slug: "product-edits", entity: "productEditRequests", title: "درخواست ویرایش محصول", singular: "درخواست ویرایش", description: "Diff قبل/بعد، اثر عمومی، ریسک تغییر و انتشار نسخه جدید", group: "موجودیت‌ها", primaryAction: "بررسی Diff" },
+  { slug: "product-edits", entity: "productEditRequests", title: "درخواست ویرایش محتوا", singular: "درخواست ویرایش", description: "بررسی تغییرات محصولات، نیازها و همراهی‌های منتشرشده پیش از اعمال عمومی", group: "موجودیت‌ها", primaryAction: "بررسی Diff" },
   { slug: "media", entity: "mediaAssets", title: "رسانه‌ها", singular: "رسانه", description: "عکس، ویدیو، دمو، فایل و Evidence با Review مستقل", group: "موجودیت‌ها", primaryAction: "بررسی رسانه" },
   { slug: "needs", entity: "needs", title: "نیازها و ایده‌ها", singular: "نیاز", description: "«کاش یکی می‌ساخت» — نیاز و ایده یکی هستند؛ ثبت، ادغام، سیگنال، مرحله ساخت و اتصال به محصول/کمپین", group: "موجودیت‌ها", primaryAction: "ثبت نیاز" },
   { slug: "ideas", entity: "ideas", title: "ایده‌ها", singular: "ایده", description: "ایده‌های محصول، نمونه اولیه، مرحله ساخت، کامنت‌ها و اتصال به نیاز/همراهی", group: "موجودیت‌ها", primaryAction: "ثبت ایده به نام کاربر" },

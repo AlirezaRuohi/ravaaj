@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db/prisma";
+import { isDeploySafeMediaUrl } from "@/lib/media/public-url";
 
 export type HomeHeroConfig = {
   badge?: string;
@@ -9,6 +10,42 @@ export type HomeHeroConfig = {
   discoverHref?: string;
 };
 
+export type HomeSectionConfig = {
+  title?: string;
+  description?: string;
+  visible?: boolean;
+};
+
+export type HomeTodayItem = {
+  id: string;
+  title: string;
+  label: string;
+  href: string;
+  displayOrder: number;
+};
+
+export type HomePromotion = {
+  id: string;
+  title: string;
+  description: string;
+  code?: string;
+  valueLabel?: string;
+  href: string;
+};
+
+export type HomeLandingConfig = {
+  hero: HomeHeroConfig | null;
+  sections: {
+    categories: HomeSectionConfig;
+    howItWorks: HomeSectionConfig;
+    promoCards: HomeSectionConfig;
+    community: HomeSectionConfig;
+  };
+  todayItems: HomeTodayItem[];
+  promotions: HomePromotion[];
+  communityStats: Array<{ label: string; value: number }>;
+};
+
 function object(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
 }
@@ -17,33 +54,157 @@ function text(value: unknown, max = 500) {
   return typeof value === "string" ? value.trim().slice(0, max) : "";
 }
 
+function number(value: unknown, fallback = 0) {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : fallback;
+}
+
 function safeInternalHref(value: unknown) {
   const href = text(value, 300);
   return href.startsWith("/") && !href.startsWith("//") ? href : "";
 }
 
-export async function getHomeHeroConfig(): Promise<HomeHeroConfig | null> {
+function isActiveStatus(value: string | null | undefined) {
+  return ["active", "approved", "published", "scheduled"].includes(String(value ?? "").toLowerCase());
+}
+
+function heroFromRows(rows: Array<{ data: unknown }>): HomeHeroConfig | null {
+  const row = rows.find((item) => {
+    const data = object(item.data);
+    return ["landing", "home", "homepage", "hero"].includes(text(data.placement).toLowerCase());
+  });
+  if (!row) return null;
+  const data = object(row.data);
+  const visual = text(data.image || data.imageUrl || data.visualSrc, 1000);
+  return {
+    badge: text(data.badge || data.label, 100) || undefined,
+    title: text(data.title, 160) || undefined,
+    description: text(data.description || data.subtitle, 700) || undefined,
+    visualSrc: isDeploySafeMediaUrl(visual) ? visual : undefined,
+    primaryCtaLabel: text(data.cta || data.ctaLabel, 80) || undefined,
+    discoverHref: safeInternalHref(data.link || data.href || data.ctaHref) || undefined,
+  };
+}
+
+function sectionFromRows(rows: Array<{ data: unknown }>, placements: string[]): HomeSectionConfig {
+  const row = rows.find((item) => placements.includes(text(object(item.data).placement).toLowerCase()));
+  if (!row) return {};
+  const data = object(row.data);
+  return {
+    title: text(data.title, 140) || undefined,
+    description: text(data.description || data.subtitle, 600) || undefined,
+    visible: data.visible === false || data.enabled === false ? false : true,
+  };
+}
+
+function promotionValueLabel(data: Record<string, unknown>) {
+  const value = number(data.value);
+  if (!value) return undefined;
+  const type = text(data.promotionType).toLowerCase();
+  return type === "percent" || type === "percentage"
+    ? `${value.toLocaleString("fa-IR")}٪`
+    : `${value.toLocaleString("fa-IR")} تومان`;
+}
+
+export async function getHomeLandingConfig(): Promise<HomeLandingConfig> {
   try {
-    const rows = await prisma.adminRecord.findMany({
-      where: { entity: "banners", status: { in: ["active", "approved", "published"] } },
-      orderBy: { updatedAt: "desc" },
-      take: 20,
-    });
-    const row = rows.find((item) => {
-      const data = object(item.data);
-      return ["landing", "home", "homepage", "hero"].includes(text(data.placement).toLowerCase());
-    });
-    if (!row) return null;
-    const data = object(row.data);
+    const [bannerRows, todayRows, promotionRows, users, products, needs, campaigns, interactions] = await Promise.all([
+      prisma.adminRecord.findMany({
+        where: { entity: "banners", status: { in: ["active", "approved", "published", "scheduled"] } },
+        orderBy: { updatedAt: "desc" },
+        take: 100,
+      }),
+      prisma.adminRecord.findMany({
+        where: { entity: "todayItems", status: { in: ["active", "approved", "published", "scheduled"] } },
+        orderBy: { updatedAt: "desc" },
+        take: 30,
+      }),
+      prisma.adminRecord.findMany({
+        where: { entity: "promotions", status: { in: ["active", "approved", "published"] } },
+        orderBy: { updatedAt: "desc" },
+        take: 12,
+      }),
+      prisma.user.count({ where: { status: "active" } }),
+      prisma.product.count({ where: { status: { in: ["approved", "published"] } } }),
+      prisma.need.count({ where: { status: { in: ["approved", "published"] } } }),
+      prisma.campaign.count({ where: { status: { in: ["approved", "published"] } } }),
+      prisma.entityInteraction.count(),
+    ]);
+
+    const todayData = todayRows.map((row) => ({ row, data: object(row.data) }));
+    const productIds = todayData.filter(({ data }) => text(data.entityType).toLowerCase() === "product").map(({ data }) => text(data.entityId)).filter(Boolean);
+    const needIds = todayData.filter(({ data }) => ["need", "idea"].includes(text(data.entityType).toLowerCase())).map(({ data }) => text(data.entityId)).filter(Boolean);
+    const campaignIds = todayData.filter(({ data }) => ["campaign", "hamrahi"].includes(text(data.entityType).toLowerCase())).map(({ data }) => text(data.entityId)).filter(Boolean);
+    const [todayProducts, todayNeeds, todayCampaigns] = await Promise.all([
+      productIds.length ? prisma.product.findMany({ where: { OR: [{ id: { in: productIds } }, { slug: { in: productIds } }] }, select: { id: true, slug: true, title: true } }) : [],
+      needIds.length ? prisma.need.findMany({ where: { OR: [{ id: { in: needIds } }, { slug: { in: needIds } }] }, select: { id: true, slug: true, title: true } }) : [],
+      campaignIds.length ? prisma.campaign.findMany({ where: { OR: [{ id: { in: campaignIds } }, { slug: { in: campaignIds } }] }, select: { id: true, slug: true, title: true } }) : [],
+    ]);
+    const references = new Map<string, { href: string; title: string }>();
+    todayProducts.forEach((item) => { references.set(item.id, { href: `/products/${encodeURIComponent(item.slug)}`, title: item.title }); references.set(item.slug, { href: `/products/${encodeURIComponent(item.slug)}`, title: item.title }); });
+    todayNeeds.forEach((item) => { references.set(item.id, { href: `/needs/${encodeURIComponent(item.slug)}`, title: item.title }); references.set(item.slug, { href: `/needs/${encodeURIComponent(item.slug)}`, title: item.title }); });
+    todayCampaigns.forEach((item) => { references.set(item.id, { href: `/hamrahi/${encodeURIComponent(item.slug)}`, title: item.title }); references.set(item.slug, { href: `/hamrahi/${encodeURIComponent(item.slug)}`, title: item.title }); });
+
+    const todayItems = todayData
+      .filter(({ row }) => isActiveStatus(row.status))
+      .map(({ row, data }) => {
+        const reference = references.get(text(data.entityId));
+        return {
+          id: row.recordId,
+          title: reference?.title || text(data.title, 160) || "منتخب امروز",
+          label: text(data.label, 80) || "منتخب امروز",
+          href: reference?.href || safeInternalHref(data.href || data.link) || "/products",
+          displayOrder: number(data.displayOrder, 999),
+        };
+      })
+      .sort((a, b) => a.displayOrder - b.displayOrder)
+      .slice(0, 8);
+
+    const promotions = promotionRows
+      .filter((row) => isActiveStatus(row.status))
+      .map((row) => {
+        const data = object(row.data);
+        return {
+          id: row.recordId,
+          title: text(data.title, 160) || "پیشنهاد ویژه رواج",
+          description: text(data.description || data.reason, 350) || "جزئیات این پیشنهاد را در رواج ببین.",
+          code: text(data.code, 60) || undefined,
+          valueLabel: promotionValueLabel(data),
+          href: safeInternalHref(data.href || data.link) || "/hamrahi",
+        };
+      })
+      .slice(0, 4);
+
     return {
-      badge: text(data.badge || data.label, 100) || undefined,
-      title: text(data.title, 160) || undefined,
-      description: text(data.description || data.subtitle, 700) || undefined,
-      visualSrc: safeInternalHref(data.image || data.imageUrl || data.visualSrc) || undefined,
-      primaryCtaLabel: text(data.cta || data.ctaLabel, 80) || undefined,
-      discoverHref: safeInternalHref(data.link || data.href || data.ctaHref) || undefined,
+      hero: heroFromRows(bannerRows),
+      sections: {
+        categories: sectionFromRows(bannerRows, ["categories", "category", "home-categories"]),
+        howItWorks: sectionFromRows(bannerRows, ["how-it-works", "how", "home-how"]),
+        promoCards: sectionFromRows(bannerRows, ["promo-cards", "participation", "home-promos"]),
+        community: sectionFromRows(bannerRows, ["community", "home-community"]),
+      },
+      todayItems,
+      promotions,
+      communityStats: [
+        { label: "عضو فعال", value: users },
+        { label: "محصول منتشرشده", value: products },
+        { label: "نیاز عمومی", value: needs },
+        { label: "همراهی فعال", value: campaigns },
+        { label: "تعامل ثبت‌شده", value: interactions },
+      ],
     };
-  } catch {
-    return null;
+  } catch (error) {
+    console.error("Homepage CMS load failed", error);
+    return {
+      hero: null,
+      sections: { categories: {}, howItWorks: {}, promoCards: {}, community: {} },
+      todayItems: [],
+      promotions: [],
+      communityStats: [],
+    };
   }
+}
+
+export async function getHomeHeroConfig(): Promise<HomeHeroConfig | null> {
+  return (await getHomeLandingConfig()).hero;
 }

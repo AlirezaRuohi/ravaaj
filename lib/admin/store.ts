@@ -11,6 +11,8 @@ import {
 import { getStatus, nextStatusFor, type AnyRecord } from "@/app/admin/_lib/admin-config";
 import { FULFILLMENT_STATUSES } from "@/lib/campaign-finance";
 import { dbApplyApprovedProductEdit } from "@/lib/data/products";
+import { dbApplyApprovedNeedEdit } from "@/lib/data/needs";
+import { dbApplyApprovedCampaignEdit } from "@/lib/data/campaigns";
 
 // Entities backed by real, normalized tables. Everything else in the template
 // DB is persisted generically in `admin_records`.
@@ -1726,18 +1728,24 @@ export async function applyAction(params: ActionParams) {
       ["approved", "published"].includes(afterStatus) &&
       !data.appliedAt
     ) {
-      const productSlug = cleanStr(data.productSlug);
       const ownerUserId = cleanStr(data.ownerUserId);
       const proposedFields = data.proposedFields && typeof data.proposedFields === "object" && !Array.isArray(data.proposedFields)
         ? data.proposedFields as Record<string, unknown>
         : null;
-      if (!productSlug || !ownerUserId || !proposedFields) {
-        throw new Error("اطلاعات درخواست ویرایش محصول ناقص است.");
+      const contentType = cleanStr(data.contentType) || (data.productSlug ? "product" : data.needSlug ? "need" : data.campaignSlug ? "campaign" : "");
+      const contentSlug = cleanStr(data.contentSlug ?? data.productSlug ?? data.needSlug ?? data.campaignSlug);
+      if (!contentType || !contentSlug || !ownerUserId || !proposedFields) {
+        throw new Error("اطلاعات درخواست ویرایش محتوا ناقص است.");
       }
-      const applied = await dbApplyApprovedProductEdit({ productSlug, ownerUserId, proposedFields });
+      const applied = contentType === "need"
+        ? await dbApplyApprovedNeedEdit({ needSlug: contentSlug, ownerUserId, proposedFields })
+        : contentType === "campaign"
+          ? await dbApplyApprovedCampaignEdit({ campaignSlug: contentSlug, ownerUserId, proposedFields })
+          : await dbApplyApprovedProductEdit({ productSlug: contentSlug, ownerUserId, proposedFields });
       if (!applied.ok) throw new Error(applied.error);
       data.appliedAt = new Date().toISOString();
       data.appliedBy = params.actorEmail ?? params.actorAdminId ?? "admin";
+      data.appliedContentType = contentType;
     }
     await prisma.adminRecord.update({ where: { id: rec.id }, data: { data, status: afterStatus } });
   }

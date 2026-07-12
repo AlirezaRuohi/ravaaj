@@ -1,5 +1,6 @@
 "use client";
 
+import type { HomeSectionConfig } from "@/lib/data/homepage-cms";
 import type { CSSProperties, ElementType } from "react";
 import { Gift, Heart, Rocket, Search, Upload, UsersRound } from "lucide-react";
 
@@ -59,7 +60,7 @@ function cn(...classes: Array<string | false | null | undefined>) {
   return classes.filter(Boolean).join(" ");
 }
 
-export default function RavajHowItWorksSectionIconFloat() {
+export default function RavajHowItWorksSectionIconFloat({ config }: { config?: HomeSectionConfig }) {
   return (
     <section
       id="how-ravaj-works"
@@ -70,19 +71,19 @@ export default function RavajHowItWorksSectionIconFloat() {
       itemType="https://schema.org/WebPageElement"
       className="w-full overflow-hidden bg-[#fbfbff] px-4 py-8 sm:px-5 sm:py-9 md:px-6 lg:px-8 xl:py-10"
     >
-      <meta itemProp="name" content="چطور رواج کار می‌کند؟" />
+      <meta itemProp="name" content={config?.title || "چطور رواج کار می‌کند؟"} />
       <meta
         itemProp="description"
-        content="راهنمای کار با رواج برای کاربران و سازنده‌ها؛ از کشف محصول و همراهی تا ثبت ایده، دریافت بازخورد و رونمایی محصول."
+        content={config?.description || "راهنمای کار با رواج برای کاربران و سازنده‌ها؛ از کشف محصول و همراهی تا ثبت ایده، دریافت بازخورد و رونمایی محصول."}
       />
       <meta itemProp="mainEntity" content="فرآیند کار با رواج برای کاربران و سازنده‌ها" />
       <div className="mx-auto w-full max-w-[1900px]">
         <header className="mb-6 text-center md:mb-7 xl:mb-8">
           <h2 id={SECTION_TITLE_ID} itemProp="headline" className="text-[25px] font-black leading-tight tracking-tight text-slate-950 sm:text-[29px] md:text-[34px] xl:text-[38px]">
-            چطور رواج کار می‌کند؟
+            {config?.title || "چطور رواج کار می‌کند؟"}
           </h2>
           <p id={SECTION_DESCRIPTION_ID} itemProp="description" className="sr-only">
-            در رواج کاربران محصول‌ها، ایده‌ها و نیازها را کشف می‌کنند و سازنده‌ها محصول یا ایده خود را ثبت می‌کنند، بازخورد می‌گیرند و برای رونمایی و رشد آماده می‌شوند.
+            {config?.description || "در رواج کاربران محصول‌ها، ایده‌ها و نیازها را کشف می‌کنند و سازنده‌ها محصول یا ایده خود را ثبت می‌کنند، بازخورد می‌گیرند و برای رونمایی و رشد آماده می‌شوند."}
           </p>
         </header>
 

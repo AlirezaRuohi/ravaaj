@@ -290,6 +290,7 @@ export default function RavajHamrahiPage() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [retryKey, setRetryKey] = useState(0);
+  const [metricsSnapshotAt] = useState(() => Date.now());
   const itemsPerPage = useResponsiveInvitationPageSize();
 
   useEffect(() => {
@@ -330,9 +331,9 @@ export default function RavajHamrahiPage() {
       { label: "نزدیک هدف", value: invitations.filter((item) => percentOf(item) >= 75).length, icon: Target, tone: "orange" },
       { label: "همراهان واقعی", value: invitations.reduce((sum, item) => sum + item.companions, 0), icon: Users, tone: "green" },
       { label: "هدیه فعال", value: invitations.filter((item) => Boolean(item.gift)).length, icon: Gift, tone: "violet" },
-      { label: "تازه اضافه‌شده", value: invitations.filter((item) => Date.now() - new Date(item.createdAt).getTime() < 14 * 86_400_000).length, icon: BadgePlus, tone: "blue" },
+      { label: "تازه اضافه‌شده", value: invitations.filter((item) => metricsSnapshotAt - new Date(item.createdAt).getTime() < 14 * 86_400_000).length, icon: BadgePlus, tone: "blue" },
     ],
-    [invitations],
+    [invitations, metricsSnapshotAt],
   );
 
   const visibleInvitations = useMemo(() => {

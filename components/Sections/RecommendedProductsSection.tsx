@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { ResilientImage } from "@/components/media/ResilientImage";
 import Link from "next/link";
 import React, { useEffect, useMemo, useState } from "react";
 import { getProductFallbackIconText, getProductFallbackIconTone } from "@/lib/product-fallback-icon";
@@ -272,12 +273,13 @@ function ProductVisual({ imageSrc, imageAlt, title }: { type: Product["visual"];
   if (imageSrc) {
     return (
       <div className="relative h-full overflow-hidden rounded-[24px] bg-slate-100">
-        <img
+        <ResilientImage
           src={imageSrc}
           alt={imageAlt ?? `تصویر محصول ${title}`}
           loading="lazy"
           decoding="async"
           className="h-full w-full object-cover object-center"
+          fallback={<div className="flex h-full items-center justify-center text-xs font-black text-slate-400">تصویر در دسترس نیست</div>}
         />
         <div className="absolute inset-0 bg-gradient-to-t from-slate-950/18 via-transparent to-transparent" />
       </div>

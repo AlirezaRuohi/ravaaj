@@ -1,5 +1,6 @@
 import { ReviewStatus, type Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
+import { isDeploySafeMediaUrl } from "@/lib/media/public-url";
 import {
   type ProductDetail,
   type ProductKind,
@@ -10,6 +11,7 @@ import {
 import { getProductRank, computeRanking, computeProductGrowth } from "@/lib/data/ranking";
 import { dbCreateNotification, dbUnreadReplyDiscussionIds } from "@/lib/data/notifications";
 import { slugify as makeSlug, decodeSlug } from "@/lib/slugify";
+import { queueContentEditRequest } from "@/lib/data/content-review";
 
 export type ProductSummary = {
   name: string;
@@ -235,32 +237,20 @@ export function firstGalleryImage(value: unknown): string {
     if (!item || typeof item !== "object") continue;
     const record = item as { src?: unknown; url?: unknown };
     const src = textValue(record.src) || textValue(record.url);
-    if (src) return src;
+    if (src && isDeploySafeMediaUrl(src)) return src;
   }
   return "";
 }
 
 export function resolveProductCover(coverImage: unknown, gallery: unknown, meta: PublicProductMetadata): string {
-  return (
-    textValue(coverImage) ||
-    textValue(meta.coverImage) ||
-    textValue(meta.cover) ||
-    textValue(meta.image) ||
-    firstGalleryImage(gallery) ||
-    firstGalleryImage(meta.gallery)
-  );
+  const candidates = [coverImage, meta.coverImage, meta.cover, meta.image].map(textValue);
+  return candidates.find((url) => isDeploySafeMediaUrl(url)) || firstGalleryImage(gallery) || firstGalleryImage(meta.gallery);
 }
 
 export function resolveProductIcon(meta: PublicProductMetadata): string {
-  return (
-    textValue(meta.iconImage) ||
-    textValue(meta.iconImageUrl) ||
-    textValue(meta.icon) ||
-    textValue(meta.logo) ||
-    textValue(meta.logoUrl) ||
-    textValue(meta.appIcon) ||
-    textValue(meta.avatar)
-  );
+  return [meta.iconImage, meta.iconImageUrl, meta.icon, meta.logo, meta.logoUrl, meta.appIcon, meta.avatar]
+    .map(textValue)
+    .find((url) => isDeploySafeMediaUrl(url)) || "";
 }
 
 function normalizeGallery(value: unknown): Record<string, unknown>[] {
@@ -277,7 +267,7 @@ function mergeGallerySources(dbGallery: unknown, metaGallery: unknown, coverImag
 
   const push = (item: Record<string, unknown>) => {
     const src = textValue(item.src) || textValue(item.url);
-    if (!src || seen.has(src)) return;
+    if (!src || !isDeploySafeMediaUrl(src) || seen.has(src)) return;
     seen.add(src);
     next.push({ ...item, src, alt: textValue(item.alt) || title, title: textValue(item.title) || title, type: textValue(item.type) || "image" });
   };
@@ -730,6 +720,15 @@ export async function dbCreateProduct(input: ProductSubmission, owner: { id: str
     description: textValue(input.description) || textValue(input.tagline) || "پیش‌نویس محصول",
     tags: Array.isArray(input.tags) ? input.tags : [],
   };
+  const submittedMediaUrls = [
+    input.iconImageUrl,
+    input.coverImageUrl,
+    input.videoFileUrl,
+    input.videoUrl,
+    ...(input.galleryUrls ?? []),
+  ].map(textValue).filter(Boolean);
+  const unsafeMediaUrl = submittedMediaUrls.find((url) => !isDeploySafeMediaUrl(url));
+  if (unsafeMediaUrl) throw new Error("یکی از آدرس‌های رسانه برای محیط عمومی معتبر نیست. فایل را دوباره با آپلودر رواج بارگذاری کن.");
   const needSlug = textValue(input.needSlug);
   if (needSlug) {
     const need = await prisma.need.findUnique({ where: { slug: needSlug }, select: { status: true, metadata: true } });
@@ -976,6 +975,7 @@ export async function dbUpdateProduct(
   const incomingIconUrl = typeof fields.iconImageUrl === "string" ? fields.iconImageUrl : fields.iconUrl;
   if (typeof incomingIconUrl === "string") {
     const iconUrl = incomingIconUrl.trim();
+    if (iconUrl && !isDeploySafeMediaUrl(iconUrl)) return { ok: false as const, status: 400, error: "آدرس آیکون برای محیط عمومی معتبر نیست؛ فایل را دوباره آپلود کن." };
     if (iconUrl) {
       meta.iconImage = iconUrl;
       meta.icon = iconUrl;
@@ -995,6 +995,7 @@ export async function dbUpdateProduct(
     const title = (data.title as string) || textValue(meta.name) || p.title || "محصول";
 
     if (coverUrl) {
+      if (!isDeploySafeMediaUrl(coverUrl)) return { ok: false as const, status: 400, error: "آدرس کاور برای محیط عمومی معتبر نیست؛ فایل را دوباره با آپلودر رواج بارگذاری کن." };
       data.coverImage = coverUrl;
       meta.coverImage = coverUrl;
       meta.cover = coverUrl;
@@ -1016,6 +1017,7 @@ export async function dbUpdateProduct(
   const incomingVideoUrl = typeof fields.videoFileUrl === "string" && fields.videoFileUrl.trim() ? fields.videoFileUrl : fields.videoUrl;
   if (typeof incomingVideoUrl === "string") {
     const videoUrl = incomingVideoUrl.trim();
+    if (videoUrl && !isDeploySafeMediaUrl(videoUrl)) return { ok: false as const, status: 400, error: "آدرس ویدیو برای محیط عمومی معتبر نیست." };
     data.videoUrl = videoUrl || null;
     meta.videoUrl = videoUrl;
   }
@@ -1023,8 +1025,10 @@ export async function dbUpdateProduct(
   if (Array.isArray(fields.galleryUrls)) {
     const title = (data.title as string) || textValue(meta.name) || p.title || "محصول";
     const names = Array.isArray(fields.galleryNames) ? fields.galleryNames : [];
-    const nextGallery = fields.galleryUrls.map((url, index) => ({
-      src: typeof url === "string" ? url : String(url ?? ""),
+    const galleryUrls = fields.galleryUrls.map((url) => typeof url === "string" ? url.trim() : String(url ?? "").trim()).filter(Boolean);
+    if (galleryUrls.some((url) => !isDeploySafeMediaUrl(url))) return { ok: false as const, status: 400, error: "یکی از تصاویر گالری آدرس عمومی معتبری ندارد؛ آن را دوباره آپلود کن." };
+    const nextGallery = galleryUrls.map((url, index) => ({
+      src: url,
       alt: title,
       title: typeof names[index] === "string" ? names[index] : `تصویر ${index + 1}`,
       type: "image",
@@ -1035,7 +1039,9 @@ export async function dbUpdateProduct(
 
   if (Array.isArray(fields.gallery)) {
     const title = (data.title as string) || textValue(meta.name) || p.title || "محصول";
-    const nextGallery = normalizeGallery(fields.gallery).map((item, index) => ({
+    const normalized = normalizeGallery(fields.gallery);
+    if (normalized.some((item) => !isDeploySafeMediaUrl(textValue(item.src) || textValue(item.url)))) return { ok: false as const, status: 400, error: "یکی از تصاویر گالری آدرس عمومی معتبری ندارد." };
+    const nextGallery = normalized.map((item, index) => ({
       ...item,
       alt: textValue(item.alt) || title,
       title: textValue(item.title) || `تصویر ${index + 1}`,
@@ -1126,7 +1132,7 @@ export async function dbAddProductUpdate(
   userId: string,
   input: { title?: string; type?: string; description?: string; body?: string; date?: string },
 ) {
-  const p = await prisma.product.findUnique({ where: { slug }, select: { creatorId: true, metadata: true } });
+  const p = await prisma.product.findUnique({ where: { slug }, select: { id: true, creatorId: true, status: true, title: true, metadata: true } });
   if (!p) return { ok: false as const, status: 404, error: "Product not found" };
   if (p.creatorId !== userId) return { ok: false as const, status: 403, error: "Not your product" };
 
@@ -1142,9 +1148,23 @@ export async function dbAddProductUpdate(
     date: textValue(input.date) || faDateValue(new Date()),
     description,
   };
-  meta.updates = [update, ...normalizeProductUpdates(meta.updates)];
+  const nextUpdates = [update, ...normalizeProductUpdates(meta.updates)];
+  if (PUBLIC_REVIEW_STATUSES.includes(p.status)) {
+    const queued = await queueContentEditRequest({
+      contentType: "product",
+      contentId: p.id,
+      contentSlug: slug,
+      contentTitle: p.title,
+      ownerUserId: userId,
+      proposedFields: { updates: nextUpdates },
+      currentSnapshot: { updates: meta.updates ?? [] },
+      highRiskFields: [],
+    });
+    return { ok: true as const, update, pendingReview: true as const, requestId: queued.requestId };
+  }
+  meta.updates = nextUpdates;
   await prisma.product.update({ where: { slug }, data: { metadata: meta as Prisma.InputJsonValue } });
-  return { ok: true as const, update };
+  return { ok: true as const, update, pendingReview: false as const };
 }
 
 // ─── رونمایی‌های بعدی (لانچ‌های زمان‌بندی‌شده) ───────────────────────
@@ -1198,11 +1218,22 @@ export async function dbListUpcomingLaunches(limit = 8): Promise<UpcomingLaunch[
 }
 
 export async function dbDeleteProduct(slug: string, userId: string) {
-  const p = await prisma.product.findUnique({ where: { slug }, select: { creatorId: true } });
+  const p = await prisma.product.findUnique({ where: { slug }, select: { creatorId: true, status: true, metadata: true } });
   if (!p) return { ok: false as const, status: 404, error: "Product not found" };
   if (p.creatorId !== userId) return { ok: false as const, status: 403, error: "Not your product" };
+  if (PUBLIC_REVIEW_STATUSES.includes(p.status)) {
+    const meta = (p.metadata ?? {}) as Record<string, unknown>;
+    await prisma.product.update({
+      where: { slug },
+      data: {
+        status: ReviewStatus.removed,
+        metadata: { ...meta, removedAt: new Date().toISOString(), removedByUserId: userId, previousStatus: p.status } as Prisma.InputJsonValue,
+      },
+    });
+    return { ok: true as const, softDeleted: true as const };
+  }
   await prisma.product.delete({ where: { slug } });
-  return { ok: true as const };
+  return { ok: true as const, softDeleted: false as const };
 }
 
 // emoji quick-reactions on products (one per logged-in user per product)

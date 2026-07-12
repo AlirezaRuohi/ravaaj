@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "node scripts/dev.mjs --port 3005",
-    "build": "prisma generate && next build",
+    "build": "prisma generate && npm run lint && npm run typecheck && npm run test:unit && next build",
     "start": "next start -p 3005",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
@@ -16,16 +16,22 @@
     "db:seed": "prisma db seed",
     "db:studio": "prisma studio",
     "db:reset": "prisma migrate reset",
-    "vercel-build": "prisma generate && next build",
+    "vercel-build": "prisma generate && npm run lint && npm run typecheck && npm run test:unit && next build",
     "release": "prisma migrate deploy && tsx prisma/ensure-admin.ts",
     "admin:ensure": "tsx prisma/ensure-admin.ts",
-    "test": "yarn test:unit && yarn test:payments",
-    "test:unit": "yarn test:campaigns && yarn test:auth",
+    "media:audit": "tsx scripts/media-audit.ts",
+    "media:repair": "tsx scripts/media-audit.ts --apply",
+    "test": "npm run test:unit && npm run test:payments",
+    "test:unit": "npm run test:campaigns && npm run test:auth && npm run test:media",
     "test:campaigns": "node --import tsx --test lib/campaign-finance.test.ts lib/campaign-schema.test.ts lib/campaign-operations.test.ts lib/campaign-access-policy.test.ts",
     "test:auth": "node --import tsx --test lib/auth/identity.test.ts lib/communications/newsletter.test.ts",
+    "test:media": "node --import tsx --test lib/media/public-url.test.ts lib/media/ownership-policy.test.ts",
     "test:payments": "playwright test tests/payment",
     "test:auth-e2e": "playwright test tests/auth",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "ci": "npm run db:generate && npm run lint && npm run typecheck && npm run test:unit && npm run test:integration",
+    "db:backup:verify": "tsx scripts/verify-database-backup.ts",
+    "test:integration": "RUN_DB_INTEGRATION_TESTS=1 node --import tsx --test tests/integration/*.test.ts"
   },
   "dependencies": {
     "@prisma/client": "6.19.3",
@@ -54,10 +60,17 @@
     "eslint-config-next": "16.2.6",
     "tailwindcss": "4.3.0",
     "tsx": "4.22.4",
-    "typescript": "5.9.3"
+    "typescript": "5.9.3",
+    "postcss": "8.5.16"
   },
   "packageManager": "yarn@1.22.22",
   "engines": {
     "node": "24.x"
+  },
+  "resolutions": {
+    "postcss": "8.5.16"
+  },
+  "overrides": {
+    "postcss": "8.5.16"
   }
 }

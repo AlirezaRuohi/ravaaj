@@ -28,7 +28,12 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ sl
   try {
     const result = await dbUpdateNeed(slug, userId, body);
     if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
-    return NextResponse.json({ ok: true });
+    return NextResponse.json({
+      ok: true,
+      pendingReview: result.pendingReview,
+      requestId: result.requestId,
+      message: result.pendingReview ? "تغییرات نیاز برای بررسی ادمین ارسال شد." : "تغییرات نیاز ذخیره شد.",
+    });
   } catch (error) {
     const message = error instanceof Error ? error.message : "ویرایش نیاز ناموفق بود.";
     const status = error instanceof NeedReferenceValidationError || error instanceof NeedValidationError ? 400 : 500;

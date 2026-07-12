@@ -258,12 +258,13 @@ export default function AuthModal({
       onSuccess?.(data);
 
       if (data.redirectTo) {
-        window.location.href = data.redirectTo;
+        window.location.assign(data.redirectTo);
         return;
       }
 
-      window.location.href =
-        data.next === "complete-profile" ? "/complete-profile" : "/me";
+      window.location.assign(
+        data.next === "complete-profile" ? "/complete-profile" : "/me",
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : "کد واردشده صحیح نیست.");
     } finally {

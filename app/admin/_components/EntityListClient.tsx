@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { AdminTable, AdminToast, Badge, Button, Card, DecisionDrawer, EmptyState, FilterBar, MetricCard, PageHeader, PermissionNotice, RiskBadge, StatusBadge } from "./AdminPrimitives";
-import { getRisk, getStatus, mapStatusToFa, routeBySlug, type AnyRecord } from "../_lib/admin-config";
+import { getRisk, getStatus, routeBySlug, type AnyRecord } from "../_lib/admin-config";
 import type { EntityKind } from "../_data/ravaj-template-db";
 
 export function EntityListClient({ slug }: { slug: string }) {
@@ -16,12 +16,16 @@ export function EntityListClient({ slug }: { slug: string }) {
   const [status, setStatus] = useState("all");
   const [risk, setRisk] = useState("all");
   const [selected, setSelected] = useState<AnyRecord | null>(null);
+  const [page, setPage] = useState(1);
+  const [pageSize] = useState(50);
+  const [total, setTotal] = useState(0);
   const [message, setMessage] = useState<{ type: "ok" | "error" | "warning"; text: string } | null>(null);
 
-  async function load() {
-    setLoading(true); setError("");
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError("");
     try {
-      const params = new URLSearchParams();
+      const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize) });
       if (query.trim()) params.set("q", query.trim());
       if (status !== "all") params.set("status", status);
       if (risk !== "all") params.set("risk", risk);
@@ -29,27 +33,24 @@ export function EntityListClient({ slug }: { slug: string }) {
       const json = await res.json();
       if (!res.ok) throw new Error(json?.error ?? "خطا در دریافت داده");
       setRows(json.data ?? []);
+      setTotal(Number(json.total ?? 0));
     } catch (err) {
       setError(err instanceof Error ? err.message : "خطای نامشخص");
-    } finally { setLoading(false); }
-  }
+    } finally {
+      setLoading(false);
+    }
+  }, [page, pageSize, query, risk, slug, status]);
 
-  useEffect(() => { load(); }, [slug]);
+  useEffect(() => {
+    const timer = window.setTimeout(() => { void load(); }, query.trim() ? 300 : 0);
+    return () => window.clearTimeout(timer);
+  }, [load, query]);
 
-  const filtered = useMemo(() => rows.filter((row) => {
-    const haystack = JSON.stringify(row).toLowerCase();
-    const okQuery = !query.trim() || haystack.includes(query.trim().toLowerCase());
-    const rowStatus = getStatus(row);
-    const okStatus = status === "all" || rowStatus.includes(status);
-    const rowRisk = getRisk(row);
-    const okRisk = risk === "all" || rowRisk === risk;
-    return okQuery && okStatus && okRisk;
-  }), [rows, query, status, risk]);
-
+  const filtered = rows;
   const criticalCount = filtered.filter((row) => getRisk(row) === "critical" || getRisk(row) === "high").length;
-  const queueCount = filtered.filter((row) => ["open", "pending_review", "pending_finance_review", "in_review", "requested", "flagged"].some((s) => getStatus(row).includes(s))).length;
-  const doneCount = filtered.filter((row) => ["approved", "published", "paid", "completed", "resolved", "sent", "verified"].some((s) => getStatus(row).includes(s))).length;
-  const blockedCount = filtered.filter((row) => ["blocked", "paused", "suspicious", "failed", "rejected", "escalated"].some((s) => getStatus(row).includes(s))).length;
+  const queueCount = filtered.filter((row) => ["open", "pending_review", "pending_finance_review", "in_review", "requested", "flagged"].some((value) => getStatus(row).includes(value))).length;
+  const doneCount = filtered.filter((row) => ["approved", "published", "paid", "completed", "resolved", "sent", "verified"].some((value) => getStatus(row).includes(value))).length;
+  const blockedCount = filtered.filter((row) => ["blocked", "paused", "suspicious", "failed", "rejected", "escalated"].some((value) => getStatus(row).includes(value))).length;
 
   async function submitDecision(payload: AnyRecord) {
     try {
@@ -75,18 +76,34 @@ export function EntityListClient({ slug }: { slug: string }) {
       <PermissionNotice critical={config.critical} />
       <AdminToast message={message} onClose={() => setMessage(null)} />
       <div className="mb-4 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-        <MetricCard title="کل آیتم‌ها" value={rows.length} description="از سرویس ادمین" />
+        <MetricCard title="کل آیتم‌ها" value={total} description="نتیجه واقعی سمت سرور" />
         <MetricCard title="صف فعال" value={queueCount} description="نیازمند بررسی یا اقدام" tone="amber" />
         <MetricCard title="ریسک بالا" value={criticalCount} description="High/Critical برای Trust یا مالی" tone={criticalCount ? "rose" : "emerald"} />
         <MetricCard title="مسدود/متوقف" value={blockedCount} description="نیازمند Escalation یا تصمیم" tone={blockedCount ? "rose" : "slate"} />
       </div>
 
       <ListWorkbench slug={slug} rows={filtered} queueCount={queueCount} doneCount={doneCount} blockedCount={blockedCount} onPick={setSelected} />
-      <FilterBar query={query} onQuery={setQuery} status={status} onStatus={setStatus} risk={risk} onRisk={setRisk} />
+      <FilterBar
+        query={query}
+        onQuery={(value) => { setQuery(value); setPage(1); }}
+        status={status}
+        onStatus={(value) => { setStatus(value); setPage(1); }}
+        risk={risk}
+        onRisk={(value) => { setRisk(value); setPage(1); }}
+      />
 
       {loading ? <div className="rounded-2xl bg-white p-10 text-center text-sm font-black text-slate-400">در حال دریافت داده‌ها…</div> : null}
       {error ? <div className="rounded-2xl bg-rose-50 p-4 text-sm font-black text-rose-700">{error}</div> : null}
-      {!loading && !error ? filtered.length ? <AdminTable entity={entity} slug={slug} rows={filtered} onAction={setSelected} /> : <EmptyState title="آیتمی برای نمایش وجود ندارد" description="فیلترها را تغییر بده یا داده Seed را reset کن." action={<Button variant="secondary" onClick={() => { setQuery(""); setStatus("all"); setRisk("all"); }}>پاک‌کردن فیلتر</Button>} /> : null}
+      {!loading && !error ? filtered.length ? <AdminTable entity={entity} slug={slug} rows={filtered} onAction={setSelected} /> : <EmptyState title="آیتمی برای نمایش وجود ندارد" description="فیلترها را تغییر بده." action={<Button variant="secondary" onClick={() => { setQuery(""); setStatus("all"); setRisk("all"); setPage(1); }}>پاک‌کردن فیلتر</Button>} /> : null}
+      {!loading && !error && total > 0 ? (
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white p-3 ring-1 ring-slate-100">
+          <span className="text-xs font-black text-slate-500">صفحه {page} از {Math.max(1, Math.ceil(total / pageSize))} — نمایش {rows.length} از {total}</span>
+          <div className="flex gap-2">
+            <Button variant="secondary" onClick={() => setPage((value) => Math.max(1, value - 1))} disabled={page <= 1}>قبلی</Button>
+            <Button variant="secondary" onClick={() => setPage((value) => value + 1)} disabled={page * pageSize >= total}>بعدی</Button>
+          </div>
+        </div>
+      ) : null}
       <DecisionDrawer open={!!selected} onClose={() => setSelected(null)} entity={entity} record={selected} onSubmit={submitDecision} />
     </div>
   );

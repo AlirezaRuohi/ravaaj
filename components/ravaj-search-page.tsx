@@ -184,10 +184,12 @@ export default function RavajSearchPage({
   const mobileFilterCloseButtonRef = useRef<HTMLButtonElement | null>(null);
   const productsSectionRef = useRef<HTMLElement | null>(null);
   const resultsPanelRef = useRef<HTMLDivElement | null>(null);
-  const previousVisibleCountRef = useRef(INITIAL_REST_RESULTS_COUNT);
   const cardRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const shrinkTimeoutRef = useRef<number | null>(null);
   const [exitingItemIds, setExitingItemIds] = useState<Set<string>>(new Set());
+  const [revealFromIndex, setRevealFromIndex] = useState(
+    Number.POSITIVE_INFINITY,
+  );
   const isShrinkingResults = exitingItemIds.size > 0;
 
   useEffect(() => {
@@ -209,6 +211,7 @@ export default function RavajSearchPage({
     }
     setExitingItemIds(new Set());
     setVisibleCount(INITIAL_REST_RESULTS_COUNT);
+    setRevealFromIndex(Number.POSITIVE_INFINITY);
   }, [
     initialQuery,
     contentType,
@@ -233,10 +236,6 @@ export default function RavajSearchPage({
     commonAccess,
     commonReception,
   ]);
-
-  useEffect(() => {
-    previousVisibleCountRef.current = visibleCount;
-  }, [visibleCount]);
 
   useEffect(() => {
     if (!shouldScrollToProducts()) return;
@@ -297,6 +296,7 @@ export default function RavajSearchPage({
     );
   }, [items]);
 
+  /* eslint-disable react-hooks/preserve-manual-memoization -- intentional cache for a potentially large public result set */
   const scoredItems = useMemo(() => {
     return items
       .map((item) => ({ item, score: scoreItem(item, q) }))
@@ -420,6 +420,7 @@ export default function RavajSearchPage({
     commonReception,
     sort,
   ]);
+  /* eslint-enable react-hooks/preserve-manual-memoization */
 
   const bestMatch = scoredItems[0]?.item;
   const restItems = bestMatch
@@ -428,10 +429,6 @@ export default function RavajSearchPage({
   const visibleItems = restItems.slice(0, visibleCount);
   const canLoadMore = visibleCount < restItems.length;
   const canShowLess = visibleCount > INITIAL_REST_RESULTS_COUNT;
-  const revealFromIndex =
-    visibleCount > previousVisibleCountRef.current
-      ? previousVisibleCountRef.current
-      : Number.POSITIVE_INFINITY;
   const shouldShowResultsFooter = canLoadMore || canShowLess || (!canLoadMore && !!bestMatch);
   const footerItemsCount =
     (canLoadMore ? 1 : 0) +
@@ -439,8 +436,9 @@ export default function RavajSearchPage({
     (!canLoadMore && bestMatch ? 1 : 0);
 
   const handleLoadMoreResults = () => {
-    setVisibleCount((count) =>
-      Math.min(count + LOAD_MORE_RESULTS_COUNT, restItems.length),
+    setRevealFromIndex(visibleCount);
+    setVisibleCount(
+      Math.min(visibleCount + LOAD_MORE_RESULTS_COUNT, restItems.length),
     );
   };
 
@@ -463,6 +461,7 @@ export default function RavajSearchPage({
 
   const handleShowLessResults = () => {
     if (isShrinkingResults) return;
+    setRevealFromIndex(Number.POSITIVE_INFINITY);
 
     const nextVisibleCount = Math.max(
       INITIAL_REST_RESULTS_COUNT,

@@ -112,10 +112,16 @@ function ownerLabel(row: MediaRow) {
   return id ? `${labels[type] ?? type} · ${id}` : labels[type] ?? "بدون اتصال";
 }
 
-function mediaIcon(kind: MediaKind) {
-  if (kind === "video") return PlayCircle;
-  if (kind === "document") return FileText;
-  return ImageIcon;
+function MediaKindIcon({
+  kind,
+  className,
+}: {
+  kind: MediaKind;
+  className?: string;
+}) {
+  if (kind === "video") return <PlayCircle className={className} />;
+  if (kind === "document") return <FileText className={className} />;
+  return <ImageIcon className={className} />;
 }
 
 function usageLabel(value?: string) {
@@ -132,21 +138,19 @@ async function apiJson<T>(url: string, init?: RequestInit): Promise<T> {
 
 function MediaPreview({ row }: { row: MediaRow }) {
   const kind = kindOf(row);
-  const Icon = mediaIcon(kind);
   if (kind === "image" && row.url) return <img src={row.url} alt={row.altText || titleOf(row)} className="h-full w-full object-cover" />;
   if (kind === "video" && row.url) return <video src={row.url} className="h-full w-full object-cover" muted preload="metadata" />;
-  return <div className="grid h-full w-full place-items-center bg-gradient-to-br from-violet-50 to-slate-50"><Icon className="h-8 w-8 text-violet-600" /></div>;
+  return <div className="grid h-full w-full place-items-center bg-gradient-to-br from-violet-50 to-slate-50"><MediaKindIcon kind={kind} className="h-8 w-8 text-violet-600" /></div>;
 }
 
 function MediaCard({ row, onEdit, onDelete }: { row: MediaRow; onEdit: (row: MediaRow) => void; onDelete: (row: MediaRow) => void }) {
   const kind = kindOf(row);
-  const Icon = mediaIcon(kind);
   return (
     <article className="group overflow-hidden rounded-[1.4rem] border border-slate-200 bg-white shadow-[0_16px_45px_rgba(15,23,42,0.06)] transition hover:-translate-y-1 hover:border-violet-200 hover:shadow-[0_22px_65px_rgba(91,33,182,0.12)]">
       <div className="relative h-40 overflow-hidden bg-slate-50">
         <MediaPreview row={row} />
         <div className="absolute right-3 top-3 flex gap-2">
-          <Badge tone={kind === "image" ? "violet" : kind === "video" ? "blue" : "slate"}><Icon className="h-3.5 w-3.5" /> {kind === "image" ? "تصویر" : kind === "video" ? "ویدیو" : "سند"}</Badge>
+          <Badge tone={kind === "image" ? "violet" : kind === "video" ? "blue" : "slate"}><MediaKindIcon kind={kind} className="h-3.5 w-3.5" /> {kind === "image" ? "تصویر" : kind === "video" ? "ویدیو" : "سند"}</Badge>
         </div>
         {row.publicVisibility === "public" ? <span className="absolute left-3 top-3 rounded-full bg-emerald-500 px-2.5 py-1 text-[10px] font-black text-white shadow">عمومی</span> : null}
       </div>
@@ -348,8 +352,17 @@ export function MediaAdminClient() {
   async function remove(row: MediaRow) {
     const reason = window.prompt(`دلیل حذف رسانه «${titleOf(row)}» را بنویس:`);
     if (!reason) return;
-    await apiJson(`/api/admin/media/${encodeURIComponent(row.id)}`, { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reason, mode: "soft" }) });
-    setRows((current) => current.map((x) => x.id === row.id ? { ...x, status: "removed", reviewStatus: "removed", publicVisibility: "hidden" } : x));
+    try {
+      await apiJson(`/api/admin/media/${encodeURIComponent(row.id)}`, { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reason, mode: "soft" }) });
+      setRows((current) => current.map((x) => x.id === row.id ? { ...x, status: "removed", reviewStatus: "removed", publicVisibility: "hidden" } : x));
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "حذف رسانه ناموفق بود.";
+      if (!message.includes("استفاده")) { window.alert(message); return; }
+      const force = window.confirm(`${message}\n\nاگر ادامه بدهی، این تصویر از تمام محصولات و محتواهای متصل جدا می‌شود و آن‌ها از تصویر جایگزین یا حالت بدون تصویر استفاده می‌کنند. ادامه می‌دهی؟`);
+      if (!force) return;
+      await apiJson(`/api/admin/media/${encodeURIComponent(row.id)}`, { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reason, mode: "soft", forceDetach: true }) });
+      setRows((current) => current.map((x) => x.id === row.id ? { ...x, status: "removed", reviewStatus: "removed", publicVisibility: "hidden" } : x));
+    }
   }
 
   return (

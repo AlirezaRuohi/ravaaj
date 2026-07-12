@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import type { ElementType } from "react";
 import {
   ArrowUpLeft,
@@ -84,13 +85,13 @@ export default function RavajEducationSection() {
             </p>
           </div>
 
-          <a
+          <Link
             href="/guide"
             className="group inline-flex w-fit items-center justify-center gap-2 self-center text-[13px] font-black text-violet-700 no-underline transition-all duration-300 hover:-translate-x-1 hover:text-violet-800 md:text-sm lg:absolute lg:left-0 lg:top-[52px] lg:text-[15px]"
           >
             <ChevronLeft className="h-4 w-4 transition-transform duration-300 group-hover:-translate-x-1" />
             <span>مشاهده راهنمای کامل</span>
-          </a>
+          </Link>
         </header>
 
         <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-2 xl:gap-5">

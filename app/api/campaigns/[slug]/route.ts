@@ -21,7 +21,13 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ sl
   const body = (await request.json().catch(() => ({}))) as Partial<CampaignSubmission>;
   const result = await dbUpdateCampaign(decodeSlug(rawSlug), userId, body);
   if (!result.ok) return NextResponse.json({ message: result.error }, { status: result.status });
-  return NextResponse.json({ ok: true, slug: result.slug });
+  return NextResponse.json({
+    ok: true,
+    slug: result.slug,
+    pendingReview: result.pendingReview,
+    requestId: result.requestId,
+    message: result.pendingReview ? "تغییرات همراهی برای بررسی ادمین ارسال شد." : "تغییرات همراهی ذخیره شد.",
+  });
 }
 
 export async function DELETE(_request: Request, { params }: { params: Promise<{ slug: string }> }) {

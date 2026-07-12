@@ -6,6 +6,7 @@ import { createPortal } from "react-dom";
 import { useParams } from "next/navigation";
 import { useEntityInteraction } from "@/lib/hooks/useEntityInteraction";
 import { UserAvatar } from "@/components/UserAvatar";
+import { ResilientImage } from "@/components/media/ResilientImage";
 import {
   X,
   ArrowLeft,
@@ -118,6 +119,7 @@ type NeedDetail = {
   summary: string;
   author: string;
   authorAvatar?: string | null;
+  cover?: string | null;
   rank: string;
   supportCount: number;
   testers: number;
@@ -186,6 +188,7 @@ function emptyNeedDetail(slug?: string): NeedDetail {
     description: "",
     summary: "",
     author: "",
+    cover: null,
     rank: "—",
     supportCount: 0,
     testers: 0,
@@ -1088,7 +1091,12 @@ function SmallInteractiveCard({
         )}
       >
         {imageUrl ? (
-          <img src={imageUrl} alt="" className="h-full w-full object-cover" />
+          <ResilientImage
+            src={imageUrl}
+            alt=""
+            className="h-full w-full object-cover"
+            fallback={<Icon name={icon} className="h-5 w-5" />}
+          />
         ) : (
           <Icon name={icon} className="h-5 w-5 transition-transform duration-300 group-hover:rotate-6" />
         )}
@@ -1313,6 +1321,9 @@ export default function NeedDetailsPage() {
   const [isNeedLoading, setIsNeedLoading] = useState(true);
   const [needNotFound, setNeedNotFound] = useState(false);
   const [needRank, setNeedRank] = useState<{ rank: number; total: number } | null>(null);
+  const [isTester, setIsTester] = useState(false);
+  const [testerCountOverride, setTesterCountOverride] = useState<number | null>(null);
+  const [isPayer, setIsPayer] = useState(false);
 
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: "auto" });
@@ -1360,9 +1371,6 @@ export default function NeedDetailsPage() {
     interaction.toggle(type);
   };
 
-  const [isTester, setIsTester] = useState(false);
-  const [testerCountOverride, setTesterCountOverride] = useState<number | null>(null);
-  const [isPayer, setIsPayer] = useState(false);
   const [payOpen, setPayOpen] = useState(false);
   const [payAmount, setPayAmount] = useState("");
   const [isCopied, setIsCopied] = useState(false);
@@ -1966,6 +1974,17 @@ export default function NeedDetailsPage() {
                 </p>
                 {need.tags?.length ? <div className="mt-4 flex flex-wrap gap-2">{need.tags.map((tag) => <span key={tag} className="rounded-full bg-violet-50 px-3 py-1.5 text-[11px] font-black text-violet-700 ring-1 ring-violet-100">#{tag}</span>)}</div> : null}
               </div>
+
+              {need.cover ? (
+                <div className="overflow-hidden rounded-[1.75rem] border border-violet-100 bg-violet-50 shadow-[0_18px_48px_rgba(76,29,149,0.10)]">
+                  <ResilientImage
+                    src={need.cover}
+                    alt={`تصویر ${need.title}`}
+                    className="aspect-[16/7] h-auto w-full object-cover"
+                    fallback={<div className="grid aspect-[16/7] place-items-center text-violet-300"><Package className="h-12 w-12" /></div>}
+                  />
+                </div>
+              ) : null}
 
               <div className="flex flex-wrap items-center gap-3 text-xs font-black text-slate-500 sm:text-sm">
                 <span className="safe-line inline-flex items-center gap-2 rounded-2xl bg-slate-50 px-3.5 py-2 ring-1 ring-slate-100">

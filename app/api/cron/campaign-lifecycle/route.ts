@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { runCampaignLifecycle } from "@/lib/data/campaign-lifecycle";
 import { runLaunchReminderDelivery } from "@/lib/data/launch-reminder-delivery";
 import { recordCronRun, reportOperationalError } from "@/lib/observability/operations";
+import { reconcileBrokenMediaReferences } from "@/lib/media/reconcile";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -13,11 +14,12 @@ export async function GET(request: Request) {
   }
   const startedAt = new Date();
   try {
-    const [campaigns, launchReminders] = await Promise.all([
+    const [campaigns, launchReminders, media] = await Promise.all([
       runCampaignLifecycle(),
       runLaunchReminderDelivery(),
+      reconcileBrokenMediaReferences(),
     ]);
-    const result = { campaigns, launchReminders };
+    const result = { campaigns, launchReminders, media };
     await recordCronRun({ job: "campaign-lifecycle", ok: true, startedAt, finishedAt: new Date(), result });
     return NextResponse.json({ ok: true, ...result });
   } catch (error) {

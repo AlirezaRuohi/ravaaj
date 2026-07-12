@@ -7,8 +7,10 @@ export type CurrentUser = {
   name: string | null;
   username: string | null;
   email: string | null;
+  emailVerifiedAt: string | null;
+  phoneVerifiedAt: string | null;
   role: "maker" | "explorer" | "both" | null;
-  phone: string;
+  phone: string | null;
   maskedPhone: string;
   city: string | null;
   bio: string | null;

@@ -39,11 +39,14 @@ export async function POST(request: Request) {
   }
 
   if (body.email !== undefined) {
-    const email = String(body.email).trim().toLowerCase();
-    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      return NextResponse.json({ message: "ایمیل معتبر نیست." }, { status: 400 });
+    const current = await prisma.user.findUnique({ where: { id: userId }, select: { email: true } });
+    const requestedEmail = String(body.email).trim().toLowerCase() || null;
+    if (requestedEmail !== current?.email) {
+      return NextResponse.json(
+        { message: "تغییر ایمیل فقط با کد تأیید انجام می‌شود." },
+        { status: 400 },
+      );
     }
-    data.email = email || null;
   }
 
   if (body.city !== undefined) data.city = String(body.city).trim() || null;

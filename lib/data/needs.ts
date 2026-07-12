@@ -4,6 +4,8 @@ import { slugify as makeSlug, decodeSlug } from "@/lib/slugify";
 import { getNeedRank } from "@/lib/data/ranking";
 import { getNeedSignalCounts, getNeedSignalCountsForSlugs } from "@/lib/data/interactions";
 import { NEED_SOLUTION_STATUS, needUrgencyLabel, normalizeContentCategory, normalizeNeedTags, normalizeNeedUrgency, type NeedSolutionStatus } from "@/lib/content-taxonomy";
+import { isDeploySafeMediaUrl } from "@/lib/media/public-url";
+import { queueContentEditRequest } from "@/lib/data/content-review";
 
 const PUBLIC_REVIEW_STATUSES: ReviewStatus[] = [ReviewStatus.approved, ReviewStatus.published];
 
@@ -78,6 +80,7 @@ export type NeedDetailView = {
   description: string;
   author: string;
   authorAvatar?: string | null;
+  cover?: string | null;
   rank: string;
   supportCount: number;
   testers: number;
@@ -497,6 +500,7 @@ export async function dbGetNeedDetailBySlug(rawSlug: string): Promise<NeedDetail
     description: n.description,
     author: n.author?.name?.trim() || n.author?.username?.trim() || n.author?.phone?.trim() || "کاربر رواج",
     authorAvatar: n.author?.avatar ?? null,
+    cover: [meta.coverImage, meta.cover, meta.image].map(str).find((url) => isDeploySafeMediaUrl(url)) || null,
     rank: rank ? `#${rank.rank.toLocaleString("fa-IR")}` : "—",
     supportCount: signalCounts.support,
     testers: signalCounts.tester,
@@ -517,6 +521,13 @@ export async function dbGetNeedDetailBySlug(rawSlug: string): Promise<NeedDetail
     tags: normalizeNeedTags(meta.tags),
     referenceUrl: str(meta.referenceUrl) || null,
   };
+}
+
+function validatedNeedMediaUrl(value: unknown, label = "رسانه"): string {
+  const url = str(value);
+  if (!url) return "";
+  if (!isDeploySafeMediaUrl(url)) throw new NeedValidationError(`آدرس ${label} برای محیط عمومی معتبر نیست؛ فایل را دوباره آپلود کن.`);
+  return url;
 }
 
 function slugify(value: string): string { return makeSlug(value, "need"); }
@@ -544,9 +555,9 @@ function buildNeedMetadata(input: NeedSubmission, refs: { productSlugs: string[]
     urgency: normalizeNeedUrgency(input.urgency),
     tags: normalizeNeedTags(input.tags),
     referenceUrl: str(input.referenceUrl) || null,
-    cover: str(input.coverImageUrl) || null,
-    coverImage: str(input.coverImageUrl) || null,
-    image: str(input.coverImageUrl) || null,
+    cover: validatedNeedMediaUrl(input.coverImageUrl, "کاور") || null,
+    coverImage: validatedNeedMediaUrl(input.coverImageUrl, "کاور") || null,
+    image: validatedNeedMediaUrl(input.coverImageUrl, "کاور") || null,
     allowPublic: input.allowPublic ?? true,
     relatedProducts: refs.productSlugs.map((slug) => ({ slug })),
     relatedProductSlugs: refs.productSlugs,
@@ -601,10 +612,15 @@ export async function dbListNeeds() {
   });
 }
 
-export async function dbUpdateNeed(slug: string, userId: string, fields: Partial<NeedSubmission> & { coverUrl?: string }) {
+export async function dbUpdateNeed(
+  slug: string,
+  userId: string,
+  fields: Partial<NeedSubmission> & { coverUrl?: string },
+  options?: { bypassReview?: boolean },
+) {
   const n = await prisma.need.findUnique({
     where: { slug },
-    select: { authorUserId: true, metadata: true, title: true, description: true, category: true, problem: true },
+    select: { id: true, slug: true, authorUserId: true, status: true, metadata: true, title: true, description: true, category: true, problem: true },
   });
   if (!n) return { ok: false as const, status: 404, error: "Need not found" };
   if (n.authorUserId !== userId) return { ok: false as const, status: 403, error: "Not your need" };
@@ -681,19 +697,47 @@ export async function dbUpdateNeed(slug: string, userId: string, fields: Partial
   }
 
   if (typeof fields.coverUrl === "string" || typeof fields.coverImageUrl === "string") {
-    const cover = str(fields.coverUrl ?? fields.coverImageUrl);
+    const cover = validatedNeedMediaUrl(fields.coverUrl ?? fields.coverImageUrl, "کاور");
     meta.cover = cover || null; meta.coverImage = cover || null; meta.image = cover || null; markMeta();
   }
 
   if (metaChanged) data.metadata = meta as Prisma.InputJsonValue;
+  if (PUBLIC_REVIEW_STATUSES.includes(n.status) && !options?.bypassReview) {
+    const queued = await queueContentEditRequest({
+      contentType: "need",
+      contentId: n.id,
+      contentSlug: n.slug,
+      contentTitle: n.title,
+      ownerUserId: userId,
+      proposedFields: fields as Record<string, unknown>,
+      currentSnapshot: { title: n.title, description: n.description, category: n.category, problem: n.problem, metadata: n.metadata },
+      highRiskFields: ["coverUrl", "coverImageUrl", "demoUrl", "referenceUrl", "allowPublic", "relatedProducts", "similarNeeds"],
+    });
+    return { ok: true as const, pendingReview: true as const, requestId: queued.requestId };
+  }
   if (Object.keys(data).length > 0) await prisma.need.update({ where: { slug }, data });
-  return { ok: true as const };
+  return { ok: true as const, pendingReview: false as const };
+}
+
+export async function dbApplyApprovedNeedEdit(input: { needSlug: string; ownerUserId: string; proposedFields: Record<string, unknown> }) {
+  return dbUpdateNeed(input.needSlug, input.ownerUserId, input.proposedFields as Partial<NeedSubmission> & { coverUrl?: string }, { bypassReview: true });
 }
 
 export async function dbDeleteNeed(slug: string, userId: string) {
-  const n = await prisma.need.findUnique({ where: { slug }, select: { authorUserId: true } });
+  const n = await prisma.need.findUnique({ where: { slug }, select: { authorUserId: true, status: true, metadata: true } });
   if (!n) return { ok: false as const, status: 404, error: "Need not found" };
   if (n.authorUserId !== userId) return { ok: false as const, status: 403, error: "Not your need" };
+  if (PUBLIC_REVIEW_STATUSES.includes(n.status)) {
+    const meta = asRecord(n.metadata);
+    await prisma.need.update({
+      where: { slug },
+      data: {
+        status: ReviewStatus.removed,
+        metadata: { ...meta, removedAt: new Date().toISOString(), removedByUserId: userId, previousStatus: n.status } as Prisma.InputJsonValue,
+      },
+    });
+    return { ok: true as const, softDeleted: true as const };
+  }
   await prisma.need.delete({ where: { slug } });
-  return { ok: true as const };
+  return { ok: true as const, softDeleted: false as const };
 }

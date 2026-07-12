@@ -792,30 +792,43 @@ function toAdminCampaign(c: any, stats?: CampaignAdminStats, refs?: CampaignAdmi
   };
 }
 
-export async function listAdminNeeds(params?: { q?: string; status?: string; risk?: string }) {
+export async function listAdminNeeds(params?: { q?: string; status?: string; risk?: string; page?: number; pageSize?: number }) {
   await applyDueNeedSchedules();
-  const rows = await prisma.need.findMany({
-    orderBy: { updatedAt: "desc" },
-    include: { author: { select: { id: true, name: true, username: true, phone: true, avatar: true } }, _count: { select: { discussions: true } } },
-    take: 300,
-  });
+  const q = str(params?.q);
+  const status = str(params?.status);
+  const risk = str(params?.risk);
+  const page = Math.max(1, Number(params?.page) || 1);
+  const pageSize = Math.min(100, Math.max(10, Number(params?.pageSize) || 50));
+  const where: Prisma.NeedWhereInput = {};
+  if (q) {
+    where.OR = ["title", "slug", "description", "category", "audience", "problem", "solution"].map((field) => ({
+      [field]: { contains: q, mode: "insensitive" },
+    })) as Prisma.NeedWhereInput[];
+  }
+  if (Object.values(ReviewStatus).includes(status as ReviewStatus)) where.status = status as ReviewStatus;
+  if (Object.values(RiskLevel).includes(risk as RiskLevel)) where.riskLevel = risk as RiskLevel;
+
+  const [rows, total] = await Promise.all([
+    prisma.need.findMany({
+      where,
+      orderBy: { updatedAt: "desc" },
+      include: { author: { select: { id: true, name: true, username: true, phone: true, avatar: true } }, _count: { select: { discussions: true } } },
+      skip: (page - 1) * pageSize,
+      take: pageSize,
+    }),
+    prisma.need.count({ where }),
+  ]);
   const [ranked, signals] = await Promise.all([
     listRankedNeeds().catch(() => [] as Array<{ slug: string; rank: number; score: number }>),
     getNeedSignalCountsForSlugs(rows.map((row) => row.slug)),
   ]);
   const rankBySlug = new Map(ranked.map((item) => [item.slug, { rank: item.rank, score: item.score }] as const));
-  let data = rows.map((row) => {
+  const data = rows.map((row) => {
     const counts = signals.get(row.slug);
     const normalizedRow = counts ? { ...row, wantsCount: counts.support, testersCount: counts.tester, willingToPayCount: counts.willingToPay, followerCount: counts.follow } : row;
     return toAdminNeed(normalizedRow, rankBySlug.get(row.slug));
   });
-  const q = str(params?.q).toLowerCase();
-  if (q) data = data.filter((x: ReturnType<typeof toAdminNeed>) => JSON.stringify(x).toLowerCase().includes(q));
-  const status = str(params?.status);
-  if (status && status !== "all") data = data.filter((x: ReturnType<typeof toAdminNeed>) => x.status === status || String(x.status).includes(status));
-  const risk = str(params?.risk);
-  if (risk && risk !== "all") data = data.filter((x: ReturnType<typeof toAdminNeed>) => x.riskLevel === risk);
-  return data;
+  return { data, total, page, pageSize };
 }
 
 export async function getAdminNeed(idOrSlug: string) {
@@ -975,21 +988,33 @@ export async function deleteAdminNeed(idOrSlug: string, ctx: ContentAdminContext
   return { ok: true, message: mode === "hard" ? "نیاز حذف شد." : "به‌خاطر وابستگی‌ها، نیاز به حالت حذف‌شده تغییر وضعیت داد.", data: { mode } };
 }
 
-export async function listAdminCampaigns(params?: { q?: string; status?: string; risk?: string }) {
-  const rows = await prisma.campaign.findMany({
-    orderBy: { updatedAt: "desc" },
-    include: { creator: { select: { id: true, name: true, username: true, phone: true, avatar: true } }, rewardTiers: { orderBy: { sortOrder: "asc" } }, mediaItems: { orderBy: { sortOrder: "asc" } }, _count: { select: { discussions: true, payments: true, updates: true } } },
-    take: 300,
-  });
-  const context = await campaignAdminContext(rows);
-  let data = rows.map((row) => toAdminCampaign(row, context.stats.get(row.id), context.refs.get(row.id)));
-  const q = str(params?.q).toLowerCase();
-  if (q) data = data.filter((x: ReturnType<typeof toAdminCampaign>) => JSON.stringify(x).toLowerCase().includes(q));
+export async function listAdminCampaigns(params?: { q?: string; status?: string; risk?: string; page?: number; pageSize?: number }) {
+  const q = str(params?.q);
   const status = str(params?.status);
-  if (status && status !== "all") data = data.filter((x: ReturnType<typeof toAdminCampaign>) => x.status === status || String(x.status).includes(status));
   const risk = str(params?.risk);
-  if (risk && risk !== "all") data = data.filter((x: ReturnType<typeof toAdminCampaign>) => x.riskLevel === risk);
-  return data;
+  const page = Math.max(1, Number(params?.page) || 1);
+  const pageSize = Math.min(100, Math.max(10, Number(params?.pageSize) || 50));
+  const where: Prisma.CampaignWhereInput = {};
+  if (q) {
+    where.OR = ["title", "slug", "summary", "description", "type", "lifecycleStatus", "fundStatus"].map((field) => ({
+      [field]: { contains: q, mode: "insensitive" },
+    })) as Prisma.CampaignWhereInput[];
+  }
+  if (Object.values(ReviewStatus).includes(status as ReviewStatus)) where.status = status as ReviewStatus;
+  if (Object.values(RiskLevel).includes(risk as RiskLevel)) where.riskLevel = risk as RiskLevel;
+
+  const [rows, total] = await Promise.all([
+    prisma.campaign.findMany({
+      where,
+      orderBy: { updatedAt: "desc" },
+      include: { creator: { select: { id: true, name: true, username: true, phone: true, avatar: true } }, rewardTiers: { orderBy: { sortOrder: "asc" } }, mediaItems: { orderBy: { sortOrder: "asc" } }, _count: { select: { discussions: true, payments: true, updates: true } } },
+      skip: (page - 1) * pageSize,
+      take: pageSize,
+    }),
+    prisma.campaign.count({ where }),
+  ]);
+  const context = await campaignAdminContext(rows);
+  return { data: rows.map((row) => toAdminCampaign(row, context.stats.get(row.id), context.refs.get(row.id))), total, page, pageSize };
 }
 
 export async function getAdminCampaign(idOrSlug: string) {

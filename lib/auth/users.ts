@@ -7,12 +7,12 @@ export async function findOrCreateUserByPhone(phone: string) {
   if (existing) {
     const user = await prisma.user.update({
       where: { id: existing.id },
-      data: { lastLoginAt: new Date() },
+      data: { lastLoginAt: new Date(), phoneVerifiedAt: new Date() },
     });
     return { user, isNewUser: false };
   }
   const user = await prisma.user.create({
-    data: { phone, lastLoginAt: new Date() },
+    data: { phone, phoneVerifiedAt: new Date(), lastLoginAt: new Date() },
   });
   return { user, isNewUser: true };
 }
@@ -28,7 +28,10 @@ export async function findOrCreateUserByIdentity(identity: {
   if (existing) {
     const user = await prisma.user.update({
       where: { id: existing.id },
-      data: { lastLoginAt: new Date() },
+      data: {
+        lastLoginAt: new Date(),
+        ...(identity.phone ? { phoneVerifiedAt: new Date() } : { emailVerifiedAt: new Date() }),
+      },
     });
     return { user, isNewUser: false };
   }
@@ -37,6 +40,8 @@ export async function findOrCreateUserByIdentity(identity: {
     data: {
       phone: identity.phone,
       email: identity.email,
+      phoneVerifiedAt: identity.phone ? new Date() : null,
+      emailVerifiedAt: identity.email ? new Date() : null,
       lastLoginAt: new Date(),
     },
   });
