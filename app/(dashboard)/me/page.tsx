@@ -332,7 +332,7 @@ const sidebarGroups: SidebarNavGroup[] = [
     items: [
       { id: "products", title: "محصولات من", icon: Box },
       { id: "needs", title: "نیازهای من", icon: ClipboardList },
-      { id: "campaigns", title: "همراهی‌های من", icon: Rocket },
+      { id: "campaigns", title: "همراهی‌های ساخته‌شده", icon: Rocket },
     ],
   },
   {
@@ -341,7 +341,7 @@ const sidebarGroups: SidebarNavGroup[] = [
     icon: Inbox,
     items: [
       { id: "supports", title: "حمایت‌های من", icon: Heart },
-      { id: "campaign-tracking", title: "همراهی‌های من", icon: Rocket },
+      { id: "campaign-tracking", title: "همراهی‌های حمایت‌شده", icon: Rocket },
       { id: "messages", title: "گفت‌وگوهای من", icon: MessageCircle },
       { id: "saved", title: "ذخیره‌شده‌ها", icon: Bookmark },
       { id: "following", title: "دنبال‌شده‌ها", icon: Bell },

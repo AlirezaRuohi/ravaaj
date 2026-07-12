@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { dbAddDiscussion, dbGetProductBySlug } from "@/lib/data/products";
 import { getSessionUserId } from "@/lib/auth/session";
+import { consumeRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -24,6 +25,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
     role?: string;
   };
   const userId = (await getSessionUserId()) ?? undefined;
+  if (!userId) return NextResponse.json({ message: "برای ثبت گفت‌وگو ابتدا وارد شو." }, { status: 401 });
+  const limit = await consumeRateLimit({ namespace: "product-discussion-user", identifier: userId, limit: 10, windowSeconds: 10 * 60 });
+  if (!limit.allowed) return rateLimitResponse(limit.retryAfter);
 
   const result = await dbAddDiscussion(slug, { ...body, userId });
 

@@ -1,5 +1,5 @@
-import { EntityListClient } from "../_components/EntityListClient";
+import { FinanceOperationsClient } from "../_components/FinanceOperationsClient";
 
 export default function Page() {
-  return <EntityListClient slug="refunds" />;
+  return <FinanceOperationsClient slug="refunds" />;
 }

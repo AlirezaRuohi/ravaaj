@@ -1,12 +1,24 @@
 import { NextResponse } from "next/server";
 import { ReviewStatus } from "@prisma/client";
-import { dbCreateProduct, dbListProducts, dbUpdateProduct, type ProductSubmission } from "@/lib/data/products";
+import { dbCountProducts, dbCreateProduct, dbListProducts, dbUpdateProduct, type ProductSubmission } from "@/lib/data/products";
 import { getCurrentUser } from "@/lib/auth/session";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
-  return NextResponse.json({ products: await dbListProducts() });
+export async function GET(request: Request) {
+  const search = new URL(request.url).searchParams;
+  const page = Math.max(1, Number(search.get("page")) || 1);
+  const pageSize = Math.min(60, Math.max(1, Number(search.get("pageSize")) || 24));
+  const query = search.get("q")?.trim() || undefined;
+  const category = search.get("category")?.trim() || undefined;
+  const sortValue = search.get("sort");
+  const sort = sortValue === "oldest" || sortValue === "popular" ? sortValue : "newest";
+  const options = { page, pageSize, query, category, sort } as const;
+  const [products, total] = await Promise.all([dbListProducts(options), dbCountProducts(options)]);
+  return NextResponse.json({
+    products,
+    pagination: { page, pageSize, total, totalPages: Math.max(1, Math.ceil(total / pageSize)), hasMore: page * pageSize < total },
+  });
 }
 
 export async function POST(request: Request) {

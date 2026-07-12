@@ -1,5 +1,5 @@
-import { EntityListClient } from "../_components/EntityListClient";
+import { CommunicationsOperationsClient } from "../_components/CommunicationsOperationsClient";
 
 export default function Page() {
-  return <EntityListClient slug="communications" />;
+  return <CommunicationsOperationsClient />;
 }

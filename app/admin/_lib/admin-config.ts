@@ -131,7 +131,7 @@ export function nextStatusFor(entity: EntityKind, status: string): string {
     campaigns: { pending_review: "approved", approved: "active", active: "successful", successful: "in_build", in_build: "delivered", delayed: "dispute" },
     manualPayments: { pending_finance_review: "verified", verified: "linked_to_campaign", suspicious: "pending_finance_review" },
     refunds: { requested: "in_review", in_review: "approved", approved: "processing", processing: "completed" },
-    settlements: { pending: "approved", approved: "paid", paused: "pending", blocked: "paused" },
+    settlements: { pending: "eligible", eligible: "processing", processing: "settled", paused: "pending", blocked: "paused" },
     complaints: { open: "in_review", in_review: "resolved", escalated: "in_review" },
     comments: { flagged: "hidden", pending_review: "published", hidden: "published", published: "flagged" },
     reviewQueues: { open: "assigned", assigned: "in_review", in_review: "resolved", escalated: "in_review" },

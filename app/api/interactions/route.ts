@@ -8,6 +8,7 @@ import {
   publicEntityExists,
   toggleEntityInteraction,
 } from "@/lib/data/interactions";
+import { consumeRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -37,6 +38,8 @@ export async function POST(req: Request) {
   if (!userId) {
     return NextResponse.json({ message: "برای این کار ابتدا وارد شو." }, { status: 401 });
   }
+  const limit = await consumeRateLimit({ namespace: "interaction-user", identifier: userId, limit: 60, windowSeconds: 10 * 60 });
+  if (!limit.allowed) return rateLimitResponse(limit.retryAfter);
 
   const body = (await req.json().catch(() => ({}))) as { entityType?: string; slug?: string; type?: string };
   if (!isEntityType(body.entityType) || !body.slug || !isInteractionType(body.type)) {

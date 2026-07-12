@@ -14,7 +14,7 @@ import { dbApplyApprovedProductEdit } from "@/lib/data/products";
 
 // Entities backed by real, normalized tables. Everything else in the template
 // DB is persisted generically in `admin_records`.
-const CORE_ENTITIES: EntityKind[] = ["users", "creators", "products", "needs", "campaigns", "payments"];
+const CORE_ENTITIES: EntityKind[] = ["users", "creators", "products", "needs", "campaigns", "payments", "settlements"];
 
 const REVIEW_STATUS = new Set([
   "draft", "pending_review", "needs_edit", "approved", "published", "paused", "rejected", "removed",
@@ -78,7 +78,7 @@ function deriveFinancials(payments: RawPayment[], campaigns: { id: string; title
 // ─── Read: hydrate a template-DB-shaped object from Postgres ──────────────────
 
 async function loadCore() {
-  const [users, creators, products, needs, campaigns, payments, supportTickets, discussions, campaignRewards, campaignOrders] = await Promise.all([
+  const [users, creators, products, needs, campaigns, payments, supportTickets, discussions, campaignRewards, campaignOrders, campaignSettlements] = await Promise.all([
     prisma.user.findMany({ orderBy: { createdAt: "desc" } }),
     prisma.creator.findMany({ include: { user: true }, orderBy: { createdAt: "desc" } }),
     prisma.product.findMany({ orderBy: { createdAt: "desc" } }),
@@ -104,7 +104,14 @@ async function loadCore() {
       orderBy: { createdAt: "desc" },
       take: 2000,
     }),
+    prisma.campaignSettlement.findMany({
+      include: { campaign: { select: { title: true } } },
+      orderBy: { updatedAt: "desc" },
+      take: 1000,
+    }),
   ]);
+
+  const financials = deriveFinancials(payments as unknown as RawPayment[], campaigns);
 
   return {
     users: users.map((u) => ({
@@ -256,7 +263,25 @@ async function loadCore() {
       };
     }),
     // ماژول‌های مالی از پرداخت‌های واقعی مشتق می‌شوند (جایگزین داده‌ی نمونه)
-    ...deriveFinancials(payments as unknown as RawPayment[], campaigns),
+    ...financials,
+    settlements: campaignSettlements.map((settlement) => ({
+      id: settlement.id,
+      title: `تسویه ${settlement.campaign.title}`,
+      status: settlement.status,
+      campaignId: settlement.campaignId,
+      grossAmount: settlement.grossAmount,
+      feeAmount: settlement.feeAmount,
+      netAmount: settlement.netAmount,
+      amount: settlement.netAmount,
+      refundedAmount: settlement.refundedAmount,
+      eligibleAt: settlement.eligibleAt ? fa(settlement.eligibleAt) : "—",
+      processedAt: settlement.processedAt ? fa(settlement.processedAt) : "—",
+      settledAt: settlement.settledAt ? fa(settlement.settledAt) : "—",
+      riskLevel: settlement.status === "rejected" ? "high" : "low",
+      priority: ["eligible", "processing"].includes(settlement.status) ? "important" : "normal",
+      createdAt: fa(settlement.createdAt),
+      updatedAt: fa(settlement.updatedAt),
+    })),
   };
 }
 
@@ -1598,6 +1623,7 @@ const CORE_DELEGATE: Partial<Record<EntityKind, { update: (id: string, status: s
   payments: { find: (id) => prisma.payment.findUnique({ where: { id }, select: { status: true } }) as never, update: (id, status) => prisma.payment.update({ where: { id }, data: { status: status as never } }) },
   users: { find: (id) => prisma.user.findUnique({ where: { id }, select: { status: true } }) as never, update: (id, status) => prisma.user.update({ where: { id }, data: { status } }) },
   creators: { find: (id) => prisma.creator.findUnique({ where: { id }, select: { status: true } }) as never, update: (id, status) => prisma.creator.update({ where: { id }, data: { status } }) },
+  settlements: { find: (id) => prisma.campaignSettlement.findUnique({ where: { id }, select: { status: true } }) as never, update: (id, status) => prisma.campaignSettlement.update({ where: { id }, data: { status, ...(status === "settled" ? { settledAt: new Date(), processedAt: new Date() } : status === "processing" ? { processedAt: new Date() } : {}) } }) },
 };
 
 type ActionParams = {

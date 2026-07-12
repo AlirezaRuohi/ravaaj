@@ -298,19 +298,59 @@ function clearCoverFromGallery(gallery: unknown, oldCover: string): Record<strin
 
 type ProductRow = NonNullable<Awaited<ReturnType<typeof prisma.product.findUnique>>>;
 
-export async function dbListProducts(): Promise<ProductSummary[]> {
-  const [rows, rankMap, growthMap, interactionGroups] = await Promise.all([
-    prisma.product.findMany({
+export type ProductListOptions = {
+  page?: number;
+  pageSize?: number;
+  query?: string;
+  category?: string;
+  sort?: "newest" | "oldest" | "popular";
+};
+
+function publicProductWhere(options: ProductListOptions): Prisma.ProductWhereInput {
+  const query = options.query?.trim();
+  const category = options.category?.trim();
+  return {
+    status: { in: PUBLIC_REVIEW_STATUSES },
+    ...(category ? { category: { equals: category, mode: "insensitive" } } : {}),
+    ...(query ? {
+      OR: [
+        { title: { contains: query, mode: "insensitive" } },
+        { tagline: { contains: query, mode: "insensitive" } },
+        { description: { contains: query, mode: "insensitive" } },
+        { category: { contains: query, mode: "insensitive" } },
+        { creatorName: { contains: query, mode: "insensitive" } },
+      ],
+    } : {}),
+  };
+}
+
+export async function dbCountProducts(options: ProductListOptions = {}) {
+  return prisma.product.count({ where: publicProductWhere(options) });
+}
+
+export async function dbListProducts(options: ProductListOptions = {}): Promise<ProductSummary[]> {
+  const page = Math.max(1, Math.floor(options.page || 1));
+  const pageSize = Math.min(60, Math.max(1, Math.floor(options.pageSize || 24)));
+  const orderBy: Prisma.ProductOrderByWithRelationInput[] = options.sort === "oldest"
+    ? [{ createdAt: "asc" }]
+    : options.sort === "popular"
+      ? [{ reactionCount: "desc" }, { saveCount: "desc" }, { createdAt: "desc" }]
+      : [{ createdAt: "desc" }];
+  const rows = await prisma.product.findMany({
       // «تأیید» ادمین وضعیت را approved و «انتشار» آن را published می‌کند؛ هر دو در فهرست عمومی دیده می‌شوند.
-      where: { status: { in: PUBLIC_REVIEW_STATUSES } },
-      orderBy: { createdAt: "desc" },
+      where: publicProductWhere(options),
+      orderBy,
+      skip: (page - 1) * pageSize,
+      take: pageSize,
       include: { _count: { select: { discussions: true } } },
-    }),
+    });
+  const slugs = rows.map((row) => row.slug);
+  const [rankMap, growthMap, interactionGroups] = await Promise.all([
     computeRanking(),
     computeProductGrowth(),
     prisma.entityInteraction.groupBy({
       by: ["slug", "type"],
-      where: { entityType: "product" },
+      where: { entityType: "product", slug: { in: slugs } },
       _count: { _all: true },
     }),
   ]);
