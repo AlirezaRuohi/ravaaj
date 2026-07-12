@@ -125,6 +125,9 @@ export type SearchableItem = {
   riskType?: Exclude<IdeaRiskKey, "all">;
   rewardType?: Exclude<RewardTypeKey, "all">;
   rewardLabel?: string;
+  interestedCount?: number;
+  testerCount?: number;
+  willingToPayCount?: number;
 
   // Campaign-specific public filters
   campaignStatus?: Exclude<CampaignStatusKey, "all">;

@@ -21,7 +21,7 @@ import {
 } from "@/lib/campaign-taxonomy";
 
 export type ContentEntity = "needs" | "campaigns";
-export type ContentAdminContext = { actorEmail?: string; actorAdminId?: string };
+export type ContentAdminContext = { actorEmail?: string; actorAdminId?: string; ipAddress?: string; userAgent?: string };
 
 type JsonRecord = Record<string, unknown>;
 

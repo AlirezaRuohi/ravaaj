@@ -4,7 +4,7 @@ import { slugify as makeSlug, decodeSlug } from "@/lib/slugify";
 import { saveMediaUpload } from "@/lib/admin/media-management";
 import { writeAdminAudit } from "@/lib/admin/audit-service";
 
-export type ProductAdminContext = { actorEmail?: string; actorAdminId?: string };
+export type ProductAdminContext = { actorEmail?: string; actorAdminId?: string; ipAddress?: string; userAgent?: string };
 
 type JsonRecord = Record<string, unknown>;
 

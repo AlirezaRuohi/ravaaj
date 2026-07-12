@@ -20,7 +20,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ sl
   if (!body.id) return NextResponse.json({ error: "شناسه آپدیت لازم است." }, { status: 400 });
   const result = await dbMutateCampaignSubcontent(slug, userId, { operation: "update.update", id: body.id, item: body });
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
-  return NextResponse.json({ ok: true, ...result }, { status: result.pendingReview ? 202 : 200 });
+  return NextResponse.json({ ...result }, { status: result.pendingReview ? 202 : 200 });
 }
 
 export async function DELETE(request: Request, { params }: { params: Promise<{ slug: string }> }) {
@@ -31,7 +31,7 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ s
   if (!body.id) return NextResponse.json({ error: "شناسه آپدیت لازم است." }, { status: 400 });
   const result = await dbMutateCampaignSubcontent(slug, userId, { operation: "update.remove", id: body.id });
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
-  return NextResponse.json({ ok: true, ...result }, { status: result.pendingReview ? 202 : 200 });
+  return NextResponse.json({ ...result }, { status: result.pendingReview ? 202 : 200 });
 }
 
 export async function POST(request: Request, { params }: { params: Promise<{ slug: string }> }) {
@@ -41,7 +41,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
   const body = (await request.json().catch(() => ({}))) as { title?: string; body?: string };
   const result = await dbMutateCampaignSubcontent(slug, userId, { operation: "update.add", item: body });
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
-  return NextResponse.json({ ok: true, ...result }, { status: result.pendingReview ? 202 : 200 });
+  return NextResponse.json({ ...result }, { status: result.pendingReview ? 202 : 200 });
 }
 
 export async function PUT(request: Request, { params }: { params: Promise<{ slug: string }> }) {
@@ -52,5 +52,5 @@ export async function PUT(request: Request, { params }: { params: Promise<{ slug
   if (!Array.isArray(body.ids)) return NextResponse.json({ error: "ترتیب آپدیت‌ها معتبر نیست." }, { status: 400 });
   const result = await dbMutateCampaignSubcontent(slug, userId, { operation: "update.reorder", ids: body.ids.map(String) });
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
-  return NextResponse.json({ ok: true, ...result }, { status: result.pendingReview ? 202 : 200 });
+  return NextResponse.json({ ...result }, { status: result.pendingReview ? 202 : 200 });
 }

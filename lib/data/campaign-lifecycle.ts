@@ -208,7 +208,7 @@ export async function runCampaignLifecycle(
       endingChecked += 1;
       processedInPage += 1;
       result.endingSoon += 1;
-      nearCursor = nearEndCursor(campaign.endAt, campaign.id);
+      if (campaign.endAt) nearCursor = { endAt: campaign.endAt, id: campaign.id };
     }
     if (processedInPage === rows.length && rows.length < take) {
       nearReachedEnd = true;

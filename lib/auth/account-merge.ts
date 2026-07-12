@@ -403,8 +403,8 @@ export async function mergeUserAccounts(input: {
         avatar: target.avatar ?? source.avatar,
         profileCompleted: target.profileCompleted || source.profileCompleted,
         credit: { increment: source.credit },
-        notificationSettings: mergedNotificationSettings,
-        dashboardShortcuts: mergedDashboardShortcuts,
+        notificationSettings: toJsonValue(mergedNotificationSettings),
+        dashboardShortcuts: toJsonValue(mergedDashboardShortcuts),
         referralCode: target.referralCode ?? source.referralCode,
         referredById:
           target.referredById === source.id

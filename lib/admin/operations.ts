@@ -209,8 +209,8 @@ async function updateUserProfile(p: Payload, ctx: OperationContext): Promise<Ope
   const data: Prisma.UserUpdateInput = {};
   if (p.name !== undefined) data.name = str(p.name) || null;
   if (p.username !== undefined) data.username = str(p.username).toLowerCase() || null;
-  if (p.email !== undefined) {
-    const nextEmail = str(p.email).toLowerCase() || null;
+  const nextEmail = p.email !== undefined ? (str(p.email).toLowerCase() || null) : undefined;
+  if (nextEmail !== undefined) {
     data.email = nextEmail;
     if (nextEmail !== (current.email ?? null)) data.emailVerifiedAt = null;
   }
@@ -218,7 +218,7 @@ async function updateUserProfile(p: Payload, ctx: OperationContext): Promise<Ope
   if (p.bio !== undefined) data.bio = str(p.bio) || null;
   if (Object.keys(data).length === 0) return { ok: false, status: 400, error: "هیچ تغییری وارد نشده است." };
 
-  if (data.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)) {
+  if (nextEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(nextEmail)) {
     return { ok: false, status: 400, error: "ایمیل معتبر نیست." };
   }
 

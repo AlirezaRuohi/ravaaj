@@ -24,7 +24,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
   if (!validKind(body.kind)) return NextResponse.json({ error: "نوع محتوا نامعتبر است." }, { status: 400 });
   const result = await dbMutateCampaignSubcontent(slug, userId, { operation: "content.add", kind: body.kind, item: body });
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
-  return NextResponse.json({ ok: true, ...result, message: result.pendingReview ? "تغییر برای بررسی ادمین ارسال شد." : undefined }, { status: result.pendingReview ? 202 : 200 });
+  return NextResponse.json({ ...result, message: result.pendingReview ? "تغییر برای بررسی ادمین ارسال شد." : undefined }, { status: result.pendingReview ? 202 : 200 });
 }
 
 export async function DELETE(request: Request, { params }: { params: Promise<{ slug: string }> }) {
@@ -35,7 +35,7 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ s
   if (!validKind(body.kind) || !String(body.id ?? "").trim()) return NextResponse.json({ error: "ورودی نامعتبر است." }, { status: 400 });
   const result = await dbMutateCampaignSubcontent(slug, userId, { operation: "content.remove", kind: body.kind, id: String(body.id) });
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
-  return NextResponse.json({ ok: true, ...result, message: result.pendingReview ? "حذف برای بررسی ادمین ارسال شد." : undefined }, { status: result.pendingReview ? 202 : 200 });
+  return NextResponse.json({ ...result, message: result.pendingReview ? "حذف برای بررسی ادمین ارسال شد." : undefined }, { status: result.pendingReview ? 202 : 200 });
 }
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ slug: string }> }) {
@@ -46,7 +46,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ sl
   if (!validKind(body.kind) || !String(body.id ?? "").trim()) return NextResponse.json({ error: "ورودی نامعتبر است." }, { status: 400 });
   const result = await dbMutateCampaignSubcontent(slug, userId, { operation: "content.update", kind: body.kind, id: String(body.id), item: body });
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
-  return NextResponse.json({ ok: true, ...result, message: result.pendingReview ? "ویرایش برای بررسی ادمین ارسال شد." : undefined }, { status: result.pendingReview ? 202 : 200 });
+  return NextResponse.json({ ...result, message: result.pendingReview ? "ویرایش برای بررسی ادمین ارسال شد." : undefined }, { status: result.pendingReview ? 202 : 200 });
 }
 
 export async function PUT(request: Request, { params }: { params: Promise<{ slug: string }> }) {
@@ -57,5 +57,5 @@ export async function PUT(request: Request, { params }: { params: Promise<{ slug
   if (!validKind(body.kind) || !Array.isArray(body.ids)) return NextResponse.json({ error: "ترتیب محتوا معتبر نیست." }, { status: 400 });
   const result = await dbMutateCampaignSubcontent(slug, userId, { operation: "content.reorder", kind: body.kind, ids: body.ids.map(String) });
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
-  return NextResponse.json({ ok: true, ...result, message: result.pendingReview ? "ترتیب جدید برای بررسی ادمین ارسال شد." : undefined }, { status: result.pendingReview ? 202 : 200 });
+  return NextResponse.json({ ...result, message: result.pendingReview ? "ترتیب جدید برای بررسی ادمین ارسال شد." : undefined }, { status: result.pendingReview ? 202 : 200 });
 }

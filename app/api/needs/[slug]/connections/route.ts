@@ -316,11 +316,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
   if (!requestedByUserId) return NextResponse.json({ message: "کاربر درخواست‌کننده مشخص نیست." }, { status: 400 });
   const result = await queueOrApplyNeedConnection(need.slug, { operation: "connect", kind, entitySlug, requestedByUserId }, { isAdmin: actor.isAdmin });
   if (!result.ok) return NextResponse.json({ message: result.error }, { status: result.status });
+  const pendingReview = "pendingReview" in result && result.pendingReview === true;
   return NextResponse.json({
-    ok: true,
     ...result,
-    message: result.pendingReview ? "درخواست اتصال برای بررسی ادمین ثبت شد." : "اتصال ثبت شد.",
-  }, { status: result.pendingReview ? 202 : 200 });
+    message: pendingReview ? "درخواست اتصال برای بررسی ادمین ثبت شد." : "اتصال ثبت شد.",
+  }, { status: pendingReview ? 202 : 200 });
 }
 
 export async function DELETE(request: Request, { params }: { params: Promise<{ slug: string }> }) {
@@ -337,9 +337,9 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ s
   if (!requestedByUserId) return NextResponse.json({ message: "کاربر درخواست‌کننده مشخص نیست." }, { status: 400 });
   const result = await queueOrApplyNeedConnection(need.slug, { operation: "disconnect", kind, entitySlug, requestedByUserId }, { isAdmin: actor.isAdmin });
   if (!result.ok) return NextResponse.json({ message: result.error }, { status: result.status });
+  const pendingReview = "pendingReview" in result && result.pendingReview === true;
   return NextResponse.json({
-    ok: true,
     ...result,
-    message: result.pendingReview ? "درخواست جداسازی برای بررسی ادمین ثبت شد." : "اتصال حذف شد.",
-  }, { status: result.pendingReview ? 202 : 200 });
+    message: pendingReview ? "درخواست جداسازی برای بررسی ادمین ثبت شد." : "اتصال حذف شد.",
+  }, { status: pendingReview ? 202 : 200 });
 }

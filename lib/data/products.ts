@@ -1,4 +1,4 @@
-import { ReviewStatus, type Prisma } from "@prisma/client";
+import { Prisma, ReviewStatus } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { isDeploySafeMediaUrl } from "@/lib/media/public-url";
 import {

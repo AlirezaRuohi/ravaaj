@@ -1,0 +1,15 @@
+07f86ab80658540a3f3fd3f014ceec1e3d5149ebfe2376ad6be52fb884df000e  ./APPLY_PATCH.mjs
+cfc443a5629b9be03123822276d61beed526a353d63b7af3b25b864494b7e02b  ./PATCH-README.md
+083c97a57d657bd924be7fb89a2a6230748599bd954cd726f7f5040e09b2d8b6  ./app/admin/_components/ContentAdminClient.tsx
+e3d1e90b9f9a46363c71f6e8abbd95e2d0ce426ed5b3af006386d3092e5f275b  ./app/admin/_components/ProductAdminClient.tsx
+fcee41d9dd44945dc59a8674eb37e6580a43f9602f304303123364878f78ce01  ./app/api/hamrahi/[slug]/content/route.ts
+3c18319841d221a5f1fc1fe856aed66c3a9b051494638ce4607733a0a65b3b5f  ./app/api/hamrahi/[slug]/updates/route.ts
+27d85d42838634d87652f8a1df1f2964090dbf917810a65d29de7e8daa654613  ./app/api/needs/[slug]/connections/route.ts
+fcb730dabb993c9adef4092bc88f430cd695336d09ae4feae3ea20bf8bc449cb  ./lib/admin/content-management.ts
+c7d796997f9607d3f032a8e83c0812411110acedde7c61e1016ca2546a9c19bb  ./lib/admin/operations.ts
+65f856dc09b50f2302e5d1c10e5601bff1528f394fa56bf0a4720a5045c8b419  ./lib/admin/product-management.ts
+e18ab95d05cc364dece1f57de0957ab2c2c1dfe118398e634a37f0a18a43da53  ./lib/admin/store.ts
+bb900101aec7577927712fd9355722a5d01499323a3572854a090791324b062f  ./lib/auth/account-merge.ts
+b094030ffd30f6d6b22c18eb7e271356906d2dfc9fb705baca4b55c4456edf7e  ./lib/data/campaign-lifecycle.ts
+b9c401e9b757214d230111b930423575fc798db773d19e173246b242f25551e6  ./lib/data/products.ts
+90f45c1cb5ed038116810ab43efd71a0f50170fd3cc02b1738167ccc757d5c8d  ./lib/search-types.ts

@@ -1045,7 +1045,7 @@ export function ContentAdminClient({
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState<UploadSlot | null>(null);
   const [message, setMessage] = useState<{
-    type: "ok" | "error";
+    type: "ok" | "warning" | "error";
     text: string;
   } | null>(null);
 
@@ -2233,7 +2233,7 @@ function ToastNotice({
   message,
   onClose,
 }: {
-  message: { type: "ok" | "error"; text: string };
+  message: { type: "ok" | "warning" | "error"; text: string };
   onClose: () => void;
 }) {
   useEffect(() => {
@@ -2241,6 +2241,7 @@ function ToastNotice({
     return () => window.clearTimeout(timer);
   }, [message.text, onClose]);
   const ok = message.type === "ok";
+  const warning = message.type === "warning";
   return (
     <div
       className="admin-toast fixed bottom-6 left-6 z-[80] max-w-[calc(100vw-3rem)] sm:max-w-md"
@@ -2252,13 +2253,19 @@ function ToastNotice({
           "flex items-start gap-3 rounded-[1.25rem] border bg-white/95 p-4 text-sm font-black shadow-[0_24px_70px_rgba(15,23,42,0.18)] backdrop-blur-xl",
           ok
             ? "border-emerald-100 text-emerald-800"
-            : "border-rose-100 text-rose-800",
+            : warning
+              ? "border-amber-100 text-amber-800"
+              : "border-rose-100 text-rose-800",
         )}
       >
         <span
           className={cn(
             "grid h-9 w-9 shrink-0 place-items-center rounded-2xl",
-            ok ? "bg-emerald-50 text-emerald-600" : "bg-rose-50 text-rose-600",
+            ok
+              ? "bg-emerald-50 text-emerald-600"
+              : warning
+                ? "bg-amber-50 text-amber-600"
+                : "bg-rose-50 text-rose-600",
           )}
         >
           {ok ? (
@@ -2269,7 +2276,7 @@ function ToastNotice({
         </span>
         <div className="min-w-0 flex-1">
           <p className="text-xs text-slate-400">
-            {ok ? "عملیات موفق" : "خطا در عملیات"}
+            {ok ? "عملیات موفق" : warning ? "در انتظار تأیید" : "خطا در عملیات"}
           </p>
           <p className="mt-1 leading-6 text-slate-800">{message.text}</p>
         </div>

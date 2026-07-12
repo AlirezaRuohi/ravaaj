@@ -1270,7 +1270,7 @@ async function getMergedTicket(recordId: string): Promise<AnyRecord | undefined>
         realTicket: true,
       }
     : { id: recordId };
-  const merged = { ...core, ...(overlay ?? {}), id: ticket?.id ?? recordId };
+  const merged: AnyRecord = { ...core, ...(overlay ?? {}), id: ticket?.id ?? recordId };
   merged.messages = normalizeTicketMessages(
     merged.id,
     [
