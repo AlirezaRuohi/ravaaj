@@ -2,9 +2,26 @@ import { prisma } from "@/lib/db/prisma";
 
 export type UserRole = "maker" | "explorer" | "both";
 
+export class UserAccessBlockedError extends Error {
+  status: string;
+
+  constructor(status: string) {
+    super("این حساب امکان ورود ندارد. برای پیگیری با پشتیبانی تماس بگیر.");
+    this.name = "UserAccessBlockedError";
+    this.status = status;
+  }
+}
+
+function assertLoginAllowed(user: { status: string; mergedIntoUserId?: string | null }) {
+  if (user.status !== "active" || user.mergedIntoUserId) {
+    throw new UserAccessBlockedError(user.status);
+  }
+}
+
 export async function findOrCreateUserByPhone(phone: string) {
   const existing = await prisma.user.findUnique({ where: { phone } });
   if (existing) {
+    assertLoginAllowed(existing);
     const user = await prisma.user.update({
       where: { id: existing.id },
       data: { lastLoginAt: new Date(), phoneVerifiedAt: new Date() },
@@ -26,6 +43,7 @@ export async function findOrCreateUserByIdentity(identity: {
     : await prisma.user.findUnique({ where: { email: identity.email! } });
 
   if (existing) {
+    assertLoginAllowed(existing);
     const user = await prisma.user.update({
       where: { id: existing.id },
       data: {

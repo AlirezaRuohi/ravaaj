@@ -1,0 +1,673 @@
+{
+  "project": "Rawag",
+  "patch": "Remaining production fixes with one daily Vercel Hobby cron",
+  "createdAt": "2026-07-12",
+  "paymentTestRouteChanged": false,
+  "paymentTestRoute": "app/api/payments/route.ts",
+  "vercelCron": {
+    "path": "/api/cron/daily-maintenance",
+    "schedule": "23 2 * * *",
+    "frequency": "once daily"
+  },
+  "files": [
+    {
+      "path": ".env.example",
+      "status": "modified",
+      "sha256": "f6af5054fa18810ed8237952a0d087b7fd34af69d209b8fa1ccd45cdac036793",
+      "bytes": 4605
+    },
+    {
+      "path": ".github/workflows/ci.yml",
+      "status": "modified",
+      "sha256": "8b8a8d93489c296cdcced71bf5e3cb0311a017b404cbe2af3089d8cedb7c69c7",
+      "bytes": 1707
+    },
+    {
+      "path": "README.md",
+      "status": "modified",
+      "sha256": "efc81abfbb0fa92874cda3db931917590838053e64bd64bb1bc850fa6d06f85a",
+      "bytes": 11035
+    },
+    {
+      "path": "app/(checkout)/payment/failed/page.tsx",
+      "status": "modified",
+      "sha256": "ad87a56227c2100d9261d11cf6513a408424e623f719ebc6ba1c62ddd4e26d8b",
+      "bytes": 2855
+    },
+    {
+      "path": "app/(checkout)/payment/page.tsx",
+      "status": "modified",
+      "sha256": "2d46b9050d943c49ffe4a1fdcad0b358649f1469a477e97952b5a91c5f796901",
+      "bytes": 2011
+    },
+    {
+      "path": "app/(checkout)/payment/receipt/page.tsx",
+      "status": "modified",
+      "sha256": "e4d6c54a41f4ae4180d0783c1661bba4271b0e2700a12b740b2543a8ca634892",
+      "bytes": 2666
+    },
+    {
+      "path": "app/(checkout)/payment/success/page.tsx",
+      "status": "modified",
+      "sha256": "2e890cee71e4aa0f45071fd3e95d6478720ac4b906e81cb8a0f5e38bc71d124e",
+      "bytes": 4264
+    },
+    {
+      "path": "app/(dashboard)/me/_components/CampaignTrackingDashboardPanel.tsx",
+      "status": "added",
+      "sha256": "92f8235872f7cef7a88b1a5c41fc9dad12ce328856176e5b0f57f8da672b7c4e",
+      "bytes": 24801
+    },
+    {
+      "path": "app/(dashboard)/me/_components/CampaignsDashboardPanel.tsx",
+      "status": "added",
+      "sha256": "3e6783504204c244c103cad9e60e4c0a79d63d44b753377edd728fdbeb0eb3c4",
+      "bytes": 45130
+    },
+    {
+      "path": "app/(dashboard)/me/_components/SupportsDashboardPanel.tsx",
+      "status": "added",
+      "sha256": "7be5e18e3ff142d1c9773681a76676037ce1e54c198c7c281c0ad69bc05f2068",
+      "bytes": 27113
+    },
+    {
+      "path": "app/(dashboard)/me/page.tsx",
+      "status": "modified",
+      "sha256": "8a1d46564c0aed98b8ea92b09e3b5f4f8db0d58225741a7dc3fc97d0ef1b8b10",
+      "bytes": 512504
+    },
+    {
+      "path": "app/admin/_components/ActionHub.tsx",
+      "status": "modified",
+      "sha256": "0821b7d8690bd33def02aa844e3bd6c9cd4f90e3da1d4b0c90e445aad52c9de4",
+      "bytes": 11372
+    },
+    {
+      "path": "app/admin/_components/AdminInlineComments.tsx",
+      "status": "modified",
+      "sha256": "fe364e4340c5d56afcb6586f77a7f74a97a1beaaafbad68c3fbfcb79f1a85fd1",
+      "bytes": 21268
+    },
+    {
+      "path": "app/admin/_components/CommentAdminClient.tsx",
+      "status": "modified",
+      "sha256": "4c504553a11db9d2a3269c3623c1dcb8dfb4f130a32d30a9bcd6601ed27a79ec",
+      "bytes": 25319
+    },
+    {
+      "path": "app/admin/_components/ContentAdminClient.tsx",
+      "status": "modified",
+      "sha256": "5ccc9584a8572f208bdbdecab3882143c4b6ba9944e0a923d3af67fa86b4d84b",
+      "bytes": 148402
+    },
+    {
+      "path": "app/admin/_components/DashboardClient.tsx",
+      "status": "modified",
+      "sha256": "44e13f451cf6d70eb55c8bdf482ce8c29ec50f3445bd2d9f83565f7d68a7af96",
+      "bytes": 9180
+    },
+    {
+      "path": "app/admin/_components/EntityListClient.tsx",
+      "status": "modified",
+      "sha256": "8359f302cf3e329bf9b5069523fabc39f92d52cf758188c623af1cff68716f9f",
+      "bytes": 11083
+    },
+    {
+      "path": "app/admin/_components/MediaAdminClient.tsx",
+      "status": "modified",
+      "sha256": "c3cd76872bd75eee08608b7e1ea7591703bde888230c075e789dcf2af98b25d4",
+      "bytes": 30501
+    },
+    {
+      "path": "app/admin/_components/ProductAdminClient.tsx",
+      "status": "modified",
+      "sha256": "5b1490bcfba5a285d0ba1888fa7b7c66b19f6b39285013d4fcfaac3223a81ef4",
+      "bytes": 164768
+    },
+    {
+      "path": "app/admin/_components/UserAdminClient.tsx",
+      "status": "modified",
+      "sha256": "9d7602c018b778ab6938e87c31e2128d178de709ec3e3d69bff51ed0fbbe2cde",
+      "bytes": 43440
+    },
+    {
+      "path": "app/admin/_components/UserDetailClient.tsx",
+      "status": "modified",
+      "sha256": "19d8f4012f657692faf59f4c67f8032cb705ab9bfb761fa5da6b10e5153a9f37",
+      "bytes": 17955
+    },
+    {
+      "path": "app/api/admin/[[...route]]/route.ts",
+      "status": "modified",
+      "sha256": "b8e9bb22b99b554750ce807d68e98db29e893f113974c9480e24b7d88ae28b65",
+      "bytes": 86043
+    },
+    {
+      "path": "app/api/auth/email/verify/route.ts",
+      "status": "modified",
+      "sha256": "f3e69a68e79a8c6901f0421d391afaad038c38f37eb03ba69d014d33a4869795",
+      "bytes": 3021
+    },
+    {
+      "path": "app/api/auth/phone/request/route.ts",
+      "status": "added",
+      "sha256": "cf688e1e9b51ac155aaf55a696509c9495d5bad5661c8c313d5046bbd2ed9a26",
+      "bytes": 2538
+    },
+    {
+      "path": "app/api/auth/phone/verify/route.ts",
+      "status": "added",
+      "sha256": "e2cfd3cc92cd10e5f2a001f0a421afddde2460b082543fc9a9f9673f123d60dd",
+      "bytes": 2782
+    },
+    {
+      "path": "app/api/auth/profile/route.ts",
+      "status": "modified",
+      "sha256": "34dbcc424a29728768a3b7b1b0e51e0fed4f8f39a09ff09d6df7687ceb7d152c",
+      "bytes": 3767
+    },
+    {
+      "path": "app/api/auth/verify-otp/route.ts",
+      "status": "modified",
+      "sha256": "3909bece2db1cc92cd7176781a87529732a44074dbc7f4ddb0663192fe135da2",
+      "bytes": 2934
+    },
+    {
+      "path": "app/api/campaign-settlements/[id]/process/route.ts",
+      "status": "modified",
+      "sha256": "1c9536baa80121e0def57b8f5eed220f13772812f8f3a899cac1b133891b32c0",
+      "bytes": 1804
+    },
+    {
+      "path": "app/api/campaign-stop-requests/[id]/review/route.ts",
+      "status": "modified",
+      "sha256": "136fb090f7be44146b92de53fdc47813dcb57b99a63619693d9f60140d12bdd5",
+      "bytes": 2361
+    },
+    {
+      "path": "app/api/campaigns/[slug]/discussion-settings/route.ts",
+      "status": "modified",
+      "sha256": "3158ff476d4dc44ae80e80d447006906384b79d30b596d4c0aa467d24c021383",
+      "bytes": 1222
+    },
+    {
+      "path": "app/api/cron/campaign-lifecycle/route.ts",
+      "status": "modified",
+      "sha256": "411852c73b881838accc8e66640f3fe422a6f0cf826d7abefe0aa2ccdd95e38c",
+      "bytes": 400
+    },
+    {
+      "path": "app/api/cron/daily-maintenance/route.ts",
+      "status": "added",
+      "sha256": "5496633fdb6e629dc6d56cbf58b1441add60726ee4dd64dbda13ce9e75afeb5c",
+      "bytes": 1493
+    },
+    {
+      "path": "app/api/cron/media-maintenance/route.ts",
+      "status": "added",
+      "sha256": "69c55307928fc300c5cbcd1044aadf12194713dd97e38136fc6f0ba07180073b",
+      "bytes": 378
+    },
+    {
+      "path": "app/api/hamrahi/[slug]/content/route.ts",
+      "status": "modified",
+      "sha256": "49dbfbafdcbfe22ce89e43ee6b4ca085a8e95d664794785cd6eabfd58508888c",
+      "bytes": 4590
+    },
+    {
+      "path": "app/api/hamrahi/[slug]/route.ts",
+      "status": "modified",
+      "sha256": "0f7d2f6e67f79c304f4804e3f34835b5cbd646871ea98354c7c367e08b6059a8",
+      "bytes": 2312
+    },
+    {
+      "path": "app/api/hamrahi/[slug]/updates/route.ts",
+      "status": "modified",
+      "sha256": "7f51f8f090cdc7770844144b942ff48549f9457edfd0075ca1d11ef10047ab2b",
+      "bytes": 3704
+    },
+    {
+      "path": "app/api/health/ready/route.ts",
+      "status": "added",
+      "sha256": "7d112f850a82ebe0dd4a8a4460430a1429a2d31a7e9028e756cb4cc5237f995e",
+      "bytes": 8935
+    },
+    {
+      "path": "app/api/health/route.ts",
+      "status": "modified",
+      "sha256": "34537494f596625c400db500a8312bb8cbffac452a25606803fe740f3421b011",
+      "bytes": 377
+    },
+    {
+      "path": "app/api/launch-reminders/route.ts",
+      "status": "modified",
+      "sha256": "fdb8d7c7389314fd79baf169f368daa8b33c38fdda1569b03e18a807f9a79471",
+      "bytes": 3851
+    },
+    {
+      "path": "app/api/me/interactions/route.ts",
+      "status": "modified",
+      "sha256": "dccc9ade5201b3dab5584b8345039d109cf9705f239d0f40344018c62a71d540",
+      "bytes": 1086
+    },
+    {
+      "path": "app/api/media-failures/route.ts",
+      "status": "modified",
+      "sha256": "1a4a0dc326ef370f9626ae13a93a1debf150ab6d0f7b44b791fe107b9579853f",
+      "bytes": 2271
+    },
+    {
+      "path": "app/api/needs/[slug]/connections/route.ts",
+      "status": "modified",
+      "sha256": "9861c7aaa6f47a66088ef2d87074a41d58d814060496fb845dcf0ffc168691c3",
+      "bytes": 14154
+    },
+    {
+      "path": "app/api/needs/[slug]/route.ts",
+      "status": "modified",
+      "sha256": "de5104fdfe201254374ce12a38b240cd6612ded0eec2d0eb3ae5151e091577ce",
+      "bytes": 2904
+    },
+    {
+      "path": "app/api/products/[slug]/route.ts",
+      "status": "modified",
+      "sha256": "6f35e3eaa4ffca633dd10a575a3bf070477789236e32b6e7916fc47d0052a51f",
+      "bytes": 3382
+    },
+    {
+      "path": "app/api/search/items/route.ts",
+      "status": "added",
+      "sha256": "8409df2455f580db8170ff117a385249b918f700669a9573eee8fdb9a3515ce1",
+      "bytes": 2006
+    },
+    {
+      "path": "app/api/upload/route.ts",
+      "status": "modified",
+      "sha256": "0effe3d5cfee7038d20919ef3d4b3872019249c25b6a39b9b5f6c63222fa590a",
+      "bytes": 2691
+    },
+    {
+      "path": "app/auth/page.tsx",
+      "status": "modified",
+      "sha256": "b4cfc43b3edc178ec50f4aab3123986dc406ea824af6ec764ed7124dd741769d",
+      "bytes": 3111
+    },
+    {
+      "path": "app/contact/layout.tsx",
+      "status": "modified",
+      "sha256": "4d95d21c0b0d6c1c47d86c3d966e594c6d5b238cdd42f1d945ebf6ee2c344e49",
+      "bytes": 2608
+    },
+    {
+      "path": "app/faq/page.tsx",
+      "status": "modified",
+      "sha256": "a833c2d813057167f2cbed8b6b8732c77c36b186903ad339555566ab4670a6a2",
+      "bytes": 4056
+    },
+    {
+      "path": "app/guide/[slug]/page.tsx",
+      "status": "modified",
+      "sha256": "de595bad624b56157ebb3fd1a623a4bad1bdfb08ae00301350885612cbffbf6d",
+      "bytes": 45565
+    },
+    {
+      "path": "app/guide/page.tsx",
+      "status": "modified",
+      "sha256": "e1f10b9c49ea631e15c68104c8b50124dd27c4a6a365c73309457684781f28ba",
+      "bytes": 15313
+    },
+    {
+      "path": "app/hamrahi/[slug]/layout.tsx",
+      "status": "modified",
+      "sha256": "754eefaccc354db6aaebdfd469ead8efb9a96573057755995d7c1eeb88f24e16",
+      "bytes": 2056
+    },
+    {
+      "path": "app/hamrahi/[slug]/page.tsx",
+      "status": "modified",
+      "sha256": "48d1bd728e719fcb716ba3886745056decb8e052ed6a6fffb01e8716f4c1ee80",
+      "bytes": 102585
+    },
+    {
+      "path": "app/hamrahi/layout.tsx",
+      "status": "modified",
+      "sha256": "9294c5c3c76441207acaad4c71bd15d20a27e3c8a564da05440abba6551bcc82",
+      "bytes": 2908
+    },
+    {
+      "path": "app/needs/[slug]/page.tsx",
+      "status": "modified",
+      "sha256": "71c45bf5444636ae34c410354d5213182545c113c58d58e878272bf22c6fec1b",
+      "bytes": 125860
+    },
+    {
+      "path": "app/needs/layout.tsx",
+      "status": "modified",
+      "sha256": "6107033340ef40938ad031710653d9419223a11741e2807c3da15fe659c181a3",
+      "bytes": 7932
+    },
+    {
+      "path": "app/privacy/page.tsx",
+      "status": "modified",
+      "sha256": "1574b0bbd5f5a957c73e97557bde3de6d454ca96b87c281e9604f61f1aceed73",
+      "bytes": 32481
+    },
+    {
+      "path": "app/products/[slug]/page.tsx",
+      "status": "modified",
+      "sha256": "3b19203dffd8d2f4e73dc2e527d7d41accea4842bf880ffeffb8d71a6e67d968",
+      "bytes": 2757
+    },
+    {
+      "path": "app/products/layout.tsx",
+      "status": "modified",
+      "sha256": "c9c7599284b6a6ba8907aef0a10d9dff4946a3e07215677eba29c5a7e1c7edc6",
+      "bytes": 4108
+    },
+    {
+      "path": "app/removed/[entity]/[slug]/route.ts",
+      "status": "added",
+      "sha256": "8031ff0e133b0543212734089ee86c3e0faaa747ddfd0aab677e3eab148bcddd",
+      "bytes": 2007
+    },
+    {
+      "path": "app/search/page.tsx",
+      "status": "modified",
+      "sha256": "e9aef42620246c68bffbc95bdcc3635b1a33197b5458a6b4c046f5db64ad11ca",
+      "bytes": 5511
+    },
+    {
+      "path": "app/terms/layout.tsx",
+      "status": "modified",
+      "sha256": "2c6e8abc418c8c9f8d74aac62998e1a081a34396494c1b9385fd1310805527f7",
+      "bytes": 4685
+    },
+    {
+      "path": "app/weekly-discovery/page.tsx",
+      "status": "modified",
+      "sha256": "43bca09617a5c9ddc6e58f60a062aba55fe8c7c44c93295fe28f5b5d7b4eb164",
+      "bytes": 60665
+    },
+    {
+      "path": "components/ravaj-search-page.tsx",
+      "status": "modified",
+      "sha256": "f281011d39aac3d27c6b9dd71581757df9415510e32286d77b0bed8def181876",
+      "bytes": 103046
+    },
+    {
+      "path": "components/ravaj-search/types.ts",
+      "status": "modified",
+      "sha256": "5a84dd13bcc6346f291f366bedcc10c2eda1a52328bb126a62c51c5e0bf56395",
+      "bytes": 3576
+    },
+    {
+      "path": "components/ravaj-search/utils.tsx",
+      "status": "modified",
+      "sha256": "e20ac8d879038f32f1b4ec77cac4682ae4519c6ce032707e903cb914638b518f",
+      "bytes": 19762
+    },
+    {
+      "path": "lib/admin/approval-service.ts",
+      "status": "added",
+      "sha256": "6257f8e987d9290680484d5dda7d6bf386f46dc40749e8f65dbcad7ad5e85b69",
+      "bytes": 15393
+    },
+    {
+      "path": "lib/admin/audit-service.ts",
+      "status": "added",
+      "sha256": "3f0c972bd16f3030d69107bb436fe42bd53a6f6296d0098afd85d349756069a2",
+      "bytes": 4992
+    },
+    {
+      "path": "lib/admin/campaign-sensitive-actions.ts",
+      "status": "added",
+      "sha256": "db92ccb0f970940e8a95c1e18e3fa9705789a850e9ab8e6ad7f318d1df12e952",
+      "bytes": 7862
+    },
+    {
+      "path": "lib/admin/content-management.ts",
+      "status": "modified",
+      "sha256": "0455bb6b208f912f221d30f178ca6d0d34e3f8eae1ca79ba02c485ae286ca175",
+      "bytes": 59851
+    },
+    {
+      "path": "lib/admin/core-entity-query.ts",
+      "status": "added",
+      "sha256": "76ce6fb80f71c5586e294dbd488f8de0625bc385453818a47424b2126c3d51c1",
+      "bytes": 13880
+    },
+    {
+      "path": "lib/admin/media-management.ts",
+      "status": "modified",
+      "sha256": "8399660e1afb133b51eb3669dc92705f83d5027df034d1ce44d9dabde2959635",
+      "bytes": 40850
+    },
+    {
+      "path": "lib/admin/operations.ts",
+      "status": "modified",
+      "sha256": "7a5dc8efe91cfdcfc9108b6ab3d3aa4662313ceba00f1c34f7daaa5b29459af2",
+      "bytes": 14354
+    },
+    {
+      "path": "lib/admin/product-management.ts",
+      "status": "modified",
+      "sha256": "25e32fe5b4a284ef81244dc609df5f45716572f6e97369745dfd0a952fcd3103",
+      "bytes": 34623
+    },
+    {
+      "path": "lib/admin/store.ts",
+      "status": "modified",
+      "sha256": "9c09743152b2453573dae0a6e9ec1d554bc73e2b1c7633429da4ad292e1b158d",
+      "bytes": 101659
+    },
+    {
+      "path": "lib/auth/account-merge.ts",
+      "status": "modified",
+      "sha256": "615bbff87aa03a2d91a3b9c515c1b8cc3beae86ab789ca39deaadc0f205dc24d",
+      "bytes": 17114
+    },
+    {
+      "path": "lib/auth/admin-mfa.ts",
+      "status": "modified",
+      "sha256": "c0821d069891dec56ee5bb7185a6ea2323ca2e02c24ca7f534e3102b524eb1c0",
+      "bytes": 2428
+    },
+    {
+      "path": "lib/auth/admin-rbac.ts",
+      "status": "modified",
+      "sha256": "4e912451bcb38502e04f1f03ed4ee4f2e3eca9bb35724e183681fbfa8ac9ac1b",
+      "bytes": 15999
+    },
+    {
+      "path": "lib/auth/delivery.ts",
+      "status": "modified",
+      "sha256": "3e4712f8f9513e33a5f39dd15127fa814ec477368b4b030a7ba4a295e088ccb1",
+      "bytes": 4023
+    },
+    {
+      "path": "lib/auth/otp.ts",
+      "status": "modified",
+      "sha256": "c20fe2f10505126a0c528751d3cdd5d41aa487f1229862406d8ac306aea9075f",
+      "bytes": 2433
+    },
+    {
+      "path": "lib/auth/session.ts",
+      "status": "modified",
+      "sha256": "573b4f21504fb50654ca00e9c55780a0b78e8ab4691fde8af770c74b70e8efae",
+      "bytes": 4631
+    },
+    {
+      "path": "lib/auth/users.ts",
+      "status": "modified",
+      "sha256": "fa5cc1397ecba6c0c15fac613cd1632f2f4d2a3a80f451707c7aeeeebe16f22e",
+      "bytes": 2429
+    },
+    {
+      "path": "lib/campaign-operations.test.ts",
+      "status": "modified",
+      "sha256": "6997c9d9e8c45c25e346ad84a9ae72c4dc8a3434c7865a4ef16d41cb90ed0902",
+      "bytes": 3217
+    },
+    {
+      "path": "lib/communications/sms.ts",
+      "status": "modified",
+      "sha256": "70e8f29bc038129a309a06fb99b2ed1f2a19243f89d3c3d0fc5d4d936d5e6141",
+      "bytes": 1223
+    },
+    {
+      "path": "lib/data/campaign-lifecycle.ts",
+      "status": "modified",
+      "sha256": "a0b89bb48f542f8872cdc4fd6fcd185534609aba86954748e9bcdb6b28b7c741",
+      "bytes": 15653
+    },
+    {
+      "path": "lib/data/campaigns.ts",
+      "status": "modified",
+      "sha256": "b1f9fd56590eba60ab60c8eb683691c0b375239aa2394b1187db34e91d8ad3a5",
+      "bytes": 82061
+    },
+    {
+      "path": "lib/data/content-review.ts",
+      "status": "modified",
+      "sha256": "42ac42d819690ec95cf4f861a4896993473133f2e94b93fec15ef733541ead44",
+      "bytes": 3929
+    },
+    {
+      "path": "lib/data/launch-reminder-delivery.ts",
+      "status": "modified",
+      "sha256": "8c71ce0a08f525225b40282208ffae91f417ccf97e77f0cb106a9d4b4f3eaac0",
+      "bytes": 5456
+    },
+    {
+      "path": "lib/data/need-connections.ts",
+      "status": "added",
+      "sha256": "9265a2dbd9fa8749d74e8c34f43367f87dcbb82b17b6d8cf9fa70b6b4ed2d61a",
+      "bytes": 10358
+    },
+    {
+      "path": "lib/data/needs.ts",
+      "status": "modified",
+      "sha256": "4c95d7a06cc373653903687c59427f3ac1532aae2224af2df7b857d1a013cf09",
+      "bytes": 34130
+    },
+    {
+      "path": "lib/data/products.ts",
+      "status": "modified",
+      "sha256": "4c1beed9efda62d6b554cf0aceb013913ef78307e65d9781c2981f801f5a9308",
+      "bytes": 76410
+    },
+    {
+      "path": "lib/data/public-search.ts",
+      "status": "modified",
+      "sha256": "1074d27fda40e3a512ded9c3b188f42d97420237e89d35fd05be7781d2086f0e",
+      "bytes": 23098
+    },
+    {
+      "path": "lib/data/weekly-discovery-settings.ts",
+      "status": "modified",
+      "sha256": "4667d0f11c87bbc10b004adcbd575e7cc150b15167aa1eae246669d0cfe839d6",
+      "bytes": 3432
+    },
+    {
+      "path": "lib/maintenance/daily-maintenance-config.test.ts",
+      "status": "added",
+      "sha256": "0d9e1a42c1d599ee8a43ccdcf8c39fbce3b98fcdef5db73951e6ff67f52afc16",
+      "bytes": 1390
+    },
+    {
+      "path": "lib/maintenance/daily-maintenance.ts",
+      "status": "added",
+      "sha256": "1f24e85d7a375c027eac127515c5f761e42ebdb11fe0143a8708b41df453bdff",
+      "bytes": 8298
+    },
+    {
+      "path": "lib/media/ownership-policy.test.ts",
+      "status": "modified",
+      "sha256": "2bbbbbd2100c59ba26619361e17164f261238d0e1f6e19ea03da94ff45a9c7f6",
+      "bytes": 1712
+    },
+    {
+      "path": "lib/media/ownership-policy.ts",
+      "status": "modified",
+      "sha256": "e84bb6203d21566f8b8b955e2e60e3bb2ee3f989ba8237d7010f147e1403df2a",
+      "bytes": 2451
+    },
+    {
+      "path": "lib/media/reconcile.ts",
+      "status": "modified",
+      "sha256": "56f5062cacf688a91f22fbd07daa97a525e297a08a3dabcfc1b248a6856e0a29",
+      "bytes": 4127
+    },
+    {
+      "path": "lib/media/references.ts",
+      "status": "modified",
+      "sha256": "c954e66fa22b753c5a19475fde5c6cb48cc6fda2edf09ce8e38cabc8b6661209",
+      "bytes": 6918
+    },
+    {
+      "path": "lib/media/upload-quota.ts",
+      "status": "added",
+      "sha256": "fd7934aeea44802b374dbffb32a02b6b96e6b0084d41c7ad12d1b3319da78d9a",
+      "bytes": 3329
+    },
+    {
+      "path": "lib/seo/json-ld.ts",
+      "status": "added",
+      "sha256": "d8b1342948c309b4f8e61bb1626a4aa90c1af40a878dbdaed5d7e2551d2a2627",
+      "bytes": 252
+    },
+    {
+      "path": "next.config.ts",
+      "status": "modified",
+      "sha256": "28c037a7f38806f02f71fb57ae71481c7ae1e648ef1bbcf21c5f48694c28ab2a",
+      "bytes": 1919
+    },
+    {
+      "path": "package.json",
+      "status": "modified",
+      "sha256": "8932c970b66a53dbb3ae9efc2519fa0032f670a183bbcaf4bb6344e6bae5eca2",
+      "bytes": 3147
+    },
+    {
+      "path": "prisma/migrations/20260712113000_reset_legacy_email_verification_and_json_indexes/migration.sql",
+      "status": "added",
+      "sha256": "fc191223eb5519336cab3b0d206f161cb24ae32b278fbe4dd72f2b8cfec682fa",
+      "bytes": 1022
+    },
+    {
+      "path": "prisma/migrations/20260712123000_add_public_search_documents/migration.sql",
+      "status": "added",
+      "sha256": "26ae83fd19feaa4804538f0e123bb41a4990afcd8a4ed9fe137eb9a5052e2079",
+      "bytes": 1694
+    },
+    {
+      "path": "scripts/verify-database-backup.ts",
+      "status": "modified",
+      "sha256": "931d5d2cbf37a1a2dea315f653229ef0da6816ce041e78e5c83aeec3e7d157f0",
+      "bytes": 3586
+    },
+    {
+      "path": "tests/integration/content-integrity.test.ts",
+      "status": "modified",
+      "sha256": "cfbd4436944a2b082be190c67c3b0303ac1ad661890521c86b6f6764104abb2f",
+      "bytes": 14543
+    },
+    {
+      "path": "vercel.json",
+      "status": "modified",
+      "sha256": "be704b971e4c88e3cb9acea3b392648f3080322ca3895e9197ec72a709ad0c35",
+      "bytes": 445
+    }
+  ],
+  "deletedFiles": [
+    "package-lock.json"
+  ],
+  "validation": {
+    "typescriptSyntaxFilesChecked": 398,
+    "typescriptSyntaxErrors": 0,
+    "independentTestsPassed": 40,
+    "gitDiffCheck": "passed",
+    "paymentTestRoute": "unchanged",
+    "fullInstallLintTypecheckBuild": "not run because package registry DNS was unavailable in this environment; CI is configured to run them"
+  }
+}

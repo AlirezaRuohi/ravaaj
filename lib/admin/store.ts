@@ -1,6 +1,9 @@
-import crypto from "crypto";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
+import { writeAdminAudit } from "@/lib/admin/audit-service";
+import { createApprovalRequest } from "@/lib/admin/approval-service";
+import { revokeUserSessions } from "@/lib/auth/session";
+import { ENTITY_TO_SLUG, requiredPermissionsForSlug } from "@/lib/auth/admin-rbac";
 import { dbCreateNotification } from "@/lib/data/notifications";
 import { validatePhone } from "@/lib/auth/phone";
 import {
@@ -13,6 +16,7 @@ import { FULFILLMENT_STATUSES } from "@/lib/campaign-finance";
 import { dbApplyApprovedProductEdit } from "@/lib/data/products";
 import { dbApplyApprovedNeedEdit } from "@/lib/data/needs";
 import { dbApplyApprovedCampaignEdit } from "@/lib/data/campaigns";
+import { markManagedMediaAttachedFromValue } from "@/lib/admin/media-management";
 
 // Entities backed by real, normalized tables. Everything else in the template
 // DB is persisted generically in `admin_records`.
@@ -301,8 +305,8 @@ async function loadAuditLogs(): Promise<AnyRecord[]> {
   return audits.map((a) => ({
     id: a.id, actorAdminId: a.actorEmail ?? a.actorAdminId ?? "system", actionType: a.actionType,
     targetType: a.targetEntity, targetId: a.targetId, beforeValue: JSON.stringify(a.beforeValue ?? {}),
-    afterValue: JSON.stringify(a.afterValue ?? {}), reason: a.reason ?? "", ipAddress: a.ipAddress ?? "127.0.0.1",
-    userAgent: a.userAgent ?? "admin-panel", createdAt: a.createdAt.toISOString(),
+    afterValue: JSON.stringify(a.afterValue ?? {}), reason: a.reason ?? "", ipAddress: a.ipAddress ?? "—",
+    userAgent: a.userAgent ?? "—", createdAt: a.createdAt.toISOString(),
     hash: a.hash ?? undefined, previousHash: a.previousHash ?? undefined,
   }));
 }
@@ -383,7 +387,12 @@ export async function loadDb(): Promise<RavajTemplateDb> {
 
 
 
-type AdminRecordMutationContext = { actorEmail?: string; actorAdminId?: string };
+export type AdminRecordMutationContext = {
+  actorEmail?: string;
+  actorAdminId?: string;
+  ipAddress?: string;
+  userAgent?: string;
+};
 type MutationResult =
   | { ok: true; status?: number; message: string; data?: AnyRecord }
   | { ok: false; status: number; error: string };
@@ -414,32 +423,11 @@ function stripUndefined(record: AnyRecord): AnyRecord {
   return Object.fromEntries(Object.entries(record).filter(([, value]) => value !== undefined));
 }
 
-async function writeAdminRecordAudit(
+export async function writeAdminRecordAudit(
   ctx: AdminRecordMutationContext,
   audit: { actionType: string; targetEntity: string; targetId: string; before?: unknown; after?: unknown; reason?: string | null },
 ) {
-  const last = await prisma.adminAuditLog.findFirst({ orderBy: { createdAt: "desc" } });
-  const previousHash = last?.hash ?? "GENESIS";
-  const hash = crypto
-    .createHash("sha256")
-    .update(`${previousHash}|${audit.targetEntity}|${audit.targetId}|${audit.actionType}|${Date.now()}`)
-    .digest("hex");
-  return prisma.adminAuditLog.create({
-    data: {
-      actorAdminId: ctx.actorAdminId ?? null,
-      actorEmail: ctx.actorEmail ?? null,
-      actionType: audit.actionType,
-      targetEntity: audit.targetEntity,
-      targetId: audit.targetId,
-      beforeValue: (audit.before ?? {}) as object,
-      afterValue: (audit.after ?? {}) as object,
-      reason: audit.reason ?? null,
-      ipAddress: "127.0.0.1",
-      userAgent: "admin-panel",
-      previousHash,
-      hash,
-    },
-  });
+  return writeAdminAudit(ctx, audit);
 }
 
 
@@ -799,17 +787,18 @@ export async function deleteAdminComment(id: string, ctx: AdminRecordMutationCon
   if (!rec) return { ok: false, status: 404, error: "کامنت پیدا نشد." };
 
   const before = rec.data as AnyRecord;
-  await prisma.adminRecord.delete({ where: { id: rec.id } });
+  const after = { ...before, status: "removed", moderationStatus: "removed", deletedAt: new Date().toISOString() };
+  await prisma.adminRecord.update({ where: { id: rec.id }, data: { status: "removed", data: after } });
   await writeAdminRecordAudit(ctx, {
     actionType: "comment_delete",
     targetEntity: "comments",
     targetId: recordId,
     before,
-    after: { deleted: true },
+    after,
     reason: cleanStr(reason) || "حذف کامنت توسط ادمین",
   });
 
-  return { ok: true, message: "کامنت حذف شد.", data: { id: recordId, deleted: true } };
+  return { ok: true, message: "کامنت از نمایش عمومی حذف شد.", data: { id: recordId, deleted: true } };
 }
 
 function normalizeUserStatus(value: unknown): string {
@@ -1005,8 +994,43 @@ async function findUserProfile(id: string): Promise<AnyRecord | undefined> {
   return rec?.data as AnyRecord | undefined;
 }
 async function getMergedUser(id: string): Promise<AnyRecord | undefined> {
-  const db = await loadDb();
-  return (db.users as AnyRecord[]).find((user) => String(user.id).toLowerCase() === id.toLowerCase());
+  const [user, profile] = await Promise.all([
+    prisma.user.findFirst({ where: { id: { equals: id, mode: "insensitive" } } }),
+    findUserProfile(id),
+  ]);
+  if (!user && !profile) return undefined;
+  const core: AnyRecord = user
+    ? {
+        id: user.id,
+        name: user.name ?? "بدون نام",
+        title: user.name ?? user.phone ?? user.email ?? "بدون نام",
+        username: user.username ?? "",
+        displayName: user.name ?? user.username ?? user.phone ?? user.email ?? "کاربر رواج",
+        status: user.status,
+        role: user.role ?? "explorer",
+        userRole: user.role ?? "explorer",
+        userRoleLabel: userRoleLabel(user.role ?? "explorer"),
+        phone: user.phone ?? "",
+        maskedPhone: maskPhone(user.phone),
+        email: user.email ?? "",
+        phoneVerified: Boolean(user.phoneVerifiedAt),
+        emailVerified: Boolean(user.emailVerifiedAt),
+        city: user.city ?? "",
+        bio: user.bio ?? "",
+        avatarUrl: user.avatar ?? "",
+        avatar: user.avatar ?? "",
+        credit: user.credit,
+        profileCompleted: user.profileCompleted,
+        verified: user.profileCompleted,
+        riskLevel: user.riskLevel,
+        referralCode: user.referralCode ?? "",
+        referredById: user.referredById ?? "",
+        lastLoginAt: user.lastLoginAt ? fa(user.lastLoginAt) : "—",
+        createdAt: fa(user.createdAt),
+        updatedAt: fa(user.updatedAt),
+      }
+    : { id };
+  return { ...core, ...(profile ?? {}), id: user?.id ?? id };
 }
 
 export async function createAdminUser(body: Record<string, unknown>, ctx: AdminRecordMutationContext): Promise<MutationResult> {
@@ -1063,7 +1087,18 @@ export async function updateAdminUser(id: string, body: Record<string, unknown>,
     const coreData = coreUserDataFromProfile(next);
     const existing = await prisma.user.findUnique({ where: { id: recordId } });
     if (existing) {
-      await prisma.user.update({ where: { id: recordId }, data: coreData as never });
+      const identityResets = {
+        ...(Object.prototype.hasOwnProperty.call(body, "email") && normalizeEmail(body.email) !== normalizeEmail(existing.email)
+          ? { emailVerifiedAt: null }
+          : {}),
+        ...(Object.prototype.hasOwnProperty.call(body, "phone") && cleanStr(body.phone) !== cleanStr(existing.phone)
+          ? { phoneVerifiedAt: null }
+          : {}),
+      };
+      await prisma.user.update({ where: { id: recordId }, data: { ...coreData, ...identityResets } as never });
+      if ("emailVerifiedAt" in identityResets) next.emailVerified = false;
+      if ("phoneVerifiedAt" in identityResets) next.phoneVerified = false;
+      if (cleanStr(next.status) !== "active") await revokeUserSessions(recordId).catch(() => undefined);
     } else {
       // Converts old admin-only records from the previous panel versions into real auth users.
       await prisma.user.create({ data: { id: recordId, ...coreData } as never });
@@ -1087,51 +1122,16 @@ export async function updateAdminUser(id: string, body: Record<string, unknown>,
   }
 }
 
-export async function deleteAdminUser(id: string, ctx: AdminRecordMutationContext, reason?: string, mode: "soft" | "hard" = "soft"): Promise<MutationResult> {
+export async function deleteAdminUser(id: string, ctx: AdminRecordMutationContext, reason?: string, _mode: "soft" | "hard" = "soft"): Promise<MutationResult> {
   const recordId = cleanStr(id);
   if (!recordId) return { ok: false, status: 400, error: "شناسه کاربر معتبر نیست." };
   const before = await getMergedUser(recordId) ?? await findUserProfile(recordId);
   if (!before) return { ok: false, status: 404, error: "کاربر پیدا نشد." };
-  const deleteReason = cleanStr(reason) || (mode === "hard" ? "حذف دائمی کاربر توسط ادمین" : "حذف نمایشی کاربر توسط ادمین");
-
-  if (mode === "hard") {
-    const coreUser = await prisma.user.findUnique({ where: { id: recordId } }).catch(() => null);
-    let hardDeleted = false;
-    if (coreUser) {
-      hardDeleted = Boolean(await prisma.user.delete({ where: { id: recordId } }).then(() => true).catch(() => false));
-    } else {
-      hardDeleted = true;
-    }
-
-    if (hardDeleted) {
-      await prisma.adminRecord.deleteMany({ where: { entity: "userAdminProfiles", recordId: { equals: recordId, mode: "insensitive" } } }).catch(() => undefined);
-      await writeAdminRecordAudit(ctx, {
-        actionType: "user_hard_delete",
-        targetEntity: "users",
-        targetId: recordId,
-        before,
-        after: { id: recordId, deleted: true, hardDeleted: true },
-        reason: deleteReason,
-      });
-      return { ok: true, message: "کاربر به‌صورت دائمی حذف شد.", data: { id: recordId, deleted: true, hardDeleted: true } };
-    }
-
-    const fallback = buildUserProfileRecord(recordId, { ...before, status: "removed", restrictionReason: deleteReason }, before);
-    await prisma.user.update({ where: { id: recordId }, data: { status: "removed" } }).catch(() => undefined);
-    await upsertUserProfile(recordId, { ...fallback, hardDeleteBlocked: true });
-    await writeAdminRecordAudit(ctx, {
-      actionType: "user_hard_delete_fallback_soft_delete",
-      targetEntity: "users",
-      targetId: recordId,
-      before,
-      after: { ...fallback, hardDeleted: false },
-      reason: "حذف دائمی به دلیل وابستگی دیتابیس به حذف نمایشی تبدیل شد: " + deleteReason,
-    });
-    return { ok: true, message: "به دلیل وجود وابستگی دیتابیس، حذف دائمی ممکن نبود و کاربر به حذف نمایشی منتقل شد.", data: { ...fallback, hardDeleted: false } };
-  }
+  const deleteReason = cleanStr(reason) || "حذف نمایشی کاربر توسط ادمین";
 
   const next = buildUserProfileRecord(recordId, { ...before, status: "removed", restrictionReason: deleteReason }, before);
   await prisma.user.update({ where: { id: recordId }, data: { status: "removed" } }).catch(() => undefined);
+  await revokeUserSessions(recordId).catch(() => undefined);
   await upsertUserProfile(recordId, next);
   await writeAdminRecordAudit(ctx, {
     actionType: "user_soft_delete",
@@ -1243,12 +1243,47 @@ async function notifyTicketAnswered(ticket: { id: string; userId: string | null;
   });
 }
 async function getMergedTicket(recordId: string): Promise<AnyRecord | undefined> {
-  const db = await loadDb();
-  return (db.tickets as AnyRecord[]).find((ticket) => String(ticket.id).toLowerCase() === recordId.toLowerCase());
+  const [ticket, overlay] = await Promise.all([
+    prisma.supportTicket.findFirst({
+      where: { id: { equals: recordId, mode: "insensitive" } },
+      include: { user: true, messages: { orderBy: { createdAt: "asc" } } },
+    }),
+    findOperationalRecord("tickets", recordId),
+  ]);
+  if (!ticket && !overlay) return undefined;
+  const core: AnyRecord = ticket
+    ? {
+        id: ticket.id,
+        title: ticket.subject,
+        subject: ticket.subject,
+        body: ticket.message,
+        message: ticket.message,
+        status: ticket.status,
+        category: ticket.category ?? "support",
+        userId: ticket.userId ?? "",
+        audienceId: ticket.userId ?? "",
+        audienceName: ticket.user?.name ?? ticket.user?.phone ?? ticket.user?.email ?? "کاربر رواج",
+        reply: ticket.reply ?? "",
+        messages: ticket.messages.map((message) => ({ ...message, createdAt: fa(message.createdAt) })),
+        createdAt: fa(ticket.createdAt),
+        updatedAt: fa(ticket.updatedAt),
+        realTicket: true,
+      }
+    : { id: recordId };
+  const merged = { ...core, ...(overlay ?? {}), id: ticket?.id ?? recordId };
+  merged.messages = normalizeTicketMessages(
+    merged.id,
+    [
+      ...((Array.isArray(core.messages) ? core.messages : []) as AnyRecord[]),
+      ...((Array.isArray(overlay?.messages) ? overlay.messages : []) as AnyRecord[]),
+    ],
+    cleanStr(merged.reply),
+    merged.updatedAt,
+  );
+  return merged;
 }
 async function getMergedComplaint(recordId: string): Promise<AnyRecord | undefined> {
-  const db = await loadDb();
-  return (db.complaints as AnyRecord[]).find((complaint) => String(complaint.id).toLowerCase() === recordId.toLowerCase());
+  return findOperationalRecord("complaints", recordId);
 }
 function ticketOverlayFromBody(id: string, body: Record<string, unknown>, before?: AnyRecord): AnyRecord {
   const now = fa(new Date());
@@ -1508,7 +1543,10 @@ export async function deleteAdminTicketMessage(ticketId: string, messageId: stri
   } else if (core) {
     const message = await prisma.supportMessage.findFirst({ where: { id: msgId, ticketId: core.id } }).catch(() => null);
     if (message) {
-      await prisma.supportMessage.delete({ where: { id: message.id } }).catch(() => undefined);
+      await prisma.supportMessage.update({
+        where: { id: message.id },
+        data: { body: "[پیام توسط ادمین حذف شده است]" },
+      }).catch(() => undefined);
       deleted = true;
     }
   }
@@ -1521,19 +1559,13 @@ export async function deleteAdminTicketMessage(ticketId: string, messageId: stri
   return { ok: true, message: "پیام تیکت حذف شد.", data: next };
 }
 
-export async function deleteAdminTicket(id: string, ctx: AdminRecordMutationContext, reason?: string, mode: "soft" | "hard" = "soft"): Promise<MutationResult> {
+export async function deleteAdminTicket(id: string, ctx: AdminRecordMutationContext, reason?: string, _mode: "soft" | "hard" = "soft"): Promise<MutationResult> {
   const recordId = cleanStr(id);
   if (!recordId) return { ok: false, status: 400, error: "شناسه تیکت معتبر نیست." };
   const before = await getMergedTicket(recordId) ?? await findOperationalRecord("tickets", recordId);
   if (!before) return { ok: false, status: 404, error: "تیکت پیدا نشد." };
   const deleteReason = cleanStr(reason) || "حذف تیکت توسط ادمین";
   const core = await prisma.supportTicket.findUnique({ where: { id: recordId } }).catch(() => null);
-  if (mode === "hard") {
-    if (core) await prisma.supportTicket.delete({ where: { id: recordId } }).catch(() => undefined);
-    await prisma.adminRecord.deleteMany({ where: { entity: "tickets", recordId: { equals: recordId, mode: "insensitive" } } });
-    await writeAdminRecordAudit(ctx, { actionType: "ticket_hard_delete", targetEntity: "tickets", targetId: recordId, before, after: { deleted: true, hardDeleted: true }, reason: deleteReason });
-    return { ok: true, message: "تیکت به‌صورت دائمی حذف شد.", data: { id: recordId, deleted: true, hardDeleted: true } };
-  }
   const next = ticketOverlayFromBody(recordId, { ...before, status: "removed", closeReason: deleteReason }, before);
   next.timeline = [buildTimelineItem("remove", deleteReason, ctx, { internal: true }), ...parseOperationalTimeline(before.timeline)];
   if (core) await prisma.supportTicket.update({ where: { id: recordId }, data: { status: "removed" } }).catch(() => undefined);
@@ -1590,17 +1622,12 @@ export async function updateAdminComplaint(id: string, body: Record<string, unkn
   return { ok: true, message: "پرونده شکایت با موفقیت به‌روزرسانی شد.", data: next };
 }
 
-export async function deleteAdminComplaint(id: string, ctx: AdminRecordMutationContext, reason?: string, mode: "soft" | "hard" = "soft"): Promise<MutationResult> {
+export async function deleteAdminComplaint(id: string, ctx: AdminRecordMutationContext, reason?: string, _mode: "soft" | "hard" = "soft"): Promise<MutationResult> {
   const recordId = cleanStr(id);
   if (!recordId) return { ok: false, status: 400, error: "شناسه شکایت معتبر نیست." };
   const before = await getMergedComplaint(recordId) ?? await findOperationalRecord("complaints", recordId);
   if (!before) return { ok: false, status: 404, error: "شکایت پیدا نشد." };
   const deleteReason = cleanStr(reason) || "حذف شکایت توسط ادمین";
-  if (mode === "hard") {
-    await prisma.adminRecord.deleteMany({ where: { entity: "complaints", recordId: { equals: recordId, mode: "insensitive" } } });
-    await writeAdminRecordAudit(ctx, { actionType: "complaint_hard_delete", targetEntity: "complaints", targetId: recordId, before, after: { deleted: true, hardDeleted: true }, reason: deleteReason });
-    return { ok: true, message: "شکایت به‌صورت دائمی حذف شد.", data: { id: recordId, deleted: true, hardDeleted: true } };
-  }
   const next = complaintFromBody(recordId, { ...before, status: "removed", closeReason: deleteReason }, before);
   next.timeline = [buildTimelineItem("remove", deleteReason, ctx, { internal: true }), ...parseOperationalTimeline(before.timeline)];
   await upsertOperationalRecord("complaints", recordId, next);
@@ -1639,6 +1666,11 @@ type ActionParams = {
   actorAdminId?: string;
   nextStatus?: string;
   secondApprovalRequired?: boolean;
+  bypassSecondApproval?: boolean;
+  approvalId?: string;
+  expectedStatus?: string;
+  ipAddress?: string;
+  userAgent?: string;
 };
 
 // با Refund یک پرداخت، اثرش روی پیشرفت مالیِ کمپین/نیاز معکوس می‌شود
@@ -1654,38 +1686,105 @@ async function reversePaymentEffect(paymentId: string) {
   }
 }
 
-// حذفِ واقعیِ یک رکورد (برای بخش‌هایی که عملیات حذف دارند)
-const CORE_DELETE: Partial<Record<EntityKind, (id: string) => Promise<unknown>>> = {
-  products: (id) => prisma.product.delete({ where: { id } }),
-  needs: (id) => prisma.need.delete({ where: { id } }),
-  campaigns: (id) => prisma.campaign.delete({ where: { id } }),
-  payments: (id) => prisma.payment.delete({ where: { id } }),
-};
-
 async function deleteRecord(entity: EntityKind, id: string): Promise<boolean> {
   if (CORE_ENTITIES.includes(entity)) {
-    const del = CORE_DELETE[entity];
-    if (!del) return false;
-    try {
-      await del(id);
-      return true;
-    } catch {
-      // در صورت محدودیت کلید خارجی، حذف نرم (status=removed)
-      const delegate = CORE_DELEGATE[entity];
-      if (delegate) { await delegate.update(id, "removed").catch(() => {}); return true; }
-      return false;
-    }
+    const delegate = CORE_DELEGATE[entity];
+    if (!delegate) return false;
+    const current = await delegate.find(id);
+    if (!current) return false;
+    if (entity === "payments") return false;
+    await delegate.update(id, "removed");
+    if (entity === "users") await revokeUserSessions(id).catch(() => undefined);
+    return true;
   }
   const rec = await prisma.adminRecord.findFirst({ where: { entity: String(entity), recordId: { equals: id, mode: "insensitive" } } });
   if (!rec) return false;
-  await prisma.adminRecord.delete({ where: { id: rec.id } });
+  const data = { ...((rec.data ?? {}) as AnyRecord), status: "removed", removedAt: new Date().toISOString() };
+  await prisma.adminRecord.update({ where: { id: rec.id }, data: { status: "removed", data } });
   return true;
+}
+
+async function currentActionStatus(entity: EntityKind, id: string) {
+  if (CORE_ENTITIES.includes(entity)) {
+    const delegate = CORE_DELEGATE[entity];
+    return delegate ? delegate.find(id) : null;
+  }
+  const rec = await prisma.adminRecord.findFirst({
+    where: { entity: String(entity), recordId: { equals: id, mode: "insensitive" } },
+  });
+  return rec ? { status: getStatus(rec.data as AnyRecord) } : null;
 }
 
 export async function applyAction(params: ActionParams) {
   const { entity, id } = params;
   let beforeStatus = "active";
   let afterStatus = params.nextStatus ?? "";
+
+  if (params.bypassSecondApproval && params.expectedStatus) {
+    const current = await currentActionStatus(entity, id);
+    if (!current) return { notFound: true as const };
+    if (current.status !== params.expectedStatus) {
+      throw new Error("وضعیت هدف از زمان ثبت درخواست تغییر کرده است؛ درخواست تأیید باید دوباره ساخته شود.");
+    }
+  }
+
+  if (params.secondApprovalRequired && !params.bypassSecondApproval) {
+    const current = await currentActionStatus(entity, id);
+    if (!current) return { notFound: true as const };
+    beforeStatus = current.status;
+    const approval = await createApprovalRequest({
+      actionKind: "admin.entity_action",
+      targetEntity: String(entity),
+      targetId: id,
+      actionType: params.decisionType ?? "admin_decision",
+      payload: {
+        entity,
+        id,
+        decisionType: params.decisionType,
+        reasonCode: params.reasonCode,
+        internalNote: params.internalNote,
+        publicMessage: params.publicMessage,
+        nextStatus: params.nextStatus,
+        expectedStatus: beforeStatus,
+      },
+      requiredPermissions: requiredPermissionsForSlug(
+        ENTITY_TO_SLUG[entity as keyof typeof ENTITY_TO_SLUG],
+        String(params.decisionType ?? "").toLowerCase().includes("delete") ? "delete" : "update",
+      ),
+      permissionMode: "any",
+      requestedByAdminId: params.actorAdminId ?? "unknown",
+      requestedByEmail: params.actorEmail ?? "unknown",
+      requestIp: params.ipAddress,
+      requestUserAgent: params.userAgent,
+      title: `تأیید دوم ${params.decisionType ?? "عملیات"} روی ${String(entity)}`,
+      riskLevel: "high",
+    });
+    const audit = await writeAdminRecordAudit(
+      {
+        actorAdminId: params.actorAdminId,
+        actorEmail: params.actorEmail,
+        ipAddress: params.ipAddress,
+        userAgent: params.userAgent,
+      },
+      {
+        actionType: "second_approval_requested",
+        targetEntity: String(entity),
+        targetId: id,
+        before: { status: beforeStatus },
+        after: { status: beforeStatus, approvalId: approval.id },
+        reason: params.internalNote ?? params.reasonCode,
+      },
+    );
+    return {
+      notFound: false as const,
+      pendingApproval: true as const,
+      before: { id, status: beforeStatus },
+      after: { id, status: beforeStatus },
+      audit: { ...audit, beforeValue: JSON.stringify(audit.beforeValue), afterValue: JSON.stringify(audit.afterValue), createdAt: audit.createdAt.toISOString() },
+      decision: null,
+      approvalId: approval.id,
+    };
+  }
 
   if (params.decisionType === "delete") {
     const ok = await deleteRecord(entity, id);
@@ -1707,6 +1806,9 @@ export async function applyAction(params: ActionParams) {
       afterStatus = params.nextStatus || nextStatusFor(entity, beforeStatus);
       if (validStatusFor(entity, afterStatus)) {
         await delegate.update(id, afterStatus);
+        if (entity === "users" && afterStatus !== "active") {
+          await revokeUserSessions(id).catch(() => undefined);
+        }
         // Refund واقعی: با برگشتِ یک پرداخت، اثر مالی روی کمپین/نیاز معکوس می‌شود
         if (entity === "payments" && afterStatus === "refunded" && beforeStatus !== "refunded") {
           await reversePaymentEffect(id);
@@ -1743,6 +1845,7 @@ export async function applyAction(params: ActionParams) {
           ? await dbApplyApprovedCampaignEdit({ campaignSlug: contentSlug, ownerUserId, proposedFields })
           : await dbApplyApprovedProductEdit({ productSlug: contentSlug, ownerUserId, proposedFields });
       if (!applied.ok) throw new Error(applied.error);
+      await markManagedMediaAttachedFromValue(proposedFields);
       data.appliedAt = new Date().toISOString();
       data.appliedBy = params.actorEmail ?? params.actorAdminId ?? "admin";
       data.appliedContentType = contentType;
@@ -1750,30 +1853,22 @@ export async function applyAction(params: ActionParams) {
     await prisma.adminRecord.update({ where: { id: rec.id }, data: { data, status: afterStatus } });
   }
 
-  // hash-chained audit log
-  const last = await prisma.adminAuditLog.findFirst({ orderBy: { createdAt: "desc" } });
-  const previousHash = last?.hash ?? "GENESIS";
-  const hash = crypto
-    .createHash("sha256")
-    .update(`${previousHash}|${entity}|${id}|${afterStatus}|${Date.now()}`)
-    .digest("hex");
-
-  const audit = await prisma.adminAuditLog.create({
-    data: {
-      actorAdminId: params.actorAdminId ?? null,
-      actorEmail: params.actorEmail ?? null,
+  const audit = await writeAdminRecordAudit(
+    {
+      actorAdminId: params.actorAdminId,
+      actorEmail: params.actorEmail,
+      ipAddress: params.ipAddress,
+      userAgent: params.userAgent,
+    },
+    {
       actionType: params.decisionType ?? "admin_decision",
       targetEntity: String(entity),
       targetId: id,
-      beforeValue: { status: beforeStatus },
-      afterValue: { status: afterStatus },
+      before: { status: beforeStatus },
+      after: { status: afterStatus, approvalId: params.approvalId },
       reason: params.internalNote ?? params.reasonCode ?? null,
-      ipAddress: "127.0.0.1",
-      userAgent: "admin-panel",
-      previousHash,
-      hash,
     },
-  });
+  );
 
   const now = new Date().toISOString();
   const decisionId = `DEC-${Date.now()}`;
@@ -1782,26 +1877,13 @@ export async function applyAction(params: ActionParams) {
     entityType: String(entity), entityId: id, decisionType: params.decisionType ?? "approve",
     reasonCode: params.reasonCode ?? "quality_review", internalNote: params.internalNote ?? "بدون یادداشت",
     publicMessage: params.publicMessage ?? "", evidenceIds: [], systemEffect: `status:${beforeStatus}->${afterStatus}`,
-    secondApprovalRequired: Boolean(params.secondApprovalRequired), auditLogId: audit.id, createdAt: now,
+    secondApprovalRequired: Boolean(params.secondApprovalRequired || params.approvalId), auditLogId: audit.id, approvalId: params.approvalId, createdAt: now,
   };
   await prisma.adminRecord.create({
     data: { entity: "adminDecisions", recordId: decisionId, data: decision, status: afterStatus },
   });
 
-  let approvalId: string | undefined;
-  if (params.secondApprovalRequired) {
-    approvalId = `APR-${Date.now()}`;
-    await prisma.adminRecord.create({
-      data: {
-        entity: "approvals", recordId: approvalId, status: "pending", riskLevel: "high",
-        data: {
-          id: approvalId, title: `تأیید دوم ${params.decisionType}`, entityType: String(entity), entityId: id,
-          actionType: params.decisionType, requestedBy: params.actorEmail ?? "admin", status: "pending",
-          riskLevel: "high", priority: "important", createdAt: now, updatedAt: now,
-        },
-      },
-    });
-  }
+  const approvalId = params.approvalId;
 
   const eventId = `EVT-${Date.now()}`;
   await prisma.adminRecord.create({
@@ -1821,18 +1903,46 @@ export async function applyAction(params: ActionParams) {
   };
 }
 
-export async function revealSensitive(body: { actorEmail?: string; entityType?: string; entityId?: string; fieldGroup?: string; reason?: string }) {
+export async function revealSensitive(body: {
+  actorEmail?: string;
+  actorAdminId?: string;
+  entityType?: string;
+  entityId?: string;
+  fieldGroup?: string;
+  reason?: string;
+  ipAddress?: string;
+  userAgent?: string;
+}) {
   const log = {
-    id: `SVL-${Date.now()}`,
-    actorAdminId: body.actorEmail ?? "admin",
+    id: `SVL-${Date.now()}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`,
+    actorAdminId: body.actorAdminId ?? null,
+    actorEmail: body.actorEmail ?? null,
     entityType: body.entityType ?? "unknown",
     entityId: body.entityId ?? "—",
     fieldGroup: body.fieldGroup ?? "sensitive",
     reason: body.reason ?? "مشاهده حساس",
-    ipAddress: "127.0.0.1",
-    userAgent: "admin-panel",
+    ipAddress: body.ipAddress?.slice(0, 128) ?? null,
+    userAgent: body.userAgent?.slice(0, 1000) ?? null,
     createdAt: new Date().toISOString(),
   };
-  await prisma.adminRecord.create({ data: { entity: "sensitiveViewLogs", recordId: log.id, data: log } });
+  await prisma.adminRecord.create({
+    data: { entity: "sensitiveViewLogs", recordId: log.id, data: log },
+  });
+  await writeAdminAudit(
+    {
+      actorAdminId: body.actorAdminId,
+      actorEmail: body.actorEmail,
+      ipAddress: body.ipAddress,
+      userAgent: body.userAgent,
+    },
+    {
+      actionType: "sensitive_field_view",
+      targetEntity: log.entityType,
+      targetId: log.entityId,
+      before: { masked: true },
+      after: { fieldGroup: log.fieldGroup, revealed: true },
+      reason: log.reason,
+    },
+  );
   return log;
 }

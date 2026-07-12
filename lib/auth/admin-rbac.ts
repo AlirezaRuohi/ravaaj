@@ -67,7 +67,7 @@ export const ROUTE_POLICIES: Record<string, RoutePolicy> = {
   today: { title: "صفحه امروز", entity: "todayItems", read: ["growth.manage", "today.manage"], create: ["growth.manage", "today.manage"], update: ["growth.manage", "today.manage"], delete: ["growth.manage", "today.manage"] },
   "weekly-discovery": { title: "جعبه کشف هفتگی", entity: "todayItems", read: ["growth.manage", "today.manage"], create: ["growth.manage", "today.manage"], update: ["growth.manage", "today.manage"], delete: ["growth.manage", "today.manage"] },
   promotions: { title: "پروموشن", entity: "promotions", read: ["promotions.manage", "growth.manage"], create: ["promotions.manage"], update: ["promotions.manage"], delete: ["promotions.manage"] },
-  approvals: { title: "تأیید دوم", entity: "approvals", read: ["roles.manage", "settings.manage", "payments.refund", "settlements.pay"], update: ["roles.manage", "settings.manage"] },
+  approvals: { title: "تأیید دوم", entity: "approvals", read: ["roles.manage", "settings.manage", "payments.refund", "settlements.pay", "campaigns.manage_status"], update: ["roles.manage", "settings.manage", "payments.refund", "settlements.pay", "campaigns.manage_status"] },
   audit: { title: "Audit Log", entity: "auditLogs", read: ["audit.view"], sensitive: ["audit.view_sensitive"], delete: ["*"] },
   "sensitive-logs": { title: "Sensitive View Log", entity: "sensitiveViewLogs", read: ["audit.view_sensitive"], sensitive: ["audit.view_sensitive"] },
   roles: { title: "نقش‌ها و دسترسی‌ها", entity: "roles", read: ["roles.manage"], create: ["roles.manage"], update: ["roles.manage"], delete: ["roles.manage"] },
@@ -134,6 +134,13 @@ export function hasPermission(session: Pick<AdminSession, "role" | "permissions"
       return need === prefix || need.startsWith(`${prefix}.`);
     });
   });
+}
+
+export function hasEveryPermission(
+  session: Pick<AdminSession, "role" | "permissions"> | null | undefined,
+  required: string[],
+): boolean {
+  return required.every((permission) => hasPermission(session, permission));
 }
 
 export function requiredPermissionsForSlug(slug: string | undefined, mode: PermissionMode = "read"): string[] {

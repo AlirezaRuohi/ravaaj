@@ -1,6 +1,6 @@
-import crypto from "crypto";
 import { PaymentStatus, Prisma, ReviewStatus, RiskLevel } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
+import { writeAdminAudit } from "@/lib/admin/audit-service";
 import { slugify as makeSlug, decodeSlug } from "@/lib/slugify";
 import { getNeedRank, listRankedNeeds } from "@/lib/data/ranking";
 import { DEFAULT_NEED_TIMELINE_STEPS } from "@/lib/data/needs";
@@ -349,28 +349,13 @@ async function writeContentAudit(
   targetEntity: ContentEntity,
   a: { actionType: string; targetId: string; before?: unknown; after?: unknown; reason?: string | null },
 ) {
-  const last = await prisma.adminAuditLog.findFirst({ orderBy: { createdAt: "desc" }, select: { hash: true } });
-  const previousHash = last?.hash ?? "GENESIS";
-  const hash = crypto
-    .createHash("sha256")
-    .update(`${previousHash}|${targetEntity}|${a.targetId}|${a.actionType}|${Date.now()}`)
-    .digest("hex");
-
-  return prisma.adminAuditLog.create({
-    data: {
-      actorAdminId: ctx.actorAdminId ?? null,
-      actorEmail: ctx.actorEmail ?? null,
-      actionType: a.actionType,
-      targetEntity,
-      targetId: a.targetId,
-      beforeValue: (a.before ?? {}) as Prisma.InputJsonValue,
-      afterValue: (a.after ?? {}) as Prisma.InputJsonValue,
-      reason: a.reason ?? null,
-      ipAddress: "127.0.0.1",
-      userAgent: "admin-panel/content-manager",
-      previousHash,
-      hash,
-    },
+  return writeAdminAudit(ctx, {
+    actionType: a.actionType,
+    targetEntity,
+    targetId: a.targetId,
+    before: a.before,
+    after: a.after,
+    reason: a.reason,
   });
 }
 
@@ -971,21 +956,16 @@ export async function deleteAdminNeed(idOrSlug: string, ctx: ContentAdminContext
   const current = await prisma.need.findFirst({ where: { OR: [{ id: lookup }, { slug: lookup }] } });
   if (!current) return { ok: false, status: 404, error: "نیاز پیدا نشد." };
   const before = { id: current.id, slug: current.slug, title: current.title, status: current.status };
-  let mode: "hard" | "soft" = "hard";
-  try {
-    await prisma.need.delete({ where: { id: current.id } });
-  } catch {
-    mode = "soft";
-    await prisma.need.update({ where: { id: current.id }, data: { status: ReviewStatus.removed } });
-  }
+  const mode = "soft" as const;
+  await prisma.need.update({ where: { id: current.id }, data: { status: ReviewStatus.removed } });
   await writeContentAudit(ctx, "needs", {
-    actionType: mode === "hard" ? "need_delete" : "need_soft_delete",
+    actionType: "need_soft_delete",
     targetId: current.id,
     before,
-    after: { deleted: mode === "hard", status: mode === "soft" ? "removed" : "deleted" },
+    after: { deleted: false, status: "removed" },
     reason: "حذف نیاز از پنل ادمین",
   });
-  return { ok: true, message: mode === "hard" ? "نیاز حذف شد." : "به‌خاطر وابستگی‌ها، نیاز به حالت حذف‌شده تغییر وضعیت داد.", data: { mode } };
+  return { ok: true, message: "نیاز به حالت حذف‌شده منتقل شد و تاریخچه آن حفظ شد.", data: { mode } };
 }
 
 export async function listAdminCampaigns(params?: { q?: string; status?: string; risk?: string; page?: number; pageSize?: number }) {
@@ -1211,25 +1191,15 @@ export async function deleteAdminCampaign(idOrSlug: string, ctx: ContentAdminCon
   const lookup = decodeSlug(idOrSlug);
   const current = await prisma.campaign.findFirst({ where: { OR: [{ id: lookup }, { slug: lookup }] } });
   if (!current) return { ok: false, status: 404, error: "همراهی پیدا نشد." };
-  const successfulPayments = await prisma.payment.count({ where: { campaignId: current.id, status: PaymentStatus.success } });
   const before = { id: current.id, slug: current.slug, title: current.title, status: current.status };
-  let mode: "hard" | "soft" = successfulPayments > 0 ? "soft" : "hard";
-  if (mode === "soft") {
-    await prisma.campaign.update({ where: { id: current.id }, data: { status: ReviewStatus.removed, lifecycleStatus: "archived", paymentEnabled: false } });
-  } else {
-    try {
-      await prisma.campaign.delete({ where: { id: current.id } });
-    } catch {
-      mode = "soft";
-      await prisma.campaign.update({ where: { id: current.id }, data: { status: ReviewStatus.removed, lifecycleStatus: "archived", paymentEnabled: false } });
-    }
-  }
+  const mode = "soft" as const;
+  await prisma.campaign.update({ where: { id: current.id }, data: { status: ReviewStatus.removed, lifecycleStatus: "archived", paymentEnabled: false } });
   await writeContentAudit(ctx, "campaigns", {
-    actionType: mode === "hard" ? "campaign_delete" : "campaign_soft_delete",
+    actionType: "campaign_soft_delete",
     targetId: current.id,
     before,
-    after: { deleted: mode === "hard", status: mode === "soft" ? "removed" : "deleted" },
+    after: { deleted: false, status: "removed" },
     reason: "حذف همراهی از پنل ادمین",
   });
-  return { ok: true, message: mode === "hard" ? "همراهی حذف شد." : "به‌خاطر وابستگی‌ها، همراهی به حالت حذف‌شده تغییر وضعیت داد.", data: { mode } };
+  return { ok: true, message: "همراهی به حالت حذف‌شده منتقل شد و تاریخچه مالی آن حفظ شد.", data: { mode } };
 }

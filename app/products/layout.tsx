@@ -2,6 +2,7 @@ import RavajFooter from "@/components/layout/Footer";
 import RavajHeader from "@/components/layout/Header";
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
+import { serializeJsonLd } from "@/lib/seo/json-ld";
 
 const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://rawag.ir").replace(/\/$/, "");
 const PRODUCTS_PATH = "/products";
@@ -146,7 +147,7 @@ export default function ProductsLayout({
     >
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(structuredData) }}
       />
       <RavajHeader />
       <div className="relative isolate ">{children}</div>

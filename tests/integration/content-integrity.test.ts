@@ -8,10 +8,13 @@ const ids = {
   attacker: `test-attacker-${suffix}`,
   source: `test-source-${suffix}`,
   target: `test-target-${suffix}`,
+  sessionUser: `test-session-user-${suffix}`,
   productSlug: `test-product-${suffix}`,
   needSlug: `test-need-${suffix}`,
   campaignSlug: `test-campaign-${suffix}`,
   mergeProductSlug: `test-merge-product-${suffix}`,
+  adminOne: `test-admin-one-${suffix}`,
+  adminTwo: `test-admin-two-${suffix}`,
 };
 
 let prisma: typeof import("@/lib/db/prisma").prisma;
@@ -31,12 +34,13 @@ after(async () => {
       OR: [
         { recordId: { contains: suffix } },
         { data: { path: ["contentSlug"], string_contains: suffix } },
+        { data: { path: ["targetId"], string_contains: suffix } },
       ],
     },
   });
   await prisma.supportTicket.deleteMany({
     where: {
-      userId: { in: [ids.owner, ids.attacker, ids.source, ids.target] },
+      userId: { in: [ids.owner, ids.attacker, ids.source, ids.target, ids.sessionUser] },
     },
   });
   await prisma.campaign.deleteMany({
@@ -47,9 +51,23 @@ after(async () => {
     where: { slug: { in: [ids.productSlug, ids.mergeProductSlug] } },
   });
   await prisma.user.deleteMany({
-    where: { id: { in: [ids.owner, ids.attacker, ids.source, ids.target] } },
+    where: { id: { in: [ids.owner, ids.attacker, ids.source, ids.target, ids.sessionUser] } },
   });
-  await redis.del(`user-merge:${ids.source}`);
+  await prisma.adminAuditLog.deleteMany({
+    where: { actorAdminId: { in: [ids.adminOne, ids.adminTwo] } },
+  });
+  await prisma.adminUser.deleteMany({
+    where: { id: { in: [ids.adminOne, ids.adminTwo] } },
+  });
+  await redis.del(
+    `user-merge:${ids.source}`,
+    `user-session-version:${ids.source}`,
+    `user-session-version:${ids.target}`,
+    `user-session-version:${ids.sessionUser}`,
+    `user-sessions:${ids.source}`,
+    `user-sessions:${ids.target}`,
+    `user-sessions:${ids.sessionUser}`,
+  );
   await Promise.allSettled([prisma.$disconnect(), redis.quit()]);
 });
 
@@ -61,7 +79,8 @@ test(
     const { dbAddProductUpdate, dbDeleteProduct } =
       await import("@/lib/data/products");
     const { dbDeleteNeed, dbUpdateNeed } = await import("@/lib/data/needs");
-    const { dbDeleteCampaign } = await import("@/lib/data/campaigns");
+    const { dbDeleteCampaign, dbMutateCampaignSubcontent } = await import("@/lib/data/campaigns");
+    const { queueOrApplyNeedConnection } = await import("@/lib/data/need-connections");
     const { saveMediaUpload } = await import("@/lib/admin/media-management");
 
     await prisma.user.create({
@@ -150,6 +169,59 @@ test(
       (await prisma.product.findUniqueOrThrow({ where: { id: product.id } }))
         .metadata,
       { updates: [] },
+    );
+
+    const campaignUpdate = await dbMutateCampaignSubcontent(ids.campaignSlug, ids.owner, {
+      operation: "update.add",
+      item: { title: "گزارش همراهی", body: "این گزارش باید ابتدا بررسی شود." },
+    });
+    assert.equal(campaignUpdate.ok, true);
+    assert.equal("pendingReview" in campaignUpdate && campaignUpdate.pendingReview, true);
+    assert.equal(await prisma.campaignUpdate.count({ where: { campaignId: campaign.id } }), 0);
+
+    const discussionSettings = await dbMutateCampaignSubcontent(
+      ids.campaignSlug,
+      ids.owner,
+      { operation: "discussion-settings.update", closed: true },
+    );
+    assert.equal(discussionSettings.ok, true);
+    assert.equal(
+      "pendingReview" in discussionSettings && discussionSettings.pendingReview,
+      true,
+    );
+    assert.equal(
+      (await prisma.campaign.findUniqueOrThrow({ where: { id: campaign.id } }))
+        .discussionsClosed,
+      false,
+    );
+
+    const forbiddenConnection = await queueOrApplyNeedConnection(ids.needSlug, {
+      operation: "connect",
+      kind: "product",
+      entitySlug: ids.productSlug,
+      requestedByUserId: ids.attacker,
+    });
+    assert.equal(forbiddenConnection.ok, false);
+    assert.equal(forbiddenConnection.status, 403);
+
+    const queuedConnection = await queueOrApplyNeedConnection(ids.needSlug, {
+      operation: "connect",
+      kind: "product",
+      entitySlug: ids.productSlug,
+      requestedByUserId: ids.owner,
+    });
+    assert.equal(queuedConnection.ok, true);
+    assert.equal("pendingReview" in queuedConnection && queuedConnection.pendingReview, true);
+    const productAfterQueuedConnection = await prisma.product.findUniqueOrThrow({
+      where: { id: product.id },
+      select: { metadata: true },
+    });
+    assert.equal(
+      String(
+        (productAfterQueuedConnection.metadata as Record<string, unknown> | null)
+          ?.needSlug ?? "",
+      ),
+      "",
     );
 
     const reviewRows = await prisma.adminRecord.findMany({
@@ -281,5 +353,60 @@ test(
       ids.target,
     );
     assert.equal(await resolveMergedUserId(ids.source), ids.target);
+  },
+);
+
+
+test(
+  "second approval requires a different authorized admin and session revocation advances the version",
+  { skip: !enabled },
+  async () => {
+    const { createApprovalRequest, claimApprovalRequest, completeApprovalRequest } =
+      await import("@/lib/admin/approval-service");
+    const { revokeUserSessions } = await import("@/lib/auth/session");
+
+    await prisma.adminUser.createMany({
+      data: [
+        { id: ids.adminOne, email: `admin-one-${suffix}@example.test`, passwordHash: "test", name: "Admin One", role: "super_admin", permissions: ["settlements.pay"] },
+        { id: ids.adminTwo, email: `admin-two-${suffix}@example.test`, passwordHash: "test", name: "Admin Two", role: "super_admin", permissions: ["settlements.pay"] },
+      ],
+    });
+    const requester = { adminId: ids.adminOne, email: `admin-one-${suffix}@example.test`, role: "super_admin", permissions: ["settlements.pay"] };
+    const approver = { adminId: ids.adminTwo, email: `admin-two-${suffix}@example.test`, role: "super_admin", permissions: ["settlements.pay"] };
+    const approval = await createApprovalRequest({
+      actionKind: "campaign.settlement_process",
+      targetEntity: "settlements",
+      targetId: `settlement-${suffix}`,
+      actionType: "settlement_settled",
+      payload: { id: `settlement-${suffix}`, status: "settled" },
+      requiredPermissions: ["settlements.pay"],
+      requestedByAdminId: requester.adminId,
+      requestedByEmail: requester.email,
+    });
+    const selfClaim = await claimApprovalRequest({ id: approval.id, approver: requester });
+    assert.equal(selfClaim.ok, false);
+    assert.equal(selfClaim.status, 403);
+    const claimed = await claimApprovalRequest({ id: approval.id, approver });
+    assert.equal(claimed.ok, true);
+    if (!claimed.ok) throw new Error("approval claim failed");
+    const completed = await completeApprovalRequest({
+      rowId: claimed.rowId,
+      approval: claimed.approval,
+      result: { ok: true },
+    });
+    assert.equal(completed.status, "executed");
+
+    await prisma.user.create({
+      data: { id: ids.sessionUser, phone: `0990${suffix.replace(/\D/g, "").slice(-7).padStart(7, "8")}`, phoneVerifiedAt: new Date() },
+    });
+    const sourceSession = `integration-session-${suffix}`;
+    await redis
+      .pipeline()
+      .set(`sess:${sourceSession}`, JSON.stringify({ userId: ids.sessionUser, sessionVersion: "0" }), "EX", 600)
+      .sadd(`user-sessions:${ids.sessionUser}`, sourceSession)
+      .exec();
+    await revokeUserSessions(ids.sessionUser);
+    assert.equal(await redis.exists(`sess:${sourceSession}`), 0);
+    assert.ok(Number(await redis.get(`user-session-version:${ids.sessionUser}`)) >= 1);
   },
 );

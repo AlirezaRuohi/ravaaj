@@ -111,6 +111,67 @@ const ProductSubmitForm = dynamic(() => import("@/components/creator/ProductSubm
 const NeedSubmitForm = dynamic(() => import("@/components/needs/NeedSubmitForm"), { ssr: false, loading: dashboardFormLoading });
 const IdeaSubmitForm = dynamic(() => import("@/components/creator/IdeaSubmitForm"), { ssr: false, loading: dashboardFormLoading });
 const CampaignSubmitForm = dynamic(() => import("@/components/creator/CampaignSubmitForm"), { ssr: false, loading: dashboardFormLoading });
+const CampaignsDashboardPanel = dynamic(
+  () => import("./_components/CampaignsDashboardPanel").then((module) => module.CampaignsDashboardPanel),
+  { ssr: false, loading: dashboardFormLoading },
+);
+const SupportsDashboardPanel = dynamic(
+  () => import("./_components/SupportsDashboardPanel").then((module) => module.SupportsDashboardPanel),
+  { ssr: false, loading: dashboardFormLoading },
+);
+const CampaignTrackingDashboardPanel = dynamic(
+  () => import("./_components/CampaignTrackingDashboardPanel").then((module) => module.CampaignTrackingDashboardPanel),
+  { ssr: false, loading: dashboardFormLoading },
+);
+
+// Shared dashboard types and helpers retained in the shell because other lazy panels use them.
+type ReminderItem = { launchKey: string; createdAt: string };
+const REVIEW_STATUS_LABEL: Record<string, string> = {
+  approved: "تأییدشده",
+  published: "منتشرشده",
+  pending: "در انتظار بررسی",
+  pending_review: "در انتظار بررسی",
+  in_review: "در حال بررسی",
+  needs_edit: "نیازمند اصلاح",
+  needs_changes: "نیازمند اصلاح",
+  rejected: "ردشده",
+  draft: "پیش‌نویس",
+  paused: "متوقف‌شده",
+  hidden: "مخفی",
+  removed: "حذف‌شده",
+  archived: "آرشیوشده",
+};
+
+type ManageDiscussion = { id: string; user: string; role: string; question: string; tags: string[]; time: string; replies: { user: string; role: string; text: string; time: string }[] };
+
+type TrackedCampaignPayment = { orderCode: string; title: string; amount: number; status: string; success: boolean; createdAt: string; fulfillmentStatus: string; trackingCode?: string | null; rewardTitle?: string | null };
+
+type TrackedCampaignUpdate = { id: string; title: string; body: string; createdAt: string };
+
+type TrackedRoadmapStage = { id: string; title: string; description: string; status: "done" | "active" | "planned" };
+
+type InteractionItem = { entityType: "product" | "need" | "campaign"; slug: string; title: string; subtitle: string | null; category: string | null; cover: string | null };
+
+type MyInteractions = { saved: InteractionItem[]; supported: InteractionItem[]; following: InteractionItem[]; voted: InteractionItem[]; reminders: ReminderItem[] };
+
+const EMPTY_INTERACTIONS: MyInteractions = { saved: [], supported: [], following: [], voted: [], reminders: [] };
+
+const DETAIL_PREFIX: Record<InteractionItem["entityType"], string> = {
+  product: "/products/",
+  need: "/needs/",
+  campaign: "/hamrahi/",
+};
+
+const ENTITY_LABEL: Record<InteractionItem["entityType"], string> = {
+  product: "محصول",
+  need: "نیاز",
+  campaign: "همراهی",
+};
+
+type RemovableType = "save" | "support" | "follow";
+
+const LIST_KEY: Record<RemovableType, "saved" | "supported" | "following"> = { save: "saved", support: "supported", follow: "following" };
+
 
 type Tone = "violet" | "emerald" | "sky" | "orange" | "rose" | "slate";
 
@@ -4219,23 +4280,6 @@ function ProductsDashboardPanel() {
     </div>
   );
 }
-
-
-const REVIEW_STATUS_LABEL: Record<string, string> = {
-  approved: "تأییدشده",
-  published: "منتشرشده",
-  pending: "در انتظار بررسی",
-  pending_review: "در انتظار بررسی",
-  in_review: "در حال بررسی",
-  needs_edit: "نیازمند اصلاح",
-  needs_changes: "نیازمند اصلاح",
-  rejected: "ردشده",
-  draft: "پیش‌نویس",
-  paused: "متوقف‌شده",
-  hidden: "مخفی",
-  removed: "حذف‌شده",
-  archived: "آرشیوشده",
-};
 function reviewStatusFa(status: string) {
   const normalized = String(status ?? "").trim();
   return REVIEW_STATUS_LABEL[normalized] ?? (normalized || "نامشخص");
@@ -4939,33 +4983,6 @@ function NeedsDashboardPanel() {
   );
 }
 
-
-type MyCampaign = {
-  slug: string;
-  title: string;
-  subtitle: string;
-  description?: string;
-  category: string;
-  gift: string;
-  image: string;
-  campaignType?: string;
-  durationDays: number;
-  whyNow?: string;
-  risks?: string;
-  mediaCount: number;
-  rewardCount: number;
-  type: string;
-  status: string;
-  stage: string;
-  targetAmount: number;
-  currentAmount: number;
-  supporterCount: number;
-  orderCount?: number;
-  lifecycleStatus?: string;
-  fundStatus?: string;
-  createdAt: string;
-};
-
 // کارتِ آماریِ کوچک برای صفحاتِ مدیریت.
 function ManageStat({ icon: Icon, label, value, tone }: { icon: LucideIcon; label: string; value: string; tone: Tone }) {
   const t = toneClasses[tone];
@@ -4977,8 +4994,6 @@ function ManageStat({ icon: Icon, label, value, tone }: { icon: LucideIcon; labe
     </div>
   );
 }
-
-type ManageDiscussion = { id: string; user: string; role: string; question: string; tags: string[]; time: string; replies: { user: string; role: string; text: string; time: string }[] };
 
 // مدیریتِ گفت‌وگوهای یک موجودیت (نیاز/همراهی) از داشبورد: فهرست + پاسخ + حذف.
 function EntityDiscussionManager({ basePath, entityLabel }: { basePath: string; entityLabel: string }) {
@@ -5717,394 +5732,6 @@ function NeedManageDetail({
     </div>
   );
 }
-
-// صفحهٔ مدیریتِ یک همراهی در داشبورد: پیشرفت + وضعیتِ تحویلِ هدیه + ثبتِ آپدیت + گفت‌وگوها.
-function CampaignManageDetail({ item, onBack, onEdit, onDelete }: { item: MyCampaign; onBack: () => void; onEdit: () => void; onDelete: () => void }) {
-  const [updates, setUpdates] = useState<{ id: string; title: string; body: string; timeAgo: string }[]>([]);
-  const [upTitle, setUpTitle] = useState("");
-  const [upBody, setUpBody] = useState("");
-  const [posting, setPosting] = useState(false);
-  const pct = item.targetAmount > 0 ? Math.min(100, Math.round((item.currentAmount / item.targetAmount) * 100)) : 0;
-  const isLive = item.status === "published" || item.status === "approved";
-  const createdFa = item.createdAt ? new Date(item.createdAt).toLocaleDateString("fa-IR", { year: "numeric", month: "long", day: "numeric" }) : "—";
-
-  useEffect(() => {
-    let active = true;
-    fetch(`/api/hamrahi/${encodeURIComponent(item.slug)}/updates`, { credentials: "include" })
-      .then((r) => r.json())
-      .then((d) => { if (active) setUpdates(d.updates ?? []); })
-      .catch(() => {});
-    return () => { active = false; };
-  }, [item.slug]);
-
-  async function postUpdate() {
-    const title = upTitle.trim();
-    const body = upBody.trim();
-    if (!title || !body || posting) return;
-    setPosting(true);
-    try {
-      const res = await fetch(`/api/hamrahi/${encodeURIComponent(item.slug)}/updates`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title, body }) });
-      const d = await res.json();
-      if (res.ok && d.update) {
-        setUpdates((u) => [d.update, ...u]);
-        showDashboardToast({ type: "success", title: "آپدیت همراهی ثبت شد" });
-        setUpTitle("");
-        setUpBody("");
-      } else {
-        showDashboardToast({ type: "error", title: "ثبت آپدیت همراهی ناموفق بود" });
-      }
-    } catch { showDashboardToast({ type: "error", title: "ثبت آپدیت همراهی ناموفق بود", description: "اتصال را بررسی کن و دوباره تلاش کن." }); } finally {
-      setPosting(false);
-    }
-  }
-
-  return (
-    <div className="dashboard-panel-enter space-y-5">
-      <section className="dashboard-card overflow-hidden p-0">
-        <div className="relative h-48 overflow-hidden bg-gradient-to-br from-violet-950 via-violet-800 to-fuchsia-700 sm:h-56">
-          {item.image ? <img src={item.image} alt={item.title} className="h-full w-full object-cover" /> : <div className="grid h-full place-items-center bg-[radial-gradient(rgba(255,255,255,.18)_0.8px,transparent_1px)] bg-[length:6px_6px] text-white/35"><Rocket className="h-16 w-16" /></div>}
-          <div className="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/20 to-slate-950/20" />
-          <button type="button" onClick={onBack} className="absolute right-4 top-4 inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-slate-950/35 px-3.5 py-2 text-[11px] font-black text-white backdrop-blur transition hover:bg-slate-950/55"><ChevronRight className="h-4 w-4" /> فهرست همراهی‌ها</button>
-          <span className="absolute left-4 top-4 rounded-full bg-white/90 px-3 py-1.5 text-[10px] font-black text-violet-700 shadow">{reviewStatusFa(item.status)}</span>
-          <div className="absolute inset-x-4 bottom-4 text-white sm:inset-x-6 sm:bottom-5">
-            <div className="mb-2 flex flex-wrap gap-2"><span className="rounded-full bg-white/15 px-2.5 py-1 text-[10px] font-black backdrop-blur">{item.category}</span><span className="rounded-full bg-white/15 px-2.5 py-1 text-[10px] font-black backdrop-blur">{item.stage}</span><span className="rounded-full bg-white/15 px-2.5 py-1 text-[10px] font-black backdrop-blur">{toFa(item.durationDays)} روز</span></div>
-            <h2 className="line-clamp-2 text-xl font-black leading-8 sm:text-2xl">{item.title}</h2>
-          </div>
-        </div>
-
-        <div className="p-4 sm:p-6">
-          <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_330px]">
-            <div>
-              <p className="text-xs font-black text-slate-400">ثبت در {createdFa}</p>
-              <p className="mt-2 text-sm font-bold leading-7 text-slate-600">{item.subtitle || item.description}</p>
-              <div className="mt-4 rounded-3xl border border-violet-100 bg-gradient-to-l from-violet-50/80 to-white p-4">
-                <div className="mb-2 flex items-center justify-between text-[11px] font-black"><span className="text-violet-700">{toFa(item.currentAmount)} از {toFa(item.targetAmount)} تومان</span><span className="rounded-full bg-white px-2 py-1 text-violet-700 ring-1 ring-violet-100">{toFa(pct)}٪</span></div>
-                <div className="h-2.5 w-full overflow-hidden rounded-full bg-violet-100"><div className="h-full rounded-full bg-gradient-to-l from-violet-600 via-fuchsia-500 to-rose-400 transition-all" style={{ width: `${pct}%` }} /></div>
-                <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4"><ManageStat icon={Users} label="همراهان" value={toFa(item.supporterCount)} tone="violet" /><ManageStat icon={WalletCards} label="جمع‌آوری‌شده" value={toFa(item.currentAmount)} tone="emerald" /><ManageStat icon={Gift} label="هدیه‌ها" value={toFa(item.rewardCount)} tone="orange" /><ManageStat icon={ImageIcon} label="رسانه‌ها" value={toFa(item.mediaCount)} tone="sky" /></div>
-              </div>
-            </div>
-
-            <aside className="space-y-3">
-              <div className="rounded-3xl border border-emerald-100 bg-emerald-50/60 p-4">
-                <div className="flex items-start gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-white text-emerald-600 ring-1 ring-emerald-100"><PackageCheck className="h-5 w-5" /></span><div><p className="text-xs font-black text-emerald-800">تحویل سفارش‌ها</p><p className="mt-1 text-[11px] font-bold leading-5 text-emerald-700/75">هر پرداخت وضعیت، گیرنده و کد رهگیری مستقل دارد.</p></div></div>
-                <Link href={`/hamrahi/${encodeURIComponent(item.slug)}#hamrahi-top`} className="mt-3 inline-flex h-10 w-full items-center justify-center rounded-2xl bg-emerald-600 px-3 text-[10px] font-black text-white">مدیریت {toFa(item.orderCount ?? 0)} سفارش</Link>
-              </div>
-              <div className="grid gap-2 sm:grid-cols-3 xl:grid-cols-1">
-                {isLive ? <Link href={`/hamrahi/${encodeURIComponent(item.slug)}`} className="inline-flex h-11 items-center justify-center gap-2 rounded-2xl bg-gradient-to-l from-violet-700 to-violet-600 px-4 text-[11px] font-black text-white transition hover:-translate-y-0.5"><ArrowLeft className="h-4 w-4" /> مشاهده صفحه عمومی</Link> : null}
-                <button type="button" onClick={onEdit} className="inline-flex h-11 items-center justify-center gap-2 rounded-2xl border border-violet-100 bg-white px-4 text-[11px] font-black text-violet-700 transition hover:bg-violet-50"><Pencil className="h-4 w-4" /> ویرایش اطلاعات</button>
-                <button type="button" onClick={onDelete} className="inline-flex h-11 items-center justify-center gap-2 rounded-2xl border border-rose-100 bg-white px-4 text-[11px] font-black text-rose-500 transition hover:bg-rose-50"><Trash2 className="h-4 w-4" /> حذف همراهی</button>
-              </div>
-            </aside>
-          </div>
-        </div>
-      </section>
-
-      {/* ثبتِ آپدیتِ مسیر ساخت (سازنده می‌نویسد، همراهان می‌بینند) */}
-      <SectionShell title="آپدیت‌های مسیر ساخت" subtitle="یک گزارش از پیشرفت بنویس تا روی صفحهٔ همراهی به همراهان نشان داده شود." action="" icon={Bell}>
-        <div className="space-y-2.5 rounded-2xl border border-violet-100 bg-violet-50/40 p-3.5">
-          <input value={upTitle} onChange={(e) => setUpTitle(e.target.value)} placeholder="عنوان آپدیت" className="w-full rounded-xl border border-violet-100 bg-white px-3 py-2.5 text-[12px] font-black text-slate-700 outline-none transition focus:border-violet-300 focus:ring-4 focus:ring-violet-100" />
-          <textarea value={upBody} onChange={(e) => setUpBody(e.target.value)} rows={3} placeholder="متن آپدیت…" className="w-full resize-none rounded-xl border border-violet-100 bg-white px-3 py-2.5 text-[12px] font-bold leading-7 text-slate-700 outline-none transition focus:border-violet-300 focus:ring-4 focus:ring-violet-100" />
-          <button type="button" onClick={postUpdate} disabled={posting || !upTitle.trim() || !upBody.trim()} className="inline-flex items-center gap-1.5 rounded-xl bg-violet-700 px-4 py-2.5 text-[12px] font-black text-white transition hover:bg-violet-800 disabled:opacity-50"><Send className="h-4 w-4" /> {posting ? "در حال ثبت…" : "ثبت آپدیت"}</button>
-        </div>
-        {updates.length > 0 ? (
-          <div className="mt-3 space-y-2.5">
-            {updates.map((u) => (
-              <div key={u.id} className="rounded-2xl border border-slate-100 bg-white p-3">
-                <div className="flex items-center justify-between gap-2">
-                  <p className="text-[12px] font-black text-slate-900">{u.title}</p>
-                  <span className="shrink-0 text-[10px] font-bold text-slate-400">{u.timeAgo}</span>
-                </div>
-                <p className="mt-1 whitespace-pre-wrap text-[11px] font-semibold leading-6 text-slate-500">{u.body}</p>
-              </div>
-            ))}
-          </div>
-        ) : null}
-      </SectionShell>
-
-      <EntityDiscussionManager basePath={`/api/hamrahi/${encodeURIComponent(item.slug)}`} entityLabel="همراهی" />
-    </div>
-  );
-}
-
-function CampaignsDashboardPanel() {
-  const [campaigns, setCampaigns] = useState<MyCampaign[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [confirmDel, setConfirmDel] = useState<MyCampaign | null>(null);
-  const [removing, setRemoving] = useState<string | null>(null);
-  const [selectedCampaign, setSelectedCampaign] = useState<MyCampaign | null>(null);
-  const [campaignQuery, setCampaignQuery] = useState("");
-  const [campaignStatus, setCampaignStatus] = useState<"all" | "live" | "review">("all");
-
-  // وقتی وضعیتِ هدیه از صفحهٔ مدیریت عوض می‌شود، فهرست و آیتمِ انتخاب‌شده را هم‌گام نگه می‌داریم.
-
-  useEffect(() => {
-    let active = true;
-    fetch("/api/me/campaigns", { credentials: "include" })
-      .then((r) => r.json())
-      .then((d) => {
-        if (!active) return;
-        const nextCampaigns = (d.campaigns ?? []) as MyCampaign[];
-        setCampaigns(nextCampaigns);
-        const manageSlug = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("manage") : null;
-        if (manageSlug) setSelectedCampaign(nextCampaigns.find((campaign) => campaign.slug === manageSlug) ?? null);
-        setLoading(false);
-      })
-      .catch(() => active && setLoading(false));
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  const doDelete = () => {
-    if (!confirmDel) return;
-    const slug = confirmDel.slug;
-    const previousCampaigns = campaigns;
-    const previousSelectedCampaign = selectedCampaign;
-    setConfirmDel(null);
-    setRemoving(slug);
-    window.setTimeout(async () => {
-      setCampaigns((items) => items.filter((item) => item.slug !== slug));
-      setSelectedCampaign((item) => (item?.slug === slug ? null : item));
-      setRemoving(null);
-      try {
-        const response = await fetch(`/api/campaigns/${encodeURIComponent(slug)}`, { method: "DELETE", credentials: "include" });
-        const data = await response.json().catch(() => ({})) as { error?: string; message?: string };
-        if (!response.ok) throw new Error(data.error || data.message || "حذف همراهی ناموفق بود.");
-        showDashboardToast({ type: "success", title: "همراهی حذف شد" });
-      } catch (deleteError) {
-        setCampaigns(previousCampaigns);
-        setSelectedCampaign(previousSelectedCampaign);
-        showDashboardToast({
-          type: "error",
-          title: "حذف همراهی ناموفق بود",
-          description: deleteError instanceof Error ? deleteError.message : "دوباره تلاش کن.",
-        });
-      }
-    }, 230);
-  };
-
-  const collected = campaigns.reduce((s, c) => s + c.currentAmount, 0);
-  const supporters = campaigns.reduce((s, c) => s + c.supporterCount, 0);
-  const filteredCampaigns = useMemo(() => {
-    const query = campaignQuery.trim().toLocaleLowerCase("fa-IR");
-    return campaigns.filter((campaign) => {
-      const live = campaign.status === "published" || campaign.status === "approved";
-      if (campaignStatus === "live" && !live) return false;
-      if (campaignStatus === "review" && live) return false;
-      if (!query) return true;
-      return [campaign.title, campaign.subtitle, campaign.description, campaign.category, campaign.stage, campaign.gift]
-        .filter(Boolean)
-        .some((value) => String(value).toLocaleLowerCase("fa-IR").includes(query));
-    });
-  }, [campaignQuery, campaignStatus, campaigns]);
-  const { page, setPage, pageCount, pageItems, total } = usePaginated(filteredCampaigns, 9);
-
-  return (
-    <div className="dashboard-panel-enter space-y-5">
-      {selectedCampaign ? (
-        <CampaignManageDetail
-          item={selectedCampaign}
-          onBack={() => setSelectedCampaign(null)}
-          onEdit={() => { window.location.href = `/me?view=hamrahi-submit&edit=${encodeURIComponent(selectedCampaign.slug)}`; }}
-          onDelete={() => setConfirmDel(selectedCampaign)}
-        />
-      ) : (
-        <>
-      <TabPageHeader
-        eyebrow="مدیریت همراهی‌ها"
-        title="همراهی‌های من"
-        subtitle="همراهی‌هایی که ثبت کرده‌ای، وضعیت بررسی، پرداخت‌ها، هدیه‌ها و گزارش‌های مسیر ساخت را از اینجا مدیریت کن."
-        icon={Rocket}
-        primaryAction="ساخت همراهی جدید"
-        primaryActionView="hamrahi-submit"
-      />
-      <DashboardMetricCards
-        items={[
-          { label: "همراهی‌ها", value: toFa(campaigns.length), detail: "ثبت‌شده توسط تو", icon: Rocket, tone: "violet" },
-          { label: "همراهان", value: toFa(supporters), detail: "روی کمپین‌های تو", icon: Heart, tone: "violet" },
-          { label: "مبلغ جمع‌آوری‌شده", value: toFa(collected), detail: "تومان تا امروز", icon: WalletCards, tone: "emerald" },
-        ]}
-      />
-
-      <SectionShell title="فهرست همراهی‌ها" subtitle="برای دیدن جزئیات، مدیریت هدیه‌ها، ثبت گزارش یا ویرایش کامل، یکی از همراهی‌ها را باز کن." icon={LayoutGrid}>
-        <div className="mb-5 rounded-3xl border border-violet-100 bg-gradient-to-l from-violet-50/80 to-white p-3 sm:p-4">
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-            <div className="relative min-w-0 flex-1 lg:max-w-lg">
-              <input value={campaignQuery} onChange={(event) => { setCampaignQuery(event.target.value); setPage(1); }} placeholder="جستجو در عنوان، دسته یا هدیه همراهی…" className="h-12 w-full rounded-2xl border border-violet-100 bg-white pl-11 pr-4 text-sm font-bold text-slate-700 outline-none placeholder:text-slate-400 focus:border-violet-400 focus:ring-4 focus:ring-violet-100" />
-              <Search className="absolute left-4 top-4 h-4 w-4 text-slate-400" />
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {([
-                { value: "all", label: "همه", count: campaigns.length },
-                { value: "live", label: "فعال", count: campaigns.filter((campaign) => campaign.status === "published" || campaign.status === "approved").length },
-                { value: "review", label: "در حال بررسی", count: campaigns.filter((campaign) => campaign.status !== "published" && campaign.status !== "approved").length },
-              ] as const).map((filter) => <button key={filter.value} type="button" onClick={() => { setCampaignStatus(filter.value); setPage(1); }} className={cn("inline-flex h-10 items-center gap-2 rounded-2xl px-3.5 text-[11px] font-black transition", campaignStatus === filter.value ? "bg-violet-700 text-white shadow-lg shadow-violet-100" : "bg-white text-slate-500 ring-1 ring-violet-100 hover:bg-violet-50 hover:text-violet-700")}>{filter.label}<span className={cn("rounded-full px-1.5 py-0.5 text-[9px]", campaignStatus === filter.value ? "bg-white/15" : "bg-slate-50")}>{toFa(filter.count)}</span></button>)}
-            </div>
-          </div>
-          <div className="mt-3 flex items-center justify-between border-t border-violet-100 pt-3 text-[11px] font-bold text-slate-400"><span>{toFa(filteredCampaigns.length)} نتیجه</span><span>{toFa(supporters)} همراه در مجموع</span></div>
-        </div>
-        {loading ? (
-          <CardGridSkeleton />
-        ) : campaigns.length === 0 ? (
-          <p className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-sm font-bold text-slate-400">هنوز همراهی‌ای ثبت نکرده‌ای.</p>
-        ) : filteredCampaigns.length === 0 ? (
-          <div className="rounded-3xl border border-dashed border-violet-200 bg-violet-50/40 p-9 text-center"><Search className="mx-auto h-8 w-8 text-violet-300" /><p className="mt-3 text-sm font-black text-slate-700">همراهی‌ای با این فیلتر پیدا نشد</p><button type="button" onClick={() => { setCampaignQuery(""); setCampaignStatus("all"); }} className="mt-3 text-xs font-black text-violet-700 hover:underline">پاک کردن فیلترها</button></div>
-        ) : (
-          <>
-          <div className="grid items-stretch gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            {pageItems.map((c) => {
-              const pct = c.targetAmount > 0 ? Math.min(100, Math.round((c.currentAmount / c.targetAmount) * 100)) : 0;
-              return (
-                <article key={c.slug} className={cn("group relative flex h-full flex-col overflow-hidden rounded-3xl border border-slate-100 bg-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-violet-200 hover:shadow-xl hover:shadow-violet-100/60", removing === c.slug && "scale-95 opacity-0")}>
-                  <button type="button" onClick={() => setSelectedCampaign(c)} className="flex flex-1 flex-col text-right">
-                    <div className="relative h-36 overflow-hidden bg-gradient-to-br from-violet-100 via-fuchsia-50 to-white">
-                      {c.image ? <img src={c.image} alt={c.title} className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]" /> : <div className="grid h-full place-items-center bg-[radial-gradient(#ddd6fe_0.8px,transparent_1px)] bg-[length:5px_5px] text-violet-300"><Rocket className="h-10 w-10" /></div>}
-                      <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-slate-950/45 to-transparent" />
-                      <span className="absolute right-3 top-3 rounded-full bg-white/95 px-2.5 py-1 text-[10px] font-black text-violet-700 shadow-sm">{reviewStatusFa(c.status)}</span>
-                      <span className="absolute left-3 top-3 rounded-full bg-slate-950/55 px-2.5 py-1 text-[10px] font-black text-white backdrop-blur">{c.stage}</span>
-                      <span className="absolute bottom-3 right-3 text-[10px] font-black text-white">{c.category}</span>
-                    </div>
-                    <div className="flex flex-1 flex-col p-4">
-                      <p className="line-clamp-2 text-sm font-black leading-6 text-slate-900 transition group-hover:text-violet-700">{c.title}</p>
-                      <p className="mt-1 line-clamp-2 min-h-12 text-xs font-bold leading-6 text-slate-500">{c.subtitle}</p>
-                      <div className="mt-3 rounded-2xl bg-slate-50 p-3 ring-1 ring-slate-100"><div className="mb-2 flex items-center justify-between text-[10px] font-black"><span className="text-violet-700">{toFa(c.currentAmount)} تومان</span><span className="text-slate-400">{toFa(pct)}٪</span></div><div className="h-1.5 overflow-hidden rounded-full bg-violet-100"><div className="h-full rounded-full bg-gradient-to-l from-violet-600 to-fuchsia-500" style={{ width: `${pct}%` }} /></div></div>
-                      <div className="mt-3 flex items-center justify-between text-[10px] font-black text-slate-400"><span className="inline-flex items-center gap-1"><Users className="h-3.5 w-3.5 text-violet-500" />{toFa(c.supporterCount)} همراه</span><span className="inline-flex items-center gap-1"><Gift className="h-3.5 w-3.5 text-emerald-500" />{c.rewardCount ? `${toFa(c.rewardCount)} هدیه` : c.gift}</span></div>
-                    </div>
-                  </button>
-                  <div className="grid grid-cols-2 gap-px border-t border-slate-100 bg-slate-50 p-2"><button type="button" onClick={() => setSelectedCampaign(c)} className="inline-flex h-10 items-center justify-center gap-2 rounded-2xl text-xs font-black text-violet-700 transition hover:bg-violet-100"><Pencil className="h-3.5 w-3.5" /> مدیریت</button><button type="button" onClick={() => setConfirmDel(c)} className="inline-flex h-10 items-center justify-center gap-2 rounded-2xl text-xs font-black text-rose-600 transition hover:bg-rose-100"><Trash2 className="h-3.5 w-3.5" /> حذف</button></div>
-                </article>
-              );
-            })}
-          </div>
-          <Paginator page={page} pageCount={pageCount} onChange={setPage} total={total} perPage={9} />
-          </>
-        )}
-      </SectionShell>
-        </>
-      )}
-
-      {confirmDel ? <ConfirmDeleteModal message={`همراهی «${confirmDel.title}» برای همیشه حذف شود؟`} onConfirm={doDelete} onCancel={() => setConfirmDel(null)} /> : null}
-    </div>
-  );
-}
-
-
-const SUPPORT_FILTERS = [
-  { id: "all", label: "همه", icon: Heart },
-  { id: "campaign", label: "همراهی‌ها", icon: Rocket },
-  { id: "product", label: "محصول‌ها", icon: Box },
-  { id: "need", label: "نیازها", icon: Target },
-] as const;
-type SupportFilter = (typeof SUPPORT_FILTERS)[number]["id"];
-
-function SupportsDashboardPanel() {
-  const { data, loading, removeInteraction } = useMyInteractions();
-  const [filter, setFilter] = useState<SupportFilter>("all");
-
-  // فقط حمایت‌های دکمه‌ای (تعاملِ «حمایت می‌کنم» / «همراهی با این ایده»)؛
-  // پرداخت‌ها این‌جا نمایش داده نمی‌شوند — آن‌ها در «همراهی‌های من» و «پرداخت‌ها» هستند.
-  const campaigns = data.supported.filter((i) => i.entityType === "campaign");
-  const products = data.supported.filter((i) => i.entityType === "product");
-  const needs = data.supported.filter((i) => i.entityType === "need");
-
-  const counts: Record<SupportFilter, number> = {
-    all: data.supported.length,
-    campaign: campaigns.length,
-    product: products.length,
-    need: needs.length,
-  };
-
-  const matches = (kind: SupportFilter) => filter === "all" || filter === kind;
-  const visCampaigns = matches("campaign") ? campaigns : [];
-  const visProducts = matches("product") ? products : [];
-  const visNeeds = matches("need") ? needs : [];
-  const visibleCount = visCampaigns.length + visProducts.length + visNeeds.length;
-
-  const isEmpty = !loading && data.supported.length === 0;
-
-  return (
-    <div className="dashboard-panel-enter space-y-5">
-      <TabPageHeader
-        eyebrow="پیگیری حمایت‌ها"
-        title="حمایت‌های من"
-        subtitle="محصول‌ها، نیازها و همراهی‌هایی که دکمهٔ «حمایت می‌کنم» یا «همراهی با این ایده» را برایشان زده‌ای، این‌جا جمع شده‌اند."
-        icon={Heart}
-      />
-      <DashboardMetricCards
-        items={[
-          { label: "کل حمایت‌ها", value: toFa(counts.all), detail: "مورد حمایت‌شده", icon: Heart, tone: "rose" },
-          { label: "همراهی و ایده", value: toFa(counts.campaign), detail: "حمایت‌شده", icon: Rocket, tone: "violet" },
-          { label: "محصول و نیاز", value: toFa(counts.product + counts.need), detail: "حمایت‌شده", icon: Box, tone: "emerald" },
-        ]}
-      />
-
-      {!loading && !isEmpty ? (
-        <div className="dashboard-card flex flex-wrap gap-2 p-2.5 sm:p-3">
-          {SUPPORT_FILTERS.map((tab) => {
-            const active = filter === tab.id;
-            const Icon = tab.icon;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setFilter(tab.id)}
-                className={cn(
-                  "inline-flex items-center gap-1.5 rounded-2xl px-3.5 py-2 text-[12px] font-black transition",
-                  active
-                    ? "bg-gradient-to-l from-violet-700 to-violet-600 text-white shadow-[0_10px_22px_rgba(124,58,237,0.18)]"
-                    : "bg-slate-50 text-slate-500 hover:bg-violet-50 hover:text-violet-700",
-                )}
-              >
-                <Icon className="h-4 w-4" />
-                {tab.label}
-                <span className={cn("rounded-full px-1.5 py-0.5 text-[10px]", active ? "bg-white/20 text-white" : "bg-white text-violet-700 ring-1 ring-violet-100")}>
-                  {toFa(counts[tab.id])}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      ) : null}
-
-      {loading ? (
-        <SectionShell title="حمایت‌شده‌ها" subtitle="در حال آماده‌سازی فهرست حمایت‌هایت…" action="" icon={Heart}>
-          <InteractionGrid loading items={[]} empty="" />
-        </SectionShell>
-      ) : isEmpty ? (
-        <SectionShell title="حمایت‌شده‌ها" subtitle="آیتم‌هایی که دکمهٔ حمایت را برایشان زده‌ای." action="" icon={Heart}>
-          <InteractionGrid items={[]} onDelete={(item) => removeInteraction("support", item)} empty="هنوز از چیزی حمایت نکرده‌ای. روی محصول، نیاز یا همراهی دکمهٔ «حمایت می‌کنم» را بزن." />
-        </SectionShell>
-      ) : visibleCount === 0 ? (
-        <SectionShell title="در این دسته موردی نیست" subtitle="یک دستهٔ دیگر را انتخاب کن یا «همه» را بزن." action="" icon={Heart}>
-          <InteractionGrid items={[]} empty="در این دسته هنوز حمایتی ثبت نشده است." />
-        </SectionShell>
-      ) : (
-        <>
-          {visCampaigns.length > 0 ? (
-            <SectionShell title="همراهی‌های حمایت‌شده" subtitle="همراهی‌ها و ایده‌هایی که دکمهٔ همراهی را برایشان زده‌ای." action="" icon={Rocket}>
-              <InteractionGrid items={visCampaigns} onDelete={(item) => removeInteraction("support", item)} empty="" />
-            </SectionShell>
-          ) : null}
-          {visProducts.length > 0 ? (
-            <SectionShell title="محصولات حمایت‌شده" subtitle="محصول‌هایی که از آن‌ها حمایت کرده‌ای." action="" icon={Box}>
-              <InteractionGrid items={visProducts} onDelete={(item) => removeInteraction("support", item)} empty="" />
-            </SectionShell>
-          ) : null}
-          {visNeeds.length > 0 ? (
-            <SectionShell title="نیازهای حمایت‌شده" subtitle="نیازهایی که از آن‌ها حمایت کرده‌ای." action="" icon={Target}>
-              <InteractionGrid items={visNeeds} onDelete={(item) => removeInteraction("support", item)} empty="" />
-            </SectionShell>
-          ) : null}
-        </>
-      )}
-    </div>
-  );
-}
-
-
-type TrackedCampaignPayment = { orderCode: string; title: string; amount: number; status: string; success: boolean; createdAt: string; fulfillmentStatus: string; trackingCode?: string | null; rewardTitle?: string | null };
-type TrackedCampaignUpdate = { id: string; title: string; body: string; createdAt: string };
-type TrackedRoadmapStage = { id: string; title: string; description: string; status: "done" | "active" | "planned" };
 type TrackedCampaign = {
   slug: string;
   title: string;
@@ -6164,222 +5791,6 @@ function GiftCodeChip({ code }: { code: string }) {
       <span dir="ltr" className="font-mono tracking-wider">{code}</span>
       {copied ? <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
     </button>
-  );
-}
-
-// کارتِ پیگیریِ یک همراهی: مرحله + پیشرفت + هدیه و کدِ هدیه + وضعیت تحویل + مسیر ساخت + آپدیت‌های سازنده.
-function CampaignTrackingCard({ c }: { c: TrackedCampaign }) {
-  const [showUpdates, setShowUpdates] = useState(false);
-  const visibleUpdates = showUpdates ? c.updates : c.updates.slice(0, 2);
-  const paidPayments = c.myPayments.filter((p) => p.success);
-  const reached = c.progress >= 100;
-
-  return (
-    <article className="dashboard-card overflow-hidden">
-      {/* هدر: تصویر/آیکن + عنوان + مرحله + روزهای باقی‌مانده */}
-      <div className="flex items-start gap-3 border-b border-violet-50 bg-gradient-to-l from-violet-50/60 to-white p-4 sm:p-5">
-        <span className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-2xl bg-violet-100 text-violet-700 ring-1 ring-violet-100">
-          {c.image ? <img src={c.image} alt="" className="h-full w-full object-cover" /> : <Rocket className="h-7 w-7" />}
-        </span>
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <Link href={c.href} className="line-clamp-1 text-base font-black text-slate-900 transition hover:text-violet-700 sm:text-lg">{c.title}</Link>
-            <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-black", reached ? "bg-emerald-50 text-emerald-600" : "bg-violet-50 text-violet-700")}>{reached ? "به هدف رسید" : c.stage}</span>
-          </div>
-          <p className="mt-0.5 line-clamp-1 text-[11px] font-bold text-slate-400">{c.maker} · {c.makerRole}</p>
-          {c.summary ? <p className="mt-1.5 line-clamp-1 text-[11px] font-semibold text-slate-500">{c.summary}</p> : null}
-        </div>
-        {c.daysLeft != null ? (
-          <span className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-white px-2.5 py-1.5 text-[10.5px] font-black text-amber-600 ring-1 ring-amber-100"><Clock className="h-3.5 w-3.5" />{toFa(c.daysLeft)} روز</span>
-        ) : null}
-      </div>
-
-      <div className="space-y-3 p-4 sm:p-5">
-        {/* پیشرفتِ همراهی: تا کجا پیش رفته */}
-        <div className="rounded-2xl border border-slate-100 bg-slate-50/70 p-3.5">
-          <div className="mb-2 flex items-center justify-between text-[11px] font-black">
-            <span className="text-violet-700">{toFa(c.collected)} از {toFa(c.goal)} تومان</span>
-            <span className={cn(reached ? "text-emerald-600" : "text-slate-500")}>{toFa(c.progress)}٪</span>
-          </div>
-          <div className="h-2.5 w-full overflow-hidden rounded-full bg-violet-100">
-            <div className={cn("h-full rounded-full transition-[width] duration-700", reached ? "bg-gradient-to-l from-emerald-500 to-emerald-400" : "bg-gradient-to-l from-violet-600 to-fuchsia-500")} style={{ width: `${Math.max(3, c.progress)}%` }} />
-          </div>
-          <div className="mt-2.5 flex flex-wrap items-center gap-2 text-[10.5px] font-black text-slate-500">
-            <span className="inline-flex items-center gap-1 rounded-full bg-white px-2 py-1 ring-1 ring-slate-100"><Users className="h-3 w-3" />{toFa(c.supporters)} همراه</span>
-            {c.deliveryDate ? <span className="inline-flex items-center gap-1 rounded-full bg-white px-2 py-1 ring-1 ring-slate-100"><CalendarCheck className="h-3 w-3" />تحویل {faDate(c.deliveryDate)}</span> : null}
-            <span className="inline-flex items-center gap-1 rounded-full bg-white px-2 py-1 ring-1 ring-slate-100"><MessageCircle className="h-3 w-3" />{toFa(c.discussionsCount)} گفت‌وگو</span>
-          </div>
-        </div>
-
-        {/* هدیه و امتیاز ویژهٔ تو: پلن، کد هدیه و وضعیت تحویل */}
-        {paidPayments.length > 0 ? (
-          <div className="rounded-2xl border border-emerald-100 bg-gradient-to-l from-emerald-50/70 to-white p-3.5">
-            <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 text-[12px] font-black text-emerald-700"><Gift className="h-4 w-4" />هدیه و امتیاز ویژهٔ تو</span>
-              <span className="text-[12px] font-black text-emerald-700">{toFa(c.myContribution)} تومان همراهی</span>
-            </div>
-            <div className="mt-2.5 space-y-2.5">
-              {paidPayments.map((p) => (
-                <div key={p.orderCode} className="rounded-xl border border-emerald-100/80 bg-white p-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="line-clamp-1 text-[12px] font-black text-slate-800">{p.title}</p>
-                    {(() => {
-                      const gd = giftDeliveryDisplay(p.fulfillmentStatus);
-                      return (
-                        <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-black", gd.cls)}>
-                          {gd.done ? <CheckCircle2 className="h-3 w-3" /> : <Clock className="h-3 w-3" />}
-                          {gd.label}
-                        </span>
-                      );
-                    })()}
-                  </div>
-                  <div className="mt-2 flex flex-wrap items-center gap-2">
-                    <GiftCodeChip code={p.orderCode} />
-                    <span className="text-[10.5px] font-black text-slate-400">{toFa(p.amount)} تومان</span>
-                    {p.trackingCode ? <span className="text-[10.5px] font-black text-sky-600">رهگیری: {p.trackingCode}</span> : null}
-                    <Link href={`/payment/receipt?order=${encodeURIComponent(p.orderCode)}`} className="mr-auto inline-flex items-center gap-1 text-[10.5px] font-black text-violet-700 transition hover:text-violet-900">
-                      <ReceiptText className="h-3.5 w-3.5" /> رسید
-                    </Link>
-                  </div>
-                </div>
-              ))}
-            </div>
-            <p className="mt-2 text-[10px] font-bold leading-5 text-slate-400">هدیه‌های همراهی پس از رسیدن همراهی به حداقل هدف فعال می‌شوند؛ کد هدیه را برای دریافت نگه دار.</p>
-          </div>
-        ) : c.supported || c.following ? (
-          <div className="rounded-2xl border border-violet-100 bg-violet-50/50 p-3 text-[11px] font-bold text-slate-500">
-            {c.supported ? "این همراهی را حمایت کرده‌ای" : "این همراهی را دنبال می‌کنی"}؛ هنوز همراهیِ پولی (با هدیه) روی آن نداشته‌ای.
-          </div>
-        ) : null}
-
-        {/* مسیر ساخت (roadmap) — تا کجا پیش رفت */}
-        {c.roadmap.length > 0 ? (
-          <div className="rounded-2xl border border-slate-100 bg-white p-3.5">
-            <div className="mb-3 flex items-center gap-2 text-[12px] font-black text-slate-800"><Compass className="h-4 w-4 text-violet-600" />مسیر ساخت همراهی</div>
-            <ol className="space-y-2.5">
-              {c.roadmap.map((s) => (
-                <li key={s.id} className="flex items-start gap-2.5">
-                  <span className={cn("mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full", s.status === "done" ? "bg-emerald-500 text-white" : s.status === "active" ? "bg-violet-600 text-white" : "bg-slate-200 text-slate-500")}>
-                    {s.status === "done" ? <CheckCircle2 className="h-3.5 w-3.5" /> : <span className="h-1.5 w-1.5 rounded-full bg-current" />}
-                  </span>
-                  <div className="min-w-0">
-                    <p className={cn("flex flex-wrap items-center gap-1.5 text-[12px] font-black", s.status === "planned" ? "text-slate-400" : "text-slate-800")}>
-                      {s.title}
-                      {s.status === "active" ? <span className="rounded-full bg-violet-50 px-1.5 py-0.5 text-[9px] font-black text-violet-700">در حال انجام</span> : null}
-                    </p>
-                    {s.description ? <p className="mt-0.5 text-[11px] font-semibold leading-5 text-slate-500">{s.description}</p> : null}
-                  </div>
-                </li>
-              ))}
-            </ol>
-          </div>
-        ) : null}
-
-        {/* پیام‌ها و آپدیت‌های سازنده */}
-        <div>
-          <div className="mb-2 flex items-center gap-2 text-[12px] font-black text-slate-800">
-            <Bell className="h-4 w-4 text-violet-600" />
-            پیام‌ها و آپدیت‌های سازنده
-          </div>
-          {c.updates.length === 0 ? (
-            <p className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-3 py-3 text-center text-[11px] font-bold text-slate-400">سازنده هنوز آپدیتی منتشر نکرده است.</p>
-          ) : (
-            <div className="space-y-2.5">
-              {visibleUpdates.map((u) => (
-                <div key={u.id} className="relative rounded-2xl border border-slate-100 bg-white p-3 pr-4 shadow-sm">
-                  <span className="absolute right-0 top-3 h-[calc(100%-1.5rem)] w-1 rounded-full bg-violet-400" />
-                  <div className="flex items-start justify-between gap-2">
-                    <p className="text-[12px] font-black text-slate-900">{u.title}</p>
-                    <span className="shrink-0 text-[10px] font-bold text-slate-400">{faDate(u.createdAt)}</span>
-                  </div>
-                  <p className="mt-1 whitespace-pre-wrap text-[11px] font-semibold leading-6 text-slate-500">{u.body}</p>
-                </div>
-              ))}
-              {c.updates.length > 2 ? (
-                <button
-                  type="button"
-                  onClick={() => setShowUpdates((v) => !v)}
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-violet-50 py-2 text-[11px] font-black text-violet-700 transition hover:bg-violet-100"
-                >
-                  {showUpdates ? "نمایش کمتر" : `همهٔ آپدیت‌ها (${toFa(c.updates.length)})`}
-                  <ChevronDown className={cn("h-4 w-4 transition", showUpdates && "rotate-180")} />
-                </button>
-              ) : null}
-            </div>
-          )}
-        </div>
-
-        {/* اکشن‌ها */}
-        <div className="flex flex-wrap gap-2 pt-1">
-          <Link href={c.href} className="group inline-flex flex-1 items-center justify-center gap-1.5 rounded-2xl bg-gradient-to-l from-violet-700 to-violet-600 px-4 py-2.5 text-[12px] font-black text-white shadow-[0_10px_24px_rgba(124,58,237,0.18)] transition hover:-translate-y-0.5 hover:shadow-[0_14px_30px_rgba(124,58,237,0.26)]">
-            مشاهده همراهی
-            <ArrowLeft className="h-4 w-4 transition group-hover:-translate-x-0.5" />
-          </Link>
-          <Link href={`${c.href}#discussions`} className="inline-flex items-center justify-center gap-1.5 rounded-2xl border border-violet-100 bg-white px-4 py-2.5 text-[12px] font-black text-violet-700 transition hover:-translate-y-0.5 hover:bg-violet-50">
-            <MessageCircle className="h-4 w-4" />
-            گفت‌وگوها
-          </Link>
-        </div>
-      </div>
-    </article>
-  );
-}
-
-function CampaignTrackingDashboardPanel() {
-  const [campaigns, setCampaigns] = useState<TrackedCampaign[] | null>(null);
-
-  useEffect(() => {
-    let active = true;
-    fetch("/api/me/campaign-tracking", { credentials: "include" })
-      .then((r) => r.json())
-      .then((d) => { if (active) setCampaigns(Array.isArray(d.campaigns) ? (d.campaigns as TrackedCampaign[]) : []); })
-      .catch(() => active && setCampaigns([]));
-    return () => { active = false; };
-  }, []);
-
-  const loading = campaigns === null;
-  const list = campaigns ?? [];
-  const totalContribution = list.reduce((sum, c) => sum + c.myContribution, 0);
-  const totalUpdates = list.reduce((sum, c) => sum + c.updates.length, 0);
-
-  return (
-    <div className="dashboard-panel-enter space-y-5">
-      <TabPageHeader
-        eyebrow="همراهی و هدیه"
-        title="همراهی‌های من"
-        subtitle="هر همراهی که از آن حمایت کرده‌ای یا برایش پول داده‌ای؛ هدیه و کد هدیه‌ات، وضعیت تحویل، پیشرفتِ کار و مسیر ساخت، و آخرین پیام‌های سازنده، همگی این‌جا."
-        icon={Gift}
-      />
-      <DashboardMetricCards
-        items={[
-          { label: "همراهیِ پیگیری‌شده", value: toFa(list.length), detail: "همراهی", icon: Rocket, tone: "violet" },
-          { label: "مجموع همراهی", value: toFa(totalContribution), detail: "تومان پرداخت‌شده", icon: WalletCards, tone: "emerald" },
-          { label: "آپدیتِ سازنده", value: toFa(totalUpdates), detail: "پیام و گزارش", icon: Bell, tone: "sky" },
-        ]}
-      />
-
-      {loading ? (
-        <SectionShell title="همراهی‌ها" subtitle="در حال بارگذاری پیگیریِ همراهی‌ها…" action="" icon={Rocket}>
-          <div className="space-y-3">
-            {Array.from({ length: 2 }).map((_, i) => (
-              <div key={i} className="h-40 animate-pulse rounded-2xl bg-slate-100" />
-            ))}
-          </div>
-        </SectionShell>
-      ) : list.length === 0 ? (
-        <SectionShell title="همراهی‌ها" subtitle="همراهی‌هایی که حمایت یا دنبال کرده‌ای." action="" icon={Rocket}>
-          <p className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-sm font-bold text-slate-400">
-            هنوز در هیچ همراهی‌ای شرکت نکرده‌ای. از صفحهٔ «همراهی» یک همراهی را انتخاب و هدیه‌ات را دریافت کن تا پیگیری‌اش این‌جا بیاید.
-          </p>
-        </SectionShell>
-      ) : (
-        <div className="space-y-4">
-          {list.map((c) => (
-            <CampaignTrackingCard key={c.slug} c={c} />
-          ))}
-        </div>
-      )}
-    </div>
   );
 }
 
@@ -7251,30 +6662,9 @@ function MessagesDashboardPanel() {
   );
 }
 
-
-type InteractionItem = { entityType: "product" | "need" | "campaign"; slug: string; title: string; subtitle: string | null; category: string | null; cover: string | null };
-type ReminderItem = { launchKey: string; createdAt: string };
-type MyInteractions = { saved: InteractionItem[]; supported: InteractionItem[]; following: InteractionItem[]; voted: InteractionItem[]; reminders: ReminderItem[] };
-
-const EMPTY_INTERACTIONS: MyInteractions = { saved: [], supported: [], following: [], voted: [], reminders: [] };
-
 function toFa(n: number) {
   return n.toLocaleString("fa-IR");
 }
-
-const DETAIL_PREFIX: Record<InteractionItem["entityType"], string> = {
-  product: "/products/",
-  need: "/needs/",
-  campaign: "/hamrahi/",
-};
-const ENTITY_LABEL: Record<InteractionItem["entityType"], string> = {
-  product: "محصول",
-  need: "نیاز",
-  campaign: "همراهی",
-};
-
-type RemovableType = "save" | "support" | "follow";
-const LIST_KEY: Record<RemovableType, "saved" | "supported" | "following"> = { save: "saved", support: "supported", follow: "following" };
 
 function useMyInteractions() {
   const [data, setData] = useState<MyInteractions>(EMPTY_INTERACTIONS);

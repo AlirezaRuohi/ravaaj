@@ -3,7 +3,8 @@ import { dbGetProductBySlug, dbIncrementProductView } from "@/lib/data/products"
 import { getEntityCounts, getEntityState } from "@/lib/data/interactions";
 import { getSessionUserId } from "@/lib/auth/session";
 import { decodeSlug } from "@/lib/slugify";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
+import { prisma } from "@/lib/db/prisma";
 
 export const dynamic = "force-dynamic";
 
@@ -47,7 +48,13 @@ export default async function ProductPage({ params }: ProductPageProps) {
   const userId = await getSessionUserId();
   const product = await dbGetProductBySlug(slug, userId ?? undefined);
 
-  if (!product) notFound();
+  if (!product) {
+    const existing = await prisma.product.findUnique({ where: { slug }, select: { status: true } });
+    if (existing?.status === "removed") {
+      permanentRedirect(`/removed/products/${encodeURIComponent(slug)}`);
+    }
+    notFound();
+  }
 
   // بازدیدِ این صفحه را بشمار (بازدیدِ خودِ سازنده نادیده گرفته می‌شود)
   await dbIncrementProductView(slug, userId ?? undefined);

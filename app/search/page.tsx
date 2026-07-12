@@ -1,5 +1,5 @@
 import RavajSearchPage from "@/components/ravaj-search-page";
-import { dbListPublicSearchItems } from "@/lib/data/public-search";
+import { dbListPublicSearchPage } from "@/lib/data/public-search";
 import type {
   BinaryFilterKey,
   CampaignDeliveryKey,
@@ -102,11 +102,19 @@ function cleanSearchParams(
 
 export default async function SearchPage({ searchParams }: SearchPageProps) {
   const params = await searchParams;
+  const cleanedParams = cleanSearchParams(params);
 
+  const firstPage = await dbListPublicSearchPage({ ...cleanedParams, page: 1, pageSize: 60 });
   return (
     <RavajSearchPage
-      items={await dbListPublicSearchItems()}
-      searchParams={cleanSearchParams(params)}
+      items={firstPage.items}
+      searchPageInfo={{
+        page: firstPage.page,
+        pageSize: firstPage.pageSize,
+        hasMore: firstPage.hasMore,
+        totals: firstPage.totals,
+      }}
+      searchParams={cleanedParams}
       bannerImageSrc="/images/search-banner.svg"
     />
   );

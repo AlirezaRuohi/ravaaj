@@ -94,9 +94,24 @@ import type {
 
 export default function RavajSearchPage({
   items,
+  searchPageInfo,
   searchParams,
   bannerImageSrc,
 }: RavajSearchPageProps) {
+  const [loadedItems, setLoadedItems] = useState(items);
+  const [loadedPage, setLoadedPage] = useState(searchPageInfo?.page ?? 1);
+  const [hasMoreServer, setHasMoreServer] = useState(Boolean(searchPageInfo?.hasMore));
+  const [loadedTotals, setLoadedTotals] = useState(searchPageInfo?.totals);
+  const [loadingMoreServer, setLoadingMoreServer] = useState(false);
+  const liveSearchRequestRef = useRef(0);
+
+  useEffect(() => {
+    setLoadedItems(items);
+    setLoadedPage(searchPageInfo?.page ?? 1);
+    setHasMoreServer(Boolean(searchPageInfo?.hasMore));
+    setLoadedTotals(searchPageInfo?.totals);
+  }, [items, searchPageInfo?.page, searchPageInfo?.hasMore, searchPageInfo?.totals]);
+
   const params = searchParams as ExtendedSearchParamsShape | undefined;
   const initialQuery = typeof params?.q === "string" ? params.q.trim() : "";
   const [searchText, setSearchText] = useState(initialQuery);
@@ -197,6 +212,49 @@ export default function RavajSearchPage({
   }, [initialQuery]);
 
   useEffect(() => {
+    if (q === initialQuery) return;
+
+    const requestId = ++liveSearchRequestRef.current;
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      const liveParams = new URLSearchParams(window.location.search);
+      if (q) liveParams.set("q", q);
+      else liveParams.delete("q");
+      liveParams.set("page", "1");
+      liveParams.set("pageSize", String(searchPageInfo?.pageSize ?? 60));
+
+      try {
+        const response = await fetch(`/api/search/items?${liveParams.toString()}`, {
+          cache: "no-store",
+          signal: controller.signal,
+        });
+        if (!response.ok) throw new Error("دریافت نتایج جست‌وجو ناموفق بود.");
+        const data = (await response.json()) as {
+          items?: typeof loadedItems;
+          page?: number;
+          hasMore?: boolean;
+          totals?: NonNullable<RavajSearchPageProps["searchPageInfo"]>["totals"];
+        };
+        if (requestId !== liveSearchRequestRef.current) return;
+        setLoadedItems(Array.isArray(data.items) ? data.items : []);
+        setLoadedPage(Number(data.page ?? 1));
+        setHasMoreServer(Boolean(data.hasMore));
+        setLoadedTotals(data.totals);
+        setVisibleCount(INITIAL_REST_RESULTS_COUNT);
+        setRevealFromIndex(Number.POSITIVE_INFINITY);
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        console.warn("[search] live query failed", error);
+      }
+    }, 350);
+
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [initialQuery, q, searchPageInfo?.pageSize]);
+
+  useEffect(() => {
     return () => {
       if (shrinkTimeoutRef.current) {
         window.clearTimeout(shrinkTimeoutRef.current);
@@ -287,18 +345,17 @@ export default function RavajSearchPage({
       (acc, item) => {
         acc[item.key] =
           item.key === "all"
-            ? items.length
-            : items.filter((searchItem) => getItemKind(searchItem) === item.key)
-                .length;
+            ? (loadedTotals?.all ?? loadedItems.length)
+            : (loadedTotals?.[item.key] ?? loadedItems.filter((searchItem) => getItemKind(searchItem) === item.key).length);
         return acc;
       },
       { all: 0, products: 0, ideas: 0, campaigns: 0 } as Record<ContentTypeKey, number>,
     );
-  }, [items]);
+  }, [loadedItems, loadedTotals]);
 
   /* eslint-disable react-hooks/preserve-manual-memoization -- intentional cache for a potentially large public result set */
   const scoredItems = useMemo(() => {
-    return items
+    return loadedItems
       .map((item) => ({ item, score: scoreItem(item, q) }))
       .filter(({ item, score }) => {
         const itemKind = getItemKind(item);
@@ -397,7 +454,7 @@ export default function RavajSearchPage({
         return b.score - a.score;
       });
   }, [
-    items,
+    loadedItems,
     q,
     contentType,
     category,
@@ -427,7 +484,7 @@ export default function RavajSearchPage({
     ? scoredItems.slice(1).map(({ item }) => item)
     : [];
   const visibleItems = restItems.slice(0, visibleCount);
-  const canLoadMore = visibleCount < restItems.length;
+  const canLoadMore = visibleCount < restItems.length || hasMoreServer;
   const canShowLess = visibleCount > INITIAL_REST_RESULTS_COUNT;
   const shouldShowResultsFooter = canLoadMore || canShowLess || (!canLoadMore && !!bestMatch);
   const footerItemsCount =
@@ -435,11 +492,50 @@ export default function RavajSearchPage({
     (canShowLess ? 1 : 0) +
     (!canLoadMore && bestMatch ? 1 : 0);
 
-  const handleLoadMoreResults = () => {
-    setRevealFromIndex(visibleCount);
-    setVisibleCount(
-      Math.min(visibleCount + LOAD_MORE_RESULTS_COUNT, restItems.length),
-    );
+  const handleLoadMoreResults = async () => {
+    if (visibleCount < restItems.length) {
+      setRevealFromIndex(visibleCount);
+      setVisibleCount(
+        Math.min(visibleCount + LOAD_MORE_RESULTS_COUNT, restItems.length),
+      );
+      return;
+    }
+    if (!hasMoreServer || loadingMoreServer) return;
+    setLoadingMoreServer(true);
+    try {
+      const nextPage = loadedPage + 1;
+      const nextParams = new URLSearchParams(window.location.search);
+      if (q) nextParams.set("q", q);
+      else nextParams.delete("q");
+      nextParams.set("page", String(nextPage));
+      nextParams.set("pageSize", String(searchPageInfo?.pageSize ?? 60));
+      const response = await fetch(
+        `/api/search/items?${nextParams.toString()}`,
+        { cache: "no-store" },
+      );
+      if (!response.ok) throw new Error("دریافت نتایج بیشتر ناموفق بود.");
+      const data = (await response.json()) as {
+        items?: typeof loadedItems;
+        page?: number;
+        hasMore?: boolean;
+        totals?: NonNullable<RavajSearchPageProps["searchPageInfo"]>["totals"];
+      };
+      const incoming = Array.isArray(data.items) ? data.items : [];
+      setLoadedItems((current) => {
+        const seen = new Set(current.map((item) => `${getItemKind(item)}:${item.id}`));
+        return [
+          ...current,
+          ...incoming.filter((item) => !seen.has(`${getItemKind(item)}:${item.id}`)),
+        ];
+      });
+      setLoadedPage(Number(data.page ?? nextPage));
+      setHasMoreServer(Boolean(data.hasMore));
+      if (data.totals) setLoadedTotals(data.totals);
+      setRevealFromIndex(visibleCount);
+      setVisibleCount((current) => current + LOAD_MORE_RESULTS_COUNT);
+    } finally {
+      setLoadingMoreServer(false);
+    }
   };
 
   const scrollToLastVisibleCard = (itemId?: string) => {
@@ -1359,7 +1455,7 @@ export default function RavajSearchPage({
                     const count =
                       item.key === "all"
                         ? contentTypeCounts[contentType]
-                        : items.filter(
+                        : loadedItems.filter(
                             (product) =>
                               (contentType === "all" || getItemKind(product) === "products") &&
                               product.category === item.key,
@@ -1852,7 +1948,7 @@ export default function RavajSearchPage({
                     const count =
                       item.key === "all"
                         ? contentTypeCounts[contentType]
-                        : items.filter(
+                        : loadedItems.filter(
                             (product) =>
                               (contentType === "all" || getItemKind(product) === "products") &&
                               product.category === item.key,

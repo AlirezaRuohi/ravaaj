@@ -1,7 +1,11 @@
 import { NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth/session";
 import { saveMediaUpload } from "@/lib/admin/media-management";
-import { consumeRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
+import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
+import {
+  releaseMediaUploadQuota,
+  reserveMediaUploadQuota,
+} from "@/lib/media/upload-quota";
 
 export const dynamic = "force-dynamic";
 
@@ -25,6 +29,15 @@ export async function POST(req: Request) {
   const file = form?.get("file");
   if (!(file instanceof File)) return json({ ok: false, message: "فایلی ارسال نشد." }, { status: 400 });
 
+  const quota = await reserveMediaUploadQuota({
+    userId,
+    ipAddress: getClientIp(req),
+    bytes: file.size,
+  });
+  if (!quota.ok) {
+    return json({ ok: false, message: quota.message }, { status: quota.status });
+  }
+
   const payload = {
     kind: form?.get("kind"),
     usage: form?.get("usage") ?? form?.get("usageContext"),
@@ -36,8 +49,23 @@ export async function POST(req: Request) {
     tags: form?.get("tags"),
   };
 
-  const result = await saveMediaUpload(file, payload, { userId, uploadedByType: "user" });
-  if (!result.ok) return json({ ok: false, message: result.error }, { status: result.status });
+  let result: Awaited<ReturnType<typeof saveMediaUpload>>;
+  try {
+    result = await saveMediaUpload(file, payload, {
+      userId,
+      uploadedByType: "user",
+      ipAddress: getClientIp(req),
+      userAgent: req.headers.get("user-agent") ?? undefined,
+    });
+  } catch (error) {
+    await releaseMediaUploadQuota(quota.reservation);
+    console.error("Media upload failed", error);
+    return json({ ok: false, message: "آپلود رسانه کامل نشد." }, { status: 500 });
+  }
+  if (!result.ok) {
+    await releaseMediaUploadQuota(quota.reservation);
+    return json({ ok: false, message: result.error }, { status: result.status });
+  }
 
   return json({
     ok: true,

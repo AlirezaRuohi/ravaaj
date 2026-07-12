@@ -98,6 +98,12 @@ export type RavajSearchItem = SearchableItem & {
 
 export type RavajSearchPageProps = {
   items: RavajSearchItem[];
+  searchPageInfo?: {
+    page: number;
+    pageSize: number;
+    hasMore: boolean;
+    totals: { products: number; ideas: number; campaigns: number; all: number };
+  };
   searchParams?: ExtendedSearchParamsShape;
   bannerImageSrc?: string;
 };

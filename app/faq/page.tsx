@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 import { FaqPageClient } from "../../components/faq/faq-page-client";
 import { faqItems } from "../../data/faq-data";
+import { serializeJsonLd } from "@/lib/seo/json-ld";
 
 const SITE_URL = (
   process.env.SITE_URL ??
@@ -150,7 +151,7 @@ export default function FaqPage() {
         id="faq-structured-data"
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify(structuredData).replace(/</g, "\\u003c"),
+          __html: serializeJsonLd(structuredData),
         }}
       />
 

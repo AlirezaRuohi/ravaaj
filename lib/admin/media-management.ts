@@ -4,6 +4,7 @@ import path from "path";
 import { del, put } from "@vercel/blob";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
+import { writeAdminAudit } from "@/lib/admin/audit-service";
 import { isProductionRuntime } from "@/lib/media/public-url";
 import { decideUserMediaOwnerAccess } from "@/lib/media/ownership-policy";
 import {
@@ -37,6 +38,8 @@ export type MediaUploadContext = {
   actorAdminId?: string;
   userId?: string;
   uploadedByType?: "admin" | "user";
+  ipAddress?: string;
+  userAgent?: string;
 };
 
 type MediaResult<T> =
@@ -468,37 +471,27 @@ async function deleteStoredMedia(record: JsonRecord) {
   }
 }
 
-function mediaUrlMatches(record: JsonRecord, url: string) {
-  const target = cleanStr(url);
-  if (!target) return false;
-  const variants = [
-    cleanStr(record.url),
-    cleanStr(record.publicUrl),
-    cleanStr(record.downloadUrl),
-    cleanStr(record.pathname),
-    cleanStr(record.storagePath),
-  ].filter(Boolean);
-  return variants.some(
-    (value) =>
-      value === target || value.endsWith(target) || target.endsWith(value),
-  );
-}
-
 async function findMediaRecordByUrl(
   url: string,
 ): Promise<{ id: string; data: JsonRecord } | null> {
   const target = cleanStr(url);
   if (!target) return null;
-  const rows = await prisma.adminRecord.findMany({
-    where: { entity: MEDIA_ENTITY },
+  const row = await prisma.adminRecord.findFirst({
+    where: {
+      entity: MEDIA_ENTITY,
+      OR: [
+        { data: { path: ["url"], equals: target } },
+        { data: { path: ["publicUrl"], equals: target } },
+        { data: { path: ["downloadUrl"], equals: target } },
+        { data: { path: ["pathname"], equals: target } },
+        { data: { path: ["storagePath"], equals: target } },
+      ],
+    },
     select: { recordId: true, data: true },
     orderBy: { updatedAt: "desc" },
   });
-  const match = rows.find((row) =>
-    mediaUrlMatches((row.data ?? {}) as JsonRecord, target),
-  );
-  return match
-    ? { id: match.recordId, data: (match.data ?? {}) as JsonRecord }
+  return row
+    ? { id: row.recordId, data: (row.data ?? {}) as JsonRecord }
     : null;
 }
 
@@ -512,20 +505,22 @@ async function audit(
     reason?: string;
   },
 ) {
-  await prisma.adminAuditLog.create({
-    data: {
+  await writeAdminAudit(
+    {
       actorAdminId: ctx.actorAdminId,
-      actorEmail:
-        ctx.actorEmail ?? (ctx.userId ? `user:${ctx.userId}` : "system"),
+      actorEmail: ctx.actorEmail ?? (ctx.userId ? `user:${ctx.userId}` : "system"),
+      ipAddress: ctx.ipAddress,
+      userAgent: ctx.userAgent,
+    },
+    {
       actionType: args.actionType,
       targetEntity: MEDIA_ENTITY,
       targetId: args.targetId,
-      beforeValue: (args.before ?? null) as Prisma.InputJsonValue,
-      afterValue: (args.after ?? null) as Prisma.InputJsonValue,
+      before: args.before,
+      after: args.after,
       reason: args.reason,
-      hash: crypto.randomBytes(16).toString("hex"),
     },
-  });
+  );
 }
 
 async function getMediaRecord(id: string): Promise<JsonRecord | null> {
@@ -705,6 +700,103 @@ async function attachToEntity(record: JsonRecord) {
   }
 }
 
+
+export async function getManagedMediaById(idRaw: string): Promise<JsonRecord | null> {
+  const id = cleanStr(idRaw);
+  if (!id) return null;
+  return getMediaRecord(id);
+}
+
+export async function findManagedMediaByUrl(urlRaw: string): Promise<JsonRecord | null> {
+  const url = cleanStr(urlRaw);
+  if (!url) return null;
+  const row = await prisma.adminRecord.findFirst({
+    where: {
+      entity: MEDIA_ENTITY,
+      OR: [
+        { data: { path: ["url"], equals: url } },
+        { data: { path: ["publicUrl"], equals: url } },
+        { data: { path: ["downloadUrl"], equals: url } },
+      ],
+    },
+    select: { data: true },
+  });
+  return row ? ((row.data ?? {}) as JsonRecord) : null;
+}
+
+function collectManagedUrls(value: unknown, urls = new Set<string>()) {
+  if (typeof value === "string") {
+    const candidate = value.trim();
+    if (candidate.startsWith("/") || /^https?:\/\//i.test(candidate)) urls.add(candidate);
+    return urls;
+  }
+  if (Array.isArray(value)) {
+    for (const item of value) collectManagedUrls(item, urls);
+    return urls;
+  }
+  if (value && typeof value === "object") {
+    for (const item of Object.values(value as JsonRecord)) collectManagedUrls(item, urls);
+  }
+  return urls;
+}
+
+export async function markManagedMediaAttachedFromValue(value: unknown) {
+  const urls = Array.from(collectManagedUrls(value)).slice(0, 100);
+  let updated = 0;
+  for (const url of urls) {
+    const row = await prisma.adminRecord.findFirst({
+      where: {
+        entity: MEDIA_ENTITY,
+        OR: [
+          { data: { path: ["url"], equals: url } },
+          { data: { path: ["publicUrl"], equals: url } },
+          { data: { path: ["downloadUrl"], equals: url } },
+        ],
+      },
+      select: { id: true, data: true },
+    });
+    if (!row) continue;
+    const data = (row.data ?? {}) as JsonRecord;
+    await prisma.adminRecord.update({
+      where: { id: row.id },
+      data: {
+        status: cleanStr(data.status) === "removed" ? "removed" : "approved",
+        data: {
+          ...data,
+          status: cleanStr(data.status) === "removed" ? "removed" : "approved",
+          reviewStatus: cleanStr(data.status) === "removed" ? "removed" : "approved",
+          attachmentStatus: "attached",
+          pendingAttachmentAt: null,
+          attachedAt: new Date().toISOString(),
+          publicVisibility: cleanStr(data.status) === "removed" ? "hidden" : "public",
+          updatedAt: fa(new Date()),
+        } as Prisma.InputJsonValue,
+      },
+    });
+    updated += 1;
+  }
+  return updated;
+}
+
+export async function validateUserOwnedMediaUrl(input: {
+  url: string;
+  userId: string;
+  usage?: MediaUsage;
+}): Promise<boolean> {
+  const record = await findManagedMediaByUrl(input.url);
+  if (!record) return false;
+  const ownerType = normalizeOwnerType(record.ownerType ?? record.entityType);
+  const ownerId = cleanStr(record.ownerId ?? record.entityId);
+  const uploaderUserId = cleanStr(record.uploaderUserId ?? record.uploadedById);
+  const usage = normalizeUsage(record.usageContext ?? record.usage, normalizeKind(record.kind));
+  return (
+    cleanStr(record.status) !== "removed" &&
+    cleanStr(record.publicVisibility) !== "hidden" &&
+    (ownerType === "user" ? ownerId === input.userId : uploaderUserId === input.userId) &&
+    (!input.usage || usage === input.usage)
+  );
+}
+
 export async function saveMediaUpload(
   file: File,
   raw: Record<string, unknown> = {},
@@ -759,7 +851,6 @@ export async function saveMediaUpload(
   const year = String(now.getFullYear());
   const month = String(now.getMonth() + 1).padStart(2, "0");
   const ext = extensionForMime(file.type);
-  const fileName = `${sha256.slice(0, 18)}.${ext}`;
   const ownershipScope = `${ctx.actorAdminId ?? ctx.userId ?? "system"}:${ownerType}:${ownerId || "unbound"}`;
   const scopeHash = crypto
     .createHash("sha256")
@@ -767,11 +858,15 @@ export async function saveMediaUpload(
     .digest("hex")
     .slice(0, 6)
     .toUpperCase();
+  // Storage paths are ownership-scoped. Two users uploading identical bytes
+  // must not share a Blob that one of them can later delete.
+  const fileName = `${sha256.slice(0, 18)}-${scopeHash.toLowerCase()}.${ext}`;
   const id = `MED-${sha256.slice(0, 10).toUpperCase()}-${scopeHash}`;
   const existing = await getMediaRecord(id);
   const base: JsonRecord = existing ?? {};
   let stored: StoredMedia;
   let revivedMedia = false;
+  let persistedNewObject = false;
   try {
     const currentProvider = storageProvider();
     const existingUrl = cleanStr(base.url);
@@ -790,15 +885,18 @@ export async function saveMediaUpload(
       Boolean(existingUrl) &&
       existingAvailability !== false &&
       !(currentProvider === "vercel-blob" && existingProvider === "local");
-    stored = canReuseExisting
-      ? {
-          provider: existingProvider,
-          url: existingUrl,
-          pathname: cleanStr(base.pathname ?? base.storagePath),
-          downloadUrl: cleanStr(base.downloadUrl),
-          contentType: cleanStr(base.mimeType) || file.type,
-        }
-      : await persistMediaFile({ file, buffer, year, month, kind, fileName });
+    if (canReuseExisting) {
+      stored = {
+        provider: existingProvider,
+        url: existingUrl,
+        pathname: cleanStr(base.pathname ?? base.storagePath),
+        downloadUrl: cleanStr(base.downloadUrl),
+        contentType: cleanStr(base.mimeType) || file.type,
+      };
+    } else {
+      stored = await persistMediaFile({ file, buffer, year, month, kind, fileName });
+      persistedNewObject = true;
+    }
   } catch (error) {
     return {
       ok: false,
@@ -810,6 +908,7 @@ export async function saveMediaUpload(
 
   const dimensions = await imageMeta(buffer, kind);
   const url = stored.url;
+  const reviewOnly = Boolean(ownerId) && !userAuthorization.canAttach;
   const record: JsonRecord = {
     ...base,
     id,
@@ -850,13 +949,18 @@ export async function saveMediaUpload(
     sizeLabel: `${Math.ceil(file.size / 1024).toLocaleString("fa-IR")} KB`,
     sha256,
     publicVisibility:
-      cleanStr(raw.publicVisibility) ||
-      (revivedMedia
-        ? ownerId
-          ? "public"
-          : "hidden"
-        : cleanStr(base.publicVisibility)) ||
-      (ownerId ? "public" : "hidden"),
+      reviewOnly
+        ? "hidden"
+        : cleanStr(raw.publicVisibility) ||
+          (revivedMedia
+            ? ownerId
+              ? "public"
+              : "hidden"
+            : cleanStr(base.publicVisibility)) ||
+          (ownerId ? "public" : "hidden"),
+    attachmentStatus: reviewOnly ? "awaiting_content_edit" : "attached",
+    pendingAttachmentAt: reviewOnly ? new Date().toISOString() : null,
+    attachedAt: reviewOnly ? cleanStr(base.attachedAt) || null : new Date().toISOString(),
     ownershipStatus:
       cleanStr(raw.ownershipStatus) ||
       cleanStr(base.ownershipStatus) ||
@@ -874,20 +978,38 @@ export async function saveMediaUpload(
     createdAt: cleanStr(base.createdAt) || fa(now),
   };
 
-  await upsertMediaRecord(record);
-  if (userAuthorization.canAttach) await attachToEntity(record);
-  const reviewOnly = Boolean(ownerId) && !userAuthorization.canAttach;
-  await audit(ctx, {
-    actionType: existing ? "media_reuse_upload" : "media_upload",
-    targetId: id,
-    before: existing,
-    after: record,
-    reason: reviewOnly
-      ? `آپلود رسانه برای بررسی تغییرات ${ownerType}:${ownerId}`
-      : ownerId
-        ? `آپلود و اتصال رسانه به ${ownerType}:${ownerId}`
-        : "آپلود رسانه",
-  });
+  try {
+    await upsertMediaRecord(record);
+    if (userAuthorization.canAttach) await attachToEntity(record);
+    await audit(ctx, {
+      actionType: existing ? "media_reuse_upload" : "media_upload",
+      targetId: id,
+      before: existing,
+      after: record,
+      reason: reviewOnly
+        ? `آپلود رسانه برای بررسی تغییرات ${ownerType}:${ownerId}`
+        : ownerId
+          ? `آپلود و اتصال رسانه به ${ownerType}:${ownerId}`
+          : "آپلود رسانه",
+    });
+  } catch (error) {
+    if (persistedNewObject) await deleteStoredMedia(record);
+    if (!existing) {
+      await prisma.adminRecord
+        .deleteMany({ where: { entity: MEDIA_ENTITY, recordId: id } })
+        .catch(() => undefined);
+    } else {
+      await upsertMediaRecord(base).catch(() => undefined);
+    }
+    return {
+      ok: false,
+      status: 500,
+      error:
+        error instanceof Error
+          ? `ثبت رسانه کامل نشد: ${error.message}`
+          : "ثبت رسانه کامل نشد.",
+    };
+  }
   return {
     ok: true,
     status: existing && !revivedMedia ? 200 : 201,
@@ -1030,6 +1152,84 @@ export async function deleteMediaAsset(
     reason,
   });
   return { ok: true, message: "رسانه به حالت حذف‌شده رفت.", data: next };
+}
+
+export async function cleanupOrphanMediaAssets(options: {
+  olderThanHours?: number;
+  limit?: number;
+  deadlineAt?: number;
+} = {}) {
+  const cutoff = new Date(
+    Date.now() - Math.max(1, options.olderThanHours ?? 24) * 60 * 60 * 1000,
+  );
+  const limit = Math.min(Math.max(options.limit ?? 100, 1), 500);
+  const rows = await prisma.$queryRaw<Array<{ id: string; recordId: string; data: Prisma.JsonValue }>>(Prisma.sql`
+    SELECT media.id, media."recordId", media.data
+    FROM admin_records media
+    WHERE media.entity = ${MEDIA_ENTITY}
+      AND media."createdAt" < ${cutoff}
+      AND COALESCE(media.data->>'uploadedByType', '') = 'user'
+      AND COALESCE(media.data->>'attachmentStatus', '') <> 'attached'
+      AND COALESCE(media.status, '') <> 'removed'
+      AND COALESCE(media.data->>'url', media.data->>'publicUrl', '') <> ''
+      AND NOT EXISTS (
+        SELECT 1
+        FROM admin_records edit_request
+        WHERE edit_request.entity = 'productEditRequests'
+          AND COALESCE(edit_request.status, '') IN ('submitted', 'in_review')
+          AND jsonb_path_exists(
+            COALESCE(edit_request.data, '{}'::jsonb),
+            '$.** ? (@ == $mediaUrl)'::jsonpath,
+            jsonb_build_object(
+              'mediaUrl',
+              to_jsonb(COALESCE(media.data->>'url', media.data->>'publicUrl', ''))
+            )
+          )
+      )
+    ORDER BY media."createdAt" ASC
+    LIMIT ${limit}
+  `);
+  let deleted = 0;
+  let retained = 0;
+  let stoppedByDeadline = false;
+  for (const row of rows) {
+    if (options.deadlineAt && Date.now() >= options.deadlineAt) {
+      stoppedByDeadline = true;
+      break;
+    }
+    const data = (row.data ?? {}) as JsonRecord;
+    const uploadedByType = cleanStr(data.uploadedByType);
+    const url = cleanStr(data.url ?? data.publicUrl);
+    const candidate = uploadedByType === "user" && Boolean(url);
+    if (!candidate) {
+      retained += 1;
+      continue;
+    }
+    const references = await findMediaReferences(url);
+    if (references.length) {
+      if (cleanStr(data.attachmentStatus) !== "attached" || cleanStr(data.publicVisibility) === "hidden") {
+        await prisma.adminRecord.update({
+          where: { id: row.id },
+          data: {
+            data: {
+              ...data,
+              attachmentStatus: "attached",
+              pendingAttachmentAt: null,
+              attachedAt: cleanStr(data.attachedAt) || new Date().toISOString(),
+              publicVisibility: "public",
+              updatedAt: fa(new Date()),
+            } as Prisma.InputJsonValue,
+          },
+        });
+      }
+      retained += 1;
+      continue;
+    }
+    await deleteStoredMedia(data);
+    await prisma.adminRecord.delete({ where: { id: row.id } });
+    deleted += 1;
+  }
+  return { checked: deleted + retained, deleted, retained, stoppedByDeadline };
 }
 
 export async function deleteMediaAssetByUrl(

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { Metadata } from "next";
 import { dbGetHamrahiBySlug } from "@/lib/data/campaigns";
+import { serializeJsonLd } from "@/lib/seo/json-ld";
 
 // تایتل/متاِ مخصوصِ هر همراهی (نامِ خودِ کمپین). قالبِ «%s | رواج» از hamrahi/layout اضافه می‌شود.
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
@@ -31,5 +32,5 @@ export default async function HamrahiDetailLayout({ children, params }: { childr
     creator: { "@type": item.verified ? "Organization" : "Person", name: item.maker },
     funding: { "@type": "MonetaryGrant", amount: item.goal, currency: "IRT" },
   } : null;
-  return <>{schema ? <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schema).replace(/</g, "\\u003c") }} /> : null}{children}</>;
+  return <>{schema ? <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(schema) }} /> : null}{children}</>;
 }

@@ -26,6 +26,7 @@ import {
   UsersRound,
   WalletCards,
 } from "lucide-react";
+import { serializeJsonLd } from "@/lib/seo/json-ld";
 
 type VisualType =
   | "form"
@@ -949,7 +950,7 @@ export default async function GuideTrainingPage({ params }: PageProps) {
     <main lang="fa" dir="rtl" className="min-h-screen overflow-hidden bg-[#fbfbff] px-4 pb-12 pt-24 text-right [direction:rtl] sm:px-6 sm:pt-28 lg:px-8 lg:pt-28 xl:pt-28 2xl:pt-28">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
       />
 
       <article className="mx-auto max-w-7xl">

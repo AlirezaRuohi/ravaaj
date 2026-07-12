@@ -4,8 +4,10 @@ import { verifyOtp } from "@/lib/auth/otp";
 import { validateOtpCode } from "@/lib/auth/phone";
 import {
   AccountMergeConflictError,
+  createMergeSupportTicket,
   linkVerifiedEmail,
 } from "@/lib/auth/account-merge";
+import { prisma } from "@/lib/db/prisma";
 import { publicUser } from "@/lib/auth/user-payload";
 import {
   consumeRateLimit,
@@ -58,6 +60,20 @@ export async function POST(request: Request) {
     });
   } catch (error) {
     if (error instanceof AccountMergeConflictError) {
+      if (error.message === "MERGE_SUPPORT_REQUIRED") {
+        const owner = await prisma.user.findUnique({ where: { email }, select: { id: true } });
+        const ticket = owner
+          ? await createMergeSupportTicket({ targetUserId: userId, sourceUserId: owner.id, identity: email })
+          : null;
+        return NextResponse.json(
+          {
+            message: "هر دو حساب پروفایل سازنده دارند؛ درخواست بررسی پشتیبانی ساخته شد.",
+            requiresSupport: true,
+            ticketId: ticket?.id,
+          },
+          { status: 409 },
+        );
+      }
       return NextResponse.json(
         { message: error.message, requiresSupport: true },
         { status: 409 },

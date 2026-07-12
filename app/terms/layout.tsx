@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { termsSections } from "./terms-data";
 import RavajHeader from "@/components/layout/Header";
 import RavajFooter from "@/components/layout/Footer";
+import { serializeJsonLd } from "@/lib/seo/json-ld";
 
 const SITE_URL =
   process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ?? "https://rawag.ir";
@@ -183,7 +184,7 @@ export default function TermsLayout({ children }: TermsLayoutProps) {
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c"),
+          __html: serializeJsonLd(jsonLd),
         }}
       />
       {children}

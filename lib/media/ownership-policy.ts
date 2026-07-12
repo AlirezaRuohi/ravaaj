@@ -30,7 +30,12 @@ export function decideUserMediaOwnerAccess(
 ): MediaOwnerPolicyDecision {
   if (!input.userId)
     return { ok: false, status: 401, error: "برای آپلود ابتدا وارد شو." };
-  if (input.ownerType === "none") return { ok: true, canAttach: false };
+  if (input.ownerType === "none")
+    return {
+      ok: false,
+      status: 400,
+      error: "آپلود کاربر باید به یک موجودیت متعلق به خودش متصل باشد.",
+    };
   if (!input.requestedOwnerId)
     return {
       ok: false,

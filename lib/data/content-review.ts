@@ -13,6 +13,8 @@ type QueueEditInput = {
   proposedFields: Record<string, unknown>;
   currentSnapshot?: Record<string, unknown>;
   highRiskFields?: string[];
+  requestScope?: string;
+  dedupePending?: boolean;
 };
 
 function safeJson(value: unknown): Record<string, unknown> {
@@ -49,6 +51,7 @@ export async function queueContentEditRequest(input: QueueEditInput) {
     campaignSlug:
       input.contentType === "campaign" ? input.contentSlug : undefined,
     ownerUserId: input.ownerUserId,
+    requestScope: input.requestScope ?? "main",
     changedFields,
     proposedFields,
     currentSnapshot: safeJson(input.currentSnapshot),
@@ -65,18 +68,21 @@ export async function queueContentEditRequest(input: QueueEditInput) {
     updatedAt: now,
   };
 
-  const pending = await prisma.adminRecord.findFirst({
-    where: {
-      entity: "productEditRequests",
-      status: { in: ["submitted", "in_review"] },
-      AND: [
-        { data: { path: ["contentType"], equals: input.contentType } },
-        { data: { path: ["contentSlug"], equals: input.contentSlug } },
-        { data: { path: ["ownerUserId"], equals: input.ownerUserId } },
-      ],
-    },
-    orderBy: { updatedAt: "desc" },
-  });
+  const pending = input.dedupePending === false
+    ? null
+    : await prisma.adminRecord.findFirst({
+        where: {
+          entity: "productEditRequests",
+          status: { in: ["submitted", "in_review"] },
+          AND: [
+            { data: { path: ["contentType"], equals: input.contentType } },
+            { data: { path: ["contentSlug"], equals: input.contentSlug } },
+            { data: { path: ["ownerUserId"], equals: input.ownerUserId } },
+            { data: { path: ["requestScope"], equals: input.requestScope ?? "main" } },
+          ],
+        },
+        orderBy: { updatedAt: "desc" },
+      });
 
   if (pending) {
     await prisma.adminRecord.update({

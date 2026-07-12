@@ -1,0 +1,240 @@
+import { list } from "@vercel/blob";
+import { NextResponse } from "next/server";
+import { prisma } from "@/lib/db/prisma";
+import { redis } from "@/lib/redis";
+
+export const dynamic = "force-dynamic";
+
+const CACHE_MS = 30_000;
+let cached:
+  | { expiresAt: number; status: number; body: Record<string, unknown> }
+  | undefined;
+
+type HealthCheck = {
+  ok: boolean;
+  required: boolean;
+  message?: string;
+};
+
+async function withTimeout<T>(promise: Promise<T>, ms: number) {
+  return Promise.race<T>([
+    promise,
+    new Promise<T>((_, reject) =>
+      setTimeout(() => reject(new Error("timeout")), ms),
+    ),
+  ]);
+}
+
+function configured(value: string | undefined, minLength = 1) {
+  return Boolean(value?.trim() && value.trim().length >= minLength);
+}
+
+function protectedHealthRequest(request: Request) {
+  if (process.env.NODE_ENV !== "production") return true;
+  const secret = process.env.HEALTHCHECK_SECRET?.trim() || process.env.CRON_SECRET?.trim();
+  return Boolean(secret && request.headers.get("authorization") === `Bearer ${secret}`);
+}
+
+async function checkSmsIrCredential() {
+  const apiKey = process.env.SMS_IR_API_KEY?.trim();
+  if (!apiKey) throw new Error("missing-key");
+  const endpoint = process.env.SMS_IR_HEALTHCHECK_URL?.trim() || "https://api.sms.ir/v1/credit";
+  const response = await fetch(endpoint, {
+    method: "GET",
+    headers: { "x-api-key": apiKey, accept: "application/json" },
+    cache: "no-store",
+    signal: AbortSignal.timeout(5_000),
+  });
+  if (!response.ok) throw new Error(`sms-ir-${response.status}`);
+  return true;
+}
+
+async function checkResendCredential() {
+  const apiKey = process.env.RESEND_API_KEY?.trim();
+  if (!apiKey) throw new Error("missing-key");
+  const response = await fetch("https://api.resend.com/domains?limit=1", {
+    method: "GET",
+    headers: { Authorization: `Bearer ${apiKey}`, accept: "application/json" },
+    cache: "no-store",
+    signal: AbortSignal.timeout(5_000),
+  });
+  if (!response.ok) throw new Error(`resend-${response.status}`);
+  return true;
+}
+
+async function checkAlertWebhook() {
+  const healthUrl = process.env.OPS_ALERT_WEBHOOK_HEALTH_URL?.trim();
+  if (!healthUrl) {
+    const configuredUrl = process.env.OPS_ALERT_WEBHOOK_URL?.trim();
+    if (!configuredUrl) throw new Error("missing-url");
+    new URL(configuredUrl);
+    return true;
+  }
+  const response = await fetch(healthUrl, {
+    method: "HEAD",
+    cache: "no-store",
+    redirect: "follow",
+    signal: AbortSignal.timeout(5_000),
+  });
+  if (!response.ok) throw new Error(`webhook-${response.status}`);
+  return true;
+}
+
+async function buildReadiness() {
+  const startedAt = Date.now();
+  const production = process.env.NODE_ENV === "production";
+  const storageProvider = (
+    process.env.MEDIA_STORAGE_PROVIDER || (production ? "vercel-blob" : "local")
+  ).trim();
+  const blobConfigured =
+    storageProvider === "vercel-blob" &&
+    configured(process.env.BLOB_READ_WRITE_TOKEN, 20);
+
+  const promises = await Promise.allSettled([
+    withTimeout(prisma.$queryRaw`SELECT 1`, 3_000),
+    withTimeout(redis.ping(), 3_000),
+    blobConfigured
+      ? withTimeout(list({ limit: 1, token: process.env.BLOB_READ_WRITE_TOKEN }), 5_000)
+      : Promise.reject(new Error("blob-not-configured")),
+    withTimeout(
+      prisma.adminUser.aggregate({
+        where: { status: "active" },
+        _count: { id: true },
+      }),
+      3_000,
+    ),
+    withTimeout(
+      prisma.adminUser.count({ where: { status: "active", mfaEnabled: false } }),
+      3_000,
+    ),
+    production ? checkSmsIrCredential() : Promise.resolve(true),
+    production ? checkResendCredential() : Promise.resolve(true),
+    production ? checkAlertWebhook() : Promise.resolve(true),
+    withTimeout(
+      prisma.adminRecord.findUnique({
+        where: { entity_recordId: { entity: "cronCheckpoints", recordId: "daily-maintenance" } },
+        select: { data: true, status: true, updatedAt: true },
+      }),
+      3_000,
+    ),
+  ]);
+  const [database, cache, blob, adminAggregate, unprotectedAdmins, sms, resend, webhook, cronRun] = promises;
+  const activeAdminCount =
+    adminAggregate.status === "fulfilled" ? adminAggregate.value._count.id : 0;
+  const unprotectedAdminCount =
+    unprotectedAdmins.status === "fulfilled" ? unprotectedAdmins.value : activeAdminCount;
+  const mfaRequired = process.env.ADMIN_REQUIRE_MFA === "true";
+  const cronGraceHours = Math.min(72, Math.max(25, Number(process.env.DAILY_CRON_HEALTH_GRACE_HOURS ?? 36)));
+  const cronData = cronRun.status === "fulfilled" && cronRun.value?.data && typeof cronRun.value.data === "object" && !Array.isArray(cronRun.value.data)
+    ? cronRun.value.data as Record<string, unknown>
+    : {};
+  const cronCompletedAt = typeof cronData.lastCompletedAt === "string"
+    ? new Date(cronData.lastCompletedAt)
+    : null;
+  const cronFresh = Boolean(
+    cronRun.status === "fulfilled" &&
+    cronRun.value &&
+    cronCompletedAt &&
+    Number.isFinite(cronCompletedAt.getTime()) &&
+    Date.now() - cronCompletedAt.getTime() <= cronGraceHours * 60 * 60_000 &&
+    ["healthy", "budget-limited"].includes(String(cronRun.value.status ?? "")),
+  );
+
+  const checks: Record<string, HealthCheck> = {
+    database: {
+      ok: database.status === "fulfilled",
+      required: true,
+      message: "اتصال دیتابیس برقرار نیست.",
+    },
+    redis: {
+      ok: cache.status === "fulfilled",
+      required: true,
+      message: "Redis برای OTP و Session در دسترس نیست.",
+    },
+    sessionSecret: {
+      ok: configured(process.env.SESSION_SECRET, 32),
+      required: true,
+      message: "SESSION_SECRET باید حداقل ۳۲ کاراکتر باشد.",
+    },
+    siteUrl: {
+      ok: !production || process.env.NEXT_PUBLIC_SITE_URL === "https://rawag.ir",
+      required: production,
+      message: "دامنه Production باید https://rawag.ir باشد.",
+    },
+    cronSecret: {
+      ok: configured(process.env.CRON_SECRET, 24),
+      required: production,
+      message: "CRON_SECRET تنظیم نشده یا کوتاه است.",
+    },
+    dailyCronFreshness: {
+      ok: !production || cronFresh,
+      required: production,
+      message: `اجرای موفق Cron روزانه در ${cronGraceHours} ساعت اخیر ثبت نشده است.`,
+    },
+    storage: {
+      ok: production
+        ? storageProvider === "vercel-blob" && blobConfigured && blob.status === "fulfilled"
+        : storageProvider === "local" || (blobConfigured && blob.status === "fulfilled"),
+      required: true,
+      message: production
+        ? "Vercel Blob تنظیم نشده یا دسترسی واقعی به آن شکست خورده است."
+        : "در توسعه از Storage محلی یا Blob معتبر استفاده کن.",
+    },
+    smsIr: {
+      ok: sms.status === "fulfilled"
+        && configured(process.env.SMS_IR_TEMPLATE_ID)
+        && configured(process.env.SMS_IR_LINE_NUMBER)
+        && configured(process.env.SMS_IR_CODE_PARAMETER),
+      required: production,
+      message: "Credential، شناسه قالب، شماره خط یا پارامتر کد SMS.ir معتبر نیست.",
+    },
+    resend: {
+      ok: resend.status === "fulfilled" && configured(process.env.EMAIL_OTP_FROM),
+      required: production,
+      message: "Credential سرویس Resend یا فرستنده ایمیل معتبر نیست.",
+    },
+    adminMfa: {
+      ok: mfaRequired && activeAdminCount > 0 && unprotectedAdminCount === 0,
+      required: production,
+      message: !mfaRequired
+        ? "ADMIN_REQUIRE_MFA فعال نیست."
+        : activeAdminCount === 0
+          ? "ادمین فعال پیدا نشد."
+          : `${unprotectedAdminCount} ادمین فعال MFA ندارد.`,
+    },
+    alertWebhook: {
+      ok: webhook.status === "fulfilled",
+      required: production,
+      message: "Webhook هشدار عملیاتی تنظیم نشده یا Health URL آن پاسخ نمی‌دهد.",
+    },
+  };
+  const ready = Object.values(checks).every((check) => !check.required || check.ok);
+  const body = {
+    ok: ready,
+    status: ready ? "ready" : "degraded",
+    environment: production ? "production" : "development",
+    storageProvider,
+    checks,
+    responseTimeMs: Date.now() - startedAt,
+    timestamp: new Date().toISOString(),
+  };
+  return { status: ready ? 200 : 503, body };
+}
+
+export async function GET(request: Request) {
+  if (!protectedHealthRequest(request)) {
+    return NextResponse.json({ ok: false }, { status: 404 });
+  }
+  if (cached && cached.expiresAt > Date.now()) {
+    return NextResponse.json(cached.body, {
+      status: cached.status,
+      headers: { "Cache-Control": "private, max-age=15" },
+    });
+  }
+  const result = await buildReadiness();
+  cached = { ...result, expiresAt: Date.now() + CACHE_MS };
+  return NextResponse.json(result.body, {
+    status: result.status,
+    headers: { "Cache-Control": "private, max-age=15" },
+  });
+}

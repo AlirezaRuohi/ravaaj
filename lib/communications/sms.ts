@@ -2,7 +2,8 @@ const SMS_IR_BULK_URL = "https://api.sms.ir/v1/send/bulk";
 
 export async function sendSmsMessage(mobile: string, messageText: string) {
   const apiKey = process.env.SMS_IR_API_KEY?.trim();
-  const lineNumber = Number(process.env.SMS_IR_LINE_NUMBER || "30001333001873");
+  const configuredLine = process.env.SMS_IR_LINE_NUMBER?.trim();
+  const lineNumber = Number(configuredLine || (process.env.NODE_ENV === "production" ? "" : "30001333001873"));
   if (!apiKey) throw new Error("SMS_IR_API_KEY تنظیم نشده است.");
   if (!Number.isFinite(lineNumber)) throw new Error("SMS_IR_LINE_NUMBER معتبر نیست.");
 

@@ -943,6 +943,14 @@ export async function dbUpdateCampaign(
 }
 
 export async function dbApplyApprovedCampaignEdit(input: { campaignSlug: string; ownerUserId: string; proposedFields: Record<string, unknown> }) {
+  const subcontent = input.proposedFields.__campaignSubcontent;
+  if (subcontent && typeof subcontent === "object" && !Array.isArray(subcontent)) {
+    return executeCampaignSubcontentCommand(
+      input.campaignSlug,
+      input.ownerUserId,
+      subcontent as CampaignSubcontentCommand,
+    );
+  }
   return dbUpdateCampaign(input.campaignSlug, input.ownerUserId, input.proposedFields as Partial<CampaignSubmission>, { bypassReview: true });
 }
 
@@ -1127,15 +1135,101 @@ export type CampaignFaqItem = { id: string; q: string; a: string };
 export type CampaignMediaItem = { id: string; type: "image" | "video"; role?: "cover" | "intro_video" | "gallery" | "update"; src: string; poster?: string; title: string; alt: string; sortOrder?: number };
 export type CampaignContentKind = "roadmap" | "faq" | "media";
 
+export type CampaignSubcontentCommand = {
+  operation:
+    | "content.add"
+    | "content.update"
+    | "content.remove"
+    | "content.reorder"
+    | "update.add"
+    | "update.update"
+    | "update.remove"
+    | "update.reorder"
+    | "discussion-settings.update";
+  kind?: CampaignContentKind;
+  id?: string;
+  item?: Record<string, unknown>;
+  ids?: string[];
+  closed?: boolean;
+};
+
+async function executeCampaignSubcontentCommand(slug: string, userId: string, command: CampaignSubcontentCommand) {
+  if (command.operation === "content.add" && command.kind) return dbAddCampaignContent(slug, userId, command.kind, command.item as never);
+  if (command.operation === "content.update" && command.kind && command.id) return dbUpdateCampaignContent(slug, userId, command.kind, command.id, command.item as never);
+  if (command.operation === "content.remove" && command.kind && command.id) return dbRemoveCampaignContent(slug, userId, command.kind, command.id);
+  if (command.operation === "content.reorder" && command.kind && Array.isArray(command.ids)) return dbReorderCampaignContent(slug, userId, command.kind, command.ids);
+  if (command.operation === "update.add") return dbAddCampaignUpdate(slug, userId, command.item ?? {});
+  if (command.operation === "update.update" && command.id) return dbUpdateCampaignUpdate(slug, userId, command.id, command.item ?? {});
+  if (command.operation === "update.remove" && command.id) return dbDeleteCampaignUpdate(slug, userId, command.id);
+  if (command.operation === "update.reorder" && Array.isArray(command.ids)) return dbReorderCampaignUpdates(slug, userId, command.ids);
+  if (command.operation === "discussion-settings.update") {
+    const updated = await prisma.campaign.updateMany({
+      where: { slug: decodeSlug(slug), creatorId: userId },
+      data: { discussionsClosed: Boolean(command.closed) },
+    });
+    return updated.count
+      ? { ok: true as const, closed: Boolean(command.closed) }
+      : { ok: false as const, status: 404, error: "همراهی پیدا نشد یا دسترسی نداری." };
+  }
+  return { ok: false as const, status: 400, error: "عملیات محتوایی همراهی معتبر نیست." };
+}
+
+export async function dbMutateCampaignSubcontent(slug: string, userId: string, command: CampaignSubcontentCommand) {
+  const campaign = await prisma.campaign.findUnique({
+    where: { slug: decodeSlug(slug) },
+    select: {
+      id: true,
+      slug: true,
+      title: true,
+      creatorId: true,
+      status: true,
+      discussionsClosed: true,
+    },
+  });
+  if (!campaign) return { ok: false as const, status: 404, error: "همراهی پیدا نشد." };
+  if (campaign.creatorId !== userId) return { ok: false as const, status: 403, error: "اجازه مدیریت این همراهی را نداری." };
+  if (!PUBLIC_CAMPAIGN_STATUSES.includes(campaign.status)) {
+    const result = await executeCampaignSubcontentCommand(
+      campaign.slug,
+      userId,
+      command,
+    );
+    return result.ok
+      ? { ...result, pendingReview: false as const, requestId: undefined }
+      : result;
+  }
+
+  const queued = await queueContentEditRequest({
+    contentType: "campaign",
+    contentId: campaign.id,
+    contentSlug: campaign.slug,
+    contentTitle: campaign.title,
+    ownerUserId: userId,
+    proposedFields: { __campaignSubcontent: command },
+    currentSnapshot: {
+      operation: command.operation,
+      kind: command.kind,
+      targetId: command.id,
+      discussionsClosed: campaign.discussionsClosed,
+    },
+    highRiskFields: ["__campaignSubcontent"],
+    requestScope: `campaign-subcontent:${command.operation}:${command.id ?? Date.now()}`,
+    dedupePending: false,
+  });
+  return { ok: true as const, pendingReview: true as const, requestId: queued.requestId };
+}
+
 function campaignMediaInput(item: Partial<CampaignMediaItem>) {
   const src = cleanText(item.src);
-  if (!src || (!src.startsWith("/") && !/^https?:\/\//i.test(src))) throw new Error("نشانی رسانه معتبر نیست.");
+  if (!src || !isDeploySafeMediaUrl(src)) throw new Error("نشانی رسانه برای محیط عمومی معتبر نیست.");
   const type: CampaignMediaItem["type"] = item.type === "video" ? "video" : "image";
   const title = cleanText(item.title) || (type === "video" ? "ویدیو معرفی" : "تصویر همراهی");
   const requestedRole = cleanText(item.role);
   const role: "cover" | "intro_video" | "gallery" | "update" =
     requestedRole === "cover" || requestedRole === "intro_video" || requestedRole === "update" ? requestedRole : "gallery";
-  return { type, role, src, poster: cleanText(item.poster) || null, title, alt: cleanText(item.alt) || title };
+  const poster = cleanText(item.poster);
+  if (poster && !isDeploySafeMediaUrl(poster)) throw new Error("نشانی پوستر رسانه برای محیط عمومی معتبر نیست.");
+  return { type, role, src, poster: poster || null, title, alt: cleanText(item.alt) || title };
 }
 
 export async function dbGetCampaignContent(slug: string, userId?: string | null, isAdmin = false): Promise<{ roadmap: RoadmapStage[]; faq: CampaignFaqItem[]; media: CampaignMediaItem[] }> {

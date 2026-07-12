@@ -2073,6 +2073,10 @@ function HamrahiDetailFunctionalPageContent() {
     fetch(`/api/hamrahi/${encodeURIComponent(slug)}`, { credentials: "include" })
       .then(async (response) => {
         const data = await response.json().catch(() => ({}));
+        if (response.status === 410) {
+          window.location.replace(`/removed/hamrahi/${encodeURIComponent(slug)}`);
+          return new Promise<never>(() => undefined);
+        }
         if (!response.ok) throw Object.assign(new Error(data.error || "دریافت همراهی ناموفق بود."), { status: response.status });
         return data;
       })

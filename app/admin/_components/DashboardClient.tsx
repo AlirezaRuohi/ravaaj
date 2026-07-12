@@ -13,7 +13,7 @@ export function DashboardClient() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetch("/api/admin/db", { cache: "no-store" })
+    fetch("/api/admin/dashboard", { cache: "no-store" })
       .then((res) => res.json())
       .then((json) => {
         setDb(json.data);
@@ -22,22 +22,14 @@ export function DashboardClient() {
       .finally(() => setLoading(false));
   }, []);
 
-  const metrics = useMemo(() => {
-    const products = db?.products ?? [];
-    const campaigns = db?.campaigns ?? [];
-    const manualPayments = db?.manualPayments ?? [];
-    const refunds = db?.refunds ?? [];
-    const settlements = db?.settlements ?? [];
-    const complaints = db?.complaints ?? [];
-    return {
-      queue: db?.reviewQueues?.filter((q: AnyRecord) => ["open", "assigned", "in_review", "escalated"].includes(q.status)).length ?? 0,
-      risk: db?.riskFlags?.filter((r: AnyRecord) => ["high", "critical"].includes(r.severity)).length ?? 0,
-      revenue: campaigns.reduce((sum: number, item: AnyRecord) => sum + (item.currentAmount ?? 0), 0),
-      finance: manualPayments.filter((p: AnyRecord) => p.status === "pending_finance_review" || p.status === "suspicious").length + refunds.filter((r: AnyRecord) => ["requested", "in_review"].includes(r.status)).length + settlements.filter((s: AnyRecord) => ["pending", "paused", "blocked"].includes(s.status)).length,
-      products: products.length,
-      complaints: complaints.filter((c: AnyRecord) => ["open", "escalated", "in_review"].includes(c.status)).length,
-    };
-  }, [db]);
+  const metrics = useMemo(() => ({
+    queue: Number(db?.queue ?? 0),
+    risk: Number(db?.risk ?? 0),
+    revenue: Number(db?.campaignAmount ?? 0),
+    finance: Number(db?.finance ?? 0),
+    products: Number(db?.products ?? 0),
+    complaints: Number(db?.complaints ?? 0),
+  }), [db]);
 
   if (loading) return <div className="rounded-3xl bg-white p-10 text-center text-sm font-black text-slate-400">در حال آماده‌سازی Command Center...</div>;
 
@@ -72,7 +64,7 @@ export function DashboardClient() {
             <Badge tone="violet">Queue Health</Badge>
           </div>
           <div className="grid gap-3 p-4 lg:grid-cols-2">
-            {(db?.reviewQueues ?? []).slice(0, 8).map((q: AnyRecord) => (
+            {(db?.queues ?? []).slice(0, 8).map((q: AnyRecord) => (
               <Link key={q.id} href={`/admin/queues/${q.id}`} className="group rounded-3xl border border-slate-100 bg-white p-3 shadow-sm transition hover:border-violet-200 hover:bg-violet-50/50">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">

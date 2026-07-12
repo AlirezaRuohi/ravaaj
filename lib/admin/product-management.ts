@@ -1,8 +1,8 @@
-import crypto from "crypto";
 import { Prisma, ReviewStatus, RiskLevel } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { slugify as makeSlug, decodeSlug } from "@/lib/slugify";
 import { saveMediaUpload } from "@/lib/admin/media-management";
+import { writeAdminAudit } from "@/lib/admin/audit-service";
 
 export type ProductAdminContext = { actorEmail?: string; actorAdminId?: string };
 
@@ -262,28 +262,13 @@ async function writeProductAudit(
   ctx: ProductAdminContext,
   a: { actionType: string; targetId: string; before?: unknown; after?: unknown; reason?: string | null },
 ) {
-  const last = await prisma.adminAuditLog.findFirst({ orderBy: { createdAt: "desc" }, select: { hash: true } });
-  const previousHash = last?.hash ?? "GENESIS";
-  const hash = crypto
-    .createHash("sha256")
-    .update(`${previousHash}|products|${a.targetId}|${a.actionType}|${Date.now()}`)
-    .digest("hex");
-
-  return prisma.adminAuditLog.create({
-    data: {
-      actorAdminId: ctx.actorAdminId ?? null,
-      actorEmail: ctx.actorEmail ?? null,
-      actionType: a.actionType,
-      targetEntity: "products",
-      targetId: a.targetId,
-      beforeValue: (a.before ?? {}) as Prisma.InputJsonValue,
-      afterValue: (a.after ?? {}) as Prisma.InputJsonValue,
-      reason: a.reason ?? null,
-      ipAddress: "127.0.0.1",
-      userAgent: "admin-panel/product-manager",
-      previousHash,
-      hash,
-    },
+  return writeAdminAudit(ctx, {
+    actionType: a.actionType,
+    targetEntity: "products",
+    targetId: a.targetId,
+    before: a.before,
+    after: a.after,
+    reason: a.reason,
   });
 }
 
@@ -831,21 +816,16 @@ export async function deleteAdminProduct(idOrSlug: string, ctx: ProductAdminCont
   const current = await prisma.product.findFirst({ where: { OR: [{ id: lookup }, { slug: lookup }] } });
   if (!current) return { ok: false as const, status: 404, error: "محصول پیدا نشد." };
   const before = { id: current.id, slug: current.slug, title: current.title, status: current.status };
-  let mode: "hard" | "soft" = "hard";
-  try {
-    await prisma.product.delete({ where: { id: current.id } });
-  } catch {
-    mode = "soft";
-    await prisma.product.update({ where: { id: current.id }, data: { status: ReviewStatus.removed } });
-  }
+  const mode = "soft" as const;
+  await prisma.product.update({ where: { id: current.id }, data: { status: ReviewStatus.removed } });
   await writeProductAudit(ctx, {
-    actionType: mode === "hard" ? "product_delete" : "product_soft_delete",
+    actionType: "product_soft_delete",
     targetId: current.id,
     before,
-    after: { deleted: mode === "hard", status: mode === "soft" ? "removed" : "deleted" },
+    after: { deleted: false, status: "removed" },
     reason: "حذف محصول از پنل ادمین",
   });
-  return { ok: true as const, message: mode === "hard" ? "محصول حذف شد." : "به‌خاطر وابستگی‌ها، محصول به حالت حذف‌شده تغییر وضعیت داد.", data: { mode } };
+  return { ok: true as const, message: "محصول به حالت حذف‌شده منتقل شد و تاریخچه آن حفظ شد.", data: { mode } };
 }
 
 export async function saveAdminUpload(file: File, kindRaw: string, extra: Record<string, unknown> = {}) {

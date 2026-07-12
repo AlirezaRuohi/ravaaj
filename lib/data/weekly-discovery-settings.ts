@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db/prisma";
+import { writeAdminAudit } from "@/lib/admin/audit-service";
 
 export const WEEKLY_DISCOVERY_SETTINGS_ENTITY = "weeklyDiscoverySettings";
 export const WEEKLY_DISCOVERY_SETTINGS_ID = "weekly-discovery";
@@ -48,7 +49,7 @@ export async function getWeeklyDiscoverySettings(): Promise<WeeklyDiscoverySetti
 
 export async function saveWeeklyDiscoverySettings(
   input: { displayLimit: unknown; note?: unknown },
-  ctx: { actorAdminId?: string; actorEmail?: string },
+  ctx: { actorAdminId?: string; actorEmail?: string; ipAddress?: string; userAgent?: string },
 ) {
   const before = await getWeeklyDiscoverySettings();
   const displayLimit = normalizeWeeklyDiscoveryDisplayLimit(input.displayLimit);
@@ -83,19 +84,13 @@ export async function saveWeeklyDiscoverySettings(
     },
   });
 
-  await prisma.adminAuditLog.create({
-    data: {
-      actorAdminId: ctx.actorAdminId ?? null,
-      actorEmail: ctx.actorEmail ?? null,
-      actionType: "weekly_discovery_settings_update",
-      targetEntity: WEEKLY_DISCOVERY_SETTINGS_ENTITY,
-      targetId: WEEKLY_DISCOVERY_SETTINGS_ID,
-      beforeValue: before as object,
-      afterValue: data as object,
-      reason: note || `تغییر تعداد نمایش جعبه کشف هفتگی به ${displayLimit}`,
-      ipAddress: "127.0.0.1",
-      userAgent: "admin-panel",
-    },
+  await writeAdminAudit(ctx, {
+    actionType: "weekly_discovery_settings_update",
+    targetEntity: WEEKLY_DISCOVERY_SETTINGS_ENTITY,
+    targetId: WEEKLY_DISCOVERY_SETTINGS_ID,
+    before,
+    after: data,
+    reason: note || `تغییر تعداد نمایش جعبه کشف هفتگی به ${displayLimit}`,
   });
 
   return data;

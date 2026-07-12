@@ -1336,7 +1336,13 @@ export default function NeedDetailsPage() {
     setIsNeedLoading(true);
     setNeedNotFound(false);
     fetch(`/api/needs/${encodeURIComponent(slug)}`, { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null))
+      .then(async (r) => {
+        if (r.status === 410) {
+          window.location.replace(`/removed/needs/${encodeURIComponent(slug)}`);
+          return null;
+        }
+        return r.ok ? r.json() : null;
+      })
       .then((d) => {
         if (!active) return;
         if (!d?.need) {

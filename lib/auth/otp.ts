@@ -31,27 +31,40 @@ export async function verifyOtp(
   identifier: string,
   code: string
 ): Promise<{ ok: true } | { ok: false; message: string }> {
-  const raw = await redis.get(key(identifier));
-  if (!raw) {
-    return { ok: false, message: "کد تایید پیدا نشد یا منقضی شده. لطفاً دوباره کد بگیر." };
-  }
+  const result = Number(await redis.eval(
+    `
+      local raw = redis.call('GET', KEYS[1])
+      if not raw then return 0 end
+      local data = cjson.decode(raw)
+      if tonumber(data.attempts or 0) >= tonumber(ARGV[2]) then
+        redis.call('DEL', KEYS[1])
+        return -2
+      end
+      if data.codeHash ~= ARGV[1] then
+        data.attempts = tonumber(data.attempts or 0) + 1
+        if data.attempts >= tonumber(ARGV[2]) then
+          redis.call('DEL', KEYS[1])
+          return -2
+        end
+        local ttl = redis.call('TTL', KEYS[1])
+        if ttl < 1 then ttl = tonumber(ARGV[3]) end
+        redis.call('SET', KEYS[1], cjson.encode(data), 'EX', ttl)
+        return -1
+      end
+      redis.call('DEL', KEYS[1])
+      return 1
+    `,
+    1,
+    key(identifier),
+    hash(identifier, code),
+    MAX_ATTEMPTS,
+    OTP_TTL_SECONDS,
+  ));
 
-  const data = JSON.parse(raw) as { codeHash: string; attempts: number };
-
-  if (data.attempts >= MAX_ATTEMPTS) {
-    await redis.del(key(identifier));
-    return { ok: false, message: "تعداد تلاش‌ها زیاد شد. لطفاً دوباره کد بگیر." };
-  }
-
-  if (data.codeHash !== hash(identifier, code)) {
-    data.attempts += 1;
-    const ttl = await redis.ttl(key(identifier));
-    await redis.set(key(identifier), JSON.stringify(data), "EX", ttl > 0 ? ttl : OTP_TTL_SECONDS);
-    return { ok: false, message: "کد واردشده درست نیست." };
-  }
-
-  await redis.del(key(identifier));
-  return { ok: true };
+  if (result === 1) return { ok: true };
+  if (result === -1) return { ok: false, message: "کد واردشده درست نیست." };
+  if (result === -2) return { ok: false, message: "تعداد تلاش‌ها زیاد شد. لطفاً دوباره کد بگیر." };
+  return { ok: false, message: "کد تایید پیدا نشد یا منقضی شده. لطفاً دوباره کد بگیر." };
 }
 
 export async function deleteOtp(identifier: string) {

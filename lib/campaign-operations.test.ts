@@ -29,10 +29,13 @@ test("admin can manage real campaign order fulfillment", () => {
   assert.match(adminRoute, /tail === "orders"/);
 });
 
-test("lifecycle reconciles failed campaigns too", () => {
-  assert.match(lifecycle, /"successful", "failed", "ended"/);
-  assert.match(lifecycle, /while \(true\)/);
+test("lifecycle reconciles failed campaigns with bounded daily work", () => {
+  assert.match(lifecycle, /"successful",\s*"failed",\s*"ended"/);
+  assert.match(lifecycle, /deadlineAt/);
+  assert.match(lifecycle, /nearEndCursor/);
+  assert.match(lifecycle, /reconcileCursor/);
   assert.match(lifecycle, /campaign_ending_soon/);
+  assert.doesNotMatch(lifecycle, /while \(true\)/);
 });
 
 test("historical reward snapshots are written on payment", () => {

@@ -2,6 +2,7 @@ import RavajFooter from "@/components/layout/Footer";
 import RavajHeader from "@/components/layout/Header";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { serializeJsonLd } from "@/lib/seo/json-ld";
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://rawag.ir";
 
@@ -76,7 +77,7 @@ export default function ContactLayout({ children }: { children: ReactNode }) {
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify(contactPageJsonLd).replace(/</g, "\\u003c"),
+          __html: serializeJsonLd(contactPageJsonLd),
         }}
       />
       {children}

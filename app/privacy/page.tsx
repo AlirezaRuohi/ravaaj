@@ -26,6 +26,7 @@ import {
   UserRoundCheck,
   UsersRound,
 } from "lucide-react";
+import { serializeJsonLd } from "@/lib/seo/json-ld";
 
 const images = {
   hero: "/images/privacy/privacy-hero.webp",
@@ -161,7 +162,7 @@ export default function PrivacyPage() {
     <main lang="fa" dir="rtl" className="overflow-hidden text-right [direction:rtl]">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
       />
 
       <section className="relative isolate px-4 pb-8 pt-20 sm:px-6 sm:pb-10 sm:pt-20 lg:px-8 lg:pt-24 xl:pt-20">

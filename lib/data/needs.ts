@@ -6,6 +6,7 @@ import { getNeedSignalCounts, getNeedSignalCountsForSlugs } from "@/lib/data/int
 import { NEED_SOLUTION_STATUS, needUrgencyLabel, normalizeContentCategory, normalizeNeedTags, normalizeNeedUrgency, type NeedSolutionStatus } from "@/lib/content-taxonomy";
 import { isDeploySafeMediaUrl } from "@/lib/media/public-url";
 import { queueContentEditRequest } from "@/lib/data/content-review";
+import { applyNeedConnectionCommand, type NeedConnectionCommand } from "@/lib/data/need-connections";
 
 const PUBLIC_REVIEW_STATUSES: ReviewStatus[] = [ReviewStatus.approved, ReviewStatus.published];
 
@@ -720,6 +721,10 @@ export async function dbUpdateNeed(
 }
 
 export async function dbApplyApprovedNeedEdit(input: { needSlug: string; ownerUserId: string; proposedFields: Record<string, unknown> }) {
+  const connection = input.proposedFields.__needConnection;
+  if (connection && typeof connection === "object" && !Array.isArray(connection)) {
+    return applyNeedConnectionCommand(input.needSlug, connection as NeedConnectionCommand, { isAdmin: true });
+  }
   return dbUpdateNeed(input.needSlug, input.ownerUserId, input.proposedFields as Partial<NeedSubmission> & { coverUrl?: string }, { bypassReview: true });
 }
 

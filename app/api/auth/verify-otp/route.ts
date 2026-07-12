@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { verifyOtp } from "@/lib/auth/otp";
 import { validateOtpCode } from "@/lib/auth/phone";
 import { validateAuthIdentity } from "@/lib/auth/identity";
-import { findOrCreateUserByIdentity } from "@/lib/auth/users";
+import { findOrCreateUserByIdentity, UserAccessBlockedError } from "@/lib/auth/users";
 import { createSession } from "@/lib/auth/session";
 import { applyReferralOnSignup, REFERRAL_COOKIE } from "@/lib/auth/referrals";
 import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
@@ -71,7 +71,10 @@ export async function POST(request: Request) {
         ? "ورود با موفقیت انجام شد."
         : "راه ارتباطی شما تایید شد. حالا مشخصاتت را کامل کن.",
     });
-  } catch {
+  } catch (error) {
+    if (error instanceof UserAccessBlockedError) {
+      return NextResponse.json({ message: error.message }, { status: 403 });
+    }
     return NextResponse.json(
       { message: "مشکلی پیش آمد. لطفاً دوباره تلاش کن." },
       { status: 500 }

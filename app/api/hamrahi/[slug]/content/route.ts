@@ -1,12 +1,5 @@
 import { NextResponse } from "next/server";
-import {
-  dbAddCampaignContent,
-  dbGetCampaignContent,
-  dbRemoveCampaignContent,
-  dbReorderCampaignContent,
-  dbUpdateCampaignContent,
-  type CampaignContentKind,
-} from "@/lib/data/campaigns";
+import { dbGetCampaignContent, dbMutateCampaignSubcontent, type CampaignContentKind } from "@/lib/data/campaigns";
 import { getSessionUserId } from "@/lib/auth/session";
 import { getAdminSession } from "@/lib/auth/admin-auth";
 
@@ -29,9 +22,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
   if (!userId) return NextResponse.json({ error: "ابتدا وارد شو." }, { status: 401 });
   const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
   if (!validKind(body.kind)) return NextResponse.json({ error: "نوع محتوا نامعتبر است." }, { status: 400 });
-  const result = await dbAddCampaignContent(slug, userId, body.kind, body as never);
+  const result = await dbMutateCampaignSubcontent(slug, userId, { operation: "content.add", kind: body.kind, item: body });
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
-  return NextResponse.json({ ok: true, item: result.item });
+  return NextResponse.json({ ok: true, ...result, message: result.pendingReview ? "تغییر برای بررسی ادمین ارسال شد." : undefined }, { status: result.pendingReview ? 202 : 200 });
 }
 
 export async function DELETE(request: Request, { params }: { params: Promise<{ slug: string }> }) {
@@ -40,9 +33,9 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ s
   if (!userId) return NextResponse.json({ error: "ابتدا وارد شو." }, { status: 401 });
   const body = (await request.json().catch(() => ({}))) as { kind?: unknown; id?: unknown };
   if (!validKind(body.kind) || !String(body.id ?? "").trim()) return NextResponse.json({ error: "ورودی نامعتبر است." }, { status: 400 });
-  const result = await dbRemoveCampaignContent(slug, userId, body.kind, String(body.id));
+  const result = await dbMutateCampaignSubcontent(slug, userId, { operation: "content.remove", kind: body.kind, id: String(body.id) });
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({ ok: true, ...result, message: result.pendingReview ? "حذف برای بررسی ادمین ارسال شد." : undefined }, { status: result.pendingReview ? 202 : 200 });
 }
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ slug: string }> }) {
@@ -51,11 +44,10 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ sl
   if (!userId) return NextResponse.json({ error: "ابتدا وارد شو." }, { status: 401 });
   const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
   if (!validKind(body.kind) || !String(body.id ?? "").trim()) return NextResponse.json({ error: "ورودی نامعتبر است." }, { status: 400 });
-  const result = await dbUpdateCampaignContent(slug, userId, body.kind, String(body.id), body as never);
+  const result = await dbMutateCampaignSubcontent(slug, userId, { operation: "content.update", kind: body.kind, id: String(body.id), item: body });
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
-  return NextResponse.json({ ok: true, item: result.item });
+  return NextResponse.json({ ok: true, ...result, message: result.pendingReview ? "ویرایش برای بررسی ادمین ارسال شد." : undefined }, { status: result.pendingReview ? 202 : 200 });
 }
-
 
 export async function PUT(request: Request, { params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
@@ -63,7 +55,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ slug
   if (!userId) return NextResponse.json({ error: "ابتدا وارد شو." }, { status: 401 });
   const body = (await request.json().catch(() => ({}))) as { kind?: unknown; ids?: unknown };
   if (!validKind(body.kind) || !Array.isArray(body.ids)) return NextResponse.json({ error: "ترتیب محتوا معتبر نیست." }, { status: 400 });
-  const result = await dbReorderCampaignContent(slug, userId, body.kind, body.ids.map(String));
+  const result = await dbMutateCampaignSubcontent(slug, userId, { operation: "content.reorder", kind: body.kind, ids: body.ids.map(String) });
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({ ok: true, ...result, message: result.pendingReview ? "ترتیب جدید برای بررسی ادمین ارسال شد." : undefined }, { status: result.pendingReview ? 202 : 200 });
 }

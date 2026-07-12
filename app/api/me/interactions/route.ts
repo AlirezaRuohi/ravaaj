@@ -13,10 +13,12 @@ export async function GET() {
 
   const grouped = await listUserInteractions(userId);
 
-  const reminderRows = await prisma.adminRecord.findMany({ where: { entity: "launchReminders" } });
+  const reminderRows = await prisma.adminRecord.findMany({
+    where: { entity: "launchReminders", data: { path: ["userId"], equals: userId } },
+    select: { data: true },
+  });
   const reminders = reminderRows
     .map((r) => r.data as { launchKey?: string; userId?: string; createdAt?: string })
-    .filter((d) => d.userId === userId)
     .map((d) => ({ launchKey: d.launchKey ?? "—", createdAt: d.createdAt ?? "" }));
 
   return NextResponse.json({

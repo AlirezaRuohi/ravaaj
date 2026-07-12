@@ -149,7 +149,7 @@ function OperationFormModal({
     return init;
   });
   const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);
+  const [result, setResult] = useState<{ ok: boolean; pending?: boolean; message: string } | null>(null);
 
   const set = (name: string, v: string) => setValues((prev) => ({ ...prev, [name]: v }));
 
@@ -174,8 +174,9 @@ function OperationFormModal({
       if (!res.ok || data.status === "error") {
         setResult({ ok: false, message: data.error ?? "اجرای عملیات ناموفق بود." });
       } else {
-        setResult({ ok: true, message: data.message ?? "انجام شد." });
-        await onDone?.();
+        const pending = res.status === 202 || data.status === "pending_approval" || Boolean(data?.data?.pendingApproval);
+        setResult({ ok: true, pending, message: data.message ?? (pending ? "برای تأیید ادمین دوم ثبت شد." : "انجام شد.") });
+        if (!pending) await onDone?.();
       }
     } catch {
       setResult({ ok: false, message: "ارتباط با سرور برقرار نشد." });
@@ -210,11 +211,13 @@ function OperationFormModal({
 
           {done ? (
             <div className="flex flex-col items-center gap-3 py-6 text-center">
-              <span className="grid h-14 w-14 place-items-center rounded-full bg-emerald-50 text-emerald-600 ring-1 ring-emerald-100">
-                <CheckCircle2 className="h-7 w-7" />
+              <span className={`grid h-14 w-14 place-items-center rounded-full ring-1 ${result?.pending ? "bg-amber-50 text-amber-600 ring-amber-100" : "bg-emerald-50 text-emerald-600 ring-emerald-100"}`}>
+                {result?.pending ? <AlertTriangle className="h-7 w-7" /> : <CheckCircle2 className="h-7 w-7" />}
               </span>
-              <p className="text-sm font-black text-emerald-700">{result?.message}</p>
-              <p className="text-xs font-bold text-slate-400">تغییرات روی دادهٔ واقعی اعمال شد.</p>
+              <p className={`text-sm font-black ${result?.pending ? "text-amber-700" : "text-emerald-700"}`}>{result?.message}</p>
+              <p className="text-xs font-bold text-slate-400">
+                {result?.pending ? "تا تأیید ادمین دوم هیچ تغییری روی دادهٔ واقعی اعمال نشده است." : "تغییرات روی دادهٔ واقعی اعمال شد."}
+              </p>
             </div>
           ) : (
             <div className="space-y-3">

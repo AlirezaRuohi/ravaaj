@@ -19,6 +19,7 @@ import {
   UserPlus,
   WalletCards,
 } from "lucide-react";
+import { serializeJsonLd } from "@/lib/seo/json-ld";
 
 export const metadata: Metadata = {
   title: "راهنمای رواج",
@@ -201,7 +202,7 @@ export default function GuidePage() {
     <main lang="fa" dir="rtl" className="overflow-hidden text-right [direction:rtl]">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
       />
 
       <section className="relative isolate px-4 pb-8 pt-20 sm:px-6 sm:pb-10 sm:pt-24 lg:px-8 lg:pt-24">

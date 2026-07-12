@@ -12,9 +12,11 @@ export async function GET() {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ keys: [] });
 
-  const rows = await prisma.adminRecord.findMany({ where: { entity: "launchReminders" } });
+  const rows = await prisma.adminRecord.findMany({
+    where: { entity: "launchReminders", data: { path: ["userId"], equals: user.id } },
+    select: { data: true },
+  });
   const keys = rows
-    .filter((r) => ((r.data ?? {}) as { userId?: string }).userId === user.id)
     .map((r) => ((r.data ?? {}) as { launchKey?: string }).launchKey)
     .filter((k): k is string => Boolean(k));
 
@@ -47,10 +49,17 @@ export async function POST(req: Request) {
     phone = result.phone;
   }
 
-  const rows = await prisma.adminRecord.findMany({ where: { entity: "launchReminders" } });
-  const duplicate = rows.some((row) => {
-    const data = (row.data ?? {}) as { launchKey?: string; userId?: string | null; phone?: string };
-    return data.launchKey === launchKey && (user ? data.userId === user.id : data.phone === phone);
+  const duplicate = await prisma.adminRecord.findFirst({
+    where: {
+      entity: "launchReminders",
+      AND: [
+        { data: { path: ["launchKey"], equals: launchKey } },
+        user
+          ? { data: { path: ["userId"], equals: user.id } }
+          : { data: { path: ["phone"], equals: phone } },
+      ],
+    },
+    select: { id: true },
   });
   if (duplicate) {
     return NextResponse.json({ ok: true, alreadyRegistered: true, loggedIn: Boolean(user), message: "این یادآوری قبلاً برایت فعال شده است." });
@@ -89,14 +98,14 @@ export async function DELETE(req: Request) {
   const launchKey = String(new URL(req.url).searchParams.get("launchKey") ?? "").trim();
   if (!launchKey) return NextResponse.json({ message: "لانچ نامعتبر است." }, { status: 400 });
 
-  const rows = await prisma.adminRecord.findMany({ where: { entity: "launchReminders" } });
-  const ids = rows
-    .filter((r) => {
-      const d = (r.data ?? {}) as { userId?: string; launchKey?: string };
-      return d.userId === user.id && d.launchKey === launchKey;
-    })
-    .map((r) => r.id);
-
-  if (ids.length) await prisma.adminRecord.deleteMany({ where: { id: { in: ids } } });
+  await prisma.adminRecord.deleteMany({
+    where: {
+      entity: "launchReminders",
+      AND: [
+        { data: { path: ["userId"], equals: user.id } },
+        { data: { path: ["launchKey"], equals: launchKey } },
+      ],
+    },
+  });
   return NextResponse.json({ ok: true });
 }

@@ -929,13 +929,19 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
         body: JSON.stringify(payloadFromDraft(draft)),
       });
       const data = await readJson(res);
-      setMessage({ type: "ok", text: data.message || "ذخیره شد." });
-      const saved = data.data as AdminProduct | undefined;
-      if (saved) {
-        setDraft(draftFromProduct(saved));
-        router.push(`/admin/products/${encodeURIComponent(saved.id)}`);
-      } else {
-        await load();
+      const pendingApproval = Boolean(data?.data?.pendingApproval);
+      setMessage({
+        type: pendingApproval ? "warning" : "ok",
+        text: data.message || (pendingApproval ? "تغییر حساس برای تأیید ادمین دوم ثبت شد." : "ذخیره شد."),
+      });
+      if (!pendingApproval) {
+        const saved = data.data as AdminProduct | undefined;
+        if (saved) {
+          setDraft(draftFromProduct(saved));
+          router.push(`/admin/products/${encodeURIComponent(saved.id)}`);
+        } else {
+          await load();
+        }
       }
     } catch (err) {
       setMessage({ type: "error", text: err instanceof Error ? err.message : "ذخیره ناموفق بود." });
@@ -954,8 +960,12 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
         body: JSON.stringify(body),
       });
       const data = await readJson(res);
-      setMessage({ type: "ok", text: data.message || "وضعیت تغییر کرد." });
-      await load();
+      const pendingApproval = Boolean(data?.data?.pendingApproval);
+      setMessage({
+        type: pendingApproval ? "warning" : "ok",
+        text: data.message || (pendingApproval ? "تغییر وضعیت برای تأیید ادمین دوم ثبت شد." : "وضعیت تغییر کرد."),
+      });
+      if (!pendingApproval) await load();
     } catch (err) {
       setMessage({ type: "error", text: err instanceof Error ? err.message : "تغییر وضعیت ناموفق بود." });
     }
@@ -968,8 +978,9 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
     try {
       const res = await fetch(`/api/admin/products/${encodeURIComponent(product.id)}`, { method: "DELETE" });
       const data = await readJson(res);
-      setMessage({ type: "ok", text: data.message || "حذف شد." });
-      if (mode === "detail" || mode === "edit") router.push("/admin/products");
+      const pendingApproval = Boolean(data?.data?.pendingApproval);
+      setMessage({ type: pendingApproval ? "warning" : "ok", text: data.message || (pendingApproval ? "درخواست حذف برای تأیید دوم ثبت شد." : "حذف شد.") });
+      if (!pendingApproval && (mode === "detail" || mode === "edit")) router.push("/admin/products");
       else await load();
     } catch (err) {
       setMessage({ type: "error", text: err instanceof Error ? err.message : "حذف ناموفق بود." });

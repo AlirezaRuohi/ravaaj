@@ -353,15 +353,17 @@ export function MediaAdminClient() {
     const reason = window.prompt(`دلیل حذف رسانه «${titleOf(row)}» را بنویس:`);
     if (!reason) return;
     try {
-      await apiJson(`/api/admin/media/${encodeURIComponent(row.id)}`, { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reason, mode: "soft" }) });
-      setRows((current) => current.map((x) => x.id === row.id ? { ...x, status: "removed", reviewStatus: "removed", publicVisibility: "hidden" } : x));
+      const result = await apiJson<{ message?: string; data?: { pendingApproval?: boolean } }>(`/api/admin/media/${encodeURIComponent(row.id)}`, { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reason, mode: "soft" }) });
+      if (result.data?.pendingApproval) window.alert(result.message ?? "درخواست حذف برای تأیید دوم ثبت شد.");
+      else setRows((current) => current.map((x) => x.id === row.id ? { ...x, status: "removed", reviewStatus: "removed", publicVisibility: "hidden" } : x));
     } catch (error) {
       const message = error instanceof Error ? error.message : "حذف رسانه ناموفق بود.";
       if (!message.includes("استفاده")) { window.alert(message); return; }
       const force = window.confirm(`${message}\n\nاگر ادامه بدهی، این تصویر از تمام محصولات و محتواهای متصل جدا می‌شود و آن‌ها از تصویر جایگزین یا حالت بدون تصویر استفاده می‌کنند. ادامه می‌دهی؟`);
       if (!force) return;
-      await apiJson(`/api/admin/media/${encodeURIComponent(row.id)}`, { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reason, mode: "soft", forceDetach: true }) });
-      setRows((current) => current.map((x) => x.id === row.id ? { ...x, status: "removed", reviewStatus: "removed", publicVisibility: "hidden" } : x));
+      const result = await apiJson<{ message?: string; data?: { pendingApproval?: boolean } }>(`/api/admin/media/${encodeURIComponent(row.id)}`, { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reason, mode: "soft", forceDetach: true }) });
+      if (result.data?.pendingApproval) window.alert(result.message ?? "درخواست جداسازی و حذف برای تأیید دوم ثبت شد.");
+      else setRows((current) => current.map((x) => x.id === row.id ? { ...x, status: "removed", reviewStatus: "removed", publicVisibility: "hidden" } : x));
     }
   }
 

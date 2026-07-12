@@ -3,6 +3,8 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { getSessionUserId } from "@/lib/auth/session";
 import { publicUser } from "@/lib/auth/user-payload";
+import { isDeploySafeMediaUrl } from "@/lib/media/public-url";
+import { validateUserOwnedMediaUrl } from "@/lib/admin/media-management";
 
 export const dynamic = "force-dynamic";
 
@@ -51,7 +53,31 @@ export async function POST(request: Request) {
 
   if (body.city !== undefined) data.city = String(body.city).trim() || null;
   if (body.bio !== undefined) data.bio = String(body.bio).slice(0, 400) || null;
-  if (body.avatar !== undefined) data.avatar = String(body.avatar).slice(0, 200) || null;
+  if (body.avatar !== undefined) {
+    const avatar = String(body.avatar).trim().slice(0, 1200);
+    if (!avatar) {
+      data.avatar = null;
+    } else {
+      if (!isDeploySafeMediaUrl(avatar)) {
+        return NextResponse.json(
+          { message: "آدرس آواتار معتبر و قابل استفاده در Production نیست." },
+          { status: 400 },
+        );
+      }
+      const owned = await validateUserOwnedMediaUrl({
+        url: avatar,
+        userId,
+        usage: "avatar",
+      });
+      if (!owned) {
+        return NextResponse.json(
+          { message: "آواتار باید از رسانه‌ای انتخاب شود که برای همین حساب آپلود شده است." },
+          { status: 403 },
+        );
+      }
+      data.avatar = avatar;
+    }
+  }
 
   try {
     const user = await prisma.user.update({ where: { id: userId }, data });

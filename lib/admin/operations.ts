@@ -1,6 +1,7 @@
 import crypto from "crypto";
-import { PaymentMethod, PaymentStatus } from "@prisma/client";
+import { PaymentMethod, PaymentStatus, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
+import { writeAdminAudit } from "@/lib/admin/audit-service";
 import { dbCreateNotification } from "@/lib/data/notifications";
 import { CAMPAIGN_CURRENCY } from "@/lib/campaign-finance";
 
@@ -16,7 +17,13 @@ import { CAMPAIGN_CURRENCY } from "@/lib/campaign-finance";
 // دیگر.)
 // ─────────────────────────────────────────────────────────────────────────────
 
-export type OperationContext = { actorEmail?: string; actorAdminId?: string };
+export type OperationContext = {
+  actorEmail?: string;
+  actorAdminId?: string;
+  ipAddress?: string;
+  userAgent?: string;
+  approvalId?: string;
+};
 export type OperationResult =
   | { ok: true; message: string; data?: Record<string, unknown> }
   | { ok: false; status?: number; error: string };
@@ -42,27 +49,13 @@ async function writeAudit(
   ctx: OperationContext,
   a: { actionType: string; targetEntity: string; targetId: string; before?: unknown; after?: unknown; reason?: string | null },
 ) {
-  const last = await prisma.adminAuditLog.findFirst({ orderBy: { createdAt: "desc" } });
-  const previousHash = last?.hash ?? "GENESIS";
-  const hash = crypto
-    .createHash("sha256")
-    .update(`${previousHash}|${a.targetEntity}|${a.targetId}|${a.actionType}|${Date.now()}`)
-    .digest("hex");
-  return prisma.adminAuditLog.create({
-    data: {
-      actorAdminId: ctx.actorAdminId ?? null,
-      actorEmail: ctx.actorEmail ?? null,
-      actionType: a.actionType,
-      targetEntity: a.targetEntity,
-      targetId: a.targetId,
-      beforeValue: (a.before ?? {}) as object,
-      afterValue: (a.after ?? {}) as object,
-      reason: a.reason ?? null,
-      ipAddress: "127.0.0.1",
-      userAgent: "admin-panel",
-      previousHash,
-      hash,
-    },
+  return writeAdminAudit(ctx, {
+    actionType: a.actionType,
+    targetEntity: a.targetEntity,
+    targetId: a.targetId,
+    before: a.before,
+    after: a.after,
+    reason: a.reason,
   });
 }
 
@@ -213,10 +206,14 @@ async function updateUserProfile(p: Payload, ctx: OperationContext): Promise<Ope
   const current = await prisma.user.findUnique({ where: { id: userId }, select: { name: true, username: true, email: true, city: true, bio: true } });
   if (!current) return { ok: false, status: 404, error: "کاربر پیدا نشد." };
 
-  const data: Record<string, string | null> = {};
+  const data: Prisma.UserUpdateInput = {};
   if (p.name !== undefined) data.name = str(p.name) || null;
   if (p.username !== undefined) data.username = str(p.username).toLowerCase() || null;
-  if (p.email !== undefined) data.email = str(p.email).toLowerCase() || null;
+  if (p.email !== undefined) {
+    const nextEmail = str(p.email).toLowerCase() || null;
+    data.email = nextEmail;
+    if (nextEmail !== (current.email ?? null)) data.emailVerifiedAt = null;
+  }
   if (p.city !== undefined) data.city = str(p.city) || null;
   if (p.bio !== undefined) data.bio = str(p.bio) || null;
   if (Object.keys(data).length === 0) return { ok: false, status: 400, error: "هیچ تغییری وارد نشده است." };

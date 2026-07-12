@@ -384,11 +384,17 @@ export function UserAdminClient() {
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json?.error ?? "ذخیره کاربر ناموفق بود");
-      setMessage({ type: "ok", text: json?.message ?? (isEdit ? "کاربر ویرایش شد." : "کاربر ثبت شد.") });
-      setDrawerMode(null);
-      setSelectedUser(null);
-      setForm(emptyForm());
-      await load();
+      const pendingApproval = Boolean(json?.data?.pendingApproval);
+      setMessage({
+        type: pendingApproval ? "warning" : "ok",
+        text: json?.message ?? (pendingApproval ? "تغییر حساس برای تأیید ادمین دوم ثبت شد." : isEdit ? "کاربر ویرایش شد." : "کاربر ثبت شد."),
+      });
+      if (!pendingApproval) {
+        setDrawerMode(null);
+        setSelectedUser(null);
+        setForm(emptyForm());
+        await load();
+      }
     } catch (err) {
       setMessage({ type: "error", text: err instanceof Error ? err.message : "ذخیره کاربر ناموفق بود" });
     } finally {
@@ -406,7 +412,8 @@ export function UserAdminClient() {
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json?.error ?? "حذف کاربر ناموفق بود");
-      setMessage({ type: mode === "hard" && json?.data?.hardDeleted === false ? "warning" : "ok", text: json?.message ?? "عملیات حذف انجام شد." });
+      const pendingApproval = Boolean(json?.data?.pendingApproval);
+      setMessage({ type: pendingApproval || (mode === "hard" && json?.data?.hardDeleted === false) ? "warning" : "ok", text: json?.message ?? (pendingApproval ? "درخواست حذف برای تأیید دوم ثبت شد." : "عملیات حذف انجام شد.") });
       setDeleteTarget(null);
       await load();
     } catch (err) {

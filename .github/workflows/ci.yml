@@ -8,7 +8,7 @@ on:
 jobs:
   quality:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
     services:
       postgres:
         image: postgres:16-alpine
@@ -34,9 +34,14 @@ jobs:
           --health-retries 5
     env:
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/rawag_test?schema=public
+      DIRECT_URL: postgresql://postgres:postgres@localhost:5432/rawag_test?schema=public
       REDIS_URL: redis://localhost:6379
       SESSION_SECRET: ci-session-secret-with-at-least-thirty-two-characters
       RUN_DB_INTEGRATION_TESTS: "1"
+      AUTH_EXPOSE_DEV_OTP: "true"
+      ADMIN_REQUIRE_MFA: "false"
+      MEDIA_STORAGE_PROVIDER: local
+      NEXT_PUBLIC_SITE_URL: http://127.0.0.1:3005
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -46,4 +51,9 @@ jobs:
       - run: corepack enable
       - run: yarn install --frozen-lockfile --ignore-engines
       - run: yarn prisma migrate deploy
-      - run: yarn ci
+      - run: yarn ci:quality
+      - run: yarn ci:integration
+      - run: yarn playwright install --with-deps chromium
+      - run: yarn ci:e2e
+        env:
+          CI: "true"

@@ -1,8 +1,7 @@
-import { ReviewStatus, Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { sendSmsMessage } from "@/lib/communications/sms";
 
-const PUBLIC_STATUSES = [ReviewStatus.approved, ReviewStatus.published];
 const MAX_ATTEMPTS = 5;
 const PROCESSING_STALE_MS = 10 * 60_000;
 
@@ -12,41 +11,71 @@ function boundedEnvNumber(name: string, fallback: number, min: number, max: numb
 }
 
 function object(value: unknown): Record<string, unknown> {
-  return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
 }
 
 function text(value: unknown) {
   return typeof value === "string" ? value.trim() : "";
 }
 
-export async function runLaunchReminderDelivery(now = new Date()) {
-  const [products, reminderRows] = await Promise.all([
-    prisma.product.findMany({
-      where: { status: { in: PUBLIC_STATUSES } },
-      select: { slug: true, title: true, metadata: true },
-    }),
-    prisma.adminRecord.findMany({
-      where: { entity: "launchReminders", status: { in: ["active", "retry", "processing"] } },
-      orderBy: { updatedAt: "asc" },
-      take: boundedEnvNumber("LAUNCH_REMINDER_BATCH_SIZE", 20, 1, 50),
-    }),
-  ]);
-  const due = new Map(products.flatMap((product) => {
-    const launchAt = text(object(product.metadata).launchAt);
-    const timestamp = launchAt ? new Date(launchAt).getTime() : NaN;
-    return Number.isFinite(timestamp) && timestamp <= now.getTime() ? [[product.slug, product] as const] : [];
-  }));
+type DueReminder = {
+  id: string;
+  status: string | null;
+  updatedAt: Date;
+  data: Prisma.JsonValue;
+  productSlug: string;
+  productTitle: string;
+};
+
+export async function runLaunchReminderDelivery(
+  now = new Date(),
+  options: { deadlineAt?: number; batchSize?: number } = {},
+) {
+  const batchSize = Math.min(
+    options.batchSize ?? boundedEnvNumber("LAUNCH_REMINDER_BATCH_SIZE", 20, 1, 50),
+    50,
+  );
+  const deadlineAt = options.deadlineAt ?? Number.POSITIVE_INFINITY;
+  const reminderRows = await prisma.$queryRaw<DueReminder[]>(Prisma.sql`
+    SELECT
+      r.id,
+      r.status,
+      r."updatedAt",
+      r.data,
+      p.slug AS "productSlug",
+      p.title AS "productTitle"
+    FROM admin_records r
+    JOIN products p ON p.slug = r.data->>'launchKey'
+    WHERE r.entity = 'launchReminders'
+      AND r.status IN ('active', 'retry', 'processing')
+      AND p.status IN ('approved'::"ReviewStatus", 'published'::"ReviewStatus")
+      AND COALESCE(p.metadata->>'launchAt', '') ~ '^\\d{4}-\\d{2}-\\d{2}T'
+      AND (p.metadata->>'launchAt')::timestamptz <= ${now}
+      AND (
+        COALESCE(r.data->>'nextAttemptAt', '') = ''
+        OR (r.data->>'nextAttemptAt')::timestamptz <= ${now}
+      )
+    ORDER BY r."updatedAt" ASC
+    LIMIT ${batchSize}
+  `);
   const result = { checked: reminderRows.length, sent: 0, failed: 0, skipped: 0 };
 
-  async function deliverRow(row: (typeof reminderRows)[number]) {
+  async function deliverRow(row: DueReminder) {
+    if (Date.now() >= deadlineAt) {
+      result.skipped += 1;
+      return;
+    }
     const data = object(row.data);
-    const launchKey = text(data.launchKey);
     const phone = text(data.phone);
     const attempts = Number(data.attempts ?? 0);
-    const nextAttemptAt = text(data.nextAttemptAt);
     const processingAt = text(data.processingAt);
-    const processingIsFresh = row.status === "processing" && processingAt && now.getTime() - new Date(processingAt).getTime() < PROCESSING_STALE_MS;
-    if (!due.has(launchKey) || !phone || attempts >= MAX_ATTEMPTS || processingIsFresh || (nextAttemptAt && new Date(nextAttemptAt) > now)) {
+    const processingIsFresh =
+      row.status === "processing" &&
+      processingAt &&
+      now.getTime() - new Date(processingAt).getTime() < PROCESSING_STALE_MS;
+    if (!phone || attempts >= MAX_ATTEMPTS || processingIsFresh) {
       result.skipped += 1;
       return;
     }
@@ -54,10 +83,17 @@ export async function runLaunchReminderDelivery(now = new Date()) {
     if (row.status === "processing") {
       const recoveredData = { ...data, status: "retry", processingAt: null };
       const recovered = await prisma.adminRecord.updateMany({
-        where: { id: row.id, status: "processing", updatedAt: { lte: new Date(now.getTime() - PROCESSING_STALE_MS) } },
+        where: {
+          id: row.id,
+          status: "processing",
+          updatedAt: { lte: new Date(now.getTime() - PROCESSING_STALE_MS) },
+        },
         data: { status: "retry", data: recoveredData as Prisma.InputJsonValue },
       });
-      if (!recovered.count) { result.skipped += 1; return; }
+      if (!recovered.count) {
+        result.skipped += 1;
+        return;
+      }
       expectedStatus = "retry";
     }
     const claimedData = { ...data, status: "processing", processingAt: now.toISOString() };
@@ -65,15 +101,27 @@ export async function runLaunchReminderDelivery(now = new Date()) {
       where: { id: row.id, status: expectedStatus },
       data: { status: "processing", data: claimedData as Prisma.InputJsonValue },
     });
-    if (!claimed.count) { result.skipped += 1; return; }
-    const product = due.get(launchKey)!;
+    if (!claimed.count) {
+      result.skipped += 1;
+      return;
+    }
     try {
-      const delivery = await sendSmsMessage(phone, `«${product.title}» در رواج رونمایی شد.\nhttps://rawag.ir/products/${encodeURIComponent(product.slug)}`);
+      const delivery = await sendSmsMessage(
+        phone,
+        `«${row.productTitle}» در رواج رونمایی شد.\nhttps://rawag.ir/products/${encodeURIComponent(row.productSlug)}`,
+      );
       await prisma.adminRecord.update({
         where: { id: row.id },
         data: {
           status: "delivered",
-          data: { ...claimedData, status: "delivered", attempts: attempts + 1, deliveredAt: now.toISOString(), delivery, processingAt: null } as Prisma.InputJsonValue,
+          data: {
+            ...claimedData,
+            status: "delivered",
+            attempts: attempts + 1,
+            deliveredAt: now.toISOString(),
+            delivery,
+            processingAt: null,
+          } as Prisma.InputJsonValue,
         },
       });
       result.sent += 1;
@@ -100,12 +148,17 @@ export async function runLaunchReminderDelivery(now = new Date()) {
   }
 
   let cursor = 0;
-  const concurrency = Math.min(reminderRows.length || 1, boundedEnvNumber("LAUNCH_REMINDER_CONCURRENCY", 5, 1, 10));
-  await Promise.all(Array.from({ length: concurrency }, async () => {
-    while (cursor < reminderRows.length) {
-      const row = reminderRows[cursor++];
-      if (row) await deliverRow(row);
-    }
-  }));
+  const concurrency = Math.min(
+    reminderRows.length || 1,
+    boundedEnvNumber("LAUNCH_REMINDER_CONCURRENCY", 5, 1, 10),
+  );
+  await Promise.all(
+    Array.from({ length: concurrency }, async () => {
+      while (cursor < reminderRows.length && Date.now() < deadlineAt) {
+        const row = reminderRows[cursor++];
+        if (row) await deliverRow(row);
+      }
+    }),
+  );
   return result;
 }

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import PaymentReceipt from "@/components/payment/PaymentReceipt";
 import { getPaymentReceipt } from "@/lib/data/payments";
+import { serializeJsonLd } from "@/lib/seo/json-ld";
 
 export const dynamic = "force-dynamic";
 
@@ -85,7 +86,7 @@ export default async function PaymentReceiptPage({ searchParams }: { searchParam
       <script
         type="application/ld+json"
         suppressHydrationWarning
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
       />
       <PaymentReceipt {...receipt} ordersHref="/me?view=payments" homeHref="/" supportHref="/contact" />
     </>

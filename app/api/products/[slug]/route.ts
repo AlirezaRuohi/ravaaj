@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { dbGetProductBySlug, dbUpdateProduct, dbDeleteProduct } from "@/lib/data/products";
 import { getSessionUserId } from "@/lib/auth/session";
+import { prisma } from "@/lib/db/prisma";
 
 export const dynamic = "force-dynamic";
 
@@ -9,6 +10,10 @@ export async function GET(_request: Request, { params }: { params: Promise<{ slu
   const product = await dbGetProductBySlug(slug);
 
   if (!product) {
+    const existing = await prisma.product.findUnique({ where: { slug }, select: { status: true } });
+    if (existing?.status === "removed") {
+      return NextResponse.json({ error: "این محصول حذف شده است.", code: "removed" }, { status: 410 });
+    }
     return NextResponse.json({ error: "Product not found" }, { status: 404 });
   }
 

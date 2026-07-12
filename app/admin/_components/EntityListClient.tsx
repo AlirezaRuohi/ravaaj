@@ -58,8 +58,14 @@ export function EntityListClient({ slug }: { slug: string }) {
       const res = await fetch("/api/admin/actions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json?.error || json?.message || "ثبت تصمیم ناموفق بود");
-      setMessage({ type: "ok", text: json?.message || "تصمیم با موفقیت ثبت شد و در Audit ذخیره می‌شود." });
-      await load();
+      const pendingApproval = res.status === 202 || Boolean(json?.data?.pendingApproval || json?.data?.approvalId);
+      setMessage({
+        type: pendingApproval ? "warning" : "ok",
+        text: json?.message || (pendingApproval
+          ? "تصمیم حساس برای تأیید ادمین دوم ثبت شد و هنوز اجرا نشده است."
+          : "تصمیم با موفقیت ثبت شد و در Audit ذخیره شد."),
+      });
+      if (!pendingApproval) await load();
     } catch (err) {
       setMessage({ type: "error", text: err instanceof Error ? err.message : "ثبت تصمیم ناموفق بود" });
     }

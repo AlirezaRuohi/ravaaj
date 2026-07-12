@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import RavajFooter from "@/components/layout/Footer";
 import RavajHeader from "@/components/layout/Header";
 import { dbListHamrahiPage } from "@/lib/data/campaigns";
+import { serializeJsonLd } from "@/lib/seo/json-ld";
 
 export const dynamic = "force-dynamic";
 
@@ -37,7 +38,7 @@ export default async function Layout({ children }: { children: ReactNode }) {
   ];
   return (
     <section dir="rtl" className="relative min-h-screen bg-[#f9f7fe] text-[#151126]">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, "\\u003c") }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(structuredData) }} />
       <RavajHeader />
       <main className="relative z-10">{children}</main>
       <RavajFooter showCta={false} showIdeaCta />

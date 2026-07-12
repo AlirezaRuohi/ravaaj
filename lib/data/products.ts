@@ -1182,39 +1182,53 @@ export type UpcomingLaunch = {
 // محصول‌های تأیید/منتشرشده‌ای که تاریخِ رونمایی‌شان در آینده است؛ مرتب بر اساس نزدیک‌ترین لانچ.
 // «منتظران» از سیستمِ یادآوریِ لانچ (AdminRecord) با کلیدِ slugِ محصول شمرده می‌شوند.
 export async function dbListUpcomingLaunches(limit = 8): Promise<UpcomingLaunch[]> {
-  const [rows, reminderRows] = await Promise.all([
-    prisma.product.findMany({ where: { status: { in: PUBLIC_REVIEW_STATUSES } } }),
-    prisma.adminRecord.findMany({ where: { entity: "launchReminders" }, select: { data: true } }),
-  ]);
-
-  const waitersByKey = new Map<string, number>();
-  for (const r of reminderRows) {
-    const key = ((r.data ?? {}) as { launchKey?: string }).launchKey;
-    if (key) waitersByKey.set(key, (waitersByKey.get(key) ?? 0) + 1);
-  }
-
-  const now = Date.now();
-  return rows
-    .map((p) => {
-      const meta = (p.metadata ?? {}) as Record<string, unknown>;
-      const raw = typeof meta.launchAt === "string" ? meta.launchAt : "";
-      const at = raw ? new Date(raw).getTime() : NaN;
-      return { p, meta, at };
-    })
-    .filter((x) => Number.isFinite(x.at) && x.at > now)
-    .sort((a, b) => a.at - b.at)
-    .slice(0, limit)
-    .map(({ p, meta, at }) => ({
+  const safeLimit = Math.min(24, Math.max(1, Math.floor(limit)));
+  const rows = await prisma.$queryRaw<Array<{
+    slug: string;
+    title: string;
+    tagline: string | null;
+    description: string | null;
+    category: string | null;
+    coverImage: string | null;
+    metadata: Prisma.JsonValue;
+    launchAt: Date;
+    waiters: bigint;
+  }>>(Prisma.sql`
+    SELECT
+      p.slug,
+      p.title,
+      p.tagline,
+      p.description,
+      p.category,
+      p."coverImage",
+      p.metadata,
+      (p.metadata->>'launchAt')::timestamptz AS "launchAt",
+      COUNT(r.id)::bigint AS waiters
+    FROM products p
+    LEFT JOIN admin_records r
+      ON r.entity = 'launchReminders'
+     AND r.data->>'launchKey' = p.slug
+     AND COALESCE(r.status, '') <> 'removed'
+    WHERE p.status IN ('approved'::"ReviewStatus", 'published'::"ReviewStatus")
+      AND COALESCE(p.metadata->>'launchAt', '') ~ '^\d{4}-\d{2}-\d{2}T'
+      AND (p.metadata->>'launchAt')::timestamptz > NOW()
+    GROUP BY p.id
+    ORDER BY "launchAt" ASC
+    LIMIT ${safeLimit}
+  `);
+  return rows.map((p) => {
+    const meta = (p.metadata ?? {}) as Record<string, unknown>;
+    return {
       slug: p.slug,
       name: p.title,
-      tagline: p.tagline ?? (meta.tagline as string) ?? "",
-      description: p.description ?? "",
-      category: p.category ?? (meta.category as string) ?? "",
-      cover: resolveProductCover(p.coverImage, p.gallery, meta as PublicProductMetadata),
-      icon: resolveProductIcon(meta as PublicProductMetadata),
-      launchAt: new Date(at).toISOString(),
-      waiters: waitersByKey.get(p.slug) ?? 0,
-    }));
+      tagline: p.tagline ?? (typeof meta.tagline === "string" ? meta.tagline : ""),
+      description: p.description ?? (typeof meta.description === "string" ? meta.description : ""),
+      category: p.category ?? (typeof meta.category === "string" ? meta.category : "محصول"),
+      cover: p.coverImage ?? (typeof meta.coverImage === "string" ? meta.coverImage : ""),
+      launchAt: p.launchAt.toISOString(),
+      waiters: Number(p.waiters),
+    };
+  });
 }
 
 export async function dbDeleteProduct(slug: string, userId: string) {
@@ -1424,9 +1438,18 @@ export async function dbDeleteDiscussion(userId: string, discussionId: string) {
   if (!d) return { ok: false as const, status: 404, error: "گفت‌وگو پیدا نشد." };
   const entityOwnerId = d.product?.creatorId ?? d.need?.authorUserId ?? d.campaign?.creatorId ?? null;
   if (d.userId !== userId && entityOwnerId !== userId) return { ok: false as const, status: 403, error: "اجازه حذف این گفت‌وگو را نداری." };
-  await prisma.discussion.delete({ where: { id: discussionId } });
-  await prisma.entityInteraction.deleteMany({ where: { ...DISCUSSION_LIKE, slug: discussionId } });
-  return { ok: true as const };
+  await prisma.$transaction([
+    prisma.discussion.update({
+      where: { id: discussionId },
+      data: {
+        question: "این گفت‌وگو توسط نویسنده یا مالک محتوا حذف شده است.",
+        moderationStatus: "removed",
+        deletedAt: new Date(),
+      },
+    }),
+    prisma.entityInteraction.deleteMany({ where: { ...DISCUSSION_LIKE, slug: discussionId } }),
+  ]);
+  return { ok: true as const, softDeleted: true as const };
 }
 
 // گفت‌وگوهایی که کاربر لایک کرده (برای داشبورد) — محصول/نیاز/همراهی

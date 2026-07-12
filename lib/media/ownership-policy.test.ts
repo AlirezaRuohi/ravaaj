@@ -59,7 +59,7 @@ test("published media upload is review-only", () => {
   );
 });
 
-test("unbound upload is allowed but never attached", () => {
+test("unbound user upload is rejected", () => {
   assert.deepEqual(
     decideUserMediaOwnerAccess({
       ownerType: "none",
@@ -67,8 +67,9 @@ test("unbound upload is allowed but never attached", () => {
       userId: "u1",
     }),
     {
-      ok: true,
-      canAttach: false,
+      ok: false,
+      status: 400,
+      error: "آپلود کاربر باید به یک موجودیت متعلق به خودش متصل باشد.",
     },
   );
 });

@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 
 import RavajFooter from "@/components/layout/Footer";
 import RavajHeader from "@/components/layout/Header";
+import { serializeJsonLd } from "@/lib/seo/json-ld";
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://rawag.ir";
 const pagePath = "/needs";
@@ -261,7 +262,7 @@ export default function NeedsLayout({ children }: NeedsLayoutProps) {
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify(structuredData).replace(/</g, "\\u003c"),
+          __html: serializeJsonLd(structuredData),
         }}
       />
       <RavajHeader />

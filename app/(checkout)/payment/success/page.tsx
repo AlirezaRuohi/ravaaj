@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import PaymentSuccess from "@/components/payment/PaymentSuccess";
 import { getPaymentReceipt } from "@/lib/data/payments";
+import { serializeJsonLd } from "@/lib/seo/json-ld";
 
 export const dynamic = "force-dynamic";
 
@@ -103,7 +104,7 @@ export default async function PaymentSuccessPage({ searchParams }: { searchParam
       <script
         id="payment-success-jsonld"
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
       />
 
       <PaymentSuccess

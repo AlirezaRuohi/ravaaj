@@ -1208,13 +1208,19 @@ export function ContentAdminClient({
         },
       );
       const data = await readJson(res);
-      setMessage({ type: "ok", text: data.message || "ذخیره شد." });
-      const saved = data.data as AdminContent | undefined;
-      if (saved) {
-        setSelectedId(saved.id);
-        setDraft(draftFromItem(saved, entity));
+      const pendingApproval = Boolean(data?.data?.pendingApproval);
+      setMessage({
+        type: pendingApproval ? "warning" : "ok",
+        text: data.message || (pendingApproval ? "تغییر حساس برای تأیید ادمین دوم ثبت شد." : "ذخیره شد."),
+      });
+      if (!pendingApproval) {
+        const saved = data.data as AdminContent | undefined;
+        if (saved) {
+          setSelectedId(saved.id);
+          setDraft(draftFromItem(saved, entity));
+        }
+        await load();
       }
-      await load();
     } catch (err) {
       setMessage({
         type: "error",
@@ -1242,8 +1248,12 @@ export function ContentAdminClient({
         },
       );
       const data = await readJson(res);
-      setMessage({ type: "ok", text: data.message || "وضعیت تغییر کرد." });
-      await load();
+      const pendingApproval = Boolean(data?.data?.pendingApproval);
+      setMessage({
+        type: pendingApproval ? "warning" : "ok",
+        text: data.message || (pendingApproval ? "تغییر وضعیت برای تأیید ادمین دوم ثبت شد." : "وضعیت تغییر کرد."),
+      });
+      if (!pendingApproval) await load();
     } catch (err) {
       setMessage({
         type: "error",
@@ -1264,8 +1274,9 @@ export function ContentAdminClient({
         { method: "DELETE" },
       );
       const data = await readJson(res);
-      setMessage({ type: "ok", text: data.message || "حذف شد." });
-      if (draft.id === item.id) startCreate();
+      const pendingApproval = Boolean(data?.data?.pendingApproval);
+      setMessage({ type: pendingApproval ? "warning" : "ok", text: data.message || (pendingApproval ? "درخواست حذف برای تأیید دوم ثبت شد." : "حذف شد.") });
+      if (!pendingApproval && draft.id === item.id) startCreate();
       await load();
     } catch (err) {
       setMessage({

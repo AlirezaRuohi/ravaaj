@@ -4,6 +4,7 @@ import { getSessionUserId } from "@/lib/auth/session";
 import { getAdminSession } from "@/lib/auth/admin-auth";
 import { prisma } from "@/lib/db/prisma";
 import { decodeSlug } from "@/lib/slugify";
+import { queueOrApplyNeedConnection } from "@/lib/data/need-connections";
 
 export const dynamic = "force-dynamic";
 
@@ -304,159 +305,41 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
 export async function POST(request: Request, { params }: { params: Promise<{ slug: string }> }) {
   const actor = await getActor();
   if (!actor.userId && !actor.isAdmin) return NextResponse.json({ message: "برای افزودن مورد ابتدا وارد شو." }, { status: 401 });
-
   const { slug } = await params;
   const need = await getNeedForActor(slug, actor);
   if (!need) return NextResponse.json({ message: "نیاز پیدا نشد یا اجازه دسترسی نداری." }, { status: 404 });
-
   const body = (await request.json().catch(() => ({}))) as { kind?: unknown; entitySlug?: unknown };
   const kind = body.kind === "product" || body.kind === "campaign" ? body.kind : null;
   const entitySlug = text(body.entitySlug);
   if (!kind || !entitySlug) return NextResponse.json({ message: "مورد انتخابی معتبر نیست." }, { status: 400 });
-
-  if (kind === "product") {
-    const product = await prisma.product.findUnique({
-      where: { slug: entitySlug },
-      select: { creatorId: true, status: true, metadata: true },
-    });
-    if (!product) return NextResponse.json({ message: "محصول پیدا نشد." }, { status: 404 });
-    if (!actor.isAdmin && product.creatorId !== actor.userId) {
-      return NextResponse.json({ message: "فقط محصول‌های خودت را می‌توانی انتخاب کنی." }, { status: 403 });
-    }
-    if (HIDDEN_STATUSES.includes(product.status)) return NextResponse.json({ message: "این محصول قابل اتصال نیست." }, { status: 400 });
-
-    const metadata = asRecord(product.metadata);
-    const currentNeedSlug = text(metadata.needSlug);
-    if (currentNeedSlug && currentNeedSlug !== need.slug) {
-      return NextResponse.json({ message: "این محصول به نیاز دیگری متصل است." }, { status: 409 });
-    }
-
-    await prisma.product.update({
-      where: { slug: entitySlug },
-      data: { metadata: { ...metadata, needSlug: need.slug } as Prisma.InputJsonValue },
-    });
-
-    return NextResponse.json({
-      ok: true,
-      isPublic: PUBLIC_STATUSES.includes(product.status),
-      message: PUBLIC_STATUSES.includes(product.status)
-        ? "محصول به این نیاز اضافه شد."
-        : "محصول اضافه شد و بعد از انتشار در صفحه عمومی دیده می‌شود.",
-    });
-  }
-
-  const campaign = await prisma.campaign.findUnique({
-    where: { slug: entitySlug },
-    select: { creatorId: true, status: true, needId: true, metadata: true },
-  });
-  if (!campaign) return NextResponse.json({ message: "همراهی پیدا نشد." }, { status: 404 });
-  if (!actor.isAdmin && campaign.creatorId !== actor.userId) {
-    return NextResponse.json({ message: "فقط همراهی‌های خودت را می‌توانی انتخاب کنی." }, { status: 403 });
-  }
-  if (HIDDEN_STATUSES.includes(campaign.status)) return NextResponse.json({ message: "این همراهی قابل اتصال نیست." }, { status: 400 });
-
-  const metadata = asRecord(campaign.metadata);
-  const metadataNeedSlug = text(metadata.needSlug);
-  if ((campaign.needId && campaign.needId !== need.id) || (metadataNeedSlug && metadataNeedSlug !== need.slug)) {
-    return NextResponse.json({ message: "این همراهی به نیاز دیگری متصل است." }, { status: 409 });
-  }
-
-  await prisma.campaign.update({
-    where: { slug: entitySlug },
-    data: {
-      needId: need.id,
-      metadata: { ...metadata, needSlug: need.slug } as Prisma.InputJsonValue,
-    },
-  });
-
+  const requestedByUserId = actor.userId ?? need.authorUserId;
+  if (!requestedByUserId) return NextResponse.json({ message: "کاربر درخواست‌کننده مشخص نیست." }, { status: 400 });
+  const result = await queueOrApplyNeedConnection(need.slug, { operation: "connect", kind, entitySlug, requestedByUserId }, { isAdmin: actor.isAdmin });
+  if (!result.ok) return NextResponse.json({ message: result.error }, { status: result.status });
   return NextResponse.json({
     ok: true,
-    isPublic: PUBLIC_STATUSES.includes(campaign.status),
-    message: PUBLIC_STATUSES.includes(campaign.status)
-      ? "همراهی به این نیاز اضافه شد."
-      : "همراهی اضافه شد و بعد از انتشار در صفحه عمومی دیده می‌شود.",
-  });
+    ...result,
+    message: result.pendingReview ? "درخواست اتصال برای بررسی ادمین ثبت شد." : "اتصال ثبت شد.",
+  }, { status: result.pendingReview ? 202 : 200 });
 }
 
 export async function DELETE(request: Request, { params }: { params: Promise<{ slug: string }> }) {
   const actor = await getActor();
   if (!actor.userId && !actor.isAdmin) return NextResponse.json({ message: "برای مدیریت اتصال ابتدا وارد شو." }, { status: 401 });
-
   const { slug } = await params;
   const need = await getNeedForActor(slug, actor);
   if (!need) return NextResponse.json({ message: "نیاز پیدا نشد یا اجازه دسترسی نداری." }, { status: 404 });
-
   const body = (await request.json().catch(() => ({}))) as { kind?: unknown; entitySlug?: unknown };
   const kind = body.kind === "product" || body.kind === "campaign" ? body.kind : null;
   const entitySlug = text(body.entitySlug);
   if (!kind || !entitySlug) return NextResponse.json({ message: "مورد انتخابی معتبر نیست." }, { status: 400 });
-
-  if (kind === "product") {
-    const product = await prisma.product.findUnique({
-      where: { slug: entitySlug },
-      select: { creatorId: true, metadata: true },
-    });
-    if (!product) return NextResponse.json({ message: "محصول پیدا نشد." }, { status: 404 });
-    if (!canManageConnection(actor, need.authorUserId, product.creatorId)) {
-      return NextResponse.json({ message: "اجازه جداکردن این محصول را نداری." }, { status: 403 });
-    }
-
-    const productMeta = asRecord(product.metadata);
-    const needMetadata = asRecord(need.metadata);
-    const explicitlyLinked = [
-      ...relationSlugs(needMetadata.relatedProducts),
-      ...stringList(needMetadata.relatedProductSlugs),
-    ].includes(entitySlug);
-    const metadataLinked = text(productMeta.needSlug) === need.slug;
-    if (!explicitlyLinked && !metadataLinked) {
-      return NextResponse.json({ message: "این محصول به این نیاز متصل نیست." }, { status: 409 });
-    }
-
-    const needMeta = removeProductReference(need.metadata, entitySlug);
-    const productMetaWithoutNeed = withoutNeedSlug(productMeta);
-
-    await prisma.$transaction(async (tx) => {
-      if (text(productMeta.needSlug) === need.slug) {
-        await tx.product.update({
-          where: { slug: entitySlug },
-          data: { metadata: productMetaWithoutNeed as Prisma.InputJsonValue },
-        });
-      }
-      await tx.need.update({
-        where: { id: need.id },
-        data: { metadata: needMeta as Prisma.InputJsonValue },
-      });
-    });
-
-    return NextResponse.json({ ok: true, message: "محصول از این نیاز جدا شد." });
-  }
-
-  const campaign = await prisma.campaign.findUnique({
-    where: { slug: entitySlug },
-    select: { creatorId: true, needId: true, metadata: true },
-  });
-  if (!campaign) return NextResponse.json({ message: "همراهی پیدا نشد." }, { status: 404 });
-  if (!canManageConnection(actor, need.authorUserId, campaign.creatorId)) {
-    return NextResponse.json({ message: "اجازه جداکردن این همراهی را نداری." }, { status: 403 });
-  }
-
-  const metadata = asRecord(campaign.metadata);
-  const metadataLinked = text(metadata.needSlug) === need.slug;
-  const relationLinked = campaign.needId === need.id;
-  if (!metadataLinked && !relationLinked) {
-    return NextResponse.json({ message: "این همراهی به این نیاز متصل نیست." }, { status: 409 });
-  }
-
-  const metadataWithoutNeed = withoutNeedSlug(metadata);
-  await prisma.campaign.update({
-    where: { slug: entitySlug },
-    data: {
-      ...(campaign.needId === need.id ? { needId: null } : {}),
-      ...(text(metadata.needSlug) === need.slug
-        ? { metadata: metadataWithoutNeed as Prisma.InputJsonValue }
-        : {}),
-    },
-  });
-
-  return NextResponse.json({ ok: true, message: "همراهی از این نیاز جدا شد." });
+  const requestedByUserId = actor.userId ?? need.authorUserId;
+  if (!requestedByUserId) return NextResponse.json({ message: "کاربر درخواست‌کننده مشخص نیست." }, { status: 400 });
+  const result = await queueOrApplyNeedConnection(need.slug, { operation: "disconnect", kind, entitySlug, requestedByUserId }, { isAdmin: actor.isAdmin });
+  if (!result.ok) return NextResponse.json({ message: result.error }, { status: result.status });
+  return NextResponse.json({
+    ok: true,
+    ...result,
+    message: result.pendingReview ? "درخواست جداسازی برای بررسی ادمین ثبت شد." : "اتصال حذف شد.",
+  }, { status: result.pendingReview ? 202 : 200 });
 }

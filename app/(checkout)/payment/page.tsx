@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import CheckoutPayment from "@/components/payment/CheckoutPayment";
+import { serializeJsonLd } from "@/lib/seo/json-ld";
 
 const pageTitle = "ثبت پرداخت آزمایشی سفارش";
 const pageDescription =
@@ -56,7 +57,7 @@ export default function PaymentPage() {
       <script
         type="application/ld+json"
         suppressHydrationWarning
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
       />
       <CheckoutPayment
         amount="۵۲۰,۰۰۰ تومان"

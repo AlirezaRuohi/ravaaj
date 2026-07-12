@@ -107,9 +107,15 @@ export function UserDetailClient({ id }: { id: string }) {
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json?.error ?? "ذخیره تغییرات کاربر ناموفق بود");
-      setMessage({ type: "ok", text: json?.message ?? "تغییرات کاربر ذخیره شد." });
-      setEditing(false);
-      await load();
+      const pendingApproval = Boolean(json?.data?.pendingApproval);
+      setMessage({
+        type: pendingApproval ? "warning" : "ok",
+        text: json?.message ?? (pendingApproval ? "تغییر حساس برای تأیید ادمین دوم ثبت شد." : "تغییرات کاربر ذخیره شد."),
+      });
+      if (!pendingApproval) {
+        setEditing(false);
+        await load();
+      }
     } catch (err) {
       setMessage({ type: "error", text: err instanceof Error ? err.message : "ذخیره تغییرات ناموفق بود" });
     } finally {
@@ -134,7 +140,8 @@ export function UserDetailClient({ id }: { id: string }) {
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json?.error ?? "حذف کاربر ناموفق بود");
-      setMessage({ type: mode === "hard" && json?.data?.hardDeleted === false ? "warning" : "ok", text: json?.message ?? "عملیات حذف انجام شد." });
+      const pendingApproval = Boolean(json?.data?.pendingApproval);
+      setMessage({ type: pendingApproval || (mode === "hard" && json?.data?.hardDeleted === false) ? "warning" : "ok", text: json?.message ?? (pendingApproval ? "درخواست حذف برای تأیید دوم ثبت شد." : "عملیات حذف انجام شد.") });
       setDeleteTarget(null);
       await load();
     } catch (err) {

@@ -315,7 +315,7 @@ export function getIdeaRisk(item: RavajSearchItem): IdeaRiskKey {
   if (raw.includes("تحویل") || raw.includes("delivery")) return "delivery";
   if (raw.includes("تولید") || raw.includes("production")) return "production";
   if (raw.includes("زمان") || raw.includes("time")) return "time";
-  return "technical";
+  return "all";
 }
 
 export function getRewardType(item: RavajSearchItem): RewardTypeKey {
@@ -327,7 +327,7 @@ export function getRewardType(item: RavajSearchItem): RewardTypeKey {
   if (raw.includes("زودتر") || raw.includes("early")) return "early_access";
   if (raw.includes("رایگان")) return "free_usage";
   if (raw.includes("ویژه")) return "special_version";
-  return "discount";
+  return "all";
 }
 
 export function getCampaignStatus(item: RavajSearchItem): CampaignStatusKey {
@@ -366,14 +366,14 @@ export function getCampaignFunding(item: RavajSearchItem): CampaignFundingKey {
 export function getCampaignDelivery(item: RavajSearchItem): CampaignDeliveryKey {
   const direct = (item.deliveryTime ?? "").trim();
   if (isCampaignDeliveryKey(direct) && direct !== "all") return direct;
-  return "1_3m";
+  return "all";
 }
 
 export function getCampaignTrust(item: RavajSearchItem): CampaignTrustKey {
   const direct = (item.trustLevel ?? "").trim();
   if (isCampaignTrustKey(direct) && direct !== "all") return direct;
-  if (item.isVerified) return "verified_creator";
-  return "reviewed";
+  if (item.isVerified && item.trustLevel === "verified_creator") return "verified_creator";
+  return "all";
 }
 
 export function getCampaignDelay(item: RavajSearchItem): BinaryFilterKey {

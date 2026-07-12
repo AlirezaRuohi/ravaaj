@@ -1,7 +1,7 @@
 import type { AuthChannel } from "@/lib/auth/identity";
 
 const SMS_IR_VERIFY_URL = "https://api.sms.ir/v1/send/verify";
-const DEFAULT_SMS_TEMPLATE_ID = 115980;
+const DEVELOPMENT_SMS_TEMPLATE_ID = 115980;
 
 function deliveryError(message: string) {
   const error = new Error(message);
@@ -11,7 +11,9 @@ function deliveryError(message: string) {
 
 async function sendSmsOtp(phone: string, code: string) {
   const apiKey = process.env.SMS_IR_API_KEY?.trim();
-  const templateId = Number(process.env.SMS_IR_TEMPLATE_ID || DEFAULT_SMS_TEMPLATE_ID);
+  const templateValue = process.env.SMS_IR_TEMPLATE_ID?.trim()
+    || (process.env.NODE_ENV === "production" ? "" : String(DEVELOPMENT_SMS_TEMPLATE_ID));
+  const templateId = Number(templateValue);
   const parameterName = process.env.SMS_IR_CODE_PARAMETER?.trim() || "CODE";
 
   if (!apiKey) throw deliveryError("SMS_IR_API_KEY تنظیم نشده است.");
@@ -44,8 +46,10 @@ async function sendSmsOtp(phone: string, code: string) {
 
 async function sendEmailOtp(email: string, code: string, options?: { admin?: boolean; validFor?: string }) {
   const apiKey = process.env.RESEND_API_KEY?.trim();
-  const from = process.env.EMAIL_OTP_FROM?.trim() || "رواج <login@rawag.ir>";
+  const configuredFrom = process.env.EMAIL_OTP_FROM?.trim();
+  const from = configuredFrom || (process.env.NODE_ENV === "production" ? "" : "رواج <login@rawag.ir>");
   if (!apiKey) throw deliveryError("RESEND_API_KEY تنظیم نشده است.");
+  if (!from) throw deliveryError("EMAIL_OTP_FROM در محیط Production تنظیم نشده است.");
 
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",

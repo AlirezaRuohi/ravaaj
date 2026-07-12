@@ -2,13 +2,20 @@ import { NextResponse } from "next/server";
 import { dbUpdateNeed, dbDeleteNeed, dbGetNeedDetailBySlug, NeedReferenceValidationError, NeedValidationError, type NeedSubmission } from "@/lib/data/needs";
 import { getSessionUserId } from "@/lib/auth/session";
 import { getNeedViewerSignalState } from "@/lib/data/interactions";
+import { prisma } from "@/lib/db/prisma";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(_req: Request, { params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const [need, userId] = await Promise.all([dbGetNeedDetailBySlug(slug), getSessionUserId()]);
-  if (!need) return NextResponse.json({ error: "Need not found" }, { status: 404 });
+  if (!need) {
+    const existing = await prisma.need.findUnique({ where: { slug }, select: { status: true } });
+    if (existing?.status === "removed") {
+      return NextResponse.json({ error: "این نیاز حذف شده است.", code: "removed" }, { status: 410 });
+    }
+    return NextResponse.json({ error: "Need not found" }, { status: 404 });
+  }
   const signalState = userId ? await getNeedViewerSignalState(userId, slug) : { tester: false, willingToPay: false };
   return NextResponse.json({
     need,

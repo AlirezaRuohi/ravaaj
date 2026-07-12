@@ -19,6 +19,7 @@ import {
   Users,
   WalletCards,
 } from "lucide-react";
+import { serializeJsonLd } from "@/lib/seo/json-ld";
 
 /**
  * نسخه v90: دکمه ساخت کارت اشتراک از بخش بنر حذف شد
@@ -188,7 +189,7 @@ const weeklyDiscoveryJsonLd = {
 };
 
 function toJsonLd(value: unknown) {
-  return JSON.stringify(value).replace(/</g, "\\u003c");
+  return serializeJsonLd(value);
 }
 
 function cn(...classes: Array<string | false | null | undefined>) {

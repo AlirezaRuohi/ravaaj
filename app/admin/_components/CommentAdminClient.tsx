@@ -276,7 +276,8 @@ export function CommentAdminClient() {
       });
       const json = await readJson(res);
       if (!res.ok) throw new Error(json?.error ?? "حذف کامنت ناموفق بود");
-      setMessage({ type: "ok", text: json?.message ?? "کامنت حذف شد." });
+      const pendingApproval = Boolean(json?.data?.pendingApproval);
+      setMessage({ type: pendingApproval ? "warning" : "ok", text: json?.message ?? (pendingApproval ? "درخواست حذف برای تأیید دوم ثبت شد." : "کامنت حذف شد.") });
       setDeleting(null);
       setDeleteReason("");
       await load();

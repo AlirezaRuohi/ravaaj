@@ -22,6 +22,9 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
       select: { creatorId: true, status: true, lifecycleStatus: true },
     });
     if (!existing) return NextResponse.json({ error: "همراهی پیدا نشد.", code: "not_found" }, { status: 404 });
+    if (existing.status === "removed" || existing.lifecycleStatus === "removed") {
+      return NextResponse.json({ error: "این همراهی حذف شده است.", code: "removed" }, { status: 410 });
+    }
     if (existing.creatorId === userId || isAdmin) {
       return NextResponse.json({ error: "این همراهی برای این حساب قابل مشاهده نیست.", code: "private_forbidden" }, { status: 403 });
     }
