@@ -7,7 +7,7 @@ test.describe("payment receipt page", () => {
     await expect(page.getByRole("heading", { name: "رسید پرداخت" })).toBeVisible();
     await expect(page.getByText("جزئیات پرداخت")).toBeVisible();
     await expect(page.getByText("اطلاعات ارسال رسید")).toBeVisible();
-    await expect(page.getByText("پرداخت امن و مطمئن")).toBeVisible();
+    await expect(page.getByText(/درگاه آزمایشی رواج/)).toBeVisible();
     await expect(page.getByText("بازگشت به صفحه اصلی")).toBeVisible();
   });
 

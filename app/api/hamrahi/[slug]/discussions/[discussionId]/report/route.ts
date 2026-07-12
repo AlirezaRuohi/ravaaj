@@ -3,10 +3,13 @@ import { prisma } from "@/lib/db/prisma";
 import { getSessionUserId } from "@/lib/auth/session";
 import { decodeSlug } from "@/lib/slugify";
 import { dbGetCampaignAccess } from "@/lib/data/campaign-access";
+import { consumeRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
 
 export async function POST(request: Request, { params }: { params: Promise<{ slug: string; discussionId: string }> }) {
   const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ error: "ابتدا وارد شو." }, { status: 401 });
+  const limit = await consumeRateLimit({ namespace: "campaign-discussion-report", identifier: userId, limit: 12, windowSeconds: 60 * 60 });
+  if (!limit.allowed) return rateLimitResponse(limit.retryAfter);
   const { slug, discussionId } = await params;
   const access = await dbGetCampaignAccess(slug, { userId });
   if (!access.canView) return NextResponse.json({ error: "همراهی در دسترس نیست." }, { status: 404 });

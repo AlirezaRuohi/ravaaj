@@ -359,7 +359,7 @@ function CommunityPanel() {
 
         <div className="mt-4 grid grid-cols-1 gap-2.5 sm:mt-5 sm:grid-cols-[1fr_1.45fr] sm:gap-3">
           <Link
-            href="/me?view=product-submit-product"
+            href="/me?view=product-submit"
             aria-label="معرفی محصول در رواج"
             title="معرفی محصول"
             className="group inline-flex h-11 items-center justify-center gap-2 rounded-2xl bg-white px-4 text-[12px] font-black text-slate-900 no-underline shadow-[0_14px_34px_rgba(43,31,93,0.08)] transition-all duration-300 hover:-translate-y-0.5 hover:text-violet-700 sm:h-12 sm:px-5 sm:text-[13px]"

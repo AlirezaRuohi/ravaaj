@@ -1,5 +1,5 @@
-import { EntityListClient } from "../_components/EntityListClient";
+import { LandingBannersClient } from "../_components/LandingBannersClient";
 
 export default function Page() {
-  return <EntityListClient slug="banners" />;
+  return <LandingBannersClient />;
 }

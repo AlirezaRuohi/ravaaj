@@ -574,10 +574,10 @@ export default function KashYekiMisakhtSection() {
               href="/me?view=need-submit"
               aria-label="ثبت نیاز جدید در رواج"
               title="ثبت نیاز جدید"
-              className="group/me?view=product-submit-need inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-2xl bg-gradient-to-l from-violet-700 to-violet-500 px-5 text-[13px] font-black text-white no-underline shadow-[0_14px_34px_rgba(109,40,217,0.24)] transition-all duration-500 hover:-translate-y-0.5 hover:from-violet-800 hover:to-violet-600 hover:shadow-[0_18px_42px_rgba(109,40,217,0.32)] active:translate-y-1 md:h-10 md:gap-1.5 md:rounded-xl md:px-4 md:text-[12px] lg:h-11 lg:gap-2 lg:rounded-2xl lg:px-5 lg:text-[13px]"
+              className="group/need-submit inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-2xl bg-gradient-to-l from-violet-700 to-violet-500 px-5 text-[13px] font-black text-white no-underline shadow-[0_14px_34px_rgba(109,40,217,0.24)] transition-all duration-500 hover:-translate-y-0.5 hover:from-violet-800 hover:to-violet-600 hover:shadow-[0_18px_42px_rgba(109,40,217,0.32)] active:translate-y-1 md:h-10 md:gap-1.5 md:rounded-xl md:px-4 md:text-[12px] lg:h-11 lg:gap-2 lg:rounded-2xl lg:px-5 lg:text-[13px]"
             >
-              <span className="grid h-[26px] w-[26px] shrink-0 place-items-center rounded-full border border-transparent transition-all duration-300 ease-out group-hover/me?view=product-submit-need:border-white group-hover/me?view=product-submit-need:bg-white/10 group-hover/me?view=product-submit-need:shadow-[0_0_0_4px_rgba(255,255,255,0.14)] md:h-6 md:w-6 lg:h-[26px] lg:w-[26px]">
-                <Plus className="h-[18px] w-[18px] transition-transform duration-500 ease-out group-hover/me?view=product-submit-need:rotate-180 md:h-4 md:w-4 lg:h-[18px] lg:w-[18px]" />
+              <span className="grid h-[26px] w-[26px] shrink-0 place-items-center rounded-full border border-transparent transition-all duration-300 ease-out group-hover/need-submit:border-white group-hover/need-submit:bg-white/10 group-hover/need-submit:shadow-[0_0_0_4px_rgba(255,255,255,0.14)] md:h-6 md:w-6 lg:h-[26px] lg:w-[26px]">
+                <Plus className="h-[18px] w-[18px] transition-transform duration-500 ease-out group-hover/need-submit:rotate-180 md:h-4 md:w-4 lg:h-[18px] lg:w-[18px]" />
               </span>
               <span>ثبت نیاز جدید</span>
             </Link>

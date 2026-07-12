@@ -15,6 +15,10 @@ type RavajHeroProps = {
   avatarImages?: RavajHeroAvatar[];
   discoverHref?: string;
   submitProductHref?: string;
+  badge?: string;
+  title?: string;
+  description?: string;
+  primaryCtaLabel?: string;
 };
 
 const HERO_TITLE_ID = "ravaj-hero-title";
@@ -76,7 +80,11 @@ export default function RavajHero({
   visualAlt = "تصویر سه‌بعدی معرفی محصولات تازه، کشف ترندها و دیده‌شدن سازنده‌ها در رواج",
   avatarImages = defaultAvatarImages,
   discoverHref = "/products",
-  submitProductHref = "/me?view=product-submit-product",
+  submitProductHref = "/me?view=product-submit",
+  badge = "جامعه‌ای برای کشف محصولات ایرانی",
+  title,
+  description = "محصولات فیزیکی، اپلیکیشن‌ها، وب‌سایت‌ها و ابزارهای تازه را در رواج معرفی کن، بازخورد بگیر و به جمع محصول‌هایی بپیوند که زودتر دیده می‌شوند.",
+  primaryCtaLabel = "کشف محصولات",
 }: RavajHeroProps) {
   return (
     <section
@@ -500,7 +508,7 @@ export default function RavajHero({
           <span className="ravaj-hero-badge mb-3 sm:mb-4 xl:mb-5">
             <span className="ravaj-hero-badge__shine" aria-hidden="true" />
             <span className="ravaj-hero-badge__text">
-              جامعه‌ای برای کشف محصولات ایرانی
+              {badge}
             </span>
           </span>
 
@@ -509,15 +517,10 @@ export default function RavajHero({
             dir="rtl"
             className="m-0 w-full max-w-[760px] text-[30px] font-black leading-[1.42] tracking-[-0.055em] text-[#11131A] sm:text-[42px] md:text-[48px] lg:max-w-[760px] lg:text-[52px] xl:max-w-[640px] xl:text-[56px]"
           >
-            <span className="block">
-              رواج؛ سکوی معرفی محصول
-            </span>
-            <span className="block">
-              و کشف{" "}
-              <span className="text-[#6D28D9] selection:bg-[#6D28D9] selection:text-white">
-                محصولات تازه
-              </span>
-            </span>
+            {title ? <span className="block">{title}</span> : <>
+              <span className="block">رواج؛ سکوی معرفی محصول</span>
+              <span className="block">و کشف{" "}<span className="text-[#6D28D9] selection:bg-[#6D28D9] selection:text-white">محصولات تازه</span></span>
+            </>}
           </h1>
 
           <p
@@ -525,9 +528,7 @@ export default function RavajHero({
             dir="rtl"
             className="mt-5 max-w-[720px] text-[15px] font-medium leading-[2] text-[#4B5563] sm:mt-6 sm:text-[17px] md:text-[18px] lg:max-w-[760px] lg:text-[18px] xl:max-w-[600px] xl:text-[18px]"
           >
-            محصولات فیزیکی، اپلیکیشن‌ها، وب‌سایت‌ها و ابزارهای تازه را در رواج
-            معرفی کن، بازخورد بگیر و به جمع محصول‌هایی بپیوند که زودتر دیده
-            می‌شوند.
+            {description}
           </p>
 
           <div className="mt-7 flex w-full max-w-[560px] flex-col-reverse gap-4 sm:mt-8 sm:max-w-[620px] sm:flex-row sm:gap-4 lg:max-w-[640px] xl:max-w-[560px]">
@@ -537,7 +538,7 @@ export default function RavajHero({
               data-tooltip="کشف محصولات تازه در رواج"
               className="ravaj-cta ravaj-cta-primary inline-flex min-h-[58px] flex-1 items-center justify-center gap-4 rounded-2xl bg-gradient-to-l from-[#5A1FD3] via-[#6424DA] to-[#7A2CF1] px-6 text-lg font-black text-white shadow-[0_22px_58px_rgba(98,36,218,.30)] transition duration-200 focus-visible:outline-none sm:min-h-[64px] sm:gap-4 sm:px-6 sm:text-lg xl:px-6"
             >
-              <span className="whitespace-nowrap">کشف محصولات</span>
+              <span className="whitespace-nowrap">{primaryCtaLabel}</span>
               <Search className="h-8 w-8 stroke-[2.6]" />
             </Link>
 

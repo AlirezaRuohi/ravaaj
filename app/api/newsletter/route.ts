@@ -53,8 +53,8 @@ export async function POST(req: Request) {
   try {
     const result = await sendNewsletterConfirmation({ email, recordId: id, confirmToken, unsubscribeToken });
     if (!result.sent) {
-      await prisma.adminRecord.updateMany({ where: { entity: "newsletter", recordId: id }, data: { status: "active", data: { ...data, status: "active", confirmedAt: new Date().toISOString() } } });
-      return NextResponse.json({ ok: true, requiresConfirmation: false });
+      await prisma.adminRecord.updateMany({ where: { entity: "newsletter", recordId: id }, data: { status: "pending_delivery", data: { ...data, status: "pending_delivery" } } });
+      return NextResponse.json({ message: "سرویس ارسال ایمیل خبرنامه هنوز تنظیم نشده است." }, { status: 503 });
     }
   } catch (error) {
     console.error("Newsletter confirmation failed", error);

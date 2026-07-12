@@ -8147,7 +8147,7 @@ function InviteFriendsDashboardPanel() {
   }, []);
 
   const referralCode = data?.code ?? "------";
-  const referralLink = data?.code ? `${origin || "https://ravaj.app"}/?ref=${data.code}` : "";
+  const referralLink = data?.code ? `${origin || "https://rawag.ir"}/?ref=${data.code}` : "";
   const inviteText = `سلام! من در «رواج» هستم؛ جای کشف و معرفی محصولات و ایده‌های خوب. با این لینک عضو شو: ${referralLink}`;
 
   const successful = data?.successful ?? 0;

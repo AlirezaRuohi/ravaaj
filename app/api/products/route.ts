@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { ReviewStatus } from "@prisma/client";
 import { dbCountProducts, dbCreateProduct, dbListProducts, dbUpdateProduct, type ProductSubmission } from "@/lib/data/products";
 import { getCurrentUser } from "@/lib/auth/session";
+import { consumeRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -11,9 +12,13 @@ export async function GET(request: Request) {
   const pageSize = Math.min(60, Math.max(1, Number(search.get("pageSize")) || 24));
   const query = search.get("q")?.trim() || undefined;
   const category = search.get("category")?.trim() || undefined;
+  const kindValue = search.get("kind");
+  const kindGroup = kindValue === "website" || kindValue === "app" || kindValue === "digital" || kindValue === "physical" ? kindValue : undefined;
+  const allowedStatus = new Set(["ready", "sale", "beta", "building"] as const);
+  const statusGroups = (search.get("status") || "").split(",").filter((value): value is "ready" | "sale" | "beta" | "building" => allowedStatus.has(value as "ready" | "sale" | "beta" | "building"));
   const sortValue = search.get("sort");
   const sort = sortValue === "oldest" || sortValue === "popular" ? sortValue : "newest";
-  const options = { page, pageSize, query, category, sort } as const;
+  const options = { page, pageSize, query, category, kindGroup, statusGroups, sort } as const;
   const [products, total] = await Promise.all([dbListProducts(options), dbCountProducts(options)]);
   return NextResponse.json({
     products,
@@ -26,6 +31,8 @@ export async function POST(request: Request) {
   if (!user) {
     return NextResponse.json({ message: "برای ثبت محصول ابتدا وارد شو." }, { status: 401 });
   }
+  const limit = await consumeRateLimit({ namespace: "product-create", identifier: user.id, limit: 12, windowSeconds: 60 * 60 });
+  if (!limit.allowed) return rateLimitResponse(limit.retryAfter);
 
   const body = (await request.json().catch(() => ({}))) as Partial<ProductSubmission> & { draftSlug?: string };
   const isDraft = body.publishMode === "draft";

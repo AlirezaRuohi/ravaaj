@@ -6,6 +6,7 @@ import { getSessionUserId } from "@/lib/auth/session";
 import { dbCreateNotification } from "@/lib/data/notifications";
 import { isValidIranIban, parseCampaignAmount } from "@/lib/campaign-taxonomy";
 import { CAMPAIGN_CURRENCY, canAcceptCampaignPayment, normalizePrivacyMode, normalizeRewardKind, rewardNeedsShipping } from "@/lib/campaign-finance";
+import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -60,6 +61,8 @@ function validIranPhone(value: string) {
 export async function POST(request: Request) {
   const body = (await request.json().catch(() => ({}))) as PaymentBody;
   const userId = await getSessionUserId();
+  const limit = await consumeRateLimit({ namespace: "mock-payment", identifier: userId ?? getClientIp(request), limit: 20, windowSeconds: 60 * 60 });
+  if (!limit.allowed) return rateLimitResponse(limit.retryAfter);
   const idempotencyKey = normalizeIdempotencyKey(request, body, userId);
   if (!idempotencyKey) {
     return NextResponse.json({ message: "شناسه یکتای پرداخت ارسال نشده است؛ صفحه را تازه کن و دوباره تلاش کن." }, { status: 400 });

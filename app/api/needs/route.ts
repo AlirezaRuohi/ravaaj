@@ -3,6 +3,7 @@ import { dbCreateNeed, dbListNeeds, deriveNeedSolutionStatuses, NeedReferenceVal
 import { listRankedNeeds } from "@/lib/data/ranking";
 import { getCurrentUser } from "@/lib/auth/session";
 import { getEntityStatesForSlugs, type InteractionState } from "@/lib/data/interactions";
+import { consumeRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -45,6 +46,8 @@ export async function GET() {
 export async function POST(request: Request) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ message: "برای ثبت نیاز ابتدا وارد شو." }, { status: 401 });
+  const limit = await consumeRateLimit({ namespace: "need-create", identifier: user.id, limit: 12, windowSeconds: 60 * 60 });
+  if (!limit.allowed) return rateLimitResponse(limit.retryAfter);
 
   const body = (await request.json().catch(() => ({}))) as Partial<NeedSubmission>;
   if (!body.title?.trim() || !body.summary?.trim() || !body.category?.trim() || !body.problem?.trim() || !body.description?.trim()) {

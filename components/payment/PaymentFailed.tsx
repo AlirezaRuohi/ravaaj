@@ -50,9 +50,9 @@ export default function PaymentFailed({
   heroImageSrc = "/payment/failed/payment-failed-hero.webp",
   failedMarkImageSrc = "/payment/failed/payment-failed-mark.webp",
   supportImageSrc = "/payment/failed/payment-failed-support.webp",
-  retryHref = "/payment/retry",
-  changeMethodHref = "/checkout/payment-method",
-  supportHref = "/support",
+  retryHref = "/payment",
+  changeMethodHref = "/payment",
+  supportHref = "/contact",
   supportPhone = "۰۲۱-۱۲۳۴۵۶۷۸"
 }: PaymentFailedProps) {
   const [copied, setCopied] = useState(false);
@@ -73,7 +73,7 @@ export default function PaymentFailed({
 
   const receiptNotice = useMemo(() => {
     if (receiptTargets.length === 2) {
-      return "اطلاعات تراکنش برای ایمیل و شماره موبایل شما قابل ارسال است.";
+      return "جزئیات تلاش آزمایشی در حساب شما قابل مشاهده است و پیام جداگانه‌ای ارسال نشده است.";
     }
 
     if (receiptTargets.length === 1) {

@@ -26,29 +26,27 @@ async function main() {
     throw new Error("ADMIN_SEED_PASSWORD is required to bootstrap the production admin user.");
   }
 
-  const passwordHash = await bcrypt.hash(password, 10);
   const name = process.env.ADMIN_SEED_NAME?.trim() || "سوپر ادمین";
+  const existing = await prisma.adminUser.findUnique({ where: { email } });
+  if (!existing) {
+    const passwordHash = await bcrypt.hash(password, 12);
+    await prisma.adminUser.create({
+      data: { email, passwordHash, name, role: "super_admin", permissions: ["*"], status: "active" },
+    });
+    console.log(`✓ production admin created: ${email}`);
+    return;
+  }
 
-  await prisma.adminUser.upsert({
-    where: { email },
-    create: {
-      email,
-      passwordHash,
-      name,
-      role: "super_admin",
-      permissions: ["*"],
-      status: "active",
-    },
-    update: {
-      passwordHash,
-      name,
-      role: "super_admin",
-      permissions: ["*"],
-      status: "active",
-    },
-  });
+  // انتشار عادی نباید رمز، نقش یا وضعیت مدیری را که قبلاً ساخته شده بازنشانی کند.
+  // چرخش اضطراری رمز فقط با فلگ صریح و موقت انجام می‌شود.
+  if (process.env.ADMIN_ROTATE_PASSWORD === "true") {
+    const passwordHash = await bcrypt.hash(password, 12);
+    await prisma.adminUser.update({ where: { id: existing.id }, data: { passwordHash } });
+    console.log(`✓ production admin password rotated: ${email}`);
+    return;
+  }
 
-  console.log(`✓ production admin ensured: ${email}`);
+  console.log(`✓ production admin already exists: ${email}`);
 }
 
 main()

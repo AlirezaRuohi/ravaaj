@@ -42,7 +42,7 @@ export default function CheckoutPayment({
   tax,
   heroImageSrc = "/payment/checkout/payment-checkout-hero.webp",
   gatewayHref = "/payment/gateway",
-  cartHref = "/cart",
+  cartHref = "/products",
   onApplyDiscount
 }: CheckoutPaymentProps) {
   const [coupon, setCoupon] = useState(discountCode);

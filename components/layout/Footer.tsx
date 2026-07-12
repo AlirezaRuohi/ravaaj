@@ -51,13 +51,13 @@ const footerColumns: FooterColumn[] = [
       { label: "محصولات تازه", href: "/products" },
       { label: "لانچ‌های بعدی", href: "/hamrahi" },
       { label: "دسته‌بندی‌ها", href: "/products" },
-      { label: "رتبه‌بندی‌ها", href: "/rankings" },
+      { label: "رتبه‌بندی‌ها", href: "/search?sort=popular" },
     ],
   },
   {
     title: "سازنده‌ها",
     links: [
-      { label: "معرفی محصول", href: "/me?view=product-submit-product" },
+      { label: "معرفی محصول", href: "/me?view=product-submit" },
       { label: "راهنمای معرفی", href: "/guide" },
       { label: "داشبورد", href: "/me" },
       { label: "پرسش‌های متداول", href: "/faq" },
@@ -68,8 +68,8 @@ const footerColumns: FooterColumn[] = [
     links: [
       { label: "جامعه رواج", href: "/weekly-discovery" },
       { label: "نظرات کاربران", href: "/weekly-discovery" },
-      { label: "مقاله‌ها", href: "/articles" },
-      { label: "قوانین جامعه", href: "/weekly-discovery-rules" },
+      { label: "مقاله‌ها", href: "/guide" },
+      { label: "قوانین جامعه", href: "/terms" },
     ],
   },
   {
@@ -84,10 +84,10 @@ const footerColumns: FooterColumn[] = [
 ];
 
 const categoryPills = [
-  { label: "هوش مصنوعی", href: "/categories/ai", icon: Sparkles },
-  { label: "SaaS", href: "/categories/saas", icon: Layers3 },
-  { label: "توسعه‌دهندگان", href: "/categories/developers", icon: Code2 },
-  { label: "محتوا", href: "/categories/content", icon: BookOpenText },
+  { label: "هوش مصنوعی", href: "/search?category=ai", icon: Sparkles },
+  { label: "SaaS", href: "/search?category=websites&q=SaaS", icon: Layers3 },
+  { label: "توسعه‌دهندگان", href: "/search?q=توسعه‌دهندگان", icon: Code2 },
+  { label: "محتوا", href: "/guide", icon: BookOpenText },
 ];
 
 const socials = [

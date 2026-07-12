@@ -9,8 +9,8 @@ test("payment success page renders the main sections", async ({ page }) => {
   await expect(page.getByText("۳,۷۸۰,۰۰۰ تومان")).toBeVisible();
   await expect(page.getByText("example@gmail.com")).toBeVisible();
   await expect(page.getByText("۰۹۱۲۳۴۵۶۷۸۹")).toBeVisible();
-  await expect(page.getByText("پرداخت امن")).toBeVisible();
-  await expect(page.getByText("نسخه رسید به ایمیل و شماره موبایل شما ارسال شد.")).toBeVisible();
+  await expect(page.getByText("ثبت آزمایشی موفق")).toBeVisible();
+  await expect(page.getByText("رسید آزمایشی در حساب شما ثبت شد و از بخش پرداخت‌ها قابل مشاهده است.")).toBeVisible();
   await expect(page.getByRole("link", { name: /مشاهده سفارش/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /دانلود فاکتور/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /بازگشت به محصولات/ })).toBeVisible();

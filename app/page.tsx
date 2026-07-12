@@ -9,12 +9,16 @@ import RavajHowItWorksSection from "@/components/Sections/RavajHowItWorksSection
 import RavajPromoCardsSection from "@/components/Sections/RavajPromoCardsSection";
 import RecommendedProductsSection from "@/components/Sections/RecommendedProductsSection";
 import UpcomingLaunchesSection from "@/components/Sections/UpcomingLaunchesSection";
+import { getHomeHeroConfig } from "@/lib/data/homepage-cms";
 
-export default function Home() {
+export const dynamic = "force-dynamic";
+
+export default async function Home() {
+  const hero = await getHomeHeroConfig();
   return (
     <>
       <RavajHeader/>
-      <RavajHeroBanner />
+      <RavajHeroBanner {...(hero ?? {})} />
       <RecommendedProductsSection/>
       <DasteBandiSection />
       <UpcomingLaunchesSection />

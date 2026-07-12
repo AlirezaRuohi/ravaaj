@@ -24,6 +24,7 @@
     "test:campaigns": "node --import tsx --test lib/campaign-finance.test.ts lib/campaign-schema.test.ts lib/campaign-operations.test.ts lib/campaign-access-policy.test.ts",
     "test:auth": "node --import tsx --test lib/auth/identity.test.ts lib/communications/newsletter.test.ts",
     "test:payments": "playwright test tests/payment",
+    "test:auth-e2e": "playwright test tests/auth",
     "test:e2e": "playwright test"
   },
   "dependencies": {

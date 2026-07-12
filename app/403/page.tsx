@@ -32,7 +32,7 @@ const usefulPages = [
     title: "کاش یکی می‌ساخت",
     description: "نیازت را ثبت کن تا نیازهای داغ دیگران را ببین",
     action: "دیدن نیازها",
-    href: "/wishes",
+    href: "/needs",
     tone: "green" as const,
     imageSrc: "/images/illustrations/wishes.svg",
   },

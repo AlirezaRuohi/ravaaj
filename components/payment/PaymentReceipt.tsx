@@ -55,8 +55,8 @@ export default function PaymentReceipt({
   mobile,
   heroImageSrc = "/payment/receipt/payment-receipt-hero.webp",
   homeHref = "/",
-  ordersHref = "/orders",
-  supportHref = "/support"
+  ordersHref = "/me?view=payments",
+  supportHref = "/contact"
 }: PaymentReceiptProps) {
   const [copied, setCopied] = useState(false);
   const downloadReceipt = () => {
@@ -65,15 +65,15 @@ export default function PaymentReceipt({
 
   const deliveryText = useMemo(() => {
     if (email && mobile) {
-      return "رسید پرداخت به ایمیل و شماره موبایل شما ارسال شد.";
+      return "رسید آزمایشی در حساب شما ذخیره شد؛ ارسال ایمیل یا پیامک انجام نشده است.";
     }
 
     if (email) {
-      return "رسید پرداخت به ایمیل شما ارسال شد.";
+      return "رسید آزمایشی در حساب شما ذخیره شد؛ ارسال ایمیل انجام نشده است.";
     }
 
     if (mobile) {
-      return "رسید پرداخت به شماره موبایل شما ارسال شد.";
+      return "رسید آزمایشی در حساب شما ذخیره شد؛ ارسال پیامک انجام نشده است.";
     }
 
     return "رسید پرداخت شما با موفقیت ثبت شد.";

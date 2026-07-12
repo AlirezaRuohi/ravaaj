@@ -84,7 +84,7 @@ export default async function PaymentFailedPage({ searchParams }: { searchParams
         suppressHydrationWarning
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
-      <PaymentFailed {...payment} retryHref={retryHref} changeMethodHref={retryHref} supportHref="/support" />
+      <PaymentFailed {...payment} retryHref={retryHref} changeMethodHref={retryHref} supportHref="/contact" />
     </>
   );
 }

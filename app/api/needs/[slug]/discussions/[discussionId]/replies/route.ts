@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { dbAddReply } from "@/lib/data/products";
 import { getSessionUserId } from "@/lib/auth/session";
+import { consumeRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -12,6 +13,9 @@ export async function POST(
   const { slug, discussionId } = await params;
   const body = (await request.json().catch(() => ({}))) as { text?: string; user?: string; role?: string };
   const userId = (await getSessionUserId()) ?? undefined;
+  if (!userId) return NextResponse.json({ message: "برای ثبت پاسخ ابتدا وارد شو." }, { status: 401 });
+  const limit = await consumeRateLimit({ namespace: "need-discussion-reply", identifier: userId, limit: 20, windowSeconds: 10 * 60 });
+  if (!limit.allowed) return rateLimitResponse(limit.retryAfter);
 
   const result = await dbAddReply(slug, discussionId, { ...body, userId });
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });

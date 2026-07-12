@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { redis } from "@/lib/redis";
+import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -19,8 +20,10 @@ export async function GET() {
   }
 }
 
-export async function POST() {
+export async function POST(request: Request) {
   try {
+    const limit = await consumeRateLimit({ namespace: "weekly-share", identifier: getClientIp(request), limit: 10, windowSeconds: 60 * 60 });
+    if (!limit.allowed) return rateLimitResponse(limit.retryAfter);
     // فقط اگر هنوز ساخته نشده، با پایه مقداردهی می‌شود؛ سپس یک واحد بالا می‌رود.
     await redis.set(KEY, String(BASE), "NX");
     const position = await redis.incr(KEY);

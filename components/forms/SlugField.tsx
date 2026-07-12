@@ -61,7 +61,7 @@ export default function SlugField({
 
       {/* پیش‌نمایش زندهٔ آدرس */}
       <div className="mt-2 flex items-center gap-1 overflow-x-auto rounded-xl border border-violet-100 bg-violet-50/50 px-3 py-2 text-xs" dir="ltr">
-        <span className="shrink-0 font-bold text-slate-400">ravaj.app/{segment}/</span>
+        <span className="shrink-0 font-bold text-slate-400">rawag.ir/{segment}/</span>
         <span className="font-black text-[#35108E]">{value || `${SEGMENT_LABEL[segment] ?? "آیتم"}-جدید`}</span>
       </div>
       <p className="mt-1 text-xs text-slate-400">

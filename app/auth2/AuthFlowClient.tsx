@@ -274,7 +274,7 @@ export default function AuthFlowClient() {
         </div>
 
         <div dir="rtl" className="order-1 lg:order-2">
-          <section className="mx-auto w-full max-w-[32.5rem] rounded-[2rem] border border-violet-100 bg-white/92 p-5 shadow-2xl shadow-violet-100/65 backdrop-blur-xl transition duration-200 hover:shadow-violet-200/75 sm:p-6 lg:p-7 [@media(max-height:720px)]:p-4">
+          <section className="mx-auto max-h-[calc(100dvh-2rem)] w-full max-w-[32.5rem] overflow-y-auto overscroll-contain rounded-[2rem] border border-violet-100 bg-white/92 p-5 shadow-2xl shadow-violet-100/65 backdrop-blur-xl transition duration-200 hover:shadow-violet-200/75 sm:p-6 lg:p-7 [scrollbar-width:thin] [@media(max-height:720px)]:p-4">
             <AuthCardHeader step={step} identifier={normalizedIdentifier} mode={mode} />
 
             {step === "login" ? (

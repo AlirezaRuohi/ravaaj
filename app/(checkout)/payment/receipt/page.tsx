@@ -87,7 +87,7 @@ export default async function PaymentReceiptPage({ searchParams }: { searchParam
         suppressHydrationWarning
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
-      <PaymentReceipt {...receipt} ordersHref="/me?view=payments" homeHref="/" supportHref="/support" />
+      <PaymentReceipt {...receipt} ordersHref="/me?view=payments" homeHref="/" supportHref="/contact" />
     </>
   );
 }

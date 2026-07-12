@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server";
+import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -65,6 +66,8 @@ async function svgToPng(svg: string): Promise<Buffer | null> {
 }
 
 export async function POST(request: NextRequest) {
+  const limit = await consumeRateLimit({ namespace: "weekly-card-image", identifier: getClientIp(request), limit: 20, windowSeconds: 60 * 60 });
+  if (!limit.allowed) return rateLimitResponse(limit.retryAfter);
   const body = await request.json().catch(() => ({}));
   const svg = makeWeeklyCardSvg(normalizeSharePosition(body?.sharePosition));
   const png = await svgToPng(svg);

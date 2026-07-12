@@ -125,7 +125,7 @@ export default async function PaymentSuccessPage({ searchParams }: { searchParam
         successCheckImageSrc="/payment/success-check.webp"
         securePaymentImageSrc="/payment/secure-payment.webp"
         productsHref="/products"
-        supportHref="/support"
+        supportHref="/contact"
       />
     </>
   );

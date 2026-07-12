@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db/prisma";
 import { getSessionUserId } from "@/lib/auth/session";
 import { decodeSlug } from "@/lib/slugify";
 import { publicEntityExists } from "@/lib/data/interactions";
+import { consumeRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
 
 export const dynamic = "force-dynamic";
 const TESTER = { entityType: "need", type: "tester" } as const;
@@ -23,6 +24,8 @@ export async function POST(_req: Request, { params }: { params: Promise<{ slug: 
   if (!(await publicEntityExists("need", slug))) return NextResponse.json({ message: "نیاز عمومی پیدا نشد." }, { status: 404 });
   const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ message: "برای ثبت داوطلبی تست ابتدا وارد شو." }, { status: 401 });
+  const limit = await consumeRateLimit({ namespace: "need-tester", identifier: userId, limit: 30, windowSeconds: 10 * 60 });
+  if (!limit.allowed) return rateLimitResponse(limit.retryAfter);
 
   const result = await prisma.$transaction(async (tx) => {
     const existing = await tx.entityInteraction.findUnique({ where: { userId_entityType_slug_type: { userId, ...TESTER, slug } } });

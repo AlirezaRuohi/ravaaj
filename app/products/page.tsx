@@ -5,6 +5,7 @@ import {
   memo,
   type ReactNode,
   useCallback,
+  useDeferredValue,
   useEffect,
   useMemo,
   useRef,
@@ -170,21 +171,48 @@ export default function RavajProductsPage() {
   const [search, setSearch] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
   const [products, setProducts] = useState<Product[]>([]);
+  const [totalProducts, setTotalProducts] = useState(0);
+  const [serverTotalPages, setServerTotalPages] = useState(1);
   const [isLoadingProducts, setIsLoadingProducts] = useState(true);
+  const deferredSearch = useDeferredValue(search);
 
   // محصولات فقط از دیتابیس خوانده می‌شوند؛ داده نمونه یا fallback نمایشی نداریم.
   useEffect(() => {
     let active = true;
     setIsLoadingProducts(true);
-    fetch("/api/products", { credentials: "include", cache: "no-store" })
+    const typeToKind: Partial<Record<ProductType, string>> = {
+      "وب‌سایت": "website",
+      "اپلیکیشن": "app",
+      "ابزار دیجیتال": "digital",
+      "محصول فیزیکی": "physical",
+    };
+    const statusToGroup: Partial<Record<ProductStatus, string>> = {
+      "فعال": "ready",
+      "آماده استفاده": "ready",
+      "آماده فروش": "sale",
+      "بتا": "beta",
+      "در حال ساخت": "building",
+    };
+    const params = new URLSearchParams({
+      page: String(currentPage),
+      pageSize: String(PRODUCTS_PER_PAGE),
+      sort: sort === "newest" ? "newest" : "popular",
+    });
+    if (deferredSearch.trim()) params.set("q", deferredSearch.trim());
+    if (activeType !== "همه" && typeToKind[activeType]) params.set("kind", typeToKind[activeType]!);
+    if (activeStatuses.length) params.set("status", activeStatuses.map((status) => statusToGroup[status]).filter(Boolean).join(","));
+    fetch(`/api/products?${params.toString()}`, { credentials: "include", cache: "no-store" })
       .then((r) => (r.ok ? r.json() : { products: [] }))
       .then((d) => {
-        if (active) setProducts(Array.isArray(d.products) ? (d.products as ApiProduct[]).map(apiToProduct) : []);
+        if (!active) return;
+        setProducts(Array.isArray(d.products) ? (d.products as ApiProduct[]).map(apiToProduct) : []);
+        setTotalProducts(Number(d.pagination?.total ?? 0));
+        setServerTotalPages(Math.max(1, Number(d.pagination?.totalPages ?? 1)));
       })
-      .catch(() => { if (active) setProducts([]); })
+      .catch(() => { if (active) { setProducts([]); setTotalProducts(0); setServerTotalPages(1); } })
       .finally(() => { if (active) setIsLoadingProducts(false); });
     return () => { active = false; };
-  }, []);
+  }, [activeStatuses, activeType, currentPage, deferredSearch, sort]);
 
   const activeFilterLabels = useMemo(() => {
     const labels: string[] = [];
@@ -234,16 +262,13 @@ export default function RavajProductsPage() {
     setCurrentPage(1);
   }, [activeType, activeStatuses, search, sort]);
 
-  const totalPages = Math.max(
-    1,
-    Math.ceil(visibleProducts.length / PRODUCTS_PER_PAGE),
-  );
-  const safeCurrentPage = Math.min(currentPage, totalPages);
+  useEffect(() => {
+    if (currentPage > serverTotalPages) setCurrentPage(serverTotalPages);
+  }, [currentPage, serverTotalPages]);
 
-  const paginatedProducts = useMemo(() => {
-    const startIndex = (safeCurrentPage - 1) * PRODUCTS_PER_PAGE;
-    return visibleProducts.slice(startIndex, startIndex + PRODUCTS_PER_PAGE);
-  }, [safeCurrentPage, visibleProducts]);
+  const totalPages = serverTotalPages;
+  const safeCurrentPage = Math.min(currentPage, totalPages);
+  const paginatedProducts = visibleProducts;
 
   const hotProducts = useMemo(
     () => [...products].sort((a, b) => (a.growthRank - b.growthRank) || (b.growthScore - a.growthScore) || (a.rank - b.rank)).slice(0, 4),
@@ -577,7 +602,7 @@ export default function RavajProductsPage() {
               <ProductsPagination
                 currentPage={safeCurrentPage}
                 totalPages={totalPages}
-                totalItems={visibleProducts.length}
+                totalItems={totalProducts}
                 pageSize={PRODUCTS_PER_PAGE}
                 onPageChange={setCurrentPage}
               />

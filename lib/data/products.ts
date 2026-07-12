@@ -303,16 +303,29 @@ export type ProductListOptions = {
   pageSize?: number;
   query?: string;
   category?: string;
+  kindGroup?: "website" | "app" | "digital" | "physical";
+  statusGroups?: Array<"ready" | "sale" | "beta" | "building">;
   sort?: "newest" | "oldest" | "popular";
 };
 
 function publicProductWhere(options: ProductListOptions): Prisma.ProductWhereInput {
   const query = options.query?.trim();
   const category = options.category?.trim();
-  return {
-    status: { in: PUBLIC_REVIEW_STATUSES },
-    ...(category ? { category: { equals: category, mode: "insensitive" } } : {}),
-    ...(query ? {
+  const kindValues: Record<NonNullable<ProductListOptions["kindGroup"]>, string[]> = {
+    website: ["website", "web", "saas"],
+    app: ["mobile", "app", "application"],
+    digital: ["tool", "digital"],
+    physical: ["physical", "hardware"],
+  };
+  const stageFilters: Record<NonNullable<ProductListOptions["statusGroups"]>[number], Prisma.ProductWhereInput> = {
+    ready: { OR: [{ stage: { contains: "ready", mode: "insensitive" } }, { stage: { contains: "استفاده" } }, { stage: { contains: "فعال" } }] },
+    sale: { OR: [{ stage: { contains: "sale", mode: "insensitive" } }, { stage: { contains: "فروش" } }] },
+    beta: { OR: [{ stage: { contains: "beta", mode: "insensitive" } }, { stage: { contains: "بتا" } }] },
+    building: { OR: [{ stage: { contains: "build", mode: "insensitive" } }, { stage: { contains: "ساخت" } }, { status: { in: [ReviewStatus.draft, ReviewStatus.pending_review, ReviewStatus.needs_edit] } }] },
+  };
+  const and: Prisma.ProductWhereInput[] = [];
+  if (query) {
+    and.push({
       OR: [
         { title: { contains: query, mode: "insensitive" } },
         { tagline: { contains: query, mode: "insensitive" } },
@@ -320,7 +333,18 @@ function publicProductWhere(options: ProductListOptions): Prisma.ProductWhereInp
         { category: { contains: query, mode: "insensitive" } },
         { creatorName: { contains: query, mode: "insensitive" } },
       ],
-    } : {}),
+    });
+  }
+  if (options.kindGroup) {
+    and.push({ kind: { in: kindValues[options.kindGroup], mode: "insensitive" } });
+  }
+  if (options.statusGroups?.length) {
+    and.push({ OR: options.statusGroups.map((group) => stageFilters[group]) });
+  }
+  return {
+    status: { in: PUBLIC_REVIEW_STATUSES },
+    ...(category ? { category: { equals: category, mode: "insensitive" } } : {}),
+    ...(and.length ? { AND: and } : {}),
   };
 }
 

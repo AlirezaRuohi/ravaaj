@@ -4,6 +4,7 @@ import { getSessionUserId } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/prisma";
 import { decodeSlug } from "@/lib/slugify";
 import { dbGetCampaignAccess } from "@/lib/data/campaign-access";
+import { consumeRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -34,6 +35,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
   const body = (await request.json().catch(() => ({}))) as { text?: string; user?: string; role?: string };
   const userId = (await getSessionUserId()) ?? undefined;
   if (!userId) return NextResponse.json({ message: "برای ثبت پاسخ ابتدا وارد شو." }, { status: 401 });
+  const limit = await consumeRateLimit({ namespace: "campaign-discussion-reply", identifier: userId, limit: 20, windowSeconds: 10 * 60 });
+  if (!limit.allowed) return rateLimitResponse(limit.retryAfter);
   const access = await dbGetCampaignAccess(slug, { userId });
   if (!access.canInteract) return NextResponse.json({ error: "گفت‌وگوهای این همراهی در حالت فقط‌خواندنی هستند." }, { status: 409 });
   const text = String(body.text ?? "").trim();

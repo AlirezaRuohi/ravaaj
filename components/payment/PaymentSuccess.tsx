@@ -63,7 +63,7 @@ export default function PaymentSuccess({
   backHref,
   backLabel,
   dashboardHref = "/me?view=payments",
-  supportHref = "/support"
+  supportHref = "/contact"
 }: PaymentSuccessProps) {
   const [copied, setCopied] = useState(false);
 
@@ -74,15 +74,15 @@ export default function PaymentSuccess({
 
   const receiptMessage = useMemo(() => {
     if (email && mobile) {
-      return "نسخه رسید به ایمیل و شماره موبایل شما ارسال شد.";
+      return "رسید آزمایشی در حساب شما ثبت شد و از بخش پرداخت‌ها قابل مشاهده است.";
     }
 
     if (email) {
-      return "نسخه رسید به ایمیل شما ارسال شد.";
+      return "رسید آزمایشی در حساب شما ثبت شد و از بخش پرداخت‌ها قابل مشاهده است.";
     }
 
     if (mobile) {
-      return "نسخه رسید به شماره موبایل شما ارسال شد.";
+      return "رسید آزمایشی در حساب شما ثبت شد و از بخش پرداخت‌ها قابل مشاهده است.";
     }
 
     return null;
@@ -194,7 +194,7 @@ export default function PaymentSuccess({
               <div className="mx-auto mb-4 w-fit sm:mb-5">
                 <Image
                   src={securePaymentImageSrc}
-                  alt="علامت پرداخت امن"
+                  alt="علامت ثبت پرداخت آزمایشی"
                   width={96}
                   height={96}
                   sizes="96px"
@@ -203,12 +203,12 @@ export default function PaymentSuccess({
               </div>
 
               <div className="flex items-center justify-center gap-2">
-                <h2 className="text-lg font-black text-violet-700 sm:text-xl">پرداخت امن</h2>
+                <h2 className="text-lg font-black text-violet-700 sm:text-xl">ثبت آزمایشی موفق</h2>
                 <CheckCircle2 className="size-5 shrink-0 text-violet-600" aria-hidden="true" />
               </div>
 
               <p className="mt-3 text-sm font-medium leading-7 text-slate-500 sm:mt-4">
-                اطلاعات پرداخت شما با بالاترین استانداردهای امنیتی محافظت شد.
+                این عملیات فقط شبیه‌سازی شده و هیچ مبلغ بانکی از حساب شما کسر نشده است.
               </p>
             </div>
 
