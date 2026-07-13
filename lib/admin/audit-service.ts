@@ -90,6 +90,8 @@ function v2Hash(previousHash: string, event: NormalizedAudit) {
 /**
  * Appends an audit entry inside the caller transaction. The advisory lock
  * serializes all writers, while the v2 hash covers the complete stored event.
+ * Callers that can wait on this lock use READ COMMITTED deliberately: the
+ * lookup after the wait must see the newest committed chain head.
  */
 export async function appendAdminAudit(
   tx: AuditTx,
@@ -119,7 +121,10 @@ export async function writeAdminAudit(
 ) {
   return prisma.$transaction(
     (tx) => appendAdminAudit(tx, context, input),
-    { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    // A statement-level snapshot after the advisory lock sees the latest chain
+    // head. SERIALIZABLE could retain a snapshot from before the lock wait and
+    // fork the hash chain under concurrent writers.
+    { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
   );
 }
 

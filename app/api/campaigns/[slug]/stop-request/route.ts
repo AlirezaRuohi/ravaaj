@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db/prisma";
 import { getSessionUserId } from "@/lib/auth/session";
@@ -11,7 +12,10 @@ export async function GET(_request: Request, { params }: { params: Promise<{ slu
   const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ error: "ابتدا وارد شو." }, { status: 401 });
   const { slug } = await params;
-  const campaign = await prisma.campaign.findUnique({ where: { slug: decodeSlug(slug) }, select: { creatorId: true, stopRequests: { orderBy: { createdAt: "desc" }, take: 1 } } });
+  const campaign = await prisma.campaign.findUnique({
+    where: { slug: decodeSlug(slug) },
+    select: { creatorId: true, stopRequests: { orderBy: { createdAt: "desc" }, take: 1 } },
+  });
   if (!campaign) return NextResponse.json({ error: "همراهی پیدا نشد." }, { status: 404 });
   if (campaign.creatorId !== userId) return NextResponse.json({ error: "اجازه مشاهده این درخواست را نداری." }, { status: 403 });
   return NextResponse.json({ request: campaign.stopRequests[0] ?? null });
@@ -22,27 +26,87 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
   if (!userId) return NextResponse.json({ error: "ابتدا وارد شو." }, { status: 401 });
   const limited = await authenticatedWriteRateLimit("campaign-stop-request", userId, { limit: 5, windowSeconds: 60 * 60 });
   if (limited) return limited;
+
   const { slug } = await params;
+  const decodedSlug = decodeSlug(slug);
   const body = (await request.json().catch(() => ({}))) as { reason?: string; refundDecision?: string };
   const reason = String(body.reason ?? "").trim().slice(0, 1200);
   if (reason.length < 20) return NextResponse.json({ error: "دلیل توقف را حداقل در ۲۰ نویسه توضیح بده." }, { status: 400 });
-  const refundDecision = ["review", "refund_all", "settle_collected"].includes(String(body.refundDecision)) ? String(body.refundDecision) : "review";
+  const refundDecision = ["review", "refund_all", "settle_collected"].includes(String(body.refundDecision))
+    ? String(body.refundDecision)
+    : "review";
 
-  const campaign = await prisma.campaign.findUnique({ where: { slug: decodeSlug(slug) }, select: { id: true, slug: true, title: true, creatorId: true, lifecycleStatus: true } });
-  if (!campaign) return NextResponse.json({ error: "همراهی پیدا نشد." }, { status: 404 });
-  if (campaign.creatorId !== userId) return NextResponse.json({ error: "فقط سازنده می‌تواند درخواست توقف بدهد." }, { status: 403 });
-  if (!["active", "paused"].includes(campaign.lifecycleStatus)) return NextResponse.json({ error: "این همراهی در وضعیتی نیست که بتوان آن را متوقف کرد." }, { status: 409 });
+  const result = await prisma.$transaction(async (tx) => {
+    const campaign = await tx.campaign.findUnique({
+      where: { slug: decodedSlug },
+      select: { id: true, slug: true, title: true, creatorId: true, lifecycleStatus: true, paymentEnabled: true },
+    });
+    if (!campaign) return { ok: false as const, status: 404, error: "همراهی پیدا نشد." };
+    if (campaign.creatorId !== userId) return { ok: false as const, status: 403, error: "فقط سازنده می‌تواند درخواست توقف بدهد." };
 
-  const stopRequest = await prisma.$transaction(async (tx) => {
-    const existing = await tx.campaignStopRequest.findFirst({ where: { campaignId: campaign.id, status: "pending" } });
-    if (existing) return existing;
-    const created = await tx.campaignStopRequest.create({ data: { campaignId: campaign.id, requestedById: userId, reason, refundDecision } });
-    await tx.campaign.update({ where: { id: campaign.id }, data: { lifecycleStatus: "stop_requested", paymentEnabled: false } });
-    return created;
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`campaign-stop-request:${campaign.id}`}))`;
+    const current = await tx.campaign.findUnique({
+      where: { id: campaign.id },
+      select: { lifecycleStatus: true, paymentEnabled: true },
+    });
+    if (!current || !["active", "paused"].includes(current.lifecycleStatus)) {
+      const existing = await tx.campaignStopRequest.findFirst({
+        where: { campaignId: campaign.id, status: "pending" },
+        orderBy: { createdAt: "desc" },
+      });
+      if (existing) return { ok: true as const, campaign, stopRequest: existing, created: false };
+      return { ok: false as const, status: 409, error: "این همراهی در وضعیتی نیست که بتوان آن را متوقف کرد." };
+    }
+
+    const existing = await tx.campaignStopRequest.findFirst({
+      where: { campaignId: campaign.id, status: "pending" },
+      orderBy: { createdAt: "desc" },
+    });
+    if (existing) return { ok: true as const, campaign, stopRequest: existing, created: false };
+
+    const created = await tx.campaignStopRequest.create({
+      data: {
+        campaignId: campaign.id,
+        requestedById: userId,
+        reason,
+        refundDecision,
+        previousLifecycleStatus: current.lifecycleStatus,
+        previousPaymentEnabled: current.paymentEnabled,
+      },
+    });
+    const changed = await tx.campaign.updateMany({
+      where: { id: campaign.id, lifecycleStatus: current.lifecycleStatus },
+      data: { lifecycleStatus: "stop_requested", paymentEnabled: false },
+    });
+    if (changed.count !== 1) throw new Error("CAMPAIGN_STOP_STATE_CHANGED");
+    return { ok: true as const, campaign, stopRequest: created, created: true };
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted }).catch((error) => {
+    const code = error && typeof error === "object" && "code" in error ? String(error.code) : "";
+    if (code === "P2002" || (error instanceof Error && error.message === "CAMPAIGN_STOP_STATE_CHANGED")) {
+      return { ok: false as const, status: 409, error: "درخواست توقف دیگری هم‌زمان ثبت شد؛ صفحه را تازه کن." };
+    }
+    throw error;
   });
 
-  const supporterIds = await prisma.payment.findMany({ where: { campaignId: campaign.id, status: "success", userId: { not: null } }, distinct: ["userId"], select: { userId: true } });
-  await Promise.all(supporterIds.flatMap((supporter) => supporter.userId ? [dbCreateNotification({ userId: supporter.userId, type: "campaign_stop_requested", title: "دریافت حمایت جدید متوقف شد", body: `درخواست توقف «${campaign.title}» در حال بررسی است. نتیجه بازپرداخت از همین مسیر اعلام می‌شود.`, entityType: "campaign", entitySlug: campaign.slug, targetHref: `/hamrahi/${encodeURIComponent(campaign.slug)}` })] : []));
+  if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
 
-  return NextResponse.json({ ok: true, request: stopRequest });
+  if (result.created) {
+    const supporterIds = await prisma.payment.findMany({
+      where: { campaignId: result.campaign.id, status: "success", userId: { not: null } },
+      distinct: ["userId"],
+      select: { userId: true },
+    });
+    await Promise.allSettled(supporterIds.flatMap((supporter) => supporter.userId ? [dbCreateNotification({
+      userId: supporter.userId,
+      type: "campaign_stop_requested",
+      title: "دریافت حمایت جدید متوقف شد",
+      body: `درخواست توقف «${result.campaign.title}» در حال بررسی است. نتیجه بازپرداخت از همین مسیر اعلام می‌شود.`,
+      entityType: "campaign",
+      entitySlug: result.campaign.slug,
+      targetHref: `/hamrahi/${encodeURIComponent(result.campaign.slug)}`,
+      dedupeKey: `campaign-stop-request:${result.stopRequest.id}:${supporter.userId}`,
+    })] : []));
+  }
+
+  return NextResponse.json({ ok: true, request: result.stopRequest, existing: !result.created });
 }

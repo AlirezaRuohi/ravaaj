@@ -48,6 +48,7 @@ type ApprovalData = ApprovalPayload & {
   executedAt?: string;
   failureReason?: string;
   expiresAt: string;
+  requestFingerprint?: string;
 };
 
 type ApprovalRecord = ApprovalData & { rowId: string };
@@ -70,6 +71,36 @@ function auditContext(input: { approver: AdminSession; ipAddress?: string; userA
   };
 }
 
+function canonicalJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
+  if (value && typeof value === "object") {
+    const entries = Object.entries(value as Record<string, unknown>)
+      .sort(([left], [right]) => left.localeCompare(right));
+    return `{${entries.map(([key, item]) => `${JSON.stringify(key)}:${canonicalJson(item)}`).join(",")}}`;
+  }
+  return JSON.stringify(value) ?? "null";
+}
+
+function approvalFingerprint(input: Pick<ApprovalPayload, "actionKind" | "targetEntity" | "targetId" | "actionType" | "payload" | "requiredPermissions" | "permissionMode">) {
+  return crypto.createHash("sha256").update(canonicalJson({
+    actionKind: input.actionKind,
+    targetEntity: input.targetEntity,
+    targetId: input.targetId,
+    actionType: input.actionType,
+    payload: input.payload,
+    requiredPermissions: [...input.requiredPermissions].sort(),
+    permissionMode: input.permissionMode ?? "all",
+  })).digest("hex");
+}
+
+function fingerprintForStoredApproval(approval: ApprovalData) {
+  return approval.requestFingerprint || approvalFingerprint(approval);
+}
+
+function approvalTargetLock(approval: Pick<ApprovalData, "actionKind" | "targetEntity" | "targetId">) {
+  return `approval-target:${approval.actionKind}:${approval.targetEntity}:${approval.targetId}`;
+}
+
 export async function createApprovalRequest(
   input: ApprovalPayload & {
     title?: string;
@@ -83,24 +114,80 @@ export async function createApprovalRequest(
   if (!requiredPermissions.length) {
     throw new Error("درخواست تأیید دوم بدون مجوز صریح قابل ثبت نیست.");
   }
-  const id = `APR-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(6).toString("hex").toUpperCase()}`;
   const createdAt = new Date();
   const ttlMinutes = Math.min(Math.max(input.expiresInMinutes ?? 60, 5), 24 * 60);
-  const data: ApprovalData = {
+  const requestFingerprint = approvalFingerprint({
     ...input,
     requiredPermissions,
     permissionMode: input.permissionMode ?? "all",
-    id,
-    title: input.title ?? `تأیید دوم ${input.actionType}`,
-    status: "pending",
-    riskLevel: input.riskLevel ?? "high",
-    createdAt: createdAt.toISOString(),
-    updatedAt: createdAt.toISOString(),
-    expiresAt: new Date(createdAt.getTime() + ttlMinutes * 60_000).toISOString(),
-  };
+  });
+  const lockKey = `approval-create:${input.actionKind}:${input.targetEntity}:${input.targetId}:${input.actionType}:${requestFingerprint}`;
 
-  await prisma.$transaction(
+  return prisma.$transaction(
     async (tx) => {
+      // Exact retries are deduplicated, while a genuinely different payload is
+      // never mistaken for the old request. Execution is serialized separately
+      // per target in claimApprovalRequest.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${lockKey}))`;
+      const existingRows = await tx.adminRecord.findMany({
+        where: {
+          entity: "approvals",
+          status: { in: ["pending", "executing"] },
+          AND: [
+            { data: { path: ["actionKind"], equals: input.actionKind } },
+            { data: { path: ["targetEntity"], equals: input.targetEntity } },
+            { data: { path: ["targetId"], equals: input.targetId } },
+            { data: { path: ["actionType"], equals: input.actionType } },
+          ],
+        },
+        orderBy: { createdAt: "desc" },
+        take: 20,
+      });
+      let existing: ApprovalData | undefined;
+      for (const row of existingRows) {
+        const approval = recordData(row.data);
+        if (fingerprintForStoredApproval(approval) !== requestFingerprint) continue;
+        const executionStartedAt = new Date(approval.executionStartedAt ?? approval.updatedAt).getTime();
+        const staleExecution = approval.status === "executing"
+          && (!Number.isFinite(executionStartedAt) || createdAt.getTime() - executionStartedAt >= 30 * 60_000);
+        const expiredPending = approval.status === "pending" && approvalExpired(approval);
+        if (staleExecution || expiredPending) {
+          const status: ApprovalStatus = staleExecution ? "failed" : "expired";
+          const staleData: ApprovalData = {
+            ...approval,
+            status,
+            updatedAt: createdAt.toISOString(),
+            decisionNote: approval.decisionNote || (staleExecution
+              ? "اجرای قبلی از بازه امن عبور کرد و پیش از ساخت درخواست جدید شکست‌خورده علامت خورد."
+              : "مهلت درخواست قبلی پیش از ساخت درخواست جدید پایان یافته بود."),
+            failureReason: staleExecution ? "stale_execution_requires_manual_review" : approval.failureReason,
+          };
+          await tx.adminRecord.updateMany({
+            where: { id: row.id, status: row.status },
+            data: { status, data: staleData as unknown as Prisma.InputJsonValue },
+          });
+          continue;
+        }
+        existing = approval;
+        break;
+      }
+      if (existing) return existing;
+
+      const id = `APR-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(6).toString("hex").toUpperCase()}`;
+      const data: ApprovalData = {
+        ...input,
+        requiredPermissions,
+        permissionMode: input.permissionMode ?? "all",
+        requestFingerprint,
+        id,
+        title: input.title ?? `تأیید دوم ${input.actionType}`,
+        status: "pending",
+        riskLevel: input.riskLevel ?? "high",
+        createdAt: createdAt.toISOString(),
+        updatedAt: createdAt.toISOString(),
+        expiresAt: new Date(createdAt.getTime() + ttlMinutes * 60_000).toISOString(),
+      };
+
       await tx.adminRecord.create({
         data: {
           entity: "approvals",
@@ -127,10 +214,14 @@ export async function createApprovalRequest(
           reason: data.title,
         },
       );
+      return data;
     },
-    { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    // READ COMMITTED is intentional here: a concurrent creator waiting on the
+    // advisory lock must see the row committed by the creator that held the
+    // lock first. SERIALIZABLE can keep the older snapshot and attempt a
+    // duplicate insert after the wait.
+    { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
   );
-  return data;
 }
 
 export async function getApprovalRequest(id: string): Promise<ApprovalRecord | null> {
@@ -194,7 +285,7 @@ export async function rejectApprovalRequest(input: {
       });
       return true;
     },
-    { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
   );
   if (!changed) return { ok: false as const, status: 409, error: "این درخواست هم‌زمان توسط ادمین دیگری بررسی شد." };
   return { ok: true as const, approval: next };
@@ -227,13 +318,30 @@ export async function claimApprovalRequest(input: {
     updatedAt: now,
   };
 
-  const changed = await prisma.$transaction(
+  const claimResult = await prisma.$transaction(
     async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${approvalTargetLock(current)}))`;
+      const fresh = await tx.adminRecord.findUnique({ where: { id: current.rowId }, select: { status: true } });
+      if (!fresh || fresh.status !== "pending") return "changed" as const;
+      const executingSibling = await tx.adminRecord.findFirst({
+        where: {
+          id: { not: current.rowId },
+          entity: "approvals",
+          status: "executing",
+          AND: [
+            { data: { path: ["actionKind"], equals: current.actionKind } },
+            { data: { path: ["targetEntity"], equals: current.targetEntity } },
+            { data: { path: ["targetId"], equals: current.targetId } },
+          ],
+        },
+        select: { id: true },
+      });
+      if (executingSibling) return "busy" as const;
       const result = await tx.adminRecord.updateMany({
         where: { id: current.rowId, status: "pending" },
         data: { status: "executing", data: next as unknown as Prisma.InputJsonValue },
       });
-      if (!result.count) return false;
+      if (!result.count) return "changed" as const;
       await appendAdminAudit(tx, auditContext(input), {
         actionType: "second_approval_claimed",
         targetEntity: current.targetEntity,
@@ -242,11 +350,12 @@ export async function claimApprovalRequest(input: {
         after: { approvalId: current.id, status: next.status },
         reason: next.decisionNote,
       });
-      return true;
+      return "claimed" as const;
     },
-    { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
   );
-  if (!changed) return { ok: false as const, status: 409, error: "این درخواست هم‌زمان توسط ادمین دیگری بررسی شد." };
+  if (claimResult === "busy") return { ok: false as const, status: 409, error: "یک تأیید دیگر برای همین هدف در حال اجراست؛ پس از پایان آن دوباره بررسی کن." };
+  if (claimResult !== "claimed") return { ok: false as const, status: 409, error: "این درخواست هم‌زمان توسط ادمین دیگری بررسی شد." };
   return { ok: true as const, approval: next, rowId: current.rowId };
 }
 
@@ -310,7 +419,7 @@ export async function expireStaleApprovalRequests(options: {
         });
         return true;
       },
-      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+      { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
     );
     if (changed) {
       if (wasExecuting) failed += 1;
@@ -335,11 +444,42 @@ export async function completeApprovalRequest(input: {
   };
   await prisma.$transaction(
     async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${approvalTargetLock(input.approval)}))`;
       const changed = await tx.adminRecord.updateMany({
         where: { id: input.rowId, status: "executing" },
         data: { status: "executed", data: next as unknown as Prisma.InputJsonValue },
       });
       if (!changed.count) throw new Error("وضعیت درخواست تأیید هنگام ثبت نتیجه تغییر کرده است.");
+
+      // Any older/newer pending decision for the same target was based on the
+      // pre-execution state and must be reviewed again instead of executing later.
+      const siblings = await tx.adminRecord.findMany({
+        where: {
+          id: { not: input.rowId },
+          entity: "approvals",
+          status: "pending",
+          AND: [
+            { data: { path: ["actionKind"], equals: input.approval.actionKind } },
+            { data: { path: ["targetEntity"], equals: input.approval.targetEntity } },
+            { data: { path: ["targetId"], equals: input.approval.targetId } },
+          ],
+        },
+        select: { id: true, data: true },
+      });
+      for (const sibling of siblings) {
+        const siblingData = recordData(sibling.data);
+        const expiredData: ApprovalData = {
+          ...siblingData,
+          status: "expired",
+          decisionNote: `با اجرای تأیید ${input.approval.id} منقضی شد؛ عملیات را با وضعیت جدید دوباره ثبت کن.`,
+          updatedAt: now,
+        };
+        await tx.adminRecord.updateMany({
+          where: { id: sibling.id, status: "pending" },
+          data: { status: "expired", data: expiredData as unknown as Prisma.InputJsonValue },
+        });
+      }
+
       await appendAdminAudit(tx, {
         actorAdminId: input.approval.approvedByAdminId,
         actorEmail: input.approval.approvedByEmail,
@@ -354,7 +494,7 @@ export async function completeApprovalRequest(input: {
         reason: input.approval.decisionNote,
       });
     },
-    { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
   );
   return next;
 }
@@ -394,7 +534,7 @@ export async function failApprovalRequest(input: {
         reason: next.failureReason,
       });
     },
-    { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
   );
   return next;
 }

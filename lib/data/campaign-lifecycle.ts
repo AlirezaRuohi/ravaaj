@@ -5,7 +5,7 @@ import {
   closeCampaign,
   type CampaignFundingModel,
 } from "@/lib/campaign-finance";
-import { reconcileCampaignFinancials } from "@/lib/payments/reconciliation";
+import { reconcileCampaignFinancials, refundCampaignPaymentsAndReconcile } from "@/lib/payments/reconciliation";
 
 export type LifecycleRunOptions = {
   maxScheduled?: number;
@@ -66,7 +66,7 @@ async function notifyCampaignUsers(input: {
   dedupeSuffix: string;
 }) {
   const ids = [...new Set(input.userIds.filter((id): id is string => Boolean(id)))];
-  await Promise.all(
+  await Promise.allSettled(
     ids.map((userId) =>
       dbCreateNotification({
         userId,
@@ -179,26 +179,33 @@ export async function runCampaignLifecycle(
           : {}),
       },
       select: { id: true, slug: true, title: true, creatorId: true, endAt: true },
-      orderBy: { id: "asc" },
+      orderBy: [{ endAt: "asc" }, { id: "asc" }],
       take,
     });
     if (!rows.length) {
       nearReachedEnd = true;
       break;
     }
+    const supporterRows = await prisma.payment.findMany({
+      where: {
+        campaignId: { in: rows.map((campaign) => campaign.id) },
+        status: PaymentStatus.success,
+        userId: { not: null },
+      },
+      distinct: ["campaignId", "userId"],
+      select: { campaignId: true, userId: true },
+    });
+    const supportersByCampaign = new Map<string, Array<string | null>>();
+    for (const supporter of supporterRows) {
+      const list = supportersByCampaign.get(supporter.campaignId ?? "") ?? [];
+      list.push(supporter.userId);
+      supportersByCampaign.set(supporter.campaignId ?? "", list);
+    }
     let processedInPage = 0;
     for (const campaign of rows) {
       if (deadlineReached() || endingChecked >= endingLimit) break;
-      const supporterRows = await prisma.payment.groupBy({
-        where: {
-          campaignId: campaign.id,
-          status: PaymentStatus.success,
-          userId: { not: null },
-        },
-        by: ["userId"],
-      });
       await notifyCampaignUsers({
-        userIds: [campaign.creatorId, ...supporterRows.map((row) => row.userId)],
+        userIds: [campaign.creatorId, ...(supportersByCampaign.get(campaign.id) ?? [])],
         type: "campaign_ending_soon",
         title: "پایان همراهی نزدیک است",
         body: `کمتر از یک روز تا پایان «${campaign.title}» باقی مانده است.`,
@@ -246,6 +253,24 @@ export async function runCampaignLifecycle(
       expiredChecked += 1;
       const closed = await prisma.$transaction(
         async (tx) => {
+          await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`campaign-finance:${campaign.id}`}))`;
+          const currentCampaign = await tx.campaign.findUnique({
+            where: { id: campaign.id },
+            select: {
+              id: true,
+              lifecycleStatus: true,
+              endAt: true,
+              targetAmount: true,
+              fundingModel: true,
+            },
+          });
+          if (
+            !currentCampaign
+            || currentCampaign.lifecycleStatus !== "active"
+            || !currentCampaign.endAt
+            || currentCampaign.endAt > now
+          ) return null;
+
           const payments = await tx.payment.findMany({
             where: { campaignId: campaign.id, status: PaymentStatus.success },
             select: { id: true, amount: true, userId: true, mock: true },
@@ -259,12 +284,12 @@ export async function runCampaignLifecycle(
           ).size;
           const outcome = closeCampaign({
             fundingModel: (
-              campaign.fundingModel === "keep-what-you-raise"
+              currentCampaign.fundingModel === "keep-what-you-raise"
                 ? "keep-what-you-raise"
                 : "all-or-nothing"
             ) as CampaignFundingModel,
             collected,
-            target: campaign.targetAmount ?? 0,
+            target: currentCampaign.targetAmount ?? 0,
           });
           const changed = await tx.campaign.updateMany({
             where: { id: campaign.id, lifecycleStatus: "active" },
@@ -282,43 +307,27 @@ export async function runCampaignLifecycle(
 
           let refundedCount = 0;
           let pendingExternalRefunds = 0;
+          let supporterUserIds = payments.map((payment) => payment.userId);
           if (outcome.refund) {
-            const demoPaymentIds = payments.filter((payment) => payment.mock).map((payment) => payment.id);
-            pendingExternalRefunds = payments.filter((payment) => !payment.mock).length;
-            const refunded = await tx.payment.updateMany({
-              where: { id: { in: demoPaymentIds }, status: PaymentStatus.success, mock: true },
-              data: {
-                status: PaymentStatus.refunded,
-                refundedAt: now,
-                refundReason: "campaign_goal_not_reached",
-              },
+            const refunded = await refundCampaignPaymentsAndReconcile(tx, campaign.id, {
+              reason: "campaign_goal_not_reached",
+              orderNote: "بازپرداخت آزمایشی به‌علت نرسیدن همراهی به هدف",
             });
-            refundedCount = refunded.count;
-            await tx.campaignOrder.updateMany({
-              where: {
-                campaignId: campaign.id,
-                paymentId: { in: demoPaymentIds },
-                fulfillmentStatus: {
-                  notIn: ["delivered", "canceled", "returned"],
-                },
-              },
-              data: {
-                fulfillmentStatus: "canceled",
-                fulfillmentNote:
-                  "بازپرداخت آزمایشی به‌علت نرسیدن همراهی به هدف",
-              },
-            });
+            refundedCount = refunded.refundedCount;
+            pendingExternalRefunds = refunded.pendingExternalRefunds;
+            supporterUserIds = refunded.supporterUserIds;
+          } else {
+            await reconcileCampaignFinancials(tx, campaign.id);
           }
-          await reconcileCampaignFinancials(tx, campaign.id);
           return {
             lifecycle: outcome.lifecycle,
             refund: outcome.refund,
-            supporterUserIds: payments.map((payment) => payment.userId),
+            supporterUserIds,
             refundedCount,
             pendingExternalRefunds,
           };
         },
-        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+        { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
       );
 
       if (!closed) continue;
@@ -376,27 +385,10 @@ export async function runCampaignLifecycle(
     let processedInPage = 0;
     for (const campaign of campaigns) {
       if (deadlineReached() || reconcileChecked >= reconcileLimit) break;
-      const [sum, grouped] = await Promise.all([
-        prisma.payment.aggregate({
-          where: { campaignId: campaign.id, status: PaymentStatus.success },
-          _sum: { amount: true },
-        }),
-        prisma.payment.groupBy({
-          where: { campaignId: campaign.id, status: PaymentStatus.success },
-          by: ["userId"],
-          _count: { _all: true },
-        }),
-      ]);
-      const guests =
-        grouped.find((row) => row.userId === null)?._count._all ?? 0;
-      const registered = grouped.filter((row) => row.userId !== null).length;
-      await prisma.campaign.update({
-        where: { id: campaign.id },
-        data: {
-          currentAmount: sum._sum.amount ?? 0,
-          supporterCount: registered + guests,
-        },
-      });
+      await prisma.$transaction(
+        (tx) => reconcileCampaignFinancials(tx, campaign.id),
+        { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
+      );
       reconcileChecked += 1;
       processedInPage += 1;
       result.reconciled += 1;

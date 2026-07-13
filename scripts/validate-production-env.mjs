@@ -5,9 +5,13 @@ const required = [
   ["SESSION_SECRET", 32],
   ["BLOB_READ_WRITE_TOKEN", 20],
   ["SMS_IR_API_KEY", 8],
+  // Vercel invokes the configured daily cron on every production deployment;
+  // without this secret lifecycle closing/refunds never run.
+  ["CRON_SECRET", 24],
 ];
 
 const valueOf = (name) => process.env[name]?.trim() ?? "";
+const enabled = (name) => valueOf(name).toLowerCase() === "true";
 const errors = required.flatMap(([name, minLength]) => {
   const value = valueOf(name);
   return value.length >= minLength ? [] : [`${name} is missing or shorter than ${minLength} characters`];
@@ -21,20 +25,17 @@ if (configuredSiteUrl && configuredSiteUrl !== "https://rawag.ir") {
   warnings.push("NEXT_PUBLIC_SITE_URL is not configured; the application fallback https://rawag.ir will be used");
 }
 
-const cronSecret = valueOf("CRON_SECRET");
-if (cronSecret && cronSecret.length < 24) {
-  errors.push("CRON_SECRET must be at least 24 characters when it is configured");
-} else if (!cronSecret) {
-  warnings.push("CRON_SECRET is not configured; the daily maintenance endpoint will stay disabled (401)");
-}
-
 const resendApiKey = valueOf("RESEND_API_KEY");
 const emailOtpFrom = valueOf("EMAIL_OTP_FROM");
 const contactNotificationTo = valueOf("CONTACT_NOTIFICATION_TO");
-const emailDeliveryConfigured = Boolean(resendApiKey || emailOtpFrom);
 const emailAddressPattern = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i;
+const emailLoginRequired = enabled("EMAIL_LOGIN_ENABLED");
+const newsletterRequired = enabled("NEWSLETTER_EMAIL_ENABLED");
+const contactEmailRequired = enabled("CONTACT_EMAIL_ENABLED");
+const emailDeliveryRequired = emailLoginRequired || newsletterRequired || contactEmailRequired;
+const emailDeliveryPartiallyConfigured = Boolean(resendApiKey || emailOtpFrom);
 
-if (emailDeliveryConfigured) {
+if (emailDeliveryRequired || emailDeliveryPartiallyConfigured) {
   if (resendApiKey.length < 8) {
     errors.push("RESEND_API_KEY must be at least 8 characters when email delivery is enabled");
   }
@@ -42,18 +43,16 @@ if (emailDeliveryConfigured) {
     errors.push("EMAIL_OTP_FROM must contain a verified sender email when email delivery is enabled");
   }
 } else {
-  warnings.push("Resend email delivery is not configured; email OTP will be hidden and SMS login will remain available");
+  warnings.push("Resend is disabled; email OTP/newsletter delivery stays hidden while SMS login remains available");
 }
 
-if (contactNotificationTo) {
+if (contactEmailRequired) {
   if (!emailAddressPattern.test(contactNotificationTo)) {
-    errors.push("CONTACT_NOTIFICATION_TO must be a valid email address when it is configured");
-  }
-  if (!resendApiKey || !emailOtpFrom) {
-    errors.push("CONTACT_NOTIFICATION_TO requires RESEND_API_KEY and EMAIL_OTP_FROM");
+    errors.push("CONTACT_NOTIFICATION_TO must be a valid inbox when contact email delivery is enabled");
   }
 } else {
-  warnings.push("CONTACT_NOTIFICATION_TO is not configured; contact messages will still be stored but no notification email will be sent");
+  if (contactNotificationTo) warnings.push("CONTACT_NOTIFICATION_TO is configured but CONTACT_EMAIL_ENABLED is false; the inbox will not be used");
+  warnings.push("Contact email notifications are disabled; contact messages are still persisted in the database");
 }
 
 if (warnings.length) {

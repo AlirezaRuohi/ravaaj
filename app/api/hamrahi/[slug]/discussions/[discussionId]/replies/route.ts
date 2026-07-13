@@ -5,6 +5,7 @@ import { prisma } from "@/lib/db/prisma";
 import { decodeSlug } from "@/lib/slugify";
 import { dbGetCampaignAccess } from "@/lib/data/campaign-access";
 import { consumeRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
+import { decodeDateIdCursor, ascDateIdWhere, encodeDateIdCursor } from "@/lib/pagination/date-id-cursor";
 
 export const dynamic = "force-dynamic";
 
@@ -16,17 +17,25 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
   const search = new URL(request.url).searchParams;
   const limit = Math.min(50, Math.max(1, Number(search.get("limit")) || 20));
   const cursor = search.get("cursor");
+  let dateCursor = decodeDateIdCursor(cursor);
+  if (!dateCursor && cursor) {
+    const legacy = await prisma.discussionReply.findUnique({ where: { id: cursor }, select: { id: true, createdAt: true } });
+    dateCursor = legacy;
+  }
   const rows = await prisma.discussionReply.findMany({
-    where: { discussionId, discussion: { campaignId: access.campaign.id, deletedAt: null, moderationStatus: "published" } },
+    where: {
+      discussionId,
+      discussion: { campaignId: access.campaign.id, deletedAt: null, moderationStatus: "published" },
+      ...(dateCursor ? ascDateIdWhere(dateCursor) : {}),
+    },
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
     take: limit + 1,
-    ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
   });
   const hasMore = rows.length > limit;
   const pageRows = hasMore ? rows.slice(0, limit) : rows;
   return NextResponse.json({
     replies: pageRows.map((reply) => ({ id: reply.id, user: reply.userName ?? "کاربر رواج", role: reply.userId === access.campaign?.creatorId ? "سازنده" : "کاربر", text: reply.text, createdAt: reply.createdAt.toISOString() })),
-    nextCursor: hasMore ? pageRows[pageRows.length - 1]?.id ?? null : null,
+    nextCursor: hasMore && pageRows.at(-1) ? encodeDateIdCursor(pageRows.at(-1)!) : null,
   });
 }
 

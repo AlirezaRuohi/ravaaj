@@ -100,6 +100,47 @@ async function mergeDiscussionReports(
   }
 }
 
+async function mergeReactionRows(
+  tx: Prisma.TransactionClient,
+  sourceUserId: string,
+  targetUserId: string,
+) {
+  const reactions = await tx.reaction.findMany({
+    where: { userId: sourceUserId },
+    select: { id: true, productId: true },
+  });
+  for (const reaction of reactions) {
+    const duplicate = await tx.reaction.findUnique({
+      where: { productId_userId: { productId: reaction.productId, userId: targetUserId } },
+      select: { id: true },
+    });
+    if (duplicate) {
+      await tx.reaction.delete({ where: { id: reaction.id } });
+    } else {
+      await tx.reaction.update({ where: { id: reaction.id }, data: { userId: targetUserId } });
+    }
+  }
+}
+
+async function mergePaymentGatewayAccessRows(
+  tx: Prisma.TransactionClient,
+  sourceUserId: string,
+  targetUserId: string,
+) {
+  const rows = await tx.paymentGatewayAccess.findMany({
+    where: { userId: sourceUserId },
+    select: { id: true, gatewayId: true },
+  });
+  for (const row of rows) {
+    await tx.paymentGatewayAccess.upsert({
+      where: { gatewayId_userId: { gatewayId: row.gatewayId, userId: targetUserId } },
+      create: { gatewayId: row.gatewayId, userId: targetUserId },
+      update: {},
+    });
+    await tx.paymentGatewayAccess.delete({ where: { id: row.id } });
+  }
+}
+
 async function mergeAdminRecordUserReferences(
   tx: Prisma.TransactionClient,
   sourceUserId: string,
@@ -245,6 +286,8 @@ export async function mergeUserAccounts(input: {
 
     await mergeInteractionRows(tx, source.id, target.id);
     await mergeDiscussionReports(tx, source.id, target.id);
+    await mergeReactionRows(tx, source.id, target.id);
+    await mergePaymentGatewayAccessRows(tx, source.id, target.id);
     await mergeAdminRecordUserReferences(tx, source.id, target.id);
 
     await Promise.all([
@@ -277,10 +320,6 @@ export async function mergeUserAccounts(input: {
         data: { userId: target.id },
       }),
       tx.discussionReply.updateMany({
-        where: { userId: source.id },
-        data: { userId: target.id },
-      }),
-      tx.reaction.updateMany({
         where: { userId: source.id },
         data: { userId: target.id },
       }),

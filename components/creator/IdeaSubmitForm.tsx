@@ -125,6 +125,7 @@ export default function IdeaSubmitForm({ embedded = false }: { embedded?: boolea
           solution: form.solution,
           targetAudience: form.targetAudience,
           ideaMaturity: form.stage,
+          contentKind: "idea",
           demoUrl: form.demoUrl,
           referenceUrl: form.demoUrl,
           tags: form.tags,

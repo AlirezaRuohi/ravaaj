@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db/prisma";
 import { getSessionUserId } from "@/lib/auth/session";
 import { FULFILLMENT_STATUSES } from "@/lib/campaign-finance";
 import { decodeSlug } from "@/lib/slugify";
+import { decodeDateIdCursor, descDateIdWhere, encodeDateIdCursor } from "@/lib/pagination/date-id-cursor";
 
 export const dynamic = "force-dynamic";
 
@@ -28,10 +29,16 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
   const cursor = String(url.searchParams.get("cursor") ?? "").trim();
   const requestedStatus = String(url.searchParams.get("status") ?? "all").trim();
   const fulfillmentStatus = (FULFILLMENT_STATUSES as readonly string[]).includes(requestedStatus) ? requestedStatus : undefined;
+  let dateCursor = decodeDateIdCursor(cursor);
+  if (!dateCursor && cursor) {
+    const legacy = await prisma.campaignOrder.findUnique({ where: { id: cursor }, select: { id: true, createdAt: true } });
+    dateCursor = legacy;
+  }
   const where: Prisma.CampaignOrderWhereInput = {
     campaignId: campaign.id,
     payment: { status: PaymentStatus.success },
     ...(fulfillmentStatus ? { fulfillmentStatus } : {}),
+    ...(dateCursor ? descDateIdWhere(dateCursor) : {}),
   };
 
   const [rows, total] = await Promise.all([
@@ -39,7 +46,6 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
       where,
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       take: limit + 1,
-      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
       include: {
         reward: { select: { title: true, kind: true, requiresShipping: true } },
         payment: { select: { orderCode: true, status: true } },
@@ -60,6 +66,6 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
   return NextResponse.json({
     orders,
     total,
-    nextCursor: hasMore ? pageRows.at(-1)?.id ?? null : null,
+    nextCursor: hasMore && pageRows.at(-1) ? encodeDateIdCursor(pageRows.at(-1)!) : null,
   });
 }

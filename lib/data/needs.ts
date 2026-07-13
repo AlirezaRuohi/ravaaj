@@ -50,6 +50,7 @@ export type NeedSubmission = {
   subtitle?: string;
   currentSolutions?: unknown;
   ideaMaturity?: string;
+  contentKind?: "idea" | "need";
   targetAudience?: string;
   audience?: string;
   expectedPrice?: string | number;
@@ -566,6 +567,7 @@ function buildNeedMetadata(input: NeedSubmission, refs: { productSlugs: string[]
     similarNeedSlugs: refs.needSlugs,
     currentSolutions: normalizedCurrentSolutions(input),
     ideaMaturity: str(input.ideaMaturity) || null,
+    contentKind: input.contentKind === "idea" ? "idea" : "need",
     timelineSteps,
     showTimeline: input.showTimeline ?? true,
     builderUpdateText: builderUpdateText || null,
@@ -593,6 +595,7 @@ export async function dbCreateNeed(input: NeedSubmission, authorUserId?: string)
       audience: str(input.targetAudience ?? input.audience) || null,
       currentSolution: null,
       status: ReviewStatus.pending_review,
+      contentKind: input.contentKind === "idea" ? "idea" : "need",
       stage: null,
       problem,
       solution: str(input.solution) || null,

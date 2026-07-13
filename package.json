@@ -7,7 +7,7 @@
     "build": "prisma generate && yarn lint && yarn typecheck && yarn test:unit && next build",
     "start": "next start -p 3005",
     "lint": "eslint",
-    "typecheck": "next typegen && tsc --noEmit",
+    "typecheck": "next typegen && tsc --noEmit && tsc --noEmit -p tsconfig.tests.json",
     "db:up": "docker compose up -d",
     "db:down": "docker compose down",
     "db:migrate": "prisma migrate dev",
@@ -23,8 +23,8 @@
     "media:repair": "tsx scripts/media-audit.ts --apply",
     "test": "yarn test:unit && yarn test:payments",
     "test:unit": "yarn test:campaigns && yarn test:auth && yarn test:media && yarn test:maintenance && yarn test:payments-unit",
-    "test:campaigns": "node --import tsx --test lib/campaign-finance.test.ts lib/campaign-schema.test.ts lib/campaign-operations.test.ts lib/campaign-access-policy.test.ts",
-    "test:auth": "node --import tsx --test lib/auth/identity.test.ts lib/communications/newsletter.test.ts lib/data/discussion-security.test.ts app/manifest.test.ts",
+    "test:campaigns": "node --import tsx --test lib/campaign-finance.test.ts lib/campaign-schema.test.ts lib/campaign-operations.test.ts lib/campaign-access-policy.test.ts lib/admin/campaign-stop-policy.test.ts",
+    "test:auth": "node --import tsx --test lib/auth/identity.test.ts lib/auth/admin-rbac.test.ts lib/communications/newsletter.test.ts lib/data/discussion-security.test.ts app/manifest.test.ts",
     "test:media": "node --import tsx --test lib/media/public-url.test.ts lib/media/ownership-policy.test.ts",
     "test:payments": "playwright test tests/payment",
     "test:payments-unit": "node --import tsx --test lib/payments/*.test.ts",
@@ -36,7 +36,8 @@
     "ci:quality": "yarn db:generate && yarn lint && yarn typecheck && yarn test:unit && next build",
     "ci:integration": "yarn test:integration",
     "ci:e2e": "yarn test:auth-e2e && yarn test:payments",
-    "test:maintenance": "node --import tsx --test lib/maintenance/*.test.ts lib/data/homepage-cms.test.ts app/api/health/ready/route.test.ts"
+    "test:maintenance": "node --import tsx --test lib/maintenance/*.test.ts lib/data/homepage-cms.test.ts lib/pagination/date-id-cursor.test.ts lib/admin/list-query.test.ts app/api/health/ready/route.test.ts",
+    "typecheck:tests": "tsc --noEmit -p tsconfig.tests.json"
   },
   "dependencies": {
     "@prisma/client": "6.19.3",

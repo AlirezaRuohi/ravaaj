@@ -1,25 +1,10 @@
 import type { NextConfig } from "next";
 
 const production = process.env.NODE_ENV === "production";
-const contentSecurityPolicy = [
-  "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${production ? "" : " 'unsafe-eval'"} https://va.vercel-scripts.com`,
-  "style-src 'self' 'unsafe-inline'",
-  // Media validation accepts public HTTPS URLs. CSP must match that contract so
-  // an image accepted by the API is not silently blocked on another device.
-  "img-src 'self' data: blob: https:",
-  "media-src 'self' blob: https:",
-  "font-src 'self' data:",
-  "connect-src 'self' https://vitals.vercel-insights.com https://*.vercel-insights.com",
-  "frame-ancestors 'none'",
-  "base-uri 'self'",
-  "form-action 'self'",
-  "object-src 'none'",
-  ...(production ? ["upgrade-insecure-requests"] : []),
-].join("; ");
 
+// Content-Security-Policy is generated per request in proxy.ts so every page
+// receives a fresh script nonce. Static security headers remain here.
 const securityHeaders = [
-  { key: "Content-Security-Policy", value: contentSecurityPolicy },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "X-Frame-Options", value: "DENY" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },

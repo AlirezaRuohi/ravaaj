@@ -308,8 +308,8 @@ model Reaction {
   id           String   @id @default(cuid())
   productId    String
   product      Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
-  userId       String?
-  user         User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   reactionType String
   createdAt    DateTime @default(now())
 
@@ -330,6 +330,7 @@ model Need {
   currentSolution String?
   status          ReviewStatus @default(pending_review)
   riskLevel       RiskLevel    @default(low)
+  contentKind    String       @default("need")
 
   // Merged "idea" fields (optional): a need can carry a proposed build.
   stage          String?
@@ -358,6 +359,7 @@ model Need {
   payments    Payment[]
 
   @@index([status])
+  @@index([contentKind, status, updatedAt])
   @@map("needs")
 }
 
@@ -523,8 +525,10 @@ model CampaignStopRequest {
   requestedBy    User?     @relation(fields: [requestedById], references: [id], onDelete: SetNull)
   reason         String
   status         String    @default("pending") // pending | approved | rejected | canceled
-  refundDecision String    @default("review") // review | refund_all | settle_collected
-  adminNote      String?
+  refundDecision          String    @default("review") // review | refund_all | settle_collected
+  previousLifecycleStatus String?
+  previousPaymentEnabled  Boolean?
+  adminNote               String?
   reviewedAt     DateTime?
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
@@ -619,9 +623,9 @@ model Payment {
   userId     String?
   user       User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
   campaignId String?
-  campaign   Campaign?       @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  campaign   Campaign?       @relation(fields: [campaignId], references: [id], onDelete: Restrict)
   needId     String?
-  need       Need?           @relation(fields: [needId], references: [id], onDelete: SetNull)
+  need       Need?           @relation(fields: [needId], references: [id], onDelete: Restrict)
   gatewayId  String?
   gateway    PaymentGateway? @relation(fields: [gatewayId], references: [id], onDelete: SetNull)
 
@@ -734,5 +738,8 @@ model AdminRecord {
 
   @@unique([entity, recordId])
   @@index([entity])
+  @@index([entity, updatedAt])
+  @@index([entity, status, updatedAt])
+  @@index([entity, riskLevel, updatedAt])
   @@map("admin_records")
 }

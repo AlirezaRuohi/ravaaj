@@ -1,10 +1,11 @@
 import crypto from "crypto";
-import { PaymentMethod, PaymentStatus, Prisma } from "@prisma/client";
+import { PaymentMethod, PaymentStatus, Prisma, ReviewStatus } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
-import { writeAdminAudit } from "@/lib/admin/audit-service";
+import { appendAdminAudit, writeAdminAudit } from "@/lib/admin/audit-service";
 import { dbCreateNotification } from "@/lib/data/notifications";
 import { CAMPAIGN_CURRENCY } from "@/lib/campaign-finance";
 import { reconcileCampaignFinancials, reconcileNeedFinancials, refundPaymentAndReconcile } from "@/lib/payments/reconciliation";
+import { externalPaymentFingerprint } from "@/lib/payments/external-reference";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // لایهٔ عملیاتِ واقعیِ ادمین.
@@ -69,36 +70,114 @@ async function registerSupport(p: Payload, ctx: OperationContext): Promise<Opera
   const amount = toNumber(p.amount);
   if (amount <= 0) return { ok: false, status: 400, error: "مبلغ حمایت باید بزرگ‌تر از صفر باشد." };
 
-  // هدف: کمپین یا نیاز (با id یا slug)
-  const campaign = p.campaignId
-    ? await prisma.campaign.findUnique({ where: { id: str(p.campaignId) } })
-    : p.campaignSlug
-      ? await prisma.campaign.findUnique({ where: { slug: str(p.campaignSlug) } })
-      : null;
-  const need = !campaign && p.needId
-    ? await prisma.need.findUnique({ where: { id: str(p.needId) } })
-    : !campaign && p.needSlug
-      ? await prisma.need.findUnique({ where: { slug: str(p.needSlug) } })
-      : null;
-  if (!campaign && !need) return { ok: false, status: 404, error: "کمپین یا نیازِ هدف پیدا نشد (id یا slug را بررسی کن)." };
+  const hasCampaignTarget = Boolean(str(p.campaignId) || str(p.campaignSlug));
+  const hasNeedTarget = Boolean(str(p.needId) || str(p.needSlug));
+  if (hasCampaignTarget === hasNeedTarget) {
+    return { ok: false, status: 400, error: "برای ثبت حمایت باید دقیقاً یک همراهی یا یک نیاز را انتخاب کنی." };
+  }
+
+  // The first lookup resolves a slug to a stable ID for the lock. Availability
+  // and all mutable fields are checked again inside the transaction.
+  const campaign = hasCampaignTarget
+    ? (p.campaignId
+        ? await prisma.campaign.findUnique({ where: { id: str(p.campaignId) }, select: { id: true } })
+        : await prisma.campaign.findUnique({ where: { slug: str(p.campaignSlug) }, select: { id: true } }))
+    : null;
+  const need = hasNeedTarget
+    ? (p.needId
+        ? await prisma.need.findUnique({ where: { id: str(p.needId) }, select: { id: true } })
+        : await prisma.need.findUnique({ where: { slug: str(p.needSlug) }, select: { id: true } }))
+    : null;
+  if (!campaign && !need) return { ok: false, status: 404, error: "همراهی یا نیازِ هدف پیدا نشد (id یا slug را بررسی کن)." };
 
   // کاربرِ حمایت‌کننده (اختیاری — می‌تواند ناشناس/مهمان باشد)
-  const user = p.userId
-    ? await prisma.user.findUnique({ where: { id: str(p.userId) }, select: { id: true, name: true, phone: true } })
+  const requestedUserId = str(p.userId) || null;
+  const user = requestedUserId
+    ? await prisma.user.findUnique({ where: { id: requestedUserId }, select: { id: true, name: true, phone: true } })
     : null;
-  if (p.userId && !user) return { ok: false, status: 404, error: "کاربرِ موردنظر پیدا نشد." };
+  if (requestedUserId && !user) return { ok: false, status: 404, error: "کاربرِ موردنظر پیدا نشد." };
 
   const entityKind: "campaign" | "need" = campaign ? "campaign" : "need";
-  const entitySlug = campaign ? campaign.slug : need!.slug;
-  const entityName = campaign ? campaign.title : need!.title;
+  const targetId = campaign?.id ?? need!.id;
   const method: PaymentMethod = PAYMENT_METHODS.has(str(p.method)) ? (str(p.method) as PaymentMethod) : PaymentMethod.manual_card_to_card;
   const reference = str(p.reference);
   if (!ctx.approvalId) return { ok: false, status: 409, error: "ثبت مالی واقعی فقط پس از تأیید ادمین دوم مجاز است." };
   if (str(p.confirmedRealPayment) !== "yes") return { ok: false, status: 400, error: "تأیید مشاهده سند پرداخت واقعی الزامی است." };
   if (reference.length < 6) return { ok: false, status: 400, error: "شماره مرجع معتبرِ پرداخت بیرون از رواج را وارد کن." };
 
-  const orderCode = `RVJ-MANUAL-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(12).toString("hex").toUpperCase()}`;
+  const externalReferenceFingerprint = externalPaymentFingerprint({ method, reference, targetKind: entityKind, targetId });
   const transactionResult = await prisma.$transaction(async (tx) => {
+    // READ COMMITTED plus advisory locks is deliberate: after waiting for a
+    // concurrent writer we must read its committed result, not an older
+    // SERIALIZABLE snapshot.
+    const targetLock = entityKind === "campaign" ? `campaign-finance:${targetId}` : `need-payment:${targetId}`;
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${targetLock}))`;
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`manual-payment:${externalReferenceFingerprint}`}))`;
+
+    const currentCampaign = entityKind === "campaign"
+      ? await tx.campaign.findUnique({
+          where: { id: targetId },
+          select: { id: true, slug: true, title: true, status: true, lifecycleStatus: true },
+        })
+      : null;
+    const currentNeed = entityKind === "need"
+      ? await tx.need.findUnique({
+          where: { id: targetId },
+          select: { id: true, slug: true, title: true, status: true, metadata: true },
+        })
+      : null;
+    if (!currentCampaign && !currentNeed) return { kind: "missing" as const };
+
+    if (currentCampaign) {
+      const allowedLifecycle = new Set(["active", "stop_requested", "paused", "successful", "ended"]);
+      const publicReview = currentCampaign.status === ReviewStatus.approved || currentCampaign.status === ReviewStatus.published;
+      if (!publicReview || !allowedLifecycle.has(currentCampaign.lifecycleStatus)) return { kind: "unavailable" as const };
+    }
+    if (currentNeed) {
+      const metadata = currentNeed.metadata && typeof currentNeed.metadata === "object" && !Array.isArray(currentNeed.metadata)
+        ? currentNeed.metadata as Record<string, unknown>
+        : {};
+      const publicReview = currentNeed.status === ReviewStatus.approved || currentNeed.status === ReviewStatus.published;
+      if (!publicReview || metadata.allowPublic === false) return { kind: "unavailable" as const };
+    }
+
+    const existing = await tx.payment.findFirst({
+      where: { metadata: { path: ["externalReferenceFingerprint"], equals: externalReferenceFingerprint } },
+      select: {
+        id: true,
+        orderCode: true,
+        amount: true,
+        method: true,
+        mock: true,
+        userId: true,
+        campaignId: true,
+        needId: true,
+        status: true,
+        metadata: true,
+      },
+    });
+    if (existing) {
+      const sameRequest = existing.amount === amount
+        && existing.method === method
+        && existing.mock === false
+        && existing.userId === (user?.id ?? null)
+        && existing.campaignId === (currentCampaign?.id ?? null)
+        && existing.needId === (currentNeed?.id ?? null);
+      if (!sameRequest) return { kind: "reference_conflict" as const };
+      const metadata = existing.metadata && typeof existing.metadata === "object" && !Array.isArray(existing.metadata)
+        ? existing.metadata as Record<string, unknown>
+        : {};
+      return {
+        kind: "existing" as const,
+        payment: existing,
+        isNewSupporter: Boolean(metadata.interactionCreatedByPayment),
+        entitySlug: currentCampaign?.slug ?? currentNeed!.slug,
+        entityName: currentCampaign?.title ?? currentNeed!.title,
+      };
+    }
+
+    const entitySlug = currentCampaign?.slug ?? currentNeed!.slug;
+    const entityName = currentCampaign?.title ?? currentNeed!.title;
     const interactionType = entityKind === "need" ? "willing_to_pay" : "support";
     const existingInteraction = user
       ? await tx.entityInteraction.findUnique({
@@ -106,6 +185,7 @@ async function registerSupport(p: Payload, ctx: OperationContext): Promise<Opera
           select: { id: true },
         })
       : null;
+    const orderCode = `RVJ-MANUAL-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(12).toString("hex").toUpperCase()}`;
     const payment = await tx.payment.create({
       data: {
         orderCode,
@@ -117,8 +197,8 @@ async function registerSupport(p: Payload, ctx: OperationContext): Promise<Opera
         mock: false,
         gatewayRef: reference,
         userId: user?.id ?? null,
-        campaignId: campaign?.id ?? null,
-        needId: need?.id ?? null,
+        campaignId: currentCampaign?.id ?? null,
+        needId: currentNeed?.id ?? null,
         metadata: {
           paymentMode: "verified_external_manual",
           payerName: str(p.payerName) || user?.name || null,
@@ -129,6 +209,7 @@ async function registerSupport(p: Payload, ctx: OperationContext): Promise<Opera
           manualBy: ctx.actorEmail ?? "admin",
           approvalId: ctx.approvalId,
           evidenceReference: reference,
+          externalReferenceFingerprint,
           note: str(p.note) || null,
           interactionCreatedByPayment: Boolean(user) && !existingInteraction,
         },
@@ -146,38 +227,53 @@ async function registerSupport(p: Payload, ctx: OperationContext): Promise<Opera
       isNewSupporter = !existingInteraction;
     }
 
-    if (campaign) {
-      await reconcileCampaignFinancials(tx, campaign.id);
-    } else if (need) {
-      await reconcileNeedFinancials(tx, entitySlug);
-    }
-    return { payment, isNewSupporter };
-  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    if (currentCampaign) await reconcileCampaignFinancials(tx, currentCampaign.id);
+    else await reconcileNeedFinancials(tx, currentNeed!.slug);
+
+    // Keep the financial write and its immutable audit entry atomic. A retry
+    // can therefore safely return the existing payment without producing a
+    // duplicate payment or a missing audit event.
+    await appendAdminAudit(tx, ctx, {
+      actionType: "register_support",
+      targetEntity: currentCampaign ? "campaigns" : "needs",
+      targetId,
+      after: { orderCode, amount, userId: user?.id ?? null, isNewSupporter, reference, approvalId: ctx.approvalId },
+      reason: str(p.note) || `ثبت دستیِ حمایت ${faMoney(amount)}`,
+    });
+    return { kind: "created" as const, payment, isNewSupporter, entitySlug, entityName };
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
+
+  if (transactionResult.kind === "missing") return { ok: false, status: 404, error: "هدف پرداخت هنگام ثبت دیگر وجود نداشت." };
+  if (transactionResult.kind === "unavailable") return { ok: false, status: 409, error: "وضعیت فعلی این نیاز یا همراهی اجازه ثبت حمایت جدید را نمی‌دهد." };
+  if (transactionResult.kind === "reference_conflict") {
+    return { ok: false, status: 409, error: "این شماره مرجع قبلاً با مبلغ، کاربر یا مشخصات دیگری ثبت شده است." };
+  }
 
   if (user) {
-    await dbCreateNotification({
+    await Promise.allSettled([dbCreateNotification({
       userId: user.id,
       type: "payment_success",
       title: "پرداخت موفق شد",
-      body: entityName,
+      body: transactionResult.entityName,
       entityType: entityKind,
-      entitySlug,
-      targetHref: `/payment/success?order=${encodeURIComponent(orderCode)}`,
-    });
+      entitySlug: transactionResult.entitySlug,
+      targetHref: `/payment/success?order=${encodeURIComponent(transactionResult.payment.orderCode)}`,
+      dedupeKey: `manual-support:${transactionResult.payment.id}:${user.id}`,
+    })]);
   }
-
-  await writeAudit(ctx, {
-    actionType: "register_support",
-    targetEntity: campaign ? "campaigns" : "needs",
-    targetId: campaign?.id ?? need!.id,
-    after: { orderCode, amount, userId: user?.id ?? null, isNewSupporter: transactionResult.isNewSupporter, reference, approvalId: ctx.approvalId },
-    reason: str(p.note) || `ثبت دستیِ حمایت ${faMoney(amount)}`,
-  });
 
   return {
     ok: true,
-    message: `حمایت بیرونیِ تأییدشده به مبلغ ${faMoney(amount)} ثبت شد (مرجع ${reference}).`,
-    data: { orderCode, amount, isNewSupporter: transactionResult.isNewSupporter, paymentId: transactionResult.payment.id },
+    message: transactionResult.kind === "existing"
+      ? `این حمایت قبلاً با همین مرجع ثبت شده بود؛ رکورد تکراری ساخته نشد.`
+      : `حمایت بیرونیِ تأییدشده به مبلغ ${faMoney(amount)} ثبت شد (مرجع ${reference}).`,
+    data: {
+      orderCode: transactionResult.payment.orderCode,
+      amount,
+      isNewSupporter: transactionResult.isNewSupporter,
+      paymentId: transactionResult.payment.id,
+      idempotent: transactionResult.kind === "existing",
+    },
   };
 }
 
@@ -298,36 +394,67 @@ async function confirmExternalRefund(p: Payload, ctx: OperationContext): Promise
   if (reference.length < 6) return { ok: false, status: 400, error: "شماره مرجع بازپرداخت بیرونی معتبر نیست." };
   if (reason.length < 3) return { ok: false, status: 400, error: "دلیل بازپرداخت را ثبت کن." };
 
-  const payment = await prisma.payment.findUnique({
-    where: { id: paymentId },
-    select: { id: true, orderCode: true, status: true, mock: true, userId: true, amount: true, campaignId: true, needId: true },
-  });
-  if (!payment) return { ok: false, status: 404, error: "پرداخت پیدا نشد." };
-  if (payment.mock) return { ok: false, status: 409, error: "برای پرداخت آزمایشی از عملیات Refund معمولی استفاده کن." };
-  if (payment.status !== PaymentStatus.success) return { ok: false, status: 409, error: "فقط پرداخت موفق قابل بازپرداخت است." };
+  const outcome = await prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`payment-refund:${paymentId}`}))`;
+    const payment = await tx.payment.findUnique({
+      where: { id: paymentId },
+      select: {
+        id: true,
+        orderCode: true,
+        status: true,
+        mock: true,
+        userId: true,
+        amount: true,
+        campaignId: true,
+        needId: true,
+        metadata: true,
+      },
+    });
+    if (!payment) return { kind: "missing" as const };
+    if (payment.mock) return { kind: "mock" as const };
+    const metadata = payment.metadata && typeof payment.metadata === "object" && !Array.isArray(payment.metadata)
+      ? payment.metadata as Record<string, unknown>
+      : {};
+    if (payment.status === PaymentStatus.refunded) {
+      if (metadata.externalRefundReference === reference) return { kind: "existing" as const, payment };
+      return { kind: "refund_conflict" as const };
+    }
+    if (payment.status !== PaymentStatus.success) return { kind: "invalid_status" as const };
 
-  await prisma.$transaction(
-    (tx) => refundPaymentAndReconcile(tx, paymentId, { reason, allowExternal: true, externalReference: reference }),
-    { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
-  );
-  if (payment.userId) {
-    await dbCreateNotification({
-      userId: payment.userId,
+    await refundPaymentAndReconcile(tx, paymentId, { reason, allowExternal: true, externalReference: reference });
+    await appendAdminAudit(tx, ctx, {
+      actionType: "confirm_external_refund",
+      targetEntity: "payments",
+      targetId: paymentId,
+      before: { status: payment.status, mock: payment.mock },
+      after: { status: PaymentStatus.refunded, reference, approvalId: ctx.approvalId },
+      reason,
+    });
+    return { kind: "refunded" as const, payment };
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
+
+  if (outcome.kind === "missing") return { ok: false, status: 404, error: "پرداخت پیدا نشد." };
+  if (outcome.kind === "mock") return { ok: false, status: 409, error: "برای پرداخت آزمایشی از عملیات Refund معمولی استفاده کن." };
+  if (outcome.kind === "invalid_status") return { ok: false, status: 409, error: "فقط پرداخت موفق قابل بازپرداخت است." };
+  if (outcome.kind === "refund_conflict") return { ok: false, status: 409, error: "این پرداخت قبلاً با شماره مرجع دیگری بازپرداخت شده است." };
+
+  if (outcome.payment.userId) {
+    await Promise.allSettled([dbCreateNotification({
+      userId: outcome.payment.userId,
       type: "payment_refunded",
       title: "بازپرداخت ثبت شد",
-      body: `بازپرداخت ${faMoney(payment.amount)} با مرجع ${reference} ثبت شد.`,
-      targetHref: `/payment/receipt?order=${encodeURIComponent(payment.orderCode)}`,
-    });
+      body: `بازپرداخت ${faMoney(outcome.payment.amount)} با مرجع ${reference} ثبت شد.`,
+      targetHref: `/payment/receipt?order=${encodeURIComponent(outcome.payment.orderCode)}`,
+      dedupeKey: `external-refund:${outcome.payment.id}:${reference}`,
+    })]);
   }
-  await writeAudit(ctx, {
-    actionType: "confirm_external_refund",
-    targetEntity: "payments",
-    targetId: paymentId,
-    before: { status: payment.status, mock: payment.mock },
-    after: { status: PaymentStatus.refunded, reference, approvalId: ctx.approvalId },
-    reason,
-  });
-  return { ok: true, message: `بازپرداخت ${faMoney(payment.amount)} با مرجع ${reference} ثبت و اثر مالی بازسازی شد.` };
+  return {
+    ok: true,
+    message: outcome.kind === "existing"
+      ? "این بازپرداخت قبلاً با همین مرجع ثبت شده بود؛ رکورد تکراری ساخته نشد."
+      : `بازپرداخت ${faMoney(outcome.payment.amount)} با مرجع ${reference} ثبت و اثر مالی بازسازی شد.`,
+    data: { paymentId: outcome.payment.id, idempotent: outcome.kind === "existing" },
+  };
 }
 
 // ─── رجیستریِ عملیات ──────────────────────────────────────────────────────────

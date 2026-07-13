@@ -54,44 +54,25 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Badge, Button, Card, FilterSelect, PageHeader, PermissionNotice, StatusBadge, cn } from "./AdminPrimitives";
+import { AdminPagination } from "./AdminPagination";
+import { useDebouncedValue } from "../_hooks/useDebouncedValue";
+import {
+  adminLocalDateTimeToIso as localToIso,
+  appendAdminGalleryUrls as appendGalleryUrls,
+  parseAdminMediaUrls as parseMediaUrls,
+  toAdminLocalDateTime as toLocalInput,
+  type AdminGalleryItem as GalleryItem,
+} from "../_lib/admin-form-utils";
 import { AdminInlineComments } from "./AdminInlineComments";
 import { SquareImageCropper } from "@/components/forms/SquareImageCropper";
 import { MEDIA_UPLOAD_RULES, UploadRulesDialog, isProbablyUploadedMediaUrl, mediaFileNameFromUrl, validateUploadFile, type UploadRule } from "@/components/media/UploadRulesDialog";
 
-type GalleryItem = { src: string; alt?: string; title?: string; type?: string };
 type ProductBadgeItem = { title: string; description?: string; imageUrl?: string; link?: string; type?: string };
 type ProductUpdateItem = { id?: string; title: string; type: string; date: string; description: string };
 type ProductFaqItem = { question: string; answer: string };
 type UploadKind = "image" | "video" | "document";
 type UploadSlot = "icon" | "cover" | "gallery" | "video" | "document" | "badge";
 type UploadUsage = "icon" | "cover" | "gallery" | "video" | "document" | "badge";
-
-function parseMediaUrls(input: string) {
-  return input
-    .split(/[\n,]+/)
-    .map((item) => item.trim().replace(/^['"]|['"]$/g, ""))
-    .filter(Boolean);
-}
-
-function appendGalleryUrls(current: GalleryItem[], urls: string[], fallbackTitle: string) {
-  const seen = new Set<string>();
-  const next: GalleryItem[] = [];
-
-  for (const item of current) {
-    const src = item.src.trim();
-    if (!src || seen.has(src)) continue;
-    seen.add(src);
-    next.push({ ...item, src });
-  }
-
-  for (const src of urls) {
-    if (seen.has(src)) continue;
-    seen.add(src);
-    next.push({ src, title: fallbackTitle, alt: fallbackTitle, type: "image" });
-  }
-
-  return next;
-}
 
 type Owner = {
   id: string;
@@ -234,16 +215,6 @@ type Draft = {
   scheduledApprovalAt: string;
   publishedAt: string;
   reason: string;
-};
-
-type Discussion = {
-  id: string;
-  user?: string;
-  role?: string;
-  question?: string;
-  likes?: number;
-  time?: string;
-  replies?: Array<{ user?: string; role?: string; text?: string }>;
 };
 
 const EMPTY_DRAFT: Draft = {
@@ -523,20 +494,6 @@ function asList(value: string) {
     .split(/[،,\n]/g)
     .map((x) => x.trim())
     .filter(Boolean);
-}
-
-function toLocalInput(iso?: string) {
-  if (!iso) return "";
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "";
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
-
-function localToIso(value: string) {
-  if (!value) return "";
-  const d = new Date(value);
-  return Number.isNaN(d.getTime()) ? "" : d.toISOString();
 }
 
 function faDate(iso?: string) {
@@ -824,6 +781,8 @@ function JalaliDateTimeInput({ value, onChange }: { value: string; onChange: (va
   );
 }
 
+const PRODUCT_ADMIN_PAGE_SIZE = 12;
+
 export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: string; mode?: "list" | "detail" | "edit" | "new" }) {
   const router = useRouter();
   const [products, setProducts] = useState<AdminProduct[]>([]);
@@ -831,6 +790,9 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("all");
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const debouncedQuery = useDebouncedValue(query.trim(), 300);
   const [metricsSnapshotAt] = useState(() => Date.now());
   const [viewMode, setViewMode] = useState<"single" | "double">("double");
   const [loading, setLoading] = useState(true);
@@ -838,24 +800,17 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
   const [uploading, setUploading] = useState<UploadSlot | null>(null);
   const [message, setMessage] = useState<{ type: "ok" | "warning" | "error"; text: string } | null>(null);
 
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return products.filter((p) => {
-      const okQ = !q || JSON.stringify(p).toLowerCase().includes(q);
-      const okS = status === "all" || p.status === status;
-      return okQ && okS;
-    });
-  }, [products, query, status]);
+  const filtered = products;
 
   const metrics = useMemo(() => {
     const scheduled = products.filter((p) => p.scheduledApprovalAt && new Date(p.scheduledApprovalAt).getTime() > metricsSnapshotAt).length;
     return {
-      total: products.length,
+      total: mode === "list" ? total : products.length,
       pending: products.filter((p) => ["pending_review", "needs_edit", "draft"].includes(p.status)).length,
       live: products.filter((p) => ["approved", "published"].includes(p.status)).length,
       scheduled,
     };
-  }, [metricsSnapshotAt, products]);
+  }, [metricsSnapshotAt, mode, products, total]);
 
   const selectedProduct = useMemo(() => {
     if (mode === "new") return undefined;
@@ -872,13 +827,25 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
   async function load() {
     setLoading(true);
     try {
+      const params = new URLSearchParams();
+      if (mode === "list") {
+        params.set("page", String(page));
+        params.set("pageSize", String(PRODUCT_ADMIN_PAGE_SIZE));
+        if (debouncedQuery) params.set("q", debouncedQuery);
+        if (status !== "all") params.set("status", status);
+      } else {
+        params.set("page", "1");
+        params.set("pageSize", "100");
+      }
+      const productsUrl = `/api/admin/products?${params.toString()}`;
+      const needsOwners = mode !== "list";
       const [productsRes, ownersRes, singleRes] = await Promise.all([
-        fetch("/api/admin/products", { cache: "no-store" }),
-        fetch("/api/admin/product-users", { cache: "no-store" }),
+        fetch(productsUrl, { cache: "no-store" }),
+        needsOwners ? fetch("/api/admin/product-users", { cache: "no-store" }) : Promise.resolve(null),
         initialId && mode !== "list" && mode !== "new" ? fetch(`/api/admin/products/${encodeURIComponent(initialId)}`, { cache: "no-store" }) : Promise.resolve(null),
       ]);
       const productsJson = await readJson(productsRes);
-      const ownersJson = await readJson(ownersRes);
+      const ownersJson = ownersRes ? await readJson(ownersRes) : { data: [] };
       const rows = (productsJson.data ?? []) as AdminProduct[];
       let nextRows = rows;
       let item: AdminProduct | undefined;
@@ -890,7 +857,8 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
         item = rows.find((p) => p.id === initialId || p.slug === initialId);
       }
       setProducts(nextRows);
-      setOwners(ownersJson.data ?? []);
+      setTotal(Number(productsJson.total ?? rows.length));
+      if (ownersRes) setOwners(ownersJson.data ?? []);
       if (mode === "new") setDraft(EMPTY_DRAFT);
       else if (item) setDraft(draftFromProduct(item));
       else if (mode !== "list" && initialId) setMessage({ type: "error", text: "محصول پیدا نشد." });
@@ -901,7 +869,18 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
     }
   }
 
-  useEffect(() => { void load(); }, [initialId, mode]);
+  const loadKeyRef = useRef("");
+  const loadKey = `${initialId ?? ""}:${mode}:${page}:${status}:${debouncedQuery}`;
+  useEffect(() => {
+    if (loadKeyRef.current === loadKey) return;
+    loadKeyRef.current = loadKey;
+    void load();
+  });
+
+  const productPageCount = Math.max(1, Math.ceil(total / PRODUCT_ADMIN_PAGE_SIZE));
+  useEffect(() => {
+    if (page > productPageCount) setPage(productPageCount);
+  }, [page, productPageCount]);
 
   useEffect(() => {
     const stored = window.localStorage.getItem("ravaj-admin-products-view");
@@ -1180,10 +1159,10 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
     <div className="space-y-4">
       {common}
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-        <Metric title="کل محصولات" value={metrics.total} hint="از جدول واقعی products" />
-        <Metric title="در صف بررسی" value={metrics.pending} hint="draft / pending / needs_edit" tone="amber" />
-        <Metric title="قابل نمایش" value={metrics.live} hint="approved / published" tone="emerald" />
-        <Metric title="زمان‌بندی‌شده" value={metrics.scheduled} hint="تأیید خودکار هنگام سررسید" tone="violet" />
+        <Metric title="کل محصولات" value={metrics.total} hint="تعداد واقعی نتیجه سمت سرور" />
+        <Metric title="در صف بررسی" value={metrics.pending} hint="در همین صفحه" tone="amber" />
+        <Metric title="قابل نمایش" value={metrics.live} hint="در همین صفحه" tone="emerald" />
+        <Metric title="زمان‌بندی‌شده" value={metrics.scheduled} hint="در همین صفحه" tone="violet" />
       </div>
       <Card className="overflow-visible">
         <div className="border-b border-slate-100 bg-white p-4">
@@ -1195,10 +1174,10 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
             <div className="flex min-w-0 flex-col gap-2 xl:min-w-[760px]">
               <div className="relative min-w-0">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                <input value={query} onChange={(e) => setQuery(e.target.value)} className="admin-search-input" placeholder="جستجو در محصول، مالک یا slug…" />
+                <input value={query} onChange={(e) => { setQuery(e.target.value); setPage(1); }} className="admin-search-input" placeholder="جستجو در محصول، مالک یا slug…" />
               </div>
               <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-end">
-                <ProductStatusFilter value={status} onChange={setStatus} />
+                <ProductStatusFilter value={status} onChange={(value) => { setStatus(value); setPage(1); }} />
                 <div className="admin-view-switch inline-flex w-full rounded-2xl bg-slate-100 p-1 ring-1 ring-slate-200 sm:w-fit">
                   <button
                     type="button"
@@ -1231,6 +1210,13 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
           </div>
         </div>
       </Card>
+      <AdminPagination
+        page={page}
+        pageSize={PRODUCT_ADMIN_PAGE_SIZE}
+        total={total}
+        disabled={loading}
+        onPageChange={setPage}
+      />
     </div>
   );
 }

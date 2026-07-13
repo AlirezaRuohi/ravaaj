@@ -1,3 +1,4 @@
+import { isContactEmailEnabled } from "@/lib/config/email-features";
 type ContactNotification = {
   trackingId: string;
   name: string;
@@ -7,9 +8,9 @@ type ContactNotification = {
 };
 
 export async function sendContactNotification(data: ContactNotification) {
-  const apiKey = process.env.RESEND_API_KEY?.trim();
-  const to = process.env.CONTACT_NOTIFICATION_TO?.trim();
-  if (!apiKey || !to) return { sent: false as const, reason: "not-configured" as const };
+  if (!isContactEmailEnabled()) return { sent: false as const, reason: "not-configured" as const };
+  const apiKey = process.env.RESEND_API_KEY!.trim();
+  const to = process.env.CONTACT_NOTIFICATION_TO!.trim();
 
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",

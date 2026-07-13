@@ -105,6 +105,13 @@ async function checkAlertWebhook() {
 async function buildReadiness() {
   const startedAt = Date.now();
   const production = process.env.NODE_ENV === "production";
+  const flagEnabled = (name: string) => process.env[name]?.trim().toLowerCase() === "true";
+  const emailRequired = production && (
+    flagEnabled("EMAIL_LOGIN_ENABLED")
+    || flagEnabled("NEWSLETTER_EMAIL_ENABLED")
+    || flagEnabled("CONTACT_EMAIL_ENABLED")
+  );
+  const emailConfigured = configured(process.env.RESEND_API_KEY, 8) && configured(process.env.EMAIL_OTP_FROM, 6);
   const storageProvider = (
     process.env.MEDIA_STORAGE_PROVIDER || (production ? "vercel-blob" : "local")
   ).trim();
@@ -135,7 +142,7 @@ async function buildReadiness() {
       3_000,
     ),
     production ? checkSmsIrCredential() : Promise.resolve(true),
-    production ? checkResendCredential() : Promise.resolve(true),
+    production && emailConfigured ? checkResendCredential() : Promise.resolve(true),
     production && Boolean(process.env.OPS_ALERT_WEBHOOK_URL?.trim())
       ? checkAlertWebhook()
       : Promise.resolve(true),
@@ -207,7 +214,7 @@ async function buildReadiness() {
       message: "SESSION_SECRET باید حداقل ۳۲ کاراکتر باشد.",
     },
     siteUrl: {
-      ok: !production || process.env.NEXT_PUBLIC_SITE_URL === "https://rawag.ir",
+      ok: !production || (process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/+$/, "") || "https://rawag.ir") === "https://rawag.ir",
       required: production,
       message: "دامنه Production باید https://rawag.ir باشد.",
     },
@@ -245,9 +252,9 @@ async function buildReadiness() {
       message: "API Key یا تنظیمات پروژه SMS.ir معتبر نیست.",
     },
     resend: {
-      ok: resend.status === "fulfilled" && configured(process.env.EMAIL_OTP_FROM),
-      required: production,
-      message: "Credential سرویس Resend یا فرستنده ایمیل معتبر نیست.",
+      ok: !emailRequired || (emailConfigured && resend.status === "fulfilled"),
+      required: emailRequired,
+      message: "ارسال ایمیل فعال شده اما Credential سرویس Resend یا فرستنده تأییدشده معتبر نیست.",
     },
     adminMfa: {
       ok: mfaRequired && activeAdminCount > 0 && unprotectedAdminCount === 0,

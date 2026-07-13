@@ -1,4 +1,5 @@
 import crypto from "crypto";
+import { cache } from "react";
 import { cookies } from "next/headers";
 import { redis } from "@/lib/redis";
 import { prisma } from "@/lib/db/prisma";
@@ -48,7 +49,7 @@ export async function createSession(userId: string) {
   return id;
 }
 
-export async function getSessionUserId(): Promise<string | null> {
+async function resolveSessionUserId(): Promise<string | null> {
   const store = await cookies();
   const id = store.get(USER_SESSION_COOKIE)?.value;
   if (!id) return null;
@@ -89,6 +90,11 @@ export async function getSessionUserId(): Promise<string | null> {
   }
   return user.id;
 }
+
+
+// React cache is request-scoped for server rendering, preventing repeated Redis
+// and database session lookups when several server components ask for the user.
+export const getSessionUserId = cache(resolveSessionUserId);
 
 export async function getCurrentUser() {
   const userId = await getSessionUserId();

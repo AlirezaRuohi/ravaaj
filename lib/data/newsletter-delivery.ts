@@ -2,6 +2,7 @@ import crypto from "crypto";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { newsletterUnsubscribeToken } from "@/lib/communications/newsletter";
+import { isNewsletterEmailEnabled } from "@/lib/config/email-features";
 
 type JsonObject = Record<string, unknown>;
 
@@ -39,6 +40,7 @@ async function sendEmail(input: { email: string; subject: string; body: string; 
 }
 
 export async function runNewsletterCampaignDelivery(now = new Date(), options: { batchSize?: number; deadlineAt?: number } = {}) {
+  if (!isNewsletterEmailEnabled()) return { processed: 0, sent: 0, failed: 0, campaignId: null, disabled: true };
   const batchSize = Math.min(50, Math.max(1, Math.floor(options.batchSize ?? 15)));
   const deadlineAt = options.deadlineAt ?? Date.now() + 30_000;
   const campaigns = await prisma.adminRecord.findMany({

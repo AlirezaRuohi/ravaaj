@@ -4,21 +4,23 @@ import { prisma } from "@/lib/db/prisma";
 import { writeAdminAudit } from "@/lib/admin/audit-service";
 import { createApprovalRequest } from "@/lib/admin/approval-service";
 import { revokeUserSessions } from "@/lib/auth/session";
-import { ENTITY_TO_SLUG, requiredPermissionsForSlug } from "@/lib/auth/admin-rbac";
+import { permissionRequirementForEntityAction } from "@/lib/auth/admin-rbac";
 import { dbCreateNotification } from "@/lib/data/notifications";
 import { validatePhone } from "@/lib/auth/phone";
-import {
-  ravajTemplateDb,
-  type EntityKind,
-  type RavajTemplateDb,
-} from "@/app/api/admin/_mock/ravaj-template-db";
+import { type EntityKind } from "@/app/api/admin/_mock/ravaj-template-db";
 import { getStatus, nextStatusFor, type AnyRecord } from "@/app/admin/_lib/admin-config";
-import { FULFILLMENT_STATUSES } from "@/lib/campaign-finance";
+import {
+  COMPLETED_FULFILLMENT_STATUSES,
+  canTransitionFulfillment,
+  isFulfillmentStatus,
+  type FulfillmentStatus,
+} from "@/lib/campaign-finance";
 import { dbApplyApprovedProductEdit } from "@/lib/data/products";
 import { dbApplyApprovedNeedEdit } from "@/lib/data/needs";
 import { dbApplyApprovedCampaignEdit } from "@/lib/data/campaigns";
 import { markManagedMediaAttachedFromValue } from "@/lib/admin/media-management";
-import { refundPaymentAndReconcile } from "@/lib/payments/reconciliation";
+import { reconcileCampaignFinancials, refundPaymentAndReconcile } from "@/lib/payments/reconciliation";
+import { canAdminTransitionPaymentStatus } from "@/lib/payments/payment-state";
 
 // Entities backed by real, normalized tables. Everything else in the template
 // DB is persisted generically in `admin_records`.
@@ -36,358 +38,8 @@ function maskPhone(phone: string | null | undefined) {
   return phone && phone.length >= 8 ? `${phone.slice(0, 4)}***${phone.slice(-4)}` : phone ?? "";
 }
 
-// ماژول‌های مالیِ ادمین را از پرداخت‌های واقعی می‌سازد (Ledger / Refund / تسویه / مغایرت)
-type RawPayment = { id: string; orderCode: string; title: string; amount: number; status: string; mock: boolean; campaignId: string | null; userId: string | null; gatewayRef: string | null; metadata: unknown; createdAt: Date; updatedAt: Date };
-function deriveFinancials(payments: RawPayment[], campaigns: { id: string; title: string }[]) {
-  const ledgerEntries: AnyRecord[] = [];
-  const refunds: AnyRecord[] = [];
-  const reconciliationCases: AnyRecord[] = [];
-
-  for (const p of payments) {
-    const entryType = p.status === "refunded" ? "refund" : p.status === "success" ? "gross_payment" : "failed_attempt";
-    ledgerEntries.push({
-      id: `LED-${p.orderCode}`, title: `${entryType === "refund" ? "برگشت" : entryType === "gross_payment" ? "واریز" : "تلاش ناموفق"} · ${p.title}`,
-      paymentId: p.id, campaignId: p.campaignId ?? "", entryType, amount: p.status === "refunded" ? -p.amount : p.amount,
-      status: p.status === "failed" ? "void" : "posted", referenceCode: p.gatewayRef ?? p.orderCode, riskLevel: "low",
-      createdAt: fa(p.createdAt), updatedAt: fa(p.updatedAt),
-    });
-    if (p.status === "refunded") {
-      refunds.push({
-        id: `REF-${p.orderCode}`, title: `Refund · ${p.title}`, status: "done", paymentId: p.id, userId: p.userId ?? "",
-        campaignId: p.campaignId ?? "", amount: p.amount, refundType: "full", reasonCode: "admin_refund",
-        method: "gateway_refund", riskLevel: "low", priority: "normal", createdAt: fa(p.createdAt), updatedAt: fa(p.updatedAt),
-      });
-    }
-    if (p.status === "success" || p.status === "refunded") {
-      reconciliationCases.push({
-        id: `REC-${p.orderCode}`, title: `تطبیق ${p.title}`, status: "matched", paymentId: p.id, gatewayRef: p.gatewayRef ?? "",
-        gatewayAmount: p.amount, internalAmount: p.amount, reconciliationStatus: "matched", riskLevel: "low",
-        createdAt: fa(p.createdAt), updatedAt: fa(p.updatedAt),
-      });
-    }
-  }
-
-  // تسویه به ازای هر کمپین: مجموع پرداخت‌های موفق منهای برگشت‌ها
-  const titleOf = new Map(campaigns.map((c) => [c.id, c.title]));
-  const net = new Map<string, number>();
-  for (const p of payments) {
-    if (!p.campaignId) continue;
-    if (p.status === "success") net.set(p.campaignId, (net.get(p.campaignId) ?? 0) + p.amount);
-    if (p.status === "refunded") net.set(p.campaignId, (net.get(p.campaignId) ?? 0) - p.amount);
-  }
-  const settlements: AnyRecord[] = [...net.entries()].filter(([, amt]) => amt > 0).map(([campaignId, amount]) => ({
-    id: `SET-${campaignId.slice(-6)}`, title: `تسویه ${titleOf.get(campaignId) ?? campaignId}`, status: "pending",
-    campaignId, amount, contractStatus: "active", riskLevel: "low", priority: "normal", createdAt: fa(new Date()), updatedAt: fa(new Date()),
-  }));
-
-  return { ledgerEntries, refunds, settlements, reconciliationCases };
-}
-
-// ─── Read: hydrate a template-DB-shaped object from Postgres ──────────────────
-
-async function loadCore() {
-  const [users, creators, products, needs, campaigns, payments, supportTickets, discussions, campaignRewards, campaignOrders, campaignSettlements] = await Promise.all([
-    prisma.user.findMany({ orderBy: { createdAt: "desc" } }),
-    prisma.creator.findMany({ include: { user: true }, orderBy: { createdAt: "desc" } }),
-    prisma.product.findMany({ orderBy: { createdAt: "desc" } }),
-    prisma.need.findMany({ orderBy: { createdAt: "desc" } }),
-    prisma.campaign.findMany({ orderBy: { createdAt: "desc" } }),
-    prisma.payment.findMany({ orderBy: { createdAt: "desc" } }),
-    prisma.supportTicket.findMany({ include: { user: true, messages: { orderBy: { createdAt: "asc" } } }, orderBy: { updatedAt: "desc" }, take: 500 }),
-    prisma.discussion.findMany({
-      include: {
-        user: { select: { name: true, phone: true } },
-        product: { select: { title: true, slug: true } },
-        need: { select: { title: true, slug: true } },
-        campaign: { select: { title: true, slug: true } },
-        replies: { select: { id: true } },
-        reports: { select: { id: true, reason: true, status: true } },
-      },
-      orderBy: { createdAt: "desc" },
-      take: 1000,
-    }),
-    prisma.campaignReward.findMany({ orderBy: [{ campaignId: "asc" }, { sortOrder: "asc" }] }),
-    prisma.campaignOrder.findMany({
-      include: { reward: { select: { title: true } }, payment: { select: { orderCode: true, status: true } }, user: { select: { name: true, phone: true } } },
-      orderBy: { createdAt: "desc" },
-      take: 2000,
-    }),
-    prisma.campaignSettlement.findMany({
-      include: { campaign: { select: { title: true } } },
-      orderBy: { updatedAt: "desc" },
-      take: 1000,
-    }),
-  ]);
-
-  const financials = deriveFinancials(payments as unknown as RawPayment[], campaigns);
-
-  return {
-    users: users.map((u) => ({
-      id: u.id,
-      name: u.name ?? "بدون نام",
-      title: u.name ?? u.phone ?? u.email ?? "بدون نام",
-      username: u.username ?? "",
-      displayName: u.name ?? u.username ?? u.phone ?? u.email ?? "کاربر رواج",
-      status: u.status,
-      role: u.role ?? "explorer",
-      userRole: u.role ?? "explorer",
-      userRoleLabel: userRoleLabel(u.role ?? "explorer"),
-      phone: u.phone ?? "",
-      maskedPhone: maskPhone(u.phone),
-      email: u.email ?? "",
-      city: u.city ?? "",
-      bio: u.bio ?? "",
-      avatarUrl: u.avatar ?? "",
-      avatar: u.avatar ?? "",
-      credit: u.credit,
-      profileCompleted: u.profileCompleted,
-      verified: u.profileCompleted,
-      riskLevel: u.riskLevel,
-      referralCode: u.referralCode ?? "",
-      referredById: u.referredById ?? "",
-      lastLoginAt: u.lastLoginAt ? fa(u.lastLoginAt) : "—",
-      createdAt: fa(u.createdAt),
-      updatedAt: fa(u.updatedAt),
-    })),
-    creators: creators.map((c) => ({
-      id: c.id, name: c.brandName, brandName: c.brandName, title: c.brandName, status: c.status,
-      trustLevel: c.trustLevel, verificationStatus: c.verification, riskLevel: c.riskLevel,
-      ownerName: c.user?.name ?? "—", createdAt: fa(c.createdAt), updatedAt: fa(c.updatedAt),
-    })),
-    products: products.map((p) => ({
-      id: p.id, title: p.title, status: p.status, riskLevel: p.riskLevel, creatorId: p.creatorId ?? "",
-      ownerName: p.creatorName ?? "—", category: p.category ?? "—", slug: p.slug,
-      priceType: p.priceLabel ?? "—", createdAt: fa(p.createdAt), updatedAt: fa(p.updatedAt),
-    })),
-    needs: needs.map((n) => ({
-      id: n.id, title: n.title, status: n.status, riskLevel: n.riskLevel, authorUserId: n.authorUserId ?? "",
-      category: n.category ?? "—", stage: n.stage ?? undefined, createdAt: fa(n.createdAt), updatedAt: fa(n.updatedAt),
-    })),
-    ideas: [] as AnyRecord[], // ideas are merged into needs
-    campaigns: campaigns.map((c) => ({
-      id: c.id, title: c.title, status: c.status, riskLevel: c.riskLevel, creatorId: c.creatorId ?? "",
-      targetAmount: c.targetAmount ?? 0, currentAmount: c.currentAmount, supporterCount: c.supporterCount,
-      feePercent: c.feePercent, paymentMode: c.paymentEnabled ? "inside_ravaj" : "—",
-      createdAt: fa(c.createdAt), updatedAt: fa(c.updatedAt),
-    })),
-    payments: payments.map((p) => ({
-      id: p.id, title: p.title, status: p.status, amount: p.amount, method: p.method, userId: p.userId ?? "",
-      campaignId: p.campaignId ?? "", needId: p.needId ?? "", financialDocumentNumber: p.orderCode,
-      gatewayRef: p.gatewayRef ?? "", reconciliationStatus: p.mock ? "demo_excluded" : p.status === "success" ? "matched" : "—", paymentMode: p.mock ? "demo" : "real", riskLevel: "low",
-      createdAt: fa(p.createdAt), updatedAt: fa(p.updatedAt),
-    })),
-    comments: discussions.map((d) => {
-      const entityType = d.campaignId ? "campaign" : d.productId ? "product" : d.needId ? "need" : "unknown";
-      const entityId = d.campaignId ?? d.productId ?? d.needId ?? "";
-      const entity = d.campaign ?? d.product ?? d.need;
-      return {
-        id: d.id,
-        title: `${d.tag || "گفت‌وگو"} · ${entity?.title || entityId || "بدون مقصد"}`,
-        status: d.moderationStatus,
-        moderationStatus: d.moderationStatus,
-        entityType,
-        entityId,
-        entitySlug: entity?.slug ?? "",
-        entityTitle: entity?.title ?? "",
-        authorUserId: d.userId ?? "",
-        authorName: d.userName ?? d.user?.name ?? d.user?.phone ?? "کاربر رواج",
-        body: d.question,
-        originalBody: d.question,
-        tag: d.tag ?? "",
-        reportCount: d.reportCount,
-        replyCount: d.replies.length,
-        reports: d.reports,
-        riskLevel: d.reportCount >= 3 ? "high" : d.reportCount > 0 ? "medium" : "low",
-        coreDiscussion: true,
-        deleted: Boolean(d.deletedAt),
-        createdAt: fa(d.createdAt),
-        updatedAt: fa(d.editedAt ?? d.createdAt),
-      };
-    }),
-    campaignRewards: campaignRewards.map((r) => ({
-      id: r.id,
-      campaignId: r.campaignId,
-      title: r.title,
-      amount: r.amount,
-      capacity: r.capacity ?? "نامحدود",
-      claimed: r.reservedCount,
-      deliveryStatus: r.active ? "active" : "inactive",
-      kind: r.kind,
-      createdAt: fa(r.createdAt),
-      updatedAt: fa(r.updatedAt),
-    })),
-    supporters: campaignOrders.map((o) => ({
-      id: o.id,
-      campaignId: o.campaignId,
-      userId: o.userId ?? "مهمان",
-      userName: o.user?.name ?? o.user?.phone ?? o.recipientName ?? "همراه ناشناس",
-      rewardId: o.rewardId ?? "",
-      rewardTitle: o.reward?.title ?? "همراهی بدون هدیه",
-      paymentId: o.paymentId,
-      orderCode: o.payment.orderCode,
-      paymentStatus: o.payment.status,
-      amount: o.amount,
-      deliveryStatus: o.fulfillmentStatus,
-      recipientName: o.recipientName ?? "",
-      recipientPhone: o.recipientPhone ?? "",
-      shippingAddress: o.shippingAddress ?? "",
-      trackingCode: o.trackingCode ?? "",
-      carrier: o.carrier ?? "",
-      ticketIds: [],
-      realCampaignOrder: true,
-      createdAt: fa(o.createdAt),
-      updatedAt: fa(o.updatedAt),
-    })),
-    tickets: supportTickets.map((t) => {
-      const dbMessages = t.messages.map((m) => ({ id: m.id, sender: m.sender, body: m.body, createdAt: fa(m.createdAt) }));
-      return {
-        id: t.id,
-        title: t.subject,
-        subject: t.subject,
-        body: t.message,
-        status: t.status,
-        audienceType: "user",
-        audienceId: t.userId ?? "",
-        userId: t.userId ?? "",
-        audienceName: t.user?.name ?? t.user?.phone ?? "کاربر ناشناس",
-        ticketType: t.category ?? "support",
-        category: t.category ?? "support",
-        needsResponse: t.status !== "closed" && t.status !== "answered" && t.status !== "resolved",
-        priority: "normal",
-        riskLevel: "low",
-        channels: ["dashboard"],
-        reply: t.reply ?? "",
-        messages: normalizeTicketMessages(
-          t.id,
-          [
-            { id: `${t.id}-init`, sender: "user", body: t.message, createdAt: fa(t.createdAt), systemInitial: true },
-            ...dbMessages,
-          ],
-          t.reply ?? "",
-          t.updatedAt,
-        ),
-        createdAt: fa(t.createdAt),
-        updatedAt: fa(t.updatedAt),
-      };
-    }),
-    // ماژول‌های مالی از پرداخت‌های واقعی مشتق می‌شوند (جایگزین داده‌ی نمونه)
-    ...financials,
-    settlements: campaignSettlements.map((settlement) => ({
-      id: settlement.id,
-      title: `تسویه ${settlement.campaign.title}`,
-      status: settlement.status,
-      campaignId: settlement.campaignId,
-      grossAmount: settlement.grossAmount,
-      feeAmount: settlement.feeAmount,
-      netAmount: settlement.netAmount,
-      amount: settlement.netAmount,
-      refundedAmount: settlement.refundedAmount,
-      eligibleAt: settlement.eligibleAt ? fa(settlement.eligibleAt) : "—",
-      processedAt: settlement.processedAt ? fa(settlement.processedAt) : "—",
-      settledAt: settlement.settledAt ? fa(settlement.settledAt) : "—",
-      riskLevel: settlement.status === "rejected" ? "high" : "low",
-      priority: ["eligible", "processing"].includes(settlement.status) ? "important" : "normal",
-      createdAt: fa(settlement.createdAt),
-      updatedAt: fa(settlement.updatedAt),
-    })),
-  };
-}
-
-async function loadAdminRecords(): Promise<Record<string, AnyRecord[]>> {
-  const rows = await prisma.adminRecord.findMany();
-  const grouped: Record<string, AnyRecord[]> = {};
-  for (const r of rows) {
-    (grouped[r.entity] ??= []).push(r.data as AnyRecord);
-  }
-  return grouped;
-}
-
-async function loadAuditLogs(): Promise<AnyRecord[]> {
-  const audits = await prisma.adminAuditLog.findMany({ orderBy: { createdAt: "desc" }, take: 200 });
-  return audits.map((a) => ({
-    id: a.id, actorAdminId: a.actorEmail ?? a.actorAdminId ?? "system", actionType: a.actionType,
-    targetType: a.targetEntity, targetId: a.targetId, beforeValue: JSON.stringify(a.beforeValue ?? {}),
-    afterValue: JSON.stringify(a.afterValue ?? {}), reason: a.reason ?? "", ipAddress: a.ipAddress ?? "—",
-    userAgent: a.userAgent ?? "—", createdAt: a.createdAt.toISOString(),
-    hash: a.hash ?? undefined, previousHash: a.previousHash ?? undefined,
-  }));
-}
-
-export async function loadDb(): Promise<RavajTemplateDb> {
-  const [core, adminRecords, auditLogs] = await Promise.all([loadCore(), loadAdminRecords(), loadAuditLogs()]);
-
-  const db = {} as Record<string, AnyRecord[]>;
-  for (const key of Object.keys(ravajTemplateDb)) db[key] = [];
-  Object.assign(db, adminRecords);
-  Object.assign(db, core);
-
-  // تیکت‌ها دو منبع دارند: تیکت واقعی کاربران (`support_tickets`) و overlay/تیکت‌های
-  // مدیریتی در AdminRecord. این merge باعث می‌شود پاسخ، اولویت، ارجاع و یادداشت‌های
-  // ادمین روی تیکت واقعی هم دیده شود و تیکت admin-only هم از بین نرود.
-  if ((core as AnyRecord).tickets || adminRecords.tickets) {
-    const mergedTickets = new Map<string, AnyRecord>();
-    for (const ticket of ((core as AnyRecord).tickets ?? []) as AnyRecord[]) mergedTickets.set(String(ticket.id), { ...ticket, realTicket: true });
-    for (const ticket of (adminRecords.tickets ?? []) as AnyRecord[]) {
-      const id = String(ticket.id ?? ticket.recordId ?? "");
-      if (!id) continue;
-      const coreTicket: AnyRecord = mergedTickets.get(id) ?? {};
-      const adminTicket: AnyRecord = ticket;
-      const merged: AnyRecord = { ...coreTicket, ...adminTicket, id };
-      merged.messages = normalizeTicketMessages(
-        id,
-        [
-          ...((Array.isArray(coreTicket.messages) ? coreTicket.messages : []) as AnyRecord[]),
-          ...((Array.isArray(adminTicket.messages) ? adminTicket.messages : []) as AnyRecord[]),
-        ],
-        cleanStr(merged.reply || coreTicket.reply || adminTicket.reply),
-        merged.updatedAt,
-      );
-      mergedTickets.set(id, merged);
-    }
-    db.tickets = Array.from(mergedTickets.values()).sort((a, b) => String(b.updatedAt ?? "").localeCompare(String(a.updatedAt ?? "")));
-  }
-
-
-  // گفت‌وگوهای واقعی محصول/نیاز/همراهی منبع اصلی بخش کامنت ادمین هستند.
-  // رکوردهای admin-only نیز برای پیام‌هایی که ادمین مستقیماً ساخته نگه داشته می‌شوند.
-  const mergedComments = new Map<string, AnyRecord>();
-  for (const comment of (((core as AnyRecord).comments ?? []) as AnyRecord[])) {
-    const id = String(comment.id ?? "");
-    if (id) mergedComments.set(id, { ...comment, coreDiscussion: true });
-  }
-  for (const comment of (adminRecords.comments ?? [])) {
-    const id = String(comment.id ?? comment.recordId ?? "");
-    if (!id) continue;
-    mergedComments.set(id, { ...(mergedComments.get(id) ?? {}), ...comment, id });
-  }
-  db.comments = Array.from(mergedComments.values()).sort((a, b) => String(b.updatedAt ?? b.createdAt ?? "").localeCompare(String(a.updatedAt ?? a.createdAt ?? "")));
-
-  // Admin-only user profile overlay: the user page has fields that may not exist
-  // in the core public user table yet (email, internal note, restrictions, verification).
-  // Keep those values functional and auditable without forcing a generic form on users.
-  const userProfiles = adminRecords.userAdminProfiles ?? [];
-  const userMap = new Map<string, AnyRecord>();
-  for (const user of db.users ?? []) userMap.set(String(user.id), { ...user });
-  for (const profile of userProfiles) {
-    const id = String(profile.id ?? profile.userId ?? profile.recordId ?? "");
-    if (!id) continue;
-    const current = userMap.get(id);
-    userMap.set(id, {
-      ...(current ?? { id, createdAt: profile.createdAt, title: profile.name ?? id, adminOnly: true }),
-      ...profile,
-      id,
-      title: profile.title ?? profile.name ?? current?.title ?? current?.name ?? id,
-      name: profile.name ?? current?.name ?? profile.title ?? id,
-      maskedPhone: profile.maskedPhone ?? current?.maskedPhone ?? maskPhone(String(profile.phone ?? current?.phone ?? "")),
-      stats: { ...(current?.stats ?? {}), ...(profile.stats ?? {}) },
-    });
-  }
-  db.users = Array.from(userMap.values());
-  db.auditLogs = auditLogs;
-  return db as unknown as RavajTemplateDb;
-}
-
-
+// فهرست‌های ادمین مستقیماً و صفحه‌بندی‌شده از جداول اصلی/عملیاتی خوانده می‌شوند.
+// مسیر Hydrate سراسری حذف شده تا هیچ درخواست پنل کل دیتابیس را وارد حافظه نکند.
 
 export type AdminRecordMutationContext = {
   actorEmail?: string;
@@ -563,47 +215,57 @@ export async function updateAdminCampaignOrder(
   const orderId = cleanStr(id);
   if (!orderId) return { ok: false, status: 400, error: "شناسه سفارش معتبر نیست." };
 
-  const order = await prisma.campaignOrder.findUnique({
-    where: { id: orderId },
-    include: {
-      campaign: { select: { id: true, title: true, slug: true } },
-      reward: { select: { id: true, title: true, requiresShipping: true } },
-      payment: { select: { id: true, orderCode: true, status: true } },
-      user: { select: { id: true, name: true, phone: true } },
-    },
-  });
-  if (!order) return { ok: false, status: 404, error: "سفارش همراهی پیدا نشد." };
-
-  const requestedStatus = body.fulfillmentStatus ?? body.deliveryStatus ?? body.status;
-  const fulfillmentStatus = requestedStatus === undefined
-    ? order.fulfillmentStatus
-    : cleanStr(requestedStatus);
-  if (!(FULFILLMENT_STATUSES as readonly string[]).includes(fulfillmentStatus)) {
+  const requestedStatusValue = body.fulfillmentStatus ?? body.deliveryStatus ?? body.status;
+  const requestedStatus = requestedStatusValue === undefined ? null : cleanStr(requestedStatusValue);
+  if (requestedStatus !== null && !isFulfillmentStatus(requestedStatus)) {
     return { ok: false, status: 400, error: "وضعیت تحویل معتبر نیست." };
   }
 
-  const completed = ["delivered", "digital_delivered", "service_completed"].includes(fulfillmentStatus);
-  const before: AnyRecord = {
-    id: order.id,
-    campaignId: order.campaignId,
-    fulfillmentStatus: order.fulfillmentStatus,
-    trackingCode: order.trackingCode ?? "",
-    carrier: order.carrier ?? "",
-    fulfillmentNote: order.fulfillmentNote ?? "",
-    fulfilledAt: order.fulfilledAt?.toISOString() ?? null,
-  };
+  const outcome = await prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`campaign-order:${orderId}`}))`;
+    const order = await tx.campaignOrder.findUnique({
+      where: { id: orderId },
+      include: {
+        campaign: { select: { id: true, title: true, slug: true } },
+        reward: { select: { id: true, title: true, kind: true, requiresShipping: true } },
+        payment: { select: { id: true, orderCode: true, status: true } },
+        user: { select: { id: true, name: true, phone: true } },
+      },
+    });
+    if (!order) return { ok: false as const, status: 404, error: "سفارش همراهی پیدا نشد." };
+    if (!isFulfillmentStatus(order.fulfillmentStatus)) {
+      return { ok: false as const, status: 409, error: "وضعیت فعلی سفارش قدیمی یا نامعتبر است و باید ابتدا توسط عملیات اصلاح داده بررسی شود." };
+    }
 
-  const trackingCode = body.trackingCode !== undefined ? cleanStr(body.trackingCode) : (order.trackingCode ?? "");
-  const requiresShipping = order.rewardRequiresShipping || Boolean(order.reward?.requiresShipping);
-  if (fulfillmentStatus === "shipped" && requiresShipping && !trackingCode) {
-    return { ok: false, status: 400, error: "برای هدیه فیزیکی کد رهگیری لازم است." };
-  }
-  const releasedStatuses = ["canceled", "returned"];
-  const wasReleased = releasedStatuses.includes(order.fulfillmentStatus);
-  const becomesReleased = releasedStatuses.includes(fulfillmentStatus);
-  const updated = await prisma.$transaction(async (tx) => {
-    const saved = await tx.campaignOrder.update({
-      where: { id: order.id },
+    const fulfillmentStatus = (requestedStatus ?? order.fulfillmentStatus) as FulfillmentStatus;
+    const statusChanged = fulfillmentStatus !== order.fulfillmentStatus;
+    if (statusChanged) {
+      const transition = canTransitionFulfillment({
+        from: order.fulfillmentStatus,
+        to: fulfillmentStatus,
+        rewardKind: order.rewardKind ?? order.reward?.kind ?? "donation",
+        paymentStatus: order.payment.status,
+      });
+      if (!transition.ok) return { ok: false as const, status: 409, error: transition.reason };
+    }
+
+    const trackingCode = body.trackingCode !== undefined ? cleanStr(body.trackingCode) : (order.trackingCode ?? "");
+    const requiresShipping = order.rewardRequiresShipping || Boolean(order.reward?.requiresShipping);
+    if (fulfillmentStatus === "shipped" && requiresShipping && !trackingCode) {
+      return { ok: false as const, status: 400, error: "برای هدیه فیزیکی کد رهگیری لازم است." };
+    }
+
+    const before: AnyRecord = {
+      id: order.id,
+      campaignId: order.campaignId,
+      fulfillmentStatus: order.fulfillmentStatus,
+      trackingCode: order.trackingCode ?? "",
+      carrier: order.carrier ?? "",
+      fulfillmentNote: order.fulfillmentNote ?? "",
+      fulfilledAt: order.fulfilledAt?.toISOString() ?? null,
+    };
+    const changed = await tx.campaignOrder.updateMany({
+      where: { id: order.id, fulfillmentStatus: order.fulfillmentStatus },
       data: {
         fulfillmentStatus,
         trackingCode: trackingCode || null,
@@ -611,25 +273,33 @@ export async function updateAdminCampaignOrder(
         fulfillmentNote: body.fulfillmentNote !== undefined || body.note !== undefined
           ? cleanStr(body.fulfillmentNote ?? body.note) || null
           : order.fulfillmentNote,
-        fulfilledAt: completed ? (order.fulfilledAt ?? new Date()) : null,
+        fulfilledAt: COMPLETED_FULFILLMENT_STATUSES.includes(fulfillmentStatus)
+          ? (order.fulfilledAt ?? new Date())
+          : null,
       },
+    });
+    if (changed.count !== 1) {
+      return { ok: false as const, status: 409, error: "وضعیت سفارش هم‌زمان تغییر کرد؛ صفحه را تازه کن." };
+    }
+
+    // Reservations are derived from successful, non-released orders. Admin
+    // updates therefore cannot blindly re-open a canceled reward beyond its
+    // capacity or desynchronize the campaign counters.
+    await reconcileCampaignFinancials(tx, order.campaignId);
+    const updated = await tx.campaignOrder.findUniqueOrThrow({
+      where: { id: order.id },
       include: {
         campaign: { select: { id: true, title: true, slug: true } },
-        reward: { select: { id: true, title: true, requiresShipping: true } },
+        reward: { select: { id: true, title: true, kind: true, requiresShipping: true } },
         payment: { select: { id: true, orderCode: true, status: true } },
         user: { select: { id: true, name: true, phone: true } },
       },
     });
-    if (order.rewardId && wasReleased !== becomesReleased) {
-      if (becomesReleased) {
-        await tx.campaignReward.updateMany({ where: { id: order.rewardId, reservedCount: { gt: 0 } }, data: { reservedCount: { decrement: 1 } } });
-      } else {
-        await tx.campaignReward.update({ where: { id: order.rewardId }, data: { reservedCount: { increment: 1 } } });
-      }
-    }
-    return saved;
-  });
+    return { ok: true as const, order, updated, before, statusChanged };
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
 
+  if (!outcome.ok) return outcome;
+  const { order, updated, before, statusChanged } = outcome;
   const data: AnyRecord = {
     id: updated.id,
     campaignId: updated.campaignId,
@@ -667,7 +337,7 @@ export async function updateAdminCampaignOrder(
     reason: cleanStr(body.reason) || cleanStr(body.adminNote) || "به‌روزرسانی وضعیت تحویل سفارش همراهی",
   });
 
-  if (updated.userId && order.fulfillmentStatus !== updated.fulfillmentStatus) {
+  if (updated.userId && statusChanged) {
     await dbCreateNotification({
       userId: updated.userId,
       type: "campaign_order_status",
@@ -1654,7 +1324,6 @@ const CORE_DELEGATE: Partial<Record<EntityKind, { update: (id: string, status: s
   payments: { find: (id) => prisma.payment.findUnique({ where: { id }, select: { status: true } }) as never, update: (id, status) => prisma.payment.update({ where: { id }, data: { status: status as never } }) },
   users: { find: (id) => prisma.user.findUnique({ where: { id }, select: { status: true } }) as never, update: (id, status) => prisma.user.update({ where: { id }, data: { status } }) },
   creators: { find: (id) => prisma.creator.findUnique({ where: { id }, select: { status: true } }) as never, update: (id, status) => prisma.creator.update({ where: { id }, data: { status } }) },
-  settlements: { find: (id) => prisma.campaignSettlement.findUnique({ where: { id }, select: { status: true } }) as never, update: (id, status) => prisma.campaignSettlement.update({ where: { id }, data: { status, ...(status === "settled" ? { settledAt: new Date(), processedAt: new Date() } : status === "processing" ? { processedAt: new Date() } : {}) } }) },
 };
 
 type ActionParams = {
@@ -1706,6 +1375,9 @@ async function currentActionStatus(entity: EntityKind, id: string) {
 
 export async function applyAction(params: ActionParams) {
   const { entity, id } = params;
+  if (entity === "settlements") {
+    throw new Error("تسویه فقط از مسیر اختصاصی و با مرجع مالی قابل تغییر است.");
+  }
   let beforeStatus = "active";
   let afterStatus = params.nextStatus ?? "";
 
@@ -1721,6 +1393,7 @@ export async function applyAction(params: ActionParams) {
     const current = await currentActionStatus(entity, id);
     if (!current) return { notFound: true as const };
     beforeStatus = current.status;
+    const actionPermission = permissionRequirementForEntityAction(entity, params.decisionType);
     const approval = await createApprovalRequest({
       actionKind: "admin.entity_action",
       targetEntity: String(entity),
@@ -1736,11 +1409,8 @@ export async function applyAction(params: ActionParams) {
         nextStatus: params.nextStatus,
         expectedStatus: beforeStatus,
       },
-      requiredPermissions: requiredPermissionsForSlug(
-        ENTITY_TO_SLUG[entity as keyof typeof ENTITY_TO_SLUG],
-        String(params.decisionType ?? "").toLowerCase().includes("delete") ? "delete" : "update",
-      ),
-      permissionMode: "any",
+      requiredPermissions: actionPermission.required,
+      permissionMode: actionPermission.mode,
       requestedByAdminId: params.actorAdminId ?? "unknown",
       requestedByEmail: params.actorEmail ?? "unknown",
       requestIp: params.ipAddress,
@@ -1794,14 +1464,17 @@ export async function applyAction(params: ActionParams) {
       beforeStatus = current.status;
       afterStatus = params.nextStatus || nextStatusFor(entity, beforeStatus);
       if (validStatusFor(entity, afterStatus)) {
-        if (entity === "payments" && beforeStatus === "success" && afterStatus === "failed") {
-          throw new Error("پرداخت موفق را نمی‌توان ناموفق کرد؛ برای بازگرداندن اثر مالی از عملیات بازپرداخت استفاده کن.");
-        }
-        if (entity === "payments" && afterStatus === "refunded" && beforeStatus !== "refunded") {
-          await prisma.$transaction(
-            (tx) => refundPaymentAndReconcile(tx, id, { reason: params.reasonCode || params.internalNote || "admin_refund" }),
-            { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
-          );
+        if (entity === "payments") {
+          const transition = canAdminTransitionPaymentStatus({ from: beforeStatus, to: afterStatus });
+          if (!transition.ok) throw new Error(transition.reason);
+          if (!transition.idempotent && afterStatus === "refunded") {
+            await prisma.$transaction(
+              (tx) => refundPaymentAndReconcile(tx, id, { reason: params.reasonCode || params.internalNote || "admin_refund" }),
+              { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
+            );
+          } else if (!transition.idempotent) {
+            await delegate.update(id, afterStatus);
+          }
         } else {
           await delegate.update(id, afterStatus);
         }

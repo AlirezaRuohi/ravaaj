@@ -6,6 +6,7 @@ import {
   calculateSettlement,
   campaignLifecycleLabel,
   canAcceptCampaignPayment,
+  canTransitionFulfillment,
   closeCampaign,
   formatCampaignMoney,
   isPublicCampaignLifecycle,
@@ -55,4 +56,16 @@ test("public lifecycle includes stopped and failed campaigns but not drafts", ()
 test("campaign money is consistently labeled as toman", () => {
   assert.equal(CAMPAIGN_CURRENCY, "IRT");
   assert.match(formatCampaignMoney(125_000), /تومان/);
+});
+
+
+test("fulfillment state machine rejects resurrection and wrong reward flows", () => {
+  assert.equal(canTransitionFulfillment({ from: "canceled", to: "shipped", rewardKind: "physical", paymentStatus: "success" }).ok, false);
+  assert.equal(canTransitionFulfillment({ from: "pending_preparation", to: "digital_ready", rewardKind: "physical", paymentStatus: "success" }).ok, false);
+  assert.equal(canTransitionFulfillment({ from: "pending_preparation", to: "ready_to_ship", rewardKind: "physical", paymentStatus: "failed" }).ok, false);
+});
+
+test("fulfillment state machine permits only the next valid step", () => {
+  assert.deepEqual(canTransitionFulfillment({ from: "pending_preparation", to: "ready_to_ship", rewardKind: "physical", paymentStatus: "success" }), { ok: true, idempotent: false });
+  assert.deepEqual(canTransitionFulfillment({ from: "shipped", to: "shipped", rewardKind: "physical", paymentStatus: "success" }), { ok: true, idempotent: true });
 });

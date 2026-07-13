@@ -78,6 +78,7 @@ export const ROUTE_POLICIES: Record<string, RoutePolicy> = {
 };
 
 const EXTRA_ENTITY_TO_SLUG: Partial<Record<keyof RavajTemplateDb, string>> = {
+  admins: "roles",
   productVersions: "products",
   campaignRewards: "campaigns",
   campaignMilestones: "campaigns",
@@ -105,6 +106,53 @@ const OPERATION_PERMISSIONS: Record<string, string[]> = {
   confirmExternalRefund: ["payments.refund"],
 };
 
+type EntityActionPermission = { required: string[]; mode: "any" | "all" };
+
+const ENTITY_ACTION_PERMISSIONS: Partial<Record<keyof RavajTemplateDb, Record<string, EntityActionPermission>>> = {
+  payments: {
+    refund: { required: ["payments.refund"], mode: "all" },
+    fail: { required: ["payments.flag"], mode: "all" },
+  },
+  manualPayments: {
+    verify: { required: ["payments.verify"], mode: "all" },
+    link: { required: ["payments.verify"], mode: "all" },
+    suspicious: { required: ["payments.flag"], mode: "all" },
+  },
+  refunds: {
+    review: { required: ["refunds.update"], mode: "all" },
+    approve: { required: ["payments.refund"], mode: "all" },
+    complete: { required: ["payments.refund"], mode: "all" },
+    reject: { required: ["refunds.update"], mode: "all" },
+  },
+  reconciliationCases: {
+    match: { required: ["reconciliation.manage"], mode: "all" },
+    investigate: { required: ["reconciliation.manage"], mode: "all" },
+    close: { required: ["reconciliation.manage"], mode: "all" },
+  },
+  ledgerEntries: {
+    post: { required: ["ledger.manage"], mode: "all" },
+    void: { required: ["ledger.manage"], mode: "all" },
+  },
+  users: {
+    activate: { required: ["users.edit"], mode: "all" },
+    suspend: { required: ["users.suspend"], mode: "all" },
+    ban: { required: ["users.suspend"], mode: "all" },
+  },
+  creators: {
+    verify: { required: ["creators.verify"], mode: "all" },
+    restrict: { required: ["creators.restrict"], mode: "all" },
+    activate: { required: ["creators.verify"], mode: "all" },
+  },
+};
+
+const GENERIC_ADMIN_ACTION_ENTITIES = new Set<keyof RavajTemplateDb>([
+  "reviewQueues", "products", "productEditRequests", "mediaAssets", "needs", "ideas",
+  "campaigns", "users", "creators", "comments", "signals", "messageThreads", "tickets",
+  "complaints", "evidenceVault", "riskFlags", "payments", "manualPayments", "refunds",
+  "reconciliationCases", "ledgerEntries", "communicationCampaigns", "badges", "tags",
+  "banners", "todayItems", "promotions", "incidents",
+]);
+
 function roleKey(role?: string | null) {
   return String(role ?? "").trim();
 }
@@ -112,6 +160,8 @@ function roleKey(role?: string | null) {
 function unique(values: string[]) {
   return Array.from(new Set(values.filter(Boolean)));
 }
+
+const DENY_PERMISSION = "__admin_route_not_allowed__";
 
 export function permissionsForSession(session: Pick<AdminSession, "role" | "permissions"> | null | undefined): string[] {
   if (!session) return [];
@@ -121,12 +171,13 @@ export function permissionsForSession(session: Pick<AdminSession, "role" | "perm
 }
 
 export function hasPermission(session: Pick<AdminSession, "role" | "permissions"> | null | undefined, required: string | string[]): boolean {
-  const requirements = Array.isArray(required) ? required : [required];
-  if (!requirements.length) return true;
+  const requirements = (Array.isArray(required) ? required : [required]).map((value) => value.trim()).filter(Boolean);
+  // Permission checks must fail closed. An empty requirement list usually means
+  // a route/entity was not mapped, not that every admin should be allowed.
+  if (!requirements.length || requirements.includes(DENY_PERMISSION)) return false;
   const permissions = permissionsForSession(session);
   if (permissions.includes("*")) return true;
   return requirements.some((need) => {
-    if (!need) return true;
     if (permissions.includes(need)) return true;
     const [scope] = need.split(".");
     if (permissions.includes(`${scope}.*`)) return true;
@@ -142,14 +193,15 @@ export function hasEveryPermission(
   session: Pick<AdminSession, "role" | "permissions"> | null | undefined,
   required: string[],
 ): boolean {
-  return required.every((permission) => hasPermission(session, permission));
+  return required.length > 0 && required.every((permission) => hasPermission(session, permission));
 }
 
 export function requiredPermissionsForSlug(slug: string | undefined, mode: PermissionMode = "read"): string[] {
-  if (!slug) return [];
+  if (!slug) return [DENY_PERMISSION];
   const policy = ROUTE_POLICIES[slug];
-  if (!policy) return [];
-  return policy[mode] ?? policy.read;
+  if (!policy) return [DENY_PERMISSION];
+  const permissions = policy[mode] ?? policy.read;
+  return permissions.length ? permissions : [DENY_PERMISSION];
 }
 
 export function canAccessAdminRoute(session: AdminSession | null | undefined, slug?: string, mode: PermissionMode = "read") {
@@ -196,10 +248,33 @@ export function checkOperationAccess(session: AdminSession | null | undefined, o
   return denied(required, session ?? null);
 }
 
+export function isKnownAdminEntity(entity: unknown): entity is keyof RavajTemplateDb {
+  return typeof entity === "string" && Object.prototype.hasOwnProperty.call(ENTITY_TO_SLUG, entity);
+}
+
+export function isGenericAdminActionEntity(entity: unknown): entity is keyof RavajTemplateDb {
+  return isKnownAdminEntity(entity) && GENERIC_ADMIN_ACTION_ENTITIES.has(entity);
+}
+
+export function permissionRequirementForEntityAction(
+  entity: keyof RavajTemplateDb | string | undefined,
+  decisionType?: string,
+): EntityActionPermission {
+  if (!isGenericAdminActionEntity(entity)) return { required: [DENY_PERMISSION], mode: "all" };
+  const decision = String(decisionType ?? "").trim().toLowerCase();
+  const specialized = ENTITY_ACTION_PERMISSIONS[entity]?.[decision];
+  if (specialized) return specialized;
+  const slug = ENTITY_TO_SLUG[entity];
+  const destructive = decision.includes("delete") || decision.includes("remove");
+  return { required: requiredPermissionsForSlug(slug, destructive ? "delete" : "update"), mode: "any" };
+}
+
 export function checkEntityActionAccess(session: AdminSession | null | undefined, entity: keyof RavajTemplateDb | string | undefined, decisionType?: string): true | PermissionCheck {
-  const slug = ENTITY_TO_SLUG[entity as keyof RavajTemplateDb];
-  const destructive = String(decisionType ?? "").toLowerCase().includes("delete") || String(decisionType ?? "").toLowerCase().includes("remove");
-  return checkSlugAccess(session, slug, destructive ? "delete" : "update");
+  const requirement = permissionRequirementForEntityAction(entity, decisionType);
+  const allowed = requirement.mode === "all"
+    ? hasEveryPermission(session, requirement.required)
+    : hasPermission(session, requirement.required);
+  return allowed ? true : denied(requirement.required, session ?? null);
 }
 
 export function filterDbByPermissions<T extends Partial<RavajTemplateDb>>(db: T, session: AdminSession): Partial<T> {

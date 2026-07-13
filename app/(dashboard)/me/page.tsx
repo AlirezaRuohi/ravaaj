@@ -103,6 +103,7 @@ import { SHORTCUT_VIEWS, DEFAULT_SHORTCUTS, MAX_SHORTCUTS, type ShortcutView } f
 import { MEDIA_UPLOAD_RULES, UploadRulesDialog, isProbablyUploadedMediaUrl, mediaFileNameFromUrl, validateUploadFile, type UploadRule } from "@/components/media/UploadRulesDialog";
 import { DashboardToastHost, showDashboardToast } from "@/components/dashboard/DashboardToast";
 import { ResilientImage } from "@/components/media/ResilientImage";
+import { CardGridSkeleton, Paginator, usePaginated } from "./_components/DashboardCollectionUi";
 
 const dashboardFormLoading = () => (
   <div className="dashboard-card p-8 text-center text-sm font-black text-slate-400">در حال بارگذاری فرم…</div>
@@ -7249,72 +7250,6 @@ function EditEntityModal({ heading, fields, initial, onSave, onCancel }: { headi
         </div>
       </div>
     </ModalPortal>
-  );
-}
-
-// صفحه‌بندیِ سادهٔ قابل‌استفادهٔ مجدد در همهٔ گریدهای داشبورد
-function usePaginated<T>(items: T[], perPage: number) {
-  const [page, setPage] = useState(1);
-  const pageCount = Math.max(1, Math.ceil(items.length / perPage));
-  const safePage = Math.min(page, pageCount);
-  const start = (safePage - 1) * perPage;
-  const pageItems = items.slice(start, start + perPage);
-  return { page: safePage, setPage, pageCount, pageItems, start, total: items.length };
-}
-
-function Paginator({ page, pageCount, onChange, total, perPage }: { page: number; pageCount: number; onChange: (p: number) => void; total: number; perPage: number }) {
-  if (pageCount <= 1) return null;
-  const from = (page - 1) * perPage + 1;
-  const to = Math.min(page * perPage, total);
-  const pages = Array.from({ length: pageCount }, (_, i) => i + 1);
-  return (
-    <div className="mt-4 flex flex-col items-center justify-between gap-3 rounded-2xl border border-violet-100 bg-white px-4 py-3 sm:flex-row">
-      <p className="text-[11px] font-black text-slate-500">نمایش {toFa(from)} تا {toFa(to)} از {toFa(total)} مورد</p>
-      <div className="flex items-center gap-1.5">
-        <button type="button" disabled={page === 1} onClick={() => onChange(page - 1)} className="grid h-8 w-8 place-items-center rounded-xl border border-violet-100 bg-white text-violet-700 transition hover:bg-violet-50 disabled:cursor-not-allowed disabled:opacity-40"><ChevronRight className="h-4 w-4" /></button>
-        {pages.map((p) => (
-          <button key={p} type="button" onClick={() => onChange(p)} className={cn("h-8 min-w-8 rounded-xl px-2 text-xs font-black transition", p === page ? "bg-[#35108E] text-white" : "border border-violet-100 bg-white text-violet-700 hover:bg-violet-50")}>{toFa(p)}</button>
-        ))}
-        <button type="button" disabled={page === pageCount} onClick={() => onChange(page + 1)} className="grid h-8 w-8 place-items-center rounded-xl border border-violet-100 bg-white text-violet-700 transition hover:bg-violet-50 disabled:cursor-not-allowed disabled:opacity-40"><ChevronLeft className="h-4 w-4" /></button>
-      </div>
-    </div>
-  );
-}
-
-// اسکلت گرید کارت‌ها — هم‌شکل و هم‌ارتفاعِ کارت‌های واقعی تا هنگام بارگذاری
-// صفحه نپرد و انتقال به محتوای واقعی نرم باشد (به‌جای یک خط «در حال بارگذاری…»).
-// compact برای کارت‌های ردیفی کوتاه (مثل یادآوری‌های لانچ) است.
-function CardGridSkeleton({ count = 3, compact = false }: { count?: number; compact?: boolean }) {
-  if (compact) {
-    return (
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        {Array.from({ length: count }).map((_, i) => (
-          <div key={i} className="flex min-h-[72px] items-center gap-3 rounded-2xl border border-slate-100 bg-white p-4">
-            <span className="h-10 w-10 shrink-0 animate-pulse rounded-2xl bg-slate-100" />
-            <div className="min-w-0 flex-1 space-y-2">
-              <span className="block h-3.5 w-2/3 animate-pulse rounded bg-slate-100" />
-              <span className="block h-3 w-1/3 animate-pulse rounded bg-slate-100" />
-            </div>
-          </div>
-        ))}
-      </div>
-    );
-  }
-  return (
-    <div className="grid items-stretch gap-3 sm:grid-cols-2 xl:grid-cols-3">
-      {Array.from({ length: count }).map((_, i) => (
-        <div key={i} className="flex h-full min-h-[150px] flex-col rounded-2xl border border-slate-100 bg-white p-4">
-          <div className="mb-2 flex items-center gap-2">
-            <span className="h-9 w-9 shrink-0 animate-pulse rounded-xl bg-slate-100" />
-            <span className="h-4 w-14 animate-pulse rounded-full bg-slate-100" />
-          </div>
-          <span className="h-3.5 w-3/4 animate-pulse rounded bg-slate-100" />
-          <span className="mt-2 h-3 w-full animate-pulse rounded bg-slate-100" />
-          <span className="mt-1.5 h-3 w-2/3 animate-pulse rounded bg-slate-100" />
-          <span className="mt-auto block h-3 w-16 animate-pulse rounded bg-slate-100" />
-        </div>
-      ))}
-    </div>
   );
 }
 

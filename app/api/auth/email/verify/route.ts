@@ -8,6 +8,7 @@ import {
   linkVerifiedEmail,
 } from "@/lib/auth/account-merge";
 import { prisma } from "@/lib/db/prisma";
+import { isEmailLoginEnabled } from "@/lib/config/email-features";
 import { publicUser } from "@/lib/auth/user-payload";
 import {
   consumeRateLimit,
@@ -24,6 +25,7 @@ const otpIdentity = (userId: string, email: string) =>
   `account-email:${userId}:${email}`;
 
 export async function POST(request: Request) {
+  if (!isEmailLoginEnabled()) return NextResponse.json({ message: "ورود و تأیید ایمیلی در حال حاضر فعال نیست." }, { status: 503 });
   const userId = await getSessionUserId();
   if (!userId)
     return NextResponse.json({ message: "ابتدا وارد شو." }, { status: 401 });

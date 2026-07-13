@@ -54,6 +54,27 @@ function normalizeIdempotencyKey(request: Request, body: PaymentBody, userId: st
   return crypto.createHash("sha256").update(`${userId ?? "guest"}:${supplied}`).digest("hex");
 }
 
+function canonicalJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
+  if (value && typeof value === "object") {
+    const entries = Object.entries(value as Record<string, unknown>)
+      .filter(([key]) => key !== "idempotencyKey")
+      .sort(([left], [right]) => left.localeCompare(right));
+    return `{${entries.map(([key, item]) => `${JSON.stringify(key)}:${canonicalJson(item)}`).join(",")}}`;
+  }
+  return JSON.stringify(value) ?? "null";
+}
+
+function requestFingerprint(body: PaymentBody) {
+  return crypto.createHash("sha256").update(canonicalJson(body)).digest("hex");
+}
+
+function jsonObject(value: Prisma.JsonValue | null | undefined): Record<string, unknown> {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : {};
+}
+
 function validIranPhone(value: string) {
   const normalized = value.replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit))).replace(/\D/g, "");
   return /^(?:98|0)?9\d{9}$/.test(normalized);
@@ -74,8 +95,22 @@ export async function POST(request: Request) {
     return NextResponse.json({ message: "شناسه یکتای پرداخت ارسال نشده است؛ صفحه را تازه کن و دوباره تلاش کن." }, { status: 400 });
   }
 
-  const duplicate = await prisma.payment.findUnique({ where: { idempotencyKey }, select: { orderCode: true, status: true } });
+  const fingerprint = requestFingerprint(body);
+  const hasCampaignTarget = Boolean(clean(body.campaignId) || clean(body.campaignSlug));
+  const hasNeedTarget = Boolean(clean(body.needSlug));
+  if (hasCampaignTarget === hasNeedTarget) {
+    return NextResponse.json({ message: "هر پرداخت باید دقیقاً یک هدف داشته باشد: نیاز یا همراهی." }, { status: 400 });
+  }
+
+  const duplicate = await prisma.payment.findUnique({
+    where: { idempotencyKey },
+    select: { orderCode: true, status: true, metadata: true },
+  });
   if (duplicate) {
+    const storedFingerprint = jsonObject(duplicate.metadata).requestFingerprint;
+    if (typeof storedFingerprint === "string" && storedFingerprint !== fingerprint) {
+      return NextResponse.json({ message: "این شناسه پرداخت قبلاً برای درخواست دیگری استفاده شده است؛ دوباره تلاش کن." }, { status: 409 });
+    }
     return NextResponse.json({ ok: true, duplicate: true, orderCode: duplicate.orderCode, status: duplicate.status, redirectTo: receiptHref(duplicate.status, duplicate.orderCode) });
   }
   const gateway = await getAuthorizedPaymentGateway(clean(body.gatewayKey, 40), userId);
@@ -133,7 +168,7 @@ export async function POST(request: Request) {
 
     const kind = normalizeRewardKind(reward.kind);
     const needsShipping = reward.requiresShipping || rewardNeedsShipping(kind);
-    if (needsShipping) {
+    if (status === PaymentStatus.success && needsShipping) {
       if (clean(body.recipientName, 120).length < 3) return NextResponse.json({ message: "نام گیرنده را کامل وارد کن." }, { status: 400 });
       if (!validIranPhone(clean(body.recipientPhone, 30))) return NextResponse.json({ message: "شماره همراه گیرنده معتبر نیست." }, { status: 400 });
       if (reward.addressRequired && clean(body.shippingAddress, 800).length < 10) return NextResponse.json({ message: "نشانی تحویل را کامل وارد کن." }, { status: 400 });
@@ -165,15 +200,76 @@ export async function POST(request: Request) {
   const displayName = privacyMode === "display_name" ? clean(body.publicDisplayName, 80) : privacyMode === "public" ? clean(payer?.name, 80) : null;
 
   class CapacityError extends Error {}
+  class PaymentTargetChangedError extends Error {}
   let payment: { id: string; orderCode: string; status: PaymentStatus };
   try {
     payment = await prisma.$transaction(async (tx) => {
-      if (status === PaymentStatus.success && reward && reward.id !== "open-support") {
-        const reserved = await tx.campaignReward.updateMany({
-          where: { id: reward.id, active: true, ...(reward.capacity == null ? {} : { reservedCount: { lt: reward.capacity } }) },
-          data: { reservedCount: { increment: 1 } },
+      // The public availability check above is only an early UX guard. The
+      // authoritative decision is repeated after taking the same finance lock
+      // used by lifecycle closing/refunds, so a payment cannot slip in after a
+      // campaign ends or while its reward is being changed.
+      if (campaignId) {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`campaign-finance:${campaignId}`}))`;
+        const currentCampaign = await tx.campaign.findUnique({
+          where: { id: campaignId },
+          select: { status: true, lifecycleStatus: true, paymentEnabled: true, endAt: true },
         });
-        if (reserved.count !== 1) throw new CapacityError();
+        if (!currentCampaign || !isPublicReviewStatus(currentCampaign.status)) throw new PaymentTargetChangedError();
+        const currentAccess = canAcceptCampaignPayment({
+          lifecycleStatus: currentCampaign.lifecycleStatus,
+          paymentEnabled: currentCampaign.paymentEnabled,
+          endAt: currentCampaign.endAt,
+        });
+        if (!currentAccess.ok) throw new PaymentTargetChangedError(currentAccess.reason);
+
+        if (reward && reward.id !== "open-support") {
+          const currentReward = await tx.campaignReward.findFirst({
+            where: { id: reward.id, campaignId, active: true },
+            select: {
+              amount: true,
+              capacity: true,
+              kind: true,
+              requiresShipping: true,
+              addressRequired: true,
+            },
+          });
+          if (
+            !currentReward
+            || currentReward.amount !== reward.amount
+            || currentReward.capacity !== reward.capacity
+            || currentReward.kind !== reward.kind
+            || currentReward.requiresShipping !== reward.requiresShipping
+            || currentReward.addressRequired !== reward.addressRequired
+          ) {
+            throw new PaymentTargetChangedError();
+          }
+          if (status === PaymentStatus.success) {
+            const reserved = await tx.campaignReward.updateMany({
+              where: {
+                id: reward.id,
+                campaignId,
+                active: true,
+                ...(currentReward.capacity == null ? {} : { reservedCount: { lt: currentReward.capacity } }),
+              },
+              data: { reservedCount: { increment: 1 } },
+            });
+            if (reserved.count !== 1) throw new CapacityError();
+          }
+        }
+      }
+
+      if (needId) {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`need-payment:${needId}`}))`;
+        const currentNeed = await tx.need.findUnique({
+          where: { id: needId },
+          select: { status: true, metadata: true },
+        });
+        const currentNeedMeta = currentNeed?.metadata && typeof currentNeed.metadata === "object" && !Array.isArray(currentNeed.metadata)
+          ? currentNeed.metadata as Record<string, unknown>
+          : {};
+        if (!currentNeed || !isPublicReviewStatus(currentNeed.status) || currentNeedMeta.allowPublic === false) {
+          throw new PaymentTargetChangedError();
+        }
       }
 
       const existingInteraction = status === PaymentStatus.success
@@ -220,6 +316,7 @@ export async function POST(request: Request) {
             rewardId: reward?.id ?? null,
             rewardTitle: reward?.title ?? null,
             interactionCreatedByPayment: status === PaymentStatus.success && !existingInteraction,
+            requestFingerprint: fingerprint,
           },
           verifiedAt: status === PaymentStatus.success ? new Date() : null,
           failedAt: status === PaymentStatus.failed ? new Date() : null,
@@ -227,7 +324,7 @@ export async function POST(request: Request) {
         select: { id: true, orderCode: true, status: true },
       });
 
-      if (campaignId) {
+      if (campaignId && status === PaymentStatus.success) {
         await tx.campaignOrder.create({
           data: {
             campaignId,
@@ -244,7 +341,7 @@ export async function POST(request: Request) {
             rewardAddressRequired: reward?.addressRequired ?? false,
             rewardCapacity: reward?.capacity ?? null,
             amount,
-            fulfillmentStatus: status === PaymentStatus.success ? "pending_preparation" : "canceled",
+            fulfillmentStatus: "pending_preparation",
             privacyMode,
             hideAmount: Boolean(body.hideAmount),
             publicDisplayName: displayName,
@@ -274,13 +371,25 @@ export async function POST(request: Request) {
         await reconcileNeedFinancials(tx, entitySlug);
       }
       return created;
-    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
   } catch (error) {
     if (error instanceof CapacityError) return NextResponse.json({ message: "ظرفیت این هدیه تکمیل شده است؛ سطح دیگری را انتخاب کن." }, { status: 409 });
+    if (error instanceof PaymentTargetChangedError) {
+      return NextResponse.json({ message: error.message || "وضعیت همراهی، نیاز یا هدیه تغییر کرده است؛ صفحه را تازه کن." }, { status: 409 });
+    }
     const code = error && typeof error === "object" && "code" in error ? String(error.code) : "";
     if (code === "P2002") {
-      const existing = await prisma.payment.findUnique({ where: { idempotencyKey }, select: { orderCode: true, status: true } });
-      if (existing) return NextResponse.json({ ok: true, duplicate: true, orderCode: existing.orderCode, status: existing.status, redirectTo: receiptHref(existing.status, existing.orderCode) });
+      const existing = await prisma.payment.findUnique({
+        where: { idempotencyKey },
+        select: { orderCode: true, status: true, metadata: true },
+      });
+      if (existing) {
+        const storedFingerprint = jsonObject(existing.metadata).requestFingerprint;
+        if (typeof storedFingerprint === "string" && storedFingerprint !== fingerprint) {
+          return NextResponse.json({ message: "این شناسه پرداخت هم‌زمان برای درخواست دیگری استفاده شد؛ دوباره تلاش کن." }, { status: 409 });
+        }
+        return NextResponse.json({ ok: true, duplicate: true, orderCode: existing.orderCode, status: existing.status, redirectTo: receiptHref(existing.status, existing.orderCode) });
+      }
     }
     if (code === "P2034") return NextResponse.json({ message: "ثبت هم‌زمان دیگری انجام شد؛ دوباره تلاش کن." }, { status: 409 });
     throw error;

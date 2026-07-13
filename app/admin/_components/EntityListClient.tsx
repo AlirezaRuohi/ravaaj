@@ -3,8 +3,11 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { AdminTable, AdminToast, Badge, Button, Card, DecisionDrawer, EmptyState, FilterBar, MetricCard, PageHeader, PermissionNotice, RiskBadge, StatusBadge } from "./AdminPrimitives";
+import { AdminPagination } from "./AdminPagination";
+import { useDebouncedValue } from "../_hooks/useDebouncedValue";
 import { getRisk, getStatus, routeBySlug, type AnyRecord } from "../_lib/admin-config";
 import type { EntityKind } from "../_data/ravaj-template-db";
+import { submitAdminDecisionRequest } from "../_lib/admin-decision-client";
 
 export function EntityListClient({ slug }: { slug: string }) {
   const config = routeBySlug[slug];
@@ -19,6 +22,7 @@ export function EntityListClient({ slug }: { slug: string }) {
   const [page, setPage] = useState(1);
   const [pageSize] = useState(50);
   const [total, setTotal] = useState(0);
+  const debouncedQuery = useDebouncedValue(query.trim(), 300);
   const [message, setMessage] = useState<{ type: "ok" | "error" | "warning"; text: string } | null>(null);
 
   const load = useCallback(async () => {
@@ -26,7 +30,7 @@ export function EntityListClient({ slug }: { slug: string }) {
     setError("");
     try {
       const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize) });
-      if (query.trim()) params.set("q", query.trim());
+      if (debouncedQuery) params.set("q", debouncedQuery);
       if (status !== "all") params.set("status", status);
       if (risk !== "all") params.set("risk", risk);
       const res = await fetch(`/api/admin/${slug}?${params.toString()}`, { cache: "no-store" });
@@ -39,12 +43,16 @@ export function EntityListClient({ slug }: { slug: string }) {
     } finally {
       setLoading(false);
     }
-  }, [page, pageSize, query, risk, slug, status]);
+  }, [debouncedQuery, page, pageSize, risk, slug, status]);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => { void load(); }, query.trim() ? 300 : 0);
-    return () => window.clearTimeout(timer);
-  }, [load, query]);
+    void load();
+  }, [load]);
+
+  const pageCount = Math.max(1, Math.ceil(total / pageSize));
+  useEffect(() => {
+    if (page > pageCount) setPage(pageCount);
+  }, [page, pageCount]);
 
   const filtered = rows;
   const criticalCount = filtered.filter((row) => getRisk(row) === "critical" || getRisk(row) === "high").length;
@@ -55,7 +63,7 @@ export function EntityListClient({ slug }: { slug: string }) {
   async function submitDecision(payload: AnyRecord) {
     try {
       setMessage(null);
-      const res = await fetch("/api/admin/actions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+      const res = await submitAdminDecisionRequest(payload);
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json?.error || json?.message || "ثبت تصمیم ناموفق بود");
       const pendingApproval = res.status === 202 || Boolean(json?.data?.pendingApproval || json?.data?.approvalId);
@@ -101,14 +109,14 @@ export function EntityListClient({ slug }: { slug: string }) {
       {loading ? <div className="rounded-2xl bg-white p-10 text-center text-sm font-black text-slate-400">در حال دریافت داده‌ها…</div> : null}
       {error ? <div className="rounded-2xl bg-rose-50 p-4 text-sm font-black text-rose-700">{error}</div> : null}
       {!loading && !error ? filtered.length ? <AdminTable entity={entity} slug={slug} rows={filtered} onAction={setSelected} /> : <EmptyState title="آیتمی برای نمایش وجود ندارد" description="فیلترها را تغییر بده." action={<Button variant="secondary" onClick={() => { setQuery(""); setStatus("all"); setRisk("all"); setPage(1); }}>پاک‌کردن فیلتر</Button>} /> : null}
-      {!loading && !error && total > 0 ? (
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white p-3 ring-1 ring-slate-100">
-          <span className="text-xs font-black text-slate-500">صفحه {page} از {Math.max(1, Math.ceil(total / pageSize))} — نمایش {rows.length} از {total}</span>
-          <div className="flex gap-2">
-            <Button variant="secondary" onClick={() => setPage((value) => Math.max(1, value - 1))} disabled={page <= 1}>قبلی</Button>
-            <Button variant="secondary" onClick={() => setPage((value) => value + 1)} disabled={page * pageSize >= total}>بعدی</Button>
-          </div>
-        </div>
+      {!error ? (
+        <AdminPagination
+          page={page}
+          pageSize={pageSize}
+          total={total}
+          disabled={loading}
+          onPageChange={setPage}
+        />
       ) : null}
       <DecisionDrawer open={!!selected} onClose={() => setSelected(null)} entity={entity} record={selected} onSubmit={submitDecision} />
     </div>

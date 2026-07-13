@@ -4,6 +4,7 @@ import { serializeJsonLd } from "@/lib/seo/json-ld";
 
 // جریان واحد ورود/ثبت‌نام رواج مبتنی بر OTP (بدون رمز عبور) — منبع حقیقت در همین مسیر /auth.
 
+import { isEmailLoginEnabled } from "@/lib/config/email-features";
 export const metadata: Metadata = {
   metadataBase: new URL("https://rawag.ir"),
   title: "ورود و ثبت‌نام رواج",
@@ -93,9 +94,7 @@ const jsonLd = [
 ];
 
 export default function AuthPage() {
-  const emailEnabled = Boolean(
-    process.env.RESEND_API_KEY?.trim() && process.env.EMAIL_OTP_FROM?.trim(),
-  );
+  const emailEnabled = isEmailLoginEnabled();
 
   return (
     <>

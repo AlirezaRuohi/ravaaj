@@ -28,7 +28,7 @@ export default function GatewayClient() {
   const [gateways, setGateways] = useState<Array<{ key: string; displayName: string; provider: string; mode: string; description: string | null }>>([]);
   const [selectedGateway, setSelectedGateway] = useState("");
   const [gatewaysLoading, setGatewaysLoading] = useState(!invalidTarget);
-  const idempotencyKey = useRef("");
+  const retryableAttempt = useRef<{ decision: "success" | "failed"; key: string; payload: string } | null>(null);
 
   useEffect(() => {
     if (invalidTarget) {
@@ -62,20 +62,33 @@ export default function GatewayClient() {
   async function pay(decision: "success" | "failed") {
     if (invalidTarget) { setError("پرداخت فقط از صفحه یک نیاز یا همراهی قابل شروع است."); return; }
     if (!selectedGateway) { setError("ابتدا یک درگاه مجاز انتخاب کن."); return; }
-    if (!idempotencyKey.current) idempotencyKey.current = crypto.randomUUID();
+    const payload = JSON.stringify({ decision, gatewayKey: selectedGateway, amountLabel: verifiedAmount, title: verifiedTitle, orderReference, campaignSlug, rewardId, needSlug, privacyMode, hideAmount, publicDisplayName, recipientName, recipientPhone, shippingAddress, postalCode });
+    // A deliberate new decision/body gets a fresh key. Only an ambiguous network
+    // retry reuses the same key, so a lost response cannot create a duplicate.
+    const previous = retryableAttempt.current;
+    const attemptKey = previous?.decision === decision && previous.payload === payload
+      ? previous.key
+      : crypto.randomUUID();
+    retryableAttempt.current = { decision, key: attemptKey, payload };
     setLoading(decision);
     setError("");
+    let responseReceived = false;
     try {
       const res = await fetch("/api/payments", {
         method: "POST",
-        headers: { "Content-Type": "application/json", "Idempotency-Key": idempotencyKey.current },
+        headers: { "Content-Type": "application/json", "Idempotency-Key": attemptKey },
         credentials: "include",
-        body: JSON.stringify({ decision, gatewayKey: selectedGateway, amountLabel: verifiedAmount, title: verifiedTitle, orderReference, campaignSlug, rewardId, needSlug, privacyMode, hideAmount, publicDisplayName, recipientName, recipientPhone, shippingAddress, postalCode }),
+        body: payload,
       });
+      responseReceived = true;
       const data = await res.json();
       if (!res.ok) throw new Error(data.message || "ثبت پرداخت ناموفق بود.");
+      retryableAttempt.current = null;
       window.location.href = data.redirectTo || (decision === "success" ? "/payment/success" : "/payment/failed");
     } catch (cause) {
+      // A real HTTP response is definitive; only fetch/network failures keep the
+      // key for retry. Changing the decision or form body also creates a new key.
+      if (responseReceived) retryableAttempt.current = null;
       setError(cause instanceof Error ? cause.message : "ثبت پرداخت ناموفق بود.");
       setLoading("");
     }

@@ -8,7 +8,7 @@ function object(value: Prisma.JsonValue | null | undefined): Record<string, unkn
     : {};
 }
 
-function campaignSettlementState(input: {
+export function campaignSettlementState(input: {
   lifecycleStatus: string;
   fundingModel: string;
   gross: number;
@@ -17,15 +17,22 @@ function campaignSettlementState(input: {
 }) {
   if (input.lifecycleStatus === "failed") return input.gross > 0 ? "refunding" : "refunded";
   if (["successful", "ended"].includes(input.lifecycleStatus)) {
-    if (input.refundedAmount > 0 && input.gross === 0) return "refunded";
-    if (input.refundedAmount > 0 && input.existingStatus === "settled") return "refunding";
-    return input.existingStatus === "settled" ? "settled" : "eligible";
+    if (input.gross === 0) return input.refundedAmount > 0 ? "refunded" : "pending";
+    if (input.refundedAmount > 0 && ["processing", "settled"].includes(input.existingStatus ?? "")) return "refunding";
+    if (["processing", "settled", "rejected"].includes(input.existingStatus ?? "")) {
+      return input.existingStatus!;
+    }
+    return "eligible";
   }
   return input.fundingModel === "all-or-nothing" ? "held" : "collecting";
 }
 
 /** Rebuild every campaign financial counter from the payment/order source of truth. */
 export async function reconcileCampaignFinancials(tx: Tx, campaignId: string) {
+  // All writers that rebuild cached campaign finance state share one lock. This
+  // prevents a daily reconciliation from overwriting a concurrent payment,
+  // refund, order transition, or settlement decision with a stale snapshot.
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`campaign-finance:${campaignId}`}))`;
   const campaign = await tx.campaign.findUnique({
     where: { id: campaignId },
     select: {
@@ -33,7 +40,7 @@ export async function reconcileCampaignFinancials(tx: Tx, campaignId: string) {
       feePercent: true,
       fundingModel: true,
       lifecycleStatus: true,
-      settlement: { select: { status: true } },
+      settlement: { select: { status: true, eligibleAt: true, processedAt: true } },
     },
   });
   if (!campaign) return null;
@@ -50,7 +57,8 @@ export async function reconcileCampaignFinancials(tx: Tx, campaignId: string) {
   ]);
   const gross = successful.reduce((sum, payment) => sum + Math.max(0, payment.amount), 0);
   const supporterCount = new Set(successful.map((payment) => payment.userId || payment.id)).size;
-  const fee = Math.round((gross * Math.max(0, campaign.feePercent)) / 100);
+  const feePercent = Math.min(100, Math.max(0, campaign.feePercent));
+  const fee = Math.round((gross * feePercent) / 100);
   const refundedAmount = refunded._sum.amount ?? 0;
   const terminal = ["successful", "ended"].includes(campaign.lifecycleStatus);
   const settlementStatus = campaignSettlementState({
@@ -63,11 +71,17 @@ export async function reconcileCampaignFinancials(tx: Tx, campaignId: string) {
   const fundStatus = campaign.lifecycleStatus === "failed"
     ? (gross > 0 ? "refund_pending" : "refunded")
     : terminal
-      ? settlementStatus === "refunding"
-        ? "refund_pending"
-        : settlementStatus === "refunded"
-          ? "refunded"
-          : "settlement_pending"
+      ? gross === 0 && refundedAmount === 0
+        ? "closed"
+        : ({
+            refunding: "refund_pending",
+            refunded: "refunded",
+            processing: "processing",
+            settled: "settled",
+            rejected: "rejected",
+            eligible: "settlement_pending",
+            pending: "settlement_pending",
+          } as Record<string, string>)[settlementStatus] ?? "settlement_pending"
       : settlementStatus;
 
   await tx.campaign.update({
@@ -101,7 +115,13 @@ export async function reconcileCampaignFinancials(tx: Tx, campaignId: string) {
     await tx.campaignReward.update({ where: { id: rewardId }, data: { reservedCount } });
   }
 
-  const processedAt = settlementStatus === "refunded" ? new Date() : undefined;
+  const transitionNow = new Date();
+  const eligibleAt = settlementStatus === "eligible"
+    ? campaign.settlement?.eligibleAt ?? transitionNow
+    : campaign.settlement?.eligibleAt ?? null;
+  const processedAt = settlementStatus === "refunded"
+    ? campaign.settlement?.processedAt ?? transitionNow
+    : campaign.settlement?.processedAt ?? null;
   await tx.campaignSettlement.upsert({
     where: { campaignId },
     create: {
@@ -111,8 +131,8 @@ export async function reconcileCampaignFinancials(tx: Tx, campaignId: string) {
       feeAmount: fee,
       netAmount: gross - fee,
       refundedAmount,
-      eligibleAt: settlementStatus === "eligible" ? new Date() : null,
-      processedAt: processedAt ?? null,
+      eligibleAt,
+      processedAt,
     },
     update: {
       status: settlementStatus,
@@ -120,8 +140,8 @@ export async function reconcileCampaignFinancials(tx: Tx, campaignId: string) {
       feeAmount: fee,
       netAmount: gross - fee,
       refundedAmount,
-      ...(settlementStatus === "eligible" ? { eligibleAt: new Date() } : {}),
-      ...(processedAt ? { processedAt } : {}),
+      eligibleAt,
+      processedAt,
     },
   });
   return { gross, supporterCount, fee, refundedAmount, settlementStatus };
@@ -130,6 +150,7 @@ export async function reconcileCampaignFinancials(tx: Tx, campaignId: string) {
 /** Rebuild collected amount and the cached willingness counter for a need. */
 export async function reconcileNeedFinancials(tx: Tx, needSlug: string) {
   const need = await tx.need.findUnique({ where: { slug: needSlug }, select: { id: true } });
+  if (need) await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`need-payment:${need.id}`}))`;
   if (!need) return null;
   const [sum, willingToPayCount] = await Promise.all([
     tx.payment.aggregate({
@@ -146,6 +167,115 @@ export async function reconcileNeedFinancials(tx: Tx, needSlug: string) {
   return { collectedAmount, willingToPayCount };
 }
 
+
+export type CampaignBulkRefundResult = {
+  refundedCount: number;
+  refundedPaymentIds: string[];
+  pendingExternalRefunds: number;
+  supporterUserIds: Array<string | null>;
+};
+
+/**
+ * Refund every successful demo payment of a campaign and rebuild all derived
+ * state. Real/external payments are intentionally left successful until an
+ * external refund reference is confirmed through the dedicated admin flow.
+ */
+export async function refundCampaignPaymentsAndReconcile(
+  tx: Tx,
+  campaignId: string,
+  options: { reason: string; orderNote: string },
+): Promise<CampaignBulkRefundResult> {
+  // Keep lock order consistent with payment creation and lifecycle closing:
+  // finance first, operation-specific lock second.
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`campaign-finance:${campaignId}`}))`;
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`campaign-refund:${campaignId}`}))`;
+  const campaign = await tx.campaign.findUnique({
+    where: { id: campaignId },
+    select: { id: true, slug: true },
+  });
+  if (!campaign) {
+    return { refundedCount: 0, refundedPaymentIds: [], pendingExternalRefunds: 0, supporterUserIds: [] };
+  }
+
+  const payments = await tx.payment.findMany({
+    where: { campaignId, status: PaymentStatus.success },
+    select: { id: true, userId: true, mock: true, metadata: true },
+  });
+  const demoPayments = payments.filter((payment) => payment.mock);
+  const demoPaymentIds = demoPayments.map((payment) => payment.id);
+  const pendingExternalRefunds = payments.length - demoPayments.length;
+  const now = new Date();
+
+  let refundedCount = 0;
+  if (demoPaymentIds.length) {
+    const changed = await tx.payment.updateMany({
+      where: { id: { in: demoPaymentIds }, status: PaymentStatus.success, mock: true },
+      data: {
+        status: PaymentStatus.refunded,
+        refundedAt: now,
+        refundReason: options.reason,
+      },
+    });
+    refundedCount = changed.count;
+    // Preserve the semantic difference between an unfulfilled cancellation and
+    // a delivered item that came back after refund.
+    await tx.campaignOrder.updateMany({
+      where: {
+        campaignId,
+        paymentId: { in: demoPaymentIds },
+        fulfillmentStatus: "delivered",
+      },
+      data: { fulfillmentStatus: "returned", fulfillmentNote: options.orderNote },
+    });
+    await tx.campaignOrder.updateMany({
+      where: {
+        campaignId,
+        paymentId: { in: demoPaymentIds },
+        fulfillmentStatus: { not: "returned" },
+      },
+      data: { fulfillmentStatus: "canceled", fulfillmentNote: options.orderNote },
+    });
+  }
+
+  const interactionUsers = Array.from(new Set(
+    demoPayments
+      .filter((payment) => object(payment.metadata).interactionCreatedByPayment === true)
+      .map((payment) => payment.userId)
+      .filter((userId): userId is string => Boolean(userId)),
+  ));
+  if (interactionUsers.length) {
+    const remaining = await tx.payment.findMany({
+      where: {
+        campaignId,
+        userId: { in: interactionUsers },
+        status: PaymentStatus.success,
+      },
+      distinct: ["userId"],
+      select: { userId: true },
+    });
+    const remainingIds = new Set(remaining.map((row) => row.userId).filter(Boolean));
+    const removable = interactionUsers.filter((userId) => !remainingIds.has(userId));
+    if (removable.length) {
+      await tx.entityInteraction.deleteMany({
+        where: {
+          userId: { in: removable },
+          entityType: "campaign",
+          slug: campaign.slug,
+          type: "support",
+        },
+      });
+    }
+  }
+
+  await reconcileCampaignFinancials(tx, campaignId);
+  return {
+    refundedCount,
+    refundedPaymentIds: demoPaymentIds,
+    pendingExternalRefunds,
+    supporterUserIds: payments.map((payment) => payment.userId),
+  };
+}
+
 export class ExternalRefundConfirmationRequiredError extends Error {
   constructor() {
     super("پرداخت دستی/واقعی فقط پس از ثبت مرجع بازپرداخت خارجی قابل Refund است.");
@@ -158,6 +288,7 @@ export async function refundPaymentAndReconcile(
   paymentId: string,
   options: { reason: string; allowExternal?: boolean; externalReference?: string } = { reason: "admin_refund" },
 ) {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`payment-refund:${paymentId}`}))`;
   const payment = await tx.payment.findUnique({
     where: { id: paymentId },
     select: {
@@ -183,8 +314,13 @@ export async function refundPaymentAndReconcile(
   const interactionCreatedByPayment = metadata.interactionCreatedByPayment === true;
   const now = new Date();
 
-  await tx.payment.update({
-    where: { id: payment.id },
+  if (payment.campaignId) {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`campaign-finance:${payment.campaignId}`}))`;
+  } else if (payment.needId) {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`need-payment:${payment.needId}`}))`;
+  }
+  const changed = await tx.payment.updateMany({
+    where: { id: payment.id, status: PaymentStatus.success },
     data: {
       status: PaymentStatus.refunded,
       refundedAt: now,
@@ -194,6 +330,13 @@ export async function refundPaymentAndReconcile(
         : {}),
     },
   });
+  if (changed.count !== 1) {
+    const latest = await tx.payment.findUnique({ where: { id: payment.id }, select: { status: true } });
+    if (latest?.status === PaymentStatus.refunded) {
+      return { beforeStatus: latest.status, alreadyRefunded: true };
+    }
+    throw new Error("وضعیت پرداخت هم‌زمان تغییر کرد؛ عملیات را با داده تازه دوباره اجرا کن.");
+  }
   if (payment.campaignOrder) {
     await tx.campaignOrder.update({
       where: { id: payment.campaignOrder.id },

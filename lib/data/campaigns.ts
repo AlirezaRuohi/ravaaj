@@ -21,6 +21,7 @@ import {
   normalizeIranIban,
   parseCampaignAmount,
 } from "@/lib/campaign-taxonomy";
+import { decodeDateIdCursor, descDateIdWhere, encodeDateIdCursor } from "@/lib/pagination/date-id-cursor";
 import { isTrustedPersistedMediaUrl } from "@/lib/media/public-url";
 import { queueContentEditRequest } from "@/lib/data/content-review";
 
@@ -964,7 +965,7 @@ export async function dbDeleteCampaign(slug: string, userId: string) {
       where: { id: c.id },
       data: {
         status: ReviewStatus.removed,
-        lifecycleStatus: "removed",
+        lifecycleStatus: "archived",
         paymentEnabled: false,
         metadata: { ...meta, removedAt: new Date().toISOString(), removedByUserId: userId, previousStatus: c.status, previousLifecycleStatus: c.lifecycleStatus } as Prisma.InputJsonValue,
       },
@@ -996,12 +997,20 @@ export async function dbGetCampaignSupporters(
   const limit = Math.min(50, Math.max(1, Math.trunc(resolved.limit ?? 14)));
   const access = await dbGetCampaignAccess(slug, { userId: resolved.userId, isAdmin: resolved.isAdmin });
   if (!access.canView || !access.campaign) return { recent: [], count: 0, collected: 0, nextCursor: null };
+  let supporterCursor = decodeDateIdCursor(resolved.cursor);
+  if (!supporterCursor && resolved.cursor) {
+    const legacy = await prisma.payment.findUnique({ where: { id: resolved.cursor }, select: { id: true, createdAt: true } });
+    supporterCursor = legacy;
+  }
   const [rows, amountAggregate, groupedUsers] = await Promise.all([
     prisma.payment.findMany({
-      where: { campaignId: access.campaign.id, status: PaymentStatus.success },
+      where: {
+        campaignId: access.campaign.id,
+        status: PaymentStatus.success,
+        ...(supporterCursor ? descDateIdWhere(supporterCursor) : {}),
+      },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       take: limit + 1,
-      ...(resolved.cursor ? { cursor: { id: resolved.cursor }, skip: 1 } : {}),
       include: { user: { select: { name: true } }, campaignOrder: { select: { privacyMode: true, hideAmount: true, publicDisplayName: true } } },
     }),
     prisma.payment.aggregate({
@@ -1035,7 +1044,7 @@ export async function dbGetCampaignSupporters(
       timeAgo: relativeFa(payment.createdAt),
     };
   });
-  return { recent, count: aggregate.companions, collected: aggregate.collected, nextCursor: hasMore ? pageRows.at(-1)?.id ?? null : null };
+  return { recent, count: aggregate.companions, collected: aggregate.collected, nextCursor: hasMore && pageRows.at(-1) ? encodeDateIdCursor(pageRows.at(-1)!) : null };
 }
 
 export type CampaignDiscussion = {
@@ -1071,11 +1080,20 @@ export async function dbGetCampaignDiscussions(
   const limit = Math.min(50, Math.max(1, Math.trunc(resolved.limit ?? 20)));
   const replyLimit = Math.min(20, Math.max(1, Math.trunc(resolved.replyLimit ?? 5)));
   const campaignCreatorId = access.campaign.creatorId;
+  let discussionCursor = decodeDateIdCursor(resolved.cursor);
+  if (!discussionCursor && resolved.cursor) {
+    const legacy = await prisma.discussion.findUnique({ where: { id: resolved.cursor }, select: { id: true, createdAt: true } });
+    discussionCursor = legacy;
+  }
   const rows = await prisma.discussion.findMany({
-    where: { campaignId: access.campaign.id, moderationStatus: "published", deletedAt: null },
+    where: {
+      campaignId: access.campaign.id,
+      moderationStatus: "published",
+      deletedAt: null,
+      ...(discussionCursor ? descDateIdWhere(discussionCursor) : {}),
+    },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take: limit + 1,
-    ...(resolved.cursor ? { cursor: { id: resolved.cursor }, skip: 1 } : {}),
     include: {
       replies: { orderBy: { createdAt: "desc" }, take: replyLimit },
       _count: { select: { replies: true } },
@@ -1102,7 +1120,7 @@ export async function dbGetCampaignDiscussions(
       hasMoreReplies: discussion._count.replies > orderedReplies.length,
     };
   });
-  return { discussions, nextCursor: hasMore ? pageRows.at(-1)?.id ?? null : null };
+  return { discussions, nextCursor: hasMore && pageRows.at(-1) ? encodeDateIdCursor(pageRows.at(-1)!) : null };
 }
 
 export async function dbAddCampaignDiscussion(slug: string, input: { question?: string; tag?: string; user?: string; role?: string; userId?: string; isAdmin?: boolean }) {

@@ -2,6 +2,7 @@ import crypto from "crypto";
 import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db/prisma";
+import { redis } from "@/lib/redis";
 import { isTrustedPersistedMediaUrl } from "@/lib/media/public-url";
 import { findManagedMediaByUrl } from "@/lib/admin/media-management";
 import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
@@ -13,6 +14,13 @@ export async function POST(request: Request) {
   const src = String(body.src ?? "").trim().slice(0, 1200);
   const pagePath = String(body.path ?? "").trim().slice(0, 300);
   if (!src || !isTrustedPersistedMediaUrl(src)) return NextResponse.json({ ok: false }, { status: 400 });
+
+  // Browsers can emit the same image error repeatedly during hydration, retry,
+  // navigation and responsive source selection. Keep one report per URL/page in
+  // a short window so a broken asset cannot create a write storm.
+  const dedupeHash = crypto.createHash("sha256").update(`${src}\n${pagePath}`).digest("hex");
+  const accepted = await redis.set(`media-failure-dedupe:${dedupeHash}`, "1", "EX", 15 * 60, "NX");
+  if (accepted !== "OK") return NextResponse.json({ ok: true, deduped: true });
   const managedMedia = await findManagedMediaByUrl(src);
   const recordId = `MFAIL-${crypto.createHash("sha256").update(src).digest("hex").slice(0, 20).toUpperCase()}`;
   const existing = await prisma.adminRecord.findUnique({ where: { entity_recordId: { entity: "incidents", recordId } } });

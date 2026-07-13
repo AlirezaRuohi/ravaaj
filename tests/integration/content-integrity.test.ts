@@ -15,6 +15,7 @@ const ids = {
   mergeProductSlug: `test-merge-product-${suffix}`,
   adminOne: `test-admin-one-${suffix}`,
   adminTwo: `test-admin-two-${suffix}`,
+  gateway: `test-gateway-${suffix}`,
 };
 
 let prisma: typeof import("@/lib/db/prisma").prisma;
@@ -59,6 +60,7 @@ after(async () => {
   await prisma.adminUser.deleteMany({
     where: { id: { in: [ids.adminOne, ids.adminTwo] } },
   });
+  await prisma.paymentGateway.deleteMany({ where: { id: ids.gateway } });
   await redis.del(
     `user-merge:${ids.source}`,
     `user-session-version:${ids.source}`,
@@ -291,7 +293,7 @@ test(
       where: { id: campaign.id },
     });
     assert.equal(removedCampaign.status, ReviewStatus.removed);
-    assert.equal(removedCampaign.lifecycleStatus, "removed");
+    assert.equal(removedCampaign.lifecycleStatus, "archived");
     assert.equal(removedCampaign.paymentEnabled, false);
   },
 );
@@ -332,6 +334,18 @@ test(
         subject: "تست ادغام",
         message: "این تیکت باید منتقل شود.",
       },
+    });
+    await prisma.reaction.createMany({
+      data: [
+        { productId: product.id, userId: ids.source, reactionType: "useful" },
+        { productId: product.id, userId: ids.target, reactionType: "love" },
+      ],
+    });
+    await prisma.paymentGateway.create({
+      data: { id: ids.gateway, key: `gateway-${suffix}`, displayName: "درگاه تست ادغام", active: true },
+    });
+    await prisma.paymentGatewayAccess.create({
+      data: { gatewayId: ids.gateway, userId: ids.source },
     });
     const pendingEdit = await prisma.adminRecord.create({
       data: {
@@ -384,6 +398,18 @@ test(
       (transferredEdit.data as { ownerUserId?: string }).ownerUserId,
       ids.target,
     );
+    assert.equal(
+      await prisma.reaction.count({ where: { productId: product.id, userId: ids.target } }),
+      1,
+    );
+    assert.equal(
+      await prisma.paymentGatewayAccess.count({ where: { gatewayId: ids.gateway, userId: ids.target } }),
+      1,
+    );
+    assert.equal(
+      await prisma.paymentGatewayAccess.count({ where: { gatewayId: ids.gateway, userId: ids.source } }),
+      0,
+    );
     assert.equal(await resolveMergedUserId(ids.source), ids.target);
   },
 );
@@ -415,6 +441,52 @@ test(
       requestedByAdminId: requester.adminId,
       requestedByEmail: requester.email,
     });
+    const duplicateApprovals = await Promise.all([
+      createApprovalRequest({
+        actionKind: "campaign.settlement_process",
+        targetEntity: "settlements",
+        targetId: `settlement-${suffix}`,
+        actionType: "settlement_settled",
+        payload: { id: `settlement-${suffix}`, status: "settled" },
+        requiredPermissions: ["settlements.pay"],
+        requestedByAdminId: requester.adminId,
+        requestedByEmail: requester.email,
+      }),
+      createApprovalRequest({
+        actionKind: "campaign.settlement_process",
+        targetEntity: "settlements",
+        targetId: `settlement-${suffix}`,
+        actionType: "settlement_settled",
+        payload: { id: `settlement-${suffix}`, status: "settled" },
+        requiredPermissions: ["settlements.pay"],
+        requestedByAdminId: requester.adminId,
+        requestedByEmail: requester.email,
+      }),
+    ]);
+    assert.ok(duplicateApprovals.every((item) => item.id === approval.id));
+    assert.equal(
+      await prisma.adminRecord.count({
+        where: {
+          entity: "approvals",
+          status: { in: ["pending", "executing"] },
+          data: { path: ["targetId"], equals: `settlement-${suffix}` },
+        },
+      }),
+      1,
+    );
+
+    const conflictingApproval = await createApprovalRequest({
+      actionKind: "campaign.settlement_process",
+      targetEntity: "settlements",
+      targetId: `settlement-${suffix}`,
+      actionType: "settlement_settled",
+      payload: { id: `settlement-${suffix}`, status: "settled", reference: `REF-${suffix}` },
+      requiredPermissions: ["settlements.pay"],
+      requestedByAdminId: requester.adminId,
+      requestedByEmail: requester.email,
+    });
+    assert.notEqual(conflictingApproval.id, approval.id);
+
     const selfClaim = await claimApprovalRequest({ id: approval.id, approver: requester });
     assert.equal(selfClaim.ok, false);
     assert.equal(selfClaim.status, 403);
@@ -427,6 +499,11 @@ test(
       result: { ok: true },
     });
     assert.equal(completed.status, "executed");
+    const staleSibling = await prisma.adminRecord.findUniqueOrThrow({
+      where: { entity_recordId: { entity: "approvals", recordId: conflictingApproval.id } },
+    });
+    assert.equal(staleSibling.status, "expired");
+    assert.equal((staleSibling.data as { status?: string }).status, "expired");
 
     await prisma.user.create({
       data: { id: ids.sessionUser, phone: `0990${suffix.replace(/\D/g, "").slice(-7).padStart(7, "8")}`, phoneVerifiedAt: new Date() },

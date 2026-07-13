@@ -66,6 +66,70 @@ export const FULFILLMENT_STATUSES = [
   "service_completed",
 ] as const;
 
+export type FulfillmentStatus = (typeof FULFILLMENT_STATUSES)[number];
+
+const FULFILLMENT_TRANSITIONS: Record<RewardKind, Partial<Record<FulfillmentStatus, readonly FulfillmentStatus[]>>> = {
+  physical: {
+    pending_preparation: ["ready_to_ship", "canceled"],
+    ready_to_ship: ["shipped", "canceled"],
+    shipped: ["delivered", "returned"],
+    delivered: ["returned"],
+    returned: [],
+    canceled: [],
+  },
+  digital: {
+    pending_preparation: ["digital_ready", "canceled"],
+    digital_ready: ["digital_delivered", "canceled"],
+    digital_delivered: [],
+    canceled: [],
+  },
+  access: {
+    pending_preparation: ["digital_ready", "canceled"],
+    digital_ready: ["digital_delivered", "canceled"],
+    digital_delivered: [],
+    canceled: [],
+  },
+  service: {
+    pending_preparation: ["service_scheduled", "canceled"],
+    service_scheduled: ["service_completed", "canceled"],
+    service_completed: [],
+    canceled: [],
+  },
+  donation: {
+    pending_preparation: ["service_completed", "canceled"],
+    service_completed: [],
+    canceled: [],
+  },
+};
+
+export const RELEASED_FULFILLMENT_STATUSES: readonly FulfillmentStatus[] = ["canceled", "returned"] as const;
+export const COMPLETED_FULFILLMENT_STATUSES: readonly FulfillmentStatus[] = ["delivered", "digital_delivered", "service_completed"] as const;
+
+export function isFulfillmentStatus(value: unknown): value is FulfillmentStatus {
+  return (FULFILLMENT_STATUSES as readonly string[]).includes(String(value ?? ""));
+}
+
+export function canTransitionFulfillment(input: {
+  from: string;
+  to: string;
+  rewardKind: unknown;
+  paymentStatus: string;
+}) {
+  if (input.paymentStatus !== "success") {
+    return { ok: false as const, reason: "فقط سفارشِ دارای پرداخت موفق قابل پردازش است." };
+  }
+  if (!isFulfillmentStatus(input.from) || !isFulfillmentStatus(input.to)) {
+    return { ok: false as const, reason: "وضعیت تحویل نامعتبر است." };
+  }
+  if (input.from === input.to) return { ok: true as const, idempotent: true as const };
+  const kind = normalizeRewardKind(input.rewardKind);
+  const allowed = FULFILLMENT_TRANSITIONS[kind][input.from] ?? [];
+  if (!allowed.includes(input.to)) {
+    return { ok: false as const, reason: "این تغییر وضعیت برای نوع هدیه یا وضعیت فعلی سفارش مجاز نیست." };
+  }
+  return { ok: true as const, idempotent: false as const };
+}
+
 export function normalizeLifecycle(value: unknown): CampaignLifecycle {
   const normalized = String(value ?? "").trim();
   return (CAMPAIGN_LIFECYCLE as readonly string[]).includes(normalized)

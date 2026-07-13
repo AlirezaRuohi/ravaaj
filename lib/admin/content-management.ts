@@ -2,7 +2,7 @@ import { PaymentStatus, Prisma, ReviewStatus, RiskLevel } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { writeAdminAudit } from "@/lib/admin/audit-service";
 import { slugify as makeSlug, decodeSlug } from "@/lib/slugify";
-import { getNeedRank, listRankedNeeds } from "@/lib/data/ranking";
+import { getNeedRank } from "@/lib/data/ranking";
 import { DEFAULT_NEED_TIMELINE_STEPS } from "@/lib/data/needs";
 import { getNeedSignalCounts, getNeedSignalCountsForSlugs } from "@/lib/data/interactions";
 import { normalizeContentCategory } from "@/lib/content-taxonomy";
@@ -232,6 +232,10 @@ function normalizeRisk(input: unknown) {
   return RISK_LEVELS.has(clean) ? clean : "low";
 }
 
+function normalizeNeedContentKind(input: unknown): "idea" | "need" {
+  return str(input).toLowerCase() === "idea" ? "idea" : "need";
+}
+
 function galleryFrom(payload: ContentSavePayload, meta: JsonRecord, title: string) {
   const hasPayloadGallery = Array.isArray(payload.gallery);
   const fromPayload = objectArray(payload.gallery)
@@ -439,7 +443,7 @@ function buildNeedMeta(payload: ContentSavePayload, existingMeta: unknown, args:
   return {
     ...meta,
     _kind: "need",
-    contentKind: str(payload.contentKind ?? payload.sourceKind ?? meta.contentKind ?? meta.sourceKind) || "need",
+    contentKind: normalizeNeedContentKind(payload.contentKind ?? payload.sourceKind ?? meta.contentKind ?? meta.sourceKind),
     title: args.title,
     slug: args.slug,
     summary: summary || null,
@@ -538,7 +542,7 @@ function toAdminNeed(n: any, rankInfo?: NeedAdminRank | null) {
     followerCount: n.followerCount,
     commentCount: n.commentCount,
     collectedAmount: n.collectedAmount,
-    contentKind: str(meta.contentKind ?? meta.sourceKind) || (String(n.stage ?? "").includes("ایده") ? "idea" : "need"),
+    contentKind: normalizeNeedContentKind(n.contentKind ?? meta.contentKind ?? meta.sourceKind),
     discussionCount: n._count?.discussions ?? 0,
     metadata: meta,
   };
@@ -777,41 +781,77 @@ function toAdminCampaign(c: any, stats?: CampaignAdminStats, refs?: CampaignAdmi
   };
 }
 
-export async function listAdminNeeds(params?: { q?: string; status?: string; risk?: string; page?: number; pageSize?: number }) {
+export const ADMIN_CONTENT_SORTS = ["updated", "newest", "most_viewed", "popular", "most_discussed", "most_supported", "most_ready", "most_funded"] as const;
+export type AdminContentSort = (typeof ADMIN_CONTENT_SORTS)[number];
+
+function needOrderBy(sort: string): Prisma.NeedOrderByWithRelationInput[] {
+  const value = ADMIN_CONTENT_SORTS.includes(sort as AdminContentSort) ? sort as AdminContentSort : "updated";
+  const primary: Prisma.NeedOrderByWithRelationInput = value === "newest"
+    ? { createdAt: "desc" }
+    : value === "most_viewed"
+      ? { wantsCount: "desc" }
+      : value === "popular"
+        ? { followerCount: "desc" }
+        : value === "most_discussed"
+          ? { commentCount: "desc" }
+          : value === "most_supported"
+            ? { willingToPayCount: "desc" }
+            : value === "most_ready"
+              ? { readinessScore: "desc" }
+              : { updatedAt: "desc" };
+  return [primary, { id: "desc" }];
+}
+
+function campaignOrderBy(sort: string): Prisma.CampaignOrderByWithRelationInput[] {
+  const value = ADMIN_CONTENT_SORTS.includes(sort as AdminContentSort) ? sort as AdminContentSort : "updated";
+  const primary: Prisma.CampaignOrderByWithRelationInput = value === "newest"
+    ? { createdAt: "desc" }
+    : value === "most_funded"
+      ? { currentAmount: "desc" }
+      : ["popular", "most_supported", "most_viewed"].includes(value)
+        ? { supporterCount: "desc" }
+        : value === "most_discussed"
+          ? { discussions: { _count: "desc" } }
+          : { updatedAt: "desc" };
+  return [primary, { id: "desc" }];
+}
+
+export async function listAdminNeeds(params?: { q?: string; status?: string; risk?: string; sort?: string; contentKind?: "idea" | "need"; page?: number; pageSize?: number }) {
   await applyDueNeedSchedules();
   const q = str(params?.q);
   const status = str(params?.status);
   const risk = str(params?.risk);
   const page = Math.max(1, Number(params?.page) || 1);
   const pageSize = Math.min(100, Math.max(10, Number(params?.pageSize) || 50));
-  const where: Prisma.NeedWhereInput = {};
+  const filters: Prisma.NeedWhereInput[] = [];
   if (q) {
-    where.OR = ["title", "slug", "description", "category", "audience", "problem", "solution"].map((field) => ({
+    filters.push({ OR: ["title", "slug", "description", "category", "audience", "problem", "solution"].map((field) => ({
       [field]: { contains: q, mode: "insensitive" },
-    })) as Prisma.NeedWhereInput[];
+    })) as Prisma.NeedWhereInput[] });
   }
+  if (params?.contentKind) filters.push({ contentKind: params.contentKind });
+  const where: Prisma.NeedWhereInput = filters.length ? { AND: filters } : {};
   if (Object.values(ReviewStatus).includes(status as ReviewStatus)) where.status = status as ReviewStatus;
   if (Object.values(RiskLevel).includes(risk as RiskLevel)) where.riskLevel = risk as RiskLevel;
 
   const [rows, total] = await Promise.all([
     prisma.need.findMany({
       where,
-      orderBy: { updatedAt: "desc" },
+      orderBy: needOrderBy(str(params?.sort)),
       include: { author: { select: { id: true, name: true, username: true, phone: true, avatar: true } }, _count: { select: { discussions: true } } },
       skip: (page - 1) * pageSize,
       take: pageSize,
     }),
     prisma.need.count({ where }),
   ]);
-  const [ranked, signals] = await Promise.all([
-    listRankedNeeds().catch(() => [] as Array<{ slug: string; rank: number; score: number }>),
-    getNeedSignalCountsForSlugs(rows.map((row) => row.slug)),
-  ]);
-  const rankBySlug = new Map(ranked.map((item) => [item.slug, { rank: item.rank, score: item.score }] as const));
+  // Keep the list endpoint bounded: interaction counters are loaded only for
+  // the current page. Exact global ranking is intentionally reserved for the
+  // detail view because calculating it scans every public need.
+  const signals = await getNeedSignalCountsForSlugs(rows.map((row) => row.slug));
   const data = rows.map((row) => {
     const counts = signals.get(row.slug);
     const normalizedRow = counts ? { ...row, wantsCount: counts.support, testersCount: counts.tester, willingToPayCount: counts.willingToPay, followerCount: counts.follow } : row;
-    return toAdminNeed(normalizedRow, rankBySlug.get(row.slug));
+    return toAdminNeed(normalizedRow);
   });
   return { data, total, page, pageSize };
 }
@@ -848,7 +888,8 @@ export async function createAdminNeed(payload: ContentSavePayload, ctx: ContentA
   const ownerName = str(payload.ownerName ?? payload.authorName) || owner.name || owner.username || owner.phone || owner.email || "کاربر رواج";
   const gallery = galleryFrom(payload, {}, title);
   const coverImage = str(payload.coverImage ?? payload.image) || gallery[0]?.src || "";
-  const meta = buildNeedMeta(payload, {}, { title, slug, status, ownerName, coverImage, gallery });
+  const contentKind = normalizeNeedContentKind(payload.contentKind ?? payload.sourceKind);
+  const meta = buildNeedMeta({ ...payload, contentKind }, {}, { title, slug, status, ownerName, coverImage, gallery });
   const publishAt = dateOrNull(payload.publishedAt) ?? (["approved", "published"].includes(status) ? new Date() : null);
 
   const row = await prisma.need.create({
@@ -861,6 +902,7 @@ export async function createAdminNeed(payload: ContentSavePayload, ctx: ContentA
       currentSolution: null,
       status: status as ReviewStatus,
       riskLevel: normalizeRisk(payload.riskLevel) as RiskLevel,
+      contentKind,
       stage: null,
       problem: nullable(payload.problem),
       solution: nullable(payload.solution),
@@ -909,7 +951,10 @@ export async function updateAdminNeed(idOrSlug: string, payload: ContentSavePayl
   const coverImage = hasExplicitCover
     ? str(payload.coverImage ?? payload.image)
     : str(currentMeta.coverImage ?? currentMeta.cover ?? currentMeta.image) || gallery[0]?.src || "";
-  const meta = buildNeedMeta(payload, current.metadata, { title, slug, status, ownerName, coverImage, gallery });
+  const contentKind = Object.prototype.hasOwnProperty.call(payload, "contentKind") || Object.prototype.hasOwnProperty.call(payload, "sourceKind")
+    ? normalizeNeedContentKind(payload.contentKind ?? payload.sourceKind)
+    : normalizeNeedContentKind(current.contentKind ?? currentMeta.contentKind ?? currentMeta.sourceKind);
+  const meta = buildNeedMeta({ ...payload, contentKind }, current.metadata, { title, slug, status, ownerName, coverImage, gallery });
   const publishAt = dateOrNull(payload.publishedAt) ?? (["approved", "published"].includes(status) ? current.publishedAt ?? new Date() : current.publishedAt);
 
   await prisma.need.update({
@@ -923,6 +968,7 @@ export async function updateAdminNeed(idOrSlug: string, payload: ContentSavePayl
       currentSolution: null,
       status: status as ReviewStatus,
       riskLevel: normalizeRisk(payload.riskLevel ?? current.riskLevel) as RiskLevel,
+      contentKind,
       stage: null,
       problem: payload.problem !== undefined ? nullable(payload.problem) : current.problem,
       solution: payload.solution !== undefined ? nullable(payload.solution) : current.solution,
@@ -968,7 +1014,7 @@ export async function deleteAdminNeed(idOrSlug: string, ctx: ContentAdminContext
   return { ok: true, message: "نیاز به حالت حذف‌شده منتقل شد و تاریخچه آن حفظ شد.", data: { mode } };
 }
 
-export async function listAdminCampaigns(params?: { q?: string; status?: string; risk?: string; page?: number; pageSize?: number }) {
+export async function listAdminCampaigns(params?: { q?: string; status?: string; risk?: string; sort?: string; page?: number; pageSize?: number }) {
   const q = str(params?.q);
   const status = str(params?.status);
   const risk = str(params?.risk);
@@ -986,7 +1032,7 @@ export async function listAdminCampaigns(params?: { q?: string; status?: string;
   const [rows, total] = await Promise.all([
     prisma.campaign.findMany({
       where,
-      orderBy: { updatedAt: "desc" },
+      orderBy: campaignOrderBy(str(params?.sort)),
       include: { creator: { select: { id: true, name: true, username: true, phone: true, avatar: true } }, rewardTiers: { orderBy: { sortOrder: "asc" } }, mediaItems: { orderBy: { sortOrder: "asc" } }, _count: { select: { discussions: true, payments: true, updates: true } } },
       skip: (page - 1) * pageSize,
       take: pageSize,

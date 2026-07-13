@@ -14,14 +14,16 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   const { id } = await params;
   const body = (await request.json().catch(() => ({}))) as { status?: string; reference?: string };
   const status = String(body.status);
+  const reference = String(body.reference ?? "").trim().slice(0, 240);
   if (!["processing", "settled", "rejected"].includes(status)) return NextResponse.json({ error: "وضعیت تسویه نامعتبر است." }, { status: 400 });
+  if (status === "settled" && reference.length < 4) return NextResponse.json({ error: "برای ثبت تسویه نهایی، شماره مرجع یا پیگیری لازم است." }, { status: 400 });
 
   const approval = await createApprovalRequest({
     actionKind: "campaign.settlement_process",
     targetEntity: "settlements",
     targetId: id,
     actionType: `settlement_${status}`,
-    payload: { id, status, reference: String(body.reference ?? "").trim() || null },
+    payload: { id, status, reference: reference || null },
     requiredPermissions: ["settlements.pay"],
     requestedByAdminId: admin.adminId,
     requestedByEmail: admin.email,

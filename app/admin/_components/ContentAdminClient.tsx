@@ -48,6 +48,15 @@ import {
   StatusBadge,
   cn,
 } from "./AdminPrimitives";
+import { AdminPagination } from "./AdminPagination";
+import { useDebouncedValue } from "../_hooks/useDebouncedValue";
+import {
+  adminLocalDateTimeToIso as localToIso,
+  appendAdminGalleryUrls as appendGalleryUrls,
+  parseAdminMediaUrls as parseMediaUrls,
+  toAdminLocalDateTime as toLocalInput,
+  type AdminGalleryItem as GalleryItem,
+} from "../_lib/admin-form-utils";
 import { AdminInlineComments } from "./AdminInlineComments";
 import { UserAvatar } from "@/components/UserAvatar";
 import { CONTENT_CATEGORIES, NEED_URGENCY_OPTIONS } from "@/lib/content-taxonomy";
@@ -69,38 +78,10 @@ type ContentSortKey =
   | "most_supported"
   | "most_ready"
   | "most_funded";
-const CONTENT_PAGE_SIZE = 8;
-type GalleryItem = { src: string; alt?: string; title?: string; type?: string };
+const CONTENT_PAGE_SIZE = 12;
 type UploadKind = "image" | "video" | "document";
 type UploadSlot = "cover" | "gallery" | "video" | "document";
 type UploadUsage = "cover" | "gallery" | "video" | "document";
-
-function parseMediaUrls(input: string) {
-  return input
-    .split(/[\n,]+/)
-    .map((item) => item.trim().replace(/^['"]|['"]$/g, ""))
-    .filter(Boolean);
-}
-
-function appendGalleryUrls(current: GalleryItem[], urls: string[], fallbackTitle: string) {
-  const seen = new Set<string>();
-  const next: GalleryItem[] = [];
-
-  for (const item of current) {
-    const src = item.src.trim();
-    if (!src || seen.has(src)) continue;
-    seen.add(src);
-    next.push({ ...item, src });
-  }
-
-  for (const src of urls) {
-    if (seen.has(src)) continue;
-    seen.add(src);
-    next.push({ src, title: fallbackTitle, alt: fallbackTitle, type: "image" });
-  }
-
-  return next;
-}
 
 type Owner = {
   id: string;
@@ -435,20 +416,6 @@ function asList(value: string) {
     .split(/[،,\n]/g)
     .map((x) => x.trim())
     .filter(Boolean);
-}
-
-function toLocalInput(iso?: string) {
-  if (!iso) return "";
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "";
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
-
-function localToIso(value: string) {
-  if (!value) return "";
-  const d = new Date(value);
-  return Number.isNaN(d.getTime()) ? "" : d.toISOString();
 }
 
 function JalaliAdminDateTime({ value, onChange }: { value: string; onChange: (value: string) => void }) {
@@ -796,16 +763,6 @@ function Select({
   );
 }
 
-function isIdeaRecord(item: AdminContent) {
-  const kind = String(
-    item.contentKind ??
-      item.metadata?.contentKind ??
-      item.metadata?.sourceKind ??
-      "",
-  ).toLowerCase();
-  return kind === "idea" || String(item.stage ?? "").includes("ایده");
-}
-
 function numberFromUnknown(value: unknown) {
   if (typeof value === "number" && Number.isFinite(value)) return value;
   if (typeof value === "string") {
@@ -981,40 +938,6 @@ function sortOptionsFor(
   ];
 }
 
-function sortValue(item: AdminContent, entity: Entity, sort: ContentSortKey) {
-  switch (sort) {
-    case "updated":
-      return itemDateValue(item, "updatedAt");
-    case "most_viewed":
-      return metricViews(item, entity);
-    case "popular":
-      return metricPopularity(item, entity);
-    case "most_discussed":
-      return metricDiscussion(item);
-    case "most_supported":
-      return metricSupport(item, entity);
-    case "most_ready":
-      return metricReady(item);
-    case "most_funded":
-      return itemNumber(item, "currentAmount", "collectedAmount");
-    case "newest":
-    default:
-      return (
-        itemDateValue(item, "createdAt") || itemDateValue(item, "updatedAt")
-      );
-  }
-}
-
-function sortContentRows(
-  rows: AdminContent[],
-  entity: Entity,
-  sort: ContentSortKey,
-) {
-  return [...rows].sort(
-    (a, b) => sortValue(b, entity, sort) - sortValue(a, entity, sort),
-  );
-}
-
 export function ContentAdminClient({
   entity,
   initialId,
@@ -1029,7 +952,6 @@ export function ContentAdminClient({
   const viewMode = mode ?? (initialId ? "detail" : "list");
   const isListMode = viewMode === "list";
   const isDetailMode = viewMode === "detail";
-  const isEditMode = viewMode === "edit";
   const adminBasePath = contentAdminPath(entity);
   const newFormHref = entity === "needs" || entity === "campaigns" ? `${adminBasePath}/new` : "";
   const [items, setItems] = useState<AdminContent[]>([]);
@@ -1040,6 +962,8 @@ export function ContentAdminClient({
   const [sort, setSort] = useState<ContentSortKey>("updated");
   const [metricsSnapshotAt] = useState(() => Date.now());
   const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const debouncedQuery = useDebouncedValue(query.trim(), 300);
   const [selectedId, setSelectedId] = useState<string | undefined>(initialId);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -1049,30 +973,10 @@ export function ContentAdminClient({
     text: string;
   } | null>(null);
 
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    const rows = items.filter((item) => {
-      const okQ = !q || JSON.stringify(item).toLowerCase().includes(q);
-      const okS = status === "all" || item.status === status;
-      return okQ && okS;
-    });
-    return sortContentRows(rows, entity, sort);
-  }, [items, query, status, sort, entity]);
-
-  const pageCount = Math.max(1, Math.ceil(filtered.length / CONTENT_PAGE_SIZE));
+  const filtered = items;
+  const pageCount = Math.max(1, Math.ceil(total / CONTENT_PAGE_SIZE));
   const safePage = Math.min(page, pageCount);
-  const pagedItems = useMemo(
-    () =>
-      filtered.slice(
-        (safePage - 1) * CONTENT_PAGE_SIZE,
-        safePage * CONTENT_PAGE_SIZE,
-      ),
-    [filtered, safePage],
-  );
-
-  useEffect(() => {
-    setPage(1);
-  }, [query, status, sort, entity]);
+  const pagedItems = items;
 
   const metrics = useMemo(() => {
     const scheduled = items.filter(
@@ -1081,7 +985,7 @@ export function ContentAdminClient({
         new Date(item.scheduledApprovalAt).getTime() > metricsSnapshotAt,
     ).length;
     return {
-      total: items.length,
+      total: isListMode ? total : items.length,
       pending: items.filter((item) =>
         ["pending_review", "needs_edit", "draft"].includes(item.status),
       ).length,
@@ -1090,7 +994,7 @@ export function ContentAdminClient({
       ).length,
       scheduled,
     };
-  }, [items, metricsSnapshotAt]);
+  }, [isListMode, items, metricsSnapshotAt, total]);
 
   async function readJson(res: Response) {
     const data = await res.json().catch(() => ({}));
@@ -1110,42 +1014,44 @@ export function ContentAdminClient({
             .catch(() => null)
         : Promise.resolve(null);
 
+      const params = new URLSearchParams();
+      if (isListMode) {
+        params.set("page", String(page));
+        params.set("pageSize", String(CONTENT_PAGE_SIZE));
+        params.set("sort", sort);
+        if (debouncedQuery) params.set("q", debouncedQuery);
+        if (status !== "all") params.set("status", status);
+        if (entity === "ideas") params.set("contentKind", "idea");
+        if (entity === "needs") params.set("contentKind", "need");
+      } else {
+        params.set("page", "1");
+        params.set("pageSize", "100");
+        if (entity === "ideas") params.set("contentKind", "idea");
+        if (entity === "needs") params.set("contentKind", "need");
+      }
+      const listUrl = `${copy.endpoint}?${params.toString()}`;
+      const ownersPromise = isListMode
+        ? Promise.resolve(null)
+        : fetch("/api/admin/content-users", { cache: "no-store" });
       const [itemsRes, ownersRes, detailItem] = await Promise.all([
-        fetch(copy.endpoint, { cache: "no-store" }),
-        fetch("/api/admin/content-users", { cache: "no-store" }),
+        fetch(listUrl, { cache: "no-store" }),
+        ownersPromise,
         detailPromise,
       ]);
       const itemsJson = await readJson(itemsRes);
-      const ownersJson = await readJson(ownersRes);
+      const ownersJson = ownersRes ? await readJson(ownersRes) : { data: [] };
       const rawRows = (itemsJson.data ?? []) as AdminContent[];
-      let rows =
-        entity === "ideas"
-          ? rawRows.filter(isIdeaRecord)
-          : entity === "needs"
-            ? rawRows.filter((item) => !isIdeaRecord(item))
-            : rawRows;
+      let rows = rawRows;
 
       if (detailItem) {
         const withoutCurrent = rows.filter((item) => item.id !== detailItem.id && item.slug !== detailItem.slug);
         rows = [detailItem, ...withoutCurrent];
       }
-
-      if (
-        entity === "ideas" &&
-        detailId &&
-        !rows.some((item) => item.id === detailId || item.slug === detailId)
-      ) {
-        const direct = rawRows.find(
-          (item) => item.id === detailId || item.slug === detailId,
-        );
-        if (direct) rows = [direct, ...rows];
-      }
       setItems(rows);
-      setOwners(ownersJson.data ?? []);
+      setTotal(Number(itemsJson.total ?? rawRows.length));
+      if (ownersRes) setOwners(ownersJson.data ?? []);
       const wanted = detailItem ?? (detailId
-        ? rows.find(
-            (item) => item.id === detailId || item.slug === detailId,
-          )
+        ? rows.find((item) => item.id === detailId || item.slug === detailId)
         : null);
       if (wanted) {
         setDraft(draftFromItem(wanted, entity));
@@ -1164,15 +1070,19 @@ export function ContentAdminClient({
   }
 
   const loadKeyRef = useRef("");
-  const loadKey = `${entity}:${initialId ?? ""}`;
+  const loadKey = `${entity}:${initialId ?? ""}:${isListMode ? `${page}:${status}:${sort}:${debouncedQuery}` : viewMode}`;
   useEffect(() => {
     if (loadKeyRef.current === loadKey) return;
     loadKeyRef.current = loadKey;
     void load();
     // This effect intentionally has no dependency array. It prevents React from
     // comparing dependency arrays across hot reloads while still loading only
-    // when the entity/id key changes.
+    // when the entity/id or server-side list query changes.
   });
+
+  useEffect(() => {
+    if (page > pageCount) setPage(pageCount);
+  }, [page, pageCount]);
 
   function startCreate() {
     setSelectedId(undefined);
@@ -1420,7 +1330,7 @@ export function ContentAdminClient({
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <input
                 value={query}
-                onChange={(e) => setQuery(e.target.value)}
+                onChange={(e) => { setQuery(e.target.value); setPage(1); }}
                 placeholder={`جستجو در ${copy.singular}، مالک، دسته یا slug…`}
                 className="admin-search-input"
               />
@@ -1428,8 +1338,8 @@ export function ContentAdminClient({
           </div>
           <div className="flex flex-col gap-3 bg-slate-50/70 p-4 xl:flex-row xl:items-end xl:justify-between">
             <div className="grid w-full gap-3 sm:grid-cols-2 xl:max-w-[620px]">
-              <ContentStatusFilter value={status} onChange={setStatus} />
-              <ContentSortFilter entity={entity} value={sort} onChange={setSort} />
+              <ContentStatusFilter value={status} onChange={(value) => { setStatus(value); setPage(1); }} />
+              <ContentSortFilter entity={entity} value={sort} onChange={(value) => { setSort(value); setPage(1); }} />
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <Badge tone="slate">صفحه {safePage.toLocaleString("fa-IR")} از {pageCount.toLocaleString("fa-IR")}</Badge>
@@ -1455,7 +1365,7 @@ export function ContentAdminClient({
               <p className="text-sm font-black text-slate-950">لیست {copy.singular}ها</p>
               <p className="mt-1 text-xs font-bold text-slate-400">برای مشاهده کامل، ویرایش محتوا و مدیریت گفت‌وگو وارد صفحه جزئیات شو.</p>
             </div>
-            <Badge tone="violet">{filtered.length.toLocaleString("fa-IR")} نتیجه</Badge>
+            <Badge tone="violet">{total.toLocaleString("fa-IR")} نتیجه</Badge>
           </div>
           <div className="divide-y divide-slate-100">
             {loading ? (
@@ -1474,12 +1384,12 @@ export function ContentAdminClient({
               ))
             )}
           </div>
-          {!loading && filtered.length > CONTENT_PAGE_SIZE ? (
-            <ContentPagination
+          {!loading ? (
+            <AdminPagination
               page={safePage}
-              pageCount={pageCount}
-              total={filtered.length}
+              total={total}
               pageSize={CONTENT_PAGE_SIZE}
+              disabled={loading}
               onPageChange={setPage}
             />
           ) : null}
@@ -2347,85 +2257,6 @@ function ContentSortFilter({
           {selected.hint}
         </p>
       ) : null}
-    </div>
-  );
-}
-
-function ContentPagination({
-  page,
-  pageCount,
-  total,
-  pageSize,
-  onPageChange,
-}: {
-  page: number;
-  pageCount: number;
-  total: number;
-  pageSize: number;
-  onPageChange: (page: number) => void;
-}) {
-  const from = (page - 1) * pageSize + 1;
-  const to = Math.min(total, page * pageSize);
-  const pages = Array.from(
-    { length: pageCount },
-    (_, index) => index + 1,
-  ).filter((p) => p === 1 || p === pageCount || Math.abs(p - page) <= 1);
-  const compactPages = pages.reduce<number[]>((acc, p) => {
-    const last = acc[acc.length - 1];
-    if (last && p - last > 1) acc.push(-p);
-    acc.push(p);
-    return acc;
-  }, []);
-  return (
-    <div className="flex flex-col gap-3 border-t border-slate-100 bg-slate-50/80 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-      <p className="text-xs font-black text-slate-500">
-        نمایش {from.toLocaleString("fa-IR")} تا {to.toLocaleString("fa-IR")} از{" "}
-        {total.toLocaleString("fa-IR")} مورد
-      </p>
-      <div className="flex flex-wrap items-center gap-2">
-        <Button
-          size="sm"
-          variant="secondary"
-          disabled={page <= 1}
-          onClick={() => onPageChange(Math.max(1, page - 1))}
-        >
-          قبلی
-        </Button>
-        <div className="flex flex-wrap gap-1.5">
-          {compactPages.map((p) =>
-            p < 0 ? (
-              <span
-                key={p}
-                className="grid h-8 w-8 place-items-center rounded-xl text-xs font-black text-slate-400"
-              >
-                …
-              </span>
-            ) : (
-              <button
-                key={p}
-                type="button"
-                onClick={() => onPageChange(p)}
-                className={cn(
-                  "grid h-8 min-w-8 cursor-pointer place-items-center rounded-xl px-2 text-xs font-black transition",
-                  p === page
-                    ? "bg-violet-700 text-white shadow-lg shadow-violet-200"
-                    : "bg-white text-slate-500 ring-1 ring-slate-100 hover:bg-violet-50 hover:text-violet-700",
-                )}
-              >
-                {p.toLocaleString("fa-IR")}
-              </button>
-            ),
-          )}
-        </div>
-        <Button
-          size="sm"
-          variant="secondary"
-          disabled={page >= pageCount}
-          onClick={() => onPageChange(Math.min(pageCount, page + 1))}
-        >
-          بعدی
-        </Button>
-      </div>
     </div>
   );
 }

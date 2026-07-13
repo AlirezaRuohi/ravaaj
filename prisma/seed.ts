@@ -285,7 +285,11 @@ async function seedCampaigns(creatorMap: Map<string, { creatorId: string; userId
         currentAmount: c.currentAmount ?? 0,
         supporterCount: c.supporterCount ?? 0,
         feePercent: c.feePercent ?? 0,
+        lifecycleStatus: c.paymentActive ? "active" : "paused",
         paymentEnabled: Boolean(c.paymentActive),
+        startAt: new Date(),
+        endAt: new Date(Date.now() + 30 * 86_400_000),
+        publishedAt: new Date(),
         refundPolicy: c.refundPolicy ?? null,
         metadata: c as object,
       },
@@ -310,6 +314,16 @@ function paymentMethod(value: unknown): PaymentMethod {
 async function seedPayments(userMap: Map<string, string>) {
   let count = 0;
   for (const p of ravajTemplateDb.payments) {
+    const campaign = p.campaignId
+      ? await prisma.campaign.findFirst({ where: { metadata: { path: ["id"], equals: p.campaignId } }, select: { id: true } })
+      : null;
+    const need = !campaign && p.needId
+      ? await prisma.need.findFirst({ where: { metadata: { path: ["id"], equals: p.needId } }, select: { id: true } })
+      : null;
+    if (!campaign && !need) {
+      console.warn(`Skipping seed payment ${p.id}: payable target was not found.`);
+      continue;
+    }
     await prisma.payment.create({
       data: {
         orderCode: p.id,
@@ -320,6 +334,8 @@ async function seedPayments(userMap: Map<string, string>) {
         mock: false,
         gatewayRef: p.gatewayRef ?? null,
         userId: userMap.get(p.userId) ?? null,
+        campaignId: campaign?.id ?? null,
+        needId: need?.id ?? null,
         metadata: p as object,
         verifiedAt: p.status === "success" ? new Date() : null,
         failedAt: p.status === "failed" ? new Date() : null,

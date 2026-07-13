@@ -9,11 +9,15 @@ import {
   sendNewsletterConfirmation,
   newsletterConfirmationExpiresAt,
 } from "@/lib/communications/newsletter";
+import { isNewsletterEmailEnabled } from "@/lib/config/email-features";
 
 export const dynamic = "force-dynamic";
 
 // ثبتِ ایمیلِ خبرنامه در AdminRecord (با جلوگیری از ثبتِ تکراری).
 export async function POST(req: Request) {
+  if (!isNewsletterEmailEnabled()) {
+    return NextResponse.json({ message: "خبرنامه ایمیلی هنوز فعال نشده است." }, { status: 503 });
+  }
   const limit = await consumeRateLimit({
     namespace: "newsletter",
     identifier: getClientIp(req),

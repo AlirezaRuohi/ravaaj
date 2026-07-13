@@ -636,7 +636,30 @@ function toAdminProduct(p: any) {
   };
 }
 
-export async function listAdminProducts(params?: { q?: string; status?: string; risk?: string; page?: number; pageSize?: number }) {
+export const ADMIN_PRODUCT_SORTS = ["updated", "newest", "oldest", "title", "most_viewed", "popular", "saved", "followed"] as const;
+export type AdminProductSort = (typeof ADMIN_PRODUCT_SORTS)[number];
+
+function productOrderBy(sort: string): Prisma.ProductOrderByWithRelationInput[] {
+  const value = ADMIN_PRODUCT_SORTS.includes(sort as AdminProductSort) ? sort as AdminProductSort : "updated";
+  const primary: Prisma.ProductOrderByWithRelationInput = value === "newest"
+    ? { createdAt: "desc" }
+    : value === "oldest"
+      ? { createdAt: "asc" }
+      : value === "title"
+        ? { title: "asc" }
+        : value === "most_viewed"
+          ? { viewCount: "desc" }
+          : value === "popular"
+            ? { reactionCount: "desc" }
+            : value === "saved"
+              ? { saveCount: "desc" }
+              : value === "followed"
+                ? { followCount: "desc" }
+                : { updatedAt: "desc" };
+  return [primary, { id: "desc" }];
+}
+
+export async function listAdminProducts(params?: { q?: string; status?: string; risk?: string; sort?: string; page?: number; pageSize?: number }) {
   await applyDueProductSchedules();
   const q = str(params?.q);
   const status = str(params?.status);
@@ -655,7 +678,7 @@ export async function listAdminProducts(params?: { q?: string; status?: string; 
   const [rows, total] = await Promise.all([
     prisma.product.findMany({
       where,
-      orderBy: { updatedAt: "desc" },
+      orderBy: productOrderBy(str(params?.sort)),
       include: {
         creator: { select: { id: true, name: true, username: true, phone: true, email: true, city: true, avatar: true } },
         _count: { select: { discussions: true, reactions: true } },

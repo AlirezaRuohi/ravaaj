@@ -6,6 +6,7 @@ import { OperationalDetailPanels } from "./OperationalDetailPanels";
 import { ActionHub } from "./ActionHub";
 import { routeBySlug, type AdminOperation, type AnyRecord } from "../_lib/admin-config";
 import type { EntityKind } from "../_data/ravaj-template-db";
+import { submitAdminDecisionRequest } from "../_lib/admin-decision-client";
 
 export function EntityDetailClient({ slug, id }: { slug: string; id: string }) {
   const config = routeBySlug[slug];
@@ -85,7 +86,7 @@ export function EntityDetailClient({ slug, id }: { slug: string; id: string }) {
   useEffect(() => { load(); }, [slug, id]);
 
   async function submitDecision(payload: AnyRecord) {
-    const res = await fetch("/api/admin/actions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+    const res = await submitAdminDecisionRequest(payload);
     if (!res.ok) alert("ثبت تصمیم ناموفق بود");
     await load();
   }

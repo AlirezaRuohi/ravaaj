@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import { sessionSigningSecret } from "@/lib/security/runtime-secrets";
+import { isNewsletterEmailEnabled } from "@/lib/config/email-features";
 
 export function createNewsletterToken() {
   return crypto.randomBytes(32).toString("base64url");
@@ -47,8 +48,8 @@ export async function sendNewsletterConfirmation(input: {
   confirmToken: string;
   unsubscribeToken: string;
 }) {
-  const apiKey = process.env.RESEND_API_KEY?.trim();
-  if (!apiKey) return { sent: false as const };
+  if (!isNewsletterEmailEnabled()) return { sent: false as const };
+  const apiKey = process.env.RESEND_API_KEY!.trim();
 
   const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://rawag.ir").replace(/\/$/, "");
   const confirmUrl = `${siteUrl}/api/newsletter/confirm?id=${encodeURIComponent(input.recordId)}&token=${encodeURIComponent(input.confirmToken)}`;

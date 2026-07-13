@@ -1,15 +1,22 @@
 import { PaymentStatus, Prisma } from "@prisma/client";
 import type { AdminSession } from "@/lib/auth/admin-auth";
+import { hasEveryPermission } from "@/lib/auth/admin-rbac";
 import { prisma } from "@/lib/db/prisma";
-import { calculateSettlement } from "@/lib/campaign-finance";
-import { reconcileCampaignFinancials } from "@/lib/payments/reconciliation";
+import { reconcileCampaignFinancials, refundCampaignPaymentsAndReconcile } from "@/lib/payments/reconciliation";
 import { dbCreateNotification } from "@/lib/data/notifications";
-import { writeAdminRecordAudit } from "@/lib/admin/store";
+import { appendAdminAudit } from "@/lib/admin/audit-service";
+import { campaignStopRequiredPermissions, normalizeCampaignStopFinancialDecision } from "@/lib/admin/campaign-stop-policy";
 
 export type AdminRequestContext = {
   ipAddress?: string;
   userAgent?: string;
 };
+
+function jsonObject(value: Prisma.JsonValue | null | undefined): Record<string, unknown> {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : {};
+}
 
 export async function executeCampaignSettlementProcess(input: {
   id: string;
@@ -19,55 +26,78 @@ export async function executeCampaignSettlementProcess(input: {
   context?: AdminRequestContext;
   approvalId?: string;
 }) {
-  const settlement = await prisma.campaignSettlement.findUnique({
-    where: { id: input.id },
-    select: { id: true, campaignId: true, status: true, metadata: true },
-  });
-  if (!settlement) return { ok: false as const, status: 404, error: "تسویه پیدا نشد." };
-  if (!["eligible", "processing"].includes(settlement.status)) return { ok: false as const, status: 409, error: "این تسویه آماده پردازش نیست." };
-  if (input.status === "processing" && settlement.status === "processing") {
-    return { ok: true as const, settlementId: settlement.id, status: settlement.status };
+  if (!["processing", "settled", "rejected"].includes(input.status)) {
+    return { ok: false as const, status: 400, error: "وضعیت تسویه نامعتبر است." };
+  }
+  if (!hasEveryPermission(input.admin, ["settlements.pay"])) {
+    return { ok: false as const, status: 403, error: "مجوز پرداخت تسویه را نداری." };
+  }
+  const reference = String(input.reference ?? "").trim().slice(0, 240);
+  if (input.status === "settled" && reference.length < 4) {
+    return { ok: false as const, status: 400, error: "برای ثبت تسویه نهایی، شماره پیگیری یا مرجع پرداخت لازم است." };
   }
 
   const now = new Date();
-  await prisma.$transaction([
-    prisma.campaignSettlement.update({
+  const outcome = await prisma.$transaction(async (tx) => {
+    const settlementLookup = await tx.campaignSettlement.findUnique({
       where: { id: input.id },
+      select: { campaignId: true },
+    });
+    if (!settlementLookup) return { ok: false as const, status: 404, error: "تسویه پیدا نشد." };
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`campaign-finance:${settlementLookup.campaignId}`}))`;
+    await reconcileCampaignFinancials(tx, settlementLookup.campaignId);
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`campaign-settlement:${input.id}`}))`;
+    const settlement = await tx.campaignSettlement.findUnique({
+      where: { id: input.id },
+      select: { id: true, campaignId: true, status: true, metadata: true },
+    });
+    if (!settlement) return { ok: false as const, status: 404, error: "تسویه پیدا نشد." };
+    if (!["eligible", "processing"].includes(settlement.status)) {
+      return { ok: false as const, status: 409, error: "این تسویه آماده پردازش نیست." };
+    }
+    if (input.status === "processing" && settlement.status === "processing") {
+      return { ok: true as const, idempotent: true as const, settlement, beforeStatus: settlement.status };
+    }
+
+    const changed = await tx.campaignSettlement.updateMany({
+      where: { id: settlement.id, status: settlement.status },
       data: {
         status: input.status,
         processedAt: now,
         settledAt: input.status === "settled" ? now : null,
         metadata: {
-          ...(settlement.metadata && typeof settlement.metadata === "object" && !Array.isArray(settlement.metadata) ? settlement.metadata as object : {}),
-          reference: String(input.reference ?? "").trim() || null,
+          ...jsonObject(settlement.metadata),
+          reference: reference || null,
           processedByAdminId: input.admin.adminId,
           approvalId: input.approvalId ?? null,
         },
       },
-    }),
-    prisma.campaign.update({
+    });
+    if (changed.count !== 1) {
+      return { ok: false as const, status: 409, error: "این تسویه هم‌زمان توسط ادمین دیگری تغییر کرد." };
+    }
+    await tx.campaign.update({
       where: { id: settlement.campaignId },
       data: { fundStatus: input.status === "settled" ? "settled" : input.status },
-    }),
-  ]);
-
-  await writeAdminRecordAudit(
-    {
+    });
+    await appendAdminAudit(tx, {
       actorAdminId: input.admin.adminId,
       actorEmail: input.admin.email,
       ipAddress: input.context?.ipAddress,
       userAgent: input.context?.userAgent,
-    },
-    {
+    }, {
       actionType: "campaign_settlement_process",
       targetEntity: "settlements",
       targetId: input.id,
       before: { status: settlement.status },
-      after: { status: input.status, reference: input.reference, approvalId: input.approvalId },
+      after: { status: input.status, reference: reference || null, approvalId: input.approvalId },
       reason: "پردازش تسویه همراهی",
-    },
-  );
-  return { ok: true as const, settlementId: settlement.id, status: input.status };
+    });
+    return { ok: true as const, idempotent: false as const, settlement, beforeStatus: settlement.status };
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
+
+  if (!outcome.ok) return outcome;
+  return { ok: true as const, settlementId: outcome.settlement.id, status: input.status };
 }
 
 export async function executeCampaignStopReview(input: {
@@ -79,15 +109,34 @@ export async function executeCampaignStopReview(input: {
   context?: AdminRequestContext;
   approvalId?: string;
 }) {
-  const stopRequest = await prisma.campaignStopRequest.findUnique({ where: { id: input.id }, include: { campaign: true } });
-  if (!stopRequest) return { ok: false as const, status: 404, error: "درخواست پیدا نشد." };
-  if (stopRequest.status !== "pending") return { ok: false as const, status: 409, error: "این درخواست قبلاً بررسی شده است." };
-  const refundDecision = ["refund_all", "settle_collected"].includes(String(input.refundDecision)) ? String(input.refundDecision) : stopRequest.refundDecision;
-  const now = new Date();
+  if (!["approve", "reject"].includes(input.decision)) {
+    return { ok: false as const, status: 400, error: "تصمیم بررسی توقف معتبر نیست." };
+  }
+  const refundDecision = normalizeCampaignStopFinancialDecision(input);
+  if (!refundDecision) {
+    return { ok: false as const, status: 400, error: "برای تأیید توقف باید تصمیم مالی نهایی مشخص شود." };
+  }
 
-  const financialOutcome = await prisma.$transaction(async (tx) => {
-    await tx.campaignStopRequest.update({
+  const requiredPermissions = campaignStopRequiredPermissions({ decision: input.decision, refundDecision });
+  if (!hasEveryPermission(input.admin, requiredPermissions)) {
+    return { ok: false as const, status: 403, error: "مجوز لازم برای اجرای این تصمیم مالی را نداری." };
+  }
+
+  const now = new Date();
+  const outcome = await prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`campaign-stop-review:${input.id}`}))`;
+    const stopRequest = await tx.campaignStopRequest.findUnique({
       where: { id: input.id },
+      include: { campaign: true },
+    });
+    if (!stopRequest) return { ok: false as const, status: 404, error: "درخواست پیدا نشد." };
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`campaign-finance:${stopRequest.campaignId}`}))`;
+    if (stopRequest.status !== "pending") {
+      return { ok: false as const, status: 409, error: "این درخواست قبلاً بررسی شده است." };
+    }
+
+    const claimed = await tx.campaignStopRequest.updateMany({
+      where: { id: input.id, status: "pending" },
       data: {
         status: input.decision === "approve" ? "approved" : "rejected",
         refundDecision,
@@ -95,47 +144,163 @@ export async function executeCampaignStopReview(input: {
         reviewedAt: now,
       },
     });
+    if (claimed.count !== 1) {
+      return { ok: false as const, status: 409, error: "این درخواست هم‌زمان توسط ادمین دیگری بررسی شد." };
+    }
+
     if (input.decision === "reject") {
-      await tx.campaign.update({ where: { id: stopRequest.campaignId }, data: { lifecycleStatus: "active", paymentEnabled: stopRequest.campaign.endAt ? stopRequest.campaign.endAt > now : false } });
-      return { pendingExternalRefunds: 0 };
+      const previousLifecycleStatus = ["active", "paused"].includes(stopRequest.previousLifecycleStatus ?? "")
+        ? stopRequest.previousLifecycleStatus!
+        : "paused";
+      const previousPaymentEnabled = previousLifecycleStatus === "active"
+        ? Boolean(stopRequest.previousPaymentEnabled && (!stopRequest.campaign.endAt || stopRequest.campaign.endAt > now))
+        : false;
+      await tx.campaign.update({
+        where: { id: stopRequest.campaignId },
+        data: { lifecycleStatus: previousLifecycleStatus, paymentEnabled: previousPaymentEnabled },
+      });
+      await appendAdminAudit(tx, {
+        actorAdminId: input.admin.adminId, actorEmail: input.admin.email,
+        ipAddress: input.context?.ipAddress, userAgent: input.context?.userAgent,
+      }, {
+        actionType: "campaign_stop_review", targetEntity: "campaignStopRequests", targetId: input.id,
+        before: { status: "pending" },
+        after: { decision: input.decision, refundDecision, approvalId: input.approvalId, restoredLifecycleStatus: previousLifecycleStatus },
+        reason: input.adminNote ?? "بررسی درخواست توقف همراهی",
+      });
+      return {
+        ok: true as const,
+        stopRequest,
+        pendingExternalRefunds: 0,
+        supporterUserIds: [] as Array<string | null>,
+        restoredLifecycleStatus: previousLifecycleStatus,
+      };
     }
-    const payments = await tx.payment.findMany({ where: { campaignId: stopRequest.campaignId, status: PaymentStatus.success }, select: { id: true, amount: true, mock: true } });
-    const gross = payments.reduce((sum, payment) => sum + payment.amount, 0);
+
+    const payments = await tx.payment.findMany({
+      where: { campaignId: stopRequest.campaignId, status: PaymentStatus.success },
+      select: { id: true, amount: true, userId: true },
+    });
     if (refundDecision === "refund_all") {
-      const demoPaymentIds = payments.filter((payment) => payment.mock).map((payment) => payment.id);
-      const pendingExternalRefunds = payments.filter((payment) => !payment.mock).length;
-      await tx.payment.updateMany({ where: { id: { in: demoPaymentIds }, status: PaymentStatus.success, mock: true }, data: { status: PaymentStatus.refunded, refundedAt: now, refundReason: "campaign_stopped_by_creator" } });
-      await tx.campaignOrder.updateMany({ where: { campaignId: stopRequest.campaignId, paymentId: { in: demoPaymentIds } }, data: { fulfillmentStatus: "canceled", fulfillmentNote: "بازپرداخت آزمایشی پس از تأیید توقف همراهی" } });
-      await tx.campaign.update({ where: { id: stopRequest.campaignId }, data: { lifecycleStatus: "failed", paymentEnabled: false, endedAt: now, failedAt: now } });
-      await reconcileCampaignFinancials(tx, stopRequest.campaignId);
-      await tx.campaignSettlement.update({ where: { campaignId: stopRequest.campaignId }, data: { metadata: { approvalId: input.approvalId ?? null, pendingExternalRefunds } } });
-      return { pendingExternalRefunds };
-    } else {
-      const settlement = calculateSettlement(gross, stopRequest.campaign.feePercent);
-      await tx.campaign.update({ where: { id: stopRequest.campaignId }, data: { lifecycleStatus: "ended", fundStatus: "settlement_pending", paymentEnabled: false, currentAmount: gross, platformFeeAmount: settlement.fee, creatorNetAmount: settlement.net, endedAt: now } });
-      await tx.campaignSettlement.upsert({ where: { campaignId: stopRequest.campaignId }, create: { campaignId: stopRequest.campaignId, status: "eligible", grossAmount: gross, feeAmount: settlement.fee, netAmount: settlement.net, eligibleAt: now, metadata: { approvalId: input.approvalId ?? null } }, update: { status: "eligible", grossAmount: gross, feeAmount: settlement.fee, netAmount: settlement.net, eligibleAt: now, metadata: { approvalId: input.approvalId ?? null } } });
-      return { pendingExternalRefunds: 0 };
+      await tx.campaign.update({
+        where: { id: stopRequest.campaignId },
+        data: {
+          lifecycleStatus: "failed",
+          paymentEnabled: false,
+          endedAt: now,
+          failedAt: now,
+          fundStatus: "refunding",
+        },
+      });
+      const refunded = await refundCampaignPaymentsAndReconcile(tx, stopRequest.campaignId, {
+        reason: "campaign_stopped_by_creator",
+        orderNote: "بازپرداخت آزمایشی پس از تأیید توقف همراهی",
+      });
+      const settlement = await tx.campaignSettlement.findUnique({
+        where: { campaignId: stopRequest.campaignId },
+        select: { metadata: true },
+      });
+      await tx.campaignSettlement.update({
+        where: { campaignId: stopRequest.campaignId },
+        data: {
+          metadata: {
+            ...jsonObject(settlement?.metadata),
+            approvalId: input.approvalId ?? null,
+            pendingExternalRefunds: refunded.pendingExternalRefunds,
+          },
+        },
+      });
+      await appendAdminAudit(tx, {
+        actorAdminId: input.admin.adminId, actorEmail: input.admin.email,
+        ipAddress: input.context?.ipAddress, userAgent: input.context?.userAgent,
+      }, {
+        actionType: "campaign_stop_review", targetEntity: "campaignStopRequests", targetId: input.id,
+        before: { status: "pending" },
+        after: { decision: input.decision, refundDecision, approvalId: input.approvalId, pendingExternalRefunds: refunded.pendingExternalRefunds },
+        reason: input.adminNote ?? "بررسی درخواست توقف همراهی",
+      });
+      return {
+        ok: true as const,
+        stopRequest,
+        pendingExternalRefunds: refunded.pendingExternalRefunds,
+        supporterUserIds: refunded.supporterUserIds,
+        restoredLifecycleStatus: null,
+      };
     }
-  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 
-  const supporters = await prisma.payment.findMany({ where: { campaignId: stopRequest.campaignId, userId: { not: null } }, distinct: ["userId"], select: { userId: true } });
-  await Promise.all(supporters.flatMap((supporter) => supporter.userId ? [dbCreateNotification({ userId: supporter.userId, type: "campaign_stop_reviewed", title: input.decision === "reject" ? "همراهی دوباره فعال شد" : refundDecision === "refund_all" ? "وضعیت بازپرداخت همراهی به‌روزرسانی شد" : "همراهی پایان یافت", body: financialOutcome.pendingExternalRefunds > 0 ? `${stopRequest.campaign.title} — پرداخت‌های بیرونی پس از بازپرداخت واقعی جداگانه ثبت می‌شوند.` : stopRequest.campaign.title, entityType: "campaign", entitySlug: stopRequest.campaign.slug, targetHref: `/hamrahi/${encodeURIComponent(stopRequest.campaign.slug)}` })] : []));
+    if (refundDecision === "settle_collected") {
+      await tx.campaign.update({
+        where: { id: stopRequest.campaignId },
+        data: {
+          lifecycleStatus: "ended",
+          paymentEnabled: false,
+          endedAt: now,
+          failedAt: null,
+        },
+      });
+      await reconcileCampaignFinancials(tx, stopRequest.campaignId);
+      const settlement = await tx.campaignSettlement.findUnique({
+        where: { campaignId: stopRequest.campaignId },
+        select: { metadata: true },
+      });
+      await tx.campaignSettlement.update({
+        where: { campaignId: stopRequest.campaignId },
+        data: {
+          metadata: {
+            ...jsonObject(settlement?.metadata),
+            approvalId: input.approvalId ?? null,
+          },
+        },
+      });
+      await appendAdminAudit(tx, {
+        actorAdminId: input.admin.adminId, actorEmail: input.admin.email,
+        ipAddress: input.context?.ipAddress, userAgent: input.context?.userAgent,
+      }, {
+        actionType: "campaign_stop_review", targetEntity: "campaignStopRequests", targetId: input.id,
+        before: { status: "pending" },
+        after: { decision: input.decision, refundDecision, approvalId: input.approvalId },
+        reason: input.adminNote ?? "بررسی درخواست توقف همراهی",
+      });
+      return {
+        ok: true as const,
+        stopRequest,
+        pendingExternalRefunds: 0,
+        supporterUserIds: payments.map((payment) => payment.userId),
+        restoredLifecycleStatus: null,
+      };
+    }
 
-  await writeAdminRecordAudit(
-    {
-      actorAdminId: input.admin.adminId,
-      actorEmail: input.admin.email,
-      ipAddress: input.context?.ipAddress,
-      userAgent: input.context?.userAgent,
-    },
-    {
-      actionType: "campaign_stop_review",
-      targetEntity: "campaignStopRequests",
-      targetId: input.id,
-      before: { status: stopRequest.status },
-      after: { decision: input.decision, refundDecision, approvalId: input.approvalId },
-      reason: input.adminNote ?? "بررسی درخواست توقف همراهی",
-    },
-  );
+    // Exhaustive safety net. No unknown financial decision may fall through to settlement.
+    return { ok: false as const, status: 400, error: "تصمیم مالی ناشناخته است." };
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
+
+  if (!outcome.ok) return outcome;
+  const stopRequest = outcome.stopRequest;
+  const supporterIds = outcome.supporterUserIds.length
+    ? outcome.supporterUserIds
+    : (await prisma.payment.findMany({
+        where: { campaignId: stopRequest.campaignId, userId: { not: null } },
+        distinct: ["userId"],
+        select: { userId: true },
+      })).map((row) => row.userId);
+
+  const restoredLabel = outcome.restoredLifecycleStatus === "paused" ? "متوقف ماند" : "دوباره فعال شد";
+  await Promise.allSettled(supporterIds.flatMap((supporterId) => supporterId ? [dbCreateNotification({
+    userId: supporterId,
+    type: "campaign_stop_reviewed",
+    title: input.decision === "reject"
+      ? `همراهی ${restoredLabel}`
+      : refundDecision === "refund_all"
+        ? "وضعیت بازپرداخت همراهی به‌روزرسانی شد"
+        : "همراهی پایان یافت",
+    body: outcome.pendingExternalRefunds > 0
+      ? `${stopRequest.campaign.title} — پرداخت‌های بیرونی پس از بازپرداخت واقعی جداگانه ثبت می‌شوند.`
+      : stopRequest.campaign.title,
+    entityType: "campaign",
+    entitySlug: stopRequest.campaign.slug,
+    targetHref: `/hamrahi/${encodeURIComponent(stopRequest.campaign.slug)}`,
+    dedupeKey: `campaign-stop-review:${stopRequest.id}:${input.decision}:${refundDecision}:${supporterId}`,
+  })] : []));
+
   return { ok: true as const, requestId: input.id, decision: input.decision, refundDecision };
 }

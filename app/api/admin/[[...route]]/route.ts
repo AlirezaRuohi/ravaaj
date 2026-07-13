@@ -1,14 +1,15 @@
 import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
+import { z } from "zod";
 import { prisma } from "@/lib/db/prisma";
 import { type EntityKind, type RavajTemplateDb } from "../_mock/ravaj-template-db";
 import { entityRows, isSensitiveEntity, routeBySlug, type AnyRecord } from "../../../admin/_lib/admin-config";
 import { applyAction, createAdminComment, createAdminComplaint, createAdminTicket, createAdminUser, deleteAdminComment, deleteAdminComplaint, deleteAdminTicket, deleteAdminTicketMessage, deleteAdminUser, revealSensitive, updateAdminCampaignOrder, updateAdminComment, updateAdminComplaint, updateAdminTicket, updateAdminTicketMessage, updateAdminUser } from "@/lib/admin/store";
 import { runOperation } from "@/lib/admin/operations";
 import { getAdminSession } from "@/lib/auth/admin-auth";
-import { accessSummary, checkEntityActionAccess, checkOperationAccess, checkSlugAccess, hasEveryPermission, hasPermission, requiredPermissionsForSlug } from "@/lib/auth/admin-rbac";
-import { createAdminProduct, deleteAdminProduct, getAdminProduct, listAdminProducts, listProductOwners, saveAdminUpload, updateAdminProduct } from "@/lib/admin/product-management";
-import { createAdminCampaign, createAdminNeed, deleteAdminCampaign, deleteAdminNeed, getAdminCampaign, getAdminNeed, listAdminCampaigns, listAdminNeeds, listContentOwners, updateAdminCampaign, updateAdminNeed } from "@/lib/admin/content-management";
+import { accessSummary, checkEntityActionAccess, checkOperationAccess, checkSlugAccess, hasEveryPermission, hasPermission, isGenericAdminActionEntity, requiredPermissionsForSlug } from "@/lib/auth/admin-rbac";
+import { ADMIN_PRODUCT_SORTS, createAdminProduct, deleteAdminProduct, getAdminProduct, listAdminProducts, listProductOwners, saveAdminUpload, updateAdminProduct } from "@/lib/admin/product-management";
+import { ADMIN_CONTENT_SORTS, createAdminCampaign, createAdminNeed, deleteAdminCampaign, deleteAdminNeed, getAdminCampaign, getAdminNeed, listAdminCampaigns, listAdminNeeds, listContentOwners, updateAdminCampaign, updateAdminNeed } from "@/lib/admin/content-management";
 import { dbGetWeeklyDiscoveryCandidates } from "@/lib/data/weekly";
 import { getWeeklyDiscoverySettings, saveWeeklyDiscoverySettings } from "@/lib/data/weekly-discovery-settings";
 import { deleteMediaAsset, deleteMediaAssetByUrl, getManagedMediaById, updateMediaAsset } from "@/lib/admin/media-management";
@@ -19,10 +20,27 @@ import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security
 import { getAdminCoreEntity, listAdminCoreEntity } from "@/lib/admin/core-entity-query";
 import { mergeUserAccounts } from "@/lib/auth/account-merge";
 import { writeAdminAudit } from "@/lib/admin/audit-service";
+import { parseAdminListQuery } from "@/lib/admin/list-query";
 
 export const dynamic = "force-dynamic";
 
 const DB_VERSION = "ravaj-postgres-db-v1";
+
+const adminEntityActionSchema = z.object({
+  targetType: z.string().min(1).max(80).refine(isGenericAdminActionEntity, "این موجودیت از مسیر اکشن عمومی ادمین قابل تغییر نیست."),
+  targetId: z.string().trim().min(1).max(240),
+  decisionType: z.string().trim().min(1).max(80).optional(),
+  reasonCode: z.string().trim().max(120).optional(),
+  internalNote: z.string().trim().max(1200).optional(),
+  publicMessage: z.string().trim().max(1200).optional(),
+  nextStatus: z.string().trim().max(80).optional(),
+  secondApprovalRequired: z.boolean().optional(),
+  sourceChannel: z.string().trim().max(120).optional(),
+  consentStatus: z.string().trim().max(120).optional(),
+  visibleToUser: z.boolean().optional(),
+  evidenceIds: z.array(z.string().trim().min(1).max(240)).max(50).optional(),
+  financialReference: z.string().trim().max(240).optional(),
+}).strict();
 
 function json(data: unknown, init?: ResponseInit) {
   return NextResponse.json(data, init);
@@ -775,12 +793,10 @@ export async function GET(req: Request) {
   if (slug === "needs") {
     const url = new URL(req.url);
     if (!id) {
+      const query = parseAdminListQuery(url.searchParams, { defaultPageSize: 12, allowedSorts: ADMIN_CONTENT_SORTS, defaultSort: "updated" });
       const result = await listAdminNeeds({
-        q: url.searchParams.get("q") ?? "",
-        status: url.searchParams.get("status") ?? "",
-        risk: url.searchParams.get("risk") ?? "",
-        page: Number(url.searchParams.get("page") ?? 1),
-        pageSize: Number(url.searchParams.get("pageSize") ?? 50),
+        ...query,
+        contentKind: url.searchParams.get("contentKind") === "idea" ? "idea" : url.searchParams.get("contentKind") === "need" ? "need" : undefined,
       });
       return json({ request_id: crypto.randomUUID(), status: "ok", entity: "needs", slug, ...result });
     }
@@ -794,13 +810,8 @@ export async function GET(req: Request) {
   if (slug === "campaigns") {
     const url = new URL(req.url);
     if (!id) {
-      const result = await listAdminCampaigns({
-        q: url.searchParams.get("q") ?? "",
-        status: url.searchParams.get("status") ?? "",
-        risk: url.searchParams.get("risk") ?? "",
-        page: Number(url.searchParams.get("page") ?? 1),
-        pageSize: Number(url.searchParams.get("pageSize") ?? 50),
-      });
+      const query = parseAdminListQuery(url.searchParams, { defaultPageSize: 12, allowedSorts: ADMIN_CONTENT_SORTS, defaultSort: "updated" });
+      const result = await listAdminCampaigns(query);
       return json({ request_id: crypto.randomUUID(), status: "ok", entity: "campaigns", slug, ...result });
     }
     if (!tail) {
@@ -813,13 +824,8 @@ export async function GET(req: Request) {
   if (slug === "products") {
     const url = new URL(req.url);
     if (!id) {
-      const result = await listAdminProducts({
-        q: url.searchParams.get("q") ?? "",
-        status: url.searchParams.get("status") ?? "",
-        risk: url.searchParams.get("risk") ?? "",
-        page: Number(url.searchParams.get("page") ?? 1),
-        pageSize: Number(url.searchParams.get("pageSize") ?? 50),
-      });
+      const query = parseAdminListQuery(url.searchParams, { defaultPageSize: 12, allowedSorts: ADMIN_PRODUCT_SORTS, defaultSort: "updated" });
+      const result = await listAdminProducts(query);
       return json({ request_id: crypto.randomUUID(), status: "ok", entity: "products", slug, ...result });
     }
     if (!tail) {
@@ -834,13 +840,10 @@ export async function GET(req: Request) {
 
   if (!id) {
     const url = new URL(req.url);
-    const search = url.searchParams.get("q")?.trim() ?? "";
-    const risk = url.searchParams.get("risk");
-    const status = url.searchParams.get("status");
+    const query = parseAdminListQuery(url.searchParams, { defaultPageSize: 50 });
+    const { q: search, risk, status, page, pageSize } = query;
     const entityType = url.searchParams.get("entityType");
     const entityId = url.searchParams.get("entityId");
-    const page = Math.max(1, Number(url.searchParams.get("page") ?? 1));
-    const pageSize = Math.min(100, Math.max(10, Number(url.searchParams.get("pageSize") ?? 50)));
 
     const corePage = await listAdminCoreEntity(entity, {
       q: search,
@@ -857,10 +860,8 @@ export async function GET(req: Request) {
 
     // Operational entities live in AdminRecord. Query and paginate them directly
     // instead of hydrating every core table and every admin row for each list page.
-    const persistedCount = await prisma.adminRecord.count({ where: { entity: String(entity) } });
-    if (persistedCount > 0) {
       const filters: Prisma.Sql[] = [Prisma.sql`"entity" = ${String(entity)}`];
-      if (search) filters.push(Prisma.sql`("recordId" ILIKE ${`%${search}%`} OR "data"::text ILIKE ${`%${search}%`})`);
+      if (search) filters.push(Prisma.sql`("recordId" ILIKE ${`%${search}%`} OR to_tsvector('simple'::regconfig, COALESCE("recordId", '') || ' ' || COALESCE("data"->>'title', '') || ' ' || COALESCE("data"->>'name', '') || ' ' || COALESCE("data"->>'subject', '') || ' ' || COALESCE("data"->>'email', '') || ' ' || COALESCE("data"->>'phone', '') || ' ' || COALESCE("data"->>'description', '') || ' ' || COALESCE("data"->>'body', '')) @@ plainto_tsquery('simple', ${search}))`);
       if (risk && risk !== "all") filters.push(Prisma.sql`COALESCE("riskLevel", "data"->>'riskLevel', "data"->>'severity') = ${risk}`);
       if (status && status !== "all") filters.push(Prisma.sql`COALESCE("status", "data"->>'status', '') ILIKE ${`%${status}%`}`);
       if (entity === "comments" && entityType) filters.push(Prisma.sql`LOWER(COALESCE("data"->>'entityType', '')) = ${normalizeCommentEntityType(entityType)}`);
@@ -891,18 +892,6 @@ export async function GET(req: Request) {
         };
       });
       return json({ request_id: crypto.randomUUID(), status: "ok", entity, slug, total: Number(totals[0]?.count ?? 0), page, pageSize, data });
-    }
-
-    return json({
-      request_id: crypto.randomUUID(),
-      status: "ok",
-      entity,
-      slug,
-      total: 0,
-      page,
-      pageSize,
-      data: [],
-    });
   }
 
   const [coreRecord, targeted] = await Promise.all([
@@ -1155,11 +1144,23 @@ export async function POST(req: Request) {
   }
 
   if (slug === "actions") {
-    const body = await req.json();
+    const parsed = adminEntityActionSchema.safeParse(await req.json().catch(() => ({})));
+    if (!parsed.success) {
+      return json({
+        status: "error",
+        error_code: "INVALID_TARGET",
+        error: parsed.error.issues[0]?.message ?? "هدف اکشن معتبر نیست",
+      }, { status: 400 });
+    }
+    const body = parsed.data;
     const entity = body.targetType as EntityKind;
-    const id = body.targetId as string;
-    if (!entity || !id) {
-      return json({ status: "error", error_code: "INVALID_TARGET", error: "هدف اکشن معتبر نیست" }, { status: 400 });
+    const id = body.targetId;
+    if (entity === "settlements") {
+      return json({
+        status: "error",
+        error_code: "SETTLEMENT_SPECIALIZED_FLOW_REQUIRED",
+        error: "تغییر وضعیت تسویه فقط از مسیر اختصاصی پردازش تسویه و با مرجع مالی انجام می‌شود.",
+      }, { status: 409 });
     }
     const guard = checkEntityActionAccess(session, entity, body.decisionType);
     if (guard !== true) return forbidden(guard);
@@ -1233,8 +1234,16 @@ export async function PATCH(req: Request) {
       let executionResult: unknown;
       if (claimed.approval.actionKind === "admin.entity_action") {
         const payload = claimed.approval.payload;
+        const entity = payload.entity;
+        if (!isGenericAdminActionEntity(entity)) throw new Error("هدف اکشن عمومی ادمین دیگر مجاز نیست.");
+        const currentGuard = checkEntityActionAccess(
+          session,
+          entity,
+          typeof payload.decisionType === "string" ? payload.decisionType : undefined,
+        );
+        if (currentGuard !== true) throw new Error("مجوز فعلی برای اجرای این اکشن کافی نیست.");
         const result = await applyAction({
-          entity: payload.entity as EntityKind,
+          entity,
           id: String(payload.id ?? claimed.approval.targetId),
           decisionType: typeof payload.decisionType === "string" ? payload.decisionType : undefined,
           reasonCode: typeof payload.reasonCode === "string" ? payload.reasonCode : undefined,
@@ -1252,11 +1261,15 @@ export async function PATCH(req: Request) {
         executionResult = result;
       } else if (claimed.approval.actionKind === "admin.specialized_update") {
         const payload = claimed.approval.payload as unknown as ApprovedUpdatePayload;
+        const currentGuard = checkSlugAccess(session, payload.slug, "update");
+        if (currentGuard !== true) throw new Error("مجوز فعلی برای این ویرایش حساس کافی نیست.");
         const result = await executeApprovedAdminUpdate(payload, session, req);
         if (!result.ok) throw new Error(result.error);
         executionResult = result;
       } else if (claimed.approval.actionKind === "admin.specialized_delete") {
         const payload = claimed.approval.payload as ApprovedDeletePayload;
+        const currentGuard = checkSlugAccess(session, payload.slug, "delete");
+        if (currentGuard !== true) throw new Error("مجوز فعلی برای این حذف حساس کافی نیست.");
         const result = await executeApprovedAdminDelete(payload, session, req);
         if (!result.ok) throw new Error(result.error);
         executionResult = result;
@@ -1266,7 +1279,12 @@ export async function PATCH(req: Request) {
         const operationPayload = payload.payload && typeof payload.payload === "object"
           ? payload.payload as Record<string, unknown>
           : {};
-        if (!op || !SENSITIVE_ADMIN_OPERATIONS[op]) throw new Error("عملیات ادمین معتبر نیست.");
+        const sensitive = SENSITIVE_ADMIN_OPERATIONS[op];
+        if (!op || !sensitive) throw new Error("عملیات ادمین معتبر نیست.");
+        const operationAllowed = sensitive.permissionMode === "all"
+          ? hasEveryPermission(session, sensitive.requiredPermissions)
+          : hasPermission(session, sensitive.requiredPermissions);
+        if (!operationAllowed) throw new Error("مجوز فعلی برای اجرای این عملیات حساس کافی نیست.");
         const result = await runOperation(op, operationPayload, {
           actorEmail: session.email,
           actorAdminId: session.adminId,
@@ -1276,6 +1294,9 @@ export async function PATCH(req: Request) {
         if (!result.ok) throw new Error(result.error);
         executionResult = result;
       } else if (claimed.approval.actionKind === "admin.account_merge") {
+        if (!hasEveryPermission(session, ["users.assisted_action", "users.suspend"])) {
+          throw new Error("مجوز فعلی برای ادغام حساب کافی نیست.");
+        }
         const payload = claimed.approval.payload;
         const sourceUserId = String(payload.sourceUserId ?? "");
         const targetUserId = String(payload.targetUserId ?? claimed.approval.targetId);
@@ -1540,11 +1561,11 @@ export async function DELETE(req: Request) {
   if (guard !== true) return forbidden(guard);
 
   const body = await req.json().catch(() => ({})) as Record<string, unknown>;
-  if (slug === "payments") {
+  if (["payments", "manual-payments", "refunds", "settlements", "reconciliation", "ledger"].includes(slug ?? "")) {
     return json({
       status: "error",
       error_code: "FINANCIAL_RECORD_IMMUTABLE",
-      error: "رکوردهای مالی قابل حذف یا مخفی‌سازی نیستند و فقط از مسیرهای اصلاح، Refund یا تطبیق حسابرسی می‌شوند.",
+      error: "رکوردهای مالی قابل حذف یا مخفی‌سازی نیستند و فقط از مسیرهای اصلاح، Refund، تسویه یا تطبیق حسابرسی می‌شوند.",
     }, { status: 405 });
   }
   if (slug === "media") {

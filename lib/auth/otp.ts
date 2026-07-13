@@ -4,7 +4,7 @@ import { sessionSigningSecret } from "@/lib/security/runtime-secrets";
 
 // OTP lives in Redis (ephemeral, TTL-based). The delivery channel never stores
 // or logs the plaintext code after it has been sent.
-const OTP_TTL_SECONDS = 90;
+const OTP_TTL_SECONDS = Math.min(600, Math.max(180, Number(process.env.OTP_TTL_SECONDS) || 300));
 const MAX_ATTEMPTS = 5;
 
 function key(identifier: string) {

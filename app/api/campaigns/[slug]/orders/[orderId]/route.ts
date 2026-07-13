@@ -1,13 +1,16 @@
+import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db/prisma";
 import { getSessionUserId } from "@/lib/auth/session";
 import { dbCreateNotification } from "@/lib/data/notifications";
-import { FULFILLMENT_STATUSES } from "@/lib/campaign-finance";
+import {
+  COMPLETED_FULFILLMENT_STATUSES,
+  canTransitionFulfillment,
+  isFulfillmentStatus,
+} from "@/lib/campaign-finance";
+import { reconcileCampaignFinancials } from "@/lib/payments/reconciliation";
 import { decodeSlug } from "@/lib/slugify";
 import { authenticatedWriteRateLimit } from "@/lib/security/rate-limit";
-
-const COMPLETED = ["delivered", "digital_delivered", "service_completed"];
-const RELEASED = ["canceled", "returned"];
 
 function statusLabel(value: string) {
   return ({
@@ -29,51 +32,75 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ sl
   if (!userId) return NextResponse.json({ error: "ابتدا وارد شو." }, { status: 401 });
   const limited = await authenticatedWriteRateLimit("campaign-order-update", userId, { limit: 60 });
   if (limited) return limited;
+
   const { slug, orderId } = await params;
+  const decodedSlug = decodeSlug(slug);
   const body = (await request.json().catch(() => ({}))) as { status?: string; trackingCode?: string; carrier?: string; note?: string };
   const nextStatus = String(body.status ?? "");
-  if (!(FULFILLMENT_STATUSES as readonly string[]).includes(nextStatus)) {
+  if (!isFulfillmentStatus(nextStatus)) {
     return NextResponse.json({ error: "وضعیت تحویل نامعتبر است." }, { status: 400 });
   }
-  const order = await prisma.campaignOrder.findFirst({
-    where: { id: orderId, campaign: { slug: decodeSlug(slug), creatorId: userId } },
-    include: {
-      campaign: { select: { slug: true, title: true } },
-      reward: { select: { requiresShipping: true } },
-    },
-  });
-  if (!order) return NextResponse.json({ error: "سفارش پیدا نشد." }, { status: 404 });
-  const requiresShipping = order.rewardRequiresShipping || Boolean(order.reward?.requiresShipping);
-  const trackingCode = String(body.trackingCode ?? order.trackingCode ?? "").trim().slice(0, 120);
-  if (nextStatus === "shipped" && requiresShipping && !trackingCode) {
-    return NextResponse.json({ error: "برای هدیه فیزیکی کد رهگیری لازم است." }, { status: 400 });
-  }
 
-  const wasReleased = RELEASED.includes(order.fulfillmentStatus);
-  const becomesReleased = RELEASED.includes(nextStatus);
-  const updated = await prisma.$transaction(async (tx) => {
-    const saved = await tx.campaignOrder.update({
-      where: { id: order.id },
+  const result = await prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`campaign-order:${orderId}`}))`;
+    const order = await tx.campaignOrder.findFirst({
+      where: { id: orderId, campaign: { slug: decodedSlug, creatorId: userId } },
+      include: {
+        campaign: { select: { id: true, slug: true, title: true } },
+        reward: { select: { title: true, kind: true, requiresShipping: true } },
+        payment: { select: { orderCode: true, status: true } },
+      },
+    });
+    if (!order) return { ok: false as const, status: 404, error: "سفارش پیدا نشد." };
+
+    const rewardKind = order.rewardKind ?? order.reward?.kind ?? "donation";
+    const transition = canTransitionFulfillment({
+      from: order.fulfillmentStatus,
+      to: nextStatus,
+      rewardKind,
+      paymentStatus: order.payment.status,
+    });
+    if (!transition.ok) return { ok: false as const, status: 409, error: transition.reason };
+    if (transition.idempotent) return { ok: true as const, changed: false as const, beforeStatus: order.fulfillmentStatus, order };
+
+    const requiresShipping = order.rewardRequiresShipping || Boolean(order.reward?.requiresShipping);
+    const trackingCode = String(body.trackingCode ?? order.trackingCode ?? "").trim().slice(0, 120);
+    if (nextStatus === "shipped" && requiresShipping && !trackingCode) {
+      return { ok: false as const, status: 400, error: "برای هدیه فیزیکی کد رهگیری لازم است." };
+    }
+
+    const changed = await tx.campaignOrder.updateMany({
+      where: { id: order.id, fulfillmentStatus: order.fulfillmentStatus, payment: { status: "success" } },
       data: {
         fulfillmentStatus: nextStatus,
         trackingCode: trackingCode || null,
         carrier: String(body.carrier ?? order.carrier ?? "").trim().slice(0, 120) || null,
         fulfillmentNote: String(body.note ?? order.fulfillmentNote ?? "").trim().slice(0, 1000) || null,
-        fulfilledAt: COMPLETED.includes(nextStatus) ? (order.fulfilledAt ?? new Date()) : null,
+        fulfilledAt: COMPLETED_FULFILLMENT_STATUSES.includes(nextStatus)
+          ? (order.fulfilledAt ?? new Date())
+          : null,
       },
-      include: { reward: { select: { title: true, kind: true, requiresShipping: true } }, payment: { select: { orderCode: true } } },
     });
-    if (order.rewardId && wasReleased !== becomesReleased) {
-      if (becomesReleased) {
-        await tx.campaignReward.updateMany({ where: { id: order.rewardId, reservedCount: { gt: 0 } }, data: { reservedCount: { decrement: 1 } } });
-      } else {
-        await tx.campaignReward.update({ where: { id: order.rewardId }, data: { reservedCount: { increment: 1 } } });
-      }
+    if (changed.count !== 1) {
+      return { ok: false as const, status: 409, error: "وضعیت سفارش هم‌زمان تغییر کرد؛ صفحه را تازه کن." };
     }
-    return saved;
-  });
 
-  if (order.userId && order.fulfillmentStatus !== nextStatus) {
+    // Capacity is rebuilt from successful, non-released orders. This avoids
+    // blind increments and guarantees reservedCount never exceeds capacity.
+    await reconcileCampaignFinancials(tx, order.campaignId);
+    const saved = await tx.campaignOrder.findUniqueOrThrow({
+      where: { id: order.id },
+      include: {
+        reward: { select: { title: true, kind: true, requiresShipping: true } },
+        payment: { select: { orderCode: true, status: true } },
+      },
+    });
+    return { ok: true as const, changed: true as const, beforeStatus: order.fulfillmentStatus, order: { ...saved, campaign: order.campaign } };
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
+
+  if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
+  const order = result.order;
+  if (result.changed && order.userId) {
     await dbCreateNotification({
       userId: order.userId,
       type: "campaign_order_status",
@@ -85,14 +112,16 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ sl
       dedupeKey: `campaign-order:${order.id}:${nextStatus}`,
     });
   }
+
   return NextResponse.json({
     ok: true,
+    unchanged: !result.changed,
     order: {
-      ...updated,
+      ...order,
       reward: {
-        title: updated.rewardTitle ?? updated.reward?.title ?? "همراهی بدون هدیه",
-        kind: updated.rewardKind ?? updated.reward?.kind ?? "donation",
-        requiresShipping: updated.rewardRequiresShipping || Boolean(updated.reward?.requiresShipping),
+        title: order.rewardTitle ?? order.reward?.title ?? "همراهی بدون هدیه",
+        kind: order.rewardKind ?? order.reward?.kind ?? "donation",
+        requiresShipping: order.rewardRequiresShipping || Boolean(order.reward?.requiresShipping),
       },
     },
   });

@@ -198,11 +198,9 @@ export const entityOperations: Partial<Record<EntityKind, AdminOperation[]>> = {
     { key: "reject", label: "رد درخواست", nextStatus: "rejected", tone: "reject", needsReason: true },
   ],
   settlements: [
-    { key: "approve", label: "تأیید شرایط تسویه", nextStatus: "eligible", tone: "approve" },
     { key: "process", label: "شروع پردازش", nextStatus: "processing", tone: "neutral", needsReason: true },
-    { key: "settle", label: "ثبت تسویه آزمایشی", nextStatus: "settled", tone: "approve", needsReason: true },
-    { key: "pause", label: "توقف تسویه", nextStatus: "paused", tone: "warn" },
-    { key: "block", label: "مسدودسازی", nextStatus: "blocked", tone: "reject", needsReason: true },
+    { key: "settle", label: "ثبت تسویه نهایی", nextStatus: "settled", tone: "approve", needsReason: true },
+    { key: "reject", label: "رد تسویه", nextStatus: "rejected", tone: "reject", needsReason: true },
   ],
   manualPayments: [
     { key: "verify", label: "تأیید مالی", nextStatus: "verified", tone: "approve", needsReason: true },
