@@ -41,3 +41,22 @@ test("auth returns an existing user to the protected destination", async ({ page
   await page.getByRole("button", { name: /تایید و ادامه/ }).click();
   await page.waitForURL("**/products/sample", { timeout: 3_000 });
 });
+
+test("auth never creates page scroll in short portrait or landscape viewports", async ({ page }) => {
+  for (const viewport of [{ width: 390, height: 520 }, { width: 844, height: 390 }]) {
+    await page.setViewportSize(viewport);
+    await page.goto("/auth");
+    const receiveButton = page.getByRole("button", { name: /دریافت کد ورود/ });
+    await expect(receiveButton).toBeVisible();
+
+    const metrics = await page.evaluate(() => ({
+      documentHeight: document.documentElement.scrollHeight,
+      bodyHeight: document.body.scrollHeight,
+      viewportHeight: window.innerHeight,
+      overflowY: getComputedStyle(document.querySelector("main") as HTMLElement).overflowY,
+    }));
+    expect(metrics.documentHeight).toBeLessThanOrEqual(metrics.viewportHeight + 1);
+    expect(metrics.bodyHeight).toBeLessThanOrEqual(metrics.viewportHeight + 1);
+    expect(metrics.overflowY).toBe("hidden");
+  }
+});

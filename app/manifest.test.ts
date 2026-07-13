@@ -11,10 +11,30 @@ test("PWA manifest exposes installable Rawag icons", () => {
   assert.equal(value.display, "standalone");
   assert.equal(value.lang, "fa");
   assert.equal(value.dir, "rtl");
-  assert.deepEqual(icons, [{
-    src: "/icons/ravaj.svg",
-    sizes: "any",
-    type: "image/svg+xml",
-    purpose: "any",
-  }]);
+  assert.deepEqual(icons, [
+    {
+      src: "/icons/ravaj.svg",
+      sizes: "any",
+      type: "image/svg+xml",
+      purpose: "any",
+    },
+    {
+      src: "/api/pwa-icon/192",
+      sizes: "192x192",
+      type: "image/png",
+      purpose: "any",
+    },
+    {
+      src: "/api/pwa-icon/512",
+      sizes: "512x512",
+      type: "image/png",
+      purpose: "any",
+    },
+    {
+      src: "/api/pwa-icon/512?maskable=1",
+      sizes: "512x512",
+      type: "image/png",
+      purpose: "maskable",
+    },
+  ]);
 });

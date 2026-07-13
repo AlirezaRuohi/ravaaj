@@ -327,7 +327,7 @@ export default function AuthFlowClient({ initialStep = "login", initialProfile }
           <LeftHero isSuccess={isSuccess} />
         </div>
 
-        <div dir="rtl" className="order-1 lg:order-2 [@media(max-height:620px)]:origin-center [@media(max-height:620px)]:scale-[0.84] [@media(max-height:520px)]:scale-[0.72]">
+        <div dir="rtl" className="order-1 lg:order-2 [@media(max-height:620px)]:origin-center [@media(max-height:620px)]:scale-[0.88] [@media(max-height:520px)]:scale-[0.78] [@media(max-height:440px)]:scale-[0.68]">
           <section className="mx-auto w-full max-w-[32.5rem] overflow-hidden rounded-[2rem] border border-violet-100 bg-white/92 p-4 shadow-2xl shadow-violet-100/65 backdrop-blur-xl transition duration-200 hover:shadow-violet-200/75 sm:p-5 lg:p-6 [@media(max-height:680px)]:p-3.5">
             <AuthCardHeader step={step} identifier={normalizedIdentifier} mode={mode} />
 

@@ -1,7 +1,7 @@
 "use client";
 
-import { type ImgHTMLAttributes, type ReactNode, useEffect, useState } from "react";
-import { cacheBustedMediaUrl } from "@/lib/media/public-url";
+import { type ImgHTMLAttributes, type ReactNode, useState } from "react";
+import { cacheBustedMediaUrl, isDeploySafeMediaUrl } from "@/lib/media/public-url";
 
 type ResilientImageProps = Omit<ImgHTMLAttributes<HTMLImageElement>, "src"> & {
   src: string;
@@ -18,28 +18,34 @@ function reportBrokenImage(src: string) {
   void fetch("/api/media-failures", { method: "POST", headers: { "Content-Type": "application/json" }, body, keepalive: true }).catch(() => undefined);
 }
 
-export function ResilientImage({ src, fallback = null, reportFailure = true, onError, ...props }: ResilientImageProps) {
-  const [attempt, setAttempt] = useState(0);
-  const [failed, setFailed] = useState(false);
+export function ResilientImage({ src, fallback = null, reportFailure = true, onError, alt = "", ...props }: ResilientImageProps) {
+  const [failure, setFailure] = useState<{ src: string; attempt: number; failed: boolean }>({
+    src,
+    attempt: 0,
+    failed: false,
+  });
+  const current = failure.src === src ? failure : { src, attempt: 0, failed: false };
 
-  useEffect(() => {
-    setAttempt(0);
-    setFailed(false);
-  }, [src]);
-
-  if (!src || failed) return <>{fallback}</>;
-  const renderedSrc = attempt === 0 ? src : cacheBustedMediaUrl(src);
+  if (!src || current.failed || !isDeploySafeMediaUrl(src)) return <>{fallback}</>;
+  const renderedSrc = current.attempt === 0 ? src : cacheBustedMediaUrl(src);
+  // `next/image` remote patterns cannot safely enumerate user-managed domains;
+  // this guarded element is intentionally used for validated public media.
+  // eslint-disable-next-line @next/next/no-img-element
   return <img
     {...props}
     src={renderedSrc}
+    alt={alt}
     data-original-src={src}
+    decoding={props.decoding ?? "async"}
+    loading={props.loading ?? "lazy"}
+    referrerPolicy={props.referrerPolicy ?? "no-referrer"}
     onError={(event) => {
       onError?.(event);
-      if (attempt === 0) {
-        setAttempt(1);
+      if (current.attempt === 0) {
+        setFailure({ src, attempt: 1, failed: false });
         return;
       }
-      setFailed(true);
+      setFailure({ src, attempt: current.attempt, failed: true });
       if (reportFailure) reportBrokenImage(src);
     }}
   />;

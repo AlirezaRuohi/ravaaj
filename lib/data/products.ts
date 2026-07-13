@@ -712,7 +712,7 @@ function faDateValue(d: Date): string {
 // «اطلاعات محصول» را برای محصولِ ساخته‌شده، زنده از ردیفِ دیتابیس می‌سازد:
 // فیلدهای ورودیِ کاربر از metadata + فیلدهای خودکار (وضعیت/معرفی/آخرین آپدیت) از ستون‌ها.
 type ProductRowForInfo = {
-  category: string | null; website: string | null; demoUrl?: string | null; priceLabel: string | null; contact?: unknown;
+  category: string | null; website: string | null; demoUrl?: string | null; priceLabel: string | null; priceNote?: string | null; contact?: unknown;
   status: string; createdAt: Date; updatedAt: Date;
 };
 function buildCreatedProductInfo(p: ProductRowForInfo, meta: Record<string, unknown>): { label: string; value: string }[] {
@@ -726,6 +726,8 @@ function buildCreatedProductInfo(p: ProductRowForInfo, meta: Record<string, unkn
   add("مدل دسترسی", meta.accessModel);
   add("لینک رسمی", p.website ?? meta.officialUrl);
   add("لینک مشاهده محصول", p.demoUrl ?? meta.demoUrl);
+  add("قیمت", p.priceLabel ?? meta.priceLabel ?? meta.price);
+  add("توضیح قیمت", p.priceNote ?? meta.priceNote);
   add("زبان", meta.language);
   const contact = (typeof p.contact === "object" && p.contact !== null && !Array.isArray(p.contact) ? p.contact : {}) as Record<string, unknown>;
   add("ایمیل", contact.email ?? meta.email);
@@ -772,6 +774,10 @@ export async function dbCreateProduct(input: ProductSubmission, owner: { id: str
   ].map(textValue).filter(Boolean);
   const unsafeMediaUrl = submittedMediaUrls.find((url) => !isDeploySafeMediaUrl(url));
   if (unsafeMediaUrl) throw new Error("یکی از آدرس‌های رسانه برای محیط عمومی معتبر نیست. فایل را دوباره با آپلودر رواج بارگذاری کن.");
+  const submittedLinks = [input.website, input.demoUrl, input.purchaseUrl].map(textValue).filter(Boolean);
+  if (submittedLinks.some((url) => !isDeploySafeMediaUrl(url))) {
+    throw new Error("لینک‌های محصول باید آدرس عمومی و امن HTTPS باشند.");
+  }
   const needSlug = textValue(input.needSlug);
   if (needSlug) {
     const need = await prisma.need.findUnique({ where: { slug: needSlug }, select: { status: true, metadata: true } });
@@ -830,6 +836,7 @@ export async function dbCreateProduct(input: ProductSubmission, owner: { id: str
       ...(input.businessModel ? [{ label: "مدل کسب‌وکار", value: input.businessModel }] : []),
       ...(input.targetMarkets ? [{ label: "بازار هدف", value: input.targetMarkets }] : []),
       ...(input.demoUrl ? [{ label: "لینک مشاهده محصول", value: input.demoUrl }] : []),
+      ...(input.price ? [{ label: "قیمت", value: input.price }] : []),
     ],
     reactions: [],
     updates: [],
@@ -847,8 +854,8 @@ export async function dbCreateProduct(input: ProductSubmission, owner: { id: str
       kind,
       stage: input.stage,
       status: options.status ?? ReviewStatus.pending_review,
-      priceLabel: null,
-      priceNote: null,
+      priceLabel: textValue(input.price) || null,
+      priceNote: textValue(input.priceNote) || null,
       website: input.website || null,
       demoUrl: input.demoUrl || null,
       videoUrl: input.videoFileUrl || input.videoUrl || null,
@@ -862,7 +869,7 @@ export async function dbCreateProduct(input: ProductSubmission, owner: { id: str
         socialNetwork: input.socialNetwork ?? null,
         socialUrl: input.socialUrl ?? input.telegram ?? null,
         phone: input.phone ?? null,
-        purchaseUrl: null,
+        purchaseUrl: textValue(input.purchaseUrl) || null,
       },
       creatorId: owner.id,
       creatorName,
@@ -885,6 +892,10 @@ export async function dbCreateProduct(input: ProductSubmission, owner: { id: str
         socialNetwork: input.socialNetwork || "",
         socialUrl: input.socialUrl || input.telegram || "",
         phone: input.phone || "",
+        purchaseUrl: input.purchaseUrl || "",
+        priceLabel: input.price || "",
+        price: input.price || "",
+        priceNote: input.priceNote || "",
         problem: input.problem || "",
         solution: input.solution || "",
         competitiveAdvantage: input.competitiveAdvantage || "",
@@ -938,10 +949,29 @@ export async function dbUpdateProduct(
     meta.status = "pending_review";
   }
   // اطلاعاتِ محصول (قابلِ ویرایش): لینک رسمی + پلتفرم + زبان + مدلِ دسترسی → در metadata.
-  if (typeof fields.website === "string") { const w = fields.website.trim(); data.website = w || null; meta.officialUrl = w; }
-  if (typeof fields.demoUrl === "string") { const d = fields.demoUrl.trim(); data.demoUrl = d || null; meta.demoUrl = d; }
-  if (typeof fields.price === "string" || typeof fields.priceLabel === "string") { data.priceLabel = null; meta.priceLabel = ""; }
-  if (typeof fields.priceNote === "string") { data.priceNote = null; meta.priceNote = ""; }
+  if (typeof fields.website === "string") {
+    const w = fields.website.trim();
+    if (w && !isDeploySafeMediaUrl(w)) return { ok: false as const, status: 400, error: "لینک رسمی باید آدرس عمومی و امن HTTPS باشد." };
+    data.website = w || null;
+    meta.officialUrl = w;
+  }
+  if (typeof fields.demoUrl === "string") {
+    const d = fields.demoUrl.trim();
+    if (d && !isDeploySafeMediaUrl(d)) return { ok: false as const, status: 400, error: "لینک مشاهده محصول باید آدرس عمومی و امن HTTPS باشد." };
+    data.demoUrl = d || null;
+    meta.demoUrl = d;
+  }
+  if (typeof fields.price === "string" || typeof fields.priceLabel === "string") {
+    const label = textValue(fields.priceLabel ?? fields.price).slice(0, 120);
+    data.priceLabel = label || null;
+    meta.priceLabel = label;
+    meta.price = label;
+  }
+  if (typeof fields.priceNote === "string") {
+    const note = fields.priceNote.trim().slice(0, 500);
+    data.priceNote = note || null;
+    meta.priceNote = note;
+  }
   if (fields.email !== undefined || fields.telegram !== undefined || fields.socialNetwork !== undefined || fields.socialUrl !== undefined || fields.phone !== undefined || fields.purchaseUrl !== undefined || fields.contactMethods !== undefined) {
     const currentContact = (typeof p.contact === "object" && p.contact !== null && !Array.isArray(p.contact) ? p.contact : {}) as Record<string, unknown>;
     const nextContact = {
@@ -952,14 +982,18 @@ export async function dbUpdateProduct(
       socialNetwork: typeof fields.socialNetwork === "string" ? fields.socialNetwork.trim() || null : currentContact.socialNetwork ?? null,
       socialUrl: typeof fields.socialUrl === "string" ? fields.socialUrl.trim() || null : currentContact.socialUrl ?? null,
       phone: typeof fields.phone === "string" ? fields.phone.trim() || null : currentContact.phone ?? null,
-      purchaseUrl: typeof fields.purchaseUrl === "string" ? null : currentContact.purchaseUrl ?? null,
+      purchaseUrl: typeof fields.purchaseUrl === "string" ? fields.purchaseUrl.trim() || null : currentContact.purchaseUrl ?? null,
     };
+    if (typeof nextContact.purchaseUrl === "string" && nextContact.purchaseUrl && !isDeploySafeMediaUrl(nextContact.purchaseUrl)) {
+      return { ok: false as const, status: 400, error: "لینک خرید باید آدرس عمومی و امن HTTPS باشد." };
+    }
     data.contact = nextContact as Prisma.InputJsonValue;
     meta.email = nextContact.email ?? "";
     meta.telegram = nextContact.telegram ?? "";
     meta.socialNetwork = nextContact.socialNetwork ?? "";
     meta.socialUrl = nextContact.socialUrl ?? "";
     meta.phone = nextContact.phone ?? "";
+    meta.purchaseUrl = nextContact.purchaseUrl ?? "";
     meta.primaryCtaLabel = "مشاهده محصول";
     meta.primaryCtaUrl = textValue(data.demoUrl ?? p.demoUrl ?? meta.demoUrl) || textValue(data.website ?? meta.officialUrl) || "";
   }

@@ -46,6 +46,16 @@ test("Vercel build never mutates the production database", () => {
   assert.match(packageJson.scripts?.release ?? "", /prisma migrate deploy/);
 });
 
+test("demo seed refuses production and requires an explicit remote-database acknowledgement", () => {
+  const seed = readFileSync("prisma/seed.ts", "utf8");
+
+  assert.match(seed, /VERCEL_ENV === "production"/);
+  assert.match(seed, /NODE_ENV === "production"/);
+  assert.match(seed, /ALLOW_DESTRUCTIVE_SEED/);
+  assert.match(seed, /I_UNDERSTAND_THIS_WIPES_DATA/);
+  assert.match(seed, /assertDestructiveSeedIsAllowed\(\);[\s\S]*await wipe\(\)/);
+});
+
 test("Hamrahi list API always returns a JSON error response", () => {
   const route = readFileSync("app/api/hamrahi/route.ts", "utf8");
   const client = readFileSync("app/hamrahi/page.tsx", "utf8");

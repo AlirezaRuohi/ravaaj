@@ -20,6 +20,29 @@ import { ravajTemplateDb } from "@/app/api/admin/_mock/ravaj-template-db";
 
 const prisma = new PrismaClient();
 
+function assertDestructiveSeedIsAllowed() {
+  const productionRuntime =
+    process.env.NODE_ENV === "production" ||
+    process.env.VERCEL_ENV === "production";
+  if (productionRuntime) {
+    throw new Error("Seed نمونه در Production غیرفعال است؛ این دستور تمام داده‌های اصلی را پاک می‌کند.");
+  }
+
+  const databaseUrl = process.env.DIRECT_URL || process.env.DATABASE_URL || "";
+  let localDatabase = false;
+  try {
+    const hostname = new URL(databaseUrl).hostname.toLowerCase();
+    localDatabase = ["localhost", "127.0.0.1", "::1"].includes(hostname);
+  } catch {
+    localDatabase = false;
+  }
+  if (!localDatabase && process.env.ALLOW_DESTRUCTIVE_SEED !== "I_UNDERSTAND_THIS_WIPES_DATA") {
+    throw new Error(
+      "Seed روی دیتابیس غیرمحلی نیازمند ALLOW_DESTRUCTIVE_SEED=I_UNDERSTAND_THIS_WIPES_DATA است.",
+    );
+  }
+}
+
 // ─── helpers ─────────────────────────────────────────────────────────────────
 
 const REVIEW_STATUSES = ["draft", "pending_review", "needs_edit", "approved", "published", "paused", "rejected", "removed"];
@@ -352,6 +375,7 @@ async function seedAuditLogs() {
 }
 
 async function main() {
+  assertDestructiveSeedIsAllowed();
   console.log("→ seeding ravaj…");
   await wipe();
   await seedAdmins();

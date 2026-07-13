@@ -76,7 +76,7 @@ test(
   { skip: !enabled },
   async () => {
     const { ReviewStatus } = await import("@prisma/client");
-    const { dbAddProductUpdate, dbDeleteProduct } =
+    const { dbAddProductUpdate, dbApplyApprovedProductEdit, dbDeleteProduct, dbUpdateProduct } =
       await import("@/lib/data/products");
     const { dbDeleteNeed, dbUpdateNeed } = await import("@/lib/data/needs");
     const { dbDeleteCampaign, dbMutateCampaignSubcontent } = await import("@/lib/data/campaigns");
@@ -169,6 +169,38 @@ test(
       (await prisma.product.findUniqueOrThrow({ where: { id: product.id } }))
         .metadata,
       { updates: [] },
+    );
+
+    const queuedProductEdit = await dbUpdateProduct(ids.productSlug, ids.owner, {
+      price: "۲۵۰ هزار تومان",
+      priceNote: "پرداخت در وب‌سایت سازنده انجام می‌شود.",
+      purchaseUrl: "https://example.test/buy",
+    });
+    assert.equal(queuedProductEdit.ok, true);
+    assert.equal("pendingReview" in queuedProductEdit && queuedProductEdit.pendingReview, true);
+    assert.equal(
+      (await prisma.product.findUniqueOrThrow({ where: { id: product.id } })).priceLabel,
+      null,
+    );
+
+    const approvedProductEdit = await dbApplyApprovedProductEdit({
+      productSlug: ids.productSlug,
+      ownerUserId: ids.owner,
+      proposedFields: {
+        price: "۲۵۰ هزار تومان",
+        priceNote: "پرداخت در وب‌سایت سازنده انجام می‌شود.",
+        purchaseUrl: "https://example.test/buy",
+      },
+    });
+    assert.equal(approvedProductEdit.ok, true);
+    const productAfterApprovedEdit = await prisma.product.findUniqueOrThrow({
+      where: { id: product.id },
+    });
+    assert.equal(productAfterApprovedEdit.priceLabel, "۲۵۰ هزار تومان");
+    assert.equal(productAfterApprovedEdit.priceNote, "پرداخت در وب‌سایت سازنده انجام می‌شود.");
+    assert.equal(
+      String((productAfterApprovedEdit.contact as Record<string, unknown>).purchaseUrl),
+      "https://example.test/buy",
     );
 
     const campaignUpdate = await dbMutateCampaignSubcontent(ids.campaignSlug, ids.owner, {

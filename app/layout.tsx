@@ -17,7 +17,7 @@ export const metadata: Metadata = {
   icons: {
     icon: [{ url: "/icons/ravaj.svg", type: "image/svg+xml", sizes: "any" }],
     shortcut: [{ url: "/icons/ravaj.svg", type: "image/svg+xml" }],
-    apple: [{ url: "/icons/ravaj.svg", type: "image/svg+xml" }],
+    apple: [{ url: "/api/pwa-icon/180", type: "image/png", sizes: "180x180" }],
   },
   appleWebApp: {
     capable: true,
