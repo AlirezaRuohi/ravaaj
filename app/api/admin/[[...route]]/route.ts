@@ -2,11 +2,11 @@ import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { type EntityKind, type RavajTemplateDb } from "../_mock/ravaj-template-db";
-import { entityRows, getStatus, isSensitiveEntity, routeBySlug, type AnyRecord } from "../../../admin/_lib/admin-config";
+import { entityRows, isSensitiveEntity, routeBySlug, type AnyRecord } from "../../../admin/_lib/admin-config";
 import { applyAction, createAdminComment, createAdminComplaint, createAdminTicket, createAdminUser, deleteAdminComment, deleteAdminComplaint, deleteAdminTicket, deleteAdminTicketMessage, deleteAdminUser, revealSensitive, updateAdminCampaignOrder, updateAdminComment, updateAdminComplaint, updateAdminTicket, updateAdminTicketMessage, updateAdminUser } from "@/lib/admin/store";
 import { runOperation } from "@/lib/admin/operations";
 import { getAdminSession } from "@/lib/auth/admin-auth";
-import { accessSummary, checkEntityActionAccess, checkOperationAccess, checkSlugAccess, filterDbByPermissions, hasEveryPermission, hasPermission, requiredPermissionsForSlug } from "@/lib/auth/admin-rbac";
+import { accessSummary, checkEntityActionAccess, checkOperationAccess, checkSlugAccess, hasEveryPermission, hasPermission, requiredPermissionsForSlug } from "@/lib/auth/admin-rbac";
 import { createAdminProduct, deleteAdminProduct, getAdminProduct, listAdminProducts, listProductOwners, saveAdminUpload, updateAdminProduct } from "@/lib/admin/product-management";
 import { createAdminCampaign, createAdminNeed, deleteAdminCampaign, deleteAdminNeed, getAdminCampaign, getAdminNeed, listAdminCampaigns, listAdminNeeds, listContentOwners, updateAdminCampaign, updateAdminNeed } from "@/lib/admin/content-management";
 import { dbGetWeeklyDiscoveryCandidates } from "@/lib/data/weekly";
@@ -79,15 +79,6 @@ function normalizeCommentEntityType(value: unknown): string {
   };
   return aliases[type] ?? type;
 }
-
-function matchesCommentScope(row: AnyRecord, entityType: string | null, entityId: string | null): boolean {
-  if (entityId && String(row.entityId ?? "") !== entityId) return false;
-  if (!entityType) return true;
-  const scoped = normalizeCommentEntityType(entityType);
-  const actual = normalizeCommentEntityType(row.entityType);
-  return actual === scoped;
-}
-
 
 function findRecord(database: RavajTemplateDb, entity: EntityKind, id: string): AnyRecord | undefined {
   const target = normalizeLookupId(id);
@@ -659,7 +650,11 @@ async function loadTargetedOperationalDetail(entity: EntityKind, id: string) {
     SELECT "entity", "recordId", "data", "status", "riskLevel"
     FROM "admin_records"
     WHERE NOT ("entity" = ${String(entity)} AND "recordId" = ${id})
-      AND POSITION(${id} IN "data"::text) > 0
+      AND jsonb_path_exists(
+        "data",
+        '$.** ? (@ == $target)',
+        jsonb_build_object('target', to_jsonb(CAST(${id} AS text)))
+      )
     ORDER BY "updatedAt" DESC
     LIMIT 250
   `);

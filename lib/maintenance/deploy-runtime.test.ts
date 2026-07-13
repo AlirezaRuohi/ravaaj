@@ -34,17 +34,16 @@ test("SMS.ir uses project defaults and only requires the API key secret", () => 
   }
 });
 
-test("Vercel production build deploys pending Prisma migrations", () => {
+test("Vercel build never mutates the production database", () => {
   const packageJson = JSON.parse(readFileSync("package.json", "utf8")) as {
     scripts?: Record<string, string>;
   };
   const buildScript = readFileSync("scripts/vercel-build.mjs", "utf8");
 
   assert.equal(packageJson.scripts?.["vercel-build"], "node scripts/vercel-build.mjs");
-  assert.match(buildScript, /VERCEL_ENV === "production"/);
-  assert.match(buildScript, /\["migrate", "deploy"\]/);
-  assert.match(buildScript, /DATABASE_URL/);
-  assert.match(buildScript, /DIRECT_URL/);
+  assert.doesNotMatch(buildScript, /migrate/);
+  assert.doesNotMatch(buildScript, /DATABASE_URL|DIRECT_URL/);
+  assert.match(packageJson.scripts?.release ?? "", /prisma migrate deploy/);
 });
 
 test("Hamrahi list API always returns a JSON error response", () => {

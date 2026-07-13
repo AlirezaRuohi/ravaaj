@@ -2402,7 +2402,7 @@ export default function RavajProductDetailPage({ product, initialInteraction }: 
     if (activeTab === "updates") return <UpdatesTab updates={product.updates} />;
     if (activeTab === "badges") return <BadgesTab product={product} />;
     return <SimilarProductsTab products={product.similarProducts} />;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, [activeTab, product, highlightDiscussion, hasVisibleFaqItems]);
 
   return (

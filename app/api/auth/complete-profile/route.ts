@@ -34,7 +34,7 @@ export async function POST(request: Request) {
   try {
     const userId = await getSessionUserId();
     if (!userId) {
-      return NextResponse.json({ message: "ابتدا با شماره موبایل وارد شو." }, { status: 401 });
+      return NextResponse.json({ message: "ابتدا با شماره موبایل یا ایمیل وارد شو." }, { status: 401 });
     }
 
     const body = await request.json();

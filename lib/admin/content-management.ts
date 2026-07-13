@@ -326,7 +326,7 @@ async function uniqueNeedSlug(base: string, currentId?: string) {
   const cleaned = makeSlug(base, "need");
   let slug = cleaned;
   let i = 1;
-  // eslint-disable-next-line no-await-in-loop
+   
   while (await prisma.need.findFirst({ where: { slug, ...(currentId ? { NOT: { id: currentId } } : {}) }, select: { id: true } })) {
     slug = `${cleaned}-${i++}`;
   }
@@ -337,7 +337,7 @@ async function uniqueCampaignSlug(base: string, currentId?: string) {
   const cleaned = makeSlug(base, "campaign");
   let slug = cleaned;
   let i = 1;
-  // eslint-disable-next-line no-await-in-loop
+   
   while (await prisma.campaign.findFirst({ where: { slug, ...(currentId ? { NOT: { id: currentId } } : {}) }, select: { id: true } })) {
     slug = `${cleaned}-${i++}`;
   }

@@ -1,14 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import {
   AlertTriangle,
   ArrowLeftRight,
-  BadgeCheck,
-  BellRing,
-  CheckCircle2,
   ClipboardCheck,
-  Clock3,
   CreditCard,
   FileCheck2,
   FileText,
@@ -17,7 +12,6 @@ import {
   History,
   Landmark,
   Layers3,
-  LockKeyhole,
   MessageSquareText,
   ReceiptText,
   ShieldAlert,
@@ -26,7 +20,7 @@ import {
   UserCog,
   WalletCards,
 } from "lucide-react";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import type { EntityKind } from "../_data/ravaj-template-db";
 import { entityDisplayName, formatMoney, getRisk, getStatus, mapStatusToFa, operationsFor, type AdminOperation, type AnyRecord } from "../_lib/admin-config";
 import { Badge, Button, Card, EmptyState, MetricCard, RiskBadge, StatusBadge, cn } from "./AdminPrimitives";
@@ -855,7 +849,7 @@ function FinancialRightRail({ record, evidence, ledger, onAction }: { record: An
 }
 
 function CaseSummary({ slug, record, evidence, tickets, onAction }: { slug: string; record: AnyRecord; evidence: AnyRecord[]; tickets: AnyRecord[]; onAction: () => void }) {
-  return <div className="space-y-4"><KeyValuePanel record={record} /><Checklist rows={[["پرونده Evidence دارد", evidence.length > 0], ["SLA/اولویت مشخص", Boolean(record.priority || record.dueAt)], ["موجودیت مرتبط مشخص", Boolean(record.entityId || record.againstId || record.relatedEntityId)], ["قابل تبدیل به تیکت/داوری", true], ["Redaction/Lock در صورت پیام حساس", slug !== "messages" || true]]} /><SupportHistory tickets={tickets} /><Button onClick={onAction}>ثبت تصمیم پشتیبانی/اعتماد</Button></div>;
+  return <div className="space-y-4"><KeyValuePanel record={record} /><Checklist rows={[["پرونده Evidence دارد", evidence.length > 0], ["SLA/اولویت مشخص", Boolean(record.priority || record.dueAt)], ["موجودیت مرتبط مشخص", Boolean(record.entityId || record.againstId || record.relatedEntityId)], ["قابل تبدیل به تیکت/داوری", true], ["Redaction/Lock در صورت پیام حساس", slug !== "messages" || Boolean(record.redactedAt || record.lockedAt || record.redactionApplied || record.isLocked)]]} /><SupportHistory tickets={tickets} /><Button onClick={onAction}>ثبت تصمیم پشتیبانی/اعتماد</Button></div>;
 }
 
 function EnforcementPanel({ record, decisions }: { record: AnyRecord; decisions: AnyRecord[] }) {

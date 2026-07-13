@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import ReferralCapture from "@/components/ReferralCapture";
 import GlobalTooltip from "@/components/GlobalTooltip";
@@ -13,6 +13,20 @@ const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://rawag.ir").replac
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   applicationName: "رواج",
+  manifest: "/manifest.webmanifest",
+  icons: {
+    icon: [
+      { url: "/favicon.ico", sizes: "any" },
+      { url: "/icon1.png", type: "image/png", sizes: "192x192" },
+      { url: "/icon.png", type: "image/png", sizes: "512x512" },
+    ],
+    apple: [{ url: "/apple-icon.png", type: "image/png", sizes: "180x180" }],
+  },
+  appleWebApp: {
+    capable: true,
+    title: "رواج",
+    statusBarStyle: "default",
+  },
   title: "رواج | کشف، رأی و معرفیِ محصول‌های تازهٔ ایرانی",
   description:
     "رواج پلتفرمی برای کشف، رأی‌دهی و معرفیِ محصول‌ها، نیازها و کمپین‌های تازهٔ ایرانی است؛ محصولِ تازه‌ات را معرفی کن یا محصول‌های نوظهور را زودتر کشف کن.",
@@ -22,9 +36,14 @@ export const metadata: Metadata = {
   robots: { index: true, follow: true },
 };
 
+export const viewport: Viewport = {
+  colorScheme: "light",
+  themeColor: "#6d28d9",
+};
+
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="fa">
+    <html lang="fa" dir="rtl">
       <body>
         <ReferralCapture />
         <ScrollManager />

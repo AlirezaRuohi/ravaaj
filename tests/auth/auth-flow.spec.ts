@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("auth supports email and keeps the page itself fixed on a short mobile viewport", async ({ page }) => {
+test("auth supports email and keeps every panel fixed on a short mobile viewport", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 667 });
   await page.route("**/api/auth/request-otp", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, expiresIn: 90, channel: "email" }) }));
   await page.route("**/api/auth/verify-otp", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ user: { profileCompleted: false }, isNewUser: true }) }));
@@ -11,11 +11,33 @@ test("auth supports email and keeps the page itself fixed on a short mobile view
   await page.getByRole("button", { name: /دریافت کد ورود/ }).click();
   await expect(page.getByRole("heading", { name: /کد تایید/ })).toBeVisible();
 
-  const digits = page.locator('input[inputmode="numeric"]');
-  for (let index = 0; index < 5; index += 1) await digits.nth(index).fill(String(index + 1));
+  const digits = page.locator('input[aria-label^="رقم"]');
+  await digits.first().focus();
+  await page.keyboard.type("12345");
+  await expect(digits.nth(4)).toHaveValue("5");
   await page.getByRole("button", { name: /تایید و ادامه/ }).click();
   await expect(page.getByRole("button", { name: /ورود به رواج/ })).toBeVisible();
+  await page.getByRole("button", { name: "هر دو" }).click();
 
-  const pageScrolls = await page.evaluate(() => document.documentElement.scrollHeight > window.innerHeight + 1);
-  expect(pageScrolls).toBe(false);
+  const scrollablePanels = await page.evaluate(() => Array.from(document.querySelectorAll<HTMLElement>("main *"))
+    .filter((element) => {
+      const style = window.getComputedStyle(element);
+      return ["auto", "scroll"].includes(style.overflowY) && element.scrollHeight > element.clientHeight + 1;
+    })
+    .map((element) => element.tagName));
+  const pageFitsViewport = await page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight + 1);
+  expect(pageFitsViewport).toBe(true);
+  expect(scrollablePanels).toEqual([]);
+});
+
+test("auth returns an existing user to the protected destination", async ({ page }) => {
+  await page.route("**/api/auth/request-otp", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, expiresIn: 90, channel: "sms" }) }));
+  await page.route("**/api/auth/verify-otp", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ user: { profileCompleted: true } }) }));
+  await page.goto("/auth?next=%2Fproducts%2Fsample");
+  await page.getByPlaceholder("09123456789").fill("09123456789");
+  await page.getByRole("button", { name: /دریافت کد ورود/ }).click();
+  await page.locator('input[aria-label^="رقم"]').first().focus();
+  await page.keyboard.type("12345");
+  await page.getByRole("button", { name: /تایید و ادامه/ }).click();
+  await page.waitForURL("**/products/sample", { timeout: 3_000 });
 });

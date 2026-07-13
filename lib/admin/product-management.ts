@@ -251,7 +251,7 @@ async function uniqueSlug(base: string, currentProductId?: string) {
   const cleaned = makeSlug(base, "product");
   let slug = cleaned;
   let i = 1;
-  // eslint-disable-next-line no-await-in-loop
+   
   while (await prisma.product.findFirst({ where: { slug, ...(currentProductId ? { NOT: { id: currentProductId } } : {}) }, select: { id: true } })) {
     slug = `${cleaned}-${i++}`;
   }

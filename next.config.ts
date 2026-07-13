@@ -5,8 +5,10 @@ const contentSecurityPolicy = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${production ? "" : " 'unsafe-eval'"} https://va.vercel-scripts.com`,
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob: https://*.public.blob.vercel-storage.com https://public.blob.vercel-storage.com",
-  "media-src 'self' blob: https://*.public.blob.vercel-storage.com https://public.blob.vercel-storage.com",
+  // Media validation accepts public HTTPS URLs. CSP must match that contract so
+  // an image accepted by the API is not silently blocked on another device.
+  "img-src 'self' data: blob: https:",
+  "media-src 'self' blob: https:",
   "font-src 'self' data:",
   "connect-src 'self' https://vitals.vercel-insights.com https://*.vercel-insights.com",
   "frame-ancestors 'none'",

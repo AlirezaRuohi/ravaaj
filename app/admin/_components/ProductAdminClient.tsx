@@ -1037,7 +1037,7 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
     const currentGallery = draft.gallery;
     const added: GalleryItem[] = [];
     for (const file of Array.from(files)) {
-      // eslint-disable-next-line no-await-in-loop
+       
       const data = await upload(file, "image", "gallery", "gallery");
       if (data) added.push({ src: data.url, title: data.name, alt: draft.title || data.name, type: "image" });
     }

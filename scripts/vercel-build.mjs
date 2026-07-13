@@ -15,22 +15,6 @@ function run(command, args) {
   if (result.status !== 0) process.exit(result.status ?? 1);
 }
 
-const migrationSetting = process.env.RUN_DATABASE_MIGRATIONS_ON_BUILD?.trim().toLowerCase();
-const shouldMigrate =
-  migrationSetting === "true" ||
-  (process.env.VERCEL_ENV === "production" && migrationSetting !== "false");
-
-if (shouldMigrate) {
-  if (!process.env.DATABASE_URL || !process.env.DIRECT_URL) {
-    console.error(
-      "Production migration requires both DATABASE_URL and DIRECT_URL in Vercel Environment Variables.",
-    );
-    process.exit(1);
-  }
-  console.log("Applying pending Prisma migrations to the production database...");
-  run(executable("prisma"), ["migrate", "deploy"]);
-}
-
 run(executable("prisma"), ["generate"]);
 run(process.platform === "win32" ? "npm.cmd" : "npm", ["run", "lint"]);
 run(process.platform === "win32" ? "npm.cmd" : "npm", ["run", "typecheck"]);

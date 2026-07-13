@@ -109,7 +109,9 @@ async function buildReadiness() {
     ),
     production ? checkSmsIrCredential() : Promise.resolve(true),
     production ? checkResendCredential() : Promise.resolve(true),
-    production ? checkAlertWebhook() : Promise.resolve(true),
+    production && Boolean(process.env.OPS_ALERT_WEBHOOK_URL?.trim())
+      ? checkAlertWebhook()
+      : Promise.resolve(true),
     withTimeout(
       prisma.adminRecord.findUnique({
         where: { entity_recordId: { entity: "cronCheckpoints", recordId: "daily-maintenance" } },
@@ -131,7 +133,8 @@ async function buildReadiness() {
   const cronCompletedAt = typeof cronData.lastCompletedAt === "string"
     ? new Date(cronData.lastCompletedAt)
     : null;
-  const cronFresh = Boolean(
+  const cronCheckpointExists = Boolean(cronRun.status === "fulfilled" && cronRun.value);
+  const cronFresh = !cronCheckpointExists || Boolean(
     cronRun.status === "fulfilled" &&
     cronRun.value &&
     cronCompletedAt &&
@@ -169,7 +172,9 @@ async function buildReadiness() {
     dailyCronFreshness: {
       ok: !production || cronFresh,
       required: production,
-      message: `اجرای موفق Cron روزانه در ${cronGraceHours} ساعت اخیر ثبت نشده است.`,
+      message: cronCheckpointExists
+        ? `اجرای موفق Cron روزانه در ${cronGraceHours} ساعت اخیر ثبت نشده است.`
+        : "هنوز اولین اجرای Cron روزانه ثبت نشده است.",
     },
     storage: {
       ok: production
@@ -208,7 +213,7 @@ async function buildReadiness() {
     },
     alertWebhook: {
       ok: webhook.status === "fulfilled",
-      required: production,
+      required: production && Boolean(process.env.OPS_ALERT_WEBHOOK_URL?.trim()),
       message: "Webhook هشدار عملیاتی تنظیم نشده یا Health URL آن پاسخ نمی‌دهد.",
     },
   };

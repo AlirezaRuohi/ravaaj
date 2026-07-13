@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db/prisma";
 import { isDeploySafeMediaUrl } from "@/lib/media/public-url";
+import { unstable_cache } from "next/cache";
 
 export type HomeHeroConfig = {
   badge?: string;
@@ -68,6 +69,26 @@ function isActiveStatus(value: string | null | undefined) {
   return ["active", "approved", "published", "scheduled"].includes(String(value ?? "").toLowerCase());
 }
 
+type CmsRow = { status: string | null; data: unknown };
+
+function parsedTimestamp(value: unknown) {
+  if (typeof value !== "string" || !value.trim()) return null;
+  const timestamp = Date.parse(value.trim());
+  return Number.isFinite(timestamp) ? timestamp : null;
+}
+
+export function isCmsRowCurrentlyVisible(row: CmsRow, now = Date.now()) {
+  if (!isActiveStatus(row.status)) return false;
+  const data = object(row.data);
+  const start = parsedTimestamp(data.startsAt ?? data.startAt ?? data.scheduledAt ?? data.publishAt);
+  const end = parsedTimestamp(data.endsAt ?? data.endAt ?? data.expiresAt);
+  if (end !== null && end <= now) return false;
+  if (start !== null && start > now) return false;
+  // A scheduled record without a machine-readable start time must not leak early.
+  if (String(row.status).toLowerCase() === "scheduled" && start === null) return false;
+  return true;
+}
+
 function heroFromRows(rows: Array<{ data: unknown }>): HomeHeroConfig | null {
   const row = rows.find((item) => {
     const data = object(item.data);
@@ -106,7 +127,7 @@ function promotionValueLabel(data: Record<string, unknown>) {
     : `${value.toLocaleString("fa-IR")} تومان`;
 }
 
-export async function getHomeLandingConfig(): Promise<HomeLandingConfig> {
+async function loadHomeLandingConfig(): Promise<HomeLandingConfig> {
   try {
     const [bannerRows, todayRows, promotionRows, users, products, needs, campaigns, interactions] = await Promise.all([
       prisma.adminRecord.findMany({
@@ -131,14 +152,17 @@ export async function getHomeLandingConfig(): Promise<HomeLandingConfig> {
       prisma.entityInteraction.count(),
     ]);
 
-    const todayData = todayRows.map((row) => ({ row, data: object(row.data) }));
+    const activeBannerRows = bannerRows.filter((row) => isCmsRowCurrentlyVisible(row));
+    const activeTodayRows = todayRows.filter((row) => isCmsRowCurrentlyVisible(row));
+    const activePromotionRows = promotionRows.filter((row) => isCmsRowCurrentlyVisible(row));
+    const todayData = activeTodayRows.map((row) => ({ row, data: object(row.data) }));
     const productIds = todayData.filter(({ data }) => text(data.entityType).toLowerCase() === "product").map(({ data }) => text(data.entityId)).filter(Boolean);
     const needIds = todayData.filter(({ data }) => ["need", "idea"].includes(text(data.entityType).toLowerCase())).map(({ data }) => text(data.entityId)).filter(Boolean);
     const campaignIds = todayData.filter(({ data }) => ["campaign", "hamrahi"].includes(text(data.entityType).toLowerCase())).map(({ data }) => text(data.entityId)).filter(Boolean);
     const [todayProducts, todayNeeds, todayCampaigns] = await Promise.all([
-      productIds.length ? prisma.product.findMany({ where: { OR: [{ id: { in: productIds } }, { slug: { in: productIds } }] }, select: { id: true, slug: true, title: true } }) : [],
-      needIds.length ? prisma.need.findMany({ where: { OR: [{ id: { in: needIds } }, { slug: { in: needIds } }] }, select: { id: true, slug: true, title: true } }) : [],
-      campaignIds.length ? prisma.campaign.findMany({ where: { OR: [{ id: { in: campaignIds } }, { slug: { in: campaignIds } }] }, select: { id: true, slug: true, title: true } }) : [],
+      productIds.length ? prisma.product.findMany({ where: { status: { in: ["approved", "published"] }, OR: [{ id: { in: productIds } }, { slug: { in: productIds } }] }, select: { id: true, slug: true, title: true } }) : [],
+      needIds.length ? prisma.need.findMany({ where: { status: { in: ["approved", "published"] }, OR: [{ id: { in: needIds } }, { slug: { in: needIds } }] }, select: { id: true, slug: true, title: true } }) : [],
+      campaignIds.length ? prisma.campaign.findMany({ where: { status: { in: ["approved", "published"] }, OR: [{ id: { in: campaignIds } }, { slug: { in: campaignIds } }] }, select: { id: true, slug: true, title: true } }) : [],
     ]);
     const references = new Map<string, { href: string; title: string }>();
     todayProducts.forEach((item) => { references.set(item.id, { href: `/products/${encodeURIComponent(item.slug)}`, title: item.title }); references.set(item.slug, { href: `/products/${encodeURIComponent(item.slug)}`, title: item.title }); });
@@ -146,7 +170,7 @@ export async function getHomeLandingConfig(): Promise<HomeLandingConfig> {
     todayCampaigns.forEach((item) => { references.set(item.id, { href: `/hamrahi/${encodeURIComponent(item.slug)}`, title: item.title }); references.set(item.slug, { href: `/hamrahi/${encodeURIComponent(item.slug)}`, title: item.title }); });
 
     const todayItems = todayData
-      .filter(({ row }) => isActiveStatus(row.status))
+      .filter(({ data }) => references.has(text(data.entityId)) || Boolean(safeInternalHref(data.href || data.link)))
       .map(({ row, data }) => {
         const reference = references.get(text(data.entityId));
         return {
@@ -160,8 +184,7 @@ export async function getHomeLandingConfig(): Promise<HomeLandingConfig> {
       .sort((a, b) => a.displayOrder - b.displayOrder)
       .slice(0, 8);
 
-    const promotions = promotionRows
-      .filter((row) => isActiveStatus(row.status))
+    const promotions = activePromotionRows
       .map((row) => {
         const data = object(row.data);
         return {
@@ -176,12 +199,12 @@ export async function getHomeLandingConfig(): Promise<HomeLandingConfig> {
       .slice(0, 4);
 
     return {
-      hero: heroFromRows(bannerRows),
+      hero: heroFromRows(activeBannerRows),
       sections: {
-        categories: sectionFromRows(bannerRows, ["categories", "category", "home-categories"]),
-        howItWorks: sectionFromRows(bannerRows, ["how-it-works", "how", "home-how"]),
-        promoCards: sectionFromRows(bannerRows, ["promo-cards", "participation", "home-promos"]),
-        community: sectionFromRows(bannerRows, ["community", "home-community"]),
+        categories: sectionFromRows(activeBannerRows, ["categories", "category", "home-categories"]),
+        howItWorks: sectionFromRows(activeBannerRows, ["how-it-works", "how", "home-how"]),
+        promoCards: sectionFromRows(activeBannerRows, ["promo-cards", "participation", "home-promos"]),
+        community: sectionFromRows(activeBannerRows, ["community", "home-community"]),
       },
       todayItems,
       promotions,
@@ -204,6 +227,12 @@ export async function getHomeLandingConfig(): Promise<HomeLandingConfig> {
     };
   }
 }
+
+export const getHomeLandingConfig = unstable_cache(
+  loadHomeLandingConfig,
+  ["home-landing-config-v2"],
+  { revalidate: 120, tags: ["homepage-cms"] },
+);
 
 export async function getHomeHeroConfig(): Promise<HomeHeroConfig | null> {
   return (await getHomeLandingConfig()).hero;

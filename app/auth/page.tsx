@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import AuthFlowClient from "../auth2/AuthFlowClient";
+import AuthFlowClient from "@/components/auth/AuthFlowClient";
 import { serializeJsonLd } from "@/lib/seo/json-ld";
 
 // جریان واحد ورود/ثبت‌نام رواج مبتنی بر OTP (بدون رمز عبور) — منبع حقیقت در همین مسیر /auth.

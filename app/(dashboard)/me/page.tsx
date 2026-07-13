@@ -3368,7 +3368,7 @@ function ProductManageDetail({
                 </div>
                 <div className="overflow-hidden rounded-2xl border border-slate-100 bg-slate-50">
                   {cover ? (
-                    // eslint-disable-next-line @next/next/no-img-element
+                     
                     <ResilientImage src={cover} alt={item.name} className="h-40 w-full object-cover" fallback={<div className="grid h-40 w-full place-items-center bg-violet-50 text-xs font-black text-violet-400">تصویر در دسترس نیست</div>} />
                   ) : (
                     <div className="grid h-40 w-full place-items-center text-slate-300"><Box className="h-10 w-10" /></div>
@@ -7359,7 +7359,7 @@ function InteractionGrid({ items, empty, onDelete, perPage = 9, loading = false,
                 <div className="mb-2 flex items-center gap-2">
                   {item.cover ? (
                     <span className="h-9 w-9 shrink-0 overflow-hidden rounded-xl bg-slate-100">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      { }
                       <ResilientImage src={item.cover} alt="" className="h-full w-full object-cover" />
                     </span>
                   ) : (

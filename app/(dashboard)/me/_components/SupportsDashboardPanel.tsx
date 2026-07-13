@@ -582,7 +582,7 @@ function InteractionGrid({ items, empty, onDelete, perPage = 9, loading = false,
                 <div className="mb-2 flex items-center gap-2">
                   {item.cover ? (
                     <span className="h-9 w-9 shrink-0 overflow-hidden rounded-xl bg-slate-100">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      { }
                       <ResilientImage src={item.cover} alt="" className="h-full w-full object-cover" />
                     </span>
                   ) : (
