@@ -42,17 +42,12 @@ if (emailDeliveryRequired || emailDeliveryPartiallyConfigured) {
   if (!emailAddressPattern.test(emailOtpFrom)) {
     errors.push("EMAIL_OTP_FROM must contain a verified sender email when email delivery is enabled");
   }
-} else {
-  warnings.push("Resend is disabled; email OTP/newsletter delivery stays hidden while SMS login remains available");
 }
 
 if (contactEmailRequired) {
   if (!emailAddressPattern.test(contactNotificationTo)) {
     errors.push("CONTACT_NOTIFICATION_TO must be a valid inbox when contact email delivery is enabled");
   }
-} else {
-  if (contactNotificationTo) warnings.push("CONTACT_NOTIFICATION_TO is configured but CONTACT_EMAIL_ENABLED is false; the inbox will not be used");
-  warnings.push("Contact email notifications are disabled; contact messages are still persisted in the database");
 }
 
 if (warnings.length) {

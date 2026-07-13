@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "node scripts/dev.mjs --port 3005",
-    "build": "prisma generate && yarn lint && yarn typecheck && yarn test:unit && next build",
+    "build": "prisma generate && yarn lint:ci && yarn typecheck && yarn test:unit && next build",
     "start": "next start -p 3005",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit && tsc --noEmit -p tsconfig.tests.json",
@@ -33,11 +33,14 @@
     "ci": "yarn ci:quality && yarn ci:integration",
     "db:backup:verify": "tsx scripts/verify-database-backup.ts",
     "test:integration": "RUN_DB_INTEGRATION_TESTS=1 node --import tsx --test tests/integration/*.test.ts",
-    "ci:quality": "yarn db:generate && yarn lint && yarn typecheck && yarn test:unit && next build",
+    "ci:quality": "yarn db:generate && yarn lint:ci && yarn typecheck && yarn test:unit && next build",
     "ci:integration": "yarn test:integration",
     "ci:e2e": "yarn test:auth-e2e && yarn test:payments",
     "test:maintenance": "node --import tsx --test lib/maintenance/*.test.ts lib/data/homepage-cms.test.ts lib/pagination/date-id-cursor.test.ts lib/admin/list-query.test.ts app/api/health/ready/route.test.ts",
-    "typecheck:tests": "tsc --noEmit -p tsconfig.tests.json"
+    "typecheck:tests": "tsc --noEmit -p tsconfig.tests.json",
+    "lint:ci": "eslint --quiet",
+    "lint:advisory": "eslint",
+    "lint:strict": "eslint --max-warnings=0"
   },
   "dependencies": {
     "@prisma/client": "6.19.3",
