@@ -2,7 +2,7 @@ import crypto from "crypto";
 import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db/prisma";
-import { isDeploySafeMediaUrl } from "@/lib/media/public-url";
+import { isTrustedPersistedMediaUrl } from "@/lib/media/public-url";
 import { findManagedMediaByUrl } from "@/lib/admin/media-management";
 import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
 
@@ -12,11 +12,8 @@ export async function POST(request: Request) {
   const body = (await request.json().catch(() => ({}))) as { src?: string; path?: string };
   const src = String(body.src ?? "").trim().slice(0, 1200);
   const pagePath = String(body.path ?? "").trim().slice(0, 300);
-  if (!src || !isDeploySafeMediaUrl(src)) return NextResponse.json({ ok: false }, { status: 400 });
+  if (!src || !isTrustedPersistedMediaUrl(src)) return NextResponse.json({ ok: false }, { status: 400 });
   const managedMedia = await findManagedMediaByUrl(src);
-  if (!managedMedia) {
-    return NextResponse.json({ ok: false }, { status: 404 });
-  }
   const recordId = `MFAIL-${crypto.createHash("sha256").update(src).digest("hex").slice(0, 20).toUpperCase()}`;
   const existing = await prisma.adminRecord.findUnique({ where: { entity_recordId: { entity: "incidents", recordId } } });
   const previous = (existing?.data ?? {}) as { count?: number; paths?: unknown[] };
@@ -28,6 +25,7 @@ export async function POST(request: Request) {
     severity: "medium",
     riskLevel: "high",
     src,
+    managedMediaId: managedMedia?.id ?? null,
     count: Number(previous.count ?? 0) + 1,
     paths: Array.from(new Set([pagePath, ...(Array.isArray(previous.paths) ? previous.paths.map(String) : [])].filter(Boolean))).slice(0, 20),
     lastSeenAt: new Date().toISOString(),

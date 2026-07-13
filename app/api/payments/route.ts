@@ -4,9 +4,10 @@ import { PaymentMethod, PaymentStatus, Prisma, ReviewStatus } from "@prisma/clie
 import { prisma } from "@/lib/db/prisma";
 import { getSessionUserId } from "@/lib/auth/session";
 import { dbCreateNotification } from "@/lib/data/notifications";
-import { isValidIranIban, parseCampaignAmount } from "@/lib/campaign-taxonomy";
+import { parseCampaignAmount } from "@/lib/campaign-taxonomy";
 import { CAMPAIGN_CURRENCY, canAcceptCampaignPayment, normalizePrivacyMode, normalizeRewardKind, rewardNeedsShipping } from "@/lib/campaign-finance";
 import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
+import { getAuthorizedPaymentGateway } from "@/lib/payments/gateways";
 
 export const dynamic = "force-dynamic";
 
@@ -30,6 +31,7 @@ type PaymentBody = {
   recipientPhone?: string;
   shippingAddress?: string;
   postalCode?: string;
+  gatewayKey?: string;
 };
 
 function clean(value: unknown, max = 500) {
@@ -58,10 +60,15 @@ function validIranPhone(value: string) {
   return /^(?:98|0)?9\d{9}$/.test(normalized);
 }
 
+function isPublicReviewStatus(status: ReviewStatus) {
+  return status === ReviewStatus.approved || status === ReviewStatus.published;
+}
+
 export async function POST(request: Request) {
   const body = (await request.json().catch(() => ({}))) as PaymentBody;
   const userId = await getSessionUserId();
-  const limit = await consumeRateLimit({ namespace: "mock-payment", identifier: userId ?? getClientIp(request), limit: 20, windowSeconds: 60 * 60 });
+  if (!userId) return NextResponse.json({ message: "برای اجرای شبیه‌سازی پرداخت ابتدا وارد شو." }, { status: 401 });
+  const limit = await consumeRateLimit({ namespace: "demo-payment", identifier: `${userId}:${getClientIp(request)}`, limit: 20, windowSeconds: 60 * 60 });
   if (!limit.allowed) return rateLimitResponse(limit.retryAfter);
   const idempotencyKey = normalizeIdempotencyKey(request, body, userId);
   if (!idempotencyKey) {
@@ -72,6 +79,8 @@ export async function POST(request: Request) {
   if (duplicate) {
     return NextResponse.json({ ok: true, duplicate: true, orderCode: duplicate.orderCode, status: duplicate.status, redirectTo: receiptHref(duplicate.status, duplicate.orderCode) });
   }
+  const gateway = await getAuthorizedPaymentGateway(clean(body.gatewayKey, 40), userId);
+  if (!gateway) return NextResponse.json({ message: "درگاه انتخاب‌شده برای حساب شما فعال نیست." }, { status: 403 });
 
   const status = body.decision === "success" ? PaymentStatus.success : PaymentStatus.failed;
   let amount = typeof body.amount === "number" ? body.amount : toNumber(body.amountLabel ?? body.amount);
@@ -104,7 +113,6 @@ export async function POST(request: Request) {
     : null;
 
   if (body.campaignSlug || campaignId) {
-    if (!userId) return NextResponse.json({ message: "برای همراهی مالی ابتدا وارد شو." }, { status: 401 });
     if (!campaign || (campaign.status !== ReviewStatus.approved && campaign.status !== ReviewStatus.published)) {
       return NextResponse.json({ message: "این همراهی برای پرداخت در دسترس نیست." }, { status: 404 });
     }
@@ -113,9 +121,6 @@ export async function POST(request: Request) {
     const meta = campaign.metadata && typeof campaign.metadata === "object" && !Array.isArray(campaign.metadata)
       ? campaign.metadata as Record<string, unknown>
       : {};
-    if (!isValidIranIban(meta.bankAccountIban)) {
-      return NextResponse.json({ message: "اطلاعات تسویه این همراهی کامل نیست و پرداخت موقتاً غیرفعال است." }, { status: 409 });
-    }
 
     const minPledge = parseCampaignAmount(meta.minPledge);
     const rewardKey = clean(body.rewardId);
@@ -145,21 +150,34 @@ export async function POST(request: Request) {
   }
 
   if (!productId && body.productSlug) {
-    const product = await prisma.product.findUnique({ where: { slug: clean(body.productSlug) }, select: { id: true, slug: true, title: true, creatorId: true } });
+    const product = await prisma.product.findUnique({ where: { slug: clean(body.productSlug) }, select: { id: true, slug: true, title: true, creatorId: true, priceAmount: true, priceType: true, status: true } });
+    if (!product || !isPublicReviewStatus(product.status)) return NextResponse.json({ message: "محصول قابل پرداخت پیدا نشد." }, { status: 404 });
     productId = product?.id ?? null;
-    if (product) { entityKind = "product"; entitySlug = product.slug; entityName = product.title; entityOwnerId = product.creatorId; }
+    if (product) {
+      if (!product.priceAmount || product.priceAmount <= 0 || product.priceType === "free") return NextResponse.json({ message: "این محصول پرداخت داخلیِ مبلغ‌دار ندارد." }, { status: 409 });
+      amount = product.priceAmount;
+      entityKind = "product"; entitySlug = product.slug; entityName = product.title; entityOwnerId = product.creatorId;
+    }
   } else if (productId) {
-    const product = await prisma.product.findUnique({ where: { id: productId }, select: { slug: true, title: true, creatorId: true } });
-    if (product) { entityKind = "product"; entitySlug = product.slug; entityName = product.title; entityOwnerId = product.creatorId; }
+    const product = await prisma.product.findUnique({ where: { id: productId }, select: { slug: true, title: true, creatorId: true, priceAmount: true, priceType: true, status: true } });
+    if (!product || !isPublicReviewStatus(product.status)) return NextResponse.json({ message: "محصول قابل پرداخت پیدا نشد." }, { status: 404 });
+    if (product) {
+      if (!product.priceAmount || product.priceAmount <= 0 || product.priceType === "free") return NextResponse.json({ message: "این محصول پرداخت داخلیِ مبلغ‌دار ندارد." }, { status: 409 });
+      amount = product.priceAmount;
+      entityKind = "product"; entitySlug = product.slug; entityName = product.title; entityOwnerId = product.creatorId;
+    }
   }
   if (!entityKind && body.needSlug) {
-    const need = await prisma.need.findUnique({ where: { slug: clean(body.needSlug) }, select: { slug: true, title: true, authorUserId: true } });
-    if (need) { entityKind = "need"; entitySlug = need.slug; entityName = need.title; entityOwnerId = need.authorUserId; }
+    const need = await prisma.need.findUnique({ where: { slug: clean(body.needSlug) }, select: { slug: true, title: true, authorUserId: true, status: true, metadata: true } });
+    const needMeta = need?.metadata && typeof need.metadata === "object" && !Array.isArray(need.metadata) ? need.metadata as Record<string, unknown> : {};
+    if (!need || !isPublicReviewStatus(need.status) || needMeta.allowPublic === false) return NextResponse.json({ message: "نیاز قابل پرداخت پیدا نشد." }, { status: 404 });
+    entityKind = "need"; entitySlug = need.slug; entityName = need.title; entityOwnerId = need.authorUserId;
   }
-  if (amount <= 0) return NextResponse.json({ message: "مبلغ پرداخت معتبر نیست." }, { status: 400 });
+  if (!entityKind || !entitySlug) return NextResponse.json({ message: "پرداخت باید از یک محصول، نیاز یا همراهی معتبر آغاز شود." }, { status: 400 });
+  if (amount < 10_000 || amount > 1_000_000_000) return NextResponse.json({ message: "مبلغ پرداخت باید بین ۱۰ هزار تا یک میلیارد تومان باشد." }, { status: 400 });
 
   const payer = userId ? await prisma.user.findUnique({ where: { id: userId }, select: { name: true, phone: true } }) : null;
-  const orderCode = `RVJ-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
+  const orderCode = `RVJ-DEMO-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(12).toString("hex").toUpperCase()}`;
   const privacyMode = normalizePrivacyMode(body.privacyMode);
   const displayName = privacyMode === "display_name" ? clean(body.publicDisplayName, 80) : privacyMode === "public" ? clean(payer?.name, 80) : null;
 
@@ -169,11 +187,7 @@ export async function POST(request: Request) {
     payment = await prisma.$transaction(async (tx) => {
       if (status === PaymentStatus.success && reward && reward.id !== "open-support") {
         const reserved = await tx.campaignReward.updateMany({
-          where: {
-            id: reward.id,
-            active: true,
-            ...(reward.capacity == null ? {} : { reservedCount: { lt: reward.capacity } }),
-          },
+          where: { id: reward.id, active: true, ...(reward.capacity == null ? {} : { reservedCount: { lt: reward.capacity } }) },
           data: { reservedCount: { increment: 1 } },
         });
         if (reserved.count !== 1) throw new CapacityError();
@@ -193,7 +207,14 @@ export async function POST(request: Request) {
           userId: userId ?? null,
           productId,
           campaignId,
+          gatewayId: gateway.id,
           metadata: {
+            demoOnly: true,
+            paymentMode: "demo",
+            affectsTestData: true,
+            gatewayKey: gateway.key,
+            gatewayName: gateway.displayName,
+            gatewayProvider: gateway.provider,
             orderReference: clean(body.orderReference) || null,
             payerName: payer?.name ?? null,
             payerPhone: payer?.phone ?? null,
@@ -209,7 +230,7 @@ export async function POST(request: Request) {
         select: { id: true, orderCode: true, status: true },
       });
 
-      if (campaignId && userId) {
+      if (campaignId) {
         await tx.campaignOrder.create({
           data: {
             campaignId,
@@ -238,7 +259,7 @@ export async function POST(request: Request) {
         });
       }
 
-      if (status === PaymentStatus.success && campaignId && entitySlug && userId) {
+      if (status === PaymentStatus.success && campaignId && entitySlug) {
         await tx.entityInteraction.upsert({
           where: { userId_entityType_slug_type: { userId, entityType: "campaign", slug: entitySlug, type: "support" } },
           create: { userId, entityType: "campaign", slug: entitySlug, type: "support" },
@@ -248,15 +269,38 @@ export async function POST(request: Request) {
           tx.payment.aggregate({ where: { campaignId, status: PaymentStatus.success }, _sum: { amount: true } }),
           tx.payment.groupBy({ where: { campaignId, status: PaymentStatus.success }, by: ["userId"], _count: { _all: true } }),
         ]);
+        const gross = sum._sum.amount ?? 0;
         const guestCount = grouped.find((row) => row.userId === null)?._count._all ?? 0;
+        const fee = Math.round((gross * Math.max(0, campaign?.feePercent ?? 0)) / 100);
+        const settlementStatus = campaign?.fundingModel === "all-or-nothing" ? "held" : "collecting";
         await tx.campaign.update({
           where: { id: campaignId },
-          data: { currentAmount: sum._sum.amount ?? 0, supporterCount: grouped.filter((row) => row.userId !== null).length + guestCount, fundStatus: campaign?.fundingModel === "all-or-nothing" ? "held" : "collecting" },
+          data: { currentAmount: gross, supporterCount: grouped.filter((row) => row.userId !== null).length + guestCount, fundStatus: settlementStatus },
         });
         await tx.campaignSettlement.upsert({
           where: { campaignId },
-          create: { campaignId, status: campaign?.fundingModel === "all-or-nothing" ? "held" : "collecting", grossAmount: sum._sum.amount ?? 0 },
-          update: { status: campaign?.fundingModel === "all-or-nothing" ? "held" : "collecting", grossAmount: sum._sum.amount ?? 0 },
+          create: { campaignId, status: settlementStatus, grossAmount: gross, feeAmount: fee, netAmount: gross - fee, metadata: { demo: true } },
+          update: { status: settlementStatus, grossAmount: gross, feeAmount: fee, netAmount: gross - fee, metadata: { demo: true } },
+        });
+      }
+
+      if (status === PaymentStatus.success && entityKind === "need" && entitySlug) {
+        await tx.entityInteraction.upsert({
+          where: { userId_entityType_slug_type: { userId, entityType: "need", slug: entitySlug, type: "willing_to_pay" } },
+          create: { userId, entityType: "need", slug: entitySlug, type: "willing_to_pay" },
+          update: {},
+        });
+        const [sum, willingToPayCount] = await Promise.all([
+          tx.payment.aggregate({ where: { status: PaymentStatus.success, AND: [{ metadata: { path: ["entityKind"], equals: "need" } }, { metadata: { path: ["entitySlug"], equals: entitySlug } }] }, _sum: { amount: true } }),
+          tx.entityInteraction.count({ where: { entityType: "need", slug: entitySlug, type: "willing_to_pay" } }),
+        ]);
+        await tx.need.update({ where: { slug: entitySlug }, data: { collectedAmount: sum._sum.amount ?? 0, willingToPayCount } });
+      }
+      if (status === PaymentStatus.success && entityKind === "product" && entitySlug) {
+        await tx.entityInteraction.upsert({
+          where: { userId_entityType_slug_type: { userId, entityType: "product", slug: entitySlug, type: "support" } },
+          create: { userId, entityType: "product", slug: entitySlug, type: "support" },
+          update: {},
         });
       }
       return created;
@@ -268,20 +312,32 @@ export async function POST(request: Request) {
       const existing = await prisma.payment.findUnique({ where: { idempotencyKey }, select: { orderCode: true, status: true } });
       if (existing) return NextResponse.json({ ok: true, duplicate: true, orderCode: existing.orderCode, status: existing.status, redirectTo: receiptHref(existing.status, existing.orderCode) });
     }
-    if (code === "P2034") return NextResponse.json({ message: "پرداخت هم‌زمان دیگری ثبت شد؛ دوباره تلاش کن." }, { status: 409 });
+    if (code === "P2034") return NextResponse.json({ message: "ثبت هم‌زمان دیگری انجام شد؛ دوباره تلاش کن." }, { status: 409 });
     throw error;
   }
 
-  if (status === PaymentStatus.success && userId && body.needSlug) {
-    await prisma.entityInteraction.upsert({
-      where: { userId_entityType_slug_type: { userId, entityType: "need", slug: clean(body.needSlug), type: "willing_to_pay" } },
-      create: { userId, entityType: "need", slug: clean(body.needSlug), type: "willing_to_pay" },
-      update: {},
-    });
+  const notificationTasks = [dbCreateNotification({
+    userId,
+    type: "payment_demo",
+    title: status === PaymentStatus.success ? "شبیه‌سازی پرداخت تکمیل شد" : "شبیه‌سازی پرداخت ناموفق بود",
+    body: `${entityName ?? title} — این رویداد تراکنش مالی واقعی نیست.`,
+    entityType: entityKind,
+    entitySlug,
+    targetHref: receiptHref(status, payment.orderCode),
+  })];
+  if (status === PaymentStatus.success && entityOwnerId && entityOwnerId !== userId) {
+    notificationTasks.push(dbCreateNotification({
+      userId: entityOwnerId,
+      type: "payment_demo",
+      title: "همراهی آزمایشی جدید ثبت شد",
+      body: `${entityName ?? title} — داده‌های آزمایشی به‌روزرسانی شد.`,
+      entityType: entityKind,
+      entitySlug,
+      targetHref: entitySlug ? `/${entityKind === "campaign" ? "hamrahi" : `${entityKind}s`}/${encodeURIComponent(entitySlug)}` : receiptHref(status, payment.orderCode),
+    }));
   }
+  // شکست اعلان نباید نتیجه پرداخت ثبت‌شده و قابل تکرار را به خطای ۵۰۰ تبدیل کند.
+  await Promise.allSettled(notificationTasks);
 
-  if (userId) await dbCreateNotification({ userId, type: status === PaymentStatus.success ? "payment_success" : "payment_failed", title: status === PaymentStatus.success ? "پرداخت موفق شد" : "پرداخت ناموفق بود", body: entityName ?? title, entityType: entityKind, entitySlug, targetHref: receiptHref(status, payment.orderCode) });
-  if (entityOwnerId && entityOwnerId !== userId) await dbCreateNotification({ userId: entityOwnerId, type: status === PaymentStatus.success ? "payment_success" : "payment_failed", title: status === PaymentStatus.success ? "همراهی جدید ثبت شد" : "پرداخت ناموفق", body: entityName ?? title, entityType: entityKind, entitySlug, targetHref: entitySlug ? `/${entityKind === "campaign" ? "hamrahi" : `${entityKind}s`}/${encodeURIComponent(entitySlug)}` : receiptHref(status, payment.orderCode) });
-
-  return NextResponse.json({ ok: true, orderCode: payment.orderCode, status: payment.status, redirectTo: receiptHref(payment.status, payment.orderCode) });
+  return NextResponse.json({ ok: true, demo: true, orderCode: payment.orderCode, status: payment.status, redirectTo: receiptHref(payment.status, payment.orderCode) });
 }

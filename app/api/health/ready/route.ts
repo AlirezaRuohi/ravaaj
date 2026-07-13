@@ -125,6 +125,7 @@ async function buildReadiness() {
       }),
       3_000,
     ),
+    withTimeout(prisma.paymentGateway.count({ where: { active: true, provider: "demo" } }), 3_000),
     withTimeout(
       prisma.adminUser.count({ where: { status: "active", mfaEnabled: false } }),
       3_000,
@@ -160,7 +161,7 @@ async function buildReadiness() {
       3_000,
     ),
   ]);
-  const [database, cache, blob, adminAggregate, unprotectedAdmins, unsafeSeedAdmins, sms, resend, webhook, cronRun, cronAnchor] = promises;
+  const [database, cache, blob, adminAggregate, activeGateways, unprotectedAdmins, unsafeSeedAdmins, sms, resend, webhook, cronRun, cronAnchor] = promises;
   const activeAdminCount =
     adminAggregate.status === "fulfilled" ? adminAggregate.value._count.id : 0;
   const unprotectedAdminCount =
@@ -194,6 +195,11 @@ async function buildReadiness() {
       ok: cache.status === "fulfilled",
       required: true,
       message: "Redis برای OTP و Session در دسترس نیست.",
+    },
+    paymentGatewayRegistry: {
+      ok: activeGateways.status === "fulfilled" && activeGateways.value > 0,
+      required: production,
+      message: "هیچ درگاه آزمایشی فعالی ثبت نشده یا Migration رجیستری درگاه اجرا نشده است.",
     },
     sessionSecret: {
       ok: configured(process.env.SESSION_SECRET, 32),

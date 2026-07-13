@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { cacheBustedMediaUrl, isDeploySafeMediaUrl, isLocalRuntimeUploadUrl, isVercelBlobUrl } from "./public-url";
+import { cacheBustedMediaUrl, isDeploySafeMediaUrl, isLocalRuntimeUploadUrl, isTrustedPersistedMediaUrl, isVercelBlobUrl } from "./public-url";
 
 test("production rejects runtime-local and browser-only media urls", () => {
   assert.equal(isDeploySafeMediaUrl("/uploads/media/2026/07/image/a.webp", true), false);
@@ -24,4 +24,12 @@ test("local uploads are allowed only outside production", () => {
 test("retry url keeps existing query parameters", () => {
   assert.equal(cacheBustedMediaUrl("https://cdn.example.com/a.webp", 10), "https://cdn.example.com/a.webp?ravaj_retry=10");
   assert.equal(cacheBustedMediaUrl("https://cdn.example.com/a.webp?x=1", 10), "https://cdn.example.com/a.webp?x=1&ravaj_retry=10");
+});
+
+test("persisted production media only accepts durable managed origins", () => {
+  assert.equal(isTrustedPersistedMediaUrl("/images/products/a.webp", true), true);
+  assert.equal(isTrustedPersistedMediaUrl("https://store.public.blob.vercel-storage.com/a.webp", true), true);
+  assert.equal(isTrustedPersistedMediaUrl("https://rawag.ir/images/a.webp", true), true);
+  assert.equal(isTrustedPersistedMediaUrl("https://temporary.example.com/signed/a.webp", true), false);
+  assert.equal(isTrustedPersistedMediaUrl("https://temporary.example.com/signed/a.webp", false), true);
 });

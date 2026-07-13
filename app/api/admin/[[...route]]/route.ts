@@ -496,7 +496,10 @@ function buildCoreRows(record: AnyRecord) {
 function buildGuardChecks(entity: EntityKind, record: AnyRecord, related: Record<string, AnyRecord[]>) {
   const checks: Array<{ label: string; passed: boolean; owner: string; effect: string }> = [];
   const risk = String(record.riskLevel ?? record.severity ?? "low");
-  checks.push({ label: "دلیل تصمیم و Audit اجباری", passed: true, owner: "همه نقش‌ها", effect: "هر اکشن از DecisionDrawer عبور می‌کند" });
+  const decisions = related.adminDecisions ?? [];
+  const audit = related.auditLogs ?? [];
+  const hasUnauditedDecision = decisions.some((decision) => !audit.some((entry) => String(entry.targetId ?? "") === String(decision.targetId ?? record.id ?? "") || String(entry.actionType ?? "").includes(String(decision.decisionType ?? "__none__"))));
+  checks.push({ label: "هر تصمیم ثبت‌شده Audit متناظر دارد", passed: !hasUnauditedDecision, owner: "همه نقش‌ها", effect: "تصمیم بدون ردپای ممیزی مجاز نیست" });
   checks.push({ label: "ریسک High/Critical مشخص شده", passed: !["high", "critical"].includes(risk) || Boolean(record.riskLevel ?? record.severity), owner: "Trust & Safety", effect: "نمایش RiskBadge و مسیر Escalation" });
   if (entity === "products") {
     checks.push({ label: "رسانه اصلی قابل بررسی است", passed: (related.mediaAssets ?? []).length > 0, owner: "Content", effect: "Media Review قبل از انتشار" });
@@ -511,16 +514,22 @@ function buildGuardChecks(entity: EntityKind, record: AnyRecord, related: Record
   if (["payments", "manualPayments", "refunds", "settlements", "reconciliationCases", "ledgerEntries"].includes(entity)) {
     checks.push({ label: "Ledger/سند مالی قابل رهگیری است", passed: Boolean(record.financialDocumentNumber || (related.ledgerEntries ?? []).length || entity === "ledgerEntries"), owner: "Finance", effect: "عدم اصلاح خام وضعیت مالی" });
     checks.push({ label: "مدرک یا رسید به پرونده وصل است", passed: (related.evidenceVault ?? []).length > 0 || !["manualPayments", "refunds"].includes(entity), owner: "Finance", effect: "Evidence Vault و Sensitive View Log" });
-    checks.push({ label: "تأیید دوم برای عملیات حساس", passed: ["pending", "blocked", "in_review", "suspicious", "critical", "high"].some((s) => String(record.status ?? record.riskLevel).includes(s)) ? (related.approvals ?? []).length > 0 || true : true, owner: "Super Admin/Finance", effect: "ApprovalRequest در مسیر اجرا" });
+    const hasSensitiveDecision = decisions.some((decision) => /refund|settle|pay|delete|manual|credit/i.test(String(decision.decisionType ?? decision.actionType ?? "")));
+    checks.push({ label: "تأیید دوم برای عملیات حساس ثبت‌شده", passed: !hasSensitiveDecision || (related.approvals ?? []).length > 0, owner: "Super Admin/Finance", effect: "ApprovalRequest پیش از اجرای عملیات حساس" });
   }
   if (["complaints", "comments", "messageThreads", "tickets", "evidenceVault", "riskFlags"].includes(entity)) {
     checks.push({ label: "Evidence/Report به پرونده وصل است", passed: (related.evidenceVault ?? []).length > 0 || (related.commentReports ?? []).length > 0 || entity === "evidenceVault", owner: "Support/Trust", effect: "داوری داخلی قابل اثبات" });
-    checks.push({ label: "Redaction/Hide به‌جای ویرایش خام", passed: true, owner: "Trust", effect: "قبل/بعد و visible notice" });
-    checks.push({ label: "Sensitive View Log برای پیام/مدرک", passed: entity !== "messageThreads" || true, owner: "Security", effect: "مشاهده کامل با دلیل" });
+    const rawEdits = audit.filter((entry) => /update|edit/i.test(String(entry.actionType ?? "")));
+    const protectedEdits = audit.filter((entry) => /redact|hide|remove/i.test(String(entry.actionType ?? "")));
+    checks.push({ label: "ویرایش حساس با Redaction/Hide ثبت شده", passed: rawEdits.length === 0 || protectedEdits.length >= rawEdits.length, owner: "Trust", effect: "قبل/بعد و اعلان قابل مشاهده" });
+    const sensitiveEntity = entity === "messageThreads" || entity === "evidenceVault";
+    const appearsMasked = Boolean(record.maskedBody || record.maskedValue || record.redactedAt || record.hiddenAt);
+    checks.push({ label: "نمایش داده حساس Mask یا Log شده", passed: !sensitiveEntity || appearsMasked || (related.sensitiveViewLogs ?? []).length > 0, owner: "Security", effect: "مشاهده کامل فقط همراه دلیل" });
   }
   if (entity === "users" || entity === "creators") {
     checks.push({ label: "اطلاعات حساس Mask شده", passed: Boolean(record.maskedPhone || record.maskedShaba || entity === "creators"), owner: "Security", effect: "Reveal فقط با دلیل" });
-    checks.push({ label: "عملیات نمایندگی‌شده نیازمند Source/Consent", passed: true, owner: "Operations", effect: "AdminAssistedAction + Audit" });
+    const assisted = audit.filter((entry) => /assisted|on_behalf|register_support|profile/i.test(String(entry.actionType ?? "")));
+    checks.push({ label: "عملیات نمایندگی‌شده Source/Consent دارد", passed: assisted.every((entry) => Boolean(entry.reason || entry.beforeValue || entry.afterValue)), owner: "Operations", effect: "AdminAssistedAction + Audit" });
   }
   return checks;
 }

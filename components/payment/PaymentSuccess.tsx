@@ -53,8 +53,6 @@ export default function PaymentSuccess({
   mobile,
   payerName,
   itemTitle,
-  entityLabel,
-  entityName,
   depositNote,
   bannerImageSrc = "/payment/payment-banner.webp",
   successCheckImageSrc = "/payment/success-check.webp",
@@ -128,11 +126,11 @@ export default function PaymentSuccess({
                 id="payment-success-heading"
                 className="text-[clamp(1.75rem,6vw,2.75rem)] font-black leading-[1.45] tracking-tight text-slate-950 lg:whitespace-nowrap lg:text-[2rem] xl:text-[2.75rem]"
               >
-                پرداخت با <span className="text-violet-600">موفقیت</span> انجام شد!
+                شبیه‌سازی با <span className="text-violet-600">موفقیت</span> انجام شد
               </h1>
 
               <p className="mx-auto mt-3 max-w-xl text-sm font-medium leading-8 text-slate-500 sm:mt-4 sm:text-base lg:mx-0 lg:max-w-none lg:whitespace-nowrap lg:text-[13px] xl:text-base">
-                سفارش شما با موفقیت ثبت شد و رسید پرداخت برای شما ارسال گردید.
+                هیچ مبلغی جابه‌جا و هیچ سفارش مالی واقعی ثبت نشده است.
               </p>
 
               <div className="mx-auto mt-6 grid max-w-xl grid-cols-1 overflow-hidden rounded-2xl border border-violet-100 bg-violet-50/70 sm:mt-8 sm:grid-cols-2 lg:mx-0">

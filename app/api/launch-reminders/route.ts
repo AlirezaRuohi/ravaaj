@@ -5,8 +5,14 @@ import { prisma } from "@/lib/db/prisma";
 import { getCurrentUser } from "@/lib/auth/session";
 import { validatePhone } from "@/lib/auth/phone";
 import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
+import { createOtp, verifyOtp } from "@/lib/auth/otp";
+import { deliverOtp } from "@/lib/auth/delivery";
 
 export const dynamic = "force-dynamic";
+
+function reminderOtpIdentity(launchKey: string, phone: string) {
+  return `launch-reminder:${launchKey}:${phone}`;
+}
 
 // لانچ‌هایی که کاربرِ لاگین‌شده یادآوری‌شان را فعال کرده — برای بازگرداندن وضعیت پس از رفرش.
 export async function GET() {
@@ -33,7 +39,7 @@ export async function POST(req: Request) {
   });
   if (!limit.allowed) return rateLimitResponse(limit.retryAfter);
 
-  const body = (await req.json().catch(() => ({}))) as { launchKey?: string; phone?: string };
+  const body = (await req.json().catch(() => ({}))) as { action?: string; launchKey?: string; phone?: string; code?: string };
   const launchKey = String(body.launchKey ?? "").slice(0, 160).trim();
   if (!launchKey) {
     return NextResponse.json({ message: "لانچ نامعتبر است." }, { status: 400 });
@@ -62,6 +68,24 @@ export async function POST(req: Request) {
     phone = result.phone;
   }
 
+  const phoneIsVerified = Boolean(user?.phone === phone && user.phoneVerifiedAt);
+  const action = String(body.action ?? "request");
+  if (!phoneIsVerified) {
+    const phoneLimit = await consumeRateLimit({ namespace: "launch-reminder-phone", identifier: phone, limit: 4, windowSeconds: 15 * 60 });
+    if (!phoneLimit.allowed) return rateLimitResponse(phoneLimit.retryAfter);
+    const identity = reminderOtpIdentity(launchKey, phone);
+    if (action === "request") {
+      const { code, expiresIn } = await createOtp(identity);
+      await deliverOtp("sms", phone, code);
+      return NextResponse.json({ ok: true, requiresVerification: true, expiresIn, message: "کد تأیید برایت پیامک شد." });
+    }
+    if (action !== "verify") return NextResponse.json({ message: "عملیات تأیید معتبر نیست." }, { status: 400 });
+    const code = String(body.code ?? "").replace(/\D/g, "").slice(0, 5);
+    if (code.length !== 5) return NextResponse.json({ message: "کد تأیید پنج‌رقمی را وارد کن." }, { status: 400 });
+    const verification = await verifyOtp(identity, code);
+    if (!verification.ok) return NextResponse.json({ message: verification.message }, { status: 400 });
+  }
+
   const duplicate = await prisma.adminRecord.findFirst({
     where: {
       entity: "launchReminders",
@@ -85,6 +109,7 @@ export async function POST(req: Request) {
     title: `یادآوری لانچ ${launchKey}`,
     launchKey,
     phone,
+    phoneVerifiedAt: phoneIsVerified ? user?.phoneVerifiedAt?.toISOString() ?? new Date().toISOString() : new Date().toISOString(),
     userId: user?.id ?? null,
     status: "active",
     createdAt: new Date().toISOString(),
@@ -103,7 +128,7 @@ export async function POST(req: Request) {
   return NextResponse.json({
     ok: true,
     loggedIn: Boolean(user),
-    message: user ? "یادآوری لانچ برای حساب تو فعال شد." : "شماره‌ات ثبت شد؛ موقع لانچ خبرت می‌کنیم.",
+    message: user ? "یادآوری لانچ برای حساب تو فعال شد." : "شماره‌ات تأیید و یادآوری فعال شد؛ موقع لانچ خبرت می‌کنیم.",
   });
 }
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Bell, CheckCircle2, Loader2 } from "lucide-react";
+import { Bell, CheckCircle2, KeyRound, Loader2 } from "lucide-react";
 import { useCurrentUser } from "@/lib/hooks/useCurrentUser";
 import { validatePhone } from "@/lib/auth/phone";
 
@@ -15,8 +15,9 @@ export default function LaunchReminderButton({
   className?: string;
 }) {
   const { user } = useCurrentUser();
-  const [mode, setMode] = useState<"idle" | "phone" | "done">("idle");
+  const [mode, setMode] = useState<"idle" | "phone" | "code" | "done">("idle");
   const [phone, setPhone] = useState("");
+  const [code, setCode] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -31,11 +32,11 @@ export default function LaunchReminderButton({
     try { stored = Boolean(localStorage.getItem(storageKey)); } catch {}
 
     if (!user) {
-      if (stored) setMode("done");
+      if (stored) queueMicrotask(() => setMode("done"));
       return;
     }
 
-    if (stored) setMode("done"); // خوش‌بینانه؛ کاهش پرشِ دکمه
+    if (stored) queueMicrotask(() => setMode("done")); // خوش‌بینانه؛ کاهش پرشِ دکمه
     let active = true;
     fetch("/api/launch-reminders", { credentials: "include" })
       .then((r) => r.json())
@@ -52,7 +53,7 @@ export default function LaunchReminderButton({
     return () => { active = false; };
   }, [user, key, storageKey]);
 
-  async function register(withPhone?: string) {
+  async function register(withPhone?: string, action: "request" | "verify" = "request") {
     setLoading(true);
     setError("");
     try {
@@ -60,11 +61,15 @@ export default function LaunchReminderButton({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ launchKey: key, phone: withPhone }),
+        body: JSON.stringify({ action, launchKey: key, phone: withPhone ?? phone, code: action === "verify" ? code : undefined }),
       });
       const data = await res.json();
       if (!res.ok) {
         setError(data.message || "خطا در ثبت یادآوری.");
+        return;
+      }
+      if (data.requiresVerification) {
+        setMode("code");
         return;
       }
       setMode("done");
@@ -78,7 +83,7 @@ export default function LaunchReminderButton({
 
   function handleClick() {
     if (mode === "done") return;
-    if (user) {
+    if (user?.phone) {
       void register(); // logged in → register directly + toast
     } else {
       setMode("phone"); // anonymous → ask for phone only
@@ -92,6 +97,26 @@ export default function LaunchReminderButton({
       return;
     }
     void register(result.phone);
+  }
+
+  function submitCode() {
+    const normalized = code.replace(/\D/g, "");
+    if (normalized.length !== 5) { setError("کد تأیید پنج‌رقمی را وارد کن."); return; }
+    void register(phone, "verify");
+  }
+
+  if (mode === "code") {
+    return (
+      <div dir="rtl" className="mt-4 w-full rounded-2xl border border-violet-200 bg-violet-50/60 p-2.5">
+        <p className="mb-2 text-[11px] font-black text-violet-700">کد پنج‌رقمی پیامک‌شده را وارد کن:</p>
+        <div className="flex gap-2">
+          <input dir="ltr" inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(event) => { setCode(event.target.value.replace(/\D/g, "").slice(0, 5)); setError(""); }} onKeyDown={(event) => { if (event.key === "Enter") submitCode(); }} placeholder="12345" className="h-10 min-w-0 flex-1 rounded-xl border border-violet-200 bg-white px-3 text-center text-lg font-black tracking-[0.35em] text-slate-800 outline-none focus:border-violet-400" />
+          <button type="button" onClick={submitCode} disabled={loading} className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-violet-700 px-4 text-xs font-black text-white disabled:opacity-60">{loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <KeyRound className="h-4 w-4" />}تأیید</button>
+        </div>
+        <button type="button" onClick={() => void register(phone, "request")} disabled={loading} className="mt-2 text-[11px] font-black text-violet-700">ارسال دوباره کد</button>
+        {error ? <p className="mt-1.5 text-[11px] font-bold text-rose-600">{error}</p> : null}
+      </div>
+    );
   }
 
   if (mode === "phone") {

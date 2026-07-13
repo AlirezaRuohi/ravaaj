@@ -1,6 +1,6 @@
 import { Prisma, ReviewStatus } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
-import { isDeploySafeMediaUrl } from "@/lib/media/public-url";
+import { isDeploySafeMediaUrl, isTrustedPersistedMediaUrl } from "@/lib/media/public-url";
 import {
   type ProductDetail,
   type ProductKind,
@@ -40,6 +40,8 @@ export type ProductSummary = {
 };
 
 const PUBLIC_REVIEW_STATUSES: ReviewStatus[] = [ReviewStatus.approved, ReviewStatus.published];
+
+export const QUICK_REACTION_KEYS = ["interesting", "use", "want", "later", "more"] as const;
 
 const BASE_REACTIONS = [
   { key: "interesting", label: "جالبه", count: "0", icon: "😍" },
@@ -229,20 +231,20 @@ export function firstGalleryImage(value: unknown): string {
     if (!item || typeof item !== "object") continue;
     const record = item as { src?: unknown; url?: unknown };
     const src = textValue(record.src) || textValue(record.url);
-    if (src && isDeploySafeMediaUrl(src)) return src;
+    if (src && isTrustedPersistedMediaUrl(src)) return src;
   }
   return "";
 }
 
 export function resolveProductCover(coverImage: unknown, gallery: unknown, meta: PublicProductMetadata): string {
   const candidates = [coverImage, meta.coverImage, meta.cover, meta.image].map(textValue);
-  return candidates.find((url) => isDeploySafeMediaUrl(url)) || firstGalleryImage(gallery) || firstGalleryImage(meta.gallery);
+  return candidates.find((url) => isTrustedPersistedMediaUrl(url)) || firstGalleryImage(gallery) || firstGalleryImage(meta.gallery);
 }
 
 export function resolveProductIcon(meta: PublicProductMetadata): string {
   return [meta.iconImage, meta.iconImageUrl, meta.icon, meta.logo, meta.logoUrl, meta.appIcon, meta.avatar]
     .map(textValue)
-    .find((url) => isDeploySafeMediaUrl(url)) || "";
+    .find((url) => isTrustedPersistedMediaUrl(url)) || "";
 }
 
 function normalizeGallery(value: unknown): Record<string, unknown>[] {
@@ -259,7 +261,7 @@ function mergeGallerySources(dbGallery: unknown, metaGallery: unknown, coverImag
 
   const push = (item: Record<string, unknown>) => {
     const src = textValue(item.src) || textValue(item.url);
-    if (!src || !isDeploySafeMediaUrl(src) || seen.has(src)) return;
+    if (!src || !isTrustedPersistedMediaUrl(src) || seen.has(src)) return;
     seen.add(src);
     next.push({ ...item, src, alt: textValue(item.alt) || title, title: textValue(item.title) || title, type: textValue(item.type) || "image" });
   };
@@ -772,7 +774,7 @@ export async function dbCreateProduct(input: ProductSubmission, owner: { id: str
     input.videoUrl,
     ...(input.galleryUrls ?? []),
   ].map(textValue).filter(Boolean);
-  const unsafeMediaUrl = submittedMediaUrls.find((url) => !isDeploySafeMediaUrl(url));
+  const unsafeMediaUrl = submittedMediaUrls.find((url) => !isTrustedPersistedMediaUrl(url));
   if (unsafeMediaUrl) throw new Error("یکی از آدرس‌های رسانه برای محیط عمومی معتبر نیست. فایل را دوباره با آپلودر رواج بارگذاری کن.");
   const submittedLinks = [input.website, input.demoUrl, input.purchaseUrl].map(textValue).filter(Boolean);
   if (submittedLinks.some((url) => !isDeploySafeMediaUrl(url))) {
@@ -1052,7 +1054,7 @@ export async function dbUpdateProduct(
   const incomingIconUrl = typeof fields.iconImageUrl === "string" ? fields.iconImageUrl : fields.iconUrl;
   if (typeof incomingIconUrl === "string") {
     const iconUrl = incomingIconUrl.trim();
-    if (iconUrl && !isDeploySafeMediaUrl(iconUrl)) return { ok: false as const, status: 400, error: "آدرس آیکون برای محیط عمومی معتبر نیست؛ فایل را دوباره آپلود کن." };
+    if (iconUrl && !isTrustedPersistedMediaUrl(iconUrl)) return { ok: false as const, status: 400, error: "آدرس آیکون پایدار نیست؛ فایل را با آپلودر رواج بارگذاری کن." };
     if (iconUrl) {
       meta.iconImage = iconUrl;
       meta.icon = iconUrl;
@@ -1072,7 +1074,7 @@ export async function dbUpdateProduct(
     const title = (data.title as string) || textValue(meta.name) || p.title || "محصول";
 
     if (coverUrl) {
-      if (!isDeploySafeMediaUrl(coverUrl)) return { ok: false as const, status: 400, error: "آدرس کاور برای محیط عمومی معتبر نیست؛ فایل را دوباره با آپلودر رواج بارگذاری کن." };
+      if (!isTrustedPersistedMediaUrl(coverUrl)) return { ok: false as const, status: 400, error: "آدرس کاور پایدار نیست؛ فایل را دوباره با آپلودر رواج بارگذاری کن." };
       data.coverImage = coverUrl;
       meta.coverImage = coverUrl;
       meta.cover = coverUrl;
@@ -1094,7 +1096,7 @@ export async function dbUpdateProduct(
   const incomingVideoUrl = typeof fields.videoFileUrl === "string" && fields.videoFileUrl.trim() ? fields.videoFileUrl : fields.videoUrl;
   if (typeof incomingVideoUrl === "string") {
     const videoUrl = incomingVideoUrl.trim();
-    if (videoUrl && !isDeploySafeMediaUrl(videoUrl)) return { ok: false as const, status: 400, error: "آدرس ویدیو برای محیط عمومی معتبر نیست." };
+    if (videoUrl && !isTrustedPersistedMediaUrl(videoUrl)) return { ok: false as const, status: 400, error: "آدرس ویدیو پایدار نیست؛ فایل را با آپلودر رواج بارگذاری کن." };
     data.videoUrl = videoUrl || null;
     meta.videoUrl = videoUrl;
   }
@@ -1103,7 +1105,7 @@ export async function dbUpdateProduct(
     const title = (data.title as string) || textValue(meta.name) || p.title || "محصول";
     const names = Array.isArray(fields.galleryNames) ? fields.galleryNames : [];
     const galleryUrls = fields.galleryUrls.map((url) => typeof url === "string" ? url.trim() : String(url ?? "").trim()).filter(Boolean);
-    if (galleryUrls.some((url) => !isDeploySafeMediaUrl(url))) return { ok: false as const, status: 400, error: "یکی از تصاویر گالری آدرس عمومی معتبری ندارد؛ آن را دوباره آپلود کن." };
+    if (galleryUrls.some((url) => !isTrustedPersistedMediaUrl(url))) return { ok: false as const, status: 400, error: "یکی از تصاویر گالری نشانی پایدار ندارد؛ آن را دوباره آپلود کن." };
     const nextGallery = galleryUrls.map((url, index) => ({
       src: url,
       alt: title,
@@ -1117,7 +1119,7 @@ export async function dbUpdateProduct(
   if (Array.isArray(fields.gallery)) {
     const title = (data.title as string) || textValue(meta.name) || p.title || "محصول";
     const normalized = normalizeGallery(fields.gallery);
-    if (normalized.some((item) => !isDeploySafeMediaUrl(textValue(item.src) || textValue(item.url)))) return { ok: false as const, status: 400, error: "یکی از تصاویر گالری آدرس عمومی معتبری ندارد." };
+    if (normalized.some((item) => !isTrustedPersistedMediaUrl(textValue(item.src) || textValue(item.url)))) return { ok: false as const, status: 400, error: "یکی از تصاویر گالری نشانی پایدار ندارد." };
     const nextGallery = normalized.map((item, index) => ({
       ...item,
       alt: textValue(item.alt) || title,
@@ -1328,36 +1330,47 @@ export async function dbDeleteProduct(slug: string, userId: string) {
 }
 
 // emoji quick-reactions on products (one per logged-in user per product)
-const QUICK_REACTION_KEYS = ["interesting", "use", "buy", "later", "more"];
-
 export async function dbAddReaction(slug: string, reactionKey: string, userId?: string) {
   const product = await prisma.product.findUnique({ where: { slug }, select: { id: true } });
   if (!product) return { ok: false as const, error: "Product not found", status: 404 };
-  if (!reactionKey) return { ok: false as const, error: "Reaction key required", status: 400 };
-
-  // a logged-in user can only have one quick-reaction per product
-  if (userId) {
-    const existing = await prisma.reaction.findFirst({
-      where: { productId: product.id, userId, reactionType: { in: QUICK_REACTION_KEYS } },
-    });
-    if (existing) {
-      return { ok: true as const, alreadyReacted: true, reactionKey: existing.reactionType };
-    }
+  if (!userId) return { ok: false as const, error: "Authentication required", status: 401 };
+  if (!QUICK_REACTION_KEYS.includes(reactionKey as (typeof QUICK_REACTION_KEYS)[number])) {
+    return { ok: false as const, error: "Reaction key is not allowed", status: 400 };
   }
 
-  await prisma.reaction.create({ data: { productId: product.id, reactionType: reactionKey, userId: userId ?? null } });
-  await prisma.product.update({ where: { id: product.id }, data: { reactionCount: { increment: 1 } } });
-  return { ok: true as const, alreadyReacted: false, reactionKey };
+  try {
+    const result = await prisma.$transaction(async (tx) => {
+      const existing = await tx.reaction.findUnique({
+        where: { productId_userId: { productId: product.id, userId } },
+        select: { reactionType: true },
+      });
+      if (existing) return { alreadyReacted: true, reactionKey: existing.reactionType };
+      await tx.reaction.create({ data: { productId: product.id, reactionType: reactionKey, userId } });
+      await tx.product.update({ where: { id: product.id }, data: { reactionCount: { increment: 1 } } });
+      return { alreadyReacted: false, reactionKey };
+    });
+    return { ok: true as const, ...result };
+  } catch (error) {
+    const code = error && typeof error === "object" && "code" in error ? String(error.code) : "";
+    if (code === "P2002") {
+      const existing = await prisma.reaction.findUnique({
+        where: { productId_userId: { productId: product.id, userId } },
+        select: { reactionType: true },
+      });
+      if (existing) return { ok: true as const, alreadyReacted: true, reactionKey: existing.reactionType };
+    }
+    throw error;
+  }
 }
 
 export async function dbGetUserReaction(slug: string, userId: string): Promise<string | null> {
   const product = await prisma.product.findUnique({ where: { slug }, select: { id: true } });
   if (!product) return null;
-  const existing = await prisma.reaction.findFirst({
-    where: { productId: product.id, userId, reactionType: { in: QUICK_REACTION_KEYS } },
+  const existing = await prisma.reaction.findUnique({
+    where: { productId_userId: { productId: product.id, userId } },
     select: { reactionType: true },
   });
-  return existing?.reactionType ?? null;
+  return existing && QUICK_REACTION_KEYS.includes(existing.reactionType as (typeof QUICK_REACTION_KEYS)[number]) ? existing.reactionType : null;
 }
 
 export async function resolveUserName(userId: string | undefined, fallbackName?: string) {

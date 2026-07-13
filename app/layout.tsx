@@ -5,6 +5,7 @@ import GlobalTooltip from "@/components/GlobalTooltip";
 import ScrollManager from "@/components/ScrollManager";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next"
+import PwaRegistrar from "@/components/PwaRegistrar";
 
 const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://rawag.ir").replace(/\/$/, "");
 
@@ -44,6 +45,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <body>
         <ReferralCapture />
         <ScrollManager />
+        <PwaRegistrar />
         {children}
         <GlobalTooltip />
         <Analytics />

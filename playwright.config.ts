@@ -13,7 +13,8 @@ export default defineConfig({
     ...devices["Desktop Chrome"],
   },
   webServer: {
-    command: "yarn dev",
+    // Host صریح، تست را در کانتینرهای CI که networkInterfaces محدود است پایدار می‌کند.
+    command: "yarn dev --hostname 127.0.0.1",
     url: "http://127.0.0.1:3005",
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,

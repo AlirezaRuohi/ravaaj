@@ -135,6 +135,9 @@ function cn(...classes: Array<string | false | null | undefined>) {
 }
 
 export default function DasteBandiSection({ config }: { config?: HomeSectionConfig }) {
+  const displayedCategories: CategoryItem[] = config?.items?.length
+    ? config.items.slice(0, 6).map((item, index) => ({ ...categories[index % categories.length], title: item.title, description: item.description || categories[index % categories.length].description, meta: item.meta || categories[index % categories.length].meta, href: item.href || categories[index % categories.length].href, imageSrc: item.imageSrc || categories[index % categories.length].imageSrc, imageAlt: item.imageAlt || item.title }))
+    : categories;
   return (
     <section
       id="popular-categories"
@@ -181,8 +184,8 @@ export default function DasteBandiSection({ config }: { config?: HomeSectionConf
           className="grid grid-cols-1 gap-3.5 [direction:rtl] sm:grid-cols-2 md:grid-cols-3 md:gap-4 lg:grid-cols-6 lg:gap-2.5 xl:gap-3 min-[1440px]:gap-3.5 2xl:gap-4"
         >
           <meta itemProp="name" content={config?.title || "دسته‌بندی‌های محبوب رواج"} />
-          <meta itemProp="numberOfItems" content={String(categories.length)} />
-          {categories.map((category, index) => (
+          <meta itemProp="numberOfItems" content={String(displayedCategories.length)} />
+          {displayedCategories.map((category, index) => (
             <CategoryCard key={category.title} category={category} position={index + 1} />
           ))}
         </div>

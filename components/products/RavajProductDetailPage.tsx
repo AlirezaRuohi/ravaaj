@@ -53,13 +53,6 @@ export type ProductReaction = {
   icon: string;
 };
 
-export type ProductVoteOption = {
-  key: string;
-  label: string;
-  count: number;
-  icon: string;
-};
-
 export type ProductUpdate = {
   id?: string;
   title: string;
@@ -167,169 +160,9 @@ export type ProductDetail = {
   suitableFor: string[];
   productInfo: { label: string; value: string }[];
   reactions: ProductReaction[];
-  /** رأی‌گیری داخل صفحه؛ فعلاً local است و به API وصل نیست. */
-  poll?: ProductVoteOption[];
   updates: ProductUpdate[];
   discussions: Discussion[];
   similarProducts: SimilarProduct[];
-};
-
-export const defaultProduct: ProductDetail = {
-  name: "رزرویار",
-  slug: "rezervyar",
-  tagline: "وب‌سایت رزرو آنلاین میز برای کافه‌ها و رستوران‌ها",
-  shortDescription: "رزرویار به رستوران‌ها و کافه‌ها کمک می‌کند رزرو میزها را آنلاین، ساده و منظم مدیریت کنند. کاربران می‌توانند میز دلخواه خود را انتخاب کنند و بدون تماس تلفنی درخواست رزرو ثبت کنند.",
-  description:
-    "رزرویار به رستوران‌ها و کافه‌ها کمک می‌کند رزرو میزها را آنلاین، ساده و منظم مدیریت کنند. کاربران می‌توانند میز دلخواه خود را انتخاب کنند، زمان رزرو را ببینند و بدون تماس تلفنی درخواست رزرو ثبت کنند.",
-  kind: "website",
-  status: "active",
-  category: "غذا و رستوران",
-  subCategory: "وب‌سایت / سرویس",
-  officialUrl: "https://rezervyar.ir",
-  demoUrl: "https://rezervyar.ir/demo",
-  introducedAt: "۲۸ اردیبهشت ۱۴۰۳",
-  lastUpdate: "۱۲ خرداد ۱۴۰۳",
-  creator: {
-    name: "تیم رزرویار",
-    bio: "سازنده ابزارهای ساده برای مدیریت رزرو و ارتباط بهتر رستوران‌ها با مشتریان.",
-    avatarText: "RZ",
-    rating: "4.8",
-    followers: "2.4 هزار",
-    products: "3",
-    responseRate: "96%",
-    responseTime: "2 ساعت",
-  },
-  // تصاویر را در مسیر public/images/products/rezervyar قرار بده.
-  // در Next.js مسیر public با / شروع می‌شود.
-  gallery: [
-    {
-      src: "/images/products/rezervyar/rezervyar-dashboard.png",
-      alt: "داشبورد مدیریت رزرویار",
-      title: "داشبورد مدیریت رزرو",
-    },
-    {
-      src: "/images/products/rezervyar/rezervyar-search.png",
-      alt: "جستجوی رستوران و رزرو میز در رزرویار",
-      title: "جستجو و رزرو",
-    },
-    {
-      src: "/images/products/rezervyar/rezervyar-booking-flow.png",
-      alt: "فرایند رزرو میز در رزرویار",
-      title: "فرایند رزرو",
-    },
-    {
-      src: "/images/products/rezervyar/rezervyar-mobile.png",
-      alt: "اپلیکیشن و داشبورد رزرویار",
-      title: "نمای موبایل و وب",
-    },
-    {
-      src: "/images/products/rezervyar/rezervyar-analytics.png",
-      alt: "گزارش‌ها و تحلیل‌های رزرویار",
-      title: "گزارش‌ها و تحلیل‌ها",
-    },
-    {
-      src: "/images/products/rezervyar/rezervyar-notifications.png",
-      alt: "امکانات رزرویار برای مشتریان",
-      title: "امکانات مشتریان",
-    },
-  ],
-  stats: {
-    supporters: "1,873",
-    followers: "986",
-    discussions: "42",
-    rank: "7",
-  },
-  badges: ["محصول منتخب", "داغ امروز", "پاسخ‌گویی بالا"],
-  features: [
-    "رزرو آنلاین میز بدون تماس تلفنی",
-    "نمایش ظرفیت میزها و زمان‌های آزاد",
-    "یادآوری خودکار رزرو برای مشتری",
-    "داشبورد مدیریت درخواست‌ها برای رستوران",
-    "گزارش ساده از رزروها و مشتریان",
-    "قابل استفاده برای کافه‌ها، رستوران‌ها و فودکورت‌ها",
-  ],
-  suitableFor: [
-    "کافه‌ها و رستوران‌ها",
-    "صاحبان کسب‌وکارهای غذایی",
-    "مشتریانی که رزرو سریع می‌خواهند",
-    "تیم‌هایی که رزرو تلفنی را سخت مدیریت می‌کنند",
-  ],
-  productInfo: [
-    { label: "نوع محصول", value: "وب‌سایت / سرویس" },
-    { label: "دسته‌بندی", value: "غذا و رستوران" },
-    { label: "وضعیت", value: "فعال" },
-    { label: "مدل دسترسی", value: "رایگان برای کاربران / اشتراک برای کسب‌وکارها" },
-    { label: "لینک رسمی", value: "rezervyar.ir" },
-    { label: "زبان", value: "فارسی" },
-    { label: "معرفی در رواج", value: "۲۸ اردیبهشت ۱۴۰۳" },
-    { label: "آخرین آپدیت", value: "۱۲ خرداد ۱۴۰۳" },
-  ],
-  reactions: [
-    { key: "interesting", label: "جالبه", count: "2,431", icon: "😍" },
-    { key: "use", label: "استفاده می‌کنم", count: "1,336", icon: "👍" },
-    { key: "want", label: "می‌خوامش", count: "893", icon: "🙌" },
-    { key: "later", label: "بعداً بررسی می‌کنم", count: "762", icon: "⏱" },
-    { key: "more", label: "اطلاعات بیشتری می‌خوام", count: "564", icon: "ℹ️" },
-  ],
-  poll: [
-    { key: "recommend", label: "پیشنهادش می‌کنم", count: 128, icon: "🔥" },
-    { key: "useful", label: "برای من کاربردی است", count: 96, icon: "👍" },
-    { key: "review", label: "نیاز به بررسی دارد", count: 54, icon: "🔎" },
-    { key: "more-info", label: "اطلاعات بیشتری می‌خواهم", count: 42, icon: "💬" },
-  ],
-  updates: [
-    {
-      title: "افزودن امکان یادآوری خودکار رزروها",
-      type: "ویژگی جدید",
-      date: "۱۲ خرداد ۱۴۰۳",
-      description: "حالا مشتریان قبل از زمان رزرو، پیام یادآوری دریافت می‌کنند.",
-    },
-    {
-      title: "بهبود سرعت صفحه جستجوی رستوران‌ها",
-      type: "بهبود عملکرد",
-      date: "۴ خرداد ۱۴۰۳",
-      description: "نتایج جستجو سریع‌تر نمایش داده می‌شوند و فیلترها روان‌تر کار می‌کنند.",
-    },
-    {
-      title: "اضافه شدن گزارش هفتگی رزروها برای مدیران",
-      type: "گزارش",
-      date: "۲۹ اردیبهشت ۱۴۰۳",
-      description: "مدیران می‌توانند خلاصه رزروها، لغوها و ساعت‌های شلوغ را ببینند.",
-    },
-  ],
-  discussions: [
-    {
-      user: "سارا محمدی",
-      role: "کاربر",
-      question: "آیا امکان رزرو برای چند نفر یا منوهای مختلف وجود دارد؟",
-      answer:
-        "بله، در نسخه جدید امکان ثبت تعداد نفرات و توضیحات رزرو اضافه شده و برای هر رزرو یادداشت جداگانه هم می‌توانید داشته باشید.",
-      tags: ["سوال"],
-      likes: 12,
-      time: "2 ساعت پیش",
-    },
-    {
-      user: "علی رضایی",
-      role: "صاحب کافه",
-      question: "برای کافه‌های کوچک هم مناسب است یا بیشتر برای رستوران‌های بزرگ طراحی شده؟",
-      tags: ["سوال"],
-      likes: 8,
-      time: "دیروز",
-    },
-    {
-      user: "تیم رزرویار",
-      role: "سازنده",
-      question: "اگر سوالی درباره راه‌اندازی رزرویار دارید، همین‌جا بپرسید تا راهنمایی کنیم.",
-      tags: ["پشتیبانی"],
-      likes: 5,
-      time: "3 روز پیش",
-    },
-  ],
-  similarProducts: [
-    { name: "میزینو", tagline: "سیستم رزرو آنلاین رستوران", rating: "4.6", accent: "from-violet-500 to-purple-600" },
-    { name: "کافه‌بوک", tagline: "مدیریت سفارش و میز کافه", rating: "4.4", accent: "from-emerald-500 to-teal-600" },
-    { name: "رستوران‌یار", tagline: "ابزار مدیریت ارتباط با مشتری", rating: "4.3", accent: "from-orange-400 to-rose-500" },
-  ],
 };
 
 export const kindLabel: Record<ProductKind, string> = {
@@ -974,29 +807,18 @@ function InfoPill({ label, value }: { label: string; value: string }) {
 function ReactionsBar({ reactions, slug }: { reactions: ProductReaction[]; slug: string }) {
   const [selectedReaction, setSelectedReaction] = useState<ProductReaction | null>(null);
   const [isHidden, setIsHidden] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState("");
 
-  // اگر کاربر قبلاً واکنش داده، باکس دوباره نشان داده نشود.
-  // کاربرِ لاگین‌شده → از سرور خوانده می‌شود؛ کاربرِ مهمان → از localStorageِ همین دستگاه
-  // (سرور نمی‌تواند مهمان را بشناسد، پس بدونِ این، باکس بعد از هر رفرش دوباره می‌آمد و
-  //  واکنشِ تکراری ثبت می‌شد).
+  // منبع حقیقت واکنش، رکورد یکتای کاربر در سرور است؛ localStorage نباید موفقیت کاذب بسازد.
   useEffect(() => {
     let active = true;
-    let reactedLocally = false;
-    try {
-      reactedLocally = !!localStorage.getItem(`ravaj_reaction:${slug}`);
-    } catch {
-      /* localStorage در دسترس نیست */
-    }
-    if (reactedLocally) {
-      setIsHidden(true);
-    } else {
-      fetch(`/api/products/${encodeURIComponent(slug)}/reactions`, { credentials: "include" })
-        .then((r) => r.json())
-        .then((d) => {
-          if (active && d.reacted) setIsHidden(true);
-        })
-        .catch(() => {});
-    }
+    fetch(`/api/products/${encodeURIComponent(slug)}/reactions`, { credentials: "include" })
+      .then((r) => r.json())
+      .then((d) => {
+        if (active && d.reacted) setIsHidden(true);
+      })
+      .catch(() => {});
     return () => {
       active = false;
     };
@@ -1014,23 +836,29 @@ function ReactionsBar({ reactions, slug }: { reactions: ProductReaction[]; slug:
 
   if (isHidden) return null;
 
-  const handleReactionClick = (reaction: ProductReaction) => {
-    if (selectedReaction) return;
-    setSelectedReaction(reaction);
-    // واکنش را روی همین دستگاه به‌خاطر بسپار تا بعد از رفرش دوباره باکس نیاید و واکنشِ تکراری ثبت نشود
-    // (برای کاربرِ لاگین‌شده هم سرور مرجع است، این فقط مکملِ سمتِ کلاینت است).
+  const handleReactionClick = async (reaction: ProductReaction) => {
+    if (selectedReaction || isSubmitting) return;
+    setIsSubmitting(true);
+    setSubmitError("");
     try {
-      localStorage.setItem(`ravaj_reaction:${slug}`, reaction.key);
-    } catch {
-      /* localStorage در دسترس نیست */
+      const response = await fetch(`/api/products/${encodeURIComponent(slug)}/reactions`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ reactionKey: reaction.key }),
+      });
+      const data = await response.json().catch(() => ({})) as { message?: string; error?: string };
+      if (response.status === 401) {
+        window.location.assign(`/auth?next=${encodeURIComponent(`/products/${slug}`)}`);
+        return;
+      }
+      if (!response.ok) throw new Error(data.message || data.error || "ثبت واکنش ناموفق بود.");
+      setSelectedReaction(reaction);
+    } catch (error) {
+      setSubmitError(error instanceof Error ? error.message : "ثبت واکنش ناموفق بود.");
+    } finally {
+      setIsSubmitting(false);
     }
-    // persist (anonymous allowed); fire-and-forget
-    fetch(`/api/products/${encodeURIComponent(slug)}/reactions`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      credentials: "include",
-      body: JSON.stringify({ reactionKey: reaction.key }),
-    }).catch(() => {});
   };
 
   return (
@@ -1085,7 +913,7 @@ function ReactionsBar({ reactions, slug }: { reactions: ProductReaction[]; slug:
               key={reaction.key}
               type="button"
               onClick={() => handleReactionClick(reaction)}
-              disabled={Boolean(selectedReaction)}
+              disabled={Boolean(selectedReaction) || isSubmitting}
               className={cn(
                 "group flex cursor-pointer items-center justify-start gap-2 rounded-2xl border border-slate-200 bg-white px-3 py-3 text-right transition-all duration-300 hover:-translate-y-0.5 hover:border-violet-200 hover:bg-violet-50 hover:shadow-[0_10px_24px_rgba(88,28,135,0.08)] focus:outline-none focus:ring-4 focus:ring-violet-100 disabled:cursor-default",
                 isSelected && "border-emerald-200 bg-emerald-50 text-emerald-700 shadow-[0_10px_24px_rgba(16,185,129,0.10)]",
@@ -1100,6 +928,7 @@ function ReactionsBar({ reactions, slug }: { reactions: ProductReaction[]; slug:
           );
         })}
       </div>
+      {submitError ? <p role="alert" className="border-t border-rose-100 bg-rose-50 px-4 py-3 text-xs font-black text-rose-600">{submitError}</p> : null}
     </section>
   );
 }

@@ -15,6 +15,16 @@ export function newsletterTokenMatches(token: string, expectedHash: string) {
   return actual.length === expected.length && crypto.timingSafeEqual(actual, expected);
 }
 
+export function newsletterConfirmationExpiresAt(now = Date.now()) {
+  return new Date(now + 24 * 60 * 60 * 1000).toISOString();
+}
+
+export function isNewsletterConfirmationExpired(value: unknown, now = Date.now()) {
+  if (typeof value !== "string") return true;
+  const timestamp = new Date(value).getTime();
+  return !Number.isFinite(timestamp) || timestamp <= now;
+}
+
 export async function sendNewsletterConfirmation(input: {
   email: string;
   recordId: string;

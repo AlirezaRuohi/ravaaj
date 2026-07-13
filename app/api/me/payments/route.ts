@@ -12,6 +12,7 @@ export async function GET() {
     where: { userId },
     orderBy: { createdAt: "desc" },
     take: 50,
+    include: { gateway: { select: { displayName: true, mode: true } } },
   });
 
   const PREFIX: Record<string, string> = { product: "/products/", campaign: "/hamrahi/", need: "/needs/" };
@@ -27,7 +28,8 @@ export async function GET() {
       title: p.title,
       amount: p.amount,
       status: p.status,
-      method: "درگاه آزمایشی رواج",
+      method: p.gateway?.displayName ?? (p.mock ? "درگاه آزمایشی رواج" : "پرداخت ثبت‌شده"),
+      mock: p.mock,
       entityKind,
       entityLabel: entityKind ? LABEL[entityKind] ?? null : null,
       entityName,

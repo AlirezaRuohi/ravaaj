@@ -36,7 +36,7 @@ function maskPhone(phone: string | null | undefined) {
 }
 
 // ماژول‌های مالیِ ادمین را از پرداخت‌های واقعی می‌سازد (Ledger / Refund / تسویه / مغایرت)
-type RawPayment = { id: string; orderCode: string; title: string; amount: number; status: string; campaignId: string | null; userId: string | null; gatewayRef: string | null; metadata: unknown; createdAt: Date; updatedAt: Date };
+type RawPayment = { id: string; orderCode: string; title: string; amount: number; status: string; mock: boolean; campaignId: string | null; userId: string | null; gatewayRef: string | null; metadata: unknown; createdAt: Date; updatedAt: Date };
 function deriveFinancials(payments: RawPayment[], campaigns: { id: string; title: string }[]) {
   const ledgerEntries: AnyRecord[] = [];
   const refunds: AnyRecord[] = [];
@@ -172,7 +172,7 @@ async function loadCore() {
     payments: payments.map((p) => ({
       id: p.id, title: p.title, status: p.status, amount: p.amount, method: p.method, userId: p.userId ?? "",
       productId: p.productId ?? "", campaignId: p.campaignId ?? "", financialDocumentNumber: p.orderCode,
-      gatewayRef: p.gatewayRef ?? "", reconciliationStatus: p.status === "success" ? "matched" : "—", riskLevel: "low",
+      gatewayRef: p.gatewayRef ?? "", reconciliationStatus: p.mock ? "demo_excluded" : p.status === "success" ? "matched" : "—", paymentMode: p.mock ? "demo" : "real", riskLevel: "low",
       createdAt: fa(p.createdAt), updatedAt: fa(p.updatedAt),
     })),
     comments: discussions.map((d) => {

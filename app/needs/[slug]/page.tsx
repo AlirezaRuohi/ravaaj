@@ -1758,7 +1758,7 @@ export default function NeedDetailsPage() {
   };
 
   const goToNeedPayment = (amount: number) => {
-    const finalAmount = Math.max(1000, Math.round(amount) || need.expectedPrice);
+    const finalAmount = Math.max(10000, Math.round(amount) || need.expectedPrice);
     const title = `همراهی نیاز: ${need.title}`;
     window.location.href = `/payment/gateway?amount=${encodeURIComponent(formatToman(finalAmount))}&title=${encodeURIComponent(title)}&need=${encodeURIComponent(slug ?? "")}`;
   };
@@ -2898,13 +2898,13 @@ export default function NeedDetailsPage() {
               ))}
             </div>
 
-            <p className="mt-3 text-[11px] font-bold text-slate-400">حداقل مبلغ قابل ثبت ۱٬۰۰۰ تومان است.</p>
+            <p className="mt-3 text-[11px] font-bold text-slate-400">حداقل مبلغ قابل ثبت ۱۰٬۰۰۰ تومان است.</p>
 
             <div className="mt-5 flex gap-2">
               <button
                 type="button"
                 onClick={() => goToNeedPayment(Number(payAmount))}
-                disabled={!payAmount || Number(payAmount) < 1000}
+                disabled={!payAmount || Number(payAmount) < 10000}
                 className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-2xl bg-gradient-to-l from-violet-700 to-violet-500 px-4 text-sm font-black text-white transition hover:-translate-y-0.5 disabled:opacity-50"
               >
                 <Icon name="wallet" className="h-4 w-4" />

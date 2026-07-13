@@ -30,6 +30,7 @@ export const adminRoutes: AdminRouteConfig[] = [
   { slug: "evidence", entity: "evidenceVault", title: "Evidence Vault", singular: "مدرک", description: "رسید، قرارداد، شبا، دمو، شکایت، Milestone و سطح محرمانگی", group: "اعتماد و پشتیبانی", critical: true },
   { slug: "risks", entity: "riskFlags", title: "Trust & Safety", singular: "پرچم ریسک", description: "رفتار مشکوک، پرداخت خارج، رسانه مشکوک، Refund بالا و سازنده پرریسک", group: "اعتماد و پشتیبانی", badge: "Risk" },
   { slug: "payments", entity: "payments", title: "پرداخت‌ها", singular: "پرداخت", description: "درگاه، وضعیت، Reconciliation، اثر روی کمپین و ریسک مالی", group: "مالی", critical: true },
+  { slug: "payment-gateways", entity: "systemSettings", title: "درگاه‌های پرداخت", singular: "درگاه", description: "فعال‌سازی Provider، دسترسی کاربران منتخب و ترتیب نمایش در پرداخت", group: "مالی", badge: "جدید", critical: true },
   { slug: "manual-payments", entity: "manualPayments", title: "پرداخت دستی", singular: "پرداخت دستی", description: "کارت‌به‌کارت، رسید، شماره پیگیری، بررسی مالی و اثر روی کمپین", group: "مالی", badge: "P0", critical: true },
   { slug: "refunds", entity: "refunds", title: "Refund و اعتبار", singular: "Refund", description: "کامل/جزئی، اعتبار دستی، دلیل، پاداش مصرف‌شده و اثر مالی", group: "مالی", critical: true },
   { slug: "settlements", entity: "settlements", title: "تسویه‌ها", singular: "تسویه", description: "Milestone، توقف، پرداخت، برگشت، شبا، قرارداد و Ledger", group: "مالی", critical: true },

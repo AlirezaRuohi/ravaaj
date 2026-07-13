@@ -437,7 +437,7 @@ function CampaignTrackingDashboardPanel() {
     <div className="dashboard-panel-enter space-y-5">
       <TabPageHeader
         eyebrow="همراهی و هدیه"
-        title="همراهی‌های من"
+        title="همراهی‌های حمایت‌شده"
         subtitle="هر همراهی که از آن حمایت کرده‌ای یا برایش پول داده‌ای؛ هدیه و کد هدیه‌ات، وضعیت تحویل، پیشرفتِ کار و مسیر ساخت، و آخرین پیام‌های سازنده، همگی این‌جا."
         icon={Gift}
       />

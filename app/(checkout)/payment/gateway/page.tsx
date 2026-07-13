@@ -3,8 +3,8 @@ import { Suspense } from "react";
 import GatewayClient from "./GatewayClient";
 
 export const metadata: Metadata = {
-  title: "درگاه پرداخت آزمایشی | رواج",
-  description: "درگاه پرداخت آزمایشی رواج",
+  title: "انتخاب درگاه پرداخت | رواج",
+  description: "انتخاب درگاه‌های فعال و مجاز حساب کاربری در رواج",
   robots: { index: false, follow: false, nocache: true },
 };
 

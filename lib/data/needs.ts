@@ -4,7 +4,7 @@ import { slugify as makeSlug, decodeSlug } from "@/lib/slugify";
 import { getNeedRank } from "@/lib/data/ranking";
 import { getNeedSignalCounts, getNeedSignalCountsForSlugs } from "@/lib/data/interactions";
 import { NEED_SOLUTION_STATUS, needUrgencyLabel, normalizeContentCategory, normalizeNeedTags, normalizeNeedUrgency, type NeedSolutionStatus } from "@/lib/content-taxonomy";
-import { isDeploySafeMediaUrl } from "@/lib/media/public-url";
+import { isTrustedPersistedMediaUrl } from "@/lib/media/public-url";
 import { queueContentEditRequest } from "@/lib/data/content-review";
 import { applyNeedConnectionCommand, type NeedConnectionCommand } from "@/lib/data/need-connections";
 
@@ -501,7 +501,7 @@ export async function dbGetNeedDetailBySlug(rawSlug: string): Promise<NeedDetail
     description: n.description,
     author: n.author?.name?.trim() || n.author?.username?.trim() || n.author?.phone?.trim() || "کاربر رواج",
     authorAvatar: n.author?.avatar ?? null,
-    cover: [meta.coverImage, meta.cover, meta.image].map(str).find((url) => isDeploySafeMediaUrl(url)) || null,
+    cover: [meta.coverImage, meta.cover, meta.image].map(str).find((url) => isTrustedPersistedMediaUrl(url)) || null,
     rank: rank ? `#${rank.rank.toLocaleString("fa-IR")}` : "—",
     supportCount: signalCounts.support,
     testers: signalCounts.tester,
@@ -527,7 +527,7 @@ export async function dbGetNeedDetailBySlug(rawSlug: string): Promise<NeedDetail
 function validatedNeedMediaUrl(value: unknown, label = "رسانه"): string {
   const url = str(value);
   if (!url) return "";
-  if (!isDeploySafeMediaUrl(url)) throw new NeedValidationError(`آدرس ${label} برای محیط عمومی معتبر نیست؛ فایل را دوباره آپلود کن.`);
+  if (!isTrustedPersistedMediaUrl(url)) throw new NeedValidationError(`آدرس ${label} پایدار نیست؛ فایل را با آپلودر رواج بارگذاری کن.`);
   return url;
 }
 

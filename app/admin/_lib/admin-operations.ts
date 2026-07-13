@@ -57,7 +57,6 @@ export const ACTION_GROUP_META: Record<ActionGroup, { label: string; icon: strin
 const PAYMENT_METHOD_OPTIONS = [
   { value: "manual_card_to_card", label: "کارت‌به‌کارت" },
   { value: "credit", label: "از اعتبار کاربر" },
-  { value: "gateway", label: "درگاه (ثبت دستی)" },
 ];
 
 // ─── عملیاتِ مشترکِ «ثبت دستیِ حمایت» (سناریوی اصلی) ──────────────────────────
@@ -75,6 +74,8 @@ const registerSupportFromUser: AdminAction = {
     { name: "campaignSlug", label: "slug یا شناسهٔ کمپین/نیاز هدف", type: "text", required: true, placeholder: "مثلاً: ravaj-fund یا CMP-1234" },
     { name: "amount", label: "مبلغ حمایت (تومان)", type: "amount", required: true, placeholder: "مثلاً ۲۵۰۰۰۰" },
     { name: "method", label: "روش پرداخت", type: "select", options: PAYMENT_METHOD_OPTIONS, default: "manual_card_to_card" },
+    { name: "reference", label: "شماره مرجع پرداخت بیرونی", type: "text", required: true, placeholder: "شماره پیگیری روی رسید بانکی" },
+    { name: "confirmedRealPayment", label: "تأیید سند پرداخت", type: "select", required: true, options: [{ value: "yes", label: "سند واقعی را بررسی کرده‌ام" }] },
     { name: "note", label: "یادداشت/مرجع (اختیاری)", type: "textarea", placeholder: "شماره پیگیری کارت‌به‌کارت، دلیل ثبت دستی و…" },
   ],
   confirm: "این کار یک پرداختِ موفقِ واقعی می‌سازد و مبلغ را به پیشرفتِ هدف اضافه می‌کند.",
@@ -96,6 +97,8 @@ const registerSupportFromCampaign: AdminAction = {
     { name: "userId", label: "شناسهٔ کاربرِ حمایت‌کننده (اختیاری)", type: "text", placeholder: "اگر کاربر ثبت‌شده است؛ خالی = مهمان" },
     { name: "payerName", label: "نام حمایت‌کننده (اگر مهمان)", type: "text", placeholder: "برای نمایش در رسید" },
     { name: "method", label: "روش پرداخت", type: "select", options: PAYMENT_METHOD_OPTIONS, default: "manual_card_to_card" },
+    { name: "reference", label: "شماره مرجع پرداخت بیرونی", type: "text", required: true, placeholder: "شماره پیگیری روی رسید بانکی" },
+    { name: "confirmedRealPayment", label: "تأیید سند پرداخت", type: "select", required: true, options: [{ value: "yes", label: "سند واقعی را بررسی کرده‌ام" }] },
     { name: "note", label: "یادداشت/مرجع (اختیاری)", type: "textarea" },
   ],
   confirm: "یک پرداختِ موفقِ واقعی ساخته می‌شود و به currentAmount/supporterCount کمپین اضافه می‌شود.",

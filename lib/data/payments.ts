@@ -25,6 +25,7 @@ export type PaymentReceipt = {
   dateTime: string;
   method: string;
   gatewayRef: string;
+  mock: boolean;
   status: string;
   statusLabel: string;
   payerName: string | null;
@@ -35,12 +36,15 @@ export type PaymentReceipt = {
   backHref: string | null;
 };
 
-export async function getPaymentReceipt(orderCode: string): Promise<PaymentReceipt | null> {
+export async function getPaymentReceipt(
+  orderCode: string,
+  viewer: { userId?: string | null; isAdmin?: boolean },
+): Promise<PaymentReceipt | null> {
   const p = await prisma.payment.findUnique({
     where: { orderCode },
-    include: { user: { select: { name: true, phone: true } } },
+    include: { user: { select: { name: true, phone: true } }, gateway: { select: { displayName: true, mode: true } } },
   });
-  if (!p) return null;
+  if (!p || (!viewer.isAdmin && (!viewer.userId || p.userId !== viewer.userId))) return null;
   const meta = (p.metadata ?? {}) as Record<string, unknown>;
   const entityKind = (meta.entityKind as PaymentReceipt["entityKind"]) ?? null;
   const entitySlug = (meta.entitySlug as string | null) ?? null;
@@ -52,10 +56,13 @@ export async function getPaymentReceipt(orderCode: string): Promise<PaymentRecei
     amountRaw: p.amount,
     date: faDate(p.createdAt),
     dateTime: faDateTime(p.createdAt),
-    method: "درگاه آزمایشی رواج",
+    method: p.gateway?.displayName ?? (p.mock ? "شبیه‌ساز پرداخت رواج" : "پرداخت ثبت‌شده"),
     gatewayRef: p.gatewayRef ?? p.orderCode,
+    mock: p.mock,
     status: p.status,
-    statusLabel: p.status === "success" ? "موفق" : p.status === "failed" ? "ناموفق" : p.status === "refunded" ? "بازگشت داده شد" : p.status,
+    statusLabel: p.mock
+      ? (p.status === "success" ? "شبیه‌سازی موفق" : "شبیه‌سازی ناموفق")
+      : p.status === "success" ? "موفق" : p.status === "failed" ? "ناموفق" : p.status === "refunded" ? "بازگشت داده شد" : p.status,
     payerName: (meta.payerName as string | null) ?? p.user?.name ?? null,
     payerPhone: (meta.payerPhone as string | null) ?? p.user?.phone ?? null,
     entityKind,

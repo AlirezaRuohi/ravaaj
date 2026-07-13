@@ -55,11 +55,15 @@ function validValue<T extends string>(value: unknown, allowed: readonly T[]): T 
 }
 
 function mapCategory(value: unknown): SearchCategory {
-  const text = String(value ?? "").toLowerCase();
-  if (/app|mobile|اپ|موبایل/.test(text)) return "apps";
-  if (/web|site|saas|وب|سایت/.test(text)) return "websites";
-  if (/physical|hardware|gadget|محصول فیزیکی|سخت|گجت|کالا/.test(text)) return "physical";
-  if (/ai|هوش|مصنوعی/.test(text)) return "ai";
+  const text = String(value ?? "").trim().toLowerCase().replace(/[\s_]+/g, "-");
+  const aliases: Record<string, SearchCategory> = {
+    app: "apps", apps: "apps", mobile: "apps", "mobile-app": "apps", "اپ": "apps", "اپلیکیشن": "apps", "موبایل": "apps",
+    web: "websites", website: "websites", websites: "websites", site: "websites", saas: "websites", "وب": "websites", "وب‌سایت": "websites", "سایت": "websites",
+    physical: "physical", hardware: "physical", gadget: "physical", goods: "physical", "فیزیکی": "physical", "محصول-فیزیکی": "physical", "سخت‌افزار": "physical", "گجت": "physical", "کالا": "physical",
+    ai: "ai", artificialintelligence: "ai", "artificial-intelligence": "ai", "هوش-مصنوعی": "ai", "هوش‌مصنوعی": "ai",
+    tool: "tools", tools: "tools", utility: "tools", "ابزار": "tools",
+  };
+  if (aliases[text]) return aliases[text];
   return "tools";
 }
 
@@ -253,11 +257,11 @@ async function hydrateCandidates(candidates: CandidateRow[]): Promise<Searchable
   const [products, needs, campaigns] = await Promise.all([
     prisma.product.findMany({
       where: { id: { in: productIds }, status: { in: PUBLIC_REVIEW_STATUSES } },
-      include: { _count: { select: { discussions: true } } },
+      include: { creator: { select: { creator: { select: { status: true, verification: true } } } }, _count: { select: { discussions: true } } },
     }),
     prisma.need.findMany({
       where: { id: { in: needIds }, status: { in: PUBLIC_REVIEW_STATUSES } },
-      include: { _count: { select: { discussions: true } } },
+      include: { author: { select: { creator: { select: { status: true, verification: true } } } }, _count: { select: { discussions: true } } },
     }),
     prisma.campaign.findMany({
       where: { id: { in: campaignIds }, status: { in: PUBLIC_REVIEW_STATUSES } },
@@ -295,7 +299,7 @@ async function hydrateCandidates(candidates: CandidateRow[]): Promise<Searchable
       growth: p.followCount + p.saveCount,
       popularity,
       createdAt: iso(p.publishedAt ?? p.createdAt),
-      isVerified: true,
+      isVerified: p.creator?.creator?.verification === "verified" || ["verified", "approved"].includes(p.creator?.creator?.status ?? ""),
       isFeatured: asBoolean(meta.isFeatured ?? meta.featured),
       isIranian: iranian,
       isFree: free,
@@ -338,7 +342,7 @@ async function hydrateCandidates(candidates: CandidateRow[]): Promise<Searchable
       growth: n.testersCount + n.willingToPayCount,
       popularity,
       createdAt: iso(n.publishedAt ?? n.createdAt),
-      isVerified: true,
+      isVerified: n.author?.creator?.verification === "verified" || ["verified", "approved"].includes(n.author?.creator?.status ?? ""),
       isFeatured: asBoolean(meta.isFeatured ?? meta.featured),
       isIranian: iranian,
       hasTrial: asBoolean(meta.hasTrial),
@@ -415,7 +419,7 @@ async function hydrateCandidates(candidates: CandidateRow[]): Promise<Searchable
       growth: percent,
       popularity,
       createdAt: iso(c.publishedAt ?? c.createdAt),
-      isVerified: true,
+      isVerified: creatorProfile?.verification === "verified" || ["verified", "approved"].includes(creatorProfile?.status ?? ""),
       isFeatured: asBoolean(meta.isFeatured ?? meta.featured),
       isIranian: iranian,
       hasTrial,

@@ -91,53 +91,80 @@ async function registerSupport(p: Payload, ctx: OperationContext): Promise<Opera
   const entitySlug = campaign ? campaign.slug : need!.slug;
   const entityName = campaign ? campaign.title : need!.title;
   const method: PaymentMethod = PAYMENT_METHODS.has(str(p.method)) ? (str(p.method) as PaymentMethod) : PaymentMethod.manual_card_to_card;
+  const reference = str(p.reference);
+  if (!ctx.approvalId) return { ok: false, status: 409, error: "ثبت مالی واقعی فقط پس از تأیید ادمین دوم مجاز است." };
+  if (str(p.confirmedRealPayment) !== "yes") return { ok: false, status: 400, error: "تأیید مشاهده سند پرداخت واقعی الزامی است." };
+  if (reference.length < 6) return { ok: false, status: 400, error: "شماره مرجع معتبرِ پرداخت بیرون از رواج را وارد کن." };
 
-  const orderCode = `RVJ-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(2).toString("hex").toUpperCase()}`;
-  const payment = await prisma.payment.create({
-    data: {
-      orderCode,
-      title: `حمایت دستی · ${entityName}`,
-      amount,
-      currency: CAMPAIGN_CURRENCY,
-      status: PaymentStatus.success,
-      method,
-      mock: true,
-      gatewayRef: `MANUAL-${crypto.randomBytes(4).toString("hex").toUpperCase()}`,
-      userId: user?.id ?? null,
-      campaignId: campaign?.id ?? null,
-      metadata: {
-        payerName: str(p.payerName) || user?.name || null,
-        payerPhone: str(p.payerPhone) || user?.phone || null,
-        entityKind,
-        entitySlug,
-        entityName,
-        manualBy: ctx.actorEmail ?? "admin",
-        note: str(p.note) || null,
+  const orderCode = `RVJ-MANUAL-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(12).toString("hex").toUpperCase()}`;
+  const transactionResult = await prisma.$transaction(async (tx) => {
+    const payment = await tx.payment.create({
+      data: {
+        orderCode,
+        title: `حمایت دستی تأییدشده · ${entityName}`,
+        amount,
+        currency: CAMPAIGN_CURRENCY,
+        status: PaymentStatus.success,
+        method,
+        mock: false,
+        gatewayRef: reference,
+        userId: user?.id ?? null,
+        campaignId: campaign?.id ?? null,
+        metadata: {
+          paymentMode: "verified_external_manual",
+          payerName: str(p.payerName) || user?.name || null,
+          payerPhone: str(p.payerPhone) || user?.phone || null,
+          entityKind,
+          entitySlug,
+          entityName,
+          manualBy: ctx.actorEmail ?? "admin",
+          approvalId: ctx.approvalId,
+          evidenceReference: reference,
+          note: str(p.note) || null,
+        },
+        verifiedAt: new Date(),
       },
-      verifiedAt: new Date(),
-    },
-  });
-
-  // ثبت حمایتِ کاربر (همان رفتارِ مسیر واقعیِ پرداخت) + افزایش پیشرفت
-  let isNewSupporter = true;
-  if (user) {
-    const existing = await prisma.entityInteraction.findFirst({
-      where: { userId: user.id, entityType: entityKind, slug: entitySlug, type: "support" },
     });
-    isNewSupporter = !existing;
-    if (isNewSupporter) {
-      await prisma.entityInteraction.create({ data: { userId: user.id, entityType: entityKind, slug: entitySlug, type: "support" } });
+
+    let isNewSupporter = false;
+    if (user) {
+      const existingInteraction = await tx.entityInteraction.findUnique({
+        where: { userId_entityType_slug_type: { userId: user.id, entityType: entityKind, slug: entitySlug, type: "support" } },
+        select: { id: true },
+      });
+      await tx.entityInteraction.upsert({
+        where: { userId_entityType_slug_type: { userId: user.id, entityType: entityKind, slug: entitySlug, type: "support" } },
+        create: { userId: user.id, entityType: entityKind, slug: entitySlug, type: "support" },
+        update: {},
+      });
+      isNewSupporter = !existingInteraction;
     }
-  }
-  if (campaign) {
-    await prisma.campaign
-      .update({ where: { id: campaign.id }, data: { currentAmount: { increment: amount }, ...(isNewSupporter ? { supporterCount: { increment: 1 } } : {}) } })
-      .catch(() => {});
-  } else if (need) {
-    await prisma.need
-      .update({ where: { id: need.id }, data: { collectedAmount: { increment: amount }, ...(isNewSupporter ? { willingToPayCount: { increment: 1 }, wantsCount: { increment: 1 } } : {}) } })
-      .catch(() => {});
-  }
+
+    if (campaign) {
+      const [sum, grouped] = await Promise.all([
+        tx.payment.aggregate({ where: { campaignId: campaign.id, status: PaymentStatus.success, mock: false }, _sum: { amount: true } }),
+        tx.payment.groupBy({ where: { campaignId: campaign.id, status: PaymentStatus.success, mock: false }, by: ["userId"], _count: { _all: true } }),
+      ]);
+      const gross = sum._sum.amount ?? 0;
+      const guestCount = grouped.find((row) => row.userId === null)?._count._all ?? 0;
+      const supporterCount = grouped.filter((row) => row.userId !== null).length + guestCount;
+      const fee = Math.round((gross * Math.max(0, campaign.feePercent)) / 100);
+      const settlementStatus = campaign.fundingModel === "all-or-nothing" ? "held" : "collecting";
+      await tx.campaign.update({ where: { id: campaign.id }, data: { currentAmount: gross, supporterCount, fundStatus: settlementStatus } });
+      await tx.campaignSettlement.upsert({
+        where: { campaignId: campaign.id },
+        create: { campaignId: campaign.id, status: settlementStatus, grossAmount: gross, feeAmount: fee, netAmount: gross - fee },
+        update: { status: settlementStatus, grossAmount: gross, feeAmount: fee, netAmount: gross - fee },
+      });
+    } else if (need) {
+      const sum = await tx.payment.aggregate({
+        where: { status: PaymentStatus.success, mock: false, AND: [{ metadata: { path: ["entityKind"], equals: "need" } }, { metadata: { path: ["entitySlug"], equals: entitySlug } }] },
+        _sum: { amount: true },
+      });
+      await tx.need.update({ where: { id: need.id }, data: { collectedAmount: sum._sum.amount ?? 0 } });
+    }
+    return { payment, isNewSupporter };
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 
   if (user) {
     await dbCreateNotification({
@@ -155,14 +182,14 @@ async function registerSupport(p: Payload, ctx: OperationContext): Promise<Opera
     actionType: "register_support",
     targetEntity: campaign ? "campaigns" : "needs",
     targetId: campaign?.id ?? need!.id,
-    after: { orderCode, amount, userId: user?.id ?? null, isNewSupporter },
+    after: { orderCode, amount, userId: user?.id ?? null, isNewSupporter: transactionResult.isNewSupporter, reference, approvalId: ctx.approvalId },
     reason: str(p.note) || `ثبت دستیِ حمایت ${faMoney(amount)}`,
   });
 
   return {
     ok: true,
-    message: `حمایت ${faMoney(amount)} ثبت شد (سفارش ${orderCode}). ${campaign ? "پیشرفت کمپین" : "مبلغ جمع‌آوری‌شدهٔ نیاز"} به‌روزرسانی شد.`,
-    data: { orderCode, amount, isNewSupporter, paymentId: payment.id },
+    message: `حمایت بیرونیِ تأییدشده به مبلغ ${faMoney(amount)} ثبت شد (مرجع ${reference}).`,
+    data: { orderCode, amount, isNewSupporter: transactionResult.isNewSupporter, paymentId: transactionResult.payment.id },
   };
 }
 

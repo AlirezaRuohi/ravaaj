@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/db/prisma";
-import { isDeploySafeMediaUrl } from "@/lib/media/public-url";
+import { isTrustedPersistedMediaUrl } from "@/lib/media/public-url";
 import { unstable_cache } from "next/cache";
 
 export type HomeHeroConfig = {
@@ -15,6 +15,20 @@ export type HomeSectionConfig = {
   title?: string;
   description?: string;
   visible?: boolean;
+  items?: HomeSectionItem[];
+};
+
+export type HomeSectionItem = {
+  title: string;
+  description?: string;
+  meta?: string;
+  label?: string;
+  helper?: string;
+  cta?: string;
+  href?: string;
+  imageSrc?: string;
+  imageAlt?: string;
+  audience?: "maker" | "user";
 };
 
 export type HomeTodayItem = {
@@ -105,7 +119,7 @@ function heroFromRows(rows: Array<{ data: unknown }>): HomeHeroConfig | null {
     badge: text(data.badge || data.label, 100) || undefined,
     title: text(data.title, 160) || undefined,
     description: text(data.description || data.subtitle, 700) || undefined,
-    visualSrc: isDeploySafeMediaUrl(visual) ? visual : undefined,
+    visualSrc: isTrustedPersistedMediaUrl(visual) ? visual : undefined,
     primaryCtaLabel: text(data.cta || data.ctaLabel, 80) || undefined,
     discoverHref: safeInternalHref(data.link || data.href || data.ctaHref) || undefined,
   };
@@ -115,10 +129,31 @@ function sectionFromRows(rows: Array<{ data: unknown }>, placements: string[]): 
   const row = rows.find((item) => placements.includes(text(object(item.data).placement).toLowerCase()));
   if (!row) return {};
   const data = object(row.data);
+  const rawItems = Array.isArray(data.items) ? data.items : [];
+  const items = rawItems.map((raw): HomeSectionItem | null => {
+    const item = object(raw);
+    const title = text(item.title, 120);
+    if (!title) return null;
+    const image = text(item.imageSrc || item.image || item.imageUrl, 1000);
+    const audienceText = text(item.audience).toLowerCase();
+    return {
+      title,
+      description: text(item.description, 350) || undefined,
+      meta: text(item.meta, 80) || undefined,
+      label: text(item.label, 80) || undefined,
+      helper: text(item.helper, 240) || undefined,
+      cta: text(item.cta || item.ctaLabel, 80) || undefined,
+      href: safeInternalHref(item.href || item.link) || undefined,
+      imageSrc: isTrustedPersistedMediaUrl(image) ? image : undefined,
+      imageAlt: text(item.imageAlt || item.alt, 180) || undefined,
+      audience: audienceText === "maker" || audienceText === "user" ? audienceText : undefined,
+    };
+  }).filter((item): item is HomeSectionItem => item !== null).slice(0, 12);
   return {
     title: text(data.title, 140) || undefined,
     description: text(data.description || data.subtitle, 600) || undefined,
     visible: data.visible === false || data.enabled === false ? false : true,
+    items: items.length ? items : undefined,
   };
 }
 

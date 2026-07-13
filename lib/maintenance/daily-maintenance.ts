@@ -6,6 +6,7 @@ import { runCampaignLifecycle } from "@/lib/data/campaign-lifecycle";
 import { runLaunchReminderDelivery } from "@/lib/data/launch-reminder-delivery";
 import { reconcileBrokenMediaReferences } from "@/lib/media/reconcile";
 import { reportOperationalError } from "@/lib/observability/operations";
+import { runNewsletterCampaignDelivery } from "@/lib/data/newsletter-delivery";
 
 const ENTITY = "cronCheckpoints";
 const RECORD_ID = "daily-maintenance";
@@ -149,6 +150,7 @@ export async function runDailyMaintenance() {
   // whole Vercel Free execution and starve approval expiry or orphan cleanup.
   const campaignDeadline = Math.min(deadlineAt - 15_000, executionStartedAt + Math.floor(runtimeMs * 0.38));
   const reminderDeadline = Math.min(deadlineAt - 10_000, executionStartedAt + Math.floor(runtimeMs * 0.58));
+  const newsletterDeadline = Math.min(deadlineAt - 7_500, executionStartedAt + Math.floor(runtimeMs * 0.70));
   const mediaDeadline = Math.min(deadlineAt - 5_000, executionStartedAt + Math.floor(runtimeMs * 0.82));
   const approvalDeadline = Math.min(deadlineAt - 2_500, executionStartedAt + Math.floor(runtimeMs * 0.92));
   const tasks: Record<string, DailyTaskResult> = {};
@@ -182,6 +184,15 @@ export async function runDailyMaintenance() {
     () => runLaunchReminderDelivery(new Date(), {
       deadlineAt: reminderDeadline,
       batchSize: boundedEnv("LAUNCH_REMINDER_BATCH_SIZE", 20, 1, 50),
+    }),
+  );
+
+  tasks.newsletterDelivery = await runTask(
+    "newsletter-delivery",
+    newsletterDeadline,
+    () => runNewsletterCampaignDelivery(new Date(), {
+      deadlineAt: newsletterDeadline,
+      batchSize: boundedEnv("NEWSLETTER_DELIVERY_BATCH_SIZE", 12, 1, 40),
     }),
   );
 

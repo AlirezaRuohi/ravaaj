@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import PaymentSuccess from "@/components/payment/PaymentSuccess";
 import { getPaymentReceipt } from "@/lib/data/payments";
+import { getSessionUserId } from "@/lib/auth/session";
+import { getAdminSession } from "@/lib/auth/admin-auth";
 import { serializeJsonLd } from "@/lib/seo/json-ld";
 
 export const dynamic = "force-dynamic";
@@ -10,9 +12,8 @@ const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://rawag.ir";
 const pageUrl = `${siteUrl}/payment/success`;
 
 export const metadata: Metadata = {
-  title: "پرداخت موفق | ثبت سفارش",
-  description:
-    "پرداخت شما با موفقیت انجام شد. در این صفحه وضعیت سفارش، جزئیات پرداخت و لینک‌های مشاهده سفارش، دانلود فاکتور و پشتیبانی نمایش داده می‌شود.",
+  title: "شبیه‌سازی پرداخت | رواج",
+  description: "نتیجه شبیه‌سازی پرداخت در محیط آزمایشی رواج؛ بدون جابه‌جایی بانکی و ثبت سفارش واقعی.",
   alternates: {
     canonical: "/payment/success"
   },
@@ -27,10 +28,10 @@ export const metadata: Metadata = {
     }
   },
   openGraph: {
-    title: "پرداخت موفق | ثبت سفارش",
-    description: "پرداخت شما با موفقیت انجام شد و سفارش ثبت گردید.",
+    title: "شبیه‌سازی پرداخت | رواج",
+    description: "نتیجه شبیه‌سازی پرداخت بدون جابه‌جایی بانکی.",
     url: "/payment/success",
-    siteName: "فروشگاه",
+    siteName: "رواج",
     locale: "fa_IR",
     type: "website",
     images: [
@@ -44,8 +45,8 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "پرداخت موفق | ثبت سفارش",
-    description: "پرداخت شما با موفقیت انجام شد و سفارش ثبت گردید.",
+    title: "شبیه‌سازی پرداخت | رواج",
+    description: "نتیجه شبیه‌سازی پرداخت بدون جابه‌جایی بانکی.",
     images: ["/payment/payment-success-og.webp"]
   }
 };
@@ -57,14 +58,14 @@ const jsonLd = {
       "@type": "WebPage",
       "@id": `${pageUrl}#webpage`,
       url: pageUrl,
-      name: "پرداخت موفق",
-      description: "صفحه تایید پرداخت موفق و ثبت سفارش.",
+      name: "شبیه‌سازی پرداخت",
+      description: "صفحه نتیجه شبیه‌سازی پرداخت؛ بدون تراکنش بانکی.",
       inLanguage: "fa-IR",
       isPartOf: {
         "@type": "WebSite",
         "@id": `${siteUrl}#website`,
         url: siteUrl,
-        name: "فروشگاه"
+        name: "رواج"
       }
     },
     {
@@ -80,7 +81,7 @@ const jsonLd = {
         {
           "@type": "ListItem",
           position: 2,
-          name: "پرداخت موفق",
+          name: "شبیه‌سازی پرداخت",
           item: pageUrl
         }
       ]
@@ -90,7 +91,8 @@ const jsonLd = {
 
 export default async function PaymentSuccessPage({ searchParams }: { searchParams: Promise<{ order?: string }> }) {
   const { order } = await searchParams;
-  const receipt = order ? await getPaymentReceipt(order) : null;
+  const [userId, admin] = await Promise.all([getSessionUserId(), getAdminSession()]);
+  const receipt = order ? await getPaymentReceipt(order, { userId, isAdmin: Boolean(admin) }) : null;
 
   // اگر پرداخت پیدا نشد یا ناموفق بود، کاربر را به مسیر درست هدایت کن
   if (!receipt) redirect("/products");

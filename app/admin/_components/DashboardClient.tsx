@@ -83,11 +83,11 @@ export function DashboardClient() {
           <Card className="p-4">
             <div className="mb-4 flex items-center gap-2"><ShieldCheck className="h-5 w-5 text-violet-700" /><h2 className="text-base font-black text-slate-950">Production Gates</h2></div>
             <div className="space-y-2 text-sm font-bold text-slate-600">
-              <Gate label="Design System و Layout" done />
-              <Gate label="سرویس‌های عملیاتی" done />
-              <Gate label="Decision + Audit" done />
-              <Gate label="RBAC واقعی" done />
-              <Gate label="DB، Backup، Monitoring" />
+              <Gate label="Design System و Layout" state="implemented" />
+              <Gate label="سرویس‌های عملیاتی" state="partial" />
+              <Gate label="Decision + Audit" state="implemented" />
+              <Gate label="RBAC دیتابیس‌محور" state="implemented" />
+              <Gate label="Backup و Monitoring محیط Vercel" state="environment" />
             </div>
           </Card>
           <Card className="overflow-hidden">
@@ -117,8 +117,9 @@ export function DashboardClient() {
   );
 }
 
-function Gate({ label, done }: { label: string; done?: boolean }) {
-  return <div className="flex items-center justify-between rounded-2xl bg-slate-50 p-2"><span>{label}</span><Badge tone={done ? "emerald" : "amber"}>{done ? "آماده" : "نیازمند تکمیل"}</Badge></div>;
+function Gate({ label, state }: { label: string; state: "implemented" | "partial" | "environment" }) {
+  const meta = state === "implemented" ? { tone: "emerald" as const, label: "پیاده‌سازی شده" } : state === "partial" ? { tone: "amber" as const, label: "در حال تکمیل" } : { tone: "slate" as const, label: "نیازمند تأیید محیط" };
+  return <div className="flex items-center justify-between rounded-2xl bg-slate-50 p-2"><span>{label}</span><Badge tone={meta.tone}>{meta.label}</Badge></div>;
 }
 
 function ModuleCard({ icon, title, description, href }: { icon: ReactNode; title: string; description: string; href: string }) {

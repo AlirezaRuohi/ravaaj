@@ -3,7 +3,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { getSessionUserId } from "@/lib/auth/session";
 import { publicUser } from "@/lib/auth/user-payload";
-import { isDeploySafeMediaUrl } from "@/lib/media/public-url";
+import { isTrustedPersistedMediaUrl } from "@/lib/media/public-url";
 import { validateUserOwnedMediaUrl } from "@/lib/admin/media-management";
 import { consumeRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
 
@@ -61,7 +61,7 @@ export async function POST(request: Request) {
     if (!avatar) {
       data.avatar = null;
     } else {
-      if (!isDeploySafeMediaUrl(avatar)) {
+      if (!isTrustedPersistedMediaUrl(avatar)) {
         return NextResponse.json(
           { message: "آدرس آواتار معتبر و قابل استفاده در Production نیست." },
           { status: 400 },

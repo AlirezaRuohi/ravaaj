@@ -61,6 +61,10 @@ function cn(...classes: Array<string | false | null | undefined>) {
 }
 
 export default function RavajHowItWorksSectionIconFloat({ config }: { config?: HomeSectionConfig }) {
+  const configuredUsers = config?.items?.filter((item) => item.audience === "user") ?? [];
+  const configuredMakers = config?.items?.filter((item) => item.audience === "maker") ?? [];
+  const displayedUserSteps = configuredUsers.length ? configuredUsers.slice(0, 3).map((item, index) => ({ ...userSteps[index % userSteps.length], title: item.title, description: item.description || userSteps[index % userSteps.length].description })) : userSteps;
+  const displayedMakerSteps = configuredMakers.length ? configuredMakers.slice(0, 3).map((item, index) => ({ ...makerSteps[index % makerSteps.length], title: item.title, description: item.description || makerSteps[index % makerSteps.length].description })) : makerSteps;
   return (
     <section
       id="how-ravaj-works"
@@ -91,7 +95,7 @@ export default function RavajHowItWorksSectionIconFloat({ config }: { config?: H
           <ProcessGroup
             className="order-2 xl:order-1"
             label="سازنده‌ها"
-            steps={makerSteps}
+            steps={displayedMakerSteps}
             animationOffset={3}
           />
 
@@ -103,7 +107,7 @@ export default function RavajHowItWorksSectionIconFloat({ config }: { config?: H
           <ProcessGroup
             className="order-1 xl:order-3"
             label="کاربران"
-            steps={userSteps}
+            steps={displayedUserSteps}
             animationOffset={0}
           />
         </div>

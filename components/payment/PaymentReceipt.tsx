@@ -15,8 +15,7 @@ import {
   Phone,
   ReceiptText,
   ShieldCheck,
-  ShoppingBag,
-  WalletCards
+  ShoppingBag
 } from "lucide-react";
 
 export type PaymentReceiptProps = {
@@ -55,8 +54,7 @@ export default function PaymentReceipt({
   mobile,
   heroImageSrc = "/payment/receipt/payment-receipt-hero.webp",
   homeHref = "/",
-  ordersHref = "/me?view=payments",
-  supportHref = "/contact"
+  ordersHref = "/me?view=payments"
 }: PaymentReceiptProps) {
   const [copied, setCopied] = useState(false);
   const downloadReceipt = () => {
@@ -76,7 +74,7 @@ export default function PaymentReceipt({
       return "رسید آزمایشی در حساب شما ذخیره شد؛ ارسال پیامک انجام نشده است.";
     }
 
-    return "رسید پرداخت شما با موفقیت ثبت شد.";
+    return "رسید شبیه‌سازی پرداخت در حساب شما ثبت شد.";
   }, [email, mobile]);
 
   const copyOrderCode = async () => {
@@ -167,7 +165,7 @@ export default function PaymentReceipt({
               </div>
 
               <p className="mx-auto mt-5 max-w-2xl text-sm font-bold leading-7 text-slate-600 md:mx-0 md:text-[13px] lg:whitespace-nowrap lg:text-base lg:leading-8">
-                پرداخت شما با موفقیت انجام شد.
+                شبیه‌سازی پرداخت تکمیل شد؛ تراکنش بانکی انجام نشده است.
               </p>
 
               <p className="mx-auto mt-2 max-w-2xl text-sm font-bold leading-7 text-slate-500 md:mx-0 md:text-[13px] lg:whitespace-nowrap lg:text-base lg:leading-8">

@@ -140,6 +140,9 @@ function cn(...classes: Array<string | false | null | undefined>) {
 }
 
 export default function RavajPromoCardsSectionTitleFixed({ config }: { config?: HomeSectionConfig }) {
+  const displayedCards: PromoCard[] = config?.items?.length
+    ? config.items.slice(0, 3).map((item, index) => ({ ...cards[index % cards.length], title: item.title, description: item.description || cards[index % cards.length].description, helper: item.helper || cards[index % cards.length].helper, cta: item.cta || cards[index % cards.length].cta, href: item.href || cards[index % cards.length].href, imageSrc: item.imageSrc || cards[index % cards.length].imageSrc, imageAlt: item.imageAlt || item.title, seoTitle: item.title, seoDescription: item.description || cards[index % cards.length].seoDescription }))
+    : cards;
   return (
     <section
       id="ravaj-promo-cards"
@@ -174,9 +177,9 @@ export default function RavajPromoCardsSectionTitleFixed({ config }: { config?: 
           className="grid grid-cols-1 gap-4 lg:grid-cols-3 xl:gap-5"
         >
           <meta itemProp="name" content={PROMO_LIST_NAME} />
-          <meta itemProp="numberOfItems" content={String(cards.length)} />
+          <meta itemProp="numberOfItems" content={String(displayedCards.length)} />
 
-          {cards.map((card, index) => (
+          {displayedCards.map((card, index) => (
             <PromoCardItem key={card.title} card={card} position={index + 1} />
           ))}
         </div>

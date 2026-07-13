@@ -1,34 +1,14 @@
 import { expect, test } from "@playwright/test";
 
-test.describe("minimal checkout payment page", () => {
-  test("renders mosaic order, discount, breakdown and actions", async ({ page }) => {
+test.describe("safe payment entry page", () => {
+  test("never renders a fabricated order and points to real payable entities", async ({ page }) => {
     await page.goto("/payment");
 
-    await expect(page.getByRole("heading", { name: "پرداخت سفارش" })).toBeVisible();
-    await expect(page.getByText("مبلغ قابل پرداخت")).toBeVisible();
-    await expect(page.getByRole("heading", { name: "سفارش" })).toBeVisible();
-    await expect(page.getByText("اشتراک ویژه ۳۰ روزه")).toBeVisible();
-    await expect(page.getByRole("heading", { name: "کد تخفیف" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "اعمال کد" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "جزئیات مبلغ" })).toBeVisible();
-    await expect(page.getByText("مالیات")).toBeVisible();
-    await expect(page.getByText("ادامه به درگاه آزمایشی")).toBeVisible();
-  });
-
-  test("manual clearing discount immediately removes applied discount", async ({ page }) => {
-    await page.goto("/payment");
-
-    await expect(page.getByText("۲۰٪ تخفیف")).toBeVisible();
-    await page.getByLabel("کد تخفیف").fill("");
-    await expect(page.getByText("۲۰٪ تخفیف")).not.toBeVisible();
-  });
-
-  test("red clear button removes the discount code", async ({ page }) => {
-    await page.goto("/payment");
-
-    await page.getByRole("button", { name: "حذف کد تخفیف" }).click();
-    await expect(page.getByLabel("کد تخفیف")).toHaveValue("");
-    await expect(page.getByText("۲۰٪ تخفیف")).not.toBeVisible();
+    await expect(page.getByRole("heading", { name: "پرداخت آزمایشی رواج" })).toBeVisible();
+    await expect(page.getByText("اشتراک ویژه ۳۰ روزه")).toHaveCount(0);
+    await expect(page.getByRole("link", { name: /همراهی‌ها/ })).toBeVisible();
+    await expect(page.getByRole("link", { name: /نیازها/ })).toBeVisible();
+    await expect(page.getByRole("link", { name: /محصولات/ })).toBeVisible();
   });
 
   test("does not overflow horizontally on mobile", async ({ page }) => {
@@ -41,4 +21,19 @@ test.describe("minimal checkout payment page", () => {
 
     expect(hasHorizontalOverflow).toBe(false);
   });
+});
+
+test("gateway page shows only the API-authorized choices and submits the selected key", async ({ page }) => {
+  let submittedGateway = "";
+  await page.route("**/api/payment-gateways", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ gateways: [{ key: "ravaj-demo", displayName: "درگاه آزمایشی رواج", provider: "demo", mode: "sandbox", description: "ویژه کاربران تست" }] }) }));
+  await page.route("**/api/payments", async (route) => {
+    const body = route.request().postDataJSON() as { gatewayKey?: string };
+    submittedGateway = body.gatewayKey ?? "";
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, demo: true, redirectTo: "/products" }) });
+  });
+  await page.goto("/payment/gateway?amount=100000&title=test");
+  await expect(page.getByText("درگاه آزمایشی رواج")).toBeVisible();
+  await page.getByRole("button", { name: "تایید پرداخت" }).click();
+  await expect(page).toHaveURL(/\/products$/);
+  expect(submittedGateway).toBe("ravaj-demo");
 });

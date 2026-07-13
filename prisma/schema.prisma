@@ -101,6 +101,7 @@ model User {
   interactions         EntityInteraction[]
   notifications        Notification[]
   supportTickets       SupportTicket[]
+  paymentGatewayAccess PaymentGatewayAccess[]
 
   @@index([mergedIntoUserId])
   @@map("users")
@@ -314,6 +315,7 @@ model Reaction {
   createdAt    DateTime @default(now())
 
   @@index([productId])
+  @@unique([productId, userId])
   @@map("reactions")
 }
 
@@ -599,7 +601,7 @@ model CampaignUpdate {
   @@map("campaign_updates")
 }
 
-// ─── Payments (mock gateway, but real records) ───────────────────────────────
+// ─── Payments (extensible gateway registry; demo payments remain test-effective) ───
 
 model Payment {
   id             String        @id @default(cuid())
@@ -620,6 +622,8 @@ model Payment {
   product    Product?  @relation(fields: [productId], references: [id], onDelete: SetNull)
   campaignId String?
   campaign   Campaign? @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  gatewayId  String?
+  gateway    PaymentGateway? @relation(fields: [gatewayId], references: [id], onDelete: SetNull)
 
   metadata     Json?
   verifiedAt   DateTime?
@@ -633,7 +637,44 @@ model Payment {
 
   @@index([status])
   @@index([campaignId, status])
+  @@index([gatewayId, createdAt])
   @@map("payments")
+}
+
+// Gateway registry. Provider secrets remain in environment variables; the DB
+// only controls presentation, rollout audience, and non-secret metadata.
+model PaymentGateway {
+  id          String   @id @default(cuid())
+  key         String   @unique
+  displayName String
+  provider    String   @default("demo")
+  mode        String   @default("sandbox") // sandbox | live
+  description String?
+  active      Boolean  @default(false)
+  accessMode  String   @default("allowlist") // allowlist | authenticated
+  sortOrder   Int      @default(0)
+  metadata    Json?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  access   PaymentGatewayAccess[]
+  payments Payment[]
+
+  @@index([active, sortOrder])
+  @@map("payment_gateways")
+}
+
+model PaymentGatewayAccess {
+  id        String         @id @default(cuid())
+  gatewayId String
+  gateway   PaymentGateway @relation(fields: [gatewayId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime       @default(now())
+
+  @@unique([gatewayId, userId])
+  @@index([userId])
+  @@map("payment_gateway_access")
 }
 
 // ─── Admin (separate email + password login) ─────────────────────────────────

@@ -2,13 +2,15 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import PaymentReceipt from "@/components/payment/PaymentReceipt";
 import { getPaymentReceipt } from "@/lib/data/payments";
+import { getSessionUserId } from "@/lib/auth/session";
+import { getAdminSession } from "@/lib/auth/admin-auth";
 import { serializeJsonLd } from "@/lib/seo/json-ld";
 
 export const dynamic = "force-dynamic";
 
-const pageTitle = "رسید پرداخت | پرداخت موفق";
+const pageTitle = "رسید شبیه‌سازی پرداخت | رواج";
 const pageDescription =
-  "مشاهده رسید پرداخت، اطلاعات تراکنش، کد سفارش، شماره پیگیری و وضعیت ارسال رسید.";
+  "رسید شبیه‌سازی پرداخت در رواج؛ این رسید سند بانکی یا سفارش واقعی نیست.";
 
 export const metadata: Metadata = {
   title: pageTitle,
@@ -45,7 +47,8 @@ export const metadata: Metadata = {
 
 export default async function PaymentReceiptPage({ searchParams }: { searchParams: Promise<{ order?: string }> }) {
   const { order } = await searchParams;
-  const data = order ? await getPaymentReceipt(order) : null;
+  const [userId, admin] = await Promise.all([getSessionUserId(), getAdminSession()]);
+  const data = order ? await getPaymentReceipt(order, { userId, isAdmin: Boolean(admin) }) : null;
   if (!data) redirect("/me?view=payments");
 
   const receipt = {
@@ -55,7 +58,7 @@ export default async function PaymentReceiptPage({ searchParams }: { searchParam
     paymentMethod: data.method,
     trackingCode: data.gatewayRef,
     paymentReference: data.gatewayRef,
-    gateway: "درگاه آزمایشی رواج",
+    gateway: "شبیه‌ساز رواج (بدون اتصال بانکی)",
     title: data.title,
     payerName: data.payerName ?? undefined,
     mobile: data.payerPhone ?? undefined,
@@ -71,13 +74,7 @@ export default async function PaymentReceiptPage({ searchParams }: { searchParam
     inLanguage: "fa-IR",
     isPartOf: {
       "@type": "WebSite",
-      name: "Payment"
-    },
-    mainEntity: {
-      "@type": "Order",
-      orderNumber: receipt.orderCode,
-      orderStatus: "https://schema.org/OrderPaymentComplete",
-      confirmationNumber: receipt.trackingCode
+      name: "رواج"
     }
   };
 

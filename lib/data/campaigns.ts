@@ -21,7 +21,7 @@ import {
   normalizeIranIban,
   parseCampaignAmount,
 } from "@/lib/campaign-taxonomy";
-import { isDeploySafeMediaUrl } from "@/lib/media/public-url";
+import { isTrustedPersistedMediaUrl } from "@/lib/media/public-url";
 import { queueContentEditRequest } from "@/lib/data/content-review";
 
 export const PUBLIC_CAMPAIGN_STATUSES: ReviewStatus[] = [ReviewStatus.approved, ReviewStatus.published];
@@ -69,7 +69,7 @@ function asJsonRecord(value: Prisma.JsonValue | null | undefined): JsonRecord {
 function validatedCampaignMediaUrl(value: unknown, label: string, strict: boolean): string {
   const url = cleanText(value);
   if (!url) return "";
-  if (isDeploySafeMediaUrl(url)) return url;
+  if (isTrustedPersistedMediaUrl(url)) return url;
   if (strict) throw new Error(`آدرس ${label} برای محیط عمومی معتبر نیست؛ فایل را دوباره آپلود کن.`);
   return "";
 }
@@ -1221,14 +1221,14 @@ export async function dbMutateCampaignSubcontent(slug: string, userId: string, c
 
 function campaignMediaInput(item: Partial<CampaignMediaItem>) {
   const src = cleanText(item.src);
-  if (!src || !isDeploySafeMediaUrl(src)) throw new Error("نشانی رسانه برای محیط عمومی معتبر نیست.");
+  if (!src || !isTrustedPersistedMediaUrl(src)) throw new Error("نشانی رسانه پایدار نیست؛ فایل را با آپلودر رواج بارگذاری کن.");
   const type: CampaignMediaItem["type"] = item.type === "video" ? "video" : "image";
   const title = cleanText(item.title) || (type === "video" ? "ویدیو معرفی" : "تصویر همراهی");
   const requestedRole = cleanText(item.role);
   const role: "cover" | "intro_video" | "gallery" | "update" =
     requestedRole === "cover" || requestedRole === "intro_video" || requestedRole === "update" ? requestedRole : "gallery";
   const poster = cleanText(item.poster);
-  if (poster && !isDeploySafeMediaUrl(poster)) throw new Error("نشانی پوستر رسانه برای محیط عمومی معتبر نیست.");
+  if (poster && !isTrustedPersistedMediaUrl(poster)) throw new Error("نشانی پوستر پایدار نیست؛ فایل را با آپلودر رواج بارگذاری کن.");
   return { type, role, src, poster: poster || null, title, alt: cleanText(item.alt) || title };
 }
 

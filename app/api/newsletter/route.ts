@@ -6,6 +6,7 @@ import {
   createNewsletterToken,
   hashNewsletterToken,
   sendNewsletterConfirmation,
+  newsletterConfirmationExpiresAt,
 } from "@/lib/communications/newsletter";
 
 export const dynamic = "force-dynamic";
@@ -41,6 +42,7 @@ export async function POST(req: Request) {
     email,
     status: "pending",
     confirmTokenHash: hashNewsletterToken(confirmToken),
+    confirmExpiresAt: newsletterConfirmationExpiresAt(),
     unsubscribeTokenHash: hashNewsletterToken(unsubscribeToken),
     createdAt: existing?.createdAt.toISOString() || new Date().toISOString(),
     updatedAt: new Date().toISOString(),

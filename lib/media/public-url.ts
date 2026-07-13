@@ -43,6 +43,48 @@ export function isDeploySafeMediaUrl(value: unknown, production = isProductionRu
   }
 }
 
+function configuredMediaHosts() {
+  const values = (process.env.MEDIA_EXTERNAL_HOST_ALLOWLIST ?? "")
+    .split(",")
+    .map((value) => value.trim().toLowerCase())
+    .filter(Boolean);
+  try {
+    const siteHost = new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://rawag.ir").hostname.toLowerCase();
+    values.push(siteHost);
+  } catch {
+    values.push("rawag.ir");
+  }
+  return [...new Set(values)];
+}
+
+function hostMatches(hostname: string, pattern: string) {
+  if (pattern.startsWith("*.")) {
+    const root = pattern.slice(2);
+    return hostname.endsWith(`.${root}`) && hostname !== root;
+  }
+  return hostname === pattern;
+}
+
+/**
+ * Persisted media needs stronger guarantees than a normal public hyperlink.
+ * Production accepts bundled `/public` assets, Vercel Blob, the site origin,
+ * and explicitly allowlisted CDNs only. This prevents a product banner from
+ * depending on an expiring/private URL that works on the uploader's device.
+ */
+export function isTrustedPersistedMediaUrl(value: unknown, production = isProductionRuntime()): boolean {
+  if (!isDeploySafeMediaUrl(value, production)) return false;
+  const url = String(value).trim();
+  if (url.startsWith("/")) return true;
+  if (!production) return true;
+  if (isVercelBlobUrl(url)) return true;
+  try {
+    const host = new URL(url).hostname.toLowerCase();
+    return configuredMediaHosts().some((pattern) => hostMatches(host, pattern));
+  } catch {
+    return false;
+  }
+}
+
 export function cacheBustedMediaUrl(value: string, token = Date.now()) {
   if (!value || value.startsWith("data:") || value.startsWith("blob:")) return value;
   const separator = value.includes("?") ? "&" : "?";

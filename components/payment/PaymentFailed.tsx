@@ -6,10 +6,8 @@ import { useMemo, useState, type ReactNode } from "react";
 import {
   AlertTriangle,
   CalendarDays,
-  CheckCircle2,
   Copy,
   CreditCard,
-  Headphones,
   MessageCircle,
   Phone,
   ReceiptText,
@@ -42,9 +40,9 @@ export default function PaymentFailed({
   dateTime,
   amount,
   paymentMethod,
-  failureTitle = "پرداخت انجام نشد!",
-  failureMessage = "تراکنش شما به دلایل زیر ناموفق بود.",
-  failureReason = "تراکنش انجام نشد. لطفاً دوباره تلاش کنید.",
+  failureTitle = "شبیه‌سازی تکمیل نشد",
+  failureMessage = "هیچ مبلغی جابه‌جا و سفارش واقعی ثبت نشده است.",
+  failureReason = "شبیه‌سازی انجام نشد. می‌توانی دوباره تلاش کنی.",
   email,
   mobile,
   heroImageSrc = "/payment/failed/payment-failed-hero.webp",
@@ -111,11 +109,11 @@ export default function PaymentFailed({
                 id="payment-failed-heading"
                 className="text-3xl font-black leading-[1.35] tracking-tight text-slate-950 sm:text-4xl lg:whitespace-nowrap lg:text-[2.25rem] xl:text-5xl"
               >
-                پرداخت <span className="text-rose-500">ناموفق</span>
+                شبیه‌سازی <span className="text-rose-500">ناموفق</span>
               </h1>
 
               <p className="mx-auto mt-4 max-w-2xl text-sm font-bold leading-8 text-slate-500 sm:text-base lg:mx-0 lg:whitespace-nowrap lg:text-[15px] xl:text-base">
-                متأسفانه پرداخت شما انجام نشد.
+                این تلاش فقط آزمایشی بود و تراکنش بانکی انجام نشد.
               </p>
 
               <p className="mx-auto mt-2 max-w-2xl text-sm font-bold leading-8 text-slate-500 sm:text-base lg:mx-0 lg:whitespace-nowrap lg:text-[15px] xl:text-base">

@@ -1,0 +1,32 @@
+name: Backup restore verification
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 3 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      DIRECT_URL: ${{ secrets.BACKUP_SOURCE_DATABASE_URL }}
+      BACKUP_ADMIN_DATABASE_URL: ${{ secrets.BACKUP_ADMIN_DATABASE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: yarn
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Install dependencies
+        run: corepack enable && corepack prepare yarn@1.22.22 --activate && yarn install --frozen-lockfile --non-interactive
+      - name: Verify required secrets
+        run: test -n "$DIRECT_URL" && test -n "$BACKUP_ADMIN_DATABASE_URL"
+      - name: Dump, restore and verify
+        run: yarn db:backup:verify
+

@@ -2,13 +2,15 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import PaymentFailed from "@/components/payment/PaymentFailed";
 import { getPaymentReceipt } from "@/lib/data/payments";
+import { getSessionUserId } from "@/lib/auth/session";
+import { getAdminSession } from "@/lib/auth/admin-auth";
 import { serializeJsonLd } from "@/lib/seo/json-ld";
 
 export const dynamic = "force-dynamic";
 
-const pageTitle = "پرداخت ناموفق | تلاش مجدد برای پرداخت";
+const pageTitle = "شبیه‌سازی ناموفق پرداخت | رواج";
 const pageDescription =
-  "پرداخت شما ناموفق بود. اطلاعات تراکنش را بررسی کنید، دوباره تلاش کنید یا روش پرداخت دیگری انتخاب کنید.";
+  "شبیه‌سازی پرداخت تکمیل نشد؛ هیچ تراکنش بانکی یا سفارش واقعی ایجاد نشده است.";
 
 export const metadata: Metadata = {
   title: pageTitle,
@@ -45,7 +47,8 @@ export const metadata: Metadata = {
 
 export default async function PaymentFailedPage({ searchParams }: { searchParams: Promise<{ order?: string }> }) {
   const { order } = await searchParams;
-  const receipt = order ? await getPaymentReceipt(order) : null;
+  const [userId, admin] = await Promise.all([getSessionUserId(), getAdminSession()]);
+  const receipt = order ? await getPaymentReceipt(order, { userId, isAdmin: Boolean(admin) }) : null;
   if (!receipt) redirect("/products");
   if (receipt.status === "success") redirect(`/payment/success?order=${encodeURIComponent(receipt.orderCode)}`);
 
@@ -69,12 +72,7 @@ export default async function PaymentFailedPage({ searchParams }: { searchParams
     inLanguage: "fa-IR",
     isPartOf: {
       "@type": "WebSite",
-      name: "Payment"
-    },
-    mainEntity: {
-      "@type": "Order",
-      orderNumber: payment.orderCode,
-      orderStatus: "https://schema.org/OrderPaymentDue"
+      name: "رواج"
     }
   };
 
