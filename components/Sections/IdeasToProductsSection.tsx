@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import Image from "next/image";
+import { ResilientImage } from "@/components/media/ResilientImage";
 import { readJsonResponse } from "@/lib/http/read-json-response";
 import {
   Children,
@@ -840,15 +840,16 @@ function IdeaVisual({ idea }: { idea: IdeaItem }) {
 
       {imageSrc ? (
         <div className="absolute inset-0 z-10 h-full w-full overflow-hidden rounded-[18px] lg:rounded-[22px]">
-          <Image
+          <ResilientImage
             src={imageSrc}
             alt={imageAlt ?? `تصویر ایده ${idea.title}`}
-            fill
-            sizes="(max-width: 640px) 220px, (max-width: 1024px) 280px, 360px"
+            loading="lazy"
+            decoding="async"
             className={cn(
-              "h-full w-full object-center transition-transform duration-500 group-hover:scale-[1.03]",
+              "absolute inset-0 h-full w-full object-center transition-transform duration-500 group-hover:scale-[1.03]",
               visualFit === "contain" ? "object-contain p-2 sm:p-3" : "object-cover"
             )}
+            fallback={<div className="grid h-full place-items-center text-xs font-black text-violet-400">تصویر در دسترس نیست</div>}
           />
         </div>
       ) : (

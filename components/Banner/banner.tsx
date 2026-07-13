@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Heart, Plus, Search } from "lucide-react";
+import { ResilientImage } from "@/components/media/ResilientImage";
 
 type RavajHeroAvatar = {
   src: string;
@@ -494,13 +495,14 @@ export default function RavajHero({
 
       <div className="mx-auto grid w-full max-w-[1440px] grid-cols-1 items-center gap-8 px-5 sm:px-6 md:gap-10 lg:gap-12 lg:px-8 xl:min-h-[620px] xl:grid-cols-[1.04fr_0.96fr] xl:gap-8 xl:px-10">
         <div className="relative order-2 min-h-[340px] w-full min-w-0 sm:min-h-[500px] lg:min-h-[560px] xl:order-1 xl:min-h-[640px]">
-          <Image
+          <ResilientImage
             src={visualSrc}
             alt={visualAlt}
-            fill
-            priority
-            className="object-contain object-center xl:object-left"
-            sizes="(max-width: 1279px) 100vw, 720px"
+            loading="eager"
+            fetchPriority="high"
+            decoding="async"
+            className="absolute inset-0 h-full w-full object-contain object-center xl:object-left"
+            fallback={<div className="absolute inset-0 grid place-items-center rounded-[2rem] bg-gradient-to-br from-violet-50 via-white to-fuchsia-50 text-sm font-black text-violet-400">تصویر معرفی در دسترس نیست</div>}
           />
         </div>
 

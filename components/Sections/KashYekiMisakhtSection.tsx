@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import Image from "next/image";
+import { ResilientImage } from "@/components/media/ResilientImage";
 import SupportButton from "@/components/shared/SupportButton";
 
 function slugFromHref(href: string) {
@@ -811,15 +811,16 @@ function NeedIllustration({ need }: { need: NeedItem }) {
 
       {imageSrc ? (
         <div className="absolute inset-0 z-10 h-full w-full">
-          <Image
+          <ResilientImage
             src={imageSrc}
             alt={imageAlt ?? `تصویر نیاز ${need.title}`}
-            fill
-            sizes="(max-width: 640px) 100vw, (max-width: 1024px) 92vw, 520px"
+            loading="lazy"
+            decoding="async"
             className={cn(
-              "h-full w-full rounded-[18px] object-center lg:rounded-[20px]",
+              "absolute inset-0 h-full w-full rounded-[18px] object-center lg:rounded-[20px]",
               visualFit === "contain" ? "object-contain" : "object-cover"
             )}
+            fallback={<EmptyNeedVisual />}
           />
         </div>
       ) : (

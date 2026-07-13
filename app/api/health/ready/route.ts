@@ -6,7 +6,10 @@ import { getSmsIrConfig } from "@/lib/communications/sms-ir-config";
 
 export const dynamic = "force-dynamic";
 
-const CACHE_MS = 30_000;
+const CACHE_MS = Math.min(
+  15 * 60_000,
+  Math.max(30_000, (Number(process.env.HEALTHCHECK_CACHE_SECONDS) || 300) * 1000),
+);
 let cached:
   | { expiresAt: number; status: number; body: Record<string, unknown> }
   | undefined;
@@ -16,6 +19,25 @@ type HealthCheck = {
   required: boolean;
   message?: string;
 };
+
+export function isCronCheckpointFresh(input: {
+  checkpointExists: boolean;
+  completedAt: Date | null;
+  status: string;
+  anchorCreatedAt: Date;
+  now?: number;
+  graceHours: number;
+}) {
+  const now = input.now ?? Date.now();
+  const graceMs = input.graceHours * 60 * 60_000;
+  if (!input.checkpointExists) return now - input.anchorCreatedAt.getTime() <= graceMs;
+  return Boolean(
+    input.completedAt
+    && Number.isFinite(input.completedAt.getTime())
+    && now - input.completedAt.getTime() <= graceMs
+    && ["healthy", "budget-limited"].includes(input.status),
+  );
+}
 
 async function withTimeout<T>(promise: Promise<T>, ms: number) {
   return Promise.race<T>([
@@ -107,6 +129,10 @@ async function buildReadiness() {
       prisma.adminUser.count({ where: { status: "active", mfaEnabled: false } }),
       3_000,
     ),
+    withTimeout(
+      prisma.adminUser.count({ where: { status: "active", email: { endsWith: "@ravaj.local", mode: "insensitive" } } }),
+      3_000,
+    ),
     production ? checkSmsIrCredential() : Promise.resolve(true),
     production ? checkResendCredential() : Promise.resolve(true),
     production && Boolean(process.env.OPS_ALERT_WEBHOOK_URL?.trim())
@@ -119,12 +145,27 @@ async function buildReadiness() {
       }),
       3_000,
     ),
+    withTimeout(
+      prisma.adminRecord.upsert({
+        where: { entity_recordId: { entity: "healthAnchors", recordId: "daily-maintenance" } },
+        update: {},
+        create: {
+          entity: "healthAnchors",
+          recordId: "daily-maintenance",
+          status: "active",
+          data: { purpose: "cron-first-run-grace" },
+        },
+        select: { createdAt: true },
+      }),
+      3_000,
+    ),
   ]);
-  const [database, cache, blob, adminAggregate, unprotectedAdmins, sms, resend, webhook, cronRun] = promises;
+  const [database, cache, blob, adminAggregate, unprotectedAdmins, unsafeSeedAdmins, sms, resend, webhook, cronRun, cronAnchor] = promises;
   const activeAdminCount =
     adminAggregate.status === "fulfilled" ? adminAggregate.value._count.id : 0;
   const unprotectedAdminCount =
     unprotectedAdmins.status === "fulfilled" ? unprotectedAdmins.value : activeAdminCount;
+  const unsafeSeedAdminCount = unsafeSeedAdmins.status === "fulfilled" ? unsafeSeedAdmins.value : activeAdminCount;
   const mfaRequired = process.env.ADMIN_REQUIRE_MFA === "true";
   const cronGraceHours = Math.min(72, Math.max(25, Number(process.env.DAILY_CRON_HEALTH_GRACE_HOURS ?? 36)));
   const cronData = cronRun.status === "fulfilled" && cronRun.value?.data && typeof cronRun.value.data === "object" && !Array.isArray(cronRun.value.data)
@@ -134,14 +175,14 @@ async function buildReadiness() {
     ? new Date(cronData.lastCompletedAt)
     : null;
   const cronCheckpointExists = Boolean(cronRun.status === "fulfilled" && cronRun.value);
-  const cronFresh = !cronCheckpointExists || Boolean(
-    cronRun.status === "fulfilled" &&
-    cronRun.value &&
-    cronCompletedAt &&
-    Number.isFinite(cronCompletedAt.getTime()) &&
-    Date.now() - cronCompletedAt.getTime() <= cronGraceHours * 60 * 60_000 &&
-    ["healthy", "budget-limited"].includes(String(cronRun.value.status ?? "")),
-  );
+  const cronAnchorCreatedAt = cronAnchor.status === "fulfilled" ? cronAnchor.value.createdAt : new Date(0);
+  const cronFresh = isCronCheckpointFresh({
+    checkpointExists: cronCheckpointExists,
+    completedAt: cronCompletedAt,
+    status: cronRun.status === "fulfilled" ? String(cronRun.value?.status ?? "") : "",
+    anchorCreatedAt: cronAnchorCreatedAt,
+    graceHours: cronGraceHours,
+  });
 
   const checks: Record<string, HealthCheck> = {
     database: {
@@ -210,6 +251,11 @@ async function buildReadiness() {
         : activeAdminCount === 0
           ? "ادمین فعال پیدا نشد."
           : `${unprotectedAdminCount} ادمین فعال MFA ندارد.`,
+    },
+    adminSeedIdentity: {
+      ok: !production || unsafeSeedAdminCount === 0,
+      required: production,
+      message: `${unsafeSeedAdminCount} ادمین فعال هنوز از دامنه نمونه ravaj.local استفاده می‌کند.`,
     },
     alertWebhook: {
       ok: webhook.status === "fulfilled",

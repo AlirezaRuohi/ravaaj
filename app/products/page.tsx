@@ -197,7 +197,7 @@ export default function RavajProductsPage() {
     const params = new URLSearchParams({
       page: String(currentPage),
       pageSize: String(PRODUCTS_PER_PAGE),
-      sort: sort === "newest" ? "newest" : "popular",
+      sort: sort === "newest" ? "newest" : sort === "support" ? "support" : "popular",
     });
     if (deferredSearch.trim()) params.set("q", deferredSearch.trim());
     if (activeType !== "همه" && typeToKind[activeType]) params.set("kind", typeToKind[activeType]!);
@@ -225,8 +225,7 @@ export default function RavajProductsPage() {
   const visibleProducts = useMemo(() => {
     const q = search.trim().toLowerCase();
 
-    return products
-      .filter((product) => {
+    return products.filter((product) => {
         const typeMatches = activeType === "همه" || product.type === activeType;
         const statusMatches =
           activeStatuses.length === 0 ||
@@ -239,25 +238,9 @@ export default function RavajProductsPage() {
           product.subtitle.toLowerCase().includes(q) ||
           product.description.toLowerCase().includes(q) ||
           product.category.toLowerCase().includes(q);
-
         return typeMatches && statusMatches && searchMatches;
-      })
-      .sort((a, b) => {
-        if (sort === "newest")
-          return (
-            new Date(b.releasedAt).getTime() - new Date(a.releasedAt).getTime()
-          );
-        if (sort === "support") return b.supportCount - a.supportCount;
-
-        const hotScore = (product: Product) =>
-          product.growthScore ||
-          product.voteCount * 14 +
-          product.supportCount * 10 +
-          product.discussionCount * 8 +
-          product.followerCount * 6;
-        return hotScore(b) - hotScore(a) || a.growthRank - b.growthRank || a.rank - b.rank;
       });
-  }, [products, activeType, activeStatuses, search, sort]);
+  }, [products, activeType, activeStatuses, search]);
 
   useEffect(() => {
     setCurrentPage(1);

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import Image from "next/image";
+import { ResilientImage } from "@/components/media/ResilientImage";
 import { FormEvent, useEffect, useRef, useState, type ReactNode, type RefObject, type SyntheticEvent } from "react";
 import { createPortal } from "react-dom";
 import { Bell, ChevronDown, Menu, Search, UserRound, X } from "lucide-react";
@@ -150,7 +150,6 @@ function RavajLogoIcon({
   fallbackClassName = "",
   imageClassName = "",
   priority = false,
-  sizes = "56px",
 }: RavajLogoIconProps) {
   const normalizedSrc = (() => {
     const trimmedSrc = src?.trim();
@@ -168,35 +167,26 @@ function RavajLogoIcon({
     return `/${trimmedSrc}`;
   })();
 
-  const [hasImageError, setHasImageError] = useState(false);
-
-  useEffect(() => {
-    setHasImageError(false);
-  }, [normalizedSrc]);
-
-  const shouldShowFallback = !normalizedSrc || hasImageError;
+  const fallback = (
+    <span className={`grid h-full w-full place-items-center bg-gradient-to-br from-[#6D28D9] via-[#7A2CF1] to-[#FBBF24] font-black text-white ${fallbackClassName}`}>
+      ر
+    </span>
+  );
 
   return (
     <span
       className={`relative grid shrink-0 place-items-center overflow-hidden ${className}`}
     >
-      {shouldShowFallback ? (
-        <span
-          className={`grid h-full w-full place-items-center bg-gradient-to-br from-[#6D28D9] via-[#7A2CF1] to-[#FBBF24] font-black text-white ${fallbackClassName}`}
-        >
-          ر
-        </span>
-      ) : (
-        <Image
+      {!normalizedSrc ? fallback : (
+        <ResilientImage
           src={normalizedSrc}
           alt={label}
-          fill
-          unoptimized
-          priority={priority}
-          sizes={sizes}
+          loading={priority ? "eager" : "lazy"}
+          fetchPriority={priority ? "high" : "auto"}
+          decoding="async"
           draggable={false}
-          className={`object-contain ${imageClassName}`}
-          onError={() => setHasImageError(true)}
+          className={`absolute inset-0 h-full w-full object-contain ${imageClassName}`}
+          fallback={fallback}
         />
       )}
     </span>

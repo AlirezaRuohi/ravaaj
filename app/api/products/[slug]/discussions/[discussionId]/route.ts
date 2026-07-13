@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { dbUpdateDiscussion, dbDeleteDiscussion } from "@/lib/data/products";
 import { getSessionUserId } from "@/lib/auth/session";
+import { authenticatedWriteRateLimit } from "@/lib/security/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -8,6 +9,8 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ sl
   const { discussionId } = await params;
   const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ message: "ابتدا وارد شو." }, { status: 401 });
+  const limited = await authenticatedWriteRateLimit("product-discussion-edit", userId);
+  if (limited) return limited;
 
   const body = (await request.json().catch(() => ({}))) as { question?: string };
   const result = await dbUpdateDiscussion(userId, discussionId, body.question ?? "");
@@ -19,6 +22,8 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
   const { discussionId } = await params;
   const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ message: "ابتدا وارد شو." }, { status: 401 });
+  const limited = await authenticatedWriteRateLimit("product-discussion-delete", userId, { limit: 30 });
+  if (limited) return limited;
 
   const result = await dbDeleteDiscussion(userId, discussionId);
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });

@@ -3,6 +3,7 @@ import { dbUpdateDiscussion, dbDeleteDiscussion } from "@/lib/data/products";
 import { dbCampaignDiscussionMatches } from "@/lib/data/campaigns";
 import { dbGetCampaignAccess } from "@/lib/data/campaign-access";
 import { getSessionUserId } from "@/lib/auth/session";
+import { authenticatedWriteRateLimit } from "@/lib/security/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -15,6 +16,8 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ sl
   const { slug, discussionId } = await params;
   const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ message: "ابتدا وارد شو." }, { status: 401 });
+  const limited = await authenticatedWriteRateLimit("campaign-discussion-edit", userId);
+  if (limited) return limited;
   if (!(await assertEditable(slug, userId))) return NextResponse.json({ message: "گفت‌وگوهای این همراهی در حالت فقط‌خواندنی هستند." }, { status: 409 });
   if (!(await dbCampaignDiscussionMatches(slug, discussionId))) return NextResponse.json({ message: "گفت‌وگو پیدا نشد." }, { status: 404 });
   const body = (await request.json().catch(() => ({}))) as { question?: string };
@@ -27,6 +30,8 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
   const { slug, discussionId } = await params;
   const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ message: "ابتدا وارد شو." }, { status: 401 });
+  const limited = await authenticatedWriteRateLimit("campaign-discussion-delete", userId, { limit: 30 });
+  if (limited) return limited;
   if (!(await assertEditable(slug, userId))) return NextResponse.json({ message: "گفت‌وگوهای این همراهی در حالت فقط‌خواندنی هستند." }, { status: 409 });
   if (!(await dbCampaignDiscussionMatches(slug, discussionId))) return NextResponse.json({ message: "گفت‌وگو پیدا نشد." }, { status: 404 });
   const result = await dbDeleteDiscussion(userId, discussionId);

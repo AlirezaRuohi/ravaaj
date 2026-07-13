@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db/prisma";
 import { getSessionUserId } from "@/lib/auth/session";
 import { updateUserProfile, type UserRole } from "@/lib/auth/users";
 import { rewardReferrer } from "@/lib/auth/referrals";
+import { consumeRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
 
 const validRoles: UserRole[] = ["maker", "explorer", "both"];
 
@@ -36,6 +37,8 @@ export async function POST(request: Request) {
     if (!userId) {
       return NextResponse.json({ message: "ابتدا با شماره موبایل یا ایمیل وارد شو." }, { status: 401 });
     }
+    const limit = await consumeRateLimit({ namespace: "auth-complete-profile", identifier: userId, limit: 12, windowSeconds: 60 * 60 });
+    if (!limit.allowed) return rateLimitResponse(limit.retryAfter);
 
     const body = await request.json();
 

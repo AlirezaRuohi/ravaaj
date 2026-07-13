@@ -5,6 +5,7 @@ import { getSessionUserId } from "@/lib/auth/session";
 import { publicUser } from "@/lib/auth/user-payload";
 import { isDeploySafeMediaUrl } from "@/lib/media/public-url";
 import { validateUserOwnedMediaUrl } from "@/lib/admin/media-management";
+import { consumeRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -13,6 +14,8 @@ export async function POST(request: Request) {
   if (!userId) {
     return NextResponse.json({ message: "ابتدا وارد شو." }, { status: 401 });
   }
+  const limit = await consumeRateLimit({ namespace: "profile-update", identifier: userId, limit: 30, windowSeconds: 60 * 60 });
+  if (!limit.allowed) return rateLimitResponse(limit.retryAfter);
 
   const body = (await request.json().catch(() => ({}))) as {
     name?: string;

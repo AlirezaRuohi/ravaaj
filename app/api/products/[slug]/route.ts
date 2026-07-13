@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { dbGetProductBySlug, dbUpdateProduct, dbDeleteProduct } from "@/lib/data/products";
 import { getSessionUserId } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/prisma";
+import { authenticatedWriteRateLimit } from "@/lib/security/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -24,6 +25,8 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ sl
   const { slug } = await params;
   const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ message: "ابتدا وارد شو." }, { status: 401 });
+  const limited = await authenticatedWriteRateLimit("product-update", userId, { limit: 30 });
+  if (limited) return limited;
   const body = (await request.json().catch(() => ({}))) as {
     name?: string;
     tagline?: string;
@@ -91,6 +94,8 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ slug
   const { slug } = await params;
   const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ message: "ابتدا وارد شو." }, { status: 401 });
+  const limited = await authenticatedWriteRateLimit("product-delete", userId, { limit: 10, windowSeconds: 60 * 60 });
+  if (limited) return limited;
   const result = await dbDeleteProduct(slug, userId);
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
   return NextResponse.json({ ok: true });

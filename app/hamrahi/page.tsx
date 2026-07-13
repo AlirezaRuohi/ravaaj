@@ -1,6 +1,6 @@
 "use client";
 // صفحه همراهی ها
-import Image from "next/image";
+import { ResilientImage } from "@/components/media/ResilientImage";
 import Link from "next/link";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { UserAvatar } from "@/components/UserAvatar";
@@ -1601,23 +1601,17 @@ function ImageWithFallback({
   fallback: ReactNode;
   priority?: boolean;
 }) {
-  const [hasError, setHasError] = useState(false);
-
-  useEffect(() => {
-    setHasError(false);
-  }, [src]);
-
-  if (!src || hasError) return <>{fallback}</>;
+  if (!src) return <>{fallback}</>;
 
   return (
-    <Image
+    <ResilientImage
       src={src}
       alt={alt}
-      fill
-      sizes="(min-width: 1280px) 560px, (min-width: 768px) 50vw, 100vw"
-      className={className}
-      onError={() => setHasError(true)}
-      priority={priority}
+      loading={priority ? "eager" : "lazy"}
+      fetchPriority={priority ? "high" : "auto"}
+      decoding="async"
+      className={`absolute inset-0 h-full w-full ${className ?? ""}`}
+      fallback={fallback}
     />
   );
 }

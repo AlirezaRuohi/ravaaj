@@ -15,7 +15,7 @@ import { deleteMediaAsset, deleteMediaAssetByUrl, getManagedMediaById, updateMed
 import { findMediaReferences } from "@/lib/media/references";
 import { claimApprovalRequest, completeApprovalRequest, createApprovalRequest, failApprovalRequest, rejectApprovalRequest } from "@/lib/admin/approval-service";
 import { executeCampaignSettlementProcess, executeCampaignStopReview } from "@/lib/admin/campaign-sensitive-actions";
-import { getClientIp } from "@/lib/security/rate-limit";
+import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
 import { getAdminCoreEntity, listAdminCoreEntity } from "@/lib/admin/core-entity-query";
 import { mergeUserAccounts } from "@/lib/auth/account-merge";
 import { writeAdminAudit } from "@/lib/admin/audit-service";
@@ -927,6 +927,8 @@ export async function POST(req: Request) {
   if (!session) {
     return json({ status: "error", error_code: "UNAUTHORIZED", error: "برای انجام عملیات وارد شو." }, { status: 401 });
   }
+  const writeLimit = await consumeRateLimit({ namespace: "admin-write", identifier: session.adminId, limit: 240, windowSeconds: 10 * 60 });
+  if (!writeLimit.allowed) return rateLimitResponse(writeLimit.retryAfter);
 
   const parts = routeParts(req);
   const [slug, id] = parts;
@@ -1192,6 +1194,8 @@ export async function PATCH(req: Request) {
   if (!session) {
     return json({ status: "error", error_code: "UNAUTHORIZED", error: "برای انجام عملیات وارد شو." }, { status: 401 });
   }
+  const writeLimit = await consumeRateLimit({ namespace: "admin-write", identifier: session.adminId, limit: 240, windowSeconds: 10 * 60 });
+  if (!writeLimit.allowed) return rateLimitResponse(writeLimit.retryAfter);
   const [slug, id, tail, childId] = routeParts(req);
   const guard = checkSlugAccess(session, slug, "update");
   if (guard !== true) return forbidden(guard);
@@ -1516,6 +1520,8 @@ export async function DELETE(req: Request) {
   if (!session) {
     return json({ status: "error", error_code: "UNAUTHORIZED", error: "برای انجام عملیات وارد شو." }, { status: 401 });
   }
+  const writeLimit = await consumeRateLimit({ namespace: "admin-write", identifier: session.adminId, limit: 240, windowSeconds: 10 * 60 });
+  if (!writeLimit.allowed) return rateLimitResponse(writeLimit.retryAfter);
   const [slug, id, tail, childId] = routeParts(req);
   const guard = checkSlugAccess(session, slug, "delete");
   if (guard !== true) return forbidden(guard);

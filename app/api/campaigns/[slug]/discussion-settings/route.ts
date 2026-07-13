@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth/session";
 import { dbMutateCampaignSubcontent } from "@/lib/data/campaigns";
+import { authenticatedWriteRateLimit } from "@/lib/security/rate-limit";
 
 export async function PATCH(
   request: Request,
@@ -10,6 +11,8 @@ export async function PATCH(
   if (!userId) {
     return NextResponse.json({ error: "ابتدا وارد شو." }, { status: 401 });
   }
+  const limited = await authenticatedWriteRateLimit("campaign-discussion-settings", userId, { limit: 30 });
+  if (limited) return limited;
   const { slug } = await params;
   const body = (await request.json().catch(() => ({}))) as { closed?: boolean };
   const result = await dbMutateCampaignSubcontent(slug, userId, {

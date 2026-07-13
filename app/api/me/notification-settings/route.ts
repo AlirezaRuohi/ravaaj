@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db/prisma";
 import { getSessionUserId } from "@/lib/auth/session";
+import { authenticatedWriteRateLimit } from "@/lib/security/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -18,6 +19,8 @@ export async function GET() {
 export async function POST(request: Request) {
   const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ ok: false }, { status: 401 });
+  const limited = await authenticatedWriteRateLimit("notification-settings", userId, { limit: 30 });
+  if (limited) return limited;
   const body = (await request.json().catch(() => ({}))) as Partial<Settings>;
   const next: Settings = {
     productUpdates: Boolean(body.productUpdates),

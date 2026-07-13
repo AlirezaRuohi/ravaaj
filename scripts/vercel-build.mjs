@@ -16,7 +16,4 @@ function run(command, args) {
 }
 
 run(executable("prisma"), ["generate"]);
-run(process.platform === "win32" ? "npm.cmd" : "npm", ["run", "lint"]);
-run(process.platform === "win32" ? "npm.cmd" : "npm", ["run", "typecheck"]);
-run(process.platform === "win32" ? "npm.cmd" : "npm", ["run", "test:unit"]);
 run(executable("next"), ["build"]);

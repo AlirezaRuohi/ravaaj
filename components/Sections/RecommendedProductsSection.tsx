@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import { ResilientImage } from "@/components/media/ResilientImage";
 import Link from "next/link";
 import React, { useEffect, useMemo, useState } from "react";
@@ -224,39 +223,12 @@ function cn(...classes: Array<string | false | undefined>) {
 }
 
 
-function ProductIcon({
-  product,
-  className,
-  size = 40,
-}: {
-  product: Product;
-  className?: string;
-  size?: number;
-}) {
-  if (product.iconSrc) {
-    return (
-      <Image
-        src={product.iconSrc}
-        alt={product.iconAlt ?? `آیکون ${product.title}`}
-        width={size}
-        height={size}
-        className={cn("object-cover", className)}
-      />
-    );
-  }
-
+function ProductFallbackIcon({ product, className, size }: { product: Product; className?: string; size: number }) {
   const tone = getProductFallbackIconTone(product.slug || product.title);
   const label = getProductFallbackIconText(product.title);
-
   return (
     <span
-      className={cn(
-        "relative flex items-center justify-center overflow-hidden font-black text-white",
-        tone.root,
-        tone.shadow,
-        tone.ring,
-        className,
-      )}
+      className={cn("relative flex items-center justify-center overflow-hidden font-black text-white", tone.root, tone.shadow, tone.ring, className)}
       style={{ fontSize: size * 0.34 }}
       aria-label={`آیکون پیش‌فرض ${product.title}`}
       title="آیکون پیش‌فرض محصول"
@@ -265,6 +237,28 @@ function ProductIcon({
       <span className="relative z-10 drop-shadow-sm">{label}</span>
     </span>
   );
+}
+
+function ProductIcon({ product, className, size = 40 }: {
+  product: Product;
+  className?: string;
+  size?: number;
+}) {
+  if (product.iconSrc) {
+    return (
+      <ResilientImage
+        src={product.iconSrc}
+        alt={product.iconAlt ?? `آیکون ${product.title}`}
+        width={size}
+        height={size}
+        loading="lazy"
+        decoding="async"
+        className={cn("object-cover", className)}
+        fallback={<ProductFallbackIcon product={product} className={className} size={size} />}
+      />
+    );
+  }
+  return <ProductFallbackIcon product={product} className={className} size={size} />;
 }
 
 

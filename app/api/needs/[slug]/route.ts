@@ -3,6 +3,7 @@ import { dbUpdateNeed, dbDeleteNeed, dbGetNeedDetailBySlug, NeedReferenceValidat
 import { getSessionUserId } from "@/lib/auth/session";
 import { getNeedViewerSignalState } from "@/lib/data/interactions";
 import { prisma } from "@/lib/db/prisma";
+import { authenticatedWriteRateLimit } from "@/lib/security/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -31,6 +32,8 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ sl
   const { slug } = await params;
   const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ message: "ابتدا وارد شو." }, { status: 401 });
+  const limited = await authenticatedWriteRateLimit("need-update", userId, { limit: 30 });
+  if (limited) return limited;
   const body = (await request.json().catch(() => ({}))) as Partial<NeedSubmission> & { coverUrl?: string };
   try {
     const result = await dbUpdateNeed(slug, userId, body);
@@ -52,6 +55,8 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ slug
   const { slug } = await params;
   const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ message: "ابتدا وارد شو." }, { status: 401 });
+  const limited = await authenticatedWriteRateLimit("need-delete", userId, { limit: 10, windowSeconds: 60 * 60 });
+  if (limited) return limited;
   const result = await dbDeleteNeed(slug, userId);
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
   return NextResponse.json({ ok: true });

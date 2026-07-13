@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import crypto from "crypto";
+import { ReviewStatus } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { getCurrentUser } from "@/lib/auth/session";
 import { validatePhone } from "@/lib/auth/phone";
@@ -38,6 +39,18 @@ export async function POST(req: Request) {
     return NextResponse.json({ message: "لانچ نامعتبر است." }, { status: 400 });
   }
 
+  const product = await prisma.product.findUnique({
+    where: { slug: launchKey },
+    select: { status: true, metadata: true },
+  });
+  const productMeta = product?.metadata && typeof product.metadata === "object" && !Array.isArray(product.metadata)
+    ? product.metadata as Record<string, unknown>
+    : {};
+  const launchAt = typeof productMeta.launchAt === "string" ? new Date(productMeta.launchAt) : null;
+  if (!product || (product.status !== ReviewStatus.approved && product.status !== ReviewStatus.published) || !launchAt || !Number.isFinite(launchAt.getTime()) || launchAt <= new Date()) {
+    return NextResponse.json({ message: "این رونمایی عمومی یا قابل یادآوری نیست." }, { status: 404 });
+  }
+
   const user = await getCurrentUser();
   let phone = user?.phone ?? "";
 
@@ -65,21 +78,25 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true, alreadyRegistered: true, loggedIn: Boolean(user), message: "این یادآوری قبلاً برایت فعال شده است." });
   }
 
-  const id = `LR-${Date.now()}-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
-  await prisma.adminRecord.create({
-    data: {
+  const identity = user ? `user:${user.id}` : `phone:${phone}`;
+  const id = `LR-${crypto.createHash("sha256").update(`${launchKey}:${identity}`).digest("hex").slice(0, 24).toUpperCase()}`;
+  const data = {
+    id,
+    title: `یادآوری لانچ ${launchKey}`,
+    launchKey,
+    phone,
+    userId: user?.id ?? null,
+    status: "active",
+    createdAt: new Date().toISOString(),
+  };
+  await prisma.adminRecord.upsert({
+    where: { entity_recordId: { entity: "launchReminders", recordId: id } },
+    update: { status: "active", data },
+    create: {
       entity: "launchReminders",
       recordId: id,
       status: "active",
-      data: {
-        id,
-        title: `یادآوری لانچ ${launchKey}`,
-        launchKey,
-        phone,
-        userId: user?.id ?? null,
-        status: "active",
-        createdAt: new Date().toISOString(),
-      },
+      data,
     },
   });
 

@@ -2,12 +2,14 @@ import { NextResponse } from "next/server";
 import { getAdminSession } from "@/lib/auth/admin-auth";
 import { hasPermission } from "@/lib/auth/admin-rbac";
 import { createApprovalRequest } from "@/lib/admin/approval-service";
-import { getClientIp } from "@/lib/security/rate-limit";
+import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const admin = await getAdminSession();
   if (!admin) return NextResponse.json({ error: "دسترسی ادمین لازم است." }, { status: 401 });
   if (!hasPermission(admin, "settlements.pay")) return NextResponse.json({ error: "مجوز پرداخت تسویه را نداری." }, { status: 403 });
+  const limit = await consumeRateLimit({ namespace: "admin-sensitive-write", identifier: admin.adminId, limit: 30, windowSeconds: 60 * 60 });
+  if (!limit.allowed) return rateLimitResponse(limit.retryAfter);
 
   const { id } = await params;
   const body = (await request.json().catch(() => ({}))) as { status?: string; reference?: string };

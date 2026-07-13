@@ -15,12 +15,9 @@ export const metadata: Metadata = {
   applicationName: "رواج",
   manifest: "/manifest.webmanifest",
   icons: {
-    icon: [
-      { url: "/favicon.ico", sizes: "any" },
-      { url: "/icon1.png", type: "image/png", sizes: "192x192" },
-      { url: "/icon.png", type: "image/png", sizes: "512x512" },
-    ],
-    apple: [{ url: "/apple-icon.png", type: "image/png", sizes: "180x180" }],
+    icon: [{ url: "/icons/ravaj.svg", type: "image/svg+xml", sizes: "any" }],
+    shortcut: [{ url: "/icons/ravaj.svg", type: "image/svg+xml" }],
+    apple: [{ url: "/icons/ravaj.svg", type: "image/svg+xml" }],
   },
   appleWebApp: {
     capable: true,

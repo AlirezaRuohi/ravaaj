@@ -185,15 +185,7 @@ async function resolveSimilarProducts(value: unknown, currentSlug: string): Prom
   return refs
     .map((ref, index): SimilarProduct | null => {
       const row = bySlug.get(ref) ?? byTitle.get(ref);
-      if (!row) {
-        return {
-          name: ref,
-          tagline: "محصول مرتبط در رواج",
-          rating: "—",
-          accent: ["from-violet-500 to-fuchsia-500", "from-emerald-500 to-teal-600", "from-sky-500 to-indigo-500"][index % 3],
-          slug: ref,
-        } satisfies SimilarProduct;
-      }
+      if (!row) return null;
       if (seen.has(row.slug)) return null;
       seen.add(row.slug);
       const meta = (row.metadata ?? {}) as PublicProductMetadata;
@@ -279,15 +271,6 @@ function mergeGallerySources(dbGallery: unknown, metaGallery: unknown, coverImag
   return next;
 }
 
-function clearCoverFromGallery(gallery: unknown, oldCover: string): Record<string, unknown>[] {
-  return normalizeGallery(gallery).filter((item) => {
-    const src = textValue(item.src) || textValue(item.url);
-    return src && (!oldCover || src !== oldCover);
-  });
-}
-
-type ProductRow = NonNullable<Awaited<ReturnType<typeof prisma.product.findUnique>>>;
-
 export type ProductListOptions = {
   page?: number;
   pageSize?: number;
@@ -295,8 +278,86 @@ export type ProductListOptions = {
   category?: string;
   kindGroup?: "website" | "app" | "digital" | "physical";
   statusGroups?: Array<"ready" | "sale" | "beta" | "building">;
-  sort?: "newest" | "oldest" | "popular";
+  sort?: "newest" | "oldest" | "popular" | "support";
 };
+
+function productListSqlConditions(options: ProductListOptions) {
+  const conditions: Prisma.Sql[] = [Prisma.sql`p.status::text IN ('approved', 'published')`];
+  const query = options.query?.trim();
+  if (query) {
+    const contains = `%${query}%`;
+    conditions.push(Prisma.sql`(
+      p.title ILIKE ${contains}
+      OR COALESCE(p.tagline, '') ILIKE ${contains}
+      OR COALESCE(p.description, '') ILIKE ${contains}
+      OR COALESCE(p.category, '') ILIKE ${contains}
+      OR COALESCE(p."creatorName", '') ILIKE ${contains}
+    )`);
+  }
+  if (options.category?.trim()) {
+    conditions.push(Prisma.sql`LOWER(COALESCE(p.category, '')) = LOWER(${options.category.trim()})`);
+  }
+  const kindValues: Record<NonNullable<ProductListOptions["kindGroup"]>, string[]> = {
+    website: ["website", "web", "saas"],
+    app: ["mobile", "app", "application"],
+    digital: ["tool", "digital"],
+    physical: ["physical", "hardware"],
+  };
+  if (options.kindGroup) {
+    conditions.push(Prisma.sql`LOWER(COALESCE(p.kind, '')) IN (${Prisma.join(kindValues[options.kindGroup])})`);
+  }
+  const statusConditions: Record<NonNullable<ProductListOptions["statusGroups"]>[number], Prisma.Sql> = {
+    ready: Prisma.sql`(COALESCE(p.stage, '') ILIKE '%ready%' OR COALESCE(p.stage, '') ILIKE '%استفاده%' OR COALESCE(p.stage, '') ILIKE '%فعال%')`,
+    sale: Prisma.sql`(COALESCE(p.stage, '') ILIKE '%sale%' OR COALESCE(p.stage, '') ILIKE '%فروش%')`,
+    beta: Prisma.sql`(COALESCE(p.stage, '') ILIKE '%beta%' OR COALESCE(p.stage, '') ILIKE '%بتا%')`,
+    building: Prisma.sql`(COALESCE(p.stage, '') ILIKE '%build%' OR COALESCE(p.stage, '') ILIKE '%ساخت%')`,
+  };
+  if (options.statusGroups?.length) {
+    conditions.push(Prisma.sql`(${Prisma.join(options.statusGroups.map((group) => statusConditions[group]), " OR ")})`);
+  }
+  return Prisma.join(conditions, " AND ");
+}
+
+async function orderedProductIds(options: ProductListOptions, offset: number, take: number) {
+  const where = productListSqlConditions(options);
+  const order = options.sort === "oldest"
+    ? Prisma.sql`COALESCE(p."publishedAt", p."createdAt") ASC, p.id ASC`
+    : options.sort === "newest"
+      ? Prisma.sql`COALESCE(p."publishedAt", p."createdAt") DESC, p.id ASC`
+      : options.sort === "support"
+        ? Prisma.sql`COALESCE(i.supports, 0) DESC, COALESCE(p."publishedAt", p."createdAt") DESC, p.id ASC`
+        : Prisma.sql`(
+            COALESCE(i.votes, 0) * 5
+            + COALESCE(i.supports, 0) * 4
+            + COALESCE(d.discussions, 0) * 3
+            + COALESCE(i.follows, 0) * 2
+            + COALESCE(p."reactionCount", 0) * 1.5
+          ) DESC, COALESCE(p."publishedAt", p."createdAt") DESC, p.id ASC`;
+  return prisma.$queryRaw<Array<{ id: string }>>(Prisma.sql`
+    WITH interaction_counts AS (
+      SELECT slug,
+        COUNT(*) FILTER (WHERE type = 'support')::int AS supports,
+        COUNT(*) FILTER (WHERE type = 'follow')::int AS follows,
+        COUNT(*) FILTER (WHERE type = 'vote')::int AS votes
+      FROM entity_interactions
+      WHERE "entityType" = 'product'
+      GROUP BY slug
+    ), discussion_counts AS (
+      SELECT "productId", COUNT(*)::int AS discussions
+      FROM discussions
+      WHERE "productId" IS NOT NULL AND "deletedAt" IS NULL AND "moderationStatus" = 'published'
+      GROUP BY "productId"
+    )
+    SELECT p.id
+    FROM products p
+    LEFT JOIN interaction_counts i ON i.slug = p.slug
+    LEFT JOIN discussion_counts d ON d."productId" = p.id
+    WHERE ${where}
+    ORDER BY ${order}
+    OFFSET ${offset}
+    LIMIT ${take}
+  `);
+}
 
 function publicProductWhere(options: ProductListOptions): Prisma.ProductWhereInput {
   const query = options.query?.trim();
@@ -345,19 +406,14 @@ export async function dbCountProducts(options: ProductListOptions = {}) {
 export async function dbListProducts(options: ProductListOptions = {}): Promise<ProductSummary[]> {
   const page = Math.max(1, Math.floor(options.page || 1));
   const pageSize = Math.min(60, Math.max(1, Math.floor(options.pageSize || 24)));
-  const orderBy: Prisma.ProductOrderByWithRelationInput[] = options.sort === "oldest"
-    ? [{ createdAt: "asc" }]
-    : options.sort === "popular"
-      ? [{ reactionCount: "desc" }, { saveCount: "desc" }, { createdAt: "desc" }]
-      : [{ createdAt: "desc" }];
+  const orderedIds = await orderedProductIds(options, (page - 1) * pageSize, pageSize);
+  if (!orderedIds.length) return [];
+  const position = new Map(orderedIds.map((row, index) => [row.id, index]));
   const rows = await prisma.product.findMany({
-      // «تأیید» ادمین وضعیت را approved و «انتشار» آن را published می‌کند؛ هر دو در فهرست عمومی دیده می‌شوند.
-      where: publicProductWhere(options),
-      orderBy,
-      skip: (page - 1) * pageSize,
-      take: pageSize,
-      include: { _count: { select: { discussions: true } } },
-    });
+    where: { id: { in: orderedIds.map((row) => row.id) } },
+    include: { _count: { select: { discussions: { where: { deletedAt: null, moderationStatus: "published" } } } } },
+  });
+  rows.sort((a, b) => (position.get(a.id) ?? Number.MAX_SAFE_INTEGER) - (position.get(b.id) ?? Number.MAX_SAFE_INTEGER));
   const slugs = rows.map((row) => row.slug);
   const [rankMap, growthMap, interactionGroups] = await Promise.all([
     computeRanking(),
@@ -376,8 +432,7 @@ export async function dbListProducts(options: ProductListOptions = {}): Promise<
     if (item.type === "vote") voteMap.set(item.slug, item._count._all);
     if (item.type === "follow") followMap.set(item.slug, item._count._all);
   }
-  return rows
-    .map((p) => {
+  return rows.map((p) => {
       const meta = (p.metadata ?? {}) as PublicProductMetadata & { landingFlags?: unknown; isLandingFeatured?: unknown };
       const tags = textListValue(p.tags ?? meta.tags);
       const badges = normalizeProductBadges(meta.badges, p.tags).map((badge) => typeof badge === "string" ? badge : badge.title).filter(Boolean);
@@ -410,8 +465,7 @@ export async function dbListProducts(options: ProductListOptions = {}): Promise<
         badges,
         isLandingFeatured,
       };
-    })
-    .sort((a, b) => (a.rank - b.rank) || (b.supportCount - a.supportCount));
+    });
 }
 
 // شمارشِ بازدیدِ محصول هنگام بازِ صفحهٔ جزئیات. بازدیدِ خودِ سازنده شمرده نمی‌شود
@@ -444,7 +498,7 @@ export async function dbGetProductBySlug(rawSlug: string, userId?: string): Prom
   const detailGallery = mergeGallerySources(p.gallery, rawMeta.gallery, p.coverImage, p.title);
   const detailVideoUrl = p.videoUrl ?? textValue(rawMeta.videoUrl);
 
-  const [discussions, reactionCounts, rankInfo, resolvedSimilarProducts, supportCount] = await Promise.all([
+  const [discussions, reactionCounts, rankInfo, resolvedSimilarProducts, supportCount, followerCount] = await Promise.all([
     prisma.discussion.findMany({
       where: { productId: p.id },
       orderBy: { createdAt: "desc" },
@@ -457,15 +511,11 @@ export async function dbGetProductBySlug(rawSlug: string, userId?: string): Prom
     getProductRank(p.slug),
     resolveSimilarProducts(rawMeta.relatedProducts ?? meta.similarProducts, p.slug),
     prisma.entityInteraction.count({ where: { entityType: "product", slug: p.slug, type: "support" } }),
+    prisma.entityInteraction.count({ where: { entityType: "product", slug: p.slug, type: "follow" } }),
   ]);
 
   const isUserCreated = rawMeta._userCreated === true || meta.lastUpdate === "همین حالا";
-  const seededDiscussions = isUserCreated ? [] : meta.discussions ?? [];
-  const allDiscussionIds = [
-    ...discussions.map((d) => d.id),
-    ...seededDiscussions.map((s) => s.id).filter((id): id is string => Boolean(id)),
-  ];
-  const likeInfo = await dbDiscussionLikeInfo(allDiscussionIds, userId);
+  const likeInfo = await dbDiscussionLikeInfo(discussions.map((discussion) => discussion.id), userId);
 
   const liveDiscussions = discussions.map((d) => {
     const li = likeInfo.get(d.id);
@@ -491,24 +541,17 @@ export async function dbGetProductBySlug(rawSlug: string, userId?: string): Prom
     };
   });
 
-  // گفت‌وگوهای نمونه هم لایک‌پذیر می‌شوند (شمار پایه + لایک واقعی)
-  const seededWithLikes = seededDiscussions.map((s) => {
-    const li = s.id ? likeInfo.get(s.id) : undefined;
-    return { ...s, likes: (s.likes ?? 0) + (li?.likes ?? 0), likedByMe: li?.likedByMe ?? false };
-  });
-
-  const baseReactions = isUserCreated ? (meta.reactions ?? []) : (meta.reactions ?? BASE_REACTIONS);
-  const reactions = baseReactions.map((r) => {
-    const extra = reactionCounts.find((x) => x.reactionType === r.key)?._count._all ?? 0;
-    if (!extra) return r;
-    const current = Number(String(r.count).replace(/,/g, "")) || 0;
-    return { ...r, count: String(current + extra) };
+  // نوع واکنش‌ها ثابت است، اما شمار آن‌ها همیشه فقط از رکوردهای واقعی دیتابیس می‌آید.
+  const reactions = BASE_REACTIONS.map((reaction) => {
+    const count = reactionCounts.find((item) => item.reactionType === reaction.key)?._count._all ?? 0;
+    return { ...reaction, count: String(count) };
   });
 
   const stats = {
-    ...(meta.stats ?? { supporters: "0", followers: "0", discussions: "0", rank: "—" }),
     supporters: new Intl.NumberFormat("fa-IR").format(supportCount),
-    rank: rankInfo ? String(rankInfo.rank) : (meta.stats?.rank ?? "—"),
+    followers: new Intl.NumberFormat("fa-IR").format(followerCount),
+    discussions: new Intl.NumberFormat("fa-IR").format(discussions.length),
+    rank: rankInfo ? String(rankInfo.rank) : "—",
   };
 
   // محصولِ ساخته‌شدهٔ کاربر: «اطلاعات محصول» و تاریخ‌ها را زنده از ردیفِ دیتابیس می‌سازیم
@@ -552,12 +595,12 @@ export async function dbGetProductBySlug(rawSlug: string, userId?: string): Prom
     gallery: detailGallery as ProductDetail["gallery"],
     videoUrl: detailVideoUrl,
     creator,
-    discussions: [...liveDiscussions, ...seededWithLikes],
+    discussions: liveDiscussions,
     reactions,
     stats,
     badges: normalizeProductBadges(rawMeta.badges ?? meta.badges, p.tags),
     updates: normalizeProductUpdates(rawMeta.updates ?? meta.updates),
-    similarProducts: resolvedSimilarProducts.length ? resolvedSimilarProducts : relatedProductsToSimilarProducts(rawMeta.relatedProducts ?? meta.similarProducts),
+    similarProducts: resolvedSimilarProducts,
     ...liveInfo,
   };
 }
@@ -788,7 +831,7 @@ export async function dbCreateProduct(input: ProductSubmission, owner: { id: str
       ...(input.targetMarkets ? [{ label: "بازار هدف", value: input.targetMarkets }] : []),
       ...(input.demoUrl ? [{ label: "لینک مشاهده محصول", value: input.demoUrl }] : []),
     ],
-    reactions: BASE_REACTIONS,
+    reactions: [],
     updates: [],
     discussions: [],
     similarProducts: input.relatedProducts?.length ? relatedProductsToSimilarProducts(input.relatedProducts) : [],
@@ -1385,8 +1428,9 @@ export async function dbListUserDiscussions(userId: string) {
 const DISCUSSION_LIKE = { entityType: "discussion", type: "like" } as const;
 
 export async function dbToggleDiscussionLike(userId: string, discussionId: string) {
-  // لایک با slug=discussionId ذخیره می‌شود؛ حتی برای گفت‌وگوهای نمونه (که ردیف DB ندارند) هم کار می‌کند.
   if (!discussionId) return { ok: false as const, status: 400, error: "Discussion id required" };
+  const discussion = await prisma.discussion.findUnique({ where: { id: discussionId }, select: { id: true } });
+  if (!discussion) return { ok: false as const, status: 404, error: "Discussion not found" };
   const existing = await prisma.entityInteraction.findFirst({ where: { userId, ...DISCUSSION_LIKE, slug: discussionId } });
   if (existing) {
     await prisma.entityInteraction.delete({ where: { id: existing.id } });

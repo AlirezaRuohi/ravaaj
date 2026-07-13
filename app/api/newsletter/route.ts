@@ -26,13 +26,14 @@ export async function POST(req: Request) {
     return NextResponse.json({ message: "ایمیل معتبر وارد کن." }, { status: 400 });
   }
 
-  const rows = await prisma.adminRecord.findMany({ where: { entity: "newsletter" } });
-  const existing = rows.find((r) => ((r.data ?? {}) as { email?: string }).email === email);
+  const existing = await prisma.adminRecord.findFirst({
+    where: { entity: "newsletter", data: { path: ["email"], equals: email } },
+  });
   if (existing?.status === "active") {
     return NextResponse.json({ ok: true, alreadySubscribed: true });
   }
 
-  const id = existing?.recordId || `NL-${Date.now()}-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
+  const id = existing?.recordId || `NL-${crypto.createHash("sha256").update(email).digest("hex").slice(0, 24).toUpperCase()}`;
   const confirmToken = createNewsletterToken();
   const unsubscribeToken = createNewsletterToken();
   const data = {
@@ -47,7 +48,11 @@ export async function POST(req: Request) {
   if (existing) {
     await prisma.adminRecord.update({ where: { id: existing.id }, data: { status: "pending", data } });
   } else {
-    await prisma.adminRecord.create({ data: { entity: "newsletter", recordId: id, status: "pending", data } });
+    await prisma.adminRecord.upsert({
+      where: { entity_recordId: { entity: "newsletter", recordId: id } },
+      update: { status: "pending", data },
+      create: { entity: "newsletter", recordId: id, status: "pending", data },
+    });
   }
 
   try {

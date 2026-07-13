@@ -47,3 +47,17 @@ export function rateLimitResponse(retryAfter: number, message = "تعداد در
     { status: 429, headers: { "Retry-After": String(retryAfter) } }
   );
 }
+
+export async function authenticatedWriteRateLimit(
+  namespace: string,
+  userId: string,
+  options: { limit?: number; windowSeconds?: number } = {},
+) {
+  const result = await consumeRateLimit({
+    namespace: `authenticated-write:${namespace}`,
+    identifier: userId,
+    limit: options.limit ?? 60,
+    windowSeconds: options.windowSeconds ?? 10 * 60,
+  });
+  return result.allowed ? null : rateLimitResponse(result.retryAfter);
+}

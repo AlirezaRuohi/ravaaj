@@ -1,4 +1,5 @@
 import { Prisma } from "@prisma/client";
+import { revalidateTag } from "next/cache";
 import { prisma } from "@/lib/db/prisma";
 import { writeAdminAudit } from "@/lib/admin/audit-service";
 import { createApprovalRequest } from "@/lib/admin/approval-service";
@@ -1851,6 +1852,9 @@ export async function applyAction(params: ActionParams) {
       data.appliedContentType = contentType;
     }
     await prisma.adminRecord.update({ where: { id: rec.id }, data: { data, status: afterStatus } });
+    if (["banners", "todayItems", "promotions"].includes(String(entity))) {
+      revalidateTag("homepage-cms", "max");
+    }
   }
 
   const audit = await writeAdminRecordAudit(

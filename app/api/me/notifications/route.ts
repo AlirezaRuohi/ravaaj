@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth/session";
 import { dbListNotifications, dbMarkNotificationsRead } from "@/lib/data/notifications";
+import { authenticatedWriteRateLimit } from "@/lib/security/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -22,6 +23,8 @@ export async function GET() {
 export async function POST(request: Request) {
   const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ ok: false }, { status: 401 });
+  const limited = await authenticatedWriteRateLimit("notifications-read", userId, { limit: 120 });
+  if (limited) return limited;
 
   const url = new URL(request.url);
   const body = (await request.json().catch(() => ({}))) as { ids?: string[]; all?: boolean };

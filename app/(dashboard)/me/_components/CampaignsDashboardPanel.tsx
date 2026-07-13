@@ -4,7 +4,7 @@
 
 import Link from "next/link";
 
-import { type MouseEvent as ReactMouseEvent, type ReactNode, type SyntheticEvent, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 
 import { createPortal } from "react-dom";
 
@@ -12,69 +12,21 @@ import { useCurrentUser } from "@/lib/hooks/useCurrentUser";
 
 import {
   ArrowLeft,
-  Award,
-  ExternalLink,
-  FileText,
   Bell,
-  Bookmark,
-  Box,
-  Compass,
-  Gauge,
   Rocket,
-  Play,
-  Pause,
-  ThumbsUp,
-  Upload,
-  UserPlus,
-  Video,
-  Zap,
-  CalendarRange,
-  CalendarCheck,
-  CheckCircle2,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
-  CircleDollarSign,
-  ClipboardList,
-  Clock,
-  Coins,
   Loader2,
-  Maximize2,
-  Minimize2,
-  ReceiptText,
-  Copy,
-  CreditCard,
   Gift,
   Heart,
-  HelpCircle,
-  Home,
-  Inbox,
   Image as ImageIcon,
-  ImagePlus,
   LayoutGrid,
-  Lightbulb,
-  LifeBuoy,
-  Link2,
-  Globe2,
   Pencil,
-  UploadCloud,
-  LogOut,
-  Menu,
   MessageCircle,
   PackageCheck,
   Plus,
   Search,
-  Save,
   Send,
-  Settings,
-  Share2,
-  ShieldCheck,
-  Star,
-  Target,
-  Tag,
-  Ticket,
-  TrendingUp,
-  User,
   Users,
   WalletCards,
   Trash2,
@@ -82,7 +34,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-import { DashboardToastHost, showDashboardToast } from "@/components/dashboard/DashboardToast";
+import { showDashboardToast } from "@/components/dashboard/DashboardToast";
 
 type Tone = "violet" | "emerald" | "sky" | "orange" | "rose" | "slate";
 

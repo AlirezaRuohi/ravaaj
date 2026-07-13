@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db/prisma";
 import { getSessionUserId } from "@/lib/auth/session";
 import { dbCreateNotification } from "@/lib/data/notifications";
 import { decodeSlug } from "@/lib/slugify";
+import { authenticatedWriteRateLimit } from "@/lib/security/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +20,8 @@ export async function GET(_request: Request, { params }: { params: Promise<{ slu
 export async function POST(request: Request, { params }: { params: Promise<{ slug: string }> }) {
   const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ error: "ابتدا وارد شو." }, { status: 401 });
+  const limited = await authenticatedWriteRateLimit("campaign-stop-request", userId, { limit: 5, windowSeconds: 60 * 60 });
+  if (limited) return limited;
   const { slug } = await params;
   const body = (await request.json().catch(() => ({}))) as { reason?: string; refundDecision?: string };
   const reason = String(body.reason ?? "").trim().slice(0, 1200);

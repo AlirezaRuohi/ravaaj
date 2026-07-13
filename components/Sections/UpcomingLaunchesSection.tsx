@@ -1,8 +1,8 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import LaunchReminderButton from "./LaunchReminderButton";
+import { ResilientImage } from "@/components/media/ResilientImage";
 // v16: mobile featured card spacing fixed; more breathing room between metrics and the reminder button.
 
 import { useEffect, useMemo, useState, type ElementType } from "react";
@@ -477,8 +477,6 @@ function LaunchVisual({
   launch: LaunchItem;
   featured?: boolean;
 }) {
-  const { icon, accent } = launch;
-
   return (
     <div
       className={cn(
@@ -487,23 +485,29 @@ function LaunchVisual({
       )}
     >
       {launch.iconSrc ? (
-        <Image
+        <ResilientImage
           src={launch.iconSrc}
           alt={launch.iconAlt ?? `آیکون لانچ ${launch.title}`}
-          fill
-          sizes={featured ? "(max-width: 1023px) 112px, 108px" : "86px"}
-          className="h-full w-full rounded-[24px] object-cover"
+          loading="lazy"
+          decoding="async"
+          className="absolute inset-0 h-full w-full rounded-[24px] object-cover"
+          fallback={<LaunchFallbackIcon launch={launch} />}
         />
       ) : (
-        <>
-          {icon === "miro" && <MiroIcon />}
-          {icon === "flow" && <FlowIcon />}
-          {icon === "profile" && <ProfileIcon />}
-          {icon === "rhino" && <span className="text-[38px] leading-none lg:text-[30px] xl:text-[38px]">🦏</span>}
-        </>
+        <LaunchFallbackIcon launch={launch} />
       )}
     </div>
   );
+}
+
+function LaunchFallbackIcon({ launch }: { launch: LaunchItem }) {
+  const { icon } = launch;
+  return <>
+    {icon === "miro" && <MiroIcon />}
+    {icon === "flow" && <FlowIcon />}
+    {icon === "profile" && <ProfileIcon />}
+    {icon === "rhino" && <span className="text-[38px] leading-none lg:text-[30px] xl:text-[38px]">🦏</span>}
+  </>;
 }
 
 function MiroIcon() {

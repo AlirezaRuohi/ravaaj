@@ -1,6 +1,6 @@
 "use client";
 
-import Image from "next/image";
+import { ResilientImage } from "@/components/media/ResilientImage";
 import Link from "next/link";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
@@ -946,12 +946,13 @@ function NeedIllustration({
     >
       {image ? (
         <>
-          <Image
+          <ResilientImage
             src={image}
             alt={title}
-            fill
-            sizes="(min-width: 1024px) 25vw, (min-width: 640px) 50vw, 100vw"
-            className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.045]"
+            loading="lazy"
+            decoding="async"
+            className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.045]"
+            fallback={<div className="flex h-full w-full items-center justify-center text-xs font-black text-violet-400">تصویر در دسترس نیست</div>}
           />
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-white/18 via-transparent to-white/10" />
         </>

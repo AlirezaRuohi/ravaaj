@@ -30,6 +30,11 @@ type AuthMode = "mobile" | "email";
 type AuthStep = "login" | "verify" | "profile" | "success";
 type Role = "explorer" | "maker" | "both";
 
+type AuthFlowClientProps = {
+  initialStep?: AuthStep;
+  initialProfile?: { name?: string | null; username?: string | null; role?: string | null };
+};
+
 const OTP_LENGTH = 5;
 
 function initialReferralCode() {
@@ -165,16 +170,16 @@ function ErrorBox({ error }: { error: string }) {
   return <div className="mt-4 rounded-2xl border border-rose-100 bg-rose-50 px-4 py-3 text-xs font-bold leading-6 text-rose-600">{error}</div>;
 }
 
-export default function AuthFlowClient() {
+export default function AuthFlowClient({ initialStep = "login", initialProfile }: AuthFlowClientProps = {}) {
   const [mode, setMode] = useState<AuthMode>("mobile");
-  const [step, setStep] = useState<AuthStep>("login");
+  const [step, setStep] = useState<AuthStep>(initialStep);
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [code, setCode] = useState<string[]>(Array(OTP_LENGTH).fill(""));
   const [devCode, setDevCode] = useState("");
-  const [name, setName] = useState("");
-  const [username, setUsername] = useState("");
-  const [role, setRole] = useState<Role>("explorer");
+  const [name, setName] = useState(initialProfile?.name ?? "");
+  const [username, setUsername] = useState(initialProfile?.username ?? "");
+  const [role, setRole] = useState<Role>(initialProfile?.role === "maker" || initialProfile?.role === "both" ? initialProfile.role : "explorer");
   const [referralCode, setReferralCode] = useState(initialReferralCode);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -322,7 +327,7 @@ export default function AuthFlowClient() {
           <LeftHero isSuccess={isSuccess} />
         </div>
 
-        <div dir="rtl" className="order-1 lg:order-2">
+        <div dir="rtl" className="order-1 lg:order-2 [@media(max-height:620px)]:origin-center [@media(max-height:620px)]:scale-[0.84] [@media(max-height:520px)]:scale-[0.72]">
           <section className="mx-auto w-full max-w-[32.5rem] overflow-hidden rounded-[2rem] border border-violet-100 bg-white/92 p-4 shadow-2xl shadow-violet-100/65 backdrop-blur-xl transition duration-200 hover:shadow-violet-200/75 sm:p-5 lg:p-6 [@media(max-height:680px)]:p-3.5">
             <AuthCardHeader step={step} identifier={normalizedIdentifier} mode={mode} />
 

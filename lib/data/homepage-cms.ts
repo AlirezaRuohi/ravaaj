@@ -80,8 +80,12 @@ function parsedTimestamp(value: unknown) {
 export function isCmsRowCurrentlyVisible(row: CmsRow, now = Date.now()) {
   if (!isActiveStatus(row.status)) return false;
   const data = object(row.data);
-  const start = parsedTimestamp(data.startsAt ?? data.startAt ?? data.scheduledAt ?? data.publishAt);
-  const end = parsedTimestamp(data.endsAt ?? data.endAt ?? data.expiresAt);
+  const startValue = data.startsAt ?? data.startAt ?? data.scheduledAt ?? data.publishAt;
+  const endValue = data.endsAt ?? data.endAt ?? data.expiresAt;
+  const start = parsedTimestamp(startValue);
+  const end = parsedTimestamp(endValue);
+  if (typeof startValue === "string" && startValue.trim() && start === null) return false;
+  if (typeof endValue === "string" && endValue.trim() && end === null) return false;
   if (end !== null && end <= now) return false;
   if (start !== null && start > now) return false;
   // A scheduled record without a machine-readable start time must not leak early.

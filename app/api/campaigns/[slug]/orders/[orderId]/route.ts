@@ -4,6 +4,7 @@ import { getSessionUserId } from "@/lib/auth/session";
 import { dbCreateNotification } from "@/lib/data/notifications";
 import { FULFILLMENT_STATUSES } from "@/lib/campaign-finance";
 import { decodeSlug } from "@/lib/slugify";
+import { authenticatedWriteRateLimit } from "@/lib/security/rate-limit";
 
 const COMPLETED = ["delivered", "digital_delivered", "service_completed"];
 const RELEASED = ["canceled", "returned"];
@@ -26,6 +27,8 @@ function statusLabel(value: string) {
 export async function PATCH(request: Request, { params }: { params: Promise<{ slug: string; orderId: string }> }) {
   const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ error: "ابتدا وارد شو." }, { status: 401 });
+  const limited = await authenticatedWriteRateLimit("campaign-order-update", userId, { limit: 60 });
+  if (limited) return limited;
   const { slug, orderId } = await params;
   const body = (await request.json().catch(() => ({}))) as { status?: string; trackingCode?: string; carrier?: string; note?: string };
   const nextStatus = String(body.status ?? "");
