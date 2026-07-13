@@ -19,12 +19,14 @@ export function decodeDateIdCursor(value: string | null | undefined): DateIdCurs
 }
 
 export function descDateIdWhere(cursor: DateIdCursor) {
+  // Prisma expects a mutable `WhereInput[]` for OR. `as const` made this
+  // tuple readonly, which broke every model that spreads this shared cursor.
   return {
     OR: [
       { createdAt: { lt: cursor.createdAt } },
       { createdAt: cursor.createdAt, id: { lt: cursor.id } },
     ],
-  } as const;
+  };
 }
 
 export function ascDateIdWhere(cursor: DateIdCursor) {
@@ -33,5 +35,5 @@ export function ascDateIdWhere(cursor: DateIdCursor) {
       { createdAt: { gt: cursor.createdAt } },
       { createdAt: cursor.createdAt, id: { gt: cursor.id } },
     ],
-  } as const;
+  };
 }
