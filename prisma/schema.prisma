@@ -743,3 +743,65 @@ model AdminRecord {
   @@index([entity, riskLevel, updatedAt])
   @@map("admin_records")
 }
+
+// ─── Durable background work and maintenance telemetry ─────────────────────
+
+model MaintenanceCheckpoint {
+  id          String    @id @default(cuid())
+  job         String    @unique
+  status      String    @default("idle")
+  leaseId     String?
+  startedAt   DateTime?
+  completedAt DateTime?
+  durationMs  Int?
+  cursors     Json?
+  taskResults Json?
+  errors      Json?
+  metadata    Json?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([status, updatedAt])
+  @@map("maintenance_checkpoints")
+}
+
+model BackgroundJob {
+  id          String    @id @default(cuid())
+  type        String
+  dedupeKey   String?   @unique
+  status      String    @default("queued")
+  payload     Json
+  priority    Int       @default(0)
+  runAt       DateTime  @default(now())
+  attempts    Int       @default(0)
+  maxAttempts Int       @default(3)
+  lockedAt    DateTime?
+  lockedBy    String?
+  startedAt   DateTime?
+  finishedAt  DateTime?
+  lastError   String?
+  result      Json?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([status, runAt, priority, createdAt])
+  @@index([type, status, runAt])
+  @@index([lockedAt])
+  @@map("background_jobs")
+}
+
+model CronRun {
+  id         String   @id @default(cuid())
+  job        String
+  ok         Boolean
+  startedAt  DateTime
+  finishedAt DateTime
+  durationMs Int
+  result     Json?
+  error      String?
+  createdAt  DateTime @default(now())
+
+  @@index([job, finishedAt])
+  @@index([ok, finishedAt])
+  @@map("cron_runs")
+}

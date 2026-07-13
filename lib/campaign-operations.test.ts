@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 const adminStore = readFileSync(new URL("./admin/store.ts", import.meta.url), "utf8");
+const adminCoreQuery = readFileSync(new URL("./admin/core-entity-query.ts", import.meta.url), "utf8");
 const contentRoute = readFileSync(new URL("../app/api/hamrahi/[slug]/content/route.ts", import.meta.url), "utf8");
 const adminRoute = readFileSync(new URL("../app/api/admin/[[...route]]/route.ts", import.meta.url), "utf8");
 const lifecycle = readFileSync(new URL("./data/campaign-lifecycle.ts", import.meta.url), "utf8");
@@ -11,7 +12,10 @@ const mediaManager = readFileSync(new URL("../components/hamrahi/CampaignMediaMa
 const communitySections = readFileSync(new URL("../components/hamrahi/CampaignCommunitySections.tsx", import.meta.url), "utf8");
 
 test("admin comments operate on real discussions", () => {
-  assert.match(adminStore, /prisma\.discussion\.findMany/);
+  // Listing was moved to the paginated core-query module in phase 2; create
+  // and update remain in the mutation store. Assert the real normalized table
+  // across the two modules instead of coupling the test to one file.
+  assert.match(adminCoreQuery, /prisma\.discussion\.findMany/);
   assert.match(adminStore, /prisma\.discussion\.create/);
   assert.match(adminStore, /prisma\.discussion\.update/);
 });

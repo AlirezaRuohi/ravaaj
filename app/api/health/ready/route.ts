@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db/prisma";
 import { redis } from "@/lib/redis";
 import { getSmsIrConfig } from "@/lib/communications/sms-ir-config";
+import { ensureDailyMaintenanceCheckpoint } from "@/lib/maintenance/checkpoint";
 
 export const dynamic = "force-dynamic";
 
@@ -119,6 +120,9 @@ async function buildReadiness() {
     storageProvider === "vercel-blob" &&
     configured(process.env.BLOB_READ_WRITE_TOKEN, 20);
 
+  const queueOverdueBefore = new Date(Date.now() - 24 * 60 * 60_000);
+  const queueStaleLockBefore = new Date(Date.now() - 30 * 60_000);
+
   const promises = await Promise.allSettled([
     withTimeout(prisma.$queryRaw`SELECT 1`, 3_000),
     withTimeout(redis.ping(), 3_000),
@@ -146,29 +150,20 @@ async function buildReadiness() {
     production && Boolean(process.env.OPS_ALERT_WEBHOOK_URL?.trim())
       ? checkAlertWebhook()
       : Promise.resolve(true),
+    withTimeout(ensureDailyMaintenanceCheckpoint(), 3_000),
     withTimeout(
-      prisma.adminRecord.findUnique({
-        where: { entity_recordId: { entity: "cronCheckpoints", recordId: "daily-maintenance" } },
-        select: { data: true, status: true, updatedAt: true },
-      }),
-      3_000,
-    ),
-    withTimeout(
-      prisma.adminRecord.upsert({
-        where: { entity_recordId: { entity: "healthAnchors", recordId: "daily-maintenance" } },
-        update: {},
-        create: {
-          entity: "healthAnchors",
-          recordId: "daily-maintenance",
-          status: "active",
-          data: { purpose: "cron-first-run-grace" },
+      prisma.backgroundJob.count({
+        where: {
+          OR: [
+            { status: "running", lockedAt: { lt: queueStaleLockBefore } },
+            { status: "queued", runAt: { lt: queueOverdueBefore } },
+          ],
         },
-        select: { createdAt: true },
       }),
       3_000,
     ),
   ]);
-  const [database, cache, blob, adminAggregate, activeGateways, unprotectedAdmins, unsafeSeedAdmins, sms, resend, webhook, cronRun, cronAnchor] = promises;
+  const [database, cache, blob, adminAggregate, activeGateways, unprotectedAdmins, unsafeSeedAdmins, sms, resend, webhook, cronRun, unhealthyBackgroundJobs] = promises;
   const activeAdminCount =
     adminAggregate.status === "fulfilled" ? adminAggregate.value._count.id : 0;
   const unprotectedAdminCount =
@@ -176,18 +171,13 @@ async function buildReadiness() {
   const unsafeSeedAdminCount = unsafeSeedAdmins.status === "fulfilled" ? unsafeSeedAdmins.value : activeAdminCount;
   const mfaRequired = process.env.ADMIN_REQUIRE_MFA === "true";
   const cronGraceHours = Math.min(72, Math.max(25, Number(process.env.DAILY_CRON_HEALTH_GRACE_HOURS ?? 36)));
-  const cronData = cronRun.status === "fulfilled" && cronRun.value?.data && typeof cronRun.value.data === "object" && !Array.isArray(cronRun.value.data)
-    ? cronRun.value.data as Record<string, unknown>
-    : {};
-  const cronCompletedAt = typeof cronData.lastCompletedAt === "string"
-    ? new Date(cronData.lastCompletedAt)
-    : null;
-  const cronCheckpointExists = Boolean(cronRun.status === "fulfilled" && cronRun.value);
-  const cronAnchorCreatedAt = cronAnchor.status === "fulfilled" ? cronAnchor.value.createdAt : new Date(0);
+  const cronCheckpointExists = cronRun.status === "fulfilled" && Boolean(cronRun.value.completedAt);
+  const cronCompletedAt = cronRun.status === "fulfilled" ? cronRun.value.completedAt : null;
+  const cronAnchorCreatedAt = cronRun.status === "fulfilled" ? cronRun.value.createdAt : new Date(0);
   const cronFresh = isCronCheckpointFresh({
     checkpointExists: cronCheckpointExists,
     completedAt: cronCompletedAt,
-    status: cronRun.status === "fulfilled" ? String(cronRun.value?.status ?? "") : "",
+    status: cronRun.status === "fulfilled" ? cronRun.value.status : "",
     anchorCreatedAt: cronAnchorCreatedAt,
     graceHours: cronGraceHours,
   });
@@ -229,6 +219,11 @@ async function buildReadiness() {
       message: cronCheckpointExists
         ? `اجرای موفق Cron روزانه در ${cronGraceHours} ساعت اخیر ثبت نشده است.`
         : "هنوز اولین اجرای Cron روزانه ثبت نشده است.",
+    },
+    backgroundJobs: {
+      ok: unhealthyBackgroundJobs.status === "fulfilled" && unhealthyBackgroundJobs.value === 0,
+      required: production,
+      message: "یک Job قدیمی در صف مانده یا Lock یک Worker منقضی شده است.",
     },
     storage: {
       ok: production

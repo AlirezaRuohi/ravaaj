@@ -46,7 +46,8 @@ export function CampaignOwnerOperations({ campaign }: { campaign: HamrahiSummary
   const [savingId, setSavingId] = useState("");
 
   const loadOrders = useCallback(async (cursor?: string | null, append = false) => {
-    append ? setLoadingMore(true) : setLoading(true);
+    if (append) setLoadingMore(true);
+    else setLoading(true);
     if (!append) setMessage("");
     try {
       const query = new URLSearchParams({ limit: "15", status: statusFilter });

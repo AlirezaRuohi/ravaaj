@@ -29,32 +29,27 @@ function sanitizedDetails(value: unknown, depth = 0): unknown {
 }
 
 export async function recordCronRun(input: CronRunInput) {
-  const recordId = `CRON-${input.job}`;
-  const existing = await prisma.adminRecord.findFirst({
-    where: { entity: "cronRuns", recordId },
+  const durationMs = Math.max(0, input.finishedAt.getTime() - input.startedAt.getTime());
+  await prisma.cronRun.create({
+    data: {
+      job: input.job,
+      ok: input.ok,
+      startedAt: input.startedAt,
+      finishedAt: input.finishedAt,
+      durationMs,
+      result: input.result === undefined
+        ? Prisma.JsonNull
+        : input.result as Prisma.InputJsonValue,
+      error: input.error?.slice(0, 2000) ?? null,
+    },
   });
-  const previous = (existing?.data ?? {}) as { history?: unknown[] };
-  const run = {
-    ok: input.ok,
-    startedAt: input.startedAt.toISOString(),
-    finishedAt: input.finishedAt.toISOString(),
-    durationMs: input.finishedAt.getTime() - input.startedAt.getTime(),
-    result: input.result ?? null,
-    error: input.error ?? null,
-  };
-  const data = {
-    id: recordId,
-    title: `Cron · ${input.job}`,
-    status: input.ok ? "healthy" : "failed",
-    lastRun: run,
-    history: [run, ...(Array.isArray(previous.history) ? previous.history : [])].slice(0, 20),
-    updatedAt: input.finishedAt.toISOString(),
-  } as Prisma.InputJsonValue;
-  if (existing) {
-    await prisma.adminRecord.update({ where: { id: existing.id }, data: { status: input.ok ? "healthy" : "failed", data } });
-  } else {
-    await prisma.adminRecord.create({ data: { entity: "cronRuns", recordId, status: input.ok ? "healthy" : "failed", data } });
-  }
+
+  // Keep the telemetry table bounded without making the cron path depend on a
+  // generic JSON history document. Detailed runs remain queryable by time/job.
+  const retentionBefore = new Date(input.finishedAt.getTime() - 90 * 86_400_000);
+  await prisma.cronRun.deleteMany({
+    where: { finishedAt: { lt: retentionBefore } },
+  });
 }
 
 export async function reportOperationalError(scope: string, error: unknown, details?: Record<string, unknown>) {
