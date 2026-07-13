@@ -93,13 +93,17 @@ const jsonLd = [
 ];
 
 export default function AuthPage() {
+  const emailEnabled = Boolean(
+    process.env.RESEND_API_KEY?.trim() && process.env.EMAIL_OTP_FROM?.trim(),
+  );
+
   return (
     <>
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
       />
-      <AuthFlowClient />
+      <AuthFlowClient emailEnabled={emailEnabled} />
     </>
   );
 }

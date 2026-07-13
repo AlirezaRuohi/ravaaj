@@ -493,7 +493,7 @@ export default function RavajHero({
         }
       `}</style>
 
-      <div className="mx-auto grid w-full max-w-[1440px] grid-cols-1 items-center gap-8 px-5 sm:px-6 md:gap-10 lg:gap-12 lg:px-8 xl:min-h-[620px] xl:grid-cols-[1.04fr_0.96fr] xl:gap-8 xl:px-10">
+      <div className="mx-auto grid w-full max-w-[1440px] grid-cols-1 items-center gap-8 px-5 sm:px-6 md:gap-10 lg:gap-12 lg:px-8 xl:min-h-[620px] xl:grid-cols-[1.04fr_0.96fr] xl:gap-8 xl:px-10 xl:[direction:ltr]">
         <div className="relative order-2 min-h-[340px] w-full min-w-0 sm:min-h-[500px] lg:min-h-[560px] xl:order-1 xl:min-h-[640px]">
           <ResilientImage
             src={visualSrc}
@@ -506,7 +506,7 @@ export default function RavajHero({
           />
         </div>
 
-        <div className="order-1 flex w-full min-w-0 flex-col items-center text-center xl:order-2 xl:items-end xl:text-right xl:pr-0">
+        <div dir="rtl" className="order-1 flex w-full min-w-0 flex-col items-center text-center xl:order-2 xl:items-end xl:text-right xl:pr-0">
           <span className="ravaj-hero-badge mb-3 sm:mb-4 xl:mb-5">
             <span className="ravaj-hero-badge__shine" aria-hidden="true" />
             <span className="ravaj-hero-badge__text">

@@ -33,6 +33,7 @@ type Role = "explorer" | "maker" | "both";
 type AuthFlowClientProps = {
   initialStep?: AuthStep;
   initialProfile?: { name?: string | null; username?: string | null; role?: string | null };
+  emailEnabled?: boolean;
 };
 
 const OTP_LENGTH = 5;
@@ -170,7 +171,7 @@ function ErrorBox({ error }: { error: string }) {
   return <div className="mt-4 rounded-2xl border border-rose-100 bg-rose-50 px-4 py-3 text-xs font-bold leading-6 text-rose-600">{error}</div>;
 }
 
-export default function AuthFlowClient({ initialStep = "login", initialProfile }: AuthFlowClientProps = {}) {
+export default function AuthFlowClient({ initialStep = "login", initialProfile, emailEnabled = true }: AuthFlowClientProps = {}) {
   const [mode, setMode] = useState<AuthMode>("mobile");
   const [step, setStep] = useState<AuthStep>(initialStep);
   const [phone, setPhone] = useState("");
@@ -333,13 +334,15 @@ export default function AuthFlowClient({ initialStep = "login", initialProfile }
 
             {step === "login" ? (
               <div>
-                <div className="mt-4 grid grid-cols-2 rounded-2xl border border-violet-100 bg-white p-1 shadow-inner shadow-violet-100/60">
+                <div className={`mt-4 grid ${emailEnabled ? "grid-cols-2" : "grid-cols-1"} rounded-2xl border border-violet-100 bg-white p-1 shadow-inner shadow-violet-100/60`}>
                   <button type="button" onClick={() => { setMode("mobile"); setError(""); }} className={`flex cursor-pointer items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm font-extrabold transition ${mode === "mobile" ? "bg-violet-50 text-violet-700 ring-1 ring-violet-100" : "text-slate-500 hover:text-violet-700"}`}>
                     <Phone className="h-5 w-5" /> شماره موبایل
                   </button>
-                  <button type="button" onClick={() => { setMode("email"); setError(""); }} className={`flex cursor-pointer items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm font-extrabold transition ${mode === "email" ? "bg-violet-50 text-violet-700 ring-1 ring-violet-100" : "text-slate-500 hover:text-violet-700"}`}>
-                    <Mail className="h-5 w-5" /> ایمیل
-                  </button>
+                  {emailEnabled ? (
+                    <button type="button" onClick={() => { setMode("email"); setError(""); }} className={`flex cursor-pointer items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm font-extrabold transition ${mode === "email" ? "bg-violet-50 text-violet-700 ring-1 ring-violet-100" : "text-slate-500 hover:text-violet-700"}`}>
+                      <Mail className="h-5 w-5" /> ایمیل
+                    </button>
+                  ) : null}
                 </div>
 
                 {mode === "email" ? (
