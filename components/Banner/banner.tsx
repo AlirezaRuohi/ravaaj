@@ -167,7 +167,7 @@ export default function RavajHero({
           isolation: isolate;
           display: inline-flex;
           align-items: center;
-          justify-content: flex-end;
+          justify-content: flex-start;
           gap: 14px;
           min-height: 56px;
           padding: 8px 14px 8px 18px;
@@ -506,7 +506,7 @@ export default function RavajHero({
           />
         </div>
 
-        <div dir="rtl" className="order-1 flex w-full min-w-0 flex-col items-center text-center xl:order-2 xl:items-end xl:text-right xl:pr-0">
+        <div dir="rtl" className="order-1 flex w-full min-w-0 flex-col items-center text-center xl:order-2 xl:items-start xl:text-right xl:pr-0">
           <span className="ravaj-hero-badge mb-3 sm:mb-4 xl:mb-5">
             <span className="ravaj-hero-badge__shine" aria-hidden="true" />
             <span className="ravaj-hero-badge__text">
