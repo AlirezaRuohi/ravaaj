@@ -95,7 +95,7 @@ export default async function PaymentSuccessPage({ searchParams }: { searchParam
   const receipt = order ? await getPaymentReceipt(order, { userId, isAdmin: Boolean(admin) }) : null;
 
   // اگر پرداخت پیدا نشد یا ناموفق بود، کاربر را به مسیر درست هدایت کن
-  if (!receipt) redirect("/products");
+  if (!receipt) redirect("/payment");
   if (receipt.status === "failed") redirect(`/payment/failed?order=${encodeURIComponent(receipt.orderCode)}`);
 
   const backLabel = receipt.entityLabel ? `مشاهده ${receipt.entityLabel}` : null;
@@ -127,7 +127,7 @@ export default async function PaymentSuccessPage({ searchParams }: { searchParam
         bannerImageSrc="/payment/payment-banner.webp"
         successCheckImageSrc="/payment/success-check.webp"
         securePaymentImageSrc="/payment/secure-payment.webp"
-        productsHref="/products"
+        exploreHref="/hamrahi"
         supportHref="/contact"
       />
     </>

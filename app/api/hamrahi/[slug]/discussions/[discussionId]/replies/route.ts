@@ -17,7 +17,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
   const limit = Math.min(50, Math.max(1, Number(search.get("limit")) || 20));
   const cursor = search.get("cursor");
   const rows = await prisma.discussionReply.findMany({
-    where: { discussionId, discussion: { campaignId: access.campaign.id, deletedAt: null } },
+    where: { discussionId, discussion: { campaignId: access.campaign.id, deletedAt: null, moderationStatus: "published" } },
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
     take: limit + 1,
     ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
@@ -25,7 +25,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
   const hasMore = rows.length > limit;
   const pageRows = hasMore ? rows.slice(0, limit) : rows;
   return NextResponse.json({
-    replies: pageRows.map((reply) => ({ id: reply.id, user: reply.userName ?? "کاربر رواج", role: reply.userRole ?? "کاربر", text: reply.text, createdAt: reply.createdAt.toISOString() })),
+    replies: pageRows.map((reply) => ({ id: reply.id, user: reply.userName ?? "کاربر رواج", role: reply.userId === access.campaign?.creatorId ? "سازنده" : "کاربر", text: reply.text, createdAt: reply.createdAt.toISOString() })),
     nextCursor: hasMore ? pageRows[pageRows.length - 1]?.id ?? null : null,
   });
 }
@@ -41,7 +41,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
   if (!access.canInteract) return NextResponse.json({ error: "گفت‌وگوهای این همراهی در حالت فقط‌خواندنی هستند." }, { status: 409 });
   const text = String(body.text ?? "").trim();
   if (text.length < 2 || text.length > 1000) return NextResponse.json({ error: "پاسخ باید بین ۲ تا ۱۰۰۰ نویسه باشد." }, { status: 400 });
-  const discussion = await prisma.discussion.findFirst({ where: { id: discussionId, campaign: { slug: decodeSlug(slug) } }, select: { campaign: { select: { creatorId: true, discussionsClosed: true } } } });
+  const discussion = await prisma.discussion.findFirst({ where: { id: discussionId, moderationStatus: "published", deletedAt: null, campaign: { slug: decodeSlug(slug) } }, select: { campaign: { select: { creatorId: true, discussionsClosed: true } } } });
   if (!discussion) return NextResponse.json({ error: "گفت‌وگو پیدا نشد." }, { status: 404 });
   if (discussion.campaign?.discussionsClosed && discussion.campaign.creatorId !== userId) return NextResponse.json({ error: "گفت‌وگوها توسط سازنده بسته شده‌اند." }, { status: 409 });
   const recentCount = await prisma.discussionReply.count({ where: { userId, createdAt: { gte: new Date(Date.now() - 10 * 60_000) } } });

@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import { redis } from "@/lib/redis";
+import { sessionSigningSecret } from "@/lib/security/runtime-secrets";
 
 const TTL_SECONDS = 5 * 60;
 const MAX_ATTEMPTS = 5;
@@ -9,8 +10,7 @@ function key(challengeId: string) {
 }
 
 function hash(challengeId: string, code: string) {
-  const secret = process.env.SESSION_SECRET || "development-only-session-secret";
-  return crypto.createHmac("sha256", secret).update(`${challengeId}:${code}`).digest("hex");
+  return crypto.createHmac("sha256", sessionSigningSecret()).update(`${challengeId}:${code}`).digest("hex");
 }
 
 export async function createAdminMfaChallenge(adminId: string) {

@@ -83,10 +83,10 @@ model User {
   createdAt            DateTime  @default(now())
   updatedAt            DateTime  @updatedAt
 
-  referredBy           User?                 @relation("UserReferrals", fields: [referredById], references: [id])
-  mergedInto           User?                 @relation("UserMerges", fields: [mergedIntoUserId], references: [id], onDelete: SetNull)
-  mergedAccounts       User[]                @relation("UserMerges")
-  referrals            User[]                @relation("UserReferrals")
+  referredBy           User?                  @relation("UserReferrals", fields: [referredById], references: [id])
+  mergedInto           User?                  @relation("UserMerges", fields: [mergedIntoUserId], references: [id], onDelete: SetNull)
+  mergedAccounts       User[]                 @relation("UserMerges")
+  referrals            User[]                 @relation("UserReferrals")
   creator              Creator?
   products             Product[]
   needs                Need[]
@@ -238,7 +238,6 @@ model Product {
 
   discussions Discussion[]
   reactions   Reaction[]
-  payments    Payment[]
   campaigns   Campaign[]
 
   @@index([status])
@@ -314,8 +313,8 @@ model Reaction {
   reactionType String
   createdAt    DateTime @default(now())
 
-  @@index([productId])
   @@unique([productId, userId])
+  @@index([productId])
   @@map("reactions")
 }
 
@@ -356,6 +355,7 @@ model Need {
 
   discussions Discussion[]
   campaigns   Campaign[]
+  payments    Payment[]
 
   @@index([status])
   @@map("needs")
@@ -455,39 +455,39 @@ model CampaignReward {
 }
 
 model CampaignOrder {
-  id                String          @id @default(cuid())
-  campaignId        String
-  campaign          Campaign        @relation(fields: [campaignId], references: [id], onDelete: Restrict)
-  paymentId         String          @unique
-  payment           Payment         @relation(fields: [paymentId], references: [id], onDelete: Restrict)
-  userId            String?
-  user              User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
-  rewardId          String?
-  reward            CampaignReward? @relation(fields: [rewardId], references: [id], onDelete: SetNull)
-  rewardLegacyId    String?
-  rewardTitle       String?
-  rewardDescription String?
-  rewardKind        String?
-  rewardAmount      Int?
+  id                     String          @id @default(cuid())
+  campaignId             String
+  campaign               Campaign        @relation(fields: [campaignId], references: [id], onDelete: Restrict)
+  paymentId              String          @unique
+  payment                Payment         @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  userId                 String?
+  user                   User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
+  rewardId               String?
+  reward                 CampaignReward? @relation(fields: [rewardId], references: [id], onDelete: SetNull)
+  rewardLegacyId         String?
+  rewardTitle            String?
+  rewardDescription      String?
+  rewardKind             String?
+  rewardAmount           Int?
   rewardDeliveryEstimate String?
-  rewardRequiresShipping Boolean @default(false)
-  rewardAddressRequired Boolean @default(false)
-  rewardCapacity     Int?
-  amount            Int
-  fulfillmentStatus String          @default("pending_preparation")
-  privacyMode       String          @default("anonymous") // public | display_name | anonymous
-  hideAmount        Boolean         @default(false)
-  publicDisplayName String?
-  recipientName     String?
-  recipientPhone    String?
-  shippingAddress   String?
-  postalCode        String?
-  trackingCode      String?
-  carrier           String?
-  fulfillmentNote   String?
-  fulfilledAt       DateTime?
-  createdAt         DateTime        @default(now())
-  updatedAt         DateTime        @updatedAt
+  rewardRequiresShipping Boolean         @default(false)
+  rewardAddressRequired  Boolean         @default(false)
+  rewardCapacity         Int?
+  amount                 Int
+  fulfillmentStatus      String          @default("pending_preparation")
+  privacyMode            String          @default("anonymous") // public | display_name | anonymous
+  hideAmount             Boolean         @default(false)
+  publicDisplayName      String?
+  recipientName          String?
+  recipientPhone         String?
+  shippingAddress        String?
+  postalCode             String?
+  trackingCode           String?
+  carrier                String?
+  fulfillmentNote        String?
+  fulfilledAt            DateTime?
+  createdAt              DateTime        @default(now())
+  updatedAt              DateTime        @updatedAt
 
   @@index([campaignId, fulfillmentStatus])
   @@index([userId, createdAt])
@@ -617,11 +617,11 @@ model Payment {
   idempotencyKey String?       @unique
 
   userId     String?
-  user       User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
-  productId  String?
-  product    Product?  @relation(fields: [productId], references: [id], onDelete: SetNull)
+  user       User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
   campaignId String?
-  campaign   Campaign? @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  campaign   Campaign?       @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  needId     String?
+  need       Need?           @relation(fields: [needId], references: [id], onDelete: SetNull)
   gatewayId  String?
   gateway    PaymentGateway? @relation(fields: [gatewayId], references: [id], onDelete: SetNull)
 
@@ -637,6 +637,7 @@ model Payment {
 
   @@index([status])
   @@index([campaignId, status])
+  @@index([needId, status])
   @@index([gatewayId, createdAt])
   @@map("payments")
 }

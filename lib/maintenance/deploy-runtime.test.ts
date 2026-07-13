@@ -43,6 +43,8 @@ test("Vercel build never mutates the production database", () => {
   assert.equal(packageJson.scripts?.["vercel-build"], "node scripts/vercel-build.mjs");
   assert.doesNotMatch(buildScript, /migrate/);
   assert.doesNotMatch(buildScript, /DATABASE_URL|DIRECT_URL/);
+  assert.match(buildScript, /VERCEL_ENV === "production"/);
+  assert.match(buildScript, /validate-production-env/);
   assert.match(packageJson.scripts?.release ?? "", /prisma migrate deploy/);
 });
 

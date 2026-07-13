@@ -483,7 +483,10 @@ function buildMetadata(args: {
     launchAt,
     scheduledApprovalAt,
     coverImage: args.coverImage,
-    priceLabel: "",
+    // Price is informational/external product metadata only. It never starts
+    // an internal payment, but an unrelated admin edit must not erase it.
+    priceLabel: str(args.payload.priceLabel ?? args.payload.priceAmount) || str(meta.priceLabel ?? meta.price),
+    priceNote: str(args.payload.priceNote) || str(meta.priceNote),
   } as Prisma.InputJsonValue;
 }
 
@@ -629,7 +632,6 @@ function toAdminProduct(p: any) {
     saveCount: p.saveCount,
     followCount: p.followCount,
     discussionCount: p._count?.discussions ?? 0,
-    paymentCount: p._count?.payments ?? 0,
     metadata: meta,
   };
 }
@@ -656,7 +658,7 @@ export async function listAdminProducts(params?: { q?: string; status?: string; 
       orderBy: { updatedAt: "desc" },
       include: {
         creator: { select: { id: true, name: true, username: true, phone: true, email: true, city: true, avatar: true } },
-        _count: { select: { discussions: true, reactions: true, payments: true } },
+        _count: { select: { discussions: true, reactions: true } },
       },
       skip: (page - 1) * pageSize,
       take: pageSize,
@@ -674,7 +676,7 @@ export async function getAdminProduct(idOrSlug: string) {
     where: { OR: [{ id: lookup }, { slug: lookup }] },
     include: {
       creator: { select: { id: true, name: true, username: true, phone: true, email: true, city: true, avatar: true } },
-      _count: { select: { discussions: true, reactions: true, payments: true } },
+      _count: { select: { discussions: true, reactions: true } },
     },
   });
   return p ? toAdminProduct(p) : null;
@@ -782,10 +784,6 @@ export async function updateAdminProduct(idOrSlug: string, payload: ProductSaveP
       stage,
       status: status as ReviewStatus,
       riskLevel: normalizeRisk(payload.riskLevel ?? current.riskLevel) as RiskLevel,
-      priceType: null,
-      priceLabel: null,
-      priceAmount: null,
-      priceNote: null,
       website: payload.website !== undefined ? nullable(payload.website) : current.website,
       demoUrl: payload.demoUrl !== undefined ? nullable(payload.demoUrl) : current.demoUrl,
       videoUrl: payload.videoUrl !== undefined ? nullable(payload.videoUrl) : current.videoUrl,

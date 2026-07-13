@@ -139,6 +139,11 @@ const SENSITIVE_ADMIN_OPERATIONS: Record<string, {
     permissionMode: "all",
     riskLevel: "critical",
   },
+  confirmExternalRefund: {
+    requiredPermissions: ["payments.refund"],
+    permissionMode: "all",
+    riskLevel: "critical",
+  },
   updateUserProfile: {
     requiredPermissions: ["users.edit", "users.assisted_action"],
     permissionMode: "all",
@@ -148,7 +153,7 @@ const SENSITIVE_ADMIN_OPERATIONS: Record<string, {
 
 function operationTarget(op: string, payload: Record<string, unknown>) {
   const targetId = String(
-    payload.userId ?? payload.campaignId ?? payload.needId ??
+    payload.paymentId ?? payload.userId ?? payload.campaignId ?? payload.needId ??
     payload.campaignSlug ?? payload.needSlug ?? op,
   ).trim();
   return targetId || op;
@@ -359,9 +364,9 @@ function semanticRelatedRecords(database: RavajTemplateDb, entity: EntityKind, i
     addUnique(related, "comments", rowsBy(database, "comments", (c) => c.entityType === "product" && c.entityId === id));
     addUnique(related, "signals", rowsBy(database, "signals", (s) => s.entityType === "product" && s.entityId === id));
     addUnique(related, "complaints", rowsBy(database, "complaints", (c) => c.againstId === id || c.relatedEntityId === id));
-    addUnique(related, "payments", rowsBy(database, "payments", (p) => p.productId === id || record.connectedCampaignIds?.includes(p.campaignId)));
-    addUnique(related, "manualPayments", rowsBy(database, "manualPayments", (p) => p.productId === id || record.connectedCampaignIds?.includes(p.campaignId)));
-    addUnique(related, "refunds", rowsBy(database, "refunds", (r) => r.productId === id || record.connectedCampaignIds?.includes(r.campaignId)));
+    addUnique(related, "payments", rowsBy(database, "payments", (p) => record.connectedCampaignIds?.includes(p.campaignId)));
+    addUnique(related, "manualPayments", rowsBy(database, "manualPayments", (p) => record.connectedCampaignIds?.includes(p.campaignId)));
+    addUnique(related, "refunds", rowsBy(database, "refunds", (r) => record.connectedCampaignIds?.includes(r.campaignId)));
     addUnique(related, "settlements", rowsBy(database, "settlements", (s) => record.connectedCampaignIds?.includes(s.campaignId)));
     addUnique(related, "tickets", rowsBy(database, "tickets", (t) => t.relatedEntityId === id || record.connectedCampaignIds?.includes(t.relatedEntityId)));
     addUnique(related, "todayItems", rowsBy(database, "todayItems", (t) => t.entityId === id));
@@ -388,7 +393,6 @@ function semanticRelatedRecords(database: RavajTemplateDb, entity: EntityKind, i
   if (["payments", "manualPayments"].includes(entity)) {
     addUser(record.userId);
     addCampaign(record.campaignId);
-    addProduct(record.productId);
     addUnique(related, "refunds", rowsBy(database, "refunds", (r) => r.paymentId === id));
     addUnique(related, "ledgerEntries", rowsBy(database, "ledgerEntries", (l) => l.paymentId === id));
     addUnique(related, "reconciliationCases", rowsBy(database, "reconciliationCases", (r) => r.paymentId === id));

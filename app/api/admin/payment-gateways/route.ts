@@ -63,15 +63,25 @@ function auditContext(request: Request, session: NonNullable<Awaited<ReturnType<
   return { actorAdminId: session.adminId, actorEmail: session.email, ipAddress: getClientIp(request), userAgent: request.headers.get("user-agent") ?? undefined };
 }
 
-export async function GET() {
+export async function GET(request: Request) {
   const session = await requireSettingsAdmin();
   if (!session) return NextResponse.json({ message: "دسترسی تنظیم درگاه را نداری." }, { status: 403 });
+  const query = clean(new URL(request.url).searchParams.get("q"), 120);
+  const userWhere: Prisma.UserWhereInput = {
+    status: "active",
+    ...(query ? { OR: [
+      { id: { contains: query, mode: "insensitive" } },
+      { name: { contains: query, mode: "insensitive" } },
+      { phone: { contains: query, mode: "insensitive" } },
+      { email: { contains: query, mode: "insensitive" } },
+    ] } : {}),
+  };
   const [gateways, users] = await Promise.all([
     prisma.paymentGateway.findMany({
       orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
       include: { access: { include: { user: { select: { id: true, name: true, phone: true, email: true } } } }, _count: { select: { payments: true } } },
     }),
-    prisma.user.findMany({ where: { status: "active" }, orderBy: { updatedAt: "desc" }, take: 300, select: { id: true, name: true, phone: true, email: true } }),
+    prisma.user.findMany({ where: userWhere, orderBy: { updatedAt: "desc" }, take: query ? 80 : 40, select: { id: true, name: true, phone: true, email: true } }),
   ]);
   return NextResponse.json({ gateways: gateways.map((gateway) => ({ ...gateway, allowedUsers: gateway.access.map((entry) => entry.user), access: undefined })), users });
 }

@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/db/prisma";
 
-const PREFIX = { product: "/products/", campaign: "/hamrahi/", need: "/needs/" } as const;
-const LABEL = { product: "محصول", campaign: "همراهی", need: "نیاز" } as const;
+const PREFIX = { campaign: "/hamrahi/", need: "/needs/" } as const;
+const LABEL = { campaign: "همراهی", need: "نیاز" } as const;
 
 function toFaDigits(s: string | number) {
   return String(s).replace(/\d/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[Number(d)]);
@@ -30,7 +30,7 @@ export type PaymentReceipt = {
   statusLabel: string;
   payerName: string | null;
   payerPhone: string | null;
-  entityKind: "product" | "campaign" | "need" | null;
+  entityKind: "campaign" | "need" | null;
   entityLabel: string | null;
   entityName: string | null;
   backHref: string | null;
@@ -42,13 +42,18 @@ export async function getPaymentReceipt(
 ): Promise<PaymentReceipt | null> {
   const p = await prisma.payment.findUnique({
     where: { orderCode },
-    include: { user: { select: { name: true, phone: true } }, gateway: { select: { displayName: true, mode: true } } },
+    include: {
+      user: { select: { name: true, phone: true } },
+      gateway: { select: { displayName: true, mode: true } },
+      campaign: { select: { slug: true, title: true } },
+      need: { select: { slug: true, title: true } },
+    },
   });
   if (!p || (!viewer.isAdmin && (!viewer.userId || p.userId !== viewer.userId))) return null;
   const meta = (p.metadata ?? {}) as Record<string, unknown>;
-  const entityKind = (meta.entityKind as PaymentReceipt["entityKind"]) ?? null;
-  const entitySlug = (meta.entitySlug as string | null) ?? null;
-  const entityName = (meta.entityName as string | null) ?? null;
+  const entityKind: PaymentReceipt["entityKind"] = p.campaignId ? "campaign" : p.needId ? "need" : null;
+  const entitySlug = p.campaign?.slug ?? p.need?.slug ?? null;
+  const entityName = p.campaign?.title ?? p.need?.title ?? null;
   return {
     orderCode: p.orderCode,
     title: p.title,

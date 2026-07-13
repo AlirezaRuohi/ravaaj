@@ -102,6 +102,7 @@ const OPERATION_PERMISSIONS: Record<string, string[]> = {
   adjustCredit: ["users.edit", "payments.refund", "refunds.update"],
   updateUserProfile: ["users.edit", "users.assisted_action"],
   sendNotification: ["communications.send_single", "tickets.manage"],
+  confirmExternalRefund: ["payments.refund"],
 };
 
 function roleKey(role?: string | null) {

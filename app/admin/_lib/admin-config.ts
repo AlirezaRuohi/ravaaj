@@ -178,7 +178,6 @@ export const entityOperations: Partial<Record<EntityKind, AdminOperation[]>> = {
     { key: "delete", label: "حذف", tone: "reject", needsReason: true, destructive: true },
   ],
   payments: [
-    { key: "verify", label: "تأیید پرداخت", nextStatus: "success", tone: "approve" },
     { key: "refund", label: "بازگشت وجه (Refund)", nextStatus: "refunded", tone: "reject", needsReason: true },
     { key: "fail", label: "علامت‌گذاری ناموفق", nextStatus: "failed", tone: "warn" },
   ],

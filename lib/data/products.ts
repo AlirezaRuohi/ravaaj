@@ -502,7 +502,7 @@ export async function dbGetProductBySlug(rawSlug: string, userId?: string): Prom
 
   const [discussions, reactionCounts, rankInfo, resolvedSimilarProducts, supportCount, followerCount] = await Promise.all([
     prisma.discussion.findMany({
-      where: { productId: p.id },
+      where: { productId: p.id, moderationStatus: "published", deletedAt: null },
       orderBy: { createdAt: "desc" },
       include: {
         user: { select: { avatar: true } },
@@ -525,7 +525,7 @@ export async function dbGetProductBySlug(rawSlug: string, userId?: string): Prom
       id: d.id,
       user: d.userName ?? "کاربر رواج",
       avatar: d.user?.avatar ?? undefined,
-      role: d.userRole ?? "کاربر",
+      role: d.userId === p.creatorId ? "سازنده" : "کاربر",
       question: d.question,
       tags: d.tag ? [d.tag] : ["سوال"],
       likes: li?.likes ?? 0,
@@ -535,7 +535,7 @@ export async function dbGetProductBySlug(rawSlug: string, userId?: string): Prom
       replies: d.replies.map((r) => ({
         user: r.userName ?? "کاربر رواج",
         avatar: r.user?.avatar ?? undefined,
-        role: r.userRole ?? "کاربر",
+        role: r.userId === p.creatorId ? "سازنده" : "کاربر",
         text: r.text,
         time: "همین الان",
         isMine: Boolean(userId) && r.userId === userId,
@@ -1396,10 +1396,12 @@ export async function dbAddDiscussion(
   slug: string,
   input: { question?: string; tag?: string; user?: string; role?: string; userId?: string }
 ) {
-  const product = await prisma.product.findUnique({ where: { slug }, select: { id: true } });
+  const product = await prisma.product.findUnique({ where: { slug }, select: { id: true, creatorId: true, status: true, metadata: true } });
   if (!product) return { ok: false as const, error: "Product not found", status: 404 };
   const question = input.question?.trim();
-  if (!question) return { ok: false as const, error: "Question is required", status: 400 };
+  const meta = product.metadata && typeof product.metadata === "object" && !Array.isArray(product.metadata) ? product.metadata as Record<string, unknown> : {};
+  if (!PUBLIC_REVIEW_STATUSES.includes(product.status) || meta.allowDiscussions === false) return { ok: false as const, error: "گفت‌وگوی این محصول در دسترس نیست.", status: 409 };
+  if (!question || question.length < 3 || question.length > 1000) return { ok: false as const, error: "متن گفت‌وگو باید بین ۳ تا ۱۰۰۰ نویسه باشد.", status: 400 };
 
   const userDisplay = await resolveUserDisplay(input.userId, input.user);
   const userName = userDisplay.name;
@@ -1408,9 +1410,10 @@ export async function dbAddDiscussion(
       productId: product.id,
       userId: input.userId ?? null,
       userName,
-      userRole: input.role?.trim() || "کاربر",
+      userRole: input.userId === product.creatorId ? "سازنده" : "کاربر",
       question,
-      tag: input.tag?.trim() || "سوال",
+      tag: input.tag?.trim().slice(0, 40) || "سوال",
+      moderationStatus: "published",
     },
   });
 
@@ -1435,9 +1438,9 @@ export async function dbAddDiscussion(
 // همه گفت‌وگوهایی که این کاربر در صفحات محصول‌ها ثبت کرده (برای داشبورد)
 // موجودیتِ یک گفت‌وگو را تشخیص می‌دهد (محصول/نیاز/همراهی) تا لینک داشبورد درست باشد
 type DiscussionEntityRow = {
-  product?: { slug: string; title: string } | null;
-  need?: { slug: string; title: string } | null;
-  campaign?: { slug: string; title: string } | null;
+  product?: { slug: string; title: string; creatorId?: string | null; status?: ReviewStatus; metadata?: Prisma.JsonValue } | null;
+  need?: { slug: string; title: string; authorUserId?: string | null; status?: ReviewStatus; metadata?: Prisma.JsonValue } | null;
+  campaign?: { slug: string; title: string; creatorId?: string | null; status?: ReviewStatus; lifecycleStatus?: string; discussionsClosed?: boolean } | null;
 };
 function resolveDiscussionEntity(d: DiscussionEntityRow): { entityType: "product" | "need" | "campaign"; entitySlug: string; entityName: string } | null {
   if (d.product) return { entityType: "product", entitySlug: d.product.slug, entityName: d.product.title };
@@ -1447,9 +1450,9 @@ function resolveDiscussionEntity(d: DiscussionEntityRow): { entityType: "product
 }
 
 const DISCUSSION_ENTITY_INCLUDE = {
-  product: { select: { slug: true, title: true, creatorId: true } },
-  need: { select: { slug: true, title: true, authorUserId: true } },
-  campaign: { select: { slug: true, title: true, creatorId: true } },
+  product: { select: { slug: true, title: true, creatorId: true, status: true, metadata: true } },
+  need: { select: { slug: true, title: true, authorUserId: true, status: true, metadata: true } },
+  campaign: { select: { slug: true, title: true, creatorId: true, status: true, lifecycleStatus: true, discussionsClosed: true } },
 } as const;
 
 export async function dbListUserDiscussions(userId: string) {
@@ -1476,7 +1479,7 @@ const DISCUSSION_LIKE = { entityType: "discussion", type: "like" } as const;
 
 export async function dbToggleDiscussionLike(userId: string, discussionId: string) {
   if (!discussionId) return { ok: false as const, status: 400, error: "Discussion id required" };
-  const discussion = await prisma.discussion.findUnique({ where: { id: discussionId }, select: { id: true } });
+  const discussion = await prisma.discussion.findFirst({ where: { id: discussionId, moderationStatus: "published", deletedAt: null }, select: { id: true } });
   if (!discussion) return { ok: false as const, status: 404, error: "Discussion not found" };
   const existing = await prisma.entityInteraction.findFirst({ where: { userId, ...DISCUSSION_LIKE, slug: discussionId } });
   if (existing) {
@@ -1511,7 +1514,7 @@ export async function dbUpdateDiscussion(userId: string, discussionId: string, q
   if (!d) return { ok: false as const, status: 404, error: "Discussion not found" };
   if (d.userId !== userId) return { ok: false as const, status: 403, error: "Not your discussion" };
   const q = question.trim();
-  if (!q) return { ok: false as const, status: 400, error: "Question required" };
+  if (q.length < 3 || q.length > 1000) return { ok: false as const, status: 400, error: "متن گفت‌وگو باید بین ۳ تا ۱۰۰۰ نویسه باشد." };
   await prisma.discussion.update({ where: { id: discussionId }, data: { question: q } });
   return { ok: true as const };
 }
@@ -1609,10 +1612,11 @@ export type EntityDiscussion = {
 };
 
 export async function dbGetNeedDiscussions(slug: string, userId?: string): Promise<EntityDiscussion[]> {
-  const need = await prisma.need.findUnique({ where: { slug }, select: { id: true } });
-  if (!need) return [];
+  const need = await prisma.need.findUnique({ where: { slug }, select: { id: true, authorUserId: true, status: true, metadata: true } });
+  const needMeta = need?.metadata && typeof need.metadata === "object" && !Array.isArray(need.metadata) ? need.metadata as Record<string, unknown> : {};
+  if (!need || !PUBLIC_REVIEW_STATUSES.includes(need.status) || needMeta.allowPublic === false || needMeta.allowDiscussions === false) return [];
   const rows = await prisma.discussion.findMany({
-    where: { needId: need.id },
+    where: { needId: need.id, moderationStatus: "published", deletedAt: null },
     orderBy: { createdAt: "desc" },
     include: {
       user: { select: { avatar: true } },
@@ -1626,14 +1630,14 @@ export async function dbGetNeedDiscussions(slug: string, userId?: string): Promi
       id: d.id,
       user: d.userName ?? "کاربر رواج",
       avatar: d.user?.avatar ?? undefined,
-      role: d.userRole ?? "کاربر",
+      role: d.userId === need.authorUserId ? "سازنده" : "کاربر",
       question: d.question,
       tags: d.tag ? [d.tag] : ["سوال"],
       likes: li?.likes ?? 0,
       likedByMe: li?.likedByMe ?? false,
       isMine: Boolean(userId) && d.userId === userId,
       time: "همین الان",
-      replies: d.replies.map((r) => ({ user: r.userName ?? "کاربر رواج", avatar: r.user?.avatar ?? undefined, role: r.userRole ?? "کاربر", text: r.text, time: "همین الان", isMine: Boolean(userId) && r.userId === userId })),
+      replies: d.replies.map((r) => ({ user: r.userName ?? "کاربر رواج", avatar: r.user?.avatar ?? undefined, role: r.userId === need.authorUserId ? "سازنده" : "کاربر", text: r.text, time: "همین الان", isMine: Boolean(userId) && r.userId === userId })),
     };
   });
 }
@@ -1642,13 +1646,15 @@ export async function dbAddNeedDiscussion(
   slug: string,
   input: { question?: string; tag?: string; user?: string; role?: string; userId?: string },
 ) {
-  const need = await prisma.need.findUnique({ where: { slug }, select: { id: true } });
+  const need = await prisma.need.findUnique({ where: { slug }, select: { id: true, authorUserId: true, status: true, metadata: true } });
   if (!need) return { ok: false as const, error: "Need not found", status: 404 };
+  const needMeta = need.metadata && typeof need.metadata === "object" && !Array.isArray(need.metadata) ? need.metadata as Record<string, unknown> : {};
+  if (!PUBLIC_REVIEW_STATUSES.includes(need.status) || needMeta.allowPublic === false || needMeta.allowDiscussions === false) return { ok: false as const, error: "گفت‌وگوی این نیاز در دسترس نیست.", status: 409 };
   const question = input.question?.trim();
-  if (!question) return { ok: false as const, error: "Question is required", status: 400 };
+  if (!question || question.length < 3 || question.length > 1000) return { ok: false as const, error: "متن گفت‌وگو باید بین ۳ تا ۱۰۰۰ نویسه باشد.", status: 400 };
   const userName = await resolveUserName(input.userId, input.user);
   const d = await prisma.discussion.create({
-    data: { needId: need.id, userId: input.userId ?? null, userName, userRole: input.role?.trim() || "کاربر", question, tag: input.tag?.trim() || "سوال" },
+    data: { needId: need.id, userId: input.userId ?? null, userName, userRole: input.userId === need.authorUserId ? "سازنده" : "کاربر", question, tag: input.tag?.trim().slice(0, 40) || "سوال", moderationStatus: "published" },
   });
   return {
     ok: true as const,
@@ -1663,23 +1669,30 @@ export async function dbAddReply(
 ) {
   if (!input.userId) return { ok: false as const, error: "برای ثبت پاسخ ابتدا وارد شو.", status: 401 };
   const text = input.text?.trim();
-  if (!text) return { ok: false as const, error: "متن پاسخ لازم است.", status: 400 };
+  if (!text || text.length < 2 || text.length > 1000) return { ok: false as const, error: "متن پاسخ باید بین ۲ تا ۱۰۰۰ نویسه باشد.", status: 400 };
   const discussion = await prisma.discussion.findUnique({
     where: { id: discussionId },
     include: DISCUSSION_ENTITY_INCLUDE,
   });
   if (!discussion) return { ok: false as const, error: "گفت‌وگو پیدا نشد.", status: 404 };
+  if (discussion.deletedAt || discussion.moderationStatus !== "published") return { ok: false as const, error: "این گفت‌وگو قابل پاسخ نیست.", status: 409 };
   const entity = resolveDiscussionEntity(discussion);
   if (!entity || entity.entitySlug !== slug) return { ok: false as const, error: "گفت‌وگو متعلق به این صفحه نیست.", status: 404 };
+  const productMeta = discussion.product?.metadata && typeof discussion.product.metadata === "object" && !Array.isArray(discussion.product.metadata) ? discussion.product.metadata as Record<string, unknown> : {};
+  const needMeta = discussion.need?.metadata && typeof discussion.need.metadata === "object" && !Array.isArray(discussion.need.metadata) ? discussion.need.metadata as Record<string, unknown> : {};
+  if (discussion.product && (!discussion.product.status || !PUBLIC_REVIEW_STATUSES.includes(discussion.product.status) || productMeta.allowDiscussions === false)) return { ok: false as const, error: "این محصول قابل گفت‌وگو نیست.", status: 409 };
+  if (discussion.need && (!discussion.need.status || !PUBLIC_REVIEW_STATUSES.includes(discussion.need.status) || needMeta.allowPublic === false || needMeta.allowDiscussions === false)) return { ok: false as const, error: "این نیاز قابل گفت‌وگو نیست.", status: 409 };
+  if (discussion.campaign && (!discussion.campaign.status || !PUBLIC_REVIEW_STATUSES.includes(discussion.campaign.status) || (discussion.campaign.discussionsClosed && discussion.campaign.creatorId !== input.userId))) return { ok: false as const, error: "گفت‌وگوهای این همراهی بسته هستند.", status: 409 };
 
   const userDisplay = await resolveUserDisplay(input.userId, input.user);
   const userName = userDisplay.name;
+  const ownerId = discussion.product?.creatorId ?? discussion.need?.authorUserId ?? discussion.campaign?.creatorId ?? null;
   const reply = await prisma.discussionReply.create({
     data: {
       discussionId,
       userId: input.userId ?? null,
       userName,
-      userRole: input.role?.trim() || "کاربر",
+      userRole: input.userId === ownerId ? "سازنده" : "کاربر",
       text,
     },
   });

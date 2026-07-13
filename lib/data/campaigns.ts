@@ -3,7 +3,7 @@ import type { HamrahiMedia, HamrahiSummary, HamrahiSupportPackage } from "@/lib/
 import { prisma } from "@/lib/db/prisma";
 import { dbDiscussionLikeInfo, resolveUserName } from "@/lib/data/products";
 import { dbCreateNotification } from "@/lib/data/notifications";
-import { dbGetCampaignAccess, PUBLIC_CAMPAIGN_LIFECYCLES, resolveCampaignAccess } from "@/lib/data/campaign-access";
+import { dbGetCampaignAccess, resolveCampaignAccess } from "@/lib/data/campaign-access";
 import { syncCampaignRewards } from "@/lib/data/campaign-rewards";
 import { syncCampaignMedia } from "@/lib/data/campaign-media";
 import { slugify as makeSlug, decodeSlug } from "@/lib/slugify";
@@ -25,8 +25,6 @@ import { isTrustedPersistedMediaUrl } from "@/lib/media/public-url";
 import { queueContentEditRequest } from "@/lib/data/content-review";
 
 export const PUBLIC_CAMPAIGN_STATUSES: ReviewStatus[] = [ReviewStatus.approved, ReviewStatus.published];
-const PUBLIC_LIFECYCLE_VALUES = [...PUBLIC_CAMPAIGN_LIFECYCLES];
-
 type JsonRecord = Record<string, unknown>;
 type CampaignRow = Prisma.CampaignGetPayload<{ include: { creator: { select: { name: true; avatar: true; creator: { select: { verification: true; status: true } } } }; rewardTiers: true; mediaItems: true } }>;
 type PaymentSignal = { campaignId: string | null; userId: string | null; amount: number; createdAt: Date; metadata?: Prisma.JsonValue | null; user?: { name: string | null } | null };
@@ -1072,6 +1070,7 @@ export async function dbGetCampaignDiscussions(
   if (!access.canView || !access.campaign) return { discussions: [], nextCursor: null };
   const limit = Math.min(50, Math.max(1, Math.trunc(resolved.limit ?? 20)));
   const replyLimit = Math.min(20, Math.max(1, Math.trunc(resolved.replyLimit ?? 5)));
+  const campaignCreatorId = access.campaign.creatorId;
   const rows = await prisma.discussion.findMany({
     where: { campaignId: access.campaign.id, moderationStatus: "published", deletedAt: null },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
@@ -1091,14 +1090,14 @@ export async function dbGetCampaignDiscussions(
     return {
       id: discussion.id,
       user: discussion.userName ?? "کاربر رواج",
-      role: discussion.userRole ?? "کاربر",
+      role: discussion.userId === campaignCreatorId ? "سازنده" : "کاربر",
       question: discussion.question,
       tags: discussion.tag ? [discussion.tag] : ["سوال"],
       likes: info?.likes ?? 0,
       likedByMe: info?.likedByMe ?? false,
       isMine: Boolean(resolved.userId) && discussion.userId === resolved.userId,
       time: relativeFa(discussion.createdAt),
-      replies: orderedReplies.map((reply) => ({ id: reply.id, user: reply.userName ?? "کاربر رواج", role: reply.userRole ?? "کاربر", text: reply.text, time: relativeFa(reply.createdAt) })),
+      replies: orderedReplies.map((reply) => ({ id: reply.id, user: reply.userName ?? "کاربر رواج", role: reply.userId === campaignCreatorId ? "سازنده" : "کاربر", text: reply.text, time: relativeFa(reply.createdAt) })),
       replyCount: discussion._count.replies,
       hasMoreReplies: discussion._count.replies > orderedReplies.length,
     };
@@ -1123,7 +1122,7 @@ export async function dbAddCampaignDiscussion(slug: string, input: { question?: 
   if (recentCount >= 5) return { ok: false as const, error: "تعداد پیام‌های شما زیاد است؛ چند دقیقه دیگر دوباره تلاش کن.", status: 429 };
   if (duplicate) return { ok: false as const, error: "این پیام قبلاً ثبت شده است.", status: 409 };
   const userName = await resolveUserName(input.userId, input.user);
-  const discussion = await prisma.discussion.create({ data: { campaignId: campaign.id, userId: input.userId, userName, userRole: cleanText(input.role) || "کاربر", question, tag: cleanText(input.tag) || "سوال" } });
+  const discussion = await prisma.discussion.create({ data: { campaignId: campaign.id, userId: input.userId, userName, userRole: input.isAdmin ? "ادمین" : input.userId === campaign.creatorId ? "سازنده" : "کاربر", question, tag: cleanText(input.tag).slice(0, 40) || "سوال", moderationStatus: "published" } });
   if (campaign.creatorId && campaign.creatorId !== input.userId) {
     await dbCreateNotification({ userId: campaign.creatorId, type: "discussion", actorName: userName, title: "گفت‌وگوی جدید روی همراهی‌ات", body: campaign.title, entityType: "campaign", entitySlug: campaign.slug, discussionId: discussion.id, targetHref: campaignDiscussionTargetHref(campaign.slug, discussion.id) });
   }

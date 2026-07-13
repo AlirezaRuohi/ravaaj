@@ -12,17 +12,20 @@ export async function GET() {
     where: { userId },
     orderBy: { createdAt: "desc" },
     take: 50,
-    include: { gateway: { select: { displayName: true, mode: true } } },
+    include: {
+      gateway: { select: { displayName: true, mode: true } },
+      campaign: { select: { slug: true, title: true } },
+      need: { select: { slug: true, title: true } },
+    },
   });
 
-  const PREFIX: Record<string, string> = { product: "/products/", campaign: "/hamrahi/", need: "/needs/" };
-  const LABEL: Record<string, string> = { product: "محصول", campaign: "همراهی", need: "نیاز" };
+  const PREFIX = { campaign: "/hamrahi/", need: "/needs/" } as const;
+  const LABEL = { campaign: "همراهی", need: "نیاز" } as const;
 
   const payments = rows.map((p) => {
-    const meta = (p.metadata ?? {}) as Record<string, unknown>;
-    const entityKind = (meta.entityKind as string | null) ?? null;
-    const entitySlug = (meta.entitySlug as string | null) ?? null;
-    const entityName = (meta.entityName as string | null) ?? null;
+    const entityKind: keyof typeof PREFIX | null = p.campaignId ? "campaign" : p.needId ? "need" : null;
+    const entitySlug = p.campaign?.slug ?? p.need?.slug ?? null;
+    const entityName = p.campaign?.title ?? p.need?.title ?? null;
     return {
       orderCode: p.orderCode,
       title: p.title,
@@ -31,7 +34,7 @@ export async function GET() {
       method: p.gateway?.displayName ?? (p.mock ? "درگاه آزمایشی رواج" : "پرداخت ثبت‌شده"),
       mock: p.mock,
       entityKind,
-      entityLabel: entityKind ? LABEL[entityKind] ?? null : null,
+      entityLabel: entityKind ? LABEL[entityKind] : null,
       entityName,
       entityHref: entityKind && entitySlug ? `${PREFIX[entityKind]}${encodeURIComponent(entitySlug)}` : null,
       createdAt: p.createdAt.toISOString(),

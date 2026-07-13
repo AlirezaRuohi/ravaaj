@@ -25,7 +25,7 @@ export async function GET() {
 
   // ۱) پرداخت‌های کاربر روی کمپین‌ها (گروه‌بندی بر اساس slug)
   const paymentRows = await prisma.payment.findMany({
-    where: { userId },
+    where: { userId, campaignId: { not: null } },
     orderBy: { createdAt: "desc" },
     take: 100,
     include: { campaign: { select: { slug: true } }, campaignOrder: { select: { fulfillmentStatus: true, trackingCode: true, reward: { select: { title: true, kind: true } } } } },
@@ -44,9 +44,7 @@ export async function GET() {
   };
   const paymentsBySlug = new Map<string, MyPayment[]>();
   for (const p of paymentRows) {
-    const meta = (p.metadata ?? {}) as Record<string, unknown>;
-    if (meta.entityKind !== "campaign") continue;
-    const slug = p.campaign?.slug ?? (typeof meta.entitySlug === "string" ? meta.entitySlug : null);
+    const slug = p.campaign?.slug ?? null;
     if (!slug) continue;
     const list = paymentsBySlug.get(slug) ?? [];
     list.push({

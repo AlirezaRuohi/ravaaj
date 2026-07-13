@@ -408,9 +408,9 @@ async function resolveSimilarNeeds(meta: JsonRecord, category: string | null, ex
   return publicRows.map((row) => ({ title: row.title, slug: row.slug, support: signals.get(row.slug)?.support ?? 0 }));
 }
 
-async function needPaymentDistribution(slug: string): Promise<{ rows: { label: string; percent: number }[]; count: number }> {
+async function needPaymentDistribution(needId: string): Promise<{ rows: { label: string; percent: number }[]; count: number }> {
   const payments = await prisma.payment.findMany({
-    where: { status: PaymentStatus.success, AND: [{ metadata: { path: ["entitySlug"], equals: slug } }, { metadata: { path: ["entityKind"], equals: "need" } }] },
+    where: { needId, status: PaymentStatus.success },
     select: { amount: true },
   });
   const count = payments.length;
@@ -463,7 +463,7 @@ export async function dbGetNeedDetailBySlug(rawSlug: string): Promise<NeedDetail
 
   const introducedAt = faNeedDate(n.createdAt);
   const [dist, relatedProducts, campaignRows, similarNeeds, rank, signalCounts] = await Promise.all([
-    needPaymentDistribution(slug),
+    needPaymentDistribution(n.id),
     resolveRelatedProducts(meta, slug),
     linkedCampaigns(n.id, n.slug),
     resolveSimilarNeeds(meta, n.category, slug),

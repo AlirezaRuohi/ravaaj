@@ -2,6 +2,7 @@ import { PaymentStatus, Prisma } from "@prisma/client";
 import type { AdminSession } from "@/lib/auth/admin-auth";
 import { prisma } from "@/lib/db/prisma";
 import { calculateSettlement } from "@/lib/campaign-finance";
+import { reconcileCampaignFinancials } from "@/lib/payments/reconciliation";
 import { dbCreateNotification } from "@/lib/data/notifications";
 import { writeAdminRecordAudit } from "@/lib/admin/store";
 
@@ -84,7 +85,7 @@ export async function executeCampaignStopReview(input: {
   const refundDecision = ["refund_all", "settle_collected"].includes(String(input.refundDecision)) ? String(input.refundDecision) : stopRequest.refundDecision;
   const now = new Date();
 
-  await prisma.$transaction(async (tx) => {
+  const financialOutcome = await prisma.$transaction(async (tx) => {
     await tx.campaignStopRequest.update({
       where: { id: input.id },
       data: {
@@ -96,25 +97,29 @@ export async function executeCampaignStopReview(input: {
     });
     if (input.decision === "reject") {
       await tx.campaign.update({ where: { id: stopRequest.campaignId }, data: { lifecycleStatus: "active", paymentEnabled: stopRequest.campaign.endAt ? stopRequest.campaign.endAt > now : false } });
-      return;
+      return { pendingExternalRefunds: 0 };
     }
-    const payments = await tx.payment.findMany({ where: { campaignId: stopRequest.campaignId, status: PaymentStatus.success }, select: { amount: true } });
+    const payments = await tx.payment.findMany({ where: { campaignId: stopRequest.campaignId, status: PaymentStatus.success }, select: { id: true, amount: true, mock: true } });
     const gross = payments.reduce((sum, payment) => sum + payment.amount, 0);
     if (refundDecision === "refund_all") {
-      await tx.payment.updateMany({ where: { campaignId: stopRequest.campaignId, status: PaymentStatus.success }, data: { status: PaymentStatus.refunded, refundedAt: now, refundReason: "campaign_stopped_by_creator" } });
-      await tx.campaignOrder.updateMany({ where: { campaignId: stopRequest.campaignId }, data: { fulfillmentStatus: "canceled", fulfillmentNote: "بازپرداخت پس از تأیید توقف همراهی" } });
-      await tx.campaignReward.updateMany({ where: { campaignId: stopRequest.campaignId }, data: { reservedCount: 0 } });
-      await tx.campaign.update({ where: { id: stopRequest.campaignId }, data: { lifecycleStatus: "failed", fundStatus: "refunded", paymentEnabled: false, currentAmount: 0, endedAt: now, failedAt: now } });
-      await tx.campaignSettlement.upsert({ where: { campaignId: stopRequest.campaignId }, create: { campaignId: stopRequest.campaignId, status: "refunded", grossAmount: gross, refundedAmount: gross, processedAt: now, metadata: { approvalId: input.approvalId ?? null } }, update: { status: "refunded", grossAmount: gross, refundedAmount: gross, processedAt: now, metadata: { approvalId: input.approvalId ?? null } } });
+      const demoPaymentIds = payments.filter((payment) => payment.mock).map((payment) => payment.id);
+      const pendingExternalRefunds = payments.filter((payment) => !payment.mock).length;
+      await tx.payment.updateMany({ where: { id: { in: demoPaymentIds }, status: PaymentStatus.success, mock: true }, data: { status: PaymentStatus.refunded, refundedAt: now, refundReason: "campaign_stopped_by_creator" } });
+      await tx.campaignOrder.updateMany({ where: { campaignId: stopRequest.campaignId, paymentId: { in: demoPaymentIds } }, data: { fulfillmentStatus: "canceled", fulfillmentNote: "بازپرداخت آزمایشی پس از تأیید توقف همراهی" } });
+      await tx.campaign.update({ where: { id: stopRequest.campaignId }, data: { lifecycleStatus: "failed", paymentEnabled: false, endedAt: now, failedAt: now } });
+      await reconcileCampaignFinancials(tx, stopRequest.campaignId);
+      await tx.campaignSettlement.update({ where: { campaignId: stopRequest.campaignId }, data: { metadata: { approvalId: input.approvalId ?? null, pendingExternalRefunds } } });
+      return { pendingExternalRefunds };
     } else {
       const settlement = calculateSettlement(gross, stopRequest.campaign.feePercent);
       await tx.campaign.update({ where: { id: stopRequest.campaignId }, data: { lifecycleStatus: "ended", fundStatus: "settlement_pending", paymentEnabled: false, currentAmount: gross, platformFeeAmount: settlement.fee, creatorNetAmount: settlement.net, endedAt: now } });
       await tx.campaignSettlement.upsert({ where: { campaignId: stopRequest.campaignId }, create: { campaignId: stopRequest.campaignId, status: "eligible", grossAmount: gross, feeAmount: settlement.fee, netAmount: settlement.net, eligibleAt: now, metadata: { approvalId: input.approvalId ?? null } }, update: { status: "eligible", grossAmount: gross, feeAmount: settlement.fee, netAmount: settlement.net, eligibleAt: now, metadata: { approvalId: input.approvalId ?? null } } });
+      return { pendingExternalRefunds: 0 };
     }
   }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 
   const supporters = await prisma.payment.findMany({ where: { campaignId: stopRequest.campaignId, userId: { not: null } }, distinct: ["userId"], select: { userId: true } });
-  await Promise.all(supporters.flatMap((supporter) => supporter.userId ? [dbCreateNotification({ userId: supporter.userId, type: "campaign_stop_reviewed", title: input.decision === "reject" ? "همراهی دوباره فعال شد" : refundDecision === "refund_all" ? "بازپرداخت همراهی ثبت شد" : "همراهی پایان یافت", body: stopRequest.campaign.title, entityType: "campaign", entitySlug: stopRequest.campaign.slug, targetHref: `/hamrahi/${encodeURIComponent(stopRequest.campaign.slug)}` })] : []));
+  await Promise.all(supporters.flatMap((supporter) => supporter.userId ? [dbCreateNotification({ userId: supporter.userId, type: "campaign_stop_reviewed", title: input.decision === "reject" ? "همراهی دوباره فعال شد" : refundDecision === "refund_all" ? "وضعیت بازپرداخت همراهی به‌روزرسانی شد" : "همراهی پایان یافت", body: financialOutcome.pendingExternalRefunds > 0 ? `${stopRequest.campaign.title} — پرداخت‌های بیرونی پس از بازپرداخت واقعی جداگانه ثبت می‌شوند.` : stopRequest.campaign.title, entityType: "campaign", entitySlug: stopRequest.campaign.slug, targetHref: `/hamrahi/${encodeURIComponent(stopRequest.campaign.slug)}` })] : []));
 
   await writeAdminRecordAudit(
     {

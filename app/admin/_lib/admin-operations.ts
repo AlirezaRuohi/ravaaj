@@ -158,10 +158,29 @@ const sendNotification: AdminAction = {
   submitLabel: "ارسال اعلان",
 };
 
+const confirmExternalRefund: AdminAction = {
+  key: "payment.confirmExternalRefund",
+  op: "confirmExternalRefund",
+  label: "ثبت بازپرداخت بیرونی",
+  description: "فقط پس از انجام واقعی بازپرداخت بانکی/دستی، مرجع آن را ثبت و اثر پرداخت را از نیاز یا همراهی برگردان.",
+  group: "finance",
+  tone: "reject",
+  icon: "ReceiptText",
+  context: (r) => ({ paymentId: String(r.id ?? "") }),
+  fields: [
+    { name: "reference", label: "شماره مرجع بازپرداخت", type: "text", required: true, placeholder: "شماره پیگیری بانکی یا سند بازپرداخت" },
+    { name: "reason", label: "دلیل بازپرداخت", type: "textarea", required: true },
+    { name: "confirmedExternalRefund", label: "تأیید انجام بازپرداخت", type: "select", required: true, options: [{ value: "yes", label: "وجه واقعاً بیرون از رواج بازگردانده شده است" }] },
+  ],
+  confirm: "این عملیات فقط ثبت نیست؛ اثر مالی پرداخت را از آمار نیاز/همراهی، سفارش و ظرفیت هدیه برمی‌گرداند و به تأیید ادمین دوم نیاز دارد.",
+  submitLabel: "ثبت بازپرداخت تأییدشده",
+};
+
 // ─── نگاشتِ موجودیت → عملیات ──────────────────────────────────────────────────
 const ACTIONS_BY_ENTITY: Partial<Record<EntityKind, AdminAction[]>> = {
   users: [registerSupportFromUser, adjustCredit, updateUserProfile, sendNotification],
   campaigns: [registerSupportFromCampaign],
+  payments: [confirmExternalRefund],
 };
 
 export function actionsFor(entity: EntityKind): AdminAction[] {

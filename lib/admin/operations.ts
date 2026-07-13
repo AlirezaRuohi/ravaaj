@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db/prisma";
 import { writeAdminAudit } from "@/lib/admin/audit-service";
 import { dbCreateNotification } from "@/lib/data/notifications";
 import { CAMPAIGN_CURRENCY } from "@/lib/campaign-finance";
+import { reconcileCampaignFinancials, reconcileNeedFinancials, refundPaymentAndReconcile } from "@/lib/payments/reconciliation";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // لایهٔ عملیاتِ واقعیِ ادمین.
@@ -98,6 +99,13 @@ async function registerSupport(p: Payload, ctx: OperationContext): Promise<Opera
 
   const orderCode = `RVJ-MANUAL-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(12).toString("hex").toUpperCase()}`;
   const transactionResult = await prisma.$transaction(async (tx) => {
+    const interactionType = entityKind === "need" ? "willing_to_pay" : "support";
+    const existingInteraction = user
+      ? await tx.entityInteraction.findUnique({
+          where: { userId_entityType_slug_type: { userId: user.id, entityType: entityKind, slug: entitySlug, type: interactionType } },
+          select: { id: true },
+        })
+      : null;
     const payment = await tx.payment.create({
       data: {
         orderCode,
@@ -110,6 +118,7 @@ async function registerSupport(p: Payload, ctx: OperationContext): Promise<Opera
         gatewayRef: reference,
         userId: user?.id ?? null,
         campaignId: campaign?.id ?? null,
+        needId: need?.id ?? null,
         metadata: {
           paymentMode: "verified_external_manual",
           payerName: str(p.payerName) || user?.name || null,
@@ -121,6 +130,7 @@ async function registerSupport(p: Payload, ctx: OperationContext): Promise<Opera
           approvalId: ctx.approvalId,
           evidenceReference: reference,
           note: str(p.note) || null,
+          interactionCreatedByPayment: Boolean(user) && !existingInteraction,
         },
         verifiedAt: new Date(),
       },
@@ -128,40 +138,18 @@ async function registerSupport(p: Payload, ctx: OperationContext): Promise<Opera
 
     let isNewSupporter = false;
     if (user) {
-      const existingInteraction = await tx.entityInteraction.findUnique({
-        where: { userId_entityType_slug_type: { userId: user.id, entityType: entityKind, slug: entitySlug, type: "support" } },
-        select: { id: true },
-      });
       await tx.entityInteraction.upsert({
-        where: { userId_entityType_slug_type: { userId: user.id, entityType: entityKind, slug: entitySlug, type: "support" } },
-        create: { userId: user.id, entityType: entityKind, slug: entitySlug, type: "support" },
+        where: { userId_entityType_slug_type: { userId: user.id, entityType: entityKind, slug: entitySlug, type: interactionType } },
+        create: { userId: user.id, entityType: entityKind, slug: entitySlug, type: interactionType },
         update: {},
       });
       isNewSupporter = !existingInteraction;
     }
 
     if (campaign) {
-      const [sum, grouped] = await Promise.all([
-        tx.payment.aggregate({ where: { campaignId: campaign.id, status: PaymentStatus.success, mock: false }, _sum: { amount: true } }),
-        tx.payment.groupBy({ where: { campaignId: campaign.id, status: PaymentStatus.success, mock: false }, by: ["userId"], _count: { _all: true } }),
-      ]);
-      const gross = sum._sum.amount ?? 0;
-      const guestCount = grouped.find((row) => row.userId === null)?._count._all ?? 0;
-      const supporterCount = grouped.filter((row) => row.userId !== null).length + guestCount;
-      const fee = Math.round((gross * Math.max(0, campaign.feePercent)) / 100);
-      const settlementStatus = campaign.fundingModel === "all-or-nothing" ? "held" : "collecting";
-      await tx.campaign.update({ where: { id: campaign.id }, data: { currentAmount: gross, supporterCount, fundStatus: settlementStatus } });
-      await tx.campaignSettlement.upsert({
-        where: { campaignId: campaign.id },
-        create: { campaignId: campaign.id, status: settlementStatus, grossAmount: gross, feeAmount: fee, netAmount: gross - fee },
-        update: { status: settlementStatus, grossAmount: gross, feeAmount: fee, netAmount: gross - fee },
-      });
+      await reconcileCampaignFinancials(tx, campaign.id);
     } else if (need) {
-      const sum = await tx.payment.aggregate({
-        where: { status: PaymentStatus.success, mock: false, AND: [{ metadata: { path: ["entityKind"], equals: "need" } }, { metadata: { path: ["entitySlug"], equals: entitySlug } }] },
-        _sum: { amount: true },
-      });
-      await tx.need.update({ where: { id: need.id }, data: { collectedAmount: sum._sum.amount ?? 0 } });
+      await reconcileNeedFinancials(tx, entitySlug);
     }
     return { payment, isNewSupporter };
   }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
@@ -299,12 +287,56 @@ async function sendNotification(p: Payload, ctx: OperationContext): Promise<Oper
   return { ok: true, message: "اعلان برای کاربر ارسال شد (در زنگولهٔ داشبوردش دیده می‌شود)." };
 }
 
+// ─── ۵) تأیید بازپرداختی که واقعاً بیرون از شبیه‌ساز انجام شده است ───────────
+async function confirmExternalRefund(p: Payload, ctx: OperationContext): Promise<OperationResult> {
+  const paymentId = str(p.paymentId);
+  const reference = str(p.reference);
+  const reason = str(p.reason);
+  if (!paymentId) return { ok: false, status: 400, error: "شناسه پرداخت لازم است." };
+  if (!ctx.approvalId) return { ok: false, status: 409, error: "ثبت بازپرداخت واقعی فقط پس از تأیید ادمین دوم مجاز است." };
+  if (str(p.confirmedExternalRefund) !== "yes") return { ok: false, status: 400, error: "تأیید انجام بازپرداخت بیرونی الزامی است." };
+  if (reference.length < 6) return { ok: false, status: 400, error: "شماره مرجع بازپرداخت بیرونی معتبر نیست." };
+  if (reason.length < 3) return { ok: false, status: 400, error: "دلیل بازپرداخت را ثبت کن." };
+
+  const payment = await prisma.payment.findUnique({
+    where: { id: paymentId },
+    select: { id: true, orderCode: true, status: true, mock: true, userId: true, amount: true, campaignId: true, needId: true },
+  });
+  if (!payment) return { ok: false, status: 404, error: "پرداخت پیدا نشد." };
+  if (payment.mock) return { ok: false, status: 409, error: "برای پرداخت آزمایشی از عملیات Refund معمولی استفاده کن." };
+  if (payment.status !== PaymentStatus.success) return { ok: false, status: 409, error: "فقط پرداخت موفق قابل بازپرداخت است." };
+
+  await prisma.$transaction(
+    (tx) => refundPaymentAndReconcile(tx, paymentId, { reason, allowExternal: true, externalReference: reference }),
+    { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+  );
+  if (payment.userId) {
+    await dbCreateNotification({
+      userId: payment.userId,
+      type: "payment_refunded",
+      title: "بازپرداخت ثبت شد",
+      body: `بازپرداخت ${faMoney(payment.amount)} با مرجع ${reference} ثبت شد.`,
+      targetHref: `/payment/receipt?order=${encodeURIComponent(payment.orderCode)}`,
+    });
+  }
+  await writeAudit(ctx, {
+    actionType: "confirm_external_refund",
+    targetEntity: "payments",
+    targetId: paymentId,
+    before: { status: payment.status, mock: payment.mock },
+    after: { status: PaymentStatus.refunded, reference, approvalId: ctx.approvalId },
+    reason,
+  });
+  return { ok: true, message: `بازپرداخت ${faMoney(payment.amount)} با مرجع ${reference} ثبت و اثر مالی بازسازی شد.` };
+}
+
 // ─── رجیستریِ عملیات ──────────────────────────────────────────────────────────
 const OPERATIONS: Record<string, (p: Payload, ctx: OperationContext) => Promise<OperationResult>> = {
   registerSupport,
   adjustCredit,
   updateUserProfile,
   sendNotification,
+  confirmExternalRefund,
 };
 
 export async function runOperation(op: string, payload: Payload, ctx: OperationContext): Promise<OperationResult> {

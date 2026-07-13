@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import Link from "next/link";
 
 export const metadata: Metadata = { title: "اتصال قطع است | رواج", robots: { index: false, follow: false } };
 
 export default function OfflinePage() {
-  return <main dir="rtl" className="grid min-h-dvh place-items-center bg-[#fbf9ff] px-5"><section className="w-full max-w-md rounded-3xl border border-violet-100 bg-white p-8 text-center shadow-xl shadow-violet-100/60"><Image src="/icons/ravaj.svg" alt="رواج" width={88} height={88} className="mx-auto h-20 w-20" priority /><h1 className="mt-5 text-2xl font-black text-slate-950">اتصال اینترنت در دسترس نیست</h1><p className="mt-3 text-sm font-bold leading-7 text-slate-500">پس از وصل‌شدن اینترنت، صفحه را دوباره بارگذاری کن. اطلاعات حساب و عملیات پرداخت به‌صورت آفلاین ذخیره نمی‌شوند.</p><Link href="/" className="mt-6 inline-flex rounded-2xl bg-violet-700 px-5 py-3 text-sm font-black text-white">تلاش دوباره</Link></section></main>;
+  // Inline styles keep the cached fallback readable on a cold offline start,
+  // even when the versioned Next.js CSS/JS assets were never visited before.
+  return <main dir="rtl" style={{ minHeight: "100dvh", display: "grid", placeItems: "center", background: "#fbf9ff", padding: 20, fontFamily: "Tahoma, Arial, sans-serif" }}><section style={{ boxSizing: "border-box", width: "min(448px, 100%)", borderRadius: 28, border: "1px solid #ede9fe", background: "white", padding: 32, textAlign: "center", boxShadow: "0 24px 70px rgba(109,40,217,.12)" }}><object data="/icons/ravaj.svg" type="image/svg+xml" aria-label="رواج" style={{ width: 80, height: 80, margin: "0 auto", display: "block" }} /><h1 style={{ margin: "20px 0 0", fontSize: 24, fontWeight: 900, color: "#0f172a" }}>اتصال اینترنت در دسترس نیست</h1><p style={{ margin: "12px 0 0", fontSize: 14, fontWeight: 700, lineHeight: 2, color: "#64748b" }}>پس از وصل‌شدن اینترنت، صفحه را دوباره بارگذاری کن. اطلاعات حساب و عملیات پرداخت به‌صورت آفلاین ذخیره نمی‌شوند.</p><Link href="/" style={{ marginTop: 24, display: "inline-flex", borderRadius: 16, background: "#6d28d9", padding: "12px 20px", fontSize: 14, fontWeight: 900, color: "white", textDecoration: "none" }}>تلاش دوباره</Link></section></main>;
 }

@@ -176,7 +176,6 @@ type AdminProduct = {
   saveCount: number;
   followCount: number;
   discussionCount: number;
-  paymentCount: number;
   metadata?: Record<string, unknown>;
 };
 
@@ -1430,13 +1429,12 @@ function ProductDetail({ product, onDelete, onQuickStatus }: { product: AdminPro
         </div>
       </Card>
 
-      <div className="grid gap-3 md:grid-cols-3 xl:grid-cols-6">
+      <div className="grid gap-3 md:grid-cols-3 xl:grid-cols-5">
         <Stat icon={Eye} label="بازدید" value={product.viewCount} />
         <Stat icon={Bookmark} label="ذخیره" value={product.saveCount} tone="blue" />
         <Stat icon={Heart} label="دنبال‌کننده" value={product.followCount} tone="rose" />
         <Stat icon={ThumbsUp} label="واکنش" value={product.reactionCount} tone="violet" />
         <Stat icon={MessageCircle} label="گفت‌وگو" value={visibleDiscussionCount} tone="emerald" />
-        <Stat icon={ShieldCheck} label="پرداخت" value={product.paymentCount} tone="amber" />
       </div>
 
       <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">

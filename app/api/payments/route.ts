@@ -8,6 +8,7 @@ import { parseCampaignAmount } from "@/lib/campaign-taxonomy";
 import { CAMPAIGN_CURRENCY, canAcceptCampaignPayment, normalizePrivacyMode, normalizeRewardKind, rewardNeedsShipping } from "@/lib/campaign-finance";
 import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
 import { getAuthorizedPaymentGateway } from "@/lib/payments/gateways";
+import { reconcileCampaignFinancials, reconcileNeedFinancials } from "@/lib/payments/reconciliation";
 
 export const dynamic = "force-dynamic";
 
@@ -18,11 +19,9 @@ type PaymentBody = {
   title?: string;
   orderReference?: string;
   idempotencyKey?: string;
-  productId?: string;
   campaignId?: string;
   campaignSlug?: string;
   rewardId?: string;
-  productSlug?: string;
   needSlug?: string;
   privacyMode?: string;
   hideAmount?: boolean;
@@ -85,9 +84,9 @@ export async function POST(request: Request) {
   const status = body.decision === "success" ? PaymentStatus.success : PaymentStatus.failed;
   let amount = typeof body.amount === "number" ? body.amount : toNumber(body.amountLabel ?? body.amount);
   let title = clean(body.title) || "پرداخت سفارش رواج";
-  let productId = clean(body.productId) || null;
   let campaignId = clean(body.campaignId) || null;
-  let entityKind: "product" | "campaign" | "need" | null = null;
+  let needId: string | null = null;
+  let entityKind: "campaign" | "need" | null = null;
   let entitySlug: string | null = null;
   let entityName: string | null = null;
   let entityOwnerId: string | null = null;
@@ -149,31 +148,15 @@ export async function POST(request: Request) {
     entityOwnerId = campaign.creatorId;
   }
 
-  if (!productId && body.productSlug) {
-    const product = await prisma.product.findUnique({ where: { slug: clean(body.productSlug) }, select: { id: true, slug: true, title: true, creatorId: true, priceAmount: true, priceType: true, status: true } });
-    if (!product || !isPublicReviewStatus(product.status)) return NextResponse.json({ message: "محصول قابل پرداخت پیدا نشد." }, { status: 404 });
-    productId = product?.id ?? null;
-    if (product) {
-      if (!product.priceAmount || product.priceAmount <= 0 || product.priceType === "free") return NextResponse.json({ message: "این محصول پرداخت داخلیِ مبلغ‌دار ندارد." }, { status: 409 });
-      amount = product.priceAmount;
-      entityKind = "product"; entitySlug = product.slug; entityName = product.title; entityOwnerId = product.creatorId;
-    }
-  } else if (productId) {
-    const product = await prisma.product.findUnique({ where: { id: productId }, select: { slug: true, title: true, creatorId: true, priceAmount: true, priceType: true, status: true } });
-    if (!product || !isPublicReviewStatus(product.status)) return NextResponse.json({ message: "محصول قابل پرداخت پیدا نشد." }, { status: 404 });
-    if (product) {
-      if (!product.priceAmount || product.priceAmount <= 0 || product.priceType === "free") return NextResponse.json({ message: "این محصول پرداخت داخلیِ مبلغ‌دار ندارد." }, { status: 409 });
-      amount = product.priceAmount;
-      entityKind = "product"; entitySlug = product.slug; entityName = product.title; entityOwnerId = product.creatorId;
-    }
-  }
   if (!entityKind && body.needSlug) {
-    const need = await prisma.need.findUnique({ where: { slug: clean(body.needSlug) }, select: { slug: true, title: true, authorUserId: true, status: true, metadata: true } });
+    const need = await prisma.need.findUnique({ where: { slug: clean(body.needSlug) }, select: { id: true, slug: true, title: true, authorUserId: true, status: true, metadata: true } });
     const needMeta = need?.metadata && typeof need.metadata === "object" && !Array.isArray(need.metadata) ? need.metadata as Record<string, unknown> : {};
     if (!need || !isPublicReviewStatus(need.status) || needMeta.allowPublic === false) return NextResponse.json({ message: "نیاز قابل پرداخت پیدا نشد." }, { status: 404 });
     entityKind = "need"; entitySlug = need.slug; entityName = need.title; entityOwnerId = need.authorUserId;
+    needId = need.id;
+    title = `حمایت از نیاز «${need.title}»`;
   }
-  if (!entityKind || !entitySlug) return NextResponse.json({ message: "پرداخت باید از یک محصول، نیاز یا همراهی معتبر آغاز شود." }, { status: 400 });
+  if (!entityKind || !entitySlug) return NextResponse.json({ message: "پرداخت فقط باید از یک نیاز یا همراهی معتبر آغاز شود." }, { status: 400 });
   if (amount < 10_000 || amount > 1_000_000_000) return NextResponse.json({ message: "مبلغ پرداخت باید بین ۱۰ هزار تا یک میلیارد تومان باشد." }, { status: 400 });
 
   const payer = userId ? await prisma.user.findUnique({ where: { id: userId }, select: { name: true, phone: true } }) : null;
@@ -193,6 +176,19 @@ export async function POST(request: Request) {
         if (reserved.count !== 1) throw new CapacityError();
       }
 
+      const existingInteraction = status === PaymentStatus.success
+        ? await tx.entityInteraction.findUnique({
+            where: {
+              userId_entityType_slug_type: {
+                userId,
+                entityType: entityKind,
+                slug: entitySlug,
+                type: entityKind === "need" ? "willing_to_pay" : "support",
+              },
+            },
+            select: { id: true },
+          })
+        : null;
       const created = await tx.payment.create({
         data: {
           orderCode,
@@ -205,8 +201,8 @@ export async function POST(request: Request) {
           mock: true,
           gatewayRef: `MOCK-${crypto.randomBytes(4).toString("hex").toUpperCase()}`,
           userId: userId ?? null,
-          productId,
           campaignId,
+          needId,
           gatewayId: gateway.id,
           metadata: {
             demoOnly: true,
@@ -223,6 +219,7 @@ export async function POST(request: Request) {
             entityName,
             rewardId: reward?.id ?? null,
             rewardTitle: reward?.title ?? null,
+            interactionCreatedByPayment: status === PaymentStatus.success && !existingInteraction,
           },
           verifiedAt: status === PaymentStatus.success ? new Date() : null,
           failedAt: status === PaymentStatus.failed ? new Date() : null,
@@ -265,23 +262,7 @@ export async function POST(request: Request) {
           create: { userId, entityType: "campaign", slug: entitySlug, type: "support" },
           update: {},
         });
-        const [sum, grouped] = await Promise.all([
-          tx.payment.aggregate({ where: { campaignId, status: PaymentStatus.success }, _sum: { amount: true } }),
-          tx.payment.groupBy({ where: { campaignId, status: PaymentStatus.success }, by: ["userId"], _count: { _all: true } }),
-        ]);
-        const gross = sum._sum.amount ?? 0;
-        const guestCount = grouped.find((row) => row.userId === null)?._count._all ?? 0;
-        const fee = Math.round((gross * Math.max(0, campaign?.feePercent ?? 0)) / 100);
-        const settlementStatus = campaign?.fundingModel === "all-or-nothing" ? "held" : "collecting";
-        await tx.campaign.update({
-          where: { id: campaignId },
-          data: { currentAmount: gross, supporterCount: grouped.filter((row) => row.userId !== null).length + guestCount, fundStatus: settlementStatus },
-        });
-        await tx.campaignSettlement.upsert({
-          where: { campaignId },
-          create: { campaignId, status: settlementStatus, grossAmount: gross, feeAmount: fee, netAmount: gross - fee, metadata: { demo: true } },
-          update: { status: settlementStatus, grossAmount: gross, feeAmount: fee, netAmount: gross - fee, metadata: { demo: true } },
-        });
+        await reconcileCampaignFinancials(tx, campaignId);
       }
 
       if (status === PaymentStatus.success && entityKind === "need" && entitySlug) {
@@ -290,18 +271,7 @@ export async function POST(request: Request) {
           create: { userId, entityType: "need", slug: entitySlug, type: "willing_to_pay" },
           update: {},
         });
-        const [sum, willingToPayCount] = await Promise.all([
-          tx.payment.aggregate({ where: { status: PaymentStatus.success, AND: [{ metadata: { path: ["entityKind"], equals: "need" } }, { metadata: { path: ["entitySlug"], equals: entitySlug } }] }, _sum: { amount: true } }),
-          tx.entityInteraction.count({ where: { entityType: "need", slug: entitySlug, type: "willing_to_pay" } }),
-        ]);
-        await tx.need.update({ where: { slug: entitySlug }, data: { collectedAmount: sum._sum.amount ?? 0, willingToPayCount } });
-      }
-      if (status === PaymentStatus.success && entityKind === "product" && entitySlug) {
-        await tx.entityInteraction.upsert({
-          where: { userId_entityType_slug_type: { userId, entityType: "product", slug: entitySlug, type: "support" } },
-          create: { userId, entityType: "product", slug: entitySlug, type: "support" },
-          update: {},
-        });
+        await reconcileNeedFinancials(tx, entitySlug);
       }
       return created;
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
@@ -333,7 +303,7 @@ export async function POST(request: Request) {
       body: `${entityName ?? title} — داده‌های آزمایشی به‌روزرسانی شد.`,
       entityType: entityKind,
       entitySlug,
-      targetHref: entitySlug ? `/${entityKind === "campaign" ? "hamrahi" : `${entityKind}s`}/${encodeURIComponent(entitySlug)}` : receiptHref(status, payment.orderCode),
+      targetHref: entitySlug ? `/${entityKind === "campaign" ? "hamrahi" : "needs"}/${encodeURIComponent(entitySlug)}` : receiptHref(status, payment.orderCode),
     }));
   }
   // شکست اعلان نباید نتیجه پرداخت ثبت‌شده و قابل تکرار را به خطای ۵۰۰ تبدیل کند.

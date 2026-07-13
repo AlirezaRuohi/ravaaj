@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import { redis } from "@/lib/redis";
+import { sessionSigningSecret } from "@/lib/security/runtime-secrets";
 
 // OTP lives in Redis (ephemeral, TTL-based). The delivery channel never stores
 // or logs the plaintext code after it has been sent.
@@ -12,8 +13,7 @@ function key(identifier: string) {
 }
 
 function hash(identifier: string, code: string) {
-  const secret = process.env.SESSION_SECRET || "development-only-session-secret";
-  return crypto.createHmac("sha256", secret).update(`${identifier}:${code}`).digest("hex");
+  return crypto.createHmac("sha256", sessionSigningSecret()).update(`${identifier}:${code}`).digest("hex");
 }
 
 export async function createOtp(identifier: string) {

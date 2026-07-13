@@ -18,14 +18,43 @@ test("only implemented gateway adapters can be activated", () => {
 
 test("payment route enforces gateway authorization and updates the full demo workflow", () => {
   const route = readFileSync(new URL("../../app/api/payments/route.ts", import.meta.url), "utf8");
+  const landing = readFileSync(new URL("../../app/(checkout)/payment/page.tsx", import.meta.url), "utf8");
   assert.match(route, /getAuthorizedPaymentGateway/);
   assert.match(route, /gatewayId:\s*gateway\.id/);
   assert.match(route, /mock:\s*true/);
   assert.match(route, /campaignOrder\.create/);
-  assert.match(route, /campaignSettlement\.upsert/);
   assert.match(route, /willing_to_pay/);
-  assert.match(route, /پرداخت باید از یک محصول، نیاز یا همراهی معتبر آغاز شود/);
-  assert.match(route, /entityType: "product", slug: entitySlug, type: "support"/);
+  assert.match(route, /پرداخت فقط باید از یک نیاز یا همراهی معتبر آغاز شود/);
+  assert.doesNotMatch(route, /productSlug/);
+  assert.doesNotMatch(route, /entityKind === "product"/);
+  assert.match(route, /needId/);
+  assert.doesNotMatch(landing, /href:\s*"\/products"/);
+  assert.match(landing, /صفحه محصول درگاه داخلی ندارد/);
+  assert.match(route, /reconcileCampaignFinancials/);
+  assert.match(route, /reconcileNeedFinancials/);
+  const reconciliation = readFileSync(new URL("./reconciliation.ts", import.meta.url), "utf8");
+  assert.match(reconciliation, /campaignSettlement\.upsert/);
+});
+
+test("manual payments include demo payments when rebuilding acceptance data", () => {
+  const operations = readFileSync(new URL("../admin/operations.ts", import.meta.url), "utf8");
+  assert.match(operations, /reconcileCampaignFinancials/);
+  assert.match(operations, /reconcileNeedFinancials/);
+  assert.doesNotMatch(operations, /status: PaymentStatus\.success, mock: false/);
+});
+
+test("refunds are atomic and external payments cannot be silently refunded", () => {
+  const reconciliation = readFileSync(new URL("./reconciliation.ts", import.meta.url), "utf8");
+  const store = readFileSync(new URL("../admin/store.ts", import.meta.url), "utf8");
+  assert.match(reconciliation, /ExternalRefundConfirmationRequiredError/);
+  assert.match(reconciliation, /externalRefundReference/);
+  assert.match(reconciliation, /campaignOrder\.update/);
+  assert.match(reconciliation, /campaignReward\.updateMany/);
+  assert.match(store, /refundPaymentAndReconcile/);
+  const operations = readFileSync(new URL("../admin/operations.ts", import.meta.url), "utf8");
+  assert.match(operations, /confirmExternalRefund/);
+  assert.match(operations, /allowExternal:\s*true/);
+  assert.doesNotMatch(store, /currentAmount:\s*\{\s*decrement/);
 });
 
 test("database schema prevents duplicate product reactions and models gateway allowlists", () => {
@@ -34,4 +63,7 @@ test("database schema prevents duplicate product reactions and models gateway al
   assert.match(schema, /model PaymentGateway\s*{/);
   assert.match(schema, /model PaymentGatewayAccess\s*{/);
   assert.match(schema, /gatewayId\s+String\?/);
+  const paymentModel = schema.match(/model Payment\s*\{[\s\S]*?\n\}/)?.[0] ?? "";
+  assert.match(paymentModel, /needId\s+String\?/);
+  assert.doesNotMatch(paymentModel, /productId/);
 });

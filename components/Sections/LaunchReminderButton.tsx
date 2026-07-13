@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Bell, CheckCircle2, KeyRound, Loader2 } from "lucide-react";
+import { Bell, BellOff, CheckCircle2, KeyRound, Loader2 } from "lucide-react";
 import { useCurrentUser } from "@/lib/hooks/useCurrentUser";
 import { validatePhone } from "@/lib/auth/phone";
 
@@ -15,21 +15,27 @@ export default function LaunchReminderButton({
   className?: string;
 }) {
   const { user } = useCurrentUser();
+  const key = launchKey ?? launchTitle;
+  const storageKey = `ravaj_launch_reminder:${key}`;
+  const cancelStorageKey = `${storageKey}:cancel`;
   const [mode, setMode] = useState<"idle" | "phone" | "code" | "done">("idle");
   const [phone, setPhone] = useState("");
   const [code, setCode] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-
-  const key = launchKey ?? launchTitle;
-  const storageKey = `ravaj_launch_reminder:${key}`;
+  const [cancelToken, setCancelToken] = useState(() => {
+    if (typeof window === "undefined") return "";
+    try { return localStorage.getItem(cancelStorageKey) || ""; } catch { return ""; }
+  });
 
   // بازگرداندن وضعیتِ «یادآوری فعال شد» پس از رفرش:
   // مهمانان → localStorage (هر دستگاه)؛ کاربرِ لاگین → سرور معتبرِ نهایی است
   // (تا حذفِ یادآوری از داشبورد هم اینجا منعکس شود)، با localStorage به‌عنوان حالتِ خوش‌بینانه.
   useEffect(() => {
     let stored = false;
-    try { stored = Boolean(localStorage.getItem(storageKey)); } catch {}
+    try {
+      stored = Boolean(localStorage.getItem(storageKey));
+    } catch {}
 
     if (!user) {
       if (stored) queueMicrotask(() => setMode("done"));
@@ -51,7 +57,7 @@ export default function LaunchReminderButton({
       })
       .catch(() => {});
     return () => { active = false; };
-  }, [user, key, storageKey]);
+  }, [user, key, storageKey, cancelStorageKey]);
 
   async function register(withPhone?: string, action: "request" | "verify" = "request") {
     setLoading(true);
@@ -73,7 +79,12 @@ export default function LaunchReminderButton({
         return;
       }
       setMode("done");
-      try { localStorage.setItem(storageKey, "1"); } catch {} // ماندگاری پس از رفرش
+      const nextCancelToken = typeof data.cancelToken === "string" ? data.cancelToken : "";
+      setCancelToken(nextCancelToken);
+      try {
+        localStorage.setItem(storageKey, "1");
+        if (nextCancelToken) localStorage.setItem(cancelStorageKey, nextCancelToken);
+      } catch {} // ماندگاری پس از رفرش
     } catch {
       setError("ثبت یادآوری ناموفق بود.");
     } finally {
@@ -82,11 +93,31 @@ export default function LaunchReminderButton({
   }
 
   function handleClick() {
-    if (mode === "done") return;
+    if (mode === "done") { void cancelReminder(); return; }
     if (user?.phone) {
       void register(); // logged in → register directly + toast
     } else {
       setMode("phone"); // anonymous → ask for phone only
+    }
+  }
+
+  async function cancelReminder() {
+    if (!user && !cancelToken) return;
+    setLoading(true);
+    setError("");
+    try {
+      const query = new URLSearchParams({ launchKey: key });
+      if (cancelToken) query.set("token", cancelToken);
+      const response = await fetch(`/api/launch-reminders?${query.toString()}`, { method: "DELETE", credentials: "include" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || "لغو یادآوری ناموفق بود.");
+      setMode("idle");
+      setCancelToken("");
+      try { localStorage.removeItem(storageKey); localStorage.removeItem(cancelStorageKey); } catch {}
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "لغو یادآوری ناموفق بود.");
+    } finally {
+      setLoading(false);
     }
   }
 
@@ -152,15 +183,15 @@ export default function LaunchReminderButton({
     <button
       type="button"
       onClick={handleClick}
-      disabled={loading || mode === "done"}
+      disabled={loading || (mode === "done" && !user && !cancelToken)}
       aria-label={`فعال کردن یادآوری لانچ ${launchTitle}`}
       className={
         className ??
         "mt-6 inline-flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-gradient-to-l from-violet-700 to-violet-500 px-4 text-[12px] font-black text-white transition hover:-translate-y-0.5"
       }
     >
-      {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : mode === "done" ? <CheckCircle2 className="h-4 w-4" /> : <Bell className="h-4 w-4" />}
-      <span>{mode === "done" ? "یادآوری فعال شد" : "یادآوری لانچ"}</span>
+      {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : mode === "done" ? (user || cancelToken ? <BellOff className="h-4 w-4" /> : <CheckCircle2 className="h-4 w-4" />) : <Bell className="h-4 w-4" />}
+      <span>{mode === "done" ? (user || cancelToken ? "لغو یادآوری فعال" : "یادآوری فعال شد") : "یادآوری لانچ"}</span>
     </button>
   );
 }

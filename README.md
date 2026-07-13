@@ -124,7 +124,8 @@ verify امضای Provider و reconciliation، همان رجیستری و UI ا�
 ## انتشار روی Vercel
 
 متغیرهای `DATABASE_URL`، `DIRECT_URL`، `REDIS_URL`، `SESSION_SECRET`، `NEXT_PUBLIC_SITE_URL`،
-`SMS_IR_API_KEY` و برای ورود ایمیلی `RESEND_API_KEY` را در Vercel تنظیم کنید. مقدار
+`SMS_IR_API_KEY` و برای ورود ایمیلی `RESEND_API_KEY`، `EMAIL_OTP_FROM` و
+`CONTACT_NOTIFICATION_TO` را در Vercel تنظیم کنید. مقدار
 `NEXT_PUBLIC_SITE_URL` باید `https://rawag.ir` باشد. Migration دیگر هنگام Build اجرا نمی‌شود؛
 پیش از انتشار نسخه دارای Migration، `yarn release` را با متغیرهای Production در یک Job امن اجرا کنید.
 Workflow دستی `.github/workflows/release-database.yml` برای همین کار وجود دارد؛ Migration هرگز داخل

@@ -18,6 +18,7 @@ import { dbApplyApprovedProductEdit } from "@/lib/data/products";
 import { dbApplyApprovedNeedEdit } from "@/lib/data/needs";
 import { dbApplyApprovedCampaignEdit } from "@/lib/data/campaigns";
 import { markManagedMediaAttachedFromValue } from "@/lib/admin/media-management";
+import { refundPaymentAndReconcile } from "@/lib/payments/reconciliation";
 
 // Entities backed by real, normalized tables. Everything else in the template
 // DB is persisted generically in `admin_records`.
@@ -171,7 +172,7 @@ async function loadCore() {
     })),
     payments: payments.map((p) => ({
       id: p.id, title: p.title, status: p.status, amount: p.amount, method: p.method, userId: p.userId ?? "",
-      productId: p.productId ?? "", campaignId: p.campaignId ?? "", financialDocumentNumber: p.orderCode,
+      campaignId: p.campaignId ?? "", needId: p.needId ?? "", financialDocumentNumber: p.orderCode,
       gatewayRef: p.gatewayRef ?? "", reconciliationStatus: p.mock ? "demo_excluded" : p.status === "success" ? "matched" : "—", paymentMode: p.mock ? "demo" : "real", riskLevel: "low",
       createdAt: fa(p.createdAt), updatedAt: fa(p.updatedAt),
     })),
@@ -1674,19 +1675,6 @@ type ActionParams = {
   userAgent?: string;
 };
 
-// با Refund یک پرداخت، اثرش روی پیشرفت مالیِ کمپین/نیاز معکوس می‌شود
-async function reversePaymentEffect(paymentId: string) {
-  const pay = await prisma.payment.findUnique({ where: { id: paymentId }, select: { amount: true, campaignId: true, metadata: true } });
-  if (!pay) return;
-  if (pay.campaignId) {
-    await prisma.campaign.update({ where: { id: pay.campaignId }, data: { currentAmount: { decrement: pay.amount }, supporterCount: { decrement: 1 } } }).catch(() => {});
-  }
-  const meta = (pay.metadata ?? {}) as Record<string, unknown>;
-  if (meta.entityKind === "need" && typeof meta.entitySlug === "string") {
-    await prisma.need.update({ where: { slug: meta.entitySlug }, data: { collectedAmount: { decrement: pay.amount } } }).catch(() => {});
-  }
-}
-
 async function deleteRecord(entity: EntityKind, id: string): Promise<boolean> {
   if (CORE_ENTITIES.includes(entity)) {
     const delegate = CORE_DELEGATE[entity];
@@ -1806,13 +1794,19 @@ export async function applyAction(params: ActionParams) {
       beforeStatus = current.status;
       afterStatus = params.nextStatus || nextStatusFor(entity, beforeStatus);
       if (validStatusFor(entity, afterStatus)) {
-        await delegate.update(id, afterStatus);
+        if (entity === "payments" && beforeStatus === "success" && afterStatus === "failed") {
+          throw new Error("پرداخت موفق را نمی‌توان ناموفق کرد؛ برای بازگرداندن اثر مالی از عملیات بازپرداخت استفاده کن.");
+        }
+        if (entity === "payments" && afterStatus === "refunded" && beforeStatus !== "refunded") {
+          await prisma.$transaction(
+            (tx) => refundPaymentAndReconcile(tx, id, { reason: params.reasonCode || params.internalNote || "admin_refund" }),
+            { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+          );
+        } else {
+          await delegate.update(id, afterStatus);
+        }
         if (entity === "users" && afterStatus !== "active") {
           await revokeUserSessions(id).catch(() => undefined);
-        }
-        // Refund واقعی: با برگشتِ یک پرداخت، اثر مالی روی کمپین/نیاز معکوس می‌شود
-        if (entity === "payments" && afterStatus === "refunded" && beforeStatus !== "refunded") {
-          await reversePaymentEffect(id);
         }
       } else {
         afterStatus = beforeStatus; // keep — action is still audited below

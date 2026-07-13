@@ -50,7 +50,7 @@ export async function dbGetUserOverview(userId: string) {
 
   // فید فعالیت اخیر از منابع واقعی. در صورت خطای هر منبع، همان منبع خالی می‌شود نه کل API.
   const [recentPayments, recentDiscussions, recentNotifs] = await Promise.all([
-    safeDb("recent-payments", [] as Array<{ metadata: unknown; status: PaymentStatus; title: string; orderCode: string; createdAt: Date }>, () => prisma.payment.findMany({ where: { userId }, orderBy: { createdAt: "desc" }, take: 12 })),
+    safeDb("recent-payments", [] as Array<{ status: PaymentStatus; title: string; orderCode: string; createdAt: Date }>, () => prisma.payment.findMany({ where: { userId }, orderBy: { createdAt: "desc" }, take: 12, select: { status: true, title: true, orderCode: true, createdAt: true } })),
     safeDb("recent-discussions", [] as Array<{ id: string; question: string; createdAt: Date; product: { slug: string } | null; need: { slug: string } | null; campaign: { slug: string } | null }>, () =>
       prisma.discussion.findMany({
         where: { userId },
@@ -71,9 +71,6 @@ export async function dbGetUserOverview(userId: string) {
 
   const activity: OverviewActivity[] = [];
   for (const p of recentPayments) {
-    const meta = (p.metadata ?? {}) as Record<string, unknown>;
-    const kind = (meta.entityKind as string) ?? null;
-    const slug = (meta.entitySlug as string) ?? null;
     activity.push({
       kind: "payment",
       title: p.status === PaymentStatus.success ? "پرداخت موفق" : "پرداخت ناموفق",
@@ -82,7 +79,6 @@ export async function dbGetUserOverview(userId: string) {
       orderCode: p.orderCode,
       createdAt: p.createdAt.toISOString(),
     });
-    void kind; void slug;
   }
   for (const d of recentDiscussions) {
     const e = d.product ? { t: "product", slug: d.product.slug } : d.need ? { t: "need", slug: d.need.slug } : d.campaign ? { t: "campaign", slug: d.campaign.slug } : null;

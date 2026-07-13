@@ -1,7 +1,7 @@
 export const dynamic = "force-dynamic";
 
 const source = `
-const VERSION = "rawag-public-v1";
+const VERSION = "rawag-public-v2";
 const STATIC_CACHE = VERSION + "-static";
 const OFFLINE_URL = "/offline";
 
@@ -45,4 +45,3 @@ export async function GET() {
     },
   });
 }
-

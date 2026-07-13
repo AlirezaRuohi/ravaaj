@@ -2,10 +2,10 @@ import { PaymentStatus, Prisma, ReviewStatus } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { dbCreateNotification } from "@/lib/data/notifications";
 import {
-  calculateSettlement,
   closeCampaign,
   type CampaignFundingModel,
 } from "@/lib/campaign-finance";
+import { reconcileCampaignFinancials } from "@/lib/payments/reconciliation";
 
 export type LifecycleRunOptions = {
   maxScheduled?: number;
@@ -248,7 +248,7 @@ export async function runCampaignLifecycle(
         async (tx) => {
           const payments = await tx.payment.findMany({
             where: { campaignId: campaign.id, status: PaymentStatus.success },
-            select: { id: true, amount: true, userId: true },
+            select: { id: true, amount: true, userId: true, mock: true },
           });
           const collected = payments.reduce(
             (sum, payment) => sum + Math.max(0, payment.amount),
@@ -266,18 +266,14 @@ export async function runCampaignLifecycle(
             collected,
             target: campaign.targetAmount ?? 0,
           });
-          const settlement = calculateSettlement(collected, campaign.feePercent);
-
           const changed = await tx.campaign.updateMany({
             where: { id: campaign.id, lifecycleStatus: "active" },
             data: {
               lifecycleStatus: outcome.lifecycle,
               fundStatus: outcome.fundStatus,
               paymentEnabled: false,
-              currentAmount: outcome.refund ? 0 : collected,
+              currentAmount: collected,
               supporterCount,
-              platformFeeAmount: outcome.refund ? 0 : settlement.fee,
-              creatorNetAmount: outcome.refund ? 0 : settlement.net,
               endedAt: now,
               failedAt: outcome.lifecycle === "failed" ? now : null,
             },
@@ -285,9 +281,12 @@ export async function runCampaignLifecycle(
           if (!changed.count) return null;
 
           let refundedCount = 0;
+          let pendingExternalRefunds = 0;
           if (outcome.refund) {
+            const demoPaymentIds = payments.filter((payment) => payment.mock).map((payment) => payment.id);
+            pendingExternalRefunds = payments.filter((payment) => !payment.mock).length;
             const refunded = await tx.payment.updateMany({
-              where: { campaignId: campaign.id, status: PaymentStatus.success },
+              where: { id: { in: demoPaymentIds }, status: PaymentStatus.success, mock: true },
               data: {
                 status: PaymentStatus.refunded,
                 refundedAt: now,
@@ -298,6 +297,7 @@ export async function runCampaignLifecycle(
             await tx.campaignOrder.updateMany({
               where: {
                 campaignId: campaign.id,
+                paymentId: { in: demoPaymentIds },
                 fulfillmentStatus: {
                   notIn: ["delivered", "canceled", "returned"],
                 },
@@ -308,47 +308,14 @@ export async function runCampaignLifecycle(
                   "بازپرداخت آزمایشی به‌علت نرسیدن همراهی به هدف",
               },
             });
-            await tx.campaignReward.updateMany({
-              where: { campaignId: campaign.id },
-              data: { reservedCount: 0 },
-            });
           }
-
-          await tx.campaignSettlement.upsert({
-            where: { campaignId: campaign.id },
-            create: {
-              campaignId: campaign.id,
-              status: outcome.refund
-                ? "refunded"
-                : outcome.fundStatus === "settlement_pending"
-                  ? "eligible"
-                  : "pending",
-              grossAmount: collected,
-              feeAmount: outcome.refund ? 0 : settlement.fee,
-              netAmount: outcome.refund ? 0 : settlement.net,
-              refundedAmount: outcome.refund ? collected : 0,
-              eligibleAt: outcome.refund ? null : now,
-              processedAt: outcome.refund ? now : null,
-            },
-            update: {
-              status: outcome.refund
-                ? "refunded"
-                : outcome.fundStatus === "settlement_pending"
-                  ? "eligible"
-                  : "pending",
-              grossAmount: collected,
-              feeAmount: outcome.refund ? 0 : settlement.fee,
-              netAmount: outcome.refund ? 0 : settlement.net,
-              refundedAmount: outcome.refund ? collected : 0,
-              eligibleAt: outcome.refund ? null : now,
-              processedAt: outcome.refund ? now : undefined,
-            },
-          });
+          await reconcileCampaignFinancials(tx, campaign.id);
           return {
             lifecycle: outcome.lifecycle,
             refund: outcome.refund,
             supporterUserIds: payments.map((payment) => payment.userId),
             refundedCount,
+            pendingExternalRefunds,
           };
         },
         { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
@@ -365,16 +332,20 @@ export async function runCampaignLifecycle(
         title: success ? "همراهی با موفقیت پایان یافت" : "همراهی به هدف نرسید",
         body: success
           ? `«${campaign.title}» آماده بررسی تسویه است.`
-          : `«${campaign.title}» پایان یافت و بازپرداخت‌های آزمایشی ثبت شدند.`,
+          : closed.pendingExternalRefunds > 0
+            ? `«${campaign.title}» پایان یافت؛ بازپرداخت‌های آزمایشی ثبت شدند و ${closed.pendingExternalRefunds.toLocaleString("fa-IR")} پرداخت بیرونی نیازمند بازپرداخت دستی است.`
+            : `«${campaign.title}» پایان یافت و بازپرداخت‌های آزمایشی ثبت شدند.`,
         slug: campaign.slug,
         dedupeSuffix: `closed:${closed.lifecycle}:creator`,
       });
       await notifyCampaignUsers({
         userIds: closed.supporterUserIds,
         type: closed.refund ? "refund" : "campaign_ended",
-        title: closed.refund ? "بازپرداخت همراهی ثبت شد" : "همراهی پایان یافت",
+        title: closed.refund ? "وضعیت بازپرداخت همراهی به‌روزرسانی شد" : "همراهی پایان یافت",
         body: closed.refund
-          ? `بازپرداخت آزمایشی «${campaign.title}» ثبت شد.`
+          ? closed.pendingExternalRefunds > 0
+            ? `بازپرداخت آزمایشی «${campaign.title}» ثبت شد؛ پرداخت‌های بیرونی پس از انجام واقعی جداگانه ثبت می‌شوند.`
+            : `بازپرداخت آزمایشی «${campaign.title}» ثبت شد.`
           : `«${campaign.title}» با موفقیت پایان یافت.`,
         slug: campaign.slug,
         dedupeSuffix: `closed:${closed.lifecycle}:supporter`,

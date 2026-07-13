@@ -11,7 +11,7 @@ import {
   CreditCard,
   Headphones,
   Mail,
-  Package,
+  HandHeart,
   Phone,
   ReceiptText,
   Smartphone,
@@ -36,7 +36,7 @@ export type PaymentSuccessProps = {
   bannerImageSrc?: string;
   successCheckImageSrc?: string;
   securePaymentImageSrc?: string;
-  productsHref?: string;
+  exploreHref?: string;
   backHref?: string | null;
   backLabel?: string | null;
   dashboardHref?: string;
@@ -57,7 +57,7 @@ export default function PaymentSuccess({
   bannerImageSrc = "/payment/payment-banner.webp",
   successCheckImageSrc = "/payment/success-check.webp",
   securePaymentImageSrc = "/payment/secure-payment.webp",
-  productsHref = "/products",
+  exploreHref = "/hamrahi",
   backHref,
   backLabel,
   dashboardHref = "/me?view=payments",
@@ -302,11 +302,11 @@ export default function PaymentSuccess({
             </Link>
           ) : (
             <Link
-              href={productsHref}
+              href={exploreHref}
               className="group flex min-h-14 cursor-pointer items-center justify-center gap-3 rounded-2xl bg-violet-700 px-5 py-4 text-center text-sm font-black text-white shadow-lg shadow-violet-200 transition-all duration-300 hover:-translate-y-1 hover:bg-violet-800 hover:shadow-xl hover:shadow-violet-300 focus:outline-none focus:ring-4 focus:ring-violet-200 active:scale-[0.98] sm:px-6 sm:py-5 sm:text-base"
             >
               <ChevronLeft className="size-5 shrink-0 transition-transform duration-300 group-hover:-translate-x-1 sm:size-6" />
-              کاوش محصولات رواج
+              مشاهده همراهی‌ها
             </Link>
           )}
 
@@ -319,11 +319,11 @@ export default function PaymentSuccess({
           </Link>
 
           <Link
-            href={productsHref}
+            href={exploreHref}
             className="group flex min-h-14 cursor-pointer items-center justify-center gap-3 rounded-2xl border border-violet-200 bg-white px-5 py-4 text-center text-sm font-black text-violet-600 transition-all duration-300 hover:-translate-y-1 hover:bg-violet-50 hover:shadow-lg hover:shadow-violet-100 focus:outline-none focus:ring-4 focus:ring-violet-100 active:scale-[0.98] sm:col-span-2 sm:px-6 sm:py-5 sm:text-base lg:col-span-1"
           >
-            <Package className="size-5 shrink-0 transition-transform duration-300 group-hover:-translate-y-0.5 sm:size-6" />
-            کاوش محصولات رواج
+            <HandHeart className="size-5 shrink-0 transition-transform duration-300 group-hover:-translate-y-0.5 sm:size-6" />
+            مشاهده همراهی‌ها
           </Link>
         </nav>
 

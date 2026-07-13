@@ -4,7 +4,12 @@ import Redis from "ioredis";
 const globalForRedis = globalThis as unknown as { redis?: Redis };
 
 function createClient() {
-  const client = new Redis(process.env.REDIS_URL ?? "redis://localhost:6379", {
+  const configuredUrl = process.env.REDIS_URL?.trim();
+  const isProductionRuntime = process.env.NODE_ENV === "production" && process.env.NEXT_PHASE !== "phase-production-build";
+  if (!configuredUrl && isProductionRuntime) {
+    throw new Error("REDIS_URL must be configured in production; sessions and OTP cannot use localhost.");
+  }
+  const client = new Redis(configuredUrl || "redis://localhost:6379", {
     maxRetriesPerRequest: 3,
     // Connect on first command so the build/prerender step doesn't open sockets.
     lazyConnect: true,

@@ -5,6 +5,7 @@ import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security
 import {
   createNewsletterToken,
   hashNewsletterToken,
+  newsletterUnsubscribeToken,
   sendNewsletterConfirmation,
   newsletterConfirmationExpiresAt,
 } from "@/lib/communications/newsletter";
@@ -36,7 +37,7 @@ export async function POST(req: Request) {
 
   const id = existing?.recordId || `NL-${crypto.createHash("sha256").update(email).digest("hex").slice(0, 24).toUpperCase()}`;
   const confirmToken = createNewsletterToken();
-  const unsubscribeToken = createNewsletterToken();
+  const unsubscribeToken = newsletterUnsubscribeToken(id);
   const data = {
     id,
     email,

@@ -8,6 +8,7 @@ import {
   CreditCard,
   FileText,
   Loader2,
+  ReceiptText,
   ShieldAlert,
   UserCog,
   WalletCards,
@@ -29,7 +30,7 @@ import { Badge, Button, Card, cn } from "./AdminPrimitives";
 
 // آیکن‌ها فقط از مجموعهٔ تأییدشده (تا خالی نمانند)
 const ICONS: Record<string, ComponentType<{ className?: string }>> = {
-  CreditCard, WalletCards, UserCog, BellRing, ShieldAlert, FileText, Zap,
+  CreditCard, WalletCards, UserCog, BellRing, ShieldAlert, FileText, ReceiptText, Zap,
 };
 function Icon({ name, className }: { name: string; className?: string }) {
   const C = ICONS[name] ?? Zap;

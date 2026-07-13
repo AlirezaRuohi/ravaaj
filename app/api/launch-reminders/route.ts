@@ -5,8 +5,9 @@ import { prisma } from "@/lib/db/prisma";
 import { getCurrentUser } from "@/lib/auth/session";
 import { validatePhone } from "@/lib/auth/phone";
 import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
-import { createOtp, verifyOtp } from "@/lib/auth/otp";
+import { createOtp, deleteOtp, verifyOtp } from "@/lib/auth/otp";
 import { deliverOtp } from "@/lib/auth/delivery";
+import { createGuestReminderCancelToken, verifyGuestReminderCancelToken } from "@/lib/communications/launch-reminder-token";
 
 export const dynamic = "force-dynamic";
 
@@ -20,7 +21,13 @@ export async function GET() {
   if (!user) return NextResponse.json({ keys: [] });
 
   const rows = await prisma.adminRecord.findMany({
-    where: { entity: "launchReminders", data: { path: ["userId"], equals: user.id } },
+    where: {
+      entity: "launchReminders",
+      OR: [
+        { data: { path: ["userId"], equals: user.id } },
+        ...(user.phone && user.phoneVerifiedAt ? [{ data: { path: ["phone"], equals: user.phone } }] : []),
+      ],
+    },
     select: { data: true },
   });
   const keys = rows
@@ -76,7 +83,13 @@ export async function POST(req: Request) {
     const identity = reminderOtpIdentity(launchKey, phone);
     if (action === "request") {
       const { code, expiresIn } = await createOtp(identity);
-      await deliverOtp("sms", phone, code);
+      try {
+        await deliverOtp("sms", phone, code);
+      } catch (error) {
+        await deleteOtp(identity);
+        console.error("Launch reminder OTP delivery failed", error instanceof Error ? error.message : "unknown");
+        return NextResponse.json({ message: "ارسال پیامک تأیید انجام نشد؛ کمی بعد دوباره تلاش کن." }, { status: 503 });
+      }
       return NextResponse.json({ ok: true, requiresVerification: true, expiresIn, message: "کد تأیید برایت پیامک شد." });
     }
     if (action !== "verify") return NextResponse.json({ message: "عملیات تأیید معتبر نیست." }, { status: 400 });
@@ -92,14 +105,17 @@ export async function POST(req: Request) {
       AND: [
         { data: { path: ["launchKey"], equals: launchKey } },
         user
-          ? { data: { path: ["userId"], equals: user.id } }
+          ? { OR: [
+              { data: { path: ["userId"], equals: user.id } },
+              ...(user.phone && user.phoneVerifiedAt ? [{ data: { path: ["phone"], equals: user.phone } }] : []),
+            ] }
           : { data: { path: ["phone"], equals: phone } },
       ],
     },
-    select: { id: true },
+    select: { id: true, recordId: true },
   });
   if (duplicate) {
-    return NextResponse.json({ ok: true, alreadyRegistered: true, loggedIn: Boolean(user), message: "این یادآوری قبلاً برایت فعال شده است." });
+    return NextResponse.json({ ok: true, alreadyRegistered: true, loggedIn: Boolean(user), cancelToken: user ? undefined : createGuestReminderCancelToken(duplicate.recordId), message: "این یادآوری قبلاً برایت فعال شده است." });
   }
 
   const identity = user ? `user:${user.id}` : `phone:${phone}`;
@@ -128,26 +144,40 @@ export async function POST(req: Request) {
   return NextResponse.json({
     ok: true,
     loggedIn: Boolean(user),
+    cancelToken: user ? undefined : createGuestReminderCancelToken(id),
     message: user ? "یادآوری لانچ برای حساب تو فعال شد." : "شماره‌ات تأیید و یادآوری فعال شد؛ موقع لانچ خبرت می‌کنیم.",
   });
 }
 
 // حذف یادآوری لانچ کاربر (از داشبورد)
 export async function DELETE(req: Request) {
+  const limit = await consumeRateLimit({ namespace: "launch-reminder-delete", identifier: getClientIp(req), limit: 20, windowSeconds: 60 * 60 });
+  if (!limit.allowed) return rateLimitResponse(limit.retryAfter);
   const user = await getCurrentUser();
-  if (!user) return NextResponse.json({ message: "ابتدا وارد شو." }, { status: 401 });
-
-  const launchKey = String(new URL(req.url).searchParams.get("launchKey") ?? "").trim();
+  const url = new URL(req.url);
+  const launchKey = String(url.searchParams.get("launchKey") ?? "").trim();
   if (!launchKey) return NextResponse.json({ message: "لانچ نامعتبر است." }, { status: 400 });
 
-  await prisma.adminRecord.deleteMany({
-    where: {
-      entity: "launchReminders",
-      AND: [
-        { data: { path: ["userId"], equals: user.id } },
-        { data: { path: ["launchKey"], equals: launchKey } },
-      ],
-    },
-  });
+  if (user) {
+    await prisma.adminRecord.deleteMany({
+      where: {
+        entity: "launchReminders",
+        AND: [
+          { OR: [
+              { data: { path: ["userId"], equals: user.id } },
+              ...(user.phone && user.phoneVerifiedAt ? [{ data: { path: ["phone"], equals: user.phone } }] : []),
+            ] },
+          { data: { path: ["launchKey"], equals: launchKey } },
+        ],
+      },
+    });
+  } else {
+    const recordId = verifyGuestReminderCancelToken(String(url.searchParams.get("token") ?? ""));
+    if (!recordId) return NextResponse.json({ message: "مجوز لغو یادآوری معتبر نیست." }, { status: 401 });
+    const reminder = await prisma.adminRecord.findUnique({ where: { entity_recordId: { entity: "launchReminders", recordId } } });
+    const data = reminder?.data && typeof reminder.data === "object" && !Array.isArray(reminder.data) ? reminder.data as Record<string, unknown> : {};
+    if (!reminder || data.userId || data.launchKey !== launchKey) return NextResponse.json({ message: "یادآوری پیدا نشد." }, { status: 404 });
+    await prisma.adminRecord.delete({ where: { id: reminder.id } });
+  }
   return NextResponse.json({ ok: true });
 }

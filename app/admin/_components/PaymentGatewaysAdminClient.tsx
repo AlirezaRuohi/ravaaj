@@ -40,8 +40,12 @@ export function PaymentGatewaysAdminClient() {
       const response = await fetch("/api/admin/payment-gateways", { credentials: "include", cache: "no-store" });
       const data = await response.json();
       if (!response.ok) throw new Error(data.message || "دریافت درگاه‌ها ناموفق بود.");
-      setGateways(data.gateways ?? []);
-      setUsers(data.users ?? []);
+      const loadedGateways = (data.gateways ?? []) as Gateway[];
+      setGateways(loadedGateways);
+      const userMap = new Map<string, UserOption>();
+      for (const gateway of loadedGateways) for (const user of gateway.allowedUsers) userMap.set(user.id, user);
+      for (const user of (data.users ?? []) as UserOption[]) userMap.set(user.id, user);
+      setUsers([...userMap.values()]);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "دریافت درگاه‌ها ناموفق بود.");
     } finally {
@@ -54,11 +58,30 @@ export function PaymentGatewaysAdminClient() {
     return () => window.clearTimeout(timer);
   }, [load]);
 
+  useEffect(() => {
+    const normalized = query.trim();
+    if (normalized.length < 2) return;
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      fetch(`/api/admin/payment-gateways?q=${encodeURIComponent(normalized)}`, { credentials: "include", cache: "no-store", signal: controller.signal })
+        .then((response) => response.ok ? response.json() : Promise.reject(new Error("user_search_failed")))
+        .then((data: { users?: UserOption[] }) => {
+          setUsers((current) => {
+            const merged = new Map(current.map((user) => [user.id, user]));
+            for (const user of data.users ?? []) merged.set(user.id, user);
+            return [...merged.values()];
+          });
+        })
+        .catch(() => undefined);
+    }, 300);
+    return () => { window.clearTimeout(timer); controller.abort(); };
+  }, [query]);
+
   const visibleUsers = useMemo(() => {
     const normalized = query.trim().toLowerCase();
-    if (!normalized) return users.slice(0, 40);
+    if (!normalized) return users.filter((user) => form.allowedUserIds.includes(user.id)).concat(users.filter((user) => !form.allowedUserIds.includes(user.id)).slice(0, 40));
     return users.filter((user) => `${user.name ?? ""} ${user.phone ?? ""} ${user.email ?? ""} ${user.id}`.toLowerCase().includes(normalized)).slice(0, 80);
-  }, [query, users]);
+  }, [query, users, form.allowedUserIds]);
 
   function toggleUser(userId: string) {
     setForm((current) => ({ ...current, allowedUserIds: current.allowedUserIds.includes(userId) ? current.allowedUserIds.filter((id) => id !== userId) : [...current.allowedUserIds, userId] }));

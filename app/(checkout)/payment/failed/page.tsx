@@ -49,11 +49,11 @@ export default async function PaymentFailedPage({ searchParams }: { searchParams
   const { order } = await searchParams;
   const [userId, admin] = await Promise.all([getSessionUserId(), getAdminSession()]);
   const receipt = order ? await getPaymentReceipt(order, { userId, isAdmin: Boolean(admin) }) : null;
-  if (!receipt) redirect("/products");
+  if (!receipt) redirect("/payment");
   if (receipt.status === "success") redirect(`/payment/success?order=${encodeURIComponent(receipt.orderCode)}`);
 
   // تلاش مجدد → بازگشت به همان موجودیت تا کاربر دوباره پرداخت را شروع کند
-  const retryHref = receipt.backHref ?? "/products";
+  const retryHref = receipt.backHref ?? "/payment";
 
   const payment = {
     orderCode: receipt.orderCode,

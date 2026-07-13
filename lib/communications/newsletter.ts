@@ -1,17 +1,33 @@
 import crypto from "crypto";
+import { sessionSigningSecret } from "@/lib/security/runtime-secrets";
 
 export function createNewsletterToken() {
   return crypto.randomBytes(32).toString("base64url");
 }
 
 export function hashNewsletterToken(token: string) {
-  const secret = process.env.SESSION_SECRET || "development-only-session-secret";
-  return crypto.createHmac("sha256", secret).update(token).digest("hex");
+  return crypto.createHmac("sha256", sessionSigningSecret()).update(token).digest("hex");
 }
 
 export function newsletterTokenMatches(token: string, expectedHash: string) {
   const actual = Buffer.from(hashNewsletterToken(token));
   const expected = Buffer.from(expectedHash);
+  return actual.length === expected.length && crypto.timingSafeEqual(actual, expected);
+}
+
+/** Stable, non-reversible token so every campaign can reuse the same
+ * unsubscribe URL without storing plaintext tokens or invalidating old mail. */
+export function newsletterUnsubscribeToken(recordId: string) {
+  return crypto
+    .createHmac("sha256", sessionSigningSecret())
+    .update(`newsletter-unsubscribe:${recordId}`)
+    .digest("base64url");
+}
+
+export function newsletterUnsubscribeTokenMatches(recordId: string, token: string, legacyHash?: string) {
+  if (legacyHash && newsletterTokenMatches(token, legacyHash)) return true;
+  const expected = Buffer.from(newsletterUnsubscribeToken(recordId));
+  const actual = Buffer.from(token);
   return actual.length === expected.length && crypto.timingSafeEqual(actual, expected);
 }
 

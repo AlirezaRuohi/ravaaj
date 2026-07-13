@@ -11,8 +11,8 @@ export default function GatewayClient() {
   const orderReference = sp.get("order") || "";
   const campaignSlug = sp.get("campaign") || "";
   const rewardId = sp.get("reward") || "";
-  const productSlug = sp.get("product") || "";
   const needSlug = sp.get("need") || "";
+  const invalidTarget = !campaignSlug && !needSlug;
   const [verifiedAmount, setVerifiedAmount] = useState(amount);
   const [verifiedTitle, setVerifiedTitle] = useState(title);
   const [loading, setLoading] = useState<"" | "success" | "failed">("");
@@ -24,13 +24,16 @@ export default function GatewayClient() {
   const [shippingAddress, setShippingAddress] = useState("");
   const [postalCode, setPostalCode] = useState("");
   const [rewardInfo, setRewardInfo] = useState<{ title: string; kind: string; requiresShipping: boolean; addressRequired: boolean } | null>(null);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(() => invalidTarget ? "پرداخت فقط از صفحه یک نیاز یا همراهی قابل شروع است." : "");
   const [gateways, setGateways] = useState<Array<{ key: string; displayName: string; provider: string; mode: string; description: string | null }>>([]);
   const [selectedGateway, setSelectedGateway] = useState("");
-  const [gatewaysLoading, setGatewaysLoading] = useState(true);
+  const [gatewaysLoading, setGatewaysLoading] = useState(!invalidTarget);
   const idempotencyKey = useRef("");
 
   useEffect(() => {
+    if (invalidTarget) {
+      return;
+    }
     fetch("/api/payment-gateways", { credentials: "include", cache: "no-store" })
       .then(async (response) => {
         const data = await response.json();
@@ -41,7 +44,7 @@ export default function GatewayClient() {
       })
       .catch((cause) => setError(cause instanceof Error ? cause.message : "درگاه‌های مجاز دریافت نشد."))
       .finally(() => setGatewaysLoading(false));
-  }, []);
+  }, [invalidTarget]);
 
   useEffect(() => {
     if (!campaignSlug || !rewardId) return;
@@ -57,6 +60,7 @@ export default function GatewayClient() {
   }, [campaignSlug, rewardId]);
 
   async function pay(decision: "success" | "failed") {
+    if (invalidTarget) { setError("پرداخت فقط از صفحه یک نیاز یا همراهی قابل شروع است."); return; }
     if (!selectedGateway) { setError("ابتدا یک درگاه مجاز انتخاب کن."); return; }
     if (!idempotencyKey.current) idempotencyKey.current = crypto.randomUUID();
     setLoading(decision);
@@ -66,7 +70,7 @@ export default function GatewayClient() {
         method: "POST",
         headers: { "Content-Type": "application/json", "Idempotency-Key": idempotencyKey.current },
         credentials: "include",
-        body: JSON.stringify({ decision, gatewayKey: selectedGateway, amountLabel: verifiedAmount, title: verifiedTitle, orderReference, campaignSlug, rewardId, productSlug, needSlug, privacyMode, hideAmount, publicDisplayName, recipientName, recipientPhone, shippingAddress, postalCode }),
+        body: JSON.stringify({ decision, gatewayKey: selectedGateway, amountLabel: verifiedAmount, title: verifiedTitle, orderReference, campaignSlug, rewardId, needSlug, privacyMode, hideAmount, publicDisplayName, recipientName, recipientPhone, shippingAddress, postalCode }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.message || "ثبت پرداخت ناموفق بود.");
@@ -154,7 +158,7 @@ export default function GatewayClient() {
           <button
             type="button"
             onClick={() => pay("success")}
-            disabled={loading !== "" || !selectedGateway}
+            disabled={loading !== "" || !selectedGateway || invalidTarget}
             className="inline-flex h-13 items-center justify-center gap-2 rounded-2xl bg-emerald-600 py-3.5 text-sm font-black text-white transition hover:bg-emerald-700 disabled:opacity-60"
           >
             {loading === "success" ? <Loader2 className="h-5 w-5 animate-spin" /> : <CheckCircle2 className="h-5 w-5" />}
@@ -163,7 +167,7 @@ export default function GatewayClient() {
           <button
             type="button"
             onClick={() => pay("failed")}
-            disabled={loading !== "" || !selectedGateway}
+            disabled={loading !== "" || !selectedGateway || invalidTarget}
             className="inline-flex h-13 items-center justify-center gap-2 rounded-2xl border-2 border-rose-200 bg-white py-3.5 text-sm font-black text-rose-600 transition hover:bg-rose-50 disabled:opacity-60"
           >
             {loading === "failed" ? <Loader2 className="h-5 w-5 animate-spin" /> : <XCircle className="h-5 w-5" />}
