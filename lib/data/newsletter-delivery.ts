@@ -64,50 +64,103 @@ export async function runNewsletterCampaignDelivery(now = new Date(), options: {
   let cursor: string | undefined;
   let exhausted = false;
   const scanSize = Math.max(50, batchSize * 4);
+
   while (processed < batchSize && Date.now() < deadlineAt && !exhausted) {
-    const subscribers = await prisma.adminRecord.findMany({
-      where: { entity: "newsletter", status: "active" },
+    const subscribers = await prisma.newsletterSubscriber.findMany({
+      where: { status: "active" },
       orderBy: { id: "asc" },
       take: scanSize,
       ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
     });
-    if (!subscribers.length) { exhausted = true; break; }
+    if (!subscribers.length) {
+      exhausted = true;
+      break;
+    }
     cursor = subscribers.at(-1)?.id;
     exhausted = subscribers.length < scanSize;
 
-    const deliveryIds = subscribers.map((subscriber) => `DEL-${crypto.createHash("sha256").update(`${campaign.recordId}:${subscriber.recordId}`).digest("hex").slice(0, 28).toUpperCase()}`);
-    const existingRows = await prisma.adminRecord.findMany({ where: { entity: "communicationDeliveries", recordId: { in: deliveryIds } } });
-    const existingById = new Map(existingRows.map((row) => [row.recordId, row]));
+    const subscriberIds = subscribers.map((subscriber) => subscriber.id);
+    const existingRows = await prisma.communicationDelivery.findMany({
+      where: { campaignRecordId: campaign.recordId, subscriberId: { in: subscriberIds }, channel: "email" },
+    });
+    const existingBySubscriberId = new Map(existingRows.map((row) => [row.subscriberId, row]));
 
     let scannedInPage = 0;
     for (let index = 0; index < subscribers.length; index += 1) {
       if (processed >= batchSize || Date.now() >= deadlineAt) break;
       scannedInPage = index + 1;
       const subscriber = subscribers[index]!;
-      const subscriberData = object(subscriber.data);
-      const email = text(subscriberData.email, 320).toLowerCase();
+      const email = subscriber.email.trim().toLowerCase();
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) continue;
-      const recordId = deliveryIds[index]!;
-      const existing = existingById.get(recordId);
+      const existing = existingBySubscriberId.get(subscriber.id);
       if (existing?.status === "sent") continue;
+
       processed += 1;
+      const recordId = existing?.id || `DEL-${crypto.createHash("sha256").update(`${campaign.recordId}:${subscriber.id}`).digest("hex").slice(0, 28).toUpperCase()}`;
+      const attempts = (existing?.attempts ?? 0) + 1;
       const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://rawag.ir").replace(/\/$/, "");
-      const unsubscribeUrl = `${siteUrl}/api/newsletter/unsubscribe?id=${encodeURIComponent(subscriber.recordId)}&token=${encodeURIComponent(newsletterUnsubscribeToken(subscriber.recordId))}`;
+      const unsubscribeUrl = `${siteUrl}/api/newsletter/unsubscribe?id=${encodeURIComponent(subscriber.id)}&token=${encodeURIComponent(newsletterUnsubscribeToken(subscriber.id))}`;
+
       try {
-        await sendEmail({ email, subject: text(campaignData.subject || campaignData.title, 200), body: text(campaignData.body || campaignData.message), unsubscribeUrl });
+        await sendEmail({
+          email,
+          subject: text(campaignData.subject || campaignData.title, 200),
+          body: text(campaignData.body || campaignData.message),
+          unsubscribeUrl,
+        });
         sent += 1;
-        await prisma.adminRecord.upsert({ where: { entity_recordId: { entity: "communicationDeliveries", recordId } }, create: { entity: "communicationDeliveries", recordId, status: "sent", data: { id: recordId, campaignId: campaign.recordId, subscriberId: subscriber.recordId, channel: "email", sentAt: now.toISOString() } }, update: { status: "sent", data: { id: recordId, campaignId: campaign.recordId, subscriberId: subscriber.recordId, channel: "email", sentAt: now.toISOString() } } });
+        await prisma.communicationDelivery.upsert({
+          where: { campaignRecordId_subscriberId_channel: { campaignRecordId: campaign.recordId, subscriberId: subscriber.id, channel: "email" } },
+          create: {
+            id: recordId,
+            campaignRecordId: campaign.recordId,
+            subscriberId: subscriber.id,
+            channel: "email",
+            status: "sent",
+            attempts,
+            sentAt: now,
+          },
+          update: { status: "sent", attempts, sentAt: now, lastError: null },
+        });
       } catch (error) {
         failed += 1;
-        await prisma.adminRecord.upsert({ where: { entity_recordId: { entity: "communicationDeliveries", recordId } }, create: { entity: "communicationDeliveries", recordId, status: "failed", data: { id: recordId, campaignId: campaign.recordId, subscriberId: subscriber.recordId, channel: "email", attempts: Number(object(existing?.data).attempts || 0) + 1, error: error instanceof Error ? error.message.slice(0, 500) : "unknown", updatedAt: now.toISOString() } }, update: { status: "failed", data: { ...object(existing?.data), attempts: Number(object(existing?.data).attempts || 0) + 1, error: error instanceof Error ? error.message.slice(0, 500) : "unknown", updatedAt: now.toISOString() } } });
+        const lastError = error instanceof Error ? error.message.slice(0, 500) : "unknown";
+        await prisma.communicationDelivery.upsert({
+          where: { campaignRecordId_subscriberId_channel: { campaignRecordId: campaign.recordId, subscriberId: subscriber.id, channel: "email" } },
+          create: {
+            id: recordId,
+            campaignRecordId: campaign.recordId,
+            subscriberId: subscriber.id,
+            channel: "email",
+            status: "failed",
+            attempts,
+            lastError,
+          },
+          update: { status: "failed", attempts, lastError },
+        });
       }
     }
     if (scannedInPage < subscribers.length) exhausted = false;
   }
+
   const previousStats = object(campaignData.stats);
-  // Completion is based on actually reaching the end of the subscriber set,
-  // not on how many already-sent rows happened to be in the first page.
   const likelyComplete = exhausted && failed === 0 && Date.now() < deadlineAt;
-  await prisma.adminRecord.update({ where: { id: campaign.id }, data: { status: likelyComplete ? "completed" : "sending", data: { ...campaignData, status: likelyComplete ? "completed" : "sending", stats: { ...previousStats, sent: Number(previousStats.sent || 0) + sent, failed: Number(previousStats.failed || 0) + failed }, lastDeliveryAt: now.toISOString(), ...(likelyComplete ? { completedAt: now.toISOString() } : {}) } as Prisma.InputJsonValue } });
+  await prisma.adminRecord.update({
+    where: { id: campaign.id },
+    data: {
+      status: likelyComplete ? "completed" : "sending",
+      data: {
+        ...campaignData,
+        status: likelyComplete ? "completed" : "sending",
+        stats: {
+          ...previousStats,
+          sent: Number(previousStats.sent || 0) + sent,
+          failed: Number(previousStats.failed || 0) + failed,
+        },
+        lastDeliveryAt: now.toISOString(),
+        ...(likelyComplete ? { completedAt: now.toISOString() } : {}),
+      } as Prisma.InputJsonValue,
+    },
+  });
   return { processed, sent, failed, campaignId: campaign.recordId, completed: likelyComplete };
 }

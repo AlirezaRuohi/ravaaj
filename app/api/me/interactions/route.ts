@@ -13,13 +13,15 @@ export async function GET() {
 
   const grouped = await listUserInteractions(userId);
 
-  const reminderRows = await prisma.adminRecord.findMany({
-    where: { entity: "launchReminders", data: { path: ["userId"], equals: userId } },
-    select: { data: true },
+  const reminderRows = await prisma.launchReminder.findMany({
+    where: { userId },
+    select: { launchKey: true, createdAt: true },
+    orderBy: { createdAt: "desc" },
   });
-  const reminders = reminderRows
-    .map((r) => r.data as { launchKey?: string; userId?: string; createdAt?: string })
-    .map((d) => ({ launchKey: d.launchKey ?? "—", createdAt: d.createdAt ?? "" }));
+  const reminders = reminderRows.map((row) => ({
+    launchKey: row.launchKey,
+    createdAt: row.createdAt.toISOString(),
+  }));
 
   return NextResponse.json({
     saved: grouped.save,

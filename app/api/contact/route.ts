@@ -7,7 +7,6 @@ import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security
 
 export const dynamic = "force-dynamic";
 
-// ثبتِ پیامِ تماس در AdminRecord (مثلِ بقیه‌ی موجودیت‌های عملیاتی) تا در پنل ادمین دیده شود.
 export async function POST(req: Request) {
   const limit = await consumeRateLimit({
     namespace: "contact",
@@ -34,12 +33,16 @@ export async function POST(req: Request) {
 
   const user = await getCurrentUser();
   const id = `CT-${Date.now()}-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
-  await prisma.adminRecord.create({
+  await prisma.contactMessage.create({
     data: {
-      entity: "contactMessages",
-      recordId: id,
+      id,
+      name,
+      contact,
+      subject: subject || "—",
+      message,
+      userId: user?.id ?? null,
       status: "new",
-      data: { id, name, contact, subject: subject || "—", message, userId: user?.id ?? null, status: "new", createdAt: new Date().toISOString() },
+      riskLevel: "low",
     },
   });
 

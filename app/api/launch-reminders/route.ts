@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import crypto from "crypto";
-import { ReviewStatus } from "@prisma/client";
+import { Prisma, ReviewStatus } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { getCurrentUser } from "@/lib/auth/session";
 import { validatePhone } from "@/lib/auth/phone";
@@ -15,26 +15,22 @@ function reminderOtpIdentity(launchKey: string, phone: string) {
   return `launch-reminder:${launchKey}:${phone}`;
 }
 
-// لانچ‌هایی که کاربرِ لاگین‌شده یادآوری‌شان را فعال کرده — برای بازگرداندن وضعیت پس از رفرش.
 export async function GET() {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ keys: [] });
 
-  const rows = await prisma.adminRecord.findMany({
+  const rows = await prisma.launchReminder.findMany({
     where: {
-      entity: "launchReminders",
+      status: { in: ["active", "retry", "processing"] },
       OR: [
-        { data: { path: ["userId"], equals: user.id } },
-        ...(user.phone && user.phoneVerifiedAt ? [{ data: { path: ["phone"], equals: user.phone } }] : []),
+        { userId: user.id },
+        ...(user.phone && user.phoneVerifiedAt ? [{ phone: user.phone }] : []),
       ],
     },
-    select: { data: true },
+    select: { launchKey: true },
   });
-  const keys = rows
-    .map((r) => ((r.data ?? {}) as { launchKey?: string }).launchKey)
-    .filter((k): k is string => Boolean(k));
 
-  return NextResponse.json({ keys: Array.from(new Set(keys)) });
+  return NextResponse.json({ keys: Array.from(new Set(rows.map((row) => row.launchKey))) });
 }
 
 export async function POST(req: Request) {
@@ -99,45 +95,53 @@ export async function POST(req: Request) {
     if (!verification.ok) return NextResponse.json({ message: verification.message }, { status: 400 });
   }
 
-  const duplicate = await prisma.adminRecord.findFirst({
+  const duplicate = await prisma.launchReminder.findFirst({
     where: {
-      entity: "launchReminders",
-      AND: [
-        { data: { path: ["launchKey"], equals: launchKey } },
-        user
-          ? { OR: [
-              { data: { path: ["userId"], equals: user.id } },
-              ...(user.phone && user.phoneVerifiedAt ? [{ data: { path: ["phone"], equals: user.phone } }] : []),
-            ] }
-          : { data: { path: ["phone"], equals: phone } },
-      ],
+      launchKey,
+      OR: user
+        ? [
+            { userId: user.id },
+            ...(user.phone && user.phoneVerifiedAt ? [{ phone: user.phone }] : []),
+          ]
+        : [{ phone }],
     },
-    select: { id: true, recordId: true },
+    select: { id: true },
   });
   if (duplicate) {
-    return NextResponse.json({ ok: true, alreadyRegistered: true, loggedIn: Boolean(user), cancelToken: user ? undefined : createGuestReminderCancelToken(duplicate.recordId), message: "این یادآوری قبلاً برایت فعال شده است." });
+    return NextResponse.json({
+      ok: true,
+      alreadyRegistered: true,
+      loggedIn: Boolean(user),
+      cancelToken: user ? undefined : createGuestReminderCancelToken(duplicate.id),
+      message: "این یادآوری قبلاً برایت فعال شده است.",
+    });
   }
 
   const identity = user ? `user:${user.id}` : `phone:${phone}`;
   const id = `LR-${crypto.createHash("sha256").update(`${launchKey}:${identity}`).digest("hex").slice(0, 24).toUpperCase()}`;
-  const data = {
-    id,
-    title: `یادآوری لانچ ${launchKey}`,
-    launchKey,
-    phone,
-    phoneVerifiedAt: phoneIsVerified ? user?.phoneVerifiedAt?.toISOString() ?? new Date().toISOString() : new Date().toISOString(),
-    userId: user?.id ?? null,
-    status: "active",
-    createdAt: new Date().toISOString(),
-  };
-  await prisma.adminRecord.upsert({
-    where: { entity_recordId: { entity: "launchReminders", recordId: id } },
-    update: { status: "active", data },
-    create: {
-      entity: "launchReminders",
-      recordId: id,
+  await prisma.launchReminder.upsert({
+    where: { id },
+    update: {
+      launchKey,
+      phone,
+      userId: user?.id ?? null,
       status: "active",
-      data,
+      phoneVerifiedAt: phoneIsVerified ? user?.phoneVerifiedAt ?? new Date() : new Date(),
+      attempts: 0,
+      processingAt: null,
+      lastAttemptAt: null,
+      nextAttemptAt: null,
+      deliveredAt: null,
+      lastError: null,
+      delivery: Prisma.DbNull,
+    },
+    create: {
+      id,
+      launchKey,
+      phone,
+      userId: user?.id ?? null,
+      status: "active",
+      phoneVerifiedAt: phoneIsVerified ? user?.phoneVerifiedAt ?? new Date() : new Date(),
     },
   });
 
@@ -149,7 +153,6 @@ export async function POST(req: Request) {
   });
 }
 
-// حذف یادآوری لانچ کاربر (از داشبورد)
 export async function DELETE(req: Request) {
   const limit = await consumeRateLimit({ namespace: "launch-reminder-delete", identifier: getClientIp(req), limit: 20, windowSeconds: 60 * 60 });
   if (!limit.allowed) return rateLimitResponse(limit.retryAfter);
@@ -159,25 +162,23 @@ export async function DELETE(req: Request) {
   if (!launchKey) return NextResponse.json({ message: "لانچ نامعتبر است." }, { status: 400 });
 
   if (user) {
-    await prisma.adminRecord.deleteMany({
+    await prisma.launchReminder.deleteMany({
       where: {
-        entity: "launchReminders",
-        AND: [
-          { OR: [
-              { data: { path: ["userId"], equals: user.id } },
-              ...(user.phone && user.phoneVerifiedAt ? [{ data: { path: ["phone"], equals: user.phone } }] : []),
-            ] },
-          { data: { path: ["launchKey"], equals: launchKey } },
+        launchKey,
+        OR: [
+          { userId: user.id },
+          ...(user.phone && user.phoneVerifiedAt ? [{ phone: user.phone }] : []),
         ],
       },
     });
   } else {
     const recordId = verifyGuestReminderCancelToken(String(url.searchParams.get("token") ?? ""));
     if (!recordId) return NextResponse.json({ message: "مجوز لغو یادآوری معتبر نیست." }, { status: 401 });
-    const reminder = await prisma.adminRecord.findUnique({ where: { entity_recordId: { entity: "launchReminders", recordId } } });
-    const data = reminder?.data && typeof reminder.data === "object" && !Array.isArray(reminder.data) ? reminder.data as Record<string, unknown> : {};
-    if (!reminder || data.userId || data.launchKey !== launchKey) return NextResponse.json({ message: "یادآوری پیدا نشد." }, { status: 404 });
-    await prisma.adminRecord.delete({ where: { id: reminder.id } });
+    const reminder = await prisma.launchReminder.findUnique({ where: { id: recordId } });
+    if (!reminder || reminder.userId || reminder.launchKey !== launchKey) {
+      return NextResponse.json({ message: "یادآوری پیدا نشد." }, { status: 404 });
+    }
+    await prisma.launchReminder.delete({ where: { id: reminder.id } });
   }
   return NextResponse.json({ ok: true });
 }

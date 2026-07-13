@@ -141,6 +141,32 @@ async function mergePaymentGatewayAccessRows(
   }
 }
 
+async function mergeLaunchReminderRows(
+  tx: Prisma.TransactionClient,
+  sourceUserId: string,
+  targetUserId: string,
+) {
+  const rows = await tx.launchReminder.findMany({
+    where: { userId: sourceUserId },
+    select: { id: true, launchKey: true, phone: true },
+  });
+  for (const row of rows) {
+    const duplicate = await tx.launchReminder.findFirst({
+      where: {
+        id: { not: row.id },
+        launchKey: row.launchKey,
+        OR: [{ userId: targetUserId }, { phone: row.phone }],
+      },
+      select: { id: true },
+    });
+    if (duplicate) {
+      await tx.launchReminder.delete({ where: { id: row.id } });
+    } else {
+      await tx.launchReminder.update({ where: { id: row.id }, data: { userId: targetUserId } });
+    }
+  }
+}
+
 async function mergeAdminRecordUserReferences(
   tx: Prisma.TransactionClient,
   sourceUserId: string,
@@ -288,6 +314,7 @@ export async function mergeUserAccounts(input: {
     await mergeDiscussionReports(tx, source.id, target.id);
     await mergeReactionRows(tx, source.id, target.id);
     await mergePaymentGatewayAccessRows(tx, source.id, target.id);
+    await mergeLaunchReminderRows(tx, source.id, target.id);
     await mergeAdminRecordUserReferences(tx, source.id, target.id);
 
     await Promise.all([
@@ -328,6 +355,10 @@ export async function mergeUserAccounts(input: {
         data: { userId: target.id },
       }),
       tx.supportTicket.updateMany({
+        where: { userId: source.id },
+        data: { userId: target.id },
+      }),
+      tx.contactMessage.updateMany({
         where: { userId: source.id },
         data: { userId: target.id },
       }),

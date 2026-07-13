@@ -44,6 +44,22 @@ after(async () => {
       userId: { in: [ids.owner, ids.attacker, ids.source, ids.target, ids.sessionUser] },
     },
   });
+  await prisma.launchReminder.deleteMany({
+    where: {
+      OR: [
+        { id: { contains: suffix } },
+        { userId: { in: [ids.owner, ids.attacker, ids.source, ids.target, ids.sessionUser] } },
+      ],
+    },
+  });
+  await prisma.contactMessage.deleteMany({
+    where: {
+      OR: [
+        { id: { contains: suffix } },
+        { userId: { in: [ids.owner, ids.attacker, ids.source, ids.target, ids.sessionUser] } },
+      ],
+    },
+  });
   await prisma.campaign.deleteMany({
     where: { slug: { in: [ids.campaignSlug] } },
   });
@@ -335,6 +351,25 @@ test(
         message: "این تیکت باید منتقل شود.",
       },
     });
+    const reminder = await prisma.launchReminder.create({
+      data: {
+        id: `merge-reminder-${suffix}`,
+        launchKey: ids.mergeProductSlug,
+        phone: `0999${suffix.replace(/\D/g, "").slice(-7).padStart(7, "0")}`,
+        userId: ids.source,
+        status: "active",
+      },
+    });
+    const contactMessage = await prisma.contactMessage.create({
+      data: {
+        id: `merge-contact-${suffix}`,
+        userId: ids.source,
+        name: "کاربر مبدأ",
+        contact: `source-${suffix}@example.test`,
+        subject: "تست ادغام",
+        message: "این پیام تماس باید منتقل شود.",
+      },
+    });
     await prisma.reaction.createMany({
       data: [
         { productId: product.id, userId: ids.source, reactionType: "useful" },
@@ -389,6 +424,14 @@ test(
           where: { id: ticket.id },
         })
       ).userId,
+      ids.target,
+    );
+    assert.equal(
+      (await prisma.launchReminder.findUniqueOrThrow({ where: { id: reminder.id } })).userId,
+      ids.target,
+    );
+    assert.equal(
+      (await prisma.contactMessage.findUniqueOrThrow({ where: { id: contactMessage.id } })).userId,
       ids.target,
     );
     const transferredEdit = await prisma.adminRecord.findUniqueOrThrow({

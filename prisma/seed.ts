@@ -66,11 +66,15 @@ function slugify(value: string): string {
 
 // Core entities that get real tables; everything else in the template DB is
 // stored generically in `admin_records`.
-const CORE_ENTITIES = new Set(["users", "creators", "products", "needs", "ideas", "campaigns", "payments", "auditLogs"]);
+const CORE_ENTITIES = new Set(["users", "creators", "products", "needs", "ideas", "campaigns", "payments", "auditLogs", "newsletter", "communicationDeliveries", "launchReminders", "contactMessages"]);
 
 async function wipe() {
   await prisma.adminAuditLog.deleteMany();
   await prisma.adminRecord.deleteMany();
+  await prisma.communicationDelivery.deleteMany();
+  await prisma.newsletterSubscriber.deleteMany();
+  await prisma.launchReminder.deleteMany();
+  await prisma.contactMessage.deleteMany();
   await prisma.campaignStopRequest.deleteMany();
   await prisma.campaignSettlement.deleteMany();
   await prisma.campaignOrder.deleteMany();

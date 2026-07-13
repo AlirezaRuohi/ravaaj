@@ -1259,7 +1259,7 @@ export type UpcomingLaunch = {
 };
 
 // محصول‌های تأیید/منتشرشده‌ای که تاریخِ رونمایی‌شان در آینده است؛ مرتب بر اساس نزدیک‌ترین لانچ.
-// «منتظران» از سیستمِ یادآوریِ لانچ (AdminRecord) با کلیدِ slugِ محصول شمرده می‌شوند.
+// «منتظران» از جدول نرمال‌شده یادآوری‌های لانچ شمرده می‌شوند.
 export async function dbListUpcomingLaunches(limit = 8): Promise<UpcomingLaunch[]> {
   const safeLimit = Math.min(24, Math.max(1, Math.floor(limit)));
   const rows = await prisma.$queryRaw<Array<{
@@ -1284,10 +1284,9 @@ export async function dbListUpcomingLaunches(limit = 8): Promise<UpcomingLaunch[
       (p.metadata->>'launchAt')::timestamptz AS "launchAt",
       COUNT(r.id)::bigint AS waiters
     FROM products p
-    LEFT JOIN admin_records r
-      ON r.entity = 'launchReminders'
-     AND r.data->>'launchKey' = p.slug
-     AND COALESCE(r.status, '') <> 'removed'
+    LEFT JOIN launch_reminders r
+      ON r."launchKey" = p.slug
+     AND r.status IN ('active', 'retry', 'processing')
     WHERE p.status IN ('approved'::"ReviewStatus", 'published'::"ReviewStatus")
       AND COALESCE(p.metadata->>'launchAt', '') ~ '^\d{4}-\d{2}-\d{2}T'
       AND (p.metadata->>'launchAt')::timestamptz > NOW()

@@ -7,14 +7,25 @@ export async function GET(request: Request) {
   const id = url.searchParams.get("id") || "";
   const token = url.searchParams.get("token") || "";
   const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://rawag.ir").replace(/\/$/, "");
-  const row = await prisma.adminRecord.findFirst({ where: { entity: "newsletter", recordId: id } });
-  const data = (row?.data ?? {}) as { confirmTokenHash?: string; confirmExpiresAt?: string; [key: string]: unknown };
-  if (!row || !token || !data.confirmTokenHash || isNewsletterConfirmationExpired(data.confirmExpiresAt) || !newsletterTokenMatches(token, data.confirmTokenHash)) {
+  const row = await prisma.newsletterSubscriber.findUnique({ where: { id } });
+  if (
+    !row ||
+    !token ||
+    !row.confirmTokenHash ||
+    isNewsletterConfirmationExpired(row.confirmExpiresAt?.toISOString()) ||
+    !newsletterTokenMatches(token, row.confirmTokenHash)
+  ) {
     return NextResponse.redirect(`${siteUrl}/?newsletter=invalid`);
   }
-  await prisma.adminRecord.update({
+  await prisma.newsletterSubscriber.update({
     where: { id: row.id },
-    data: { status: "active", data: { ...data, status: "active", confirmTokenHash: null, confirmExpiresAt: null, confirmedAt: new Date().toISOString() } },
+    data: {
+      status: "active",
+      confirmTokenHash: null,
+      confirmExpiresAt: null,
+      confirmedAt: new Date(),
+      unsubscribedAt: null,
+    },
   });
   return NextResponse.redirect(`${siteUrl}/?newsletter=confirmed`);
 }
