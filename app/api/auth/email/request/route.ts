@@ -2,7 +2,10 @@ import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth/session";
 import { createOtp, deleteOtp } from "@/lib/auth/otp";
-import { canExposeDevelopmentOtp, deliverOtp } from "@/lib/auth/delivery";
+import {
+  canExposeDevelopmentOtp,
+  deliverAccountEmailVerification,
+} from "@/lib/auth/delivery";
 import {
   consumeRateLimit,
   getClientIp,
@@ -67,7 +70,7 @@ export async function POST(request: Request) {
   const { code, expiresIn } = await createOtp(identity);
   const exposeDevCode = canExposeDevelopmentOtp();
   try {
-    if (!exposeDevCode) await deliverOtp("email", email, code);
+    if (!exposeDevCode) await deliverAccountEmailVerification(email, code, expiresIn);
   } catch (error) {
     await deleteOtp(identity);
     console.error(
