@@ -125,6 +125,25 @@ async function buildReadiness() {
 
   const promises = await Promise.allSettled([
     withTimeout(prisma.$queryRaw`SELECT 1`, 3_000),
+    withTimeout(
+      prisma.$queryRaw<Array<{ ok: boolean }>>`
+        SELECT (
+          EXISTS (
+            SELECT 1 FROM information_schema.columns
+            WHERE table_schema = current_schema()
+              AND table_name = 'needs'
+              AND column_name = 'contentKind'
+          )
+          AND EXISTS (
+            SELECT 1 FROM information_schema.columns
+            WHERE table_schema = current_schema()
+              AND table_name = 'needs'
+              AND column_name = 'collectedAmount'
+          )
+        ) AS ok
+      `,
+      3_000,
+    ),
     withTimeout(redis.ping(), 3_000),
     blobConfigured
       ? withTimeout(list({ limit: 1, token: process.env.BLOB_READ_WRITE_TOKEN }), 5_000)
@@ -163,7 +182,7 @@ async function buildReadiness() {
       3_000,
     ),
   ]);
-  const [database, cache, blob, adminAggregate, activeGateways, unprotectedAdmins, unsafeSeedAdmins, sms, resend, webhook, cronRun, unhealthyBackgroundJobs] = promises;
+  const [database, needSchema, cache, blob, adminAggregate, activeGateways, unprotectedAdmins, unsafeSeedAdmins, sms, resend, webhook, cronRun, unhealthyBackgroundJobs] = promises;
   const activeAdminCount =
     adminAggregate.status === "fulfilled" ? adminAggregate.value._count.id : 0;
   const unprotectedAdminCount =
@@ -187,6 +206,11 @@ async function buildReadiness() {
       ok: database.status === "fulfilled",
       required: true,
       message: "اتصال دیتابیس برقرار نیست.",
+    },
+    needSchema: {
+      ok: needSchema.status === "fulfilled" && needSchema.value[0]?.ok === true,
+      required: true,
+      message: "Schema جدول needs قدیمی است؛ Migrationهای contentKind/collectedAmount اجرا نشده‌اند.",
     },
     redis: {
       ok: cache.status === "fulfilled",

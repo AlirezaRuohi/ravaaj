@@ -1,4 +1,4 @@
-import { PaymentStatus, Prisma, ReviewStatus } from "@prisma/client";
+import { PaymentStatus, Prisma, ReviewStatus, type Need } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { slugify as makeSlug, decodeSlug } from "@/lib/slugify";
 import { getNeedRank } from "@/lib/data/ranking";
@@ -615,33 +615,119 @@ export async function dbCreateNeed(input: NeedSubmission, authorUserId?: string)
   });
 }
 
+type NeedSchemaCapabilities = {
+  hasContentKind: boolean;
+  hasCollectedAmount: boolean;
+};
+
+async function readNeedSchemaCapabilities(): Promise<NeedSchemaCapabilities> {
+  const [row] = await prisma.$queryRaw<NeedSchemaCapabilities[]>(Prisma.sql`
+    SELECT
+      EXISTS (
+        SELECT 1
+        FROM information_schema.columns
+        WHERE table_schema = current_schema()
+          AND table_name = 'needs'
+          AND column_name = 'contentKind'
+      ) AS "hasContentKind",
+      EXISTS (
+        SELECT 1
+        FROM information_schema.columns
+        WHERE table_schema = current_schema()
+          AND table_name = 'needs'
+          AND column_name = 'collectedAmount'
+      ) AS "hasCollectedAmount"
+  `);
+  return row ?? { hasContentKind: false, hasCollectedAmount: false };
+}
+
+/**
+ * Read the needs index without asking Prisma to select every field from the
+ * generated model. This keeps the public list available while a production
+ * database is one migration behind (notably before contentKind was added).
+ * Writes still require the migrations and the readiness check reports drift.
+ */
+async function listNeedsWithSchemaCompatibility(options: {
+  viewerUserId: string;
+  includeOwnerNonPublic: boolean;
+}): Promise<Need[]> {
+  const capabilities = await readNeedSchemaCapabilities();
+  const contentKindExpression = capabilities.hasContentKind
+    ? Prisma.sql`"contentKind"`
+    : Prisma.sql`COALESCE(NULLIF(lower("metadata"->>'contentKind'), ''), NULLIF(lower("metadata"->>'sourceKind'), ''), 'need')`;
+  const contentKindPredicate = capabilities.hasContentKind
+    ? Prisma.sql`"contentKind" = 'need'`
+    : Prisma.sql`COALESCE(NULLIF(lower("metadata"->>'contentKind'), ''), NULLIF(lower("metadata"->>'sourceKind'), ''), 'need') <> 'idea'`;
+  const collectedAmountExpression = capabilities.hasCollectedAmount
+    ? Prisma.sql`"collectedAmount"`
+    : Prisma.sql`0::integer`;
+  const ownerPredicate = options.includeOwnerNonPublic
+    ? Prisma.sql`OR ("authorUserId" = ${options.viewerUserId} AND "status" <> 'removed'::"ReviewStatus")`
+    : Prisma.empty;
+
+  return prisma.$queryRaw<Need[]>(Prisma.sql`
+    SELECT
+      "id",
+      "slug",
+      "title",
+      "description",
+      "category",
+      "audience",
+      "currentSolution",
+      "status",
+      "riskLevel",
+      ${contentKindExpression} AS "contentKind",
+      "stage",
+      "problem",
+      "solution",
+      "demoUrl",
+      "readinessScore",
+      "authorUserId",
+      "wantsCount",
+      "testersCount",
+      "willingToPayCount",
+      "followerCount",
+      "commentCount",
+      ${collectedAmountExpression} AS "collectedAmount",
+      "metadata",
+      "publishedAt",
+      "createdAt",
+      "updatedAt"
+    FROM "needs"
+    WHERE ${contentKindPredicate}
+      AND (
+        "status" IN ('approved'::"ReviewStatus", 'published'::"ReviewStatus")
+        ${ownerPredicate}
+      )
+    ORDER BY "createdAt" DESC
+  `);
+}
+
 export async function dbListNeeds(options?: {
   viewerUserId?: string | null;
   includeOwnerNonPublic?: boolean;
 }) {
   const viewerUserId = str(options?.viewerUserId);
   const includeOwnerNonPublic = Boolean(viewerUserId && options?.includeOwnerNonPublic);
-  const where: Prisma.NeedWhereInput = includeOwnerNonPublic
-    ? {
-        contentKind: "need",
-        OR: [
-          { status: { in: PUBLIC_REVIEW_STATUSES } },
-          { authorUserId: viewerUserId, status: { not: ReviewStatus.removed } },
-        ],
-      }
-    : { contentKind: "need", status: { in: PUBLIC_REVIEW_STATUSES } };
-
-  const rows = await prisma.need.findMany({ where, orderBy: { createdAt: "desc" } });
+  const rows = await listNeedsWithSchemaCompatibility({ viewerUserId, includeOwnerNonPublic });
   const visibleRows = rows.filter((row) => {
     const isPublic = PUBLIC_REVIEW_STATUSES.includes(row.status) && metadataIsPublic(asRecord(row.metadata));
     const isOwner = includeOwnerNonPublic && row.authorUserId === viewerUserId;
     return isPublic || isOwner;
   });
-  const signals = await getNeedSignalCountsForSlugs(visibleRows.map((row) => row.slug));
-  return visibleRows.map((row) => {
-    const counts = signals.get(row.slug);
-    return counts ? { ...row, wantsCount: counts.support, followerCount: counts.follow, testersCount: counts.tester, willingToPayCount: counts.willingToPay } : row;
-  });
+
+  // Interaction counters are an enrichment. A missing/temporarily unavailable
+  // interaction table must not take the authoritative need list down with it.
+  try {
+    const signals = await getNeedSignalCountsForSlugs(visibleRows.map((row) => row.slug));
+    return visibleRows.map((row) => {
+      const counts = signals.get(row.slug);
+      return counts ? { ...row, wantsCount: counts.support, followerCount: counts.follow, testersCount: counts.tester, willingToPayCount: counts.willingToPay } : row;
+    });
+  } catch (error) {
+    console.error("[needs:list] interaction enrichment failed; returning stored counters", error);
+    return visibleRows;
+  }
 }
 
 export async function dbUpdateNeed(

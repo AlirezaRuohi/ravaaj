@@ -12,10 +12,18 @@ export async function GET(request: Request) {
     const url = new URL(request.url);
     const user = await getCurrentUser();
     const includeMine = url.searchParams.get("includeMine") === "1" && Boolean(user);
-    const [rows, ranking] = await Promise.all([
-      dbListNeeds({ viewerUserId: user?.id, includeOwnerNonPublic: includeMine }),
-      listRankedNeeds(),
-    ]);
+    const rows = await dbListNeeds({ viewerUserId: user?.id, includeOwnerNonPublic: includeMine });
+
+    // Ranking, viewer reactions and solution labels improve the cards, but none
+    // of them is authoritative enough to turn a healthy needs table into a 500.
+    const rankingResult = await Promise.allSettled([listRankedNeeds()]);
+    const ranking = rankingResult[0].status === "fulfilled" ? rankingResult[0].value : [];
+    const degradedReasons: string[] = [];
+    if (rankingResult[0].status === "rejected") {
+      degradedReasons.push("ranking");
+      console.error("[needs:list] ranking enrichment failed", rankingResult[0].reason);
+    }
+
     const rankBySlug = new Map<string, { slug: string; rank: number; score: number }>(
       ranking.map((item) => [item.slug, item]),
     );
@@ -27,12 +35,29 @@ export async function GET(request: Request) {
     const sortedRows = [...rows].sort((a, b) => {
       const ownerPriority = Number(isOwnerOnly(b)) - Number(isOwnerOnly(a));
       if (ownerPriority) return ownerPriority;
-      return (rankBySlug.get(a.slug)?.rank ?? 999_999) - (rankBySlug.get(b.slug)?.rank ?? 999_999);
+      const rankA = rankBySlug.get(a.slug)?.rank;
+      const rankB = rankBySlug.get(b.slug)?.rank;
+      if (rankA != null || rankB != null) return (rankA ?? 999_999) - (rankB ?? 999_999);
+      return b.createdAt.getTime() - a.createdAt.getTime();
     });
-    const interactionStates: Record<string, InteractionState> = user
-      ? await getEntityStatesForSlugs(user.id, "need", sortedRows.map((row) => row.slug))
-      : {};
-    const solutionStatuses = await deriveNeedSolutionStatuses(sortedRows);
+
+    const [interactionResult, solutionResult] = await Promise.allSettled([
+      user
+        ? getEntityStatesForSlugs(user.id, "need", sortedRows.map((row) => row.slug))
+        : Promise.resolve({} as Record<string, InteractionState>),
+      deriveNeedSolutionStatuses(sortedRows),
+    ]);
+    const interactionStates: Record<string, InteractionState> = interactionResult.status === "fulfilled" ? interactionResult.value : {};
+    const solutionStatuses = solutionResult.status === "fulfilled" ? solutionResult.value : new Map<string, "بدون راه‌حل">();
+    if (interactionResult.status === "rejected") {
+      degradedReasons.push("viewer_interactions");
+      console.error("[needs:list] viewer interaction enrichment failed", interactionResult.reason);
+    }
+    if (solutionResult.status === "rejected") {
+      degradedReasons.push("solution_status");
+      console.error("[needs:list] solution enrichment failed", solutionResult.reason);
+    }
+
     const needs = sortedRows.map((n) => {
       const meta = (n.metadata ?? {}) as Record<string, unknown>;
       const solutionStatus = solutionStatuses.get(n.slug) ?? "بدون راه‌حل";
@@ -59,13 +84,20 @@ export async function GET(request: Request) {
         visibility: ["approved", "published"].includes(String(n.status)) && meta.allowPublic !== false ? "public" : "owner_only",
       };
     });
-    return NextResponse.json({ needs }, {
-      headers: { "Cache-Control": "private, no-store, max-age=0, must-revalidate" },
-    });
-  } catch (error) {
-    console.error("[needs:list] failed", error);
     return NextResponse.json(
-      { needs: [], message: "دریافت نیازها از دیتابیس ناموفق بود. لطفاً دوباره تلاش کنید." },
+      { needs, degraded: degradedReasons.length > 0, degradedReasons },
+      { headers: { "Cache-Control": "private, no-store, max-age=0, must-revalidate" } },
+    );
+  } catch (error) {
+    const prismaCode = typeof error === "object" && error !== null && "code" in error ? String((error as { code?: unknown }).code ?? "") : "";
+    const code = prismaCode === "P2021" || prismaCode === "P2022"
+      ? "NEEDS_SCHEMA_OUT_OF_DATE"
+      : prismaCode.startsWith("P10")
+        ? "DATABASE_UNAVAILABLE"
+        : "NEEDS_QUERY_FAILED";
+    console.error("[needs:list] failed", { code, prismaCode, error });
+    return NextResponse.json(
+      { needs: [], code, message: "دریافت نیازها از دیتابیس ناموفق بود. لطفاً دوباره تلاش کنید." },
       { status: 500, headers: { "Cache-Control": "private, no-store, max-age=0, must-revalidate" } },
     );
   }
