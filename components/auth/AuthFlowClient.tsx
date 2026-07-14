@@ -23,7 +23,7 @@ import {
   User,
   UsersRound,
 } from "lucide-react";
-import { normalizeIranPhone, validatePhone } from "@/lib/auth/phone";
+import { normalizeIranPhone, toEnglishDigits, validatePhone } from "@/lib/auth/phone";
 import { normalizeEmail, validateEmail } from "@/lib/auth/identity";
 import {
   clearPendingEmailCodeSession,
@@ -268,7 +268,7 @@ export default function AuthFlowClient({ initialStep = "login", initialProfile, 
   }
 
   function setOtpValue(index: number, rawValue: string) {
-    const digits = rawValue.replace(/\D/g, "");
+    const digits = toEnglishDigits(rawValue).replace(/\D/g, "");
     if (!digits) {
       const next = [...code];
       next[index] = "";

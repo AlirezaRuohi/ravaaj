@@ -43,6 +43,7 @@ import {
 import { showDashboardToast } from "@/components/dashboard/DashboardToast";
 import { useHasMounted } from "@/lib/hooks/useHasMounted";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
+import { toEnglishDigits } from "@/lib/auth/phone";
 
 type Tone = "violet" | "emerald" | "orange";
 
@@ -118,6 +119,11 @@ function clearPendingEmailVerification(userId?: string) {
   } catch {
     // Nothing else is required when session storage is unavailable.
   }
+}
+
+
+function normalizeEmailOtpInput(value: string) {
+  return toEnglishDigits(value).replace(/\D/g, "").slice(0, 5);
 }
 
 function formatOtpCountdown(totalSeconds: number) {
@@ -1094,13 +1100,23 @@ export default function AccountDashboardPanel() {
   }
 
   async function verifyAndLinkEmail() {
+    const normalizedCode = normalizeEmailOtpInput(emailCode);
+    if (normalizedCode.length !== 5) {
+      showDashboardToast({
+        type: "error",
+        title: "کد تأیید کامل نیست",
+        description: "کد پنج‌رقمی ارسال‌شده به ایمیل را وارد کن.",
+      });
+      return;
+    }
+
     setEmailBusy(true);
     try {
       const res = await fetch("/api/auth/email/verify", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ email: emailDraft, code: emailCode }),
+        body: JSON.stringify({ email: emailDraft.trim().toLowerCase(), code: normalizedCode }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.message || "تأیید ایمیل ناموفق بود.");
@@ -1412,7 +1428,7 @@ export default function AccountDashboardPanel() {
                               value={emailCode}
                               disabled={emailCodeExpired}
                               onChange={(event) =>
-                                setEmailCode(event.target.value.replace(/\D/g, "").slice(0, 5))
+                                setEmailCode(normalizeEmailOtpInput(event.target.value))
                               }
                               placeholder="کد ۵ رقمی"
                               aria-label="کد تأیید ایمیل"

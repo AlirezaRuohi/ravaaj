@@ -72,64 +72,75 @@ function buildEmailOtpContent(input: {
   const title = isAdmin
     ? "کد ورود مدیریت"
     : isAccountEmail
-      ? "تأیید ایمیل"
+      ? "ایمیل خود را تأیید کنید"
       : "ورود به رواج";
   const description = isAdmin
-    ? "این کد را برای ادامه ورود دومرحله‌ای وارد کنید."
+    ? "کد زیر را برای ادامه ورود دومرحله‌ای وارد کنید."
     : isAccountEmail
-      ? "این کد را در بخش تنظیمات حساب وارد کنید."
-      : "این کد را در صفحه ورود وارد کنید.";
+      ? "کد زیر را در بخش تنظیمات حساب وارد کنید تا ایمیل شما تأیید شود."
+      : "کد زیر را در صفحه ورود وارد کنید.";
   const action = isAdmin
-    ? "این کد فقط برای ورود مدیریت معتبر است."
+    ? "این کد فقط برای ورود به پنل مدیریت معتبر است."
     : isAccountEmail
-      ? "تا پیش از تأیید، ایمیل جدید به حساب متصل نمی‌شود."
+      ? "تا پیش از تأیید، این ایمیل به حساب شما متصل نمی‌شود."
       : "این کد فقط برای ورود به حساب شما معتبر است.";
   const brandUrl = "https://rawag.ir";
   const logoUrl = `${brandUrl}/icons/ravaj.svg`;
-  // The OTP stays in the URL fragment, so browsers do not send it to the server.
-  const copyUrl = `${brandUrl}/copy-code#${encodeURIComponent(input.code)}`;
 
-  const text = `${title}\n\nکد تأیید: ${input.code}\nاعتبار کد: ${input.validFor}\n\n${description}\n${action}\n\nبرای کپی آسان کد، این نشانی را باز کنید:\n${copyUrl}\n\nاگر شما این درخواست را ثبت نکرده‌اید، ایمیل را نادیده بگیرید و کد را در اختیار کسی قرار ندهید.\n\nrawag.ir`;
+  const text = `${title}\n\nکد تأیید: ${input.code}\nاعتبار کد: ${input.validFor}\n\n${description}\n${action}\n\nاگر شما این درخواست را ثبت نکرده‌اید، ایمیل را نادیده بگیرید و کد را در اختیار کسی قرار ندهید.\n\nrawag.ir`;
 
   const html = `<!doctype html>
 <html lang="fa" dir="rtl">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="color-scheme" content="light">
     <title>${subject}</title>
   </head>
-  <body style="margin:0;padding:0;background:#f7f7fb;color:#0f172a;font-family:Tahoma,Arial,sans-serif;direction:rtl;">
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="width:100%;background:#f7f7fb;padding:28px 12px;">
+  <body style="margin:0;padding:0;background:#f6f7f9;color:#111827;font-family:Tahoma,Arial,sans-serif;direction:rtl;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="width:100%;background:#f6f7f9;padding:32px 12px;">
       <tr>
         <td align="center">
-          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="width:100%;max-width:480px;background:#ffffff;border:1px solid #e8e8ef;border-radius:24px;overflow:hidden;">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="width:100%;max-width:500px;background:#ffffff;border:1px solid #e7e9ee;border-radius:22px;overflow:hidden;box-shadow:0 10px 30px rgba(15,23,42,0.05);">
             <tr>
               <td style="padding:30px 28px 26px;text-align:center;">
-                <a href="${brandUrl}" style="display:inline-block;text-decoration:none;">
-                  <img src="${logoUrl}" width="42" height="42" alt="رواج" style="display:block;width:42px;height:42px;margin:0 auto;border:0;outline:none;text-decoration:none;">
-                </a>
-
-                <p style="margin:14px 0 0;color:#7c3aed;font-size:11px;line-height:1.8;font-weight:800;">${eyebrow}</p>
-                <h1 style="margin:5px 0 0;color:#0f172a;font-size:20px;line-height:1.8;font-weight:900;">${title}</h1>
-                <p style="margin:5px auto 0;max-width:330px;color:#64748b;font-size:12px;line-height:2;">${description}</p>
-
-                <div dir="ltr" style="margin-top:20px;padding:17px 12px;border:1px solid #ede9fe;border-radius:16px;background:#faf9ff;color:#6d28d9;text-align:center;font-size:30px;line-height:1;font-weight:900;letter-spacing:9px;">${input.code}</div>
-
-                <table role="presentation" cellspacing="0" cellpadding="0" style="margin:12px auto 0;">
+                <table role="presentation" cellspacing="0" cellpadding="0" style="margin:0 auto;">
                   <tr>
-                    <td align="center" bgcolor="#6d28d9" style="border-radius:14px;">
-                      <a href="${copyUrl}" target="_blank" style="display:inline-block;padding:12px 25px;color:#ffffff;text-decoration:none;font-size:12px;line-height:1.6;font-weight:900;">کپی کد</a>
+                    <td style="padding-left:9px;vertical-align:middle;">
+                      <a href="${brandUrl}" style="display:block;text-decoration:none;">
+                        <img src="${logoUrl}" width="40" height="40" alt="رواج" style="display:block;width:40px;height:40px;border:0;outline:none;">
+                      </a>
+                    </td>
+                    <td style="vertical-align:middle;">
+                      <a href="${brandUrl}" style="color:#111827;text-decoration:none;font-size:15px;line-height:1.4;font-weight:900;">رواج</a>
                     </td>
                   </tr>
                 </table>
 
-                <p style="margin:15px 0 0;color:#64748b;font-size:11px;line-height:1.9;">
-                  اعتبار کد <strong style="color:#334155;">${input.validFor}</strong> است.
-                </p>
-                <p style="margin:3px 0 0;color:#94a3b8;font-size:10px;line-height:1.9;">${action}</p>
+                <p style="margin:18px 0 0;color:#7c3aed;font-size:11px;line-height:1.8;font-weight:800;letter-spacing:-0.1px;">${eyebrow}</p>
+                <h1 style="margin:5px 0 0;color:#111827;font-size:22px;line-height:1.7;font-weight:900;letter-spacing:-0.4px;">${title}</h1>
+                <p style="margin:7px auto 0;max-width:360px;color:#6b7280;font-size:12px;line-height:2;">${description}</p>
 
-                <p style="margin:22px 0 0;padding-top:18px;border-top:1px solid #eeeeF3;color:#94a3b8;font-size:10px;line-height:2;">اگر این درخواست را شما ثبت نکرده‌اید، این ایمیل را نادیده بگیرید و کد را در اختیار کسی قرار ندهید.</p>
-                <p style="margin:10px 0 0;">
+                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-top:22px;">
+                  <tr>
+                    <td dir="ltr" align="center" style="padding:18px 12px;border:1px solid #ddd6fe;border-radius:16px;background:#faf9ff;color:#6d28d9;font-size:31px;line-height:1;font-weight:900;letter-spacing:10px;">${input.code}</td>
+                  </tr>
+                </table>
+
+                <p style="margin:13px 0 0;color:#6b7280;font-size:11px;line-height:1.9;">
+                  این کد تا <strong style="color:#374151;">${input.validFor}</strong> معتبر است.
+                </p>
+                <p style="margin:3px 0 0;color:#9ca3af;font-size:10px;line-height:1.9;">${action}</p>
+
+                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-top:22px;border-top:1px solid #eef0f3;">
+                  <tr>
+                    <td style="padding-top:18px;color:#9ca3af;font-size:10px;line-height:2;text-align:center;">
+                      اگر این درخواست را شما ثبت نکرده‌اید، این ایمیل را نادیده بگیرید و کد را با کسی به اشتراک نگذارید.
+                    </td>
+                  </tr>
+                </table>
+
+                <p style="margin:11px 0 0;">
                   <a href="${brandUrl}" style="color:#7c3aed;text-decoration:none;font-size:11px;font-weight:900;">rawag.ir</a>
                 </p>
               </td>

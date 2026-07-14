@@ -23,7 +23,7 @@ import {
   User,
   UsersRound,
 } from "lucide-react";
-import { normalizeIranPhone, validatePhone } from "@/lib/auth/phone";
+import { normalizeIranPhone, toEnglishDigits, validatePhone } from "@/lib/auth/phone";
 import { normalizeEmail, validateEmail } from "@/lib/auth/identity";
 import {
   clearPendingEmailCodeSession,
@@ -385,7 +385,7 @@ export default function AuthFlowClient() {
 
                 <div className="grid grid-cols-5 gap-2 sm:gap-3" dir="ltr">
                   {code.map((value, index) => (
-                    <input key={index} aria-label={`رقم ${index + 1} کد تایید`} inputMode="numeric" autoComplete={index === 0 ? "one-time-code" : "off"} maxLength={1} value={value} onChange={(e) => { const next = [...code]; next[index] = e.target.value.replace(/\D/g, "").slice(0, 1); setCode(next); if (error) setError(""); }} className="h-12 rounded-2xl border border-violet-200 bg-white text-center text-xl font-black text-slate-950 shadow-sm shadow-violet-100 outline-none focus:border-violet-600 focus:ring-4 focus:ring-violet-100 sm:h-14" />
+                    <input key={index} aria-label={`رقم ${index + 1} کد تایید`} inputMode="numeric" autoComplete={index === 0 ? "one-time-code" : "off"} maxLength={1} value={value} onChange={(e) => { const next = [...code]; next[index] = toEnglishDigits(e.target.value).replace(/\D/g, "").slice(0, 1); setCode(next); if (error) setError(""); }} className="h-12 rounded-2xl border border-violet-200 bg-white text-center text-xl font-black text-slate-950 shadow-sm shadow-violet-100 outline-none focus:border-violet-600 focus:ring-4 focus:ring-violet-100 sm:h-14" />
                   ))}
                 </div>
 

@@ -9,6 +9,7 @@ import {
   savePendingEmailCodeSession,
   secondsUntil,
 } from "@/lib/auth/client-email-code-session";
+import { toEnglishDigits } from "@/lib/auth/phone";
 
 export default function AdminLoginPage() {
   const [email, setEmail] = useState("");
@@ -122,7 +123,7 @@ export default function AdminLoginPage() {
                 autoComplete="one-time-code"
                 maxLength={6}
                 value={mfaCode}
-                onChange={(e) => { setMfaCode(e.target.value.replace(/\D/g, "").slice(0, 6)); if (error) setError(""); }}
+                onChange={(e) => { setMfaCode(toEnglishDigits(e.target.value).replace(/\D/g, "").slice(0, 6)); if (error) setError(""); }}
                 onKeyDown={(e) => { if (e.key === "Enter") submit(); }}
                 placeholder="123456"
                 className="w-full bg-transparent text-center text-lg font-black tracking-[0.35em] text-slate-800 outline-none"
