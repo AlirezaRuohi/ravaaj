@@ -650,6 +650,7 @@ async function readNeedSchemaCapabilities(): Promise<NeedSchemaCapabilities> {
 async function listNeedsWithSchemaCompatibility(options: {
   viewerUserId: string;
   includeOwnerNonPublic: boolean;
+  ownerOnly?: boolean;
 }): Promise<Need[]> {
   const capabilities = await readNeedSchemaCapabilities();
   const contentKindExpression = capabilities.hasContentKind
@@ -664,6 +665,13 @@ async function listNeedsWithSchemaCompatibility(options: {
   const ownerPredicate = options.includeOwnerNonPublic
     ? Prisma.sql`OR ("authorUserId" = ${options.viewerUserId} AND "status" <> 'removed'::"ReviewStatus")`
     : Prisma.empty;
+  const visibilityPredicate = options.ownerOnly
+    ? Prisma.sql`"authorUserId" = ${options.viewerUserId} AND "status" <> 'removed'::"ReviewStatus"`
+    : Prisma.sql`(
+        "status" IN ('approved'::"ReviewStatus", 'published'::"ReviewStatus")
+        ${ownerPredicate}
+      )`;
+  const limitClause = options.ownerOnly ? Prisma.sql`LIMIT 100` : Prisma.empty;
 
   return prisma.$queryRaw<Need[]>(Prisma.sql`
     SELECT
@@ -695,12 +703,21 @@ async function listNeedsWithSchemaCompatibility(options: {
       "updatedAt"
     FROM "needs"
     WHERE ${contentKindPredicate}
-      AND (
-        "status" IN ('approved'::"ReviewStatus", 'published'::"ReviewStatus")
-        ${ownerPredicate}
-      )
+      AND ${visibilityPredicate}
     ORDER BY "createdAt" DESC
+    ${limitClause}
   `);
+}
+
+export async function dbListNeedsForOwner(userId: string) {
+  const viewerUserId = str(userId);
+  if (!viewerUserId) return [];
+
+  return listNeedsWithSchemaCompatibility({
+    viewerUserId,
+    includeOwnerNonPublic: true,
+    ownerOnly: true,
+  });
 }
 
 export async function dbListNeeds(options?: {

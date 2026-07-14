@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/db/prisma";
 import { getSessionUserId } from "@/lib/auth/session";
-import { DEFAULT_NEED_TIMELINE_STEPS } from "@/lib/data/needs";
+import { dbListNeedsForOwner, DEFAULT_NEED_TIMELINE_STEPS } from "@/lib/data/needs";
 import { normalizeContentCategory, normalizeNeedTags, normalizeNeedUrgency } from "@/lib/content-taxonomy";
 import { getNeedSignalCountsForSlugs } from "@/lib/data/interactions";
 
@@ -66,13 +65,19 @@ export async function GET() {
   if (!userId) return NextResponse.json({ needs: [], loggedIn: false }, { status: 401 });
 
   try {
-    const rows = await prisma.need.findMany({
-      where: { authorUserId: userId, contentKind: "need", status: { not: "removed" } },
-      orderBy: { createdAt: "desc" },
-      take: 100,
-    });
+    // This read intentionally uses the schema-compatible needs path. Prisma's
+    // default findMany selects every model column and can take the whole
+    // dashboard down when production is one migration behind.
+    const rows = await dbListNeedsForOwner(userId);
 
-    const signals = await getNeedSignalCountsForSlugs(rows.map((row) => row.slug));
+    let signals = new Map<string, { support: number; follow: number; tester: number; willingToPay: number }>();
+    let degraded = false;
+    try {
+      signals = await getNeedSignalCountsForSlugs(rows.map((row) => row.slug));
+    } catch (error) {
+      degraded = true;
+      console.error("[me:needs] interaction enrichment failed; returning stored counters", error);
+    }
     const needs = rows.map((n) => {
       const meta = asRecord(n.metadata);
       const counts = signals.get(n.slug);
@@ -112,14 +117,37 @@ export async function GET() {
       };
     });
 
-    return NextResponse.json({ needs, loggedIn: true }, {
+    return NextResponse.json({ needs, loggedIn: true, degraded }, {
       headers: { "Cache-Control": "private, no-store, max-age=0, must-revalidate" },
     });
   } catch (error) {
-    console.error("[me:needs] failed", error);
+    const prismaCode = typeof error === "object" && error !== null && "code" in error
+      ? String((error as { code?: unknown }).code ?? "")
+      : "";
+    const rawMessage = error instanceof Error ? error.message : String(error ?? "");
+    const missingNeedsTable = prismaCode === "P2021" && /(?:public\.)?needs/i.test(rawMessage);
+    const outdatedNeedSchema = prismaCode === "P2022" || /contentKind|collectedAmount/i.test(rawMessage);
+    const databaseUnavailable = /^P10(?:01|02|08|17)$/.test(prismaCode);
+
+    const code = missingNeedsTable
+      ? "NEEDS_TABLE_MISSING"
+      : outdatedNeedSchema
+        ? "NEEDS_SCHEMA_OUT_OF_DATE"
+        : databaseUnavailable
+          ? "DATABASE_UNAVAILABLE"
+          : "MY_NEEDS_QUERY_FAILED";
+    const message = missingNeedsTable
+      ? "جدول نیازها روی دیتابیس سرور ساخته نشده است. Migrationهای دیتابیس باید اجرا شوند."
+      : outdatedNeedSchema
+        ? "ساختار جدول نیازها روی دیتابیس سرور قدیمی است. Migrationهای contentKind و collectedAmount باید اجرا شوند."
+        : databaseUnavailable
+          ? "ارتباط با دیتابیس برقرار نشد. چند لحظه بعد دوباره تلاش کن."
+          : "دریافت نیازهای حساب انجام نشد. دوباره تلاش کن؛ اگر مشکل ادامه داشت، لاگ API نیازهای من بررسی شود.";
+
+    console.error("[me:needs] failed", { code, prismaCode, error });
     return NextResponse.json(
-      { needs: [], loggedIn: true, message: "دریافت نیازهای حساب از دیتابیس ناموفق بود." },
-      { status: 500, headers: { "Cache-Control": "private, no-store, max-age=0, must-revalidate" } },
+      { needs: [], loggedIn: true, code, message },
+      { status: databaseUnavailable ? 503 : 500, headers: { "Cache-Control": "private, no-store, max-age=0, must-revalidate" } },
     );
   }
 }
