@@ -230,6 +230,11 @@ function isDashboardView(value: string | null): value is DashboardView {
   return !!value && (DASHBOARD_VIEWS as string[]).includes(value);
 }
 
+function resolveDashboardView(value: string | null | undefined): DashboardView {
+  const normalizedValue = value ?? null;
+  return isDashboardView(normalizedValue) ? normalizedValue : "for-me";
+}
+
 type NotificationBadgeSource = {
   type?: string | null;
   title?: string | null;
@@ -523,9 +528,7 @@ export default function RavajDashboardTabletHeadersFixedPage({
   initialSourceNeedSlug,
 }: MeDashboardClientProps) {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  const [activeView, setActiveView] = useState<DashboardView>(() =>
-    isDashboardView(initialView ?? null) ? initialView : "for-me",
-  );
+  const [activeView, setActiveView] = useState<DashboardView>(() => resolveDashboardView(initialView));
   const [sourceNeedSlug, setSourceNeedSlug] = useState(() => initialSourceNeedSlug?.trim() ?? "");
   const [logoutModalOpen, setLogoutModalOpen] = useState(false);
 
