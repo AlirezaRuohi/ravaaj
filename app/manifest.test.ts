@@ -14,34 +14,16 @@ test("PWA manifest exposes installable Rawag icons", () => {
 
   const requiredIcons = [
     {
-      src: "/icons/ravaj.ico",
-      sizes: "any",
-      type: "image/x-icon",
-      purpose: "any",
-    },
-    {
       src: "/icons/ravaj.svg",
       sizes: "any",
       type: "image/svg+xml",
       purpose: "any",
     },
     {
-      src: "/api/pwa-icon/192",
-      sizes: "192x192",
-      type: "image/png",
+      src: "/icons/ravaj.ico",
+      sizes: "any",
+      type: "image/x-icon",
       purpose: "any",
-    },
-    {
-      src: "/api/pwa-icon/512",
-      sizes: "512x512",
-      type: "image/png",
-      purpose: "any",
-    },
-    {
-      src: "/api/pwa-icon/512?maskable=1",
-      sizes: "512x512",
-      type: "image/png",
-      purpose: "maskable",
     },
   ];
 

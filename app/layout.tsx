@@ -17,19 +17,10 @@ export const metadata: Metadata = {
   manifest: "/manifest.webmanifest",
   icons: {
     icon: [
-      { url: "/favicon.ico", type: "image/x-icon", sizes: "any" },
-      { url: "/icons/ravaj.ico", type: "image/x-icon", sizes: "any" },
       { url: "/icons/ravaj.svg", type: "image/svg+xml", sizes: "any" },
-      { url: "/icon.png", type: "image/png", sizes: "512x512" },
+      { url: "/icons/ravaj.ico", type: "image/x-icon", sizes: "any" },
     ],
-    shortcut: [
-      { url: "/favicon.ico", type: "image/x-icon" },
-      { url: "/icons/ravaj.ico", type: "image/x-icon" },
-    ],
-    apple: [
-      { url: "/apple-icon.png", type: "image/png", sizes: "180x180" },
-      { url: "/api/pwa-icon/180", type: "image/png", sizes: "180x180" },
-    ],
+    shortcut: [{ url: "/icons/ravaj.ico", type: "image/x-icon" }],
   },
   appleWebApp: {
     capable: true,
