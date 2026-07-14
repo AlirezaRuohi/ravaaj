@@ -12,6 +12,13 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import {
+  clearPendingEmailCodeSession,
+  readPendingEmailCodeSession,
+  savePendingEmailCodeSession,
+  secondsUntil,
+  SIGN_IN_EMAIL_CODE_SESSION_KEY,
+} from "@/lib/auth/client-email-code-session";
+import {
   ArrowLeft,
   Loader2,
   Mail,
@@ -151,17 +158,34 @@ export default function AuthModal({
 
   useEffect(() => {
     if (!open) return;
+    const pending = readPendingEmailCodeSession(SIGN_IN_EMAIL_CODE_SESSION_KEY);
 
-    queueMicrotask(() => setMode("mobile"));
-    queueMicrotask(() => setStep("phone"));
-    queueMicrotask(() => setPhone(""));
-    queueMicrotask(() => setEmail(""));
-    queueMicrotask(() => setOtp(Array(OTP_LENGTH).fill("")));
-    queueMicrotask(() => setDevCode(""));
-    queueMicrotask(() => setRequestId(undefined));
-    queueMicrotask(() => setSecondsLeft(0));
-    queueMicrotask(() => setLoading(false));
-    queueMicrotask(() => setError(""));
+    queueMicrotask(() => {
+      setOtp(Array(OTP_LENGTH).fill(""));
+      setDevCode("");
+      setLoading(false);
+      setError("");
+
+      if (pending) {
+        setMode("email");
+        setStep("otp");
+        setPhone("");
+        setEmail(pending.email);
+        setRequestId(pending.requestId);
+        setSecondsLeft(secondsUntil(pending.resendAt));
+        if (secondsUntil(pending.expiresAt) === 0) {
+          setError("اعتبار کد قبلی تمام شده است؛ برای دریافت کد تازه، ارسال دوباره را بزن.");
+        }
+        return;
+      }
+
+      setMode("mobile");
+      setStep("phone");
+      setPhone("");
+      setEmail("");
+      setRequestId(undefined);
+      setSecondsLeft(0);
+    });
   }, [open]);
 
   useEffect(() => {
@@ -231,11 +255,23 @@ export default function AuthModal({
         throw new Error(data.message || "ارسال کد با خطا روبه‌رو شد.");
       }
 
+      const now = Date.now();
+      const expiresIn = Math.max(60, Number(data.expiresIn) || DEFAULT_EXPIRES_IN);
       setRequestId(data.requestId);
-      setSecondsLeft(data.expiresIn ?? DEFAULT_EXPIRES_IN);
+      setSecondsLeft(expiresIn);
       setOtp(Array(OTP_LENGTH).fill(""));
       setDevCode(data.devCode ?? "");
       setStep("otp");
+      if (mode === "email") {
+        savePendingEmailCodeSession(SIGN_IN_EMAIL_CODE_SESSION_KEY, {
+          email: normalizedEmail,
+          expiresAt: now + expiresIn * 1_000,
+          resendAt: now + expiresIn * 1_000,
+          requestId: data.requestId,
+        });
+      } else {
+        clearPendingEmailCodeSession(SIGN_IN_EMAIL_CODE_SESSION_KEY);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "ارسال کد با خطا روبه‌رو شد.");
     } finally {
@@ -275,6 +311,7 @@ export default function AuthModal({
         throw new Error(data.message || "کد واردشده صحیح نیست.");
       }
 
+      if (mode === "email") clearPendingEmailCodeSession(SIGN_IN_EMAIL_CODE_SESSION_KEY);
       onSuccess?.(data);
 
       if (data.redirectTo) {
@@ -597,6 +634,7 @@ export default function AuthModal({
                         onKeyDown={(event) => handleOtpKeyDown(index, event)}
                         onPaste={pasteOtp}
                         inputMode="numeric"
+                        autoComplete={index === 0 ? "one-time-code" : "off"}
                         maxLength={1}
                         className="h-14 w-11 rounded-[20px] border border-slate-200 bg-white text-center text-[22px] font-black text-slate-950 outline-none shadow-[0_10px_28px_rgba(43,31,93,0.05)] transition-all duration-300 focus:border-violet-300 focus:ring-4 focus:ring-violet-100 sm:h-16 sm:w-14 sm:rounded-[22px] md:h-12 md:w-11 md:rounded-[18px] md:text-[20px] lg:h-16 lg:w-14 lg:rounded-[22px] lg:text-[22px]"
                       />
@@ -607,6 +645,8 @@ export default function AuthModal({
                     <button
                       type="button"
                       onClick={() => {
+                        if (mode === "email") clearPendingEmailCodeSession(SIGN_IN_EMAIL_CODE_SESSION_KEY);
+                        setOtp(Array(OTP_LENGTH).fill(""));
                         setStep("phone");
                         setError("");
                       }}

@@ -1,7 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { KeyRound, Loader2, LockKeyhole, Mail, ShieldCheck } from "lucide-react";
+import {
+  ADMIN_EMAIL_CODE_SESSION_KEY,
+  clearPendingEmailCodeSession,
+  readPendingEmailCodeSession,
+  savePendingEmailCodeSession,
+  secondsUntil,
+} from "@/lib/auth/client-email-code-session";
 
 export default function AdminLoginPage() {
   const [email, setEmail] = useState("");
@@ -10,10 +17,42 @@ export default function AdminLoginPage() {
   const [mfaCode, setMfaCode] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [mfaExpiresAt, setMfaExpiresAt] = useState<number | null>(null);
+  const [clock, setClock] = useState(() => Date.now());
+
+  useEffect(() => {
+    const pending = readPendingEmailCodeSession(ADMIN_EMAIL_CODE_SESSION_KEY);
+    if (!pending?.challengeId || secondsUntil(pending.expiresAt) === 0) {
+      if (pending) clearPendingEmailCodeSession(ADMIN_EMAIL_CODE_SESSION_KEY);
+      return;
+    }
+
+    queueMicrotask(() => {
+      setEmail(pending.email);
+      setChallengeId(pending.challengeId ?? "");
+      setMfaExpiresAt(pending.expiresAt);
+      setClock(Date.now());
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!challengeId || !mfaExpiresAt) return;
+    const timer = window.setInterval(() => setClock(Date.now()), 1_000);
+    return () => window.clearInterval(timer);
+  }, [challengeId, mfaExpiresAt]);
+
+  const mfaSecondsLeft = mfaExpiresAt
+    ? Math.max(0, Math.ceil((mfaExpiresAt - clock) / 1_000))
+    : 0;
 
   async function submit() {
     if (!challengeId && (!email || !password)) {
       setError("ایمیل و رمز عبور را وارد کن.");
+      return;
+    }
+    if (challengeId && mfaSecondsLeft === 0) {
+      clearPendingEmailCodeSession(ADMIN_EMAIL_CODE_SESSION_KEY);
+      setError("کد دومرحله‌ای منقضی شده است؛ دوباره با ایمیل و رمز عبور وارد شو.");
       return;
     }
     if (challengeId && !/^\d{6}$/.test(mfaCode)) {
@@ -32,10 +71,22 @@ export default function AdminLoginPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.message || "ورود ناموفق بود.");
       if (data.mfaRequired && data.challengeId) {
+        const now = Date.now();
+        const expiresIn = Math.max(60, Number(data.expiresIn) || 300);
+        const expiresAt = now + expiresIn * 1_000;
         setChallengeId(data.challengeId);
         setPassword("");
+        setMfaExpiresAt(expiresAt);
+        setClock(now);
+        savePendingEmailCodeSession(ADMIN_EMAIL_CODE_SESSION_KEY, {
+          email: email.trim().toLowerCase(),
+          challengeId: data.challengeId,
+          expiresAt,
+          resendAt: expiresAt,
+        });
         return;
       }
+      clearPendingEmailCodeSession(ADMIN_EMAIL_CODE_SESSION_KEY);
       window.location.href = data.redirectTo || "/admin";
     } catch (err) {
       setError(err instanceof Error ? err.message : "ورود ناموفق بود.");
@@ -52,7 +103,12 @@ export default function AdminLoginPage() {
             <ShieldCheck className="h-7 w-7" />
           </div>
           <h1 className="text-xl font-black text-slate-900">{challengeId ? "تایید دومرحله‌ای" : "ورود مدیریت رواج"}</h1>
-          <p className="mt-1 text-xs font-bold text-slate-500">{challengeId ? "کد ارسال‌شده به ایمیل مدیر را وارد کنید." : "این بخش فقط برای ادمین‌هاست."}</p>
+          <p className="mt-1 text-xs font-bold text-slate-500">{challengeId ? `کد ارسال‌شده به ${email || "ایمیل مدیر"} را وارد کنید.` : "این بخش فقط برای ادمین‌هاست."}</p>
+          {challengeId && mfaSecondsLeft > 0 ? (
+            <p dir="ltr" className="mt-2 text-xs font-black text-violet-700">
+              {Math.floor(mfaSecondsLeft / 60)}:{String(mfaSecondsLeft % 60).padStart(2, "0")}
+            </p>
+          ) : null}
         </div>
 
         {challengeId ? (
@@ -106,7 +162,7 @@ export default function AdminLoginPage() {
         <button
           type="button"
           onClick={submit}
-          disabled={loading}
+          disabled={loading || (Boolean(challengeId) && mfaSecondsLeft === 0)}
           className="inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-violet-700 text-sm font-black text-white transition hover:bg-violet-800 disabled:opacity-60"
         >
           {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : null}
@@ -114,7 +170,7 @@ export default function AdminLoginPage() {
         </button>
 
         {challengeId ? (
-          <button type="button" onClick={() => { setChallengeId(""); setMfaCode(""); setError(""); }} className="mt-3 w-full cursor-pointer text-xs font-black text-slate-500 hover:text-violet-700">
+          <button type="button" onClick={() => { clearPendingEmailCodeSession(ADMIN_EMAIL_CODE_SESSION_KEY); setChallengeId(""); setMfaCode(""); setMfaExpiresAt(null); setError(""); }} className="mt-3 w-full cursor-pointer text-xs font-black text-slate-500 hover:text-violet-700">
             بازگشت و ورود دوباره
           </button>
         ) : null}

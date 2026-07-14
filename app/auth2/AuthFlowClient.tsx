@@ -17,6 +17,7 @@ import {
   LockKeyhole,
   Mail,
   Phone,
+  RefreshCw,
   Rocket,
   SendHorizontal,
   User,
@@ -24,6 +25,13 @@ import {
 } from "lucide-react";
 import { normalizeIranPhone, validatePhone } from "@/lib/auth/phone";
 import { normalizeEmail, validateEmail } from "@/lib/auth/identity";
+import {
+  clearPendingEmailCodeSession,
+  readPendingEmailCodeSession,
+  savePendingEmailCodeSession,
+  secondsUntil,
+  SIGN_IN_EMAIL_CODE_SESSION_KEY,
+} from "@/lib/auth/client-email-code-session";
 
 type AuthMode = "mobile" | "email";
 type AuthStep = "login" | "verify" | "profile" | "success";
@@ -173,12 +181,35 @@ export default function AuthFlowClient() {
   const [referralCode, setReferralCode] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [resendIn, setResendIn] = useState(0);
 
   // اگر کاربر با لینکِ دعوت آمده باشد، کدش در کوکیِ ravaj_ref است؛ فیلد را با آن پر می‌کنیم.
   useEffect(() => {
     const m = document.cookie.match(/(?:^|;\s*)ravaj_ref=([^;]+)/);
     if (m) queueMicrotask(() => setReferralCode(decodeURIComponent(m[1]).toUpperCase()));
   }, []);
+
+  useEffect(() => {
+    const pending = readPendingEmailCodeSession(SIGN_IN_EMAIL_CODE_SESSION_KEY);
+    if (!pending) return;
+
+    queueMicrotask(() => {
+      setMode("email");
+      setEmail(pending.email);
+      setCode(Array(OTP_LENGTH).fill(""));
+      setStep("verify");
+      setResendIn(secondsUntil(pending.resendAt));
+      if (secondsUntil(pending.expiresAt) === 0) {
+        setError("اعتبار کد قبلی تمام شده است؛ برای دریافت کد تازه، ارسال دوباره را بزن.");
+      }
+    });
+  }, []);
+
+  useEffect(() => {
+    if (resendIn <= 0) return;
+    const timer = window.setInterval(() => setResendIn((value) => Math.max(0, value - 1)), 1_000);
+    return () => window.clearInterval(timer);
+  }, [resendIn]);
 
   const isSuccess = step === "success";
   const normalizedPhone = normalizeIranPhone(phone);
@@ -205,9 +236,22 @@ export default function AuthFlowClient() {
       });
       const data = await res.json();
       if (!res.ok || !data.ok) throw new Error(data.message || "ارسال کد با خطا روبه‌رو شد.");
+      const now = Date.now();
+      const expiresIn = Math.max(60, Number(data.expiresIn) || 300);
       setDevCode(data.devCode ?? "");
       setCode(Array(OTP_LENGTH).fill(""));
+      setResendIn(60);
       setStep("verify");
+      if (mode === "email") {
+        savePendingEmailCodeSession(SIGN_IN_EMAIL_CODE_SESSION_KEY, {
+          email: identifier,
+          expiresAt: now + expiresIn * 1_000,
+          resendAt: now + 60_000,
+          requestId: typeof data.requestId === "string" ? data.requestId : undefined,
+        });
+      } else {
+        clearPendingEmailCodeSession(SIGN_IN_EMAIL_CODE_SESSION_KEY);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "ارسال کد با خطا روبه‌رو شد.");
     } finally {
@@ -236,6 +280,7 @@ export default function AuthFlowClient() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.message || "کد واردشده صحیح نیست.");
+      if (mode === "email") clearPendingEmailCodeSession(SIGN_IN_EMAIL_CODE_SESSION_KEY);
       if (data.user?.profileCompleted) {
         setStep("success");
         window.setTimeout(() => (window.location.href = initialRedirectTarget()), 900);
@@ -340,16 +385,22 @@ export default function AuthFlowClient() {
 
                 <div className="grid grid-cols-5 gap-2 sm:gap-3" dir="ltr">
                   {code.map((value, index) => (
-                    <input key={index} inputMode="numeric" maxLength={1} value={value} onChange={(e) => { const next = [...code]; next[index] = e.target.value.replace(/\D/g, "").slice(0, 1); setCode(next); if (error) setError(""); }} className="h-12 rounded-2xl border border-violet-200 bg-white text-center text-xl font-black text-slate-950 shadow-sm shadow-violet-100 outline-none focus:border-violet-600 focus:ring-4 focus:ring-violet-100 sm:h-14" />
+                    <input key={index} aria-label={`رقم ${index + 1} کد تایید`} inputMode="numeric" autoComplete={index === 0 ? "one-time-code" : "off"} maxLength={1} value={value} onChange={(e) => { const next = [...code]; next[index] = e.target.value.replace(/\D/g, "").slice(0, 1); setCode(next); if (error) setError(""); }} className="h-12 rounded-2xl border border-violet-200 bg-white text-center text-xl font-black text-slate-950 shadow-sm shadow-violet-100 outline-none focus:border-violet-600 focus:ring-4 focus:ring-violet-100 sm:h-14" />
                   ))}
                 </div>
 
                 <button type="button" onClick={verify} disabled={loading} className="group relative mt-4 inline-flex w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-2xl bg-gradient-to-l from-violet-900 via-violet-700 to-purple-600 px-6 py-3.5 text-sm font-black text-white shadow-xl shadow-violet-200 transition hover:-translate-y-0.5 disabled:opacity-60">
                   {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <ArrowLeft className="h-5 w-5" />} تایید و ادامه
                 </button>
-                <button type="button" onClick={() => { setStep("login"); setError(""); }} className="mx-auto mt-3 inline-flex cursor-pointer items-center justify-center gap-2 rounded-2xl border border-violet-200 bg-white px-7 py-2.5 text-sm font-extrabold text-slate-500 transition hover:bg-violet-50 hover:text-violet-700">
-                  {mode === "email" ? "تغییر ایمیل" : "تغییر شماره"} <ArrowLeft className="h-4 w-4" />
-                </button>
+                <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+                  <button type="button" onClick={() => { if (mode === "email") clearPendingEmailCodeSession(SIGN_IN_EMAIL_CODE_SESSION_KEY); setCode(Array(OTP_LENGTH).fill("")); setStep("login"); setError(""); }} className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-2xl border border-violet-200 bg-white px-4 py-2.5 text-xs font-extrabold text-slate-500 transition hover:bg-violet-50 hover:text-violet-700">
+                    {mode === "email" ? "تغییر ایمیل" : "تغییر شماره"}
+                  </button>
+                  <button type="button" onClick={requestOtp} disabled={loading || resendIn > 0} className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-2xl border border-violet-200 bg-violet-50 px-4 py-2.5 text-xs font-extrabold text-violet-700 transition hover:bg-violet-100 disabled:cursor-not-allowed disabled:opacity-55">
+                    <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+                    {resendIn > 0 ? `ارسال دوباره تا ${resendIn} ثانیه` : "ارسال دوباره کد"}
+                  </button>
+                </div>
                 <ErrorBox error={error} />
               </div>
             ) : null}
