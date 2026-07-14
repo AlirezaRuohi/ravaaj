@@ -770,6 +770,13 @@ export default function AccountDashboardPanel() {
     city: "",
     bio: "",
   });
+  const [savedForm, setSavedForm] = useState({
+    name: "",
+    username: "",
+    email: "",
+    city: "",
+    bio: "",
+  });
   const [saving, setSaving] = useState(false);
   const [emailDraft, setEmailDraft] = useState("");
   const [emailCode, setEmailCode] = useState("");
@@ -816,13 +823,15 @@ export default function AccountDashboardPanel() {
 
   useEffect(() => scheduleEffectTask(() => {
     if (!user) return;
-    setForm({
+    const nextForm = {
       name: user.name ?? "",
       username: user.username ?? "",
       email: user.email ?? "",
       city: user.city ?? "",
       bio: user.bio ?? "",
-    });
+    };
+    setForm(nextForm);
+    setSavedForm(nextForm);
     setEmailDraft(user.email ?? "");
     setEmailStep("idle");
     setEmailCode("");
@@ -848,6 +857,14 @@ export default function AccountDashboardPanel() {
       })
       .catch(() => {});
   }, []);
+
+  const normalizeProfileValue = (value: string | null | undefined) => (value ?? "").trim();
+  const isProfileDirty = (
+    normalizeProfileValue(form.name) !== normalizeProfileValue(savedForm.name)
+    || normalizeProfileValue(form.username) !== normalizeProfileValue(savedForm.username)
+    || normalizeProfileValue(form.city) !== normalizeProfileValue(savedForm.city)
+    || (form.bio ?? "") !== (savedForm.bio ?? "")
+  );
 
   const userName = form.name.trim() || user?.name?.trim() || "—";
   const baseSelected = selectedAvatarId.replace(/:i$/, "");
@@ -890,8 +907,20 @@ export default function AccountDashboardPanel() {
         });
         return;
       }
+      const savedUser = data.user;
+      if (savedUser) {
+        const nextForm = {
+          name: savedUser.name ?? "",
+          username: savedUser.username ?? "",
+          email: savedUser.email ?? "",
+          city: savedUser.city ?? "",
+          bio: savedUser.bio ?? "",
+        };
+        setForm(nextForm);
+        setSavedForm(nextForm);
+      }
       showDashboardToast({ type: "success", title: "پروفایل ذخیره شد" });
-      refresh();
+      await refresh();
     } catch {
       const message = "ذخیره ناموفق بود. اتصال را بررسی کن.";
       showDashboardToast({
@@ -1258,7 +1287,7 @@ export default function AccountDashboardPanel() {
                 <button
                   type="button"
                   onClick={() => saveProfile()}
-                  disabled={saving}
+                  disabled={saving || !isProfileDirty}
                   className="group relative min-h-[52px] flex-1 overflow-hidden rounded-[20px] bg-gradient-to-l from-violet-700 to-purple-500 text-sm font-black text-white shadow-[0_18px_38px_rgba(124,58,237,0.22)] transition hover:-translate-y-0.5 disabled:opacity-60"
                 >
                   <span className="relative">
@@ -1267,17 +1296,9 @@ export default function AccountDashboardPanel() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
-                    if (user)
-                      setForm({
-                        name: user.name ?? "",
-                        username: user.username ?? "",
-                        email: user.email ?? "",
-                        city: user.city ?? "",
-                        bio: user.bio ?? "",
-                      });
-                  }}
-                  className="min-h-[52px] flex-1 rounded-[20px] border border-violet-100 bg-white text-sm font-black text-slate-600 transition hover:-translate-y-0.5 hover:bg-violet-50 hover:text-violet-700"
+                  onClick={() => setForm(savedForm)}
+                  disabled={!isProfileDirty || saving}
+                  className="min-h-[52px] flex-1 rounded-[20px] border border-violet-100 bg-white text-sm font-black text-slate-600 transition hover:-translate-y-0.5 hover:bg-violet-50 hover:text-violet-700 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:bg-white disabled:hover:text-slate-600"
                 >
                   لغو تغییرات
                 </button>

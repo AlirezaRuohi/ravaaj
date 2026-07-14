@@ -851,7 +851,7 @@ function ReactionsBar({ reactions, slug }: { reactions: ProductReaction[]; slug:
       });
       const data = await response.json().catch(() => ({})) as { message?: string; error?: string };
       if (response.status === 401) {
-        window.location.assign(`/auth?next=${encodeURIComponent(`/products/${slug}`)}`);
+        window.location.assign(`/auth2?next=${encodeURIComponent(`/products/${slug}`)}`);
         return;
       }
       if (!response.ok) throw new Error(data.message || data.error || "ثبت واکنش ناموفق بود.");
@@ -1344,7 +1344,7 @@ function DiscussionsTab({ discussions, slug, onDiscussionAdded, onDiscussionRemo
         credentials: "include",
       });
       if (res.status === 401) {
-        window.location.href = "/auth";
+        window.location.href = `/auth2?next=${encodeURIComponent(window.location.pathname + window.location.search + window.location.hash)}`;
         return;
       }
       const data = await res.json();
@@ -2097,7 +2097,7 @@ export default function RavajProductDetailPage({ product, initialInteraction }: 
 
   const handleVoteButtonClick = () => {
     if (!interaction.loggedIn) {
-      window.location.href = "/auth"; // only registered users can vote
+      window.location.href = `/auth2?next=${encodeURIComponent(window.location.pathname + window.location.search + window.location.hash)}`; // only registered users can vote
       return;
     }
     interaction.toggle("vote"); // toggle: کلیک دوباره رای را پس می‌گیرد

@@ -1379,7 +1379,7 @@ export default function NeedDetailsPage() {
       try {
         localStorage.setItem("ravaj_pending_interact", JSON.stringify({ entityType: "need", slug, type }));
       } catch {}
-      window.location.href = "/auth";
+      window.location.href = `/auth2?next=${encodeURIComponent(window.location.pathname + window.location.search + window.location.hash)}`;
       return;
     }
     interaction.toggle(type);
@@ -1760,7 +1760,7 @@ export default function NeedDetailsPage() {
     if (need.ownerPreview) return;
     fetch(`/api/needs/${encodeURIComponent(slug ?? "")}/tester`, { method: "POST", credentials: "include" })
       .then(async (r) => {
-        if (r.status === 401) { window.location.href = "/auth"; return null; }
+        if (r.status === 401) { window.location.href = `/auth2?next=${encodeURIComponent(window.location.pathname + window.location.search + window.location.hash)}`; return null; }
         return r.json();
       })
       .then((data) => {
@@ -1838,7 +1838,7 @@ export default function NeedDetailsPage() {
         body: JSON.stringify({ question: text, tag: newCommentTag }),
       });
       if (res.status === 401) {
-        window.location.href = "/auth";
+        window.location.href = `/auth2?next=${encodeURIComponent(window.location.pathname + window.location.search + window.location.hash)}`;
         return;
       }
       const data = await res.json();
@@ -1873,7 +1873,7 @@ export default function NeedDetailsPage() {
     if (!replyId && target?.dbId) {
       fetch(`/api/needs/${encodeURIComponent(slug ?? "")}/discussions/${encodeURIComponent(target.dbId)}/like`, { method: "POST", credentials: "include" })
         .then((r) => {
-          if (r.status === 401) window.location.href = "/auth";
+          if (r.status === 401) window.location.href = `/auth2?next=${encodeURIComponent(window.location.pathname + window.location.search + window.location.hash)}`;
         })
         .catch(() => {});
     }
@@ -2842,7 +2842,7 @@ export default function NeedDetailsPage() {
                 <div className="mb-4 rounded-2xl border border-rose-100 bg-rose-50 px-4 py-3 text-xs font-black leading-6 text-rose-700">
                   {connectionError}
                   {connectionRequiresLogin ? (
-                    <Link href="/auth" className="mr-2 inline-flex rounded-xl bg-rose-600 px-3 py-1.5 text-white">ورود به حساب</Link>
+                    <Link href={`/auth2?next=${encodeURIComponent(`/needs/${slug}`)}`} className="mr-2 inline-flex rounded-xl bg-rose-600 px-3 py-1.5 text-white">ورود به حساب</Link>
                   ) : null}
                 </div>
               ) : null}

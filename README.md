@@ -124,8 +124,10 @@ verify امضای Provider و reconciliation، همان رجیستری و UI ا�
 ## انتشار روی Vercel
 
 متغیرهای `DATABASE_URL`، `DIRECT_URL`، `REDIS_URL`، `SESSION_SECRET`، `NEXT_PUBLIC_SITE_URL`،
-`SMS_IR_API_KEY` و برای ورود ایمیلی `RESEND_API_KEY`، `EMAIL_OTP_FROM` و
-`CONTACT_NOTIFICATION_TO` را در Vercel تنظیم کنید. مقدار
+`SMS_IR_API_KEY` و برای ورود ایمیلی `RESEND_API_KEY` و `EMAIL_OTP_FROM` را در
+Vercel تنظیم کنید. ورود ایمیلی با آماده‌بودن Resend فعال می‌شود، مگر اینکه
+`EMAIL_LOGIN_ENABLED=false` تنظیم شده باشد. برای فرم تماس نیز `CONTACT_NOTIFICATION_TO`
+لازم است. مقدار
 `NEXT_PUBLIC_SITE_URL` باید `https://rawag.ir` باشد. Migration دیگر هنگام Build اجرا نمی‌شود؛
 پیش از انتشار نسخه دارای Migration، `yarn release` را با متغیرهای Production در یک Job امن اجرا کنید.
 Workflow دستی `.github/workflows/release-database.yml` برای همین کار وجود دارد؛ Migration هرگز داخل
@@ -154,7 +156,7 @@ readiness کامل را با هدر `Authorization: Bearer <HEALTHCHECK_SECRET>`
 `yarn media:repair` را اجرا کنید. Repair فایل حذف‌شده را بازسازی نمی‌کند؛ اگر همان تصویر لازم است،
 پس از Repair آن را از فرم محصول دوباره آپلود کنید. خطاهای جدید تصویر در پنل Incident ثبت می‌شوند.
 
-منبع تمام آیکون‌های برند `public/icons/ravaj.svg` است. مسیرهای PNG مربوط به PWA و
-Apple Touch Icon در زمان درخواست از همین SVG ساخته می‌شوند؛ بنابراین لوگوی جداگانه‌ای
-نگه‌داری نمی‌شود. پس از تغییر SVG یا انتشار این اصلاح، نسخه نصب‌شده قبلی وب‌اپ را حذف و
+منبع اصلی آیکون برند `public/icons/ravaj.svg` است و
+`public/icons/ravaj.ico` و `/favicon.ico` به‌عنوان fallback مرورگرهای قدیمی و Routeهای
+کش‌شده معرفی شده‌اند. مسیرهای PNG مربوط به PWA نیز در زمان درخواست از SVG ساخته می‌شوند. پس از تغییر SVG یا انتشار این اصلاح، نسخه نصب‌شده قبلی وب‌اپ را حذف و
 دوباره نصب کنید تا cache آیکون سیستم‌عامل نیز تازه شود.

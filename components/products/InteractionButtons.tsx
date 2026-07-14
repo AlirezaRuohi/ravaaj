@@ -47,7 +47,7 @@ export function InteractionButtonsView({ state, pending, needLogin, toggle }: In
       {needLogin ? (
         <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-bold text-amber-700">
           برای حمایت/ذخیره/دنبال‌کردن ابتدا{" "}
-          <Link href="/auth" className="underline">
+          <Link href="/auth2" className="underline">
             وارد شو
           </Link>
           . بعد از ورود همین انتخابت ذخیره می‌شود.

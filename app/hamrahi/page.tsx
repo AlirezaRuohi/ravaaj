@@ -1138,7 +1138,7 @@ function FeaturedInvitation({ invitation }: { invitation: Invitation }) {
       try {
         localStorage.setItem("ravaj_pending_interact", JSON.stringify({ entityType: "campaign", slug: invitation.slug, type: "support" }));
       } catch {}
-      window.location.href = "/auth";
+      window.location.href = `/auth2?next=${encodeURIComponent(window.location.pathname + window.location.search + window.location.hash)}`;
       return;
     }
     interaction.toggle("support");
@@ -1268,7 +1268,7 @@ function InvitationCard({ invitation }: { invitation: Invitation }) {
       try {
         localStorage.setItem("ravaj_pending_interact", JSON.stringify({ entityType: "campaign", slug: invitation.slug, type }));
       } catch {}
-      window.location.href = "/auth";
+      window.location.href = `/auth2?next=${encodeURIComponent(window.location.pathname + window.location.search + window.location.hash)}`;
       return;
     }
     interaction.toggle(type);

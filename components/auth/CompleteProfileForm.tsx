@@ -74,7 +74,7 @@ export default function CompleteProfileForm({
   // اگر کاربر با لینکِ دعوت آمده باشد، کدش در کوکیِ ravaj_ref است؛ فیلد را با آن پر می‌کنیم.
   useEffect(() => {
     const m = document.cookie.match(/(?:^|;\s*)ravaj_ref=([^;]+)/);
-    if (m) setReferralCode(decodeURIComponent(m[1]).toUpperCase());
+    if (m) queueMicrotask(() => setReferralCode(decodeURIComponent(m[1]).toUpperCase()));
   }, []);
 
   async function submitProfile(event: FormEvent<HTMLFormElement>) {

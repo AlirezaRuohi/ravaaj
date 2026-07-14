@@ -1,6 +1,5 @@
-import { redirect } from "next/navigation";
+import AuthFlowClient from "./AuthFlowClient";
 
-// مسیر ورود واحد رواج اکنون /auth است. این مسیر قدیمی برای سازگاری ریدایرکت می‌شود.
-export default function Auth2RedirectPage() {
-  redirect("/auth");
+export default function Auth2Page() {
+  return <AuthFlowClient />;
 }

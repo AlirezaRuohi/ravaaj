@@ -15,7 +15,7 @@ export const metadata: Metadata = {
   authors: [{ name: "رواج" }],
   category: "ورود و حساب کاربری",
   alternates: {
-    canonical: "/auth",
+    canonical: "/auth2",
   },
   openGraph: {
     siteName: "رواج",

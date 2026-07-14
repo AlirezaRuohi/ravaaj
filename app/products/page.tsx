@@ -1467,7 +1467,7 @@ const ProductCard = memo(function ProductCard({ product }: { product: Product })
       try {
         localStorage.setItem("ravaj_pending_interact", JSON.stringify({ entityType: "product", slug: product.slug, type }));
       } catch {}
-      window.location.href = "/auth";
+      window.location.href = `/auth2?next=${encodeURIComponent(window.location.pathname + window.location.search + window.location.hash)}`;
       return;
     }
     interaction.toggle(type);

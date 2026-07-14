@@ -4,6 +4,7 @@ import { createOtp, deleteOtp } from "@/lib/auth/otp";
 import { validateAuthIdentity } from "@/lib/auth/identity";
 import { canExposeDevelopmentOtp, deliverOtp } from "@/lib/auth/delivery";
 import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
+import { isEmailLoginEnabled } from "@/lib/config/email-features";
 
 export async function POST(request: Request) {
   try {
@@ -13,6 +14,17 @@ export async function POST(request: Request) {
 
     if (!result.ok) {
       return NextResponse.json({ ok: false, message: result.message }, { status: 400 });
+    }
+
+    if (result.channel === "email" && !isEmailLoginEnabled()) {
+      return NextResponse.json(
+        {
+          ok: false,
+          message:
+            "ورود با ایمیل هنوز روی سرور فعال نشده است. RESEND_API_KEY و EMAIL_OTP_FROM را تنظیم کن و EMAIL_LOGIN_ENABLED را false نگذار.",
+        },
+        { status: 503 },
+      );
     }
 
     const ipLimit = await consumeRateLimit({

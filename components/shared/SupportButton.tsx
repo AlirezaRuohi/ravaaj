@@ -34,7 +34,8 @@ export default function SupportButton({
     e.preventDefault();
     e.stopPropagation();
     if (needLogin) {
-      window.location.href = "/auth";
+      const next = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+      window.location.assign(`/auth2?next=${encodeURIComponent(next)}`);
       return;
     }
     void toggle(type);

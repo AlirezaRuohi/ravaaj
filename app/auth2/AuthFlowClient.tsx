@@ -31,6 +31,16 @@ type Role = "explorer" | "maker" | "both";
 
 const OTP_LENGTH = 5;
 
+function initialRedirectTarget() {
+  if (typeof window === "undefined") return "/";
+  const requestedNext = new URLSearchParams(window.location.search).get("next");
+  return requestedNext?.startsWith("/")
+    && !requestedNext.startsWith("//")
+    && !requestedNext.startsWith("/auth")
+    ? requestedNext
+    : "/";
+}
+
 const images = {
   hero: "/images/auth/rawag-auth-hero.webp",
   success: "/images/auth/auth-success.webp",
@@ -167,7 +177,7 @@ export default function AuthFlowClient() {
   // اگر کاربر با لینکِ دعوت آمده باشد، کدش در کوکیِ ravaj_ref است؛ فیلد را با آن پر می‌کنیم.
   useEffect(() => {
     const m = document.cookie.match(/(?:^|;\s*)ravaj_ref=([^;]+)/);
-    if (m) setReferralCode(decodeURIComponent(m[1]).toUpperCase());
+    if (m) queueMicrotask(() => setReferralCode(decodeURIComponent(m[1]).toUpperCase()));
   }, []);
 
   const isSuccess = step === "success";
@@ -228,7 +238,7 @@ export default function AuthFlowClient() {
       if (!res.ok) throw new Error(data.message || "کد واردشده صحیح نیست.");
       if (data.user?.profileCompleted) {
         setStep("success");
-        window.setTimeout(() => (window.location.href = "/me"), 900);
+        window.setTimeout(() => (window.location.href = initialRedirectTarget()), 900);
       } else {
         setStep("profile");
       }
@@ -252,7 +262,7 @@ export default function AuthFlowClient() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.message || "ذخیره مشخصات با خطا روبه‌رو شد.");
       setStep("success");
-      window.setTimeout(() => (window.location.href = "/me"), 900);
+      window.setTimeout(() => (window.location.href = initialRedirectTarget()), 900);
     } catch (err) {
       setError(err instanceof Error ? err.message : "ذخیره مشخصات با خطا روبه‌رو شد.");
     } finally {
@@ -390,10 +400,10 @@ export default function AuthFlowClient() {
                 <div className="relative mx-auto mt-6 grid h-28 w-28 place-items-center rounded-[1.75rem] bg-violet-50 shadow-xl shadow-violet-100">
                   <Check className="relative h-16 w-16 text-violet-700" />
                 </div>
-                <div className="mt-6 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-extrabold text-emerald-700">در حال انتقال به داشبورد...</div>
+                <div className="mt-6 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-extrabold text-emerald-700">در حال بازگشت به صفحه قبلی...</div>
                 <div className="mt-4 grid gap-3">
-                  <Link href="/me" className="group inline-flex cursor-pointer items-center justify-center gap-2 rounded-2xl bg-violet-700 px-6 py-4 text-sm font-extrabold text-white shadow-xl shadow-violet-200 transition hover:-translate-y-1 hover:bg-violet-800">
-                    رفتن به داشبورد <ArrowLeft className="h-5 w-5" />
+                  <Link href={initialRedirectTarget()} className="group inline-flex cursor-pointer items-center justify-center gap-2 rounded-2xl bg-violet-700 px-6 py-4 text-sm font-extrabold text-white shadow-xl shadow-violet-200 transition hover:-translate-y-1 hover:bg-violet-800">
+                    ادامه کاری که شروع کرده بودم <ArrowLeft className="h-5 w-5" />
                   </Link>
                   <Link href="/me?view=product-submit" className="group inline-flex cursor-pointer items-center justify-center gap-2 rounded-2xl border border-violet-200 bg-white px-6 py-4 text-sm font-extrabold text-violet-700 transition hover:-translate-y-1 hover:bg-violet-50">
                     معرفی محصول <Gift className="h-5 w-5" />

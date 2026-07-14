@@ -14,6 +14,7 @@ import { createPortal } from "react-dom";
 import {
   ArrowLeft,
   Loader2,
+  Mail,
   Phone,
   RotateCcw,
   ShieldCheck,
@@ -22,12 +23,14 @@ import {
   X,
 } from "lucide-react";
 
+type AuthMode = "mobile" | "email";
 type AuthStep = "phone" | "otp";
 
 type VerifyResponse = {
   user?: {
     id: string;
-    phone: string;
+    phone?: string | null;
+    email?: string | null;
     profileCompleted?: boolean;
   };
   next?: "complete-profile" | "me";
@@ -98,8 +101,10 @@ export default function AuthModal({
   const [shouldRender, setShouldRender] = useState(open);
   const [isVisible, setIsVisible] = useState(false);
 
+  const [mode, setMode] = useState<AuthMode>("mobile");
   const [step, setStep] = useState<AuthStep>("phone");
   const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState("");
   const [otp, setOtp] = useState<string[]>(Array(OTP_LENGTH).fill(""));
   const [devCode, setDevCode] = useState<string>("");
   const [requestId, setRequestId] = useState<string>();
@@ -110,17 +115,23 @@ export default function AuthModal({
   const otpRefs = useRef<Array<HTMLInputElement | null>>([]);
 
   const normalizedPhone = useMemo(() => normalizeIranPhone(phone), [phone]);
+  const normalizedEmail = useMemo(() => email.trim().toLowerCase(), [email]);
+  const normalizedIdentifier = mode === "email" ? normalizedEmail : normalizedPhone;
   const otpValue = otp.join("");
-  const canRequestOtp = isValidIranPhone(phone) && !loading;
+  const canRequestOtp =
+    (mode === "email"
+      ? /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/i.test(normalizedEmail)
+      : isValidIranPhone(phone))
+    && !loading;
   const canVerifyOtp = otpValue.length === OTP_LENGTH && !loading;
 
   useEffect(() => {
-    setMounted(true);
+    queueMicrotask(() => setMounted(true));
   }, []);
 
   useEffect(() => {
     if (open) {
-      setShouldRender(true);
+      queueMicrotask(() => setShouldRender(true));
 
       const frame = window.requestAnimationFrame(() => {
         setIsVisible(true);
@@ -129,7 +140,7 @@ export default function AuthModal({
       return () => window.cancelAnimationFrame(frame);
     }
 
-    setIsVisible(false);
+    queueMicrotask(() => setIsVisible(false));
 
     const timeout = window.setTimeout(() => {
       setShouldRender(false);
@@ -141,14 +152,16 @@ export default function AuthModal({
   useEffect(() => {
     if (!open) return;
 
-    setStep("phone");
-    setPhone("");
-    setOtp(Array(OTP_LENGTH).fill(""));
-    setDevCode("");
-    setRequestId(undefined);
-    setSecondsLeft(0);
-    setLoading(false);
-    setError("");
+    queueMicrotask(() => setMode("mobile"));
+    queueMicrotask(() => setStep("phone"));
+    queueMicrotask(() => setPhone(""));
+    queueMicrotask(() => setEmail(""));
+    queueMicrotask(() => setOtp(Array(OTP_LENGTH).fill("")));
+    queueMicrotask(() => setDevCode(""));
+    queueMicrotask(() => setRequestId(undefined));
+    queueMicrotask(() => setSecondsLeft(0));
+    queueMicrotask(() => setLoading(false));
+    queueMicrotask(() => setError(""));
   }, [open]);
 
   useEffect(() => {
@@ -186,7 +199,12 @@ export default function AuthModal({
   if (!mounted || !shouldRender) return null;
 
   async function requestOtp() {
-    if (!isValidIranPhone(phone)) {
+    if (mode === "email") {
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/i.test(normalizedEmail)) {
+        setError("ایمیل معتبر وارد کن؛ مثلاً name@example.com");
+        return;
+      }
+    } else if (!isValidIranPhone(phone)) {
       setError("شماره موبایل را به‌صورت صحیح وارد کن.");
       return;
     }
@@ -202,7 +220,8 @@ export default function AuthModal({
         },
         credentials: "include",
         body: JSON.stringify({
-          phone: normalizedPhone,
+          identifier: normalizedIdentifier,
+          channel: mode === "email" ? "email" : "sms",
         }),
       });
 
@@ -241,7 +260,8 @@ export default function AuthModal({
         },
         credentials: "include",
         body: JSON.stringify({
-          phone: normalizedPhone,
+          identifier: normalizedIdentifier,
+          channel: mode === "email" ? "email" : "sms",
           code: otpValue,
           requestId,
         }),
@@ -418,7 +438,9 @@ export default function AuthModal({
             <div className="mb-5 text-center sm:mb-8 md:mb-4 lg:mb-8">
               <div className="mx-auto mb-3 grid h-14 w-14 place-items-center rounded-[22px] bg-violet-50 text-violet-700 sm:h-16 sm:w-16 sm:rounded-[24px] md:mb-2 md:h-12 md:w-12 md:rounded-[20px] lg:mb-4 lg:h-16 lg:w-16 lg:rounded-[24px]">
                 {step === "phone" ? (
-                  <Phone className="h-7 w-7 sm:h-8 sm:w-8 md:h-6 md:w-6 lg:h-8 lg:w-8" />
+                  mode === "email"
+                    ? <Mail className="h-7 w-7 sm:h-8 sm:w-8 md:h-6 md:w-6 lg:h-8 lg:w-8" />
+                    : <Phone className="h-7 w-7 sm:h-8 sm:w-8 md:h-6 md:w-6 lg:h-8 lg:w-8" />
                 ) : (
                   <ShieldCheck className="h-7 w-7 sm:h-8 sm:w-8 md:h-6 md:w-6 lg:h-8 lg:w-8" />
                 )}
@@ -433,7 +455,7 @@ export default function AuthModal({
                       : "text-slate-400"
                   )}
                 >
-                  ۱. شماره
+                  ۱. راه ورود
                 </span>
                 <span
                   className={cn(
@@ -456,34 +478,73 @@ export default function AuthModal({
 
               <p className="mx-auto mt-2 max-w-[380px] text-[12.5px] font-semibold leading-7 text-slate-500 sm:text-[13px] md:mt-1.5 md:max-w-[340px] md:text-[12px] md:leading-6 lg:mt-3 lg:max-w-[380px] lg:text-[13px] lg:leading-7">
                 {step === "phone"
-                  ? "شماره موبایلت را وارد کن. اگر حساب نداشته باشی، حساب رواجت خودکار ساخته می‌شود."
-                  : `کد ۵ رقمی ارسال‌شده به ${normalizedPhone} را وارد کن.`}
+                  ? "با شماره موبایل یا ایمیل وارد شو. اگر حساب نداشته باشی، حساب رواجت خودکار ساخته می‌شود."
+                  : `کد ۵ رقمی ارسال‌شده به ${normalizedIdentifier} را وارد کن.`}
               </p>
             </div>
 
             <div key={step} className="ravaj-auth-step">
               {step === "phone" ? (
                 <div>
+                  <div className="mb-4 grid grid-cols-2 rounded-2xl border border-violet-100 bg-slate-50 p-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMode("mobile");
+                        setError("");
+                      }}
+                      className={cn(
+                        "inline-flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-black transition",
+                        mode === "mobile"
+                          ? "bg-white text-violet-700 shadow-sm ring-1 ring-violet-100"
+                          : "text-slate-500 hover:text-violet-700",
+                      )}
+                    >
+                      <Phone className="h-4 w-4" />
+                      شماره موبایل
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMode("email");
+                        setError("");
+                      }}
+                      className={cn(
+                        "inline-flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-black transition",
+                        mode === "email"
+                          ? "bg-white text-violet-700 shadow-sm ring-1 ring-violet-100"
+                          : "text-slate-500 hover:text-violet-700",
+                      )}
+                    >
+                      <Mail className="h-4 w-4" />
+                      ایمیل
+                    </button>
+                  </div>
+
                   <label className="mb-2 block text-[13px] font-black text-slate-900">
-                    شماره تلفن همراه
+                    {mode === "email" ? "آدرس ایمیل" : "شماره تلفن همراه"}
                   </label>
 
                   <div className="flex h-14 items-center gap-3 rounded-[22px] border border-slate-200 bg-white px-4 shadow-[0_12px_32px_rgba(43,31,93,0.05)] transition-all duration-300 focus-within:border-violet-300 focus-within:ring-4 focus-within:ring-violet-100 md:h-12 md:rounded-[20px] lg:h-14 lg:rounded-[22px]">
-                    <Phone className="h-5 w-5 shrink-0 text-violet-600" />
+                    {mode === "email"
+                      ? <Mail className="h-5 w-5 shrink-0 text-violet-600" />
+                      : <Phone className="h-5 w-5 shrink-0 text-violet-600" />}
 
                     <input
-                      value={phone}
+                      value={mode === "email" ? email : phone}
                       onChange={(event) => {
-                        setPhone(event.target.value);
+                        if (mode === "email") setEmail(event.target.value);
+                        else setPhone(event.target.value);
                         if (error) setError("");
                       }}
                       onKeyDown={(event) => {
                         if (event.key === "Enter") requestOtp();
                       }}
                       dir="ltr"
-                      inputMode="tel"
-                      placeholder="09123456789"
-                      className="min-w-0 flex-1 bg-transparent text-left text-[17px] font-black tracking-[0.08em] text-slate-800 outline-none placeholder:text-right placeholder:tracking-normal placeholder:text-slate-400"
+                      inputMode={mode === "email" ? "email" : "tel"}
+                      autoComplete={mode === "email" ? "email" : "tel"}
+                      placeholder={mode === "email" ? "name@example.com" : "09123456789"}
+                      className="min-w-0 flex-1 bg-transparent text-left text-[17px] font-black tracking-[0.04em] text-slate-800 outline-none placeholder:text-right placeholder:tracking-normal placeholder:text-slate-400"
                     />
                   </div>
 
@@ -551,7 +612,7 @@ export default function AuthModal({
                       }}
                       className="cursor-pointer border-0 bg-transparent text-[12px] font-black text-slate-500 transition-colors duration-300 hover:text-violet-700"
                     >
-                      تغییر شماره
+                      {mode === "email" ? "تغییر ایمیل" : "تغییر شماره"}
                     </button>
 
                     <button
@@ -644,7 +705,7 @@ function AuthSide({
           </h3>
 
           <p className="mx-auto mt-2 max-w-[240px] text-[11.5px] font-semibold leading-6 text-white/75 lg:mt-4 lg:max-w-[340px] lg:text-[14px] lg:leading-7">
-            فقط شماره موبایل و یک کد ۵ رقمی کافی است. بعد از ورود، اگر لازم باشد مشخصاتت را کامل می‌کنی.
+            شماره موبایل یا ایمیل و یک کد ۵ رقمی کافی است. بعد از ورود، اگر لازم باشد مشخصاتت را کامل می‌کنی.
           </p>
         </div>
 

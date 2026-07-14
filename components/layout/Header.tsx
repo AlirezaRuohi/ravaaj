@@ -10,6 +10,7 @@ import { useCurrentUser } from "@/lib/hooks/useCurrentUser";
 import { UserAvatar } from "@/components/UserAvatar";
 import { useHasMounted } from "@/lib/hooks/useHasMounted";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
+import AuthModal from "@/components/auth/AuthModal";
 
 // Dropdowns must escape the header panel (it uses `contain: paint`, which clips
 // descendants), so they render through a portal positioned under the anchor.
@@ -201,8 +202,9 @@ export default function RavajHeader({
 }: RavajHeaderProps) {
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const { user } = useCurrentUser();
+  const { user, refresh } = useCurrentUser();
   const isLoggedIn = Boolean(user);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
   const displayName = user?.name?.trim() || "رواجی";
   const [notifOpen, setNotifOpen] = useState(false);
   const [searchValue, setSearchValue] = useState("");
@@ -716,15 +718,16 @@ export default function RavajHeader({
               </button>
 
               {!isLoggedIn ? (
-                <Link
-                  href="/auth"
+                <button
+                  type="button"
+                  onClick={() => setAuthModalOpen(true)}
                   aria-label="ورود یا ثبت نام در رواج"
                   data-tooltip="ورود یا ثبت‌نام در رواج"
                   className="group hidden h-12 cursor-pointer items-center justify-center gap-2 rounded-[18px] bg-gradient-to-l from-[#5A1FD3] via-[#6424DA] to-[#7A2CF1] px-3 text-xs font-black text-white shadow-[0_18px_45px_rgba(109,40,217,.26)] transition duration-300 hover:shadow-[0_24px_60px_rgba(109,40,217,.36)] focus-visible:outline focus-visible:outline-4 focus-visible:outline-[#D4BBFF] lg:inline-flex min-[1120px]:h-11 min-[1120px]:gap-1.5 min-[1120px]:rounded-[16px] min-[1120px]:px-2.5 min-[1120px]:text-[11px] min-[1280px]:h-12 min-[1280px]:gap-2 min-[1280px]:px-3 min-[1280px]:text-xs min-[1440px]:h-14 min-[1440px]:gap-3 min-[1440px]:rounded-[20px] min-[1440px]:px-4 min-[1440px]:text-sm 2xl:px-6 2xl:text-base"
                 >
                   <span>ورود / ثبت‌نام</span>
                   <UserRound className="h-5 w-5 min-[1440px]:h-6 min-[1440px]:w-6 stroke-[2.3] transition duration-300 group-hover:scale-110" />
-                </Link>
+                </button>
               ) : (
                 <div className="hidden items-center gap-2 lg:flex">
                   <button
@@ -929,11 +932,14 @@ export default function RavajHeader({
 
                 <div className="mt-2 border-t border-[#EEF2F7] pt-2">
                   {!isLoggedIn ? (
-                    <Link
-                      href="/auth"
+                    <button
+                      type="button"
                       aria-label="ورود یا ثبت نام در رواج"
                       data-tooltip="ورود یا ثبت‌نام در رواج"
-                      onClick={() => setIsMenuOpen(false)}
+                      onClick={() => {
+                        setIsMenuOpen(false);
+                        setAuthModalOpen(true);
+                      }}
                       className={`inline-flex w-full cursor-pointer items-center justify-center gap-3 rounded-2xl bg-gradient-to-l from-[#5A1FD3] via-[#6424DA] to-[#7A2CF1] px-4 py-3.5 text-sm font-black text-white shadow-[0_18px_45px_rgba(109,40,217,.22)] transition duration-300 hover:shadow-[0_24px_60px_rgba(109,40,217,.32)] ${
                         isMenuOpen
                           ? "translate-y-0 opacity-100 delay-150"
@@ -942,7 +948,7 @@ export default function RavajHeader({
                     >
                       <span>ورود / ثبت‌نام</span>
                       <UserRound className="h-5 w-5" />
-                    </Link>
+                    </button>
                   ) : (
                     <div
                       className={`flex items-center justify-between gap-2 rounded-2xl bg-[#F5EFFF] p-3 transition duration-300 ${
@@ -976,6 +982,15 @@ export default function RavajHeader({
         </div>
 
       </header>
+
+      <AuthModal
+        open={authModalOpen}
+        onClose={() => setAuthModalOpen(false)}
+        onSuccess={() => {
+          setAuthModalOpen(false);
+          void refresh();
+        }}
+      />
     </>
   );
 }

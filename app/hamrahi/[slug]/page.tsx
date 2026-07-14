@@ -552,7 +552,7 @@ function HeroSummary({ item, onShare, initialInteraction, onSupportChange }: { i
       try {
         localStorage.setItem("ravaj_pending_interact", JSON.stringify({ entityType: "campaign", slug: item.slug, type }));
       } catch {}
-      window.location.href = "/auth";
+      window.location.href = `/auth2?next=${encodeURIComponent(window.location.pathname + window.location.search + window.location.hash)}`;
       return;
     }
     interaction.toggle(type);

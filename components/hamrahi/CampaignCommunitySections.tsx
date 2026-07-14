@@ -77,7 +77,7 @@ export function RoadmapSection({ slug, isOwner }: { slug?: string; isOwner?: boo
         credentials: "include",
         body: JSON.stringify({ kind: "roadmap", ...(editingId ? { id: editingId } : {}), title: title.trim(), description: description.trim(), status }),
       });
-      if (response.status === 401) { window.location.href = "/auth"; return; }
+      if (response.status === 401) { window.location.href = `/auth2?next=${encodeURIComponent(window.location.pathname + window.location.search + window.location.hash)}`; return; }
       const payload = await response.json().catch(() => ({}));
       if (!response.ok || !payload.item) throw new Error(payload.error || "ذخیره مرحله انجام نشد.");
       setStages((current) => {
@@ -202,7 +202,7 @@ export function UpdatesSection({ slug, isOwner }: { slug?: string; isOwner?: boo
         credentials: "include",
         body: JSON.stringify({ ...(editingId ? { id: editingId } : {}), title: title.trim(), body: body.trim() }),
       });
-      if (response.status === 401) { window.location.href = "/auth"; return; }
+      if (response.status === 401) { window.location.href = `/auth2?next=${encodeURIComponent(window.location.pathname + window.location.search + window.location.hash)}`; return; }
       const payload = await response.json().catch(() => ({}));
       if (!response.ok || !payload.update) throw new Error(payload.error || "ذخیره آپدیت انجام نشد.");
       const saved = payload.update as LiveUpdate;
@@ -300,7 +300,7 @@ export function QuestionsSection({ slug, isOwner, fundingModel, refundPolicy }: 
         headers: { "Content-Type": "application/json" }, credentials: "include",
         body: JSON.stringify({ kind: "faq", ...(editingId ? { id: editingId } : {}), q: q.trim(), a: a.trim() }),
       });
-      if (response.status === 401) { window.location.href = "/auth"; return; }
+      if (response.status === 401) { window.location.href = `/auth2?next=${encodeURIComponent(window.location.pathname + window.location.search + window.location.hash)}`; return; }
       const payload = await response.json().catch(() => ({}));
       if (!response.ok || !payload.item) throw new Error(payload.error || "ذخیره پرسش انجام نشد.");
       setItems((current) => editingId ? current.map((item) => item.id === editingId ? payload.item : item) : [...current, payload.item]);
@@ -468,7 +468,7 @@ export function CampaignDiscussions({ slug, isOwner = false, initialClosed = fal
     setError("");
     try {
       const response = await fetch(`/api/hamrahi/${encodeURIComponent(slug)}/discussions`, { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "include", body: JSON.stringify({ question, tag }) });
-      if (response.status === 401) { window.location.href = "/auth"; return; }
+      if (response.status === 401) { window.location.href = `/auth2?next=${encodeURIComponent(window.location.pathname + window.location.search + window.location.hash)}`; return; }
       const payload = await response.json().catch(() => ({}));
       if (!response.ok || !payload.discussion) throw new Error(payload.error || payload.message || "ثبت گفت‌وگو ناموفق بود.");
       setItems((current) => [payload.discussion as CampaignDiscussionItem, ...current]);
@@ -484,7 +484,7 @@ export function CampaignDiscussions({ slug, isOwner = false, initialClosed = fal
     setError("");
     try {
       const response = await fetch(`/api/hamrahi/${encodeURIComponent(slug)}/discussions/${encodeURIComponent(discussion.id)}/replies`, { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "include", body: JSON.stringify({ text: replyText }) });
-      if (response.status === 401) { window.location.href = "/auth"; return; }
+      if (response.status === 401) { window.location.href = `/auth2?next=${encodeURIComponent(window.location.pathname + window.location.search + window.location.hash)}`; return; }
       const payload = await response.json().catch(() => ({}));
       if (!response.ok || !payload.reply) throw new Error(payload.error || "ثبت پاسخ انجام نشد.");
       const reply: CampaignDiscussionReply = { id: String(payload.reply.id ?? `reply-${Date.now()}`), user: String(payload.reply.user ?? "شما"), role: String(payload.reply.role ?? "کاربر"), text: String(payload.reply.text ?? replyText), time: String(payload.reply.time ?? "همین حالا") };
@@ -498,7 +498,7 @@ export function CampaignDiscussions({ slug, isOwner = false, initialClosed = fal
     const willLike = !discussion.likedByMe;
     setItems((current) => current.map((item) => item.id === discussion.id ? { ...item, likedByMe: willLike, likes: Math.max(0, item.likes + (willLike ? 1 : -1)) } : item));
     const response = await fetch(`/api/hamrahi/${encodeURIComponent(slug)}/discussions/${encodeURIComponent(discussion.id)}/like`, { method: "POST", credentials: "include" }).catch(() => null);
-    if (response?.status === 401) { window.location.href = "/auth"; return; }
+    if (response?.status === 401) { window.location.href = `/auth2?next=${encodeURIComponent(window.location.pathname + window.location.search + window.location.hash)}`; return; }
     if (response?.ok) {
       const payload = await response.json();
       setItems((current) => current.map((item) => item.id === discussion.id ? { ...item, likes: payload.likes, likedByMe: payload.liked } : item));

@@ -850,7 +850,7 @@ function NeedCard({ need, index }: { need: Need; index: number }) {
       try {
         localStorage.setItem("ravaj_pending_interact", JSON.stringify({ entityType: "need", slug: need.slug, type }));
       } catch {}
-      window.location.href = "/auth";
+      window.location.href = `/auth2?next=${encodeURIComponent(window.location.pathname + window.location.search + window.location.hash)}`;
       return;
     }
     interaction.toggle(type);
