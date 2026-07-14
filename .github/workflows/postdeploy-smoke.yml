@@ -1,0 +1,29 @@
+name: Post-deploy smoke
+
+on:
+  workflow_dispatch:
+    inputs:
+      base_url:
+        description: Deployment base URL
+        required: true
+        default: https://rawag.ir
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SMOKE_BASE_URL: ${{ inputs.base_url }}
+      HEALTHCHECK_SECRET: ${{ secrets.HEALTHCHECK_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: yarn
+      - run: corepack enable
+      - run: yarn install --frozen-lockfile --ignore-engines
+      - run: yarn postdeploy:smoke

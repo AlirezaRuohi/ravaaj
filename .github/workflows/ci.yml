@@ -51,7 +51,8 @@ jobs:
       - run: corepack enable
       - run: yarn install --frozen-lockfile --ignore-engines
       - run: yarn prisma migrate deploy
-      - run: yarn ci:quality
+      - name: Verify quality and release gates
+        run: yarn ci:quality
       - run: yarn ci:integration
       - run: yarn playwright install --with-deps chromium
       - run: yarn ci:e2e

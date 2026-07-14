@@ -1,6 +1,6 @@
 {
   "framework": "nextjs",
-  "installCommand": "corepack enable && corepack prepare yarn@1.22.22 --activate && yarn install --frozen-lockfile --non-interactive --network-timeout 600000 --ignore-engines",
+  "installCommand": "rm -f package-lock.json && corepack enable && corepack prepare yarn@1.22.22 --activate && yarn install --frozen-lockfile --non-interactive --network-timeout 600000 --ignore-engines",
   "buildCommand": "yarn vercel-build",
   "crons": [
     {
