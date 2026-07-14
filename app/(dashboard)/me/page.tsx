@@ -31,6 +31,7 @@ import { ModalPortal } from "@/components/dashboard/ModalPortal";
 import { useCurrentUser } from "@/lib/hooks/useCurrentUser";
 import { useHasMounted } from "@/lib/hooks/useHasMounted";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
+import { fetchDashboardJson } from "@/lib/dashboard/client-request";
 import { emojiFor } from "@/lib/emoji-icon";
 import { UserAvatar } from "@/components/UserAvatar";
 import { CONTENT_CATEGORIES, NEED_TAG_LIMIT, NEED_TAG_SUGGESTIONS, NEED_URGENCY_OPTIONS, normalizeNeedTags, normalizeNeedUrgency } from "@/lib/content-taxonomy";
@@ -541,10 +542,9 @@ export default function RavajDashboardTabletHeadersFixedPage() {
   useEffect(() => {
     let active = true;
     const loadBadges = () => {
-      fetch("/api/me/nav-badges", { credentials: "include", cache: "no-store" })
-        .then((r) => r.json())
-        .then((d) => { if (active) setNavBadges(d.badges ?? {}); })
-        .catch(() => {});
+      fetchDashboardJson<{ badges?: Record<string, number> }>("/api/me/nav-badges")
+        .then((data) => { if (active) setNavBadges(data.badges ?? {}); })
+        .catch(() => { if (active) setNavBadges({}); });
     };
     const handleNotificationSync = (event: Event) => {
       const detail = (event as CustomEvent<{ notifications?: NotificationBadgeSource[] }>).detail;
@@ -827,12 +827,11 @@ function ForMeDashboardPanel({
   useEffect(() => {
     let active = true;
     const loadOverview = () => {
-      fetch("/api/me/overview", { credentials: "include", cache: "no-store" })
-        .then((r) => (r.ok ? r.json() : Promise.reject(new Error("overview_failed"))))
-        .then((d) => {
+      fetchDashboardJson<{ metrics?: OverviewMetrics; activity?: OverviewActivity[] }>("/api/me/overview")
+        .then((data) => {
           if (!active) return;
-          setMetrics(d.metrics ?? EMPTY_OVERVIEW_METRICS);
-          setActivity(d.activity ?? []);
+          setMetrics(data.metrics ?? EMPTY_OVERVIEW_METRICS);
+          setActivity(data.activity ?? []);
         })
         .catch(() => {
           if (!active) return;
@@ -953,11 +952,10 @@ function ForMeCompactActions() {
 
   useEffect(() => {
     let active = true;
-    fetch("/api/me/shortcuts", { credentials: "include" })
-      .then((r) => r.json())
-      .then((d) => {
+    fetchDashboardJson<{ shortcuts?: ShortcutView[] }>("/api/me/shortcuts")
+      .then((data) => {
         if (!active) return;
-        setViews(Array.isArray(d.shortcuts) && d.shortcuts.length > 0 ? (d.shortcuts as ShortcutView[]) : DEFAULT_SHORTCUTS);
+        setViews(Array.isArray(data.shortcuts) && data.shortcuts.length > 0 ? data.shortcuts : DEFAULT_SHORTCUTS);
       })
       .catch(() => {
         if (active) setViews(DEFAULT_SHORTCUTS);
@@ -7518,17 +7516,20 @@ function DashboardTopbar({
   }, []);
 
   const loadNotifications = useCallback(() => {
-    return fetch("/api/me/notifications", { credentials: "include", cache: "no-store" })
-      .then((r) => r.json())
-      .then((d) => {
-        const items = normalizeUnreadNotifications(d.notifications ?? []);
-        const count = d.unread ?? items.length;
+    return fetchDashboardJson<{ notifications?: TopbarNotif[]; unread?: number }>("/api/me/notifications")
+      .then((data) => {
+        const items = normalizeUnreadNotifications(data.notifications ?? []);
+        const count = data.unread ?? items.length;
         setNotifs(items);
         setUnread(count);
         publishNotificationSnapshot(items, count);
-        return d;
+        return data;
       })
-      .catch(() => null);
+      .catch(() => {
+        setNotifs([]);
+        setUnread(0);
+        return null;
+      });
   }, [publishNotificationSnapshot]);
 
   const notifyNotificationsChanged = (items = notifs, count = unread) => {

@@ -16,11 +16,13 @@ import {
   Box,
   CalendarRange,
   CheckCircle2,
+  ChevronDown,
   Globe2,
   Heart,
   LoaderCircle,
   LockKeyhole,
   Mail,
+  MapPin,
   Pencil,
   Phone,
   Send,
@@ -41,9 +43,11 @@ import {
   type UploadRule,
 } from "@/components/media/UploadRulesDialog";
 import { showDashboardToast } from "@/components/dashboard/DashboardToast";
+import { ModalPortal } from "@/components/dashboard/ModalPortal";
 import { useHasMounted } from "@/lib/hooks/useHasMounted";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import { toEnglishDigits } from "@/lib/auth/phone";
+import { IRAN_PROVINCES, citiesForProvince, formatIranLocation, parseIranLocation } from "@/lib/iran-locations";
 
 type Tone = "violet" | "emerald" | "orange";
 
@@ -60,67 +64,6 @@ function cn(...classes: Array<string | false | null | undefined>) {
 function toFa(value: number) {
   return value.toLocaleString("fa-IR");
 }
-
-type PendingEmailVerification = {
-  userId: string;
-  email: string;
-  expiresAt: number;
-  resendAt: number;
-};
-
-const EMAIL_VERIFICATION_SESSION_PREFIX = "rawag:account-email-verification";
-const EMAIL_VERIFICATION_STALE_AFTER_MS = 24 * 60 * 60 * 1000;
-
-function emailVerificationStorageKey(userId: string) {
-  return `${EMAIL_VERIFICATION_SESSION_PREFIX}:${userId}`;
-}
-
-function readPendingEmailVerification(userId: string) {
-  if (typeof window === "undefined") return null;
-  try {
-    const raw = window.sessionStorage.getItem(emailVerificationStorageKey(userId));
-    if (!raw) return null;
-    const pending = JSON.parse(raw) as Partial<PendingEmailVerification>;
-    if (
-      pending.userId !== userId
-      || typeof pending.email !== "string"
-      || !Number.isFinite(pending.expiresAt)
-      || !Number.isFinite(pending.resendAt)
-    ) {
-      window.sessionStorage.removeItem(emailVerificationStorageKey(userId));
-      return null;
-    }
-    if (Date.now() - Number(pending.expiresAt) > EMAIL_VERIFICATION_STALE_AFTER_MS) {
-      window.sessionStorage.removeItem(emailVerificationStorageKey(userId));
-      return null;
-    }
-    return pending as PendingEmailVerification;
-  } catch {
-    return null;
-  }
-}
-
-function savePendingEmailVerification(pending: PendingEmailVerification) {
-  if (typeof window === "undefined") return;
-  try {
-    window.sessionStorage.setItem(
-      emailVerificationStorageKey(pending.userId),
-      JSON.stringify(pending),
-    );
-  } catch {
-    // Browsers with disabled storage still keep the in-memory form state.
-  }
-}
-
-function clearPendingEmailVerification(userId?: string) {
-  if (typeof window === "undefined" || !userId) return;
-  try {
-    window.sessionStorage.removeItem(emailVerificationStorageKey(userId));
-  } catch {
-    // Nothing else is required when session storage is unavailable.
-  }
-}
-
 
 function normalizeEmailOtpInput(value: string) {
   return toEnglishDigits(value).replace(/\D/g, "").slice(0, 5);
@@ -316,6 +259,114 @@ function EditableField({
         />
       </span>
     </label>
+  );
+}
+
+
+function BeautifulLocationSelect({
+  label,
+  value,
+  onChange,
+  options,
+  placeholder,
+  icon: Icon,
+  disabled = false,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  options: readonly string[];
+  placeholder: string;
+  icon: LucideIcon;
+  disabled?: boolean;
+}) {
+  return (
+    <label className="block text-right">
+      <span className="mb-2 block text-xs font-black text-slate-600">{label}</span>
+      <span
+        className={cn(
+          "relative flex h-[54px] items-center gap-3 rounded-[22px] border bg-white px-4 shadow-[0_10px_28px_rgba(76,29,149,0.035)] transition focus-within:ring-4",
+          disabled
+            ? "border-slate-100 bg-slate-50/80 text-slate-300"
+            : "border-violet-100 focus-within:border-violet-300 focus-within:ring-violet-100",
+        )}
+      >
+        <Icon className={cn("h-5 w-5 shrink-0", disabled ? "text-slate-300" : "text-violet-600")} />
+        <select
+          value={value}
+          disabled={disabled}
+          onChange={(event) => onChange(event.target.value)}
+          className="h-full min-w-0 flex-1 appearance-none bg-transparent pl-8 text-sm font-extrabold text-slate-700 outline-none disabled:cursor-not-allowed disabled:text-slate-300"
+        >
+          <option value="">{placeholder}</option>
+          {options.map((option) => (
+            <option key={option} value={option}>
+              {option}
+            </option>
+          ))}
+        </select>
+        <ChevronDown className="pointer-events-none absolute left-4 h-4 w-4 text-slate-400" />
+      </span>
+    </label>
+  );
+}
+
+function EmailAccountField({
+  email,
+  verified,
+  onClick,
+}: {
+  email?: string | null;
+  verified: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <div className="text-right">
+      <span className="mb-2 block text-xs font-black text-slate-600">ایمیل حساب</span>
+      <button
+        type="button"
+        onClick={onClick}
+        className={cn(
+          "group flex min-h-[64px] w-full items-center gap-3 rounded-[22px] border px-4 text-right shadow-[0_10px_28px_rgba(76,29,149,0.035)] transition hover:-translate-y-0.5 hover:shadow-[0_16px_34px_rgba(76,29,149,0.08)]",
+          verified
+            ? "border-emerald-100 bg-emerald-50/55 hover:border-emerald-200"
+            : "border-violet-100 bg-[linear-gradient(135deg,#ffffff_0%,#faf7ff_100%)] hover:border-violet-200",
+        )}
+        aria-label={verified ? "مشاهده یا تغییر ایمیل حساب" : "ثبت ایمیل حساب"}
+      >
+        <span
+          className={cn(
+            "grid h-11 w-11 shrink-0 place-items-center rounded-2xl transition group-hover:scale-105",
+            verified ? "bg-white text-emerald-600" : "bg-violet-100 text-violet-700",
+          )}
+        >
+          <Mail className="h-5 w-5" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="flex flex-wrap items-center gap-2">
+            <span className="truncate text-sm font-black text-slate-900" dir={verified ? "ltr" : "rtl"}>
+              {verified && email ? email : "ایمیل ثبت نشده"}
+            </span>
+            <span
+              className={cn(
+                "rounded-full px-2.5 py-1 text-[10px] font-black",
+                verified ? "bg-emerald-100 text-emerald-700" : "bg-violet-100 text-violet-700",
+              )}
+            >
+              {verified ? "تأیید شده" : "ثبت و تأیید"}
+            </span>
+          </span>
+          <span className="mt-1 block text-[11px] font-bold leading-5 text-slate-500">
+            {verified
+              ? "برای تغییر ایمیل، دوباره با کد تأیید اقدام کن."
+              : "برای افزودن ایمیل و بازیابی امن حساب کلیک کن."}
+          </span>
+        </span>
+        <span className="shrink-0 rounded-full bg-white px-3 py-1.5 text-[10px] font-black text-violet-700 ring-1 ring-violet-100 transition group-hover:bg-violet-700 group-hover:text-white">
+          {verified ? "تغییر" : "شروع"}
+        </span>
+      </button>
+    </div>
   );
 }
 
@@ -840,19 +891,216 @@ function AccountAvatarModal({
   );
 }
 
+
+type EmailFeedback = {
+  title: string;
+  message: string;
+  suggestion?: string;
+  requestId?: string;
+} | null;
+
+function EmailVerificationModal({
+  open,
+  onClose,
+  emailDraft,
+  onEmailDraftChange,
+  emailCode,
+  onEmailCodeChange,
+  step,
+  busy,
+  expiresSeconds,
+  resendSeconds,
+  expired,
+  canResend,
+  feedback,
+  onRequest,
+  onVerify,
+  onEditEmail,
+}: {
+  open: boolean;
+  onClose: () => void;
+  emailDraft: string;
+  onEmailDraftChange: (value: string) => void;
+  emailCode: string;
+  onEmailCodeChange: (value: string) => void;
+  step: "idle" | "code";
+  busy: boolean;
+  expiresSeconds: number;
+  resendSeconds: number;
+  expired: boolean;
+  canResend: boolean;
+  feedback: EmailFeedback;
+  onRequest: () => void;
+  onVerify: () => void;
+  onEditEmail: () => void;
+}) {
+  if (!open) return null;
+
+  return (
+    <ModalPortal onClose={onClose} className="px-3 py-5">
+      <section
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="account-email-dialog-title"
+        onClick={(event) => event.stopPropagation()}
+        className="dashboard-panel-enter relative w-full max-w-[460px] overflow-hidden rounded-[30px] border border-violet-100 bg-white text-right shadow-[0_30px_100px_rgba(46,16,101,0.20)]"
+      >
+        <div className="h-1.5 bg-[linear-gradient(90deg,#7c3aed_0%,#a78bfa_55%,#f59e0b_100%)]" />
+        <div className="p-5 sm:p-6">
+          <header className="flex items-start justify-between gap-4">
+            <div className="flex min-w-0 items-start gap-3">
+              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-violet-50 text-violet-700">
+                {step === "code" ? <LockKeyhole className="h-5 w-5" /> : <Mail className="h-5 w-5" />}
+              </span>
+              <div className="min-w-0">
+                <h2 id="account-email-dialog-title" className="text-lg font-black text-slate-950">
+                  {step === "code" ? "تأیید ایمیل" : "ثبت ایمیل حساب"}
+                </h2>
+                <p className="mt-1 text-xs font-bold leading-6 text-slate-500">
+                  {step === "code"
+                    ? "کد پنج‌رقمی ارسال‌شده را وارد کن."
+                    : "ایمیل برای بازیابی حساب و دریافت پیام‌های مهم استفاده می‌شود."}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+              aria-label="بستن پنجره ثبت ایمیل"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </header>
+
+          {feedback ? (
+            <div className="mt-4 rounded-2xl border border-rose-100 bg-rose-50/80 p-3.5">
+              <p className="text-xs font-black text-rose-700">{feedback.title}</p>
+              <p className="mt-1 text-[11px] font-bold leading-6 text-rose-600">{feedback.message}</p>
+              {feedback.suggestion ? (
+                <p className="mt-1 text-[11px] font-bold leading-6 text-slate-600">{feedback.suggestion}</p>
+              ) : null}
+              {feedback.requestId ? (
+                <p className="mt-2 text-[10px] font-black text-slate-400">
+                  شناسه پیگیری: <span dir="ltr">{feedback.requestId}</span>
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+
+          <form
+            className="mt-5"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (step === "code") onVerify();
+              else onRequest();
+            }}
+          >
+            {step === "idle" ? (
+              <>
+                <label className="block">
+                  <span className="mb-2 block text-xs font-black text-slate-600">آدرس ایمیل</span>
+                  <span className="flex h-[54px] items-center gap-3 rounded-[18px] border border-violet-100 bg-white px-4 shadow-[0_10px_28px_rgba(76,29,149,0.045)] transition focus-within:border-violet-300 focus-within:ring-4 focus-within:ring-violet-100">
+                    <Mail className="h-5 w-5 shrink-0 text-violet-600" />
+                    <input
+                      type="email"
+                      dir="ltr"
+                      autoComplete="email"
+                      value={emailDraft}
+                      onChange={(event) => onEmailDraftChange(event.target.value)}
+                      placeholder="name@example.com"
+                      className="h-full min-w-0 flex-1 bg-transparent text-left text-sm font-bold text-slate-900 outline-none placeholder:text-slate-300"
+                      autoFocus
+                    />
+                  </span>
+                </label>
+                <button
+                  type="submit"
+                  disabled={busy || !emailDraft.trim()}
+                  className="mt-4 inline-flex h-12 w-full items-center justify-center gap-2 rounded-[16px] bg-violet-700 px-5 text-sm font-black text-white shadow-[0_14px_30px_rgba(109,40,217,0.20)] transition hover:bg-violet-800 disabled:cursor-not-allowed disabled:opacity-45"
+                >
+                  {busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+                  {busy ? "در حال ارسال کد" : "ارسال کد تأیید"}
+                </button>
+              </>
+            ) : (
+              <>
+                <div className="flex items-center justify-between gap-3 rounded-2xl bg-violet-50/70 px-3.5 py-3">
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-black text-slate-400">کد ارسال شد به</p>
+                    <p className="mt-1 truncate text-xs font-black text-slate-800" dir="ltr">{emailDraft}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={onEditEmail}
+                    className="shrink-0 rounded-full bg-white px-3 py-1.5 text-[10px] font-black text-violet-700 ring-1 ring-violet-100"
+                  >
+                    تغییر ایمیل
+                  </button>
+                </div>
+
+                <label className="mt-4 block">
+                  <span className="mb-2 block text-xs font-black text-slate-600">کد تأیید</span>
+                  <span className="flex h-[58px] items-center rounded-[18px] border border-violet-100 bg-white px-4 shadow-[0_10px_28px_rgba(76,29,149,0.045)] transition focus-within:border-violet-300 focus-within:ring-4 focus-within:ring-violet-100">
+                    <input
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      dir="ltr"
+                      value={emailCode}
+                      disabled={expired}
+                      onChange={(event) => onEmailCodeChange(normalizeEmailOtpInput(event.target.value))}
+                      placeholder="•••••"
+                      aria-label="کد تأیید ایمیل"
+                      className="h-full min-w-0 flex-1 bg-transparent pl-[0.45em] text-center text-2xl font-black tracking-[0.45em] text-slate-950 outline-none placeholder:text-slate-300 disabled:cursor-not-allowed disabled:opacity-50"
+                      autoFocus
+                    />
+                  </span>
+                </label>
+
+                <div className="mt-3 flex items-center justify-between gap-3 text-[11px] font-bold">
+                  <span className={expired ? "text-rose-500" : "text-slate-400"}>
+                    {expired ? "اعتبار کد تمام شده است" : `اعتبار کد ${formatOtpCountdown(expiresSeconds)}`}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={onRequest}
+                    disabled={busy || !canResend}
+                    className="rounded-full px-2 py-1 text-violet-700 transition hover:bg-violet-50 disabled:cursor-not-allowed disabled:text-slate-300"
+                  >
+                    {canResend ? "ارسال دوباره" : `ارسال مجدد تا ${formatOtpCountdown(resendSeconds)}`}
+                  </button>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={busy || expired || emailCode.length !== 5}
+                  className="mt-4 inline-flex h-12 w-full items-center justify-center gap-2 rounded-[16px] bg-violet-700 px-5 text-sm font-black text-white shadow-[0_14px_30px_rgba(109,40,217,0.20)] transition hover:bg-violet-800 disabled:cursor-not-allowed disabled:opacity-45"
+                >
+                  {busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
+                  {busy ? "در حال بررسی کد" : "تأیید و ثبت ایمیل"}
+                </button>
+              </>
+            )}
+          </form>
+        </div>
+      </section>
+    </ModalPortal>
+  );
+}
+
 export default function AccountDashboardPanel() {
   const { user, refresh } = useCurrentUser();
   const [form, setForm] = useState({
     name: "",
     username: "",
-    email: "",
+    province: "",
     city: "",
     bio: "",
   });
   const [savedForm, setSavedForm] = useState({
     name: "",
     username: "",
-    email: "",
+    province: "",
     city: "",
     bio: "",
   });
@@ -864,6 +1112,8 @@ export default function AccountDashboardPanel() {
   const [emailExpiresAt, setEmailExpiresAt] = useState<number | null>(null);
   const [emailResendAt, setEmailResendAt] = useState<number | null>(null);
   const [emailClock, setEmailClock] = useState(0);
+  const [emailModalOpen, setEmailModalOpen] = useState(false);
+  const [emailFeedback, setEmailFeedback] = useState<EmailFeedback>(null);
   const initializedEmailUserRef = useRef<string | null>(null);
   const [settings, setSettings] = useState({
     productUpdates: true,
@@ -906,11 +1156,12 @@ export default function AccountDashboardPanel() {
 
   useEffect(() => scheduleEffectTask(() => {
     if (!user) return;
+    const location = parseIranLocation(user.city);
     const nextForm = {
       name: user.name ?? "",
       username: user.username ?? "",
-      email: user.email ?? "",
-      city: user.city ?? "",
+      province: location.province,
+      city: location.city,
       bio: user.bio ?? "",
     };
     setForm(nextForm);
@@ -918,20 +1169,16 @@ export default function AccountDashboardPanel() {
 
     const isNewUserSnapshot = initializedEmailUserRef.current !== user.id;
     initializedEmailUserRef.current = user.id;
-    const pendingEmail = readPendingEmailVerification(user.id);
-    if (pendingEmail && !(user.emailVerifiedAt && user.email === pendingEmail.email)) {
-      setEmailDraft(pendingEmail.email);
-      setEmailStep("code");
-      setEmailExpiresAt(pendingEmail.expiresAt);
-      setEmailResendAt(pendingEmail.resendAt);
-      setEmailClock(Date.now());
-    } else if (isNewUserSnapshot) {
-      clearPendingEmailVerification(user.id);
+    // وضعیت OTP فقط تا وقتی همین پنل mount است نگه داشته می‌شود. جابه‌جایی
+    // بین تب‌های مرورگر state را از بین نمی‌برد، اما خروج از صفحه یا refresh
+    // عمداً فرایند را از ابتدا شروع می‌کند.
+    if (isNewUserSnapshot) {
       setEmailDraft(user.email ?? "");
       setEmailStep("idle");
       setEmailCode("");
       setEmailExpiresAt(null);
       setEmailResendAt(null);
+      setEmailFeedback(null);
     }
     if (user.avatar) {
       const isUrl =
@@ -971,6 +1218,7 @@ export default function AccountDashboardPanel() {
   const isProfileDirty = (
     normalizeProfileValue(form.name) !== normalizeProfileValue(savedForm.name)
     || normalizeProfileValue(form.username) !== normalizeProfileValue(savedForm.username)
+    || normalizeProfileValue(form.province) !== normalizeProfileValue(savedForm.province)
     || normalizeProfileValue(form.city) !== normalizeProfileValue(savedForm.city)
     || (form.bio ?? "") !== (savedForm.bio ?? "")
   );
@@ -1001,7 +1249,7 @@ export default function AccountDashboardPanel() {
         body: JSON.stringify({
           name: form.name,
           username: form.username,
-          city: form.city,
+          city: formatIranLocation(form.province, form.city),
           bio: form.bio,
           ...extra,
         }),
@@ -1018,11 +1266,12 @@ export default function AccountDashboardPanel() {
       }
       const savedUser = data.user;
       if (savedUser) {
+        const savedLocation = parseIranLocation(savedUser.city);
         const nextForm = {
           name: savedUser.name ?? "",
           username: savedUser.username ?? "",
-          email: savedUser.email ?? "",
-          city: savedUser.city ?? "",
+          province: savedLocation.province,
+          city: savedLocation.city,
           bio: savedUser.bio ?? "",
         };
         setForm(nextForm);
@@ -1044,6 +1293,15 @@ export default function AccountDashboardPanel() {
 
   async function requestEmailVerification() {
     const normalizedEmail = emailDraft.trim().toLowerCase();
+    setEmailFeedback(null);
+    if (!normalizedEmail) {
+      setEmailFeedback({
+        title: "ایمیل را وارد کن",
+        message: "برای دریافت کد، ابتدا آدرس ایمیل را کامل وارد کن.",
+      });
+      return;
+    }
+
     setEmailBusy(true);
     try {
       const res = await fetch("/api/auth/email/request", {
@@ -1052,48 +1310,36 @@ export default function AccountDashboardPanel() {
         credentials: "include",
         body: JSON.stringify({ email: normalizedEmail }),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.message || "ارسال کد ناموفق بود.");
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(typeof data.message === "string" ? data.message : "ارسال کد ناموفق بود.");
       if (data.alreadyVerified) {
-        clearPendingEmailVerification(user?.id);
         setEmailStep("idle");
         setEmailCode("");
         setEmailExpiresAt(null);
         setEmailResendAt(null);
+        setEmailModalOpen(false);
         await refresh();
-        showDashboardToast({
-          type: "success",
-          title: "ایمیل قبلاً تأیید شده است",
-        });
+        showDashboardToast({ type: "success", title: "این ایمیل قبلاً تأیید شده است" });
         return;
       }
 
       const now = Date.now();
       const expiresIn = Math.max(60, Number(data.expiresIn) || 300);
-      const pending = {
-        userId: user?.id ?? "",
-        email: normalizedEmail,
-        expiresAt: now + expiresIn * 1000,
-        resendAt: now + 45 * 1000,
-      };
       setEmailDraft(normalizedEmail);
       setEmailStep("code");
-      setEmailCode(data.devCode ?? "");
-      setEmailExpiresAt(pending.expiresAt);
-      setEmailResendAt(pending.resendAt);
+      setEmailCode(typeof data.devCode === "string" ? data.devCode : "");
+      setEmailExpiresAt(now + expiresIn * 1000);
+      setEmailResendAt(now + 45 * 1000);
       setEmailClock(now);
-      if (pending.userId) savePendingEmailVerification(pending);
       showDashboardToast({
         type: "success",
         title: "کد تأیید ارسال شد",
-        description: `کد ۵ رقمی به ${normalizedEmail} فرستاده شد.`,
+        description: `کد پنج‌رقمی به ${normalizedEmail} فرستاده شد.`,
       });
     } catch (error) {
-      showDashboardToast({
-        type: "error",
-        title: "ارسال کد ناموفق بود",
-        description: error instanceof Error ? error.message : "دوباره تلاش کن.",
-      });
+      const message = error instanceof Error ? error.message : "دوباره تلاش کن.";
+      setEmailFeedback({ title: "ارسال کد انجام نشد", message });
+      showDashboardToast({ type: "error", title: "ارسال کد انجام نشد", description: message });
     } finally {
       setEmailBusy(false);
     }
@@ -1101,11 +1347,11 @@ export default function AccountDashboardPanel() {
 
   async function verifyAndLinkEmail() {
     const normalizedCode = normalizeEmailOtpInput(emailCode);
+    setEmailFeedback(null);
     if (normalizedCode.length !== 5) {
-      showDashboardToast({
-        type: "error",
-        title: "کد تأیید کامل نیست",
-        description: "کد پنج‌رقمی ارسال‌شده به ایمیل را وارد کن.",
+      setEmailFeedback({
+        title: "کد کامل نیست",
+        message: "کد پنج‌رقمی ارسال‌شده به ایمیل را وارد کن.",
       });
       return;
     }
@@ -1120,50 +1366,49 @@ export default function AccountDashboardPanel() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        const requestId = typeof data.requestId === "string" ? data.requestId : "";
-        const title =
-          typeof data.title === "string" && data.title.trim()
-            ? data.title.trim()
-            : "تأیید ایمیل ناموفق بود";
-        const message =
-          typeof data.message === "string" && data.message.trim()
-            ? data.message.trim()
-            : "در تأیید ایمیل خطایی رخ داد.";
-        const suggestion =
-          typeof data.suggestion === "string" && data.suggestion.trim()
-            ? data.suggestion.trim()
-            : "";
-        const description = [
-          message,
-          suggestion,
-          requestId ? `شناسه پیگیری: ${requestId}` : "",
-        ]
-          .filter(Boolean)
-          .join(" ");
+        const feedback = {
+          title:
+            typeof data.title === "string" && data.title.trim()
+              ? data.title.trim()
+              : "تأیید ایمیل انجام نشد",
+          message:
+            typeof data.message === "string" && data.message.trim()
+              ? data.message.trim()
+              : "در تأیید ایمیل خطایی رخ داد.",
+          suggestion:
+            typeof data.suggestion === "string" && data.suggestion.trim()
+              ? data.suggestion.trim()
+              : undefined,
+          requestId:
+            typeof data.requestId === "string" && data.requestId.trim()
+              ? data.requestId.trim()
+              : undefined,
+        };
+        setEmailFeedback(feedback);
         showDashboardToast({
           type: "error",
-          title,
-          description,
+          title: feedback.title,
+          description: feedback.message,
         });
         return;
       }
-      clearPendingEmailVerification(user?.id);
+
       setEmailStep("idle");
       setEmailCode("");
       setEmailExpiresAt(null);
       setEmailResendAt(null);
+      setEmailFeedback(null);
+      setEmailModalOpen(false);
       await refresh();
       showDashboardToast({
         type: "success",
         title: "ایمیل تأیید شد",
-        description: "در صورت وجود حساب ایمیلی قبلی، اطلاعات آن نیز ادغام شد.",
+        description: "ایمیل با موفقیت به حساب کاربری متصل شد.",
       });
     } catch (error) {
-      showDashboardToast({
-        type: "error",
-        title: "تأیید ایمیل ناموفق بود",
-        description: error instanceof Error ? error.message : "دوباره تلاش کن.",
-      });
+      const message = error instanceof Error ? error.message : "دوباره تلاش کن.";
+      setEmailFeedback({ title: "تأیید ایمیل انجام نشد", message });
+      showDashboardToast({ type: "error", title: "تأیید ایمیل انجام نشد", description: message });
     } finally {
       setEmailBusy(false);
     }
@@ -1179,11 +1424,11 @@ export default function AccountDashboardPanel() {
   const canResendEmailCode = emailStep === "code" && emailResendSecondsLeft === 0;
 
   function editPendingEmail() {
-    clearPendingEmailVerification(user?.id);
     setEmailStep("idle");
     setEmailCode("");
     setEmailExpiresAt(null);
     setEmailResendAt(null);
+    setEmailFeedback(null);
   }
 
   const handleSelectAvatar = (id: string) => {
@@ -1368,15 +1613,14 @@ export default function AccountDashboardPanel() {
                   placeholder="username"
                   dir="ltr"
                 />
-                <AccountSettingsField
-                  label="ایمیل تأییدشده"
-                  value={
-                    user?.emailVerifiedAt && user.email
-                      ? user.email
-                      : "ثبت نشده"
-                  }
-                  icon={Mail}
-                  dir="ltr"
+                <EmailAccountField
+                  email={user?.email}
+                  verified={Boolean(user?.emailVerifiedAt && user.email)}
+                  onClick={() => {
+                    setEmailFeedback(null);
+                    if (emailStep === "idle") setEmailDraft(user?.email ?? "");
+                    setEmailModalOpen(true);
+                  }}
                 />
                 <AccountSettingsField
                   label="شماره تماس"
@@ -1384,144 +1628,25 @@ export default function AccountDashboardPanel() {
                   icon={Phone}
                   dir="ltr"
                 />
-                <EditableField
+                <BeautifulLocationSelect
+                  label="استان"
+                  icon={MapPin}
+                  value={form.province}
+                  options={IRAN_PROVINCES}
+                  placeholder="استان را انتخاب کن"
+                  onChange={(province) =>
+                    setForm((current) => ({ ...current, province, city: "" }))
+                  }
+                />
+                <BeautifulLocationSelect
                   label="شهر"
                   icon={Globe2}
                   value={form.city}
-                  onChange={(v) => setForm((f) => ({ ...f, city: v }))}
-                  placeholder="مثلاً تهران"
+                  options={citiesForProvince(form.province)}
+                  placeholder={form.province ? "شهر را انتخاب کن" : "ابتدا استان را انتخاب کن"}
+                  disabled={!form.province}
+                  onChange={(city) => setForm((current) => ({ ...current, city }))}
                 />
-              </div>
-
-              <div className="rounded-[20px] border border-slate-200/80 bg-slate-50/60 px-4 py-4">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0 text-right">
-                    <div className="flex items-center gap-2">
-                      <span
-                        className={cn(
-                          "h-2 w-2 shrink-0 rounded-full",
-                          emailStep === "code"
-                            ? emailCodeExpired
-                              ? "bg-rose-400"
-                              : "bg-violet-500"
-                            : user?.emailVerifiedAt
-                              ? "bg-emerald-500"
-                              : "bg-slate-300",
-                        )}
-                      />
-                      <p className="text-sm font-black text-slate-900">ایمیل حساب</p>
-                    </div>
-                    <p className="mt-1 truncate text-[11px] font-bold leading-5 text-slate-400">
-                      {emailStep === "code"
-                        ? emailCodeExpired
-                          ? "کد منقضی شده؛ کد تازه دریافت کن"
-                          : `کد برای ${emailDraft} ارسال شد`
-                        : user?.emailVerifiedAt
-                          ? user.email
-                          : "برای بازیابی حساب و دریافت اعلان‌ها"}
-                    </p>
-                  </div>
-
-                  {emailStep === "code" ? (
-                    <button
-                      type="button"
-                      onClick={editPendingEmail}
-                      className="shrink-0 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-[10px] font-black text-slate-600 transition hover:border-violet-200 hover:text-violet-700"
-                    >
-                      تغییر ایمیل
-                    </button>
-                  ) : null}
-                </div>
-
-                <form
-                  className="mt-3"
-                  onSubmit={(event) => {
-                    event.preventDefault();
-                    if (emailStep === "code") void verifyAndLinkEmail();
-                    else void requestEmailVerification();
-                  }}
-                >
-                  {emailStep === "code" ? (
-                    <>
-                      <div className="flex flex-col gap-2 sm:flex-row">
-                        <label className="min-w-0 flex-1">
-                          <span className="sr-only">کد تأیید ایمیل</span>
-                          <span className="flex h-12 items-center rounded-[14px] border border-slate-200 bg-white px-3 shadow-sm transition focus-within:border-violet-300 focus-within:ring-[3px] focus-within:ring-violet-100/80">
-                            <input
-                              id="account-email-code"
-                              inputMode="numeric"
-                              autoComplete="one-time-code"
-                              dir="ltr"
-                              value={emailCode}
-                              disabled={emailCodeExpired}
-                              onChange={(event) =>
-                                setEmailCode(normalizeEmailOtpInput(event.target.value))
-                              }
-                              placeholder="کد ۵ رقمی"
-                              aria-label="کد تأیید ایمیل"
-                              className="h-full min-w-0 flex-1 bg-transparent pl-[0.4em] text-center text-xl font-black tracking-[0.4em] text-slate-950 outline-none placeholder:text-sm placeholder:font-bold placeholder:tracking-normal placeholder:text-slate-300 disabled:cursor-not-allowed disabled:opacity-50"
-                            />
-                          </span>
-                        </label>
-
-                        <button
-                          type="submit"
-                          disabled={emailBusy || emailCodeExpired || emailCode.length !== 5}
-                          className="inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-[14px] bg-violet-700 px-5 text-sm font-black text-white shadow-sm transition hover:bg-violet-800 disabled:cursor-not-allowed disabled:opacity-45 sm:min-w-[136px]"
-                        >
-                          {emailBusy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
-                          {emailBusy ? "در حال بررسی" : "تأیید ایمیل"}
-                        </button>
-                      </div>
-
-                      <div className="mt-2.5 flex min-h-7 items-center justify-between gap-3 text-[11px] font-bold">
-                        <span className={emailCodeExpired ? "text-rose-500" : "text-slate-400"}>
-                          {emailCodeExpired
-                            ? "اعتبار این کد تمام شده است"
-                            : `اعتبار کد ${formatOtpCountdown(emailSecondsLeft)}`}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => void requestEmailVerification()}
-                          disabled={emailBusy || !canResendEmailCode}
-                          className="rounded-full px-2 py-1 text-violet-700 transition hover:bg-white disabled:cursor-not-allowed disabled:text-slate-300"
-                        >
-                          {canResendEmailCode
-                            ? "ارسال دوباره"
-                            : `ارسال دوباره تا ${formatOtpCountdown(emailResendSecondsLeft)}`}
-                        </button>
-                      </div>
-                    </>
-                  ) : (
-                    <div className="flex flex-col gap-2 sm:flex-row">
-                      <label className="min-w-0 flex-1">
-                        <span className="sr-only">آدرس ایمیل</span>
-                        <span className="flex h-12 items-center gap-2.5 rounded-[14px] border border-slate-200 bg-white px-3 shadow-sm transition focus-within:border-violet-300 focus-within:ring-[3px] focus-within:ring-violet-100/80">
-                          <Mail className="h-4 w-4 shrink-0 text-slate-300" />
-                          <input
-                            id="account-email-input"
-                            type="email"
-                            dir="ltr"
-                            autoComplete="email"
-                            value={emailDraft}
-                            onChange={(event) => setEmailDraft(event.target.value)}
-                            placeholder="name@example.com"
-                            className="h-full min-w-0 flex-1 bg-transparent text-left text-sm font-bold text-slate-900 outline-none placeholder:font-medium placeholder:text-slate-300"
-                          />
-                        </span>
-                      </label>
-
-                      <button
-                        type="submit"
-                        disabled={emailBusy || !emailDraft.trim()}
-                        className="inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-[14px] bg-violet-700 px-5 text-sm font-black text-white shadow-sm transition hover:bg-violet-800 disabled:cursor-not-allowed disabled:opacity-45"
-                      >
-                        {emailBusy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-                        {emailBusy ? "در حال ارسال" : "ارسال کد"}
-                      </button>
-                    </div>
-                  )}
-                </form>
               </div>
 
               <label className="block text-right">
@@ -1656,6 +1781,31 @@ export default function AccountDashboardPanel() {
           </SectionShell>
         </div>
       </section>
+
+      <EmailVerificationModal
+        open={emailModalOpen}
+        onClose={() => setEmailModalOpen(false)}
+        emailDraft={emailDraft}
+        onEmailDraftChange={(value) => {
+          setEmailDraft(value);
+          setEmailFeedback(null);
+        }}
+        emailCode={emailCode}
+        onEmailCodeChange={(value) => {
+          setEmailCode(value);
+          setEmailFeedback(null);
+        }}
+        step={emailStep}
+        busy={emailBusy}
+        expiresSeconds={emailSecondsLeft}
+        resendSeconds={emailResendSecondsLeft}
+        expired={emailCodeExpired}
+        canResend={canResendEmailCode}
+        feedback={emailFeedback}
+        onRequest={() => void requestEmailVerification()}
+        onVerify={() => void verifyAndLinkEmail()}
+        onEditEmail={editPendingEmail}
+      />
 
       {avatarModalOpen ? (
         <AccountAvatarModal

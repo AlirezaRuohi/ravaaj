@@ -23,49 +23,94 @@ export type CurrentUser = {
   lastLoginAt: string | null;
 };
 
-// Shared across all components on a page so we only hit /api/auth/me once.
-// All mounted instances subscribe, so a refresh() anywhere updates every
-// consumer live — including the site header and account dashboard.
+// یک Snapshot و یک درخواست مشترک برای تمام مصرف‌کننده‌های صفحه. این کار جلوی
+// چندین درخواست هم‌زمان /api/auth/me در هدر، سایدبار و پنل حساب را می‌گیرد.
 let cache: CurrentUser | null | undefined;
 let inflight: Promise<CurrentUser | null> | null = null;
-const listeners = new Set<(u: CurrentUser | null) => void>();
+let lastAutomaticRefreshAt = 0;
+let browserObserverUsers = 0;
+let removeBrowserObservers: (() => void) | null = null;
+const listeners = new Set<(user: CurrentUser | null) => void>();
+const AUTOMATIC_REFRESH_GAP_MS = 10_000;
+const CURRENT_USER_TIMEOUT_MS = 10_000;
 
-function setCache(u: CurrentUser | null) {
-  cache = u;
-  listeners.forEach((notify) => notify(u));
+function setCache(user: CurrentUser | null) {
+  cache = user;
+  listeners.forEach((notify) => notify(user));
 }
 
 function load(force = false): Promise<CurrentUser | null> {
   if (inflight) return inflight;
-  const cached = cache;
-  if (!force && cached !== undefined) return Promise.resolve(cached);
+  if (!force && cache !== undefined) return Promise.resolve(cache);
+
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), CURRENT_USER_TIMEOUT_MS);
 
   const promise = fetch("/api/auth/me", {
     credentials: "include",
     cache: "no-store",
     headers: { "Cache-Control": "no-cache" },
+    signal: controller.signal,
   })
     .then(async (response) => {
+      if (response.status === 401) {
+        setCache(null);
+        return null;
+      }
       if (!response.ok) throw new Error("current-user request failed");
-      return response.json();
-    })
-    .then((data): CurrentUser | null => {
+      const data = await response.json();
       const user = (data.user ?? null) as CurrentUser | null;
       setCache(user);
       return user;
     })
     .catch((): CurrentUser | null => {
-      // روی خطای موقت شبکه، کاربر لاگ‌اوت‌شده نمایش داده نشود. فقط وقتی هنوز
-      // هیچ Snapshot معتبری نداریم مقدار null ثبت می‌کنیم.
-      if (cache === undefined) setCache(null);
+      // خطای شبکه یا timeout نباید Snapshot معتبر قبلی را پاک کند. اگر هنوز
+      // Snapshot نداریم، UI پس از پایان timeout آزاد می‌شود و null برمی‌گردد.
       return cache ?? null;
     })
     .finally(() => {
+      window.clearTimeout(timeout);
       inflight = null;
     });
 
   inflight = promise;
   return promise;
+}
+
+function loadAutomatically() {
+  const now = Date.now();
+  if (cache !== undefined && now - lastAutomaticRefreshAt < AUTOMATIC_REFRESH_GAP_MS) {
+    return Promise.resolve(cache);
+  }
+  lastAutomaticRefreshAt = now;
+  return load(true);
+}
+
+function retainBrowserObservers() {
+  browserObserverUsers += 1;
+  if (browserObserverUsers === 1) {
+    const refreshWhenActive = () => {
+      void loadAutomatically();
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") refreshWhenActive();
+    };
+
+    window.addEventListener("focus", refreshWhenActive);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    removeBrowserObservers = () => {
+      window.removeEventListener("focus", refreshWhenActive);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
+  }
+
+  return () => {
+    browserObserverUsers = Math.max(0, browserObserverUsers - 1);
+    if (browserObserverUsers === 0) {
+      removeBrowserObservers?.();
+      removeBrowserObservers = null;
+    }
+  };
 }
 
 export function useCurrentUser() {
@@ -74,24 +119,14 @@ export function useCurrentUser() {
 
   useEffect(() => {
     listeners.add(setUser);
-
-    const refreshFromServer = () => {
-      void load(true).finally(() => setLoading(false));
-    };
-    const onVisibilityChange = () => {
-      if (document.visibilityState === "visible") refreshFromServer();
-    };
-
-    // حتی اگر Cache مشترک از قبل مقدار داشته باشد، mount یک صفحه جدید باید
-    // Snapshot تازه بگیرد تا تغییر اعتبار توسط ادمین بلافاصله دیده شود.
-    const cancelLoad = scheduleEffectTask(refreshFromServer);
-    window.addEventListener("focus", refreshFromServer);
-    document.addEventListener("visibilitychange", onVisibilityChange);
+    const releaseBrowserObservers = retainBrowserObservers();
+    const cancelLoad = scheduleEffectTask(() => {
+      void loadAutomatically().finally(() => setLoading(false));
+    });
 
     return () => {
       cancelLoad();
-      window.removeEventListener("focus", refreshFromServer);
-      document.removeEventListener("visibilitychange", onVisibilityChange);
+      releaseBrowserObservers();
       listeners.delete(setUser);
     };
   }, []);
