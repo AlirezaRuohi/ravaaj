@@ -52,43 +52,57 @@ export function CopyCodeClient() {
   };
 
   return (
-    <main dir="rtl" className="grid min-h-dvh place-items-center bg-slate-50 px-4 py-10">
-      <section className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm">
-        <Image
-          src="/icons/ravaj.svg"
-          alt="رواج"
-          width={52}
-          height={52}
-          unoptimized
-          className="mx-auto h-[52px] w-[52px]"
-        />
-        <h1 className="mt-4 text-lg font-black text-slate-900">کپی کد تأیید</h1>
+    <main dir="rtl" className="grid min-h-dvh place-items-center bg-[#f7f7fb] px-4 py-8">
+      <section className="w-full max-w-[360px] rounded-[24px] border border-slate-200/80 bg-white p-5 shadow-[0_18px_60px_rgba(15,23,42,0.06)]">
+        <div className="flex items-center justify-center gap-2.5">
+          <Image
+            src="/icons/ravaj.svg"
+            alt="رواج"
+            width={38}
+            height={38}
+            unoptimized
+            className="h-[38px] w-[38px]"
+          />
+          <span className="text-sm font-black text-slate-900">رواج</span>
+        </div>
+
+        <div className="mt-5 text-center">
+          <h1 className="text-[17px] font-black text-slate-950">کد تأیید</h1>
+          <p className="mt-1.5 text-xs font-bold leading-6 text-slate-400">
+            کد را کپی کن و به صفحه قبلی برگرد.
+          </p>
+        </div>
 
         {code ? (
           <>
-            <div dir="ltr" className="mt-5 rounded-xl border border-violet-200 bg-violet-50 px-4 py-4 text-3xl font-black tracking-[0.3em] text-violet-700">
-              {code}
-            </div>
             <button
               type="button"
               onClick={copyCode}
-              className="mt-3 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-violet-700 px-4 text-sm font-black text-white transition hover:bg-violet-800"
+              dir="ltr"
+              className="mt-5 flex h-16 w-full items-center justify-center rounded-[16px] border border-violet-100 bg-violet-50/60 pl-[0.45em] text-[28px] font-black tracking-[0.45em] text-violet-700 transition hover:border-violet-200 hover:bg-violet-50"
+              aria-label="کپی کد تأیید"
+            >
+              {code}
+            </button>
+
+            <button
+              type="button"
+              onClick={copyCode}
+              className="mt-3 inline-flex h-11 w-full items-center justify-center gap-2 rounded-[14px] bg-violet-700 px-4 text-sm font-black text-white shadow-sm transition hover:bg-violet-800"
             >
               {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
               {copied ? "کپی شد" : "کپی کد"}
             </button>
-            <p className="mt-3 text-[11px] font-bold leading-6 text-slate-400">
-              بعد از کپی، به صفحه‌ای که کد را درخواست کرده بودی برگرد.
-            </p>
+
             {copyFailed ? (
-              <p className="mt-2 text-[11px] font-bold text-rose-600">
-                کپی خودکار انجام نشد؛ کد بالا را نگه‌دار و دستی کپی کن.
+              <p className="mt-3 text-center text-[11px] font-bold leading-5 text-rose-500">
+                کپی خودکار انجام نشد؛ روی خود کد نگه‌دار و آن را دستی کپی کن.
               </p>
             ) : null}
           </>
         ) : (
-          <p className="mt-5 rounded-xl bg-slate-50 px-4 py-3 text-sm font-bold leading-7 text-slate-500">
-            کد معتبر داخل این لینک وجود ندارد.
+          <p className="mt-5 rounded-[14px] bg-slate-50 px-4 py-3 text-center text-xs font-bold leading-6 text-slate-500">
+            کد معتبری در این لینک پیدا نشد.
           </p>
         )}
       </section>
