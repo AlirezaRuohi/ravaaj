@@ -498,16 +498,40 @@ export async function mergeUserAccounts(input: {
     }
 
     return updatedTarget;
+  }, {
+    maxWait: 10_000,
+    timeout: 30_000,
   });
 
-  await revokeUserSessions(input.sourceUserId);
-  if (input.adminOverride) await revokeUserSessions(input.targetUserId);
-  await redis.set(
-    mergeAliasKey(input.sourceUserId),
-    input.targetUserId,
-    "EX",
-    60 * 60 * 24 * 365,
-  );
+  // The database transaction is the source of truth. Session cleanup and the
+  // Redis alias are best-effort follow-up work; a temporary Redis error must
+  // not turn a completed account link into a false 500 response for the user.
+  const cleanupTasks: Array<Promise<unknown>> = [
+    revokeUserSessions(input.sourceUserId),
+    redis.set(
+      mergeAliasKey(input.sourceUserId),
+      input.targetUserId,
+      "EX",
+      60 * 60 * 24 * 365,
+    ),
+  ];
+  if (input.adminOverride) cleanupTasks.push(revokeUserSessions(input.targetUserId));
+
+  const cleanupResults = await Promise.allSettled(cleanupTasks);
+  cleanupResults.forEach((cleanupResult, index) => {
+    if (cleanupResult.status === "rejected") {
+      console.error("Post-merge account cleanup failed", {
+        sourceUserId: input.sourceUserId,
+        targetUserId: input.targetUserId,
+        taskIndex: index,
+        error:
+          cleanupResult.reason instanceof Error
+            ? cleanupResult.reason.message
+            : String(cleanupResult.reason),
+      });
+    }
+  });
+
   return result;
 }
 

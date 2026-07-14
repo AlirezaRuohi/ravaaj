@@ -22,15 +22,17 @@ export async function createOtp(identifier: string) {
     key(identifier),
     JSON.stringify({ codeHash: hash(identifier, code), attempts: 0 }),
     "EX",
-    OTP_TTL_SECONDS
+    OTP_TTL_SECONDS,
   );
   return { code, expiresIn: OTP_TTL_SECONDS };
 }
 
 export async function verifyOtp(
   identifier: string,
-  code: string
+  code: string,
+  options?: { consume?: boolean },
 ): Promise<{ ok: true } | { ok: false; message: string }> {
+  const consume = options?.consume !== false;
   const result = Number(await redis.eval(
     `
       local raw = redis.call('GET', KEYS[1])
@@ -51,7 +53,9 @@ export async function verifyOtp(
         redis.call('SET', KEYS[1], cjson.encode(data), 'EX', ttl)
         return -1
       end
-      redis.call('DEL', KEYS[1])
+      if ARGV[4] == '1' then
+        redis.call('DEL', KEYS[1])
+      end
       return 1
     `,
     1,
@@ -59,6 +63,7 @@ export async function verifyOtp(
     hash(identifier, code),
     MAX_ATTEMPTS,
     OTP_TTL_SECONDS,
+    consume ? "1" : "0",
   ));
 
   if (result === 1) return { ok: true };

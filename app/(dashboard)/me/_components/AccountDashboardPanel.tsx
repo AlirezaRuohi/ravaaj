@@ -1118,8 +1118,22 @@ export default function AccountDashboardPanel() {
         credentials: "include",
         body: JSON.stringify({ email: emailDraft.trim().toLowerCase(), code: normalizedCode }),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.message || "تأیید ایمیل ناموفق بود.");
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const requestId = typeof data.requestId === "string" ? data.requestId : "";
+        const description = `${data.message || "تأیید ایمیل ناموفق بود."}${
+          requestId ? ` شناسه پیگیری: ${requestId}` : ""
+        }`;
+        showDashboardToast({
+          type: "error",
+          title:
+            typeof data.errorCode === "string" && data.errorCode.startsWith("ACCOUNT_LINK")
+              ? "کد صحیح بود؛ اتصال کامل نشد"
+              : "تأیید ایمیل ناموفق بود",
+          description,
+        });
+        return;
+      }
       clearPendingEmailVerification(user?.id);
       setEmailStep("idle");
       setEmailCode("");
