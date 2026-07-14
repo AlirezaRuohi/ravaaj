@@ -12,6 +12,10 @@ import { prisma } from "@/lib/db/prisma";
 import { isAccountEmailVerificationEnabled } from "@/lib/config/email-features";
 import { publicUser } from "@/lib/auth/user-payload";
 import {
+  ensureAccountLinkSchema,
+  isAccountLinkSchemaError,
+} from "@/lib/auth/account-link-schema";
+import {
   consumeRateLimit,
   getClientIp,
   rateLimitResponse,
@@ -133,8 +137,8 @@ export async function POST(request: Request) {
       message: "ایمیل تأیید و به حساب متصل شد.",
     });
   } catch (error) {
-    if (error instanceof AccountMergeConflictError) {
-      if (error.message === "MERGE_SUPPORT_REQUIRED") {
+    const conflictResponse = async (conflict: AccountMergeConflictError) => {
+      if (conflict.message === "MERGE_SUPPORT_REQUIRED") {
         const owner = await prisma.user.findUnique({
           where: { email },
           select: { id: true },
@@ -161,12 +165,41 @@ export async function POST(request: Request) {
       await deleteOtp(identity);
       return NextResponse.json(
         {
-          message: error.message,
+          message: conflict.message,
           errorCode: "ACCOUNT_LINK_CONFLICT",
           requiresSupport: true,
         },
         { status: 409 },
       );
+    };
+
+    if (error instanceof AccountMergeConflictError) {
+      return conflictResponse(error);
+    }
+
+    let failure: unknown = error;
+
+    // Production databases can occasionally miss a migration even though the
+    // application bundle already contains the newer Prisma schema. Repair the
+    // three verified-identity columns under an advisory lock, then retry the
+    // exact same link once. The OTP remains valid until this retry succeeds.
+    if (isAccountLinkSchemaError(error)) {
+      try {
+        await ensureAccountLinkSchema();
+        const repairedUser = await linkVerifiedEmail(userId, email);
+        await deleteOtp(identity);
+        return NextResponse.json({
+          ok: true,
+          user: publicUser(repairedUser),
+          message: "ایمیل تأیید و به حساب متصل شد.",
+          repairedSchema: true,
+        });
+      } catch (repairError) {
+        if (repairError instanceof AccountMergeConflictError) {
+          return conflictResponse(repairError);
+        }
+        failure = repairError;
+      }
     }
 
     // A transaction can finish successfully and a later best-effort cleanup can
@@ -196,9 +229,9 @@ export async function POST(request: Request) {
       requestId,
       userId,
       email,
-      prismaCode: errorCode(error),
-      error: errorMessage(error),
+      prismaCode: errorCode(failure),
+      error: errorMessage(failure),
     });
-    return accountLinkFailure(error, requestId);
+    return accountLinkFailure(failure, requestId);
   }
 }

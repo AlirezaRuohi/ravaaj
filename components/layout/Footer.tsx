@@ -318,7 +318,7 @@ function BrandBlock() {
           aria-label="رواج - صفحه اصلی"
         >
           <RuntimeImage
-            src="/icons/ravaj2.svg"
+            src="/icons/ravaj.svg"
             alt="لوگوی رواج"
             width={56}
             height={56}

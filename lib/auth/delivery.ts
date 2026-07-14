@@ -85,12 +85,13 @@ function buildEmailOtpContent(input: {
       ? "تا پیش از تأیید، این ایمیل به حساب شما متصل نمی‌شود."
       : "این کد فقط برای ورود به حساب شما معتبر است.";
   const brandUrl = "https://rawag.ir";
-  const logoUrl = `${brandUrl}/icons/ravaj.svg`;
-  const regularFontUrl = `${brandUrl}/font/Vazir.woff2`;
-  const boldFontUrl = `${brandUrl}/font/Vazir-Bold.woff2`;
 
   const text = `${title}\n\nکد تأیید: ${input.code}\nاعتبار کد: ${input.validFor}\n\n${description}\n${action}\n\nاگر این درخواست را شما ثبت نکرده‌اید، ایمیل را نادیده بگیرید و کد را در اختیار کسی قرار ندهید.\n\nrawag.ir`;
 
+  // Email clients such as Gmail do not reliably load external web fonts or SVG
+  // images inside message bodies. The template deliberately uses dependable
+  // system fonts and no decorative logo placeholder; sender branding belongs
+  // to the mailbox/BIMI avatar, not the HTML body.
   const html = `<!doctype html>
 <html lang="fa" dir="rtl">
   <head>
@@ -100,94 +101,64 @@ function buildEmailOtpContent(input: {
     <meta name="supported-color-schemes" content="light">
     <title>${subject}</title>
     <style>
-      @font-face {
-        font-family: "VazirmatnEmail";
-        src: url("${regularFontUrl}") format("woff2");
-        font-style: normal;
-        font-weight: 400;
-      }
-      @font-face {
-        font-family: "VazirmatnEmail";
-        src: url("${boldFontUrl}") format("woff2");
-        font-style: normal;
-        font-weight: 700 900;
-      }
       body, table, td, a, p, h1, span {
-        font-family: "VazirmatnEmail", Tahoma, Arial, sans-serif !important;
+        font-family: Tahoma, "Segoe UI", Arial, sans-serif !important;
       }
       @media only screen and (max-width: 560px) {
-        .email-shell { padding: 18px 10px !important; }
+        .email-shell { padding: 16px 8px !important; }
         .email-card { border-radius: 18px !important; }
-        .email-content { padding: 26px 20px 22px !important; }
-        .email-title { font-size: 23px !important; }
+        .email-content { padding: 24px 20px 22px !important; }
+        .email-title { font-size: 22px !important; }
         .email-code { font-size: 34px !important; letter-spacing: 7px !important; }
       }
     </style>
   </head>
-  <body style="margin:0;padding:0;background:#f3eff8;color:#181824;direction:rtl;-webkit-text-size-adjust:100%;">
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;margin:0;background:#f3eff8;">
+  <body style="margin:0;padding:0;background:#f4f1f8;color:#18151f;direction:rtl;-webkit-text-size-adjust:100%;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;margin:0;background:#f4f1f8;">
       <tr>
-        <td class="email-shell" align="center" style="padding:34px 14px;">
-          <table class="email-card" role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;max-width:540px;background:#ffffff;border:1px solid #e6def1;border-radius:24px;overflow:hidden;box-shadow:0 14px 40px rgba(73,49,101,0.08);">
+        <td class="email-shell" align="center" style="padding:26px 12px;">
+          <table class="email-card" role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;max-width:520px;background:#ffffff;border:1px solid #e3dcec;border-radius:22px;overflow:hidden;box-shadow:0 12px 34px rgba(72,48,96,0.08);">
             <tr>
-              <td style="height:5px;background:#7c3aed;font-size:0;line-height:0;">&nbsp;</td>
+              <td style="height:4px;background:#6d28d9;font-size:0;line-height:0;">&nbsp;</td>
             </tr>
             <tr>
-              <td class="email-content" style="padding:30px 30px 26px;text-align:right;">
+              <td class="email-content" style="padding:28px 28px 24px;text-align:right;">
                 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
                   <tr>
-                    <td style="vertical-align:middle;text-align:right;">
-                      <table role="presentation" cellspacing="0" cellpadding="0" border="0">
-                        <tr>
-                          <td style="vertical-align:middle;padding-left:11px;">
-                            <a href="${brandUrl}" style="display:block;text-decoration:none;">
-                              <span style="display:block;width:46px;height:46px;border-radius:14px;background:#f2ecfb;border:1px solid #e4d8f5;text-align:center;line-height:46px;">
-                                <img src="${logoUrl}" width="30" height="30" alt="رواج" style="display:inline-block;width:30px;height:30px;vertical-align:middle;border:0;outline:none;text-decoration:none;object-fit:contain;">
-                              </span>
-                            </a>
-                          </td>
-                          <td style="vertical-align:middle;text-align:right;">
-                            <a href="${brandUrl}" style="display:block;color:#1d1825;text-decoration:none;font-size:17px;line-height:1.5;font-weight:900;">رواج</a>
-                            <span style="display:block;margin-top:1px;color:#81778c;font-size:11px;line-height:1.8;font-weight:500;">rawag.ir</span>
-                          </td>
-                        </tr>
-                      </table>
+                    <td style="text-align:right;">
+                      <a href="${brandUrl}" style="display:inline-block;color:#211a29;text-decoration:none;font-size:19px;line-height:1.7;font-weight:900;">رواج</a>
+                      <span style="display:block;margin-top:1px;color:#8b8294;font-size:11px;line-height:1.8;font-weight:400;">rawag.ir</span>
                     </td>
                   </tr>
                 </table>
 
-                <p style="margin:26px 0 0;color:#7c3aed;font-size:12px;line-height:1.9;font-weight:800;">${eyebrow}</p>
-                <h1 class="email-title" style="margin:5px 0 0;color:#181824;font-size:26px;line-height:1.65;font-weight:900;letter-spacing:-0.4px;">${title}</h1>
-                <p style="margin:8px 0 0;color:#6f6878;font-size:14px;line-height:2.05;font-weight:400;">${description}</p>
+                <p style="margin:24px 0 0;color:#6d28d9;font-size:12px;line-height:1.9;font-weight:700;">${eyebrow}</p>
+                <h1 class="email-title" style="margin:5px 0 0;color:#18151f;font-size:25px;line-height:1.7;font-weight:900;letter-spacing:-0.35px;">${title}</h1>
+                <p style="margin:8px 0 0;color:#706878;font-size:14px;line-height:2;font-weight:400;">${description}</p>
 
-                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin-top:22px;">
+                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin-top:20px;">
                   <tr>
-                    <td style="padding:18px 18px;border:1px solid #d9caee;border-radius:17px;background:#f8f5fc;text-align:center;">
+                    <td style="padding:18px 16px;border:1px solid #d8ccec;border-radius:16px;background:#faf8fd;text-align:center;">
                       <span class="email-code" dir="ltr" style="display:inline-block;color:#6d28d9;font-family:Tahoma,Arial,sans-serif !important;font-size:38px;line-height:1.2;font-weight:900;letter-spacing:9px;padding-left:9px;">${input.code}</span>
                     </td>
                   </tr>
                 </table>
 
-                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin-top:15px;">
-                  <tr>
-                    <td style="padding:12px 14px;border-radius:13px;background:#fbfafc;color:#625b6c;font-size:12px;line-height:2;font-weight:500;text-align:right;">
-                      اعتبار کد: <strong style="color:#282230;font-weight:900;">${input.validFor}</strong><br>
-                      <span style="color:#8b8493;">${action}</span>
-                    </td>
-                  </tr>
-                </table>
+                <p style="margin:15px 0 0;color:#655d6e;font-size:12px;line-height:2;text-align:right;">
+                  اعتبار کد: <strong style="color:#27212e;font-weight:900;">${input.validFor}</strong><br>
+                  <span style="color:#8a8292;">${action}</span>
+                </p>
 
-                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin-top:24px;border-top:1px solid #eee9f2;">
+                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin-top:22px;border-top:1px solid #eee9f2;">
                   <tr>
-                    <td style="padding-top:18px;color:#8f8798;font-size:11px;line-height:2;text-align:right;font-weight:400;">
-                      اگر این درخواست را شما ثبت نکرده‌اید، این ایمیل را نادیده بگیرید و کد را با کسی به اشتراک نگذارید.
+                    <td style="padding-top:17px;color:#91899a;font-size:11px;line-height:2;text-align:right;font-weight:400;">
+                      اگر این درخواست را شما ثبت نکرده‌اید، ایمیل را نادیده بگیرید و کد را با کسی به اشتراک نگذارید.
                     </td>
                   </tr>
                 </table>
               </td>
             </tr>
           </table>
-          <p style="margin:14px 0 0;color:#8f8798;font-size:10px;line-height:1.9;text-align:center;">این پیام به‌صورت خودکار از طرف رواج ارسال شده است.</p>
         </td>
       </tr>
     </table>
@@ -195,6 +166,12 @@ function buildEmailOtpContent(input: {
 </html>`;
 
   return { subject, text, html };
+}
+
+function brandedEmailSender(configuredFrom: string) {
+  const match = configuredFrom.match(/<([^<>]+)>/);
+  const address = (match?.[1] ?? configuredFrom).trim();
+  return `رواج <${address}>`;
 }
 
 async function sendEmailOtp(
@@ -209,7 +186,11 @@ async function sendEmailOtp(
 ) {
   const apiKey = process.env.RESEND_API_KEY?.trim();
   const configuredFrom = process.env.EMAIL_OTP_FROM?.trim();
-  const from = configuredFrom || (process.env.NODE_ENV === "production" ? "" : "رواج <login@rawag.ir>");
+  const from = configuredFrom
+    ? brandedEmailSender(configuredFrom)
+    : process.env.NODE_ENV === "production"
+      ? ""
+      : "رواج <login@rawag.ir>";
   if (!apiKey) throw deliveryError("RESEND_API_KEY تنظیم نشده است.");
   if (!from) throw deliveryError("EMAIL_OTP_FROM در محیط Production تنظیم نشده است.");
 

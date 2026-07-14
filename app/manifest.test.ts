@@ -27,6 +27,8 @@ test("PWA manifest exposes installable Rawag icons", () => {
     },
   ];
 
+  assert.equal(icons.length, requiredIcons.length);
+
   for (const required of requiredIcons) {
     assert.ok(
       icons.some(

@@ -10,7 +10,7 @@ export type ReadyAvatar = {
 
 export const readyAvatars: ReadyAvatar[] = [
   { id: "ravag", label: "رواج", initials: "ر", background: "linear-gradient(135deg, #6D28D9 0%, #7C3AED 55%, #A855F7 100%)", decoration: "bg-violet-100 text-violet-700", image: "/icons/ravaj.svg" },
-  { id: "ravag2", label: "رواج ۲", initials: "ر", background: "linear-gradient(135deg, #4C1D95 0%, #6D28D9 55%, #8B5CF6 100%)", decoration: "bg-violet-100 text-violet-700", image: "/icons/ravaj2.svg" },
+  { id: "ravag2", label: "رواج ۲", initials: "ر", background: "linear-gradient(135deg, #4C1D95 0%, #6D28D9 55%, #8B5CF6 100%)", decoration: "bg-violet-100 text-violet-700", image: "/icons/ravaj.svg" },
   { id: "violet", label: "بنفش رواج", initials: "MP", background: "linear-gradient(135deg, #6D28D9 0%, #8B5CF6 52%, #C084FC 100%)", decoration: "bg-violet-100 text-violet-700" },
   { id: "emerald", label: "سبز رشد", initials: "ر", background: "linear-gradient(135deg, #059669 0%, #34D399 55%, #A7F3D0 100%)", decoration: "bg-emerald-100 text-emerald-700" },
   { id: "amber", label: "طلایی لانچ", initials: "ل", background: "linear-gradient(135deg, #D97706 0%, #F59E0B 55%, #FDE68A 100%)", decoration: "bg-amber-100 text-amber-700" },
