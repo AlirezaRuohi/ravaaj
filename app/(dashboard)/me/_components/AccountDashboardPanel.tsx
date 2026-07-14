@@ -1,5 +1,7 @@
 "use client";
 
+
+import { RuntimeImage } from "@/components/media/RuntimeImage";
 import { createPortal } from "react-dom";
 import {
   type PointerEvent as ReactPointerEvent,
@@ -37,6 +39,8 @@ import {
   type UploadRule,
 } from "@/components/media/UploadRulesDialog";
 import { showDashboardToast } from "@/components/dashboard/DashboardToast";
+import { useHasMounted } from "@/lib/hooks/useHasMounted";
+import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 
 type Tone = "violet" | "emerald" | "orange";
 
@@ -321,12 +325,20 @@ function AvatarCropper({
   );
 
   useEffect(() => {
+    let active = true;
     const url = URL.createObjectURL(file);
-    setSrc(url);
+    queueMicrotask(() => {
+      if (active) setSrc(url);
+    });
     const im = document.createElement("img");
-    im.onload = () => setNat({ w: im.naturalWidth, h: im.naturalHeight });
+    im.onload = () => {
+      if (active) setNat({ w: im.naturalWidth, h: im.naturalHeight });
+    };
     im.src = url;
-    return () => URL.revokeObjectURL(url);
+    return () => {
+      active = false;
+      URL.revokeObjectURL(url);
+    };
   }, [file]);
 
   const coverScale = nat ? Math.max(VIEWPORT / nat.w, VIEWPORT / nat.h) : 1;
@@ -341,7 +353,13 @@ function AvatarCropper({
 
   useEffect(() => {
     if (!nat) return;
-    setOffset(clamp({ x: (VIEWPORT - dispW) / 2, y: (VIEWPORT - dispH) / 2 }));
+    let active = true;
+    queueMicrotask(() => {
+      if (active) setOffset(clamp({ x: (VIEWPORT - dispW) / 2, y: (VIEWPORT - dispH) / 2 }));
+    });
+    return () => {
+      active = false;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [nat, zoom]);
 
@@ -412,8 +430,7 @@ function AvatarCropper({
         onPointerCancel={onUp}
       >
         {src ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
+          <RuntimeImage
             src={src}
             alt=""
             draggable={false}
@@ -494,11 +511,7 @@ function AccountAvatarModal({
   } | null>(null);
   const [uploadBusy, setUploadBusy] = useState(false);
   const baseSelected = selectedAvatarId.replace(/:i$/, "");
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
+  const mounted = useHasMounted();
 
   function openUploadRule(rule: UploadRule, onContinue: () => void) {
     setUploadRule({
@@ -689,7 +702,7 @@ function AccountAvatarModal({
                 >
                   <span className="grid h-16 w-16 place-items-center overflow-hidden rounded-[24px] bg-white text-violet-700 shadow-[0_18px_38px_rgba(124,58,237,0.10)]">
                     {uploadedAvatar ? (
-                      <img
+                      <RuntimeImage
                         src={uploadedAvatar}
                         alt="پیش‌نمایش عکس پروفایل"
                         className="h-full w-full object-cover"
@@ -776,7 +789,7 @@ export default function AccountDashboardPanel() {
   const [device, setDevice] = useState("—");
 
   // مرورگر/سیستم‌عاملِ فعلی برای «خلاصه حساب» (سمت کلاینت تا hydration mismatch نشود)
-  useEffect(() => {
+  useEffect(() => scheduleEffectTask(() => {
     const ua = navigator.userAgent;
     const browser = /Edg/.test(ua)
       ? "Edge"
@@ -799,9 +812,9 @@ export default function AccountDashboardPanel() {
               ? "Linux"
               : "";
     setDevice(os ? `${browser} روی ${os}` : browser);
-  }, []);
+  }), []);
 
-  useEffect(() => {
+  useEffect(() => scheduleEffectTask(() => {
     if (!user) return;
     setForm({
       name: user.name ?? "",
@@ -824,7 +837,7 @@ export default function AccountDashboardPanel() {
         setUploadedAvatar(null);
       }
     }
-  }, [user]);
+  }), [user]);
 
   // تنظیمات ذخیره‌شدهٔ کاربر را بارگذاری کن
   useEffect(() => {

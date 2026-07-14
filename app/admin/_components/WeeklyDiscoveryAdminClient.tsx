@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   Box,
   Eye,
@@ -22,6 +22,7 @@ import {
   PageHeader,
   cn,
 } from "./AdminPrimitives";
+import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 
 type WeeklyType = "product" | "idea" | "campaign";
 
@@ -101,7 +102,7 @@ function typeIcon(type: WeeklyType) {
 
 export function WeeklyDiscoveryAdminClient() {
   const [settings, setSettings] = useState<WeeklySettings | null>(null);
-  const [items, setItems] = useState<WeeklyItem[]>([]);
+  const [, setItems] = useState<WeeklyItem[]>([]);
   const [candidates, setCandidates] = useState<WeeklyItem[]>([]);
   const [limit, setLimit] = useState("10");
   const [note, setNote] = useState("");
@@ -110,7 +111,7 @@ export function WeeklyDiscoveryAdminClient() {
   const [error, setError] = useState("");
   const [message, setMessage] = useState<{ type: "ok" | "error" | "warning"; text: string } | null>(null);
 
-  async function load() {
+  const load = useCallback(async () => {
     setLoading(true);
     setError("");
     try {
@@ -127,7 +128,7 @@ export function WeeklyDiscoveryAdminClient() {
     } finally {
       setLoading(false);
     }
-  }
+  }, []);
 
   async function save(nextLimit?: number) {
     const displayLimit = normalizeLimit(nextLimit ?? limit);
@@ -153,9 +154,7 @@ export function WeeklyDiscoveryAdminClient() {
     }
   }
 
-  useEffect(() => {
-    load();
-  }, []);
+  useEffect(() => scheduleEffectTask(load), [load]);
 
   const numericLimit = normalizeLimit(limit);
   const previewItems = useMemo(() => candidates.slice(0, numericLimit), [candidates, numericLimit]);

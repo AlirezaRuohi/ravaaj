@@ -8,6 +8,7 @@ import { useDebouncedValue } from "../_hooks/useDebouncedValue";
 import { getRisk, getStatus, routeBySlug, type AnyRecord } from "../_lib/admin-config";
 import type { EntityKind } from "../_data/ravaj-template-db";
 import { submitAdminDecisionRequest } from "../_lib/admin-decision-client";
+import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 
 export function EntityListClient({ slug }: { slug: string }) {
   const config = routeBySlug[slug];
@@ -37,7 +38,10 @@ export function EntityListClient({ slug }: { slug: string }) {
       const json = await res.json();
       if (!res.ok) throw new Error(json?.error ?? "خطا در دریافت داده");
       setRows(json.data ?? []);
-      setTotal(Number(json.total ?? 0));
+      const nextTotal = Number(json.total ?? 0);
+      setTotal(nextTotal);
+      const nextPageCount = Math.max(1, Math.ceil(nextTotal / pageSize));
+      if (page > nextPageCount) setPage(nextPageCount);
     } catch (err) {
       setError(err instanceof Error ? err.message : "خطای نامشخص");
     } finally {
@@ -45,14 +49,10 @@ export function EntityListClient({ slug }: { slug: string }) {
     }
   }, [debouncedQuery, page, pageSize, risk, slug, status]);
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  useEffect(() => scheduleEffectTask(load), [load]);
 
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
-  useEffect(() => {
-    if (page > pageCount) setPage(pageCount);
-  }, [page, pageCount]);
+  const safePage = Math.min(page, pageCount);
 
   const filtered = rows;
   const criticalCount = filtered.filter((row) => getRisk(row) === "critical" || getRisk(row) === "high").length;
@@ -111,7 +111,7 @@ export function EntityListClient({ slug }: { slug: string }) {
       {!loading && !error ? filtered.length ? <AdminTable entity={entity} slug={slug} rows={filtered} onAction={setSelected} /> : <EmptyState title="آیتمی برای نمایش وجود ندارد" description="فیلترها را تغییر بده." action={<Button variant="secondary" onClick={() => { setQuery(""); setStatus("all"); setRisk("all"); setPage(1); }}>پاک‌کردن فیلتر</Button>} /> : null}
       {!error ? (
         <AdminPagination
-          page={page}
+          page={safePage}
           pageSize={pageSize}
           total={total}
           disabled={loading}

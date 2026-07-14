@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -37,6 +37,7 @@ import {
   mapStatusToFa,
   type AnyRecord,
 } from "../_lib/admin-config";
+import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 
 type CaseKind = "tickets" | "complaints";
 type DetailTab = "summary" | "conversation" | "actions" | "timeline";
@@ -316,17 +317,28 @@ export function SupportCaseAdminClient({
     1,
     Math.ceil(filteredRows.length / SUPPORT_PAGE_SIZE),
   );
+  const safeQueuePage = Math.min(queuePage, totalPages);
   const pagedRows = useMemo(() => {
-    const start = (queuePage - 1) * SUPPORT_PAGE_SIZE;
+    const start = (safeQueuePage - 1) * SUPPORT_PAGE_SIZE;
     return filteredRows.slice(start, start + SUPPORT_PAGE_SIZE);
-  }, [filteredRows, queuePage]);
+  }, [filteredRows, safeQueuePage]);
 
-  useEffect(() => {
+  const updateQuery = (value: string) => {
+    setQuery(value);
     setQueuePage(1);
-  }, [query, status, priority, risk, kind]);
-  useEffect(() => {
-    if (queuePage > totalPages) setQueuePage(totalPages);
-  }, [queuePage, totalPages]);
+  };
+  const updateStatus = (value: string) => {
+    setStatus(value);
+    setQueuePage(1);
+  };
+  const updatePriority = (value: string) => {
+    setPriority(value);
+    setQueuePage(1);
+  };
+  const updateRisk = (value: string) => {
+    setRisk(value);
+    setQueuePage(1);
+  };
 
   const stats = useMemo(() => {
     const open = rows.filter(
@@ -349,7 +361,7 @@ export function SupportCaseAdminClient({
     return { open, urgent, critical, overdue };
   }, [rows]);
 
-  async function load() {
+  const load = useCallback(async () => {
     setLoading(true);
     try {
       if (isDetailPage && initialId) {
@@ -381,11 +393,9 @@ export function SupportCaseAdminClient({
     } finally {
       setLoading(false);
     }
-  }
+  }, [initialId, isDetailPage, kind]);
 
-  useEffect(() => {
-    load(); /* eslint-disable-next-line react-hooks/exhaustive-deps */
-  }, [kind, initialId]);
+  useEffect(() => scheduleEffectTask(load), [load]);
 
   function openCreate() {
     setForm(emptyForm(kind));
@@ -684,26 +694,26 @@ export function SupportCaseAdminClient({
                 <input
                   className="admin-search-input"
                   value={query}
-                  onChange={(e) => setQuery(e.target.value)}
+                  onChange={(e) => updateQuery(e.target.value)}
                   placeholder="عنوان، شناسه، کاربر، محصول، یادداشت…"
                 />
               </label>
               <FilterSelect
                 label="وضعیت"
                 value={status}
-                onChange={setStatus}
+                onChange={updateStatus}
                 options={statusOptions(kind)}
               />
               <FilterSelect
                 label="اولویت"
                 value={priority}
-                onChange={setPriority}
+                onChange={updatePriority}
                 options={PRIORITY_OPTIONS}
               />
               <FilterSelect
                 label="ریسک"
                 value={risk}
-                onChange={setRisk}
+                onChange={updateRisk}
                 options={RISK_OPTIONS}
               />
               <Button
@@ -713,6 +723,7 @@ export function SupportCaseAdminClient({
                   setStatus("all");
                   setPriority("all");
                   setRisk("all");
+                  setQueuePage(1);
                 }}
               >
                 پاک‌کردن
@@ -757,7 +768,7 @@ export function SupportCaseAdminClient({
               </div>
               <Badge tone="blue">
                 {toFaNumber(filteredRows.length)} مورد · صفحه{" "}
-                {toFaNumber(queuePage)} از {toFaNumber(totalPages)}
+                {toFaNumber(safeQueuePage)} از {toFaNumber(totalPages)}
               </Badge>
             </div>
 
@@ -812,25 +823,25 @@ export function SupportCaseAdminClient({
               <Button
                 variant="secondary"
                 onClick={() => setQueuePage((p) => Math.max(1, p - 1))}
-                disabled={queuePage <= 1}
+                disabled={safeQueuePage <= 1}
               >
                 قبلی
               </Button>
               <p className="text-xs font-black text-slate-500">
                 {toFaNumber(
                   filteredRows.length
-                    ? (queuePage - 1) * SUPPORT_PAGE_SIZE + 1
+                    ? (safeQueuePage - 1) * SUPPORT_PAGE_SIZE + 1
                     : 0,
                 )}{" "}
                 تا{" "}
                 {toFaNumber(
-                  Math.min(filteredRows.length, queuePage * SUPPORT_PAGE_SIZE),
+                  Math.min(filteredRows.length, safeQueuePage * SUPPORT_PAGE_SIZE),
                 )}
               </p>
               <Button
                 variant="secondary"
                 onClick={() => setQueuePage((p) => Math.min(totalPages, p + 1))}
-                disabled={queuePage >= totalPages}
+                disabled={safeQueuePage >= totalPages}
               >
                 بعدی
               </Button>
@@ -996,9 +1007,9 @@ function CaseDetail(props: {
     { key: "timeline", label: "تایم‌لاین" },
   ];
 
-  useEffect(() => {
+  useEffect(() => scheduleEffectTask(() => {
     setActiveTab("summary");
-  }, [record.id, kind]);
+  }), [record.id, kind]);
 
   return (
     <Card className="overflow-hidden">
@@ -1367,9 +1378,9 @@ function MessageBubble({
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(String(message.body ?? ""));
 
-  useEffect(() => {
+  useEffect(() => scheduleEffectTask(() => {
     if (!editing) setDraft(String(message.body ?? ""));
-  }, [message.body, editing]);
+  }), [message.body, editing]);
 
   const isInitial = Boolean(message.systemInitial) || messageId.endsWith("-init");
 

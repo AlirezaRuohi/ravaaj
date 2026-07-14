@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 
 export type InteractionType = "save" | "support" | "follow" | "vote";
 export type EntityType = "product" | "need" | "campaign";
@@ -86,7 +87,7 @@ export function useEntityInteraction(entityType: EntityType, slug: string, init?
         const intent = JSON.parse(raw) as { entityType: EntityType; slug: string; type: InteractionType };
         if (intent.entityType === entityType && intent.slug === slug) {
           localStorage.removeItem(PENDING_KEY);
-          void toggle(intent.type);
+          scheduleEffectTask(() => toggle(intent.type));
         }
       }
     } catch {}
@@ -94,8 +95,7 @@ export function useEntityInteraction(entityType: EntityType, slug: string, init?
     return () => {
       active = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [entityType, slug]);
+  }, [entityType, skipFetch, slug, toggle]);
 
   return { state, counts, countsReady, pending, needLogin, loggedIn, toggle };
 }

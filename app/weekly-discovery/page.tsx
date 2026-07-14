@@ -1,5 +1,7 @@
 "use client";
 
+
+import { RuntimeImage } from "@/components/media/RuntimeImage";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import {
@@ -20,6 +22,7 @@ import {
   WalletCards,
 } from "lucide-react";
 import { serializeJsonLd } from "@/lib/seo/json-ld";
+import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 
 /**
  * نسخه v90: دکمه ساخت کارت اشتراک از بخش بنر حذف شد
@@ -286,13 +289,13 @@ export default function WeeklyDiscoveryPage() {
   const [realItems, setRealItems] = useState<WeeklyItem[]>([]);
   const [displayLimit, setDisplayLimit] = useState(10);
 
-  useEffect(() => {
+  useEffect(() => scheduleEffectTask(() => {
     const params = new URLSearchParams(window.location.search);
     setIsExportMode(params.get("export") === "weekly-card");
     // موقعیتِ اشتراک که route تصویر در URL گذاشته تا روی خروجی همان عدد بیفتد.
     const pos = Number(params.get("pos"));
     if (Number.isFinite(pos) && pos > 0) setExportSharePosition(Math.floor(pos));
-  }, []);
+  }), []);
 
   // داده‌ی واقعیِ پرمخاطب‌ترین‌های هفته؛ داده نمونه یا fallback نمایشی نداریم
   useEffect(() => {
@@ -621,7 +624,7 @@ function HeroSection({
       </div>
 
       <div className="order-2 flex min-h-[280px] items-center justify-center sm:min-h-[350px] md:min-h-[330px] lg:min-h-[390px] xl:min-h-[520px]">
-        <img
+        <RuntimeImage
           src="/images/weekly-box.png"
           alt="جعبه کشف هفتگی رواج؛ منتخب کشف‌های محبوب هفته"
           loading="eager"
@@ -745,7 +748,7 @@ function WeeklyItemImage({
     >
       <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_16%,rgba(255,255,255,0.92),rgba(255,255,255,0.32)_42%,rgba(124,58,237,0.08)_100%)]" />
       {item.image ? (
-        <img
+        <RuntimeImage
           src={item.image}
           alt={item.title}
           loading={loading}
@@ -905,19 +908,6 @@ function TopRankCard({ item, rank, featured, isCompact }: { item: WeeklyItem; ra
   );
 }
 
-function InlineMetric({ icon: Icon, value }: { icon: LucideIcon; value: string }) {
-  return (
-    <div className="flex items-center justify-center gap-1.5 text-[13px] font-black text-slate-500">
-      <Icon className="h-4 w-4" />
-      <span>{value}</span>
-    </div>
-  );
-}
-
-function Separator() {
-  return <span className="mx-auto h-5 w-px bg-slate-200" />;
-}
-
 function SmallRankCard({ item, rank, className }: { item: WeeklyItem; rank: number; className?: string }) {
   return (
     <article
@@ -1006,11 +996,9 @@ function WeeklyShareCardSection({
 
   // اگر قبلاً اشتراک گذاشته‌ای، همان عددِ ثابتِ خودت؛ وگرنه «نفرِ بعدی» را نشان بده.
   useEffect(() => {
-    const stored = typeof window !== "undefined" ? window.localStorage.getItem(WEEKLY_SHARE_POS_KEY) : null;
-    if (stored) {
-      setSharePosition(Number(stored));
-      return;
-    }
+    const stored = window.localStorage.getItem(WEEKLY_SHARE_POS_KEY);
+    if (stored) return scheduleEffectTask(() => setSharePosition(Number(stored)));
+
     let active = true;
     fetch("/api/weekly-discovery/share")
       .then((r) => r.json())
@@ -1159,26 +1147,6 @@ function WeeklyShareCardSection({
         </div>
       </div>
     </section>
-  );
-}
-
-function ShareBenefitCard({
-  icon: Icon,
-  title,
-  text,
-}: {
-  icon: LucideIcon;
-  title: string;
-  text: string;
-}) {
-  return (
-    <div className="rounded-[20px] border border-white/80 bg-white/84 p-3.5 shadow-[0_8px_20px_rgba(91,33,182,0.04)] backdrop-blur">
-      <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-violet-50 text-violet-700 shadow-inner">
-        <Icon className="h-[18px] w-[18px]" />
-      </div>
-      <div className="text-[16px] font-black tracking-[-0.03em] text-slate-900">{title}</div>
-      <p className="mt-1.5 text-[12px] font-bold leading-5 text-slate-500">{text}</p>
-    </div>
   );
 }
 
@@ -1432,96 +1400,6 @@ function ExportMetric({
         <div className="text-[13px] font-black text-slate-900">{value}</div>
       </div>
       <div className="mt-1 text-[10px] font-black text-slate-400">{label}</div>
-    </div>
-  );
-}
-
-function MobileSummaryPill({
-  icon: Icon,
-  label,
-  value,
-  tone,
-}: {
-  icon: LucideIcon;
-  label: string;
-  value: string;
-  tone: "violet" | "emerald" | "amber" | "rose";
-}) {
-  const color = {
-    violet: "text-violet-600 bg-violet-50 border-violet-100",
-    emerald: "text-emerald-600 bg-emerald-50 border-emerald-100",
-    amber: "text-amber-600 bg-amber-50 border-amber-100",
-    rose: "text-rose-500 bg-rose-50 border-rose-100",
-  }[tone];
-
-  return (
-    <div className={cn("flex min-w-0 items-center justify-between gap-2 rounded-2xl border px-3 py-2.5 text-[12px] font-black", color)}>
-      <span className="inline-flex min-w-0 items-center gap-1.5 truncate">
-        <Icon className="h-3.5 w-3.5 shrink-0" />
-        <span className="truncate">{label}</span>
-      </span>
-      <span className="shrink-0 text-slate-900">{value}</span>
-    </div>
-  );
-}
-
-function MobileWinnerCard({
-  item,
-  rank,
-  tone,
-  bg,
-}: {
-  item: WeeklyItem;
-  rank: number;
-  tone: string;
-  bg: string;
-}) {
-  return (
-    <article className={cn("relative flex items-center gap-3 rounded-[22px] border border-white/80 bg-gradient-to-l p-3 shadow-[0_10px_24px_rgba(100,70,160,0.08)]", bg)}>
-      <WeeklyItemImage
-        item={item}
-        className="h-20 w-20 shrink-0 rounded-[20px] border border-white/80 bg-white/72 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.75)]"
-      />
-
-      <div className="min-w-0 flex-1">
-        <div className={cn("mb-1 flex h-8 w-8 items-center justify-center rounded-full border-[3px] bg-white text-[16px] font-black", tone)}>
-          {fa(rank)}
-        </div>
-        <h4 className="truncate text-[15px] font-black text-slate-950">{item.title}</h4>
-        <div className="mt-1 inline-flex items-center gap-1 text-[12px] font-black text-rose-500">
-          <Heart className="h-3.5 w-3.5 fill-current" />
-          {fa(item.likes)} لایک
-        </div>
-      </div>
-    </article>
-  );
-}
-
-function InfoLine({
-  icon: Icon,
-  label,
-  value,
-  tone,
-}: {
-  icon: LucideIcon;
-  label: string;
-  value: string;
-  tone: "violet" | "emerald" | "amber" | "rose";
-}) {
-  const color = {
-    violet: "text-violet-600",
-    emerald: "text-emerald-600",
-    amber: "text-amber-600",
-    rose: "text-rose-500",
-  }[tone];
-
-  return (
-    <div className="flex items-center justify-between py-2.5">
-      <span className={cn("inline-flex items-center gap-2", color)}>
-        <Icon className="h-3.5 w-3.5" />
-        {label}
-      </span>
-      <span className="text-slate-800">{value}</span>
     </div>
   );
 }

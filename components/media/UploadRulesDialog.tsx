@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { createPortal } from "react-dom";
 import { ShieldCheck, Upload, X } from "lucide-react";
+import { useHasMounted } from "@/lib/hooks/useHasMounted";
 
 export type UploadRuleKey = "icon" | "cover" | "gallery" | "video" | "document" | "badge" | "avatar";
 
@@ -121,11 +122,8 @@ export function UploadRulesDialog({
   onClose: () => void;
   onContinue: () => void;
 }) {
-  const [mounted, setMounted] = useState(false);
+  const mounted = useHasMounted();
 
-  useEffect(() => {
-    setMounted(true);
-  }, []);
 
   useEffect(() => {
     if (!rule) return;

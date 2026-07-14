@@ -1,5 +1,7 @@
 "use client";
 
+
+import { RuntimeImage } from "@/components/media/RuntimeImage";
 import Link from "next/link";
 import DatePicker, { DateObject } from "react-multi-date-picker";
 import persian from "react-date-object/calendars/persian";
@@ -45,6 +47,7 @@ import {
   type UploadRule,
 } from "@/components/media/UploadRulesDialog";
 import { showDashboardToast } from "@/components/dashboard/DashboardToast";
+import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 
 type ProductMediaBusy = "" | "icon" | "cover" | "gallery" | "video" | "docs";
 
@@ -980,7 +983,7 @@ function Step2({ form, setForm }: { form: ProductFormData; setForm: Dispatch<Set
   const activeBadgeImageUrl = badgeImageSource === "url" ? badgeImageInput.trim() : badgeImageInput;
   const badgeSubmitDisabled = !normalizeText(badgeTitleInput) || !normalizeText(badgeTypeInput) || form.badges.length >= 8 && editingBadgeIndex === null;
 
-  useEffect(() => {
+  useEffect(() => scheduleEffectTask(() => {
     setForm((current) => {
       const next = { ...current };
       if (!hasPlatformField(current.category)) next.platform = "";
@@ -988,7 +991,7 @@ function Step2({ form, setForm }: { form: ProductFormData; setForm: Dispatch<Set
       if (!hasAccessModelField(current.category)) next.accessModel = "";
       return next.platform === current.platform && next.language === current.language && next.accessModel === current.accessModel ? current : next;
     });
-  }, [form.category, setForm]);
+  }), [form.category, setForm]);
 
   function openUploadRule(rule: UploadRule, onContinue: () => void) {
     setUploadRule({
@@ -1279,7 +1282,7 @@ function Step2({ form, setForm }: { form: ProductFormData; setForm: Dispatch<Set
               {activeBadgeImageUrl ? (
                 <div className="flex items-center gap-2 rounded-xl border border-violet-100 bg-white p-2">
                   <span className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-xl bg-violet-50 ring-1 ring-violet-100">
-                    <img src={activeBadgeImageUrl} alt={badgeTitleInput || "تصویر نشان"} className="h-full w-full object-cover" />
+                    <RuntimeImage src={activeBadgeImageUrl} alt={badgeTitleInput || "تصویر نشان"} className="h-full w-full object-cover" />
                   </span>
                   <span className="min-w-0 flex-1 truncate text-right text-[11px] font-black text-slate-500">{badgeImageSource === "upload" ? (badgeImageName || mediaFileNameFromUrl(activeBadgeImageUrl)) : "لینک تصویر ثبت شده"}</span>
                   <button type="button" onClick={() => { setBadgeImageInput(""); setBadgeImageName(""); }} className="group grid h-7 w-7 place-items-center rounded-lg text-slate-300 transition hover:bg-rose-50 hover:text-rose-500"><X className="h-3.5 w-3.5 transition-transform duration-300 group-hover:rotate-90" /></button>
@@ -1312,7 +1315,7 @@ function Step2({ form, setForm }: { form: ProductFormData; setForm: Dispatch<Set
                 >
                   <div className="flex items-start gap-3">
                     <span className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-2xl bg-white text-lg ring-1 ring-amber-100">
-                      {badge.imageUrl ? <img src={badge.imageUrl} alt={badge.title} className="h-full w-full object-cover" /> : "🏆"}
+                      {badge.imageUrl ? <RuntimeImage src={badge.imageUrl} alt={badge.title} className="h-full w-full object-cover" /> : "🏆"}
                     </span>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-start justify-between gap-2">
@@ -1619,8 +1622,7 @@ function Step3({ form, setForm, busy, setBusy }: { form: ProductFormData; setFor
           >
             {form.iconImageUrl ? (
               <>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={form.iconImageUrl} alt={form.iconImageName || form.name || "آیکون محصول"} className="h-full w-full object-cover" />
+                <RuntimeImage src={form.iconImageUrl} alt={form.iconImageName || form.name || "آیکون محصول"} className="h-full w-full object-cover" />
                 {busy === "icon" ? <span className="absolute inset-0 grid place-items-center bg-slate-950/45 text-white"><Loader2 className="h-8 w-8 animate-spin" /></span> : null}
                 <span className="absolute inset-0 grid place-items-center bg-slate-950/0 text-xs font-black text-white opacity-0 transition group-hover:bg-slate-950/45 group-hover:opacity-100">تغییر آیکون</span>
               </>
@@ -1647,8 +1649,7 @@ function Step3({ form, setForm, busy, setBusy }: { form: ProductFormData; setFor
           <div className="overflow-hidden rounded-3xl border border-slate-200 bg-slate-50">
             {form.coverImageUrl ? (
               <div className="group relative aspect-[4/3]">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={form.coverImageUrl} alt={form.coverImageName || form.name || "تصویر کاور"} className="h-full w-full object-cover" />
+                <RuntimeImage src={form.coverImageUrl} alt={form.coverImageName || form.name || "تصویر کاور"} className="h-full w-full object-cover" />
                 {busy === "cover" ? <span className="absolute inset-0 grid place-items-center bg-slate-950/45 text-white"><Loader2 className="h-8 w-8 animate-spin" /></span> : null}
                 <button
                   type="button"
@@ -1689,8 +1690,7 @@ function Step3({ form, setForm, busy, setBusy }: { form: ProductFormData; setFor
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
           {form.galleryUrls.map((url, index) => (
             <div key={`${url}-${index}`} className="group relative overflow-hidden rounded-2xl border border-slate-200 bg-slate-50">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={url} alt={form.galleryNames[index] || `تصویر ${index + 1}`} className="aspect-square h-full w-full object-cover" />
+              <RuntimeImage src={url} alt={form.galleryNames[index] || `تصویر ${index + 1}`} className="aspect-square h-full w-full object-cover" />
               <button
                 type="button"
                 onClick={() => setForm((current) => ({ ...current, galleryUrls: current.galleryUrls.filter((_, itemIndex) => itemIndex !== index), galleryNames: current.galleryNames.filter((_, itemIndex) => itemIndex !== index) }))}
@@ -1973,9 +1973,7 @@ function LaunchDateModal({
 }) {
   const [draftValue, setDraftValue] = useState(initialValue);
 
-  useEffect(() => {
-    setDraftValue(initialValue);
-  }, [initialValue]);
+  useEffect(() => scheduleEffectTask(() => setDraftValue(initialValue)), [initialValue]);
 
   const hasSelectedDate = Boolean(draftValue);
 
@@ -2353,10 +2351,19 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
   }
 
   useEffect(() => {
-    if (canNextStep(0)) return;
-    setCompletedSteps((current) => {
-      if (!current.some(Boolean)) return current;
-      return current.map((item, index) => index === 0 || index === 1 || index === 2 ? false : item);
+    const stepZeroComplete = Boolean(
+      normalizeText(form.name)
+      && form.category
+      && normalizeText(form.tagline)
+      && normalizeText(form.description)
+      && form.stage,
+    );
+    if (stepZeroComplete) return;
+    return scheduleEffectTask(() => {
+      setCompletedSteps((current) => {
+        if (!current.some(Boolean)) return current;
+        return current.map((item, index) => index === 0 || index === 1 || index === 2 ? false : item);
+      });
     });
   }, [form.name, form.category, form.tagline, form.description, form.stage]);
 

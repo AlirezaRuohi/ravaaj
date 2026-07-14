@@ -1,25 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import {
-  AlertTriangle,
-  ArrowLeft,
-  Check,
-  CheckCircle2,
-  ChevronDown,
-  ClipboardList,
-  Eye,
-  FileText,
-  History,
-  Layers3,
-  Lock,
-  MessageSquareText,
-  Search,
-  ShieldAlert,
-  X,
-} from "lucide-react";
+import { AlertTriangle, ArrowLeft, Check, CheckCircle2, ChevronDown, ClipboardList, Eye, FileText, Layers3, Lock, Search, ShieldAlert, X } from "lucide-react";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   entityDisplayName,
   formatMoney,
@@ -246,7 +230,7 @@ export function FilterBar({ query, onQuery, status, onStatus, risk, onRisk }: { 
   );
 }
 
-export function AdminTable({ entity, slug, rows, onAction }: { entity: EntityKind; slug: string; rows: AnyRecord[]; onAction?: (record: AnyRecord) => void }) {
+export function AdminTable({ slug, rows, onAction }: { entity: EntityKind; slug: string; rows: AnyRecord[]; onAction?: (record: AnyRecord) => void }) {
   return (
     <Card className="overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-slate-50/75 px-4 py-3">

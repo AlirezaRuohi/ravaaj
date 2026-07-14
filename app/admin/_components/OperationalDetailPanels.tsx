@@ -23,6 +23,7 @@ import {
 import { useEffect, useState, type ReactNode } from "react";
 import type { EntityKind } from "../_data/ravaj-template-db";
 import { entityDisplayName, formatMoney, getRisk, getStatus, mapStatusToFa, operationsFor, type AdminOperation, type AnyRecord } from "../_lib/admin-config";
+import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import { Badge, Button, Card, EmptyState, MetricCard, RiskBadge, StatusBadge, cn } from "./AdminPrimitives";
 import { AdminInlineComments } from "./AdminInlineComments";
 
@@ -685,7 +686,7 @@ function SupporterTable({ supporters }: { supporters: AnyRecord[] }) {
   const [savingId, setSavingId] = useState("");
   const [message, setMessage] = useState("");
 
-  useEffect(() => setRows(supporters), [supporters]);
+  useEffect(() => scheduleEffectTask(() => setRows(supporters)), [supporters]);
 
   const fulfillmentOptions = [
     ["pending_preparation", "در انتظار آماده‌سازی"],

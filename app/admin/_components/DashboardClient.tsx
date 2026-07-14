@@ -7,8 +7,18 @@ import { useEffect, useMemo, useState } from "react";
 import { adminRoutes, entityDisplayName, formatMoney, type AnyRecord } from "../_lib/admin-config";
 import { Badge, Card, MetricCard, PageHeader, RiskBadge, StatusBadge } from "./AdminPrimitives";
 
+type DashboardData = {
+  queue?: number;
+  risk?: number;
+  campaignAmount?: number;
+  finance?: number;
+  products?: number;
+  complaints?: number;
+  queues?: AnyRecord[];
+};
+
 export function DashboardClient() {
-  const [db, setDb] = useState<any>(null);
+  const [db, setDb] = useState<DashboardData | null>(null);
   const [allowedSlugs, setAllowedSlugs] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
 

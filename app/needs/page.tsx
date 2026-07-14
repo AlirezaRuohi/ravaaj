@@ -1,7 +1,10 @@
 "use client";
 
+
+import { RuntimeImage } from "@/components/media/RuntimeImage";
 import { ResilientImage } from "@/components/media/ResilientImage";
 import Link from "next/link";
+import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   ArrowLeft,
@@ -203,10 +206,13 @@ function useResponsivePageSize() {
       setPageSize(getResponsivePageSize());
     }
 
-    updatePageSize();
+    const cancelInitialUpdate = scheduleEffectTask(updatePageSize);
     window.addEventListener("resize", updatePageSize);
 
-    return () => window.removeEventListener("resize", updatePageSize);
+    return () => {
+      cancelInitialUpdate();
+      window.removeEventListener("resize", updatePageSize);
+    };
   }, []);
 
   return pageSize;
@@ -225,7 +231,7 @@ export default function Needs() {
   const [isLoadingNeeds, setIsLoadingNeeds] = useState(true);
   useEffect(() => {
     let active = true;
-    setIsLoadingNeeds(true);
+    const cancelLoadingUpdate = scheduleEffectTask(() => setIsLoadingNeeds(true));
     fetch("/api/needs", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : { needs: [] }))
       .then((d) => {
@@ -235,6 +241,7 @@ export default function Needs() {
       .finally(() => { if (active) setIsLoadingNeeds(false); });
     return () => {
       active = false;
+      cancelLoadingUpdate();
     };
   }, []);
   const needs = realNeeds;
@@ -266,18 +273,16 @@ export default function Needs() {
   }, [needs, activeCategory, activeStatuses, searchQuery, sort]);
 
   const totalPages = Math.max(1, Math.ceil(filteredNeeds.length / itemsPerPage));
+  const safeCurrentPage = Math.min(currentPage, totalPages);
   const paginatedNeeds = useMemo(() => {
-    const startIndex = (currentPage - 1) * itemsPerPage;
+    const startIndex = (safeCurrentPage - 1) * itemsPerPage;
     return filteredNeeds.slice(startIndex, startIndex + itemsPerPage);
-  }, [currentPage, filteredNeeds, itemsPerPage]);
+  }, [safeCurrentPage, filteredNeeds, itemsPerPage]);
 
-  useEffect(() => {
+  useEffect(() => scheduleEffectTask(() => {
     setCurrentPage(1);
-  }, [activeCategory, activeStatuses, searchQuery, sort, itemsPerPage]);
+  }), [activeCategory, activeStatuses, searchQuery, sort, itemsPerPage]);
 
-  useEffect(() => {
-    if (currentPage > totalPages) setCurrentPage(totalPages);
-  }, [currentPage, totalPages]);
 
   return (
     <main dir="rtl" className="min-h-screen bg-[#f9f7fe] text-[#151126]">
@@ -369,7 +374,7 @@ export default function Needs() {
 
           {!isLoadingNeeds && filteredNeeds.length > 0 ? (
             <PaginationControls
-              currentPage={currentPage}
+              currentPage={safeCurrentPage}
               totalPages={totalPages}
               itemsPerPage={itemsPerPage}
               totalItems={filteredNeeds.length}
@@ -428,7 +433,7 @@ function HeroBanner() {
         </div>
 
         <div className="order-2 flex min-w-0 justify-center lg:justify-start">
-          <img
+          <RuntimeImage
             src="/images/kash-yeki-misakht-hero-illustration.png"
             alt="تصویر سه‌بعدی ایده‌ها و حمایت‌ها"
             className="h-auto w-full max-w-[420px] select-none bg-transparent object-contain sm:max-w-[500px] lg:max-w-[455px] xl:max-w-[590px]"

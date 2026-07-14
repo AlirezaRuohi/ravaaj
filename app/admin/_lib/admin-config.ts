@@ -60,6 +60,10 @@ export const menuGroups = ["عملیات", "موجودیت‌ها", "مالی", 
 
 export const detailTabs = ["خلاصه", "تصمیم", "اتصالات", "Evidence", "Timeline", "Audit"] as const;
 
+// Generic admin-record adapters accept legacy JSON with schema-dependent keys.
+// The normalized domains use concrete Prisma payloads; this compatibility type
+// remains intentionally dynamic until the final AdminRecord migration.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type AnyRecord = Record<string, any>;
 
 export function entityRows(db: RavajTemplateDb, entity: EntityKind): AnyRecord[] {

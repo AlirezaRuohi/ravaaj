@@ -3,9 +3,10 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { MessageSquarePlus, PencilLine, RefreshCw, Save, Search, Trash2, X } from "lucide-react";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { AdminToast, Badge, Button, Card, EmptyState, FilterSelect, MetricCard, PageHeader, PermissionNotice, RiskBadge, StatusBadge, cn } from "./AdminPrimitives";
 import { entityDisplayName, getRisk, getStatus, routeBySlug, type AnyRecord } from "../_lib/admin-config";
+import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 
 type ToastMessage = { type: "ok" | "error" | "warning"; text: string } | null;
 type CommentFormState = {
@@ -148,6 +149,12 @@ function scopedForm(base: CommentFormState, entityType: string, entityId: string
   };
 }
 
+async function readCommentAdminJson(res: Response) {
+  const text = await res.text();
+  try { return JSON.parse(text); }
+  catch { return { error: text.slice(0, 180) || "پاسخ API قابل خواندن نیست" }; }
+}
+
 export function CommentAdminClient() {
   const config = routeBySlug.comments;
   const searchParams = useSearchParams();
@@ -169,13 +176,7 @@ export function CommentAdminClient() {
   const [deleteReason, setDeleteReason] = useState("");
   const [message, setMessage] = useState<ToastMessage>(null);
 
-  async function readJson(res: Response) {
-    const text = await res.text();
-    try { return JSON.parse(text); }
-    catch { return { error: text.slice(0, 180) || "پاسخ API قابل خواندن نیست" }; }
-  }
-
-  async function load() {
+  const load = useCallback(async () => {
     setLoading(true);
     setError("");
     try {
@@ -187,7 +188,7 @@ export function CommentAdminClient() {
       if (scopedEntityId) params.set("entityId", scopedEntityId);
       params.set("pageSize", "100");
       const res = await fetch(`/api/admin/comments?${params.toString()}`, { cache: "no-store" });
-      const json = await readJson(res);
+      const json = await readCommentAdminJson(res);
       if (!res.ok) throw new Error(json?.error ?? "خطا در دریافت کامنت‌ها");
       setRows(Array.isArray(json.data) ? json.data : []);
     } catch (err) {
@@ -195,9 +196,9 @@ export function CommentAdminClient() {
     } finally {
       setLoading(false);
     }
-  }
+  }, [hasScope, query, risk, scopedEntityId, scopedEntityType, status]);
 
-  useEffect(() => {
+  useEffect(() => scheduleEffectTask(() => {
     if (hasScope) setQuery(scopedEntityId);
     else setQuery("");
     if (hasScope && shouldOpenCreate) {
@@ -206,7 +207,7 @@ export function CommentAdminClient() {
       setFormOpen(true);
     }
     void load();
-  }, [scopedEntityType, scopedEntityId, shouldOpenCreate]);
+  }), [hasScope, load, scopedEntityId, scopedEntityType, shouldOpenCreate]);
 
   const filtered = useMemo(() => rows.filter((record) => {
     const haystack = JSON.stringify(record).toLowerCase();
@@ -215,11 +216,10 @@ export function CommentAdminClient() {
     const okRisk = risk === "all" || getRisk(record) === risk;
     const okScope = !hasScope || (String(record.entityId ?? "") === scopedEntityId && commentEntityMatches(record.entityType, scopedEntityType));
     return okScope && okQuery && okStatus && okRisk;
-  }), [rows, query, status, risk]);
+  }), [hasScope, query, risk, rows, scopedEntityId, scopedEntityType, status]);
 
   const publishedCount = filtered.filter((record) => getStatus(record) === "published").length;
   const flaggedCount = filtered.filter((record) => ["flagged", "hidden"].includes(getStatus(record))).length;
-  const editedCount = filtered.filter((record) => Boolean(record.adminEdited || record.adminCreated)).length;
   const highRiskCount = filtered.filter((record) => ["high", "critical"].includes(getRisk(record))).length;
 
   function openCreate() {
@@ -252,7 +252,7 @@ export function CommentAdminClient() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-      const json = await readJson(res);
+      const json = await readCommentAdminJson(res);
       if (!res.ok) throw new Error(json?.error ?? "ذخیره کامنت ناموفق بود");
       setMessage({ type: "ok", text: json?.message ?? (editing ? "کامنت ویرایش شد." : "کامنت ثبت شد.") });
       setFormOpen(false);
@@ -274,7 +274,7 @@ export function CommentAdminClient() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ reason: deleteReason.trim() || "حذف کامنت از پنل ادمین" }),
       });
-      const json = await readJson(res);
+      const json = await readCommentAdminJson(res);
       if (!res.ok) throw new Error(json?.error ?? "حذف کامنت ناموفق بود");
       const pendingApproval = Boolean(json?.data?.pendingApproval);
       setMessage({ type: pendingApproval ? "warning" : "ok", text: json?.message ?? (pendingApproval ? "درخواست حذف برای تأیید دوم ثبت شد." : "کامنت حذف شد.") });

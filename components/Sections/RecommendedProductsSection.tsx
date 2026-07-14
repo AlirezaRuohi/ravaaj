@@ -340,7 +340,6 @@ function ParticipantStack({ participants, total }: { participants: ProductPartic
 }
 
 function ProductCard({ product, variant = "regular" }: { product: Product; variant?: CardVariant }) {
-  const Icon = product.icon;
   const CategoryIcon = product.categoryIcon;
   const isFeatured = variant === "featured";
   const isCompact = variant === "compact";

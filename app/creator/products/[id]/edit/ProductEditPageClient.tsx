@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, Loader2 } from "lucide-react";
 import ProductSubmitForm, { type ProductCategory, type ProductStage, type ProductSubmitInitialData } from "@/components/creator/ProductSubmitForm";
+import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 
 const PRODUCT_CATEGORY_VALUES: ProductCategory[] = [
   "اپلیکیشن موبایل",
@@ -215,8 +216,10 @@ export default function ProductEditPageClient({ slug }: { slug: string }) {
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
-    setError("");
+    const cancelInitialState = scheduleEffectTask(() => {
+      setLoading(true);
+      setError("");
+    });
     fetch("/api/me/products", { credentials: "include" })
       .then((res) => res.json() as Promise<ProductEditApiResponse>)
       .then((data) => {
@@ -244,6 +247,7 @@ export default function ProductEditPageClient({ slug }: { slug: string }) {
 
     return () => {
       active = false;
+      cancelInitialState();
     };
   }, [decodedSlug, slug]);
 

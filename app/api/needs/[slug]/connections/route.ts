@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { Prisma, ReviewStatus } from "@prisma/client";
+import { ReviewStatus } from "@prisma/client";
 import { getSessionUserId } from "@/lib/auth/session";
 import { getAdminSession } from "@/lib/auth/admin-auth";
 import { prisma } from "@/lib/db/prisma";
@@ -49,12 +49,6 @@ function metadataIsPublic(value: unknown): boolean {
   return asRecord(value).allowPublic !== false;
 }
 
-function withoutNeedSlug(value: unknown): JsonRecord {
-  const meta = asRecord(value);
-  delete meta.needSlug;
-  return meta;
-}
-
 function statusLabel(status: ReviewStatus): string {
   const labels: Record<ReviewStatus, string> = {
     draft: "پیش‌نویس",
@@ -93,23 +87,6 @@ async function getNeedForActor(rawSlug: string, actor: Actor) {
   const isOwner = Boolean(actor.userId && need.authorUserId === actor.userId);
   if (!isPublic && !isOwner && !actor.isAdmin) return null;
   return need;
-}
-
-function removeProductReference(metaValue: unknown, productSlug: string): JsonRecord {
-  const meta = asRecord(metaValue);
-  const relatedProducts = Array.isArray(meta.relatedProducts)
-    ? meta.relatedProducts.filter((item) => {
-        if (typeof item === "string") return item.trim() !== productSlug;
-        return text(asRecord(item).slug) !== productSlug;
-      })
-    : meta.relatedProducts;
-  const relatedProductSlugs = stringList(meta.relatedProductSlugs).filter((slug) => slug !== productSlug);
-
-  return {
-    ...meta,
-    ...(Array.isArray(meta.relatedProducts) ? { relatedProducts } : {}),
-    ...(Array.isArray(meta.relatedProductSlugs) ? { relatedProductSlugs } : {}),
-  };
 }
 
 function canManageConnection(actor: Actor, needAuthorId: string | null, creatorId: string | null): boolean {

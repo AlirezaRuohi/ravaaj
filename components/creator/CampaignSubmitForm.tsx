@@ -1,5 +1,7 @@
 "use client";
 
+
+import { RuntimeImage } from "@/components/media/RuntimeImage";
 import Link from "next/link";
 import DatePicker, { DateObject } from "react-multi-date-picker";
 import persian from "react-date-object/calendars/persian";
@@ -32,6 +34,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { showDashboardToast } from "@/components/dashboard/DashboardToast";
+import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import {
   CAMPAIGN_CATEGORIES,
   CAMPAIGN_DURATION_OPTIONS,
@@ -497,7 +500,7 @@ function CampaignMiniPreview({ form, completion }: { form: CampaignForm; complet
   return (
     <div className="overflow-hidden rounded-[1.75rem] border border-white/15 bg-white/10 p-3 text-right shadow-2xl shadow-violet-950/20 backdrop-blur">
       <div className="relative h-28 overflow-hidden rounded-2xl bg-gradient-to-br from-violet-400/30 via-fuchsia-300/20 to-white/10">
-        {form.coverImageUrl ? <img src={form.coverImageUrl} alt="پیش‌نمایش همراهی" className="h-full w-full object-cover" /> : <div className="grid h-full place-items-center text-violet-200"><Rocket className="h-9 w-9" /></div>}
+        {form.coverImageUrl ? <RuntimeImage src={form.coverImageUrl} alt="پیش‌نمایش همراهی" className="h-full w-full object-cover" /> : <div className="grid h-full place-items-center text-violet-200"><Rocket className="h-9 w-9" /></div>}
         <span className="absolute right-2.5 top-2.5 rounded-full bg-slate-950/55 px-2.5 py-1 text-[9px] font-black text-white backdrop-blur">{campaignStageLabel(form.stage)}</span>
       </div>
       <p className="mt-3 line-clamp-1 text-sm font-black text-white">{form.title.trim() || "عنوان همراهی"}</p>
@@ -563,13 +566,15 @@ export default function CampaignSubmitForm({
 
   useEffect(() => {
     if (!sourceNeedSlug || isEditing) return;
-    setForm((current) => current.needSlug ? current : { ...current, needSlug: sourceNeedSlug });
+    return scheduleEffectTask(() => {
+      setForm((current) => current.needSlug ? current : { ...current, needSlug: sourceNeedSlug });
+    });
   }, [isEditing, sourceNeedSlug]);
 
   useEffect(() => {
-    if (!editSlug) { setInitialLoading(false); return; }
+    if (!editSlug) return scheduleEffectTask(() => setInitialLoading(false));
     let active = true;
-    setInitialLoading(true);
+    const cancelInitialState = scheduleEffectTask(() => setInitialLoading(true));
     fetch(`/api/campaigns/${encodeURIComponent(editSlug)}`, { credentials: "include", cache: "no-store" })
       .then(async (response) => {
         const data = await response.json().catch(() => ({}));
@@ -620,7 +625,10 @@ export default function CampaignSubmitForm({
       })
       .catch((loadError) => { if (active) setError(loadError instanceof Error ? loadError.message : "دریافت اطلاعات همراهی ناموفق بود."); })
       .finally(() => { if (active) setInitialLoading(false); });
-    return () => { active = false; };
+    return () => {
+      active = false;
+      cancelInitialState();
+    };
   }, [editSlug, sourceNeedSlug]);
   const resolvedNeedSlug = form.needSlug.trim() || sourceNeedSlug;
   const sourceNeedHref = resolvedNeedSlug ? `/needs/${encodeURIComponent(resolvedNeedSlug)}` : "";
@@ -944,7 +952,7 @@ export default function CampaignSubmitForm({
                 <div className="rounded-3xl border border-dashed border-slate-200 bg-slate-50 p-3">
                   {form.coverImageUrl ? (
                     <div className="mb-3 overflow-hidden rounded-2xl bg-white ring-1 ring-slate-100">
-                      <img src={form.coverImageUrl} alt="تصویر همراهی" className="h-48 w-full object-cover" />
+                      <RuntimeImage src={form.coverImageUrl} alt="تصویر همراهی" className="h-48 w-full object-cover" />
                     </div>
                   ) : (
                     <div className="mb-3 grid h-36 place-items-center rounded-2xl bg-white text-center text-xs font-bold leading-6 text-slate-400 ring-1 ring-slate-100">
@@ -994,7 +1002,7 @@ export default function CampaignSubmitForm({
                           {item.type === "video" ? (
                             <video src={item.src} poster={item.poster} className="h-full w-full object-cover" muted playsInline preload="metadata" />
                           ) : (
-                            <img src={item.src} alt={item.alt} className="h-full w-full object-cover" />
+                            <RuntimeImage src={item.src} alt={item.alt} className="h-full w-full object-cover" />
                           )}
                         </div>
                         <div className="flex items-center justify-between gap-2 px-3 py-2">

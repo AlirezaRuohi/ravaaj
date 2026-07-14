@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowLeft, RefreshCcw, ShieldAlert, WalletCards } from "lucide-react";
 import { Badge, Button, Card, EmptyState, MetricCard, PageHeader, PermissionNotice, StatusBadge } from "./AdminPrimitives";
 import { formatMoney, getStatus, type AnyRecord } from "../_lib/admin-config";
+import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 
 type FinanceSlug = "payments" | "refunds" | "settlements";
 
@@ -38,7 +39,7 @@ export function FinanceOperationsClient({ slug }: { slug: FinanceSlug }) {
     } finally { setLoading(false); }
   }, [slug]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => scheduleEffectTask(load), [load]);
   const filtered = useMemo(() => rows.filter((row) => {
     const matchesQuery = !query.trim() || JSON.stringify(row).toLowerCase().includes(query.trim().toLowerCase());
     return matchesQuery && (status === "all" || getStatus(row) === status);

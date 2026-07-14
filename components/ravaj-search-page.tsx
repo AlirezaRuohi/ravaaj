@@ -14,7 +14,6 @@ import {
 } from "lucide-react";
 import {
   AdvancedToggle,
-  CategoryPill,
   ContentTypePill,
   FeaturedResultCard,
   MiniDropdown,
@@ -91,6 +90,7 @@ import type {
   ExtendedSearchParamsShape,
   RavajSearchPageProps,
 } from "./ravaj-search/types";
+import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 
 export default function RavajSearchPage({
   items,
@@ -105,12 +105,12 @@ export default function RavajSearchPage({
   const [loadingMoreServer, setLoadingMoreServer] = useState(false);
   const liveSearchRequestRef = useRef(0);
 
-  useEffect(() => {
+  useEffect(() => scheduleEffectTask(() => {
     setLoadedItems(items);
     setLoadedPage(searchPageInfo?.page ?? 1);
     setHasMoreServer(Boolean(searchPageInfo?.hasMore));
     setLoadedTotals(searchPageInfo?.totals);
-  }, [items, searchPageInfo?.page, searchPageInfo?.hasMore, searchPageInfo?.totals]);
+  }), [items, searchPageInfo?.page, searchPageInfo?.hasMore, searchPageInfo?.totals]);
 
   const params = searchParams as ExtendedSearchParamsShape | undefined;
   const initialQuery = typeof params?.q === "string" ? params.q.trim() : "";
@@ -207,9 +207,7 @@ export default function RavajSearchPage({
   );
   const isShrinkingResults = exitingItemIds.size > 0;
 
-  useEffect(() => {
-    setSearchText(initialQuery);
-  }, [initialQuery]);
+  useEffect(() => scheduleEffectTask(() => setSearchText(initialQuery)), [initialQuery]);
 
   useEffect(() => {
     if (q === initialQuery) return;
@@ -262,7 +260,7 @@ export default function RavajSearchPage({
     };
   }, []);
 
-  useEffect(() => {
+  useEffect(() => scheduleEffectTask(() => {
     if (shrinkTimeoutRef.current) {
       window.clearTimeout(shrinkTimeoutRef.current);
       shrinkTimeoutRef.current = null;
@@ -270,7 +268,7 @@ export default function RavajSearchPage({
     setExitingItemIds(new Set());
     setVisibleCount(INITIAL_REST_RESULTS_COUNT);
     setRevealFromIndex(Number.POSITIVE_INFINITY);
-  }, [
+  }), [
     initialQuery,
     contentType,
     category,
@@ -861,12 +859,11 @@ export default function RavajSearchPage({
     contentType === "campaigns" && campaignDelayed !== "all",
   ].filter(Boolean).length;
 
-  const shouldShowMoreFilters = advancedFiltersActiveCount > 0;
-
   useEffect(() => {
     if (!showMobileFilters) return;
 
     const previousOverflow = document.body.style.overflow;
+    const filterButton = mobileFilterButtonRef.current;
     document.body.style.overflow = "hidden";
 
     const focusFrame = window.requestAnimationFrame(() => {
@@ -885,7 +882,7 @@ export default function RavajSearchPage({
       window.cancelAnimationFrame(focusFrame);
       document.body.style.overflow = previousOverflow;
       document.removeEventListener("keydown", handleEscape);
-      mobileFilterButtonRef.current?.focus();
+      filterButton?.focus();
     };
   }, [showMobileFilters]);
 

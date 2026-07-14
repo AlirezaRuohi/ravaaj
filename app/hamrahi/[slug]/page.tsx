@@ -10,6 +10,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import type { HamrahiSummary } from "@/lib/ravaj-hamrahi";
 import { useEntityInteraction } from "@/lib/hooks/useEntityInteraction";
+import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import { CampaignMediaManager } from "@/components/hamrahi/CampaignMediaManager";
 import { CampaignOverview } from "@/components/hamrahi/CampaignOverview";
 import { CampaignOwnerOperations } from "@/components/hamrahi/CampaignOwnerOperations";
@@ -1112,10 +1113,10 @@ function SupportersSection({ slug, liveSupporters, youSupport }: { slug?: string
   const [supporterRows, setSupporterRows] = useState<CampaignSupporterEntry[]>(liveSupporters?.recent ?? []);
   const [nextCursor, setNextCursor] = useState<string | null>(liveSupporters?.nextCursor ?? null);
   const [loadingMore, setLoadingMore] = useState(false);
-  useEffect(() => {
+  useEffect(() => scheduleEffectTask(() => {
     setSupporterRows(liveSupporters?.recent ?? []);
     setNextCursor(liveSupporters?.nextCursor ?? null);
-  }, [liveSupporters]);
+  }), [liveSupporters]);
   const loadMoreSupporters = async () => {
     if (!slug || !nextCursor || loadingMore) return;
     setLoadingMore(true);
@@ -2065,11 +2066,11 @@ function HamrahiDetailFunctionalPageContent() {
   useEffect(() => {
     let active = true;
     const slug = params?.slug;
-    if (!slug) {
-      setItem(null);
-      return;
-    }
-    setLoadError(null);
+    const cancelInitialState = scheduleEffectTask(() => {
+      if (!slug) setItem(null);
+      else setLoadError(null);
+    });
+    if (!slug) return cancelInitialState;
     fetch(`/api/hamrahi/${encodeURIComponent(slug)}`, { credentials: "include" })
       .then(async (response) => {
         const data = await response.json().catch(() => ({}));
@@ -2096,13 +2097,14 @@ function HamrahiDetailFunctionalPageContent() {
       });
     return () => {
       active = false;
+      cancelInitialState();
     };
   }, [params?.slug, retryKey]);
 
   // اگر از داشبورد/اعلان با ?discussion=ID آمده‌ایم، تب گفت‌وگوها را باز کن
-  useEffect(() => {
+  useEffect(() => scheduleEffectTask(() => {
     if (new URLSearchParams(window.location.search).get("discussion")) setActiveTab("discussions");
-  }, []);
+  }), []);
 
   if (item === undefined) {
     return (

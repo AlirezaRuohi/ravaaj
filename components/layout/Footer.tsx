@@ -1,5 +1,7 @@
 "use client";
 
+
+import { RuntimeImage } from "@/components/media/RuntimeImage";
 import Link from "next/link";
 import { useState } from "react";
 import {
@@ -202,7 +204,7 @@ function FooterIdeaCta({ hasTopGap }: { hasTopGap: boolean }) {
           className="relative order-2 mx-auto h-[112px] w-full max-w-[210px] md:order-1 md:mx-0 md:h-[138px] md:max-w-none lg:h-[150px]"
           aria-hidden="true"
         >
-          <img
+          <RuntimeImage
             src={HAMRAHI_CTA_IMAGE}
             alt=""
             className="relative z-10 h-full w-full object-contain object-center drop-shadow-[0_22px_34px_rgba(45,16,105,.2)] md:object-left"
@@ -315,7 +317,7 @@ function BrandBlock() {
           className="group inline-flex max-w-full items-center gap-3 no-underline"
           aria-label="رواج - صفحه اصلی"
         >
-          <img
+          <RuntimeImage
             src="/icons/ravaj2.svg"
             alt="لوگوی رواج"
             width={56}

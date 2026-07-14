@@ -17,6 +17,7 @@ import {
   Trash2,
   TrendingUp,
 } from "lucide-react";
+import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 
 function cn(...classes: Array<string | false | null | undefined>) {
   return classes.filter(Boolean).join(" ");
@@ -413,10 +414,10 @@ export function CampaignDiscussions({ slug, isOwner = false, initialClosed = fal
     return () => { active = false; };
   }, [slug]);
 
-  useEffect(() => {
+  useEffect(() => scheduleEffectTask(() => {
     const id = new URLSearchParams(window.location.search).get("discussion");
     if (id) setHighlightId(id);
-  }, [slug]);
+  }), [slug]);
 
   const loadMoreDiscussions = async () => {
     if (!nextCursor || loadingMore) return;

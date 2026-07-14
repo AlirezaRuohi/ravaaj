@@ -6,26 +6,13 @@ import Link from "next/link";
 
 import { type ReactNode, useEffect, useState } from "react";
 
-import { createPortal } from "react-dom";
 
 import { emojiFor } from "@/lib/emoji-icon";
 
-import {
-  ArrowLeft,
-  Box,
-  Rocket,
-  ChevronLeft,
-  ChevronRight,
-  ReceiptText,
-  Heart,
-  Plus,
-  Target,
-  Trash2,
-  X,
-  type LucideIcon,
-} from "lucide-react";
+import { ArrowLeft, Box, Rocket, ChevronLeft, ChevronRight, Heart, Plus, Target, Trash2, X, type LucideIcon } from "lucide-react";
 
 import { ResilientImage } from "@/components/media/ResilientImage";
+import { ModalPortal } from "@/components/dashboard/ModalPortal";
 
 type Tone = "violet" | "emerald" | "sky" | "orange" | "rose" | "slate";
 
@@ -372,26 +359,6 @@ function useMyInteractions() {
   };
 
   return { data, loading, removeInteraction, removeReminder };
-}
-
-function ModalPortal({ onClose, className, children }: { onClose?: () => void; className?: string; children: ReactNode }) {
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => {
-    setMounted(true);
-    const html = document.documentElement;
-    const prev = html.style.overflow;
-    html.style.overflow = "hidden";
-    return () => {
-      html.style.overflow = prev;
-    };
-  }, []);
-  if (!mounted) return null;
-  return createPortal(
-    <div className={cn("fixed inset-0 z-[200] flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-sm", className)} dir="rtl" onClick={onClose}>
-      {children}
-    </div>,
-    document.body,
-  );
 }
 
 function ConfirmDeleteModal({ message, title = "حذف از داشبورد", confirmLabel = "حذف", onConfirm, onCancel }: { message: string; title?: string; confirmLabel?: string; onConfirm: () => void; onCancel: () => void }) {

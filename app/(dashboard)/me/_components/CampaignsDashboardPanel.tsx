@@ -2,11 +2,12 @@
 
 
 
+
+import { RuntimeImage } from "@/components/media/RuntimeImage";
 import Link from "next/link";
 
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 
-import { createPortal } from "react-dom";
 
 import { useCurrentUser } from "@/lib/hooks/useCurrentUser";
 
@@ -35,6 +36,7 @@ import {
 } from "lucide-react";
 
 import { showDashboardToast } from "@/components/dashboard/DashboardToast";
+import { ModalPortal } from "@/components/dashboard/ModalPortal";
 
 type Tone = "violet" | "emerald" | "sky" | "orange" | "rose" | "slate";
 
@@ -412,7 +414,7 @@ function CampaignManageDetail({ item, onBack, onEdit, onDelete }: { item: MyCamp
     <div className="dashboard-panel-enter space-y-5">
       <section className="dashboard-card overflow-hidden p-0">
         <div className="relative h-48 overflow-hidden bg-gradient-to-br from-violet-950 via-violet-800 to-fuchsia-700 sm:h-56">
-          {item.image ? <img src={item.image} alt={item.title} className="h-full w-full object-cover" /> : <div className="grid h-full place-items-center bg-[radial-gradient(rgba(255,255,255,.18)_0.8px,transparent_1px)] bg-[length:6px_6px] text-white/35"><Rocket className="h-16 w-16" /></div>}
+          {item.image ? <RuntimeImage src={item.image} alt={item.title} className="h-full w-full object-cover" /> : <div className="grid h-full place-items-center bg-[radial-gradient(rgba(255,255,255,.18)_0.8px,transparent_1px)] bg-[length:6px_6px] text-white/35"><Rocket className="h-16 w-16" /></div>}
           <div className="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/20 to-slate-950/20" />
           <button type="button" onClick={onBack} className="absolute right-4 top-4 inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-slate-950/35 px-3.5 py-2 text-[11px] font-black text-white backdrop-blur transition hover:bg-slate-950/55"><ChevronRight className="h-4 w-4" /> فهرست همراهی‌ها</button>
           <span className="absolute left-4 top-4 rounded-full bg-white/90 px-3 py-1.5 text-[10px] font-black text-violet-700 shadow">{reviewStatusFa(item.status)}</span>
@@ -608,7 +610,7 @@ function CampaignsDashboardPanel() {
                 <article key={c.slug} className={cn("group relative flex h-full flex-col overflow-hidden rounded-3xl border border-slate-100 bg-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-violet-200 hover:shadow-xl hover:shadow-violet-100/60", removing === c.slug && "scale-95 opacity-0")}>
                   <button type="button" onClick={() => setSelectedCampaign(c)} className="flex flex-1 flex-col text-right">
                     <div className="relative h-36 overflow-hidden bg-gradient-to-br from-violet-100 via-fuchsia-50 to-white">
-                      {c.image ? <img src={c.image} alt={c.title} className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]" /> : <div className="grid h-full place-items-center bg-[radial-gradient(#ddd6fe_0.8px,transparent_1px)] bg-[length:5px_5px] text-violet-300"><Rocket className="h-10 w-10" /></div>}
+                      {c.image ? <RuntimeImage src={c.image} alt={c.title} className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]" /> : <div className="grid h-full place-items-center bg-[radial-gradient(#ddd6fe_0.8px,transparent_1px)] bg-[length:5px_5px] text-violet-300"><Rocket className="h-10 w-10" /></div>}
                       <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-slate-950/45 to-transparent" />
                       <span className="absolute right-3 top-3 rounded-full bg-white/95 px-2.5 py-1 text-[10px] font-black text-violet-700 shadow-sm">{reviewStatusFa(c.status)}</span>
                       <span className="absolute left-3 top-3 rounded-full bg-slate-950/55 px-2.5 py-1 text-[10px] font-black text-white backdrop-blur">{c.stage}</span>
@@ -640,26 +642,6 @@ function CampaignsDashboardPanel() {
 
 function toFa(n: number) {
   return n.toLocaleString("fa-IR");
-}
-
-function ModalPortal({ onClose, className, children }: { onClose?: () => void; className?: string; children: ReactNode }) {
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => {
-    setMounted(true);
-    const html = document.documentElement;
-    const prev = html.style.overflow;
-    html.style.overflow = "hidden";
-    return () => {
-      html.style.overflow = prev;
-    };
-  }, []);
-  if (!mounted) return null;
-  return createPortal(
-    <div className={cn("fixed inset-0 z-[200] flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-sm", className)} dir="rtl" onClick={onClose}>
-      {children}
-    </div>,
-    document.body,
-  );
 }
 
 function ConfirmDeleteModal({ message, title = "حذف از داشبورد", confirmLabel = "حذف", onConfirm, onCancel }: { message: string; title?: string; confirmLabel?: string; onConfirm: () => void; onCancel: () => void }) {

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Loader2, RefreshCw } from "lucide-react";
 import type { HamrahiSummary } from "@/lib/ravaj-hamrahi";
+import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 
 export type OwnerCampaignOrder = {
   id: string;
@@ -67,7 +68,7 @@ export function CampaignOwnerOperations({ campaign }: { campaign: HamrahiSummary
     }
   }, [campaign.slug, statusFilter]);
 
-  useEffect(() => { void loadOrders(null, false); }, [loadOrders]);
+  useEffect(() => scheduleEffectTask(() => loadOrders(null, false)), [loadOrders]);
 
   const updateDraft = (id: string, patch: Partial<OwnerCampaignOrder>) => {
     setDrafts((current) => ({ ...current, [id]: { ...(current[id] ?? {}), ...patch } }));

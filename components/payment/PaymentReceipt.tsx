@@ -1,5 +1,7 @@
 "use client";
 
+
+import { RuntimeImage } from "@/components/media/RuntimeImage";
 import Image from "next/image";
 import Link from "next/link";
 import { useMemo, useState, type ReactNode } from "react";
@@ -112,8 +114,7 @@ export default function PaymentReceipt({
           <div className="flex items-end justify-between border-b-2 border-violet-700 pb-3">
             <div className="flex items-center gap-2.5">
               {/* لوگوی رواج در خروجی PDF */}
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/icons/ravaj.svg" alt="رواج" width={44} height={44} className="h-11 w-11 shrink-0 object-contain" />
+              <RuntimeImage src="/icons/ravaj.svg" alt="رواج" width={44} height={44} className="h-11 w-11 shrink-0 object-contain" />
               <div>
                 <p className="text-xl font-black leading-none text-violet-700">رواج</p>
                 <p className="mt-1 text-[11px] font-bold text-slate-500">رسید پرداخت</p>

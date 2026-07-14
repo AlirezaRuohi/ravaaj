@@ -18,6 +18,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
+import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import {
   BadgePlus,
   ChevronLeft,
@@ -147,22 +148,20 @@ function CardCarousel({
       setViewportWidth(Math.max(1, viewport.clientWidth));
     };
 
-    updateWidth();
+    const cancelInitialUpdate = scheduleEffectTask(updateWidth);
 
     const resizeObserver = new ResizeObserver(updateWidth);
     resizeObserver.observe(viewport);
     window.addEventListener("resize", updateWidth);
 
     return () => {
+      cancelInitialUpdate();
       resizeObserver.disconnect();
       window.removeEventListener("resize", updateWidth);
     };
   }, []);
 
-  useEffect(() => {
-    if (itemCount === 0) return;
-    if (activeIndex > maxIndex) setActiveIndex(0);
-  }, [activeIndex, itemCount, maxIndex]);
+  const currentIndex = activeIndex <= maxIndex ? activeIndex : 0;
 
   const wrapIndex = (index: number) => {
     if (itemCount <= 0) return 0;
@@ -206,9 +205,9 @@ function CardCarousel({
 
     // مسیر موردنظر: کشیدن کارت از چپ به راست یعنی رفتن به کارت بعدی.
     if (finalOffset > threshold) {
-      goToIndex(activeIndex + 1);
+      goToIndex(currentIndex + 1);
     } else if (finalOffset < -threshold) {
-      goToIndex(activeIndex - 1);
+      goToIndex(currentIndex - 1);
     } else {
       dragOffsetRef.current = 0;
       setDragOffset(0);
@@ -220,7 +219,7 @@ function CardCarousel({
 
   const dragRatio = Math.min(1, Math.abs(dragOffset) / Math.max(viewportWidth * 0.42, 1));
   const dragDirection = dragOffset >= 0 ? 1 : -1;
-  const previewIndex = wrapIndex(activeIndex + dragDirection);
+  const previewIndex = wrapIndex(currentIndex + dragDirection);
 
   return (
     <div className="relative">
@@ -247,8 +246,8 @@ function CardCarousel({
           <meta itemProp="numberOfItems" content={String(itemCount)} />
 
           {items.map((child, index) => {
-            const isActive = activeIndex === index;
-            const isPreview = index === previewIndex && index !== activeIndex && dragRatio > 0.015;
+            const isActive = currentIndex === index;
+            const isPreview = index === previewIndex && index !== currentIndex && dragRatio > 0.015;
             const exitRotate = (dragOffset / Math.max(viewportWidth, 1)) * -7;
             const previewX = dragDirection > 0 ? -18 + dragRatio * 18 : 18 - dragRatio * 18;
 
@@ -323,16 +322,16 @@ function CardCarousel({
               key={`${label}-${index}`}
               type="button"
               aria-label={`نمایش ${label}`}
-              aria-current={activeIndex === index ? "true" : undefined}
+              aria-current={currentIndex === index ? "true" : undefined}
               onClick={() => goToIndex(index)}
               className={cn(
                 "h-2.5 rounded-full transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2",
-                activeIndex === index
+                currentIndex === index
                   ? "kash-active-pill w-9"
                   : "w-2.5 bg-slate-300 hover:bg-slate-400",
               )}
               style={
-                activeIndex === index
+                currentIndex === index
                   ? ({ backgroundColor: "#7C3AED" } as CSSProperties)
                   : undefined
               }

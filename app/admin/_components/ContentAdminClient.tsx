@@ -1,5 +1,7 @@
 "use client";
 
+
+import { RuntimeImage } from "@/components/media/RuntimeImage";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import DatePicker, { DateObject } from "react-multi-date-picker";
@@ -50,6 +52,7 @@ import {
 } from "./AdminPrimitives";
 import { AdminPagination } from "./AdminPagination";
 import { useDebouncedValue } from "../_hooks/useDebouncedValue";
+import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import {
   adminLocalDateTimeToIso as localToIso,
   appendAdminGalleryUrls as appendGalleryUrls,
@@ -794,15 +797,6 @@ function itemNumber(item: AdminContent, ...keys: string[]) {
   return 0;
 }
 
-function itemDateValue(
-  item: AdminContent,
-  key: "createdAt" | "updatedAt" | "publishedAt",
-) {
-  const raw = (item as unknown as Record<string, unknown>)[key];
-  const time = typeof raw === "string" ? new Date(raw).getTime() : 0;
-  return Number.isFinite(time) ? time : 0;
-}
-
 function metricViews(item: AdminContent, entity: Entity) {
   const direct = itemNumber(
     item,
@@ -1048,7 +1042,10 @@ export function ContentAdminClient({
         rows = [detailItem, ...withoutCurrent];
       }
       setItems(rows);
-      setTotal(Number(itemsJson.total ?? rawRows.length));
+      const nextTotal = Number(itemsJson.total ?? rawRows.length);
+      setTotal(nextTotal);
+      const nextPageCount = Math.max(1, Math.ceil(nextTotal / CONTENT_PAGE_SIZE));
+      if (isListMode && page > nextPageCount) setPage(nextPageCount);
       if (ownersRes) setOwners(ownersJson.data ?? []);
       const wanted = detailItem ?? (detailId
         ? rows.find((item) => item.id === detailId || item.slug === detailId)
@@ -1074,15 +1071,12 @@ export function ContentAdminClient({
   useEffect(() => {
     if (loadKeyRef.current === loadKey) return;
     loadKeyRef.current = loadKey;
-    void load();
     // This effect intentionally has no dependency array. It prevents React from
     // comparing dependency arrays across hot reloads while still loading only
     // when the entity/id or server-side list query changes.
+    return scheduleEffectTask(load);
   });
 
-  useEffect(() => {
-    if (page > pageCount) setPage(pageCount);
-  }, [page, pageCount]);
 
   function startCreate() {
     setSelectedId(undefined);
@@ -1572,9 +1566,7 @@ function AdminNeedConnections({ needSlug }: { needSlug: string }) {
     }
   }
 
-  useEffect(() => {
-    void loadConnections();
-  }, [needSlug]);
+  useEffect(() => scheduleEffectTask(loadConnections), [needSlug]);
 
   async function updateConnection(item: AdminNeedConnection, method: "POST" | "DELETE") {
     if (busyKey) return;
@@ -1710,7 +1702,7 @@ function ContentDetailPreview({
       <Card className="overflow-hidden">
         <div className="relative min-h-[260px] bg-slate-950">
           {cover ? (
-            <img src={cover} alt={item.title} className="h-[320px] w-full object-cover opacity-95" />
+            <RuntimeImage src={cover} alt={item.title} className="h-[320px] w-full object-cover opacity-95" />
           ) : (
             <div className="h-[320px]">
               <EntityFallbackIcon entity={entity} icon={fallbackIcon} />
@@ -1805,7 +1797,7 @@ function ContentDetailPreview({
             <div className="mt-3 grid grid-cols-2 gap-2">
               {gallery.slice(0, 6).map((media) => (
                 <div key={media.src} className="overflow-hidden rounded-2xl bg-slate-100 ring-1 ring-slate-100">
-                  <img src={media.src} alt={media.alt || item.title} className="h-24 w-full object-cover" />
+                  <RuntimeImage src={media.src} alt={media.alt || item.title} className="h-24 w-full object-cover" />
                 </div>
               ))}
             </div>
@@ -1941,7 +1933,7 @@ function ContentRow({
           className="group/media relative min-h-[116px] overflow-hidden rounded-[1.75rem] bg-slate-100 text-right ring-1 ring-slate-100 transition hover:ring-violet-200"
         >
           {item.coverImage || item.image ? (
-            <img
+            <RuntimeImage
               src={item.coverImage || item.image}
               alt={item.title}
               className="h-full min-h-[116px] w-full object-cover transition duration-300 group-hover/media:scale-105"
@@ -2636,7 +2628,7 @@ function Editor({
           <div className="grid gap-3 md:grid-cols-[120px_1fr]">
             <div className="relative overflow-hidden rounded-3xl bg-slate-100 ring-1 ring-slate-100">
               {draft.coverImage ? (
-                <img
+                <RuntimeImage
                   src={draft.coverImage}
                   alt="cover"
                   className="h-28 w-full object-cover"
@@ -2741,7 +2733,7 @@ function Editor({
                   key={item.src}
                   className="group relative overflow-hidden rounded-2xl bg-white ring-1 ring-slate-100"
                 >
-                  <img
+                  <RuntimeImage
                     src={item.src}
                     alt={item.alt || "gallery"}
                     className="h-24 w-full object-cover"

@@ -5,6 +5,8 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useParams } from "next/navigation";
 import { useEntityInteraction } from "@/lib/hooks/useEntityInteraction";
+import { useHasMounted } from "@/lib/hooks/useHasMounted";
+import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import { UserAvatar } from "@/components/UserAvatar";
 import { ResilientImage } from "@/components/media/ResilientImage";
 import {
@@ -377,18 +379,18 @@ function DiscussionDropdown<T extends string>({
   const selectedOption = options.find((option) => option.value === value) ?? options[0];
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const [rect, setRect] = useState<DOMRect | null>(null);
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
+  const mounted = useHasMounted();
 
   // پنل را با position: fixed به body پورتال می‌کنیم تا overflow-hidden یا max-height والدها
   // (مثل مودالِ «همه گفت‌وگوها») هیچ‌وقت بازشدنش را نبُرند یا از کادر بیرون نزند.
   useEffect(() => {
     if (!isOpen) return;
     const update = () => { if (triggerRef.current) setRect(triggerRef.current.getBoundingClientRect()); };
-    update();
+    const cancelInitialUpdate = scheduleEffectTask(update);
     window.addEventListener("scroll", update, true);
     window.addEventListener("resize", update);
     return () => {
+      cancelInitialUpdate();
       window.removeEventListener("scroll", update, true);
       window.removeEventListener("resize", update);
     };
@@ -1333,8 +1335,10 @@ export default function NeedDetailsPage() {
   useEffect(() => {
     if (!slug) return;
     let active = true;
-    setIsNeedLoading(true);
-    setNeedNotFound(false);
+    const cancelInitialState = scheduleEffectTask(() => {
+      setIsNeedLoading(true);
+      setNeedNotFound(false);
+    });
     fetch(`/api/needs/${encodeURIComponent(slug)}`, { cache: "no-store" })
       .then(async (r) => {
         if (r.status === 410) {
@@ -1358,6 +1362,7 @@ export default function NeedDetailsPage() {
       .finally(() => { if (active) setIsNeedLoading(false); });
     return () => {
       active = false;
+      cancelInitialState();
     };
   }, [slug]);
 
@@ -1392,10 +1397,12 @@ export default function NeedDetailsPage() {
   useEffect(() => {
     if (!connectionKind || !slug) return;
     let active = true;
-    setConnectionLoading(true);
-    setConnectionError("");
-    setConnectionNotice("");
-    setConnectionRequiresLogin(false);
+    const cancelInitialState = scheduleEffectTask(() => {
+      setConnectionLoading(true);
+      setConnectionError("");
+      setConnectionNotice("");
+      setConnectionRequiresLogin(false);
+    });
     fetch(`/api/needs/${encodeURIComponent(slug)}/connections?kind=${connectionKind}`, { cache: "no-store" })
       .then(async (response) => {
         const data = await response.json().catch(() => ({}));
@@ -1421,7 +1428,10 @@ export default function NeedDetailsPage() {
         setConnectionError(error.message || "دریافت موارد قابل افزودن ناموفق بود.");
       })
       .finally(() => { if (active) setConnectionLoading(false); });
-    return () => { active = false; };
+    return () => {
+      active = false;
+      cancelInitialState();
+    };
   }, [connectionKind, slug]);
 
   useEffect(() => {
@@ -1613,8 +1623,6 @@ export default function NeedDetailsPage() {
     })).filter((item) => item.value);
     return managed;
   }, [need.currentSolutions]);
-
-  const supportCount = formatNumber(supportValue);
   const payerCount = formatNumber(paidUsers);
   const discussionCount = discussionItems.length;
   const replyCount = getTotalReplies(discussionItems);
@@ -1651,10 +1659,11 @@ export default function NeedDetailsPage() {
       setIsDesktopDiscussionPreview(mediaQuery.matches);
     };
 
-    updateDesktopPreviewState();
+    const cancelInitialUpdate = scheduleEffectTask(updateDesktopPreviewState);
     mediaQuery.addEventListener("change", updateDesktopPreviewState);
 
     return () => {
+      cancelInitialUpdate();
       mediaQuery.removeEventListener("change", updateDesktopPreviewState);
     };
   }, []);
@@ -1720,7 +1729,7 @@ export default function NeedDetailsPage() {
       setVisibleDiscussionCount(boundedVisibleCount);
     };
 
-    measureVisibleComments();
+    const cancelInitialMeasure = scheduleEffectTask(measureVisibleComments);
 
     const resizeObserver = new ResizeObserver(measureVisibleComments);
     resizeObserver.observe(section);
@@ -1735,6 +1744,7 @@ export default function NeedDetailsPage() {
     window.addEventListener("resize", measureVisibleComments);
 
     return () => {
+      cancelInitialMeasure();
       resizeObserver.disconnect();
       window.removeEventListener("resize", measureVisibleComments);
     };
@@ -1794,10 +1804,10 @@ export default function NeedDetailsPage() {
 
   // باز/هایلایت‌کردن یک گفت‌وگوی مشخص وقتی از داشبورد/اعلان آمده‌ایم (?discussion=ID)
   const [highlightDbId, setHighlightDbId] = useState<string | null>(null);
-  useEffect(() => {
+  useEffect(() => scheduleEffectTask(() => {
     const id = new URLSearchParams(window.location.search).get("discussion");
     if (id) setHighlightDbId(id);
-  }, [slug]);
+  }), [slug]);
   useEffect(() => {
     if (!highlightDbId) return;
     // فقط هایلایت کن؛ هنگام ورود به صفحه جزئیات، صفحه باید از بالا باز شود.

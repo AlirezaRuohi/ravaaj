@@ -26,6 +26,29 @@ export type ContentAdminContext = { actorEmail?: string; actorAdminId?: string; 
 type JsonRecord = Record<string, unknown>;
 
 type NeedAdminRank = { rank: number; score: number };
+
+const adminNeedInclude = {
+  author: { select: { id: true, name: true, username: true, phone: true, avatar: true } },
+  _count: { select: { discussions: true } },
+} satisfies Prisma.NeedInclude;
+
+type AdminNeedRow = Prisma.NeedGetPayload<{ include: typeof adminNeedInclude }> & {
+  wantsCount?: number;
+  testersCount?: number;
+  willingToPayCount?: number;
+  followerCount?: number;
+};
+
+const adminCampaignInclude = {
+  creator: { select: { id: true, name: true, username: true, phone: true, avatar: true } },
+  rewardTiers: { orderBy: { sortOrder: "asc" as const } },
+  mediaItems: { orderBy: { sortOrder: "asc" as const } },
+  _count: { select: { discussions: true, payments: true, updates: true } },
+} satisfies Prisma.CampaignInclude;
+
+type AdminCampaignRow = Prisma.CampaignGetPayload<{ include: typeof adminCampaignInclude }>;
+type AdminCampaignMedia = AdminCampaignRow["mediaItems"][number];
+type AdminCampaignReward = AdminCampaignRow["rewardTiers"][number];
 type AdminResult<T = unknown> =
   | { ok: true; message: string; data: T }
   | { ok: false; status: number; error: string };
@@ -478,7 +501,7 @@ function buildNeedMeta(payload: ContentSavePayload, existingMeta: unknown, args:
   } as Prisma.InputJsonValue;
 }
 
-function toAdminNeed(n: any, rankInfo?: NeedAdminRank | null) {
+function toAdminNeed(n: AdminNeedRow, rankInfo?: NeedAdminRank | null) {
   const meta = asRecord(n.metadata);
   const gallery = galleryFrom({}, meta, n.title);
   const coverImage = (n.coverImage ?? str(meta.coverImage ?? meta.cover ?? meta.image)) || gallery[0]?.src || "";
@@ -705,13 +728,13 @@ async function resolveCampaignNeed(value: unknown) {
   return prisma.need.findFirst({ where: { OR: [{ id: key }, { slug: decodeSlug(key) }] }, select: { id: true, slug: true } });
 }
 
-function toAdminCampaign(c: any, stats?: CampaignAdminStats, refs?: CampaignAdminRefs) {
+function toAdminCampaign(c: AdminCampaignRow, stats?: CampaignAdminStats, refs?: CampaignAdminRefs) {
   const meta = asRecord(c.metadata);
   const gallery = Array.isArray(c.mediaItems)
-    ? c.mediaItems.map((item: any) => ({ id: item.id, type: item.type === "video" ? "video" : "image", role: item.role, src: item.url, poster: item.posterUrl ?? "", title: item.title ?? "", alt: item.alt ?? "", sortOrder: item.sortOrder }))
+    ? c.mediaItems.map((item: AdminCampaignMedia) => ({ id: item.id, type: item.type === "video" ? "video" : "image", role: item.role, src: item.url, poster: item.posterUrl ?? "", title: item.title ?? "", alt: item.alt ?? "", sortOrder: item.sortOrder }))
     : [];
-  const coverImage = gallery.find((item: any) => item.role === "cover" && item.type === "image")?.src || gallery.find((item: any) => item.type === "image")?.src || "";
-  const introVideo = gallery.find((item: any) => item.role === "intro_video" && item.type === "video")?.src || gallery.find((item: any) => item.type === "video")?.src || "";
+  const coverImage = gallery.find((item) => item.role === "cover" && item.type === "image")?.src || gallery.find((item) => item.type === "image")?.src || "";
+  const introVideo = gallery.find((item) => item.role === "intro_video" && item.type === "video")?.src || gallery.find((item) => item.type === "video")?.src || "";
   const tags = stringArray(meta.tags ?? meta.badges);
   const scheduledApprovalAt = c.scheduledPublishAt?.toISOString() ?? str(meta.scheduledApprovalAt);
   const ownerName = c.creator?.name || c.creator?.username || c.creator?.phone || str(meta.maker ?? meta.ownerName) || "—";
@@ -761,7 +784,7 @@ function toAdminCampaign(c: any, stats?: CampaignAdminStats, refs?: CampaignAdmi
     durationDays: meta.durationDays ?? meta.daysLeft ?? "",
     minPledge: meta.minPledge ?? "",
     rewards: Array.isArray(c.rewardTiers) && c.rewardTiers.length
-      ? c.rewardTiers.map((reward: any) => ({ id: reward.legacyId || reward.id, databaseId: reward.id, title: reward.title, description: reward.description ?? "", kind: reward.kind, amount: reward.amount, minAmount: reward.amount, limit: reward.capacity ?? 0, delivery: reward.deliveryEstimate ?? "", requiresShipping: reward.requiresShipping, addressRequired: reward.addressRequired, active: reward.active }))
+      ? c.rewardTiers.map((reward: AdminCampaignReward) => ({ id: reward.legacyId || reward.id, databaseId: reward.id, title: reward.title, description: reward.description ?? "", kind: reward.kind, amount: reward.amount, minAmount: reward.amount, limit: reward.capacity ?? 0, delivery: reward.deliveryEstimate ?? "", requiresShipping: reward.requiresShipping, addressRequired: reward.addressRequired, active: reward.active }))
       : Array.isArray(c.rewards) ? c.rewards : safeJson(c.rewards ?? meta.rewards),
     milestones: Array.isArray(c.milestones) ? c.milestones : safeJson(c.milestones ?? meta.milestones),
     roadmap: safeJson(meta.roadmap),
@@ -838,7 +861,7 @@ export async function listAdminNeeds(params?: { q?: string; status?: string; ris
     prisma.need.findMany({
       where,
       orderBy: needOrderBy(str(params?.sort)),
-      include: { author: { select: { id: true, name: true, username: true, phone: true, avatar: true } }, _count: { select: { discussions: true } } },
+      include: adminNeedInclude,
       skip: (page - 1) * pageSize,
       take: pageSize,
     }),
@@ -861,7 +884,7 @@ export async function getAdminNeed(idOrSlug: string) {
   const lookup = decodeSlug(idOrSlug);
   const row = await prisma.need.findFirst({
     where: { OR: [{ id: lookup }, { slug: lookup }] },
-    include: { author: { select: { id: true, name: true, username: true, phone: true, avatar: true } }, _count: { select: { discussions: true } } },
+    include: adminNeedInclude,
   });
   if (!row) return null;
   const [rank, counts] = await Promise.all([getNeedRank(row.slug).catch(() => null), getNeedSignalCounts(row.slug)]);
@@ -1033,7 +1056,7 @@ export async function listAdminCampaigns(params?: { q?: string; status?: string;
     prisma.campaign.findMany({
       where,
       orderBy: campaignOrderBy(str(params?.sort)),
-      include: { creator: { select: { id: true, name: true, username: true, phone: true, avatar: true } }, rewardTiers: { orderBy: { sortOrder: "asc" } }, mediaItems: { orderBy: { sortOrder: "asc" } }, _count: { select: { discussions: true, payments: true, updates: true } } },
+      include: adminCampaignInclude,
       skip: (page - 1) * pageSize,
       take: pageSize,
     }),
@@ -1047,7 +1070,7 @@ export async function getAdminCampaign(idOrSlug: string) {
   const lookup = decodeSlug(idOrSlug);
   const row = await prisma.campaign.findFirst({
     where: { OR: [{ id: lookup }, { slug: lookup }] },
-    include: { creator: { select: { id: true, name: true, username: true, phone: true, avatar: true } }, rewardTiers: { orderBy: { sortOrder: "asc" } }, mediaItems: { orderBy: { sortOrder: "asc" } }, _count: { select: { discussions: true, payments: true, updates: true } } },
+    include: adminCampaignInclude,
   });
   if (!row) return null;
   const context = await campaignAdminContext([row]);

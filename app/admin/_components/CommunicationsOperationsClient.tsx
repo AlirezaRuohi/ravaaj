@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { MailCheck, RefreshCcw, Send, Users } from "lucide-react";
 import { Badge, Button, Card, EmptyState, MetricCard, PageHeader, StatusBadge } from "./AdminPrimitives";
 import { getStatus, type AnyRecord } from "../_lib/admin-config";
+import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 
 export function CommunicationsOperationsClient() {
   const [rows, setRows] = useState<AnyRecord[]>([]);
@@ -20,7 +21,7 @@ export function CommunicationsOperationsClient() {
     } catch (cause) { setError(cause instanceof Error ? cause.message : "خطا در دریافت ارتباطات"); }
     finally { setLoading(false); }
   }, []);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => scheduleEffectTask(load), [load]);
   const sent = rows.filter((row) => ["sent", "completed", "delivered"].includes(getStatus(row))).length;
   const queued = rows.filter((row) => ["draft", "scheduled", "queued", "sending"].includes(getStatus(row))).length;
   const recipients = useMemo(() => rows.reduce((sum, row) => sum + Number(row.recipientCount ?? row.audienceCount ?? 0), 0), [rows]);

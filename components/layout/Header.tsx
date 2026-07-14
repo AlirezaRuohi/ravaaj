@@ -3,11 +3,13 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { ResilientImage } from "@/components/media/ResilientImage";
-import { FormEvent, useEffect, useRef, useState, type ReactNode, type RefObject, type SyntheticEvent } from "react";
+import { FormEvent, useCallback, useEffect, useRef, useState, type ReactNode, type RefObject, type SyntheticEvent } from "react";
 import { createPortal } from "react-dom";
 import { Bell, ChevronDown, Menu, Search, UserRound, X } from "lucide-react";
 import { useCurrentUser } from "@/lib/hooks/useCurrentUser";
 import { UserAvatar } from "@/components/UserAvatar";
+import { useHasMounted } from "@/lib/hooks/useHasMounted";
+import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 
 // Dropdowns must escape the header panel (it uses `contain: paint`, which clips
 // descendants), so they render through a portal positioned under the anchor.
@@ -24,10 +26,9 @@ function HeaderPopover({
   width?: number;
   children: ReactNode;
 }) {
-  const [mounted, setMounted] = useState(false);
+  const mounted = useHasMounted();
   const [pos, setPos] = useState<{ top: number; left: number; width: number } | null>(null);
 
-  useEffect(() => setMounted(true), []);
 
   useEffect(() => {
     if (!open) return;
@@ -41,10 +42,11 @@ function HeaderPopover({
       left = Math.max(8, Math.min(left, window.innerWidth - w - 8));
       setPos({ top: r.bottom + 10, left, width: w });
     };
-    update();
+    const cancelInitialUpdate = scheduleEffectTask(update);
     window.addEventListener("resize", update);
     window.addEventListener("scroll", update, true);
     return () => {
+      cancelInitialUpdate();
       window.removeEventListener("resize", update);
       window.removeEventListener("scroll", update, true);
     };
@@ -219,19 +221,24 @@ export default function RavajHeader({
     if (["payment", "wallet", "credit", "refund", "پرداخت", "اعتبار", "کیف پول"].some((key) => haystack.includes(key))) return "payments";
     return undefined;
   };
-  const publishNotificationSnapshot = (items: HeaderNotif[], count: number, force = false) => {
+  const publishNotificationSnapshot = useCallback((items: HeaderNotif[], count: number, force = false) => {
     const signature = `${count}:${items.map((item) => item.id).join(",")}`;
     if (!force && notifSignatureRef.current === signature) return;
     notifSignatureRef.current = signature;
     window.dispatchEvent(new CustomEvent("ravaj:notifications-sync", { detail: { notifications: items, unread: count } }));
-  };
+  }, []);
   const notifyNotificationsChanged = (items = notifs, count = unread) => {
     publishNotificationSnapshot(items, count, true);
     window.dispatchEvent(new Event("ravaj:notifications-changed"));
   };
 
   useEffect(() => {
-    if (!isLoggedIn) { setNotifs([]); setUnread(0); return; }
+    if (!isLoggedIn) {
+      return scheduleEffectTask(() => {
+        setNotifs([]);
+        setUnread(0);
+      });
+    }
     let active = true;
     const load = () => {
       fetch("/api/me/notifications", { credentials: "include", cache: "no-store" })
@@ -246,15 +253,16 @@ export default function RavajHeader({
         })
         .catch(() => {});
     };
-    load();
+    const cancelInitialLoad = scheduleEffectTask(load);
     window.addEventListener("ravaj:notifications-changed", load);
     const t = window.setInterval(load, 30000);
     return () => {
       active = false;
+      cancelInitialLoad();
       window.removeEventListener("ravaj:notifications-changed", load);
       window.clearInterval(t);
     };
-  }, [isLoggedIn]);
+  }, [isLoggedIn, publishNotificationSnapshot]);
 
   const markNotifsRead = async () => {
     // این دکمه باید حتی اگر state محلی با سرور sync نیست هم کار کند؛

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -24,7 +24,8 @@ import {
   X,
 } from "lucide-react";
 import { AdminToast, Badge, Button, Card, FilterSelect, PageHeader, PermissionNotice, RiskBadge, StatusBadge, cn } from "./AdminPrimitives";
-import { formatMoney, getRisk, getStatus, mapStatusToFa, type AnyRecord } from "../_lib/admin-config";
+import { formatMoney, getRisk, getStatus, type AnyRecord } from "../_lib/admin-config";
+import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 
 type ToastMessage = { type: "ok" | "error" | "warning"; text: string } | null;
 type UserFormTab = "basic" | "access" | "finance" | "moderation";
@@ -299,7 +300,7 @@ export function UserAdminClient() {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<ToastMessage>(null);
 
-  async function load() {
+  const load = useCallback(async () => {
     setLoading(true);
     setError("");
     try {
@@ -312,9 +313,9 @@ export function UserAdminClient() {
     } finally {
       setLoading(false);
     }
-  }
+  }, []);
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => scheduleEffectTask(load), [load]);
 
   const filtered = useMemo(() => {
     const term = normalizeText(query);

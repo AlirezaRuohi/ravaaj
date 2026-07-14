@@ -1,6 +1,7 @@
 "use client";
 // products Page
 import Link from "next/link";
+import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import {
   memo,
   type ReactNode,
@@ -180,7 +181,7 @@ export default function RavajProductsPage() {
   // محصولات فقط از دیتابیس خوانده می‌شوند؛ داده نمونه یا fallback نمایشی نداریم.
   useEffect(() => {
     let active = true;
-    setIsLoadingProducts(true);
+    const cancelLoadingUpdate = scheduleEffectTask(() => setIsLoadingProducts(true));
     const typeToKind: Partial<Record<ProductType, string>> = {
       "وب‌سایت": "website",
       "اپلیکیشن": "app",
@@ -208,11 +209,16 @@ export default function RavajProductsPage() {
         if (!active) return;
         setProducts(Array.isArray(d.products) ? (d.products as ApiProduct[]).map(apiToProduct) : []);
         setTotalProducts(Number(d.pagination?.total ?? 0));
-        setServerTotalPages(Math.max(1, Number(d.pagination?.totalPages ?? 1)));
+        const nextTotalPages = Math.max(1, Number(d.pagination?.totalPages ?? 1));
+        setServerTotalPages(nextTotalPages);
+        if (currentPage > nextTotalPages) setCurrentPage(nextTotalPages);
       })
       .catch(() => { if (active) { setProducts([]); setTotalProducts(0); setServerTotalPages(1); } })
       .finally(() => { if (active) setIsLoadingProducts(false); });
-    return () => { active = false; };
+    return () => {
+      active = false;
+      cancelLoadingUpdate();
+    };
   }, [activeStatuses, activeType, currentPage, deferredSearch, sort]);
 
   const activeFilterLabels = useMemo(() => {
@@ -242,13 +248,10 @@ export default function RavajProductsPage() {
       });
   }, [products, activeType, activeStatuses, search]);
 
-  useEffect(() => {
+  useEffect(() => scheduleEffectTask(() => {
     setCurrentPage(1);
-  }, [activeType, activeStatuses, search, sort]);
+  }), [activeType, activeStatuses, search, sort]);
 
-  useEffect(() => {
-    if (currentPage > serverTotalPages) setCurrentPage(serverTotalPages);
-  }, [currentPage, serverTotalPages]);
 
   const totalPages = serverTotalPages;
   const safeCurrentPage = Math.min(currentPage, totalPages);

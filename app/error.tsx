@@ -1,5 +1,7 @@
 "use client";
 
+
+import { RuntimeImage } from "@/components/media/RuntimeImage";
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, type ReactNode } from "react";
@@ -387,7 +389,7 @@ function PageAnimations() {
 
 function StatusUploadIcon() {
   return (
-    <img
+    <RuntimeImage
       src={STATUS_ICON_SRC}
       alt=""
       aria-hidden="true"

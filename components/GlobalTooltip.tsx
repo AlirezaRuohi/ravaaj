@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useHasMounted } from "@/lib/hooks/useHasMounted";
+import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 
 /**
  * سیستمِ تول‌تیپِ سراسریِ رواج.
@@ -68,7 +70,7 @@ function findTooltipHost(target: Element | null): Element | null {
 }
 
 export default function GlobalTooltip() {
-  const [mounted, setMounted] = useState(false);
+  const mounted = useHasMounted();
   const [tip, setTip] = useState<TipData | null>(null);
   const [coords, setCoords] = useState<Coords | null>(null);
   const [visible, setVisible] = useState(false);
@@ -78,7 +80,6 @@ export default function GlobalTooltip() {
   const showTimer = useRef<number | null>(null);
   const hideTimer = useRef<number | null>(null);
 
-  useEffect(() => setMounted(true), []);
 
   // تضمینِ سراسری: هر `title`ِ موجود/جدید فوراً به `data-tooltip` منتقل و حذف می‌شود تا
   // تول‌تیپِ بومیِ مرورگر هیچ‌وقت — حتی پیش از هاور — ظاهر نشود.
@@ -202,9 +203,12 @@ export default function GlobalTooltip() {
     const left = Math.min(Math.max(EDGE, hostCenterX - width / 2), Math.max(EDGE, vw - width - EDGE));
     const arrowLeft = Math.min(Math.max(14, hostCenterX - left), Math.max(14, width - 14));
 
-    setCoords({ left, top, placement, arrowLeft });
+    const cancelCoords = scheduleEffectTask(() => setCoords({ left, top, placement, arrowLeft }));
     const raf = requestAnimationFrame(() => setVisible(true));
-    return () => cancelAnimationFrame(raf);
+    return () => {
+      cancelCoords();
+      cancelAnimationFrame(raf);
+    };
   }, [tip]);
 
   if (!mounted || !tip) return null;

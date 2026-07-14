@@ -3,6 +3,7 @@
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AlertTriangle, CheckCircle2, Info, PencilLine, Trash2, X, XCircle, type LucideIcon } from "lucide-react";
+import { useHasMounted } from "@/lib/hooks/useHasMounted";
 function cn(...classes: Array<string | false | null | undefined>) {
   return classes.filter(Boolean).join(" ");
 }
@@ -96,12 +97,9 @@ export function showDashboardToast(input: DashboardToastInput) {
 }
 
 export function DashboardToastHost() {
-  const [mounted, setMounted] = useState(false);
+  const mounted = useHasMounted();
   const [toasts, setToasts] = useState<DashboardToastItem[]>([]);
 
-  useEffect(() => {
-    setMounted(true);
-  }, []);
 
   useEffect(() => {
     const handleToast = (event: Event) => {

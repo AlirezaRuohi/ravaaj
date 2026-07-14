@@ -1,8 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Archive, CheckCircle2, Download, Eye, FileText, Filter, Image as ImageIcon, Link2, Loader2, PlayCircle, Plus, RefreshCw, Search, ShieldCheck, Trash2, Upload, X } from "lucide-react";
+
+import { RuntimeImage } from "@/components/media/RuntimeImage";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Archive, Download, Eye, FileText, Filter, Image as ImageIcon, Link2, Loader2, PlayCircle, Plus, RefreshCw, Search, ShieldCheck, Trash2, Upload, X } from "lucide-react";
 import { Badge, Button, Card, PageHeader, StatusBadge, RiskBadge, cn } from "./AdminPrimitives";
+import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 
 type MediaKind = "image" | "video" | "document";
 type MediaRow = {
@@ -138,7 +141,7 @@ async function apiJson<T>(url: string, init?: RequestInit): Promise<T> {
 
 function MediaPreview({ row }: { row: MediaRow }) {
   const kind = kindOf(row);
-  if (kind === "image" && row.url) return <img src={row.url} alt={row.altText || titleOf(row)} className="h-full w-full object-cover" />;
+  if (kind === "image" && row.url) return <RuntimeImage src={row.url} alt={row.altText || titleOf(row)} className="h-full w-full object-cover" />;
   if (kind === "video" && row.url) return <video src={row.url} className="h-full w-full object-cover" muted preload="metadata" />;
   return <div className="grid h-full w-full place-items-center bg-gradient-to-br from-violet-50 to-slate-50"><MediaKindIcon kind={kind} className="h-8 w-8 text-violet-600" /></div>;
 }
@@ -317,16 +320,21 @@ export function MediaAdminClient() {
   const [uploadOpen, setUploadOpen] = useState(false);
   const [editing, setEditing] = useState<MediaRow | null>(null);
 
-  async function load() {
+  const load = useCallback(async () => {
     setLoading(true);
     try {
       const data = await apiJson<{ data: MediaRow[] }>("/api/admin/media?pageSize=250");
       setRows(data.data ?? []);
     } finally { setLoading(false); }
-  }
+  }, []);
 
-  useEffect(() => { load(); }, []);
-  useEffect(() => { setPage(1); }, [query, kind, status, owner]);
+  useEffect(() => scheduleEffectTask(load), [load]);
+
+
+  const updateQuery = (value: string) => { setQuery(value); setPage(1); };
+  const updateKind = (value: string) => { setKind(value); setPage(1); };
+  const updateStatus = (value: string) => { setStatus(value); setPage(1); };
+  const updateOwner = (value: string) => { setOwner(value); setPage(1); };
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -381,10 +389,10 @@ export function MediaAdminClient() {
 
       <Card className="p-4">
         <div className="grid gap-3 lg:grid-cols-[1.5fr_repeat(3,minmax(150px,180px))_auto] lg:items-end">
-          <label className="space-y-1"><span className="flex items-center gap-1 text-xs font-black text-slate-600"><Search className="h-4 w-4" /> جست‌وجو</span><TextInput value={query} onChange={setQuery} placeholder="عنوان، نام فایل، شناسه، مالک..." /></label>
-          <label className="space-y-1"><span className="text-xs font-black text-slate-600">نوع</span><SelectInput value={kind} onChange={setKind} options={[{ value: "all", label: "همه" }, { value: "image", label: "تصویر" }, { value: "video", label: "ویدیو" }, { value: "document", label: "سند" }]} /></label>
-          <label className="space-y-1"><span className="text-xs font-black text-slate-600">وضعیت</span><SelectInput value={status} onChange={setStatus} options={[{ value: "all", label: "همه" }, { value: "pending_review", label: "در انتظار" }, { value: "approved", label: "تأییدشده" }, { value: "hidden", label: "مخفی" }, { value: "removed", label: "حذف‌شده" }]} /></label>
-          <label className="space-y-1"><span className="text-xs font-black text-slate-600">اتصال</span><SelectInput value={owner} onChange={setOwner} options={[{ value: "all", label: "همه" }, { value: "product", label: "محصول" }, { value: "need", label: "نیاز" }, { value: "idea", label: "ایده" }, { value: "campaign", label: "همراهی" }, { value: "none", label: "بدون اتصال" }]} /></label>
+          <label className="space-y-1"><span className="flex items-center gap-1 text-xs font-black text-slate-600"><Search className="h-4 w-4" /> جست‌وجو</span><TextInput value={query} onChange={updateQuery} placeholder="عنوان، نام فایل، شناسه، مالک..." /></label>
+          <label className="space-y-1"><span className="text-xs font-black text-slate-600">نوع</span><SelectInput value={kind} onChange={updateKind} options={[{ value: "all", label: "همه" }, { value: "image", label: "تصویر" }, { value: "video", label: "ویدیو" }, { value: "document", label: "سند" }]} /></label>
+          <label className="space-y-1"><span className="text-xs font-black text-slate-600">وضعیت</span><SelectInput value={status} onChange={updateStatus} options={[{ value: "all", label: "همه" }, { value: "pending_review", label: "در انتظار" }, { value: "approved", label: "تأییدشده" }, { value: "hidden", label: "مخفی" }, { value: "removed", label: "حذف‌شده" }]} /></label>
+          <label className="space-y-1"><span className="text-xs font-black text-slate-600">اتصال</span><SelectInput value={owner} onChange={updateOwner} options={[{ value: "all", label: "همه" }, { value: "product", label: "محصول" }, { value: "need", label: "نیاز" }, { value: "idea", label: "ایده" }, { value: "campaign", label: "همراهی" }, { value: "none", label: "بدون اتصال" }]} /></label>
           <Button variant="secondary" onClick={load}><RefreshCw className="h-4 w-4" /> تازه‌سازی</Button>
         </div>
       </Card>

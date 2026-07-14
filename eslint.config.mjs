@@ -7,13 +7,13 @@ const eslintConfig = defineConfig([
   ...nextTs,
   {
     rules: {
-      // The current large client surfaces still use effects to synchronize
-      // server-loaded state. Keep these visible during the staged split, but
-      // do not let the new React Compiler advisory block every deployment.
-      "react-hooks/set-state-in-effect": "warn",
-      // Legacy admin adapters are intentionally loose at their external
-      // boundary. New normalized data modules remain strictly typed.
-      "@typescript-eslint/no-explicit-any": "warn",
+      // Phase 5 removed synchronous state writes from effects. Treat any
+      // regression as a production error instead of letting render cascades
+      // creep back into the large dashboard surfaces.
+      "react-hooks/set-state-in-effect": "error",
+      // Normalized admin adapters now use concrete Prisma payloads. The one
+      // legacy JSON compatibility alias carries an explicit local waiver.
+      "@typescript-eslint/no-explicit-any": "error",
     },
   },
   // Override default ignores of eslint-config-next.

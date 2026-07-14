@@ -3,29 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import type { LucideIcon } from "lucide-react";
-import {
-  ArrowLeft,
-  BarChart3,
-  BookOpen,
-  Check,
-  CheckCircle2,
-  ClipboardCheck,
-  Eye,
-  Gift,
-  Headphones,
-  ImageIcon,
-  Lightbulb,
-  MessageCircle,
-  PackageCheck,
-  Plus,
-  Rocket,
-  ShieldCheck,
-  ShoppingBag,
-  Star,
-  UserPlus,
-  UsersRound,
-  WalletCards,
-} from "lucide-react";
+import { ArrowLeft, BarChart3, BookOpen, Check, CheckCircle2, ClipboardCheck, Eye, Gift, ImageIcon, Lightbulb, MessageCircle, Plus, Rocket, ShieldCheck, ShoppingBag, Star, UserPlus, UsersRound, WalletCards } from "lucide-react";
 import { serializeJsonLd } from "@/lib/seo/json-ld";
 
 type VisualType =

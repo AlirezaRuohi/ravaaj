@@ -1,5 +1,7 @@
 "use client";
 
+
+import { RuntimeImage } from "@/components/media/RuntimeImage";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { PointerEvent, ReactNode } from "react";
 import { InteractionButtonsView } from "./InteractionButtons";
@@ -35,6 +37,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { ResilientImage } from "@/components/media/ResilientImage";
+import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 
 export type ProductKind = "website" | "app" | "physical" | "saas" | "ai" | "plugin" | "api" | "mvp" | "digital";
 export type ProductStatus = "active" | "beta" | "building" | "ready" | "preorder" | "out-of-stock" | "prototype" | "stopped";
@@ -562,8 +565,7 @@ function ProductHeroCard({ product, onVoteClick, hasVoted, interaction }: { prod
       <div className="mt-6 flex items-center gap-3 sm:mt-8 sm:gap-4">
         {productIconSrc ? (
           <div className="grid h-16 w-16 shrink-0 self-center place-items-center overflow-hidden rounded-[20px] bg-white p-1.5 shadow-[0_14px_30px_rgba(109,40,217,0.16)] ring-1 ring-violet-100/80 sm:h-20 sm:w-20 sm:rounded-[24px] sm:p-2 sm:shadow-[0_18px_38px_rgba(109,40,217,0.18)]">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={productIconSrc} alt={`آیکون ${product.name}`} className="h-full w-full rounded-[16px] object-contain sm:rounded-[20px]" />
+            <RuntimeImage src={productIconSrc} alt={`آیکون ${product.name}`} className="h-full w-full rounded-[16px] object-contain sm:rounded-[20px]" />
           </div>
         ) : (
           <ProductFallbackIcon name={product.name} slug={product.slug} />
@@ -1091,13 +1093,13 @@ function FaqTab({ product }: { product: ProductDetail }) {
   const faqItems = getVisibleFaqItems(product);
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(faqItems.length ? 0 : null);
 
-  useEffect(() => {
+  useEffect(() => scheduleEffectTask(() => {
     setOpenFaqIndex((current) => {
       if (!faqItems.length) return null;
       if (current === null || current >= faqItems.length) return 0;
       return current;
     });
-  }, [faqItems.length]);
+  }), [faqItems.length]);
 
   if (!faqItems.length) return null;
 
@@ -1219,120 +1221,6 @@ function Sidebar({ product, onCreatorChat }: { product: ProductDetail; onCreator
   );
 }
 
-function MiniStat({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="px-3 py-1.5">
-      <p className="text-sm font-black leading-6 text-slate-950">{value}</p>
-      <p className="mt-1 text-[10px] font-bold leading-5 text-slate-400">{label}</p>
-    </div>
-  );
-}
-
-type DiscussionSelectOption = {
-  value: string;
-  label: string;
-};
-
-function DiscussionOptionSelect({
-  label,
-  helper,
-  value,
-  options,
-  onChange,
-  meta,
-  icon: Icon = Tags,
-}: {
-  label: string;
-  helper: string;
-  value: string;
-  options: DiscussionSelectOption[];
-  onChange: (value: string) => void;
-  meta: string;
-  icon?: typeof Tags;
-}) {
-  const [isOpen, setIsOpen] = useState(false);
-  const wrapperRef = useRef<HTMLDivElement | null>(null);
-  const selectedOption = options.find((option) => option.value === value) ?? options[0];
-
-  useEffect(() => {
-    if (!isOpen) return;
-
-    const closeOnOutsideClick = (event: MouseEvent) => {
-      if (!wrapperRef.current?.contains(event.target as Node)) {
-        setIsOpen(false);
-      }
-    };
-
-    document.addEventListener("mousedown", closeOnOutsideClick);
-    return () => document.removeEventListener("mousedown", closeOnOutsideClick);
-  }, [isOpen]);
-
-  return (
-    <div ref={wrapperRef} className="relative rounded-[1.25rem] border border-slate-200 bg-white p-2.5 text-right shadow-[0_10px_26px_rgba(15,23,42,0.035)] sm:rounded-[1.45rem] sm:p-3" dir="rtl">
-      <div className="mb-2.5 flex flex-col items-start gap-2 px-0.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3">
-        <div className="flex items-center gap-2.5">
-          <span className="grid h-8 w-8 place-items-center rounded-2xl bg-violet-50 text-violet-700 ring-1 ring-violet-100">
-            <Icon className="h-4 w-4" />
-          </span>
-          <div>
-            <p className="text-xs font-black text-slate-800">{label}</p>
-            <p className="mt-0.5 text-[11px] font-bold leading-5 text-slate-400">{helper}</p>
-          </div>
-        </div>
-        <span className="inline-flex h-7 items-center rounded-full bg-slate-50 px-3 text-[11px] font-black text-violet-700 ring-1 ring-slate-200">
-          {meta}
-        </span>
-      </div>
-
-      <button
-        type="button"
-        onClick={() => setIsOpen((current) => !current)}
-        className={cn(
-          "group flex h-12 w-full cursor-pointer items-center justify-between rounded-[1.15rem] border bg-slate-50 px-3.5 text-right outline-none transition-all duration-300 focus:ring-4 focus:ring-violet-100",
-          isOpen ? "border-violet-200 bg-white shadow-[0_12px_26px_rgba(109,40,217,0.08)]" : "border-slate-200 hover:border-violet-200 hover:bg-violet-50/45",
-        )}
-        aria-expanded={isOpen}
-      >
-        <span className="min-w-0 truncate text-sm font-black text-slate-800">{selectedOption?.label}</span>
-        <span className={cn(
-          "grid h-8 w-8 shrink-0 place-items-center rounded-2xl bg-white text-slate-400 ring-1 ring-slate-200 transition-all duration-300 group-hover:text-violet-700",
-          isOpen && "rotate-180 bg-violet-50 text-violet-700 ring-violet-100",
-        )}>
-          <ChevronDown className="h-4 w-4" />
-        </span>
-      </button>
-
-      {isOpen && (
-        <div className="absolute left-3 right-3 top-[calc(100%-0.25rem)] z-40 mt-2 overflow-hidden rounded-[1.2rem] border border-violet-100 bg-white p-1.5 shadow-[0_22px_50px_rgba(15,23,42,0.14)] ring-1 ring-violet-50">
-          <div className="max-h-64 overflow-y-auto py-1">
-            {options.map((option) => {
-              const isSelected = option.value === value;
-
-              return (
-                <button
-                  key={option.value}
-                  type="button"
-                  onClick={() => {
-                    onChange(option.value);
-                    setIsOpen(false);
-                  }}
-                  className={cn(
-                    "flex h-11 w-full cursor-pointer items-center justify-between rounded-2xl px-3 text-right text-sm font-black transition-all duration-200 focus:outline-none",
-                    isSelected ? "bg-violet-50 text-violet-700" : "text-slate-600 hover:bg-slate-50 hover:text-slate-900",
-                  )}
-                >
-                  <span>{option.label}</span>
-                  {isSelected && <CheckCircle2 className="h-4 w-4 text-violet-600" />}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
 
 function getVisibleDiscussionTags(tags?: string[]) {
   const visibleTags = (tags ?? ["سوال"]).filter((tag) => tag !== "قیمت‌گذاری");
@@ -1355,7 +1243,7 @@ function DiscussionsTab({ discussions, slug, onDiscussionAdded, onDiscussionRemo
   const [editingKey, setEditingKey] = useState<string | null>(null);
   const [editText, setEditText] = useState("");
 
-  useEffect(() => {
+  useEffect(() => scheduleEffectTask(() => {
     setLocalDiscussions(discussions);
     setActiveFilter("همه");
     setQuestionText("");
@@ -1363,7 +1251,7 @@ function DiscussionsTab({ discussions, slug, onDiscussionAdded, onDiscussionRemo
     setReplyDrafts({});
     setDiscussionReplies({});
     setOpenReplyComposer(null);
-  }, [discussions]);
+  }), [discussions]);
 
   const getDiscussionKey = (discussion: Discussion) => discussion.id ?? `${discussion.user}-${discussion.time}-${discussion.question}`;
 
@@ -1950,7 +1838,7 @@ function BadgesTab({ product }: { product: ProductDetail }) {
               <div className="relative overflow-hidden rounded-[1.45rem] border border-slate-100 bg-slate-50/80 p-2 ring-1 ring-white">
                 <div className="flex h-36 items-center justify-center rounded-[1.15rem] bg-white p-3 sm:h-40">
                   {badge.imageUrl ? (
-                    <img
+                    <RuntimeImage
                       src={badge.imageUrl}
                       alt={badge.title}
                       className="h-full w-full rounded-xl object-contain"
@@ -2031,7 +1919,7 @@ function SimilarProductsTab({ products }: { products: SimilarProduct[] }) {
                 <div className="absolute -left-10 -top-10 h-28 w-28 rounded-full bg-violet-100/70 blur-2xl transition duration-300 group-hover:bg-violet-200/80" />
                 <div className="relative flex items-start gap-3">
                   <span className={cn("grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-[1.35rem] bg-gradient-to-br text-sm font-black text-white shadow-lg transition duration-300 group-hover:scale-105 group-hover:rotate-2", product.accent || "from-violet-500 to-fuchsia-500")}>
-                    {thumb ? <img src={thumb} alt={`آیکون ${product.name}`} className="h-full w-full object-contain p-1.5" onError={(event) => { event.currentTarget.style.display = "none"; }} /> : product.name.slice(0, 2)}
+                    {thumb ? <RuntimeImage src={thumb} alt={`آیکون ${product.name}`} className="h-full w-full object-contain p-1.5" onError={(event) => { event.currentTarget.style.display = "none"; }} /> : product.name.slice(0, 2)}
                   </span>
                   <div className="min-w-0 flex-1 pt-1">
                     <div className="mb-2 flex flex-wrap items-center gap-1.5">
@@ -2193,21 +2081,18 @@ export default function RavajProductDetailPage({ product, initialInteraction }: 
     window.scrollTo({ top: 0, left: 0, behavior: "auto" });
   }, [product.slug]);
 
-  useEffect(() => {
-    setExtraDiscussions(0);
-  }, [product.slug]);
+  useEffect(() => scheduleEffectTask(() => setExtraDiscussions(0)), [product.slug]);
 
-  useEffect(() => {
+  useEffect(() => scheduleEffectTask(() => {
     const id = new URLSearchParams(window.location.search).get("discussion");
     if (!id) return;
     setHighlightDiscussion(id);
     setActiveTab("discussions");
-  }, [product.slug]);
+  }), [product.slug]);
 
   useEffect(() => {
-    if (activeTab === "faq" && !hasVisibleFaqItems) {
-      setActiveTab("intro");
-    }
+    if (activeTab !== "faq" || hasVisibleFaqItems) return;
+    return scheduleEffectTask(() => setActiveTab("intro"));
   }, [activeTab, hasVisibleFaqItems]);
 
   const handleVoteButtonClick = () => {

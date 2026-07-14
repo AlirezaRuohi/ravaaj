@@ -7,35 +7,8 @@ import { UserAvatar } from "@/components/UserAvatar";
 import { useEntityInteraction } from "@/lib/hooks/useEntityInteraction";
 import { CAMPAIGN_CATEGORIES, CAMPAIGN_STAGE_OPTIONS } from "@/lib/campaign-taxonomy";
 import { readJsonResponse } from "@/lib/http/read-json-response";
-import {
-  ArrowLeft,
-  BarChart3,
-  Bookmark,
-  BookOpenText,
-  Box,
-  CalendarDays,
-  Car,
-  CheckCircle2,
-  ChevronDown,
-  Code2,
-  Gift,
-  GraduationCap,
-  Heart,
-  Leaf,
-  MapPin,
-  PackageCheck,
-  Plus,
-  Rocket,
-  BadgePlus,
-  Search,
-  ShoppingBag,
-  Star,
-  Target,
-  Truck,
-  Users,
-  X,
-  type LucideIcon,
-} from "lucide-react";
+import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
+import { ArrowLeft, BarChart3, Bookmark, BookOpenText, Box, CalendarDays, Car, CheckCircle2, ChevronDown, Code2, Gift, GraduationCap, Heart, Leaf, MapPin, PackageCheck, Plus, BadgePlus, Search, ShoppingBag, Star, Target, Users, X, type LucideIcon } from "lucide-react";
 
 /**
  * مسیر عکس‌های آماده صفحه.
@@ -47,21 +20,6 @@ const bannerAssets = {
   featured: "/images/hamrahi/featured-banner.png",
   cta: "/images/hamrahi/cta-banner.webp",
   ctaSection: "/images/hamrahi/cta-section.webp",
-} as const;
-
-/**
- * مسیر عکس کارت‌ها. عکس هر دعوت را می‌توانی با همین نام‌ها داخل پوشه زیر قرار بدهی:
- * public/images/hamrahi/cards
- */
-const cardAssets = {
-  instagramOrder: "/images/hamrahi/cards/instagram-order-manager.webp",
-  kidsEducation: "/images/hamrahi/cards/kids-education-kit.webp",
-  travelSplitter: "/images/hamrahi/cards/travel-cost-splitter.webp",
-  cityServices: "/images/hamrahi/cards/city-services-search.webp",
-  webPlugin: "/images/hamrahi/cards/web-plugin-builder.webp",
-  priceCompare: "/images/hamrahi/cards/price-compare-store.webp",
-  appointment: "/images/hamrahi/cards/appointment-manager.webp",
-  smartPlant: "/images/hamrahi/cards/smart-plant-box.webp",
 } as const;
 
 type QuickFilter =
@@ -177,8 +135,6 @@ const iconMotion =
   "transition-transform duration-300 group-hover/button:scale-110";
 const submitIdeaIconMotion =
   "transition-transform duration-500 ease-out group-hover/button:rotate-180 group-hover/button:scale-110";
-const arrowMotion =
-  "transition-transform duration-300 group-hover/button:-translate-x-1";
 
 function toPersianDigits(value: string | number) {
   return String(value).replace(/\d/g, (digit) => "۰۱۲۳۴۵۶۷۸۹"[Number(digit)]);
@@ -227,10 +183,13 @@ function useResponsiveInvitationPageSize() {
       setPageSize(getResponsiveInvitationPageSize());
     }
 
-    updatePageSize();
+    const cancelInitialUpdate = scheduleEffectTask(updatePageSize);
     window.addEventListener("resize", updatePageSize);
 
-    return () => window.removeEventListener("resize", updatePageSize);
+    return () => {
+      cancelInitialUpdate();
+      window.removeEventListener("resize", updatePageSize);
+    };
   }, []);
 
   return pageSize;
@@ -297,8 +256,10 @@ export default function RavajHamrahiPage() {
   useEffect(() => {
     const controller = new AbortController();
     const params = new URLSearchParams({ page: String(currentPage), limit: String(itemsPerPage), q: search.trim(), category, stage, gift, quick: quickFilterApiKey[quickFilter], sort });
-    setLoading(true);
-    setLoadError("");
+    const cancelPendingState = scheduleEffectTask(() => {
+      setLoading(true);
+      setLoadError("");
+    });
     fetch(`/api/hamrahi?${params}`, { credentials: "include", signal: controller.signal })
       .then(async (response) => {
         const data = await readJsonResponse<{
@@ -318,7 +279,9 @@ export default function RavajHamrahiPage() {
         }
         setInvitations(Array.isArray(data.items) ? data.items : []);
         setServerTotal(Number(data.total) || 0);
-        setServerPages(Number(data.pages) || 1);
+        const nextPages = Math.max(1, Number(data.pages) || 1);
+        setServerPages(nextPages);
+        if (currentPage > nextPages) setCurrentPage(nextPages);
       })
       .catch((cause) => {
         if (cause instanceof DOMException && cause.name === "AbortError") return;
@@ -326,7 +289,10 @@ export default function RavajHamrahiPage() {
         setLoadError(cause instanceof Error ? cause.message : "دریافت همراهی‌ها ناموفق بود.");
       })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
-    return () => controller.abort();
+    return () => {
+      cancelPendingState();
+      controller.abort();
+    };
   }, [category, currentPage, gift, itemsPerPage, quickFilter, retryKey, search, sort, stage]);
 
   const featured = invitations[0];
@@ -335,9 +301,9 @@ export default function RavajHamrahiPage() {
     ...Array.from(new Set(invitations.map((item) => item.gift.trim()).filter(Boolean))),
   ], [invitations]);
 
-  useEffect(() => {
+  useEffect(() => scheduleEffectTask(() => {
     if (gift !== "همه هدیه‌ها" && !giftKinds.includes(gift)) setGift("همه هدیه‌ها");
-  }, [gift, giftKinds]);
+  }), [gift, giftKinds]);
 
   const stats: Stat[] = useMemo(
     () => [
@@ -399,13 +365,10 @@ export default function RavajHamrahiPage() {
     return visibleInvitations;
   }, [visibleInvitations]);
 
-  useEffect(() => {
+  useEffect(() => scheduleEffectTask(() => {
     setCurrentPage(1);
-  }, [category, gift, quickFilter, search, sort, stage, itemsPerPage]);
+  }), [category, gift, quickFilter, search, sort, stage, itemsPerPage]);
 
-  useEffect(() => {
-    if (currentPage > totalPages) setCurrentPage(totalPages);
-  }, [currentPage, totalPages]);
 
   function handlePageChange(page: number) {
     setCurrentPage(page);
@@ -1942,35 +1905,6 @@ function HowItWorks() {
         })}
       </div>
     </section>
-  );
-}
-
-function CtaSectionImageFallback() {
-  return (
-    <div className="absolute inset-0 overflow-visible">
-      <div className="absolute left-[10%] top-1/2 grid h-28 w-28 -translate-y-1/2 place-items-center rounded-[2rem] bg-white/18 text-white shadow-[0_30px_70px_rgba(45,16,105,.24)] backdrop-blur-xl">
-        <ShoppingBag className="h-12 w-12" />
-      </div>
-      <div className="absolute right-[24%] top-[18%] grid h-20 w-20 rotate-[-8deg] place-items-center rounded-full bg-yellow-300 text-violet-900 shadow-[0_20px_45px_rgba(250,204,21,.26)]">
-        <Truck className="h-9 w-9" />
-      </div>
-      <Rocket className="absolute bottom-[14%] right-[15%] h-28 w-28 rotate-12 text-white/55 drop-shadow-2xl" />
-    </div>
-  );
-}
-
-
-function CtaFallback() {
-  return (
-    <div className="absolute inset-0 overflow-hidden">
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_20%,rgba(255,255,255,.28),transparent_23%),radial-gradient(circle_at_82%_82%,rgba(255,255,255,.18),transparent_28%)]" />
-      <div className="absolute bottom-6 right-10 grid h-24 w-24 rotate-[-8deg] place-items-center rounded-[1.5rem] bg-white/20 text-white shadow-2xl backdrop-blur">
-        <ShoppingBag className="h-11 w-11" />
-      </div>
-      <div className="absolute bottom-9 left-12 grid h-20 w-20 place-items-center rounded-full bg-amber-300 text-violet-900 shadow-2xl">
-        <Truck className="h-9 w-9" />
-      </div>
-    </div>
   );
 }
 

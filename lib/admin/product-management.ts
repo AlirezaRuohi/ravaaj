@@ -8,6 +8,13 @@ export type ProductAdminContext = { actorEmail?: string; actorAdminId?: string; 
 
 type JsonRecord = Record<string, unknown>;
 
+const adminProductInclude = {
+  creator: { select: { id: true, name: true, username: true, phone: true, email: true, city: true, avatar: true } },
+  _count: { select: { discussions: true, reactions: true } },
+} satisfies Prisma.ProductInclude;
+
+type AdminProductRow = Prisma.ProductGetPayload<{ include: typeof adminProductInclude }>;
+
 type ProductSavePayload = {
   title?: unknown;
   name?: unknown;
@@ -78,16 +85,6 @@ function str(value: unknown): string {
 function nullable(value: unknown): string | null {
   const s = str(value);
   return s || null;
-}
-
-function intOrNull(value: unknown): number | null {
-  const normalized = String(value ?? "")
-    .replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)))
-    .replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)))
-    .replace(/[^\d-]/g, "");
-  if (!normalized) return null;
-  const n = Number(normalized);
-  return Number.isFinite(n) ? n : null;
 }
 
 function bool(value: unknown, fallback = true): boolean {
@@ -539,7 +536,7 @@ export async function listProductOwners(q = "") {
   }));
 }
 
-function toAdminProduct(p: any) {
+function toAdminProduct(p: AdminProductRow) {
   const meta = asRecord(p.metadata);
   const contact = buildContact({}, p.contact);
   const gallery = objectArray(p.gallery ?? meta.gallery)
@@ -679,10 +676,7 @@ export async function listAdminProducts(params?: { q?: string; status?: string; 
     prisma.product.findMany({
       where,
       orderBy: productOrderBy(str(params?.sort)),
-      include: {
-        creator: { select: { id: true, name: true, username: true, phone: true, email: true, city: true, avatar: true } },
-        _count: { select: { discussions: true, reactions: true } },
-      },
+      include: adminProductInclude,
       skip: (page - 1) * pageSize,
       take: pageSize,
     }),
@@ -697,10 +691,7 @@ export async function getAdminProduct(idOrSlug: string) {
   const lookup = decodeSlug(idOrSlug);
   const p = await prisma.product.findFirst({
     where: { OR: [{ id: lookup }, { slug: lookup }] },
-    include: {
-      creator: { select: { id: true, name: true, username: true, phone: true, email: true, city: true, avatar: true } },
-      _count: { select: { discussions: true, reactions: true } },
-    },
+    include: adminProductInclude,
   });
   return p ? toAdminProduct(p) : null;
 }

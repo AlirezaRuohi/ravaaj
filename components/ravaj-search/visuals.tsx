@@ -1,5 +1,7 @@
 "use client";
 
+
+import { RuntimeImage } from "@/components/media/RuntimeImage";
 import { useState } from "react";
 import { Box, Check, Code2, Grid3X3, LayoutGrid, MessageCircle } from "lucide-react";
 import type { RavajSearchItem } from "./types";
@@ -28,7 +30,7 @@ export function SearchBannerGraphic({ src }: { src?: string }) {
 
   if (src && !failed) {
     return (
-      <img
+      <RuntimeImage
         src={src}
         alt="تصویر سه‌بعدی جستجو در رواج"
         onError={() => setFailed(true)}

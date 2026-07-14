@@ -13,6 +13,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
+import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import {
   ArrowUpLeft,
   Banknote,
@@ -104,67 +105,6 @@ const SECTION_TITLE_ID = "ideas-to-products-title";
 const SECTION_DESCRIPTION_ID = "ideas-to-products-description";
 const IDEAS_LIST_NAME = "ایده‌های قابل تبدیل به محصول در رواج";
 
-const ideas: IdeaItem[] = [
-  {
-    title: "ابزار مدیریت سفارش اینستاگرام",
-    description:
-      "برای فروشنده‌هایی که سایت ندارند و سفارش‌ها را از دایرکت، واتساپ و تماس پیگیری می‌کنند.",
-    href: "/hamrahi/instagram-order-manager",
-    stage: "دموی قابل تست",
-    stageIcon: MousePointerClick,
-    visual: "digital",
-    imageSrc: "/needs/images/instagram-order-tool.webp",
-    imageAlt: "تصویر ایده ابزار مدیریت سفارش اینستاگرام با موبایل، چت‌ها و جریان ثبت و ارسال سفارش",
-    visualFit: "cover",
-    targetAmount: "۱۸۰ میلیون",
-    raisedAmount: "۷۲ میلیون",
-    contributors: "۳۱ نفر",
-    progress: 40,
-    reward: "یک ماه استفاده رایگان",
-    badge: "آماده همراهی",
-    badgeIcon: Handshake,
-    featured: true,
-  },
-  {
-    title: "دفتر برنامه‌ریزی پارچه‌ای",
-    description:
-      "دفتر قابل شخصی‌سازی برای برنامه‌ریزی روزانه، با جلد پارچه‌ای و بخش‌های مخصوص هدف‌گذاری.",
-    href: "/hamrahi/kids-education-kit",
-    stage: "نمونه اولیه",
-    stageIcon: Layers3,
-    visual: "physical",
-    imageSrc: "/needs/images/fabric-planner.webp",
-    imageAlt: "تصویر ایده دفتر برنامه‌ریزی پارچه‌ای با جلد پارچه‌ای، برگه‌های برنامه‌ریزی و تب‌های رنگی",
-    visualFit: "cover",
-    targetAmount: "۹۰ میلیون",
-    raisedAmount: "۵۴ میلیون",
-    contributors: "۴۸ نفر",
-    progress: 60,
-    reward: "تخفیف اولین سری تولید",
-    badge: "نمونه واقعی",
-    badgeIcon: PackageCheck,
-  },
-  {
-    title: "چراغ رومیزی قابل حمل",
-    description:
-      "چراغی سبک و شارژی برای میز کار، مطالعه و سفر که برای رسیدن به نسخه نهایی دنبال بازخورد است.",
-    href: "/hamrahi/smart-plant-box",
-    stage: "پروتوتایپ",
-    stageIcon: FlaskConical,
-    visual: "prototype",
-    imageSrc: "/needs/images/portable-desk-lamp.webp",
-    imageAlt: "تصویر ایده چراغ رومیزی قابل حمل با نور گرم و طراحی شارژی و جمع‌وجور",
-    visualFit: "cover",
-    targetAmount: "۲۴۰ میلیون",
-    raisedAmount: "۱۳۲ میلیون",
-    contributors: "۶۵ نفر",
-    progress: 55,
-    reward: "کد خرید ویژه هنگام عرضه",
-    badge: "در مسیر ساخت",
-    badgeIcon: Target,
-  },
-];
-
 function cn(...classes: Array<string | false | null | undefined>) {
   return classes.filter(Boolean).join(" ");
 }
@@ -197,22 +137,20 @@ function CardCarousel({
       setViewportWidth(Math.max(1, viewport.clientWidth));
     };
 
-    updateWidth();
+    const cancelInitialUpdate = scheduleEffectTask(updateWidth);
 
     const resizeObserver = new ResizeObserver(updateWidth);
     resizeObserver.observe(viewport);
     window.addEventListener("resize", updateWidth);
 
     return () => {
+      cancelInitialUpdate();
       resizeObserver.disconnect();
       window.removeEventListener("resize", updateWidth);
     };
   }, []);
 
-  useEffect(() => {
-    if (itemCount === 0) return;
-    if (activeIndex > maxIndex) setActiveIndex(0);
-  }, [activeIndex, itemCount, maxIndex]);
+  const currentIndex = activeIndex <= maxIndex ? activeIndex : 0;
 
   const wrapIndex = (index: number) => {
     if (itemCount <= 0) return 0;
@@ -256,9 +194,9 @@ function CardCarousel({
 
     // مسیر موردنظر: کشیدن کارت از چپ به راست یعنی رفتن به کارت بعدی.
     if (finalOffset > threshold) {
-      goToIndex(activeIndex + 1);
+      goToIndex(currentIndex + 1);
     } else if (finalOffset < -threshold) {
-      goToIndex(activeIndex - 1);
+      goToIndex(currentIndex - 1);
     } else {
       dragOffsetRef.current = 0;
       setDragOffset(0);
@@ -270,7 +208,7 @@ function CardCarousel({
 
   const dragRatio = Math.min(1, Math.abs(dragOffset) / Math.max(viewportWidth * 0.42, 1));
   const dragDirection = dragOffset >= 0 ? 1 : -1;
-  const previewIndex = wrapIndex(activeIndex + dragDirection);
+  const previewIndex = wrapIndex(currentIndex + dragDirection);
 
   return (
     <div className="relative">
@@ -289,8 +227,8 @@ function CardCarousel({
       >
         <div className="ideas-deck-stage grid touch-pan-y select-none items-stretch lg:grid-cols-3 lg:gap-4 xl:gap-5">
           {items.map((child, index) => {
-            const isActive = activeIndex === index;
-            const isPreview = index === previewIndex && index !== activeIndex && dragRatio > 0.015;
+            const isActive = currentIndex === index;
+            const isPreview = index === previewIndex && index !== currentIndex && dragRatio > 0.015;
             const exitRotate = (dragOffset / Math.max(viewportWidth, 1)) * -7;
             const previewX = dragDirection > 0 ? -18 + dragRatio * 18 : 18 - dragRatio * 18;
 
@@ -365,16 +303,16 @@ function CardCarousel({
               key={`${label}-${index}`}
               type="button"
               aria-label={`نمایش ${label}`}
-              aria-current={activeIndex === index ? "true" : undefined}
+              aria-current={currentIndex === index ? "true" : undefined}
               onClick={() => goToIndex(index)}
               className={cn(
                 "h-2.5 rounded-full transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2",
-                activeIndex === index
+                currentIndex === index
                   ? "ideas-active-pill w-9"
                   : "w-2.5 bg-slate-300 hover:bg-slate-400",
               )}
               style={
-                activeIndex === index
+                currentIndex === index
                   ? ({ backgroundColor: accent } as CSSProperties)
                   : undefined
               }

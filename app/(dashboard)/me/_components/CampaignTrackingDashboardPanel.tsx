@@ -2,6 +2,8 @@
 
 
 
+
+import { RuntimeImage } from "@/components/media/RuntimeImage";
 import Link from "next/link";
 
 import { type ReactNode, useEffect, useState } from "react";
@@ -270,7 +272,7 @@ function CampaignTrackingCard({ c }: { c: TrackedCampaign }) {
       {/* هدر: تصویر/آیکن + عنوان + مرحله + روزهای باقی‌مانده */}
       <div className="flex items-start gap-3 border-b border-violet-50 bg-gradient-to-l from-violet-50/60 to-white p-4 sm:p-5">
         <span className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-2xl bg-violet-100 text-violet-700 ring-1 ring-violet-100">
-          {c.image ? <img src={c.image} alt="" className="h-full w-full object-cover" /> : <Rocket className="h-7 w-7" />}
+          {c.image ? <RuntimeImage src={c.image} alt="" className="h-full w-full object-cover" /> : <Rocket className="h-7 w-7" />}
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">

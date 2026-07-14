@@ -1,9 +1,10 @@
 "use client";
 
 import { AlertTriangle, CheckCircle2, Loader2, MessageSquarePlus, PencilLine, RefreshCw, Save, Trash2, X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AdminToast, Badge, Button, Card, EmptyState, FilterSelect, RiskBadge, StatusBadge, cn } from "./AdminPrimitives";
 import { entityDisplayName, getRisk, getStatus, type AnyRecord } from "../_lib/admin-config";
+import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 
 type ToastMessage = { type: "ok" | "error" | "warning"; text: string } | null;
 type EntityType = "product" | "campaign" | "need" | "idea" | "user" | "creator";
@@ -93,6 +94,12 @@ function authorLabel(user: AnyRecord) {
   return String(user.name ?? user.title ?? user.phone ?? user.email ?? user.id ?? "کاربر");
 }
 
+async function readAdminJson(res: Response) {
+  const text = await res.text();
+  try { return JSON.parse(text); }
+  catch { return { error: text.slice(0, 180) || "پاسخ API قابل خواندن نیست" }; }
+}
+
 export function AdminInlineComments({
   entityType,
   entityId,
@@ -125,13 +132,7 @@ export function AdminInlineComments({
     onRowsChange?.({ rows: nextRows, count: nextRows.length });
   }
 
-  async function readJson(res: Response) {
-    const text = await res.text();
-    try { return JSON.parse(text); }
-    catch { return { error: text.slice(0, 180) || "پاسخ API قابل خواندن نیست" }; }
-  }
-
-  async function load() {
+  const load = useCallback(async () => {
     if (!entityId) return;
     setLoading(true);
     try {
@@ -140,12 +141,12 @@ export function AdminInlineComments({
         fetch(`/api/admin/comments?${params.toString()}`, { cache: "no-store" }),
         fetch("/api/admin/users?pageSize=100", { cache: "no-store" }).catch(() => null),
       ]);
-      const commentsJson = await readJson(commentsRes);
+      const commentsJson = await readAdminJson(commentsRes);
       if (!commentsRes.ok) throw new Error(commentsJson?.error ?? "دریافت کامنت‌ها ناموفق بود");
       const nextRows = Array.isArray(commentsJson.data) ? commentsJson.data : [];
       setSyncedRows(nextRows);
       if (usersRes?.ok) {
-        const usersJson = await readJson(usersRes);
+        const usersJson = await readAdminJson(usersRes);
         setUsers(Array.isArray(usersJson.data) ? usersJson.data : []);
       }
     } catch (err) {
@@ -153,15 +154,15 @@ export function AdminInlineComments({
     } finally {
       setLoading(false);
     }
-  }
+  }, [entityId, entityType]);
 
-  useEffect(() => {
+  useEffect(() => scheduleEffectTask(() => {
     setCreateForm({ ...EMPTY_FORM, title: entityTitle ? `کامنت برای ${entityTitle}` : "" });
     setCreateOpen(false);
     setEditingId(null);
     setDeleting(null);
     void load();
-  }, [entityType, entityId, entityTitle]);
+  }), [entityTitle, load]);
 
   const authorOptions = useMemo(() => {
     const options = [

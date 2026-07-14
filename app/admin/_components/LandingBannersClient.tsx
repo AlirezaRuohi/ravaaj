@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Eye, ImageIcon, LayoutTemplate, RefreshCcw } from "lucide-react";
 import { Badge, Button, Card, EmptyState, MetricCard, PageHeader, StatusBadge } from "./AdminPrimitives";
 import { getStatus, type AnyRecord } from "../_lib/admin-config";
+import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 
 export function LandingBannersClient() {
   const [rows, setRows] = useState<AnyRecord[]>([]);
@@ -27,7 +28,7 @@ export function LandingBannersClient() {
     }
   }, []);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => scheduleEffectTask(load), [load]);
   const active = rows.filter((row) => ["active", "approved", "published"].includes(getStatus(row))).length;
   const scheduled = rows.filter((row) => getStatus(row) === "scheduled").length;
   const landing = rows.filter((row) => ["landing", "home", "homepage", "hero"].includes(String(row.placement ?? "").toLowerCase())).length;

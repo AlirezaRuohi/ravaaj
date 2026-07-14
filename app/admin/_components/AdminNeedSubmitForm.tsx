@@ -1,5 +1,7 @@
 "use client";
 
+
+import { RuntimeImage } from "@/components/media/RuntimeImage";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import DatePicker, { DateObject } from "react-multi-date-picker";
@@ -649,7 +651,7 @@ export function AdminNeedSubmitForm() {
             <div className="rounded-3xl border border-dashed border-slate-200 bg-slate-50 p-3">
               {form.coverImage ? (
                 <div className="mb-3 overflow-hidden rounded-2xl bg-white ring-1 ring-slate-100">
-                  <img src={form.coverImage} alt="تصویر کار" className="h-48 w-full object-cover" />
+                  <RuntimeImage src={form.coverImage} alt="تصویر کار" className="h-48 w-full object-cover" />
                 </div>
               ) : (
                 <div className="mb-3 grid h-36 place-items-center rounded-2xl bg-white text-center text-xs font-bold leading-6 text-slate-400 ring-1 ring-slate-100">

@@ -2,23 +2,7 @@
 
 import Image from "next/image";
 import { useEffect, useRef, useState, type FormEvent, type SVGProps } from "react";
-import {
-  BadgeHelp,
-  Box,
-  CheckCircle2,
-  ChevronLeft,
-  CircleAlert,
-  Clock3,
-  Handshake,
-  Headphones,
-  Mail,
-  MessageCircle,
-  PackageCheck,
-  Send,
-  ShieldCheck,
-  Star,
-  UsersRound,
-} from "lucide-react";
+import { BadgeHelp, Box, CheckCircle2, ChevronLeft, CircleAlert, Clock3, Handshake, Mail, PackageCheck, Send, ShieldCheck, Star, UsersRound } from "lucide-react";
 
 function InstagramIcon(props: SVGProps<SVGSVGElement>) {
   return (

@@ -299,7 +299,7 @@ export async function updateAdminCampaignOrder(
   }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
 
   if (!outcome.ok) return outcome;
-  const { order, updated, before, statusChanged } = outcome;
+  const { updated, before, statusChanged } = outcome;
   const data: AnyRecord = {
     id: updated.id,
     campaignId: updated.campaignId,

@@ -9,15 +9,7 @@ import {
   Zap,
 } from "lucide-react";
 import type { CategoryKey, SearchSortKey, SearchViewMode } from "@/lib/search-types";
-import {
-  campaignDeliveryItems,
-  campaignFundingItems,
-  campaignStatusItems,
-  campaignTrustItems,
-  contentTypes,
-  ideaStageItems,
-  numberFa,
-} from "./config";
+import { contentTypes, ideaStageItems, numberFa } from "./config";
 import type {
   BinaryFilterKey,
   CampaignDeliveryKey,

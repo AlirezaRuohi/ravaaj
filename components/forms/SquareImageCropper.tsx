@@ -1,5 +1,7 @@
 "use client";
 
+
+import { RuntimeImage } from "@/components/media/RuntimeImage";
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 
 type SquareImageCropperProps = {
@@ -36,12 +38,20 @@ export function SquareImageCropper({
   const drag = useRef<{ x: number; y: number; ox: number; oy: number } | null>(null);
 
   useEffect(() => {
+    let active = true;
     const url = URL.createObjectURL(file);
-    setSrc(url);
+    queueMicrotask(() => {
+      if (active) setSrc(url);
+    });
     const img = document.createElement("img");
-    img.onload = () => setNatural({ w: img.naturalWidth, h: img.naturalHeight });
+    img.onload = () => {
+      if (active) setNatural({ w: img.naturalWidth, h: img.naturalHeight });
+    };
     img.src = url;
-    return () => URL.revokeObjectURL(url);
+    return () => {
+      active = false;
+      URL.revokeObjectURL(url);
+    };
   }, [file]);
 
   const coverScale = natural ? Math.max(viewport / natural.w, viewport / natural.h) : 1;
@@ -58,7 +68,13 @@ export function SquareImageCropper({
 
   useEffect(() => {
     if (!natural) return;
-    setOffset(clamp({ x: (viewport - displayW) / 2, y: (viewport - displayH) / 2 }));
+    let active = true;
+    queueMicrotask(() => {
+      if (active) setOffset(clamp({ x: (viewport - displayW) / 2, y: (viewport - displayH) / 2 }));
+    });
+    return () => {
+      active = false;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [natural, zoom, viewport]);
 
@@ -111,8 +127,7 @@ export function SquareImageCropper({
           onPointerCancel={onPointerUp}
         >
           {src ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={src} alt="" draggable={false} className="absolute max-w-none select-none" style={{ left: offset.x, top: offset.y, width: displayW, height: displayH }} />
+            <RuntimeImage src={src} alt="" draggable={false} className="absolute max-w-none select-none" style={{ left: offset.x, top: offset.y, width: displayW, height: displayH }} />
           ) : null}
           <div className="pointer-events-none absolute inset-0 rounded-[28px] ring-1 ring-black/10" />
         </div>

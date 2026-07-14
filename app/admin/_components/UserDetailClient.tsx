@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowRight, Ban, CheckCircle2, CircleDollarSign, Edit3, FileText, MessageSquareText, RefreshCw, Save, ShieldAlert, Ticket, UserCog, XCircle } from "lucide-react";
 import { AdminToast, Badge, Button, Card, MetricCard, PageHeader, PermissionNotice, RiskBadge, StatusBadge, cn } from "./AdminPrimitives";
 import { formatMoney, getRisk, getStatus, type AnyRecord } from "../_lib/admin-config";
 import { DeleteUserDialog, UserFormFields, userToForm, type UserForm } from "./UserAdminClient";
+import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 
 type ToastMessage = { type: "ok" | "error" | "warning"; text: string } | null;
 function asNumber(value: unknown) {
@@ -24,6 +25,12 @@ const QUICK_STATUSES = [
   { status: "banned", label: "مسدودسازی", tone: "danger" as const, icon: XCircle },
 ];
 
+async function readUserDetailJson(res: Response) {
+  const text = await res.text();
+  try { return JSON.parse(text); }
+  catch { return { error: text || "پاسخ API قابل خواندن نیست" }; }
+}
+
 export function UserDetailClient({ id }: { id: string }) {
   const [record, setRecord] = useState<AnyRecord | null>(null);
   const [related, setRelated] = useState<Record<string, AnyRecord[]>>({});
@@ -35,12 +42,7 @@ export function UserDetailClient({ id }: { id: string }) {
   const [message, setMessage] = useState<ToastMessage>(null);
   const [deleteTarget, setDeleteTarget] = useState<AnyRecord | null>(null);
 
-  async function readJson(res: Response) {
-    const text = await res.text();
-    try { return JSON.parse(text); } catch { return { error: text || "پاسخ API قابل خواندن نیست" }; }
-  }
-
-  async function load() {
+  const load = useCallback(async () => {
     setLoading(true);
     setError("");
     try {
@@ -49,8 +51,8 @@ export function UserDetailClient({ id }: { id: string }) {
         fetch(`/api/admin/users/${safeId}`, { cache: "no-store" }),
         fetch(`/api/admin/users/${safeId}/related`, { cache: "no-store" }),
       ]);
-      const detail = await readJson(detailRes);
-      const rel = await readJson(relatedRes);
+      const detail = await readUserDetailJson(detailRes);
+      const rel = await readUserDetailJson(relatedRes);
       if (!detailRes.ok) throw new Error(detail?.error ?? "کاربر پیدا نشد");
       const item = detail.data ?? detail.item;
       setRecord(item);
@@ -61,12 +63,12 @@ export function UserDetailClient({ id }: { id: string }) {
     } finally {
       setLoading(false);
     }
-  }
+  }, [id]);
 
-  useEffect(() => { load(); }, [id]);
-  useEffect(() => {
-    if (typeof window !== "undefined" && window.location.hash === "#edit") setEditing(true);
-  }, []);
+  useEffect(() => scheduleEffectTask(load), [load]);
+  useEffect(() => scheduleEffectTask(() => {
+    if (window.location.hash === "#edit") setEditing(true);
+  }), []);
 
   const activity = useMemo(() => {
     const payments = [...(related.payments ?? []), ...(related.manualPayments ?? [])];

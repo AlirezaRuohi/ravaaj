@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
 function classNames(...classes: Array<string | false | null | undefined>) {
@@ -17,9 +17,6 @@ export function usePaginated<T>(items: T[], perPage: number) {
   const safePage = Math.min(page, pageCount);
   const start = (safePage - 1) * perPage;
   const pageItems = items.slice(start, start + perPage);
-  useEffect(() => {
-    if (page > pageCount) setPage(pageCount);
-  }, [page, pageCount]);
   return { page: safePage, setPage, pageCount, pageItems, start, total: items.length };
 }
 

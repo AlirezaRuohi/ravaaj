@@ -1,5 +1,7 @@
 "use client";
 
+
+import { RuntimeImage } from "@/components/media/RuntimeImage";
 import {
   useEffect,
   useRef,
@@ -676,8 +678,7 @@ export default function NeedSubmitForm({ embedded = false, onSuccess }: NeedSubm
                 <div className="grid gap-5 lg:grid-cols-[320px_minmax(0,1fr)] lg:items-center">
                   <div className="aspect-[16/10] overflow-hidden rounded-3xl border border-dashed border-violet-200 bg-violet-50/50">
                     {coverImageUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={coverImageUrl} alt="کاور نیاز" className="h-full w-full object-cover" />
+                      <RuntimeImage src={coverImageUrl} alt="کاور نیاز" className="h-full w-full object-cover" />
                     ) : (
                       <div className="grid h-full place-items-center text-violet-300">
                         <div className="text-center">

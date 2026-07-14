@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 
 export type CurrentUser = {
   id: string;
@@ -61,8 +62,12 @@ export function useCurrentUser() {
 
   useEffect(() => {
     listeners.add(setUser);
-    load().then(() => setLoading(false));
+    const cancelLoad = scheduleEffectTask(async () => {
+      await load();
+      setLoading(false);
+    });
     return () => {
+      cancelLoad();
       listeners.delete(setUser);
     };
   }, []);
