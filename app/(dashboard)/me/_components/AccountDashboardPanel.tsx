@@ -16,7 +16,6 @@ import {
   Box,
   CalendarRange,
   CheckCircle2,
-  Clock3,
   Globe2,
   Heart,
   LoaderCircle,
@@ -24,7 +23,6 @@ import {
   Mail,
   Pencil,
   Phone,
-  RefreshCw,
   Send,
   Settings,
   ShieldCheck,
@@ -1352,58 +1350,48 @@ export default function AccountDashboardPanel() {
                 />
               </div>
 
-              <div className="overflow-hidden rounded-[30px] border border-violet-100 bg-white shadow-[0_18px_55px_rgba(76,29,149,0.08)]">
-                <div className="flex flex-col gap-3 bg-gradient-to-l from-violet-700 via-violet-600 to-fuchsia-600 p-5 text-white sm:flex-row sm:items-center sm:justify-between">
-                  <div className="flex items-start gap-3 text-right">
-                    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-white/15 ring-1 ring-white/20">
-                      <AtSign className="h-5 w-5" />
+              <div className="rounded-2xl border border-slate-200 bg-white p-4">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-violet-50 text-violet-700">
+                      <AtSign className="h-4 w-4" />
                     </span>
-                    <div>
-                      <p className="text-base font-black">تأیید ایمیل حساب</p>
-                      <p className="mt-1 text-xs font-bold leading-6 text-violet-100">
-                        ایمیل و کد تأیید در همین فرم ثبت می‌شوند و با جابه‌جایی بین بخش‌ها از بین نمی‌روند.
+                    <div className="min-w-0 text-right">
+                      <p className="text-sm font-black text-slate-800">ایمیل حساب</p>
+                      <p className="mt-0.5 truncate text-[11px] font-bold text-slate-400">
+                        {emailStep === "code"
+                          ? emailCodeExpired
+                            ? "کد منقضی شده؛ دوباره ارسال کن"
+                            : `کد به ${emailDraft} ارسال شد`
+                          : user?.emailVerifiedAt
+                            ? "ایمیل فعلی تأیید شده است"
+                            : "برای بازیابی حساب و اعلان‌ها"}
                       </p>
                     </div>
                   </div>
-                  <span className={cn(
-                    "w-fit rounded-full px-3 py-1.5 text-[11px] font-black ring-1",
-                    emailStep === "code"
-                      ? emailCodeExpired
-                        ? "bg-amber-400/20 text-amber-50 ring-amber-200/30"
-                        : "bg-white/15 text-white ring-white/20"
-                      : user?.emailVerifiedAt
-                        ? "bg-emerald-400/20 text-emerald-50 ring-emerald-200/30"
-                        : "bg-white/15 text-white ring-white/20",
-                  )}>
-                    {emailStep === "code"
-                      ? emailCodeExpired
-                        ? "کد منقضی شده"
-                        : "منتظر ورود کد"
-                      : user?.emailVerifiedAt
-                        ? "ایمیل فعلی تأیید شده"
-                        : "ایمیل ثبت نشده"}
-                  </span>
+                  {emailStep === "code" ? (
+                    <button
+                      type="button"
+                      onClick={editPendingEmail}
+                      className="shrink-0 text-[11px] font-black text-violet-700 transition hover:text-violet-900"
+                    >
+                      تغییر ایمیل
+                    </button>
+                  ) : null}
                 </div>
 
                 <form
-                  className="space-y-4 p-4 sm:p-5"
+                  className="mt-4 space-y-3"
                   onSubmit={(event) => {
                     event.preventDefault();
                     if (emailStep === "code") void verifyAndLinkEmail();
                     else void requestEmailVerification();
                   }}
                 >
-                  <div className="block text-right">
-                    <label htmlFor="account-email-input" className="mb-2 block text-xs font-black text-slate-600">
-                      آدرس ایمیل
-                    </label>
-                    <span className={cn(
-                      "flex min-h-[56px] items-center gap-3 rounded-[20px] border bg-slate-50 px-4 transition",
-                      emailStep === "code"
-                        ? "border-violet-200 ring-4 ring-violet-50"
-                        : "border-slate-200 focus-within:border-violet-300 focus-within:bg-white focus-within:ring-4 focus-within:ring-violet-100",
-                    )}>
-                      <Mail className="h-5 w-5 shrink-0 text-violet-600" />
+                  <label className="block">
+                    <span className="sr-only">آدرس ایمیل</span>
+                    <span className="flex h-11 items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50 px-3 transition focus-within:border-violet-300 focus-within:bg-white focus-within:ring-[3px] focus-within:ring-violet-100">
+                      <Mail className="h-4 w-4 shrink-0 text-slate-400" />
                       <input
                         id="account-email-input"
                         type="email"
@@ -1413,60 +1401,16 @@ export default function AccountDashboardPanel() {
                         readOnly={emailStep === "code"}
                         onChange={(event) => setEmailDraft(event.target.value)}
                         placeholder="name@example.com"
-                        className="h-full min-w-0 flex-1 bg-transparent text-left text-sm font-extrabold text-slate-800 outline-none placeholder:text-slate-400 read-only:cursor-default"
+                        className="h-full min-w-0 flex-1 bg-transparent text-left text-sm font-bold text-slate-800 outline-none placeholder:font-medium placeholder:text-slate-400 read-only:cursor-default"
                       />
-                      {emailStep === "code" ? (
-                        <button
-                          type="button"
-                          onClick={editPendingEmail}
-                          className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-violet-50 px-3 py-2 text-[11px] font-black text-violet-700 transition hover:bg-violet-100"
-                        >
-                          <Pencil className="h-3.5 w-3.5" />
-                          ویرایش
-                        </button>
-                      ) : null}
                     </span>
-                  </div>
+                  </label>
 
                   {emailStep === "code" ? (
                     <>
-                      <div className={cn(
-                        "flex flex-col gap-3 rounded-[20px] border p-4 text-right sm:flex-row sm:items-center sm:justify-between",
-                        emailCodeExpired
-                          ? "border-amber-200 bg-amber-50"
-                          : "border-emerald-100 bg-emerald-50/70",
-                      )}>
-                        <div className="flex items-start gap-3">
-                          <span className={cn(
-                            "grid h-9 w-9 shrink-0 place-items-center rounded-xl",
-                            emailCodeExpired ? "bg-amber-100 text-amber-700" : "bg-emerald-100 text-emerald-700",
-                          )}>
-                            {emailCodeExpired ? <Clock3 className="h-4 w-4" /> : <ShieldCheck className="h-4 w-4" />}
-                          </span>
-                          <div>
-                            <p className="text-xs font-black text-slate-800">
-                              {emailCodeExpired ? "اعتبار این کد تمام شده است" : "کد ۵ رقمی به ایمیل بالا ارسال شد"}
-                            </p>
-                            <p className="mt-1 text-[11px] font-bold leading-5 text-slate-500">
-                              {emailCodeExpired
-                                ? "برای دریافت کد تازه، گزینه ارسال مجدد را بزن."
-                                : "می‌توانی به تب ایمیل بروی و بعد دوباره به همین بخش برگردی؛ فرم باقی می‌ماند."}
-                            </p>
-                          </div>
-                        </div>
-                        {!emailCodeExpired ? (
-                          <span dir="ltr" className="rounded-xl bg-white px-3 py-2 text-sm font-black text-violet-700 shadow-sm ring-1 ring-violet-100">
-                            {formatOtpCountdown(emailSecondsLeft)}
-                          </span>
-                        ) : null}
-                      </div>
-
-                      <div className="block text-right">
-                        <label htmlFor="account-email-code" className="mb-2 block text-xs font-black text-slate-600">
-                          کد تأیید ایمیل
-                        </label>
-                        <span className="flex min-h-[64px] items-center gap-3 rounded-[20px] border border-violet-200 bg-white px-4 shadow-sm ring-4 ring-violet-50 transition focus-within:border-violet-400 focus-within:ring-violet-100">
-                          <LockKeyhole className="h-5 w-5 shrink-0 text-violet-600" />
+                      <label className="block">
+                        <span className="sr-only">کد تأیید ایمیل</span>
+                        <span className="flex h-12 items-center rounded-xl border border-violet-200 bg-white px-3 transition focus-within:border-violet-400 focus-within:ring-[3px] focus-within:ring-violet-100">
                           <input
                             id="account-email-code"
                             inputMode="numeric"
@@ -1477,49 +1421,50 @@ export default function AccountDashboardPanel() {
                             onChange={(event) =>
                               setEmailCode(event.target.value.replace(/\D/g, "").slice(0, 5))
                             }
-                            placeholder="•••••"
+                            placeholder="کد ۵ رقمی"
                             aria-label="کد تأیید ایمیل"
-                            className="min-w-0 flex-1 bg-transparent text-center text-2xl font-black tracking-[0.5em] text-slate-900 outline-none placeholder:tracking-[0.35em] placeholder:text-slate-300 disabled:cursor-not-allowed disabled:opacity-50"
+                            className="h-full min-w-0 flex-1 bg-transparent text-center text-lg font-black tracking-[0.32em] text-slate-900 outline-none placeholder:text-sm placeholder:font-bold placeholder:tracking-normal placeholder:text-slate-400 disabled:cursor-not-allowed disabled:opacity-50"
                           />
                         </span>
-                      </div>
+                      </label>
 
-                      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
+                      <div className="flex items-center gap-2">
                         <button
                           type="submit"
                           disabled={emailBusy || emailCodeExpired || emailCode.length !== 5}
-                          className="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-[18px] bg-violet-700 px-5 text-sm font-black text-white shadow-[0_12px_28px_rgba(109,40,217,0.25)] transition hover:bg-violet-800 disabled:cursor-not-allowed disabled:opacity-50"
+                          className="inline-flex h-11 min-w-0 flex-1 items-center justify-center gap-2 rounded-xl bg-violet-700 px-4 text-sm font-black text-white transition hover:bg-violet-800 disabled:cursor-not-allowed disabled:opacity-50"
                         >
                           {emailBusy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
-                          {emailBusy ? "در حال تأیید..." : "تأیید و ثبت ایمیل"}
+                          {emailBusy ? "در حال بررسی..." : "تأیید ایمیل"}
                         </button>
                         <button
                           type="button"
                           onClick={() => void requestEmailVerification()}
                           disabled={emailBusy || !canResendEmailCode}
-                          className="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-[18px] border border-violet-200 bg-white px-5 text-xs font-black text-violet-700 transition hover:bg-violet-50 disabled:cursor-not-allowed disabled:opacity-50"
+                          className="inline-flex h-11 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white px-3 text-[11px] font-black text-slate-600 transition hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700 disabled:cursor-not-allowed disabled:opacity-50"
                         >
-                          <RefreshCw className={cn("h-4 w-4", emailBusy && "animate-spin")} />
                           {canResendEmailCode
-                            ? "ارسال مجدد کد"
-                            : `ارسال مجدد تا ${formatOtpCountdown(emailResendSecondsLeft)}`}
+                            ? "ارسال مجدد"
+                            : formatOtpCountdown(emailResendSecondsLeft)}
                         </button>
                       </div>
+
+                      {!emailCodeExpired ? (
+                        <p className="text-center text-[10px] font-bold text-slate-400">
+                          اعتبار کد: {formatOtpCountdown(emailSecondsLeft)}
+                        </p>
+                      ) : null}
                     </>
                   ) : (
                     <button
                       type="submit"
                       disabled={emailBusy || !emailDraft.trim()}
-                      className="inline-flex min-h-[52px] w-full items-center justify-center gap-2 rounded-[18px] bg-violet-700 px-5 text-sm font-black text-white shadow-[0_12px_28px_rgba(109,40,217,0.25)] transition hover:bg-violet-800 disabled:cursor-not-allowed disabled:opacity-50"
+                      className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-violet-700 px-4 text-sm font-black text-white transition hover:bg-violet-800 disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       {emailBusy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-                      {emailBusy ? "در حال ارسال کد..." : "ارسال کد تأیید به ایمیل"}
+                      {emailBusy ? "در حال ارسال..." : "ارسال کد تأیید"}
                     </button>
                   )}
-
-                  <p className="rounded-2xl bg-slate-50 px-4 py-3 text-right text-[11px] font-bold leading-6 text-slate-500">
-                    ایمیل فقط بعد از ورود کد صحیح به حساب متصل می‌شود. اگر ایمیل متعلق به حساب دیگری باشد، ادغام اطلاعات طبق قواعد امنیتی رواج انجام می‌شود.
-                  </p>
                 </form>
               </div>
 
