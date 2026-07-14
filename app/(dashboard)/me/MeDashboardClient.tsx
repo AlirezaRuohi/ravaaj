@@ -4400,6 +4400,20 @@ function needEditValuesSignature(values: NeedEditValues) {
   return JSON.stringify(normalizeNeedEditValues(values));
 }
 
+type MyNeedsResponse = { needs?: MyNeed[]; degraded?: boolean };
+
+function requestDashboardNeeds() {
+  return fetchDashboardJson<MyNeedsResponse>(
+    "/api/me/needs",
+    {},
+    { timeoutMs: 12_000, dedupe: false },
+  );
+}
+
+function normalizeDashboardNeeds(payload: MyNeedsResponse) {
+  return (payload.needs ?? []).map((need) => ({ ...need, cover: need.cover ?? "" }));
+}
+
 function NeedsDashboardPanel() {
   const [needs, setNeeds] = useState<MyNeed[]>([]);
   const [loading, setLoading] = useState(true);
@@ -4418,13 +4432,9 @@ function NeedsDashboardPanel() {
     setLoadError("");
 
     try {
-      const payload = await fetchDashboardJson<{ needs?: MyNeed[]; degraded?: boolean }>(
-        "/api/me/needs",
-        {},
-        { timeoutMs: 12_000, dedupe: false },
-      );
+      const payload = await requestDashboardNeeds();
       if (loadRequestId.current !== requestId) return;
-      setNeeds((payload.needs ?? []).map((need) => ({ ...need, cover: need.cover ?? "" })));
+      setNeeds(normalizeDashboardNeeds(payload));
     } catch (error) {
       if (loadRequestId.current !== requestId) return;
       const message = error instanceof Error ? error.message : "ارتباط با سرور برقرار نشد.";
@@ -4440,11 +4450,34 @@ function NeedsDashboardPanel() {
   }, []);
 
   useEffect(() => {
-    void loadNeeds();
+    const requestId = ++loadRequestId.current;
+    let active = true;
+
+    requestDashboardNeeds()
+      .then((payload) => {
+        if (!active || loadRequestId.current !== requestId) return;
+        setNeeds(normalizeDashboardNeeds(payload));
+        setLoadError("");
+      })
+      .catch((error: unknown) => {
+        if (!active || loadRequestId.current !== requestId) return;
+        const message = error instanceof Error ? error.message : "ارتباط با سرور برقرار نشد.";
+        setLoadError(message);
+        showDashboardToast({
+          type: "error",
+          title: "دریافت نیازها ناموفق بود",
+          description: message,
+        });
+      })
+      .finally(() => {
+        if (active && loadRequestId.current === requestId) setLoading(false);
+      });
+
     return () => {
-      loadRequestId.current += 1;
+      active = false;
+      if (loadRequestId.current === requestId) loadRequestId.current += 1;
     };
-  }, [loadNeeds]);
+  }, []);
 
   const saveEdit = async (vals: Record<string, string>) => {
     if (!editing) return;
