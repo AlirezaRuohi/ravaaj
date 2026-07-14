@@ -538,9 +538,8 @@ export default function RavajDashboardTabletHeadersFixedPage({
       setActiveView(isDashboardView(view) ? view : "for-me");
       setSourceNeedSlug(params.get("need")?.trim() ?? "");
     };
-    // مقدار اولین view از سمت Page سرور ارسال می‌شود؛ این فراخوانی فقط برای
-    // پوشش تغییر URL بین hydration و ثبت listener است و هیچ تب اشتباهی را رندر نمی‌کند.
-    syncFromUrl();
+    // مقدار اولین view از سمت Page سرور ارسال می‌شود. این Effect فقط تغییرات
+    // بعدی history (Back/Forward) را دنبال می‌کند تا در mount اولیه state تولید نکند.
     window.addEventListener("popstate", syncFromUrl);
     return () => {
       window.removeEventListener("popstate", syncFromUrl);
@@ -4404,6 +4403,8 @@ function needEditValuesSignature(values: NeedEditValues) {
 function NeedsDashboardPanel() {
   const [needs, setNeeds] = useState<MyNeed[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const loadRequestId = useRef(0);
   const [editing, setEditing] = useState<MyNeed | null>(null);
   const [confirmDel, setConfirmDel] = useState<MyNeed | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
@@ -4411,31 +4412,39 @@ function NeedsDashboardPanel() {
   const [needQuery, setNeedQuery] = useState("");
   const [needStatus, setNeedStatus] = useState<"all" | "live" | "review">("all");
 
-  useEffect(() => {
-    let active = true;
-    fetch("/api/me/needs", { credentials: "include", cache: "no-store" })
-      .then(async (response) => {
-        const payload = await response.json().catch(() => ({})) as { needs?: MyNeed[]; message?: string };
-        if (!response.ok) throw new Error(payload.message || "دریافت نیازهای حساب ناموفق بود.");
-        return payload;
-      })
-      .then((payload) => {
-        if (!active) return;
-        setNeeds((payload.needs ?? []).map((n: MyNeed) => ({ ...n, cover: n.cover ?? "" })));
-      })
-      .catch((error) => {
-        if (!active) return;
-        showDashboardToast({
-          type: "error",
-          title: "دریافت نیازها ناموفق بود",
-          description: error instanceof Error ? error.message : "ارتباط با سرور برقرار نشد.",
-        });
-      })
-      .finally(() => { if (active) setLoading(false); });
-    return () => {
-      active = false;
-    };
+  const loadNeeds = useCallback(async () => {
+    const requestId = ++loadRequestId.current;
+    setLoading(true);
+    setLoadError("");
+
+    try {
+      const payload = await fetchDashboardJson<{ needs?: MyNeed[]; degraded?: boolean }>(
+        "/api/me/needs",
+        {},
+        { timeoutMs: 12_000, dedupe: false },
+      );
+      if (loadRequestId.current !== requestId) return;
+      setNeeds((payload.needs ?? []).map((need) => ({ ...need, cover: need.cover ?? "" })));
+    } catch (error) {
+      if (loadRequestId.current !== requestId) return;
+      const message = error instanceof Error ? error.message : "ارتباط با سرور برقرار نشد.";
+      setLoadError(message);
+      showDashboardToast({
+        type: "error",
+        title: "دریافت نیازها ناموفق بود",
+        description: message,
+      });
+    } finally {
+      if (loadRequestId.current === requestId) setLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    void loadNeeds();
+    return () => {
+      loadRequestId.current += 1;
+    };
+  }, [loadNeeds]);
 
   const saveEdit = async (vals: Record<string, string>) => {
     if (!editing) return;
@@ -4569,6 +4578,21 @@ function NeedsDashboardPanel() {
 
         {loading ? (
           <CardGridSkeleton />
+        ) : loadError ? (
+          <div className="rounded-3xl border border-rose-100 bg-rose-50/60 p-8 text-center">
+            <div className="mx-auto mb-4 grid h-12 w-12 place-items-center rounded-2xl bg-white text-rose-500 shadow-sm">
+              <ClipboardList className="h-6 w-6" />
+            </div>
+            <p className="font-black text-slate-800">نیازهای حساب بارگذاری نشد</p>
+            <p className="mx-auto mt-2 max-w-xl text-sm font-bold leading-7 text-slate-500">{loadError}</p>
+            <button
+              type="button"
+              onClick={() => void loadNeeds()}
+              className="mt-5 inline-flex h-10 items-center justify-center rounded-2xl bg-violet-600 px-5 text-xs font-black text-white transition hover:bg-violet-700"
+            >
+              تلاش دوباره
+            </button>
+          </div>
         ) : needs.length === 0 ? (
           <div className="rounded-3xl border border-dashed border-slate-200 bg-slate-50/70 p-10 text-center">
             <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-white shadow-sm">
