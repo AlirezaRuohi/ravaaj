@@ -7,6 +7,7 @@ import { AdminToast, Badge, Button, Card, MetricCard, PageHeader, PermissionNoti
 import { formatMoney, getRisk, getStatus, type AnyRecord } from "../_lib/admin-config";
 import { DeleteUserDialog, UserFormFields, userToForm, type UserForm } from "./UserAdminClient";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
+import { ActionHub } from "./ActionHub";
 
 type ToastMessage = { type: "ok" | "error" | "warning"; text: string } | null;
 function asNumber(value: unknown) {
@@ -221,6 +222,7 @@ export function UserDetailClient({ id }: { id: string }) {
         </div>
 
         <div className="space-y-4 xl:sticky xl:top-4 xl:self-start">
+          <ActionHub slug="users" entity="users" record={record} onDone={load} />
           <Card className="p-4">
             <div className="flex items-center gap-2"><UserCog className="h-5 w-5 text-violet-700" /><p className="text-sm font-black text-slate-950">اکشن‌های سریع حساب</p></div>
             <p className="mt-2 text-xs font-bold leading-6 text-slate-500">برای محدودسازی یا مسدودی بهتر است دلیل را در فرم ویرایش وارد کنی تا در Audit بماند.</p>

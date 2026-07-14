@@ -100,7 +100,7 @@ export const ENTITY_TO_SLUG = {
 
 const OPERATION_PERMISSIONS: Record<string, string[]> = {
   registerSupport: ["payments.manual_create", "payments.verify"],
-  adjustCredit: ["users.edit", "payments.refund", "refunds.update"],
+  adjustCredit: ["users.edit"],
   updateUserProfile: ["users.edit", "users.assisted_action"],
   sendNotification: ["communications.send_single", "tickets.manage"],
   confirmExternalRefund: ["payments.refund"],

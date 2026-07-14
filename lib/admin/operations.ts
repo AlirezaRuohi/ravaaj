@@ -288,19 +288,19 @@ async function adjustCredit(p: Payload, ctx: OperationContext): Promise<Operatio
   // به‌روزرسانی اعتبار باید اتمیک باشد تا افزایش اعتبار هم‌زمان (مثلاً جایزه معرف)
   // با مقداردهی دستی ادمین overwrite نشود. قفل ردیف PostgreSQL همه نویسنده‌ها را هماهنگ می‌کند.
   const rows = await prisma.$transaction(async (tx) => tx.$queryRaw<Array<{ before: number; after: number }>>`
-    WITH current_user AS (
-      SELECT "credit"
+    WITH locked_user AS (
+      SELECT "id", "credit"
       FROM "users"
       WHERE "id" = ${userId}
       FOR UPDATE
     )
     UPDATE "users" AS target
     SET
-      "credit" = GREATEST(0, current_user."credit" + ${requestedDelta}),
+      "credit" = GREATEST(0, locked_user."credit" + ${requestedDelta}),
       "updatedAt" = NOW()
-    FROM current_user
-    WHERE target."id" = ${userId}
-    RETURNING current_user."credit" AS "before", target."credit" AS "after"
+    FROM locked_user
+    WHERE target."id" = locked_user."id"
+    RETURNING locked_user."credit" AS "before", target."credit" AS "after"
   `, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 
   const changed = rows[0];

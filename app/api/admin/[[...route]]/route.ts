@@ -110,7 +110,10 @@ const SENSITIVE_PRODUCT_UPDATE_FIELDS = new Set([
   "status", "riskLevel", "creatorId", "ownerId", "publishedAt",
 ]);
 const SENSITIVE_NEED_UPDATE_FIELDS = new Set([
-  "status", "riskLevel", "authorUserId", "ownerId", "publishedAt",
+  // انتشار/رد نیاز یک تصمیم محتوایی عادی است و با مجوز needs.approve همان لحظه
+  // اعمال می‌شود. نگه‌داشتن status در این فهرست، پروژه‌های تک‌ادمین را برای همیشه
+  // در صف تأیید دوم قفل می‌کرد و هیچ نیاز ثبت‌شده‌ای عمومی نمی‌شد.
+  "riskLevel", "authorUserId", "ownerId", "publishedAt",
 ]);
 const SENSITIVE_CAMPAIGN_UPDATE_FIELDS = new Set([
   "paymentEnabled", "bankAccountIban", "feePercent", "fundingModel",
@@ -131,7 +134,7 @@ const ADMIN_OPERATION_POLICIES: Record<string, {
     requiresSecondApproval: true,
   },
   adjustCredit: {
-    requiredPermissions: ["users.edit", "refunds.update"],
+    requiredPermissions: ["users.edit"],
     permissionMode: "all",
     riskLevel: "high",
     // اعتبار داخلی رواج قابل برداشت نقدی نیست؛ با دو مجوز تخصصی و Audit فوری اعمال می‌شود.

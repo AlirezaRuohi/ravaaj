@@ -63,53 +63,63 @@ function normalizeTimeline(value: unknown, hasStoredValue: boolean) {
 
 export async function GET() {
   const userId = await getSessionUserId();
-  if (!userId) return NextResponse.json({ needs: [], loggedIn: false });
+  if (!userId) return NextResponse.json({ needs: [], loggedIn: false }, { status: 401 });
 
-  const rows = await prisma.need.findMany({
-    where: { authorUserId: userId, contentKind: "need" },
-    orderBy: { createdAt: "desc" },
-    take: 50,
-  });
+  try {
+    const rows = await prisma.need.findMany({
+      where: { authorUserId: userId, contentKind: "need", status: { not: "removed" } },
+      orderBy: { createdAt: "desc" },
+      take: 100,
+    });
 
-  const signals = await getNeedSignalCountsForSlugs(rows.map((row) => row.slug));
-  const needs = rows.map((n) => {
-    const meta = asRecord(n.metadata);
-    const counts = signals.get(n.slug);
-    const summary = str(meta.summary ?? meta.subtitle) || n.description.slice(0, 120);
-    const cover = str(meta.coverImage ?? meta.cover ?? meta.image);
-    return {
-      slug: n.slug,
-      title: n.title,
-      subtitle: summary,
-      summary,
-      description: n.description,
-      category: normalizeContentCategory(n.category),
-      status: n.status,
-      wants: counts?.support ?? n.wantsCount,
-      testers: counts?.tester ?? n.testersCount,
-      willingToPay: counts?.willingToPay ?? n.willingToPayCount,
-      followers: counts?.follow ?? n.followerCount,
-      collectedAmount: n.collectedAmount,
-      cover,
-      expectedPrice: meta.expectedPrice == null ? "" : String(meta.expectedPrice),
-      urgency: normalizeNeedUrgency(meta.urgency),
-      tags: normalizeNeedTags(meta.tags),
-      referenceUrl: str(meta.referenceUrl),
-      targetAudience: n.audience ?? "",
-      currentSolutions: normalizeCurrentSolutions(meta.currentSolutions),
-      relatedProducts: normalizeRelatedProducts(meta.relatedProducts),
-      similarNeeds: normalizeSimilarNeeds(meta.similarNeeds),
-      timelineSteps: normalizeTimeline(meta.timelineSteps ?? meta.customTimeline, Object.prototype.hasOwnProperty.call(meta, "timelineSteps") || Object.prototype.hasOwnProperty.call(meta, "customTimeline")),
-      showTimeline: meta.showTimeline !== false,
-      allowPublic: meta.allowPublic !== false,
-      builderUpdateText: str(meta.builderUpdateText ?? asRecord(meta.builderUpdate).text),
-      builderUpdateAt: str(meta.builderUpdateAt ?? asRecord(meta.builderUpdate).date),
-      problem: n.problem ?? "",
-      solution: n.solution ?? "",
-      demoUrl: n.demoUrl ?? "",
-      createdAt: n.createdAt.toISOString(),
-    };
-  });
+    const signals = await getNeedSignalCountsForSlugs(rows.map((row) => row.slug));
+    const needs = rows.map((n) => {
+      const meta = asRecord(n.metadata);
+      const counts = signals.get(n.slug);
+      const summary = str(meta.summary ?? meta.subtitle) || n.description.slice(0, 120);
+      const cover = str(meta.coverImage ?? meta.cover ?? meta.image);
+      return {
+        slug: n.slug,
+        title: n.title,
+        subtitle: summary,
+        summary,
+        description: n.description,
+        category: normalizeContentCategory(n.category),
+        status: n.status,
+        wants: counts?.support ?? n.wantsCount,
+        testers: counts?.tester ?? n.testersCount,
+        willingToPay: counts?.willingToPay ?? n.willingToPayCount,
+        followers: counts?.follow ?? n.followerCount,
+        collectedAmount: n.collectedAmount,
+        cover,
+        expectedPrice: meta.expectedPrice == null ? "" : String(meta.expectedPrice),
+        urgency: normalizeNeedUrgency(meta.urgency),
+        tags: normalizeNeedTags(meta.tags),
+        referenceUrl: str(meta.referenceUrl),
+        targetAudience: n.audience ?? "",
+        currentSolutions: normalizeCurrentSolutions(meta.currentSolutions),
+        relatedProducts: normalizeRelatedProducts(meta.relatedProducts),
+        similarNeeds: normalizeSimilarNeeds(meta.similarNeeds),
+        timelineSteps: normalizeTimeline(meta.timelineSteps ?? meta.customTimeline, Object.prototype.hasOwnProperty.call(meta, "timelineSteps") || Object.prototype.hasOwnProperty.call(meta, "customTimeline")),
+        showTimeline: meta.showTimeline !== false,
+        allowPublic: meta.allowPublic !== false,
+        builderUpdateText: str(meta.builderUpdateText ?? asRecord(meta.builderUpdate).text),
+        builderUpdateAt: str(meta.builderUpdateAt ?? asRecord(meta.builderUpdate).date),
+        problem: n.problem ?? "",
+        solution: n.solution ?? "",
+        demoUrl: n.demoUrl ?? "",
+        createdAt: n.createdAt.toISOString(),
+      };
+    });
 
-  return NextResponse.json({ needs, loggedIn: true });
+    return NextResponse.json({ needs, loggedIn: true }, {
+      headers: { "Cache-Control": "private, no-store, max-age=0, must-revalidate" },
+    });
+  } catch (error) {
+    console.error("[me:needs] failed", error);
+    return NextResponse.json(
+      { needs: [], loggedIn: true, message: "دریافت نیازهای حساب از دیتابیس ناموفق بود." },
+      { status: 500, headers: { "Cache-Control": "private, no-store, max-age=0, must-revalidate" } },
+    );
+  }
 }

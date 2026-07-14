@@ -4404,14 +4404,25 @@ function NeedsDashboardPanel() {
 
   useEffect(() => {
     let active = true;
-    fetch("/api/me/needs", { credentials: "include" })
-      .then((r) => r.json())
-      .then((d) => {
-        if (!active) return;
-        setNeeds((d.needs ?? []).map((n: MyNeed) => ({ ...n, cover: n.cover ?? "" })));
-        setLoading(false);
+    fetch("/api/me/needs", { credentials: "include", cache: "no-store" })
+      .then(async (response) => {
+        const payload = await response.json().catch(() => ({})) as { needs?: MyNeed[]; message?: string };
+        if (!response.ok) throw new Error(payload.message || "دریافت نیازهای حساب ناموفق بود.");
+        return payload;
       })
-      .catch(() => active && setLoading(false));
+      .then((payload) => {
+        if (!active) return;
+        setNeeds((payload.needs ?? []).map((n: MyNeed) => ({ ...n, cover: n.cover ?? "" })));
+      })
+      .catch((error) => {
+        if (!active) return;
+        showDashboardToast({
+          type: "error",
+          title: "دریافت نیازها ناموفق بود",
+          description: error instanceof Error ? error.message : "ارتباط با سرور برقرار نشد.",
+        });
+      })
+      .finally(() => { if (active) setLoading(false); });
     return () => {
       active = false;
     };

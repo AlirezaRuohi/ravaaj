@@ -54,6 +54,7 @@ type NeedItem = {
   badge: string;
   badgeIcon: ElementType;
   featured?: boolean;
+  ownerOnly?: boolean;
 };
 
 const SECTION_TITLE_ID = "wish-someone-built-title";
@@ -448,7 +449,19 @@ function CardCarousel({
 
 
 // نیازِ واقعی از /api/needs را روی اسلاتِ نمایشی می‌نشانیم؛ هیچ کارتِ فیک/نمونه‌ای جایگزین دادهٔ واقعی نمی‌شود.
-type ApiNeedItem = { slug: string; title: string; description: string; category: string | null; cover: string | null; supportCount: number; readyCount: number; collectedAmount?: number };
+type ApiNeedItem = {
+  slug: string;
+  title: string;
+  description: string;
+  category: string | null;
+  cover: string | null;
+  supportCount: number;
+  readyCount: number;
+  collectedAmount?: number;
+  reviewStatus?: string;
+  isOwner?: boolean;
+  visibility?: "public" | "owner_only";
+};
 const faNum = (n: number) => new Intl.NumberFormat("fa-IR").format(n);
 
 function mergeRealNeed(slot: NeedItem, real: ApiNeedItem): NeedItem {
@@ -464,20 +477,39 @@ function mergeRealNeed(slot: NeedItem, real: ApiNeedItem): NeedItem {
     supporters: faNum(real.supportCount ?? 0),
     testers: faNum(real.readyCount ?? 0),
     raisedAmount: collectedAmount > 0 ? faNum(collectedAmount) : "۰",
-    badge: Number(real.supportCount ?? 0) > 0 ? "نیاز واقعی" : "نیاز ثبت‌شده",
-    badgeIcon: Number(real.supportCount ?? 0) > 0 ? Heart : BadgePlus,
+    badge: real.visibility === "owner_only"
+      ? real.reviewStatus === "needs_edit"
+        ? "نیازمند ویرایش · فقط شما"
+        : "در انتظار بررسی · فقط شما"
+      : Number(real.supportCount ?? 0) > 0
+        ? "نیاز واقعی"
+        : "نیاز منتشرشده",
+    badgeIcon: real.visibility === "owner_only" ? FlaskConical : Number(real.supportCount ?? 0) > 0 ? Heart : BadgePlus,
+    ownerOnly: real.visibility === "owner_only",
   };
 }
 
 export default function KashYekiMisakhtSection() {
   const [realNeeds, setRealNeeds] = useState<ApiNeedItem[]>([]);
   const [needsLoaded, setNeedsLoaded] = useState(false);
+  const [needsLoadError, setNeedsLoadError] = useState("");
   useEffect(() => {
     let active = true;
-    fetch("/api/needs")
-      .then((r) => r.json())
-      .then((d) => { if (active && Array.isArray(d.needs)) setRealNeeds(d.needs as ApiNeedItem[]); })
-      .catch(() => {})
+    fetch("/api/needs?includeMine=1", { credentials: "include", cache: "no-store" })
+      .then(async (response) => {
+        const payload = await response.json().catch(() => ({})) as { needs?: ApiNeedItem[]; message?: string };
+        if (!response.ok) throw new Error(payload.message || "دریافت نیازها ناموفق بود.");
+        return payload;
+      })
+      .then((payload) => {
+        if (!active) return;
+        setRealNeeds(Array.isArray(payload.needs) ? payload.needs : []);
+        setNeedsLoadError("");
+      })
+      .catch((error) => {
+        if (!active) return;
+        setNeedsLoadError(error instanceof Error ? error.message : "دریافت نیازها ناموفق بود.");
+      })
       .finally(() => { if (active) setNeedsLoaded(true); });
     return () => { active = false; };
   }, []);
@@ -546,10 +578,14 @@ export default function KashYekiMisakhtSection() {
               <Lightbulb className="h-6 w-6" />
             </span>
             <p className="text-sm font-black text-slate-700">
-              {needsLoaded ? "هنوز نیاز منتشرشده‌ای وجود ندارد؛ اولین نیاز واقعی را ثبت کنید." : "در حال بارگذاری نیازهای واقعی…"}
+              {needsLoadError
+                ? "دریافت نیازها با خطا مواجه شد."
+                : needsLoaded
+                  ? "هنوز نیاز قابل‌نمایشی وجود ندارد؛ اولین نیاز واقعی را ثبت کنید."
+                  : "در حال بارگذاری نیازهای واقعی…"}
             </p>
-            <p className="mx-auto mt-1 max-w-xl text-xs font-bold leading-6 text-slate-400">
-              این بخش دیگر کارت نمونه یا دادهٔ تمپلیت نشان نمی‌دهد و فقط نیازهای approved/published دیتابیس را نمایش می‌دهد.
+            <p className={cn("mx-auto mt-1 max-w-xl text-xs font-bold leading-6", needsLoadError ? "text-rose-500" : "text-slate-400")}>
+              {needsLoadError || "نیازهای منتشرشده برای همه و نیازهای در انتظار بررسی فقط برای صاحب همان نیاز نمایش داده می‌شوند."}
             </p>
           </div>
         )}
@@ -664,17 +700,24 @@ function NeedCard({
           <StatsPanel need={need} />
 
           <div className="mt-2 grid grid-cols-[1.2fr_0.8fr] gap-2 xl:mt-3 xl:gap-3">
-            <SupportButton
-              entityType="need"
-              slug={slugFromHref(need.href)}
-              type="support"
-              label="حمایت می‌کنم"
-              activeLabel="حمایت شد"
-              loginLabel="برای حمایت وارد شو"
-              icon={Heart}
-              className="inline-flex h-10 w-full min-w-0 items-center justify-center gap-2 rounded-2xl bg-gradient-to-l from-violet-700 to-violet-500 px-3 text-[12.5px] font-black text-white shadow-[0_12px_28px_rgba(109,40,217,0.22)] transition-all duration-500 hover:-translate-y-0.5 hover:from-violet-800 hover:to-violet-600 active:translate-y-1 lg:h-10 lg:px-3 lg:text-[12px] xl:h-11 xl:px-4 xl:text-[13px]"
-              activeClassName="inline-flex h-10 w-full min-w-0 items-center justify-center gap-2 rounded-2xl border-2 border-violet-300 bg-violet-100 px-3 text-[12.5px] font-black text-violet-700 shadow-[0_12px_28px_rgba(109,40,217,0.14)] transition-all duration-500 hover:-translate-y-0.5 hover:bg-violet-200 lg:h-10 lg:px-3 lg:text-[12px] xl:h-11 xl:px-4 xl:text-[13px]"
-            />
+            {need.ownerOnly ? (
+              <div className="inline-flex h-10 w-full min-w-0 items-center justify-center gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-3 text-[11.5px] font-black text-amber-700 lg:h-10 lg:text-[11px] xl:h-11 xl:text-[12px]">
+                <FlaskConical className="h-4 w-4 shrink-0" />
+                <span className="truncate">در انتظار انتشار</span>
+              </div>
+            ) : (
+              <SupportButton
+                entityType="need"
+                slug={slugFromHref(need.href)}
+                type="support"
+                label="حمایت می‌کنم"
+                activeLabel="حمایت شد"
+                loginLabel="برای حمایت وارد شو"
+                icon={Heart}
+                className="inline-flex h-10 w-full min-w-0 items-center justify-center gap-2 rounded-2xl bg-gradient-to-l from-violet-700 to-violet-500 px-3 text-[12.5px] font-black text-white shadow-[0_12px_28px_rgba(109,40,217,0.22)] transition-all duration-500 hover:-translate-y-0.5 hover:from-violet-800 hover:to-violet-600 active:translate-y-1 lg:h-10 lg:px-3 lg:text-[12px] xl:h-11 xl:px-4 xl:text-[13px]"
+                activeClassName="inline-flex h-10 w-full min-w-0 items-center justify-center gap-2 rounded-2xl border-2 border-violet-300 bg-violet-100 px-3 text-[12.5px] font-black text-violet-700 shadow-[0_12px_28px_rgba(109,40,217,0.14)] transition-all duration-500 hover:-translate-y-0.5 hover:bg-violet-200 lg:h-10 lg:px-3 lg:text-[12px] xl:h-11 xl:px-4 xl:text-[13px]"
+              />
+            )}
 
             <Link
               href={need.href}
