@@ -5,7 +5,12 @@ let repairPromise: Promise<void> | null = null;
 export function isAccountLinkSchemaError(error: unknown) {
   if (!error || typeof error !== "object" || !("code" in error)) return false;
   const code = (error as { code?: unknown }).code;
-  return code === "P2021" || code === "P2022";
+  if (code !== "P2022") return false;
+
+  const message = error instanceof Error ? error.message : String(error);
+  return ["emailVerifiedAt", "phoneVerifiedAt", "mergedIntoUserId"].some((column) =>
+    message.includes(column),
+  );
 }
 
 /**

@@ -1121,15 +1121,28 @@ export default function AccountDashboardPanel() {
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         const requestId = typeof data.requestId === "string" ? data.requestId : "";
-        const description = `${data.message || "تأیید ایمیل ناموفق بود."}${
-          requestId ? ` شناسه پیگیری: ${requestId}` : ""
-        }`;
+        const title =
+          typeof data.title === "string" && data.title.trim()
+            ? data.title.trim()
+            : "تأیید ایمیل ناموفق بود";
+        const message =
+          typeof data.message === "string" && data.message.trim()
+            ? data.message.trim()
+            : "در تأیید ایمیل خطایی رخ داد.";
+        const suggestion =
+          typeof data.suggestion === "string" && data.suggestion.trim()
+            ? data.suggestion.trim()
+            : "";
+        const description = [
+          message,
+          suggestion,
+          requestId ? `شناسه پیگیری: ${requestId}` : "",
+        ]
+          .filter(Boolean)
+          .join(" ");
         showDashboardToast({
           type: "error",
-          title:
-            typeof data.errorCode === "string" && data.errorCode.startsWith("ACCOUNT_LINK")
-              ? "کد صحیح بود؛ اتصال کامل نشد"
-              : "تأیید ایمیل ناموفق بود",
+          title,
           description,
         });
         return;
