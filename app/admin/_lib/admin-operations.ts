@@ -110,7 +110,7 @@ const adjustCredit: AdminAction = {
   key: "user.adjustCredit",
   op: "adjustCredit",
   label: "تنظیم اعتبار",
-  description: "افزایش یا کاهشِ دستیِ اعتبارِ کیفِ پولِ کاربر (هدیه، جبران، اصلاح).",
+  description: "افزایش یا کاهش فوری اعتبار داخلی کاربر؛ نتیجه در پروفایل، اعلان و Audit ثبت می‌شود.",
   group: "finance",
   tone: "neutral",
   icon: "WalletCards",
@@ -120,7 +120,8 @@ const adjustCredit: AdminAction = {
     { name: "amount", label: "مبلغ (تومان)", type: "amount", required: true },
     { name: "reason", label: "دلیل", type: "textarea", required: true, placeholder: "این دلیل در اعلانِ کاربر و Audit ثبت می‌شود." },
   ],
-  submitLabel: "اعمال تغییر اعتبار",
+  confirm: "اعتبار داخلی قابل برداشت نقدی نیست، اما می‌تواند در پرداخت‌های داخل رواج مصرف شود. مبلغ و دلیل را دقیق بررسی کن.",
+  submitLabel: "اعمال فوری تغییر اعتبار",
 };
 
 const updateUserProfile: AdminAction = {

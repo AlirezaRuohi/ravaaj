@@ -9,9 +9,10 @@ export const dynamic = "force-dynamic";
 
 export async function GET(_req: Request, { params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const [need, userId] = await Promise.all([dbGetNeedDetailBySlug(slug), getSessionUserId()]);
+  const userId = await getSessionUserId();
+  const need = await dbGetNeedDetailBySlug(slug, { viewerUserId: userId });
   if (!need) {
-    const existing = await prisma.need.findUnique({ where: { slug }, select: { status: true } });
+    const existing = await prisma.need.findFirst({ where: { slug, contentKind: "need" }, select: { status: true } });
     if (existing?.status === "removed") {
       return NextResponse.json({ error: "این نیاز حذف شده است.", code: "removed" }, { status: 410 });
     }
@@ -25,6 +26,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
       isTester: signalState.tester,
       isPayer: signalState.willingToPay,
     },
+  }, {
+    headers: { "Cache-Control": "private, no-store, max-age=0, must-revalidate" },
   });
 }
 

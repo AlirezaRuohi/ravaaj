@@ -149,6 +149,8 @@ type NeedDetail = {
   urgency?: string | null;
   tags?: string[];
   referenceUrl?: string | null;
+  reviewStatus?: string;
+  ownerPreview?: boolean;
 };
 
 type ButtonVariant = "primary" | "violet" | "orange" | "ghost";
@@ -1372,6 +1374,7 @@ export default function NeedDetailsPage() {
   const isFollowing = interaction.state.follow;
   const isSaved = interaction.state.save;
   const needAct = (type: "support" | "follow" | "save") => {
+    if (need.ownerPreview) return;
     if (!interaction.loggedIn) {
       try {
         localStorage.setItem("ravaj_pending_interact", JSON.stringify({ entityType: "need", slug, type }));
@@ -1754,6 +1757,7 @@ export default function NeedDetailsPage() {
   const hasHiddenDiscussions = discussionItems.length > previewDiscussionItems.length;
 
   const toggleTester = () => {
+    if (need.ownerPreview) return;
     fetch(`/api/needs/${encodeURIComponent(slug ?? "")}/tester`, { method: "POST", credentials: "include" })
       .then(async (r) => {
         if (r.status === 401) { window.location.href = "/auth"; return null; }
@@ -1768,6 +1772,7 @@ export default function NeedDetailsPage() {
   };
 
   const goToNeedPayment = (amount: number) => {
+    if (need.ownerPreview) return;
     const finalAmount = Math.max(10000, Math.round(amount) || need.expectedPrice);
     const title = `همراهی نیاز: ${need.title}`;
     window.location.href = `/payment/gateway?amount=${encodeURIComponent(formatToman(finalAmount))}&title=${encodeURIComponent(title)}&need=${encodeURIComponent(slug ?? "")}`;
@@ -1989,6 +1994,11 @@ export default function NeedDetailsPage() {
                   {need.summary || need.description}
                 </p>
                 {need.tags?.length ? <div className="mt-4 flex flex-wrap gap-2">{need.tags.map((tag) => <span key={tag} className="rounded-full bg-violet-50 px-3 py-1.5 text-[11px] font-black text-violet-700 ring-1 ring-violet-100">#{tag}</span>)}</div> : null}
+                {need.ownerPreview ? (
+                  <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm font-bold leading-7 text-amber-800">
+                    این صفحه پیش‌نمایش خصوصی نیاز شماست و هنوز برای دیگران نمایش داده نمی‌شود. وضعیت بررسی: <strong>{({ draft: "پیش‌نویس", pending_review: "در انتظار بررسی", needs_edit: "نیازمند اصلاح", paused: "متوقف‌شده", rejected: "ردشده" } as Record<string, string>)[need.reviewStatus ?? ""] ?? "منتشرنشده"}</strong>
+                  </div>
+                ) : null}
               </div>
 
               {need.cover ? (
@@ -2012,46 +2022,64 @@ export default function NeedDetailsPage() {
                   />
                   ثبت‌شده توسط: {need.author}
                 </span>
-                <span className="safe-line inline-flex items-center gap-2 rounded-2xl bg-emerald-50 px-3.5 py-2 text-emerald-600 ring-1 ring-emerald-100">
-                  <Icon name="check" className="h-4 w-4" />
-                  اعتبارسنجی اولیه انجام شده
+                <span className={cn(
+                  "safe-line inline-flex items-center gap-2 rounded-2xl px-3.5 py-2 ring-1",
+                  need.ownerPreview
+                    ? "bg-amber-50 text-amber-700 ring-amber-100"
+                    : "bg-emerald-50 text-emerald-600 ring-emerald-100",
+                )}>
+                  <Icon name={need.ownerPreview ? "refresh" : "check"} className="h-4 w-4" />
+                  {need.ownerPreview ? "در انتظار انتشار عمومی" : "اعتبارسنجی اولیه انجام شده"}
                 </span>
               </div>
 
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-                <AnimatedButton
-                  icon="heart"
-                  active={isSupported}
-                  onClick={() => needAct("support")}
-                  className="w-full"
-                >
-                  {isSupported ? "حمایتت ثبت شد" : "من هم این را می‌خواهم"}
-                </AnimatedButton>
-                <AnimatedButton
-                  icon="flask"
-                  variant="orange"
-                  active={isTester}
-                  onClick={toggleTester}
-                  className="w-full"
-                >
-                  {isTester ? "آمادگیت برای تست ثبت شد" : "حاضرم تست کنم"}
-                </AnimatedButton>
-                <AnimatedButton
-                  icon="wallet"
-                  variant="violet"
-                  active={isPayer}
-                  onClick={() => {
-                    setPayAmount(String(need.expectedPrice || 50000));
-                    setPayOpen(true);
-                  }}
-                  className="w-full"
-                >
-                  {isPayer ? "پرداختت ثبت شده" : "حاضرم هزینه بدهم"}
-                </AnimatedButton>
-              </div>
-              <p className="mt-3 text-center text-[11px] font-bold leading-6 text-slate-400">
-                این‌ها فقط «اعلامِ علاقه و آمادگی» هستند و تا زمانِ پرداختِ رسمی، هیچ تعهدِ مالی ایجاد نمی‌کنند.
-              </p>
+              {need.ownerPreview ? (
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Link href={`/me?view=needs&item=${encodeURIComponent(need.slug)}`} className="flex h-12 items-center justify-center rounded-2xl bg-violet-700 px-4 text-sm font-black text-white shadow-[0_12px_28px_rgba(109,40,217,.22)] transition hover:bg-violet-800">
+                    مدیریت و ویرایش نیاز
+                  </Link>
+                  <Link href="/me?view=needs" className="flex h-12 items-center justify-center rounded-2xl border border-violet-200 bg-white px-4 text-sm font-black text-violet-700 transition hover:bg-violet-50">
+                    مشاهده همه نیازهای من
+                  </Link>
+                </div>
+              ) : (
+                <>
+                  <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+                    <AnimatedButton
+                      icon="heart"
+                      active={isSupported}
+                      onClick={() => needAct("support")}
+                      className="w-full"
+                    >
+                      {isSupported ? "حمایتت ثبت شد" : "من هم این را می‌خواهم"}
+                    </AnimatedButton>
+                    <AnimatedButton
+                      icon="flask"
+                      variant="orange"
+                      active={isTester}
+                      onClick={toggleTester}
+                      className="w-full"
+                    >
+                      {isTester ? "آمادگیت برای تست ثبت شد" : "حاضرم تست کنم"}
+                    </AnimatedButton>
+                    <AnimatedButton
+                      icon="wallet"
+                      variant="violet"
+                      active={isPayer}
+                      onClick={() => {
+                        setPayAmount(String(need.expectedPrice || 50000));
+                        setPayOpen(true);
+                      }}
+                      className="w-full"
+                    >
+                      {isPayer ? "پرداختت ثبت شده" : "حاضرم هزینه بدهم"}
+                    </AnimatedButton>
+                  </div>
+                  <p className="mt-3 text-center text-[11px] font-bold leading-6 text-slate-400">
+                    این‌ها فقط «اعلامِ علاقه و آمادگی» هستند و تا زمانِ پرداختِ رسمی، هیچ تعهدِ مالی ایجاد نمی‌کنند.
+                  </p>
+                </>
+              )}
             </div>
           </div>
         </section>
@@ -2065,24 +2093,32 @@ export default function NeedDetailsPage() {
           >
             {isCopied ? "لینک کپی شد" : "اشتراک‌گذاری"}
           </AnimatedButton>
-          <AnimatedButton
-            icon="bell"
-            variant="ghost"
-            active={isFollowing}
-            onClick={() => needAct("follow")}
-            className="w-full sm:min-w-[145px] sm:w-auto"
-          >
-            {isFollowing ? "دنبال می‌کنید" : "دنبال کردن"}
-          </AnimatedButton>
-          <AnimatedButton
-            icon="bookmark"
-            variant="ghost"
-            active={isSaved}
-            onClick={() => needAct("save")}
-            className="col-span-2 w-full sm:col-span-1 sm:min-w-[145px] sm:w-auto"
-          >
-            {isSaved ? "ذخیره شد" : "ذخیره"}
-          </AnimatedButton>
+          {need.ownerPreview ? (
+            <Link href={`/me?view=needs&item=${encodeURIComponent(need.slug)}`} className="col-span-2 flex h-11 w-full items-center justify-center rounded-2xl border border-amber-200 bg-amber-50 px-4 text-sm font-black text-amber-700 sm:col-span-1 sm:min-w-[180px] sm:w-auto">
+              پیگیری وضعیت بررسی
+            </Link>
+          ) : (
+            <>
+              <AnimatedButton
+                icon="bell"
+                variant="ghost"
+                active={isFollowing}
+                onClick={() => needAct("follow")}
+                className="w-full sm:min-w-[145px] sm:w-auto"
+              >
+                {isFollowing ? "دنبال می‌کنید" : "دنبال کردن"}
+              </AnimatedButton>
+              <AnimatedButton
+                icon="bookmark"
+                variant="ghost"
+                active={isSaved}
+                onClick={() => needAct("save")}
+                className="col-span-2 w-full sm:col-span-1 sm:min-w-[145px] sm:w-auto"
+              >
+                {isSaved ? "ذخیره شد" : "ذخیره"}
+              </AnimatedButton>
+            </>
+          )}
         </section>
 
         <section className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-2 sm:gap-3 lg:grid-cols-3 xl:grid-cols-6">

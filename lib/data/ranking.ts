@@ -272,7 +272,7 @@ function freshnessBonus(createdAt: Date, now = new Date()) {
 
 export async function computeNeedRanking(): Promise<Map<string, RankInfo>> {
   const allNeeds = await prisma.need.findMany({
-    where: { status: { in: PUBLIC_REVIEW_STATUSES } },
+    where: { contentKind: "need", status: { in: PUBLIC_REVIEW_STATUSES } },
     select: {
       id: true,
       slug: true,

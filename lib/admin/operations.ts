@@ -283,19 +283,38 @@ async function adjustCredit(p: Payload, ctx: OperationContext): Promise<Operatio
   if (!userId) return { ok: false, status: 400, error: "شناسهٔ کاربر لازم است." };
   const magnitude = Math.abs(toNumber(p.amount));
   if (magnitude <= 0) return { ok: false, status: 400, error: "مبلغ باید بزرگ‌تر از صفر باشد." };
-  const delta = str(p.direction) === "decrease" ? -magnitude : magnitude;
+  const requestedDelta = str(p.direction) === "decrease" ? -magnitude : magnitude;
 
-  const user = await prisma.user.findUnique({ where: { id: userId }, select: { credit: true } });
-  if (!user) return { ok: false, status: 404, error: "کاربر پیدا نشد." };
-  const before = user.credit;
-  const after = Math.max(0, before + delta);
-  await prisma.user.update({ where: { id: userId }, data: { credit: after } });
+  // به‌روزرسانی اعتبار باید اتمیک باشد تا افزایش اعتبار هم‌زمان (مثلاً جایزه معرف)
+  // با مقداردهی دستی ادمین overwrite نشود. قفل ردیف PostgreSQL همه نویسنده‌ها را هماهنگ می‌کند.
+  const rows = await prisma.$transaction(async (tx) => tx.$queryRaw<Array<{ before: number; after: number }>>`
+    WITH current_user AS (
+      SELECT "credit"
+      FROM "users"
+      WHERE "id" = ${userId}
+      FOR UPDATE
+    )
+    UPDATE "users" AS target
+    SET
+      "credit" = GREATEST(0, current_user."credit" + ${requestedDelta}),
+      "updatedAt" = NOW()
+    FROM current_user
+    WHERE target."id" = ${userId}
+    RETURNING current_user."credit" AS "before", target."credit" AS "after"
+  `, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+
+  const changed = rows[0];
+  if (!changed) return { ok: false, status: 404, error: "کاربر پیدا نشد." };
+  const before = Number(changed.before) || 0;
+  const after = Number(changed.after) || 0;
+  const appliedDelta = after - before;
 
   await dbCreateNotification({
     userId,
     type: "credit",
-    title: delta >= 0 ? "اعتبار به حساب شما اضافه شد" : "تغییر در اعتبار حساب",
+    title: appliedDelta >= 0 ? "اعتبار به حساب شما اضافه شد" : "تغییر در اعتبار حساب",
     body: `اعتبار شما از ${faMoney(before)} به ${faMoney(after)} تغییر کرد.${str(p.reason) ? ` دلیل: ${str(p.reason)}` : ""}`,
+    dedupeKey: ctx.approvalId ? `credit-adjustment:${ctx.approvalId}` : undefined,
   });
 
   await writeAudit(ctx, {
@@ -303,11 +322,15 @@ async function adjustCredit(p: Payload, ctx: OperationContext): Promise<Operatio
     targetEntity: "users",
     targetId: userId,
     before: { credit: before },
-    after: { credit: after, delta },
+    after: { credit: after, requestedDelta, appliedDelta },
     reason: str(p.reason) || "تنظیم دستیِ اعتبار",
   });
 
-  return { ok: true, message: `اعتبار از ${faMoney(before)} به ${faMoney(after)} تغییر کرد.`, data: { before, after, delta } };
+  return {
+    ok: true,
+    message: `اعتبار از ${faMoney(before)} به ${faMoney(after)} تغییر کرد.`,
+    data: { userId, credit: after, before, after, delta: appliedDelta },
+  };
 }
 
 // ─── ۳) ویرایشِ پروفایلِ کاربر (به‌نمایندگی) ──────────────────────────────────

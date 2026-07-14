@@ -55,6 +55,9 @@ type Need = {
   rankScore: number;
   supported: boolean;
   loggedIn: boolean;
+  reviewStatus?: string;
+  isOwner?: boolean;
+  visibility?: "public" | "owner_only";
   hot?: boolean;
   createdAt: string;
 };
@@ -119,6 +122,9 @@ type ApiNeed = {
   solutionStatus?: string;
   supported?: boolean;
   loggedIn?: boolean;
+  reviewStatus?: string;
+  isOwner?: boolean;
+  visibility?: "public" | "owner_only";
   createdAt: string;
 };
 
@@ -145,6 +151,9 @@ function apiToNeed(item: ApiNeed, index: number): Need {
     rankScore: item.rankScore ?? 0,
     supported: item.supported === true,
     loggedIn: item.loggedIn === true,
+    reviewStatus: item.reviewStatus,
+    isOwner: item.isOwner === true,
+    visibility: item.visibility,
     createdAt: item.createdAt ?? new Date().toISOString(),
   };
 }
@@ -177,6 +186,23 @@ function statusClass(status: NeedStatus) {
   if (status === "بدون راه‌حل") return "bg-rose-50 text-rose-500 border-rose-100";
   if (status === "در حال ساخت") return "bg-emerald-50 text-emerald-600 border-emerald-100";
   return "bg-amber-50 text-amber-600 border-amber-100";
+}
+
+const REVIEW_STATUS_LABELS: Record<string, string> = {
+  draft: "پیش‌نویس",
+  pending_review: "در انتظار بررسی",
+  needs_edit: "نیازمند اصلاح",
+  approved: "تأییدشده",
+  published: "منتشرشده",
+  paused: "متوقف‌شده",
+  rejected: "ردشده",
+  removed: "حذف‌شده",
+};
+
+function ownerReviewClass(status?: string) {
+  if (status === "needs_edit" || status === "rejected") return "border-rose-200 bg-rose-50 text-rose-700";
+  if (status === "approved" || status === "published") return "border-emerald-200 bg-emerald-50 text-emerald-700";
+  return "border-amber-200 bg-amber-50 text-amber-700";
 }
 
 
@@ -232,7 +258,7 @@ export default function Needs() {
   useEffect(() => {
     let active = true;
     const cancelLoadingUpdate = scheduleEffectTask(() => setIsLoadingNeeds(true));
-    fetch("/api/needs", { cache: "no-store" })
+    fetch("/api/needs?includeMine=1", { cache: "no-store", credentials: "include" })
       .then((r) => (r.ok ? r.json() : { needs: [] }))
       .then((d) => {
         if (active) setRealNeeds(Array.isArray(d.needs) ? (d.needs as ApiNeed[]).map(apiToNeed) : []);
@@ -816,8 +842,10 @@ function NeedCard({ need, index }: { need: Need; index: number }) {
   });
   const isSupported = interaction.state.support;
   const isSaved = interaction.state.save;
+  const ownerOnly = need.isOwner === true && need.visibility === "owner_only";
   const supportCount = interaction.countsReady ? interaction.counts.support : need.supportCount;
   const act = (type: "support" | "save") => {
+    if (ownerOnly) return;
     if (!interaction.loggedIn) {
       try {
         localStorage.setItem("ravaj_pending_interact", JSON.stringify({ entityType: "need", slug: need.slug, type }));
@@ -839,28 +867,35 @@ function NeedCard({ need, index }: { need: Need; index: number }) {
       <Link href={`/needs/${need.slug}`} aria-hidden tabIndex={-1} className="absolute inset-0 z-[1]" />
       <Link href={`/needs/${need.slug}`} aria-label={need.title} className="relative z-[2] block cursor-pointer">
         <NeedIllustration image={need.image} title={need.title} tone={need.imageTone} hot={need.hot} />
-        <button
-          type="button"
-          onClick={(e) => { e.preventDefault(); e.stopPropagation(); act("save"); }}
-          disabled={interaction.pending !== ""}
-          aria-label={isSaved ? "حذف از ذخیره‌شده‌ها" : "ذخیره نیاز"}
-          aria-pressed={isSaved}
-          className={cn(
-            "absolute right-2.5 top-2.5 z-10 flex h-9 w-9 items-center justify-center rounded-xl border bg-white/92 backdrop-blur-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_10px_22px_rgba(109,40,217,0.14)] sm:right-3 sm:top-3 sm:h-10 sm:w-10",
-            isSaved ? "border-violet-300 text-violet-700" : "border-violet-100 text-slate-700 hover:text-violet-700",
-          )}
-        >
-          {interaction.pending === "save" ? <Loader2 className="h-4 w-4 animate-spin sm:h-5 sm:w-5" /> : <Bookmark className="h-4 w-4 sm:h-5 sm:w-5" fill={isSaved ? "currentColor" : "none"} />}
-        </button>
+        {!ownerOnly ? (
+          <button
+            type="button"
+            onClick={(e) => { e.preventDefault(); e.stopPropagation(); act("save"); }}
+            disabled={interaction.pending !== ""}
+            aria-label={isSaved ? "حذف از ذخیره‌شده‌ها" : "ذخیره نیاز"}
+            aria-pressed={isSaved}
+            className={cn(
+              "absolute right-2.5 top-2.5 z-10 flex h-9 w-9 items-center justify-center rounded-xl border bg-white/92 backdrop-blur-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_10px_22px_rgba(109,40,217,0.14)] sm:right-3 sm:top-3 sm:h-10 sm:w-10",
+              isSaved ? "border-violet-300 text-violet-700" : "border-violet-100 text-slate-700 hover:text-violet-700",
+            )}
+          >
+            {interaction.pending === "save" ? <Loader2 className="h-4 w-4 animate-spin sm:h-5 sm:w-5" /> : <Bookmark className="h-4 w-4 sm:h-5 sm:w-5" fill={isSaved ? "currentColor" : "none"} />}
+          </button>
+        ) : null}
       </Link>
 
-      <div className="mt-3 flex items-center justify-between gap-2">
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
         <span className={cn("rounded-full border px-3 py-1 text-[11px] font-black", statusClass(need.status))}>
           {need.status}
         </span>
         <span className="rounded-full bg-violet-50 px-3 py-1 text-[11px] font-black text-violet-700">
           {need.category}
         </span>
+        {ownerOnly ? (
+          <span className={cn("w-full rounded-xl border px-3 py-1.5 text-center text-[11px] font-black", ownerReviewClass(need.reviewStatus))}>
+            فقط برای شما · {REVIEW_STATUS_LABELS[need.reviewStatus ?? ""] ?? "منتشرنشده"}
+          </span>
+        ) : null}
       </div>
 
       <h3 className="relative z-[2] mt-3 line-clamp-1 text-base font-black text-[#18133D]">
@@ -893,28 +928,38 @@ function NeedCard({ need, index }: { need: Need; index: number }) {
           className="group/details flex h-11 min-w-0 items-center justify-center gap-2 rounded-2xl border border-violet-300 bg-white px-3 text-sm font-black leading-none text-violet-700 transition-all duration-300 hover:-translate-y-0.5 hover:border-violet-500 hover:bg-violet-50 hover:shadow-[0_12px_24px_rgba(109,40,217,0.13)] active:translate-y-0 active:scale-[0.98]"
         >
           <ArrowLeft className="h-4 w-4 shrink-0 transition-transform duration-300 group-hover/details:-translate-x-1" />
-          <span className="truncate">جزئیات نیاز</span>
+          <span className="truncate">{ownerOnly ? "پیش‌نمایش نیاز" : "جزئیات نیاز"}</span>
         </Link>
-        <button
-          dir="rtl"
-          type="button"
-          onClick={onSupport}
-          disabled={interaction.pending !== ""}
-          aria-pressed={isSupported}
-          className={cn(
-            "group/support flex h-11 min-w-0 items-center justify-center gap-2 rounded-2xl px-3 text-sm font-black leading-none transition-all duration-300 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98] disabled:opacity-70",
-            isSupported
-              ? "bg-violet-100 text-violet-800 ring-1 ring-violet-200 hover:bg-violet-50 hover:shadow-[0_12px_24px_rgba(109,40,217,0.12)]"
-              : "support-button-active bg-violet-700 text-white shadow-[0_12px_26px_rgba(109,40,217,.22)] hover:bg-violet-800 hover:shadow-[0_18px_40px_rgba(109,40,217,.32)]",
-          )}
-        >
-          {interaction.pending === "support" ? (
-            <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
-          ) : (
-            <Heart className="h-4 w-4 shrink-0 transition-transform duration-300 group-hover/support:scale-125" fill={isSupported ? "currentColor" : "none"} />
-          )}
-          <span className="truncate">{isSupported ? "حمایت شد" : "حمایت می‌کنم"}</span>
-        </button>
+        {ownerOnly ? (
+          <Link
+            href={`/me?view=needs&item=${encodeURIComponent(need.slug)}`}
+            dir="rtl"
+            className="flex h-11 min-w-0 items-center justify-center gap-2 rounded-2xl bg-amber-500 px-3 text-sm font-black text-white shadow-[0_12px_26px_rgba(245,158,11,.2)] transition hover:-translate-y-0.5 hover:bg-amber-600"
+          >
+            مدیریت و پیگیری
+          </Link>
+        ) : (
+          <button
+            dir="rtl"
+            type="button"
+            onClick={onSupport}
+            disabled={interaction.pending !== ""}
+            aria-pressed={isSupported}
+            className={cn(
+              "group/support flex h-11 min-w-0 items-center justify-center gap-2 rounded-2xl px-3 text-sm font-black leading-none transition-all duration-300 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98] disabled:opacity-70",
+              isSupported
+                ? "bg-violet-100 text-violet-800 ring-1 ring-violet-200 hover:bg-violet-50 hover:shadow-[0_12px_24px_rgba(109,40,217,0.12)]"
+                : "support-button-active bg-violet-700 text-white shadow-[0_12px_26px_rgba(109,40,217,.22)] hover:bg-violet-800 hover:shadow-[0_18px_40px_rgba(109,40,217,.32)]",
+            )}
+          >
+            {interaction.pending === "support" ? (
+              <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
+            ) : (
+              <Heart className="h-4 w-4 shrink-0 transition-transform duration-300 group-hover/support:scale-125" fill={isSupported ? "currentColor" : "none"} />
+            )}
+            <span className="truncate">{isSupported ? "حمایت شد" : "حمایت می‌کنم"}</span>
+          </button>
+        )}
       </div>
     </article>
   );

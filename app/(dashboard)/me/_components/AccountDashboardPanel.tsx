@@ -1059,6 +1059,10 @@ export default function AccountDashboardPanel() {
     : "—";
   const accountStats = [
     {
+      label: "اعتبار قابل استفاده",
+      value: user ? `${toFa(Math.max(0, user.credit ?? 0))} تومان` : "—",
+    },
+    {
       label: "شناسه حساب",
       value: user ? `RVJ-${user.id.slice(-6).toUpperCase()}` : "—",
     },

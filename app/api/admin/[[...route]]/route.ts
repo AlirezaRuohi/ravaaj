@@ -118,30 +118,36 @@ const SENSITIVE_CAMPAIGN_UPDATE_FIELDS = new Set([
   "ownerId", "creatorId", "productId", "needId",
 ]);
 
-const SENSITIVE_ADMIN_OPERATIONS: Record<string, {
+const ADMIN_OPERATION_POLICIES: Record<string, {
   requiredPermissions: string[];
   permissionMode: "any" | "all";
   riskLevel: "high" | "critical";
+  requiresSecondApproval: boolean;
 }> = {
   registerSupport: {
     requiredPermissions: ["payments.manual_create", "payments.verify"],
     permissionMode: "all",
     riskLevel: "critical",
+    requiresSecondApproval: true,
   },
   adjustCredit: {
     requiredPermissions: ["users.edit", "refunds.update"],
     permissionMode: "all",
-    riskLevel: "critical",
+    riskLevel: "high",
+    // اعتبار داخلی رواج قابل برداشت نقدی نیست؛ با دو مجوز تخصصی و Audit فوری اعمال می‌شود.
+    requiresSecondApproval: false,
   },
   confirmExternalRefund: {
     requiredPermissions: ["payments.refund"],
     permissionMode: "all",
     riskLevel: "critical",
+    requiresSecondApproval: true,
   },
   updateUserProfile: {
     requiredPermissions: ["users.edit", "users.assisted_action"],
     permissionMode: "all",
     riskLevel: "high",
+    requiresSecondApproval: true,
   },
 };
 
@@ -783,36 +789,41 @@ export async function POST(req: Request) {
     const guard = checkOperationAccess(session, op);
     if (guard !== true) return forbidden(guard);
     const payload = body.payload ?? {};
-    const sensitive = SENSITIVE_ADMIN_OPERATIONS[op];
-    if (sensitive) {
-      if (sensitive.permissionMode === "all" && !hasEveryPermission(session, sensitive.requiredPermissions)) {
+    const policy = ADMIN_OPERATION_POLICIES[op];
+    if (policy) {
+      const allowed = policy.permissionMode === "all"
+        ? hasEveryPermission(session, policy.requiredPermissions)
+        : hasPermission(session, policy.requiredPermissions);
+      if (!allowed) {
         return forbidden({
-          error: "برای ثبت این عملیات حساس، همه مجوزهای تخصصی لازم است.",
-          required: sensitive.requiredPermissions,
+          error: "برای اجرای این عملیات، همه مجوزهای تخصصی لازم است.",
+          required: policy.requiredPermissions,
           role: session.role,
         });
       }
-      const approval = await createApprovalRequest({
-        actionKind: "admin.operation",
-        targetEntity: op === "updateUserProfile" || op === "adjustCredit" ? "users" : "payments",
-        targetId: operationTarget(op, payload),
-        actionType: `admin_operation_${op}`,
-        payload: { op, payload },
-        requiredPermissions: sensitive.requiredPermissions,
-        permissionMode: sensitive.permissionMode,
-        riskLevel: sensitive.riskLevel,
-        requestedByAdminId: session.adminId,
-        requestedByEmail: session.email,
-        requestIp: getClientIp(req),
-        requestUserAgent: req.headers.get("user-agent") ?? undefined,
-        title: `تأیید دوم عملیات ${op}`,
-      });
-      return json({
-        request_id: crypto.randomUUID(),
-        status: "pending_approval",
-        message: "عملیات حساس ثبت شد و پس از تأیید ادمین دوم اجرا می‌شود.",
-        data: { approvalId: approval.id },
-      }, { status: 202 });
+      if (policy.requiresSecondApproval) {
+        const approval = await createApprovalRequest({
+          actionKind: "admin.operation",
+          targetEntity: op === "updateUserProfile" || op === "adjustCredit" ? "users" : "payments",
+          targetId: operationTarget(op, payload),
+          actionType: `admin_operation_${op}`,
+          payload: { op, payload },
+          requiredPermissions: policy.requiredPermissions,
+          permissionMode: policy.permissionMode,
+          riskLevel: policy.riskLevel,
+          requestedByAdminId: session.adminId,
+          requestedByEmail: session.email,
+          requestIp: getClientIp(req),
+          requestUserAgent: req.headers.get("user-agent") ?? undefined,
+          title: `تأیید دوم عملیات ${op}`,
+        });
+        return json({
+          request_id: crypto.randomUUID(),
+          status: "pending_approval",
+          message: "عملیات حساس ثبت شد و پس از تأیید ادمین دوم اجرا می‌شود.",
+          data: { approvalId: approval.id },
+        }, { status: 202 });
+      }
     }
     const result = await runOperation(op, payload, {
       actorEmail: session.email,
@@ -962,11 +973,14 @@ export async function PATCH(req: Request) {
         const operationPayload = payload.payload && typeof payload.payload === "object"
           ? payload.payload as Record<string, unknown>
           : {};
-        const sensitive = SENSITIVE_ADMIN_OPERATIONS[op];
-        if (!op || !sensitive) throw new Error("عملیات ادمین معتبر نیست.");
-        const operationAllowed = sensitive.permissionMode === "all"
-          ? hasEveryPermission(session, sensitive.requiredPermissions)
-          : hasPermission(session, sensitive.requiredPermissions);
+        const policy = ADMIN_OPERATION_POLICIES[op];
+        if (!op || !policy) throw new Error("عملیات ادمین معتبر نیست.");
+        if (!policy.requiresSecondApproval) {
+          throw new Error("این درخواست قدیمی دیگر از صف تأیید دوم اجرا نمی‌شود؛ عملیات را دوباره از صفحه کاربر ثبت کن.");
+        }
+        const operationAllowed = policy.permissionMode === "all"
+          ? hasEveryPermission(session, policy.requiredPermissions)
+          : hasPermission(session, policy.requiredPermissions);
         if (!operationAllowed) throw new Error("مجوز فعلی برای اجرای این عملیات حساس کافی نیست.");
         const result = await runOperation(op, operationPayload, {
           actorEmail: session.email,

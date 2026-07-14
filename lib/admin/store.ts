@@ -580,6 +580,14 @@ function buildUserProfileRecord(id: string, body: Record<string, unknown>, befor
   const status = normalizeUserStatus(body.status ?? before?.status);
   const name = take("name", take("displayName", id)) || id;
   const verified = normalizeBoolean(body.verified ?? body.profileCompleted ?? before?.verified ?? before?.profileCompleted);
+  const canonicalCredit = toSafeNumber(
+    has("credit")
+      ? body.credit
+      : has("walletBalance")
+        ? body.walletBalance
+        : before?.credit ?? before?.walletBalance,
+    0,
+  );
   const data: AnyRecord = {
     ...(before ?? {}),
     id,
@@ -604,8 +612,9 @@ function buildUserProfileRecord(id: string, body: Record<string, unknown>, befor
     userRoleLabel: userRoleLabel(role),
     accessLevel: take("accessLevel", "standard"),
     status,
-    credit: toSafeNumber(has("credit") ? body.credit : before?.credit, 0),
-    walletBalance: toSafeNumber(has("walletBalance") ? body.walletBalance : before?.walletBalance, 0),
+    credit: canonicalCredit,
+    // walletBalance فقط alias نمایشی نسخه‌های قدیمی پنل است؛ منبع واقعی User.credit است.
+    walletBalance: canonicalCredit,
     trustScore: toSafeNumber(has("trustScore") ? body.trustScore : before?.trustScore, 0),
     riskLevel: normalizeRiskLevel(body.riskLevel ?? before?.riskLevel),
     kycStatus: take("kycStatus", "not_started"),
@@ -692,6 +701,7 @@ async function getMergedUser(id: string): Promise<AnyRecord | undefined> {
         avatarUrl: user.avatar ?? "",
         avatar: user.avatar ?? "",
         credit: user.credit,
+        walletBalance: user.credit,
         profileCompleted: user.profileCompleted,
         verified: user.profileCompleted,
         riskLevel: user.riskLevel,
@@ -702,7 +712,11 @@ async function getMergedUser(id: string): Promise<AnyRecord | undefined> {
         updatedAt: fa(user.updatedAt),
       }
     : { id };
-  return { ...core, ...(profile ?? {}), id: user?.id ?? id };
+  // دادهٔ جدول users منبع قطعی هویت، وضعیت و اعتبار است. فیلدهای توسعه‌ای
+  // پروفایل ادمین حفظ می‌شوند، اما هرگز نباید credit یا status واقعی را overwrite کنند.
+  return user
+    ? { ...(profile ?? {}), ...core, id: user.id }
+    : { ...(profile ?? {}), id };
 }
 
 export async function createAdminUser(body: Record<string, unknown>, ctx: AdminRecordMutationContext): Promise<MutationResult> {

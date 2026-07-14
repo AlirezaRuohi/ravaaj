@@ -24,8 +24,8 @@ export type CurrentUser = {
 };
 
 // Shared across all components on a page so we only hit /api/auth/me once.
-// All mounted instances subscribe, so a refresh() anywhere (e.g. changing the
-// avatar in settings) updates every consumer live — including the site header.
+// All mounted instances subscribe, so a refresh() anywhere updates every
+// consumer live — including the site header and account dashboard.
 let cache: CurrentUser | null | undefined;
 let inflight: Promise<CurrentUser | null> | null = null;
 const listeners = new Set<(u: CurrentUser | null) => void>();
@@ -36,22 +36,34 @@ function setCache(u: CurrentUser | null) {
 }
 
 function load(force = false): Promise<CurrentUser | null> {
+  if (inflight) return inflight;
   const cached = cache;
   if (!force && cached !== undefined) return Promise.resolve(cached);
-  if (!force && inflight) return inflight;
-  const promise = fetch("/api/auth/me", { credentials: "include" })
-    .then((r) => r.json())
-    .then((d): CurrentUser | null => {
-      const u = (d.user ?? null) as CurrentUser | null;
-      setCache(u);
-      inflight = null;
-      return u;
+
+  const promise = fetch("/api/auth/me", {
+    credentials: "include",
+    cache: "no-store",
+    headers: { "Cache-Control": "no-cache" },
+  })
+    .then(async (response) => {
+      if (!response.ok) throw new Error("current-user request failed");
+      return response.json();
+    })
+    .then((data): CurrentUser | null => {
+      const user = (data.user ?? null) as CurrentUser | null;
+      setCache(user);
+      return user;
     })
     .catch((): CurrentUser | null => {
-      setCache(null);
+      // روی خطای موقت شبکه، کاربر لاگ‌اوت‌شده نمایش داده نشود. فقط وقتی هنوز
+      // هیچ Snapshot معتبری نداریم مقدار null ثبت می‌کنیم.
+      if (cache === undefined) setCache(null);
+      return cache ?? null;
+    })
+    .finally(() => {
       inflight = null;
-      return null;
     });
+
   inflight = promise;
   return promise;
 }
@@ -62,12 +74,24 @@ export function useCurrentUser() {
 
   useEffect(() => {
     listeners.add(setUser);
-    const cancelLoad = scheduleEffectTask(async () => {
-      await load();
-      setLoading(false);
-    });
+
+    const refreshFromServer = () => {
+      void load(true).finally(() => setLoading(false));
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") refreshFromServer();
+    };
+
+    // حتی اگر Cache مشترک از قبل مقدار داشته باشد، mount یک صفحه جدید باید
+    // Snapshot تازه بگیرد تا تغییر اعتبار توسط ادمین بلافاصله دیده شود.
+    const cancelLoad = scheduleEffectTask(refreshFromServer);
+    window.addEventListener("focus", refreshFromServer);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+
     return () => {
       cancelLoad();
+      window.removeEventListener("focus", refreshFromServer);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
       listeners.delete(setUser);
     };
   }, []);

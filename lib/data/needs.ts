@@ -110,6 +110,8 @@ export type NeedDetailView = {
   urgency?: string | null;
   tags?: string[];
   referenceUrl?: string | null;
+  reviewStatus?: ReviewStatus;
+  ownerPreview?: boolean;
 };
 
 function str(value: unknown): string {
@@ -452,15 +454,20 @@ async function validateReferenceSlugs(input: Pick<NeedSubmission, "relatedProduc
   return { productSlugs, needSlugs };
 }
 
-export async function dbGetNeedDetailBySlug(rawSlug: string): Promise<NeedDetailView | null> {
+export async function dbGetNeedDetailBySlug(
+  rawSlug: string,
+  options?: { viewerUserId?: string | null },
+): Promise<NeedDetailView | null> {
   const slug = decodeSlug(rawSlug);
-  const n = await prisma.need.findUnique({
-    where: { slug },
+  const n = await prisma.need.findFirst({
+    where: { slug, contentKind: "need" },
     include: { author: { select: { name: true, username: true, phone: true, avatar: true } } },
   });
-  if (!n || !PUBLIC_REVIEW_STATUSES.includes(n.status)) return null;
+  if (!n || n.status === ReviewStatus.removed) return null;
   const meta = asRecord(n.metadata);
-  if (!metadataIsPublic(meta)) return null;
+  const isPublic = PUBLIC_REVIEW_STATUSES.includes(n.status) && metadataIsPublic(meta);
+  const isOwner = Boolean(options?.viewerUserId && n.authorUserId === options.viewerUserId);
+  if (!isPublic && !isOwner) return null;
 
   const introducedAt = faNeedDate(n.createdAt);
   const [dist, relatedProducts, campaignRows, similarNeeds, rank, signalCounts] = await Promise.all([
@@ -522,6 +529,8 @@ export async function dbGetNeedDetailBySlug(rawSlug: string): Promise<NeedDetail
     urgency: needUrgencyLabel(meta.urgency),
     tags: normalizeNeedTags(meta.tags),
     referenceUrl: str(meta.referenceUrl) || null,
+    reviewStatus: n.status,
+    ownerPreview: !isPublic && isOwner,
   };
 }
 
@@ -606,11 +615,30 @@ export async function dbCreateNeed(input: NeedSubmission, authorUserId?: string)
   });
 }
 
-export async function dbListNeeds() {
-  const rows = await prisma.need.findMany({ where: { status: { in: PUBLIC_REVIEW_STATUSES } }, orderBy: { createdAt: "desc" } });
-  const publicRows = rows.filter((row) => metadataIsPublic(asRecord(row.metadata)));
-  const signals = await getNeedSignalCountsForSlugs(publicRows.map((row) => row.slug));
-  return publicRows.map((row) => {
+export async function dbListNeeds(options?: {
+  viewerUserId?: string | null;
+  includeOwnerNonPublic?: boolean;
+}) {
+  const viewerUserId = str(options?.viewerUserId);
+  const includeOwnerNonPublic = Boolean(viewerUserId && options?.includeOwnerNonPublic);
+  const where: Prisma.NeedWhereInput = includeOwnerNonPublic
+    ? {
+        contentKind: "need",
+        OR: [
+          { status: { in: PUBLIC_REVIEW_STATUSES } },
+          { authorUserId: viewerUserId, status: { not: ReviewStatus.removed } },
+        ],
+      }
+    : { contentKind: "need", status: { in: PUBLIC_REVIEW_STATUSES } };
+
+  const rows = await prisma.need.findMany({ where, orderBy: { createdAt: "desc" } });
+  const visibleRows = rows.filter((row) => {
+    const isPublic = PUBLIC_REVIEW_STATUSES.includes(row.status) && metadataIsPublic(asRecord(row.metadata));
+    const isOwner = includeOwnerNonPublic && row.authorUserId === viewerUserId;
+    return isPublic || isOwner;
+  });
+  const signals = await getNeedSignalCountsForSlugs(visibleRows.map((row) => row.slug));
+  return visibleRows.map((row) => {
     const counts = signals.get(row.slug);
     return counts ? { ...row, wantsCount: counts.support, followerCount: counts.follow, testersCount: counts.tester, willingToPayCount: counts.willingToPay } : row;
   });

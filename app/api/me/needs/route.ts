@@ -66,7 +66,7 @@ export async function GET() {
   if (!userId) return NextResponse.json({ needs: [], loggedIn: false });
 
   const rows = await prisma.need.findMany({
-    where: { authorUserId: userId },
+    where: { authorUserId: userId, contentKind: "need" },
     orderBy: { createdAt: "desc" },
     take: 50,
   });

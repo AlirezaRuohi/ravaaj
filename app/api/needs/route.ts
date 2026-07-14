@@ -7,12 +7,27 @@ import { consumeRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
-  const [rows, ranking, user] = await Promise.all([dbListNeeds(), listRankedNeeds(), getCurrentUser()]);
+export async function GET(request: Request) {
+  const url = new URL(request.url);
+  const user = await getCurrentUser();
+  const includeMine = url.searchParams.get("includeMine") === "1" && Boolean(user);
+  const [rows, ranking] = await Promise.all([
+    dbListNeeds({ viewerUserId: user?.id, includeOwnerNonPublic: includeMine }),
+    listRankedNeeds(),
+  ]);
   const rankBySlug = new Map<string, { slug: string; rank: number; score: number }>(
     ranking.map((item) => [item.slug, item]),
   );
-  const sortedRows = [...rows].sort((a, b) => (rankBySlug.get(a.slug)?.rank ?? 999_999) - (rankBySlug.get(b.slug)?.rank ?? 999_999));
+  const isOwnerOnly = (row: (typeof rows)[number]) => {
+    const meta = (row.metadata ?? {}) as Record<string, unknown>;
+    const isPublic = ["approved", "published"].includes(String(row.status)) && meta.allowPublic !== false;
+    return Boolean(user && row.authorUserId === user.id && !isPublic);
+  };
+  const sortedRows = [...rows].sort((a, b) => {
+    const ownerPriority = Number(isOwnerOnly(b)) - Number(isOwnerOnly(a));
+    if (ownerPriority) return ownerPriority;
+    return (rankBySlug.get(a.slug)?.rank ?? 999_999) - (rankBySlug.get(b.slug)?.rank ?? 999_999);
+  });
   const interactionStates: Record<string, InteractionState> = user
     ? await getEntityStatesForSlugs(user.id, "need", sortedRows.map((row) => row.slug))
     : {};
@@ -38,9 +53,14 @@ export async function GET() {
       rankScore: rankBySlug.get(n.slug)?.score ?? 0,
       supported: interactionStates[n.slug]?.support ?? false,
       loggedIn: Boolean(user),
+      reviewStatus: n.status,
+      isOwner: Boolean(user && n.authorUserId === user.id),
+      visibility: ["approved", "published"].includes(String(n.status)) && meta.allowPublic !== false ? "public" : "owner_only",
     };
   });
-  return NextResponse.json({ needs });
+  return NextResponse.json({ needs }, {
+    headers: { "Cache-Control": "private, no-store, max-age=0, must-revalidate" },
+  });
 }
 
 export async function POST(request: Request) {
