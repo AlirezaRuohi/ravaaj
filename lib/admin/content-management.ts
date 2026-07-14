@@ -504,7 +504,7 @@ function buildNeedMeta(payload: ContentSavePayload, existingMeta: unknown, args:
 function toAdminNeed(n: AdminNeedRow, rankInfo?: NeedAdminRank | null) {
   const meta = asRecord(n.metadata);
   const gallery = galleryFrom({}, meta, n.title);
-  const coverImage = (n.coverImage ?? str(meta.coverImage ?? meta.cover ?? meta.image)) || gallery[0]?.src || "";
+  const coverImage = str(meta.coverImage ?? meta.cover ?? meta.image) || gallery[0]?.src || "";
   const introVideo = gallery.find((item) => item.type === "video")?.src || str(meta.videoUrl);
   const tags = stringArray(meta.tags ?? meta.badges);
   const scheduledApprovalAt = str(meta.scheduledApprovalAt);

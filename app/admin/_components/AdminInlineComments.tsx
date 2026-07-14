@@ -190,7 +190,7 @@ export function AdminInlineComments({
     setSaving(true);
     try {
       const res = await fetch("/api/admin/comments", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
-      const json = await readJson(res);
+      const json = await readAdminJson(res);
       if (!res.ok) throw new Error(json?.error ?? "ثبت کامنت ناموفق بود");
       setMessage({ type: "ok", text: json?.message ?? "کامنت ثبت شد." });
       const created = json?.data as AnyRecord | undefined;
@@ -214,7 +214,7 @@ export function AdminInlineComments({
     setSaving(true);
     try {
       const res = await fetch(`/api/admin/comments/${encodeURIComponent(recordId)}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
-      const json = await readJson(res);
+      const json = await readAdminJson(res);
       if (!res.ok) throw new Error(json?.error ?? "ویرایش کامنت ناموفق بود");
       setMessage({ type: "ok", text: json?.message ?? "کامنت ویرایش شد." });
       const updated = json?.data as AnyRecord | undefined;
@@ -241,7 +241,7 @@ export function AdminInlineComments({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ reason: deleteReason.trim() || "حذف کامنت از جزئیات آیتم" }),
       });
-      const json = await readJson(res);
+      const json = await readAdminJson(res);
       if (!res.ok) throw new Error(json?.error ?? "حذف کامنت ناموفق بود");
       const pendingApproval = Boolean(json?.data?.pendingApproval);
       setMessage({ type: pendingApproval ? "warning" : "ok", text: json?.message ?? (pendingApproval ? "درخواست حذف برای تأیید دوم ثبت شد." : "کامنت حذف شد.") });
