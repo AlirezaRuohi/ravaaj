@@ -7,6 +7,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -19,6 +20,7 @@ import {
   CheckCircle2,
   ChevronDown,
   Globe2,
+  Search,
   Heart,
   LoaderCircle,
   LockKeyhole,
@@ -281,34 +283,133 @@ function BeautifulLocationSelect({
   icon: LucideIcon;
   disabled?: boolean;
 }) {
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+
+  const filteredOptions = useMemo(() => {
+    const normalizedQuery = query.trim();
+    if (!normalizedQuery) return [...options];
+    return options.filter((option) => option.includes(normalizedQuery));
+  }, [options, query]);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const handlePointerDown = (event: MouseEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) {
+        setOpen(false);
+        setQuery("");
+      }
+    };
+    document.addEventListener("mousedown", handlePointerDown);
+    return () => document.removeEventListener("mousedown", handlePointerDown);
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const frameId = window.requestAnimationFrame(() => {
+      searchInputRef.current?.focus();
+      searchInputRef.current?.select();
+    });
+    return () => window.cancelAnimationFrame(frameId);
+  }, [open]);
+
+  const displayValue = value || placeholder;
+
   return (
-    <label className="block text-right">
+    <div ref={rootRef} className="relative block text-right">
       <span className="mb-2 block text-xs font-black text-slate-600">{label}</span>
-      <span
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={() => {
+          if (disabled) return;
+          setOpen((current) => !current);
+          setQuery("");
+        }}
         className={cn(
-          "relative flex h-[54px] items-center gap-3 rounded-[22px] border bg-white px-4 shadow-[0_10px_28px_rgba(76,29,149,0.035)] transition focus-within:ring-4",
+          "relative flex h-[54px] w-full items-center gap-3 rounded-[22px] border bg-white px-4 text-right shadow-[0_10px_28px_rgba(76,29,149,0.035)] transition focus-visible:outline-none focus-visible:ring-4",
           disabled
-            ? "border-slate-100 bg-slate-50/80 text-slate-300"
-            : "border-violet-100 focus-within:border-violet-300 focus-within:ring-violet-100",
+            ? "cursor-not-allowed border-slate-100 bg-slate-50/80 text-slate-300"
+            : "border-violet-100 hover:border-violet-200 focus-visible:border-violet-300 focus-visible:ring-violet-100",
+          open && !disabled && "border-violet-300 ring-4 ring-violet-100",
         )}
+        aria-haspopup="listbox"
+        aria-expanded={open}
       >
         <Icon className={cn("h-5 w-5 shrink-0", disabled ? "text-slate-300" : "text-violet-600")} />
-        <select
-          value={value}
-          disabled={disabled}
-          onChange={(event) => onChange(event.target.value)}
-          className="h-full min-w-0 flex-1 appearance-none bg-transparent pl-8 text-sm font-extrabold text-slate-700 outline-none disabled:cursor-not-allowed disabled:text-slate-300"
+        <span
+          className={cn(
+            "min-w-0 flex-1 truncate text-sm font-extrabold",
+            value ? "text-slate-700" : "text-slate-400",
+            disabled && "text-slate-300",
+          )}
         >
-          <option value="">{placeholder}</option>
-          {options.map((option) => (
-            <option key={option} value={option}>
-              {option}
-            </option>
-          ))}
-        </select>
-        <ChevronDown className="pointer-events-none absolute left-4 h-4 w-4 text-slate-400" />
-      </span>
-    </label>
+          {displayValue}
+        </span>
+        <ChevronDown className={cn("h-4 w-4 shrink-0 text-slate-400 transition", open && "rotate-180")} />
+      </button>
+
+      {open ? (
+        <div className="absolute inset-x-0 z-30 mt-2 overflow-hidden rounded-[24px] border border-violet-100 bg-white shadow-[0_22px_60px_rgba(15,23,42,0.16)]">
+          <div className="border-b border-slate-100 p-3">
+            <label className="flex h-11 items-center gap-2 rounded-[16px] border border-slate-200 bg-slate-50 px-3 focus-within:border-violet-300 focus-within:bg-white focus-within:ring-4 focus-within:ring-violet-100">
+              <Search className="h-4 w-4 shrink-0 text-slate-400" />
+              <input
+                ref={searchInputRef}
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder={`جست‌وجوی ${label}`}
+                className="h-full min-w-0 flex-1 bg-transparent text-sm font-bold text-slate-700 outline-none placeholder:text-slate-400"
+              />
+            </label>
+          </div>
+          <div className="max-h-64 overflow-y-auto p-2">
+            <button
+              type="button"
+              onClick={() => {
+                onChange("");
+                setOpen(false);
+                setQuery("");
+              }}
+              className={cn(
+                "flex w-full items-center justify-between rounded-[16px] px-3 py-2.5 text-right text-sm font-bold transition hover:bg-violet-50",
+                !value ? "bg-violet-50 text-violet-700" : "text-slate-500",
+              )}
+            >
+              <span>{placeholder}</span>
+              {!value ? <CheckCircle2 className="h-4 w-4" /> : null}
+            </button>
+            {filteredOptions.length ? (
+              filteredOptions.map((option) => {
+                const selected = option === value;
+                return (
+                  <button
+                    key={option}
+                    type="button"
+                    onClick={() => {
+                      onChange(option);
+                      setOpen(false);
+                      setQuery("");
+                    }}
+                    className={cn(
+                      "flex w-full items-center justify-between rounded-[16px] px-3 py-2.5 text-right text-sm font-bold transition hover:bg-violet-50",
+                      selected ? "bg-violet-50 text-violet-700" : "text-slate-700",
+                    )}
+                  >
+                    <span className="truncate">{option}</span>
+                    {selected ? <CheckCircle2 className="h-4 w-4 shrink-0" /> : null}
+                  </button>
+                );
+              })
+            ) : (
+              <div className="px-3 py-5 text-center text-sm font-bold text-slate-400">موردی پیدا نشد.</div>
+            )}
+          </div>
+        </div>
+      ) : null}
+    </div>
   );
 }
 
