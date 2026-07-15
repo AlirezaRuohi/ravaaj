@@ -1,5 +1,7 @@
 "use client";
 
+import { RuntimeImage } from "@/components/media/RuntimeImage";
+import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import {
@@ -285,13 +287,13 @@ export default function WeeklyDiscoveryPage() {
   const [realItems, setRealItems] = useState<WeeklyItem[]>([]);
   const [displayLimit, setDisplayLimit] = useState(10);
 
-  useEffect(() => {
+  useEffect(() => scheduleEffectTask(() => {
     const params = new URLSearchParams(window.location.search);
     setIsExportMode(params.get("export") === "weekly-card");
     // موقعیتِ اشتراک که route تصویر در URL گذاشته تا روی خروجی همان عدد بیفتد.
     const pos = Number(params.get("pos"));
     if (Number.isFinite(pos) && pos > 0) setExportSharePosition(Math.floor(pos));
-  }, []);
+  }), []);
 
   // داده‌ی واقعیِ پرمخاطب‌ترین‌های هفته؛ داده نمونه یا fallback نمایشی نداریم
   useEffect(() => {
@@ -620,7 +622,7 @@ function HeroSection({
       </div>
 
       <div className="order-2 flex min-h-[280px] items-center justify-center sm:min-h-[350px] md:min-h-[330px] lg:min-h-[390px] xl:min-h-[520px]">
-        <img
+        <RuntimeImage
           src="/images/weekly-box.png"
           alt="جعبه کشف هفتگی رواج؛ منتخب کشف‌های محبوب هفته"
           loading="eager"
@@ -744,7 +746,7 @@ function WeeklyItemImage({
     >
       <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_16%,rgba(255,255,255,0.92),rgba(255,255,255,0.32)_42%,rgba(124,58,237,0.08)_100%)]" />
       {item.image ? (
-        <img
+        <RuntimeImage
           src={item.image}
           alt={item.title}
           loading={loading}
