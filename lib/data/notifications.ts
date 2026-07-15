@@ -1,4 +1,6 @@
 import { prisma } from "@/lib/db/prisma";
+import { normalizeAccountPreferences, notificationAllowed, shouldEmailNotification } from "@/lib/account/preferences";
+import { sendUserAlertEmail } from "@/lib/communications/email";
 
 export type NotificationView = {
   id: string;
@@ -77,6 +79,19 @@ type NotificationRow = {
 };
 
 export async function dbCreateNotification(input: CreateInput) {
+  const recipient = await prisma.user.findUnique({
+    where: { id: input.userId },
+    select: {
+      notificationSettings: true,
+      email: true,
+      emailVerifiedAt: true,
+    },
+  }).catch(() => null);
+  if (!recipient) return;
+
+  const preferences = normalizeAccountPreferences(recipient.notificationSettings);
+  if (!notificationAllowed(preferences, input)) return;
+
   const data = {
     userId: input.userId,
     type: input.type,
@@ -90,8 +105,10 @@ export async function dbCreateNotification(input: CreateInput) {
     dedupeKey: input.dedupeKey ?? null,
   };
 
+  let created = false;
   try {
     await prisma.notification.create({ data });
+    created = true;
   } catch (error) {
     const code = error && typeof error === "object" && "code" in error ? String(error.code) : "";
     if (code === "P2002" && input.dedupeKey) return;
@@ -99,12 +116,35 @@ export async function dbCreateNotification(input: CreateInput) {
       const { targetHref: _targetHref, ...fallbackData } = data;
       try {
         await prisma.notification.create({ data: fallbackData });
+        created = true;
       } catch {
         // اعلان نباید مسیر اصلی (مثلاً ثبت پاسخ) را بشکند
       }
-      return;
     }
     // اعلان نباید مسیر اصلی (مثلاً ثبت پاسخ) را بشکند
+  }
+
+  if (
+    created &&
+    preferences.emailAlerts &&
+    recipient.email &&
+    recipient.emailVerifiedAt &&
+    shouldEmailNotification(input.type)
+  ) {
+    try {
+      await sendUserAlertEmail({
+        to: recipient.email,
+        title: input.title,
+        body: input.body,
+        targetHref: input.targetHref,
+      });
+    } catch (error) {
+      console.error("User alert email delivery failed", {
+        userId: input.userId,
+        type: input.type,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
   }
 }
 

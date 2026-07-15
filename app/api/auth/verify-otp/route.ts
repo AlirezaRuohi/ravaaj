@@ -7,6 +7,7 @@ import { findOrCreateUserByIdentity, UserAccessBlockedError } from "@/lib/auth/u
 import { createSession } from "@/lib/auth/session";
 import { applyReferralOnSignup, REFERRAL_COOKIE } from "@/lib/auth/referrals";
 import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
+import { dbCreateNotification } from "@/lib/data/notifications";
 
 export async function POST(request: Request) {
   try {
@@ -54,6 +55,18 @@ export async function POST(request: Request) {
     }
 
     await createSession(user.id);
+
+    if (!isNewUser) {
+      await dbCreateNotification({
+        userId: user.id,
+        type: "security_login",
+        title: "ورود جدید به حساب رواج",
+        body: identityResult.channel === "email"
+          ? "ورود با کد ایمیل انجام شد."
+          : "ورود با کد پیامکی انجام شد.",
+        targetHref: "/me?view=account",
+      });
+    }
 
     const redirectTo = user.profileCompleted ? "/me" : "/complete-profile";
 

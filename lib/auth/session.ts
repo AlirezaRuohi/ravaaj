@@ -152,3 +152,9 @@ export async function revokeUserSessions(userId: string, exceptSessionId?: strin
   await pipeline.exec();
   return idsToDelete.length;
 }
+
+export async function revokeOtherUserSessions(userId: string) {
+  const store = await cookies();
+  const currentSessionId = store.get(USER_SESSION_COOKIE)?.value;
+  return revokeUserSessions(userId, currentSessionId);
+}

@@ -5,6 +5,7 @@ import { expireStaleApprovalRequests } from "@/lib/admin/approval-service";
 import { runCampaignLifecycle } from "@/lib/data/campaign-lifecycle";
 import { runLaunchReminderDelivery } from "@/lib/data/launch-reminder-delivery";
 import { runNewsletterCampaignDelivery } from "@/lib/data/newsletter-delivery";
+import { runWeeklyUserDigest } from "@/lib/data/weekly-user-digest";
 import {
   claimNextBackgroundJob,
   completeBackgroundJob,
@@ -45,6 +46,7 @@ const JOBS = [
   { type: "maintenance.campaign-lifecycle", name: "campaignLifecycle", priority: 90, budgetMs: 14_000 },
   { type: "maintenance.launch-reminders", name: "launchReminders", priority: 80, budgetMs: 7_000 },
   { type: "maintenance.newsletter-delivery", name: "newsletterDelivery", priority: 70, budgetMs: 7_000 },
+  { type: "maintenance.weekly-user-digest", name: "weeklyUserDigest", priority: 65, budgetMs: 7_000 },
   { type: "maintenance.media-reconcile", name: "mediaReconcile", priority: 60, budgetMs: 6_000 },
   { type: "maintenance.orphan-cleanup", name: "orphanCleanup", priority: 50, budgetMs: 5_000 },
   { type: "maintenance.job-prune", name: "jobPrune", priority: 10, budgetMs: 2_000 },
@@ -190,6 +192,11 @@ async function executeDailyJob(input: {
       return runNewsletterCampaignDelivery(now, {
         deadlineAt,
         batchSize: boundedEnv("NEWSLETTER_DELIVERY_BATCH_SIZE", 12, 1, 40),
+      });
+    case "maintenance.weekly-user-digest":
+      return runWeeklyUserDigest(now, {
+        deadlineAt,
+        limit: boundedEnv("WEEKLY_USER_DIGEST_LIMIT", 100, 1, 300),
       });
     case "maintenance.media-reconcile": {
       const result = await reconcileBrokenMediaReferences({

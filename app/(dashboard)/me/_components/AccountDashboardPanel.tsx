@@ -24,6 +24,7 @@ import {
   Heart,
   LoaderCircle,
   LockKeyhole,
+  LogOut,
   Mail,
   MapPin,
   Pencil,
@@ -37,7 +38,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { UserAvatar } from "@/components/UserAvatar";
-import { avatarById, readyAvatars } from "@/lib/avatars";
+import { avatarById, normalizeReadyAvatarId, readyAvatars } from "@/lib/avatars";
+import { DEFAULT_ACCOUNT_PREFERENCES, type AccountPreferences } from "@/lib/account/preferences";
 import { useCurrentUser } from "@/lib/hooks/useCurrentUser";
 import {
   MEDIA_UPLOAD_RULES,
@@ -557,22 +559,28 @@ function SettingsToggleRow({
   checked,
   onChange,
   icon: Icon,
+  disabled = false,
+  busy = false,
 }: {
   title: string;
   desc: string;
   checked: boolean;
   onChange: () => void;
   icon: LucideIcon;
+  disabled?: boolean;
+  busy?: boolean;
 }) {
   return (
     <button
       type="button"
       onClick={onChange}
+      disabled={disabled || busy}
       className={cn(
-        "group flex w-full items-center justify-between gap-4 rounded-[24px] border p-4 text-right transition-all duration-300 hover:-translate-y-0.5",
+        "group flex w-full items-center justify-between gap-4 rounded-[24px] border p-4 text-right transition-all duration-300 hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:hover:translate-y-0",
         checked
           ? "border-violet-100 bg-violet-50/80 shadow-[0_14px_34px_rgba(124,58,237,0.08)]"
           : "border-slate-100 bg-slate-50/80 hover:border-violet-100 hover:bg-white",
+        disabled && "opacity-60",
       )}
     >
       <span className="flex min-w-0 items-center gap-3">
@@ -584,7 +592,7 @@ function SettingsToggleRow({
               : "bg-white text-slate-400 group-hover:text-violet-700",
           )}
         >
-          <Icon className="h-5 w-5" />
+          {busy ? <LoaderCircle className="h-5 w-5 animate-spin" /> : <Icon className="h-5 w-5" />}
         </span>
         <span className="min-w-0">
           <span className="block text-sm font-black text-slate-800">
@@ -609,6 +617,54 @@ function SettingsToggleRow({
         />
       </span>
     </button>
+  );
+}
+
+function SettingsActionRow({
+  title,
+  desc,
+  actionLabel,
+  onAction,
+  icon: Icon,
+  busy = false,
+  disabled = false,
+  status,
+}: {
+  title: string;
+  desc: string;
+  actionLabel: string;
+  onAction: () => void;
+  icon: LucideIcon;
+  busy?: boolean;
+  disabled?: boolean;
+  status?: string;
+}) {
+  return (
+    <div className="flex w-full flex-col gap-3 rounded-[24px] border border-slate-100 bg-slate-50/80 p-4 text-right sm:flex-row sm:items-center sm:justify-between">
+      <span className="flex min-w-0 items-center gap-3">
+        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-white text-violet-700">
+          <Icon className="h-5 w-5" />
+        </span>
+        <span className="min-w-0">
+          <span className="flex flex-wrap items-center gap-2">
+            <span className="text-sm font-black text-slate-800">{title}</span>
+            {status ? (
+              <span className="rounded-full bg-violet-50 px-2.5 py-1 text-[10px] font-black text-violet-700">{status}</span>
+            ) : null}
+          </span>
+          <span className="mt-1 block text-xs font-semibold leading-6 text-slate-500">{desc}</span>
+        </span>
+      </span>
+      <button
+        type="button"
+        onClick={onAction}
+        disabled={disabled || busy}
+        className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-2xl bg-white px-4 text-xs font-black text-violet-700 ring-1 ring-violet-100 transition hover:bg-violet-50 disabled:cursor-not-allowed disabled:opacity-50"
+      >
+        {busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : null}
+        {busy ? "در حال انجام" : actionLabel}
+      </button>
+    </div>
   );
 }
 
@@ -802,15 +858,17 @@ function AccountAvatarModal({
   onSelectAvatar,
   onUploadCropped,
   onClose,
+  selectBusy,
 }: {
   selectedAvatarId: string;
   uploadedAvatar: string | null;
   name?: string | null;
   showInitials: boolean;
   onToggleInitials: (v: boolean) => void;
-  onSelectAvatar: (id: string) => void;
+  onSelectAvatar: (id: string) => Promise<void>;
   onUploadCropped: (blob: Blob) => Promise<void>;
   onClose: () => void;
+  selectBusy: boolean;
 }) {
   const [activeTab, setActiveTab] = useState<"ready" | "upload">("ready");
   const [cropFile, setCropFile] = useState<File | null>(null);
@@ -946,9 +1004,10 @@ function AccountAvatarModal({
                       <button
                         key={avatar.id}
                         type="button"
-                        onClick={() => onSelectAvatar(value)}
+                        onClick={() => void onSelectAvatar(value)}
+                        disabled={selectBusy}
                         className={cn(
-                          "group relative flex min-h-[92px] flex-col items-center justify-center gap-2 rounded-[24px] border p-2 text-center transition-all duration-300 hover:-translate-y-0.5",
+                          "group relative flex min-h-[92px] flex-col items-center justify-center gap-2 rounded-[24px] border p-2 text-center transition-all duration-300 hover:-translate-y-0.5 disabled:cursor-wait disabled:opacity-60 disabled:hover:translate-y-0",
                           isSelected
                             ? "border-violet-300 bg-violet-50 shadow-[0_16px_34px_rgba(124,58,237,0.10)]"
                             : "border-violet-100 bg-white hover:border-violet-200",
@@ -1072,6 +1131,12 @@ function AccountAvatarModal({
   );
 }
 
+
+type CreatorVerificationState = "loading" | "not_started" | "pending" | "verified" | "rejected";
+type CreatorVerificationSnapshot = {
+  state: CreatorVerificationState;
+  missing: string[];
+};
 
 type EmailFeedback = {
   title: string;
@@ -1323,15 +1388,16 @@ export default function AccountDashboardPanel() {
   const [emailModalOpen, setEmailModalOpen] = useState(false);
   const [emailFeedback, setEmailFeedback] = useState<EmailFeedback>(null);
   const initializedEmailUserRef = useRef<string | null>(null);
-  const [settings, setSettings] = useState({
-    productUpdates: true,
-    weeklyDigest: true,
-    launchStatus: true,
-    emailAlerts: false,
-    twoFactor: false,
-    publicProfile: true,
+  const [settings, setSettings] = useState<AccountPreferences>(DEFAULT_ACCOUNT_PREFERENCES);
+  const [settingBusy, setSettingBusy] = useState<keyof AccountPreferences | null>(null);
+  const [creatorVerification, setCreatorVerification] = useState<CreatorVerificationSnapshot>({
+    state: "loading",
+    missing: [],
   });
+  const [creatorVerificationBusy, setCreatorVerificationBusy] = useState(false);
+  const [sessionActionBusy, setSessionActionBusy] = useState(false);
   const [avatarModalOpen, setAvatarModalOpen] = useState(false);
+  const [avatarSaving, setAvatarSaving] = useState(false);
   const [selectedAvatarId, setSelectedAvatarId] = useState(readyAvatars[0].id);
   const [uploadedAvatar, setUploadedAvatar] = useState<string | null>(null);
   const [device, setDevice] = useState("—");
@@ -1393,10 +1459,14 @@ export default function AccountDashboardPanel() {
         user.avatar.startsWith("/") ||
         user.avatar.startsWith("http") ||
         user.avatar.startsWith("data:");
-      if (isUrl) setUploadedAvatar(user.avatar);
-      else if (avatarById(user.avatar)) {
-        setSelectedAvatarId(user.avatar);
-        setUploadedAvatar(null);
+      if (isUrl) {
+        setUploadedAvatar(user.avatar);
+      } else {
+        const readyAvatarId = normalizeReadyAvatarId(user.avatar);
+        if (readyAvatarId) {
+          setSelectedAvatarId(readyAvatarId);
+          setUploadedAvatar(null);
+        }
       }
     }
   }), [user]);
@@ -1412,14 +1482,38 @@ export default function AccountDashboardPanel() {
     };
   }, [emailStep, emailExpiresAt, emailResendAt]);
 
-  // تنظیمات ذخیره‌شدهٔ کاربر را بارگذاری کن
+  // تنظیمات و وضعیت احراز را از سرور می‌خوانیم؛ بنابراین بعد از refresh
+  // همان وضعیت ذخیره‌شده نمایش داده می‌شود و کنترل‌ها صرفاً نمایشی نیستند.
   useEffect(() => {
-    fetch("/api/me/notification-settings", { credentials: "include" })
-      .then((r) => r.json())
-      .then((d) => {
-        if (d.settings) setSettings((prev) => ({ ...prev, ...d.settings }));
+    let active = true;
+    Promise.all([
+      fetch("/api/me/notification-settings", { credentials: "include" })
+        .then((response) => response.json().catch(() => ({}))),
+      fetch("/api/me/creator-verification", { credentials: "include" })
+        .then((response) => response.json().catch(() => ({}))),
+    ])
+      .then(([preferencePayload, verificationPayload]) => {
+        if (!active) return;
+        if (preferencePayload.settings) {
+          setSettings((current) => ({ ...current, ...preferencePayload.settings }));
+        }
+        if (verificationPayload.state) {
+          setCreatorVerification({
+            state: verificationPayload.state,
+            missing: Array.isArray(verificationPayload.missing)
+              ? verificationPayload.missing.filter((item: unknown): item is string => typeof item === "string")
+              : [],
+          });
+        } else {
+          setCreatorVerification({ state: "not_started", missing: [] });
+        }
       })
-      .catch(() => {});
+      .catch(() => {
+        if (active) setCreatorVerification({ state: "not_started", missing: [] });
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const normalizeProfileValue = (value: string | null | undefined) => (value ?? "").trim();
@@ -1435,17 +1529,120 @@ export default function AccountDashboardPanel() {
   const baseSelected = selectedAvatarId.replace(/:i$/, "");
   const showInitials = selectedAvatarId.endsWith(":i");
   const avatarName = form.name.trim() || user?.name || "";
-  const toggle = (key: keyof typeof settings) =>
-    setSettings((prev) => {
-      const next = { ...prev, [key]: !prev[key] };
-      fetch("/api/me/notification-settings", {
+  async function updateSetting(key: keyof AccountPreferences) {
+    if (settingBusy) return;
+    const previous = settings;
+    const nextValue = !previous[key];
+    const optimistic = { ...previous, [key]: nextValue };
+    setSettingBusy(key);
+    setSettings(optimistic);
+    try {
+      const response = await fetch("/api/me/notification-settings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify(next),
-      }).catch(() => {});
-      return next;
-    });
+        body: JSON.stringify({ [key]: nextValue }),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || !payload.ok) {
+        setSettings(previous);
+        if (payload.code === "VERIFIED_EMAIL_REQUIRED") {
+          setEmailModalOpen(true);
+        }
+        showDashboardToast({
+          type: "error",
+          title: payload.title || "تنظیمات ذخیره نشد",
+          description: payload.message || "چند لحظه بعد دوباره تلاش کن.",
+        });
+        return;
+      }
+      if (payload.settings) setSettings(payload.settings as AccountPreferences);
+      showDashboardToast({
+        type: "success",
+        title: "تنظیمات ذخیره شد",
+        description: nextValue ? "این گزینه فعال شد." : "این گزینه غیرفعال شد.",
+      });
+    } catch {
+      setSettings(previous);
+      showDashboardToast({
+        type: "error",
+        title: "تنظیمات ذخیره نشد",
+        description: "اتصال را بررسی کن و دوباره تلاش کن.",
+      });
+    } finally {
+      setSettingBusy(null);
+    }
+  }
+
+  async function requestCreatorVerification() {
+    if (creatorVerificationBusy) return;
+    setCreatorVerificationBusy(true);
+    try {
+      const response = await fetch("/api/me/creator-verification", {
+        method: "POST",
+        credentials: "include",
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || !payload.ok) {
+        const missing = Array.isArray(payload.missing)
+          ? payload.missing.filter((item: unknown): item is string => typeof item === "string")
+          : [];
+        setCreatorVerification((current) => ({ ...current, missing }));
+        if (missing.includes("تأیید ایمیل")) setEmailModalOpen(true);
+        showDashboardToast({
+          type: "error",
+          title: payload.title || "درخواست ارسال نشد",
+          description: payload.message || "اطلاعات حساب را کامل کن و دوباره تلاش کن.",
+        });
+        return;
+      }
+      setCreatorVerification({
+        state: payload.state || "pending",
+        missing: [],
+      });
+      showDashboardToast({
+        type: "success",
+        title: payload.state === "verified" ? "احراز سازنده تأیید شده" : "درخواست احراز ارسال شد",
+        description: payload.message,
+      });
+    } catch {
+      showDashboardToast({
+        type: "error",
+        title: "درخواست ارسال نشد",
+        description: "اتصال را بررسی کن و دوباره تلاش کن.",
+      });
+    } finally {
+      setCreatorVerificationBusy(false);
+    }
+  }
+
+  async function revokeOtherSessions() {
+    if (sessionActionBusy) return;
+    setSessionActionBusy(true);
+    try {
+      const response = await fetch("/api/me/security/sessions", {
+        method: "POST",
+        credentials: "include",
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || !payload.ok) {
+        throw new Error(payload.message || "خروج دستگاه‌ها انجام نشد.");
+      }
+      showDashboardToast({
+        type: "success",
+        title: "امنیت حساب به‌روزرسانی شد",
+        description: payload.message,
+      });
+    } catch (error) {
+      showDashboardToast({
+        type: "error",
+        title: "عملیات انجام نشد",
+        description: error instanceof Error ? error.message : "دوباره تلاش کن.",
+      });
+    } finally {
+      setSessionActionBusy(false);
+    }
+  }
 
   async function saveProfile(extra?: { avatar?: string }) {
     setSaving(true);
@@ -1470,7 +1667,7 @@ export default function AccountDashboardPanel() {
           title: "ذخیره پروفایل ناموفق بود",
           description: message,
         });
-        return;
+        return false;
       }
       const savedUser = data.user;
       if (savedUser) {
@@ -1484,9 +1681,23 @@ export default function AccountDashboardPanel() {
         };
         setForm(nextForm);
         setSavedForm(nextForm);
+        if (typeof savedUser.avatar === "string" && savedUser.avatar.trim()) {
+          const savedAvatar = savedUser.avatar.trim();
+          const isUrl = savedAvatar.startsWith("/") || savedAvatar.startsWith("http") || savedAvatar.startsWith("data:");
+          if (isUrl) {
+            setUploadedAvatar(savedAvatar);
+          } else {
+            const readyAvatarId = normalizeReadyAvatarId(savedAvatar);
+            if (readyAvatarId) {
+              setSelectedAvatarId(readyAvatarId);
+              setUploadedAvatar(null);
+            }
+          }
+        }
       }
       showDashboardToast({ type: "success", title: "پروفایل ذخیره شد" });
       await refresh();
+      return true;
     } catch {
       const message = "ذخیره ناموفق بود. اتصال را بررسی کن.";
       showDashboardToast({
@@ -1494,6 +1705,7 @@ export default function AccountDashboardPanel() {
         title: "ذخیره پروفایل ناموفق بود",
         description: message,
       });
+      return false;
     } finally {
       setSaving(false);
     }
@@ -1655,15 +1867,25 @@ export default function AccountDashboardPanel() {
     setEmailFeedback(null);
   }
 
-  const handleSelectAvatar = (id: string) => {
-    setSelectedAvatarId(id);
+  const handleSelectAvatar = async (id: string) => {
+    const normalizedId = normalizeReadyAvatarId(id);
+    if (!normalizedId || avatarSaving) return;
+    const previousId = selectedAvatarId;
+    const previousUploadedAvatar = uploadedAvatar;
+    setAvatarSaving(true);
+    setSelectedAvatarId(normalizedId);
     setUploadedAvatar(null);
-    void saveProfile({ avatar: id });
+    const saved = await saveProfile({ avatar: normalizedId });
+    if (!saved) {
+      setSelectedAvatarId(previousId);
+      setUploadedAvatar(previousUploadedAvatar);
+    }
+    setAvatarSaving(false);
   };
   const handleToggleInitials = (v: boolean) => {
     const a = avatarById(baseSelected);
     if (!a || a.image) return; // فقط روی آواتارهای گرادینتی اثر دارد
-    handleSelectAvatar(v ? `${baseSelected}:i` : baseSelected);
+    void handleSelectAvatar(v ? `${baseSelected}:i` : baseSelected);
   };
   // آواتارِ کراپ‌شده را واقعاً آپلود و ذخیره می‌کند.
   const uploadCroppedAvatar = async (blob: Blob) => {
@@ -1685,12 +1907,32 @@ export default function AccountDashboardPanel() {
       });
       return;
     }
-    setUploadedAvatar(upData.url as string);
-    await saveProfile({ avatar: upData.url as string });
+    const saved = await saveProfile({ avatar: upData.url as string });
+    if (saved) setUploadedAvatar(upData.url as string);
   };
 
   const completion = user?.profileCompletion ?? 0;
-  const isCreatorRole = user?.role === "maker" || user?.role === "both";
+  const creatorVerificationLabel = creatorVerification.state === "verified"
+    ? "تأیید شده"
+    : creatorVerification.state === "pending"
+      ? "در حال بررسی"
+      : creatorVerification.state === "rejected"
+        ? "نیازمند اصلاح"
+        : creatorVerification.state === "loading"
+          ? "در حال دریافت"
+          : "شروع نشده";
+  const creatorVerificationDescription = creatorVerification.state === "verified"
+    ? "امکان ثبت همراهی مالی برای این حساب فعال است."
+    : creatorVerification.state === "pending"
+      ? "درخواستت برای بررسی مدیر ارسال شده است."
+      : creatorVerification.missing.length
+        ? `موارد باقی‌مانده: ${creatorVerification.missing.join("، ")}`
+        : "برای ثبت همراهی مالی، درخواست احراز سازنده را ارسال کن.";
+  const creatorVerificationTone: Tone = creatorVerification.state === "verified"
+    ? "emerald"
+    : creatorVerification.state === "rejected"
+      ? "orange"
+      : "violet";
   const trustItems = [
     {
       title: "تکمیل پروفایل",
@@ -1721,9 +1963,9 @@ export default function AccountDashboardPanel() {
     },
     {
       title: "احراز سازنده",
-      description: "برای ساخت کمپین پولی و دریافت حمایت مالی لازم می‌شود.",
-      status: isCreatorRole ? "فعال" : "شروع نشده",
-      tone: (isCreatorRole ? "emerald" : "violet") as Tone,
+      description: creatorVerificationDescription,
+      status: creatorVerificationLabel,
+      tone: creatorVerificationTone,
       icon: ShieldCheck,
     },
   ];
@@ -1914,30 +2156,41 @@ export default function AccountDashboardPanel() {
 
           <SectionShell
             title="امنیت و احراز"
-            subtitle="برای کمپین پولی، احراز کامل لازم می‌شود."
+            subtitle="احراز سازنده و دسترسی دستگاه‌های فعال را از اینجا مدیریت کن."
             icon={LockKeyhole}
           >
             <div className="space-y-3">
-              <SettingsToggleRow
-                title="تأیید دومرحله‌ای"
-                desc="برای ورودهای حساس یک مرحله امنیتی اضافه کن."
-                checked={settings.twoFactor}
-                onChange={() => toggle("twoFactor")}
-                icon={LockKeyhole}
+              <SettingsActionRow
+                title="احراز سازنده"
+                desc={creatorVerificationDescription}
+                status={creatorVerificationLabel}
+                actionLabel={creatorVerification.state === "verified"
+                  ? "تأیید شده"
+                  : creatorVerification.state === "pending"
+                    ? "در حال بررسی"
+                    : creatorVerification.state === "rejected"
+                      ? "ارسال دوباره"
+                      : "ارسال درخواست"}
+                onAction={() => void requestCreatorVerification()}
+                busy={creatorVerificationBusy || creatorVerification.state === "loading"}
+                disabled={creatorVerification.state === "verified" || creatorVerification.state === "pending"}
+                icon={ShieldCheck}
               />
               <SettingsToggleRow
                 title="هشدار ایمیلی"
-                desc="برای ورود جدید، تغییر رمز و رسیدهای مالی ایمیل بگیر."
+                desc="اعلان‌های امنیتی و مالی مهم را روی ایمیل تأییدشده دریافت کن."
                 checked={settings.emailAlerts}
-                onChange={() => toggle("emailAlerts")}
+                onChange={() => void updateSetting("emailAlerts")}
+                busy={settingBusy === "emailAlerts"}
                 icon={Mail}
               />
-              <SettingsToggleRow
-                title="پروفایل عمومی"
-                desc="نام، نشان‌ها و مشارکت‌های عمومی در پروفایل نمایش داده شود."
-                checked={settings.publicProfile}
-                onChange={() => toggle("publicProfile")}
-                icon={User}
+              <SettingsActionRow
+                title="دستگاه‌های دیگر"
+                desc="همه نشست‌های فعال به‌جز همین مرورگر را از حساب خارج کن."
+                actionLabel="خروج دستگاه‌ها"
+                onAction={() => void revokeOtherSessions()}
+                busy={sessionActionBusy}
+                icon={LogOut}
               />
             </div>
           </SectionShell>
@@ -1976,21 +2229,24 @@ export default function AccountDashboardPanel() {
                 title="آپدیت محصول‌ها"
                 desc="وقتی محصول‌های تو بازخورد یا تغییر وضعیت دارند."
                 checked={settings.productUpdates}
-                onChange={() => toggle("productUpdates")}
+                onChange={() => void updateSetting("productUpdates")}
+                busy={settingBusy === "productUpdates"}
                 icon={Box}
               />
               <SettingsToggleRow
                 title="خلاصه هفتگی"
-                desc="گزارش کوتاه از بازدید، رأی و گفت‌وگوها."
+                desc="هفته‌ای یک جمع‌بندی از اعلان‌ها و تعامل‌ها دریافت کن."
                 checked={settings.weeklyDigest}
-                onChange={() => toggle("weeklyDigest")}
+                onChange={() => void updateSetting("weeklyDigest")}
+                busy={settingBusy === "weeklyDigest"}
                 icon={CalendarRange}
               />
               <SettingsToggleRow
                 title="وضعیت همراهی‌ها"
                 desc="گزارش پیشرفت کمپین‌ها و پاداش‌ها."
                 checked={settings.launchStatus}
-                onChange={() => toggle("launchStatus")}
+                onChange={() => void updateSetting("launchStatus")}
+                busy={settingBusy === "launchStatus"}
                 icon={Heart}
               />
             </div>
@@ -2041,6 +2297,7 @@ export default function AccountDashboardPanel() {
           onSelectAvatar={handleSelectAvatar}
           onUploadCropped={uploadCroppedAvatar}
           onClose={() => setAvatarModalOpen(false)}
+          selectBusy={avatarSaving}
         />
       ) : null}
     </div>

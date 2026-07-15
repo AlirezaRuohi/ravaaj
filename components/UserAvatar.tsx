@@ -34,7 +34,7 @@ export function UserAvatar({
 
   // بدونِ آواتار یا آواتارِ ناشناخته → لوگوی رواج به‌عنوان پیش‌فرض
   if (!av) {
-    const ravag = avatarById("ravag");
+    const ravag = avatarById("ravaj");
     return <span className={`${base} bg-white`}><RuntimeImage src={ravag?.image} alt="رواج" className={imgClassName ?? "h-full w-full object-contain p-0.5"} /></span>;
   }
 

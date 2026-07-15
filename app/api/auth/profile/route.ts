@@ -6,6 +6,7 @@ import { publicUser } from "@/lib/auth/user-payload";
 import { isTrustedPersistedMediaUrl } from "@/lib/media/public-url";
 import { validateUserOwnedMediaUrl } from "@/lib/admin/media-management";
 import { consumeRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
+import { normalizeReadyAvatarId } from "@/lib/avatars";
 
 export const dynamic = "force-dynamic";
 
@@ -61,24 +62,29 @@ export async function POST(request: Request) {
     if (!avatar) {
       data.avatar = null;
     } else {
-      if (!isTrustedPersistedMediaUrl(avatar)) {
-        return NextResponse.json(
-          { message: "آدرس آواتار معتبر و قابل استفاده در Production نیست." },
-          { status: 400 },
-        );
+      const readyAvatarId = normalizeReadyAvatarId(avatar);
+      if (readyAvatarId) {
+        data.avatar = readyAvatarId;
+      } else {
+        if (!isTrustedPersistedMediaUrl(avatar)) {
+          return NextResponse.json(
+            { message: "این آواتار قابل استفاده نیست. دوباره یکی از آواتارهای آماده را انتخاب کن یا تصویرت را بارگذاری کن." },
+            { status: 400 },
+          );
+        }
+        const owned = await validateUserOwnedMediaUrl({
+          url: avatar,
+          userId,
+          usage: "avatar",
+        });
+        if (!owned) {
+          return NextResponse.json(
+            { message: "این تصویر به حساب تو تعلق ندارد. تصویر را دوباره از همین بخش بارگذاری کن." },
+            { status: 403 },
+          );
+        }
+        data.avatar = avatar;
       }
-      const owned = await validateUserOwnedMediaUrl({
-        url: avatar,
-        userId,
-        usage: "avatar",
-      });
-      if (!owned) {
-        return NextResponse.json(
-          { message: "آواتار باید از رسانه‌ای انتخاب شود که برای همین حساب آپلود شده است." },
-          { status: 403 },
-        );
-      }
-      data.avatar = avatar;
     }
   }
 
