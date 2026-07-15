@@ -4,13 +4,32 @@ import { getWeeklyDiscoverySettings } from "@/lib/data/weekly-discovery-settings
 
 export const dynamic = "force-dynamic";
 
+const WEEKLY_SETTINGS_TIMEOUT_MS = 4000;
+
+async function getBoundedWeeklySettings() {
+  const task = getWeeklyDiscoverySettings();
+  return new Promise<{ displayLimit: number }>((resolve, reject) => {
+    const timeoutId = setTimeout(() => resolve({ displayLimit: 10 }), WEEKLY_SETTINGS_TIMEOUT_MS);
+    task.then(
+      (settings) => {
+        clearTimeout(timeoutId);
+        resolve(settings);
+      },
+      (error) => {
+        clearTimeout(timeoutId);
+        reject(error);
+      },
+    );
+  });
+}
+
 export async function GET() {
   const requestId = crypto.randomUUID().slice(0, 8).toUpperCase();
 
   try {
     const [snapshot, settings] = await Promise.all([
       dbGetWeeklyDiscoverySnapshot(),
-      getWeeklyDiscoverySettings(),
+      getBoundedWeeklySettings(),
     ]);
 
     if (snapshot.primarySourcesAvailable === 0) {

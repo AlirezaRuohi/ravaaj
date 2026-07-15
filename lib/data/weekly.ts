@@ -33,6 +33,31 @@ type Captured<T> = {
   data: T;
 };
 
+const WEEKLY_SOURCE_TIMEOUT_MS = 6500;
+
+class WeeklySourceTimeoutError extends Error {
+  constructor(source: string) {
+    super(`Weekly discovery source timed out: ${source}`);
+    this.name = "WeeklySourceTimeoutError";
+  }
+}
+
+function withSourceTimeout<T>(source: string, task: Promise<T>): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timeoutId = setTimeout(() => reject(new WeeklySourceTimeoutError(source)), WEEKLY_SOURCE_TIMEOUT_MS);
+    task.then(
+      (value) => {
+        clearTimeout(timeoutId);
+        resolve(value);
+      },
+      (error) => {
+        clearTimeout(timeoutId);
+        reject(error);
+      },
+    );
+  });
+}
+
 function prismaFailureDetails(error: unknown) {
   if (!error || typeof error !== "object") return { code: undefined, message: String(error ?? "unknown") };
   const candidate = error as { code?: unknown; message?: unknown };
@@ -44,7 +69,7 @@ function prismaFailureDetails(error: unknown) {
 
 async function captureSource<T>(source: string, task: Promise<T>, fallback: T): Promise<Captured<T>> {
   try {
-    return { ok: true, data: await task };
+    return { ok: true, data: await withSourceTimeout(source, task) };
   } catch (error) {
     const details = prismaFailureDetails(error);
     console.error("Weekly discovery source failed", {

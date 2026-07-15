@@ -230,6 +230,7 @@ type WeeklyCardExportPayload = {
 // بدونِ timeout، fetch هرگز settle نمی‌شود و دکمه برای همیشه روی «در حال ساخت...» می‌چرخد
 // بدون اینکه هیچ خطایی به کاربر نشان داده شود. این سقفِ زمانی تضمین می‌کند که درخواست
 // همیشه یا موفق می‌شود یا با خطای قابل‌نمایش شکست می‌خورد.
+const WEEKLY_DISCOVERY_LOAD_TIMEOUT_MS = 12000;
 const WEEKLY_CARD_IMAGE_TIMEOUT_MS = 45000;
 
 async function fetchWeeklyCardImage(payload: WeeklyCardExportPayload) {
@@ -305,7 +306,12 @@ export default function WeeklyDiscoveryPage() {
   // داده‌ی واقعیِ پرمخاطب‌ترین‌های هفته؛ خطا دیگر بی‌صدا بلعیده نمی‌شود.
   useEffect(() => {
     let active = true;
+    let timedOut = false;
     const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, WEEKLY_DISCOVERY_LOAD_TIMEOUT_MS);
 
     fetch("/api/weekly-discovery", { cache: "no-store", signal: controller.signal })
       .then(async (response) => {
@@ -325,16 +331,25 @@ export default function WeeklyDiscoveryPage() {
         setLoadError("");
       })
       .catch((error) => {
-        if (!active || (error instanceof DOMException && error.name === "AbortError")) return;
+        if (!active) return;
+        if (error instanceof DOMException && error.name === "AbortError") {
+          if (timedOut) {
+            setRealItems([]);
+            setLoadError("دریافت اطلاعات بیش از حد طول کشید. دوباره تلاش کن.");
+          }
+          return;
+        }
         setRealItems([]);
         setLoadError(error instanceof Error ? error.message : "بارگذاری جعبه کشف انجام نشد.");
       })
       .finally(() => {
+        window.clearTimeout(timeoutId);
         if (active) setIsLoadingItems(false);
       });
 
     return () => {
       active = false;
+      window.clearTimeout(timeoutId);
       controller.abort();
     };
   }, [reloadToken]);
@@ -487,8 +502,8 @@ export default function WeeklyDiscoveryPage() {
           }
         }
       `}</style>
-    <main id="weekly-discovery-page" dir="rtl" aria-labelledby="weekly-discovery-title" aria-describedby="weekly-discovery-description" itemScope itemType="https://schema.org/CollectionPage" className="min-h-screen bg-[#f7f3fc] px-3 pb-14 pt-20 text-slate-950 md:px-6 md:pb-16 md:pt-20 lg:pt-24 xl:pt-10">
-      <div className="mx-auto max-w-[1500px]">
+    <main id="weekly-discovery-page" dir="rtl" aria-labelledby="weekly-discovery-title" aria-describedby="weekly-discovery-description" itemScope itemType="https://schema.org/CollectionPage" className="min-h-screen w-full max-w-full overflow-x-clip bg-[#f7f3fc] px-3 pb-14 pt-20 text-slate-950 md:px-6 md:pb-16 md:pt-20 lg:pt-24 xl:pt-10">
+      <div className="mx-auto w-full min-w-0 max-w-[1500px]">
         <HeroSection
           totalLikes={totalLikes}
           productCount={productCount}
@@ -496,7 +511,7 @@ export default function WeeklyDiscoveryPage() {
           campaignCount={campaignCount}
         />
 
-        <section id="weekly-ranking" aria-labelledby="weekly-ranking-title" itemScope itemType="https://schema.org/ItemList" className="mt-6 rounded-[30px] border border-[#e8e2ef] bg-white p-5 shadow-[0_16px_46px_rgba(90,64,130,0.05)] md:p-6">
+        <section id="weekly-ranking" aria-labelledby="weekly-ranking-title" itemScope itemType="https://schema.org/ItemList" className="mt-6 min-w-0 overflow-hidden rounded-[30px] border border-[#e8e2ef] bg-white p-5 shadow-[0_16px_46px_rgba(90,64,130,0.05)] md:p-6">
           <div className="mb-10 flex flex-col gap-4 sm:mb-8 lg:mb-6 lg:flex-row lg:items-start lg:justify-between">
             <div className="text-right">
               <h2 id="weekly-ranking-title" itemProp="name" className="inline-flex items-center gap-4 text-[30px] font-black tracking-[-0.045em] text-slate-950 md:text-[38px]">
@@ -643,7 +658,7 @@ function HeroSection({
     <section
       dir="rtl"
       aria-labelledby="weekly-discovery-title"
-      className="grid items-center gap-5 px-1 py-2 md:grid-cols-[minmax(0,0.98fr)_minmax(280px,0.78fr)] md:gap-3 md:px-2 lg:grid-cols-[minmax(0,0.98fr)_minmax(340px,0.82fr)] lg:gap-4 xl:min-h-[520px] xl:grid-cols-[minmax(0,0.92fr)_minmax(620px,1.08fr)] xl:gap-8"
+      className="grid min-w-0 items-center gap-5 overflow-hidden px-1 py-2 md:grid-cols-[minmax(0,0.98fr)_minmax(280px,0.78fr)] md:gap-3 md:px-2 lg:grid-cols-[minmax(0,0.98fr)_minmax(340px,0.82fr)] lg:gap-4 xl:min-h-[520px] xl:grid-cols-[minmax(0,0.92fr)_minmax(620px,1.08fr)] xl:gap-8"
     >
       <div dir="rtl" className="order-1 flex min-w-0 flex-col items-center justify-center text-center md:items-start md:text-right md:pl-1 xl:pl-4">
         <div className="mb-4 flex flex-wrap items-center justify-center gap-2.5 md:justify-start xl:mb-5 xl:gap-3">
@@ -684,13 +699,13 @@ function HeroSection({
         />
       </div>
 
-      <div className="order-2 flex min-h-[280px] items-center justify-center sm:min-h-[350px] md:min-h-[330px] lg:min-h-[390px] xl:min-h-[520px]">
+      <div className="order-2 flex min-h-[280px] min-w-0 items-center justify-center overflow-hidden sm:min-h-[350px] md:min-h-[330px] lg:min-h-[390px] xl:min-h-[520px]">
         <RuntimeImage
           src="/images/weekly-box.png"
           alt="جعبه کشف هفتگی رواج؛ منتخب کشف‌های محبوب هفته"
           loading="eager"
           fetchPriority="high"
-          className="h-auto w-[min(96vw,540px)] max-w-[129%] object-contain sm:w-[640px] md:w-[430px] lg:w-[560px] xl:w-[900px] xl:max-w-none 2xl:w-[940px]"
+          className="h-auto w-full max-w-[540px] object-contain sm:max-w-[620px] md:max-w-[430px] lg:max-w-[560px] xl:max-w-[820px] 2xl:max-w-[900px]"
         />
       </div>
     </section>
