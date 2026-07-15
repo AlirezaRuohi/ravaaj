@@ -835,7 +835,7 @@ function AvatarCropper({
           onClick={confirm}
           className="flex-1 rounded-2xl bg-violet-700 py-2.5 text-xs font-black text-white transition hover:bg-violet-800 disabled:opacity-60"
         >
-          {busy ? "در حال ذخیره…" : "برش و ذخیرهٔ آواتار"}
+          {busy ? "در حال آماده‌سازی…" : "تأیید برش"}
         </button>
         <button
           type="button"
@@ -853,25 +853,23 @@ function AccountAvatarModal({
   selectedAvatarId,
   uploadedAvatar,
   name,
-  showInitials,
-  onToggleInitials,
-  onSelectAvatar,
+  onSaveAvatar,
   onUploadCropped,
   onClose,
-  selectBusy,
+  saveBusy,
 }: {
   selectedAvatarId: string;
   uploadedAvatar: string | null;
   name?: string | null;
-  showInitials: boolean;
-  onToggleInitials: (v: boolean) => void;
-  onSelectAvatar: (id: string) => Promise<void>;
-  onUploadCropped: (blob: Blob) => Promise<void>;
+  onSaveAvatar: (avatar: string) => Promise<boolean>;
+  onUploadCropped: (blob: Blob) => Promise<string | null>;
   onClose: () => void;
-  selectBusy: boolean;
+  saveBusy: boolean;
 }) {
   const [activeTab, setActiveTab] = useState<"ready" | "upload">("ready");
   const [cropFile, setCropFile] = useState<File | null>(null);
+  const [draftAvatarId, setDraftAvatarId] = useState(selectedAvatarId);
+  const [draftUploadedAvatar, setDraftUploadedAvatar] = useState(uploadedAvatar);
   const avatarInputRef = useRef<HTMLInputElement>(null);
   const [avatarError, setAvatarError] = useState("");
   const [uploadRule, setUploadRule] = useState<{
@@ -879,7 +877,11 @@ function AccountAvatarModal({
     onContinue: () => void;
   } | null>(null);
   const [uploadBusy, setUploadBusy] = useState(false);
-  const baseSelected = selectedAvatarId.replace(/:i$/, "");
+  const baseSelected = draftAvatarId.replace(/:i$/, "");
+  const showInitials = draftAvatarId.endsWith(":i");
+  const selectedAvatar = draftUploadedAvatar ?? draftAvatarId;
+  const initialAvatar = uploadedAvatar ?? selectedAvatarId;
+  const hasChanges = selectedAvatar !== initialAvatar;
   const mounted = useHasMounted();
 
   function openUploadRule(rule: UploadRule, onContinue: () => void) {
@@ -890,6 +892,25 @@ function AccountAvatarModal({
         window.setTimeout(onContinue, 0);
       },
     });
+  }
+
+  function selectReadyAvatar(id: string) {
+    if (saveBusy || uploadBusy) return;
+    setDraftAvatarId(id);
+    setDraftUploadedAvatar(null);
+    setAvatarError("");
+  }
+
+  function toggleInitials(enabled: boolean) {
+    const avatar = avatarById(baseSelected);
+    if (!avatar || avatar.image || saveBusy || uploadBusy) return;
+    setDraftAvatarId(enabled ? `${baseSelected}:i` : baseSelected);
+  }
+
+  async function saveAvatar() {
+    if (!hasChanges || saveBusy || uploadBusy) return;
+    const saved = await onSaveAvatar(selectedAvatar);
+    if (saved) onClose();
   }
 
   if (!mounted) {
@@ -911,7 +932,7 @@ function AccountAvatarModal({
       <button
         type="button"
         className="absolute inset-0 cursor-default"
-        onClick={onClose}
+        onClick={saveBusy || uploadBusy ? undefined : onClose}
         aria-label="بستن انتخاب تصویر پروفایل"
       />
 
@@ -927,11 +948,11 @@ function AccountAvatarModal({
                   پیش‌نمایش پروفایل
                 </span>
                 <UserAvatar
-                  avatar={uploadedAvatar ?? selectedAvatarId}
+                  avatar={selectedAvatar}
                   name={name}
                   className="mx-auto mt-7 h-28 w-28 rounded-[34px] text-3xl shadow-[0_24px_52px_rgba(124,58,237,0.25)]"
                   imgClassName={
-                    uploadedAvatar
+                    draftUploadedAvatar
                       ? "h-full w-full object-cover"
                       : "h-full w-full object-contain p-3"
                   }
@@ -944,8 +965,7 @@ function AccountAvatarModal({
                 </p>
               </div>
               <div className="rounded-[22px] bg-violet-50 px-4 py-3 text-center text-xs font-bold leading-6 text-slate-500">
-                تصویر انتخاب‌شده در هدر، پروفایل و حساب کاربری نمایش داده
-                می‌شود.
+                تا زمانی که «ذخیره آواتار» را نزنی، تصویر حساب تغییر نمی‌کند.
               </div>
             </div>
           </div>
@@ -957,14 +977,14 @@ function AccountAvatarModal({
                   انتخاب تصویر پروفایل
                 </h3>
                 <p className="mt-1 text-xs font-bold leading-6 text-slate-500">
-                  یکی از آواتارهای آماده را انتخاب کن یا تصویر خودت را بارگذاری
-                  کن.
+                  تصویر را انتخاب کن و در پایان ذخیره را بزن.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={onClose}
-                className="group grid h-10 w-10 place-items-center rounded-2xl bg-slate-50 text-slate-500 transition hover:bg-violet-50 hover:text-violet-700"
+                disabled={saveBusy || uploadBusy}
+                className="group grid h-10 w-10 place-items-center rounded-2xl bg-slate-50 text-slate-500 transition hover:bg-violet-50 hover:text-violet-700 disabled:cursor-wait disabled:opacity-50"
               >
                 <X className="h-5 w-5 transition-transform duration-300 group-hover:rotate-90" />
               </button>
@@ -979,8 +999,9 @@ function AccountAvatarModal({
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id as "ready" | "upload")}
+                  disabled={saveBusy || uploadBusy}
                   className={cn(
-                    "rounded-[18px] px-4 py-3 text-xs font-black transition",
+                    "rounded-[18px] px-4 py-3 text-xs font-black transition disabled:cursor-wait disabled:opacity-60",
                     activeTab === tab.id
                       ? "bg-white text-violet-700 shadow-sm"
                       : "text-slate-500 hover:text-violet-700",
@@ -999,13 +1020,13 @@ function AccountAvatarModal({
                     const value =
                       grad && showInitials ? `${avatar.id}:i` : avatar.id;
                     const isSelected =
-                      !uploadedAvatar && baseSelected === avatar.id;
+                      !draftUploadedAvatar && baseSelected === avatar.id;
                     return (
                       <button
                         key={avatar.id}
                         type="button"
-                        onClick={() => void onSelectAvatar(value)}
-                        disabled={selectBusy}
+                        onClick={() => selectReadyAvatar(value)}
+                        disabled={saveBusy || uploadBusy}
                         className={cn(
                           "group relative flex min-h-[92px] flex-col items-center justify-center gap-2 rounded-[24px] border p-2 text-center transition-all duration-300 hover:-translate-y-0.5 disabled:cursor-wait disabled:opacity-60 disabled:hover:translate-y-0",
                           isSelected
@@ -1030,8 +1051,9 @@ function AccountAvatarModal({
                   <input
                     type="checkbox"
                     checked={showInitials}
-                    onChange={(e) => onToggleInitials(e.target.checked)}
-                    className="mt-0.5 h-4 w-4 cursor-pointer accent-violet-600"
+                    onChange={(event) => toggleInitials(event.target.checked)}
+                    disabled={saveBusy || uploadBusy}
+                    className="mt-0.5 h-4 w-4 cursor-pointer accent-violet-600 disabled:cursor-wait disabled:opacity-50"
                   />
                   <span className="min-w-0">
                     <span className="block text-xs font-black text-slate-800">
@@ -1052,7 +1074,11 @@ function AccountAvatarModal({
                 onConfirm={async (blob) => {
                   setUploadBusy(true);
                   try {
-                    await onUploadCropped(blob);
+                    const uploadedUrl = await onUploadCropped(blob);
+                    if (uploadedUrl) {
+                      setDraftUploadedAvatar(uploadedUrl);
+                      setAvatarError("");
+                    }
                   } finally {
                     setUploadBusy(false);
                     setCropFile(null);
@@ -1063,17 +1089,18 @@ function AccountAvatarModal({
               <>
                 <button
                   type="button"
+                  disabled={saveBusy || uploadBusy}
                   onClick={() =>
                     openUploadRule(MEDIA_UPLOAD_RULES.avatar, () =>
                       avatarInputRef.current?.click(),
                     )
                   }
-                  className="flex min-h-[220px] w-full cursor-pointer flex-col items-center justify-center rounded-[26px] border border-dashed border-violet-200 bg-violet-50/50 p-5 text-center transition hover:bg-violet-50"
+                  className="flex min-h-[220px] w-full cursor-pointer flex-col items-center justify-center rounded-[26px] border border-dashed border-violet-200 bg-violet-50/50 p-5 text-center transition hover:bg-violet-50 disabled:cursor-wait disabled:opacity-60"
                 >
                   <span className="grid h-16 w-16 place-items-center overflow-hidden rounded-[24px] bg-white text-violet-700 shadow-[0_18px_38px_rgba(124,58,237,0.10)]">
-                    {uploadedAvatar ? (
+                    {draftUploadedAvatar ? (
                       <RuntimeImage
-                        src={uploadedAvatar}
+                        src={draftUploadedAvatar}
                         alt="پیش‌نمایش عکس پروفایل"
                         className="h-full w-full object-cover"
                       />
@@ -1092,17 +1119,17 @@ function AccountAvatarModal({
                   ref={avatarInputRef}
                   type="file"
                   accept="image/png,image/jpeg,image/webp"
-                  onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    const error = f
-                      ? validateUploadFile(f, MEDIA_UPLOAD_RULES.avatar)
+                  onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    const error = file
+                      ? validateUploadFile(file, MEDIA_UPLOAD_RULES.avatar)
                       : "";
                     if (error) setAvatarError(error);
-                    else if (f) {
+                    else if (file) {
                       setAvatarError("");
-                      setCropFile(f);
+                      setCropFile(file);
                     }
-                    e.target.value = "";
+                    event.target.value = "";
                   }}
                   className="hidden"
                 />
@@ -1114,13 +1141,22 @@ function AccountAvatarModal({
               </>
             )}
 
-            <div className="mt-5 flex justify-end">
+            <div className="mt-5 flex items-center justify-end gap-2">
               <button
                 type="button"
                 onClick={onClose}
-                className="rounded-2xl bg-violet-700 px-6 py-2.5 text-xs font-black text-white transition hover:bg-violet-800"
+                disabled={saveBusy || uploadBusy}
+                className="rounded-2xl border border-slate-200 bg-white px-5 py-2.5 text-xs font-black text-slate-600 transition hover:bg-slate-50 disabled:cursor-wait disabled:opacity-50"
               >
-                تمام
+                انصراف
+              </button>
+              <button
+                type="button"
+                onClick={() => void saveAvatar()}
+                disabled={!hasChanges || saveBusy || uploadBusy}
+                className="min-w-[132px] rounded-2xl bg-violet-700 px-6 py-2.5 text-xs font-black text-white transition hover:bg-violet-800 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400"
+              >
+                {saveBusy ? "در حال ذخیره…" : "ذخیره آواتار"}
               </button>
             </div>
           </div>
@@ -1130,7 +1166,6 @@ function AccountAvatarModal({
     document.body,
   );
 }
-
 
 type CreatorVerificationState = "loading" | "not_started" | "pending" | "verified" | "rejected";
 type CreatorVerificationSnapshot = {
@@ -1526,8 +1561,6 @@ export default function AccountDashboardPanel() {
   );
 
   const userName = form.name.trim() || user?.name?.trim() || "—";
-  const baseSelected = selectedAvatarId.replace(/:i$/, "");
-  const showInitials = selectedAvatarId.endsWith(":i");
   const avatarName = form.name.trim() || user?.name || "";
   async function updateSetting(key: keyof AccountPreferences) {
     if (settingBusy) return;
@@ -1867,48 +1900,87 @@ export default function AccountDashboardPanel() {
     setEmailFeedback(null);
   }
 
-  const handleSelectAvatar = async (id: string) => {
-    const normalizedId = normalizeReadyAvatarId(id);
-    if (!normalizedId || avatarSaving) return;
-    const previousId = selectedAvatarId;
-    const previousUploadedAvatar = uploadedAvatar;
+  const saveSelectedAvatar = async (avatar: string) => {
+    if (avatarSaving) return false;
+    const normalizedReadyId = normalizeReadyAvatarId(avatar);
+    const avatarValue = normalizedReadyId ?? avatar.trim();
+    if (!avatarValue) return false;
+
     setAvatarSaving(true);
-    setSelectedAvatarId(normalizedId);
-    setUploadedAvatar(null);
-    const saved = await saveProfile({ avatar: normalizedId });
-    if (!saved) {
-      setSelectedAvatarId(previousId);
-      setUploadedAvatar(previousUploadedAvatar);
+    try {
+      const response = await fetch("/api/auth/profile", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ avatar: avatarValue }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        showDashboardToast({
+          type: "error",
+          title: "ذخیره آواتار ناموفق بود",
+          description: data.message || "نتوانستیم تصویر پروفایل را ذخیره کنیم.",
+        });
+        return false;
+      }
+
+      const savedAvatar = typeof data.user?.avatar === "string"
+        ? data.user.avatar.trim()
+        : avatarValue;
+      const isUrl = savedAvatar.startsWith("/") || savedAvatar.startsWith("http") || savedAvatar.startsWith("data:");
+      if (isUrl) {
+        setUploadedAvatar(savedAvatar);
+      } else {
+        const savedReadyId = normalizeReadyAvatarId(savedAvatar);
+        if (!savedReadyId) return false;
+        setSelectedAvatarId(savedReadyId);
+        setUploadedAvatar(null);
+      }
+      showDashboardToast({ type: "success", title: "آواتار ذخیره شد" });
+      await refresh();
+      return true;
+    } catch {
+      showDashboardToast({
+        type: "error",
+        title: "ذخیره آواتار ناموفق بود",
+        description: "اتصال اینترنت را بررسی کن و دوباره تلاش کن.",
+      });
+      return false;
+    } finally {
+      setAvatarSaving(false);
     }
-    setAvatarSaving(false);
   };
-  const handleToggleInitials = (v: boolean) => {
-    const a = avatarById(baseSelected);
-    if (!a || a.image) return; // فقط روی آواتارهای گرادینتی اثر دارد
-    void handleSelectAvatar(v ? `${baseSelected}:i` : baseSelected);
-  };
-  // آواتارِ کراپ‌شده را واقعاً آپلود و ذخیره می‌کند.
+
+  // عکس برش‌خورده فقط بارگذاری و برای پیش‌نمایش آماده می‌شود؛
+  // اتصال آن به حساب بعد از زدن دکمه «ذخیره آواتار» انجام می‌شود.
   const uploadCroppedAvatar = async (blob: Blob) => {
-    const fd = new FormData();
-    fd.append("file", new File([blob], "avatar.jpg", { type: "image/jpeg" }));
-    fd.append("kind", "image");
-    const up = await fetch("/api/upload", {
-      method: "POST",
-      body: fd,
-      credentials: "include",
-    });
-    const upData = await up.json();
-    if (!up.ok) {
-      const message = upData.message ?? "آپلود ناموفق بود.";
+    const formData = new FormData();
+    formData.append("file", new File([blob], "avatar.jpg", { type: "image/jpeg" }));
+    formData.append("kind", "image");
+    try {
+      const response = await fetch("/api/upload", {
+        method: "POST",
+        body: formData,
+        credentials: "include",
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || typeof data.url !== "string") {
+        showDashboardToast({
+          type: "error",
+          title: "آپلود آواتار ناموفق بود",
+          description: data.message || "نتوانستیم تصویر را بارگذاری کنیم.",
+        });
+        return null;
+      }
+      return data.url as string;
+    } catch {
       showDashboardToast({
         type: "error",
         title: "آپلود آواتار ناموفق بود",
-        description: message,
+        description: "اتصال اینترنت را بررسی کن و دوباره تلاش کن.",
       });
-      return;
+      return null;
     }
-    const saved = await saveProfile({ avatar: upData.url as string });
-    if (saved) setUploadedAvatar(upData.url as string);
   };
 
   const completion = user?.profileCompletion ?? 0;
@@ -2292,12 +2364,10 @@ export default function AccountDashboardPanel() {
           selectedAvatarId={selectedAvatarId}
           uploadedAvatar={uploadedAvatar}
           name={avatarName}
-          showInitials={showInitials}
-          onToggleInitials={handleToggleInitials}
-          onSelectAvatar={handleSelectAvatar}
+          onSaveAvatar={saveSelectedAvatar}
           onUploadCropped={uploadCroppedAvatar}
           onClose={() => setAvatarModalOpen(false)}
-          selectBusy={avatarSaving}
+          saveBusy={avatarSaving}
         />
       ) : null}
     </div>
