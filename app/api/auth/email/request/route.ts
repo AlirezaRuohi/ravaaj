@@ -23,15 +23,40 @@ const otpIdentity = (userId: string, email: string) =>
   `account-email:${userId}:${email}`;
 
 export async function POST(request: Request) {
-  if (!isAccountEmailVerificationEnabled()) return NextResponse.json({ message: "سرویس ارسال ایمیل هنوز تنظیم نشده است. RESEND_API_KEY و EMAIL_OTP_FROM را در محیط Production ثبت کن." }, { status: 503 });
+  if (!isAccountEmailVerificationEnabled())
+    return NextResponse.json(
+      {
+        title: "ارسال کد در دسترس نیست",
+        message: "فعلاً امکان ارسال کد تأیید وجود ندارد.",
+        suggestion: "کمی بعد دوباره تلاش کن یا با پشتیبانی تماس بگیر.",
+        errorCode: "EMAIL_DELIVERY_DISABLED",
+      },
+      { status: 503 },
+    );
   const userId = await getSessionUserId();
   if (!userId)
-    return NextResponse.json({ message: "ابتدا وارد شو." }, { status: 401 });
+    return NextResponse.json(
+      {
+        title: "دوباره وارد حساب شو",
+        message: "ورودت منقضی شده است.",
+        suggestion: "صفحه را تازه کن و دوباره وارد شو.",
+        errorCode: "AUTH_REQUIRED",
+      },
+      { status: 401 },
+    );
 
   const body = await request.json().catch(() => ({}));
   const email = normalizeEmail(body.email);
   if (!isEmail(email))
-    return NextResponse.json({ message: "ایمیل معتبر نیست." }, { status: 400 });
+    return NextResponse.json(
+      {
+        title: "ایمیل را بررسی کن",
+        message: "آدرس ایمیل درست نیست.",
+        suggestion: "ایمیل را مانند name@example.com وارد کن.",
+        errorCode: "EMAIL_INVALID",
+      },
+      { status: 400 },
+    );
 
   const user = await prisma.user.findUnique({
     where: { id: userId },
@@ -39,7 +64,12 @@ export async function POST(request: Request) {
   });
   if (!user)
     return NextResponse.json(
-      { message: "حساب کاربری پیدا نشد." },
+      {
+        title: "حساب پیدا نشد",
+        message: "اطلاعات حسابت در دسترس نیست.",
+        suggestion: "صفحه را تازه کن و دوباره وارد شو.",
+        errorCode: "ACCOUNT_NOT_FOUND",
+      },
       { status: 404 },
     );
   if (user.email === email && user.emailVerifiedAt) {
@@ -78,7 +108,12 @@ export async function POST(request: Request) {
       error instanceof Error ? error.message : error,
     );
     return NextResponse.json(
-      { message: "ارسال کد ایمیل انجام نشد." },
+      {
+        title: "کد ارسال نشد",
+        message: "در ارسال ایمیل مشکلی پیش آمد.",
+        suggestion: "کمی بعد دوباره تلاش کن.",
+        errorCode: "EMAIL_DELIVERY_FAILED",
+      },
       { status: 503 },
     );
   }

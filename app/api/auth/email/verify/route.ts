@@ -58,9 +58,9 @@ function accountLinkFailure(error: unknown, requestId: string) {
   if (code === "P2028" || code === "P2034") {
     return jsonAccountLinkFailure(
       {
-        title: "ثبت ایمیل موقتاً انجام نشد",
-        message: "کد تأیید درست بود، اما نتوانستیم ثبت ایمیل را کامل کنیم.",
-        suggestion: "چند لحظه دیگر همین کد را دوباره وارد کن.",
+        title: "ثبت ایمیل انجام نشد",
+        message: "کد درست بود، اما ثبت ایمیل کامل نشد.",
+        suggestion: "چند ثانیه دیگر دوباره همین کد را ثبت کن.",
         errorCode: "ACCOUNT_LINK_RETRY",
         requestId,
         reason: "DATABASE_BUSY",
@@ -72,8 +72,8 @@ function accountLinkFailure(error: unknown, requestId: string) {
   if (code === "P2002") {
     return jsonAccountLinkFailure(
       {
-        title: "این ایمیل قبلاً استفاده شده است",
-        message: "این ایمیل به یک حساب دیگر متصل است و نمی‌توانیم آن را خودکار به این حساب اضافه کنیم.",
+        title: "این ایمیل به حساب دیگری متصل است",
+        message: "نمی‌توانیم این ایمیل را خودکار به حساب فعلی وصل کنیم.",
         suggestion: "با همان ایمیل وارد حساب قبلی شو یا از پشتیبانی کمک بگیر.",
         errorCode: "ACCOUNT_LINK_CONFLICT",
         requestId,
@@ -86,9 +86,9 @@ function accountLinkFailure(error: unknown, requestId: string) {
   if (code === "P2021" || code === "P2022") {
     return jsonAccountLinkFailure(
       {
-        title: "ثبت ایمیل فعلاً انجام نشد",
-        message: "کد تأیید درست بود، اما در حال حاضر نتوانستیم ایمیل را به حسابت وصل کنیم.",
-        suggestion: "کمی بعد دوباره تلاش کن. اگر مشکل ادامه داشت، شناسه پیگیری را برای پشتیبانی بفرست.",
+        title: "ثبت ایمیل انجام نشد",
+        message: "کد درست بود، اما ذخیره ایمیل با مشکل روبه‌رو شد.",
+        suggestion: "کمی بعد دوباره تلاش کن. اگر تکرار شد، شناسه پیگیری را برای پشتیبانی بفرست.",
         errorCode: "ACCOUNT_LINK_SCHEMA",
         requestId,
         reason: "ACCOUNT_LINK_STORAGE_UNAVAILABLE",
@@ -100,8 +100,8 @@ function accountLinkFailure(error: unknown, requestId: string) {
   return jsonAccountLinkFailure(
     {
       title: "ثبت ایمیل انجام نشد",
-      message: "کد تأیید درست بود، اما نتوانستیم ایمیل را به حسابت اضافه کنیم.",
-      suggestion: "دوباره تلاش کن. اگر مشکل ادامه داشت، شناسه پیگیری را برای پشتیبانی بفرست.",
+      message: "کد درست بود، اما نتوانستیم ایمیل را ذخیره کنیم.",
+      suggestion: "دوباره تلاش کن. اگر تکرار شد، شناسه پیگیری را برای پشتیبانی بفرست.",
       errorCode: "ACCOUNT_LINK_FAILED",
       requestId,
       reason: "UNEXPECTED_ACCOUNT_LINK_FAILURE",
@@ -114,9 +114,9 @@ export async function POST(request: Request) {
   if (!isAccountEmailVerificationEnabled()) {
     return NextResponse.json(
       {
-        title: "ثبت ایمیل موقتاً در دسترس نیست",
-        message: "در حال حاضر امکان ارسال کد تأیید ایمیل وجود ندارد.",
-        suggestion: "کمی بعد دوباره تلاش کن. اگر مشکل ادامه داشت، با پشتیبانی تماس بگیر.",
+        title: "ثبت ایمیل در دسترس نیست",
+        message: "فعلاً امکان تأیید ایمیل وجود ندارد.",
+        suggestion: "کمی بعد دوباره تلاش کن یا با پشتیبانی تماس بگیر.",
         errorCode: "EMAIL_DELIVERY_DISABLED",
       },
       { status: 503 },
@@ -127,9 +127,9 @@ export async function POST(request: Request) {
   if (!userId)
     return NextResponse.json(
       {
-        title: "نشست کاربری منقضی شده است",
-        message: "برای اتصال ایمیل باید دوباره وارد حساب شوی.",
-        suggestion: "صفحه را تازه کن و دوباره وارد شو؛ سپس کد ایمیل را درخواست کن.",
+        title: "دوباره وارد حساب شو",
+        message: "ورودت منقضی شده است.",
+        suggestion: "صفحه را تازه کن و دوباره وارد شو.",
         errorCode: "AUTH_REQUIRED",
       },
       { status: 401 },
@@ -140,9 +140,9 @@ export async function POST(request: Request) {
   if (!isEmail(email))
     return NextResponse.json(
       {
-        title: "نشانی ایمیل معتبر نیست",
-        message: "ایمیل واردشده ساختار درستی ندارد.",
-        suggestion: "نشانی ایمیل را بدون فاصله و مانند name@example.com وارد کن.",
+        title: "ایمیل را بررسی کن",
+        message: "آدرس ایمیل درست نیست.",
+        suggestion: "ایمیل را مانند name@example.com وارد کن.",
         errorCode: "EMAIL_INVALID",
       },
       { status: 400 },
@@ -152,9 +152,9 @@ export async function POST(request: Request) {
   if (!code.ok)
     return NextResponse.json(
       {
-        title: "کد تأیید کامل نیست",
-        message: code.message,
-        suggestion: "کد پنج‌رقمی داخل ایمیل را کامل وارد کن.",
+        title: "کد را کامل وارد کن",
+        message: "کد تأیید باید پنج رقم باشد.",
+        suggestion: "کد داخل آخرین ایمیل رواج را وارد کن.",
         errorCode: "OTP_FORMAT_INVALID",
       },
       { status: 400 },
@@ -176,8 +176,10 @@ export async function POST(request: Request) {
   if (!verification.ok)
     return NextResponse.json(
       {
-        title: "کد تأیید پذیرفته نشد",
-        message: verification.message,
+        title: verification.message.includes("منقضی") ? "کد منقضی شده است" : "کد درست نیست",
+        message: verification.message.includes("منقضی")
+          ? "زمان استفاده از این کد تمام شده است."
+          : "کدی که وارد کردی با آخرین کد ارسال‌شده مطابقت ندارد.",
         suggestion: verification.message.includes("منقضی") || verification.message.includes("دوباره کد بگیر")
           ? "یک کد جدید درخواست کن و فقط آخرین کد ارسال‌شده را وارد کن."
           : "کد داخل آخرین ایمیل رواج را دوباره بررسی کن.",
@@ -211,8 +213,8 @@ export async function POST(request: Request) {
         await deleteOtp(identity);
         return NextResponse.json(
           {
-            title: "این ایمیل به بررسی نیاز دارد",
-            message: "این ایمیل به یک حساب دیگر متصل است و برای حفظ اطلاعات، اتصال خودکار انجام نشد.",
+            title: "این ایمیل به حساب دیگری متصل است",
+            message: "برای حفظ اطلاعات حساب‌ها، اتصال خودکار انجام نشد.",
             suggestion: ticket?.id
               ? `درخواست بررسی پشتیبانی با شناسه ${ticket.id} ساخته شد.`
               : "درخواست را از بخش پشتیبانی پیگیری کن.",
@@ -226,9 +228,9 @@ export async function POST(request: Request) {
       await deleteOtp(identity);
       return NextResponse.json(
         {
-          title: "اتصال ایمیل به بررسی نیاز دارد",
-          message: "این ایمیل به اطلاعات یک حساب دیگر مرتبط است و اتصال خودکار آن کامل نشد.",
-          suggestion: "اطلاعات هیچ حسابی حذف نشده است. برای بررسی، این مورد را از بخش پشتیبانی پیگیری کن.",
+          title: "این ایمیل به حساب دیگری متصل است",
+          message: "اتصال این ایمیل باید توسط پشتیبانی بررسی شود.",
+          suggestion: "هیچ اطلاعاتی حذف نشده است. از بخش پشتیبانی پیگیری کن.",
           errorCode: "ACCOUNT_LINK_CONFLICT",
           requiresSupport: true,
         },

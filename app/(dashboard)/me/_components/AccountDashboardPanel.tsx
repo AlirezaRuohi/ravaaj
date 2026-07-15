@@ -266,6 +266,14 @@ function EditableField({
 }
 
 
+function normalizeLocationSearch(value: string) {
+  return value
+    .trim()
+    .toLowerCase()
+    .replace(/ي/g, "ی")
+    .replace(/ك/g, "ک");
+}
+
 function BeautifulLocationSelect({
   label,
   value,
@@ -284,22 +292,78 @@ function BeautifulLocationSelect({
   disabled?: boolean;
 }) {
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const popoverRef = useRef<HTMLDivElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const [popoverPosition, setPopoverPosition] = useState<{
+    left: number;
+    top: number;
+    width: number;
+    maxHeight: number;
+  } | null>(null);
 
   const filteredOptions = useMemo(() => {
-    const normalizedQuery = query.trim();
+    const normalizedQuery = normalizeLocationSearch(query);
     if (!normalizedQuery) return [...options];
-    return options.filter((option) => option.includes(normalizedQuery));
+    return options.filter((option) =>
+      normalizeLocationSearch(option).includes(normalizedQuery),
+    );
   }, [options, query]);
+
+  function readPopoverPosition() {
+    const trigger = triggerRef.current;
+    if (!trigger) return null;
+
+    const rect = trigger.getBoundingClientRect();
+    const viewportPadding = 10;
+    const desiredHeight = 286;
+    const availableBelow = window.innerHeight - rect.bottom - viewportPadding;
+    const availableAbove = rect.top - viewportPadding;
+    const openAbove = availableBelow < 210 && availableAbove > availableBelow;
+    const availableHeight = openAbove ? availableAbove : availableBelow;
+    const maxHeight = Math.max(176, Math.min(desiredHeight, availableHeight - 8));
+    const width = Math.min(rect.width, window.innerWidth - viewportPadding * 2);
+    const left = Math.min(
+      Math.max(viewportPadding, rect.left),
+      window.innerWidth - width - viewportPadding,
+    );
+    const top = openAbove
+      ? Math.max(viewportPadding, rect.top - maxHeight - 8)
+      : Math.min(window.innerHeight - maxHeight - viewportPadding, rect.bottom + 8);
+
+    return { left, top, width, maxHeight };
+  }
+
+  function closePopover() {
+    setOpen(false);
+    setQuery("");
+    setPopoverPosition(null);
+  }
+
+  function togglePopover() {
+    if (disabled) return;
+    if (open) {
+      closePopover();
+      return;
+    }
+    setPopoverPosition(readPopoverPosition());
+    setQuery("");
+    setOpen(true);
+  }
 
   useEffect(() => {
     if (!open) return undefined;
     const handlePointerDown = (event: MouseEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) {
+      const target = event.target as Node;
+      if (
+        !rootRef.current?.contains(target)
+        && !popoverRef.current?.contains(target)
+      ) {
         setOpen(false);
         setQuery("");
+        setPopoverPosition(null);
       }
     };
     document.addEventListener("mousedown", handlePointerDown);
@@ -315,19 +379,93 @@ function BeautifulLocationSelect({
     return () => window.cancelAnimationFrame(frameId);
   }, [open]);
 
+  useEffect(() => {
+    if (!open) return undefined;
+    const syncPosition = () => {
+      const nextPosition = readPopoverPosition();
+      if (nextPosition) setPopoverPosition(nextPosition);
+    };
+    window.addEventListener("resize", syncPosition);
+    window.addEventListener("scroll", syncPosition, true);
+    return () => {
+      window.removeEventListener("resize", syncPosition);
+      window.removeEventListener("scroll", syncPosition, true);
+    };
+  }, [open]);
+
   const displayValue = value || placeholder;
+  const popover = open && popoverPosition
+    ? createPortal(
+        <div
+          ref={popoverRef}
+          role="listbox"
+          aria-label={`انتخاب ${label}`}
+          className="fixed z-[120] flex overflow-hidden rounded-[20px] border border-slate-200 bg-white shadow-[0_22px_60px_rgba(15,23,42,0.18)]"
+          style={{
+            left: popoverPosition.left,
+            top: popoverPosition.top,
+            width: popoverPosition.width,
+            maxHeight: popoverPosition.maxHeight,
+          }}
+        >
+          <div className="flex min-h-0 w-full flex-col p-2.5">
+            <label className="flex h-10 shrink-0 items-center gap-2 rounded-[14px] border border-slate-200 bg-slate-50 px-3 transition focus-within:border-violet-300 focus-within:bg-white focus-within:ring-4 focus-within:ring-violet-100">
+              <Search className="h-4 w-4 shrink-0 text-slate-400" />
+              <input
+                ref={searchInputRef}
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder={`جست‌وجوی ${label}`}
+                className="h-full min-w-0 flex-1 bg-transparent text-sm font-bold text-slate-700 outline-none placeholder:text-slate-400"
+              />
+            </label>
+
+            <div className="mt-2 grid min-h-0 flex-1 gap-1.5 overflow-y-auto overscroll-contain pr-0.5">
+              {filteredOptions.length ? (
+                filteredOptions.map((option) => {
+                  const selected = option === value;
+                  return (
+                    <button
+                      key={option}
+                      type="button"
+                      role="option"
+                      aria-selected={selected}
+                      onClick={() => {
+                        onChange(option);
+                        closePopover();
+                      }}
+                      className={cn(
+                        "flex min-h-10 w-full items-center justify-between gap-3 rounded-[13px] px-3 py-2 text-right text-sm font-bold transition",
+                        selected
+                          ? "bg-violet-50 text-violet-700"
+                          : "text-slate-700 hover:bg-slate-50",
+                      )}
+                    >
+                      <span className="truncate">{option}</span>
+                      {selected ? <CheckCircle2 className="h-4 w-4 shrink-0" /> : null}
+                    </button>
+                  );
+                })
+              ) : (
+                <div className="rounded-[13px] bg-slate-50 px-3 py-4 text-center text-sm font-bold text-slate-400">
+                  موردی پیدا نشد
+                </div>
+              )}
+            </div>
+          </div>
+        </div>,
+        document.body,
+      )
+    : null;
 
   return (
     <div ref={rootRef} className="relative block text-right">
       <span className="mb-2 block text-xs font-black text-slate-600">{label}</span>
       <button
+        ref={triggerRef}
         type="button"
         disabled={disabled}
-        onClick={() => {
-          if (disabled) return;
-          setOpen((current) => !current);
-          setQuery("");
-        }}
+        onClick={togglePopover}
         className={cn(
           "relative flex h-[54px] w-full items-center gap-3 rounded-[22px] border bg-white px-4 text-right shadow-[0_10px_28px_rgba(76,29,149,0.035)] transition focus-visible:outline-none focus-visible:ring-4",
           disabled
@@ -350,65 +488,7 @@ function BeautifulLocationSelect({
         </span>
         <ChevronDown className={cn("h-4 w-4 shrink-0 text-slate-400 transition", open && "rotate-180")} />
       </button>
-
-      {open ? (
-        <div className="absolute inset-x-0 z-30 mt-2 overflow-hidden rounded-[24px] border border-violet-100 bg-white shadow-[0_22px_60px_rgba(15,23,42,0.16)]">
-          <div className="border-b border-slate-100 p-3">
-            <label className="flex h-11 items-center gap-2 rounded-[16px] border border-slate-200 bg-slate-50 px-3 focus-within:border-violet-300 focus-within:bg-white focus-within:ring-4 focus-within:ring-violet-100">
-              <Search className="h-4 w-4 shrink-0 text-slate-400" />
-              <input
-                ref={searchInputRef}
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder={`جست‌وجوی ${label}`}
-                className="h-full min-w-0 flex-1 bg-transparent text-sm font-bold text-slate-700 outline-none placeholder:text-slate-400"
-              />
-            </label>
-          </div>
-          <div className="max-h-64 overflow-y-auto p-2">
-            <button
-              type="button"
-              onClick={() => {
-                onChange("");
-                setOpen(false);
-                setQuery("");
-              }}
-              className={cn(
-                "flex w-full items-center justify-between rounded-[16px] px-3 py-2.5 text-right text-sm font-bold transition hover:bg-violet-50",
-                !value ? "bg-violet-50 text-violet-700" : "text-slate-500",
-              )}
-            >
-              <span>{placeholder}</span>
-              {!value ? <CheckCircle2 className="h-4 w-4" /> : null}
-            </button>
-            {filteredOptions.length ? (
-              filteredOptions.map((option) => {
-                const selected = option === value;
-                return (
-                  <button
-                    key={option}
-                    type="button"
-                    onClick={() => {
-                      onChange(option);
-                      setOpen(false);
-                      setQuery("");
-                    }}
-                    className={cn(
-                      "flex w-full items-center justify-between rounded-[16px] px-3 py-2.5 text-right text-sm font-bold transition hover:bg-violet-50",
-                      selected ? "bg-violet-50 text-violet-700" : "text-slate-700",
-                    )}
-                  >
-                    <span className="truncate">{option}</span>
-                    {selected ? <CheckCircle2 className="h-4 w-4 shrink-0" /> : null}
-                  </button>
-                );
-              })
-            ) : (
-              <div className="px-3 py-5 text-center text-sm font-bold text-slate-400">موردی پیدا نشد.</div>
-            )}
-          </div>
-        </div>
-      ) : null}
+      {popover}
     </div>
   );
 }
@@ -1000,6 +1080,34 @@ type EmailFeedback = {
   requestId?: string;
 } | null;
 
+function emailFeedbackFromPayload(
+  payload: unknown,
+  fallbackTitle: string,
+  fallbackMessage: string,
+): NonNullable<EmailFeedback> {
+  const data = payload && typeof payload === "object"
+    ? payload as Record<string, unknown>
+    : {};
+  return {
+    title:
+      typeof data.title === "string" && data.title.trim()
+        ? data.title.trim()
+        : fallbackTitle,
+    message:
+      typeof data.message === "string" && data.message.trim()
+        ? data.message.trim()
+        : fallbackMessage,
+    suggestion:
+      typeof data.suggestion === "string" && data.suggestion.trim()
+        ? data.suggestion.trim()
+        : undefined,
+    requestId:
+      typeof data.requestId === "string" && data.requestId.trim()
+        ? data.requestId.trim()
+        : undefined,
+  };
+}
+
 function EmailVerificationModal({
   open,
   onClose,
@@ -1054,13 +1162,13 @@ function EmailVerificationModal({
               </span>
               <div className="min-w-0">
                 <h2 id="account-email-dialog-title" className="text-lg font-black text-slate-950">
-                  {step === "code" ? "تأیید ایمیل" : "ثبت ایمیل حساب"}
+                  {step === "code" ? "تأیید ایمیل" : "افزودن ایمیل"}
                 </h2>
-                <p className="mt-1 text-xs font-bold leading-6 text-slate-500">
-                  {step === "code"
-                    ? "کد پنج‌رقمی ارسال‌شده را وارد کن."
-                    : "ایمیل برای بازیابی حساب و دریافت پیام‌های مهم استفاده می‌شود."}
-                </p>
+                {step === "code" ? (
+                  <p className="mt-1 text-xs font-bold text-slate-500">
+                    کد ارسال‌شده را وارد کن.
+                  </p>
+                ) : null}
               </div>
             </div>
             <button
@@ -1411,7 +1519,20 @@ export default function AccountDashboardPanel() {
         body: JSON.stringify({ email: normalizedEmail }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(typeof data.message === "string" ? data.message : "ارسال کد ناموفق بود.");
+      if (!res.ok) {
+        const feedback = emailFeedbackFromPayload(
+          data,
+          "کد ارسال نشد",
+          "در ارسال ایمیل مشکلی پیش آمد.",
+        );
+        setEmailFeedback(feedback);
+        showDashboardToast({
+          type: "error",
+          title: feedback.title,
+          description: feedback.message,
+        });
+        return;
+      }
       if (data.alreadyVerified) {
         setEmailStep("idle");
         setEmailCode("");
@@ -1436,10 +1557,18 @@ export default function AccountDashboardPanel() {
         title: "کد تأیید ارسال شد",
         description: `کد پنج‌رقمی به ${normalizedEmail} فرستاده شد.`,
       });
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "دوباره تلاش کن.";
-      setEmailFeedback({ title: "ارسال کد انجام نشد", message });
-      showDashboardToast({ type: "error", title: "ارسال کد انجام نشد", description: message });
+    } catch {
+      const feedback = {
+        title: "ارتباط برقرار نشد",
+        message: "به سرور دسترسی نداریم.",
+        suggestion: "اتصال اینترنت را بررسی کن و دوباره تلاش کن.",
+      };
+      setEmailFeedback(feedback);
+      showDashboardToast({
+        type: "error",
+        title: feedback.title,
+        description: feedback.message,
+      });
     } finally {
       setEmailBusy(false);
     }
@@ -1466,24 +1595,11 @@ export default function AccountDashboardPanel() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        const feedback = {
-          title:
-            typeof data.title === "string" && data.title.trim()
-              ? data.title.trim()
-              : "تأیید ایمیل انجام نشد",
-          message:
-            typeof data.message === "string" && data.message.trim()
-              ? data.message.trim()
-              : "در تأیید ایمیل خطایی رخ داد.",
-          suggestion:
-            typeof data.suggestion === "string" && data.suggestion.trim()
-              ? data.suggestion.trim()
-              : undefined,
-          requestId:
-            typeof data.requestId === "string" && data.requestId.trim()
-              ? data.requestId.trim()
-              : undefined,
-        };
+        const feedback = emailFeedbackFromPayload(
+          data,
+          "ثبت ایمیل انجام نشد",
+          "نتوانستیم ایمیل را ثبت کنیم.",
+        );
         setEmailFeedback(feedback);
         showDashboardToast({
           type: "error",
@@ -1505,10 +1621,18 @@ export default function AccountDashboardPanel() {
         title: "ایمیل تأیید شد",
         description: "ایمیل با موفقیت به حساب کاربری متصل شد.",
       });
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "دوباره تلاش کن.";
-      setEmailFeedback({ title: "تأیید ایمیل انجام نشد", message });
-      showDashboardToast({ type: "error", title: "تأیید ایمیل انجام نشد", description: message });
+    } catch {
+      const feedback = {
+        title: "ارتباط برقرار نشد",
+        message: "به سرور دسترسی نداریم.",
+        suggestion: "اتصال اینترنت را بررسی کن و دوباره تلاش کن.",
+      };
+      setEmailFeedback(feedback);
+      showDashboardToast({
+        type: "error",
+        title: feedback.title,
+        description: feedback.message,
+      });
     } finally {
       setEmailBusy(false);
     }
