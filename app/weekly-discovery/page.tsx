@@ -260,10 +260,31 @@ async function fetchWeeklyCardImage(payload: WeeklyCardExportPayload) {
 
   if (!response.ok) {
     const message = await response.text().catch(() => "");
-    throw new Error(message || "Weekly card image export failed.");
+    throw new Error(message || "ساخت تصویر کارت انجام نشد.");
   }
 
-  return response.blob();
+  const contentType = response.headers
+    .get("content-type")
+    ?.split(";", 1)[0]
+    ?.trim()
+    .toLowerCase();
+  if (contentType !== "image/png") {
+    const message = await response.text().catch(() => "");
+    throw new Error(
+      message || "سرور فایل تصویری معتبر برنگرداند. دوباره تلاش کن.",
+    );
+  }
+
+  const blob = await response.blob();
+  const signature = new Uint8Array(await blob.slice(0, 8).arrayBuffer());
+  const validPngSignature = [137, 80, 78, 71, 13, 10, 26, 10].every(
+    (byte, index) => signature[index] === byte,
+  );
+  if (!validPngSignature) {
+    throw new Error("فایل تصویر ساخته‌شده معتبر نیست. دوباره تلاش کن.");
+  }
+
+  return blob;
 }
 
 function downloadBlob(blob: Blob, fileName: string) {
