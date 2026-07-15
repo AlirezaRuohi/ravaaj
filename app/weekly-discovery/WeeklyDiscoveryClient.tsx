@@ -234,54 +234,237 @@ type WeeklyCardImage = {
   mimeType: string;
 };
 
-// ساختِ تصویرِ کارت سمتِ سرور می‌تواند کند یا (در محیطی بدونِ مرورگرِ Playwright) معلق بماند.
-// بدونِ timeout، fetch هرگز settle نمی‌شود و دکمه برای همیشه روی «در حال ساخت...» می‌چرخد
-// بدون اینکه هیچ خطایی به کاربر نشان داده شود. این سقفِ زمانی تضمین می‌کند که درخواست
-// همیشه یا موفق می‌شود یا با خطای قابل‌نمایش شکست می‌خورد.
 const WEEKLY_DISCOVERY_LOAD_TIMEOUT_MS = 12000;
-const WEEKLY_CARD_IMAGE_TIMEOUT_MS = 45000;
+const WEEKLY_CARD_WIDTH = 920;
+const WEEKLY_CARD_HEIGHT = 1180;
+const WEEKLY_CARD_SCALE = 2;
+const WEEKLY_CARD_FONT = 'Tahoma, "Segoe UI", "Noto Sans Arabic", Arial, sans-serif';
 
-async function fetchWeeklyCardImage(payload: WeeklyCardExportPayload) {
-  const controller = new AbortController();
-  const timeout = window.setTimeout(
-    () => controller.abort(),
-    WEEKLY_CARD_IMAGE_TIMEOUT_MS,
+function drawRoundedRect(
+  context: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  radius: number,
+  fill: string | CanvasGradient,
+  stroke?: string,
+  lineWidth = 1,
+) {
+  const safeRadius = Math.min(radius, width / 2, height / 2);
+  context.beginPath();
+  context.moveTo(x + safeRadius, y);
+  context.arcTo(x + width, y, x + width, y + height, safeRadius);
+  context.arcTo(x + width, y + height, x, y + height, safeRadius);
+  context.arcTo(x, y + height, x, y, safeRadius);
+  context.arcTo(x, y, x + width, y, safeRadius);
+  context.closePath();
+  context.fillStyle = fill;
+  context.fill();
+  if (stroke) {
+    context.strokeStyle = stroke;
+    context.lineWidth = lineWidth;
+    context.stroke();
+  }
+}
+
+function setWeeklyCardFont(
+  context: CanvasRenderingContext2D,
+  size: number,
+  weight: number | string,
+) {
+  context.font = `${weight} ${size}px ${WEEKLY_CARD_FONT}`;
+}
+
+function fitText(
+  context: CanvasRenderingContext2D,
+  value: string,
+  maxWidth: number,
+) {
+  if (context.measureText(value).width <= maxWidth) return value;
+  let shortened = value;
+  while (shortened.length > 1 && context.measureText(`${shortened}…`).width > maxWidth) {
+    shortened = shortened.slice(0, -1).trimEnd();
+  }
+  return `${shortened}…`;
+}
+
+function drawCenteredText(
+  context: CanvasRenderingContext2D,
+  value: string,
+  x: number,
+  y: number,
+  color: string,
+) {
+  context.fillStyle = color;
+  context.textAlign = "center";
+  context.fillText(value, x, y);
+}
+
+function drawRightText(
+  context: CanvasRenderingContext2D,
+  value: string,
+  x: number,
+  y: number,
+  color: string,
+  maxWidth: number,
+) {
+  context.fillStyle = color;
+  context.textAlign = "right";
+  context.fillText(fitText(context, value, maxWidth), x, y);
+}
+
+function drawWeeklyStat(
+  context: CanvasRenderingContext2D,
+  x: number,
+  label: string,
+  value: number,
+  fill: string,
+  color: string,
+) {
+  drawRoundedRect(context, x, 342, 168, 112, 26, fill);
+  setWeeklyCardFont(context, 18, 700);
+  drawCenteredText(context, label, x + 84, 384, "#64748B");
+  setWeeklyCardFont(context, 31, 900);
+  drawCenteredText(context, fa(value), x + 84, 430, color);
+}
+
+function drawWeeklyWinner(
+  context: CanvasRenderingContext2D,
+  item: WeeklyItem | undefined,
+  rank: number,
+  y: number,
+) {
+  drawRoundedRect(context, 92, y, 736, 164, 30, "#FFFFFF", "#EDE9FE", 2);
+
+  if (!item) {
+    setWeeklyCardFont(context, 23, 700);
+    drawCenteredText(
+      context,
+      "هنوز کشف دیگری برای این رتبه ثبت نشده است",
+      460,
+      y + 95,
+      "#94A3B8",
+    );
+    return;
+  }
+
+  const rankColor = rank === 1 ? "#F59E0B" : rank === 2 ? "#7C3AED" : "#10B981";
+  context.beginPath();
+  context.arc(754, y + 82, 42, 0, Math.PI * 2);
+  context.fillStyle = rankColor;
+  context.fill();
+  setWeeklyCardFont(context, 32, 900);
+  drawCenteredText(context, fa(rank), 754, y + 94, "#FFFFFF");
+
+  drawRoundedRect(context, 118, y + 30, 112, 40, 20, "#F5F3FF");
+  setWeeklyCardFont(context, 18, 800);
+  drawCenteredText(context, getWeeklyItemTypeLabel(item.type), 174, y + 57, "#6D28D9");
+
+  setWeeklyCardFont(context, 29, 900);
+  drawRightText(context, item.title, 690, y + 67, "#0F172A", 420);
+
+  setWeeklyCardFont(context, 18, 700);
+  drawRightText(
+    context,
+    `${fa(item.likes)} پسند  •  ${fa(item.views)} بازدید  •  ${fa(item.comments)} نظر`,
+    690,
+    y + 120,
+    "#64748B",
+    520,
+  );
+}
+
+async function canvasToPngBlob(canvas: HTMLCanvasElement) {
+  return new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob((blob) => {
+      if (blob) resolve(blob);
+      else reject(new Error("Weekly card canvas export failed."));
+    }, "image/png", 0.96);
+  });
+}
+
+async function renderWeeklyCardImage(payload: WeeklyCardExportPayload) {
+  if ("fonts" in document) {
+    await document.fonts.ready.catch(() => undefined);
+  }
+
+  const canvas = document.createElement("canvas");
+  canvas.width = WEEKLY_CARD_WIDTH * WEEKLY_CARD_SCALE;
+  canvas.height = WEEKLY_CARD_HEIGHT * WEEKLY_CARD_SCALE;
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("مرورگر امکان ساخت تصویر را ندارد.");
+
+  context.scale(WEEKLY_CARD_SCALE, WEEKLY_CARD_SCALE);
+  context.direction = "rtl";
+  context.textBaseline = "alphabetic";
+
+  const background = context.createLinearGradient(40, 20, 880, 1160);
+  background.addColorStop(0, "#F5F3FF");
+  background.addColorStop(0.48, "#FFFFFF");
+  background.addColorStop(1, "#FFF7ED");
+  drawRoundedRect(context, 0, 0, WEEKLY_CARD_WIDTH, WEEKLY_CARD_HEIGHT, 54, background);
+
+  context.beginPath();
+  context.arc(108, 118, 96, 0, Math.PI * 2);
+  context.fillStyle = "rgba(124,58,237,0.08)";
+  context.fill();
+  context.beginPath();
+  context.arc(824, 1050, 128, 0, Math.PI * 2);
+  context.fillStyle = "rgba(245,158,11,0.10)";
+  context.fill();
+
+  context.save();
+  context.shadowColor = "rgba(76,29,149,0.13)";
+  context.shadowBlur = 42;
+  context.shadowOffsetY = 20;
+  drawRoundedRect(context, 56, 54, 808, 1068, 46, "rgba(255,255,255,0.96)");
+  context.restore();
+  drawRoundedRect(context, 57, 55, 806, 1066, 45, "rgba(255,255,255,0)", "#DDD6FE", 2);
+
+  drawRoundedRect(context, 362, 92, 196, 54, 27, "#6D28D9");
+  setWeeklyCardFont(context, 25, 900);
+  drawCenteredText(context, "رواج", 460, 128, "#FFFFFF");
+  setWeeklyCardFont(context, 47, 900);
+  drawCenteredText(context, "کشف‌های واقعی این هفته", 460, 218, "#0F172A");
+  setWeeklyCardFont(context, 22, 800);
+  drawCenteredText(
+    context,
+    `${payload.period.label} • ${payload.period.dateRange}`,
+    460,
+    272,
+    "#6D28D9",
   );
 
-  let response: Response;
-  try {
-    response = await fetch("/api/weekly-card-image", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        ...payload,
-        exportPath: window.location.pathname,
-      }),
-      signal: controller.signal,
-    });
-  } catch (error) {
-    if (error instanceof DOMException && error.name === "AbortError") {
-      throw new Error("ساختِ تصویرِ کارت بیش از حد طول کشید.");
-    }
-    throw error;
-  } finally {
-    window.clearTimeout(timeout);
-  }
+  drawWeeklyStat(context, 92, "پسند", payload.totalLikes, "#FFF1F2", "#E11D48");
+  drawWeeklyStat(context, 276, "محصول", payload.productCount, "#F5F3FF", "#6D28D9");
+  drawWeeklyStat(context, 460, "ایده", payload.ideaCount, "#ECFDF5", "#059669");
+  drawWeeklyStat(context, 644, "همراهی", payload.campaignCount, "#FFFBEB", "#D97706");
 
-  if (!response.ok) {
-    const message = await response.text().catch(() => "");
-    throw new Error(message || "Weekly card image export failed.");
-  }
+  drawWeeklyWinner(context, payload.topThree[0], 1, 492);
+  drawWeeklyWinner(context, payload.topThree[1], 2, 674);
+  drawWeeklyWinner(context, payload.topThree[2], 3, 856);
 
-  const blob = await response.blob();
-  const contentType = response.headers.get("content-type")?.split(";")[0]?.trim() || blob.type || "image/png";
-  const isSvg = contentType === "image/svg+xml";
+  drawRoundedRect(context, 164, 1048, 592, 50, 25, "#F5F3FF");
+  setWeeklyCardFont(context, 18, 800);
+  drawCenteredText(
+    context,
+    payload.shareCount > 0
+      ? `${fa(payload.shareCount)} بار اشتراک‌گذاری ثبت‌شده`
+      : "هنوز اشتراکی برای این هفته ثبت نشده است",
+    460,
+    1081,
+    "#6D28D9",
+  );
+  context.direction = "ltr";
+  setWeeklyCardFont(context, 20, 800);
+  drawCenteredText(context, "rawag.ir/weekly-discovery", 460, 1142, "#475569");
+
+  const blob = await canvasToPngBlob(canvas);
   return {
     blob,
-    fileName: isSvg ? "ravaj-weekly-card.svg" : "ravaj-weekly-card.png",
-    mimeType: contentType,
+    fileName: "ravaj-weekly-card.png",
+    mimeType: "image/png",
   } satisfies WeeklyCardImage;
 }
 
@@ -1148,7 +1331,7 @@ function WeeklyShareCardSection({
   }
 
   function getCardImage() {
-    return fetchWeeklyCardImage({
+    return renderWeeklyCardImage({
       topThree,
       totalLikes,
       productCount,

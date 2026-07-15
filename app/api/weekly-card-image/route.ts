@@ -111,7 +111,7 @@ function winnerCard(item: CardItem | undefined, rank: number, y: number) {
   if (!item) {
     return `
       <rect x="92" y="${y}" width="736" height="164" rx="30" fill="#FFFFFF" stroke="#EDE9FE" stroke-width="2"/>
-      <text x="460" y="${y + 94}" text-anchor="middle" direction="rtl" unicode-bidi="plaintext" font-family="Tahoma, Arial, sans-serif" font-size="26" font-weight="700" fill="#94A3B8">هنوز کشف دیگری برای این رتبه ثبت نشده است</text>`;
+      <text x="460" y="${y + 94}" text-anchor="middle" direction="rtl" unicode-bidi="plaintext" font-family="Tahoma, Segoe UI, Noto Sans Arabic, DejaVu Sans, Arial, sans-serif" font-size="26" font-weight="700" fill="#94A3B8">هنوز کشف دیگری برای این رتبه ثبت نشده است</text>`;
   }
 
   const title = escapeXml(item.title);
@@ -122,18 +122,18 @@ function winnerCard(item: CardItem | undefined, rank: number, y: number) {
   return `
     <rect x="92" y="${y}" width="736" height="164" rx="30" fill="#FFFFFF" stroke="#EDE9FE" stroke-width="2"/>
     <circle cx="754" cy="${y + 82}" r="42" fill="${rankFill}"/>
-    <text x="754" y="${y + 95}" text-anchor="middle" font-family="Tahoma, Arial, sans-serif" font-size="34" font-weight="900" fill="#FFFFFF">${fa(rank)}</text>
+    <text x="754" y="${y + 95}" text-anchor="middle" font-family="Tahoma, Segoe UI, Noto Sans Arabic, DejaVu Sans, Arial, sans-serif" font-size="34" font-weight="900" fill="#FFFFFF">${fa(rank)}</text>
     <rect x="118" y="${y + 30}" width="112" height="40" rx="20" fill="#F5F3FF"/>
-    <text x="174" y="${y + 57}" text-anchor="middle" direction="rtl" unicode-bidi="plaintext" font-family="Tahoma, Arial, sans-serif" font-size="20" font-weight="800" fill="#6D28D9">${type}</text>
-    <text x="690" y="${y + 69}" text-anchor="end" direction="rtl" unicode-bidi="plaintext" font-family="Tahoma, Arial, sans-serif" font-size="30" font-weight="900" fill="#0F172A">${title}</text>
-    <text x="690" y="${y + 121}" text-anchor="end" direction="rtl" unicode-bidi="plaintext" font-family="Tahoma, Arial, sans-serif" font-size="20" font-weight="600" fill="#64748B">${stats}</text>`;
+    <text x="174" y="${y + 57}" text-anchor="middle" direction="rtl" unicode-bidi="plaintext" font-family="Tahoma, Segoe UI, Noto Sans Arabic, DejaVu Sans, Arial, sans-serif" font-size="20" font-weight="800" fill="#6D28D9">${type}</text>
+    <text x="690" y="${y + 69}" text-anchor="end" direction="rtl" unicode-bidi="plaintext" font-family="Tahoma, Segoe UI, Noto Sans Arabic, DejaVu Sans, Arial, sans-serif" font-size="30" font-weight="900" fill="#0F172A">${title}</text>
+    <text x="690" y="${y + 121}" text-anchor="end" direction="rtl" unicode-bidi="plaintext" font-family="Tahoma, Segoe UI, Noto Sans Arabic, DejaVu Sans, Arial, sans-serif" font-size="20" font-weight="600" fill="#64748B">${stats}</text>`;
 }
 
 function statBox(x: number, label: string, value: number, fill: string, text: string) {
   return `
     <rect x="${x}" y="342" width="168" height="112" rx="26" fill="${fill}"/>
-    <text x="${x + 84}" y="385" text-anchor="middle" direction="rtl" unicode-bidi="plaintext" font-family="Tahoma, Arial, sans-serif" font-size="19" font-weight="700" fill="#64748B">${escapeXml(label)}</text>
-    <text x="${x + 84}" y="429" text-anchor="middle" font-family="Tahoma, Arial, sans-serif" font-size="31" font-weight="900" fill="${text}">${fa(value)}</text>`;
+    <text x="${x + 84}" y="385" text-anchor="middle" direction="rtl" unicode-bidi="plaintext" font-family="Tahoma, Segoe UI, Noto Sans Arabic, DejaVu Sans, Arial, sans-serif" font-size="19" font-weight="700" fill="#64748B">${escapeXml(label)}</text>
+    <text x="${x + 84}" y="429" text-anchor="middle" font-family="Tahoma, Segoe UI, Noto Sans Arabic, DejaVu Sans, Arial, sans-serif" font-size="31" font-weight="900" fill="${text}">${fa(value)}</text>`;
 }
 
 function makeWeeklyCardSvg(payload: WeeklyCardPayload) {
@@ -163,9 +163,9 @@ function makeWeeklyCardSvg(payload: WeeklyCardPayload) {
   </g>
 
   <rect x="362" y="92" width="196" height="54" rx="27" fill="#6D28D9"/>
-  <text x="460" y="128" text-anchor="middle" direction="rtl" unicode-bidi="plaintext" font-family="Tahoma, Arial, sans-serif" font-size="25" font-weight="900" fill="#FFFFFF">رواج</text>
-  <text x="460" y="218" text-anchor="middle" direction="rtl" unicode-bidi="plaintext" font-family="Tahoma, Arial, sans-serif" font-size="48" font-weight="900" fill="#0F172A">کشف‌های واقعی این هفته</text>
-  <text x="460" y="272" text-anchor="middle" direction="rtl" unicode-bidi="plaintext" font-family="Tahoma, Arial, sans-serif" font-size="24" font-weight="700" fill="#6D28D9">${periodLabel}</text>
+  <text x="460" y="128" text-anchor="middle" direction="rtl" unicode-bidi="plaintext" font-family="Tahoma, Segoe UI, Noto Sans Arabic, DejaVu Sans, Arial, sans-serif" font-size="25" font-weight="900" fill="#FFFFFF">رواج</text>
+  <text x="460" y="218" text-anchor="middle" direction="rtl" unicode-bidi="plaintext" font-family="Tahoma, Segoe UI, Noto Sans Arabic, DejaVu Sans, Arial, sans-serif" font-size="48" font-weight="900" fill="#0F172A">کشف‌های واقعی این هفته</text>
+  <text x="460" y="272" text-anchor="middle" direction="rtl" unicode-bidi="plaintext" font-family="Tahoma, Segoe UI, Noto Sans Arabic, DejaVu Sans, Arial, sans-serif" font-size="24" font-weight="700" fill="#6D28D9">${periodLabel}</text>
 
   ${statBox(92, "پسند", payload.totalLikes, "#FFF1F2", "#E11D48")}
   ${statBox(276, "محصول", payload.productCount, "#F5F3FF", "#6D28D9")}
@@ -177,21 +177,9 @@ function makeWeeklyCardSvg(payload: WeeklyCardPayload) {
   ${winnerCard(payload.topThree[2], 3, 856)}
 
   <rect x="164" y="1048" width="592" height="50" rx="25" fill="#F5F3FF"/>
-  <text x="460" y="1081" text-anchor="middle" direction="rtl" unicode-bidi="plaintext" font-family="Tahoma, Arial, sans-serif" font-size="20" font-weight="800" fill="#6D28D9">${shareText}</text>
-  <text x="460" y="1142" text-anchor="middle" font-family="Tahoma, Arial, sans-serif" font-size="22" font-weight="800" fill="#475569">rawag.ir/weekly-discovery</text>
+  <text x="460" y="1081" text-anchor="middle" direction="rtl" unicode-bidi="plaintext" font-family="Tahoma, Segoe UI, Noto Sans Arabic, DejaVu Sans, Arial, sans-serif" font-size="20" font-weight="800" fill="#6D28D9">${shareText}</text>
+  <text x="460" y="1142" text-anchor="middle" font-family="Tahoma, Segoe UI, Noto Sans Arabic, DejaVu Sans, Arial, sans-serif" font-size="22" font-weight="800" fill="#475569">rawag.ir/weekly-discovery</text>
 </svg>`;
-}
-
-async function svgToPng(svg: string): Promise<Buffer | null> {
-  try {
-    const sharp = (await import("sharp")).default;
-    return await sharp(Buffer.from(svg)).png({ compressionLevel: 9 }).toBuffer();
-  } catch (error) {
-    console.error("Weekly card PNG rendering failed", {
-      error: error instanceof Error ? error.message : String(error),
-    });
-    return null;
-  }
 }
 
 export async function POST(request: NextRequest) {
@@ -206,21 +194,10 @@ export async function POST(request: NextRequest) {
   const body = await request.json().catch(() => ({}));
   const payload = normalizePayload(body);
   const svg = makeWeeklyCardSvg(payload);
-  const png = await svgToPng(svg);
 
-  if (png) {
-    return new Response(new Uint8Array(png), {
-      headers: {
-        "Content-Type": "image/png",
-        "Content-Disposition": 'inline; filename="ravaj-weekly-card.png"',
-        "Cache-Control": "no-store",
-        "X-Weekly-Card-Format": "png",
-      },
-    });
-  }
-
-  // SVG هم یک تصویر استاندارد و قابل دانلود است. کلاینت پسوند و MIME واقعی را
-  // از پاسخ می‌خواند تا فایل خراب با پسوند PNG ساخته نشود.
+  // PNG اصلی داخل مرورگر کاربر و با فونت واقعی سیستم ساخته می‌شود؛
+  // رندر متن فارسی با sharp روی محیط سرور می‌تواند به مربع‌های ناخوانا تبدیل شود.
+  // این مسیر فقط یک SVG استاندارد و قابل مشاهده را برای مصرف‌کننده‌های مستقیم نگه می‌دارد.
   return new Response(svg, {
     headers: {
       "Content-Type": "image/svg+xml; charset=utf-8",
