@@ -1,6 +1,7 @@
 "use client";
 
 import { RuntimeImage } from "@/components/media/RuntimeImage";
+import { getCurrentWeeklyPeriod, type WeeklyPeriod } from "@/lib/data/weekly-period";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
@@ -286,6 +287,7 @@ export default function WeeklyDiscoveryPage() {
   const [exportSharePosition, setExportSharePosition] = useState(1);
   const [realItems, setRealItems] = useState<WeeklyItem[]>([]);
   const [displayLimit, setDisplayLimit] = useState(10);
+  const period = useMemo(() => getCurrentWeeklyPeriod(), []);
 
   useEffect(() => scheduleEffectTask(() => {
     const params = new URLSearchParams(window.location.search);
@@ -354,6 +356,7 @@ export default function WeeklyDiscoveryPage() {
             ideaCount={ideaCount}
             campaignCount={campaignCount}
             sharePosition={exportSharePosition}
+            period={period}
             forExport
           />
         </div>
@@ -458,9 +461,10 @@ export default function WeeklyDiscoveryPage() {
           }
         }
       `}</style>
-    <main id="weekly-discovery-page" dir="rtl" aria-labelledby="weekly-discovery-title" aria-describedby="weekly-discovery-description" itemScope itemType="https://schema.org/CollectionPage" className="min-h-screen bg-[#f7f3fc] px-3 pb-14 pt-20 text-slate-950 md:px-6 md:pb-16 md:pt-20 lg:pt-24 xl:pt-10">
-      <div className="mx-auto max-w-[1500px]">
+    <main id="weekly-discovery-page" dir="rtl" aria-labelledby="weekly-discovery-title" aria-describedby="weekly-discovery-description" itemScope itemType="https://schema.org/CollectionPage" className="min-h-screen overflow-x-clip bg-[#f7f3fc] px-3 pb-14 pt-20 text-slate-950 md:px-6 md:pb-16 md:pt-20 lg:pt-24 xl:pt-10">
+      <div className="mx-auto min-w-0 max-w-[1500px]">
         <HeroSection
+          period={period}
           totalLikes={totalLikes}
           productCount={productCount}
           ideaCount={ideaCount}
@@ -475,7 +479,7 @@ export default function WeeklyDiscoveryPage() {
                 جدول رقابت هفتگی
               </h2>
               <p itemProp="description" className="mt-2 text-sm font-bold text-slate-500 md:text-[15px]">
-                همه در یک میدان؛ فقط محبوب‌ترین‌ها برنده می‌شوند.
+                رتبه‌بندی بر اساس تعامل ثبت‌شده کاربران در هفته جاری.
               </p>
             </div>
 
@@ -553,6 +557,7 @@ export default function WeeklyDiscoveryPage() {
         </section>
 
         <WeeklyShareCardSection
+          period={period}
           topThree={allRanked.slice(0, 3)}
           totalLikes={totalLikes}
           productCount={productCount}
@@ -566,11 +571,13 @@ export default function WeeklyDiscoveryPage() {
 }
 
 function HeroSection({
+  period,
   totalLikes,
   productCount,
   ideaCount,
   campaignCount,
 }: {
+  period: WeeklyPeriod;
   totalLikes: number;
   productCount: number;
   ideaCount: number;
@@ -586,10 +593,10 @@ function HeroSection({
         <div className="mb-4 flex flex-wrap items-center justify-center gap-2.5 md:justify-start xl:mb-5 xl:gap-3">
           <span className="ravaj-week-pill relative isolate inline-flex items-center gap-2 overflow-hidden rounded-full border border-violet-200 bg-violet-50 px-3.5 py-2 text-xs font-extrabold text-violet-700 xl:px-4 xl:text-sm">
             <CalendarDays className="ravaj-week-calendar relative z-10 h-4 w-4" />
-            <span className="relative z-10">هفته ۲۰</span>
+            <span className="relative z-10">{period.label}</span>
           </span>
           <span className="rounded-full border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-500 shadow-sm xl:px-4 xl:text-sm">
-            ۲۶ اردیبهشت تا ۱ خرداد ۱۴۰۴
+            {period.dateRange}
           </span>
         </div>
 
@@ -598,8 +605,7 @@ function HeroSection({
         </h1>
 
         <p id="weekly-discovery-description" itemProp="description" className="mt-3 max-w-[700px] text-base font-semibold leading-8 text-slate-600 sm:text-lg md:max-w-[520px] md:text-[16px] md:leading-8 lg:max-w-[560px] lg:text-[17px] lg:leading-8 xl:mt-4 xl:max-w-[760px] xl:text-[21px] xl:leading-9">
-          محصول‌ها، ایده‌ها و کمپین‌هایی که این هفته بیشترین لایک را گرفته‌اند،
-          اینجا <span className="font-black text-[#7c3aed]">روبه‌روی هم</span> رقابت می‌کنند.
+          منتخب محصول‌ها، ایده‌ها و کمپین‌ها بر اساس تعامل ثبت‌شده کاربران در هفته جاری.
         </p>
 
         <div className="mt-5 grid w-full gap-3 sm:flex sm:flex-wrap sm:justify-center md:justify-start xl:mt-7">
@@ -609,7 +615,7 @@ function HeroSection({
             className="group relative inline-flex w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-2xl bg-gradient-to-l from-[#5b21b6] via-[#7c3aed] to-[#4c1d95] bg-[length:180%_100%] px-5 py-3.5 text-sm font-black text-white shadow-[0_20px_40px_rgba(124,58,237,0.25)] transition-all duration-300 after:absolute after:inset-0 after:-translate-x-[120%] after:bg-[linear-gradient(110deg,transparent_0%,rgba(255,255,255,0.28)_45%,transparent_70%)] after:transition-transform after:duration-700 hover:-translate-y-0.5 hover:bg-[position:100%_0] hover:shadow-[0_24px_46px_rgba(124,58,237,0.32)] hover:after:translate-x-[120%] active:scale-[0.98] sm:w-auto md:px-4 md:py-3 xl:px-7 xl:py-4"
           >
             <Rocket className="relative z-10 h-4 w-4 origin-center transition-transform duration-500 ease-out group-hover:-rotate-45 group-hover:scale-110" />
-            <span className="relative z-10">جعبه هفته رو رواج بده</span>
+            <span className="relative z-10">کارت منتخب‌های هفته</span>
           </button>
         </div>
 
@@ -621,13 +627,13 @@ function HeroSection({
         />
       </div>
 
-      <div className="order-2 flex min-h-[280px] items-center justify-center sm:min-h-[350px] md:min-h-[330px] lg:min-h-[390px] xl:min-h-[520px]">
+      <div className="order-2 flex min-h-[280px] min-w-0 items-center justify-center overflow-hidden sm:min-h-[350px] md:min-h-[330px] lg:min-h-[390px] xl:min-h-[520px]">
         <RuntimeImage
           src="/images/weekly-box.png"
           alt="جعبه کشف هفتگی رواج؛ منتخب کشف‌های محبوب هفته"
           loading="eager"
           fetchPriority="high"
-          className="h-auto w-[min(96vw,540px)] max-w-[129%] object-contain sm:w-[640px] md:w-[430px] lg:w-[560px] xl:w-[900px] xl:max-w-none 2xl:w-[940px]"
+          className="h-auto w-full max-w-[540px] object-contain sm:max-w-[620px] md:max-w-[430px] lg:max-w-[560px] xl:max-w-[760px] 2xl:max-w-[800px]"
         />
       </div>
     </section>
@@ -1012,12 +1018,14 @@ async function fetchWeeklyShareCounter(): Promise<WeeklyShareCounter> {
 }
 
 function WeeklyShareCardSection({
+  period,
   topThree,
   totalLikes,
   productCount,
   ideaCount,
   campaignCount,
 }: {
+  period: WeeklyPeriod;
   topThree: WeeklyItem[];
   totalLikes: number;
   productCount: number;
@@ -1117,7 +1125,7 @@ function WeeklyShareCardSection({
       const reservation = await reserveSharePosition();
       createdPosition = reservation.created;
       const position = reservation.position;
-      const shareText = `کشف‌های برتر این هفته رواج رو ببین! من ${fa(position)}مین نفری هستم که این کارت رو به اشتراک می‌ذارم.`;
+      const shareText = `منتخب‌های این هفته رواج را ببین. جایگاه من در اشتراک‌گذاری این کارت: ${fa(position)}.`;
       const blob = await getCardImage(position);
       const file = new File([blob], "ravaj-weekly-card.png", { type: "image/png" });
 
@@ -1177,37 +1185,37 @@ function WeeklyShareCardSection({
     >
       <div className="flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
         <div className="min-w-0">
-          <div className="text-[13px] font-black text-violet-700">کارت آماده اشتراک</div>
+          <div className="text-[13px] font-black text-violet-700">کارت هفتگی</div>
 
           <h2 id="weekly-share-card-title" className="mt-2 text-[26px] font-black leading-[1.15] tracking-[-0.05em] text-slate-950 md:text-[34px]">
-            ببین این هفته چی ترکونده!
+            منتخب‌های این هفته را به اشتراک بگذار
           </h2>
 
           <p className="mt-3 max-w-[640px] text-[14px] font-semibold leading-7 text-slate-600">
-            سه کشف محبوب هفته را توی یک کارت شیک جمع کردیم؛ دانلودش کن یا با یک کلیک به اشتراک بگذار و به بقیه نشان بده این هفته رواج دست کی بوده.
+            یک کارت تصویری از سه مورد برتر هفته آماده می‌شود؛ می‌توانی آن را دانلود کنی یا مستقیماً به اشتراک بگذاری.
           </p>
 
           <div className="mt-4 flex flex-wrap gap-2 text-[12px] font-black text-slate-500">
             <span className="rounded-full bg-violet-50 px-3 py-1.5 text-violet-700">
-              {fa(topThree.length)} برنده محبوب
+              {fa(topThree.length)} مورد منتخب
             </span>
             <span className="rounded-full bg-rose-50 px-3 py-1.5 text-rose-600">
-              {fa(totalLikes)} لایک از کاربران
+              {fa(totalLikes)} پسند ثبت‌شده
             </span>
             <span className="rounded-full bg-amber-50 px-3 py-1.5 text-amber-700">
-              آماده استوری
+              {period.dateRange}
             </span>
             {displayedPosition !== null ? (
               <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1.5 text-emerald-700">
                 <Users className="h-3.5 w-3.5" />
                 {alreadyShared
-                  ? `تو ${fa(displayedPosition)}مین نفر هستی`
-                  : `با اشتراک، نفر ${fa(displayedPosition)} می‌شوی`}
+                  ? `جایگاه اشتراک شما: ${fa(displayedPosition)}`
+                  : `جایگاه بعدی: ${fa(displayedPosition)}`}
               </span>
             ) : null}
-            {shareCount !== null ? (
+            {shareCount !== null && shareCount > 0 ? (
               <span className="rounded-full bg-slate-100 px-3 py-1.5 text-slate-600">
-                {fa(shareCount)} اشتراک واقعی این هفته
+                {fa(shareCount)} بار اشتراک‌گذاری
               </span>
             ) : null}
           </div>
@@ -1220,7 +1228,7 @@ function WeeklyShareCardSection({
             disabled={isSharing || isDownloading}
             className="group relative inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-[18px] bg-gradient-to-l from-[#5b21b6] via-[#7c3aed] to-[#4c1d95] bg-[length:180%_100%] px-5 py-3 text-sm font-black text-white shadow-[0_14px_28px_rgba(124,58,237,0.2)] transition-all duration-300 hover:-translate-y-0.5 hover:bg-[position:100%_0] hover:shadow-[0_18px_34px_rgba(124,58,237,0.28)] active:scale-[0.98] disabled:pointer-events-none disabled:opacity-70"
           >
-            <span className="relative z-10">{isSharing ? "در حال ساخت..." : "اشتراک‌گذاری کارت"}</span>
+            <span className="relative z-10">{isSharing ? "در حال آماده‌سازی..." : "اشتراک‌گذاری کارت"}</span>
             <Share2 className="relative z-10 h-4 w-4 transition duration-300 group-hover:-translate-y-0.5 group-hover:rotate-12 group-hover:scale-110" />
           </button>
 
@@ -1230,7 +1238,7 @@ function WeeklyShareCardSection({
             disabled={isDownloading || isSharing}
             className="group relative inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-[18px] border border-violet-200 bg-white px-5 py-3 text-sm font-black text-violet-700 shadow-sm transition duration-300 before:absolute before:inset-y-0 before:left-0 before:w-0 before:bg-violet-50 before:transition-all before:duration-500 hover:-translate-y-0.5 hover:shadow-[0_12px_24px_rgba(124,58,237,0.14)] hover:before:w-full active:scale-[0.98] disabled:pointer-events-none disabled:opacity-70"
           >
-            <span className="relative z-10">{isDownloading ? "در حال ساخت..." : "دانلود تصویر"}</span>
+            <span className="relative z-10">{isDownloading ? "در حال آماده‌سازی..." : "دانلود تصویر"}</span>
             <Download className="relative z-10 h-4 w-4 transition duration-300 group-hover:-translate-y-0.5 group-hover:scale-110 group-hover:stroke-[2.8]" />
           </button>
         </div>
@@ -1266,6 +1274,7 @@ function SharePreview({
   ideaCount,
   campaignCount,
   sharePosition,
+  period,
   forExport = false,
 }: {
   topThree: WeeklyItem[];
@@ -1274,6 +1283,7 @@ function SharePreview({
   ideaCount: number;
   campaignCount: number;
   sharePosition: number;
+  period: WeeklyPeriod;
   forExport?: boolean;
 }) {
   const first = topThree[0];
@@ -1314,7 +1324,7 @@ function SharePreview({
             </h3>
             <div className="mt-3 inline-flex items-center gap-2 rounded-full border border-amber-200 bg-white px-5 py-2 text-[14px] font-black text-violet-700 shadow-[0_8px_18px_rgba(251,191,36,0.10)]">
               <CalendarDays className="h-4 w-4 text-amber-500" />
-              هفته ۲۰
+              {period.label} · {period.dateRange}
             </div>
           </div>
 
@@ -1337,7 +1347,7 @@ function SharePreview({
                 <Users className="h-5 w-5" />
               </div>
               <p className="flex-1 text-[14px] font-black leading-6 text-slate-900 md:text-[16px] md:leading-7">
-                تو <span className="text-violet-700">{fa(sharePosition)}مین</span> نفری هستی که این کارت را به اشتراک می‌گذاری
+                جایگاه اشتراک این کارت: <span className="text-violet-700">{fa(sharePosition)}</span>
               </p>
             </div>
           </div>
