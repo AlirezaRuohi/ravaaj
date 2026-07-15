@@ -825,6 +825,9 @@ function WeeklyItemImage({
   loading?: "lazy" | "eager";
   children?: ReactNode;
 }) {
+  const [failedImageUrl, setFailedImageUrl] = useState("");
+  const showImage = Boolean(item.image) && failedImageUrl !== item.image;
+
   return (
     <div
       role="img"
@@ -836,11 +839,12 @@ function WeeklyItemImage({
       )}
     >
       <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_16%,rgba(255,255,255,0.92),rgba(255,255,255,0.32)_42%,rgba(124,58,237,0.08)_100%)]" />
-      {item.image ? (
+      {showImage ? (
         <RuntimeImage
           src={item.image}
           alt={item.title}
           loading={loading}
+          onError={() => setFailedImageUrl(item.image)}
           className={cn(
             "relative z-10 h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.045]",
             imageClassName

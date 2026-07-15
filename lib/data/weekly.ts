@@ -1,5 +1,11 @@
 import { Prisma, ReviewStatus } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
+import {
+  firstGalleryImage,
+  resolveProductCover,
+  type PublicProductMetadata,
+} from "@/lib/data/products";
+import { isTrustedPersistedMediaUrl } from "@/lib/media/public-url";
 import { getWeeklyDiscoverySettings, MAX_WEEKLY_DISCOVERY_DISPLAY_LIMIT } from "@/lib/data/weekly-discovery-settings";
 
 const PUBLIC_REVIEW_STATUSES: ReviewStatus[] = [ReviewStatus.approved, ReviewStatus.published];
@@ -91,6 +97,8 @@ const weeklyProductSelect = {
   reactionCount: true,
   saveCount: true,
   viewCount: true,
+  coverImage: true,
+  gallery: true,
   metadata: true,
 } satisfies Prisma.ProductSelect;
 
@@ -102,6 +110,7 @@ const weeklyNeedSelect = {
   wantsCount: true,
   followerCount: true,
   willingToPayCount: true,
+  metadata: true,
 } satisfies Prisma.NeedSelect;
 
 const weeklyCampaignSelect = {
@@ -114,6 +123,14 @@ const weeklyCampaignSelect = {
   currentAmount: true,
   metadata: true,
 } satisfies Prisma.CampaignSelect;
+
+function metadataCover(metadata: unknown): string {
+  const meta = (metadata ?? {}) as Record<string, unknown>;
+  for (const value of [meta.coverImage, meta.cover, meta.image]) {
+    if (isTrustedPersistedMediaUrl(value)) return String(value).trim();
+  }
+  return firstGalleryImage(meta.gallery);
+}
 
 // Only the columns used by the page are selected. This keeps the public page
 // available when production is one optional-column migration behind the
@@ -188,7 +205,7 @@ export async function dbGetWeeklyDiscoverySnapshot(): Promise<WeeklyDiscoverySna
   let id = 1;
 
   for (const product of productsResult.data) {
-    const meta = (product.metadata ?? {}) as Record<string, unknown>;
+    const meta = (product.metadata ?? {}) as PublicProductMetadata;
     items.push({
       id: id++,
       type: "product",
@@ -203,7 +220,7 @@ export async function dbGetWeeklyDiscoverySnapshot(): Promise<WeeklyDiscoverySna
       buyIntent: product.saveCount,
       growth: 0,
       emoji: "📦",
-      image: (meta.cover as string) || (meta.image as string) || "",
+      image: resolveProductCover(product.coverImage, product.gallery, meta),
       imageTone: "from-violet-100 via-fuchsia-50 to-emerald-50",
     });
   }
@@ -223,7 +240,7 @@ export async function dbGetWeeklyDiscoverySnapshot(): Promise<WeeklyDiscoverySna
       buyIntent: need.willingToPayCount,
       growth: 0,
       emoji: "💡",
-      image: "",
+      image: metadataCover(need.metadata),
       imageTone: "from-sky-100 via-violet-50 to-fuchsia-50",
     });
   }
@@ -244,7 +261,7 @@ export async function dbGetWeeklyDiscoverySnapshot(): Promise<WeeklyDiscoverySna
       buyIntent: campaign.supporterCount,
       growth: 0,
       emoji: "🚀",
-      image: (meta.image as string) || "",
+      image: metadataCover(meta),
       imageTone: "from-emerald-100 via-violet-50 to-sky-50",
     });
   }
