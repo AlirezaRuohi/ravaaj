@@ -48,46 +48,8 @@ type AccountLinkFailurePayload = {
   reason?: string;
 };
 
-const DATABASE_PART_LABELS: Record<string, string> = {
-  payment_gateway_access: "بخش دسترسی کاربران به درگاه‌های پرداخت",
-  payment_gateways: "فهرست درگاه‌های پرداخت",
-  payments: "اطلاعات پرداخت‌ها",
-  users: "اطلاعات حساب‌های کاربری",
-  entity_interactions: "ذخیره تعامل‌های کاربر",
-  discussion_reports: "گزارش‌های گفتگو",
-  reactions: "واکنش‌های محصولات",
-  launch_reminders: "یادآورهای انتشار",
-  admin_records: "سوابق مدیریتی",
-  products: "اطلاعات محصولات",
-  needs: "اطلاعات نیازها",
-  campaigns: "اطلاعات همراهی‌ها",
-  campaign_orders: "سفارش‌های همراهی",
-  campaign_stop_requests: "درخواست‌های توقف همراهی",
-  discussions: "گفتگوها",
-  discussion_replies: "پاسخ‌های گفتگو",
-  notifications: "اعلان‌ها",
-  support_tickets: "درخواست‌های پشتیبانی",
-};
-
 function jsonAccountLinkFailure(payload: AccountLinkFailurePayload, status: number) {
   return NextResponse.json(payload, { status });
-}
-
-function missingDatabaseObject(error: unknown) {
-  const text = errorMessage(error);
-  const tableMatch = text.match(/The table [`'"](?:[^.`'"]+\.)?([^`'"]+)[`'"] does not exist/i);
-  if (tableMatch?.[1]) {
-    return { kind: "table" as const, name: tableMatch[1] };
-  }
-
-  const columnMatch = text.match(/The column [`'"]([^`'"]+)[`'"] does not exist/i);
-  if (columnMatch?.[1]) {
-    const raw = columnMatch[1];
-    const name = raw.split(".").at(-1) ?? raw;
-    return { kind: "column" as const, name };
-  }
-
-  return null;
 }
 
 function accountLinkFailure(error: unknown, requestId: string) {
@@ -96,9 +58,9 @@ function accountLinkFailure(error: unknown, requestId: string) {
   if (code === "P2028" || code === "P2034") {
     return jsonAccountLinkFailure(
       {
-        title: "اتصال ایمیل موقتاً انجام نشد",
-        message: "کد ایمیل درست بود، اما پایگاه داده در همان لحظه نتوانست ادغام حساب را کامل کند.",
-        suggestion: "چند ثانیه دیگر همین کد را دوباره ثبت کن؛ تا پایان زمان اعتبار، کد حذف نمی‌شود.",
+        title: "ثبت ایمیل موقتاً انجام نشد",
+        message: "کد تأیید درست بود، اما نتوانستیم ثبت ایمیل را کامل کنیم.",
+        suggestion: "چند لحظه دیگر همین کد را دوباره وارد کن.",
         errorCode: "ACCOUNT_LINK_RETRY",
         requestId,
         reason: "DATABASE_BUSY",
@@ -110,9 +72,9 @@ function accountLinkFailure(error: unknown, requestId: string) {
   if (code === "P2002") {
     return jsonAccountLinkFailure(
       {
-        title: "این ایمیل با یک حساب دیگر تداخل دارد",
-        message: "کد ایمیل درست بود، اما یکی از اطلاعات یکتا هنگام ادغام دو حساب تکراری است و اتصال خودکار کامل نشد.",
-        suggestion: "با همان ایمیل وارد حساب قبلی شو یا شناسه پیگیری را برای پشتیبانی بفرست تا حساب‌ها بررسی شوند.",
+        title: "این ایمیل قبلاً استفاده شده است",
+        message: "این ایمیل به یک حساب دیگر متصل است و نمی‌توانیم آن را خودکار به این حساب اضافه کنیم.",
+        suggestion: "با همان ایمیل وارد حساب قبلی شو یا از پشتیبانی کمک بگیر.",
         errorCode: "ACCOUNT_LINK_CONFLICT",
         requestId,
         reason: "UNIQUE_DATA_CONFLICT",
@@ -122,65 +84,14 @@ function accountLinkFailure(error: unknown, requestId: string) {
   }
 
   if (code === "P2021" || code === "P2022") {
-    const missing = missingDatabaseObject(error);
-
-    if (missing?.kind === "table" && missing.name === "payment_gateway_access") {
-      return jsonAccountLinkFailure(
-        {
-          title: "به‌روزرسانی بخش درگاه‌های پرداخت ناقص است",
-          message: "کد ایمیل درست بود. برای اتصال این ایمیل، اطلاعات دو حساب باید ادغام شود؛ اما بخش دسترسی کاربران به درگاه‌های پرداخت هنوز روی دیتابیس سرور ساخته نشده است.",
-          suggestion: "مدیر سایت باید migration مربوط به درگاه‌های پرداخت را روی دیتابیس Production اجرا کند. این مشکل از کد واردشده نیست.",
-          errorCode: "ACCOUNT_LINK_PAYMENT_GATEWAY_SCHEMA",
-          requestId,
-          reason: "PAYMENT_GATEWAY_ACCESS_TABLE_MISSING",
-        },
-        503,
-      );
-    }
-
-    if (missing?.kind === "table") {
-      const label = DATABASE_PART_LABELS[missing.name] ?? "یکی از بخش‌های موردنیاز ادغام حساب";
-      return jsonAccountLinkFailure(
-        {
-          title: "به‌روزرسانی دیتابیس سرور کامل نشده است",
-          message: `کد ایمیل درست بود، اما ${label} هنوز روی دیتابیس سرور ایجاد نشده است.`,
-          suggestion: "مدیر سایت باید migrationهای عقب‌مانده را اجرا کند. این مشکل از ایمیل یا کد واردشده نیست.",
-          errorCode: "ACCOUNT_LINK_SCHEMA",
-          requestId,
-          reason: `MISSING_TABLE:${missing.name}`,
-        },
-        503,
-      );
-    }
-
-    if (missing?.kind === "column") {
-      const identityColumns = new Set(["emailVerifiedAt", "phoneVerifiedAt", "mergedIntoUserId"]);
-      const isIdentityColumn = identityColumns.has(missing.name);
-      return jsonAccountLinkFailure(
-        {
-          title: isIdentityColumn
-            ? "به‌روزرسانی اتصال حساب‌های کاربری ناقص است"
-            : "به‌روزرسانی دیتابیس سرور کامل نشده است",
-          message: isIdentityColumn
-            ? "کد ایمیل درست بود، اما یکی از فیلدهای لازم برای ثبت ایمیل تأییدشده روی دیتابیس سرور وجود ندارد."
-            : "کد ایمیل درست بود، اما یکی از فیلدهای موردنیاز ادغام حساب روی دیتابیس سرور وجود ندارد.",
-          suggestion: "مدیر سایت باید migrationهای دیتابیس Production را اجرا کند. کد تا پایان زمان اعتبار قابل استفاده است.",
-          errorCode: "ACCOUNT_LINK_SCHEMA",
-          requestId,
-          reason: `MISSING_COLUMN:${missing.name}`,
-        },
-        503,
-      );
-    }
-
     return jsonAccountLinkFailure(
       {
-        title: "به‌روزرسانی دیتابیس سرور کامل نشده است",
-        message: "کد ایمیل درست بود، اما یکی از جدول‌ها یا فیلدهای لازم برای ادغام حساب در دیتابیس Production وجود ندارد.",
-        suggestion: "مدیر سایت باید migrationهای عقب‌مانده را اجرا کند. شناسه پیگیری برای پیدا کردن بخش دقیق در لاگ‌ها ثبت شده است.",
+        title: "ثبت ایمیل فعلاً انجام نشد",
+        message: "کد تأیید درست بود، اما در حال حاضر نتوانستیم ایمیل را به حسابت وصل کنیم.",
+        suggestion: "کمی بعد دوباره تلاش کن. اگر مشکل ادامه داشت، شناسه پیگیری را برای پشتیبانی بفرست.",
         errorCode: "ACCOUNT_LINK_SCHEMA",
         requestId,
-        reason: "DATABASE_SCHEMA_OUTDATED",
+        reason: "ACCOUNT_LINK_STORAGE_UNAVAILABLE",
       },
       503,
     );
@@ -188,9 +99,9 @@ function accountLinkFailure(error: unknown, requestId: string) {
 
   return jsonAccountLinkFailure(
     {
-      title: "اتصال ایمیل کامل نشد",
-      message: "کد ایمیل درست بود، اما هنگام ذخیره اطلاعات حساب یک خطای پیش‌بینی‌نشده رخ داد.",
-      suggestion: "همین کد را یک بار دیگر امتحان کن. اگر خطا ادامه داشت، شناسه پیگیری را برای پشتیبانی بفرست.",
+      title: "ثبت ایمیل انجام نشد",
+      message: "کد تأیید درست بود، اما نتوانستیم ایمیل را به حسابت اضافه کنیم.",
+      suggestion: "دوباره تلاش کن. اگر مشکل ادامه داشت، شناسه پیگیری را برای پشتیبانی بفرست.",
       errorCode: "ACCOUNT_LINK_FAILED",
       requestId,
       reason: "UNEXPECTED_ACCOUNT_LINK_FAILURE",
@@ -203,9 +114,9 @@ export async function POST(request: Request) {
   if (!isAccountEmailVerificationEnabled()) {
     return NextResponse.json(
       {
-        title: "ارسال ایمیل روی سرور فعال نیست",
-        message: "سرویس ارسال کد ایمیل هنوز در محیط Production تنظیم نشده است.",
-        suggestion: "مدیر سایت باید تنظیمات فرستنده ایمیل و کلید سرویس ارسال را در Vercel ثبت کند.",
+        title: "ثبت ایمیل موقتاً در دسترس نیست",
+        message: "در حال حاضر امکان ارسال کد تأیید ایمیل وجود ندارد.",
+        suggestion: "کمی بعد دوباره تلاش کن. اگر مشکل ادامه داشت، با پشتیبانی تماس بگیر.",
         errorCode: "EMAIL_DELIVERY_DISABLED",
       },
       { status: 503 },
@@ -300,8 +211,8 @@ export async function POST(request: Request) {
         await deleteOtp(identity);
         return NextResponse.json(
           {
-            title: "ادغام خودکار این دو حساب ممکن نیست",
-            message: "کد ایمیل درست بود، اما هر دو حساب پروفایل سازنده دارند و برای جلوگیری از جابه‌جایی اشتباه اطلاعات، ادغام خودکار متوقف شد.",
+            title: "این ایمیل به بررسی نیاز دارد",
+            message: "این ایمیل به یک حساب دیگر متصل است و برای حفظ اطلاعات، اتصال خودکار انجام نشد.",
             suggestion: ticket?.id
               ? `درخواست بررسی پشتیبانی با شناسه ${ticket.id} ساخته شد.`
               : "درخواست را از بخش پشتیبانی پیگیری کن.",
@@ -316,8 +227,8 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           title: "اتصال ایمیل به بررسی نیاز دارد",
-          message: conflict.message,
-          suggestion: "اطلاعات هیچ حسابی حذف نشده است. پیام خطا را برای پشتیبانی بفرست تا وضعیت دو حساب بررسی شود.",
+          message: "این ایمیل به اطلاعات یک حساب دیگر مرتبط است و اتصال خودکار آن کامل نشد.",
+          suggestion: "اطلاعات هیچ حسابی حذف نشده است. برای بررسی، این مورد را از بخش پشتیبانی پیگیری کن.",
           errorCode: "ACCOUNT_LINK_CONFLICT",
           requiresSupport: true,
         },
