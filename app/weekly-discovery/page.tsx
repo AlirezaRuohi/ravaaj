@@ -214,77 +214,181 @@ function getWeeklyItemHref(item: WeeklyItem) {
   return "/hamrahi";
 }
 
-type WeeklyCardExportPayload = {
-  topThree: WeeklyItem[];
-  totalLikes: number;
-  productCount: number;
-  ideaCount: number;
-  campaignCount: number;
-  sharePosition: number;
-};
+const WEEKLY_CARD_CAPTURE_TARGET_ID = "weekly-card-client-export-target";
+const WEEKLY_CARD_CAPTURE_SCALE = 2;
+const WEEKLY_CARD_CAPTURE_TIMEOUT_MS = 12_000;
+const TRANSPARENT_PIXEL =
+  "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==";
 
-// ساختِ تصویرِ کارت سمتِ سرور می‌تواند کند یا (در محیطی بدونِ مرورگرِ Playwright) معلق بماند.
-// بدونِ timeout، fetch هرگز settle نمی‌شود و دکمه برای همیشه روی «در حال ساخت...» می‌چرخد
-// بدون اینکه هیچ خطایی به کاربر نشان داده شود. این سقفِ زمانی تضمین می‌کند که درخواست
-// همیشه یا موفق می‌شود یا با خطای قابل‌نمایش شکست می‌خورد.
-const WEEKLY_CARD_IMAGE_TIMEOUT_MS = 45000;
+function nextAnimationFrame() {
+  return new Promise<void>((resolve) => {
+    window.requestAnimationFrame(() => resolve());
+  });
+}
 
-async function fetchWeeklyCardImage(payload: WeeklyCardExportPayload) {
-  const controller = new AbortController();
-  const timeout = window.setTimeout(
-    () => controller.abort(),
-    WEEKLY_CARD_IMAGE_TIMEOUT_MS,
-  );
+function blobToDataUrl(blob: Blob) {
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") resolve(reader.result);
+      else reject(new Error("خواندن تصویر کارت انجام نشد."));
+    };
+    reader.onerror = () => reject(reader.error ?? new Error("خواندن تصویر کارت انجام نشد."));
+    reader.readAsDataURL(blob);
+  });
+}
 
-  let response: Response;
+async function sourceImageAsDataUrl(image: HTMLImageElement) {
+  const source = image.currentSrc || image.src;
+  if (!source) return TRANSPARENT_PIXEL;
+  if (source.startsWith("data:") || source.startsWith("blob:")) return source;
+
   try {
-    response = await fetch("/api/weekly-card-image", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        ...payload,
-        exportPath: window.location.pathname,
-      }),
-      signal: controller.signal,
+    const response = await fetch(source, {
+      credentials: "include",
+      cache: "force-cache",
     });
-  } catch (error) {
-    if (error instanceof DOMException && error.name === "AbortError") {
-      throw new Error("ساختِ تصویرِ کارت بیش از حد طول کشید.");
+    if (!response.ok) throw new Error(`Image request failed: ${response.status}`);
+    return await blobToDataUrl(await response.blob());
+  } catch {
+    if (!image.complete || image.naturalWidth <= 0 || image.naturalHeight <= 0) {
+      return TRANSPARENT_PIXEL;
     }
-    throw error;
-  } finally {
-    window.clearTimeout(timeout);
-  }
 
-  if (!response.ok) {
-    const message = await response.text().catch(() => "");
-    throw new Error(message || "ساخت تصویر کارت انجام نشد.");
+    try {
+      const canvas = image.ownerDocument.createElement("canvas");
+      canvas.width = image.naturalWidth;
+      canvas.height = image.naturalHeight;
+      const context = canvas.getContext("2d");
+      if (!context) return TRANSPARENT_PIXEL;
+      context.drawImage(image, 0, 0);
+      return canvas.toDataURL("image/png");
+    } catch {
+      return TRANSPARENT_PIXEL;
+    }
   }
+}
 
-  const contentType = response.headers
-    .get("content-type")
-    ?.split(";", 1)[0]
-    ?.trim()
-    .toLowerCase();
-  if (contentType !== "image/png") {
-    const message = await response.text().catch(() => "");
-    throw new Error(
-      message || "سرور فایل تصویری معتبر برنگرداند. دوباره تلاش کن.",
-    );
-  }
+function copyComputedStyles(source: Element, clone: Element) {
+  const view = source.ownerDocument.defaultView;
+  if (!view || !(clone instanceof Element)) return;
 
-  const blob = await response.blob();
-  const signature = new Uint8Array(await blob.slice(0, 8).arrayBuffer());
-  const validPngSignature = [137, 80, 78, 71, 13, 10, 26, 10].every(
-    (byte, index) => signature[index] === byte,
+  const sourceNodes = [source, ...Array.from(source.querySelectorAll("*"))];
+  const cloneNodes = [clone, ...Array.from(clone.querySelectorAll("*"))];
+
+  sourceNodes.forEach((sourceNode, index) => {
+    const cloneNode = cloneNodes[index];
+    if (!(cloneNode instanceof HTMLElement || cloneNode instanceof SVGElement)) return;
+
+    const computed = view.getComputedStyle(sourceNode);
+    for (const property of Array.from(computed)) {
+      cloneNode.style.setProperty(
+        property,
+        computed.getPropertyValue(property),
+        computed.getPropertyPriority(property),
+      );
+    }
+    cloneNode.style.setProperty("animation", "none", "important");
+    cloneNode.style.setProperty("transition", "none", "important");
+    cloneNode.style.setProperty("caret-color", "transparent", "important");
+  });
+}
+
+async function inlineCaptureImages(source: HTMLElement, clone: HTMLElement) {
+  const sourceImages = Array.from(source.querySelectorAll("img"));
+  const cloneImages = Array.from(clone.querySelectorAll("img"));
+
+  await Promise.all(
+    sourceImages.map(async (sourceImage, index) => {
+      const cloneImage = cloneImages[index];
+      if (!cloneImage) return;
+      cloneImage.removeAttribute("srcset");
+      cloneImage.removeAttribute("sizes");
+      cloneImage.setAttribute("loading", "eager");
+      cloneImage.src = await sourceImageAsDataUrl(sourceImage);
+    }),
   );
-  if (!validPngSignature) {
-    throw new Error("فایل تصویر ساخته‌شده معتبر نیست. دوباره تلاش کن.");
+}
+
+function canvasToPngBlob(canvas: HTMLCanvasElement) {
+  return new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob((blob) => {
+      if (blob) resolve(blob);
+      else reject(new Error("ساخت فایل PNG انجام نشد."));
+    }, "image/png");
+  });
+}
+
+async function renderWeeklyCardElement(target: HTMLElement) {
+  await document.fonts?.ready.catch(() => undefined);
+
+  const bounds = target.getBoundingClientRect();
+  const width = Math.max(1, Math.ceil(bounds.width || target.scrollWidth));
+  const height = Math.max(1, Math.ceil(bounds.height || target.scrollHeight));
+  const clone = target.cloneNode(true) as HTMLElement;
+
+  copyComputedStyles(target, clone);
+  await inlineCaptureImages(target, clone);
+
+  clone.removeAttribute("id");
+  clone.style.width = `${width}px`;
+  clone.style.height = `${height}px`;
+  clone.style.margin = "0";
+  clone.style.transform = "none";
+
+  const serialized = new XMLSerializer().serializeToString(clone);
+  const svg = `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
+  <foreignObject width="100%" height="100%">${serialized}</foreignObject>
+</svg>`;
+  const svgUrl = URL.createObjectURL(
+    new Blob([svg], { type: "image/svg+xml;charset=utf-8" }),
+  );
+
+  try {
+    const image = new Image();
+    image.decoding = "async";
+    await new Promise<void>((resolve, reject) => {
+      image.onload = () => resolve();
+      image.onerror = () => reject(new Error("رندر کارت هفتگی انجام نشد."));
+      image.src = svgUrl;
+    });
+
+    const canvas = document.createElement("canvas");
+    canvas.width = width * WEEKLY_CARD_CAPTURE_SCALE;
+    canvas.height = height * WEEKLY_CARD_CAPTURE_SCALE;
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("مرورگر امکان ساخت تصویر را ندارد.");
+
+    context.scale(WEEKLY_CARD_CAPTURE_SCALE, WEEKLY_CARD_CAPTURE_SCALE);
+    context.clearRect(0, 0, width, height);
+    context.drawImage(image, 0, 0, width, height);
+
+    const png = await canvasToPngBlob(canvas);
+    const signature = new Uint8Array(await png.slice(0, 8).arrayBuffer());
+    const isPng = [137, 80, 78, 71, 13, 10, 26, 10].every(
+      (byte, index) => signature[index] === byte,
+    );
+    if (!isPng) throw new Error("فایل تصویر ساخته‌شده معتبر نیست.");
+    return png;
+  } finally {
+    URL.revokeObjectURL(svgUrl);
+  }
+}
+
+async function waitForWeeklyCardTarget(position: number) {
+  const expected = String(position);
+  const startedAt = performance.now();
+
+  while (performance.now() - startedAt < WEEKLY_CARD_CAPTURE_TIMEOUT_MS) {
+    await nextAnimationFrame();
+    const target = document.getElementById(WEEKLY_CARD_CAPTURE_TARGET_ID);
+    if (target instanceof HTMLElement && target.dataset.sharePosition === expected) {
+      return target;
+    }
   }
 
-  return blob;
+  throw new Error("آماده‌سازی کارت هفتگی بیش از حد طول کشید.");
 }
 
 function downloadBlob(blob: Blob, fileName: string) {
@@ -1059,6 +1163,7 @@ function WeeklyShareCardSection({
   const [sharePosition, setSharePosition] = useState<number | null>(null);
   const [nextSharePosition, setNextSharePosition] = useState<number | null>(null);
   const [alreadyShared, setAlreadyShared] = useState(false);
+  const [captureSharePosition, setCaptureSharePosition] = useState(1);
 
   function applyCounter(counter: WeeklyShareCounter) {
     setShareCount(counter.count);
@@ -1136,7 +1241,9 @@ function WeeklyShareCardSection({
   }
 
   async function getCardImage(position: number) {
-    return fetchWeeklyCardImage({ topThree, totalLikes, productCount, ideaCount, campaignCount, sharePosition: position });
+    setCaptureSharePosition(position);
+    const target = await waitForWeeklyCardTarget(position);
+    return renderWeeklyCardElement(target);
   }
 
   async function handleShareCard() {
@@ -1262,6 +1369,28 @@ function WeeklyShareCardSection({
             <span className="relative z-10">{isDownloading ? "در حال آماده‌سازی..." : "دانلود تصویر"}</span>
             <Download className="relative z-10 h-4 w-4 transition duration-300 group-hover:-translate-y-0.5 group-hover:scale-110 group-hover:stroke-[2.8]" />
           </button>
+        </div>
+      </div>
+
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed left-[-10000px] top-0 -z-50 w-[860px]"
+      >
+        <div
+          id={WEEKLY_CARD_CAPTURE_TARGET_ID}
+          data-share-position={String(captureSharePosition)}
+          className="block w-[860px] min-w-[860px] max-w-none bg-transparent p-5"
+        >
+          <SharePreview
+            topThree={topThree}
+            totalLikes={totalLikes}
+            productCount={productCount}
+            ideaCount={ideaCount}
+            campaignCount={campaignCount}
+            sharePosition={captureSharePosition}
+            period={period}
+            forExport
+          />
         </div>
       </div>
     </section>
@@ -1483,6 +1612,7 @@ function ExportCompactWinner({
         <div className="relative h-20 w-20 shrink-0">
           <WeeklyItemImage
             item={item}
+            loading="eager"
             className="h-20 w-20 rounded-[20px] border border-white/80 shadow-[0_12px_24px_rgba(100,70,160,0.10)]"
           />
           <div className={cn('absolute -bottom-3 right-1/2 z-20 flex h-9 w-9 translate-x-1/2 items-center justify-center rounded-full border-[3px] bg-white text-[18px] font-black shadow-[0_8px_18px_rgba(15,23,42,0.08)]', accent === 'violet' ? 'border-violet-300 text-violet-700' : 'border-emerald-300 text-emerald-700')}>
