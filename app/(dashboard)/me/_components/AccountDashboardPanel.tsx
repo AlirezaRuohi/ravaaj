@@ -327,43 +327,42 @@ function EmailAccountField({
         type="button"
         onClick={onClick}
         className={cn(
-          "group flex min-h-[64px] w-full items-center gap-3 rounded-[22px] border px-4 text-right shadow-[0_10px_28px_rgba(76,29,149,0.035)] transition hover:-translate-y-0.5 hover:shadow-[0_16px_34px_rgba(76,29,149,0.08)]",
-          verified
-            ? "border-emerald-100 bg-emerald-50/55 hover:border-emerald-200"
-            : "border-violet-100 bg-[linear-gradient(135deg,#ffffff_0%,#faf7ff_100%)] hover:border-violet-200",
+          "group flex h-[54px] w-full items-center gap-3 rounded-[18px] border bg-white px-3.5 text-right shadow-[0_8px_22px_rgba(76,29,149,0.03)] transition hover:border-violet-200 hover:shadow-[0_12px_28px_rgba(76,29,149,0.06)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-100",
+          verified ? "border-emerald-100" : "border-violet-100",
         )}
-        aria-label={verified ? "مشاهده یا تغییر ایمیل حساب" : "ثبت ایمیل حساب"}
+        aria-label={verified ? "مشاهده یا تغییر ایمیل حساب" : "افزودن ایمیل حساب"}
       >
         <span
           className={cn(
-            "grid h-11 w-11 shrink-0 place-items-center rounded-2xl transition group-hover:scale-105",
-            verified ? "bg-white text-emerald-600" : "bg-violet-100 text-violet-700",
+            "grid h-9 w-9 shrink-0 place-items-center rounded-xl transition group-hover:scale-105",
+            verified ? "bg-emerald-50 text-emerald-600" : "bg-violet-50 text-violet-600",
           )}
         >
-          <Mail className="h-5 w-5" />
+          <Mail className="h-[18px] w-[18px]" />
         </span>
+
         <span className="min-w-0 flex-1">
-          <span className="flex flex-wrap items-center gap-2">
-            <span className="truncate text-sm font-black text-slate-900" dir={verified ? "ltr" : "rtl"}>
-              {verified && email ? email : "ایمیل ثبت نشده"}
-            </span>
-            <span
-              className={cn(
-                "rounded-full px-2.5 py-1 text-[10px] font-black",
-                verified ? "bg-emerald-100 text-emerald-700" : "bg-violet-100 text-violet-700",
-              )}
-            >
-              {verified ? "تأیید شده" : "ثبت و تأیید"}
-            </span>
-          </span>
-          <span className="mt-1 block text-[11px] font-bold leading-5 text-slate-500">
-            {verified
-              ? "برای تغییر ایمیل، دوباره با کد تأیید اقدام کن."
-              : "برای افزودن ایمیل و بازیابی امن حساب کلیک کن."}
+          <span
+            className={cn(
+              "block truncate text-sm font-black",
+              verified ? "text-slate-800" : "text-slate-600",
+            )}
+            dir={verified ? "ltr" : "rtl"}
+          >
+            {verified && email ? email : "ایمیل ثبت نشده"}
           </span>
         </span>
-        <span className="shrink-0 rounded-full bg-white px-3 py-1.5 text-[10px] font-black text-violet-700 ring-1 ring-violet-100 transition group-hover:bg-violet-700 group-hover:text-white">
-          {verified ? "تغییر" : "شروع"}
+
+        <span
+          className={cn(
+            "inline-flex shrink-0 items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[11px] font-black transition",
+            verified
+              ? "bg-emerald-50 text-emerald-700 group-hover:bg-emerald-100"
+              : "bg-violet-50 text-violet-700 group-hover:bg-violet-100",
+          )}
+        >
+          {verified ? "تغییر" : "افزودن"}
+          <ArrowLeft className="h-3.5 w-3.5" />
         </span>
       </button>
     </div>
@@ -943,9 +942,8 @@ function EmailVerificationModal({
         aria-modal="true"
         aria-labelledby="account-email-dialog-title"
         onClick={(event) => event.stopPropagation()}
-        className="dashboard-panel-enter relative w-full max-w-[460px] overflow-hidden rounded-[30px] border border-violet-100 bg-white text-right shadow-[0_30px_100px_rgba(46,16,101,0.20)]"
+        className="dashboard-panel-enter relative w-full max-w-[460px] overflow-hidden rounded-[30px] border border-slate-200 bg-white text-right shadow-[0_28px_80px_rgba(15,23,42,0.18)]"
       >
-        <div className="h-1.5 bg-[linear-gradient(90deg,#7c3aed_0%,#a78bfa_55%,#f59e0b_100%)]" />
         <div className="p-5 sm:p-6">
           <header className="flex items-start justify-between gap-4">
             <div className="flex min-w-0 items-start gap-3">
