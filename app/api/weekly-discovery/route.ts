@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { dbGetWeeklyDiscoverySnapshot } from "@/lib/data/weekly";
 import { getWeeklyDiscoverySettings } from "@/lib/data/weekly-discovery-settings";
+import { getCurrentWeeklyPeriod } from "@/lib/data/weekly-period";
 
 export const dynamic = "force-dynamic";
 
@@ -44,6 +45,7 @@ export async function GET() {
           requestId,
           items: [],
           settings: { displayLimit: settings.displayLimit },
+          period: getCurrentWeeklyPeriod(),
         },
         { status: 503 },
       );
@@ -51,8 +53,11 @@ export async function GET() {
 
     return NextResponse.json({
       status: "ok",
-      items: snapshot.items.slice(0, settings.displayLimit),
+      // آمار و کارت اشتراک باید از همهٔ داده‌های واقعی محاسبه شوند؛
+      // محدودیت نمایش فقط در کلاینت اعمال می‌شود.
+      items: snapshot.items,
       settings: { displayLimit: settings.displayLimit },
+      period: getCurrentWeeklyPeriod(),
       degraded: snapshot.failedSources.length > 0,
     });
   } catch (error) {
@@ -64,6 +69,7 @@ export async function GET() {
         requestId,
         items: [],
         settings: { displayLimit: 10 },
+        period: getCurrentWeeklyPeriod(),
       },
       { status: 503 },
     );

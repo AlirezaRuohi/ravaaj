@@ -9,6 +9,7 @@ import {
   DEFAULT_WEEKLY_DISCOVERY_DISPLAY_LIMIT,
   getWeeklyDiscoverySettings,
 } from "@/lib/data/weekly-discovery-settings";
+import { getCurrentWeeklyPeriod, type WeeklyPeriod } from "@/lib/data/weekly-period";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -19,6 +20,7 @@ const INITIAL_WEEKLY_SETTINGS_TIMEOUT_MS = 4_000;
 type InitialWeeklyDiscovery = {
   items: WeeklyItem[];
   displayLimit: number;
+  period: WeeklyPeriod;
   error: string;
 };
 
@@ -75,17 +77,23 @@ async function loadInitialWeeklyDiscovery(): Promise<InitialWeeklyDiscovery> {
     ),
   ]);
 
+  const period = getCurrentWeeklyPeriod();
+
   if (snapshot.primarySourcesAvailable === 0) {
     return {
       items: [],
       displayLimit: settings.displayLimit,
+      period,
       error: "دریافت کشف‌های این هفته انجام نشد. دوباره تلاش کن.",
     };
   }
 
   return {
-    items: snapshot.items.slice(0, settings.displayLimit),
+    // همهٔ داده‌های واقعی برای آمار و کارت اشتراک به کلاینت داده می‌شوند؛
+    // displayLimit فقط تعداد کارت‌های قابل‌نمایش در جدول را محدود می‌کند.
+    items: snapshot.items,
     displayLimit: settings.displayLimit,
+    period,
     error: "",
   };
 }
@@ -97,6 +105,7 @@ export default async function WeeklyDiscoveryPage() {
     <WeeklyDiscoveryClient
       initialItems={initial.items}
       initialDisplayLimit={initial.displayLimit}
+      initialPeriod={initial.period}
       initialError={initial.error}
     />
   );

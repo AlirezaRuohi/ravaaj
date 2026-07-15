@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { serializeJsonLd } from "@/lib/seo/json-ld";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
+import type { WeeklyPeriod } from "@/lib/data/weekly-period";
 
 /**
  * نسخه v90: دکمه ساخت کارت اشتراک از بخش بنر حذف شد
@@ -223,7 +224,14 @@ type WeeklyCardExportPayload = {
   productCount: number;
   ideaCount: number;
   campaignCount: number;
-  sharePosition: number;
+  shareCount: number;
+  period: WeeklyPeriod;
+};
+
+type WeeklyCardImage = {
+  blob: Blob;
+  fileName: string;
+  mimeType: string;
 };
 
 // ساختِ تصویرِ کارت سمتِ سرور می‌تواند کند یا (در محیطی بدونِ مرورگرِ Playwright) معلق بماند.
@@ -267,7 +275,14 @@ async function fetchWeeklyCardImage(payload: WeeklyCardExportPayload) {
     throw new Error(message || "Weekly card image export failed.");
   }
 
-  return response.blob();
+  const blob = await response.blob();
+  const contentType = response.headers.get("content-type")?.split(";")[0]?.trim() || blob.type || "image/png";
+  const isSvg = contentType === "image/svg+xml";
+  return {
+    blob,
+    fileName: isSvg ? "ravaj-weekly-card.svg" : "ravaj-weekly-card.png",
+    mimeType: contentType,
+  } satisfies WeeklyCardImage;
 }
 
 function downloadBlob(blob: Blob, fileName: string) {
@@ -288,19 +303,22 @@ function downloadBlob(blob: Blob, fileName: string) {
 type WeeklyDiscoveryClientProps = {
   initialItems: WeeklyItem[];
   initialDisplayLimit: number;
+  initialPeriod: WeeklyPeriod;
   initialError?: string;
 };
 
 export default function WeeklyDiscoveryClient({
   initialItems,
   initialDisplayLimit,
+  initialPeriod,
   initialError = "",
 }: WeeklyDiscoveryClientProps) {
   const [activeFilter, setActiveFilter] = useState<FilterType>("all");
   const [isExportMode, setIsExportMode] = useState(false);
-  const [exportSharePosition, setExportSharePosition] = useState(234);
+  const [exportShareCount, setExportShareCount] = useState(0);
   const [realItems, setRealItems] = useState<WeeklyItem[]>(initialItems);
   const [displayLimit, setDisplayLimit] = useState(initialDisplayLimit);
+  const [period, setPeriod] = useState(initialPeriod);
   const [isLoadingItems, setIsLoadingItems] = useState(false);
   const [loadError, setLoadError] = useState(initialError);
   const [reloadToken, setReloadToken] = useState(0);
@@ -308,9 +326,9 @@ export default function WeeklyDiscoveryClient({
   useEffect(() => scheduleEffectTask(() => {
     const params = new URLSearchParams(window.location.search);
     setIsExportMode(params.get("export") === "weekly-card");
-    // موقعیتِ اشتراک که route تصویر در URL گذاشته تا روی خروجی همان عدد بیفتد.
-    const pos = Number(params.get("pos"));
-    if (Number.isFinite(pos) && pos > 0) setExportSharePosition(Math.floor(pos));
+    // شمارندهٔ واقعی اشتراک در حالت خروجی دستی کارت.
+    const shares = Number(params.get("shares"));
+    if (Number.isFinite(shares) && shares >= 0) setExportShareCount(Math.floor(shares));
   }), []);
 
   // داده‌ی اولیه روی سرور آماده می‌شود تا صفحه به اجرای جاوااسکریپت یا
@@ -341,6 +359,9 @@ export default function WeeklyDiscoveryClient({
         const nextLimit = Number(payload?.settings?.displayLimit);
         if (Number.isFinite(nextLimit) && nextLimit > 0) setDisplayLimit(Math.floor(nextLimit));
         setRealItems(Array.isArray(payload?.items) ? (payload.items as WeeklyItem[]) : []);
+        if (payload?.period && typeof payload.period === "object") {
+          setPeriod(payload.period as WeeklyPeriod);
+        }
         setLoadError("");
       })
       .catch((error) => {
@@ -376,8 +397,8 @@ export default function WeeklyDiscoveryClient({
   }, [activeFilter, data]);
 
   const allRanked = useMemo(() => {
-    return [...data].sort((a, b) => b.likes - a.likes);
-  }, [data]);
+    return [...realItems].sort((a, b) => b.likes - a.likes);
+  }, [realItems]);
 
   const rankById = useMemo(() => {
     return new Map(allRanked.map((item, index) => [item.id, index + 1] as const));
@@ -387,10 +408,10 @@ export default function WeeklyDiscoveryClient({
 
   const topThree = ranked.slice(0, 3);
   const restItems = ranked.slice(3);
-  const totalLikes = data.reduce((sum, item) => sum + item.likes, 0);
-  const productCount = data.filter((item) => item.type === "product").length;
-  const ideaCount = data.filter((item) => item.type === "idea").length;
-  const campaignCount = data.filter((item) => item.type === "campaign").length;
+  const totalLikes = realItems.reduce((sum, item) => sum + item.likes, 0);
+  const productCount = realItems.filter((item) => item.type === "product").length;
+  const ideaCount = realItems.filter((item) => item.type === "idea").length;
+  const campaignCount = realItems.filter((item) => item.type === "campaign").length;
 
   if (isExportMode) {
     return (
@@ -410,7 +431,8 @@ export default function WeeklyDiscoveryClient({
             productCount={productCount}
             ideaCount={ideaCount}
             campaignCount={campaignCount}
-            sharePosition={exportSharePosition}
+            shareCount={exportShareCount}
+            period={period}
             forExport
           />
         </div>
@@ -518,6 +540,7 @@ export default function WeeklyDiscoveryClient({
     <main id="weekly-discovery-page" dir="rtl" aria-labelledby="weekly-discovery-title" aria-describedby="weekly-discovery-description" itemScope itemType="https://schema.org/CollectionPage" className="min-h-screen w-full max-w-full overflow-x-clip bg-[#f7f3fc] px-3 pb-14 pt-20 text-slate-950 md:px-6 md:pb-16 md:pt-20 lg:pt-24 xl:pt-10">
       <div className="mx-auto w-full min-w-0 max-w-[1500px]">
         <HeroSection
+          period={period}
           totalLikes={totalLikes}
           productCount={productCount}
           ideaCount={ideaCount}
@@ -644,6 +667,7 @@ export default function WeeklyDiscoveryClient({
         </section>
 
         <WeeklyShareCardSection
+          period={period}
           topThree={allRanked.slice(0, 3)}
           totalLikes={totalLikes}
           productCount={productCount}
@@ -657,11 +681,13 @@ export default function WeeklyDiscoveryClient({
 }
 
 function HeroSection({
+  period,
   totalLikes,
   productCount,
   ideaCount,
   campaignCount,
 }: {
+  period: WeeklyPeriod;
   totalLikes: number;
   productCount: number;
   ideaCount: number;
@@ -677,10 +703,10 @@ function HeroSection({
         <div className="mb-4 flex flex-wrap items-center justify-center gap-2.5 md:justify-start xl:mb-5 xl:gap-3">
           <span className="ravaj-week-pill relative isolate inline-flex items-center gap-2 overflow-hidden rounded-full border border-violet-200 bg-violet-50 px-3.5 py-2 text-xs font-extrabold text-violet-700 xl:px-4 xl:text-sm">
             <CalendarDays className="ravaj-week-calendar relative z-10 h-4 w-4" />
-            <span className="relative z-10">هفته ۲۰</span>
+            <span className="relative z-10">{period.label}</span>
           </span>
           <span className="rounded-full border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-500 shadow-sm xl:px-4 xl:text-sm">
-            ۲۶ اردیبهشت تا ۱ خرداد ۱۴۰۴
+            {period.dateRange}
           </span>
         </div>
 
@@ -1067,15 +1093,15 @@ function SmallRankCard({ item, rank, className }: { item: WeeklyItem; rank: numb
   );
 }
 
-const WEEKLY_SHARE_POS_KEY = "ravaj-weekly-share-pos-w20";
-
 function WeeklyShareCardSection({
+  period,
   topThree,
   totalLikes,
   productCount,
   ideaCount,
   campaignCount,
 }: {
+  period: WeeklyPeriod;
   topThree: WeeklyItem[];
   totalLikes: number;
   productCount: number;
@@ -1084,54 +1110,62 @@ function WeeklyShareCardSection({
 }) {
   const [isSharing, setIsSharing] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
-  // موقعیتِ واقعیِ اشتراک از شمارندهٔ سرور (Redis). تا آماده‌شدن، null است.
-  const [sharePosition, setSharePosition] = useState<number | null>(null);
+  const [shareCount, setShareCount] = useState<number | null>(null);
 
-  // اگر قبلاً اشتراک گذاشته‌ای، همان عددِ ثابتِ خودت؛ وگرنه «نفرِ بعدی» را نشان بده.
   useEffect(() => {
-    const stored = window.localStorage.getItem(WEEKLY_SHARE_POS_KEY);
-    if (stored) return scheduleEffectTask(() => setSharePosition(Number(stored)));
-
     let active = true;
-    fetch("/api/weekly-discovery/share")
-      .then((r) => r.json())
-      .then((d) => { if (active && typeof d.count === "number") setSharePosition(d.count + 1); })
-      .catch(() => {});
-    return () => { active = false; };
-  }, []);
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 8_000);
 
-  // در نخستین اشتراک/دانلود، یک‌بار شمارنده را بالا می‌بریم و موقعیتِ ثابت می‌گیریم؛
-  // دفعاتِ بعد همان عدد می‌ماند (با localStorage) تا شمارنده الکی بالا نرود.
-  async function ensureSharePosition(): Promise<number> {
-    if (typeof window !== "undefined") {
-      const stored = window.localStorage.getItem(WEEKLY_SHARE_POS_KEY);
-      if (stored) return Number(stored);
-    }
-    try {
-      const res = await fetch("/api/weekly-discovery/share", { method: "POST" });
-      const d = await res.json();
-      if (typeof d.position === "number") {
-        if (typeof window !== "undefined") window.localStorage.setItem(WEEKLY_SHARE_POS_KEY, String(d.position));
-        setSharePosition(d.position);
-        return d.position;
-      }
-    } catch {
-      /* اگر سرور/Redis در دسترس نبود، از عددِ نمایش‌داده‌شده استفاده می‌کنیم */
-    }
-    return sharePosition ?? 234;
+    fetch("/api/weekly-discovery/share", {
+      cache: "no-store",
+      signal: controller.signal,
+    })
+      .then((response) => response.json())
+      .then((payload) => {
+        if (!active) return;
+        const count = Number(payload?.count);
+        setShareCount(Number.isFinite(count) && count >= 0 ? Math.floor(count) : 0);
+      })
+      .catch(() => {
+        if (active) setShareCount(null);
+      })
+      .finally(() => window.clearTimeout(timeoutId));
+
+    return () => {
+      active = false;
+      window.clearTimeout(timeoutId);
+      controller.abort();
+    };
+  }, [period.key]);
+
+  async function recordSuccessfulShare() {
+    const response = await fetch("/api/weekly-discovery/share", { method: "POST" });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) return;
+    const count = Number(payload?.count);
+    if (Number.isFinite(count) && count >= 0) setShareCount(Math.floor(count));
   }
 
-  async function getCardImage(position: number) {
-    return fetchWeeklyCardImage({ topThree, totalLikes, productCount, ideaCount, campaignCount, sharePosition: position });
+  function getCardImage() {
+    return fetchWeeklyCardImage({
+      topThree,
+      totalLikes,
+      productCount,
+      ideaCount,
+      campaignCount,
+      shareCount: shareCount ?? 0,
+      period,
+    });
   }
 
   async function handleShareCard() {
     try {
       setIsSharing(true);
-      const position = await ensureSharePosition();
-      const shareText = `کشف‌های برتر این هفته رواج رو ببین! من ${fa(position)}مین نفری هستم که این کارت رو به اشتراک می‌ذارم.`;
-      const blob = await getCardImage(position);
-      const file = new File([blob], "ravaj-weekly-card.png", { type: "image/png" });
+      const image = await getCardImage();
+      const shareText = `کشف‌های برتر ${period.label} رواج را ببین؛ آمار این کارت مستقیماً از داده‌های واقعی سایت ساخته شده است.`;
+      const file = new File([image.blob], image.fileName, { type: image.mimeType });
+      let shared = false;
 
       if (navigator.canShare?.({ files: [file] })) {
         await navigator.share({
@@ -1139,27 +1173,26 @@ function WeeklyShareCardSection({
           text: shareText,
           files: [file],
         });
-        return;
-      }
-
-      if (navigator.share) {
+        shared = true;
+      } else if (navigator.share) {
         await navigator.share({
           title: "کارت هفتگی رواج",
           text: shareText,
           url: window.location.href,
         });
-        return;
+        shared = true;
+      } else {
+        downloadBlob(image.blob, image.fileName);
+        await navigator.clipboard?.writeText(`${shareText}\n${window.location.href}`);
+        window.alert("تصویر دانلود و متن اشتراک‌گذاری کپی شد.");
+        shared = true;
       }
 
-      await navigator.clipboard?.writeText(`${shareText}\n${window.location.href}`);
-      window.alert("متن اشتراک‌گذاری کپی شد.");
+      if (shared) await recordSuccessfulShare();
     } catch (error) {
-      // بستنِ پنجرهٔ اشتراک‌گذاری توسطِ کاربر یک خطا نیست؛ بی‌صدا رد می‌شویم.
-      if (error instanceof DOMException && error.name === "AbortError") {
-        return;
-      }
+      if (error instanceof DOMException && error.name === "AbortError") return;
       console.error(error);
-      window.alert("اشتراک‌گذاری کارت انجام نشد. دوباره تلاش کن.");
+      window.alert("ساخت یا اشتراک‌گذاری تصویر انجام نشد. دوباره تلاش کن.");
     } finally {
       setIsSharing(false);
     }
@@ -1168,12 +1201,11 @@ function WeeklyShareCardSection({
   async function handleDownloadImage() {
     try {
       setIsDownloading(true);
-      const position = await ensureSharePosition();
-      const blob = await getCardImage(position);
-      downloadBlob(blob, "ravaj-weekly-card.png");
+      const image = await getCardImage();
+      downloadBlob(image.blob, image.fileName);
     } catch (error) {
       console.error(error);
-      window.alert("دانلود کارت انجام نشد. دوباره تلاش کن.");
+      window.alert("ساخت تصویر انجام نشد. دوباره تلاش کن.");
     } finally {
       setIsDownloading(false);
     }
@@ -1195,23 +1227,23 @@ function WeeklyShareCardSection({
           </h2>
 
           <p className="mt-3 max-w-[640px] text-[14px] font-semibold leading-7 text-slate-600">
-            سه کشف محبوب هفته را توی یک کارت شیک جمع کردیم؛ دانلودش کن یا با یک کلیک به اشتراک بگذار و به بقیه نشان بده این هفته رواج دست کی بوده.
+            تصویر کارت از سه کشف برتر و آمار واقعی همین هفته ساخته می‌شود؛ نه از عددهای نمایشی یا ثابت.
           </p>
 
           <div className="mt-4 flex flex-wrap gap-2 text-[12px] font-black text-slate-500">
             <span className="rounded-full bg-violet-50 px-3 py-1.5 text-violet-700">
-              {fa(topThree.length)} برنده محبوب
+              {fa(topThree.length)} کشف برتر واقعی
             </span>
             <span className="rounded-full bg-rose-50 px-3 py-1.5 text-rose-600">
-              {fa(totalLikes)} لایک از کاربران
+              {fa(totalLikes)} پسند ثبت‌شده
             </span>
             <span className="rounded-full bg-amber-50 px-3 py-1.5 text-amber-700">
-              آماده استوری
+              {period.dateRange}
             </span>
-            {sharePosition !== null ? (
+            {shareCount !== null ? (
               <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1.5 text-emerald-700">
                 <Users className="h-3.5 w-3.5" />
-                تو {fa(sharePosition)}مین نفری
+                {shareCount > 0 ? `${fa(shareCount)} اشتراک ثبت‌شده` : "هنوز اشتراکی ثبت نشده"}
               </span>
             ) : null}
           </div>
@@ -1221,20 +1253,20 @@ function WeeklyShareCardSection({
           <button
             type="button"
             onClick={handleShareCard}
-            disabled={isSharing}
-            className="group relative inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-[18px] bg-gradient-to-l from-[#5b21b6] via-[#7c3aed] to-[#4c1d95] bg-[length:180%_100%] px-5 py-3 text-sm font-black text-white shadow-[0_14px_28px_rgba(124,58,237,0.2)] transition-all duration-300 hover:-translate-y-0.5 hover:bg-[position:100%_0] hover:shadow-[0_18px_34px_rgba(124,58,237,0.28)] active:scale-[0.98] disabled:pointer-events-none disabled:opacity-70"
+            disabled={isSharing || isDownloading || topThree.length === 0}
+            className="group relative inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-[18px] bg-gradient-to-l from-[#5b21b6] via-[#7c3aed] to-[#4c1d95] bg-[length:180%_100%] px-5 py-3 text-sm font-black text-white shadow-[0_14px_28px_rgba(124,58,237,0.2)] transition-all duration-300 hover:-translate-y-0.5 hover:bg-[position:100%_0] hover:shadow-[0_18px_34px_rgba(124,58,237,0.28)] active:scale-[0.98] disabled:pointer-events-none disabled:opacity-55"
           >
-            <span className="relative z-10">{isSharing ? "در حال ساخت..." : "اشتراک‌گذاری کارت"}</span>
+            <span className="relative z-10">{isSharing ? "در حال ساخت تصویر..." : "اشتراک‌گذاری تصویر"}</span>
             <Share2 className="relative z-10 h-4 w-4 transition duration-300 group-hover:-translate-y-0.5 group-hover:rotate-12 group-hover:scale-110" />
           </button>
 
           <button
             type="button"
             onClick={handleDownloadImage}
-            disabled={isDownloading}
-            className="group relative inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-[18px] border border-violet-200 bg-white px-5 py-3 text-sm font-black text-violet-700 shadow-sm transition duration-300 before:absolute before:inset-y-0 before:left-0 before:w-0 before:bg-violet-50 before:transition-all before:duration-500 hover:-translate-y-0.5 hover:shadow-[0_12px_24px_rgba(124,58,237,0.14)] hover:before:w-full active:scale-[0.98] disabled:pointer-events-none disabled:opacity-70"
+            disabled={isDownloading || isSharing || topThree.length === 0}
+            className="group relative inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-[18px] border border-violet-200 bg-white px-5 py-3 text-sm font-black text-violet-700 shadow-sm transition duration-300 before:absolute before:inset-y-0 before:left-0 before:w-0 before:bg-violet-50 before:transition-all before:duration-500 hover:-translate-y-0.5 hover:shadow-[0_12px_24px_rgba(124,58,237,0.14)] hover:before:w-full active:scale-[0.98] disabled:pointer-events-none disabled:opacity-55"
           >
-            <span className="relative z-10">{isDownloading ? "در حال ساخت..." : "دانلود تصویر"}</span>
+            <span className="relative z-10">{isDownloading ? "در حال ساخت تصویر..." : "دانلود تصویر"}</span>
             <Download className="relative z-10 h-4 w-4 transition duration-300 group-hover:-translate-y-0.5 group-hover:scale-110 group-hover:stroke-[2.8]" />
           </button>
         </div>
@@ -1249,7 +1281,8 @@ function SharePreview({
   productCount,
   ideaCount,
   campaignCount,
-  sharePosition,
+  shareCount,
+  period,
   forExport = false,
 }: {
   topThree: WeeklyItem[];
@@ -1257,7 +1290,8 @@ function SharePreview({
   productCount: number;
   ideaCount: number;
   campaignCount: number;
-  sharePosition: number;
+  shareCount: number;
+  period: WeeklyPeriod;
   forExport?: boolean;
 }) {
   const first = topThree[0];
@@ -1298,7 +1332,7 @@ function SharePreview({
             </h3>
             <div className="mt-3 inline-flex items-center gap-2 rounded-full border border-amber-200 bg-white px-5 py-2 text-[14px] font-black text-violet-700 shadow-[0_8px_18px_rgba(251,191,36,0.10)]">
               <CalendarDays className="h-4 w-4 text-amber-500" />
-              هفته ۲۰
+              {period.label}
             </div>
           </div>
 
@@ -1321,7 +1355,11 @@ function SharePreview({
                 <Users className="h-5 w-5" />
               </div>
               <p className="flex-1 text-[14px] font-black leading-6 text-slate-900 md:text-[16px] md:leading-7">
-                تو <span className="text-violet-700">{fa(sharePosition)}مین</span> نفری هستی که این کارت را به اشتراک می‌گذاری
+                {shareCount > 0 ? (
+                  <>این کارت تا این لحظه <span className="text-violet-700">{fa(shareCount)}</span> بار به اشتراک گذاشته شده است</>
+                ) : (
+                  <>هنوز اشتراکی برای این هفته ثبت نشده است</>
+                )}
               </p>
             </div>
           </div>
