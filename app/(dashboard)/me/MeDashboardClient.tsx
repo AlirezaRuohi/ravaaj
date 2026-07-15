@@ -6925,7 +6925,8 @@ function InviteFriendsDashboardPanel() {
   const [copied, setCopied] = useState(false);
   const [origin, setOrigin] = useState("");
   const [inviteTo, setInviteTo] = useState("");
-  const [inviteMsg, setInviteMsg] = useState("");
+  const [sendingInvite, setSendingInvite] = useState(false);
+  const [inviteNotice, setInviteNotice] = useState<{ tone: "success" | "error"; text: string } | null>(null);
 
   useEffect(() => {
     const cancelOriginUpdate = scheduleEffectTask(() => setOrigin(window.location.origin));
@@ -6939,8 +6940,6 @@ function InviteFriendsDashboardPanel() {
 
   const referralCode = data?.code ?? "------";
   const referralLink = data?.code ? `${origin || "https://rawag.ir"}/?ref=${data.code}` : "";
-  const inviteText = `سلام! من در «رواج» هستم؛ جای کشف و معرفی محصولات و ایده‌های خوب. با این لینک عضو شو: ${referralLink}`;
-
   const successful = data?.successful ?? 0;
   const pending = data?.pending ?? 0;
   const creditEarned = data?.creditEarned ?? 0;
@@ -6960,19 +6959,38 @@ function InviteFriendsDashboardPanel() {
   };
 
   const sendQuickInvite = async () => {
-    if (!referralLink) return;
-    const to = inviteTo.trim();
-    if (typeof navigator !== "undefined" && navigator.share) {
-      try {
-        await navigator.share({ title: "دعوت به رواج", text: inviteText, url: referralLink });
-        setInviteMsg("پنجرهٔ اشتراک‌گذاری باز شد ✓");
-        window.setTimeout(() => setInviteMsg(""), 2600);
-        return;
-      } catch { /* کاربر لغو کرد یا پشتیبانی نشد → کپی */ }
+    const recipient = inviteTo.trim();
+    if (!referralLink || !recipient || sendingInvite) return;
+
+    setSendingInvite(true);
+    setInviteNotice(null);
+    try {
+      const response = await fetch("/api/me/referrals/invite", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ recipient }),
+      });
+      const payload = (await response.json().catch(() => null)) as
+        | { ok?: boolean; message?: string; channel?: "email" | "sms" }
+        | null;
+      if (!response.ok || !payload?.ok) {
+        throw new Error(payload?.message || "ارسال دعوت انجام نشد.");
+      }
+
+      setInviteTo("");
+      setInviteNotice({
+        tone: "success",
+        text: payload.message || (payload.channel === "email" ? "ایمیل دعوت ارسال شد." : "پیامک دعوت ارسال شد."),
+      });
+    } catch (error) {
+      setInviteNotice({
+        tone: "error",
+        text: error instanceof Error ? error.message : "ارسال دعوت انجام نشد. کمی بعد دوباره تلاش کن.",
+      });
+    } finally {
+      setSendingInvite(false);
     }
-    navigator.clipboard?.writeText(inviteText).catch(() => undefined);
-    setInviteMsg(to ? `پیام دعوت کپی شد — برای «${to}» بفرست ✓` : "پیام دعوت کپی شد ✓");
-    window.setTimeout(() => setInviteMsg(""), 2600);
   };
 
   return (
@@ -7093,7 +7111,7 @@ function InviteFriendsDashboardPanel() {
             </span>
             <div>
               <h2 className="text-lg font-black text-slate-950">دعوت سریع</h2>
-              <p className="mt-1 text-xs font-bold text-slate-500">مخاطب را وارد کن؛ پیام آماده با لینک اختصاصی‌ات کپی/اشتراک می‌شود.</p>
+              <p className="mt-1 text-xs font-bold text-slate-500">شماره موبایل یا ایمیل را وارد کن؛ دعوت مستقیماً برای مخاطب ارسال می‌شود.</p>
             </div>
           </div>
 
@@ -7101,24 +7119,34 @@ function InviteFriendsDashboardPanel() {
             <input
               dir="ltr"
               value={inviteTo}
-              onChange={(e) => setInviteTo(e.target.value)}
-              placeholder="example@email.com / 0912..."
+              onChange={(e) => {
+                setInviteTo(e.target.value);
+                if (inviteNotice) setInviteNotice(null);
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") void sendQuickInvite();
+              }}
+              placeholder="example@email.com یا 09123456789"
               className="h-[54px] rounded-[22px] border border-violet-100 bg-white px-4 text-left text-sm font-extrabold text-slate-700 outline-none transition placeholder:text-slate-300 focus:border-violet-300 focus:ring-4 focus:ring-violet-100"
             />
             <button
               type="button"
               onClick={sendQuickInvite}
-              disabled={!referralLink}
+              disabled={!referralLink || !inviteTo.trim() || sendingInvite}
               className="group relative h-[54px] overflow-hidden rounded-[22px] bg-gradient-to-l from-violet-700 to-purple-500 text-sm font-black text-white shadow-[0_8px_20px_rgba(124,58,237,0.12)] transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50"
             >
               <span className="absolute inset-0 bg-[linear-gradient(110deg,transparent,rgba(255,255,255,0.24),transparent)] opacity-0 transition duration-700 group-hover:translate-x-[-130%] group-hover:opacity-100" />
               <span className="relative inline-flex items-center gap-2">
-                ارسال دعوت
-                <Send className="h-4 w-4" />
+                {sendingInvite ? "در حال ارسال…" : "ارسال دعوت"}
+                {sendingInvite ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
               </span>
             </button>
           </div>
-          {inviteMsg ? <p className="mt-3 text-xs font-black text-emerald-600">{inviteMsg}</p> : null}
+          {inviteNotice ? (
+            <p className={cn("mt-3 text-xs font-black", inviteNotice.tone === "success" ? "text-emerald-600" : "text-rose-600")}>
+              {inviteNotice.text}
+            </p>
+          ) : null}
         </div>
 
         <aside className="dashboard-card p-4 sm:p-5">
