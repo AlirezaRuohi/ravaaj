@@ -27,6 +27,7 @@ import {
   LogOut,
   Mail,
   MapPin,
+  MonitorSmartphone,
   Pencil,
   Phone,
   Send,
@@ -55,6 +56,16 @@ import { toEnglishDigits } from "@/lib/auth/phone";
 import { IRAN_PROVINCES, citiesForProvince, formatIranLocation, parseIranLocation } from "@/lib/iran-locations";
 
 type Tone = "violet" | "emerald" | "orange";
+
+type AccountSession = {
+  id: string;
+  current: boolean;
+  kind: "desktop" | "mobile" | "tablet" | "unknown";
+  browser: string;
+  os: string;
+  deviceLabel: string;
+  createdAt: string | null;
+};
 
 const toneClasses: Record<Tone, { soft: string; text: string }> = {
   violet: { soft: "bg-violet-50", text: "text-violet-700" },
@@ -1393,6 +1404,163 @@ function EmailVerificationModal({
   );
 }
 
+function formatSessionDate(value: string | null) {
+  if (!value) return "زمان ورود نامشخص";
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return "زمان ورود نامشخص";
+  return `ورود در ${parsed.toLocaleDateString("fa-IR", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  })}، ${parsed.toLocaleTimeString("fa-IR", { hour: "2-digit", minute: "2-digit" })}`;
+}
+
+function ActiveSessionsModal({
+  open,
+  sessions,
+  selectedIds,
+  loading,
+  busy,
+  onClose,
+  onReload,
+  onToggle,
+  onRevoke,
+}: {
+  open: boolean;
+  sessions: AccountSession[];
+  selectedIds: string[];
+  loading: boolean;
+  busy: boolean;
+  onClose: () => void;
+  onReload: () => void;
+  onToggle: (sessionId: string) => void;
+  onRevoke: () => void;
+}) {
+  if (!open) return null;
+  const selectableCount = sessions.filter((session) => !session.current).length;
+
+  return (
+    <ModalPortal onClose={busy ? () => undefined : onClose} className="px-3 py-5">
+      <section
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="active-sessions-title"
+        onClick={(event) => event.stopPropagation()}
+        className="dashboard-panel-enter w-full max-w-[560px] overflow-hidden rounded-[30px] border border-slate-200 bg-white text-right shadow-[0_28px_80px_rgba(15,23,42,0.18)]"
+      >
+        <header className="flex items-start justify-between gap-4 border-b border-slate-100 p-5 sm:p-6">
+          <div className="flex min-w-0 items-start gap-3">
+            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-violet-50 text-violet-700">
+              <MonitorSmartphone className="h-5 w-5" />
+            </span>
+            <div className="min-w-0">
+              <h2 id="active-sessions-title" className="text-lg font-black text-slate-950">نشست‌های فعال</h2>
+              <p className="mt-1 text-xs font-bold leading-6 text-slate-500">دستگاه‌هایی را که نمی‌شناسی انتخاب و از حساب خارج کن.</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={busy}
+            className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 disabled:opacity-50"
+            aria-label="بستن مدیریت نشست‌ها"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </header>
+
+        <div className="max-h-[430px] overflow-y-auto p-4 sm:p-5">
+          {loading ? (
+            <div className="grid min-h-40 place-items-center rounded-[22px] bg-slate-50">
+              <div className="text-center">
+                <LoaderCircle className="mx-auto h-6 w-6 animate-spin text-violet-600" />
+                <p className="mt-3 text-xs font-black text-slate-500">در حال دریافت نشست‌ها</p>
+              </div>
+            </div>
+          ) : sessions.length ? (
+            <div className="space-y-2.5">
+              {sessions.map((session) => {
+                const selected = selectedIds.includes(session.id);
+                return (
+                  <button
+                    key={session.id}
+                    type="button"
+                    disabled={session.current || busy}
+                    onClick={() => onToggle(session.id)}
+                    className={cn(
+                      "flex w-full items-center gap-3 rounded-[20px] border p-3.5 text-right transition",
+                      session.current
+                        ? "cursor-default border-emerald-100 bg-emerald-50/60"
+                        : selected
+                          ? "border-violet-300 bg-violet-50 ring-4 ring-violet-100"
+                          : "border-slate-100 bg-slate-50/70 hover:border-violet-200 hover:bg-white",
+                    )}
+                  >
+                    <span className={cn(
+                      "grid h-11 w-11 shrink-0 place-items-center rounded-2xl",
+                      session.current ? "bg-white text-emerald-600" : "bg-white text-violet-700",
+                    )}>
+                      <MonitorSmartphone className="h-5 w-5" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="flex flex-wrap items-center gap-2">
+                        <span className="truncate text-sm font-black text-slate-800">{session.deviceLabel}</span>
+                        {session.current ? (
+                          <span className="rounded-full bg-emerald-100 px-2 py-1 text-[10px] font-black text-emerald-700">همین مرورگر</span>
+                        ) : null}
+                      </span>
+                      <span className="mt-1 block text-[11px] font-bold text-slate-400">{formatSessionDate(session.createdAt)}</span>
+                    </span>
+                    {!session.current ? (
+                      <span className={cn(
+                        "grid h-6 w-6 shrink-0 place-items-center rounded-full border transition",
+                        selected ? "border-violet-600 bg-violet-600 text-white" : "border-slate-300 bg-white text-transparent",
+                      )}>
+                        <CheckCircle2 className="h-4 w-4" />
+                      </span>
+                    ) : null}
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="rounded-[22px] border border-dashed border-slate-200 bg-slate-50 px-4 py-9 text-center">
+              <p className="text-sm font-black text-slate-600">نشست فعالی پیدا نشد</p>
+              <button type="button" onClick={onReload} className="mt-3 text-xs font-black text-violet-700">تلاش دوباره</button>
+            </div>
+          )}
+        </div>
+
+        <footer className="flex flex-col-reverse gap-2 border-t border-slate-100 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={busy}
+            className="h-11 rounded-2xl border border-slate-200 bg-white px-5 text-xs font-black text-slate-600 transition hover:bg-slate-50 disabled:opacity-50"
+          >
+            بستن
+          </button>
+          <button
+            type="button"
+            onClick={onRevoke}
+            disabled={busy || selectedIds.length === 0}
+            className="inline-flex h-11 items-center justify-center gap-2 rounded-2xl bg-rose-600 px-5 text-xs font-black text-white transition hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-45"
+          >
+            {busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <LogOut className="h-4 w-4" />}
+            {busy
+              ? "در حال خروج"
+              : selectedIds.length
+                ? `خروج از ${selectedIds.length.toLocaleString("fa-IR")} دستگاه`
+                : selectableCount
+                  ? "دستگاهی انتخاب نشده"
+                  : "دستگاه دیگری وجود ندارد"}
+          </button>
+        </footer>
+      </section>
+    </ModalPortal>
+  );
+}
+
 export default function AccountDashboardPanel() {
   const { user, refresh } = useCurrentUser();
   const [form, setForm] = useState({
@@ -1429,6 +1597,10 @@ export default function AccountDashboardPanel() {
   });
   const [creatorVerificationBusy, setCreatorVerificationBusy] = useState(false);
   const [sessionActionBusy, setSessionActionBusy] = useState(false);
+  const [sessionModalOpen, setSessionModalOpen] = useState(false);
+  const [sessionsLoading, setSessionsLoading] = useState(false);
+  const [activeSessions, setActiveSessions] = useState<AccountSession[]>([]);
+  const [selectedSessionIds, setSelectedSessionIds] = useState<string[]>([]);
   const [avatarModalOpen, setAvatarModalOpen] = useState(false);
   const [avatarSaving, setAvatarSaving] = useState(false);
   const [selectedAvatarId, setSelectedAvatarId] = useState(readyAvatars[0].id);
@@ -1675,21 +1847,69 @@ export default function AccountDashboardPanel() {
     }
   }
 
-  async function revokeOtherSessions() {
-    if (sessionActionBusy) return;
+  async function loadActiveSessions() {
+    if (sessionsLoading) return;
+    setSessionsLoading(true);
+    try {
+      const response = await fetch("/api/me/security/sessions", { credentials: "include" });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || !payload.ok || !Array.isArray(payload.sessions)) {
+        throw new Error(payload.message || "نشست‌های فعال دریافت نشدند.");
+      }
+      setActiveSessions(
+        payload.sessions.filter((session: unknown): session is AccountSession => {
+          if (!session || typeof session !== "object") return false;
+          const row = session as Partial<AccountSession>;
+          return typeof row.id === "string" && typeof row.current === "boolean";
+        }),
+      );
+      setSelectedSessionIds([]);
+    } catch (error) {
+      showDashboardToast({
+        type: "error",
+        title: "نشست‌ها دریافت نشدند",
+        description: error instanceof Error ? error.message : "دوباره تلاش کن.",
+      });
+      setActiveSessions([]);
+    } finally {
+      setSessionsLoading(false);
+    }
+  }
+
+  function openSessionManager() {
+    setSessionModalOpen(true);
+    setSelectedSessionIds([]);
+    void loadActiveSessions();
+  }
+
+  function toggleSessionSelection(sessionId: string) {
+    setSelectedSessionIds((current) =>
+      current.includes(sessionId)
+        ? current.filter((value) => value !== sessionId)
+        : [...current, sessionId],
+    );
+  }
+
+  async function revokeSelectedSessions() {
+    if (sessionActionBusy || selectedSessionIds.length === 0) return;
     setSessionActionBusy(true);
     try {
       const response = await fetch("/api/me/security/sessions", {
-        method: "POST",
+        method: "DELETE",
         credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sessionIds: selectedSessionIds }),
       });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok || !payload.ok) {
         throw new Error(payload.message || "خروج دستگاه‌ها انجام نشد.");
       }
+      const removed = new Set(selectedSessionIds);
+      setActiveSessions((current) => current.filter((session) => !removed.has(session.id)));
+      setSelectedSessionIds([]);
       showDashboardToast({
         type: "success",
-        title: "امنیت حساب به‌روزرسانی شد",
+        title: "دسترسی دستگاه قطع شد",
         description: payload.message,
       });
     } catch (error) {
@@ -2290,11 +2510,11 @@ export default function AccountDashboardPanel() {
                 icon={Mail}
               />
               <SettingsActionRow
-                title="دستگاه‌های دیگر"
-                desc="همه نشست‌های فعال به‌جز همین مرورگر را از حساب خارج کن."
-                actionLabel="خروج دستگاه‌ها"
-                onAction={() => void revokeOtherSessions()}
-                busy={sessionActionBusy}
+                title="دستگاه‌های فعال"
+                desc="نشست‌ها را ببین و دسترسی هر دستگاه را جداگانه قطع کن."
+                actionLabel="مدیریت نشست‌ها"
+                onAction={openSessionManager}
+                busy={sessionsLoading}
                 icon={LogOut}
               />
             </div>
@@ -2366,6 +2586,22 @@ export default function AccountDashboardPanel() {
           </SectionShell>
         </div>
       </section>
+
+      <ActiveSessionsModal
+        open={sessionModalOpen}
+        sessions={activeSessions}
+        selectedIds={selectedSessionIds}
+        loading={sessionsLoading}
+        busy={sessionActionBusy}
+        onClose={() => {
+          if (sessionActionBusy) return;
+          setSessionModalOpen(false);
+          setSelectedSessionIds([]);
+        }}
+        onReload={() => void loadActiveSessions()}
+        onToggle={toggleSessionSelection}
+        onRevoke={() => void revokeSelectedSessions()}
+      />
 
       <EmailVerificationModal
         open={emailModalOpen}

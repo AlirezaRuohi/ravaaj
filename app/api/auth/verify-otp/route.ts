@@ -54,7 +54,10 @@ export async function POST(request: Request) {
       }
     }
 
-    await createSession(user.id);
+    await createSession(user.id, {
+      userAgent: request.headers.get("user-agent"),
+      ip: getClientIp(request),
+    });
 
     if (!isNewUser) {
       await dbCreateNotification({

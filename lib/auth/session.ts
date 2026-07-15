@@ -8,6 +8,29 @@ import { prisma } from "@/lib/db/prisma";
 export const USER_SESSION_COOKIE = "ravaj_session";
 const TTL_SECONDS = 60 * 60 * 24 * 30; // 30 days
 
+export type SessionMetadata = {
+  userAgent?: string | null;
+  ip?: string | null;
+};
+
+type StoredUserSession = {
+  userId: string;
+  sessionVersion: string;
+  createdAt?: string;
+  userAgent?: string;
+  ip?: string;
+};
+
+export type UserSessionSummary = {
+  id: string;
+  current: boolean;
+  kind: "desktop" | "mobile" | "tablet" | "unknown";
+  browser: string;
+  os: string;
+  deviceLabel: string;
+  createdAt: string | null;
+};
+
 function key(id: string) {
   return `sess:${id}`;
 }
@@ -20,6 +43,73 @@ function userSessionVersionKey(userId: string) {
   return `user-session-version:${userId}`;
 }
 
+function publicSessionId(sessionId: string) {
+  return crypto.createHash("sha256").update(`ravaj-session:${sessionId}`).digest("hex").slice(0, 24);
+}
+
+function parseStoredSession(raw: string | null): StoredUserSession | null {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as Partial<StoredUserSession>;
+    if (!parsed.userId) return null;
+    return {
+      userId: parsed.userId,
+      sessionVersion: String(parsed.sessionVersion ?? "0"),
+      createdAt: typeof parsed.createdAt === "string" ? parsed.createdAt : undefined,
+      userAgent: typeof parsed.userAgent === "string" ? parsed.userAgent : undefined,
+      ip: typeof parsed.ip === "string" ? parsed.ip : undefined,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function describeUserAgent(userAgent: string | null | undefined) {
+  const ua = userAgent ?? "";
+  const browser = /Edg\//.test(ua)
+    ? "Edge"
+    : /OPR\//.test(ua)
+      ? "Opera"
+      : /CriOS\//.test(ua)
+        ? "Chrome"
+        : /Chrome\//.test(ua)
+          ? "Chrome"
+          : /FxiOS\//.test(ua)
+            ? "Firefox"
+            : /Firefox\//.test(ua)
+              ? "Firefox"
+              : /Safari\//.test(ua)
+                ? "Safari"
+                : "مرورگر ناشناس";
+
+  const os = /Windows NT/.test(ua)
+    ? "Windows"
+    : /Android/.test(ua)
+      ? "Android"
+      : /iPhone|iPad|iPod/.test(ua)
+        ? "iOS"
+        : /Mac OS X/.test(ua)
+          ? "macOS"
+          : /Linux/.test(ua)
+            ? "Linux"
+            : "سیستم ناشناس";
+
+  const kind: UserSessionSummary["kind"] = /iPad|Tablet/.test(ua)
+    ? "tablet"
+    : /Mobile|iPhone|iPod|Android/.test(ua)
+      ? "mobile"
+      : ua
+        ? "desktop"
+        : "unknown";
+
+  return {
+    browser,
+    os,
+    kind,
+    deviceLabel: ua ? `${browser} روی ${os}` : "دستگاه ناشناس",
+  };
+}
+
 const ACTIVE_USER_STATUSES = new Set(["active"]);
 
 async function forgetSession(sessionId: string, userId?: string | null) {
@@ -28,12 +118,19 @@ async function forgetSession(sessionId: string, userId?: string | null) {
   await pipeline.exec();
 }
 
-export async function createSession(userId: string) {
+export async function createSession(userId: string, metadata: SessionMetadata = {}) {
   const id = crypto.randomBytes(24).toString("hex");
   const sessionVersion = (await redis.get(userSessionVersionKey(userId))) ?? "0";
+  const stored: StoredUserSession = {
+    userId,
+    sessionVersion: String(sessionVersion),
+    createdAt: new Date().toISOString(),
+    userAgent: metadata.userAgent?.trim() || undefined,
+    ip: metadata.ip?.trim() || undefined,
+  };
   const pipeline = redis
     .pipeline()
-    .set(key(id), JSON.stringify({ userId, sessionVersion }), "EX", TTL_SECONDS)
+    .set(key(id), JSON.stringify(stored), "EX", TTL_SECONDS)
     .sadd(userSessionsKey(userId), id)
     .expire(userSessionsKey(userId), TTL_SECONDS);
   await pipeline.exec();
@@ -54,43 +151,31 @@ async function resolveSessionUserId(): Promise<string | null> {
   const id = store.get(USER_SESSION_COOKIE)?.value;
   if (!id) return null;
   const raw = await redis.get(key(id));
-  if (!raw) return null;
-  let storedUserId = "";
-  let storedSessionVersion = "0";
-  try {
-    const parsed = JSON.parse(raw) as { userId?: string; sessionVersion?: string | number };
-    storedUserId = parsed.userId ?? "";
-    storedSessionVersion = String(parsed.sessionVersion ?? "0");
-  } catch {
-    await forgetSession(id);
-    store.delete(USER_SESSION_COOKIE);
-    return null;
-  }
-  if (!storedUserId) {
+  const parsed = parseStoredSession(raw);
+  if (!parsed) {
     await forgetSession(id);
     store.delete(USER_SESSION_COOKIE);
     return null;
   }
 
-  const currentSessionVersion = (await redis.get(userSessionVersionKey(storedUserId))) ?? "0";
-  if (storedSessionVersion !== currentSessionVersion) {
-    await forgetSession(id, storedUserId);
+  const currentSessionVersion = (await redis.get(userSessionVersionKey(parsed.userId))) ?? "0";
+  if (parsed.sessionVersion !== currentSessionVersion) {
+    await forgetSession(id, parsed.userId);
     store.delete(USER_SESSION_COOKIE);
     return null;
   }
 
   const user = await prisma.user.findUnique({
-    where: { id: storedUserId },
+    where: { id: parsed.userId },
     select: { id: true, status: true, mergedIntoUserId: true },
   });
   if (!user || !ACTIVE_USER_STATUSES.has(user.status) || user.mergedIntoUserId) {
-    await forgetSession(id, storedUserId);
+    await forgetSession(id, parsed.userId);
     store.delete(USER_SESSION_COOKIE);
     return null;
   }
   return user.id;
 }
-
 
 // React cache is request-scoped for server rendering, preventing repeated Redis
 // and database session lookups when several server components ask for the user.
@@ -107,15 +192,73 @@ export async function destroySession() {
   const id = store.get(USER_SESSION_COOKIE)?.value;
   if (id) {
     const raw = await redis.get(key(id));
-    let userId: string | null = null;
-    try {
-      userId = raw ? (JSON.parse(raw) as { userId?: string }).userId ?? null : null;
-    } catch {
-      userId = null;
-    }
+    const userId = parseStoredSession(raw)?.userId ?? null;
     await forgetSession(id, userId);
   }
   store.delete(USER_SESSION_COOKIE);
+}
+
+export async function listUserSessions(
+  userId: string,
+  currentMetadata: SessionMetadata = {},
+): Promise<UserSessionSummary[]> {
+  const store = await cookies();
+  const currentSessionId = store.get(USER_SESSION_COOKIE)?.value ?? null;
+  const indexed = await redis.smembers(userSessionsKey(userId));
+  const sessionIds = currentSessionId && !indexed.includes(currentSessionId)
+    ? [currentSessionId, ...indexed]
+    : indexed;
+  if (!sessionIds.length) return [];
+
+  const rows = await redis.mget(...sessionIds.map((sessionId) => key(sessionId)));
+  const staleIds: string[] = [];
+  const sessions: UserSessionSummary[] = [];
+
+  rows.forEach((raw, index) => {
+    const sessionId = sessionIds[index];
+    const parsed = parseStoredSession(raw);
+    if (!sessionId || !parsed || parsed.userId !== userId) {
+      if (sessionId) staleIds.push(sessionId);
+      return;
+    }
+    const current = sessionId === currentSessionId;
+    const agent = parsed.userAgent || (current ? currentMetadata.userAgent?.trim() : "") || "";
+    const description = describeUserAgent(agent);
+    sessions.push({
+      id: publicSessionId(sessionId),
+      current,
+      ...description,
+      createdAt: parsed.createdAt ?? null,
+    });
+  });
+
+  if (staleIds.length) {
+    await redis.srem(userSessionsKey(userId), ...staleIds);
+  }
+
+  return sessions.sort((left, right) => {
+    if (left.current !== right.current) return left.current ? -1 : 1;
+    return (right.createdAt ?? "").localeCompare(left.createdAt ?? "");
+  });
+}
+
+export async function revokeSelectedUserSessions(userId: string, publicIds: string[]) {
+  const requested = new Set(publicIds.filter((value) => /^[a-f0-9]{24}$/i.test(value)));
+  if (!requested.size) return 0;
+
+  const store = await cookies();
+  const currentSessionId = store.get(USER_SESSION_COOKIE)?.value ?? null;
+  const indexed = await redis.smembers(userSessionsKey(userId));
+  const idsToDelete = indexed.filter(
+    (sessionId) => sessionId !== currentSessionId && requested.has(publicSessionId(sessionId)),
+  );
+  if (!idsToDelete.length) return 0;
+
+  const pipeline = redis.pipeline();
+  for (const sessionId of idsToDelete) pipeline.del(key(sessionId));
+  pipeline.srem(userSessionsKey(userId), ...idsToDelete);
+  await pipeline.exec();
+  return idsToDelete.length;
 }
 
 export async function revokeUserSessions(userId: string, exceptSessionId?: string) {
@@ -130,22 +273,18 @@ export async function revokeUserSessions(userId: string, exceptSessionId?: strin
 
   if (exceptSessionId) {
     const raw = await redis.get(key(exceptSessionId));
-    if (raw) {
-      try {
-        const parsed = JSON.parse(raw) as { userId?: string };
-        if (parsed.userId === userId) {
-          pipeline.set(
-            key(exceptSessionId),
-            JSON.stringify({ ...parsed, sessionVersion: String(nextVersion) }),
-            "EX",
-            TTL_SECONDS,
-          );
-          pipeline.sadd(userSessionsKey(userId), exceptSessionId);
-          pipeline.expire(userSessionsKey(userId), TTL_SECONDS);
-        }
-      } catch {
-        pipeline.del(key(exceptSessionId));
-      }
+    const parsed = parseStoredSession(raw);
+    if (parsed?.userId === userId) {
+      pipeline.set(
+        key(exceptSessionId),
+        JSON.stringify({ ...parsed, sessionVersion: String(nextVersion) }),
+        "EX",
+        TTL_SECONDS,
+      );
+      pipeline.sadd(userSessionsKey(userId), exceptSessionId);
+      pipeline.expire(userSessionsKey(userId), TTL_SECONDS);
+    } else {
+      pipeline.del(key(exceptSessionId));
     }
   }
 

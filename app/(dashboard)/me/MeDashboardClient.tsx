@@ -6161,16 +6161,30 @@ function SupportDashboardPanel() {
           </div>
         </div>
 
-        <div className="mb-4 grid grid-cols-3 gap-1.5 rounded-2xl bg-violet-50/70 p-1">
+        <div className="mb-4 grid grid-cols-3 gap-2 rounded-[18px] bg-violet-50/70 p-1.5">
           {([["all", "همه", tickets.length], ["open", "در جریان", openCount], ["closed", "بسته‌شده", closedCount]] as const).map(([key, label, count]) => (
             <button
               key={key}
               type="button"
               onClick={() => setTicketFilter(key)}
-              className={cn("flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-black transition", ticketFilter === key ? "bg-white text-violet-700 shadow-sm" : "text-slate-500 hover:text-violet-700")}
+              className={cn(
+                "flex min-h-10 items-center justify-center gap-2 rounded-[14px] px-3 py-2.5 text-xs font-black transition sm:min-h-11 sm:text-[13px]",
+                ticketFilter === key
+                  ? "bg-white text-violet-700 shadow-[0_8px_20px_rgba(76,29,149,0.08)]"
+                  : "text-slate-500 hover:bg-white/60 hover:text-violet-700",
+              )}
             >
-              {label}
-              <span className={cn("rounded-full px-1.5 text-[10px]", ticketFilter === key ? "bg-violet-100 text-violet-700" : "bg-white/70 text-slate-400")}>{toFa(count)}</span>
+              <span>{label}</span>
+              <span
+                className={cn(
+                  "inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[10px] leading-none",
+                  ticketFilter === key
+                    ? "bg-violet-100 text-violet-700"
+                    : "bg-white/80 text-slate-400",
+                )}
+              >
+                {toFa(count)}
+              </span>
             </button>
           ))}
         </div>
