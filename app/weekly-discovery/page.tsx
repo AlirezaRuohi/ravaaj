@@ -1056,7 +1056,7 @@ function WeeklyShareCardSection({
     };
   }, []);
 
-  async function reserveSharePosition() {
+  async function reserveSharePosition(): Promise<{ position: number; created: boolean }> {
     const response = await fetch("/api/weekly-discovery/share", { method: "POST" });
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) {
@@ -1070,16 +1070,17 @@ function WeeklyShareCardSection({
       throw new Error("جایگاه اشتراک معتبر دریافت نشد.");
     }
 
+    const normalizedPosition = Math.floor(position);
     const counter: WeeklyShareCounter = {
-      count: Number.isFinite(count) && count >= 0 ? Math.floor(count) : Math.floor(position),
-      position: Math.floor(position),
-      nextPosition: Number.isFinite(nextPosition) && nextPosition > 0 ? Math.floor(nextPosition) : Math.floor(position),
+      count: Number.isFinite(count) && count >= 0 ? Math.floor(count) : normalizedPosition,
+      position: normalizedPosition,
+      nextPosition: Number.isFinite(nextPosition) && nextPosition > 0 ? Math.floor(nextPosition) : normalizedPosition,
       alreadyShared: true,
     };
     applyCounter(counter);
 
     return {
-      position: counter.position,
+      position: normalizedPosition,
       created: Boolean(payload?.created),
     };
   }
