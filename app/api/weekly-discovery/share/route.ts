@@ -2,75 +2,137 @@ import crypto from "crypto";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth/session";
-import { getCurrentWeeklyPeriod } from "@/lib/data/weekly-period";
 import { redis } from "@/lib/redis";
-import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const VISITOR_COOKIE = "weekly_discovery_share_visitor";
+const VISITOR_COOKIE = "ravaj_weekly_share_visitor";
 const VISITOR_COOKIE_MAX_AGE = 60 * 60 * 24 * 400;
-const VISITOR_RANK_TTL_SECONDS = 60 * 60 * 24 * 45;
-const SHARE_LOCK_TTL_SECONDS = 15;
+const COUNTER_TTL_SECONDS = 60 * 60 * 24 * 70;
 
 type ShareIdentity = {
-  identity: string;
+  key: string;
   visitorId?: string;
-  createdVisitorCookie: boolean;
+  shouldSetCookie: boolean;
 };
 
-function counterKey() {
-  const period = getCurrentWeeklyPeriod();
+type CounterPayload = {
+  count: number;
+  position: number | null;
+  nextPosition: number;
+  alreadyShared: boolean;
+  weekKey: string;
+};
+
+const RESERVE_POSITION_SCRIPT = `
+local existing = redis.call("GET", KEYS[2])
+if existing then
+  local total = tonumber(redis.call("GET", KEYS[1]) or "0")
+  return { tonumber(existing), total, 0 }
+end
+
+local position = redis.call("INCR", KEYS[1])
+redis.call("SET", KEYS[2], tostring(position), "EX", ARGV[1])
+redis.call("EXPIRE", KEYS[1], ARGV[1])
+return { position, position, 1 }
+`;
+
+const ROLLBACK_POSITION_SCRIPT = `
+local existing = tonumber(redis.call("GET", KEYS[2]) or "0")
+local total = tonumber(redis.call("GET", KEYS[1]) or "0")
+
+if existing == 0 then
+  return { 0, total }
+end
+
+if existing == total then
+  redis.call("DEL", KEYS[2])
+  if total <= 1 then
+    redis.call("DEL", KEYS[1])
+    return { 1, 0 }
+  end
+
+  local nextTotal = redis.call("DECR", KEYS[1])
+  return { 1, nextTotal }
+end
+
+return { 0, total }
+`;
+
+function normalizePositiveInteger(value: unknown) {
+  const number = Number(value);
+  return Number.isFinite(number) && number > 0 ? Math.floor(number) : 0;
+}
+
+function tehranDateParts(date = new Date()) {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Tehran",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(date);
+
+  const read = (type: Intl.DateTimeFormatPartTypes) =>
+    Number(parts.find((part) => part.type === type)?.value ?? 0);
+
   return {
-    key: `weekly-discovery:share-count:${period.key}`,
-    period,
+    year: read("year"),
+    month: read("month"),
+    day: read("day"),
   };
 }
 
-function rankKey(weekKey: string, identity: string) {
-  return `weekly-discovery:share-rank:${weekKey}:${identity}`;
+function currentWeekKey() {
+  const parts = tehranDateParts();
+  const localDate = new Date(Date.UTC(parts.year, parts.month - 1, parts.day));
+  const daysSinceSaturday = (localDate.getUTCDay() + 1) % 7;
+  localDate.setUTCDate(localDate.getUTCDate() - daysSinceSaturday);
+  return localDate.toISOString().slice(0, 10);
 }
 
-function lockKey(weekKey: string, identity: string) {
-  return `weekly-discovery:share-lock:${weekKey}:${identity}`;
+function counterKey(weekKey: string) {
+  return `weekly-discovery:share-count:${weekKey}`;
 }
 
-function normalizeCount(value: unknown) {
-  const count = Number(value);
-  return Number.isFinite(count) && count > 0 ? Math.floor(count) : 0;
+function positionKey(weekKey: string, identityKey: string) {
+  return `weekly-discovery:share-position:${weekKey}:${identityKey}`;
+}
+
+function hashIdentity(value: string) {
+  return crypto.createHash("sha256").update(value).digest("hex");
 }
 
 async function resolveShareIdentity(): Promise<ShareIdentity> {
-  const userId = await getSessionUserId();
+  const userId = await getSessionUserId().catch(() => null);
   if (userId) {
     return {
-      identity: `user:${userId}`,
-      createdVisitorCookie: false,
+      key: hashIdentity(`user:${userId}`),
+      shouldSetCookie: false,
     };
   }
 
   const store = await cookies();
-  const currentVisitorId = store.get(VISITOR_COOKIE)?.value?.trim();
-  if (currentVisitorId) {
+  const existingVisitorId = store.get(VISITOR_COOKIE)?.value?.trim();
+  if (existingVisitorId) {
     return {
-      identity: `guest:${currentVisitorId}`,
-      visitorId: currentVisitorId,
-      createdVisitorCookie: false,
+      key: hashIdentity(`guest:${existingVisitorId}`),
+      visitorId: existingVisitorId,
+      shouldSetCookie: false,
     };
   }
 
   const visitorId = crypto.randomBytes(18).toString("hex");
   return {
-    identity: `guest:${visitorId}`,
+    key: hashIdentity(`guest:${visitorId}`),
     visitorId,
-    createdVisitorCookie: true,
+    shouldSetCookie: true,
   };
 }
 
-function withVisitorCookie(response: NextResponse, shareIdentity: ShareIdentity) {
-  if (shareIdentity.createdVisitorCookie && shareIdentity.visitorId) {
-    response.cookies.set(VISITOR_COOKIE, shareIdentity.visitorId, {
+function attachVisitorCookie(response: NextResponse, identity: ShareIdentity) {
+  if (identity.shouldSetCookie && identity.visitorId) {
+    response.cookies.set(VISITOR_COOKIE, identity.visitorId, {
       httpOnly: true,
       sameSite: "lax",
       secure: process.env.NODE_ENV === "production",
@@ -81,109 +143,150 @@ function withVisitorCookie(response: NextResponse, shareIdentity: ShareIdentity)
   return response;
 }
 
+function jsonResponse(payload: CounterPayload, identity: ShareIdentity) {
+  return attachVisitorCookie(NextResponse.json(payload), identity);
+}
+
 export async function GET() {
-  const { key, period } = counterKey();
-  const shareIdentity = await resolveShareIdentity();
+  const weekKey = currentWeekKey();
+  const identity = await resolveShareIdentity();
 
   try {
-    const [countValue, rankValue] = await Promise.all([
-      redis.get(key),
-      redis.get(rankKey(period.key, shareIdentity.identity)),
+    const [countValue, positionValue] = await Promise.all([
+      redis.get(counterKey(weekKey)),
+      redis.get(positionKey(weekKey, identity.key)),
     ]);
-    const count = normalizeCount(countValue);
-    const viewerRank = normalizeCount(rankValue) || null;
-    return withVisitorCookie(
-      NextResponse.json({
+
+    const count = normalizePositiveInteger(countValue);
+    const position = normalizePositiveInteger(positionValue) || null;
+
+    return jsonResponse(
+      {
         count,
-        viewerRank,
-        nextRank: count + 1,
-        alreadyShared: viewerRank !== null,
-        weekKey: period.key,
-      }),
-      shareIdentity,
+        position,
+        nextPosition: position ?? count + 1,
+        alreadyShared: position !== null,
+        weekKey,
+      },
+      identity,
     );
-  } catch {
-    return withVisitorCookie(
-      NextResponse.json({ count: 0, viewerRank: null, nextRank: 1, alreadyShared: false, weekKey: period.key }),
-      shareIdentity,
+  } catch (error) {
+    console.error("Weekly share counter read failed", error);
+    return attachVisitorCookie(
+      NextResponse.json(
+        {
+          error: "شمارنده اشتراک فعلاً در دسترس نیست.",
+          count: null,
+          position: null,
+          nextPosition: null,
+          alreadyShared: false,
+          weekKey,
+        },
+        { status: 503 },
+      ),
+      identity,
     );
   }
 }
 
-export async function POST(request: Request) {
-  const limit = await consumeRateLimit({
-    namespace: "weekly-share",
-    identifier: getClientIp(request),
-    limit: 10,
-    windowSeconds: 60 * 60,
-  });
-  if (!limit.allowed) return rateLimitResponse(limit.retryAfter);
-
-  const { key, period } = counterKey();
-  const shareIdentity = await resolveShareIdentity();
-  const identityKey = rankKey(period.key, shareIdentity.identity);
-  const identityLockKey = lockKey(period.key, shareIdentity.identity);
+export async function POST() {
+  const weekKey = currentWeekKey();
+  const identity = await resolveShareIdentity();
+  const countKey = counterKey(weekKey);
+  const userPositionKey = positionKey(weekKey, identity.key);
 
   try {
-    const existingRank = normalizeCount(await redis.get(identityKey));
-    if (existingRank > 0) {
-      const currentCount = normalizeCount(await redis.get(key));
-      return withVisitorCookie(
-        NextResponse.json({
-          count: currentCount,
-          viewerRank: existingRank,
-          nextRank: currentCount + 1,
-          alreadyShared: true,
-          weekKey: period.key,
-        }),
-        shareIdentity,
-      );
-    }
+    const result = (await redis.eval(
+      RESERVE_POSITION_SCRIPT,
+      2,
+      countKey,
+      userPositionKey,
+      String(COUNTER_TTL_SECONDS),
+    )) as [number | string, number | string, number | string];
 
-    const lock = await redis.set(identityLockKey, "1", "EX", SHARE_LOCK_TTL_SECONDS, "NX");
-    if (lock !== "OK") {
-      const currentCount = normalizeCount(await redis.get(key));
-      return withVisitorCookie(
-        NextResponse.json({
-          count: currentCount,
-          viewerRank: null,
-          nextRank: currentCount + 1,
-          alreadyShared: false,
-          weekKey: period.key,
-        }),
-        shareIdentity,
-      );
-    }
+    const position = normalizePositiveInteger(result?.[0]);
+    const count = normalizePositiveInteger(result?.[1]);
+    const created = Number(result?.[2]) === 1;
 
-    const viewerRank = await redis.incr(key);
-    await redis.set(identityKey, String(viewerRank), "EX", VISITOR_RANK_TTL_SECONDS);
-    await redis.del(identityLockKey);
-
-    return withVisitorCookie(
+    return attachVisitorCookie(
       NextResponse.json({
-        count: viewerRank,
-        viewerRank,
-        nextRank: viewerRank + 1,
+        count,
+        position,
+        nextPosition: position || count + 1,
         alreadyShared: true,
-        weekKey: period.key,
+        created,
+        weekKey,
       }),
-      shareIdentity,
+      identity,
     );
-  } catch {
-    await redis.del(identityLockKey).catch(() => undefined);
-    return withVisitorCookie(
+  } catch (error) {
+    console.error("Weekly share counter reservation failed", error);
+    return attachVisitorCookie(
       NextResponse.json(
         {
-          error: "ثبت شمارنده اشتراک انجام نشد.",
+          error: "ثبت جایگاه اشتراک انجام نشد.",
           count: null,
-          viewerRank: null,
-          nextRank: null,
+          position: null,
+          nextPosition: null,
           alreadyShared: false,
-          weekKey: period.key,
+          created: false,
+          weekKey,
         },
         { status: 503 },
       ),
-      shareIdentity,
+      identity,
+    );
+  }
+}
+
+export async function DELETE() {
+  const weekKey = currentWeekKey();
+  const identity = await resolveShareIdentity();
+  const countKey = counterKey(weekKey);
+  const userPositionKey = positionKey(weekKey, identity.key);
+
+  try {
+    const result = (await redis.eval(
+      ROLLBACK_POSITION_SCRIPT,
+      2,
+      countKey,
+      userPositionKey,
+    )) as [number | string, number | string];
+
+    const rolledBack = Number(result?.[0]) === 1;
+    const count = normalizePositiveInteger(result?.[1]);
+
+    const currentPosition = rolledBack
+      ? null
+      : normalizePositiveInteger(await redis.get(userPositionKey)) || null;
+
+    return attachVisitorCookie(
+      NextResponse.json({
+        count,
+        position: currentPosition,
+        nextPosition: currentPosition ?? count + 1,
+        alreadyShared: currentPosition !== null,
+        rolledBack,
+        weekKey,
+      }),
+      identity,
+    );
+  } catch (error) {
+    console.error("Weekly share counter rollback failed", error);
+    return attachVisitorCookie(
+      NextResponse.json(
+        {
+          error: "بازگردانی جایگاه اشتراک انجام نشد.",
+          count: null,
+          position: null,
+          nextPosition: null,
+          alreadyShared: false,
+          rolledBack: false,
+          weekKey,
+        },
+        { status: 503 },
+      ),
+      identity,
     );
   }
 }
