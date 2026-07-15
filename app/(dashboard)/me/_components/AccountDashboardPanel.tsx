@@ -964,9 +964,6 @@ function AccountAvatarModal({
                   پیش‌نمایش آواتار
                 </p>
               </div>
-              <div className="rounded-[22px] bg-violet-50 px-4 py-3 text-center text-xs font-bold leading-6 text-slate-500">
-                تا زمانی که «ذخیره آواتار» را نزنی، تصویر حساب تغییر نمی‌کند.
-              </div>
             </div>
           </div>
 
@@ -1423,6 +1420,7 @@ export default function AccountDashboardPanel() {
   const [emailModalOpen, setEmailModalOpen] = useState(false);
   const [emailFeedback, setEmailFeedback] = useState<EmailFeedback>(null);
   const initializedEmailUserRef = useRef<string | null>(null);
+  const profileSectionRef = useRef<HTMLDivElement | null>(null);
   const [settings, setSettings] = useState<AccountPreferences>(DEFAULT_ACCOUNT_PREFERENCES);
   const [settingBusy, setSettingBusy] = useState<keyof AccountPreferences | null>(null);
   const [creatorVerification, setCreatorVerification] = useState<CreatorVerificationSnapshot>({
@@ -1607,8 +1605,36 @@ export default function AccountDashboardPanel() {
     }
   }
 
+  function handleCreatorVerificationAction() {
+    if (creatorVerificationBusy || creatorVerification.state === "loading") return;
+
+    const missing = creatorVerification.missing;
+    if (missing.length) {
+      if (missing.includes("تأیید ایمیل")) {
+        setEmailFeedback(null);
+        setEmailDraft(user?.email ?? "");
+        setEmailStep("idle");
+        setEmailCode("");
+        setEmailExpiresAt(null);
+        setEmailResendAt(null);
+        setEmailModalOpen(true);
+        return;
+      }
+
+      profileSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      showDashboardToast({
+        type: "info",
+        title: "ابتدا اطلاعات حساب را کامل کن",
+        description: `موارد باقی‌مانده: ${missing.join("، ")}`,
+      });
+      return;
+    }
+
+    void requestCreatorVerification();
+  }
+
   async function requestCreatorVerification() {
-    if (creatorVerificationBusy) return;
+    if (creatorVerificationBusy || creatorVerification.missing.length) return;
     setCreatorVerificationBusy(true);
     try {
       const response = await fetch("/api/me/creator-verification", {
@@ -2005,6 +2031,17 @@ export default function AccountDashboardPanel() {
     : creatorVerification.state === "rejected"
       ? "orange"
       : "violet";
+  const creatorVerificationActionLabel = creatorVerification.state === "verified"
+    ? "تأیید شده"
+    : creatorVerification.state === "pending"
+      ? "در حال بررسی"
+      : creatorVerification.missing.includes("تأیید ایمیل")
+        ? "تأیید ایمیل"
+        : creatorVerification.missing.length
+          ? "تکمیل اطلاعات"
+          : creatorVerification.state === "rejected"
+            ? "ارسال دوباره"
+            : "ارسال درخواست";
   const trustItems = [
     {
       title: "تکمیل پروفایل",
@@ -2080,8 +2117,9 @@ export default function AccountDashboardPanel() {
 
       <section className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_390px]">
         <div className="space-y-5">
-          <SectionShell
-            title="اطلاعات پروفایل"
+          <div ref={profileSectionRef}>
+            <SectionShell
+              title="اطلاعات پروفایل"
             subtitle="این اطلاعات در حساب سازنده و بخش‌های عمومی نمایش داده می‌شود."
             icon={User}
           >
@@ -2224,7 +2262,8 @@ export default function AccountDashboardPanel() {
                 </button>
               </div>
             </div>
-          </SectionShell>
+            </SectionShell>
+          </div>
 
           <SectionShell
             title="امنیت و احراز"
@@ -2236,14 +2275,8 @@ export default function AccountDashboardPanel() {
                 title="احراز سازنده"
                 desc={creatorVerificationDescription}
                 status={creatorVerificationLabel}
-                actionLabel={creatorVerification.state === "verified"
-                  ? "تأیید شده"
-                  : creatorVerification.state === "pending"
-                    ? "در حال بررسی"
-                    : creatorVerification.state === "rejected"
-                      ? "ارسال دوباره"
-                      : "ارسال درخواست"}
-                onAction={() => void requestCreatorVerification()}
+                actionLabel={creatorVerificationActionLabel}
+                onAction={handleCreatorVerificationAction}
                 busy={creatorVerificationBusy || creatorVerification.state === "loading"}
                 disabled={creatorVerification.state === "verified" || creatorVerification.state === "pending"}
                 icon={ShieldCheck}
