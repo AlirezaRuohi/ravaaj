@@ -11,8 +11,10 @@ import {
   Eye,
   Heart,
   Lightbulb,
+  LoaderCircle,
   Megaphone,
   MessageCircle,
+  RefreshCw,
   Rocket,
   Share2,
   ShoppingCart,
@@ -288,6 +290,9 @@ export default function WeeklyDiscoveryPage() {
   const [exportSharePosition, setExportSharePosition] = useState(234);
   const [realItems, setRealItems] = useState<WeeklyItem[]>([]);
   const [displayLimit, setDisplayLimit] = useState(10);
+  const [isLoadingItems, setIsLoadingItems] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [reloadToken, setReloadToken] = useState(0);
 
   useEffect(() => scheduleEffectTask(() => {
     const params = new URLSearchParams(window.location.search);
@@ -297,20 +302,42 @@ export default function WeeklyDiscoveryPage() {
     if (Number.isFinite(pos) && pos > 0) setExportSharePosition(Math.floor(pos));
   }), []);
 
-  // داده‌ی واقعیِ پرمخاطب‌ترین‌های هفته؛ داده نمونه یا fallback نمایشی نداریم
+  // داده‌ی واقعیِ پرمخاطب‌ترین‌های هفته؛ خطا دیگر بی‌صدا بلعیده نمی‌شود.
   useEffect(() => {
     let active = true;
-    fetch("/api/weekly-discovery")
-      .then((r) => r.json())
-      .then((d) => {
-        if (!active) return;
-        const nextLimit = Number(d?.settings?.displayLimit);
-        if (Number.isFinite(nextLimit) && nextLimit > 0) setDisplayLimit(Math.floor(nextLimit));
-        setRealItems(Array.isArray(d.items) ? (d.items as WeeklyItem[]) : []);
+    const controller = new AbortController();
+
+    fetch("/api/weekly-discovery", { cache: "no-store", signal: controller.signal })
+      .then(async (response) => {
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          const message = typeof payload?.error === "string" ? payload.error : "بارگذاری جعبه کشف انجام نشد.";
+          const requestId = typeof payload?.requestId === "string" ? payload.requestId : "";
+          throw new Error(requestId ? `${message} شناسه پیگیری: ${requestId}` : message);
+        }
+        return payload;
       })
-      .catch(() => {});
-    return () => { active = false; };
-  }, []);
+      .then((payload) => {
+        if (!active) return;
+        const nextLimit = Number(payload?.settings?.displayLimit);
+        if (Number.isFinite(nextLimit) && nextLimit > 0) setDisplayLimit(Math.floor(nextLimit));
+        setRealItems(Array.isArray(payload?.items) ? (payload.items as WeeklyItem[]) : []);
+        setLoadError("");
+      })
+      .catch((error) => {
+        if (!active || (error instanceof DOMException && error.name === "AbortError")) return;
+        setRealItems([]);
+        setLoadError(error instanceof Error ? error.message : "بارگذاری جعبه کشف انجام نشد.");
+      })
+      .finally(() => {
+        if (active) setIsLoadingItems(false);
+      });
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [reloadToken]);
 
   const data = useMemo(() => realItems.slice(0, displayLimit), [realItems, displayLimit]);
 
@@ -506,52 +533,86 @@ export default function WeeklyDiscoveryPage() {
             </div>
           </div>
 
-          <div className="xl:hidden">
-            <div dir="rtl" className="grid items-start gap-5 pt-4 sm:pt-0">
-              {topThree[0] && (
-                <TopRankCard
-                  item={topThree[0]}
-                  rank={getGlobalRank(topThree[0])}
-                  featured
-                />
-              )}
-
-              <div className="grid items-stretch gap-4 md:grid-cols-2">
-                {topThree.slice(1, 3).map((item) => (
-                  <TopRankCard
-                    key={item.id}
-                    item={item}
-                    rank={getGlobalRank(item)}
-                  />
-                ))}
+          {isLoadingItems ? (
+            <div className="flex min-h-56 flex-col items-center justify-center gap-3 rounded-[24px] border border-slate-100 bg-slate-50/70 text-center">
+              <LoaderCircle className="h-7 w-7 animate-spin text-violet-600" />
+              <p className="text-sm font-black text-slate-600">در حال دریافت کشف‌های این هفته…</p>
+            </div>
+          ) : loadError ? (
+            <div className="flex min-h-56 flex-col items-center justify-center gap-4 rounded-[24px] border border-rose-100 bg-rose-50/60 px-5 text-center">
+              <div>
+                <p className="text-base font-black text-slate-800">جعبه کشف بارگذاری نشد</p>
+                <p className="mt-2 max-w-xl text-sm font-bold leading-7 text-slate-500">{loadError}</p>
               </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsLoadingItems(true);
+                  setLoadError("");
+                  setReloadToken((value) => value + 1);
+                }}
+                className="inline-flex h-11 items-center justify-center gap-2 rounded-2xl bg-violet-700 px-5 text-sm font-black text-white transition hover:bg-violet-800"
+              >
+                <RefreshCw className="h-4 w-4" />
+                تلاش دوباره
+              </button>
             </div>
+          ) : ranked.length === 0 ? (
+            <div className="flex min-h-56 flex-col items-center justify-center gap-2 rounded-[24px] border border-slate-100 bg-slate-50/70 px-5 text-center">
+              <Box className="h-8 w-8 text-slate-300" />
+              <p className="text-base font-black text-slate-700">هنوز مورد منتشرشده‌ای برای این هفته وجود ندارد.</p>
+              <p className="text-sm font-bold text-slate-400">بعد از انتشار محصول، نیاز یا همراهی، رتبه‌بندی اینجا نمایش داده می‌شود.</p>
+            </div>
+          ) : (
+            <>
+              <div className="xl:hidden">
+                <div dir="rtl" className="grid items-start gap-5 pt-4 sm:pt-0">
+                  {topThree[0] && (
+                    <TopRankCard
+                      item={topThree[0]}
+                      rank={getGlobalRank(topThree[0])}
+                      featured
+                    />
+                  )}
 
-            <div className="mt-5 grid items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {restItems.map((item) => (
-                <SmallRankCard key={item.id} item={item} rank={getGlobalRank(item)} />
-              ))}
-            </div>
-          </div>
+                  <div className="grid items-stretch gap-4 md:grid-cols-2">
+                    {topThree.slice(1, 3).map((item) => (
+                      <TopRankCard
+                        key={item.id}
+                        item={item}
+                        rank={getGlobalRank(item)}
+                      />
+                    ))}
+                  </div>
+                </div>
 
-          <div className="hidden xl:block">
-            <div dir="rtl" className="grid items-stretch gap-5 xl:grid-cols-[1.08fr_.96fr_.96fr]">
-              {topThree.map((item, index) => (
-                <TopRankCard
-                  key={item.id}
-                  item={item}
-                  rank={getGlobalRank(item)}
-                  featured={index === 0}
-                />
-              ))}
-            </div>
+                <div className="mt-5 grid items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  {restItems.map((item) => (
+                    <SmallRankCard key={item.id} item={item} rank={getGlobalRank(item)} />
+                  ))}
+                </div>
+              </div>
 
-            <div className="mt-5 grid items-stretch gap-4 xl:grid-cols-5 2xl:grid-cols-5">
-              {restItems.map((item) => (
-                <SmallRankCard key={item.id} item={item} rank={getGlobalRank(item)} />
-              ))}
-            </div>
-          </div>
+              <div className="hidden xl:block">
+                <div dir="rtl" className="grid items-stretch gap-5 xl:grid-cols-[1.08fr_.96fr_.96fr]">
+                  {topThree.map((item, index) => (
+                    <TopRankCard
+                      key={item.id}
+                      item={item}
+                      rank={getGlobalRank(item)}
+                      featured={index === 0}
+                    />
+                  ))}
+                </div>
+
+                <div className="mt-5 grid items-stretch gap-4 xl:grid-cols-5 2xl:grid-cols-5">
+                  {restItems.map((item) => (
+                    <SmallRankCard key={item.id} item={item} rank={getGlobalRank(item)} />
+                  ))}
+                </div>
+              </div>
+            </>
+          )}
         </section>
 
         <WeeklyShareCardSection

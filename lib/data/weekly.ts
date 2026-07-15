@@ -1,4 +1,4 @@
-import { ReviewStatus } from "@prisma/client";
+import { Prisma, ReviewStatus } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { getWeeklyDiscoverySettings, MAX_WEEKLY_DISCOVERY_DISPLAY_LIMIT } from "@/lib/data/weekly-discovery-settings";
 
@@ -22,62 +22,232 @@ export type WeeklyDiscoveryItem = {
   imageTone: string;
 };
 
-// کاندیدهای کامل «جعبه کشف هفتگی» را از داده‌ی واقعی می‌سازد: پرمخاطب‌ترین محصول‌ها، نیازها و کمپین‌ها
-export async function dbGetWeeklyDiscoveryCandidates(): Promise<WeeklyDiscoveryItem[]> {
-  const [products, needs, campaigns, prodDisc, needDisc, campDisc] = await Promise.all([
-    prisma.product.findMany({ where: { status: { in: PUBLIC_REVIEW_STATUSES } }, orderBy: [{ viewCount: "desc" }, { reactionCount: "desc" }], take: MAX_WEEKLY_DISCOVERY_DISPLAY_LIMIT }),
-    prisma.need.findMany({ where: { status: { in: PUBLIC_REVIEW_STATUSES } }, orderBy: [{ wantsCount: "desc" }, { followerCount: "desc" }], take: MAX_WEEKLY_DISCOVERY_DISPLAY_LIMIT }),
-    prisma.campaign.findMany({ where: { status: { in: PUBLIC_REVIEW_STATUSES } }, orderBy: [{ supporterCount: "desc" }, { currentAmount: "desc" }], take: MAX_WEEKLY_DISCOVERY_DISPLAY_LIMIT }),
-    prisma.discussion.groupBy({ by: ["productId"], where: { productId: { not: null } }, _count: { _all: true } }),
-    prisma.discussion.groupBy({ by: ["needId"], where: { needId: { not: null } }, _count: { _all: true } }),
-    prisma.discussion.groupBy({ by: ["campaignId"], where: { campaignId: { not: null } }, _count: { _all: true } }),
+export type WeeklyDiscoverySnapshot = {
+  items: WeeklyDiscoveryItem[];
+  failedSources: string[];
+  primarySourcesAvailable: number;
+};
+
+type Captured<T> = {
+  ok: boolean;
+  data: T;
+};
+
+function prismaFailureDetails(error: unknown) {
+  if (!error || typeof error !== "object") return { code: undefined, message: String(error ?? "unknown") };
+  const candidate = error as { code?: unknown; message?: unknown };
+  return {
+    code: typeof candidate.code === "string" ? candidate.code : undefined,
+    message: typeof candidate.message === "string" ? candidate.message : "unknown",
+  };
+}
+
+async function captureSource<T>(source: string, task: Promise<T>, fallback: T): Promise<Captured<T>> {
+  try {
+    return { ok: true, data: await task };
+  } catch (error) {
+    const details = prismaFailureDetails(error);
+    console.error("Weekly discovery source failed", {
+      source,
+      prismaCode: details.code,
+      error: details.message,
+    });
+    return { ok: false, data: fallback };
+  }
+}
+
+const weeklyProductSelect = {
+  id: true,
+  slug: true,
+  title: true,
+  creatorName: true,
+  tagline: true,
+  description: true,
+  reactionCount: true,
+  saveCount: true,
+  viewCount: true,
+  metadata: true,
+} satisfies Prisma.ProductSelect;
+
+const weeklyNeedSelect = {
+  id: true,
+  slug: true,
+  title: true,
+  description: true,
+  wantsCount: true,
+  followerCount: true,
+  willingToPayCount: true,
+} satisfies Prisma.NeedSelect;
+
+const weeklyCampaignSelect = {
+  id: true,
+  slug: true,
+  title: true,
+  summary: true,
+  description: true,
+  supporterCount: true,
+  currentAmount: true,
+  metadata: true,
+} satisfies Prisma.CampaignSelect;
+
+// Only the columns used by the page are selected. This keeps the public page
+// available when production is one optional-column migration behind the
+// generated Prisma client. Each source also fails independently, so a broken
+// discussion/campaign query cannot blank products and needs.
+export async function dbGetWeeklyDiscoverySnapshot(): Promise<WeeklyDiscoverySnapshot> {
+  const [productsResult, needsResult, campaignsResult, productDiscussionsResult, needDiscussionsResult, campaignDiscussionsResult] = await Promise.all([
+    captureSource(
+      "products",
+      prisma.product.findMany({
+        where: { status: { in: PUBLIC_REVIEW_STATUSES } },
+        orderBy: [{ viewCount: "desc" }, { reactionCount: "desc" }],
+        take: MAX_WEEKLY_DISCOVERY_DISPLAY_LIMIT,
+        select: weeklyProductSelect,
+      }),
+      [],
+    ),
+    captureSource(
+      "needs",
+      prisma.need.findMany({
+        where: { status: { in: PUBLIC_REVIEW_STATUSES } },
+        orderBy: [{ wantsCount: "desc" }, { followerCount: "desc" }],
+        take: MAX_WEEKLY_DISCOVERY_DISPLAY_LIMIT,
+        select: weeklyNeedSelect,
+      }),
+      [],
+    ),
+    captureSource(
+      "campaigns",
+      prisma.campaign.findMany({
+        where: { status: { in: PUBLIC_REVIEW_STATUSES } },
+        orderBy: [{ supporterCount: "desc" }, { currentAmount: "desc" }],
+        take: MAX_WEEKLY_DISCOVERY_DISPLAY_LIMIT,
+        select: weeklyCampaignSelect,
+      }),
+      [],
+    ),
+    captureSource(
+      "product-discussions",
+      prisma.discussion.groupBy({
+        by: ["productId"],
+        where: { productId: { not: null } },
+        _count: { _all: true },
+      }),
+      [],
+    ),
+    captureSource(
+      "need-discussions",
+      prisma.discussion.groupBy({
+        by: ["needId"],
+        where: { needId: { not: null } },
+        _count: { _all: true },
+      }),
+      [],
+    ),
+    captureSource(
+      "campaign-discussions",
+      prisma.discussion.groupBy({
+        by: ["campaignId"],
+        where: { campaignId: { not: null } },
+        _count: { _all: true },
+      }),
+      [],
+    ),
   ]);
 
-  const prodCommentOf = new Map(prodDisc.map((d) => [d.productId, d._count._all]));
-  const needCommentOf = new Map(needDisc.map((d) => [d.needId, d._count._all]));
-  const campCommentOf = new Map(campDisc.map((d) => [d.campaignId, d._count._all]));
+  const prodCommentOf = new Map(productDiscussionsResult.data.map((row) => [row.productId, row._count._all]));
+  const needCommentOf = new Map(needDiscussionsResult.data.map((row) => [row.needId, row._count._all]));
+  const campCommentOf = new Map(campaignDiscussionsResult.data.map((row) => [row.campaignId, row._count._all]));
 
   const items: WeeklyDiscoveryItem[] = [];
   let id = 1;
 
-  for (const p of products) {
-    const meta = (p.metadata ?? {}) as Record<string, unknown>;
+  for (const product of productsResult.data) {
+    const meta = (product.metadata ?? {}) as Record<string, unknown>;
     items.push({
-      id: id++, type: "product", slug: p.slug, href: `/products/${p.slug}`, title: p.title,
-      creator: p.creatorName ?? "سازندهٔ رواج", description: p.tagline || p.description?.slice(0, 90) || "محصول رواج",
-      likes: p.reactionCount + p.saveCount, views: p.viewCount, comments: prodCommentOf.get(p.id) ?? 0,
-      buyIntent: p.saveCount, growth: 0, emoji: "📦", image: (meta.cover as string) || (meta.image as string) || "",
+      id: id++,
+      type: "product",
+      slug: product.slug,
+      href: `/products/${product.slug}`,
+      title: product.title,
+      creator: product.creatorName ?? "سازندهٔ رواج",
+      description: product.tagline || product.description?.slice(0, 90) || "محصول رواج",
+      likes: product.reactionCount + product.saveCount,
+      views: product.viewCount,
+      comments: prodCommentOf.get(product.id) ?? 0,
+      buyIntent: product.saveCount,
+      growth: 0,
+      emoji: "📦",
+      image: (meta.cover as string) || (meta.image as string) || "",
       imageTone: "from-violet-100 via-fuchsia-50 to-emerald-50",
     });
   }
-  for (const n of needs) {
+
+  for (const need of needsResult.data) {
     items.push({
-      id: id++, type: "idea", slug: n.slug, href: `/needs/${n.slug}`, title: n.title,
-      creator: "جامعهٔ رواج", description: n.description?.slice(0, 90) || "نیاز کاربران",
-      likes: n.wantsCount, views: n.wantsCount + n.followerCount, comments: needCommentOf.get(n.id) ?? 0,
-      buyIntent: n.willingToPayCount, growth: 0, emoji: "💡", image: "",
+      id: id++,
+      type: "idea",
+      slug: need.slug,
+      href: `/needs/${need.slug}`,
+      title: need.title,
+      creator: "جامعهٔ رواج",
+      description: need.description?.slice(0, 90) || "نیاز کاربران",
+      likes: need.wantsCount,
+      views: need.wantsCount + need.followerCount,
+      comments: needCommentOf.get(need.id) ?? 0,
+      buyIntent: need.willingToPayCount,
+      growth: 0,
+      emoji: "💡",
+      image: "",
       imageTone: "from-sky-100 via-violet-50 to-fuchsia-50",
     });
   }
-  for (const c of campaigns) {
-    const meta = (c.metadata ?? {}) as Record<string, unknown>;
+
+  for (const campaign of campaignsResult.data) {
+    const meta = (campaign.metadata ?? {}) as Record<string, unknown>;
     items.push({
-      id: id++, type: "campaign", slug: c.slug, href: `/hamrahi/${c.slug}`, title: c.title,
-      creator: (meta.maker as string) || "سازندهٔ رواج", description: c.summary || c.description?.slice(0, 90) || "کمپین همراهی",
-      likes: c.supporterCount, views: c.supporterCount, comments: campCommentOf.get(c.id) ?? 0,
-      buyIntent: c.supporterCount, growth: 0, emoji: "🚀", image: (meta.image as string) || "",
+      id: id++,
+      type: "campaign",
+      slug: campaign.slug,
+      href: `/hamrahi/${campaign.slug}`,
+      title: campaign.title,
+      creator: (meta.maker as string) || "سازندهٔ رواج",
+      description: campaign.summary || campaign.description?.slice(0, 90) || "کمپین همراهی",
+      likes: campaign.supporterCount,
+      views: campaign.supporterCount,
+      comments: campCommentOf.get(campaign.id) ?? 0,
+      buyIntent: campaign.supporterCount,
+      growth: 0,
+      emoji: "🚀",
+      image: (meta.image as string) || "",
       imageTone: "from-emerald-100 via-violet-50 to-sky-50",
     });
   }
 
-  // مرتب‌سازی کلی بر اساس محبوبیت (لایک/واکنش‌ها)
-  return items.sort((a, b) => b.likes - a.likes);
+  const sourceResults = [
+    ["products", productsResult.ok],
+    ["needs", needsResult.ok],
+    ["campaigns", campaignsResult.ok],
+    ["product-discussions", productDiscussionsResult.ok],
+    ["need-discussions", needDiscussionsResult.ok],
+    ["campaign-discussions", campaignDiscussionsResult.ok],
+  ] as const;
+
+  return {
+    items: items.sort((a, b) => b.likes - a.likes),
+    failedSources: sourceResults.filter(([, ok]) => !ok).map(([source]) => source),
+    primarySourcesAvailable: [productsResult.ok, needsResult.ok, campaignsResult.ok].filter(Boolean).length,
+  };
+}
+
+export async function dbGetWeeklyDiscoveryCandidates(): Promise<WeeklyDiscoveryItem[]> {
+  return (await dbGetWeeklyDiscoverySnapshot()).items;
 }
 
 export async function dbGetWeeklyDiscovery(): Promise<WeeklyDiscoveryItem[]> {
-  const [items, settings] = await Promise.all([
-    dbGetWeeklyDiscoveryCandidates(),
+  const [snapshot, settings] = await Promise.all([
+    dbGetWeeklyDiscoverySnapshot(),
     getWeeklyDiscoverySettings(),
   ]);
-  return items.slice(0, settings.displayLimit);
+  return snapshot.items.slice(0, settings.displayLimit);
 }

@@ -410,7 +410,7 @@ async function loadTargetedOperationalDetail(entity: EntityKind, id: string) {
   return { record, related };
 }
 
-export async function GET(req: Request) {
+async function handleGET(req: Request) {
   const session = await requireAdmin();
   if (!session) {
     return json({ status: "error", error_code: "UNAUTHORIZED", error: "برای دسترسی به پنل وارد شو." }, { status: 401 });
@@ -616,7 +616,7 @@ export async function GET(req: Request) {
   return json({ status: "error", error_code: "ENTITY_NOT_FOUND", error: "آیتم پیدا نشد", entity, slug, id }, { status: 404 });
 }
 
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   const session = await requireAdmin();
   if (!session) {
     return json({ status: "error", error_code: "UNAUTHORIZED", error: "برای انجام عملیات وارد شو." }, { status: 401 });
@@ -900,7 +900,7 @@ export async function POST(req: Request) {
   return json({ status: "error", error_code: "NOT_FOUND", error: "مسیر POST پیدا نشد" }, { status: 404 });
 }
 
-export async function PATCH(req: Request) {
+async function handlePATCH(req: Request) {
   const session = await requireAdmin();
   if (!session) {
     return json({ status: "error", error_code: "UNAUTHORIZED", error: "برای انجام عملیات وارد شو." }, { status: 401 });
@@ -1249,7 +1249,7 @@ export async function PATCH(req: Request) {
   return json({ status: "error", error_code: "NOT_FOUND", error: "مسیر PATCH پیدا نشد" }, { status: 404 });
 }
 
-export async function DELETE(req: Request) {
+async function handleDELETE(req: Request) {
   const session = await requireAdmin();
   if (!session) {
     return json({ status: "error", error_code: "UNAUTHORIZED", error: "برای انجام عملیات وارد شو." }, { status: 401 });
@@ -1315,3 +1315,95 @@ export async function DELETE(req: Request) {
     { status: 202 },
   );
 }
+
+function adminRequestFailure(req: Request, error: unknown) {
+  const requestId = crypto.randomUUID().slice(0, 8).toUpperCase();
+  const prismaCode = error && typeof error === "object" && "code" in error
+    ? String((error as { code?: unknown }).code ?? "")
+    : "";
+  const rawMessage = error instanceof Error ? error.message : String(error ?? "unknown");
+
+  console.error("Admin request failed", {
+    requestId,
+    method: req.method,
+    path: new URL(req.url).pathname,
+    prismaCode: prismaCode || undefined,
+    error: rawMessage,
+  });
+
+  if (prismaCode === "P2021" || prismaCode === "P2022") {
+    return json({
+      status: "error",
+      error_code: "ADMIN_DATABASE_SCHEMA_OUTDATED",
+      error: "ساختار دیتابیس پنل مدیریت کامل نیست. migrationهای Production را اجرا کن و دوباره تلاش کن.",
+      request_id: requestId,
+    }, { status: 503 });
+  }
+
+  if (["P1001", "P1002", "P1008", "P2024"].includes(prismaCode)) {
+    return json({
+      status: "error",
+      error_code: "ADMIN_DATABASE_UNAVAILABLE",
+      error: "ارتباط پنل مدیریت با دیتابیس برقرار نشد. چند لحظه بعد دوباره تلاش کن.",
+      request_id: requestId,
+    }, { status: 503 });
+  }
+
+  if (prismaCode === "P2002") {
+    return json({
+      status: "error",
+      error_code: "ADMIN_DUPLICATE_RECORD",
+      error: "رکوردی با همین اطلاعات قبلاً ثبت شده است.",
+      request_id: requestId,
+    }, { status: 409 });
+  }
+
+  if (prismaCode === "P2003") {
+    return json({
+      status: "error",
+      error_code: "ADMIN_RELATION_CONFLICT",
+      error: "این تغییر با اطلاعات مرتبط سازگار نیست. ابتدا وابستگی‌های رکورد را بررسی کن.",
+      request_id: requestId,
+    }, { status: 409 });
+  }
+
+  return json({
+    status: "error",
+    error_code: "ADMIN_OPERATION_FAILED",
+    error: "عملیات پنل مدیریت انجام نشد. شناسه پیگیری را در لاگ سرور بررسی کن.",
+    request_id: requestId,
+  }, { status: 500 });
+}
+
+export async function GET(req: Request) {
+  try {
+    return await handleGET(req);
+  } catch (error) {
+    return adminRequestFailure(req, error);
+  }
+}
+
+export async function POST(req: Request) {
+  try {
+    return await handlePOST(req);
+  } catch (error) {
+    return adminRequestFailure(req, error);
+  }
+}
+
+export async function PATCH(req: Request) {
+  try {
+    return await handlePATCH(req);
+  } catch (error) {
+    return adminRequestFailure(req, error);
+  }
+}
+
+export async function DELETE(req: Request) {
+  try {
+    return await handleDELETE(req);
+  } catch (error) {
+    return adminRequestFailure(req, error);
+  }
+}
+
