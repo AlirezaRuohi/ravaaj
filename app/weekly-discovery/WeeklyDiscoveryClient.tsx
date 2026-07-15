@@ -225,6 +225,8 @@ type WeeklyCardExportPayload = {
   ideaCount: number;
   campaignCount: number;
   shareCount: number;
+  viewerRank: number | null;
+  alreadyShared: boolean;
   period: WeeklyPeriod;
 };
 
@@ -426,7 +428,7 @@ async function renderWeeklyCardImage(payload: WeeklyCardExportPayload) {
   setWeeklyCardFont(context, 25, 900);
   drawCenteredText(context, "رواج", 460, 128, "#FFFFFF");
   setWeeklyCardFont(context, 47, 900);
-  drawCenteredText(context, "کشف‌های واقعی این هفته", 460, 218, "#0F172A");
+  drawCenteredText(context, "کشف‌های این هفته رواج", 460, 218, "#0F172A");
   setWeeklyCardFont(context, 22, 800);
   drawCenteredText(
     context,
@@ -436,25 +438,27 @@ async function renderWeeklyCardImage(payload: WeeklyCardExportPayload) {
     "#6D28D9",
   );
 
-  drawWeeklyStat(context, 92, "پسند", payload.totalLikes, "#FFF1F2", "#E11D48");
+  drawWeeklyStat(context, 92, "لایک کل", payload.totalLikes, "#FFF1F2", "#E11D48");
   drawWeeklyStat(context, 276, "محصول", payload.productCount, "#F5F3FF", "#6D28D9");
   drawWeeklyStat(context, 460, "ایده", payload.ideaCount, "#ECFDF5", "#059669");
-  drawWeeklyStat(context, 644, "همراهی", payload.campaignCount, "#FFFBEB", "#D97706");
+  drawWeeklyStat(context, 644, "کمپین", payload.campaignCount, "#FFFBEB", "#D97706");
 
   drawWeeklyWinner(context, payload.topThree[0], 1, 492);
   drawWeeklyWinner(context, payload.topThree[1], 2, 674);
   drawWeeklyWinner(context, payload.topThree[2], 3, 856);
 
-  drawRoundedRect(context, 164, 1048, 592, 50, 25, "#F5F3FF");
-  setWeeklyCardFont(context, 18, 800);
+  drawRoundedRect(context, 92, 1036, 736, 68, 30, "#FFF8E7", "#F5D569", 1.5);
+  setWeeklyCardFont(context, 21, 900);
   drawCenteredText(
     context,
-    payload.shareCount > 0
-      ? `${fa(payload.shareCount)} بار اشتراک‌گذاری ثبت‌شده`
-      : "هنوز اشتراکی برای این هفته ثبت نشده است",
+    payload.viewerRank
+      ? payload.alreadyShared
+        ? `تو ${fa(payload.viewerRank)}مین نفری هستی که این کارت را به اشتراک گذاشتی`
+        : `تو ${fa(payload.viewerRank)}مین نفری هستی که این کارت را به اشتراک می‌گذاری`
+      : `تو ${fa(payload.shareCount + 1)}مین نفری هستی که این کارت را به اشتراک می‌گذاری`,
     460,
-    1081,
-    "#6D28D9",
+    1078,
+    "#0F172A",
   );
   context.direction = "ltr";
   setWeeklyCardFont(context, 20, 800);
@@ -615,7 +619,9 @@ export default function WeeklyDiscoveryClient({
             ideaCount={ideaCount}
             campaignCount={campaignCount}
             shareCount={exportShareCount}
+            viewerRank={exportShareCount > 0 ? exportShareCount : null}
             period={period}
+            alreadyShared={exportShareCount > 0}
             forExport
           />
         </div>
@@ -1294,6 +1300,9 @@ function WeeklyShareCardSection({
   const [isSharing, setIsSharing] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
   const [shareCount, setShareCount] = useState<number | null>(null);
+  const [viewerRank, setViewerRank] = useState<number | null>(null);
+  const [nextShareRank, setNextShareRank] = useState<number | null>(null);
+  const [alreadyShared, setAlreadyShared] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -1308,10 +1317,20 @@ function WeeklyShareCardSection({
       .then((payload) => {
         if (!active) return;
         const count = Number(payload?.count);
+        const nextRank = Number(payload?.nextRank);
+        const viewerRankValue = Number(payload?.viewerRank);
         setShareCount(Number.isFinite(count) && count >= 0 ? Math.floor(count) : 0);
+        setViewerRank(Number.isFinite(viewerRankValue) && viewerRankValue > 0 ? Math.floor(viewerRankValue) : null);
+        setNextShareRank(Number.isFinite(nextRank) && nextRank > 0 ? Math.floor(nextRank) : null);
+        setAlreadyShared(Boolean(payload?.alreadyShared));
       })
       .catch(() => {
-        if (active) setShareCount(null);
+        if (active) {
+          setShareCount(null);
+          setViewerRank(null);
+          setNextShareRank(null);
+          setAlreadyShared(false);
+        }
       })
       .finally(() => window.clearTimeout(timeoutId));
 
@@ -1327,7 +1346,12 @@ function WeeklyShareCardSection({
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) return;
     const count = Number(payload?.count);
+    const nextRank = Number(payload?.nextRank);
+    const viewerRankValue = Number(payload?.viewerRank);
     if (Number.isFinite(count) && count >= 0) setShareCount(Math.floor(count));
+    setViewerRank(Number.isFinite(viewerRankValue) && viewerRankValue > 0 ? Math.floor(viewerRankValue) : null);
+    setNextShareRank(Number.isFinite(nextRank) && nextRank > 0 ? Math.floor(nextRank) : null);
+    setAlreadyShared(Boolean(payload?.alreadyShared));
   }
 
   function getCardImage() {
@@ -1338,6 +1362,8 @@ function WeeklyShareCardSection({
       ideaCount,
       campaignCount,
       shareCount: shareCount ?? 0,
+      viewerRank,
+      alreadyShared,
       period,
     });
   }
@@ -1410,7 +1436,7 @@ function WeeklyShareCardSection({
           </h2>
 
           <p className="mt-3 max-w-[640px] text-[14px] font-semibold leading-7 text-slate-600">
-            تصویر کارت از سه کشف برتر و آمار واقعی همین هفته ساخته می‌شود؛ نه از عددهای نمایشی یا ثابت.
+            کارت اشتراک از سه کشف برتر و آمار واقعی همین هفته ساخته می‌شود و جایگاه اشتراک تو هم به‌صورت واقعی ثبت می‌شود.
           </p>
 
           <div className="mt-4 flex flex-wrap gap-2 text-[12px] font-black text-slate-500">
@@ -1426,7 +1452,11 @@ function WeeklyShareCardSection({
             {shareCount !== null ? (
               <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1.5 text-emerald-700">
                 <Users className="h-3.5 w-3.5" />
-                {shareCount > 0 ? `${fa(shareCount)} اشتراک ثبت‌شده` : "هنوز اشتراکی ثبت نشده"}
+                {viewerRank
+                  ? alreadyShared
+                    ? `تو ${fa(viewerRank)}مین نفر بودی`
+                    : `تو ${fa(viewerRank)}مین نفری`
+                  : `${fa(nextShareRank ?? shareCount + 1)}مین نفر بعدی`}
               </span>
             ) : null}
           </div>
@@ -1465,7 +1495,9 @@ function SharePreview({
   ideaCount,
   campaignCount,
   shareCount,
+  viewerRank,
   period,
+  alreadyShared = false,
   forExport = false,
 }: {
   topThree: WeeklyItem[];
@@ -1474,7 +1506,9 @@ function SharePreview({
   ideaCount: number;
   campaignCount: number;
   shareCount: number;
+  viewerRank: number | null;
   period: WeeklyPeriod;
+  alreadyShared?: boolean;
   forExport?: boolean;
 }) {
   const first = topThree[0];
@@ -1538,10 +1572,14 @@ function SharePreview({
                 <Users className="h-5 w-5" />
               </div>
               <p className="flex-1 text-[14px] font-black leading-6 text-slate-900 md:text-[16px] md:leading-7">
-                {shareCount > 0 ? (
-                  <>این کارت تا این لحظه <span className="text-violet-700">{fa(shareCount)}</span> بار به اشتراک گذاشته شده است</>
+                {viewerRank ? (
+                  <>
+                    تو <span className="text-violet-700">{fa(viewerRank)}مین</span> نفری هستی که این کارت را {alreadyShared ? 'به اشتراک گذاشتی' : 'به اشتراک می‌گذاری'}
+                  </>
                 ) : (
-                  <>هنوز اشتراکی برای این هفته ثبت نشده است</>
+                  <>
+                    تو <span className="text-violet-700">{fa(shareCount + 1)}</span>مین نفری هستی که این کارت را به اشتراک می‌گذاری
+                  </>
                 )}
               </p>
             </div>
