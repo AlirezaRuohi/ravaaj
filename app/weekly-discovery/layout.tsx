@@ -1,14 +1,9 @@
 import RavajFooter from "@/components/layout/Footer";
 import RavajHeader from "@/components/layout/Header";
+import { getCurrentUser } from "@/lib/auth/session";
+import { publicUser } from "@/lib/auth/user-payload";
+import type { CurrentUser } from "@/lib/hooks/useCurrentUser";
 import type { Metadata, Viewport } from "next";
-
-/**
- * مسیر پیشنهادی:
- * app/weekly-discovery/layout.tsx
- *
- * اگر مسیر کامپوننت‌های هدر/فوتر در پروژه فرق دارد،
- * فقط دو import بالا را مطابق ساختار پروژه تغییر بده.
- */
 
 const siteUrl = "https://rawag.ir";
 const pagePath = "/weekly-discovery";
@@ -17,6 +12,7 @@ const title =
 const description =
   "در جعبه کشف هفتگی رواج، منتخب محصول‌ها، نیازها، ایده‌ها و کمپین‌هایی را ببین که این هفته بیشتر دیده شده‌اند و بیشترین واکنش کاربران را گرفته‌اند.";
 const ogImage = "/images/weekly-discovery-og.png";
+const INITIAL_USER_TIMEOUT_MS = 3_500;
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
@@ -42,9 +38,7 @@ export const metadata: Metadata = {
   authors: [{ name: "رواج", url: siteUrl }],
   creator: "رواج",
   publisher: "رواج",
-  alternates: {
-    canonical: pagePath,
-  },
+  alternates: { canonical: pagePath },
   openGraph: {
     title,
     description,
@@ -52,21 +46,14 @@ export const metadata: Metadata = {
     siteName: "رواج",
     type: "website",
     locale: "fa_IR",
-    images: [
-      {
-        url: ogImage,
-        width: 1200,
-        height: 630,
-        alt: "جعبه کشف هفتگی رواج؛ منتخب محصول‌ها، نیازها، ایده‌ها و کمپین‌های هفته",
-      },
-    ],
+    images: [{
+      url: ogImage,
+      width: 1200,
+      height: 630,
+      alt: "جعبه کشف هفتگی رواج؛ منتخب محصول‌ها، نیازها، ایده‌ها و کمپین‌های هفته",
+    }],
   },
-  twitter: {
-    card: "summary_large_image",
-    title,
-    description,
-    images: [ogImage],
-  },
+  twitter: { card: "summary_large_image", title, description, images: [ogImage] },
   robots: {
     index: true,
     follow: true,
@@ -89,14 +76,42 @@ export const viewport: Viewport = {
   colorScheme: "light",
 };
 
-export default function WeeklyDiscoveryLayout({
+async function getInitialHeaderUser(): Promise<CurrentUser | null | undefined> {
+  return new Promise((resolve) => {
+    let settled = false;
+    const timeoutId = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      resolve(undefined);
+    }, INITIAL_USER_TIMEOUT_MS);
+
+    getCurrentUser().then(
+      (user) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timeoutId);
+        resolve(user ? publicUser(user) : null);
+      },
+      () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timeoutId);
+        resolve(undefined);
+      },
+    );
+  });
+}
+
+export default async function WeeklyDiscoveryLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const initialUser = await getInitialHeaderUser();
+
   return (
     <>
-      <RavajHeader />
+      <RavajHeader initialUser={initialUser} />
       {children}
       <RavajFooter showCta={false} />
     </>

@@ -6,7 +6,7 @@ import { ResilientImage } from "@/components/media/ResilientImage";
 import { FormEvent, useCallback, useEffect, useRef, useState, type ReactNode, type RefObject, type SyntheticEvent } from "react";
 import { createPortal } from "react-dom";
 import { Bell, ChevronDown, Menu, Search, UserRound, X } from "lucide-react";
-import { useCurrentUser } from "@/lib/hooks/useCurrentUser";
+import { useCurrentUser, type CurrentUser } from "@/lib/hooks/useCurrentUser";
 import { UserAvatar } from "@/components/UserAvatar";
 import { useHasMounted } from "@/lib/hooks/useHasMounted";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
@@ -83,6 +83,7 @@ function HeaderPopover({
 type RavajHeaderProps = {
   className?: string;
   onSearch?: (value: string) => void;
+  initialUser?: CurrentUser | null;
 };
 
 type NavItem = {
@@ -199,10 +200,11 @@ function RavajLogoIcon({
 export default function RavajHeader({
   className = "",
   onSearch,
+  initialUser,
 }: RavajHeaderProps) {
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const { user, refresh } = useCurrentUser();
+  const { user, loading: userLoading, refresh } = useCurrentUser(initialUser);
   const isLoggedIn = Boolean(user);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const displayName = user?.name?.trim() || "رواجی";
@@ -717,7 +719,14 @@ export default function RavajHeader({
                 <Search className="h-6 w-6 stroke-[2.5] transition duration-300 group-hover:rotate-[-6deg] group-hover:scale-110" />
               </button>
 
-              {!isLoggedIn ? (
+              {userLoading ? (
+                <div
+                  aria-label="در حال بررسی وضعیت ورود"
+                  className="hidden h-12 min-w-[132px] animate-pulse items-center justify-center rounded-[18px] border border-[#EEF2F7] bg-white px-4 text-xs font-black text-slate-400 lg:inline-flex min-[1440px]:h-14 min-[1440px]:rounded-[20px]"
+                >
+                  در حال بررسی حساب…
+                </div>
+              ) : !isLoggedIn ? (
                 <button
                   type="button"
                   onClick={() => setAuthModalOpen(true)}
@@ -931,7 +940,11 @@ export default function RavajHeader({
                 </nav>
 
                 <div className="mt-2 border-t border-[#EEF2F7] pt-2">
-                  {!isLoggedIn ? (
+                  {userLoading ? (
+                    <div className="flex min-h-12 w-full animate-pulse items-center justify-center rounded-2xl border border-[#EEF2F7] bg-slate-50 px-4 py-3 text-sm font-black text-slate-400">
+                      در حال بررسی حساب…
+                    </div>
+                  ) : !isLoggedIn ? (
                     <button
                       type="button"
                       aria-label="ورود یا ثبت نام در رواج"

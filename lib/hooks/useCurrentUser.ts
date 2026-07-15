@@ -113,14 +113,19 @@ function retainBrowserObservers() {
   };
 }
 
-export function useCurrentUser() {
-  const [user, setUser] = useState<CurrentUser | null>(cache ?? null);
-  const [loading, setLoading] = useState(cache === undefined);
+export function useCurrentUser(initialUser?: CurrentUser | null) {
+  const initialSnapshot = cache !== undefined ? cache : initialUser;
+  const [user, setUser] = useState<CurrentUser | null>(initialSnapshot ?? null);
+  const [loading, setLoading] = useState(initialSnapshot === undefined);
 
   useEffect(() => {
     listeners.add(setUser);
     const releaseBrowserObservers = retainBrowserObservers();
     const cancelLoad = scheduleEffectTask(() => {
+      // صفحه‌های عمومی می‌توانند Snapshot معتبر نشست را از سرور تحویل بدهند.
+      // این باعث می‌شود هدر از همان نخستین رندر کاربر واردشده را بشناسد و
+      // برای نمایش اولیه به fetch مرورگر وابسته نباشد.
+      if (cache === undefined && initialUser !== undefined) setCache(initialUser);
       void loadAutomatically().finally(() => setLoading(false));
     });
 
@@ -129,7 +134,7 @@ export function useCurrentUser() {
       releaseBrowserObservers();
       listeners.delete(setUser);
     };
-  }, []);
+  }, [initialUser]);
 
   return {
     user,
