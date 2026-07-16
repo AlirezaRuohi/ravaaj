@@ -1,163 +1,134 @@
-import { isIP } from "node:net";
-import { NextRequest, NextResponse } from "next/server";
+import serverlessChromium from "@sparticuz/chromium";
+import { NextRequest } from "next/server";
+import { chromium as playwright, type Page } from "playwright-core";
 import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
-const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
-const IMAGE_FETCH_TIMEOUT_MS = 8_000;
-const ALLOWED_IMAGE_TYPES = new Set([
-  "image/png",
-  "image/jpeg",
-  "image/webp",
-  "image/gif",
-  "image/avif",
-]);
+const EXPORT_PATH = "/weekly-discovery";
+const CARD_SELECTOR = "#weekly-card-export-target";
 
-function configuredHost(value: string | undefined) {
-  if (!value?.trim()) return "";
-  try {
-    return new URL(value).hostname.toLowerCase();
-  } catch {
-    return "";
+function getSafeExportUrl(request: NextRequest, sharePosition: unknown) {
+  const url = new URL(EXPORT_PATH, request.nextUrl.origin);
+  url.searchParams.set("export", "weekly-card");
+
+  const position = Number(sharePosition);
+  if (Number.isFinite(position) && position > 0) {
+    url.searchParams.set("pos", String(Math.floor(position)));
   }
+  return url.toString();
 }
 
-function isAllowedMediaHost(hostname: string, request: NextRequest) {
-  const host = hostname.toLowerCase();
-  if (host === request.nextUrl.hostname.toLowerCase()) return true;
-  if (host === "rawag.ir" || host === "www.rawag.ir") return true;
-  if (host.endsWith(".public.blob.vercel-storage.com")) return true;
-  if (host.endsWith(".supabase.co") || host.endsWith(".supabase.in")) return true;
+async function launchScreenshotBrowser() {
+  const configuredExecutable = process.env.CHROMIUM_EXECUTABLE_PATH?.trim();
+  const executablePath = configuredExecutable || await serverlessChromium.executablePath();
 
-  const configuredHosts = [
-    configuredHost(process.env.NEXT_PUBLIC_APP_URL),
-    configuredHost(process.env.APP_URL),
-    configuredHost(process.env.NEXT_PUBLIC_SUPABASE_URL),
-    configuredHost(process.env.SUPABASE_URL),
-  ].filter(Boolean);
-  return configuredHosts.includes(host);
-}
-
-function parseAllowedImageUrl(request: NextRequest) {
-  const raw = request.nextUrl.searchParams.get("url")?.trim() ?? "";
-  if (!raw || raw.length > 2_000) return null;
-
-  try {
-    const url = new URL(raw);
-    if (url.protocol !== "https:" && url.protocol !== "http:") return null;
-    if (url.username || url.password || url.port) return null;
-    if (isIP(url.hostname) !== 0) return null;
-    if (!isAllowedMediaHost(url.hostname, request)) return null;
-    if (url.protocol === "http:" && url.hostname !== request.nextUrl.hostname) return null;
-    return url;
-  } catch {
-    return null;
-  }
-}
-
-export async function GET(request: NextRequest) {
-  const limit = await consumeRateLimit({
-    namespace: "weekly-card-image-proxy",
-    identifier: getClientIp(request),
-    limit: 80,
-    windowSeconds: 60 * 60,
+  return playwright.launch({
+    args: configuredExecutable ? [] : serverlessChromium.args,
+    executablePath,
+    headless: true,
+    timeout: 25_000,
   });
-  if (!limit.allowed) return rateLimitResponse(limit.retryAfter);
+}
 
-  const imageUrl = parseAllowedImageUrl(request);
-  if (!imageUrl) {
-    return NextResponse.json(
-      { error: "آدرس تصویر برای کارت هفتگی مجاز نیست." },
-      { status: 400, headers: { "Cache-Control": "no-store" } },
-    );
-  }
+async function waitForCardAssets(page: Page) {
+  await page.waitForFunction(
+    (selector) => {
+      const target = document.querySelector<HTMLElement>(selector);
+      return target?.dataset.weeklyCardReady === "true";
+    },
+    CARD_SELECTOR,
+    { timeout: 20_000 },
+  );
 
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), IMAGE_FETCH_TIMEOUT_MS);
+  const card = page.locator(CARD_SELECTOR);
+  await card.scrollIntoViewIfNeeded();
 
-  try {
-    const response = await fetch(imageUrl, {
-      redirect: "manual",
-      signal: controller.signal,
-      headers: { Accept: "image/avif,image/webp,image/png,image/jpeg,image/gif" },
+  await page.evaluate(async () => {
+    await document.fonts?.ready;
+
+    const waitForImage = (image: HTMLImageElement) => new Promise<void>((resolve) => {
+      if (image.complete) {
+        resolve();
+        return;
+      }
+
+      const finish = () => resolve();
+      image.addEventListener("load", finish, { once: true });
+      image.addEventListener("error", finish, { once: true });
+      window.setTimeout(finish, 5_000);
     });
-    if (!response.ok || response.status >= 300) {
-      return NextResponse.json(
-        { error: "دریافت تصویر کارت انجام نشد." },
-        { status: 502, headers: { "Cache-Control": "no-store" } },
-      );
-    }
 
-    const contentType = (response.headers.get("content-type") ?? "")
-      .split(";", 1)[0]
-      .trim()
-      .toLowerCase();
-    if (!ALLOWED_IMAGE_TYPES.has(contentType)) {
-      return NextResponse.json(
-        { error: "فرمت تصویر برای کارت هفتگی پشتیبانی نمی‌شود." },
-        { status: 415, headers: { "Cache-Control": "no-store" } },
-      );
-    }
+    await Promise.all(Array.from(document.images, waitForImage));
+  });
 
-    const declaredLength = Number(response.headers.get("content-length") ?? 0);
-    if (Number.isFinite(declaredLength) && declaredLength > MAX_IMAGE_BYTES) {
-      return NextResponse.json(
-        { error: "حجم تصویر برای کارت هفتگی بیش از حد مجاز است." },
-        { status: 413, headers: { "Cache-Control": "no-store" } },
-      );
-    }
-
-    const bytes = await response.arrayBuffer();
-    if (bytes.byteLength === 0 || bytes.byteLength > MAX_IMAGE_BYTES) {
-      return NextResponse.json(
-        { error: "فایل تصویر کارت معتبر نیست." },
-        { status: bytes.byteLength > MAX_IMAGE_BYTES ? 413 : 422, headers: { "Cache-Control": "no-store" } },
-      );
-    }
-
-    return new Response(bytes, {
-      headers: {
-        "Content-Type": contentType,
-        "Content-Length": String(bytes.byteLength),
-        "Cache-Control": "public, max-age=3600, stale-while-revalidate=86400",
-        "X-Content-Type-Options": "nosniff",
-      },
-    });
-  } catch (error) {
-    const timedOut = error instanceof Error && error.name === "AbortError";
-    return NextResponse.json(
-      { error: timedOut ? "دریافت تصویر بیش از حد طول کشید." : "دریافت تصویر کارت انجام نشد." },
-      { status: timedOut ? 504 : 502, headers: { "Cache-Control": "no-store" } },
-    );
-  } finally {
-    clearTimeout(timeout);
-  }
+  return card;
 }
 
 export async function POST(request: NextRequest) {
   const limit = await consumeRateLimit({
     namespace: "weekly-card-image",
     identifier: getClientIp(request),
-    limit: 20,
+    limit: 12,
     windowSeconds: 60 * 60,
   });
   if (!limit.allowed) return rateLimitResponse(limit.retryAfter);
 
-  // PNG کارت مستقیماً در مرورگر کاربر ساخته می‌شود. اجرای Chromium/Playwright
-  // در تابع سرور Vercel به باینری مرورگر وابسته بود و در Production با 500 شکست می‌خورد.
-  return NextResponse.json(
-    {
-      error: "ساخت تصویر کارت در مرورگر انجام می‌شود.",
-      code: "WEEKLY_CARD_CLIENT_RENDER",
-    },
-    {
-      status: 410,
+  let browser: Awaited<ReturnType<typeof launchScreenshotBrowser>> | null = null;
+
+  try {
+    const body = await request.json().catch(() => ({}));
+    const exportUrl = getSafeExportUrl(request, body?.sharePosition);
+
+    browser = await launchScreenshotBrowser();
+    const context = await browser.newContext({
+      viewport: { width: 920, height: 1240 },
+      deviceScaleFactor: 2,
+      locale: "fa-IR",
+      colorScheme: "light",
+      reducedMotion: "reduce",
+    });
+
+    const page = await context.newPage();
+    await page.goto(exportUrl, {
+      waitUntil: "domcontentloaded",
+      timeout: 25_000,
+    });
+
+    const card = await waitForCardAssets(page);
+    const png = await card.screenshot({
+      type: "png",
+      animations: "disabled",
+      caret: "hide",
+      omitBackground: true,
+      timeout: 20_000,
+    });
+
+    await context.close();
+
+    return new Response(new Uint8Array(png), {
       headers: {
+        "Content-Type": "image/png",
+        "Content-Disposition": 'inline; filename="ravaj-weekly-card.png"',
         "Cache-Control": "no-store",
         "X-Content-Type-Options": "nosniff",
+        "X-Weekly-Card-Renderer": "browser-screenshot",
       },
-    },
-  );
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Unknown image generation error";
+    console.error("Weekly card browser screenshot failed:", error);
+
+    return new Response(`ساخت تصویر کارت انجام نشد: ${message}`, {
+      status: 500,
+      headers: {
+        "Content-Type": "text/plain; charset=utf-8",
+        "Cache-Control": "no-store",
+      },
+    });
+  } finally {
+    await browser?.close().catch(() => undefined);
+  }
 }

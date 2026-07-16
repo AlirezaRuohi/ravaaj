@@ -17,6 +17,7 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  serverExternalPackages: ["@sparticuz/chromium"],
   poweredByHeader: false,
   images: {
     qualities: [72, 75],
