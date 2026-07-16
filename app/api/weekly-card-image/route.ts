@@ -1,6 +1,6 @@
-import serverlessChromium from "@sparticuz/chromium";
+import { randomUUID } from "node:crypto";
+import { access, rm } from "node:fs/promises";
 import { NextRequest } from "next/server";
-import { chromium as playwright, type Page } from "playwright-core";
 import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
 
 export const runtime = "nodejs";
@@ -9,6 +9,9 @@ export const maxDuration = 60;
 
 const EXPORT_PATH = "/weekly-discovery";
 const CARD_SELECTOR = "#weekly-card-export-target";
+
+type Browser = import("playwright-core").Browser;
+type Page = import("playwright-core").Page;
 
 function getSafeExportUrl(request: NextRequest, sharePosition: unknown) {
   const url = new URL(EXPORT_PATH, request.nextUrl.origin);
@@ -21,12 +24,23 @@ function getSafeExportUrl(request: NextRequest, sharePosition: unknown) {
   return url.toString();
 }
 
-async function launchScreenshotBrowser() {
+async function launchScreenshotBrowser(userDataDir: string): Promise<Browser> {
+  // Keep these imports inside the request try/catch. If Vercel ever misses a
+  // runtime asset, the route returns a controlled text error instead of the
+  // generic Next.js HTML 500 page produced by a module-load crash.
+  const [{ default: serverlessChromium }, { chromium: playwright }] = await Promise.all([
+    import("@sparticuz/chromium"),
+    import("playwright-core"),
+  ]);
+
   const configuredExecutable = process.env.CHROMIUM_EXECUTABLE_PATH?.trim();
   const executablePath = configuredExecutable || await serverlessChromium.executablePath();
+  await access(executablePath);
 
   return playwright.launch({
-    args: configuredExecutable ? [] : serverlessChromium.args,
+    args: configuredExecutable
+      ? [`--user-data-dir=${userDataDir}`]
+      : [...serverlessChromium.args, `--user-data-dir=${userDataDir}`],
     executablePath,
     headless: true,
     timeout: 25_000,
@@ -67,6 +81,21 @@ async function waitForCardAssets(page: Page) {
   return card;
 }
 
+async function closeBrowser(browser: Browser | null) {
+  if (!browser) return;
+  try {
+    for (const page of await browser.pages()) {
+      await page.close().catch(() => undefined);
+    }
+    await Promise.race([
+      browser.close(),
+      new Promise<void>((resolve) => setTimeout(resolve, 5_000)),
+    ]);
+  } catch {
+    // The function is already finishing; cleanup must not replace the response.
+  }
+}
+
 export async function POST(request: NextRequest) {
   const limit = await consumeRateLimit({
     namespace: "weekly-card-image",
@@ -76,13 +105,15 @@ export async function POST(request: NextRequest) {
   });
   if (!limit.allowed) return rateLimitResponse(limit.retryAfter);
 
-  let browser: Awaited<ReturnType<typeof launchScreenshotBrowser>> | null = null;
+  let browser: Browser | null = null;
+  const userDataDir = `/tmp/weekly-card-${randomUUID()}`;
+  const requestId = randomUUID();
 
   try {
     const body = await request.json().catch(() => ({}));
     const exportUrl = getSafeExportUrl(request, body?.sharePosition);
 
-    browser = await launchScreenshotBrowser();
+    browser = await launchScreenshotBrowser(userDataDir);
     const context = await browser.newContext({
       viewport: { width: 920, height: 1240 },
       deviceScaleFactor: 2,
@@ -115,20 +146,33 @@ export async function POST(request: NextRequest) {
         "Cache-Control": "no-store",
         "X-Content-Type-Options": "nosniff",
         "X-Weekly-Card-Renderer": "browser-screenshot",
+        "X-Request-Id": requestId,
       },
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unknown image generation error";
-    console.error("Weekly card browser screenshot failed:", error);
+    console.error("[weekly-card-image] generation failed", {
+      requestId,
+      message,
+      name: error instanceof Error ? error.name : "UnknownError",
+      stack: error instanceof Error ? error.stack : undefined,
+      node: process.version,
+      platform: process.platform,
+      arch: process.arch,
+      vercelEnv: process.env.VERCEL_ENV,
+      region: process.env.VERCEL_REGION,
+    });
 
-    return new Response(`ساخت تصویر کارت انجام نشد: ${message}`, {
+    return new Response(`ساخت تصویر کارت انجام نشد. شناسه پیگیری: ${requestId}`, {
       status: 500,
       headers: {
         "Content-Type": "text/plain; charset=utf-8",
         "Cache-Control": "no-store",
+        "X-Request-Id": requestId,
       },
     });
   } finally {
-    await browser?.close().catch(() => undefined);
+    await closeBrowser(browser);
+    await rm(userDataDir, { recursive: true, force: true }).catch(() => undefined);
   }
 }
