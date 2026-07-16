@@ -214,15 +214,36 @@ function getWeeklyItemHref(item: WeeklyItem) {
   return "/hamrahi";
 }
 
-const WEEKLY_CARD_CAPTURE_TARGET_ID = "weekly-card-client-export-target";
-const WEEKLY_CARD_CAPTURE_SCALE = 2;
-const WEEKLY_CARD_CAPTURE_TIMEOUT_MS = 12_000;
-const TRANSPARENT_PIXEL =
-  "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==";
+type WeeklyCardCanvasPayload = {
+  topThree: WeeklyItem[];
+  totalLikes: number;
+  productCount: number;
+  ideaCount: number;
+  campaignCount: number;
+  sharePosition: number;
+  period: WeeklyPeriod;
+};
 
-function nextAnimationFrame() {
-  return new Promise<void>((resolve) => {
-    window.requestAnimationFrame(() => resolve());
+const WEEKLY_CARD_WIDTH = 920;
+const WEEKLY_CARD_HEIGHT = 1180;
+const WEEKLY_CARD_SCALE = 2;
+const WEEKLY_CARD_RENDER_TIMEOUT_MS = 15_000;
+const WEEKLY_CARD_IMAGE_TIMEOUT_MS = 5_000;
+const WEEKLY_CARD_FONT = 'Tahoma, "Segoe UI", "Noto Sans Arabic", Arial, sans-serif';
+
+function withTimeout<T>(promise: Promise<T>, timeoutMs: number, message: string) {
+  return new Promise<T>((resolve, reject) => {
+    const timeout = window.setTimeout(() => reject(new Error(message)), timeoutMs);
+    promise.then(
+      (value) => {
+        window.clearTimeout(timeout);
+        resolve(value);
+      },
+      (error) => {
+        window.clearTimeout(timeout);
+        reject(error);
+      },
+    );
   });
 }
 
@@ -248,213 +269,393 @@ async function fetchCaptureImage(source: string) {
   const requestUrl = isSameOrigin
     ? resolved.toString()
     : `/api/weekly-card-image?url=${encodeURIComponent(resolved.toString())}`;
-  const response = await fetch(requestUrl, {
-    credentials: isSameOrigin ? "include" : "same-origin",
-    cache: "force-cache",
-  });
-  if (!response.ok) throw new Error(`Image request failed: ${response.status}`);
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), WEEKLY_CARD_IMAGE_TIMEOUT_MS);
 
-  const contentType = response.headers.get("content-type") ?? "";
-  if (!isCaptureImageType(contentType)) {
-    throw new Error("Unsupported capture image type.");
+  try {
+    const response = await fetch(requestUrl, {
+      credentials: isSameOrigin ? "include" : "same-origin",
+      cache: "force-cache",
+      signal: controller.signal,
+    });
+    if (!response.ok) throw new Error(`Image request failed: ${response.status}`);
+
+    const contentType = response.headers.get("content-type") ?? "";
+    if (!isCaptureImageType(contentType)) {
+      throw new Error("Unsupported capture image type.");
+    }
+    return response.blob();
+  } finally {
+    window.clearTimeout(timeout);
   }
-  return response.blob();
 }
 
-async function sourceImageAsDataUrl(image: HTMLImageElement) {
-  const source = image.currentSrc || image.src;
-  if (!source) return TRANSPARENT_PIXEL;
-  if (source.startsWith("data:")) return source;
+async function safeImageDataUrl(source: string) {
+  if (!source) return null;
+  if (/^data:image\/(?:png|jpe?g|webp|gif|avif)(?:;|,)/i.test(source)) return source;
 
   try {
     if (source.startsWith("blob:")) {
-      const response = await fetch(source);
-      if (!response.ok) throw new Error(`Blob image request failed: ${response.status}`);
-      return await blobToDataUrl(await response.blob());
+      const controller = new AbortController();
+      const timeout = window.setTimeout(() => controller.abort(), WEEKLY_CARD_IMAGE_TIMEOUT_MS);
+      try {
+        const response = await fetch(source, { signal: controller.signal });
+        if (!response.ok) return null;
+        const type = response.headers.get("content-type") ?? "";
+        if (!isCaptureImageType(type)) return null;
+        return await blobToDataUrl(await response.blob());
+      } finally {
+        window.clearTimeout(timeout);
+      }
     }
     return await blobToDataUrl(await fetchCaptureImage(source));
   } catch {
-    // هر تصویر خارجی که نتوان آن را به data URL هم‌دامنه تبدیل کرد، فقط از
-    // خروجی کارت حذف می‌شود. رسم مستقیم آن روی Canvas باعث SecurityError و
-    // خراب‌شدن کل فایل PNG می‌شود.
-    return TRANSPARENT_PIXEL;
+    return null;
   }
 }
 
-function hasUnsafeCssUrl(value: string) {
-  const urls = value.match(/url\(([^)]+)\)/gi) ?? [];
-  return urls.some((entry) => {
-    const resource = entry
-      .slice(entry.indexOf("(") + 1, -1)
-      .trim()
-      .replace(/^['"]|['"]$/g, "");
-    return !resource.startsWith("data:") && !resource.startsWith("#");
+async function loadSafeCanvasImage(source: string) {
+  const dataUrl = await safeImageDataUrl(source);
+  if (!dataUrl) return null;
+
+  try {
+    return await withTimeout(
+      new Promise<HTMLImageElement>((resolve, reject) => {
+        const image = new Image();
+        image.decoding = "async";
+        image.onload = () => resolve(image);
+        image.onerror = () => reject(new Error("بارگذاری تصویر کارت انجام نشد."));
+        image.src = dataUrl;
+      }),
+      WEEKLY_CARD_IMAGE_TIMEOUT_MS,
+      "بارگذاری یکی از تصاویر کارت بیش از حد طول کشید.",
+    );
+  } catch {
+    return null;
+  }
+}
+
+function drawRoundedRect(
+  context: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  radius: number,
+  fill: string | CanvasGradient,
+  stroke?: string,
+  lineWidth = 1,
+) {
+  const safeRadius = Math.min(radius, width / 2, height / 2);
+  context.beginPath();
+  context.moveTo(x + safeRadius, y);
+  context.arcTo(x + width, y, x + width, y + height, safeRadius);
+  context.arcTo(x + width, y + height, x, y + height, safeRadius);
+  context.arcTo(x, y + height, x, y, safeRadius);
+  context.arcTo(x, y, x + width, y, safeRadius);
+  context.closePath();
+  context.fillStyle = fill;
+  context.fill();
+  if (stroke) {
+    context.strokeStyle = stroke;
+    context.lineWidth = lineWidth;
+    context.stroke();
+  }
+}
+
+function setWeeklyCardFont(
+  context: CanvasRenderingContext2D,
+  size: number,
+  weight: number | string,
+) {
+  context.font = `${weight} ${size}px ${WEEKLY_CARD_FONT}`;
+}
+
+function fitCanvasText(
+  context: CanvasRenderingContext2D,
+  value: string,
+  maxWidth: number,
+) {
+  if (context.measureText(value).width <= maxWidth) return value;
+  let shortened = value;
+  while (shortened.length > 1 && context.measureText(`${shortened}…`).width > maxWidth) {
+    shortened = shortened.slice(0, -1).trimEnd();
+  }
+  return `${shortened}…`;
+}
+
+function drawCenteredText(
+  context: CanvasRenderingContext2D,
+  value: string,
+  x: number,
+  y: number,
+  color: string,
+) {
+  context.fillStyle = color;
+  context.textAlign = "center";
+  context.fillText(value, x, y);
+}
+
+function drawRightText(
+  context: CanvasRenderingContext2D,
+  value: string,
+  x: number,
+  y: number,
+  color: string,
+  maxWidth: number,
+) {
+  context.fillStyle = color;
+  context.textAlign = "right";
+  context.fillText(fitCanvasText(context, value, maxWidth), x, y);
+}
+
+function drawCoverImage(
+  context: CanvasRenderingContext2D,
+  image: HTMLImageElement | null,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  radius: number,
+  fallbackLabel: string,
+) {
+  context.save();
+  drawRoundedRect(context, x, y, width, height, radius, "#F5F3FF", "#EDE9FE", 1.5);
+  context.clip();
+
+  if (image && image.naturalWidth > 0 && image.naturalHeight > 0) {
+    const scale = Math.max(width / image.naturalWidth, height / image.naturalHeight);
+    const drawWidth = image.naturalWidth * scale;
+    const drawHeight = image.naturalHeight * scale;
+    const drawX = x + (width - drawWidth) / 2;
+    const drawY = y + (height - drawHeight) / 2;
+    context.drawImage(image, drawX, drawY, drawWidth, drawHeight);
+  } else {
+    const gradient = context.createLinearGradient(x, y, x + width, y + height);
+    gradient.addColorStop(0, "#F5F3FF");
+    gradient.addColorStop(1, "#FFF7ED");
+    context.fillStyle = gradient;
+    context.fillRect(x, y, width, height);
+    setWeeklyCardFont(context, Math.min(width, height) * 0.18, 900);
+    drawCenteredText(context, fallbackLabel, x + width / 2, y + height / 2 + 10, "#7C3AED");
+  }
+  context.restore();
+}
+
+function drawWeeklyStat(
+  context: CanvasRenderingContext2D,
+  x: number,
+  label: string,
+  value: number,
+  fill: string,
+  color: string,
+) {
+  drawRoundedRect(context, x, 330, 168, 112, 26, fill);
+  setWeeklyCardFont(context, 18, 700);
+  drawCenteredText(context, label, x + 84, 372, "#64748B");
+  setWeeklyCardFont(context, 31, 900);
+  drawCenteredText(context, fa(value), x + 84, 418, color);
+}
+
+function drawFirstWinner(
+  context: CanvasRenderingContext2D,
+  item: WeeklyItem | undefined,
+  image: HTMLImageElement | null,
+) {
+  const y = 470;
+  drawRoundedRect(context, 92, y, 736, 252, 32, "#FFFFFF", "#EDE9FE", 2);
+  if (!item) {
+    setWeeklyCardFont(context, 24, 800);
+    drawCenteredText(context, "هنوز موردی برای رتبه اول ثبت نشده است", 460, y + 135, "#94A3B8");
+    return;
+  }
+
+  drawCoverImage(context, image, 116, y + 34, 178, 178, 30, getWeeklyItemTypeLabel(item.type));
+  context.beginPath();
+  context.arc(205, y + 218, 28, 0, Math.PI * 2);
+  context.fillStyle = "#F59E0B";
+  context.fill();
+  setWeeklyCardFont(context, 24, 900);
+  drawCenteredText(context, "۱", 205, y + 227, "#FFFFFF");
+
+  drawRoundedRect(context, 650, y + 32, 132, 40, 20, "#FFF7ED");
+  setWeeklyCardFont(context, 17, 900);
+  drawCenteredText(context, "رتبه اول هفته", 716, y + 59, "#B45309");
+
+  drawRoundedRect(context, 520, y + 32, 112, 40, 20, "#F5F3FF");
+  setWeeklyCardFont(context, 17, 900);
+  drawCenteredText(context, getWeeklyItemTypeLabel(item.type), 576, y + 59, "#6D28D9");
+
+  setWeeklyCardFont(context, 31, 900);
+  drawRightText(context, item.title, 786, y + 116, "#0F172A", 450);
+  setWeeklyCardFont(context, 17, 800);
+  drawRightText(context, item.creator || "رواج", 786, y + 150, "#94A3B8", 430);
+  setWeeklyCardFont(context, 17, 700);
+  drawRightText(context, item.description || "", 786, y + 187, "#64748B", 450);
+
+  const metrics = [
+    ["پسند", item.likes, "#E11D48"],
+    ["بازدید", item.views, "#6D28D9"],
+    ["نظر", item.comments, "#059669"],
+  ] as const;
+  metrics.forEach(([label, value, color], index) => {
+    const x = 360 + index * 142;
+    drawRoundedRect(context, x, y + 204, 128, 34, 17, "#F8FAFC");
+    setWeeklyCardFont(context, 14, 900);
+    drawCenteredText(context, `${fa(value)} ${label}`, x + 64, y + 227, color);
   });
 }
 
-function safeCssFallback(property: string) {
-  if (property === "cursor") return "auto";
-  if (property.includes("image") || property === "filter" || property === "mask") return "none";
-  return "initial";
-}
+function drawCompactWinner(
+  context: CanvasRenderingContext2D,
+  item: WeeklyItem | undefined,
+  image: HTMLImageElement | null,
+  rank: number,
+  x: number,
+  accent: string,
+) {
+  const y = 744;
+  const width = 356;
+  drawRoundedRect(context, x, y, width, 238, 28, "#FFFFFF", "#EDE9FE", 2);
+  if (!item) {
+    setWeeklyCardFont(context, 19, 800);
+    drawCenteredText(context, "هنوز موردی ثبت نشده است", x + width / 2, y + 126, "#94A3B8");
+    return;
+  }
 
-function copyComputedStyles(source: Element, clone: Element) {
-  const view = source.ownerDocument.defaultView;
-  if (!view || !(clone instanceof Element)) return;
+  drawCoverImage(context, image, x + 22, y + 24, 108, 108, 22, getWeeklyItemTypeLabel(item.type));
+  context.beginPath();
+  context.arc(x + 76, y + 137, 23, 0, Math.PI * 2);
+  context.fillStyle = accent;
+  context.fill();
+  setWeeklyCardFont(context, 20, 900);
+  drawCenteredText(context, fa(rank), x + 76, y + 145, "#FFFFFF");
 
-  const sourceNodes = [source, ...Array.from(source.querySelectorAll("*"))];
-  const cloneNodes = [clone, ...Array.from(clone.querySelectorAll("*"))];
+  drawRoundedRect(context, x + 220, y + 24, 108, 34, 17, "#F5F3FF");
+  setWeeklyCardFont(context, 14, 900);
+  drawCenteredText(context, getWeeklyItemTypeLabel(item.type), x + 274, y + 47, "#6D28D9");
 
-  sourceNodes.forEach((sourceNode, index) => {
-    const cloneNode = cloneNodes[index];
-    if (!(cloneNode instanceof HTMLElement || cloneNode instanceof SVGElement)) return;
+  setWeeklyCardFont(context, 21, 900);
+  drawRightText(context, item.title, x + 328, y + 94, "#0F172A", 180);
+  setWeeklyCardFont(context, 14, 800);
+  drawRightText(context, item.creator || "رواج", x + 328, y + 121, "#94A3B8", 180);
 
-    const computed = view.getComputedStyle(sourceNode);
-    for (const property of Array.from(computed)) {
-      const value = computed.getPropertyValue(property);
-      cloneNode.style.setProperty(
-        property,
-        hasUnsafeCssUrl(value) ? safeCssFallback(property) : value,
-        computed.getPropertyPriority(property),
-      );
-    }
-    cloneNode.style.setProperty("animation", "none", "important");
-    cloneNode.style.setProperty("transition", "none", "important");
-    cloneNode.style.setProperty("caret-color", "transparent", "important");
-  });
-}
-
-async function inlineCaptureImages(source: HTMLElement, clone: HTMLElement) {
-  const sourceImages = Array.from(source.querySelectorAll("img"));
-  const cloneImages = Array.from(clone.querySelectorAll("img"));
-
-  await Promise.all(
-    sourceImages.map(async (sourceImage, index) => {
-      const cloneImage = cloneImages[index];
-      if (!cloneImage) return;
-      cloneImage.removeAttribute("srcset");
-      cloneImage.removeAttribute("sizes");
-      cloneImage.removeAttribute("crossorigin");
-      cloneImage.setAttribute("loading", "eager");
-      cloneImage.src = await sourceImageAsDataUrl(sourceImage);
-    }),
+  drawRoundedRect(context, x + 22, y + 166, 312, 48, 20, "#F8FAFC");
+  setWeeklyCardFont(context, 14, 900);
+  drawCenteredText(
+    context,
+    `${fa(item.likes)} پسند  •  ${fa(item.views)} بازدید  •  ${fa(item.comments)} نظر`,
+    x + 178,
+    y + 197,
+    "#475569",
   );
-}
-
-function sanitizeCaptureClone(clone: HTMLElement) {
-  clone.setAttribute("xmlns", "http://www.w3.org/1999/xhtml");
-
-  clone.querySelectorAll("a").forEach((link) => link.removeAttribute("href"));
-  clone.querySelectorAll("source").forEach((source) => {
-    source.removeAttribute("src");
-    source.removeAttribute("srcset");
-  });
-  clone.querySelectorAll("video,audio,iframe,object,embed").forEach((element) => element.remove());
-
-  clone.querySelectorAll("*").forEach((element) => {
-    for (const attribute of ["poster", "xlink:href"]) {
-      const value = element.getAttribute(attribute)?.trim() ?? "";
-      if (/^(?:https?:|blob:|\/\/)/i.test(value)) element.removeAttribute(attribute);
-    }
-
-    if (element instanceof SVGElement && element.tagName.toLowerCase() === "image") {
-      const href = element.getAttribute("href")?.trim() ?? "";
-      if (href && !href.startsWith("data:") && !href.startsWith("#")) {
-        element.removeAttribute("href");
-      }
-    }
-
-    if (element instanceof HTMLElement || element instanceof SVGElement) {
-      for (const property of Array.from(element.style)) {
-        const value = element.style.getPropertyValue(property);
-        if (hasUnsafeCssUrl(value)) {
-          element.style.setProperty(property, safeCssFallback(property), "important");
-        }
-      }
-    }
-  });
 }
 
 function canvasToPngBlob(canvas: HTMLCanvasElement) {
   return new Promise<Blob>((resolve, reject) => {
-    canvas.toBlob((blob) => {
-      if (blob) resolve(blob);
-      else reject(new Error("ساخت فایل PNG انجام نشد."));
-    }, "image/png");
+    try {
+      canvas.toBlob((blob) => {
+        if (blob) resolve(blob);
+        else reject(new Error("ساخت فایل PNG انجام نشد."));
+      }, "image/png", 0.96);
+    } catch (error) {
+      reject(error instanceof Error ? error : new Error("ساخت فایل PNG انجام نشد."));
+    }
   });
 }
 
-async function renderWeeklyCardElement(target: HTMLElement) {
-  await document.fonts?.ready.catch(() => undefined);
+async function renderWeeklyCardCanvas(payload: WeeklyCardCanvasPayload) {
+  return withTimeout(
+    (async () => {
+      if ("fonts" in document) {
+        await withTimeout(
+          document.fonts.ready.then(() => undefined).catch(() => undefined),
+          2_500,
+          "",
+        ).catch(() => undefined);
+      }
 
-  const bounds = target.getBoundingClientRect();
-  const width = Math.max(1, Math.ceil(bounds.width || target.scrollWidth));
-  const height = Math.max(1, Math.ceil(bounds.height || target.scrollHeight));
-  const clone = target.cloneNode(true) as HTMLElement;
+      const images = await Promise.all(
+        payload.topThree.slice(0, 3).map((item) => loadSafeCanvasImage(item.image)),
+      );
 
-  copyComputedStyles(target, clone);
-  await inlineCaptureImages(target, clone);
-  sanitizeCaptureClone(clone);
+      const canvas = document.createElement("canvas");
+      canvas.width = WEEKLY_CARD_WIDTH * WEEKLY_CARD_SCALE;
+      canvas.height = WEEKLY_CARD_HEIGHT * WEEKLY_CARD_SCALE;
+      const context = canvas.getContext("2d");
+      if (!context) throw new Error("مرورگر امکان ساخت تصویر را ندارد.");
 
-  clone.removeAttribute("id");
-  clone.style.width = `${width}px`;
-  clone.style.height = `${height}px`;
-  clone.style.margin = "0";
-  clone.style.transform = "none";
+      context.scale(WEEKLY_CARD_SCALE, WEEKLY_CARD_SCALE);
+      context.direction = "rtl";
+      context.textBaseline = "alphabetic";
 
-  const serialized = new XMLSerializer().serializeToString(clone);
-  const svg = `<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
-  <foreignObject width="100%" height="100%">${serialized}</foreignObject>
-</svg>`;
-  const svgUrl = URL.createObjectURL(
-    new Blob([svg], { type: "image/svg+xml;charset=utf-8" }),
+      const background = context.createLinearGradient(40, 20, 880, 1160);
+      background.addColorStop(0, "#F5F3FF");
+      background.addColorStop(0.5, "#FFFFFF");
+      background.addColorStop(1, "#FFF7ED");
+      drawRoundedRect(context, 0, 0, WEEKLY_CARD_WIDTH, WEEKLY_CARD_HEIGHT, 54, background);
+
+      context.beginPath();
+      context.arc(108, 118, 96, 0, Math.PI * 2);
+      context.fillStyle = "rgba(124,58,237,0.08)";
+      context.fill();
+      context.beginPath();
+      context.arc(824, 1050, 128, 0, Math.PI * 2);
+      context.fillStyle = "rgba(245,158,11,0.10)";
+      context.fill();
+
+      context.save();
+      context.shadowColor = "rgba(76,29,149,0.13)";
+      context.shadowBlur = 42;
+      context.shadowOffsetY = 20;
+      drawRoundedRect(context, 56, 54, 808, 1068, 46, "rgba(255,255,255,0.96)");
+      context.restore();
+      drawRoundedRect(context, 57, 55, 806, 1066, 45, "rgba(255,255,255,0)", "#DDD6FE", 2);
+
+      drawRoundedRect(context, 362, 90, 196, 54, 27, "#6D28D9");
+      setWeeklyCardFont(context, 25, 900);
+      drawCenteredText(context, "رواج", 460, 127, "#FFFFFF");
+      setWeeklyCardFont(context, 45, 900);
+      drawCenteredText(context, "کشف‌های این هفته رواج", 460, 214, "#0F172A");
+      setWeeklyCardFont(context, 21, 800);
+      drawCenteredText(context, `${payload.period.label} • ${payload.period.dateRange}`, 460, 267, "#6D28D9");
+
+      drawWeeklyStat(context, 92, "لایک کل", payload.totalLikes, "#FFF1F2", "#E11D48");
+      drawWeeklyStat(context, 276, "محصول", payload.productCount, "#F5F3FF", "#6D28D9");
+      drawWeeklyStat(context, 460, "ایده", payload.ideaCount, "#ECFDF5", "#059669");
+      drawWeeklyStat(context, 644, "کمپین", payload.campaignCount, "#FFFBEB", "#D97706");
+
+      drawFirstWinner(context, payload.topThree[0], images[0] ?? null);
+      drawCompactWinner(context, payload.topThree[1], images[1] ?? null, 2, 92, "#7C3AED");
+      drawCompactWinner(context, payload.topThree[2], images[2] ?? null, 3, 464, "#10B981");
+
+      drawRoundedRect(context, 92, 1012, 736, 78, 30, "#FFF8E7", "#F5D569", 1.5);
+      setWeeklyCardFont(context, 21, 900);
+      drawCenteredText(
+        context,
+        `تو ${fa(payload.sharePosition)}مین نفری هستی که این کارت را به اشتراک می‌گذاری`,
+        460,
+        1061,
+        "#0F172A",
+      );
+
+      context.direction = "ltr";
+      setWeeklyCardFont(context, 20, 800);
+      drawCenteredText(context, "rawag.ir/weekly-discovery", 460, 1142, "#475569");
+
+      // هیچ منبع خارجی مستقیماً روی Canvas رسم نمی‌شود؛ همه تصاویر ابتدا به
+      // data URL رستری تبدیل می‌شوند. بنابراین خروجی نباید tainted شود.
+      const png = await canvasToPngBlob(canvas);
+      const signature = new Uint8Array(await png.slice(0, 8).arrayBuffer());
+      const isPng = [137, 80, 78, 71, 13, 10, 26, 10].every(
+        (byte, index) => signature[index] === byte,
+      );
+      if (!isPng) throw new Error("فایل تصویر ساخته‌شده معتبر نیست.");
+      return png;
+    })(),
+    WEEKLY_CARD_RENDER_TIMEOUT_MS,
+    "ساخت تصویر بیش از حد طول کشید. دوباره تلاش کن.",
   );
-
-  try {
-    const image = new Image();
-    image.decoding = "async";
-    await new Promise<void>((resolve, reject) => {
-      image.onload = () => resolve();
-      image.onerror = () => reject(new Error("رندر کارت هفتگی انجام نشد."));
-      image.src = svgUrl;
-    });
-
-    const canvas = document.createElement("canvas");
-    canvas.width = width * WEEKLY_CARD_CAPTURE_SCALE;
-    canvas.height = height * WEEKLY_CARD_CAPTURE_SCALE;
-    const context = canvas.getContext("2d");
-    if (!context) throw new Error("مرورگر امکان ساخت تصویر را ندارد.");
-
-    context.scale(WEEKLY_CARD_CAPTURE_SCALE, WEEKLY_CARD_CAPTURE_SCALE);
-    context.clearRect(0, 0, width, height);
-    context.drawImage(image, 0, 0, width, height);
-
-    const png = await canvasToPngBlob(canvas);
-    const signature = new Uint8Array(await png.slice(0, 8).arrayBuffer());
-    const isPng = [137, 80, 78, 71, 13, 10, 26, 10].every(
-      (byte, index) => signature[index] === byte,
-    );
-    if (!isPng) throw new Error("فایل تصویر ساخته‌شده معتبر نیست.");
-    return png;
-  } finally {
-    URL.revokeObjectURL(svgUrl);
-  }
-}
-
-async function waitForWeeklyCardTarget(position: number) {
-  const expected = String(position);
-  const startedAt = performance.now();
-
-  while (performance.now() - startedAt < WEEKLY_CARD_CAPTURE_TIMEOUT_MS) {
-    await nextAnimationFrame();
-    const target = document.getElementById(WEEKLY_CARD_CAPTURE_TARGET_ID);
-    if (target instanceof HTMLElement && target.dataset.sharePosition === expected) {
-      return target;
-    }
-  }
-
-  throw new Error("آماده‌سازی کارت هفتگی بیش از حد طول کشید.");
 }
 
 function downloadBlob(blob: Blob, fileName: string) {
@@ -1229,7 +1430,6 @@ function WeeklyShareCardSection({
   const [sharePosition, setSharePosition] = useState<number | null>(null);
   const [nextSharePosition, setNextSharePosition] = useState<number | null>(null);
   const [alreadyShared, setAlreadyShared] = useState(false);
-  const [captureSharePosition, setCaptureSharePosition] = useState(1);
 
   function applyCounter(counter: WeeklyShareCounter) {
     setShareCount(counter.count);
@@ -1307,9 +1507,15 @@ function WeeklyShareCardSection({
   }
 
   async function getCardImage(position: number) {
-    setCaptureSharePosition(position);
-    const target = await waitForWeeklyCardTarget(position);
-    return renderWeeklyCardElement(target);
+    return renderWeeklyCardCanvas({
+      topThree,
+      totalLikes,
+      productCount,
+      ideaCount,
+      campaignCount,
+      sharePosition: position,
+      period,
+    });
   }
 
   async function handleShareCard() {
@@ -1438,27 +1644,6 @@ function WeeklyShareCardSection({
         </div>
       </div>
 
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed left-[-10000px] top-0 -z-50 w-[860px]"
-      >
-        <div
-          id={WEEKLY_CARD_CAPTURE_TARGET_ID}
-          data-share-position={String(captureSharePosition)}
-          className="block w-[860px] min-w-[860px] max-w-none bg-transparent p-5"
-        >
-          <SharePreview
-            topThree={topThree}
-            totalLikes={totalLikes}
-            productCount={productCount}
-            ideaCount={ideaCount}
-            campaignCount={campaignCount}
-            sharePosition={captureSharePosition}
-            period={period}
-            forExport
-          />
-        </div>
-      </div>
     </section>
   );
 }
