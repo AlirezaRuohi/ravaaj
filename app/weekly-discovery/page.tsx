@@ -238,35 +238,64 @@ function blobToDataUrl(blob: Blob) {
   });
 }
 
+function isCaptureImageType(contentType: string) {
+  return /^(image\/(?:png|jpe?g|webp|gif|avif))(?:;|$)/i.test(contentType);
+}
+
+async function fetchCaptureImage(source: string) {
+  const resolved = new URL(source, window.location.href);
+  const isSameOrigin = resolved.origin === window.location.origin;
+  const requestUrl = isSameOrigin
+    ? resolved.toString()
+    : `/api/weekly-card-image?url=${encodeURIComponent(resolved.toString())}`;
+  const response = await fetch(requestUrl, {
+    credentials: isSameOrigin ? "include" : "same-origin",
+    cache: "force-cache",
+  });
+  if (!response.ok) throw new Error(`Image request failed: ${response.status}`);
+
+  const contentType = response.headers.get("content-type") ?? "";
+  if (!isCaptureImageType(contentType)) {
+    throw new Error("Unsupported capture image type.");
+  }
+  return response.blob();
+}
+
 async function sourceImageAsDataUrl(image: HTMLImageElement) {
   const source = image.currentSrc || image.src;
   if (!source) return TRANSPARENT_PIXEL;
-  if (source.startsWith("data:") || source.startsWith("blob:")) return source;
+  if (source.startsWith("data:")) return source;
 
   try {
-    const response = await fetch(source, {
-      credentials: "include",
-      cache: "force-cache",
-    });
-    if (!response.ok) throw new Error(`Image request failed: ${response.status}`);
-    return await blobToDataUrl(await response.blob());
+    if (source.startsWith("blob:")) {
+      const response = await fetch(source);
+      if (!response.ok) throw new Error(`Blob image request failed: ${response.status}`);
+      return await blobToDataUrl(await response.blob());
+    }
+    return await blobToDataUrl(await fetchCaptureImage(source));
   } catch {
-    if (!image.complete || image.naturalWidth <= 0 || image.naturalHeight <= 0) {
-      return TRANSPARENT_PIXEL;
-    }
-
-    try {
-      const canvas = image.ownerDocument.createElement("canvas");
-      canvas.width = image.naturalWidth;
-      canvas.height = image.naturalHeight;
-      const context = canvas.getContext("2d");
-      if (!context) return TRANSPARENT_PIXEL;
-      context.drawImage(image, 0, 0);
-      return canvas.toDataURL("image/png");
-    } catch {
-      return TRANSPARENT_PIXEL;
-    }
+    // هر تصویر خارجی که نتوان آن را به data URL هم‌دامنه تبدیل کرد، فقط از
+    // خروجی کارت حذف می‌شود. رسم مستقیم آن روی Canvas باعث SecurityError و
+    // خراب‌شدن کل فایل PNG می‌شود.
+    return TRANSPARENT_PIXEL;
   }
+}
+
+function hasUnsafeCssUrl(value: string) {
+  const urls = value.match(/url\(([^)]+)\)/gi) ?? [];
+  return urls.some((entry) => {
+    const resource = entry
+      .slice(entry.indexOf("(") + 1, -1)
+      .trim()
+      .replace(/^['"]|['"]$/g, "");
+    return !resource.startsWith("data:") && !resource.startsWith("#");
+  });
+}
+
+function safeCssFallback(property: string) {
+  if (property === "cursor") return "auto";
+  if (property.includes("image") || property === "filter" || property === "mask") return "none";
+  return "initial";
 }
 
 function copyComputedStyles(source: Element, clone: Element) {
@@ -282,9 +311,10 @@ function copyComputedStyles(source: Element, clone: Element) {
 
     const computed = view.getComputedStyle(sourceNode);
     for (const property of Array.from(computed)) {
+      const value = computed.getPropertyValue(property);
       cloneNode.style.setProperty(
         property,
-        computed.getPropertyValue(property),
+        hasUnsafeCssUrl(value) ? safeCssFallback(property) : value,
         computed.getPropertyPriority(property),
       );
     }
@@ -304,10 +334,45 @@ async function inlineCaptureImages(source: HTMLElement, clone: HTMLElement) {
       if (!cloneImage) return;
       cloneImage.removeAttribute("srcset");
       cloneImage.removeAttribute("sizes");
+      cloneImage.removeAttribute("crossorigin");
       cloneImage.setAttribute("loading", "eager");
       cloneImage.src = await sourceImageAsDataUrl(sourceImage);
     }),
   );
+}
+
+function sanitizeCaptureClone(clone: HTMLElement) {
+  clone.setAttribute("xmlns", "http://www.w3.org/1999/xhtml");
+
+  clone.querySelectorAll("a").forEach((link) => link.removeAttribute("href"));
+  clone.querySelectorAll("source").forEach((source) => {
+    source.removeAttribute("src");
+    source.removeAttribute("srcset");
+  });
+  clone.querySelectorAll("video,audio,iframe,object,embed").forEach((element) => element.remove());
+
+  clone.querySelectorAll("*").forEach((element) => {
+    for (const attribute of ["poster", "xlink:href"]) {
+      const value = element.getAttribute(attribute)?.trim() ?? "";
+      if (/^(?:https?:|blob:|\/\/)/i.test(value)) element.removeAttribute(attribute);
+    }
+
+    if (element instanceof SVGElement && element.tagName.toLowerCase() === "image") {
+      const href = element.getAttribute("href")?.trim() ?? "";
+      if (href && !href.startsWith("data:") && !href.startsWith("#")) {
+        element.removeAttribute("href");
+      }
+    }
+
+    if (element instanceof HTMLElement || element instanceof SVGElement) {
+      for (const property of Array.from(element.style)) {
+        const value = element.style.getPropertyValue(property);
+        if (hasUnsafeCssUrl(value)) {
+          element.style.setProperty(property, safeCssFallback(property), "important");
+        }
+      }
+    }
+  });
 }
 
 function canvasToPngBlob(canvas: HTMLCanvasElement) {
@@ -329,6 +394,7 @@ async function renderWeeklyCardElement(target: HTMLElement) {
 
   copyComputedStyles(target, clone);
   await inlineCaptureImages(target, clone);
+  sanitizeCaptureClone(clone);
 
   clone.removeAttribute("id");
   clone.style.width = `${width}px`;
