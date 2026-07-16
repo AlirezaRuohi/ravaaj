@@ -84,8 +84,11 @@ async function waitForCardAssets(page: Page) {
 async function closeBrowser(browser: Browser | null) {
   if (!browser) return;
   try {
-    for (const page of await browser.pages()) {
-      await page.close().catch(() => undefined);
+    for (const context of browser.contexts()) {
+      for (const page of context.pages()) {
+        await page.close().catch(() => undefined);
+      }
+      await context.close().catch(() => undefined);
     }
     await Promise.race([
       browser.close(),
