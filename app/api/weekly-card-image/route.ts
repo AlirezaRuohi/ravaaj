@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { access, rm } from "node:fs/promises";
+import { access } from "node:fs/promises";
 import { NextRequest } from "next/server";
 import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
 
@@ -24,7 +24,7 @@ function getSafeExportUrl(request: NextRequest, sharePosition: unknown) {
   return url.toString();
 }
 
-async function launchScreenshotBrowser(userDataDir: string): Promise<Browser> {
+async function launchScreenshotBrowser(): Promise<Browser> {
   // Keep these imports inside the request try/catch. If Vercel ever misses a
   // runtime asset, the route returns a controlled text error instead of the
   // generic Next.js HTML 500 page produced by a module-load crash.
@@ -38,9 +38,11 @@ async function launchScreenshotBrowser(userDataDir: string): Promise<Browser> {
   await access(executablePath);
 
   return playwright.launch({
-    args: configuredExecutable
-      ? [`--user-data-dir=${userDataDir}`]
-      : [...serverlessChromium.args, `--user-data-dir=${userDataDir}`],
+    // Playwright owns the temporary browser profile for launch(). Passing
+    // --user-data-dir here is rejected; persistent profiles must use
+    // launchPersistentContext() instead. This route needs an isolated,
+    // disposable Browser plus browser.newContext(), so no custom profile is used.
+    args: configuredExecutable ? [] : [...serverlessChromium.args],
     executablePath,
     headless: true,
     timeout: 25_000,
@@ -109,14 +111,13 @@ export async function POST(request: NextRequest) {
   if (!limit.allowed) return rateLimitResponse(limit.retryAfter);
 
   let browser: Browser | null = null;
-  const userDataDir = `/tmp/weekly-card-${randomUUID()}`;
   const requestId = randomUUID();
 
   try {
     const body = await request.json().catch(() => ({}));
     const exportUrl = getSafeExportUrl(request, body?.sharePosition);
 
-    browser = await launchScreenshotBrowser(userDataDir);
+    browser = await launchScreenshotBrowser();
     const context = await browser.newContext({
       viewport: { width: 920, height: 1240 },
       deviceScaleFactor: 2,
@@ -176,6 +177,5 @@ export async function POST(request: NextRequest) {
     });
   } finally {
     await closeBrowser(browser);
-    await rm(userDataDir, { recursive: true, force: true }).catch(() => undefined);
   }
 }
