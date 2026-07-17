@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   Box,
   Eye,
@@ -110,7 +110,7 @@ export function WeeklyDiscoveryAdminClient() {
   const [error, setError] = useState("");
   const [message, setMessage] = useState<{ type: "ok" | "error" | "warning"; text: string } | null>(null);
 
-  async function load() {
+  const load = useCallback(async () => {
     setLoading(true);
     setError("");
     try {
@@ -127,7 +127,7 @@ export function WeeklyDiscoveryAdminClient() {
     } finally {
       setLoading(false);
     }
-  }
+  }, []);
 
   async function save(nextLimit?: number) {
     const displayLimit = normalizeLimit(nextLimit ?? limit);
@@ -154,8 +154,12 @@ export function WeeklyDiscoveryAdminClient() {
   }
 
   useEffect(() => {
-    load();
-  }, []);
+    const timer = window.setTimeout(() => {
+      void load();
+    }, 0);
+
+    return () => window.clearTimeout(timer);
+  }, [load]);
 
   const numericLimit = normalizeLimit(limit);
   const previewItems = useMemo(() => candidates.slice(0, numericLimit), [candidates, numericLimit]);
