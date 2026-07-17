@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   Box,
   Eye,
   Heart,
   Lightbulb,
   Megaphone,
+  MessageCircle,
   RefreshCw,
   Save,
   Sparkles,
@@ -22,7 +23,6 @@ import {
   PageHeader,
   cn,
 } from "./AdminPrimitives";
-import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 
 type WeeklyType = "product" | "idea" | "campaign";
 
@@ -37,7 +37,6 @@ type WeeklyItem = {
   likes: number;
   views: number;
   comments: number;
-  buyIntent: number;
   growth: number;
   emoji: string;
   image: string;
@@ -102,7 +101,7 @@ function typeIcon(type: WeeklyType) {
 
 export function WeeklyDiscoveryAdminClient() {
   const [settings, setSettings] = useState<WeeklySettings | null>(null);
-  const [, setItems] = useState<WeeklyItem[]>([]);
+  const [items, setItems] = useState<WeeklyItem[]>([]);
   const [candidates, setCandidates] = useState<WeeklyItem[]>([]);
   const [limit, setLimit] = useState("10");
   const [note, setNote] = useState("");
@@ -111,7 +110,7 @@ export function WeeklyDiscoveryAdminClient() {
   const [error, setError] = useState("");
   const [message, setMessage] = useState<{ type: "ok" | "error" | "warning"; text: string } | null>(null);
 
-  const load = useCallback(async () => {
+  async function load() {
     setLoading(true);
     setError("");
     try {
@@ -128,7 +127,7 @@ export function WeeklyDiscoveryAdminClient() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }
 
   async function save(nextLimit?: number) {
     const displayLimit = normalizeLimit(nextLimit ?? limit);
@@ -154,7 +153,9 @@ export function WeeklyDiscoveryAdminClient() {
     }
   }
 
-  useEffect(() => scheduleEffectTask(load), [load]);
+  useEffect(() => {
+    load();
+  }, []);
 
   const numericLimit = normalizeLimit(limit);
   const previewItems = useMemo(() => candidates.slice(0, numericLimit), [candidates, numericLimit]);
@@ -304,7 +305,7 @@ export function WeeklyDiscoveryAdminClient() {
                   <div className="grid grid-cols-3 gap-2 text-center">
                     <MiniStat icon={<Heart className="h-3.5 w-3.5" />} value={item.likes} label="لایک" />
                     <MiniStat icon={<Eye className="h-3.5 w-3.5" />} value={item.views} label="بازدید" />
-                    <MiniStat icon={<Sparkles className="h-3.5 w-3.5" />} value={item.buyIntent} label="قصد خرید" />
+                    <MiniStat icon={<MessageCircle className="h-3.5 w-3.5" />} value={item.comments} label="نظر" />
                   </div>
                 </div>
               ))}

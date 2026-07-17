@@ -16,7 +16,6 @@ import {
   MessageCircle,
   Rocket,
   Share2,
-  ShoppingCart,
   TrendingUp,
   Trophy,
   Users,
@@ -45,7 +44,6 @@ type WeeklyItem = {
   likes: number;
   views: number;
   comments: number;
-  buyIntent: number;
   growth: number;
   emoji: string;
   image: string;
@@ -916,9 +914,8 @@ function TopRankCard({ item, rank, featured, isCompact }: { item: WeeklyItem; ra
             </span>
           </div>
 
-          <div className="grid grid-cols-3 gap-2 rounded-[22px] bg-slate-50/80 p-2 ring-1 ring-slate-100">
+          <div className="grid grid-cols-2 gap-2 rounded-[22px] bg-slate-50/80 p-2 ring-1 ring-slate-100">
             <CardStat icon={Eye} value={compact(item.views)} label="بازدید" />
-            <CardStat icon={ShoppingCart} value={item.buyIntent ? fa(item.buyIntent) : "—"} label="قصد خرید" />
             <CardStat icon={MessageCircle} value={fa(item.comments)} label="نظر" />
           </div>
         </div>
@@ -986,14 +983,10 @@ function SmallRankCard({ item, rank, className }: { item: WeeklyItem; rank: numb
             <span className="text-[11px] font-black text-emerald-600">+{fa(item.growth)}٪</span>
           </div>
 
-          <div className="mt-2 grid grid-cols-3 gap-1.5 text-[10.5px] font-black text-slate-400">
+          <div className="mt-2 grid grid-cols-2 gap-1.5 text-[10.5px] font-black text-slate-400">
             <span className="inline-flex items-center justify-center gap-1 rounded-xl bg-white px-2 py-1.5 ring-1 ring-slate-100">
               <Eye className="h-3 w-3" />
               {compact(item.views)}
-            </span>
-            <span className="inline-flex items-center justify-center gap-1 rounded-xl bg-white px-2 py-1.5 ring-1 ring-slate-100">
-              <ShoppingCart className="h-3 w-3" />
-              {item.buyIntent ? fa(item.buyIntent) : "—"}
             </span>
             <span className="inline-flex items-center justify-center gap-1 rounded-xl bg-white px-2 py-1.5 ring-1 ring-slate-100">
               <MessageCircle className="h-3 w-3" />
@@ -1083,14 +1076,14 @@ function WeeklyShareCardSection({
     const response = await fetch("/api/weekly-discovery/share", { method: "POST" });
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) {
-      throw new Error(typeof payload?.error === "string" ? payload.error : "ثبت جایگاه اشتراک انجام نشد.");
+      throw new Error(typeof payload?.error === "string" ? payload.error : "ثبت شماره اشتراک انجام نشد.");
     }
 
     const position = Number(payload?.position);
     const count = Number(payload?.count);
     const nextPosition = Number(payload?.nextPosition);
     if (!Number.isFinite(position) || position <= 0) {
-      throw new Error("جایگاه اشتراک معتبر دریافت نشد.");
+      throw new Error("شماره اشتراک معتبر دریافت نشد.");
     }
 
     const normalizedPosition = Math.floor(position);
@@ -1224,8 +1217,8 @@ function WeeklyShareCardSection({
               <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1.5 text-emerald-700">
                 <Users className="h-3.5 w-3.5" />
                 {alreadyShared
-                  ? `جایگاه اشتراک شما: ${fa(displayedPosition)}`
-                  : `جایگاه بعدی: ${fa(displayedPosition)}`}
+                  ? `تو ${fa(displayedPosition)}مین نفری بودی که این کارت را به اشتراک گذاشتی`
+                  : `تو ${fa(displayedPosition)}مین نفری هستی که این کارت را به اشتراک می‌گذاری`}
               </span>
             ) : null}
             {shareCount !== null && shareCount > 0 ? (
@@ -1363,7 +1356,7 @@ function SharePreview({
                 <Users className="h-5 w-5" />
               </div>
               <p className="flex-1 text-[14px] font-black leading-6 text-slate-900 md:text-[16px] md:leading-7">
-                جایگاه اشتراک این کارت: <span className="text-violet-700">{fa(sharePosition)}</span>
+                تو <span className="text-violet-700">{fa(sharePosition)}مین</span> نفری هستی که این کارت را به اشتراک می‌گذاری
               </p>
             </div>
           </div>
@@ -1448,7 +1441,7 @@ function ExportFeaturedWinner({
           <div className="mt-4 grid grid-cols-2 gap-2 md:grid-cols-4">
             <ExportMetric icon={Heart} label="لایک" value={fa(item.likes)} tone="rose" />
             <ExportMetric icon={Eye} label="بازدید" value={fa(item.views)} tone="violet" />
-            <ExportMetric icon={ShoppingCart} label="می‌خرم" value={item.buyIntent ? fa(item.buyIntent) : '—'} tone="amber" />
+            <ExportMetric icon={MessageCircle} label="نظر" value={fa(item.comments)} tone="amber" />
             <ExportMetric icon={TrendingUp} label="رشد" value={`+${fa(item.growth)}%`} tone="emerald" />
           </div>
         </div>
