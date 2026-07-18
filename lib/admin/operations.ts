@@ -25,6 +25,7 @@ export type OperationContext = {
   ipAddress?: string;
   userAgent?: string;
   approvalId?: string;
+  bypassSecondApproval?: boolean;
 };
 export type OperationResult =
   | { ok: true; message: string; data?: Record<string, unknown> }
@@ -101,7 +102,7 @@ async function registerSupport(p: Payload, ctx: OperationContext): Promise<Opera
   const targetId = campaign?.id ?? need!.id;
   const method: PaymentMethod = PAYMENT_METHODS.has(str(p.method)) ? (str(p.method) as PaymentMethod) : PaymentMethod.manual_card_to_card;
   const reference = str(p.reference);
-  if (!ctx.approvalId) return { ok: false, status: 409, error: "ثبت مالی واقعی فقط پس از تأیید ادمین دوم مجاز است." };
+  if (!ctx.approvalId && !ctx.bypassSecondApproval) return { ok: false, status: 409, error: "ثبت مالی واقعی فقط پس از تأیید ادمین دوم مجاز است." };
   if (str(p.confirmedRealPayment) !== "yes") return { ok: false, status: 400, error: "تأیید مشاهده سند پرداخت واقعی الزامی است." };
   if (reference.length < 6) return { ok: false, status: 400, error: "شماره مرجع معتبرِ پرداخت بیرون از رواج را وارد کن." };
 
@@ -207,7 +208,8 @@ async function registerSupport(p: Payload, ctx: OperationContext): Promise<Opera
           entitySlug,
           entityName,
           manualBy: ctx.actorEmail ?? "admin",
-          approvalId: ctx.approvalId,
+          approvalId: ctx.approvalId ?? null,
+          secondApprovalBypassed: ctx.bypassSecondApproval === true,
           evidenceReference: reference,
           externalReferenceFingerprint,
           note: str(p.note) || null,
@@ -412,7 +414,7 @@ async function confirmExternalRefund(p: Payload, ctx: OperationContext): Promise
   const reference = str(p.reference);
   const reason = str(p.reason);
   if (!paymentId) return { ok: false, status: 400, error: "شناسه پرداخت لازم است." };
-  if (!ctx.approvalId) return { ok: false, status: 409, error: "ثبت بازپرداخت واقعی فقط پس از تأیید ادمین دوم مجاز است." };
+  if (!ctx.approvalId && !ctx.bypassSecondApproval) return { ok: false, status: 409, error: "ثبت بازپرداخت واقعی فقط پس از تأیید ادمین دوم مجاز است." };
   if (str(p.confirmedExternalRefund) !== "yes") return { ok: false, status: 400, error: "تأیید انجام بازپرداخت بیرونی الزامی است." };
   if (reference.length < 6) return { ok: false, status: 400, error: "شماره مرجع بازپرداخت بیرونی معتبر نیست." };
   if (reason.length < 3) return { ok: false, status: 400, error: "دلیل بازپرداخت را ثبت کن." };
@@ -450,7 +452,7 @@ async function confirmExternalRefund(p: Payload, ctx: OperationContext): Promise
       targetEntity: "payments",
       targetId: paymentId,
       before: { status: payment.status, mock: payment.mock },
-      after: { status: PaymentStatus.refunded, reference, approvalId: ctx.approvalId },
+      after: { status: PaymentStatus.refunded, reference, approvalId: ctx.approvalId ?? null, secondApprovalBypassed: ctx.bypassSecondApproval === true },
       reason,
     });
     return { kind: "refunded" as const, payment };

@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { getAdminSession } from "@/lib/auth/admin-auth";
-import { hasPermission } from "@/lib/auth/admin-rbac";
+import { hasPermission, isSuperAdmin } from "@/lib/auth/admin-rbac";
 import { createApprovalRequest } from "@/lib/admin/approval-service";
+import { executeCampaignSettlementProcess } from "@/lib/admin/campaign-sensitive-actions";
 import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -17,6 +18,21 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   const reference = String(body.reference ?? "").trim().slice(0, 240);
   if (!["processing", "settled", "rejected"].includes(status)) return NextResponse.json({ error: "وضعیت تسویه نامعتبر است." }, { status: 400 });
   if (status === "settled" && reference.length < 4) return NextResponse.json({ error: "برای ثبت تسویه نهایی، شماره مرجع یا پیگیری لازم است." }, { status: 400 });
+
+  if (isSuperAdmin(admin)) {
+    const result = await executeCampaignSettlementProcess({
+      id,
+      status: status as "processing" | "settled" | "rejected",
+      reference: reference || undefined,
+      admin,
+      context: {
+        ipAddress: getClientIp(request),
+        userAgent: request.headers.get("user-agent") ?? undefined,
+      },
+    });
+    if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
+    return NextResponse.json({ ok: true, message: "تسویه مستقیماً توسط سوپر ادمین پردازش شد.", data: result });
+  }
 
   const approval = await createApprovalRequest({
     actionKind: "campaign.settlement_process",

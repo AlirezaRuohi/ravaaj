@@ -157,6 +157,15 @@ function roleKey(role?: string | null) {
   return String(role ?? "").trim();
 }
 
+export function isSuperAdmin(
+  session: Pick<AdminSession, "role"> | null | undefined,
+): boolean {
+  const normalizedRole = roleKey(session?.role)
+    .toLowerCase()
+    .replace(/[\s-]+/g, "_");
+  return normalizedRole === "super_admin" || normalizedRole === "سوپر_ادمین";
+}
+
 function unique(values: string[]) {
   return Array.from(new Set(values.filter(Boolean)));
 }

@@ -1562,7 +1562,7 @@ export async function applyAction(params: ActionParams) {
     entityType: String(entity), entityId: id, decisionType: params.decisionType ?? "approve",
     reasonCode: params.reasonCode ?? "quality_review", internalNote: params.internalNote ?? "بدون یادداشت",
     publicMessage: params.publicMessage ?? "", evidenceIds: [], systemEffect: `status:${beforeStatus}->${afterStatus}`,
-    secondApprovalRequired: Boolean(params.secondApprovalRequired || params.approvalId), auditLogId: audit.id, approvalId: params.approvalId, createdAt: now,
+    secondApprovalRequired: Boolean(params.approvalId || (params.secondApprovalRequired && !params.bypassSecondApproval)), secondApprovalBypassed: Boolean(params.secondApprovalRequired && params.bypassSecondApproval), auditLogId: audit.id, approvalId: params.approvalId, createdAt: now,
   };
   await prisma.adminRecord.create({
     data: { entity: "adminDecisions", recordId: decisionId, data: decision, status: afterStatus },

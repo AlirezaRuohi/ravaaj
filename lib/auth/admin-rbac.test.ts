@@ -5,6 +5,7 @@ import {
   hasEveryPermission,
   hasPermission,
   isGenericAdminActionEntity,
+  isSuperAdmin,
   isKnownAdminEntity,
 } from "./admin-rbac";
 import type { AdminSession } from "./admin-auth";
@@ -58,4 +59,12 @@ test("known but non-generic storage entities cannot use the generic mutation API
   assert.equal(isKnownAdminEntity("approvals"), true);
   assert.equal(isGenericAdminActionEntity("approvals"), false);
   assert.notEqual(checkEntityActionAccess(superAdmin, "approvals", "update"), true);
+});
+
+
+test("super admin role aliases are recognized for direct sensitive actions", () => {
+  assert.equal(isSuperAdmin(superAdmin), true);
+  assert.equal(isSuperAdmin({ role: "super admin" }), true);
+  assert.equal(isSuperAdmin({ role: "سوپر ادمین" }), true);
+  assert.equal(isSuperAdmin(limitedAdmin), false);
 });
