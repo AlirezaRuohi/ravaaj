@@ -4,7 +4,7 @@ import path from "node:path";
 const root = process.cwd();
 
 // Branding is fully static. app/icon.ico is the browser favicon and the PWA
-// reuses the existing public/icons/ravaj.svg and public/icons/ravaj.ico files.
+// uses public/icons/ravaj-pwa.svg for the launcher and public/icons/ravaj.ico as fallback.
 // This cleanup only removes obsolete generated/conflicting files. It never
 // creates, converts, resizes, or overwrites any image.
 const conflictingBrandFiles = [

@@ -17,7 +17,7 @@ export default function manifest(): MetadataRoute.Manifest {
     categories: ["business", "productivity", "social"],
     icons: [
       {
-        src: "/icons/ravaj.svg",
+        src: "/icons/ravaj-pwa.svg",
         sizes: "any",
         type: "image/svg+xml",
         purpose: "maskable",

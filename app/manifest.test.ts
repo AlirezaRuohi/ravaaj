@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import manifest from "./manifest";
 
-test("PWA manifest reuses the existing public Rawag favicon files", () => {
+test("PWA manifest uses a dedicated launcher icon without changing the shared Rawag logo", () => {
   const value = manifest();
   const icons = value.icons ?? [];
 
@@ -14,7 +14,7 @@ test("PWA manifest reuses the existing public Rawag favicon files", () => {
 
   assert.deepEqual(icons, [
     {
-      src: "/icons/ravaj.svg",
+      src: "/icons/ravaj-pwa.svg",
       sizes: "any",
       type: "image/svg+xml",
       purpose: "maskable",
@@ -29,6 +29,7 @@ test("PWA manifest reuses the existing public Rawag favicon files", () => {
 
   assert.equal(icons.filter((icon) => icon.purpose === "maskable").length, 1);
   assert.equal(icons.filter((icon) => icon.purpose === "any").length, 1);
-  assert.equal(icons.some((icon) => String(icon.src).includes("pwa-")), false);
+  assert.equal(icons.some((icon) => icon.src === "/icons/ravaj.svg"), false);
+  assert.equal(icons.some((icon) => icon.src === "/icons/ravaj-pwa.svg"), true);
   assert.equal(icons.some((icon) => String(icon.src).includes("/api/pwa-icon/")), false);
 });
