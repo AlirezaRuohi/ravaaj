@@ -697,7 +697,7 @@ export default function CampaignSubmitForm({
   }
 
   function appendCampaignUploadOwner(data: FormData) {
-    data.append("entityType", isEditing ? "campaign" : "creator");
+    data.append("entityType", isEditing ? "campaign" : "user");
     data.append("entityId", isEditing ? editSlug : "self");
   }
 

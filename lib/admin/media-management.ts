@@ -111,9 +111,8 @@ async function authorizeUserMediaOwner(
   }
 
   if (ownerType === "creator") {
-    const requestedCreatorId = ownerId === "self" ? userId : ownerId;
     const creator = await prisma.creator.findFirst({
-      where: { OR: [{ id: requestedCreatorId }, { userId: requestedCreatorId }] },
+      where: { OR: [{ id: ownerId }, { userId: ownerId }] },
       select: { id: true, userId: true },
     });
     return decideUserMediaOwnerAccess({
@@ -815,8 +814,11 @@ export async function reassignUserManagedMediaOwnerFromValue(input: {
     await prisma.adminRecord.update({
       where: { id: row.id },
       data: {
+        status: "approved",
         data: {
           ...data,
+          status: "approved",
+          reviewStatus: "approved",
           ownerType,
           ownerId,
           entityType: ownerType,
@@ -860,8 +862,16 @@ export async function saveMediaUpload(
 ): Promise<MediaResult<JsonRecord>> {
   const kind = normalizeKind(raw.kind);
   const usage = normalizeUsage(raw.usage ?? raw.usageContext, kind);
-  const ownerType = normalizeOwnerType(raw.entityType ?? raw.ownerType);
+  let ownerType = normalizeOwnerType(raw.entityType ?? raw.ownerType);
   let ownerId = cleanStr(raw.entityId ?? raw.ownerId);
+  // A new campaign does not have an entity id yet. Bind its temporary uploads
+  // to the authenticated user, then move them to the campaign after creation.
+  // The creator/self alias keeps older cached clients working without creating
+  // a fake Creator row as a side effect of uploading a file.
+  if (ctx.userId && ownerId === "self" && (ownerType === "user" || ownerType === "creator")) {
+    ownerType = "user";
+    ownerId = ctx.userId;
+  }
   const userAuthorization: UserOwnerAuthorization =
     ctx.uploadedByType === "user" || ctx.userId
       ? await authorizeUserMediaOwner(ownerType, ownerId, ctx.userId)
