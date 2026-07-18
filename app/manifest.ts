@@ -20,7 +20,7 @@ export default function manifest(): MetadataRoute.Manifest {
         src: "/icons/ravaj.svg",
         sizes: "any",
         type: "image/svg+xml",
-        purpose: "any",
+        purpose: "maskable",
       },
       {
         src: "/icons/ravaj.ico",

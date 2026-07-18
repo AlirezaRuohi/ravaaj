@@ -17,7 +17,7 @@ test("PWA manifest reuses the existing public Rawag favicon files", () => {
       src: "/icons/ravaj.svg",
       sizes: "any",
       type: "image/svg+xml",
-      purpose: "any",
+      purpose: "maskable",
     },
     {
       src: "/icons/ravaj.ico",
@@ -27,7 +27,8 @@ test("PWA manifest reuses the existing public Rawag favicon files", () => {
     },
   ]);
 
-  assert.equal(icons.some((icon) => icon.purpose === "maskable"), false);
+  assert.equal(icons.filter((icon) => icon.purpose === "maskable").length, 1);
+  assert.equal(icons.filter((icon) => icon.purpose === "any").length, 1);
   assert.equal(icons.some((icon) => String(icon.src).includes("pwa-")), false);
   assert.equal(icons.some((icon) => String(icon.src).includes("/api/pwa-icon/")), false);
 });
