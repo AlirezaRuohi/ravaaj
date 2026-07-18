@@ -3,9 +3,10 @@ import path from "node:path";
 
 const root = process.cwd();
 
-// Branding is static. app/icon.ico is the only browser favicon and the PWA
-// icons live in public/icons. Remove old conflicting files/routes only; this
-// script never creates, converts, or overwrites an icon.
+// Branding is fully static. app/icon.ico is the browser favicon and the PWA
+// reuses the existing public/icons/ravaj.svg and public/icons/ravaj.ico files.
+// This cleanup only removes obsolete generated/conflicting files. It never
+// creates, converts, resizes, or overwrites any image.
 const conflictingBrandFiles = [
   "app/favicon.ico",
   "app/favicon.svg",
@@ -13,6 +14,8 @@ const conflictingBrandFiles = [
   "app/icon1.png",
   "app/apple-icon.png",
   "app/api/pwa-icon/[size]/route.ts",
+  "public/icons/pwa-192.png",
+  "public/icons/pwa-512.png",
 ];
 
 let removed = 0;

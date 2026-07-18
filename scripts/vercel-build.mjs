@@ -16,8 +16,9 @@ function run(command, args) {
 }
 
 // Branding is fully static: app/icon.ico is the browser favicon and the PWA
-// launcher icons are committed PNG files under public/icons. This step only
-// removes obsolete conflicting files; it never generates or converts icons.
+// reuses the existing /icons/ravaj.svg and /icons/ravaj.ico public assets.
+// This step only removes obsolete conflicting files; it never generates,
+// converts, resizes, or overwrites icons.
 run(process.execPath, ["scripts/remove-generated-brand-icons.mjs"]);
 
 if (process.env.VERCEL_ENV === "production" || process.env.VALIDATE_PRODUCTION_ENV === "true") {
