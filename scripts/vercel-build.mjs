@@ -15,8 +15,8 @@ function run(command, args) {
   if (result.status !== 0) process.exit(result.status ?? 1);
 }
 
-// Remove stale App Router metadata files left by older revisions.
-// The application must use only public/icons/ravaj.svg and public/icons/ravaj.ico.
+// Remove duplicate legacy metadata files. app/icon.png is the canonical browser
+// icon, while the PWA route rasterizes public/icons/ravaj.svg without white padding.
 run(process.execPath, ["scripts/remove-generated-brand-icons.mjs"]);
 
 if (process.env.VERCEL_ENV === "production" || process.env.VALIDATE_PRODUCTION_ENV === "true") {

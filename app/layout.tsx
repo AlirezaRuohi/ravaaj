@@ -15,13 +15,6 @@ export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   applicationName: "رواج",
   manifest: "/manifest.webmanifest",
-  icons: {
-    icon: [
-      { url: "/icons/ravaj.svg", type: "image/svg+xml", sizes: "any" },
-      { url: "/icons/ravaj.ico", type: "image/x-icon", sizes: "any" },
-    ],
-    shortcut: [{ url: "/icons/ravaj.ico", type: "image/x-icon" }],
-  },
   appleWebApp: {
     capable: true,
     title: "رواج",

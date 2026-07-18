@@ -9,6 +9,9 @@ const adminRoute = readFileSync(new URL("../app/api/admin/[[...route]]/route.ts"
 const lifecycle = readFileSync(new URL("./data/campaign-lifecycle.ts", import.meta.url), "utf8");
 const updatesRoute = readFileSync(new URL("../app/api/hamrahi/[slug]/updates/route.ts", import.meta.url), "utf8");
 const mediaManager = readFileSync(new URL("../components/hamrahi/CampaignMediaManager.tsx", import.meta.url), "utf8");
+const campaignSubmitForm = readFileSync(new URL("../components/creator/CampaignSubmitForm.tsx", import.meta.url), "utf8");
+const mediaManagement = readFileSync(new URL("./admin/media-management.ts", import.meta.url), "utf8");
+const campaignCreateRoute = readFileSync(new URL("../app/api/campaigns/route.ts", import.meta.url), "utf8");
 const communitySections = readFileSync(new URL("../components/hamrahi/CampaignCommunitySections.tsx", import.meta.url), "utf8");
 
 test("admin comments operate on real discussions", () => {
@@ -67,4 +70,13 @@ test("campaign discussions load replies lazily and allow replies", () => {
 test("campaign media manager uploads files instead of asking for a raw url", () => {
   assert.match(mediaManager, /\/api\/upload/);
   assert.doesNotMatch(mediaManager, /placeholder=.*https:\/\//);
+});
+
+
+test("campaign submission uploads are ownership-bound before and after creation", () => {
+  assert.match(campaignSubmitForm, /entityType", isEditing \? "campaign" : "creator"/);
+  assert.match(campaignSubmitForm, /entityId", isEditing \? editSlug : "self"/);
+  assert.match(mediaManagement, /ownerId === "self" \? userId : ownerId/);
+  assert.match(campaignCreateRoute, /reassignUserManagedMediaOwnerFromValue/);
+  assert.match(mediaManagement, /cleanStr\(data\.uploaderUserId \?\? data\.uploadedById\) !== userId/);
 });

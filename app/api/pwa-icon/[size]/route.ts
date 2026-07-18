@@ -15,7 +15,7 @@ function validSize(value: string) {
 }
 
 export async function GET(
-  request: Request,
+  _request: Request,
   { params }: { params: Promise<{ size: string }> },
 ) {
   const { size: rawSize } = await params;
@@ -23,36 +23,25 @@ export async function GET(
   if (!size) return new Response("Not found", { status: 404 });
 
   try {
-    // public/icons/ravaj.svg تنها منبع لوگو است. PNG صرفاً خروجی سازگار همان
-    // فایل برای Apple و مرورگرهایی است که SVG را به‌عنوان PWA icon قبول نمی‌کنند.
-    const maskable = new URL(request.url).searchParams.get("maskable") === "1";
-    const cacheKey = `${size}:${maskable ? "maskable" : "any"}`;
+    // public/icons/ravaj.svg همچنان منبع اصلی لوگو است. حاشیه شفاف خود SVG
+    // حذف می‌شود و تصویر تا لبه قاب بزرگ می‌شود تا لانچر موبایل آن را داخل
+    // یک دایره سفید کوچک نکند.
+    const cacheKey = String(size);
     let pending = generatedIcons.get(cacheKey);
     if (!pending) {
       pending = (async () => {
         const source = await readFile(RAVAJ_ICON_PATH);
-        const inset = maskable ? Math.round(size * 0.12) : 0;
-        const rasterSize = size - inset * 2;
-        const rasterized = await sharp(source, { density: 384 })
-          .resize(rasterSize, rasterSize, {
-            fit: "contain",
-            background: { r: 0, g: 0, b: 0, alpha: 0 },
+        const trimmed = await sharp(source, { density: 384 })
+          .trim()
+          .png()
+          .toBuffer();
+        const output = await sharp(trimmed)
+          .resize(size, size, {
+            fit: "cover",
+            position: "centre",
           })
           .png()
           .toBuffer();
-        const output = maskable
-          ? await sharp({
-              create: {
-                width: size,
-                height: size,
-                channels: 4,
-                background: { r: 251, g: 251, b: 255, alpha: 1 },
-              },
-            })
-              .composite([{ input: rasterized, left: inset, top: inset }])
-              .png()
-              .toBuffer()
-          : rasterized;
         return new Uint8Array(output);
       })();
       generatedIcons.set(cacheKey, pending);

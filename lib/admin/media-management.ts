@@ -111,8 +111,9 @@ async function authorizeUserMediaOwner(
   }
 
   if (ownerType === "creator") {
+    const requestedCreatorId = ownerId === "self" ? userId : ownerId;
     const creator = await prisma.creator.findFirst({
-      where: { OR: [{ id: ownerId }, { userId: ownerId }] },
+      where: { OR: [{ id: requestedCreatorId }, { userId: requestedCreatorId }] },
       select: { id: true, userId: true },
     });
     return decideUserMediaOwnerAccess({
@@ -769,6 +770,61 @@ export async function markManagedMediaAttachedFromValue(value: unknown) {
           pendingAttachmentAt: null,
           attachedAt: new Date().toISOString(),
           publicVisibility: cleanStr(data.status) === "removed" ? "hidden" : "public",
+          updatedAt: fa(new Date()),
+        } as Prisma.InputJsonValue,
+      },
+    });
+    updated += 1;
+  }
+  return updated;
+}
+
+export async function reassignUserManagedMediaOwnerFromValue(input: {
+  value: unknown;
+  userId: string;
+  ownerType: MediaOwnerType;
+  ownerId: string;
+}) {
+  const userId = cleanStr(input.userId);
+  const ownerType = normalizeOwnerType(input.ownerType);
+  const ownerId = cleanStr(input.ownerId);
+  if (!userId || !ownerId || ownerType === "none" || ownerType === "admin") return 0;
+
+  const urls = Array.from(collectManagedUrls(input.value)).slice(0, 100);
+  let updated = 0;
+  for (const url of urls) {
+    const row = await prisma.adminRecord.findFirst({
+      where: {
+        entity: MEDIA_ENTITY,
+        OR: [
+          { data: { path: ["url"], equals: url } },
+          { data: { path: ["publicUrl"], equals: url } },
+          { data: { path: ["downloadUrl"], equals: url } },
+        ],
+      },
+      select: { id: true, data: true },
+    });
+    if (!row) continue;
+    const data = (row.data ?? {}) as JsonRecord;
+    if (
+      cleanStr(data.uploadedByType) !== "user" ||
+      cleanStr(data.uploaderUserId ?? data.uploadedById) !== userId ||
+      cleanStr(data.status) === "removed"
+    ) continue;
+
+    await prisma.adminRecord.update({
+      where: { id: row.id },
+      data: {
+        data: {
+          ...data,
+          ownerType,
+          ownerId,
+          entityType: ownerType,
+          entityId: ownerId,
+          attachmentStatus: "attached",
+          pendingAttachmentAt: null,
+          attachedAt: cleanStr(data.attachedAt) || new Date().toISOString(),
+          publicVisibility: "public",
           updatedAt: fa(new Date()),
         } as Prisma.InputJsonValue,
       },

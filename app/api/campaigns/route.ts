@@ -3,6 +3,7 @@ import { dbCreateCampaign, type CampaignSubmission } from "@/lib/data/campaigns"
 import { getCurrentUser } from "@/lib/auth/session";
 import { consumeRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
 import { prisma } from "@/lib/db/prisma";
+import { reassignUserManagedMediaOwnerFromValue } from "@/lib/admin/media-management";
 
 export const dynamic = "force-dynamic";
 
@@ -32,6 +33,16 @@ export async function POST(request: Request) {
   const body = (await request.json().catch(() => ({}))) as Partial<CampaignSubmission>;
   try {
     const campaign = await dbCreateCampaign(body as CampaignSubmission, { id: user.id, name: user.name });
+    try {
+      await reassignUserManagedMediaOwnerFromValue({
+        value: body,
+        userId: user.id,
+        ownerType: "campaign",
+        ownerId: campaign.id,
+      });
+    } catch (mediaOwnerError) {
+      console.error("Campaign media ownership reassignment failed", mediaOwnerError);
+    }
     return NextResponse.json({ ok: true, slug: campaign.slug, message: "همراهی ثبت شد و برای بررسی ارسال شد." }, { status: 201 });
   } catch (error) {
     return NextResponse.json({ message: error instanceof Error ? error.message : "ثبت همراهی ناموفق بود." }, { status: 400 });

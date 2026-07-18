@@ -696,6 +696,11 @@ export default function CampaignSubmitForm({
     return canCompleteStep(3);
   }
 
+  function appendCampaignUploadOwner(data: FormData) {
+    data.append("entityType", isEditing ? "campaign" : "creator");
+    data.append("entityId", isEditing ? editSlug : "self");
+  }
+
   async function uploadCover(file?: File | null) {
     if (!file) return;
     setUploadError("");
@@ -705,6 +710,7 @@ export default function CampaignSubmitForm({
       fd.append("file", file);
       fd.append("kind", "image");
       fd.append("usage", "cover");
+      appendCampaignUploadOwner(fd);
       const res = await fetch("/api/upload", { method: "POST", body: fd, credentials: "include" });
       const data = await res.json().catch(() => ({})) as { url?: string; name?: string; message?: string };
       if (!res.ok) {
@@ -731,6 +737,7 @@ export default function CampaignSubmitForm({
         fd.append("file", file);
         fd.append("kind", "image");
         fd.append("usage", "gallery");
+        appendCampaignUploadOwner(fd);
         fd.append("title", file.name.replace(/\.[^.]+$/, ""));
         const res = await fetch("/api/upload", { method: "POST", body: fd, credentials: "include" });
         const data = await res.json().catch(() => ({})) as { url?: string; name?: string; message?: string };
@@ -758,6 +765,7 @@ export default function CampaignSubmitForm({
       fd.append("file", file);
       fd.append("kind", "video");
       fd.append("usage", "video");
+      appendCampaignUploadOwner(fd);
       fd.append("title", file.name.replace(/\.[^.]+$/, ""));
       const res = await fetch("/api/upload", { method: "POST", body: fd, credentials: "include" });
       const data = await res.json().catch(() => ({})) as { url?: string; name?: string; message?: string };

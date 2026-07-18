@@ -6,10 +6,8 @@ const generatedBrandFiles = [
   "app/favicon.ico",
   "app/favicon.svg",
   "app/icon.ico",
-  "app/icon.png",
   "app/icon1.png",
   "app/apple-icon.png",
-  "app/api/pwa-icon/[size]/route.ts",
 ];
 
 let removed = 0;
