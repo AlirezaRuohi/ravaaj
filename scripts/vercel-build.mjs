@@ -15,8 +15,9 @@ function run(command, args) {
   if (result.status !== 0) process.exit(result.status ?? 1);
 }
 
-// Remove duplicate legacy metadata files. app/icon.png is the canonical browser
-// icon, while the PWA route rasterizes public/icons/ravaj.svg without white padding.
+// Branding is fully static: app/icon.ico is the browser favicon and the PWA
+// launcher icons are committed PNG files under public/icons. This step only
+// removes obsolete conflicting files; it never generates or converts icons.
 run(process.execPath, ["scripts/remove-generated-brand-icons.mjs"]);
 
 if (process.env.VERCEL_ENV === "production" || process.env.VALIDATE_PRODUCTION_ENV === "true") {

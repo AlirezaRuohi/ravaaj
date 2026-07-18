@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import manifest from "./manifest";
 
-test("PWA manifest exposes installable Rawag icons", () => {
+test("PWA manifest exposes static installable Rawag icons", () => {
   const value = manifest();
   const icons = value.icons ?? [];
 
@@ -14,25 +14,25 @@ test("PWA manifest exposes installable Rawag icons", () => {
 
   const requiredIcons = [
     {
-      src: "/api/pwa-icon/192",
+      src: "/icons/pwa-192.png",
       sizes: "192x192",
       type: "image/png",
       purpose: "any",
     },
     {
-      src: "/api/pwa-icon/192",
+      src: "/icons/pwa-192.png",
       sizes: "192x192",
       type: "image/png",
       purpose: "maskable",
     },
     {
-      src: "/api/pwa-icon/512",
+      src: "/icons/pwa-512.png",
       sizes: "512x512",
       type: "image/png",
       purpose: "any",
     },
     {
-      src: "/api/pwa-icon/512",
+      src: "/icons/pwa-512.png",
       sizes: "512x512",
       type: "image/png",
       purpose: "maskable",
