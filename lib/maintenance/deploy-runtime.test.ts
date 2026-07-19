@@ -34,18 +34,34 @@ test("SMS.ir uses project defaults and only requires the API key secret", () => 
   }
 });
 
-test("Vercel build never mutates the production database", () => {
+test("Vercel production build only performs guarded idempotent database repair", () => {
   const packageJson = JSON.parse(readFileSync("package.json", "utf8")) as {
     scripts?: Record<string, string>;
   };
   const buildScript = readFileSync("scripts/vercel-build.mjs", "utf8");
+  const repairScript = packageJson.scripts?.["db:repair"] ?? "";
 
   assert.equal(packageJson.scripts?.["vercel-build"], "node scripts/vercel-build.mjs");
-  assert.doesNotMatch(buildScript, /migrate/);
-  assert.doesNotMatch(buildScript, /DATABASE_URL|DIRECT_URL/);
   assert.match(buildScript, /VERCEL_ENV === "production"/);
+  assert.match(buildScript, /SKIP_AUTO_DB_REPAIR/);
+  assert.doesNotMatch(buildScript, /DATABASE_URL|DIRECT_URL/);
   assert.match(buildScript, /validate-production-env/);
-  assert.match(packageJson.scripts?.release ?? "", /prisma migrate deploy/);
+
+  const productionGuard = buildScript.indexOf(
+    "if (isProductionDeployment && !skipAutomaticDatabaseRepair)",
+  );
+  const repairCall = buildScript.indexOf('run(yarn, ["db:repair"])');
+  const guardedElse = buildScript.indexOf("} else if (isProductionDeployment)", productionGuard);
+
+  assert.ok(productionGuard >= 0, "automatic repair must have an explicit production guard");
+  assert.ok(repairCall > productionGuard, "database repair must run inside the production guard");
+  assert.ok(guardedElse > repairCall, "database repair must not escape into preview or local builds");
+
+  assert.match(repairScript, /prisma migrate deploy/);
+  assert.match(repairScript, /database-doctor/);
+  assert.doesNotMatch(repairScript, /migrate reset|db push|seed/i);
+  assert.doesNotMatch(buildScript, /migrate reset|db push|prisma\/seed|ALLOW_DESTRUCTIVE_SEED/i);
+  assert.match(packageJson.scripts?.release ?? "", /db:repair|prisma migrate deploy/);
 });
 
 test("demo seed refuses production and requires an explicit remote-database acknowledgement", () => {
