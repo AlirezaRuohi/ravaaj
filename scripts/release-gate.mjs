@@ -37,10 +37,67 @@ if (packageJson.packageManager !== "yarn@1.22.22") {
   failures.push("package.json: packageManager must remain yarn@1.22.22");
 }
 
+const vercelBuildSource = read("scripts/vercel-build.mjs");
 expectText("scripts/vercel-build.mjs", /normalize-auth-effect-state\.mjs/, "auth normalization must run before lint");
 expectText("scripts/vercel-build.mjs", /quality:phase5/, "Phase 5 quality guard must run in Vercel build");
 expectText("scripts/vercel-build.mjs", /quality:phase6/, "Phase 6 release gate must run in Vercel build");
-expectAbsent("scripts/vercel-build.mjs", /migrate\s+deploy|db:deploy|prisma[^\n]+migrate/, "Vercel build must never mutate the production database");
+expectText(
+  "scripts/vercel-build.mjs",
+  /process\.env\.VERCEL_ENV === ["']production["']/,
+  "automatic database repair must be restricted to production deployments",
+);
+expectText(
+  "scripts/vercel-build.mjs",
+  /SKIP_AUTO_DB_REPAIR/,
+  "automatic database repair must retain an emergency skip switch",
+);
+expectText(
+  "scripts/vercel-build.mjs",
+  /run\(yarn, \[\s*["']db:repair["']\s*\]\)/,
+  "production deployments must call the guarded db:repair script",
+);
+
+const repairScript = String(scripts["db:repair"] ?? "");
+if (!repairScript) {
+  failures.push("package.json: missing script 'db:repair'");
+} else {
+  if (!/prisma\s+migrate\s+deploy/.test(repairScript)) {
+    failures.push("package.json: db:repair must deploy only pending Prisma migrations");
+  }
+  if (!/database-doctor/.test(repairScript)) {
+    failures.push("package.json: db:repair must verify the runtime database contract");
+  }
+  if (/migrate\s+reset|db\s+push|(?:^|\s)(?:db:seed|seed)(?:\s|$)/i.test(repairScript)) {
+    failures.push("package.json: db:repair must not contain destructive database operations");
+  }
+}
+
+expectAbsent(
+  "scripts/vercel-build.mjs",
+  /migrate\s+reset|db\s+push|prisma\/seed|ALLOW_DESTRUCTIVE_SEED/i,
+  "Vercel build must never run destructive database operations",
+);
+
+const productionGuardIndex = vercelBuildSource.indexOf(
+  "if (isProductionDeployment && !skipAutomaticDatabaseRepair)",
+);
+const repairCallIndex = vercelBuildSource.indexOf('run(yarn, ["db:repair"])');
+const guardedElseIndex = vercelBuildSource.indexOf(
+  "} else if (isProductionDeployment)",
+  productionGuardIndex,
+);
+const prismaGenerateIndex = vercelBuildSource.indexOf('run(executable("prisma"), ["generate"])');
+const firstQualityGateIndex = vercelBuildSource.indexOf('run(yarn, ["quality:phase5"])');
+
+if (productionGuardIndex < 0 || repairCallIndex <= productionGuardIndex || guardedElseIndex <= repairCallIndex) {
+  failures.push("scripts/vercel-build.mjs: db:repair must remain inside the production-only guard");
+}
+if (prismaGenerateIndex < 0 || repairCallIndex <= prismaGenerateIndex) {
+  failures.push("scripts/vercel-build.mjs: Prisma Client generation must run before database repair");
+}
+if (firstQualityGateIndex < 0 || firstQualityGateIndex <= repairCallIndex) {
+  failures.push("scripts/vercel-build.mjs: database repair must finish before quality gates");
+}
 
 expectText("app/api/campaign-settlements/[id]/process/route.ts", /hasPermission\([^\n]+settlements\.pay/, "settlement processing must require settlements.pay");
 expectText("app/api/campaign-stop-requests/[id]/review/route.ts", /campaignStopRequiredPermissions/, "campaign stop review must derive financial permissions");
