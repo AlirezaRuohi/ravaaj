@@ -1374,8 +1374,9 @@ export default function AccountDashboardPanel() {
     missing: [],
   });
   const [creatorVerificationBusy, setCreatorVerificationBusy] = useState(false);
-  const [settlementAccount, setSettlementAccount] = useState<{ iban: string; maskedIban: string; status: "loading" | "missing" | "pending" | "verified" | "rejected" }>({ iban: "", maskedIban: "", status: "loading" });
+  const [settlementAccount, setSettlementAccount] = useState<{ iban: string; maskedIban: string; accountHolderName: string; status: "loading" | "missing" | "pending" | "verified" | "rejected" }>({ iban: "", maskedIban: "", accountHolderName: "", status: "loading" });
   const [settlementIbanDraft, setSettlementIbanDraft] = useState("");
+  const [settlementAccountHolderDraft, setSettlementAccountHolderDraft] = useState("");
   const [settlementBusy, setSettlementBusy] = useState(false);
   const [sessionActionBusy, setSessionActionBusy] = useState(false);
   const [sessionModalOpen, setSessionModalOpen] = useState(false);
@@ -1501,13 +1502,15 @@ export default function AccountDashboardPanel() {
         const settlementStatus = ["missing", "pending", "verified", "rejected"].includes(String(settlementPayload.status))
           ? settlementPayload.status as "missing" | "pending" | "verified" | "rejected"
           : "missing";
-        setSettlementAccount({ iban: settlementIban, maskedIban: typeof settlementPayload.maskedIban === "string" ? settlementPayload.maskedIban : "", status: settlementStatus });
+        const accountHolderName = typeof settlementPayload.accountHolderName === "string" ? settlementPayload.accountHolderName : "";
+        setSettlementAccount({ iban: settlementIban, maskedIban: typeof settlementPayload.maskedIban === "string" ? settlementPayload.maskedIban : "", accountHolderName, status: settlementStatus });
         setSettlementIbanDraft(settlementIban);
+        setSettlementAccountHolderDraft(accountHolderName);
       })
       .catch(() => {
         if (active) {
           setCreatorVerification({ state: "not_started", missing: [] });
-          setSettlementAccount({ iban: "", maskedIban: "", status: "missing" });
+          setSettlementAccount({ iban: "", maskedIban: "", accountHolderName: "", status: "missing" });
         }
       });
     return () => {
@@ -1579,21 +1582,27 @@ export default function AccountDashboardPanel() {
       showDashboardToast({ type: "error", title: "شماره شبا معتبر نیست", description: "شماره شبا باید با IR شروع شود و ۲۴ رقم معتبر داشته باشد." });
       return;
     }
+    const accountHolderName = settlementAccountHolderDraft.trim().replace(/\s+/g, " ");
+    if (accountHolderName.length < 3 || /\d/.test(accountHolderName)) {
+      showDashboardToast({ type: "error", title: "نام صاحب حساب کامل نیست", description: "نام صاحب حساب را بدون عدد و مطابق حساب بانکی وارد کن." });
+      return;
+    }
     setSettlementBusy(true);
     try {
       const response = await fetch("/api/me/settlement-account", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ iban }),
+        body: JSON.stringify({ iban, accountHolderName }),
       });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok || !payload.ok) {
         showDashboardToast({ type: "error", title: "حساب تسویه ذخیره نشد", description: payload.message || "چند لحظه بعد دوباره تلاش کن." });
         return;
       }
-      setSettlementAccount({ iban: payload.iban || iban, maskedIban: payload.maskedIban || "", status: payload.status || "pending" });
+      setSettlementAccount({ iban: payload.iban || iban, maskedIban: payload.maskedIban || "", accountHolderName: payload.accountHolderName || accountHolderName, status: payload.status || "pending" });
       setSettlementIbanDraft(payload.iban || iban);
+      setSettlementAccountHolderDraft(payload.accountHolderName || accountHolderName);
       showDashboardToast({ type: "success", title: "حساب تسویه ثبت شد", description: payload.message || "شماره شبا برای بررسی ارسال شد." });
     } catch {
       showDashboardToast({ type: "error", title: "حساب تسویه ذخیره نشد", description: "اتصال را بررسی کن و دوباره تلاش کن." });
@@ -2370,6 +2379,16 @@ export default function AccountDashboardPanel() {
                     {settlementAccount.status === "verified" ? "تأیید شده" : settlementAccount.status === "pending" ? "در حال بررسی" : settlementAccount.status === "rejected" ? "نیازمند اصلاح" : settlementAccount.status === "loading" ? "در حال دریافت" : "ثبت نشده"}
                   </span>
                 </div>
+                <div className="mt-3">
+                  <label className="mb-1.5 block text-xs font-black text-slate-600">نام صاحب حساب</label>
+                  <input
+                    value={settlementAccountHolderDraft}
+                    onChange={(event) => setSettlementAccountHolderDraft(event.target.value.slice(0, 120))}
+                    maxLength={120}
+                    placeholder="نام و نام خانوادگی مطابق حساب بانکی"
+                    className="h-12 w-full rounded-2xl border border-violet-100 bg-white px-4 text-sm font-black text-slate-700 outline-none transition focus:border-violet-300 focus:ring-4 focus:ring-violet-100"
+                  />
+                </div>
                 <div className="mt-3 flex flex-col gap-2 sm:flex-row">
                   <input
                     dir="ltr"
@@ -2379,7 +2398,7 @@ export default function AccountDashboardPanel() {
                     placeholder="IR000000000000000000000000"
                     className="h-12 min-w-0 flex-1 rounded-2xl border border-violet-100 bg-white px-4 text-left text-sm font-black text-slate-700 outline-none transition focus:border-violet-300 focus:ring-4 focus:ring-violet-100"
                   />
-                  <button type="button" onClick={() => void saveSettlementAccount()} disabled={settlementBusy || settlementAccount.status === "loading" || normalizeIranIban(settlementIbanDraft) === settlementAccount.iban} className="h-12 rounded-2xl bg-violet-700 px-5 text-xs font-black text-white transition hover:bg-violet-800 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400">
+                  <button type="button" onClick={() => void saveSettlementAccount()} disabled={settlementBusy || settlementAccount.status === "loading" || (normalizeIranIban(settlementIbanDraft) === settlementAccount.iban && settlementAccountHolderDraft.trim() === settlementAccount.accountHolderName)} className="h-12 rounded-2xl bg-violet-700 px-5 text-xs font-black text-white transition hover:bg-violet-800 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400">
                     {settlementBusy ? "در حال ذخیره…" : settlementAccount.iban ? "ثبت تغییر شبا" : "ثبت شبا"}
                   </button>
                 </div>

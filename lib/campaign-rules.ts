@@ -14,6 +14,7 @@ export type CampaignRewardDraft = {
   kind?: unknown;
   deliveryEstimate?: unknown;
   delivery?: unknown;
+  deliveryDaysAfterEnd?: unknown;
   requiresShipping?: unknown;
   addressRequired?: unknown;
   deliveryMethod?: unknown;
@@ -30,6 +31,7 @@ export type NormalizedCampaignReward = {
   limit: number | null;
   kind: RewardKind;
   deliveryEstimate: string;
+  deliveryDaysAfterEnd: number | null;
   deliveryMethod: "shipping" | "pickup" | "digital";
   requiresShipping: boolean;
   addressRequired: boolean;
@@ -84,6 +86,27 @@ function parsePositiveInteger(value: unknown) {
   return amount > 0 ? amount : 0;
 }
 
+export function campaignRewardDeliveryLabel(days: number | null | undefined) {
+  return days && days > 0 ? `${days.toLocaleString("fa-IR")} روز پس از پایان همراهی` : "";
+}
+
+function parseDeliveryDaysAfterEnd(value: unknown, legacyEstimate: string) {
+  const explicit = parsePositiveInteger(value);
+  if (explicit > 0) return Math.min(3650, explicit);
+  const normalized = legacyEstimate
+    .replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)))
+    .toLowerCase();
+  const numeric = Number(normalized.match(/\d+/)?.[0] ?? 0);
+  if (numeric > 0) {
+    if (normalized.includes("هفته")) return Math.min(3650, numeric * 7);
+    if (normalized.includes("ماه")) return Math.min(3650, numeric * 30);
+    return Math.min(3650, numeric);
+  }
+  // Legacy free-text rewards remain usable, but every new form submission
+  // persists a structured value. Fourteen days is the conservative fallback.
+  return legacyEstimate ? 14 : 0;
+}
+
 export function normalizeCampaignRewards(value: unknown, campaignType: unknown): NormalizedCampaignReward[] {
   const rows = Array.isArray(value) ? value : [];
   const allowed = campaignAllowedRewardKinds(campaignType);
@@ -92,7 +115,13 @@ export function normalizeCampaignRewards(value: unknown, campaignType: unknown):
     const kind = normalizeRewardKind(item.kind);
     const amount = parseCampaignAmount(item.amount ?? item.minAmount);
     const title = clean(item.title, 120);
-    const deliveryEstimate = clean(item.deliveryEstimate ?? item.delivery, 160);
+    const legacyDeliveryEstimate = clean(item.deliveryEstimate ?? item.delivery, 160);
+    const deliveryDaysAfterEnd = kind === "donation"
+      ? null
+      : parseDeliveryDaysAfterEnd(item.deliveryDaysAfterEnd, legacyDeliveryEstimate);
+    const deliveryEstimate = kind === "donation"
+      ? ""
+      : campaignRewardDeliveryLabel(deliveryDaysAfterEnd) || legacyDeliveryEstimate;
     const requestedMethod = clean(item.deliveryMethod, 24);
     const deliveryMethod: NormalizedCampaignReward["deliveryMethod"] = kind !== "physical"
       ? "digital"
@@ -107,6 +136,7 @@ export function normalizeCampaignRewards(value: unknown, campaignType: unknown):
       limit: parsePositiveInteger(item.limit) || null,
       kind,
       deliveryEstimate,
+      deliveryDaysAfterEnd,
       deliveryMethod,
       requiresShipping: kind === "physical" && deliveryMethod === "shipping",
       addressRequired: kind === "physical" && deliveryMethod === "shipping",
@@ -155,7 +185,9 @@ export function validateCampaignFinancialTerms(input: {
     seenAmounts.add(reward.amount);
     if (!allowedKinds.includes(reward.kind)) errors.push(`نوع مزیت «${reward.title || "بدون عنوان"}» با نوع همراهی سازگار نیست.`);
     if (reward.kind === "donation" && campaignType !== "donation") errors.push("همراهی بدون هدیه باید از گزینه حمایت آزاد استفاده کند، نه یک سطح هدیه.");
-    if (reward.kind !== "donation" && !reward.deliveryEstimate) errors.push(`زمان تحویل سطح «${reward.title || "بدون عنوان"}» را وارد کن.`);
+    if (reward.kind !== "donation" && (reward.deliveryDaysAfterEnd == null || reward.deliveryDaysAfterEnd < 1 || reward.deliveryDaysAfterEnd > 3650)) {
+      errors.push(`زمان تحویل سطح «${reward.title || "بدون عنوان"}» باید بین ۱ تا ۳۶۵۰ روز پس از پایان همراهی باشد.`);
+    }
     if (reward.limit != null && reward.perUserLimit != null && reward.perUserLimit > reward.limit) {
       errors.push(`محدودیت هر کاربر در سطح «${reward.title || "بدون عنوان"}» نمی‌تواند از ظرفیت کل بیشتر باشد.`);
     }

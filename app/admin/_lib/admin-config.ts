@@ -109,6 +109,7 @@ export function mapStatusToFa(status: string): string {
     processing: "در حال اجرا",
     eligible: "آماده تسویه",
     settled: "تسویه‌شده",
+    recovery_due: "بدهی قابل‌بازیافت از سازنده",
     completed: "انجام‌شده",
     paid: "پرداخت‌شده",
     blocked: "بلوکه",

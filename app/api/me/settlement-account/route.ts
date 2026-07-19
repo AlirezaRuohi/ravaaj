@@ -34,11 +34,14 @@ export async function GET() {
   });
   const settlement = creatorSettlementAccount(creator?.metadata);
   const { iban, status } = settlement;
+  const metadata = asRecord(creator?.metadata);
+  const accountHolderName = String(metadata.settlementAccountHolderName ?? "").trim();
   return privateJson({
     ok: true,
     iban,
     maskedIban: maskIban(iban),
     status,
+    accountHolderName,
     creatorVerified: creator?.verification === "verified" && ["approved", "active", "verified"].includes(String(creator.status)),
   });
 }
@@ -49,10 +52,14 @@ export async function POST(request: Request) {
   const limited = await authenticatedWriteRateLimit("settlement-account", userId, { limit: 8 });
   if (limited) return limited;
 
-  const body = await request.json().catch(() => ({})) as { iban?: string };
+  const body = await request.json().catch(() => ({})) as { iban?: string; accountHolderName?: string };
   const iban = normalizeIranIban(body.iban);
+  const accountHolderName = String(body.accountHolderName ?? "").trim().replace(/\s+/g, " ").slice(0, 120);
   if (!isValidIranIban(iban)) {
     return privateJson({ ok: false, message: "شماره شبای معتبر ۲۶ کاراکتری وارد کن." }, { status: 400 });
+  }
+  if (accountHolderName.length < 3 || /\d/.test(accountHolderName)) {
+    return privateJson({ ok: false, message: "نام صاحب حساب را کامل و بدون عدد وارد کن." }, { status: 400 });
   }
 
   const user = await prisma.user.findUnique({ where: { id: userId }, select: { name: true, username: true } });
@@ -72,10 +79,12 @@ export async function POST(request: Request) {
     const metadata = asRecord(current?.metadata);
     const previousIban = normalizeIranIban(metadata.settlementIban);
     const previousStatus = String(metadata.settlementIbanStatus ?? "missing").trim().toLowerCase();
-    const nextStatus = previousIban === iban && previousStatus === "verified" ? "verified" : "pending";
+    const previousHolderName = String(metadata.settlementAccountHolderName ?? "").trim();
+    const nextStatus = previousIban === iban && previousHolderName === accountHolderName && previousStatus === "verified" ? "verified" : "pending";
     const nextMetadata = {
       ...metadata,
       settlementIban: iban,
+      settlementAccountHolderName: accountHolderName,
       settlementIbanStatus: nextStatus,
       settlementIbanSubmittedAt: now.toISOString(),
     } as Prisma.InputJsonValue;
@@ -123,6 +132,7 @@ export async function POST(request: Request) {
     iban,
     maskedIban: maskIban(iban),
     status: result.nextStatus,
+    accountHolderName,
     disabledCampaigns: result.disabledCampaigns,
     message: result.disabledCampaigns > 0
       ? `${baseMessage} دریافت وجه ${result.disabledCampaigns.toLocaleString("fa-IR")} همراهی فعال تا تأیید دوباره حساب تسویه متوقف شد.`

@@ -6,7 +6,8 @@ import { reconcileCampaignFinancials, refundCampaignPaymentsAndReconcile } from 
 import { dbCreateNotification } from "@/lib/data/notifications";
 import { appendAdminAudit } from "@/lib/admin/audit-service";
 import { campaignStopRequiredPermissions, normalizeCampaignStopFinancialDecision } from "@/lib/admin/campaign-stop-policy";
-import { isCreatorSettlementVerified } from "@/lib/campaign-settlement";
+import { creatorSettlementAccount, isCreatorSettlementVerified } from "@/lib/campaign-settlement";
+import { campaignPaymentsOnPublishEnabled } from "@/lib/campaign-publication";
 
 export type AdminRequestContext = {
   ipAddress?: string;
@@ -60,10 +61,12 @@ export async function executeCampaignSettlementProcess(input: {
         netAmount: true,
         shippingAmount: true,
         payoutAmount: true,
+        paidAmount: true,
+        recoveryAmount: true,
         campaign: {
           select: {
             creatorId: true,
-            creator: { select: { creator: { select: { metadata: true } } } },
+            creator: { select: { name: true, creator: { select: { metadata: true } } } },
           },
         },
       },
@@ -71,6 +74,12 @@ export async function executeCampaignSettlementProcess(input: {
     if (!settlement) return { ok: false as const, status: 404, error: "تسویه پیدا نشد." };
     if (!isCreatorSettlementVerified(settlement.campaign.creator?.creator?.metadata)) {
       return { ok: false as const, status: 409, error: "حساب تسویه سازنده تأیید نشده است؛ پرداخت تسویه مجاز نیست." };
+    }
+    const creatorMetadata = jsonObject(settlement.campaign.creator?.creator?.metadata);
+    const settlementAccount = creatorSettlementAccount(creatorMetadata);
+    const destinationAccountHolder = String(creatorMetadata.settlementAccountHolderName ?? settlement.campaign.creator?.name ?? "").trim();
+    if (input.status === "settled" && destinationAccountHolder.length < 3) {
+      return { ok: false as const, status: 409, error: "نام صاحب حساب تسویه کامل نیست؛ سازنده باید اطلاعات حساب را اصلاح کند." };
     }
     if (!["eligible", "processing"].includes(settlement.status)) {
       return { ok: false as const, status: 409, error: "این تسویه آماده پردازش نیست." };
@@ -85,9 +94,19 @@ export async function executeCampaignSettlementProcess(input: {
         status: input.status,
         processedAt: now,
         settledAt: input.status === "settled" ? now : null,
+        ...(input.status === "settled" ? {
+          paidAmount: settlement.payoutAmount,
+          recoveryAmount: 0,
+          destinationIban: settlementAccount.iban,
+          destinationAccountHolder,
+          payoutReference: reference,
+          paidByAdminId: input.admin.adminId,
+        } : {}),
         metadata: {
           ...jsonObject(settlement.metadata),
           reference: reference || null,
+          destinationIban: input.status === "settled" ? settlementAccount.iban : null,
+          destinationAccountHolder: input.status === "settled" ? destinationAccountHolder : null,
           processedByAdminId: input.admin.adminId,
           approvalId: input.approvalId ?? null,
         },
@@ -119,6 +138,10 @@ export async function executeCampaignSettlementProcess(input: {
         creatorFundingNetAmount: settlement.netAmount,
         shippingReimbursementAmount: settlement.shippingAmount,
         payoutAmount: settlement.payoutAmount,
+        paidAmount: input.status === "settled" ? settlement.payoutAmount : settlement.paidAmount,
+        recoveryAmount: input.status === "settled" ? 0 : settlement.recoveryAmount,
+        destinationIban: input.status === "settled" ? settlementAccount.iban : null,
+        destinationAccountHolder: input.status === "settled" ? destinationAccountHolder : null,
       },
       reason: "پردازش تسویه همراهی",
     });
@@ -181,12 +204,41 @@ export async function executeCampaignStopReview(input: {
       const previousLifecycleStatus = ["active", "paused"].includes(stopRequest.previousLifecycleStatus ?? "")
         ? stopRequest.previousLifecycleStatus!
         : "paused";
+      const campaignMetadata = jsonObject(stopRequest.campaign.metadata);
+      const creator = stopRequest.campaign.creatorId
+        ? await tx.creator.findUnique({ where: { userId: stopRequest.campaign.creatorId }, select: { metadata: true } })
+        : null;
+      const settlementVerified = isCreatorSettlementVerified(creator?.metadata);
+      const paymentPreference = campaignPaymentsOnPublishEnabled(campaignMetadata);
+      const adminPaused = campaignMetadata.paymentPausedByAdmin === true;
       const previousPaymentEnabled = previousLifecycleStatus === "active"
-        ? Boolean(stopRequest.previousPaymentEnabled && (!stopRequest.campaign.endAt || stopRequest.campaign.endAt > now))
+        ? Boolean(
+            stopRequest.previousPaymentEnabled
+            && (!stopRequest.campaign.endAt || stopRequest.campaign.endAt > now)
+            && settlementVerified
+            && paymentPreference
+            && !adminPaused
+          )
         : false;
+      const nextMetadata = { ...campaignMetadata };
+      if (previousLifecycleStatus === "active" && stopRequest.previousPaymentEnabled && !settlementVerified) {
+        nextMetadata.paymentBlockedBySettlement = true;
+        nextMetadata.paymentBlockedReason = "settlement_account_pending";
+        nextMetadata.paymentBlockedAt = now.toISOString();
+      } else if (settlementVerified) {
+        delete nextMetadata.paymentBlockedBySettlement;
+        if (nextMetadata.paymentBlockedReason === "settlement_account_pending" || nextMetadata.paymentBlockedReason === "settlement_account_rejected") {
+          delete nextMetadata.paymentBlockedReason;
+        }
+        delete nextMetadata.paymentBlockedAt;
+      }
       await tx.campaign.update({
         where: { id: stopRequest.campaignId },
-        data: { lifecycleStatus: previousLifecycleStatus, paymentEnabled: previousPaymentEnabled },
+        data: {
+          lifecycleStatus: previousLifecycleStatus,
+          paymentEnabled: previousPaymentEnabled,
+          metadata: nextMetadata as Prisma.InputJsonValue,
+        },
       });
       await appendAdminAudit(tx, {
         actorAdminId: input.admin.adminId, actorEmail: input.admin.email,

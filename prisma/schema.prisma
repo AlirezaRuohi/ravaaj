@@ -129,7 +129,7 @@ model UserAddress {
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
-  @@unique([userId, province, city, address, postalCode], map: "user_addresses_unique_location")
+  @@unique([userId, recipientName, recipientPhone, province, city, address, postalCode], map: "user_addresses_unique_recipient_location")
   @@index([userId, isDefault, updatedAt])
   @@map("user_addresses")
 }
@@ -553,6 +553,7 @@ model CampaignReward {
   reservedCount    Int      @default(0)
   sortOrder        Int      @default(0)
   deliveryEstimate String?
+  deliveryDaysAfterEnd Int?
   requiresShipping Boolean  @default(true)
   addressRequired  Boolean  @default(true)
   perUserLimit     Int?
@@ -585,6 +586,7 @@ model CampaignOrder {
   rewardKind             String?
   rewardAmount           Int?
   rewardDeliveryEstimate String?
+  rewardDeliveryDaysAfterEnd Int?
   rewardRequiresShipping Boolean         @default(false)
   rewardAddressRequired  Boolean         @default(false)
   rewardCapacity         Int?
@@ -619,7 +621,7 @@ model CampaignSettlement {
   id             String    @id @default(cuid())
   campaignId     String    @unique
   campaign       Campaign  @relation(fields: [campaignId], references: [id], onDelete: Restrict)
-  status         String    @default("pending") // pending | eligible | processing | settled | refunding | refunded | rejected
+  status         String    @default("pending") // pending | eligible | processing | settled | recovery_due | refunding | refunded | rejected
   grossAmount    Int       @default(0)
   feeAmount      Int       @default(0)
   netAmount              Int       @default(0)
@@ -627,6 +629,12 @@ model CampaignSettlement {
   payoutAmount           Int       @default(0)
   refundedAmount         Int       @default(0)
   refundedShippingAmount Int       @default(0)
+  paidAmount             Int       @default(0)
+  recoveryAmount         Int       @default(0)
+  destinationIban        String?
+  destinationAccountHolder String?
+  payoutReference        String?
+  paidByAdminId          String?
   eligibleAt     DateTime?
   processedAt    DateTime?
   settledAt      DateTime?

@@ -54,7 +54,7 @@ export async function GET() {
       status: p.status,
       success: SUCCESS_STATUSES.includes(p.status),
       createdAt: p.createdAt.toISOString(),
-      fulfillmentStatus: p.campaignOrder?.fulfillmentStatus ?? (p.status === "refunded" ? "canceled" : "pending_preparation"),
+      fulfillmentStatus: p.campaignOrder?.fulfillmentStatus ?? (p.status === "refunded" ? "canceled" : "no_fulfillment_required"),
       trackingCode: p.campaignOrder?.trackingCode ?? null,
       rewardTitle: p.campaignOrder?.reward?.title ?? null,
     });

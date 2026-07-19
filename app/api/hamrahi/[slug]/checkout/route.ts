@@ -32,7 +32,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
   const allowOpenSupport = Boolean(meta.allowOpenSupport) || parseCampaignAmount(meta.minPledge) > 0;
   const openSupportMinAmount = parseCampaignAmount(meta.openSupportMinAmount ?? meta.minPledge);
   const selected = rewardKey === "open-support" && allowOpenSupport
-    ? { id: "open-support", legacyId: null, title: "حمایت بدون هدیه", amount: openSupportMinAmount, kind: "donation", requiresShipping: false, addressRequired: false, deliveryEstimate: null }
+    ? { id: "open-support", legacyId: null, title: "حمایت بدون هدیه", amount: openSupportMinAmount, kind: "donation", requiresShipping: false, addressRequired: false, deliveryEstimate: null, deliveryDaysAfterEnd: null }
     : campaign.rewardTiers.find((reward) => reward.id === rewardKey || reward.legacyId === rewardKey);
   if (!selected) return NextResponse.json({ error: "هدیه انتخاب‌شده معتبر نیست." }, { status: 404 });
   const kind = normalizeRewardKind(selected.kind);
@@ -77,6 +77,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
       requiresShipping: selected.requiresShipping,
       addressRequired: selected.addressRequired,
       deliveryEstimate: "deliveryEstimate" in selected ? selected.deliveryEstimate : null,
+      deliveryDaysAfterEnd: "deliveryDaysAfterEnd" in selected ? selected.deliveryDaysAfterEnd : null,
       isOpenSupport: selected.id === "open-support",
       minimumAmount: selected.id === "open-support" ? selected.amount : null,
     },

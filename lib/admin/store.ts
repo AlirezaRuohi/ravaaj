@@ -22,7 +22,7 @@ import { markManagedMediaAttachedFromValue } from "@/lib/admin/media-management"
 import { reconcileCampaignFinancials, refundPaymentAndReconcile } from "@/lib/payments/reconciliation";
 import { canAdminTransitionPaymentStatus } from "@/lib/payments/payment-state";
 import { isValidIranIban, normalizeIranIban } from "@/lib/campaign-taxonomy";
-import { campaignJsonRecord, campaignPaymentsOnPublishEnabled, pauseCampaignLifecycle, publishCampaignLifecycle } from "@/lib/campaign-publication";
+import { campaignJsonRecord, campaignPaymentsOnPublishEnabled, pauseCampaignLifecycle, publishCampaignLifecycle, resumeCampaignLifecycle } from "@/lib/campaign-publication";
 
 // Entities backed by real, normalized tables. Everything else in the template
 // DB is persisted generically in `admin_records`.
@@ -246,13 +246,14 @@ export async function updateAdminCampaignOrder(
         from: order.fulfillmentStatus,
         to: fulfillmentStatus,
         rewardKind: order.rewardKind ?? order.reward?.kind ?? "donation",
+        requiresShipping: order.rewardKind != null ? order.rewardRequiresShipping : Boolean(order.reward?.requiresShipping),
         paymentStatus: order.payment.status,
       });
       if (!transition.ok) return { ok: false as const, status: 409, error: transition.reason };
     }
 
     const trackingCode = body.trackingCode !== undefined ? cleanStr(body.trackingCode) : (order.trackingCode ?? "");
-    const requiresShipping = order.rewardRequiresShipping || Boolean(order.reward?.requiresShipping);
+    const requiresShipping = order.rewardKind != null ? order.rewardRequiresShipping : Boolean(order.reward?.requiresShipping);
     if (fulfillmentStatus === "shipped" && requiresShipping && !trackingCode) {
       return { ok: false as const, status: 400, error: "برای هدیه فیزیکی کد رهگیری لازم است." };
     }
@@ -1469,21 +1470,29 @@ export async function applyAction(params: ActionParams) {
     afterStatus = "deleted";
   } else if (CORE_ENTITIES.includes(entity)) {
     if (entity === "campaigns" && params.decisionType === "publish") {
-      const current = await prisma.campaign.findUnique({ where: { id }, select: { status: true } });
+      const current = await prisma.campaign.findUnique({ where: { id }, select: { status: true, lifecycleStatus: true } });
       if (!current) return { notFound: true as const };
       beforeStatus = current.status;
       const result = await prisma.$transaction(
-        (tx) => publishCampaignLifecycle(tx, id, {
-          publishedAt: new Date(),
-          expectedLifecycle: ["draft", "pending_review", "scheduled", "paused"],
-        }),
+        (tx) => current.lifecycleStatus === "paused"
+          ? resumeCampaignLifecycle(tx, id, { resumedAt: new Date(), actor: params.actorAdminId ?? params.actorEmail })
+          : publishCampaignLifecycle(tx, id, {
+              publishedAt: new Date(),
+              expectedLifecycle: ["draft", "pending_review", "scheduled"],
+            }),
         { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
       );
       if (!result) return { notFound: true as const };
+      if ("expired" in result && result.expired) {
+        throw new Error("مدت باقی‌مانده همراهی تمام شده است و قابل ادامه نیست.");
+      }
       afterStatus = "published";
     } else if (entity === "campaigns" && params.decisionType === "pause") {
-      const current = await prisma.campaign.findUnique({ where: { id }, select: { status: true } });
+      const current = await prisma.campaign.findUnique({ where: { id }, select: { status: true, lifecycleStatus: true } });
       if (!current) return { notFound: true as const };
+      if (!["active", "stop_requested"].includes(current.lifecycleStatus)) {
+        throw new Error("فقط همراهی فعال یا دارای درخواست توقف را می‌توان متوقف کرد.");
+      }
       beforeStatus = current.status;
       const result = await prisma.$transaction(
         (tx) => pauseCampaignLifecycle(tx, id, {

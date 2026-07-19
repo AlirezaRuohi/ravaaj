@@ -9,7 +9,7 @@ test("open support and reward amounts are separate and payment-bounded", () => {
     targetAmount: 1_000_000,
     allowOpenSupport: true,
     openSupportMinAmount: 20_000,
-    rewards: [{ title: "هدیه", amount: 100_000, kind: "digital", deliveryEstimate: "دو هفته پس از پایان" }],
+    rewards: [{ title: "هدیه", amount: 100_000, kind: "digital", deliveryDaysAfterEnd: 14 }],
   });
   assert.equal(valid.ok, true);
   assert.equal(valid.openSupportMinAmount, 20_000);
@@ -23,7 +23,7 @@ test("campaign type constrains reward kinds", () => {
     targetAmount: 1_000_000,
     allowOpenSupport: false,
     openSupportMinAmount: 0,
-    rewards: [{ title: "کالای فیزیکی", amount: 100_000, kind: "physical", deliveryEstimate: "یک ماه" }],
+    rewards: [{ title: "کالای فیزیکی", amount: 100_000, kind: "physical", deliveryDaysAfterEnd: 30 }],
   });
   assert.equal(result.ok, false);
   assert.match(result.errors.join(" "), /سازگار نیست/);
@@ -36,7 +36,7 @@ test("all-or-nothing detects unreachable capacity", () => {
     targetAmount: 2_000_000,
     allowOpenSupport: false,
     openSupportMinAmount: 0,
-    rewards: [{ title: "سطح محدود", amount: 100_000, kind: "digital", deliveryEstimate: "دو هفته", limit: 10 }],
+    rewards: [{ title: "سطح محدود", amount: 100_000, kind: "digital", deliveryDaysAfterEnd: 14, limit: 10 }],
   });
   assert.equal(result.ok, false);
   assert.match(result.errors.join(" "), /ظرفیت/);
@@ -66,7 +66,7 @@ test("physical delivery rules persist shipping, pickup and per-user limits", () 
       title: "بسته فیزیکی",
       amount: 200_000,
       kind: "physical",
-      deliveryEstimate: "یک ماه پس از پایان",
+      deliveryDaysAfterEnd: 30,
       deliveryMethod: "shipping",
       shippingCost: 30_000,
       limit: 10,
@@ -84,7 +84,7 @@ test("physical delivery rules persist shipping, pickup and per-user limits", () 
     targetAmount: 2_000_000,
     allowOpenSupport: false,
     openSupportMinAmount: 0,
-    rewards: [{ title: "تحویل حضوری", amount: 200_000, kind: "physical", deliveryEstimate: "دو هفته", deliveryMethod: "pickup" }],
+    rewards: [{ title: "تحویل حضوری", amount: 200_000, kind: "physical", deliveryDaysAfterEnd: 14, deliveryMethod: "pickup" }],
   });
   assert.equal(pickup.ok, false);
   assert.match(pickup.errors.join(" "), /تحویل حضوری/);

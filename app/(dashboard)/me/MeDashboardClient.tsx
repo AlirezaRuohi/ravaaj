@@ -5561,8 +5561,8 @@ type TrackedCampaign = {
 
 // وضعیتِ نمایشیِ تحویلِ هدیه: ترکیبِ وضعیتِ تعیین‌شدهٔ سازنده و رسیدنِ همراهی به هدف.
 function giftDeliveryDisplay(status: string): { label: string; cls: string; done: boolean } {
-  const labels: Record<string, string> = { pending_preparation: "در انتظار آماده‌سازی", ready_to_ship: "آماده ارسال", shipped: "ارسال‌شده", delivered: "تحویل‌شده", returned: "برگشتی", canceled: "لغوشده", digital_ready: "فایل آماده", digital_delivered: "دیجیتال تحویل‌شده", service_scheduled: "خدمت زمان‌بندی‌شده", service_completed: "خدمت انجام‌شده" };
-  const done = ["delivered", "digital_delivered", "service_completed"].includes(status);
+  const labels: Record<string, string> = { pending_preparation: "در انتظار آماده‌سازی", ready_to_ship: "آماده ارسال", shipped: "ارسال‌شده", delivered: "تحویل‌شده", returned: "برگشتی", canceled: "لغوشده", digital_ready: "فایل آماده", digital_delivered: "دیجیتال تحویل‌شده", service_scheduled: "خدمت زمان‌بندی‌شده", service_completed: "خدمت انجام‌شده", ready_for_pickup: "آماده دریافت حضوری", picked_up: "تحویل حضوری انجام شد", no_fulfillment_required: "بدون نیاز به تحویل" };
+  const done = ["delivered", "digital_delivered", "service_completed", "picked_up", "no_fulfillment_required"].includes(status);
   return { label: labels[status] ?? "در انتظار آماده‌سازی", cls: done ? "bg-emerald-50 text-emerald-600" : status === "canceled" || status === "returned" ? "bg-rose-50 text-rose-600" : "bg-sky-50 text-sky-600", done };
 }
 

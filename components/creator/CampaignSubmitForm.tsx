@@ -6,7 +6,7 @@ import Link from "next/link";
 import DatePicker, { DateObject } from "react-multi-date-picker";
 import persian from "react-date-object/calendars/persian";
 import persian_fa from "react-date-object/locales/persian_fa";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type InputHTMLAttributes, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import SlugField from "@/components/forms/SlugField";
 import {
@@ -54,6 +54,7 @@ import {
   CAMPAIGN_PAYMENT_MIN,
   campaignAllowedRewardKinds,
   campaignFundingPolicyText,
+  campaignRewardDeliveryLabel,
   campaignStageTypeWarning,
   campaignTypeRequiresProduct,
   defaultFundingModelForCampaignType,
@@ -81,6 +82,7 @@ interface Reward {
   limit: string;
   kind: "physical" | "digital" | "service" | "access" | "donation";
   deliveryEstimate: string;
+  deliveryDaysAfterEnd: string;
   deliveryMethod: "shipping" | "pickup" | "digital";
   requiresShipping: boolean;
   perUserLimit: string;
@@ -196,6 +198,7 @@ function TextInput({
   type = "text",
   dir = "rtl",
   min,
+  inputMode,
   disabled = false,
 }: {
   value: string;
@@ -205,6 +208,7 @@ function TextInput({
   type?: string;
   dir?: "rtl" | "ltr";
   min?: string;
+  inputMode?: InputHTMLAttributes<HTMLInputElement>["inputMode"];
   disabled?: boolean;
 }) {
   return (
@@ -215,6 +219,7 @@ function TextInput({
       placeholder={placeholder}
       maxLength={maxLength}
       min={min}
+      inputMode={inputMode}
       disabled={disabled}
       className={cn(
         "h-12 w-full rounded-2xl border border-slate-200 bg-white px-4 text-sm font-bold text-slate-800 outline-none transition placeholder:text-slate-400 hover:border-violet-200 focus:border-violet-400 focus:ring-4 focus:ring-violet-100 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500 disabled:hover:border-slate-200",
@@ -420,7 +425,6 @@ function StepBar({ step, onStepClick, canNavigateTo }: { step: number; onStepCli
 function RewardsManager({ rewards, setRewards, campaignType, disabled = false }: { rewards: Reward[]; setRewards: (rewards: Reward[]) => void; campaignType: CampaignType; disabled?: boolean }) {
   const [adding, setAdding] = useState(false);
   const [editingId, setEditingId] = useState<Reward["id"] | null>(null);
-  const rewardSequenceRef = useRef(0);
   const allowedKinds = campaignAllowedRewardKinds(campaignType);
   const initialKind = (allowedKinds.find((kind) => kind !== "donation") ?? allowedKinds[0] ?? "digital") as Reward["kind"];
   const emptyDraft = (kind: Reward["kind"] = initialKind): Omit<Reward, "id"> => ({
@@ -430,6 +434,7 @@ function RewardsManager({ rewards, setRewards, campaignType, disabled = false }:
     limit: "",
     kind,
     deliveryEstimate: "",
+    deliveryDaysAfterEnd: "14",
     deliveryMethod: kind === "physical" ? "shipping" : "digital",
     requiresShipping: kind === "physical",
     perUserLimit: "",
@@ -454,6 +459,7 @@ function RewardsManager({ rewards, setRewards, campaignType, disabled = false }:
       limit: reward.limit,
       kind: reward.kind,
       deliveryEstimate: reward.deliveryEstimate,
+      deliveryDaysAfterEnd: reward.deliveryDaysAfterEnd,
       deliveryMethod: reward.deliveryMethod,
       requiresShipping: reward.requiresShipping,
       perUserLimit: reward.perUserLimit,
@@ -477,15 +483,12 @@ function RewardsManager({ rewards, setRewards, campaignType, disabled = false }:
     if (amount + shippingCost > CAMPAIGN_PAYMENT_MAX) return setDraftError("مجموع مبلغ سطح و هزینه ارسال نمی‌تواند بیشتر از یک میلیارد تومان باشد.");
     if (rewards.some((reward) => reward.id !== editingId && Number(reward.amount) === amount)) return setDraftError("یک سطح دیگر با همین مبلغ وجود دارد.");
     if (!allowedKinds.includes(draft.kind)) return setDraftError("نوع مزیت با نوع همراهی انتخاب‌شده سازگار نیست.");
-    if (draft.kind !== "donation" && !draft.deliveryEstimate.trim()) return setDraftError("زمان یا بازه تحویل این سطح را وارد کن.");
+    const deliveryDaysAfterEnd = Number(normalizeDigits(draft.deliveryDaysAfterEnd).replace(/\D/g, "")) || 0;
+    if (draft.kind !== "donation" && (deliveryDaysAfterEnd < 1 || deliveryDaysAfterEnd > 3650)) return setDraftError("زمان تحویل باید بین ۱ تا ۳۶۵۰ روز پس از پایان همراهی باشد.");
     if (limit > 0 && perUserLimit > limit) return setDraftError("محدودیت هر کاربر نمی‌تواند از ظرفیت کل بیشتر باشد.");
     if (draft.kind === "physical" && draft.deliveryMethod === "pickup" && draft.pickupInstructions.trim().length < 5) return setDraftError("محل و توضیحات تحویل حضوری را کامل وارد کن.");
     const deliveryMethod = draft.kind === "physical" ? draft.deliveryMethod : "digital";
-    let rewardId = editingId;
-    if (rewardId == null) {
-      rewardSequenceRef.current += 1;
-      rewardId = `draft-reward-${rewardSequenceRef.current}`;
-    }
+    const rewardId = editingId ?? globalThis.crypto.randomUUID();
     const normalized: Reward = {
       ...draft,
       title: draft.title.trim(),
@@ -495,7 +498,8 @@ function RewardsManager({ rewards, setRewards, campaignType, disabled = false }:
       perUserLimit: perUserLimit > 0 ? String(perUserLimit) : "",
       shippingCost: shippingCost > 0 ? String(shippingCost) : "",
       pickupInstructions: deliveryMethod === "pickup" ? draft.pickupInstructions.trim() : "",
-      deliveryEstimate: draft.deliveryEstimate.trim(),
+      deliveryDaysAfterEnd: deliveryDaysAfterEnd > 0 ? String(deliveryDaysAfterEnd) : "",
+      deliveryEstimate: campaignRewardDeliveryLabel(deliveryDaysAfterEnd),
       deliveryMethod,
       requiresShipping: draft.kind === "physical" && deliveryMethod === "shipping",
       id: rewardId,
@@ -525,7 +529,7 @@ function RewardsManager({ rewards, setRewards, campaignType, disabled = false }:
                 <p className="text-sm font-black text-slate-900">{reward.title}</p>
                 <p className="mt-1 text-xs font-bold text-slate-500">{Number(reward.amount).toLocaleString("fa-IR")} تومان{reward.limit ? ` — ظرفیت ${Number(reward.limit).toLocaleString("fa-IR")} سفارش` : " — ظرفیت نامحدود"}{reward.perUserLimit ? ` — حداکثر ${Number(reward.perUserLimit).toLocaleString("fa-IR")} سفارش برای هر کاربر` : ""}</p>
                 <p className="mt-1 text-[11px] font-black text-violet-600">{reward.kind === "physical" ? "فیزیکی" : reward.kind === "digital" ? "دیجیتال" : reward.kind === "service" ? "خدمت" : "دسترسی"}{reward.kind === "physical" ? (reward.requiresShipping ? ` — ارسال پستی${reward.shippingCost ? ` (${Number(reward.shippingCost).toLocaleString("fa-IR")} تومان)` : " رایگان"}` : " — تحویل حضوری") : " — بدون آدرس پستی"}</p>
-                {reward.deliveryEstimate ? <p className="mt-1 text-xs font-bold text-slate-500">تحویل: {reward.deliveryEstimate}</p> : null}
+                {reward.deliveryDaysAfterEnd ? <p className="mt-1 text-xs font-bold text-slate-500">تحویل: {campaignRewardDeliveryLabel(Number(reward.deliveryDaysAfterEnd))}</p> : null}
                 {reward.pickupInstructions ? <p className="mt-1 text-xs font-bold leading-6 text-slate-500">محل تحویل: {reward.pickupInstructions}</p> : null}
                 {reward.description ? <p className="mt-1 text-xs font-bold leading-6 text-slate-500">{reward.description}</p> : null}
               </div>
@@ -554,11 +558,14 @@ function RewardsManager({ rewards, setRewards, campaignType, disabled = false }:
           </div>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             <div><FieldLabel required>نوع مزیت</FieldLabel><SelectInput value={draft.kind} onChange={(kind) => setDraft((current) => ({ ...current, kind: kind as Reward["kind"], deliveryMethod: kind === "physical" ? "shipping" : "digital", requiresShipping: kind === "physical", shippingCost: "", pickupInstructions: "" }))} options={kindOptions} /></div>
-            {draft.kind === "physical" ? <div><FieldLabel required>روش تحویل</FieldLabel><SelectInput value={draft.deliveryMethod} onChange={(deliveryMethod) => setDraft((current) => ({ ...current, deliveryMethod: deliveryMethod as Reward["deliveryMethod"], requiresShipping: deliveryMethod === "shipping", shippingCost: deliveryMethod === "shipping" ? current.shippingCost : "", pickupInstructions: deliveryMethod === "pickup" ? current.pickupInstructions : "" }))} options={[{ value: "shipping", label: "ارسال پستی — دریافت آدرس در پرداخت" }, { value: "pickup", label: "تحویل حضوری — بدون آدرس پستی" }]} /></div> : <div><FieldLabel required>زمان یا بازه تحویل</FieldLabel><TextInput value={draft.deliveryEstimate} onChange={(deliveryEstimate) => setDraft((current) => ({ ...current, deliveryEstimate }))} placeholder="مثلاً دو هفته پس از پایان همراهی" maxLength={160} /></div>}
+            {draft.kind === "physical" ? <div><FieldLabel required>روش تحویل</FieldLabel><SelectInput value={draft.deliveryMethod} onChange={(deliveryMethod) => setDraft((current) => ({ ...current, deliveryMethod: deliveryMethod as Reward["deliveryMethod"], requiresShipping: deliveryMethod === "shipping", shippingCost: deliveryMethod === "shipping" ? current.shippingCost : "", pickupInstructions: deliveryMethod === "pickup" ? current.pickupInstructions : "" }))} options={[{ value: "shipping", label: "ارسال پستی — دریافت آدرس در پرداخت" }, { value: "pickup", label: "تحویل حضوری — بدون آدرس پستی" }]} /></div> : null}
           </div>
+          {draft.kind !== "physical" ? (
+            <div className="mt-3"><FieldLabel required>زمان تحویل پس از پایان همراهی</FieldLabel><TextInput value={draft.deliveryDaysAfterEnd} onChange={(deliveryDaysAfterEnd) => setDraft((current) => ({ ...current, deliveryDaysAfterEnd: normalizeDigits(deliveryDaysAfterEnd).replace(/\D/g, "").slice(0, 4) }))} placeholder="مثلاً ۱۴" inputMode="numeric" maxLength={4} /><p className="mt-1 text-[11px] font-bold text-slate-400">تعداد روز؛ زمان دقیق از تاریخ پایان واقعی همراهی محاسبه می‌شود.</p></div>
+          ) : null}
           {draft.kind === "physical" ? (
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
-              <div><FieldLabel required>زمان یا بازه تحویل</FieldLabel><TextInput value={draft.deliveryEstimate} onChange={(deliveryEstimate) => setDraft((current) => ({ ...current, deliveryEstimate }))} placeholder="مثلاً ارسال از نیمه مهر" maxLength={160} /></div>
+              <div><FieldLabel required>زمان تحویل پس از پایان همراهی</FieldLabel><TextInput value={draft.deliveryDaysAfterEnd} onChange={(deliveryDaysAfterEnd) => setDraft((current) => ({ ...current, deliveryDaysAfterEnd: normalizeDigits(deliveryDaysAfterEnd).replace(/\D/g, "").slice(0, 4) }))} placeholder="مثلاً ۱۴" inputMode="numeric" maxLength={4} /><p className="mt-1 text-[11px] font-bold text-slate-400">تعداد روز؛ زمان دقیق از تاریخ پایان واقعی همراهی محاسبه می‌شود.</p></div>
               {draft.deliveryMethod === "shipping" ? <div><FieldLabel>هزینه ارسال</FieldLabel><AmountInput value={draft.shippingCost} onChange={(shippingCost) => setDraft((current) => ({ ...current, shippingCost }))} placeholder="خالی یا صفر = ارسال رایگان" /></div> : <div><FieldLabel required>محل و شرایط تحویل حضوری</FieldLabel><TextInput value={draft.pickupInstructions} onChange={(pickupInstructions) => setDraft((current) => ({ ...current, pickupInstructions }))} placeholder="مثلاً تهران، میدان ونک، هماهنگی تلفنی" maxLength={500} /></div>}
             </div>
           ) : null}
@@ -625,6 +632,7 @@ export default function CampaignSubmitForm({
   const [uploadError, setUploadError] = useState("");
   const [error, setError] = useState("");
   const [financialTermsLocked, setFinancialTermsLocked] = useState(false);
+  const [platformFeePercent, setPlatformFeePercent] = useState(DEFAULT_CAMPAIGN_FEE_PERCENT);
   const [settlementAccount, setSettlementAccount] = useState<{ status: "loading" | "missing" | "pending" | "verified" | "rejected"; maskedIban: string }>({ status: "loading", maskedIban: "" });
   const sourceNeedSlug = (needSlugProp ?? "").trim();
 
@@ -635,8 +643,9 @@ export default function CampaignSubmitForm({
       fetch("/api/me/products", { credentials: "include", cache: "no-store" }).then((response) => response.json()),
       fetch("/api/me/needs", { credentials: "include", cache: "no-store" }).then((response) => response.json()),
       fetch("/api/me/settlement-account", { credentials: "include", cache: "no-store" }).then((response) => response.json().catch(() => ({}))),
+      fetch("/api/campaign-platform", { cache: "no-store" }).then((response) => response.json().catch(() => ({}))),
     ])
-      .then(([productData, needData, settlementData]) => {
+      .then(([productData, needData, settlementData, platformData]) => {
         if (!active) return;
         const products = Array.isArray(productData?.products) ? productData.products : [];
         setAvailableProducts(products
@@ -652,6 +661,8 @@ export default function CampaignSubmitForm({
           ? settlementData.status as "missing" | "pending" | "verified" | "rejected"
           : "missing";
         setSettlementAccount({ status: settlementStatus, maskedIban: typeof settlementData?.maskedIban === "string" ? settlementData.maskedIban : "" });
+        const fee = Number(platformData?.campaignFeePercent);
+        if (Number.isFinite(fee) && fee >= 0 && fee <= 30) setPlatformFeePercent(fee);
       })
       .catch(() => setSettlementAccount({ status: "missing", maskedIban: "" }));
     return () => { active = false; };
@@ -710,6 +721,7 @@ export default function CampaignSubmitForm({
             limit: reward.limit ? String(reward.limit) : "",
             kind: (["physical", "digital", "service", "access", "donation"].includes(String(reward.kind)) ? String(reward.kind) : "physical") as Reward["kind"],
             deliveryEstimate: String(reward.deliveryEstimate ?? reward.delivery ?? ""),
+            deliveryDaysAfterEnd: String(reward.deliveryDaysAfterEnd ?? 14),
             deliveryMethod: String(reward.kind ?? "physical") === "physical" && reward.requiresShipping === false ? "pickup" : String(reward.kind ?? "physical") === "physical" ? "shipping" : "digital",
             requiresShipping: reward.requiresShipping === undefined ? String(reward.kind ?? "physical") === "physical" : Boolean(reward.requiresShipping),
             perUserLimit: reward.perUserLimit ? String(reward.perUserLimit) : "",
@@ -798,7 +810,7 @@ export default function CampaignSubmitForm({
   const deliveryMinDate = useMemo(() => {
     const days = Math.max(1, Number(form.durationDays) || 30);
     const date = new Date();
-    date.setDate(date.getDate() + days);
+    date.setDate(date.getDate() + days + 1);
     const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
     return local.toISOString().slice(0, 10);
   }, [form.durationDays]);
@@ -1326,7 +1338,7 @@ export default function CampaignSubmitForm({
                   <ReviewItem label="هدف مالی" value={form.goalAmount ? `${Number(form.goalAmount).toLocaleString("fa-IR")} تومان` : "—"} />
                   <ReviewItem label="مدت" value={`${Number(form.durationDays).toLocaleString("fa-IR")} روز از زمان انتشار`} />
                   <ReviewItem label="مدل تأمین مالی" value={FUNDING_MODELS.find((item) => item.key === form.fundingModel)?.label} />
-                  <ReviewItem label="کارمزد موفقیت رواج" value={`${DEFAULT_CAMPAIGN_FEE_PERCENT.toLocaleString("fa-IR")}٪ از مبلغ تأمین مالی موفق؛ هزینه ارسال مشمول کارمزد نیست`} />
+                  <ReviewItem label="کارمزد موفقیت رواج" value={`${platformFeePercent.toLocaleString("fa-IR")}٪ از مبلغ تأمین مالی موفق؛ هزینه ارسال مشمول کارمزد نیست`} />
                   <ReviewItem label="حمایت آزاد" value={form.allowOpenSupport ? `از ${Number(form.openSupportMinAmount || 0).toLocaleString("fa-IR")} تومان` : "غیرفعال"} />
                   <ReviewItem label="مرحله ساخت" value={campaignStageLabel(form.stage)} />
                   <ReviewItem label="زمان تکمیل پروژه" value={form.deliveryDate || "ثبت نشده"} />
@@ -1345,7 +1357,7 @@ export default function CampaignSubmitForm({
                   <div className="mt-2 space-y-2">
                     {form.rewards.length ? form.rewards.map((reward) => (
                       <div key={reward.id} className="rounded-xl bg-white px-3 py-2 text-xs font-bold leading-6 text-slate-600 ring-1 ring-slate-100">
-                        <span className="font-black text-slate-900">{reward.title}</span> — {Number(reward.amount).toLocaleString("fa-IR")} تومان — {reward.kind === "physical" ? "فیزیکی" : reward.kind === "digital" ? "دیجیتال" : reward.kind === "service" ? "خدمت" : "دسترسی"} — {reward.limit ? `ظرفیت ${Number(reward.limit).toLocaleString("fa-IR")}` : "ظرفیت نامحدود"}{reward.perUserLimit ? ` — حداکثر ${Number(reward.perUserLimit).toLocaleString("fa-IR")} برای هر کاربر` : ""} — {reward.requiresShipping ? `ارسال پستی${reward.shippingCost ? ` با هزینه ${Number(reward.shippingCost).toLocaleString("fa-IR")} تومان` : " رایگان"}` : reward.kind === "physical" ? `تحویل حضوری: ${reward.pickupInstructions}` : "تحویل غیرحضوری"} — {reward.deliveryEstimate}
+                        <span className="font-black text-slate-900">{reward.title}</span> — {Number(reward.amount).toLocaleString("fa-IR")} تومان — {reward.kind === "physical" ? "فیزیکی" : reward.kind === "digital" ? "دیجیتال" : reward.kind === "service" ? "خدمت" : "دسترسی"} — {reward.limit ? `ظرفیت ${Number(reward.limit).toLocaleString("fa-IR")}` : "ظرفیت نامحدود"}{reward.perUserLimit ? ` — حداکثر ${Number(reward.perUserLimit).toLocaleString("fa-IR")} برای هر کاربر` : ""} — {reward.requiresShipping ? `ارسال پستی${reward.shippingCost ? ` با هزینه ${Number(reward.shippingCost).toLocaleString("fa-IR")} تومان` : " رایگان"}` : reward.kind === "physical" ? `تحویل حضوری: ${reward.pickupInstructions}` : "تحویل غیرحضوری"} — {campaignRewardDeliveryLabel(Number(reward.deliveryDaysAfterEnd))}
                       </div>
                     )) : <p className="text-xs font-bold text-slate-500">فقط حمایت آزاد فعال است.</p>}
                   </div>

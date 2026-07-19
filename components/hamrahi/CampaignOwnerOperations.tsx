@@ -33,6 +33,9 @@ const statusOptions = [
   ["digital_delivered", "دیجیتال تحویل‌شده"],
   ["service_scheduled", "خدمت زمان‌بندی‌شده"],
   ["service_completed", "خدمت انجام‌شده"],
+  ["ready_for_pickup", "آماده دریافت حضوری"],
+  ["picked_up", "تحویل حضوری انجام شد"],
+  ["no_fulfillment_required", "بدون نیاز به تحویل"],
 ] as const;
 
 export function CampaignOwnerOperations({ campaign }: { campaign: HamrahiSummary }) {

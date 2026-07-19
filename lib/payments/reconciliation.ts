@@ -21,8 +21,11 @@ export function campaignSettlementState(input: {
   fundingModel: string;
   gross: number;
   refundedAmount: number;
+  payoutAmount: number;
+  paidAmount: number;
   existingStatus?: string | null;
 }) {
+  if (input.paidAmount > input.payoutAmount) return "recovery_due";
   if (input.lifecycleStatus === "failed") return input.gross > 0 ? "refunding" : "refunded";
   if (["successful", "ended"].includes(input.lifecycleStatus)) {
     if (input.gross === 0) return input.refundedAmount > 0 ? "refunded" : "pending";
@@ -48,7 +51,7 @@ export async function reconcileCampaignFinancials(tx: Tx, campaignId: string) {
       feePercent: true,
       fundingModel: true,
       lifecycleStatus: true,
-      settlement: { select: { status: true, eligibleAt: true, processedAt: true } },
+      settlement: { select: { status: true, eligibleAt: true, processedAt: true, paidAmount: true, recoveryAmount: true } },
     },
   });
   if (!campaign) return null;
@@ -81,16 +84,23 @@ export async function reconcileCampaignFinancials(tx: Tx, campaignId: string) {
   const fee = Math.round((gross * feePercent) / 100);
   const refundedAmount = refunded.reduce((sum, payment) => sum + campaignPaymentContributionAmount(payment), 0);
   const refundedShippingAmount = refunded.reduce((sum, payment) => sum + campaignPaymentShippingAmount(payment), 0);
+  const payoutAmount = Math.max(0, gross - fee + shippingAmount);
+  const paidAmount = Math.max(0, campaign.settlement?.paidAmount ?? 0);
+  const recoveryAmount = Math.max(0, paidAmount - payoutAmount);
   const terminal = ["successful", "ended"].includes(campaign.lifecycleStatus);
   const settlementStatus = campaignSettlementState({
     lifecycleStatus: campaign.lifecycleStatus,
     fundingModel: campaign.fundingModel,
     gross,
     refundedAmount,
+    payoutAmount,
+    paidAmount,
     existingStatus: campaign.settlement?.status,
   });
   const fundStatus = campaign.lifecycleStatus === "failed"
-    ? (gross > 0 ? "refund_pending" : "refunded")
+    ? recoveryAmount > 0
+      ? "recovery_due"
+      : (gross > 0 ? "refund_pending" : "refunded")
     : terminal
       ? gross === 0 && refundedAmount === 0
         ? "closed"
@@ -100,6 +110,7 @@ export async function reconcileCampaignFinancials(tx: Tx, campaignId: string) {
             processing: "processing",
             settled: "settled",
             rejected: "rejected",
+            recovery_due: "recovery_due",
             eligible: "settlement_pending",
             pending: "settlement_pending",
           } as Record<string, string>)[settlementStatus] ?? "settlement_pending"
@@ -112,7 +123,7 @@ export async function reconcileCampaignFinancials(tx: Tx, campaignId: string) {
       supporterCount,
       fundStatus,
       platformFeeAmount: terminal ? fee : 0,
-      creatorNetAmount: terminal ? gross - fee + shippingAmount : 0,
+      creatorNetAmount: terminal ? payoutAmount : 0,
     },
   });
 
@@ -152,9 +163,11 @@ export async function reconcileCampaignFinancials(tx: Tx, campaignId: string) {
       feeAmount: fee,
       netAmount: gross - fee,
       shippingAmount,
-      payoutAmount: gross - fee + shippingAmount,
+      payoutAmount,
       refundedAmount,
       refundedShippingAmount,
+      paidAmount: 0,
+      recoveryAmount: 0,
       eligibleAt,
       processedAt,
     },
@@ -164,14 +177,15 @@ export async function reconcileCampaignFinancials(tx: Tx, campaignId: string) {
       feeAmount: fee,
       netAmount: gross - fee,
       shippingAmount,
-      payoutAmount: gross - fee + shippingAmount,
+      payoutAmount,
       refundedAmount,
       refundedShippingAmount,
+      recoveryAmount,
       eligibleAt,
       processedAt,
     },
   });
-  return { gross, shippingAmount, payoutAmount: gross - fee + shippingAmount, supporterCount, fee, refundedAmount, refundedShippingAmount, settlementStatus };
+  return { gross, shippingAmount, payoutAmount, paidAmount, recoveryAmount, supporterCount, fee, refundedAmount, refundedShippingAmount, settlementStatus };
 }
 
 /** Rebuild collected amount and the cached willingness counter for a need. */
@@ -250,7 +264,7 @@ export async function refundCampaignPaymentsAndReconcile(
       where: {
         campaignId,
         paymentId: { in: demoPaymentIds },
-        fulfillmentStatus: "delivered",
+        fulfillmentStatus: { in: ["delivered", "picked_up"] },
       },
       data: { fulfillmentStatus: "returned", fulfillmentNote: options.orderNote },
     });
@@ -368,7 +382,7 @@ export async function refundPaymentAndReconcile(
     await tx.campaignOrder.update({
       where: { id: payment.campaignOrder.id },
       data: {
-        fulfillmentStatus: payment.campaignOrder.fulfillmentStatus === "delivered" ? "returned" : "canceled",
+        fulfillmentStatus: ["delivered", "picked_up"].includes(payment.campaignOrder.fulfillmentStatus) ? "returned" : "canceled",
         fulfillmentNote: "سفارش به‌دلیل Refund پرداخت لغو شد.",
       },
     });

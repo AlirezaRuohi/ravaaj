@@ -24,6 +24,9 @@ function statusLabel(value: string) {
     digital_delivered: "دیجیتال تحویل‌شده",
     service_scheduled: "خدمت زمان‌بندی‌شده",
     service_completed: "خدمت انجام‌شده",
+    ready_for_pickup: "آماده دریافت حضوری",
+    picked_up: "تحویل حضوری انجام شد",
+    no_fulfillment_required: "بدون نیاز به تحویل",
   } as Record<string, string>)[value] ?? value;
 }
 
@@ -58,12 +61,13 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ sl
       from: order.fulfillmentStatus,
       to: nextStatus,
       rewardKind,
+      requiresShipping: order.rewardKind != null ? order.rewardRequiresShipping : Boolean(order.reward?.requiresShipping),
       paymentStatus: order.payment.status,
     });
     if (!transition.ok) return { ok: false as const, status: 409, error: transition.reason };
     if (transition.idempotent) return { ok: true as const, changed: false as const, beforeStatus: order.fulfillmentStatus, order };
 
-    const requiresShipping = order.rewardRequiresShipping || Boolean(order.reward?.requiresShipping);
+    const requiresShipping = order.rewardKind != null ? order.rewardRequiresShipping : Boolean(order.reward?.requiresShipping);
     const trackingCode = String(body.trackingCode ?? order.trackingCode ?? "").trim().slice(0, 120);
     if (nextStatus === "shipped" && requiresShipping && !trackingCode) {
       return { ok: false as const, status: 400, error: "برای هدیه فیزیکی کد رهگیری لازم است." };
@@ -121,7 +125,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ sl
       reward: {
         title: order.rewardTitle ?? order.reward?.title ?? "همراهی بدون هدیه",
         kind: order.rewardKind ?? order.reward?.kind ?? "donation",
-        requiresShipping: order.rewardRequiresShipping || Boolean(order.reward?.requiresShipping),
+        requiresShipping: order.rewardKind != null ? order.rewardRequiresShipping : Boolean(order.reward?.requiresShipping),
       },
     },
   });

@@ -64,6 +64,9 @@ export const FULFILLMENT_STATUSES = [
   "digital_delivered",
   "service_scheduled",
   "service_completed",
+  "ready_for_pickup",
+  "picked_up",
+  "no_fulfillment_required",
 ] as const;
 
 export type FulfillmentStatus = (typeof FULFILLMENT_STATUSES)[number];
@@ -96,14 +99,22 @@ const FULFILLMENT_TRANSITIONS: Record<RewardKind, Partial<Record<FulfillmentStat
     canceled: [],
   },
   donation: {
-    pending_preparation: ["service_completed", "canceled"],
-    service_completed: [],
+    pending_preparation: ["no_fulfillment_required", "canceled"],
+    no_fulfillment_required: [],
     canceled: [],
   },
 };
 
+const PICKUP_TRANSITIONS: Partial<Record<FulfillmentStatus, readonly FulfillmentStatus[]>> = {
+  pending_preparation: ["ready_for_pickup", "canceled"],
+  ready_for_pickup: ["picked_up", "canceled"],
+  picked_up: ["returned"],
+  returned: [],
+  canceled: [],
+};
+
 export const RELEASED_FULFILLMENT_STATUSES: readonly FulfillmentStatus[] = ["canceled", "returned"] as const;
-export const COMPLETED_FULFILLMENT_STATUSES: readonly FulfillmentStatus[] = ["delivered", "digital_delivered", "service_completed"] as const;
+export const COMPLETED_FULFILLMENT_STATUSES: readonly FulfillmentStatus[] = ["delivered", "digital_delivered", "service_completed", "picked_up", "no_fulfillment_required"] as const;
 
 export function isFulfillmentStatus(value: unknown): value is FulfillmentStatus {
   return (FULFILLMENT_STATUSES as readonly string[]).includes(String(value ?? ""));
@@ -113,6 +124,7 @@ export function canTransitionFulfillment(input: {
   from: string;
   to: string;
   rewardKind: unknown;
+  requiresShipping?: boolean;
   paymentStatus: string;
 }) {
   if (input.paymentStatus !== "success") {
@@ -123,7 +135,10 @@ export function canTransitionFulfillment(input: {
   }
   if (input.from === input.to) return { ok: true as const, idempotent: true as const };
   const kind = normalizeRewardKind(input.rewardKind);
-  const allowed = FULFILLMENT_TRANSITIONS[kind][input.from] ?? [];
+  const transitions = kind === "physical" && input.requiresShipping === false
+    ? PICKUP_TRANSITIONS
+    : FULFILLMENT_TRANSITIONS[kind];
+  const allowed = transitions[input.from] ?? [];
   if (!allowed.includes(input.to)) {
     return { ok: false as const, reason: "این تغییر وضعیت برای نوع هدیه یا وضعیت فعلی سفارش مجاز نیست." };
   }

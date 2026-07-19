@@ -151,6 +151,8 @@ export async function POST(request: Request) {
           const matchingAddress = await tx.userAddress.findFirst({
             where: {
               userId,
+              recipientName: updated.name!,
+              recipientPhone: updated.phone!,
               province: location.province,
               city: location.city,
               address: updated.address!,
@@ -175,9 +177,17 @@ export async function POST(request: Request) {
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
       const target = error.meta?.target;
-      const isEmail = Array.isArray(target) ? target.includes("email") : String(target ?? "").includes("email");
+      const targetText = Array.isArray(target) ? target.join(",") : String(target ?? "");
+      const isEmail = targetText.includes("email");
+      const isAddress = targetText.includes("user_addresses")
+        || targetText.includes("recipientName")
+        || targetText.includes("postalCode");
       return NextResponse.json(
-        { message: isEmail ? "این ایمیل قبلاً برای حساب دیگری ثبت شده." : "این نام کاربری قبلاً گرفته شده." },
+        { message: isEmail
+          ? "این ایمیل قبلاً برای حساب دیگری ثبت شده."
+          : isAddress
+            ? "این آدرس برای همین گیرنده قبلاً ذخیره شده است."
+            : "این نام کاربری قبلاً گرفته شده." },
         { status: 409 },
       );
     }

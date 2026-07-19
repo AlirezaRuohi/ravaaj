@@ -161,6 +161,7 @@ export async function POST(request: Request) {
     reservedCount: number;
     kind: string;
     deliveryEstimate?: string | null;
+    deliveryDaysAfterEnd?: number | null;
     requiresShipping: boolean;
     addressRequired: boolean;
     perUserLimit?: number | null;
@@ -195,7 +196,7 @@ export async function POST(request: Request) {
     const openSupportMinAmount = parseCampaignAmount(meta.openSupportMinAmount ?? meta.minPledge);
     const rewardKey = clean(body.rewardId);
     if (rewardKey === "open-support" && allowOpenSupport) {
-      reward = { id: "open-support", legacyId: "open-support", title: "حمایت بدون هدیه", description: null, amount: openSupportMinAmount, capacity: null, reservedCount: 0, kind: "donation", deliveryEstimate: null, requiresShipping: false, addressRequired: false, perUserLimit: null, shippingCost: 0, pickupInstructions: null };
+      reward = { id: "open-support", legacyId: "open-support", title: "حمایت بدون هدیه", description: null, amount: openSupportMinAmount, capacity: null, reservedCount: 0, kind: "donation", deliveryEstimate: null, deliveryDaysAfterEnd: null, requiresShipping: false, addressRequired: false, perUserLimit: null, shippingCost: 0, pickupInstructions: null };
     } else {
       const selected = campaign.rewardTiers.find((item) => item.id === rewardKey || item.legacyId === rewardKey);
       if (selected) reward = selected;
@@ -323,9 +324,13 @@ export async function POST(request: Request) {
           const currentReward = await tx.campaignReward.findFirst({
             where: { id: reward.id, campaignId, active: true },
             select: {
+              title: true,
+              description: true,
               amount: true,
               capacity: true,
               kind: true,
+              deliveryEstimate: true,
+              deliveryDaysAfterEnd: true,
               requiresShipping: true,
               addressRequired: true,
               perUserLimit: true,
@@ -335,6 +340,10 @@ export async function POST(request: Request) {
           });
           if (
             !currentReward
+            || currentReward.title !== reward.title
+            || currentReward.description !== (reward.description ?? null)
+            || currentReward.deliveryEstimate !== (reward.deliveryEstimate ?? null)
+            || currentReward.deliveryDaysAfterEnd !== (reward.deliveryDaysAfterEnd ?? null)
             || currentReward.amount !== reward.amount
             || currentReward.capacity !== reward.capacity
             || currentReward.kind !== reward.kind
@@ -433,6 +442,9 @@ export async function POST(request: Request) {
             entityName,
             rewardId: reward?.id ?? null,
             rewardTitle: reward?.title ?? null,
+            rewardDescription: reward?.description ?? null,
+            rewardDeliveryEstimate: reward?.deliveryEstimate ?? null,
+            rewardDeliveryDaysAfterEnd: reward?.deliveryDaysAfterEnd ?? null,
             recipientName: reward?.requiresShipping ? shippingDetails.recipientName || null : null,
             recipientPhone: reward?.requiresShipping ? shippingDetails.recipientPhone || null : null,
             shippingProvince: reward?.requiresShipping ? shippingDetails.province || null : null,
@@ -465,6 +477,7 @@ export async function POST(request: Request) {
             rewardKind: reward?.kind ?? null,
             rewardAmount: reward?.id === "open-support" ? amount : reward?.amount ?? amount,
             rewardDeliveryEstimate: reward?.deliveryEstimate ?? null,
+            rewardDeliveryDaysAfterEnd: reward?.deliveryDaysAfterEnd ?? null,
             rewardRequiresShipping: reward?.requiresShipping ?? false,
             rewardAddressRequired: reward?.addressRequired ?? false,
             rewardCapacity: reward?.capacity ?? null,
@@ -472,7 +485,9 @@ export async function POST(request: Request) {
             rewardShippingCost: reward?.id === "open-support" ? 0 : Math.max(0, reward?.shippingCost ?? 0),
             rewardPickupInstructions: reward?.pickupInstructions ?? null,
             amount,
-            fulfillmentStatus: "pending_preparation",
+            fulfillmentStatus: reward?.id === "open-support" || reward?.kind === "donation"
+              ? "no_fulfillment_required"
+              : "pending_preparation",
             privacyMode,
             hideAmount: Boolean(body.hideAmount),
             publicDisplayName: displayName,
@@ -503,7 +518,7 @@ export async function POST(request: Request) {
             const recipientName = shippingDetails.recipientName;
             const recipientPhone = shippingDetails.recipientPhone;
             const existing = await tx.userAddress.findFirst({
-              where: { userId, province, city, address, postalCode },
+              where: { userId, recipientName, recipientPhone, province, city, address, postalCode },
               select: { id: true },
             });
             const addressCount = await tx.userAddress.count({ where: { userId } });
@@ -511,8 +526,13 @@ export async function POST(request: Request) {
               throw new ShippingAddressError(`حداکثر ${MAX_SAVED_ADDRESSES.toLocaleString("fa-IR")} آدرس می‌توانی ذخیره کنی؛ یکی از آدرس‌های قبلی را انتخاب یا حذف کن.`);
             }
             if (!existing) {
-              await tx.userAddress.create({
-                data: {
+              await tx.userAddress.upsert({
+                where: {
+                  userId_recipientName_recipientPhone_province_city_address_postalCode: {
+                    userId, recipientName, recipientPhone, province, city, address, postalCode,
+                  },
+                },
+                create: {
                   userId,
                   label: clean(body.addressLabel, 80) || "آدرس ارسال",
                   recipientName,
@@ -523,6 +543,7 @@ export async function POST(request: Request) {
                   postalCode,
                   isDefault: addressCount === 0,
                 },
+                update: { label: clean(body.addressLabel, 80) || "آدرس ارسال" },
               });
             }
             if (addressCount === 0) {

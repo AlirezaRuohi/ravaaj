@@ -699,6 +699,9 @@ function SupporterTable({ supporters }: { supporters: AnyRecord[] }) {
     ["digital_delivered", "فایل تحویل شد"],
     ["service_scheduled", "خدمت زمان‌بندی شد"],
     ["service_completed", "خدمت انجام شد"],
+    ["ready_for_pickup", "آماده دریافت حضوری"],
+    ["picked_up", "تحویل حضوری انجام شد"],
+    ["no_fulfillment_required", "بدون نیاز به تحویل"],
   ] as const;
 
   const updateLocal = (id: string, patch: AnyRecord) => {

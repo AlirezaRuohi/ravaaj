@@ -83,3 +83,9 @@ test("campaign settlement verification requires both verified status and a valid
   assert.equal(isCreatorSettlementVerified({ settlementIban: "IR000000000000000000000000", settlementIbanStatus: "verified" }), false);
   assert.equal(isCreatorSettlementVerified(null), false);
 });
+
+test("pickup and donation fulfillment use their own terminal states", () => {
+  assert.deepEqual(canTransitionFulfillment({ from: "pending_preparation", to: "ready_for_pickup", rewardKind: "physical", requiresShipping: false, paymentStatus: "success" }), { ok: true, idempotent: false });
+  assert.equal(canTransitionFulfillment({ from: "pending_preparation", to: "ready_to_ship", rewardKind: "physical", requiresShipping: false, paymentStatus: "success" }).ok, false);
+  assert.deepEqual(canTransitionFulfillment({ from: "pending_preparation", to: "no_fulfillment_required", rewardKind: "donation", paymentStatus: "success" }), { ok: true, idempotent: false });
+});

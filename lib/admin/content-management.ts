@@ -206,6 +206,14 @@ function dateOrNull(value: unknown): Date | null {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
+function utcCalendarDay(value: Date) {
+  return Date.UTC(value.getUTCFullYear(), value.getUTCMonth(), value.getUTCDate());
+}
+
+function deliveryDateIsAfterEnd(deliveryDate: Date, endAt: Date) {
+  return utcCalendarDay(deliveryDate) > utcCalendarDay(endAt);
+}
+
 function isoOrEmpty(value: unknown): string {
   const d = dateOrNull(value);
   return d ? d.toISOString() : "";
@@ -797,7 +805,7 @@ function toAdminCampaign(c: AdminCampaignRow, stats?: CampaignAdminStats, refs?:
     openSupportMinAmount: meta.openSupportMinAmount ?? meta.minPledge ?? "",
     minPledge: meta.openSupportMinAmount ?? meta.minPledge ?? "",
     rewards: Array.isArray(c.rewardTiers) && c.rewardTiers.length
-      ? c.rewardTiers.map((reward: AdminCampaignReward) => ({ id: reward.legacyId || reward.id, databaseId: reward.id, title: reward.title, description: reward.description ?? "", kind: reward.kind, amount: reward.amount, minAmount: reward.amount, limit: reward.capacity ?? 0, delivery: reward.deliveryEstimate ?? "", deliveryEstimate: reward.deliveryEstimate ?? "", deliveryMethod: reward.kind === "physical" && !reward.requiresShipping ? "pickup" : reward.kind === "physical" ? "shipping" : "digital", requiresShipping: reward.requiresShipping, addressRequired: reward.addressRequired, perUserLimit: reward.perUserLimit ?? 0, shippingCost: reward.shippingCost ?? 0, pickupInstructions: reward.pickupInstructions ?? "", active: reward.active }))
+      ? c.rewardTiers.map((reward: AdminCampaignReward) => ({ id: reward.legacyId || reward.id, databaseId: reward.id, title: reward.title, description: reward.description ?? "", kind: reward.kind, amount: reward.amount, minAmount: reward.amount, limit: reward.capacity ?? 0, delivery: reward.deliveryEstimate ?? "", deliveryEstimate: reward.deliveryEstimate ?? "", deliveryDaysAfterEnd: reward.deliveryDaysAfterEnd ?? 14, deliveryMethod: reward.kind === "physical" && !reward.requiresShipping ? "pickup" : reward.kind === "physical" ? "shipping" : "digital", requiresShipping: reward.requiresShipping, addressRequired: reward.addressRequired, perUserLimit: reward.perUserLimit ?? 0, shippingCost: reward.shippingCost ?? 0, pickupInstructions: reward.pickupInstructions ?? "", active: reward.active }))
       : Array.isArray(c.rewards) ? c.rewards : safeJson(c.rewards ?? meta.rewards),
     milestones: Array.isArray(c.milestones) ? c.milestones : safeJson(c.milestones ?? meta.milestones),
     roadmap: safeJson(meta.roadmap),
@@ -1135,7 +1143,7 @@ export async function createAdminCampaign(payload: ContentSavePayload, ctx: Cont
   const deliveryDate = dateOrNull(payload.deliveryDate);
   if (campaignType === "pre-order" && !deliveryDate) return { ok: false, status: 400, error: "برای پیش‌خرید، زمان تقریبی تکمیل پروژه الزامی است." };
   const deliveryBoundary = endAt ?? calculateEndAt(new Date(), durationDays);
-  if (deliveryDate && deliveryDate < deliveryBoundary) return { ok: false, status: 400, error: "تاریخ تحویل باید بعد از پایان همراهی باشد." };
+  if (deliveryDate && !deliveryDateIsAfterEnd(deliveryDate, deliveryBoundary)) return { ok: false, status: 400, error: "تاریخ تحویل باید حداقل از روز بعد از پایان همراهی باشد." };
   const meta = {
     ...(metaBase as unknown as Record<string, unknown>),
     deliveryLeadDays: campaignDeliveryLeadDays(deliveryDate, deliveryBoundary),
@@ -1179,6 +1187,7 @@ export async function createAdminCampaign(payload: ContentSavePayload, ctx: Cont
         amount: reward.amount,
         capacity: reward.limit,
         deliveryEstimate: reward.deliveryEstimate || null,
+        deliveryDaysAfterEnd: reward.deliveryDaysAfterEnd,
         requiresShipping: reward.requiresShipping,
         addressRequired: reward.addressRequired,
         perUserLimit: reward.perUserLimit,
@@ -1243,7 +1252,7 @@ export async function updateAdminCampaign(idOrSlug: string, payload: ContentSave
   if (payload.needId !== undefined && str(payload.needId) && !need) return { ok: false, status: 400, error: "نیاز مرتبط پیدا نشد." };
   const stats = context.stats.get(current.id) ?? { amount: 0, supporters: 0, paymentCount: 0 };
   const rewardInput = payload.rewards !== undefined ? payload.rewards : current.rewardTiers.map((reward) => ({
-    id: reward.legacyId ?? reward.id, title: reward.title, description: reward.description ?? "", amount: reward.amount, limit: reward.capacity, kind: reward.kind, deliveryEstimate: reward.deliveryEstimate ?? "", requiresShipping: reward.requiresShipping, addressRequired: reward.addressRequired, perUserLimit: reward.perUserLimit, shippingCost: reward.shippingCost, pickupInstructions: reward.pickupInstructions ?? "", deliveryMethod: reward.kind === "physical" && !reward.requiresShipping ? "pickup" : reward.kind === "physical" ? "shipping" : "digital",
+    id: reward.legacyId ?? reward.id, title: reward.title, description: reward.description ?? "", amount: reward.amount, limit: reward.capacity, kind: reward.kind, deliveryEstimate: reward.deliveryEstimate ?? "", deliveryDaysAfterEnd: reward.deliveryDaysAfterEnd ?? 14, requiresShipping: reward.requiresShipping, addressRequired: reward.addressRequired, perUserLimit: reward.perUserLimit, shippingCost: reward.shippingCost, pickupInstructions: reward.pickupInstructions ?? "", deliveryMethod: reward.kind === "physical" && !reward.requiresShipping ? "pickup" : reward.kind === "physical" ? "shipping" : "digital",
   }));
   const effectiveProductId = payload.productId !== undefined ? product?.id ?? null : current.productId;
   const financial = validateCampaignFinancialTerms({
@@ -1264,7 +1273,7 @@ export async function updateAdminCampaign(idOrSlug: string, payload: ContentSave
   const deliveryDate = payload.deliveryDate !== undefined ? dateOrNull(payload.deliveryDate) : current.deliveryDate;
   if (campaignType === "pre-order" && !deliveryDate) return { ok: false, status: 400, error: "برای پیش‌خرید، زمان تقریبی تکمیل پروژه الزامی است." };
   const deliveryBoundary = endAt ?? calculateEndAt(new Date(), durationDays);
-  if (deliveryDate && deliveryDate < deliveryBoundary) return { ok: false, status: 400, error: "تاریخ تحویل باید بعد از پایان همراهی باشد." };
+  if (deliveryDate && !deliveryDateIsAfterEnd(deliveryDate, deliveryBoundary)) return { ok: false, status: 400, error: "تاریخ تحویل باید حداقل از روز بعد از پایان همراهی باشد." };
   const meta = {
     ...(metaBase as unknown as Record<string, unknown>),
     deliveryLeadDays: campaignDeliveryLeadDays(deliveryDate, deliveryBoundary),
@@ -1292,6 +1301,7 @@ export async function updateAdminCampaign(idOrSlug: string, payload: ContentSave
         limit: reward.capacity,
         kind: reward.kind,
         deliveryEstimate: reward.deliveryEstimate ?? "",
+        deliveryDaysAfterEnd: reward.deliveryDaysAfterEnd ?? 14,
         requiresShipping: reward.requiresShipping,
         addressRequired: reward.addressRequired,
         perUserLimit: reward.perUserLimit,
@@ -1372,6 +1382,7 @@ export async function updateAdminCampaign(idOrSlug: string, payload: ContentSave
         amount: reward.amount,
         capacity: reward.limit,
         deliveryEstimate: reward.deliveryEstimate || null,
+        deliveryDaysAfterEnd: reward.deliveryDaysAfterEnd,
         requiresShipping: reward.requiresShipping,
         addressRequired: reward.addressRequired,
         perUserLimit: reward.perUserLimit,

@@ -284,7 +284,7 @@ async function buildHamrahi(c: CampaignRow, successfulPayments?: PaymentSignal[]
     c.mediaItems.map((media) => ({ id: media.id, type: media.type, src: media.url, poster: media.posterUrl, title: media.title, alt: media.alt })),
   );
   const normalizedRewards = c.rewardTiers.length
-    ? c.rewardTiers.map((reward) => ({ id: reward.id, title: reward.title, minAmount: reward.amount, amount: reward.amount, description: reward.description, delivery: reward.deliveryEstimate, deliveryEstimate: reward.deliveryEstimate, limit: reward.capacity, kind: reward.kind, requiresShipping: reward.requiresShipping, addressRequired: reward.addressRequired, deliveryMethod: reward.kind === "physical" && reward.requiresShipping ? "shipping" : reward.kind === "physical" ? "pickup" : "digital", perUserLimit: reward.perUserLimit, shippingCost: reward.shippingCost, pickupInstructions: reward.pickupInstructions }))
+    ? c.rewardTiers.map((reward) => ({ id: reward.id, title: reward.title, minAmount: reward.amount, amount: reward.amount, description: reward.description, delivery: reward.deliveryEstimate, deliveryEstimate: reward.deliveryEstimate, deliveryDaysAfterEnd: reward.deliveryDaysAfterEnd, limit: reward.capacity, kind: reward.kind, requiresShipping: reward.requiresShipping, addressRequired: reward.addressRequired, deliveryMethod: reward.kind === "physical" && reward.requiresShipping ? "shipping" : reward.kind === "physical" ? "pickup" : "digital", perUserLimit: reward.perUserLimit, shippingCost: reward.shippingCost, pickupInstructions: reward.pickupInstructions }))
     : (c.rewards ?? meta.rewards);
   const supportPackages = normalizeCampaignPackages(normalizedRewards, rewardReservationCounts(payments));
   const dates = campaignDates(c, meta);
@@ -586,6 +586,14 @@ function campaignDateOrNull(value: unknown, requireFuture = false): Date | null 
   return date;
 }
 
+function utcCalendarDay(value: Date) {
+  return Date.UTC(value.getUTCFullYear(), value.getUTCMonth(), value.getUTCDate());
+}
+
+function deliveryDateIsAfterEnd(deliveryDate: Date, endAt: Date) {
+  return utcCalendarDay(deliveryDate) > utcCalendarDay(endAt);
+}
+
 function normalizeRoadmapContent(value: unknown): RoadmapStage[] {
   if (!Array.isArray(value)) return [];
   return value
@@ -631,7 +639,7 @@ export async function dbCreateCampaign(input: CampaignSubmission, creator?: stri
   const deliveryDate = campaignDateOrNull(input.deliveryDate, true);
   if (campaignType === "pre-order" && !deliveryDate) throw new Error("برای پیش‌خرید، زمان تقریبی تکمیل پروژه را وارد کن.");
   const earliestCampaignEnd = calculateEndAt(new Date(), durationDays);
-  if (deliveryDate && deliveryDate < earliestCampaignEnd) throw new Error("زمان تکمیل پروژه باید بعد از پایان حداقل بازه همراهی باشد.");
+  if (deliveryDate && !deliveryDateIsAfterEnd(deliveryDate, earliestCampaignEnd)) throw new Error("زمان تکمیل پروژه باید حداقل از روز بعد از پایان همراهی باشد.");
   const refundPolicyNote = cleanText(input.refundPolicyNote ?? input.refundPolicy);
   const refundPolicy = [campaignFundingPolicyText(fundingModel), refundPolicyNote].filter(Boolean).join("\n\n");
   const rewards = valid.rewards.map((reward) => ({
@@ -642,6 +650,7 @@ export async function dbCreateCampaign(input: CampaignSubmission, creator?: stri
     description: reward.description,
     deliveryEstimate: reward.deliveryEstimate,
     delivery: reward.deliveryEstimate,
+    deliveryDaysAfterEnd: reward.deliveryDaysAfterEnd,
     deliveryMethod: reward.deliveryMethod,
     limit: reward.limit,
     kind: reward.kind,
@@ -706,6 +715,7 @@ export async function dbCreateCampaign(input: CampaignSubmission, creator?: stri
           capacity: reward.limit,
           sortOrder: index,
           deliveryEstimate: reward.deliveryEstimate || null,
+          deliveryDaysAfterEnd: reward.deliveryDaysAfterEnd,
           requiresShipping: reward.requiresShipping,
           addressRequired: reward.addressRequired,
           perUserLimit: reward.perUserLimit,
@@ -737,6 +747,7 @@ function normalizeRewardStorage(value: unknown, campaignType: unknown = "reward"
     description: reward.description,
     deliveryEstimate: reward.deliveryEstimate,
     delivery: reward.deliveryEstimate,
+    deliveryDaysAfterEnd: reward.deliveryDaysAfterEnd,
     deliveryMethod: reward.deliveryMethod,
     limit: reward.limit,
     kind: reward.kind,
@@ -760,7 +771,7 @@ export async function dbGetCampaignForOwner(slug: string, userId: string) {
     c.needId ? prisma.need.findUnique({ where: { id: c.needId }, select: { slug: true, title: true } }) : null,
     c.productId ? prisma.product.findUnique({ where: { id: c.productId }, select: { slug: true, title: true } }) : null,
     prisma.payment.count({ where: { campaignId: c.id, status: PaymentStatus.success } }),
-    prisma.campaignSettlement.findUnique({ where: { campaignId: c.id }, select: { status: true, grossAmount: true, feeAmount: true, netAmount: true, shippingAmount: true, payoutAmount: true, refundedAmount: true, refundedShippingAmount: true } }),
+    prisma.campaignSettlement.findUnique({ where: { campaignId: c.id }, select: { status: true, grossAmount: true, feeAmount: true, netAmount: true, shippingAmount: true, payoutAmount: true, paidAmount: true, recoveryAmount: true, destinationIban: true, destinationAccountHolder: true, payoutReference: true, refundedAmount: true, refundedShippingAmount: true } }),
     prisma.campaignOrder.count({ where: { campaignId: c.id } }),
   ]);
   return {
@@ -867,7 +878,7 @@ export async function dbUpdateCampaign(
     if (campaignType === "pre-order" && !deliveryDate) throw new Error("برای پیش‌خرید، زمان تقریبی تکمیل پروژه را وارد کن.");
     const endAt = c.publishedAt ? calculateEndAt(c.publishedAt, durationDays) : null;
     const deliveryBoundary = endAt ?? calculateEndAt(new Date(), durationDays);
-    if (deliveryDate && deliveryDate < deliveryBoundary) throw new Error("زمان تکمیل پروژه باید بعد از پایان همراهی باشد.");
+    if (deliveryDate && !deliveryDateIsAfterEnd(deliveryDate, deliveryBoundary)) throw new Error("زمان تکمیل پروژه باید حداقل از روز بعد از پایان همراهی باشد.");
 
     const currentMedia = normalizeCampaignMedia(c.mediaItems.map((media) => ({ id: media.id, type: media.type, src: media.url, poster: media.posterUrl, title: media.title, alt: media.alt })));
     const currentCover = c.mediaItems.find((media) => media.role === "cover" && media.type === "image")?.url
@@ -977,6 +988,7 @@ export async function dbUpdateCampaign(
         capacity: reward.limit,
         sortOrder: index,
         deliveryEstimate: reward.deliveryEstimate || null,
+        deliveryDaysAfterEnd: reward.deliveryDaysAfterEnd,
         requiresShipping: reward.requiresShipping,
         addressRequired: reward.addressRequired,
         perUserLimit: reward.perUserLimit,

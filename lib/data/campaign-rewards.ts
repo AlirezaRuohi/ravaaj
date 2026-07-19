@@ -9,6 +9,7 @@ export type CampaignRewardSyncInput = {
   capacity?: number | null;
   sortOrder: number;
   deliveryEstimate?: string | null;
+  deliveryDaysAfterEnd?: number | null;
   requiresShipping: boolean;
   addressRequired: boolean;
   perUserLimit?: number | null;
@@ -45,6 +46,7 @@ export async function syncCampaignRewards(
           capacity: reward.capacity ?? null,
           sortOrder: reward.sortOrder,
           deliveryEstimate: reward.deliveryEstimate ?? null,
+          deliveryDaysAfterEnd: reward.deliveryDaysAfterEnd ?? null,
           requiresShipping: reward.requiresShipping,
           addressRequired: reward.addressRequired,
           perUserLimit: reward.perUserLimit ?? null,
@@ -66,6 +68,7 @@ export async function syncCampaignRewards(
         capacity: reward.capacity ?? null,
         sortOrder: reward.sortOrder,
         deliveryEstimate: reward.deliveryEstimate ?? null,
+        deliveryDaysAfterEnd: reward.deliveryDaysAfterEnd ?? null,
         requiresShipping: reward.requiresShipping,
         addressRequired: reward.addressRequired,
         perUserLimit: reward.perUserLimit ?? null,

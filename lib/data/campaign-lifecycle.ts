@@ -127,9 +127,8 @@ export async function runCampaignLifecycle(
       if (deadlineReached() || scheduledChecked >= scheduledLimit) break;
       scheduledChecked += 1;
       const publication = await prisma.$transaction(async (tx) => {
-        const publishedAt = campaign.scheduledPublishAt ?? now;
         const result = await publishCampaignLifecycle(tx, campaign.id, {
-          publishedAt,
+          publishedAt: now,
           expectedLifecycle: "scheduled",
         });
         return {

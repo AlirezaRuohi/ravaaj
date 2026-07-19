@@ -66,7 +66,7 @@ export function Badge({ children, tone = "slate", className = "" }: { children: 
 
 export function StatusBadge({ status }: { status?: string }) {
   const s = status ?? "active";
-  const danger = ["rejected", "removed", "blocked", "critical", "failed", "suspicious", "dispute", "paused", "hidden"];
+  const danger = ["rejected", "removed", "blocked", "critical", "failed", "suspicious", "dispute", "paused", "hidden", "recovery_due"];
   const warn = ["pending", "pending_review", "pending_finance_review", "needs_edit", "in_review", "requested", "processing", "flagged", "assigned", "open", "escalated"];
   const ok = ["active", "approved", "published", "verified", "success", "completed", "paid", "resolved", "sent"];
   const tone = danger.some((x) => s.includes(x)) ? "rose" : warn.some((x) => s.includes(x)) ? "amber" : ok.some((x) => s.includes(x)) ? "emerald" : "slate";
