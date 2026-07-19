@@ -497,8 +497,13 @@ export default function KashYekiMisakhtSection() {
     let active = true;
     fetch("/api/needs?includeMine=1", { credentials: "include", cache: "no-store" })
       .then(async (response) => {
-        const payload = await response.json().catch(() => ({})) as { needs?: ApiNeedItem[]; message?: string };
-        if (!response.ok) throw new Error(payload.message || "دریافت نیازها ناموفق بود.");
+        const payload = await response.json().catch(() => ({})) as { needs?: ApiNeedItem[]; message?: string; code?: string };
+        if (!response.ok) {
+          const message = payload.code === "NEEDS_SCHEMA_OUT_OF_DATE"
+            ? "ساختار دیتابیس نیازها به‌روز نیست؛ Migrationهای دیتابیس باید اجرا شوند."
+            : payload.message || "دریافت نیازها ناموفق بود.";
+          throw new Error(message);
+        }
         return payload;
       })
       .then((payload) => {

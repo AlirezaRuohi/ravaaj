@@ -89,13 +89,21 @@ export async function GET(request: Request) {
       { headers: { "Cache-Control": "private, no-store, max-age=0, must-revalidate" } },
     );
   } catch (error) {
-    const prismaCode = typeof error === "object" && error !== null && "code" in error ? String((error as { code?: unknown }).code ?? "") : "";
-    const code = prismaCode === "P2021" || prismaCode === "P2022"
+    const prismaCode = typeof error === "object" && error !== null && "code" in error
+      ? String((error as { code?: unknown }).code ?? "")
+      : "";
+    const databaseCode = typeof error === "object" && error !== null && "meta" in error
+      ? String(((error as { meta?: { code?: unknown } }).meta?.code) ?? "")
+      : "";
+    const schemaDrift = prismaCode === "P2021"
+      || prismaCode === "P2022"
+      || (prismaCode === "P2010" && ["42P01", "42703", "42804", "42883"].includes(databaseCode));
+    const code = schemaDrift
       ? "NEEDS_SCHEMA_OUT_OF_DATE"
       : prismaCode.startsWith("P10")
         ? "DATABASE_UNAVAILABLE"
         : "NEEDS_QUERY_FAILED";
-    console.error("[needs:list] failed", { code, prismaCode, error });
+    console.error("[needs:list] failed", { code, prismaCode, databaseCode, error });
     return NextResponse.json(
       { needs: [], code, message: "دریافت نیازها از دیتابیس ناموفق بود. لطفاً دوباره تلاش کنید." },
       { status: 500, headers: { "Cache-Control": "private, no-store, max-age=0, must-revalidate" } },

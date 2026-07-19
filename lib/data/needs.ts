@@ -616,36 +616,117 @@ export async function dbCreateNeed(input: NeedSubmission, authorUserId?: string)
 }
 
 type NeedSchemaCapabilities = {
-  hasContentKind: boolean;
-  hasCollectedAmount: boolean;
+  tableExists: boolean;
+  columns: Set<string>;
 };
 
+const NEED_RUNTIME_COLUMNS = [
+  "id",
+  "slug",
+  "title",
+  "description",
+  "category",
+  "audience",
+  "currentSolution",
+  "status",
+  "riskLevel",
+  "contentKind",
+  "stage",
+  "problem",
+  "solution",
+  "demoUrl",
+  "readinessScore",
+  "authorUserId",
+  "wantsCount",
+  "testersCount",
+  "willingToPayCount",
+  "followerCount",
+  "commentCount",
+  "collectedAmount",
+  "metadata",
+  "publishedAt",
+  "createdAt",
+  "updatedAt",
+] as const;
+
 async function readNeedSchemaCapabilities(): Promise<NeedSchemaCapabilities> {
-  const [row] = await prisma.$queryRaw<NeedSchemaCapabilities[]>(Prisma.sql`
-    SELECT
-      EXISTS (
-        SELECT 1
-        FROM information_schema.columns
-        WHERE table_schema = current_schema()
-          AND table_name = 'needs'
-          AND column_name = 'contentKind'
-      ) AS "hasContentKind",
-      EXISTS (
-        SELECT 1
-        FROM information_schema.columns
-        WHERE table_schema = current_schema()
-          AND table_name = 'needs'
-          AND column_name = 'collectedAmount'
-      ) AS "hasCollectedAmount"
+  const rows = await prisma.$queryRaw<Array<{ columnName: string }>>(Prisma.sql`
+    SELECT column_name AS "columnName"
+    FROM information_schema.columns
+    WHERE table_schema = current_schema()
+      AND table_name = 'needs'
   `);
-  return row ?? { hasContentKind: false, hasCollectedAmount: false };
+  return {
+    tableExists: rows.length > 0,
+    columns: new Set(rows.map((row) => row.columnName)),
+  };
+}
+
+function needColumn(capabilities: NeedSchemaCapabilities, name: (typeof NEED_RUNTIME_COLUMNS)[number]) {
+  return capabilities.columns.has(name);
+}
+
+async function listLegacyNeedsFromAdminRecords(options: {
+  viewerUserId: string;
+  includeOwnerNonPublic: boolean;
+  ownerOnly?: boolean;
+}): Promise<Need[]> {
+  const [table] = await prisma.$queryRaw<Array<{ exists: boolean }>>(Prisma.sql`
+    SELECT to_regclass(current_schema() || '.admin_records') IS NOT NULL AS "exists"
+  `);
+  if (!table?.exists) return [];
+
+  const ownerExpression = Prisma.sql`COALESCE(NULLIF("data"->>'authorUserId', ''), NULLIF("data"->>'ownerId', ''), NULLIF("data"->>'userId', ''))`;
+  const statusExpression = Prisma.sql`COALESCE(NULLIF("data"->>'status', ''), NULLIF("status", ''), 'pending_review')`;
+  const ownerPredicate = options.includeOwnerNonPublic
+    ? Prisma.sql`OR (${ownerExpression} = ${options.viewerUserId} AND ${statusExpression} <> 'removed')`
+    : Prisma.empty;
+  const visibilityPredicate = options.ownerOnly
+    ? Prisma.sql`${ownerExpression} = ${options.viewerUserId} AND ${statusExpression} <> 'removed'`
+    : Prisma.sql`(${statusExpression} IN ('approved', 'published') ${ownerPredicate})`;
+
+  return prisma.$queryRaw<Need[]>(Prisma.sql`
+    SELECT
+      'legacy_need_' || md5("id") AS "id",
+      COALESCE(NULLIF("data"->>'slug', ''), NULLIF("recordId", ''), 'legacy-need-' || substr(md5("id"), 1, 20)) AS "slug",
+      COALESCE(NULLIF("data"->>'title', ''), NULLIF("data"->>'name', ''), NULLIF("data"->>'subject', ''), 'نیاز بدون عنوان') AS "title",
+      COALESCE(NULLIF("data"->>'description', ''), NULLIF("data"->>'summary', ''), NULLIF("data"->>'problem', ''), 'توضیحی برای این نیاز ثبت نشده است.') AS "description",
+      NULLIF("data"->>'category', '') AS "category",
+      NULLIF(COALESCE("data"->>'audience', "data"->>'targetAudience'), '') AS "audience",
+      NULLIF("data"->>'currentSolution', '') AS "currentSolution",
+      ${statusExpression} AS "status",
+      COALESCE(NULLIF("data"->>'riskLevel', ''), NULLIF("riskLevel", ''), 'low') AS "riskLevel",
+      'need'::text AS "contentKind",
+      NULLIF("data"->>'stage', '') AS "stage",
+      NULLIF("data"->>'problem', '') AS "problem",
+      NULLIF("data"->>'solution', '') AS "solution",
+      NULLIF("data"->>'demoUrl', '') AS "demoUrl",
+      CASE WHEN COALESCE("data"->>'readinessScore', '') ~ '^[0-9]+$' THEN ("data"->>'readinessScore')::integer ELSE NULL END AS "readinessScore",
+      ${ownerExpression} AS "authorUserId",
+      CASE WHEN COALESCE("data"->>'wantsCount', '') ~ '^[0-9]+$' THEN ("data"->>'wantsCount')::integer ELSE 0 END AS "wantsCount",
+      CASE WHEN COALESCE("data"->>'testersCount', '') ~ '^[0-9]+$' THEN ("data"->>'testersCount')::integer ELSE 0 END AS "testersCount",
+      CASE WHEN COALESCE("data"->>'willingToPayCount', '') ~ '^[0-9]+$' THEN ("data"->>'willingToPayCount')::integer ELSE 0 END AS "willingToPayCount",
+      CASE WHEN COALESCE("data"->>'followerCount', '') ~ '^[0-9]+$' THEN ("data"->>'followerCount')::integer ELSE 0 END AS "followerCount",
+      CASE WHEN COALESCE("data"->>'commentCount', '') ~ '^[0-9]+$' THEN ("data"->>'commentCount')::integer ELSE 0 END AS "commentCount",
+      CASE WHEN COALESCE("data"->>'collectedAmount', '') ~ '^[0-9]+$' THEN ("data"->>'collectedAmount')::integer ELSE 0 END AS "collectedAmount",
+      "data" AS "metadata",
+      CASE WHEN ${statusExpression} IN ('approved', 'published') THEN COALESCE("updatedAt", "createdAt") ELSE NULL END AS "publishedAt",
+      "createdAt",
+      "updatedAt"
+    FROM "admin_records"
+    WHERE "entity" = 'needs'
+      AND ${visibilityPredicate}
+    ORDER BY "createdAt" DESC
+    LIMIT 100
+  `);
 }
 
 /**
  * Read the needs index without asking Prisma to select every field from the
- * generated model. This keeps the public list available while a production
- * database is one migration behind (notably before contentKind was added).
- * Writes still require the migrations and the readiness check reports drift.
+ * generated model. Every optional field has a safe SQL fallback, so a database
+ * that is between two additive migrations still serves the public need list.
+ * If the normalized table itself is absent, legacy admin_records are used until
+ * the repair migration is deployed.
  */
 async function listNeedsWithSchemaCompatibility(options: {
   viewerUserId: string;
@@ -653,58 +734,84 @@ async function listNeedsWithSchemaCompatibility(options: {
   ownerOnly?: boolean;
 }): Promise<Need[]> {
   const capabilities = await readNeedSchemaCapabilities();
-  const contentKindExpression = capabilities.hasContentKind
+  const essentialColumns = ["id", "slug", "title"];
+  if (!capabilities.tableExists || essentialColumns.some((column) => !capabilities.columns.has(column))) {
+    console.error("[needs:list] normalized needs table is missing essential columns; using legacy fallback", {
+      tableExists: capabilities.tableExists,
+      missingColumns: essentialColumns.filter((column) => !capabilities.columns.has(column)),
+    });
+    return listLegacyNeedsFromAdminRecords(options);
+  }
+
+  const has = (name: (typeof NEED_RUNTIME_COLUMNS)[number]) => needColumn(capabilities, name);
+  const metadataExpression = has("metadata") ? Prisma.sql`"metadata"` : Prisma.sql`'{}'::jsonb`;
+  const statusExpression = has("status") ? Prisma.sql`"status"::text` : Prisma.sql`'pending_review'::text`;
+  const riskExpression = has("riskLevel") ? Prisma.sql`"riskLevel"::text` : Prisma.sql`'low'::text`;
+  const authorExpression = has("authorUserId") ? Prisma.sql`"authorUserId"` : Prisma.sql`NULL::text`;
+  const createdAtExpression = has("createdAt") ? Prisma.sql`"createdAt"` : Prisma.sql`CURRENT_TIMESTAMP`;
+  const updatedAtExpression = has("updatedAt")
+    ? Prisma.sql`"updatedAt"`
+    : has("createdAt")
+      ? Prisma.sql`"createdAt"`
+      : Prisma.sql`CURRENT_TIMESTAMP`;
+  const contentKindExpression = has("contentKind")
     ? Prisma.sql`"contentKind"`
-    : Prisma.sql`COALESCE(NULLIF(lower("metadata"->>'contentKind'), ''), NULLIF(lower("metadata"->>'sourceKind'), ''), 'need')`;
-  const contentKindPredicate = capabilities.hasContentKind
+    : has("metadata")
+      ? Prisma.sql`COALESCE(NULLIF(lower("metadata"->>'contentKind'), ''), NULLIF(lower("metadata"->>'sourceKind'), ''), 'need')`
+      : Prisma.sql`'need'::text`;
+  const contentKindPredicate = has("contentKind")
     ? Prisma.sql`"contentKind" = 'need'`
-    : Prisma.sql`COALESCE(NULLIF(lower("metadata"->>'contentKind'), ''), NULLIF(lower("metadata"->>'sourceKind'), ''), 'need') <> 'idea'`;
-  const collectedAmountExpression = capabilities.hasCollectedAmount
-    ? Prisma.sql`"collectedAmount"`
-    : Prisma.sql`0::integer`;
-  const ownerPredicate = options.includeOwnerNonPublic
-    ? Prisma.sql`OR ("authorUserId" = ${options.viewerUserId} AND "status" <> 'removed'::"ReviewStatus")`
-    : Prisma.empty;
+    : has("metadata")
+      ? Prisma.sql`COALESCE(NULLIF(lower("metadata"->>'contentKind'), ''), NULLIF(lower("metadata"->>'sourceKind'), ''), 'need') <> 'idea'`
+      : Prisma.sql`TRUE`;
+  const publicPredicate = has("status")
+    ? Prisma.sql`${statusExpression} IN ('approved', 'published')`
+    : Prisma.sql`FALSE`;
+  const ownerVisibilityPredicate = has("authorUserId")
+    ? has("status")
+      ? Prisma.sql`"authorUserId" = ${options.viewerUserId} AND ${statusExpression} <> 'removed'`
+      : Prisma.sql`"authorUserId" = ${options.viewerUserId}`
+    : Prisma.sql`FALSE`;
   const visibilityPredicate = options.ownerOnly
-    ? Prisma.sql`"authorUserId" = ${options.viewerUserId} AND "status" <> 'removed'::"ReviewStatus"`
-    : Prisma.sql`(
-        "status" IN ('approved'::"ReviewStatus", 'published'::"ReviewStatus")
-        ${ownerPredicate}
-      )`;
+    ? ownerVisibilityPredicate
+    : options.includeOwnerNonPublic
+      ? Prisma.sql`(${publicPredicate} OR (${ownerVisibilityPredicate}))`
+      : publicPredicate;
   const limitClause = options.ownerOnly ? Prisma.sql`LIMIT 100` : Prisma.empty;
+  const orderExpression = has("createdAt") ? Prisma.sql`"createdAt"` : Prisma.sql`"id"`;
 
   return prisma.$queryRaw<Need[]>(Prisma.sql`
     SELECT
       "id",
       "slug",
       "title",
-      "description",
-      "category",
-      "audience",
-      "currentSolution",
-      "status",
-      "riskLevel",
+      ${has("description") ? Prisma.sql`"description"` : Prisma.sql`"title"`} AS "description",
+      ${has("category") ? Prisma.sql`"category"` : Prisma.sql`NULL::text`} AS "category",
+      ${has("audience") ? Prisma.sql`"audience"` : Prisma.sql`NULL::text`} AS "audience",
+      ${has("currentSolution") ? Prisma.sql`"currentSolution"` : Prisma.sql`NULL::text`} AS "currentSolution",
+      ${statusExpression} AS "status",
+      ${riskExpression} AS "riskLevel",
       ${contentKindExpression} AS "contentKind",
-      "stage",
-      "problem",
-      "solution",
-      "demoUrl",
-      "readinessScore",
-      "authorUserId",
-      "wantsCount",
-      "testersCount",
-      "willingToPayCount",
-      "followerCount",
-      "commentCount",
-      ${collectedAmountExpression} AS "collectedAmount",
-      "metadata",
-      "publishedAt",
-      "createdAt",
-      "updatedAt"
+      ${has("stage") ? Prisma.sql`"stage"` : Prisma.sql`NULL::text`} AS "stage",
+      ${has("problem") ? Prisma.sql`"problem"` : Prisma.sql`NULL::text`} AS "problem",
+      ${has("solution") ? Prisma.sql`"solution"` : Prisma.sql`NULL::text`} AS "solution",
+      ${has("demoUrl") ? Prisma.sql`"demoUrl"` : Prisma.sql`NULL::text`} AS "demoUrl",
+      ${has("readinessScore") ? Prisma.sql`"readinessScore"` : Prisma.sql`NULL::integer`} AS "readinessScore",
+      ${authorExpression} AS "authorUserId",
+      ${has("wantsCount") ? Prisma.sql`"wantsCount"` : Prisma.sql`0::integer`} AS "wantsCount",
+      ${has("testersCount") ? Prisma.sql`"testersCount"` : Prisma.sql`0::integer`} AS "testersCount",
+      ${has("willingToPayCount") ? Prisma.sql`"willingToPayCount"` : Prisma.sql`0::integer`} AS "willingToPayCount",
+      ${has("followerCount") ? Prisma.sql`"followerCount"` : Prisma.sql`0::integer`} AS "followerCount",
+      ${has("commentCount") ? Prisma.sql`"commentCount"` : Prisma.sql`0::integer`} AS "commentCount",
+      ${has("collectedAmount") ? Prisma.sql`"collectedAmount"` : Prisma.sql`0::integer`} AS "collectedAmount",
+      ${metadataExpression} AS "metadata",
+      ${has("publishedAt") ? Prisma.sql`"publishedAt"` : Prisma.sql`NULL::timestamp`} AS "publishedAt",
+      ${createdAtExpression} AS "createdAt",
+      ${updatedAtExpression} AS "updatedAt"
     FROM "needs"
     WHERE ${contentKindPredicate}
       AND ${visibilityPredicate}
-    ORDER BY "createdAt" DESC
+    ORDER BY ${orderExpression} DESC
     ${limitClause}
   `);
 }

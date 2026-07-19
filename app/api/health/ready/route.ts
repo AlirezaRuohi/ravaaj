@@ -21,6 +21,14 @@ type HealthCheck = {
   message?: string;
 };
 
+const NEED_REQUIRED_COLUMNS = [
+  "id", "slug", "title", "description", "category", "audience", "currentSolution",
+  "status", "riskLevel", "contentKind", "stage", "problem", "solution", "demoUrl",
+  "readinessScore", "authorUserId", "wantsCount", "testersCount",
+  "willingToPayCount", "followerCount", "commentCount", "collectedAmount",
+  "metadata", "publishedAt", "createdAt", "updatedAt",
+] as const;
+
 export function isCronCheckpointFresh(input: {
   checkpointExists: boolean;
   completedAt: Date | null;
@@ -126,21 +134,18 @@ async function buildReadiness() {
   const promises = await Promise.allSettled([
     withTimeout(prisma.$queryRaw`SELECT 1`, 3_000),
     withTimeout(
-      prisma.$queryRaw<Array<{ ok: boolean }>>`
-        SELECT (
-          EXISTS (
-            SELECT 1 FROM information_schema.columns
-            WHERE table_schema = current_schema()
-              AND table_name = 'needs'
-              AND column_name = 'contentKind'
-          )
-          AND EXISTS (
-            SELECT 1 FROM information_schema.columns
-            WHERE table_schema = current_schema()
-              AND table_name = 'needs'
-              AND column_name = 'collectedAmount'
-          )
-        ) AS ok
+      prisma.$queryRaw<Array<{ missingColumns: string[] }>>`
+        WITH required("columnName") AS (VALUES ('id'), ('slug'), ('title'), ('description'), ('category'), ('audience'), ('currentSolution'), ('status'), ('riskLevel'), ('contentKind'), ('stage'), ('problem'), ('solution'), ('demoUrl'), ('readinessScore'), ('authorUserId'), ('wantsCount'), ('testersCount'), ('willingToPayCount'), ('followerCount'), ('commentCount'), ('collectedAmount'), ('metadata'), ('publishedAt'), ('createdAt'), ('updatedAt'))
+        SELECT COALESCE(
+          array_agg(required."columnName" ORDER BY required."columnName")
+            FILTER (WHERE actual.column_name IS NULL),
+          ARRAY[]::text[]
+        ) AS "missingColumns"
+        FROM required
+        LEFT JOIN information_schema.columns actual
+          ON actual.table_schema = current_schema()
+         AND actual.table_name = 'needs'
+         AND actual.column_name = required."columnName"
       `,
       3_000,
     ),
@@ -183,6 +188,9 @@ async function buildReadiness() {
     ),
   ]);
   const [database, needSchema, cache, blob, adminAggregate, activeGateways, unprotectedAdmins, unsafeSeedAdmins, sms, resend, webhook, cronRun, unhealthyBackgroundJobs] = promises;
+  const missingNeedColumns = needSchema.status === "fulfilled"
+    ? needSchema.value[0]?.missingColumns ?? [...NEED_REQUIRED_COLUMNS]
+    : [...NEED_REQUIRED_COLUMNS];
   const activeAdminCount =
     adminAggregate.status === "fulfilled" ? adminAggregate.value._count.id : 0;
   const unprotectedAdminCount =
@@ -208,9 +216,11 @@ async function buildReadiness() {
       message: "اتصال دیتابیس برقرار نیست.",
     },
     needSchema: {
-      ok: needSchema.status === "fulfilled" && needSchema.value[0]?.ok === true,
+      ok: needSchema.status === "fulfilled" && missingNeedColumns.length === 0,
       required: true,
-      message: "Schema جدول needs قدیمی است؛ Migrationهای contentKind/collectedAmount اجرا نشده‌اند.",
+      message: missingNeedColumns.length
+        ? `ساختار جدول needs ناقص است. ستون‌های جاافتاده: ${missingNeedColumns.join("، ")}`
+        : "ساختار جدول needs قابل بررسی نیست.",
     },
     redis: {
       ok: cache.status === "fulfilled",

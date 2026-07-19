@@ -17,7 +17,7 @@
     "db:studio": "prisma studio",
     "db:reset": "prisma migrate reset",
     "vercel-build": "node scripts/vercel-build.mjs",
-    "release": "prisma migrate deploy && tsx prisma/ensure-admin.ts",
+    "release": "yarn db:repair && tsx prisma/ensure-admin.ts",
     "admin:ensure": "tsx prisma/ensure-admin.ts",
     "media:audit": "tsx scripts/media-audit.ts",
     "media:repair": "tsx scripts/media-audit.ts --apply",
@@ -48,7 +48,9 @@
     "test:release": "node --test lib/release/*.test.mjs",
     "postdeploy:smoke": "node scripts/postdeploy-smoke.mjs",
     "load:smoke": "node scripts/load-smoke.mjs",
-    "release:gate": "yarn auth:normalize && yarn db:generate && yarn quality:phase5 && yarn lint:ci && yarn typecheck && yarn test:unit && yarn quality:phase6"
+    "release:gate": "yarn auth:normalize && yarn db:generate && yarn quality:phase5 && yarn lint:ci && yarn typecheck && yarn test:unit && yarn quality:phase6",
+    "db:doctor": "tsx scripts/database-doctor.ts",
+    "db:repair": "prisma migrate deploy && tsx scripts/database-doctor.ts"
   },
   "dependencies": {
     "@prisma/client": "6.19.3",
