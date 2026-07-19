@@ -420,6 +420,7 @@ function StepBar({ step, onStepClick, canNavigateTo }: { step: number; onStepCli
 function RewardsManager({ rewards, setRewards, campaignType, disabled = false }: { rewards: Reward[]; setRewards: (rewards: Reward[]) => void; campaignType: CampaignType; disabled?: boolean }) {
   const [adding, setAdding] = useState(false);
   const [editingId, setEditingId] = useState<Reward["id"] | null>(null);
+  const rewardSequenceRef = useRef(0);
   const allowedKinds = campaignAllowedRewardKinds(campaignType);
   const initialKind = (allowedKinds.find((kind) => kind !== "donation") ?? allowedKinds[0] ?? "digital") as Reward["kind"];
   const emptyDraft = (kind: Reward["kind"] = initialKind): Omit<Reward, "id"> => ({
@@ -480,6 +481,11 @@ function RewardsManager({ rewards, setRewards, campaignType, disabled = false }:
     if (limit > 0 && perUserLimit > limit) return setDraftError("محدودیت هر کاربر نمی‌تواند از ظرفیت کل بیشتر باشد.");
     if (draft.kind === "physical" && draft.deliveryMethod === "pickup" && draft.pickupInstructions.trim().length < 5) return setDraftError("محل و توضیحات تحویل حضوری را کامل وارد کن.");
     const deliveryMethod = draft.kind === "physical" ? draft.deliveryMethod : "digital";
+    let rewardId = editingId;
+    if (rewardId == null) {
+      rewardSequenceRef.current += 1;
+      rewardId = `draft-reward-${rewardSequenceRef.current}`;
+    }
     const normalized: Reward = {
       ...draft,
       title: draft.title.trim(),
@@ -492,7 +498,7 @@ function RewardsManager({ rewards, setRewards, campaignType, disabled = false }:
       deliveryEstimate: draft.deliveryEstimate.trim(),
       deliveryMethod,
       requiresShipping: draft.kind === "physical" && deliveryMethod === "shipping",
-      id: editingId ?? Date.now(),
+      id: rewardId,
     };
     const next = editingId == null
       ? [...rewards, normalized]
@@ -697,7 +703,7 @@ export default function CampaignSubmitForm({
           refundPolicy: campaign.refundPolicy ?? "",
           deliveryDate: loadedDeliveryDate,
           rewards: Array.isArray(campaign.rewards) ? campaign.rewards.map((reward: Record<string, unknown>, index: number) => ({
-            id: String(reward.id ?? Date.now() + index),
+            id: String(reward.id ?? `loaded-reward-${index}`),
             title: String(reward.title ?? ""),
             amount: String(reward.amount ?? reward.minAmount ?? ""),
             description: String(reward.description ?? ""),
@@ -877,7 +883,7 @@ export default function CampaignSubmitForm({
           continue;
         }
         const title = data.name || file.name;
-        uploaded.push({ id: `image-${Date.now()}-${uploaded.length}`, type: "image", src: data.url, title, alt: title });
+        uploaded.push({ id: `image-${form.gallery.length + uploaded.length}-${data.url}`, type: "image", src: data.url, title, alt: title });
       }
       if (uploaded.length) patch({ gallery: [...form.gallery, ...uploaded].slice(0, 9) });
     } catch {
@@ -905,7 +911,7 @@ export default function CampaignSubmitForm({
         return;
       }
       const title = data.name || file.name;
-      const videoItem: CampaignMediaItem = { id: `video-${Date.now()}`, type: "video", src: data.url, poster: form.coverImageUrl || undefined, title, alt: title };
+      const videoItem: CampaignMediaItem = { id: `video-${data.url}`, type: "video", src: data.url, poster: form.coverImageUrl || undefined, title, alt: title };
       patch({
         videoUrl: data.url,
         videoName: title,
