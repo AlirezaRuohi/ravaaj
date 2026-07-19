@@ -14,6 +14,8 @@ type MigrationIssue = {
   logs: string | null;
 };
 
+const ZERO_BIGINT = BigInt(0);
+
 function expectedRuntimeContract() {
   return Prisma.dmmf.datamodel.models.map((model) => ({
     model: model.name,
@@ -86,7 +88,7 @@ async function main() {
           count(*) FILTER (WHERE NULLIF("id", '') IS NULL OR NULLIF("slug", '') IS NULL OR NULLIF("title", '') IS NULL)::bigint AS "blankIdentity"
         FROM "needs"
       `)
-    : [{ total: 0n, invalidCounters: 0n, blankIdentity: 0n }];
+    : [{ total: ZERO_BIGINT, invalidCounters: ZERO_BIGINT, blankIdentity: ZERO_BIGINT }];
 
   const report = {
     ok:
@@ -94,8 +96,8 @@ async function main() {
       && missingTables.length === 0
       && missingColumns.length === 0
       && failedMigrations.length === 0
-      && Number(needStats?.invalidCounters ?? 0n) === 0
-      && Number(needStats?.blankIdentity ?? 0n) === 0,
+      && Number(needStats?.invalidCounters ?? ZERO_BIGINT) === 0
+      && Number(needStats?.blankIdentity ?? ZERO_BIGINT) === 0,
     checkedModels: contract.length,
     migrationTableExists,
     missingTables,
@@ -106,9 +108,9 @@ async function main() {
       logs: migration.logs?.slice(0, 1_000) ?? null,
     })),
     needs: {
-      total: Number(needStats?.total ?? 0n),
-      invalidCounters: Number(needStats?.invalidCounters ?? 0n),
-      blankIdentity: Number(needStats?.blankIdentity ?? 0n),
+      total: Number(needStats?.total ?? ZERO_BIGINT),
+      invalidCounters: Number(needStats?.invalidCounters ?? ZERO_BIGINT),
+      blankIdentity: Number(needStats?.blankIdentity ?? ZERO_BIGINT),
     },
   };
 
