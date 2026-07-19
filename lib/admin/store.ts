@@ -1473,15 +1473,21 @@ export async function applyAction(params: ActionParams) {
       const current = await prisma.campaign.findUnique({ where: { id }, select: { status: true, lifecycleStatus: true } });
       if (!current) return { notFound: true as const };
       beforeStatus = current.status;
-      const result = await prisma.$transaction(
-        (tx) => current.lifecycleStatus === "paused"
-          ? resumeCampaignLifecycle(tx, id, { resumedAt: new Date(), actor: params.actorAdminId ?? params.actorEmail })
-          : publishCampaignLifecycle(tx, id, {
+      const result = current.lifecycleStatus === "paused"
+        ? await prisma.$transaction(
+            (tx) => resumeCampaignLifecycle(tx, id, {
+              resumedAt: new Date(),
+              actor: params.actorAdminId ?? params.actorEmail,
+            }),
+            { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
+          )
+        : await prisma.$transaction(
+            (tx) => publishCampaignLifecycle(tx, id, {
               publishedAt: new Date(),
               expectedLifecycle: ["draft", "pending_review", "scheduled"],
             }),
-        { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
-      );
+            { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
+          );
       if (!result) return { notFound: true as const };
       if ("expired" in result && result.expired) {
         throw new Error("مدت باقی‌مانده همراهی تمام شده است و قابل ادامه نیست.");
