@@ -72,6 +72,10 @@ type SupportPackage = {
   limit?: number;
   remaining?: number;
   soldOut?: boolean;
+  perUserLimit?: number;
+  shippingCost?: number;
+  pickupInstructions?: string;
+  requiresShipping?: boolean;
 };
 
 type CampaignSupporterEntry = { name: string; initial: string; amount: number | null; timeAgo: string };
@@ -140,26 +144,34 @@ function supportPackagesFromCampaign(item?: HamrahiSummary | null): SupportPacka
     category: pkg.category ?? (index === 0 ? "starter" : index === 1 ? "popular" : "vip"),
     shortDescription: pkg.description || "هدیه‌ای که سازنده برای همراهان این پروژه تعریف کرده است.",
     delivery: pkg.delivery || item?.gift || "زمان تحویل توسط سازنده اعلام می‌شود",
-    perks: pkg.perks?.length ? pkg.perks : [pkg.description || item?.gift || "دریافت گزارش‌های مسیر ساخت"],
+    perks: [
+      ...(pkg.perks?.length ? pkg.perks : [pkg.description || item?.gift || "دریافت گزارش‌های مسیر ساخت"]),
+      ...(pkg.kind === "physical" && pkg.requiresShipping
+        ? [pkg.shippingCost ? `هزینه ارسال: ${pkg.shippingCost.toLocaleString("fa-IR")} تومان` : "ارسال پستی رایگان"]
+        : pkg.kind === "physical" && pkg.pickupInstructions ? [`تحویل حضوری: ${pkg.pickupInstructions}`] : []),
+      ...(pkg.perUserLimit ? [`حداکثر ${pkg.perUserLimit.toLocaleString("fa-IR")} سفارش برای هر کاربر`] : []),
+    ],
     limit: pkg.limit,
     remaining: pkg.remaining,
     soldOut: pkg.soldOut,
+    perUserLimit: pkg.perUserLimit,
+    shippingCost: pkg.shippingCost,
+    pickupInstructions: pkg.pickupInstructions,
+    requiresShipping: pkg.requiresShipping,
   })) satisfies SupportPackage[];
 
   const minimum = item?.minPledge ?? 0;
   if (minimum <= 0) return mapped;
-  const amountOf = (price: string) => Number(String(price).replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit))).replace(/[^0-9]/g, "")) || 0;
-  if (mapped.some((pkg) => amountOf(pkg.price) === minimum)) return mapped;
   const basePackage: SupportPackage = {
     id: "open-support",
-    title: "همراهی پایه",
+    title: "حمایت بدون هدیه",
     price: `${minimum.toLocaleString("fa-IR")} تومان`,
     icon: Heart,
     tone: "violet",
     category: "starter",
-    shortDescription: "حداقل مبلغ تعریف‌شده برای همراهی با این پروژه",
-    delivery: item?.gift || "بدون هدیه اختصاصی",
-    perks: item?.gift ? [item.gift] : ["دریافت گزارش‌های مسیر ساخت"],
+    shortDescription: "حمایت آزاد از پروژه بدون دریافت هدیه یا مزیت اختصاصی",
+    delivery: "بدون هدیه اختصاصی",
+    perks: ["حمایت مستقیم از مسیر ساخت"],
   };
   return [basePackage, ...mapped];
 }

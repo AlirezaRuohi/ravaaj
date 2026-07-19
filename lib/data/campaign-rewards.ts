@@ -11,6 +11,9 @@ export type CampaignRewardSyncInput = {
   deliveryEstimate?: string | null;
   requiresShipping: boolean;
   addressRequired: boolean;
+  perUserLimit?: number | null;
+  shippingCost?: number;
+  pickupInstructions?: string | null;
 };
 
 /**
@@ -44,6 +47,9 @@ export async function syncCampaignRewards(
           deliveryEstimate: reward.deliveryEstimate ?? null,
           requiresShipping: reward.requiresShipping,
           addressRequired: reward.addressRequired,
+          perUserLimit: reward.perUserLimit ?? null,
+          shippingCost: reward.shippingCost ?? 0,
+          pickupInstructions: reward.pickupInstructions ?? null,
           active: true,
         },
       });
@@ -62,6 +68,9 @@ export async function syncCampaignRewards(
         deliveryEstimate: reward.deliveryEstimate ?? null,
         requiresShipping: reward.requiresShipping,
         addressRequired: reward.addressRequired,
+        perUserLimit: reward.perUserLimit ?? null,
+        shippingCost: reward.shippingCost ?? 0,
+        pickupInstructions: reward.pickupInstructions ?? null,
         active: true,
       },
     });

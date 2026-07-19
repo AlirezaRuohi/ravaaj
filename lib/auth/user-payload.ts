@@ -5,7 +5,7 @@ export function maskPhone(phone: string | null | undefined) {
 }
 
 // Fields that count toward "profile completion".
-const COMPLETION_FIELDS: Array<keyof User> = ["name", "username", "email", "city", "bio", "avatar", "role"];
+const COMPLETION_FIELDS: Array<keyof User> = ["name", "username", "email", "city", "address", "bio", "avatar", "role"];
 
 export function profileCompletion(user: User): number {
   const filled = COMPLETION_FIELDS.filter((f) => {
@@ -28,6 +28,8 @@ export function publicUser(user: User) {
     phone: user.phone,
     maskedPhone: maskPhone(user.phone),
     city: user.city,
+    address: user.address,
+    postalCode: user.postalCode,
     bio: user.bio,
     avatar: user.avatar,
     credit: user.credit,

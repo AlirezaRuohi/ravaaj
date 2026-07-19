@@ -30,6 +30,13 @@ export type PaymentReceiptProps = {
   gateway: string;
   title?: string;
   payerName?: string;
+  recipientName?: string;
+  recipientPhone?: string;
+  deliveryAddress?: string;
+  postalCode?: string;
+  baseAmount?: string;
+  shippingCost?: string;
+  pickupInstructions?: string;
   statusLabel?: string;
   backHref?: string;
   email?: string;
@@ -50,6 +57,13 @@ export default function PaymentReceipt({
   gateway,
   title,
   payerName,
+  recipientName,
+  recipientPhone,
+  deliveryAddress,
+  postalCode,
+  baseAmount,
+  shippingCost,
+  pickupInstructions,
   statusLabel,
   backHref,
   email,
@@ -129,6 +143,12 @@ export default function PaymentReceipt({
               {payerName ? <ReceiptPrintRow label="پرداخت‌کننده" value={payerName} /> : null}
               {mobile ? <ReceiptPrintRow label="شماره موبایل" value={mobile} ltr /> : null}
               {title ? <ReceiptPrintRow label="بابت" value={title} /> : null}
+              {deliveryAddress ? <ReceiptPrintRow label="گیرنده" value={[recipientName, recipientPhone].filter(Boolean).join(" — ")} /> : null}
+              {deliveryAddress ? <ReceiptPrintRow label="نشانی تحویل" value={deliveryAddress} /> : null}
+              {postalCode ? <ReceiptPrintRow label="کد پستی" value={postalCode} ltr /> : null}
+              {pickupInstructions ? <ReceiptPrintRow label="تحویل حضوری" value={pickupInstructions} /> : null}
+              {baseAmount ? <ReceiptPrintRow label="مبلغ سطح همراهی" value={baseAmount} /> : null}
+              {shippingCost ? <ReceiptPrintRow label="هزینه ارسال" value={shippingCost} /> : null}
               <ReceiptPrintRow label="روش پرداخت" value={paymentMethod} />
               <ReceiptPrintRow label="شماره پیگیری" value={trackingCode} ltr />
               <ReceiptPrintRow label="شماره مرجع" value={paymentReference} ltr />
@@ -235,6 +255,12 @@ export default function PaymentReceipt({
               <div className="divide-y divide-violet-100">
                 {payerName ? <ReceiptRow label="پرداخت‌کننده" value={payerName} /> : null}
                 {title ? <ReceiptRow label="بابت" value={title} /> : null}
+                {deliveryAddress ? <ReceiptRow label="گیرنده" value={[recipientName, recipientPhone].filter(Boolean).join(" — ")} /> : null}
+                {deliveryAddress ? <ReceiptRow label="نشانی تحویل" value={deliveryAddress} /> : null}
+                {postalCode ? <ReceiptRow label="کد پستی" value={postalCode} valueDir="ltr" /> : null}
+                {pickupInstructions ? <ReceiptRow label="تحویل حضوری" value={pickupInstructions} /> : null}
+                {baseAmount ? <ReceiptRow label="مبلغ سطح همراهی" value={baseAmount} /> : null}
+                {shippingCost ? <ReceiptRow label="هزینه ارسال" value={shippingCost} /> : null}
                 <ReceiptRow label="مبلغ پرداختی" value={amount} valueClassName="text-violet-700" />
                 {statusLabel ? <ReceiptRow label="وضعیت" value={statusLabel} valueClassName="text-emerald-600" /> : null}
                 <ReceiptRow label="روش پرداخت" value={paymentMethod} />

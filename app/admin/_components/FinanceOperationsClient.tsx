@@ -12,7 +12,7 @@ type FinanceSlug = "payments" | "refunds" | "settlements";
 const copy: Record<FinanceSlug, { title: string; description: string; amount: string }> = {
   payments: { title: "مرکز عملیات پرداخت", description: "تراکنش، مرجع درگاه، تطبیق و اثر مالی هر پرداخت", amount: "مبلغ تراکنش" },
   refunds: { title: "مرکز Refund و بازگشت وجه", description: "دلیل، مبلغ، روش برگشت و وضعیت پردازش Refund", amount: "مبلغ بازگشت" },
-  settlements: { title: "مرکز تسویه سازندگان", description: "مبلغ ناخالص، کارمزد، خالص سازنده و کنترل وضعیت تسویه", amount: "خالص تسویه" },
+  settlements: { title: "مرکز تسویه سازندگان", description: "مبلغ تأمین مالی، کارمزد، هزینه ارسال و مبلغ نهایی پرداخت به سازنده", amount: "مبلغ پرداخت نهایی" },
 };
 
 function number(value: unknown) {
@@ -45,7 +45,7 @@ export function FinanceOperationsClient({ slug }: { slug: FinanceSlug }) {
     return matchesQuery && (status === "all" || getStatus(row) === status);
   }), [rows, query, status]);
   const statuses = useMemo(() => [...new Set(rows.map(getStatus).filter(Boolean))], [rows]);
-  const total = rows.reduce((sum, row) => sum + number(row.netAmount ?? row.amount ?? row.grossAmount), 0);
+  const total = rows.reduce((sum, row) => sum + number(row.payoutAmount ?? row.netAmount ?? row.amount ?? row.grossAmount), 0);
   const pending = rows.filter((row) => ["created", "pending", "eligible", "requested", "in_review", "processing"].includes(getStatus(row))).length;
   const failed = rows.filter((row) => ["failed", "rejected", "blocked", "paused"].includes(getStatus(row))).length;
 
@@ -75,7 +75,7 @@ export function FinanceOperationsClient({ slug }: { slug: FinanceSlug }) {
         <tbody className="divide-y divide-slate-100">{filtered.map((row) => <tr key={String(row.id)} className="hover:bg-violet-50/30">
           <td className="p-4"><p className="font-black text-slate-900">{String(row.title ?? row.id)}</p><p dir="ltr" className="mt-1 text-[11px] font-bold text-slate-400">{String(row.id)}</p></td>
           <td className="p-4"><StatusBadge status={getStatus(row)} /></td>
-          <td className="p-4 font-black text-slate-800">{formatMoney(number(row.netAmount ?? row.amount ?? row.grossAmount))} تومان</td>
+          <td className="p-4 font-black text-slate-800">{formatMoney(number(row.payoutAmount ?? row.netAmount ?? row.amount ?? row.grossAmount))} تومان</td>
           <td className="p-4"><Badge>{String(row.campaignId ?? row.paymentId ?? "—")}</Badge></td>
           <td className="p-4 text-xs font-bold text-slate-500">{String(row.gatewayRef ?? row.referenceCode ?? row.financialDocumentNumber ?? "—")}</td>
           <td className="p-4"><Link href={`/admin/${slug}/${encodeURIComponent(String(row.id))}`} className="inline-flex items-center gap-2 rounded-xl bg-violet-700 px-3 py-2 text-xs font-black text-white">بررسی پرونده<ArrowLeft className="h-4 w-4" /></Link></td>

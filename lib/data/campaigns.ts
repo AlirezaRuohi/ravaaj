@@ -24,11 +24,15 @@ import {
 import { decodeDateIdCursor, descDateIdWhere, encodeDateIdCursor } from "@/lib/pagination/date-id-cursor";
 import { isTrustedPersistedMediaUrl } from "@/lib/media/public-url";
 import { queueContentEditRequest } from "@/lib/data/content-review";
+import { campaignFundingPolicyText, normalizeCampaignRewards, validateCampaignFinancialTerms } from "@/lib/campaign-rules";
+import { campaignPlatformFeePercent } from "@/lib/campaign-platform-settings";
+import { campaignPaymentContributionAmount } from "@/lib/payments/reconciliation";
+import { campaignDeliveryLeadDays, campaignInitialFundStatus } from "@/lib/campaign-publication";
 
 export const PUBLIC_CAMPAIGN_STATUSES: ReviewStatus[] = [ReviewStatus.approved, ReviewStatus.published];
 type JsonRecord = Record<string, unknown>;
 type CampaignRow = Prisma.CampaignGetPayload<{ include: { creator: { select: { name: true; avatar: true; creator: { select: { verification: true; status: true } } } }; rewardTiers: true; mediaItems: true } }>;
-type PaymentSignal = { campaignId: string | null; userId: string | null; amount: number; createdAt: Date; metadata?: Prisma.JsonValue | null; user?: { name: string | null } | null };
+type PaymentSignal = { campaignId: string | null; userId: string | null; amount: number; createdAt: Date; metadata?: Prisma.JsonValue | null; campaignOrder?: { rewardShippingCost: number } | null; user?: { name: string | null } | null };
 type CampaignLinkedItems = Pick<HamrahiSummary, "linkedNeed" | "linkedProduct">;
 type LinkedNeedRow = {
   id: string;
@@ -184,6 +188,9 @@ function normalizeCampaignPackages(value: unknown, reservations = new Map<string
         soldOut: limit > 0 ? remaining === 0 : false,
         kind: normalizeRewardKind(item.kind),
         requiresShipping: item.requiresShipping === undefined ? rewardNeedsShipping(normalizeRewardKind(item.kind)) : Boolean(item.requiresShipping),
+        perUserLimit: parseCampaignAmount(item.perUserLimit) || undefined,
+        shippingCost: parseCampaignAmount(item.shippingCost) || undefined,
+        pickupInstructions: cleanText(item.pickupInstructions) || undefined,
       };
     })
     .filter((item): item is HamrahiSupportPackage => item !== null);
@@ -194,7 +201,7 @@ function paymentAggregate(rows: PaymentSignal[]) {
   let guests = 0;
   const users = new Set<string>();
   for (const row of rows) {
-    collected += Math.max(0, row.amount);
+    collected += campaignPaymentContributionAmount({ amount: row.amount, campaignOrder: row.campaignOrder ?? null });
     if (row.userId) users.add(row.userId);
     else guests += 1;
   }
@@ -265,7 +272,7 @@ async function buildHamrahi(c: CampaignRow, successfulPayments?: PaymentSignal[]
   const meta = asJsonRecord(c.metadata);
   const payments = successfulPayments ?? await prisma.payment.findMany({
     where: { campaignId: c.id, status: PaymentStatus.success },
-    select: { campaignId: true, userId: true, amount: true, createdAt: true, metadata: true },
+    select: { campaignId: true, userId: true, amount: true, createdAt: true, metadata: true, campaignOrder: { select: { rewardShippingCost: true } } },
   });
   const aggregate = paymentAggregate(payments);
   const ownerName = cleanText(c.creator?.name) || cleanText(meta.maker) || "تیم سازنده";
@@ -277,14 +284,15 @@ async function buildHamrahi(c: CampaignRow, successfulPayments?: PaymentSignal[]
     c.mediaItems.map((media) => ({ id: media.id, type: media.type, src: media.url, poster: media.posterUrl, title: media.title, alt: media.alt })),
   );
   const normalizedRewards = c.rewardTiers.length
-    ? c.rewardTiers.map((reward) => ({ id: reward.id, title: reward.title, minAmount: reward.amount, description: reward.description, delivery: reward.deliveryEstimate, limit: reward.capacity, kind: reward.kind, requiresShipping: reward.requiresShipping }))
+    ? c.rewardTiers.map((reward) => ({ id: reward.id, title: reward.title, minAmount: reward.amount, amount: reward.amount, description: reward.description, delivery: reward.deliveryEstimate, deliveryEstimate: reward.deliveryEstimate, limit: reward.capacity, kind: reward.kind, requiresShipping: reward.requiresShipping, addressRequired: reward.addressRequired, deliveryMethod: reward.kind === "physical" && reward.requiresShipping ? "shipping" : reward.kind === "physical" ? "pickup" : "digital", perUserLimit: reward.perUserLimit, shippingCost: reward.shippingCost, pickupInstructions: reward.pickupInstructions }))
     : (c.rewards ?? meta.rewards);
   const supportPackages = normalizeCampaignPackages(normalizedRewards, rewardReservationCounts(payments));
   const dates = campaignDates(c, meta);
   const linked = preloadedLinked ?? await linkedItemsForCampaign(c);
   const campaignType = normalizeCampaignType(meta.campaignType);
   const stage = normalizeCampaignStage(meta.stage);
-  const minPledge = parseCampaignAmount(meta.minPledge);
+  const allowOpenSupport = Boolean(meta.allowOpenSupport) || parseCampaignAmount(meta.minPledge) > 0;
+  const minPledge = allowOpenSupport ? parseCampaignAmount(meta.openSupportMinAmount ?? meta.minPledge) : 0;
 
   return {
     id: Number(meta.id) || 0,
@@ -294,7 +302,7 @@ async function buildHamrahi(c: CampaignRow, successfulPayments?: PaymentSignal[]
     description: c.description ?? c.summary ?? c.title,
     category: normalizeCampaignCategory(meta.category),
     stage: campaignStageLabel(stage),
-    gift: cleanText(meta.gift) || supportPackages[0]?.title || "",
+    gift: supportPackages[0]?.title || (allowOpenSupport ? "حمایت بدون هدیه" : ""),
     badges: [campaignLifecycleLabel(c.lifecycleStatus), ...(Array.isArray(meta.badges) ? meta.badges.map(cleanText).filter(Boolean) : [])].filter((badge, index, all) => badge && all.indexOf(badge) === index).slice(0, 5),
     image,
     tone: "shop",
@@ -384,9 +392,10 @@ export async function dbListHamrahiPage(query: CampaignListQuery) {
       LEFT JOIN "users" u ON u."id" = c."creatorId"
       LEFT JOIN "creators" cr ON cr."userId" = u."id"
       LEFT JOIN (
-        SELECT p."campaignId", SUM(p."amount")::bigint AS "currentAmount",
+        SELECT p."campaignId", SUM(GREATEST(p."amount" - COALESCE(co."rewardShippingCost", 0), 0))::bigint AS "currentAmount",
           COUNT(DISTINCT COALESCE(p."userId", p."id"))::bigint AS "supporterCount"
         FROM "payments" p
+        LEFT JOIN "campaign_orders" co ON co."paymentId" = p."id"
         WHERE p."status"::text = 'success'
         GROUP BY p."campaignId"
       ) pay ON pay."campaignId" = c."id"
@@ -399,9 +408,10 @@ export async function dbListHamrahiPage(query: CampaignListQuery) {
       LEFT JOIN "users" u ON u."id" = c."creatorId"
       LEFT JOIN "creators" cr ON cr."userId" = u."id"
       LEFT JOIN (
-        SELECT p."campaignId", SUM(p."amount")::bigint AS "currentAmount",
+        SELECT p."campaignId", SUM(GREATEST(p."amount" - COALESCE(co."rewardShippingCost", 0), 0))::bigint AS "currentAmount",
           COUNT(DISTINCT COALESCE(p."userId", p."id"))::bigint AS "supporterCount"
         FROM "payments" p
+        LEFT JOIN "campaign_orders" co ON co."paymentId" = p."id"
         WHERE p."status"::text = 'success'
         GROUP BY p."campaignId"
       ) pay ON pay."campaignId" = c."id"
@@ -416,7 +426,7 @@ export async function dbListHamrahiPage(query: CampaignListQuery) {
   const rows = await prisma.campaign.findMany({ where: { id: { in: ids } }, include: campaignOwnerInclude });
   const rowById = new Map(rows.map((row) => [row.id, row] as const));
   const orderedRows = ids.flatMap((id) => rowById.get(id) ? [rowById.get(id)!] : []);
-  const payments = await prisma.payment.findMany({ where: { campaignId: { in: ids }, status: PaymentStatus.success }, select: { campaignId: true, userId: true, amount: true, createdAt: true, metadata: true } });
+  const payments = await prisma.payment.findMany({ where: { campaignId: { in: ids }, status: PaymentStatus.success }, select: { campaignId: true, userId: true, amount: true, createdAt: true, metadata: true, campaignOrder: { select: { rewardShippingCost: true } } } });
   const paymentByCampaign = new Map<string, PaymentSignal[]>();
   for (const payment of payments) {
     if (!payment.campaignId) continue;
@@ -472,7 +482,6 @@ export type CampaignSubmission = {
   description?: string;
   category?: string;
   stage?: string;
-  gift?: string;
   image?: string;
   gallery?: HamrahiMedia[];
   videoUrl?: string;
@@ -484,9 +493,12 @@ export type CampaignSubmission = {
   risks?: string;
   type?: string;
   targetAmount?: number;
-  minPledge?: number;
+  allowOpenSupport?: boolean;
+  openSupportMinAmount?: number;
+  minPledge?: number; // legacy clients
   feePercent?: number;
   refundPolicy?: string;
+  refundPolicyNote?: string;
   deliveryDate?: string;
   rewards?: unknown;
   milestones?: unknown;
@@ -529,33 +541,37 @@ async function resolveCampaignConnections(input: Pick<CampaignSubmission, "needI
 
   if (productSlug) {
     const product = await prisma.product.findUnique({ where: { slug: decodeSlug(productSlug) }, select: { id: true, creatorId: true, status: true } });
-    if (!product || !isPublicCampaignStatus(product.status)) throw new Error("محصول انتخاب‌شده معتبر یا منتشرشده نیست.");
+    if (!product || product.status === ReviewStatus.removed || product.status === ReviewStatus.rejected) throw new Error("محصول انتخاب‌شده معتبر نیست.");
     if (creatorId && product.creatorId !== creatorId) throw new Error("فقط محصولی که متعلق به خودت است قابل اتصال است.");
     productId = product.id;
   } else if (productId) {
     const product = await prisma.product.findUnique({ where: { id: productId }, select: { creatorId: true, status: true } });
-    if (!product || !isPublicCampaignStatus(product.status)) throw new Error("محصول انتخاب‌شده معتبر یا منتشرشده نیست.");
+    if (!product || product.status === ReviewStatus.removed || product.status === ReviewStatus.rejected) throw new Error("محصول انتخاب‌شده معتبر نیست.");
     if (creatorId && product.creatorId !== creatorId) throw new Error("فقط محصولی که متعلق به خودت است قابل اتصال است.");
   }
 
   return { needId, productId };
 }
 
-function validateCampaign(input: CampaignSubmission, requireIban = true) {
+function validateCampaign(input: CampaignSubmission, requireIban = true, hasProduct = false) {
   const title = cleanText(input.title);
   const description = cleanText(input.description ?? input.summary);
-  const targetAmount = parseCampaignAmount(input.targetAmount);
-  const minPledge = parseCampaignAmount(input.minPledge);
   const iban = normalizeIranIban(input.bankAccountIban);
+  const financial = validateCampaignFinancialTerms({
+    campaignType: input.campaignType,
+    fundingModel: input.fundingModel,
+    targetAmount: input.targetAmount,
+    allowOpenSupport: input.allowOpenSupport ?? Boolean(input.minPledge),
+    openSupportMinAmount: input.openSupportMinAmount ?? input.minPledge,
+    rewards: input.rewards,
+    hasProduct,
+  });
   if (title.length < 4) throw new Error("عنوان همراهی باید حداقل ۴ نویسه باشد.");
   if (description.length < 30) throw new Error("شرح همراهی باید حداقل ۳۰ نویسه باشد.");
-  if (targetAmount <= 0) throw new Error("هدف مالی معتبر وارد کن.");
-  if (minPledge <= 0) throw new Error("حداقل مبلغ همراهی را وارد کن.");
-  if (minPledge > targetAmount) throw new Error("حداقل همراهی نمی‌تواند از هدف مالی بیشتر باشد.");
+  if (!financial.ok) throw new Error(financial.errors[0] || "شرایط مالی همراهی معتبر نیست.");
   if (requireIban && !isValidIranIban(iban)) throw new Error("شماره شبای معتبر ۲۶ کاراکتری وارد کن.");
-  return { title, description, targetAmount, minPledge, iban };
+  return { title, description, iban, ...financial };
 }
-
 
 function campaignDateOrNull(value: unknown, requireFuture = false): Date | null {
   const raw = cleanText(value);
@@ -601,22 +617,40 @@ function normalizeFaqContent(value: unknown): CampaignFaqItem[] {
 export async function dbCreateCampaign(input: CampaignSubmission, creator?: string | { id: string; name?: string | null }) {
   const creatorId = typeof creator === "string" ? creator : creator?.id;
   const creatorName = (typeof creator === "object" ? creator?.name : null) || "سازنده رواج";
-  const valid = validateCampaign(input, true);
   const connections = await resolveCampaignConnections(input, creatorId);
+  const valid = validateCampaign(input, false, Boolean(connections.productId));
   const slug = await uniqueSlug(slugify(cleanText(input.slug) || valid.title));
   const gallery = normalizeCampaignMedia(input.gallery, input.image, input.videoUrl, input.videoPosterUrl, true);
-  const rewards = normalizeRewardStorage(input.rewards);
   if (!cleanText(input.category)) throw new Error("دسته‌بندی همراهی را انتخاب کن.");
-  if (!cleanText(input.gift) && !rewards.length) throw new Error("حداقل یک هدیه یا مزیت برای همراهی تعریف کن.");
+  if (!cleanText(input.image) || !gallery.some((item) => item.type === "image")) throw new Error("کاور همراهی را بارگذاری کن.");
   const durationDays = normalizeCampaignDuration(input.durationDays);
   const category = normalizeCampaignCategory(input.category);
   const stage = normalizeCampaignStage(input.stage);
-  const campaignType = normalizeCampaignType(input.campaignType);
+  const campaignType = valid.campaignType;
   const fundingModel = normalizeFundingModel(input.fundingModel);
-  const createdAt = new Date();
-  const endAt = calculateEndAt(createdAt, durationDays);
   const deliveryDate = campaignDateOrNull(input.deliveryDate, true);
-  if (deliveryDate && deliveryDate < endAt) throw new Error("تاریخ تحویل باید بعد از پایان همراهی باشد.");
+  if (campaignType === "pre-order" && !deliveryDate) throw new Error("برای پیش‌خرید، زمان تقریبی تکمیل پروژه را وارد کن.");
+  const earliestCampaignEnd = calculateEndAt(new Date(), durationDays);
+  if (deliveryDate && deliveryDate < earliestCampaignEnd) throw new Error("زمان تکمیل پروژه باید بعد از پایان حداقل بازه همراهی باشد.");
+  const refundPolicyNote = cleanText(input.refundPolicyNote ?? input.refundPolicy);
+  const refundPolicy = [campaignFundingPolicyText(fundingModel), refundPolicyNote].filter(Boolean).join("\n\n");
+  const rewards = valid.rewards.map((reward) => ({
+    id: reward.id,
+    title: reward.title,
+    amount: reward.amount,
+    minAmount: reward.amount,
+    description: reward.description,
+    deliveryEstimate: reward.deliveryEstimate,
+    delivery: reward.deliveryEstimate,
+    deliveryMethod: reward.deliveryMethod,
+    limit: reward.limit,
+    kind: reward.kind,
+    requiresShipping: reward.requiresShipping,
+    addressRequired: reward.addressRequired,
+    perUserLimit: reward.perUserLimit,
+    shippingCost: reward.shippingCost,
+    pickupInstructions: reward.pickupInstructions,
+  }));
 
   return prisma.campaign.create({
     data: {
@@ -628,15 +662,15 @@ export async function dbCreateCampaign(input: CampaignSubmission, creator?: stri
       status: ReviewStatus.pending_review,
       lifecycleStatus: "pending_review",
       fundingModel,
-      fundStatus: "collecting",
-      endAt,
+      fundStatus: campaignInitialFundStatus(fundingModel),
+      endAt: null,
       creatorId: creatorId ?? null,
       productId: connections.productId,
       needId: connections.needId,
       targetAmount: valid.targetAmount,
-      feePercent: Math.min(100, Math.max(0, Number(input.feePercent) || 0)),
+      feePercent: campaignPlatformFeePercent(),
       paymentEnabled: false,
-      refundPolicy: cleanText(input.refundPolicy) || null,
+      refundPolicy,
       deliveryDate,
       rewards: rewards.length ? (rewards as Prisma.InputJsonValue) : Prisma.JsonNull,
       milestones: input.milestones ? (input.milestones as Prisma.InputJsonValue) : Prisma.JsonNull,
@@ -646,16 +680,19 @@ export async function dbCreateCampaign(input: CampaignSubmission, creator?: stri
         stage,
         campaignType,
         fundingModel,
-        gift: cleanText(input.gift),
         image: cleanText(input.image),
         gallery,
         videoUrl: cleanText(input.videoUrl),
         videoPosterUrl: cleanText(input.videoPosterUrl),
         durationDays,
-        minPledge: valid.minPledge,
+        deliveryLeadDays: campaignDeliveryLeadDays(deliveryDate, earliestCampaignEnd),
+        enablePaymentsOnPublish: true,
+        allowOpenSupport: valid.allowOpenSupport,
+        openSupportMinAmount: valid.openSupportMinAmount,
+        minPledge: valid.allowOpenSupport ? valid.openSupportMinAmount : 0,
+        refundPolicyNote,
         whyNow: cleanText(input.whyNow),
         risks: cleanText(input.risks),
-        bankAccountIban: valid.iban,
         maker: creatorName,
         makerRole: "سازنده همراهی",
       } as Prisma.InputJsonValue,
@@ -665,12 +702,15 @@ export async function dbCreateCampaign(input: CampaignSubmission, creator?: stri
           title: reward.title,
           description: reward.description || null,
           kind: reward.kind,
-          amount: reward.minAmount,
+          amount: reward.amount,
           capacity: reward.limit,
           sortOrder: index,
-          deliveryEstimate: reward.delivery || null,
+          deliveryEstimate: reward.deliveryEstimate || null,
           requiresShipping: reward.requiresShipping,
           addressRequired: reward.addressRequired,
+          perUserLimit: reward.perUserLimit,
+          shippingCost: reward.shippingCost,
+          pickupInstructions: reward.pickupInstructions || null,
         })),
       },
       mediaItems: {
@@ -688,28 +728,24 @@ export async function dbCreateCampaign(input: CampaignSubmission, creator?: stri
   });
 }
 
-function normalizeRewardStorage(value: unknown) {
-  const rows = Array.isArray(value) ? value : [];
-  return rows
-    .map((raw, index) => {
-      if (!raw || typeof raw !== "object") return null;
-      const item = raw as JsonRecord;
-      const title = cleanText(item.title);
-      const minAmount = rewardAmount(item);
-      if (!title || !minAmount) return null;
-      return {
-        id: cleanText(item.id) || `reward-${index + 1}`,
-        title,
-        minAmount,
-        description: cleanText(item.description),
-        delivery: cleanText(item.delivery),
-        limit: parseCampaignAmount(item.limit) || null,
-        kind: normalizeRewardKind(item.kind),
-        requiresShipping: item.requiresShipping === undefined ? rewardNeedsShipping(normalizeRewardKind(item.kind)) : Boolean(item.requiresShipping),
-        addressRequired: item.addressRequired === undefined ? rewardNeedsShipping(normalizeRewardKind(item.kind)) : Boolean(item.addressRequired),
-      };
-    })
-    .filter((item): item is NonNullable<typeof item> => item !== null);
+function normalizeRewardStorage(value: unknown, campaignType: unknown = "reward") {
+  return normalizeCampaignRewards(value, campaignType).map((reward) => ({
+    id: reward.id,
+    title: reward.title,
+    amount: reward.amount,
+    minAmount: reward.amount,
+    description: reward.description,
+    deliveryEstimate: reward.deliveryEstimate,
+    delivery: reward.deliveryEstimate,
+    deliveryMethod: reward.deliveryMethod,
+    limit: reward.limit,
+    kind: reward.kind,
+    requiresShipping: reward.requiresShipping,
+    addressRequired: reward.addressRequired,
+    perUserLimit: reward.perUserLimit,
+    shippingCost: reward.shippingCost,
+    pickupInstructions: reward.pickupInstructions,
+  }));
 }
 
 export async function dbGetCampaignForOwner(slug: string, userId: string) {
@@ -724,7 +760,7 @@ export async function dbGetCampaignForOwner(slug: string, userId: string) {
     c.needId ? prisma.need.findUnique({ where: { id: c.needId }, select: { slug: true, title: true } }) : null,
     c.productId ? prisma.product.findUnique({ where: { id: c.productId }, select: { slug: true, title: true } }) : null,
     prisma.payment.count({ where: { campaignId: c.id, status: PaymentStatus.success } }),
-    prisma.campaignSettlement.findUnique({ where: { campaignId: c.id }, select: { status: true, grossAmount: true, feeAmount: true, netAmount: true, refundedAmount: true } }),
+    prisma.campaignSettlement.findUnique({ where: { campaignId: c.id }, select: { status: true, grossAmount: true, feeAmount: true, netAmount: true, shippingAmount: true, payoutAmount: true, refundedAmount: true, refundedShippingAmount: true } }),
     prisma.campaignOrder.count({ where: { campaignId: c.id } }),
   ]);
   return {
@@ -736,22 +772,22 @@ export async function dbGetCampaignForOwner(slug: string, userId: string) {
       description: c.description ?? "",
       category: normalizeCampaignCategory(meta.category),
       stage: normalizeCampaignStage(meta.stage),
-      gift: cleanText(meta.gift),
       image: c.mediaItems.find((media) => media.role === "cover" && media.type === "image")?.url || c.mediaItems.find((media) => media.type === "image")?.url || "",
       gallery: normalizeCampaignMedia(c.mediaItems.map((media) => ({ id: media.id, type: media.type, src: media.url, poster: media.posterUrl, title: media.title, alt: media.alt }))),
       videoUrl: c.mediaItems.find((media) => media.role === "intro_video" && media.type === "video")?.url || c.mediaItems.find((media) => media.type === "video")?.url || "",
       campaignType: normalizeCampaignType(meta.campaignType),
       fundingModel: normalizeFundingModel(c.fundingModel || meta.fundingModel),
       targetAmount: c.targetAmount ?? 0,
-      minPledge: parseCampaignAmount(meta.minPledge),
+      allowOpenSupport: Boolean(meta.allowOpenSupport) || parseCampaignAmount(meta.minPledge) > 0,
+      openSupportMinAmount: parseCampaignAmount(meta.openSupportMinAmount ?? meta.minPledge),
+      minPledge: parseCampaignAmount(meta.openSupportMinAmount ?? meta.minPledge),
       durationDays: normalizeCampaignDuration(meta.durationDays),
       endAt: c.endAt?.toISOString() ?? "",
       whyNow: cleanText(meta.whyNow),
       risks: cleanText(meta.risks),
-      refundPolicy: c.refundPolicy ?? "",
+      refundPolicy: cleanText(meta.refundPolicyNote),
       deliveryDate: c.deliveryDate?.toISOString() ?? "",
-      rewards: normalizeRewardStorage(c.rewards),
-      bankAccountIban: normalizeIranIban(meta.bankAccountIban),
+      rewards: normalizeRewardStorage(c.rewards, meta.campaignType),
       need: need ?? null,
       product: product ?? null,
       status: c.status,
@@ -780,60 +816,60 @@ export async function dbUpdateCampaign(
   if (c.creatorId !== userId) return { ok: false as const, status: 403, error: "اجازه مدیریت این همراهی را نداری." };
   const meta = asJsonRecord(c.metadata);
   try {
-    const submittedKeys = Object.entries(fields)
-      .filter(([, value]) => value !== undefined)
-      .map(([key]) => key);
+    const submittedKeys = Object.entries(fields).filter(([, value]) => value !== undefined).map(([key]) => key);
     if (!submittedKeys.length) return { ok: false as const, status: 400, error: "تغییری برای ذخیره ارسال نشده است." };
-    const successfulPaymentCount = await prisma.payment.count({ where: { campaignId: c.id, status: PaymentStatus.success } });
-    if (successfulPaymentCount > 0) {
-      const nextTarget = fields.targetAmount !== undefined ? parseCampaignAmount(fields.targetAmount) : c.targetAmount ?? 0;
-      const nextMinimum = fields.minPledge !== undefined ? parseCampaignAmount(fields.minPledge) : parseCampaignAmount(meta.minPledge);
-      const nextFunding = fields.fundingModel !== undefined ? normalizeFundingModel(fields.fundingModel) : normalizeFundingModel(c.fundingModel || meta.fundingModel);
-      const nextCampaignType = fields.campaignType !== undefined ? normalizeCampaignType(fields.campaignType) : normalizeCampaignType(meta.campaignType);
-      const nextDuration = fields.durationDays !== undefined ? normalizeCampaignDuration(fields.durationDays) : normalizeCampaignDuration(meta.durationDays);
-      const nextGift = fields.gift !== undefined ? cleanText(fields.gift) : cleanText(meta.gift);
-      const nextIban = fields.bankAccountIban !== undefined ? normalizeIranIban(fields.bankAccountIban) : normalizeIranIban(meta.bankAccountIban);
-      const nextRefund = fields.refundPolicy !== undefined ? cleanText(fields.refundPolicy) : c.refundPolicy ?? "";
-      const currentDelivery = c.deliveryDate?.toISOString().slice(0, 10) ?? "";
-      const nextDelivery = fields.deliveryDate !== undefined ? cleanText(fields.deliveryDate).slice(0, 10) : currentDelivery;
-      const currentRewards = normalizeRewardStorage(c.rewards);
-      const nextRewards = fields.rewards !== undefined ? normalizeRewardStorage(fields.rewards) : currentRewards;
-      const financialTermsChanged =
-        nextTarget !== (c.targetAmount ?? 0) ||
-        nextMinimum !== parseCampaignAmount(meta.minPledge) ||
-        nextFunding !== normalizeFundingModel(c.fundingModel || meta.fundingModel) ||
-        nextCampaignType !== normalizeCampaignType(meta.campaignType) ||
-        nextDuration !== normalizeCampaignDuration(meta.durationDays) ||
-        nextGift !== cleanText(meta.gift) ||
-        nextIban !== normalizeIranIban(meta.bankAccountIban) ||
-        nextRefund !== (c.refundPolicy ?? "") ||
-        nextDelivery !== currentDelivery ||
-        JSON.stringify(nextRewards) !== JSON.stringify(currentRewards);
-      if (financialTermsChanged) throw new Error("پس از ثبت اولین پرداخت موفق، نوع همراهی، هدف مالی، مدل تسویه، هدیه‌ها، شبا و شرایط تحویل قابل تغییر نیستند.");
-    }
+    if (fields.bankAccountIban !== undefined) return { ok: false as const, status: 400, error: "شماره شبا فقط از تنظیمات حساب تسویه قابل تغییر است." };
+
     const connections = { needId: c.needId, productId: c.productId };
     if (fields.needId !== undefined || fields.needSlug !== undefined) {
-      const resolvedNeed = await resolveCampaignConnections({ needId: fields.needId, needSlug: fields.needSlug }, userId);
-      connections.needId = resolvedNeed.needId;
+      connections.needId = (await resolveCampaignConnections({ needId: fields.needId, needSlug: fields.needSlug }, userId)).needId;
     }
     if (fields.productId !== undefined || fields.productSlug !== undefined) {
-      const resolvedProduct = await resolveCampaignConnections({ productId: fields.productId, productSlug: fields.productSlug }, userId);
-      connections.productId = resolvedProduct.productId;
+      connections.productId = (await resolveCampaignConnections({ productId: fields.productId, productSlug: fields.productSlug }, userId)).productId;
     }
+
+    const campaignType = fields.campaignType !== undefined ? normalizeCampaignType(fields.campaignType) : normalizeCampaignType(meta.campaignType);
+    const fundingModel = fields.fundingModel !== undefined ? normalizeFundingModel(fields.fundingModel) : normalizeFundingModel(c.fundingModel || meta.fundingModel);
+    const targetAmount = fields.targetAmount !== undefined ? parseCampaignAmount(fields.targetAmount) : c.targetAmount ?? 0;
+    const allowOpenSupport = fields.allowOpenSupport !== undefined
+      ? Boolean(fields.allowOpenSupport)
+      : Boolean(meta.allowOpenSupport) || parseCampaignAmount(meta.minPledge) > 0;
+    const openSupportMinAmount = fields.openSupportMinAmount !== undefined || fields.minPledge !== undefined
+      ? parseCampaignAmount(fields.openSupportMinAmount ?? fields.minPledge)
+      : parseCampaignAmount(meta.openSupportMinAmount ?? meta.minPledge);
+    const rewardsSource = fields.rewards !== undefined ? fields.rewards : c.rewards;
+    const financial = validateCampaignFinancialTerms({
+      campaignType,
+      fundingModel,
+      targetAmount,
+      allowOpenSupport,
+      openSupportMinAmount,
+      rewards: rewardsSource,
+      hasProduct: Boolean(connections.productId),
+    });
+    if (!financial.ok) throw new Error(financial.errors[0] || "شرایط مالی همراهی معتبر نیست.");
+    const rewards = normalizeRewardStorage(financial.rewards, campaignType);
+
     const title = fields.title !== undefined ? cleanText(fields.title) : c.title;
     const description = fields.description !== undefined ? cleanText(fields.description) : c.description ?? "";
     if (title.length < 4) throw new Error("عنوان همراهی باید حداقل ۴ نویسه باشد.");
     if (description.length < 30) throw new Error("شرح همراهی باید حداقل ۳۰ نویسه باشد.");
-    const targetAmount = fields.targetAmount !== undefined ? parseCampaignAmount(fields.targetAmount) : c.targetAmount ?? 0;
-    const minPledge = fields.minPledge !== undefined ? parseCampaignAmount(fields.minPledge) : parseCampaignAmount(meta.minPledge);
-    if (targetAmount <= 0) throw new Error("هدف مالی معتبر وارد کن.");
-    if (minPledge <= 0) throw new Error("حداقل مبلغ همراهی را وارد کن.");
-    if (minPledge > targetAmount) throw new Error("حداقل همراهی نمی‌تواند از هدف مالی بیشتر باشد.");
-    const newSlug = fields.slug && cleanText(fields.slug) !== c.slug ? await uniqueSlug(slugify(cleanText(fields.slug)), c.id) : c.slug;
-    const rewards = fields.rewards !== undefined ? normalizeRewardStorage(fields.rewards) : undefined;
-    const currentMedia = normalizeCampaignMedia(
-      c.mediaItems.map((media) => ({ id: media.id, type: media.type, src: media.url, poster: media.posterUrl, title: media.title, alt: media.alt })),
-    );
+    const durationDays = fields.durationDays !== undefined ? normalizeCampaignDuration(fields.durationDays) : normalizeCampaignDuration(meta.durationDays);
+    const refundPolicyNote = fields.refundPolicyNote !== undefined || fields.refundPolicy !== undefined
+      ? cleanText(fields.refundPolicyNote ?? fields.refundPolicy)
+      : cleanText(meta.refundPolicyNote);
+    const refundPolicy = [campaignFundingPolicyText(fundingModel), refundPolicyNote].filter(Boolean).join("\n\n");
+    const currentDelivery = c.deliveryDate?.toISOString().slice(0, 10) ?? "";
+    const requestedDelivery = fields.deliveryDate !== undefined ? cleanText(fields.deliveryDate).slice(0, 10) : currentDelivery;
+    const deliveryDate = requestedDelivery
+      ? (requestedDelivery === currentDelivery ? c.deliveryDate : campaignDateOrNull(requestedDelivery, true))
+      : null;
+    if (campaignType === "pre-order" && !deliveryDate) throw new Error("برای پیش‌خرید، زمان تقریبی تکمیل پروژه را وارد کن.");
+    const endAt = c.publishedAt ? calculateEndAt(c.publishedAt, durationDays) : null;
+    const deliveryBoundary = endAt ?? calculateEndAt(new Date(), durationDays);
+    if (deliveryDate && deliveryDate < deliveryBoundary) throw new Error("زمان تکمیل پروژه باید بعد از پایان همراهی باشد.");
+
+    const currentMedia = normalizeCampaignMedia(c.mediaItems.map((media) => ({ id: media.id, type: media.type, src: media.url, poster: media.posterUrl, title: media.title, alt: media.alt })));
     const currentCover = c.mediaItems.find((media) => media.role === "cover" && media.type === "image")?.url
       || c.mediaItems.find((media) => media.type === "image")?.url
       || "";
@@ -848,35 +884,50 @@ export async function dbUpdateCampaign(
           true,
         )
       : undefined;
+    const nextCover = fields.image !== undefined ? cleanText(fields.image) : currentCover;
+    if (!nextCover || !(gallery ?? currentMedia).some((item) => item.type === "image")) throw new Error("کاور همراهی را بارگذاری کن.");
 
+    const successfulPaymentCount = await prisma.payment.count({ where: { campaignId: c.id, status: PaymentStatus.success } });
+    if (successfulPaymentCount > 0) {
+      const currentFinancial = {
+        targetAmount: c.targetAmount ?? 0,
+        campaignType: normalizeCampaignType(meta.campaignType),
+        fundingModel: normalizeFundingModel(c.fundingModel || meta.fundingModel),
+        durationDays: normalizeCampaignDuration(meta.durationDays),
+        allowOpenSupport: Boolean(meta.allowOpenSupport) || parseCampaignAmount(meta.minPledge) > 0,
+        openSupportMinAmount: parseCampaignAmount(meta.openSupportMinAmount ?? meta.minPledge),
+        rewards: normalizeRewardStorage(c.rewards, meta.campaignType),
+        refundPolicyNote: cleanText(meta.refundPolicyNote),
+        deliveryDate: currentDelivery,
+      };
+      const nextFinancial = { targetAmount, campaignType, fundingModel, durationDays, allowOpenSupport: financial.allowOpenSupport, openSupportMinAmount: financial.openSupportMinAmount, rewards, refundPolicyNote, deliveryDate: requestedDelivery };
+      if (JSON.stringify(currentFinancial) !== JSON.stringify(nextFinancial)) {
+        throw new Error("پس از ثبت اولین پرداخت موفق، نوع همراهی، هدف، مدل تأمین مالی، حمایت آزاد، سطح‌ها و شرایط تحویل قابل تغییر نیستند.");
+      }
+    }
+
+    const newSlug = fields.slug && cleanText(fields.slug) !== c.slug ? await uniqueSlug(slugify(cleanText(fields.slug)), c.id) : c.slug;
     const nextMeta: JsonRecord = {
       ...meta,
       category: fields.category !== undefined ? normalizeCampaignCategory(fields.category) : normalizeCampaignCategory(meta.category),
       stage: fields.stage !== undefined ? normalizeCampaignStage(fields.stage) : normalizeCampaignStage(meta.stage),
-      campaignType: fields.campaignType !== undefined ? normalizeCampaignType(fields.campaignType) : normalizeCampaignType(meta.campaignType),
-      fundingModel: fields.fundingModel !== undefined ? normalizeFundingModel(fields.fundingModel) : normalizeFundingModel(meta.fundingModel),
-      durationDays: fields.durationDays !== undefined ? normalizeCampaignDuration(fields.durationDays) : normalizeCampaignDuration(meta.durationDays),
-      minPledge,
+      campaignType,
+      fundingModel,
+      durationDays,
+      deliveryLeadDays: campaignDeliveryLeadDays(deliveryDate, deliveryBoundary),
+      enablePaymentsOnPublish: meta.enablePaymentsOnPublish !== false,
+      allowOpenSupport: financial.allowOpenSupport,
+      openSupportMinAmount: financial.openSupportMinAmount,
+      minPledge: financial.allowOpenSupport ? financial.openSupportMinAmount : 0,
+      refundPolicyNote,
     };
-    if (fields.gift !== undefined) nextMeta.gift = cleanText(fields.gift);
+    delete nextMeta.gift;
     if (fields.image !== undefined) nextMeta.image = cleanText(fields.image);
     if (gallery) nextMeta.gallery = gallery;
     if (fields.videoUrl !== undefined) nextMeta.videoUrl = cleanText(fields.videoUrl);
     if (fields.videoPosterUrl !== undefined) nextMeta.videoPosterUrl = cleanText(fields.videoPosterUrl);
     if (fields.whyNow !== undefined) nextMeta.whyNow = cleanText(fields.whyNow);
     if (fields.risks !== undefined) nextMeta.risks = cleanText(fields.risks);
-    if (fields.bankAccountIban !== undefined) {
-      const iban = normalizeIranIban(fields.bankAccountIban);
-      if (iban && !isValidIranIban(iban)) throw new Error("شماره شبای معتبر وارد کن.");
-      nextMeta.bankAccountIban = iban;
-    }
-
-    const nextDurationDays = fields.durationDays !== undefined ? normalizeCampaignDuration(fields.durationDays) : normalizeCampaignDuration(meta.durationDays);
-    const nextEndAt = c.publishedAt ? calculateEndAt(c.publishedAt, nextDurationDays) : calculateEndAt(c.createdAt, nextDurationDays);
-    const nextDeliveryDate = fields.deliveryDate !== undefined
-      ? (cleanText(fields.deliveryDate).slice(0, 10) === (c.deliveryDate?.toISOString().slice(0, 10) ?? "") ? c.deliveryDate : campaignDateOrNull(fields.deliveryDate, true))
-      : c.deliveryDate;
-    if (nextDeliveryDate && nextDeliveryDate < nextEndAt) throw new Error("تاریخ تحویل باید بعد از پایان همراهی باشد.");
 
     if (PUBLIC_CAMPAIGN_STATUSES.includes(c.status) && !options?.bypassReview) {
       const queued = await queueContentEditRequest({
@@ -891,7 +942,7 @@ export async function dbUpdateCampaign(
           fundingModel: c.fundingModel, refundPolicy: c.refundPolicy, deliveryDate: c.deliveryDate?.toISOString() ?? null,
           rewards: c.rewards, milestones: c.milestones, metadata: c.metadata,
         },
-        highRiskFields: ["image", "gallery", "videoUrl", "videoPosterUrl", "targetAmount", "minPledge", "fundingModel", "rewards", "bankAccountIban", "refundPolicy", "deliveryDate"],
+        highRiskFields: ["image", "gallery", "videoUrl", "videoPosterUrl", "targetAmount", "allowOpenSupport", "openSupportMinAmount", "fundingModel", "campaignType", "rewards", "refundPolicyNote", "deliveryDate"],
       });
       return { ok: true as const, slug: c.slug, pendingReview: true as const, requestId: queued.requestId };
     }
@@ -907,31 +958,33 @@ export async function dbUpdateCampaign(
           productId: connections.productId,
           needId: connections.needId,
           targetAmount,
-          fundingModel: fields.fundingModel !== undefined ? normalizeFundingModel(fields.fundingModel) : c.fundingModel,
-          endAt: nextEndAt,
-          refundPolicy: fields.refundPolicy !== undefined ? cleanText(fields.refundPolicy) || null : c.refundPolicy,
-          deliveryDate: nextDeliveryDate,
-          rewards: rewards !== undefined ? (rewards.length ? (rewards as Prisma.InputJsonValue) : Prisma.JsonNull) : undefined,
+          fundingModel,
+          fundStatus: successfulPaymentCount === 0 ? campaignInitialFundStatus(fundingModel) : undefined,
+          endAt,
+          refundPolicy,
+          deliveryDate,
+          rewards: rewards.length ? (rewards as Prisma.InputJsonValue) : Prisma.JsonNull,
           milestones: fields.milestones !== undefined ? (fields.milestones as Prisma.InputJsonValue) : undefined,
           metadata: nextMeta as Prisma.InputJsonValue,
         },
       });
-      if (rewards !== undefined) {
-        await syncCampaignRewards(tx, c.id, rewards.map((reward, index) => ({
-          legacyId: reward.id,
-          title: reward.title,
-          description: reward.description || null,
-          kind: reward.kind,
-          amount: reward.minAmount,
-          capacity: reward.limit,
-          sortOrder: index,
-          deliveryEstimate: reward.delivery || null,
-          requiresShipping: reward.requiresShipping,
-          addressRequired: reward.addressRequired,
-        })));
-      }
+      await syncCampaignRewards(tx, c.id, rewards.map((reward, index) => ({
+        legacyId: reward.id,
+        title: reward.title,
+        description: reward.description || null,
+        kind: reward.kind,
+        amount: reward.amount,
+        capacity: reward.limit,
+        sortOrder: index,
+        deliveryEstimate: reward.deliveryEstimate || null,
+        requiresShipping: reward.requiresShipping,
+        addressRequired: reward.addressRequired,
+        perUserLimit: reward.perUserLimit,
+        shippingCost: reward.shippingCost,
+        pickupInstructions: reward.pickupInstructions || null,
+      })));
       if (gallery !== undefined) {
-        await syncCampaignMedia(tx, c.id, campaignMediaRows(gallery, fields.image ?? cleanText(nextMeta.image), fields.videoUrl ?? cleanText(nextMeta.videoUrl)));
+        await syncCampaignMedia(tx, c.id, campaignMediaRows(gallery, nextCover, fields.videoUrl ?? cleanText(nextMeta.videoUrl)));
       }
     });
     return { ok: true as const, slug: newSlug, pendingReview: false as const };
@@ -1011,11 +1064,11 @@ export async function dbGetCampaignSupporters(
       },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       take: limit + 1,
-      include: { user: { select: { name: true } }, campaignOrder: { select: { privacyMode: true, hideAmount: true, publicDisplayName: true } } },
+      include: { user: { select: { name: true } }, campaignOrder: { select: { privacyMode: true, hideAmount: true, publicDisplayName: true, rewardShippingCost: true } } },
     }),
-    prisma.payment.aggregate({
+    prisma.payment.findMany({
       where: { campaignId: access.campaign.id, status: PaymentStatus.success },
-      _sum: { amount: true },
+      select: { amount: true, campaignOrder: { select: { rewardShippingCost: true } } },
     }),
     prisma.payment.groupBy({
       where: { campaignId: access.campaign.id, status: PaymentStatus.success },
@@ -1027,7 +1080,7 @@ export async function dbGetCampaignSupporters(
   const pageRows = hasMore ? rows.slice(0, limit) : rows;
   const guestCount = groupedUsers.find((row) => row.userId === null)?._count._all ?? 0;
   const aggregate = {
-    collected: amountAggregate._sum.amount ?? 0,
+    collected: amountAggregate.reduce((sum, payment) => sum + campaignPaymentContributionAmount(payment), 0),
     companions: groupedUsers.filter((row) => row.userId !== null).length + guestCount,
   };
   const recent: CampaignSupporter[] = pageRows.map((payment) => {
@@ -1040,7 +1093,7 @@ export async function dbGetCampaignSupporters(
     return {
       name,
       initial: privacy?.privacyMode === "anonymous" || !privacy ? "؟" : name.slice(0, 1),
-      amount: privacy?.hideAmount || !privacy ? null : payment.amount,
+      amount: privacy?.hideAmount || !privacy ? null : campaignPaymentContributionAmount(payment),
       timeAgo: relativeFa(payment.createdAt),
     };
   });

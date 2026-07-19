@@ -80,3 +80,37 @@ test("new campaign uploads bind to the user before campaign creation", () => {
   assert.match(campaignCreateRoute, /reassignUserManagedMediaOwnerFromValue/);
   assert.match(mediaManagement, /cleanStr\(data\.uploaderUserId \?\? data\.uploadedById\) !== userId/);
 });
+
+test("campaign submission separates open support from fixed reward levels", () => {
+  const campaignRules = readFileSync(new URL("./campaign-rules.ts", import.meta.url), "utf8");
+  const campaignData = readFileSync(new URL("./data/campaigns.ts", import.meta.url), "utf8");
+  assert.match(campaignSubmitForm, /allowOpenSupport/);
+  assert.match(campaignSubmitForm, /openSupportMinAmount/);
+  assert.match(campaignSubmitForm, /مبلغ این سطح/);
+  assert.match(campaignSubmitForm, /حمایت بدون هدیه/);
+  assert.doesNotMatch(campaignSubmitForm, /FieldLabel[^\n]*>حداقل مبلغ هدیه/);
+  assert.match(campaignRules, /validateCampaignFinancialTerms/);
+  assert.match(campaignRules, /campaignAllowedRewardKinds/);
+  assert.match(campaignData, /campaignFundingPolicyText/);
+  assert.match(campaignData, /endAt:\s*null/);
+});
+
+test("physical reward checkout collects and persists a structured Iranian address", () => {
+  const checkout = readFileSync(new URL("../app/(checkout)/payment/gateway/GatewayClient.tsx", import.meta.url), "utf8");
+  const checkoutApi = readFileSync(new URL("../app/api/hamrahi/[slug]/checkout/route.ts", import.meta.url), "utf8");
+  const paymentRoute = readFileSync(new URL("../app/api/payments/route.ts", import.meta.url), "utf8");
+  const paymentData = readFileSync(new URL("./data/payments.ts", import.meta.url), "utf8");
+  const profileRoute = readFileSync(new URL("../app/api/auth/profile/route.ts", import.meta.url), "utf8");
+  assert.match(checkout, /savedAddress/);
+  assert.match(checkout, /addressModalOpen/);
+  assert.match(checkout, /IRAN_PROVINCES/);
+  assert.match(checkout, /citiesForProvince/);
+  assert.match(checkoutApi, /savedAddress/);
+  assert.match(paymentRoute, /shippingProvince/);
+  assert.match(paymentRoute, /shippingCity/);
+  assert.match(paymentRoute, /shippingAddress/);
+  assert.match(paymentRoute, /saveShippingAddress/);
+  assert.match(paymentData, /deliveryAddress/);
+  assert.match(profileRoute, /address/);
+  assert.match(profileRoute, /postalCode/);
+});

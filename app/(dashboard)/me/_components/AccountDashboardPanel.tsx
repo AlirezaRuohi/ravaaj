@@ -18,9 +18,7 @@ import {
   Box,
   CalendarRange,
   CheckCircle2,
-  ChevronDown,
   Globe2,
-  Search,
   Heart,
   LoaderCircle,
   LockKeyhole,
@@ -54,6 +52,9 @@ import { useHasMounted } from "@/lib/hooks/useHasMounted";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import { toEnglishDigits } from "@/lib/auth/phone";
 import { IRAN_PROVINCES, citiesForProvince, formatIranLocation, parseIranLocation } from "@/lib/iran-locations";
+import { isValidIranIban, normalizeIranIban } from "@/lib/campaign-taxonomy";
+import { BeautifulLocationSelect } from "@/components/forms/BeautifulLocationSelect";
+import { SavedAddressManager } from "./SavedAddressManager";
 
 type Tone = "violet" | "emerald" | "orange";
 
@@ -278,233 +279,6 @@ function EditableField({
   );
 }
 
-
-function normalizeLocationSearch(value: string) {
-  return value
-    .trim()
-    .toLowerCase()
-    .replace(/ي/g, "ی")
-    .replace(/ك/g, "ک");
-}
-
-function BeautifulLocationSelect({
-  label,
-  value,
-  onChange,
-  options,
-  placeholder,
-  icon: Icon,
-  disabled = false,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  options: readonly string[];
-  placeholder: string;
-  icon: LucideIcon;
-  disabled?: boolean;
-}) {
-  const rootRef = useRef<HTMLDivElement | null>(null);
-  const triggerRef = useRef<HTMLButtonElement | null>(null);
-  const popoverRef = useRef<HTMLDivElement | null>(null);
-  const searchInputRef = useRef<HTMLInputElement | null>(null);
-  const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState("");
-  const [popoverPosition, setPopoverPosition] = useState<{
-    left: number;
-    top: number;
-    width: number;
-    maxHeight: number;
-  } | null>(null);
-
-  const filteredOptions = useMemo(() => {
-    const normalizedQuery = normalizeLocationSearch(query);
-    if (!normalizedQuery) return [...options];
-    return options.filter((option) =>
-      normalizeLocationSearch(option).includes(normalizedQuery),
-    );
-  }, [options, query]);
-
-  function readPopoverPosition() {
-    const trigger = triggerRef.current;
-    if (!trigger) return null;
-
-    const rect = trigger.getBoundingClientRect();
-    const viewportPadding = 10;
-    const desiredHeight = 286;
-    const availableBelow = window.innerHeight - rect.bottom - viewportPadding;
-    const availableAbove = rect.top - viewportPadding;
-    const openAbove = availableBelow < 210 && availableAbove > availableBelow;
-    const availableHeight = openAbove ? availableAbove : availableBelow;
-    const maxHeight = Math.max(176, Math.min(desiredHeight, availableHeight - 8));
-    const width = Math.min(rect.width, window.innerWidth - viewportPadding * 2);
-    const left = Math.min(
-      Math.max(viewportPadding, rect.left),
-      window.innerWidth - width - viewportPadding,
-    );
-    const top = openAbove
-      ? Math.max(viewportPadding, rect.top - maxHeight - 8)
-      : Math.min(window.innerHeight - maxHeight - viewportPadding, rect.bottom + 8);
-
-    return { left, top, width, maxHeight };
-  }
-
-  function closePopover() {
-    setOpen(false);
-    setQuery("");
-    setPopoverPosition(null);
-  }
-
-  function togglePopover() {
-    if (disabled) return;
-    if (open) {
-      closePopover();
-      return;
-    }
-    setPopoverPosition(readPopoverPosition());
-    setQuery("");
-    setOpen(true);
-  }
-
-  useEffect(() => {
-    if (!open) return undefined;
-    const handlePointerDown = (event: MouseEvent) => {
-      const target = event.target as Node;
-      if (
-        !rootRef.current?.contains(target)
-        && !popoverRef.current?.contains(target)
-      ) {
-        setOpen(false);
-        setQuery("");
-        setPopoverPosition(null);
-      }
-    };
-    document.addEventListener("mousedown", handlePointerDown);
-    return () => document.removeEventListener("mousedown", handlePointerDown);
-  }, [open]);
-
-  useEffect(() => {
-    if (!open) return undefined;
-    const frameId = window.requestAnimationFrame(() => {
-      searchInputRef.current?.focus();
-      searchInputRef.current?.select();
-    });
-    return () => window.cancelAnimationFrame(frameId);
-  }, [open]);
-
-  useEffect(() => {
-    if (!open) return undefined;
-    const syncPosition = () => {
-      const nextPosition = readPopoverPosition();
-      if (nextPosition) setPopoverPosition(nextPosition);
-    };
-    window.addEventListener("resize", syncPosition);
-    window.addEventListener("scroll", syncPosition, true);
-    return () => {
-      window.removeEventListener("resize", syncPosition);
-      window.removeEventListener("scroll", syncPosition, true);
-    };
-  }, [open]);
-
-  const displayValue = value || placeholder;
-  const popover = open && popoverPosition
-    ? createPortal(
-        <div
-          ref={popoverRef}
-          role="listbox"
-          aria-label={`انتخاب ${label}`}
-          className="fixed z-[120] flex overflow-hidden rounded-[20px] border border-slate-200 bg-white shadow-[0_22px_60px_rgba(15,23,42,0.18)]"
-          style={{
-            left: popoverPosition.left,
-            top: popoverPosition.top,
-            width: popoverPosition.width,
-            maxHeight: popoverPosition.maxHeight,
-          }}
-        >
-          <div className="flex min-h-0 w-full flex-col p-2.5">
-            <label className="flex h-10 shrink-0 items-center gap-2 rounded-[14px] border border-slate-200 bg-slate-50 px-3 transition focus-within:border-violet-300 focus-within:bg-white focus-within:ring-4 focus-within:ring-violet-100">
-              <Search className="h-4 w-4 shrink-0 text-slate-400" />
-              <input
-                ref={searchInputRef}
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder={`جست‌وجوی ${label}`}
-                className="h-full min-w-0 flex-1 bg-transparent text-sm font-bold text-slate-700 outline-none placeholder:text-slate-400"
-              />
-            </label>
-
-            <div className="mt-2 grid min-h-0 flex-1 gap-1.5 overflow-y-auto overscroll-contain pr-0.5">
-              {filteredOptions.length ? (
-                filteredOptions.map((option) => {
-                  const selected = option === value;
-                  return (
-                    <button
-                      key={option}
-                      type="button"
-                      role="option"
-                      aria-selected={selected}
-                      onClick={() => {
-                        onChange(option);
-                        closePopover();
-                      }}
-                      className={cn(
-                        "flex min-h-10 w-full items-center justify-between gap-3 rounded-[13px] px-3 py-2 text-right text-sm font-bold transition",
-                        selected
-                          ? "bg-violet-50 text-violet-700"
-                          : "text-slate-700 hover:bg-slate-50",
-                      )}
-                    >
-                      <span className="truncate">{option}</span>
-                      {selected ? <CheckCircle2 className="h-4 w-4 shrink-0" /> : null}
-                    </button>
-                  );
-                })
-              ) : (
-                <div className="rounded-[13px] bg-slate-50 px-3 py-4 text-center text-sm font-bold text-slate-400">
-                  موردی پیدا نشد
-                </div>
-              )}
-            </div>
-          </div>
-        </div>,
-        document.body,
-      )
-    : null;
-
-  return (
-    <div ref={rootRef} className="relative block text-right">
-      <span className="mb-2 block text-xs font-black text-slate-600">{label}</span>
-      <button
-        ref={triggerRef}
-        type="button"
-        disabled={disabled}
-        onClick={togglePopover}
-        className={cn(
-          "relative flex h-[54px] w-full items-center gap-3 rounded-[22px] border bg-white px-4 text-right shadow-[0_10px_28px_rgba(76,29,149,0.035)] transition focus-visible:outline-none focus-visible:ring-4",
-          disabled
-            ? "cursor-not-allowed border-slate-100 bg-slate-50/80 text-slate-300"
-            : "border-violet-100 hover:border-violet-200 focus-visible:border-violet-300 focus-visible:ring-violet-100",
-          open && !disabled && "border-violet-300 ring-4 ring-violet-100",
-        )}
-        aria-haspopup="listbox"
-        aria-expanded={open}
-      >
-        <Icon className={cn("h-5 w-5 shrink-0", disabled ? "text-slate-300" : "text-violet-600")} />
-        <span
-          className={cn(
-            "min-w-0 flex-1 truncate text-sm font-extrabold",
-            value ? "text-slate-700" : "text-slate-400",
-            disabled && "text-slate-300",
-          )}
-        >
-          {displayValue}
-        </span>
-        <ChevronDown className={cn("h-4 w-4 shrink-0 text-slate-400 transition", open && "rotate-180")} />
-      </button>
-      {popover}
-    </div>
-  );
-}
 
 function EmailAccountField({
   email,
@@ -1568,6 +1342,8 @@ export default function AccountDashboardPanel() {
     username: "",
     province: "",
     city: "",
+    address: "",
+    postalCode: "",
     bio: "",
   });
   const [savedForm, setSavedForm] = useState({
@@ -1575,6 +1351,8 @@ export default function AccountDashboardPanel() {
     username: "",
     province: "",
     city: "",
+    address: "",
+    postalCode: "",
     bio: "",
   });
   const [saving, setSaving] = useState(false);
@@ -1596,6 +1374,9 @@ export default function AccountDashboardPanel() {
     missing: [],
   });
   const [creatorVerificationBusy, setCreatorVerificationBusy] = useState(false);
+  const [settlementAccount, setSettlementAccount] = useState<{ iban: string; maskedIban: string; status: "loading" | "missing" | "pending" | "verified" | "rejected" }>({ iban: "", maskedIban: "", status: "loading" });
+  const [settlementIbanDraft, setSettlementIbanDraft] = useState("");
+  const [settlementBusy, setSettlementBusy] = useState(false);
   const [sessionActionBusy, setSessionActionBusy] = useState(false);
   const [sessionModalOpen, setSessionModalOpen] = useState(false);
   const [sessionsLoading, setSessionsLoading] = useState(false);
@@ -1641,6 +1422,8 @@ export default function AccountDashboardPanel() {
       username: user.username ?? "",
       province: location.province,
       city: location.city,
+      address: user.address ?? "",
+      postalCode: user.postalCode ?? "",
       bio: user.bio ?? "",
     };
     setForm(nextForm);
@@ -1696,8 +1479,10 @@ export default function AccountDashboardPanel() {
         .then((response) => response.json().catch(() => ({}))),
       fetch("/api/me/creator-verification", { credentials: "include" })
         .then((response) => response.json().catch(() => ({}))),
+      fetch("/api/me/settlement-account", { credentials: "include" })
+        .then((response) => response.json().catch(() => ({}))),
     ])
-      .then(([preferencePayload, verificationPayload]) => {
+      .then(([preferencePayload, verificationPayload, settlementPayload]) => {
         if (!active) return;
         if (preferencePayload.settings) {
           setSettings((current) => ({ ...current, ...preferencePayload.settings }));
@@ -1712,9 +1497,18 @@ export default function AccountDashboardPanel() {
         } else {
           setCreatorVerification({ state: "not_started", missing: [] });
         }
+        const settlementIban = typeof settlementPayload.iban === "string" ? settlementPayload.iban : "";
+        const settlementStatus = ["missing", "pending", "verified", "rejected"].includes(String(settlementPayload.status))
+          ? settlementPayload.status as "missing" | "pending" | "verified" | "rejected"
+          : "missing";
+        setSettlementAccount({ iban: settlementIban, maskedIban: typeof settlementPayload.maskedIban === "string" ? settlementPayload.maskedIban : "", status: settlementStatus });
+        setSettlementIbanDraft(settlementIban);
       })
       .catch(() => {
-        if (active) setCreatorVerification({ state: "not_started", missing: [] });
+        if (active) {
+          setCreatorVerification({ state: "not_started", missing: [] });
+          setSettlementAccount({ iban: "", maskedIban: "", status: "missing" });
+        }
       });
     return () => {
       active = false;
@@ -1727,6 +1521,8 @@ export default function AccountDashboardPanel() {
     || normalizeProfileValue(form.username) !== normalizeProfileValue(savedForm.username)
     || normalizeProfileValue(form.province) !== normalizeProfileValue(savedForm.province)
     || normalizeProfileValue(form.city) !== normalizeProfileValue(savedForm.city)
+    || normalizeProfileValue(form.address) !== normalizeProfileValue(savedForm.address)
+    || normalizeProfileValue(form.postalCode) !== normalizeProfileValue(savedForm.postalCode)
     || (form.bio ?? "") !== (savedForm.bio ?? "")
   );
 
@@ -1774,6 +1570,35 @@ export default function AccountDashboardPanel() {
       });
     } finally {
       setSettingBusy(null);
+    }
+  }
+
+  async function saveSettlementAccount() {
+    const iban = normalizeIranIban(settlementIbanDraft);
+    if (!isValidIranIban(iban)) {
+      showDashboardToast({ type: "error", title: "شماره شبا معتبر نیست", description: "شماره شبا باید با IR شروع شود و ۲۴ رقم معتبر داشته باشد." });
+      return;
+    }
+    setSettlementBusy(true);
+    try {
+      const response = await fetch("/api/me/settlement-account", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ iban }),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || !payload.ok) {
+        showDashboardToast({ type: "error", title: "حساب تسویه ذخیره نشد", description: payload.message || "چند لحظه بعد دوباره تلاش کن." });
+        return;
+      }
+      setSettlementAccount({ iban: payload.iban || iban, maskedIban: payload.maskedIban || "", status: payload.status || "pending" });
+      setSettlementIbanDraft(payload.iban || iban);
+      showDashboardToast({ type: "success", title: "حساب تسویه ثبت شد", description: payload.message || "شماره شبا برای بررسی ارسال شد." });
+    } catch {
+      showDashboardToast({ type: "error", title: "حساب تسویه ذخیره نشد", description: "اتصال را بررسی کن و دوباره تلاش کن." });
+    } finally {
+      setSettlementBusy(false);
     }
   }
 
@@ -1934,6 +1759,8 @@ export default function AccountDashboardPanel() {
           name: form.name,
           username: form.username,
           city: formatIranLocation(form.province, form.city),
+          address: form.address,
+          postalCode: form.postalCode,
           bio: form.bio,
           ...extra,
         }),
@@ -1956,6 +1783,8 @@ export default function AccountDashboardPanel() {
           username: savedUser.username ?? "",
           province: savedLocation.province,
           city: savedLocation.city,
+          address: savedUser.address ?? "",
+          postalCode: savedUser.postalCode ?? "",
           bio: savedUser.bio ?? "",
         };
         setForm(nextForm);
@@ -2445,6 +2274,36 @@ export default function AccountDashboardPanel() {
                 />
               </div>
 
+              <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_210px]">
+                <label className="block text-right">
+                  <span className="mb-2 block text-sm font-black text-slate-700">نشانی پیش‌فرض ارسال</span>
+                  <textarea
+                    dir="rtl"
+                    value={form.address}
+                    onChange={(event) => setForm((current) => ({ ...current, address: event.target.value }))}
+                    maxLength={800}
+                    rows={3}
+                    placeholder="خیابان، کوچه، پلاک، واحد و توضیحات لازم برای تحویل"
+                    className="min-h-[112px] w-full resize-none rounded-[24px] border border-violet-100 bg-white p-4 text-sm font-semibold leading-8 text-slate-700 outline-none transition focus:border-violet-300 focus:ring-4 focus:ring-violet-100"
+                  />
+                </label>
+                <label className="block text-right">
+                  <span className="mb-2 block text-sm font-black text-slate-700">کد پستی</span>
+                  <input
+                    dir="ltr"
+                    inputMode="numeric"
+                    value={form.postalCode}
+                    onChange={(event) => setForm((current) => ({ ...current, postalCode: toEnglishDigits(event.target.value).replace(/\D/g, "").slice(0, 10) }))}
+                    maxLength={10}
+                    placeholder="۱۰ رقم"
+                    className="h-[58px] w-full rounded-[20px] border border-violet-100 bg-white px-4 text-left text-sm font-black text-slate-700 outline-none transition focus:border-violet-300 focus:ring-4 focus:ring-violet-100"
+                  />
+                  <span className="mt-2 block text-xs font-bold leading-6 text-slate-400">در خرید هدیه فیزیکی می‌توانی این نشانی را انتخاب کنی یا نشانی تازه وارد کنی.</span>
+                </label>
+              </div>
+
+              <SavedAddressManager />
+
               <label className="block text-right">
                 <span className="mb-2 block text-sm font-black text-slate-700">
                   معرفی کوتاه
@@ -2501,6 +2360,31 @@ export default function AccountDashboardPanel() {
                 disabled={creatorVerification.state === "verified" || creatorVerification.state === "pending"}
                 icon={ShieldCheck}
               />
+              <div className="rounded-[24px] border border-violet-100 bg-white p-4 shadow-[0_10px_28px_rgba(76,29,149,0.035)]">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-black text-slate-900">حساب تسویه</p>
+                    <p className="mt-1 text-xs font-bold leading-6 text-slate-500">شماره شبا یک‌بار در حساب سازنده ثبت می‌شود و برای همه همراهی‌ها استفاده خواهد شد.</p>
+                  </div>
+                  <span className={cn("rounded-xl px-2.5 py-1 text-[11px] font-black", settlementAccount.status === "verified" ? "bg-emerald-50 text-emerald-700" : settlementAccount.status === "rejected" ? "bg-rose-50 text-rose-700" : "bg-amber-50 text-amber-700")}>
+                    {settlementAccount.status === "verified" ? "تأیید شده" : settlementAccount.status === "pending" ? "در حال بررسی" : settlementAccount.status === "rejected" ? "نیازمند اصلاح" : settlementAccount.status === "loading" ? "در حال دریافت" : "ثبت نشده"}
+                  </span>
+                </div>
+                <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+                  <input
+                    dir="ltr"
+                    value={settlementIbanDraft}
+                    onChange={(event) => setSettlementIbanDraft(normalizeIranIban(event.target.value))}
+                    maxLength={26}
+                    placeholder="IR000000000000000000000000"
+                    className="h-12 min-w-0 flex-1 rounded-2xl border border-violet-100 bg-white px-4 text-left text-sm font-black text-slate-700 outline-none transition focus:border-violet-300 focus:ring-4 focus:ring-violet-100"
+                  />
+                  <button type="button" onClick={() => void saveSettlementAccount()} disabled={settlementBusy || settlementAccount.status === "loading" || normalizeIranIban(settlementIbanDraft) === settlementAccount.iban} className="h-12 rounded-2xl bg-violet-700 px-5 text-xs font-black text-white transition hover:bg-violet-800 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400">
+                    {settlementBusy ? "در حال ذخیره…" : settlementAccount.iban ? "ثبت تغییر شبا" : "ثبت شبا"}
+                  </button>
+                </div>
+                {settlementAccount.maskedIban ? <p className="mt-2 text-xs font-bold text-slate-400">شماره ثبت‌شده: <span dir="ltr" className="font-black text-slate-600">{settlementAccount.maskedIban}</span></p> : null}
+              </div>
               <SettingsToggleRow
                 title="هشدار ایمیلی"
                 desc="اعلان‌های امنیتی و مالی مهم را روی ایمیل تأییدشده دریافت کن."

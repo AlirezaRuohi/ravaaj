@@ -134,11 +134,14 @@ LIMIT 100;
 -- 8) Campaign finance cache drift versus successful/refunded payments.
 WITH payment_rollup AS (
   SELECT c.id AS campaign_id,
-         COALESCE(SUM(p.amount) FILTER (WHERE p.status = 'success'), 0)::bigint AS expected_gross,
+         COALESCE(SUM(GREATEST(p.amount - COALESCE(o."rewardShippingCost", 0), 0)) FILTER (WHERE p.status = 'success'), 0)::bigint AS expected_gross,
+         COALESCE(SUM(COALESCE(o."rewardShippingCost", 0)) FILTER (WHERE p.status = 'success'), 0)::bigint AS expected_shipping,
          COUNT(DISTINCT COALESCE(p."userId", p.id)) FILTER (WHERE p.status = 'success')::bigint AS expected_supporters,
-         COALESCE(SUM(p.amount) FILTER (WHERE p.status = 'refunded'), 0)::bigint AS expected_refunded
+         COALESCE(SUM(GREATEST(p.amount - COALESCE(o."rewardShippingCost", 0), 0)) FILTER (WHERE p.status = 'refunded'), 0)::bigint AS expected_refunded,
+         COALESCE(SUM(COALESCE(o."rewardShippingCost", 0)) FILTER (WHERE p.status = 'refunded'), 0)::bigint AS expected_refunded_shipping
   FROM campaigns c
   LEFT JOIN payments p ON p."campaignId" = c.id
+  LEFT JOIN campaign_orders o ON o."paymentId" = p.id
   GROUP BY c.id
 ), expected AS (
   SELECT c.id,
@@ -149,8 +152,10 @@ WITH payment_rollup AS (
          c."platformFeeAmount",
          c."creatorNetAmount",
          r.expected_gross,
+         r.expected_shipping,
          r.expected_supporters,
          r.expected_refunded,
+         r.expected_refunded_shipping,
          CASE WHEN c."lifecycleStatus" IN ('successful','ended')
               THEN ROUND(r.expected_gross * GREATEST(0, LEAST(100, c."feePercent")) / 100.0)::bigint
               ELSE 0 END AS expected_fee
@@ -163,36 +168,47 @@ LEFT JOIN campaign_settlements s ON s."campaignId" = e.id
 WHERE e."currentAmount"::bigint <> e.expected_gross
    OR e."supporterCount"::bigint <> e.expected_supporters
    OR e."platformFeeAmount"::bigint <> e.expected_fee
-   OR e."creatorNetAmount"::bigint <> (CASE WHEN e."lifecycleStatus" IN ('successful','ended') THEN e.expected_gross - e.expected_fee ELSE 0 END)
+   OR e."creatorNetAmount"::bigint <> (CASE WHEN e."lifecycleStatus" IN ('successful','ended') THEN e.expected_gross - e.expected_fee + e.expected_shipping ELSE 0 END)
    OR COALESCE(s."grossAmount", 0)::bigint <> e.expected_gross
-   OR COALESCE(s."refundedAmount", 0)::bigint <> e.expected_refunded;
+   OR COALESCE(s."shippingAmount", 0)::bigint <> e.expected_shipping
+   OR COALESCE(s."payoutAmount", 0)::bigint <> GREATEST(0, e.expected_gross - e.expected_fee + e.expected_shipping)
+   OR COALESCE(s."refundedAmount", 0)::bigint <> e.expected_refunded
+   OR COALESCE(s."refundedShippingAmount", 0)::bigint <> e.expected_refunded_shipping;
 
 WITH payment_rollup AS (
   SELECT c.id AS campaign_id,
-         COALESCE(SUM(p.amount) FILTER (WHERE p.status = 'success'), 0)::bigint AS expected_gross,
+         COALESCE(SUM(GREATEST(p.amount - COALESCE(o."rewardShippingCost", 0), 0)) FILTER (WHERE p.status = 'success'), 0)::bigint AS expected_gross,
+         COALESCE(SUM(COALESCE(o."rewardShippingCost", 0)) FILTER (WHERE p.status = 'success'), 0)::bigint AS expected_shipping,
          COUNT(DISTINCT COALESCE(p."userId", p.id)) FILTER (WHERE p.status = 'success')::bigint AS expected_supporters,
-         COALESCE(SUM(p.amount) FILTER (WHERE p.status = 'refunded'), 0)::bigint AS expected_refunded
+         COALESCE(SUM(GREATEST(p.amount - COALESCE(o."rewardShippingCost", 0), 0)) FILTER (WHERE p.status = 'refunded'), 0)::bigint AS expected_refunded,
+         COALESCE(SUM(COALESCE(o."rewardShippingCost", 0)) FILTER (WHERE p.status = 'refunded'), 0)::bigint AS expected_refunded_shipping
   FROM campaigns c
   LEFT JOIN payments p ON p."campaignId" = c.id
+  LEFT JOIN campaign_orders o ON o."paymentId" = p.id
   GROUP BY c.id
 ), expected AS (
   SELECT c.id, c.slug, c."lifecycleStatus", c."currentAmount", c."supporterCount",
          c."platformFeeAmount", c."creatorNetAmount", r.expected_gross,
-         r.expected_supporters, r.expected_refunded,
+         r.expected_shipping, r.expected_supporters, r.expected_refunded, r.expected_refunded_shipping,
          CASE WHEN c."lifecycleStatus" IN ('successful','ended')
               THEN ROUND(r.expected_gross * GREATEST(0, LEAST(100, c."feePercent")) / 100.0)::bigint
               ELSE 0 END AS expected_fee
   FROM campaigns c JOIN payment_rollup r ON r.campaign_id = c.id
 )
-SELECT e.*, s."grossAmount" AS settlement_gross, s."refundedAmount" AS settlement_refunded
+SELECT e.*, s."grossAmount" AS settlement_gross, s."shippingAmount" AS settlement_shipping,
+       s."payoutAmount" AS settlement_payout, s."refundedAmount" AS settlement_refunded,
+       s."refundedShippingAmount" AS settlement_refunded_shipping
 FROM expected e
 LEFT JOIN campaign_settlements s ON s."campaignId" = e.id
 WHERE e."currentAmount"::bigint <> e.expected_gross
    OR e."supporterCount"::bigint <> e.expected_supporters
    OR e."platformFeeAmount"::bigint <> e.expected_fee
-   OR e."creatorNetAmount"::bigint <> (CASE WHEN e."lifecycleStatus" IN ('successful','ended') THEN e.expected_gross - e.expected_fee ELSE 0 END)
+   OR e."creatorNetAmount"::bigint <> (CASE WHEN e."lifecycleStatus" IN ('successful','ended') THEN e.expected_gross - e.expected_fee + e.expected_shipping ELSE 0 END)
    OR COALESCE(s."grossAmount", 0)::bigint <> e.expected_gross
+   OR COALESCE(s."shippingAmount", 0)::bigint <> e.expected_shipping
+   OR COALESCE(s."payoutAmount", 0)::bigint <> GREATEST(0, e.expected_gross - e.expected_fee + e.expected_shipping)
    OR COALESCE(s."refundedAmount", 0)::bigint <> e.expected_refunded
+   OR COALESCE(s."refundedShippingAmount", 0)::bigint <> e.expected_refunded_shipping
 ORDER BY e.slug
 LIMIT 100;
 

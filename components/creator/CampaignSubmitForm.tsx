@@ -23,6 +23,7 @@ import {
   Image as ImageIcon,
   Images,
   Info,
+  Pencil,
   Loader2,
   Rocket,
   Send,
@@ -35,6 +36,7 @@ import {
 } from "lucide-react";
 import { showDashboardToast } from "@/components/dashboard/DashboardToast";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
+import { DEFAULT_CAMPAIGN_FEE_PERCENT } from "@/lib/campaign-platform-constants";
 import {
   CAMPAIGN_CATEGORIES,
   CAMPAIGN_DURATION_OPTIONS,
@@ -42,13 +44,21 @@ import {
   CAMPAIGN_STAGE_OPTIONS,
   CAMPAIGN_TYPE_OPTIONS,
   campaignStageLabel,
-  isValidIranIban,
   normalizeDigits,
-  normalizeIranIban,
   type CampaignFundingModel,
   type CampaignStage,
   type CampaignType as CampaignTypeValue,
 } from "@/lib/campaign-taxonomy";
+import {
+  CAMPAIGN_PAYMENT_MAX,
+  CAMPAIGN_PAYMENT_MIN,
+  campaignAllowedRewardKinds,
+  campaignFundingPolicyText,
+  campaignStageTypeWarning,
+  campaignTypeRequiresProduct,
+  defaultFundingModelForCampaignType,
+  validateCampaignFinancialTerms,
+} from "@/lib/campaign-rules";
 
 type FundingModel = CampaignFundingModel;
 type CampaignType = CampaignTypeValue;
@@ -66,12 +76,18 @@ type CampaignSubmitFormProps = {
 interface Reward {
   id: number | string;
   title: string;
-  minAmount: string;
+  amount: string;
   description: string;
   limit: string;
   kind: "physical" | "digital" | "service" | "access" | "donation";
+  deliveryEstimate: string;
+  deliveryMethod: "shipping" | "pickup" | "digital";
   requiresShipping: boolean;
+  perUserLimit: string;
+  shippingCost: string;
+  pickupInstructions: string;
 }
+
 
 interface CampaignMediaItem {
   id: string;
@@ -88,7 +104,6 @@ interface CampaignForm {
   subtitle: string;
   category: string;
   stage: CampaignStage;
-  gift: string;
   coverImageUrl: string;
   coverImageName: string;
   gallery: CampaignMediaItem[];
@@ -99,7 +114,8 @@ interface CampaignForm {
   campaignType: CampaignType;
   fundingModel: FundingModel;
   goalAmount: string;
-  minPledge: string;
+  allowOpenSupport: boolean;
+  openSupportMinAmount: string;
   durationDays: string;
   pitch: string;
   whyNow: string;
@@ -107,7 +123,6 @@ interface CampaignForm {
   refundPolicy: string;
   deliveryDate: string;
   rewards: Reward[];
-  bankAccountIban: string;
   agreeTerms: boolean;
 }
 
@@ -117,7 +132,6 @@ const INITIAL: CampaignForm = {
   subtitle: "",
   category: "",
   stage: "prototype",
-  gift: "",
   coverImageUrl: "",
   coverImageName: "",
   gallery: [],
@@ -126,9 +140,10 @@ const INITIAL: CampaignForm = {
   productId: "",
   needSlug: "",
   campaignType: "pre-access",
-  fundingModel: "all-or-nothing",
+  fundingModel: "keep-what-you-raise",
   goalAmount: "",
-  minPledge: "",
+  allowOpenSupport: false,
+  openSupportMinAmount: "",
   durationDays: "30",
   pitch: "",
   whyNow: "",
@@ -136,7 +151,6 @@ const INITIAL: CampaignForm = {
   refundPolicy: "",
   deliveryDate: "",
   rewards: [],
-  bankAccountIban: "",
   agreeTerms: false,
 };
 
@@ -144,17 +158,17 @@ const CAMPAIGN_TYPES: { key: CampaignType; label: string; description: string; i
   key: item.value,
   label: item.label,
   description: item.description,
-  icon: [Rocket, CalendarCheck, Heart][index] ?? Rocket,
+  icon: [Rocket, CalendarCheck, Heart, Heart][index] ?? Rocket,
 }));
 
 const FUNDING_MODELS = CAMPAIGN_FUNDING_OPTIONS.map((item) => ({ key: item.value, label: item.label, description: item.description }));
 const DURATION_OPTIONS = CAMPAIGN_DURATION_OPTIONS.map(String);
 
 const STEPS = [
-  { label: "معرفی همراهی", description: "عنوان، دسته، مرحله و کاور", icon: Rocket },
-  { label: "مدل و هدف", description: "نوع همراهی، هدف مالی و زمان", icon: CalendarCheck },
-  { label: "روایت و هدیه", description: "Pitch، ریسک‌ها، هدیه و شبا", icon: Gift },
-  { label: "بررسی و ارسال", description: "مرور نهایی و قوانین", icon: CheckCircle2 },
+  { label: "معرفی همراهی", description: "عنوان، دسته، مرحله و کاور الزامی", icon: Rocket },
+  { label: "مدل و هدف", description: "نوع همراهی، هدف و حمایت آزاد", icon: CalendarCheck },
+  { label: "روایت و سطح‌ها", description: "روایت، سطح‌های همراهی و تسویه", icon: Gift },
+  { label: "بررسی و ارسال", description: "مرور قرارداد مالی و قوانین", icon: CheckCircle2 },
 ] as const;
 
 function cn(...classes: Array<string | false | null | undefined>) {
@@ -403,16 +417,97 @@ function StepBar({ step, onStepClick, canNavigateTo }: { step: number; onStepCli
   );
 }
 
-function RewardsManager({ rewards, setRewards, disabled = false }: { rewards: Reward[]; setRewards: (rewards: Reward[]) => void; disabled?: boolean }) {
+function RewardsManager({ rewards, setRewards, campaignType, disabled = false }: { rewards: Reward[]; setRewards: (rewards: Reward[]) => void; campaignType: CampaignType; disabled?: boolean }) {
   const [adding, setAdding] = useState(false);
-  const [draft, setDraft] = useState<Omit<Reward, "id">>({ title: "", minAmount: "", description: "", limit: "", kind: "physical", requiresShipping: true });
+  const [editingId, setEditingId] = useState<Reward["id"] | null>(null);
+  const allowedKinds = campaignAllowedRewardKinds(campaignType);
+  const initialKind = (allowedKinds.find((kind) => kind !== "donation") ?? allowedKinds[0] ?? "digital") as Reward["kind"];
+  const emptyDraft = (kind: Reward["kind"] = initialKind): Omit<Reward, "id"> => ({
+    title: "",
+    amount: "",
+    description: "",
+    limit: "",
+    kind,
+    deliveryEstimate: "",
+    deliveryMethod: kind === "physical" ? "shipping" : "digital",
+    requiresShipping: kind === "physical",
+    perUserLimit: "",
+    shippingCost: "",
+    pickupInstructions: "",
+  });
+  const [draft, setDraft] = useState<Omit<Reward, "id">>(() => emptyDraft());
+  const [draftError, setDraftError] = useState("");
+
+  function resetDraft() {
+    const kind = (allowedKinds.find((item) => item !== "donation") ?? allowedKinds[0] ?? "digital") as Reward["kind"];
+    setDraft(emptyDraft(kind));
+    setEditingId(null);
+    setDraftError("");
+  }
+
+  function startEdit(reward: Reward) {
+    setDraft({
+      title: reward.title,
+      amount: reward.amount,
+      description: reward.description,
+      limit: reward.limit,
+      kind: reward.kind,
+      deliveryEstimate: reward.deliveryEstimate,
+      deliveryMethod: reward.deliveryMethod,
+      requiresShipping: reward.requiresShipping,
+      perUserLimit: reward.perUserLimit,
+      shippingCost: reward.shippingCost,
+      pickupInstructions: reward.pickupInstructions,
+    });
+    setEditingId(reward.id);
+    setDraftError("");
+    setAdding(true);
+  }
 
   function saveReward() {
-    if (!draft.title.trim() || !draft.minAmount.trim()) return;
-    setRewards([...rewards, { ...draft, title: draft.title.trim(), minAmount: draft.minAmount.trim(), id: Date.now() }]);
-    setDraft({ title: "", minAmount: "", description: "", limit: "", kind: "physical", requiresShipping: true });
+    const amount = Number(normalizeDigits(draft.amount).replace(/\D/g, ""));
+    const limit = Number(normalizeDigits(draft.limit).replace(/\D/g, "")) || 0;
+    const perUserLimit = Number(normalizeDigits(draft.perUserLimit).replace(/\D/g, "")) || 0;
+    const shippingCost = draft.kind === "physical" && draft.deliveryMethod === "shipping"
+      ? Number(normalizeDigits(draft.shippingCost).replace(/\D/g, "")) || 0
+      : 0;
+    if (!draft.title.trim()) return setDraftError("عنوان سطح همراهی را وارد کن.");
+    if (amount < CAMPAIGN_PAYMENT_MIN || amount > CAMPAIGN_PAYMENT_MAX) return setDraftError("مبلغ سطح باید بین ۱۰ هزار تا یک میلیارد تومان باشد.");
+    if (amount + shippingCost > CAMPAIGN_PAYMENT_MAX) return setDraftError("مجموع مبلغ سطح و هزینه ارسال نمی‌تواند بیشتر از یک میلیارد تومان باشد.");
+    if (rewards.some((reward) => reward.id !== editingId && Number(reward.amount) === amount)) return setDraftError("یک سطح دیگر با همین مبلغ وجود دارد.");
+    if (!allowedKinds.includes(draft.kind)) return setDraftError("نوع مزیت با نوع همراهی انتخاب‌شده سازگار نیست.");
+    if (draft.kind !== "donation" && !draft.deliveryEstimate.trim()) return setDraftError("زمان یا بازه تحویل این سطح را وارد کن.");
+    if (limit > 0 && perUserLimit > limit) return setDraftError("محدودیت هر کاربر نمی‌تواند از ظرفیت کل بیشتر باشد.");
+    if (draft.kind === "physical" && draft.deliveryMethod === "pickup" && draft.pickupInstructions.trim().length < 5) return setDraftError("محل و توضیحات تحویل حضوری را کامل وارد کن.");
+    const deliveryMethod = draft.kind === "physical" ? draft.deliveryMethod : "digital";
+    const normalized: Reward = {
+      ...draft,
+      title: draft.title.trim(),
+      amount: String(amount),
+      description: draft.description.trim(),
+      limit: limit > 0 ? String(limit) : "",
+      perUserLimit: perUserLimit > 0 ? String(perUserLimit) : "",
+      shippingCost: shippingCost > 0 ? String(shippingCost) : "",
+      pickupInstructions: deliveryMethod === "pickup" ? draft.pickupInstructions.trim() : "",
+      deliveryEstimate: draft.deliveryEstimate.trim(),
+      deliveryMethod,
+      requiresShipping: draft.kind === "physical" && deliveryMethod === "shipping",
+      id: editingId ?? Date.now(),
+    };
+    const next = editingId == null
+      ? [...rewards, normalized]
+      : rewards.map((reward) => reward.id === editingId ? normalized : reward);
+    setRewards(next.sort((left, right) => Number(left.amount) - Number(right.amount)));
+    resetDraft();
     setAdding(false);
   }
+
+  const kindOptions = [
+    { value: "physical", label: "کالای فیزیکی" },
+    { value: "digital", label: "فایل یا محصول دیجیتال" },
+    { value: "service", label: "خدمت" },
+    { value: "access", label: "دسترسی/عضویت" },
+  ].filter((option) => allowedKinds.includes(option.value as Reward["kind"]));
 
   return (
     <div className="space-y-3">
@@ -422,66 +517,53 @@ function RewardsManager({ rewards, setRewards, disabled = false }: { rewards: Re
             <div key={reward.id} className="flex items-start justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-4">
               <div>
                 <p className="text-sm font-black text-slate-900">{reward.title}</p>
-                <p className="mt-1 text-xs font-bold text-slate-500">
-                  حداقل {Number(reward.minAmount).toLocaleString("fa-IR")} تومان{reward.limit ? ` — ${Number(reward.limit).toLocaleString("fa-IR")} عدد` : ""}
-                </p>
-                <p className="mt-1 text-[11px] font-black text-violet-600">{reward.kind === "physical" ? "فیزیکی" : reward.kind === "digital" ? "دیجیتال" : reward.kind === "service" ? "خدمت" : reward.kind === "access" ? "دسترسی" : "بدون هدیه"}{reward.requiresShipping ? " — نیازمند ارسال" : " — بدون آدرس پستی"}</p>
+                <p className="mt-1 text-xs font-bold text-slate-500">{Number(reward.amount).toLocaleString("fa-IR")} تومان{reward.limit ? ` — ظرفیت ${Number(reward.limit).toLocaleString("fa-IR")} سفارش` : " — ظرفیت نامحدود"}{reward.perUserLimit ? ` — حداکثر ${Number(reward.perUserLimit).toLocaleString("fa-IR")} سفارش برای هر کاربر` : ""}</p>
+                <p className="mt-1 text-[11px] font-black text-violet-600">{reward.kind === "physical" ? "فیزیکی" : reward.kind === "digital" ? "دیجیتال" : reward.kind === "service" ? "خدمت" : "دسترسی"}{reward.kind === "physical" ? (reward.requiresShipping ? ` — ارسال پستی${reward.shippingCost ? ` (${Number(reward.shippingCost).toLocaleString("fa-IR")} تومان)` : " رایگان"}` : " — تحویل حضوری") : " — بدون آدرس پستی"}</p>
+                {reward.deliveryEstimate ? <p className="mt-1 text-xs font-bold text-slate-500">تحویل: {reward.deliveryEstimate}</p> : null}
+                {reward.pickupInstructions ? <p className="mt-1 text-xs font-bold leading-6 text-slate-500">محل تحویل: {reward.pickupInstructions}</p> : null}
                 {reward.description ? <p className="mt-1 text-xs font-bold leading-6 text-slate-500">{reward.description}</p> : null}
               </div>
-              <button type="button" disabled={disabled} onClick={() => setRewards(rewards.filter((item) => item.id !== reward.id))} className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-white text-slate-400 ring-1 ring-slate-100 transition hover:bg-rose-50 hover:text-rose-500 disabled:cursor-not-allowed disabled:opacity-40">
-                <X className="h-4 w-4" />
-              </button>
+              <div className="flex shrink-0 gap-1.5">
+                <button type="button" disabled={disabled} onClick={() => startEdit(reward)} className="grid h-8 w-8 place-items-center rounded-xl bg-white text-violet-600 ring-1 ring-violet-100 transition hover:bg-violet-50 disabled:cursor-not-allowed disabled:opacity-40" aria-label="ویرایش سطح"><Pencil className="h-4 w-4" /></button>
+                <button type="button" disabled={disabled} onClick={() => setRewards(rewards.filter((item) => item.id !== reward.id))} className="grid h-8 w-8 place-items-center rounded-xl bg-white text-slate-400 ring-1 ring-slate-100 transition hover:bg-rose-50 hover:text-rose-500 disabled:cursor-not-allowed disabled:opacity-40" aria-label="حذف سطح"><X className="h-4 w-4" /></button>
+              </div>
             </div>
           ))}
         </div>
-      ) : null}
+      ) : <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-5 text-center text-xs font-bold leading-6 text-slate-500">هنوز سطحی تعریف نشده است. اگر فقط حمایت آزاد می‌پذیری، لازم نیست سطح هدیه بسازی.</div>}
 
       {adding ? (
         <div className="rounded-3xl border border-violet-200 bg-violet-50/70 p-4 ring-1 ring-violet-100">
+          <p className="mb-3 text-sm font-black text-violet-900">{editingId == null ? "سطح جدید" : "ویرایش سطح همراهی"}</p>
           <div className="grid gap-3 sm:grid-cols-2">
-            <div>
-              <FieldLabel required>عنوان هدیه</FieldLabel>
-              <TextInput value={draft.title} onChange={(title) => setDraft((current) => ({ ...current, title }))} placeholder="مثلاً دسترسی زودهنگام" />
-            </div>
-            <div>
-              <FieldLabel required>حداقل مبلغ</FieldLabel>
-              <AmountInput value={draft.minAmount} onChange={(minAmount) => setDraft((current) => ({ ...current, minAmount }))} placeholder="۵۰۰۰۰" />
-            </div>
+            <div><FieldLabel required>عنوان سطح</FieldLabel><TextInput value={draft.title} onChange={(title) => setDraft((current) => ({ ...current, title }))} placeholder="مثلاً دسترسی زودهنگام" /></div>
+            <div><FieldLabel required>مبلغ این سطح</FieldLabel><AmountInput value={draft.amount} onChange={(amount) => setDraft((current) => ({ ...current, amount }))} placeholder="۵۰۰۰۰" /></div>
           </div>
-          <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_160px]">
-            <div>
-              <FieldLabel>توضیح هدیه</FieldLabel>
-              <TextInput value={draft.description} onChange={(description) => setDraft((current) => ({ ...current, description }))} placeholder="حامی چه چیزی دریافت می‌کند؟" />
-            </div>
-            <div>
-              <FieldLabel>محدودیت تعداد</FieldLabel>
-              <TextInput value={draft.limit} onChange={(limit) => setDraft((current) => ({ ...current, limit: normalizeDigits(limit).replace(/\D/g, "") }))} placeholder="۵۰" dir="ltr" />
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            <div><FieldLabel>توضیح مزیت</FieldLabel><TextInput value={draft.description} onChange={(description) => setDraft((current) => ({ ...current, description }))} placeholder="حامی دقیقاً چه چیزی دریافت می‌کند؟" /></div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div><FieldLabel>ظرفیت کل</FieldLabel><TextInput value={draft.limit} onChange={(limit) => setDraft((current) => ({ ...current, limit: normalizeDigits(limit).replace(/\D/g, "") }))} placeholder="خالی = نامحدود" dir="ltr" /></div>
+              <div><FieldLabel>محدودیت هر کاربر</FieldLabel><TextInput value={draft.perUserLimit} onChange={(perUserLimit) => setDraft((current) => ({ ...current, perUserLimit: normalizeDigits(perUserLimit).replace(/\D/g, "") }))} placeholder="خالی = بدون محدودیت" dir="ltr" /></div>
             </div>
           </div>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
-            <div>
-              <FieldLabel required>نوع هدیه</FieldLabel>
-              <SelectInput value={draft.kind} onChange={(kind) => setDraft((current) => ({ ...current, kind: kind as Reward["kind"], requiresShipping: kind === "physical" }))} options={[
-                { value: "physical", label: "کالای فیزیکی" }, { value: "digital", label: "فایل یا محصول دیجیتال" }, { value: "service", label: "خدمت" }, { value: "access", label: "دسترسی/عضویت" }, { value: "donation", label: "همراهی بدون هدیه" },
-              ]} />
-            </div>
-            <label className="mt-6 flex h-12 cursor-pointer items-center gap-3 rounded-2xl border border-violet-100 bg-white px-4 text-xs font-black text-slate-600">
-              <input type="checkbox" checked={draft.requiresShipping} disabled={draft.kind !== "physical"} onChange={(event) => setDraft((current) => ({ ...current, requiresShipping: event.target.checked }))} className="accent-violet-700" /> نیازمند آدرس و ارسال پستی
-            </label>
+            <div><FieldLabel required>نوع مزیت</FieldLabel><SelectInput value={draft.kind} onChange={(kind) => setDraft((current) => ({ ...current, kind: kind as Reward["kind"], deliveryMethod: kind === "physical" ? "shipping" : "digital", requiresShipping: kind === "physical", shippingCost: "", pickupInstructions: "" }))} options={kindOptions} /></div>
+            {draft.kind === "physical" ? <div><FieldLabel required>روش تحویل</FieldLabel><SelectInput value={draft.deliveryMethod} onChange={(deliveryMethod) => setDraft((current) => ({ ...current, deliveryMethod: deliveryMethod as Reward["deliveryMethod"], requiresShipping: deliveryMethod === "shipping", shippingCost: deliveryMethod === "shipping" ? current.shippingCost : "", pickupInstructions: deliveryMethod === "pickup" ? current.pickupInstructions : "" }))} options={[{ value: "shipping", label: "ارسال پستی — دریافت آدرس در پرداخت" }, { value: "pickup", label: "تحویل حضوری — بدون آدرس پستی" }]} /></div> : <div><FieldLabel required>زمان یا بازه تحویل</FieldLabel><TextInput value={draft.deliveryEstimate} onChange={(deliveryEstimate) => setDraft((current) => ({ ...current, deliveryEstimate }))} placeholder="مثلاً دو هفته پس از پایان همراهی" maxLength={160} /></div>}
           </div>
+          {draft.kind === "physical" ? (
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              <div><FieldLabel required>زمان یا بازه تحویل</FieldLabel><TextInput value={draft.deliveryEstimate} onChange={(deliveryEstimate) => setDraft((current) => ({ ...current, deliveryEstimate }))} placeholder="مثلاً ارسال از نیمه مهر" maxLength={160} /></div>
+              {draft.deliveryMethod === "shipping" ? <div><FieldLabel>هزینه ارسال</FieldLabel><AmountInput value={draft.shippingCost} onChange={(shippingCost) => setDraft((current) => ({ ...current, shippingCost }))} placeholder="خالی یا صفر = ارسال رایگان" /></div> : <div><FieldLabel required>محل و شرایط تحویل حضوری</FieldLabel><TextInput value={draft.pickupInstructions} onChange={(pickupInstructions) => setDraft((current) => ({ ...current, pickupInstructions }))} placeholder="مثلاً تهران، میدان ونک، هماهنگی تلفنی" maxLength={500} /></div>}
+            </div>
+          ) : null}
+          {draftError ? <p className="mt-3 rounded-2xl bg-rose-50 px-3 py-2 text-xs font-black text-rose-600 ring-1 ring-rose-100">{draftError}</p> : null}
           <div className="mt-4 flex flex-wrap gap-2">
-            <button type="button" onClick={saveReward} disabled={!draft.title || !draft.minAmount} className="inline-flex h-11 items-center justify-center rounded-2xl bg-violet-700 px-5 text-xs font-black text-white transition hover:bg-violet-800 disabled:cursor-not-allowed disabled:bg-slate-300">
-              ذخیره هدیه
-            </button>
-            <button type="button" onClick={() => setAdding(false)} className="inline-flex h-11 items-center justify-center rounded-2xl bg-white px-4 text-xs font-black text-slate-600 ring-1 ring-slate-200 transition hover:bg-slate-50">
-              انصراف
-            </button>
+            <button type="button" onClick={saveReward} className="inline-flex h-11 items-center justify-center rounded-2xl bg-violet-700 px-5 text-xs font-black text-white transition hover:bg-violet-800">{editingId == null ? "ذخیره سطح" : "ثبت ویرایش"}</button>
+            <button type="button" onClick={() => { resetDraft(); setAdding(false); }} className="inline-flex h-11 items-center justify-center rounded-2xl bg-white px-4 text-xs font-black text-slate-600 ring-1 ring-slate-200 transition hover:bg-slate-50">انصراف</button>
           </div>
         </div>
       ) : (
-        <button type="button" disabled={disabled} onClick={() => setAdding(true)} className="inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-violet-200 bg-violet-50/60 py-3 text-sm font-black text-violet-700 transition hover:bg-violet-50 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400">
-          <Gift className="h-4 w-4" /> افزودن هدیه همراهی
-        </button>
+        <button type="button" disabled={disabled || campaignType === "donation"} onClick={() => { resetDraft(); setAdding(true); }} className="inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-violet-200 bg-violet-50/60 py-3 text-sm font-black text-violet-700 transition hover:bg-violet-50 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400"><Gift className="h-4 w-4" /> {campaignType === "donation" ? "حمایت بدون هدیه سطح جداگانه ندارد" : "افزودن سطح همراهی"}</button>
       )}
     </div>
   );
@@ -537,7 +619,7 @@ export default function CampaignSubmitForm({
   const [uploadError, setUploadError] = useState("");
   const [error, setError] = useState("");
   const [financialTermsLocked, setFinancialTermsLocked] = useState(false);
-  const [initialDeliveryDate, setInitialDeliveryDate] = useState("");
+  const [settlementAccount, setSettlementAccount] = useState<{ status: "loading" | "missing" | "pending" | "verified" | "rejected"; maskedIban: string }>({ status: "loading", maskedIban: "" });
   const sourceNeedSlug = (needSlugProp ?? "").trim();
 
 
@@ -546,12 +628,13 @@ export default function CampaignSubmitForm({
     Promise.all([
       fetch("/api/me/products", { credentials: "include", cache: "no-store" }).then((response) => response.json()),
       fetch("/api/me/needs", { credentials: "include", cache: "no-store" }).then((response) => response.json()),
+      fetch("/api/me/settlement-account", { credentials: "include", cache: "no-store" }).then((response) => response.json().catch(() => ({}))),
     ])
-      .then(([productData, needData]) => {
+      .then(([productData, needData, settlementData]) => {
         if (!active) return;
         const products = Array.isArray(productData?.products) ? productData.products : [];
         setAvailableProducts(products
-          .filter((product: { status?: string }) => product.status === "approved" || product.status === "published")
+          .filter((product: { status?: string }) => !["removed", "rejected"].includes(String(product.status ?? "")))
           .map((product: { slug?: string; title?: string }) => ({ slug: String(product.slug ?? ""), title: String(product.title ?? "") }))
           .filter((product: { slug: string; title: string }) => product.slug && product.title));
         const needs = Array.isArray(needData?.needs) ? needData.needs : [];
@@ -559,8 +642,12 @@ export default function CampaignSubmitForm({
           .filter((need: { status?: string; allowPublic?: boolean }) => (need.status === "approved" || need.status === "published") && need.allowPublic !== false)
           .map((need: { slug?: string; title?: string }) => ({ slug: String(need.slug ?? ""), title: String(need.title ?? "") }))
           .filter((need: { slug: string; title: string }) => need.slug && need.title));
+        const settlementStatus = ["missing", "pending", "verified", "rejected"].includes(String(settlementData?.status))
+          ? settlementData.status as "missing" | "pending" | "verified" | "rejected"
+          : "missing";
+        setSettlementAccount({ status: settlementStatus, maskedIban: typeof settlementData?.maskedIban === "string" ? settlementData.maskedIban : "" });
       })
-      .catch(() => {});
+      .catch(() => setSettlementAccount({ status: "missing", maskedIban: "" }));
     return () => { active = false; };
   }, []);
 
@@ -585,14 +672,12 @@ export default function CampaignSubmitForm({
         if (!active || !campaign) return;
         const loadedDeliveryDate = campaign.deliveryDate ? String(campaign.deliveryDate).slice(0, 10) : "";
         setFinancialTermsLocked(Boolean(campaign.financialTermsLocked));
-        setInitialDeliveryDate(loadedDeliveryDate);
         setForm({
           title: campaign.title ?? "",
           slug: campaign.slug ?? editSlug,
           subtitle: campaign.subtitle ?? "",
           category: campaign.category ?? "",
           stage: campaign.stage ?? "prototype",
-          gift: campaign.gift ?? "",
           coverImageUrl: campaign.image ?? "",
           coverImageName: "",
           gallery: Array.isArray(campaign.gallery) ? campaign.gallery : [],
@@ -603,7 +688,8 @@ export default function CampaignSubmitForm({
           campaignType: campaign.campaignType ?? "pre-access",
           fundingModel: campaign.fundingModel ?? "all-or-nothing",
           goalAmount: String(campaign.targetAmount || ""),
-          minPledge: String(campaign.minPledge || ""),
+          allowOpenSupport: Boolean(campaign.allowOpenSupport),
+          openSupportMinAmount: String(campaign.openSupportMinAmount || campaign.minPledge || ""),
           durationDays: String(campaign.durationDays || 30),
           pitch: campaign.description ?? "",
           whyNow: campaign.whyNow ?? "",
@@ -613,13 +699,17 @@ export default function CampaignSubmitForm({
           rewards: Array.isArray(campaign.rewards) ? campaign.rewards.map((reward: Record<string, unknown>, index: number) => ({
             id: String(reward.id ?? Date.now() + index),
             title: String(reward.title ?? ""),
-            minAmount: String(reward.minAmount ?? ""),
+            amount: String(reward.amount ?? reward.minAmount ?? ""),
             description: String(reward.description ?? ""),
             limit: reward.limit ? String(reward.limit) : "",
             kind: (["physical", "digital", "service", "access", "donation"].includes(String(reward.kind)) ? String(reward.kind) : "physical") as Reward["kind"],
+            deliveryEstimate: String(reward.deliveryEstimate ?? reward.delivery ?? ""),
+            deliveryMethod: String(reward.kind ?? "physical") === "physical" && reward.requiresShipping === false ? "pickup" : String(reward.kind ?? "physical") === "physical" ? "shipping" : "digital",
             requiresShipping: reward.requiresShipping === undefined ? String(reward.kind ?? "physical") === "physical" : Boolean(reward.requiresShipping),
+            perUserLimit: reward.perUserLimit ? String(reward.perUserLimit) : "",
+            shippingCost: reward.shippingCost ? String(reward.shippingCost) : "",
+            pickupInstructions: String(reward.pickupInstructions ?? ""),
           })) : [],
-          bankAccountIban: campaign.bankAccountIban ?? "",
           agreeTerms: true,
         });
       })
@@ -637,10 +727,41 @@ export default function CampaignSubmitForm({
   const resolvedSuccessSecondaryHref = resolvedNeedSlug ? "/me?view=campaigns" : successSecondaryHref;
   const resolvedSuccessSecondaryLabel = resolvedNeedSlug ? "همراهی‌های من" : successSecondaryLabel;
   const topRef = useRef<HTMLDivElement>(null);
+  const stageTypeWarning = useMemo(() => campaignStageTypeWarning(form.stage, form.campaignType), [form.campaignType, form.stage]);
+  const fundingSetupValidation = useMemo(() => validateCampaignFinancialTerms({
+    campaignType: form.campaignType,
+    fundingModel: form.fundingModel,
+    targetAmount: form.goalAmount,
+    allowOpenSupport: form.allowOpenSupport,
+    openSupportMinAmount: form.openSupportMinAmount,
+    rewards: [],
+    requireRewards: false,
+    hasProduct: Boolean(form.productId.trim()),
+  }), [form.allowOpenSupport, form.campaignType, form.fundingModel, form.goalAmount, form.openSupportMinAmount, form.productId, form.rewards]);
+
+  const financialValidation = useMemo(() => validateCampaignFinancialTerms({
+    campaignType: form.campaignType,
+    fundingModel: form.fundingModel,
+    targetAmount: form.goalAmount,
+    allowOpenSupport: form.allowOpenSupport,
+    openSupportMinAmount: form.openSupportMinAmount,
+    rewards: form.rewards,
+    hasProduct: Boolean(form.productId.trim()),
+  }), [form.allowOpenSupport, form.campaignType, form.fundingModel, form.goalAmount, form.openSupportMinAmount, form.productId, form.rewards]);
+
   const formCompletion = useMemo(() => {
-    const checks = [form.title.trim(), form.subtitle.trim(), form.category.trim(), form.coverImageUrl.trim(), form.goalAmount, form.pitch.trim().length >= 30, form.bankAccountIban.trim(), form.rewards.length || form.gift.trim()];
+    const checks = [
+      form.title.trim().length >= 4,
+      Boolean(form.category.trim()),
+      Boolean(form.coverImageUrl.trim()),
+      financialValidation.ok,
+      Boolean(form.durationDays),
+      form.pitch.trim().length >= 30,
+      form.campaignType !== "pre-order" || Boolean(form.deliveryDate),
+      form.agreeTerms,
+    ];
     return Math.round((checks.filter(Boolean).length / checks.length) * 100);
-  }, [form]);
+  }, [financialValidation.ok, form]);
 
 
   useEffect(() => {
@@ -652,27 +773,37 @@ export default function CampaignSubmitForm({
     setForm((current) => ({ ...current, ...patchValue }));
   }
 
-  const todayIso = useMemo(() => {
-    const now = new Date();
-    const local = new Date(now.getTime() - now.getTimezoneOffset() * 60_000);
+  function selectCampaignType(nextType: CampaignType) {
+    if (financialTermsLocked || nextType === form.campaignType) return;
+    const allowed = campaignAllowedRewardKinds(nextType);
+    const incompatible = form.rewards.filter((reward) => !allowed.includes(reward.kind));
+    if (incompatible.length) {
+      const confirmed = window.confirm(`با تغییر نوع همراهی، ${incompatible.length.toLocaleString("fa-IR")} سطح ناسازگار حذف می‌شود. ادامه می‌دهی؟`);
+      if (!confirmed) return;
+    }
+    patch({
+      campaignType: nextType,
+      fundingModel: defaultFundingModelForCampaignType(nextType),
+      allowOpenSupport: nextType === "donation" ? true : form.allowOpenSupport,
+      rewards: incompatible.length ? form.rewards.filter((reward) => allowed.includes(reward.kind)) : form.rewards,
+    });
+  }
+
+  const deliveryMinDate = useMemo(() => {
+    const days = Math.max(1, Number(form.durationDays) || 30);
+    const date = new Date();
+    date.setDate(date.getDate() + days);
+    const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
     return local.toISOString().slice(0, 10);
-  }, []);
-  const estimatedEndIso = useMemo(() => {
-    const end = new Date(`${todayIso}T00:00:00`);
-    end.setDate(end.getDate() + (Number(form.durationDays) || 30));
-    return end.toISOString().slice(0, 10);
-  }, [form.durationDays, todayIso]);
-  const deliveryDateIsValid = !form.deliveryDate || form.deliveryDate === initialDeliveryDate || form.deliveryDate >= estimatedEndIso;
+  }, [form.durationDays]);
+  const deliveryDateIsValid = !form.deliveryDate || form.deliveryDate >= deliveryMinDate;
 
   function canCompleteStep(target: number = step): boolean {
-    if (target === 0) return Boolean(form.title.trim().length >= 4 && form.category.trim());
-    if (target === 1) {
-      const goal = Number(normalizeDigits(form.goalAmount).replace(/[^0-9]/g, ""));
-      const minimum = Number(normalizeDigits(form.minPledge).replace(/[^0-9]/g, ""));
-      return Boolean(form.campaignType && goal > 0 && minimum > 0 && form.durationDays && minimum <= goal);
-    }
+    if (target === 0) return Boolean(form.title.trim().length >= 4 && form.category.trim() && form.coverImageUrl.trim());
+    if (target === 1) return Boolean(form.campaignType && form.durationDays && fundingSetupValidation.ok);
     if (target === 2) {
-      const financialDetailsReady = financialTermsLocked || (isValidIranIban(form.bankAccountIban) && Boolean(form.gift.trim() || form.rewards.length) && deliveryDateIsValid);
+      const deliveryReady = form.campaignType !== "pre-order" || Boolean(form.deliveryDate && deliveryDateIsValid);
+      const financialDetailsReady = financialTermsLocked || (financialValidation.ok && deliveryReady);
       return Boolean(form.pitch.trim().length >= 30 && financialDetailsReady);
     }
     return canCompleteStep(0) && canCompleteStep(1) && canCompleteStep(2) && form.agreeTerms;
@@ -815,7 +946,6 @@ export default function CampaignSubmitForm({
           description: form.pitch.trim(),
           category: form.category.trim() || undefined,
           stage: form.stage.trim() || undefined,
-          gift: form.gift.trim() || form.rewards[0]?.title || undefined,
           image: form.coverImageUrl.trim() || undefined,
           gallery: form.gallery,
           videoUrl: form.videoUrl.trim() || undefined,
@@ -825,15 +955,15 @@ export default function CampaignSubmitForm({
           campaignType: form.campaignType,
           fundingModel: form.fundingModel,
           targetAmount: Number(normalizeDigits(form.goalAmount).replace(/[^0-9]/g, "")) || undefined,
-          minPledge: Number(normalizeDigits(form.minPledge).replace(/[^0-9]/g, "")) || undefined,
+          allowOpenSupport: form.allowOpenSupport,
+          openSupportMinAmount: form.allowOpenSupport ? Number(normalizeDigits(form.openSupportMinAmount).replace(/[^0-9]/g, "")) || undefined : undefined,
           risks: form.risks.trim() || undefined,
-          refundPolicy: form.refundPolicy.trim() || undefined,
+          refundPolicyNote: form.refundPolicy.trim() || undefined,
           whyNow: form.whyNow.trim() || undefined,
           rewards: form.rewards,
           productSlug: form.productId.trim(),
           needSlug: form.needSlug.trim(),
           deliveryDate: form.deliveryDate || undefined,
-          bankAccountIban: normalizeIranIban(form.bankAccountIban),
         }),
       });
       const data = await res.json().catch(() => ({})) as { message?: string };
@@ -922,7 +1052,7 @@ export default function CampaignSubmitForm({
         {financialTermsLocked ? (
           <div className="mb-5 flex items-start gap-3 rounded-3xl border border-amber-200 bg-amber-50 px-4 py-4 text-right text-xs font-bold leading-7 text-amber-800 shadow-sm">
             <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
-            <p><span className="font-black">شرایط مالی این همراهی قفل شده است.</span> چون حداقل یک پرداخت موفق ثبت شده، نوع همراهی، هدف و حداقل حمایت، مدت، مدل تسویه، هدیه‌ها، شبا و شرایط تحویل قابل تغییر نیستند. عنوان، محتوا، رسانه‌ها، اتصال‌ها و وضعیت تحویل همچنان قابل ویرایش‌اند.</p>
+            <p><span className="font-black">شرایط مالی این همراهی قفل شده است.</span> چون حداقل یک پرداخت موفق ثبت شده، نوع همراهی، هدف، حمایت آزاد، مدت، مدل تأمین مالی، سطح‌ها و شرایط تحویل قابل تغییر نیستند. عنوان، محتوا، رسانه‌ها، اتصال‌ها و وضعیت تحویل همچنان قابل ویرایش‌اند.</p>
           </div>
         ) : null}
 
@@ -941,7 +1071,7 @@ export default function CampaignSubmitForm({
                 </div>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div>
-                    <FieldLabel>دسته‌بندی</FieldLabel>
+                    <FieldLabel required>دسته‌بندی</FieldLabel>
                     <SelectInput value={form.category} onChange={(category) => patch({ category })} options={CAMPAIGN_CATEGORIES.map((label) => ({ value: label, label }))} placeholder="دسته‌بندی را انتخاب کن" />
                   </div>
                   <div>
@@ -949,14 +1079,9 @@ export default function CampaignSubmitForm({
                     <SelectInput value={form.stage} onChange={(stage) => patch({ stage: stage as CampaignStage })} options={CAMPAIGN_STAGE_OPTIONS} />
                   </div>
                 </div>
-                <div>
-                  <FieldLabel>هدیه اصلی همراهی</FieldLabel>
-                  <TextInput value={form.gift} onChange={(gift) => patch({ gift })} placeholder="مثلاً ۳ ماه استفاده رایگان پس از انتشار" maxLength={120} disabled={financialTermsLocked} />
-                  <FieldHint>اگر خالی باشد، از عنوان اولین هدیه در مرحله سوم استفاده می‌شود.</FieldHint>
-                </div>
               </SectionCard>
 
-              <SectionCard title="کاور همراهی" description="می‌توانی تصویر را آپلود کنی یا لینک مستقیم بدهی." icon={<ImageIcon className="h-5 w-5" />}>
+              <SectionCard title="کاور همراهی" description="کاور برای انتشار الزامی است و فقط از مسیر امن رواج بارگذاری می‌شود." icon={<ImageIcon className="h-5 w-5" />}>
                 <div className="rounded-3xl border border-dashed border-slate-200 bg-slate-50 p-3">
                   {form.coverImageUrl ? (
                     <div className="mb-3 overflow-hidden rounded-2xl bg-white ring-1 ring-slate-100">
@@ -981,10 +1106,6 @@ export default function CampaignSubmitForm({
                   </div>
                   {form.coverImageName ? <p className="mt-2 text-xs font-bold text-slate-500">{form.coverImageName}</p> : null}
                   {uploadError ? <p className="mt-2 text-xs font-bold text-rose-500">{uploadError}</p> : null}
-                </div>
-                <div>
-                  <FieldLabel>یا لینک تصویر کاور</FieldLabel>
-                  <TextInput value={form.coverImageUrl} onChange={(coverImageUrl) => patch({ coverImageUrl })} placeholder="https://… یا /images/hamrahi/..." type="url" dir="ltr" />
                 </div>
               </SectionCard>
 
@@ -1041,7 +1162,7 @@ export default function CampaignSubmitForm({
                   {CAMPAIGN_TYPES.map(({ key, label, description, icon: Icon }) => {
                     const active = form.campaignType === key;
                     return (
-                      <button key={key} type="button" disabled={financialTermsLocked} onClick={() => patch({ campaignType: key })} className={cn("flex items-start gap-3 rounded-2xl border p-4 text-right transition", active ? "border-violet-300 bg-violet-50 text-violet-800 ring-1 ring-violet-100" : "border-slate-200 bg-white text-slate-600 hover:border-violet-200 hover:bg-violet-50/40", financialTermsLocked && "cursor-not-allowed opacity-60")}>
+                      <button key={key} type="button" disabled={financialTermsLocked} onClick={() => selectCampaignType(key)} className={cn("flex items-start gap-3 rounded-2xl border p-4 text-right transition", active ? "border-violet-300 bg-violet-50 text-violet-800 ring-1 ring-violet-100" : "border-slate-200 bg-white text-slate-600 hover:border-violet-200 hover:bg-violet-50/40", financialTermsLocked && "cursor-not-allowed opacity-60")}>
                         <span className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-2xl", active ? "bg-violet-600 text-white" : "bg-slate-50 text-slate-400")}><Icon className="h-5 w-5" /></span>
                         <span>
                           <span className="block text-sm font-black">{label}</span>
@@ -1051,19 +1172,33 @@ export default function CampaignSubmitForm({
                     );
                   })}
                 </div>
+                {stageTypeWarning ? (
+                  <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-bold leading-6 text-amber-800">
+                    <span className="font-black">هشدار مرحله ساخت: </span>{stageTypeWarning}
+                  </div>
+                ) : null}
               </SectionCard>
 
               <SectionCard title="هدف مالی و بازه زمانی" description="عددها با احتیاط و شفافیت نمایش داده می‌شوند." icon={<CalendarCheck className="h-5 w-5" />}>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div>
-                    <FieldLabel required>هدف مالی</FieldLabel>
-                    <AmountInput value={form.goalAmount} onChange={(goalAmount) => patch({ goalAmount })} placeholder="۵۰۰۰۰۰۰۰" disabled={financialTermsLocked} />
-                  </div>
-                  <div>
-                    <FieldLabel required>حداقل مبلغ همراهی</FieldLabel>
-                    <AmountInput value={form.minPledge} onChange={(minPledge) => patch({ minPledge })} placeholder="۵۰۰۰۰" disabled={financialTermsLocked} />
-                  </div>
+                <div>
+                  <FieldLabel required>هدف مالی</FieldLabel>
+                  <AmountInput value={form.goalAmount} onChange={(goalAmount) => patch({ goalAmount })} placeholder="۵۰۰۰۰۰۰۰" disabled={financialTermsLocked} />
+                  <FieldHint>هدف کل همراهی است؛ مبلغ هر سطح در مرحله بعد جداگانه تعیین می‌شود.</FieldHint>
                 </div>
+                <label className={cn("flex items-start gap-3 rounded-2xl border p-4", form.allowOpenSupport ? "border-violet-200 bg-violet-50" : "border-slate-200 bg-white", financialTermsLocked && "cursor-not-allowed opacity-60")}>
+                  <input type="checkbox" checked={form.allowOpenSupport || form.campaignType === "donation"} disabled={financialTermsLocked || form.campaignType === "donation"} onChange={(event) => patch({ allowOpenSupport: event.target.checked })} className="mt-1 h-4 w-4 accent-violet-700" />
+                  <span className="min-w-0">
+                    <span className="block text-sm font-black text-slate-900">اجازه همراهی بدون دریافت هدیه</span>
+                    <span className="mt-1 block text-xs font-bold leading-6 text-slate-500">حامی می‌تواند بدون انتخاب سطح، مبلغ دلخواهی از حداقل تعیین‌شده به بالا پرداخت کند.</span>
+                  </span>
+                </label>
+                {(form.allowOpenSupport || form.campaignType === "donation") ? (
+                  <div>
+                    <FieldLabel required>حداقل مبلغ حمایت آزاد</FieldLabel>
+                    <AmountInput value={form.openSupportMinAmount} onChange={(openSupportMinAmount) => patch({ openSupportMinAmount })} placeholder="۵۰۰۰۰" disabled={financialTermsLocked} />
+                    <FieldHint>این مبلغ فقط برای حمایت بدون هدیه است و با مبلغ سطح‌ها تداخل ندارد.</FieldHint>
+                  </div>
+                ) : null}
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div>
                     <FieldLabel required>مدت زمان همراهی</FieldLabel>
@@ -1071,14 +1206,14 @@ export default function CampaignSubmitForm({
                     <FieldHint>{Number(form.durationDays).toLocaleString("fa-IR")} روز</FieldHint>
                   </div>
                   <div>
-                    <FieldLabel>محصول مرتبط</FieldLabel>
+                    <FieldLabel required={campaignTypeRequiresProduct(form.campaignType)}>محصول مرتبط</FieldLabel>
                     <SelectInput
                       value={form.productId}
                       onChange={(productId) => patch({ productId })}
                       options={[{ value: "", label: "بدون محصول متصل" }, ...availableProducts.map((product) => ({ value: product.slug, label: product.title, description: product.slug }))]}
-                      placeholder="یکی از محصولات منتشرشده‌ات را انتخاب کن"
+                      placeholder="یکی از محصولات خودت را انتخاب کن"
                     />
-                    <FieldHint>فقط محصولات منتشرشده‌ای که متعلق به خودت هستند قابل اتصال‌اند.</FieldHint>
+                    <FieldHint>برای پیش‌خرید، اتصال محصول الزامی است؛ پیش‌نویس و محصول در حال بررسی خودت هم قابل انتخاب است.</FieldHint>
                   </div>
                   <div>
                     <FieldLabel>نیاز مبنا</FieldLabel>
@@ -1098,7 +1233,7 @@ export default function CampaignSubmitForm({
                   </div>
                 </div>
                 <div>
-                  <FieldLabel required>مدل تسویه</FieldLabel>
+                  <FieldLabel required>مدل تأمین مالی</FieldLabel>
                   <div className="grid gap-3">
                     {FUNDING_MODELS.map(({ key, label, description }) => {
                       const active = form.fundingModel === key;
@@ -1113,7 +1248,15 @@ export default function CampaignSubmitForm({
                       );
                     })}
                   </div>
+                  <div className="mt-3 rounded-2xl border border-violet-100 bg-violet-50 px-4 py-3 text-xs font-bold leading-6 text-violet-700">
+                    <span className="font-black">سیاست خودکار رواج:</span> {campaignFundingPolicyText(form.fundingModel)}
+                  </div>
                 </div>
+                {!fundingSetupValidation.ok ? (
+                  <div className="rounded-2xl border border-rose-100 bg-rose-50 px-4 py-3 text-xs font-black leading-6 text-rose-600">
+                    {fundingSetupValidation.errors.map((item) => <p key={item}>• {item}</p>)}
+                  </div>
+                ) : null}
               </SectionCard>
             </div>
           ) : null}
@@ -1137,30 +1280,32 @@ export default function CampaignSubmitForm({
                   </div>
                 </div>
                 <div>
-                  <FieldLabel>شرایط بازگشت وجه</FieldLabel>
-                  <TextArea value={form.refundPolicy} onChange={(refundPolicy) => patch({ refundPolicy })} placeholder="اگر هدف تأمین نشد یا اجرای پروژه متوقف شد، وجه در چه شرایطی بازگردانده می‌شود؟" rows={3} maxLength={800} disabled={financialTermsLocked} />
+                  <FieldLabel>شرایط تکمیلی لغو یا عدم تحویل</FieldLabel>
+                  <TextArea value={form.refundPolicy} onChange={(refundPolicy) => patch({ refundPolicy })} placeholder="شرایط تکمیلی‌ای را بنویس که خارج از سیاست خودکار مدل تأمین مالی است." rows={3} maxLength={800} disabled={financialTermsLocked} />
                 </div>
                 <div>
-                  <FieldLabel>تاریخ تحویل احتمالی</FieldLabel>
-                  <JalaliDateInput value={form.deliveryDate} onChange={(deliveryDate) => patch({ deliveryDate })} minDate={estimatedEndIso} disabled={financialTermsLocked} />
-                  <FieldHint>تاریخ به شمسی انتخاب می‌شود و باید بعد از پایان همراهی ({new Date(`${estimatedEndIso}T12:00:00`).toLocaleDateString("fa-IR")}) باشد.</FieldHint>
-                  {!deliveryDateIsValid ? <p className="mt-2 text-xs font-black text-rose-600">تاریخ تحویل نمی‌تواند قبل از پایان همراهی باشد.</p> : null}
+                  <FieldLabel required={form.campaignType === "pre-order"}>زمان تقریبی تکمیل پروژه</FieldLabel>
+                  <JalaliDateInput value={form.deliveryDate} onChange={(deliveryDate) => patch({ deliveryDate })} minDate={deliveryMinDate} disabled={financialTermsLocked} />
+                  <FieldHint>مدت همراهی از لحظه انتشار شروع می‌شود؛ زمان تکمیل باید بعد از پایان این بازه باشد و زمان تحویل هر سطح نیز جداگانه ثبت می‌شود.</FieldHint>
+                  {!deliveryDateIsValid ? <p className="mt-2 text-xs font-black text-rose-600">زمان تکمیل باید بعد از پایان حداقل بازه همراهی باشد.</p> : null}
                 </div>
               </SectionCard>
 
-              <SectionCard title="هدیه و اطلاعات تسویه" description="هدیه مصرفی برای حامی و شبا برای بررسی مالی." icon={<Gift className="h-5 w-5" />}>
+              <SectionCard title="سطح‌های همراهی و تسویه" description="مبلغ، نوع مزیت، ظرفیت و شیوه تحویل هر سطح را دقیق ثبت کن." icon={<Gift className="h-5 w-5" />}>
                 <div>
                   <FieldLabel>هدیه‌های همراهی</FieldLabel>
-                  <RewardsManager rewards={form.rewards} setRewards={(rewards) => patch({ rewards })} disabled={financialTermsLocked} />
+                  <RewardsManager rewards={form.rewards} setRewards={(rewards) => patch({ rewards })} campaignType={form.campaignType} disabled={financialTermsLocked} />
                 </div>
-                <div>
-                  <FieldLabel required>شماره شبا</FieldLabel>
-                  <TextInput value={form.bankAccountIban} onChange={(bankAccountIban) => patch({ bankAccountIban: normalizeIranIban(bankAccountIban) })} placeholder="IR..." maxLength={26} dir="ltr" disabled={financialTermsLocked} />
-                  <FieldHint>شبا باید متعلق به صاحب حساب/سازنده باشد و برای بررسی مالی استفاده می‌شود.</FieldHint>
-                </div>
+                {!financialValidation.ok ? (
+                  <div className="rounded-2xl border border-rose-100 bg-rose-50 px-4 py-3 text-xs font-black leading-6 text-rose-600">
+                    {financialValidation.errors.map((item) => <p key={item}>• {item}</p>)}
+                  </div>
+                ) : financialValidation.maximumFromRewards != null ? (
+                  <div className="rounded-2xl border border-emerald-100 bg-emerald-50 px-4 py-3 text-xs font-bold leading-6 text-emerald-700">حداکثر مبلغ قابل جمع‌آوری از سطح‌های محدود: {financialValidation.maximumFromRewards.toLocaleString("fa-IR")} تومان</div>
+                ) : null}
                 <div className="flex items-start gap-3 rounded-2xl border border-sky-100 bg-sky-50 p-4 text-xs font-bold leading-6 text-sky-700">
                   <Info className="mt-0.5 h-4 w-4 shrink-0" />
-                  تسویه فقط بعد از بررسی، تحقق شرایط و رعایت قوانین همراهی انجام می‌شود.
+                  <span>حساب تسویه از تنظیمات حساب سازنده خوانده می‌شود. وضعیت فعلی: <strong>{settlementAccount.status === "verified" ? "تأیید شده" : settlementAccount.status === "pending" ? "در حال بررسی" : settlementAccount.status === "rejected" ? "نیازمند اصلاح" : settlementAccount.status === "loading" ? "در حال دریافت" : "ثبت نشده"}</strong>{settlementAccount.maskedIban ? ` — ${settlementAccount.maskedIban}` : ""}. ثبت همراهی ممکن است، اما پرداخت تا تأیید حساب تسویه توسط مدیریت فعال نمی‌شود.</span>
                 </div>
               </SectionCard>
             </div>
@@ -1173,14 +1318,32 @@ export default function CampaignSubmitForm({
                   <ReviewItem label="عنوان" value={form.title} />
                   <ReviewItem label="نوع" value={CAMPAIGN_TYPES.find((item) => item.key === form.campaignType)?.label} />
                   <ReviewItem label="هدف مالی" value={form.goalAmount ? `${Number(form.goalAmount).toLocaleString("fa-IR")} تومان` : "—"} />
-                  <ReviewItem label="مدت" value={`${Number(form.durationDays).toLocaleString("fa-IR")} روز`} />
+                  <ReviewItem label="مدت" value={`${Number(form.durationDays).toLocaleString("fa-IR")} روز از زمان انتشار`} />
+                  <ReviewItem label="مدل تأمین مالی" value={FUNDING_MODELS.find((item) => item.key === form.fundingModel)?.label} />
+                  <ReviewItem label="کارمزد موفقیت رواج" value={`${DEFAULT_CAMPAIGN_FEE_PERCENT.toLocaleString("fa-IR")}٪ از مبلغ تأمین مالی موفق؛ هزینه ارسال مشمول کارمزد نیست`} />
+                  <ReviewItem label="حمایت آزاد" value={form.allowOpenSupport ? `از ${Number(form.openSupportMinAmount || 0).toLocaleString("fa-IR")} تومان` : "غیرفعال"} />
                   <ReviewItem label="مرحله ساخت" value={campaignStageLabel(form.stage)} />
-                  <ReviewItem label="هدیه اصلی" value={form.gift || form.rewards[0]?.title} />
+                  <ReviewItem label="زمان تکمیل پروژه" value={form.deliveryDate || "ثبت نشده"} />
+                  <ReviewItem label="سطح‌های همراهی" value={`${form.rewards.length.toLocaleString("fa-IR")} سطح${form.allowOpenSupport ? " + حمایت آزاد" : ""}`} />
+                  <ReviewItem label="حداکثر قابل جمع‌آوری از سطح‌های محدود" value={financialValidation.maximumFromRewards == null ? "نامحدود یا وابسته به حمایت آزاد" : `${financialValidation.maximumFromRewards.toLocaleString("fa-IR")} تومان`} />
+                  <ReviewItem label="حساب تسویه" value={`${settlementAccount.status === "verified" ? "تأیید شده" : settlementAccount.status === "pending" ? "در حال بررسی" : settlementAccount.status === "rejected" ? "نیازمند اصلاح" : "ثبت نشده"}${settlementAccount.maskedIban ? ` — ${settlementAccount.maskedIban}` : ""}`} />
                   <ReviewItem label="رسانه‌ها" value={`${form.gallery.filter((item) => item.type === "image").length.toLocaleString("fa-IR")} تصویر${form.videoUrl ? " + ویدیو" : ""}`} />
                   <ReviewItem label="نیاز مبنا" value={availableNeeds.find((item) => item.slug === form.needSlug)?.title || form.needSlug || "بدون اتصال"} />
                   <ReviewItem label="محصول مرتبط" value={availableProducts.find((item) => item.slug === form.productId)?.title || form.productId || "بدون اتصال"} />
                 </div>
+                <ReviewItem label="سیاست مالی" value={campaignFundingPolicyText(form.fundingModel)} />
+                <ReviewItem label="شرایط تکمیلی" value={form.refundPolicy || "بدون شرط تکمیلی"} />
                 <ReviewItem label="Pitch" value={form.pitch} />
+                <div className="rounded-2xl bg-slate-50 p-4 ring-1 ring-slate-100">
+                  <p className="text-[11px] font-black text-slate-400">جزئیات سطح‌ها</p>
+                  <div className="mt-2 space-y-2">
+                    {form.rewards.length ? form.rewards.map((reward) => (
+                      <div key={reward.id} className="rounded-xl bg-white px-3 py-2 text-xs font-bold leading-6 text-slate-600 ring-1 ring-slate-100">
+                        <span className="font-black text-slate-900">{reward.title}</span> — {Number(reward.amount).toLocaleString("fa-IR")} تومان — {reward.kind === "physical" ? "فیزیکی" : reward.kind === "digital" ? "دیجیتال" : reward.kind === "service" ? "خدمت" : "دسترسی"} — {reward.limit ? `ظرفیت ${Number(reward.limit).toLocaleString("fa-IR")}` : "ظرفیت نامحدود"}{reward.perUserLimit ? ` — حداکثر ${Number(reward.perUserLimit).toLocaleString("fa-IR")} برای هر کاربر` : ""} — {reward.requiresShipping ? `ارسال پستی${reward.shippingCost ? ` با هزینه ${Number(reward.shippingCost).toLocaleString("fa-IR")} تومان` : " رایگان"}` : reward.kind === "physical" ? `تحویل حضوری: ${reward.pickupInstructions}` : "تحویل غیرحضوری"} — {reward.deliveryEstimate}
+                      </div>
+                    )) : <p className="text-xs font-bold text-slate-500">فقط حمایت آزاد فعال است.</p>}
+                  </div>
+                </div>
               </SectionCard>
 
               <SectionCard title="قوانین و ارسال" description="همراهی بعد از ارسال وارد صف بررسی می‌شود." icon={<CheckCircle2 className="h-5 w-5" />}>
@@ -1193,7 +1356,7 @@ export default function CampaignSubmitForm({
                     با <Link href="/terms" className="font-black text-violet-700 hover:underline">شرایط استفاده</Link> و <Link href="/privacy" className="font-black text-violet-700 hover:underline">حریم خصوصی</Link> موافقم و تأیید می‌کنم اطلاعات واردشده صحیح است.
                   </span>
                 </label>
-                {!isValid() ? <p className="rounded-2xl bg-rose-50 px-4 py-3 text-xs font-black leading-6 text-rose-600 ring-1 ring-rose-100">عنوان، دسته‌بندی، هدف مالی، شرح حداقل ۳۰ کاراکتری، هدیه یا سطح همراهی، شبای معتبر و پذیرش قوانین لازم است.</p> : null}
+                {!isValid() ? <p className="rounded-2xl bg-rose-50 px-4 py-3 text-xs font-black leading-6 text-rose-600 ring-1 ring-rose-100">کاور، اطلاعات مالی سازگار، شرح حداقل ۳۰ کاراکتری و پذیرش قوانین لازم است.</p> : null}
               </SectionCard>
             </div>
           ) : null}

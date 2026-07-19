@@ -3,6 +3,7 @@ import { PaymentStatus } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { getSessionUserId } from "@/lib/auth/session";
 import { campaignStageLabel, campaignTypeLabel, normalizeCampaignDuration, normalizeCampaignCategory } from "@/lib/campaign-taxonomy";
+import { campaignPaymentContributionAmount } from "@/lib/payments/reconciliation";
 
 export const dynamic = "force-dynamic";
 
@@ -27,14 +28,14 @@ export async function GET() {
   const payments = rows.length
     ? await prisma.payment.findMany({
         where: { campaignId: { in: rows.map((row) => row.id) }, status: PaymentStatus.success },
-        select: { campaignId: true, userId: true, amount: true },
+        select: { campaignId: true, userId: true, amount: true, campaignOrder: { select: { rewardShippingCost: true } } },
       })
     : [];
   const stats = new Map<string, { amount: number; users: Set<string>; guests: number }>();
   for (const payment of payments) {
     if (!payment.campaignId) continue;
     const current = stats.get(payment.campaignId) ?? { amount: 0, users: new Set<string>(), guests: 0 };
-    current.amount += payment.amount;
+    current.amount += campaignPaymentContributionAmount(payment);
     if (payment.userId) current.users.add(payment.userId); else current.guests += 1;
     stats.set(payment.campaignId, current);
   }

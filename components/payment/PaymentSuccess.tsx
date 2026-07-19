@@ -17,7 +17,8 @@ import {
   Smartphone,
   Tag,
   User,
-  WalletCards
+  WalletCards,
+  MapPin
 } from "lucide-react";
 
 export type PaymentSuccessProps = {
@@ -29,6 +30,13 @@ export type PaymentSuccessProps = {
   email?: string | null;
   mobile?: string | null;
   payerName?: string | null;
+  recipientName?: string | null;
+  recipientPhone?: string | null;
+  deliveryAddress?: string | null;
+  postalCode?: string | null;
+  baseAmount?: string | null;
+  shippingCost?: string | null;
+  pickupInstructions?: string | null;
   itemTitle?: string | null;
   entityLabel?: string | null;
   entityName?: string | null;
@@ -52,6 +60,13 @@ export default function PaymentSuccess({
   email,
   mobile,
   payerName,
+  recipientName,
+  recipientPhone,
+  deliveryAddress,
+  postalCode,
+  baseAmount,
+  shippingCost,
+  pickupInstructions,
   itemTitle,
   depositNote,
   bannerImageSrc = "/payment/payment-banner.webp",
@@ -229,6 +244,10 @@ export default function PaymentSuccess({
                 />
               ) : null}
 
+              {baseAmount ? <PaymentRow label="مبلغ سطح همراهی:" value={baseAmount} icon={<WalletCards className="size-5 sm:size-6" />} /> : null}
+              {shippingCost ? <PaymentRow label="هزینه ارسال:" value={shippingCost} icon={<MapPin className="size-5 sm:size-6" />} /> : null}
+              {pickupInstructions ? <PaymentRow label="تحویل حضوری:" value={pickupInstructions} icon={<MapPin className="size-5 sm:size-6" />} /> : null}
+
               <PaymentRow
                 label="مبلغ پرداخت‌شده:"
                 value={amount}
@@ -267,6 +286,15 @@ export default function PaymentSuccess({
                   icon={<Smartphone className="size-5 sm:size-6" />}
                   valueClassName="text-slate-600"
                   valueDir="ltr"
+                />
+              ) : null}
+
+              {deliveryAddress ? (
+                <PaymentRow
+                  label="نشانی تحویل:"
+                  value={[recipientName, recipientPhone, deliveryAddress, postalCode ? `کد پستی ${postalCode}` : ""].filter(Boolean).join(" — ")}
+                  icon={<MapPin className="size-5 sm:size-6" />}
+                  valueClassName="text-slate-700"
                 />
               ) : null}
             </div>

@@ -11,11 +11,14 @@ export type OwnerCampaignOrder = {
   fulfillmentStatus: string;
   recipientName?: string | null;
   recipientPhone?: string | null;
+  shippingProvince?: string | null;
+  shippingCity?: string | null;
   shippingAddress?: string | null;
+  postalCode?: string | null;
   trackingCode?: string | null;
   carrier?: string | null;
   fulfillmentNote?: string | null;
-  reward?: { title: string; kind: string; requiresShipping: boolean } | null;
+  reward?: { title: string; kind: string; requiresShipping: boolean; shippingCost?: number; pickupInstructions?: string | null; perUserLimit?: number | null } | null;
   payment: { orderCode: string };
 };
 
@@ -143,7 +146,7 @@ export function CampaignOwnerOperations({ campaign }: { campaign: HamrahiSummary
           const requiresShipping = Boolean(order.reward?.requiresShipping);
           return <article key={order.id} className="rounded-2xl border border-violet-100 bg-white p-4 shadow-sm">
             <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-sm font-black text-slate-900">{order.reward?.title || "همراهی بدون هدیه"}</p><p className="mt-1 text-xs font-bold text-slate-400" dir="ltr">{order.payment.orderCode}</p></div><span className="rounded-full bg-violet-50 px-3 py-1 text-xs font-black text-violet-700">{new Intl.NumberFormat("fa-IR").format(order.amount)} تومان</span></div>
-            {requiresShipping ? <div className="mt-3 rounded-xl bg-slate-50 p-3 text-xs font-bold leading-6 text-slate-600"><p>{order.recipientName || "—"} · {order.recipientPhone || "—"}</p><p>{order.shippingAddress || "نشانی ثبت نشده"}</p></div> : <p className="mt-3 text-xs font-black text-emerald-600">هدیه غیرفیزیکی؛ آدرس پستی لازم نیست.</p>}
+            {requiresShipping ? <div className="mt-3 rounded-xl bg-slate-50 p-3 text-xs font-bold leading-6 text-slate-600"><p>{order.recipientName || "—"} · {order.recipientPhone || "—"}</p><p>{[order.shippingProvince, order.shippingCity, order.shippingAddress].filter(Boolean).join("، ") || "نشانی ثبت نشده"}</p>{order.postalCode ? <p dir="ltr">کد پستی: {order.postalCode}</p> : null}</div> : order.reward?.kind === "physical" ? <p className="mt-3 text-xs font-black text-sky-600">هدیه فیزیکی با تحویل حضوری؛ آدرس پستی لازم نیست.</p> : <p className="mt-3 text-xs font-black text-emerald-600">هدیه غیرفیزیکی؛ آدرس پستی لازم نیست.</p>}
             <div className="mt-3 grid gap-2 md:grid-cols-2 xl:grid-cols-4">
               <select value={String(draft.fulfillmentStatus ?? order.fulfillmentStatus)} onChange={(event) => updateDraft(order.id, { fulfillmentStatus: event.target.value })} className="h-11 rounded-xl border border-violet-100 bg-white px-3 text-xs font-black">{statusOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
               {requiresShipping ? <input value={String(draft.carrier ?? order.carrier ?? "")} onChange={(event) => updateDraft(order.id, { carrier: event.target.value })} placeholder="شرکت ارسال" className="h-11 rounded-xl border border-violet-100 px-3 text-xs font-bold outline-none focus:border-violet-400" /> : <span />}

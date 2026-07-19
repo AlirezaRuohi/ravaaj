@@ -15,6 +15,7 @@ export const CAMPAIGN_TYPE_OPTIONS = [
   { value: "pre-access", label: "پیش‌دسترسی", description: "دسترسی زودتر به نسخه اولیه یا بتا" },
   { value: "pre-order", label: "پیش‌خرید", description: "دریافت محصول یا خدمت پس از آماده‌شدن" },
   { value: "reward", label: "حمایت با هدیه", description: "دریافت هدیه یا اعتبار غیرنقدی مشخص" },
+  { value: "donation", label: "حمایت بدون هدیه", description: "حمایت آزاد بدون دریافت محصول یا مزیت اختصاصی" },
 ] as const;
 
 export const CAMPAIGN_FUNDING_OPTIONS = [
@@ -69,6 +70,7 @@ export function campaignStageLabel(value: unknown): string {
 export function normalizeCampaignType(value: unknown): CampaignType {
   const raw = String(value ?? "").trim().toLowerCase();
   if (raw === "pre-order" || raw.includes("پیش‌فروش") || raw.includes("پیش خرید") || raw.includes("پیش‌خرید")) return "pre-order";
+  if (raw === "donation" || raw.includes("بدون هدیه") || raw.includes("حمایت آزاد")) return "donation";
   if (raw === "reward" || raw.includes("پاداش") || raw.includes("هدیه")) return "reward";
   return "pre-access";
 }

@@ -13,6 +13,7 @@ import {
   normalizePrivacyMode,
   rewardNeedsShipping,
 } from "./campaign-finance";
+import { creatorSettlementAccount, isCreatorSettlementVerified } from "./campaign-settlement";
 
 test("all-or-nothing refunds when target is not reached", () => {
   assert.deepEqual(closeCampaign({ fundingModel: "all-or-nothing", collected: 90, target: 100 }), {
@@ -68,4 +69,17 @@ test("fulfillment state machine rejects resurrection and wrong reward flows", ()
 test("fulfillment state machine permits only the next valid step", () => {
   assert.deepEqual(canTransitionFulfillment({ from: "pending_preparation", to: "ready_to_ship", rewardKind: "physical", paymentStatus: "success" }), { ok: true, idempotent: false });
   assert.deepEqual(canTransitionFulfillment({ from: "shipped", to: "shipped", rewardKind: "physical", paymentStatus: "success" }), { ok: true, idempotent: true });
+});
+
+
+test("campaign settlement verification requires both verified status and a valid Iranian IBAN", () => {
+  const iban = "IR820540102680020817909002";
+  assert.deepEqual(creatorSettlementAccount({ settlementIban: iban, settlementIbanStatus: "verified" }), {
+    iban,
+    status: "verified",
+    verified: true,
+  });
+  assert.equal(isCreatorSettlementVerified({ settlementIban: iban, settlementIbanStatus: "pending" }), false);
+  assert.equal(isCreatorSettlementVerified({ settlementIban: "IR000000000000000000000000", settlementIbanStatus: "verified" }), false);
+  assert.equal(isCreatorSettlementVerified(null), false);
 });

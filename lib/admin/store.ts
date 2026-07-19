@@ -21,6 +21,8 @@ import { dbApplyApprovedCampaignEdit } from "@/lib/data/campaigns";
 import { markManagedMediaAttachedFromValue } from "@/lib/admin/media-management";
 import { reconcileCampaignFinancials, refundPaymentAndReconcile } from "@/lib/payments/reconciliation";
 import { canAdminTransitionPaymentStatus } from "@/lib/payments/payment-state";
+import { isValidIranIban, normalizeIranIban } from "@/lib/campaign-taxonomy";
+import { campaignJsonRecord, campaignPaymentsOnPublishEnabled, pauseCampaignLifecycle, publishCampaignLifecycle } from "@/lib/campaign-publication";
 
 // Entities backed by real, normalized tables. Everything else in the template
 // DB is persisted generically in `admin_records`.
@@ -317,6 +319,8 @@ export async function updateAdminCampaignOrder(
     fulfillmentStatus: updated.fulfillmentStatus,
     recipientName: updated.recipientName ?? "",
     recipientPhone: updated.recipientPhone ?? "",
+    shippingProvince: updated.shippingProvince ?? "",
+    shippingCity: updated.shippingCity ?? "",
     shippingAddress: updated.shippingAddress ?? "",
     postalCode: updated.postalCode ?? "",
     trackingCode: updated.trackingCode ?? "",
@@ -1464,11 +1468,134 @@ export async function applyAction(params: ActionParams) {
     if (!ok) return { notFound: true as const };
     afterStatus = "deleted";
   } else if (CORE_ENTITIES.includes(entity)) {
-    if (entity === "creators" && params.decisionType === "verify") {
-      const current = await prisma.creator.findUnique({ where: { id }, select: { status: true, verification: true } });
+    if (entity === "campaigns" && params.decisionType === "publish") {
+      const current = await prisma.campaign.findUnique({ where: { id }, select: { status: true } });
       if (!current) return { notFound: true as const };
       beforeStatus = current.status;
-      await prisma.creator.update({ where: { id }, data: { status: "active", verification: "verified" } });
+      const result = await prisma.$transaction(
+        (tx) => publishCampaignLifecycle(tx, id, {
+          publishedAt: new Date(),
+          expectedLifecycle: ["draft", "pending_review", "scheduled", "paused"],
+        }),
+        { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
+      );
+      if (!result) return { notFound: true as const };
+      afterStatus = "published";
+    } else if (entity === "campaigns" && params.decisionType === "pause") {
+      const current = await prisma.campaign.findUnique({ where: { id }, select: { status: true } });
+      if (!current) return { notFound: true as const };
+      beforeStatus = current.status;
+      const result = await prisma.$transaction(
+        (tx) => pauseCampaignLifecycle(tx, id, {
+          reason: params.internalNote ?? params.reasonCode,
+          actor: params.actorAdminId ?? params.actorEmail,
+        }),
+        { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
+      );
+      if (!result) return { notFound: true as const };
+      afterStatus = "paused";
+    } else if (entity === "creators" && ["verify_settlement", "reject_settlement"].includes(params.decisionType ?? "")) {
+      const current = await prisma.creator.findUnique({
+        where: { id },
+        select: { userId: true, status: true, verification: true, metadata: true },
+      });
+      if (!current) return { notFound: true as const };
+      const metadata = campaignJsonRecord(current.metadata);
+      const settlementIban = normalizeIranIban(metadata.settlementIban);
+      beforeStatus = String(metadata.settlementIbanStatus ?? (settlementIban ? "pending" : "missing"));
+      const now = new Date();
+      const verifying = params.decisionType === "verify_settlement";
+      if (verifying && !isValidIranIban(settlementIban)) {
+        throw new Error("شماره شبای معتبر برای این سازنده ثبت نشده است.");
+      }
+      const rejectionReason = String(params.internalNote ?? params.reasonCode ?? "").trim();
+      if (!verifying && rejectionReason.length < 3) {
+        throw new Error("برای رد حساب تسویه، علت را ثبت کن.");
+      }
+      await prisma.$transaction(async (tx) => {
+        const activeCampaigns = await tx.campaign.findMany({
+          where: { creatorId: current.userId, lifecycleStatus: "active" },
+          select: { id: true, endAt: true, paymentEnabled: true, metadata: true },
+          orderBy: { id: "asc" },
+        });
+        for (const campaign of activeCampaigns) {
+          await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`campaign-finance:${campaign.id}`}))`;
+        }
+        await tx.creator.update({
+          where: { id },
+          data: {
+            metadata: {
+              ...metadata,
+              settlementIban,
+              settlementIbanStatus: verifying ? "verified" : "rejected",
+              settlementIbanReviewedAt: now.toISOString(),
+              settlementIbanReviewedBy: params.actorAdminId ?? params.actorEmail ?? null,
+              settlementIbanVerifiedAt: verifying ? now.toISOString() : null,
+              settlementIbanVerifiedBy: verifying ? (params.actorAdminId ?? params.actorEmail ?? null) : null,
+              settlementIbanRejectedAt: verifying ? null : now.toISOString(),
+              settlementIbanRejectedBy: verifying ? null : (params.actorAdminId ?? params.actorEmail ?? null),
+              settlementIbanRejectionReason: verifying ? null : rejectionReason,
+            } as Prisma.InputJsonValue,
+          },
+        });
+        for (const campaign of activeCampaigns) {
+          const campaignMetadata = campaignJsonRecord(campaign.metadata);
+          if (verifying) {
+            if (
+              campaignMetadata.paymentBlockedBySettlement === true
+              && campaignPaymentsOnPublishEnabled(campaignMetadata)
+              && campaignMetadata.paymentPausedByAdmin !== true
+              && (!campaign.endAt || campaign.endAt > now)
+            ) {
+              const nextMetadata = { ...campaignMetadata };
+              delete nextMetadata.paymentBlockedBySettlement;
+              delete nextMetadata.paymentBlockedReason;
+              delete nextMetadata.paymentBlockedAt;
+              await tx.campaign.updateMany({
+                where: { id: campaign.id, lifecycleStatus: "active", paymentEnabled: false },
+                data: {
+                  paymentEnabled: true,
+                  metadata: {
+                    ...nextMetadata,
+                    paymentResumedAfterSettlementAt: now.toISOString(),
+                  } as Prisma.InputJsonValue,
+                },
+              });
+            }
+          } else if (campaign.paymentEnabled || campaignMetadata.paymentBlockedBySettlement !== true) {
+            await tx.campaign.update({
+              where: { id: campaign.id },
+              data: {
+                paymentEnabled: false,
+                metadata: {
+                  ...campaignMetadata,
+                  paymentBlockedBySettlement: true,
+                  paymentBlockedReason: "settlement_account_rejected",
+                  paymentBlockedAt: now.toISOString(),
+                } as Prisma.InputJsonValue,
+              },
+            });
+          }
+        }
+      }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
+      afterStatus = verifying ? "verified" : "rejected";
+    } else if (entity === "creators" && params.decisionType === "verify") {
+      const current = await prisma.creator.findUnique({ where: { id }, select: { status: true, verification: true, metadata: true } });
+      if (!current) return { notFound: true as const };
+      beforeStatus = current.status;
+      const metadata = campaignJsonRecord(current.metadata);
+      await prisma.creator.update({
+        where: { id },
+        data: {
+          status: "active",
+          verification: "verified",
+          metadata: {
+            ...metadata,
+            creatorVerifiedAt: new Date().toISOString(),
+            creatorVerifiedBy: params.actorAdminId ?? params.actorEmail ?? null,
+          } as Prisma.InputJsonValue,
+        },
+      });
       afterStatus = "active";
     } else {
       const delegate = CORE_DELEGATE[entity];
@@ -1496,7 +1623,7 @@ export async function applyAction(params: ActionParams) {
           await revokeUserSessions(id).catch(() => undefined);
         }
       } else {
-        afterStatus = beforeStatus; // keep — action is still audited below
+        afterStatus = beforeStatus;
       }
     }
   } else {
@@ -1562,7 +1689,7 @@ export async function applyAction(params: ActionParams) {
     entityType: String(entity), entityId: id, decisionType: params.decisionType ?? "approve",
     reasonCode: params.reasonCode ?? "quality_review", internalNote: params.internalNote ?? "بدون یادداشت",
     publicMessage: params.publicMessage ?? "", evidenceIds: [], systemEffect: `status:${beforeStatus}->${afterStatus}`,
-    secondApprovalRequired: Boolean(params.approvalId || (params.secondApprovalRequired && !params.bypassSecondApproval)), secondApprovalBypassed: Boolean(params.secondApprovalRequired && params.bypassSecondApproval), auditLogId: audit.id, approvalId: params.approvalId, createdAt: now,
+    secondApprovalRequired: Boolean(params.secondApprovalRequired || params.approvalId), auditLogId: audit.id, approvalId: params.approvalId, createdAt: now,
   };
   await prisma.adminRecord.create({
     data: { entity: "adminDecisions", recordId: decisionId, data: decision, status: afterStatus },

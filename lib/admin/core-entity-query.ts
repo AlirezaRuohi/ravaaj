@@ -29,6 +29,12 @@ function iso(value: Date | null | undefined) {
   return value?.toISOString() ?? null;
 }
 
+function maskedIban(value: unknown) {
+  const iban = String(value ?? "").replace(/\s+/g, "").toUpperCase();
+  if (!iban) return "";
+  return `${iban.slice(0, 4)} •••• •••• •••• •••• ••${iban.slice(-4)}`;
+}
+
 function normalizedCommentType(value: string | null | undefined) {
   const text = String(value ?? "").trim().toLowerCase();
   if (["products", "product"].includes(text)) return "product";
@@ -139,6 +145,12 @@ async function creatorPage(options: QueryOptions): Promise<AdminCorePage> {
       bio: row.bio,
       websiteUrl: row.websiteUrl,
       metadata: row.metadata,
+      settlementIbanStatus: String(jsonObject(row.metadata).settlementIbanStatus ?? "missing"),
+      shabaStatus: String(jsonObject(row.metadata).settlementIbanStatus ?? "missing"),
+      maskedShaba: maskedIban(jsonObject(row.metadata).settlementIban),
+      settlementIbanRejectionReason: jsonObject(row.metadata).settlementIbanRejectionReason ?? null,
+      settlementIbanSubmittedAt: jsonObject(row.metadata).settlementIbanSubmittedAt ?? null,
+      settlementIbanReviewedAt: jsonObject(row.metadata).settlementIbanReviewedAt ?? null,
       createdAt: iso(row.createdAt),
       updatedAt: iso(row.updatedAt),
     })),
@@ -190,6 +202,87 @@ async function paymentPage(options: QueryOptions): Promise<AdminCorePage> {
       createdAt: iso(row.createdAt),
       updatedAt: iso(row.updatedAt),
     })),
+  };
+}
+
+async function settlementPage(options: QueryOptions): Promise<AdminCorePage> {
+  const skip = (options.page - 1) * options.pageSize;
+  const q = options.q?.trim();
+  const where: Prisma.CampaignSettlementWhereInput = {
+    ...(options.status && options.status !== "all" ? { status: options.status } : {}),
+    ...(q
+      ? {
+          OR: [
+            { id: { contains: q, mode: "insensitive" } },
+            { campaignId: { contains: q, mode: "insensitive" } },
+            { campaign: { is: { title: { contains: q, mode: "insensitive" } } } },
+            { campaign: { is: { slug: { contains: q, mode: "insensitive" } } } },
+            { campaign: { is: { creator: { is: { name: { contains: q, mode: "insensitive" } } } } } },
+          ],
+        }
+      : {}),
+  };
+  const [rows, total] = await Promise.all([
+    prisma.campaignSettlement.findMany({
+      where,
+      include: {
+        campaign: {
+          select: {
+            title: true,
+            slug: true,
+            creatorId: true,
+            creator: {
+              select: {
+                name: true,
+                phone: true,
+                email: true,
+                creator: { select: { metadata: true } },
+              },
+            },
+          },
+        },
+      },
+      orderBy: { updatedAt: "desc" },
+      skip,
+      take: options.pageSize,
+    }),
+    prisma.campaignSettlement.count({ where }),
+  ]);
+  return {
+    total,
+    page: options.page,
+    pageSize: options.pageSize,
+    data: rows.map((row) => {
+      const creatorMetadata = jsonObject(row.campaign.creator?.creator?.metadata);
+      const settlementMetadata = jsonObject(row.metadata);
+      return {
+        id: row.id,
+        title: `تسویه · ${row.campaign.title}`,
+        status: row.status,
+        campaignId: row.campaignId,
+        campaignTitle: row.campaign.title,
+        campaignSlug: row.campaign.slug,
+        creatorId: row.campaign.creatorId,
+        creatorName: row.campaign.creator?.name || row.campaign.creator?.phone || row.campaign.creator?.email || "—",
+        shabaStatus: String(creatorMetadata.settlementIbanStatus ?? "missing"),
+        maskedShaba: maskedIban(creatorMetadata.settlementIban),
+        grossAmount: row.grossAmount,
+        feeAmount: row.feeAmount,
+        netAmount: row.netAmount,
+        shippingAmount: row.shippingAmount,
+        payoutAmount: row.payoutAmount,
+        refundedAmount: row.refundedAmount,
+        refundedShippingAmount: row.refundedShippingAmount,
+        referenceCode: settlementMetadata.reference ?? null,
+        financialDocumentNumber: settlementMetadata.reference ?? null,
+        eligibleAt: iso(row.eligibleAt),
+        processedAt: iso(row.processedAt),
+        settledAt: iso(row.settledAt),
+        metadata: row.metadata,
+        createdAt: iso(row.createdAt),
+        updatedAt: iso(row.updatedAt),
+      };
+    }),
   };
 }
 
@@ -372,6 +465,7 @@ export async function listAdminCoreEntity(entity: EntityKind, options: QueryOpti
   if (entity === "users") return userPage(options);
   if (entity === "creators") return creatorPage(options);
   if (entity === "payments") return paymentPage(options);
+  if (entity === "settlements") return settlementPage(options);
   if (entity === "auditLogs") return auditPage(options);
   if (entity === "comments") return discussionPage(options);
   if (entity === "tickets") return ticketPage(options);

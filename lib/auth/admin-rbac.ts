@@ -140,6 +140,8 @@ const ENTITY_ACTION_PERMISSIONS: Partial<Record<keyof RavajTemplateDb, Record<st
   },
   creators: {
     verify: { required: ["creators.verify"], mode: "all" },
+    verify_settlement: { required: ["creators.manage_shaba"], mode: "all" },
+    reject_settlement: { required: ["creators.manage_shaba"], mode: "all" },
     restrict: { required: ["creators.restrict"], mode: "all" },
     activate: { required: ["creators.verify"], mode: "all" },
   },

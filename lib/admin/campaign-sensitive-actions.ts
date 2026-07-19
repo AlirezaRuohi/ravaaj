@@ -6,6 +6,7 @@ import { reconcileCampaignFinancials, refundCampaignPaymentsAndReconcile } from 
 import { dbCreateNotification } from "@/lib/data/notifications";
 import { appendAdminAudit } from "@/lib/admin/audit-service";
 import { campaignStopRequiredPermissions, normalizeCampaignStopFinancialDecision } from "@/lib/admin/campaign-stop-policy";
+import { isCreatorSettlementVerified } from "@/lib/campaign-settlement";
 
 export type AdminRequestContext = {
   ipAddress?: string;
@@ -49,9 +50,28 @@ export async function executeCampaignSettlementProcess(input: {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`campaign-settlement:${input.id}`}))`;
     const settlement = await tx.campaignSettlement.findUnique({
       where: { id: input.id },
-      select: { id: true, campaignId: true, status: true, metadata: true },
+      select: {
+        id: true,
+        campaignId: true,
+        status: true,
+        metadata: true,
+        grossAmount: true,
+        feeAmount: true,
+        netAmount: true,
+        shippingAmount: true,
+        payoutAmount: true,
+        campaign: {
+          select: {
+            creatorId: true,
+            creator: { select: { creator: { select: { metadata: true } } } },
+          },
+        },
+      },
     });
     if (!settlement) return { ok: false as const, status: 404, error: "تسویه پیدا نشد." };
+    if (!isCreatorSettlementVerified(settlement.campaign.creator?.creator?.metadata)) {
+      return { ok: false as const, status: 409, error: "حساب تسویه سازنده تأیید نشده است؛ پرداخت تسویه مجاز نیست." };
+    }
     if (!["eligible", "processing"].includes(settlement.status)) {
       return { ok: false as const, status: 409, error: "این تسویه آماده پردازش نیست." };
     }
@@ -90,7 +110,16 @@ export async function executeCampaignSettlementProcess(input: {
       targetEntity: "settlements",
       targetId: input.id,
       before: { status: settlement.status },
-      after: { status: input.status, reference: reference || null, approvalId: input.approvalId },
+      after: {
+        status: input.status,
+        reference: reference || null,
+        approvalId: input.approvalId,
+        contributionGrossAmount: settlement.grossAmount,
+        platformFeeAmount: settlement.feeAmount,
+        creatorFundingNetAmount: settlement.netAmount,
+        shippingReimbursementAmount: settlement.shippingAmount,
+        payoutAmount: settlement.payoutAmount,
+      },
       reason: "پردازش تسویه همراهی",
     });
     return { ok: true as const, idempotent: false as const, settlement, beforeStatus: settlement.status };

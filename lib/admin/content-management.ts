@@ -6,7 +6,11 @@ import { getNeedRank } from "@/lib/data/ranking";
 import { DEFAULT_NEED_TIMELINE_STEPS } from "@/lib/data/needs";
 import { getNeedSignalCounts, getNeedSignalCountsForSlugs } from "@/lib/data/interactions";
 import { normalizeContentCategory } from "@/lib/content-taxonomy";
-import { calculateEndAt, normalizeRewardKind, rewardNeedsShipping } from "@/lib/campaign-finance";
+import { calculateEndAt } from "@/lib/campaign-finance";
+import { campaignFundingPolicyText, validateCampaignFinancialTerms } from "@/lib/campaign-rules";
+import { campaignPlatformFeePercent, normalizeCampaignFeePercent } from "@/lib/campaign-platform-settings";
+import { campaignPaymentContributionAmount } from "@/lib/payments/reconciliation";
+import { campaignDeliveryLeadDays, campaignInitialFundStatus } from "@/lib/campaign-publication";
 import { syncCampaignRewards } from "@/lib/data/campaign-rewards";
 import { syncCampaignMedia } from "@/lib/data/campaign-media";
 import {
@@ -125,10 +129,14 @@ type ContentSavePayload = {
   supporterCount?: unknown;
   feePercent?: unknown;
   paymentEnabled?: unknown;
+  enablePaymentsOnPublish?: unknown;
   refundPolicy?: unknown;
   deliveryDate?: unknown;
   durationDays?: unknown;
   minPledge?: unknown;
+  allowOpenSupport?: unknown;
+  openSupportMinAmount?: unknown;
+  refundPolicyNote?: unknown;
   rewards?: unknown;
   milestones?: unknown;
   roadmap?: unknown;
@@ -571,29 +579,6 @@ function toAdminNeed(n: AdminNeedRow, rankInfo?: NeedAdminRank | null) {
   };
 }
 
-function campaignRewardRows(value: unknown) {
-  const rows = Array.isArray(value) ? value : [];
-  return rows.flatMap((raw, index) => {
-    const item = asRecord(raw);
-    const title = str(item.title);
-    const amount = parseCampaignAmount(item.minAmount ?? item.amount);
-    if (!title || amount <= 0) return [];
-    const kind = normalizeRewardKind(item.kind);
-    const requiresShipping = item.requiresShipping === undefined ? rewardNeedsShipping(kind) : bool(item.requiresShipping);
-    return [{
-      legacyId: str(item.id) || `reward-${index + 1}`,
-      title,
-      description: nullable(item.description),
-      kind,
-      amount,
-      capacity: parseCampaignAmount(item.limit) || null,
-      deliveryEstimate: nullable(item.delivery),
-      requiresShipping,
-      addressRequired: item.addressRequired === undefined ? requiresShipping : bool(item.addressRequired),
-    }];
-  });
-}
-
 function adminCampaignMediaRows(gallery: JsonRecord[], coverImage: string, videoUrl: string) {
   let coverAssigned = false;
   let videoAssigned = false;
@@ -628,11 +613,20 @@ function buildCampaignMeta(payload: ContentSavePayload, existingMeta: unknown, a
   const category = normalizeCampaignCategory(payload.category ?? meta.category);
   const stage = normalizeCampaignStage(payload.stage ?? meta.stage);
   const gift = str(payload.gift ?? meta.gift);
+  const campaignType = normalizeCampaignType(payload.campaignType ?? meta.campaignType);
+  const allowOpenSupport = payload.allowOpenSupport !== undefined
+    ? bool(payload.allowOpenSupport)
+    : meta.allowOpenSupport !== undefined
+      ? bool(meta.allowOpenSupport)
+      : parseCampaignAmount(payload.openSupportMinAmount ?? payload.minPledge ?? meta.openSupportMinAmount ?? meta.minPledge) > 0;
+  const openSupportMinAmount = allowOpenSupport
+    ? parseCampaignAmount(payload.openSupportMinAmount ?? payload.minPledge ?? meta.openSupportMinAmount ?? meta.minPledge)
+    : 0;
+  const refundPolicyNote = str(payload.refundPolicyNote ?? payload.refundPolicy ?? meta.refundPolicyNote);
   const badges = stringArray(payload.badges ?? payload.tags ?? meta.badges);
   const durationDays = normalizeCampaignDuration(payload.durationDays ?? meta.durationDays ?? 30);
   const scheduledApprovalAt = isoOrEmpty(payload.scheduledApprovalAt ?? meta.scheduledApprovalAt);
   const videoUrl = str(payload.videoUrl ?? meta.videoUrl);
-  const bankAccountIban = normalizeIranIban(payload.bankAccountIban ?? meta.bankAccountIban);
 
   return {
     ...meta,
@@ -658,13 +652,16 @@ function buildCampaignMeta(payload: ContentSavePayload, existingMeta: unknown, a
     avatar: args.creatorName.slice(0, 1) || "ر",
     goal: args.goal,
     durationDays,
+    enablePaymentsOnPublish: payload.enablePaymentsOnPublish !== undefined ? bool(payload.enablePaymentsOnPublish) : meta.enablePaymentsOnPublish !== false,
     publicStatus: publicStatusFromReview(args.status),
-    campaignType: normalizeCampaignType(payload.campaignType ?? meta.campaignType),
+    campaignType,
     fundingModel: normalizeFundingModel(payload.fundingModel ?? meta.fundingModel),
-    minPledge: parseCampaignAmount(payload.minPledge ?? meta.minPledge) || null,
+    allowOpenSupport,
+    openSupportMinAmount: allowOpenSupport ? openSupportMinAmount : null,
+    minPledge: allowOpenSupport ? openSupportMinAmount : null,
+    refundPolicyNote,
     roadmap: safeJson(payload.roadmap ?? meta.roadmap),
     faq: safeJson(payload.faq ?? meta.faq),
-    bankAccountIban,
     scheduledApprovalAt,
     updatedByAdminAt: new Date().toISOString(),
   } as Prisma.InputJsonValue;
@@ -681,7 +678,7 @@ async function campaignAdminContext(rows: Array<{ id: string; productId: string 
     campaignIds.length
       ? prisma.payment.findMany({
           where: { campaignId: { in: campaignIds }, status: PaymentStatus.success },
-          select: { campaignId: true, userId: true, amount: true },
+          select: { campaignId: true, userId: true, amount: true, metadata: true, campaignOrder: { select: { rewardShippingCost: true } } },
         })
       : Promise.resolve([]),
     productIds.length ? prisma.product.findMany({ where: { id: { in: productIds } }, select: { id: true, slug: true } }) : Promise.resolve([]),
@@ -693,7 +690,7 @@ async function campaignAdminContext(rows: Array<{ id: string; productId: string 
   for (const payment of payments) {
     if (!payment.campaignId) continue;
     const current = stats.get(payment.campaignId) ?? { amount: 0, supporters: 0, paymentCount: 0 };
-    current.amount += Math.max(0, payment.amount);
+    current.amount += campaignPaymentContributionAmount(payment);
     current.paymentCount += 1;
     stats.set(payment.campaignId, current);
     if (payment.userId) {
@@ -714,6 +711,18 @@ async function campaignAdminContext(rows: Array<{ id: string; productId: string 
   const refs = new Map<string, CampaignAdminRefs>();
   for (const row of rows) refs.set(row.id, { productSlug: row.productId ? productById.get(row.productId) : undefined, needSlug: row.needId ? needById.get(row.needId) : undefined });
   return { stats, refs };
+}
+
+
+async function creatorSettlementForUser(userId: string) {
+  const creator = await prisma.creator.findUnique({
+    where: { userId },
+    select: { metadata: true },
+  });
+  const metadata = asRecord(creator?.metadata);
+  const iban = normalizeIranIban(metadata.settlementIban);
+  const status = str(metadata.settlementIbanStatus) || (iban ? "pending" : "missing");
+  return { iban, status, verified: status === "verified" && isValidIranIban(iban) };
 }
 
 async function resolveCampaignProduct(value: unknown) {
@@ -779,17 +788,20 @@ function toAdminCampaign(c: AdminCampaignRow, stats?: CampaignAdminStats, refs?:
     supporterCount: stats?.supporters ?? c.supporterCount,
     feePercent: c.feePercent,
     paymentEnabled: c.paymentEnabled,
-    refundPolicy: c.refundPolicy ?? "",
+    enablePaymentsOnPublish: meta.enablePaymentsOnPublish !== false,
+    refundPolicy: str(meta.refundPolicyNote) || c.refundPolicy || "",
+    refundPolicyNote: str(meta.refundPolicyNote),
     deliveryDate: c.deliveryDate?.toISOString() ?? "",
     durationDays: meta.durationDays ?? meta.daysLeft ?? "",
-    minPledge: meta.minPledge ?? "",
+    allowOpenSupport: meta.allowOpenSupport ?? (parseCampaignAmount(meta.minPledge) > 0),
+    openSupportMinAmount: meta.openSupportMinAmount ?? meta.minPledge ?? "",
+    minPledge: meta.openSupportMinAmount ?? meta.minPledge ?? "",
     rewards: Array.isArray(c.rewardTiers) && c.rewardTiers.length
-      ? c.rewardTiers.map((reward: AdminCampaignReward) => ({ id: reward.legacyId || reward.id, databaseId: reward.id, title: reward.title, description: reward.description ?? "", kind: reward.kind, amount: reward.amount, minAmount: reward.amount, limit: reward.capacity ?? 0, delivery: reward.deliveryEstimate ?? "", requiresShipping: reward.requiresShipping, addressRequired: reward.addressRequired, active: reward.active }))
+      ? c.rewardTiers.map((reward: AdminCampaignReward) => ({ id: reward.legacyId || reward.id, databaseId: reward.id, title: reward.title, description: reward.description ?? "", kind: reward.kind, amount: reward.amount, minAmount: reward.amount, limit: reward.capacity ?? 0, delivery: reward.deliveryEstimate ?? "", deliveryEstimate: reward.deliveryEstimate ?? "", deliveryMethod: reward.kind === "physical" && !reward.requiresShipping ? "pickup" : reward.kind === "physical" ? "shipping" : "digital", requiresShipping: reward.requiresShipping, addressRequired: reward.addressRequired, perUserLimit: reward.perUserLimit ?? 0, shippingCost: reward.shippingCost ?? 0, pickupInstructions: reward.pickupInstructions ?? "", active: reward.active }))
       : Array.isArray(c.rewards) ? c.rewards : safeJson(c.rewards ?? meta.rewards),
     milestones: Array.isArray(c.milestones) ? c.milestones : safeJson(c.milestones ?? meta.milestones),
     roadmap: safeJson(meta.roadmap),
     faq: safeJson(meta.faq),
-    bankAccountIban: str(meta.bankAccountIban),
     scheduledApprovalAt,
     publishedAt: c.publishedAt?.toISOString() ?? "",
     createdAt: c.createdAt.toISOString(),
@@ -1078,6 +1090,7 @@ export async function getAdminCampaign(idOrSlug: string) {
 }
 
 export async function createAdminCampaign(payload: ContentSavePayload, ctx: ContentAdminContext): Promise<AdminResult> {
+  if (payload.bankAccountIban !== undefined) return { ok: false, status: 400, error: "شماره شبا فقط از مسیر اختصاصی حساب تسویه سازنده قابل تغییر است." };
   const title = str(payload.title ?? payload.name);
   if (!title) return { ok: false, status: 400, error: "عنوان همراهی الزامی است." };
   if (!str(payload.summary ?? payload.subtitle ?? payload.description)) return { ok: false, status: 400, error: "خلاصه/توضیح همراهی الزامی است." };
@@ -1093,27 +1106,42 @@ export async function createAdminCampaign(payload: ContentSavePayload, ctx: Cont
   const gallery = galleryFrom(payload, {}, title);
   const coverImage = str(payload.coverImage ?? payload.image) || gallery[0]?.src || "";
   const goal = parseCampaignAmount(payload.targetAmount);
-  const minPledge = parseCampaignAmount(payload.minPledge);
-  if (goal <= 0) return { ok: false, status: 400, error: "هدف مالی باید بیشتر از صفر باشد." };
-  if (minPledge <= 0) return { ok: false, status: 400, error: "حداقل مبلغ همراهی باید بیشتر از صفر باشد." };
-  if (minPledge > goal) return { ok: false, status: 400, error: "حداقل همراهی نمی‌تواند از هدف مالی بیشتر باشد." };
-  const iban = normalizeIranIban(payload.bankAccountIban);
+  const campaignType = normalizeCampaignType(payload.campaignType);
+  const fundingModel = normalizeFundingModel(payload.fundingModel);
+  const allowOpenSupport = payload.allowOpenSupport !== undefined
+    ? bool(payload.allowOpenSupport)
+    : parseCampaignAmount(payload.openSupportMinAmount ?? payload.minPledge) > 0;
+  const openSupportMinAmount = allowOpenSupport ? parseCampaignAmount(payload.openSupportMinAmount ?? payload.minPledge) : 0;
   const paymentEnabled = bool(payload.paymentEnabled, false);
-  if (iban && !isValidIranIban(iban)) return { ok: false, status: 400, error: "شماره شبای واردشده معتبر نیست." };
-  if (paymentEnabled && !isValidIranIban(iban)) return { ok: false, status: 400, error: "برای فعال‌کردن پرداخت، شماره شبای معتبر لازم است." };
+  const settlementAccount = await creatorSettlementForUser(ownerId);
+  if (!coverImage) return { ok: false, status: 400, error: "کاور همراهی الزامی است." };
+  if (paymentEnabled && !settlementAccount.verified) return { ok: false, status: 400, error: "برای فعال‌کردن پرداخت، حساب تسویه سازنده باید از تنظیمات حساب ثبت و توسط مدیریت تأیید شده باشد." };
   const [product, need] = await Promise.all([resolveCampaignProduct(payload.productId), resolveCampaignNeed(payload.needId)]);
   if (str(payload.productId) && !product) return { ok: false, status: 400, error: "محصول مرتبط پیدا نشد." };
   if (str(payload.needId) && !need) return { ok: false, status: 400, error: "نیاز مرتبط پیدا نشد." };
-  const normalizedPayload = { ...payload, bankAccountIban: iban };
-  const meta = buildCampaignMeta(normalizedPayload, {}, { title, slug, status, creatorName, coverImage, gallery, goal });
+  const financial = validateCampaignFinancialTerms({
+    campaignType, fundingModel, targetAmount: goal, allowOpenSupport, openSupportMinAmount, rewards: payload.rewards, hasProduct: Boolean(product),
+  });
+  if (!financial.ok) return { ok: false, status: 400, error: financial.errors[0] || "شرایط مالی همراهی معتبر نیست." };
+  const refundPolicyNote = str(payload.refundPolicyNote ?? payload.refundPolicy);
+  const normalizedPayload = { ...payload, campaignType, fundingModel, allowOpenSupport: financial.allowOpenSupport, openSupportMinAmount: financial.openSupportMinAmount, refundPolicyNote, rewards: financial.rewards };
+  const metaBase = buildCampaignMeta(normalizedPayload, {}, { title, slug, status, creatorName, coverImage, gallery, goal });
   const scheduleAt = dateOrNull(scheduledApprovalAt);
   const publishAt = scheduleAt && scheduleAt > new Date() ? null : dateOrNull(payload.publishedAt) ?? (["approved", "published"].includes(status) ? new Date() : null);
   const wantsSchedule = Boolean(scheduleAt && scheduleAt > new Date() && ["approved", "published"].includes(str(payload.status)));
   const lifecycleStatus = wantsSchedule ? "scheduled" : ["approved", "published"].includes(status) ? "active" : status === "draft" ? "draft" : "pending_review";
-  const endAt = calculateEndAt((wantsSchedule ? scheduleAt : publishAt) ?? new Date(), normalizeCampaignDuration(payload.durationDays));
+  const durationDays = normalizeCampaignDuration(payload.durationDays);
+  const endAt = lifecycleStatus === "active" || lifecycleStatus === "scheduled" ? calculateEndAt((wantsSchedule ? scheduleAt : publishAt) ?? new Date(), durationDays) : null;
   const deliveryDate = dateOrNull(payload.deliveryDate);
-  if (deliveryDate && deliveryDate < endAt) return { ok: false, status: 400, error: "تاریخ تحویل باید بعد از پایان همراهی باشد." };
-  const rewards = campaignRewardRows(payload.rewards);
+  if (campaignType === "pre-order" && !deliveryDate) return { ok: false, status: 400, error: "برای پیش‌خرید، زمان تقریبی تکمیل پروژه الزامی است." };
+  const deliveryBoundary = endAt ?? calculateEndAt(new Date(), durationDays);
+  if (deliveryDate && deliveryDate < deliveryBoundary) return { ok: false, status: 400, error: "تاریخ تحویل باید بعد از پایان همراهی باشد." };
+  const meta = {
+    ...(metaBase as unknown as Record<string, unknown>),
+    deliveryLeadDays: campaignDeliveryLeadDays(deliveryDate, deliveryBoundary),
+    enablePaymentsOnPublish: payload.enablePaymentsOnPublish !== undefined ? bool(payload.enablePaymentsOnPublish) : paymentEnabled,
+  } as Prisma.InputJsonValue;
+  const refundPolicy = [campaignFundingPolicyText(fundingModel), refundPolicyNote].filter(Boolean).join("\n\n");
 
   const row = await prisma.campaign.create({
     data: {
@@ -1124,8 +1152,8 @@ export async function createAdminCampaign(payload: ContentSavePayload, ctx: Cont
       type: "hamrahi",
       status: status as ReviewStatus,
       lifecycleStatus,
-      fundingModel: normalizeFundingModel(payload.fundingModel),
-      fundStatus: "collecting",
+      fundingModel,
+      fundStatus: campaignInitialFundStatus(fundingModel),
       scheduledPublishAt: wantsSchedule ? scheduleAt : null,
       endAt,
       riskLevel: normalizeRisk(payload.riskLevel) as RiskLevel,
@@ -1135,15 +1163,29 @@ export async function createAdminCampaign(payload: ContentSavePayload, ctx: Cont
       targetAmount: goal,
       currentAmount: 0,
       supporterCount: 0,
-      feePercent: floatOrZero(payload.feePercent),
+      feePercent: payload.feePercent !== undefined ? normalizeCampaignFeePercent(payload.feePercent) : campaignPlatformFeePercent(),
       paymentEnabled: paymentEnabled && lifecycleStatus === "active",
-      refundPolicy: nullable(payload.refundPolicy),
+      refundPolicy: nullable(refundPolicy),
       deliveryDate,
       rewards: safeJson(normalizedPayload.rewards) as Prisma.InputJsonValue,
       milestones: safeJson(normalizedPayload.milestones) as Prisma.InputJsonValue,
       metadata: meta,
       publishedAt: publishAt,
-      rewardTiers: { create: rewards.map((reward, index) => ({ ...reward, sortOrder: index })) },
+      rewardTiers: { create: financial.rewards.map((reward, index) => ({
+        legacyId: reward.id,
+        title: reward.title,
+        description: reward.description || null,
+        kind: reward.kind,
+        amount: reward.amount,
+        capacity: reward.limit,
+        deliveryEstimate: reward.deliveryEstimate || null,
+        requiresShipping: reward.requiresShipping,
+        addressRequired: reward.addressRequired,
+        perUserLimit: reward.perUserLimit,
+        shippingCost: reward.shippingCost,
+        pickupInstructions: reward.pickupInstructions || null,
+        sortOrder: index,
+      })) },
       mediaItems: { create: adminCampaignMediaRows(gallery, coverImage, str(payload.videoUrl)).map((media) => ({
         type: media.type, role: media.role, url: media.url, posterUrl: media.posterUrl, title: media.title, alt: media.alt, sortOrder: media.sortOrder,
       })) },
@@ -1160,8 +1202,9 @@ export async function createAdminCampaign(payload: ContentSavePayload, ctx: Cont
 }
 
 export async function updateAdminCampaign(idOrSlug: string, payload: ContentSavePayload, ctx: ContentAdminContext): Promise<AdminResult> {
+  if (payload.bankAccountIban !== undefined) return { ok: false, status: 400, error: "شماره شبا فقط از مسیر اختصاصی حساب تسویه سازنده قابل تغییر است." };
   const lookup = decodeSlug(idOrSlug);
-  const current = await prisma.campaign.findFirst({ where: { OR: [{ id: lookup }, { slug: lookup }] } });
+  const current = await prisma.campaign.findFirst({ where: { OR: [{ id: lookup }, { slug: lookup }] }, include: { rewardTiers: { where: { active: true }, orderBy: { sortOrder: "asc" } } } });
   if (!current) return { ok: false, status: 404, error: "همراهی پیدا نشد." };
   const currentMeta = asRecord(current.metadata);
   const title = str(payload.title ?? payload.name) || current.title;
@@ -1178,14 +1221,19 @@ export async function updateAdminCampaign(idOrSlug: string, payload: ContentSave
   const gallery = galleryFrom(payload, currentMeta, title);
   const coverImage = str(payload.coverImage ?? payload.image ?? currentMeta.coverImage ?? currentMeta.image) || gallery[0]?.src || "";
   const goal = payload.targetAmount !== undefined ? parseCampaignAmount(payload.targetAmount) : current.targetAmount ?? parseCampaignAmount(currentMeta.goal);
-  const minPledge = payload.minPledge !== undefined ? parseCampaignAmount(payload.minPledge) : parseCampaignAmount(currentMeta.minPledge);
-  if (goal <= 0) return { ok: false, status: 400, error: "هدف مالی باید بیشتر از صفر باشد." };
-  if (minPledge <= 0) return { ok: false, status: 400, error: "حداقل مبلغ همراهی باید بیشتر از صفر باشد." };
-  if (minPledge > goal) return { ok: false, status: 400, error: "حداقل همراهی نمی‌تواند از هدف مالی بیشتر باشد." };
-  const iban = payload.bankAccountIban !== undefined ? normalizeIranIban(payload.bankAccountIban) : normalizeIranIban(currentMeta.bankAccountIban);
+  const campaignType = normalizeCampaignType(payload.campaignType ?? currentMeta.campaignType);
+  const fundingModel = normalizeFundingModel(payload.fundingModel ?? current.fundingModel);
+  const allowOpenSupport = payload.allowOpenSupport !== undefined
+    ? bool(payload.allowOpenSupport)
+    : currentMeta.allowOpenSupport !== undefined
+      ? bool(currentMeta.allowOpenSupport)
+      : parseCampaignAmount(payload.openSupportMinAmount ?? payload.minPledge ?? currentMeta.openSupportMinAmount ?? currentMeta.minPledge) > 0;
+  const openSupportMinAmount = allowOpenSupport
+    ? parseCampaignAmount(payload.openSupportMinAmount ?? payload.minPledge ?? currentMeta.openSupportMinAmount ?? currentMeta.minPledge)
+    : 0;
   const paymentEnabled = payload.paymentEnabled !== undefined ? bool(payload.paymentEnabled) : current.paymentEnabled;
-  if (iban && !isValidIranIban(iban)) return { ok: false, status: 400, error: "شماره شبای واردشده معتبر نیست." };
-  if (paymentEnabled && !isValidIranIban(iban)) return { ok: false, status: 400, error: "برای فعال‌کردن پرداخت، شماره شبای معتبر لازم است." };
+  const settlementAccount = ownerId ? await creatorSettlementForUser(ownerId) : { iban: "", status: "missing", verified: false };
+  if (paymentEnabled && !settlementAccount.verified) return { ok: false, status: 400, error: "برای فعال‌کردن پرداخت، حساب تسویه سازنده باید از تنظیمات حساب ثبت و توسط مدیریت تأیید شده باشد." };
   const [product, need, context] = await Promise.all([
     payload.productId !== undefined ? resolveCampaignProduct(payload.productId) : Promise.resolve(undefined),
     payload.needId !== undefined ? resolveCampaignNeed(payload.needId) : Promise.resolve(undefined),
@@ -1194,17 +1242,93 @@ export async function updateAdminCampaign(idOrSlug: string, payload: ContentSave
   if (payload.productId !== undefined && str(payload.productId) && !product) return { ok: false, status: 400, error: "محصول مرتبط پیدا نشد." };
   if (payload.needId !== undefined && str(payload.needId) && !need) return { ok: false, status: 400, error: "نیاز مرتبط پیدا نشد." };
   const stats = context.stats.get(current.id) ?? { amount: 0, supporters: 0, paymentCount: 0 };
-  const normalizedPayload = { ...payload, bankAccountIban: iban };
-  const meta = buildCampaignMeta(normalizedPayload, current.metadata, { title, slug, status, creatorName, coverImage, gallery, goal });
+  const rewardInput = payload.rewards !== undefined ? payload.rewards : current.rewardTiers.map((reward) => ({
+    id: reward.legacyId ?? reward.id, title: reward.title, description: reward.description ?? "", amount: reward.amount, limit: reward.capacity, kind: reward.kind, deliveryEstimate: reward.deliveryEstimate ?? "", requiresShipping: reward.requiresShipping, addressRequired: reward.addressRequired, perUserLimit: reward.perUserLimit, shippingCost: reward.shippingCost, pickupInstructions: reward.pickupInstructions ?? "", deliveryMethod: reward.kind === "physical" && !reward.requiresShipping ? "pickup" : reward.kind === "physical" ? "shipping" : "digital",
+  }));
+  const effectiveProductId = payload.productId !== undefined ? product?.id ?? null : current.productId;
+  const financial = validateCampaignFinancialTerms({
+    campaignType, fundingModel, targetAmount: goal, allowOpenSupport, openSupportMinAmount, rewards: rewardInput, hasProduct: Boolean(effectiveProductId),
+  });
+  if (!financial.ok) return { ok: false, status: 400, error: financial.errors[0] || "شرایط مالی همراهی معتبر نیست." };
+  const refundPolicyNote = payload.refundPolicyNote !== undefined || payload.refundPolicy !== undefined
+    ? str(payload.refundPolicyNote ?? payload.refundPolicy)
+    : str(currentMeta.refundPolicyNote);
+  const normalizedPayload = { ...payload, campaignType, fundingModel, allowOpenSupport: financial.allowOpenSupport, openSupportMinAmount: financial.openSupportMinAmount, refundPolicyNote, rewards: financial.rewards };
+  const metaBase = buildCampaignMeta(normalizedPayload, current.metadata, { title, slug, status, creatorName, coverImage, gallery, goal });
   const scheduleAt = dateOrNull(scheduledApprovalAt);
   const publishAt = scheduleAt && scheduleAt > new Date() ? current.publishedAt : dateOrNull(payload.publishedAt) ?? (["approved", "published"].includes(status) ? current.publishedAt ?? new Date() : current.publishedAt);
   const wantsSchedule = Boolean(scheduleAt && scheduleAt > new Date() && (["approved", "published"].includes(str(payload.status)) || current.lifecycleStatus === "scheduled"));
   const lifecycleStatus = wantsSchedule ? "scheduled" : ["approved", "published"].includes(status) ? (current.lifecycleStatus === "paused" ? "paused" : "active") : status === "draft" ? "draft" : "pending_review";
   const durationDays = normalizeCampaignDuration(payload.durationDays ?? currentMeta.durationDays);
-  const endAt = calculateEndAt((wantsSchedule ? scheduleAt : publishAt) ?? current.createdAt, durationDays);
+  const endAt = lifecycleStatus === "active" || lifecycleStatus === "scheduled" ? calculateEndAt((wantsSchedule ? scheduleAt : publishAt) ?? current.createdAt, durationDays) : null;
   const deliveryDate = payload.deliveryDate !== undefined ? dateOrNull(payload.deliveryDate) : current.deliveryDate;
-  if (deliveryDate && deliveryDate < endAt) return { ok: false, status: 400, error: "تاریخ تحویل باید بعد از پایان همراهی باشد." };
-  const rewards = payload.rewards !== undefined ? campaignRewardRows(payload.rewards) : undefined;
+  if (campaignType === "pre-order" && !deliveryDate) return { ok: false, status: 400, error: "برای پیش‌خرید، زمان تقریبی تکمیل پروژه الزامی است." };
+  const deliveryBoundary = endAt ?? calculateEndAt(new Date(), durationDays);
+  if (deliveryDate && deliveryDate < deliveryBoundary) return { ok: false, status: 400, error: "تاریخ تحویل باید بعد از پایان همراهی باشد." };
+  const meta = {
+    ...(metaBase as unknown as Record<string, unknown>),
+    deliveryLeadDays: campaignDeliveryLeadDays(deliveryDate, deliveryBoundary),
+    enablePaymentsOnPublish: payload.enablePaymentsOnPublish !== undefined
+      ? bool(payload.enablePaymentsOnPublish)
+      : currentMeta.enablePaymentsOnPublish !== false,
+  } as Prisma.InputJsonValue;
+  const rewards = payload.rewards !== undefined ? financial.rewards : undefined;
+  const refundPolicy = [campaignFundingPolicyText(fundingModel), refundPolicyNote].filter(Boolean).join("\n\n");
+
+  if (stats.paymentCount > 0) {
+    const currentFinancial = validateCampaignFinancialTerms({
+      campaignType: normalizeCampaignType(currentMeta.campaignType),
+      fundingModel: normalizeFundingModel(current.fundingModel),
+      targetAmount: current.targetAmount ?? 0,
+      allowOpenSupport: currentMeta.allowOpenSupport !== undefined
+        ? bool(currentMeta.allowOpenSupport)
+        : parseCampaignAmount(currentMeta.openSupportMinAmount ?? currentMeta.minPledge) > 0,
+      openSupportMinAmount: currentMeta.openSupportMinAmount ?? currentMeta.minPledge,
+      rewards: current.rewardTiers.map((reward) => ({
+        id: reward.legacyId ?? reward.id,
+        title: reward.title,
+        description: reward.description ?? "",
+        amount: reward.amount,
+        limit: reward.capacity,
+        kind: reward.kind,
+        deliveryEstimate: reward.deliveryEstimate ?? "",
+        requiresShipping: reward.requiresShipping,
+        addressRequired: reward.addressRequired,
+        perUserLimit: reward.perUserLimit,
+        shippingCost: reward.shippingCost,
+        pickupInstructions: reward.pickupInstructions ?? "",
+        deliveryMethod: reward.kind === "physical" && !reward.requiresShipping ? "pickup" : reward.kind === "physical" ? "shipping" : "digital",
+      })),
+      hasProduct: Boolean(current.productId),
+    });
+    const beforeFinancial = {
+      targetAmount: current.targetAmount ?? 0,
+      campaignType: normalizeCampaignType(currentMeta.campaignType),
+      fundingModel: normalizeFundingModel(current.fundingModel),
+      durationDays: normalizeCampaignDuration(currentMeta.durationDays),
+      feePercent: current.feePercent,
+      allowOpenSupport: currentFinancial.allowOpenSupport,
+      openSupportMinAmount: currentFinancial.openSupportMinAmount,
+      rewards: currentFinancial.rewards,
+      refundPolicyNote: str(currentMeta.refundPolicyNote),
+      deliveryDate: current.deliveryDate?.toISOString() ?? null,
+    };
+    const afterFinancial = {
+      targetAmount: goal,
+      campaignType,
+      fundingModel,
+      durationDays,
+      feePercent: payload.feePercent !== undefined ? normalizeCampaignFeePercent(payload.feePercent, current.feePercent) : current.feePercent,
+      allowOpenSupport: financial.allowOpenSupport,
+      openSupportMinAmount: financial.openSupportMinAmount,
+      rewards: financial.rewards,
+      refundPolicyNote,
+      deliveryDate: deliveryDate?.toISOString() ?? null,
+    };
+    if (JSON.stringify(beforeFinancial) !== JSON.stringify(afterFinancial)) {
+      return { ok: false, status: 409, error: "پس از اولین پرداخت موفق، هدف، مدل مالی، کارمزد، مدت، سطح‌ها و شرایط تحویل حتی از پنل ادمین قابل تغییر نیستند. برای اصلاح استثنایی باید همراهی متوقف و پرونده مالی جداگانه ثبت شود." };
+    }
+  }
 
   const mediaChanged = payload.gallery !== undefined || payload.coverImage !== undefined || payload.image !== undefined || payload.videoUrl !== undefined;
   await prisma.$transaction(async (tx) => {
@@ -1218,7 +1342,8 @@ export async function updateAdminCampaign(idOrSlug: string, payload: ContentSave
         type: "hamrahi",
         status: status as ReviewStatus,
         lifecycleStatus,
-        fundingModel: payload.fundingModel !== undefined ? normalizeFundingModel(payload.fundingModel) : current.fundingModel,
+        fundingModel,
+        fundStatus: stats.paymentCount === 0 ? campaignInitialFundStatus(fundingModel) : current.fundStatus,
         scheduledPublishAt: wantsSchedule ? scheduleAt : null,
         endAt,
         riskLevel: normalizeRisk(payload.riskLevel ?? current.riskLevel) as RiskLevel,
@@ -1228,18 +1353,32 @@ export async function updateAdminCampaign(idOrSlug: string, payload: ContentSave
         targetAmount: goal,
         currentAmount: stats.amount,
         supporterCount: stats.supporters,
-        feePercent: payload.feePercent !== undefined ? floatOrZero(payload.feePercent) : current.feePercent,
+        feePercent: payload.feePercent !== undefined ? normalizeCampaignFeePercent(payload.feePercent, current.feePercent) : current.feePercent,
         paymentEnabled: paymentEnabled && lifecycleStatus === "active",
-        refundPolicy: payload.refundPolicy !== undefined ? nullable(payload.refundPolicy) : current.refundPolicy,
+        refundPolicy: nullable(refundPolicy),
         deliveryDate,
-        rewards: payload.rewards !== undefined ? (safeJson(payload.rewards) as Prisma.InputJsonValue) : undefined,
+        rewards: payload.rewards !== undefined ? (financial.rewards as Prisma.InputJsonValue) : undefined,
         milestones: payload.milestones !== undefined ? (safeJson(payload.milestones) as Prisma.InputJsonValue) : undefined,
         metadata: meta,
         publishedAt: publishAt,
       },
     });
     if (rewards) {
-      await syncCampaignRewards(tx, current.id, rewards.map((reward, index) => ({ ...reward, sortOrder: index })));
+      await syncCampaignRewards(tx, current.id, rewards.map((reward, index) => ({
+        legacyId: reward.id,
+        title: reward.title,
+        description: reward.description || null,
+        kind: reward.kind,
+        amount: reward.amount,
+        capacity: reward.limit,
+        deliveryEstimate: reward.deliveryEstimate || null,
+        requiresShipping: reward.requiresShipping,
+        addressRequired: reward.addressRequired,
+        perUserLimit: reward.perUserLimit,
+        shippingCost: reward.shippingCost,
+        pickupInstructions: reward.pickupInstructions || null,
+        sortOrder: index,
+      })));
     }
     if (mediaChanged) {
       await syncCampaignMedia(tx, current.id, adminCampaignMediaRows(gallery, coverImage, str(payload.videoUrl ?? currentMeta.videoUrl)));

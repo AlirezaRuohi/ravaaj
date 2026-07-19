@@ -786,7 +786,7 @@ function SupporterTable({ supporters }: { supporters: AnyRecord[] }) {
               {(row.recipientName || row.recipientPhone || row.shippingAddress) ? (
                 <div className="mt-3 rounded-2xl bg-slate-50 p-3 text-xs font-bold leading-6 text-slate-600">
                   <span className="font-black text-slate-800">گیرنده:</span> {row.recipientName || "—"} · {row.recipientPhone || "—"}
-                  {row.shippingAddress ? <p className="mt-1"><span className="font-black text-slate-800">نشانی:</span> {row.shippingAddress}</p> : null}
+                  {row.shippingAddress ? <p className="mt-1"><span className="font-black text-slate-800">نشانی:</span> {[row.shippingProvince, row.shippingCity, row.shippingAddress].filter(Boolean).join("، ")}</p> : null}{row.postalCode ? <p className="mt-1" dir="ltr"><span className="font-black text-slate-800">کد پستی:</span> {row.postalCode}</p> : null}
                 </div>
               ) : null}
             </div>

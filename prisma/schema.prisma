@@ -72,6 +72,8 @@ model User {
   riskLevel            RiskLevel @default(low)
   profileCompleted     Boolean   @default(false)
   city                 String?
+  address              String?
+  postalCode           String?
   bio                  String?
   avatar               String?
   credit               Int       @default(0)
@@ -93,6 +95,7 @@ model User {
   campaigns            Campaign[]
   payments             Payment[]
   campaignOrders       CampaignOrder[]
+  addresses            UserAddress[]
   campaignStopRequests CampaignStopRequest[]
   discussionReports    DiscussionReport[]
   discussions          Discussion[]
@@ -110,6 +113,27 @@ model User {
 }
 
 // تیکت‌های پشتیبانی کاربران
+
+model UserAddress {
+  id             String   @id @default(cuid())
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  label          String   @default("آدرس ارسال")
+  recipientName  String
+  recipientPhone String
+  province       String
+  city           String
+  address        String
+  postalCode     String
+  isDefault      Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@unique([userId, province, city, address, postalCode], map: "user_addresses_unique_location")
+  @@index([userId, isDefault, updatedAt])
+  @@map("user_addresses")
+}
+
 model SupportTicket {
   id        String   @id @default(cuid())
   userId    String?
@@ -531,6 +555,9 @@ model CampaignReward {
   deliveryEstimate String?
   requiresShipping Boolean  @default(true)
   addressRequired  Boolean  @default(true)
+  perUserLimit     Int?
+  shippingCost     Int      @default(0)
+  pickupInstructions String?
   active           Boolean  @default(true)
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
@@ -561,6 +588,9 @@ model CampaignOrder {
   rewardRequiresShipping Boolean         @default(false)
   rewardAddressRequired  Boolean         @default(false)
   rewardCapacity         Int?
+  rewardPerUserLimit      Int?
+  rewardShippingCost      Int             @default(0)
+  rewardPickupInstructions String?
   amount                 Int
   fulfillmentStatus      String          @default("pending_preparation")
   privacyMode            String          @default("anonymous") // public | display_name | anonymous
@@ -568,6 +598,8 @@ model CampaignOrder {
   publicDisplayName      String?
   recipientName          String?
   recipientPhone         String?
+  shippingProvince       String?
+  shippingCity           String?
   shippingAddress        String?
   postalCode             String?
   trackingCode           String?
@@ -590,8 +622,11 @@ model CampaignSettlement {
   status         String    @default("pending") // pending | eligible | processing | settled | refunding | refunded | rejected
   grossAmount    Int       @default(0)
   feeAmount      Int       @default(0)
-  netAmount      Int       @default(0)
-  refundedAmount Int       @default(0)
+  netAmount              Int       @default(0)
+  shippingAmount         Int       @default(0)
+  payoutAmount           Int       @default(0)
+  refundedAmount         Int       @default(0)
+  refundedShippingAmount Int       @default(0)
   eligibleAt     DateTime?
   processedAt    DateTime?
   settledAt      DateTime?

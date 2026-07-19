@@ -1,11 +1,9 @@
-import { PaymentStatus, Prisma, ReviewStatus } from "@prisma/client";
+import { PaymentStatus, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { dbCreateNotification } from "@/lib/data/notifications";
-import {
-  closeCampaign,
-  type CampaignFundingModel,
-} from "@/lib/campaign-finance";
-import { reconcileCampaignFinancials, refundCampaignPaymentsAndReconcile } from "@/lib/payments/reconciliation";
+import { closeCampaign, type CampaignFundingModel } from "@/lib/campaign-finance";
+import { campaignPaymentContributionAmount, reconcileCampaignFinancials, refundCampaignPaymentsAndReconcile } from "@/lib/payments/reconciliation";
+import { publishCampaignLifecycle } from "@/lib/campaign-publication";
 
 export type LifecycleRunOptions = {
   maxScheduled?: number;
@@ -119,6 +117,7 @@ export async function runCampaignLifecycle(
         creatorId: true,
         endAt: true,
         scheduledPublishAt: true,
+        metadata: true,
       },
       orderBy: { id: "asc" },
       take,
@@ -127,29 +126,30 @@ export async function runCampaignLifecycle(
     for (const campaign of duePublications) {
       if (deadlineReached() || scheduledChecked >= scheduledLimit) break;
       scheduledChecked += 1;
-      const start = campaign.scheduledPublishAt ?? now;
-      const endAt =
-        campaign.endAt && campaign.endAt > start
-          ? campaign.endAt
-          : new Date(start.getTime() + 30 * 86_400_000);
-      const changed = await prisma.campaign.updateMany({
-        where: { id: campaign.id, lifecycleStatus: "scheduled" },
-        data: {
-          status: ReviewStatus.published,
-          lifecycleStatus: "active",
-          publishedAt: start,
-          endAt,
-          paymentEnabled: true,
-          fundStatus: "collecting",
-        },
-      });
-      result.published += changed.count;
-      if (changed.count && campaign.creatorId) {
+      const publication = await prisma.$transaction(async (tx) => {
+        const publishedAt = campaign.scheduledPublishAt ?? now;
+        const result = await publishCampaignLifecycle(tx, campaign.id, {
+          publishedAt,
+          expectedLifecycle: "scheduled",
+        });
+        return {
+          count: result ? 1 : 0,
+          paymentEnabled: Boolean(result?.paymentEnabled),
+          settlementVerified: Boolean(result?.settlementVerified),
+          paymentPreference: Boolean(result?.paymentPreference),
+        };
+      }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
+      result.published += publication.count;
+      if (publication.count && campaign.creatorId) {
         await notifyCampaignUsers({
           userIds: [campaign.creatorId],
           type: "campaign_published",
           title: "همراهی منتشر شد",
-          body: `«${campaign.title}» طبق زمان‌بندی منتشر شد.`,
+          body: publication.paymentEnabled
+            ? `«${campaign.title}» طبق زمان‌بندی منتشر شد.`
+            : !publication.paymentPreference
+              ? `«${campaign.title}» منتشر شد، اما طبق تنظیم مدیریت دریافت وجه غیرفعال باقی ماند.`
+              : `«${campaign.title}» منتشر شد، اما دریافت وجه تا تأیید حساب تسویه غیرفعال می‌ماند.`,
           slug: campaign.slug,
           dedupeSuffix: "published",
         });
@@ -273,10 +273,10 @@ export async function runCampaignLifecycle(
 
           const payments = await tx.payment.findMany({
             where: { campaignId: campaign.id, status: PaymentStatus.success },
-            select: { id: true, amount: true, userId: true, mock: true },
+            select: { id: true, amount: true, userId: true, mock: true, campaignOrder: { select: { rewardShippingCost: true } } },
           });
           const collected = payments.reduce(
-            (sum, payment) => sum + Math.max(0, payment.amount),
+            (sum, payment) => sum + campaignPaymentContributionAmount(payment),
             0,
           );
           const supporterCount = new Set(

@@ -2,7 +2,21 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { CheckCircle2, EyeOff, Loader2, ShieldCheck, Truck, UserRound, WalletCards, XCircle } from "lucide-react";
+import { CheckCircle2, EyeOff, Globe2, Loader2, MapPin, ShieldCheck, Truck, UserRound, WalletCards, X, XCircle } from "lucide-react";
+import { IRAN_PROVINCES, citiesForProvince } from "@/lib/iran-locations";
+import { BeautifulLocationSelect } from "@/components/forms/BeautifulLocationSelect";
+
+type SavedAddress = {
+  id: string;
+  label: string;
+  recipientName: string;
+  recipientPhone: string;
+  province: string;
+  city: string;
+  address: string;
+  postalCode: string;
+  isDefault: boolean;
+};
 
 export default function GatewayClient() {
   const sp = useSearchParams();
@@ -21,9 +35,17 @@ export default function GatewayClient() {
   const [publicDisplayName, setPublicDisplayName] = useState("");
   const [recipientName, setRecipientName] = useState("");
   const [recipientPhone, setRecipientPhone] = useState("");
+  const [shippingProvince, setShippingProvince] = useState("");
+  const [shippingCity, setShippingCity] = useState("");
   const [shippingAddress, setShippingAddress] = useState("");
   const [postalCode, setPostalCode] = useState("");
-  const [rewardInfo, setRewardInfo] = useState<{ title: string; kind: string; requiresShipping: boolean; addressRequired: boolean } | null>(null);
+  const [addressMode, setAddressMode] = useState<"saved" | "new">("new");
+  const [selectedSavedAddressId, setSelectedSavedAddressId] = useState("");
+  const [addressLabel, setAddressLabel] = useState("آدرس ارسال");
+  const [saveShippingAddress, setSaveShippingAddress] = useState(false);
+  const [addressModalOpen, setAddressModalOpen] = useState(false);
+  const [savedAddresses, setSavedAddresses] = useState<SavedAddress[]>([]);
+  const [rewardInfo, setRewardInfo] = useState<{ title: string; kind: string; requiresShipping: boolean; addressRequired: boolean; deliveryEstimate?: string | null; isOpenSupport?: boolean; minimumAmount?: number | null; baseAmount?: number; shippingCost?: number; perUserLimit?: number | null; pickupInstructions?: string | null } | null>(null);
   const [error, setError] = useState(() => invalidTarget ? "پرداخت فقط از صفحه یک نیاز یا همراهی قابل شروع است." : "");
   const [gateways, setGateways] = useState<Array<{ key: string; displayName: string; provider: string; mode: string; description: string | null }>>([]);
   const [selectedGateway, setSelectedGateway] = useState("");
@@ -53,16 +75,71 @@ export default function GatewayClient() {
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || "اطلاعات هدیه دریافت نشد.");
         setRewardInfo(data.reward ?? null);
+        const addresses = Array.isArray(data.savedAddresses) ? data.savedAddresses as SavedAddress[] : data.savedAddress ? [data.savedAddress as SavedAddress] : [];
+        setSavedAddresses(addresses);
+        const saved = addresses.find((item) => item.isDefault) ?? addresses[0] ?? null;
+        if (saved) {
+          setAddressMode("saved");
+          setSelectedSavedAddressId(saved.id);
+          setRecipientName(saved.recipientName ?? "");
+          setRecipientPhone(saved.recipientPhone ?? "");
+          setShippingProvince(saved.province ?? "");
+          setShippingCity(saved.city ?? "");
+          setShippingAddress(saved.address ?? "");
+          setPostalCode(saved.postalCode ?? "");
+        } else if (data.reward?.requiresShipping) {
+          setAddressMode("new");
+          setSaveShippingAddress(true);
+          setAddressModalOpen(true);
+        }
         if (typeof data.reward?.amount === "number") setVerifiedAmount(`${data.reward.amount.toLocaleString("fa-IR")} تومان`);
         if (data.campaign?.title && data.reward?.title) setVerifiedTitle(`همراهی ${data.campaign.title} — ${data.reward.title}`);
       })
       .catch((cause) => setError(cause instanceof Error ? cause.message : "اطلاعات هدیه دریافت نشد."));
   }, [campaignSlug, rewardId]);
 
+  function applySavedAddress(address: SavedAddress) {
+    setAddressMode("saved");
+    setSelectedSavedAddressId(address.id);
+    setRecipientName(address.recipientName);
+    setRecipientPhone(address.recipientPhone);
+    setShippingProvince(address.province);
+    setShippingCity(address.city);
+    setShippingAddress(address.address);
+    setPostalCode(address.postalCode);
+    setSaveShippingAddress(false);
+  }
+
+  function confirmNewAddress() {
+    const normalizedPhone = recipientPhone.replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit))).replace(/\D/g, "");
+    const normalizedPostal = postalCode.replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit))).replace(/\D/g, "");
+    if (recipientName.trim().length < 3) return setError("نام گیرنده را کامل وارد کن.");
+    if (!/^(?:98|0)?9\d{9}$/.test(normalizedPhone)) return setError("شماره همراه گیرنده معتبر نیست.");
+    if (!shippingProvince || !shippingCity) return setError("استان و شهر تحویل را انتخاب کن.");
+    if (shippingAddress.trim().length < 10) return setError("نشانی تحویل را کامل وارد کن.");
+    if (normalizedPostal.length !== 10) return setError("کد پستی ۱۰ رقمی برای ارسال پستی الزامی است.");
+    setAddressMode("new");
+    setSelectedSavedAddressId("");
+    setError("");
+    setAddressModalOpen(false);
+  }
+
   async function pay(decision: "success" | "failed") {
     if (invalidTarget) { setError("پرداخت فقط از صفحه یک نیاز یا همراهی قابل شروع است."); return; }
     if (!selectedGateway) { setError("ابتدا یک درگاه مجاز انتخاب کن."); return; }
-    const payload = JSON.stringify({ decision, gatewayKey: selectedGateway, amountLabel: verifiedAmount, title: verifiedTitle, orderReference, campaignSlug, rewardId, needSlug, privacyMode, hideAmount, publicDisplayName, recipientName, recipientPhone, shippingAddress, postalCode });
+    if (decision === "success" && rewardInfo?.isOpenSupport) {
+      const requestedAmount = Number(verifiedAmount.replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit))).replace(/\D/g, ""));
+      if (requestedAmount < Number(rewardInfo.minimumAmount ?? 0)) { setError(`مبلغ حمایت آزاد باید حداقل ${Number(rewardInfo.minimumAmount ?? 0).toLocaleString("fa-IR")} تومان باشد.`); return; }
+    }
+    if (decision === "success" && rewardInfo?.requiresShipping) {
+      if (recipientName.trim().length < 3) { setError("نام گیرنده را کامل وارد کن."); return; }
+      if (!/^(?:98|0)?9\d{9}$/.test(recipientPhone.replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit))).replace(/\D/g, ""))) { setError("شماره همراه گیرنده معتبر نیست."); return; }
+      if (!shippingProvince || !shippingCity) { setError("استان و شهر تحویل را انتخاب کن."); return; }
+      if (rewardInfo.addressRequired && shippingAddress.trim().length < 10) { setError("نشانی تحویل را کامل وارد کن."); return; }
+      const normalizedPostal = postalCode.replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit))).replace(/\D/g, "");
+      if (normalizedPostal.length !== 10) { setError("کد پستی ۱۰ رقمی برای ارسال پستی الزامی است."); return; }
+    }
+    const payload = JSON.stringify({ decision, gatewayKey: selectedGateway, amountLabel: verifiedAmount, title: verifiedTitle, orderReference, campaignSlug, rewardId, needSlug, privacyMode, hideAmount, publicDisplayName, recipientName, recipientPhone, shippingProvince, shippingCity, shippingAddress, postalCode, saveShippingAddress, savedAddressId: addressMode === "saved" ? selectedSavedAddressId : undefined, addressLabel });
     // A deliberate new decision/body gets a fresh key. Only an ambiguous network
     // retry reuses the same key, so a lost response cannot create a duplicate.
     const previous = retryableAttempt.current;
@@ -118,6 +195,16 @@ export default function GatewayClient() {
         <div className="rounded-2xl bg-violet-50/70 p-4 text-center">
           <p className="text-xs font-black text-slate-500">مبلغ قابل پرداخت</p>
           <p className="mt-1 text-3xl font-black text-violet-700">{verifiedAmount}</p>
+          {rewardInfo && !rewardInfo.isOpenSupport && Number(rewardInfo.shippingCost ?? 0) > 0 ? (
+            <div className="mx-auto mt-2 max-w-xs rounded-xl bg-white/80 px-3 py-2 text-[11px] font-bold text-slate-500 ring-1 ring-violet-100">
+              <div className="flex justify-between"><span>مبلغ سطح</span><span>{Number(rewardInfo.baseAmount ?? 0).toLocaleString("fa-IR")} تومان</span></div>
+              <div className="mt-1 flex justify-between"><span>هزینه ارسال</span><span>{Number(rewardInfo.shippingCost ?? 0).toLocaleString("fa-IR")} تومان</span></div>
+            </div>
+          ) : null}
+          {rewardInfo?.isOpenSupport ? <label className="mx-auto mt-3 block max-w-xs text-right text-xs font-black text-slate-600">مبلغ حمایت آزاد
+            <input value={verifiedAmount.replace(/[^۰-۹0-9]/g, "")} onChange={(event) => { const digits = event.target.value.replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit))).replace(/\D/g, "").slice(0, 10); setVerifiedAmount(digits ? `${Number(digits).toLocaleString("fa-IR")} تومان` : ""); }} inputMode="numeric" dir="ltr" className="mt-1 h-11 w-full rounded-xl border border-violet-100 bg-white px-3 text-center text-sm font-black outline-none focus:border-violet-400" />
+            <span className="mt-1 block text-center text-[10px] font-bold text-slate-400">حداقل {Number(rewardInfo.minimumAmount ?? 0).toLocaleString("fa-IR")} تومان</span>
+          </label> : null}
           <p className="mt-2 text-sm font-bold text-slate-600">{verifiedTitle}</p>
           {orderReference ? (
             <p className="mt-1 text-[11px] font-bold text-slate-400" dir="ltr">
@@ -151,16 +238,25 @@ export default function GatewayClient() {
             {rewardInfo?.requiresShipping ? (
               <div className="rounded-2xl border border-violet-100 bg-white p-4 shadow-sm">
                 <div className="flex items-center gap-2 text-sm font-black text-slate-900"><Truck className="h-4 w-4 text-violet-600" /> اطلاعات تحویل هدیه فیزیکی</div>
-                <p className="mt-1 text-[11px] font-bold leading-5 text-slate-400">این اطلاعات فقط در اختیار سازنده و تیم پشتیبانی قرار می‌گیرد.</p>
-                <div className="mt-3 grid gap-2">
-                  <input value={recipientName} onChange={(event) => setRecipientName(event.target.value)} maxLength={120} placeholder="نام و نام خانوادگی گیرنده" className="h-11 rounded-xl border border-slate-200 px-3 text-sm font-bold outline-none focus:border-violet-400" />
-                  <input value={recipientPhone} onChange={(event) => setRecipientPhone(event.target.value)} maxLength={30} placeholder="شماره همراه گیرنده" dir="ltr" className="h-11 rounded-xl border border-slate-200 px-3 text-right text-sm font-bold outline-none focus:border-violet-400" />
-                  {rewardInfo.addressRequired ? <textarea value={shippingAddress} onChange={(event) => setShippingAddress(event.target.value)} maxLength={800} rows={3} placeholder="نشانی کامل تحویل" className="rounded-xl border border-slate-200 p-3 text-sm font-bold outline-none focus:border-violet-400" /> : null}
-                  <input value={postalCode} onChange={(event) => setPostalCode(event.target.value)} maxLength={20} placeholder="کد پستی (اختیاری)" dir="ltr" className="h-11 rounded-xl border border-slate-200 px-3 text-right text-sm font-bold outline-none focus:border-violet-400" />
-                </div>
+                <p className="mt-1 text-[11px] font-bold leading-5 text-slate-400">نشانی انتخاب‌شده روی سفارش و فاکتور ثبت می‌شود و فقط در اختیار سازنده و پشتیبانی است.</p>
+                {savedAddresses.length ? (
+                  <div className="mt-3 grid gap-2">
+                    {savedAddresses.map((saved) => (
+                      <button key={saved.id} type="button" onClick={() => applySavedAddress(saved)} className={`w-full rounded-2xl border p-3 text-right text-xs font-bold leading-6 transition ${addressMode === "saved" && selectedSavedAddressId === saved.id ? "border-violet-400 bg-violet-50 text-violet-800 ring-2 ring-violet-100" : "border-slate-200 bg-white text-slate-600"}`}>
+                        <span className="flex items-center gap-2 font-black"><MapPin className="h-4 w-4" /> {saved.label}{saved.isDefault ? " — پیش‌فرض" : ""}</span>
+                        <span className="mt-1 block">{saved.province}، {saved.city}، {saved.address}</span>
+                        <span className="mt-1 block text-[10px] opacity-70">کد پستی: {saved.postalCode}</span>
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
+                {addressMode === "new" && shippingAddress ? <div className="mt-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-bold leading-6 text-emerald-800"><span className="font-black">{addressLabel || "آدرس جدید"}:</span><br />{shippingProvince}، {shippingCity}، {shippingAddress}<br />کد پستی: {postalCode}</div> : null}
+                <button type="button" onClick={() => { setAddressMode("new"); setSelectedSavedAddressId(""); if (addressMode === "saved") { setRecipientName(""); setRecipientPhone(""); setShippingProvince(""); setShippingCity(""); setShippingAddress(""); setPostalCode(""); setAddressLabel("آدرس ارسال"); } setSaveShippingAddress(true); setAddressModalOpen(true); }} className="mt-3 inline-flex h-11 w-full items-center justify-center gap-2 rounded-2xl border border-violet-200 bg-white px-4 text-xs font-black text-violet-700 transition hover:bg-violet-50"><MapPin className="h-4 w-4" /> {addressMode === "new" && shippingAddress ? "ویرایش آدرس جدید" : "ثبت آدرس جدید"}</button>
+                {rewardInfo.deliveryEstimate ? <p className="mt-3 rounded-xl bg-slate-50 px-3 py-2 text-[11px] font-bold text-slate-500">زمان تحویل اعلام‌شده: {rewardInfo.deliveryEstimate}</p> : null}
+                {rewardInfo.perUserLimit ? <p className="mt-2 text-[11px] font-bold text-slate-500">حداکثر خرید این سطح برای هر کاربر: {Number(rewardInfo.perUserLimit).toLocaleString("fa-IR")} سفارش</p> : null}
               </div>
             ) : rewardInfo ? (
-              <div className="flex items-start gap-2 rounded-2xl border border-emerald-100 bg-emerald-50 p-3 text-xs font-bold leading-6 text-emerald-700"><UserRound className="mt-0.5 h-4 w-4 shrink-0" /> این هدیه {rewardInfo.kind === "digital" ? "دیجیتال" : rewardInfo.kind === "service" ? "خدمت" : "غیرفیزیکی"} است و نیازی به آدرس پستی ندارد.</div>
+              <div className="flex items-start gap-2 rounded-2xl border border-emerald-100 bg-emerald-50 p-3 text-xs font-bold leading-6 text-emerald-700"><UserRound className="mt-0.5 h-4 w-4 shrink-0" /> {rewardInfo.kind === "physical" ? `این هدیه حضوری تحویل می‌شود و نیازی به آدرس پستی ندارد. ${rewardInfo.pickupInstructions || "جزئیات تحویل پس از هماهنگی اعلام می‌شود."}` : `این هدیه ${rewardInfo.kind === "digital" ? "دیجیتال" : rewardInfo.kind === "service" ? "خدمت" : "غیرفیزیکی"} است و نیازی به آدرس پستی ندارد.`}</div>
             ) : null}
           </div>
         ) : null}
@@ -192,6 +288,31 @@ export default function GatewayClient() {
           درگاه آزمایشی جابه‌جایی بانکی ندارد، اما برای آزمودن کامل سایت روی سفارش، ظرفیت، آمار و اعلان‌های آزمایشی اثر می‌گذارد.
         </p>
       </section>
+      {addressModalOpen && rewardInfo?.requiresShipping ? (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/55 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="ثبت آدرس تحویل">
+          <div className="max-h-[92dvh] w-full max-w-xl overflow-y-auto rounded-[2rem] border border-violet-100 bg-white p-5 shadow-2xl sm:p-6">
+            <div className="flex items-start justify-between gap-3">
+              <div><h2 className="text-lg font-black text-slate-950">آدرس جدید تحویل</h2><p className="mt-1 text-xs font-bold leading-6 text-slate-500">استان و شهر دقیقاً با همان فهرست تنظیمات حساب انتخاب می‌شوند.</p></div>
+              <button type="button" onClick={() => setAddressModalOpen(false)} className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-slate-100 text-slate-500" aria-label="بستن"><X className="h-5 w-5" /></button>
+            </div>
+            <div className="mt-5 grid gap-3">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="text-right text-xs font-black text-slate-600">نام گیرنده<input value={recipientName} onChange={(event) => setRecipientName(event.target.value)} maxLength={120} placeholder="نام و نام خانوادگی گیرنده" className="mt-1 h-11 w-full rounded-xl border border-slate-200 px-3 text-sm font-bold outline-none focus:border-violet-400" /></label>
+                <label className="text-right text-xs font-black text-slate-600">شماره همراه<input value={recipientPhone} onChange={(event) => setRecipientPhone(event.target.value)} maxLength={30} placeholder="۰۹۱۲۱۲۳۴۵۶۷" dir="ltr" className="mt-1 h-11 w-full rounded-xl border border-slate-200 px-3 text-right text-sm font-bold outline-none focus:border-violet-400" /></label>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <BeautifulLocationSelect label="استان" icon={MapPin} value={shippingProvince} options={IRAN_PROVINCES} placeholder="استان را انتخاب کن" onChange={(province) => { setShippingProvince(province); setShippingCity(""); }} />
+                <BeautifulLocationSelect label="شهر" icon={Globe2} value={shippingCity} options={citiesForProvince(shippingProvince)} placeholder={shippingProvince ? "شهر را انتخاب کن" : "ابتدا استان را انتخاب کن"} disabled={!shippingProvince} onChange={setShippingCity} />
+              </div>
+              {rewardInfo.addressRequired ? <label className="text-right text-xs font-black text-slate-600">نشانی کامل<textarea value={shippingAddress} onChange={(event) => setShippingAddress(event.target.value)} maxLength={800} rows={3} placeholder="خیابان، کوچه، پلاک، واحد و توضیحات تحویل" className="mt-1 w-full rounded-xl border border-slate-200 p-3 text-sm font-bold leading-7 outline-none focus:border-violet-400" /></label> : null}
+              <label className="text-right text-xs font-black text-slate-600">کد پستی <span className="text-rose-500">*</span><input value={postalCode} onChange={(event) => setPostalCode(event.target.value.replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit))).replace(/\D/g, "").slice(0, 10))} maxLength={10} placeholder="کد پستی ۱۰ رقمی" dir="ltr" inputMode="numeric" className="mt-1 h-11 w-full rounded-xl border border-slate-200 px-3 text-right text-sm font-bold outline-none focus:border-violet-400" /></label>
+              {saveShippingAddress ? <label className="text-right text-xs font-black text-slate-600">نام آدرس<input value={addressLabel} onChange={(event) => setAddressLabel(event.target.value.slice(0, 80))} maxLength={80} placeholder="مثلاً خانه یا محل کار" className="mt-1 h-11 w-full rounded-xl border border-slate-200 px-3 text-sm font-bold outline-none focus:border-violet-400" /></label> : null}
+              <label className="flex cursor-pointer items-center gap-2 text-xs font-bold text-slate-600"><input type="checkbox" checked={saveShippingAddress} onChange={(event) => setSaveShippingAddress(event.target.checked)} className="accent-violet-700" /> این آدرس در دفترچه آدرس‌های حساب من ذخیره شود</label>
+              <button type="button" onClick={confirmNewAddress} className="h-12 rounded-2xl bg-violet-700 px-5 text-sm font-black text-white">انتخاب این آدرس</button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </main>
   );
 }

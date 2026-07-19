@@ -70,6 +70,7 @@ import {
   CAMPAIGN_TYPE_OPTIONS,
   normalizeDigits,
 } from "@/lib/campaign-taxonomy";
+import { DEFAULT_CAMPAIGN_FEE_PERCENT } from "@/lib/campaign-platform-constants";
 
 type Entity = "needs" | "ideas" | "campaigns";
 type ContentSortKey =
@@ -184,15 +185,16 @@ type AdminContent = {
   supporterCount?: string | number;
   feePercent?: string | number;
   paymentEnabled?: boolean;
+  enablePaymentsOnPublish?: boolean;
   refundPolicy?: string;
   deliveryDate?: string;
   durationDays?: string | number;
-  minPledge?: string | number;
+  allowOpenSupport?: boolean;
+  openSupportMinAmount?: string | number;
   rewards?: unknown;
   milestones?: unknown;
   roadmap?: unknown;
   faq?: unknown;
-  bankAccountIban?: string;
 };
 
 type Draft = {
@@ -255,15 +257,16 @@ type Draft = {
   supporterCount: string;
   feePercent: string;
   paymentEnabled: string;
+  enablePaymentsOnPublish: string;
   refundPolicy: string;
   deliveryDate: string;
   durationDays: string;
-  minPledge: string;
+  allowOpenSupport: string;
+  openSupportMinAmount: string;
   rewards: string;
   milestones: string;
   roadmap: string;
   faq: string;
-  bankAccountIban: string;
 };
 
 const REVIEW_STATUS_OPTIONS = [
@@ -362,17 +365,18 @@ const EMPTY_DRAFT: Draft = {
   targetAmount: "",
   currentAmount: "0",
   supporterCount: "0",
-  feePercent: "0",
+  feePercent: String(DEFAULT_CAMPAIGN_FEE_PERCENT),
   paymentEnabled: "false",
+  enablePaymentsOnPublish: "true",
   refundPolicy: "",
   deliveryDate: "",
   durationDays: "30",
-  minPledge: "",
+  allowOpenSupport: "false",
+  openSupportMinAmount: "",
   rewards: "[]",
   milestones: "[]",
   roadmap: "[]",
   faq: "[]",
-  bankAccountIban: "",
 };
 
 const ENTITY_COPY = {
@@ -615,17 +619,18 @@ function draftFromItem(item: AdminContent, entity: Entity): Draft {
     targetAmount: String(item.targetAmount ?? ""),
     currentAmount: String(item.currentAmount ?? 0),
     supporterCount: String(item.supporterCount ?? 0),
-    feePercent: String(item.feePercent ?? 0),
+    feePercent: String(item.feePercent ?? DEFAULT_CAMPAIGN_FEE_PERCENT),
     paymentEnabled: String(item.paymentEnabled ?? false),
+    enablePaymentsOnPublish: String(item.enablePaymentsOnPublish ?? true),
     refundPolicy: item.refundPolicy ?? "",
     deliveryDate: toLocalInput(item.deliveryDate),
     durationDays: String(item.durationDays ?? 30),
-    minPledge: String(item.minPledge ?? ""),
+    allowOpenSupport: String(item.allowOpenSupport ?? false),
+    openSupportMinAmount: String(item.openSupportMinAmount ?? ""),
     rewards: jsonText(item.rewards),
     milestones: jsonText(item.milestones),
     roadmap: jsonText(item.roadmap),
     faq: jsonText(item.faq),
-    bankAccountIban: item.bankAccountIban ?? "",
   };
 }
 
@@ -641,6 +646,7 @@ function payloadFromDraft(draft: Draft, entity: Entity) {
     publishedAt: localToIso(draft.publishedAt),
     deliveryDate: localToIso(draft.deliveryDate),
     paymentEnabled: draft.paymentEnabled === "true",
+    enablePaymentsOnPublish: draft.enablePaymentsOnPublish === "true",
   };
   if (entity === "ideas") {
     return {
@@ -3496,28 +3502,38 @@ function CampaignFields({
           <Field label="هدف مالی">
             <TextInput value={draft.targetAmount} onChange={(v) => set("targetAmount", digitsOnly(v))} placeholder="مثلاً 50000000" />
           </Field>
-          <Field label="حداقل مبلغ همراهی">
-            <TextInput value={draft.minPledge} onChange={(v) => set("minPledge", digitsOnly(v))} placeholder="مثلاً 100000" />
+          <Field label="اجازه حمایت آزاد" hint="حامی بدون انتخاب سطح هدیه می‌تواند مبلغ دلخواه بپردازد.">
+            <Select value={draft.allowOpenSupport} onChange={(v) => set("allowOpenSupport", v)}>
+              <option value="false">غیرفعال</option>
+              <option value="true">فعال</option>
+            </Select>
           </Field>
+          {draft.allowOpenSupport === "true" ? <Field label="حداقل مبلغ حمایت آزاد">
+            <TextInput value={draft.openSupportMinAmount} onChange={(v) => set("openSupportMinAmount", digitsOnly(v))} placeholder="مثلاً 100000" />
+          </Field> : null}
           <Field label="مدت کمپین (روز)">
             <TextInput value={draft.durationDays} onChange={(v) => set("durationDays", digitsOnly(v))} placeholder="30" />
           </Field>
           <Field label="کارمزد رواج (%)">
-            <TextInput value={draft.feePercent} onChange={(v) => set("feePercent", normalizeDigits(v).replace(/[^0-9.]/g, ""))} placeholder="0" />
+            <TextInput value={draft.feePercent} onChange={(v) => set("feePercent", normalizeDigits(v).replace(/[^0-9.]/g, ""))} placeholder={String(DEFAULT_CAMPAIGN_FEE_PERCENT)} />
           </Field>
-          <Field label="امکان پرداخت">
+          <Field label="امکان پرداخت فعلی">
             <Select value={draft.paymentEnabled} onChange={(v) => set("paymentEnabled", v)}>
               <option value="false">غیرفعال</option>
               <option value="true">فعال</option>
             </Select>
           </Field>
+          <Field label="فعال‌سازی پرداخت هنگام انتشار" hint="اگر خاموش باشد، انتشار زمان‌بندی‌شده پرداخت را خودکار فعال نمی‌کند.">
+            <Select value={draft.enablePaymentsOnPublish} onChange={(v) => set("enablePaymentsOnPublish", v)}>
+              <option value="true">فعال شود</option>
+              <option value="false">غیرفعال بماند</option>
+            </Select>
+          </Field>
           <Field label="تاریخ تحویل احتمالی" hint="باید بعد از پایان همراهی باشد.">
             <JalaliAdminDateTime value={draft.deliveryDate} onChange={(v) => set("deliveryDate", v)} />
           </Field>
-          <div className="md:col-span-3">
-            <Field label="شماره شبای تسویه" hint="فقط در پنل مدیریت و برای تسویه نگهداری می‌شود؛ در صفحه عمومی نمایش داده نخواهد شد.">
-              <TextInput value={draft.bankAccountIban} onChange={(v) => set("bankAccountIban", normalizeDigits(v).toUpperCase().replace(/[^A-Z0-9]/g, ""))} placeholder="IR000000000000000000000000" />
-            </Field>
+          <div className="md:col-span-3 rounded-2xl border border-violet-100 bg-violet-50 p-4 text-xs font-bold leading-6 text-violet-700">
+            حساب تسویه از پروفایل سازنده خوانده می‌شود و فقط از مسیر اختصاصی «تأیید حساب تسویه» قابل بررسی است؛ شبا در فرم همراهی ویرایش نمی‌شود.
           </div>
         </div>
         <div className="mt-3">
@@ -3531,7 +3547,7 @@ function CampaignFields({
         <div className="space-y-3">
           <StructuredRowsEditor
             title="سطح‌های همراهی"
-            hint="هر سطح باید عنوان و حداقل مبلغ مشخص داشته باشد."
+            hint="هر سطح باید عنوان، مبلغ ثابت، نوع مزیت و شرایط تحویل مشخص داشته باشد."
             value={draft.rewards}
             onChange={(value) => set("rewards", value)}
             emptyRow={{ title: "", minAmount: "", description: "", delivery: "", kind: "physical", requiresShipping: true }}

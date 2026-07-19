@@ -8,6 +8,14 @@ function object(value: Prisma.JsonValue | null | undefined): Record<string, unkn
     : {};
 }
 
+export function campaignPaymentContributionAmount(payment: { amount: number; campaignOrder: { rewardShippingCost: number } | null }) {
+  return Math.max(0, payment.amount - Math.max(0, payment.campaignOrder?.rewardShippingCost ?? 0));
+}
+
+export function campaignPaymentShippingAmount(payment: { campaignOrder: { rewardShippingCost: number } | null }) {
+  return Math.max(0, payment.campaignOrder?.rewardShippingCost ?? 0);
+}
+
 export function campaignSettlementState(input: {
   lifecycleStatus: string;
   fundingModel: string;
@@ -48,18 +56,31 @@ export async function reconcileCampaignFinancials(tx: Tx, campaignId: string) {
   const [successful, refunded] = await Promise.all([
     tx.payment.findMany({
       where: { campaignId, status: PaymentStatus.success },
-      select: { id: true, userId: true, amount: true },
+      select: {
+        id: true,
+        userId: true,
+        amount: true,
+        campaignOrder: { select: { rewardShippingCost: true } },
+      },
     }),
-    tx.payment.aggregate({
+    tx.payment.findMany({
       where: { campaignId, status: PaymentStatus.refunded },
-      _sum: { amount: true },
+      select: {
+        amount: true,
+        campaignOrder: { select: { rewardShippingCost: true } },
+      },
     }),
   ]);
-  const gross = successful.reduce((sum, payment) => sum + Math.max(0, payment.amount), 0);
+  // Shipping is collected as part of checkout but is not campaign funding and
+  // must not inflate goal progress or platform fee. It is paid to the creator
+  // as a separate reimbursement alongside the campaign settlement.
+  const gross = successful.reduce((sum, payment) => sum + campaignPaymentContributionAmount(payment), 0);
+  const shippingAmount = successful.reduce((sum, payment) => sum + campaignPaymentShippingAmount(payment), 0);
   const supporterCount = new Set(successful.map((payment) => payment.userId || payment.id)).size;
   const feePercent = Math.min(100, Math.max(0, campaign.feePercent));
   const fee = Math.round((gross * feePercent) / 100);
-  const refundedAmount = refunded._sum.amount ?? 0;
+  const refundedAmount = refunded.reduce((sum, payment) => sum + campaignPaymentContributionAmount(payment), 0);
+  const refundedShippingAmount = refunded.reduce((sum, payment) => sum + campaignPaymentShippingAmount(payment), 0);
   const terminal = ["successful", "ended"].includes(campaign.lifecycleStatus);
   const settlementStatus = campaignSettlementState({
     lifecycleStatus: campaign.lifecycleStatus,
@@ -91,7 +112,7 @@ export async function reconcileCampaignFinancials(tx: Tx, campaignId: string) {
       supporterCount,
       fundStatus,
       platformFeeAmount: terminal ? fee : 0,
-      creatorNetAmount: terminal ? gross - fee : 0,
+      creatorNetAmount: terminal ? gross - fee + shippingAmount : 0,
     },
   });
 
@@ -130,7 +151,10 @@ export async function reconcileCampaignFinancials(tx: Tx, campaignId: string) {
       grossAmount: gross,
       feeAmount: fee,
       netAmount: gross - fee,
+      shippingAmount,
+      payoutAmount: gross - fee + shippingAmount,
       refundedAmount,
+      refundedShippingAmount,
       eligibleAt,
       processedAt,
     },
@@ -139,12 +163,15 @@ export async function reconcileCampaignFinancials(tx: Tx, campaignId: string) {
       grossAmount: gross,
       feeAmount: fee,
       netAmount: gross - fee,
+      shippingAmount,
+      payoutAmount: gross - fee + shippingAmount,
       refundedAmount,
+      refundedShippingAmount,
       eligibleAt,
       processedAt,
     },
   });
-  return { gross, supporterCount, fee, refundedAmount, settlementStatus };
+  return { gross, shippingAmount, payoutAmount: gross - fee + shippingAmount, supporterCount, fee, refundedAmount, refundedShippingAmount, settlementStatus };
 }
 
 /** Rebuild collected amount and the cached willingness counter for a need. */

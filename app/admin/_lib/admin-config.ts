@@ -191,7 +191,9 @@ export const entityOperations: Partial<Record<EntityKind, AdminOperation[]>> = {
     { key: "ban", label: "مسدودسازی", nextStatus: "banned", tone: "reject", needsReason: true },
   ],
   creators: [
-    { key: "verify", label: "تأیید سازنده", nextStatus: "verified", tone: "approve" },
+    { key: "verify", label: "تأیید هویت سازنده", nextStatus: "verified", tone: "approve" },
+    { key: "verify_settlement", label: "تأیید حساب تسویه", nextStatus: "verified", tone: "approve" },
+    { key: "reject_settlement", label: "رد حساب تسویه", nextStatus: "rejected", tone: "reject", needsReason: true },
     { key: "restrict", label: "محدودسازی", nextStatus: "restricted", tone: "warn", needsReason: true },
     { key: "activate", label: "فعال", nextStatus: "active", tone: "approve" },
   ],

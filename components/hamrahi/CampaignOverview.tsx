@@ -28,7 +28,7 @@ export function CampaignOverview({ item }: { item: OverviewItem }) {
     item.campaignType ? { label: "نوع همراهی", value: item.campaignType, icon: Heart } : null,
     item.fundingModel ? { label: "مدل تأمین مالی", value: fundingModelLabels[item.fundingModel] ?? item.fundingModel, icon: WalletCards } : null,
     item.stage ? { label: "مرحله ساخت", value: item.stage, icon: Rocket } : null,
-    item.minPledge ? { label: "حداقل همراهی", value: `${item.minPledge.toLocaleString("fa-IR")} تومان`, icon: CircleDollarSign } : null,
+    item.minPledge ? { label: "حداقل حمایت آزاد", value: `${item.minPledge.toLocaleString("fa-IR")} تومان`, icon: CircleDollarSign } : null,
     item.deliveryDate ? { label: "زمان تحویل", value: new Date(item.deliveryDate).toLocaleDateString("fa-IR"), icon: Clock3 } : null,
     item.lifecycleStatus ? { label: "وضعیت همراهی", value: campaignLifecycleLabel(item.lifecycleStatus), icon: Activity } : null,
     item.fundStatus ? { label: "وضعیت وجوه", value: fundStatusLabels[item.fundStatus] ?? item.fundStatus, icon: WalletCards } : null,

@@ -5,12 +5,17 @@ import { prisma } from "@/lib/db/prisma";
 import { getSessionUserId } from "@/lib/auth/session";
 import { dbCreateNotification } from "@/lib/data/notifications";
 import { parseCampaignAmount } from "@/lib/campaign-taxonomy";
-import { CAMPAIGN_CURRENCY, canAcceptCampaignPayment, normalizePrivacyMode, normalizeRewardKind, rewardNeedsShipping } from "@/lib/campaign-finance";
+import { CAMPAIGN_PAYMENT_MAX, CAMPAIGN_PAYMENT_MIN } from "@/lib/campaign-rules";
+import { IRAN_PROVINCES, citiesForProvince, formatIranLocation, parseIranLocation } from "@/lib/iran-locations";
+import { CAMPAIGN_CURRENCY, canAcceptCampaignPayment, normalizePrivacyMode } from "@/lib/campaign-finance";
 import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
 import { getAuthorizedPaymentGateway } from "@/lib/payments/gateways";
 import { reconcileCampaignFinancials, reconcileNeedFinancials } from "@/lib/payments/reconciliation";
+import { isCreatorSettlementVerified } from "@/lib/campaign-settlement";
 
 export const dynamic = "force-dynamic";
+
+const MAX_SAVED_ADDRESSES = 12;
 
 type PaymentBody = {
   decision?: string;
@@ -28,8 +33,13 @@ type PaymentBody = {
   publicDisplayName?: string;
   recipientName?: string;
   recipientPhone?: string;
+  shippingProvince?: string;
+  shippingCity?: string;
   shippingAddress?: string;
   postalCode?: string;
+  saveShippingAddress?: boolean;
+  savedAddressId?: string;
+  addressLabel?: string;
   gatewayKey?: string;
 };
 
@@ -80,6 +90,13 @@ function validIranPhone(value: string) {
   return /^(?:98|0)?9\d{9}$/.test(normalized);
 }
 
+function normalizePostalCode(value: unknown) {
+  return clean(value, 20)
+    .replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)))
+    .replace(/\D/g, "")
+    .slice(0, 10);
+}
+
 function isPublicReviewStatus(status: ReviewStatus) {
   return status === ReviewStatus.approved || status === ReviewStatus.published;
 }
@@ -125,6 +142,15 @@ export async function POST(request: Request) {
   let entitySlug: string | null = null;
   let entityName: string | null = null;
   let entityOwnerId: string | null = null;
+  let shippingDetails = {
+    savedAddressId: clean(body.savedAddressId, 120) || null,
+    recipientName: clean(body.recipientName, 120),
+    recipientPhone: clean(body.recipientPhone, 30),
+    province: clean(body.shippingProvince, 80),
+    city: clean(body.shippingCity, 80),
+    address: clean(body.shippingAddress, 800),
+    postalCode: normalizePostalCode(body.postalCode),
+  };
   let reward: {
     id: string;
     legacyId?: string | null;
@@ -137,6 +163,9 @@ export async function POST(request: Request) {
     deliveryEstimate?: string | null;
     requiresShipping: boolean;
     addressRequired: boolean;
+    perUserLimit?: number | null;
+    shippingCost?: number;
+    pickupInstructions?: string | null;
   } | null = null;
 
   const campaign = body.campaignSlug || campaignId
@@ -152,30 +181,77 @@ export async function POST(request: Request) {
     }
     const paymentAccess = canAcceptCampaignPayment({ lifecycleStatus: campaign.lifecycleStatus, paymentEnabled: campaign.paymentEnabled, endAt: campaign.endAt });
     if (!paymentAccess.ok) return NextResponse.json({ message: paymentAccess.reason }, { status: 409 });
+    const creator = campaign.creatorId
+      ? await prisma.creator.findUnique({ where: { userId: campaign.creatorId }, select: { metadata: true } })
+      : null;
+    if (!isCreatorSettlementVerified(creator?.metadata)) {
+      return NextResponse.json({ message: "دریافت وجه این همراهی تا تأیید حساب تسویه سازنده متوقف است." }, { status: 409 });
+    }
     const meta = campaign.metadata && typeof campaign.metadata === "object" && !Array.isArray(campaign.metadata)
       ? campaign.metadata as Record<string, unknown>
       : {};
 
-    const minPledge = parseCampaignAmount(meta.minPledge);
+    const allowOpenSupport = Boolean(meta.allowOpenSupport) || parseCampaignAmount(meta.minPledge) > 0;
+    const openSupportMinAmount = parseCampaignAmount(meta.openSupportMinAmount ?? meta.minPledge);
     const rewardKey = clean(body.rewardId);
-    if (rewardKey === "open-support") {
-      reward = { id: "open-support", legacyId: "open-support", title: "همراهی پایه", description: null, amount: minPledge, capacity: null, reservedCount: 0, kind: "donation", deliveryEstimate: null, requiresShipping: false, addressRequired: false };
+    if (rewardKey === "open-support" && allowOpenSupport) {
+      reward = { id: "open-support", legacyId: "open-support", title: "حمایت بدون هدیه", description: null, amount: openSupportMinAmount, capacity: null, reservedCount: 0, kind: "donation", deliveryEstimate: null, requiresShipping: false, addressRequired: false, perUserLimit: null, shippingCost: 0, pickupInstructions: null };
     } else {
       const selected = campaign.rewardTiers.find((item) => item.id === rewardKey || item.legacyId === rewardKey);
       if (selected) reward = selected;
     }
     if (!reward || reward.amount <= 0) return NextResponse.json({ message: "سطح همراهی انتخاب‌شده معتبر نیست." }, { status: 400 });
 
-    const kind = normalizeRewardKind(reward.kind);
-    const needsShipping = reward.requiresShipping || rewardNeedsShipping(kind);
+    const needsShipping = reward.requiresShipping;
     if (status === PaymentStatus.success && needsShipping) {
-      if (clean(body.recipientName, 120).length < 3) return NextResponse.json({ message: "نام گیرنده را کامل وارد کن." }, { status: 400 });
-      if (!validIranPhone(clean(body.recipientPhone, 30))) return NextResponse.json({ message: "شماره همراه گیرنده معتبر نیست." }, { status: 400 });
-      if (reward.addressRequired && clean(body.shippingAddress, 800).length < 10) return NextResponse.json({ message: "نشانی تحویل را کامل وارد کن." }, { status: 400 });
+      if (shippingDetails.savedAddressId === "profile-default") {
+        const profileAddress = await prisma.user.findUnique({
+          where: { id: userId },
+          select: { name: true, phone: true, city: true, address: true, postalCode: true },
+        });
+        const location = parseIranLocation(profileAddress?.city);
+        shippingDetails = {
+          savedAddressId: "profile-default",
+          recipientName: clean(profileAddress?.name, 120),
+          recipientPhone: clean(profileAddress?.phone, 30),
+          province: location.province,
+          city: location.city,
+          address: clean(profileAddress?.address, 800),
+          postalCode: normalizePostalCode(profileAddress?.postalCode),
+        };
+      } else if (shippingDetails.savedAddressId) {
+        const storedAddress = await prisma.userAddress.findFirst({
+          where: { id: shippingDetails.savedAddressId, userId },
+          select: { id: true, recipientName: true, recipientPhone: true, province: true, city: true, address: true, postalCode: true },
+        });
+        if (!storedAddress) return NextResponse.json({ message: "آدرس ذخیره‌شده انتخاب‌شده معتبر نیست." }, { status: 400 });
+        shippingDetails = {
+          savedAddressId: storedAddress.id,
+          recipientName: storedAddress.recipientName,
+          recipientPhone: storedAddress.recipientPhone,
+          province: storedAddress.province,
+          city: storedAddress.city,
+          address: storedAddress.address,
+          postalCode: normalizePostalCode(storedAddress.postalCode),
+        };
+      }
+
+      if (shippingDetails.recipientName.length < 3) return NextResponse.json({ message: "نام گیرنده را کامل وارد کن." }, { status: 400 });
+      if (!validIranPhone(shippingDetails.recipientPhone)) return NextResponse.json({ message: "شماره همراه گیرنده معتبر نیست." }, { status: 400 });
+      if (!IRAN_PROVINCES.includes(shippingDetails.province as (typeof IRAN_PROVINCES)[number]) || !citiesForProvince(shippingDetails.province).includes(shippingDetails.city as never)) return NextResponse.json({ message: "استان و شهر تحویل معتبر نیست." }, { status: 400 });
+      if (reward.addressRequired && shippingDetails.address.length < 10) return NextResponse.json({ message: "نشانی تحویل را کامل وارد کن." }, { status: 400 });
+      if (reward.addressRequired && shippingDetails.postalCode.length !== 10) return NextResponse.json({ message: "کد پستی برای ارسال پستی باید دقیقاً ۱۰ رقم باشد." }, { status: 400 });
     }
 
     campaignId = campaign.id;
-    amount = reward.amount;
+    if (reward.id === "open-support") {
+      const requestedAmount = toNumber(body.amount ?? body.amountLabel);
+      if (requestedAmount < reward.amount) return NextResponse.json({ message: `مبلغ حمایت آزاد باید حداقل ${reward.amount.toLocaleString("fa-IR")} تومان باشد.` }, { status: 400 });
+      if (requestedAmount > CAMPAIGN_PAYMENT_MAX) return NextResponse.json({ message: "مبلغ هر پرداخت نمی‌تواند بیشتر از یک میلیارد تومان باشد." }, { status: 400 });
+      amount = requestedAmount;
+    } else {
+      amount = reward.amount + Math.max(0, reward.shippingCost ?? 0);
+    }
     title = `همراهی ${campaign.title} — ${reward.title}`;
     entityKind = "campaign";
     entitySlug = campaign.slug;
@@ -192,7 +268,7 @@ export async function POST(request: Request) {
     title = `حمایت از نیاز «${need.title}»`;
   }
   if (!entityKind || !entitySlug) return NextResponse.json({ message: "پرداخت فقط باید از یک نیاز یا همراهی معتبر آغاز شود." }, { status: 400 });
-  if (amount < 10_000 || amount > 1_000_000_000) return NextResponse.json({ message: "مبلغ پرداخت باید بین ۱۰ هزار تا یک میلیارد تومان باشد." }, { status: 400 });
+  if (amount < CAMPAIGN_PAYMENT_MIN || amount > CAMPAIGN_PAYMENT_MAX) return NextResponse.json({ message: "مبلغ پرداخت باید بین ۱۰ هزار تا یک میلیارد تومان باشد." }, { status: 400 });
 
   const payer = userId ? await prisma.user.findUnique({ where: { id: userId }, select: { name: true, phone: true } }) : null;
   const orderCode = `RVJ-DEMO-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(12).toString("hex").toUpperCase()}`;
@@ -200,6 +276,12 @@ export async function POST(request: Request) {
   const displayName = privacyMode === "display_name" ? clean(body.publicDisplayName, 80) : privacyMode === "public" ? clean(payer?.name, 80) : null;
 
   class CapacityError extends Error {}
+  class ShippingAddressError extends Error {}
+  class PerUserLimitError extends Error {
+    constructor(public readonly limit: number) {
+      super(`هر کاربر حداکثر ${limit.toLocaleString("fa-IR")} بار می‌تواند این سطح را انتخاب کند.`);
+    }
+  }
   class PaymentTargetChangedError extends Error {}
   let payment: { id: string; orderCode: string; status: PaymentStatus };
   try {
@@ -212,9 +294,15 @@ export async function POST(request: Request) {
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`campaign-finance:${campaignId}`}))`;
         const currentCampaign = await tx.campaign.findUnique({
           where: { id: campaignId },
-          select: { status: true, lifecycleStatus: true, paymentEnabled: true, endAt: true },
+          select: { status: true, lifecycleStatus: true, paymentEnabled: true, endAt: true, metadata: true, creatorId: true },
         });
         if (!currentCampaign || !isPublicReviewStatus(currentCampaign.status)) throw new PaymentTargetChangedError();
+        const currentCreator = currentCampaign.creatorId
+          ? await tx.creator.findUnique({ where: { userId: currentCampaign.creatorId }, select: { metadata: true } })
+          : null;
+        if (!isCreatorSettlementVerified(currentCreator?.metadata)) {
+          throw new PaymentTargetChangedError("دریافت وجه این همراهی تا تأیید حساب تسویه سازنده متوقف است.");
+        }
         const currentAccess = canAcceptCampaignPayment({
           lifecycleStatus: currentCampaign.lifecycleStatus,
           paymentEnabled: currentCampaign.paymentEnabled,
@@ -222,7 +310,16 @@ export async function POST(request: Request) {
         });
         if (!currentAccess.ok) throw new PaymentTargetChangedError(currentAccess.reason);
 
-        if (reward && reward.id !== "open-support") {
+        if (reward?.id === "open-support") {
+          const currentMeta = currentCampaign.metadata && typeof currentCampaign.metadata === "object" && !Array.isArray(currentCampaign.metadata)
+            ? currentCampaign.metadata as Record<string, unknown>
+            : {};
+          const currentOpenSupportAllowed = Boolean(currentMeta.allowOpenSupport) || parseCampaignAmount(currentMeta.minPledge) > 0;
+          const currentOpenSupportMinimum = parseCampaignAmount(currentMeta.openSupportMinAmount ?? currentMeta.minPledge);
+          if (!currentOpenSupportAllowed || currentOpenSupportMinimum !== reward.amount || amount < currentOpenSupportMinimum || amount > CAMPAIGN_PAYMENT_MAX) {
+            throw new PaymentTargetChangedError();
+          }
+        } else if (reward) {
           const currentReward = await tx.campaignReward.findFirst({
             where: { id: reward.id, campaignId, active: true },
             select: {
@@ -231,6 +328,9 @@ export async function POST(request: Request) {
               kind: true,
               requiresShipping: true,
               addressRequired: true,
+              perUserLimit: true,
+              shippingCost: true,
+              pickupInstructions: true,
             },
           });
           if (
@@ -240,10 +340,28 @@ export async function POST(request: Request) {
             || currentReward.kind !== reward.kind
             || currentReward.requiresShipping !== reward.requiresShipping
             || currentReward.addressRequired !== reward.addressRequired
+            || currentReward.perUserLimit !== (reward.perUserLimit ?? null)
+            || currentReward.shippingCost !== (reward.shippingCost ?? 0)
+            || currentReward.pickupInstructions !== (reward.pickupInstructions ?? null)
+            || amount !== reward.amount + Math.max(0, reward.shippingCost ?? 0)
           ) {
             throw new PaymentTargetChangedError();
           }
           if (status === PaymentStatus.success) {
+            if (currentReward.perUserLimit != null) {
+              const userRewardOrders = await tx.campaignOrder.count({
+                where: {
+                  campaignId,
+                  userId,
+                  rewardId: reward.id,
+                  payment: { status: PaymentStatus.success },
+                  fulfillmentStatus: { notIn: ["canceled", "returned"] },
+                },
+              });
+              if (userRewardOrders >= currentReward.perUserLimit) {
+                throw new PerUserLimitError(currentReward.perUserLimit);
+              }
+            }
             const reserved = await tx.campaignReward.updateMany({
               where: {
                 id: reward.id,
@@ -315,6 +433,16 @@ export async function POST(request: Request) {
             entityName,
             rewardId: reward?.id ?? null,
             rewardTitle: reward?.title ?? null,
+            recipientName: reward?.requiresShipping ? shippingDetails.recipientName || null : null,
+            recipientPhone: reward?.requiresShipping ? shippingDetails.recipientPhone || null : null,
+            shippingProvince: reward?.requiresShipping ? shippingDetails.province || null : null,
+            shippingCity: reward?.requiresShipping ? shippingDetails.city || null : null,
+            shippingAddress: reward?.requiresShipping ? shippingDetails.address || null : null,
+            postalCode: reward?.requiresShipping ? shippingDetails.postalCode || null : null,
+            shippingCost: reward?.id === "open-support" ? 0 : Math.max(0, reward?.shippingCost ?? 0),
+            rewardBaseAmount: reward?.id === "open-support" ? amount : reward?.amount ?? amount,
+            pickupInstructions: reward?.pickupInstructions ?? null,
+            savedAddressId: reward?.requiresShipping ? shippingDetails.savedAddressId : null,
             interactionCreatedByPayment: status === PaymentStatus.success && !existingInteraction,
             requestFingerprint: fingerprint,
           },
@@ -335,22 +463,80 @@ export async function POST(request: Request) {
             rewardTitle: reward?.title ?? null,
             rewardDescription: reward?.description ?? null,
             rewardKind: reward?.kind ?? null,
-            rewardAmount: reward?.amount ?? amount,
+            rewardAmount: reward?.id === "open-support" ? amount : reward?.amount ?? amount,
             rewardDeliveryEstimate: reward?.deliveryEstimate ?? null,
-            rewardRequiresShipping: reward ? (reward.requiresShipping || rewardNeedsShipping(normalizeRewardKind(reward.kind))) : false,
+            rewardRequiresShipping: reward?.requiresShipping ?? false,
             rewardAddressRequired: reward?.addressRequired ?? false,
             rewardCapacity: reward?.capacity ?? null,
+            rewardPerUserLimit: reward?.perUserLimit ?? null,
+            rewardShippingCost: reward?.id === "open-support" ? 0 : Math.max(0, reward?.shippingCost ?? 0),
+            rewardPickupInstructions: reward?.pickupInstructions ?? null,
             amount,
             fulfillmentStatus: "pending_preparation",
             privacyMode,
             hideAmount: Boolean(body.hideAmount),
             publicDisplayName: displayName,
-            recipientName: clean(body.recipientName, 120) || null,
-            recipientPhone: clean(body.recipientPhone, 30) || null,
-            shippingAddress: clean(body.shippingAddress, 800) || null,
-            postalCode: clean(body.postalCode, 20) || null,
+            recipientName: reward?.requiresShipping ? shippingDetails.recipientName || null : null,
+            recipientPhone: reward?.requiresShipping ? shippingDetails.recipientPhone || null : null,
+            shippingProvince: reward?.requiresShipping ? shippingDetails.province || null : null,
+            shippingCity: reward?.requiresShipping ? shippingDetails.city || null : null,
+            shippingAddress: reward?.requiresShipping ? shippingDetails.address || null : null,
+            postalCode: reward?.requiresShipping ? shippingDetails.postalCode || null : null,
           },
         });
+        if (reward?.requiresShipping) {
+          const selectedAddressId = shippingDetails.savedAddressId ?? "";
+          if (selectedAddressId && selectedAddressId !== "profile-default") {
+            const ownedAddress = await tx.userAddress.findFirst({
+              where: { id: selectedAddressId, userId },
+              select: { id: true },
+            });
+            if (!ownedAddress) throw new ShippingAddressError("آدرس ذخیره‌شده انتخاب‌شده معتبر نیست.");
+          }
+
+          if (body.saveShippingAddress && !selectedAddressId) {
+            await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`user-addresses:${userId}`}))`;
+            const province = shippingDetails.province;
+            const city = shippingDetails.city;
+            const address = shippingDetails.address;
+            const postalCode = shippingDetails.postalCode;
+            const recipientName = shippingDetails.recipientName;
+            const recipientPhone = shippingDetails.recipientPhone;
+            const existing = await tx.userAddress.findFirst({
+              where: { userId, province, city, address, postalCode },
+              select: { id: true },
+            });
+            const addressCount = await tx.userAddress.count({ where: { userId } });
+            if (!existing && addressCount >= MAX_SAVED_ADDRESSES) {
+              throw new ShippingAddressError(`حداکثر ${MAX_SAVED_ADDRESSES.toLocaleString("fa-IR")} آدرس می‌توانی ذخیره کنی؛ یکی از آدرس‌های قبلی را انتخاب یا حذف کن.`);
+            }
+            if (!existing) {
+              await tx.userAddress.create({
+                data: {
+                  userId,
+                  label: clean(body.addressLabel, 80) || "آدرس ارسال",
+                  recipientName,
+                  recipientPhone,
+                  province,
+                  city,
+                  address,
+                  postalCode,
+                  isDefault: addressCount === 0,
+                },
+              });
+            }
+            if (addressCount === 0) {
+              await tx.user.update({
+                where: { id: userId },
+                data: {
+                  city: formatIranLocation(province, city) || null,
+                  address,
+                  postalCode,
+                },
+              });
+            }
+          }
+        }
       }
 
       if (status === PaymentStatus.success && campaignId && entitySlug) {
@@ -374,6 +560,8 @@ export async function POST(request: Request) {
     }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
   } catch (error) {
     if (error instanceof CapacityError) return NextResponse.json({ message: "ظرفیت این هدیه تکمیل شده است؛ سطح دیگری را انتخاب کن." }, { status: 409 });
+    if (error instanceof PerUserLimitError) return NextResponse.json({ message: error.message }, { status: 409 });
+    if (error instanceof ShippingAddressError) return NextResponse.json({ message: error.message }, { status: 400 });
     if (error instanceof PaymentTargetChangedError) {
       return NextResponse.json({ message: error.message || "وضعیت همراهی، نیاز یا هدیه تغییر کرده است؛ صفحه را تازه کن." }, { status: 409 });
     }

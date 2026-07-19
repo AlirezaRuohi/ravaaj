@@ -117,6 +117,13 @@ export default async function PaymentSuccessPage({ searchParams }: { searchParam
         status={receipt.statusLabel}
         payerName={receipt.payerName}
         mobile={receipt.payerPhone}
+        recipientName={receipt.recipientName}
+        recipientPhone={receipt.recipientPhone}
+        deliveryAddress={receipt.deliveryAddress}
+        postalCode={receipt.postalCode}
+        baseAmount={receipt.baseAmount}
+        shippingCost={receipt.shippingCost}
+        pickupInstructions={receipt.pickupInstructions}
         itemTitle={receipt.title}
         entityLabel={receipt.entityLabel}
         entityName={receipt.entityName}

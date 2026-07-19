@@ -14,6 +14,8 @@ export type CurrentUser = {
   phone: string | null;
   maskedPhone: string;
   city: string | null;
+  address: string | null;
+  postalCode: string | null;
   bio: string | null;
   avatar: string | null;
   credit: number;

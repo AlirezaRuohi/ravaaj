@@ -47,7 +47,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       take: limit + 1,
       include: {
-        reward: { select: { title: true, kind: true, requiresShipping: true } },
+        reward: { select: { title: true, kind: true, requiresShipping: true, shippingCost: true, pickupInstructions: true, perUserLimit: true } },
         payment: { select: { orderCode: true, status: true } },
       },
     }),
@@ -61,6 +61,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
       title: order.rewardTitle ?? order.reward?.title ?? "همراهی بدون هدیه",
       kind: order.rewardKind ?? order.reward?.kind ?? "donation",
       requiresShipping: order.rewardRequiresShipping || Boolean(order.reward?.requiresShipping),
+      shippingCost: order.rewardShippingCost ?? order.reward?.shippingCost ?? 0,
+      pickupInstructions: order.rewardPickupInstructions ?? order.reward?.pickupInstructions ?? null,
+      perUserLimit: order.rewardPerUserLimit ?? order.reward?.perUserLimit ?? null,
     },
   }));
   return NextResponse.json({

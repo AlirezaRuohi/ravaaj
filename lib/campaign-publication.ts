@@ -1,0 +1,161 @@
+import { Prisma, ReviewStatus } from "@prisma/client";
+import { calculateEndAt } from "@/lib/campaign-finance";
+import { normalizeCampaignDuration, normalizeFundingModel } from "@/lib/campaign-taxonomy";
+import { isCreatorSettlementVerified } from "@/lib/campaign-settlement";
+
+const DAY_MS = 86_400_000;
+
+type Tx = Prisma.TransactionClient;
+
+export function campaignJsonRecord(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : {};
+}
+
+export function campaignInitialFundStatus(fundingModel: unknown) {
+  return normalizeFundingModel(fundingModel) === "all-or-nothing" ? "held" : "collecting";
+}
+
+export function campaignPaymentsOnPublishEnabled(metadata: unknown) {
+  return campaignJsonRecord(metadata).enablePaymentsOnPublish !== false;
+}
+
+export function campaignDeliveryLeadDays(deliveryDate: Date | null, expectedEndAt: Date | null) {
+  if (!deliveryDate || !expectedEndAt) return null;
+  return Math.max(1, Math.ceil((deliveryDate.getTime() - expectedEndAt.getTime()) / DAY_MS));
+}
+
+export function campaignDeliveryDateForPublication(input: {
+  deliveryDate: Date | null;
+  metadata: unknown;
+  createdAt: Date;
+  publishedEndAt: Date;
+  durationDays: number;
+}) {
+  if (!input.deliveryDate) return null;
+  const metadata = campaignJsonRecord(input.metadata);
+  const explicitLead = Number(metadata.deliveryLeadDays);
+  if (Number.isFinite(explicitLead) && explicitLead >= 1) {
+    return new Date(input.publishedEndAt.getTime() + Math.ceil(explicitLead) * DAY_MS);
+  }
+  if (input.deliveryDate > input.publishedEndAt) return input.deliveryDate;
+  const originalExpectedEnd = calculateEndAt(input.createdAt, input.durationDays);
+  const derivedLead = campaignDeliveryLeadDays(input.deliveryDate, originalExpectedEnd) ?? 1;
+  return new Date(input.publishedEndAt.getTime() + derivedLead * DAY_MS);
+}
+
+export async function publishCampaignLifecycle(
+  tx: Tx,
+  campaignId: string,
+  input: { publishedAt?: Date; forcePaymentPreference?: boolean; expectedLifecycle?: string | string[] } = {},
+) {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`campaign-finance:${campaignId}`}))`;
+  const campaign = await tx.campaign.findUnique({
+    where: { id: campaignId },
+    select: {
+      id: true,
+      status: true,
+      lifecycleStatus: true,
+      creatorId: true,
+      fundingModel: true,
+      scheduledPublishAt: true,
+      endAt: true,
+      deliveryDate: true,
+      createdAt: true,
+      metadata: true,
+    },
+  });
+  if (!campaign) return null;
+  if (input.expectedLifecycle) {
+    const allowed = Array.isArray(input.expectedLifecycle) ? input.expectedLifecycle : [input.expectedLifecycle];
+    if (!allowed.includes(campaign.lifecycleStatus)) return null;
+  }
+
+  const now = input.publishedAt ?? new Date();
+  const metadata = campaignJsonRecord(campaign.metadata);
+  const durationDays = normalizeCampaignDuration(metadata.durationDays);
+  const endAt = calculateEndAt(now, durationDays);
+  const deliveryDate = campaignDeliveryDateForPublication({
+    deliveryDate: campaign.deliveryDate,
+    metadata,
+    createdAt: campaign.createdAt,
+    publishedEndAt: endAt,
+    durationDays,
+  });
+  const creator = campaign.creatorId
+    ? await tx.creator.findUnique({ where: { userId: campaign.creatorId }, select: { metadata: true } })
+    : null;
+  const settlementVerified = isCreatorSettlementVerified(creator?.metadata);
+  const paymentPreference = input.forcePaymentPreference ?? campaignPaymentsOnPublishEnabled(metadata);
+  const paymentEnabled = settlementVerified && paymentPreference;
+  const nextMetadata = { ...metadata };
+  nextMetadata.enablePaymentsOnPublish = paymentPreference;
+  delete nextMetadata.paymentPausedByAdmin;
+  delete nextMetadata.paymentPausedByAdminAt;
+  delete nextMetadata.paymentPausedByAdminReason;
+  if (!settlementVerified && paymentPreference) {
+    nextMetadata.paymentBlockedBySettlement = true;
+    nextMetadata.paymentBlockedReason = "settlement_account_pending";
+    nextMetadata.paymentBlockedAt = now.toISOString();
+  } else {
+    delete nextMetadata.paymentBlockedBySettlement;
+    delete nextMetadata.paymentBlockedReason;
+    delete nextMetadata.paymentBlockedAt;
+  }
+  if (!paymentPreference) {
+    nextMetadata.paymentBlockedReason = "payment_disabled_on_publish";
+    nextMetadata.paymentDisabledOnPublishAt = now.toISOString();
+  } else {
+    delete nextMetadata.paymentDisabledOnPublishAt;
+  }
+
+  const updated = await tx.campaign.update({
+    where: { id: campaign.id },
+    data: {
+      status: ReviewStatus.published,
+      lifecycleStatus: "active",
+      scheduledPublishAt: null,
+      publishedAt: now,
+      endAt,
+      deliveryDate,
+      paymentEnabled,
+      fundStatus: campaignInitialFundStatus(campaign.fundingModel),
+      metadata: nextMetadata as Prisma.InputJsonValue,
+    },
+  });
+  return { campaign: updated, paymentEnabled, settlementVerified, paymentPreference };
+}
+
+export async function pauseCampaignLifecycle(
+  tx: Tx,
+  campaignId: string,
+  input: { reason?: string; actor?: string } = {},
+) {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`campaign-finance:${campaignId}`}))`;
+  const campaign = await tx.campaign.findUnique({
+    where: { id: campaignId },
+    select: { id: true, metadata: true, lifecycleStatus: true, paymentEnabled: true },
+  });
+  if (!campaign) return null;
+  const now = new Date();
+  const metadata = campaignJsonRecord(campaign.metadata);
+  const updated = await tx.campaign.update({
+    where: { id: campaign.id },
+    data: {
+      status: ReviewStatus.paused,
+      lifecycleStatus: "paused",
+      paymentEnabled: false,
+      metadata: {
+        ...metadata,
+        paymentPausedByAdmin: true,
+        paymentPausedByAdminAt: now.toISOString(),
+        paymentPausedByAdminReason: input.reason || null,
+        paymentPausedByAdminActor: input.actor || null,
+        previousLifecycleStatus: campaign.lifecycleStatus,
+        previousPaymentEnabled: campaign.paymentEnabled,
+      } as Prisma.InputJsonValue,
+    },
+  });
+  return { campaign: updated };
+}

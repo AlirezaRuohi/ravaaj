@@ -62,6 +62,13 @@ export default async function PaymentReceiptPage({ searchParams }: { searchParam
     title: data.title,
     payerName: data.payerName ?? undefined,
     mobile: data.payerPhone ?? undefined,
+    recipientName: data.recipientName ?? undefined,
+    recipientPhone: data.recipientPhone ?? undefined,
+    deliveryAddress: data.deliveryAddress ?? undefined,
+    postalCode: data.postalCode ?? undefined,
+    baseAmount: data.baseAmount ?? undefined,
+    shippingCost: data.shippingCost ?? undefined,
+    pickupInstructions: data.pickupInstructions ?? undefined,
     statusLabel: data.statusLabel,
     backHref: data.backHref ?? undefined,
   };

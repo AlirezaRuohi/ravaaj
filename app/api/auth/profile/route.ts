@@ -7,8 +7,11 @@ import { isTrustedPersistedMediaUrl } from "@/lib/media/public-url";
 import { validateUserOwnedMediaUrl } from "@/lib/admin/media-management";
 import { consumeRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
 import { normalizeReadyAvatarId } from "@/lib/avatars";
+import { citiesForProvince, formatIranLocation, parseIranLocation } from "@/lib/iran-locations";
 
 export const dynamic = "force-dynamic";
+
+const MAX_SAVED_ADDRESSES = 12;
 
 export async function POST(request: Request) {
   const userId = await getSessionUserId();
@@ -23,6 +26,8 @@ export async function POST(request: Request) {
     username?: string;
     email?: string;
     city?: string;
+    address?: string;
+    postalCode?: string;
     bio?: string;
     avatar?: string;
   };
@@ -55,7 +60,28 @@ export async function POST(request: Request) {
     }
   }
 
-  if (body.city !== undefined) data.city = String(body.city).trim() || null;
+  if (body.city !== undefined) {
+    const rawLocation = String(body.city).trim().slice(0, 160);
+    if (!rawLocation) {
+      data.city = null;
+    } else {
+      const location = parseIranLocation(rawLocation);
+      if (!location.province || !location.city || !citiesForProvince(location.province).includes(location.city as never)) {
+        return NextResponse.json({ message: "استان و شهر انتخاب‌شده معتبر نیست." }, { status: 400 });
+      }
+      data.city = formatIranLocation(location.province, location.city);
+    }
+  }
+  if (body.address !== undefined) {
+    const address = String(body.address).trim().slice(0, 800);
+    if (address && address.length < 10) return NextResponse.json({ message: "نشانی را کامل‌تر وارد کن." }, { status: 400 });
+    data.address = address || null;
+  }
+  if (body.postalCode !== undefined) {
+    const postalCode = String(body.postalCode).replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit))).replace(/\D/g, "").slice(0, 10);
+    if (postalCode && postalCode.length !== 10) return NextResponse.json({ message: "کد پستی باید ۱۰ رقم باشد." }, { status: 400 });
+    data.postalCode = postalCode || null;
+  }
   if (body.bio !== undefined) data.bio = String(body.bio).slice(0, 400) || null;
   if (body.avatar !== undefined) {
     const avatar = String(body.avatar).trim().slice(0, 1200);
@@ -89,7 +115,62 @@ export async function POST(request: Request) {
   }
 
   try {
-    const user = await prisma.user.update({ where: { id: userId }, data });
+    const user = await prisma.$transaction(async (tx) => {
+      const updated = await tx.user.update({ where: { id: userId }, data });
+      const location = parseIranLocation(updated.city);
+      const validLocation = Boolean(
+        location.province
+        && location.city
+        && citiesForProvince(location.province).includes(location.city as never),
+      );
+      const validAddress = Boolean(updated.address && updated.address.trim().length >= 10);
+      const validPostalCode = Boolean(updated.postalCode && /^\d{10}$/.test(updated.postalCode));
+      const validRecipient = Boolean(updated.name && updated.name.trim().length >= 3 && updated.phone);
+
+      if (validLocation && validAddress && validPostalCode && validRecipient) {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`user-addresses:${userId}`}))`;
+        const defaultAddress = await tx.userAddress.findFirst({
+          where: { userId, isDefault: true },
+          orderBy: { updatedAt: "desc" },
+          select: { id: true },
+        });
+        const addressData = {
+          label: "آدرس پیش‌فرض حساب",
+          recipientName: updated.name!,
+          recipientPhone: updated.phone!,
+          province: location.province,
+          city: location.city,
+          address: updated.address!,
+          postalCode: updated.postalCode!,
+          isDefault: true,
+        };
+        if (defaultAddress) {
+          await tx.userAddress.updateMany({ where: { userId, NOT: { id: defaultAddress.id }, isDefault: true }, data: { isDefault: false } });
+          await tx.userAddress.update({ where: { id: defaultAddress.id }, data: addressData });
+        } else {
+          const matchingAddress = await tx.userAddress.findFirst({
+            where: {
+              userId,
+              province: location.province,
+              city: location.city,
+              address: updated.address!,
+              postalCode: updated.postalCode!,
+            },
+            select: { id: true },
+          });
+          if (matchingAddress) {
+            await tx.userAddress.updateMany({ where: { userId, NOT: { id: matchingAddress.id }, isDefault: true }, data: { isDefault: false } });
+            await tx.userAddress.update({ where: { id: matchingAddress.id }, data: addressData });
+          } else {
+            const addressCount = await tx.userAddress.count({ where: { userId } });
+            if (addressCount < MAX_SAVED_ADDRESSES) {
+              await tx.userAddress.create({ data: { userId, ...addressData } });
+            }
+          }
+        }
+      }
+      return updated;
+    });
     return NextResponse.json({ ok: true, user: publicUser(user), message: "تغییرات ذخیره شد." });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {

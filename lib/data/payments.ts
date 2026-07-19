@@ -30,6 +30,15 @@ export type PaymentReceipt = {
   statusLabel: string;
   payerName: string | null;
   payerPhone: string | null;
+  recipientName: string | null;
+  recipientPhone: string | null;
+  deliveryAddress: string | null;
+  postalCode: string | null;
+  baseAmount: string | null;
+  baseAmountRaw: number | null;
+  shippingCost: string | null;
+  shippingCostRaw: number;
+  pickupInstructions: string | null;
   entityKind: "campaign" | "need" | null;
   entityLabel: string | null;
   entityName: string | null;
@@ -47,6 +56,7 @@ export async function getPaymentReceipt(
       gateway: { select: { displayName: true, mode: true } },
       campaign: { select: { slug: true, title: true } },
       need: { select: { slug: true, title: true } },
+      campaignOrder: { select: { recipientName: true, recipientPhone: true, shippingProvince: true, shippingCity: true, shippingAddress: true, postalCode: true, rewardAmount: true, rewardShippingCost: true, rewardPickupInstructions: true } },
     },
   });
   if (!p || (!viewer.isAdmin && (!viewer.userId || p.userId !== viewer.userId))) return null;
@@ -70,6 +80,17 @@ export async function getPaymentReceipt(
       : p.status === "success" ? "موفق" : p.status === "failed" ? "ناموفق" : p.status === "refunded" ? "بازگشت داده شد" : p.status,
     payerName: (meta.payerName as string | null) ?? p.user?.name ?? null,
     payerPhone: (meta.payerPhone as string | null) ?? p.user?.phone ?? null,
+    recipientName: p.campaignOrder?.recipientName ?? (meta.recipientName as string | null) ?? null,
+    recipientPhone: p.campaignOrder?.recipientPhone ?? (meta.recipientPhone as string | null) ?? null,
+    deliveryAddress: p.campaignOrder?.shippingAddress
+      ? [p.campaignOrder.shippingProvince, p.campaignOrder.shippingCity, p.campaignOrder.shippingAddress].filter(Boolean).join("، ")
+      : ((meta.shippingAddress as string | null) ? [meta.shippingProvince, meta.shippingCity, meta.shippingAddress].filter(Boolean).join("، ") : null),
+    postalCode: p.campaignOrder?.postalCode ?? (meta.postalCode as string | null) ?? null,
+    baseAmount: p.campaignOrder?.rewardAmount != null ? formatToman(p.campaignOrder.rewardAmount) : null,
+    baseAmountRaw: p.campaignOrder?.rewardAmount ?? null,
+    shippingCost: (p.campaignOrder?.rewardShippingCost ?? 0) > 0 ? formatToman(p.campaignOrder!.rewardShippingCost) : null,
+    shippingCostRaw: p.campaignOrder?.rewardShippingCost ?? 0,
+    pickupInstructions: p.campaignOrder?.rewardPickupInstructions ?? (meta.pickupInstructions as string | null) ?? null,
     entityKind,
     entityLabel: entityKind ? LABEL[entityKind] : null,
     entityName,

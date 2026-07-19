@@ -25,6 +25,9 @@ export type HamrahiSupportPackage = {
   soldOut?: boolean;
   kind?: "physical" | "digital" | "service" | "access" | "donation";
   requiresShipping?: boolean;
+  perUserLimit?: number;
+  shippingCost?: number;
+  pickupInstructions?: string;
 };
 
 export type HamrahiLinkedItem = {

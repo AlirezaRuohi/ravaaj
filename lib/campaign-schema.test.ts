@@ -40,3 +40,12 @@ test("campaign media is normalized and payment currency defaults to toman", () =
   assert.match(schema, /mediaItems\s+CampaignMedia\[\]/);
   assert.match(schema, /currency\s+String\s+@default\("IRT"\)/);
 });
+
+test("profile and campaign orders persist structured shipping addresses", () => {
+  assert.match(schema, /model User[\s\S]*address\s+String\?/);
+  assert.match(schema, /model User[\s\S]*postalCode\s+String\?/);
+  assert.match(schema, /model CampaignOrder[\s\S]*shippingProvince\s+String\?/);
+  assert.match(schema, /model CampaignOrder[\s\S]*shippingCity\s+String\?/);
+  assert.match(schema, /model CampaignOrder[\s\S]*shippingAddress\s+String\?/);
+  assert.match(schema, /model CampaignOrder[\s\S]*postalCode\s+String\?/);
+});

@@ -1,5 +1,6 @@
 import { PaymentStatus, ReviewStatus } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
+import { campaignPaymentContributionAmount } from "@/lib/payments/reconciliation";
 import { getNeedSignalCountsForSlugs } from "@/lib/data/interactions";
 
 const PUBLIC_REVIEW_STATUSES: ReviewStatus[] = [ReviewStatus.approved, ReviewStatus.published];
@@ -344,7 +345,7 @@ export async function computeCampaignRanking(): Promise<Map<string, RankInfo>> {
     interactionTotals("campaign"),
     prisma.payment.findMany({
       where: { campaignId: { in: campaigns.map((campaign) => campaign.id) }, status: PaymentStatus.success },
-      select: { campaignId: true, userId: true, amount: true, id: true },
+      select: { campaignId: true, userId: true, amount: true, id: true, campaignOrder: { select: { rewardShippingCost: true } } },
     }),
   ]);
   const amountByCampaign = new Map<string, number>();
@@ -352,7 +353,7 @@ export async function computeCampaignRanking(): Promise<Map<string, RankInfo>> {
   const guestsByCampaign = new Map<string, number>();
   for (const payment of payments) {
     if (!payment.campaignId) continue;
-    amountByCampaign.set(payment.campaignId, (amountByCampaign.get(payment.campaignId) ?? 0) + Math.max(0, payment.amount));
+    amountByCampaign.set(payment.campaignId, (amountByCampaign.get(payment.campaignId) ?? 0) + campaignPaymentContributionAmount(payment));
     if (payment.userId) {
       const users = usersByCampaign.get(payment.campaignId) ?? new Set<string>();
       users.add(payment.userId);
