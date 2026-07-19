@@ -18,8 +18,10 @@ function run(command, args) {
   if (result.status !== 0) process.exit(result.status ?? 1);
 }
 
-// Remove stale App Router metadata files left by older revisions.
-// The application must use only public/icons/ravaj.svg and public/icons/ravaj.ico.
+// Branding stays fully static: app/icon.ico is the browser favicon.
+// The install prompt uses /icons/ravaj-install.svg, while the launcher
+// uses the dedicated /icons/ravaj-pwa.svg maskable asset.
+// Remove only stale App Router metadata files left by older revisions.
 run(process.execPath, ["scripts/remove-generated-brand-icons.mjs"]);
 
 if (isProductionDeployment || process.env.VALIDATE_PRODUCTION_ENV === "true") {
