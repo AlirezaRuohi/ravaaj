@@ -21,7 +21,7 @@ test("payment route enforces gateway authorization and updates the full demo wor
   const landing = readFileSync(new URL("../../app/(checkout)/payment/page.tsx", import.meta.url), "utf8");
   assert.match(route, /getAuthorizedPaymentGateway/);
   assert.match(route, /gatewayId:\s*gateway\?\.id\s*\?\?\s*null/);
-  assert.match(route, /mock:\s*true/);
+  assert.match(route, /mock:\s*Boolean\(gateway\)/);
   assert.match(route, /campaignOrder\.create/);
   assert.match(route, /willing_to_pay/);
   assert.match(route, /پرداخت فقط باید از یک نیاز یا همراهی معتبر آغاز شود/);
