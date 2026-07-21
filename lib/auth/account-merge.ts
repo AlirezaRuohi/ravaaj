@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { redis } from "@/lib/redis";
 import { revokeUserSessions } from "@/lib/auth/session";
+import { mergeWalletAccounts } from "@/lib/wallet/service";
 
 export class AccountMergeConflictError extends Error {
   constructor(message: string) {
@@ -316,6 +317,7 @@ export async function mergeUserAccounts(input: {
     await mergePaymentGatewayAccessRows(tx, source.id, target.id);
     await mergeLaunchReminderRows(tx, source.id, target.id);
     await mergeAdminRecordUserReferences(tx, source.id, target.id);
+    await mergeWalletAccounts(tx, source.id, target.id);
 
     await Promise.all([
       tx.product.updateMany({
@@ -452,7 +454,6 @@ export async function mergeUserAccounts(input: {
         emailVerifiedAt: null,
         username: null,
         referralCode: null,
-        credit: 0,
         status: "merged",
         mergedIntoUserId: target.id,
       },
@@ -472,7 +473,6 @@ export async function mergeUserAccounts(input: {
         bio: target.bio ?? source.bio,
         avatar: target.avatar ?? source.avatar,
         profileCompleted: target.profileCompleted || source.profileCompleted,
-        credit: { increment: source.credit },
         notificationSettings: toJsonValue(mergedNotificationSettings),
         dashboardShortcuts: toJsonValue(mergedDashboardShortcuts),
         referralCode: target.referralCode ?? source.referralCode,

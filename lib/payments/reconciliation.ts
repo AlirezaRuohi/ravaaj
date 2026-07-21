@@ -1,4 +1,6 @@
-import { PaymentStatus, Prisma } from "@prisma/client";
+import { PaymentPurpose, PaymentStatus, Prisma } from "@prisma/client";
+import { refundWalletPaymentAllocations, reverseWalletTopup } from "@/lib/wallet/service";
+import { buildPaymentRefundPlan } from "@/lib/payments/refund-policy";
 
 type Tx = Prisma.TransactionClient;
 
@@ -217,9 +219,10 @@ export type CampaignBulkRefundResult = {
 };
 
 /**
- * Refund every successful demo payment of a campaign and rebuild all derived
- * state. Real/external payments are intentionally left successful until an
- * external refund reference is confirmed through the dedicated admin flow.
+ * Refund every internally reversible campaign payment and rebuild all derived
+ * state. Wallet-only and demo-gateway payments are reversed immediately;
+ * payments with a real gateway allocation remain successful until an external
+ * refund reference is confirmed through the dedicated admin flow.
  */
 export async function refundCampaignPaymentsAndReconcile(
   tx: Tx,
@@ -240,17 +243,34 @@ export async function refundCampaignPaymentsAndReconcile(
 
   const payments = await tx.payment.findMany({
     where: { campaignId, status: PaymentStatus.success },
-    select: { id: true, userId: true, mock: true, metadata: true },
+    select: {
+      id: true,
+      userId: true,
+      amount: true,
+      mock: true,
+      metadata: true,
+      allocations: { select: { source: true, amount: true } },
+    },
   });
-  const demoPayments = payments.filter((payment) => payment.mock);
-  const demoPaymentIds = demoPayments.map((payment) => payment.id);
-  const pendingExternalRefunds = payments.length - demoPayments.length;
+  // Wallet-only payments and demo-gateway payments are fully reversible inside
+  // our own transaction. A real gateway allocation must remain pending until
+  // its external refund reference is confirmed; wallet funds in a mixed real
+  // payment are returned together with that final confirmed refund, never early.
+  const automaticallyRefundable = payments.filter((payment) => {
+    const plan = buildPaymentRefundPlan(payment.allocations, {
+      paymentAmount: payment.amount,
+      mockGateway: payment.mock,
+    });
+    return !plan.requiresExternalConfirmation;
+  });
+  const automaticallyRefundableIds = automaticallyRefundable.map((payment) => payment.id);
+  const pendingExternalRefunds = payments.length - automaticallyRefundable.length;
   const now = new Date();
 
   let refundedCount = 0;
-  if (demoPaymentIds.length) {
+  if (automaticallyRefundableIds.length) {
     const changed = await tx.payment.updateMany({
-      where: { id: { in: demoPaymentIds }, status: PaymentStatus.success, mock: true },
+      where: { id: { in: automaticallyRefundableIds }, status: PaymentStatus.success },
       data: {
         status: PaymentStatus.refunded,
         refundedAt: now,
@@ -263,7 +283,7 @@ export async function refundCampaignPaymentsAndReconcile(
     await tx.campaignOrder.updateMany({
       where: {
         campaignId,
-        paymentId: { in: demoPaymentIds },
+        paymentId: { in: automaticallyRefundableIds },
         fulfillmentStatus: { in: ["delivered", "picked_up"] },
       },
       data: { fulfillmentStatus: "returned", fulfillmentNote: options.orderNote },
@@ -271,15 +291,23 @@ export async function refundCampaignPaymentsAndReconcile(
     await tx.campaignOrder.updateMany({
       where: {
         campaignId,
-        paymentId: { in: demoPaymentIds },
+        paymentId: { in: automaticallyRefundableIds },
         fulfillmentStatus: { not: "returned" },
       },
       data: { fulfillmentStatus: "canceled", fulfillmentNote: options.orderNote },
     });
+    for (const payment of automaticallyRefundable) {
+      if (!payment.userId) continue;
+      await refundWalletPaymentAllocations(tx, {
+        userId: payment.userId,
+        paymentId: payment.id,
+        reason: options.reason,
+      });
+    }
   }
 
   const interactionUsers = Array.from(new Set(
-    demoPayments
+    automaticallyRefundable
       .filter((payment) => object(payment.metadata).interactionCreatedByPayment === true)
       .map((payment) => payment.userId)
       .filter((userId): userId is string => Boolean(userId)),
@@ -311,7 +339,7 @@ export async function refundCampaignPaymentsAndReconcile(
   await reconcileCampaignFinancials(tx, campaignId);
   return {
     refundedCount,
-    refundedPaymentIds: demoPaymentIds,
+    refundedPaymentIds: automaticallyRefundableIds,
     pendingExternalRefunds,
     supporterUserIds: payments.map((payment) => payment.userId),
   };
@@ -329,6 +357,16 @@ export async function refundPaymentAndReconcile(
   paymentId: string,
   options: { reason: string; allowExternal?: boolean; externalReference?: string } = { reason: "admin_refund" },
 ) {
+  const target = await tx.payment.findUnique({
+    where: { id: paymentId },
+    select: { campaignId: true, needId: true },
+  });
+  if (!target) return null;
+  if (target.campaignId) {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`campaign-finance:${target.campaignId}`}))`;
+  } else if (target.needId) {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`need-payment:${target.needId}`}))`;
+  }
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`payment-refund:${paymentId}`}))`;
   const payment = await tx.payment.findUnique({
     where: { id: paymentId },
@@ -336,18 +374,30 @@ export async function refundPaymentAndReconcile(
       id: true,
       status: true,
       mock: true,
+      purpose: true,
+      amount: true,
       userId: true,
       campaignId: true,
       needId: true,
       need: { select: { slug: true } },
       metadata: true,
       campaignOrder: { select: { id: true, fulfillmentStatus: true } },
+      allocations: { select: { source: true, amount: true } },
     },
   });
   if (!payment) return null;
   if (payment.status === PaymentStatus.refunded) return { beforeStatus: payment.status, alreadyRefunded: true };
   if (payment.status !== PaymentStatus.success) throw new Error("فقط پرداخت موفق قابل Refund است.");
-  if (!payment.mock && !options.allowExternal) throw new ExternalRefundConfirmationRequiredError();
+  const refundPlan = buildPaymentRefundPlan(payment.allocations, {
+    paymentAmount: payment.amount,
+    mockGateway: payment.mock,
+  });
+  if (refundPlan.requiresExternalConfirmation && !options.allowExternal) {
+    throw new ExternalRefundConfirmationRequiredError();
+  }
+  if (refundPlan.requiresExternalConfirmation && options.allowExternal && !options.externalReference?.trim()) {
+    throw new ExternalRefundConfirmationRequiredError();
+  }
 
   const metadata = object(payment.metadata);
   const entityKind = payment.campaignId ? "campaign" : payment.needId ? "need" : typeof metadata.entityKind === "string" ? metadata.entityKind : "";
@@ -355,11 +405,6 @@ export async function refundPaymentAndReconcile(
   const interactionCreatedByPayment = metadata.interactionCreatedByPayment === true;
   const now = new Date();
 
-  if (payment.campaignId) {
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`campaign-finance:${payment.campaignId}`}))`;
-  } else if (payment.needId) {
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`need-payment:${payment.needId}`}))`;
-  }
   const changed = await tx.payment.updateMany({
     where: { id: payment.id, status: PaymentStatus.success },
     data: {
@@ -367,7 +412,7 @@ export async function refundPaymentAndReconcile(
       refundedAt: now,
       refundReason: options.reason,
       ...(options.externalReference
-        ? { metadata: { ...metadata, externalRefundReference: options.externalReference, externalRefundConfirmedAt: now.toISOString() } as Prisma.InputJsonValue }
+        ? { metadata: { ...metadata, externalRefundReference: options.externalReference, externalRefundConfirmedAt: now.toISOString(), refundPolicy: "same-source-v1", refundGatewayAmount: refundPlan.gatewayAmount, refundWalletCashAmount: refundPlan.walletCashAmount, refundWalletBonusAmount: refundPlan.walletBonusAmount } as Prisma.InputJsonValue }
         : {}),
     },
   });
@@ -378,6 +423,23 @@ export async function refundPaymentAndReconcile(
     }
     throw new Error("وضعیت پرداخت هم‌زمان تغییر کرد؛ عملیات را با داده تازه دوباره اجرا کن.");
   }
+  if (payment.userId) {
+    if (payment.purpose === PaymentPurpose.wallet_topup) {
+      await reverseWalletTopup(tx, {
+        userId: payment.userId,
+        paymentId: payment.id,
+        amount: payment.amount,
+        reason: options.reason,
+      });
+    } else {
+      await refundWalletPaymentAllocations(tx, {
+        userId: payment.userId,
+        paymentId: payment.id,
+        reason: options.reason,
+      });
+    }
+  }
+
   if (payment.campaignOrder) {
     await tx.campaignOrder.update({
       where: { id: payment.campaignOrder.id },

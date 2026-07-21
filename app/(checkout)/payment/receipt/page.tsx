@@ -58,7 +58,7 @@ export default async function PaymentReceiptPage({ searchParams }: { searchParam
     paymentMethod: data.method,
     trackingCode: data.gatewayRef,
     paymentReference: data.gatewayRef,
-    gateway: "شبیه‌ساز رواج (بدون اتصال بانکی)",
+    gateway: data.gatewayAmount ? "درگاه انتخاب‌شده رواج" : "بدون نیاز به درگاه بانکی",
     title: data.title,
     payerName: data.payerName ?? undefined,
     mobile: data.payerPhone ?? undefined,
@@ -69,8 +69,12 @@ export default async function PaymentReceiptPage({ searchParams }: { searchParam
     baseAmount: data.baseAmount ?? undefined,
     shippingCost: data.shippingCost ?? undefined,
     pickupInstructions: data.pickupInstructions ?? undefined,
+    walletCashAmount: data.walletCashAmount ?? undefined,
+    walletBonusAmount: data.walletBonusAmount ?? undefined,
+    gatewayAmount: data.gatewayAmount ?? undefined,
     statusLabel: data.statusLabel,
     backHref: data.backHref ?? undefined,
+    isDemo: data.mock,
   };
 
   const jsonLd = {
@@ -92,7 +96,7 @@ export default async function PaymentReceiptPage({ searchParams }: { searchParam
         suppressHydrationWarning
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
       />
-      <PaymentReceipt {...receipt} ordersHref="/me?view=payments" homeHref="/" supportHref="/contact" />
+      <PaymentReceipt {...receipt} ordersHref={data.entityKind === "wallet" ? "/me?view=wallet" : "/me?view=payments"} homeHref="/" supportHref="/contact" />
     </>
   );
 }

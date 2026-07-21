@@ -221,8 +221,9 @@ export default function RavajHeader({
     const haystack = [n.type, n.entityType, n.entitySlug, n.title, n.body].filter(Boolean).join(" ").toLowerCase();
     if (["support", "ticket", "تیکت", "پشتیبانی"].some((key) => haystack.includes(key))) return "support";
     if (["reply", "discussion", "comment", "گفت‌وگو", "کامنت"].some((key) => haystack.includes(key))) return "messages";
+    if (["wallet", "credit", "wallet_topup", "wallet_referral", "wallet_adjustment", "اعتبار هدیه", "کیف پول", "شارژ کیف پول"].some((key) => haystack.includes(key))) return "wallet";
     if (["referral", "invite", "دعوت", "معرفی"].some((key) => haystack.includes(key))) return "invite";
-    if (["payment", "wallet", "credit", "refund", "پرداخت", "اعتبار", "کیف پول"].some((key) => haystack.includes(key))) return "payments";
+    if (["payment", "refund", "پرداخت", "بازپرداخت"].some((key) => haystack.includes(key))) return "payments";
     return undefined;
   };
   const publishNotificationSnapshot = useCallback((items: HeaderNotif[], count: number, force = false) => {
@@ -315,6 +316,7 @@ export default function RavajHeader({
   };
   const notifHref = (n: HeaderNotif) => {
     if (n.targetHref) return n.targetHref;
+    if (notificationViewKey(n) === "wallet") return "/me?view=wallet";
     if (notificationViewKey(n) === "payments") return "/me?view=payments";
     if (notificationViewKey(n) === "support") return "/me?view=support";
     if (!n.entityType || !n.entitySlug) return "/me?view=messages";

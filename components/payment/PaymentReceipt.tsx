@@ -37,6 +37,9 @@ export type PaymentReceiptProps = {
   baseAmount?: string;
   shippingCost?: string;
   pickupInstructions?: string;
+  walletCashAmount?: string;
+  walletBonusAmount?: string;
+  gatewayAmount?: string;
   statusLabel?: string;
   backHref?: string;
   email?: string;
@@ -45,6 +48,7 @@ export type PaymentReceiptProps = {
   homeHref?: string;
   ordersHref?: string;
   supportHref?: string;
+  isDemo?: boolean;
 };
 
 export default function PaymentReceipt({
@@ -64,13 +68,17 @@ export default function PaymentReceipt({
   baseAmount,
   shippingCost,
   pickupInstructions,
+  walletCashAmount,
+  walletBonusAmount,
+  gatewayAmount,
   statusLabel,
   backHref,
   email,
   mobile,
   heroImageSrc = "/payment/receipt/payment-receipt-hero.webp",
   homeHref = "/",
-  ordersHref = "/me?view=payments"
+  ordersHref = "/me?view=payments",
+  isDemo = false
 }: PaymentReceiptProps) {
   const [copied, setCopied] = useState(false);
   const downloadReceipt = () => {
@@ -78,20 +86,12 @@ export default function PaymentReceipt({
   };
 
   const deliveryText = useMemo(() => {
-    if (email && mobile) {
-      return "رسید آزمایشی در حساب شما ذخیره شد؛ ارسال ایمیل یا پیامک انجام نشده است.";
-    }
-
-    if (email) {
-      return "رسید آزمایشی در حساب شما ذخیره شد؛ ارسال ایمیل انجام نشده است.";
-    }
-
-    if (mobile) {
-      return "رسید آزمایشی در حساب شما ذخیره شد؛ ارسال پیامک انجام نشده است.";
-    }
-
-    return "رسید شبیه‌سازی پرداخت در حساب شما ثبت شد.";
-  }, [email, mobile]);
+    const receiptKind = isDemo ? "رسید آزمایشی" : "رسید پرداخت";
+    if (email && mobile) return `${receiptKind} در حساب شما ذخیره شد؛ ارسال ایمیل یا پیامک انجام نشده است.`;
+    if (email) return `${receiptKind} در حساب شما ذخیره شد؛ ارسال ایمیل انجام نشده است.`;
+    if (mobile) return `${receiptKind} در حساب شما ذخیره شد؛ ارسال پیامک انجام نشده است.`;
+    return `${receiptKind} در حساب شما ثبت شد.`;
+  }, [email, mobile, isDemo]);
 
   const copyOrderCode = async () => {
     try {
@@ -149,6 +149,9 @@ export default function PaymentReceipt({
               {pickupInstructions ? <ReceiptPrintRow label="تحویل حضوری" value={pickupInstructions} /> : null}
               {baseAmount ? <ReceiptPrintRow label="مبلغ سطح همراهی" value={baseAmount} /> : null}
               {shippingCost ? <ReceiptPrintRow label="هزینه ارسال" value={shippingCost} /> : null}
+              {walletBonusAmount ? <ReceiptPrintRow label="از اعتبار هدیه" value={walletBonusAmount} /> : null}
+              {walletCashAmount ? <ReceiptPrintRow label="از موجودی نقدی" value={walletCashAmount} /> : null}
+              {gatewayAmount ? <ReceiptPrintRow label="از درگاه" value={gatewayAmount} /> : null}
               <ReceiptPrintRow label="روش پرداخت" value={paymentMethod} />
               <ReceiptPrintRow label="شماره پیگیری" value={trackingCode} ltr />
               <ReceiptPrintRow label="شماره مرجع" value={paymentReference} ltr />
@@ -261,6 +264,9 @@ export default function PaymentReceipt({
                 {pickupInstructions ? <ReceiptRow label="تحویل حضوری" value={pickupInstructions} /> : null}
                 {baseAmount ? <ReceiptRow label="مبلغ سطح همراهی" value={baseAmount} /> : null}
                 {shippingCost ? <ReceiptRow label="هزینه ارسال" value={shippingCost} /> : null}
+                {walletBonusAmount ? <ReceiptRow label="از اعتبار هدیه" value={walletBonusAmount} /> : null}
+                {walletCashAmount ? <ReceiptRow label="از موجودی نقدی" value={walletCashAmount} /> : null}
+                {gatewayAmount ? <ReceiptRow label="از درگاه" value={gatewayAmount} /> : null}
                 <ReceiptRow label="مبلغ پرداختی" value={amount} valueClassName="text-violet-700" />
                 {statusLabel ? <ReceiptRow label="وضعیت" value={statusLabel} valueClassName="text-emerald-600" /> : null}
                 <ReceiptRow label="روش پرداخت" value={paymentMethod} />
@@ -312,10 +318,11 @@ export default function PaymentReceipt({
                 </div>
 
                 <div>
-                  <h2 className="text-xl font-black text-violet-700">ثبت آزمایشی پرداخت</h2>
+                  <h2 className="text-xl font-black text-violet-700">{isDemo ? "ثبت آزمایشی پرداخت" : "ثبت پرداخت"}</h2>
                   <p className="mt-3 text-sm font-bold leading-7 text-slate-500 sm:text-base">
-                    این رسید مربوط به درگاه آزمایشی رواج است و جابه‌جایی بانکی واقعی انجام نشده است.
-                    رکورد برای آزمودن جریان سفارش و پیگیری داخل سامانه ثبت شده است.
+                    {isDemo
+                      ? "این رسید مربوط به درگاه آزمایشی رواج است؛ رکورد برای آزمودن جریان سفارش و پیگیری داخل سامانه ثبت شده است."
+                      : "این رسید از روی تراکنش ثبت‌شده در رواج صادر شده و جزئیات منبع پرداخت را نشان می‌دهد."}
                   </p>
                 </div>
               </div>

@@ -189,7 +189,7 @@ export function UserDetailClient({ id }: { id: string }) {
             <div className="mt-3 grid grid-cols-2 gap-2 text-center">
               <Mini label="عضویت" value={record.joinedAt ?? record.createdAt ?? "—"} />
               <Mini label="آخرین فعالیت" value={record.lastLoginAt ?? record.updatedAt ?? "—"} />
-              <Mini label="اعتبار" value={formatMoney(asNumber(record.credit))} />
+              <Mini label="اعتبار هدیه" value={formatMoney(asNumber(record.credit))} />
               <Mini label="شناسه" value={record.id} />
             </div>
           </div>

@@ -11,12 +11,13 @@
  * Ideas are merged into needs (ideas == needs).
  */
 import "dotenv/config";
-import { PrismaClient, type ReviewStatus, type RiskLevel, type PaymentStatus, type PaymentMethod, type UserRole } from "@prisma/client";
+import { PrismaClient, type ReviewStatus, type RiskLevel, type PaymentStatus, type PaymentMethod, type PaymentPurpose, type UserRole } from "@prisma/client";
 import bcrypt from "bcryptjs";
 
 import { testProducts } from "@/lib/ravaj-products";
 import { ravajNeeds } from "@/lib/ravaj-needs";
 import { ravajTemplateDb } from "@/app/api/admin/_mock/ravaj-template-db";
+import { creditWallet } from "@/lib/wallet/service";
 
 const prisma = new PrismaClient();
 
@@ -69,30 +70,45 @@ function slugify(value: string): string {
 const CORE_ENTITIES = new Set(["users", "creators", "products", "needs", "ideas", "campaigns", "payments", "auditLogs", "newsletter", "communicationDeliveries", "launchReminders", "contactMessages"]);
 
 async function wipe() {
-  await prisma.adminAuditLog.deleteMany();
-  await prisma.adminRecord.deleteMany();
-  await prisma.communicationDelivery.deleteMany();
-  await prisma.newsletterSubscriber.deleteMany();
-  await prisma.launchReminder.deleteMany();
-  await prisma.contactMessage.deleteMany();
-  await prisma.campaignStopRequest.deleteMany();
-  await prisma.campaignSettlement.deleteMany();
-  await prisma.campaignOrder.deleteMany();
-  await prisma.campaignReward.deleteMany();
-  await prisma.campaignRoadmapItem.deleteMany();
-  await prisma.campaignFaq.deleteMany();
-  await prisma.campaignMedia.deleteMany();
-  await prisma.discussionReport.deleteMany();
-  await prisma.payment.deleteMany();
-  await prisma.reaction.deleteMany();
-  await prisma.discussionReply.deleteMany();
-  await prisma.discussion.deleteMany();
-  await prisma.product.deleteMany();
-  await prisma.creator.deleteMany();
-  await prisma.need.deleteMany();
-  await prisma.campaign.deleteMany();
-  await prisma.user.deleteMany();
-  await prisma.adminUser.deleteMany();
+  await prisma.$transaction(async (tx) => {
+    // Wallet ledger rows are append-only in normal runtime. Destructive demo
+    // seeding is the one explicit maintenance path allowed to clear them.
+    await tx.$executeRawUnsafe("SET LOCAL app.wallet_ledger_maintenance = 'on'");
+
+    await tx.adminAuditLog.deleteMany();
+    await tx.adminRecord.deleteMany();
+    await tx.communicationDelivery.deleteMany();
+    await tx.newsletterSubscriber.deleteMany();
+    await tx.launchReminder.deleteMany();
+    await tx.contactMessage.deleteMany();
+    await tx.campaignStopRequest.deleteMany();
+    await tx.campaignSettlement.deleteMany();
+    await tx.campaignOrder.deleteMany();
+    await tx.campaignReward.deleteMany();
+    await tx.campaignRoadmapItem.deleteMany();
+    await tx.campaignFaq.deleteMany();
+    await tx.campaignMedia.deleteMany();
+    await tx.discussionReport.deleteMany();
+
+    // Delete payment/wallet children explicitly. WalletTransaction keeps a
+    // restrictive user relation and therefore must be removed before users.
+    await tx.paymentGatewayEvent.deleteMany();
+    await tx.walletReservation.deleteMany();
+    await tx.paymentAllocation.deleteMany();
+    await tx.walletTransaction.deleteMany();
+    await tx.payment.deleteMany();
+
+    await tx.reaction.deleteMany();
+    await tx.discussionReply.deleteMany();
+    await tx.discussion.deleteMany();
+    await tx.product.deleteMany();
+    await tx.creator.deleteMany();
+    await tx.need.deleteMany();
+    await tx.campaign.deleteMany();
+    await tx.walletAccount.deleteMany();
+    await tx.user.deleteMany();
+    await tx.adminUser.deleteMany();
+  });
 }
 
 async function seedAdmins() {
@@ -128,9 +144,22 @@ async function seedUsers() {
         role: roleFor(u.userRole),
         profileCompleted: true,
         city: u.city,
-        credit: u.credit ?? 0,
       },
     });
+    const seedBonus = Math.max(0, Math.trunc(u.credit ?? 0));
+    if (seedBonus > 0) {
+      await prisma.$transaction((tx) =>
+        creditWallet(tx, {
+          userId: created.id,
+          bucket: "bonus",
+          amount: seedBonus,
+          type: "seed_bonus",
+          idempotencyKey: `seed-bonus:${created.id}`,
+          description: "اعتبار هدیه دادهٔ نمونه",
+          metadata: { source: "destructive_demo_seed" },
+        }),
+      );
+    }
     map.set(u.id, created.id);
   }
   console.log(`✓ users: ${map.size}`);
@@ -335,6 +364,7 @@ async function seedPayments(userMap: Map<string, string>) {
         amount: p.amount,
         status: paymentStatus(p.status),
         method: paymentMethod(p.method),
+        purpose: (campaign ? "campaign_support" : "need_support") as PaymentPurpose,
         mock: false,
         gatewayRef: p.gatewayRef ?? null,
         userId: userMap.get(p.userId) ?? null,

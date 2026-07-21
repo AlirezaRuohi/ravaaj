@@ -53,7 +53,38 @@ enum PaymentMethod {
   mock_gateway
   gateway
   manual_card_to_card
-  credit
+  wallet
+  mixed
+}
+
+enum PaymentPurpose {
+  need_support
+  campaign_support
+  wallet_topup
+}
+
+enum WalletBucket {
+  cash
+  bonus
+}
+
+enum WalletTransactionStatus {
+  pending
+  completed
+  reversed
+}
+
+enum WalletReservationStatus {
+  active
+  committed
+  released
+  expired
+}
+
+enum PaymentAllocationSource {
+  wallet_cash
+  wallet_bonus
+  gateway
 }
 
 // ─── Identity ────────────────────────────────────────────────────────────────
@@ -76,7 +107,7 @@ model User {
   postalCode           String?
   bio                  String?
   avatar               String?
-  credit               Int       @default(0)
+  credit               Int       @default(0) // legacy migration source; database trigger makes updates read-only
   notificationSettings Json?
   dashboardShortcuts   Json?
   referralCode         String?   @unique
@@ -107,9 +138,84 @@ model User {
   paymentGatewayAccess PaymentGatewayAccess[]
   launchReminders      LaunchReminder[]
   contactMessages      ContactMessage[]
+  walletAccount        WalletAccount?
+  walletTransactions   WalletTransaction[]
+  walletReservations   WalletReservation[]
 
   @@index([mergedIntoUserId])
   @@map("users")
+}
+
+
+model WalletAccount {
+  id                     String   @id @default(cuid())
+  userId                 String   @unique
+  user                   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  cashBalance            Int      @default(0)
+  bonusBalance           Int      @default(0)
+  reservedCash           Int      @default(0)
+  reservedBonus          Int      @default(0)
+  legacyCreditMigratedAt DateTime?
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+
+  transactions WalletTransaction[]
+  reservations WalletReservation[]
+
+  @@map("wallet_accounts")
+}
+
+model WalletTransaction {
+  id                String                  @id @default(cuid())
+  walletAccountId   String
+  walletAccount     WalletAccount           @relation(fields: [walletAccountId], references: [id], onDelete: Restrict)
+  userId            String
+  user              User                    @relation(fields: [userId], references: [id], onDelete: Restrict)
+  paymentId         String?
+  payment           Payment?                @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+  type              String
+  bucket            WalletBucket
+  direction         String
+  amount            Int
+  status            WalletTransactionStatus @default(completed)
+  referenceType     String?
+  referenceId       String?
+  idempotencyKey    String?                 @unique
+  reversalOfId      String?
+  cashBalanceAfter  Int
+  bonusBalanceAfter Int
+  reservedCashAfter Int                     @default(0)
+  reservedBonusAfter Int                    @default(0)
+  affectsBalance    Boolean                 @default(true)
+  description       String?
+  metadata          Json?
+  createdAt         DateTime                @default(now())
+
+  @@index([userId, createdAt])
+  @@index([paymentId])
+  @@index([referenceType, referenceId])
+  @@map("wallet_transactions")
+}
+
+model WalletReservation {
+  id              String                  @id @default(cuid())
+  walletAccountId String
+  walletAccount   WalletAccount           @relation(fields: [walletAccountId], references: [id], onDelete: Restrict)
+  userId          String
+  user            User                    @relation(fields: [userId], references: [id], onDelete: Restrict)
+  paymentId       String?                 @unique
+  payment         Payment?                @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+  cashAmount      Int                     @default(0)
+  bonusAmount     Int                     @default(0)
+  status          WalletReservationStatus @default(active)
+  expiresAt       DateTime
+  committedAt     DateTime?
+  releasedAt      DateTime?
+  createdAt       DateTime                @default(now())
+  updatedAt       DateTime                @updatedAt
+
+  @@index([userId, status, expiresAt])
+  @@map("wallet_reservations")
 }
 
 // تیکت‌های پشتیبانی کاربران
@@ -745,6 +851,7 @@ model Payment {
   currency       String        @default("IRT")
   status         PaymentStatus @default(created)
   method         PaymentMethod @default(mock_gateway)
+  purpose        PaymentPurpose @default(need_support)
   mock           Boolean       @default(true)
   gatewayRef     String?
   idempotencyKey String?       @unique
@@ -767,12 +874,49 @@ model Payment {
   updatedAt    DateTime  @updatedAt
 
   campaignOrder CampaignOrder?
+  allocations   PaymentAllocation[]
+  walletTransactions WalletTransaction[]
+  walletReservation  WalletReservation?
+  gatewayEvents      PaymentGatewayEvent[]
 
   @@index([status])
   @@index([campaignId, status])
   @@index([needId, status])
   @@index([gatewayId, createdAt])
   @@map("payments")
+}
+
+
+
+model PaymentGatewayEvent {
+  id                String   @id @default(cuid())
+  paymentId         String
+  payment           Payment  @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  provider          String
+  eventKey          String
+  outcome           String
+  payloadHash       String
+  clientIp          String?
+  deviceFingerprint String?
+  processedAt       DateTime?
+  createdAt         DateTime @default(now())
+
+  @@unique([provider, eventKey])
+  @@index([paymentId, createdAt])
+  @@map("payment_gateway_events")
+}
+
+model PaymentAllocation {
+  id        String                  @id @default(cuid())
+  paymentId String
+  payment   Payment                 @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  source    PaymentAllocationSource
+  amount    Int
+  createdAt DateTime                @default(now())
+
+  @@unique([paymentId, source])
+  @@index([paymentId])
+  @@map("payment_allocations")
 }
 
 // Gateway registry. Provider secrets remain in environment variables; the DB

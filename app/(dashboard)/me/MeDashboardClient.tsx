@@ -129,6 +129,10 @@ const CampaignTrackingDashboardPanel = dynamic(
   () => import("./_components/CampaignTrackingDashboardPanel").then((module) => module.CampaignTrackingDashboardPanel),
   { ssr: false, loading: dashboardFormLoading },
 );
+const WalletDashboardPanel = dynamic(
+  () => import("./_components/WalletDashboardPanel").then((module) => module.WalletDashboardPanel),
+  { ssr: false, loading: dashboardFormLoading },
+);
 
 // Shared dashboard types and helpers retained in the shell because other lazy panels use them.
 type ReminderItem = { launchKey: string; createdAt: string };
@@ -195,6 +199,7 @@ type DashboardView =
   | "following"
   | "reminders"
   | "rewards"
+  | "wallet"
   | "payments"
   | "badges"
   | "account"
@@ -217,6 +222,7 @@ const DASHBOARD_VIEWS: DashboardView[] = [
   "following",
   "reminders",
   "rewards",
+  "wallet",
   "payments",
   "badges",
   "account",
@@ -246,8 +252,9 @@ type NotificationBadgeSource = {
 const NOTIFICATION_BADGE_KEYWORDS: Array<{ view: DashboardView; keys: string[] }> = [
   { view: "support", keys: ["support", "ticket", "تیکت", "پشتیبانی", "پاسخ تیکت"] },
   { view: "messages", keys: ["reply", "discussion", "comment", "conversation", "گفت‌وگو", "کامنت", "پاسخ دیدگاه"] },
+  { view: "wallet", keys: ["wallet", "credit", "wallet_topup", "wallet_referral", "wallet_adjustment", "کیف پول", "اعتبار هدیه", "شارژ کیف پول"] },
   { view: "invite", keys: ["referral", "invite", "دعوت", "معرفی"] },
-  { view: "payments", keys: ["payment", "wallet", "credit", "refund", "settlement", "invoice", "پرداخت", "کیف پول", "اعتبار", "تسویه"] },
+  { view: "payments", keys: ["payment", "refund", "settlement", "invoice", "پرداخت", "بازپرداخت", "تسویه"] },
   { view: "badges", keys: ["badge", "reward", "achievement", "level", "نشان", "پاداش", "امتیاز"] },
   { view: "reminders", keys: ["reminder", "calendar", "یادآور", "یادآوری"] },
   { view: "campaign-tracking", keys: ["campaign", "hamrahi", "همراهی", "کمپین"] },
@@ -396,7 +403,8 @@ const sidebarGroups: SidebarNavGroup[] = [
     icon: WalletCards,
     items: [
       { id: "rewards", title: "پاداش‌ها", icon: Gift },
-      { id: "payments", title: "پرداخت‌ها", icon: CreditCard },
+      { id: "wallet", title: "کیف پول", icon: WalletCards },
+      { id: "payments", title: "پرداخت‌ها و رسیدها", icon: CreditCard },
     ],
   },
 ];
@@ -480,7 +488,8 @@ const SHORTCUT_META: Record<ShortcutView, { label: string; description: string; 
   following: { label: "دنبال‌شده‌ها", description: "موارد دنبال‌شده", icon: Bell, tone: "orange" },
   reminders: { label: "یادآوری‌های لانچ", description: "یادآوری‌ها", icon: CalendarCheck, tone: "violet" },
   rewards: { label: "پاداش‌ها", description: "پاداش‌های تو", icon: Gift, tone: "emerald" },
-  payments: { label: "پرداخت‌ها", description: "تراکنش‌ها", icon: CreditCard, tone: "emerald" },
+  wallet: { label: "کیف پول", description: "موجودی و تراکنش‌ها", icon: WalletCards, tone: "violet" },
+  payments: { label: "پرداخت‌ها", description: "پرداخت‌ها و رسیدها", icon: CreditCard, tone: "emerald" },
   badges: { label: "رشد و اعتبار", description: "نشان‌ها و اعتبار", icon: Award, tone: "orange" },
   account: { label: "حساب من", description: "تنظیمات حساب", icon: User, tone: "sky" },
   invite: { label: "دعوت دوستان", description: "کد دعوت و پاداش", icon: UserPlus, tone: "violet" },
@@ -793,6 +802,8 @@ function DashboardTabContent({
       return <RemindersDashboardPanel />;
     case "rewards":
       return <RewardsDashboardPanel />;
+    case "wallet":
+      return <WalletDashboardPanel />;
     case "payments":
       return <PaymentsDashboardPanel />;
     case "badges":
@@ -7297,7 +7308,7 @@ function RewardsDashboardPanel() {
 }
 
 
-type MyPayment = { orderCode: string; title: string; amount: number; status: string; method: string; entityKind?: string | null; entityLabel?: string | null; entityName?: string | null; entityHref?: string | null; createdAt: string };
+type MyPayment = { orderCode: string; title: string; amount: number; status: string; method: string; purpose?: string; walletCashAmount?: number; walletBonusAmount?: number; gatewayAmount?: number; entityKind?: string | null; entityLabel?: string | null; entityName?: string | null; entityHref?: string | null; createdAt: string };
 
 const PAYMENT_STATUS_LABEL: Record<string, string> = {
   success: "پرداخت موفق",
@@ -7360,7 +7371,8 @@ function PaymentsDashboardPanel() {
   }, [highlight, loading]);
 
   const successful = payments.filter((p) => isPaymentSuccess(p.status));
-  const totalPaid = successful.reduce((s, p) => s + p.amount, 0);
+  const supportPayments = successful.filter((payment) => payment.purpose !== "wallet_topup");
+  const totalPaid = supportPayments.reduce((sum, payment) => sum + payment.amount, 0);
 
   return (
     <div className="dashboard-panel-enter space-y-5">
@@ -7373,7 +7385,7 @@ function PaymentsDashboardPanel() {
       <DashboardMetricCards
         items={[
           { label: "کل پرداخت‌ها", value: toFa(payments.length), detail: `${toFa(successful.length)} موفق`, icon: CreditCard, tone: "violet" },
-          { label: "مبلغ پرداختی", value: toFa(totalPaid), detail: "تومان (پرداخت موفق)", icon: WalletCards, tone: "emerald" },
+          { label: "مبلغ حمایت‌ها", value: toFa(totalPaid), detail: "تومان (بدون شارژ کیف پول)", icon: WalletCards, tone: "emerald" },
           { label: "ناموفق", value: toFa(payments.filter((p) => p.status === "failed").length), detail: "تراکنش ناموفق", icon: ShieldCheck, tone: "sky" },
         ]}
       />
@@ -7404,7 +7416,7 @@ function PaymentsDashboardPanel() {
                         <p className="text-sm font-black text-slate-800 group-hover:text-violet-700">{p.title}</p>
                         <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-black", tone === "emerald" ? "bg-emerald-50 text-emerald-600" : tone === "rose" ? "bg-rose-50 text-rose-500" : "bg-orange-50 text-orange-500")}>{paymentStatusFa(p.status)}</span>
                       </div>
-                      <p className="mt-1 text-[11px] font-bold text-slate-400">{toFa(p.amount)} تومان · {p.method} · پیگیری {p.orderCode}</p>
+                      <p className="mt-1 text-[11px] font-bold text-slate-400">{toFa(p.amount)} تومان · {p.method} · پیگیری {p.orderCode}</p>{(p.walletBonusAmount ?? 0) + (p.walletCashAmount ?? 0) > 0 ? <p className="mt-1 text-[10px] font-bold text-violet-500">کیف پول: {toFa((p.walletBonusAmount ?? 0) + (p.walletCashAmount ?? 0))} تومان{(p.gatewayAmount ?? 0) > 0 ? ` · درگاه: ${toFa(p.gatewayAmount ?? 0)} تومان` : ""}</p> : null}
                     </div>
                   </Link>
                   <Link href={`/payment/receipt?order=${encodeURIComponent(p.orderCode)}`} aria-label="مشاهده رسید" className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-violet-100 bg-violet-50 px-3 py-2 text-[11px] font-black text-violet-700 transition hover:-translate-y-0.5 hover:border-violet-300 hover:bg-violet-100">

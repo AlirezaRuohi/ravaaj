@@ -1,5 +1,7 @@
 import { prisma } from "@/lib/db/prisma";
 import { dbCreateNotification } from "@/lib/data/notifications";
+import { creditWallet } from "@/lib/wallet/service";
+import { WalletBucket } from "@prisma/client";
 
 // اعتبار هدیه به ازای هر دعوتِ موفق (وقتی دعوت‌شده پروفایلش را کامل کند)
 export const REFERRAL_REWARD = 20000;
@@ -41,13 +43,23 @@ export async function applyReferralOnSignup(newUserId: string, code: string | nu
 }
 
 // وقتی دعوت‌شده برای اولین بار پروفایلش را کامل کرد: به دعوت‌کننده اعتبار + اعلان بده.
-export async function rewardReferrer(inviterId: string, newUserName: string | null) {
-  await prisma.user.update({ where: { id: inviterId }, data: { credit: { increment: REFERRAL_REWARD } } });
+export async function rewardReferrer(inviterId: string, newUserId: string, newUserName: string | null) {
+  await prisma.$transaction((tx) => creditWallet(tx, {
+    userId: inviterId,
+    bucket: WalletBucket.bonus,
+    amount: REFERRAL_REWARD,
+    type: "referral_reward",
+    referenceType: "user",
+    referenceId: newUserId,
+    idempotencyKey: `referral-reward:${inviterId}:${newUserId}`,
+    description: "پاداش دعوت موفق",
+  }));
   await dbCreateNotification({
     userId: inviterId,
-    type: "referral",
+    type: "wallet_referral",
     title: "دعوت موفق 🎉",
-    body: `${newUserName?.trim() || "یکی از دوستانت"} با دعوت تو در رواج عضو شد و ${REFERRAL_REWARD.toLocaleString("fa-IR")} تومان اعتبار هدیه گرفتی.`,
+    body: `${newUserName?.trim() || "یکی از دوستانت"} با دعوت تو در رواج عضو شد و ${REFERRAL_REWARD.toLocaleString("fa-IR")} تومان اعتبار هدیه به کیف پولت اضافه شد.`,
+    targetHref: "/me?view=wallet",
   });
 }
 

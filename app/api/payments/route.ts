@@ -1,6 +1,6 @@
 import crypto from "crypto";
 import { NextResponse } from "next/server";
-import { PaymentMethod, PaymentStatus, Prisma, ReviewStatus } from "@prisma/client";
+import { PaymentMethod, PaymentPurpose, PaymentStatus, Prisma, ReviewStatus } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { getSessionUserId } from "@/lib/auth/session";
 import { dbCreateNotification } from "@/lib/data/notifications";
@@ -12,6 +12,11 @@ import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security
 import { getAuthorizedPaymentGateway } from "@/lib/payments/gateways";
 import { reconcileCampaignFinancials, reconcileNeedFinancials } from "@/lib/payments/reconciliation";
 import { isCreatorSettlementVerified } from "@/lib/campaign-settlement";
+import { getWalletSnapshot, reserveWalletForPayment, WalletGatewayRequiredError, WalletBalanceChangedError } from "@/lib/wallet/service";
+import { finalizePaymentAttempt } from "@/lib/payments/payment-lifecycle";
+import { callbackPayloadHash, claimGatewayCallback, deviceFingerprintFromRequest, markGatewayCallbackProcessed } from "@/lib/payments/gateway-callback";
+import { verifyWalletTopupAttemptToken } from "@/lib/payments/topup-attempt";
+import { planWalletPayment } from "@/lib/wallet/allocation";
 
 export const dynamic = "force-dynamic";
 
@@ -19,11 +24,14 @@ const MAX_SAVED_ADDRESSES = 12;
 
 type PaymentBody = {
   decision?: string;
+  purpose?: string;
+  useWallet?: boolean;
   amount?: number | string;
   amountLabel?: string;
   title?: string;
   orderReference?: string;
   idempotencyKey?: string;
+  attemptToken?: string;
   campaignId?: string;
   campaignSlug?: string;
   rewardId?: string;
@@ -55,11 +63,11 @@ function toNumber(value: unknown): number {
 }
 
 function receiptHref(status: PaymentStatus, orderCode: string) {
-  return `${status === PaymentStatus.success ? "/payment/success" : "/payment/failed"}?order=${encodeURIComponent(orderCode)}`;
+  return `${status === PaymentStatus.failed ? "/payment/failed" : "/payment/success"}?order=${encodeURIComponent(orderCode)}`;
 }
 
 function normalizeIdempotencyKey(request: Request, body: PaymentBody, userId: string | null) {
-  const supplied = clean(request.headers.get("idempotency-key") || body.idempotencyKey, 120);
+  const supplied = clean(request.headers.get("idempotency-key") || body.idempotencyKey, 2_000);
   if (!supplied) return null;
   return crypto.createHash("sha256").update(`${userId ?? "guest"}:${supplied}`).digest("hex");
 }
@@ -105,7 +113,9 @@ export async function POST(request: Request) {
   const body = (await request.json().catch(() => ({}))) as PaymentBody;
   const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ message: "برای اجرای شبیه‌سازی پرداخت ابتدا وارد شو." }, { status: 401 });
-  const limit = await consumeRateLimit({ namespace: "demo-payment", identifier: `${userId}:${getClientIp(request)}`, limit: 20, windowSeconds: 60 * 60 });
+  const clientIp = getClientIp(request);
+  const deviceFingerprint = deviceFingerprintFromRequest(request);
+  const limit = await consumeRateLimit({ namespace: "demo-payment", identifier: `${userId}:${clientIp}`, limit: 20, windowSeconds: 60 * 60 });
   if (!limit.allowed) return rateLimitResponse(limit.retryAfter);
   const idempotencyKey = normalizeIdempotencyKey(request, body, userId);
   if (!idempotencyKey) {
@@ -115,8 +125,23 @@ export async function POST(request: Request) {
   const fingerprint = requestFingerprint(body);
   const hasCampaignTarget = Boolean(clean(body.campaignId) || clean(body.campaignSlug));
   const hasNeedTarget = Boolean(clean(body.needSlug));
-  if (hasCampaignTarget === hasNeedTarget) {
-    return NextResponse.json({ message: "هر پرداخت باید دقیقاً یک هدف داشته باشد: نیاز یا همراهی." }, { status: 400 });
+  const isWalletTopup = clean(body.purpose, 40) === PaymentPurpose.wallet_topup;
+  if (isWalletTopup) {
+    const topupLimits = await Promise.all([
+      consumeRateLimit({ namespace: "wallet-topup-pay-user-hour", identifier: userId, limit: 5, windowSeconds: 60 * 60 }),
+      consumeRateLimit({ namespace: "wallet-topup-pay-user-day", identifier: userId, limit: 20, windowSeconds: 24 * 60 * 60 }),
+      consumeRateLimit({ namespace: "wallet-topup-pay-ip-hour", identifier: clientIp, limit: 10, windowSeconds: 60 * 60 }),
+      consumeRateLimit({ namespace: "wallet-topup-pay-device-hour", identifier: deviceFingerprint, limit: 5, windowSeconds: 60 * 60 }),
+    ]);
+    const rejected = topupLimits.find((entry) => !entry.allowed);
+    if (rejected) return rateLimitResponse(rejected.retryAfter);
+    if (!clean(body.attemptToken, 120)) {
+      return NextResponse.json({ message: "شناسه تلاش شارژ معتبر نیست؛ شارژ را دوباره از صفحه کیف پول شروع کن." }, { status: 400 });
+    }
+  }
+  const targetCount = Number(hasCampaignTarget) + Number(hasNeedTarget) + Number(isWalletTopup);
+  if (targetCount !== 1) {
+    return NextResponse.json({ message: "هر پرداخت باید دقیقاً یک هدف داشته باشد: نیاز، همراهی یا شارژ کیف پول." }, { status: 400 });
   }
 
   const duplicate = await prisma.payment.findUnique({
@@ -130,9 +155,6 @@ export async function POST(request: Request) {
     }
     return NextResponse.json({ ok: true, duplicate: true, orderCode: duplicate.orderCode, status: duplicate.status, redirectTo: receiptHref(duplicate.status, duplicate.orderCode) });
   }
-  const gateway = await getAuthorizedPaymentGateway(clean(body.gatewayKey, 40), userId);
-  if (!gateway) return NextResponse.json({ message: "درگاه انتخاب‌شده برای حساب شما فعال نیست." }, { status: 403 });
-
   const status = body.decision === "success" ? PaymentStatus.success : PaymentStatus.failed;
   let amount = typeof body.amount === "number" ? body.amount : toNumber(body.amountLabel ?? body.amount);
   let title = clean(body.title) || "پرداخت سفارش رواج";
@@ -142,6 +164,8 @@ export async function POST(request: Request) {
   let entitySlug: string | null = null;
   let entityName: string | null = null;
   let entityOwnerId: string | null = null;
+  let paymentPurpose = isWalletTopup ? PaymentPurpose.wallet_topup : hasCampaignTarget ? PaymentPurpose.campaign_support : PaymentPurpose.need_support;
+  let verifiedTopupAttempt: ReturnType<typeof verifyWalletTopupAttemptToken> = null;
   let shippingDetails = {
     savedAddressId: clean(body.savedAddressId, 120) || null,
     recipientName: clean(body.recipientName, 120),
@@ -168,6 +192,18 @@ export async function POST(request: Request) {
     shippingCost?: number;
     pickupInstructions?: string | null;
   } | null = null;
+
+  if (isWalletTopup) {
+    amount = typeof body.amount === "number" ? Math.trunc(body.amount) : toNumber(body.amountLabel ?? body.amount);
+    title = "شارژ کیف پول رواج";
+    if (amount < CAMPAIGN_PAYMENT_MIN || amount > CAMPAIGN_PAYMENT_MAX) {
+      return NextResponse.json({ message: "مبلغ شارژ باید بین ۱۰ هزار تا یک میلیارد تومان باشد." }, { status: 400 });
+    }
+    verifiedTopupAttempt = verifyWalletTopupAttemptToken(clean(body.attemptToken, 2_000), { userId, amount });
+    if (!verifiedTopupAttempt) {
+      return NextResponse.json({ message: "شناسه تلاش شارژ نامعتبر یا منقضی است؛ شارژ را دوباره از صفحه کیف پول شروع کن." }, { status: 400 });
+    }
+  }
 
   const campaign = body.campaignSlug || campaignId
     ? await prisma.campaign.findFirst({
@@ -268,11 +304,22 @@ export async function POST(request: Request) {
     needId = need.id;
     title = `حمایت از نیاز «${need.title}»`;
   }
-  if (!entityKind || !entitySlug) return NextResponse.json({ message: "پرداخت فقط باید از یک نیاز یا همراهی معتبر آغاز شود." }, { status: 400 });
+  if (!isWalletTopup && (!entityKind || !entitySlug)) return NextResponse.json({ message: "پرداخت فقط باید از یک نیاز یا همراهی معتبر آغاز شود." }, { status: 400 });
   if (amount < CAMPAIGN_PAYMENT_MIN || amount > CAMPAIGN_PAYMENT_MAX) return NextResponse.json({ message: "مبلغ پرداخت باید بین ۱۰ هزار تا یک میلیارد تومان باشد." }, { status: 400 });
 
+  const walletSnapshot = isWalletTopup ? null : await getWalletSnapshot(userId);
+  const walletPreview = isWalletTopup
+    ? { bonusAmount: 0, cashAmount: 0, walletAmount: 0, gatewayAmount: amount }
+    : planWalletPayment(amount, walletSnapshot!, Boolean(body.useWallet));
+  const gatewayRequired = status !== PaymentStatus.success || isWalletTopup || walletPreview.gatewayAmount > 0;
+  const gateway = gatewayRequired
+    ? await getAuthorizedPaymentGateway(clean(body.gatewayKey, 40), userId)
+    : null;
+  if (gatewayRequired && !gateway) return NextResponse.json({ message: "برای بخش بانکی پرداخت، یک درگاه مجاز انتخاب کن." }, { status: 403 });
+
   const payer = userId ? await prisma.user.findUnique({ where: { id: userId }, select: { name: true, phone: true } }) : null;
-  const orderCode = `RVJ-DEMO-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(12).toString("hex").toUpperCase()}`;
+  const orderCode = `${isWalletTopup ? "RVJ-WALLET" : "RVJ-DEMO"}-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(12).toString("hex").toUpperCase()}`;
+  const gatewayReference = gateway ? `MOCK-${crypto.randomBytes(8).toString("hex").toUpperCase()}` : `WALLET-${crypto.randomBytes(8).toString("hex").toUpperCase()}`;
   const privacyMode = normalizePrivacyMode(body.privacyMode);
   const displayName = privacyMode === "display_name" ? clean(body.publicDisplayName, 80) : privacyMode === "public" ? clean(payer?.name, 80) : null;
 
@@ -399,7 +446,7 @@ export async function POST(request: Request) {
         }
       }
 
-      const existingInteraction = status === PaymentStatus.success
+      const existingInteraction = status === PaymentStatus.success && entityKind && entitySlug
         ? await tx.entityInteraction.findUnique({
             where: {
               userId_entityType_slug_type: {
@@ -419,21 +466,22 @@ export async function POST(request: Request) {
           title,
           amount,
           currency: CAMPAIGN_CURRENCY,
-          status,
-          method: PaymentMethod.mock_gateway,
-          mock: true,
-          gatewayRef: `MOCK-${crypto.randomBytes(4).toString("hex").toUpperCase()}`,
-          userId: userId ?? null,
+          status: gateway ? PaymentStatus.pending_gateway : PaymentStatus.created,
+          purpose: paymentPurpose,
+          method: gateway ? PaymentMethod.mock_gateway : PaymentMethod.wallet,
+          mock: Boolean(gateway),
+          gatewayRef: gatewayReference,
+          userId,
           campaignId,
           needId,
-          gatewayId: gateway.id,
+          gatewayId: gateway?.id ?? null,
           metadata: {
-            demoOnly: true,
-            paymentMode: "demo",
+            demoOnly: Boolean(gateway),
+            paymentMode: gateway ? "demo" : "wallet",
             affectsTestData: true,
-            gatewayKey: gateway.key,
-            gatewayName: gateway.displayName,
-            gatewayProvider: gateway.provider,
+            gatewayKey: gateway?.key ?? null,
+            gatewayName: gateway?.displayName ?? null,
+            gatewayProvider: gateway?.provider ?? null,
             orderReference: clean(body.orderReference) || null,
             payerName: payer?.name ?? null,
             payerPhone: payer?.phone ?? null,
@@ -457,14 +505,52 @@ export async function POST(request: Request) {
             savedAddressId: reward?.requiresShipping ? shippingDetails.savedAddressId : null,
             interactionCreatedByPayment: status === PaymentStatus.success && !existingInteraction,
             requestFingerprint: fingerprint,
+            clientIp,
+            deviceFingerprint,
+            topupAttemptNonce: verifiedTopupAttempt?.nonce ?? null,
+            topupAttemptExpiresAt: verifiedTopupAttempt?.expiresAt ?? null,
           },
-          verifiedAt: status === PaymentStatus.success ? new Date() : null,
-          failedAt: status === PaymentStatus.failed ? new Date() : null,
+          verifiedAt: null,
+          failedAt: null,
         },
         select: { id: true, orderCode: true, status: true },
       });
 
-      if (campaignId && status === PaymentStatus.success) {
+      if (!isWalletTopup && body.useWallet) {
+        await reserveWalletForPayment(tx, {
+          userId,
+          paymentId: created.id,
+          totalAmount: amount,
+          gatewayAvailable: Boolean(gateway),
+          expiresAt: new Date(Date.now() + 20 * 60 * 1000),
+        });
+      }
+      let callbackEventId: string | null = null;
+      if (gateway) {
+        const callback = await claimGatewayCallback(tx, {
+          paymentId: created.id,
+          provider: gateway.provider,
+          eventKey: gatewayReference,
+          outcome: status === PaymentStatus.success ? "success" : "failed",
+          payloadHash: callbackPayloadHash({ idempotencyKey, decision: body.decision, gatewayReference }),
+          clientIp,
+          deviceFingerprint,
+        });
+        callbackEventId = callback.event.id;
+      }
+      const finalized = await finalizePaymentAttempt(tx, {
+        paymentId: created.id,
+        outcome: status === PaymentStatus.success ? "success" : "failed",
+        metadataPatch: {
+          gatewayCallbackEventId: callbackEventId,
+          gatewayCallbackProcessed: Boolean(callbackEventId),
+        },
+      });
+      if (callbackEventId) await markGatewayCallbackProcessed(tx, callbackEventId);
+      const finalPayment = finalized.payment;
+      const paymentSucceeded = finalPayment.status === PaymentStatus.success;
+
+      if (campaignId && paymentSucceeded) {
         await tx.campaignOrder.create({
           data: {
             campaignId,
@@ -560,7 +646,7 @@ export async function POST(request: Request) {
         }
       }
 
-      if (status === PaymentStatus.success && campaignId && entitySlug) {
+      if (paymentSucceeded && campaignId && entitySlug) {
         await tx.entityInteraction.upsert({
           where: { userId_entityType_slug_type: { userId, entityType: "campaign", slug: entitySlug, type: "support" } },
           create: { userId, entityType: "campaign", slug: entitySlug, type: "support" },
@@ -569,7 +655,7 @@ export async function POST(request: Request) {
         await reconcileCampaignFinancials(tx, campaignId);
       }
 
-      if (status === PaymentStatus.success && entityKind === "need" && entitySlug) {
+      if (paymentSucceeded && entityKind === "need" && entitySlug) {
         await tx.entityInteraction.upsert({
           where: { userId_entityType_slug_type: { userId, entityType: "need", slug: entitySlug, type: "willing_to_pay" } },
           create: { userId, entityType: "need", slug: entitySlug, type: "willing_to_pay" },
@@ -577,7 +663,7 @@ export async function POST(request: Request) {
         });
         await reconcileNeedFinancials(tx, entitySlug);
       }
-      return created;
+      return finalPayment;
     }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
   } catch (error) {
     if (error instanceof CapacityError) return NextResponse.json({ message: "ظرفیت این هدیه تکمیل شده است؛ سطح دیگری را انتخاب کن." }, { status: 409 });
@@ -586,6 +672,8 @@ export async function POST(request: Request) {
     if (error instanceof PaymentTargetChangedError) {
       return NextResponse.json({ message: error.message || "وضعیت همراهی، نیاز یا هدیه تغییر کرده است؛ صفحه را تازه کن." }, { status: 409 });
     }
+    if (error instanceof WalletGatewayRequiredError) return NextResponse.json({ message: error.message }, { status: 400 });
+    if (error instanceof WalletBalanceChangedError) return NextResponse.json({ message: error.message }, { status: 409 });
     const code = error && typeof error === "object" && "code" in error ? String(error.code) : "";
     if (code === "P2002") {
       const existing = await prisma.payment.findUnique({
@@ -604,16 +692,21 @@ export async function POST(request: Request) {
     throw error;
   }
 
+  const paymentSucceeded = payment.status === PaymentStatus.success;
   const notificationTasks = [dbCreateNotification({
     userId,
-    type: "payment_demo",
-    title: status === PaymentStatus.success ? "شبیه‌سازی پرداخت تکمیل شد" : "شبیه‌سازی پرداخت ناموفق بود",
-    body: `${entityName ?? title} — این رویداد تراکنش مالی واقعی نیست.`,
+    type: isWalletTopup ? "wallet_topup" : "payment_demo",
+    title: isWalletTopup
+      ? paymentSucceeded ? "کیف پول شارژ شد" : "شارژ کیف پول ناموفق بود"
+      : paymentSucceeded ? "شبیه‌سازی پرداخت تکمیل شد" : "شبیه‌سازی پرداخت ناموفق بود",
+    body: isWalletTopup
+      ? `${amount.toLocaleString("fa-IR")} تومان ${paymentSucceeded ? "به موجودی نقدی کیف پول اضافه شد." : "به کیف پول اضافه نشد."}`
+      : `${entityName ?? title} — این رویداد تراکنش مالی واقعی نیست.`,
     entityType: entityKind,
     entitySlug,
-    targetHref: receiptHref(status, payment.orderCode),
+    targetHref: isWalletTopup ? "/me?view=wallet" : receiptHref(payment.status, payment.orderCode),
   })];
-  if (status === PaymentStatus.success && entityOwnerId && entityOwnerId !== userId) {
+  if (paymentSucceeded && entityOwnerId && entityOwnerId !== userId) {
     notificationTasks.push(dbCreateNotification({
       userId: entityOwnerId,
       type: "payment_demo",
@@ -621,11 +714,11 @@ export async function POST(request: Request) {
       body: `${entityName ?? title} — داده‌های آزمایشی به‌روزرسانی شد.`,
       entityType: entityKind,
       entitySlug,
-      targetHref: entitySlug ? `/${entityKind === "campaign" ? "hamrahi" : "needs"}/${encodeURIComponent(entitySlug)}` : receiptHref(status, payment.orderCode),
+      targetHref: entitySlug ? `/${entityKind === "campaign" ? "hamrahi" : "needs"}/${encodeURIComponent(entitySlug)}` : receiptHref(payment.status, payment.orderCode),
     }));
   }
   // شکست اعلان نباید نتیجه پرداخت ثبت‌شده و قابل تکرار را به خطای ۵۰۰ تبدیل کند.
   await Promise.allSettled(notificationTasks);
 
-  return NextResponse.json({ ok: true, demo: true, orderCode: payment.orderCode, status: payment.status, redirectTo: receiptHref(payment.status, payment.orderCode) });
+  return NextResponse.json({ ok: true, demo: Boolean(gateway), orderCode: payment.orderCode, status: payment.status, redirectTo: receiptHref(payment.status, payment.orderCode) });
 }

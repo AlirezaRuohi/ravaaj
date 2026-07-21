@@ -1,11 +1,12 @@
 import crypto from "crypto";
-import { PaymentMethod, PaymentStatus, Prisma, ReviewStatus } from "@prisma/client";
+import { PaymentMethod, PaymentPurpose, PaymentStatus, Prisma, ReviewStatus } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { appendAdminAudit, writeAdminAudit } from "@/lib/admin/audit-service";
 import { dbCreateNotification } from "@/lib/data/notifications";
 import { CAMPAIGN_CURRENCY } from "@/lib/campaign-finance";
 import { reconcileCampaignFinancials, reconcileNeedFinancials, refundPaymentAndReconcile } from "@/lib/payments/reconciliation";
 import { externalPaymentFingerprint } from "@/lib/payments/external-reference";
+import { adjustWalletBonus, recordGatewayAllocation } from "@/lib/wallet/service";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // لایهٔ عملیاتِ واقعیِ ادمین.
@@ -62,7 +63,7 @@ async function writeAudit(
   });
 }
 
-const PAYMENT_METHODS = new Set<string>(Object.values(PaymentMethod));
+const PAYMENT_METHODS = new Set<string>([PaymentMethod.manual_card_to_card, PaymentMethod.gateway]);
 
 // ─── ۱) ثبت دستیِ حمایت (سناریوی اصلی) ───────────────────────────────────────
 // کاربر پرداخت کرده ولی حمایتش ثبت نشده → ادمین دستی ثبتش می‌کند: یک Payment موفق
@@ -195,6 +196,7 @@ async function registerSupport(p: Payload, ctx: OperationContext): Promise<Opera
         currency: CAMPAIGN_CURRENCY,
         status: PaymentStatus.success,
         method,
+        purpose: entityKind === "campaign" ? PaymentPurpose.campaign_support : PaymentPurpose.need_support,
         mock: false,
         gatewayRef: reference,
         userId: user?.id ?? null,
@@ -218,6 +220,8 @@ async function registerSupport(p: Payload, ctx: OperationContext): Promise<Opera
         verifiedAt: new Date(),
       },
     });
+
+    await recordGatewayAllocation(tx, payment.id, amount);
 
     let isNewSupporter = false;
     if (user) {
@@ -286,52 +290,41 @@ async function adjustCredit(p: Payload, ctx: OperationContext): Promise<Operatio
   const magnitude = Math.abs(toNumber(p.amount));
   if (magnitude <= 0) return { ok: false, status: 400, error: "مبلغ باید بزرگ‌تر از صفر باشد." };
   const requestedDelta = str(p.direction) === "decrease" ? -magnitude : magnitude;
+  const reason = str(p.reason) || "تنظیم دستی اعتبار هدیه";
 
-  // به‌روزرسانی اعتبار باید اتمیک باشد تا افزایش اعتبار هم‌زمان (مثلاً جایزه معرف)
-  // با مقداردهی دستی ادمین overwrite نشود. قفل ردیف PostgreSQL همه نویسنده‌ها را هماهنگ می‌کند.
-  const rows = await prisma.$transaction(async (tx) => tx.$queryRaw<Array<{ before: number; after: number }>>`
-    WITH locked_user AS (
-      SELECT "id", "credit"
-      FROM "users"
-      WHERE "id" = ${userId}
-      FOR UPDATE
-    )
-    UPDATE "users" AS target
-    SET
-      "credit" = GREATEST(0, locked_user."credit" + ${requestedDelta}),
-      "updatedAt" = NOW()
-    FROM locked_user
-    WHERE target."id" = locked_user."id"
-    RETURNING locked_user."credit" AS "before", target."credit" AS "after"
-  `, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+  const changed = await prisma.$transaction((tx) => adjustWalletBonus(tx, {
+    userId,
+    delta: requestedDelta,
+    reason,
+    actorAdminId: ctx.actorAdminId ?? null,
+    idempotencyKey: ctx.approvalId ? `credit-adjustment:${ctx.approvalId}` : null,
+  }), { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 
-  const changed = rows[0];
-  if (!changed) return { ok: false, status: 404, error: "کاربر پیدا نشد." };
-  const before = Number(changed.before) || 0;
-  const after = Number(changed.after) || 0;
-  const appliedDelta = after - before;
-
+  const before = changed.before;
+  const after = changed.after;
+  const appliedDelta = changed.delta;
   await dbCreateNotification({
     userId,
-    type: "credit",
-    title: appliedDelta >= 0 ? "اعتبار به حساب شما اضافه شد" : "تغییر در اعتبار حساب",
-    body: `اعتبار شما از ${faMoney(before)} به ${faMoney(after)} تغییر کرد.${str(p.reason) ? ` دلیل: ${str(p.reason)}` : ""}`,
+    type: "wallet_adjustment",
+    title: appliedDelta >= 0 ? "اعتبار هدیه به کیف پول اضافه شد" : "اعتبار هدیه کیف پول تغییر کرد",
+    body: `اعتبار هدیه شما از ${faMoney(before)} به ${faMoney(after)} تغییر کرد.${reason ? ` دلیل: ${reason}` : ""}`,
+    targetHref: "/me?view=wallet",
     dedupeKey: ctx.approvalId ? `credit-adjustment:${ctx.approvalId}` : undefined,
   });
 
   await writeAudit(ctx, {
-    actionType: "adjust_credit",
-    targetEntity: "users",
+    actionType: "adjust_wallet_bonus",
+    targetEntity: "wallet_accounts",
     targetId: userId,
-    before: { credit: before },
-    after: { credit: after, requestedDelta, appliedDelta },
-    reason: str(p.reason) || "تنظیم دستیِ اعتبار",
+    before: { bonusBalance: before },
+    after: { bonusBalance: after, requestedDelta, appliedDelta },
+    reason,
   });
 
   return {
     ok: true,
-    message: `اعتبار از ${faMoney(before)} به ${faMoney(after)} تغییر کرد.`,
-    data: { userId, credit: after, before, after, delta: appliedDelta },
+    message: `اعتبار هدیه از ${faMoney(before)} به ${faMoney(after)} تغییر کرد.`,
+    data: { userId, credit: after, bonusBalance: after, before, after, delta: appliedDelta },
   };
 }
 

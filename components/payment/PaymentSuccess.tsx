@@ -49,6 +49,7 @@ export type PaymentSuccessProps = {
   backLabel?: string | null;
   dashboardHref?: string;
   supportHref?: string;
+  flowKind?: "demo" | "wallet" | "wallet_topup";
 };
 
 export default function PaymentSuccess({
@@ -76,7 +77,8 @@ export default function PaymentSuccess({
   backHref,
   backLabel,
   dashboardHref = "/me?view=payments",
-  supportHref = "/contact"
+  supportHref = "/contact",
+  flowKind = "demo"
 }: PaymentSuccessProps) {
   const [copied, setCopied] = useState(false);
 
@@ -87,19 +89,19 @@ export default function PaymentSuccess({
 
   const receiptMessage = useMemo(() => {
     if (email && mobile) {
-      return "رسید آزمایشی در حساب شما ثبت شد و از بخش پرداخت‌ها قابل مشاهده است.";
+      return `${flowKind === "demo" ? "رسید آزمایشی" : "رسید پرداخت"} در حساب شما ثبت شد و از بخش پرداخت‌ها قابل مشاهده است.`;
     }
 
     if (email) {
-      return "رسید آزمایشی در حساب شما ثبت شد و از بخش پرداخت‌ها قابل مشاهده است.";
+      return `${flowKind === "demo" ? "رسید آزمایشی" : "رسید پرداخت"} در حساب شما ثبت شد و از بخش پرداخت‌ها قابل مشاهده است.`;
     }
 
     if (mobile) {
-      return "رسید آزمایشی در حساب شما ثبت شد و از بخش پرداخت‌ها قابل مشاهده است.";
+      return `${flowKind === "demo" ? "رسید آزمایشی" : "رسید پرداخت"} در حساب شما ثبت شد و از بخش پرداخت‌ها قابل مشاهده است.`;
     }
 
     return null;
-  }, [email, mobile]);
+  }, [email, mobile, flowKind]);
 
   const copyOrderCode = async () => {
     try {
@@ -141,11 +143,15 @@ export default function PaymentSuccess({
                 id="payment-success-heading"
                 className="text-[clamp(1.75rem,6vw,2.75rem)] font-black leading-[1.45] tracking-tight text-slate-950 lg:whitespace-nowrap lg:text-[2rem] xl:text-[2.75rem]"
               >
-                شبیه‌سازی با <span className="text-violet-600">موفقیت</span> انجام شد
+                {flowKind === "wallet_topup" ? "شارژ کیف پول" : flowKind === "wallet" ? "پرداخت کیف پول" : "شبیه‌سازی"} با <span className="text-violet-600">موفقیت</span> انجام شد
               </h1>
 
               <p className="mx-auto mt-3 max-w-xl text-sm font-medium leading-8 text-slate-500 sm:mt-4 sm:text-base lg:mx-0 lg:max-w-none lg:whitespace-nowrap lg:text-[13px] xl:text-base">
-                هیچ مبلغی جابه‌جا و هیچ سفارش مالی واقعی ثبت نشده است.
+                {flowKind === "wallet_topup"
+                  ? "موجودی نقدی کیف پول به‌روزرسانی شد و تراکنش آن در دفتر کیف پول ثبت شد."
+                  : flowKind === "wallet"
+                    ? "مبلغ از کیف پول کسر و جزئیات آن در رسید و دفتر تراکنش‌ها ثبت شد."
+                    : "درگاه آزمایشی جابه‌جایی بانکی ندارد، اما نتیجه روی داده‌های آزمایشی سامانه ثبت شده است."}
               </p>
 
               <div className="mx-auto mt-6 grid max-w-xl grid-cols-1 overflow-hidden rounded-2xl border border-violet-100 bg-violet-50/70 sm:mt-8 sm:grid-cols-2 lg:mx-0">
@@ -207,7 +213,7 @@ export default function PaymentSuccess({
               <div className="mx-auto mb-4 w-fit sm:mb-5">
                 <Image
                   src={securePaymentImageSrc}
-                  alt="علامت ثبت پرداخت آزمایشی"
+                  alt="علامت ثبت موفق پرداخت"
                   width={96}
                   height={96}
                   sizes="96px"
@@ -216,12 +222,16 @@ export default function PaymentSuccess({
               </div>
 
               <div className="flex items-center justify-center gap-2">
-                <h2 className="text-lg font-black text-violet-700 sm:text-xl">ثبت آزمایشی موفق</h2>
+                <h2 className="text-lg font-black text-violet-700 sm:text-xl">{flowKind === "demo" ? "ثبت آزمایشی موفق" : "پرداخت موفق"}</h2>
                 <CheckCircle2 className="size-5 shrink-0 text-violet-600" aria-hidden="true" />
               </div>
 
               <p className="mt-3 text-sm font-medium leading-7 text-slate-500 sm:mt-4">
-                این عملیات فقط شبیه‌سازی شده و هیچ مبلغ بانکی از حساب شما کسر نشده است.
+                {flowKind === "demo"
+                  ? "این عملیات از درگاه آزمایشی عبور کرده است و جابه‌جایی بانکی واقعی ندارد."
+                  : flowKind === "wallet_topup"
+                    ? "مبلغ شارژ به موجودی نقدی کیف پول افزوده و قابل استفاده در پرداخت‌های رواج است."
+                    : "منبع پرداخت کیف پول در رسید ثبت شده و بازپرداخت احتمالی به همان منبع بازمی‌گردد."}
               </p>
             </div>
 

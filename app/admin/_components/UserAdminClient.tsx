@@ -545,7 +545,7 @@ function UserTableRow({ user, onEdit, onDelete }: { user: AnyRecord; onEdit: (ro
         </div>
       </div>
       <div className="flex flex-wrap gap-1.5"><Badge tone="blue">{userRoleLabel(userRole(user))}</Badge><StatusBadge status={status} />{Boolean(user.verified ?? user.profileCompleted) ? <Badge tone="emerald">تأییدشده</Badge> : <Badge tone="slate">تأییدنشده</Badge>}</div>
-      <div className="flex flex-wrap gap-1.5"><RiskBadge risk={getRisk(user)} />{restrictions.length ? <Badge tone="amber">{restrictions.length} محدودیت</Badge> : <Badge tone="emerald">بدون محدودیت</Badge>}<Badge tone="slate">اعتبار {formatMoney(asNumber(user.credit))}</Badge></div>
+      <div className="flex flex-wrap gap-1.5"><RiskBadge risk={getRisk(user)} />{restrictions.length ? <Badge tone="amber">{restrictions.length} محدودیت</Badge> : <Badge tone="emerald">بدون محدودیت</Badge>}<Badge tone="slate">اعتبار هدیه {formatMoney(asNumber(user.credit))}</Badge></div>
       <div className="flex flex-wrap justify-end gap-2">
         <Link href={`/admin/users/${encodeURIComponent(String(user.id))}`} className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-slate-700 transition hover:bg-slate-200" aria-label="جزئیات کاربر"><Eye className="h-4 w-4" /></Link>
         <button type="button" onClick={() => onEdit(user)} className="inline-flex h-9 items-center justify-center gap-1 rounded-xl bg-violet-700 px-3 text-xs font-black text-white transition hover:bg-violet-800"><Edit3 className="h-4 w-4" />ویرایش</button>
@@ -672,9 +672,9 @@ export function UserFormFields({ form, onChange, onToggleRestriction, mode = "ed
         <FormSection title="مالی، اعتماد و رشد" description="اطلاعات پشتیبانی و تصمیم‌گیری عملیاتی کاربر." icon={<WalletCards className="h-5 w-5" />}>
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
             <div className="rounded-2xl border border-violet-100 bg-violet-50/60 p-3">
-              <p className="text-xs font-black text-slate-500">اعتبار واقعی کاربر</p>
+              <p className="text-xs font-black text-slate-500">اعتبار هدیه کیف پول</p>
               <p className="mt-2 text-base font-black text-violet-700">{formatMoney(asNumber(form.credit))}</p>
-              <p className="mt-2 text-[11px] font-bold leading-5 text-slate-500">برای افزایش یا کاهش، از عملیات «تنظیم اعتبار» در صفحه جزئیات کاربر استفاده کن تا اعلان و Audit هم ثبت شود.</p>
+              <p className="mt-2 text-[11px] font-bold leading-5 text-slate-500">برای افزایش یا کاهش، از عملیات «تنظیم اعتبار هدیه کیف پول» در صفحه جزئیات کاربر استفاده کن تا اعلان و Audit هم ثبت شود.</p>
               {form.id ? <Link href={`/admin/users/${encodeURIComponent(form.id)}`} className="mt-2 inline-flex text-xs font-black text-violet-700 hover:text-violet-900">رفتن به صفحه عملیات کاربر</Link> : null}
             </div>
             <Field label="امتیاز اعتماد"><input className="admin-input" value={form.trustScore} onChange={(e) => onChange({ ...form, trustScore: e.target.value })} inputMode="numeric" /></Field>

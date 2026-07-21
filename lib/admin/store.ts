@@ -585,14 +585,9 @@ function buildUserProfileRecord(id: string, body: Record<string, unknown>, befor
   const status = normalizeUserStatus(body.status ?? before?.status);
   const name = take("name", take("displayName", id)) || id;
   const verified = normalizeBoolean(body.verified ?? body.profileCompleted ?? before?.verified ?? before?.profileCompleted);
-  const canonicalCredit = toSafeNumber(
-    has("credit")
-      ? body.credit
-      : has("walletBalance")
-        ? body.walletBalance
-        : before?.credit ?? before?.walletBalance,
-    0,
-  );
+  // موجودی از فرم عمومی کاربر قابل ویرایش نیست. عدد قدیمی فقط برای نمایش
+  // سازگاری نگه داشته می‌شود و تغییر واقعی باید از عملیات ledger انجام شود.
+  const canonicalCredit = toSafeNumber(before?.credit ?? before?.walletBalance, 0);
   const data: AnyRecord = {
     ...(before ?? {}),
     id,
@@ -618,7 +613,7 @@ function buildUserProfileRecord(id: string, body: Record<string, unknown>, befor
     accessLevel: take("accessLevel", "standard"),
     status,
     credit: canonicalCredit,
-    // walletBalance فقط alias نمایشی نسخه‌های قدیمی پنل است؛ منبع واقعی User.credit است.
+    // walletBalance فقط alias نمایشی اعتبار هدیه است؛ منبع قطعی WalletAccount و ledger است.
     walletBalance: canonicalCredit,
     trustScore: toSafeNumber(has("trustScore") ? body.trustScore : before?.trustScore, 0),
     riskLevel: normalizeRiskLevel(body.riskLevel ?? before?.riskLevel),
@@ -662,7 +657,6 @@ function coreUserDataFromProfile(profile: AnyRecord) {
     city: normalizeOptionalString(profile.city) ?? null,
     bio: normalizeOptionalString(profile.bio) ?? null,
     avatar: normalizeOptionalString(profile.avatarUrl ?? profile.avatar) ?? null,
-    credit: toSafeNumber(profile.credit, 0),
     referralCode: normalizeOptionalString(profile.referralCode) ?? null,
   });
 }
@@ -681,7 +675,7 @@ async function findUserProfile(id: string): Promise<AnyRecord | undefined> {
 }
 async function getMergedUser(id: string): Promise<AnyRecord | undefined> {
   const [user, profile] = await Promise.all([
-    prisma.user.findFirst({ where: { id: { equals: id, mode: "insensitive" } } }),
+    prisma.user.findFirst({ where: { id: { equals: id, mode: "insensitive" } }, include: { walletAccount: true } }),
     findUserProfile(id),
   ]);
   if (!user && !profile) return undefined;
@@ -705,8 +699,11 @@ async function getMergedUser(id: string): Promise<AnyRecord | undefined> {
         bio: user.bio ?? "",
         avatarUrl: user.avatar ?? "",
         avatar: user.avatar ?? "",
-        credit: user.credit,
-        walletBalance: user.credit,
+        credit: user.walletAccount?.bonusBalance ?? 0,
+        walletCashBalance: user.walletAccount?.cashBalance ?? 0,
+        walletBonusBalance: user.walletAccount?.bonusBalance ?? 0,
+        walletReservedBalance: (user.walletAccount?.reservedCash ?? 0) + (user.walletAccount?.reservedBonus ?? 0),
+        walletBalance: (user.walletAccount?.cashBalance ?? 0) + (user.walletAccount?.bonusBalance ?? 0),
         profileCompleted: user.profileCompleted,
         verified: user.profileCompleted,
         riskLevel: user.riskLevel,
@@ -717,8 +714,8 @@ async function getMergedUser(id: string): Promise<AnyRecord | undefined> {
         updatedAt: fa(user.updatedAt),
       }
     : { id };
-  // دادهٔ جدول users منبع قطعی هویت، وضعیت و اعتبار است. فیلدهای توسعه‌ای
-  // پروفایل ادمین حفظ می‌شوند، اما هرگز نباید credit یا status واقعی را overwrite کنند.
+  // دادهٔ جدول users منبع قطعی هویت و وضعیت است. credit در خروجی پنل فقط
+  // alias سازگاری برای WalletAccount.bonusBalance است، نه یک ستون قابل‌نوشتن.
   return user
     ? { ...(profile ?? {}), ...core, id: user.id }
     : { ...(profile ?? {}), id };

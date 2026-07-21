@@ -77,7 +77,7 @@ export async function POST(request: Request) {
     });
 
     if (before && !before.profileCompleted && inviterId) {
-      await rewardReferrer(inviterId, user.name);
+      await rewardReferrer(inviterId, user.id, user.name);
     }
 
     return NextResponse.json({

@@ -184,7 +184,7 @@ export const getSessionUserId = cache(resolveSessionUserId);
 export async function getCurrentUser() {
   const userId = await getSessionUserId();
   if (!userId) return null;
-  return prisma.user.findUnique({ where: { id: userId } });
+  return prisma.user.findUnique({ where: { id: userId }, include: { walletAccount: { select: { bonusBalance: true } } } });
 }
 
 export async function destroySession() {

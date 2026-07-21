@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/db/prisma";
 
-const PREFIX = { campaign: "/hamrahi/", need: "/needs/" } as const;
-const LABEL = { campaign: "همراهی", need: "نیاز" } as const;
+const PREFIX = { campaign: "/hamrahi/", need: "/needs/", wallet: "/me?view=wallet" } as const;
+const LABEL = { campaign: "همراهی", need: "نیاز", wallet: "کیف پول" } as const;
 
 function toFaDigits(s: string | number) {
   return String(s).replace(/\d/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[Number(d)]);
@@ -39,7 +39,11 @@ export type PaymentReceipt = {
   shippingCost: string | null;
   shippingCostRaw: number;
   pickupInstructions: string | null;
-  entityKind: "campaign" | "need" | null;
+  walletCashAmount: string | null;
+  walletBonusAmount: string | null;
+  gatewayAmount: string | null;
+  purpose: string;
+  entityKind: "campaign" | "need" | "wallet" | null;
   entityLabel: string | null;
   entityName: string | null;
   backHref: string | null;
@@ -57,13 +61,20 @@ export async function getPaymentReceipt(
       campaign: { select: { slug: true, title: true } },
       need: { select: { slug: true, title: true } },
       campaignOrder: { select: { recipientName: true, recipientPhone: true, shippingProvince: true, shippingCity: true, shippingAddress: true, postalCode: true, rewardAmount: true, rewardShippingCost: true, rewardPickupInstructions: true } },
+      allocations: { select: { source: true, amount: true } },
     },
   });
   if (!p || (!viewer.isAdmin && (!viewer.userId || p.userId !== viewer.userId))) return null;
   const meta = (p.metadata ?? {}) as Record<string, unknown>;
-  const entityKind: PaymentReceipt["entityKind"] = p.campaignId ? "campaign" : p.needId ? "need" : null;
+  const entityKind: PaymentReceipt["entityKind"] = p.purpose === "wallet_topup" ? "wallet" : p.campaignId ? "campaign" : p.needId ? "need" : null;
   const entitySlug = p.campaign?.slug ?? p.need?.slug ?? null;
-  const entityName = p.campaign?.title ?? p.need?.title ?? null;
+  const entityName = p.purpose === "wallet_topup" ? "شارژ کیف پول" : p.campaign?.title ?? p.need?.title ?? null;
+  const allocation = Object.fromEntries(p.allocations.map((row) => [row.source, row.amount])) as Record<string, number>;
+  const method = p.method === "wallet"
+    ? "کیف پول رواج"
+    : p.method === "mixed"
+      ? "پرداخت ترکیبی کیف پول و درگاه"
+      : p.gateway?.displayName ?? (p.mock ? "شبیه‌ساز پرداخت رواج" : "پرداخت ثبت‌شده");
   return {
     orderCode: p.orderCode,
     title: p.title,
@@ -71,7 +82,7 @@ export async function getPaymentReceipt(
     amountRaw: p.amount,
     date: faDate(p.createdAt),
     dateTime: faDateTime(p.createdAt),
-    method: p.gateway?.displayName ?? (p.mock ? "شبیه‌ساز پرداخت رواج" : "پرداخت ثبت‌شده"),
+    method,
     gatewayRef: p.gatewayRef ?? p.orderCode,
     mock: p.mock,
     status: p.status,
@@ -91,9 +102,13 @@ export async function getPaymentReceipt(
     shippingCost: (p.campaignOrder?.rewardShippingCost ?? 0) > 0 ? formatToman(p.campaignOrder!.rewardShippingCost) : null,
     shippingCostRaw: p.campaignOrder?.rewardShippingCost ?? 0,
     pickupInstructions: p.campaignOrder?.rewardPickupInstructions ?? (meta.pickupInstructions as string | null) ?? null,
+    walletCashAmount: allocation.wallet_cash ? formatToman(allocation.wallet_cash) : null,
+    walletBonusAmount: allocation.wallet_bonus ? formatToman(allocation.wallet_bonus) : null,
+    gatewayAmount: allocation.gateway ? formatToman(allocation.gateway) : null,
+    purpose: p.purpose,
     entityKind,
     entityLabel: entityKind ? LABEL[entityKind] : null,
     entityName,
-    backHref: entityKind && entitySlug ? `${PREFIX[entityKind]}${encodeURIComponent(entitySlug)}` : null,
+    backHref: entityKind === "wallet" ? PREFIX.wallet : entityKind && entitySlug ? `${PREFIX[entityKind]}${encodeURIComponent(entitySlug)}` : null,
   };
 }

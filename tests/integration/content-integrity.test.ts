@@ -67,8 +67,13 @@ after(async () => {
   await prisma.product.deleteMany({
     where: { slug: { in: [ids.productSlug, ids.mergeProductSlug] } },
   });
-  await prisma.user.deleteMany({
-    where: { id: { in: [ids.owner, ids.attacker, ids.source, ids.target, ids.sessionUser] } },
+  await prisma.$transaction(async (tx) => {
+    await tx.$executeRawUnsafe("SET LOCAL app.wallet_ledger_maintenance = 'on'");
+    const testUserIds = [ids.owner, ids.attacker, ids.source, ids.target, ids.sessionUser];
+    await tx.walletReservation.deleteMany({ where: { userId: { in: testUserIds } } });
+    await tx.walletTransaction.deleteMany({ where: { userId: { in: testUserIds } } });
+    await tx.walletAccount.deleteMany({ where: { userId: { in: testUserIds } } });
+    await tx.user.deleteMany({ where: { id: { in: testUserIds } } });
   });
   await prisma.adminAuditLog.deleteMany({
     where: { actorAdminId: { in: [ids.adminOne, ids.adminTwo] } },
@@ -327,16 +332,33 @@ test(
           id: ids.source,
           email: `source-${suffix}@example.test`,
           emailVerifiedAt: new Date(),
-          credit: 120,
         },
         {
           id: ids.target,
           phone: `0912${suffix.replace(/\D/g, "").slice(-7).padStart(7, "0")}`,
           phoneVerifiedAt: new Date(),
-          credit: 30,
         },
       ],
     });
+    const { WalletBucket } = await import("@prisma/client");
+    const { creditWallet, getWalletSnapshot } = await import("@/lib/wallet/service");
+    await prisma.$transaction(async (tx) => {
+      await creditWallet(tx, {
+        userId: ids.source,
+        bucket: WalletBucket.bonus,
+        amount: 120,
+        type: "test_funding",
+        idempotencyKey: `content-merge-source:${suffix}`,
+      });
+      await creditWallet(tx, {
+        userId: ids.target,
+        bucket: WalletBucket.bonus,
+        amount: 30,
+        type: "test_funding",
+        idempotencyKey: `content-merge-target:${suffix}`,
+      });
+    });
+
     const product = await prisma.product.create({
       data: {
         slug: ids.mergeProductSlug,
@@ -405,7 +427,8 @@ test(
     assert.equal(merged.id, ids.target);
     assert.equal(merged.email, verifiedEmail);
     assert.ok(merged.emailVerifiedAt);
-    assert.equal(merged.credit, 150);
+    assert.equal(merged.credit, 0);
+    assert.equal((await getWalletSnapshot(ids.target)).bonusBalance, 150);
 
     const source = await prisma.user.findUniqueOrThrow({
       where: { id: ids.source },

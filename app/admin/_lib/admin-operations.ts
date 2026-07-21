@@ -56,7 +56,6 @@ export const ACTION_GROUP_META: Record<ActionGroup, { label: string; icon: strin
 
 const PAYMENT_METHOD_OPTIONS = [
   { value: "manual_card_to_card", label: "کارت‌به‌کارت" },
-  { value: "credit", label: "از اعتبار کاربر" },
 ];
 
 // ─── عملیاتِ مشترکِ «ثبت دستیِ حمایت» (سناریوی اصلی) ──────────────────────────
@@ -109,19 +108,19 @@ const registerSupportFromCampaign: AdminAction = {
 const adjustCredit: AdminAction = {
   key: "user.adjustCredit",
   op: "adjustCredit",
-  label: "تنظیم اعتبار",
-  description: "افزایش یا کاهش فوری اعتبار داخلی کاربر؛ نتیجه در پروفایل، اعلان و Audit ثبت می‌شود.",
+  label: "تنظیم اعتبار هدیه کیف پول",
+  description: "افزایش یا کاهش اعتبار هدیه کیف پول با ثبت تراکنش دائمی، اعلان و Audit.",
   group: "finance",
   tone: "neutral",
   icon: "WalletCards",
   context: (r) => ({ userId: String(r.id ?? "") }),
   fields: [
-    { name: "direction", label: "نوع", type: "select", options: [{ value: "increase", label: "افزایش اعتبار" }, { value: "decrease", label: "کاهش اعتبار" }], default: "increase" },
+    { name: "direction", label: "نوع", type: "select", options: [{ value: "increase", label: "افزایش اعتبار هدیه" }, { value: "decrease", label: "کاهش اعتبار هدیه" }], default: "increase" },
     { name: "amount", label: "مبلغ (تومان)", type: "amount", required: true },
     { name: "reason", label: "دلیل", type: "textarea", required: true, placeholder: "این دلیل در اعلانِ کاربر و Audit ثبت می‌شود." },
   ],
-  confirm: "اعتبار داخلی قابل برداشت نقدی نیست، اما می‌تواند در پرداخت‌های داخل رواج مصرف شود. مبلغ و دلیل را دقیق بررسی کن.",
-  submitLabel: "اعمال فوری تغییر اعتبار",
+  confirm: "این عملیات یک تراکنش جدید در دفتر کیف پول می‌سازد و سابقه قبلی را ویرایش نمی‌کند. مبلغ و دلیل را دقیق بررسی کن.",
+  submitLabel: "ثبت تراکنش اعتبار هدیه",
 };
 
 const updateUserProfile: AdminAction = {

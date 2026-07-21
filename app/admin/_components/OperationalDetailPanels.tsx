@@ -260,7 +260,7 @@ function User360Detail({ record, related, onAction }: Props) {
   return (
     <div className="space-y-4">
       <OperationalHero title="User 360" description="پرونده کامل کاربر شامل پرداخت‌ها، همراهی، تیکت، سیگنال، کامنت، نشان، ریسک و عملیات نمایندگی‌شده." record={record} onAction={onAction} chips={[record.maskedPhone, record.city, record.userRole].filter(Boolean)} />
-      <MetricStrip items={[["اعتبار", formatMoney(record.credit), "credit"], ["پرداخت", payments.length, "payments"], ["Refund", refunds.length, "refunds"], ["تیکت", tickets.length, "tickets"]]} />
+      <MetricStrip items={[["اعتبار هدیه", formatMoney(record.credit), "credit"], ["پرداخت", payments.length, "payments"], ["Refund", refunds.length, "refunds"], ["تیکت", tickets.length, "tickets"]]} />
       <TwoColumnLayout main={<TabbedPanel tabs={tabs} />} side={<AssistedActionRail title="عملیات سریع User 360" actions={["ثبت نیاز برای کاربر", "ثبت پرداخت دستی", "درخواست Refund", "ساخت تیکت", "ارسال پیام", "محدودسازی حساب"]} onAction={onAction} />} />
     </div>
   );

@@ -6,6 +6,7 @@ import { runCampaignLifecycle } from "@/lib/data/campaign-lifecycle";
 import { runLaunchReminderDelivery } from "@/lib/data/launch-reminder-delivery";
 import { runNewsletterCampaignDelivery } from "@/lib/data/newsletter-delivery";
 import { runWeeklyUserDigest } from "@/lib/data/weekly-user-digest";
+import { releaseExpiredWalletReservations } from "@/lib/wallet/service";
 import {
   claimNextBackgroundJob,
   completeBackgroundJob,
@@ -43,6 +44,7 @@ type DailyTaskResult = {
 
 const JOBS = [
   { type: "maintenance.approval-expiry", name: "approvalExpiry", priority: 100, budgetMs: 4_000 },
+  { type: "maintenance.wallet-reservations", name: "walletReservations", priority: 95, budgetMs: 4_000 },
   { type: "maintenance.campaign-lifecycle", name: "campaignLifecycle", priority: 90, budgetMs: 14_000 },
   { type: "maintenance.launch-reminders", name: "launchReminders", priority: 80, budgetMs: 7_000 },
   { type: "maintenance.newsletter-delivery", name: "newsletterDelivery", priority: 70, budgetMs: 7_000 },
@@ -168,6 +170,12 @@ async function executeDailyJob(input: {
 }) {
   const { job, now, deadlineAt, lease, checkpoint } = input;
   switch (job.type as DailyJobType) {
+    case "maintenance.wallet-reservations":
+      return releaseExpiredWalletReservations({
+        now,
+        limit: boundedEnv("DAILY_CRON_WALLET_RESERVATION_LIMIT", 50, 1, 200),
+        deadlineAt,
+      });
     case "maintenance.campaign-lifecycle": {
       const result = await runCampaignLifecycle(now, {
         maxScheduled: boundedEnv("DAILY_CRON_SCHEDULED_LIMIT", 25, 1, 100),

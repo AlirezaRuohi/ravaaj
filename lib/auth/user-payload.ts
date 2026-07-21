@@ -1,4 +1,6 @@
-import type { User } from "@prisma/client";
+import type { User, WalletAccount } from "@prisma/client";
+
+type UserWithWallet = User & { walletAccount?: Pick<WalletAccount, "bonusBalance"> | null };
 
 export function maskPhone(phone: string | null | undefined) {
   return phone && phone.length >= 8 ? `${phone.slice(0, 4)}***${phone.slice(-4)}` : phone ?? "";
@@ -16,7 +18,7 @@ export function profileCompletion(user: User): number {
   return Math.round((filled / COMPLETION_FIELDS.length) * 100);
 }
 
-export function publicUser(user: User) {
+export function publicUser(user: UserWithWallet) {
   return {
     id: user.id,
     name: user.name,
@@ -32,7 +34,7 @@ export function publicUser(user: User) {
     postalCode: user.postalCode,
     bio: user.bio,
     avatar: user.avatar,
-    credit: user.credit,
+    credit: user.walletAccount?.bonusBalance ?? 0,
     profileCompleted: user.profileCompleted,
     profileCompletion: profileCompletion(user),
     createdAt: user.createdAt.toISOString(),

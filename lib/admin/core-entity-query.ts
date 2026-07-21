@@ -69,7 +69,7 @@ async function userPage(options: QueryOptions): Promise<AdminCorePage> {
     ...(options.risk && options.risk !== "all" ? { riskLevel: options.risk as never } : {}),
   };
   const [rows, total] = await Promise.all([
-    prisma.user.findMany({ where, orderBy: { updatedAt: "desc" }, skip, take: options.pageSize }),
+    prisma.user.findMany({ where, orderBy: { updatedAt: "desc" }, skip, take: options.pageSize, include: { walletAccount: true } }),
     prisma.user.count({ where }),
   ]);
   const ids = rows.map((row) => row.id);
@@ -92,7 +92,11 @@ async function userPage(options: QueryOptions): Promise<AdminCorePage> {
       status: row.status,
       riskLevel: row.riskLevel,
       city: row.city,
-      credit: row.credit,
+      credit: row.walletAccount?.bonusBalance ?? 0,
+      walletCashBalance: row.walletAccount?.cashBalance ?? 0,
+      walletBonusBalance: row.walletAccount?.bonusBalance ?? 0,
+      walletReservedBalance: (row.walletAccount?.reservedCash ?? 0) + (row.walletAccount?.reservedBonus ?? 0),
+      walletBalance: (row.walletAccount?.cashBalance ?? 0) + (row.walletAccount?.bonusBalance ?? 0),
       profileCompleted: row.profileCompleted,
       phoneVerifiedAt: iso(row.phoneVerifiedAt),
       emailVerifiedAt: iso(row.emailVerifiedAt),
