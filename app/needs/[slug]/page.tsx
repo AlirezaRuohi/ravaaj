@@ -2010,17 +2010,6 @@ export default function NeedDetailsPage() {
                 ) : null}
               </div>
 
-              {need.cover ? (
-                <div className="overflow-hidden rounded-[1.75rem] border border-violet-100 bg-violet-50 shadow-[0_18px_48px_rgba(76,29,149,0.10)]">
-                  <ResilientImage
-                    src={need.cover}
-                    alt={`تصویر ${need.title}`}
-                    className="aspect-[16/7] h-auto w-full object-cover"
-                    fallback={<div className="grid aspect-[16/7] place-items-center text-violet-300"><Package className="h-12 w-12" /></div>}
-                  />
-                </div>
-              ) : null}
-
               <div className="flex flex-wrap items-center gap-3 text-xs font-black text-slate-500 sm:text-sm">
                 <span className="safe-line inline-flex items-center gap-2 rounded-2xl bg-slate-50 px-3.5 py-2 ring-1 ring-slate-100">
                   <UserAvatar
