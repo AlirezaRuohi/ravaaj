@@ -2183,10 +2183,10 @@ function HamrahiDetailFunctionalPageContent() {
   return (
     <main
       dir="rtl"
-      className="min-h-screen bg-[#fbf9ff] px-3 pb-8 pt-[72px] text-slate-900 sm:px-4 md:px-6 md:pt-[88px] lg:px-8 xl:px-10 [font-family:var(--font-vazirmatn),var(--font-iransans),Tahoma,sans-serif]"
+      className="min-h-screen bg-[#fbf9ff] px-3 pb-8 text-slate-900 sm:px-4 md:px-6 lg:px-8 xl:px-10 [font-family:var(--font-vazirmatn),var(--font-iransans),Tahoma,sans-serif]"
     >
       <RavajInteractionStyles />
-      <div className="mx-auto w-full max-w-[1600px] space-y-4 sm:space-y-5 lg:space-y-6">
+      <div className="mx-auto mt-17 w-full max-w-[1600px] space-y-4 py-4 sm:space-y-5 sm:py-6 lg:space-y-6 lg:py-8">
         <EntityBreadcrumb
           items={[
             { label: "خانه", href: "/" },

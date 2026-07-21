@@ -1964,7 +1964,7 @@ export default function NeedDetailsPage() {
     <main dir="rtl" className="persian-ui min-h-screen bg-[#f9f7fe] text-[#151126]">
       <GlobalAnimations />
 
-      <div className="mx-auto w-full max-w-[1560px] px-3 pb-6 pt-14 sm:px-5 sm:pb-8 sm:pt-16 lg:px-8 lg:pb-10 lg:pt-20 xl:pt-24">
+      <div className="mx-auto mt-17 w-full max-w-[1560px] px-3 py-4 sm:px-5 sm:py-6 lg:px-8 lg:py-8">
         <EntityBreadcrumb
           className="mb-3 sm:mb-4"
           items={[
