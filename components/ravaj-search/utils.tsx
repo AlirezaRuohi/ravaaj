@@ -9,6 +9,7 @@ import {
   Zap,
 } from "lucide-react";
 import type { CategoryKey, SearchSortKey, SearchViewMode } from "@/lib/search-types";
+import { normalizePublicSearchText, publicSearchTokens, searchTextSimilarity } from "@/lib/search/normalization";
 import { contentTypes, ideaStageItems, numberFa } from "./config";
 import type {
   BinaryFilterKey,
@@ -45,12 +46,7 @@ export function shouldScrollToProducts() {
 }
 
 export function normalizePersian(value = "") {
-  return value
-    .toLowerCase()
-    .replace(/ي/g, "ی")
-    .replace(/ك/g, "ک")
-    .replace(/[ًٌٍَُِّْ]/g, "")
-    .trim();
+  return normalizePublicSearchText(value);
 }
 
 // نرمال‌سازیِ طول‌ثابت (فقط جایگزینی‌های یک‌به‌یک) تا اندیسِ تطابق با متنِ اصلی یکی بماند.
@@ -538,31 +534,57 @@ export function getCardMetrics(item: RavajSearchItem) {
 }
 
 export function scoreItem(item: RavajSearchItem, query: string) {
-  const q = normalizePersian(query);
-  if (!q) return item.isFeatured ? 120 : item.popularity;
+  const q = normalizePublicSearchText(query);
+  if (!q) return item.isFeatured ? 1000 : item.popularity;
 
-  const title = normalizePersian(item.title);
-  const subtitle = normalizePersian(item.subtitle);
-  const description = normalizePersian(item.description);
-  const tags = item.tags.map(normalizePersian);
-  const keywords = item.keywords.map(normalizePersian);
+  const title = normalizePublicSearchText(item.title);
+  const subtitle = normalizePublicSearchText(item.subtitle);
+  const description = normalizePublicSearchText(item.description);
+  const tags = item.tags.map(normalizePublicSearchText).filter(Boolean);
+  const keywords = item.keywords.map(normalizePublicSearchText).filter(Boolean);
+  const tokens = publicSearchTokens(q);
+  const searchableText = [title, subtitle, description, ...tags, ...keywords].join(" ");
 
-  let score = 0;
-  if (title === q) score += 160;
-  if (title.includes(q)) score += 95;
-  if (subtitle.includes(q)) score += 65;
-  if (description.includes(q)) score += 35;
-  if (tags.some((tag) => tag.includes(q))) score += 45;
-  if (keywords.some((keyword) => keyword.includes(q))) score += 78;
+  let relevance = 0;
+  if (title === q) relevance = 1400;
+  else if (title.startsWith(q)) relevance = 1100;
+  else if (title.includes(q)) relevance = 900;
+  else {
+    if (subtitle === q) relevance += 620;
+    else if (subtitle.includes(q)) relevance += 360;
+    if (tags.some((tag) => tag === q)) relevance += 520;
+    else if (tags.some((tag) => tag.includes(q))) relevance += 300;
+    if (keywords.some((keyword) => keyword === q)) relevance += 480;
+    else if (keywords.some((keyword) => keyword.includes(q))) relevance += 260;
+    if (description.includes(q)) relevance += 180;
 
-  for (const word of q.split(/\s+/).filter(Boolean)) {
-    if (title.includes(word)) score += 20;
-    if (subtitle.includes(word)) score += 14;
-    if (description.includes(word)) score += 8;
-    if (keywords.some((keyword) => keyword.includes(word))) score += 12;
+    const allTokensMatch = tokens.length > 0 && tokens.every((token) => searchableText.includes(token));
+    if (allTokensMatch) relevance += 320;
+    for (const token of tokens) {
+      if (title.includes(token)) relevance += 85;
+      else if (subtitle.includes(token)) relevance += 45;
+      else if (tags.some((tag) => tag.includes(token))) relevance += 40;
+      else if (keywords.some((keyword) => keyword.includes(token))) relevance += 30;
+      else if (description.includes(token)) relevance += 14;
+    }
+
+    if (q.length >= 3) {
+      const titleSimilarity = searchTextSimilarity(title, q);
+      const keywordSimilarity = Math.max(
+        0,
+        ...keywords.slice(0, 12).map((keyword) => searchTextSimilarity(keyword, q)),
+      );
+      if (titleSimilarity >= 0.42) relevance += titleSimilarity * 360;
+      if (keywordSimilarity >= 0.5) relevance += keywordSimilarity * 130;
+    }
   }
 
-  return score + item.popularity / 4 + item.growth;
+  // Engagement is only a tie-breaker. It must never outrank a stronger text match.
+  const engagementTieBreaker = Math.min(
+    24,
+    Math.log1p(Math.max(0, item.popularity)) * 2 + Math.min(8, Math.max(0, item.growth) / 10),
+  );
+  return relevance + engagementTieBreaker;
 }
 
 export function buildSearchHref(

@@ -20,6 +20,7 @@ import type {
   SearchSortKey,
   SearchViewMode,
 } from "@/lib/search-types";
+import { MAX_PUBLIC_SEARCH_QUERY_LENGTH } from "@/lib/search/normalization";
 
 type SearchPageProps = {
   searchParams?: Promise<Record<string, string | string[] | undefined>>;
@@ -73,7 +74,7 @@ function cleanSearchParams(
   params?: Record<string, string | string[] | undefined>,
 ): SearchParamsShape {
   return {
-    q: pickString(params, "q"),
+    q: pickString(params, "q")?.slice(0, MAX_PUBLIC_SEARCH_QUERY_LENGTH),
     category: pickEnum(params, "category", categoryKeys),
     sort: pickEnum(params, "sort", sortKeys),
     view: pickEnum(params, "view", viewKeys),

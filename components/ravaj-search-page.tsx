@@ -7,6 +7,7 @@ import {
   Grid3X3,
   LayoutGrid,
   List,
+  LoaderCircle,
   Search,
   SlidersHorizontal,
   TrendingUp,
@@ -91,6 +92,7 @@ import type {
   RavajSearchPageProps,
 } from "./ravaj-search/types";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
+import { MAX_PUBLIC_SEARCH_QUERY_LENGTH } from "@/lib/search/normalization";
 
 export default function RavajSearchPage({
   items,
@@ -103,6 +105,7 @@ export default function RavajSearchPage({
   const [hasMoreServer, setHasMoreServer] = useState(Boolean(searchPageInfo?.hasMore));
   const [loadedTotals, setLoadedTotals] = useState(searchPageInfo?.totals);
   const [loadingMoreServer, setLoadingMoreServer] = useState(false);
+  const [liveSearchStatus, setLiveSearchStatus] = useState<"idle" | "loading" | "error">("idle");
   const liveSearchRequestRef = useRef(0);
 
   useEffect(() => scheduleEffectTask(() => {
@@ -207,7 +210,10 @@ export default function RavajSearchPage({
   );
   const isShrinkingResults = exitingItemIds.size > 0;
 
-  useEffect(() => scheduleEffectTask(() => setSearchText(initialQuery)), [initialQuery]);
+  useEffect(() => scheduleEffectTask(() => {
+    setSearchText(initialQuery);
+    setLiveSearchStatus("idle");
+  }), [initialQuery]);
 
   useEffect(() => {
     if (q === initialQuery) return;
@@ -215,6 +221,7 @@ export default function RavajSearchPage({
     const requestId = ++liveSearchRequestRef.current;
     const controller = new AbortController();
     const timer = window.setTimeout(async () => {
+      setLiveSearchStatus("loading");
       const liveParams = new URLSearchParams(window.location.search);
       if (q) liveParams.set("q", q);
       else liveParams.delete("q");
@@ -240,8 +247,10 @@ export default function RavajSearchPage({
         setLoadedTotals(data.totals);
         setVisibleCount(INITIAL_REST_RESULTS_COUNT);
         setRevealFromIndex(Number.POSITIVE_INFINITY);
+        setLiveSearchStatus("idle");
       } catch (error) {
         if (controller.signal.aborted) return;
+        setLiveSearchStatus("error");
         console.warn("[search] live query failed", error);
       }
     }, 350);
@@ -358,7 +367,7 @@ export default function RavajSearchPage({
       .filter(({ item, score }) => {
         const itemKind = getItemKind(item);
         if (contentType !== "all" && itemKind !== contentType) return false;
-        if (q && score <= 10) return false;
+        if (q && score <= 0) return false;
 
         if (contentType === "all") {
           if (category !== "all" && item.category !== category) return false;
@@ -1007,6 +1016,7 @@ export default function RavajSearchPage({
                 id={searchInputId}
                 name="q"
                 autoComplete="off"
+                maxLength={MAX_PUBLIC_SEARCH_QUERY_LENGTH}
                 value={searchText}
                 onChange={(event) => setSearchText(event.target.value)}
                 placeholder="جست‌وجوی محصول، ایده یا نیاز"
@@ -1108,7 +1118,20 @@ export default function RavajSearchPage({
               >
                 <X className="h-5 w-5" />
               </button>
+              {liveSearchStatus === "loading" ? (
+                <LoaderCircle className="h-4 w-4 shrink-0 animate-spin text-violet-600" aria-label="در حال جست‌وجو" />
+              ) : null}
             </form>
+            <p
+              aria-live="polite"
+              className={`mt-2 min-h-5 text-center text-xs font-bold lg:text-right ${liveSearchStatus === "error" ? "text-rose-600" : "text-slate-400"}`}
+            >
+              {liveSearchStatus === "loading"
+                ? "در حال پیدا کردن نتیجه‌های دقیق‌تر…"
+                : liveSearchStatus === "error"
+                  ? "جست‌وجوی زنده موقتاً در دسترس نیست؛ دکمه جست‌وجو را بزن."
+                  : ""}
+            </p>
 
             <div className="mt-5 flex flex-wrap justify-center gap-2.5 sm:mt-6 sm:gap-3 lg:justify-start">
               {contentTypes.map((item) => (

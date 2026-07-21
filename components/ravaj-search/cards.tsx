@@ -5,6 +5,7 @@ import { numberFa } from "./config";
 import { getCardMetrics, getContentMeta, getItemHref, highlightMatch } from "./utils";
 import { VisualIcon } from "./visuals";
 import type { RavajSearchItem } from "./types";
+import { ResilientImage } from "@/components/media/ResilientImage";
 
 export function Metric({
   icon,
@@ -35,10 +36,8 @@ export function MiniProductArt({
   item: RavajSearchItem;
   large?: boolean;
 }) {
-  return (
-    <div
-      className={`relative overflow-hidden rounded-[1.55rem] bg-gradient-to-br ${item.visual.from} ${item.visual.to} ${large ? "h-40 min-h-full md:h-full md:min-h-[190px] lg:min-h-full" : "h-28 sm:h-32"} shadow-inner transition-transform duration-500 ease-out group-hover:scale-[1.02]`}
-    >
+  const generatedArt = (
+    <>
       <div className="absolute inset-0 bg-[radial-gradient(circle_at_18%_18%,rgba(255,255,255,0.45),transparent_25%),radial-gradient(circle_at_82%_76%,rgba(255,255,255,0.20),transparent_34%)]" />
       <div className="absolute left-6 top-7 h-16 w-28 rounded-2xl bg-white/20 backdrop-blur-sm" />
       <span className="absolute left-10 top-12 h-2.5 w-20 rounded-full bg-white/30" />
@@ -48,6 +47,25 @@ export function MiniProductArt({
       </div>
       <span className="absolute bottom-4 right-9 h-3.5 w-3.5 rounded-full bg-amber-300" />
       <span className="absolute bottom-[2.65rem] right-16 h-2.5 w-2.5 rounded-full bg-white/50" />
+    </>
+  );
+
+  return (
+    <div
+      className={`relative overflow-hidden rounded-[1.55rem] bg-gradient-to-br ${item.visual.from} ${item.visual.to} ${large ? "h-40 min-h-full md:h-full md:min-h-[190px] lg:min-h-full" : "h-28 sm:h-32"} shadow-inner`}
+    >
+      {item.imageUrl ? (
+        <ResilientImage
+          src={item.imageUrl}
+          alt={item.imageAlt ?? item.title}
+          className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
+          sizes={large ? "(min-width: 768px) 280px, 100vw" : "(min-width: 1024px) 320px, 100vw"}
+          fallback={generatedArt}
+        />
+      ) : generatedArt}
+      {item.imageUrl ? (
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-950/30 via-transparent to-white/10" />
+      ) : null}
     </div>
   );
 }
@@ -74,31 +92,40 @@ export function FeaturedResultCard({
       >
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_18%_20%,rgba(255,255,255,0.23),transparent_22%),radial-gradient(circle_at_72%_70%,rgba(255,255,255,0.15),transparent_31%)]" />
         <div className="relative grid gap-4 sm:gap-6 lg:grid-cols-[1.05fr_1fr_auto] lg:items-center">
-          <div className="min-h-24 rounded-[1.25rem] bg-white/10 p-4 backdrop-blur-md sm:min-h-32 sm:rounded-[1.55rem] sm:p-5">
-            <div className="mb-5 flex gap-2">
-              <span className="h-3 w-3 rounded-full bg-amber-300" />
-              <span className="h-3 w-3 rounded-full bg-white/40" />
-              <span className="h-3 w-3 rounded-full bg-white/40" />
-            </div>
-            <div className="space-y-3">
-              <span className="block h-3.5 w-36 rounded-full sm:h-4 sm:w-44 bg-white/30" />
-              <span className="block h-3.5 w-28 rounded-full sm:h-4 sm:w-36 bg-white/20" />
-              <span className="block h-3.5 w-24 rounded-full sm:h-4 sm:w-28 bg-white/20" />
-            </div>
-          </div>
+          <Link
+            href={getItemHref(item)}
+            aria-label={`مشاهده ${item.title}`}
+            className="relative min-h-32 overflow-hidden rounded-[1.25rem] bg-white/10 backdrop-blur-md sm:min-h-40 sm:rounded-[1.55rem]"
+          >
+            {item.imageUrl ? (
+              <ResilientImage
+                src={item.imageUrl}
+                alt={item.imageAlt ?? item.title}
+                className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover/featured:scale-[1.035]"
+                fallback={<div className="absolute inset-0 grid place-items-center"><VisualIcon type={item.visual.icon} /></div>}
+              />
+            ) : (
+              <div className="absolute inset-0 grid place-items-center bg-white/10">
+                <VisualIcon type={item.visual.icon} />
+              </div>
+            )}
+            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-950/35 via-transparent to-white/15" />
+          </Link>
 
           <div>
-            <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-white/20 px-3 py-1.5 text-xs font-black backdrop-blur-sm">
-              <Star className="h-4 w-4" />
-              {highlightMatch(item.subtitle, query)}
+            <div className="mb-3 inline-flex max-w-full items-center gap-2 rounded-full bg-white/20 px-3 py-1.5 text-xs font-black backdrop-blur-sm">
+              <Star className="h-4 w-4 shrink-0" />
+              <span className="truncate">{highlightMatch(item.subtitle, query)}</span>
             </div>
-            <h2 className="flex items-center gap-2 text-2xl font-black tracking-tight sm:text-3xl md:text-4xl">
-              <span>{highlightMatch(item.title, query)}</span>
+            <Link href={getItemHref(item)} className="flex w-fit max-w-full items-center gap-2 rounded-lg outline-none transition hover:text-amber-200 focus-visible:ring-2 focus-visible:ring-white/80 focus-visible:ring-offset-2 focus-visible:ring-offset-violet-700">
+              <h2 className="truncate text-2xl font-black tracking-tight sm:text-3xl md:text-4xl">
+                {highlightMatch(item.title, query)}
+              </h2>
               {item.isVerified ? (
-                <BadgeCheck className="h-6 w-6 fill-white/20" />
+                <BadgeCheck className="h-6 w-6 shrink-0 fill-white/20" />
               ) : null}
-            </h2>
-            <p className="mt-3 max-w-md text-[13px] font-bold leading-7 sm:mt-4 sm:text-sm text-white/90">
+            </Link>
+            <p className="mt-3 line-clamp-3 max-w-md text-[13px] font-bold leading-7 text-white/90 sm:mt-4 sm:text-sm">
               {highlightMatch(item.description, query)}
             </p>
           </div>
@@ -170,26 +197,40 @@ export function ProductCard({
           : "flex h-full flex-col"
       }`}
     >
-      <div className={listView ? "relative h-full" : "relative"}>
+      <Link
+        href={getItemHref(item)}
+        aria-label={`مشاهده ${item.title}`}
+        className={listView ? "relative block h-full rounded-[1.55rem] outline-none focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:ring-offset-2" : "relative block rounded-[1.55rem] outline-none focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:ring-offset-2"}
+      >
         <MiniProductArt item={item} large={listView} />
-      </div>
+      </Link>
 
       <div className="relative flex h-full flex-col p-2 sm:p-2.5">
         <div className="mb-2 flex items-start justify-between gap-3">
-          <div>
-            <h3 className="text-lg font-black tracking-tight sm:text-xl text-[#160b2d]">
-              {highlightMatch(item.title, query)}
-            </h3>
-            <div className="mt-1.5 flex flex-wrap gap-2">
-              {item.tags.slice(0, 2).map((tag) => (
-                <span
-                  key={tag}
-                  className="rounded-full bg-violet-50 px-3 py-1 text-[11px] font-black text-violet-700"
-                >
-                  {highlightMatch(tag, query)}
-                </span>
-              ))}
-            </div>
+          <div className="min-w-0">
+            <Link
+              href={getItemHref(item)}
+              className="block w-fit max-w-full rounded-md text-[#160b2d] outline-none transition hover:text-violet-700 focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:ring-offset-2"
+            >
+              <h3 className="truncate text-lg font-black tracking-tight sm:text-xl">
+                {highlightMatch(item.title, query)}
+              </h3>
+            </Link>
+            <p className="mt-1 truncate text-[12px] font-bold text-slate-400 sm:text-[13px]">
+              {highlightMatch(item.subtitle, query)}
+            </p>
+            {item.tags.length ? (
+              <div className="mt-1.5 flex min-h-6 flex-wrap gap-2 overflow-hidden">
+                {item.tags.slice(0, 2).map((tag) => (
+                  <span
+                    key={tag}
+                    className="max-w-[10rem] truncate rounded-full bg-violet-50 px-3 py-1 text-[11px] font-black text-violet-700"
+                  >
+                    {highlightMatch(tag, query)}
+                  </span>
+                ))}
+              </div>
+            ) : null}
           </div>
           <button
             type="button"
@@ -205,7 +246,7 @@ export function ProductCard({
           </button>
         </div>
 
-        <p className="min-h-0 text-[12.5px] font-medium leading-6 sm:min-h-10 sm:text-[13px] sm:leading-7 text-slate-500">
+        <p className={`${listView ? "line-clamp-3" : "line-clamp-2"} mt-1 min-h-0 text-[12.5px] font-medium leading-6 text-slate-500 sm:min-h-10 sm:text-[13px] sm:leading-7`}>
           {highlightMatch(item.description, query)}
         </p>
 

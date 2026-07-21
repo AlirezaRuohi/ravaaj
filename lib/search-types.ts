@@ -91,6 +91,8 @@ export type SearchableItem = {
   title: string;
   subtitle: string;
   description: string;
+  imageUrl?: string | null;
+  imageAlt?: string;
   category: Exclude<CategoryKey, "all">;
   tags: string[];
   keywords: string[];

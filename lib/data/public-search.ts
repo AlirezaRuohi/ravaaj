@@ -1,6 +1,7 @@
 import { Prisma, ReviewStatus } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import type { SearchableItem, SearchParamsShape } from "@/lib/search-types";
+import { normalizePublicSearchText, publicSearchTokens } from "@/lib/search/normalization";
 
 const PUBLIC_REVIEW_STATUSES: ReviewStatus[] = [ReviewStatus.approved, ReviewStatus.published];
 const PUBLIC_STATUS_TEXT = Prisma.sql`('approved', 'published')`;
@@ -10,6 +11,7 @@ type SearchCategory = Exclude<SearchableItem["category"], "all">;
 type VisualIcon = SearchableItem["visual"]["icon"];
 type CandidateKind = "products" | "ideas" | "campaigns";
 type CandidateRow = { kind: CandidateKind; id: string };
+type CandidateTotalRow = { kind: CandidateKind; count: number };
 
 export type PublicSearchOptions = SearchParamsShape & { page?: number; pageSize?: number };
 
@@ -47,6 +49,47 @@ function asBoolean(value: unknown): boolean {
 function asStringArray(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
   return value.map((item) => String(item).trim()).filter(Boolean).slice(0, 12);
+}
+
+function cleanDisplayText(value: unknown): string {
+  return asString(value)
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&nbsp;|&#160;/gi, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function compactLabel(value: unknown, fallback: string, max = 64): string {
+  const text = cleanDisplayText(value) || fallback;
+  if (text.length <= max) return text;
+  const sliced = text.slice(0, max + 1);
+  const boundary = sliced.lastIndexOf(" ");
+  return `${sliced.slice(0, boundary >= Math.floor(max * 0.65) ? boundary : max).trim()}…`;
+}
+
+function searchExcerpt(value: unknown, fallback = "", max = 220): string {
+  const text = cleanDisplayText(value) || cleanDisplayText(fallback);
+  if (text.length <= max) return text;
+  const sliced = text.slice(0, max + 1);
+  const boundary = sliced.lastIndexOf(" ");
+  return `${sliced.slice(0, boundary >= Math.floor(max * 0.7) ? boundary : max).trim()}…`;
+}
+
+function firstMediaUrl(value: unknown): string | null {
+  if (typeof value === "string") return value.trim() || null;
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      const url = firstMediaUrl(item);
+      if (url) return url;
+    }
+    return null;
+  }
+  const record = asObject(value);
+  for (const key of ["url", "src", "imageUrl", "image", "coverImage", "cover", "posterUrl"]) {
+    const url = firstMediaUrl(record[key]);
+    if (url) return url;
+  }
+  return null;
 }
 
 function validValue<T extends string>(value: unknown, allowed: readonly T[]): T | undefined {
@@ -153,14 +196,28 @@ function candidateOrder(sort: PublicSearchOptions["sort"], hasQuery: boolean) {
   return Prisma.sql`sort_date DESC, popularity DESC, id ASC`;
 }
 
+function allSearchTermsMatch(column: Prisma.Sql, terms: string[]) {
+  if (!terms.length) return Prisma.sql`FALSE`;
+  return Prisma.sql`(${Prisma.join(
+    terms.map((term) => Prisma.sql`${column} LIKE ${`%${term}%`}`),
+    " AND ",
+  )})`;
+}
+
 async function candidateRows(options: PublicSearchOptions, offset: number, take: number) {
-  const q = asString(options.q).toLowerCase();
+  const q = normalizePublicSearchText(options.q);
   const qContains = `%${q}%`;
   const qPrefix = `${q}%`;
+  const terms = publicSearchTokens(q);
   const contentType = normalizedContentType(options);
   const kindCondition = contentType === "all" ? Prisma.empty : Prisma.sql`AND kind = ${contentType}`;
   const queryCondition = q ? Prisma.sql`AND matches_query` : Prisma.empty;
   const order = candidateOrder(options.sort, Boolean(q));
+  const fuzzyEnabled = q.length >= 3;
+
+  const productTerms = allSearchTermsMatch(Prisma.sql`p.search_text_normalized`, terms);
+  const needTerms = allSearchTermsMatch(Prisma.sql`n.search_text_normalized`, terms);
+  const campaignTerms = allSearchTermsMatch(Prisma.sql`c.search_text_normalized`, terms);
 
   return prisma.$queryRaw<CandidateRow[]>(Prisma.sql`
     WITH combined AS (
@@ -173,16 +230,29 @@ async function candidateRows(options: PublicSearchOptions, offset: number, take:
         (p."reactionCount" + p."saveCount" + p."followCount")::double precision AS popularity,
         CASE
           WHEN ${q} = '' THEN 0
-          WHEN LOWER(p.title) = ${q} THEN 1000
-          WHEN LOWER(p.title) LIKE ${qPrefix} THEN 700
-          WHEN LOWER(p.title) LIKE ${qContains} THEN 500
-          ELSE 100 + (ts_rank(p.search_document, websearch_to_tsquery('simple', ${q})) * 100)
+          WHEN p.search_title_normalized = ${q} THEN 1400
+          WHEN p.search_title_normalized LIKE ${qPrefix} THEN 1100
+          WHEN p.search_title_normalized LIKE ${qContains} THEN 900
+          ELSE
+            (CASE WHEN p.search_text_normalized LIKE ${qContains} THEN 520 ELSE 0 END) +
+            (CASE WHEN ${productTerms} THEN 340 ELSE 0 END) +
+            (ts_rank(p.search_document, websearch_to_tsquery('simple', ${q})) * 320) +
+            GREATEST(
+              similarity(p.search_title_normalized, ${q}) * 260,
+              word_similarity(${q}, p.search_text_normalized) * 190
+            )
         END::double precision AS relevance,
         CASE
           WHEN ${q} = '' THEN TRUE
           ELSE p.search_document @@ websearch_to_tsquery('simple', ${q})
-            OR LOWER(p.title) LIKE ${qContains}
-            OR LOWER(p.slug) LIKE ${qContains}
+            OR p.search_title_normalized LIKE ${qContains}
+            OR p.search_text_normalized LIKE ${qContains}
+            OR ${productTerms}
+            OR (${fuzzyEnabled} AND (
+              p.search_title_normalized % ${q}
+              OR p.search_text_normalized % ${q}
+              OR p.search_text_normalized %> ${q}
+            ))
         END AS matches_query
       FROM products p
       WHERE p.status::text IN ${PUBLIC_STATUS_TEXT}
@@ -198,16 +268,29 @@ async function candidateRows(options: PublicSearchOptions, offset: number, take:
         (n."wantsCount" + n."testersCount" + n."willingToPayCount")::double precision AS popularity,
         CASE
           WHEN ${q} = '' THEN 0
-          WHEN LOWER(n.title) = ${q} THEN 1000
-          WHEN LOWER(n.title) LIKE ${qPrefix} THEN 700
-          WHEN LOWER(n.title) LIKE ${qContains} THEN 500
-          ELSE 100 + (ts_rank(n.search_document, websearch_to_tsquery('simple', ${q})) * 100)
+          WHEN n.search_title_normalized = ${q} THEN 1400
+          WHEN n.search_title_normalized LIKE ${qPrefix} THEN 1100
+          WHEN n.search_title_normalized LIKE ${qContains} THEN 900
+          ELSE
+            (CASE WHEN n.search_text_normalized LIKE ${qContains} THEN 520 ELSE 0 END) +
+            (CASE WHEN ${needTerms} THEN 340 ELSE 0 END) +
+            (ts_rank(n.search_document, websearch_to_tsquery('simple', ${q})) * 320) +
+            GREATEST(
+              similarity(n.search_title_normalized, ${q}) * 260,
+              word_similarity(${q}, n.search_text_normalized) * 190
+            )
         END::double precision AS relevance,
         CASE
           WHEN ${q} = '' THEN TRUE
           ELSE n.search_document @@ websearch_to_tsquery('simple', ${q})
-            OR LOWER(n.title) LIKE ${qContains}
-            OR LOWER(n.slug) LIKE ${qContains}
+            OR n.search_title_normalized LIKE ${qContains}
+            OR n.search_text_normalized LIKE ${qContains}
+            OR ${needTerms}
+            OR (${fuzzyEnabled} AND (
+              n.search_title_normalized % ${q}
+              OR n.search_text_normalized % ${q}
+              OR n.search_text_normalized %> ${q}
+            ))
         END AS matches_query
       FROM needs n
       WHERE n.status::text IN ${PUBLIC_STATUS_TEXT}
@@ -225,16 +308,29 @@ async function candidateRows(options: PublicSearchOptions, offset: number, take:
         (c."supporterCount" + ROUND(c."currentAmount"::numeric / 100000))::double precision AS popularity,
         CASE
           WHEN ${q} = '' THEN 0
-          WHEN LOWER(c.title) = ${q} THEN 1000
-          WHEN LOWER(c.title) LIKE ${qPrefix} THEN 700
-          WHEN LOWER(c.title) LIKE ${qContains} THEN 500
-          ELSE 100 + (ts_rank(c.search_document, websearch_to_tsquery('simple', ${q})) * 100)
+          WHEN c.search_title_normalized = ${q} THEN 1400
+          WHEN c.search_title_normalized LIKE ${qPrefix} THEN 1100
+          WHEN c.search_title_normalized LIKE ${qContains} THEN 900
+          ELSE
+            (CASE WHEN c.search_text_normalized LIKE ${qContains} THEN 520 ELSE 0 END) +
+            (CASE WHEN ${campaignTerms} THEN 340 ELSE 0 END) +
+            (ts_rank(c.search_document, websearch_to_tsquery('simple', ${q})) * 320) +
+            GREATEST(
+              similarity(c.search_title_normalized, ${q}) * 260,
+              word_similarity(${q}, c.search_text_normalized) * 190
+            )
         END::double precision AS relevance,
         CASE
           WHEN ${q} = '' THEN TRUE
           ELSE c.search_document @@ websearch_to_tsquery('simple', ${q})
-            OR LOWER(c.title) LIKE ${qContains}
-            OR LOWER(c.slug) LIKE ${qContains}
+            OR c.search_title_normalized LIKE ${qContains}
+            OR c.search_text_normalized LIKE ${qContains}
+            OR ${campaignTerms}
+            OR (${fuzzyEnabled} AND (
+              c.search_title_normalized % ${q}
+              OR c.search_text_normalized % ${q}
+              OR c.search_text_normalized %> ${q}
+            ))
         END AS matches_query
       FROM campaigns c
       WHERE c.status::text IN ${PUBLIC_STATUS_TEXT}
@@ -246,6 +342,80 @@ async function candidateRows(options: PublicSearchOptions, offset: number, take:
     OFFSET ${offset}
     LIMIT ${take}
   `);
+}
+
+async function candidateTotals(options: PublicSearchOptions) {
+  const q = normalizePublicSearchText(options.q);
+  const qContains = `%${q}%`;
+  const terms = publicSearchTokens(q);
+  const fuzzyEnabled = q.length >= 3;
+  const productTerms = allSearchTermsMatch(Prisma.sql`p.search_text_normalized`, terms);
+  const needTerms = allSearchTermsMatch(Prisma.sql`n.search_text_normalized`, terms);
+  const campaignTerms = allSearchTermsMatch(Prisma.sql`c.search_text_normalized`, terms);
+
+  const rows = await prisma.$queryRaw<CandidateTotalRow[]>(Prisma.sql`
+    SELECT kind, COUNT(*)::integer AS count
+    FROM (
+      SELECT 'products'::text AS kind
+      FROM products p
+      WHERE p.status::text IN ${PUBLIC_STATUS_TEXT}
+        AND (
+          ${q} = ''
+          OR p.search_document @@ websearch_to_tsquery('simple', ${q})
+          OR p.search_title_normalized LIKE ${qContains}
+          OR p.search_text_normalized LIKE ${qContains}
+          OR ${productTerms}
+          OR (${fuzzyEnabled} AND (
+            p.search_title_normalized % ${q}
+            OR p.search_text_normalized % ${q}
+            OR p.search_text_normalized %> ${q}
+          ))
+        )
+
+      UNION ALL
+
+      SELECT 'ideas'::text AS kind
+      FROM needs n
+      WHERE n.status::text IN ${PUBLIC_STATUS_TEXT}
+        AND (
+          ${q} = ''
+          OR n.search_document @@ websearch_to_tsquery('simple', ${q})
+          OR n.search_title_normalized LIKE ${qContains}
+          OR n.search_text_normalized LIKE ${qContains}
+          OR ${needTerms}
+          OR (${fuzzyEnabled} AND (
+            n.search_title_normalized % ${q}
+            OR n.search_text_normalized % ${q}
+            OR n.search_text_normalized %> ${q}
+          ))
+        )
+
+      UNION ALL
+
+      SELECT 'campaigns'::text AS kind
+      FROM campaigns c
+      WHERE c.status::text IN ${PUBLIC_STATUS_TEXT}
+        AND (
+          ${q} = ''
+          OR c.search_document @@ websearch_to_tsquery('simple', ${q})
+          OR c.search_title_normalized LIKE ${qContains}
+          OR c.search_text_normalized LIKE ${qContains}
+          OR ${campaignTerms}
+          OR (${fuzzyEnabled} AND (
+            c.search_title_normalized % ${q}
+            OR c.search_text_normalized % ${q}
+            OR c.search_text_normalized %> ${q}
+          ))
+        )
+    ) searchable
+    GROUP BY kind
+  `);
+
+  const byKind = new Map(rows.map((row) => [row.kind, Number(row.count)]));
+  const products = byKind.get("products") ?? 0;
+  const ideas = byKind.get("ideas") ?? 0;
+  const campaigns = byKind.get("campaigns") ?? 0;
+  return { products, ideas, campaigns, all: products + ideas + campaigns };
 }
 
 async function hydrateCandidates(candidates: CandidateRow[]): Promise<SearchableItem[]> {
@@ -267,6 +437,11 @@ async function hydrateCandidates(candidates: CandidateRow[]): Promise<Searchable
       where: { id: { in: campaignIds }, status: { in: PUBLIC_REVIEW_STATUSES } },
       include: {
         creator: { select: { creator: { select: { status: true, verification: true, trustLevel: true } } } },
+        product: { select: { coverImage: true, gallery: true, metadata: true } },
+        mediaItems: {
+          orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+          select: { role: true, type: true, url: true, posterUrl: true },
+        },
         _count: { select: { discussions: true } },
       },
     }),
@@ -284,12 +459,15 @@ async function hydrateCandidates(candidates: CandidateRow[]): Promise<Searchable
     const stageText = asString(p.stage ?? meta.stage).toLowerCase();
     const testable = /test|demo|prototype|تست|دمو|نمونه/.test(stageText);
     const accessType: SearchableItem["accessType"] = free ? "free" : trial ? "trial" : p.demoUrl ? "demo" : iranian ? "iranian" : undefined;
+    const imageUrl = firstMediaUrl(p.coverImage) ?? firstMediaUrl(p.gallery) ?? firstMediaUrl(meta.coverImage ?? meta.cover ?? meta.image);
     itemMap.set(`products:${p.id}`, {
       id: p.slug,
       kind: "products",
       title: p.title,
-      subtitle: p.tagline ?? p.category ?? "محصول رواج",
-      description: p.description ?? p.tagline ?? "",
+      subtitle: compactLabel(p.tagline ?? p.category, "محصول رواج"),
+      description: searchExcerpt(p.description, p.tagline ?? ""),
+      imageUrl,
+      imageAlt: `کاور ${p.title}`,
       category: mapCategory(p.kind ?? p.category ?? meta.kind ?? meta.category),
       tags,
       keywords: [p.title, p.tagline, p.description, p.category, p.creatorName, ...tags].filter(Boolean).map(String),
@@ -327,12 +505,15 @@ async function hydrateCandidates(candidates: CandidateRow[]): Promise<Searchable
     const riskType = validValue(meta.riskType, ["time", "technical", "production", "license", "delivery"] as const);
     const rewardType = validValue(meta.rewardType, ["discount", "credit", "early_access", "free_usage", "special_version"] as const);
     const iranian = isIranianMetadata(meta);
+    const imageUrl = firstMediaUrl(meta.coverImage ?? meta.cover ?? meta.image ?? meta.gallery ?? meta.media);
     itemMap.set(`ideas:${n.id}`, {
       id: n.slug,
       kind: "ideas",
       title: n.title,
-      subtitle: n.category ?? n.audience ?? "نیاز کاربران",
-      description: n.description,
+      subtitle: compactLabel(n.category ?? n.audience, "نیاز کاربران"),
+      description: searchExcerpt(n.description, n.problem ?? n.currentSolution ?? ""),
+      imageUrl,
+      imageAlt: `کاور ${n.title}`,
       category: mapCategory(n.category ?? n.stage),
       tags,
       keywords: [n.title, n.description, n.category, n.audience, n.problem, n.solution, ...tags].filter(Boolean).map(String),
@@ -404,12 +585,23 @@ async function hydrateCandidates(candidates: CandidateRow[]): Promise<Searchable
     const hasTrial = asBoolean(meta.hasTrial);
     const hasDemo = Boolean(meta.demoUrl);
     const accessType: SearchableItem["accessType"] = hasTrial ? "trial" : hasDemo ? "demo" : iranian ? "iranian" : undefined;
+    const campaignCover = c.mediaItems.find((item) => item.role === "cover" && item.type === "image")?.url
+      ?? c.mediaItems.find((item) => item.type === "image")?.url
+      ?? c.mediaItems.find((item) => item.posterUrl)?.posterUrl
+      ?? firstMediaUrl(meta.coverImage ?? meta.cover ?? meta.image ?? meta.posterUrl);
+    const productMeta = asObject(c.product?.metadata);
+    const imageUrl = campaignCover
+      ?? firstMediaUrl(c.product?.coverImage)
+      ?? firstMediaUrl(c.product?.gallery)
+      ?? firstMediaUrl(productMeta.coverImage ?? productMeta.cover ?? productMeta.image);
     itemMap.set(`campaigns:${c.id}`, {
       id: c.slug,
       kind: "campaigns",
       title: c.title,
-      subtitle: c.summary ?? c.type ?? "همراهی رواج",
-      description: c.description ?? c.summary ?? "",
+      subtitle: compactLabel(c.type, "همراهی رواج"),
+      description: searchExcerpt(c.summary, c.description ?? ""),
+      imageUrl,
+      imageAlt: `کاور ${c.title}`,
       category: mapCategory(c.type ?? meta.category),
       tags,
       keywords: [c.title, c.summary, c.description, c.type, ...tags].filter(Boolean).map(String),
@@ -465,12 +657,10 @@ async function loadPublicSearchPage(options: PublicSearchOptions = {}): Promise<
     matching.push(...hydrated.filter((item) => matchesFilters(item, options)));
   }
 
-  const [productTotal, needTotal, campaignTotal] = await Promise.all([
-    prisma.product.count({ where: { status: { in: PUBLIC_REVIEW_STATUSES } } }),
-    prisma.need.count({ where: { status: { in: PUBLIC_REVIEW_STATUSES } } }),
-    prisma.campaign.count({ where: { status: { in: PUBLIC_REVIEW_STATUSES } } }),
-  ]);
-  const totals = { products: productTotal, ideas: needTotal, campaigns: campaignTotal, all: productTotal + needTotal + campaignTotal };
+  // Type pills are query-aware. Advanced filters are intentionally applied
+  // after hydration, but the displayed search totals no longer show unrelated
+  // global content when a query is active.
+  const totals = await candidateTotals(options);
   return {
     items: matching.slice(wantedStart, wantedStart + pageSize),
     page,

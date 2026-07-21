@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { dbListPublicSearchPage } from "@/lib/data/public-search";
 import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
+import { MAX_PUBLIC_SEARCH_QUERY_LENGTH } from "@/lib/search/normalization";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +20,7 @@ export async function GET(request: Request) {
   const result = await dbListPublicSearchPage({
     page,
     pageSize,
-    q: value("q"),
+    q: value("q")?.slice(0, MAX_PUBLIC_SEARCH_QUERY_LENGTH),
     category: value("category") as never,
     sort: value("sort") as never,
     type: value("type") as never,
