@@ -164,7 +164,7 @@ export async function POST(request: Request) {
   let entitySlug: string | null = null;
   let entityName: string | null = null;
   let entityOwnerId: string | null = null;
-  let paymentPurpose = isWalletTopup ? PaymentPurpose.wallet_topup : hasCampaignTarget ? PaymentPurpose.campaign_support : PaymentPurpose.need_support;
+  const paymentPurpose = isWalletTopup ? PaymentPurpose.wallet_topup : hasCampaignTarget ? PaymentPurpose.campaign_support : PaymentPurpose.need_support;
   let verifiedTopupAttempt: ReturnType<typeof verifyWalletTopupAttemptToken> = null;
   let shippingDetails = {
     savedAddressId: clean(body.savedAddressId, 120) || null,
