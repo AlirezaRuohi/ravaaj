@@ -12,6 +12,7 @@ export const SHORTCUT_VIEWS = [
   "following",
   "reminders",
   "rewards",
+  "wallet",
   "payments",
   "badges",
   "account",

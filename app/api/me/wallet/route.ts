@@ -102,7 +102,8 @@ export async function GET(request: Request) {
         gatewayRef: row.payment?.gatewayRef ?? null,
         receiptHref: row.payment?.orderCode && row.payment.status === PaymentStatus.failed
           ? `/payment/failed?order=${encodeURIComponent(row.payment.orderCode)}`
-          : row.payment?.orderCode && [PaymentStatus.success, PaymentStatus.refunded].includes(row.payment.status)
+          : row.payment?.orderCode
+            && (row.payment.status === PaymentStatus.success || row.payment.status === PaymentStatus.refunded)
             ? `/payment/success?order=${encodeURIComponent(row.payment.orderCode)}`
             : null,
         effectiveStatus: row.payment?.status === PaymentStatus.failed
