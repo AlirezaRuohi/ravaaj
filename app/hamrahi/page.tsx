@@ -1177,12 +1177,18 @@ function FeaturedInvitation({ invitation }: { invitation: Invitation }) {
             <Badge label={invitation.category} />
             <Badge label={invitation.gift} />
           </div>
-          <h2
-            id="featured-invitation-title"
-            className="mt-4 line-clamp-2 text-2xl font-black tracking-[-0.04em] text-[#151126] sm:text-3xl"
+          <Link
+            href={`/hamrahi/${invitation.slug}`}
+            aria-label={`مشاهده همراهی ${invitation.title}`}
+            className="group/title mt-4 block w-fit max-w-full rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:ring-offset-2"
           >
-            {invitation.title}
-          </h2>
+            <h2
+              id="featured-invitation-title"
+              className="line-clamp-2 text-2xl font-black tracking-[-0.04em] text-[#151126] transition-colors duration-200 group-hover/title:text-violet-700 sm:text-3xl"
+            >
+              {invitation.title}
+            </h2>
+          </Link>
           <p className="mt-3 line-clamp-2 max-w-xl text-sm font-semibold leading-7 text-slate-500">
             {invitationCardText(invitation)}
           </p>

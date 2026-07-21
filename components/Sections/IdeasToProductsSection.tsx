@@ -610,9 +610,19 @@ function IdeaCard({
         </div>
 
         <div className="flex flex-1 flex-col md:col-start-2 md:min-w-0 lg:col-auto">
-          <h3 id={`${idea.visual}-${position}-idea-title`} itemProp="name" className="line-clamp-2 text-[16px] font-black leading-6 text-slate-800 sm:text-[18px] md:text-[21px] md:leading-8 lg:text-[17px] lg:leading-6 xl:text-[20px] xl:leading-7">
-            {idea.title}
-          </h3>
+          <Link
+            href={idea.href}
+            aria-label={`مشاهده همراهی ${idea.title}`}
+            className="group/title block w-fit max-w-full rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ideas-accent)] focus-visible:ring-offset-2"
+          >
+            <h3
+              id={`${idea.visual}-${position}-idea-title`}
+              itemProp="name"
+              className="line-clamp-2 text-[16px] font-black leading-6 text-slate-800 transition-colors duration-200 group-hover/title:text-[var(--ideas-accent)] sm:text-[18px] md:text-[21px] md:leading-8 lg:text-[17px] lg:leading-6 xl:text-[20px] xl:leading-7"
+            >
+              {idea.title}
+            </h3>
+          </Link>
 
           <p id={`${idea.visual}-${position}-idea-description`} itemProp="description" className="mt-1 line-clamp-2 text-[11px] font-semibold leading-5 text-slate-500 sm:text-[12px] md:text-[13px] md:leading-6 lg:text-[12px] lg:leading-6 xl:text-[13px] xl:leading-7">
             {idea.description}
