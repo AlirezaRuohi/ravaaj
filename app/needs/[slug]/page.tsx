@@ -9,6 +9,7 @@ import { useHasMounted } from "@/lib/hooks/useHasMounted";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import { UserAvatar } from "@/components/UserAvatar";
 import { ResilientImage } from "@/components/media/ResilientImage";
+import { EntityBreadcrumb } from "@/components/shared/EntityBreadcrumb";
 import {
   X,
   ArrowLeft,
@@ -1964,6 +1965,14 @@ export default function NeedDetailsPage() {
       <GlobalAnimations />
 
       <div className="mx-auto w-full max-w-[1560px] px-3 pb-6 pt-14 sm:px-5 sm:pb-8 sm:pt-16 lg:px-8 lg:pb-10 lg:pt-20 xl:pt-24">
+        <EntityBreadcrumb
+          className="mb-3 sm:mb-4"
+          items={[
+            { label: "خانه", href: "/" },
+            { label: "نیازها", href: "/needs" },
+            { label: need.title },
+          ]}
+        />
         <section className="need-card-animate relative overflow-hidden rounded-[1.6rem] border border-violet-100/80 bg-white/[0.95] p-4 shadow-[0_18px_60px_rgba(76,29,149,0.055)] backdrop-blur sm:rounded-[2rem] sm:p-6 lg:p-7">
           <div className="pointer-events-none absolute -right-20 -top-24 h-72 w-72 rounded-full bg-violet-200/35 blur-3xl" />
           <div className="pointer-events-none absolute -bottom-28 left-10 h-72 w-72 rounded-full bg-orange-100/80 blur-3xl" />

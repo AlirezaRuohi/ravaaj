@@ -15,6 +15,7 @@ import { CampaignMediaManager } from "@/components/hamrahi/CampaignMediaManager"
 import { CampaignOverview } from "@/components/hamrahi/CampaignOverview";
 import { CampaignOwnerOperations } from "@/components/hamrahi/CampaignOwnerOperations";
 import { ResilientImage } from "@/components/media/ResilientImage";
+import { EntityBreadcrumb } from "@/components/shared/EntityBreadcrumb";
 import { CampaignDiscussions, QuestionsSection, RoadmapSection, UpdatesSection } from "@/components/hamrahi/CampaignCommunitySections";
 import {
   ArrowLeft,
@@ -2186,6 +2187,13 @@ function HamrahiDetailFunctionalPageContent() {
     >
       <RavajInteractionStyles />
       <div className="mx-auto w-full max-w-[1600px] space-y-4 sm:space-y-5 lg:space-y-6">
+        <EntityBreadcrumb
+          items={[
+            { label: "خانه", href: "/" },
+            { label: "همراهی‌ها", href: "/hamrahi" },
+            { label: item.title },
+          ]}
+        />
         {/* Hero intentionally has no outer white card so the banner blends with the page background. */}
         <section id="hamrahi-top" className="relative overflow-visible scroll-mt-24" dir="rtl">
           <div className="grid gap-4 lg:grid-cols-[minmax(320px,420px)_minmax(0,1fr)] xl:grid-cols-[minmax(360px,470px)_minmax(0,1fr)] 2xl:grid-cols-[minmax(390px,490px)_minmax(0,1fr)]">

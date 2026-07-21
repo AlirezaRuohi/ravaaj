@@ -37,6 +37,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { ResilientImage } from "@/components/media/ResilientImage";
+import { EntityBreadcrumb } from "@/components/shared/EntityBreadcrumb";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 
 export type ProductKind = "website" | "app" | "physical" | "saas" | "ai" | "plugin" | "api" | "mvp" | "digital";
@@ -2122,13 +2123,14 @@ export default function RavajProductDetailPage({ product, initialInteraction }: 
   return (
     <main dir="rtl" lang="fa" className="min-h-screen bg-[#fbfaff] text-right text-slate-950" style={{ direction: "rtl" }}>
       <div className="mx-auto mt-17 max-w-[1500px] px-3 py-4 sm:px-5 sm:py-6 lg:px-8 lg:py-8" dir="rtl">
-        <nav className="mb-4 flex items-center gap-2 overflow-x-auto whitespace-nowrap text-[11px] font-bold text-slate-500 [scrollbar-width:none] sm:mb-5 sm:text-xs [&::-webkit-scrollbar]:hidden" dir="rtl">
-          <span>خانه</span>
-          <ChevronLeft className="h-4 w-4" />
-          <span>محصولات</span>
-          <ChevronLeft className="h-4 w-4" />
-          <span>{product.name}</span>
-        </nav>
+        <EntityBreadcrumb
+          className="mb-4 sm:mb-5"
+          items={[
+            { label: "خانه", href: "/" },
+            { label: "محصولات", href: "/products" },
+            { label: product.name },
+          ]}
+        />
 
         <div className="grid items-stretch gap-4 lg:auto-rows-fr lg:grid-cols-[minmax(0,1.38fr)_430px] lg:gap-5 lg:[direction:ltr]">
           <div className="order-2 min-w-0 h-full lg:order-1 lg:[direction:rtl]" dir="rtl">
