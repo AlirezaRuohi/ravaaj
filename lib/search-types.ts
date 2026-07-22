@@ -1,12 +1,7 @@
 import type { LucideIcon } from "lucide-react";
+import type { CategoryKey } from "@/lib/search/category-taxonomy";
 
-export type CategoryKey =
-  | "all"
-  | "tools"
-  | "apps"
-  | "websites"
-  | "physical"
-  | "ai";
+export type { CategoryKey } from "@/lib/search/category-taxonomy";
 
 export type ContentTypeKey = "all" | "products" | "ideas" | "campaigns";
 
