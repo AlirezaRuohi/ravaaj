@@ -2,6 +2,10 @@ import { Prisma, ReviewStatus } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import type { SearchableItem, SearchParamsShape } from "@/lib/search-types";
 import { normalizePublicSearchText, publicSearchTokens } from "@/lib/search/normalization";
+import {
+  getSearchCategoryNormalizedAliases,
+  searchCategoryKeyFromValue,
+} from "@/lib/search/category-taxonomy";
 
 const PUBLIC_REVIEW_STATUSES: ReviewStatus[] = [ReviewStatus.approved, ReviewStatus.published];
 const PUBLIC_STATUS_TEXT = Prisma.sql`('approved', 'published')`;
@@ -98,16 +102,17 @@ function validValue<T extends string>(value: unknown, allowed: readonly T[]): T 
 }
 
 function mapCategory(value: unknown): SearchCategory {
-  const text = String(value ?? "").trim().toLowerCase().replace(/[\s_]+/g, "-");
-  const aliases: Record<string, SearchCategory> = {
-    app: "apps", apps: "apps", mobile: "apps", "mobile-app": "apps", "اپ": "apps", "اپلیکیشن": "apps", "موبایل": "apps",
-    web: "websites", website: "websites", websites: "websites", site: "websites", saas: "websites", "وب": "websites", "وب‌سایت": "websites", "سایت": "websites",
-    physical: "physical", hardware: "physical", gadget: "physical", goods: "physical", "فیزیکی": "physical", "محصول-فیزیکی": "physical", "سخت‌افزار": "physical", "گجت": "physical", "کالا": "physical",
-    ai: "ai", artificialintelligence: "ai", "artificial-intelligence": "ai", "هوش-مصنوعی": "ai", "هوش‌مصنوعی": "ai",
-    tool: "tools", tools: "tools", utility: "tools", "ابزار": "tools",
-  };
-  if (aliases[text]) return aliases[text];
-  return "tools";
+  return searchCategoryKeyFromValue(value);
+}
+
+function categorySqlCondition(column: Prisma.Sql, category: PublicSearchOptions["category"]): Prisma.Sql {
+  if (!category || category === "all") return Prisma.empty;
+  const normalizedColumn = Prisma.sql`public.normalize_search_text(${column})`;
+  const aliases = getSearchCategoryNormalizedAliases(category);
+  return Prisma.sql`AND ${normalizedColumn} IN (${Prisma.join(
+    aliases.map((alias) => Prisma.sql`${alias}`),
+    ", ",
+  )})`;
 }
 
 function mapVisual(value: unknown, fallback: VisualIcon): VisualIcon {
@@ -151,9 +156,9 @@ function matchesFilters(item: SearchableItem, options: PublicSearchOptions): boo
   const contentType = normalizedContentType(options);
   const kind = item.kind as CandidateKind;
   if (contentType !== "all" && kind !== contentType) return false;
+  if (options.category && options.category !== "all" && item.category !== options.category) return false;
 
   if (contentType === "products") {
-    if (options.category && options.category !== "all" && item.category !== options.category) return false;
     if (options.iranian === "1" && !item.isIranian) return false;
     if (options.free === "1" && !item.isFree) return false;
     if (options.trial === "1" && !item.hasTrial) return false;
@@ -214,6 +219,18 @@ async function candidateRows(options: PublicSearchOptions, offset: number, take:
   const queryCondition = q ? Prisma.sql`AND matches_query` : Prisma.empty;
   const order = candidateOrder(options.sort, Boolean(q));
   const fuzzyEnabled = q.length >= 3;
+  const productCategoryCondition = categorySqlCondition(
+    Prisma.sql`COALESCE(p.category, p.metadata ->> 'category', p.kind, '')`,
+    options.category,
+  );
+  const needCategoryCondition = categorySqlCondition(
+    Prisma.sql`COALESCE(n.category, n.metadata ->> 'category', '')`,
+    options.category,
+  );
+  const campaignCategoryCondition = categorySqlCondition(
+    Prisma.sql`COALESCE(c.metadata ->> 'category', c.metadata ->> 'contentCategory', cp.category, cn.category, '')`,
+    options.category,
+  );
 
   const productTerms = allSearchTermsMatch(Prisma.sql`p.search_text_normalized`, terms);
   const needTerms = allSearchTermsMatch(Prisma.sql`n.search_text_normalized`, terms);
@@ -256,6 +273,7 @@ async function candidateRows(options: PublicSearchOptions, offset: number, take:
         END AS matches_query
       FROM products p
       WHERE p.status::text IN ${PUBLIC_STATUS_TEXT}
+        ${productCategoryCondition}
 
       UNION ALL
 
@@ -294,6 +312,7 @@ async function candidateRows(options: PublicSearchOptions, offset: number, take:
         END AS matches_query
       FROM needs n
       WHERE n.status::text IN ${PUBLIC_STATUS_TEXT}
+        ${needCategoryCondition}
 
       UNION ALL
 
@@ -333,7 +352,10 @@ async function candidateRows(options: PublicSearchOptions, offset: number, take:
             ))
         END AS matches_query
       FROM campaigns c
+      LEFT JOIN products cp ON cp.id = c."productId"
+      LEFT JOIN needs cn ON cn.id = c."needId"
       WHERE c.status::text IN ${PUBLIC_STATUS_TEXT}
+        ${campaignCategoryCondition}
     )
     SELECT kind, id
     FROM combined
@@ -349,6 +371,18 @@ async function candidateTotals(options: PublicSearchOptions) {
   const qContains = `%${q}%`;
   const terms = publicSearchTokens(q);
   const fuzzyEnabled = q.length >= 3;
+  const productCategoryCondition = categorySqlCondition(
+    Prisma.sql`COALESCE(p.category, p.metadata ->> 'category', p.kind, '')`,
+    options.category,
+  );
+  const needCategoryCondition = categorySqlCondition(
+    Prisma.sql`COALESCE(n.category, n.metadata ->> 'category', '')`,
+    options.category,
+  );
+  const campaignCategoryCondition = categorySqlCondition(
+    Prisma.sql`COALESCE(c.metadata ->> 'category', c.metadata ->> 'contentCategory', cp.category, cn.category, '')`,
+    options.category,
+  );
   const productTerms = allSearchTermsMatch(Prisma.sql`p.search_text_normalized`, terms);
   const needTerms = allSearchTermsMatch(Prisma.sql`n.search_text_normalized`, terms);
   const campaignTerms = allSearchTermsMatch(Prisma.sql`c.search_text_normalized`, terms);
@@ -359,6 +393,7 @@ async function candidateTotals(options: PublicSearchOptions) {
       SELECT 'products'::text AS kind
       FROM products p
       WHERE p.status::text IN ${PUBLIC_STATUS_TEXT}
+        ${productCategoryCondition}
         AND (
           ${q} = ''
           OR p.search_document @@ websearch_to_tsquery('simple', ${q})
@@ -377,6 +412,7 @@ async function candidateTotals(options: PublicSearchOptions) {
       SELECT 'ideas'::text AS kind
       FROM needs n
       WHERE n.status::text IN ${PUBLIC_STATUS_TEXT}
+        ${needCategoryCondition}
         AND (
           ${q} = ''
           OR n.search_document @@ websearch_to_tsquery('simple', ${q})
@@ -394,7 +430,10 @@ async function candidateTotals(options: PublicSearchOptions) {
 
       SELECT 'campaigns'::text AS kind
       FROM campaigns c
+      LEFT JOIN products cp ON cp.id = c."productId"
+      LEFT JOIN needs cn ON cn.id = c."needId"
       WHERE c.status::text IN ${PUBLIC_STATUS_TEXT}
+        ${campaignCategoryCondition}
         AND (
           ${q} = ''
           OR c.search_document @@ websearch_to_tsquery('simple', ${q})
@@ -437,7 +476,8 @@ async function hydrateCandidates(candidates: CandidateRow[]): Promise<Searchable
       where: { id: { in: campaignIds }, status: { in: PUBLIC_REVIEW_STATUSES } },
       include: {
         creator: { select: { creator: { select: { status: true, verification: true, trustLevel: true } } } },
-        product: { select: { coverImage: true, gallery: true, metadata: true } },
+        product: { select: { coverImage: true, gallery: true, metadata: true, category: true } },
+        need: { select: { category: true } },
         mediaItems: {
           orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
           select: { role: true, type: true, url: true, posterUrl: true },
@@ -468,7 +508,7 @@ async function hydrateCandidates(candidates: CandidateRow[]): Promise<Searchable
       description: searchExcerpt(p.description, p.tagline ?? ""),
       imageUrl,
       imageAlt: `کاور ${p.title}`,
-      category: mapCategory(p.kind ?? p.category ?? meta.kind ?? meta.category),
+      category: mapCategory(p.category ?? meta.category ?? p.kind ?? meta.kind),
       tags,
       keywords: [p.title, p.tagline, p.description, p.category, p.creatorName, ...tags].filter(Boolean).map(String),
       priceLabel: p.priceLabel ?? (p.priceAmount ? p.priceAmount.toLocaleString("fa-IR") : ""),
@@ -594,17 +634,18 @@ async function hydrateCandidates(candidates: CandidateRow[]): Promise<Searchable
       ?? firstMediaUrl(c.product?.coverImage)
       ?? firstMediaUrl(c.product?.gallery)
       ?? firstMediaUrl(productMeta.coverImage ?? productMeta.cover ?? productMeta.image);
+    const campaignCategory = meta.category ?? meta.contentCategory ?? c.product?.category ?? c.need?.category;
     itemMap.set(`campaigns:${c.id}`, {
       id: c.slug,
       kind: "campaigns",
       title: c.title,
-      subtitle: compactLabel(c.type, "همراهی رواج"),
+      subtitle: compactLabel(campaignCategory ?? c.type, "همراهی رواج"),
       description: searchExcerpt(c.summary, c.description ?? ""),
       imageUrl,
       imageAlt: `کاور ${c.title}`,
-      category: mapCategory(c.type ?? meta.category),
+      category: mapCategory(campaignCategory),
       tags,
-      keywords: [c.title, c.summary, c.description, c.type, ...tags].filter(Boolean).map(String),
+      keywords: [c.title, c.summary, c.description, campaignCategory, c.type, ...tags].filter(Boolean).map(String),
       priceLabel: raised ? raised.toLocaleString("fa-IR") : "",
       views: c.supporterCount + comments,
       comments,
@@ -630,7 +671,7 @@ async function hydrateCandidates(candidates: CandidateRow[]): Promise<Searchable
       statusGroup: campaignStatus === "building" ? "building" : campaignStatus === "delivered" || campaignStatus === "ended" ? "delivered" : "funding",
       accessType,
       reception: normalizeReception(c.createdAt, popularity),
-      visual: { from: "from-orange-400", to: "to-violet-500", icon: mapVisual(c.type ?? meta.category, "box") },
+      visual: { from: "from-orange-400", to: "to-violet-500", icon: mapVisual(campaignCategory ?? c.type, "box") },
     });
   }
 
