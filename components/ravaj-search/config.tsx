@@ -1,5 +1,7 @@
 import {
-  Bot,
+  BookOpenText,
+  BriefcaseBusiness,
+  Cpu,
   Globe2,
   Grid3X3,
   LayoutGrid,
@@ -7,9 +9,11 @@ import {
   Smartphone,
   Lightbulb,
   TrendingUp,
-  Zap,
+  Wrench,
 } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import type { SearchCategory, SearchSortKey } from "@/lib/search-types";
+import { DISCOVERY_CATEGORIES } from "@/lib/search/category-taxonomy";
 import type {
   BinaryFilterKey,
   CampaignDeliveryKey,
@@ -28,13 +32,23 @@ import type {
   RewardTypeKey,
 } from "./types";
 
+const categoryIcons = {
+  apps: Smartphone,
+  websites: Globe2,
+  tools: Wrench,
+  physical: Package,
+  services: BriefcaseBusiness,
+  hardware: Cpu,
+  content: BookOpenText,
+} satisfies Record<(typeof DISCOVERY_CATEGORIES)[number]["key"], LucideIcon>;
+
 export const categories: SearchCategory[] = [
   { key: "all", label: "همه", icon: Grid3X3 },
-  { key: "tools", label: "ابزار", icon: Zap },
-  { key: "apps", label: "اپلیکیشن", icon: Smartphone },
-  { key: "websites", label: "وبسایت", icon: Globe2 },
-  { key: "physical", label: "محصول فیزیکی", icon: Package },
-  { key: "ai", label: "هوش مصنوعی", icon: Bot },
+  ...DISCOVERY_CATEGORIES.map((category) => ({
+    key: category.key,
+    label: category.label,
+    icon: categoryIcons[category.key],
+  })),
 ];
 
 export const quickSearches = [

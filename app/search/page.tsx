@@ -6,7 +6,6 @@ import type {
   CampaignFundingKey,
   CampaignStatusKey,
   CampaignTrustKey,
-  CategoryKey,
   CommonAccessKey,
   CommonReceptionKey,
   CommonStatusKey,
@@ -21,12 +20,12 @@ import type {
   SearchViewMode,
 } from "@/lib/search-types";
 import { MAX_PUBLIC_SEARCH_QUERY_LENGTH } from "@/lib/search/normalization";
+import { normalizeSearchCategoryKey } from "@/lib/search/category-taxonomy";
 
 type SearchPageProps = {
   searchParams?: Promise<Record<string, string | string[] | undefined>>;
 };
 
-const categoryKeys = ["all", "tools", "apps", "websites", "physical", "ai"] as const satisfies readonly CategoryKey[];
 const sortKeys = ["relevant", "newest", "views", "growth", "popular"] as const satisfies readonly SearchSortKey[];
 const viewKeys = ["grid", "list"] as const satisfies readonly SearchViewMode[];
 const contentTypeKeys = ["all", "products", "ideas", "campaigns"] as const satisfies readonly ContentTypeKey[];
@@ -75,7 +74,7 @@ function cleanSearchParams(
 ): SearchParamsShape {
   return {
     q: pickString(params, "q")?.slice(0, MAX_PUBLIC_SEARCH_QUERY_LENGTH),
-    category: pickEnum(params, "category", categoryKeys),
+    category: normalizeSearchCategoryKey(pickString(params, "category")),
     sort: pickEnum(params, "sort", sortKeys),
     view: pickEnum(params, "view", viewKeys),
     iranian: pickString(params, "iranian"),
