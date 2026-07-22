@@ -639,7 +639,7 @@ async function hydrateCandidates(candidates: CandidateRow[]): Promise<Searchable
       id: c.slug,
       kind: "campaigns",
       title: c.title,
-      subtitle: compactLabel(campaignCategory ?? c.type, "همراهی رواج"),
+      subtitle: compactLabel(c.type, "همراهی رواج"),
       description: searchExcerpt(c.summary, c.description ?? ""),
       imageUrl,
       imageAlt: `کاور ${c.title}`,

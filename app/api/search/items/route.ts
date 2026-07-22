@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { dbListPublicSearchPage } from "@/lib/data/public-search";
 import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
 import { MAX_PUBLIC_SEARCH_QUERY_LENGTH } from "@/lib/search/normalization";
+import { normalizeSearchCategoryKey } from "@/lib/search/category-taxonomy";
 
 export const dynamic = "force-dynamic";
 
@@ -21,7 +22,7 @@ export async function GET(request: Request) {
     page,
     pageSize,
     q: value("q")?.slice(0, MAX_PUBLIC_SEARCH_QUERY_LENGTH),
-    category: value("category") as never,
+    category: normalizeSearchCategoryKey(value("category")),
     sort: value("sort") as never,
     type: value("type") as never,
     content: value("content") as never,
