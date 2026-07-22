@@ -123,10 +123,7 @@ export default function RavajSearchPage({
     params?.type ?? params?.content ?? params?.kind,
   );
   const selectedContentType = getContentMeta(contentType);
-  const category =
-    contentType === "products" && isCategoryKey(params?.category)
-      ? params.category
-      : "all";
+  const category = isCategoryKey(params?.category) ? params.category : "all";
   const sort = isSortKey(params?.sort) ? params.sort : "relevant";
   const view = isViewMode(params?.view) ? params.view : "grid";
   const onlyIranian = contentType === "products" && params?.iranian === "1";
@@ -368,9 +365,9 @@ export default function RavajSearchPage({
         const itemKind = getItemKind(item);
         if (contentType !== "all" && itemKind !== contentType) return false;
         if (q && score <= 0) return false;
+        if (category !== "all" && item.category !== category) return false;
 
         if (contentType === "all") {
-          if (category !== "all" && item.category !== category) return false;
           if (commonStatus !== "all" && getCommonStatus(item) !== commonStatus)
             return false;
           if (commonAccess !== "all" && getCommonAccess(item) !== commonAccess)
@@ -387,7 +384,6 @@ export default function RavajSearchPage({
         }
 
         if (contentType === "products") {
-          if (category !== "all" && item.category !== category) return false;
           if (onlyIranian && !item.isIranian) return false;
           if (onlyFree && !item.isFree) return false;
           if (onlyTrial && !item.hasTrial) return false;
@@ -605,11 +601,7 @@ export default function RavajSearchPage({
   const hrefBase = {
     q: q || undefined,
     type: contentType === "all" ? undefined : contentType,
-    category:
-      (contentType === "products" || contentType === "all") &&
-      category !== "all"
-        ? category
-        : undefined,
+    category: category !== "all" ? category : undefined,
     sort: sort === "relevant" ? undefined : sort,
     view: view === "grid" ? undefined : view,
     iranian: contentType === "products" && onlyIranian ? "1" : undefined,
@@ -691,7 +683,7 @@ export default function RavajSearchPage({
           }),
         }
       : null,
-    (contentType === "products" || contentType === "all") && category !== "all"
+    category !== "all"
       ? {
           key: "category",
           label:
@@ -1025,7 +1017,7 @@ export default function RavajSearchPage({
               {contentType !== "all" ? (
                 <input type="hidden" name="type" value={contentType} />
               ) : null}
-              {(contentType === "products" || contentType === "all") && category !== "all" ? (
+              {category !== "all" ? (
                 <input type="hidden" name="category" value={category} />
               ) : null}
               {sort !== "relevant" ? (
@@ -1143,6 +1135,7 @@ export default function RavajSearchPage({
                   href={buildSearchHref({
                     q: q || undefined,
                     type: item.key === "all" ? undefined : item.key,
+                    category: category === "all" ? undefined : category,
                     sort: sort === "relevant" ? undefined : sort,
                     view: view === "grid" ? undefined : view,
                   })}
@@ -1445,6 +1438,7 @@ export default function RavajSearchPage({
                       href={buildSearchHref({
                         q: q || undefined,
                         type: item.key === "all" ? undefined : item.key,
+                        category: category === "all" ? undefined : category,
                         sort: sort === "relevant" ? undefined : sort,
                         view: view === "grid" ? undefined : view,
                       })}
@@ -1465,21 +1459,12 @@ export default function RavajSearchPage({
               </div>
             </div>
 
-            {(contentType === "products" || contentType === "all") ? (
-              <div className="mt-3">
+            <div className="mt-3">
                 <h3 className="mb-2 text-xs font-black text-[#160b2d]">
-                  {contentType === "all" ? "دسته‌بندی کلی" : "دسته‌بندی محصول"}
+                  دسته‌بندی محتوا
                 </h3>
                 <div className="flex flex-wrap gap-1.5">
                   {categories.map((item) => {
-                    const count =
-                      item.key === "all"
-                        ? contentTypeCounts[contentType]
-                        : loadedItems.filter(
-                            (product) =>
-                              (contentType === "all" || getItemKind(product) === "products") &&
-                              product.category === item.key,
-                          ).length;
                     const active = category === item.key;
                     return (
                       <Link
@@ -1493,15 +1478,11 @@ export default function RavajSearchPage({
                         className={`inline-flex min-h-7 cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10.5px] font-black transition-all duration-300 ease-out active:scale-[0.98] sm:min-h-8 sm:text-[11px] lg:min-h-8 lg:px-3 lg:py-1.5 ${active ? "border-violet-200 bg-violet-50 text-violet-700 shadow-[inset_5px_5px_10px_rgba(109,40,217,0.08),inset_-5px_-5px_10px_rgba(255,255,255,0.95)]" : "border-slate-100 bg-white text-slate-500 hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700 hover:shadow-[inset_5px_5px_10px_rgba(109,40,217,0.08),inset_-5px_-5px_10px_rgba(255,255,255,0.95)]"}`}
                       >
                         {item.label}
-                        <span className="text-[10px] text-slate-400">
-                          {numberFa.format(count)}
-                        </span>
                       </Link>
                     );
                   })}
                 </div>
               </div>
-            ) : null}
 
             <div className="hidden">
               <h3 className="mb-2 text-xs font-black text-[#160b2d]">
@@ -1933,6 +1914,7 @@ export default function RavajSearchPage({
                     href={buildSearchHref({
                       q: q || undefined,
                       type: item.key === "all" ? undefined : item.key,
+                      category: category === "all" ? undefined : category,
                       sort: sort === "relevant" ? undefined : sort,
                       view: view === "grid" ? undefined : view,
                     })}
@@ -1957,22 +1939,13 @@ export default function RavajSearchPage({
               })}
             </div>
 
-            {(contentType === "products" || contentType === "all") ? (
-              <>
+            <>
                 <h3 className="mb-3 mt-5 text-sm font-black">
-                  {contentType === "all" ? "دسته‌بندی کلی" : "دسته‌بندی محصول"}
+                  دسته‌بندی محتوا
                 </h3>
                 <div className="space-y-2.5">
                   {categories.map((item) => {
                     const Icon = item.icon ?? Grid3X3;
-                    const count =
-                      item.key === "all"
-                        ? contentTypeCounts[contentType]
-                        : loadedItems.filter(
-                            (product) =>
-                              (contentType === "all" || getItemKind(product) === "products") &&
-                              product.category === item.key,
-                          ).length;
                     return (
                       <Link
                         key={item.key}
@@ -1992,16 +1965,12 @@ export default function RavajSearchPage({
                           />
                           {item.label}
                         </span>
-                        <span className="flex items-center gap-2 text-slate-400">
-                          {numberFa.format(count)}
-                          <Icon className="h-4 w-4 transform-gpu transition-transform duration-300 ease-out group-hover/filter:-rotate-12 group-hover/filter:scale-110" />
-                        </span>
+                        <Icon className="h-4 w-4 shrink-0 text-slate-400 transform-gpu transition-transform duration-300 ease-out group-hover/filter:-rotate-12 group-hover/filter:scale-110" />
                       </Link>
                     );
                   })}
                 </div>
               </>
-            ) : null}
           </section>
 
           <SidebarFilter title="مرتب‌سازی" className="z-20">
