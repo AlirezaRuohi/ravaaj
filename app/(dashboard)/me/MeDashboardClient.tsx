@@ -133,6 +133,10 @@ const WalletDashboardPanel = dynamic(
   () => import("./_components/WalletDashboardPanel").then((module) => module.WalletDashboardPanel),
   { ssr: false, loading: dashboardFormLoading },
 );
+const WalletTransactionsReceiptPanel = dynamic(
+  () => import("./_components/WalletTransactionsReceiptPanel").then((module) => module.WalletTransactionsReceiptPanel),
+  { ssr: false, loading: dashboardFormLoading },
+);
 
 // Shared dashboard types and helpers retained in the shell because other lazy panels use them.
 type ReminderItem = { launchKey: string; createdAt: string };
@@ -488,7 +492,7 @@ const SHORTCUT_META: Record<ShortcutView, { label: string; description: string; 
   following: { label: "دنبال‌شده‌ها", description: "موارد دنبال‌شده", icon: Bell, tone: "orange" },
   reminders: { label: "یادآوری‌های لانچ", description: "یادآوری‌ها", icon: CalendarCheck, tone: "violet" },
   rewards: { label: "پاداش‌ها", description: "پاداش‌های تو", icon: Gift, tone: "emerald" },
-  wallet: { label: "کیف پول", description: "موجودی و تراکنش‌ها", icon: WalletCards, tone: "violet" },
+  wallet: { label: "کیف پول", description: "موجودی و شارژ کیف پول", icon: WalletCards, tone: "violet" },
   payments: { label: "پرداخت‌ها", description: "پرداخت‌ها و رسیدها", icon: CreditCard, tone: "emerald" },
   badges: { label: "رشد و اعتبار", description: "نشان‌ها و اعتبار", icon: Award, tone: "orange" },
   account: { label: "حساب من", description: "تنظیمات حساب", icon: User, tone: "sky" },
@@ -7378,8 +7382,8 @@ function PaymentsDashboardPanel() {
     <div className="dashboard-panel-enter space-y-5">
       <TabPageHeader
         eyebrow="مالی و رسیدها"
-        title="پرداخت‌ها"
-        subtitle="همه تراکنش‌ها و پرداخت‌های مرتبط با حمایت‌ها یا خریدهای تو در رواج اینجا دیده می‌شوند."
+        title="پرداخت‌ها و رسیدها"
+        subtitle="همه پرداخت‌ها، رسیدها و گردش‌های کیف پول تو در رواج اینجا دیده می‌شوند."
         icon={CreditCard}
       />
       <DashboardMetricCards
@@ -7390,7 +7394,7 @@ function PaymentsDashboardPanel() {
         ]}
       />
 
-      <SectionShell title="تراکنش‌های اخیر" subtitle="هر تراکنش با شماره پیگیری و وضعیت آن." action="" icon={CircleDollarSign}>
+      <SectionShell title="رسیدهای پرداخت" subtitle="هر پرداخت با شماره پیگیری، وضعیت و رسید خودش." action="" icon={CircleDollarSign}>
         {loading ? (
           <p className="text-center text-sm font-bold text-slate-400">در حال بارگذاری…</p>
         ) : payments.length === 0 ? (
@@ -7428,6 +7432,8 @@ function PaymentsDashboardPanel() {
           </div>
         )}
       </SectionShell>
+
+      <WalletTransactionsReceiptPanel />
     </div>
   );
 }
