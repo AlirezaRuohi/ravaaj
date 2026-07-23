@@ -767,21 +767,6 @@ export default function CampaignSubmitForm({
     hasProduct: Boolean(form.productId.trim()),
   }), [form.allowOpenSupport, form.campaignType, form.fundingModel, form.goalAmount, form.openSupportMinAmount, form.productId, form.rewards]);
 
-  const formCompletion = useMemo(() => {
-    const checks = [
-      form.title.trim().length >= 4,
-      Boolean(form.category.trim()),
-      Boolean(form.coverImageUrl.trim()),
-      financialValidation.ok,
-      Boolean(form.durationDays),
-      form.pitch.trim().length >= 30,
-      form.campaignType !== "pre-order" || Boolean(form.deliveryDate),
-      form.agreeTerms,
-    ];
-    return Math.round((checks.filter(Boolean).length / checks.length) * 100);
-  }, [financialValidation.ok, form]);
-
-
   useEffect(() => {
     if (!error) return;
     showDashboardToast({ type: "error", title: "عملیات ناموفق بود", description: error });
@@ -815,6 +800,30 @@ export default function CampaignSubmitForm({
     return local.toISOString().slice(0, 10);
   }, [form.durationDays]);
   const deliveryDateIsValid = !form.deliveryDate || form.deliveryDate >= deliveryMinDate;
+
+  const formCompletion = useMemo(() => {
+    const enteredGoalAmount = Number(normalizeDigits(form.goalAmount).replace(/[^0-9]/g, ""));
+    const hasFundingDetails = form.allowOpenSupport || form.rewards.length > 0;
+    const checks = [
+      form.title.trim().length >= 4,
+      Boolean(form.category.trim()),
+      Boolean(form.coverImageUrl.trim()),
+      enteredGoalAmount >= CAMPAIGN_PAYMENT_MIN,
+      hasFundingDetails,
+      form.pitch.trim().length >= 30,
+      financialValidation.ok,
+      form.agreeTerms,
+    ];
+
+    if (campaignTypeRequiresProduct(form.campaignType)) {
+      checks.push(Boolean(form.productId.trim()));
+    }
+    if (form.campaignType === "pre-order") {
+      checks.push(Boolean(form.deliveryDate) && deliveryDateIsValid);
+    }
+
+    return Math.round((checks.filter(Boolean).length / checks.length) * 100);
+  }, [deliveryDateIsValid, financialValidation.ok, form]);
 
   function canCompleteStep(target: number = step): boolean {
     if (target === 0) return Boolean(form.title.trim().length >= 4 && form.category.trim() && form.coverImageUrl.trim());
