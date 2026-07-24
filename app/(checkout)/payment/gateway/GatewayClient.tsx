@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { CheckCircle2, CreditCard, EyeOff, Globe2, Loader2, MapPin, ShieldCheck, Truck, UserRound, X } from "lucide-react";
+import { CheckCircle2, CreditCard, EyeOff, Globe2, Loader2, MapPin, ShieldCheck, Truck, X } from "lucide-react";
 import { IRAN_PROVINCES, citiesForProvince } from "@/lib/iran-locations";
 import { BeautifulLocationSelect } from "@/components/forms/BeautifulLocationSelect";
 import { RuntimeImage } from "@/components/media/RuntimeImage";
@@ -310,11 +310,6 @@ export default function GatewayClient({ initialParams }: { initialParams: Gatewa
                   <div className="mt-1 flex justify-between"><span>هزینه ارسال</span><span>{Number(rewardInfo.shippingCost ?? 0).toLocaleString("fa-IR")} تومان</span></div>
                 </div>
               ) : null}
-              {rewardInfo?.isOpenSupport ? (
-                <p className="mx-auto mt-2 max-w-xs rounded-xl bg-white/80 px-3 py-2 text-[11px] font-bold text-slate-500 ring-1 ring-violet-100">
-                  مبلغ این انتخاب از همان باکس همراهی خوانده شده و قابل تغییر نیست.
-                </p>
-              ) : null}
               <p className="mt-2 line-clamp-2 text-xs font-bold leading-6 text-slate-600 sm:text-sm">{verifiedTitle}</p>
               {orderReference ? <p className="mt-1 text-[11px] font-bold text-slate-400" dir="ltr">{orderReference}</p> : null}
             </section>
@@ -391,8 +386,6 @@ export default function GatewayClient({ initialParams }: { initialParams: Gatewa
                 {addressMode === "new" && shippingAddress ? <div className="mt-2 rounded-xl border border-emerald-200 bg-emerald-50 p-2.5 text-xs font-bold leading-5 text-emerald-800">{shippingProvince}، {shippingCity}، {shippingAddress}</div> : null}
                 <button type="button" onClick={() => { setAddressMode("new"); setSelectedSavedAddressId(""); if (addressMode === "saved") { setRecipientName(""); setRecipientPhone(""); setShippingProvince(""); setShippingCity(""); setShippingAddress(""); setPostalCode(""); setAddressLabel("آدرس ارسال"); } setSaveShippingAddress(true); setAddressModalOpen(true); }} className="mt-2 inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-violet-200 bg-white px-4 text-xs font-black text-violet-700 transition hover:bg-violet-50"><MapPin className="h-4 w-4" /> {addressMode === "new" && shippingAddress ? "ویرایش آدرس" : "ثبت آدرس"}</button>
               </section>
-            ) : campaignSlug && rewardInfo ? (
-              <div className="flex items-start gap-2 rounded-2xl border border-emerald-100 bg-emerald-50 p-3 text-xs font-bold leading-6 text-emerald-700"><UserRound className="mt-0.5 h-4 w-4 shrink-0" /> {rewardInfo.kind === "physical" ? `تحویل این هدیه حضوری است. ${rewardInfo.pickupInstructions || "جزئیات تحویل پس از هماهنگی اعلام می‌شود."}` : `این هدیه ${rewardInfo.kind === "digital" ? "دیجیتال" : rewardInfo.kind === "service" ? "خدمت" : "غیرفیزیکی"} است و به آدرس پستی نیاز ندارد.`}</div>
             ) : null}
           </aside>
         </div>
