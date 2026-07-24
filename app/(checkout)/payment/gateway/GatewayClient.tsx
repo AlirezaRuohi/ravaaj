@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { CheckCircle2, CreditCard, EyeOff, Globe2, Loader2, MapPin, ShieldCheck, Truck, UserRound, WalletCards, X } from "lucide-react";
+import { CheckCircle2, CreditCard, EyeOff, Globe2, Loader2, MapPin, ShieldCheck, Truck, UserRound, X } from "lucide-react";
 import { IRAN_PROVINCES, citiesForProvince } from "@/lib/iran-locations";
 import { BeautifulLocationSelect } from "@/components/forms/BeautifulLocationSelect";
+import { RuntimeImage } from "@/components/media/RuntimeImage";
 import { planWalletPayment } from "@/lib/wallet/allocation";
 
 type SavedAddress = {
@@ -137,6 +138,8 @@ export default function GatewayClient({ initialParams }: { initialParams: Gatewa
   const totalAmountNumber = Number(verifiedAmount.replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit))).replace(/\D/g, "")) || 0;
   const walletPlan = planWalletPayment(totalAmountNumber, wallet ?? { cashBalance: 0, bonusBalance: 0, reservedCash: 0, reservedBonus: 0 }, useWallet && walletAllowed && !isWalletTopup);
   const successNeedsGateway = isWalletTopup || walletPlan.gatewayAmount > 0;
+  const walletHasBalance = !walletLoading && Number(wallet?.availableTotal ?? 0) > 0;
+  const showWalletSection = !isWalletTopup && walletAllowed && walletHasBalance;
 
   function applySavedAddress(address: SavedAddress) {
     setAddressMode("saved");
@@ -215,179 +218,209 @@ export default function GatewayClient({ initialParams }: { initialParams: Gatewa
   }
 
   return (
-    <main dir="rtl" className="grid min-h-dvh place-items-center bg-[#fbf9ff] px-4 py-8">
-      <section className="w-full max-w-md rounded-3xl border border-violet-100 bg-white p-7 shadow-xl">
-        <div className="mb-5 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <div className="grid h-11 w-11 place-items-center rounded-2xl bg-violet-50 text-violet-700">
-              <WalletCards className="h-6 w-6" />
-            </div>
-            <div>
-              <p className="text-sm font-black text-slate-900">{isWalletTopup ? "شارژ کیف پول" : "انتخاب روش پرداخت"}</p>
-              <p className="text-[11px] font-bold text-amber-600">{isWalletTopup ? "پس از تأیید پرداخت، موجودی نقدی افزایش می‌یابد" : walletAllowed ? "می‌توانی از کیف پول و درگاه به‌صورت ترکیبی استفاده کنی" : "در این پرداخت فقط درگاه‌های قابل استفاده نمایش داده می‌شوند"}</p>
+    <main
+      dir="rtl"
+      className="min-h-dvh bg-[#fbf9ff] px-3 py-3 sm:px-5 sm:py-4 lg:grid lg:h-dvh lg:place-items-center lg:overflow-hidden"
+    >
+      <section className="mx-auto w-full max-w-5xl rounded-[2rem] border border-violet-100 bg-white p-4 shadow-xl shadow-violet-100/50 sm:p-5 lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto lg:p-6">
+        <header className="flex items-center justify-between gap-3 border-b border-violet-100 pb-4">
+          <div className="flex min-w-0 items-center gap-3">
+            <RuntimeImage
+              src="/icons/ravaj.svg"
+              alt="رواج"
+              width={44}
+              height={44}
+              className="h-11 w-11 shrink-0 object-contain"
+            />
+            <div className="min-w-0">
+              <h1 className="truncate text-base font-black text-slate-950 sm:text-lg">
+                {isWalletTopup ? "شارژ کیف پول" : "انتخاب روش پرداخت"}
+              </h1>
+              <p className="mt-0.5 text-[11px] font-bold text-slate-500">
+                پرداخت امن و یکپارچه در رواج
+              </p>
             </div>
           </div>
-          <ShieldCheck className="h-6 w-6 text-emerald-500" />
-        </div>
+          <div className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-emerald-50 text-emerald-600" aria-label="پرداخت امن">
+            <ShieldCheck className="h-5 w-5" />
+          </div>
+        </header>
 
-        {!isWalletTopup ? (
-          <section className="mt-5 rounded-2xl border border-violet-100 bg-violet-50/50 p-4" aria-labelledby="wallet-payment-title">
-            <div className="flex items-start justify-between gap-3">
-              <div><h2 id="wallet-payment-title" className="text-sm font-black text-slate-900">پرداخت با کیف پول</h2><p className="mt-1 text-[11px] font-bold text-slate-500">ابتدا اعتبار هدیه، سپس موجودی نقدی مصرف می‌شود.</p></div>
-              {walletLoading ? <Loader2 className="h-5 w-5 animate-spin text-violet-600" /> : <span className="rounded-xl bg-white px-3 py-2 text-xs font-black text-violet-700">{Number(wallet?.availableTotal ?? 0).toLocaleString("fa-IR")} تومان</span>}
-            </div>
-            <label className="mt-3 flex cursor-pointer items-center justify-between rounded-2xl bg-white p-3 ring-1 ring-violet-100">
-              <span className="text-xs font-black text-slate-700">استفاده از موجودی کیف پول</span>
-              <input type="checkbox" checked={useWallet} onChange={(event) => setUseWallet(event.target.checked)} disabled={!walletAllowed || !wallet || wallet.availableTotal <= 0} className="h-4 w-4 accent-violet-700" />
-            </label>
-            {!walletAllowed ? <p className="mt-3 rounded-2xl bg-amber-50 px-3 py-2 text-[11px] font-bold leading-6 text-amber-700">استفاده از موجودی کیف پول برای این همراهی تا آماده‌شدن تسویه عملیاتی در دسترس نیست؛ پرداخت از درگاه ادامه پیدا می‌کند.</p> : null}
-            {useWallet ? <div className="mt-3 space-y-1 rounded-2xl bg-white px-3 py-2 text-[11px] font-bold text-slate-500 ring-1 ring-violet-100">
-              <div className="flex justify-between"><span>اعتبار هدیه</span><span>{walletPlan.bonusAmount.toLocaleString("fa-IR")} تومان</span></div>
-              <div className="flex justify-between"><span>موجودی نقدی</span><span>{walletPlan.cashAmount.toLocaleString("fa-IR")} تومان</span></div>
-              <div className="flex justify-between border-t border-violet-100 pt-1 font-black text-violet-700"><span>سهم درگاه</span><span>{walletPlan.gatewayAmount.toLocaleString("fa-IR")} تومان</span></div>
-            </div> : null}
-          </section>
-        ) : null}
+        <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(300px,.85fr)] lg:items-start">
+          <div className="min-w-0 space-y-4">
+            <section aria-labelledby="gateway-selection-title" data-testid="gateway-list">
+              <h2 id="gateway-selection-title" className="text-sm font-black text-slate-900">
+                {successNeedsGateway ? "درگاه پرداخت را انتخاب کن" : "پرداخت از کیف پول"}
+              </h2>
+              {!successNeedsGateway ? (
+                <div className="mt-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-black leading-6 text-emerald-700">
+                  موجودی کیف پول کل مبلغ را پوشش می‌دهد.
+                </div>
+              ) : gatewaysLoading ? (
+                <div className="mt-2 flex min-h-20 items-center justify-center rounded-2xl border border-violet-100">
+                  <Loader2 className="h-5 w-5 animate-spin text-violet-700" />
+                </div>
+              ) : gatewayError ? (
+                <div className="mt-2 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-xs font-black leading-6 text-rose-700">{gatewayError}</div>
+              ) : gateways.length ? (
+                <div className="mt-2 grid gap-2">
+                  {gateways.map((gateway) => {
+                    const selected = selectedGateway === gateway.key;
+                    return (
+                      <label
+                        key={gateway.key}
+                        className={`cursor-pointer rounded-2xl border p-3 transition ${selected ? "border-violet-500 bg-violet-50 ring-4 ring-violet-50" : "border-slate-200 bg-white hover:border-violet-200"}`}
+                      >
+                        <div className="flex items-center gap-3">
+                          <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-2xl ${selected ? "bg-violet-700 text-white" : "bg-slate-50 text-slate-500"}`}>
+                            <CreditCard className="h-5 w-5" />
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block text-sm font-black text-slate-900">{gateway.displayName}</span>
+                            <span className="mt-0.5 block text-[11px] font-bold leading-5 text-slate-500">{gateway.description || "پرداخت امن از طریق درگاه انتخاب‌شده"}</span>
+                          </span>
+                          <input
+                            type="radio"
+                            name="gateway"
+                            value={gateway.key}
+                            checked={selected}
+                            onChange={() => setSelectedGateway(gateway.key)}
+                            className="h-4 w-4 accent-violet-700"
+                          />
+                        </div>
+                      </label>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="mt-2 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs font-black leading-6 text-amber-800">
+                  درگاه پرداخت فعالی در دسترس نیست.
+                </div>
+              )}
+            </section>
 
-        <section className="mt-5" aria-labelledby="gateway-selection-title">
-          <h2 id="gateway-selection-title" className="text-sm font-black text-slate-900">{successNeedsGateway ? "درگاه موردنظر را انتخاب کن" : "پرداخت کامل از کیف پول"}</h2>
-          {!successNeedsGateway ? (
-            <div className="mt-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-xs font-black leading-6 text-emerald-700">
-              موجودی کیف پول کل مبلغ را پوشش می‌دهد و نیازی به انتخاب درگاه نیست.
-            </div>
-          ) : gatewaysLoading ? (
-            <div className="mt-3 flex items-center justify-center rounded-2xl border border-violet-100 p-5">
-              <Loader2 className="h-5 w-5 animate-spin text-violet-700" />
-            </div>
-          ) : gatewayError ? (
-            <div className="mt-3 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-xs font-black leading-6 text-rose-700">{gatewayError}</div>
-          ) : gateways.length ? (
-            <div className="mt-3 grid gap-2">
-              {gateways.map((gateway) => {
-                const selected = selectedGateway === gateway.key;
-                return (
-                  <label
-                    key={gateway.key}
-                    className={`cursor-pointer rounded-2xl border p-3 transition ${selected ? "border-violet-500 bg-violet-50 ring-4 ring-violet-50" : "border-slate-200 bg-white hover:border-violet-200"}`}
-                  >
-                    <div className="flex items-center gap-3">
-                      <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-2xl ${selected ? "bg-violet-700 text-white" : "bg-slate-50 text-slate-500"}`}>
-                        <CreditCard className="h-5 w-5" />
+            <section
+              className="rounded-2xl bg-violet-50/70 p-4 text-center"
+              data-testid="payment-amount"
+              aria-labelledby="payment-amount-title"
+            >
+              <p id="payment-amount-title" className="text-xs font-black text-slate-500">مبلغ قابل پرداخت</p>
+              <p className="mt-1 text-2xl font-black text-violet-700 sm:text-3xl">{verifiedAmount}</p>
+              {rewardInfo && !rewardInfo.isOpenSupport && Number(rewardInfo.shippingCost ?? 0) > 0 ? (
+                <div className="mx-auto mt-2 max-w-xs rounded-xl bg-white/80 px-3 py-2 text-[11px] font-bold text-slate-500 ring-1 ring-violet-100">
+                  <div className="flex justify-between"><span>مبلغ سطح</span><span>{Number(rewardInfo.baseAmount ?? 0).toLocaleString("fa-IR")} تومان</span></div>
+                  <div className="mt-1 flex justify-between"><span>هزینه ارسال</span><span>{Number(rewardInfo.shippingCost ?? 0).toLocaleString("fa-IR")} تومان</span></div>
+                </div>
+              ) : null}
+              {rewardInfo?.isOpenSupport ? (
+                <label className="mx-auto mt-2 block max-w-xs text-right text-xs font-black text-slate-600">
+                  مبلغ حمایت
+                  <input
+                    value={verifiedAmount.replace(/[^۰-۹0-9]/g, "")}
+                    onChange={(event) => {
+                      const digits = event.target.value.replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit))).replace(/\D/g, "").slice(0, 10);
+                      setVerifiedAmount(digits ? `${Number(digits).toLocaleString("fa-IR")} تومان` : "");
+                    }}
+                    inputMode="numeric"
+                    dir="ltr"
+                    className="mt-1 h-10 w-full rounded-xl border border-violet-100 bg-white px-3 text-center text-sm font-black outline-none focus:border-violet-400"
+                  />
+                  <span className="mt-1 block text-center text-[10px] font-bold text-slate-400">حداقل {Number(rewardInfo.minimumAmount ?? 0).toLocaleString("fa-IR")} تومان</span>
+                </label>
+              ) : null}
+              <p className="mt-2 line-clamp-2 text-xs font-bold leading-6 text-slate-600 sm:text-sm">{verifiedTitle}</p>
+              {orderReference ? <p className="mt-1 text-[11px] font-bold text-slate-400" dir="ltr">{orderReference}</p> : null}
+            </section>
+          </div>
+
+          <aside className="min-w-0 space-y-4">
+            {showWalletSection ? (
+              <section className="rounded-2xl border border-violet-100 bg-violet-50/50 p-3" aria-labelledby="wallet-payment-title">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <h2 id="wallet-payment-title" className="text-sm font-black text-slate-900">استفاده از کیف پول</h2>
+                    <p className="mt-0.5 text-[11px] font-bold text-slate-500">موجودی قابل استفاده: {Number(wallet?.availableTotal ?? 0).toLocaleString("fa-IR")} تومان</p>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={useWallet}
+                    onChange={(event) => setUseWallet(event.target.checked)}
+                    className="h-4 w-4 accent-violet-700"
+                    aria-label="استفاده از موجودی کیف پول"
+                  />
+                </div>
+                {useWallet ? (
+                  <div className="mt-2 flex items-center justify-between rounded-xl bg-white px-3 py-2 text-[11px] font-bold text-slate-600 ring-1 ring-violet-100">
+                    <span>پرداخت از کیف پول</span>
+                    <span className="font-black text-violet-700">{(walletPlan.bonusAmount + walletPlan.cashAmount).toLocaleString("fa-IR")} تومان</span>
+                  </div>
+                ) : null}
+              </section>
+            ) : null}
+
+            {campaignSlug ? (
+              <section className="rounded-2xl border border-violet-100 bg-violet-50/40 p-3" aria-labelledby="privacy-title">
+                <div className="flex items-center gap-2 text-sm font-black text-slate-900">
+                  <EyeOff className="h-4 w-4 text-violet-600" />
+                  <h2 id="privacy-title">نمایش حمایت</h2>
+                </div>
+                <div className="mt-2 grid gap-2 text-xs text-slate-600">
+                  {[
+                    ["anonymous", "حمایت ناشناس", "نامی از حساب شما نمایش داده نمی‌شود."],
+                    ["public", "نمایش نام حساب", "نام ثبت‌شده در حساب کاربری نمایش داده می‌شود."],
+                    ["display_name", "نمایش نام دلخواه", "نامی که خودتان وارد می‌کنید نمایش داده می‌شود."],
+                  ].map(([value, label, description]) => (
+                    <label key={value} className="flex cursor-pointer items-center gap-2 rounded-xl bg-white px-3 py-2 ring-1 ring-violet-100">
+                      <input type="radio" name="privacy" value={value} checked={privacyMode === value} onChange={() => setPrivacyMode(value as typeof privacyMode)} className="accent-violet-700" />
+                      <span className="min-w-0">
+                        <span className="block font-black text-slate-700">{label}</span>
+                        <span className="mt-0.5 block text-[10px] font-bold leading-5 text-slate-400">{description}</span>
                       </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block font-black text-slate-900">{gateway.displayName}</span>
-                        <span className="mt-1 block text-[11px] font-bold leading-5 text-slate-500">{gateway.description || "پرداخت امن از طریق درگاه انتخاب‌شده"}</span>
-                      </span>
-                      <input
-                        type="radio"
-                        name="gateway"
-                        value={gateway.key}
-                        checked={selected}
-                        onChange={() => setSelectedGateway(gateway.key)}
-                        className="h-4 w-4 accent-violet-700"
-                      />
-                    </div>
-                  </label>
-                );
-              })}
-            </div>
-          ) : (
-            <div className="mt-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs font-black leading-6 text-amber-800">
-              هیچ درگاه فعالی ثبت نشده است. مدیر سامانه می‌تواند درگاه‌های بانکی را از بخش «درگاه‌های پرداخت» اضافه و فعال کند.
-            </div>
-          )}
-        </section>
+                    </label>
+                  ))}
+                </div>
+                {privacyMode === "display_name" ? (
+                  <input value={publicDisplayName} onChange={(event) => setPublicDisplayName(event.target.value)} maxLength={80} placeholder="نام دلخواه برای نمایش" className="mt-2 h-10 w-full rounded-xl border border-violet-100 bg-white px-3 text-sm font-bold outline-none focus:border-violet-400" />
+                ) : null}
+                <label className="mt-2 flex cursor-pointer items-center gap-2 text-xs font-bold text-slate-600">
+                  <input type="checkbox" checked={hideAmount} onChange={(event) => setHideAmount(event.target.checked)} className="accent-violet-700" /> مبلغ حمایت نمایش داده نشود
+                </label>
+              </section>
+            ) : null}
 
-        <div className="rounded-2xl bg-violet-50/70 p-4 text-center">
-          <p className="text-xs font-black text-slate-500">مبلغ قابل پرداخت</p>
-          <p className="mt-1 text-3xl font-black text-violet-700">{verifiedAmount}</p>
-          {rewardInfo && !rewardInfo.isOpenSupport && Number(rewardInfo.shippingCost ?? 0) > 0 ? (
-            <div className="mx-auto mt-2 max-w-xs rounded-xl bg-white/80 px-3 py-2 text-[11px] font-bold text-slate-500 ring-1 ring-violet-100">
-              <div className="flex justify-between"><span>مبلغ سطح</span><span>{Number(rewardInfo.baseAmount ?? 0).toLocaleString("fa-IR")} تومان</span></div>
-              <div className="mt-1 flex justify-between"><span>هزینه ارسال</span><span>{Number(rewardInfo.shippingCost ?? 0).toLocaleString("fa-IR")} تومان</span></div>
-            </div>
-          ) : null}
-          {rewardInfo?.isOpenSupport ? <label className="mx-auto mt-3 block max-w-xs text-right text-xs font-black text-slate-600">مبلغ حمایت آزاد
-            <input value={verifiedAmount.replace(/[^۰-۹0-9]/g, "")} onChange={(event) => { const digits = event.target.value.replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit))).replace(/\D/g, "").slice(0, 10); setVerifiedAmount(digits ? `${Number(digits).toLocaleString("fa-IR")} تومان` : ""); }} inputMode="numeric" dir="ltr" className="mt-1 h-11 w-full rounded-xl border border-violet-100 bg-white px-3 text-center text-sm font-black outline-none focus:border-violet-400" />
-            <span className="mt-1 block text-center text-[10px] font-bold text-slate-400">حداقل {Number(rewardInfo.minimumAmount ?? 0).toLocaleString("fa-IR")} تومان</span>
-          </label> : null}
-          <p className="mt-2 text-sm font-bold text-slate-600">{verifiedTitle}</p>
-          {orderReference ? (
-            <p className="mt-1 text-[11px] font-bold text-slate-400" dir="ltr">
-              {orderReference}
-            </p>
-          ) : null}
-        </div>
-
-        {campaignSlug ? (
-          <div className="mt-5 space-y-4">
-            <div className="rounded-2xl border border-violet-100 bg-violet-50/40 p-4">
-              <div className="flex items-center gap-2 text-sm font-black text-slate-900"><EyeOff className="h-4 w-4 text-violet-600" /> حریم خصوصی نمایش حمایت</div>
-              <div className="mt-3 grid gap-2 text-xs font-bold text-slate-600">
-                {[
-                  ["anonymous", "نمایش ناشناس"],
-                  ["public", "نمایش نام حساب من"],
-                  ["display_name", "نمایش فقط نام نمایشی"],
-                ].map(([value, label]) => (
-                  <label key={value} className="flex cursor-pointer items-center gap-2 rounded-xl bg-white px-3 py-2 ring-1 ring-violet-100">
-                    <input type="radio" name="privacy" value={value} checked={privacyMode === value} onChange={() => setPrivacyMode(value as typeof privacyMode)} className="accent-violet-700" />
-                    {label}
-                  </label>
-                ))}
-              </div>
-              {privacyMode === "display_name" ? <input value={publicDisplayName} onChange={(event) => setPublicDisplayName(event.target.value)} maxLength={80} placeholder="نامی که عمومی نمایش داده شود" className="mt-3 h-11 w-full rounded-xl border border-violet-100 bg-white px-3 text-sm font-bold outline-none focus:border-violet-400" /> : null}
-              <label className="mt-3 flex cursor-pointer items-center gap-2 text-xs font-bold text-slate-600">
-                <input type="checkbox" checked={hideAmount} onChange={(event) => setHideAmount(event.target.checked)} className="accent-violet-700" /> مبلغ حمایت من نمایش داده نشود
-              </label>
-            </div>
-
-            {rewardInfo?.requiresShipping ? (
-              <div className="rounded-2xl border border-violet-100 bg-white p-4 shadow-sm">
-                <div className="flex items-center gap-2 text-sm font-black text-slate-900"><Truck className="h-4 w-4 text-violet-600" /> اطلاعات تحویل هدیه فیزیکی</div>
-                <p className="mt-1 text-[11px] font-bold leading-5 text-slate-400">نشانی انتخاب‌شده روی سفارش و فاکتور ثبت می‌شود و فقط در اختیار سازنده و پشتیبانی است.</p>
+            {campaignSlug && rewardInfo?.requiresShipping ? (
+              <section className="rounded-2xl border border-violet-100 bg-white p-3 shadow-sm">
+                <div className="flex items-center gap-2 text-sm font-black text-slate-900"><Truck className="h-4 w-4 text-violet-600" /> اطلاعات تحویل</div>
                 {savedAddresses.length ? (
-                  <div className="mt-3 grid gap-2">
+                  <div className="mt-2 grid gap-2">
                     {savedAddresses.map((saved) => (
-                      <button key={saved.id} type="button" onClick={() => applySavedAddress(saved)} className={`w-full rounded-2xl border p-3 text-right text-xs font-bold leading-6 transition ${addressMode === "saved" && selectedSavedAddressId === saved.id ? "border-violet-400 bg-violet-50 text-violet-800 ring-2 ring-violet-100" : "border-slate-200 bg-white text-slate-600"}`}>
+                      <button key={saved.id} type="button" onClick={() => applySavedAddress(saved)} className={`w-full rounded-xl border p-2.5 text-right text-xs font-bold leading-5 transition ${addressMode === "saved" && selectedSavedAddressId === saved.id ? "border-violet-400 bg-violet-50 text-violet-800" : "border-slate-200 bg-white text-slate-600"}`}>
                         <span className="flex items-center gap-2 font-black"><MapPin className="h-4 w-4" /> {saved.label}{saved.isDefault ? " — پیش‌فرض" : ""}</span>
-                        <span className="mt-1 block">{saved.province}، {saved.city}، {saved.address}</span>
-                        <span className="mt-1 block text-[10px] opacity-70">کد پستی: {saved.postalCode}</span>
+                        <span className="mt-1 line-clamp-2 block">{saved.province}، {saved.city}، {saved.address}</span>
                       </button>
                     ))}
                   </div>
                 ) : null}
-                {addressMode === "new" && shippingAddress ? <div className="mt-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-bold leading-6 text-emerald-800"><span className="font-black">{addressLabel || "آدرس جدید"}:</span><br />{shippingProvince}، {shippingCity}، {shippingAddress}<br />کد پستی: {postalCode}</div> : null}
-                <button type="button" onClick={() => { setAddressMode("new"); setSelectedSavedAddressId(""); if (addressMode === "saved") { setRecipientName(""); setRecipientPhone(""); setShippingProvince(""); setShippingCity(""); setShippingAddress(""); setPostalCode(""); setAddressLabel("آدرس ارسال"); } setSaveShippingAddress(true); setAddressModalOpen(true); }} className="mt-3 inline-flex h-11 w-full items-center justify-center gap-2 rounded-2xl border border-violet-200 bg-white px-4 text-xs font-black text-violet-700 transition hover:bg-violet-50"><MapPin className="h-4 w-4" /> {addressMode === "new" && shippingAddress ? "ویرایش آدرس جدید" : "ثبت آدرس جدید"}</button>
-                {rewardInfo.deliveryEstimate ? <p className="mt-3 rounded-xl bg-slate-50 px-3 py-2 text-[11px] font-bold text-slate-500">زمان تحویل اعلام‌شده: {rewardInfo.deliveryEstimate}</p> : null}
-                {rewardInfo.perUserLimit ? <p className="mt-2 text-[11px] font-bold text-slate-500">حداکثر خرید این سطح برای هر کاربر: {Number(rewardInfo.perUserLimit).toLocaleString("fa-IR")} سفارش</p> : null}
-              </div>
-            ) : rewardInfo ? (
-              <div className="flex items-start gap-2 rounded-2xl border border-emerald-100 bg-emerald-50 p-3 text-xs font-bold leading-6 text-emerald-700"><UserRound className="mt-0.5 h-4 w-4 shrink-0" /> {rewardInfo.kind === "physical" ? `این هدیه حضوری تحویل می‌شود و نیازی به آدرس پستی ندارد. ${rewardInfo.pickupInstructions || "جزئیات تحویل پس از هماهنگی اعلام می‌شود."}` : `این هدیه ${rewardInfo.kind === "digital" ? "دیجیتال" : rewardInfo.kind === "service" ? "خدمت" : "غیرفیزیکی"} است و نیازی به آدرس پستی ندارد.`}</div>
+                {addressMode === "new" && shippingAddress ? <div className="mt-2 rounded-xl border border-emerald-200 bg-emerald-50 p-2.5 text-xs font-bold leading-5 text-emerald-800">{shippingProvince}، {shippingCity}، {shippingAddress}</div> : null}
+                <button type="button" onClick={() => { setAddressMode("new"); setSelectedSavedAddressId(""); if (addressMode === "saved") { setRecipientName(""); setRecipientPhone(""); setShippingProvince(""); setShippingCity(""); setShippingAddress(""); setPostalCode(""); setAddressLabel("آدرس ارسال"); } setSaveShippingAddress(true); setAddressModalOpen(true); }} className="mt-2 inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-violet-200 bg-white px-4 text-xs font-black text-violet-700 transition hover:bg-violet-50"><MapPin className="h-4 w-4" /> {addressMode === "new" && shippingAddress ? "ویرایش آدرس" : "ثبت آدرس"}</button>
+              </section>
+            ) : campaignSlug && rewardInfo ? (
+              <div className="flex items-start gap-2 rounded-2xl border border-emerald-100 bg-emerald-50 p-3 text-xs font-bold leading-6 text-emerald-700"><UserRound className="mt-0.5 h-4 w-4 shrink-0" /> {rewardInfo.kind === "physical" ? `تحویل این هدیه حضوری است. ${rewardInfo.pickupInstructions || "جزئیات تحویل پس از هماهنگی اعلام می‌شود."}` : `این هدیه ${rewardInfo.kind === "digital" ? "دیجیتال" : rewardInfo.kind === "service" ? "خدمت" : "غیرفیزیکی"} است و به آدرس پستی نیاز ندارد.`}</div>
             ) : null}
-          </div>
-        ) : null}
+          </aside>
+        </div>
 
         {error ? <p role="alert" className="mt-4 rounded-2xl border border-rose-100 bg-rose-50 px-4 py-3 text-xs font-black leading-6 text-rose-600">{error}</p> : null}
 
-        <div className="mt-6 grid gap-3">
-          <button
-            type="button"
-            onClick={() => pay("success")}
-            disabled={loading !== "" || (successNeedsGateway && !selectedGateway) || invalidTarget}
-            className="inline-flex h-13 items-center justify-center gap-2 rounded-2xl bg-violet-700 py-3.5 text-sm font-black text-white transition hover:bg-violet-800 disabled:opacity-60"
-          >
-            {loading === "success" ? <Loader2 className="h-5 w-5 animate-spin" /> : <CheckCircle2 className="h-5 w-5" />}
-            {isWalletTopup
-              ? "ادامه و شارژ کیف پول"
-              : walletPlan.gatewayAmount === 0 && useWallet
-                ? "پرداخت از کیف پول"
-                : "ادامه و پرداخت"}
-          </button>
-        </div>
-
-        <p className="mt-5 text-center text-[11px] font-bold leading-6 text-slate-400">
-          درگاه‌های این صفحه از تنظیمات فعال سامانه خوانده می‌شوند؛ با اتصال هر درگاه بانکی جدید، همان‌جا به فهرست انتخاب اضافه می‌شود.
-        </p>
+        <button
+          type="button"
+          onClick={() => pay("success")}
+          disabled={loading !== "" || (successNeedsGateway && !selectedGateway) || invalidTarget}
+          className="mt-4 inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-violet-700 px-5 text-sm font-black text-white transition hover:bg-violet-800 disabled:opacity-60"
+        >
+          {loading === "success" ? <Loader2 className="h-5 w-5 animate-spin" /> : <CheckCircle2 className="h-5 w-5" />}
+          {isWalletTopup ? "ادامه و شارژ کیف پول" : walletPlan.gatewayAmount === 0 && useWallet ? "پرداخت از کیف پول" : "ادامه و پرداخت"}
+        </button>
       </section>
       {addressModalOpen && rewardInfo?.requiresShipping ? (
         <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/55 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="ثبت آدرس تحویل">
