@@ -111,7 +111,7 @@ export default function CheckoutPayment({
             </div>
 
             <p className="mx-auto mt-2 max-w-xl text-sm font-bold leading-6 text-slate-500 md:mx-0">
-              مبلغ نهایی را بررسی کنید و برای ثبت در درگاه آزمایشی ادامه دهید.
+              مبلغ نهایی را بررسی کنید و برای انتخاب درگاه پرداخت ادامه دهید.
             </p>
           </div>
         </section>
@@ -245,7 +245,7 @@ export default function CheckoutPayment({
             <div className="mb-3 flex items-start gap-2 text-right">
               <ShieldCheck className="mt-1 size-5 shrink-0 text-emerald-500" aria-hidden="true" />
               <p className="text-sm font-bold leading-6 text-slate-500">
-                این نسخه فقط جریان پرداخت را شبیه‌سازی می‌کند؛ هیچ مبلغ بانکی جابه‌جا نمی‌شود.
+                درگاه فعال را در مرحله بعد انتخاب می‌کنی؛ وضعیت نهایی پرداخت پس از پاسخ همان درگاه ثبت می‌شود.
               </p>
             </div>
 
@@ -267,7 +267,7 @@ export default function CheckoutPayment({
                 dir="rtl"
                 className="group flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-violet-700 px-4 py-2.5 text-sm font-black text-white shadow-lg shadow-violet-200 transition-all duration-300 hover:-translate-y-1 hover:bg-violet-800 hover:shadow-xl hover:shadow-violet-300 focus:outline-none focus:ring-4 focus:ring-violet-200 active:scale-[0.98]"
               >
-                ادامه به درگاه آزمایشی
+                ادامه به انتخاب درگاه
               </Link>
             </nav>
           </section>

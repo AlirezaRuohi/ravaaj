@@ -8,9 +8,9 @@ import { serializeJsonLd } from "@/lib/seo/json-ld";
 
 export const dynamic = "force-dynamic";
 
-const pageTitle = "شبیه‌سازی ناموفق پرداخت | رواج";
+const pageTitle = "پرداخت ناموفق | رواج";
 const pageDescription =
-  "شبیه‌سازی پرداخت تکمیل نشد؛ هیچ تراکنش بانکی یا سفارش واقعی ایجاد نشده است.";
+  "پرداخت تکمیل نشد؛ می‌توانی روش پرداخت یا درگاه دیگری را انتخاب و دوباره تلاش کنی.";
 
 export const metadata: Metadata = {
   title: pageTitle,
@@ -60,7 +60,7 @@ export default async function PaymentFailedPage({ searchParams }: { searchParams
     dateTime: receipt.date,
     amount: receipt.amount,
     paymentMethod: receipt.method,
-    failureReason: "پرداخت آزمایشی لغو شد یا ناموفق بود. می‌توانی دوباره تلاش کنی.",
+    failureReason: "پرداخت لغو شد یا ناموفق بود. می‌توانی دوباره تلاش کنی.",
     mobile: receipt.payerPhone ?? undefined,
   };
 

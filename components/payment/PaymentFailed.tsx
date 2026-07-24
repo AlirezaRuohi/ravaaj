@@ -40,9 +40,9 @@ export default function PaymentFailed({
   dateTime,
   amount,
   paymentMethod,
-  failureTitle = "شبیه‌سازی تکمیل نشد",
-  failureMessage = "هیچ مبلغی جابه‌جا و سفارش واقعی ثبت نشده است.",
-  failureReason = "شبیه‌سازی انجام نشد. می‌توانی دوباره تلاش کنی.",
+  failureTitle = "پرداخت تکمیل نشد",
+  failureMessage = "پرداخت تأیید نشد و سفارشی ثبت نشده است.",
+  failureReason = "پرداخت انجام نشد. می‌توانی دوباره تلاش کنی.",
   email,
   mobile,
   heroImageSrc = "/payment/failed/payment-failed-hero.webp",
@@ -71,7 +71,7 @@ export default function PaymentFailed({
 
   const receiptNotice = useMemo(() => {
     if (receiptTargets.length === 2) {
-      return "جزئیات تلاش آزمایشی در حساب شما قابل مشاهده است و پیام جداگانه‌ای ارسال نشده است.";
+      return "جزئیات تلاش پرداخت در حساب شما قابل مشاهده است و پیام جداگانه‌ای ارسال نشده است.";
     }
 
     if (receiptTargets.length === 1) {
@@ -109,11 +109,11 @@ export default function PaymentFailed({
                 id="payment-failed-heading"
                 className="text-3xl font-black leading-[1.35] tracking-tight text-slate-950 sm:text-4xl lg:whitespace-nowrap lg:text-[2.25rem] xl:text-5xl"
               >
-                شبیه‌سازی <span className="text-rose-500">ناموفق</span>
+                پرداخت <span className="text-rose-500">ناموفق</span>
               </h1>
 
               <p className="mx-auto mt-4 max-w-2xl text-sm font-bold leading-8 text-slate-500 sm:text-base lg:mx-0 lg:whitespace-nowrap lg:text-[15px] xl:text-base">
-                این تلاش فقط آزمایشی بود و تراکنش بانکی انجام نشد.
+                پرداخت تأیید نشد و مبلغی از مسیر درگاه ثبت نشده است.
               </p>
 
               <p className="mx-auto mt-2 max-w-2xl text-sm font-bold leading-8 text-slate-500 sm:text-base lg:mx-0 lg:whitespace-nowrap lg:text-[15px] xl:text-base">

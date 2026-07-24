@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { CheckCircle2, EyeOff, Globe2, Loader2, MapPin, ShieldCheck, Truck, UserRound, WalletCards, X, XCircle } from "lucide-react";
+import { CheckCircle2, CreditCard, EyeOff, Globe2, Loader2, MapPin, ShieldCheck, Truck, UserRound, WalletCards, X } from "lucide-react";
 import { IRAN_PROVINCES, citiesForProvince } from "@/lib/iran-locations";
 import { BeautifulLocationSelect } from "@/components/forms/BeautifulLocationSelect";
 import { planWalletPayment } from "@/lib/wallet/allocation";
@@ -51,7 +51,7 @@ export default function GatewayClient() {
   const [savedAddresses, setSavedAddresses] = useState<SavedAddress[]>([]);
   const [rewardInfo, setRewardInfo] = useState<{ title: string; kind: string; requiresShipping: boolean; addressRequired: boolean; deliveryEstimate?: string | null; isOpenSupport?: boolean; minimumAmount?: number | null; baseAmount?: number; shippingCost?: number; perUserLimit?: number | null; pickupInstructions?: string | null } | null>(null);
   const [error, setError] = useState(() => invalidTarget ? "پرداخت فقط از صفحه یک نیاز یا همراهی قابل شروع است." : "");
-  const [gateways, setGateways] = useState<Array<{ key: string; displayName: string; provider: string; mode: string; description: string | null }>>([]);
+  const [gateways, setGateways] = useState<Array<{ key: string; displayName: string; description: string | null; brand: string | null }>>([]);
   const [gatewayError, setGatewayError] = useState("");
   const [selectedGateway, setSelectedGateway] = useState("");
   const [gatewaysLoading, setGatewaysLoading] = useState(!invalidTarget);
@@ -67,12 +67,12 @@ export default function GatewayClient() {
     fetch("/api/payment-gateways", { credentials: "include", cache: "no-store" })
       .then(async (response) => {
         const data = await response.json();
-        if (!response.ok) throw new Error(data.message || "درگاه‌های مجاز دریافت نشد.");
+        if (!response.ok) throw new Error(data.message || "درگاه‌های پرداخت دریافت نشدند.");
         const available = data.gateways ?? [];
         setGateways(available);
         setSelectedGateway(available[0]?.key ?? "");
       })
-      .catch((cause) => setGatewayError(cause instanceof Error ? cause.message : "درگاه‌های مجاز دریافت نشد."))
+      .catch((cause) => setGatewayError(cause instanceof Error ? cause.message : "درگاه‌های پرداخت دریافت نشدند."))
       .finally(() => setGatewaysLoading(false));
   }, [invalidTarget]);
 
@@ -153,7 +153,7 @@ export default function GatewayClient() {
   async function pay(decision: "success" | "failed") {
     if (invalidTarget) { setError("پرداخت فقط از صفحه یک نیاز یا همراهی قابل شروع است."); return; }
     const decisionNeedsGateway = decision === "failed" || successNeedsGateway;
-    if (decisionNeedsGateway && !selectedGateway) { setError("برای بخش بانکی پرداخت، یک درگاه مجاز انتخاب کن."); return; }
+    if (decisionNeedsGateway && !selectedGateway) { setError("برای بخش بانکی پرداخت، یک درگاه انتخاب کن."); return; }
     if (decision === "success" && rewardInfo?.isOpenSupport) {
       const requestedAmount = Number(verifiedAmount.replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit))).replace(/\D/g, ""));
       if (requestedAmount < Number(rewardInfo.minimumAmount ?? 0)) { setError(`مبلغ حمایت آزاد باید حداقل ${Number(rewardInfo.minimumAmount ?? 0).toLocaleString("fa-IR")} تومان باشد.`); return; }
@@ -210,7 +210,7 @@ export default function GatewayClient() {
             </div>
             <div>
               <p className="text-sm font-black text-slate-900">{isWalletTopup ? "شارژ کیف پول" : "انتخاب روش پرداخت"}</p>
-              <p className="text-[11px] font-bold text-amber-600">{isWalletTopup ? "پس از تأیید درگاه، موجودی نقدی افزایش می‌یابد" : "می‌توانی از کیف پول و درگاه به‌صورت ترکیبی استفاده کنی"}</p>
+              <p className="text-[11px] font-bold text-amber-600">{isWalletTopup ? "پس از تأیید پرداخت، موجودی نقدی افزایش می‌یابد" : "می‌توانی از کیف پول و درگاه به‌صورت ترکیبی استفاده کنی"}</p>
             </div>
           </div>
           <ShieldCheck className="h-6 w-6 text-emerald-500" />
@@ -236,7 +236,51 @@ export default function GatewayClient() {
 
         <section className="mt-5" aria-labelledby="gateway-selection-title">
           <h2 id="gateway-selection-title" className="text-sm font-black text-slate-900">{successNeedsGateway ? "درگاه موردنظر را انتخاب کن" : "پرداخت کامل از کیف پول"}</h2>
-          {!successNeedsGateway ? <div className="mt-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-xs font-black leading-6 text-emerald-700">موجودی کیف پول کل مبلغ را پوشش می‌دهد و نیازی به انتخاب درگاه نیست.</div> : gatewaysLoading ? <div className="mt-3 flex items-center justify-center rounded-2xl border border-violet-100 p-5"><Loader2 className="h-5 w-5 animate-spin text-violet-700" /></div> : gatewayError ? <div className="mt-3 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-xs font-black leading-6 text-rose-700">{gatewayError}</div> : gateways.length ? <div className="mt-3 grid gap-2">{gateways.map((gateway) => <label key={gateway.key} className={`cursor-pointer rounded-2xl border p-3 transition ${selectedGateway === gateway.key ? "border-violet-500 bg-violet-50 ring-4 ring-violet-50" : "border-slate-200 bg-white"}`}><div className="flex items-start gap-3"><input type="radio" name="gateway" value={gateway.key} checked={selectedGateway === gateway.key} onChange={() => setSelectedGateway(gateway.key)} className="mt-1 accent-violet-700" /><span className="min-w-0"><span className="flex flex-wrap items-center gap-2"><span className="font-black text-slate-900">{gateway.displayName}</span><span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-black text-amber-700">{gateway.mode === "sandbox" ? "آزمایشی" : "واقعی"}</span></span><span className="mt-1 block text-[11px] font-bold leading-5 text-slate-500">{gateway.description || "درگاه پرداخت رواج"}</span></span></div></label>)}</div> : <div className="mt-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs font-black leading-6 text-amber-800">هیچ درگاه فعالی برای حساب شما تعریف نشده است. ادمین می‌تواند از بخش «درگاه‌های پرداخت» حساب تو را مجاز کند.</div>}
+          {!successNeedsGateway ? (
+            <div className="mt-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-xs font-black leading-6 text-emerald-700">
+              موجودی کیف پول کل مبلغ را پوشش می‌دهد و نیازی به انتخاب درگاه نیست.
+            </div>
+          ) : gatewaysLoading ? (
+            <div className="mt-3 flex items-center justify-center rounded-2xl border border-violet-100 p-5">
+              <Loader2 className="h-5 w-5 animate-spin text-violet-700" />
+            </div>
+          ) : gatewayError ? (
+            <div className="mt-3 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-xs font-black leading-6 text-rose-700">{gatewayError}</div>
+          ) : gateways.length ? (
+            <div className="mt-3 grid gap-2">
+              {gateways.map((gateway) => {
+                const selected = selectedGateway === gateway.key;
+                return (
+                  <label
+                    key={gateway.key}
+                    className={`cursor-pointer rounded-2xl border p-3 transition ${selected ? "border-violet-500 bg-violet-50 ring-4 ring-violet-50" : "border-slate-200 bg-white hover:border-violet-200"}`}
+                  >
+                    <div className="flex items-center gap-3">
+                      <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-2xl ${selected ? "bg-violet-700 text-white" : "bg-slate-50 text-slate-500"}`}>
+                        <CreditCard className="h-5 w-5" />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block font-black text-slate-900">{gateway.displayName}</span>
+                        <span className="mt-1 block text-[11px] font-bold leading-5 text-slate-500">{gateway.description || "پرداخت امن از طریق درگاه انتخاب‌شده"}</span>
+                      </span>
+                      <input
+                        type="radio"
+                        name="gateway"
+                        value={gateway.key}
+                        checked={selected}
+                        onChange={() => setSelectedGateway(gateway.key)}
+                        className="h-4 w-4 accent-violet-700"
+                      />
+                    </div>
+                  </label>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="mt-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs font-black leading-6 text-amber-800">
+              هیچ درگاه فعالی ثبت نشده است. مدیر سامانه می‌تواند درگاه‌های بانکی را از بخش «درگاه‌های پرداخت» اضافه و فعال کند.
+            </div>
+          )}
         </section>
 
         <div className="rounded-2xl bg-violet-50/70 p-4 text-center">
@@ -315,24 +359,19 @@ export default function GatewayClient() {
             type="button"
             onClick={() => pay("success")}
             disabled={loading !== "" || (successNeedsGateway && !selectedGateway) || invalidTarget}
-            className="inline-flex h-13 items-center justify-center gap-2 rounded-2xl bg-emerald-600 py-3.5 text-sm font-black text-white transition hover:bg-emerald-700 disabled:opacity-60"
+            className="inline-flex h-13 items-center justify-center gap-2 rounded-2xl bg-violet-700 py-3.5 text-sm font-black text-white transition hover:bg-violet-800 disabled:opacity-60"
           >
             {loading === "success" ? <Loader2 className="h-5 w-5 animate-spin" /> : <CheckCircle2 className="h-5 w-5" />}
-            {isWalletTopup ? "تأیید شارژ کیف پول" : walletPlan.gatewayAmount === 0 && useWallet ? "پرداخت از کیف پول" : "تأیید پرداخت"}
-          </button>
-          <button
-            type="button"
-            onClick={() => pay("failed")}
-            disabled={loading !== "" || !selectedGateway || invalidTarget}
-            className="inline-flex h-13 items-center justify-center gap-2 rounded-2xl border-2 border-rose-200 bg-white py-3.5 text-sm font-black text-rose-600 transition hover:bg-rose-50 disabled:opacity-60"
-          >
-            {loading === "failed" ? <Loader2 className="h-5 w-5 animate-spin" /> : <XCircle className="h-5 w-5" />}
-            پرداخت ناموفق
+            {isWalletTopup
+              ? "ادامه و شارژ کیف پول"
+              : walletPlan.gatewayAmount === 0 && useWallet
+                ? "پرداخت از کیف پول"
+                : "ادامه و پرداخت"}
           </button>
         </div>
 
         <p className="mt-5 text-center text-[11px] font-bold leading-6 text-slate-400">
-          {isWalletTopup ? "درگاه آزمایشی جابه‌جایی بانکی ندارد، اما شارژ موفق روی موجودی کیف پول اثر می‌گذارد." : "درگاه آزمایشی جابه‌جایی بانکی ندارد، اما پرداخت کیف پول و سفارش روی داده‌های آزمایشی اثر می‌گذارند."}
+          درگاه‌های این صفحه از تنظیمات فعال سامانه خوانده می‌شوند؛ با اتصال هر درگاه بانکی جدید، همان‌جا به فهرست انتخاب اضافه می‌شود.
         </p>
       </section>
       {addressModalOpen && rewardInfo?.requiresShipping ? (

@@ -86,7 +86,7 @@ export default function PaymentReceipt({
   };
 
   const deliveryText = useMemo(() => {
-    const receiptKind = isDemo ? "رسید آزمایشی" : "رسید پرداخت";
+    const receiptKind = "رسید پرداخت";
     if (email && mobile) return `${receiptKind} در حساب شما ذخیره شد؛ ارسال ایمیل یا پیامک انجام نشده است.`;
     if (email) return `${receiptKind} در حساب شما ذخیره شد؛ ارسال ایمیل انجام نشده است.`;
     if (mobile) return `${receiptKind} در حساب شما ذخیره شد؛ ارسال پیامک انجام نشده است.`;
@@ -189,7 +189,7 @@ export default function PaymentReceipt({
               </div>
 
               <p className="mx-auto mt-5 max-w-2xl text-sm font-bold leading-7 text-slate-600 md:mx-0 md:text-[13px] lg:whitespace-nowrap lg:text-base lg:leading-8">
-                شبیه‌سازی پرداخت تکمیل شد؛ تراکنش بانکی انجام نشده است.
+                پرداخت ثبت شد و جزئیات آن در این رسید قابل مشاهده است.
               </p>
 
               <p className="mx-auto mt-2 max-w-2xl text-sm font-bold leading-7 text-slate-500 md:mx-0 md:text-[13px] lg:whitespace-nowrap lg:text-base lg:leading-8">
@@ -318,10 +318,10 @@ export default function PaymentReceipt({
                 </div>
 
                 <div>
-                  <h2 className="text-xl font-black text-violet-700">{isDemo ? "ثبت آزمایشی پرداخت" : "ثبت پرداخت"}</h2>
+                  <h2 className="text-xl font-black text-violet-700">ثبت پرداخت</h2>
                   <p className="mt-3 text-sm font-bold leading-7 text-slate-500 sm:text-base">
                     {isDemo
-                      ? "این رسید مربوط به درگاه آزمایشی رواج است؛ رکورد برای آزمودن جریان سفارش و پیگیری داخل سامانه ثبت شده است."
+                      ? "این رسید از مسیر درگاه انتخاب‌شده صادر شده و برای پیگیری داخل سامانه نگهداری می‌شود."
                       : "این رسید از روی تراکنش ثبت‌شده در رواج صادر شده و جزئیات منبع پرداخت را نشان می‌دهد."}
                   </p>
                 </div>

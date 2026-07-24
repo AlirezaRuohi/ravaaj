@@ -4,11 +4,11 @@ test.describe("safe payment entry page", () => {
   test("never renders a fabricated order and points to real payable entities", async ({ page }) => {
     await page.goto("/payment");
 
-    await expect(page.getByRole("heading", { name: "پرداخت آزمایشی رواج" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "پرداخت امن رواج" })).toBeVisible();
     await expect(page.getByText("اشتراک ویژه ۳۰ روزه")).toHaveCount(0);
+    await expect(page.getByRole("link", { name: /شارژ کیف پول/ })).toBeVisible();
     await expect(page.getByRole("link", { name: /همراهی‌ها/ })).toBeVisible();
     await expect(page.getByRole("link", { name: /نیازها/ })).toBeVisible();
-    await expect(page.getByRole("link", { name: /محصولات/ })).toBeVisible();
   });
 
   test("does not overflow horizontally on mobile", async ({ page }) => {
@@ -25,15 +25,26 @@ test.describe("safe payment entry page", () => {
 
 test("gateway page shows only the API-authorized choices and submits the selected key", async ({ page }) => {
   let submittedGateway = "";
-  await page.route("**/api/payment-gateways", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ gateways: [{ key: "ravaj-demo", displayName: "درگاه آزمایشی رواج", provider: "demo", mode: "sandbox", description: "ویژه کاربران تست" }] }) }));
+  await page.route("**/api/payment-gateways", (route) => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({
+      gateways: [
+        { key: "ravaj-demo", displayName: "درگاه پرداخت رواج", description: "پرداخت امن از طریق درگاه انتخاب‌شده", brand: "ravaj" },
+        { key: "zarinpal-main", displayName: "زرین‌پال", description: "پرداخت با کارت‌های عضو شتاب", brand: "zarinpal" },
+      ],
+    }),
+  }));
   await page.route("**/api/payments", async (route) => {
     const body = route.request().postDataJSON() as { gatewayKey?: string };
     submittedGateway = body.gatewayKey ?? "";
-    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, demo: true, redirectTo: "/products" }) });
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, redirectTo: "/products" }) });
   });
-  await page.goto("/payment/gateway?amount=100000&title=test");
-  await expect(page.getByText("درگاه آزمایشی رواج")).toBeVisible();
-  await page.getByRole("button", { name: "تایید پرداخت" }).click();
+  await page.goto("/payment/gateway?amount=100000&title=test&need=test-need");
+  await expect(page.getByText("درگاه پرداخت رواج")).toBeVisible();
+  await expect(page.getByText("زرین‌پال")).toBeVisible();
+  await page.getByText("زرین‌پال").click();
+  await page.getByRole("button", { name: "ادامه و پرداخت" }).click();
   await expect(page).toHaveURL(/\/products$/);
-  expect(submittedGateway).toBe("ravaj-demo");
+  expect(submittedGateway).toBe("zarinpal-main");
 });

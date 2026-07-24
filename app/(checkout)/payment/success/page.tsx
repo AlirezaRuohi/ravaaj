@@ -12,8 +12,8 @@ const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://rawag.ir";
 const pageUrl = `${siteUrl}/payment/success`;
 
 export const metadata: Metadata = {
-  title: "شبیه‌سازی پرداخت | رواج",
-  description: "نتیجه شبیه‌سازی پرداخت در محیط آزمایشی رواج؛ بدون جابه‌جایی بانکی و ثبت سفارش واقعی.",
+  title: "پرداخت موفق | رواج",
+  description: "نتیجه پرداخت ثبت‌شده در رواج و دسترسی به رسید و جزئیات سفارش.",
   alternates: {
     canonical: "/payment/success"
   },
@@ -28,8 +28,8 @@ export const metadata: Metadata = {
     }
   },
   openGraph: {
-    title: "شبیه‌سازی پرداخت | رواج",
-    description: "نتیجه شبیه‌سازی پرداخت بدون جابه‌جایی بانکی.",
+    title: "پرداخت موفق | رواج",
+    description: "نتیجه پرداخت ثبت‌شده و رسید آن در رواج.",
     url: "/payment/success",
     siteName: "رواج",
     locale: "fa_IR",
@@ -45,8 +45,8 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "شبیه‌سازی پرداخت | رواج",
-    description: "نتیجه شبیه‌سازی پرداخت بدون جابه‌جایی بانکی.",
+    title: "پرداخت موفق | رواج",
+    description: "نتیجه پرداخت ثبت‌شده و رسید آن در رواج.",
     images: ["/payment/payment-success-og.webp"]
   }
 };
@@ -58,8 +58,8 @@ const jsonLd = {
       "@type": "WebPage",
       "@id": `${pageUrl}#webpage`,
       url: pageUrl,
-      name: "شبیه‌سازی پرداخت",
-      description: "صفحه نتیجه شبیه‌سازی پرداخت؛ بدون تراکنش بانکی.",
+      name: "پرداخت موفق",
+      description: "صفحه نتیجه پرداخت و دسترسی به رسید ثبت‌شده.",
       inLanguage: "fa-IR",
       isPartOf: {
         "@type": "WebSite",
@@ -81,7 +81,7 @@ const jsonLd = {
         {
           "@type": "ListItem",
           position: 2,
-          name: "شبیه‌سازی پرداخت",
+          name: "پرداخت موفق",
           item: pageUrl
         }
       ]

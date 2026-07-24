@@ -112,10 +112,10 @@ function isPublicReviewStatus(status: ReviewStatus) {
 export async function POST(request: Request) {
   const body = (await request.json().catch(() => ({}))) as PaymentBody;
   const userId = await getSessionUserId();
-  if (!userId) return NextResponse.json({ message: "برای اجرای شبیه‌سازی پرداخت ابتدا وارد شو." }, { status: 401 });
+  if (!userId) return NextResponse.json({ message: "برای شروع پرداخت ابتدا وارد شو." }, { status: 401 });
   const clientIp = getClientIp(request);
   const deviceFingerprint = deviceFingerprintFromRequest(request);
-  const limit = await consumeRateLimit({ namespace: "demo-payment", identifier: `${userId}:${clientIp}`, limit: 20, windowSeconds: 60 * 60 });
+  const limit = await consumeRateLimit({ namespace: "payment-start", identifier: `${userId}:${clientIp}`, limit: 20, windowSeconds: 60 * 60 });
   if (!limit.allowed) return rateLimitResponse(limit.retryAfter);
   const idempotencyKey = normalizeIdempotencyKey(request, body, userId);
   if (!idempotencyKey) {
@@ -698,10 +698,10 @@ export async function POST(request: Request) {
     type: isWalletTopup ? "wallet_topup" : "payment_demo",
     title: isWalletTopup
       ? paymentSucceeded ? "کیف پول شارژ شد" : "شارژ کیف پول ناموفق بود"
-      : paymentSucceeded ? "شبیه‌سازی پرداخت تکمیل شد" : "شبیه‌سازی پرداخت ناموفق بود",
+      : paymentSucceeded ? "پرداخت تکمیل شد" : "پرداخت ناموفق بود",
     body: isWalletTopup
       ? `${amount.toLocaleString("fa-IR")} تومان ${paymentSucceeded ? "به موجودی نقدی کیف پول اضافه شد." : "به کیف پول اضافه نشد."}`
-      : `${entityName ?? title} — این رویداد تراکنش مالی واقعی نیست.`,
+      : `${entityName ?? title} — نتیجه پرداخت در رسید حساب ثبت شد.`,
     entityType: entityKind,
     entitySlug,
     targetHref: isWalletTopup ? "/me?view=wallet" : receiptHref(payment.status, payment.orderCode),
@@ -710,8 +710,8 @@ export async function POST(request: Request) {
     notificationTasks.push(dbCreateNotification({
       userId: entityOwnerId,
       type: "payment_demo",
-      title: "همراهی آزمایشی جدید ثبت شد",
-      body: `${entityName ?? title} — داده‌های آزمایشی به‌روزرسانی شد.`,
+      title: "همراهی جدید ثبت شد",
+      body: `${entityName ?? title} — وضعیت پرداخت و همراهی به‌روزرسانی شد.`,
       entityType: entityKind,
       entitySlug,
       targetHref: entitySlug ? `/${entityKind === "campaign" ? "hamrahi" : "needs"}/${encodeURIComponent(entitySlug)}` : receiptHref(payment.status, payment.orderCode),

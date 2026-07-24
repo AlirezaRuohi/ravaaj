@@ -5,7 +5,12 @@ import { prisma } from "@/lib/db/prisma";
 import { getAdminSession } from "@/lib/auth/admin-auth";
 import { hasPermission } from "@/lib/auth/admin-rbac";
 import { writeAdminAudit } from "@/lib/admin/audit-service";
-import { PAYMENT_GATEWAY_PROVIDERS, gatewayProviderImplemented } from "@/lib/payments/gateways";
+import {
+  PAYMENT_GATEWAY_PROVIDERS,
+  gatewayProviderImplemented,
+  gatewayProviderSupportsMode,
+  getPaymentGatewayProviderDefinition,
+} from "@/lib/payments/gateways";
 import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
 
 export const dynamic = "force-dynamic";
@@ -32,8 +37,7 @@ function parseInput(body: GatewayInput) {
   const displayName = clean(body.displayName, 100);
   const provider = clean(body.provider, 30).toLowerCase();
   const requestedMode = clean(body.mode, 20) === "live" ? "live" : "sandbox";
-  // Provider آزمایشی هرگز نباید در UI یا گزارش‌ها به‌عنوان درگاه واقعی برچسب بخورد.
-  const mode = provider === "demo" ? "sandbox" : requestedMode;
+  const mode = requestedMode;
   const accessMode = clean(body.accessMode, 30) === "authenticated" ? "authenticated" : "allowlist";
   const active = body.active === true;
   const allowedUserIds = Array.isArray(body.allowedUserIds)
@@ -42,6 +46,7 @@ function parseInput(body: GatewayInput) {
   if (!/^[a-z0-9][a-z0-9-]{2,39}$/.test(key)) return { error: "کلید درگاه باید ۳ تا ۴۰ نویسه انگلیسی، عدد یا خط تیره باشد." } as const;
   if (displayName.length < 3) return { error: "نام نمایشی درگاه را کامل وارد کن." } as const;
   if (!PAYMENT_GATEWAY_PROVIDERS.includes(provider as (typeof PAYMENT_GATEWAY_PROVIDERS)[number])) return { error: "Provider درگاه پشتیبانی نمی‌شود." } as const;
+  if (!gatewayProviderSupportsMode(provider, mode)) return { error: "حالت انتخاب‌شده برای این Provider پشتیبانی نمی‌شود." } as const;
   if (active && !gatewayProviderImplemented(provider)) return { error: "Adapter این Provider هنوز پیاده‌سازی نشده و نمی‌تواند فعال شود." } as const;
   if (active && accessMode === "allowlist" && allowedUserIds.length === 0) return { error: "برای درگاه محدود، حداقل یک کاربر مجاز انتخاب کن." } as const;
   return { data: { key, displayName, provider, mode, description: clean(body.description, 500) || null, active, accessMode, sortOrder: Math.max(0, Math.min(10_000, Number(body.sortOrder) || 0)), allowedUserIds } } as const;
@@ -96,7 +101,11 @@ export async function POST(request: Request) {
   if (!(await allAllowedUsersExist(parsed.data.allowedUserIds))) return NextResponse.json({ message: "یک یا چند کاربر انتخاب‌شده معتبر نیستند." }, { status: 400 });
   try {
     const gateway = await prisma.$transaction(async (tx) => {
-      const created = await tx.paymentGateway.create({ data: { key: parsed.data.key, displayName: parsed.data.displayName, provider: parsed.data.provider, mode: parsed.data.mode, description: parsed.data.description, active: parsed.data.active, accessMode: parsed.data.accessMode, sortOrder: parsed.data.sortOrder, metadata: { adapterReady: gatewayProviderImplemented(parsed.data.provider) } } });
+      const created = await tx.paymentGateway.create({ data: { key: parsed.data.key, displayName: parsed.data.displayName, provider: parsed.data.provider, mode: parsed.data.mode, description: parsed.data.description, active: parsed.data.active, accessMode: parsed.data.accessMode, sortOrder: parsed.data.sortOrder, metadata: {
+          adapterReady: gatewayProviderImplemented(parsed.data.provider),
+          providerLabel: getPaymentGatewayProviderDefinition(parsed.data.provider)?.label ?? parsed.data.provider,
+          brand: getPaymentGatewayProviderDefinition(parsed.data.provider)?.brand ?? parsed.data.provider,
+        } } });
       if (parsed.data.allowedUserIds.length) await tx.paymentGatewayAccess.createMany({ data: parsed.data.allowedUserIds.map((userId) => ({ id: `PGA-${crypto.randomUUID()}`, gatewayId: created.id, userId })), skipDuplicates: true });
       return created;
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
@@ -124,7 +133,11 @@ export async function PATCH(request: Request) {
   let gateway;
   try {
     gateway = await prisma.$transaction(async (tx) => {
-      const updated = await tx.paymentGateway.update({ where: { id }, data: { key: parsed.data.key, displayName: parsed.data.displayName, provider: parsed.data.provider, mode: parsed.data.mode, description: parsed.data.description, active: parsed.data.active, accessMode: parsed.data.accessMode, sortOrder: parsed.data.sortOrder, metadata: { adapterReady: gatewayProviderImplemented(parsed.data.provider) } } });
+      const updated = await tx.paymentGateway.update({ where: { id }, data: { key: parsed.data.key, displayName: parsed.data.displayName, provider: parsed.data.provider, mode: parsed.data.mode, description: parsed.data.description, active: parsed.data.active, accessMode: parsed.data.accessMode, sortOrder: parsed.data.sortOrder, metadata: {
+          adapterReady: gatewayProviderImplemented(parsed.data.provider),
+          providerLabel: getPaymentGatewayProviderDefinition(parsed.data.provider)?.label ?? parsed.data.provider,
+          brand: getPaymentGatewayProviderDefinition(parsed.data.provider)?.brand ?? parsed.data.provider,
+        } } });
       await tx.paymentGatewayAccess.deleteMany({ where: { gatewayId: id } });
       if (parsed.data.allowedUserIds.length) await tx.paymentGatewayAccess.createMany({ data: parsed.data.allowedUserIds.map((userId) => ({ id: `PGA-${crypto.randomUUID()}`, gatewayId: id, userId })), skipDuplicates: true });
       return updated;

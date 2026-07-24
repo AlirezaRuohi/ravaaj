@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db/prisma";
 import { redis } from "@/lib/redis";
 import { getSmsIrConfig } from "@/lib/communications/sms-ir-config";
 import { ensureDailyMaintenanceCheckpoint } from "@/lib/maintenance/checkpoint";
+import { IMPLEMENTED_PAYMENT_GATEWAY_PROVIDERS } from "@/lib/payments/gateways";
 
 export const dynamic = "force-dynamic";
 
@@ -160,7 +161,7 @@ async function buildReadiness() {
       }),
       3_000,
     ),
-    withTimeout(prisma.paymentGateway.count({ where: { active: true, provider: "demo" } }), 3_000),
+    withTimeout(prisma.paymentGateway.count({ where: { active: true, provider: { in: [...IMPLEMENTED_PAYMENT_GATEWAY_PROVIDERS] }, accessMode: "authenticated" } }), 3_000),
     withTimeout(
       prisma.adminUser.count({ where: { status: "active", mfaEnabled: false } }),
       3_000,
@@ -230,7 +231,7 @@ async function buildReadiness() {
     paymentGatewayRegistry: {
       ok: activeGateways.status === "fulfilled" && activeGateways.value > 0,
       required: production,
-      message: "هیچ درگاه آزمایشی فعالی ثبت نشده یا Migration رجیستری درگاه اجرا نشده است.",
+      message: "هیچ درگاه پرداخت فعال و قابل استفاده‌ای برای کاربران واردشده ثبت نشده است.",
     },
     sessionSecret: {
       ok: configured(process.env.SESSION_SECRET, 32),

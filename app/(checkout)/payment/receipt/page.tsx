@@ -8,9 +8,9 @@ import { serializeJsonLd } from "@/lib/seo/json-ld";
 
 export const dynamic = "force-dynamic";
 
-const pageTitle = "رسید شبیه‌سازی پرداخت | رواج";
+const pageTitle = "رسید پرداخت | رواج";
 const pageDescription =
-  "رسید شبیه‌سازی پرداخت در رواج؛ این رسید سند بانکی یا سفارش واقعی نیست.";
+  "رسید پرداخت ثبت‌شده در رواج با جزئیات مبلغ، روش پرداخت و شناسه پیگیری.";
 
 export const metadata: Metadata = {
   title: pageTitle,
