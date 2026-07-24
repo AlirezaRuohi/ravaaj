@@ -722,7 +722,29 @@ export async function POST(request: Request) {
       }
     }
     if (code === "P2034") return NextResponse.json({ message: "ثبت هم‌زمان دیگری انجام شد؛ دوباره تلاش کن." }, { status: 409 });
-    throw error;
+
+    const requestId = crypto.randomUUID();
+    console.error("[payments] unexpected payment failure", {
+      requestId,
+      userId,
+      campaignSlug: clean(body.campaignSlug, 160) || null,
+      rewardId: clean(body.rewardId, 160) || null,
+      needSlug: clean(body.needSlug, 160) || null,
+      gatewayKey: clean(body.gatewayKey, 80) || null,
+      amount,
+      code: code || null,
+      constraint: error && typeof error === "object" && "constraint" in error
+        ? String(error.constraint)
+        : null,
+      error,
+    });
+    return NextResponse.json(
+      {
+        message: "ثبت پرداخت به خطای موقت خورد. دوباره تلاش کن؛ اگر ادامه داشت، کد پیگیری را برای پشتیبانی بفرست.",
+        requestId,
+      },
+      { status: 500 },
+    );
   }
 
   const paymentSucceeded = payment.status === PaymentStatus.success;

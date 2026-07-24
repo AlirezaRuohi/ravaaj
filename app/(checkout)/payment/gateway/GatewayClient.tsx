@@ -30,6 +30,19 @@ export type GatewayInitialParams = {
   attempt?: string;
 };
 
+async function readJsonResponse(response: Response): Promise<Record<string, unknown>> {
+  const body = await response.text();
+  if (!body.trim()) return {};
+  try {
+    const parsed = JSON.parse(body) as unknown;
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+      ? parsed as Record<string, unknown>
+      : {};
+  } catch {
+    return {};
+  }
+}
+
 export default function GatewayClient({ initialParams }: { initialParams: GatewayInitialParams }) {
   const campaignSlug = initialParams.campaign || "";
   const rewardId = initialParams.reward || "";
@@ -202,10 +215,19 @@ export default function GatewayClient({ initialParams }: { initialParams: Gatewa
         body: payload,
       });
       responseReceived = true;
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.message || "ثبت پرداخت ناموفق بود.");
+      const data = await readJsonResponse(res);
+      if (!res.ok) {
+        const message = typeof data.message === "string" && data.message.trim()
+          ? data.message
+          : `ثبت پرداخت با خطای سرور روبه‌رو شد (کد ${res.status}).`;
+        const requestId = typeof data.requestId === "string" && data.requestId.trim()
+          ? ` کد پیگیری: ${data.requestId}`
+          : "";
+        throw new Error(`${message}${requestId}`);
+      }
       retryableAttempt.current = null;
-      window.location.href = data.redirectTo || (decision === "success" ? "/payment/success" : "/payment/failed");
+      const redirectTo = typeof data.redirectTo === "string" ? data.redirectTo : "";
+      window.location.href = redirectTo || (decision === "success" ? "/payment/success" : "/payment/failed");
     } catch (cause) {
       // A real HTTP response is definitive; only fetch/network failures keep the
       // key for retry. Changing the decision or form body also creates a new key.
