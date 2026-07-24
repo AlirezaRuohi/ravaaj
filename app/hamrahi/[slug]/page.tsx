@@ -852,11 +852,10 @@ function Tabs({ activeTab, onTabClick }: { activeTab: string; onTabClick: (id: s
   );
 }
 
-function SupportPackages({ selectedPackage, onSelect, campaignSlug, campaignTitle, packages, paymentEnabled = false, paymentUnavailableLabel = "پرداخت هنوز فعال نیست" }: { selectedPackage: string; onSelect: (id: string) => void; campaignSlug?: string; campaignTitle?: string; packages?: SupportPackage[]; paymentEnabled?: boolean; paymentUnavailableLabel?: string }) {
-  const goToPayment = (price: string, packageTitle: string, rewardId: string) => {
+function SupportPackages({ selectedPackage, onSelect, campaignSlug, packages, paymentEnabled = false, paymentUnavailableLabel = "پرداخت هنوز فعال نیست" }: { selectedPackage: string; onSelect: (id: string) => void; campaignSlug?: string; packages?: SupportPackage[]; paymentEnabled?: boolean; paymentUnavailableLabel?: string }) {
+  const goToPayment = (rewardId: string) => {
     if (!campaignSlug) return;
-    const title = `همراهی ${campaignTitle ?? ""} — ${packageTitle}`.trim();
-    window.location.href = `/payment/gateway?amount=${encodeURIComponent(price)}&title=${encodeURIComponent(title)}&campaign=${encodeURIComponent(campaignSlug)}&reward=${encodeURIComponent(rewardId)}`;
+    window.location.href = `/payment/gateway?campaign=${encodeURIComponent(campaignSlug)}&reward=${encodeURIComponent(rewardId)}`;
   };
   const availablePackages = packages ?? [];
   const [showAllGifts, setShowAllGifts] = useState(false);
@@ -896,7 +895,7 @@ function SupportPackages({ selectedPackage, onSelect, campaignSlug, campaignTitl
       <AnimatedButton
         icon={ArrowLeft}
         variant="solid"
-        onClick={() => paymentEnabled && goToPayment(selectedItem.price, selectedItem.title, selectedItem.id)}
+        onClick={() => paymentEnabled && goToPayment(selectedItem.id)}
         disabled={!paymentEnabled || selectedItem.soldOut}
         className="w-full sm:w-auto sm:min-w-[210px]"
       >
@@ -2037,7 +2036,6 @@ function PersistentDecisionSections({
   selectedPackage,
   onSelectPackage,
   campaignSlug,
-  campaignTitle,
   packages,
   paymentEnabled,
   paymentUnavailableLabel,
@@ -2045,14 +2043,13 @@ function PersistentDecisionSections({
   selectedPackage: string;
   onSelectPackage: (id: string) => void;
   campaignSlug?: string;
-  campaignTitle?: string;
   packages?: SupportPackage[];
   paymentEnabled?: boolean;
   paymentUnavailableLabel?: string;
 }) {
   return (
     <div className="space-y-6" dir="rtl">
-      <SupportPackages selectedPackage={selectedPackage} onSelect={onSelectPackage} campaignSlug={campaignSlug} campaignTitle={campaignTitle} packages={packages} paymentEnabled={paymentEnabled} paymentUnavailableLabel={paymentUnavailableLabel} />
+      <SupportPackages selectedPackage={selectedPackage} onSelect={onSelectPackage} campaignSlug={campaignSlug} packages={packages} paymentEnabled={paymentEnabled} paymentUnavailableLabel={paymentUnavailableLabel} />
     </div>
   );
 }
@@ -2205,7 +2202,7 @@ function HamrahiDetailFunctionalPageContent() {
         <LinkedCampaignContext item={item} />
         <Tabs activeTab={activeTab} onTabClick={handleTabClick} />
         <ActiveTabPanel activeTab={activeTab} slug={item.slug} supporters={supporters} youSupport={youSupport} campaign={item} />
-        <PersistentDecisionSections selectedPackage={selectedPackage} onSelectPackage={setSelectedPackage} campaignSlug={item.slug} campaignTitle={item.title} packages={liveSupportPackages} paymentEnabled={paymentOpen} paymentUnavailableLabel={paymentUnavailableLabel} />
+        <PersistentDecisionSections selectedPackage={selectedPackage} onSelectPackage={setSelectedPackage} campaignSlug={item.slug} packages={liveSupportPackages} paymentEnabled={paymentOpen} paymentUnavailableLabel={paymentUnavailableLabel} />
         <QuestionsSection slug={item.slug} isOwner={false} fundingModel={item.fundingModel} refundPolicy={item.refundPolicy} />
         <FinalCta title={item.title} paymentOpen={paymentOpen} hasPackages={liveSupportPackages.length > 0} />
       </div>

@@ -167,6 +167,7 @@ export async function POST(request: Request) {
   const paymentPurpose = isWalletTopup ? PaymentPurpose.wallet_topup : hasCampaignTarget ? PaymentPurpose.campaign_support : PaymentPurpose.need_support;
   let verifiedTopupAttempt: ReturnType<typeof verifyWalletTopupAttemptToken> = null;
   let campaignSettlementVerified = false;
+  let amountLockedByTarget = false;
   let shippingDetails = {
     savedAddressId: clean(body.savedAddressId, 120) || null,
     recipientName: clean(body.recipientName, 120),
@@ -281,13 +282,11 @@ export async function POST(request: Request) {
 
     campaignId = campaign.id;
     if (reward.id === "open-support") {
-      const requestedAmount = toNumber(body.amount ?? body.amountLabel);
-      if (requestedAmount < reward.amount) return NextResponse.json({ message: `مبلغ حمایت آزاد باید حداقل ${reward.amount.toLocaleString("fa-IR")} تومان باشد.` }, { status: 400 });
-      if (requestedAmount > CAMPAIGN_PAYMENT_MAX) return NextResponse.json({ message: "مبلغ هر پرداخت نمی‌تواند بیشتر از یک میلیارد تومان باشد." }, { status: 400 });
-      amount = requestedAmount;
+      amount = reward.amount;
     } else {
       amount = reward.amount + Math.max(0, reward.shippingCost ?? 0);
     }
+    amountLockedByTarget = true;
     title = `همراهی ${campaign.title} — ${reward.title}`;
     entityKind = "campaign";
     entitySlug = campaign.slug;
@@ -304,7 +303,12 @@ export async function POST(request: Request) {
     title = `حمایت از نیاز «${need.title}»`;
   }
   if (!isWalletTopup && (!entityKind || !entitySlug)) return NextResponse.json({ message: "پرداخت فقط باید از یک نیاز یا همراهی معتبر آغاز شود." }, { status: 400 });
-  if (amount < CAMPAIGN_PAYMENT_MIN || amount > CAMPAIGN_PAYMENT_MAX) return NextResponse.json({ message: "مبلغ پرداخت باید بین ۱۰ هزار تا یک میلیارد تومان باشد." }, { status: 400 });
+  if (amount <= 0 || amount > CAMPAIGN_PAYMENT_MAX) {
+    return NextResponse.json({ message: "مبلغ پرداخت انتخاب‌شده معتبر نیست." }, { status: 400 });
+  }
+  if (!amountLockedByTarget && amount < CAMPAIGN_PAYMENT_MIN) {
+    return NextResponse.json({ message: "مبلغ پرداخت باید حداقل ۱۰ هزار تومان باشد." }, { status: 400 });
+  }
 
   const walletSnapshot = isWalletTopup ? null : await getWalletSnapshot(userId);
   const walletPreview = isWalletTopup
@@ -387,7 +391,7 @@ export async function POST(request: Request) {
             : {};
           const currentOpenSupportAllowed = Boolean(currentMeta.allowOpenSupport) || parseCampaignAmount(currentMeta.minPledge) > 0;
           const currentOpenSupportMinimum = parseCampaignAmount(currentMeta.openSupportMinAmount ?? currentMeta.minPledge);
-          if (!currentOpenSupportAllowed || currentOpenSupportMinimum !== reward.amount || amount < currentOpenSupportMinimum || amount > CAMPAIGN_PAYMENT_MAX) {
+          if (!currentOpenSupportAllowed || currentOpenSupportMinimum !== reward.amount || amount !== currentOpenSupportMinimum) {
             throw new PaymentTargetChangedError();
           }
         } else if (reward) {

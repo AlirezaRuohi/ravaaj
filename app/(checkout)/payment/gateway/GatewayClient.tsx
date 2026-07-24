@@ -31,14 +31,14 @@ export type GatewayInitialParams = {
 };
 
 export default function GatewayClient({ initialParams }: { initialParams: GatewayInitialParams }) {
-  const amount = initialParams.amount || "۵۲۰,۰۰۰ تومان";
-  const title = initialParams.title || "پرداخت سفارش رواج";
-  const orderReference = initialParams.order || "";
   const campaignSlug = initialParams.campaign || "";
   const rewardId = initialParams.reward || "";
   const needSlug = initialParams.need || "";
   const purpose = initialParams.purpose || "";
   const topupAttempt = initialParams.attempt || "";
+  const amount = initialParams.amount || (campaignSlug ? "" : "۵۲۰,۰۰۰ تومان");
+  const title = initialParams.title || (campaignSlug ? "" : "پرداخت سفارش رواج");
+  const orderReference = initialParams.order || "";
   const isWalletTopup = purpose === "wallet_topup";
   const invalidTarget = !campaignSlug && !needSlug && !isWalletTopup;
   const [verifiedAmount, setVerifiedAmount] = useState(amount);
@@ -59,7 +59,7 @@ export default function GatewayClient({ initialParams }: { initialParams: Gatewa
   const [saveShippingAddress, setSaveShippingAddress] = useState(false);
   const [addressModalOpen, setAddressModalOpen] = useState(false);
   const [savedAddresses, setSavedAddresses] = useState<SavedAddress[]>([]);
-  const [rewardInfo, setRewardInfo] = useState<{ title: string; kind: string; requiresShipping: boolean; addressRequired: boolean; deliveryEstimate?: string | null; isOpenSupport?: boolean; minimumAmount?: number | null; baseAmount?: number; shippingCost?: number; perUserLimit?: number | null; pickupInstructions?: string | null } | null>(null);
+  const [rewardInfo, setRewardInfo] = useState<{ title: string; kind: string; requiresShipping: boolean; addressRequired: boolean; deliveryEstimate?: string | null; isOpenSupport?: boolean; amountEditable?: false; baseAmount?: number; shippingCost?: number; perUserLimit?: number | null; pickupInstructions?: string | null } | null>(null);
   const [error, setError] = useState(() => invalidTarget ? "پرداخت فقط از صفحه یک نیاز یا همراهی قابل شروع است." : "");
   const [gateways, setGateways] = useState<Array<{ key: string; displayName: string; description: string | null; brand: string | null; mode?: "sandbox" | "live" }>>([]);
   const [gatewayError, setGatewayError] = useState("");
@@ -140,6 +140,7 @@ export default function GatewayClient({ initialParams }: { initialParams: Gatewa
   const successNeedsGateway = isWalletTopup || walletPlan.gatewayAmount > 0;
   const walletHasBalance = !walletLoading && Number(wallet?.availableTotal ?? 0) > 0;
   const showWalletSection = !isWalletTopup && walletAllowed && walletHasBalance;
+  const campaignCheckoutLoading = Boolean(campaignSlug && rewardId && !rewardInfo && !error);
 
   function applySavedAddress(address: SavedAddress) {
     setAddressMode("saved");
@@ -169,12 +170,9 @@ export default function GatewayClient({ initialParams }: { initialParams: Gatewa
 
   async function pay(decision: "success" | "failed") {
     if (invalidTarget) { setError("پرداخت فقط از صفحه یک نیاز یا همراهی قابل شروع است."); return; }
+    if (campaignSlug && rewardId && !rewardInfo) { setError("مبلغ این سطح همراهی هنوز از سرور دریافت نشده است؛ چند لحظه دیگر دوباره تلاش کن."); return; }
     const decisionNeedsGateway = decision === "failed" || successNeedsGateway;
     if (decisionNeedsGateway && !selectedGateway) { setError("برای بخش بانکی پرداخت، یک درگاه انتخاب کن."); return; }
-    if (decision === "success" && rewardInfo?.isOpenSupport) {
-      const requestedAmount = Number(verifiedAmount.replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit))).replace(/\D/g, ""));
-      if (requestedAmount < Number(rewardInfo.minimumAmount ?? 0)) { setError(`مبلغ حمایت آزاد باید حداقل ${Number(rewardInfo.minimumAmount ?? 0).toLocaleString("fa-IR")} تومان باشد.`); return; }
-    }
     if (decision === "success" && rewardInfo?.requiresShipping) {
       if (recipientName.trim().length < 3) { setError("نام گیرنده را کامل وارد کن."); return; }
       if (!/^(?:98|0)?9\d{9}$/.test(recipientPhone.replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit))).replace(/\D/g, ""))) { setError("شماره همراه گیرنده معتبر نیست."); return; }
@@ -305,7 +303,7 @@ export default function GatewayClient({ initialParams }: { initialParams: Gatewa
               aria-labelledby="payment-amount-title"
             >
               <p id="payment-amount-title" className="text-xs font-black text-slate-500">مبلغ قابل پرداخت</p>
-              <p className="mt-1 text-2xl font-black text-violet-700 sm:text-3xl">{verifiedAmount}</p>
+              <p className="mt-1 text-2xl font-black text-violet-700 sm:text-3xl">{verifiedAmount || "در حال دریافت مبلغ…"}</p>
               {rewardInfo && !rewardInfo.isOpenSupport && Number(rewardInfo.shippingCost ?? 0) > 0 ? (
                 <div className="mx-auto mt-2 max-w-xs rounded-xl bg-white/80 px-3 py-2 text-[11px] font-bold text-slate-500 ring-1 ring-violet-100">
                   <div className="flex justify-between"><span>مبلغ سطح</span><span>{Number(rewardInfo.baseAmount ?? 0).toLocaleString("fa-IR")} تومان</span></div>
@@ -313,20 +311,9 @@ export default function GatewayClient({ initialParams }: { initialParams: Gatewa
                 </div>
               ) : null}
               {rewardInfo?.isOpenSupport ? (
-                <label className="mx-auto mt-2 block max-w-xs text-right text-xs font-black text-slate-600">
-                  مبلغ حمایت
-                  <input
-                    value={verifiedAmount.replace(/[^۰-۹0-9]/g, "")}
-                    onChange={(event) => {
-                      const digits = event.target.value.replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit))).replace(/\D/g, "").slice(0, 10);
-                      setVerifiedAmount(digits ? `${Number(digits).toLocaleString("fa-IR")} تومان` : "");
-                    }}
-                    inputMode="numeric"
-                    dir="ltr"
-                    className="mt-1 h-10 w-full rounded-xl border border-violet-100 bg-white px-3 text-center text-sm font-black outline-none focus:border-violet-400"
-                  />
-                  <span className="mt-1 block text-center text-[10px] font-bold text-slate-400">حداقل {Number(rewardInfo.minimumAmount ?? 0).toLocaleString("fa-IR")} تومان</span>
-                </label>
+                <p className="mx-auto mt-2 max-w-xs rounded-xl bg-white/80 px-3 py-2 text-[11px] font-bold text-slate-500 ring-1 ring-violet-100">
+                  مبلغ این انتخاب از همان باکس همراهی خوانده شده و قابل تغییر نیست.
+                </p>
               ) : null}
               <p className="mt-2 line-clamp-2 text-xs font-bold leading-6 text-slate-600 sm:text-sm">{verifiedTitle}</p>
               {orderReference ? <p className="mt-1 text-[11px] font-bold text-slate-400" dir="ltr">{orderReference}</p> : null}
@@ -415,7 +402,7 @@ export default function GatewayClient({ initialParams }: { initialParams: Gatewa
         <button
           type="button"
           onClick={() => pay("success")}
-          disabled={loading !== "" || (successNeedsGateway && !selectedGateway) || invalidTarget}
+          disabled={loading !== "" || campaignCheckoutLoading || (successNeedsGateway && !selectedGateway) || invalidTarget}
           className="mt-4 inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-violet-700 px-5 text-sm font-black text-white transition hover:bg-violet-800 disabled:opacity-60"
         >
           {loading === "success" ? <Loader2 className="h-5 w-5 animate-spin" /> : <CheckCircle2 className="h-5 w-5" />}
