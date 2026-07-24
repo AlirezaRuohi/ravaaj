@@ -80,6 +80,22 @@ function HeaderPopover({
   );
 }
 
+function dashboardPaymentNotificationHref(targetHref: string | null | undefined): string | null {
+  const raw = targetHref?.trim();
+  if (!raw?.startsWith("/") || raw.startsWith("//")) return null;
+
+  try {
+    const parsed = new URL(raw, "https://ravaj.local");
+    if (!["/payment/success", "/payment/failed", "/payment/receipt"].includes(parsed.pathname)) return null;
+    const orderCode = parsed.searchParams.get("order")?.trim();
+    return orderCode
+      ? `/me?view=payments&payment=${encodeURIComponent(orderCode)}`
+      : "/me?view=payments";
+  } catch {
+    return null;
+  }
+}
+
 type RavajHeaderProps = {
   className?: string;
   onSearch?: (value: string) => void;
@@ -287,6 +303,8 @@ export default function RavajHeader({
       .catch(() => {});
   };
   const notifHref = (n: HeaderNotif) => {
+    const paymentDashboardHref = dashboardPaymentNotificationHref(n.targetHref);
+    if (paymentDashboardHref) return paymentDashboardHref;
     if (n.targetHref) return n.targetHref;
     if (notificationViewKey(n) === "wallet") return "/me?view=wallet";
     if (notificationViewKey(n) === "payments") return "/me?view=payments";
@@ -303,7 +321,7 @@ export default function RavajHeader({
     if (view === "messages") return "مشاهده گفت‌وگو";
     if (view === "wallet") return "مشاهده کیف پول";
     if (view === "invite") return "مشاهده دعوت‌ها";
-    if (view === "payments") return "مشاهده پرداخت و رسید";
+    if (view === "payments") return "مشاهده پرداخت‌ها و رسیدها";
     if (n.entityType === "campaign") return "مشاهده همراهی";
     if (n.entityType === "product") return "مشاهده محصول";
     if (n.entityType === "need") return "مشاهده نیاز یا ایده";

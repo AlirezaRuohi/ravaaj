@@ -759,7 +759,7 @@ export async function POST(request: Request) {
       : `${entityName ?? title} — نتیجه پرداخت در رسید حساب ثبت شد.`,
     entityType: entityKind,
     entitySlug,
-    targetHref: isWalletTopup ? "/me?view=wallet" : receiptHref(payment.status, payment.orderCode),
+    targetHref: isWalletTopup ? "/me?view=wallet" : `/me?view=payments&payment=${encodeURIComponent(payment.orderCode)}`,
   })];
   if (paymentSucceeded && entityOwnerId && entityOwnerId !== userId) {
     notificationTasks.push(dbCreateNotification({

@@ -263,7 +263,7 @@ async function registerSupport(p: Payload, ctx: OperationContext): Promise<Opera
       body: transactionResult.entityName,
       entityType: entityKind,
       entitySlug: transactionResult.entitySlug,
-      targetHref: `/payment/success?order=${encodeURIComponent(transactionResult.payment.orderCode)}`,
+      targetHref: `/me?view=payments&payment=${encodeURIComponent(transactionResult.payment.orderCode)}`,
       dedupeKey: `manual-support:${transactionResult.payment.id}:${user.id}`,
     })]);
   }
@@ -462,7 +462,7 @@ async function confirmExternalRefund(p: Payload, ctx: OperationContext): Promise
       type: "payment_refunded",
       title: "بازپرداخت ثبت شد",
       body: `بازپرداخت ${faMoney(outcome.payment.amount)} با مرجع ${reference} ثبت شد.`,
-      targetHref: `/payment/receipt?order=${encodeURIComponent(outcome.payment.orderCode)}`,
+      targetHref: `/me?view=payments&payment=${encodeURIComponent(outcome.payment.orderCode)}`,
       dedupeKey: `external-refund:${outcome.payment.id}:${reference}`,
     })]);
   }

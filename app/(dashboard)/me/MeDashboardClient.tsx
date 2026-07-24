@@ -7594,13 +7594,29 @@ type TopbarNotif = {
   createdAt: string;
 };
 
+function dashboardPaymentNotificationHref(targetHref: string | null | undefined): string | null {
+  const raw = targetHref?.trim();
+  if (!raw?.startsWith("/") || raw.startsWith("//")) return null;
+
+  try {
+    const parsed = new URL(raw, "https://ravaj.local");
+    if (!["/payment/success", "/payment/failed", "/payment/receipt"].includes(parsed.pathname)) return null;
+    const orderCode = parsed.searchParams.get("order")?.trim();
+    return orderCode
+      ? `/me?view=payments&payment=${encodeURIComponent(orderCode)}`
+      : "/me?view=payments";
+  } catch {
+    return null;
+  }
+}
+
 function notificationActionLabel(notification: TopbarNotif): string {
   const view = notificationViewKey(notification);
   if (view === "support") return "مشاهده تیکت پشتیبانی";
   if (view === "messages") return "مشاهده گفت‌وگو";
   if (view === "wallet") return "مشاهده کیف پول";
   if (view === "invite") return "مشاهده دعوت‌ها";
-  if (view === "payments") return "مشاهده پرداخت و رسید";
+  if (view === "payments") return "مشاهده پرداخت‌ها و رسیدها";
   if (view === "badges") return "مشاهده پاداش‌ها و نشان‌ها";
   if (view === "reminders") return "مشاهده یادآورها";
   if (view === "campaign-tracking" || notification.entityType === "campaign") return "مشاهده همراهی";
@@ -7719,6 +7735,11 @@ function DashboardTopbar({
       .catch(() => {});
 
     const view = notificationViewKey(n);
+    const paymentDashboardHref = dashboardPaymentNotificationHref(n.targetHref);
+    if (paymentDashboardHref) {
+      window.location.assign(paymentDashboardHref);
+      return;
+    }
     if (n.targetHref?.startsWith("/")) {
       window.location.assign(n.targetHref);
       return;
