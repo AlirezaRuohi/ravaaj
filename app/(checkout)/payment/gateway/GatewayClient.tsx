@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useSearchParams } from "next/navigation";
 import { CheckCircle2, CreditCard, EyeOff, Globe2, Loader2, MapPin, ShieldCheck, Truck, UserRound, WalletCards, X } from "lucide-react";
 import { IRAN_PROVINCES, citiesForProvince } from "@/lib/iran-locations";
 import { BeautifulLocationSelect } from "@/components/forms/BeautifulLocationSelect";
@@ -19,16 +18,26 @@ type SavedAddress = {
   isDefault: boolean;
 };
 
-export default function GatewayClient() {
-  const sp = useSearchParams();
-  const amount = sp.get("amount") || "۵۲۰,۰۰۰ تومان";
-  const title = sp.get("title") || "پرداخت سفارش رواج";
-  const orderReference = sp.get("order") || "";
-  const campaignSlug = sp.get("campaign") || "";
-  const rewardId = sp.get("reward") || "";
-  const needSlug = sp.get("need") || "";
-  const purpose = sp.get("purpose") || "";
-  const topupAttempt = sp.get("attempt") || "";
+export type GatewayInitialParams = {
+  amount?: string;
+  title?: string;
+  order?: string;
+  campaign?: string;
+  reward?: string;
+  need?: string;
+  purpose?: string;
+  attempt?: string;
+};
+
+export default function GatewayClient({ initialParams }: { initialParams: GatewayInitialParams }) {
+  const amount = initialParams.amount || "۵۲۰,۰۰۰ تومان";
+  const title = initialParams.title || "پرداخت سفارش رواج";
+  const orderReference = initialParams.order || "";
+  const campaignSlug = initialParams.campaign || "";
+  const rewardId = initialParams.reward || "";
+  const needSlug = initialParams.need || "";
+  const purpose = initialParams.purpose || "";
+  const topupAttempt = initialParams.attempt || "";
   const isWalletTopup = purpose === "wallet_topup";
   const invalidTarget = !campaignSlug && !needSlug && !isWalletTopup;
   const [verifiedAmount, setVerifiedAmount] = useState(amount);
