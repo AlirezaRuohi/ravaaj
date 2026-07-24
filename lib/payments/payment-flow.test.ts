@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { PaymentStatus } from "@prisma/client";
 import { isEffectivePayment } from "./policy";
-import { gatewayProviderImplemented } from "./gateways";
+import { campaignGatewayCanProcess, gatewayProviderImplemented } from "./gateways";
 
 test("successful demo payments intentionally participate in acceptance-test data", () => {
   assert.equal(isEffectivePayment({ status: PaymentStatus.success }), true);
@@ -16,12 +16,25 @@ test("only implemented gateway adapters can be activated", () => {
   assert.equal(gatewayProviderImplemented("custom"), false);
 });
 
+
+test("sandbox gateways can exercise campaign checkout while live money remains settlement-gated", () => {
+  const campaign = {
+    lifecycleStatus: "active",
+    paymentEnabled: false,
+    endAt: new Date(Date.now() + 60_000),
+    metadata: { enablePaymentsOnPublish: true },
+  };
+  assert.equal(campaignGatewayCanProcess({ mode: "sandbox" }, campaign, false), true);
+  assert.equal(campaignGatewayCanProcess({ mode: "live" }, campaign, false), false);
+  assert.equal(campaignGatewayCanProcess({ mode: "live" }, { ...campaign, paymentEnabled: true }, true), true);
+});
+
 test("payment route enforces gateway authorization and valid payment targets", () => {
   const route = readFileSync(new URL("../../app/api/payments/route.ts", import.meta.url), "utf8");
   const landing = readFileSync(new URL("../../app/(checkout)/payment/page.tsx", import.meta.url), "utf8");
   assert.match(route, /getAuthorizedPaymentGateway/);
   assert.match(route, /gatewayId:\s*gateway\?\.id\s*\?\?\s*null/);
-  assert.match(route, /mock:\s*Boolean\(gateway\)/);
+  assert.match(route, /mock:\s*sandboxGateway/);
   assert.match(route, /campaignOrder\.create/);
   assert.match(route, /willing_to_pay/);
   assert.match(route, /پرداخت فقط باید از یک نیاز یا همراهی معتبر آغاز شود/);

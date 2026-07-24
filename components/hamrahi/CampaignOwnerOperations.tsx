@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Loader2, RefreshCw } from "lucide-react";
-import type { HamrahiSummary } from "@/lib/ravaj-hamrahi";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 
 export type OwnerCampaignOrder = {
@@ -38,7 +37,7 @@ const statusOptions = [
   ["no_fulfillment_required", "بدون نیاز به تحویل"],
 ] as const;
 
-export function CampaignOwnerOperations({ campaign }: { campaign: HamrahiSummary }) {
+export function CampaignOwnerOperations({ campaign }: { campaign: { slug: string; lifecycleStatus?: string } }) {
   const [orders, setOrders] = useState<OwnerCampaignOrder[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -128,7 +127,7 @@ export function CampaignOwnerOperations({ campaign }: { campaign: HamrahiSummary
   }
 
   return (
-    <section className="section-card rounded-[2rem] border border-violet-100 bg-white p-4 shadow-[0_18px_55px_rgba(76,29,149,0.055)] sm:p-6" dir="rtl">
+    <section id="campaign-orders-management" className="section-card scroll-mt-24 rounded-[2rem] border border-violet-100 bg-white p-4 shadow-[0_18px_55px_rgba(76,29,149,0.055)] sm:p-6" dir="rtl">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div><p className="text-xs font-black text-violet-600">عملیات سازنده</p><h2 className="mt-1 text-xl font-black text-slate-950">سفارش‌ها و وضعیت تحویل</h2><p className="mt-1 text-xs font-bold text-slate-500">{total.toLocaleString("fa-IR")} سفارش در این فیلتر</p></div>
         <div className="flex flex-wrap items-center gap-2">

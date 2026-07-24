@@ -11,9 +11,7 @@ import { useParams } from "next/navigation";
 import type { HamrahiSummary } from "@/lib/ravaj-hamrahi";
 import { useEntityInteraction } from "@/lib/hooks/useEntityInteraction";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
-import { CampaignMediaManager } from "@/components/hamrahi/CampaignMediaManager";
 import { CampaignOverview } from "@/components/hamrahi/CampaignOverview";
-import { CampaignOwnerOperations } from "@/components/hamrahi/CampaignOwnerOperations";
 import { ResilientImage } from "@/components/media/ResilientImage";
 import { EntityBreadcrumb } from "@/components/shared/EntityBreadcrumb";
 import { CampaignDiscussions, QuestionsSection, RoadmapSection, UpdatesSection } from "@/components/hamrahi/CampaignCommunitySections";
@@ -447,7 +445,7 @@ function MediaGallery({ items = [] }: { items?: HamrahiMediaItem[] }) {
                 <div>
                   <ImageIcon className="mx-auto h-10 w-10 text-violet-300" />
                   <p className="mt-3 text-sm font-black text-white">هنوز رسانه‌ای منتشر نشده است</p>
-                  <p className="mt-1 text-xs font-bold leading-6 text-violet-200/70">سازنده می‌تواند از بخش مدیریت تصویر یا ویدیو اضافه کند.</p>
+                  <p className="mt-1 text-xs font-bold leading-6 text-violet-200/70">رسانه‌های این همراهی پس از انتشار در همین بخش نمایش داده می‌شوند.</p>
                 </div>
               </div>
             </div>
@@ -2023,14 +2021,14 @@ function RavajInteractionStyles() {
 }
 
 
-export function ActiveTabPanel({ activeTab, slug, supporters, youSupport, isOwner, campaign }: { activeTab: string; slug?: string; supporters?: CampaignSupportersData | null; youSupport?: boolean; isOwner?: boolean; campaign?: HamrahiSummary }) {
+export function ActiveTabPanel({ activeTab, slug, supporters, youSupport, campaign }: { activeTab: string; slug?: string; supporters?: CampaignSupportersData | null; youSupport?: boolean; campaign?: HamrahiSummary }) {
   return (
     <div id="tab-panel" className="tab-panel" dir="rtl">
       {activeTab === "intro" && campaign ? <CampaignOverview item={campaign} /> : null}
       {activeTab === "supporters" ? <SupportersSection slug={slug} liveSupporters={supporters} youSupport={youSupport} /> : null}
-      {activeTab === "roadmap" ? <RoadmapSection slug={slug} isOwner={isOwner} /> : null}
-      {activeTab === "updates" ? <UpdatesSection slug={slug} isOwner={isOwner} /> : null}
-      {activeTab === "discussions" && slug ? <CampaignDiscussions slug={slug} isOwner={isOwner} initialClosed={Boolean(campaign?.discussionsClosed)} /> : null}
+      {activeTab === "roadmap" ? <RoadmapSection slug={slug} isOwner={false} /> : null}
+      {activeTab === "updates" ? <UpdatesSection slug={slug} isOwner={false} /> : null}
+      {activeTab === "discussions" && slug ? <CampaignDiscussions slug={slug} isOwner={false} initialClosed={Boolean(campaign?.discussionsClosed)} /> : null}
     </div>
   );
 }
@@ -2067,7 +2065,7 @@ function HamrahiDetailFunctionalPageContent() {
   const [interactionSeed, setInteractionSeed] = useState<{ state?: { save: boolean; support: boolean; follow: boolean; vote: boolean }; loggedIn?: boolean } | undefined>(undefined);
   const [rank, setRank] = useState<{ rank: number; total: number } | null>(null);
   const [supporters, setSupporters] = useState<CampaignSupportersData | null>(null);
-  const [isOwner, setIsOwner] = useState(false);
+  const [paymentGatewayAvailable, setPaymentGatewayAvailable] = useState(false);
   const [youSupport, setYouSupport] = useState(false);
   const [activeTab, setActiveTab] = useState<string>("intro");
   const [selectedPackage, setSelectedPackage] = useState("");
@@ -2101,7 +2099,7 @@ function HamrahiDetailFunctionalPageContent() {
         setRank(d?.rank ?? null);
         setSupporters(d?.supporters ?? null);
         setYouSupport(Boolean(d?.interaction?.state?.support));
-        setIsOwner(Boolean(d?.isOwner));
+        setPaymentGatewayAvailable(Boolean(d?.paymentGatewayAvailable));
       })
       .catch((cause) => {
         if (!active) return;
@@ -2169,7 +2167,7 @@ function HamrahiDetailFunctionalPageContent() {
 
   const liveMediaItems = mediaItemsFromCampaign(item);
   const liveSupportPackages = supportPackagesFromCampaign(item);
-  const paymentOpen = Boolean(item.lifecycleStatus === "active" && item.paymentEnabled && item.daysLeft > 0 && item.goal > 0);
+  const paymentOpen = Boolean(item.lifecycleStatus === "active" && paymentGatewayAvailable && item.daysLeft > 0 && item.goal > 0);
   const paymentUnavailableLabel = (() => {
     if (item.lifecycleStatus === "stop_requested") return "دریافت همراهی تا بررسی درخواست توقف بسته است";
     if (item.lifecycleStatus === "paused") return "دریافت همراهی متوقف شده است";
@@ -2177,7 +2175,8 @@ function HamrahiDetailFunctionalPageContent() {
     if (item.lifecycleStatus === "failed") return "این همراهی بدون رسیدن به هدف پایان یافته است";
     if (["ended", "archived"].includes(item.lifecycleStatus || "") || item.daysLeft <= 0) return "مهلت همراهی پایان یافته است";
     if (["draft", "pending_review", "scheduled"].includes(item.lifecycleStatus || "")) return "این همراهی هنوز برای پرداخت عمومی فعال نشده است";
-    return "پرداخت هنوز فعال نیست";
+    if (!paymentGatewayAvailable) return "درگاه فعالی برای پرداخت این همراهی در دسترس نیست";
+    return "پرداخت این همراهی در دسترس نیست";
   })();
 
   return (
@@ -2204,12 +2203,10 @@ function HamrahiDetailFunctionalPageContent() {
 
         <ProgressStrip item={item} rank={rank} supporters={supporters} youSupport={youSupport} />
         <LinkedCampaignContext item={item} />
-        {isOwner ? <CampaignOwnerOperations campaign={item} /> : null}
-        {isOwner ? <CampaignMediaManager slug={item.slug} initialItems={liveMediaItems} onChange={(media) => setItem((current) => current ? { ...current, gallery: media } : current)} /> : null}
         <Tabs activeTab={activeTab} onTabClick={handleTabClick} />
-        <ActiveTabPanel activeTab={activeTab} slug={item.slug} supporters={supporters} youSupport={youSupport} isOwner={isOwner} campaign={item} />
+        <ActiveTabPanel activeTab={activeTab} slug={item.slug} supporters={supporters} youSupport={youSupport} campaign={item} />
         <PersistentDecisionSections selectedPackage={selectedPackage} onSelectPackage={setSelectedPackage} campaignSlug={item.slug} campaignTitle={item.title} packages={liveSupportPackages} paymentEnabled={paymentOpen} paymentUnavailableLabel={paymentUnavailableLabel} />
-        <QuestionsSection slug={item.slug} isOwner={isOwner} fundingModel={item.fundingModel} refundPolicy={item.refundPolicy} />
+        <QuestionsSection slug={item.slug} isOwner={false} fundingModel={item.fundingModel} refundPolicy={item.refundPolicy} />
         <FinalCta title={item.title} paymentOpen={paymentOpen} hasPackages={liveSupportPackages.length > 0} />
       </div>
     </main>

@@ -9,7 +9,7 @@ import { CAMPAIGN_PAYMENT_MAX, CAMPAIGN_PAYMENT_MIN } from "@/lib/campaign-rules
 import { IRAN_PROVINCES, citiesForProvince, formatIranLocation, parseIranLocation } from "@/lib/iran-locations";
 import { CAMPAIGN_CURRENCY, canAcceptCampaignPayment, normalizePrivacyMode } from "@/lib/campaign-finance";
 import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
-import { getAuthorizedPaymentGateway } from "@/lib/payments/gateways";
+import { campaignGatewayCanProcess, campaignWalletCanProcess, getAuthorizedPaymentGateway } from "@/lib/payments/gateways";
 import { reconcileCampaignFinancials, reconcileNeedFinancials } from "@/lib/payments/reconciliation";
 import { isCreatorSettlementVerified } from "@/lib/campaign-settlement";
 import { getWalletSnapshot, reserveWalletForPayment, WalletGatewayRequiredError, WalletBalanceChangedError } from "@/lib/wallet/service";
@@ -166,6 +166,7 @@ export async function POST(request: Request) {
   let entityOwnerId: string | null = null;
   const paymentPurpose = isWalletTopup ? PaymentPurpose.wallet_topup : hasCampaignTarget ? PaymentPurpose.campaign_support : PaymentPurpose.need_support;
   let verifiedTopupAttempt: ReturnType<typeof verifyWalletTopupAttemptToken> = null;
+  let campaignSettlementVerified = false;
   let shippingDetails = {
     savedAddressId: clean(body.savedAddressId, 120) || null,
     recipientName: clean(body.recipientName, 120),
@@ -216,14 +217,12 @@ export async function POST(request: Request) {
     if (!campaign || (campaign.status !== ReviewStatus.approved && campaign.status !== ReviewStatus.published)) {
       return NextResponse.json({ message: "این همراهی برای پرداخت در دسترس نیست." }, { status: 404 });
     }
-    const paymentAccess = canAcceptCampaignPayment({ lifecycleStatus: campaign.lifecycleStatus, paymentEnabled: campaign.paymentEnabled, endAt: campaign.endAt });
-    if (!paymentAccess.ok) return NextResponse.json({ message: paymentAccess.reason }, { status: 409 });
+    const lifecycleAccess = canAcceptCampaignPayment({ lifecycleStatus: campaign.lifecycleStatus, paymentEnabled: true, endAt: campaign.endAt });
+    if (!lifecycleAccess.ok) return NextResponse.json({ message: lifecycleAccess.reason }, { status: 409 });
     const creator = campaign.creatorId
       ? await prisma.creator.findUnique({ where: { userId: campaign.creatorId }, select: { metadata: true } })
       : null;
-    if (!isCreatorSettlementVerified(creator?.metadata)) {
-      return NextResponse.json({ message: "دریافت وجه این همراهی تا تأیید حساب تسویه سازنده متوقف است." }, { status: 409 });
-    }
+    campaignSettlementVerified = isCreatorSettlementVerified(creator?.metadata);
     const meta = campaign.metadata && typeof campaign.metadata === "object" && !Array.isArray(campaign.metadata)
       ? campaign.metadata as Record<string, unknown>
       : {};
@@ -317,9 +316,28 @@ export async function POST(request: Request) {
     : null;
   if (gatewayRequired && !gateway) return NextResponse.json({ message: "برای بخش بانکی پرداخت، یک درگاه مجاز انتخاب کن." }, { status: 403 });
 
+  if (campaign) {
+    const gatewayAllowed = gateway
+      ? campaignGatewayCanProcess(gateway, campaign, campaignSettlementVerified)
+      : campaignWalletCanProcess(campaign, campaignSettlementVerified);
+    if (!gatewayAllowed) {
+      return NextResponse.json({
+        message: gateway?.mode === "sandbox"
+          ? "پرداخت این همراهی در وضعیت فعلی از این درگاه قابل انجام نیست."
+          : "پرداخت عملیاتی این همراهی تا تأیید حساب تسویه سازنده در دسترس نیست.",
+      }, { status: 409 });
+    }
+    if (gateway?.mode === "sandbox" && body.useWallet) {
+      return NextResponse.json({ message: "در این نوع پرداخت نمی‌توان از موجودی کیف پول استفاده کرد." }, { status: 409 });
+    }
+  }
+
   const payer = userId ? await prisma.user.findUnique({ where: { id: userId }, select: { name: true, phone: true } }) : null;
-  const orderCode = `${isWalletTopup ? "RVJ-WALLET" : "RVJ-DEMO"}-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(12).toString("hex").toUpperCase()}`;
-  const gatewayReference = gateway ? `MOCK-${crypto.randomBytes(8).toString("hex").toUpperCase()}` : `WALLET-${crypto.randomBytes(8).toString("hex").toUpperCase()}`;
+  const sandboxGateway = gateway?.mode === "sandbox";
+  const orderCode = `${isWalletTopup ? "RVJ-WALLET" : "RVJ-PAY"}-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(12).toString("hex").toUpperCase()}`;
+  const gatewayReference = gateway
+    ? `${sandboxGateway ? "SBX" : "PAY"}-${crypto.randomBytes(8).toString("hex").toUpperCase()}`
+    : `WALLET-${crypto.randomBytes(8).toString("hex").toUpperCase()}`;
   const privacyMode = normalizePrivacyMode(body.privacyMode);
   const displayName = privacyMode === "display_name" ? clean(body.publicDisplayName, 80) : privacyMode === "public" ? clean(payer?.name, 80) : null;
 
@@ -348,15 +366,20 @@ export async function POST(request: Request) {
         const currentCreator = currentCampaign.creatorId
           ? await tx.creator.findUnique({ where: { userId: currentCampaign.creatorId }, select: { metadata: true } })
           : null;
-        if (!isCreatorSettlementVerified(currentCreator?.metadata)) {
-          throw new PaymentTargetChangedError("دریافت وجه این همراهی تا تأیید حساب تسویه سازنده متوقف است.");
+        const currentSettlementVerified = isCreatorSettlementVerified(currentCreator?.metadata);
+        const currentGatewayAllowed = gateway
+          ? campaignGatewayCanProcess(gateway, currentCampaign, currentSettlementVerified)
+          : campaignWalletCanProcess(currentCampaign, currentSettlementVerified);
+        if (!currentGatewayAllowed) {
+          throw new PaymentTargetChangedError(
+            gateway?.mode === "sandbox"
+              ? "پرداخت این همراهی در وضعیت فعلی از این درگاه قابل انجام نیست."
+              : "دریافت وجه عملیاتی این همراهی تا تأیید حساب تسویه سازنده متوقف است.",
+          );
         }
-        const currentAccess = canAcceptCampaignPayment({
-          lifecycleStatus: currentCampaign.lifecycleStatus,
-          paymentEnabled: currentCampaign.paymentEnabled,
-          endAt: currentCampaign.endAt,
-        });
-        if (!currentAccess.ok) throw new PaymentTargetChangedError(currentAccess.reason);
+        if (gateway?.mode === "sandbox" && body.useWallet) {
+          throw new PaymentTargetChangedError("در این نوع پرداخت نمی‌توان از موجودی کیف پول استفاده کرد.");
+        }
 
         if (reward?.id === "open-support") {
           const currentMeta = currentCampaign.metadata && typeof currentCampaign.metadata === "object" && !Array.isArray(currentCampaign.metadata)
@@ -468,17 +491,23 @@ export async function POST(request: Request) {
           currency: CAMPAIGN_CURRENCY,
           status: gateway ? PaymentStatus.pending_gateway : PaymentStatus.created,
           purpose: paymentPurpose,
-          method: gateway ? PaymentMethod.mock_gateway : PaymentMethod.wallet,
-          mock: Boolean(gateway),
+          method: gateway
+            ? sandboxGateway
+              ? PaymentMethod.mock_gateway
+              : walletPreview.walletAmount > 0
+                ? PaymentMethod.mixed
+                : PaymentMethod.gateway
+            : PaymentMethod.wallet,
+          mock: sandboxGateway,
           gatewayRef: gatewayReference,
           userId,
           campaignId,
           needId,
           gatewayId: gateway?.id ?? null,
           metadata: {
-            demoOnly: Boolean(gateway),
-            paymentMode: gateway ? "demo" : "wallet",
-            affectsTestData: true,
+            demoOnly: sandboxGateway,
+            paymentMode: sandboxGateway ? "sandbox" : gateway ? "gateway" : "wallet",
+            affectsTestData: sandboxGateway,
             gatewayKey: gateway?.key ?? null,
             gatewayName: gateway?.displayName ?? null,
             gatewayProvider: gateway?.provider ?? null,
@@ -720,5 +749,5 @@ export async function POST(request: Request) {
   // شکست اعلان نباید نتیجه پرداخت ثبت‌شده و قابل تکرار را به خطای ۵۰۰ تبدیل کند.
   await Promise.allSettled(notificationTasks);
 
-  return NextResponse.json({ ok: true, demo: Boolean(gateway), orderCode: payment.orderCode, status: payment.status, redirectTo: receiptHref(payment.status, payment.orderCode) });
+  return NextResponse.json({ ok: true, demo: sandboxGateway, orderCode: payment.orderCode, status: payment.status, redirectTo: receiptHref(payment.status, payment.orderCode) });
 }

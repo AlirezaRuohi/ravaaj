@@ -6,6 +6,8 @@ import { getSessionUserId } from "@/lib/auth/session";
 import { getAdminSession } from "@/lib/auth/admin-auth";
 import { decodeSlug } from "@/lib/slugify";
 import { prisma } from "@/lib/db/prisma";
+import { isCreatorSettlementVerified } from "@/lib/campaign-settlement";
+import { listAvailablePaymentGateways } from "@/lib/payments/gateways";
 
 export const dynamic = "force-dynamic";
 
@@ -31,15 +33,31 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
     return NextResponse.json({ error: "این همراهی خصوصی، متوقف یا در انتظار انتشار است.", code: "private" }, { status: 403 });
   }
 
-  const [counts, state, rank, supporters] = await Promise.all([
+  const campaignPaymentContext = await prisma.campaign.findUnique({
+    where: { slug },
+    select: {
+      lifecycleStatus: true,
+      paymentEnabled: true,
+      endAt: true,
+      metadata: true,
+      creator: { select: { creator: { select: { metadata: true } } } },
+    },
+  });
+  const settlementVerified = isCreatorSettlementVerified(campaignPaymentContext?.creator?.creator?.metadata);
+
+  const [counts, state, rank, supporters, paymentGateways] = await Promise.all([
     getEntityCounts("campaign", slug),
     userId ? getEntityState(userId, "campaign", slug) : Promise.resolve(undefined),
     getCampaignRank(slug),
     dbGetCampaignSupporters(slug, { limit: 14, userId, isAdmin }),
+    campaignPaymentContext
+      ? listAvailablePaymentGateways(userId, { campaign: campaignPaymentContext, settlementVerified })
+      : Promise.resolve([]),
   ]);
 
   return NextResponse.json({
     item: viewer.item,
+    paymentGatewayAvailable: paymentGateways.length > 0,
     interaction: { state, counts, loggedIn: Boolean(userId) },
     rank,
     supporters,

@@ -4,6 +4,9 @@
 
 
 import { RuntimeImage } from "@/components/media/RuntimeImage";
+import { CampaignOwnerOperations } from "@/components/hamrahi/CampaignOwnerOperations";
+import { CampaignMediaManager, type CampaignMediaManagerItem } from "@/components/hamrahi/CampaignMediaManager";
+import { QuestionsSection, RoadmapSection } from "@/components/hamrahi/CampaignCommunitySections";
 import Link from "next/link";
 
 import { type ReactNode, useEffect, useMemo, useState } from "react";
@@ -236,10 +239,13 @@ type MyCampaign = {
   gift: string;
   image: string;
   campaignType?: string;
+  fundingModel?: string;
+  refundPolicy?: string;
   durationDays: number;
   whyNow?: string;
   risks?: string;
   mediaCount: number;
+  gallery?: CampaignMediaManagerItem[];
   rewardCount: number;
   type: string;
   status: string;
@@ -439,7 +445,7 @@ function CampaignManageDetail({ item, onBack, onEdit, onDelete }: { item: MyCamp
             <aside className="space-y-3">
               <div className="rounded-3xl border border-emerald-100 bg-emerald-50/60 p-4">
                 <div className="flex items-start gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-white text-emerald-600 ring-1 ring-emerald-100"><PackageCheck className="h-5 w-5" /></span><div><p className="text-xs font-black text-emerald-800">تحویل سفارش‌ها</p><p className="mt-1 text-[11px] font-bold leading-5 text-emerald-700/75">هر پرداخت وضعیت، گیرنده و کد رهگیری مستقل دارد.</p></div></div>
-                <Link href={`/hamrahi/${encodeURIComponent(item.slug)}#hamrahi-top`} className="mt-3 inline-flex h-10 w-full items-center justify-center rounded-2xl bg-emerald-600 px-3 text-[10px] font-black text-white">مدیریت {toFa(item.orderCount ?? 0)} سفارش</Link>
+                <button type="button" onClick={() => document.getElementById("campaign-orders-management")?.scrollIntoView({ behavior: "smooth", block: "start" })} className="mt-3 inline-flex h-10 w-full items-center justify-center rounded-2xl bg-emerald-600 px-3 text-[10px] font-black text-white">مدیریت {toFa(item.orderCount ?? 0)} سفارش</button>
               </div>
               <div className="grid gap-2 sm:grid-cols-3 xl:grid-cols-1">
                 {isLive ? <Link href={`/hamrahi/${encodeURIComponent(item.slug)}`} className="inline-flex h-11 items-center justify-center gap-2 rounded-2xl bg-gradient-to-l from-violet-700 to-violet-600 px-4 text-[11px] font-black text-white transition hover:-translate-y-0.5"><ArrowLeft className="h-4 w-4" /> مشاهده صفحه عمومی</Link> : null}
@@ -450,6 +456,11 @@ function CampaignManageDetail({ item, onBack, onEdit, onDelete }: { item: MyCamp
           </div>
         </div>
       </section>
+
+      <CampaignOwnerOperations campaign={item} />
+      <CampaignMediaManager slug={item.slug} initialItems={item.gallery ?? []} />
+      <RoadmapSection slug={item.slug} isOwner />
+      <QuestionsSection slug={item.slug} isOwner fundingModel={item.fundingModel} refundPolicy={item.refundPolicy} />
 
       {/* ثبتِ آپدیتِ مسیر ساخت (سازنده می‌نویسد، همراهان می‌بینند) */}
       <SectionShell title="آپدیت‌های مسیر ساخت" subtitle="یک گزارش از پیشرفت بنویس تا روی صفحهٔ همراهی به همراهان نشان داده شود." action="" icon={Bell}>

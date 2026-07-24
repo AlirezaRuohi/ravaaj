@@ -28,7 +28,7 @@ export async function GET() {
     const entitySlug = p.campaign?.slug ?? p.need?.slug ?? null;
     const entityName = p.purpose === "wallet_topup" ? "شارژ کیف پول" : p.campaign?.title ?? p.need?.title ?? null;
     const allocation = Object.fromEntries(p.allocations.map((row) => [row.source, row.amount])) as Record<string, number>;
-    const method = p.method === "wallet" ? "کیف پول رواج" : p.method === "mixed" ? "ترکیبی کیف پول و درگاه" : p.gateway?.displayName ?? (p.mock ? "درگاه آزمایشی رواج" : "پرداخت ثبت‌شده");
+    const method = p.method === "wallet" ? "کیف پول رواج" : p.method === "mixed" ? "ترکیبی کیف پول و درگاه" : p.gateway?.displayName ?? (p.mock ? "درگاه پرداخت رواج" : "پرداخت ثبت‌شده");
     return {
       orderCode: p.orderCode,
       title: p.title,

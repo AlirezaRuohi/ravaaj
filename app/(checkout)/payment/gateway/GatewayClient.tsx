@@ -51,11 +51,12 @@ export default function GatewayClient() {
   const [savedAddresses, setSavedAddresses] = useState<SavedAddress[]>([]);
   const [rewardInfo, setRewardInfo] = useState<{ title: string; kind: string; requiresShipping: boolean; addressRequired: boolean; deliveryEstimate?: string | null; isOpenSupport?: boolean; minimumAmount?: number | null; baseAmount?: number; shippingCost?: number; perUserLimit?: number | null; pickupInstructions?: string | null } | null>(null);
   const [error, setError] = useState(() => invalidTarget ? "پرداخت فقط از صفحه یک نیاز یا همراهی قابل شروع است." : "");
-  const [gateways, setGateways] = useState<Array<{ key: string; displayName: string; description: string | null; brand: string | null }>>([]);
+  const [gateways, setGateways] = useState<Array<{ key: string; displayName: string; description: string | null; brand: string | null; mode?: "sandbox" | "live" }>>([]);
   const [gatewayError, setGatewayError] = useState("");
   const [selectedGateway, setSelectedGateway] = useState("");
   const [gatewaysLoading, setGatewaysLoading] = useState(!invalidTarget);
   const [useWallet, setUseWallet] = useState(false);
+  const [walletAllowed, setWalletAllowed] = useState(!campaignSlug);
   const [wallet, setWallet] = useState<{ cashBalance: number; bonusBalance: number; reservedCash: number; reservedBonus: number; availableTotal: number } | null>(null);
   const [walletLoading, setWalletLoading] = useState(!invalidTarget);
   const retryableAttempt = useRef<{ decision: "success" | "failed"; key: string; payload: string } | null>(null);
@@ -64,7 +65,8 @@ export default function GatewayClient() {
     if (invalidTarget) {
       return;
     }
-    fetch("/api/payment-gateways", { credentials: "include", cache: "no-store" })
+    const gatewayQuery = campaignSlug ? `?campaign=${encodeURIComponent(campaignSlug)}` : "";
+    fetch(`/api/payment-gateways${gatewayQuery}`, { credentials: "include", cache: "no-store" })
       .then(async (response) => {
         const data = await response.json();
         if (!response.ok) throw new Error(data.message || "درگاه‌های پرداخت دریافت نشدند.");
@@ -74,7 +76,7 @@ export default function GatewayClient() {
       })
       .catch((cause) => setGatewayError(cause instanceof Error ? cause.message : "درگاه‌های پرداخت دریافت نشدند."))
       .finally(() => setGatewaysLoading(false));
-  }, [invalidTarget]);
+  }, [campaignSlug, invalidTarget]);
 
   useEffect(() => {
     if (invalidTarget) return;
@@ -97,6 +99,9 @@ export default function GatewayClient() {
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || "اطلاعات هدیه دریافت نشد.");
         setRewardInfo(data.reward ?? null);
+        const canUseWallet = data.walletAllowed !== false;
+        setWalletAllowed(canUseWallet);
+        if (!canUseWallet) setUseWallet(false);
         const addresses = Array.isArray(data.savedAddresses) ? data.savedAddresses as SavedAddress[] : data.savedAddress ? [data.savedAddress as SavedAddress] : [];
         setSavedAddresses(addresses);
         const saved = addresses.find((item) => item.isDefault) ?? addresses[0] ?? null;
@@ -121,7 +126,7 @@ export default function GatewayClient() {
   }, [campaignSlug, rewardId]);
 
   const totalAmountNumber = Number(verifiedAmount.replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit))).replace(/\D/g, "")) || 0;
-  const walletPlan = planWalletPayment(totalAmountNumber, wallet ?? { cashBalance: 0, bonusBalance: 0, reservedCash: 0, reservedBonus: 0 }, useWallet && !isWalletTopup);
+  const walletPlan = planWalletPayment(totalAmountNumber, wallet ?? { cashBalance: 0, bonusBalance: 0, reservedCash: 0, reservedBonus: 0 }, useWallet && walletAllowed && !isWalletTopup);
   const successNeedsGateway = isWalletTopup || walletPlan.gatewayAmount > 0;
 
   function applySavedAddress(address: SavedAddress) {
@@ -166,7 +171,7 @@ export default function GatewayClient() {
       const normalizedPostal = postalCode.replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit))).replace(/\D/g, "");
       if (normalizedPostal.length !== 10) { setError("کد پستی ۱۰ رقمی برای ارسال پستی الزامی است."); return; }
     }
-    const payload = JSON.stringify({ decision, attemptToken: topupAttempt || undefined, purpose: isWalletTopup ? "wallet_topup" : undefined, useWallet: useWallet && !isWalletTopup, gatewayKey: selectedGateway || undefined, amountLabel: verifiedAmount, title: verifiedTitle, orderReference, campaignSlug, rewardId, needSlug, privacyMode, hideAmount, publicDisplayName, recipientName, recipientPhone, shippingProvince, shippingCity, shippingAddress, postalCode, saveShippingAddress, savedAddressId: addressMode === "saved" ? selectedSavedAddressId : undefined, addressLabel });
+    const payload = JSON.stringify({ decision, attemptToken: topupAttempt || undefined, purpose: isWalletTopup ? "wallet_topup" : undefined, useWallet: useWallet && walletAllowed && !isWalletTopup, gatewayKey: selectedGateway || undefined, amountLabel: verifiedAmount, title: verifiedTitle, orderReference, campaignSlug, rewardId, needSlug, privacyMode, hideAmount, publicDisplayName, recipientName, recipientPhone, shippingProvince, shippingCity, shippingAddress, postalCode, saveShippingAddress, savedAddressId: addressMode === "saved" ? selectedSavedAddressId : undefined, addressLabel });
     // A deliberate new decision/body gets a fresh key. Only an ambiguous network
     // retry reuses the same key, so a lost response cannot create a duplicate.
     const previous = retryableAttempt.current;
@@ -210,7 +215,7 @@ export default function GatewayClient() {
             </div>
             <div>
               <p className="text-sm font-black text-slate-900">{isWalletTopup ? "شارژ کیف پول" : "انتخاب روش پرداخت"}</p>
-              <p className="text-[11px] font-bold text-amber-600">{isWalletTopup ? "پس از تأیید پرداخت، موجودی نقدی افزایش می‌یابد" : "می‌توانی از کیف پول و درگاه به‌صورت ترکیبی استفاده کنی"}</p>
+              <p className="text-[11px] font-bold text-amber-600">{isWalletTopup ? "پس از تأیید پرداخت، موجودی نقدی افزایش می‌یابد" : walletAllowed ? "می‌توانی از کیف پول و درگاه به‌صورت ترکیبی استفاده کنی" : "در این پرداخت فقط درگاه‌های قابل استفاده نمایش داده می‌شوند"}</p>
             </div>
           </div>
           <ShieldCheck className="h-6 w-6 text-emerald-500" />
@@ -224,8 +229,9 @@ export default function GatewayClient() {
             </div>
             <label className="mt-3 flex cursor-pointer items-center justify-between rounded-2xl bg-white p-3 ring-1 ring-violet-100">
               <span className="text-xs font-black text-slate-700">استفاده از موجودی کیف پول</span>
-              <input type="checkbox" checked={useWallet} onChange={(event) => setUseWallet(event.target.checked)} disabled={!wallet || wallet.availableTotal <= 0} className="h-4 w-4 accent-violet-700" />
+              <input type="checkbox" checked={useWallet} onChange={(event) => setUseWallet(event.target.checked)} disabled={!walletAllowed || !wallet || wallet.availableTotal <= 0} className="h-4 w-4 accent-violet-700" />
             </label>
+            {!walletAllowed ? <p className="mt-3 rounded-2xl bg-amber-50 px-3 py-2 text-[11px] font-bold leading-6 text-amber-700">استفاده از موجودی کیف پول برای این همراهی تا آماده‌شدن تسویه عملیاتی در دسترس نیست؛ پرداخت از درگاه ادامه پیدا می‌کند.</p> : null}
             {useWallet ? <div className="mt-3 space-y-1 rounded-2xl bg-white px-3 py-2 text-[11px] font-bold text-slate-500 ring-1 ring-violet-100">
               <div className="flex justify-between"><span>اعتبار هدیه</span><span>{walletPlan.bonusAmount.toLocaleString("fa-IR")} تومان</span></div>
               <div className="flex justify-between"><span>موجودی نقدی</span><span>{walletPlan.cashAmount.toLocaleString("fa-IR")} تومان</span></div>
