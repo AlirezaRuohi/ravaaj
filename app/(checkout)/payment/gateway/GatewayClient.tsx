@@ -418,7 +418,7 @@ export default function GatewayClient({ initialParams }: { initialParams: Gatewa
           type="button"
           onClick={() => pay("success")}
           disabled={loading !== "" || campaignCheckoutLoading || (successNeedsGateway && !selectedGateway) || invalidTarget}
-          className="mt-4 inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-violet-700 px-5 text-sm font-black text-white transition hover:bg-violet-800 disabled:opacity-60"
+          className="mt-4 inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-violet-700 px-5 text-sm font-black text-white transition hover:bg-violet-800 disabled:cursor-not-allowed disabled:opacity-60"
         >
           {loading === "success" ? <Loader2 className="h-5 w-5 animate-spin" /> : <CheckCircle2 className="h-5 w-5" />}
           {isWalletTopup ? "ادامه و شارژ کیف پول" : walletPlan.gatewayAmount === 0 && useWallet ? "پرداخت از کیف پول" : "ادامه و پرداخت"}

@@ -99,6 +99,9 @@ export default async function PaymentSuccessPage({ searchParams }: { searchParam
   if (receipt.status === "failed") redirect(`/payment/failed?order=${encodeURIComponent(receipt.orderCode)}`);
 
   const backLabel = receipt.entityKind === "wallet" ? "بازگشت به کیف پول" : receipt.entityLabel ? `مشاهده ${receipt.entityLabel}` : null;
+  const backHref = receipt.entityKind === "campaign" && receipt.backHref
+    ? `${receipt.backHref}${receipt.backHref.includes("?") ? "&" : "?"}tab=supporters#tab-panel`
+    : receipt.backHref;
   const depositNote = receipt.entityKind === "campaign"
     ? `آخرین واریزی شما به این همراهی: ${receipt.amount}`
     : receipt.entityKind === "wallet" ? `${receipt.amount} به موجودی نقدی کیف پول اضافه شد.` : null;
@@ -130,14 +133,13 @@ export default async function PaymentSuccessPage({ searchParams }: { searchParam
         entityLabel={receipt.entityLabel}
         entityName={receipt.entityName}
         depositNote={depositNote}
-        backHref={receipt.backHref}
+        backHref={backHref}
         backLabel={backLabel}
         dashboardHref={receipt.entityKind === "wallet" ? "/me?view=wallet" : "/me?view=payments"}
         bannerImageSrc="/payment/payment-banner.webp"
         successCheckImageSrc="/payment/success-check.webp"
-        securePaymentImageSrc="/payment/secure-payment.webp"
-        exploreHref="/hamrahi"
         supportHref="/contact"
+        ticketHref="/me?view=support"
         flowKind={receipt.entityKind === "wallet" ? "wallet_topup" : receipt.mock ? "demo" : "wallet"}
       />
     </>

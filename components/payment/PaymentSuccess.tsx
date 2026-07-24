@@ -11,8 +11,9 @@ import {
   CreditCard,
   Headphones,
   Mail,
-  HandHeart,
+  MessageCircle,
   Phone,
+  Printer,
   ReceiptText,
   Smartphone,
   Tag,
@@ -43,12 +44,11 @@ export type PaymentSuccessProps = {
   depositNote?: string | null;
   bannerImageSrc?: string;
   successCheckImageSrc?: string;
-  securePaymentImageSrc?: string;
-  exploreHref?: string;
   backHref?: string | null;
   backLabel?: string | null;
   dashboardHref?: string;
   supportHref?: string;
+  ticketHref?: string;
   flowKind?: "demo" | "wallet" | "wallet_topup";
 };
 
@@ -72,12 +72,11 @@ export default function PaymentSuccess({
   depositNote,
   bannerImageSrc = "/payment/payment-banner.webp",
   successCheckImageSrc = "/payment/success-check.webp",
-  securePaymentImageSrc = "/payment/secure-payment.webp",
-  exploreHref = "/hamrahi",
   backHref,
   backLabel,
   dashboardHref = "/me?view=payments",
   supportHref = "/contact",
+  ticketHref = "/me?view=support",
   flowKind = "demo"
 }: PaymentSuccessProps) {
   const [copied, setCopied] = useState(false);
@@ -116,7 +115,7 @@ export default function PaymentSuccess({
   return (
     <main
       dir="rtl"
-      className="min-h-screen overflow-x-hidden bg-[#fbf9ff] px-3 py-5 text-slate-950 sm:px-6 sm:py-8 lg:px-8"
+      className="min-h-screen overflow-x-hidden bg-[#fbf9ff] px-3 py-5 text-slate-950 print:bg-white print:px-0 print:py-0 sm:px-6 sm:py-8 lg:px-8"
     >
       <section className="mx-auto w-full max-w-6xl space-y-4 sm:space-y-6">
         <section
@@ -208,32 +207,39 @@ export default function PaymentSuccess({
           aria-label="جزئیات پرداخت"
           className="rounded-[1.5rem] border border-violet-100 bg-white/95 p-4 shadow-[0_20px_60px_rgba(124,58,237,0.08)] sm:rounded-card sm:p-7 lg:p-8"
         >
-          <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(250px,320px)_minmax(0,1fr)] lg:gap-8">
-            <div className="rounded-3xl border border-violet-100 bg-gradient-to-br from-violet-50 to-white p-5 text-center shadow-[inset_0_1px_0_rgba(255,255,255,0.85)] sm:p-6">
-              <div className="mx-auto mb-4 w-fit sm:mb-5">
-                <Image
-                  src={securePaymentImageSrc}
-                  alt="علامت ثبت موفق پرداخت"
-                  width={96}
-                  height={96}
-                  sizes="96px"
-                  className="h-auto w-20 object-contain sm:w-24"
+          <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(260px,320px)_minmax(0,1fr)] lg:gap-8">
+            <aside className="rounded-3xl border border-violet-100 bg-violet-50/55 p-4 sm:p-5">
+              <div className="flex items-center gap-3 border-b border-violet-100 pb-3">
+                <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-white text-violet-700 shadow-sm">
+                  <ReceiptText className="size-5" aria-hidden="true" />
+                </span>
+                <div>
+                  <h2 className="text-base font-black text-slate-950 sm:text-lg">مشخصات پرداخت</h2>
+                  <p className="mt-0.5 text-xs font-bold text-slate-500">خلاصه مبلغ، روش و وضعیت</p>
+                </div>
+              </div>
+
+              <div className="mt-2 space-y-0">
+                <PaymentRow
+                  label="مبلغ پرداخت‌شده:"
+                  value={amount}
+                  icon={<WalletCards className="size-5 sm:size-6" />}
+                  valueClassName="text-violet-700"
+                />
+                <PaymentRow
+                  label="روش پرداخت:"
+                  value={paymentMethod}
+                  icon={<CreditCard className="size-5 sm:size-6" />}
+                />
+                <PaymentRow
+                  label="وضعیت:"
+                  value={status}
+                  icon={<CheckCircle2 className="size-5 sm:size-6" />}
+                  valueClassName="text-emerald-600"
+                  iconClassName="bg-emerald-50 text-emerald-500"
                 />
               </div>
-
-              <div className="flex items-center justify-center gap-2">
-                <h2 className="text-lg font-black text-violet-700 sm:text-xl">پرداخت موفق</h2>
-                <CheckCircle2 className="size-5 shrink-0 text-violet-600" aria-hidden="true" />
-              </div>
-
-              <p className="mt-3 text-sm font-medium leading-7 text-slate-500 sm:mt-4">
-                {flowKind === "demo"
-                  ? "نتیجه پرداخت از درگاه انتخاب‌شده ثبت شده است. با اتصال درگاه بانکی واقعی، همین مسیر کاربر را به صفحه پرداخت بانک منتقل می‌کند."
-                  : flowKind === "wallet_topup"
-                    ? "مبلغ شارژ به موجودی نقدی کیف پول افزوده و قابل استفاده در پرداخت‌های رواج است."
-                    : "منبع پرداخت کیف پول در رسید ثبت شده و بازپرداخت احتمالی به همان منبع بازمی‌گردد."}
-              </p>
-            </div>
+            </aside>
 
             <div className="min-w-0 space-y-1">
               {payerName ? (
@@ -257,27 +263,6 @@ export default function PaymentSuccess({
               {baseAmount ? <PaymentRow label="مبلغ سطح همراهی:" value={baseAmount} icon={<WalletCards className="size-5 sm:size-6" />} /> : null}
               {shippingCost ? <PaymentRow label="هزینه ارسال:" value={shippingCost} icon={<MapPin className="size-5 sm:size-6" />} /> : null}
               {pickupInstructions ? <PaymentRow label="تحویل حضوری:" value={pickupInstructions} icon={<MapPin className="size-5 sm:size-6" />} /> : null}
-
-              <PaymentRow
-                label="مبلغ پرداخت‌شده:"
-                value={amount}
-                icon={<WalletCards className="size-5 sm:size-6" />}
-                valueClassName="text-violet-700"
-              />
-
-              <PaymentRow
-                label="روش پرداخت:"
-                value={paymentMethod}
-                icon={<CreditCard className="size-5 sm:size-6" />}
-              />
-
-              <PaymentRow
-                label="وضعیت:"
-                value={status}
-                icon={<CheckCircle2 className="size-5 sm:size-6" />}
-                valueClassName="text-emerald-600"
-                iconClassName="bg-emerald-50 text-emerald-500"
-              />
 
               {email ? (
                 <PaymentRow
@@ -329,43 +314,36 @@ export default function PaymentSuccess({
           </div>
         ) : null}
 
-        <nav aria-label="اقدامات پرداخت" className="grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
+        <nav aria-label="اقدامات پرداخت" className="grid gap-3 print:hidden sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="group flex min-h-14 cursor-pointer items-center justify-center gap-3 rounded-2xl bg-violet-700 px-5 py-4 text-center text-sm font-black text-white shadow-lg shadow-violet-200 transition-all duration-300 hover:-translate-y-1 hover:bg-violet-800 hover:shadow-xl hover:shadow-violet-300 focus:outline-none focus:ring-4 focus:ring-violet-200 active:scale-[0.98] sm:px-6 sm:py-5 sm:text-base"
+          >
+            <Printer className="size-5 shrink-0 transition-transform duration-300 group-hover:-translate-y-0.5 sm:size-6" />
+            چاپ رسید
+          </button>
+
           {backHref ? (
             <Link
               href={backHref}
-              className="group flex min-h-14 cursor-pointer items-center justify-center gap-3 rounded-2xl bg-violet-700 px-5 py-4 text-center text-sm font-black text-white shadow-lg shadow-violet-200 transition-all duration-300 hover:-translate-y-1 hover:bg-violet-800 hover:shadow-xl hover:shadow-violet-300 focus:outline-none focus:ring-4 focus:ring-violet-200 active:scale-[0.98] sm:px-6 sm:py-5 sm:text-base"
+              className="group flex min-h-14 cursor-pointer items-center justify-center gap-3 rounded-2xl border border-violet-200 bg-white px-5 py-4 text-center text-sm font-black text-violet-600 transition-all duration-300 hover:-translate-y-1 hover:bg-violet-50 hover:shadow-lg hover:shadow-violet-100 focus:outline-none focus:ring-4 focus:ring-violet-100 active:scale-[0.98] sm:px-6 sm:py-5 sm:text-base"
             >
               <ChevronLeft className="size-5 shrink-0 transition-transform duration-300 group-hover:-translate-x-1 sm:size-6" />
               {backLabel || "بازگشت و مشاهده"}
             </Link>
-          ) : (
-            <Link
-              href={exploreHref}
-              className="group flex min-h-14 cursor-pointer items-center justify-center gap-3 rounded-2xl bg-violet-700 px-5 py-4 text-center text-sm font-black text-white shadow-lg shadow-violet-200 transition-all duration-300 hover:-translate-y-1 hover:bg-violet-800 hover:shadow-xl hover:shadow-violet-300 focus:outline-none focus:ring-4 focus:ring-violet-200 active:scale-[0.98] sm:px-6 sm:py-5 sm:text-base"
-            >
-              <ChevronLeft className="size-5 shrink-0 transition-transform duration-300 group-hover:-translate-x-1 sm:size-6" />
-              مشاهده همراهی‌ها
-            </Link>
-          )}
+          ) : null}
 
           <Link
             href={dashboardHref}
             className="group flex min-h-14 cursor-pointer items-center justify-center gap-3 rounded-2xl border border-violet-200 bg-white px-5 py-4 text-center text-sm font-black text-violet-600 transition-all duration-300 hover:-translate-y-1 hover:bg-violet-50 hover:shadow-lg hover:shadow-violet-100 focus:outline-none focus:ring-4 focus:ring-violet-100 active:scale-[0.98] sm:px-6 sm:py-5 sm:text-base"
           >
             <ReceiptText className="size-5 shrink-0 transition-transform duration-300 group-hover:-translate-y-0.5 sm:size-6" />
-            تراکنش‌های من
-          </Link>
-
-          <Link
-            href={exploreHref}
-            className="group flex min-h-14 cursor-pointer items-center justify-center gap-3 rounded-2xl border border-violet-200 bg-white px-5 py-4 text-center text-sm font-black text-violet-600 transition-all duration-300 hover:-translate-y-1 hover:bg-violet-50 hover:shadow-lg hover:shadow-violet-100 focus:outline-none focus:ring-4 focus:ring-violet-100 active:scale-[0.98] sm:col-span-2 sm:px-6 sm:py-5 sm:text-base lg:col-span-1"
-          >
-            <HandHeart className="size-5 shrink-0 transition-transform duration-300 group-hover:-translate-y-0.5 sm:size-6" />
-            مشاهده همراهی‌ها
+            پرداخت‌ها و رسیدهای من
           </Link>
         </nav>
 
-        <section className="rounded-[1.5rem] border border-violet-100 bg-gradient-to-l from-violet-100/80 via-white to-violet-50 p-4 shadow-[0_18px_50px_rgba(124,58,237,0.08)] sm:rounded-card sm:p-6">
+        <section className="rounded-[1.5rem] border border-violet-100 bg-gradient-to-l from-violet-100/80 via-white to-violet-50 p-4 shadow-[0_18px_50px_rgba(124,58,237,0.08)] print:hidden sm:rounded-card sm:p-6">
           <div className="flex min-w-0 flex-col items-center justify-center gap-5 md:flex-row-reverse md:items-center md:gap-8 xl:justify-between">
             <div className="flex size-20 shrink-0 items-center justify-center rounded-full bg-violet-100 text-violet-700 sm:size-24 lg:size-28">
               <Headphones className="size-11 sm:size-14 lg:size-16" aria-hidden="true" />
@@ -381,13 +359,22 @@ export default function PaymentSuccess({
                 {supportMessage}
               </p>
 
-              <Link
-                href={supportHref}
-                className="group mt-4 flex min-h-14 w-full cursor-pointer items-center justify-center gap-3 rounded-2xl bg-white px-5 py-4 text-sm font-black text-violet-600 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:bg-violet-700 hover:text-white hover:shadow-lg hover:shadow-violet-200 focus:outline-none focus:ring-4 focus:ring-violet-100 active:scale-[0.98] sm:mx-auto sm:w-fit sm:px-6 sm:text-base md:mx-0"
-              >
-                <Headphones className="size-5 shrink-0 sm:size-6" />
-                تماس با پشتیبانی
-              </Link>
+              <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:justify-center md:justify-start">
+                <Link
+                  href={ticketHref}
+                  className="group flex min-h-12 cursor-pointer items-center justify-center gap-3 rounded-2xl bg-violet-700 px-5 py-3 text-sm font-black text-white shadow-md shadow-violet-200 transition-all duration-300 hover:-translate-y-1 hover:bg-violet-800 hover:shadow-lg focus:outline-none focus:ring-4 focus:ring-violet-100 active:scale-[0.98] sm:px-6"
+                >
+                  <MessageCircle className="size-5 shrink-0" />
+                  ثبت تیکت پشتیبانی
+                </Link>
+                <Link
+                  href={supportHref}
+                  className="group flex min-h-12 cursor-pointer items-center justify-center gap-3 rounded-2xl border border-violet-200 bg-white px-5 py-3 text-sm font-black text-violet-600 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:bg-violet-50 hover:shadow-lg hover:shadow-violet-100 focus:outline-none focus:ring-4 focus:ring-violet-100 active:scale-[0.98] sm:px-6"
+                >
+                  <Headphones className="size-5 shrink-0" />
+                  تماس با پشتیبانی
+                </Link>
+              </div>
             </div>
           </div>
         </section>

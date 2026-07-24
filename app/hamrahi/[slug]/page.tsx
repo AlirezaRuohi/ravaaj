@@ -2109,10 +2109,23 @@ function HamrahiDetailFunctionalPageContent() {
     };
   }, [params?.slug, retryKey]);
 
-  // اگر از داشبورد/اعلان با ?discussion=ID آمده‌ایم، تب گفت‌وگوها را باز کن
+  // لینک‌های مستقیم می‌توانند تب مناسب صفحه را باز کنند؛ مثلاً رسید پرداخت، تب همراهان را نمایش می‌دهد.
   useEffect(() => scheduleEffectTask(() => {
-    if (new URLSearchParams(window.location.search).get("discussion")) setActiveTab("discussions");
+    const search = new URLSearchParams(window.location.search);
+    const requestedTab = search.get("tab");
+    if (requestedTab && tabItems.some((tab) => tab.id === requestedTab)) {
+      setActiveTab(requestedTab);
+      return;
+    }
+    if (search.get("discussion")) setActiveTab("discussions");
   }), []);
+
+  useEffect(() => {
+    if (!item || new URLSearchParams(window.location.search).get("tab") !== activeTab) return;
+    return scheduleEffectTask(() => {
+      document.getElementById("tab-panel")?.scrollIntoView({ behavior: "auto", block: "start" });
+    });
+  }, [activeTab, item]);
 
   if (item === undefined) {
     return (
