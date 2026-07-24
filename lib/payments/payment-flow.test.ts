@@ -16,7 +16,7 @@ test("only implemented gateway adapters can be activated", () => {
   assert.equal(gatewayProviderImplemented("custom"), false);
 });
 
-test("payment route enforces gateway authorization and updates the full demo workflow", () => {
+test("payment route enforces gateway authorization and valid payment targets", () => {
   const route = readFileSync(new URL("../../app/api/payments/route.ts", import.meta.url), "utf8");
   const landing = readFileSync(new URL("../../app/(checkout)/payment/page.tsx", import.meta.url), "utf8");
   assert.match(route, /getAuthorizedPaymentGateway/);
@@ -29,7 +29,8 @@ test("payment route enforces gateway authorization and updates the full demo wor
   assert.doesNotMatch(route, /entityKind === "product"/);
   assert.match(route, /needId/);
   assert.doesNotMatch(landing, /href:\s*"\/products"/);
-  assert.match(landing, /صفحه محصول درگاه داخلی ندارد/);
+  assert.match(landing, /پرداخت باید از کیف پول، یک نیاز یا یک همراهی شروع شود/);
+  assert.match(landing, /تمام درگاه‌های فعال سامانه نمایش داده می‌شوند/);
   assert.match(route, /reconcileCampaignFinancials/);
   assert.match(route, /reconcileNeedFinancials/);
   const reconciliation = readFileSync(new URL("./reconciliation.ts", import.meta.url), "utf8");
