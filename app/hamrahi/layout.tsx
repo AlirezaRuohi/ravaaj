@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import RavajFooter from "@/components/layout/Footer";
-import RavajHeader from "@/components/layout/Header";
+import RavajHeader from "@/components/layout/PublicHeader";
 import { dbListHamrahiPage } from "@/lib/data/campaigns";
 import { serializeJsonLd } from "@/lib/seo/json-ld";
 

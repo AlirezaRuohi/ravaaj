@@ -1,8 +1,5 @@
 import RavajFooter from "@/components/layout/Footer";
-import RavajHeader from "@/components/layout/Header";
-import { getCurrentUser } from "@/lib/auth/session";
-import { publicUser } from "@/lib/auth/user-payload";
-import type { CurrentUser } from "@/lib/hooks/useCurrentUser";
+import RavajHeader from "@/components/layout/PublicHeader";
 import type { Metadata, Viewport } from "next";
 
 const siteUrl = "https://rawag.ir";
@@ -12,7 +9,6 @@ const title =
 const description =
   "در جعبه کشف هفتگی رواج، منتخب محصول‌ها، نیازها، ایده‌ها و کمپین‌هایی را ببین که این هفته بیشتر دیده شده‌اند و بیشترین واکنش کاربران را گرفته‌اند.";
 const ogImage = "/images/weekly-discovery-og.png";
-const INITIAL_USER_TIMEOUT_MS = 3_500;
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
@@ -76,42 +72,14 @@ export const viewport: Viewport = {
   colorScheme: "light",
 };
 
-async function getInitialHeaderUser(): Promise<CurrentUser | null | undefined> {
-  return new Promise((resolve) => {
-    let settled = false;
-    const timeoutId = setTimeout(() => {
-      if (settled) return;
-      settled = true;
-      resolve(undefined);
-    }, INITIAL_USER_TIMEOUT_MS);
-
-    getCurrentUser().then(
-      (user) => {
-        if (settled) return;
-        settled = true;
-        clearTimeout(timeoutId);
-        resolve(user ? publicUser(user) : null);
-      },
-      () => {
-        if (settled) return;
-        settled = true;
-        clearTimeout(timeoutId);
-        resolve(undefined);
-      },
-    );
-  });
-}
-
-export default async function WeeklyDiscoveryLayout({
+export default function WeeklyDiscoveryLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  const initialUser = await getInitialHeaderUser();
-
   return (
     <>
-      <RavajHeader initialUser={initialUser} />
+      <RavajHeader />
       {children}
       <RavajFooter showCta={false} />
     </>

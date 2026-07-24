@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
 import { termsSections } from "./terms-data";
-import RavajHeader from "@/components/layout/Header";
+import RavajHeader from "@/components/layout/PublicHeader";
 import RavajFooter from "@/components/layout/Footer";
 import { serializeJsonLd } from "@/lib/seo/json-ld";
 

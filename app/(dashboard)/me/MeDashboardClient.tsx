@@ -7589,9 +7589,25 @@ type TopbarNotif = {
   entityType: "product" | "need" | "campaign" | null;
   entitySlug: string | null;
   discussionId: string | null;
+  targetHref: string | null;
   read: boolean;
   createdAt: string;
 };
+
+function notificationActionLabel(notification: TopbarNotif): string {
+  const view = notificationViewKey(notification);
+  if (view === "support") return "مشاهده تیکت پشتیبانی";
+  if (view === "messages") return "مشاهده گفت‌وگو";
+  if (view === "wallet") return "مشاهده کیف پول";
+  if (view === "invite") return "مشاهده دعوت‌ها";
+  if (view === "payments") return "مشاهده پرداخت و رسید";
+  if (view === "badges") return "مشاهده پاداش‌ها و نشان‌ها";
+  if (view === "reminders") return "مشاهده یادآورها";
+  if (view === "campaign-tracking" || notification.entityType === "campaign") return "مشاهده همراهی";
+  if (view === "products" || notification.entityType === "product") return "مشاهده محصول";
+  if (view === "needs" || notification.entityType === "need") return "مشاهده نیاز یا ایده";
+  return "مشاهده اعلان";
+}
 
 function DashboardTopbar({
   activeView,
@@ -7637,7 +7653,9 @@ function DashboardTopbar({
     closePanel();
   };
 
-  const normalizeUnreadNotifications = (items: TopbarNotif[] = []) => items.filter((item) => !item.read);
+  const normalizeUnreadNotifications = (items: TopbarNotif[] = []) => items
+    .filter((item) => !item.read)
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 
   const publishNotificationSnapshot = useCallback((items: TopbarNotif[], count: number, force = false) => {
     const signature = `${count}:${items.map((item) => item.id).join(",")}`;
@@ -7685,63 +7703,62 @@ function DashboardTopbar({
     };
   }, [loadNotifications]);
 
-  const markAllRead = async () => {
-    // همیشه درخواست mark-all را بفرست؛ چون ممکن است badge/لیست محلی قدیمی باشد.
-    setUnread(0);
-    setNotifs([]);
-    publishNotificationSnapshot([], 0, true);
-
-    try {
-      const res = await fetch("/api/me/notifications?all=1", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        cache: "no-store",
-        body: JSON.stringify({ all: true }),
-      });
-      if (!res.ok) throw new Error("mark_all_failed");
-      const data = await res.json().catch(() => null);
-      if (data) {
-        const items = normalizeUnreadNotifications(data.notifications ?? []);
-        const count = data.unread ?? items.length;
-        setNotifs(items);
-        setUnread(count);
-        publishNotificationSnapshot(items, count, true);
-      } else {
-        setNotifs([]);
-        setUnread(0);
-        publishNotificationSnapshot([], 0, true);
-      }
-      window.dispatchEvent(new Event("ravaj:notifications-changed"));
-    } catch {
-      // UI را برنمی‌گردانیم؛ polling/بازخوانی بعدی وضعیت واقعی سرور را sync می‌کند.
-      publishNotificationSnapshot([], 0, true);
-    }
-  };
-
   const openNotif = async (n: TopbarNotif) => {
     const nextNotifs = notifs.filter((x) => x.id !== n.id);
     const nextUnread = Math.max(0, unread - (n.read ? 0 : 1));
     setNotifs(nextNotifs);
     setUnread(nextUnread);
     publishNotificationSnapshot(nextNotifs, nextUnread, true);
-    fetch("/api/me/notifications", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "include", body: JSON.stringify({ ids: [n.id] }) })
+    fetch("/api/me/notifications", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify({ ids: [n.id] }),
+    })
       .then(() => notifyNotificationsChanged(nextNotifs, nextUnread))
       .catch(() => {});
-    if (notificationViewKey(n) === "support") {
-      navigateTo("support");
-    } else if (n.entityType && n.entitySlug) {
-      const prefix = n.entityType === "product" ? "/products/" : n.entityType === "need" ? "/needs/" : "/hamrahi/";
-      const base = `${prefix}${encodeURIComponent(n.entitySlug)}`;
+
+    const view = notificationViewKey(n);
+    if (n.targetHref?.startsWith("/")) {
+      window.location.assign(n.targetHref);
+      return;
+    }
+
+    const entityHref = n.entityType && n.entitySlug
+      ? `${n.entityType === "product" ? "/products/" : n.entityType === "need" ? "/needs/" : "/hamrahi/"}${encodeURIComponent(n.entitySlug)}`
+      : null;
+
+    if (view === "messages" && entityHref) {
       window.location.assign(
         n.discussionId
-          ? `${base}?discussion=${encodeURIComponent(n.discussionId)}#discussions`
-          : base,
+          ? `${entityHref}?discussion=${encodeURIComponent(n.discussionId)}#discussions`
+          : entityHref,
       );
-    } else {
-      navigateTo("messages");
+      return;
     }
+
+    if ((view === "products" || view === "needs" || view === "campaign-tracking") && entityHref) {
+      window.location.assign(entityHref);
+      return;
+    }
+
+    if (view) {
+      navigateTo(view);
+      return;
+    }
+
+    if (entityHref) {
+      window.location.assign(entityHref);
+      return;
+    }
+
+    navigateTo("for-me");
   };
+
+  const primaryNotification = notifs[0] ?? null;
+  const primaryNotificationAction = primaryNotification
+    ? notificationActionLabel(primaryNotification)
+    : null;
 
   const dropdownBase =
     "ravaj-animate-dropdown-in fixed inset-x-3 top-[82px] z-[9991] max-h-[calc(100dvh-104px)] overflow-auto pointer-events-auto rounded-[24px] border border-violet-100 bg-white p-2 text-right shadow-[0_24px_70px_rgba(76,29,149,0.18)] sm:inset-x-auto sm:left-0 sm:top-[calc(100%+10px)]";
@@ -7801,8 +7818,8 @@ function DashboardTopbar({
               <button
                 type="button"
                 onClick={() => {
-                  // فقط پنل را باز/بسته می‌کنیم؛ اعلان‌ها با دکمهٔ «خواندنِ همه» یا بازکردنِ
-                  // خودِ اعلان خوانده می‌شوند تا کاربر کنترلِ خالی‌کردن را داشته باشد.
+                  // بازکردن پنل چیزی را خوانده‌شده نمی‌کند؛ انتخاب خود اعلان یا دکمهٔ
+                  // مرتبط با جدیدترین اعلان، همان مورد را می‌خواند و مورد بعدی را جلو می‌آورد.
                   setOpenPanel(openPanel === "notifications" ? null : "notifications");
                 }}
                 className={cn(
@@ -7843,27 +7860,11 @@ function DashboardTopbar({
                         </p>
                       </div>
                     </div>
-                    {unread > 0 ? (
-                      <button
-                        type="button"
-                        onPointerDown={stopPanelEvent}
-                        onMouseDown={stopPanelEvent}
-                        onClick={(event) => {
-                          event.preventDefault();
-                          stopPanelEvent(event);
-                          void markAllRead();
-                        }}
-                        className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-violet-200 bg-white px-2.5 py-1.5 text-[11px] font-black text-violet-700 transition hover:bg-violet-50"
-                      >
-                        <CheckCircle2 className="h-3.5 w-3.5" />
-                        خواندنِ همه
-                      </button>
-                    ) : null}
                   </div>
 
                   {notifs.length === 0 ? (
                     <p className="rounded-[18px] border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-xs font-bold text-slate-400">
-                      هنوز اعلانی نداری. وقتی کسی به گفت‌وگوهایت پاسخ دهد اینجا می‌بینی.
+                      هنوز اعلان خوانده‌نشده‌ای نداری.
                     </p>
                   ) : (
                     <div className="space-y-1">
@@ -7891,13 +7892,16 @@ function DashboardTopbar({
                     </div>
                   )}
 
-                  <button
-                    type="button"
-                    onClick={() => navigateTo("messages")}
-                    className="mt-2 h-11 w-full cursor-pointer rounded-[18px] bg-violet-50 text-xs font-black text-violet-700 transition hover:bg-violet-100"
-                  >
-                    مشاهده گفت‌وگوهای من
-                  </button>
+                  {primaryNotification && primaryNotificationAction ? (
+                    <button
+                      type="button"
+                      onClick={() => void openNotif(primaryNotification)}
+                      className="mt-2 inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-[18px] bg-violet-700 px-4 text-xs font-black text-white shadow-[0_12px_28px_rgba(109,40,217,0.18)] transition hover:-translate-y-0.5 hover:bg-violet-800"
+                    >
+                      {primaryNotificationAction}
+                      <ArrowLeft className="h-4 w-4" />
+                    </button>
+                  ) : null}
                 </div>
               ) : null}
             </div>

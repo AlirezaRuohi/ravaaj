@@ -1,5 +1,5 @@
 import RavajFooter from "@/components/layout/Footer";
-import RavajHeader from "@/components/layout/Header";
+import RavajHeader from "@/components/layout/PublicHeader";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { serializeJsonLd } from "@/lib/seo/json-ld";

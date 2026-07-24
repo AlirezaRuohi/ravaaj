@@ -204,7 +204,7 @@ export default function RavajHeader({
 }: RavajHeaderProps) {
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const { user, loading: userLoading, refresh } = useCurrentUser(initialUser);
+  const { user, refresh } = useCurrentUser(initialUser);
   const isLoggedIn = Boolean(user);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const displayName = user?.name?.trim() || "رواجی";
@@ -250,7 +250,9 @@ export default function RavajHeader({
         .then((r) => r.json())
         .then((d) => {
           if (!active) return;
-          const items = (d.notifications ?? []).filter((n: HeaderNotif) => !n.read);
+          const items = (d.notifications ?? [])
+            .filter((n: HeaderNotif) => !n.read)
+            .sort((a: HeaderNotif, b: HeaderNotif) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
           const count = d.unread ?? items.length;
           setNotifs(items);
           setUnread(count);
@@ -268,36 +270,6 @@ export default function RavajHeader({
       window.clearInterval(t);
     };
   }, [isLoggedIn, publishNotificationSnapshot]);
-
-  const markNotifsRead = async () => {
-    // این دکمه باید حتی اگر state محلی با سرور sync نیست هم کار کند؛
-    // پس درخواست mark-all همیشه ارسال می‌شود و UI همان لحظه خالی می‌شود.
-    setUnread(0);
-    setNotifs([]);
-    publishNotificationSnapshot([], 0, true);
-
-    try {
-      const res = await fetch("/api/me/notifications?all=1", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        cache: "no-store",
-        body: JSON.stringify({ all: true }),
-      });
-      const data = await res.json().catch(() => null);
-      if (res.ok && data) {
-        const items = (data.notifications ?? []).filter((n: HeaderNotif) => !n.read);
-        const count = data.unread ?? items.length;
-        setNotifs(items);
-        setUnread(count);
-        publishNotificationSnapshot(items, count, true);
-      }
-      window.dispatchEvent(new Event("ravaj:notifications-changed"));
-    } catch {
-      // خطای شبکه نباید UI را به حالت قبلیِ نخوانده برگرداند؛ در poll بعدی دوباره sync می‌شود.
-      publishNotificationSnapshot([], 0, true);
-    }
-  };
 
   const markOneNotifRead = (id: string) => {
     const nextNotifs = notifs.filter((n) => n.id !== id);
@@ -324,6 +296,20 @@ export default function RavajHeader({
     const base = `${prefix}${encodeURIComponent(n.entitySlug)}`;
     return n.discussionId ? `${base}?discussion=${encodeURIComponent(n.discussionId)}#discussions` : base;
   };
+
+  const notificationActionLabel = (n: HeaderNotif) => {
+    const view = notificationViewKey(n);
+    if (view === "support") return "مشاهده تیکت پشتیبانی";
+    if (view === "messages") return "مشاهده گفت‌وگو";
+    if (view === "wallet") return "مشاهده کیف پول";
+    if (view === "invite") return "مشاهده دعوت‌ها";
+    if (view === "payments") return "مشاهده پرداخت و رسید";
+    if (n.entityType === "campaign") return "مشاهده همراهی";
+    if (n.entityType === "product") return "مشاهده محصول";
+    if (n.entityType === "need") return "مشاهده نیاز یا ایده";
+    return "مشاهده اعلان";
+  };
+  const primaryNotification = notifs[0] ?? null;
 
   const pathname = usePathname();
   const router = useRouter();
@@ -721,14 +707,7 @@ export default function RavajHeader({
                 <Search className="h-6 w-6 stroke-[2.5] transition duration-300 group-hover:rotate-[-6deg] group-hover:scale-110" />
               </button>
 
-              {userLoading ? (
-                <div
-                  aria-label="در حال بررسی وضعیت ورود"
-                  className="hidden h-12 min-w-[132px] animate-pulse items-center justify-center rounded-[18px] border border-[#EEF2F7] bg-white px-4 text-xs font-black text-slate-400 lg:inline-flex min-[1440px]:h-14 min-[1440px]:rounded-[20px]"
-                >
-                  در حال بررسی حساب…
-                </div>
-              ) : !isLoggedIn ? (
+              {!isLoggedIn ? (
                 <button
                   type="button"
                   onClick={() => setAuthModalOpen(true)}
@@ -781,27 +760,10 @@ export default function RavajHeader({
                         <p className="text-sm font-black text-[#111827]">اعلان‌ها</p>
                         <p className="mt-0.5 text-[11px] font-bold text-[#6B7280]">{unread > 0 ? `${unread.toLocaleString("fa-IR")} اعلان خوانده‌نشده` : "اعلان خوانده‌نشده‌ای نداری"}</p>
                       </div>
-                      {notifs.length > 0 ? (
-                        <button
-                          type="button"
-                          onPointerDown={(event) => event.stopPropagation()}
-                          onMouseDown={(event) => event.stopPropagation()}
-                          onClick={(event) => {
-                            event.preventDefault();
-                            event.stopPropagation();
-                            const nativeEvent = event.nativeEvent as Event & { stopImmediatePropagation?: () => void };
-                            nativeEvent.stopImmediatePropagation?.();
-                            void markNotifsRead();
-                          }}
-                          className="shrink-0 cursor-pointer rounded-2xl border border-violet-200 bg-white px-3 py-2 text-[11px] font-black text-violet-700 transition hover:bg-violet-50"
-                        >
-                          خواندن همه
-                        </button>
-                      ) : null}
                     </div>
                     <div className="my-1 h-px bg-[#EEF2F7]" />
                     {notifs.length === 0 ? (
-                      <p className="rounded-2xl px-3 py-6 text-center text-[12px] font-bold text-[#9CA3AF]">اعلان خوانده‌نشده‌ای نداری. وقتی پاسخ جدیدی برسد اینجا نمایش داده می‌شود.</p>
+                      <p className="rounded-2xl px-3 py-6 text-center text-[12px] font-bold text-[#9CA3AF]">اعلان خوانده‌نشده‌ای نداری.</p>
                     ) : (
                       <div className="max-h-72 space-y-1 overflow-y-auto">
                         {notifs.slice(0, 8).map((n) => (
@@ -812,10 +774,21 @@ export default function RavajHeader({
                         ))}
                       </div>
                     )}
-                    <div className="my-1 h-px bg-[#EEF2F7]" />
-                    <Link href="/me?view=messages" onClick={() => setNotifOpen(false)} className="block cursor-pointer rounded-2xl px-3 py-2 text-center text-[12px] font-black text-violet-700 transition hover:bg-violet-50">
-                      مشاهده گفت‌وگوهای من
-                    </Link>
+                    {primaryNotification ? (
+                      <>
+                        <div className="my-1 h-px bg-[#EEF2F7]" />
+                        <Link
+                          href={notifHref(primaryNotification)}
+                          onClick={() => {
+                            markOneNotifRead(primaryNotification.id);
+                            setNotifOpen(false);
+                          }}
+                          className="block cursor-pointer rounded-2xl bg-violet-700 px-3 py-2.5 text-center text-[12px] font-black text-white transition hover:bg-violet-800"
+                        >
+                          {notificationActionLabel(primaryNotification)}
+                        </Link>
+                      </>
+                    ) : null}
                   </HeaderPopover>
                 </div>
               )}
@@ -942,11 +915,7 @@ export default function RavajHeader({
                 </nav>
 
                 <div className="mt-2 border-t border-[#EEF2F7] pt-2">
-                  {userLoading ? (
-                    <div className="flex min-h-12 w-full animate-pulse items-center justify-center rounded-2xl border border-[#EEF2F7] bg-slate-50 px-4 py-3 text-sm font-black text-slate-400">
-                      در حال بررسی حساب…
-                    </div>
-                  ) : !isLoggedIn ? (
+                  {!isLoggedIn ? (
                     <button
                       type="button"
                       aria-label="ورود یا ثبت نام در رواج"

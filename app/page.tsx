@@ -1,6 +1,6 @@
 import RavajHeroBanner from "@/components/Banner/banner";
 import RavajFooter from "@/components/layout/Footer";
-import RavajHeader from "@/components/layout/Header";
+import RavajHeader from "@/components/layout/PublicHeader";
 import DasteBandiSection from "@/components/Sections/DasteBandiSection";
 import HomeCmsHighlightsSection from "@/components/Sections/HomeCmsHighlightsSection";
 import HomeCommunityStatsSection from "@/components/Sections/HomeCommunityStatsSection";
