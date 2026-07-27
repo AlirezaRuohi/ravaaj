@@ -115,7 +115,7 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
         totals: firstPage.totals,
       }}
       searchParams={cleanedParams}
-      bannerImageSrc="/images/search-banner.svg"
+      bannerImageSrc="/images/search-banner.webp"
     />
   );
 }

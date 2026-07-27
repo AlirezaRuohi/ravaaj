@@ -8,7 +8,7 @@ const title =
   "جعبه کشف هفتگی رواج | محبوب‌ترین محصول‌ها، ایده‌ها و کمپین‌های هفته";
 const description =
   "در جعبه کشف هفتگی رواج، منتخب محصول‌ها، نیازها، ایده‌ها و کمپین‌هایی را ببین که این هفته بیشتر دیده شده‌اند و بیشترین واکنش کاربران را گرفته‌اند.";
-const ogImage = "/images/weekly-discovery-og.png";
+const ogImage = "/images/weekly-discovery-og.webp";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),

@@ -460,7 +460,7 @@ function HeroBanner() {
 
         <div className="order-2 flex min-w-0 justify-center lg:justify-start">
           <RuntimeImage
-            src="/images/kash-yeki-misakht-hero-illustration.png"
+            src="/images/kash-yeki-misakht-hero-illustration.webp"
             alt="تصویر سه‌بعدی ایده‌ها و حمایت‌ها"
             className="h-auto w-full max-w-[420px] select-none bg-transparent object-contain sm:max-w-[500px] lg:max-w-[455px] xl:max-w-[590px]"
           />

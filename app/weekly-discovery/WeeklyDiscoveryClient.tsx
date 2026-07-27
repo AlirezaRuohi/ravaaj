@@ -34,7 +34,7 @@ import type { WeeklyPeriod } from "@/lib/data/weekly-period";
  * app/weekly-discovery/page.tsx
  *
  * تصویر بنر:
- * public/images/weekly-box.png
+ * public/images/weekly-box.webp
  */
 
 type ItemType = "product" | "idea" | "campaign";
@@ -929,7 +929,7 @@ function HeroSection({
 
       <div className="order-2 flex min-h-[280px] min-w-0 items-center justify-center overflow-hidden sm:min-h-[350px] md:min-h-[330px] lg:min-h-[390px] xl:min-h-[520px]">
         <RuntimeImage
-          src="/images/weekly-box.png"
+          src="/images/weekly-box.webp"
           alt="جعبه کشف هفتگی رواج؛ منتخب کشف‌های محبوب هفته"
           loading="eager"
           fetchPriority="high"

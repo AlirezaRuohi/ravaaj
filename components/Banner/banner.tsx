@@ -77,7 +77,7 @@ function AvatarStack({ avatars }: { avatars: RavajHeroAvatar[] }) {
 
 export default function RavajHero({
   className = "",
-  visualSrc = "/images/banner/bn1.png",
+  visualSrc = "/images/banner/Rawag_Banner.webp",
   visualAlt = "تصویر سه‌بعدی معرفی محصولات تازه، کشف ترندها و دیده‌شدن سازنده‌ها در رواج",
   avatarImages = defaultAvatarImages,
   discoverHref = "/products",

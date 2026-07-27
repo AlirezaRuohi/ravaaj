@@ -15,11 +15,11 @@ import { useEffect, type ReactNode } from "react";
  * نسخه metadata دار در app/500/page.tsx قرار می‌گیرد.
  *
  * تصویر بنر:
- * public/images/errors/500.png
+ * public/images/errors/500.webp
  * public/images/icons/500-status-icon.svg
  */
 
-const HERO_IMAGE_SRC = "/images/errors/500.png";
+const HERO_IMAGE_SRC = "/images/errors/500.webp";
 const STATUS_ICON_SRC = "/images/icons/500-status-icon.svg";
 
 export default function ErrorPage({

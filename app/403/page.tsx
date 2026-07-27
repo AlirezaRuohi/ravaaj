@@ -4,12 +4,12 @@ import Link from "next/link";
 /**
  * ساختار تصاویر:
  *
- * public/images/errors/403.png
+ * public/images/errors/403.webp
  *
- * public/images/illustrations/products.svg
- * public/images/illustrations/wishes.svg
- * public/images/illustrations/needs.svg
- * public/images/illustrations/profile.svg
+ * public/images/illustrations/products.webp
+ * public/images/illustrations/wishes.webp
+ * public/images/illustrations/needs.webp
+ * public/images/illustrations/profile.webp
  *
  * نکته:
  * این فایل برای استفاده کنار layout.tsx ساخته شده است.
@@ -17,7 +17,7 @@ import Link from "next/link";
  * بخش پشتیبانی پایین صفحه عکس ندارد و با آیکون HeadsetIcon ساخته شده است.
  */
 
-const HERO_IMAGE_SRC = "/images/errors/403.png";
+const HERO_IMAGE_SRC = "/images/errors/403.webp";
 
 const usefulPages = [
   {
@@ -26,7 +26,7 @@ const usefulPages = [
     action: "مشاهده محصولات",
     href: "/products",
     tone: "purple" as const,
-    imageSrc: "/images/illustrations/products.svg",
+    imageSrc: "/images/illustrations/products.webp",
   },
   {
     title: "کاش یکی می‌ساخت",
@@ -34,7 +34,7 @@ const usefulPages = [
     action: "دیدن نیازها",
     href: "/needs",
     tone: "green" as const,
-    imageSrc: "/images/illustrations/wishes.svg",
+    imageSrc: "/images/illustrations/wishes.webp",
   },
   {
     title: "ایده‌هایی که می‌توانند محصول شوند",
@@ -42,7 +42,7 @@ const usefulPages = [
     action: "دیدن ایده‌ها",
     href: "/needs",
     tone: "purple" as const,
-    imageSrc: "/images/illustrations/needs.svg",
+    imageSrc: "/images/illustrations/needs.webp",
   },
   {
     title: "برای من",
@@ -50,7 +50,7 @@ const usefulPages = [
     action: "رفتن به حساب من",
     href: "/me",
     tone: "orange" as const,
-    imageSrc: "/images/illustrations/profile.svg",
+    imageSrc: "/images/illustrations/profile.webp",
   },
 ];
 

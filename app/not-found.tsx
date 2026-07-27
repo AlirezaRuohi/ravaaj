@@ -7,11 +7,11 @@ import Link from "next/link";
  * app/not-found.tsx
  *
  * مسیر تصاویر:
- * public/images/errors/404.png
- * public/images/illustrations/products.svg
- * public/images/illustrations/wishes.svg
- * public/images/illustrations/needs.svg
- * public/images/illustrations/profile.svg
+ * public/images/errors/404.webp
+ * public/images/illustrations/products.webp
+ * public/images/illustrations/wishes.webp
+ * public/images/illustrations/needs.webp
+ * public/images/illustrations/profile.webp
  *
  * این فایل هدر ندارد و برایش فاصله مخصوص هدر هم در نظر گرفته نشده است.
  * بنر 404 هم بدون انیمیشن است.
@@ -39,7 +39,7 @@ export const metadata: Metadata = {
     locale: "fa_IR",
     images: [
       {
-        url: "/images/errors/404.png",
+        url: "/images/errors/404.webp",
         width: 1200,
         height: 900,
         alt: "صفحه ۴۰۴ رواج",
@@ -51,11 +51,11 @@ export const metadata: Metadata = {
     title: "صفحه پیدا نشد | رواج",
     description:
       "این مسیر هنوز در رواج ساخته نشده یا صفحه موردنظر جابه‌جا شده است.",
-    images: ["/images/errors/404.png"],
+    images: ["/images/errors/404.webp"],
   },
 };
 
-const HERO_IMAGE_SRC = "/images/errors/404.png";
+const HERO_IMAGE_SRC = "/images/errors/404.webp";
 
 const suggestedRoutes = [
   {
@@ -64,7 +64,7 @@ const suggestedRoutes = [
     action: "مشاهده محصولات",
     href: "/products",
     tone: "purple" as const,
-    imageSrc: "/images/illustrations/products.svg",
+    imageSrc: "/images/illustrations/products.webp",
   },
   {
     title: "کاش یکی می‌ساخت",
@@ -72,7 +72,7 @@ const suggestedRoutes = [
     action: "دیدن نیازها",
     href: "/needs",
     tone: "green" as const,
-    imageSrc: "/images/illustrations/wishes.svg",
+    imageSrc: "/images/illustrations/wishes.webp",
   },
   {
     title: "ایده‌هایی که می‌توانند محصول شوند",
@@ -80,7 +80,7 @@ const suggestedRoutes = [
     action: "دیدن ایده‌ها",
     href: "/needs",
     tone: "purple" as const,
-    imageSrc: "/images/illustrations/needs.svg",
+    imageSrc: "/images/illustrations/needs.webp",
   },
   {
     title: "برای من",
@@ -88,7 +88,7 @@ const suggestedRoutes = [
     action: "رفتن به حساب من",
     href: "/me",
     tone: "orange" as const,
-    imageSrc: "/images/illustrations/profile.svg",
+    imageSrc: "/images/illustrations/profile.webp",
   },
 ];
 

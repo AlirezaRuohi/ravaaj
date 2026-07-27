@@ -21,11 +21,9 @@ import {
 } from "lucide-react";
 
 // تصویر بک‌گراند CTA فوتر را در این مسیر قرار بده:
-// public/images/footer/ravaj-footer-cta-bg.png
-const FOOTER_CTA_BACKGROUND_IMAGE = "/images/footer/ravaj-footer-cta-bg.png";
+const FOOTER_CTA_BACKGROUND_IMAGE = "/images/footer/ravaj-footer-cta-bg.webp";
 
 // تصویر CTA همراهی را در این مسیر قرار بده:
-// public/images/hamrahi/cta-section.webp
 const HAMRAHI_CTA_IMAGE = "/images/hamrahi/cta-section.webp";
 
 type RavajFooterProps = {
