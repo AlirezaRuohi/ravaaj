@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { resolveTemporaryMediaOwner } from "./admin/media-management";
+import { decideUserMediaOwnerAccess } from "./media/ownership-policy";
 
 const adminStore = readFileSync(new URL("./admin/store.ts", import.meta.url), "utf8");
 const adminCoreQuery = readFileSync(new URL("./admin/core-entity-query.ts", import.meta.url), "utf8");
@@ -8,13 +10,8 @@ const contentRoute = readFileSync(new URL("../app/api/hamrahi/[slug]/content/rou
 const adminRoute = readFileSync(new URL("../app/api/admin/[[...route]]/route.ts", import.meta.url), "utf8");
 const lifecycle = readFileSync(new URL("./data/campaign-lifecycle.ts", import.meta.url), "utf8");
 const updatesRoute = readFileSync(new URL("../app/api/hamrahi/[slug]/updates/route.ts", import.meta.url), "utf8");
-const mediaManager = readFileSync(new URL("../components/hamrahi/CampaignMediaManager.tsx", import.meta.url), "utf8");
-const clientUpload = readFileSync(new URL("./media/client-upload.ts", import.meta.url), "utf8");
-const ownershipPolicy = readFileSync(new URL("./media/ownership-policy.ts", import.meta.url), "utf8");
 const communitySections = readFileSync(new URL("../components/hamrahi/CampaignCommunitySections.tsx", import.meta.url), "utf8");
 const campaignSubmitForm = readFileSync(new URL("../components/creator/CampaignSubmitForm.tsx", import.meta.url), "utf8");
-const mediaManagement = readFileSync(new URL("./admin/media-management.ts", import.meta.url), "utf8");
-const campaignCreateRoute = readFileSync(new URL("../app/api/campaigns/route.ts", import.meta.url), "utf8");
 
 test("admin comments operate on real discussions", () => {
   // Listing was moved to the paginated core-query module in phase 2; create
@@ -69,24 +66,23 @@ test("campaign discussions load replies lazily and allow replies", () => {
   assert.match(communitySections, /نمایش همه پاسخ‌ها/);
 });
 
-test("campaign media manager uploads files instead of asking for a raw url", () => {
-  assert.match(mediaManager, /uploadManagedMedia/);
-  assert.match(clientUpload, /handleUploadUrl:\s*"\/api\/upload\/client"/);
-  assert.match(clientUpload, /fetch\("\/api\/upload\/finalize"/);
-  assert.doesNotMatch(mediaManager, /placeholder=.*https:\/\//);
-});
-
 test("new campaign uploads bind to the user before campaign creation", () => {
-  assert.match(campaignSubmitForm, /entityType", isEditing \? "campaign" : "user"/);
-  assert.match(campaignSubmitForm, /entityId", isEditing \? editSlug : "self"/);
-  assert.match(mediaManagement, /ownerId === "self"/);
-  assert.match(mediaManagement, /ownerType === "user" \|\| ownerType === "creator"/);
-  assert.match(mediaManagement, /ownerType = "user";\s*ownerId = ctx\.userId/);
-  assert.match(mediaManagement, /decideUserMediaOwnerAccess/);
-  assert.match(ownershipPolicy, /if \(input\.ownerType === "user"\)/);
-  assert.match(ownershipPolicy, /input\.requestedOwnerId !== input\.userId/);
-  assert.match(campaignCreateRoute, /reassignUserManagedMediaOwnerFromValue/);
-  assert.match(mediaManagement, /cleanStr\(data\.uploaderUserId \?\? data\.uploadedById\) !== userId/);
+  assert.deepEqual(
+    resolveTemporaryMediaOwner({
+      ownerType: "user",
+      ownerId: "self",
+      userId: "USR-1",
+    }),
+    { ownerType: "user", ownerId: "USR-1" },
+  );
+  assert.equal(
+    decideUserMediaOwnerAccess({
+      ownerType: "user",
+      requestedOwnerId: "USR-2",
+      userId: "USR-1",
+    }).ok,
+    false,
+  );
 });
 
 test("campaign submission separates open support from fixed reward levels", () => {

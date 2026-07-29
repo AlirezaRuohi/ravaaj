@@ -1,0 +1,30 @@
+name: Staging private Blob OIDC smoke
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "11 4 * * *"
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: staging
+    steps:
+      - name: Verify signed-token and private Blob round trip
+        env:
+          STAGING_APP_URL: ${{ secrets.STAGING_APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          test -n "$STAGING_APP_URL"
+          test -n "$CRON_SECRET"
+          response="$(curl --fail --silent --show-error \
+            --retry 2 --retry-all-errors \
+            --max-time 55 \
+            -H "Authorization: Bearer $CRON_SECRET" \
+            "${STAGING_APP_URL%/}/api/cron/media-oidc-smoke")"
+          echo "$response" | jq
+          echo "$response" | jq -e '.ok and .signing and .privateWrite and .privateRead'

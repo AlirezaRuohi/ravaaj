@@ -1,0 +1,41 @@
+name: Media inventory verification
+
+on:
+  schedule:
+    - cron: "41 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: media-inventory
+  cancel-in-progress: false
+
+jobs:
+  inventory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Fetch production inventory through OIDC-enabled runtime
+        env:
+          PRODUCTION_APP_URL: ${{ secrets.PRODUCTION_APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          test -n "$PRODUCTION_APP_URL"
+          test -n "$CRON_SECRET"
+          curl --fail --silent --show-error \
+            --retry 2 --retry-all-errors \
+            --max-time 280 \
+            -H "Authorization: Bearer $CRON_SECRET" \
+            "${PRODUCTION_APP_URL%/}/api/cron/media-inventory" \
+            --output media-inventory.json
+          jq -e '.ok == true' media-inventory.json
+          jq '.inventory.summary' media-inventory.json
+          test "$(jq -r '.inventory.summary.missingOrMismatchedCount' media-inventory.json)" = "0"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: media-inventory-${{ github.run_id }}
+          path: media-inventory.json
+          retention-days: 90

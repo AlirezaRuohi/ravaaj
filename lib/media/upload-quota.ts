@@ -1,235 +1,314 @@
 import crypto from "crypto";
-import { redis } from "@/lib/redis";
+import { Prisma } from "@prisma/client";
+import { prisma } from "@/lib/db/prisma";
 
-const DAY_SECONDS = 24 * 60 * 60;
-const MONTH_SECONDS = 32 * DAY_SECONDS;
-const PENDING_SECONDS = 2 * DAY_SECONDS;
+const DAY_MS = 24 * 60 * 60_000;
 
 function positiveLimit(value: string | undefined, fallback: number) {
   const parsed = Number(value);
   return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : fallback;
 }
 
-const DAILY_USER_BYTES = positiveLimit(
-  process.env.MEDIA_DAILY_USER_QUOTA_BYTES,
-  200 * 1024 * 1024,
-);
-const MONTHLY_USER_BYTES = positiveLimit(
-  process.env.MEDIA_MONTHLY_USER_QUOTA_BYTES,
-  1024 * 1024 * 1024,
-);
-const DAILY_IP_BYTES = positiveLimit(
-  process.env.MEDIA_DAILY_IP_QUOTA_BYTES,
-  400 * 1024 * 1024,
-);
-const DAILY_SYSTEM_BYTES = positiveLimit(
-  process.env.MEDIA_DAILY_SYSTEM_QUOTA_BYTES,
-  20 * 1024 * 1024 * 1024,
-);
-const PENDING_USER_BYTES = positiveLimit(
-  process.env.MEDIA_PENDING_USER_QUOTA_BYTES,
-  200 * 1024 * 1024,
-);
-const OPEN_USER_UPLOADS = positiveLimit(
-  process.env.MEDIA_OPEN_UPLOADS_PER_USER,
-  3,
-);
-
-function utcDay(now = new Date()) {
-  return now.toISOString().slice(0, 10);
+function startOfUtcDay(now = new Date()) {
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
 }
 
-function utcMonth(now = new Date()) {
-  return now.toISOString().slice(0, 7);
+function startOfUtcMonth(now = new Date()) {
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
 }
 
-function safeKeyPart(value: string) {
-  return crypto.createHash("sha256").update(value).digest("hex").slice(0, 32);
+function safeIpHash(value: string) {
+  return crypto
+    .createHash("sha256")
+    .update(value || "unknown")
+    .digest("hex");
 }
 
-const RESERVE_SCRIPT = `
-local amount = tonumber(ARGV[1])
-local byteKeyCount = 5
-for i = 1, byteKeyCount do
-  local limit = tonumber(ARGV[1 + i])
-  local current = tonumber(redis.call('GET', KEYS[i]) or '0')
-  if current + amount > limit then
-    return {0, i, current, limit}
-  end
-end
-local openLimit = tonumber(ARGV[12])
-local openCurrent = tonumber(redis.call('GET', KEYS[6]) or '0')
-if openCurrent + 1 > openLimit then
-  return {0, 6, openCurrent, openLimit}
-end
-for i = 1, byteKeyCount do
-  local next = redis.call('INCRBY', KEYS[i], amount)
-  if next == amount then
-    redis.call('EXPIRE', KEYS[i], tonumber(ARGV[6 + i]))
-  end
-end
-local openNext = redis.call('INCR', KEYS[6])
-if openNext == 1 then redis.call('EXPIRE', KEYS[6], tonumber(ARGV[13])) end
-return {1, 0, 0, 0}
-`;
-
-const RELEASE_SCRIPT = `
-local amount = tonumber(ARGV[1])
-for i = 1, 5 do
-  local current = tonumber(redis.call('GET', KEYS[i]) or '0')
-  local next = current - amount
-  if next <= 0 then
-    redis.call('DEL', KEYS[i])
-  else
-    redis.call('SET', KEYS[i], next, 'KEEPTTL')
-  end
-end
-local openCurrent = tonumber(redis.call('GET', KEYS[6]) or '0')
-if openCurrent <= 1 then
-  redis.call('DEL', KEYS[6])
-else
-  redis.call('DECR', KEYS[6])
-end
-return 1
-`;
-
-const COMMIT_SCRIPT = `
-local expected = tonumber(ARGV[1])
-local actual = tonumber(ARGV[2])
-if #KEYS == 7 and redis.call('EXISTS', KEYS[7]) == 1 then return 2 end
-if actual < 0 or actual > expected then return 0 end
-local difference = expected - actual
-for i = 1, 4 do
-  if difference > 0 then
-    local current = tonumber(redis.call('GET', KEYS[i]) or '0')
-    local next = current - difference
-    if next <= 0 then
-      redis.call('DEL', KEYS[i])
-    else
-      redis.call('SET', KEYS[i], next, 'KEEPTTL')
-    end
-  end
-end
-local pendingCurrent = tonumber(redis.call('GET', KEYS[5]) or '0')
-local pendingNext = pendingCurrent - expected
-if pendingNext <= 0 then
-  redis.call('DEL', KEYS[5])
-else
-  redis.call('SET', KEYS[5], pendingNext, 'KEEPTTL')
-end
-local openCurrent = tonumber(redis.call('GET', KEYS[6]) or '0')
-if openCurrent <= 1 then
-  redis.call('DEL', KEYS[6])
-else
-  redis.call('DECR', KEYS[6])
-end
-if #KEYS == 7 then
-  redis.call('SET', KEYS[7], tostring(actual), 'EX', tonumber(ARGV[3]))
-end
-return 1
-`;
+const ACTIVE_STATUSES = ["reserved", "committed"] as const;
 
 export type MediaQuotaReservation = {
-  keys: [string, string, string, string, string, string];
+  id: string;
+  reservationKey: string;
+  userId: string;
+  ipHash: string;
   bytes: number;
 };
 
-function quotaKeys(input: { userId: string; ipAddress: string }): MediaQuotaReservation["keys"] {
-  const user = safeKeyPart(input.userId);
-  const ip = safeKeyPart(input.ipAddress || "unknown");
-  return [
-    `media-quota:user:day:${user}:${utcDay()}`,
-    `media-quota:user:month:${user}:${utcMonth()}`,
-    `media-quota:ip:day:${ip}:${utcDay()}`,
-    `media-quota:system:day:${utcDay()}`,
-    `media-quota:user:pending:${user}`,
-    `media-quota:user:open:${user}`,
+export class MediaQuotaDeniedError extends Error {
+  readonly status = 429 as const;
+
+  constructor(message: string) {
+    super(message);
+    this.name = "MediaQuotaDeniedError";
+  }
+}
+
+type QuotaTransaction = Pick<
+  Prisma.TransactionClient,
+  "mediaQuotaLedger" | "mediaRuntimeConfig" | "user"
+>;
+
+function reservationFrom(row: {
+  id: string;
+  reservationKey: string;
+  userId: string;
+  ipHash: string;
+  reservedBytes: number;
+}): MediaQuotaReservation {
+  return {
+    id: row.id,
+    reservationKey: row.reservationKey,
+    userId: row.userId,
+    ipHash: row.ipHash,
+    bytes: row.reservedBytes,
+  };
+}
+
+export async function reserveMediaUploadQuotaInTransaction(
+  tx: QuotaTransaction,
+  input: {
+    reservationKey: string;
+    sessionId?: string;
+    userId: string;
+    ipAddress: string;
+    bytes: number;
+    now?: Date;
+  },
+) {
+  const bytes = Math.max(0, Math.floor(input.bytes));
+  if (!Number.isSafeInteger(bytes) || bytes <= 0) {
+    throw new MediaQuotaDeniedError("فایل خالی یا اندازه اعلام‌شده نامعتبر است.");
+  }
+  const reservationKey = input.reservationKey.trim();
+  const ipHash = safeIpHash(input.ipAddress);
+  const existing = await tx.mediaQuotaLedger.findUnique({
+    where: { reservationKey },
+  });
+  if (existing) {
+    if (
+      existing.userId !== input.userId ||
+      existing.ipHash !== ipHash ||
+      existing.reservedBytes !== bytes ||
+      (input.sessionId && existing.sessionId !== input.sessionId)
+    ) {
+      throw new MediaQuotaDeniedError("شناسه رزرو سهمیه قبلاً برای فایل دیگری استفاده شده است.");
+    }
+    if (existing.status === "released") {
+      throw new MediaQuotaDeniedError("رزرو این آپلود قبلاً آزاد شده است.");
+    }
+    return { reservation: reservationFrom(existing), reused: true };
+  }
+
+  const now = input.now ?? new Date();
+  const dayStart = startOfUtcDay(now);
+  const monthStart = startOfUtcMonth(now);
+  const config = await tx.mediaRuntimeConfig.findUnique({
+    where: { key: "uploads" },
+  });
+  if (config && !config.uploadsEnabled) {
+    throw new MediaQuotaDeniedError("آپلود رسانه موقتاً توسط مدیریت غیرفعال شده است.");
+  }
+
+  const [
+    userDay,
+    userMonth,
+    ipDay,
+    systemDay,
+    pendingUser,
+    openUser,
+    systemDayFiles,
+    incomingBytes,
+    user,
+  ] = await Promise.all([
+    tx.mediaQuotaLedger.aggregate({
+      where: {
+        userId: input.userId,
+        status: { in: [...ACTIVE_STATUSES] },
+        createdAt: { gte: dayStart },
+      },
+      _sum: { reservedBytes: true },
+    }),
+    tx.mediaQuotaLedger.aggregate({
+      where: {
+        userId: input.userId,
+        status: { in: [...ACTIVE_STATUSES] },
+        createdAt: { gte: monthStart },
+      },
+      _sum: { reservedBytes: true },
+    }),
+    tx.mediaQuotaLedger.aggregate({
+      where: {
+        ipHash,
+        status: { in: [...ACTIVE_STATUSES] },
+        createdAt: { gte: dayStart },
+      },
+      _sum: { reservedBytes: true },
+    }),
+    tx.mediaQuotaLedger.aggregate({
+      where: {
+        status: { in: [...ACTIVE_STATUSES] },
+        createdAt: { gte: dayStart },
+      },
+      _sum: { reservedBytes: true },
+    }),
+    tx.mediaQuotaLedger.aggregate({
+      where: { userId: input.userId, status: "reserved" },
+      _sum: { reservedBytes: true },
+    }),
+    tx.mediaQuotaLedger.count({
+      where: { userId: input.userId, status: "reserved" },
+    }),
+    tx.mediaQuotaLedger.count({
+      where: {
+        status: { in: [...ACTIVE_STATUSES] },
+        createdAt: { gte: dayStart },
+      },
+    }),
+    tx.mediaQuotaLedger.aggregate({
+      where: { status: "reserved" },
+      _sum: { reservedBytes: true },
+    }),
+    tx.user.findUnique({
+      where: { id: input.userId },
+      select: { createdAt: true },
+    }),
+  ]);
+
+  const limits = {
+    dailyUser: positiveLimit(process.env.MEDIA_DAILY_USER_QUOTA_BYTES, 200 * 1024 * 1024),
+    monthlyUser: positiveLimit(process.env.MEDIA_MONTHLY_USER_QUOTA_BYTES, 1024 * 1024 * 1024),
+    dailyIp: positiveLimit(process.env.MEDIA_DAILY_IP_QUOTA_BYTES, 400 * 1024 * 1024),
+    dailySystem: Math.min(
+      positiveLimit(process.env.MEDIA_DAILY_SYSTEM_QUOTA_BYTES, 20 * 1024 * 1024 * 1024),
+      Number(config?.dailySystemBytes ?? BigInt(Number.MAX_SAFE_INTEGER)),
+    ),
+    pendingUser: positiveLimit(process.env.MEDIA_PENDING_USER_QUOTA_BYTES, 200 * 1024 * 1024),
+    openUser: positiveLimit(process.env.MEDIA_OPEN_UPLOADS_PER_USER, 3),
+    dailyFiles: config?.dailySystemFiles ?? positiveLimit(process.env.MEDIA_DAILY_SYSTEM_FILE_LIMIT, 10_000),
+    incomingBytes: Number(
+      config?.privateIncomingMaxBytes ??
+        BigInt(positiveLimit(process.env.MEDIA_PRIVATE_INCOMING_MAX_BYTES, 50 * 1024 * 1024 * 1024)),
+    ),
+    newAccountFiles:
+      config?.newAccountDailyFiles ??
+      positiveLimit(process.env.MEDIA_NEW_ACCOUNT_DAILY_FILE_LIMIT, 5),
+  };
+
+  const checks: Array<[number, number, string]> = [
+    [userDay._sum.reservedBytes ?? 0, limits.dailyUser, "سهمیه روزانه رسانه"],
+    [userMonth._sum.reservedBytes ?? 0, limits.monthlyUser, "سهمیه ماهانه رسانه"],
+    [ipDay._sum.reservedBytes ?? 0, limits.dailyIp, "سهمیه روزانه این شبکه"],
+    [systemDay._sum.reservedBytes ?? 0, limits.dailySystem, "سقف روزانه آپلود سامانه"],
+    [pendingUser._sum.reservedBytes ?? 0, limits.pendingUser, "حجم آپلودهای باز"],
+    [incomingBytes._sum.reservedBytes ?? 0, limits.incomingBytes, "سقف کل فضای قرنطینه"],
   ];
+  for (const [current, limit, label] of checks) {
+    if (current + bytes > limit) {
+      throw new MediaQuotaDeniedError(
+        `${label} تکمیل شده است. آپلودهای باز را کامل یا لغو کن و بعداً دوباره تلاش کن.`,
+      );
+    }
+  }
+  if (openUser >= limits.openUser) {
+    throw new MediaQuotaDeniedError("تعداد آپلودهای هم‌زمان تکمیل شده است.");
+  }
+  if (systemDayFiles + 1 > limits.dailyFiles) {
+    throw new MediaQuotaDeniedError("سقف تعداد فایل روزانه سامانه تکمیل شده است.");
+  }
+  const isNewAccount = Boolean(
+    user && now.getTime() - user.createdAt.getTime() < 7 * DAY_MS,
+  );
+  if (isNewAccount) {
+    const newAccountUploads = await tx.mediaQuotaLedger.count({
+      where: {
+        userId: input.userId,
+        status: { in: [...ACTIVE_STATUSES] },
+        createdAt: { gte: dayStart },
+      },
+    });
+    if (newAccountUploads + 1 > limits.newAccountFiles) {
+      throw new MediaQuotaDeniedError("سقف روزانه آپلود برای حساب تازه‌ساخته‌شده تکمیل شده است.");
+    }
+  }
+
+  const row = await tx.mediaQuotaLedger.create({
+    data: {
+      reservationKey,
+      sessionId: input.sessionId,
+      userId: input.userId,
+      ipHash,
+      reservedBytes: bytes,
+    },
+  });
+  return { reservation: reservationFrom(row), reused: false };
+}
+
+async function serializable<T>(operation: (tx: Prisma.TransactionClient) => Promise<T>) {
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      return await prisma.$transaction(operation, {
+        isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+      });
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === "P2034" &&
+        attempt < 2
+      ) {
+        continue;
+      }
+      throw error;
+    }
+  }
+  throw new Error("quota_transaction_retry_exhausted");
 }
 
 export async function reserveMediaUploadQuota(input: {
   userId: string;
   ipAddress: string;
   bytes: number;
+  reservationKey?: string;
 }): Promise<
-  | { ok: true; reservation: MediaQuotaReservation }
+  | { ok: true; reservation: MediaQuotaReservation; reused: boolean }
   | { ok: false; status: 400 | 429; message: string }
 > {
-  const bytes = Math.max(0, Math.floor(input.bytes));
-  if (bytes <= 0) {
+  if (!Number.isSafeInteger(input.bytes) || input.bytes <= 0) {
     return { ok: false, status: 400, message: "فایل خالی یا اندازه اعلام‌شده نامعتبر است." };
   }
-  const keys = quotaKeys(input);
-  const limits = [
-    DAILY_USER_BYTES,
-    MONTHLY_USER_BYTES,
-    DAILY_IP_BYTES,
-    DAILY_SYSTEM_BYTES,
-    PENDING_USER_BYTES,
-  ];
-  const ttls = [
-    DAY_SECONDS * 2,
-    MONTH_SECONDS,
-    DAY_SECONDS * 2,
-    DAY_SECONDS * 2,
-    PENDING_SECONDS,
-  ];
-
-  const result = (await redis.eval(
-    RESERVE_SCRIPT,
-    keys.length,
-    ...keys,
-    String(bytes),
-    ...limits.map(String),
-    ...ttls.map(String),
-    String(OPEN_USER_UPLOADS),
-    String(PENDING_SECONDS),
-  )) as Array<number | string>;
-
-  if (Number(result?.[0]) !== 1) {
-    const bucket = Number(result?.[1]);
-    const label =
-      bucket === 2
-        ? "سهمیه ماهانه رسانه"
-        : bucket === 3
-          ? "سهمیه روزانه این شبکه"
-          : bucket === 4
-            ? "سقف روزانه آپلود سامانه"
-            : bucket === 5
-              ? "حجم آپلودهای رزروشده و تکمیل‌نشده"
-              : bucket === 6
-                ? "تعداد آپلودهای هم‌زمان"
-                : "سهمیه روزانه رسانه";
-    return {
-      ok: false,
-      status: 429,
-      message: `${label} تکمیل شده است. آپلودهای باز را کامل یا لغو کن و بعداً دوباره تلاش کن.`,
-    };
+  try {
+    const result = await serializable((tx) =>
+      reserveMediaUploadQuotaInTransaction(tx, {
+        ...input,
+        reservationKey: input.reservationKey ?? crypto.randomUUID(),
+      }),
+    );
+    return { ok: true, ...result };
+  } catch (error) {
+    if (error instanceof MediaQuotaDeniedError) {
+      return { ok: false, status: error.status, message: error.message };
+    }
+    throw error;
   }
-
-  return { ok: true, reservation: { keys, bytes } };
 }
 
-export async function releaseMediaUploadQuota(
-  reservation: MediaQuotaReservation,
-) {
-  if (reservation.keys.length !== 6) return;
-  await redis
-    .eval(
-      RELEASE_SCRIPT,
-      reservation.keys.length,
-      ...reservation.keys,
-      String(reservation.bytes),
-    )
-    .catch(() => undefined);
-}
-
-export function mediaQuotaCommitMarkerKey(idempotencyKey: string) {
-  return `media-upload:quota-committed:${safeKeyPart(idempotencyKey)}`;
+export async function releaseMediaUploadQuota(reservation: MediaQuotaReservation) {
+  await prisma.mediaQuotaLedger.updateMany({
+    where: {
+      id: reservation.id,
+      reservationKey: reservation.reservationKey,
+      status: "reserved",
+    },
+    data: { status: "released", releasedAt: new Date() },
+  });
 }
 
 export async function isMediaUploadQuotaCommitted(idempotencyKey: string) {
-  return Boolean(await redis.exists(mediaQuotaCommitMarkerKey(idempotencyKey)));
+  return Boolean(
+    await prisma.mediaQuotaLedger.findUnique({
+      where: { reservationKey: idempotencyKey },
+      select: { status: true },
+    }).then((row) => row?.status === "committed"),
+  );
 }
 
 export async function commitMediaUploadQuota(
@@ -237,19 +316,22 @@ export async function commitMediaUploadQuota(
   actualBytes: number,
   options: { idempotencyKey?: string } = {},
 ) {
-  if (reservation.keys.length !== 6) return false;
   const actual = Math.max(0, Math.floor(actualBytes));
-  if (actual > reservation.bytes) return false;
-  const keys = options.idempotencyKey
-    ? [...reservation.keys, mediaQuotaCommitMarkerKey(options.idempotencyKey)]
-    : [...reservation.keys];
-  const result = await redis.eval(
-    COMMIT_SCRIPT,
-    keys.length,
-    ...keys,
-    String(reservation.bytes),
-    String(actual),
-    String(PENDING_SECONDS),
-  );
-  return Number(result) === 1 || Number(result) === 2;
+  if (!Number.isSafeInteger(actual) || actual > reservation.bytes) return false;
+  const expectedKey = options.idempotencyKey ?? reservation.reservationKey;
+  const row = await prisma.mediaQuotaLedger.findUnique({
+    where: { reservationKey: expectedKey },
+  });
+  if (!row || row.id !== reservation.id) return false;
+  if (row.status === "committed") return row.committedBytes === actual;
+  if (row.status !== "reserved") return false;
+  const updated = await prisma.mediaQuotaLedger.updateMany({
+    where: { id: row.id, status: "reserved" },
+    data: {
+      status: "committed",
+      committedBytes: actual,
+      committedAt: new Date(),
+    },
+  });
+  return updated.count === 1;
 }

@@ -2,28 +2,68 @@ name: Release database
 
 on:
   workflow_dispatch:
+    inputs:
+      release_ref:
+        description: Commit or tag already approved for Production
+        required: true
+        default: main
+        type: string
+      approval:
+        description: Confirm the migration plan and backup were reviewed
+        required: true
+        type: choice
+        options:
+          - reviewed-and-approved
 
 permissions:
   contents: read
 
+concurrency:
+  group: production-database-release
+  cancel-in-progress: false
+
 jobs:
-  migrate:
+  verify-application:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    environment: production
-    env:
-      DATABASE_URL: ${{ secrets.DATABASE_URL }}
-      DIRECT_URL: ${{ secrets.DIRECT_URL }}
-      ADMIN_SEED_EMAIL: ${{ secrets.ADMIN_SEED_EMAIL }}
-      ADMIN_SEED_PASSWORD: ${{ secrets.ADMIN_SEED_PASSWORD }}
-      ADMIN_SEED_NAME: ${{ secrets.ADMIN_SEED_NAME }}
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.release_ref }}
       - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: yarn
-      - name: Install dependencies
+      - name: Enforce Yarn-only lockfile
+        run: rm -f package-lock.json
+      - name: Install immutable dependencies
         run: corepack enable && corepack prepare yarn@1.22.22 --activate && yarn install --frozen-lockfile --non-interactive
-      - name: Deploy migrations and ensure admin
-        run: yarn release
+      - name: Complete quality gates and application build
+        run: yarn ci:quality
+
+  migrate:
+    needs: verify-application
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Configure this GitHub Environment with required reviewers. Approval occurs
+    # after the application build above and before Production is mutated.
+    environment: production-database
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      DIRECT_URL: ${{ secrets.DIRECT_URL }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.release_ref }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: yarn
+      - name: Enforce Yarn-only lockfile
+        run: rm -f package-lock.json
+      - name: Install immutable dependencies
+        run: corepack enable && corepack prepare yarn@1.22.22 --activate && yarn install --frozen-lockfile --non-interactive
+      - name: Show pending migration status
+        run: yarn prisma migrate status
+      - name: Deploy migrations and verify runtime contract
+        run: yarn db:release

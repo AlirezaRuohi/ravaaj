@@ -1,4 +1,5 @@
 import { del, list } from "@vercel/blob";
+import { prisma } from "@/lib/db/prisma";
 import { requirePrivateBlobCommandOptions } from "@/lib/media/blob-config";
 import {
   abortUploadSession,
@@ -11,6 +12,7 @@ import {
   INCOMING_BLOB_PREFIX,
   isValidUploadSessionId,
 } from "@/lib/media/upload-policy";
+import { reportOperationalError } from "@/lib/observability/operations";
 
 function boundedAgeMinutes() {
   const value = Number(process.env.MEDIA_INCOMING_MAX_AGE_MINUTES);
@@ -39,6 +41,9 @@ export async function sweepIncomingMedia(options: {
   let checked = 0;
   let deletedBlobs = 0;
   let releasedSessions = 0;
+  let incomingBytes = 0;
+  let deleteFailures = 0;
+  let oldestUploadedAt: Date | null = null;
   let stoppedByDeadline = false;
 
   do {
@@ -55,6 +60,10 @@ export async function sweepIncomingMedia(options: {
     for (const blob of page.blobs) {
       if (checked >= limit) break;
       checked += 1;
+      incomingBytes += blob.size;
+      if (!oldestUploadedAt || blob.uploadedAt < oldestUploadedAt) {
+        oldestUploadedAt = blob.uploadedAt;
+      }
       if (blob.uploadedAt.getTime() > cutoff) continue;
       const sessionId = sessionIdFromPathname(blob.pathname);
       const lifecycleLock = sessionId
@@ -69,6 +78,7 @@ export async function sweepIncomingMedia(options: {
           deleted = true;
           deletedBlobs += 1;
         } catch (error) {
+          deleteFailures += 1;
           console.warn("Incoming sweep could not delete Blob", blob.pathname, error);
         }
         // Never release a reservation while the corresponding orphan still
@@ -124,6 +134,7 @@ export async function sweepIncomingMedia(options: {
         if (/404|not found/i.test(message)) {
           deletedOrAbsent = true;
         } else {
+          deleteFailures += 1;
           console.warn(
             "Incoming sweep retained quota because Blob deletion failed",
             session.pathname,
@@ -142,10 +153,65 @@ export async function sweepIncomingMedia(options: {
     }
   }
 
+  const [config, previousRun] = await Promise.all([
+    prisma.mediaRuntimeConfig
+      .findUnique({ where: { key: "uploads" } })
+      .catch(() => null),
+    prisma.cronRun
+      .findFirst({
+        where: { job: "media-incoming-sweep", ok: true },
+        orderBy: { finishedAt: "desc" },
+        select: { result: true },
+      })
+      .catch(() => null),
+  ]);
+  const previousResult =
+    previousRun?.result &&
+    typeof previousRun.result === "object" &&
+    !Array.isArray(previousRun.result)
+      ? (previousRun.result as Record<string, unknown>)
+      : {};
+  const previousBytes = Number(previousResult.incomingBytes) || 0;
+  const configuredLimit = Number(
+    config?.privateIncomingMaxBytes ?? BigInt(50 * 1024 * 1024 * 1024),
+  );
+  const storageNearLimit =
+    configuredLimit > 0 && incomingBytes >= configuredLimit * 0.8;
+  const abnormalGrowth =
+    incomingBytes >= 100 * 1024 * 1024 &&
+    previousBytes > 0 &&
+    incomingBytes >= previousBytes * 2;
+  if (deleteFailures > 0 || storageNearLimit || abnormalGrowth) {
+    await reportOperationalError(
+      "media:incoming-sweep-health",
+      new Error(
+        deleteFailures > 0
+          ? `${deleteFailures} incoming Blob deletion(s) failed`
+          : storageNearLimit
+            ? "Private incoming storage is above 80 percent"
+            : "Private incoming storage growth doubled since the previous sweep",
+      ),
+      {
+        incomingBytes,
+        previousBytes,
+        configuredLimit,
+        deleteFailures,
+        checked,
+        deletedBlobs,
+      },
+    );
+  }
+
   return {
     checked,
     deletedBlobs,
     releasedSessions,
+    deleteFailures,
+    incomingBytes,
+    previousIncomingBytes: previousBytes,
+    storageNearLimit,
+    abnormalGrowth,
+    oldestUploadedAt: oldestUploadedAt?.toISOString() ?? null,
     cutoff: new Date(cutoff).toISOString(),
     stoppedByDeadline,
   };

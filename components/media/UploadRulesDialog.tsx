@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { createPortal } from "react-dom";
 import { ShieldCheck, Upload, X } from "lucide-react";
 import { useHasMounted } from "@/lib/hooks/useHasMounted";
+import { useMediaUploadCapabilities } from "@/lib/hooks/useMediaUploadCapabilities";
 
 export type UploadRuleKey = "icon" | "cover" | "gallery" | "video" | "document" | "badge" | "avatar";
 
@@ -123,6 +124,25 @@ export function UploadRulesDialog({
   onContinue: () => void;
 }) {
   const mounted = useHasMounted();
+  const { capabilities, loading } = useMediaUploadCapabilities();
+  const capabilityEnabled =
+    rule?.key === "video"
+      ? capabilities.videos
+      : rule?.key === "document"
+        ? capabilities.pdf
+        : capabilities.images;
+  const effectiveMaxBytes =
+    rule?.key === "video"
+      ? capabilities.maxVideoBytes
+      : rule?.key === "document"
+        ? 0
+        : Math.min(rule?.maxBytes ?? 0, capabilities.maxImageBytes);
+  const disabledMessage =
+    rule?.key === "video"
+      ? "آپلود ویدیو تا آماده‌بودن Worker امن پردازش فعال نیست."
+      : rule?.key === "document"
+        ? "PDF تا اتصال AV Scan و CDR غیرفعال است."
+        : capabilities.reason ?? "آپلود تصویر موقتاً غیرفعال است.";
 
 
   useEffect(() => {
@@ -156,17 +176,29 @@ export function UploadRulesDialog({
             </span>
           </div>
           <h3 className="text-lg font-black text-slate-950">{rule.title}</h3>
-          <p className="mt-2 text-xs font-bold leading-6 text-slate-500">{rule.description}</p>
+          <p className="mt-2 text-xs font-bold leading-6 text-slate-500">
+            {loading
+              ? "در حال دریافت تنظیمات واقعی آپلود…"
+              : capabilityEnabled
+                ? rule.description
+                : disabledMessage}
+          </p>
         </div>
         <div className="space-y-3 p-5">
           <div className="grid gap-2 sm:grid-cols-2">
             <div className="rounded-2xl bg-slate-50 p-3 ring-1 ring-slate-100">
               <p className="text-[10px] font-black text-slate-400">فرمت‌های مجاز</p>
-              <p className="mt-1 text-sm font-black text-slate-800">{rule.formats.join("، ")}</p>
+              <p className="mt-1 text-sm font-black text-slate-800">
+                {capabilityEnabled ? rule.formats.join("، ") : "غیرفعال"}
+              </p>
             </div>
             <div className="rounded-2xl bg-violet-50 p-3 ring-1 ring-violet-100">
               <p className="text-[10px] font-black text-violet-400">حداکثر حجم</p>
-              <p className="mt-1 text-sm font-black text-violet-800">{rule.maxSizeLabel}</p>
+              <p className="mt-1 text-sm font-black text-violet-800">
+                {capabilityEnabled
+                  ? `${Math.floor(effectiveMaxBytes / 1024 / 1024).toLocaleString("fa-IR")} مگابایت`
+                  : "غیرفعال"}
+              </p>
             </div>
           </div>
           {rule.maxItemsLabel ? <p className="rounded-2xl bg-amber-50 px-3 py-2 text-[11px] font-bold leading-6 text-amber-700 ring-1 ring-amber-100">{rule.maxItemsLabel}</p> : null}
@@ -175,8 +207,18 @@ export function UploadRulesDialog({
             <button type="button" onClick={onClose} className="inline-flex h-11 items-center justify-center rounded-2xl bg-slate-100 px-4 text-xs font-black text-slate-600 transition hover:bg-slate-200">
               انصراف
             </button>
-            <button type="button" onClick={onContinue} className="inline-flex h-11 items-center justify-center gap-2 rounded-2xl bg-violet-700 px-5 text-xs font-black text-white shadow-lg shadow-violet-100 transition hover:-translate-y-0.5 hover:bg-violet-800">
-              <Upload className="h-4 w-4" /> انتخاب فایل
+            <button
+              type="button"
+              onClick={onContinue}
+              disabled={loading || !capabilityEnabled}
+              className="inline-flex h-11 items-center justify-center gap-2 rounded-2xl bg-violet-700 px-5 text-xs font-black text-white shadow-lg shadow-violet-100 transition hover:-translate-y-0.5 hover:bg-violet-800 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none"
+            >
+              <Upload className="h-4 w-4" />
+              {loading
+                ? "در حال بررسی"
+                : capabilityEnabled
+                  ? "انتخاب فایل"
+                  : "فعلاً غیرفعال"}
             </button>
           </div>
         </div>

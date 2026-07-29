@@ -58,6 +58,12 @@ function clean(value: unknown) {
   return typeof value === "string" ? value.trim().toLowerCase() : "";
 }
 
+function enabledByEnvironment(name: string, fallback: boolean) {
+  const value = clean(process.env[name]);
+  if (!value) return fallback;
+  return ["true", "1", "on", "yes"].includes(value);
+}
+
 export function policyForMime(mimeType: unknown): UploadPolicy | null {
   return POLICIES[clean(mimeType)] ?? null;
 }
@@ -109,6 +115,9 @@ export function mediaUploadPolicyError(input: {
   production?: boolean;
 }) {
   const mimeType = clean(input.mimeType);
+  if (!enabledByEnvironment("MEDIA_UPLOADS_ENABLED", true)) {
+    return "آپلود رسانه موقتاً غیرفعال است.";
+  }
   if (mimeType === "image/gif") {
     return "GIF متحرک فعلاً مجاز نیست؛ برای محتوای متحرک MP4 یا WebM بفرست.";
   }
@@ -128,6 +137,12 @@ export function mediaUploadPolicyError(input: {
     return `حجم فایل زیاد است؛ حداکثر ${maxMb.toLocaleString("fa-IR")} مگابایت مجاز است.`;
   }
 
+  if (
+    policy.kind === "image" &&
+    !enabledByEnvironment("MEDIA_IMAGE_UPLOADS_ENABLED", true)
+  ) {
+    return "آپلود تصویر موقتاً غیرفعال است.";
+  }
   if (policy.kind === "video" && input.production && !videoProcessingEnabled()) {
     return "آپلود ویدیو تا زمان فعال‌سازی FFprobe/FFmpeg امن روی سرور غیرفعال است.";
   }
@@ -136,8 +151,14 @@ export function mediaUploadPolicyError(input: {
 }
 
 export function videoProcessingEnabled() {
-  const explicit = clean(process.env.MEDIA_VIDEO_UPLOADS_ENABLED);
-  if (explicit === "false" || explicit === "0" || explicit === "off") return false;
-  if (explicit === "true" || explicit === "1" || explicit === "on") return true;
-  return process.env.NODE_ENV !== "production";
+  const uploads = enabledByEnvironment("MEDIA_UPLOADS_ENABLED", true);
+  const video = enabledByEnvironment(
+    "MEDIA_VIDEO_UPLOADS_ENABLED",
+    process.env.NODE_ENV !== "production",
+  );
+  const worker = enabledByEnvironment(
+    "MEDIA_VIDEO_WORKER_ENABLED",
+    process.env.NODE_ENV !== "production",
+  );
+  return uploads && video && worker;
 }

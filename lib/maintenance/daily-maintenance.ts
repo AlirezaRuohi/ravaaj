@@ -17,6 +17,7 @@ import {
 } from "@/lib/jobs/background-queue";
 import { reconcileBrokenMediaReferences } from "@/lib/media/reconcile";
 import { sweepIncomingMedia } from "@/lib/media/incoming-sweep";
+import { enforceMediaRetentionPolicy } from "@/lib/media/retention";
 import { reportOperationalError } from "@/lib/observability/operations";
 import {
   DAILY_MAINTENANCE_JOB as CHECKPOINT_JOB,
@@ -53,6 +54,7 @@ const JOBS = [
   { type: "maintenance.weekly-user-digest", name: "weeklyUserDigest", priority: 65, budgetMs: 7_000 },
   { type: "maintenance.media-reconcile", name: "mediaReconcile", priority: 60, budgetMs: 6_000 },
   { type: "maintenance.orphan-cleanup", name: "orphanCleanup", priority: 50, budgetMs: 5_000 },
+  { type: "maintenance.media-retention", name: "mediaRetention", priority: 45, budgetMs: 5_000 },
   { type: "maintenance.job-prune", name: "jobPrune", priority: 10, budgetMs: 2_000 },
 ] as const;
 
@@ -232,6 +234,11 @@ async function executeDailyJob(input: {
       return cleanupOrphanMediaAssets({
         olderThanHours: boundedEnv("ORPHAN_MEDIA_MAX_AGE_HOURS", 168, 24, 720),
         limit: boundedEnv("DAILY_CRON_ORPHAN_LIMIT", 25, 1, 100),
+        deadlineAt,
+      });
+    case "maintenance.media-retention":
+      return enforceMediaRetentionPolicy({
+        limit: boundedEnv("DAILY_CRON_MEDIA_RETENTION_LIMIT", 25, 1, 100),
         deadlineAt,
       });
     case "maintenance.job-prune":

@@ -39,8 +39,9 @@ if (publicBlobToken.length < 20 && publicBlobStoreId.length < 8) {
   );
 }
 if (valueOf("MEDIA_VIDEO_UPLOADS_ENABLED").toLowerCase() === "true") {
-  if (!valueOf("FFMPEG_PATH")) warnings.push("MEDIA_VIDEO_UPLOADS_ENABLED=true but FFMPEG_PATH is not explicit; the runtime must provide ffmpeg on PATH");
-  if (!valueOf("FFPROBE_PATH")) warnings.push("MEDIA_VIDEO_UPLOADS_ENABLED=true but FFPROBE_PATH is not explicit; the runtime must provide ffprobe on PATH");
+  if (valueOf("MEDIA_VIDEO_WORKER_ENABLED").toLowerCase() !== "true") {
+    errors.push("MEDIA_VIDEO_UPLOADS_ENABLED=true requires a deployed worker and MEDIA_VIDEO_WORKER_ENABLED=true");
+  }
 }
 
 

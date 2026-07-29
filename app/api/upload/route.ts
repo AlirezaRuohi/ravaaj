@@ -8,6 +8,11 @@ import {
   releaseMediaUploadQuota,
   reserveMediaUploadQuota,
 } from "@/lib/media/upload-quota";
+import {
+  assertMediaUploadAllowed,
+  getMediaUploadCapabilities,
+} from "@/lib/media/capabilities";
+import { policyForMime } from "@/lib/media/upload-policy";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -51,6 +56,26 @@ export async function POST(req: Request) {
   const form = await req.formData().catch(() => null);
   const file = form?.get("file");
   if (!(file instanceof File)) return json({ ok: false, message: "فایلی ارسال نشد." }, { status: 400 });
+  const capabilities = await getMediaUploadCapabilities();
+  if (!capabilities.uploads) {
+    return json(
+      { ok: false, message: capabilities.reason ?? "آپلود موقتاً غیرفعال است." },
+      { status: 503 },
+    );
+  }
+  const policy = policyForMime(file.type);
+  if (policy) {
+    const allowed = await assertMediaUploadAllowed({
+      kind: policy.kind,
+      bytes: file.size,
+    });
+    if (!allowed.ok) {
+      return json(
+        { ok: false, message: allowed.message },
+        { status: allowed.status },
+      );
+    }
+  }
 
   const quota = await reserveMediaUploadQuota({
     userId,

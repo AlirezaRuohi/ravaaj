@@ -2,9 +2,8 @@ import { spawnSync } from "node:child_process";
 import path from "node:path";
 
 const root = process.cwd();
-const yarn = process.platform === "win32" ? "yarn.cmd" : "yarn";
 const isProductionDeployment = process.env.VERCEL_ENV === "production";
-const skipAutomaticDatabaseRepair = process.env.SKIP_AUTO_DB_REPAIR === "true";
+const yarn = process.platform === "win32" ? "yarn.cmd" : "yarn";
 const executable = (name) =>
   path.join(root, "node_modules", ".bin", `${name}${process.platform === "win32" ? ".cmd" : ""}`);
 
@@ -34,16 +33,6 @@ if (isProductionDeployment || process.env.VALIDATE_PRODUCTION_ENV === "true") {
 // resulting TypeScript before writing.
 run(process.execPath, ["scripts/normalize-auth-effect-state.mjs"]);
 run(executable("prisma"), ["generate"]);
-
-// Production deployments repair the database before compiling the application.
-// `prisma migrate deploy` is idempotent, so repeat deployments only apply pending
-// migrations. Preview/local builds never touch the production database.
-if (isProductionDeployment && !skipAutomaticDatabaseRepair) {
-  console.log("Running automatic production database repair...");
-  run(yarn, ["db:repair"]);
-} else if (isProductionDeployment) {
-  console.log("Skipping automatic production database repair (SKIP_AUTO_DB_REPAIR=true).");
-}
 
 run(yarn, ["quality:phase5"]);
 run(yarn, ["lint:ci"]);

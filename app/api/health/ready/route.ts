@@ -1,10 +1,16 @@
-import { list } from "@vercel/blob";
+import crypto from "crypto";
+import { issueSignedToken, list } from "@vercel/blob";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db/prisma";
 import { redis } from "@/lib/redis";
 import { getSmsIrConfig } from "@/lib/communications/sms-ir-config";
 import { ensureDailyMaintenanceCheckpoint } from "@/lib/maintenance/checkpoint";
-import { publicBlobCommandOptions } from "@/lib/media/blob-config";
+import {
+  privateBlobCommandOptions,
+  privateBlobWebhookPublicKey,
+  publicBlobCommandOptions,
+} from "@/lib/media/blob-config";
+import { INCOMING_BLOB_PREFIX } from "@/lib/media/upload-policy";
 import { IMPLEMENTED_PAYMENT_GATEWAY_PROVIDERS } from "@/lib/payments/gateways";
 
 export const dynamic = "force-dynamic";
@@ -47,6 +53,18 @@ export function isCronCheckpointFresh(input: {
     && Number.isFinite(input.completedAt.getTime())
     && now - input.completedAt.getTime() <= graceMs
     && ["healthy", "budget-limited"].includes(input.status),
+  );
+}
+
+export function isIncomingSweepFresh(
+  finishedAt: Date | null,
+  now = Date.now(),
+  maximumAgeMs = 2 * 60 * 60_000,
+) {
+  return Boolean(
+    finishedAt &&
+      Number.isFinite(finishedAt.getTime()) &&
+      now - finishedAt.getTime() <= maximumAgeMs,
   );
 }
 
@@ -127,8 +145,13 @@ async function buildReadiness() {
     process.env.MEDIA_STORAGE_PROVIDER || (production ? "vercel-blob" : "local")
   ).trim();
   const publicBlobOptions = publicBlobCommandOptions();
-  const blobConfigured =
+  const privateBlobOptions = privateBlobCommandOptions();
+  const publicBlobConfigured =
     storageProvider === "vercel-blob" && Boolean(publicBlobOptions);
+  const privateBlobConfigured =
+    storageProvider === "vercel-blob" && Boolean(privateBlobOptions);
+  const privateSigningConfigured =
+    privateBlobConfigured && configured(privateBlobWebhookPublicKey(), 32);
 
   const queueOverdueBefore = new Date(Date.now() - 24 * 60 * 60_000);
   const queueStaleLockBefore = new Date(Date.now() - 30 * 60_000);
@@ -152,9 +175,47 @@ async function buildReadiness() {
       3_000,
     ),
     withTimeout(redis.ping(), 3_000),
-    blobConfigured && publicBlobOptions
+    publicBlobConfigured && publicBlobOptions
       ? withTimeout(list({ limit: 1, ...publicBlobOptions }), 5_000)
-      : Promise.reject(new Error("blob-not-configured")),
+      : Promise.reject(new Error("public-blob-not-configured")),
+    privateBlobConfigured && privateBlobOptions
+      ? withTimeout(
+          list({
+            limit: 1,
+            prefix: INCOMING_BLOB_PREFIX,
+            ...privateBlobOptions,
+          }),
+          5_000,
+        )
+      : Promise.reject(new Error("private-blob-not-configured")),
+    privateSigningConfigured && privateBlobOptions
+      ? withTimeout(
+          issueSignedToken({
+            ...privateBlobOptions,
+            pathname: `${INCOMING_BLOB_PREFIX}health/${crypto.randomUUID()}.txt`,
+            operations: ["put"],
+            allowedContentTypes: ["text/plain"],
+            maximumSizeInBytes: 1,
+            validUntil: Date.now() + 60_000,
+          }),
+          5_000,
+        )
+      : Promise.reject(new Error("private-blob-signing-not-configured")),
+    withTimeout(
+      prisma.cronRun.findFirst({
+        where: { job: "media-incoming-sweep", ok: true },
+        orderBy: { finishedAt: "desc" },
+        select: { finishedAt: true, result: true },
+      }),
+      3_000,
+    ),
+    withTimeout(
+      prisma.maintenanceCheckpoint.findUnique({
+        where: { job: "media-processing-worker" },
+        select: { status: true, updatedAt: true, metadata: true },
+      }),
+      3_000,
+    ),
     withTimeout(
       prisma.adminUser.aggregate({
         where: { status: "active" },
@@ -189,7 +250,25 @@ async function buildReadiness() {
       3_000,
     ),
   ]);
-  const [database, needSchema, cache, blob, adminAggregate, activeGateways, unprotectedAdmins, unsafeSeedAdmins, sms, resend, webhook, cronRun, unhealthyBackgroundJobs] = promises;
+  const [
+    database,
+    needSchema,
+    cache,
+    publicBlob,
+    privateBlob,
+    privateBlobSigning,
+    incomingSweep,
+    mediaWorker,
+    adminAggregate,
+    activeGateways,
+    unprotectedAdmins,
+    unsafeSeedAdmins,
+    sms,
+    resend,
+    webhook,
+    cronRun,
+    unhealthyBackgroundJobs,
+  ] = promises;
   const missingNeedColumns = needSchema.status === "fulfilled"
     ? needSchema.value[0]?.missingColumns ?? [...NEED_REQUIRED_COLUMNS]
     : [...NEED_REQUIRED_COLUMNS];
@@ -210,6 +289,18 @@ async function buildReadiness() {
     anchorCreatedAt: cronAnchorCreatedAt,
     graceHours: cronGraceHours,
   });
+  const incomingSweepFinishedAt =
+    incomingSweep.status === "fulfilled"
+      ? incomingSweep.value?.finishedAt ?? null
+      : null;
+  const incomingSweepFresh = isIncomingSweepFresh(incomingSweepFinishedAt);
+  const videoUploadsRequested =
+    process.env.MEDIA_VIDEO_UPLOADS_ENABLED?.trim().toLowerCase() === "true";
+  const mediaWorkerFresh = Boolean(
+    mediaWorker.status === "fulfilled" &&
+      mediaWorker.value?.status === "healthy" &&
+      Date.now() - mediaWorker.value.updatedAt.getTime() <= 2 * 60_000,
+  );
 
   const checks: Record<string, HealthCheck> = {
     database: {
@@ -261,14 +352,43 @@ async function buildReadiness() {
       required: production,
       message: "یک Job قدیمی در صف مانده یا Lock یک Worker منقضی شده است.",
     },
-    storage: {
+    publicBlob: {
       ok: production
-        ? storageProvider === "vercel-blob" && blobConfigured && blob.status === "fulfilled"
-        : storageProvider === "local" || (blobConfigured && blob.status === "fulfilled"),
+        ? storageProvider === "vercel-blob" &&
+          publicBlobConfigured &&
+          publicBlob.status === "fulfilled"
+        : storageProvider === "local" ||
+          (publicBlobConfigured && publicBlob.status === "fulfilled"),
       required: true,
       message: production
-        ? "Vercel Blob تنظیم نشده یا دسترسی واقعی به آن شکست خورده است."
+        ? "Public Blob تنظیم نشده یا دسترسی واقعی به آن شکست خورده است."
         : "در توسعه از Storage محلی یا Blob معتبر استفاده کن.",
+    },
+    privateBlob: {
+      ok:
+        privateBlobConfigured &&
+        privateBlob.status === "fulfilled",
+      required: production,
+      message: "Private Blob یا دسترسی فهرست‌کردن Prefix قرنطینه معتبر نیست.",
+    },
+    privateBlobSigning: {
+      ok:
+        privateSigningConfigured &&
+        privateBlobSigning.status === "fulfilled",
+      required: production,
+      message: "صدور Signed Token کوتاه‌عمر برای Private Blob شکست خورده است.",
+    },
+    incomingSweep: {
+      ok: !production || incomingSweepFresh,
+      required: production,
+      message: incomingSweepFinishedAt
+        ? `آخرین Sweep موفق در ${incomingSweepFinishedAt.toISOString()} ثبت شده و بیش از دو ساعت گذشته است.`
+        : "هیچ اجرای موفقی برای Sweep ساعتی incoming ثبت نشده است.",
+    },
+    mediaProcessingWorker: {
+      ok: !videoUploadsRequested || mediaWorkerFresh,
+      required: production && videoUploadsRequested,
+      message: "Heartbeat مربوط به Worker پردازش ویدیو در دو دقیقه اخیر ثبت نشده است.",
     },
     smsIr: {
       ok: (() => {

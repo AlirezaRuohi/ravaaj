@@ -1,5 +1,6 @@
 import crypto from "crypto";
-import { mkdir, stat, unlink, writeFile } from "fs/promises";
+import { createReadStream } from "fs";
+import { copyFile, mkdir, stat, unlink, writeFile } from "fs/promises";
 import path from "path";
 import { del, head, put } from "@vercel/blob";
 import { Prisma } from "@prisma/client";
@@ -48,6 +49,33 @@ export type MediaUploadContext = {
   uploadedByType?: "admin" | "user";
   ipAddress?: string;
   userAgent?: string;
+  uploadSessionId?: string;
+};
+
+export type ProcessedMediaPath = {
+  filePath: string;
+  size: number;
+  sha256: string;
+  kind: "image" | "video";
+  mimeType: string;
+  outputName: string;
+  sourceOriginalName: string;
+  sourceMimeType: string;
+  sourceSize: number;
+  scanStatus: string;
+  metadata: Record<string, string | number | null>;
+  poster?: {
+    filePath: string;
+    mimeType: string;
+    extension: string;
+    size: number;
+  };
+  thumbnail?: {
+    filePath: string;
+    mimeType: string;
+    extension: string;
+    size: number;
+  };
 };
 
 type MediaResult<T> =
@@ -77,6 +105,42 @@ type StoredMedia = {
 type UserOwnerAuthorization =
   | { ok: true; canAttach: boolean; canonicalOwnerId?: string }
   | { ok: false; status: number; error: string };
+
+function positiveByteLimit(value: string | undefined, fallback: number) {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : fallback;
+}
+
+async function hasPublicStorageCapacity(input: {
+  additionalBytes: number;
+  replacingMediaId?: string;
+}) {
+  const envLimit = positiveByteLimit(
+    process.env.MEDIA_PUBLIC_STORAGE_MAX_BYTES,
+    100 * 1024 * 1024 * 1024,
+  );
+  const [config, usage] = await Promise.all([
+    prisma.mediaRuntimeConfig.findUnique({
+      where: { key: "uploads" },
+      select: { publicStorageMaxBytes: true },
+    }),
+    prisma.mediaAsset.aggregate({
+      where: {
+        storageAccess: "public",
+        deletedAt: null,
+        ...(input.replacingMediaId
+          ? { id: { not: input.replacingMediaId } }
+          : {}),
+      },
+      _sum: { size: true },
+    }),
+  ]);
+  const configuredLimit = Number(
+    config?.publicStorageMaxBytes ?? BigInt(envLimit),
+  );
+  const limit = Math.min(envLimit, configuredLimit);
+  return (usage._sum.size ?? 0) + input.additionalBytes <= limit;
+}
 
 async function authorizeUserMediaOwner(
   ownerType: MediaOwnerType,
@@ -400,6 +464,64 @@ async function persistMediaFile(args: {
   };
 }
 
+async function persistProcessedPath(args: {
+  filePath: string;
+  mimeType: string;
+  year: string;
+  month: string;
+  kind: MediaKind;
+  fileName: string;
+  mediaId: string;
+  access: "public" | "private";
+}): Promise<StoredMedia> {
+  const provider = storageProvider();
+  if (provider === "vercel-blob") {
+    const pathname = blobPathFor(args, args.access);
+    const auth =
+      args.access === "private"
+        ? requirePrivateBlobCommandOptions()
+        : requirePublicBlobCommandOptions();
+    const body = createReadStream(args.filePath);
+    const blob = await put(pathname, body, {
+      access: args.access,
+      allowOverwrite: true,
+      contentType: args.mimeType,
+      cacheControlMaxAge:
+        args.access === "private" ? 60 : 60 * 60 * 24 * 30,
+      ...auth,
+    });
+    return {
+      provider,
+      access: args.access,
+      url:
+        args.access === "private"
+          ? `/api/media/private/${encodeURIComponent(args.mediaId)}`
+          : blob.url,
+      pathname: blob.pathname,
+      downloadUrl: args.access === "public" ? blob.downloadUrl : undefined,
+      contentType: args.mimeType,
+    };
+  }
+  if (process.env.VERCEL === "1") {
+    throw new Error("Worker روی Vercel Function نمی‌تواند Storage محلی دائمی استفاده کند.");
+  }
+  const root = args.access === "private" ? PRIVATE_UPLOAD_ROOT : UPLOAD_ROOT;
+  const dir = path.join(root, args.year, args.month, args.kind);
+  const fullPath = path.join(dir, args.fileName);
+  await mkdir(dir, { recursive: true });
+  await copyFile(args.filePath, fullPath);
+  return {
+    provider,
+    access: args.access,
+    url:
+      args.access === "private"
+        ? `/api/media/private/${encodeURIComponent(args.mediaId)}`
+        : localPublicUrlFor(args),
+    pathname: path.relative(root, fullPath).split(path.sep).join("/"),
+    contentType: args.mimeType,
+  };
+}
+
 function localPrivatePathFromStoragePath(storagePath: string) {
   const normalized = storagePath.replace(/\\/g, "/").replace(/^\/+/, "");
   if (!normalized || normalized.includes("..")) return null;
@@ -479,6 +601,20 @@ async function deleteStoredMedia(record: JsonRecord) {
           error instanceof Error ? error.message : error,
         );
       }
+    }
+    const variantUrls = [
+      cleanStr(record.posterUrl),
+      cleanStr(record.thumbnailUrl),
+    ].filter(isVercelBlobUrl);
+    if (variantUrls.length) {
+      const publicAuth = requirePublicBlobCommandOptions();
+      await Promise.all(
+        variantUrls.map((variant) =>
+          del(variant, { ...publicAuth }).catch((error) =>
+            console.warn("Media variant delete skipped", error),
+          ),
+        ),
+      );
     }
     return;
   }
@@ -570,6 +706,67 @@ async function upsertMediaRecord(record: JsonRecord) {
       riskLevel: cleanStr(record.riskLevel) || "low",
     },
   });
+  const pathname = cleanStr(record.pathname ?? record.storagePath);
+  const mimeType = cleanStr(record.mimeType);
+  if (id && pathname && mimeType) {
+    const numeric = (value: unknown) => {
+      const parsed = Number(value);
+      return Number.isFinite(parsed) ? Math.max(0, Math.floor(parsed)) : 0;
+    };
+    const optionalNumeric = (value: unknown) => {
+      const parsed = Number(value);
+      return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
+    };
+    const assetData = {
+      uploadSessionId: cleanStr(record.uploadSessionId) || null,
+      uploaderUserId: cleanStr(record.uploaderUserId) || null,
+      ownerType: cleanStr(record.ownerType ?? record.entityType) || "none",
+      ownerId: cleanStr(record.ownerId ?? record.entityId),
+      assetType: cleanStr(record.assetType ?? record.kind) || "image",
+      usageContext: cleanStr(record.usageContext ?? record.usage) || "other",
+      storageProvider: cleanStr(record.storageProvider) || "local",
+      storageAccess:
+        cleanStr(record.storageAccess) === "private" ? "private" : "public",
+      pathname,
+      url: cleanStr(record.url),
+      publicUrl: cleanStr(record.publicUrl) || null,
+      posterUrl: cleanStr(record.posterUrl) || null,
+      thumbnailUrl: cleanStr(record.thumbnailUrl) || null,
+      mimeType,
+      originalName: cleanStr(record.originalName) || "upload",
+      storedName: cleanStr(record.storedName) || path.basename(pathname),
+      size: numeric(record.size),
+      sourceSize: numeric(record.sourceSize ?? record.size),
+      sha256: cleanStr(record.sha256) || "unknown",
+      width: optionalNumeric(record.width),
+      height: optionalNumeric(record.height),
+      durationSeconds: optionalNumeric(
+        record.durationSeconds ?? record.duration,
+      ),
+      status: cleanStr(record.status) || "pending_review",
+      reviewStatus: cleanStr(record.reviewStatus) || "pending_review",
+      riskLevel: cleanStr(record.riskLevel) || "low",
+      publicVisibility: cleanStr(record.publicVisibility) || "hidden",
+      reportCount: numeric(record.reportCount),
+      rejectionReason: cleanStr(record.rejectionReason) || null,
+      retentionUntil:
+        cleanStr(record.retentionUntil) &&
+        Number.isFinite(new Date(cleanStr(record.retentionUntil)).getTime())
+          ? new Date(cleanStr(record.retentionUntil))
+          : null,
+      deletedAt:
+        cleanStr(record.deletedAt) &&
+        Number.isFinite(new Date(cleanStr(record.deletedAt)).getTime())
+          ? new Date(cleanStr(record.deletedAt))
+          : null,
+      metadata: record as Prisma.InputJsonValue,
+    };
+    await prisma.mediaAsset.upsert({
+      where: { id },
+      create: { id, ...assetData },
+      update: assetData,
+    });
+  }
   return record;
 }
 
@@ -876,6 +1073,242 @@ export async function saveMediaUpload(
   return savePreparedMediaUpload(prepared.data, raw, ctx);
 }
 
+export function resolveTemporaryMediaOwner(input: {
+  ownerType: MediaOwnerType;
+  ownerId: string;
+  userId?: string;
+}) {
+  if (
+    input.userId &&
+    input.ownerId === "self" &&
+    (input.ownerType === "user" || input.ownerType === "creator")
+  ) {
+    return { ownerType: "user" as const, ownerId: input.userId };
+  }
+  return { ownerType: input.ownerType, ownerId: input.ownerId };
+}
+
+export async function saveProcessedMediaPath(
+  processed: ProcessedMediaPath,
+  raw: Record<string, unknown> = {},
+  ctx: MediaUploadContext = {},
+): Promise<MediaResult<JsonRecord>> {
+  const usage = normalizeUsage(raw.usage ?? raw.usageContext, processed.kind);
+  let ownerType = normalizeOwnerType(raw.entityType ?? raw.ownerType);
+  let ownerId = cleanStr(raw.entityId ?? raw.ownerId);
+  ({ ownerType, ownerId } = resolveTemporaryMediaOwner({
+    ownerType,
+    ownerId,
+    userId: ctx.userId,
+  }));
+  const authorization: UserOwnerAuthorization =
+    ctx.uploadedByType === "user" || ctx.userId
+      ? await authorizeUserMediaOwner(ownerType, ownerId, ctx.userId)
+      : { ok: true, canAttach: true };
+  if (!authorization.ok) return authorization;
+  if (authorization.canonicalOwnerId) ownerId = authorization.canonicalOwnerId;
+
+  if (
+    !Number.isSafeInteger(processed.size) ||
+    processed.size <= 0 ||
+    !/^[a-f0-9]{64}$/i.test(processed.sha256)
+  ) {
+    return { ok: false, status: 400, error: "خروجی Worker معتبر نیست." };
+  }
+  const now = new Date();
+  const year = String(now.getFullYear());
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const access = isPrivateMediaUsage(usage) ? "private" : "public";
+  const ownershipScope = `${ctx.actorAdminId ?? ctx.userId ?? "system"}:${ownerType}:${ownerId || "unbound"}:${access}`;
+  const scopeHash = crypto
+    .createHash("sha256")
+    .update(ownershipScope)
+    .digest("hex")
+    .slice(0, 6)
+    .toUpperCase();
+  const ext = extensionForMime(processed.mimeType);
+  const fileName = `${processed.sha256.slice(0, 18)}-${scopeHash.toLowerCase()}.${ext}`;
+  const id = `MED-${processed.sha256.slice(0, 10).toUpperCase()}-${scopeHash}`;
+  const existing = await getMediaRecord(id);
+  const publicOutputBytes =
+    processed.size +
+    (processed.poster?.size ?? 0) +
+    (processed.thumbnail?.size ?? 0);
+  if (
+    access === "public" &&
+    !(await hasPublicStorageCapacity({
+      additionalBytes: publicOutputBytes,
+      replacingMediaId: id,
+    }))
+  ) {
+    return {
+      ok: false,
+      status: 429,
+      error: "سقف کل فضای عمومی سامانه تکمیل شده است.",
+    };
+  }
+  let stored: StoredMedia;
+  try {
+    stored = await persistProcessedPath({
+      filePath: processed.filePath,
+      mimeType: processed.mimeType,
+      year,
+      month,
+      kind: processed.kind,
+      fileName,
+      mediaId: id,
+      access,
+    });
+  } catch (error) {
+    return {
+      ok: false,
+      status: 500,
+      error: error instanceof Error ? error.message : "ذخیره خروجی Worker ناموفق بود.",
+    };
+  }
+
+  const storeVariant = async (
+    variant:
+      | ProcessedMediaPath["poster"]
+      | ProcessedMediaPath["thumbnail"],
+    suffix: string,
+  ) => {
+    if (!variant || access === "private") return "";
+    const saved = await persistProcessedPath({
+      filePath: variant.filePath,
+      mimeType: variant.mimeType,
+      year,
+      month,
+      kind: processed.kind,
+      fileName: `${processed.sha256.slice(0, 18)}-${scopeHash.toLowerCase()}-${suffix}.${variant.extension}`,
+      mediaId: id,
+      access: "public",
+    });
+    return saved.url;
+  };
+
+  let posterUrl = "";
+  let thumbnailUrl = "";
+  try {
+    [posterUrl, thumbnailUrl] = await Promise.all([
+      storeVariant(processed.poster, "poster"),
+      storeVariant(processed.thumbnail, "thumb"),
+    ]);
+  } catch (error) {
+    await deleteStoredMedia({
+      storageProvider: stored.provider,
+      storageAccess: stored.access,
+      pathname: stored.pathname,
+      url: stored.url,
+    });
+    return {
+      ok: false,
+      status: 500,
+      error: error instanceof Error ? error.message : "ذخیره Poster/Thumbnail ناموفق بود.",
+    };
+  }
+
+  const riskLevel =
+    cleanStr(raw.riskLevel) ||
+    cleanStr(existing?.riskLevel) ||
+    (usage === "evidence" ? "high" : "low");
+  const reviewStatus =
+    cleanStr(raw.reviewStatus) || cleanStr(raw.status) || "pending_review";
+  const sensitive =
+    access === "private" ||
+    usage === "evidence" ||
+    ["medium", "high", "critical"].includes(riskLevel);
+  const publicVisibility =
+    access === "private"
+      ? "private"
+      : sensitive && reviewStatus !== "approved"
+        ? "hidden"
+        : "public";
+  const record: JsonRecord = {
+    ...(existing ?? {}),
+    id,
+    uploadSessionId: ctx.uploadSessionId,
+    title: safeTitle(raw.title, processed.sourceOriginalName),
+    altText: cleanStr(raw.altText),
+    caption: cleanStr(raw.caption),
+    status: reviewStatus,
+    reviewStatus,
+    riskLevel,
+    assetType: processed.kind,
+    kind: processed.kind,
+    usageContext: usage,
+    usage,
+    ownerType,
+    ownerId,
+    entityType: ownerType,
+    entityId: ownerId,
+    url: stored.url,
+    publicUrl: access === "public" ? stored.url : "",
+    posterUrl,
+    thumbnailUrl,
+    storageProvider: stored.provider,
+    storageAccess: access,
+    storagePath: stored.pathname,
+    pathname: stored.pathname,
+    originalName: processed.sourceOriginalName,
+    sourceMimeType: processed.sourceMimeType,
+    sourceSize: processed.sourceSize,
+    storedName: fileName,
+    mimeType: processed.mimeType,
+    extension: ext,
+    size: processed.size,
+    sizeLabel: `${Math.ceil(processed.size / 1024).toLocaleString("fa-IR")} KB`,
+    sha256: processed.sha256,
+    publicVisibility,
+    attachmentStatus:
+      access === "private"
+        ? "private"
+        : authorization.canAttach && publicVisibility === "public"
+          ? "attached"
+          : "awaiting_review",
+    ownershipStatus: cleanStr(raw.ownershipStatus) || "owned",
+    uploadedByType: ctx.uploadedByType ?? (ctx.actorAdminId ? "admin" : "user"),
+    uploadedById: ctx.actorAdminId ?? ctx.userId ?? "",
+    uploaderUserId: ctx.userId ?? "",
+    tags: toTags(raw.tags),
+    checksumVerified: true,
+    scanStatus: processed.scanStatus,
+    retentionUntil:
+      usage === "evidence"
+        ? new Date(now.getTime() + 365 * 86_400_000).toISOString()
+        : null,
+    ...processed.metadata,
+    updatedAt: fa(now),
+    createdAt: cleanStr(existing?.createdAt) || fa(now),
+  };
+  try {
+    await upsertMediaRecord(record);
+    if (authorization.canAttach && publicVisibility === "public") {
+      await attachToEntity(record);
+    }
+    await audit(ctx, {
+      actionType: existing ? "media_worker_reuse" : "media_worker_complete",
+      targetId: id,
+      before: existing,
+      after: record,
+      reason: `خروجی پردازش‌شده Worker برای ${ownerType}:${ownerId}`,
+    });
+  } catch (error) {
+    await deleteStoredMedia(record);
+    return {
+      ok: false,
+      status: 500,
+      error: error instanceof Error ? `ثبت خروجی Worker کامل نشد: ${error.message}` : "ثبت خروجی Worker کامل نشد.",
+    };
+  }
+  return {
+    ok: true,
+    status: existing ? 200 : 201,
+    message: "فایل در Worker پردازش و روی Storage نهایی ذخیره شد.",
+    data: record,
+  };
+}
+
 export async function savePreparedMediaUpload(
   prepared: PreparedMediaUpload,
   raw: Record<string, unknown> = {},
@@ -887,16 +1320,13 @@ export async function savePreparedMediaUpload(
   const usage = normalizeUsage(raw.usage ?? raw.usageContext, kind);
   let ownerType = normalizeOwnerType(raw.entityType ?? raw.ownerType);
   let ownerId = cleanStr(raw.entityId ?? raw.ownerId);
-  // A new campaign does not have an entity id yet. Bind its temporary uploads
-  // to the authenticated user, then move them to the campaign after creation.
-  if (
-    ctx.userId &&
-    ownerId === "self" &&
-    (ownerType === "user" || ownerType === "creator")
-  ) {
-    ownerType = "user";
-    ownerId = ctx.userId;
-  }
+  // A new entity has no id yet. Bind temporary uploads to the authenticated
+  // user and move them only after the entity creation transaction succeeds.
+  ({ ownerType, ownerId } = resolveTemporaryMediaOwner({
+    ownerType,
+    ownerId,
+    userId: ctx.userId,
+  }));
   const userAuthorization: UserOwnerAuthorization =
     ctx.uploadedByType === "user" || ctx.userId
       ? await authorizeUserMediaOwner(ownerType, ownerId, ctx.userId)
@@ -974,6 +1404,19 @@ export async function savePreparedMediaUpload(
         contentType: cleanStr(base.mimeType) || file.type,
       };
     } else {
+      if (
+        storageAccess === "public" &&
+        !(await hasPublicStorageCapacity({
+          additionalBytes: file.size,
+          replacingMediaId: id,
+        }))
+      ) {
+        return {
+          ok: false,
+          status: 429,
+          error: "سقف کل فضای عمومی سامانه تکمیل شده است.",
+        };
+      }
       stored = await persistMediaFile({
         file,
         buffer,
@@ -997,6 +1440,17 @@ export async function savePreparedMediaUpload(
 
   const url = stored.url;
   const reviewOnly = Boolean(ownerId) && !userAuthorization.canAttach;
+  const desiredRisk =
+    cleanStr(raw.riskLevel) ||
+    cleanStr(base.riskLevel) ||
+    (ownerType === "none" ? "medium" : "low");
+  const requiresApprovalBeforePublic =
+    storageAccess === "private" ||
+    usage === "evidence" ||
+    ["medium", "high", "critical"].includes(desiredRisk);
+  const explicitlyApproved =
+    cleanStr(raw.reviewStatus) === "approved" ||
+    cleanStr(raw.status) === "approved";
   const record: JsonRecord = {
     ...base,
     id,
@@ -1011,10 +1465,7 @@ export async function savePreparedMediaUpload(
       cleanStr(raw.reviewStatus) ||
       (revivedMedia ? "pending_review" : cleanStr(base.reviewStatus)) ||
       "pending_review",
-    riskLevel:
-      cleanStr(raw.riskLevel) ||
-      cleanStr(base.riskLevel) ||
-      (ownerType === "none" ? "medium" : "low"),
+    riskLevel: desiredRisk,
     assetType: kind,
     kind,
     usageContext: usage,
@@ -1030,6 +1481,7 @@ export async function savePreparedMediaUpload(
     storageAccess: stored.access,
     storagePath: stored.pathname,
     pathname: stored.pathname,
+    uploadSessionId: ctx.uploadSessionId,
     originalName,
     sourceMimeType: prepared.sourceMimeType,
     sourceSize: prepared.sourceSize,
@@ -1042,7 +1494,7 @@ export async function savePreparedMediaUpload(
     publicVisibility:
       storageAccess === "private"
         ? "private"
-        : reviewOnly
+        : reviewOnly || (requiresApprovalBeforePublic && !explicitlyApproved)
           ? "hidden"
           : cleanStr(raw.publicVisibility) ||
             (revivedMedia
@@ -1074,6 +1526,10 @@ export async function savePreparedMediaUpload(
     duplicate: Boolean(existing),
     checksumVerified: true,
     scanStatus: prepared.scanStatus,
+    retentionUntil:
+      usage === "evidence"
+        ? new Date(now.getTime() + 365 * 86_400_000).toISOString()
+        : cleanStr(base.retentionUntil) || null,
     ...prepared.metadata,
     updatedAt: fa(now),
     createdAt: cleanStr(base.createdAt) || fa(now),
@@ -1081,7 +1537,11 @@ export async function savePreparedMediaUpload(
 
   try {
     await upsertMediaRecord(record);
-    if (userAuthorization.canAttach && storageAccess === "public") {
+    if (
+      userAuthorization.canAttach &&
+      storageAccess === "public" &&
+      cleanStr(record.publicVisibility) === "public"
+    ) {
       await attachToEntity(record);
     }
     await audit(ctx, {
@@ -1235,6 +1695,7 @@ export async function deleteMediaAsset(
         where: { entity_recordId: { entity: MEDIA_ENTITY, recordId: id } },
       })
       .catch(() => null);
+    await prisma.mediaAsset.deleteMany({ where: { id } }).catch(() => null);
     await audit(ctx, {
       actionType: "media_hard_delete",
       targetId: id,
@@ -1253,7 +1714,8 @@ export async function deleteMediaAsset(
     status: "removed",
     reviewStatus: "removed",
     publicVisibility: "hidden",
-    deletedAt: fa(new Date()),
+    deletedAt: new Date().toISOString(),
+    retentionUntil: new Date(Date.now() + 30 * 86_400_000).toISOString(),
     deleteReason: reason,
     updatedAt: fa(new Date()),
   };
@@ -1342,6 +1804,9 @@ export async function cleanupOrphanMediaAssets(options: {
     }
     await deleteStoredMedia(data);
     await prisma.adminRecord.delete({ where: { id: row.id } });
+    await prisma.mediaAsset
+      .deleteMany({ where: { id: row.recordId } })
+      .catch(() => undefined);
     deleted += 1;
   }
   return { checked: deleted + retained, deleted, retained, stoppedByDeadline };

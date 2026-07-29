@@ -138,6 +138,11 @@ model User {
   paymentGatewayAccess PaymentGatewayAccess[]
   launchReminders      LaunchReminder[]
   contactMessages      ContactMessage[]
+  mediaUploadSessions  MediaUploadSession[]
+  mediaQuotaLedgers    MediaQuotaLedger[]
+  mediaProcessingJobs  MediaProcessingJob[]
+  mediaAssets          MediaAsset[]
+  mediaMetricEvents    MediaMetricEvent[]
   walletAccount        WalletAccount?
   walletTransactions   WalletTransaction[]
   walletReservations   WalletReservation[]
@@ -1077,4 +1082,177 @@ model CronRun {
   @@index([job, finishedAt])
   @@index([ok, finishedAt])
   @@map("cron_runs")
+}
+
+// ─── Durable media upload control plane ─────────────────────────────────────
+// Redis is intentionally not the source of truth for uploads. It is only used
+// for short-lived locks, rate limits and caches; every lifecycle transition and
+// quota mutation below is durable and auditable in PostgreSQL.
+
+model MediaUploadSession {
+  id              String   @id
+  userId          String
+  user            User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+  pathname        String   @unique
+  originalName    String
+  mimeType        String
+  expectedBytes   Int
+  metadata        Json
+  status          String   @default("reserved")
+  blobUrl         String?
+  blobContentType String?
+  result          Json?
+  errorCode       String?
+  errorMessage    String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  expiresAt       DateTime
+  uploadedAt      DateTime?
+  queuedAt        DateTime?
+  processingAt    DateTime?
+  completedAt     DateTime?
+  rejectedAt      DateTime?
+  failedAt        DateTime?
+
+  quotaLedger  MediaQuotaLedger?
+  processingJob MediaProcessingJob?
+  mediaAsset   MediaAsset?
+
+  @@index([userId, createdAt])
+  @@index([status, updatedAt])
+  @@index([expiresAt, status])
+  @@map("media_upload_sessions")
+}
+
+model MediaQuotaLedger {
+  id             String   @id @default(cuid())
+  reservationKey String   @unique
+  sessionId      String?  @unique
+  session        MediaUploadSession? @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+  ipHash         String
+  reservedBytes  Int
+  committedBytes Int      @default(0)
+  status         String   @default("reserved")
+  createdAt      DateTime @default(now())
+  committedAt    DateTime?
+  releasedAt     DateTime?
+  updatedAt      DateTime @updatedAt
+
+  @@index([userId, status, createdAt])
+  @@index([ipHash, status, createdAt])
+  @@index([status, createdAt])
+  @@map("media_quota_ledger")
+}
+
+model MediaProcessingJob {
+  id          String   @id @default(cuid())
+  sessionId   String   @unique
+  session     MediaUploadSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+  status      String   @default("queued")
+  attempts    Int      @default(0)
+  maxAttempts Int      @default(3)
+  runAt       DateTime @default(now())
+  lockedAt    DateTime?
+  lockedBy    String?
+  startedAt   DateTime?
+  finishedAt  DateTime?
+  durationMs  Int?
+  lastError   String?
+  result      Json?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([status, runAt, createdAt])
+  @@index([lockedAt])
+  @@index([userId, createdAt])
+  @@map("media_processing_jobs")
+}
+
+model MediaAsset {
+  id               String   @id
+  uploadSessionId  String?  @unique
+  uploadSession    MediaUploadSession? @relation(fields: [uploadSessionId], references: [id], onDelete: SetNull)
+  uploaderUserId   String?
+  uploader         User?    @relation(fields: [uploaderUserId], references: [id], onDelete: SetNull)
+  ownerType        String
+  ownerId          String
+  assetType        String
+  usageContext     String
+  storageProvider  String
+  storageAccess    String
+  pathname         String   @unique
+  url              String
+  publicUrl        String?
+  posterUrl        String?
+  thumbnailUrl     String?
+  mimeType         String
+  originalName     String
+  storedName       String
+  size             Int
+  sourceSize       Int
+  sha256           String
+  width            Int?
+  height           Int?
+  durationSeconds  Float?
+  status           String   @default("pending_review")
+  reviewStatus     String   @default("pending_review")
+  riskLevel        String   @default("low")
+  publicVisibility String   @default("hidden")
+  reportCount      Int      @default(0)
+  rejectionReason  String?
+  retentionUntil   DateTime?
+  deletedAt        DateTime?
+  metadata         Json?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@index([ownerType, ownerId])
+  @@index([uploaderUserId, createdAt])
+  @@index([reviewStatus, riskLevel, createdAt])
+  @@index([storageAccess, deletedAt])
+  @@index([retentionUntil])
+  @@map("media_assets")
+}
+
+model MediaRuntimeConfig {
+  key                      String   @id @default("uploads")
+  uploadsEnabled           Boolean  @default(true)
+  imagesEnabled            Boolean  @default(true)
+  videosEnabled            Boolean  @default(false)
+  pdfEnabled               Boolean  @default(false)
+  gifEnabled               Boolean  @default(false)
+  maxImageBytes            Int      @default(6291456)
+  maxVideoBytes            Int      @default(83886080)
+  dailySystemBytes         BigInt   @default(21474836480)
+  dailySystemFiles         Int      @default(10000)
+  privateIncomingMaxBytes  BigInt   @default(53687091200)
+  publicStorageMaxBytes    BigInt   @default(107374182400)
+  newAccountDailyFiles     Int      @default(5)
+  updatedByAdminId         String?
+  createdAt                DateTime @default(now())
+  updatedAt                DateTime @updatedAt
+
+  @@map("media_runtime_config")
+}
+
+model MediaMetricEvent {
+  id        String   @id @default(cuid())
+  name      String
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  ipHash    String?
+  sessionId String?
+  value     Int      @default(1)
+  metadata  Json?
+  createdAt DateTime @default(now())
+
+  @@index([name, createdAt])
+  @@index([userId, createdAt])
+  @@index([ipHash, createdAt])
+  @@index([sessionId])
+  @@map("media_metric_events")
 }

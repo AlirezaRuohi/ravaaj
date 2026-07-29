@@ -1,21 +1,17 @@
-import { del, get } from "@vercel/blob";
+import { del, head } from "@vercel/blob";
 import { NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth/session";
-import {
-  savePreparedMediaUpload,
-} from "@/lib/admin/media-management";
 import {
   type BlobAuthOptions,
   requirePrivateBlobCommandOptions,
 } from "@/lib/media/blob-config";
-import { prepareMediaUpload } from "@/lib/media/prepare-media-upload";
+import { enqueueMediaProcessingJob } from "@/lib/media/processing-queue";
+import { queueVerifiedUpload } from "@/lib/media/upload-flow";
 import {
-  abortUploadSession,
   acquireUploadFinalizeLock,
-  completeUploadSession,
   getUploadSession,
-  markUploadSessionFinalizing,
   markUploadSessionUploaded,
+  rejectUploadSession,
   releaseUploadFinalizeLock,
 } from "@/lib/media/upload-session";
 import { isValidUploadSessionId } from "@/lib/media/upload-policy";
@@ -23,7 +19,7 @@ import { consumeRateLimit, getClientIp } from "@/lib/security/rate-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-export const maxDuration = 300;
+export const maxDuration = 30;
 
 function json(data: unknown, init?: ResponseInit) {
   return NextResponse.json(data, {
@@ -44,18 +40,12 @@ function sameOrigin(request: Request) {
   }
 }
 
-async function deleteIncomingBlob(
-  pathname: string,
-  auth: BlobAuthOptions,
-) {
+async function deleteIncomingBlob(pathname: string, auth: BlobAuthOptions) {
   try {
     await del(pathname, { ...auth });
-    return true;
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    if (/404|not found/i.test(message)) return true;
-    console.warn("Incoming Blob deletion failed; quota reservation retained", error);
-    return false;
+    if (!/404|not found/i.test(message)) throw error;
   }
 }
 
@@ -85,7 +75,7 @@ export async function POST(request: Request) {
   const denied = [userLimit, ipLimit].find((item) => !item.allowed);
   if (denied) {
     return json(
-      { ok: false, message: "تعداد درخواست‌های تکمیل آپلود زیاد است." },
+      { ok: false, code: "rate_limit", message: "تعداد درخواست‌های تکمیل آپلود زیاد است." },
       {
         status: 429,
         headers: { "Retry-After": String(denied.retryAfter) },
@@ -98,177 +88,123 @@ export async function POST(request: Request) {
     | null;
   const sessionId = typeof body?.sessionId === "string" ? body.sessionId : "";
   if (!isValidUploadSessionId(sessionId)) {
-    return json({ ok: false, message: "شناسه جلسه آپلود معتبر نیست." }, { status: 400 });
+    return json({ ok: false, code: "invalid_session", message: "شناسه جلسه آپلود معتبر نیست." }, { status: 400 });
   }
 
   const initialSession = await getUploadSession(sessionId);
   if (!initialSession || initialSession.userId !== userId) {
-    return json({ ok: false, message: "جلسه آپلود پیدا نشد." }, { status: 404 });
+    return json({ ok: false, code: "not_found", message: "جلسه آپلود پیدا نشد." }, { status: 404 });
   }
   if (initialSession.status === "completed" && initialSession.result) {
     return json(initialSession.result, { status: 200 });
   }
-  if (initialSession.status === "aborted") {
-    return json({ ok: false, message: "این جلسه آپلود لغو شده است." }, { status: 410 });
+  if (initialSession.status === "rejected") {
+    return json({ ok: false, code: initialSession.error?.code ?? "rejected", message: initialSession.error?.message ?? "این آپلود رد یا لغو شده است." }, { status: 410 });
+  }
+  if (initialSession.status === "failed") {
+    return json({ ok: false, code: "processing_failed", message: initialSession.error?.message ?? "پردازش فایل ناموفق بود." }, { status: 422 });
   }
 
   const lock = await acquireUploadFinalizeLock(sessionId);
   if (!lock) {
     return json(
-      { ok: false, message: "تکمیل همین آپلود در درخواست دیگری در حال اجرا است." },
-      { status: 409, headers: { "Retry-After": "3" } },
+      { ok: false, code: "busy", message: "همین آپلود در درخواست دیگری در حال نهایی‌سازی است." },
+      { status: 409, headers: { "Retry-After": "2" } },
     );
   }
 
-  const privateBlobOptions = requirePrivateBlobCommandOptions();
   try {
     const session = await getUploadSession(sessionId);
     if (!session || session.userId !== userId) {
-      return json({ ok: false, message: "جلسه آپلود پیدا نشد." }, { status: 404 });
+      return json({ ok: false, code: "not_found", message: "جلسه آپلود پیدا نشد." }, { status: 404 });
     }
     if (session.status === "completed" && session.result) {
       return json(session.result, { status: 200 });
     }
-    await markUploadSessionFinalizing(sessionId);
-    const blobResult = await get(session.pathname, {
-      access: "private",
-      ...privateBlobOptions,
-      useCache: false,
-      abortSignal: AbortSignal.timeout(60_000),
+
+    const privateBlobOptions = requirePrivateBlobCommandOptions();
+    const queued = await queueVerifiedUpload({
+      session,
+      inspectIncoming: async (pathname) => {
+        try {
+          const blob = await head(pathname, {
+            ...privateBlobOptions,
+            abortSignal: AbortSignal.timeout(8_000),
+          });
+          return {
+            pathname: blob.pathname,
+            url: blob.url,
+            contentType: blob.contentType,
+            size: blob.size,
+          };
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error);
+          if (/404|not found/i.test(message)) return null;
+          throw error;
+        }
+      },
+      enqueue: async (current) => {
+        await markUploadSessionUploaded({
+          id: current.id,
+          pathname: current.pathname,
+          url: current.blob?.url ?? "",
+          contentType: current.mimeType,
+        });
+        return enqueueMediaProcessingJob({
+          sessionId: current.id,
+          userId: current.userId,
+        });
+      },
+      deleteIncoming: (pathname) =>
+        deleteIncomingBlob(pathname, privateBlobOptions),
+      reject: (message) =>
+        rejectUploadSession({
+          id: sessionId,
+          code: "blob_contract_mismatch",
+          message,
+        }),
     });
-    if (!blobResult || blobResult.statusCode !== 200) {
-      await markUploadSessionUploaded({
-        id: sessionId,
-        pathname: session.pathname,
-        url: session.blob?.url ?? "",
-        contentType: session.mimeType,
-      });
-      return json(
-        { ok: false, message: "فایل هنوز در فضای قرنطینه کامل نشده است." },
-        { status: 409, headers: { "Retry-After": "3" } },
-      );
-    }
 
-    const actualType = blobResult.blob.contentType.split(";", 1)[0]?.trim().toLowerCase();
-    const exactMatch =
-      blobResult.blob.pathname === session.pathname &&
-      blobResult.blob.size === session.expectedBytes &&
-      actualType === session.mimeType;
-    if (!exactMatch) {
-      const deleted = await deleteIncomingBlob(session.pathname, privateBlobOptions);
-      if (!deleted) {
+    if (!queued.ok) {
+      if (queued.status === 409) {
         return json(
           {
             ok: false,
-            message: "فایل نامعتبر است اما حذف قرنطینه کامل نشد؛ رزرو سهمیه حفظ شد.",
+            code: "upload_not_visible",
+            message: "فایل هنوز در فضای قرنطینه کامل نشده است.",
           },
-          { status: 503 },
+          { status: 409, headers: { "Retry-After": "3" } },
         );
       }
-      await abortUploadSession(sessionId, { lifecycleLock: lock });
       return json(
-        {
-          ok: false,
-          message: "اندازه، مسیر یا نوع واقعی فایل با رزرو اولیه سازگار نیست؛ فایل حذف شد.",
-        },
-        { status: 400 },
+        { ok: false, code: "queue_failed", message: queued.message },
+        { status: queued.status },
       );
     }
-
-    const sourceBuffer = Buffer.from(
-      await new Response(blobResult.stream).arrayBuffer(),
-    );
-    if (sourceBuffer.length !== session.expectedBytes) {
-      const deleted = await deleteIncomingBlob(session.pathname, privateBlobOptions);
-      if (!deleted) {
-        return json(
-          {
-            ok: false,
-            message: "محتوای فایل نامعتبر است اما حذف قرنطینه کامل نشد؛ رزرو سهمیه حفظ شد.",
-          },
-          { status: 503 },
-        );
-      }
-      await abortUploadSession(sessionId, { lifecycleLock: lock });
-      return json(
-        { ok: false, message: "اندازه محتوای خوانده‌شده معتبر نیست؛ فایل حذف شد." },
-        { status: 400 },
-      );
+    if (queued.completed) {
+      return json(queued.result ?? { ok: true, status: "completed" });
     }
-
-    const sourceFile = new File([Uint8Array.from(sourceBuffer)], session.originalName, {
-      type: session.mimeType,
-      lastModified: session.createdAt,
-    });
-    const prepared = await prepareMediaUpload(sourceFile, { production: true });
-    if (!prepared.ok) {
-      const deleted = await deleteIncomingBlob(session.pathname, privateBlobOptions);
-      if (!deleted) {
-        return json(
-          {
-            ok: false,
-            message: `${prepared.error} حذف فایل قرنطینه کامل نشد و رزرو سهمیه حفظ شد.`,
-          },
-          { status: 503 },
-        );
-      }
-      await abortUploadSession(sessionId, { lifecycleLock: lock });
-      return json({ ok: false, message: prepared.error }, { status: prepared.status });
-    }
-
-    const saved = await savePreparedMediaUpload(
-      prepared.data,
-      session.metadata,
+    return json(
       {
-        userId,
-        uploadedByType: "user",
-        ipAddress: getClientIp(request),
-        userAgent: request.headers.get("user-agent") ?? undefined,
+        ok: true,
+        sessionId,
+        status: "queued",
+        message: "فایل دریافت شد و در صف پردازش قرار گرفت.",
+        statusUrl: `/api/upload/status/${encodeURIComponent(sessionId)}`,
+      },
+      {
+        status: 202,
+        headers: { "Retry-After": "2" },
       },
     );
-    if (!saved.ok) {
-      await markUploadSessionUploaded({
-        id: sessionId,
-        pathname: session.pathname,
-        url: blobResult.blob.url,
-        contentType: blobResult.blob.contentType,
-      });
-      return json({ ok: false, message: saved.error }, { status: saved.status });
-    }
-
-    const responseBody = {
-      ok: true,
-      message: saved.message ?? "فایل پردازش و ذخیره شد.",
-      url: saved.data.url,
-      name: saved.data.originalName ?? saved.data.title,
-      size: saved.data.size,
-      kind: saved.data.assetType ?? saved.data.kind,
-      media: saved.data,
-    };
-
-    const completed = await completeUploadSession({
-      id: sessionId,
-      actualBytes: blobResult.blob.size,
-      result: responseBody,
-    });
-    if (!completed) {
-      return json(
-        {
-          ok: false,
-          message: "ثبت سهمیه نهایی نشد؛ دوباره تکمیل آپلود را اجرا کن.",
-        },
-        { status: 500 },
-      );
-    }
-
-    await del(session.pathname, { ...privateBlobOptions }).catch((error) => {
-      console.warn("Incoming Blob deletion deferred to sweep", error);
-    });
-    return json(responseBody, { status: saved.status ?? 200 });
   } catch (error) {
-    console.error("Secure media finalize failed", error);
+    console.error("Secure media enqueue failed", error);
     return json(
-      { ok: false, message: "پردازش نهایی فایل کامل نشد؛ فایل در قرنطینه باقی ماند." },
+      {
+        ok: false,
+        code: "enqueue_failed",
+        message: "ثبت پردازش فایل کامل نشد؛ فایل در قرنطینه باقی ماند.",
+      },
       { status: 500 },
     );
   } finally {

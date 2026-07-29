@@ -15,8 +15,14 @@ import {
 } from "@/lib/media/upload-request";
 import {
   createOrGetUploadSession,
+  markUploadSessionUploading,
   markUploadSessionUploaded,
 } from "@/lib/media/upload-session";
+import { assertMediaUploadAllowed } from "@/lib/media/capabilities";
+import {
+  authorizeUploadToken,
+  handleVerifiedUploadCallback,
+} from "@/lib/media/upload-flow";
 import { getClientIp, consumeRateLimit } from "@/lib/security/rate-limit";
 
 export const runtime = "nodejs";
@@ -135,33 +141,44 @@ export async function POST(request: Request) {
         if (pathname !== expectedPathname) {
           throw new Error("UPLOAD_REJECTED:مسیر فایل ورودی معتبر نیست.");
         }
-
-        const session = await createOrGetUploadSession({
-          id: parsed.data.sessionId,
-          userId,
-          ipAddress: getClientIp(request),
-          pathname,
-          originalName: parsed.data.originalName,
-          mimeType: parsed.data.mimeType,
-          expectedBytes: parsed.data.expectedBytes,
-          metadata: parsed.data.metadata,
+        const capability = await assertMediaUploadAllowed({
+          kind: parsed.data.metadata.kind,
+          bytes: parsed.data.expectedBytes,
         });
-        if (!session.ok) {
-          throw new Error(`UPLOAD_REJECTED:${session.message}`);
+        if (!capability.ok) {
+          throw new Error(`UPLOAD_REJECTED:${capability.message}`);
         }
 
         const validUntil = Date.now() + 15 * 60 * 1_000;
-        const token = await issueSignedToken({
-          ...privateBlobOptions,
-          pathname,
-          operations: ["put"],
-          allowedContentTypes: [parsed.data.mimeType],
-          maximumSizeInBytes: parsed.data.expectedBytes,
-          validUntil,
+        const authorized = await authorizeUploadToken({
+          createSession: () =>
+            createOrGetUploadSession({
+              id: parsed.data.sessionId,
+              userId,
+              ipAddress: getClientIp(request),
+              pathname,
+              originalName: parsed.data.originalName,
+              mimeType: parsed.data.mimeType,
+              expectedBytes: parsed.data.expectedBytes,
+              metadata: parsed.data.metadata,
+            }),
+          issueToken: () =>
+            issueSignedToken({
+              ...privateBlobOptions,
+              pathname,
+              operations: ["put"],
+              allowedContentTypes: [parsed.data.mimeType],
+              maximumSizeInBytes: parsed.data.expectedBytes,
+              validUntil,
+            }),
+          markUploading: markUploadSessionUploading,
         });
+        if (!authorized.ok) {
+          throw new Error(`UPLOAD_REJECTED:${authorized.message}`);
+        }
 
         return {
-          token,
+          token: authorized.token,
           urlOptions: {
             allowedContentTypes: [parsed.data.mimeType],
             maximumSizeInBytes: parsed.data.expectedBytes,
@@ -181,18 +198,21 @@ export async function POST(request: Request) {
           };
           sessionId = typeof parsed.sessionId === "string" ? parsed.sessionId : "";
         } catch {}
-        const marked = sessionId
-          ? await markUploadSessionUploaded({
-              id: sessionId,
-              pathname: blob.pathname,
-              url: blob.url,
-              contentType: blob.contentType,
-            })
-          : false;
-        if (!marked) {
-          // A verified callback without a matching reservation is still an orphan.
+        if (!sessionId) {
           await del(blob.pathname, { ...privateBlobOptions }).catch(() => undefined);
+          return;
         }
+        await handleVerifiedUploadCallback({
+          sessionId,
+          blob: {
+            pathname: blob.pathname,
+            url: blob.url,
+            contentType: blob.contentType,
+          },
+          markUploaded: markUploadSessionUploaded,
+          deleteIncoming: (target) =>
+            del(target, { ...privateBlobOptions }).catch(() => undefined),
+        });
       },
     });
     return json(result);

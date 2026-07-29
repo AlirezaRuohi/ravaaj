@@ -2,9 +2,12 @@ import { readFile } from "fs/promises";
 import path from "path";
 import { get } from "@vercel/blob";
 import { getManagedMediaById } from "@/lib/admin/media-management";
+import { writeAdminAudit } from "@/lib/admin/audit-service";
 import { getAdminSession } from "@/lib/auth/admin-auth";
 import { getSessionUserId } from "@/lib/auth/session";
+import { prisma } from "@/lib/db/prisma";
 import { requirePrivateBlobCommandOptions } from "@/lib/media/blob-config";
+import { decidePrivateMediaAccess } from "@/lib/media/private-access-policy";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -22,11 +25,15 @@ function safeLocalPath(storagePath: string) {
   return full.startsWith(root) ? full : null;
 }
 
-function responseHeaders(record: Record<string, unknown>, size?: number) {
+function responseHeaders(
+  record: Record<string, unknown>,
+  size?: number,
+  download = false,
+) {
   const headers = new Headers({
     "Content-Type": text(record.mimeType) || "application/octet-stream",
     "Cache-Control": "private, no-store, max-age=0",
-    "Content-Disposition": `inline; filename="${text(record.storedName).replace(/["\\]/g, "-") || "media"}"`,
+    "Content-Disposition": `${download ? "attachment" : "inline"}; filename="${text(record.storedName).replace(/["\\]/g, "-") || "media"}"`,
     "X-Content-Type-Options": "nosniff",
     "Content-Security-Policy": "default-src 'none'; sandbox",
     "Cross-Origin-Resource-Policy": "same-origin",
@@ -36,7 +43,7 @@ function responseHeaders(record: Record<string, unknown>, size?: number) {
 }
 
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
   const { id } = await params;
@@ -55,15 +62,81 @@ export async function GET(
   const uploader = text(record.uploaderUserId ?? record.uploadedById);
   const ownerType = text(record.ownerType ?? record.entityType);
   const ownerId = text(record.ownerId ?? record.entityId);
-  const allowed = Boolean(
-    admin ||
-      (userId && uploader === userId) ||
-      (userId && ownerType === "user" && ownerId === userId),
-  );
-  if (!allowed) return new Response("Forbidden", { status: 403 });
+  const stringList = (value: unknown) =>
+    Array.isArray(value)
+      ? value.filter((item): item is string => typeof item === "string")
+      : [];
+  let entityOwnerUserId: string | null = null;
+  if (ownerType === "product") {
+    entityOwnerUserId =
+      (
+        await prisma.product.findFirst({
+          where: { OR: [{ id: ownerId }, { slug: ownerId }] },
+          select: { creatorId: true },
+        })
+      )?.creatorId ?? null;
+  } else if (ownerType === "campaign") {
+    entityOwnerUserId =
+      (
+        await prisma.campaign.findFirst({
+          where: { OR: [{ id: ownerId }, { slug: ownerId }] },
+          select: { creatorId: true },
+        })
+      )?.creatorId ?? null;
+  } else if (ownerType === "need" || ownerType === "idea") {
+    entityOwnerUserId =
+      (
+        await prisma.need.findFirst({
+          where: { OR: [{ id: ownerId }, { slug: ownerId }] },
+          select: { authorUserId: true },
+        })
+      )?.authorUserId ?? null;
+  } else if (ownerType === "creator") {
+    entityOwnerUserId =
+      (
+        await prisma.creator.findFirst({
+          where: { OR: [{ id: ownerId }, { userId: ownerId }] },
+          select: { userId: true },
+        })
+      )?.userId ?? null;
+  }
+  const decision = decidePrivateMediaAccess({
+    userId,
+    admin,
+    uploaderUserId: uploader,
+    ownerType,
+    ownerId,
+    usage: text(record.usageContext ?? record.usage),
+    entityOwnerUserId,
+    managerUserIds: stringList(record.managerUserIds ?? record.allowedManagerUserIds),
+    reviewerUserIds: stringList(record.reviewerUserIds ?? record.allowedReviewerUserIds),
+    supportUserIds: stringList(record.supportUserIds ?? record.allowedSupportUserIds),
+  });
+  if (!decision.allowed) return new Response("Forbidden", { status: 403 });
 
   const pathname = text(record.pathname ?? record.storagePath);
   if (!pathname) return new Response("Not found", { status: 404 });
+  const download = new URL(request.url).searchParams.get("download") === "1";
+  await writeAdminAudit(
+    {
+      actorAdminId: admin?.adminId,
+      actorEmail: admin?.email ?? (userId ? `user:${userId}` : "unknown"),
+      ipAddress: request.headers.get("x-forwarded-for")?.split(",")[0]?.trim(),
+      userAgent: request.headers.get("user-agent") ?? undefined,
+    },
+    {
+      actionType: download ? "private_media_download" : "private_media_view",
+      targetEntity: "mediaAssets",
+      targetId: text(record.id) || decodeURIComponent(id),
+      after: {
+        accessReason: decision.reason,
+        ownerType,
+        ownerId,
+        storagePath: pathname,
+      },
+      reason: "دسترسی کنترل‌شده به رسانه خصوصی",
+    },
+  );
 
   if (text(record.storageProvider) === "local") {
     const full = safeLocalPath(pathname);
@@ -72,7 +145,7 @@ export async function GET(
       const body = await readFile(full);
       return new Response(Uint8Array.from(body), {
         status: 200,
-        headers: responseHeaders(record, body.length),
+        headers: responseHeaders(record, body.length, download),
       });
     } catch {
       return new Response("Not found", { status: 404 });
@@ -90,6 +163,6 @@ export async function GET(
   }
   return new Response(blob.stream, {
     status: 200,
-    headers: responseHeaders(record, blob.blob.size),
+    headers: responseHeaders(record, blob.blob.size, download),
   });
 }

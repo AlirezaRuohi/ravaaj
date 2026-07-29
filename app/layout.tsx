@@ -6,6 +6,7 @@ import ScrollManager from "@/components/ScrollManager";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next"
 import PwaRegistrar from "@/components/PwaRegistrar";
+import { MediaUploadProgress } from "@/components/media/MediaUploadProgress";
 
 const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://rawag.ir").replace(/\/$/, "");
 
@@ -41,6 +42,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <ReferralCapture />
         <ScrollManager />
         <PwaRegistrar />
+        <MediaUploadProgress />
         {children}
         <GlobalTooltip />
         <Analytics />
