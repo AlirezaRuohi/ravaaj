@@ -2,6 +2,7 @@
 
 
 import { RuntimeImage } from "@/components/media/RuntimeImage";
+import { uploadManagedMedia } from "@/lib/media/client-upload";
 import Link from "next/link";
 import DatePicker, { DateObject } from "react-multi-date-picker";
 import persian from "react-date-object/calendars/persian";
@@ -869,7 +870,7 @@ export default function CampaignSubmitForm({
       fd.append("kind", "image");
       fd.append("usage", "cover");
       appendCampaignUploadOwner(fd);
-      const res = await fetch("/api/upload", { method: "POST", body: fd, credentials: "include" });
+      const res = await uploadManagedMedia(fd);
       const data = await res.json().catch(() => ({})) as { url?: string; name?: string; message?: string };
       if (!res.ok) {
         setUploadError(data.message || "آپلود تصویر ناموفق بود.");
@@ -897,7 +898,7 @@ export default function CampaignSubmitForm({
         fd.append("usage", "gallery");
         appendCampaignUploadOwner(fd);
         fd.append("title", file.name.replace(/\.[^.]+$/, ""));
-        const res = await fetch("/api/upload", { method: "POST", body: fd, credentials: "include" });
+        const res = await uploadManagedMedia(fd);
         const data = await res.json().catch(() => ({})) as { url?: string; name?: string; message?: string };
         if (!res.ok || !data.url) {
           setUploadError(data.message || `آپلود ${file.name} ناموفق بود.`);
@@ -925,7 +926,7 @@ export default function CampaignSubmitForm({
       fd.append("usage", "video");
       appendCampaignUploadOwner(fd);
       fd.append("title", file.name.replace(/\.[^.]+$/, ""));
-      const res = await fetch("/api/upload", { method: "POST", body: fd, credentials: "include" });
+      const res = await uploadManagedMedia(fd);
       const data = await res.json().catch(() => ({})) as { url?: string; name?: string; message?: string };
       if (!res.ok || !data.url) {
         setUploadError(data.message || "آپلود ویدیو ناموفق بود.");
@@ -1141,7 +1142,7 @@ export default function CampaignSubmitForm({
                   <label className={cn("inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-2xl px-4 py-3 text-xs font-black text-white transition", uploadingGallery ? "bg-slate-400" : "bg-violet-700 hover:bg-violet-800")}>
                     {uploadingGallery ? <Loader2 className="h-4 w-4 animate-spin" /> : <Images className="h-4 w-4" />}
                     {uploadingGallery ? "در حال آپلود تصاویر…" : "آپلود تصاویر گالری"}
-                    <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple className="hidden" disabled={uploadingGallery} onChange={(event) => { void uploadGalleryImages(event.target.files); event.currentTarget.value = ""; }} />
+                    <input type="file" accept="image/png,image/jpeg,image/webp" multiple className="hidden" disabled={uploadingGallery} onChange={(event) => { void uploadGalleryImages(event.target.files); event.currentTarget.value = ""; }} />
                   </label>
                   <label className={cn("inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-2xl px-4 py-3 text-xs font-black text-white transition", uploadingVideo ? "bg-slate-400" : "bg-slate-900 hover:bg-slate-800")}>
                     {uploadingVideo ? <Loader2 className="h-4 w-4 animate-spin" /> : <Video className="h-4 w-4" />}

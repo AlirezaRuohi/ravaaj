@@ -1,0 +1,143 @@
+export type SecureMediaKind = "image" | "video";
+
+export type SecureMediaUsage =
+  | "cover"
+  | "gallery"
+  | "icon"
+  | "video"
+  | "evidence"
+  | "avatar"
+  | "badge"
+  | "other";
+
+export type UploadPolicy = {
+  kind: SecureMediaKind;
+  mimeType: string;
+  extension: "jpg" | "png" | "webp" | "mp4" | "webm";
+  maximumSizeInBytes: number;
+};
+
+export const IMAGE_UPLOAD_MAX_BYTES = 6 * 1024 * 1024;
+export const VIDEO_UPLOAD_MAX_BYTES = 80 * 1024 * 1024;
+export const INCOMING_BLOB_PREFIX = "uploads/media/incoming/";
+
+const POLICIES: Record<string, UploadPolicy> = {
+  "image/jpeg": {
+    kind: "image",
+    mimeType: "image/jpeg",
+    extension: "jpg",
+    maximumSizeInBytes: IMAGE_UPLOAD_MAX_BYTES,
+  },
+  "image/png": {
+    kind: "image",
+    mimeType: "image/png",
+    extension: "png",
+    maximumSizeInBytes: IMAGE_UPLOAD_MAX_BYTES,
+  },
+  "image/webp": {
+    kind: "image",
+    mimeType: "image/webp",
+    extension: "webp",
+    maximumSizeInBytes: IMAGE_UPLOAD_MAX_BYTES,
+  },
+  "video/mp4": {
+    kind: "video",
+    mimeType: "video/mp4",
+    extension: "mp4",
+    maximumSizeInBytes: VIDEO_UPLOAD_MAX_BYTES,
+  },
+  "video/webm": {
+    kind: "video",
+    mimeType: "video/webm",
+    extension: "webm",
+    maximumSizeInBytes: VIDEO_UPLOAD_MAX_BYTES,
+  },
+};
+
+function clean(value: unknown) {
+  return typeof value === "string" ? value.trim().toLowerCase() : "";
+}
+
+export function policyForMime(mimeType: unknown): UploadPolicy | null {
+  return POLICIES[clean(mimeType)] ?? null;
+}
+
+export function normalizeSecureUsage(
+  value: unknown,
+  kind: SecureMediaKind,
+): SecureMediaUsage {
+  const usage = clean(value);
+  if (
+    usage === "cover" ||
+    usage === "gallery" ||
+    usage === "icon" ||
+    usage === "video" ||
+    usage === "evidence" ||
+    usage === "avatar" ||
+    usage === "badge" ||
+    usage === "other"
+  ) {
+    return usage;
+  }
+  return kind === "video" ? "video" : "gallery";
+}
+
+export function isPrivateMediaUsage(usage: unknown) {
+  return clean(usage) === "evidence";
+}
+
+export function incomingPathnameFor(
+  sessionId: string,
+  policy: UploadPolicy,
+) {
+  return `${INCOMING_BLOB_PREFIX}${sessionId}.${policy.extension}`;
+}
+
+export function isValidUploadSessionId(value: unknown): value is string {
+  return (
+    typeof value === "string" &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+      value,
+    )
+  );
+}
+
+export function mediaUploadPolicyError(input: {
+  mimeType: unknown;
+  bytes: unknown;
+  kind?: unknown;
+  production?: boolean;
+}) {
+  const mimeType = clean(input.mimeType);
+  if (mimeType === "image/gif") {
+    return "GIF متحرک فعلاً مجاز نیست؛ برای محتوای متحرک MP4 یا WebM بفرست.";
+  }
+  if (mimeType === "application/pdf" || clean(input.kind) === "document") {
+    return "آپلود PDF تا زمان اتصال اسکن ضدبدافزار/CDR غیرفعال است.";
+  }
+
+  const policy = policyForMime(mimeType);
+  if (!policy) {
+    return "فرمت مجاز نیست. تصویر JPG/PNG/WEBP یا ویدیوی MP4/WEBM بفرست.";
+  }
+
+  const bytes = Number(input.bytes);
+  if (!Number.isSafeInteger(bytes) || bytes <= 0) return "فایل خالی یا نامعتبر است.";
+  if (bytes > policy.maximumSizeInBytes) {
+    const maxMb = Math.floor(policy.maximumSizeInBytes / 1024 / 1024);
+    return `حجم فایل زیاد است؛ حداکثر ${maxMb.toLocaleString("fa-IR")} مگابایت مجاز است.`;
+  }
+
+  if (policy.kind === "video" && input.production && !videoProcessingEnabled()) {
+    return "آپلود ویدیو تا زمان فعال‌سازی FFprobe/FFmpeg امن روی سرور غیرفعال است.";
+  }
+
+  return null;
+}
+
+export function videoProcessingEnabled() {
+  const explicit = clean(process.env.MEDIA_VIDEO_UPLOADS_ENABLED);
+  if (explicit === "false" || explicit === "0" || explicit === "off") return false;
+  if (explicit === "true" || explicit === "1" || explicit === "on") return true;
+  return process.env.NODE_ENV !== "production";
+}

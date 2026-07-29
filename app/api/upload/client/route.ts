@@ -1,0 +1,192 @@
+import { del } from "@vercel/blob";
+import {
+  handleUpload,
+  type HandleUploadBody,
+} from "@vercel/blob/client";
+import { NextResponse } from "next/server";
+import { getSessionUserId } from "@/lib/auth/session";
+import { requirePrivateBlobToken } from "@/lib/media/blob-config";
+import {
+  expectedIncomingPathname,
+  parseSecureClientUploadPayload,
+} from "@/lib/media/upload-request";
+import {
+  createOrGetUploadSession,
+  markUploadSessionUploaded,
+} from "@/lib/media/upload-session";
+import { getClientIp, consumeRateLimit } from "@/lib/security/rate-limit";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+export const maxDuration = 30;
+
+function json(data: unknown, init?: ResponseInit) {
+  return NextResponse.json(data, {
+    ...init,
+    headers: {
+      "Cache-Control": "no-store",
+      ...init?.headers,
+    },
+  });
+}
+
+function sameOrigin(request: Request) {
+  const origin = request.headers.get("origin");
+  if (!origin) return true;
+  const forwardedHost =
+    request.headers.get("x-forwarded-host") || request.headers.get("host");
+  if (!forwardedHost) return false;
+  try {
+    return new URL(origin).host === forwardedHost;
+  } catch {
+    return false;
+  }
+}
+
+async function tokenRateLimit(request: Request, userId: string) {
+  const ip = getClientIp(request);
+  const device = request.headers.get("x-upload-device-id")?.trim().slice(0, 128);
+  const [userLimit, ipLimit, deviceLimit] = await Promise.all([
+    consumeRateLimit({
+      namespace: "media-token-user",
+      identifier: userId,
+      limit: 20,
+      windowSeconds: 60 * 60,
+    }),
+    consumeRateLimit({
+      namespace: "media-token-ip",
+      identifier: ip,
+      limit: 60,
+      windowSeconds: 60 * 60,
+    }),
+    device
+      ? consumeRateLimit({
+          namespace: "media-token-device",
+          identifier: device,
+          limit: 30,
+          windowSeconds: 60 * 60,
+        })
+      : Promise.resolve({ allowed: true, remaining: 1, retryAfter: 0 }),
+  ]);
+  const denied = [userLimit, ipLimit, deviceLimit].find((item) => !item.allowed);
+  return denied ? { ok: false as const, retryAfter: denied.retryAfter } : { ok: true as const };
+}
+
+export async function POST(request: Request) {
+  let body: HandleUploadBody;
+  try {
+    body = (await request.json()) as HandleUploadBody;
+  } catch {
+    return json({ error: "Invalid upload request" }, { status: 400 });
+  }
+
+  const privateToken = (() => {
+    try {
+      return requirePrivateBlobToken();
+    } catch (error) {
+      console.error("Private Blob is not configured", error);
+      return "";
+    }
+  })();
+  if (!privateToken) {
+    return json(
+      { error: "فضای قرنطینه خصوصی برای آپلود تنظیم نشده است." },
+      { status: 503 },
+    );
+  }
+
+  if (body.type === "blob.generate-client-token") {
+    if (!sameOrigin(request)) {
+      return json({ error: "Origin درخواست معتبر نیست." }, { status: 403 });
+    }
+    const userId = await getSessionUserId();
+    if (!userId) {
+      return json({ error: "برای آپلود ابتدا وارد شو." }, { status: 401 });
+    }
+    const limited = await tokenRateLimit(request, userId);
+    if (!limited.ok) {
+      return json(
+        {
+          error: "تعداد درخواست‌های آپلود زیاد است. کمی بعد دوباره تلاش کن.",
+          retryAfter: limited.retryAfter,
+        },
+        {
+          status: 429,
+          headers: { "Retry-After": String(limited.retryAfter) },
+        },
+      );
+    }
+  }
+
+  try {
+    const result = await handleUpload({
+      request,
+      body,
+      token: privateToken,
+      onBeforeGenerateToken: async (pathname, clientPayload) => {
+        const userId = await getSessionUserId();
+        if (!userId) throw new Error("AUTH_REQUIRED");
+        const parsed = parseSecureClientUploadPayload(clientPayload);
+        if (!parsed.ok) throw new Error(`UPLOAD_REJECTED:${parsed.message}`);
+        const expectedPathname = expectedIncomingPathname(parsed.data);
+        if (pathname !== expectedPathname) {
+          throw new Error("UPLOAD_REJECTED:مسیر فایل ورودی معتبر نیست.");
+        }
+
+        const session = await createOrGetUploadSession({
+          id: parsed.data.sessionId,
+          userId,
+          ipAddress: getClientIp(request),
+          pathname,
+          originalName: parsed.data.originalName,
+          mimeType: parsed.data.mimeType,
+          expectedBytes: parsed.data.expectedBytes,
+          metadata: parsed.data.metadata,
+        });
+        if (!session.ok) {
+          throw new Error(`UPLOAD_REJECTED:${session.message}`);
+        }
+
+        return {
+          allowedContentTypes: [parsed.data.mimeType],
+          maximumSizeInBytes: parsed.data.expectedBytes,
+          validUntil: Date.now() + 15 * 60 * 1_000,
+          addRandomSuffix: false,
+          allowOverwrite: false,
+          cacheControlMaxAge: 60,
+          tokenPayload: JSON.stringify({ sessionId: parsed.data.sessionId }),
+        };
+      },
+      onUploadCompleted: async ({ blob, tokenPayload }) => {
+        let sessionId = "";
+        try {
+          const parsed = JSON.parse(tokenPayload || "{}") as { sessionId?: unknown };
+          sessionId = typeof parsed.sessionId === "string" ? parsed.sessionId : "";
+        } catch {}
+        const marked = sessionId
+          ? await markUploadSessionUploaded({
+              id: sessionId,
+              pathname: blob.pathname,
+              url: blob.url,
+              contentType: blob.contentType,
+            })
+          : false;
+        if (!marked) {
+          // A signed callback without a matching reservation is still an orphan.
+          await del(blob.pathname, { token: privateToken }).catch(() => undefined);
+        }
+      },
+    });
+    return json(result);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    if (message === "AUTH_REQUIRED") {
+      return json({ error: "برای آپلود ابتدا وارد شو." }, { status: 401 });
+    }
+    if (message.startsWith("UPLOAD_REJECTED:")) {
+      return json({ error: message.slice("UPLOAD_REJECTED:".length) }, { status: 400 });
+    }
+    console.error("Secure Blob token route failed", error);
+    return json({ error: "صدور مجوز آپلود ناموفق بود." }, { status: 500 });
+  }
+}

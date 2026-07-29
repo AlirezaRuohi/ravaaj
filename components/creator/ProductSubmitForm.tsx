@@ -2,6 +2,7 @@
 
 
 import { RuntimeImage } from "@/components/media/RuntimeImage";
+import { uploadManagedMedia } from "@/lib/media/client-upload";
 import Link from "next/link";
 import DatePicker, { DateObject } from "react-multi-date-picker";
 import persian from "react-date-object/calendars/persian";
@@ -61,11 +62,7 @@ async function uploadToServer(
   fd.append("kind", kind);
   if (usage) fd.append("usage", usage);
 
-  const res = await fetch("/api/upload", {
-    method: "POST",
-    credentials: "include",
-    body: fd,
-  });
+  const res = await uploadManagedMedia(fd);
   const data = await res.json();
   if (!res.ok) throw new Error(data.message || "آپلود ناموفق بود.");
   return { url: data.url as string, name: data.name as string };
@@ -1610,7 +1607,7 @@ function Step3({ form, setForm, busy, setBusy }: { form: ProductFormData; setFor
       <input ref={coverInputRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(event) => { void uploadCover(event.target.files?.[0]); event.currentTarget.value = ""; }} />
       <input ref={galleryInputRef} type="file" multiple accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(event) => { void uploadGallery(Array.from(event.target.files ?? [])); event.currentTarget.value = ""; }} />
       <input ref={videoInputRef} type="file" accept="video/mp4,video/webm" className="hidden" onChange={(event) => { void uploadVideo(event.target.files?.[0]); event.currentTarget.value = ""; }} />
-      <input ref={docsInputRef} type="file" multiple accept="application/pdf" className="hidden" onChange={(event) => { void uploadDocs(Array.from(event.target.files ?? [])); event.currentTarget.value = ""; }} />
+      <input ref={docsInputRef} type="file" multiple className="hidden" disabled aria-disabled="true" onChange={(event) => { void uploadDocs(Array.from(event.target.files ?? [])); event.currentTarget.value = ""; }} />
 
       <SectionCard title="آیکون محصول" description="لوگو یا آیکون مربعی محصول در کارت‌ها و هدر صفحه محصول نمایش داده می‌شود." icon={<Box className="h-5 w-5" />}>
         <div className="grid gap-4 lg:grid-cols-[160px_minmax(0,1fr)]">
@@ -1764,13 +1761,13 @@ function Step3({ form, setForm, busy, setBusy }: { form: ProductFormData; setFor
         </div>
       </SectionCard>
 
-      <SectionCard title="فایل‌های ضمیمه / کاتالوگ / بروشور (اختیاری)" description="کاتالوگ، بروشور یا فایل‌های راهنما را در قالب PDF اضافه کنید." icon={<FileText className="h-5 w-5" />}>
+      <SectionCard title="فایل‌های ضمیمه / کاتالوگ / بروشور" description="آپلود PDF تا زمان اتصال اسکن ضدبدافزار و CDR غیرفعال است." icon={<FileText className="h-5 w-5" />}>
         <UploadDropZone
-          title="برای آپلود فایل، فایل را اینجا بکشید یا کلیک کنید"
-          description="فرمت مجاز: PDF — حداکثر حجم هر فایل ۱۰MB"
-          busy={busy === "docs"}
-          onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.document, () => docsInputRef.current?.click())}
-          onDrop={(files) => void uploadDocs(Array.from(files))}
+          title="آپلود PDF موقتاً غیرفعال است"
+          description="برای جلوگیری از JavaScript، Attachment و فایل‌های Polyglot، PDF بدون اسکن وارد سامانه نمی‌شود."
+          busy={false}
+          onClick={() => showDashboardToast({ type: "info", title: "آپلود PDF غیرفعال است", description: "پس از اتصال اسکن ضدبدافزار/CDR دوباره فعال می‌شود." })}
+          onDrop={() => showDashboardToast({ type: "info", title: "آپلود PDF غیرفعال است", description: "پس از اتصال اسکن ضدبدافزار/CDR دوباره فعال می‌شود." })}
           compact
         />
         {form.documents.length ? (
@@ -1792,7 +1789,7 @@ function Step3({ form, setForm, busy, setBusy }: { form: ProductFormData; setFor
       <div className="grid gap-4 lg:grid-cols-2">
         <SectionCard title="فرمت‌های مجاز" icon={<Info className="h-5 w-5" />}>
           <div className="grid grid-cols-2 gap-3 text-center text-xs font-black text-slate-600 sm:grid-cols-5">
-            {["JPG", "PNG", "WEBP", "MP4", "PDF"].map((format) => (
+            {["JPG", "PNG", "WEBP", "MP4"].map((format) => (
               <span key={format} className="rounded-2xl bg-slate-50 px-3 py-3 ring-1 ring-slate-100">{format}</span>
             ))}
           </div>

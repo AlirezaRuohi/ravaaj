@@ -1,0 +1,37 @@
+name: Sweep private incoming media
+
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: media-incoming-sweep
+  cancel-in-progress: false
+
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Validate required secrets
+        env:
+          PRODUCTION_APP_URL: ${{ secrets.PRODUCTION_APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          test -n "$PRODUCTION_APP_URL"
+          test -n "$CRON_SECRET"
+      - name: Delete stale private incoming blobs
+        env:
+          PRODUCTION_APP_URL: ${{ secrets.PRODUCTION_APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          base_url="${PRODUCTION_APP_URL%/}"
+          curl --fail --silent --show-error \
+            --retry 2 --retry-all-errors \
+            --max-time 55 \
+            -H "Authorization: Bearer $CRON_SECRET" \
+            "$base_url/api/cron/incoming-media-sweep"

@@ -16,6 +16,7 @@ import {
   pruneBackgroundJobs,
 } from "@/lib/jobs/background-queue";
 import { reconcileBrokenMediaReferences } from "@/lib/media/reconcile";
+import { sweepIncomingMedia } from "@/lib/media/incoming-sweep";
 import { reportOperationalError } from "@/lib/observability/operations";
 import {
   DAILY_MAINTENANCE_JOB as CHECKPOINT_JOB,
@@ -43,6 +44,7 @@ type DailyTaskResult = {
 };
 
 const JOBS = [
+  { type: "maintenance.incoming-media-sweep", name: "incomingMediaSweep", priority: 110, budgetMs: 6_000 },
   { type: "maintenance.approval-expiry", name: "approvalExpiry", priority: 100, budgetMs: 4_000 },
   { type: "maintenance.wallet-reservations", name: "walletReservations", priority: 95, budgetMs: 4_000 },
   { type: "maintenance.campaign-lifecycle", name: "campaignLifecycle", priority: 90, budgetMs: 14_000 },
@@ -170,6 +172,11 @@ async function executeDailyJob(input: {
 }) {
   const { job, now, deadlineAt, lease, checkpoint } = input;
   switch (job.type as DailyJobType) {
+    case "maintenance.incoming-media-sweep":
+      return sweepIncomingMedia({
+        limit: boundedEnv("DAILY_CRON_INCOMING_MEDIA_LIMIT", 250, 1, 1000),
+        deadlineAt,
+      });
     case "maintenance.wallet-reservations":
       return releaseExpiredWalletReservations({
         now,

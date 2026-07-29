@@ -1,11 +1,14 @@
 import crypto from "crypto";
 import { mkdir, stat, unlink, writeFile } from "fs/promises";
 import path from "path";
-import { del, put } from "@vercel/blob";
+import { del, head, put } from "@vercel/blob";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { writeAdminAudit } from "@/lib/admin/audit-service";
 import { isProductionRuntime } from "@/lib/media/public-url";
+import { privateBlobToken, publicBlobToken, requirePrivateBlobToken, requirePublicBlobToken } from "@/lib/media/blob-config";
+import { prepareMediaUpload, type PreparedMediaUpload } from "@/lib/media/prepare-media-upload";
+import { isPrivateMediaUsage } from "@/lib/media/upload-policy";
 import { decideUserMediaOwnerAccess } from "@/lib/media/ownership-policy";
 import {
   detachMediaReferences,
@@ -50,41 +53,20 @@ type JsonRecord = Record<string, unknown>;
 
 const MEDIA_ENTITY = "mediaAssets";
 const UPLOAD_ROOT = path.join(process.cwd(), "public", "uploads", "media");
+const PRIVATE_UPLOAD_ROOT = path.join(process.cwd(), ".data", "media-private");
 const PUBLIC_ROOT = "/uploads/media";
 const BLOB_PUBLIC_BASE_PATH = "uploads/media";
+const BLOB_PRIVATE_BASE_PATH = "uploads/media/private";
 
 type StorageProvider = "local" | "vercel-blob";
 
 type StoredMedia = {
   provider: StorageProvider;
+  access: "public" | "private";
   url: string;
   pathname: string;
   downloadUrl?: string;
   contentType?: string;
-};
-
-const LIMITS: Record<
-  MediaKind,
-  { max: number; mimes: string[]; extensions: string[]; label: string }
-> = {
-  image: {
-    max: 6 * 1024 * 1024,
-    mimes: ["image/png", "image/jpeg", "image/webp", "image/gif"],
-    extensions: ["png", "jpg", "jpeg", "webp", "gif"],
-    label: "تصویر PNG/JPG/WEBP/GIF تا ۶ مگابایت",
-  },
-  video: {
-    max: 80 * 1024 * 1024,
-    mimes: ["video/mp4", "video/webm"],
-    extensions: ["mp4", "webm"],
-    label: "ویدیو MP4/WEBM تا ۸۰ مگابایت",
-  },
-  document: {
-    max: 12 * 1024 * 1024,
-    mimes: ["application/pdf"],
-    extensions: ["pdf"],
-    label: "PDF تا ۱۲ مگابایت",
-  },
 };
 
 type UserOwnerAuthorization =
@@ -272,32 +254,6 @@ function extensionForMime(mime: string): string {
   return "bin";
 }
 
-function bytesStart(buffer: Buffer, hex: string): boolean {
-  return (
-    buffer.subarray(0, hex.length / 2).toString("hex") === hex.toLowerCase()
-  );
-}
-
-function hasMagic(buffer: Buffer, mime: string): boolean {
-  if (mime === "image/png") return bytesStart(buffer, "89504e470d0a1a0a");
-  if (mime === "image/jpeg") return bytesStart(buffer, "ffd8ff");
-  if (mime === "image/webp")
-    return (
-      buffer.subarray(0, 4).toString("ascii") === "RIFF" &&
-      buffer.subarray(8, 12).toString("ascii") === "WEBP"
-    );
-  if (mime === "image/gif")
-    return ["GIF87a", "GIF89a"].includes(
-      buffer.subarray(0, 6).toString("ascii"),
-    );
-  if (mime === "video/mp4")
-    return buffer.subarray(4, 8).toString("ascii") === "ftyp";
-  if (mime === "video/webm") return bytesStart(buffer, "1a45dfa3");
-  if (mime === "application/pdf")
-    return buffer.subarray(0, 5).toString("ascii") === "%PDF-";
-  return false;
-}
-
 function safeTitle(value: unknown, fallback: string): string {
   const title = cleanStr(value);
   return title ? title.slice(0, 160) : fallback.slice(0, 160);
@@ -328,6 +284,8 @@ function storageProvider(): StorageProvider {
   if (isProductionRuntime()) return "vercel-blob";
   if (explicit === "local") return explicit;
   if (
+    process.env.BLOB_PUBLIC_READ_WRITE_TOKEN ||
+    process.env.BLOB_PRIVATE_READ_WRITE_TOKEN ||
     process.env.BLOB_READ_WRITE_TOKEN ||
     process.env.BLOB_STORE_ID ||
     process.env.VERCEL === "1"
@@ -336,13 +294,17 @@ function storageProvider(): StorageProvider {
   return "local";
 }
 
-function blobPathFor(parts: {
-  year: string;
-  month: string;
-  kind: MediaKind;
-  fileName: string;
-}) {
-  return `${BLOB_PUBLIC_BASE_PATH}/${parts.year}/${parts.month}/${parts.kind}/${parts.fileName}`;
+function blobPathFor(
+  parts: {
+    year: string;
+    month: string;
+    kind: MediaKind;
+    fileName: string;
+  },
+  access: "public" | "private",
+) {
+  const prefix = access === "private" ? BLOB_PRIVATE_BASE_PATH : BLOB_PUBLIC_BASE_PATH;
+  return `${prefix}/${parts.year}/${parts.month}/${parts.kind}/${parts.fileName}`;
 }
 
 function isVercelBlobUrl(url: string): boolean {
@@ -364,40 +326,53 @@ async function persistMediaFile(args: {
   month: string;
   kind: MediaKind;
   fileName: string;
+  mediaId: string;
+  access: "public" | "private";
 }): Promise<StoredMedia> {
   const provider = storageProvider();
 
   if (provider === "vercel-blob") {
-    const pathname = blobPathFor(args);
+    const pathname = blobPathFor(args, args.access);
+    const token =
+      args.access === "private"
+        ? requirePrivateBlobToken()
+        : requirePublicBlobToken();
     try {
       const blob = await put(pathname, args.file, {
-        access: "public",
+        access: args.access,
         allowOverwrite: true,
-        cacheControlMaxAge: 60 * 60 * 24 * 30,
+        cacheControlMaxAge:
+          args.access === "private" ? 60 : 60 * 60 * 24 * 30,
+        token,
       });
 
       return {
         provider,
-        url: blob.url,
+        access: args.access,
+        url:
+          args.access === "private"
+            ? `/api/media/private/${encodeURIComponent(args.mediaId)}`
+            : blob.url,
         pathname: blob.pathname,
-        downloadUrl: blob.downloadUrl,
+        downloadUrl: args.access === "public" ? blob.downloadUrl : undefined,
         contentType: args.file.type,
       };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       throw new Error(
-        `آپلود روی Vercel Blob ناموفق بود. مطمئن شو Blob Storage به پروژه وصل است و envهای BLOB_READ_WRITE_TOKEN یا BLOB_STORE_ID در Production وجود دارند. جزئیات: ${message}`,
+        `آپلود روی Vercel Blob ناموفق بود. برای قرنطینه BLOB_PRIVATE_READ_WRITE_TOKEN و برای فایل عمومی BLOB_PUBLIC_READ_WRITE_TOKEN را تنظیم کن. جزئیات: ${message}`,
       );
     }
   }
 
   if (process.env.VERCEL === "1") {
     throw new Error(
-      "روی Vercel نمی‌شود فایل را داخل public/ ذخیره کرد. برای production باید MEDIA_STORAGE_PROVIDER=vercel-blob و Vercel Blob فعال باشد.",
+      "روی Vercel نمی‌شود فایل را داخل دیسک موقت به‌عنوان Storage دائمی نگه داشت. Vercel Blob را فعال کن.",
     );
   }
 
-  const dir = path.join(UPLOAD_ROOT, args.year, args.month, args.kind);
+  const root = args.access === "private" ? PRIVATE_UPLOAD_ROOT : UPLOAD_ROOT;
+  const dir = path.join(root, args.year, args.month, args.kind);
   const fullPath = path.join(dir, args.fileName);
   await mkdir(dir, { recursive: true });
   try {
@@ -408,19 +383,33 @@ async function persistMediaFile(args: {
 
   return {
     provider,
-    url: localPublicUrlFor(args),
-    pathname: path.relative(UPLOAD_ROOT, fullPath).split(path.sep).join("/"),
+    access: args.access,
+    url:
+      args.access === "private"
+        ? `/api/media/private/${encodeURIComponent(args.mediaId)}`
+        : localPublicUrlFor(args),
+    pathname: path.relative(root, fullPath).split(path.sep).join("/"),
     contentType: args.file.type,
   };
 }
 
-async function storedMediaAvailability(
-  provider: StorageProvider,
-  url: string,
-): Promise<boolean | null> {
-  if (!url) return false;
+function localPrivatePathFromStoragePath(storagePath: string) {
+  const normalized = storagePath.replace(/\\/g, "/").replace(/^\/+/, "");
+  if (!normalized || normalized.includes("..")) return null;
+  const full = path.join(PRIVATE_UPLOAD_ROOT, normalized);
+  return full.startsWith(PRIVATE_UPLOAD_ROOT) ? full : null;
+}
+
+async function storedMediaAvailability(record: JsonRecord): Promise<boolean | null> {
+  const provider = (cleanStr(record.storageProvider) || "local") as StorageProvider;
+  const access = cleanStr(record.storageAccess) === "private" ? "private" : "public";
+  const url = cleanStr(record.url ?? record.publicUrl);
+  const pathname = cleanStr(record.pathname ?? record.storagePath);
   if (provider === "local") {
-    const full = localPathFromUrl(url);
+    const full =
+      access === "private"
+        ? localPrivatePathFromStoragePath(pathname)
+        : localPathFromUrl(url);
     if (!full) return false;
     try {
       await stat(full);
@@ -429,30 +418,49 @@ async function storedMediaAvailability(
       return false;
     }
   }
+
+  const token = access === "private" ? privateBlobToken() : publicBlobToken();
+  const target = pathname || (isVercelBlobUrl(url) ? url : "");
+  if (!target) return false;
   try {
-    const response = await fetch(url, {
-      method: "HEAD",
-      redirect: "follow",
-      cache: "no-store",
-      signal: AbortSignal.timeout(8_000),
-    });
-    if (response.ok) return true;
-    if (response.status === 404 || response.status === 410) return false;
+    if (token) {
+      await head(target, { token, abortSignal: AbortSignal.timeout(8_000) });
+      return true;
+    }
+    if (access === "public" && url) {
+      const response = await fetch(url, {
+        method: "HEAD",
+        redirect: "follow",
+        cache: "no-store",
+        signal: AbortSignal.timeout(8_000),
+      });
+      if (response.ok) return true;
+      if (response.status === 404 || response.status === 410) return false;
+    }
     return null;
-  } catch {
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    if (/404|not found/i.test(message)) return false;
     return null;
   }
 }
 
 async function deleteStoredMedia(record: JsonRecord) {
   const url = cleanStr(record.url ?? record.publicUrl);
+  const pathname = cleanStr(record.pathname ?? record.storagePath);
   const provider = cleanStr(record.storageProvider);
+  const access = cleanStr(record.storageAccess) === "private" ? "private" : "public";
 
   if (provider === "vercel-blob" || isVercelBlobUrl(url)) {
-    const target = url || cleanStr(record.pathname ?? record.storagePath);
+    const target = pathname || (isVercelBlobUrl(url) ? url : "");
     if (target) {
       try {
-        await del(target);
+        await del(target, {
+          token:
+            access === "private"
+              ? requirePrivateBlobToken()
+              : requirePublicBlobToken(),
+        });
       } catch (error) {
         console.warn(
           "Media delete: Vercel Blob deletion skipped:",
@@ -463,7 +471,10 @@ async function deleteStoredMedia(record: JsonRecord) {
     return;
   }
 
-  const full = localPathFromUrl(url);
+  const full =
+    access === "private"
+      ? localPrivatePathFromStoragePath(pathname)
+      : localPathFromUrl(url);
   if (full) {
     try {
       await unlink(full);
@@ -550,29 +561,6 @@ async function upsertMediaRecord(record: JsonRecord) {
   return record;
 }
 
-async function imageMeta(buffer: Buffer, kind: MediaKind) {
-  if (kind !== "image") return {};
-  try {
-    // Keep sharp lazy/optional so Vercel build does not fail while collecting
-    // /api/admin/[[...route]] page data when native libvips is unavailable.
-    const sharp = (await import("sharp")).default;
-    const meta = await sharp(buffer, {
-      limitInputPixels: 48_000_000,
-    }).metadata();
-    return {
-      width: meta.width ?? null,
-      height: meta.height ?? null,
-      format: meta.format ?? null,
-    };
-  } catch (error) {
-    console.warn(
-      "Media upload: sharp metadata extraction skipped:",
-      error instanceof Error ? error.message : error,
-    );
-    return {};
-  }
-}
-
 function isLocalUploadUrl(url: string): boolean {
   return (
     url.startsWith(`${PUBLIC_ROOT}/`) &&
@@ -601,6 +589,7 @@ function appendGallery(current: unknown, item: JsonRecord) {
 }
 
 async function attachToEntity(record: JsonRecord) {
+  if (cleanStr(record.storageAccess) === "private") return;
   const ownerType = normalizeOwnerType(record.ownerType ?? record.entityType);
   const ownerId = cleanStr(record.ownerId ?? record.entityId);
   const usage = normalizeUsage(
@@ -757,6 +746,7 @@ export async function markManagedMediaAttachedFromValue(value: unknown) {
     });
     if (!row) continue;
     const data = (row.data ?? {}) as JsonRecord;
+    const privateMedia = cleanStr(data.storageAccess) === "private";
     await prisma.adminRecord.update({
       where: { id: row.id },
       data: {
@@ -765,10 +755,15 @@ export async function markManagedMediaAttachedFromValue(value: unknown) {
           ...data,
           status: cleanStr(data.status) === "removed" ? "removed" : "approved",
           reviewStatus: cleanStr(data.status) === "removed" ? "removed" : "approved",
-          attachmentStatus: "attached",
+          attachmentStatus: privateMedia ? "private" : "attached",
           pendingAttachmentAt: null,
-          attachedAt: new Date().toISOString(),
-          publicVisibility: cleanStr(data.status) === "removed" ? "hidden" : "public",
+          attachedAt: privateMedia ? cleanStr(data.attachedAt) || null : new Date().toISOString(),
+          publicVisibility:
+            cleanStr(data.status) === "removed"
+              ? "hidden"
+              : privateMedia
+                ? "private"
+                : "public",
           updatedAt: fa(new Date()),
         } as Prisma.InputJsonValue,
       },
@@ -808,7 +803,8 @@ export async function reassignUserManagedMediaOwnerFromValue(input: {
     if (
       cleanStr(data.uploadedByType) !== "user" ||
       cleanStr(data.uploaderUserId ?? data.uploadedById) !== userId ||
-      cleanStr(data.status) === "removed"
+      cleanStr(data.status) === "removed" ||
+      cleanStr(data.storageAccess) === "private"
     ) continue;
 
     await prisma.adminRecord.update({
@@ -849,6 +845,7 @@ export async function validateUserOwnedMediaUrl(input: {
   const usage = normalizeUsage(record.usageContext ?? record.usage, normalizeKind(record.kind));
   return (
     cleanStr(record.status) !== "removed" &&
+    cleanStr(record.storageAccess) !== "private" &&
     cleanStr(record.publicVisibility) !== "hidden" &&
     (ownerType === "user" ? ownerId === input.userId : uploaderUserId === input.userId) &&
     (!input.usage || usage === input.usage)
@@ -860,15 +857,31 @@ export async function saveMediaUpload(
   raw: Record<string, unknown> = {},
   ctx: MediaUploadContext = {},
 ): Promise<MediaResult<JsonRecord>> {
-  const kind = normalizeKind(raw.kind);
+  const prepared = await prepareMediaUpload(file, {
+    production: isProductionRuntime(),
+  });
+  if (!prepared.ok) return prepared;
+  return savePreparedMediaUpload(prepared.data, raw, ctx);
+}
+
+export async function savePreparedMediaUpload(
+  prepared: PreparedMediaUpload,
+  raw: Record<string, unknown> = {},
+  ctx: MediaUploadContext = {},
+): Promise<MediaResult<JsonRecord>> {
+  const file = prepared.file;
+  const buffer = prepared.buffer;
+  const kind = prepared.kind as MediaKind;
   const usage = normalizeUsage(raw.usage ?? raw.usageContext, kind);
   let ownerType = normalizeOwnerType(raw.entityType ?? raw.ownerType);
   let ownerId = cleanStr(raw.entityId ?? raw.ownerId);
   // A new campaign does not have an entity id yet. Bind its temporary uploads
   // to the authenticated user, then move them to the campaign after creation.
-  // The creator/self alias keeps older cached clients working without creating
-  // a fake Creator row as a side effect of uploading a file.
-  if (ctx.userId && ownerId === "self" && (ownerType === "user" || ownerType === "creator")) {
+  if (
+    ctx.userId &&
+    ownerId === "self" &&
+    (ownerType === "user" || ownerType === "creator")
+  ) {
     ownerType = "user";
     ownerId = ctx.userId;
   }
@@ -877,47 +890,34 @@ export async function saveMediaUpload(
       ? await authorizeUserMediaOwner(ownerType, ownerId, ctx.userId)
       : { ok: true, canAttach: true };
   if (!userAuthorization.ok) return userAuthorization;
-  if (userAuthorization.canonicalOwnerId)
+  if (userAuthorization.canonicalOwnerId) {
     ownerId = userAuthorization.canonicalOwnerId;
-  const limit = LIMITS[kind];
-  const originalName = cleanStr(file.name) || "upload";
-  const originalExt = originalExtension(originalName);
+  }
 
-  if (DANGEROUS_EXTENSIONS.has(originalExt))
+  const originalName = cleanStr(prepared.sourceOriginalName) || "upload";
+  const originalExt = originalExtension(originalName);
+  if (DANGEROUS_EXTENSIONS.has(originalExt)) {
     return {
       ok: false,
       status: 400,
       error: "این نوع فایل به دلایل امنیتی مجاز نیست.",
     };
-  if (!limit.mimes.includes(file.type))
+  }
+  if (buffer.length <= 0 || buffer.length !== file.size) {
     return {
       ok: false,
       status: 400,
-      error: `فرمت مجاز نیست. مجاز: ${limit.label}`,
+      error: "خروجی پردازش امن فایل معتبر نیست.",
     };
-  if (file.size <= 0)
-    return { ok: false, status: 400, error: "فایل خالی است." };
-  if (file.size > limit.max)
-    return {
-      ok: false,
-      status: 400,
-      error: `حجم فایل زیاد است. حداکثر: ${limit.label}`,
-    };
-
-  const buffer = Buffer.from(await file.arrayBuffer());
-  if (!hasMagic(buffer, file.type))
-    return {
-      ok: false,
-      status: 400,
-      error: "امضای داخلی فایل با فرمت اعلام‌شده سازگار نیست.",
-    };
+  }
 
   const sha256 = crypto.createHash("sha256").update(buffer).digest("hex");
   const now = new Date();
   const year = String(now.getFullYear());
   const month = String(now.getMonth() + 1).padStart(2, "0");
   const ext = extensionForMime(file.type);
-  const ownershipScope = `${ctx.actorAdminId ?? ctx.userId ?? "system"}:${ownerType}:${ownerId || "unbound"}`;
+  const storageAccess = isPrivateMediaUsage(usage) ? "private" : "public";
+  const ownershipScope = `${ctx.actorAdminId ?? ctx.userId ?? "system"}:${ownerType}:${ownerId || "unbound"}:${storageAccess}`;
   const scopeHash = crypto
     .createHash("sha256")
     .update(ownershipScope)
@@ -937,11 +937,11 @@ export async function saveMediaUpload(
     const currentProvider = storageProvider();
     const existingUrl = cleanStr(base.url);
     const existingProvider = (cleanStr(base.storageProvider) ||
-      (isVercelBlobUrl(existingUrl)
-        ? "vercel-blob"
-        : "local")) as StorageProvider;
-    const existingAvailability = existingUrl
-      ? await storedMediaAvailability(existingProvider, existingUrl)
+      (isVercelBlobUrl(existingUrl) ? "vercel-blob" : "local")) as StorageProvider;
+    const existingAccess =
+      cleanStr(base.storageAccess) === "private" ? "private" : "public";
+    const existingAvailability = existing
+      ? await storedMediaAvailability(base)
       : false;
     revivedMedia =
       Boolean(existing) &&
@@ -949,18 +949,29 @@ export async function saveMediaUpload(
         ["removed", "deleted"].includes(cleanStr(base.status)));
     const canReuseExisting =
       Boolean(existingUrl) &&
+      existingAccess === storageAccess &&
       existingAvailability !== false &&
       !(currentProvider === "vercel-blob" && existingProvider === "local");
     if (canReuseExisting) {
       stored = {
         provider: existingProvider,
+        access: existingAccess,
         url: existingUrl,
         pathname: cleanStr(base.pathname ?? base.storagePath),
-        downloadUrl: cleanStr(base.downloadUrl),
+        downloadUrl: cleanStr(base.downloadUrl) || undefined,
         contentType: cleanStr(base.mimeType) || file.type,
       };
     } else {
-      stored = await persistMediaFile({ file, buffer, year, month, kind, fileName });
+      stored = await persistMediaFile({
+        file,
+        buffer,
+        year,
+        month,
+        kind,
+        fileName,
+        mediaId: id,
+        access: storageAccess,
+      });
       persistedNewObject = true;
     }
   } catch (error) {
@@ -972,7 +983,6 @@ export async function saveMediaUpload(
     };
   }
 
-  const dimensions = await imageMeta(buffer, kind);
   const url = stored.url;
   const reviewOnly = Boolean(ownerId) && !userAuthorization.canAttach;
   const record: JsonRecord = {
@@ -1002,12 +1012,15 @@ export async function saveMediaUpload(
     entityType: ownerType,
     entityId: ownerId,
     url,
-    publicUrl: url,
+    publicUrl: storageAccess === "public" ? url : "",
     downloadUrl: stored.downloadUrl,
     storageProvider: stored.provider,
+    storageAccess: stored.access,
     storagePath: stored.pathname,
     pathname: stored.pathname,
     originalName,
+    sourceMimeType: prepared.sourceMimeType,
+    sourceSize: prepared.sourceSize,
     storedName: fileName,
     mimeType: file.type,
     extension: ext,
@@ -1015,18 +1028,28 @@ export async function saveMediaUpload(
     sizeLabel: `${Math.ceil(file.size / 1024).toLocaleString("fa-IR")} KB`,
     sha256,
     publicVisibility:
-      reviewOnly
-        ? "hidden"
-        : cleanStr(raw.publicVisibility) ||
-          (revivedMedia
-            ? ownerId
-              ? "public"
-              : "hidden"
-            : cleanStr(base.publicVisibility)) ||
-          (ownerId ? "public" : "hidden"),
-    attachmentStatus: reviewOnly ? "awaiting_content_edit" : "attached",
+      storageAccess === "private"
+        ? "private"
+        : reviewOnly
+          ? "hidden"
+          : cleanStr(raw.publicVisibility) ||
+            (revivedMedia
+              ? ownerId
+                ? "public"
+                : "hidden"
+              : cleanStr(base.publicVisibility)) ||
+            (ownerId ? "public" : "hidden"),
+    attachmentStatus:
+      storageAccess === "private"
+        ? "private"
+        : reviewOnly
+          ? "awaiting_content_edit"
+          : "attached",
     pendingAttachmentAt: reviewOnly ? new Date().toISOString() : null,
-    attachedAt: reviewOnly ? cleanStr(base.attachedAt) || null : new Date().toISOString(),
+    attachedAt:
+      storageAccess === "private" || reviewOnly
+        ? cleanStr(base.attachedAt) || null
+        : new Date().toISOString(),
     ownershipStatus:
       cleanStr(raw.ownershipStatus) ||
       cleanStr(base.ownershipStatus) ||
@@ -1038,25 +1061,30 @@ export async function saveMediaUpload(
     tags: toTags(raw.tags ?? base.tags),
     duplicate: Boolean(existing),
     checksumVerified: true,
-    scanStatus: "validated_magic_signature",
-    ...dimensions,
+    scanStatus: prepared.scanStatus,
+    ...prepared.metadata,
     updatedAt: fa(now),
     createdAt: cleanStr(base.createdAt) || fa(now),
   };
 
   try {
     await upsertMediaRecord(record);
-    if (userAuthorization.canAttach) await attachToEntity(record);
+    if (userAuthorization.canAttach && storageAccess === "public") {
+      await attachToEntity(record);
+    }
     await audit(ctx, {
       actionType: existing ? "media_reuse_upload" : "media_upload",
       targetId: id,
       before: existing,
       after: record,
-      reason: reviewOnly
-        ? `آپلود رسانه برای بررسی تغییرات ${ownerType}:${ownerId}`
-        : ownerId
-          ? `آپلود و اتصال رسانه به ${ownerType}:${ownerId}`
-          : "آپلود رسانه",
+      reason:
+        storageAccess === "private"
+          ? `آپلود رسانه خصوصی ${ownerType}:${ownerId}`
+          : reviewOnly
+            ? `آپلود رسانه برای بررسی تغییرات ${ownerType}:${ownerId}`
+            : ownerId
+              ? `آپلود و اتصال رسانه به ${ownerType}:${ownerId}`
+              : "آپلود رسانه",
     });
   } catch (error) {
     if (persistedNewObject) await deleteStoredMedia(record);
@@ -1079,13 +1107,16 @@ export async function saveMediaUpload(
   return {
     ok: true,
     status: existing && !revivedMedia ? 200 : 201,
-    message: reviewOnly
-      ? "رسانه آپلود شد؛ چون محتوا منتشر شده است، اتصال آن فقط پس از تأیید درخواست ویرایش انجام می‌شود."
-      : revivedMedia
-        ? "فایل قبلی در Storage موجود نبود و دوباره روی فضای ماندگار بارگذاری شد."
-        : existing
-          ? "این فایل قبلاً آپلود شده بود؛ همان رسانه سالم استفاده شد."
-          : "رسانه با موفقیت آپلود شد.",
+    message:
+      storageAccess === "private"
+        ? "رسانه پس از پردازش امن در فضای خصوصی ذخیره شد."
+        : reviewOnly
+          ? "رسانه آپلود شد؛ چون محتوا منتشر شده است، اتصال آن فقط پس از تأیید درخواست ویرایش انجام می‌شود."
+          : revivedMedia
+            ? "فایل قبلی در Storage موجود نبود و دوباره روی فضای ماندگار بارگذاری شد."
+            : existing
+              ? "این فایل قبلاً آپلود شده بود؛ همان رسانه سالم استفاده شد."
+              : "رسانه با موفقیت پردازش و ذخیره شد.",
     data: record,
   };
 }
@@ -1135,6 +1166,11 @@ export async function updateMediaAsset(
     internalNote: cleanStr(body.internalNote ?? before.internalNote),
     updatedAt: fa(now),
   };
+  if (cleanStr(before.storageAccess) === "private") {
+    next.storageAccess = "private";
+    next.publicVisibility = "private";
+    next.attachmentStatus = "private";
+  }
   await upsertMediaRecord(next);
   if (
     body.attach === true ||
@@ -1236,6 +1272,7 @@ export async function cleanupOrphanMediaAssets(options: {
       AND media."createdAt" < ${cutoff}
       AND COALESCE(media.data->>'uploadedByType', '') = 'user'
       AND COALESCE(media.data->>'attachmentStatus', '') <> 'attached'
+      AND COALESCE(media.data->>'storageAccess', 'public') <> 'private'
       AND COALESCE(media.status, '') <> 'removed'
       AND COALESCE(media.data->>'url', media.data->>'publicUrl', '') <> ''
       AND NOT EXISTS (
@@ -1325,7 +1362,7 @@ export async function deleteMediaAssetByUrl(
       };
     if (references.length) await detachMediaReferences(url);
     try {
-      await del(url);
+      await del(url, { token: requirePublicBlobToken() });
       await audit(ctx, {
         actionType: "media_blob_delete_without_record",
         targetId: url.slice(0, 160),

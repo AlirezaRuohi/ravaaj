@@ -3,7 +3,7 @@ const required = [
   ["DIRECT_URL", 12],
   ["REDIS_URL", 12],
   ["SESSION_SECRET", 32],
-  ["BLOB_READ_WRITE_TOKEN", 20],
+  ["BLOB_PRIVATE_READ_WRITE_TOKEN", 20],
   ["SMS_IR_API_KEY", 8],
   // Vercel invokes the configured daily cron on every production deployment;
   // without this secret lifecycle closing/refunds never run.
@@ -17,6 +17,16 @@ const errors = required.flatMap(([name, minLength]) => {
   return value.length >= minLength ? [] : [`${name} is missing or shorter than ${minLength} characters`];
 });
 const warnings = [];
+
+const publicBlobToken = valueOf("BLOB_PUBLIC_READ_WRITE_TOKEN") || valueOf("BLOB_READ_WRITE_TOKEN");
+if (publicBlobToken.length < 20) {
+  errors.push("BLOB_PUBLIC_READ_WRITE_TOKEN (or legacy BLOB_READ_WRITE_TOKEN) is missing or too short");
+}
+if (valueOf("MEDIA_VIDEO_UPLOADS_ENABLED").toLowerCase() === "true") {
+  if (!valueOf("FFMPEG_PATH")) warnings.push("MEDIA_VIDEO_UPLOADS_ENABLED=true but FFMPEG_PATH is not explicit; the runtime must provide ffmpeg on PATH");
+  if (!valueOf("FFPROBE_PATH")) warnings.push("MEDIA_VIDEO_UPLOADS_ENABLED=true but FFPROBE_PATH is not explicit; the runtime must provide ffprobe on PATH");
+}
+
 
 const configuredSiteUrl = valueOf("NEXT_PUBLIC_SITE_URL").replace(/\/+$/, "");
 if (configuredSiteUrl && configuredSiteUrl !== "https://rawag.ir") {

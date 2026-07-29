@@ -36,6 +36,7 @@ yarn-error.log*
 
 # user-uploaded files (runtime)
 /public/uploads
+/.data
 
 # local dev / test artifacts
 dev.log

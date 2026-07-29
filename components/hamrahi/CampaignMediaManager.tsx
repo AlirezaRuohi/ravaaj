@@ -1,5 +1,7 @@
 "use client";
 
+import { uploadManagedMedia } from "@/lib/media/client-upload";
+
 import { useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Image as ImageIcon, Loader2, Pencil, Plus, Trash2, UploadCloud, Video, X } from "lucide-react";
 
@@ -67,7 +69,7 @@ export function CampaignMediaManager({
     form.append("file", file);
     form.append("kind", file.type.startsWith("video/") ? "video" : "image");
     form.append("usage", usage);
-    const response = await fetch("/api/upload", { method: "POST", credentials: "include", body: form });
+    const response = await uploadManagedMedia(form);
     const payload = await response.json().catch(() => ({}));
     if (!response.ok || !payload.url) throw new Error(payload.message || "آپلود فایل انجام نشد.");
     return String(payload.url);
@@ -245,14 +247,14 @@ export function CampaignMediaManager({
           </label>
           <div className="space-y-1.5 sm:col-span-2">
             <span className="text-xs font-black text-slate-600">فایل رسانه</span>
-            <input ref={fileInput} type="file" accept="image/*,video/*" onChange={(event) => uploadMainFile(event.target.files?.[0])} className="hidden" />
+            <input ref={fileInput} type="file" accept="image/png,image/jpeg,image/webp,video/mp4,video/webm" onChange={(event) => uploadMainFile(event.target.files?.[0])} className="hidden" />
             <button type="button" disabled={uploading} onClick={() => fileInput.current?.click()} className="flex min-h-24 w-full items-center justify-center gap-3 rounded-2xl border border-dashed border-violet-300 bg-white px-4 text-sm font-black text-violet-700 hover:bg-violet-50 disabled:opacity-50">
               {uploading ? <Loader2 className="h-5 w-5 animate-spin" /> : <UploadCloud className="h-5 w-5" />}
               {draft.src ? "جایگزینی فایل" : "انتخاب و آپلود تصویر یا ویدیو"}
             </button>
             {draft.src ? <p className="truncate rounded-xl bg-white px-3 py-2 text-[11px] font-bold text-slate-400" dir="ltr">{draft.src}</p> : null}
           </div>
-          {draft.type === "video" ? <div className="space-y-1.5 sm:col-span-2"><span className="text-xs font-black text-slate-600">تصویر پیش‌نمایش ویدیو</span><input ref={posterInput} type="file" accept="image/*" onChange={(event) => uploadPoster(event.target.files?.[0])} className="hidden" /><button type="button" disabled={uploading} onClick={() => posterInput.current?.click()} className="h-12 w-full rounded-2xl border border-violet-100 bg-white px-3 text-sm font-black text-violet-700">{draft.poster ? "جایگزینی تصویر پیش‌نمایش" : "آپلود تصویر پیش‌نمایش"}</button></div> : null}
+          {draft.type === "video" ? <div className="space-y-1.5 sm:col-span-2"><span className="text-xs font-black text-slate-600">تصویر پیش‌نمایش ویدیو</span><input ref={posterInput} type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => uploadPoster(event.target.files?.[0])} className="hidden" /><button type="button" disabled={uploading} onClick={() => posterInput.current?.click()} className="h-12 w-full rounded-2xl border border-violet-100 bg-white px-3 text-sm font-black text-violet-700">{draft.poster ? "جایگزینی تصویر پیش‌نمایش" : "آپلود تصویر پیش‌نمایش"}</button></div> : null}
           <label className="space-y-1.5 sm:col-span-2">
             <span className="text-xs font-black text-slate-600">متن جایگزین</span>
             <input value={draft.alt} onChange={(event) => setDraft((current) => ({ ...current, alt: event.target.value }))} className="h-12 w-full rounded-2xl border border-violet-100 bg-white px-3 text-sm font-bold outline-none focus:border-violet-400 focus:ring-4 focus:ring-violet-100" placeholder="توضیح کوتاه برای دسترس‌پذیری" />

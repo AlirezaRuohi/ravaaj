@@ -1,0 +1,88 @@
+import { del } from "@vercel/blob";
+import { NextResponse } from "next/server";
+import { getSessionUserId } from "@/lib/auth/session";
+import { requirePrivateBlobToken } from "@/lib/media/blob-config";
+import {
+  abortUploadSession,
+  acquireUploadFinalizeLock,
+  getUploadSession,
+  releaseUploadFinalizeLock,
+} from "@/lib/media/upload-session";
+import { isValidUploadSessionId } from "@/lib/media/upload-policy";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+function sameOrigin(request: Request) {
+  const origin = request.headers.get("origin");
+  if (!origin) return true;
+  const host = request.headers.get("x-forwarded-host") || request.headers.get("host");
+  if (!host) return false;
+  try {
+    return new URL(origin).host === host;
+  } catch {
+    return false;
+  }
+}
+
+export async function POST(request: Request) {
+  if (!sameOrigin(request)) {
+    return NextResponse.json({ ok: false }, { status: 403 });
+  }
+  const userId = await getSessionUserId();
+  if (!userId) {
+    return NextResponse.json({ ok: false }, { status: 401 });
+  }
+  const body = (await request.json().catch(() => null)) as
+    | { sessionId?: unknown }
+    | null;
+  const sessionId = typeof body?.sessionId === "string" ? body.sessionId : "";
+  if (!isValidUploadSessionId(sessionId)) {
+    return NextResponse.json({ ok: false }, { status: 400 });
+  }
+  const lifecycleLock = await acquireUploadFinalizeLock(sessionId);
+  if (!lifecycleLock) {
+    return NextResponse.json(
+      { ok: false, message: "این آپلود در حال نهایی‌سازی است و فعلاً لغو نمی‌شود." },
+      { status: 409, headers: { "Cache-Control": "no-store" } },
+    );
+  }
+
+  try {
+    const session = await getUploadSession(sessionId);
+    if (!session || session.userId !== userId) {
+      return NextResponse.json({ ok: false }, { status: 404 });
+    }
+    if (session.status === "completed") {
+      return NextResponse.json(
+        { ok: false, message: "آپلود قبلاً نهایی شده است." },
+        { status: 409, headers: { "Cache-Control": "no-store" } },
+      );
+    }
+
+    const token = requirePrivateBlobToken();
+    try {
+      await del(session.pathname, { token });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (!/404|not found/i.test(message)) {
+        return NextResponse.json(
+          { ok: false, message: "حذف فایل قرنطینه کامل نشد؛ رزرو سهمیه حفظ شد." },
+          { status: 503, headers: { "Cache-Control": "no-store" } },
+        );
+      }
+    }
+    const aborted = await abortUploadSession(sessionId, {
+      lifecycleLock,
+    });
+    return NextResponse.json(
+      { ok: aborted },
+      {
+        status: aborted ? 200 : 409,
+        headers: { "Cache-Control": "no-store" },
+      },
+    );
+  } finally {
+    await releaseUploadFinalizeLock(sessionId, lifecycleLock);
+  }
+}

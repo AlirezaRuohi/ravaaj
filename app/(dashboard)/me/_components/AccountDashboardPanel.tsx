@@ -2,6 +2,7 @@
 
 
 import { RuntimeImage } from "@/components/media/RuntimeImage";
+import { uploadManagedMedia } from "@/lib/media/client-upload";
 import { createPortal } from "react-dom";
 import {
   type PointerEvent as ReactPointerEvent,
@@ -2041,12 +2042,11 @@ export default function AccountDashboardPanel() {
     const formData = new FormData();
     formData.append("file", new File([blob], "avatar.jpg", { type: "image/jpeg" }));
     formData.append("kind", "image");
+    formData.append("usage", "avatar");
+    formData.append("entityType", "user");
+    formData.append("entityId", "self");
     try {
-      const response = await fetch("/api/upload", {
-        method: "POST",
-        body: formData,
-        credentials: "include",
-      });
+      const response = await uploadManagedMedia(formData);
       const data = await response.json().catch(() => ({}));
       if (!response.ok || typeof data.url !== "string") {
         showDashboardToast({

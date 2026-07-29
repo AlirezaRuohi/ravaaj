@@ -1,12 +1,15 @@
 import { NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth/session";
 import { saveMediaUpload } from "@/lib/admin/media-management";
+import { isProductionRuntime } from "@/lib/media/public-url";
 import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
 import {
+  commitMediaUploadQuota,
   releaseMediaUploadQuota,
   reserveMediaUploadQuota,
 } from "@/lib/media/upload-quota";
 
+export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 function json(data: unknown, init?: ResponseInit) {
@@ -14,16 +17,36 @@ function json(data: unknown, init?: ResponseInit) {
 }
 
 export async function POST(req: Request) {
+  if (isProductionRuntime()) {
+    return json(
+      {
+        ok: false,
+        message: "آپلود مستقیم سرور در Production غیرفعال است؛ از جریان قرنطینه خصوصی استفاده کن.",
+      },
+      { status: 410 },
+    );
+  }
+
   const userId = await getSessionUserId();
   if (!userId) return json({ ok: false, message: "برای آپلود ابتدا وارد شو." }, { status: 401 });
 
-  const limit = await consumeRateLimit({
-    namespace: "upload-user",
-    identifier: userId,
-    limit: 30,
-    windowSeconds: 60 * 60,
-  });
-  if (!limit.allowed) return rateLimitResponse(limit.retryAfter);
+  const ipAddress = getClientIp(req);
+  const [userLimit, ipLimit] = await Promise.all([
+    consumeRateLimit({
+      namespace: "upload-user",
+      identifier: userId,
+      limit: 30,
+      windowSeconds: 60 * 60,
+    }),
+    consumeRateLimit({
+      namespace: "upload-ip",
+      identifier: ipAddress,
+      limit: 80,
+      windowSeconds: 60 * 60,
+    }),
+  ]);
+  const denied = [userLimit, ipLimit].find((item) => !item.allowed);
+  if (denied) return rateLimitResponse(denied.retryAfter);
 
   const form = await req.formData().catch(() => null);
   const file = form?.get("file");
@@ -31,7 +54,7 @@ export async function POST(req: Request) {
 
   const quota = await reserveMediaUploadQuota({
     userId,
-    ipAddress: getClientIp(req),
+    ipAddress,
     bytes: file.size,
   });
   if (!quota.ok) {
@@ -54,7 +77,7 @@ export async function POST(req: Request) {
     result = await saveMediaUpload(file, payload, {
       userId,
       uploadedByType: "user",
-      ipAddress: getClientIp(req),
+      ipAddress,
       userAgent: req.headers.get("user-agent") ?? undefined,
     });
   } catch (error) {
@@ -65,6 +88,13 @@ export async function POST(req: Request) {
   if (!result.ok) {
     await releaseMediaUploadQuota(quota.reservation);
     return json({ ok: false, message: result.error }, { status: result.status });
+  }
+  const committed = await commitMediaUploadQuota(quota.reservation, file.size);
+  if (!committed) {
+    return json(
+      { ok: false, message: "ثبت سهمیه نهایی آپلود کامل نشد." },
+      { status: 500 },
+    );
   }
 
   return json({

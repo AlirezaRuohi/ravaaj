@@ -2,6 +2,7 @@
 
 
 import { RuntimeImage } from "@/components/media/RuntimeImage";
+import { uploadManagedMedia } from "@/lib/media/client-upload";
 import {
   useEffect,
   useRef,
@@ -482,11 +483,7 @@ export default function NeedSubmitForm({ embedded = false, onSuccess }: NeedSubm
       data.append("usage", "cover");
       data.append("title", title.trim() || "کاور نیاز");
 
-      const response = await fetch("/api/upload", {
-        method: "POST",
-        body: data,
-        credentials: "include",
-      });
+      const response = await uploadManagedMedia(data);
       const payload = (await response.json().catch(() => ({}))) as { url?: string; message?: string };
       if (!response.ok || !payload.url) throw new Error(payload.message || "آپلود کاور ناموفق بود.");
       setCoverImageUrl(payload.url);

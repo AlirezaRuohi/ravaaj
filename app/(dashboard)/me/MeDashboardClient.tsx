@@ -2,6 +2,7 @@
 
 
 import { RuntimeImage } from "@/components/media/RuntimeImage";
+import { uploadManagedMedia } from "@/lib/media/client-upload";
 /**
  * Ravaj - داشبورد تک‌صفحه‌ای «برای من» با تب‌های داخلی
  * مسیر پیشنهادی در Next.js App Router:
@@ -2539,7 +2540,7 @@ function ProductManageDetail({
       const fd = new FormData();
       fd.append("file", file);
       fd.append("kind", kind);
-      const up = await fetch("/api/upload", { method: "POST", body: fd, credentials: "include" });
+      const up = await uploadManagedMedia(fd);
       const upData = await up.json();
       if (!up.ok) { setMediaError(upData.message ?? "خطا در آپلود."); return; }
       const url = upData.url as string;
@@ -2578,7 +2579,7 @@ function ProductManageDetail({
       fd.append("file", new File([blob], "product-icon.jpg", { type: "image/jpeg" }));
       fd.append("kind", "image");
       fd.append("usage", "icon");
-      const up = await fetch("/api/upload", { method: "POST", body: fd, credentials: "include" });
+      const up = await uploadManagedMedia(fd);
       const upData = await up.json();
       if (!up.ok) { setMediaError(upData.message ?? "خطا در آپلود آیکون."); return; }
       const url = upData.url as string;
@@ -2661,7 +2662,7 @@ function ProductManageDetail({
         fd.append("file", file);
         fd.append("kind", "image");
         fd.append("usage", "gallery");
-        const up = await fetch("/api/upload", { method: "POST", body: fd, credentials: "include" });
+        const up = await uploadManagedMedia(fd);
         const upData = await up.json();
         if (!up.ok) { setMediaError(upData.message ?? "خطا در آپلود تصویر گالری."); return; }
         uploaded.push({ src: upData.url as string, alt: item.name, title: file.name || item.name, type: "image" });
@@ -2710,7 +2711,7 @@ function ProductManageDetail({
       fd.append("entityId", item.slug);
       fd.append("title", badgeDraft.title || file.name || "نشان محصول");
       fd.append("altText", badgeDraft.title || item.name || "نشان محصول");
-      const up = await fetch("/api/upload", { method: "POST", body: fd, credentials: "include" });
+      const up = await uploadManagedMedia(fd);
       const upData = await up.json();
       if (!up.ok) { setMediaError(upData.message ?? "خطا در آپلود تصویر نشان."); return; }
       setBadgeImageFromUpload(upData.url as string, (upData.name as string | undefined) || file.name);
@@ -5363,7 +5364,7 @@ function NeedManageDetail({
       const fd = new FormData();
       fd.append("file", file);
       fd.append("kind", "image");
-      const up = await fetch("/api/upload", { method: "POST", body: fd, credentials: "include" });
+      const up = await uploadManagedMedia(fd);
       const data = await up.json();
       if (!up.ok) { setCoverError(data.message ?? "آپلود کاور ناموفق بود."); return; }
       await saveCoverUrl(data.url ?? "");

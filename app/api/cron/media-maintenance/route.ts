@@ -1,13 +1,11 @@
 import { NextResponse } from "next/server";
 
+export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
   return NextResponse.json(
-    {
-      ok: false,
-      error: "این Cron منسوخ شده است. نگهداری رسانه فقط در Cron روزانه اجرا می‌شود.",
-    },
+    { error: "This legacy cron endpoint is disabled." },
     { status: 410, headers: { "Cache-Control": "no-store" } },
   );
 }

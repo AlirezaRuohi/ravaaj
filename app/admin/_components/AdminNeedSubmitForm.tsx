@@ -412,7 +412,11 @@ export function AdminNeedSubmitForm() {
       fd.append("file", file);
       fd.append("kind", "image");
       fd.append("usage", "cover");
-      const res = await fetch("/api/upload", { method: "POST", body: fd, credentials: "include" });
+      const res = await fetch("/api/admin/upload", {
+        method: "POST",
+        credentials: "include",
+        body: fd,
+      });
       const data = (await res.json().catch(() => ({}))) as { url?: string; name?: string; message?: string; error?: string };
       if (!res.ok) throw new Error(data.message || data.error || "آپلود تصویر ناموفق بود.");
       patch({ coverImage: data.url ?? "" });
