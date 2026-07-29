@@ -4,7 +4,7 @@ import { get } from "@vercel/blob";
 import { getManagedMediaById } from "@/lib/admin/media-management";
 import { getAdminSession } from "@/lib/auth/admin-auth";
 import { getSessionUserId } from "@/lib/auth/session";
-import { requirePrivateBlobToken } from "@/lib/media/blob-config";
+import { requirePrivateBlobCommandOptions } from "@/lib/media/blob-config";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -81,7 +81,7 @@ export async function GET(
 
   const blob = await get(pathname, {
     access: "private",
-    token: requirePrivateBlobToken(),
+    ...requirePrivateBlobCommandOptions(),
     useCache: false,
     abortSignal: AbortSignal.timeout(30_000),
   });

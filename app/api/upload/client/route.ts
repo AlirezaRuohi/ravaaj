@@ -1,11 +1,14 @@
-import { del } from "@vercel/blob";
+import { del, issueSignedToken } from "@vercel/blob";
 import {
-  handleUpload,
-  type HandleUploadBody,
+  handleUploadPresigned,
+  type HandleUploadPresignedBody,
 } from "@vercel/blob/client";
 import { NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth/session";
-import { requirePrivateBlobToken } from "@/lib/media/blob-config";
+import {
+  requirePrivateBlobCommandOptions,
+  requirePrivateBlobWebhookPublicKey,
+} from "@/lib/media/blob-config";
 import {
   expectedIncomingPathname,
   parseSecureClientUploadPayload,
@@ -69,33 +72,33 @@ async function tokenRateLimit(request: Request, userId: string) {
       : Promise.resolve({ allowed: true, remaining: 1, retryAfter: 0 }),
   ]);
   const denied = [userLimit, ipLimit, deviceLimit].find((item) => !item.allowed);
-  return denied ? { ok: false as const, retryAfter: denied.retryAfter } : { ok: true as const };
+  return denied
+    ? { ok: false as const, retryAfter: denied.retryAfter }
+    : { ok: true as const };
 }
 
 export async function POST(request: Request) {
-  let body: HandleUploadBody;
+  let body: HandleUploadPresignedBody;
   try {
-    body = (await request.json()) as HandleUploadBody;
+    body = (await request.json()) as HandleUploadPresignedBody;
   } catch {
     return json({ error: "Invalid upload request" }, { status: 400 });
   }
 
-  const privateToken = (() => {
-    try {
-      return requirePrivateBlobToken();
-    } catch (error) {
-      console.error("Private Blob is not configured", error);
-      return "";
-    }
-  })();
-  if (!privateToken) {
+  let privateBlobOptions: ReturnType<typeof requirePrivateBlobCommandOptions>;
+  let webhookPublicKey: string;
+  try {
+    privateBlobOptions = requirePrivateBlobCommandOptions();
+    webhookPublicKey = requirePrivateBlobWebhookPublicKey();
+  } catch (error) {
+    console.error("Private Blob OIDC is not configured", error);
     return json(
       { error: "فضای قرنطینه خصوصی برای آپلود تنظیم نشده است." },
       { status: 503 },
     );
   }
 
-  if (body.type === "blob.generate-client-token") {
+  if (body.type === "blob.generate-presigned-url") {
     if (!sameOrigin(request)) {
       return json({ error: "Origin درخواست معتبر نیست." }, { status: 403 });
     }
@@ -119,11 +122,11 @@ export async function POST(request: Request) {
   }
 
   try {
-    const result = await handleUpload({
+    const result = await handleUploadPresigned({
       request,
       body,
-      token: privateToken,
-      onBeforeGenerateToken: async (pathname, clientPayload) => {
+      webhookPublicKey,
+      getSignedToken: async (pathname, clientPayload) => {
         const userId = await getSessionUserId();
         if (!userId) throw new Error("AUTH_REQUIRED");
         const parsed = parseSecureClientUploadPayload(clientPayload);
@@ -147,20 +150,35 @@ export async function POST(request: Request) {
           throw new Error(`UPLOAD_REJECTED:${session.message}`);
         }
 
-        return {
+        const validUntil = Date.now() + 15 * 60 * 1_000;
+        const token = await issueSignedToken({
+          ...privateBlobOptions,
+          pathname,
+          operations: ["put"],
           allowedContentTypes: [parsed.data.mimeType],
           maximumSizeInBytes: parsed.data.expectedBytes,
-          validUntil: Date.now() + 15 * 60 * 1_000,
-          addRandomSuffix: false,
-          allowOverwrite: false,
-          cacheControlMaxAge: 60,
-          tokenPayload: JSON.stringify({ sessionId: parsed.data.sessionId }),
+          validUntil,
+        });
+
+        return {
+          token,
+          urlOptions: {
+            allowedContentTypes: [parsed.data.mimeType],
+            maximumSizeInBytes: parsed.data.expectedBytes,
+            validUntil,
+            addRandomSuffix: false,
+            allowOverwrite: false,
+            cacheControlMaxAge: 60,
+            tokenPayload: JSON.stringify({ sessionId: parsed.data.sessionId }),
+          },
         };
       },
       onUploadCompleted: async ({ blob, tokenPayload }) => {
         let sessionId = "";
         try {
-          const parsed = JSON.parse(tokenPayload || "{}") as { sessionId?: unknown };
+          const parsed = JSON.parse(tokenPayload || "{}") as {
+            sessionId?: unknown;
+          };
           sessionId = typeof parsed.sessionId === "string" ? parsed.sessionId : "";
         } catch {}
         const marked = sessionId
@@ -172,8 +190,8 @@ export async function POST(request: Request) {
             })
           : false;
         if (!marked) {
-          // A signed callback without a matching reservation is still an orphan.
-          await del(blob.pathname, { token: privateToken }).catch(() => undefined);
+          // A verified callback without a matching reservation is still an orphan.
+          await del(blob.pathname, { ...privateBlobOptions }).catch(() => undefined);
         }
       },
     });
@@ -184,9 +202,12 @@ export async function POST(request: Request) {
       return json({ error: "برای آپلود ابتدا وارد شو." }, { status: 401 });
     }
     if (message.startsWith("UPLOAD_REJECTED:")) {
-      return json({ error: message.slice("UPLOAD_REJECTED:".length) }, { status: 400 });
+      return json(
+        { error: message.slice("UPLOAD_REJECTED:".length) },
+        { status: 400 },
+      );
     }
-    console.error("Secure Blob token route failed", error);
+    console.error("Secure presigned Blob route failed", error);
     return json({ error: "صدور مجوز آپلود ناموفق بود." }, { status: 500 });
   }
 }

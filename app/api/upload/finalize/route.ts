@@ -4,7 +4,10 @@ import { getSessionUserId } from "@/lib/auth/session";
 import {
   savePreparedMediaUpload,
 } from "@/lib/admin/media-management";
-import { requirePrivateBlobToken } from "@/lib/media/blob-config";
+import {
+  type BlobAuthOptions,
+  requirePrivateBlobCommandOptions,
+} from "@/lib/media/blob-config";
 import { prepareMediaUpload } from "@/lib/media/prepare-media-upload";
 import {
   abortUploadSession,
@@ -41,9 +44,12 @@ function sameOrigin(request: Request) {
   }
 }
 
-async function deleteIncomingBlob(pathname: string, token: string) {
+async function deleteIncomingBlob(
+  pathname: string,
+  auth: BlobAuthOptions,
+) {
   try {
-    await del(pathname, { token });
+    await del(pathname, { ...auth });
     return true;
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
@@ -114,7 +120,7 @@ export async function POST(request: Request) {
     );
   }
 
-  const privateToken = requirePrivateBlobToken();
+  const privateBlobOptions = requirePrivateBlobCommandOptions();
   try {
     const session = await getUploadSession(sessionId);
     if (!session || session.userId !== userId) {
@@ -126,7 +132,7 @@ export async function POST(request: Request) {
     await markUploadSessionFinalizing(sessionId);
     const blobResult = await get(session.pathname, {
       access: "private",
-      token: privateToken,
+      ...privateBlobOptions,
       useCache: false,
       abortSignal: AbortSignal.timeout(60_000),
     });
@@ -149,7 +155,7 @@ export async function POST(request: Request) {
       blobResult.blob.size === session.expectedBytes &&
       actualType === session.mimeType;
     if (!exactMatch) {
-      const deleted = await deleteIncomingBlob(session.pathname, privateToken);
+      const deleted = await deleteIncomingBlob(session.pathname, privateBlobOptions);
       if (!deleted) {
         return json(
           {
@@ -173,7 +179,7 @@ export async function POST(request: Request) {
       await new Response(blobResult.stream).arrayBuffer(),
     );
     if (sourceBuffer.length !== session.expectedBytes) {
-      const deleted = await deleteIncomingBlob(session.pathname, privateToken);
+      const deleted = await deleteIncomingBlob(session.pathname, privateBlobOptions);
       if (!deleted) {
         return json(
           {
@@ -196,7 +202,7 @@ export async function POST(request: Request) {
     });
     const prepared = await prepareMediaUpload(sourceFile, { production: true });
     if (!prepared.ok) {
-      const deleted = await deleteIncomingBlob(session.pathname, privateToken);
+      const deleted = await deleteIncomingBlob(session.pathname, privateBlobOptions);
       if (!deleted) {
         return json(
           {
@@ -255,7 +261,7 @@ export async function POST(request: Request) {
       );
     }
 
-    await del(session.pathname, { token: privateToken }).catch((error) => {
+    await del(session.pathname, { ...privateBlobOptions }).catch((error) => {
       console.warn("Incoming Blob deletion deferred to sweep", error);
     });
     return json(responseBody, { status: saved.status ?? 200 });

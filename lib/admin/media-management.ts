@@ -6,7 +6,12 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { writeAdminAudit } from "@/lib/admin/audit-service";
 import { isProductionRuntime } from "@/lib/media/public-url";
-import { privateBlobToken, publicBlobToken, requirePrivateBlobToken, requirePublicBlobToken } from "@/lib/media/blob-config";
+import {
+  privateBlobCommandOptions,
+  publicBlobCommandOptions,
+  requirePrivateBlobCommandOptions,
+  requirePublicBlobCommandOptions,
+} from "@/lib/media/blob-config";
 import { prepareMediaUpload, type PreparedMediaUpload } from "@/lib/media/prepare-media-upload";
 import { isPrivateMediaUsage } from "@/lib/media/upload-policy";
 import { decideUserMediaOwnerAccess } from "@/lib/media/ownership-policy";
@@ -286,6 +291,8 @@ function storageProvider(): StorageProvider {
   if (
     process.env.BLOB_PUBLIC_READ_WRITE_TOKEN ||
     process.env.BLOB_PRIVATE_READ_WRITE_TOKEN ||
+    process.env.BLOB_PRIVATE_STORE_ID ||
+    process.env.BLOB_PUBLIC_STORE_ID ||
     process.env.BLOB_READ_WRITE_TOKEN ||
     process.env.BLOB_STORE_ID ||
     process.env.VERCEL === "1"
@@ -333,17 +340,17 @@ async function persistMediaFile(args: {
 
   if (provider === "vercel-blob") {
     const pathname = blobPathFor(args, args.access);
-    const token =
+    const blobAuth =
       args.access === "private"
-        ? requirePrivateBlobToken()
-        : requirePublicBlobToken();
+        ? requirePrivateBlobCommandOptions()
+        : requirePublicBlobCommandOptions();
     try {
       const blob = await put(pathname, args.file, {
         access: args.access,
         allowOverwrite: true,
         cacheControlMaxAge:
           args.access === "private" ? 60 : 60 * 60 * 24 * 30,
-        token,
+        ...blobAuth,
       });
 
       return {
@@ -360,7 +367,7 @@ async function persistMediaFile(args: {
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       throw new Error(
-        `آپلود روی Vercel Blob ناموفق بود. برای قرنطینه BLOB_PRIVATE_READ_WRITE_TOKEN و برای فایل عمومی BLOB_PUBLIC_READ_WRITE_TOKEN را تنظیم کن. جزئیات: ${message}`,
+        `آپلود روی Vercel Blob ناموفق بود. برای قرنطینه اتصال BLOB_PRIVATE_STORE_ID (OIDC) و برای فایل عمومی توکن/Store عمومی را بررسی کن. جزئیات: ${message}`,
       );
     }
   }
@@ -419,12 +426,18 @@ async function storedMediaAvailability(record: JsonRecord): Promise<boolean | nu
     }
   }
 
-  const token = access === "private" ? privateBlobToken() : publicBlobToken();
+  const blobAuth =
+    access === "private"
+      ? privateBlobCommandOptions()
+      : publicBlobCommandOptions();
   const target = pathname || (isVercelBlobUrl(url) ? url : "");
   if (!target) return false;
   try {
-    if (token) {
-      await head(target, { token, abortSignal: AbortSignal.timeout(8_000) });
+    if (blobAuth) {
+      await head(target, {
+        ...blobAuth,
+        abortSignal: AbortSignal.timeout(8_000),
+      });
       return true;
     }
     if (access === "public" && url) {
@@ -455,12 +468,11 @@ async function deleteStoredMedia(record: JsonRecord) {
     const target = pathname || (isVercelBlobUrl(url) ? url : "");
     if (target) {
       try {
-        await del(target, {
-          token:
-            access === "private"
-              ? requirePrivateBlobToken()
-              : requirePublicBlobToken(),
-        });
+        const blobAuth =
+          access === "private"
+            ? requirePrivateBlobCommandOptions()
+            : requirePublicBlobCommandOptions();
+        await del(target, { ...blobAuth });
       } catch (error) {
         console.warn(
           "Media delete: Vercel Blob deletion skipped:",
@@ -1362,7 +1374,7 @@ export async function deleteMediaAssetByUrl(
       };
     if (references.length) await detachMediaReferences(url);
     try {
-      await del(url, { token: requirePublicBlobToken() });
+      await del(url, { ...requirePublicBlobCommandOptions() });
       await audit(ctx, {
         actionType: "media_blob_delete_without_record",
         targetId: url.slice(0, 160),

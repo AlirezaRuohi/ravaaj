@@ -1,7 +1,7 @@
 import { del } from "@vercel/blob";
 import { NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth/session";
-import { requirePrivateBlobToken } from "@/lib/media/blob-config";
+import { requirePrivateBlobCommandOptions } from "@/lib/media/blob-config";
 import {
   abortUploadSession,
   acquireUploadFinalizeLock,
@@ -60,9 +60,9 @@ export async function POST(request: Request) {
       );
     }
 
-    const token = requirePrivateBlobToken();
+    const privateBlobOptions = requirePrivateBlobCommandOptions();
     try {
-      await del(session.pathname, { token });
+      await del(session.pathname, { ...privateBlobOptions });
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       if (!/404|not found/i.test(message)) {

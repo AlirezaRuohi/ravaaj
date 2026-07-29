@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db/prisma";
 import { redis } from "@/lib/redis";
 import { getSmsIrConfig } from "@/lib/communications/sms-ir-config";
 import { ensureDailyMaintenanceCheckpoint } from "@/lib/maintenance/checkpoint";
+import { publicBlobCommandOptions } from "@/lib/media/blob-config";
 import { IMPLEMENTED_PAYMENT_GATEWAY_PROVIDERS } from "@/lib/payments/gateways";
 
 export const dynamic = "force-dynamic";
@@ -125,9 +126,9 @@ async function buildReadiness() {
   const storageProvider = (
     process.env.MEDIA_STORAGE_PROVIDER || (production ? "vercel-blob" : "local")
   ).trim();
+  const publicBlobOptions = publicBlobCommandOptions();
   const blobConfigured =
-    storageProvider === "vercel-blob" &&
-    configured(process.env.BLOB_READ_WRITE_TOKEN, 20);
+    storageProvider === "vercel-blob" && Boolean(publicBlobOptions);
 
   const queueOverdueBefore = new Date(Date.now() - 24 * 60 * 60_000);
   const queueStaleLockBefore = new Date(Date.now() - 30 * 60_000);
@@ -151,8 +152,8 @@ async function buildReadiness() {
       3_000,
     ),
     withTimeout(redis.ping(), 3_000),
-    blobConfigured
-      ? withTimeout(list({ limit: 1, token: process.env.BLOB_READ_WRITE_TOKEN }), 5_000)
+    blobConfigured && publicBlobOptions
+      ? withTimeout(list({ limit: 1, ...publicBlobOptions }), 5_000)
       : Promise.reject(new Error("blob-not-configured")),
     withTimeout(
       prisma.adminUser.aggregate({

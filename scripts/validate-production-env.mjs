@@ -3,7 +3,6 @@ const required = [
   ["DIRECT_URL", 12],
   ["REDIS_URL", 12],
   ["SESSION_SECRET", 32],
-  ["BLOB_PRIVATE_READ_WRITE_TOKEN", 20],
   ["SMS_IR_API_KEY", 8],
   // Vercel invokes the configured daily cron on every production deployment;
   // without this secret lifecycle closing/refunds never run.
@@ -18,9 +17,26 @@ const errors = required.flatMap(([name, minLength]) => {
 });
 const warnings = [];
 
+const privateBlobToken = valueOf("BLOB_PRIVATE_READ_WRITE_TOKEN");
+const privateBlobStoreId = valueOf("BLOB_PRIVATE_STORE_ID");
+const privateBlobWebhookPublicKey = valueOf("BLOB_PRIVATE_WEBHOOK_PUBLIC_KEY");
+if (privateBlobToken.length < 20 && privateBlobStoreId.length < 8) {
+  errors.push(
+    "Private Blob is not configured: set BLOB_PRIVATE_STORE_ID for OIDC or BLOB_PRIVATE_READ_WRITE_TOKEN for legacy token auth",
+  );
+}
+if (privateBlobWebhookPublicKey.length < 32) {
+  errors.push(
+    "BLOB_PRIVATE_WEBHOOK_PUBLIC_KEY is missing or too short; presigned upload callbacks cannot be verified",
+  );
+}
+
 const publicBlobToken = valueOf("BLOB_PUBLIC_READ_WRITE_TOKEN") || valueOf("BLOB_READ_WRITE_TOKEN");
-if (publicBlobToken.length < 20) {
-  errors.push("BLOB_PUBLIC_READ_WRITE_TOKEN (or legacy BLOB_READ_WRITE_TOKEN) is missing or too short");
+const publicBlobStoreId = valueOf("BLOB_PUBLIC_STORE_ID");
+if (publicBlobToken.length < 20 && publicBlobStoreId.length < 8) {
+  errors.push(
+    "Public Blob is not configured: set BLOB_PUBLIC_READ_WRITE_TOKEN (or legacy BLOB_READ_WRITE_TOKEN) or BLOB_PUBLIC_STORE_ID",
+  );
 }
 if (valueOf("MEDIA_VIDEO_UPLOADS_ENABLED").toLowerCase() === "true") {
   if (!valueOf("FFMPEG_PATH")) warnings.push("MEDIA_VIDEO_UPLOADS_ENABLED=true but FFMPEG_PATH is not explicit; the runtime must provide ffmpeg on PATH");

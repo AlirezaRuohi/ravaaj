@@ -1,6 +1,6 @@
 "use client";
 
-import { upload } from "@vercel/blob/client";
+import { uploadPresigned } from "@vercel/blob/client";
 import {
   incomingPathnameFor,
   mediaUploadPolicyError,
@@ -125,7 +125,7 @@ export async function uploadManagedMedia(form: FormData): Promise<Response> {
   });
 
   try {
-    await upload(pathname, file, {
+    await uploadPresigned(pathname, file, {
       access: "private",
       handleUploadUrl: "/api/upload/client",
       clientPayload,

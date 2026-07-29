@@ -5,6 +5,11 @@ import test from "node:test";
 const clientRoute = readFileSync("app/api/upload/client/route.ts", "utf8");
 const clientHelper = readFileSync("lib/media/client-upload.ts", "utf8");
 const finalizeRoute = readFileSync("app/api/upload/finalize/route.ts", "utf8");
+const blobConfig = readFileSync("lib/media/blob-config.ts", "utf8");
+const productionEnvValidator = readFileSync(
+  "scripts/validate-production-env.mjs",
+  "utf8",
+);
 const processor = readFileSync("lib/media/prepare-media-upload.ts", "utf8");
 const sweep = readFileSync("lib/media/incoming-sweep.ts", "utf8");
 const sessionStore = readFileSync("lib/media/upload-session.ts", "utf8");
@@ -24,11 +29,26 @@ test("quota is reserved before a client upload token is returned", () => {
 });
 
 test("incoming uploads are private and exact-size scoped", () => {
+  assert.match(clientHelper, /uploadPresigned/);
   assert.match(clientHelper, /access:\s*"private"/);
   assert.match(clientRoute, /maximumSizeInBytes:\s*parsed\.data\.expectedBytes/);
   assert.match(clientRoute, /addRandomSuffix:\s*false/);
   assert.match(finalizeRoute, /blobResult\.blob\.size === session\.expectedBytes/);
   assert.match(finalizeRoute, /actualType === session\.mimeType/);
+});
+
+
+test("private client uploads use OIDC-scoped signed URLs", () => {
+  assert.match(clientRoute, /handleUploadPresigned/);
+  assert.match(clientRoute, /issueSignedToken/);
+  assert.match(clientRoute, /operations:\s*\["put"\]/);
+  assert.match(clientRoute, /requirePrivateBlobWebhookPublicKey/);
+  assert.match(blobConfig, /BLOB_PRIVATE_STORE_ID/);
+  assert.match(blobConfig, /BLOB_PRIVATE_WEBHOOK_PUBLIC_KEY/);
+  assert.doesNotMatch(
+    productionEnvValidator.split("const required =", 2)[1]?.split("];", 1)[0] ?? "",
+    /BLOB_PRIVATE_READ_WRITE_TOKEN/,
+  );
 });
 
 test("unsafe media never falls back to the raw source", () => {

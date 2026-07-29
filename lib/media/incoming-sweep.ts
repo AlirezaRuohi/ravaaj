@@ -1,5 +1,5 @@
 import { del, list } from "@vercel/blob";
-import { requirePrivateBlobToken } from "@/lib/media/blob-config";
+import { requirePrivateBlobCommandOptions } from "@/lib/media/blob-config";
 import {
   abortUploadSession,
   acquireUploadFinalizeLock,
@@ -31,7 +31,7 @@ export async function sweepIncomingMedia(options: {
   limit?: number;
   deadlineAt?: number;
 } = {}) {
-  const token = requirePrivateBlobToken();
+  const privateBlobOptions = requirePrivateBlobCommandOptions();
   const ageMinutes = Math.max(30, options.maxAgeMinutes ?? boundedAgeMinutes());
   const cutoff = Date.now() - ageMinutes * 60 * 1_000;
   const limit = Math.min(Math.max(options.limit ?? 500, 1), 2_000);
@@ -47,7 +47,7 @@ export async function sweepIncomingMedia(options: {
       break;
     }
     const page = await list({
-      token,
+      ...privateBlobOptions,
       prefix: INCOMING_BLOB_PREFIX,
       limit: Math.min(1_000, limit - checked),
       cursor,
@@ -65,7 +65,7 @@ export async function sweepIncomingMedia(options: {
       try {
         let deleted = false;
         try {
-          await del(blob.pathname, { token });
+          await del(blob.pathname, { ...privateBlobOptions });
           deleted = true;
           deletedBlobs += 1;
         } catch (error) {
@@ -117,7 +117,7 @@ export async function sweepIncomingMedia(options: {
 
       let deletedOrAbsent = false;
       try {
-        await del(session.pathname, { token });
+        await del(session.pathname, { ...privateBlobOptions });
         deletedOrAbsent = true;
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
