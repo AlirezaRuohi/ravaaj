@@ -4,6 +4,7 @@ import { uploadManagedMedia } from "./client-upload";
 
 test("uploadManagedMedia sends the actual File through the managed endpoint", async () => {
   const originalFetch = globalThis.fetch;
+  const originalNodeEnv = process.env.NODE_ENV;
   const file = new File([new Uint8Array([1, 2, 3])], "sample.png", {
     type: "image/png",
   });
@@ -32,10 +33,19 @@ test("uploadManagedMedia sends the actual File through the managed endpoint", as
     return Response.json({ ok: true, media: { id: "MED-1" } });
   }) as typeof fetch;
   try {
+    // Vercel runs the build command with NODE_ENV=production. This test covers
+    // the direct managed endpoint used outside production, so isolate that
+    // runtime choice instead of accidentally exercising the OIDC Blob client.
+    Reflect.set(process.env, "NODE_ENV", "test");
     const response = await uploadManagedMedia(form);
     assert.equal(response.ok, true);
     assert.equal(received, file);
   } finally {
     globalThis.fetch = originalFetch;
+    if (originalNodeEnv === undefined) {
+      Reflect.deleteProperty(process.env, "NODE_ENV");
+    } else {
+      Reflect.set(process.env, "NODE_ENV", originalNodeEnv);
+    }
   }
 });
