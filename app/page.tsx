@@ -18,7 +18,7 @@ const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://rawag.ir").replac
 const PAGE_TITLE = "رواج | معرفی و کشف محصولات تازه";
 const PAGE_DESCRIPTION =
   "در رواج محصولات تازه را کشف و دنبال کنید، نیازهایتان را مطرح کنید و در همراهی‌های منتخب مشارکت داشته باشید. سازنده‌ها نیز می‌توانند محصولات خود را معرفی کنند و بازخورد بگیرند.";
-const SOCIAL_IMAGE = "/opengraph-image";
+const SOCIAL_IMAGE = "/images/rawag-og.webp";
 
 export const metadata: Metadata = {
   title: PAGE_TITLE,
