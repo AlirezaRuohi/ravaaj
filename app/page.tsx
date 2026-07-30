@@ -117,7 +117,7 @@ function HomeSectionTransition({
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none -my-px h-10 w-full sm:h-14 lg:h-16"
+      className="pointer-events-none relative z-[1] -my-3 h-6 w-full sm:-my-4 sm:h-8 lg:-my-5 lg:h-10"
       style={{
         backgroundImage: `linear-gradient(180deg, ${from} 0%, ${via} 52%, ${to} 100%)`,
       }}
