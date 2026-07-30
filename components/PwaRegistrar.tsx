@@ -2,14 +2,49 @@
 
 import { useEffect } from "react";
 
+const SERVICE_WORKER_URL = "/sw.js";
+
 export default function PwaRegistrar() {
   useEffect(() => {
-    if (!("serviceWorker" in navigator)) return;
-    const register = () => navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" }).catch(() => undefined);
-    if (document.readyState === "complete") void register();
-    else window.addEventListener("load", register, { once: true });
-    return () => window.removeEventListener("load", register);
+    if (process.env.NODE_ENV !== "production" || !("serviceWorker" in navigator)) {
+      return;
+    }
+
+    let disposed = false;
+
+    const register = async () => {
+      try {
+        const registration = await navigator.serviceWorker.register(SERVICE_WORKER_URL, {
+          scope: "/",
+          updateViaCache: "none",
+        });
+
+        if (!disposed) {
+          void registration.update().catch(() => undefined);
+        }
+      } catch {
+        // PWA support is progressive enhancement; registration failure must not
+        // block or alter the normal online experience.
+      }
+    };
+
+    if (document.readyState === "complete") {
+      void register();
+      return () => {
+        disposed = true;
+      };
+    }
+
+    const handleLoad = () => {
+      void register();
+    };
+
+    window.addEventListener("load", handleLoad, { once: true });
+    return () => {
+      disposed = true;
+      window.removeEventListener("load", handleLoad);
+    };
   }, []);
+
   return null;
 }
-

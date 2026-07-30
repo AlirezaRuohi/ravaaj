@@ -3,9 +3,9 @@ import type { MetadataRoute } from "next";
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/",
-    name: "رواج | کشف و معرفی محصول‌های تازه ایرانی",
+    name: "رواج | معرفی و کشف محصولات تازه",
     short_name: "رواج",
-    description: "محصول‌های تازه ایرانی را کشف کن، نیازها را ثبت کن و همراهی‌ها را دنبال کن.",
+    description: "محصولات تازه را کشف و دنبال کنید، نیازهایتان را مطرح کنید و در همراهی‌ها مشارکت داشته باشید.",
     start_url: "/",
     scope: "/",
     display: "standalone",

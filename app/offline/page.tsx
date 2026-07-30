@@ -1,10 +1,229 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 
-export const metadata: Metadata = { title: "اتصال قطع است | رواج", robots: { index: false, follow: false } };
+export const metadata: Metadata = {
+  title: "اتصال اینترنت قطع است | رواج",
+  description: "صفحه آفلاین رواج برای زمانی که اتصال اینترنت در دسترس نیست.",
+  robots: { index: false, follow: false },
+};
+
+const offlineScript = `
+(() => {
+  const retryButton = document.getElementById("rawag-offline-retry");
+  const status = document.getElementById("rawag-offline-status");
+
+  const retry = () => {
+    if (status) status.textContent = "در حال بررسی اتصال…";
+    window.location.reload();
+  };
+
+  retryButton?.addEventListener("click", (event) => {
+    event.preventDefault();
+    retry();
+  });
+  window.addEventListener("online", retry, { once: true });
+})();
+`;
 
 export default function OfflinePage() {
-  // Inline styles keep the cached fallback readable on a cold offline start,
-  // even when the versioned Next.js CSS/JS assets were never visited before.
-  return <main dir="rtl" style={{ minHeight: "100dvh", display: "grid", placeItems: "center", background: "#fbf9ff", padding: 20, fontFamily: "Tahoma, Arial, sans-serif" }}><section style={{ boxSizing: "border-box", width: "min(448px, 100%)", borderRadius: 28, border: "1px solid #ede9fe", background: "white", padding: 32, textAlign: "center", boxShadow: "0 24px 70px rgba(109,40,217,.12)" }}><object data="/icons/ravaj.svg" type="image/svg+xml" aria-label="رواج" style={{ width: 80, height: 80, margin: "0 auto", display: "block" }} /><h1 style={{ margin: "20px 0 0", fontSize: 24, fontWeight: 900, color: "#0f172a" }}>اتصال اینترنت در دسترس نیست</h1><p style={{ margin: "12px 0 0", fontSize: 14, fontWeight: 700, lineHeight: 2, color: "#64748b" }}>پس از وصل‌شدن اینترنت، صفحه را دوباره بارگذاری کن. اطلاعات حساب و عملیات پرداخت به‌صورت آفلاین ذخیره نمی‌شوند.</p><Link href="/" style={{ marginTop: 24, display: "inline-flex", borderRadius: 16, background: "#6d28d9", padding: "12px 20px", fontSize: 14, fontWeight: 900, color: "white", textDecoration: "none" }}>تلاش دوباره</Link></section></main>;
+  return (
+    <main
+      dir="rtl"
+      aria-labelledby="offline-title"
+      style={{
+        minHeight: "100dvh",
+        display: "grid",
+        placeItems: "center",
+        overflow: "hidden",
+        background:
+          "radial-gradient(circle at 20% 10%, rgba(139,92,246,.18), transparent 34%), radial-gradient(circle at 85% 90%, rgba(196,181,253,.24), transparent 32%), linear-gradient(145deg, #fbfaff 0%, #f6f3ff 55%, #ffffff 100%)",
+        padding: "24px 18px",
+        color: "#17112b",
+        fontFamily: '"Vazirmatn", Tahoma, Arial, sans-serif',
+      }}
+    >
+      <style
+        dangerouslySetInnerHTML={{
+          __html: `
+            @font-face {
+              font-family: "Vazirmatn";
+              src: url("/font/Vazir.woff2") format("woff2");
+              font-weight: 400;
+              font-style: normal;
+              font-display: swap;
+            }
+            @font-face {
+              font-family: "Vazirmatn";
+              src: url("/font/Vazir-Bold.woff2") format("woff2");
+              font-weight: 700 900;
+              font-style: normal;
+              font-display: swap;
+            }
+            .rawag-offline-card {
+              animation: rawag-offline-enter .45s cubic-bezier(.2,.8,.2,1) both;
+            }
+            .rawag-offline-retry:hover {
+              transform: translateY(-1px);
+              box-shadow: 0 14px 30px rgba(109,40,217,.24);
+            }
+            .rawag-offline-retry:active {
+              transform: translateY(0);
+            }
+            .rawag-offline-retry:focus-visible {
+              outline: 3px solid rgba(139,92,246,.35);
+              outline-offset: 3px;
+            }
+            @keyframes rawag-offline-enter {
+              from { opacity: 0; transform: translateY(12px) scale(.985); }
+              to { opacity: 1; transform: translateY(0) scale(1); }
+            }
+            @media (prefers-reduced-motion: reduce) {
+              .rawag-offline-card { animation: none; }
+              .rawag-offline-retry { transition: none !important; }
+            }
+          `,
+        }}
+      />
+
+      <section
+        className="rawag-offline-card"
+        style={{
+          boxSizing: "border-box",
+          width: "min(500px, 100%)",
+          border: "1px solid rgba(124,58,237,.12)",
+          borderRadius: 32,
+          background: "rgba(255,255,255,.92)",
+          padding: "clamp(26px, 6vw, 42px)",
+          textAlign: "center",
+          boxShadow: "0 28px 80px rgba(76,29,149,.12)",
+          backdropFilter: "blur(14px)",
+        }}
+      >
+        <div
+          aria-hidden="true"
+          style={{
+            width: 88,
+            height: 88,
+            margin: "0 auto",
+            display: "grid",
+            placeItems: "center",
+            borderRadius: 26,
+            background: "linear-gradient(145deg, #7c3aed, #5b21b6)",
+            boxShadow: "0 18px 36px rgba(109,40,217,.25)",
+          }}
+        >
+          <object
+            data="/icons/ravaj.svg"
+            type="image/svg+xml"
+            aria-hidden="true"
+            tabIndex={-1}
+            style={{ display: "block", width: 58, height: 58, objectFit: "contain" }}
+          />
+        </div>
+
+        <p
+          style={{
+            margin: "22px 0 0",
+            color: "#7c3aed",
+            fontSize: 13,
+            fontWeight: 800,
+            letterSpacing: "-.01em",
+          }}
+        >
+          حالت آفلاین رواج
+        </p>
+
+        <h1
+          id="offline-title"
+          style={{
+            margin: "8px 0 0",
+            color: "#17112b",
+            fontSize: "clamp(26px, 7vw, 34px)",
+            lineHeight: 1.55,
+            fontWeight: 900,
+            letterSpacing: "-.035em",
+          }}
+        >
+          اتصال اینترنت قطع است
+        </h1>
+
+        <p
+          style={{
+            margin: "12px auto 0",
+            maxWidth: 390,
+            color: "#645b76",
+            fontSize: 15,
+            fontWeight: 500,
+            lineHeight: 2,
+          }}
+        >
+          این صفحه فقط زمانی نمایش داده می‌شود که مرورگر واقعاً نتواند به رواج متصل شود. برای دریافت اطلاعات تازه، ورود به حساب و پرداخت، اتصال اینترنت لازم است.
+        </p>
+
+        <div
+          style={{
+            marginTop: 22,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: 8,
+            color: "#7a708d",
+            fontSize: 13,
+            fontWeight: 600,
+          }}
+        >
+          <span
+            aria-hidden="true"
+            style={{
+              width: 8,
+              height: 8,
+              borderRadius: 999,
+              background: "#f59e0b",
+              boxShadow: "0 0 0 5px rgba(245,158,11,.12)",
+            }}
+          />
+          <span id="rawag-offline-status" aria-live="polite">
+            پس از برقراری اتصال، صفحه خودکار دوباره تلاش می‌کند.
+          </span>
+        </div>
+
+        <a
+          id="rawag-offline-retry"
+          href=""
+          className="rawag-offline-retry"
+          style={{
+            width: "100%",
+            marginTop: 28,
+            border: 0,
+            borderRadius: 18,
+            background: "linear-gradient(135deg, #7c3aed, #5b21b6)",
+            padding: "14px 20px",
+            color: "#fff",
+            cursor: "pointer",
+            display: "block",
+            textDecoration: "none",
+            font: "inherit",
+            fontSize: 15,
+            fontWeight: 900,
+            boxShadow: "0 12px 26px rgba(109,40,217,.2)",
+            transition: "transform 180ms ease, box-shadow 180ms ease",
+          }}
+        >
+          تلاش دوباره
+        </a>
+
+        <p
+          style={{
+            margin: "16px 0 0",
+            color: "#938aa3",
+            fontSize: 12,
+            lineHeight: 1.9,
+          }}
+        >
+          اطلاعات حساب و عملیات مالی هیچ‌وقت به‌صورت آفلاین ذخیره یا ارسال نمی‌شوند.
+        </p>
+      </section>
+
+      <script dangerouslySetInnerHTML={{ __html: offlineScript }} />
+    </main>
+  );
 }
