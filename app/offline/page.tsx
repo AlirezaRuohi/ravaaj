@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { ResilientImage } from "@/components/media/ResilientImage";
 
 export const metadata: Metadata = {
@@ -217,7 +218,7 @@ export default function OfflinePage() {
           </span>
         </div>
 
-        <a
+        <Link
           id="rawag-offline-retry"
           href="/"
           className="rawag-offline-retry"
@@ -241,7 +242,7 @@ export default function OfflinePage() {
           }}
         >
           بررسی دوباره
-        </a>
+        </Link>
 
         <p
           style={{
