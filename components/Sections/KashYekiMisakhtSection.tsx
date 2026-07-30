@@ -536,15 +536,13 @@ export default function KashYekiMisakhtSection({ initialNeeds = [] }: { initialN
       aria-describedby={SECTION_DESCRIPTION_ID}
       itemScope
       itemType="https://schema.org/WebPageElement"
-      className="relative isolate w-full overflow-hidden bg-white px-4 py-7 sm:px-5 md:px-6 lg:px-8 lg:py-9 xl:py-11"
+      className="relative isolate w-full overflow-visible bg-transparent px-4 py-7 sm:px-5 md:px-6 lg:px-8 lg:py-9 xl:py-11"
     >
       <meta itemProp="name" content="کاش یکی می‌ساخت؛ نیازهای واقعی کاربران رواج" />
       <meta
         itemProp="description"
         content="بخشی برای کشف و ثبت نیازهای واقعی کاربران و گفت‌وگو درباره راه‌حل‌های مناسب در رواج."
       />
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 bg-white" />
-
       <div className="relative mx-auto w-full max-w-[1900px]">
         <header className="relative mb-4 flex flex-col items-center gap-3 text-center md:mb-5 lg:mb-9 lg:block lg:text-right">
           <div className="min-w-0 lg:mr-0 lg:ml-auto lg:w-fit lg:max-w-[920px]">

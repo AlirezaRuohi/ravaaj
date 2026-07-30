@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import type { ReactNode } from "react";
 import RavajHeroBanner from "@/components/Banner/banner";
 import RavajFooter from "@/components/layout/Footer";
 import RavajHeader from "@/components/layout/PublicHeader";
@@ -105,24 +106,14 @@ const structuredData = {
 
 export const dynamic = "force-dynamic";
 
-function HomeSectionTransition({
-  from,
-  via,
-  to,
+function HomeAmbientBand({
+  tone,
+  children,
 }: {
-  from: string;
-  via: string;
-  to: string;
+  tone: "violet" | "lilac" | "neutral" | "soft";
+  children: ReactNode;
 }) {
-  return (
-    <div
-      aria-hidden="true"
-      className="pointer-events-none relative z-[1] -my-3 h-6 w-full sm:-my-4 sm:h-8 lg:-my-5 lg:h-10"
-      style={{
-        backgroundImage: `linear-gradient(180deg, ${from} 0%, ${via} 52%, ${to} 100%)`,
-      }}
-    />
-  );
+  return <div className={`home-ambient-band home-ambient-band--${tone}`}>{children}</div>;
 }
 
 async function getInitialHomeNeeds(): Promise<ApiNeedItem[]> {
@@ -200,22 +191,29 @@ export default async function Home() {
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(structuredData) }}
       />
       <RavajHeader />
-      <main>
+      <main className="home-landing-canvas">
         <RavajHeroBanner visualSrc={cms.hero?.visualSrc} />
-        <HomeSectionTransition from="#ffffff" via="#fdfcff" to="#fbfbff" />
-        <HomeCmsHighlightsSection todayItems={cms.todayItems} promotions={cms.promotions} />
-        <HomeSectionTransition from="#fbfbff" via="#faf9fe" to="#f8f7fc" />
-        <RecommendedProductsSection />
-        <HomeSectionTransition from="#f8f7fc" via="#faf9fe" to="#fbfbff" />
-        {cms.sections.categories.visible !== false ? <DasteBandiSection config={cms.sections.categories} /> : null}
-        <UpcomingLaunchesSection />
-        <HomeSectionTransition from="#fbfbff" via="#fdfcff" to="#ffffff" />
-        <HamrahiHighlightsSection items={initialHamrahi} />
-        <KashYekiMisakhtSection initialNeeds={initialNeeds} />
-        <HomeSectionTransition from="#ffffff" via="#fdfcff" to="#fbfbff" />
-        {cms.sections.howItWorks.visible !== false ? <RavajHowItWorksSection /> : null}
-        {cms.sections.promoCards.visible !== false ? <RavajPromoCardsSection config={cms.sections.promoCards} /> : null}
-        <HomeCommunityStatsSection stats={cms.communityStats} config={cms.sections.community} />
+
+        <HomeAmbientBand tone="violet">
+          <HomeCmsHighlightsSection todayItems={cms.todayItems} promotions={cms.promotions} />
+          <RecommendedProductsSection />
+        </HomeAmbientBand>
+
+        <HomeAmbientBand tone="lilac">
+          {cms.sections.categories.visible !== false ? <DasteBandiSection config={cms.sections.categories} /> : null}
+          <UpcomingLaunchesSection />
+        </HomeAmbientBand>
+
+        <HomeAmbientBand tone="neutral">
+          <HamrahiHighlightsSection items={initialHamrahi} />
+          <KashYekiMisakhtSection initialNeeds={initialNeeds} />
+        </HomeAmbientBand>
+
+        <HomeAmbientBand tone="soft">
+          {cms.sections.howItWorks.visible !== false ? <RavajHowItWorksSection /> : null}
+          {cms.sections.promoCards.visible !== false ? <RavajPromoCardsSection config={cms.sections.promoCards} /> : null}
+          <HomeCommunityStatsSection stats={cms.communityStats} config={cms.sections.community} />
+        </HomeAmbientBand>
       </main>
       <RavajFooter />
     </>

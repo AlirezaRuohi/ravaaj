@@ -451,15 +451,13 @@ export default function HamrahiHighlightsSection({ items }: { items: HomeHamrahi
       itemScope
       itemType="https://schema.org/WebPageElement"
       style={hamrahiAccentStyle}
-      className="relative isolate w-full overflow-hidden bg-white px-4 py-7 sm:px-5 md:px-6 lg:px-8 lg:py-9 xl:py-11"
+      className="relative isolate w-full overflow-visible bg-transparent px-4 py-7 sm:px-5 md:px-6 lg:px-8 lg:py-9 xl:py-11"
     >
       <meta itemProp="name" content="همراهی‌ها" />
       <meta
         itemProp="description"
         content="همراهی‌های منتخب رواج برای محصولاتی که در مسیر ساخت، تکمیل یا عرضه به مشارکت کاربران نیاز دارند."
       />
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 bg-white" />
-
       <div className="relative mx-auto w-full max-w-[1900px]">
         <header className="relative mb-4 flex flex-col items-center gap-3 text-center md:mb-5 lg:mb-9 lg:block lg:text-right">
           <div className="min-w-0 lg:mr-0 lg:ml-auto lg:w-fit lg:max-w-[920px]">

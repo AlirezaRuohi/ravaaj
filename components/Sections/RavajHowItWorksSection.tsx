@@ -68,7 +68,7 @@ export default function RavajHowItWorksSectionIconFloat() {
       aria-describedby={SECTION_DESCRIPTION_ID}
       itemScope
       itemType="https://schema.org/WebPageElement"
-      className="w-full overflow-hidden bg-[#fbfbff] px-4 py-8 sm:px-5 sm:py-9 md:px-6 lg:px-8 xl:py-10"
+      className="w-full overflow-visible bg-transparent px-4 py-8 sm:px-5 sm:py-9 md:px-6 lg:px-8 xl:py-10"
     >
       <meta itemProp="name" content="رواج چگونه کار می‌کند؟" />
       <meta

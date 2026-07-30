@@ -25,7 +25,7 @@ export default function RavajHero({
       id="ravaj-hero"
       aria-labelledby={HERO_TITLE_ID}
       aria-describedby={HERO_DESCRIPTION_ID}
-      className={`relative overflow-hidden  bg-white pt-20 pb-10 selection:bg-[#FFF0BF] selection:text-[#111827] sm:pt-30 sm:pb-12 md:pt-25 md:pb-12 lg:pt-25 lg:pb-14 xl:pt-15 xl:pb-14 ${className}`}
+      className={`relative overflow-visible bg-transparent pt-20 pb-10 selection:bg-[#FFF0BF] selection:text-[#111827] sm:pt-30 sm:pb-12 md:pt-25 md:pb-12 lg:pt-25 lg:pb-14 xl:pt-15 xl:pb-14 ${className}`}
     >
       <style>{`
         .ravaj-hero-badge {

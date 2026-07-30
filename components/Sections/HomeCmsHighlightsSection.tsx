@@ -10,7 +10,7 @@ export default function HomeCmsHighlightsSection({
 }) {
   if (!todayItems.length && !promotions.length) return null;
   return (
-    <section dir="rtl" className="bg-[#fbfbff] px-4 py-8 sm:px-6 lg:px-8">
+    <section dir="rtl" className="bg-transparent px-4 py-8 sm:px-6 lg:px-8">
       <div className="mx-auto grid w-full max-w-[1900px] gap-5 lg:grid-cols-2">
         {todayItems.length ? (
           <div className="rounded-[28px] border border-violet-100 bg-white p-5 shadow-[0_18px_55px_rgba(76,45,145,0.08)]">

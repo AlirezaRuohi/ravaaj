@@ -69,3 +69,71 @@ button:hover svg.lucide-x,
 button:focus-visible svg.lucide-x {
   transform: rotate(90deg);
 }
+
+/* صفحه اصلی روی یک بوم پیوسته رندر می‌شود تا سایه کارت‌ها مرز سکشن‌ها را آشکار نکند. */
+.home-landing-canvas {
+  position: relative;
+  isolation: isolate;
+  background:
+    linear-gradient(
+      180deg,
+      #ffffff 0%,
+      #fdfcff 17%,
+      #faf9fe 39%,
+      #f8f7fc 58%,
+      #fbfaff 79%,
+      #ffffff 100%
+    );
+}
+
+.home-ambient-band {
+  position: relative;
+  isolation: isolate;
+  overflow: visible;
+}
+
+.home-ambient-band::before {
+  content: "";
+  position: absolute;
+  inset: -5rem 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0.95;
+}
+
+.home-ambient-band--violet::before {
+  background: radial-gradient(
+    ellipse 78% 48% at 50% 48%,
+    rgba(124, 58, 237, 0.055) 0%,
+    rgba(124, 58, 237, 0.022) 48%,
+    transparent 78%
+  );
+}
+
+.home-ambient-band--lilac::before {
+  background:
+    radial-gradient(ellipse 58% 42% at 18% 34%, rgba(167, 139, 250, 0.05), transparent 76%),
+    radial-gradient(ellipse 62% 44% at 82% 66%, rgba(109, 40, 217, 0.045), transparent 78%);
+}
+
+.home-ambient-band--neutral::before {
+  background:
+    radial-gradient(ellipse 54% 42% at 22% 46%, rgba(251, 191, 36, 0.026), transparent 76%),
+    radial-gradient(ellipse 64% 46% at 78% 52%, rgba(124, 58, 237, 0.038), transparent 79%);
+}
+
+.home-ambient-band--soft::before {
+  background: radial-gradient(
+    ellipse 76% 50% at 50% 50%,
+    rgba(139, 92, 246, 0.04) 0%,
+    rgba(139, 92, 246, 0.015) 52%,
+    transparent 80%
+  );
+}
+
+@media (max-width: 640px) {
+  .home-ambient-band::before {
+    inset: -3rem 0;
+  }
+}
+

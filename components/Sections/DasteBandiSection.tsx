@@ -146,7 +146,7 @@ export default function DasteBandiSection({ config }: { config?: HomeSectionConf
       aria-describedby={SECTION_DESCRIPTION_ID}
       itemScope
       itemType="https://schema.org/WebPageElement"
-      className="w-full overflow-hidden bg-[#fbfbff] px-4 py-9 sm:px-5 sm:py-10 md:px-6 lg:px-8 xl:py-12"
+      className="w-full overflow-visible bg-transparent px-4 py-9 sm:px-5 sm:py-10 md:px-6 lg:px-8 xl:py-12"
     >
       <meta itemProp="name" content={config?.title || "دسته‌بندی‌های پیشنهادی رواج"} />
       <meta

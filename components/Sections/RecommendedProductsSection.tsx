@@ -761,7 +761,7 @@ export default function RecommendedProductsSection() {
   const regularProducts = featured ? restProducts.slice(2) : restProducts;
 
   return (
-    <section id="recommended-products" dir="rtl" aria-labelledby={SECTION_TITLE_ID} aria-describedby={SECTION_DESCRIPTION_ID} className="bg-[#f8f7fc] px-3 py-6 text-slate-900 sm:px-5 sm:py-8 lg:px-6 2xl:px-8">
+    <section id="recommended-products" dir="rtl" aria-labelledby={SECTION_TITLE_ID} aria-describedby={SECTION_DESCRIPTION_ID} className="bg-transparent px-3 py-6 text-slate-900 sm:px-5 sm:py-8 lg:px-6 2xl:px-8">
       <div className="mx-auto w-full max-w-[1720px]">
         <div className="grid grid-cols-1 gap-5 sm:gap-6 lg:grid-cols-[300px_minmax(0,1fr)] lg:items-start 2xl:grid-cols-[340px_minmax(0,1fr)]">
           <div className="hidden h-fit lg:sticky lg:top-24 lg:block lg:self-start">

@@ -171,7 +171,7 @@ export default function UpcomingLaunchesSection() {
       aria-describedby={SECTION_DESCRIPTION_ID}
       itemScope
       itemType="https://schema.org/WebPageElement"
-      className="w-full overflow-hidden bg-[#fbfbff] px-4 py-9 sm:px-5 md:px-6 lg:px-8 xl:py-11"
+      className="w-full overflow-visible bg-transparent px-4 py-9 sm:px-5 md:px-6 lg:px-8 xl:py-11"
     >
       <meta itemProp="name" content="لانچ‌های بعدی در رواج" />
       <meta

@@ -9,7 +9,7 @@ export default function HomeCommunityStatsSection({
 }) {
   if (config?.visible === false || !stats.length) return null;
   return (
-    <section dir="rtl" className="bg-[#fbfbff] px-4 py-8 sm:px-6 lg:px-8">
+    <section dir="rtl" className="bg-transparent px-4 py-8 sm:px-6 lg:px-8">
       <div className="mx-auto w-full max-w-[1900px] rounded-[30px] border border-violet-100 bg-white p-6 shadow-[0_20px_60px_rgba(43,31,93,0.07)]">
         <div className="text-center">
           <h2 className="text-2xl font-black text-slate-950">
