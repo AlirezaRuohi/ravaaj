@@ -7,7 +7,6 @@ import HomeCmsHighlightsSection from "@/components/Sections/HomeCmsHighlightsSec
 import HomeCommunityStatsSection from "@/components/Sections/HomeCommunityStatsSection";
 import KashYekiMisakhtSection, { type ApiNeedItem } from "@/components/Sections/KashYekiMisakhtSection";
 import HamrahiHighlightsSection, { type HomeHamrahiItem } from "@/components/Sections/HamrahiHighlightsSection";
-import RavajCoreEntitiesSection from "@/components/Sections/RavajCoreEntitiesSection";
 import RavajHowItWorksSection from "@/components/Sections/RavajHowItWorksSection";
 import RavajPromoCardsSection from "@/components/Sections/RavajPromoCardsSection";
 import RecommendedProductsSection from "@/components/Sections/RecommendedProductsSection";
@@ -183,7 +182,6 @@ export default async function Home() {
       <RavajHeader />
       <main>
         <RavajHeroBanner visualSrc={cms.hero?.visualSrc} />
-        <RavajCoreEntitiesSection />
         <HomeCmsHighlightsSection todayItems={cms.todayItems} promotions={cms.promotions} />
         <RecommendedProductsSection />
         {cms.sections.categories.visible !== false ? <DasteBandiSection config={cms.sections.categories} /> : null}
