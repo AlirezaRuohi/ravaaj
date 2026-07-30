@@ -227,6 +227,10 @@ export default function RavajHeader({
   const [notifOpen, setNotifOpen] = useState(false);
   const [searchValue, setSearchValue] = useState("");
   const bellBtnRef = useRef<HTMLButtonElement | null>(null);
+  const desktopScrollProgressRef = useRef<HTMLDivElement | null>(null);
+  const desktopScrollProgressTrackRef = useRef<HTMLDivElement | null>(null);
+  const mobileScrollProgressRef = useRef<HTMLDivElement | null>(null);
+  const mobileScrollProgressTrackRef = useRef<HTMLDivElement | null>(null);
 
   // اعلان‌های واقعیِ کاربر در آیکون زنگِ هدر
   type HeaderNotif = { id: string; type?: string | null; title: string; body: string | null; entityType: string | null; entitySlug: string | null; discussionId: string | null; targetHref: string | null; read: boolean; createdAt: string };
@@ -331,6 +335,65 @@ export default function RavajHeader({
 
   const pathname = usePathname();
   const router = useRouter();
+  const showScrollProgress = ![
+    "/me",
+    "/admin",
+    "/creator",
+    "/auth",
+    "/auth2",
+  ].some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
+
+  useEffect(() => {
+    if (!showScrollProgress) return;
+
+    let frame = 0;
+    let observer: ResizeObserver | null = null;
+
+    const update = () => {
+      frame = 0;
+      const root = document.documentElement;
+      const maximumScroll = Math.max(0, root.scrollHeight - window.innerHeight);
+      const progress = maximumScroll > 0
+        ? Math.min(1, Math.max(0, window.scrollY / maximumScroll))
+        : 0;
+      const percentage = Math.round(progress * 100);
+      const transform = `scaleX(${progress})`;
+      const opacity = maximumScroll > 4 ? "1" : "0";
+
+      for (const bar of [desktopScrollProgressRef.current, mobileScrollProgressRef.current]) {
+        if (!bar) continue;
+        bar.style.transform = transform;
+        bar.setAttribute("aria-valuenow", String(percentage));
+      }
+
+      for (const track of [desktopScrollProgressTrackRef.current, mobileScrollProgressTrackRef.current]) {
+        if (track) track.style.opacity = opacity;
+      }
+    };
+
+    const scheduleUpdate = () => {
+      if (frame) return;
+      frame = requestAnimationFrame(update);
+    };
+
+    const cancelInitialUpdate = scheduleEffectTask(update);
+    window.addEventListener("scroll", scheduleUpdate, { passive: true });
+    window.addEventListener("resize", scheduleUpdate, { passive: true });
+
+    if (typeof ResizeObserver !== "undefined") {
+      observer = new ResizeObserver(scheduleUpdate);
+      observer.observe(document.documentElement);
+      observer.observe(document.body);
+    }
+
+    return () => {
+      cancelInitialUpdate();
+      if (frame) cancelAnimationFrame(frame);
+      observer?.disconnect();
+      window.removeEventListener("scroll", scheduleUpdate);
+      window.removeEventListener("resize", scheduleUpdate);
+    };
+  }, [pathname, showScrollProgress]);
 
   function isActiveNavItem(href: string) {
     const cleanPathname = pathname.split("?")[0].replace(/\/$/, "") || "/";
@@ -528,6 +591,11 @@ export default function RavajHeader({
           height: 0;
         }
 
+        .ravaj-scroll-progress-fill {
+          transform-origin: right center;
+          will-change: transform;
+        }
+
         @media (min-width: 1120px) and (max-width: 1199px) {
           .ravaj-header-panel {
             justify-content: space-between;
@@ -547,11 +615,17 @@ export default function RavajHeader({
         @media (prefers-reduced-motion: reduce) {
           .ravaj-header-panel,
           .ravaj-header-item,
-          .ravaj-search-dropdown {
+          .ravaj-search-dropdown,
+          .ravaj-scroll-progress-fill {
             animation: none;
             opacity: 1;
-            transform: none;
             will-change: auto;
+          }
+
+          .ravaj-header-panel,
+          .ravaj-header-item,
+          .ravaj-search-dropdown {
+            transform: none;
           }
         }
       `}</style>
@@ -604,7 +678,7 @@ export default function RavajHeader({
             </Link>
 
             <nav
-              className="ravaj-header-item ravaj-header-item-nav hidden lg:block"
+              className="ravaj-header-item ravaj-header-item-nav relative hidden lg:block"
               aria-label="ناوبری اصلی رواج"
               itemScope
               itemType="https://schema.org/SiteNavigationElement"
@@ -652,6 +726,23 @@ export default function RavajHeader({
                   );
                 })}
               </ul>
+
+              {showScrollProgress ? (
+                <div
+                  ref={desktopScrollProgressTrackRef}
+                  className="pointer-events-none absolute inset-x-1 -bottom-2 h-[4px] overflow-hidden rounded-full bg-[#EDE9FE]/90 shadow-[inset_0_1px_2px_rgba(76,29,149,.10)] transition-opacity duration-200"
+                >
+                  <div
+                    ref={desktopScrollProgressRef}
+                    role="progressbar"
+                    aria-label="میزان پیمایش صفحه"
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={0}
+                    className="ravaj-scroll-progress-fill relative h-full w-full scale-x-0 rounded-full bg-gradient-to-l from-[#5B21B6] via-[#7C3AED] to-[#A78BFA] shadow-[0_0_12px_rgba(109,40,217,.55)]"
+                  />
+                </div>
+              ) : null}
             </nav>
 
             <div
@@ -826,6 +917,19 @@ export default function RavajHeader({
                 )}
               </button>
             </div>
+
+            {showScrollProgress ? (
+              <div
+                ref={mobileScrollProgressTrackRef}
+                className="pointer-events-none absolute inset-x-4 bottom-[3px] h-[3px] overflow-hidden rounded-full bg-[#EDE9FE]/90 shadow-[inset_0_1px_2px_rgba(76,29,149,.10)] transition-opacity duration-200 lg:hidden"
+              >
+                <div
+                  ref={mobileScrollProgressRef}
+                  aria-hidden="true"
+                  className="ravaj-scroll-progress-fill relative h-full w-full scale-x-0 rounded-full bg-gradient-to-l from-[#5B21B6] via-[#7C3AED] to-[#A78BFA] shadow-[0_0_10px_rgba(109,40,217,.52)]"
+                />
+              </div>
+            ) : null}
           </div>
 
           <div

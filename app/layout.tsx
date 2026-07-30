@@ -3,6 +3,7 @@ import "./globals.css";
 import ReferralCapture from "@/components/ReferralCapture";
 import GlobalTooltip from "@/components/GlobalTooltip";
 import ScrollManager from "@/components/ScrollManager";
+import SmoothScroll from "@/components/SmoothScroll";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next"
 import PwaRegistrar from "@/components/PwaRegistrar";
@@ -40,6 +41,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     <html lang="fa" dir="rtl">
       <body>
         <ReferralCapture />
+        <SmoothScroll />
         <ScrollManager />
         <PwaRegistrar />
         <MediaUploadProgress />

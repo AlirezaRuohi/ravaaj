@@ -12,6 +12,18 @@ html {
   scrollbar-gutter: stable;
 }
 
+/* اسکرول چرخ ماوس/ترک‌پد توسط کنترلر سبک رواج نرم می‌شود؛
+   رفتار native برای لمس، کنترل‌های داخلی و حالت کاهش حرکت حفظ می‌شود. */
+html.ravaj-smooth-scroll-active {
+  scroll-behavior: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
 @font-face {
   font-family: "Vazirmatn";
   src: url("/font/Vazir.woff2") format("woff2");
