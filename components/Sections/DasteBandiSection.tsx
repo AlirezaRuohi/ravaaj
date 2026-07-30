@@ -42,13 +42,13 @@ type TrendItem = {
 
 const SECTION_TITLE_ID = "popular-categories-title";
 const SECTION_DESCRIPTION_ID = "popular-categories-description";
-const TREND_NAV_LABEL = "موضوعات و برچسب‌های پرطرفدار رواج";
+const TREND_NAV_LABEL = "موضوعات و برچسب‌های پیشنهادی رواج";
 
 const categories: CategoryItem[] = [
   {
     title: "هوش مصنوعی",
     description: "محصولات و ابزارهای AI در حال رشد",
-    meta: "+۱۸٪ امروز",
+    meta: "محصولات منتخب",
     href: "/search?category=ai",
     icon: LineChart,
     imageSrc: "/images/categories/ai.png",
@@ -58,7 +58,7 @@ const categories: CategoryItem[] = [
   {
     title: "مقاله و محتوا",
     description: "محتواهای تازه، راهنماها و تجربه‌های کاربران",
-    meta: "۲۹ مطلب جدید",
+    meta: "راهنماها و تجربه‌ها",
     href: "/guide",
     icon: BookOpenText,
     imageSrc: "/images/categories/articles.png",
@@ -67,7 +67,7 @@ const categories: CategoryItem[] = [
   {
     title: "ابزار و SaaS",
     description: "ابزارهای آنلاین برای کار و تیم‌ها",
-    meta: "۲۶ ابزار فعال",
+    meta: "ابزارهای کاربردی",
     href: "/search?category=tools",
     icon: Rocket,
     imageSrc: "/images/categories/tools.png",
@@ -76,7 +76,7 @@ const categories: CategoryItem[] = [
   {
     title: "وب‌سایت‌ها",
     description: "سایت‌های نو برای کشف و رشد",
-    meta: "۱۹ محصول تازه",
+    meta: "محصولات تحت وب",
     href: "/search?category=websites",
     icon: Grid2X2,
     imageSrc: "/images/categories/websites.png",
@@ -85,7 +85,7 @@ const categories: CategoryItem[] = [
   {
     title: "اپلیکیشن‌ها",
     description: "اپ‌های تازه برای موبایل و دسکتاپ",
-    meta: "۳۸ لانچ جدید",
+    meta: "محصولات نرم‌افزاری",
     href: "/search?category=apps",
     icon: Smartphone,
     imageSrc: "/images/categories/apps.png",
@@ -94,7 +94,7 @@ const categories: CategoryItem[] = [
   {
     title: "محصول فیزیکی",
     description: "گجت‌ها، ابزارها و محصولات واقعی",
-    meta: "۲۴ لانچ جدید",
+    meta: "محصولات ملموس",
     href: "/search?category=physical",
     icon: ShoppingBag,
     imageSrc: "/images/categories/physical.png",
@@ -104,7 +104,7 @@ const categories: CategoryItem[] = [
 
 const trends: TrendItem[] = [
   {
-    label: "موضوعات پرطرفدار در رواج",
+    label: "موضوعات پیشنهادی در رواج",
     href: "/search?sort=popular",
     icon: LineChart,
   },
@@ -136,7 +136,7 @@ function cn(...classes: Array<string | false | null | undefined>) {
 
 export default function DasteBandiSection({ config }: { config?: HomeSectionConfig }) {
   const displayedCategories: CategoryItem[] = config?.items?.length
-    ? config.items.slice(0, 6).map((item, index) => ({ ...categories[index % categories.length], title: item.title, description: item.description || categories[index % categories.length].description, meta: item.meta || categories[index % categories.length].meta, href: item.href || categories[index % categories.length].href, imageSrc: item.imageSrc || categories[index % categories.length].imageSrc, imageAlt: item.imageAlt || item.title }))
+    ? config.items.slice(0, 6).map((item, index) => ({ ...categories[index % categories.length], title: item.title, description: item.description || categories[index % categories.length].description, meta: categories[index % categories.length].meta, href: item.href || categories[index % categories.length].href, imageSrc: item.imageSrc || categories[index % categories.length].imageSrc, imageAlt: item.imageAlt || item.title }))
     : categories;
   return (
     <section
@@ -148,17 +148,17 @@ export default function DasteBandiSection({ config }: { config?: HomeSectionConf
       itemType="https://schema.org/WebPageElement"
       className="w-full overflow-hidden bg-[#fbfbff] px-4 py-9 sm:px-5 sm:py-10 md:px-6 lg:px-8 xl:py-12"
     >
-      <meta itemProp="name" content={config?.title || "دسته‌بندی‌های محبوب رواج"} />
+      <meta itemProp="name" content={config?.title || "دسته‌بندی‌های پیشنهادی رواج"} />
       <meta
         itemProp="description"
-        content={config?.description || "کشف دسته‌بندی‌های محبوب رواج برای پیدا کردن محصولات، اپلیکیشن‌ها، وب‌سایت‌ها، ابزارها و محتواهای تازه."}
+        content={config?.description || "کشف دسته‌بندی‌های پیشنهادی رواج برای پیدا کردن محصولات، اپلیکیشن‌ها، وب‌سایت‌ها، ابزارها و محتواهای تازه."}
       />
       <div className="mx-auto w-full max-w-[1900px]">
         <header className="relative mb-7 flex flex-col items-center text-center md:mb-8 lg:mb-10 lg:block lg:text-right">
           <div className="mx-auto min-w-0 max-w-[1060px] px-0 lg:mx-0 lg:w-full lg:max-w-none lg:pl-[300px]">
             <h2 id={SECTION_TITLE_ID} itemProp="headline" className="flex flex-wrap items-center justify-center gap-2 text-[21px] font-black leading-tight tracking-tight text-slate-950 sm:text-[24px] md:gap-2 md:text-[27px] lg:mr-0 lg:ml-auto lg:w-fit lg:justify-end lg:text-[28px] xl:text-[30px]">
               <Star className="h-7 w-7 shrink-0 fill-violet-600 text-violet-600 drop-shadow-[0_12px_22px_rgba(109,40,217,0.24)] sm:h-7 sm:w-7 md:h-7 md:w-7 lg:h-8 lg:w-8" />
-              <span>{config?.title || "دسته‌بندی‌های محبوب"}</span>
+              <span>{config?.title || "دسته‌بندی‌های پیشنهادی"}</span>
             </h2>
 
             <p id={SECTION_DESCRIPTION_ID} itemProp="description" className="mx-auto mt-2.5 max-w-[590px] text-[12px] font-semibold leading-6 text-slate-500 sm:max-w-[650px] sm:text-[13px] sm:leading-7 md:max-w-[720px] md:text-[13px] lg:mr-0 lg:ml-auto lg:w-fit lg:max-w-[980px] lg:text-right lg:text-[13px] xl:whitespace-nowrap">
@@ -180,10 +180,10 @@ export default function DasteBandiSection({ config }: { config?: HomeSectionConf
         <div
           itemScope
           itemType="https://schema.org/ItemList"
-          aria-label="فهرست دسته‌بندی‌های محبوب رواج"
+          aria-label="فهرست دسته‌بندی‌های پیشنهادی رواج"
           className="grid grid-cols-1 gap-3.5 [direction:rtl] sm:grid-cols-2 md:grid-cols-3 md:gap-4 lg:grid-cols-6 lg:gap-2.5 xl:gap-3 min-[1440px]:gap-3.5 2xl:gap-4"
         >
-          <meta itemProp="name" content={config?.title || "دسته‌بندی‌های محبوب رواج"} />
+          <meta itemProp="name" content={config?.title || "دسته‌بندی‌های پیشنهادی رواج"} />
           <meta itemProp="numberOfItems" content={String(displayedCategories.length)} />
           {displayedCategories.map((category, index) => (
             <CategoryCard key={category.title} category={category} position={index + 1} />
@@ -293,7 +293,7 @@ function CategoryCard({
           <div className="pointer-events-none absolute -left-14 top-8 h-28 w-28 rounded-full bg-amber-100 blur-3xl" />
           <span className="absolute right-4 top-4 z-20 inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-amber-200 bg-[#fff4cc] px-3 text-[12px] font-black text-amber-700 shadow-[0_8px_22px_rgba(245,158,11,0.12)] lg:right-2.5 lg:top-2.5 lg:h-7 lg:gap-1 lg:px-2 lg:text-[10px] min-[1440px]:right-3 min-[1440px]:top-3 2xl:right-5 2xl:top-5 2xl:h-8 2xl:gap-1.5 2xl:px-3 2xl:text-[12px]">
             <FlameIcon />
-            <span>محبوب</span>
+            <span>پیشنهادی</span>
           </span>
         </>
       )}
@@ -327,16 +327,7 @@ function CategoryCard({
           )}
         >
           <Icon className="h-5 w-5 shrink-0 lg:h-4 lg:w-4 min-[1440px]:h-[18px] min-[1440px]:w-[18px] 2xl:h-5 2xl:w-5" />
-          {category.featured ? (
-            <span className="inline-flex items-center gap-1 [direction:rtl]">
-              <span>امروز</span>
-              <bdi dir="ltr" className="font-black">
-                +۱۸٪
-              </bdi>
-            </span>
-          ) : (
-            <span className="line-clamp-1">{category.meta}</span>
-          )}
+          <span className="line-clamp-1">{category.meta}</span>
         </div>
       </div>
     </Link>

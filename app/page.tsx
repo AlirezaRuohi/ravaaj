@@ -5,13 +5,14 @@ import RavajHeader from "@/components/layout/PublicHeader";
 import DasteBandiSection from "@/components/Sections/DasteBandiSection";
 import HomeCmsHighlightsSection from "@/components/Sections/HomeCmsHighlightsSection";
 import HomeCommunityStatsSection from "@/components/Sections/HomeCommunityStatsSection";
-import KashYekiMisakhtSection from "@/components/Sections/KashYekiMisakhtSection";
+import KashYekiMisakhtSection, { type ApiNeedItem } from "@/components/Sections/KashYekiMisakhtSection";
 import RavajCoreEntitiesSection from "@/components/Sections/RavajCoreEntitiesSection";
 import RavajHowItWorksSection from "@/components/Sections/RavajHowItWorksSection";
 import RavajPromoCardsSection from "@/components/Sections/RavajPromoCardsSection";
 import RecommendedProductsSection from "@/components/Sections/RecommendedProductsSection";
 import UpcomingLaunchesSection from "@/components/Sections/UpcomingLaunchesSection";
 import { getHomeLandingConfig } from "@/lib/data/homepage-cms";
+import { dbListNeeds } from "@/lib/data/needs";
 import { serializeJsonLd } from "@/lib/seo/json-ld";
 
 const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://rawag.ir").replace(/\/$/, "");
@@ -103,8 +104,44 @@ const structuredData = {
 
 export const dynamic = "force-dynamic";
 
+async function getInitialHomeNeeds(): Promise<ApiNeedItem[]> {
+  try {
+    const rows = await dbListNeeds();
+    return rows
+      .slice()
+      .sort((left, right) => right.createdAt.getTime() - left.createdAt.getTime())
+      .slice(0, 6)
+      .map((need) => {
+        const metadata = need.metadata && typeof need.metadata === "object" && !Array.isArray(need.metadata)
+          ? need.metadata as Record<string, unknown>
+          : {};
+        const cover = [metadata.coverImage, metadata.cover, metadata.image]
+          .find((value): value is string => typeof value === "string" && value.trim().length > 0);
+        return {
+          slug: need.slug,
+          title: need.title,
+          description: need.description,
+          category: need.category ?? null,
+          cover: cover?.trim() || null,
+          supportCount: need.wantsCount,
+          readyCount: need.testersCount,
+          collectedAmount: need.collectedAmount,
+          reviewStatus: String(need.status),
+          isOwner: false,
+          visibility: "public" as const,
+        };
+      });
+  } catch (error) {
+    console.error("[home:needs] initial server render failed", error);
+    return [];
+  }
+}
+
 export default async function Home() {
-  const cms = await getHomeLandingConfig();
+  const [cms, initialNeeds] = await Promise.all([
+    getHomeLandingConfig(),
+    getInitialHomeNeeds(),
+  ]);
   return (
     <>
       <script
@@ -119,7 +156,7 @@ export default async function Home() {
         <RecommendedProductsSection />
         {cms.sections.categories.visible !== false ? <DasteBandiSection config={cms.sections.categories} /> : null}
         <UpcomingLaunchesSection />
-        <KashYekiMisakhtSection />
+        <KashYekiMisakhtSection initialNeeds={initialNeeds} />
         {cms.sections.howItWorks.visible !== false ? <RavajHowItWorksSection /> : null}
         {cms.sections.promoCards.visible !== false ? <RavajPromoCardsSection config={cms.sections.promoCards} /> : null}
         <HomeCommunityStatsSection stats={cms.communityStats} config={cms.sections.community} />

@@ -86,24 +86,22 @@ export default function RavajHowItWorksSectionIconFloat() {
           </p>
         </header>
 
-        <div className="relative grid grid-cols-1 gap-8 xl:grid-cols-[minmax(0,1fr)_1px_minmax(0,1fr)] xl:items-start xl:gap-7 2xl:gap-8 [direction:ltr]">
+        <div className="relative grid grid-cols-1 gap-8 xl:grid-cols-[minmax(0,1fr)_1px_minmax(0,1fr)] xl:items-start xl:gap-7 2xl:gap-8">
           <ProcessGroup
-            className="order-2 xl:order-1"
-            label="سازنده‌ها"
-            steps={makerSteps}
-            animationOffset={3}
+            label="کاربران"
+            steps={userSteps}
+            animationOffset={0}
           />
 
           <div
             aria-hidden="true"
-            className="order-3 hidden h-full min-h-[238px] w-px rounded-full bg-gradient-to-b from-transparent via-slate-200 to-transparent xl:block"
+            className="hidden h-full min-h-[238px] w-px rounded-full bg-gradient-to-b from-transparent via-slate-200 to-transparent xl:block"
           />
 
           <ProcessGroup
-            className="order-1 xl:order-3"
-            label="کاربران"
-            steps={userSteps}
-            animationOffset={0}
+            label="سازنده‌ها"
+            steps={makerSteps}
+            animationOffset={3}
           />
         </div>
       </div>

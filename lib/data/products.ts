@@ -86,6 +86,28 @@ function normalizeComparableText(value: string): string {
   return value.replace(/[ي]/g, "ی").replace(/[ك]/g, "ک").replace(/‌/g, " ").replace(/\s+/g, " ").trim().toLowerCase();
 }
 
+const GENERATED_MEDIA_TEXT = /(?:chatgpt\s*image|dall[-–— ]?e|midjourney|screenshot|screen\s*shot|whatsapp\s*image|telegram\s*image|^img[-_ ]?\d|^image[-_ ]?\d|^photo[-_ ]?\d|\.(?:png|jpe?g|webp|avif|gif|heic|svg)$)/i;
+
+function isUnhelpfulProductMediaText(value: unknown): boolean {
+  const text = textValue(value);
+  if (!text) return true;
+  return GENERATED_MEDIA_TEXT.test(text) || /^[a-f0-9_-]{16,}$/i.test(text);
+}
+
+function productImageAlt(value: unknown, productTitle: string, index: number, cover = false): string {
+  const current = textValue(value);
+  if (!isUnhelpfulProductMediaText(current)) return current;
+  return cover
+    ? `تصویر اصلی محصول ${productTitle}`
+    : `تصویر ${index.toLocaleString("fa-IR")} از محصول ${productTitle}`;
+}
+
+function productImageTitle(value: unknown, index: number, cover = false): string {
+  const current = textValue(value);
+  if (!isUnhelpfulProductMediaText(current)) return current;
+  return cover ? "تصویر اصلی محصول" : `تصویر ${index.toLocaleString("fa-IR")}`;
+}
+
 function tagTitleSet(value: unknown): Set<string> {
   return new Set(textListValue(value).map(normalizeComparableText).filter(Boolean));
 }
@@ -259,15 +281,22 @@ function mergeGallerySources(dbGallery: unknown, metaGallery: unknown, coverImag
   const seen = new Set<string>();
   const next: Record<string, unknown>[] = [];
 
-  const push = (item: Record<string, unknown>) => {
+  const push = (item: Record<string, unknown>, cover = false) => {
     const src = textValue(item.src) || textValue(item.url);
     if (!src || !isTrustedPersistedMediaUrl(src) || seen.has(src)) return;
     seen.add(src);
-    next.push({ ...item, src, alt: textValue(item.alt) || title, title: textValue(item.title) || title, type: textValue(item.type) || "image" });
+    const position = next.length + 1;
+    next.push({
+      ...item,
+      src,
+      alt: productImageAlt(item.alt, title, position, cover),
+      title: productImageTitle(item.title, position, cover),
+      type: textValue(item.type) || "image",
+    });
   };
 
   const cover = textValue(coverImage);
-  if (cover) push({ src: cover, alt: title, title: "کاور", type: "image" });
+  if (cover) push({ src: cover, type: "image" }, true);
   for (const item of normalizeGallery(dbGallery)) push(item);
   for (const item of normalizeGallery(metaGallery)) push(item);
   return next;
@@ -408,7 +437,24 @@ export async function dbCountProducts(options: ProductListOptions = {}) {
 export async function dbListProducts(options: ProductListOptions = {}): Promise<ProductSummary[]> {
   const page = Math.max(1, Math.floor(options.page || 1));
   const pageSize = Math.min(60, Math.max(1, Math.floor(options.pageSize || 24)));
-  const orderedIds = await orderedProductIds(options, (page - 1) * pageSize, pageSize);
+  let orderedIds: Array<{ id: string }>;
+  try {
+    orderedIds = await orderedProductIds(options, (page - 1) * pageSize, pageSize);
+  } catch (error) {
+    console.error("[products:list] ranked query failed; using public Prisma fallback", error);
+    const orderBy: Prisma.ProductOrderByWithRelationInput[] = options.sort === "oldest"
+      ? [{ publishedAt: "asc" }, { createdAt: "asc" }, { id: "asc" }]
+      : options.sort === "support"
+        ? [{ reactionCount: "desc" }, { publishedAt: "desc" }, { createdAt: "desc" }, { id: "asc" }]
+        : [{ publishedAt: "desc" }, { createdAt: "desc" }, { id: "asc" }];
+    orderedIds = await prisma.product.findMany({
+      where: publicProductWhere(options),
+      orderBy,
+      skip: (page - 1) * pageSize,
+      take: pageSize,
+      select: { id: true },
+    });
+  }
   if (!orderedIds.length) return [];
   const position = new Map(orderedIds.map((row, index) => [row.id, index]));
   const rows = await prisma.product.findMany({
@@ -823,8 +869,16 @@ export async function dbCreateProduct(input: ProductSubmission, owner: { id: str
     },
     icon: input.iconImageUrl || "",
     gallery: [
-      ...(input.coverImageUrl ? [{ src: input.coverImageUrl, alt: input.name, title: input.coverImageName ?? input.name }] : []),
-      ...(input.galleryUrls ?? []).map((u, i) => ({ src: u, alt: input.name, title: input.galleryNames?.[i] ?? input.name })),
+      ...(input.coverImageUrl ? [{
+        src: input.coverImageUrl,
+        alt: productImageAlt(input.coverImageName, input.name, 1, true),
+        title: productImageTitle(input.coverImageName, 1, true),
+      }] : []),
+      ...(input.galleryUrls ?? []).map((u, i) => ({
+        src: u,
+        alt: productImageAlt(input.galleryNames?.[i], input.name, i + 1),
+        title: productImageTitle(input.galleryNames?.[i], i + 1),
+      })),
     ],
     stats: { supporters: "0", followers: "0", discussions: "0", rank: "—" },
     badges: normalizeProductBadges(input.badges, input.tags),
@@ -1108,8 +1162,8 @@ export async function dbUpdateProduct(
     if (galleryUrls.some((url) => !isTrustedPersistedMediaUrl(url))) return { ok: false as const, status: 400, error: "یکی از تصاویر گالری نشانی پایدار ندارد؛ آن را دوباره آپلود کن." };
     const nextGallery = galleryUrls.map((url, index) => ({
       src: url,
-      alt: title,
-      title: typeof names[index] === "string" ? names[index] : `تصویر ${index + 1}`,
+      alt: productImageAlt(names[index], title, index + 1),
+      title: productImageTitle(names[index], index + 1),
       type: "image",
     })).filter((item) => item.src.trim());
     meta.gallery = nextGallery;
@@ -1122,8 +1176,8 @@ export async function dbUpdateProduct(
     if (normalized.some((item) => !isTrustedPersistedMediaUrl(textValue(item.src) || textValue(item.url)))) return { ok: false as const, status: 400, error: "یکی از تصاویر گالری نشانی پایدار ندارد." };
     const nextGallery = normalized.map((item, index) => ({
       ...item,
-      alt: textValue(item.alt) || title,
-      title: textValue(item.title) || `تصویر ${index + 1}`,
+      alt: productImageAlt(item.alt, title, index + 1),
+      title: productImageTitle(item.title, index + 1),
       type: textValue(item.type) || "image",
     }));
     meta.gallery = nextGallery;

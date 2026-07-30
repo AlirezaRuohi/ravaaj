@@ -56,6 +56,22 @@ function cleanText(value: unknown): string {
   return typeof value === "string" ? value.trim() : value == null ? "" : String(value).trim();
 }
 
+function publicCampaignMakerRole(value: unknown): string {
+  const role = cleanText(value);
+  if (!role) return "سازنده همراهی";
+  const normalized = role.replace(/‌/g, " ").replace(/\s+/g, " ").trim().toLowerCase();
+  if (
+    normalized.includes("دعوت به همراهی") ||
+    normalized.includes("دعوت همراهی") ||
+    normalized === "سازنده کمپین" ||
+    normalized === "سازندهٔ کمپین" ||
+    normalized === "campaign creator"
+  ) {
+    return "سازنده همراهی";
+  }
+  return role;
+}
+
 function campaignDiscussionTargetHref(slug: string, discussionId?: string | null) {
   const base = `/hamrahi/${encodeURIComponent(slug)}`;
   return discussionId ? `${base}?discussion=${encodeURIComponent(discussionId)}#discussions` : base;
@@ -307,7 +323,7 @@ async function buildHamrahi(c: CampaignRow, successfulPayments?: PaymentSignal[]
     image,
     tone: "shop",
     maker: ownerName,
-    makerRole: cleanText(meta.makerRole) || "سازنده همراهی",
+    makerRole: publicCampaignMakerRole(meta.makerRole),
     avatar: ownerName.slice(0, 1),
     ownerAvatar: ownerAvatar || undefined,
     collected: aggregate.collected,

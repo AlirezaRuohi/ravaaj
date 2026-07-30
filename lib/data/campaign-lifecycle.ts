@@ -1,9 +1,10 @@
-import { PaymentStatus, Prisma } from "@prisma/client";
+import { PaymentStatus, Prisma, ReviewStatus } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { dbCreateNotification } from "@/lib/data/notifications";
 import { closeCampaign, type CampaignFundingModel } from "@/lib/campaign-finance";
 import { campaignPaymentContributionAmount, reconcileCampaignFinancials, refundCampaignPaymentsAndReconcile } from "@/lib/payments/reconciliation";
 import { publishCampaignLifecycle } from "@/lib/campaign-publication";
+import { CampaignPublicationValidationError } from "@/lib/campaign-public-content";
 
 export type LifecycleRunOptions = {
   maxScheduled?: number;
@@ -126,18 +127,54 @@ export async function runCampaignLifecycle(
     for (const campaign of duePublications) {
       if (deadlineReached() || scheduledChecked >= scheduledLimit) break;
       scheduledChecked += 1;
-      const publication = await prisma.$transaction(async (tx) => {
-        const result = await publishCampaignLifecycle(tx, campaign.id, {
-          publishedAt: now,
-          expectedLifecycle: "scheduled",
+      let publication: { count: number; paymentEnabled: boolean; settlementVerified: boolean; paymentPreference: boolean };
+      try {
+        publication = await prisma.$transaction(async (tx) => {
+          const result = await publishCampaignLifecycle(tx, campaign.id, {
+            publishedAt: now,
+            expectedLifecycle: "scheduled",
+          });
+          return {
+            count: result ? 1 : 0,
+            paymentEnabled: Boolean(result?.paymentEnabled),
+            settlementVerified: Boolean(result?.settlementVerified),
+            paymentPreference: Boolean(result?.paymentPreference),
+          };
+        }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
+      } catch (error) {
+        if (!(error instanceof CampaignPublicationValidationError)) throw error;
+        console.warn("[campaign:lifecycle] scheduled publication blocked", {
+          campaignId: campaign.id,
+          errors: error.errors,
         });
-        return {
-          count: result ? 1 : 0,
-          paymentEnabled: Boolean(result?.paymentEnabled),
-          settlementVerified: Boolean(result?.settlementVerified),
-          paymentPreference: Boolean(result?.paymentPreference),
-        };
-      }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
+        const metadata = campaign.metadata && typeof campaign.metadata === "object" && !Array.isArray(campaign.metadata)
+          ? campaign.metadata as Record<string, unknown>
+          : {};
+        await prisma.campaign.updateMany({
+          where: { id: campaign.id, lifecycleStatus: "scheduled" },
+          data: {
+            status: ReviewStatus.needs_edit,
+            lifecycleStatus: "needs_edit",
+            scheduledPublishAt: null,
+            metadata: {
+              ...metadata,
+              publicationValidationErrors: error.errors,
+              publicationValidationBlockedAt: now.toISOString(),
+            } as Prisma.InputJsonValue,
+          },
+        });
+        if (campaign.creatorId) {
+          await notifyCampaignUsers({
+            userIds: [campaign.creatorId],
+            type: "campaign_publication_blocked",
+            title: "همراهی برای انتشار نیاز به اصلاح دارد",
+            body: error.errors[0] || "محتوای همراهی را کامل کن و دوباره برای انتشار بفرست.",
+            slug: campaign.slug,
+            dedupeSuffix: `publication-blocked:${campaign.scheduledPublishAt?.toISOString() ?? "scheduled"}`,
+          });
+        }
+        continue;
+      }
       result.published += publication.count;
       if (publication.count && campaign.creatorId) {
         await notifyCampaignUsers({

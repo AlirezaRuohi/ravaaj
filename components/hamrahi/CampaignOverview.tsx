@@ -12,6 +12,7 @@ const fundingModelLabels: Record<string, string> = {
 };
 
 const fundStatusLabels: Record<string, string> = {
+  held: "مبلغ نزد رواج نگهداری می‌شود",
   collecting: "در حال جمع‌آوری",
   settlement_pending: "در انتظار تسویه",
   settled: "تسویه‌شده",
@@ -31,7 +32,7 @@ export function CampaignOverview({ item }: { item: OverviewItem }) {
     item.minPledge ? { label: "حداقل حمایت آزاد", value: `${item.minPledge.toLocaleString("fa-IR")} تومان`, icon: CircleDollarSign } : null,
     item.deliveryDate ? { label: "زمان تحویل", value: new Date(item.deliveryDate).toLocaleDateString("fa-IR"), icon: Clock3 } : null,
     item.lifecycleStatus ? { label: "وضعیت همراهی", value: campaignLifecycleLabel(item.lifecycleStatus), icon: Activity } : null,
-    item.fundStatus ? { label: "وضعیت وجوه", value: fundStatusLabels[item.fundStatus] ?? item.fundStatus, icon: WalletCards } : null,
+    item.fundStatus ? { label: "وضعیت وجوه", value: fundStatusLabels[item.fundStatus] ?? "وضعیت مالی در حال بررسی است", icon: WalletCards } : null,
   ];
   const visibleFacts = facts.filter((fact): fact is NonNullable<typeof fact> => Boolean(fact));
   const details: Array<{ title: string; body: string; icon: LucideIcon; tone: string } | null> = [

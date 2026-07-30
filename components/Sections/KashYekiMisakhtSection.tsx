@@ -449,7 +449,7 @@ function CardCarousel({
 
 
 // نیازِ واقعی از /api/needs را روی اسلاتِ نمایشی می‌نشانیم؛ هیچ کارتِ فیک/نمونه‌ای جایگزین دادهٔ واقعی نمی‌شود.
-type ApiNeedItem = {
+export type ApiNeedItem = {
   slug: string;
   title: string;
   description: string;
@@ -489,9 +489,9 @@ function mergeRealNeed(slot: NeedItem, real: ApiNeedItem): NeedItem {
   };
 }
 
-export default function KashYekiMisakhtSection() {
-  const [realNeeds, setRealNeeds] = useState<ApiNeedItem[]>([]);
-  const [needsLoaded, setNeedsLoaded] = useState(false);
+export default function KashYekiMisakhtSection({ initialNeeds = [] }: { initialNeeds?: ApiNeedItem[] }) {
+  const [realNeeds, setRealNeeds] = useState<ApiNeedItem[]>(initialNeeds);
+  const [needsLoaded, setNeedsLoaded] = useState(initialNeeds.length > 0);
   const [needsLoadError, setNeedsLoadError] = useState("");
   useEffect(() => {
     let active = true;
@@ -508,7 +508,7 @@ export default function KashYekiMisakhtSection() {
       })
       .then((payload) => {
         if (!active) return;
-        setRealNeeds(Array.isArray(payload.needs) ? payload.needs : []);
+        setRealNeeds((current) => Array.isArray(payload.needs) ? payload.needs : current);
         setNeedsLoadError("");
       })
       .catch((error) => {

@@ -34,3 +34,42 @@ test("delivery dates move with the real publication end date", () => {
   });
   assert.equal(next?.toISOString(), "2026-03-02T00:00:00.000Z");
 });
+
+import { validateCampaignPublicContent } from "./campaign-public-content";
+
+test("publication rejects placeholder campaign copy and rewards", () => {
+  const result = validateCampaignPublicContent({
+    title: "test",
+    description: "توضیح توضیح توضیح توضیح توضیح توضیح توضیح توضیح توضیح توضیح",
+    category: "software",
+    image: "/images/campaign.webp",
+    refundPolicy: "شرایط بازگشت وجه",
+    campaignType: "reward",
+    fundingModel: "keep-what-you-raise",
+    targetAmount: 1_000_000,
+    allowOpenSupport: false,
+    rewards: [{ title: "gift", description: "test", amount: 100_000, kind: "digital", deliveryDaysAfterEnd: 7 }],
+  });
+  assert.equal(result.ok, false);
+  assert.match(result.errors.join(" "), /آزمایشی|راهنمای فرم/);
+});
+
+test("publication accepts complete public campaign content", () => {
+  const result = validateCampaignPublicContent({
+    title: "همراهی برای تکمیل ابزار برنامه‌ریزی تیمی",
+    summary: "کمک به تکمیل نسخه عمومی ابزار",
+    description: "این همراهی برای تکمیل قابلیت‌های مدیریت کار، بهبود تجربه موبایل و آماده‌سازی نسخه عمومی محصول ایجاد شده است. گزارش پیشرفت و زمان‌بندی تحویل نیز به‌صورت شفاف منتشر می‌شود.",
+    category: "software",
+    image: "/images/campaign.webp",
+    whyNow: "نسخه اولیه آماده است و بازخورد کاربران مسیر تکمیل آن را مشخص کرده است.",
+    risks: "ریسک زمان‌بندی با انتشار گزارش‌های دوره‌ای و محدودکردن دامنه نسخه نخست مدیریت می‌شود.",
+    refundPolicy: "اگر همراهی به هدف نرسد، پرداخت‌ها طبق فرایند رواج بازپرداخت می‌شوند.",
+    campaignType: "reward",
+    fundingModel: "keep-what-you-raise",
+    targetAmount: 1_000_000,
+    allowOpenSupport: false,
+    rewards: [{ title: "دسترسی زودهنگام", description: "دسترسی به نسخه عمومی محصول", amount: 100_000, kind: "digital", deliveryDaysAfterEnd: 7 }],
+  });
+  assert.deepEqual(result.errors, []);
+  assert.equal(result.ok, true);
+});

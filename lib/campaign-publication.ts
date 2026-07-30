@@ -2,6 +2,10 @@ import { Prisma, ReviewStatus } from "@prisma/client";
 import { calculateEndAt } from "@/lib/campaign-finance";
 import { normalizeCampaignDuration, normalizeFundingModel } from "@/lib/campaign-taxonomy";
 import { isCreatorSettlementVerified } from "@/lib/campaign-settlement";
+import {
+  CampaignPublicationValidationError,
+  validateCampaignPublicContent,
+} from "@/lib/campaign-public-content";
 
 const DAY_MS = 86_400_000;
 
@@ -62,12 +66,29 @@ export async function publishCampaignLifecycle(
       status: true,
       lifecycleStatus: true,
       creatorId: true,
+      productId: true,
+      title: true,
+      summary: true,
+      description: true,
+      targetAmount: true,
+      rewards: true,
+      refundPolicy: true,
       fundingModel: true,
       scheduledPublishAt: true,
       endAt: true,
       deliveryDate: true,
       createdAt: true,
       metadata: true,
+      mediaItems: { where: { type: "image" }, select: { id: true } },
+      rewardTiers: {
+        where: { active: true },
+        orderBy: { sortOrder: "asc" },
+        select: {
+          title: true, description: true, amount: true, kind: true,
+          deliveryEstimate: true, deliveryDaysAfterEnd: true, requiresShipping: true,
+          addressRequired: true, perUserLimit: true, shippingCost: true, pickupInstructions: true,
+        },
+      },
     },
   });
   if (!campaign) return null;
@@ -78,6 +99,27 @@ export async function publishCampaignLifecycle(
 
   const now = input.publishedAt ?? new Date();
   const metadata = campaignJsonRecord(campaign.metadata);
+  const publicationContent = validateCampaignPublicContent({
+    title: campaign.title,
+    summary: campaign.summary,
+    description: campaign.description,
+    category: metadata.category,
+    image: metadata.image,
+    mediaCount: campaign.mediaItems.length,
+    whyNow: metadata.whyNow,
+    risks: metadata.risks,
+    refundPolicy: campaign.refundPolicy,
+    campaignType: metadata.campaignType,
+    fundingModel: campaign.fundingModel,
+    targetAmount: campaign.targetAmount,
+    allowOpenSupport: metadata.allowOpenSupport,
+    openSupportMinAmount: metadata.openSupportMinAmount ?? metadata.minPledge,
+    rewards: campaign.rewardTiers.length ? campaign.rewardTiers : campaign.rewards,
+    hasProduct: Boolean(campaign.productId),
+  });
+  if (!publicationContent.ok) {
+    throw new CampaignPublicationValidationError(publicationContent.errors);
+  }
   const durationDays = normalizeCampaignDuration(metadata.durationDays);
   const endAt = calculateEndAt(now, durationDays);
   const deliveryDate = campaignDeliveryDateForPublication({
