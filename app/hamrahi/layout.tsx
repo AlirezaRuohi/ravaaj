@@ -1,47 +1,95 @@
-import type { Metadata, Viewport } from "next";
-import type { ReactNode } from "react";
 import RavajFooter from "@/components/layout/Footer";
 import RavajHeader from "@/components/layout/PublicHeader";
 import { dbListHamrahiPage } from "@/lib/data/campaigns";
 import { serializeJsonLd } from "@/lib/seo/json-ld";
+import type { Metadata, Viewport } from "next";
+import type { ReactNode } from "react";
 
 export const dynamic = "force-dynamic";
 
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://rawag.ir";
-const pageUrl = `${siteUrl}/hamrahi`;
-const pageTitle = "همراهی رواج | حمایت از ایده‌ها و محصولات در حال ساخت";
-const pageDescription = "دعوت‌های فعال همراهی، مدل تأمین مالی، پیشرفت واقعی، هدیه‌ها و وضعیت سازنده را در رواج بررسی کن.";
+const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://rawag.ir").replace(/\/$/, "");
+const PAGE_PATH = "/hamrahi";
+const PAGE_URL = `${SITE_URL}${PAGE_PATH}`;
+const pageTitle = "همراهی‌ها | مشارکت در ساخت و عرضه محصولات — رواج";
+const pageDescription =
+  "همراهی‌های منتخب رواج را ببینید و با محصولاتی که برای ساخت، تکمیل یا عرضه به مشارکت کاربران نیاز دارند همراه شوید.";
 
 export const metadata: Metadata = {
-  metadataBase: new URL(siteUrl),
+  metadataBase: new URL(SITE_URL),
   applicationName: "رواج",
-  title: { default: pageTitle, template: "%s | رواج" },
+  title: pageTitle,
   description: pageDescription,
-  alternates: { canonical: "/hamrahi" },
-  openGraph: { title: pageTitle, description: pageDescription, url: pageUrl, siteName: "رواج", locale: "fa_IR", type: "website", images: [{ url: "/images/hamrahi/hero-banner.webp", width: 1200, height: 630, alt: pageTitle }] },
-  twitter: { card: "summary_large_image", title: pageTitle, description: pageDescription, images: ["/images/hamrahi/hero-banner.webp"] },
+  alternates: { canonical: PAGE_PATH },
+  openGraph: {
+    title: pageTitle,
+    description: pageDescription,
+    url: PAGE_PATH,
+    siteName: "رواج",
+    locale: "fa_IR",
+    type: "website",
+    images: [{ url: "/images/hamrahi/hero-banner.webp", width: 1200, height: 630, alt: "همراهی با محصولات در رواج" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: pageTitle,
+    description: pageDescription,
+    images: ["/images/hamrahi/hero-banner.webp"],
+  },
   robots: { index: true, follow: true },
 };
 
-export const viewport: Viewport = { width: "device-width", initialScale: 1, maximumScale: 5, themeColor: "#7c3aed", colorScheme: "light" };
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 5,
+  themeColor: "#7c3aed",
+  colorScheme: "light",
+};
 
 export default async function Layout({ children }: { children: ReactNode }) {
-  const campaigns = await dbListHamrahiPage({ page: 1, limit: 24, sort: "newest" }).catch(() => ({ items: [], total: 0 }));
-  const structuredData = [
-    { "@context": "https://schema.org", "@type": "Organization", "@id": `${siteUrl}#organization`, name: "رواج", url: siteUrl, logo: `${siteUrl}/images/logo.png` },
-    { "@context": "https://schema.org", "@type": ["WebPage", "CollectionPage"], "@id": `${pageUrl}#webpage`, url: pageUrl, name: pageTitle, description: pageDescription, inLanguage: "fa-IR" },
-    {
-      "@context": "https://schema.org", "@type": "ItemList", "@id": `${pageUrl}#item-list`, name: "دعوت‌های همراهی رواج",
-      numberOfItems: campaigns.total,
-      itemListElement: campaigns.items.map((item, index) => ({ "@type": "ListItem", position: index + 1, url: `${pageUrl}/${item.slug}`, name: item.title, description: item.description })),
-    },
-  ];
+  const hamrahiItems = await dbListHamrahiPage({ page: 1, limit: 24, sort: "newest" }).catch(() => ({ items: [], total: 0 }));
+  const structuredData = {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": ["WebPage", "CollectionPage"],
+        "@id": `${PAGE_URL}#webpage`,
+        url: PAGE_URL,
+        name: pageTitle,
+        description: pageDescription,
+        inLanguage: "fa-IR",
+        isPartOf: { "@type": "WebSite", "@id": `${SITE_URL}#website`, name: "رواج", url: SITE_URL },
+      },
+      {
+        "@type": "ItemList",
+        "@id": `${PAGE_URL}#item-list`,
+        name: "همراهی‌های رواج",
+        numberOfItems: hamrahiItems.total,
+        itemListElement: hamrahiItems.items.map((item, index) => ({
+          "@type": "ListItem",
+          position: index + 1,
+          url: `${PAGE_URL}/${item.slug}`,
+          name: item.title,
+          description: item.description,
+        })),
+      },
+      {
+        "@type": "BreadcrumbList",
+        "@id": `${PAGE_URL}#breadcrumb`,
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "رواج", item: SITE_URL },
+          { "@type": "ListItem", position: 2, name: "همراهی‌ها", item: PAGE_URL },
+        ],
+      },
+    ],
+  };
+
   return (
     <section dir="rtl" className="relative min-h-screen bg-[#f9f7fe] text-[#151126]">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(structuredData) }} />
       <RavajHeader />
       <main className="relative z-10">{children}</main>
-      <RavajFooter showCta={false} showIdeaCta />
+      <RavajFooter showCta={false} showHamrahiCta />
     </section>
   );
 }

@@ -610,8 +610,8 @@ function HeroSection() {
     { icon: Heart, label: "حمایت از سازندگان", mobileLabel: "حمایت" },
     {
       icon: Lightbulb,
-      label: "کشف ایده‌های نوآورانه",
-      mobileLabel: "ایده‌های نو",
+      label: "کشف محصولات تازه",
+      mobileLabel: "محصولات تازه",
     },
     { icon: Users, label: "رشد همراه با جامعه", mobileLabel: "جامعه" },
   ];
@@ -656,7 +656,7 @@ function HeroSection() {
           جایی برای پیدا کردن ابزارها، اپلیکیشن‌ها و محصولات فیزیکی تازه،
           کاربردی و خلاقانه.
           <br className="hidden md:block" />
-          محصول‌ها را ببین، رأی بده و به رشد ایده‌های خوب کمک کن.
+          محصول‌ها را ببین، رأی بده و به رشد محصولات خوب کمک کن.
         </p>
 
         <div className="mx-auto mt-5 grid max-w-[360px] grid-cols-3 gap-2 px-2 sm:mt-7 sm:flex sm:max-w-none sm:flex-wrap sm:items-center sm:justify-center sm:gap-4 sm:px-0 lg:gap-5">

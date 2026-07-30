@@ -541,7 +541,7 @@ export default function KashYekiMisakhtSection() {
       <meta itemProp="name" content="کاش یکی می‌ساخت؛ نیازهای واقعی کاربران رواج" />
       <meta
         itemProp="description"
-        content="بخشی برای کشف نیازهای واقعی کاربران، حمایت از ایده‌های قابل ساخت و ثبت نیازهای تازه در رواج."
+        content="بخشی برای کشف و ثبت نیازهای واقعی کاربران و گفت‌وگو درباره راه‌حل‌های مناسب در رواج."
       />
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 bg-white" />
 
@@ -602,11 +602,7 @@ export default function KashYekiMisakhtSection() {
                 <Lightbulb className="h-5 w-5 stroke-[2.4] md:h-4 md:w-4 lg:h-5 lg:w-5" />
               </span>
               <p className="min-w-0 text-[13px] font-bold leading-7 text-slate-600 md:whitespace-nowrap md:text-[12px] md:leading-6 lg:text-[14px] lg:leading-7 xl:text-[15px]">
-                نیازتان را پیدا نکردید؟
-                <Link href="/me?view=need-submit" className="mx-1 font-black text-violet-700 underline-offset-4 transition hover:text-violet-900 hover:underline">
-                  ایده‌تان را ثبت کنید
-                </Link>
-                و حمایت بگیرید.
+                نیازتان را پیدا نکردید؟ آن را ثبت کنید تا دیگران هم بتوانند درباره‌اش نظر بدهند و همراه شوند.
               </p>
             </div>
 
@@ -619,7 +615,7 @@ export default function KashYekiMisakhtSection() {
               <span className="grid h-[26px] w-[26px] shrink-0 place-items-center rounded-full border border-transparent transition-all duration-300 ease-out group-hover/need-submit:border-white group-hover/need-submit:bg-white/10 group-hover/need-submit:shadow-[0_0_0_4px_rgba(255,255,255,0.14)] md:h-6 md:w-6 lg:h-[26px] lg:w-[26px]">
                 <Plus className="h-[18px] w-[18px] transition-transform duration-500 ease-out group-hover/need-submit:rotate-180 md:h-4 md:w-4 lg:h-[18px] lg:w-[18px]" />
               </span>
-              <span>ثبت نیاز جدید</span>
+              <span>ثبت نیاز</span>
             </Link>
           </div>
         </div>

@@ -195,7 +195,7 @@ function SupportsDashboardPanel() {
   const { data, loading, removeInteraction } = useMyInteractions();
   const [filter, setFilter] = useState<SupportFilter>("all");
 
-  // فقط حمایت‌های دکمه‌ای (تعاملِ «حمایت می‌کنم» / «همراهی با این ایده»)؛
+  // فقط حمایت‌های دکمه‌ای (تعاملِ «حمایت می‌کنم» / «همراهی با این محصول»)؛
   // پرداخت‌ها این‌جا نمایش داده نمی‌شوند — آن‌ها در «همراهی‌های من» و «پرداخت‌ها» هستند.
   const campaigns = data.supported.filter((i) => i.entityType === "campaign");
   const products = data.supported.filter((i) => i.entityType === "product");
@@ -221,13 +221,13 @@ function SupportsDashboardPanel() {
       <TabPageHeader
         eyebrow="پیگیری حمایت‌ها"
         title="حمایت‌های من"
-        subtitle="محصول‌ها، نیازها و همراهی‌هایی که دکمهٔ «حمایت می‌کنم» یا «همراهی با این ایده» را برایشان زده‌ای، این‌جا جمع شده‌اند."
+        subtitle="محصول‌ها، نیازها و همراهی‌هایی که دکمهٔ «حمایت می‌کنم» یا «همراهی با این محصول» را برایشان زده‌ای، این‌جا جمع شده‌اند."
         icon={Heart}
       />
       <DashboardMetricCards
         items={[
           { label: "کل حمایت‌ها", value: toFa(counts.all), detail: "مورد حمایت‌شده", icon: Heart, tone: "rose" },
-          { label: "همراهی و ایده", value: toFa(counts.campaign), detail: "حمایت‌شده", icon: Rocket, tone: "violet" },
+          { label: "همراهی", value: toFa(counts.campaign), detail: "حمایت‌شده", icon: Rocket, tone: "violet" },
           { label: "محصول و نیاز", value: toFa(counts.product + counts.need), detail: "حمایت‌شده", icon: Box, tone: "emerald" },
         ]}
       />
@@ -275,7 +275,7 @@ function SupportsDashboardPanel() {
       ) : (
         <>
           {visCampaigns.length > 0 ? (
-            <SectionShell title="همراهی‌های حمایت‌شده" subtitle="همراهی‌ها و ایده‌هایی که دکمهٔ همراهی را برایشان زده‌ای." action="" icon={Rocket}>
+            <SectionShell title="همراهی‌های حمایت‌شده" subtitle="همراهی‌هایی که دکمهٔ همراهی را برایشان زده‌ای." action="" icon={Rocket}>
               <InteractionGrid items={visCampaigns} onDelete={(item) => removeInteraction("support", item)} empty="" />
             </SectionShell>
           ) : null}

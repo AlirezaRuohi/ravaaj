@@ -746,7 +746,7 @@ export default function RavajSearchPage({
           key: "idea_stage",
           label:
             ideaStageItems.find((item) => item.key === ideaStage)?.label ??
-            "مرحله ایده",
+            "مرحله نیاز",
           href: buildSearchHref({ ...hrefBase, idea_stage: undefined }),
         }
       : null,
@@ -984,7 +984,7 @@ export default function RavajSearchPage({
               چه می‌گردی؟
             </h1>
             <p className="mx-auto mt-3 max-w-2xl text-center text-sm font-bold leading-7 text-slate-500 sm:mt-4 sm:text-base sm:leading-8 lg:mx-0 lg:text-right">
-              نام محصول، ایده یا نیازت را بنویس؛
+              نام محصول، نیاز یا همراهی را بنویس؛
               رواج بهترین نتیجه‌ها را اول نشان می‌دهد.
             </p>
 
@@ -1011,7 +1011,7 @@ export default function RavajSearchPage({
                 maxLength={MAX_PUBLIC_SEARCH_QUERY_LENGTH}
                 value={searchText}
                 onChange={(event) => setSearchText(event.target.value)}
-                placeholder="جست‌وجوی محصول، ایده یا نیاز"
+                placeholder="محصول، نیاز یا همراهی را جست‌وجو کن..."
                 className="min-w-0 flex-1 bg-transparent py-2 text-right text-[12px] font-black leading-6 text-[#2b1b45] outline-none placeholder:text-[12px] placeholder:font-bold placeholder:text-slate-400 min-[420px]:text-[13px] min-[420px]:placeholder:text-[13px] sm:text-base sm:placeholder:text-base"
               />
               {contentType !== "all" ? (
@@ -2143,7 +2143,7 @@ export default function RavajSearchPage({
           ) : null}
 
           {contentType === "ideas" ? (
-            <SidebarFilter title="فیلترهای ایده" className="z-[120]">
+            <SidebarFilter title="فیلترهای نیاز" className="z-[120]">
               <div className="relative z-[130] grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
                 <MiniDropdown
                   id="idea-stage"
@@ -2242,7 +2242,7 @@ export default function RavajSearchPage({
           ) : null}
 
           {contentType === "campaigns" ? (
-            <SidebarFilter title="فیلترهای کمپین" className="z-[120]">
+            <SidebarFilter title="فیلترهای همراهی" className="z-[120]">
               <div className="relative z-[130] grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
                 <MiniDropdown
                   id="campaign-status"

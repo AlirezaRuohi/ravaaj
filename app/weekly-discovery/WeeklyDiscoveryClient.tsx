@@ -62,8 +62,8 @@ const weeklyItems: WeeklyItem[] = [];
 const filters: Array<{ key: FilterType; label: string; icon: LucideIcon }> = [
   { key: "all", label: "همه", icon: Trophy },
   { key: "product", label: "محصول", icon: Box },
-  { key: "idea", label: "ایده", icon: Lightbulb },
-  { key: "campaign", label: "کمپین", icon: Megaphone },
+  { key: "idea", label: "نیاز", icon: Lightbulb },
+  { key: "campaign", label: "همراهی", icon: Megaphone },
 ];
 
 const typeMeta: Record<
@@ -82,13 +82,13 @@ const typeMeta: Record<
     soft: "bg-violet-50 text-violet-700",
   },
   idea: {
-    label: "ایده",
+    label: "نیاز",
     icon: Lightbulb,
     pill: "border-emerald-200 bg-emerald-50 text-emerald-700",
     soft: "bg-emerald-50 text-emerald-700",
   },
   campaign: {
-    label: "کمپین",
+    label: "همراهی",
     icon: Megaphone,
     pill: "border-amber-200 bg-amber-50 text-amber-700",
     soft: "bg-amber-50 text-amber-700",
@@ -98,12 +98,12 @@ const typeMeta: Record<
 const weeklyDiscoveryUrl = "https://rawag.ir/weekly-discovery";
 const weeklyDiscoveryTitle = "جعبه کشف هفتگی رواج";
 const weeklyDiscoveryDescription =
-  "کشف‌های این هفته رواج؛ منتخب محصول‌ها، نیازها، ایده‌ها و کمپین‌هایی که این هفته بیشتر دیده شده‌اند و بیشترین واکنش کاربران را گرفته‌اند.";
+  "کشف‌های این هفته رواج؛ منتخب محصول‌ها، نیازها و همراهی‌هایی که این هفته بیشتر دیده شده‌اند و بیشترین واکنش کاربران را گرفته‌اند.";
 
 function getWeeklyItemTypeLabel(type: ItemType) {
   if (type === "product") return "محصول";
-  if (type === "idea") return "ایده";
-  return "کمپین";
+  if (type === "idea") return "نیاز";
+  return "همراهی";
 }
 
 const weeklyDiscoveryJsonLd = {
@@ -440,8 +440,8 @@ async function renderWeeklyCardImage(payload: WeeklyCardExportPayload) {
 
   drawWeeklyStat(context, 92, "لایک کل", payload.totalLikes, "#FFF1F2", "#E11D48");
   drawWeeklyStat(context, 276, "محصول", payload.productCount, "#F5F3FF", "#6D28D9");
-  drawWeeklyStat(context, 460, "ایده", payload.ideaCount, "#ECFDF5", "#059669");
-  drawWeeklyStat(context, 644, "کمپین", payload.campaignCount, "#FFFBEB", "#D97706");
+  drawWeeklyStat(context, 460, "نیاز", payload.ideaCount, "#ECFDF5", "#059669");
+  drawWeeklyStat(context, 644, "همراهی", payload.campaignCount, "#FFFBEB", "#D97706");
 
   drawWeeklyWinner(context, payload.topThree[0], 1, 492);
   drawWeeklyWinner(context, payload.topThree[1], 2, 674);
@@ -904,7 +904,7 @@ function HeroSection({
         </h1>
 
         <p id="weekly-discovery-description" itemProp="description" className="mt-3 max-w-[700px] text-base font-semibold leading-8 text-slate-600 sm:text-lg md:max-w-[520px] md:text-[16px] md:leading-8 lg:max-w-[560px] lg:text-[17px] lg:leading-8 xl:mt-4 xl:max-w-[760px] xl:text-[21px] xl:leading-9">
-          محصول‌ها، ایده‌ها و کمپین‌هایی که این هفته بیشترین لایک را گرفته‌اند،
+          محصول‌ها، نیازها و همراهی‌هایی که این هفته بیشترین لایک را گرفته‌اند،
           اینجا <span className="font-black text-[#7c3aed]">روبه‌روی هم</span> رقابت می‌کنند.
         </p>
 
@@ -964,14 +964,14 @@ function HeroStatsStrip({
         <HeroStatItem
           icon={Megaphone}
           value={fa(campaignCount)}
-          label="کمپین در رقابت"
+          label="همراهی در رقابت"
           tone="amber"
           itemClassName="border-b border-slate-200 xl:border-b-0 xl:border-l"
         />
         <HeroStatItem
           icon={Lightbulb}
           value={fa(ideaCount)}
-          label="ایده در رقابت"
+          label="نیاز در رقابت"
           tone="emerald"
           itemClassName="border-b border-slate-200 sm:border-b-0 sm:border-l xl:border-l"
         />
@@ -1518,8 +1518,8 @@ function SharePreview({
   const stats = [
     { icon: Heart, label: 'لایک کل', value: fa(totalLikes), tone: 'rose' as const },
     { icon: Box, label: 'محصول', value: fa(productCount), tone: 'violet' as const },
-    { icon: Lightbulb, label: 'ایده', value: fa(ideaCount), tone: 'emerald' as const },
-    { icon: Megaphone, label: 'کمپین', value: fa(campaignCount), tone: 'amber' as const },
+    { icon: Lightbulb, label: 'نیاز', value: fa(ideaCount), tone: 'emerald' as const },
+    { icon: Megaphone, label: 'همراهی', value: fa(campaignCount), tone: 'amber' as const },
   ];
 
   return (

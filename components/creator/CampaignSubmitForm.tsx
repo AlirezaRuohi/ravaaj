@@ -1291,9 +1291,9 @@ export default function CampaignSubmitForm({
 
           {step === 2 ? (
             <div className="grid gap-5 lg:grid-cols-[1.05fr_0.95fr]">
-              <SectionCard title="معرفی کمپین" description="متن اصلی صفحه همراهی؛ باید شفاف و قابل اعتماد باشد." icon={<FileText className="h-5 w-5" />}>
+              <SectionCard title="معرفی همراهی" description="متن اصلی صفحه همراهی؛ باید شفاف و قابل اعتماد باشد." icon={<FileText className="h-5 w-5" />}>
                 <div>
-                  <FieldLabel required>توضیح کمپین / Pitch</FieldLabel>
+                  <FieldLabel required>توضیح همراهی</FieldLabel>
                   <TextArea value={form.pitch} onChange={(pitch) => patch({ pitch })} placeholder="چه چیزی می‌خواهی بسازی و حمایت اولیه دقیقاً چطور به ساخت آن کمک می‌کند؟" rows={7} maxLength={2000} />
                   <FieldHint>حداقل ۳۰ کاراکتر؛ از واژه‌های سود، سهم، تضمین بازده و سرمایه‌گذاری استفاده نکن.</FieldHint>
                 </div>

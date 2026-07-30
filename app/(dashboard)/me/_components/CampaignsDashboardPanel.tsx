@@ -584,7 +584,7 @@ function CampaignsDashboardPanel() {
       <DashboardMetricCards
         items={[
           { label: "همراهی‌ها", value: toFa(campaigns.length), detail: "ثبت‌شده توسط تو", icon: Rocket, tone: "violet" },
-          { label: "همراهان", value: toFa(supporters), detail: "روی کمپین‌های تو", icon: Heart, tone: "violet" },
+          { label: "همراهان", value: toFa(supporters), detail: "در همراهی‌های تو", icon: Heart, tone: "violet" },
           { label: "مبلغ جمع‌آوری‌شده", value: toFa(collected), detail: "تومان تا امروز", icon: WalletCards, tone: "emerald" },
         ]}
       />

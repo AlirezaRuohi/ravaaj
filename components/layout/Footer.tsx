@@ -29,8 +29,8 @@ const HAMRAHI_CTA_IMAGE = "/images/hamrahi/cta-section.webp";
 type RavajFooterProps = {
   /** نمایش یا عدم نمایش CTA پیش‌فرض معرفی محصول */
   showCta?: boolean;
-  /** نمایش CTA ثبت ایده در بخش همراهی‌ها */
-  showIdeaCta?: boolean;
+  /** نمایش CTA معرفی محصول در بخش همراهی‌ها */
+  showHamrahiCta?: boolean;
   /** نمایش CTA بخش «کاش یکی می‌ساخت» برای نیازهای کاربران */
   showNeedsCta?: boolean;
 };
@@ -50,7 +50,7 @@ const footerColumns: FooterColumn[] = [
     title: "کشف",
     links: [
       { label: "محصولات تازه", href: "/products" },
-      { label: "لانچ‌های بعدی", href: "/hamrahi" },
+      { label: "همراهی‌ها", href: "/hamrahi" },
       { label: "دسته‌بندی‌ها", href: "/products" },
       { label: "رتبه‌بندی‌ها", href: "/search?sort=popular" },
     ],
@@ -103,7 +103,7 @@ function cn(...classes: Array<string | false | null | undefined>) {
 
 export default function RavajFooter({
   showCta = true,
-  showIdeaCta = false,
+  showHamrahiCta = false,
   showNeedsCta = false,
 }: RavajFooterProps) {
   return (
@@ -116,9 +116,9 @@ export default function RavajFooter({
 
       <div className="relative mx-auto w-full max-w-[1900px]">
         {showCta ? <FooterCta /> : null}
-        {showIdeaCta ? <FooterIdeaCta hasTopGap={showCta} /> : null}
+        {showHamrahiCta ? <FooterHamrahiCta hasTopGap={showCta} /> : null}
         {showNeedsCta ? (
-          <FooterNeedsCta hasTopGap={showCta || showIdeaCta} />
+          <FooterNeedsCta hasTopGap={showCta || showHamrahiCta} />
         ) : null}
 
         <div className="mt-5 rounded-[30px] border border-violet-100 bg-white/90 p-4 shadow-[0_18px_60px_rgba(43,31,93,0.06)] sm:p-5 lg:p-6 xl:p-7">
@@ -181,12 +181,12 @@ function FooterCta() {
   );
 }
 
-const submitIdeaIconMotion =
+const submitProductIconMotion =
   "transition-transform duration-500 ease-out group-hover/button:rotate-180 group-hover/button:scale-110";
-const ideaCtaArrowMotion =
+const hamrahiCtaArrowMotion =
   "transition-transform duration-300 group-hover/button:-translate-x-1";
 
-function FooterIdeaCta({ hasTopGap }: { hasTopGap: boolean }) {
+function FooterHamrahiCta({ hasTopGap }: { hasTopGap: boolean }) {
   return (
     <section
       className={cn(
@@ -217,20 +217,19 @@ function FooterIdeaCta({ hasTopGap }: { hasTopGap: boolean }) {
           className="order-1 w-full text-center md:order-2 md:text-right"
         >
           <h2 className="mx-auto max-w-none text-[clamp(1.45rem,3vw,2.2rem)] font-black leading-[1.18] tracking-[-0.045em] text-white md:mx-0 lg:whitespace-nowrap">
-            ایده‌ای داری که می‌تواند محصول شود؟
+            محصولی داری که برای ادامه مسیر به همراه نیاز دارد؟
           </h2>
           <p className="mx-auto mt-2 max-w-none text-[13px] font-extrabold leading-6 text-white/82 sm:text-sm md:mx-0 lg:whitespace-nowrap">
-            نمونه، توضیح، تصویر محصول و هدیه‌های همراهی را ثبت کن تا اولین
-            همراه‌ها به ساخت محصولت کمک کنند.
+            محصول آماده یا در حال ساختت را معرفی کن و برای ساخت، تکمیل یا عرضه آن همراه پیدا کن.
           </p>
 
           <div className="mx-auto mt-4 grid max-w-[460px] gap-3 sm:grid-cols-2 md:mx-0 md:mt-5">
             <Link
-              href="/hamrahi#submit"
+              href="/me?view=product-submit"
               className="group/button inline-flex h-[44px] cursor-pointer items-center justify-center gap-2 rounded-[1.15rem] bg-white px-6 text-sm font-black text-violet-700 no-underline shadow-[0_16px_36px_rgba(0,0,0,.14)] transition-all duration-300 ease-out hover:-translate-y-0.5 hover:bg-violet-50 hover:shadow-[0_22px_48px_rgba(0,0,0,.2)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/30 sm:h-[46px]"
             >
-              <span>ثبت ایده</span>
-              <Plus className={cn("h-4 w-4", submitIdeaIconMotion)} />
+              <span>معرفی محصول</span>
+              <Plus className={cn("h-4 w-4", submitProductIconMotion)} />
             </Link>
 
             <Link
@@ -238,7 +237,7 @@ function FooterIdeaCta({ hasTopGap }: { hasTopGap: boolean }) {
               className="group/button inline-flex h-[44px] cursor-pointer items-center justify-center gap-2 rounded-[1.15rem] border border-white/25 bg-white/10 px-6 text-sm font-black text-white no-underline backdrop-blur-xl transition-all duration-300 ease-out hover:-translate-y-0.5 hover:border-white/45 hover:bg-white/20 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/30 sm:h-[46px]"
             >
               <span>راهنمای سازنده‌ها</span>
-              <ArrowLeft className={cn("h-4 w-4", ideaCtaArrowMotion)} />
+              <ArrowLeft className={cn("h-4 w-4", hamrahiCtaArrowMotion)} />
             </Link>
           </div>
         </div>
@@ -282,7 +281,7 @@ function FooterNeedsCta({ hasTopGap }: { hasTopGap: boolean }) {
 
         <div className="grid gap-3 sm:grid-cols-2 lg:min-w-[390px]">
           <Link
-            href="/needs"
+            href="/needs/submit"
             dir="ltr"
             className="group/button relative flex h-[52px] w-full items-center justify-center gap-3 overflow-hidden rounded-[1.25rem] border border-violet-700 bg-violet-700 px-6 text-base font-black text-white no-underline shadow-[0_16px_34px_rgba(109,40,217,.26)] transition-all duration-300 ease-out hover:-translate-y-0.5 hover:bg-violet-800 hover:shadow-[0_22px_48px_rgba(109,40,217,.36)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-200 active:scale-[.98] sm:h-[58px] sm:px-7 sm:text-[16px]"
           >
@@ -297,8 +296,8 @@ function FooterNeedsCta({ hasTopGap }: { hasTopGap: boolean }) {
             href="/needs#needs-list"
             className="group/button inline-flex h-[52px] items-center justify-center gap-2 rounded-[1.25rem] border border-violet-300 bg-white/85 px-6 text-base font-black text-violet-800 no-underline shadow-[0_14px_34px_rgba(76,29,149,0.10)] backdrop-blur transition-all duration-300 ease-out hover:-translate-y-0.5 hover:border-violet-400 hover:bg-white hover:text-violet-900 hover:shadow-[0_20px_44px_rgba(76,29,149,0.16)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-100 active:scale-[.98] sm:h-[58px] sm:px-7 sm:text-[16px]"
           >
-            <span className="whitespace-nowrap">آموزش ثبت نیاز</span>
-            <ArrowLeft className={cn("h-5 w-5", ideaCtaArrowMotion)} />
+            <span className="whitespace-nowrap">مشاهده نیازها</span>
+            <ArrowLeft className={cn("h-5 w-5", hamrahiCtaArrowMotion)} />
           </Link>
         </div>
       </div>
@@ -328,15 +327,13 @@ function BrandBlock() {
               رواج
             </strong>
             <span className="mt-2 block truncate text-[13px] font-extrabold text-slate-500">
-              کشف و رشد محصول‌های تازه
+              معرفی، کشف و همراهی با محصولات
             </span>
           </span>
         </Link>
 
         <p className="mt-5 max-w-[720px] text-right text-[13.5px] font-semibold leading-8 text-slate-600 sm:text-[14px] md:max-w-none xl:max-w-[500px] xl:leading-8">
-          در رواج، محصول‌های تازه را زودتر کشف کن و تجربه کاربران واقعی را ببین.
-          اگر سازنده‌ای، محصولت را جلوی مخاطبانی قرار بده که واقعاً دنبال امتحان
-          کردن چیزهای جدیدند.
+          رواج سکویی برای معرفی و کشف محصولات، ثبت نیازهای واقعی و همراهی با محصولاتی است که برای ساخت، تکمیل یا عرضه به همراه نیاز دارند.
         </p>
       </div>
 

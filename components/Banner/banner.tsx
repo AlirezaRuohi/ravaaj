@@ -1,91 +1,24 @@
-import Image from "next/image";
 import Link from "next/link";
-import { Heart, Plus, Search } from "lucide-react";
+import { Plus, Search } from "lucide-react";
 import { ResilientImage } from "@/components/media/ResilientImage";
-
-type RavajHeroAvatar = {
-  src: string;
-  alt: string;
-  name?: string;
-};
 
 type RavajHeroProps = {
   className?: string;
   visualSrc?: string;
   visualAlt?: string;
-  avatarImages?: RavajHeroAvatar[];
   discoverHref?: string;
   submitProductHref?: string;
-  badge?: string;
-  title?: string;
-  description?: string;
-  primaryCtaLabel?: string;
 };
 
 const HERO_TITLE_ID = "ravaj-hero-title";
 const HERO_DESCRIPTION_ID = "ravaj-hero-description";
 
-const defaultAvatarImages: RavajHeroAvatar[] = [
-  {
-    src: "/avatars/ravaj-user-1.webp",
-    alt: "تصویر کاربر رواج؛ علاقه‌مند به کشف محصولات تازه",
-    name: "کشف‌کننده محصول",
-  },
-  {
-    src: "/avatars/ravaj-user-2.webp",
-    alt: "تصویر سازنده ایرانی در رواج",
-    name: "سازنده ایرانی",
-  },
-  {
-    src: "/avatars/ravaj-user-3.webp",
-    alt: "تصویر همراه اولیه محصولات نو در رواج",
-    name: "همراه اولیه",
-  },
-  {
-    src: "/avatars/ravaj-user-4.webp",
-    alt: "تصویر کاربر ایرانی عضو جامعه رواج",
-    name: "عضو جامعه رواج",
-  },
-];
-
-function AvatarStack({ avatars }: { avatars: RavajHeroAvatar[] }) {
-  return (
-    <div
-      className="ravaj-social-proof__avatars"
-      aria-label="تصاویر نمونه کاربران و سازنده‌های رواج"
-    >
-      {avatars.map((avatar, index) => (
-        <span
-          key={`${avatar.src}-${index}`}
-          className="ravaj-social-proof__avatar"
-          style={{ animationDelay: `${index * 90}ms` }}
-          data-tooltip={avatar.name ?? avatar.alt}
-        >
-          <Image
-            src={avatar.src}
-            alt={avatar.alt}
-            width={42}
-            height={42}
-            sizes="(max-width: 639px) 36px, 42px"
-            className="h-full w-full rounded-full object-cover"
-          />
-        </span>
-      ))}
-    </div>
-  );
-}
-
 export default function RavajHero({
   className = "",
   visualSrc = "/images/banner/Rawag_Banner.webp",
-  visualAlt = "تصویر سه‌بعدی معرفی محصولات تازه، کشف ترندها و دیده‌شدن سازنده‌ها در رواج",
-  avatarImages = defaultAvatarImages,
+  visualAlt = "تصویر معرفی رواج برای کشف محصول، ثبت نیاز و همراهی با سازنده‌ها",
   discoverHref = "/products",
   submitProductHref = "/me?view=product-submit",
-  badge = "جامعه‌ای برای کشف محصولات ایرانی",
-  title,
-  description = "محصولات فیزیکی، اپلیکیشن‌ها، وب‌سایت‌ها و ابزارهای تازه را در رواج معرفی کن، بازخورد بگیر و به جمع محصول‌هایی بپیوند که زودتر دیده می‌شوند.",
-  primaryCtaLabel = "کشف محصولات",
 }: RavajHeroProps) {
   return (
     <section
@@ -510,7 +443,7 @@ export default function RavajHero({
           <span className="ravaj-hero-badge mb-3 sm:mb-4 xl:mb-5">
             <span className="ravaj-hero-badge__shine" aria-hidden="true" />
             <span className="ravaj-hero-badge__text">
-              {badge}
+              کشف محصول، ثبت نیاز و همراهی با سازنده‌ها
             </span>
           </span>
 
@@ -519,10 +452,7 @@ export default function RavajHero({
             dir="rtl"
             className="m-0 w-full max-w-[760px] text-[30px] font-black leading-[1.42] tracking-[-0.055em] text-[#11131A] sm:text-[42px] md:text-[48px] lg:max-w-[760px] lg:text-[52px] xl:max-w-[640px] xl:text-[56px]"
           >
-            {title ? <span className="block">{title}</span> : <>
-              <span className="block">رواج؛ سکوی معرفی محصول</span>
-              <span className="block">و کشف{" "}<span className="text-[#6D28D9] selection:bg-[#6D28D9] selection:text-white">محصولات تازه</span></span>
-            </>}
+            <span className="block">رواج؛ سکوی معرفی و کشف محصولات تازه</span>
           </h1>
 
           <p
@@ -530,7 +460,7 @@ export default function RavajHero({
             dir="rtl"
             className="mt-5 max-w-[720px] text-[15px] font-medium leading-[2] text-[#4B5563] sm:mt-6 sm:text-[17px] md:text-[18px] lg:max-w-[760px] lg:text-[18px] xl:max-w-[600px] xl:text-[18px]"
           >
-            {description}
+            رواج سکویی برای کشف و معرفی محصولات است. کاربران می‌توانند محصولات را ببینند و دنبال کنند، نیازهایشان را مطرح کنند و در همراهی‌های منتخب مشارکت داشته باشند؛ سازنده‌ها نیز می‌توانند محصولات خود را معرفی کنند، نظر مخاطبان را بسنجند و برای ساخت، تکمیل یا عرضه آن‌ها همراه پیدا کنند.
           </p>
 
           <div className="mt-7 flex w-full max-w-[560px] flex-col-reverse gap-4 sm:mt-8 sm:max-w-[620px] sm:flex-row sm:gap-4 lg:max-w-[640px] xl:max-w-[560px]">
@@ -540,7 +470,7 @@ export default function RavajHero({
               data-tooltip="کشف محصولات تازه در رواج"
               className="ravaj-cta ravaj-cta-primary inline-flex min-h-[58px] flex-1 items-center justify-center gap-4 rounded-2xl bg-gradient-to-l from-[#5A1FD3] via-[#6424DA] to-[#7A2CF1] px-6 text-lg font-black text-white shadow-[0_22px_58px_rgba(98,36,218,.30)] transition duration-200 focus-visible:outline-none sm:min-h-[64px] sm:gap-4 sm:px-6 sm:text-lg xl:px-6"
             >
-              <span className="whitespace-nowrap">{primaryCtaLabel}</span>
+              <span className="whitespace-nowrap">کشف محصولات</span>
               <Search className="h-8 w-8 stroke-[2.6]" />
             </Link>
 
@@ -550,25 +480,13 @@ export default function RavajHero({
               data-tooltip="ثبت محصول در رواج"
               className="ravaj-cta ravaj-cta-secondary inline-flex min-h-[58px] flex-1 items-center justify-center gap-4 rounded-2xl border-2 border-[#F2B52A] bg-white px-6 text-lg font-black text-[#E2A51A] shadow-[0_18px_42px_rgba(242,181,42,.10)] transition duration-200 focus-visible:outline-none sm:min-h-[64px] sm:gap-4 sm:px-6 sm:text-lg xl:px-6"
             >
-              <span className="whitespace-nowrap">ثبت محصول</span>
+              <span className="whitespace-nowrap">معرفی محصول</span>
               <span className="launch-plus grid h-9 w-9 place-items-center rounded-full border-[3px] border-[#F2B52A] text-[#E7A91D] sm:h-10 sm:w-10">
                 <Plus className="h-6 w-6 stroke-[3]" />
               </span>
             </Link>
           </div>
 
-          <div className="ravaj-social-proof mt-7 sm:mt-8 lg:mt-7 xl:mt-9">
-            <AvatarStack avatars={avatarImages} />
-            <span className="ravaj-social-proof__heart" aria-hidden="true">
-              <Heart className="h-5 w-5 fill-current" />
-            </span>
-            <p dir="rtl" className="ravaj-social-proof__copy">
-              به جمع{" "}
-              <strong className="ravaj-social-proof__count">+۸۸,۰۰۰</strong>{" "}
-              سازنده و کشف‌کننده بپیوندید
-            </p>
-            <span className="ravaj-social-proof__live" aria-hidden="true" />
-          </div>
         </div>
       </div>
     </section>

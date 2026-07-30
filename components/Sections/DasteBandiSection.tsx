@@ -57,7 +57,7 @@ const categories: CategoryItem[] = [
   },
   {
     title: "مقاله و محتوا",
-    description: "محتواهای تازه، راهنماها و ایده‌ها",
+    description: "محتواهای تازه، راهنماها و تجربه‌های کاربران",
     meta: "۲۹ مطلب جدید",
     href: "/guide",
     icon: BookOpenText,

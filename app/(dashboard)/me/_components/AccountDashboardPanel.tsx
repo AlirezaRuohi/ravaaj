@@ -2467,7 +2467,7 @@ export default function AccountDashboardPanel() {
               />
               <SettingsToggleRow
                 title="وضعیت همراهی‌ها"
-                desc="گزارش پیشرفت کمپین‌ها و پاداش‌ها."
+                desc="گزارش پیشرفت همراهی‌ها و پاداش‌ها."
                 checked={settings.launchStatus}
                 onChange={() => void updateSetting("launchStatus")}
                 busy={settingBusy === "launchStatus"}
@@ -2478,7 +2478,7 @@ export default function AccountDashboardPanel() {
 
           <SectionShell
             title="وضعیت اعتماد"
-            subtitle="مواردی که روی امکان ساخت کمپین، پرداخت و تعامل اثر دارند."
+            subtitle="مواردی که روی امکان ساخت همراهی، پرداخت و تعامل اثر دارند."
             icon={ShieldCheck}
           >
             <StatusList items={trustItems} />

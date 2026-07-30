@@ -20,7 +20,6 @@ export const SHORTCUT_VIEWS = [
   "support",
   "product-submit",
   "need-submit",
-  "idea-submit",
   "hamrahi-submit",
 ] as const;
 
@@ -32,7 +31,6 @@ export const MAX_SHORTCUTS = 4;
 export const DEFAULT_SHORTCUTS: ShortcutView[] = [
   "product-submit",
   "need-submit",
-  "idea-submit",
   "hamrahi-submit",
 ];
 

@@ -131,7 +131,7 @@ const navItems: NavItem[] = [
     href: "/",
     title: "صفحه اصلی رواج",
     ariaLabel: "رفتن به صفحه اصلی رواج",
-    description: "کشف محصولات تازه، ایده‌های نو و نیازهای بازار در رواج",
+    description: "کشف محصولات، ثبت نیاز و همراهی با سازنده‌ها در رواج",
   },
   {
     label: "محصولات",
@@ -141,11 +141,11 @@ const navItems: NavItem[] = [
     description: "لیست محصولات نو، ابزارها و سرویس‌های تازه قابل کشف در رواج",
   },
   {
-    label: "دعوت‌های همراهی",
+    label: "همراهی‌ها",
     href: "/hamrahi",
-    title: "دعوت‌های همراهی و حمایت اولیه",
-    ariaLabel: "مشاهده دعوت‌های همراهی و حمایت اولیه در رواج",
-    description: "همراهی با ایده‌ها، کمپین‌ها و محصول‌هایی که در مسیر ساخته‌شدن هستند",
+    title: "همراهی‌ها؛ مشارکت در ساخت و عرضه محصولات",
+    ariaLabel: "مشاهده همراهی‌ها در رواج",
+    description: "مشارکت با محصولاتی که برای ساخت، تکمیل یا عرضه به همراه نیاز دارند",
   },
   {
     label: "کاش یکی می‌ساخت",
@@ -159,7 +159,7 @@ const navItems: NavItem[] = [
     href: "/weekly-discovery",
     title: "جعبه کشف هفتگی رواج",
     ariaLabel: "مشاهده جعبه کشف هفتگی رواج",
-    description: "منتخب هفتگی محصولات، ایده‌ها و فرصت‌های تازه برای کشف زودتر",
+    description: "منتخب هفتگی محصولات، نیازها و همراهی‌های تازه برای کشف زودتر",
   },
 ];
 
@@ -324,7 +324,7 @@ export default function RavajHeader({
     if (view === "payments") return "مشاهده پرداخت‌ها و رسیدها";
     if (n.entityType === "campaign") return "مشاهده همراهی";
     if (n.entityType === "product") return "مشاهده محصول";
-    if (n.entityType === "need") return "مشاهده نیاز یا ایده";
+    if (n.entityType === "need") return "مشاهده نیاز";
     return "مشاهده اعلان";
   };
   const primaryNotification = notifs[0] ?? null;
@@ -662,7 +662,7 @@ export default function RavajHeader({
                 id="ravaj-desktop-search"
                 dir="rtl"
                 role="search"
-                aria-label="جستجو در محصولات، ایده‌ها و نیازهای رواج"
+                aria-label="جست‌وجو در محصولات، نیازها و همراهی‌های رواج"
                 action={SEARCH_PATH}
                 method="GET"
                 onSubmit={submitSearch}
@@ -691,7 +691,7 @@ export default function RavajHeader({
                   aria-label="عبارت جستجو در رواج"
                   value={searchValue}
                   onChange={(event) => setSearchValue(event.target.value)}
-                  placeholder="محصول، ایده یا نیازت رو جستجو کن..."
+                  placeholder="محصول، نیاز یا همراهی را جست‌وجو کن..."
                   className={`ravaj-search-input h-full w-full min-w-0 border-0 bg-transparent pr-[52px] pl-[44px] min-[1360px]:pr-14 min-[1360px]:pl-12 min-[1440px]:pr-16 min-[1440px]:pl-14 text-right text-[12px] min-[1240px]:text-[13px] min-[1440px]:text-sm font-bold text-[#111827] outline-none transition-opacity duration-200 placeholder:text-right placeholder:text-[#9CA3AF] ${
                     isSearchOpen
                       ? "opacity-100 delay-100"
@@ -843,7 +843,7 @@ export default function RavajHeader({
                   id="ravaj-mobile-search"
                   dir="rtl"
                   role="search"
-                  aria-label="جستجو در محصولات، ایده‌ها و نیازهای رواج"
+                  aria-label="جست‌وجو در محصولات، نیازها و همراهی‌های رواج"
                   action={SEARCH_PATH}
                   method="GET"
                   onSubmit={submitSearch}
@@ -860,7 +860,7 @@ export default function RavajHeader({
                     aria-label="عبارت جستجو در رواج"
                     value={searchValue}
                     onChange={(event) => setSearchValue(event.target.value)}
-                    placeholder="محصول، ایده یا نیازت رو جستجو کن..."
+                    placeholder="محصول، نیاز یا همراهی را جست‌وجو کن..."
                     tabIndex={isSearchOpen ? 0 : -1}
                     className="ravaj-search-input h-full min-w-0 flex-1 border-0 bg-transparent px-2 text-right text-[13px] font-bold text-[#111827] outline-none placeholder:text-right placeholder:text-[#9CA3AF] sm:text-sm"
                   />

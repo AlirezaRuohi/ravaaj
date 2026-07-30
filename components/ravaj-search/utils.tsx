@@ -224,17 +224,17 @@ export function getContentMeta(itemOrType: RavajSearchItem | ContentTypeKey) {
     ...meta,
     actionLabel:
       kind === "ideas"
-        ? "مشاهده ایده"
+        ? "مشاهده نیاز"
         : kind === "campaigns"
-          ? "مشاهده کمپین"
+          ? "مشاهده همراهی"
           : kind === "all"
             ? "مشاهده نتیجه"
             : "مشاهده محصول",
     saveLabel:
       kind === "ideas"
-        ? "ذخیره ایده"
+        ? "ذخیره نیاز"
         : kind === "campaigns"
-          ? "ذخیره کمپین"
+          ? "ذخیره همراهی"
           : kind === "all"
             ? "ذخیره نتیجه"
             : "ذخیره محصول",
@@ -421,7 +421,7 @@ export function formatMetricValue(value?: number | string, fallback = "—") {
 export function getIdeaStageLabel(item: RavajSearchItem) {
   return (
     ideaStageItems.find((stage) => stage.key === getIdeaStage(item))?.label ??
-    "ایده"
+    "نیاز"
   );
 }
 

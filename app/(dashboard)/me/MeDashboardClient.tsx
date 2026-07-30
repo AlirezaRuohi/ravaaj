@@ -116,7 +116,6 @@ const dashboardFormLoading = () => (
 );
 const ProductSubmitForm = dynamic(() => import("@/components/creator/ProductSubmitForm"), { ssr: false, loading: dashboardFormLoading });
 const NeedSubmitForm = dynamic(() => import("@/components/needs/NeedSubmitForm"), { ssr: false, loading: dashboardFormLoading });
-const IdeaSubmitForm = dynamic(() => import("@/components/creator/IdeaSubmitForm"), { ssr: false, loading: dashboardFormLoading });
 const CampaignSubmitForm = dynamic(() => import("@/components/creator/CampaignSubmitForm"), { ssr: false, loading: dashboardFormLoading });
 const CampaignsDashboardPanel = dynamic(
   () => import("./_components/CampaignsDashboardPanel").then((module) => module.CampaignsDashboardPanel),
@@ -482,11 +481,10 @@ function handleDashboardLinkClick(href: string, event: ReactMouseEvent<HTMLAncho
 const SHORTCUT_META: Record<ShortcutView, { label: string; description: string; icon: LucideIcon; tone: Tone }> = {
   "product-submit": { label: "ثبت محصول", description: "محصول جدید ثبت کن", icon: Box, tone: "emerald" },
   "need-submit": { label: "ثبت نیاز", description: "نیاز جدید ثبت کن", icon: ClipboardList, tone: "violet" },
-  "idea-submit": { label: "ثبت ایده", description: "ایده جدید بساز", icon: Lightbulb, tone: "orange" },
   "hamrahi-submit": { label: "ساخت همراهی", description: "همراهی جدید بساز", icon: Heart, tone: "violet" },
   products: { label: "محصولات من", description: "مدیریت محصول‌ها", icon: Box, tone: "violet" },
   needs: { label: "نیازهای من", description: "نیازهای ثبت‌شده", icon: ClipboardList, tone: "violet" },
-  campaigns: { label: "همراهی‌ها", description: "دعوت‌های همراهی تو", icon: Rocket, tone: "violet" },
+  campaigns: { label: "همراهی‌ها", description: "همراهی‌های ثبت‌شده تو", icon: Rocket, tone: "violet" },
   supports: { label: "حمایت‌های من", description: "حمایت‌ها و پاداش", icon: Heart, tone: "rose" },
   messages: { label: "گفت‌وگوهای من", description: "پیام‌ها و پاسخ‌ها", icon: MessageCircle, tone: "violet" },
   saved: { label: "ذخیره‌شده‌ها", description: "موارد ذخیره‌شده", icon: Bookmark, tone: "sky" },
@@ -820,7 +818,7 @@ function DashboardTabContent({
     case "need-submit":
       return <NeedSubmitForm embedded />;
     case "idea-submit":
-      return <IdeaSubmitForm embedded />;
+      return <NeedSubmitForm embedded />;
     case "hamrahi-submit":
       return <CampaignSubmitForm embedded needSlug={sourceNeedSlug || undefined} />;
     case "for-me":
@@ -1203,7 +1201,7 @@ function ForMeOverviewCards({ metrics }: { metrics: OverviewMetrics | null }) {
   const cards = [
     { title: "محصولات من", value: metrics ? toFa(metrics.products) : "…", detail: "محصول‌هایی که ثبت کرده‌ای", icon: Box, tone: "violet" as Tone, href: "/me?view=products" },
     { title: "نیازهای من", value: metrics ? toFa(metrics.needs) : "…", detail: "نیازهای ثبت‌شده توسط تو", icon: Target, tone: "violet" as Tone, href: "/me?view=needs" },
-    { title: "ایده‌ها و همراهی‌ها", value: metrics ? toFa(metrics.campaigns) : "…", detail: "کمپین‌های همراهی تو", icon: Lightbulb, tone: "orange" as Tone, href: "/me?view=campaigns" },
+    { title: "همراهی‌های من", value: metrics ? toFa(metrics.campaigns) : "…", detail: "همراهی‌های ثبت‌شده توسط تو", icon: Lightbulb, tone: "orange" as Tone, href: "/me?view=campaigns" },
     { title: "پرداخت‌های من", value: metrics ? toFa(metrics.paymentsCount) : "…", detail: `${metrics ? toFa(metrics.paymentsTotal) : "۰"} تومان حمایت موفق`, icon: WalletCards, tone: "emerald" as Tone, href: "/me?view=payments" },
   ];
 
@@ -5613,10 +5611,10 @@ function GiftCodeChip({ code }: { code: string }) {
 const supportFaqItems = [
   { q: "چطور وارد حسابم شوم؟", a: "در صفحه ورود، شماره موبایل یا ایمیلت را وارد کن و کد تأیید ۵ رقمی ارسال‌شده را ثبت کن." },
   { q: "پرداخت‌ها واقعی‌اند؟", a: "درگاه فعلی در محیط غیرعملیاتی اجرا می‌شود و پول بانکی واقعی جابه‌جا نمی‌کند؛ با این حال رسید، تراکنش و گزارش‌ها برای بررسی کامل جریان پرداخت ثبت می‌شوند و در «پرداخت‌ها» دیده می‌شوند." },
-  { q: "چطور محصول، نیاز یا کمپین ثبت کنم؟", a: "از داشبورد، «دسترسی سریع» یا منوی «ساخت و مدیریت» فرمِ ثبت را باز کن. نشانیِ صفحه (لینک) را هم می‌توانی خودت تعیین کنی؛ نامِ فارسی هم پشتیبانی می‌شود." },
+  { q: "چطور محصول، نیاز یا همراهی ثبت کنم؟", a: "از داشبورد، «دسترسی سریع» یا منوی «ساخت و مدیریت» فرمِ ثبت را باز کن. نشانیِ صفحه (لینک) را هم می‌توانی خودت تعیین کنی؛ نامِ فارسی هم پشتیبانی می‌شود." },
   { q: "محصولم را کجا مدیریت کنم؟", a: "در «محصولات من» روی کارت بزن تا صفحهٔ مدیریت باز شود؛ آنجا می‌توانی تصویر/ویدیو را عوض کنی، اطلاعات را کامل کنی و به پیام‌های کاربران پاسخ بدهی یا حذفشان کنی." },
-  { q: "چرا ثبتِ تازه‌ام هنوز عمومی نشده؟", a: "هر محصول/نیاز/کمپینِ تازه اول «در انتظار بررسی» است؛ بعد از تأیید در صفحاتِ عمومی نمایش داده می‌شود. وضعیت را روی کارتِ همان بخش می‌بینی." },
-  { q: "پاداش‌ها و دعوتِ دوستان چطور کار می‌کند؟", a: "با «دعوت دوستان» و کدِ اختصاصی‌ات اعتبار می‌گیری؛ پاداش‌های همراهی هم بعد از موفقیتِ کمپین در «پاداش‌ها» فعال می‌شوند." },
+  { q: "چرا ثبتِ تازه‌ام هنوز عمومی نشده؟", a: "هر محصول، نیاز یا همراهی تازه اول «در انتظار بررسی» است؛ بعد از تأیید در صفحاتِ عمومی نمایش داده می‌شود. وضعیت را روی کارتِ همان بخش می‌بینی." },
+  { q: "پاداش‌ها و دعوتِ دوستان چطور کار می‌کند؟", a: "با «دعوت دوستان» و کدِ اختصاصی‌ات اعتبار می‌گیری؛ پاداش‌های همراهی هم بعد از موفقیت همراهی در «پاداش‌ها» فعال می‌شوند." },
   { q: "آواتار و نام کاربری‌ام را چطور تنظیم کنم؟", a: "از «حساب من» می‌توانی عکس آپلود و قابش را تنظیم کنی، آواتارِ آماده انتخاب کنی یا مخففِ نامت را رویش بگذاری. نام کاربری باید یکتا باشد." },
   { q: "تیکتِ بسته‌شده را چطور دوباره باز کنم؟", a: "کافی است داخلِ همان تیکت یک پیامِ جدید بفرستی؛ تیکت خودکار دوباره «باز» می‌شود و به فهرستِ بازها برمی‌گردد." },
 ];
@@ -5913,7 +5911,7 @@ function SupportDashboardPanel() {
                 options={[
                   { label: "محصولات", value: "products", hint: "ثبت، ویرایش یا انتشار محصول", tone: "violet" },
                   { label: "نیازها", value: "needs", hint: "ثبت نیاز، پاسخ‌ها و اتصال به سازنده", tone: "violet" },
-                  { label: "همراهی‌ها", value: "campaigns", hint: "کمپین، پاداش و گزارش ساخت", tone: "emerald" },
+                  { label: "همراهی‌ها", value: "campaigns", hint: "همراهی، پاداش و گزارش ساخت", tone: "emerald" },
                   { label: "پرداخت و پاداش", value: "payments", hint: "رسید، پرداخت، پاداش و بازگشت وجه", tone: "orange" },
                   { label: "حساب کاربری", value: "account", hint: "ورود، احراز، پروفایل و تنظیمات", tone: "slate" },
                 ]}
@@ -5935,7 +5933,7 @@ function SupportDashboardPanel() {
                 <textarea
                   value={ticketMessage}
                   onChange={(e) => setTicketMessage(e.target.value)}
-                  placeholder="مشکل را کوتاه و دقیق توضیح بده. اگر شماره پیگیری، لینک محصول یا نام کمپین داری اینجا بنویس."
+                  placeholder="مشکل را کوتاه و دقیق توضیح بده. اگر شماره پیگیری، لینک محصول یا نام همراهی داری اینجا بنویس."
                   className="min-h-[150px] w-full resize-none rounded-[22px] border border-violet-100 bg-white p-4 text-sm font-semibold leading-8 text-slate-700 outline-none transition placeholder:text-slate-300 focus:border-violet-300 focus:ring-4 focus:ring-violet-100"
                 />
               </label>
@@ -7025,7 +7023,7 @@ function InviteFriendsDashboardPanel() {
               <p className="mb-2 inline-flex rounded-full bg-violet-50 px-3 py-1.5 text-xs font-black text-violet-700">معرفی رواج</p>
               <h1 className="text-3xl font-black leading-tight text-slate-950 sm:text-4xl">دعوت دوستان</h1>
               <p className="mt-3 max-w-3xl text-sm font-bold leading-8 text-slate-500">
-                رواج را به آدم‌هایی معرفی کن که می‌توانند محصول بسازند، نیاز ثبت کنند یا از ایده‌های خوب حمایت کنند.
+                رواج را به آدم‌هایی معرفی کن که می‌توانند محصول بسازند، نیاز ثبت کنند یا از محصولات خوب حمایت کنند.
               </p>
             </div>
           </div>
@@ -7622,7 +7620,7 @@ function notificationActionLabel(notification: TopbarNotif): string {
   if (view === "reminders") return "مشاهده یادآورها";
   if (view === "campaign-tracking" || notification.entityType === "campaign") return "مشاهده همراهی";
   if (view === "products" || notification.entityType === "product") return "مشاهده محصول";
-  if (view === "needs" || notification.entityType === "need") return "مشاهده نیاز یا ایده";
+  if (view === "needs" || notification.entityType === "need") return "مشاهده نیاز";
   return "مشاهده اعلان";
 }
 

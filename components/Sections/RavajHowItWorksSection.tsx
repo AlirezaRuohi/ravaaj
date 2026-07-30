@@ -1,8 +1,7 @@
 "use client";
 
-import type { HomeSectionConfig } from "@/lib/data/homepage-cms";
 import type { CSSProperties, ElementType } from "react";
-import { Gift, Heart, Rocket, Search, Upload, UsersRound } from "lucide-react";
+import { Lightbulb, MessageCircle, Rocket, Search, Upload, UsersRound } from "lucide-react";
 
 type StepItem = {
   title: string;
@@ -22,36 +21,36 @@ const SECTION_DESCRIPTION_ID = "ravaj-how-it-works-description";
 
 const userSteps: StepItem[] = [
   {
-    title: "کشف کن",
-    description: "محصول، ایده‌ها و نیازهای دیگران را پیدا کن.",
+    title: "محصولات را کشف کن",
+    description: "محصولات مختلف را ببین، بررسی کن و دنبال کن.",
     icon: Search,
   },
   {
-    title: "علاقه‌مند شو",
-    description: "ذخیره کن، نظر بده یا همراه محصولی که دوست داری شو.",
-    icon: Heart,
+    title: "نیازت را مطرح کن",
+    description: "نیازی را که برایش راه‌حل مناسبی پیدا نکرده‌ای با دیگران به اشتراک بگذار.",
+    icon: Lightbulb,
   },
   {
-    title: "امتیاز بگیر",
-    description: "وقتی محصول آماده شد، هدیه همراهی‌ات را دریافت کن.",
-    icon: Gift,
+    title: "در همراهی‌ها شرکت کن",
+    description: "با محصولاتی که برای ساخت، تکمیل یا عرضه به همراه نیاز دارند همراه شو.",
+    icon: UsersRound,
   },
 ];
 
 const makerSteps: StepItem[] = [
   {
-    title: "ثبت و معرفی کن",
-    description: "محصول، ایده یا تجربه اولیه‌ات را در رواج ثبت کن.",
+    title: "محصولت را معرفی کن",
+    description: "محصول آماده یا محصولی را که در مسیر ساخت است در رواج ثبت کن.",
     icon: Upload,
   },
   {
-    title: "بازخورد و همراه جمع کن",
-    description: "دیده شو، بازخورد بگیر و اولین همراهان محصولت را پیدا کن.",
-    icon: UsersRound,
+    title: "بازخورد بگیر",
+    description: "نظر، علاقه و نیاز مخاطبان را بهتر بشناس.",
+    icon: MessageCircle,
   },
   {
-    title: "رونمایی کن و رشد بده",
-    description: "محصولت را رونمایی کن و فروش و بازخورد را بسنج.",
+    title: "همراه پیدا کن",
+    description: "برای ساخت، تکمیل یا عرضه محصولت مخاطب و همراه جذب کن.",
     icon: Rocket,
   },
 ];
@@ -60,11 +59,7 @@ function cn(...classes: Array<string | false | null | undefined>) {
   return classes.filter(Boolean).join(" ");
 }
 
-export default function RavajHowItWorksSectionIconFloat({ config }: { config?: HomeSectionConfig }) {
-  const configuredUsers = config?.items?.filter((item) => item.audience === "user") ?? [];
-  const configuredMakers = config?.items?.filter((item) => item.audience === "maker") ?? [];
-  const displayedUserSteps = configuredUsers.length ? configuredUsers.slice(0, 3).map((item, index) => ({ ...userSteps[index % userSteps.length], title: item.title, description: item.description || userSteps[index % userSteps.length].description })) : userSteps;
-  const displayedMakerSteps = configuredMakers.length ? configuredMakers.slice(0, 3).map((item, index) => ({ ...makerSteps[index % makerSteps.length], title: item.title, description: item.description || makerSteps[index % makerSteps.length].description })) : makerSteps;
+export default function RavajHowItWorksSectionIconFloat() {
   return (
     <section
       id="how-ravaj-works"
@@ -75,19 +70,19 @@ export default function RavajHowItWorksSectionIconFloat({ config }: { config?: H
       itemType="https://schema.org/WebPageElement"
       className="w-full overflow-hidden bg-[#fbfbff] px-4 py-8 sm:px-5 sm:py-9 md:px-6 lg:px-8 xl:py-10"
     >
-      <meta itemProp="name" content={config?.title || "چطور رواج کار می‌کند؟"} />
+      <meta itemProp="name" content="رواج چگونه کار می‌کند؟" />
       <meta
         itemProp="description"
-        content={config?.description || "راهنمای کار با رواج برای کاربران و سازنده‌ها؛ از کشف محصول و همراهی تا ثبت ایده، دریافت بازخورد و رونمایی محصول."}
+        content="دو مسیر روشن برای کاربران و سازنده‌ها؛ از کشف محصول، ثبت نیاز و مشارکت در همراهی‌ها تا معرفی محصول، دریافت بازخورد و پیدا کردن همراه."
       />
       <meta itemProp="mainEntity" content="فرآیند کار با رواج برای کاربران و سازنده‌ها" />
       <div className="mx-auto w-full max-w-[1900px]">
         <header className="mb-6 text-center md:mb-7 xl:mb-8">
           <h2 id={SECTION_TITLE_ID} itemProp="headline" className="text-[25px] font-black leading-tight tracking-tight text-slate-950 sm:text-[29px] md:text-[34px] xl:text-[38px]">
-            {config?.title || "چطور رواج کار می‌کند؟"}
+            رواج چگونه کار می‌کند؟
           </h2>
           <p id={SECTION_DESCRIPTION_ID} itemProp="description" className="sr-only">
-            {config?.description || "در رواج کاربران محصول‌ها، ایده‌ها و نیازها را کشف می‌کنند و سازنده‌ها محصول یا ایده خود را ثبت می‌کنند، بازخورد می‌گیرند و برای رونمایی و رشد آماده می‌شوند."}
+            دو مسیر روشن برای کاربران و سازنده‌ها؛ از کشف محصول، ثبت نیاز و مشارکت در همراهی‌ها تا معرفی محصول، دریافت بازخورد و پیدا کردن همراه.
           </p>
         </header>
 
@@ -95,7 +90,7 @@ export default function RavajHowItWorksSectionIconFloat({ config }: { config?: H
           <ProcessGroup
             className="order-2 xl:order-1"
             label="سازنده‌ها"
-            steps={displayedMakerSteps}
+            steps={makerSteps}
             animationOffset={3}
           />
 
@@ -107,7 +102,7 @@ export default function RavajHowItWorksSectionIconFloat({ config }: { config?: H
           <ProcessGroup
             className="order-1 xl:order-3"
             label="کاربران"
-            steps={displayedUserSteps}
+            steps={userSteps}
             animationOffset={0}
           />
         </div>
@@ -176,8 +171,8 @@ function ProcessGroup({
   const descriptionId = `ravaj-how-${groupId}-description`;
   const processDescription =
     label === "سازنده‌ها"
-      ? "مسیر سازنده‌ها در رواج؛ از ثبت محصول یا ایده تا دریافت بازخورد، جذب همراه و رونمایی محصول."
-      : "مسیر کاربران در رواج؛ از کشف محصول و نیاز تا همراهی، نظر دادن و دریافت هدیه همراهی.";
+      ? "مسیر سازنده‌ها در رواج؛ از معرفی محصول تا دریافت بازخورد و پیدا کردن همراه برای ساخت، تکمیل یا عرضه."
+      : "مسیر کاربران در رواج؛ از کشف محصول و ثبت نیاز تا مشارکت در همراهی‌های منتخب.";
 
   return (
     <div

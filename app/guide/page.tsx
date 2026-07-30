@@ -24,7 +24,7 @@ import { serializeJsonLd } from "@/lib/seo/json-ld";
 export const metadata: Metadata = {
   title: "راهنمای رواج",
   description:
-    "راهنمای کامل و مرحله‌به‌مرحله رواج برای ثبت‌نام، ثبت ایده، ثبت محصول، ساخت کمپین، گفت‌وگو، همراهی با محصولات، پرداخت‌ها و مدیریت فعالیت‌ها.",
+    "راهنمای کامل و مرحله‌به‌مرحله رواج برای ثبت‌نام، ثبت نیاز، ثبت محصول، ساخت همراهی، گفت‌وگو، همراهی با محصولات، پرداخت‌ها و مدیریت فعالیت‌ها.",
   alternates: {
     canonical: "/guide",
   },
@@ -68,8 +68,8 @@ const guideCards: GuideCard[] = [
     tone: "green",
   },
   {
-    title: "ثبت ایده",
-    description: "ایده‌ات را ثبت کن و با بازخورد کاربران بهترش کن.",
+    title: "ثبت نیاز",
+    description: "نیازت را ثبت کن تا دیگران درباره آن نظر بدهند و همراه شوند.",
     icon: Lightbulb,
     href: "/guide/needs",
     steps: "۷ مرحله",
@@ -84,16 +84,16 @@ const guideCards: GuideCard[] = [
     tone: "blue",
   },
   {
-    title: "ثبت کمپین",
-    description: "کمپین بساز و از همراهی کاربران برای محصول یا ایده بهره‌مند شو.",
+    title: "ثبت همراهی",
+    description: "همراهی بساز و از همراهی کاربران برای محصول خود بهره‌مند شو.",
     icon: Rocket,
     href: "/guide/hamrahi",
     steps: "۱۰ مرحله",
     tone: "rose",
   },
   {
-    title: "مدیریت کمپین",
-    description: "کمپین‌های فعال را مدیریت کن و عملکردشان را ببین.",
+    title: "مدیریت همراهی",
+    description: "همراهی‌های فعال را مدیریت کن و عملکردشان را ببین.",
     icon: BarChart3,
     href: "/guide/campaign-management",
     steps: "۷ مرحله",
@@ -140,7 +140,7 @@ const jsonLd = {
   "@type": "WebPage",
   name: "راهنمای رواج",
   description:
-    "راهنمای کامل و مرحله‌به‌مرحله رواج برای شروع، ثبت محصول، ثبت کمپین، گفت‌وگو، پرداخت و مدیریت فعالیت‌ها.",
+    "راهنمای کامل و مرحله‌به‌مرحله رواج برای شروع، ثبت محصول، ثبت همراهی، گفت‌وگو، پرداخت و مدیریت فعالیت‌ها.",
   inLanguage: "fa-IR",
   isPartOf: {
     "@type": "WebSite",
@@ -233,7 +233,7 @@ export default function GuidePage() {
             </h1>
 
             <p className="mx-auto mt-4 max-w-2xl text-sm leading-7 text-slate-600 sm:mt-6 sm:text-base md:text-lg md:leading-8 lg:mx-0">
-              هر چیزی که برای شروع در رواج نیاز داری، اینجا قدم‌به‌قدم یاد بگیر. از ثبت‌نام و ثبت ایده تا ساخت کمپین، گفت‌وگو، پرداخت و مدیریت فعالیت‌ها.
+              هر چیزی که برای شروع در رواج نیاز داری، اینجا قدم‌به‌قدم یاد بگیر. از ثبت‌نام و ثبت نیاز تا ساخت همراهی، گفت‌وگو، پرداخت و مدیریت فعالیت‌ها.
             </p>
 
             <div className="mt-6 flex flex-wrap justify-center gap-2.5 sm:mt-8 sm:gap-3 lg:justify-start">

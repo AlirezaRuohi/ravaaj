@@ -22,7 +22,7 @@ const HERO_IMAGE_SRC = "/images/errors/403.webp";
 const usefulPages = [
   {
     title: "محصولات",
-    description: "کشف محصولات ایرانی جدید",
+    description: "کشف محصولات تازه",
     action: "مشاهده محصولات",
     href: "/products",
     tone: "purple" as const,
@@ -37,9 +37,9 @@ const usefulPages = [
     imageSrc: "/images/illustrations/wishes.webp",
   },
   {
-    title: "ایده‌هایی که می‌توانند محصول شوند",
-    description: "ایده‌ها و فرصت‌های جذاب در حال رشد را ببین",
-    action: "دیدن ایده‌ها",
+    title: "همراهی با محصولات",
+    description: "محصولاتی را ببین که برای ساخت، تکمیل یا عرضه همراه می‌خواهند",
+    action: "دیدن همراهی‌ها",
     href: "/needs",
     tone: "purple" as const,
     imageSrc: "/images/illustrations/needs.webp",

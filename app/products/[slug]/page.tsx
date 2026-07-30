@@ -5,6 +5,7 @@ import { getSessionUserId } from "@/lib/auth/session";
 import { decodeSlug } from "@/lib/slugify";
 import { notFound, permanentRedirect } from "next/navigation";
 import { prisma } from "@/lib/db/prisma";
+import { serializeJsonLd } from "@/lib/seo/json-ld";
 
 export const dynamic = "force-dynamic";
 
@@ -64,11 +65,47 @@ export default async function ProductPage({ params }: ProductPageProps) {
     userId ? getEntityState(userId, "product", slug) : Promise.resolve(undefined),
   ]);
 
+  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://rawag.ir").replace(/\/$/, "");
+  const productUrl = `${siteUrl}/products/${encodeURIComponent(product.slug)}`;
+  const structuredData = {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Product",
+        "@id": `${productUrl}#product`,
+        name: product.name,
+        description: product.description || product.tagline,
+        category: product.category,
+        url: productUrl,
+        image: product.gallery.map((image) => image.src).filter(Boolean),
+        brand: product.creator.name
+          ? { "@type": "Brand", name: product.creator.name }
+          : undefined,
+        additionalProperty: [
+          { "@type": "PropertyValue", name: "وضعیت محصول", value: product.status },
+          { "@type": "PropertyValue", name: "نوع محصول", value: product.kind },
+        ],
+      },
+      {
+        "@type": "BreadcrumbList",
+        "@id": `${productUrl}#breadcrumb`,
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "رواج", item: siteUrl },
+          { "@type": "ListItem", position: 2, name: "محصولات", item: `${siteUrl}/products` },
+          { "@type": "ListItem", position: 3, name: product.name, item: productUrl },
+        ],
+      },
+    ],
+  };
+
   return (
-    <RavajProductDetailPage
-      key={product.slug}
-      product={product}
-      initialInteraction={{ state, counts, loggedIn: Boolean(userId) }}
-    />
+    <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(structuredData) }} />
+      <RavajProductDetailPage
+        key={product.slug}
+        product={product}
+        initialInteraction={{ state, counts, loggedIn: Boolean(userId) }}
+      />
+    </>
   );
 }

@@ -21,7 +21,7 @@ import Link from "next/link";
 export const metadata: Metadata = {
   title: "صفحه پیدا نشد | رواج",
   description:
-    "این مسیر هنوز در رواج ساخته نشده یا صفحه موردنظر جابه‌جا شده است. از مسیرهای پیشنهادی به کشف محصولات، نیازها و ایده‌ها برگردید.",
+    "این مسیر هنوز در رواج ساخته نشده یا صفحه موردنظر جابه‌جا شده است. از مسیرهای پیشنهادی به کشف محصولات، نیازها و همراهی‌ها برگردید.",
   robots: {
     index: false,
     follow: false,
@@ -60,7 +60,7 @@ const HERO_IMAGE_SRC = "/images/errors/404.webp";
 const suggestedRoutes = [
   {
     title: "محصولات تازه",
-    description: "کشف محصولات ایرانی جدید و محبوب کاربران",
+    description: "کشف محصولات تازه و محبوب کاربران",
     action: "مشاهده محصولات",
     href: "/products",
     tone: "purple" as const,
@@ -75,9 +75,9 @@ const suggestedRoutes = [
     imageSrc: "/images/illustrations/wishes.webp",
   },
   {
-    title: "ایده‌هایی که می‌توانند محصول شوند",
-    description: "ایده‌ها و پروتوتایپ‌های جذاب در حال رشد را ببین",
-    action: "دیدن ایده‌ها",
+    title: "همراهی با محصولات",
+    description: "محصولاتی را ببین که برای ساخت، تکمیل یا عرضه همراه می‌خواهند",
+    action: "دیدن همراهی‌ها",
     href: "/needs",
     tone: "purple" as const,
     imageSrc: "/images/illustrations/needs.webp",
@@ -140,7 +140,7 @@ export default function NotFound() {
             <p className="mx-auto mt-4 max-w-[470px] text-[15px] font-medium leading-8 text-slate-500 sm:text-base lg:text-[17px] xl:mx-0 xl:text-base">
               شاید صفحه جابه‌جا شده، حذف شده یا هنوز آماده انتشار نیست.
               <br className="hidden sm:block" />
-              اما می‌توانی از همین‌جا دوباره وارد مسیر کشف محصولات و ایده‌ها شوی.
+              اما می‌توانی از همین‌جا دوباره وارد مسیر کشف محصولات و همراهی‌ها شوی.
             </p>
 
             <div dir="ltr" className="mx-auto mt-7 grid max-w-[650px] gap-4 sm:grid-cols-2 xl:mx-0">

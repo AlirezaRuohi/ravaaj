@@ -1,90 +1,42 @@
-import type { Metadata, Viewport } from "next";
-import type { ReactNode } from "react";
-
 import RavajFooter from "@/components/layout/Footer";
 import RavajHeader from "@/components/layout/PublicHeader";
 import { serializeJsonLd } from "@/lib/seo/json-ld";
+import type { Metadata, Viewport } from "next";
+import type { ReactNode } from "react";
 
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://rawag.ir";
-const pagePath = "/needs";
-const pageUrl = `${siteUrl}${pagePath}`;
-const ogImage = "/images/og/needs.png";
-
-const pageTitle = "نیازهای رواج | کاش یکی می‌ساخت";
+const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://rawag.ir").replace(/\/$/, "");
+const PAGE_PATH = "/needs";
+const PAGE_URL = `${SITE_URL}${PAGE_PATH}`;
+const OG_IMAGE = "/images/og/needs.png";
+const pageTitle = "نیازها | ثبت و بررسی نیازهای واقعی — رواج";
 const pageDescription =
-  "در صفحه نیازهای رواج، درخواست‌ها و نیازهایی را ببین که کاربران دوست دارند توسط سازنده‌ها به محصول واقعی تبدیل شوند؛ نیازت را ثبت کن یا از ایده‌های قابل ساخت حمایت کن.";
+  "نیازهای ثبت‌شده در رواج را ببینید و درباره آن‌ها نظر بدهید؛ اگر برای مسئله یا خواسته‌ای راه‌حل مناسبی پیدا نکرده‌اید، نیاز خود را ثبت کنید.";
 
 export const metadata: Metadata = {
-  metadataBase: new URL(siteUrl),
+  metadataBase: new URL(SITE_URL),
   applicationName: "رواج",
-  title: {
-    default: pageTitle,
-    template: "%s | رواج",
-  },
+  title: pageTitle,
   description: pageDescription,
-  keywords: [
-    "رواج",
-    "نیازهای رواج",
-    "کاش یکی می‌ساخت",
-    "ثبت نیاز",
-    "درخواست محصول",
-    "ایده محصول",
-    "ایده‌های قابل ساخت",
-    "محصول ایرانی",
-    "سازنده ایرانی",
-    "ساخت محصول",
-    "نیاز کاربران",
-    "حل مسئله",
-    "پیشنهاد محصول",
-    "ایده استارتاپی",
-    "بازار نیازها",
-  ],
-  alternates: {
-    canonical: pagePath,
-  },
+  keywords: ["رواج", "نیازهای رواج", "ثبت نیاز", "نیاز کاربران", "درخواست محصول", "حل مسئله"],
+  alternates: { canonical: PAGE_PATH },
   openGraph: {
     title: pageTitle,
     description: pageDescription,
-    url: pageUrl,
+    url: PAGE_PATH,
     siteName: "رواج",
     locale: "fa_IR",
     type: "website",
-    images: [
-      {
-        url: ogImage,
-        width: 1200,
-        height: 630,
-        alt: "صفحه نیازهای رواج برای ثبت نیاز و تبدیل ایده‌ها به محصول",
-      },
-    ],
+    images: [{ url: OG_IMAGE, width: 1200, height: 630, alt: "ثبت و بررسی نیازها در رواج" }],
   },
-  twitter: {
-    card: "summary_large_image",
-    title: pageTitle,
-    description: pageDescription,
-    images: [ogImage],
-  },
+  twitter: { card: "summary_large_image", title: pageTitle, description: pageDescription, images: [OG_IMAGE] },
   robots: {
     index: true,
     follow: true,
-    googleBot: {
-      index: true,
-      follow: true,
-      "max-snippet": -1,
-      "max-image-preview": "large",
-      "max-video-preview": -1,
-    },
+    googleBot: { index: true, follow: true, "max-snippet": -1, "max-image-preview": "large", "max-video-preview": -1 },
   },
   creator: "رواج",
   publisher: "رواج",
-  category: "product ideas",
-  classification: "User needs and product ideas",
-  referrer: "origin-when-cross-origin",
-  formatDetection: {
-    email: false,
-    address: false,
-    telephone: false,
-  },
+  category: "user needs",
 };
 
 export const viewport: Viewport = {
@@ -95,178 +47,36 @@ export const viewport: Viewport = {
   colorScheme: "light",
 };
 
-const organizationSchema = {
+const structuredData = {
   "@context": "https://schema.org",
-  "@type": "Organization",
-  "@id": `${siteUrl}#organization`,
-  name: "رواج",
-  url: siteUrl,
-  logo: `${siteUrl}/images/logo.png`,
-};
-
-const websiteSchema = {
-  "@context": "https://schema.org",
-  "@type": "WebSite",
-  "@id": `${siteUrl}#website`,
-  name: "رواج",
-  url: siteUrl,
-  inLanguage: "fa-IR",
-  publisher: {
-    "@id": `${siteUrl}#organization`,
-  },
-};
-
-const webPageSchema = {
-  "@context": "https://schema.org",
-  "@type": ["WebPage", "CollectionPage"],
-  "@id": `${pageUrl}#webpage`,
-  url: pageUrl,
-  name: pageTitle,
-  headline: "کاش یکی می‌ساخت",
-  description: pageDescription,
-  inLanguage: "fa-IR",
-  isPartOf: {
-    "@id": `${siteUrl}#website`,
-  },
-  publisher: {
-    "@id": `${siteUrl}#organization`,
-  },
-  primaryImageOfPage: {
-    "@type": "ImageObject",
-    url: `${siteUrl}${ogImage}`,
-    width: 1200,
-    height: 630,
-  },
-  about: [
-    "ثبت نیاز کاربران",
-    "ایده‌های قابل ساخت",
-    "درخواست محصول",
-    "تبدیل نیاز به محصول",
-    "همکاری کاربر و سازنده",
-  ],
-  potentialAction: [
+  "@graph": [
     {
-      "@type": "CreateAction",
-      name: "ثبت نیاز جدید",
-      target: `${pageUrl}#submit-need`,
+      "@type": ["WebPage", "CollectionPage"],
+      "@id": `${PAGE_URL}#webpage`,
+      url: PAGE_URL,
+      name: pageTitle,
+      description: pageDescription,
+      inLanguage: "fa-IR",
+      isPartOf: { "@type": "WebSite", "@id": `${SITE_URL}#website`, name: "رواج", url: SITE_URL },
+      about: ["ثبت نیاز کاربران", "بررسی نیازهای واقعی", "درخواست راه‌حل یا محصول"],
     },
     {
-      "@type": "ViewAction",
-      name: "مشاهده نیازهای قابل ساخت",
-      target: pageUrl,
+      "@type": "BreadcrumbList",
+      "@id": `${PAGE_URL}#breadcrumb`,
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "رواج", item: SITE_URL },
+        { "@type": "ListItem", position: 2, name: "نیازها", item: PAGE_URL },
+      ],
     },
   ],
 };
 
-const itemListSchema = {
-  "@context": "https://schema.org",
-  "@type": "ItemList",
-  "@id": `${pageUrl}#need-types`,
-  name: "دسته‌های نیاز در رواج",
-  description:
-    "نمونه دسته‌هایی از نیازها و درخواست‌هایی که می‌توانند در رواج ثبت شوند و به محصول واقعی تبدیل شوند.",
-  itemListElement: [
-    {
-      "@type": "ListItem",
-      position: 1,
-      name: "نیازهای روزمره کاربران",
-      description: "مسئله‌ها و درخواست‌هایی که کاربران دوست دارند برایشان یک راه‌حل یا محصول ساخته شود.",
-    },
-    {
-      "@type": "ListItem",
-      position: 2,
-      name: "ایده‌های قابل ساخت",
-      description: "ایده‌هایی که سازنده‌ها می‌توانند بررسی کنند و از آن‌ها محصول یا سرویس بسازند.",
-    },
-    {
-      "@type": "ListItem",
-      position: 3,
-      name: "درخواست‌های محصول ایرانی",
-      description: "درخواست‌هایی برای ساخت ابزار، سرویس یا محصولی که برای بازار ایران کاربرد دارد.",
-    },
-  ],
-};
-
-const breadcrumbSchema = {
-  "@context": "https://schema.org",
-  "@type": "BreadcrumbList",
-  "@id": `${pageUrl}#breadcrumb`,
-  itemListElement: [
-    {
-      "@type": "ListItem",
-      position: 1,
-      name: "رواج",
-      item: siteUrl,
-    },
-    {
-      "@type": "ListItem",
-      position: 2,
-      name: "نیازها",
-      item: pageUrl,
-    },
-  ],
-};
-
-const faqSchema = {
-  "@context": "https://schema.org",
-  "@type": "FAQPage",
-  "@id": `${pageUrl}#faq`,
-  inLanguage: "fa-IR",
-  mainEntity: [
-    {
-      "@type": "Question",
-      name: "صفحه نیازهای رواج برای چیست؟",
-      acceptedAnswer: {
-        "@type": "Answer",
-        text: "صفحه نیازهای رواج جایی است برای ثبت، مشاهده و بررسی نیازهایی که کاربران دوست دارند توسط سازنده‌ها به محصول واقعی تبدیل شوند.",
-      },
-    },
-    {
-      "@type": "Question",
-      name: "چه نیازی را می‌توانم در رواج ثبت کنم؟",
-      acceptedAnswer: {
-        "@type": "Answer",
-        text: "هر نیاز، مسئله یا درخواست محصولی که فکر می‌کنی می‌تواند برای کاربران دیگر هم مفید باشد، می‌تواند به‌عنوان ایده قابل ساخت ثبت شود.",
-      },
-    },
-    {
-      "@type": "Question",
-      name: "سازنده‌ها از نیازهای ثبت‌شده چه استفاده‌ای می‌کنند؟",
-      acceptedAnswer: {
-        "@type": "Answer",
-        text: "سازنده‌ها می‌توانند نیازهای کاربران را ببینند، تقاضا را بهتر بفهمند و بر اساس نیازهای واقعی، محصول یا سرویس قابل ارائه بسازند.",
-      },
-    },
-  ],
-};
-
-const structuredData = [
-  organizationSchema,
-  websiteSchema,
-  webPageSchema,
-  itemListSchema,
-  breadcrumbSchema,
-  faqSchema,
-];
-
-type NeedsLayoutProps = {
-  children: ReactNode;
-};
-
-export default function NeedsLayout({ children }: NeedsLayoutProps) {
+export default function NeedsLayout({ children }: { children: ReactNode }) {
   return (
-    <section
-      dir="rtl"
-      className="relative min-h-screen bg-[#f9f7fe] text-[#151126]"
-    >
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{
-          __html: serializeJsonLd(structuredData),
-        }}
-      />
+    <section dir="rtl" className="relative min-h-screen bg-[#f9f7fe] text-[#151126]">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(structuredData) }} />
       <RavajHeader />
-      <div className="relative z-10 pt-10">{children}</div>
+      <main className="relative z-10 pt-10">{children}</main>
       <RavajFooter showCta={false} showNeedsCta />
     </section>
   );

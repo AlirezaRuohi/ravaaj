@@ -98,7 +98,7 @@ const navigationGroups = [
   { label: "تعریف‌ها و پذیرش", href: "#section-1", icon: BookOpen },
   { label: "کاربران و حساب کاربری", href: "#section-4", icon: User },
   { label: "ثبت و انتشار محصول", href: "#section-8", icon: Package },
-  { label: "همراهی و کمپین‌ها", href: "#section-12", icon: Megaphone },
+  { label: "همراهی‌ها", href: "#section-12", icon: Megaphone },
   { label: "پرداخت‌ها و کارمزدها", href: "#section-14", icon: Wallet },
   { label: "بازگشت وجه و شکایت", href: "#section-18", icon: RefreshCw },
   { label: "محتوا و مالکیت فکری", href: "#section-20", icon: FileText },
@@ -549,7 +549,7 @@ export default function TermsPage() {
               <p className="mt-2 text-[13px] leading-7 text-slate-600 sm:text-sm sm:leading-8 lg:text-base">
                 رواج از موفقیت سالم سازنده، اعتماد کاربر و رشد واقعی محصول
                 درآمد می‌گیرد؛ نه از ابهام، اجبار، وعده سود، فروش داده شخصی یا
-                شکست کمپین‌ها.
+                ناموفق‌شدن همراهی‌ها.
               </p>
             </div>
           </div>

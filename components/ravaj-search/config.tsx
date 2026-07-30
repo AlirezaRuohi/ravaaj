@@ -81,7 +81,7 @@ export const contentTypes: ContentTypeItem[] = [
     label: "همه",
     singular: "نتیجه",
     icon: LayoutGrid,
-    description: "محصول، ایده و دعوت‌های همراهی",
+    description: "محصول، نیاز و همراهی",
   },
   {
     key: "products",
@@ -92,23 +92,23 @@ export const contentTypes: ContentTypeItem[] = [
   },
   {
     key: "ideas",
-    label: "ایده‌ها",
-    singular: "ایده",
+    label: "نیازها",
+    singular: "نیاز",
     icon: Lightbulb,
-    description: "ایده، دمو، ماکاپ و آماده تست",
+    description: "نیازها و مسئله‌های ثبت‌شده کاربران",
   },
   {
     key: "campaigns",
-    label: "کمپین‌ها",
-    singular: "کمپین",
+    label: "همراهی‌ها",
+    singular: "همراهی",
     icon: TrendingUp,
-    description: "دعوت به همراهی، پاداش و تحویل",
+    description: "مشارکت در ساخت، تکمیل یا عرضه محصول",
   },
 ];
 
 export const ideaStageItems: { key: IdeaStageKey; label: string }[] = [
   { key: "all", label: "همه" },
-  { key: "raw", label: "ایده خام" },
+  { key: "raw", label: "مرحله اولیه" },
   { key: "mockup", label: "ماکاپ" },
   { key: "prototype", label: "پروتوتایپ" },
   { key: "testable", label: "قابل تست" },
@@ -217,22 +217,22 @@ export const commonReceptionItems: { key: CommonReceptionKey; label: string }[] 
 
 export const quickSearchesByType: Record<ContentTypeKey, string[]> = {
   all: [
-    "محصولات ایرانی",
-    "ایده قابل تست",
-    "دعوت فعال",
+    "محصولات تازه",
+    "نیاز قابل بررسی",
+    "همراهی فعال",
     "دموی محصول",
     "ابزار مدیریت پروژه",
   ],
   products: quickSearches,
   ideas: [
-    "ایده قابل تست",
+    "نیاز قابل بررسی",
     "ماکاپ محصول",
     "پروتوتایپ آماده",
-    "همراهی با ایده",
-    "ایده نزدیک لانچ",
+    "همراهی با محصول",
+    "محصول نزدیک عرضه",
   ],
   campaigns: [
-    "دعوت فعال",
+    "همراهی فعال",
     "همراهی نزدیک هدف",
     "پاداش ویژه",
     "تحویل نزدیک",
@@ -242,21 +242,21 @@ export const quickSearchesByType: Record<ContentTypeKey, string[]> = {
 
 export const sidebarPopularByType: Record<ContentTypeKey, string[]> = {
   all: [
-    "محصول ایرانی آماده استفاده",
-    "ایده قابل تست",
-    "دعوت به همراهی فعال",
+    "محصول آماده استفاده",
+    "نیاز قابل بررسی",
+    "همراهی فعال",
     "دموی محصول تازه",
   ],
   products: sidebarPopular,
   ideas: [
-    "ایده قابل اعتبارسنجی",
-    "پروتوتایپ ایرانی",
-    "ایده آماده کمپین",
+    "نیاز پرتعامل",
+    "نیاز دارای نمونه اولیه",
+    "نیاز آماده بررسی",
     "دموی محصول تازه",
   ],
   campaigns: [
-    "دعوت‌های فعال",
-    "دعوت‌های موفق‌شده",
+    "همراهی‌های فعال",
+    "همراهی‌های موفق",
     "تحویل نزدیک",
     "پاداش‌های همراهی",
   ],
