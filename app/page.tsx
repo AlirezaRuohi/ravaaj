@@ -105,6 +105,26 @@ const structuredData = {
 
 export const dynamic = "force-dynamic";
 
+function HomeSectionTransition({
+  from,
+  via,
+  to,
+}: {
+  from: string;
+  via: string;
+  to: string;
+}) {
+  return (
+    <div
+      aria-hidden="true"
+      className="pointer-events-none -my-px h-10 w-full sm:h-14 lg:h-16"
+      style={{
+        backgroundImage: `linear-gradient(180deg, ${from} 0%, ${via} 52%, ${to} 100%)`,
+      }}
+    />
+  );
+}
+
 async function getInitialHomeNeeds(): Promise<ApiNeedItem[]> {
   try {
     const rows = await dbListNeeds();
@@ -182,12 +202,17 @@ export default async function Home() {
       <RavajHeader />
       <main>
         <RavajHeroBanner visualSrc={cms.hero?.visualSrc} />
+        <HomeSectionTransition from="#ffffff" via="#fdfcff" to="#fbfbff" />
         <HomeCmsHighlightsSection todayItems={cms.todayItems} promotions={cms.promotions} />
+        <HomeSectionTransition from="#fbfbff" via="#faf9fe" to="#f8f7fc" />
         <RecommendedProductsSection />
+        <HomeSectionTransition from="#f8f7fc" via="#faf9fe" to="#fbfbff" />
         {cms.sections.categories.visible !== false ? <DasteBandiSection config={cms.sections.categories} /> : null}
         <UpcomingLaunchesSection />
+        <HomeSectionTransition from="#fbfbff" via="#fdfcff" to="#ffffff" />
         <HamrahiHighlightsSection items={initialHamrahi} />
         <KashYekiMisakhtSection initialNeeds={initialNeeds} />
+        <HomeSectionTransition from="#ffffff" via="#fdfcff" to="#fbfbff" />
         {cms.sections.howItWorks.visible !== false ? <RavajHowItWorksSection /> : null}
         {cms.sections.promoCards.visible !== false ? <RavajPromoCardsSection config={cms.sections.promoCards} /> : null}
         <HomeCommunityStatsSection stats={cms.communityStats} config={cms.sections.community} />
