@@ -2,7 +2,7 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 const source = `
-const VERSION = "rawag-public-v4";
+const VERSION = "rawag-public-v5";
 const STATIC_CACHE = VERSION + "-static";
 const OFFLINE_URL = "/offline";
 const CORE_ASSETS = [
@@ -63,7 +63,9 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  if (request.mode === "navigate") {
+  const acceptsHtml = request.headers.get("accept")?.includes("text/html") ?? false;
+
+  if (request.mode === "navigate" && acceptsHtml) {
     if (isPrivatePath(url.pathname)) return;
 
     event.respondWith(
@@ -72,7 +74,7 @@ self.addEventListener("fetch", (event) => {
         if (cachedOffline) return cachedOffline;
 
         return new Response(
-          "<!doctype html><html lang='fa' dir='rtl'><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>اتصال اینترنت قطع است | رواج</title><body style='font-family:Tahoma,Arial,sans-serif;text-align:center;padding:48px 20px;background:#faf8ff;color:#24163d'><h1>اتصال اینترنت قطع است</h1><p>پس از برقراری اتصال، صفحه را دوباره بارگذاری کن.</p><button onclick='location.reload()' style='border:0;border-radius:14px;background:#6d28d9;color:white;padding:12px 20px;font:inherit'>تلاش دوباره</button></body></html>",
+          "<!doctype html><html lang='fa' dir='rtl'><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>اتصال اینترنت برقرار نیست | رواج</title><body style='font-family:Tahoma,Arial,sans-serif;text-align:center;padding:48px 20px;background:#faf8ff;color:#24163d'><h1>اتصال اینترنت برقرار نیست</h1><p>اتصال دستگاهت را بررسی کن و دوباره تلاش کن.</p><button onclick='location.reload()' style='border:0;border-radius:14px;background:#6d28d9;color:white;padding:12px 20px;font:inherit'>بررسی دوباره</button></body></html>",
           { headers: { "Content-Type": "text/html; charset=utf-8" } }
         );
       })

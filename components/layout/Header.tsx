@@ -357,12 +357,11 @@ export default function RavajHeader({
         ? Math.min(1, Math.max(0, window.scrollY / maximumScroll))
         : 0;
       const percentage = Math.round(progress * 100);
-      const transform = `scaleX(${progress})`;
       const opacity = maximumScroll > 4 ? "1" : "0";
 
       for (const bar of [desktopScrollProgressRef.current, mobileScrollProgressRef.current]) {
         if (!bar) continue;
-        bar.style.transform = transform;
+        bar.style.setProperty("--ravaj-scroll-progress", String(progress));
         bar.setAttribute("aria-valuenow", String(percentage));
       }
 
@@ -591,9 +590,26 @@ export default function RavajHeader({
           height: 0;
         }
 
+        @keyframes ravajScrollProgress {
+          from { transform: scaleX(0); }
+          to { transform: scaleX(1); }
+        }
+
         .ravaj-scroll-progress-fill {
+          --ravaj-scroll-progress: 0;
+          transform: scaleX(var(--ravaj-scroll-progress));
           transform-origin: right center;
           will-change: transform;
+        }
+
+        @supports (animation-timeline: scroll()) {
+          .ravaj-scroll-progress-fill {
+            animation-name: ravajScrollProgress;
+            animation-duration: 1ms;
+            animation-timing-function: linear;
+            animation-fill-mode: both;
+            animation-timeline: scroll(root block);
+          }
         }
 
         @media (min-width: 1120px) and (max-width: 1199px) {
@@ -730,7 +746,7 @@ export default function RavajHeader({
               {showScrollProgress ? (
                 <div
                   ref={desktopScrollProgressTrackRef}
-                  className="pointer-events-none absolute inset-x-1 -bottom-2 h-[4px] overflow-hidden rounded-full bg-[#EDE9FE]/90 shadow-[inset_0_1px_2px_rgba(76,29,149,.10)] transition-opacity duration-200"
+                  className="pointer-events-none absolute inset-x-0 -top-[10px] h-[5px] overflow-hidden rounded-full border border-white/90 bg-[linear-gradient(90deg,rgba(237,233,254,.72),rgba(221,214,254,.96),rgba(237,233,254,.72))] shadow-[0_5px_18px_rgba(109,40,217,.16),inset_0_1px_2px_rgba(76,29,149,.12)] transition-opacity duration-200"
                 >
                   <div
                     ref={desktopScrollProgressRef}
@@ -739,7 +755,7 @@ export default function RavajHeader({
                     aria-valuemin={0}
                     aria-valuemax={100}
                     aria-valuenow={0}
-                    className="ravaj-scroll-progress-fill relative h-full w-full scale-x-0 rounded-full bg-gradient-to-l from-[#5B21B6] via-[#7C3AED] to-[#A78BFA] shadow-[0_0_12px_rgba(109,40,217,.55)]"
+                    className="ravaj-scroll-progress-fill relative h-full w-full rounded-full bg-gradient-to-l from-[#4C1D95] via-[#7C3AED] to-[#C4B5FD] shadow-[0_0_14px_rgba(109,40,217,.68)]"
                   />
                 </div>
               ) : null}
@@ -921,12 +937,12 @@ export default function RavajHeader({
             {showScrollProgress ? (
               <div
                 ref={mobileScrollProgressTrackRef}
-                className="pointer-events-none absolute inset-x-4 bottom-[3px] h-[3px] overflow-hidden rounded-full bg-[#EDE9FE]/90 shadow-[inset_0_1px_2px_rgba(76,29,149,.10)] transition-opacity duration-200 lg:hidden"
+                className="pointer-events-none absolute inset-x-4 top-[3px] h-[4px] overflow-hidden rounded-full border border-white/80 bg-[#EDE9FE]/95 shadow-[0_4px_14px_rgba(109,40,217,.14),inset_0_1px_2px_rgba(76,29,149,.10)] transition-opacity duration-200 lg:hidden"
               >
                 <div
                   ref={mobileScrollProgressRef}
                   aria-hidden="true"
-                  className="ravaj-scroll-progress-fill relative h-full w-full scale-x-0 rounded-full bg-gradient-to-l from-[#5B21B6] via-[#7C3AED] to-[#A78BFA] shadow-[0_0_10px_rgba(109,40,217,.52)]"
+                  className="ravaj-scroll-progress-fill relative h-full w-full rounded-full bg-gradient-to-l from-[#4C1D95] via-[#7C3AED] to-[#C4B5FD] shadow-[0_0_12px_rgba(109,40,217,.62)]"
                 />
               </div>
             ) : null}

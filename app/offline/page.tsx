@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
+import { ResilientImage } from "@/components/media/ResilientImage";
 
 export const metadata: Metadata = {
-  title: "اتصال اینترنت قطع است | رواج",
+  title: "اتصال اینترنت برقرار نیست | رواج",
   description: "صفحه آفلاین رواج برای زمانی که اتصال اینترنت در دسترس نیست.",
   robots: { index: false, follow: false },
 };
@@ -10,17 +11,24 @@ const offlineScript = `
 (() => {
   const retryButton = document.getElementById("rawag-offline-retry");
   const status = document.getElementById("rawag-offline-status");
+  let reloading = false;
 
   const retry = () => {
+    if (reloading) return;
+    reloading = true;
     if (status) status.textContent = "در حال بررسی اتصال…";
-    window.location.reload();
+    window.setTimeout(() => window.location.reload(), 120);
   };
 
   retryButton?.addEventListener("click", (event) => {
     event.preventDefault();
     retry();
   });
-  window.addEventListener("online", retry, { once: true });
+
+  window.addEventListener("online", () => {
+    if (status) status.textContent = "اتصال برقرار شد؛ در حال بازگشت به رواج…";
+    window.setTimeout(retry, 450);
+  }, { once: true });
 })();
 `;
 
@@ -35,7 +43,7 @@ export default function OfflinePage() {
         placeItems: "center",
         overflow: "hidden",
         background:
-          "radial-gradient(circle at 20% 10%, rgba(139,92,246,.18), transparent 34%), radial-gradient(circle at 85% 90%, rgba(196,181,253,.24), transparent 32%), linear-gradient(145deg, #fbfaff 0%, #f6f3ff 55%, #ffffff 100%)",
+          "radial-gradient(circle at 18% 12%, rgba(139,92,246,.17), transparent 34%), radial-gradient(circle at 84% 88%, rgba(196,181,253,.23), transparent 34%), linear-gradient(145deg, #fbfaff 0%, #f6f3ff 52%, #ffffff 100%)",
         padding: "24px 18px",
         color: "#17112b",
         fontFamily: '"Vazirmatn", Tahoma, Arial, sans-serif',
@@ -61,9 +69,12 @@ export default function OfflinePage() {
             .rawag-offline-card {
               animation: rawag-offline-enter .45s cubic-bezier(.2,.8,.2,1) both;
             }
+            .rawag-offline-logo {
+              filter: drop-shadow(0 18px 28px rgba(91,33,182,.24));
+            }
             .rawag-offline-retry:hover {
               transform: translateY(-1px);
-              box-shadow: 0 14px 30px rgba(109,40,217,.24);
+              box-shadow: 0 16px 34px rgba(109,40,217,.28);
             }
             .rawag-offline-retry:active {
               transform: translateY(0);
@@ -91,7 +102,7 @@ export default function OfflinePage() {
           width: "min(500px, 100%)",
           border: "1px solid rgba(124,58,237,.12)",
           borderRadius: 32,
-          background: "rgba(255,255,255,.92)",
+          background: "rgba(255,255,255,.93)",
           padding: "clamp(26px, 6vw, 42px)",
           textAlign: "center",
           boxShadow: "0 28px 80px rgba(76,29,149,.12)",
@@ -101,35 +112,55 @@ export default function OfflinePage() {
         <div
           aria-hidden="true"
           style={{
-            width: 88,
-            height: 88,
-            margin: "0 auto",
+            width: 116,
+            height: 116,
+            margin: "-4px auto 0",
             display: "grid",
             placeItems: "center",
-            borderRadius: 26,
-            background: "linear-gradient(145deg, #7c3aed, #5b21b6)",
-            boxShadow: "0 18px 36px rgba(109,40,217,.25)",
+            borderRadius: 36,
+            background: "radial-gradient(circle, rgba(124,58,237,.13), rgba(124,58,237,.035) 58%, transparent 72%)",
           }}
         >
-          <object
-            data="/icons/ravaj.svg"
-            type="image/svg+xml"
+          <ResilientImage
+            src="/icons/ravaj.svg"
+            alt=""
             aria-hidden="true"
-            tabIndex={-1}
-            style={{ display: "block", width: 58, height: 58, objectFit: "contain" }}
+            reportFailure={false}
+            loading="eager"
+            decoding="sync"
+            className="rawag-offline-logo"
+            style={{ display: "block", width: 104, height: 104, objectFit: "contain" }}
+            fallback={
+              <span
+                aria-hidden="true"
+                style={{
+                  display: "grid",
+                  width: 86,
+                  height: 86,
+                  placeItems: "center",
+                  borderRadius: 28,
+                  background: "linear-gradient(145deg, #7c3aed, #5b21b6)",
+                  color: "#fff",
+                  fontSize: 34,
+                  fontWeight: 900,
+                }}
+              >
+                ر
+              </span>
+            }
           />
         </div>
 
         <p
           style={{
-            margin: "22px 0 0",
+            margin: "16px 0 0",
             color: "#7c3aed",
             fontSize: 13,
-            fontWeight: 800,
+            fontWeight: 900,
             letterSpacing: "-.01em",
           }}
         >
-          حالت آفلاین رواج
+          رواج در حالت آفلاین
         </p>
 
         <h1
@@ -143,7 +174,7 @@ export default function OfflinePage() {
             letterSpacing: "-.035em",
           }}
         >
-          اتصال اینترنت قطع است
+          اتصال اینترنت برقرار نیست
         </h1>
 
         <p
@@ -156,7 +187,7 @@ export default function OfflinePage() {
             lineHeight: 2,
           }}
         >
-          این صفحه فقط زمانی نمایش داده می‌شود که مرورگر واقعاً نتواند به رواج متصل شود. برای دریافت اطلاعات تازه، ورود به حساب و پرداخت، اتصال اینترنت لازم است.
+          اتصال دستگاهت را بررسی کن. به‌محض آنلاین‌شدن، رواج به‌صورت خودکار دوباره باز می‌شود.
         </p>
 
         <div
@@ -165,10 +196,10 @@ export default function OfflinePage() {
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
-            gap: 8,
-            color: "#7a708d",
+            gap: 9,
+            color: "#756b87",
             fontSize: 13,
-            fontWeight: 600,
+            fontWeight: 700,
           }}
         >
           <span
@@ -182,13 +213,13 @@ export default function OfflinePage() {
             }}
           />
           <span id="rawag-offline-status" aria-live="polite">
-            پس از برقراری اتصال، صفحه خودکار دوباره تلاش می‌کند.
+            منتظر برقراری دوباره اتصال هستیم…
           </span>
         </div>
 
         <a
           id="rawag-offline-retry"
-          href=""
+          href="/"
           className="rawag-offline-retry"
           style={{
             width: "100%",
@@ -200,6 +231,7 @@ export default function OfflinePage() {
             color: "#fff",
             cursor: "pointer",
             display: "block",
+            boxSizing: "border-box",
             textDecoration: "none",
             font: "inherit",
             fontSize: 15,
@@ -208,7 +240,7 @@ export default function OfflinePage() {
             transition: "transform 180ms ease, box-shadow 180ms ease",
           }}
         >
-          تلاش دوباره
+          بررسی دوباره
         </a>
 
         <p
@@ -219,7 +251,7 @@ export default function OfflinePage() {
             lineHeight: 1.9,
           }}
         >
-          اطلاعات حساب و عملیات مالی هیچ‌وقت به‌صورت آفلاین ذخیره یا ارسال نمی‌شوند.
+          ورود، اطلاعات حساب و پرداخت‌ها فقط در حالت آنلاین انجام می‌شوند.
         </p>
       </section>
 
