@@ -64,9 +64,11 @@ test("demo seed refuses production and requires an explicit remote-database ackn
 
 test("Hamrahi list API always returns a JSON error response", () => {
   const route = readFileSync("app/api/hamrahi/route.ts", "utf8");
-  const client = readFileSync("app/hamrahi/page.tsx", "utf8");
+  const page = readFileSync("app/hamrahi/page.tsx", "utf8");
+  const client = readFileSync("app/hamrahi/HamrahiListClient.tsx", "utf8");
 
   assert.match(route, /DATABASE_MIGRATION_REQUIRED/);
   assert.match(route, /NextResponse\.json/);
+  assert.match(page, /HamrahiListClient/);
   assert.match(client, /readJsonResponse/);
 });
