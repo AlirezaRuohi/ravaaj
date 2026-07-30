@@ -6,6 +6,7 @@ import DasteBandiSection from "@/components/Sections/DasteBandiSection";
 import HomeCmsHighlightsSection from "@/components/Sections/HomeCmsHighlightsSection";
 import HomeCommunityStatsSection from "@/components/Sections/HomeCommunityStatsSection";
 import KashYekiMisakhtSection, { type ApiNeedItem } from "@/components/Sections/KashYekiMisakhtSection";
+import HamrahiHighlightsSection, { type HomeHamrahiItem } from "@/components/Sections/HamrahiHighlightsSection";
 import RavajCoreEntitiesSection from "@/components/Sections/RavajCoreEntitiesSection";
 import RavajHowItWorksSection from "@/components/Sections/RavajHowItWorksSection";
 import RavajPromoCardsSection from "@/components/Sections/RavajPromoCardsSection";
@@ -13,6 +14,7 @@ import RecommendedProductsSection from "@/components/Sections/RecommendedProduct
 import UpcomingLaunchesSection from "@/components/Sections/UpcomingLaunchesSection";
 import { getHomeLandingConfig } from "@/lib/data/homepage-cms";
 import { dbListNeeds } from "@/lib/data/needs";
+import { dbListHamrahiPage } from "@/lib/data/campaigns";
 import { serializeJsonLd } from "@/lib/seo/json-ld";
 
 const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://rawag.ir").replace(/\/$/, "");
@@ -137,10 +139,40 @@ async function getInitialHomeNeeds(): Promise<ApiNeedItem[]> {
   }
 }
 
+async function getInitialHomeHamrahi(): Promise<HomeHamrahiItem[]> {
+  try {
+    const result = await dbListHamrahiPage({
+      page: 1,
+      limit: 3,
+      sort: "suggested",
+    });
+
+    return result.items.map((item) => ({
+      slug: item.slug,
+      title: item.title,
+      subtitle: item.subtitle,
+      description: item.description,
+      stage: item.stage,
+      image: item.image,
+      collected: item.collected,
+      goal: item.goal,
+      companions: item.companions,
+      gift: item.gift,
+      badges: item.badges.map((badge) =>
+        badge === "دعوت فعال" ? "همراهی فعال" : badge,
+      ),
+    }));
+  } catch (error) {
+    console.error("[home:hamrahi] initial server render failed", error);
+    return [];
+  }
+}
+
 export default async function Home() {
-  const [cms, initialNeeds] = await Promise.all([
+  const [cms, initialNeeds, initialHamrahi] = await Promise.all([
     getHomeLandingConfig(),
     getInitialHomeNeeds(),
+    getInitialHomeHamrahi(),
   ]);
   return (
     <>
@@ -156,6 +188,7 @@ export default async function Home() {
         <RecommendedProductsSection />
         {cms.sections.categories.visible !== false ? <DasteBandiSection config={cms.sections.categories} /> : null}
         <UpcomingLaunchesSection />
+        <HamrahiHighlightsSection items={initialHamrahi} />
         <KashYekiMisakhtSection initialNeeds={initialNeeds} />
         {cms.sections.howItWorks.visible !== false ? <RavajHowItWorksSection /> : null}
         {cms.sections.promoCards.visible !== false ? <RavajPromoCardsSection config={cms.sections.promoCards} /> : null}
