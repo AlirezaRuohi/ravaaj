@@ -206,8 +206,10 @@ export default function ProductListClient({
     }
     initialRequestRef.current = false;
     let active = true;
-    const cancelLoadingUpdate = scheduleEffectTask(() => setIsLoadingProducts(true));
-    setProductsLoadError("");
+    const cancelPendingStateUpdate = scheduleEffectTask(() => {
+      setIsLoadingProducts(true);
+      setProductsLoadError("");
+    });
     const typeToKind: Partial<Record<ProductType, string>> = {
       "وب‌سایت": "website",
       "اپلیکیشن": "app",
@@ -255,7 +257,7 @@ export default function ProductListClient({
       .finally(() => { if (active) setIsLoadingProducts(false); });
     return () => {
       active = false;
-      cancelLoadingUpdate();
+      cancelPendingStateUpdate();
     };
   }, [activeStatuses, activeType, currentPage, deferredSearch, sort]);
 
