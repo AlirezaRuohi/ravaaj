@@ -12,10 +12,11 @@ html {
   scrollbar-gutter: stable;
 }
 
-/* اسکرول چرخ ماوس/ترک‌پد توسط کنترلر سبک رواج نرم می‌شود؛
-   رفتار native برای لمس، کنترل‌های داخلی و حالت کاهش حرکت حفظ می‌شود. */
+/* هنگام اجرای کنترلر RAF باید رفتار نرم بومی روی ریشه خاموش باشد؛
+   وگرنه هر فریم دوباره توسط مرورگر نرم می‌شود و حرکت می‌پرد. */
 html.ravaj-smooth-scroll-active {
   scroll-behavior: auto;
+  overscroll-behavior-y: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

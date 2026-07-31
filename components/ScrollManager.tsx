@@ -3,20 +3,23 @@
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 
-/**
- * مدیریتِ اسکرولِ سراسری:
- *  • ناوبریِ رو به جلو (باز شدنِ هر صفحهٔ جدید + هر view جدیدِ داشبورد) → اسکرول به بالای صفحه.
- *  • back/forwardِ مرورگر → بازگرداندنِ کاربر به همان موقعیتی که بود.
- *
- * تشخیصِ push از pop:
- *  • ناوبریِ Next (Link/router.push) → فقط pathname/search عوض می‌شود، popstate نمی‌دهد ⇒ forward.
- *  • back/forwardِ واقعی → رویدادِ popstate ⇒ بازگردانیِ موقعیتِ ذخیره‌شده.
- *  • تغییرِ viewِ داشبورد یک popstate «مصنوعی» می‌فرستد؛ با فلگِ window.__ravajSkipScrollPop رد می‌شود
- *    (خودِ goToDashboardView به بالا اسکرول می‌کند).
- *  • مسیرهای /admin دست‌نخورده می‌مانند (رفتارِ پیش‌فرضِ مرورگر).
- */
+type RavajWindow = Window & {
+  __ravajSkipScrollPop?: boolean;
+  __ravajSmoothScrollTo?: (top: number, options?: { immediate?: boolean }) => void;
+};
+
 function isAdminPath(): boolean {
   return typeof window !== "undefined" && window.location.pathname.startsWith("/admin");
+}
+
+function scrollPageTo(top: number, immediate = false) {
+  const ravajWindow = window as RavajWindow;
+  if (ravajWindow.__ravajSmoothScrollTo) {
+    ravajWindow.__ravajSmoothScrollTo(top, { immediate });
+    return;
+  }
+
+  window.scrollTo({ top, left: 0, behavior: immediate ? "auto" : "smooth" });
 }
 
 export default function ScrollManager() {
@@ -27,7 +30,6 @@ export default function ScrollManager() {
   const currentKey = useRef("");
 
   useEffect(() => {
-    if (typeof window === "undefined") return;
     currentKey.current = window.location.pathname + window.location.search;
 
     let raf = 0;
@@ -40,21 +42,20 @@ export default function ScrollManager() {
     };
 
     const onPop = () => {
-      const w = window as unknown as { __ravajSkipScrollPop?: boolean };
+      const ravajWindow = window as RavajWindow;
       const key = window.location.pathname + window.location.search;
-      // popstateِ مصنوعیِ تغییرِ viewِ داشبورد → رد کن (goToDashboardView خودش به بالا می‌برد)
-      if (w.__ravajSkipScrollPop) {
-        w.__ravajSkipScrollPop = false;
+      if (ravajWindow.__ravajSkipScrollPop) {
+        ravajWindow.__ravajSkipScrollPop = false;
         currentKey.current = key;
         return;
       }
-      // back/forwardِ واقعی
+
       popped.current = true;
       window.setTimeout(() => { popped.current = false; }, 250);
       currentKey.current = key;
-      if (isAdminPath()) return; // ادمین: به مرورگر بسپار
+      if (isAdminPath()) return;
       const y = positions.current.get(key) ?? 0;
-      requestAnimationFrame(() => window.scrollTo(0, y));
+      requestAnimationFrame(() => scrollPageTo(y, true));
     };
 
     window.addEventListener("scroll", onScroll, { passive: true });
@@ -66,18 +67,20 @@ export default function ScrollManager() {
     };
   }, []);
 
-  // تغییرِ pathname (باز شدنِ صفحهٔ جدید). تغییرِ فقط-search (فیلترهای جست‌وجو، viewهای داشبورد) اینجا فعال نمی‌شود.
   useEffect(() => {
-    const key = typeof window !== "undefined" ? window.location.pathname + window.location.search : "";
+    const key = window.location.pathname + window.location.search;
     if (first.current) {
       first.current = false;
       currentKey.current = key;
       return;
     }
-    if (popped.current) { popped.current = false; return; } // back/forward را popstate رسیدگی کرد
+    if (popped.current) {
+      popped.current = false;
+      return;
+    }
     currentKey.current = key;
     if (isAdminPath()) return;
-    window.scrollTo(0, 0);
+    scrollPageTo(0);
   }, [pathname]);
 
   return null;

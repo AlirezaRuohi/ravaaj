@@ -5,10 +5,19 @@ import { useEffect } from "react";
 const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 const ACTIVE_CLASS = "ravaj-smooth-scroll-active";
 const FRAME_MS = 1000 / 60;
-const BASE_LERP = 0.105;
-const WHEEL_MULTIPLIER = 1.18;
-const MAX_WHEEL_DELTA = 420;
-const STOP_EPSILON = 0.35;
+const DAMPING_AT_60_FPS = 0.072;
+const WHEEL_MULTIPLIER = 1.04;
+const MAX_WHEEL_DELTA = 460;
+const STOP_EPSILON = 0.42;
+const KEYBOARD_STEP = 92;
+
+type SmoothScrollOptions = {
+  immediate?: boolean;
+};
+
+type RavajWindow = Window & {
+  __ravajSmoothScrollTo?: (top: number, options?: SmoothScrollOptions) => void;
+};
 
 function clamp(value: number, min: number, max: number) {
   return Math.min(max, Math.max(min, value));
@@ -23,7 +32,7 @@ function normalizedWheelDelta(event: WheelEvent) {
 
   const raw = event.deltaY * unit;
   const magnitude = Math.abs(raw);
-  const fineInputBoost = magnitude > 0 && magnitude < 8 ? 2.2 : magnitude < 32 ? 1.45 : 1;
+  const fineInputBoost = magnitude > 0 && magnitude < 8 ? 2.35 : magnitude < 30 ? 1.5 : 1;
 
   return clamp(raw * fineInputBoost * WHEEL_MULTIPLIER, -MAX_WHEEL_DELTA, MAX_WHEEL_DELTA);
 }
@@ -55,18 +64,40 @@ function canConsumeVerticalScroll(target: EventTarget | null, deltaY: number) {
   return false;
 }
 
+function isEditableTarget(target: EventTarget | null) {
+  if (!(target instanceof HTMLElement)) return false;
+  return Boolean(target.closest("input, textarea, select, [contenteditable='true'], [contenteditable='']"));
+}
+
 function isDocumentScrollLocked() {
   const htmlOverflow = window.getComputedStyle(document.documentElement).overflowY;
   const bodyOverflow = window.getComputedStyle(document.body).overflowY;
   return htmlOverflow === "hidden" || bodyOverflow === "hidden";
 }
 
+function writeScrollPosition(top: number) {
+  // Directly assigning scrollTop bypasses CSS scroll-behavior. That keeps the
+  // RAF interpolation deterministic while ordinary programmatic navigation can
+  // still use the browser's smooth behavior.
+  document.documentElement.scrollTop = top;
+  document.body.scrollTop = top;
+}
+
 export default function SmoothScroll() {
   useEffect(() => {
     const motionPreference = window.matchMedia(REDUCED_MOTION_QUERY);
-    if (motionPreference.matches) return;
-
     const root = document.documentElement;
+    const ravajWindow = window as RavajWindow;
+
+    if (motionPreference.matches) {
+      ravajWindow.__ravajSmoothScrollTo = (top) => {
+        window.scrollTo({ top, left: 0, behavior: "auto" });
+      };
+      return () => {
+        delete ravajWindow.__ravajSmoothScrollTo;
+      };
+    }
+
     root.classList.add(ACTIVE_CLASS);
 
     let animationFrame = 0;
@@ -74,47 +105,88 @@ export default function SmoothScroll() {
     let renderedY = window.scrollY;
     let targetY = renderedY;
     let animating = false;
+    let lastInputDirection = 0;
 
     const maximumScroll = () => Math.max(0, root.scrollHeight - window.innerHeight);
 
     const syncToNativePosition = () => {
       renderedY = clamp(window.scrollY, 0, maximumScroll());
       targetY = renderedY;
+      lastInputDirection = 0;
     };
 
-    const stopAnimation = () => {
+    const stopAnimation = (sync = true) => {
       if (animationFrame) cancelAnimationFrame(animationFrame);
       animationFrame = 0;
       animating = false;
-      syncToNativePosition();
+      if (sync) syncToNativePosition();
     };
 
     const animate = (time: number) => {
-      const elapsed = Math.min(48, Math.max(1, time - previousFrameTime));
+      const elapsed = Math.min(50, Math.max(1, time - previousFrameTime));
       previousFrameTime = time;
-      const frameAdjustedLerp = 1 - Math.pow(1 - BASE_LERP, elapsed / FRAME_MS);
+      const frameAdjustedDamping = 1 - Math.pow(1 - DAMPING_AT_60_FPS, elapsed / FRAME_MS);
       const distance = targetY - renderedY;
 
       if (Math.abs(distance) <= STOP_EPSILON) {
         renderedY = targetY;
-        window.scrollTo({ top: renderedY, left: 0, behavior: "auto" });
+        writeScrollPosition(renderedY);
         animationFrame = 0;
         animating = false;
+        lastInputDirection = 0;
         return;
       }
 
-      renderedY += distance * frameAdjustedLerp;
-      window.scrollTo({ top: renderedY, left: 0, behavior: "auto" });
+      renderedY += distance * frameAdjustedDamping;
+      writeScrollPosition(renderedY);
       animationFrame = requestAnimationFrame(animate);
     };
 
     const startAnimation = () => {
       if (animationFrame) return;
       previousFrameTime = performance.now();
-      renderedY = window.scrollY;
       animating = true;
       animationFrame = requestAnimationFrame(animate);
     };
+
+    const setTarget = (nextTarget: number, direction: number) => {
+      const nativeY = clamp(window.scrollY, 0, maximumScroll());
+      const motionDirection = Math.sign(targetY - renderedY);
+
+      if (!animating) {
+        renderedY = nativeY;
+        targetY = nativeY;
+      } else if (direction !== 0 && motionDirection !== 0 && direction !== motionDirection) {
+        // Discard pending inertia immediately on direction reversal. Without
+        // this reset, upward input can first continue downward and then snap.
+        renderedY = nativeY;
+        targetY = nativeY;
+      }
+
+      targetY = clamp(nextTarget, 0, maximumScroll());
+      lastInputDirection = direction;
+      startAnimation();
+    };
+
+    const smoothScrollTo = (top: number, options: SmoothScrollOptions = {}) => {
+      const nextTop = clamp(top, 0, maximumScroll());
+
+      if (options.immediate) {
+        stopAnimation(false);
+        renderedY = nextTop;
+        targetY = nextTop;
+        writeScrollPosition(nextTop);
+        lastInputDirection = 0;
+        return;
+      }
+
+      const nativeY = clamp(window.scrollY, 0, maximumScroll());
+      renderedY = nativeY;
+      targetY = nativeY;
+      setTarget(nextTop, Math.sign(nextTop - nativeY));
+    };
+
+    ravajWindow.__ravajSmoothScrollTo = smoothScrollTo;
 
     const onWheel = (event: WheelEvent) => {
       if (
@@ -140,20 +212,62 @@ export default function SmoothScroll() {
       const maxScroll = maximumScroll();
       if (maxScroll <= 0) return;
 
-      if (!animating) {
-        renderedY = window.scrollY;
-        targetY = renderedY;
-      }
-
-      const nextTarget = clamp(targetY + deltaY, 0, maxScroll);
-      const atBoundary = nextTarget === targetY
-        && ((deltaY < 0 && targetY <= 0) || (deltaY > 0 && targetY >= maxScroll));
+      const direction = Math.sign(deltaY);
+      const nativeY = clamp(window.scrollY, 0, maxScroll);
+      const baseTarget = animating && direction === lastInputDirection ? targetY : nativeY;
+      const nextTarget = clamp(baseTarget + deltaY, 0, maxScroll);
+      const atBoundary = nextTarget === nativeY
+        && ((deltaY < 0 && nativeY <= 0) || (deltaY > 0 && nativeY >= maxScroll));
 
       if (atBoundary) return;
 
       event.preventDefault();
-      targetY = nextTarget;
-      startAnimation();
+      setTarget(nextTarget, direction);
+    };
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (
+        event.defaultPrevented
+        || event.altKey
+        || event.ctrlKey
+        || event.metaKey
+        || isEditableTarget(event.target)
+        || isDocumentScrollLocked()
+      ) {
+        return;
+      }
+
+      let nextTarget: number | null = null;
+      const current = animating ? targetY : window.scrollY;
+
+      switch (event.key) {
+        case "ArrowDown":
+          nextTarget = current + KEYBOARD_STEP;
+          break;
+        case "ArrowUp":
+          nextTarget = current - KEYBOARD_STEP;
+          break;
+        case "PageDown":
+          nextTarget = current + window.innerHeight * 0.86;
+          break;
+        case "PageUp":
+          nextTarget = current - window.innerHeight * 0.86;
+          break;
+        case " ":
+          nextTarget = current + window.innerHeight * (event.shiftKey ? -0.86 : 0.86);
+          break;
+        case "Home":
+          nextTarget = 0;
+          break;
+        case "End":
+          nextTarget = maximumScroll();
+          break;
+        default:
+          return;
+      }
+
+      event.preventDefault();
+      setTarget(nextTarget, Math.sign(nextTarget - window.scrollY));
     };
 
     const onNativeScroll = () => {
@@ -174,6 +288,10 @@ export default function SmoothScroll() {
       stopAnimation();
       root.classList.remove(ACTIVE_CLASS);
       window.removeEventListener("wheel", onWheel);
+      window.removeEventListener("keydown", onKeyDown);
+      ravajWindow.__ravajSmoothScrollTo = (top) => {
+        window.scrollTo({ top, left: 0, behavior: "auto" });
+      };
     };
 
     window.addEventListener("wheel", onWheel, { passive: false });
@@ -181,7 +299,7 @@ export default function SmoothScroll() {
     window.addEventListener("resize", onResize, { passive: true });
     window.addEventListener("pointerdown", cancelForNativeInteraction, { passive: true });
     window.addEventListener("touchstart", cancelForNativeInteraction, { passive: true });
-    window.addEventListener("keydown", cancelForNativeInteraction);
+    window.addEventListener("keydown", onKeyDown);
     window.addEventListener("hashchange", cancelForNativeInteraction);
     window.addEventListener("popstate", cancelForNativeInteraction);
     document.addEventListener("visibilitychange", onVisibilityChange);
@@ -190,12 +308,13 @@ export default function SmoothScroll() {
     return () => {
       stopAnimation();
       root.classList.remove(ACTIVE_CLASS);
+      delete ravajWindow.__ravajSmoothScrollTo;
       window.removeEventListener("wheel", onWheel);
       window.removeEventListener("scroll", onNativeScroll);
       window.removeEventListener("resize", onResize);
       window.removeEventListener("pointerdown", cancelForNativeInteraction);
       window.removeEventListener("touchstart", cancelForNativeInteraction);
-      window.removeEventListener("keydown", cancelForNativeInteraction);
+      window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("hashchange", cancelForNativeInteraction);
       window.removeEventListener("popstate", cancelForNativeInteraction);
       document.removeEventListener("visibilitychange", onVisibilityChange);

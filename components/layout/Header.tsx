@@ -227,10 +227,7 @@ export default function RavajHeader({
   const [notifOpen, setNotifOpen] = useState(false);
   const [searchValue, setSearchValue] = useState("");
   const bellBtnRef = useRef<HTMLButtonElement | null>(null);
-  const desktopScrollProgressRef = useRef<HTMLDivElement | null>(null);
-  const desktopScrollProgressTrackRef = useRef<HTMLDivElement | null>(null);
-  const mobileScrollProgressRef = useRef<HTMLDivElement | null>(null);
-  const mobileScrollProgressTrackRef = useRef<HTMLDivElement | null>(null);
+  const scrollProgressRef = useRef<HTMLDivElement | null>(null);
 
   // اعلان‌های واقعیِ کاربر در آیکون زنگِ هدر
   type HeaderNotif = { id: string; type?: string | null; title: string; body: string | null; entityType: string | null; entitySlug: string | null; discussionId: string | null; targetHref: string | null; read: boolean; createdAt: string };
@@ -357,17 +354,13 @@ export default function RavajHeader({
         ? Math.min(1, Math.max(0, window.scrollY / maximumScroll))
         : 0;
       const percentage = Math.round(progress * 100);
-      const opacity = maximumScroll > 4 ? "1" : "0";
 
-      for (const bar of [desktopScrollProgressRef.current, mobileScrollProgressRef.current]) {
-        if (!bar) continue;
+      const bar = scrollProgressRef.current;
+      if (bar) {
         bar.style.setProperty("--ravaj-scroll-progress", String(progress));
         bar.setAttribute("aria-valuenow", String(percentage));
       }
 
-      for (const track of [desktopScrollProgressTrackRef.current, mobileScrollProgressTrackRef.current]) {
-        if (track) track.style.opacity = opacity;
-      }
     };
 
     const scheduleUpdate = () => {
@@ -590,26 +583,40 @@ export default function RavajHeader({
           height: 0;
         }
 
-        @keyframes ravajScrollProgress {
-          from { transform: scaleX(0); }
-          to { transform: scaleX(1); }
-        }
-
         .ravaj-scroll-progress-fill {
           --ravaj-scroll-progress: 0;
+          position: relative;
+          height: 4px;
+          width: 100%;
           transform: scaleX(var(--ravaj-scroll-progress));
           transform-origin: right center;
           will-change: transform;
+          background: linear-gradient(
+            90deg,
+            #ddd6fe 0%,
+            #a78bfa 23%,
+            #8b5cf6 48%,
+            #7c3aed 70%,
+            #5b21b6 100%
+          );
+          box-shadow:
+            0 0 8px rgba(167, 139, 250, 0.98),
+            0 3px 13px rgba(124, 58, 237, 0.82),
+            0 7px 24px rgba(91, 33, 182, 0.50);
         }
 
-        @supports (animation-timeline: scroll()) {
-          .ravaj-scroll-progress-fill {
-            animation-name: ravajScrollProgress;
-            animation-duration: 1ms;
-            animation-timing-function: linear;
-            animation-fill-mode: both;
-            animation-timeline: scroll(root block);
-          }
+        .ravaj-scroll-progress-fill::after {
+          content: "";
+          position: absolute;
+          inset: 0;
+          background: linear-gradient(
+            90deg,
+            rgba(255, 255, 255, 0.25),
+            rgba(255, 255, 255, 0.92) 50%,
+            rgba(255, 255, 255, 0.18)
+          );
+          opacity: 0.72;
+          mix-blend-mode: screen;
         }
 
         @media (min-width: 1120px) and (max-width: 1199px) {
@@ -668,6 +675,22 @@ export default function RavajHeader({
               contain: "paint",
             }}
           >
+            {showScrollProgress ? (
+              <div
+                className="ravaj-scroll-progress-layer pointer-events-none absolute inset-x-0 top-0 z-40 h-8 overflow-hidden"
+              >
+                <div
+                  ref={scrollProgressRef}
+                  role="progressbar"
+                  aria-label="میزان پیمایش صفحه"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={0}
+                  className="ravaj-scroll-progress-fill"
+                />
+              </div>
+            ) : null}
+
             <Link
               href="/"
               aria-label={`${SITE_NAME} | ${SITE_TAGLINE}`}
@@ -743,22 +766,6 @@ export default function RavajHeader({
                 })}
               </ul>
 
-              {showScrollProgress ? (
-                <div
-                  ref={desktopScrollProgressTrackRef}
-                  className="pointer-events-none absolute inset-x-0 -top-[10px] h-[5px] overflow-hidden rounded-full border border-white/90 bg-[linear-gradient(90deg,rgba(237,233,254,.72),rgba(221,214,254,.96),rgba(237,233,254,.72))] shadow-[0_5px_18px_rgba(109,40,217,.16),inset_0_1px_2px_rgba(76,29,149,.12)] transition-opacity duration-200"
-                >
-                  <div
-                    ref={desktopScrollProgressRef}
-                    role="progressbar"
-                    aria-label="میزان پیمایش صفحه"
-                    aria-valuemin={0}
-                    aria-valuemax={100}
-                    aria-valuenow={0}
-                    className="ravaj-scroll-progress-fill relative h-full w-full rounded-full bg-gradient-to-l from-[#4C1D95] via-[#7C3AED] to-[#C4B5FD] shadow-[0_0_14px_rgba(109,40,217,.68)]"
-                  />
-                </div>
-              ) : null}
             </nav>
 
             <div
@@ -934,18 +941,6 @@ export default function RavajHeader({
               </button>
             </div>
 
-            {showScrollProgress ? (
-              <div
-                ref={mobileScrollProgressTrackRef}
-                className="pointer-events-none absolute inset-x-4 top-[3px] h-[4px] overflow-hidden rounded-full border border-white/80 bg-[#EDE9FE]/95 shadow-[0_4px_14px_rgba(109,40,217,.14),inset_0_1px_2px_rgba(76,29,149,.10)] transition-opacity duration-200 lg:hidden"
-              >
-                <div
-                  ref={mobileScrollProgressRef}
-                  aria-hidden="true"
-                  className="ravaj-scroll-progress-fill relative h-full w-full rounded-full bg-gradient-to-l from-[#4C1D95] via-[#7C3AED] to-[#C4B5FD] shadow-[0_0_12px_rgba(109,40,217,.62)]"
-                />
-              </div>
-            ) : null}
           </div>
 
           <div
