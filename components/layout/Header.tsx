@@ -357,7 +357,8 @@ export default function RavajHeader({
 
       const bar = scrollProgressRef.current;
       if (bar) {
-        bar.style.setProperty("--ravaj-scroll-progress", String(progress));
+        bar.style.setProperty("--ravaj-scroll-progress-width", `${progress * 100}%`);
+        bar.style.setProperty("--ravaj-scroll-progress-opacity", progress >= 0.003 ? "1" : "0");
         bar.setAttribute("aria-valuenow", String(percentage));
       }
 
@@ -584,37 +585,43 @@ export default function RavajHeader({
         }
 
         .ravaj-scroll-progress-fill {
-          --ravaj-scroll-progress: 0;
+          --ravaj-scroll-progress-width: 0%;
+          --ravaj-scroll-progress-opacity: 0;
           position: absolute;
-          inset-inline: 0;
+          right: 0;
           top: 0;
-          height: 2px;
-          border-radius: 999px;
-          transform: scaleX(var(--ravaj-scroll-progress));
-          transform-origin: right center;
-          will-change: transform;
+          width: var(--ravaj-scroll-progress-width);
+          height: 4px;
+          overflow: hidden;
+          border-radius: 9999px;
+          opacity: var(--ravaj-scroll-progress-opacity);
+          will-change: width, opacity;
           background: linear-gradient(
             90deg,
             #c4b5fd 0%,
-            #8b5cf6 52%,
-            #6d28d9 100%
+            #9f7aea 24%,
+            #7c3aed 58%,
+            #5b21b6 100%
           );
           box-shadow:
-            0 0 4px rgba(139, 92, 246, 0.48),
-            0 1px 5px rgba(109, 40, 217, 0.20);
+            inset 0 1px 0 rgba(255, 255, 255, 0.68),
+            0 0 7px rgba(124, 58, 237, 0.34),
+            0 2px 8px rgba(76, 29, 149, 0.16);
+          transition: opacity 140ms ease-out;
         }
 
-        .ravaj-scroll-progress-fill::after {
+        .ravaj-scroll-progress-fill::before {
           content: "";
           position: absolute;
-          left: 0;
-          top: 50%;
-          width: 4px;
-          height: 4px;
-          border-radius: 999px;
-          transform: translateY(-50%);
-          background: #ede9fe;
-          box-shadow: 0 0 5px rgba(139, 92, 246, 0.72);
+          inset: 0;
+          border-radius: inherit;
+          background: linear-gradient(
+            180deg,
+            rgba(255, 255, 255, 0.42) 0%,
+            rgba(255, 255, 255, 0.08) 48%,
+            rgba(255, 255, 255, 0) 100%
+          );
+          pointer-events: none;
         }
 
         @media (min-width: 1120px) and (max-width: 1199px) {
@@ -675,7 +682,7 @@ export default function RavajHeader({
           >
             {showScrollProgress ? (
               <div
-                className="ravaj-scroll-progress-layer pointer-events-none absolute inset-x-[1px] top-0 z-40 h-[5px] overflow-visible"
+                className="ravaj-scroll-progress-layer pointer-events-none absolute inset-x-3 top-1 z-40 h-4 overflow-visible sm:inset-x-4 xl:inset-x-5"
               >
                 <div
                   ref={scrollProgressRef}
