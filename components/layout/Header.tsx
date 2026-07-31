@@ -585,38 +585,36 @@ export default function RavajHeader({
 
         .ravaj-scroll-progress-fill {
           --ravaj-scroll-progress: 0;
-          position: relative;
-          height: 4px;
-          width: 100%;
+          position: absolute;
+          inset-inline: 0;
+          top: 0;
+          height: 2px;
+          border-radius: 999px;
           transform: scaleX(var(--ravaj-scroll-progress));
           transform-origin: right center;
           will-change: transform;
           background: linear-gradient(
             90deg,
-            #ddd6fe 0%,
-            #a78bfa 23%,
-            #8b5cf6 48%,
-            #7c3aed 70%,
-            #5b21b6 100%
+            #c4b5fd 0%,
+            #8b5cf6 52%,
+            #6d28d9 100%
           );
           box-shadow:
-            0 0 8px rgba(167, 139, 250, 0.98),
-            0 3px 13px rgba(124, 58, 237, 0.82),
-            0 7px 24px rgba(91, 33, 182, 0.50);
+            0 0 4px rgba(139, 92, 246, 0.48),
+            0 1px 5px rgba(109, 40, 217, 0.20);
         }
 
         .ravaj-scroll-progress-fill::after {
           content: "";
           position: absolute;
-          inset: 0;
-          background: linear-gradient(
-            90deg,
-            rgba(255, 255, 255, 0.25),
-            rgba(255, 255, 255, 0.92) 50%,
-            rgba(255, 255, 255, 0.18)
-          );
-          opacity: 0.72;
-          mix-blend-mode: screen;
+          left: 0;
+          top: 50%;
+          width: 4px;
+          height: 4px;
+          border-radius: 999px;
+          transform: translateY(-50%);
+          background: #ede9fe;
+          box-shadow: 0 0 5px rgba(139, 92, 246, 0.72);
         }
 
         @media (min-width: 1120px) and (max-width: 1199px) {
@@ -677,7 +675,7 @@ export default function RavajHeader({
           >
             {showScrollProgress ? (
               <div
-                className="ravaj-scroll-progress-layer pointer-events-none absolute inset-x-0 top-0 z-40 h-8 overflow-hidden"
+                className="ravaj-scroll-progress-layer pointer-events-none absolute inset-x-[1px] top-0 z-40 h-[5px] overflow-visible"
               >
                 <div
                   ref={scrollProgressRef}
