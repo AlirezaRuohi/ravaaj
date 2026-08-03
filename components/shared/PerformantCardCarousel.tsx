@@ -1,0 +1,311 @@
+"use client";
+
+import {
+  Children,
+  useRef,
+  useState,
+  type CSSProperties,
+  type MouseEvent as ReactMouseEvent,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+} from "react";
+import { ChevronRight } from "lucide-react";
+
+type DragAxis = "pending" | "horizontal" | "vertical" | null;
+
+type PerformantCardCarouselProps = {
+  children: ReactNode;
+  labels: string[];
+  accent: string;
+  ariaLabel: string;
+  swipeHint: string;
+  listName?: string;
+};
+
+const AXIS_LOCK_DISTANCE = 9;
+const HORIZONTAL_LOCK_RATIO = 1.08;
+
+function wrapIndex(index: number, count: number) {
+  if (count <= 0) return 0;
+  return ((index % count) + count) % count;
+}
+
+function resetDeckItem(item: HTMLDivElement | null) {
+  if (!item) return;
+
+  delete item.dataset.preview;
+  item.style.removeProperty("transform");
+  item.style.removeProperty("opacity");
+  item.style.removeProperty("z-index");
+  item.style.removeProperty("pointer-events");
+}
+
+export default function PerformantCardCarousel({
+  children,
+  labels,
+  accent,
+  ariaLabel,
+  swipeHint,
+  listName,
+}: PerformantCardCarouselProps) {
+  const items = Children.toArray(children);
+  const itemCount = items.length;
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const itemRefs = useRef<Array<HTMLDivElement | null>>([]);
+  const pointerIdRef = useRef<number | null>(null);
+  const dragAxisRef = useRef<DragAxis>(null);
+  const dragStartRef = useRef({ x: 0, y: 0 });
+  const dragOffsetRef = useRef(0);
+  const pendingOffsetRef = useRef(0);
+  const frameRef = useRef(0);
+  const previewIndexRef = useRef<number | null>(null);
+  const suppressClickUntilRef = useRef(0);
+  const [activeIndex, setActiveIndex] = useState(0);
+
+  const currentIndex = activeIndex < itemCount ? activeIndex : 0;
+
+  const resetInlineDeck = () => {
+    if (frameRef.current) {
+      cancelAnimationFrame(frameRef.current);
+      frameRef.current = 0;
+    }
+
+    itemRefs.current.forEach(resetDeckItem);
+    previewIndexRef.current = null;
+    viewportRef.current?.removeAttribute("data-dragging");
+  };
+
+  const applyDragFrame = (offset: number) => {
+    const viewport = viewportRef.current;
+    const activeItem = itemRefs.current[currentIndex];
+    if (!viewport || !activeItem || itemCount <= 1) return;
+
+    const width = Math.max(1, viewport.clientWidth);
+    const ratio = Math.min(1, Math.abs(offset) / Math.max(width * 0.42, 1));
+    const direction = offset >= 0 ? 1 : -1;
+    const previewIndex = wrapIndex(currentIndex + direction, itemCount);
+    const previewItem = itemRefs.current[previewIndex];
+
+    if (previewIndexRef.current !== null && previewIndexRef.current !== previewIndex) {
+      resetDeckItem(itemRefs.current[previewIndexRef.current]);
+    }
+
+    previewIndexRef.current = previewIndex;
+
+    const exitRotate = (offset / width) * -5;
+    activeItem.style.transform = `translate3d(${offset}px, ${ratio * 1.5}px, 0) rotate(${exitRotate}deg) scale(${1 - ratio * 0.012})`;
+    activeItem.style.opacity = String(1 - ratio * 0.14);
+    activeItem.style.zIndex = "30";
+    activeItem.style.pointerEvents = "auto";
+
+    if (previewItem && previewItem !== activeItem) {
+      const previewX = direction > 0 ? -14 + ratio * 14 : 14 - ratio * 14;
+      previewItem.dataset.preview = "true";
+      previewItem.style.transform = `translate3d(${previewX}px, ${3 - ratio * 3}px, 0) rotate(${direction * 0.8 * (1 - ratio)}deg) scale(${0.975 + ratio * 0.025})`;
+      previewItem.style.opacity = String(0.12 + ratio * 0.88);
+      previewItem.style.zIndex = "20";
+      previewItem.style.pointerEvents = "none";
+    }
+  };
+
+  const scheduleDragFrame = (offset: number) => {
+    pendingOffsetRef.current = offset;
+    if (frameRef.current) return;
+
+    frameRef.current = requestAnimationFrame(() => {
+      frameRef.current = 0;
+      applyDragFrame(pendingOffsetRef.current);
+    });
+  };
+
+  const goToIndex = (index: number) => {
+    resetInlineDeck();
+    setActiveIndex(wrapIndex(index, itemCount));
+  };
+
+  const handlePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (
+      itemCount <= 1
+      || (event.pointerType === "mouse" && event.button !== 0)
+      || (typeof window !== "undefined" && window.matchMedia("(min-width: 1024px)").matches)
+    ) {
+      return;
+    }
+
+    pointerIdRef.current = event.pointerId;
+    dragAxisRef.current = "pending";
+    dragStartRef.current = { x: event.clientX, y: event.clientY };
+    dragOffsetRef.current = 0;
+    pendingOffsetRef.current = 0;
+    suppressClickUntilRef.current = 0;
+  };
+
+  const handlePointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (pointerIdRef.current !== event.pointerId || dragAxisRef.current === null) return;
+
+    const deltaX = event.clientX - dragStartRef.current.x;
+    const deltaY = event.clientY - dragStartRef.current.y;
+    const absX = Math.abs(deltaX);
+    const absY = Math.abs(deltaY);
+
+    if (dragAxisRef.current === "pending") {
+      if (Math.max(absX, absY) < AXIS_LOCK_DISTANCE) return;
+
+      if (absY > absX * HORIZONTAL_LOCK_RATIO) {
+        dragAxisRef.current = "vertical";
+        return;
+      }
+
+      if (absX <= absY) return;
+
+      dragAxisRef.current = "horizontal";
+      event.currentTarget.dataset.dragging = "true";
+
+      try {
+        event.currentTarget.setPointerCapture(event.pointerId);
+      } catch {
+        // Pointer capture can fail if the browser already handed the gesture to native scrolling.
+      }
+    }
+
+    if (dragAxisRef.current !== "horizontal") return;
+
+    event.preventDefault();
+    const width = Math.max(1, viewportRef.current?.clientWidth ?? 1);
+    const maxDrag = width * 0.58;
+    const boundedDelta = Math.max(-maxDrag, Math.min(maxDrag, deltaX));
+
+    dragOffsetRef.current = boundedDelta;
+    if (Math.abs(boundedDelta) > AXIS_LOCK_DISTANCE) {
+      suppressClickUntilRef.current = performance.now() + 420;
+    }
+    scheduleDragFrame(boundedDelta);
+  };
+
+  const finishDrag = (event?: ReactPointerEvent<HTMLDivElement>) => {
+    if (pointerIdRef.current === null) return;
+
+    const wasHorizontal = dragAxisRef.current === "horizontal";
+    const finalOffset = dragOffsetRef.current;
+    const viewport = viewportRef.current;
+
+    if (event && event.currentTarget.hasPointerCapture(event.pointerId)) {
+      try {
+        event.currentTarget.releasePointerCapture(event.pointerId);
+      } catch {
+        // The pointer may already be released by the browser.
+      }
+    }
+
+    pointerIdRef.current = null;
+    dragAxisRef.current = null;
+    dragOffsetRef.current = 0;
+    pendingOffsetRef.current = 0;
+
+    if (!wasHorizontal) {
+      viewport?.removeAttribute("data-dragging");
+      return;
+    }
+
+    if (frameRef.current) {
+      cancelAnimationFrame(frameRef.current);
+      frameRef.current = 0;
+      applyDragFrame(finalOffset);
+    }
+
+    const width = Math.max(1, viewport?.clientWidth ?? 1);
+    const threshold = Math.min(88, Math.max(46, width * 0.13));
+    let nextIndex = currentIndex;
+
+    if (finalOffset > threshold) nextIndex = wrapIndex(currentIndex + 1, itemCount);
+    if (finalOffset < -threshold) nextIndex = wrapIndex(currentIndex - 1, itemCount);
+
+    if (nextIndex !== currentIndex) {
+      setActiveIndex(nextIndex);
+      requestAnimationFrame(resetInlineDeck);
+      return;
+    }
+
+    resetInlineDeck();
+  };
+
+  const handleClickCapture = (event: React.MouseEvent<HTMLDivElement>) => {
+    if (!suppressClickRef.current) return;
+    suppressClickUntilRef.current = 0;
+    event.preventDefault();
+    event.stopPropagation();
+  };
+
+  return (
+    <div className="relative">
+      <div
+        ref={viewportRef}
+        role="region"
+        aria-label={ariaLabel}
+        aria-roledescription="carousel"
+        dir="rtl"
+        className="ravaj-card-deck-viewport overflow-hidden pb-1 lg:overflow-visible lg:pb-0"
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={finishDrag}
+        onPointerCancel={finishDrag}
+        onLostPointerCapture={finishDrag}
+        onClickCapture={handleClickCapture}
+        onDragStart={(event) => event.preventDefault()}
+      >
+        <div
+          itemScope={listName ? true : undefined}
+          itemType={listName ? "https://schema.org/ItemList" : undefined}
+          aria-label={listName}
+          className="ravaj-card-deck-stage grid touch-pan-y select-none items-stretch lg:grid-cols-3 lg:gap-4 xl:gap-5"
+        >
+          {listName ? <meta itemProp="name" content={listName} /> : null}
+          {listName ? <meta itemProp="numberOfItems" content={String(itemCount)} /> : null}
+
+          {items.map((child, index) => (
+            <div
+              key={index}
+              ref={(element) => {
+                itemRefs.current[index] = element;
+              }}
+              data-index={index}
+              data-active={currentIndex === index ? "true" : undefined}
+              aria-label={`کارت ${index + 1} از ${itemCount}`}
+              className="ravaj-card-deck-item col-start-1 row-start-1 min-w-0 lg:col-auto lg:row-auto"
+            >
+              <div className="relative h-full">{child}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="mt-3 flex flex-col items-center justify-center gap-2.5 lg:hidden">
+        <div dir="rtl" className="inline-flex items-center gap-2 rounded-full border border-slate-100 bg-white px-3 py-2">
+          {labels.map((label, index) => (
+            <button
+              key={`${label}-${index}`}
+              type="button"
+              aria-label={`نمایش ${label}`}
+              aria-current={currentIndex === index ? "true" : undefined}
+              onClick={() => goToIndex(index)}
+              className={
+                currentIndex === index
+                  ? "h-2.5 w-9 rounded-full transition-[width,background-color] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+                  : "h-2.5 w-2.5 rounded-full bg-slate-300 transition-[width,background-color] duration-200 hover:bg-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+              }
+              style={currentIndex === index ? ({ backgroundColor: accent } as CSSProperties) : undefined}
+            />
+          ))}
+        </div>
+
+        <div dir="rtl" className="inline-flex items-center gap-2 rounded-full bg-white px-3 py-1.5 text-[11px] font-black text-slate-500 ring-1 ring-slate-100">
+          <span className="relative h-5 w-9 overflow-hidden rounded-full border border-slate-200 bg-white">
+            <span className="ravaj-card-deck-swipe-knob absolute left-[7px] top-1/2 h-2.5 w-2.5 -translate-y-1/2 rounded-full bg-slate-300" />
+          </span>
+          <span>{swipeHint}</span>
+          <ChevronRight className="ravaj-card-deck-swipe-arrow h-3.5 w-3.5" />
+        </div>
+      </div>
+    </div>
+  );
+}

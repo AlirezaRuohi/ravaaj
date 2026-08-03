@@ -2,17 +2,8 @@
 
 import Link from "next/link";
 import { ResilientImage } from "@/components/media/ResilientImage";
-import {
-  Children,
-  useEffect,
-  useRef,
-  useState,
-  type CSSProperties,
-  type ElementType,
-  type PointerEvent as ReactPointerEvent,
-  type ReactNode,
-} from "react";
-import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
+import PerformantCardCarousel from "@/components/shared/PerformantCardCarousel";
+import { type CSSProperties, type ElementType, type ReactNode } from "react";
 import {
   ArrowUpLeft,
   Banknote,
@@ -116,315 +107,17 @@ function CardCarousel({
   labels: string[];
   accent: string;
 }) {
-  const viewportRef = useRef<HTMLDivElement>(null);
-  const dragStartX = useRef<number | null>(null);
-  const dragOffsetRef = useRef(0);
-  const [activeIndex, setActiveIndex] = useState(0);
-  const [dragOffset, setDragOffset] = useState(0);
-  const [isDragging, setIsDragging] = useState(false);
-  const [viewportWidth, setViewportWidth] = useState(1);
-  const items = Children.toArray(children);
-  const maxIndex = Math.max(0, items.length - 1);
-  const itemCount = items.length;
-
-  useEffect(() => {
-    const viewport = viewportRef.current;
-    if (!viewport) return;
-
-    const updateWidth = () => {
-      setViewportWidth(Math.max(1, viewport.clientWidth));
-    };
-
-    const cancelInitialUpdate = scheduleEffectTask(updateWidth);
-
-    const resizeObserver = new ResizeObserver(updateWidth);
-    resizeObserver.observe(viewport);
-    window.addEventListener("resize", updateWidth);
-
-    return () => {
-      cancelInitialUpdate();
-      resizeObserver.disconnect();
-      window.removeEventListener("resize", updateWidth);
-    };
-  }, []);
-
-  const currentIndex = activeIndex <= maxIndex ? activeIndex : 0;
-
-  const wrapIndex = (index: number) => {
-    if (itemCount <= 0) return 0;
-    return ((index % itemCount) + itemCount) % itemCount;
-  };
-
-  const goToIndex = (index: number) => {
-    setActiveIndex(wrapIndex(index));
-    dragOffsetRef.current = 0;
-    setDragOffset(0);
-    setIsDragging(false);
-  };
-
-  const isDesktop = () =>
-    typeof window !== "undefined" && window.matchMedia("(min-width: 1024px)").matches;
-
-  const handlePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (isDesktop()) return;
-    dragStartX.current = event.clientX;
-    dragOffsetRef.current = 0;
-    setDragOffset(0);
-    setIsDragging(true);
-    event.currentTarget.setPointerCapture(event.pointerId);
-  };
-
-  const handlePointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (dragStartX.current === null || isDesktop()) return;
-
-    const rawDelta = event.clientX - dragStartX.current;
-    const maxDrag = viewportWidth * 0.62;
-    const boundedDelta = Math.max(-maxDrag, Math.min(maxDrag, rawDelta));
-    dragOffsetRef.current = boundedDelta;
-    setDragOffset(boundedDelta);
-  };
-
-  const finishDrag = () => {
-    if (dragStartX.current === null) return;
-
-    const threshold = Math.min(92, Math.max(48, viewportWidth * 0.13));
-    const finalOffset = dragOffsetRef.current;
-
-    // مسیر موردنظر: کشیدن کارت از چپ به راست یعنی رفتن به کارت بعدی.
-    if (finalOffset > threshold) {
-      goToIndex(currentIndex + 1);
-    } else if (finalOffset < -threshold) {
-      goToIndex(currentIndex - 1);
-    } else {
-      dragOffsetRef.current = 0;
-      setDragOffset(0);
-      setIsDragging(false);
-    }
-
-    dragStartX.current = null;
-  };
-
-  const dragRatio = Math.min(1, Math.abs(dragOffset) / Math.max(viewportWidth * 0.42, 1));
-  const dragDirection = dragOffset >= 0 ? 1 : -1;
-  const previewIndex = wrapIndex(currentIndex + dragDirection);
-
   return (
-    <div className="relative">
-      <div
-        ref={viewportRef}
-        role="region"
-        aria-label="اسلایدر همراهی‌های منتخب رواج"
-        aria-roledescription="carousel"
-        dir="rtl"
-        className="overflow-hidden pb-1 lg:overflow-visible lg:pb-0"
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={finishDrag}
-        onPointerCancel={finishDrag}
-        onPointerLeave={finishDrag}
-      >
-        <div className="hamrahi-deck-stage grid touch-pan-y select-none items-stretch lg:grid-cols-3 lg:gap-4 xl:gap-5">
-          {items.map((child, index) => {
-            const isActive = currentIndex === index;
-            const isPreview = index === previewIndex && index !== currentIndex && dragRatio > 0.015;
-            const exitRotate = (dragOffset / Math.max(viewportWidth, 1)) * -7;
-            const previewX = dragDirection > 0 ? -18 + dragRatio * 18 : 18 - dragRatio * 18;
-
-            let x = "0px";
-            let y = "10px";
-            let rotate = "0deg";
-            let scale = "0.94";
-            let opacity = "0";
-            let z = "1";
-            let pointer = "none";
-            let saturation = "0.94";
-            const transition = isDragging ? "none" : "transform 260ms cubic-bezier(.2,.8,.2,1), opacity 220ms ease, filter 220ms ease";
-
-            if (isActive) {
-              x = `${dragOffset}px`;
-              y = `${dragRatio * 2}px`;
-              rotate = `${exitRotate}deg`;
-              scale = `${1 - dragRatio * 0.018}`;
-              opacity = `${1 - dragRatio * 0.18}`;
-              z = "30";
-              pointer = "auto";
-              saturation = `${1 - dragRatio * 0.04}`;
-            } else if (isPreview) {
-              x = `${previewX}px`;
-              y = `${4 - dragRatio * 4}px`;
-              rotate = `${dragDirection * 1.2 * (1 - dragRatio)}deg`;
-              scale = `${0.965 + dragRatio * 0.035}`;
-              opacity = `${0.18 + dragRatio * 0.82}`;
-              z = "20";
-              saturation = `${0.94 + dragRatio * 0.06}`;
-            }
-
-            return (
-              <div
-                key={index}
-                data-index={index}
-                data-active={isActive ? "true" : undefined}
-                aria-label={`کارت ${index + 1} از ${items.length}`}
-                className="hamrahi-deck-item col-start-1 row-start-1 min-w-0 lg:col-auto lg:row-auto"
-                style={
-                  {
-                    animationDelay: `${index * 70}ms`,
-                    '--deck-x': x,
-                    '--deck-y': y,
-                    '--deck-rotate': rotate,
-                    '--deck-scale': scale,
-                    '--deck-opacity': opacity,
-                    '--deck-z': z,
-                    '--deck-pointer': pointer,
-                    '--deck-saturation': saturation,
-                    '--deck-transition': transition,
-                    '--deck-corner-opacity': isActive ? `${dragRatio * 0.24}` : "0",
-                    '--deck-corner-x': `${dragOffset * 0.035}px`,
-                    '--deck-corner-rotate': `${exitRotate * -1.4}deg`,
-                  } as CSSProperties
-                }
-              >
-                <div className="hamrahi-deck-card relative h-full">
-                  <span aria-hidden="true" className="hamrahi-deck-corner" />
-                  {child}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
-      <div className="mt-3 flex flex-col items-center justify-center gap-2.5 lg:hidden">
-        <div dir="rtl" className="inline-flex items-center gap-2 rounded-full border border-slate-100 bg-white/95 px-3 py-2 backdrop-blur">
-          {labels.map((label, index) => (
-            <button
-              key={`${label}-${index}`}
-              type="button"
-              aria-label={`نمایش ${label}`}
-              aria-current={currentIndex === index ? "true" : undefined}
-              onClick={() => goToIndex(index)}
-              className={cn(
-                "h-2.5 rounded-full transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2",
-                currentIndex === index
-                  ? "hamrahi-active-pill w-9"
-                  : "w-2.5 bg-slate-300 hover:bg-slate-400",
-              )}
-              style={
-                currentIndex === index
-                  ? ({ backgroundColor: accent } as CSSProperties)
-                  : undefined
-              }
-            />
-          ))}
-        </div>
-
-        <div dir="rtl" className="inline-flex items-center gap-2 rounded-full bg-white px-3 py-1.5 text-[11px] font-black text-slate-500 shadow-none ring-1 ring-slate-100">
-          <span className="relative h-5 w-9 overflow-hidden rounded-full border border-slate-200 bg-white">
-            <span className="hamrahi-swipe-knob absolute top-1/2 h-2.5 w-2.5 -translate-y-1/2 rounded-full bg-slate-300" />
-          </span>
-          <span>برای دیدن همراهی‌های بعدی، کارت را ورق بزن</span>
-          <ChevronRight className="hamrahi-swipe-arrow h-3.5 w-3.5" />
-        </div>
-      </div>
-
-      <style>{`
-        @media (max-width: 1023px) {
-          .hamrahi-deck-stage {
-            perspective: 1200px;
-            perspective-origin: center;
-            transform-style: preserve-3d;
-          }
-
-          .hamrahi-deck-item {
-            z-index: var(--deck-z);
-            opacity: var(--deck-opacity);
-            pointer-events: var(--deck-pointer);
-            transform: translate3d(var(--deck-x), var(--deck-y), 0) rotate(var(--deck-rotate)) scale(var(--deck-scale));
-            filter: saturate(var(--deck-saturation));
-            transition: var(--deck-transition);
-            will-change: transform, opacity, filter;
-            transform-style: preserve-3d;
-          }
-
-          .hamrahi-deck-card {
-            transform-style: preserve-3d;
-            backface-visibility: hidden;
-          }
-
-          .hamrahi-deck-corner {
-            position: absolute;
-            inset-block-start: 12px;
-            left: 12px;
-            z-index: 30;
-            width: 44px;
-            height: 44px;
-            border-radius: 14px 24px 14px 28px;
-            background: linear-gradient(135deg, rgba(255,255,255,.98), rgba(124,58,237,.14));
-            box-shadow: none;
-            opacity: var(--deck-corner-opacity);
-            transform-origin: top left;
-            transform: translate3d(var(--deck-corner-x), 0, 20px) rotate(var(--deck-corner-rotate));
-            transition: opacity 140ms linear, transform 140ms linear;
-            pointer-events: none;
-          }
-        }
-
-        @media (min-width: 1024px) {
-          .hamrahi-deck-item {
-            opacity: 1 !important;
-            pointer-events: auto !important;
-            transform: none !important;
-            filter: none !important;
-            z-index: auto !important;
-          }
-
-          .hamrahi-deck-corner {
-            display: none;
-          }
-        }
-
-        @media (prefers-reduced-motion: no-preference) {
-          .hamrahi-deck-item {
-            animation: hamrahi-card-enter 460ms cubic-bezier(.2,.8,.2,1) both;
-          }
-
-          .hamrahi-active-pill {
-            animation: hamrahi-pill-glow 1.45s ease-in-out infinite;
-          }
-
-          .hamrahi-swipe-knob {
-            animation: hamrahi-swipe-knob 1.35s ease-in-out infinite;
-          }
-
-          .hamrahi-swipe-arrow {
-            animation: hamrahi-swipe-arrow 1.35s ease-in-out infinite;
-          }
-        }
-
-        @keyframes hamrahi-card-enter {
-          from { opacity: 0; filter: blur(5px); }
-          to { opacity: 1; filter: blur(0); }
-        }
-
-        @keyframes hamrahi-pill-glow {
-          0%, 100% { box-shadow: 0 0 0 0 rgba(124, 58, 237, .18); }
-          50% { box-shadow: 0 0 0 6px rgba(124, 58, 237, 0); }
-        }
-
-        @keyframes hamrahi-swipe-knob {
-          0%, 100% { left: 7px; opacity: .55; }
-          50% { left: 20px; opacity: 1; }
-        }
-
-        @keyframes hamrahi-swipe-arrow {
-          0%, 100% { transform: translateX(0); opacity: .45; }
-          50% { transform: translateX(3px); opacity: 1; }
-        }
-      `}</style>
-    </div>
+    <PerformantCardCarousel
+      labels={labels}
+      accent={accent}
+      ariaLabel="اسلایدر همراهی‌های منتخب رواج"
+      swipeHint="برای دیدن همراهی‌های بعدی، کارت را ورق بزن"
+    >
+      {children}
+    </PerformantCardCarousel>
   );
 }
-
 
 const hamrahiAccentStyle = {
   "--hamrahi-accent": "#7C3AED",
@@ -505,7 +198,7 @@ export default function HamrahiHighlightsSection({ items }: { items: HomeHamrahi
           </div>
         )}
 
-        <div className="mt-5 overflow-hidden rounded-[26px] border border-slate-100 bg-white/90 p-3 shadow-[0_18px_54px_rgba(43,31,93,0.06)] backdrop-blur md:p-2.5 lg:mt-6 lg:p-3">
+        <div className="mt-5 overflow-hidden rounded-[26px] border border-slate-100 bg-white/90 p-3 shadow-[0_18px_54px_rgba(43,31,93,0.06)] lg:backdrop-blur md:p-2.5 lg:mt-6 lg:p-3">
           <div className="flex flex-col items-stretch gap-4 rounded-[22px] bg-slate-50/55 px-4 py-4 sm:flex-row sm:items-center sm:justify-between md:gap-3 md:px-3 md:py-3 lg:px-5 lg:py-4">
             <div className="flex min-w-0 items-center gap-3 text-center sm:text-right md:gap-2 lg:gap-3">
               <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-white text-[var(--hamrahi-accent)] shadow-[0_12px_26px_rgba(43,31,93,0.06)] ring-1 ring-slate-100 md:h-9 md:w-9 md:rounded-xl lg:h-11 lg:w-11 lg:rounded-2xl">
@@ -763,7 +456,7 @@ function HamrahiVisual({ item }: { item: HamrahiCardItem }) {
   return (
     <div className="relative h-[152px] overflow-hidden rounded-[18px] sm:h-[164px] md:h-full md:min-h-[238px] lg:h-[196px] lg:min-h-0 lg:rounded-[22px] xl:h-[232px]">
       <div className="absolute inset-0 bg-gradient-to-br from-white via-[var(--hamrahi-accent-bg)] to-[var(--hamrahi-accent-soft)]" />
-      <div className="absolute inset-x-0 bottom-2 mx-auto h-16 w-16 rounded-full bg-[var(--hamrahi-accent-glow)] blur-2xl sm:h-20 sm:w-20 lg:bottom-5 lg:h-24 lg:w-24 xl:h-32 xl:w-32" />
+      <div className="absolute inset-x-0 bottom-2 mx-auto hidden h-16 w-16 rounded-full bg-[var(--hamrahi-accent-glow)] lg:bottom-5 lg:block lg:h-24 lg:w-24 lg:blur-2xl xl:h-32 xl:w-32" />
 
       {imageSrc ? (
         <div className="absolute inset-0 z-10 h-full w-full overflow-hidden rounded-[18px] lg:rounded-[22px]">
