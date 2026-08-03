@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 
 const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
+const NATIVE_TOUCH_SCROLL_QUERY = "(hover: none) and (pointer: coarse)";
 const ACTIVE_CLASS = "ravaj-smooth-scroll-active";
 const FRAME_MS = 1000 / 60;
 const DAMPING_AT_60_FPS = 0.072;
@@ -86,12 +87,22 @@ function writeScrollPosition(top: number) {
 export default function SmoothScroll() {
   useEffect(() => {
     const motionPreference = window.matchMedia(REDUCED_MOTION_QUERY);
+    const nativeTouchPreference = window.matchMedia(NATIVE_TOUCH_SCROLL_QUERY);
     const root = document.documentElement;
     const ravajWindow = window as RavajWindow;
 
-    if (motionPreference.matches) {
-      ravajWindow.__ravajSmoothScrollTo = (top) => {
-        window.scrollTo({ top, left: 0, behavior: "auto" });
+    // Touch browsers already provide momentum scrolling in the compositor.
+    // Replacing it with a JavaScript wheel/touch loop makes horizontal swipe
+    // regions compete with page scrolling and is a common source of mobile jank.
+    // Keep touch scrolling native and reserve the RAF interpolator for precise
+    // wheel/trackpad input on pointer devices.
+    if (motionPreference.matches || nativeTouchPreference.matches) {
+      ravajWindow.__ravajSmoothScrollTo = (top, options = {}) => {
+        window.scrollTo({
+          top,
+          left: 0,
+          behavior: options.immediate || motionPreference.matches ? "auto" : "smooth",
+        });
       };
       return () => {
         delete ravajWindow.__ravajSmoothScrollTo;
