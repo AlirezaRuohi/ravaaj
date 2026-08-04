@@ -387,7 +387,7 @@ export default function AuthFlowClient({ initialStep = "login", initialProfile, 
                     <label className="mb-2 block text-sm font-extrabold text-slate-700">آدرس ایمیل</label>
                     <div className="flex h-13 items-center gap-3 rounded-2xl border border-violet-100 bg-white px-4 shadow-sm shadow-violet-100 focus-within:border-violet-300">
                       <Mail className="h-5 w-5 shrink-0 text-violet-600" />
-                      <input dir="ltr" inputMode="email" autoComplete="email" value={email} onChange={(e) => { setEmail(e.target.value); if (error) setError(""); }} onKeyDown={(e) => { if (e.key === "Enter") requestOtp(); }} placeholder="name@example.com" className="h-13 min-w-0 flex-1 bg-transparent text-left text-sm font-bold text-slate-800 outline-none placeholder:text-slate-300" />
+                      <input dir="ltr" inputMode="email" autoComplete="email" value={email} onChange={(e) => { setEmail(e.target.value); if (error) setError(""); }} onKeyDown={(e) => { if (e.key === "Enter") requestOtp(); }} placeholder="email@example.com" className="h-13 min-w-0 flex-1 bg-transparent text-left text-sm font-bold text-slate-800 outline-none placeholder:text-slate-300" />
                     </div>
                   </div>
                 ) : (

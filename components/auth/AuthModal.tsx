@@ -610,7 +610,7 @@ export default function AuthModal({
                       dir="ltr"
                       inputMode={mode === "email" ? "email" : "tel"}
                       autoComplete={mode === "email" ? "email" : "tel"}
-                      placeholder={mode === "email" ? "name@example.com" : "09123456789"}
+                      placeholder={mode === "email" ? "email@example.com" : "09123456789"}
                       className="min-w-0 flex-1 bg-transparent text-left text-[17px] font-black tracking-[0.04em] text-slate-800 outline-none placeholder:text-right placeholder:tracking-normal placeholder:text-slate-400"
                     />
                   </div>

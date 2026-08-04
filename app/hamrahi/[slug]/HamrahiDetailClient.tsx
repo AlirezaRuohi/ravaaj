@@ -861,16 +861,17 @@ function SupportPackages({ selectedPackage, onSelect, campaignSlug, packages, pa
   const [showAllGifts, setShowAllGifts] = useState(false);
   const [giftTab, setGiftTab] = useState<"all" | "starter" | "popular" | "vip">("all");
 
-  // مبلغِ فارسیِ پلن را به عدد تبدیل می‌کند تا مرتب‌سازی درست انجام شود
-  const priceOf = (p: SupportPackage) => Number(String(p.price).replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))).replace(/[^\d]/g, "")) || 0;
-  const previewPackages = availablePackages.slice(0, 4).sort((a, b) => priceOf(a) - priceOf(b));
-  const filteredPackages = giftTab === "all" ? availablePackages : availablePackages.filter((item) => item.category === giftTab);
+  // ترتیب ذخیره‌شده توسط سازنده، ترتیب نمایش عمومی هدیه‌هاست.
+  const previewPackages = availablePackages.slice(0, 4);
+  const overflowPackages = availablePackages.slice(4);
+  const hasMoreGifts = overflowPackages.length > 0;
+  const filteredPackages = giftTab === "all" ? overflowPackages : overflowPackages.filter((item) => item.category === giftTab);
 
   const giftTabs = [
-    { id: "all", title: "همه پلن‌ها", count: availablePackages.length },
-    { id: "starter", title: "شروع ساده", count: availablePackages.filter((item) => item.category === "starter").length },
-    { id: "popular", title: "محبوب", count: availablePackages.filter((item) => item.category === "popular").length },
-    { id: "vip", title: "ویژه", count: availablePackages.filter((item) => item.category === "vip").length },
+    { id: "all", title: "همه هدیه‌های بیشتر", count: overflowPackages.length },
+    { id: "starter", title: "شروع ساده", count: overflowPackages.filter((item) => item.category === "starter").length },
+    { id: "popular", title: "محبوب", count: overflowPackages.filter((item) => item.category === "popular").length },
+    { id: "vip", title: "ویژه", count: overflowPackages.filter((item) => item.category === "vip").length },
   ] as const;
 
   // پلنِ انتخاب‌شده برای نوارِ پرداخت: اول انتخاب، بعد پرداخت (نه پرداختِ مستقیم با یک کلیک).
@@ -1006,23 +1007,25 @@ function SupportPackages({ selectedPackage, onSelect, campaignSlug, packages, pa
 
       {paymentCta}
 
-      <div className="mt-5 text-center">
-        <button
-          type="button"
-          onClick={() => setShowAllGifts((value) => !value)}
-          className="gift-view-all-btn group inline-flex cursor-pointer items-center justify-center gap-2 rounded-2xl bg-violet-50 px-5 py-3 text-sm font-black text-violet-700 transition duration-300 hover:-translate-y-0.5 hover:bg-violet-100"
-        >
-          {showAllGifts ? "بستن همه هدیه‌ها" : "مشاهده همه هدیه‌ها"}
-          <ChevronDown className={cn("h-4 w-4 transition duration-300 group-hover:translate-y-0.5", showAllGifts && "rotate-180")} />
-        </button>
-      </div>
+      {hasMoreGifts ? (
+        <div className="mt-5 text-center">
+          <button
+            type="button"
+            onClick={() => setShowAllGifts((value) => !value)}
+            className="gift-view-all-btn group inline-flex cursor-pointer items-center justify-center gap-2 rounded-2xl bg-violet-50 px-5 py-3 text-sm font-black text-violet-700 transition duration-300 hover:-translate-y-0.5 hover:bg-violet-100"
+          >
+            {showAllGifts ? "بستن هدیه‌های بیشتر" : "مشاهده هدیه‌های بیشتر"}
+            <ChevronDown className={cn("h-4 w-4 transition duration-300 group-hover:translate-y-0.5", showAllGifts && "rotate-180")} />
+          </button>
+        </div>
+      ) : null}
 
-      {showAllGifts ? (
+      {showAllGifts && hasMoreGifts ? (
         <div className="gift-all-panel mt-6 rounded-[1.75rem] border border-violet-100 bg-violet-50/45 p-3 md:p-4" dir="rtl">
           <div className="mb-4 flex flex-col justify-between gap-3 md:flex-row md:items-center">
             <div className="text-right">
-              <h3 className="text-lg font-black text-slate-950">همه پلن‌های همراهی</h3>
-              <p className="mt-1 text-xs leading-6 text-slate-500">اینجا همه پلن‌ها را براساس نوع همراهی ببین و مقایسه کن.</p>
+              <h3 className="text-lg font-black text-slate-950">هدیه‌های بیشتر</h3>
+              <p className="mt-1 text-xs leading-6 text-slate-500">هدیه‌های بعدی را براساس نوع همراهی ببین و مقایسه کن.</p>
             </div>
 
             <div className="gift-tabs flex w-full gap-2 overflow-x-auto rounded-2xl bg-white p-1.5 md:w-auto">

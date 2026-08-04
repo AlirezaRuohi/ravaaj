@@ -7,7 +7,7 @@ import Link from "next/link";
 import DatePicker, { DateObject } from "react-multi-date-picker";
 import persian from "react-date-object/calendars/persian";
 import persian_fa from "react-date-object/locales/persian_fa";
-import { useEffect, useMemo, useRef, useState, type InputHTMLAttributes, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type DragEvent, type InputHTMLAttributes, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import SlugField from "@/components/forms/SlugField";
 import {
@@ -20,12 +20,15 @@ import {
   Eye,
   FileText,
   Gift,
+  GripVertical,
   Heart,
   Image as ImageIcon,
   Images,
   Info,
   Pencil,
   Loader2,
+  MoveDown,
+  MoveUp,
   Rocket,
   Send,
   ShieldCheck,
@@ -444,6 +447,46 @@ function RewardsManager({ rewards, setRewards, campaignType, disabled = false }:
   });
   const [draft, setDraft] = useState<Omit<Reward, "id">>(() => emptyDraft());
   const [draftError, setDraftError] = useState("");
+  const [draggedRewardId, setDraggedRewardId] = useState<Reward["id"] | null>(null);
+  const [dragTargetRewardId, setDragTargetRewardId] = useState<Reward["id"] | null>(null);
+
+  const rewardKey = (id: Reward["id"]) => String(id);
+
+  function reorderReward(sourceId: Reward["id"], targetId: Reward["id"]) {
+    const sourceIndex = rewards.findIndex((reward) => rewardKey(reward.id) === rewardKey(sourceId));
+    const targetIndex = rewards.findIndex((reward) => rewardKey(reward.id) === rewardKey(targetId));
+    if (sourceIndex < 0 || targetIndex < 0 || sourceIndex === targetIndex) return;
+    const next = [...rewards];
+    const [moved] = next.splice(sourceIndex, 1);
+    next.splice(targetIndex, 0, moved);
+    setRewards(next);
+  }
+
+  function moveReward(rewardId: Reward["id"], direction: -1 | 1) {
+    const sourceIndex = rewards.findIndex((reward) => rewardKey(reward.id) === rewardKey(rewardId));
+    const targetIndex = sourceIndex + direction;
+    if (sourceIndex < 0 || targetIndex < 0 || targetIndex >= rewards.length) return;
+    const next = [...rewards];
+    [next[sourceIndex], next[targetIndex]] = [next[targetIndex], next[sourceIndex]];
+    setRewards(next);
+  }
+
+  function startRewardDrag(event: DragEvent<HTMLButtonElement>, rewardId: Reward["id"]) {
+    if (disabled) return;
+    setDraggedRewardId(rewardId);
+    setDragTargetRewardId(rewardId);
+    event.dataTransfer.effectAllowed = "move";
+    event.dataTransfer.setData("text/plain", rewardKey(rewardId));
+  }
+
+  function dropReward(event: DragEvent<HTMLDivElement>, targetId: Reward["id"]) {
+    event.preventDefault();
+    if (disabled) return;
+    const sourceId = draggedRewardId ?? event.dataTransfer.getData("text/plain");
+    if (sourceId !== null && sourceId !== "") reorderReward(sourceId, targetId);
+    setDraggedRewardId(null);
+    setDragTargetRewardId(null);
+  }
 
   function resetDraft() {
     const kind = (allowedKinds.find((item) => item !== "donation") ?? allowedKinds[0] ?? "digital") as Reward["kind"];
@@ -508,7 +551,7 @@ function RewardsManager({ rewards, setRewards, campaignType, disabled = false }:
     const next = editingId == null
       ? [...rewards, normalized]
       : rewards.map((reward) => reward.id === editingId ? normalized : reward);
-    setRewards(next.sort((left, right) => Number(left.amount) - Number(right.amount)));
+    setRewards(next);
     resetDraft();
     setAdding(false);
   }
@@ -524,22 +567,59 @@ function RewardsManager({ rewards, setRewards, campaignType, disabled = false }:
     <div className="space-y-3">
       {rewards.length ? (
         <div className="space-y-2">
-          {rewards.map((reward) => (
-            <div key={reward.id} className="flex items-start justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-4">
-              <div>
-                <p className="text-sm font-black text-slate-900">{reward.title}</p>
-                <p className="mt-1 text-xs font-bold text-slate-500">{Number(reward.amount).toLocaleString("fa-IR")} تومان{reward.limit ? ` — ظرفیت ${Number(reward.limit).toLocaleString("fa-IR")} سفارش` : " — ظرفیت نامحدود"}{reward.perUserLimit ? ` — حداکثر ${Number(reward.perUserLimit).toLocaleString("fa-IR")} سفارش برای هر کاربر` : ""}</p>
-                <p className="mt-1 text-[11px] font-black text-violet-600">{reward.kind === "physical" ? "فیزیکی" : reward.kind === "digital" ? "دیجیتال" : reward.kind === "service" ? "خدمت" : "دسترسی"}{reward.kind === "physical" ? (reward.requiresShipping ? ` — ارسال پستی${reward.shippingCost ? ` (${Number(reward.shippingCost).toLocaleString("fa-IR")} تومان)` : " رایگان"}` : " — تحویل حضوری") : " — بدون آدرس پستی"}</p>
-                {reward.deliveryDaysAfterEnd ? <p className="mt-1 text-xs font-bold text-slate-500">تحویل: {campaignRewardDeliveryLabel(Number(reward.deliveryDaysAfterEnd))}</p> : null}
-                {reward.pickupInstructions ? <p className="mt-1 text-xs font-bold leading-6 text-slate-500">محل تحویل: {reward.pickupInstructions}</p> : null}
-                {reward.description ? <p className="mt-1 text-xs font-bold leading-6 text-slate-500">{reward.description}</p> : null}
+          <p className="px-1 text-[11px] font-bold leading-5 text-slate-500">ترتیب این فهرست، ترتیب نمایش هدیه‌ها در صفحه همراهی است. برای جابه‌جایی، دستگیره هر ردیف را بکش.</p>
+          {rewards.map((reward, index) => {
+            const isDragged = draggedRewardId !== null && rewardKey(draggedRewardId) === rewardKey(reward.id);
+            const isDragTarget = dragTargetRewardId !== null && rewardKey(dragTargetRewardId) === rewardKey(reward.id) && !isDragged;
+            return (
+              <div
+                key={reward.id}
+                onDragOver={(event) => {
+                  if (disabled) return;
+                  event.preventDefault();
+                  event.dataTransfer.dropEffect = "move";
+                  setDragTargetRewardId(reward.id);
+                }}
+                onDrop={(event) => dropReward(event, reward.id)}
+                className={cn(
+                  "flex items-start gap-3 rounded-2xl border bg-slate-50 p-3 transition sm:p-4",
+                  isDragged ? "border-violet-300 opacity-55" : isDragTarget ? "border-violet-500 ring-2 ring-violet-100" : "border-slate-200",
+                )}
+              >
+                <button
+                  type="button"
+                  draggable={!disabled}
+                  disabled={disabled}
+                  onDragStart={(event) => startRewardDrag(event, reward.id)}
+                  onDragEnd={() => { setDraggedRewardId(null); setDragTargetRewardId(null); }}
+                  className="mt-0.5 grid h-9 w-9 shrink-0 cursor-grab place-items-center rounded-xl bg-white text-slate-400 ring-1 ring-slate-200 transition hover:text-violet-700 active:cursor-grabbing disabled:cursor-not-allowed disabled:opacity-40"
+                  aria-label={`جابه‌جایی سطح ${reward.title}`}
+                  title="برای تغییر ترتیب بکش"
+                >
+                  <GripVertical className="h-4 w-4" />
+                </button>
+
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-black text-violet-700">نمایش {Number(index + 1).toLocaleString("fa-IR")}</span>
+                    <p className="text-sm font-black text-slate-900">{reward.title}</p>
+                  </div>
+                  <p className="mt-1 text-xs font-bold text-slate-500">{Number(reward.amount).toLocaleString("fa-IR")} تومان{reward.limit ? ` — ظرفیت ${Number(reward.limit).toLocaleString("fa-IR")} سفارش` : " — ظرفیت نامحدود"}{reward.perUserLimit ? ` — حداکثر ${Number(reward.perUserLimit).toLocaleString("fa-IR")} سفارش برای هر کاربر` : ""}</p>
+                  <p className="mt-1 text-[11px] font-black text-violet-600">{reward.kind === "physical" ? "فیزیکی" : reward.kind === "digital" ? "دیجیتال" : reward.kind === "service" ? "خدمت" : "دسترسی"}{reward.kind === "physical" ? (reward.requiresShipping ? ` — ارسال پستی${reward.shippingCost ? ` (${Number(reward.shippingCost).toLocaleString("fa-IR")} تومان)` : " رایگان"}` : " — تحویل حضوری") : " — بدون آدرس پستی"}</p>
+                  {reward.deliveryDaysAfterEnd ? <p className="mt-1 text-xs font-bold text-slate-500">تحویل: {campaignRewardDeliveryLabel(Number(reward.deliveryDaysAfterEnd))}</p> : null}
+                  {reward.pickupInstructions ? <p className="mt-1 text-xs font-bold leading-6 text-slate-500">محل تحویل: {reward.pickupInstructions}</p> : null}
+                  {reward.description ? <p className="mt-1 text-xs font-bold leading-6 text-slate-500">{reward.description}</p> : null}
+                </div>
+
+                <div className="flex shrink-0 flex-col gap-1.5 sm:flex-row">
+                  <button type="button" disabled={disabled || index === 0} onClick={() => moveReward(reward.id, -1)} className="grid h-8 w-8 place-items-center rounded-xl bg-white text-slate-500 ring-1 ring-slate-100 transition hover:bg-violet-50 hover:text-violet-700 disabled:cursor-not-allowed disabled:opacity-30" aria-label="انتقال یک ردیف به بالا"><MoveUp className="h-4 w-4" /></button>
+                  <button type="button" disabled={disabled || index === rewards.length - 1} onClick={() => moveReward(reward.id, 1)} className="grid h-8 w-8 place-items-center rounded-xl bg-white text-slate-500 ring-1 ring-slate-100 transition hover:bg-violet-50 hover:text-violet-700 disabled:cursor-not-allowed disabled:opacity-30" aria-label="انتقال یک ردیف به پایین"><MoveDown className="h-4 w-4" /></button>
+                  <button type="button" disabled={disabled} onClick={() => startEdit(reward)} className="grid h-8 w-8 place-items-center rounded-xl bg-white text-violet-600 ring-1 ring-violet-100 transition hover:bg-violet-50 disabled:cursor-not-allowed disabled:opacity-40" aria-label="ویرایش سطح"><Pencil className="h-4 w-4" /></button>
+                  <button type="button" disabled={disabled} onClick={() => setRewards(rewards.filter((item) => item.id !== reward.id))} className="grid h-8 w-8 place-items-center rounded-xl bg-white text-slate-400 ring-1 ring-slate-100 transition hover:bg-rose-50 hover:text-rose-500 disabled:cursor-not-allowed disabled:opacity-40" aria-label="حذف سطح"><X className="h-4 w-4" /></button>
+                </div>
               </div>
-              <div className="flex shrink-0 gap-1.5">
-                <button type="button" disabled={disabled} onClick={() => startEdit(reward)} className="grid h-8 w-8 place-items-center rounded-xl bg-white text-violet-600 ring-1 ring-violet-100 transition hover:bg-violet-50 disabled:cursor-not-allowed disabled:opacity-40" aria-label="ویرایش سطح"><Pencil className="h-4 w-4" /></button>
-                <button type="button" disabled={disabled} onClick={() => setRewards(rewards.filter((item) => item.id !== reward.id))} className="grid h-8 w-8 place-items-center rounded-xl bg-white text-slate-400 ring-1 ring-slate-100 transition hover:bg-rose-50 hover:text-rose-500 disabled:cursor-not-allowed disabled:opacity-40" aria-label="حذف سطح"><X className="h-4 w-4" /></button>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       ) : <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-5 text-center text-xs font-bold leading-6 text-slate-500">هنوز سطحی تعریف نشده است. اگر فقط حمایت آزاد می‌پذیری، لازم نیست سطح هدیه بسازی.</div>}
 
