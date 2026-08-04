@@ -5099,7 +5099,7 @@ function NeedConnectionsManager({ needSlug }: { needSlug: string }) {
   function manageHref(item: ManagedNeedConnection) {
     return item.kind === "product"
       ? `/creator/products/${encodeURIComponent(item.slug)}/edit`
-      : `/me/hamrahi/${encodeURIComponent(item.slug)}`;
+      : `/me?view=campaigns&manage=${encodeURIComponent(item.slug)}`;
   }
 
   function publicHref(item: ManagedNeedConnection) {

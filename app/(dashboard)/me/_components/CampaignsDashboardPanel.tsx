@@ -235,24 +235,6 @@ function reviewStatusFa(status: string) {
   return REVIEW_STATUS_LABEL[normalized] ?? (normalized || "نامشخص");
 }
 
-type CampaignDashboardReward = {
-  id: string;
-  title: string;
-  description: string;
-  kind: string;
-  amount: number;
-  capacity: number | null;
-  reservedCount: number;
-  claimedCount: number;
-  sortOrder: number;
-  deliveryEstimate: string;
-  deliveryDaysAfterEnd: number | null;
-  requiresShipping: boolean;
-  perUserLimit: number | null;
-  shippingCost: number;
-  pickupInstructions: string;
-};
-
 type MyCampaign = {
   slug: string;
   title: string;
@@ -270,7 +252,6 @@ type MyCampaign = {
   mediaCount: number;
   gallery?: CampaignMediaManagerItem[];
   rewardCount: number;
-  rewards?: CampaignDashboardReward[];
   type: string;
   status: string;
   stage: string;
@@ -298,14 +279,6 @@ const FUND_STATUS_LABELS: Record<string, string> = {
   refunding: "در حال بازپرداخت",
   refunded: "بازپرداخت‌شده",
   closed: "بسته‌شده",
-};
-
-const REWARD_KIND_LABELS: Record<string, string> = {
-  physical: "هدیه فیزیکی",
-  digital: "هدیه دیجیتال",
-  service: "خدمت",
-  access: "دسترسی ویژه",
-  donation: "همراهی بدون هدیه",
 };
 
 function CampaignDetailFact({ icon: Icon, label, value }: { icon: LucideIcon; label: string; value: string }) {
@@ -453,10 +426,6 @@ function CampaignManageDetail({ item, onBack, onEdit, onDelete }: { item: MyCamp
   const lifecycle = campaignLifecycleLabel(item.lifecycleStatus);
   const fundingModel = item.fundingModel ? FUNDING_MODEL_LABELS[item.fundingModel] ?? item.fundingModel : "تعیین نشده";
   const fundStatus = item.fundStatus ? FUND_STATUS_LABELS[item.fundStatus] ?? item.fundStatus : "تعیین نشده";
-  const scheduledPublishFa = item.scheduledPublishAt
-    ? new Date(item.scheduledPublishAt).toLocaleDateString("fa-IR", { year: "numeric", month: "long", day: "numeric" })
-    : "زمان‌بندی نشده";
-  const rewards = item.rewards ?? [];
 
   useEffect(() => {
     let active = true;
@@ -529,24 +498,7 @@ function CampaignManageDetail({ item, onBack, onEdit, onDelete }: { item: MyCamp
         </div>
       </section>
 
-      <nav aria-label="دسترسی سریع به بخش‌های مدیریت همراهی" className="dashboard-card flex flex-wrap items-center gap-2 p-3 sm:p-4">
-        {[
-          ["campaign-overview", "نمای کلی"],
-          ["campaign-rewards", "هدیه‌ها"],
-          ["campaign-orders-management", "سفارش‌ها"],
-          ["campaign-media", "رسانه‌ها"],
-          ["campaign-roadmap", "مسیر ساخت"],
-          ["campaign-questions", "پرسش‌ها"],
-          ["campaign-updates", "آپدیت‌ها"],
-          ["campaign-discussions", "گفت‌وگوها"],
-        ].map(([target, label]) => (
-          <a key={target} href={`#${target}`} className="inline-flex h-9 items-center justify-center rounded-xl border border-violet-100 bg-white px-3 text-[10px] font-black text-slate-600 transition hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700">
-            {label}
-          </a>
-        ))}
-      </nav>
-
-      <section id="campaign-overview" className="dashboard-card scroll-mt-28 p-4 sm:p-5">
+      <section className="dashboard-card p-4 sm:p-5">
         <div className="mb-4 flex items-start gap-3 text-right">
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-violet-50 text-violet-700"><Activity className="h-5 w-5" /></span>
           <div>
@@ -563,68 +515,15 @@ function CampaignManageDetail({ item, onBack, onEdit, onDelete }: { item: MyCamp
           <CampaignDetailFact icon={Gift} label="هدیه‌ها" value={`${toFa(item.rewardCount)} هدیه فعال`} />
           <CampaignDetailFact icon={ImageIcon} label="رسانه‌ها" value={`${toFa(item.mediaCount)} فایل`} />
           <CampaignDetailFact icon={WalletCards} label="مبلغ باقی‌مانده تا هدف" value={`${toFa(remainingAmount)} تومان`} />
-          <CampaignDetailFact icon={CircleDollarSign} label="دریافت همراهی" value={item.paymentEnabled ? "فعال" : "غیرفعال"} />
-          <CampaignDetailFact icon={CalendarDays} label="انتشار زمان‌بندی‌شده" value={scheduledPublishFa} />
         </div>
       </section>
 
-      <div id="campaign-rewards" className="scroll-mt-28">
-        <SectionShell title="هدیه‌های همراهی" subtitle="ترتیب نمایش، ظرفیت، انتخاب‌ها و شیوه تحویل هدیه‌های فعال." action="" icon={Gift}>
-          {rewards.length ? (
-            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-              {rewards.map((reward, index) => {
-                const claimed = Math.max(reward.claimedCount, reward.reservedCount);
-                const capacityLabel = reward.capacity
-                  ? `${toFa(claimed)} از ${toFa(reward.capacity)} انتخاب`
-                  : `${toFa(claimed)} انتخاب`;
-                const deliveryLabel = reward.deliveryEstimate
-                  || (reward.deliveryDaysAfterEnd ? `${toFa(reward.deliveryDaysAfterEnd)} روز پس از پایان` : "زمان تحویل تعیین نشده");
-                const fulfillmentLabel = reward.requiresShipping
-                  ? reward.shippingCost > 0
-                    ? `ارسال پستی · ${toFa(reward.shippingCost)} تومان`
-                    : "ارسال پستی رایگان"
-                  : reward.pickupInstructions
-                    ? "تحویل حضوری"
-                    : "بدون نیاز به ارسال";
-
-                return (
-                  <article key={reward.id} className="rounded-3xl border border-violet-100 bg-gradient-to-b from-white to-violet-50/35 p-4 text-right shadow-sm">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="rounded-full bg-violet-700 px-2.5 py-1 text-[9px] font-black text-white">جایگاه {toFa(index + 1)}</span>
-                          <span className="rounded-full bg-white px-2.5 py-1 text-[9px] font-black text-slate-500 ring-1 ring-violet-100">{REWARD_KIND_LABELS[reward.kind] ?? reward.kind}</span>
-                        </div>
-                        <h3 className="mt-3 line-clamp-2 text-sm font-black leading-6 text-slate-950">{reward.title}</h3>
-                      </div>
-                      <span className="shrink-0 rounded-2xl bg-emerald-50 px-3 py-2 text-xs font-black text-emerald-700">{toFa(reward.amount)} تومان</span>
-                    </div>
-                    {reward.description ? <p className="mt-2 line-clamp-2 text-[11px] font-bold leading-6 text-slate-500">{reward.description}</p> : null}
-                    <div className="mt-4 grid grid-cols-2 gap-2 text-center">
-                      <div className="rounded-2xl bg-white p-2.5 ring-1 ring-violet-100"><p className="text-xs font-black text-violet-700">{capacityLabel}</p><p className="mt-1 text-[9px] font-bold text-slate-400">ظرفیت و انتخاب</p></div>
-                      <div className="rounded-2xl bg-white p-2.5 ring-1 ring-violet-100"><p className="truncate text-xs font-black text-slate-700">{reward.perUserLimit ? `${toFa(reward.perUserLimit)} عدد` : "بدون محدودیت"}</p><p className="mt-1 text-[9px] font-bold text-slate-400">سقف هر همراه</p></div>
-                    </div>
-                    <div className="mt-3 space-y-1.5 border-t border-violet-100 pt-3 text-[10px] font-bold leading-5 text-slate-500">
-                      <p>{deliveryLabel}</p>
-                      <p>{fulfillmentLabel}</p>
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
-          ) : (
-            <p className="rounded-2xl border border-dashed border-violet-200 bg-violet-50/40 px-4 py-6 text-center text-sm font-bold text-slate-500">برای این همراهی هنوز هدیه فعالی ثبت نشده است.</p>
-          )}
-        </SectionShell>
-      </div>
-
       <CampaignOwnerOperations campaign={item} />
-      <div id="campaign-media" className="scroll-mt-28"><CampaignMediaManager slug={item.slug} initialItems={item.gallery ?? []} /></div>
-      <div id="campaign-roadmap" className="scroll-mt-28"><RoadmapSection slug={item.slug} isOwner /></div>
-      <div id="campaign-questions" className="scroll-mt-28"><QuestionsSection slug={item.slug} isOwner fundingModel={item.fundingModel} refundPolicy={item.refundPolicy} /></div>
+      <CampaignMediaManager slug={item.slug} initialItems={item.gallery ?? []} />
+      <RoadmapSection slug={item.slug} isOwner />
+      <QuestionsSection slug={item.slug} isOwner fundingModel={item.fundingModel} refundPolicy={item.refundPolicy} />
 
       {/* ثبتِ آپدیتِ مسیر ساخت (سازنده می‌نویسد، همراهان می‌بینند) */}
-      <div id="campaign-updates" className="scroll-mt-28">
       <SectionShell title="آپدیت‌های مسیر ساخت" subtitle="یک گزارش از پیشرفت بنویس تا روی صفحهٔ همراهی به همراهان نشان داده شود." action="" icon={Bell}>
         <div className="space-y-2.5 rounded-2xl border border-violet-100 bg-violet-50/40 p-3.5">
           <input value={upTitle} onChange={(e) => setUpTitle(e.target.value)} placeholder="عنوان آپدیت" className="w-full rounded-xl border border-violet-100 bg-white px-3 py-2.5 text-[12px] font-black text-slate-700 outline-none transition focus:border-violet-300 focus:ring-4 focus:ring-violet-100" />
@@ -645,9 +544,8 @@ function CampaignManageDetail({ item, onBack, onEdit, onDelete }: { item: MyCamp
           </div>
         ) : null}
       </SectionShell>
-      </div>
 
-      <div id="campaign-discussions" className="scroll-mt-28"><EntityDiscussionManager basePath={`/api/hamrahi/${encodeURIComponent(item.slug)}`} entityLabel="همراهی" /></div>
+      <EntityDiscussionManager basePath={`/api/hamrahi/${encodeURIComponent(item.slug)}`} entityLabel="همراهی" />
     </div>
   );
 }

@@ -7,7 +7,6 @@ import {
   normalizeCampaignDuration,
 } from "@/lib/campaign-taxonomy";
 import { campaignPaymentContributionAmount } from "@/lib/payments/reconciliation";
-import type { CampaignMediaManagerItem } from "@/components/hamrahi/CampaignMediaManager";
 
 function text(value: unknown) {
   return typeof value === "string" ? value.trim() : "";
@@ -38,27 +37,7 @@ export async function getCreatorCampaignDashboardItems(
           sortOrder: true,
         },
       },
-      rewardTiers: {
-        where: { active: true },
-        orderBy: { sortOrder: "asc" },
-        select: {
-          id: true,
-          title: true,
-          description: true,
-          kind: true,
-          amount: true,
-          capacity: true,
-          reservedCount: true,
-          sortOrder: true,
-          deliveryEstimate: true,
-          deliveryDaysAfterEnd: true,
-          requiresShipping: true,
-          perUserLimit: true,
-          shippingCost: true,
-          pickupInstructions: true,
-          _count: { select: { orders: true } },
-        },
-      },
+      rewardTiers: { where: { active: true }, select: { id: true } },
       _count: { select: { orders: true } },
     },
   });
@@ -114,7 +93,7 @@ export async function getCreatorCampaignDashboardItems(
       whyNow: text(meta.whyNow),
       risks: text(meta.risks),
       mediaCount: campaign.mediaItems.length,
-      gallery: campaign.mediaItems.map<CampaignMediaManagerItem>((item) => ({
+      gallery: campaign.mediaItems.map((item) => ({
         id: item.id,
         type: item.type === "video" ? "video" : "image",
         role:
@@ -128,23 +107,6 @@ export async function getCreatorCampaignDashboardItems(
         sortOrder: item.sortOrder,
       })),
       rewardCount: campaign.rewardTiers.length,
-      rewards: campaign.rewardTiers.map((reward) => ({
-        id: reward.id,
-        title: reward.title,
-        description: reward.description ?? "",
-        kind: reward.kind,
-        amount: reward.amount,
-        capacity: reward.capacity,
-        reservedCount: reward.reservedCount,
-        claimedCount: reward._count.orders,
-        sortOrder: reward.sortOrder,
-        deliveryEstimate: reward.deliveryEstimate ?? "",
-        deliveryDaysAfterEnd: reward.deliveryDaysAfterEnd,
-        requiresShipping: reward.requiresShipping,
-        perUserLimit: reward.perUserLimit,
-        shippingCost: reward.shippingCost,
-        pickupInstructions: reward.pickupInstructions ?? "",
-      })),
       type: campaign.type ?? "hamrahi",
       status: campaign.status,
       targetAmount: campaign.targetAmount ?? 0,
