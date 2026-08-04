@@ -59,7 +59,7 @@ function AuthBrandMark({ compact = false }: { compact?: boolean }) {
     <Link
       href="/"
       aria-label="بازگشت به صفحه اصلی رواج"
-      className={`mx-auto mb-3 grid place-items-center overflow-hidden bg-white shadow-[0_14px_36px_rgba(109,40,217,.16)] ring-1 ring-violet-100 transition duration-300 hover:-translate-y-0.5 hover:shadow-[0_18px_44px_rgba(109,40,217,.22)] ${compact ? "h-12 w-12 rounded-[18px]" : "h-16 w-16 rounded-[22px]"}`}
+      className={`mx-auto mb-3 grid place-items-center overflow-visible bg-transparent shadow-none ring-0 transition duration-300 hover:-translate-y-0.5 ${compact ? "h-12 w-12" : "h-16 w-16"}`}
     >
       <Image
         src="/icons/ravaj.svg"
@@ -68,7 +68,7 @@ function AuthBrandMark({ compact = false }: { compact?: boolean }) {
         height={compact ? 48 : 64}
         priority
         unoptimized
-        className="h-full w-full object-contain p-1"
+        className="h-full w-full object-contain"
       />
     </Link>
   );

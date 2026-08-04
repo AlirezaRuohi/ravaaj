@@ -132,7 +132,7 @@ export default function CompleteProfileForm({
           <aside className="relative hidden overflow-hidden bg-gradient-to-br from-violet-700 via-violet-600 to-violet-400 p-8 text-white lg:block">
             <div className="relative z-10 flex h-full min-h-[620px] flex-col justify-between">
               <Link href="/" className="inline-flex items-center gap-3 no-underline">
-                <span className="grid h-14 w-14 place-items-center overflow-hidden rounded-[22px] bg-white shadow-[0_14px_34px_rgba(35,18,86,.2)]">
+                <span className="grid h-14 w-14 place-items-center overflow-visible rounded-none bg-transparent shadow-none">
                   <Image
                     src="/icons/ravaj.svg"
                     alt="لوگوی رواج"
@@ -140,7 +140,7 @@ export default function CompleteProfileForm({
                     height={56}
                     priority
                     unoptimized
-                    className="h-full w-full object-contain p-0.5"
+                    className="h-full w-full object-contain"
                   />
                 </span>
                 <span>

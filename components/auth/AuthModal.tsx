@@ -473,7 +473,7 @@ export default function AuthModal({
         <div className="relative min-h-[520px] bg-white px-4 py-7 sm:min-h-[560px] sm:px-7 sm:py-8 md:min-h-[500px] md:px-6 md:py-5 lg:min-h-[560px] lg:px-10 lg:py-8">
           <div className="mx-auto flex h-full max-w-[460px] flex-col justify-center">
             <div className="mb-5 text-center sm:mb-8 md:mb-4 lg:mb-8">
-              <div className="mx-auto mb-3 grid h-14 w-14 place-items-center rounded-[22px] bg-violet-50 text-violet-700 sm:h-16 sm:w-16 sm:rounded-[24px] md:mb-2 md:h-12 md:w-12 md:rounded-[20px] lg:mb-4 lg:h-16 lg:w-16 lg:rounded-[24px]">
+              <div className="mx-auto mb-3 grid h-14 w-14 place-items-center bg-transparent text-violet-700 sm:h-16 sm:w-16 md:mb-2 md:h-12 md:w-12 lg:mb-4 lg:h-16 lg:w-16">
                 {step === "phone" ? (
                   <Image
                     src="/icons/ravaj.svg"
@@ -482,7 +482,7 @@ export default function AuthModal({
                     height={64}
                     priority
                     unoptimized
-                    className="h-full w-full object-contain p-1"
+                    className="h-full w-full object-contain"
                   />
                 ) : (
                   <ShieldCheck className="h-7 w-7 sm:h-8 sm:w-8 md:h-6 md:w-6 lg:h-8 lg:w-8" />
@@ -727,15 +727,16 @@ function AuthSide({
         )}
       >
         <div className="inline-flex items-center gap-2 lg:gap-3">
-          <span className="grid h-10 w-10 place-items-center overflow-hidden rounded-[18px] bg-white shadow-[0_12px_30px_rgba(35,18,86,.2)] lg:h-14 lg:w-14 lg:rounded-[22px]">
+          <span className="grid h-10 w-10 place-items-center overflow-visible bg-transparent shadow-none lg:h-14 lg:w-14">
             <Image
-              src="/icons/ravaj.svg"
+              src="/images/brand/pwa-512.png"
               alt=""
               aria-hidden="true"
               width={56}
               height={56}
+              priority
               unoptimized
-              className="h-full w-full object-contain p-0.5"
+              className="h-full w-full object-contain"
             />
           </span>
 
