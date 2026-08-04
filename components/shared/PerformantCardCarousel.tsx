@@ -59,7 +59,7 @@ export default function PerformantCardCarousel({
   const pendingOffsetRef = useRef(0);
   const frameRef = useRef(0);
   const previewIndexRef = useRef<number | null>(null);
-  const suppressClickUntilRef = useRef(0);
+  const suppressClickRef = useRef(false);
   const [activeIndex, setActiveIndex] = useState(0);
 
   const currentIndex = activeIndex < itemCount ? activeIndex : 0;
@@ -137,7 +137,7 @@ export default function PerformantCardCarousel({
     dragStartRef.current = { x: event.clientX, y: event.clientY };
     dragOffsetRef.current = 0;
     pendingOffsetRef.current = 0;
-    suppressClickUntilRef.current = 0;
+    suppressClickRef.current = false;
   };
 
   const handlePointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -177,7 +177,7 @@ export default function PerformantCardCarousel({
 
     dragOffsetRef.current = boundedDelta;
     if (Math.abs(boundedDelta) > AXIS_LOCK_DISTANCE) {
-      suppressClickUntilRef.current = performance.now() + 420;
+      suppressClickRef.current = true;
     }
     scheduleDragFrame(boundedDelta);
   };
@@ -229,9 +229,9 @@ export default function PerformantCardCarousel({
     resetInlineDeck();
   };
 
-  const handleClickCapture = (event: React.MouseEvent<HTMLDivElement>) => {
+  const handleClickCapture = (event: ReactMouseEvent<HTMLDivElement>) => {
     if (!suppressClickRef.current) return;
-    suppressClickUntilRef.current = 0;
+    suppressClickRef.current = false;
     event.preventDefault();
     event.stopPropagation();
   };
