@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
   AtSign,
@@ -206,6 +206,9 @@ export default function AuthFlowClient() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [resendIn, setResendIn] = useState(0);
+  const otpRefs = useRef<Array<HTMLInputElement | null>>([]);
+  const autoVerifyAvailableRef = useRef(false);
+  const autoVerifyInFlightRef = useRef(false);
 
   // اگر کاربر با لینکِ دعوت آمده باشد، کدش در کوکیِ ravaj_ref است؛ فیلد را با آن پر می‌کنیم.
   useEffect(() => {
@@ -218,6 +221,8 @@ export default function AuthFlowClient() {
     if (!pending) return;
 
     queueMicrotask(() => {
+      autoVerifyAvailableRef.current = true;
+      autoVerifyInFlightRef.current = false;
       setMode("email");
       setEmail(pending.email);
       setCode(Array(OTP_LENGTH).fill(""));
@@ -263,6 +268,8 @@ export default function AuthFlowClient() {
       const now = Date.now();
       const expiresIn = Math.max(60, Number(data.expiresIn) || 300);
       setDevCode(data.devCode ?? "");
+      autoVerifyAvailableRef.current = true;
+      autoVerifyInFlightRef.current = false;
       setCode(Array(OTP_LENGTH).fill(""));
       setResendIn(60);
       setStep("verify");
@@ -283,12 +290,19 @@ export default function AuthFlowClient() {
     }
   }
 
-  async function verify() {
-    const value = code.join("");
+  async function verify(valueOverride?: string, automatic = false) {
+    const value = valueOverride ?? code.join("");
     if (value.length !== OTP_LENGTH) {
-      setError("کد ۵ رقمی را کامل وارد کن.");
+      if (!automatic) setError("کد ۵ رقمی را کامل وارد کن.");
       return;
     }
+
+    if (automatic) {
+      if (!autoVerifyAvailableRef.current || autoVerifyInFlightRef.current) return;
+      autoVerifyAvailableRef.current = false;
+      autoVerifyInFlightRef.current = true;
+    }
+
     setLoading(true);
     setError("");
     try {
@@ -314,8 +328,40 @@ export default function AuthFlowClient() {
     } catch (err) {
       setError(err instanceof Error ? err.message : "کد واردشده صحیح نیست.");
     } finally {
+      if (automatic) autoVerifyInFlightRef.current = false;
       setLoading(false);
     }
+  }
+
+  function applyOtpDigits(startIndex: number, rawValue: string) {
+    const digits = toEnglishDigits(rawValue).replace(/\D/g, "").slice(0, OTP_LENGTH);
+    const next = [...code];
+
+    if (!digits) {
+      next[startIndex] = "";
+    } else {
+      digits.split("").forEach((digit, offset) => {
+        const targetIndex = startIndex + offset;
+        if (targetIndex < OTP_LENGTH) next[targetIndex] = digit;
+      });
+    }
+
+    setCode(next);
+    if (error) setError("");
+
+    const nextFocusIndex = Math.min(startIndex + Math.max(digits.length, 1), OTP_LENGTH - 1);
+    if (digits && nextFocusIndex > startIndex) {
+      otpRefs.current[nextFocusIndex]?.focus();
+    }
+
+    const completeCode = next.join("");
+    if (completeCode.length === OTP_LENGTH) {
+      void verify(completeCode, true);
+    }
+  }
+
+  function pasteOtp(startIndex: number, pastedValue: string) {
+    applyOtpDigits(startIndex, pastedValue);
   }
 
   async function completeProfile() {
@@ -401,7 +447,7 @@ export default function AuthFlowClient() {
                 {devCode ? (
                   <div className="mb-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-center">
                     <p className="text-[11px] font-bold text-amber-700">حالت توسعه: کد تایید برای تست محلی نمایش داده شده است.</p>
-                    <button type="button" dir="ltr" onClick={() => { setCode(devCode.split("").slice(0, OTP_LENGTH)); setError(""); }} className="mt-1 inline-block cursor-pointer rounded-xl bg-white px-4 py-1 text-2xl font-black tracking-[0.4em] text-amber-700 shadow-sm transition hover:bg-amber-100" title="برای وارد کردن خودکار کلیک کن">
+                    <button type="button" dir="ltr" onClick={() => applyOtpDigits(0, devCode)} className="mt-1 inline-block cursor-pointer rounded-xl bg-white px-4 py-1 text-2xl font-black tracking-[0.4em] text-amber-700 shadow-sm transition hover:bg-amber-100" title="برای وارد کردن خودکار کلیک کن">
                       {devCode}
                     </button>
                   </div>
@@ -409,15 +455,39 @@ export default function AuthFlowClient() {
 
                 <div className="grid grid-cols-5 gap-2 sm:gap-3" dir="ltr">
                   {code.map((value, index) => (
-                    <input key={index} aria-label={`رقم ${index + 1} کد تایید`} inputMode="numeric" autoComplete={index === 0 ? "one-time-code" : "off"} maxLength={1} value={value} onChange={(e) => { const next = [...code]; next[index] = toEnglishDigits(e.target.value).replace(/\D/g, "").slice(0, 1); setCode(next); if (error) setError(""); }} className="h-12 rounded-2xl border border-violet-200 bg-white text-center text-xl font-black text-slate-950 shadow-sm shadow-violet-100 outline-none focus:border-violet-600 focus:ring-4 focus:ring-violet-100 sm:h-14" />
+                    <input
+                      key={index}
+                      ref={(node) => {
+                        otpRefs.current[index] = node;
+                      }}
+                      aria-label={`رقم ${index + 1} کد تایید`}
+                      inputMode="numeric"
+                      autoComplete={index === 0 ? "one-time-code" : "off"}
+                      maxLength={index === 0 ? OTP_LENGTH : 1}
+                      value={value}
+                      onChange={(event) => applyOtpDigits(index, event.target.value)}
+                      onPaste={(event) => {
+                        event.preventDefault();
+                        pasteOtp(index, event.clipboardData.getData("text"));
+                      }}
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter" && code.join("").length === OTP_LENGTH) {
+                          void verify();
+                        }
+                        if (event.key === "Backspace" && !code[index] && index > 0) {
+                          otpRefs.current[index - 1]?.focus();
+                        }
+                      }}
+                      className="h-12 rounded-2xl border border-violet-200 bg-white text-center text-xl font-black text-slate-950 shadow-sm shadow-violet-100 outline-none focus:border-violet-600 focus:ring-4 focus:ring-violet-100 sm:h-14"
+                    />
                   ))}
                 </div>
 
-                <button type="button" onClick={verify} disabled={loading} className="group relative mt-4 inline-flex w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-2xl bg-gradient-to-l from-violet-900 via-violet-700 to-purple-600 px-6 py-3.5 text-sm font-black text-white shadow-xl shadow-violet-200 transition hover:-translate-y-0.5 disabled:opacity-60">
+                <button type="button" onClick={() => void verify()} disabled={loading} className="group relative mt-4 inline-flex w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-2xl bg-gradient-to-l from-violet-900 via-violet-700 to-purple-600 px-6 py-3.5 text-sm font-black text-white shadow-xl shadow-violet-200 transition hover:-translate-y-0.5 disabled:opacity-60">
                   {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <ArrowLeft className="h-5 w-5" />} تایید و ادامه
                 </button>
                 <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
-                  <button type="button" onClick={() => { if (mode === "email") clearPendingEmailCodeSession(SIGN_IN_EMAIL_CODE_SESSION_KEY); setCode(Array(OTP_LENGTH).fill("")); setStep("login"); setError(""); }} className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-2xl border border-violet-200 bg-white px-4 py-2.5 text-xs font-extrabold text-slate-500 transition hover:bg-violet-50 hover:text-violet-700">
+                  <button type="button" onClick={() => { if (mode === "email") clearPendingEmailCodeSession(SIGN_IN_EMAIL_CODE_SESSION_KEY); autoVerifyAvailableRef.current = false; autoVerifyInFlightRef.current = false; setCode(Array(OTP_LENGTH).fill("")); setStep("login"); setError(""); }} className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-2xl border border-violet-200 bg-white px-4 py-2.5 text-xs font-extrabold text-slate-500 transition hover:bg-violet-50 hover:text-violet-700">
                     {mode === "email" ? "تغییر ایمیل" : "تغییر شماره"}
                   </button>
                   <button type="button" onClick={requestOtp} disabled={loading || resendIn > 0} className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-2xl border border-violet-200 bg-violet-50 px-4 py-2.5 text-xs font-extrabold text-violet-700 transition hover:bg-violet-100 disabled:cursor-not-allowed disabled:opacity-55">

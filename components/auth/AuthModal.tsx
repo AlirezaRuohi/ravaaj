@@ -120,6 +120,8 @@ export default function AuthModal({
   const [error, setError] = useState("");
 
   const otpRefs = useRef<Array<HTMLInputElement | null>>([]);
+  const autoVerifyAvailableRef = useRef(false);
+  const autoVerifyInFlightRef = useRef(false);
 
   const normalizedPhone = useMemo(() => normalizeIranPhone(phone), [phone]);
   const normalizedEmail = useMemo(() => email.trim().toLowerCase(), [email]);
@@ -161,12 +163,15 @@ export default function AuthModal({
     const pending = readPendingEmailCodeSession(SIGN_IN_EMAIL_CODE_SESSION_KEY);
 
     queueMicrotask(() => {
+      autoVerifyAvailableRef.current = false;
+      autoVerifyInFlightRef.current = false;
       setOtp(Array(OTP_LENGTH).fill(""));
       setDevCode("");
       setLoading(false);
       setError("");
 
       if (pending) {
+        autoVerifyAvailableRef.current = true;
         setMode("email");
         setStep("otp");
         setPhone("");
@@ -259,6 +264,8 @@ export default function AuthModal({
       const expiresIn = Math.max(60, Number(data.expiresIn) || DEFAULT_EXPIRES_IN);
       setRequestId(data.requestId);
       setSecondsLeft(expiresIn);
+      autoVerifyAvailableRef.current = true;
+      autoVerifyInFlightRef.current = false;
       setOtp(Array(OTP_LENGTH).fill(""));
       setDevCode(data.devCode ?? "");
       setStep("otp");
@@ -279,10 +286,18 @@ export default function AuthModal({
     }
   }
 
-  async function verifyOtp() {
-    if (otpValue.length !== OTP_LENGTH) {
-      setError("کد ۵ رقمی را کامل وارد کن.");
+  async function verifyOtp(valueOverride?: string, automatic = false) {
+    const value = valueOverride ?? otpValue;
+
+    if (value.length !== OTP_LENGTH) {
+      if (!automatic) setError("کد ۵ رقمی را کامل وارد کن.");
       return;
+    }
+
+    if (automatic) {
+      if (!autoVerifyAvailableRef.current || autoVerifyInFlightRef.current) return;
+      autoVerifyAvailableRef.current = false;
+      autoVerifyInFlightRef.current = true;
     }
 
     setLoading(true);
@@ -298,7 +313,7 @@ export default function AuthModal({
         body: JSON.stringify({
           identifier: normalizedIdentifier,
           channel: mode === "email" ? "email" : "sms",
-          code: otpValue,
+          code: value,
           requestId,
         }),
       });
@@ -325,21 +340,24 @@ export default function AuthModal({
     } catch (err) {
       setError(err instanceof Error ? err.message : "کد واردشده صحیح نیست.");
     } finally {
+      if (automatic) autoVerifyInFlightRef.current = false;
       setLoading(false);
     }
   }
 
   function updateOtp(index: number, value: string) {
     const digit = toEnglishDigits(value).replace(/\D/g, "").slice(-1);
-
-    setOtp((current) => {
-      const next = [...current];
-      next[index] = digit;
-      return next;
-    });
+    const next = [...otp];
+    next[index] = digit;
+    setOtp(next);
 
     if (digit && index < OTP_LENGTH - 1) {
       otpRefs.current[index + 1]?.focus();
+    }
+
+    const completeCode = next.join("");
+    if (completeCode.length === OTP_LENGTH) {
+      void verifyOtp(completeCode, true);
     }
   }
 
@@ -357,7 +375,7 @@ export default function AuthModal({
     }
 
     if (event.key === "Enter" && otpValue.length === OTP_LENGTH) {
-      verifyOtp();
+      void verifyOtp();
     }
   }
 
@@ -371,14 +389,20 @@ export default function AuthModal({
     if (!pasted) return;
 
     const digits = pasted.split("");
-
-    setOtp(
-      Array.from({ length: OTP_LENGTH }, (_, index) => digits[index] || "")
+    const next = Array.from(
+      { length: OTP_LENGTH },
+      (_, index) => digits[index] || "",
     );
+    setOtp(next);
 
     window.setTimeout(() => {
       otpRefs.current[Math.min(digits.length, OTP_LENGTH) - 1]?.focus();
     }, 20);
+
+    const completeCode = next.join("");
+    if (completeCode.length === OTP_LENGTH) {
+      void verifyOtp(completeCode, true);
+    }
   }
 
   return createPortal(
@@ -612,8 +636,13 @@ export default function AuthModal({
                       <button
                         type="button"
                         onClick={() => {
-                          setOtp(devCode.split("").slice(0, OTP_LENGTH));
+                          const next = Array.from(
+                            { length: OTP_LENGTH },
+                            (_, index) => devCode[index] || "",
+                          );
+                          setOtp(next);
                           setError("");
+                          void verifyOtp(next.join(""), true);
                         }}
                         dir="ltr"
                         className="mt-1 inline-block cursor-pointer rounded-xl bg-white px-4 py-1 text-[22px] font-black tracking-[0.4em] text-amber-700 shadow-sm transition hover:bg-amber-100"
@@ -652,6 +681,8 @@ export default function AuthModal({
                       type="button"
                       onClick={() => {
                         if (mode === "email") clearPendingEmailCodeSession(SIGN_IN_EMAIL_CODE_SESSION_KEY);
+                        autoVerifyAvailableRef.current = false;
+                        autoVerifyInFlightRef.current = false;
                         setOtp(Array(OTP_LENGTH).fill(""));
                         setStep("phone");
                         setError("");
@@ -678,7 +709,7 @@ export default function AuthModal({
 
                   <button
                     type="button"
-                    onClick={verifyOtp}
+                    onClick={() => void verifyOtp()}
                     disabled={!canVerifyOtp}
                     className="mt-5 inline-flex h-[52px] w-full cursor-pointer items-center justify-center gap-2 rounded-[22px] bg-gradient-to-l from-violet-700 to-violet-500 px-5 text-[14px] font-black text-white shadow-[0_18px_42px_rgba(109,40,217,0.24)] transition-all duration-300 hover:-translate-y-0.5 hover:from-violet-800 hover:to-violet-600 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0 md:mt-4 md:h-12 md:rounded-[20px] md:text-[13px] lg:mt-5 lg:h-[52px] lg:rounded-[22px] lg:text-[14px]"
                   >

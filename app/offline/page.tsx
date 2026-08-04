@@ -15,7 +15,7 @@ const connectivityScript = `
   const status = document.getElementById("rawag-offline-status");
   const HEALTH_URL = "/api/health";
   const CHECK_TIMEOUT_MS = 6500;
-  const AUTO_CHECK_MS = 15000;
+  const AUTO_CHECK_MS = 5000;
   const AUTO_RETRY_GUARD_MS = 20000;
   const AUTO_RETRY_KEY = "rawag_offline_auto_retry";
   let checking = false;
@@ -125,6 +125,14 @@ const connectivityScript = `
   });
 
   window.addEventListener("online", () => {
+    void checkConnection({ manual: true });
+  });
+
+  window.addEventListener("focus", () => {
+    void checkConnection();
+  });
+
+  window.addEventListener("pageshow", () => {
     void checkConnection();
   });
 
