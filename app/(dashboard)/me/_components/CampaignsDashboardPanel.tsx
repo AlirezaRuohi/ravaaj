@@ -13,10 +13,14 @@ import { type ReactNode, useEffect, useMemo, useState } from "react";
 
 
 import { useCurrentUser } from "@/lib/hooks/useCurrentUser";
+import { campaignLifecycleLabel } from "@/lib/campaign-finance";
 
 import {
+  Activity,
   ArrowLeft,
   Bell,
+  CalendarDays,
+  CircleDollarSign,
   Rocket,
   ChevronLeft,
   ChevronRight,
@@ -25,6 +29,7 @@ import {
   Heart,
   Image as ImageIcon,
   LayoutGrid,
+  List,
   Pencil,
   MessageCircle,
   PackageCheck,
@@ -230,6 +235,24 @@ function reviewStatusFa(status: string) {
   return REVIEW_STATUS_LABEL[normalized] ?? (normalized || "نامشخص");
 }
 
+type CampaignDashboardReward = {
+  id: string;
+  title: string;
+  description: string;
+  kind: string;
+  amount: number;
+  capacity: number | null;
+  reservedCount: number;
+  claimedCount: number;
+  sortOrder: number;
+  deliveryEstimate: string;
+  deliveryDaysAfterEnd: number | null;
+  requiresShipping: boolean;
+  perUserLimit: number | null;
+  shippingCost: number;
+  pickupInstructions: string;
+};
+
 type MyCampaign = {
   slug: string;
   title: string;
@@ -247,6 +270,7 @@ type MyCampaign = {
   mediaCount: number;
   gallery?: CampaignMediaManagerItem[];
   rewardCount: number;
+  rewards?: CampaignDashboardReward[];
   type: string;
   status: string;
   stage: string;
@@ -256,8 +280,47 @@ type MyCampaign = {
   orderCount?: number;
   lifecycleStatus?: string;
   fundStatus?: string;
+  paymentEnabled?: boolean;
+  endAt?: string | null;
+  scheduledPublishAt?: string | null;
   createdAt: string;
 };
+
+const FUNDING_MODEL_LABELS: Record<string, string> = {
+  "all-or-nothing": "همه یا هیچ",
+  "keep-what-you-raise": "دریافت مبالغ جمع‌شده",
+};
+
+const FUND_STATUS_LABELS: Record<string, string> = {
+  collecting: "در حال جمع‌آوری",
+  settlement_pending: "در انتظار تسویه",
+  settled: "تسویه‌شده",
+  refunding: "در حال بازپرداخت",
+  refunded: "بازپرداخت‌شده",
+  closed: "بسته‌شده",
+};
+
+const REWARD_KIND_LABELS: Record<string, string> = {
+  physical: "هدیه فیزیکی",
+  digital: "هدیه دیجیتال",
+  service: "خدمت",
+  access: "دسترسی ویژه",
+  donation: "همراهی بدون هدیه",
+};
+
+function CampaignDetailFact({ icon: Icon, label, value }: { icon: LucideIcon; label: string; value: string }) {
+  return (
+    <div className="flex min-w-0 items-center gap-3 rounded-2xl border border-violet-100 bg-white p-3.5 text-right shadow-sm">
+      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-violet-50 text-violet-700">
+        <Icon className="h-4.5 w-4.5" />
+      </span>
+      <div className="min-w-0">
+        <p className="text-[10px] font-black text-slate-400">{label}</p>
+        <p className="mt-1 truncate text-xs font-black text-slate-800">{value}</p>
+      </div>
+    </div>
+  );
+}
 
 function ManageStat({ icon: Icon, label, value, tone }: { icon: LucideIcon; label: string; value: string; tone: Tone }) {
   const t = toneClasses[tone];
@@ -385,6 +448,15 @@ function CampaignManageDetail({ item, onBack, onEdit, onDelete }: { item: MyCamp
   const pct = item.targetAmount > 0 ? Math.min(100, Math.round((item.currentAmount / item.targetAmount) * 100)) : 0;
   const isLive = item.status === "published" || item.status === "approved";
   const createdFa = item.createdAt ? new Date(item.createdAt).toLocaleDateString("fa-IR", { year: "numeric", month: "long", day: "numeric" }) : "—";
+  const endFa = item.endAt ? new Date(item.endAt).toLocaleDateString("fa-IR", { year: "numeric", month: "long", day: "numeric" }) : "تعیین نشده";
+  const remainingAmount = Math.max(0, item.targetAmount - item.currentAmount);
+  const lifecycle = campaignLifecycleLabel(item.lifecycleStatus);
+  const fundingModel = item.fundingModel ? FUNDING_MODEL_LABELS[item.fundingModel] ?? item.fundingModel : "تعیین نشده";
+  const fundStatus = item.fundStatus ? FUND_STATUS_LABELS[item.fundStatus] ?? item.fundStatus : "تعیین نشده";
+  const scheduledPublishFa = item.scheduledPublishAt
+    ? new Date(item.scheduledPublishAt).toLocaleDateString("fa-IR", { year: "numeric", month: "long", day: "numeric" })
+    : "زمان‌بندی نشده";
+  const rewards = item.rewards ?? [];
 
   useEffect(() => {
     let active = true;
@@ -457,12 +529,102 @@ function CampaignManageDetail({ item, onBack, onEdit, onDelete }: { item: MyCamp
         </div>
       </section>
 
+      <nav aria-label="دسترسی سریع به بخش‌های مدیریت همراهی" className="dashboard-card flex flex-wrap items-center gap-2 p-3 sm:p-4">
+        {[
+          ["campaign-overview", "نمای کلی"],
+          ["campaign-rewards", "هدیه‌ها"],
+          ["campaign-orders-management", "سفارش‌ها"],
+          ["campaign-media", "رسانه‌ها"],
+          ["campaign-roadmap", "مسیر ساخت"],
+          ["campaign-questions", "پرسش‌ها"],
+          ["campaign-updates", "آپدیت‌ها"],
+          ["campaign-discussions", "گفت‌وگوها"],
+        ].map(([target, label]) => (
+          <a key={target} href={`#${target}`} className="inline-flex h-9 items-center justify-center rounded-xl border border-violet-100 bg-white px-3 text-[10px] font-black text-slate-600 transition hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700">
+            {label}
+          </a>
+        ))}
+      </nav>
+
+      <section id="campaign-overview" className="dashboard-card scroll-mt-28 p-4 sm:p-5">
+        <div className="mb-4 flex items-start gap-3 text-right">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-violet-50 text-violet-700"><Activity className="h-5 w-5" /></span>
+          <div>
+            <h2 className="text-lg font-black text-slate-950">نمای کلی همراهی</h2>
+            <p className="mt-1 text-xs font-bold leading-6 text-slate-500">وضعیت اجرایی، مالی و زمان‌بندی این همراهی در یک نگاه.</p>
+          </div>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <CampaignDetailFact icon={Activity} label="چرخه همراهی" value={lifecycle} />
+          <CampaignDetailFact icon={CircleDollarSign} label="مدل تأمین مالی" value={fundingModel} />
+          <CampaignDetailFact icon={WalletCards} label="وضعیت وجوه" value={fundStatus} />
+          <CampaignDetailFact icon={CalendarDays} label="پایان همراهی" value={endFa} />
+          <CampaignDetailFact icon={PackageCheck} label="سفارش‌ها" value={`${toFa(item.orderCount ?? 0)} سفارش`} />
+          <CampaignDetailFact icon={Gift} label="هدیه‌ها" value={`${toFa(item.rewardCount)} هدیه فعال`} />
+          <CampaignDetailFact icon={ImageIcon} label="رسانه‌ها" value={`${toFa(item.mediaCount)} فایل`} />
+          <CampaignDetailFact icon={WalletCards} label="مبلغ باقی‌مانده تا هدف" value={`${toFa(remainingAmount)} تومان`} />
+          <CampaignDetailFact icon={CircleDollarSign} label="دریافت همراهی" value={item.paymentEnabled ? "فعال" : "غیرفعال"} />
+          <CampaignDetailFact icon={CalendarDays} label="انتشار زمان‌بندی‌شده" value={scheduledPublishFa} />
+        </div>
+      </section>
+
+      <div id="campaign-rewards" className="scroll-mt-28">
+        <SectionShell title="هدیه‌های همراهی" subtitle="ترتیب نمایش، ظرفیت، انتخاب‌ها و شیوه تحویل هدیه‌های فعال." action="" icon={Gift}>
+          {rewards.length ? (
+            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+              {rewards.map((reward, index) => {
+                const claimed = Math.max(reward.claimedCount, reward.reservedCount);
+                const capacityLabel = reward.capacity
+                  ? `${toFa(claimed)} از ${toFa(reward.capacity)} انتخاب`
+                  : `${toFa(claimed)} انتخاب`;
+                const deliveryLabel = reward.deliveryEstimate
+                  || (reward.deliveryDaysAfterEnd ? `${toFa(reward.deliveryDaysAfterEnd)} روز پس از پایان` : "زمان تحویل تعیین نشده");
+                const fulfillmentLabel = reward.requiresShipping
+                  ? reward.shippingCost > 0
+                    ? `ارسال پستی · ${toFa(reward.shippingCost)} تومان`
+                    : "ارسال پستی رایگان"
+                  : reward.pickupInstructions
+                    ? "تحویل حضوری"
+                    : "بدون نیاز به ارسال";
+
+                return (
+                  <article key={reward.id} className="rounded-3xl border border-violet-100 bg-gradient-to-b from-white to-violet-50/35 p-4 text-right shadow-sm">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="rounded-full bg-violet-700 px-2.5 py-1 text-[9px] font-black text-white">جایگاه {toFa(index + 1)}</span>
+                          <span className="rounded-full bg-white px-2.5 py-1 text-[9px] font-black text-slate-500 ring-1 ring-violet-100">{REWARD_KIND_LABELS[reward.kind] ?? reward.kind}</span>
+                        </div>
+                        <h3 className="mt-3 line-clamp-2 text-sm font-black leading-6 text-slate-950">{reward.title}</h3>
+                      </div>
+                      <span className="shrink-0 rounded-2xl bg-emerald-50 px-3 py-2 text-xs font-black text-emerald-700">{toFa(reward.amount)} تومان</span>
+                    </div>
+                    {reward.description ? <p className="mt-2 line-clamp-2 text-[11px] font-bold leading-6 text-slate-500">{reward.description}</p> : null}
+                    <div className="mt-4 grid grid-cols-2 gap-2 text-center">
+                      <div className="rounded-2xl bg-white p-2.5 ring-1 ring-violet-100"><p className="text-xs font-black text-violet-700">{capacityLabel}</p><p className="mt-1 text-[9px] font-bold text-slate-400">ظرفیت و انتخاب</p></div>
+                      <div className="rounded-2xl bg-white p-2.5 ring-1 ring-violet-100"><p className="truncate text-xs font-black text-slate-700">{reward.perUserLimit ? `${toFa(reward.perUserLimit)} عدد` : "بدون محدودیت"}</p><p className="mt-1 text-[9px] font-bold text-slate-400">سقف هر همراه</p></div>
+                    </div>
+                    <div className="mt-3 space-y-1.5 border-t border-violet-100 pt-3 text-[10px] font-bold leading-5 text-slate-500">
+                      <p>{deliveryLabel}</p>
+                      <p>{fulfillmentLabel}</p>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          ) : (
+            <p className="rounded-2xl border border-dashed border-violet-200 bg-violet-50/40 px-4 py-6 text-center text-sm font-bold text-slate-500">برای این همراهی هنوز هدیه فعالی ثبت نشده است.</p>
+          )}
+        </SectionShell>
+      </div>
+
       <CampaignOwnerOperations campaign={item} />
-      <CampaignMediaManager slug={item.slug} initialItems={item.gallery ?? []} />
-      <RoadmapSection slug={item.slug} isOwner />
-      <QuestionsSection slug={item.slug} isOwner fundingModel={item.fundingModel} refundPolicy={item.refundPolicy} />
+      <div id="campaign-media" className="scroll-mt-28"><CampaignMediaManager slug={item.slug} initialItems={item.gallery ?? []} /></div>
+      <div id="campaign-roadmap" className="scroll-mt-28"><RoadmapSection slug={item.slug} isOwner /></div>
+      <div id="campaign-questions" className="scroll-mt-28"><QuestionsSection slug={item.slug} isOwner fundingModel={item.fundingModel} refundPolicy={item.refundPolicy} /></div>
 
       {/* ثبتِ آپدیتِ مسیر ساخت (سازنده می‌نویسد، همراهان می‌بینند) */}
+      <div id="campaign-updates" className="scroll-mt-28">
       <SectionShell title="آپدیت‌های مسیر ساخت" subtitle="یک گزارش از پیشرفت بنویس تا روی صفحهٔ همراهی به همراهان نشان داده شود." action="" icon={Bell}>
         <div className="space-y-2.5 rounded-2xl border border-violet-100 bg-violet-50/40 p-3.5">
           <input value={upTitle} onChange={(e) => setUpTitle(e.target.value)} placeholder="عنوان آپدیت" className="w-full rounded-xl border border-violet-100 bg-white px-3 py-2.5 text-[12px] font-black text-slate-700 outline-none transition focus:border-violet-300 focus:ring-4 focus:ring-violet-100" />
@@ -483,18 +645,25 @@ function CampaignManageDetail({ item, onBack, onEdit, onDelete }: { item: MyCamp
           </div>
         ) : null}
       </SectionShell>
+      </div>
 
-      <EntityDiscussionManager basePath={`/api/hamrahi/${encodeURIComponent(item.slug)}`} entityLabel="همراهی" />
+      <div id="campaign-discussions" className="scroll-mt-28"><EntityDiscussionManager basePath={`/api/hamrahi/${encodeURIComponent(item.slug)}`} entityLabel="همراهی" /></div>
     </div>
   );
 }
+
+type CampaignCollectionView = "grid" | "list";
+const CAMPAIGN_VIEW_STORAGE_KEY = "rawag:dashboard:campaign-view";
 
 function CampaignsDashboardPanel() {
   const [campaigns, setCampaigns] = useState<MyCampaign[]>([]);
   const [loading, setLoading] = useState(true);
   const [confirmDel, setConfirmDel] = useState<MyCampaign | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
-  const [selectedCampaign, setSelectedCampaign] = useState<MyCampaign | null>(null);
+  const [campaignView, setCampaignView] = useState<CampaignCollectionView>(() => {
+    if (typeof window === "undefined") return "grid";
+    return window.localStorage.getItem(CAMPAIGN_VIEW_STORAGE_KEY) === "list" ? "list" : "grid";
+  });
   const [campaignQuery, setCampaignQuery] = useState("");
   const [campaignStatus, setCampaignStatus] = useState<"all" | "live" | "review">("all");
 
@@ -509,7 +678,10 @@ function CampaignsDashboardPanel() {
         const nextCampaigns = (d.campaigns ?? []) as MyCampaign[];
         setCampaigns(nextCampaigns);
         const manageSlug = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("manage") : null;
-        if (manageSlug) setSelectedCampaign(nextCampaigns.find((campaign) => campaign.slug === manageSlug) ?? null);
+        if (manageSlug && nextCampaigns.some((campaign) => campaign.slug === manageSlug)) {
+          window.location.replace(`/me/hamrahi/${encodeURIComponent(manageSlug)}`);
+          return;
+        }
         setLoading(false);
       })
       .catch(() => active && setLoading(false));
@@ -522,12 +694,10 @@ function CampaignsDashboardPanel() {
     if (!confirmDel) return;
     const slug = confirmDel.slug;
     const previousCampaigns = campaigns;
-    const previousSelectedCampaign = selectedCampaign;
     setConfirmDel(null);
     setRemoving(slug);
     window.setTimeout(async () => {
       setCampaigns((items) => items.filter((item) => item.slug !== slug));
-      setSelectedCampaign((item) => (item?.slug === slug ? null : item));
       setRemoving(null);
       try {
         const response = await fetch(`/api/campaigns/${encodeURIComponent(slug)}`, { method: "DELETE", credentials: "include" });
@@ -536,7 +706,6 @@ function CampaignsDashboardPanel() {
         showDashboardToast({ type: "success", title: "همراهی حذف شد" });
       } catch (deleteError) {
         setCampaigns(previousCampaigns);
-        setSelectedCampaign(previousSelectedCampaign);
         showDashboardToast({
           type: "error",
           title: "حذف همراهی ناموفق بود",
@@ -560,19 +729,18 @@ function CampaignsDashboardPanel() {
         .some((value) => String(value).toLocaleLowerCase("fa-IR").includes(query));
     });
   }, [campaignQuery, campaignStatus, campaigns]);
-  const { page, setPage, pageCount, pageItems, total } = usePaginated(filteredCampaigns, 9);
+  const campaignsPerPage = campaignView === "grid" ? 9 : 10;
+  const { page, setPage, pageCount, pageItems, total } = usePaginated(filteredCampaigns, campaignsPerPage);
+
+  function changeCampaignView(nextView: CampaignCollectionView) {
+    setCampaignView(nextView);
+    setPage(1);
+    window.localStorage.setItem(CAMPAIGN_VIEW_STORAGE_KEY, nextView);
+  }
 
   return (
     <div className="dashboard-panel-enter space-y-5">
-      {selectedCampaign ? (
-        <CampaignManageDetail
-          item={selectedCampaign}
-          onBack={() => setSelectedCampaign(null)}
-          onEdit={() => { window.location.href = `/me?view=hamrahi-submit&edit=${encodeURIComponent(selectedCampaign.slug)}`; }}
-          onDelete={() => setConfirmDel(selectedCampaign)}
-        />
-      ) : (
-        <>
+      <>
       <TabPageHeader
         eyebrow="مدیریت همراهی‌ها"
         title="همراهی‌های ساخته‌شده"
@@ -584,7 +752,7 @@ function CampaignsDashboardPanel() {
       <DashboardMetricCards
         items={[
           { label: "همراهی‌ها", value: toFa(campaigns.length), detail: "ثبت‌شده توسط تو", icon: Rocket, tone: "violet" },
-          { label: "همراهان", value: toFa(supporters), detail: "در همراهی‌های تو", icon: Heart, tone: "violet" },
+          { label: "همراهان", value: toFa(supporters), detail: "روی کمپین‌های تو", icon: Heart, tone: "violet" },
           { label: "مبلغ جمع‌آوری‌شده", value: toFa(collected), detail: "تومان تا امروز", icon: WalletCards, tone: "emerald" },
         ]}
       />
@@ -596,12 +764,17 @@ function CampaignsDashboardPanel() {
               <input value={campaignQuery} onChange={(event) => { setCampaignQuery(event.target.value); setPage(1); }} placeholder="جستجو در عنوان، دسته یا هدیه همراهی…" className="h-12 w-full rounded-2xl border border-violet-100 bg-white pl-11 pr-4 text-sm font-bold text-slate-700 outline-none placeholder:text-slate-400 focus:border-violet-400 focus:ring-4 focus:ring-violet-100" />
               <Search className="absolute left-4 top-4 h-4 w-4 text-slate-400" />
             </div>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               {([
                 { value: "all", label: "همه", count: campaigns.length },
                 { value: "live", label: "فعال", count: campaigns.filter((campaign) => campaign.status === "published" || campaign.status === "approved").length },
                 { value: "review", label: "در حال بررسی", count: campaigns.filter((campaign) => campaign.status !== "published" && campaign.status !== "approved").length },
               ] as const).map((filter) => <button key={filter.value} type="button" onClick={() => { setCampaignStatus(filter.value); setPage(1); }} className={cn("inline-flex h-10 items-center gap-2 rounded-2xl px-3.5 text-[11px] font-black transition", campaignStatus === filter.value ? "bg-violet-700 text-white shadow-lg shadow-violet-100" : "bg-white text-slate-500 ring-1 ring-violet-100 hover:bg-violet-50 hover:text-violet-700")}>{filter.label}<span className={cn("rounded-full px-1.5 py-0.5 text-[9px]", campaignStatus === filter.value ? "bg-white/15" : "bg-slate-50")}>{toFa(filter.count)}</span></button>)}
+              <span className="mx-1 hidden h-6 w-px bg-violet-100 sm:block" aria-hidden="true" />
+              <div className="inline-flex rounded-2xl bg-white p-1 ring-1 ring-violet-100" aria-label="نوع نمایش همراهی‌ها">
+                <button type="button" onClick={() => changeCampaignView("grid")} aria-pressed={campaignView === "grid"} aria-label="نمایش شبکه‌ای" className={cn("grid h-8 w-9 place-items-center rounded-xl transition", campaignView === "grid" ? "bg-violet-700 text-white shadow-sm" : "text-slate-400 hover:bg-violet-50 hover:text-violet-700")}><LayoutGrid className="h-4 w-4" /></button>
+                <button type="button" onClick={() => changeCampaignView("list")} aria-pressed={campaignView === "list"} aria-label="نمایش خطی" className={cn("grid h-8 w-9 place-items-center rounded-xl transition", campaignView === "list" ? "bg-violet-700 text-white shadow-sm" : "text-slate-400 hover:bg-violet-50 hover:text-violet-700")}><List className="h-4 w-4" /></button>
+              </div>
             </div>
           </div>
           <div className="mt-3 flex items-center justify-between border-t border-violet-100 pt-3 text-[11px] font-bold text-slate-400"><span>{toFa(filteredCampaigns.length)} نتیجه</span><span>{toFa(supporters)} همراه در مجموع</span></div>
@@ -614,37 +787,66 @@ function CampaignsDashboardPanel() {
           <div className="rounded-3xl border border-dashed border-violet-200 bg-violet-50/40 p-9 text-center"><Search className="mx-auto h-8 w-8 text-violet-300" /><p className="mt-3 text-sm font-black text-slate-700">همراهی‌ای با این فیلتر پیدا نشد</p><button type="button" onClick={() => { setCampaignQuery(""); setCampaignStatus("all"); }} className="mt-3 text-xs font-black text-violet-700 hover:underline">پاک کردن فیلترها</button></div>
         ) : (
           <>
-          <div className="grid items-stretch gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            {pageItems.map((c) => {
-              const pct = c.targetAmount > 0 ? Math.min(100, Math.round((c.currentAmount / c.targetAmount) * 100)) : 0;
-              return (
-                <article key={c.slug} className={cn("group relative flex h-full flex-col overflow-hidden rounded-3xl border border-slate-100 bg-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-violet-200 hover:shadow-xl hover:shadow-violet-100/60", removing === c.slug && "scale-95 opacity-0")}>
-                  <button type="button" onClick={() => setSelectedCampaign(c)} className="flex flex-1 flex-col text-right">
-                    <div className="relative h-36 overflow-hidden bg-gradient-to-br from-violet-100 via-fuchsia-50 to-white">
-                      {c.image ? <RuntimeImage src={c.image} alt={c.title} className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]" /> : <div className="grid h-full place-items-center bg-[radial-gradient(#ddd6fe_0.8px,transparent_1px)] bg-[length:5px_5px] text-violet-300"><Rocket className="h-10 w-10" /></div>}
-                      <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-slate-950/45 to-transparent" />
-                      <span className="absolute right-3 top-3 rounded-full bg-white/95 px-2.5 py-1 text-[10px] font-black text-violet-700 shadow-sm">{reviewStatusFa(c.status)}</span>
-                      <span className="absolute left-3 top-3 rounded-full bg-slate-950/55 px-2.5 py-1 text-[10px] font-black text-white backdrop-blur">{c.stage}</span>
-                      <span className="absolute bottom-3 right-3 text-[10px] font-black text-white">{c.category}</span>
+          {campaignView === "grid" ? (
+            <div className="grid items-stretch gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              {pageItems.map((c) => {
+                const pct = c.targetAmount > 0 ? Math.min(100, Math.round((c.currentAmount / c.targetAmount) * 100)) : 0;
+                return (
+                  <article key={c.slug} className={cn("group relative flex h-full flex-col overflow-hidden rounded-3xl border border-slate-100 bg-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-violet-200 hover:shadow-xl hover:shadow-violet-100/60", removing === c.slug && "scale-95 opacity-0")}>
+                    <Link href={`/me/hamrahi/${encodeURIComponent(c.slug)}`} className="flex flex-1 flex-col text-right">
+                      <div className="relative h-36 overflow-hidden bg-gradient-to-br from-violet-100 via-fuchsia-50 to-white">
+                        {c.image ? <RuntimeImage src={c.image} alt={c.title} className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]" /> : <div className="grid h-full place-items-center bg-[radial-gradient(#ddd6fe_0.8px,transparent_1px)] bg-[length:5px_5px] text-violet-300"><Rocket className="h-10 w-10" /></div>}
+                        <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-slate-950/45 to-transparent" />
+                        <span className="absolute right-3 top-3 rounded-full bg-white/95 px-2.5 py-1 text-[10px] font-black text-violet-700 shadow-sm">{reviewStatusFa(c.status)}</span>
+                        <span className="absolute left-3 top-3 rounded-full bg-slate-950/55 px-2.5 py-1 text-[10px] font-black text-white backdrop-blur">{c.stage}</span>
+                        <span className="absolute bottom-3 right-3 text-[10px] font-black text-white">{c.category}</span>
+                      </div>
+                      <div className="flex flex-1 flex-col p-4">
+                        <p className="line-clamp-2 text-sm font-black leading-6 text-slate-900 transition group-hover:text-violet-700">{c.title}</p>
+                        <p className="mt-1 line-clamp-2 min-h-12 text-xs font-bold leading-6 text-slate-500">{c.subtitle}</p>
+                        <div className="mt-3 rounded-2xl bg-slate-50 p-3 ring-1 ring-slate-100"><div className="mb-2 flex items-center justify-between text-[10px] font-black"><span className="text-violet-700">{toFa(c.currentAmount)} تومان</span><span className="text-slate-400">{toFa(pct)}٪</span></div><div className="h-1.5 overflow-hidden rounded-full bg-violet-100"><div className="h-full rounded-full bg-gradient-to-l from-violet-600 to-fuchsia-500" style={{ width: `${pct}%` }} /></div></div>
+                        <div className="mt-3 flex items-center justify-between text-[10px] font-black text-slate-400"><span className="inline-flex items-center gap-1"><Users className="h-3.5 w-3.5 text-violet-500" />{toFa(c.supporterCount)} همراه</span><span className="inline-flex items-center gap-1"><Gift className="h-3.5 w-3.5 text-emerald-500" />{c.rewardCount ? `${toFa(c.rewardCount)} هدیه` : c.gift}</span></div>
+                      </div>
+                    </Link>
+                    <div className="grid grid-cols-2 gap-px border-t border-slate-100 bg-slate-50 p-2"><Link href={`/me/hamrahi/${encodeURIComponent(c.slug)}`} className="inline-flex h-10 items-center justify-center gap-2 rounded-2xl text-xs font-black text-violet-700 transition hover:bg-violet-100"><Pencil className="h-3.5 w-3.5" /> مدیریت</Link><button type="button" onClick={() => setConfirmDel(c)} className="inline-flex h-10 items-center justify-center gap-2 rounded-2xl text-xs font-black text-rose-600 transition hover:bg-rose-100"><Trash2 className="h-3.5 w-3.5" /> حذف</button></div>
+                  </article>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {pageItems.map((c) => {
+                const pct = c.targetAmount > 0 ? Math.min(100, Math.round((c.currentAmount / c.targetAmount) * 100)) : 0;
+                return (
+                  <article key={c.slug} className={cn("group overflow-hidden rounded-3xl border border-slate-100 bg-white shadow-sm transition hover:border-violet-200 hover:shadow-lg hover:shadow-violet-100/50", removing === c.slug && "scale-[.98] opacity-0")}>
+                    <div className="grid min-w-0 gap-0 md:grid-cols-[190px_minmax(0,1fr)_170px]">
+                      <Link href={`/me/hamrahi/${encodeURIComponent(c.slug)}`} className="relative block h-40 overflow-hidden bg-gradient-to-br from-violet-100 via-fuchsia-50 to-white md:h-full md:min-h-[156px]">
+                        {c.image ? <RuntimeImage src={c.image} alt={c.title} className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]" /> : <div className="grid h-full place-items-center text-violet-300"><Rocket className="h-10 w-10" /></div>}
+                        <div className="absolute inset-0 bg-gradient-to-t from-slate-950/45 via-transparent to-transparent" />
+                        <span className="absolute bottom-3 right-3 rounded-full bg-white/90 px-2.5 py-1 text-[10px] font-black text-violet-700">{c.category}</span>
+                      </Link>
+                      <Link href={`/me/hamrahi/${encodeURIComponent(c.slug)}`} className="min-w-0 p-4 text-right sm:p-5">
+                        <div className="flex flex-wrap items-center gap-2"><span className="rounded-full bg-violet-50 px-2.5 py-1 text-[10px] font-black text-violet-700">{reviewStatusFa(c.status)}</span><span className="rounded-full bg-slate-50 px-2.5 py-1 text-[10px] font-black text-slate-500">{c.stage}</span></div>
+                        <h3 className="mt-3 line-clamp-1 text-base font-black text-slate-950 transition group-hover:text-violet-700">{c.title}</h3>
+                        <p className="mt-1 line-clamp-2 text-xs font-bold leading-6 text-slate-500">{c.subtitle}</p>
+                        <div className="mt-4"><div className="mb-2 flex items-center justify-between text-[10px] font-black"><span className="text-violet-700">{toFa(c.currentAmount)} از {toFa(c.targetAmount)} تومان</span><span className="text-slate-400">{toFa(pct)}٪</span></div><div className="h-2 overflow-hidden rounded-full bg-violet-100"><div className="h-full rounded-full bg-gradient-to-l from-violet-600 to-fuchsia-500" style={{ width: `${pct}%` }} /></div></div>
+                      </Link>
+                      <div className="flex flex-col justify-center gap-2 border-t border-slate-100 bg-slate-50/70 p-3 md:border-r md:border-t-0">
+                        <div className="grid grid-cols-2 gap-2 text-center md:grid-cols-1"><div className="rounded-2xl bg-white p-2.5 ring-1 ring-slate-100"><p className="text-sm font-black text-violet-700">{toFa(c.supporterCount)}</p><p className="mt-0.5 text-[9px] font-bold text-slate-400">همراه</p></div><div className="rounded-2xl bg-white p-2.5 ring-1 ring-slate-100"><p className="text-sm font-black text-emerald-600">{toFa(c.rewardCount)}</p><p className="mt-0.5 text-[9px] font-bold text-slate-400">هدیه</p></div></div>
+                        <Link href={`/me/hamrahi/${encodeURIComponent(c.slug)}`} className="inline-flex h-10 items-center justify-center gap-2 rounded-2xl bg-violet-700 px-3 text-[11px] font-black text-white transition hover:bg-violet-800"><Pencil className="h-3.5 w-3.5" /> مدیریت</Link>
+                        <button type="button" onClick={() => setConfirmDel(c)} className="inline-flex h-9 items-center justify-center gap-2 rounded-2xl text-[10px] font-black text-rose-500 transition hover:bg-rose-50"><Trash2 className="h-3.5 w-3.5" /> حذف</button>
+                      </div>
                     </div>
-                    <div className="flex flex-1 flex-col p-4">
-                      <p className="line-clamp-2 text-sm font-black leading-6 text-slate-900 transition group-hover:text-violet-700">{c.title}</p>
-                      <p className="mt-1 line-clamp-2 min-h-12 text-xs font-bold leading-6 text-slate-500">{c.subtitle}</p>
-                      <div className="mt-3 rounded-2xl bg-slate-50 p-3 ring-1 ring-slate-100"><div className="mb-2 flex items-center justify-between text-[10px] font-black"><span className="text-violet-700">{toFa(c.currentAmount)} تومان</span><span className="text-slate-400">{toFa(pct)}٪</span></div><div className="h-1.5 overflow-hidden rounded-full bg-violet-100"><div className="h-full rounded-full bg-gradient-to-l from-violet-600 to-fuchsia-500" style={{ width: `${pct}%` }} /></div></div>
-                      <div className="mt-3 flex items-center justify-between text-[10px] font-black text-slate-400"><span className="inline-flex items-center gap-1"><Users className="h-3.5 w-3.5 text-violet-500" />{toFa(c.supporterCount)} همراه</span><span className="inline-flex items-center gap-1"><Gift className="h-3.5 w-3.5 text-emerald-500" />{c.rewardCount ? `${toFa(c.rewardCount)} هدیه` : c.gift}</span></div>
-                    </div>
-                  </button>
-                  <div className="grid grid-cols-2 gap-px border-t border-slate-100 bg-slate-50 p-2"><button type="button" onClick={() => setSelectedCampaign(c)} className="inline-flex h-10 items-center justify-center gap-2 rounded-2xl text-xs font-black text-violet-700 transition hover:bg-violet-100"><Pencil className="h-3.5 w-3.5" /> مدیریت</button><button type="button" onClick={() => setConfirmDel(c)} className="inline-flex h-10 items-center justify-center gap-2 rounded-2xl text-xs font-black text-rose-600 transition hover:bg-rose-100"><Trash2 className="h-3.5 w-3.5" /> حذف</button></div>
-                </article>
-              );
-            })}
-          </div>
-          <Paginator page={page} pageCount={pageCount} onChange={setPage} total={total} perPage={9} />
+                  </article>
+                );
+              })}
+            </div>
+          )}
+          <Paginator page={page} pageCount={pageCount} onChange={setPage} total={total} perPage={campaignsPerPage} />
           </>
         )}
       </SectionShell>
-        </>
-      )}
+      </>
 
       {confirmDel ? <ConfirmDeleteModal message={`همراهی «${confirmDel.title}» برای همیشه حذف شود؟`} onConfirm={doDelete} onCancel={() => setConfirmDel(null)} /> : null}
     </div>
@@ -783,4 +985,5 @@ function SectionShell({
 }
 
 
-export { CampaignsDashboardPanel };
+export { CampaignsDashboardPanel, CampaignManageDetail };
+export type { MyCampaign };
