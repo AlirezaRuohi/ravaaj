@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState, type ElementType, type FormEvent } from "react";
 import {
@@ -8,7 +9,6 @@ import {
   BriefcaseBusiness,
   Gift,
   Loader2,
-  Rocket,
   Star,
   UserRound,
 } from "lucide-react";
@@ -132,8 +132,16 @@ export default function CompleteProfileForm({
           <aside className="relative hidden overflow-hidden bg-gradient-to-br from-violet-700 via-violet-600 to-violet-400 p-8 text-white lg:block">
             <div className="relative z-10 flex h-full min-h-[620px] flex-col justify-between">
               <Link href="/" className="inline-flex items-center gap-3 no-underline">
-                <span className="grid h-14 w-14 place-items-center rounded-[22px] bg-white/15 text-white backdrop-blur">
-                  <Rocket className="h-7 w-7" />
+                <span className="grid h-14 w-14 place-items-center overflow-hidden rounded-[22px] bg-white shadow-[0_14px_34px_rgba(35,18,86,.2)]">
+                  <Image
+                    src="/icons/ravaj.svg"
+                    alt="لوگوی رواج"
+                    width={56}
+                    height={56}
+                    priority
+                    unoptimized
+                    className="h-full w-full object-contain p-0.5"
+                  />
                 </span>
                 <span>
                   <strong className="block text-[30px] font-black text-white">رواج</strong>

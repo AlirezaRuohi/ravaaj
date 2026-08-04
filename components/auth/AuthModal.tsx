@@ -10,6 +10,7 @@ import {
   type ClipboardEvent,
   type KeyboardEvent,
 } from "react";
+import Image from "next/image";
 import { createPortal } from "react-dom";
 import {
   clearPendingEmailCodeSession,
@@ -25,7 +26,6 @@ import {
   Phone,
   RotateCcw,
   ShieldCheck,
-  Star,
   UsersRound,
   X,
 } from "lucide-react";
@@ -475,9 +475,15 @@ export default function AuthModal({
             <div className="mb-5 text-center sm:mb-8 md:mb-4 lg:mb-8">
               <div className="mx-auto mb-3 grid h-14 w-14 place-items-center rounded-[22px] bg-violet-50 text-violet-700 sm:h-16 sm:w-16 sm:rounded-[24px] md:mb-2 md:h-12 md:w-12 md:rounded-[20px] lg:mb-4 lg:h-16 lg:w-16 lg:rounded-[24px]">
                 {step === "phone" ? (
-                  mode === "email"
-                    ? <Mail className="h-7 w-7 sm:h-8 sm:w-8 md:h-6 md:w-6 lg:h-8 lg:w-8" />
-                    : <Phone className="h-7 w-7 sm:h-8 sm:w-8 md:h-6 md:w-6 lg:h-8 lg:w-8" />
+                  <Image
+                    src="/icons/ravaj.svg"
+                    alt="لوگوی رواج"
+                    width={64}
+                    height={64}
+                    priority
+                    unoptimized
+                    className="h-full w-full object-contain p-1"
+                  />
                 ) : (
                   <ShieldCheck className="h-7 w-7 sm:h-8 sm:w-8 md:h-6 md:w-6 lg:h-8 lg:w-8" />
                 )}
@@ -721,8 +727,16 @@ function AuthSide({
         )}
       >
         <div className="inline-flex items-center gap-2 lg:gap-3">
-          <span className="grid h-10 w-10 place-items-center rounded-[18px] bg-white/15 text-white backdrop-blur lg:h-14 lg:w-14 lg:rounded-[22px]">
-            <Star className="h-5 w-5 lg:h-7 lg:w-7" />
+          <span className="grid h-10 w-10 place-items-center overflow-hidden rounded-[18px] bg-white shadow-[0_12px_30px_rgba(35,18,86,.2)] lg:h-14 lg:w-14 lg:rounded-[22px]">
+            <Image
+              src="/icons/ravaj.svg"
+              alt=""
+              aria-hidden="true"
+              width={56}
+              height={56}
+              unoptimized
+              className="h-full w-full object-contain p-0.5"
+            />
           </span>
 
           <span>

@@ -54,6 +54,26 @@ const images = {
   success: "/images/auth/auth-success.webp",
 };
 
+function AuthBrandMark({ compact = false }: { compact?: boolean }) {
+  return (
+    <Link
+      href="/"
+      aria-label="بازگشت به صفحه اصلی رواج"
+      className={`mx-auto mb-3 grid place-items-center overflow-hidden bg-white shadow-[0_14px_36px_rgba(109,40,217,.16)] ring-1 ring-violet-100 transition duration-300 hover:-translate-y-0.5 hover:shadow-[0_18px_44px_rgba(109,40,217,.22)] ${compact ? "h-12 w-12 rounded-[18px]" : "h-16 w-16 rounded-[22px]"}`}
+    >
+      <Image
+        src="/icons/ravaj.svg"
+        alt="لوگوی رواج"
+        width={compact ? 48 : 64}
+        height={compact ? 48 : 64}
+        priority
+        unoptimized
+        className="h-full w-full object-contain p-1"
+      />
+    </Link>
+  );
+}
+
 const featureCards = [
   { title: "ذخیره محصول‌ها", description: "محصول‌های مورد علاقه‌ات را ذخیره کن و بعداً راحت‌تر پیدا کن.", icon: Bookmark, tone: "violet" },
   { title: "ثبت نیاز", description: "نیازت را ثبت کن تا پیشنهادهای مناسب‌تری دریافت کنی.", icon: SendHorizontal, tone: "green" },
@@ -119,6 +139,7 @@ function AuthCardHeader({ step, identifier, mode }: { step: AuthStep; identifier
   if (step === "verify") {
     return (
       <div className="text-center">
+        <AuthBrandMark compact />
         <StepDots step={step} />
         <div className="mt-3 inline-flex items-center gap-2 rounded-2xl bg-violet-50 px-3.5 py-1.5 text-xs font-extrabold text-violet-700">
           <LockKeyhole className="h-4 w-4" /> {mode === "email" ? "تایید ایمیل" : "تایید شماره موبایل"}
@@ -131,6 +152,7 @@ function AuthCardHeader({ step, identifier, mode }: { step: AuthStep; identifier
   if (step === "profile") {
     return (
       <div className="text-center">
+        <AuthBrandMark compact />
         <StepDots step={step} />
         <div className="mt-3 inline-flex items-center gap-2 rounded-2xl bg-violet-50 px-3.5 py-1.5 text-xs font-extrabold text-violet-700">
           <User className="h-4 w-4" /> تکمیل ثبت‌نام
@@ -143,6 +165,7 @@ function AuthCardHeader({ step, identifier, mode }: { step: AuthStep; identifier
   if (step === "success") {
     return (
       <div className="text-center">
+        <AuthBrandMark compact />
         <StepDots step={step} />
         <div className="mt-3 inline-flex items-center gap-2 rounded-2xl bg-emerald-50 px-3.5 py-1.5 text-xs font-extrabold text-emerald-700">
           <CheckCircle2 className="h-4 w-4" /> ورود موفق
@@ -154,6 +177,7 @@ function AuthCardHeader({ step, identifier, mode }: { step: AuthStep; identifier
   }
   return (
     <div className="text-center">
+      <AuthBrandMark />
       <div className="inline-flex items-center gap-2 rounded-2xl bg-violet-50 px-4 py-2 text-xs font-extrabold text-violet-700">
         <LockKeyhole className="h-4 w-4" /> ورود / ثبت‌نام
       </div>

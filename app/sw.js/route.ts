@@ -2,7 +2,7 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 const source = `
-const VERSION = "rawag-public-v5";
+const VERSION = "rawag-public-v6";
 const STATIC_CACHE = VERSION + "-static";
 const OFFLINE_URL = "/offline";
 const CORE_ASSETS = [
@@ -18,6 +18,7 @@ const PRIVATE_PREFIXES = [
   "/auth",
   "/auth2",
   "/complete-profile",
+  "/creator",
   "/me",
   "/payment",
   "/payments",
@@ -34,6 +35,18 @@ const isStaticAsset = (url) =>
   url.pathname.startsWith("/icons/") ||
   /\\.(?:css|js|woff2?|png|jpe?g|webp|avif|svg|ico)$/i.test(url.pathname);
 
+const fallbackDocument = () => new Response(
+  "<!doctype html><html lang='fa' dir='rtl'><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1,viewport-fit=cover'><title>دسترسی به رواج برقرار نشد</title><body style='margin:0;overflow:hidden;font-family:Tahoma,Arial,sans-serif;background:#f8f5ff;color:#24163d'><main style='position:fixed;inset:0;box-sizing:border-box;display:grid;place-items:center;overflow:hidden;padding:18px;background:radial-gradient(circle at 20% 15%,rgba(139,92,246,.18),transparent 34%),linear-gradient(145deg,#fbfaff,#f4efff)'><section style='box-sizing:border-box;width:min(440px,100%);border:1px solid #e9ddff;border-radius:28px;background:white;padding:28px;text-align:center;box-shadow:0 24px 70px rgba(76,29,149,.12)'><img src='/icons/ravaj.svg' alt='رواج' width='82' height='82' style='display:block;margin:0 auto'><h1 style='margin:16px 0 0;font-size:24px'>فعلاً به رواج دسترسی نداریم</h1><p style='margin:10px 0 0;line-height:1.9;color:#6b617c'>ممکن است اتصال اینترنت ناپایدار باشد یا ارتباط با رواج موقتاً پاسخ ندهد.</p><button onclick='location.reload()' style='width:100%;margin-top:20px;border:0;border-radius:16px;background:#6d28d9;color:white;padding:12px 18px;font:inherit;font-weight:700'>بررسی دوباره</button></section></main></body></html>",
+  {
+    status: 503,
+    headers: {
+      "Content-Type": "text/html; charset=utf-8",
+      "Cache-Control": "no-store",
+      "X-Rawag-Offline-Fallback": "1"
+    }
+  }
+);
+
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches.open(STATIC_CACHE)
@@ -45,16 +58,40 @@ self.addEventListener("install", (event) => {
 });
 
 self.addEventListener("activate", (event) => {
-  event.waitUntil(
-    caches.keys()
-      .then((keys) => Promise.all(
-        keys
-          .filter((key) => key.startsWith("rawag-public-") && key !== STATIC_CACHE)
-          .map((key) => caches.delete(key))
-      ))
-      .then(() => self.clients.claim())
-  );
+  event.waitUntil((async () => {
+    if (self.registration.navigationPreload) {
+      await self.registration.navigationPreload.enable();
+    }
+
+    const keys = await caches.keys();
+    await Promise.all(
+      keys
+        .filter((key) => key.startsWith("rawag-public-") && key !== STATIC_CACHE)
+        .map((key) => caches.delete(key))
+    );
+
+    await self.clients.claim();
+  })());
 });
+
+async function handleNavigation(event) {
+  const request = event.request;
+
+  try {
+    const preloadResponse = await event.preloadResponse;
+    if (preloadResponse) return preloadResponse;
+    return await fetch(request);
+  } catch (error) {
+    const aborted = request.signal?.aborted || error?.name === "AbortError";
+    const networkFailure = error instanceof TypeError || error?.name === "TypeError";
+
+    if (aborted || !networkFailure) return Response.error();
+
+    const cache = await caches.open(STATIC_CACHE);
+    const cachedOffline = await cache.match(OFFLINE_URL, { ignoreSearch: true });
+    return cachedOffline || fallbackDocument();
+  }
+}
 
 self.addEventListener("fetch", (event) => {
   const request = event.request;
@@ -67,38 +104,39 @@ self.addEventListener("fetch", (event) => {
 
   if (request.mode === "navigate" && acceptsHtml) {
     if (isPrivatePath(url.pathname)) return;
-
-    event.respondWith(
-      fetch(request).catch(async () => {
-        const cachedOffline = await caches.match(OFFLINE_URL);
-        if (cachedOffline) return cachedOffline;
-
-        return new Response(
-          "<!doctype html><html lang='fa' dir='rtl'><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>اتصال اینترنت برقرار نیست | رواج</title><body style='font-family:Tahoma,Arial,sans-serif;text-align:center;padding:48px 20px;background:#faf8ff;color:#24163d'><h1>اتصال اینترنت برقرار نیست</h1><p>اتصال دستگاهت را بررسی کن و دوباره تلاش کن.</p><button onclick='location.reload()' style='border:0;border-radius:14px;background:#6d28d9;color:white;padding:12px 20px;font:inherit'>بررسی دوباره</button></body></html>",
-          { headers: { "Content-Type": "text/html; charset=utf-8" } }
-        );
-      })
-    );
+    event.respondWith(handleNavigation(event));
     return;
   }
 
   if (isPrivatePath(url.pathname) || !isStaticAsset(url)) return;
 
-  event.respondWith(
-    caches.match(request).then((cached) => {
-      const network = fetch(request)
-        .then((response) => {
-          if (response.ok && (response.type === "basic" || response.type === "default")) {
-            const copy = response.clone();
-            void caches.open(STATIC_CACHE).then((cache) => cache.put(request, copy));
-          }
-          return response;
-        })
-        .catch(() => cached);
+  event.respondWith((async () => {
+    const cache = await caches.open(STATIC_CACHE);
+    const cached = await cache.match(request);
 
-      return cached || network;
-    })
-  );
+    if (cached) {
+      event.waitUntil(
+        fetch(request)
+          .then((response) => {
+            if (response.ok && (response.type === "basic" || response.type === "default")) {
+              return cache.put(request, response.clone());
+            }
+          })
+          .catch(() => undefined)
+      );
+      return cached;
+    }
+
+    try {
+      const response = await fetch(request);
+      if (response.ok && (response.type === "basic" || response.type === "default")) {
+        event.waitUntil(cache.put(request, response.clone()));
+      }
+      return response;
+    } catch {
+      return Response.error();
+    }
+  })());
 });
 `;
 
