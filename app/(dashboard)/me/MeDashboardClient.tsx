@@ -482,7 +482,6 @@ function handleDashboardLinkClick(href: string, event: ReactMouseEvent<HTMLAncho
 const SHORTCUT_META: Record<ShortcutView, { label: string; description: string; icon: LucideIcon; tone: Tone }> = {
   "product-submit": { label: "ثبت محصول", description: "محصول جدید ثبت کن", icon: Box, tone: "emerald" },
   "need-submit": { label: "ثبت نیاز", description: "نیاز جدید ثبت کن", icon: ClipboardList, tone: "violet" },
-  "idea-submit": { label: "ثبت ایده", description: "ایده جدید بساز", icon: Lightbulb, tone: "orange" },
   "hamrahi-submit": { label: "ساخت همراهی", description: "همراهی جدید بساز", icon: Heart, tone: "violet" },
   products: { label: "محصولات من", description: "مدیریت محصول‌ها", icon: Box, tone: "violet" },
   needs: { label: "نیازهای من", description: "نیازهای ثبت‌شده", icon: ClipboardList, tone: "violet" },

@@ -7,6 +7,7 @@ import {
   normalizeCampaignDuration,
 } from "@/lib/campaign-taxonomy";
 import { campaignPaymentContributionAmount } from "@/lib/payments/reconciliation";
+import type { CampaignMediaManagerItem } from "@/components/hamrahi/CampaignMediaManager";
 
 function text(value: unknown) {
   return typeof value === "string" ? value.trim() : "";
@@ -113,7 +114,7 @@ export async function getCreatorCampaignDashboardItems(
       whyNow: text(meta.whyNow),
       risks: text(meta.risks),
       mediaCount: campaign.mediaItems.length,
-      gallery: campaign.mediaItems.map((item) => ({
+      gallery: campaign.mediaItems.map<CampaignMediaManagerItem>((item) => ({
         id: item.id,
         type: item.type === "video" ? "video" : "image",
         role:
