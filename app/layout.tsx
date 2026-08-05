@@ -55,9 +55,6 @@ export default function RootLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="fa" dir="rtl">
-      <head>
-        <meta name="enamad" content="74277773" />
-      </head>
       <body>
         <ReferralCapture />
         <SmoothScroll />
