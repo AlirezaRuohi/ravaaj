@@ -7,7 +7,7 @@ import { citiesForProvince, formatIranLocation } from "@/lib/iran-locations";
 
 export const dynamic = "force-dynamic";
 
-const MAX_SAVED_ADDRESSES = 12;
+const MAX_SAVED_ADDRESSES = 1;
 
 function privateJson(data: unknown, init?: ResponseInit) {
   const headers = new Headers(init?.headers);
@@ -87,26 +87,22 @@ export async function PATCH(request: Request) {
       postalCode: postalCode ?? current.postalCode,
     };
     if (!validOwnedAddressInput(next)) throw new Error("INVALID_ADDRESS");
-    if (body.isDefault === true) {
-      await tx.userAddress.updateMany({ where: { userId, isDefault: true, NOT: { id } }, data: { isDefault: false } });
-    }
+    await tx.userAddress.deleteMany({ where: { userId, NOT: { id } } });
     const updated = await tx.userAddress.update({
       where: { id },
       data: {
         ...next,
-        ...(body.isDefault === true ? { isDefault: true } : {}),
+        isDefault: true,
       },
     });
-    if (updated.isDefault) {
-      await tx.user.update({
-        where: { id: userId },
-        data: {
-          city: formatIranLocation(updated.province, updated.city),
-          address: updated.address,
-          postalCode: updated.postalCode,
-        },
-      });
-    }
+    await tx.user.update({
+      where: { id: userId },
+      data: {
+        city: formatIranLocation(updated.province, updated.city),
+        address: updated.address,
+        postalCode: updated.postalCode,
+      },
+    });
     return updated;
   }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted }).catch((error) => {
     if (error instanceof Error && error.message === "INVALID_ADDRESS") return "invalid" as const;
@@ -132,24 +128,8 @@ export async function DELETE(request: Request) {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`user-addresses:${userId}`}))`;
     const current = await tx.userAddress.findFirst({ where: { id, userId } });
     if (!current) return null;
-    await tx.userAddress.delete({ where: { id } });
-    if (current.isDefault) {
-      const replacement = await tx.userAddress.findFirst({ where: { userId }, orderBy: { updatedAt: "desc" } });
-      if (replacement) {
-        await tx.userAddress.updateMany({ where: { userId, isDefault: true }, data: { isDefault: false } });
-        await tx.userAddress.update({ where: { id: replacement.id }, data: { isDefault: true } });
-        await tx.user.update({
-          where: { id: userId },
-          data: {
-            city: formatIranLocation(replacement.province, replacement.city),
-            address: replacement.address,
-            postalCode: replacement.postalCode,
-          },
-        });
-      } else {
-        await tx.user.update({ where: { id: userId }, data: { city: null, address: null, postalCode: null } });
-      }
-    }
+    await tx.userAddress.deleteMany({ where: { userId } });
+    await tx.user.update({ where: { id: userId }, data: { city: null, address: null, postalCode: null } });
     return current;
   }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
   if (!deleted) return privateJson({ ok: false, message: "آدرس پیدا نشد." }, { status: 404 });

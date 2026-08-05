@@ -4,15 +4,16 @@
 
 import Link from "next/link";
 
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 
 
 import { emojiFor } from "@/lib/emoji-icon";
 
-import { ArrowLeft, Box, Rocket, ChevronLeft, ChevronRight, Heart, Plus, Target, Trash2, X, type LucideIcon } from "lucide-react";
+import { ArrowLeft, Box, Rocket, Heart, Plus, Target, Trash2, X, type LucideIcon } from "lucide-react";
 
 import { ResilientImage } from "@/components/media/ResilientImage";
 import { ModalPortal } from "@/components/dashboard/ModalPortal";
+import { CardGridSkeleton, DashboardCollectionToolbar, Paginator, usePaginated, usePersistentCollectionView, type DashboardCollectionView } from "./DashboardCollectionUi";
 
 type Tone = "violet" | "emerald" | "sky" | "orange" | "rose" | "slate";
 
@@ -183,10 +184,10 @@ function DashboardMetricCards({
 }
 
 const SUPPORT_FILTERS = [
-  { id: "all", label: "همه", icon: Heart },
-  { id: "campaign", label: "همراهی‌ها", icon: Rocket },
-  { id: "product", label: "محصول‌ها", icon: Box },
-  { id: "need", label: "نیازها", icon: Target },
+  { id: "all", label: "همه" },
+  { id: "campaign", label: "همراهی‌ها" },
+  { id: "product", label: "محصول‌ها" },
+  { id: "need", label: "نیازها" },
 ] as const;
 
 type SupportFilter = (typeof SUPPORT_FILTERS)[number]["id"];
@@ -194,103 +195,66 @@ type SupportFilter = (typeof SUPPORT_FILTERS)[number]["id"];
 function SupportsDashboardPanel() {
   const { data, loading, removeInteraction } = useMyInteractions();
   const [filter, setFilter] = useState<SupportFilter>("all");
+  const [query, setQuery] = useState("");
+  const [view, setView] = usePersistentCollectionView("rawag-dashboard-supports-view");
 
-  // فقط حمایت‌های دکمه‌ای (تعاملِ «حمایت می‌کنم» / «همراهی با این محصول»)؛
-  // پرداخت‌ها این‌جا نمایش داده نمی‌شوند — آن‌ها در «همراهی‌های من» و «پرداخت‌ها» هستند.
-  const campaigns = data.supported.filter((i) => i.entityType === "campaign");
-  const products = data.supported.filter((i) => i.entityType === "product");
-  const needs = data.supported.filter((i) => i.entityType === "need");
-
+  // فقط حمایت‌های دکمه‌ای؛ پرداخت‌های مالی در تب پرداخت‌ها و پیگیری همراهی می‌مانند.
   const counts: Record<SupportFilter, number> = {
     all: data.supported.length,
-    campaign: campaigns.length,
-    product: products.length,
-    need: needs.length,
+    campaign: data.supported.filter((item) => item.entityType === "campaign").length,
+    product: data.supported.filter((item) => item.entityType === "product").length,
+    need: data.supported.filter((item) => item.entityType === "need").length,
   };
 
-  const matches = (kind: SupportFilter) => filter === "all" || filter === kind;
-  const visCampaigns = matches("campaign") ? campaigns : [];
-  const visProducts = matches("product") ? products : [];
-  const visNeeds = matches("need") ? needs : [];
-  const visibleCount = visCampaigns.length + visProducts.length + visNeeds.length;
-
-  const isEmpty = !loading && data.supported.length === 0;
+  const filteredItems = useMemo(() => {
+    const normalizedQuery = query.trim().toLocaleLowerCase("fa-IR");
+    return data.supported.filter((item) => {
+      if (filter !== "all" && item.entityType !== filter) return false;
+      if (!normalizedQuery) return true;
+      return [item.title, item.subtitle ?? "", item.category ?? "", ENTITY_LABEL[item.entityType]]
+        .some((value) => value.toLocaleLowerCase("fa-IR").includes(normalizedQuery));
+    });
+  }, [data.supported, filter, query]);
 
   return (
     <div className="dashboard-panel-enter space-y-5">
       <TabPageHeader
         eyebrow="پیگیری حمایت‌ها"
         title="حمایت‌های من"
-        subtitle="محصول‌ها، نیازها و همراهی‌هایی که دکمهٔ «حمایت می‌کنم» یا «همراهی با این محصول» را برایشان زده‌ای، این‌جا جمع شده‌اند."
+        subtitle="محصول‌ها، نیازها و همراهی‌هایی که از آن‌ها حمایت کرده‌ای، یک‌جا قابل جست‌وجو و مدیریت هستند."
         icon={Heart}
       />
       <DashboardMetricCards
         items={[
           { label: "کل حمایت‌ها", value: toFa(counts.all), detail: "مورد حمایت‌شده", icon: Heart, tone: "rose" },
-          { label: "همراهی", value: toFa(counts.campaign), detail: "حمایت‌شده", icon: Rocket, tone: "violet" },
-          { label: "محصول و نیاز", value: toFa(counts.product + counts.need), detail: "حمایت‌شده", icon: Box, tone: "emerald" },
+          { label: "همراهی‌ها", value: toFa(counts.campaign), detail: "حمایت‌شده", icon: Rocket, tone: "violet" },
+          { label: "محصول‌ها", value: toFa(counts.product), detail: "حمایت‌شده", icon: Box, tone: "emerald" },
+          { label: "نیازها", value: toFa(counts.need), detail: "حمایت‌شده", icon: Target, tone: "orange" },
         ]}
       />
 
-      {!loading && !isEmpty ? (
-        <div className="dashboard-card flex flex-wrap gap-2 p-2.5 sm:p-3">
-          {SUPPORT_FILTERS.map((tab) => {
-            const active = filter === tab.id;
-            const Icon = tab.icon;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setFilter(tab.id)}
-                className={cn(
-                  "inline-flex items-center gap-1.5 rounded-2xl px-3.5 py-2 text-[12px] font-black transition",
-                  active
-                    ? "bg-gradient-to-l from-violet-700 to-violet-600 text-white shadow-[0_10px_22px_rgba(124,58,237,0.18)]"
-                    : "bg-slate-50 text-slate-500 hover:bg-violet-50 hover:text-violet-700",
-                )}
-              >
-                <Icon className="h-4 w-4" />
-                {tab.label}
-                <span className={cn("rounded-full px-1.5 py-0.5 text-[10px]", active ? "bg-white/20 text-white" : "bg-white text-violet-700 ring-1 ring-violet-100")}>
-                  {toFa(counts[tab.id])}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      ) : null}
-
-      {loading ? (
-        <SectionShell title="حمایت‌شده‌ها" subtitle="در حال آماده‌سازی فهرست حمایت‌هایت…" action="" icon={Heart}>
-          <InteractionGrid loading items={[]} empty="" />
-        </SectionShell>
-      ) : isEmpty ? (
-        <SectionShell title="حمایت‌شده‌ها" subtitle="آیتم‌هایی که دکمهٔ حمایت را برایشان زده‌ای." action="" icon={Heart}>
-          <InteractionGrid items={[]} onDelete={(item) => removeInteraction("support", item)} empty="هنوز از چیزی حمایت نکرده‌ای. روی محصول، نیاز یا همراهی دکمهٔ «حمایت می‌کنم» را بزن." />
-        </SectionShell>
-      ) : visibleCount === 0 ? (
-        <SectionShell title="در این دسته موردی نیست" subtitle="یک دستهٔ دیگر را انتخاب کن یا «همه» را بزن." action="" icon={Heart}>
-          <InteractionGrid items={[]} empty="در این دسته هنوز حمایتی ثبت نشده است." />
-        </SectionShell>
-      ) : (
-        <>
-          {visCampaigns.length > 0 ? (
-            <SectionShell title="همراهی‌های حمایت‌شده" subtitle="همراهی‌هایی که دکمهٔ همراهی را برایشان زده‌ای." action="" icon={Rocket}>
-              <InteractionGrid items={visCampaigns} onDelete={(item) => removeInteraction("support", item)} empty="" />
-            </SectionShell>
-          ) : null}
-          {visProducts.length > 0 ? (
-            <SectionShell title="محصولات حمایت‌شده" subtitle="محصول‌هایی که از آن‌ها حمایت کرده‌ای." action="" icon={Box}>
-              <InteractionGrid items={visProducts} onDelete={(item) => removeInteraction("support", item)} empty="" />
-            </SectionShell>
-          ) : null}
-          {visNeeds.length > 0 ? (
-            <SectionShell title="نیازهای حمایت‌شده" subtitle="نیازهایی که از آن‌ها حمایت کرده‌ای." action="" icon={Target}>
-              <InteractionGrid items={visNeeds} onDelete={(item) => removeInteraction("support", item)} empty="" />
-            </SectionShell>
-          ) : null}
-        </>
-      )}
+      <SectionShell title="حمایت‌شده‌ها" subtitle="تب «همه» تمام موارد را بدون دسته‌بندی جداگانه نمایش می‌دهد." action="" icon={Heart}>
+        <DashboardCollectionToolbar
+          query={query}
+          onQueryChange={setQuery}
+          searchPlaceholder="جست‌وجو در حمایت‌ها…"
+          tabs={SUPPORT_FILTERS.map((tab) => ({ value: tab.id, label: tab.label, count: counts[tab.id] }))}
+          activeTab={filter}
+          onTabChange={(tab) => setFilter(tab as SupportFilter)}
+          view={view}
+          onViewChange={setView}
+          resultCount={filteredItems.length}
+          resultLabel="حمایت"
+        />
+        <InteractionGrid
+          key={`${filter}:${query}:${view}`}
+          loading={loading}
+          items={filteredItems}
+          view={view}
+          onDelete={(item) => removeInteraction("support", item)}
+          empty={data.supported.length ? "موردی مطابق جست‌وجو یا تب انتخاب‌شده پیدا نشد." : "هنوز از چیزی حمایت نکرده‌ای."}
+        />
+      </SectionShell>
     </div>
   );
 }
@@ -389,77 +353,16 @@ function ConfirmDeleteModal({ message, title = "حذف از داشبورد", con
   );
 }
 
-function usePaginated<T>(items: T[], perPage: number) {
-  const [page, setPage] = useState(1);
-  const pageCount = Math.max(1, Math.ceil(items.length / perPage));
-  const safePage = Math.min(page, pageCount);
-  const start = (safePage - 1) * perPage;
-  const pageItems = items.slice(start, start + perPage);
-  return { page: safePage, setPage, pageCount, pageItems, start, total: items.length };
-}
-
-function Paginator({ page, pageCount, onChange, total, perPage }: { page: number; pageCount: number; onChange: (p: number) => void; total: number; perPage: number }) {
-  if (pageCount <= 1) return null;
-  const from = (page - 1) * perPage + 1;
-  const to = Math.min(page * perPage, total);
-  const pages = Array.from({ length: pageCount }, (_, i) => i + 1);
-  return (
-    <div className="mt-4 flex flex-col items-center justify-between gap-3 rounded-2xl border border-violet-100 bg-white px-4 py-3 sm:flex-row">
-      <p className="text-[11px] font-black text-slate-500">نمایش {toFa(from)} تا {toFa(to)} از {toFa(total)} مورد</p>
-      <div className="flex items-center gap-1.5">
-        <button type="button" disabled={page === 1} onClick={() => onChange(page - 1)} className="grid h-8 w-8 place-items-center rounded-xl border border-violet-100 bg-white text-violet-700 transition hover:bg-violet-50 disabled:cursor-not-allowed disabled:opacity-40"><ChevronRight className="h-4 w-4" /></button>
-        {pages.map((p) => (
-          <button key={p} type="button" onClick={() => onChange(p)} className={cn("h-8 min-w-8 rounded-xl px-2 text-xs font-black transition", p === page ? "bg-[#35108E] text-white" : "border border-violet-100 bg-white text-violet-700 hover:bg-violet-50")}>{toFa(p)}</button>
-        ))}
-        <button type="button" disabled={page === pageCount} onClick={() => onChange(page + 1)} className="grid h-8 w-8 place-items-center rounded-xl border border-violet-100 bg-white text-violet-700 transition hover:bg-violet-50 disabled:cursor-not-allowed disabled:opacity-40"><ChevronLeft className="h-4 w-4" /></button>
-      </div>
-    </div>
-  );
-}
-
-function CardGridSkeleton({ count = 3, compact = false }: { count?: number; compact?: boolean }) {
-  if (compact) {
-    return (
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        {Array.from({ length: count }).map((_, i) => (
-          <div key={i} className="flex min-h-[72px] items-center gap-3 rounded-2xl border border-slate-100 bg-white p-4">
-            <span className="h-10 w-10 shrink-0 animate-pulse rounded-2xl bg-slate-100" />
-            <div className="min-w-0 flex-1 space-y-2">
-              <span className="block h-3.5 w-2/3 animate-pulse rounded bg-slate-100" />
-              <span className="block h-3 w-1/3 animate-pulse rounded bg-slate-100" />
-            </div>
-          </div>
-        ))}
-      </div>
-    );
-  }
-  return (
-    <div className="grid items-stretch gap-3 sm:grid-cols-2 xl:grid-cols-3">
-      {Array.from({ length: count }).map((_, i) => (
-        <div key={i} className="flex h-full min-h-[150px] flex-col rounded-2xl border border-slate-100 bg-white p-4">
-          <div className="mb-2 flex items-center gap-2">
-            <span className="h-9 w-9 shrink-0 animate-pulse rounded-xl bg-slate-100" />
-            <span className="h-4 w-14 animate-pulse rounded-full bg-slate-100" />
-          </div>
-          <span className="h-3.5 w-3/4 animate-pulse rounded bg-slate-100" />
-          <span className="mt-2 h-3 w-full animate-pulse rounded bg-slate-100" />
-          <span className="mt-1.5 h-3 w-2/3 animate-pulse rounded bg-slate-100" />
-          <span className="mt-auto block h-3 w-16 animate-pulse rounded bg-slate-100" />
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function InteractionGrid({ items, empty, onDelete, perPage = 9, loading = false, skeletonCount = 3 }: { items: InteractionItem[]; empty: string; onDelete?: (item: InteractionItem) => void; perPage?: number; loading?: boolean; skeletonCount?: number }) {
+function InteractionGrid({ items, empty, onDelete, view, loading = false }: { items: InteractionItem[]; empty: string; onDelete?: (item: InteractionItem) => void; view: DashboardCollectionView; loading?: boolean }) {
   const [confirm, setConfirm] = useState<InteractionItem | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
   const keyOf = (i: InteractionItem) => `${i.entityType}:${i.slug}`;
+  const perPage = view === "grid" ? 9 : 8;
   const { page, setPage, pageCount, pageItems, total } = usePaginated(items, perPage);
 
   // اسکلت بارگذاری هم‌شکلِ کارت‌های واقعی تا ارتفاع پایدار بماند و صفحه نپرد
   if (loading) {
-    return <CardGridSkeleton count={skeletonCount} />;
+    return view === "grid" ? <CardGridSkeleton count={6} /> : <CardGridSkeleton count={4} compact />;
   }
 
   if (items.length === 0) {
@@ -480,16 +383,16 @@ function InteractionGrid({ items, empty, onDelete, perPage = 9, loading = false,
 
   return (
     <>
-      <div className="grid items-stretch gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      <div className={view === "grid" ? "grid items-stretch gap-3 sm:grid-cols-2 xl:grid-cols-3" : "space-y-3"}>
         {pageItems.map((item) => {
           const k = keyOf(item);
           return (
-            <div key={k} className={cn("group relative h-full transition-all duration-200 ease-out", removing === k && "scale-95 opacity-0")}>
+            <div key={k} className={cn("group relative transition-all duration-200 ease-out", view === "grid" && "h-full", removing === k && "scale-95 opacity-0")}>
               <Link
                 href={`${DETAIL_PREFIX[item.entityType]}${encodeURIComponent(item.slug)}`}
-                className="flex h-full flex-col rounded-2xl border border-slate-100 bg-white p-4 text-right shadow-sm transition hover:-translate-y-0.5 hover:border-violet-200 hover:shadow-md"
+                className={cn("rounded-2xl border border-slate-100 bg-white p-4 text-right shadow-sm transition hover:-translate-y-0.5 hover:border-violet-200 hover:shadow-md", view === "grid" ? "flex h-full flex-col" : "grid min-w-0 gap-3 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-center")}
               >
-                <div className="mb-2 flex items-center gap-2">
+                <div className={cn("flex items-center gap-2", view === "grid" && "mb-2")}>
                   {item.cover ? (
                     <span className="h-9 w-9 shrink-0 overflow-hidden rounded-xl bg-slate-100">
                       { }
@@ -500,9 +403,11 @@ function InteractionGrid({ items, empty, onDelete, perPage = 9, loading = false,
                   )}
                   <span className="inline-block rounded-full bg-violet-50 px-2 py-0.5 text-[10px] font-black text-violet-600">{ENTITY_LABEL[item.entityType]}</span>
                 </div>
-                <p className="line-clamp-1 text-sm font-black text-slate-900 group-hover:text-violet-700">{item.title}</p>
-                <p className="mt-1 line-clamp-2 min-h-[3rem] text-xs font-bold leading-6 text-slate-500">{item.subtitle || item.category || "رواج"}</p>
-                <span className="mt-auto pt-2 text-[11px] font-black text-violet-600">مشاهده ←</span>
+                <div className="min-w-0 flex-1">
+                  <p className="line-clamp-1 text-sm font-black text-slate-900 group-hover:text-violet-700">{item.title}</p>
+                  <p className={cn("mt-1 line-clamp-2 text-xs font-bold leading-6 text-slate-500", view === "grid" && "min-h-[3rem]")}>{item.subtitle || item.category || "رواج"}</p>
+                </div>
+                <span className={cn("text-[11px] font-black text-violet-600", view === "grid" ? "mt-auto pt-2" : "sm:justify-self-end")}>مشاهده ←</span>
               </Link>
               {onDelete ? (
                 <button

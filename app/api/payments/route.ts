@@ -20,7 +20,6 @@ import { planWalletPayment } from "@/lib/wallet/allocation";
 
 export const dynamic = "force-dynamic";
 
-const MAX_SAVED_ADDRESSES = 12;
 
 type PaymentBody = {
   decision?: string;
@@ -636,45 +635,35 @@ export async function POST(request: Request) {
             const postalCode = shippingDetails.postalCode;
             const recipientName = shippingDetails.recipientName;
             const recipientPhone = shippingDetails.recipientPhone;
-            const existing = await tx.userAddress.findFirst({
-              where: { userId, recipientName, recipientPhone, province, city, address, postalCode },
+            const currentAddress = await tx.userAddress.findFirst({
+              where: { userId },
+              orderBy: [{ isDefault: "desc" }, { updatedAt: "desc" }],
               select: { id: true },
             });
-            const addressCount = await tx.userAddress.count({ where: { userId } });
-            if (!existing && addressCount >= MAX_SAVED_ADDRESSES) {
-              throw new ShippingAddressError(`حداکثر ${MAX_SAVED_ADDRESSES.toLocaleString("fa-IR")} آدرس می‌توانی ذخیره کنی؛ یکی از آدرس‌های قبلی را انتخاب یا حذف کن.`);
+            const addressData = {
+              label: clean(body.addressLabel, 80) || "نشانی حساب",
+              recipientName,
+              recipientPhone,
+              province,
+              city,
+              address,
+              postalCode,
+              isDefault: true,
+            };
+            if (currentAddress) {
+              await tx.userAddress.deleteMany({ where: { userId, NOT: { id: currentAddress.id } } });
+              await tx.userAddress.update({ where: { id: currentAddress.id }, data: addressData });
+            } else {
+              await tx.userAddress.create({ data: { userId, ...addressData } });
             }
-            if (!existing) {
-              await tx.userAddress.upsert({
-                where: {
-                  userId_recipientName_recipientPhone_province_city_address_postalCode: {
-                    userId, recipientName, recipientPhone, province, city, address, postalCode,
-                  },
-                },
-                create: {
-                  userId,
-                  label: clean(body.addressLabel, 80) || "آدرس ارسال",
-                  recipientName,
-                  recipientPhone,
-                  province,
-                  city,
-                  address,
-                  postalCode,
-                  isDefault: addressCount === 0,
-                },
-                update: { label: clean(body.addressLabel, 80) || "آدرس ارسال" },
-              });
-            }
-            if (addressCount === 0) {
-              await tx.user.update({
-                where: { id: userId },
-                data: {
-                  city: formatIranLocation(province, city) || null,
-                  address,
-                  postalCode,
-                },
-              });
-            }
+            await tx.user.update({
+              where: { id: userId },
+              data: {
+                city: formatIranLocation(province, city) || null,
+                address,
+                postalCode,
+              },
+            });
           }
         }
       }

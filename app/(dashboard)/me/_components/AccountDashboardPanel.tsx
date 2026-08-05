@@ -13,6 +13,7 @@ import {
   useState,
 } from "react";
 import {
+  Activity,
   ArrowLeft,
   AtSign,
   Bell,
@@ -55,7 +56,7 @@ import { toEnglishDigits } from "@/lib/auth/phone";
 import { IRAN_PROVINCES, citiesForProvince, formatIranLocation, parseIranLocation } from "@/lib/iran-locations";
 import { isValidIranIban, normalizeIranIban } from "@/lib/campaign-taxonomy";
 import { BeautifulLocationSelect } from "@/components/forms/BeautifulLocationSelect";
-import { SavedAddressManager } from "./SavedAddressManager";
+import RecentAccountActivityPanel from "./RecentAccountActivityPanel";
 
 type Tone = "violet" | "emerald" | "orange";
 
@@ -68,6 +69,26 @@ type AccountSession = {
   deviceLabel: string;
   createdAt: string | null;
 };
+
+
+type AccountSettingsTab = "profile" | "security" | "notifications" | "activity";
+
+const ACCOUNT_SETTINGS_TAB_STORAGE_KEY = "rawag-dashboard-account-settings-tab";
+const ACCOUNT_SETTINGS_TABS: Array<{
+  id: AccountSettingsTab;
+  label: string;
+  description: string;
+  icon: LucideIcon;
+}> = [
+  { id: "profile", label: "پروفایل و نشانی", description: "اطلاعات حساب و نشانی ارسال", icon: User },
+  { id: "security", label: "امنیت و احراز", description: "تسویه، احراز و دستگاه‌ها", icon: LockKeyhole },
+  { id: "notifications", label: "اعلان‌ها", description: "روش دریافت پیام‌های مهم", icon: Bell },
+  { id: "activity", label: "فعالیت اخیر", description: "تاریخچه کارهای حساب", icon: Activity },
+];
+
+function isAccountSettingsTab(value: string | null): value is AccountSettingsTab {
+  return ACCOUNT_SETTINGS_TABS.some((tab) => tab.id === value);
+}
 
 const toneClasses: Record<Tone, { soft: string; text: string }> = {
   violet: { soft: "bg-violet-50", text: "text-violet-700" },
@@ -1389,6 +1410,23 @@ export default function AccountDashboardPanel() {
   const [selectedAvatarId, setSelectedAvatarId] = useState(readyAvatars[0].id);
   const [uploadedAvatar, setUploadedAvatar] = useState<string | null>(null);
   const [device, setDevice] = useState("—");
+  const [activeSettingsTab, setActiveSettingsTab] = useState<AccountSettingsTab>(() => {
+    if (typeof window === "undefined") return "profile";
+    const urlTab = new URLSearchParams(window.location.search).get("accountTab");
+    if (isAccountSettingsTab(urlTab)) return urlTab;
+    const storedTab = window.localStorage.getItem(ACCOUNT_SETTINGS_TAB_STORAGE_KEY);
+    return isAccountSettingsTab(storedTab) ? storedTab : "profile";
+  });
+
+  function selectSettingsTab(tab: AccountSettingsTab) {
+    setActiveSettingsTab(tab);
+    if (typeof window === "undefined") return;
+    window.localStorage.setItem(ACCOUNT_SETTINGS_TAB_STORAGE_KEY, tab);
+    const url = new URL(window.location.href);
+    if (tab === "profile") url.searchParams.delete("accountTab");
+    else url.searchParams.set("accountTab", tab);
+    window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+  }
 
   // مرورگر/سیستم‌عاملِ فعلی برای «خلاصه حساب» (سمت کلاینت تا hydration mismatch نشود)
   useEffect(() => scheduleEffectTask(() => {
@@ -1628,7 +1666,10 @@ export default function AccountDashboardPanel() {
         return;
       }
 
-      profileSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      selectSettingsTab("profile");
+      window.requestAnimationFrame(() => {
+        profileSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
       showDashboardToast({
         type: "info",
         title: "ابتدا اطلاعات حساب را کامل کن",
@@ -2169,8 +2210,57 @@ export default function AccountDashboardPanel() {
         icon={Settings}
       />
 
-      <section className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_390px]">
-        <div className="space-y-5">
+      <nav
+        className="dashboard-card overflow-hidden p-2 sm:p-3"
+        role="tablist"
+        aria-label="بخش‌های تنظیمات حساب"
+      >
+        <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+          {ACCOUNT_SETTINGS_TABS.map((tab) => {
+            const Icon = tab.icon;
+            const active = activeSettingsTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                id={`account-settings-tab-${tab.id}`}
+                aria-selected={active}
+                aria-controls={`account-settings-panel-${tab.id}`}
+                onClick={() => selectSettingsTab(tab.id)}
+                className={cn(
+                  "flex min-h-[72px] items-center gap-3 rounded-[22px] px-4 py-3 text-right transition",
+                  active
+                    ? "bg-gradient-to-l from-violet-700 to-purple-500 text-white shadow-[0_14px_34px_rgba(109,40,217,0.22)]"
+                    : "border border-violet-100 bg-white text-slate-700 hover:bg-violet-50 hover:text-violet-700",
+                )}
+              >
+                <span className={cn(
+                  "grid h-11 w-11 shrink-0 place-items-center rounded-2xl",
+                  active ? "bg-white/15 text-white" : "bg-violet-50 text-violet-700",
+                )}>
+                  <Icon className="h-5 w-5" />
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-sm font-black">{tab.label}</span>
+                  <span className={cn("mt-1 block truncate text-[11px] font-bold", active ? "text-white/75" : "text-slate-400")}>
+                    {tab.description}
+                  </span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+
+      {activeSettingsTab === "profile" ? (
+        <section
+          id="account-settings-panel-profile"
+          role="tabpanel"
+          aria-labelledby="account-settings-tab-profile"
+          className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_390px]"
+        >
+          <div className="space-y-5">
           <div ref={profileSectionRef}>
             <SectionShell
               title="اطلاعات پروفایل"
@@ -2279,9 +2369,9 @@ export default function AccountDashboardPanel() {
                 />
               </div>
 
-              <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_210px]">
+              <div className="grid gap-4">
                 <label className="block text-right">
-                  <span className="mb-2 block text-sm font-black text-slate-700">نشانی پیش‌فرض ارسال</span>
+                  <span className="mb-2 block text-sm font-black text-slate-700">نشانی ارسال</span>
                   <textarea
                     dir="rtl"
                     value={form.address}
@@ -2292,7 +2382,7 @@ export default function AccountDashboardPanel() {
                     className="min-h-[112px] w-full resize-none rounded-[24px] border border-violet-100 bg-white p-4 text-sm font-semibold leading-8 text-slate-700 outline-none transition focus:border-violet-300 focus:ring-4 focus:ring-violet-100"
                   />
                 </label>
-                <label className="block text-right">
+                <label className="block w-full text-right">
                   <span className="mb-2 block text-sm font-black text-slate-700">کد پستی</span>
                   <input
                     dir="ltr"
@@ -2300,14 +2390,11 @@ export default function AccountDashboardPanel() {
                     value={form.postalCode}
                     onChange={(event) => setForm((current) => ({ ...current, postalCode: toEnglishDigits(event.target.value).replace(/\D/g, "").slice(0, 10) }))}
                     maxLength={10}
-                    placeholder="۱۰ رقم"
+                    placeholder="کد پستی ۱۰ رقمی"
                     className="h-[58px] w-full rounded-[20px] border border-violet-100 bg-white px-4 text-left text-sm font-black text-slate-700 outline-none transition focus:border-violet-300 focus:ring-4 focus:ring-violet-100"
                   />
-                  <span className="mt-2 block text-xs font-bold leading-6 text-slate-400">در خرید هدیه فیزیکی می‌توانی این نشانی را انتخاب کنی یا نشانی تازه وارد کنی.</span>
                 </label>
               </div>
-
-              <SavedAddressManager />
 
               <label className="block text-right">
                 <span className="mb-2 block text-sm font-black text-slate-700">
@@ -2348,7 +2435,41 @@ export default function AccountDashboardPanel() {
             </div>
             </SectionShell>
           </div>
+          </div>
+          <div className="space-y-5">
+          <SectionShell
+            title="خلاصه حساب"
+            subtitle="اطلاعات کاربردی برای اعتماد و امنیت."
+            icon={ShieldCheck}
+          >
+            <div className="space-y-3">
+              {accountStats.map((item) => (
+                <div
+                  key={item.label}
+                  className="rounded-3xl border border-violet-100 bg-white p-4"
+                >
+                  <p className="text-xs font-bold text-slate-500">
+                    {item.label}
+                  </p>
+                  <p className="mt-2 text-sm font-black leading-6 text-slate-950">
+                    {item.value}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </SectionShell>
+          </div>
+        </section>
+      ) : null}
 
+      {activeSettingsTab === "security" ? (
+        <section
+          id="account-settings-panel-security"
+          role="tabpanel"
+          aria-labelledby="account-settings-tab-security"
+          className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_390px]"
+        >
+          <div className="space-y-5">
           <SectionShell
             title="امنیت و احراز"
             subtitle="احراز سازنده و دسترسی دستگاه‌های فعال را از اینجا مدیریت کن."
@@ -2400,14 +2521,6 @@ export default function AccountDashboardPanel() {
                 </div>
                 {settlementAccount.maskedIban ? <p className="mt-2 text-xs font-bold text-slate-400">شماره ثبت‌شده: <span dir="ltr" className="font-black text-slate-600">{settlementAccount.maskedIban}</span></p> : null}
               </div>
-              <SettingsToggleRow
-                title="هشدار ایمیلی"
-                desc="اعلان‌های امنیتی و مالی مهم را روی ایمیل تأییدشده دریافت کن."
-                checked={settings.emailAlerts}
-                onChange={() => void updateSetting("emailAlerts")}
-                busy={settingBusy === "emailAlerts"}
-                icon={Mail}
-              />
               <SettingsActionRow
                 title="دستگاه‌های فعال"
                 desc="نشست‌ها را ببین و دسترسی هر دستگاه را جداگانه قطع کن."
@@ -2418,37 +2531,40 @@ export default function AccountDashboardPanel() {
               />
             </div>
           </SectionShell>
-        </div>
-
-        <div className="space-y-5">
+          </div>
+          <div className="space-y-5">
           <SectionShell
-            title="خلاصه حساب"
-            subtitle="اطلاعات کاربردی برای اعتماد و امنیت."
+            title="وضعیت اعتماد"
+            subtitle="مواردی که روی امکان ساخت کمپین، پرداخت و تعامل اثر دارند."
             icon={ShieldCheck}
           >
-            <div className="space-y-3">
-              {accountStats.map((item) => (
-                <div
-                  key={item.label}
-                  className="rounded-3xl border border-violet-100 bg-white p-4"
-                >
-                  <p className="text-xs font-bold text-slate-500">
-                    {item.label}
-                  </p>
-                  <p className="mt-2 text-sm font-black leading-6 text-slate-950">
-                    {item.value}
-                  </p>
-                </div>
-              ))}
-            </div>
+            <StatusList items={trustItems} />
           </SectionShell>
+          </div>
+        </section>
+      ) : null}
 
+      {activeSettingsTab === "notifications" ? (
+        <section
+          id="account-settings-panel-notifications"
+          role="tabpanel"
+          aria-labelledby="account-settings-tab-notifications"
+          className="mx-auto w-full max-w-4xl"
+        >
           <SectionShell
             title="اعلان‌ها"
             subtitle="انتخاب کن چه پیام‌هایی دریافت کنی."
             icon={Bell}
           >
             <div className="space-y-3">
+              <SettingsToggleRow
+                title="هشدار ایمیلی"
+                desc="اعلان‌های امنیتی و مالی مهم را روی ایمیل تأییدشده دریافت کن."
+                checked={settings.emailAlerts}
+                onChange={() => void updateSetting("emailAlerts")}
+                busy={settingBusy === "emailAlerts"}
+                icon={Mail}
+              />
               <SettingsToggleRow
                 title="آپدیت محصول‌ها"
                 desc="وقتی محصول‌های تو بازخورد یا تغییر وضعیت دارند."
@@ -2467,7 +2583,7 @@ export default function AccountDashboardPanel() {
               />
               <SettingsToggleRow
                 title="وضعیت همراهی‌ها"
-                desc="گزارش پیشرفت همراهی‌ها و پاداش‌ها."
+                desc="گزارش پیشرفت کمپین‌ها و پاداش‌ها."
                 checked={settings.launchStatus}
                 onChange={() => void updateSetting("launchStatus")}
                 busy={settingBusy === "launchStatus"}
@@ -2475,16 +2591,18 @@ export default function AccountDashboardPanel() {
               />
             </div>
           </SectionShell>
+        </section>
+      ) : null}
 
-          <SectionShell
-            title="وضعیت اعتماد"
-            subtitle="مواردی که روی امکان ساخت همراهی، پرداخت و تعامل اثر دارند."
-            icon={ShieldCheck}
-          >
-            <StatusList items={trustItems} />
-          </SectionShell>
+      {activeSettingsTab === "activity" ? (
+        <div
+          id="account-settings-panel-activity"
+          role="tabpanel"
+          aria-labelledby="account-settings-tab-activity"
+        >
+          <RecentAccountActivityPanel />
         </div>
-      </section>
+      ) : null}
 
       <ActiveSessionsModal
         open={sessionModalOpen}

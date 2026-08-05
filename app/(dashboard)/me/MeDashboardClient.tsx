@@ -109,7 +109,7 @@ import { SHORTCUT_VIEWS, DEFAULT_SHORTCUTS, MAX_SHORTCUTS, type ShortcutView } f
 import { MEDIA_UPLOAD_RULES, UploadRulesDialog, isProbablyUploadedMediaUrl, mediaFileNameFromUrl, validateUploadFile, type UploadRule } from "@/components/media/UploadRulesDialog";
 import { DashboardToastHost, showDashboardToast } from "@/components/dashboard/DashboardToast";
 import { ResilientImage } from "@/components/media/ResilientImage";
-import { CardGridSkeleton, Paginator, usePaginated } from "./_components/DashboardCollectionUi";
+import { CardGridSkeleton, DashboardCollectionToolbar, Paginator, usePaginated, usePersistentCollectionView, type DashboardCollectionView } from "./_components/DashboardCollectionUi";
 
 const dashboardFormLoading = () => (
   <div className="dashboard-card p-8 text-center text-sm font-black text-slate-400">در حال بارگذاری فرم…</div>
@@ -1391,7 +1391,36 @@ function WorkItemCard({ item, onOpen }: { item: WorkItem; onOpen?: () => void })
 }
 
 
+function WorkItemListRow({ item, onOpen }: { item: WorkItem; onOpen?: () => void }) {
+  const Icon = item.icon;
+  const tone = toneClasses[item.tone];
+  return (
+    <article
+      onClick={onOpen}
+      className={cn(
+        "group grid min-w-0 gap-3 rounded-3xl border border-violet-100 bg-white p-4 text-right transition hover:-translate-y-0.5 hover:border-violet-200 hover:shadow-[0_14px_32px_rgba(76,29,149,0.06)] sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-center",
+        onOpen && "cursor-pointer",
+      )}
+    >
+      <span className={cn("grid h-12 w-12 shrink-0 place-items-center rounded-2xl", tone.soft, tone.text)}><Icon className="h-6 w-6" /></span>
+      <div className="min-w-0">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className={cn("rounded-full px-2.5 py-1 text-[10px] font-black", tone.soft, tone.text)}>{item.status}</span>
+          <span className="text-[10px] font-black text-slate-400">{item.meta}</span>
+        </div>
+        <h3 className="mt-2 line-clamp-1 text-sm font-black text-slate-950 transition group-hover:text-violet-700 sm:text-base">{item.title}</h3>
+        <p className="mt-1 line-clamp-1 text-xs font-bold leading-6 text-slate-500">{item.subtitle}</p>
+      </div>
+      <button type="button" onClick={onOpen} className="inline-flex h-10 items-center justify-center gap-2 rounded-2xl bg-violet-50 px-4 text-[11px] font-black text-violet-700 transition hover:bg-violet-100">
+        مشاهده و مدیریت <ArrowLeft className="h-4 w-4" />
+      </button>
+    </article>
+  );
+}
+
+
 type ProductSortMode = "latest" | "needsAction" | "published" | "requests";
+type ProductCollectionTab = "all" | "live" | "review" | "action";
 
 const PRODUCT_TAGLINE_MAX_LENGTH = 60;
 const PRODUCT_SHORT_DESCRIPTION_MAX_LENGTH = 180;
@@ -3645,6 +3674,9 @@ function ProductManageDetail({
 
 function ProductsDashboardPanel() {
   const [sortMode, setSortMode] = useState<ProductSortMode>("needsAction");
+  const [productQuery, setProductQuery] = useState("");
+  const [productTab, setProductTab] = useState<ProductCollectionTab>("all");
+  const [productView, setProductView] = usePersistentCollectionView("rawag-dashboard-products-view");
   const [page, setPage] = useState(1);
   const [editing, setEditing] = useState<ProductDashboardItem | null>(null);
   const [confirmDel, setConfirmDel] = useState<ProductDashboardItem | null>(null);
@@ -3762,26 +3794,34 @@ function ProductsDashboardPanel() {
     { value: "published", label: "منتشرشده‌ها", hint: "فعال‌ها اول" },
   ];
 
-  const sortedProducts = [...products].sort((a, b) => {
-    if (sortMode === "needsAction") {
-      return b.priority - a.priority;
-    }
+  const filteredProducts = useMemo(() => {
+    const normalizedQuery = productQuery.trim().toLocaleLowerCase("fa-IR");
+    return products.filter((product) => {
+      const live = product.rawStatus === "published" || product.rawStatus === "approved";
+      const review = ["pending", "pending_review", "in_review"].includes(product.rawStatus);
+      const action = ["needs_edit", "draft", "rejected", "paused"].includes(product.rawStatus);
+      if (productTab === "live" && !live) return false;
+      if (productTab === "review" && !review) return false;
+      if (productTab === "action" && !action) return false;
+      if (!normalizedQuery) return true;
+      return [product.title, product.subtitle, product.category, product.stage, product.status, product.description]
+        .filter(Boolean)
+        .some((value) => String(value).toLocaleLowerCase("fa-IR").includes(normalizedQuery));
+    });
+  }, [productQuery, productTab, products]);
 
-    if (sortMode === "latest") {
-      return a.updatedAt - b.updatedAt;
-    }
-
-    if (sortMode === "requests") {
-      return b.requests - a.requests;
-    }
-
+  const sortedProducts = [...filteredProducts].sort((a, b) => {
+    if (sortMode === "needsAction") return b.priority - a.priority;
+    if (sortMode === "latest") return a.updatedAt - b.updatedAt;
+    if (sortMode === "requests") return b.requests - a.requests;
     const score = (item: ProductDashboardItem) => (item.status === "منتشر شده" ? 2 : item.status === "در انتظار تأیید" ? 1 : 0);
     return score(b) - score(a);
   });
 
-  const pageCount = Math.max(1, Math.ceil(sortedProducts.length / perPage));
+  const currentPerPage = productView === "grid" ? perPage : 8;
+  const pageCount = Math.max(1, Math.ceil(sortedProducts.length / currentPerPage));
   const safePage = Math.min(page, pageCount);
-  const pagedProducts = sortedProducts.slice((safePage - 1) * perPage, safePage * perPage);
+  const pagedProducts = sortedProducts.slice((safePage - 1) * currentPerPage, safePage * currentPerPage);
 
   function changeSort(nextSort: ProductSortMode) {
     setSortMode(nextSort);
@@ -3937,41 +3977,50 @@ function ProductsDashboardPanel() {
 
 
       <SectionShell title="لیست محصولات" icon={LayoutGrid}>
-        <div className="mb-5 rounded-[1.4rem] border border-violet-100 bg-violet-50/35 p-2.5">
-          <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
-            {sortOptions.map((option) => (
-              <button
-                key={option.value}
-                type="button"
-                onClick={() => changeSort(option.value)}
-                className={cn(
-                  "cursor-pointer rounded-2xl px-3 py-3 text-right transition-all duration-300",
-                  sortMode === option.value
-                    ? "bg-white text-violet-700 shadow-[0_10px_24px_rgba(76,29,149,0.08)]"
-                    : "text-slate-500 hover:bg-white/70 hover:text-violet-700",
-                )}
-              >
-                <span className="block text-sm font-black">{option.label}</span>
-                <span className="mt-1 block text-[11px] font-bold opacity-70">{option.hint}</span>
-              </button>
-            ))}
-          </div>
-        </div>
+        <DashboardCollectionToolbar
+          query={productQuery}
+          onQueryChange={(nextQuery) => { setProductQuery(nextQuery); setPage(1); }}
+          searchPlaceholder="جست‌وجو در عنوان، دسته یا توضیحات محصول…"
+          tabs={[
+            { value: "all", label: "همه", count: products.length },
+            { value: "live", label: "منتشرشده", count: products.filter((product) => product.rawStatus === "published" || product.rawStatus === "approved").length },
+            { value: "review", label: "در حال بررسی", count: products.filter((product) => ["pending", "pending_review", "in_review"].includes(product.rawStatus)).length },
+            { value: "action", label: "نیازمند اقدام", count: products.filter((product) => ["needs_edit", "draft", "rejected", "paused"].includes(product.rawStatus)).length },
+          ]}
+          activeTab={productTab}
+          onTabChange={(tab) => { setProductTab(tab as ProductCollectionTab); setPage(1); }}
+          view={productView}
+          onViewChange={(nextView) => { setProductView(nextView); setPage(1); }}
+          resultCount={sortedProducts.length}
+          resultLabel="محصول"
+          extra={(
+            <label className="inline-flex h-10 items-center gap-2 rounded-2xl bg-white px-3 text-[11px] font-black text-slate-500 ring-1 ring-violet-100">
+              <span>مرتب‌سازی</span>
+              <select value={sortMode} onChange={(event) => changeSort(event.target.value as ProductSortMode)} className="bg-transparent font-black text-violet-700 outline-none">
+                {sortOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+              </select>
+            </label>
+          )}
+        />
 
         {productsLoading ? (
-          <p className="py-8 text-center text-sm font-bold text-slate-400">در حال بارگذاری محصولات تو…</p>
-        ) : sortedProducts.length === 0 ? (
+          productView === "grid" ? <CardGridSkeleton count={6} /> : <CardGridSkeleton count={4} compact />
+        ) : products.length === 0 ? (
           <div className="rounded-[1.4rem] border border-dashed border-violet-200 bg-violet-50/40 px-4 py-10 text-center">
             <p className="text-sm font-black text-slate-700">هنوز محصولی ثبت نکرده‌ای.</p>
-            <Link href="/me?view=product-submit" onClick={(event) => handleDashboardLinkClick("/me?view=product-submit", event)} className="mt-3 inline-block rounded-2xl bg-[#35108E] px-5 py-2.5 text-sm font-black text-white transition hover:bg-[#18133D]">
-              ثبت محصول جدید
-            </Link>
+            <Link href="/me?view=product-submit" onClick={(event) => handleDashboardLinkClick("/me?view=product-submit", event)} className="mt-3 inline-block rounded-2xl bg-[#35108E] px-5 py-2.5 text-sm font-black text-white transition hover:bg-[#18133D]">ثبت محصول جدید</Link>
+          </div>
+        ) : sortedProducts.length === 0 ? (
+          <div className="rounded-[1.4rem] border border-dashed border-violet-200 bg-violet-50/40 px-4 py-10 text-center">
+            <Search className="mx-auto h-8 w-8 text-violet-300" />
+            <p className="mt-3 text-sm font-black text-slate-700">محصولی مطابق جست‌وجو یا تب انتخاب‌شده پیدا نشد.</p>
+            <button type="button" onClick={() => { setProductQuery(""); setProductTab("all"); setPage(1); }} className="mt-3 text-xs font-black text-violet-700 hover:underline">پاک کردن فیلترها</button>
           </div>
         ) : (
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <div className={productView === "grid" ? "grid gap-3 sm:grid-cols-2 xl:grid-cols-3" : "space-y-3"}>
             {pagedProducts.map((item) => (
               <div key={item.slug || item.title} className={cn("group relative transition-all duration-200 ease-out", removing === item.slug && "scale-95 opacity-0")}>
-                <WorkItemCard item={item} onOpen={() => setSelectedProduct(item)} />
+                {productView === "grid" ? <WorkItemCard item={item} onOpen={() => setSelectedProduct(item)} /> : <WorkItemListRow item={item} onOpen={() => setSelectedProduct(item)} />}
                 <CardHoverActions editLabel="مدیریت محصول" onEdit={(e) => { e.stopPropagation(); setSelectedProduct(item); }} onDelete={(e) => { e.stopPropagation(); setConfirmDel(item); }} />
               </div>
             ))}
@@ -3981,7 +4030,7 @@ function ProductsDashboardPanel() {
         {pageCount > 1 ? (
         <div className="mt-5 flex flex-col items-center justify-between gap-3 rounded-[1.4rem] border border-violet-100 bg-white px-4 py-3 sm:flex-row">
           <p className="text-xs font-black text-slate-500">
-            نمایش {(safePage - 1) * perPage + 1} تا {Math.min(safePage * perPage, sortedProducts.length)} از {sortedProducts.length} محصول
+            نمایش {(safePage - 1) * currentPerPage + 1} تا {Math.min(safePage * currentPerPage, sortedProducts.length)} از {sortedProducts.length} محصول
           </p>
 
           <div className="flex items-center gap-2">
@@ -4443,6 +4492,7 @@ function NeedsDashboardPanel() {
   const [selectedNeed, setSelectedNeed] = useState<MyNeed | null>(null);
   const [needQuery, setNeedQuery] = useState("");
   const [needStatus, setNeedStatus] = useState<"all" | "live" | "review">("all");
+  const [needView, setNeedView] = usePersistentCollectionView("rawag-dashboard-needs-view");
 
   const loadNeeds = useCallback(async () => {
     const requestId = ++loadRequestId.current;
@@ -4560,7 +4610,8 @@ function NeedsDashboardPanel() {
         .some((value) => String(value).toLocaleLowerCase("fa-IR").includes(query));
     });
   }, [needQuery, needStatus, needs]);
-  const { page, setPage, pageCount, pageItems, total } = usePaginated(filteredNeeds, 9);
+  const needPerPage = needView === "grid" ? 9 : 8;
+  const { page, setPage, pageCount, pageItems, total } = usePaginated(filteredNeeds, needPerPage);
 
   return (
     <div className="dashboard-panel-enter space-y-5">
@@ -4600,35 +4651,26 @@ function NeedsDashboardPanel() {
       />
 
       <SectionShell title="نیازهای من" subtitle="نیازهایی که ثبت کرده‌ای. روی کارت کلیک کن برای مدیریت کامل، ویرایش یا حذف." icon={Target}>
-        <div className="mb-5 rounded-3xl border border-violet-100 bg-gradient-to-l from-violet-50/80 to-white p-3 sm:p-4">
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div className="relative min-w-0 flex-1 lg:max-w-lg">
-            <input
-              type="text"
-              value={needQuery}
-              placeholder="جستجو در نیازهای ثبت‌شده..."
-              className="h-12 w-full rounded-2xl border border-violet-100 bg-white pl-11 pr-4 text-sm font-bold placeholder:text-slate-400 focus:border-violet-400 focus:outline-none focus:ring-4 focus:ring-violet-100"
-              onChange={(e) => setNeedQuery(e.target.value)}
-            />
-            <Search className="absolute left-4 top-4 h-4 w-4 text-slate-400" />
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {([
-              { value: "all", label: "همه", count: needs.length },
-              { value: "live", label: "منتشرشده", count: needs.filter((need) => need.status === "published" || need.status === "approved").length },
-              { value: "review", label: "در حال بررسی", count: needs.filter((need) => need.status !== "published" && need.status !== "approved").length },
-            ] as const).map((filter) => (
-              <button key={filter.value} type="button" onClick={() => { setNeedStatus(filter.value); setPage(1); }} className={cn("inline-flex h-10 items-center gap-2 rounded-2xl px-3.5 text-[11px] font-black transition", needStatus === filter.value ? "bg-violet-600 text-white shadow-lg shadow-violet-100" : "bg-white text-slate-500 ring-1 ring-violet-100 hover:bg-violet-50 hover:text-violet-700")}>
-                {filter.label}<span className={cn("rounded-full px-1.5 py-0.5 text-[9px]", needStatus === filter.value ? "bg-white/15" : "bg-slate-50")}>{toFa(filter.count)}</span>
-              </button>
-            ))}
-          </div>
-          </div>
-          <div className="mt-3 flex items-center justify-between border-t border-violet-100 pt-3 text-[11px] font-bold text-slate-400"><span>{toFa(filteredNeeds.length)} نتیجه</span><span>{toFa(wants)} حمایت کل</span></div>
-        </div>
+        <DashboardCollectionToolbar
+          query={needQuery}
+          onQueryChange={(nextQuery) => { setNeedQuery(nextQuery); setPage(1); }}
+          searchPlaceholder="جست‌وجو در عنوان، دسته، توضیحات یا تگ نیاز…"
+          tabs={[
+            { value: "all", label: "همه", count: needs.length },
+            { value: "live", label: "منتشرشده", count: needs.filter((need) => need.status === "published" || need.status === "approved").length },
+            { value: "review", label: "در حال بررسی", count: needs.filter((need) => need.status !== "published" && need.status !== "approved").length },
+          ]}
+          activeTab={needStatus}
+          onTabChange={(tab) => { setNeedStatus(tab as "all" | "live" | "review"); setPage(1); }}
+          view={needView}
+          onViewChange={(nextView) => { setNeedView(nextView); setPage(1); }}
+          resultCount={filteredNeeds.length}
+          resultLabel="نیاز"
+          extra={<span className="inline-flex h-10 items-center rounded-2xl bg-white px-3 text-[11px] font-black text-slate-500 ring-1 ring-violet-100">{toFa(wants)} حمایت کل</span>}
+        />
 
         {loading ? (
-          <CardGridSkeleton />
+          needView === "grid" ? <CardGridSkeleton /> : <CardGridSkeleton compact count={4} />
         ) : loadError ? (
           <div className="rounded-3xl border border-rose-100 bg-rose-50/60 p-8 text-center">
             <div className="mx-auto mb-4 grid h-12 w-12 place-items-center rounded-2xl bg-white text-rose-500 shadow-sm">
@@ -4660,6 +4702,7 @@ function NeedsDashboardPanel() {
           </div>
         ) : (
           <>
+            {needView === "grid" ? (
             <div className="grid items-stretch gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
               {pageItems.map((n) => {
                 const displayTags = (n.tags ?? []).slice(0, 2);
@@ -4771,9 +4814,38 @@ function NeedsDashboardPanel() {
                 );
               })}
             </div>
+            ) : (
+              <div className="space-y-3">
+                {pageItems.map((need) => (
+                  <article key={need.slug} className={cn("group overflow-hidden rounded-3xl border border-slate-100 bg-white shadow-sm transition hover:border-violet-200 hover:shadow-lg", removing === need.slug && "scale-[.98] opacity-40")}>
+                    <div className="grid min-w-0 gap-0 sm:grid-cols-[130px_minmax(0,1fr)_150px]">
+                      <button type="button" onClick={() => setSelectedNeed(need)} className="relative block h-32 overflow-hidden bg-violet-50 sm:h-full sm:min-h-[132px]">
+                        {need.cover ? <RuntimeImage src={need.cover} alt={need.title} className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]" /> : <span className="grid h-full w-full place-items-center text-violet-300"><ClipboardList className="h-8 w-8" /></span>}
+                      </button>
+                      <button type="button" onClick={() => setSelectedNeed(need)} className="min-w-0 p-4 text-right">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="rounded-full bg-violet-50 px-2.5 py-1 text-[10px] font-black text-violet-700">{reviewStatusFa(need.status)}</span>
+                          {need.category ? <span className="rounded-full bg-slate-50 px-2.5 py-1 text-[10px] font-black text-slate-500">{need.category}</span> : null}
+                        </div>
+                        <h3 className="mt-2 line-clamp-1 text-sm font-black text-slate-950 transition group-hover:text-violet-700 sm:text-base">{need.title}</h3>
+                        <p className="mt-1 line-clamp-2 text-xs font-bold leading-6 text-slate-500">{need.summary || need.subtitle || need.description}</p>
+                        <div className="mt-3 flex flex-wrap gap-2 text-[10px] font-black">
+                          <span className="rounded-full bg-violet-50 px-2.5 py-1 text-violet-700">{toFa(need.wants)} حمایت</span>
+                          <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-emerald-700">{toFa(need.testers)} تستر آماده</span>
+                        </div>
+                      </button>
+                      <div className="flex flex-row gap-2 border-t border-slate-100 bg-slate-50/70 p-3 sm:flex-col sm:justify-center sm:border-r sm:border-t-0">
+                        <button type="button" onClick={() => setSelectedNeed(need)} className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-2xl bg-violet-700 px-3 text-[11px] font-black text-white transition hover:bg-violet-800"><Pencil className="h-3.5 w-3.5" /> مدیریت</button>
+                        <button type="button" onClick={() => setConfirmDel(need)} className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-2xl text-[11px] font-black text-rose-600 transition hover:bg-rose-50"><Trash2 className="h-3.5 w-3.5" /> حذف</button>
+                      </div>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
 
             <div className="mt-5">
-              <Paginator page={page} pageCount={pageCount} onChange={setPage} total={total} perPage={9} />
+              <Paginator page={page} pageCount={pageCount} onChange={setPage} total={total} perPage={needPerPage} />
             </div>
           </>
         )}
@@ -5725,6 +5797,7 @@ function SupportDashboardPanel() {
   const [reopenNote, setReopenNote] = useState(false);
   const [ticketFilter, setTicketFilter] = useState<"all" | "open" | "closed">("all");
   const [ticketSearch, setTicketSearch] = useState("");
+  const [ticketView, setTicketView] = usePersistentCollectionView("rawag-dashboard-support-tickets-view", "list");
   const [query, setQuery] = useState("");
   const [ticketCategory, setTicketCategory] = useState("products");
   const [ticketPriority, setTicketPriority] = useState("normal");
@@ -5849,7 +5922,8 @@ function SupportDashboardPanel() {
       return true;
     });
   }, [tickets, ticketFilter, ticketSearch]);
-  const ticketPager = usePaginated(filteredTickets, 6);
+  const ticketPerPage = ticketView === "grid" ? 8 : 6;
+  const ticketPager = usePaginated(filteredTickets, ticketPerPage);
 
   if (supportMode === "create") {
     return (
@@ -6162,47 +6236,30 @@ function SupportDashboardPanel() {
       </div>
 
       <section className="dashboard-card p-4 sm:p-5 lg:p-6">
-        <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-3 text-right">
-            <span className="grid h-12 w-12 place-items-center rounded-[20px] bg-violet-50 text-violet-700"><Ticket className="h-6 w-6" /></span>
-            <div>
-              <h2 className="text-xl font-black text-slate-950">تیکت‌های من</h2>
-              <p className="mt-0.5 text-xs font-bold text-slate-500">همهٔ تیکت‌هایت این‌جاست؛ روی هرکدام بزن تا گفت‌وگو باز شود.</p>
-            </div>
-          </div>
-          <div className="flex h-11 items-center gap-2 rounded-2xl border border-violet-100 bg-white px-3 sm:w-64">
-            <Search className="h-4 w-4 shrink-0 text-violet-600" />
-            <input value={ticketSearch} onChange={(e) => setTicketSearch(e.target.value)} placeholder="جستجو در تیکت‌ها…" className="h-full min-w-0 flex-1 bg-transparent text-xs font-bold text-slate-700 outline-none placeholder:text-slate-300" />
+        <div className="mb-4 flex items-center gap-3 text-right">
+          <span className="grid h-12 w-12 place-items-center rounded-[20px] bg-violet-50 text-violet-700"><Ticket className="h-6 w-6" /></span>
+          <div>
+            <h2 className="text-xl font-black text-slate-950">تیکت‌های من</h2>
+            <p className="mt-0.5 text-xs font-bold text-slate-500">تب «همه» تمام تیکت‌ها را یک‌جا نمایش می‌دهد؛ روی هرکدام بزن تا گفت‌وگو باز شود.</p>
           </div>
         </div>
 
-        <div className="mb-4 grid grid-cols-3 gap-2 rounded-[18px] bg-violet-50/70 p-1.5">
-          {([["all", "همه", tickets.length], ["open", "در جریان", openCount], ["closed", "بسته‌شده", closedCount]] as const).map(([key, label, count]) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => setTicketFilter(key)}
-              className={cn(
-                "flex min-h-10 items-center justify-center gap-2 rounded-[14px] px-3 py-2.5 text-xs font-black transition sm:min-h-11 sm:text-[13px]",
-                ticketFilter === key
-                  ? "bg-white text-violet-700 shadow-[0_8px_20px_rgba(76,29,149,0.08)]"
-                  : "text-slate-500 hover:bg-white/60 hover:text-violet-700",
-              )}
-            >
-              <span>{label}</span>
-              <span
-                className={cn(
-                  "inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[10px] leading-none",
-                  ticketFilter === key
-                    ? "bg-violet-100 text-violet-700"
-                    : "bg-white/80 text-slate-400",
-                )}
-              >
-                {toFa(count)}
-              </span>
-            </button>
-          ))}
-        </div>
+        <DashboardCollectionToolbar
+          query={ticketSearch}
+          onQueryChange={(nextQuery) => { setTicketSearch(nextQuery); ticketPager.setPage(1); }}
+          searchPlaceholder="جست‌وجو در عنوان یا دسته تیکت…"
+          tabs={[
+            { value: "all", label: "همه", count: tickets.length },
+            { value: "open", label: "در جریان", count: openCount },
+            { value: "closed", label: "بسته‌شده", count: closedCount },
+          ]}
+          activeTab={ticketFilter}
+          onTabChange={(tab) => { setTicketFilter(tab as "all" | "open" | "closed"); ticketPager.setPage(1); }}
+          view={ticketView}
+          onViewChange={(nextView) => { setTicketView(nextView); ticketPager.setPage(1); }}
+          resultCount={filteredTickets.length}
+          resultLabel="تیکت"
+        />
 
         {tickets.length === 0 ? (
           <p className="rounded-[22px] border border-dashed border-slate-200 bg-slate-50 px-4 py-10 text-center text-sm font-bold text-slate-400">هنوز تیکتی ثبت نکرده‌ای. با دکمهٔ «ثبت تیکت جدید» شروع کن.</p>
@@ -6210,7 +6267,7 @@ function SupportDashboardPanel() {
           <p className="rounded-[22px] border border-dashed border-slate-200 bg-slate-50 px-4 py-10 text-center text-sm font-bold text-slate-400">تیکتی با این فیلتر پیدا نشد.</p>
         ) : (
           <>
-            <div className="space-y-2.5">
+            <div className={ticketView === "grid" ? "grid items-stretch gap-3 md:grid-cols-2" : "space-y-2.5"}>
               {ticketPager.pageItems.map((ticket) => {
                 const closed = ticket.status === "closed";
                 const answered = ticket.status === "answered";
@@ -6220,10 +6277,13 @@ function SupportDashboardPanel() {
                     key={ticket.id}
                     type="button"
                     onClick={() => openTicket(ticket.id)}
-                    className="group flex w-full items-center gap-3 rounded-[22px] border border-violet-100 bg-white p-3.5 text-right transition hover:-translate-y-0.5 hover:border-violet-200 hover:shadow-[0_12px_28px_rgba(76,29,149,0.06)]"
+                    className={cn(
+                      "group w-full rounded-[22px] border border-violet-100 bg-white p-3.5 text-right transition hover:-translate-y-0.5 hover:border-violet-200 hover:shadow-[0_12px_28px_rgba(76,29,149,0.06)]",
+                      ticketView === "grid" ? "flex min-h-[170px] flex-col items-start" : "flex items-center gap-3",
+                    )}
                   >
                     <span className={cn("grid h-11 w-11 shrink-0 place-items-center rounded-2xl", tone)}><Ticket className="h-5 w-5" /></span>
-                    <div className="min-w-0 flex-1">
+                    <div className={cn("min-w-0 flex-1", ticketView === "grid" && "mt-3 w-full")}>
                       <h3 className="truncate text-sm font-black text-slate-950">{ticket.subject}</h3>
                       <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[10px] font-black">
                         <span className={cn("rounded-full px-2 py-0.5", tone)}>{ticket.statusLabel}</span>
@@ -6232,12 +6292,12 @@ function SupportDashboardPanel() {
                         <span className="text-slate-400">· {faDate(ticket.lastActivityAt)}</span>
                       </div>
                     </div>
-                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white text-violet-700 shadow-sm ring-1 ring-violet-100 transition group-hover:-translate-x-0.5"><ArrowLeft className="h-4 w-4" /></span>
+                    <span className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white text-violet-700 shadow-sm ring-1 ring-violet-100 transition group-hover:-translate-x-0.5", ticketView === "grid" && "mt-auto self-end")}><ArrowLeft className="h-4 w-4" /></span>
                   </button>
                 );
               })}
             </div>
-            <Paginator page={ticketPager.page} pageCount={ticketPager.pageCount} onChange={ticketPager.setPage} total={ticketPager.total} perPage={6} />
+            <Paginator page={ticketPager.page} pageCount={ticketPager.pageCount} onChange={ticketPager.setPage} total={ticketPager.total} perPage={ticketPerPage} />
           </>
         )}
       </section>
@@ -6300,48 +6360,61 @@ function discussionHref(entityType: DiscEntity, entitySlug: string, discussionId
   return `${base}?discussion=${encodeURIComponent(discussionId)}${anchor}`;
 }
 
-function DiscussionRow({ d }: { d: MyDiscussion }) {
-  const hasNew = (d.unreadReplies ?? 0) > 0;
+type MessagesCollectionTab = "all" | "discussions" | "replies" | "liked";
+type MessagesCollectionItem =
+  | { key: string; kind: "discussion" | "liked"; createdAt: string; discussion: MyDiscussion }
+  | { key: string; kind: "reply"; createdAt: string; reply: MyReply };
+
+function messageCollectionHref(item: MessagesCollectionItem) {
+  if (item.kind === "reply") {
+    return discussionHref(item.reply.entityType, item.reply.entitySlug, item.reply.discussionId);
+  }
+  return discussionHref(item.discussion.entityType, item.discussion.entitySlug, item.discussion.id);
+}
+
+function MessageCollectionCard({ item, view }: { item: MessagesCollectionItem; view: DashboardCollectionView }) {
+  const isReply = item.kind === "reply";
+  const isLiked = item.kind === "liked";
+  const discussion = isReply ? null : item.discussion;
+  const reply = isReply ? item.reply : null;
+  const entityType = reply?.entityType ?? discussion?.entityType ?? "product";
+  const entityName = reply?.entityName ?? discussion?.entityName ?? "";
+  const title = reply?.text ?? discussion?.question ?? "";
+  const context = reply ? `در پاسخ به: ${reply.question}` : discussion?.tag ?? "گفت‌وگو";
+  const hasNew = !isReply && (discussion?.unreadReplies ?? 0) > 0;
+  const tone = isLiked
+    ? { soft: "bg-rose-50", text: "text-rose-600", border: "hover:border-rose-200", icon: Heart, label: "لایک‌شده" }
+    : isReply
+      ? { soft: "bg-sky-50", text: "text-sky-600", border: "hover:border-sky-200", icon: Inbox, label: "پاسخ من" }
+      : { soft: "bg-violet-50", text: "text-violet-600", border: "hover:border-violet-200", icon: MessageCircle, label: "گفت‌وگوی من" };
+  const Icon = tone.icon;
+
   return (
     <Link
-      href={discussionHref(d.entityType, d.entitySlug, d.id)}
+      href={messageCollectionHref(item)}
       className={cn(
-        "group relative flex items-start gap-3 rounded-2xl border bg-white p-4 text-right shadow-sm transition hover:-translate-y-0.5 hover:shadow-md",
-        hasNew ? "border-rose-200 ring-1 ring-rose-100 hover:border-rose-300" : "border-slate-100 hover:border-violet-200",
+        "group relative border border-slate-100 bg-white text-right shadow-sm transition hover:-translate-y-0.5 hover:shadow-md",
+        tone.border,
+        view === "grid" ? "flex h-full min-h-[190px] flex-col rounded-3xl p-4" : "grid gap-3 rounded-2xl p-4 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-center",
+        hasNew && "border-rose-200 ring-1 ring-rose-100",
       )}
     >
       {hasNew ? <span className="absolute right-3 top-3 h-2.5 w-2.5 animate-pulse rounded-full bg-rose-500 ring-2 ring-white" /> : null}
-      <span className="relative grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-violet-50 text-violet-600"><MessageCircle className="h-5 w-5" /></span>
-      <div className="min-w-0 flex-1">
+      <span className={cn("grid h-11 w-11 shrink-0 place-items-center rounded-2xl", tone.soft, tone.text)}><Icon className="h-5 w-5" /></span>
+      <div className={cn("min-w-0 flex-1", view === "grid" && "mt-3")}>
         <div className="flex flex-wrap items-center gap-2">
-          <span className="rounded-full bg-violet-50 px-2 py-0.5 text-[10px] font-black text-violet-600">{d.tag}</span>
-          <span className="text-[10px] font-black text-slate-400">{DISC_LABEL[d.entityType]}: «{d.entityName}»</span>
+          <span className={cn("rounded-full px-2.5 py-1 text-[10px] font-black", tone.soft, tone.text)}>{tone.label}</span>
+          <span className="text-[10px] font-black text-slate-400">{DISC_LABEL[entityType]}: «{entityName}»</span>
         </div>
-        <p className="mt-1.5 line-clamp-2 text-sm font-black leading-7 text-slate-800 group-hover:text-violet-700">{d.question}</p>
-        <p className="mt-1 flex items-center gap-2 text-[11px] font-bold text-slate-400">
-          <span>{faDate(d.createdAt)}</span>
-          <span className="inline-flex items-center gap-1 rounded-full bg-slate-50 px-2 py-0.5 font-black text-slate-500">
-            <MessageCircle className="h-3 w-3" />{toFa(d.replyCount)} پاسخ
-          </span>
-          {hasNew ? <span className="rounded-full bg-rose-50 px-2 py-0.5 font-black text-rose-600">{toFa(d.unreadReplies ?? 0)} پاسخ جدید</span> : null}
-        </p>
+        <p className="mt-2 line-clamp-2 text-sm font-black leading-7 text-slate-800 transition group-hover:text-violet-700">{title}</p>
+        <p className="mt-1 line-clamp-1 text-[10px] font-bold text-slate-400">{context}</p>
+        <div className="mt-3 flex flex-wrap items-center gap-2 text-[10px] font-bold text-slate-400">
+          <span>{faDate(item.createdAt)}</span>
+          {discussion ? <span className="rounded-full bg-slate-50 px-2 py-1 font-black text-slate-500">{toFa(discussion.replyCount)} پاسخ</span> : null}
+          {hasNew ? <span className="rounded-full bg-rose-50 px-2 py-1 font-black text-rose-600">{toFa(discussion?.unreadReplies ?? 0)} پاسخ جدید</span> : null}
+        </div>
       </div>
-    </Link>
-  );
-}
-
-function ReplyRow({ r }: { r: MyReply }) {
-  return (
-    <Link
-      href={discussionHref(r.entityType, r.entitySlug, r.discussionId)}
-      className="group flex items-start gap-3 rounded-2xl border border-slate-100 bg-white p-4 text-right shadow-sm transition hover:-translate-y-0.5 hover:border-emerald-200 hover:shadow-md"
-    >
-      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-emerald-50 text-emerald-600"><Inbox className="h-5 w-5" /></span>
-      <div className="min-w-0 flex-1">
-        <span className="text-[10px] font-black text-slate-400">{DISC_LABEL[r.entityType]}: «{r.entityName}» — در پاسخ به: {r.question.slice(0, 40)}</span>
-        <p className="mt-1.5 line-clamp-2 text-sm font-black leading-7 text-slate-800 group-hover:text-emerald-700">{r.text}</p>
-        <p className="mt-1 text-[11px] font-bold text-slate-400">{faDate(r.createdAt)}</p>
-      </div>
+      <span className={cn("inline-flex items-center gap-1 text-[10px] font-black text-violet-700", view === "grid" ? "mt-auto pt-3" : "sm:justify-self-end")}>مشاهده <ArrowLeft className="h-3.5 w-3.5" /></span>
     </Link>
   );
 }
@@ -6351,6 +6424,9 @@ function MessagesDashboardPanel() {
   const [liked, setLiked] = useState<MyDiscussion[]>([]);
   const [myReplies, setMyReplies] = useState<MyReply[]>([]);
   const [loading, setLoading] = useState(true);
+  const [query, setQuery] = useState("");
+  const [activeTab, setActiveTab] = useState<MessagesCollectionTab>("all");
+  const [view, setView] = usePersistentCollectionView("rawag-dashboard-messages-view");
 
   useEffect(() => {
     let active = true;
@@ -6369,16 +6445,48 @@ function MessagesDashboardPanel() {
     };
   }, []);
 
-  const discPag = usePaginated(discussions, 6);
-  const repPag = usePaginated(myReplies, 6);
-  const likePag = usePaginated(liked, 6);
+  const allItems = useMemo<MessagesCollectionItem[]>(() => [
+    ...discussions.map((discussion) => ({ key: `discussion:${discussion.id}`, kind: "discussion" as const, createdAt: discussion.createdAt, discussion })),
+    ...myReplies.map((reply) => ({ key: `reply:${reply.id}`, kind: "reply" as const, createdAt: reply.createdAt, reply })),
+    ...liked.map((discussion) => ({ key: `liked:${discussion.id}`, kind: "liked" as const, createdAt: discussion.createdAt, discussion })),
+  ].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)), [discussions, liked, myReplies]);
+
+  const filteredItems = useMemo(() => {
+    const normalizedQuery = query.trim().toLocaleLowerCase("fa-IR");
+    return allItems.filter((item) => {
+      if (activeTab !== "all" && item.kind !== (activeTab === "discussions" ? "discussion" : activeTab === "replies" ? "reply" : "liked")) return false;
+      if (!normalizedQuery) return true;
+      const values = item.kind === "reply"
+        ? [item.reply.text, item.reply.question, item.reply.entityName, DISC_LABEL[item.reply.entityType]]
+        : [item.discussion.question, item.discussion.tag, item.discussion.entityName, DISC_LABEL[item.discussion.entityType]];
+      return values.some((value) => value.toLocaleLowerCase("fa-IR").includes(normalizedQuery));
+    });
+  }, [activeTab, allItems, query]);
+
+  const perPage = view === "grid" ? 9 : 8;
+  const collection = usePaginated(filteredItems, perPage);
+
+  function changeTab(nextTab: string) {
+    setActiveTab(nextTab as MessagesCollectionTab);
+    collection.setPage(1);
+  }
+
+  function changeQuery(nextQuery: string) {
+    setQuery(nextQuery);
+    collection.setPage(1);
+  }
+
+  function changeView(nextView: DashboardCollectionView) {
+    setView(nextView);
+    collection.setPage(1);
+  }
 
   return (
     <div className="dashboard-panel-enter space-y-5">
       <TabPageHeader
         eyebrow="مرکز گفت‌وگو"
         title="گفت‌وگوهای من"
-        subtitle="همهٔ گفت‌وگوها، پاسخ‌ها و لایک‌هایی که در صفحات محصول، نیاز و همراهی ثبت کرده‌ای، اینجا جمع می‌شوند. روی هرکدام بزن تا به همان صفحه بروی."
+        subtitle="گفت‌وگوها، پاسخ‌ها و موارد لایک‌شده را یک‌جا جست‌وجو و مدیریت کن. تب «همه» تمام موارد را بدون دسته‌بندی جداگانه نمایش می‌دهد."
         icon={MessageCircle}
       />
 
@@ -6390,42 +6498,40 @@ function MessagesDashboardPanel() {
         ]}
       />
 
-      <SectionShell title="گفت‌وگوهای ثبت‌شده‌ی من" subtitle="پرسش‌هایی که روی محصول/نیاز/همراهی ثبت کرده‌ای." icon={Inbox}>
-        {loading ? (
-          <p className="text-center text-sm font-bold text-slate-400">در حال بارگذاری…</p>
-        ) : discussions.length === 0 ? (
-          <p className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-sm font-bold text-slate-400">
-            هنوز گفت‌وگویی ثبت نکرده‌ای. در بخش «گفت‌وگوها»ی هر محصول/نیاز/همراهی پرسشت را بنویس.
-          </p>
-        ) : (
-          <><div className="space-y-3">{discPag.pageItems.map((d) => <DiscussionRow key={d.id} d={d} />)}</div>
-          <Paginator page={discPag.page} pageCount={discPag.pageCount} onChange={discPag.setPage} total={discPag.total} perPage={6} /></>
-        )}
-      </SectionShell>
+      <SectionShell title="فهرست گفت‌وگوها" subtitle="از تب‌ها، جست‌وجو و نوع نمایش برای پیدا کردن سریع‌تر استفاده کن." action="" icon={Inbox}>
+        <DashboardCollectionToolbar
+          query={query}
+          onQueryChange={changeQuery}
+          searchPlaceholder="جست‌وجو در متن گفت‌وگو، پاسخ یا نام صفحه…"
+          tabs={[
+            { value: "all", label: "همه", count: allItems.length },
+            { value: "discussions", label: "گفت‌وگوهای من", count: discussions.length },
+            { value: "replies", label: "پاسخ‌های من", count: myReplies.length },
+            { value: "liked", label: "لایک‌شده", count: liked.length },
+          ]}
+          activeTab={activeTab}
+          onTabChange={changeTab}
+          view={view}
+          onViewChange={changeView}
+          resultCount={filteredItems.length}
+          resultLabel="مورد"
+        />
 
-      <SectionShell title="پاسخ‌های من" subtitle="پاسخ‌هایی که زیر گفت‌وگوها نوشته‌ای." action="" icon={Inbox}>
         {loading ? (
-          <p className="text-center text-sm font-bold text-slate-400">در حال بارگذاری…</p>
-        ) : myReplies.length === 0 ? (
-          <p className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-sm font-bold text-slate-400">
-            هنوز پاسخی ثبت نکرده‌ای. زیر هر گفت‌وگو می‌توانی پاسخ بنویسی.
-          </p>
+          view === "grid" ? <CardGridSkeleton count={6} /> : <CardGridSkeleton count={4} compact />
+        ) : filteredItems.length === 0 ? (
+          <div className="rounded-3xl border border-dashed border-violet-200 bg-violet-50/35 px-4 py-10 text-center">
+            <Search className="mx-auto h-8 w-8 text-violet-300" />
+            <p className="mt-3 text-sm font-black text-slate-700">موردی مطابق این فیلتر پیدا نشد</p>
+            <button type="button" onClick={() => { setQuery(""); setActiveTab("all"); collection.setPage(1); }} className="mt-3 text-xs font-black text-violet-700 hover:underline">پاک کردن فیلترها</button>
+          </div>
         ) : (
-          <><div className="space-y-3">{repPag.pageItems.map((r) => <ReplyRow key={r.id} r={r} />)}</div>
-          <Paginator page={repPag.page} pageCount={repPag.pageCount} onChange={repPag.setPage} total={repPag.total} perPage={6} /></>
-        )}
-      </SectionShell>
-
-      <SectionShell title="گفت‌وگوهای لایک‌شده" subtitle="گفت‌وگوهایی که برایشان «مفید بود» زده‌ای." action="" icon={Heart}>
-        {loading ? (
-          <p className="text-center text-sm font-bold text-slate-400">در حال بارگذاری…</p>
-        ) : liked.length === 0 ? (
-          <p className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-sm font-bold text-slate-400">
-            هنوز گفت‌وگویی را لایک نکرده‌ای. زیر هر گفت‌وگو دکمهٔ «مفید بود» را بزن.
-          </p>
-        ) : (
-          <><div className="space-y-3">{likePag.pageItems.map((d) => <DiscussionRow key={d.id} d={d} />)}</div>
-          <Paginator page={likePag.page} pageCount={likePag.pageCount} onChange={likePag.setPage} total={likePag.total} perPage={6} /></>
+          <>
+            <div className={view === "grid" ? "grid items-stretch gap-3 sm:grid-cols-2 xl:grid-cols-3" : "space-y-3"}>
+              {collection.pageItems.map((item) => <MessageCollectionCard key={item.key} item={item} view={view} />)}
+            </div>
+            <Paginator page={collection.page} pageCount={collection.pageCount} onChange={collection.setPage} total={collection.total} perPage={perPage} />
+          </>
         )}
       </SectionShell>
     </div>
@@ -6732,27 +6838,38 @@ function EditEntityModal({ heading, fields, initial, onSave, onCancel }: { headi
   );
 }
 
-function InteractionGrid({ items, empty, onDelete, perPage = 9, loading = false, skeletonCount = 3 }: { items: InteractionItem[]; empty: string; onDelete?: (item: InteractionItem) => void; perPage?: number; loading?: boolean; skeletonCount?: number }) {
+type InteractionCollectionTab = "all" | InteractionItem["entityType"];
+
+function InteractionGrid({
+  items,
+  empty,
+  onDelete,
+  view,
+  loading = false,
+}: {
+  items: InteractionItem[];
+  empty: string;
+  onDelete?: (item: InteractionItem) => void;
+  view: DashboardCollectionView;
+  loading?: boolean;
+}) {
   const [confirm, setConfirm] = useState<InteractionItem | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
-  const keyOf = (i: InteractionItem) => `${i.entityType}:${i.slug}`;
-  const { page, setPage, pageCount, pageItems, total } = usePaginated(items, perPage);
+  const keyOf = (item: InteractionItem) => `${item.entityType}:${item.slug}`;
+  const perPage = view === "grid" ? 9 : 8;
+  const collection = usePaginated(items, perPage);
 
-  // اسکلت بارگذاری هم‌شکلِ کارت‌های واقعی تا ارتفاع پایدار بماند و صفحه نپرد
-  if (loading) {
-    return <CardGridSkeleton count={skeletonCount} />;
-  }
-
+  if (loading) return view === "grid" ? <CardGridSkeleton count={6} /> : <CardGridSkeleton count={4} compact />;
   if (items.length === 0) {
-    return <p className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-sm font-bold text-slate-400">{empty}</p>;
+    return <p className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-8 text-center text-sm font-bold text-slate-400">{empty}</p>;
   }
 
   const doDelete = () => {
     if (!confirm) return;
-    const k = keyOf(confirm);
+    const key = keyOf(confirm);
     const target = confirm;
     setConfirm(null);
-    setRemoving(k); // انیمیشن خروج
+    setRemoving(key);
     window.setTimeout(() => {
       onDelete?.(target);
       setRemoving(null);
@@ -6761,36 +6878,39 @@ function InteractionGrid({ items, empty, onDelete, perPage = 9, loading = false,
 
   return (
     <>
-      <div className="grid items-stretch gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        {pageItems.map((item) => {
-          const k = keyOf(item);
+      <div className={view === "grid" ? "grid items-stretch gap-3 sm:grid-cols-2 xl:grid-cols-3" : "space-y-3"}>
+        {collection.pageItems.map((item) => {
+          const key = keyOf(item);
+          const href = `${DETAIL_PREFIX[item.entityType]}${encodeURIComponent(item.slug)}`;
           return (
-            <div key={k} className={cn("group relative h-full transition-all duration-200 ease-out", removing === k && "scale-95 opacity-0")}>
+            <div key={key} className={cn("group relative h-full transition-all duration-200 ease-out", removing === key && "scale-95 opacity-0")}>
               <Link
-                href={`${DETAIL_PREFIX[item.entityType]}${encodeURIComponent(item.slug)}`}
-                className="flex h-full flex-col rounded-2xl border border-slate-100 bg-white p-4 text-right shadow-sm transition hover:-translate-y-0.5 hover:border-violet-200 hover:shadow-md"
+                href={href}
+                className={cn(
+                  "border border-slate-100 bg-white text-right shadow-sm transition hover:-translate-y-0.5 hover:border-violet-200 hover:shadow-md",
+                  view === "grid" ? "flex h-full min-h-[170px] flex-col rounded-3xl p-4" : "grid min-w-0 gap-3 rounded-2xl p-3 sm:grid-cols-[64px_minmax(0,1fr)_auto] sm:items-center sm:p-4",
+                )}
               >
-                <div className="mb-2 flex items-center gap-2">
+                <span className={cn("shrink-0 overflow-hidden bg-slate-100", view === "grid" ? "h-11 w-11 rounded-2xl" : "h-16 w-16 rounded-2xl")}>
                   {item.cover ? (
-                    <span className="h-9 w-9 shrink-0 overflow-hidden rounded-xl bg-slate-100">
-                      { }
-                      <ResilientImage src={item.cover} alt="" className="h-full w-full object-cover" />
-                    </span>
+                    <ResilientImage src={item.cover} alt="" className="h-full w-full object-cover" />
                   ) : (
-                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-violet-50 text-lg" aria-hidden="true">{emojiFor(`${item.entityType}:${item.slug}`)}</span>
+                    <span className="grid h-full w-full place-items-center bg-violet-50 text-xl" aria-hidden="true">{emojiFor(`${item.entityType}:${item.slug}`)}</span>
                   )}
+                </span>
+                <div className={cn("min-w-0 flex-1", view === "grid" && "mt-3")}>
                   <span className="inline-block rounded-full bg-violet-50 px-2 py-0.5 text-[10px] font-black text-violet-600">{ENTITY_LABEL[item.entityType]}</span>
+                  <p className="mt-2 line-clamp-1 text-sm font-black text-slate-900 transition group-hover:text-violet-700">{item.title}</p>
+                  <p className={cn("mt-1 line-clamp-2 text-xs font-bold leading-6 text-slate-500", view === "grid" && "min-h-[3rem]")}>{item.subtitle || item.category || "رواج"}</p>
                 </div>
-                <p className="line-clamp-1 text-sm font-black text-slate-900 group-hover:text-violet-700">{item.title}</p>
-                <p className="mt-1 line-clamp-2 min-h-[3rem] text-xs font-bold leading-6 text-slate-500">{item.subtitle || item.category || "رواج"}</p>
-                <span className="mt-auto pt-2 text-[11px] font-black text-violet-600">مشاهده ←</span>
+                <span className={cn("inline-flex items-center gap-1 text-[11px] font-black text-violet-600", view === "grid" ? "mt-auto pt-3" : "sm:justify-self-end")}>مشاهده <ArrowLeft className="h-3.5 w-3.5" /></span>
               </Link>
               {onDelete ? (
                 <button
                   type="button"
-                  onClick={(e) => { e.preventDefault(); e.stopPropagation(); setConfirm(item); }}
+                  onClick={(event) => { event.preventDefault(); event.stopPropagation(); setConfirm(item); }}
                   aria-label="حذف از داشبورد"
-                  className="absolute left-2 top-2 z-10 grid h-8 w-8 place-items-center rounded-full border border-slate-100 bg-white/95 text-slate-400 opacity-0 shadow-sm transition hover:scale-110 hover:border-rose-200 hover:text-rose-500 focus:opacity-100 group-hover:opacity-100"
+                  className="absolute left-2 top-2 z-10 grid h-8 w-8 place-items-center rounded-full border border-slate-100 bg-white/95 text-slate-400 shadow-sm transition hover:scale-110 hover:border-rose-200 hover:text-rose-500"
                 >
                   <Trash2 className="h-4 w-4" />
                 </button>
@@ -6799,63 +6919,119 @@ function InteractionGrid({ items, empty, onDelete, perPage = 9, loading = false,
           );
         })}
       </div>
-      <Paginator page={page} pageCount={pageCount} onChange={setPage} total={total} perPage={perPage} />
-      {confirm ? (
-        <ConfirmDeleteModal message={`«${confirm.title}» از این بخش داشبورد حذف شود؟`} onConfirm={doDelete} onCancel={() => setConfirm(null)} />
-      ) : null}
+      <Paginator page={collection.page} pageCount={collection.pageCount} onChange={collection.setPage} total={collection.total} perPage={perPage} />
+      {confirm ? <ConfirmDeleteModal message={`«${confirm.title}» از این بخش داشبورد حذف شود؟`} onConfirm={doDelete} onCancel={() => setConfirm(null)} /> : null}
     </>
   );
 }
 
-function SavedDashboardPanel() {
+function InteractionDashboardPanel({
+  source,
+  removeType,
+  title,
+  subtitle,
+  icon: Icon,
+  tone,
+  storageKey,
+  empty,
+}: {
+  source: "saved" | "following";
+  removeType: "save" | "follow";
+  title: string;
+  subtitle: string;
+  icon: LucideIcon;
+  tone: Tone;
+  storageKey: string;
+  empty: string;
+}) {
   const { data, loading, removeInteraction } = useMyInteractions();
+  const [query, setQuery] = useState("");
+  const [activeTab, setActiveTab] = useState<InteractionCollectionTab>("all");
+  const [view, setView] = usePersistentCollectionView(storageKey);
+  const items = data[source];
+  const filteredItems = useMemo(() => {
+    const normalizedQuery = query.trim().toLocaleLowerCase("fa-IR");
+    return items.filter((item) => {
+      if (activeTab !== "all" && item.entityType !== activeTab) return false;
+      if (!normalizedQuery) return true;
+      return [item.title, item.subtitle ?? "", item.category ?? "", ENTITY_LABEL[item.entityType]]
+        .some((value) => value.toLocaleLowerCase("fa-IR").includes(normalizedQuery));
+    });
+  }, [activeTab, items, query]);
+
+  const counts = {
+    product: items.filter((item) => item.entityType === "product").length,
+    need: items.filter((item) => item.entityType === "need").length,
+    campaign: items.filter((item) => item.entityType === "campaign").length,
+  };
 
   return (
     <div className="dashboard-panel-enter space-y-5">
-      <TabPageHeader
-        eyebrow="پیگیری‌های من"
-        title="ذخیره‌شده‌ها"
-        subtitle="محصول‌ها، نیازها و همراهی‌هایی که در رواج ذخیره کرده‌ای، اینجا جمع می‌شوند."
-        icon={Bookmark}
-      />
-      <DashboardMetricCards
-        items={[
-          { label: "ذخیره‌شده", value: toFa(data.saved.length), detail: "همه ذخیره‌های تو", icon: Bookmark, tone: "violet" },
-          { label: "محصول", value: toFa(data.saved.filter((i) => i.entityType === "product").length), detail: "محصول ذخیره‌شده", icon: Box, tone: "emerald" },
-          { label: "نیاز و همراهی", value: toFa(data.saved.filter((i) => i.entityType !== "product").length), detail: "نیاز و همراهی", icon: Lightbulb, tone: "orange" },
-        ]}
-      />
-
-      <SectionShell title="ذخیره‌شده‌ها" subtitle="آیتم‌هایی که ذخیره کرده‌ای." action="" icon={Bookmark}>
-        <InteractionGrid loading={loading} items={data.saved} onDelete={(item) => removeInteraction("save", item)} empty="هنوز چیزی ذخیره نکرده‌ای. از کارت هر محصول/نیاز دکمهٔ «ذخیره» را بزن." />
+      <TabPageHeader eyebrow="پیگیری‌های من" title={title} subtitle={subtitle} icon={Icon} />
+      <DashboardMetricCards items={[
+        { label: title, value: toFa(items.length), detail: "همه موارد تو", icon: Icon, tone },
+        { label: "محصول", value: toFa(counts.product), detail: "محصول", icon: Box, tone: "violet" },
+        { label: "نیاز", value: toFa(counts.need), detail: "نیاز", icon: Lightbulb, tone: "orange" },
+        { label: "همراهی", value: toFa(counts.campaign), detail: "همراهی", icon: Rocket, tone: "sky" },
+      ]} />
+      <SectionShell title={title} subtitle="تب «همه» تمام موارد را بدون گروه‌بندی نمایش می‌دهد." action="" icon={Icon}>
+        <DashboardCollectionToolbar
+          query={query}
+          onQueryChange={setQuery}
+          searchPlaceholder={`جست‌وجو در ${title}…`}
+          tabs={[
+            { value: "all", label: "همه", count: items.length },
+            { value: "product", label: "محصول‌ها", count: counts.product },
+            { value: "need", label: "نیازها", count: counts.need },
+            { value: "campaign", label: "همراهی‌ها", count: counts.campaign },
+          ]}
+          activeTab={activeTab}
+          onTabChange={(tab) => setActiveTab(tab as InteractionCollectionTab)}
+          view={view}
+          onViewChange={setView}
+          resultCount={filteredItems.length}
+          resultLabel="مورد"
+        />
+        <InteractionGrid
+          key={`${activeTab}:${query}:${view}`}
+          loading={loading}
+          items={filteredItems}
+          view={view}
+          onDelete={(item) => removeInteraction(removeType, item)}
+          empty={items.length ? "موردی مطابق جست‌وجو یا تب انتخاب‌شده پیدا نشد." : empty}
+        />
       </SectionShell>
     </div>
   );
 }
 
-function FollowingDashboardPanel() {
-  const { data, loading, removeInteraction } = useMyInteractions();
-
+function SavedDashboardPanel() {
   return (
-    <div className="dashboard-panel-enter space-y-5">
-      <TabPageHeader
-        eyebrow="پیگیری‌های من"
-        title="دنبال‌شده‌ها"
-        subtitle="محصول‌ها، نیازها و همراهی‌هایی که دنبال می‌کنی تا از آپدیت‌هایشان باخبر شوی."
-        icon={Bell}
-      />
-      <DashboardMetricCards
-        items={[
-          { label: "دنبال‌شده", value: toFa(data.following.length), detail: "همه دنبال‌کرده‌های تو", icon: Bell, tone: "emerald" },
-          { label: "محصول", value: toFa(data.following.filter((i) => i.entityType === "product").length), detail: "محصول دنبال‌شده", icon: Box, tone: "violet" },
-          { label: "نیاز و همراهی", value: toFa(data.following.filter((i) => i.entityType !== "product").length), detail: "نیاز و همراهی", icon: Lightbulb, tone: "orange" },
-        ]}
-      />
+    <InteractionDashboardPanel
+      source="saved"
+      removeType="save"
+      title="ذخیره‌شده‌ها"
+      subtitle="محصول‌ها، نیازها و همراهی‌هایی که در رواج ذخیره کرده‌ای، یک‌جا جست‌وجو و مرتب می‌شوند."
+      icon={Bookmark}
+      tone="violet"
+      storageKey="rawag-dashboard-saved-view"
+      empty="هنوز چیزی ذخیره نکرده‌ای. از کارت هر محصول، نیاز یا همراهی دکمه ذخیره را بزن."
+    />
+  );
+}
 
-      <SectionShell title="دنبال‌شده‌ها" subtitle="آیتم‌هایی که دنبال می‌کنی." action="" icon={Bell}>
-        <InteractionGrid loading={loading} items={data.following} onDelete={(item) => removeInteraction("follow", item)} empty="هنوز چیزی را دنبال نمی‌کنی. از کارت یا صفحهٔ هر محصول/نیاز دکمهٔ «دنبال کردن» را بزن." />
-      </SectionShell>
-    </div>
+function FollowingDashboardPanel() {
+  return (
+    <InteractionDashboardPanel
+      source="following"
+      removeType="follow"
+      title="دنبال‌شده‌ها"
+      subtitle="محصول‌ها، نیازها و همراهی‌هایی که دنبال می‌کنی تا از آپدیت‌هایشان باخبر شوی."
+      icon={Bell}
+      tone="emerald"
+      storageKey="rawag-dashboard-following-view"
+      empty="هنوز چیزی را دنبال نمی‌کنی. از کارت یا صفحه هر محصول، نیاز یا همراهی دکمه دنبال کردن را بزن."
+    />
   );
 }
 
@@ -6863,6 +7039,15 @@ function RemindersDashboardPanel() {
   const { data, loading, removeReminder } = useMyInteractions();
   const [confirm, setConfirm] = useState<string | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const [view, setView] = usePersistentCollectionView("rawag-dashboard-reminders-view");
+  const filteredReminders = useMemo(() => {
+    const normalizedQuery = query.trim().toLocaleLowerCase("fa-IR");
+    if (!normalizedQuery) return data.reminders;
+    return data.reminders.filter((reminder) => reminder.launchKey.toLocaleLowerCase("fa-IR").includes(normalizedQuery));
+  }, [data.reminders, query]);
+  const perPage = view === "grid" ? 9 : 8;
+  const collection = usePaginated(filteredReminders, perPage);
 
   const doDelete = () => {
     if (!confirm) return;
@@ -6877,62 +7062,50 @@ function RemindersDashboardPanel() {
 
   return (
     <div className="dashboard-panel-enter space-y-5">
-      <TabPageHeader
-        eyebrow="پیگیری‌های من"
-        title="یادآوری‌های لانچ"
-        subtitle="لانچ‌هایی که برایشان یادآوری گذاشته‌ای؛ موقع لانچ خبرت می‌کنیم."
-        icon={CalendarCheck}
-      />
-      <DashboardMetricCards
-        items={[
-          { label: "یادآوری فعال", value: toFa(data.reminders.length), detail: "یادآوری‌های لانچ تو", icon: CalendarCheck, tone: "orange" },
-        ]}
-      />
-
-      <SectionShell title="یادآوری‌های لانچ" subtitle="لانچ‌هایی که برایشان یادآوری گذاشته‌ای." action="" icon={CalendarCheck}>
+      <TabPageHeader eyebrow="پیگیری‌های من" title="یادآوری‌های لانچ" subtitle="لانچ‌هایی که برایشان یادآوری گذاشته‌ای؛ با جست‌وجو و نوع نمایش دلخواه مدیریتشان کن." icon={CalendarCheck} />
+      <DashboardMetricCards items={[{ label: "یادآوری فعال", value: toFa(data.reminders.length), detail: "یادآوری‌های لانچ تو", icon: CalendarCheck, tone: "orange" }]} />
+      <SectionShell title="یادآوری‌های لانچ" subtitle="همه یادآوری‌ها در تب «همه» نمایش داده می‌شوند." action="" icon={CalendarCheck}>
+        <DashboardCollectionToolbar
+          query={query}
+          onQueryChange={(nextQuery) => { setQuery(nextQuery); collection.setPage(1); }}
+          searchPlaceholder="جست‌وجو در یادآوری‌های لانچ…"
+          tabs={[{ value: "all", label: "همه", count: data.reminders.length }]}
+          activeTab="all"
+          view={view}
+          onViewChange={(nextView) => { setView(nextView); collection.setPage(1); }}
+          resultCount={filteredReminders.length}
+          resultLabel="یادآوری"
+        />
         {loading ? (
-          <CardGridSkeleton compact />
-        ) : data.reminders.length === 0 ? (
-          <p className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-sm font-bold text-slate-400">هنوز یادآوری لانچی فعال نکرده‌ای. از بخش «لانچ‌های بعدی» در صفحهٔ اصلی دکمهٔ «یادآوری لانچ» را بزن.</p>
+          view === "grid" ? <CardGridSkeleton count={6} /> : <CardGridSkeleton count={4} compact />
+        ) : filteredReminders.length === 0 ? (
+          <p className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-8 text-center text-sm font-bold text-slate-400">{data.reminders.length ? "یادآوری‌ای مطابق جست‌وجو پیدا نشد." : "هنوز یادآوری لانچی فعال نکرده‌ای."}</p>
         ) : (
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {data.reminders.map((r, i) => (
-              <div key={`${r.launchKey}-${i}`} className={cn("group relative flex items-center gap-3 rounded-2xl border border-orange-100 bg-orange-50/50 p-4 transition-all duration-200 ease-out", removing === r.launchKey && "scale-95 opacity-0")}>
-                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-white text-orange-500"><Bell className="h-5 w-5" /></span>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-black text-slate-900">{r.launchKey}</p>
-                  <p className="text-[11px] font-bold text-slate-500">یادآوری فعال است</p>
+          <>
+            <div className={view === "grid" ? "grid gap-3 sm:grid-cols-2 xl:grid-cols-3" : "space-y-3"}>
+              {collection.pageItems.map((reminder, index) => (
+                <div key={`${reminder.launchKey}-${index}`} className={cn(
+                  "group relative border border-orange-100 bg-orange-50/50 transition-all duration-200 ease-out",
+                  view === "grid" ? "flex min-h-[120px] flex-col rounded-3xl p-4" : "flex items-center gap-3 rounded-2xl p-4",
+                  removing === reminder.launchKey && "scale-95 opacity-0",
+                )}>
+                  <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-white text-orange-500"><Bell className="h-5 w-5" /></span>
+                  <div className={cn("min-w-0 flex-1", view === "grid" && "mt-3")}>
+                    <p className="truncate text-sm font-black text-slate-900">{reminder.launchKey}</p>
+                    <p className="mt-1 text-[11px] font-bold text-slate-500">یادآوری فعال است · {faDate(reminder.createdAt)}</p>
+                  </div>
+                  <button type="button" onClick={() => setConfirm(reminder.launchKey)} aria-label="حذف یادآوری" className={cn("grid h-8 w-8 shrink-0 place-items-center rounded-full border border-orange-100 bg-white text-slate-400 transition hover:scale-110 hover:border-rose-200 hover:text-rose-500", view === "grid" && "absolute left-3 top-3")}><Trash2 className="h-4 w-4" /></button>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setConfirm(r.launchKey)}
-                  aria-label="حذف یادآوری"
-                  className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-orange-100 bg-white/95 text-slate-400 opacity-0 shadow-sm transition hover:scale-110 hover:border-rose-200 hover:text-rose-500 focus:opacity-100 group-hover:opacity-100"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+            <Paginator page={collection.page} pageCount={collection.pageCount} onChange={collection.setPage} total={collection.total} perPage={perPage} />
+          </>
         )}
       </SectionShell>
-
-      {confirm ? (
-        <ConfirmDeleteModal message={`یادآوری لانچ «${confirm}» حذف شود؟`} onConfirm={doDelete} onCancel={() => setConfirm(null)} />
-      ) : null}
+      {confirm ? <ConfirmDeleteModal message={`یادآوری «${confirm}» حذف شود؟`} onConfirm={doDelete} onCancel={() => setConfirm(null)} /> : null}
     </div>
   );
 }
-
-
-type ReferralData = {
-  code: string;
-  successful: number;
-  pending: number;
-  creditEarned: number;
-  rewardPerInvite: number;
-  friends: Array<{ name: string; status: "joined" | "pending"; joinedAt: string }>;
-};
 
 function InviteFriendsDashboardPanel() {
   const [data, setData] = useState<ReferralData | null>(null);
@@ -7212,8 +7385,13 @@ type RewardItem = {
   createdAt: string;
 };
 
+type RewardCollectionTab = "all" | "ready" | "pending";
+
 function RewardsDashboardPanel() {
   const [campaigns, setCampaigns] = useState<TrackedCampaign[] | null>(null);
+  const [query, setQuery] = useState("");
+  const [activeTab, setActiveTab] = useState<RewardCollectionTab>("all");
+  const [view, setView] = usePersistentCollectionView("rawag-dashboard-rewards-view", "list");
 
   useEffect(() => {
     let active = true;
@@ -7225,88 +7403,114 @@ function RewardsDashboardPanel() {
   }, []);
 
   const loading = campaigns === null;
-  // هر پرداختِ موفقِ همراهی = یک پاداش/هدیه با کدِ هدیهٔ خودش.
-  const rewards: RewardItem[] = (campaigns ?? []).flatMap((c) =>
-    c.myPayments
-      .filter((p) => p.success)
-      .map((p) => ({
-        orderCode: p.orderCode,
-        gift: p.title,
-        campaignTitle: c.title,
-        campaignHref: c.href,
-        amount: p.amount,
-        fulfillmentStatus: p.fulfillmentStatus,
-        trackingCode: p.trackingCode,
-        createdAt: p.createdAt,
+  // هر پرداخت موفق همراهی یک پاداش مستقل با کد هدیه خودش است.
+  const rewards: RewardItem[] = (campaigns ?? []).flatMap((campaign) =>
+    campaign.myPayments
+      .filter((payment) => payment.success)
+      .map((payment) => ({
+        orderCode: payment.orderCode,
+        gift: payment.title,
+        campaignTitle: campaign.title,
+        campaignHref: campaign.href,
+        amount: payment.amount,
+        fulfillmentStatus: payment.fulfillmentStatus,
+        trackingCode: payment.trackingCode,
+        createdAt: payment.createdAt,
       })),
   );
-  const ready = rewards.filter((r) => giftDeliveryDisplay(r.fulfillmentStatus).done).length;
+  const ready = rewards.filter((reward) => giftDeliveryDisplay(reward.fulfillmentStatus).done).length;
   const pending = rewards.length - ready;
+  const filteredRewards = rewards.filter((reward) => {
+    const done = giftDeliveryDisplay(reward.fulfillmentStatus).done;
+    if (activeTab === "ready" && !done) return false;
+    if (activeTab === "pending" && done) return false;
+    const normalizedQuery = query.trim().toLocaleLowerCase("fa-IR");
+    if (!normalizedQuery) return true;
+    return [reward.gift, reward.campaignTitle, reward.orderCode, reward.trackingCode ?? ""]
+      .some((value) => value.toLocaleLowerCase("fa-IR").includes(normalizedQuery));
+  });
+  const perPage = view === "grid" ? 8 : 7;
+  const collection = usePaginated(filteredRewards, perPage);
 
   return (
     <div className="dashboard-panel-enter space-y-5">
       <TabPageHeader
         eyebrow="پاداش‌های من"
         title="پاداش‌ها"
-        subtitle="هدیه و امتیاز ویژهٔ هر همراهی (کد تخفیف، پیش‌دسترسی، استفاده رایگان) که با پرداختت به دست آورده‌ای، همراه با کد هدیه و وضعیت دریافت، این‌جاست."
+        subtitle="هدیه‌ها و امتیازهای همراهی‌ها را با جست‌وجو، تب وضعیت و نمایش دلخواه مدیریت کن."
         icon={Gift}
       />
       <DashboardMetricCards
         items={[
           { label: "کل پاداش‌ها", value: toFa(rewards.length), detail: "هدیه", icon: Gift, tone: "violet" },
-          { label: "آمادهٔ دریافت", value: toFa(ready), detail: "همراهیِ به‌هدف‌رسیده", icon: CheckCircle2, tone: "emerald" },
-          { label: "در انتظار", value: toFa(pending), detail: "تا رسیدن به هدف", icon: Clock, tone: "orange" },
+          { label: "آماده دریافت", value: toFa(ready), detail: "هدیه آماده", icon: CheckCircle2, tone: "emerald" },
+          { label: "در انتظار", value: toFa(pending), detail: "در حال آماده‌سازی", icon: Clock, tone: "orange" },
         ]}
       />
 
-      {loading ? (
-        <SectionShell title="پاداش‌های فعال" subtitle="در حال بارگذاری پاداش‌هایت…" action="" icon={Gift}>
-          <div className="space-y-3">
-            {Array.from({ length: 2 }).map((_, i) => (
-              <div key={i} className="h-20 animate-pulse rounded-2xl bg-slate-100" />
-            ))}
-          </div>
-        </SectionShell>
-      ) : rewards.length === 0 ? (
-        <SectionShell title="پاداش‌های فعال" subtitle="پاداش‌هایی که از طریق همراهی‌هایت به دست آورده‌ای." action="" icon={Gift}>
+      <SectionShell title="هدیه‌ها و امتیازهای ویژه تو" subtitle="تب «همه» تمام پاداش‌ها را بدون دسته‌بندی جداگانه نمایش می‌دهد." action="" icon={Gift}>
+        <DashboardCollectionToolbar
+          query={query}
+          onQueryChange={(nextQuery) => { setQuery(nextQuery); collection.setPage(1); }}
+          searchPlaceholder="جست‌وجو در نام هدیه، همراهی یا کد سفارش…"
+          tabs={[
+            { value: "all", label: "همه", count: rewards.length },
+            { value: "ready", label: "آماده دریافت", count: ready },
+            { value: "pending", label: "در انتظار", count: pending },
+          ]}
+          activeTab={activeTab}
+          onTabChange={(tab) => { setActiveTab(tab as RewardCollectionTab); collection.setPage(1); }}
+          view={view}
+          onViewChange={(nextView) => { setView(nextView); collection.setPage(1); }}
+          resultCount={filteredRewards.length}
+          resultLabel="پاداش"
+        />
+
+        {loading ? (
+          view === "grid" ? <CardGridSkeleton count={6} /> : <CardGridSkeleton count={4} compact />
+        ) : rewards.length === 0 ? (
           <p className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-8 text-center text-sm font-bold text-slate-400">
-            هنوز پاداشی نداری. وقتی از یک همراهیِ دارای هدیه پرداخت کنی، هدیه‌ات این‌جا با کد هدیه فعال می‌شود.
+            هنوز پاداشی نداری. پس از حمایت از یک همراهی دارای هدیه، پاداشت اینجا نمایش داده می‌شود.
           </p>
-        </SectionShell>
-      ) : (
-        <SectionShell title="هدیه‌ها و امتیازهای ویژهٔ تو" subtitle="کد هدیه را برای دریافت نگه دار؛ هدیه‌ها پس از رسیدن همراهی به هدف فعال می‌شوند." action="" icon={Gift}>
-          <div className="space-y-3">
-            {rewards.map((r) => (
-              <article key={r.orderCode} className="flex flex-col gap-3 rounded-2xl border border-violet-100 bg-white p-4 text-right shadow-sm transition hover:-translate-y-0.5 hover:border-violet-200 hover:shadow-md sm:flex-row sm:items-center">
-                <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-violet-50 text-violet-700"><Gift className="h-6 w-6" /></span>
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <p className="text-sm font-black text-slate-900">{r.gift}</p>
-                    {(() => {
-                      const gd = giftDeliveryDisplay(r.fulfillmentStatus);
-                      return (
-                        <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-black", gd.cls)}>
-                          {gd.done ? <CheckCircle2 className="h-3 w-3" /> : <Clock className="h-3 w-3" />}
-                          {gd.label}
+        ) : filteredRewards.length === 0 ? (
+          <p className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-8 text-center text-sm font-bold text-slate-400">پاداشی مطابق جست‌وجو یا تب انتخاب‌شده پیدا نشد.</p>
+        ) : (
+          <>
+            <div className={view === "grid" ? "grid items-stretch gap-3 md:grid-cols-2" : "space-y-3"}>
+              {collection.pageItems.map((reward) => {
+                const delivery = giftDeliveryDisplay(reward.fulfillmentStatus);
+                return (
+                  <article key={reward.orderCode} className={cn(
+                    "rounded-2xl border border-violet-100 bg-white p-4 text-right shadow-sm transition hover:-translate-y-0.5 hover:border-violet-200 hover:shadow-md",
+                    view === "grid" ? "flex min-h-[230px] flex-col" : "flex flex-col gap-3 sm:flex-row sm:items-center",
+                  )}>
+                    <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-violet-50 text-violet-700"><Gift className="h-6 w-6" /></span>
+                    <div className={cn("min-w-0 flex-1", view === "grid" && "mt-3")}>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="text-sm font-black text-slate-900">{reward.gift}</p>
+                        <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-black", delivery.cls)}>
+                          {delivery.done ? <CheckCircle2 className="h-3 w-3" /> : <Clock className="h-3 w-3" />}
+                          {delivery.label}
                         </span>
-                      );
-                    })()}
-                  </div>
-                  <Link href={r.campaignHref} className="mt-0.5 inline-block text-[11px] font-bold text-slate-400 transition hover:text-violet-700">از همراهیِ «{r.campaignTitle}»</Link>
-                  <div className="mt-2 flex flex-wrap items-center gap-2">
-                    <GiftCodeChip code={r.orderCode} />
-                    <span className="text-[10.5px] font-black text-slate-400">{toFa(r.amount)} تومان</span>
-                    {r.trackingCode ? <span className="text-[10.5px] font-black text-sky-600">رهگیری: {r.trackingCode}</span> : null}
-                  </div>
-                </div>
-                <Link href={`/payment/receipt?order=${encodeURIComponent(r.orderCode)}`} aria-label="مشاهده رسید" className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-violet-100 bg-violet-50 px-3 py-2 text-[11px] font-black text-violet-700 transition hover:-translate-y-0.5 hover:border-violet-300 hover:bg-violet-100">
-                  <ReceiptText className="h-4 w-4" /> رسید
-                </Link>
-              </article>
-            ))}
-          </div>
-        </SectionShell>
-      )}
+                      </div>
+                      <Link href={reward.campaignHref} className="mt-1 inline-block text-[11px] font-bold text-slate-400 transition hover:text-violet-700">از همراهی «{reward.campaignTitle}»</Link>
+                      <div className="mt-3 flex flex-wrap items-center gap-2">
+                        <GiftCodeChip code={reward.orderCode} />
+                        <span className="text-[10.5px] font-black text-slate-400">{toFa(reward.amount)} تومان</span>
+                        {reward.trackingCode ? <span className="text-[10.5px] font-black text-sky-600">رهگیری: {reward.trackingCode}</span> : null}
+                      </div>
+                    </div>
+                    <Link href={`/payment/receipt?order=${encodeURIComponent(reward.orderCode)}`} aria-label="مشاهده رسید" className={cn("inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-violet-100 bg-violet-50 px-3 py-2 text-[11px] font-black text-violet-700 transition hover:-translate-y-0.5 hover:border-violet-300 hover:bg-violet-100", view === "grid" && "mt-auto self-start")}>
+                      <ReceiptText className="h-4 w-4" /> رسید
+                    </Link>
+                  </article>
+                );
+              })}
+            </div>
+            <Paginator page={collection.page} pageCount={collection.pageCount} onChange={collection.setPage} total={collection.total} perPage={perPage} />
+          </>
+        )}
+      </SectionShell>
     </div>
   );
 }
@@ -7336,10 +7540,15 @@ function paymentTone(s: string): Tone {
   return "orange";
 }
 
+type PaymentCollectionTab = "all" | "success" | "pending" | "failed" | "refunded";
+
 function PaymentsDashboardPanel() {
   const [payments, setPayments] = useState<MyPayment[]>([]);
   const [loading, setLoading] = useState(true);
   const [highlight, setHighlight] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const [activeTab, setActiveTab] = useState<PaymentCollectionTab>("all");
+  const [view, setView] = usePersistentCollectionView("rawag-dashboard-payments-view", "list");
 
   useEffect(() => {
     let active = true;
@@ -7351,12 +7560,9 @@ function PaymentsDashboardPanel() {
         setLoading(false);
       })
       .catch(() => active && setLoading(false));
-    return () => {
-      active = false;
-    };
+    return () => { active = false; };
   }, []);
 
-  // دیپ‌لینک از «فعالیت اخیر»: ?payment=ORDER → همان ردیف را اسکرول و هایلایت کن، بعد پارامتر را پاک کن.
   useEffect(() => scheduleEffectTask(() => {
     const order = new URLSearchParams(window.location.search).get("payment");
     if (!order) return;
@@ -7366,70 +7572,124 @@ function PaymentsDashboardPanel() {
     window.history.replaceState(null, "", url.pathname + url.search);
   }), []);
 
-  useEffect(() => {
-    if (!highlight || loading) return;
-    const el = document.getElementById(`payment-${highlight}`);
-    if (el) el.scrollIntoView({ behavior: "auto", block: "center" });
-    const t = setTimeout(() => setHighlight(null), 2600);
-    return () => clearTimeout(t);
-  }, [highlight, loading]);
-
-  const successful = payments.filter((p) => isPaymentSuccess(p.status));
+  const successful = payments.filter((payment) => isPaymentSuccess(payment.status));
   const supportPayments = successful.filter((payment) => payment.purpose !== "wallet_topup");
   const totalPaid = supportPayments.reduce((sum, payment) => sum + payment.amount, 0);
+  const pendingCount = payments.filter((payment) => payment.status === "created" || payment.status === "pending").length;
+  const failedCount = payments.filter((payment) => payment.status === "failed").length;
+  const refundedCount = payments.filter((payment) => payment.status === "refunded").length;
+  const filteredPayments = useMemo(() => payments.filter((payment) => {
+    if (activeTab === "success" && !isPaymentSuccess(payment.status)) return false;
+    if (activeTab === "pending" && payment.status !== "created" && payment.status !== "pending") return false;
+    if (activeTab === "failed" && payment.status !== "failed") return false;
+    if (activeTab === "refunded" && payment.status !== "refunded") return false;
+    const normalizedQuery = query.trim().toLocaleLowerCase("fa-IR");
+    if (!normalizedQuery) return true;
+    return [payment.title, payment.orderCode, payment.method, payment.entityName ?? "", payment.entityLabel ?? "", paymentStatusFa(payment.status)]
+      .some((value) => value.toLocaleLowerCase("fa-IR").includes(normalizedQuery));
+  }), [activeTab, payments, query]);
+  const perPage = view === "grid" ? 8 : 7;
+  const collection = usePaginated(filteredPayments, perPage);
+  const paymentPage = collection.page;
+  const setPaymentPage = collection.setPage;
+
+  useEffect(() => {
+    if (!highlight || loading) return;
+    const index = filteredPayments.findIndex((payment) => payment.orderCode === highlight);
+    if (index < 0) return;
+    const targetPage = Math.floor(index / perPage) + 1;
+    if (paymentPage !== targetPage) {
+      return scheduleEffectTask(() => setPaymentPage(targetPage));
+    }
+    const frame = window.requestAnimationFrame(() => {
+      document.getElementById(`payment-${highlight}`)?.scrollIntoView({ behavior: "auto", block: "center" });
+    });
+    const timeout = window.setTimeout(() => setHighlight(null), 2600);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.clearTimeout(timeout);
+    };
+  }, [filteredPayments, highlight, loading, paymentPage, perPage, setPaymentPage]);
 
   return (
     <div className="dashboard-panel-enter space-y-5">
       <TabPageHeader
         eyebrow="مالی و رسیدها"
         title="پرداخت‌ها و رسیدها"
-        subtitle="همه پرداخت‌ها، رسیدها و گردش‌های کیف پول تو در رواج اینجا دیده می‌شوند."
+        subtitle="پرداخت‌ها را براساس وضعیت فیلتر کن، در همه رسیدها جست‌وجو کن و نوع نمایش را تغییر بده."
         icon={CreditCard}
       />
       <DashboardMetricCards
         items={[
           { label: "کل پرداخت‌ها", value: toFa(payments.length), detail: `${toFa(successful.length)} موفق`, icon: CreditCard, tone: "violet" },
-          { label: "مبلغ حمایت‌ها", value: toFa(totalPaid), detail: "تومان (بدون شارژ کیف پول)", icon: WalletCards, tone: "emerald" },
-          { label: "ناموفق", value: toFa(payments.filter((p) => p.status === "failed").length), detail: "تراکنش ناموفق", icon: ShieldCheck, tone: "sky" },
+          { label: "مبلغ حمایت‌ها", value: toFa(totalPaid), detail: "تومان، بدون شارژ کیف پول", icon: WalletCards, tone: "emerald" },
+          { label: "در انتظار", value: toFa(pendingCount), detail: "تراکنش در جریان", icon: Clock, tone: "orange" },
+          { label: "ناموفق", value: toFa(failedCount), detail: "تراکنش ناموفق", icon: ShieldCheck, tone: "sky" },
         ]}
       />
 
-      <SectionShell title="رسیدهای پرداخت" subtitle="هر پرداخت با شماره پیگیری، وضعیت و رسید خودش." action="" icon={CircleDollarSign}>
+      <SectionShell title="رسیدهای پرداخت" subtitle="تب «همه» تمام پرداخت‌ها را بدون دسته‌بندی جداگانه نمایش می‌دهد." action="" icon={CircleDollarSign}>
+        <DashboardCollectionToolbar
+          query={query}
+          onQueryChange={(nextQuery) => { setQuery(nextQuery); collection.setPage(1); }}
+          searchPlaceholder="جست‌وجو در عنوان، شماره پیگیری یا روش پرداخت…"
+          tabs={[
+            { value: "all", label: "همه", count: payments.length },
+            { value: "success", label: "موفق", count: successful.length },
+            { value: "pending", label: "در انتظار", count: pendingCount },
+            { value: "failed", label: "ناموفق", count: failedCount },
+            { value: "refunded", label: "بازگشت داده‌شده", count: refundedCount },
+          ]}
+          activeTab={activeTab}
+          onTabChange={(tab) => { setActiveTab(tab as PaymentCollectionTab); collection.setPage(1); }}
+          view={view}
+          onViewChange={(nextView) => { setView(nextView); collection.setPage(1); }}
+          resultCount={filteredPayments.length}
+          resultLabel="پرداخت"
+        />
+
         {loading ? (
-          <p className="text-center text-sm font-bold text-slate-400">در حال بارگذاری…</p>
+          view === "grid" ? <CardGridSkeleton count={6} /> : <CardGridSkeleton count={4} compact />
         ) : payments.length === 0 ? (
           <p className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-sm font-bold text-slate-400">هنوز پرداختی نداشته‌ای.</p>
+        ) : filteredPayments.length === 0 ? (
+          <p className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-8 text-center text-sm font-bold text-slate-400">پرداختی مطابق جست‌وجو یا تب انتخاب‌شده پیدا نشد.</p>
         ) : (
-          <div className="space-y-3">
-            {payments.map((p) => {
-              const tone = paymentTone(p.status);
-              const toneCls = tone === "emerald" ? "border-emerald-100 text-emerald-600" : tone === "rose" ? "border-rose-100 text-rose-500" : "border-orange-100 text-orange-500";
-              return (
-                <div
-                  key={p.orderCode}
-                  id={`payment-${p.orderCode}`}
-                  className={cn(
-                    "group flex items-center gap-3 rounded-2xl border bg-white p-4 text-right shadow-sm transition hover:-translate-y-0.5 hover:border-violet-200 hover:shadow-md",
-                    highlight === p.orderCode ? "border-violet-400 ring-2 ring-violet-300" : "border-slate-100",
-                  )}
-                >
-                  <Link href={p.entityHref ?? `/payment/receipt?order=${encodeURIComponent(p.orderCode)}`} className="flex min-w-0 flex-1 items-center gap-3">
-                    <span className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-2xl border bg-slate-50", toneCls)}><Coins className="h-5 w-5" /></span>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <p className="text-sm font-black text-slate-800 group-hover:text-violet-700">{p.title}</p>
-                        <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-black", tone === "emerald" ? "bg-emerald-50 text-emerald-600" : tone === "rose" ? "bg-rose-50 text-rose-500" : "bg-orange-50 text-orange-500")}>{paymentStatusFa(p.status)}</span>
+          <>
+            <div className={view === "grid" ? "grid items-stretch gap-3 md:grid-cols-2" : "space-y-3"}>
+              {collection.pageItems.map((payment) => {
+                const tone = paymentTone(payment.status);
+                const toneCls = tone === "emerald" ? "border-emerald-100 text-emerald-600" : tone === "rose" ? "border-rose-100 text-rose-500" : "border-orange-100 text-orange-500";
+                return (
+                  <article
+                    key={payment.orderCode}
+                    id={`payment-${payment.orderCode}`}
+                    className={cn(
+                      "group rounded-2xl border bg-white p-4 text-right shadow-sm transition hover:-translate-y-0.5 hover:border-violet-200 hover:shadow-md",
+                      view === "grid" ? "flex min-h-[210px] flex-col" : "flex items-center gap-3",
+                      highlight === payment.orderCode ? "border-violet-400 ring-2 ring-violet-300" : "border-slate-100",
+                    )}
+                  >
+                    <Link href={payment.entityHref ?? `/payment/receipt?order=${encodeURIComponent(payment.orderCode)}`} className={cn("min-w-0 flex-1", view === "grid" ? "flex flex-col" : "flex items-center gap-3")}>
+                      <span className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-2xl border bg-slate-50", toneCls)}><Coins className="h-5 w-5" /></span>
+                      <div className={cn("min-w-0 flex-1", view === "grid" && "mt-3")}>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="text-sm font-black text-slate-800 group-hover:text-violet-700">{payment.title}</p>
+                          <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-black", tone === "emerald" ? "bg-emerald-50 text-emerald-600" : tone === "rose" ? "bg-rose-50 text-rose-500" : "bg-orange-50 text-orange-500")}>{paymentStatusFa(payment.status)}</span>
+                        </div>
+                        <p className="mt-1 text-[11px] font-bold text-slate-400">{toFa(payment.amount)} تومان · {payment.method} · پیگیری {payment.orderCode}</p>
+                        {(payment.walletBonusAmount ?? 0) + (payment.walletCashAmount ?? 0) > 0 ? <p className="mt-1 text-[10px] font-bold text-violet-500">کیف پول: {toFa((payment.walletBonusAmount ?? 0) + (payment.walletCashAmount ?? 0))} تومان{(payment.gatewayAmount ?? 0) > 0 ? ` · درگاه: ${toFa(payment.gatewayAmount ?? 0)} تومان` : ""}</p> : null}
                       </div>
-                      <p className="mt-1 text-[11px] font-bold text-slate-400">{toFa(p.amount)} تومان · {p.method} · پیگیری {p.orderCode}</p>{(p.walletBonusAmount ?? 0) + (p.walletCashAmount ?? 0) > 0 ? <p className="mt-1 text-[10px] font-bold text-violet-500">کیف پول: {toFa((p.walletBonusAmount ?? 0) + (p.walletCashAmount ?? 0))} تومان{(p.gatewayAmount ?? 0) > 0 ? ` · درگاه: ${toFa(p.gatewayAmount ?? 0)} تومان` : ""}</p> : null}
-                    </div>
-                  </Link>
-                  <Link href={`/payment/receipt?order=${encodeURIComponent(p.orderCode)}`} aria-label="مشاهده رسید" className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-violet-100 bg-violet-50 px-3 py-2 text-[11px] font-black text-violet-700 transition hover:-translate-y-0.5 hover:border-violet-300 hover:bg-violet-100">
-                    <ReceiptText className="h-4 w-4" /> رسید
-                  </Link>
-                </div>
-              );
-            })}
-          </div>
+                    </Link>
+                    <Link href={`/payment/receipt?order=${encodeURIComponent(payment.orderCode)}`} aria-label="مشاهده رسید" className={cn("inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-violet-100 bg-violet-50 px-3 py-2 text-[11px] font-black text-violet-700 transition hover:-translate-y-0.5 hover:border-violet-300 hover:bg-violet-100", view === "grid" && "mt-auto self-start")}>
+                      <ReceiptText className="h-4 w-4" /> رسید
+                    </Link>
+                  </article>
+                );
+              })}
+            </div>
+            <Paginator page={collection.page} pageCount={collection.pageCount} onChange={collection.setPage} total={collection.total} perPage={perPage} />
+          </>
         )}
       </SectionShell>
 

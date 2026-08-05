@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { type ReactNode, useState } from "react";
+import { ChevronLeft, ChevronRight, LayoutGrid, Menu, Search } from "lucide-react";
 
 function classNames(...classes: Array<string | false | null | undefined>) {
   return classes.filter(Boolean).join(" ");
@@ -9,6 +9,146 @@ function classNames(...classes: Array<string | false | null | undefined>) {
 
 function faNumber(value: number) {
   return value.toLocaleString("fa-IR");
+}
+
+export type DashboardCollectionView = "grid" | "list";
+
+export type DashboardCollectionTab = {
+  value: string;
+  label: string;
+  count?: number;
+};
+
+export function usePersistentCollectionView(
+  storageKey: string,
+  fallback: DashboardCollectionView = "grid",
+) {
+  const [view, setViewState] = useState<DashboardCollectionView>(() => {
+    if (typeof window === "undefined") return fallback;
+    try {
+      return window.localStorage.getItem(storageKey) === "list" ? "list" : fallback;
+    } catch {
+      return fallback;
+    }
+  });
+
+  function setView(nextView: DashboardCollectionView) {
+    setViewState(nextView);
+    try {
+      window.localStorage.setItem(storageKey, nextView);
+    } catch {
+      // Local state still works when persistent storage is unavailable.
+    }
+  }
+
+  return [view, setView] as const;
+}
+
+export function DashboardCollectionToolbar({
+  query,
+  onQueryChange,
+  searchPlaceholder,
+  tabs = [],
+  activeTab,
+  onTabChange,
+  view,
+  onViewChange,
+  resultCount,
+  resultLabel = "نتیجه",
+  extra,
+}: {
+  query: string;
+  onQueryChange: (query: string) => void;
+  searchPlaceholder: string;
+  tabs?: DashboardCollectionTab[];
+  activeTab?: string;
+  onTabChange?: (tab: string) => void;
+  view: DashboardCollectionView;
+  onViewChange: (view: DashboardCollectionView) => void;
+  resultCount: number;
+  resultLabel?: string;
+  extra?: ReactNode;
+}) {
+  return (
+    <div className="mb-5 rounded-3xl border border-violet-100 bg-gradient-to-l from-violet-50/80 to-white p-3 sm:p-4">
+      <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+        <label className="relative min-w-0 flex-1 xl:max-w-xl">
+          <span className="sr-only">جست‌وجو</span>
+          <input
+            type="search"
+            value={query}
+            onChange={(event) => onQueryChange(event.target.value)}
+            placeholder={searchPlaceholder}
+            className="h-12 w-full rounded-2xl border border-violet-100 bg-white pl-11 pr-4 text-sm font-bold text-slate-700 outline-none placeholder:text-slate-400 focus:border-violet-400 focus:ring-4 focus:ring-violet-100"
+          />
+          <Search className="pointer-events-none absolute left-4 top-4 h-4 w-4 text-slate-400" />
+        </label>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {extra}
+          <div className="inline-flex rounded-2xl bg-white p-1 ring-1 ring-violet-100" aria-label="نوع نمایش">
+            <button
+              type="button"
+              aria-label="نمایش شبکه‌ای"
+              aria-pressed={view === "grid"}
+              onClick={() => onViewChange("grid")}
+              className={classNames(
+                "inline-flex h-10 items-center gap-2 rounded-xl px-3 text-[11px] font-black transition",
+                view === "grid" ? "bg-violet-700 text-white shadow-sm" : "text-slate-500 hover:bg-violet-50 hover:text-violet-700",
+              )}
+            >
+              <LayoutGrid className="h-4 w-4" />
+              شبکه‌ای
+            </button>
+            <button
+              type="button"
+              aria-label="نمایش خطی"
+              aria-pressed={view === "list"}
+              onClick={() => onViewChange("list")}
+              className={classNames(
+                "inline-flex h-10 items-center gap-2 rounded-xl px-3 text-[11px] font-black transition",
+                view === "list" ? "bg-violet-700 text-white shadow-sm" : "text-slate-500 hover:bg-violet-50 hover:text-violet-700",
+              )}
+            >
+              <Menu className="h-4 w-4" />
+              خطی
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {tabs.length ? (
+        <div className="mt-3 flex gap-2 overflow-x-auto border-t border-violet-100 pt-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="tablist" aria-label="فیلتر فهرست">
+          {tabs.map((tab) => {
+            const selected = activeTab === tab.value;
+            return (
+              <button
+                key={tab.value}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                onClick={() => onTabChange?.(tab.value)}
+                className={classNames(
+                  "inline-flex h-10 shrink-0 items-center gap-2 rounded-2xl px-3.5 text-[11px] font-black transition",
+                  selected ? "bg-violet-600 text-white shadow-lg shadow-violet-100" : "bg-white text-slate-500 ring-1 ring-violet-100 hover:bg-violet-50 hover:text-violet-700",
+                )}
+              >
+                {tab.label}
+                {typeof tab.count === "number" ? (
+                  <span className={classNames("rounded-full px-1.5 py-0.5 text-[9px]", selected ? "bg-white/15" : "bg-slate-50")}>{faNumber(tab.count)}</span>
+                ) : null}
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+
+      <div className="mt-3 flex items-center justify-between border-t border-violet-100 pt-3 text-[11px] font-bold text-slate-400">
+        <span>{faNumber(resultCount)} {resultLabel}</span>
+        <span>{view === "grid" ? "نمایش شبکه‌ای" : "نمایش خطی"}</span>
+      </div>
+    </div>
+  );
 }
 
 export function usePaginated<T>(items: T[], perPage: number) {

@@ -52,22 +52,24 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
       city: true,
       address: true,
       postalCode: true,
-      addresses: { orderBy: [{ isDefault: "desc" }, { updatedAt: "desc" }], take: 12 },
+      savedAddress: true,
     },
   });
   const location = parseIranLocation(user?.city);
   const legacyAddress = user && user.address && location.province && location.city && (user.postalCode ?? "").length === 10
     ? { id: "profile-default", label: "آدرس پیش‌فرض حساب", recipientName: user.name ?? "", recipientPhone: user.phone ?? "", province: location.province, city: location.city, address: user.address, postalCode: user.postalCode ?? "", isDefault: true }
     : null;
-  const validStoredAddresses = (user?.addresses ?? []).filter((address) =>
-    address.recipientName.trim().length >= 3
-    && /^(?:98|0)?9\d{9}$/.test(address.recipientPhone.replace(/\D/g, ""))
-    && citiesForProvince(address.province).includes(address.city as never)
-    && address.address.trim().length >= 10
-    && /^\d{10}$/.test(address.postalCode),
+  const storedAddress = user?.savedAddress ?? null;
+  const validStoredAddress = Boolean(
+    storedAddress
+    && storedAddress.recipientName.trim().length >= 3
+    && /^(?:98|0)?9\d{9}$/.test(storedAddress.recipientPhone.replace(/\D/g, ""))
+    && citiesForProvince(storedAddress.province).includes(storedAddress.city as never)
+    && storedAddress.address.trim().length >= 10
+    && /^\d{10}$/.test(storedAddress.postalCode),
   );
-  const savedAddresses = validStoredAddresses.length
-    ? validStoredAddresses.map((address) => ({ id: address.id, label: address.label, recipientName: address.recipientName, recipientPhone: address.recipientPhone, province: address.province, city: address.city, address: address.address, postalCode: address.postalCode, isDefault: address.isDefault }))
+  const savedAddresses = validStoredAddress && storedAddress
+    ? [{ id: storedAddress.id, label: storedAddress.label, recipientName: storedAddress.recipientName, recipientPhone: storedAddress.recipientPhone, province: storedAddress.province, city: storedAddress.city, address: storedAddress.address, postalCode: storedAddress.postalCode, isDefault: true }]
     : legacyAddress ? [legacyAddress] : [];
   const savedAddress = savedAddresses[0] ?? null;
   return NextResponse.json({

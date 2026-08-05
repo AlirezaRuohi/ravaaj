@@ -126,7 +126,7 @@ model User {
   campaigns            Campaign[]
   payments             Payment[]
   campaignOrders       CampaignOrder[]
-  addresses            UserAddress[]
+  savedAddress         UserAddress?
   campaignStopRequests CampaignStopRequest[]
   discussionReports    DiscussionReport[]
   discussions          Discussion[]
@@ -227,7 +227,7 @@ model WalletReservation {
 
 model UserAddress {
   id             String   @id @default(cuid())
-  userId         String
+  userId         String   @unique(map: "user_addresses_one_per_user")
   user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   label          String   @default("آدرس ارسال")
   recipientName  String

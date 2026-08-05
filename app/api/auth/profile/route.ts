@@ -11,7 +11,6 @@ import { citiesForProvince, formatIranLocation, parseIranLocation } from "@/lib/
 
 export const dynamic = "force-dynamic";
 
-const MAX_SAVED_ADDRESSES = 12;
 
 export async function POST(request: Request) {
   const userId = await getSessionUserId();
@@ -127,15 +126,16 @@ export async function POST(request: Request) {
       const validPostalCode = Boolean(updated.postalCode && /^\d{10}$/.test(updated.postalCode));
       const validRecipient = Boolean(updated.name && updated.name.trim().length >= 3 && updated.phone);
 
+      const addressFieldsWereSubmitted = body.city !== undefined || body.address !== undefined || body.postalCode !== undefined;
       if (validLocation && validAddress && validPostalCode && validRecipient) {
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`user-addresses:${userId}`}))`;
-        const defaultAddress = await tx.userAddress.findFirst({
-          where: { userId, isDefault: true },
-          orderBy: { updatedAt: "desc" },
+        const currentAddress = await tx.userAddress.findFirst({
+          where: { userId },
+          orderBy: [{ isDefault: "desc" }, { updatedAt: "desc" }],
           select: { id: true },
         });
         const addressData = {
-          label: "آدرس پیش‌فرض حساب",
+          label: "نشانی حساب",
           recipientName: updated.name!,
           recipientPhone: updated.phone!,
           province: location.province,
@@ -144,32 +144,15 @@ export async function POST(request: Request) {
           postalCode: updated.postalCode!,
           isDefault: true,
         };
-        if (defaultAddress) {
-          await tx.userAddress.updateMany({ where: { userId, NOT: { id: defaultAddress.id }, isDefault: true }, data: { isDefault: false } });
-          await tx.userAddress.update({ where: { id: defaultAddress.id }, data: addressData });
+        if (currentAddress) {
+          await tx.userAddress.deleteMany({ where: { userId, NOT: { id: currentAddress.id } } });
+          await tx.userAddress.update({ where: { id: currentAddress.id }, data: addressData });
         } else {
-          const matchingAddress = await tx.userAddress.findFirst({
-            where: {
-              userId,
-              recipientName: updated.name!,
-              recipientPhone: updated.phone!,
-              province: location.province,
-              city: location.city,
-              address: updated.address!,
-              postalCode: updated.postalCode!,
-            },
-            select: { id: true },
-          });
-          if (matchingAddress) {
-            await tx.userAddress.updateMany({ where: { userId, NOT: { id: matchingAddress.id }, isDefault: true }, data: { isDefault: false } });
-            await tx.userAddress.update({ where: { id: matchingAddress.id }, data: addressData });
-          } else {
-            const addressCount = await tx.userAddress.count({ where: { userId } });
-            if (addressCount < MAX_SAVED_ADDRESSES) {
-              await tx.userAddress.create({ data: { userId, ...addressData } });
-            }
-          }
+          await tx.userAddress.create({ data: { userId, ...addressData } });
         }
+      } else if (addressFieldsWereSubmitted) {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`user-addresses:${userId}`}))`;
+        await tx.userAddress.deleteMany({ where: { userId } });
       }
       return updated;
     });

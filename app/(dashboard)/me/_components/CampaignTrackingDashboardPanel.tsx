@@ -6,8 +6,6 @@ import {
   ArrowLeft,
   Bell,
   Gift,
-  LayoutGrid,
-  Menu,
   PackageCheck,
   Rocket,
   WalletCards,
@@ -16,11 +14,10 @@ import {
 
 import { RuntimeImage } from "@/components/media/RuntimeImage";
 import type { TrackedCampaign, TrackedCampaignPayment } from "@/lib/campaign-tracking-types";
+import { DashboardCollectionToolbar, Paginator, usePaginated, usePersistentCollectionView, type DashboardCollectionView } from "./DashboardCollectionUi";
 
 type Tone = "violet" | "emerald" | "sky" | "orange" | "rose" | "slate";
-type CampaignLayout = "grid" | "list";
-
-const LAYOUT_STORAGE_KEY = "rawag-supported-campaign-layout";
+type CampaignTrackingTab = "all" | "supported" | "following" | "delivery";
 
 const toneClasses: Record<Tone, { soft: string; text: string; dot: string }> = {
   violet: { soft: "bg-violet-50", text: "text-violet-700", dot: "bg-violet-600" },
@@ -33,23 +30,6 @@ const toneClasses: Record<Tone, { soft: string; text: string; dot: string }> = {
 
 function cn(...classes: Array<string | false | null | undefined>) {
   return classes.filter(Boolean).join(" ");
-}
-
-function initialLayout(): CampaignLayout {
-  if (typeof window === "undefined") return "grid";
-  try {
-    return window.localStorage.getItem(LAYOUT_STORAGE_KEY) === "list" ? "list" : "grid";
-  } catch {
-    return "grid";
-  }
-}
-
-function setStoredLayout(layout: CampaignLayout) {
-  try {
-    window.localStorage.setItem(LAYOUT_STORAGE_KEY, layout);
-  } catch {
-    // Private browsing can disable persistent storage; the local state still works.
-  }
 }
 
 function toFa(value: number) {
@@ -153,51 +133,6 @@ function DashboardMetricCards({
   );
 }
 
-function LayoutToolbar({
-  layout,
-  onChange,
-  count,
-}: {
-  layout: CampaignLayout;
-  onChange: (layout: CampaignLayout) => void;
-  count: number;
-}) {
-  return (
-    <div className="dashboard-card flex flex-wrap items-center justify-between gap-3 p-3 sm:p-4">
-      <div className="text-right">
-        <p className="text-sm font-black text-slate-900">فهرست همراهی‌ها</p>
-        <p className="mt-1 text-[11px] font-bold text-slate-400">{toFa(count)} همراهی برای پیگیری</p>
-      </div>
-      <div className="inline-flex rounded-2xl bg-slate-100 p-1" aria-label="نوع نمایش همراهی‌ها">
-        <button
-          type="button"
-          aria-pressed={layout === "grid"}
-          onClick={() => onChange("grid")}
-          className={cn(
-            "inline-flex h-10 items-center gap-2 rounded-xl px-3 text-[11px] font-black transition",
-            layout === "grid" ? "bg-white text-violet-700 shadow-sm" : "text-slate-500 hover:text-violet-700",
-          )}
-        >
-          <LayoutGrid className="h-4 w-4" />
-          شبکه‌ای
-        </button>
-        <button
-          type="button"
-          aria-pressed={layout === "list"}
-          onClick={() => onChange("list")}
-          className={cn(
-            "inline-flex h-10 items-center gap-2 rounded-xl px-3 text-[11px] font-black transition",
-            layout === "list" ? "bg-white text-violet-700 shadow-sm" : "text-slate-500 hover:text-violet-700",
-          )}
-        >
-          <Menu className="h-4 w-4" />
-          خطی
-        </button>
-      </div>
-    </div>
-  );
-}
-
 function CampaignProgress({ campaign, compact = false }: { campaign: TrackedCampaign; compact?: boolean }) {
   return (
     <div>
@@ -295,19 +230,27 @@ function CampaignListCard({ campaign }: { campaign: TrackedCampaign }) {
   );
 }
 
-function LoadingCards({ layout }: { layout: CampaignLayout }) {
+function LoadingCards({ view }: { view: DashboardCollectionView }) {
   return (
-    <div className={layout === "grid" ? "grid gap-4 md:grid-cols-2 xl:grid-cols-3" : "space-y-3"}>
-      {Array.from({ length: layout === "grid" ? 3 : 2 }).map((_, index) => (
-        <div key={index} className={cn("dashboard-card animate-pulse bg-slate-100", layout === "grid" ? "h-[420px]" : "h-44")} />
+    <div className={view === "grid" ? "grid gap-4 md:grid-cols-2 xl:grid-cols-3" : "space-y-3"}>
+      {Array.from({ length: view === "grid" ? 3 : 2 }).map((_, index) => (
+        <div key={index} className={cn("dashboard-card animate-pulse bg-slate-100", view === "grid" ? "h-[420px]" : "h-44")} />
       ))}
     </div>
   );
 }
 
+function campaignHasDeliveryInProgress(campaign: TrackedCampaign) {
+  const payment = latestSuccessfulPayment(campaign);
+  if (!payment?.rewardTitle) return false;
+  return !["delivered", "digital_delivered", "service_completed", "picked_up", "no_fulfillment_required", "canceled", "returned"].includes(payment.fulfillmentStatus);
+}
+
 function CampaignTrackingDashboardPanel() {
   const [campaigns, setCampaigns] = useState<TrackedCampaign[] | null>(null);
-  const [layout, setLayout] = useState<CampaignLayout>(initialLayout);
+  const [query, setQuery] = useState("");
+  const [activeTab, setActiveTab] = useState<CampaignTrackingTab>("all");
+  const [view, setView] = usePersistentCollectionView("rawag-supported-campaign-layout");
 
   useEffect(() => {
     let active = true;
@@ -329,19 +272,45 @@ function CampaignTrackingDashboardPanel() {
     [list],
   );
   const giftsInDelivery = useMemo(
-    () => list.reduce((count, campaign) => {
-      const payment = latestSuccessfulPayment(campaign);
-      if (!payment?.rewardTitle) return count;
-      return ["delivered", "digital_delivered", "service_completed", "picked_up", "no_fulfillment_required", "canceled", "returned"].includes(payment.fulfillmentStatus)
-        ? count
-        : count + 1;
-    }, 0),
+    () => list.filter(campaignHasDeliveryInProgress).length,
     [list],
   );
+  const filteredCampaigns = useMemo(() => {
+    const normalizedQuery = query.trim().toLocaleLowerCase("fa-IR");
+    return list.filter((campaign) => {
+      if (activeTab === "supported" && !campaign.supported) return false;
+      if (activeTab === "following" && !campaign.following) return false;
+      if (activeTab === "delivery" && !campaignHasDeliveryInProgress(campaign)) return false;
+      if (!normalizedQuery) return true;
+      const payment = latestSuccessfulPayment(campaign);
+      return [
+        campaign.title,
+        campaign.summary ?? "",
+        campaign.maker,
+        campaign.makerRole,
+        campaign.stage,
+        campaign.statusLabel,
+        campaign.gift ?? "",
+        payment?.rewardTitle ?? "",
+      ].some((value) => value.toLocaleLowerCase("fa-IR").includes(normalizedQuery));
+    });
+  }, [activeTab, list, query]);
+  const perPage = view === "grid" ? 9 : 8;
+  const collection = usePaginated(filteredCampaigns, perPage);
 
-  function changeLayout(nextLayout: CampaignLayout) {
-    setLayout(nextLayout);
-    setStoredLayout(nextLayout);
+  function changeTab(nextTab: string) {
+    setActiveTab(nextTab as CampaignTrackingTab);
+    collection.setPage(1);
+  }
+
+  function changeQuery(nextQuery: string) {
+    setQuery(nextQuery);
+    collection.setPage(1);
+  }
+
+  function changeView(nextView: DashboardCollectionView) {
+    setView(nextView);
+    collection.setPage(1);
   }
 
   return (
@@ -349,33 +318,60 @@ function CampaignTrackingDashboardPanel() {
       <TabPageHeader />
       <DashboardMetricCards
         items={[
-          { label: "همراهی حمایت‌شده", value: toFa(list.length), detail: "همراهی برای پیگیری", icon: Rocket, tone: "violet" },
+          { label: "همراهی در پیگیری", value: toFa(list.length), detail: "همه موارد پیگیری‌شده", icon: Rocket, tone: "violet" },
           { label: "مجموع حمایت من", value: toFa(totalContribution), detail: "تومان بدون هزینه ارسال", icon: WalletCards, tone: "emerald" },
           { label: "هدیه در مسیر", value: toFa(giftsInDelivery), detail: "در انتظار آماده‌سازی یا تحویل", icon: PackageCheck, tone: "sky" },
           { label: "آپدیت سازندگان", value: toFa(list.reduce((sum, campaign) => sum + campaign.updates.length, 0)), detail: "گزارش منتشرشده", icon: Bell, tone: "orange" },
         ]}
       />
-      <LayoutToolbar layout={layout} onChange={changeLayout} count={list.length} />
 
-      {loading ? (
-        <LoadingCards layout={layout} />
-      ) : list.length === 0 ? (
-        <SectionShell title="همراهی‌های حمایت‌شده" subtitle="همراهی‌هایی که حمایت یا دنبال کرده‌ای." icon={Rocket}>
+      <SectionShell title="پیگیری‌های همراهی" subtitle="تب «همه» تمام همراهی‌ها را یک‌جا و بدون گروه‌بندی نمایش می‌دهد." icon={Rocket}>
+        <DashboardCollectionToolbar
+          query={query}
+          onQueryChange={changeQuery}
+          searchPlaceholder="جست‌وجو در عنوان، سازنده، هدیه یا وضعیت همراهی…"
+          tabs={[
+            { value: "all", label: "همه", count: list.length },
+            { value: "supported", label: "حمایت‌شده", count: list.filter((campaign) => campaign.supported).length },
+            { value: "following", label: "دنبال‌شده", count: list.filter((campaign) => campaign.following).length },
+            { value: "delivery", label: "هدیه در مسیر", count: giftsInDelivery },
+          ]}
+          activeTab={activeTab}
+          onTabChange={changeTab}
+          view={view}
+          onViewChange={changeView}
+          resultCount={filteredCampaigns.length}
+          resultLabel="همراهی"
+        />
+
+        {loading ? (
+          <LoadingCards view={view} />
+        ) : list.length === 0 ? (
           <div className="rounded-3xl border border-dashed border-violet-200 bg-violet-50/35 px-4 py-10 text-center">
             <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-white text-violet-700 ring-1 ring-violet-100"><Gift className="h-6 w-6" /></span>
-            <p className="mt-4 text-sm font-black text-slate-700">هنوز از همراهی‌ای حمایت نکرده‌ای.</p>
+            <p className="mt-4 text-sm font-black text-slate-700">هنوز همراهی‌ای برای پیگیری نداری.</p>
             <Link href="/hamrahi" className="mt-4 inline-flex h-11 items-center gap-2 rounded-2xl bg-violet-700 px-5 text-xs font-black text-white transition hover:bg-violet-800">کشف همراهی‌ها <ArrowLeft className="h-4 w-4" /></Link>
           </div>
-        </SectionShell>
-      ) : layout === "grid" ? (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {list.map((campaign) => <CampaignGridCard key={campaign.slug} campaign={campaign} />)}
-        </div>
-      ) : (
-        <div className="space-y-3">
-          {list.map((campaign) => <CampaignListCard key={campaign.slug} campaign={campaign} />)}
-        </div>
-      )}
+        ) : filteredCampaigns.length === 0 ? (
+          <div className="rounded-3xl border border-dashed border-violet-200 bg-violet-50/35 px-4 py-10 text-center">
+            <p className="text-sm font-black text-slate-700">همراهی‌ای مطابق جست‌وجو یا تب انتخاب‌شده پیدا نشد.</p>
+            <button type="button" onClick={() => { setQuery(""); setActiveTab("all"); collection.setPage(1); }} className="mt-3 text-xs font-black text-violet-700 hover:underline">پاک کردن فیلترها</button>
+          </div>
+        ) : (
+          <>
+            {view === "grid" ? (
+              <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                {collection.pageItems.map((campaign) => <CampaignGridCard key={campaign.slug} campaign={campaign} />)}
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {collection.pageItems.map((campaign) => <CampaignListCard key={campaign.slug} campaign={campaign} />)}
+              </div>
+            )}
+            <Paginator page={collection.page} pageCount={collection.pageCount} onChange={collection.setPage} total={collection.total} perPage={perPage} />
+          </>
+        )}
+      </SectionShell>
     </div>
   );
 }
