@@ -8766,11 +8766,8 @@ const sidebarActionTones: Record<
   SidebarActionTone,
   {
     baseText: string;
-    baseBg: string;
-    baseBorder: string;
     hoverText: string;
     hoverBg: string;
-    hoverBorder: string;
     activeBg: string;
     iconBg: string;
     iconText: string;
@@ -8784,61 +8781,55 @@ const sidebarActionTones: Record<
   }
 > = {
   sky: {
-    baseText: "text-slate-600",
-    baseBg: "bg-sky-50/55",
-    baseBorder: "border-sky-100/90",
+    baseText: "text-slate-500",
     hoverText: "hover:text-sky-700",
-    hoverBg: "hover:bg-sky-50",
-    hoverBorder: "hover:border-sky-200",
-    activeBg: "is-active border-sky-200 bg-sky-100/80 text-sky-700",
-    iconBg: "bg-sky-100/85 group-hover:bg-white group-[.is-active]:bg-white",
-    iconText: "text-sky-600 group-hover:text-sky-700 group-[.is-active]:text-sky-700",
+    hoverBg: "hover:bg-sky-50/75",
+    activeBg: "is-active bg-sky-50/90 text-sky-700",
+    iconBg: "bg-slate-100 group-hover:bg-sky-100/80 group-[.is-active]:bg-sky-100/80",
+    iconText: "text-slate-600 group-hover:text-sky-700 group-[.is-active]:text-sky-700",
     iconShadow: "group-hover:shadow-[0_10px_22px_rgba(2,132,199,0.14)] group-[.is-active]:shadow-[0_10px_22px_rgba(2,132,199,0.14)]",
     wave:
       "bg-[linear-gradient(115deg,transparent_0%,transparent_38%,rgba(14,165,233,0)_43%,rgba(14,165,233,0.20)_49%,rgba(255,255,255,0.56)_52%,rgba(14,165,233,0.14)_56%,transparent_64%,transparent_100%)]",
     corner: "border-sky-400",
     cornerSoft: "before:border-sky-300",
     dot: "bg-sky-500",
-    badgeBg: "bg-sky-600",
-    badgeShadow: "shadow-[0_4px_12px_rgba(2,132,199,0.30)]",
+    badgeBg: "bg-slate-500 group-hover:bg-sky-600 group-[.is-active]:bg-sky-600",
+    badgeShadow:
+      "shadow-[0_4px_12px_rgba(100,116,139,0.22)] group-hover:shadow-[0_4px_12px_rgba(2,132,199,0.30)] group-[.is-active]:shadow-[0_4px_12px_rgba(2,132,199,0.30)]",
   },
   emerald: {
-    baseText: "text-slate-600",
-    baseBg: "bg-emerald-50/55",
-    baseBorder: "border-emerald-100/90",
+    baseText: "text-slate-500",
     hoverText: "hover:text-emerald-700",
-    hoverBg: "hover:bg-emerald-50",
-    hoverBorder: "hover:border-emerald-200",
-    activeBg: "is-active border-emerald-200 bg-emerald-100/80 text-emerald-700",
-    iconBg: "bg-emerald-100/85 group-hover:bg-white group-[.is-active]:bg-white",
-    iconText: "text-emerald-600 group-hover:text-emerald-700 group-[.is-active]:text-emerald-700",
+    hoverBg: "hover:bg-emerald-50/75",
+    activeBg: "is-active bg-emerald-50/90 text-emerald-700",
+    iconBg: "bg-slate-100 group-hover:bg-emerald-100/80 group-[.is-active]:bg-emerald-100/80",
+    iconText: "text-slate-600 group-hover:text-emerald-700 group-[.is-active]:text-emerald-700",
     iconShadow: "group-hover:shadow-[0_10px_22px_rgba(5,150,105,0.14)] group-[.is-active]:shadow-[0_10px_22px_rgba(5,150,105,0.14)]",
     wave:
       "bg-[linear-gradient(115deg,transparent_0%,transparent_38%,rgba(16,185,129,0)_43%,rgba(16,185,129,0.20)_49%,rgba(255,255,255,0.56)_52%,rgba(16,185,129,0.14)_56%,transparent_64%,transparent_100%)]",
     corner: "border-emerald-400",
     cornerSoft: "before:border-emerald-300",
     dot: "bg-emerald-500",
-    badgeBg: "bg-emerald-600",
-    badgeShadow: "shadow-[0_4px_12px_rgba(5,150,105,0.30)]",
+    badgeBg: "bg-slate-500 group-hover:bg-emerald-600 group-[.is-active]:bg-emerald-600",
+    badgeShadow:
+      "shadow-[0_4px_12px_rgba(100,116,139,0.22)] group-hover:shadow-[0_4px_12px_rgba(5,150,105,0.30)] group-[.is-active]:shadow-[0_4px_12px_rgba(5,150,105,0.30)]",
   },
   amber: {
-    baseText: "text-slate-600",
-    baseBg: "bg-amber-50/60",
-    baseBorder: "border-amber-100",
+    baseText: "text-slate-500",
     hoverText: "hover:text-amber-800",
-    hoverBg: "hover:bg-amber-50",
-    hoverBorder: "hover:border-amber-200",
-    activeBg: "is-active border-amber-200 bg-amber-100/80 text-amber-800",
-    iconBg: "bg-amber-100/90 group-hover:bg-white group-[.is-active]:bg-white",
-    iconText: "text-amber-600 group-hover:text-amber-700 group-[.is-active]:text-amber-700",
+    hoverBg: "hover:bg-amber-50/80",
+    activeBg: "is-active bg-amber-50/95 text-amber-800",
+    iconBg: "bg-slate-100 group-hover:bg-amber-100/85 group-[.is-active]:bg-amber-100/85",
+    iconText: "text-slate-600 group-hover:text-amber-700 group-[.is-active]:text-amber-700",
     iconShadow: "group-hover:shadow-[0_10px_22px_rgba(217,119,6,0.14)] group-[.is-active]:shadow-[0_10px_22px_rgba(217,119,6,0.14)]",
     wave:
       "bg-[linear-gradient(115deg,transparent_0%,transparent_38%,rgba(245,158,11,0)_43%,rgba(245,158,11,0.21)_49%,rgba(255,255,255,0.58)_52%,rgba(245,158,11,0.15)_56%,transparent_64%,transparent_100%)]",
     corner: "border-amber-400",
     cornerSoft: "before:border-amber-300",
     dot: "bg-amber-500",
-    badgeBg: "bg-amber-500",
-    badgeShadow: "shadow-[0_4px_12px_rgba(217,119,6,0.30)]",
+    badgeBg: "bg-slate-500 group-hover:bg-amber-500 group-[.is-active]:bg-amber-500",
+    badgeShadow:
+      "shadow-[0_4px_12px_rgba(100,116,139,0.22)] group-hover:shadow-[0_4px_12px_rgba(217,119,6,0.30)] group-[.is-active]:shadow-[0_4px_12px_rgba(217,119,6,0.30)]",
   },
 };
 
@@ -8866,15 +8857,12 @@ function SidebarActionTile({
       type="button"
       onClick={onClick}
       className={cn(
-        "group relative flex h-[96px] w-full cursor-pointer flex-col items-start justify-between overflow-hidden rounded-[22px] border p-3 text-right transition-all duration-300 ease-out",
+        "group relative flex h-[96px] w-full cursor-pointer flex-col items-start justify-between overflow-hidden rounded-[22px] border-0 bg-transparent p-3 text-right transition-all duration-300 ease-out",
         danger
-          ? "border-rose-100 bg-rose-50/45 text-rose-500 hover:-translate-y-0.5 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 active:scale-[0.98]"
+          ? "text-rose-500 hover:-translate-y-0.5 hover:bg-rose-50/70 hover:text-rose-600 active:scale-[0.98]"
           : cn(
               current.baseText,
-              current.baseBg,
-              current.baseBorder,
               current.hoverBg,
-              current.hoverBorder,
               current.hoverText,
               "hover:-translate-y-0.5 active:scale-[0.98]",
             ),
