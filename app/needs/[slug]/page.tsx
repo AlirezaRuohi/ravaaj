@@ -7,6 +7,7 @@ import { useParams } from "next/navigation";
 import { useEntityInteraction } from "@/lib/hooks/useEntityInteraction";
 import { useHasMounted } from "@/lib/hooks/useHasMounted";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
+import { discussionAnchorId, readDiscussionDeepLinkId, scrollToDiscussionDeepLink } from "@/lib/discussion-deep-link";
 import { UserAvatar } from "@/components/UserAvatar";
 import { ResilientImage } from "@/components/media/ResilientImage";
 import { EntityBreadcrumb } from "@/components/shared/EntityBreadcrumb";
@@ -1251,7 +1252,8 @@ function DiscussionCommentCard({
 }) {
   return (
     <article
-      id={!disableAnchor && comment.dbId ? `discussion-${comment.dbId}` : undefined}
+      id={!disableAnchor && comment.dbId ? discussionAnchorId(comment.dbId) : undefined}
+      tabIndex={highlighted ? -1 : undefined}
       className={cn(
         "group/comment scroll-mt-28 rounded-[20px] border bg-white p-3 transition-all duration-500 hover:border-violet-200 hover:bg-violet-50/[0.22] sm:rounded-[24px] sm:p-4",
         compact && "p-3",
@@ -1754,9 +1756,6 @@ export default function NeedDetailsPage() {
     };
   }, [discussionItems, isComposerOpen, isDesktopDiscussionPreview]);
 
-  const previewDiscussionItems = discussionItems.slice(0, visibleDiscussionCount);
-  const hasHiddenDiscussions = discussionItems.length > previewDiscussionItems.length;
-
   const toggleTester = () => {
     if (need.ownerPreview) return;
     fetch(`/api/needs/${encodeURIComponent(slug ?? "")}/tester`, { method: "POST", credentials: "include" })
@@ -1808,23 +1807,36 @@ export default function NeedDetailsPage() {
     };
   }, [slug]);
 
-  // باز/هایلایت‌کردن یک گفت‌وگوی مشخص وقتی از داشبورد/اعلان آمده‌ایم (?discussion=ID)
+  // باز/هایلایت‌کردن یک گفت‌وگوی مشخص وقتی از داشبورد/اعلان آمده‌ایم.
   const [highlightDbId, setHighlightDbId] = useState<string | null>(null);
   useEffect(() => scheduleEffectTask(() => {
-    const id = new URLSearchParams(window.location.search).get("discussion");
-    if (id) setHighlightDbId(id);
+    setHighlightDbId(readDiscussionDeepLinkId());
   }), [slug]);
+
+  const highlightedDiscussion = useMemo(
+    () => highlightDbId ? discussionItems.find((comment) => comment.dbId === highlightDbId) ?? null : null,
+    [discussionItems, highlightDbId],
+  );
+
+  // صفحه نیاز فقط چند گفت‌وگوی اول را در پیش‌نمایش نشان می‌دهد. وقتی از
+  // داشبورد وارد شده‌ایم، گفت‌وگوی هدف را حتماً داخل همین پیش‌نمایش می‌آوریم.
+  const previewDiscussionItems = useMemo(() => {
+    const visibleCount = Math.max(1, visibleDiscussionCount);
+    const baseItems = discussionItems.slice(0, visibleCount);
+    if (!highlightedDiscussion || baseItems.some((comment) => comment.id === highlightedDiscussion.id)) {
+      return baseItems;
+    }
+    return [
+      highlightedDiscussion,
+      ...baseItems.filter((comment) => comment.id !== highlightedDiscussion.id).slice(0, visibleCount - 1),
+    ];
+  }, [discussionItems, highlightedDiscussion, visibleDiscussionCount]);
+  const hasHiddenDiscussions = discussionItems.length > previewDiscussionItems.length;
+
   useEffect(() => {
-    if (!highlightDbId) return;
-    return scheduleEffectTask(() => {
-      window.requestAnimationFrame(() => {
-        document.getElementById(`discussion-${highlightDbId}`)?.scrollIntoView({
-          behavior: "smooth",
-          block: "center",
-        });
-      });
-    });
-  }, [highlightDbId, discussionItems.length]);
+    if (!highlightDbId || !highlightedDiscussion) return;
+    return scrollToDiscussionDeepLink(highlightDbId);
+  }, [highlightDbId, highlightedDiscussion]);
 
   const addDiscussion = async () => {
     const text = newCommentText.trim();

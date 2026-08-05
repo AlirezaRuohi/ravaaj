@@ -39,6 +39,7 @@ import {
 import { ResilientImage } from "@/components/media/ResilientImage";
 import { EntityBreadcrumb } from "@/components/shared/EntityBreadcrumb";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
+import { discussionAnchorId, readDiscussionDeepLinkId, scrollToDiscussionDeepLink } from "@/lib/discussion-deep-link";
 
 export type ProductKind = "website" | "app" | "physical" | "saas" | "ai" | "plugin" | "api" | "mvp" | "digital";
 export type ProductStatus = "active" | "beta" | "building" | "ready" | "preorder" | "out-of-stock" | "prototype" | "stopped";
@@ -1254,17 +1255,31 @@ function DiscussionsTab({ discussions, slug, onDiscussionAdded, onDiscussionRemo
     setOpenReplyComposer(null);
   }), [discussions]);
 
+  const hasHighlightedDiscussion = useMemo(
+    () => Boolean(highlightId && localDiscussions.some((discussion) => discussion.id === highlightId)),
+    [highlightId, localDiscussions],
+  );
+
   useEffect(() => {
-    if (!highlightId) return;
-    return scheduleEffectTask(() => {
-      window.requestAnimationFrame(() => {
-        document.getElementById(`discussion-${highlightId}`)?.scrollIntoView({
-          behavior: "smooth",
-          block: "center",
-        });
-      });
-    });
-  }, [highlightId, localDiscussions.length]);
+    if (!highlightId || hasHighlightedDiscussion) return;
+    let active = true;
+    fetch(`/api/products/${encodeURIComponent(slug)}/discussions`, { credentials: "include" })
+      .then((response) => response.json())
+      .then((payload) => {
+        if (!active || !Array.isArray(payload.discussions)) return;
+        setLocalDiscussions(payload.discussions as Discussion[]);
+        setActiveFilter("همه");
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [hasHighlightedDiscussion, highlightId, slug]);
+
+  useEffect(() => {
+    if (!highlightId || !hasHighlightedDiscussion) return;
+    return scrollToDiscussionDeepLink(highlightId);
+  }, [hasHighlightedDiscussion, highlightId]);
 
   const getDiscussionKey = (discussion: Discussion) => discussion.id ?? `${discussion.user}-${discussion.time}-${discussion.question}`;
 
@@ -1541,7 +1556,8 @@ function DiscussionsTab({ discussions, slug, onDiscussionAdded, onDiscussionRemo
             return (
               <article
                 key={discussionKey}
-                id={discussion.id ? `discussion-${discussion.id}` : undefined}
+                id={discussion.id ? discussionAnchorId(discussion.id) : undefined}
+                tabIndex={isHighlighted ? -1 : undefined}
                 className={cn(
                   "group scroll-mt-28 rounded-[1.35rem] border bg-white p-3 shadow-[0_10px_28px_rgba(15,23,42,0.035)] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_16px_36px_rgba(88,28,135,0.07)] sm:rounded-[1.5rem] sm:p-4",
                   isHighlighted ? "border-violet-400 ring-4 ring-violet-100" : "border-slate-200 hover:border-violet-100",
@@ -2097,10 +2113,9 @@ export default function RavajProductDetailPage({ product, initialInteraction }: 
   useEffect(() => scheduleEffectTask(() => setExtraDiscussions(0)), [product.slug]);
 
   useEffect(() => scheduleEffectTask(() => {
-    const id = new URLSearchParams(window.location.search).get("discussion");
-    if (!id) return;
-    setHighlightDiscussion(id);
-    setActiveTab("discussions");
+    const id = readDiscussionDeepLinkId();
+    setHighlightDiscussion(id ?? undefined);
+    if (id) setActiveTab("discussions");
   }), [product.slug]);
 
   useEffect(() => {

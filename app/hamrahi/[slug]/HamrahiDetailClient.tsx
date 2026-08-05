@@ -11,6 +11,7 @@ import { useParams } from "next/navigation";
 import type { HamrahiSummary } from "@/lib/ravaj-hamrahi";
 import { useEntityInteraction } from "@/lib/hooks/useEntityInteraction";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
+import { readDiscussionDeepLinkId } from "@/lib/discussion-deep-link";
 import { CampaignOverview } from "@/components/hamrahi/CampaignOverview";
 import { ResilientImage } from "@/components/media/ResilientImage";
 import { EntityBreadcrumb } from "@/components/shared/EntityBreadcrumb";
@@ -2121,11 +2122,15 @@ function HamrahiDetailFunctionalPageContent({ initialItem }: { initialItem: Hamr
       setActiveTab(requestedTab);
       return;
     }
-    if (search.get("discussion")) setActiveTab("discussions");
+    if (readDiscussionDeepLinkId()) setActiveTab("discussions");
   }), []);
 
   useEffect(() => {
-    if (!item || new URLSearchParams(window.location.search).get("tab") !== activeTab) return;
+    if (!item) return;
+    const search = new URLSearchParams(window.location.search);
+    const shouldScrollToPanel = search.get("tab") === activeTab
+      || (activeTab === "discussions" && Boolean(readDiscussionDeepLinkId()));
+    if (!shouldScrollToPanel) return;
     return scheduleEffectTask(() => {
       document.getElementById("tab-panel")?.scrollIntoView({ behavior: "auto", block: "start" });
     });

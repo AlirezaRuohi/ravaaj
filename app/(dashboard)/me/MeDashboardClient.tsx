@@ -32,6 +32,7 @@ import { ModalPortal } from "@/components/dashboard/ModalPortal";
 import { useCurrentUser } from "@/lib/hooks/useCurrentUser";
 import { useHasMounted } from "@/lib/hooks/useHasMounted";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
+import { discussionAnchorId } from "@/lib/discussion-deep-link";
 import { fetchDashboardJson } from "@/lib/dashboard/client-request";
 import { emojiFor } from "@/lib/emoji-icon";
 import { UserAvatar } from "@/components/UserAvatar";
@@ -6365,8 +6366,7 @@ function faDate(iso: string) {
 // دیپ‌لینک به همان گفت‌وگوی مشخص (?discussion=) برای هر سه نوع؛ هر صفحه آن را هایلایت/اسکرول می‌کند.
 function discussionHref(entityType: DiscEntity, entitySlug: string, discussionId: string) {
   const base = `${DISC_PREFIX[entityType]}${encodeURIComponent(entitySlug)}`;
-  const anchor = entityType === "product" ? "#product-tabs" : "#discussions";
-  return `${base}?discussion=${encodeURIComponent(discussionId)}${anchor}`;
+  return `${base}?discussion=${encodeURIComponent(discussionId)}#${discussionAnchorId(discussionId)}`;
 }
 
 type MessagesCollectionTab = "all" | "discussions" | "replies" | "liked";

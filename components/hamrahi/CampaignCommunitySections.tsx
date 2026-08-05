@@ -18,6 +18,7 @@ import {
   TrendingUp,
 } from "lucide-react";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
+import { discussionAnchorId, readDiscussionDeepLinkId, scrollToDiscussionDeepLink } from "@/lib/discussion-deep-link";
 
 function cn(...classes: Array<string | false | null | undefined>) {
   return classes.filter(Boolean).join(" ");
@@ -402,34 +403,70 @@ export function CampaignDiscussions({ slug, isOwner = false, initialClosed = fal
 
   useEffect(() => {
     let active = true;
-    fetch(`/api/hamrahi/${encodeURIComponent(slug)}/discussions`, { credentials: "include" })
-      .then((response) => response.json())
-      .then((payload) => {
+    const deepLinkId = readDiscussionDeepLinkId();
+    const cancelHighlightUpdate = scheduleEffectTask(() => setHighlightId(deepLinkId));
+
+    const loadInitialDiscussions = async () => {
+      try {
+        const pageLimit = deepLinkId ? 50 : 20;
+        let cursor: string | null = null;
+        let pagesChecked = 0;
+        let collected: CampaignDiscussionItem[] = [];
+
+        do {
+          const query = new URLSearchParams({ limit: String(pageLimit) });
+          if (cursor) query.set("cursor", cursor);
+          const response = await fetch(
+            `/api/hamrahi/${encodeURIComponent(slug)}/discussions?${query.toString()}`,
+            { credentials: "include" },
+          );
+          const payload = await response.json().catch(() => ({}));
+          if (!response.ok) throw new Error(payload.error || "دریافت گفت‌وگوها انجام نشد.");
+
+          const incoming = Array.isArray(payload.discussions)
+            ? payload.discussions as CampaignDiscussionItem[]
+            : [];
+          collected = [
+            ...collected,
+            ...incoming.filter((row) => !collected.some((item) => item.id === row.id)),
+          ];
+          cursor = typeof payload.nextCursor === "string" ? payload.nextCursor : null;
+          pagesChecked += 1;
+        } while (
+          active
+          && deepLinkId
+          && !collected.some((discussion) => discussion.id === deepLinkId)
+          && cursor
+          && pagesChecked < 8
+        );
+
         if (!active) return;
-        setItems(Array.isArray(payload.discussions) ? payload.discussions : []);
-        setNextCursor(payload.nextCursor ?? null);
+        setItems(collected);
+        setNextCursor(cursor);
         setLoading(false);
-      })
-      .catch(() => { if (active) { setError("دریافت گفت‌وگوها انجام نشد."); setLoading(false); } });
-    return () => { active = false; };
+      } catch (cause) {
+        if (!active) return;
+        setError(cause instanceof Error ? cause.message : "دریافت گفت‌وگوها انجام نشد.");
+        setLoading(false);
+      }
+    };
+
+    const cancelInitialLoad = scheduleEffectTask(loadInitialDiscussions);
+    return () => {
+      active = false;
+      cancelHighlightUpdate();
+      cancelInitialLoad();
+    };
   }, [slug]);
 
-  useEffect(() => scheduleEffectTask(() => {
-    const id = new URLSearchParams(window.location.search).get("discussion");
-    if (id) setHighlightId(id);
-  }), [slug]);
+  const hasHighlightedDiscussion = Boolean(
+    highlightId && items.some((discussion) => discussion.id === highlightId),
+  );
 
   useEffect(() => {
-    if (!highlightId || loading) return;
-    return scheduleEffectTask(() => {
-      window.requestAnimationFrame(() => {
-        document.getElementById(`discussion-${highlightId}`)?.scrollIntoView({
-          behavior: "smooth",
-          block: "center",
-        });
-      });
-    });
-  }, [highlightId, items.length, loading]);
+    if (!highlightId || loading || !hasHighlightedDiscussion) return;
+    return scrollToDiscussionDeepLink(highlightId);
+  }, [hasHighlightedDiscussion, highlightId, loading]);
 
   const loadMoreDiscussions = async () => {
     if (!nextCursor || loadingMore) return;
@@ -557,7 +594,7 @@ export function CampaignDiscussions({ slug, isOwner = false, initialClosed = fal
       </div>
 
       {loading ? <p className="text-center text-sm font-bold text-slate-400">در حال بارگذاری گفت‌وگوها…</p> : items.length === 0 ? <p className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-sm font-bold text-slate-400">هنوز گفت‌وگویی ثبت نشده. اولین نفر باش!</p> : <div className="space-y-3">
-        {items.map((discussion) => <article key={discussion.id} id={`discussion-${discussion.id}`} className={cn("scroll-mt-28 rounded-2xl border bg-white p-3 transition-all duration-500 sm:p-4", highlightId === discussion.id ? "border-violet-300 bg-violet-50/60 ring-2 ring-violet-300" : "border-slate-200")}>
+        {items.map((discussion) => <article key={discussion.id} id={discussionAnchorId(discussion.id)} tabIndex={highlightId === discussion.id ? -1 : undefined} className={cn("scroll-mt-28 rounded-2xl border bg-white p-3 transition-all duration-500 sm:p-4", highlightId === discussion.id ? "border-violet-300 bg-violet-50/60 ring-2 ring-violet-300" : "border-slate-200")}>
           <div className="flex items-start gap-3"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-violet-50 text-xs font-black text-violet-700 ring-1 ring-violet-100">{discussion.user.slice(0, 1)}</span><div className="min-w-0 flex-1 text-right">
             <div className="flex flex-wrap items-center justify-between gap-2"><div className="flex items-center gap-2"><p className="font-black text-slate-900">{discussion.isMine ? "شما" : discussion.user}</p><span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-black text-slate-500">{discussion.role}</span></div><div className="flex flex-wrap gap-1.5">{discussion.tags.map((discussionTag) => <span key={discussionTag} className="rounded-full bg-violet-50 px-2 py-0.5 text-[10px] font-black text-violet-600">{discussionTag}</span>)}</div></div>
             {editingId === discussion.id ? <div className="mt-2"><textarea value={editText} onChange={(e) => setEditText(e.target.value)} className="min-h-16 w-full resize-none rounded-2xl border border-violet-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 outline-none focus:ring-4 focus:ring-violet-100" /><div className="mt-2 flex gap-2"><button type="button" onClick={() => saveEdit(discussion)} className="rounded-xl bg-violet-700 px-4 py-2 text-xs font-black text-white">ذخیره</button><button type="button" onClick={() => setEditingId(null)} className="rounded-xl bg-slate-100 px-4 py-2 text-xs font-black text-slate-600">انصراف</button></div></div> : <p className="mt-2 text-sm font-semibold leading-7 text-slate-600">{discussion.question}</p>}
