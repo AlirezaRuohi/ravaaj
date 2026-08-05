@@ -31,6 +31,7 @@ type DiscussionScrollOptions = {
   maxAttempts?: number;
   retryDelayMs?: number;
   topOffset?: number;
+  visualTopShift?: number;
 };
 
 /**
@@ -51,6 +52,7 @@ export function scrollToDiscussionDeepLink(
   const retryDelayMs = Math.max(40, options.retryDelayMs ?? 100);
   const block = options.block ?? "center";
   const topOffset = Math.max(0, options.topOffset ?? 96);
+  const visualTopShift = Math.max(0, options.visualTopShift ?? 10);
   const prefersReducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
   let cancelled = false;
@@ -58,14 +60,25 @@ export function scrollToDiscussionDeepLink(
   let animationFrameId: number | null = null;
   let retryTimerId: number | null = null;
   let settleTimerId: number | null = null;
+  let offsetTimerId: number | null = null;
 
   const clearPending = () => {
     if (animationFrameId !== null) window.cancelAnimationFrame(animationFrameId);
     if (retryTimerId !== null) window.clearTimeout(retryTimerId);
     if (settleTimerId !== null) window.clearTimeout(settleTimerId);
+    if (offsetTimerId !== null) window.clearTimeout(offsetTimerId);
     animationFrameId = null;
     retryTimerId = null;
     settleTimerId = null;
+    offsetTimerId = null;
+  };
+
+  const nudgeTargetUp = () => {
+    if (cancelled || visualTopShift <= 0) return;
+    window.scrollTo({
+      top: window.scrollY + visualTopShift,
+      behavior: "auto",
+    });
   };
 
   const tryScroll = () => {
@@ -79,6 +92,10 @@ export function scrollToDiscussionDeepLink(
         inline: "nearest",
       });
 
+      // Keep the selected discussion slightly above the default alignment so
+      // the card has a little more visual breathing room below sticky chrome.
+      offsetTimerId = window.setTimeout(nudgeTargetUp, prefersReducedMotion ? 0 : 360);
+
       // Images, fonts and responsive panels may still move after the first
       // scroll. Re-check once and only correct the position when it drifted.
       settleTimerId = window.setTimeout(() => {
@@ -87,6 +104,7 @@ export function scrollToDiscussionDeepLink(
         const viewportBottom = window.innerHeight - 24;
         if (rect.top < topOffset || rect.bottom > viewportBottom) {
           target.scrollIntoView({ behavior: "auto", block, inline: "nearest" });
+          animationFrameId = window.requestAnimationFrame(nudgeTargetUp);
         }
       }, 420);
       return;

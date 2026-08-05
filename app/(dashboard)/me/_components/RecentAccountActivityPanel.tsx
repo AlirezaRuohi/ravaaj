@@ -50,12 +50,48 @@ const EMPTY_METRICS: OverviewMetrics = {
   todayCount: 0,
 };
 
-const FILTERS: Array<{ id: ActivityFilter; label: string }> = [
-  { id: "all", label: "همه" },
-  { id: "payment", label: "پرداخت‌ها" },
-  { id: "conversation", label: "گفت‌وگوها" },
-  { id: "notification", label: "اعلان‌ها" },
-  { id: "other", label: "سایر" },
+const FILTERS: Array<{
+  id: ActivityFilter;
+  label: string;
+  icon: LucideIcon;
+  active: string;
+  idle: string;
+}> = [
+  {
+    id: "all",
+    label: "همه",
+    icon: Activity,
+    active: "border-violet-700 bg-violet-700 text-white shadow-[0_10px_24px_rgba(109,40,217,0.22)]",
+    idle: "border-violet-100 bg-violet-50 text-violet-700 hover:border-violet-200 hover:bg-violet-100",
+  },
+  {
+    id: "payment",
+    label: "پرداخت‌ها",
+    icon: CreditCard,
+    active: "border-emerald-600 bg-emerald-600 text-white shadow-[0_10px_24px_rgba(5,150,105,0.2)]",
+    idle: "border-emerald-100 bg-emerald-50 text-emerald-700 hover:border-emerald-200 hover:bg-emerald-100",
+  },
+  {
+    id: "conversation",
+    label: "گفت‌وگوها",
+    icon: MessageCircle,
+    active: "border-fuchsia-600 bg-fuchsia-600 text-white shadow-[0_10px_24px_rgba(192,38,211,0.2)]",
+    idle: "border-fuchsia-100 bg-fuchsia-50 text-fuchsia-700 hover:border-fuchsia-200 hover:bg-fuchsia-100",
+  },
+  {
+    id: "notification",
+    label: "اعلان‌ها",
+    icon: Bell,
+    active: "border-sky-600 bg-sky-600 text-white shadow-[0_10px_24px_rgba(2,132,199,0.2)]",
+    idle: "border-sky-100 bg-sky-50 text-sky-700 hover:border-sky-200 hover:bg-sky-100",
+  },
+  {
+    id: "other",
+    label: "سایر",
+    icon: Heart,
+    active: "border-orange-500 bg-orange-500 text-white shadow-[0_10px_24px_rgba(249,115,22,0.2)]",
+    idle: "border-orange-100 bg-orange-50 text-orange-700 hover:border-orange-200 hover:bg-orange-100",
+  },
 ];
 
 function cn(...classes: Array<string | false | null | undefined>) {
@@ -246,23 +282,26 @@ export default function RecentAccountActivityPanel() {
           </label>
 
           <div className="flex max-w-full gap-2 overflow-x-auto pb-1" role="tablist" aria-label="فیلتر فعالیت‌ها">
-            {FILTERS.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                role="tab"
-                aria-selected={filter === item.id}
-                onClick={() => setFilter(item.id)}
-                className={cn(
-                  "h-11 shrink-0 rounded-2xl px-4 text-xs font-black transition",
-                  filter === item.id
-                    ? "bg-violet-700 text-white shadow-[0_10px_24px_rgba(109,40,217,0.18)]"
-                    : "border border-violet-100 bg-white text-slate-600 hover:bg-violet-50 hover:text-violet-700",
-                )}
-              >
-                {item.label}
-              </button>
-            ))}
+            {FILTERS.map((item) => {
+              const Icon = item.icon;
+              const active = filter === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setFilter(item.id)}
+                  className={cn(
+                    "inline-flex h-11 shrink-0 items-center gap-2 rounded-2xl border px-4 text-xs font-black transition duration-200",
+                    active ? item.active : item.idle,
+                  )}
+                >
+                  <Icon className="h-4 w-4" />
+                  {item.label}
+                </button>
+              );
+            })}
           </div>
         </div>
 
@@ -298,7 +337,7 @@ export default function RecentAccountActivityPanel() {
               </p>
             </div>
           ) : (
-            <div className="relative space-y-3 before:absolute before:top-7 before:bottom-7 before:right-5 before:w-px before:bg-violet-100 sm:before:right-6">
+            <div className="relative space-y-3">
               {filteredActivity.map((item, index) => {
                 const visual = activityVisual(item.kind);
                 const Icon = visual.icon;
@@ -306,12 +345,18 @@ export default function RecentAccountActivityPanel() {
                 return (
                   <article
                     key={`${item.kind}-${item.createdAt}-${index}`}
-                    className="relative flex items-start gap-3 rounded-3xl border border-violet-100 bg-white p-4 text-right transition hover:border-violet-200 hover:bg-violet-50/30 sm:p-5"
+                    className="group relative isolate flex items-start gap-3 rounded-3xl border border-violet-100 bg-white p-4 text-right shadow-[0_8px_24px_rgba(76,29,149,0.035)] transition duration-200 hover:border-violet-200 hover:bg-violet-50 hover:shadow-[0_14px_34px_rgba(76,29,149,0.08)] sm:p-5"
                   >
-                    <span className={cn("relative z-10 grid h-10 w-10 shrink-0 place-items-center rounded-2xl ring-4 ring-white sm:h-12 sm:w-12", visual.soft, visual.text)}>
+                    {index < filteredActivity.length - 1 ? (
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute -bottom-12 right-9 top-9 z-0 w-[3px] rounded-full bg-gradient-to-b from-violet-200 via-fuchsia-200 to-sky-200 shadow-[0_0_0_3px_rgba(255,255,255,0.9)] sm:-bottom-14 sm:right-11 sm:top-11"
+                      />
+                    ) : null}
+                    <span className={cn("relative z-10 grid h-10 w-10 shrink-0 place-items-center rounded-2xl ring-[5px] ring-white transition duration-200 group-hover:ring-violet-50 sm:h-12 sm:w-12", visual.soft, visual.text)}>
                       <Icon className="h-5 w-5" />
                     </span>
-                    <div className="min-w-0 flex-1">
+                    <div className="relative z-10 min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <h3 className="text-sm font-black text-slate-900">{item.title}</h3>
                         <span className={cn("rounded-full px-2.5 py-1 text-[10px] font-black", visual.soft, visual.text)}>
@@ -327,7 +372,7 @@ export default function RecentAccountActivityPanel() {
                       <button
                         type="button"
                         onClick={() => openActivity(item)}
-                        className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-violet-50 text-violet-700 transition hover:bg-violet-100"
+                        className="relative z-10 grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-white text-violet-700 ring-1 ring-violet-100 transition hover:bg-violet-100"
                         aria-label={`مشاهده ${item.title}`}
                       >
                         <ChevronLeft className="h-4 w-4" />

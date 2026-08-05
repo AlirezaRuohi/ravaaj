@@ -1287,10 +1287,12 @@ function TabPageHeader({
     <section className="dashboard-card dashboard-panel-enter overflow-hidden p-4 sm:p-5 xl:p-6">
       <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_auto] xl:items-center">
         <div className="min-w-0 text-right">
-          <span className="mb-3 inline-flex max-w-full items-center gap-2 rounded-full bg-violet-50 px-4 py-2 text-xs font-black text-violet-700">
-            <Icon className="h-4 w-4 shrink-0" />
-            <span className="truncate">{eyebrow}</span>
-          </span>
+          {eyebrow ? (
+            <span className="mb-3 inline-flex max-w-full items-center gap-2 rounded-full bg-violet-50 px-4 py-2 text-xs font-black text-violet-700">
+              <Icon className="h-4 w-4 shrink-0" />
+              <span className="truncate">{eyebrow}</span>
+            </span>
+          ) : null}
           <h1 className="break-words text-2xl font-black tracking-tight text-slate-950 sm:text-3xl">{title}</h1>
           <p className="mt-2 max-w-3xl break-words text-sm font-bold leading-7 text-slate-500">{subtitle}</p>
         </div>
@@ -7073,31 +7075,13 @@ function RemindersDashboardPanel() {
   return (
     <div className="dashboard-panel-enter space-y-5">
       <TabPageHeader
-        eyebrow="اطلاع‌رسانی رونمایی"
+        eyebrow=""
         title="یادآوری‌های لانچ"
-        subtitle="برای محصولاتی که هنوز رونمایی نشده‌اند یادآوری فعال کن تا پس از انتشار رسمی، یک پیامک اطلاع‌رسانی به شماره تأییدشده حسابت ارسال شود."
+        subtitle="وقتی محصول در زمان اعلام‌شده به‌صورت عمومی رونمایی شود، رواج یک پیامک شامل نام محصول و لینک صفحه آن برای شماره تأییدشده حساب تو می‌فرستد. این یادآوری فقط برای اطلاع‌رسانی است؛ رزرو، خرید یا تعهد پرداخت نیست و تا پیش از ارسال می‌توانی هر زمان آن را لغو کنی."
         icon={CalendarCheck}
       />
-      <DashboardMetricCards items={[{ label: "یادآوری فعال", value: toFa(data.reminders.length), detail: "اعلان یک‌باره برای رونمایی‌های آینده", icon: CalendarCheck, tone: "orange" }]} />
 
-      <section className="dashboard-card overflow-hidden p-4 sm:p-5">
-        <div className="flex items-start gap-3 text-right">
-          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-violet-50 text-violet-700"><Bell className="h-5 w-5" /></span>
-          <div className="min-w-0">
-            <h2 className="text-base font-black text-slate-950">یادآوری لانچ دقیقاً چه کاری انجام می‌دهد؟</h2>
-            <p className="mt-2 text-xs font-bold leading-7 text-slate-500">
-              وقتی محصول در زمان اعلام‌شده به‌صورت عمومی رونمایی شود، رواج یک پیامک شامل نام محصول و لینک صفحه آن برای شماره تأییدشده حساب تو می‌فرستد. این یادآوری فقط برای اطلاع‌رسانی است؛ رزرو، خرید یا تعهد پرداخت نیست و تا پیش از ارسال می‌توانی هر زمان آن را لغو کنی.
-            </p>
-          </div>
-        </div>
-        <div className="mt-4 grid gap-2 sm:grid-cols-3">
-          <div className="rounded-2xl bg-violet-50/60 p-3 text-right"><p className="text-[10px] font-black text-violet-700">زمان ارسال</p><p className="mt-1 text-[11px] font-bold leading-6 text-slate-500">پس از رونمایی رسمی و عمومی محصول</p></div>
-          <div className="rounded-2xl bg-sky-50/70 p-3 text-right"><p className="text-[10px] font-black text-sky-700">روش اطلاع‌رسانی</p><p className="mt-1 text-[11px] font-bold leading-6 text-slate-500">یک پیامک به شماره تأییدشده حساب</p></div>
-          <div className="rounded-2xl bg-emerald-50/70 p-3 text-right"><p className="text-[10px] font-black text-emerald-700">کنترل کامل</p><p className="mt-1 text-[11px] font-bold leading-6 text-slate-500">لغو رایگان یادآوری پیش از ارسال</p></div>
-        </div>
-      </section>
-
-      <SectionShell title="رونمایی‌های در انتظار" subtitle="محصولاتی که برای زمان رونمایی آن‌ها پیامک یادآوری فعال کرده‌ای." action="" icon={CalendarCheck}>
+      <SectionShell title="رونمایی‌های در انتظار" action="" icon={CalendarCheck}>
         <DashboardCollectionToolbar
           query={query}
           onQueryChange={(nextQuery) => { setQuery(nextQuery); collection.setPage(1); }}
