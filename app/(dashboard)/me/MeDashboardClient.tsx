@@ -8731,7 +8731,7 @@ function SidebarActionGrid({
           title="تنظیمات"
           active={activeView === "account"}
           onClick={onSelectSettings}
-          tone="sky"
+          tone="violet"
         />
         <SidebarActionTile
           icon={LifeBuoy}
@@ -8760,7 +8760,7 @@ function SidebarActionGrid({
   );
 }
 
-type SidebarActionTone = "sky" | "emerald" | "amber";
+type SidebarActionTone = "violet" | "emerald" | "amber";
 
 const sidebarActionTones: Record<
   SidebarActionTone,
@@ -8780,22 +8780,22 @@ const sidebarActionTones: Record<
     badgeShadow: string;
   }
 > = {
-  sky: {
+  violet: {
     baseText: "text-slate-500",
-    hoverText: "hover:text-sky-700",
-    hoverBg: "hover:bg-sky-50/75",
-    activeBg: "is-active bg-sky-50/90 text-sky-700",
-    iconBg: "bg-slate-100 group-hover:bg-sky-100/80 group-[.is-active]:bg-sky-100/80",
-    iconText: "text-slate-600 group-hover:text-sky-700 group-[.is-active]:text-sky-700",
-    iconShadow: "group-hover:shadow-[0_10px_22px_rgba(2,132,199,0.14)] group-[.is-active]:shadow-[0_10px_22px_rgba(2,132,199,0.14)]",
+    hoverText: "hover:text-violet-700",
+    hoverBg: "hover:bg-violet-50/75",
+    activeBg: "is-active bg-violet-50/85 text-violet-700",
+    iconBg: "bg-slate-100 group-hover:bg-violet-100/75 group-[.is-active]:bg-violet-100/75",
+    iconText: "text-slate-600 group-hover:text-violet-600 group-[.is-active]:text-violet-600",
+    iconShadow: "group-hover:shadow-[0_10px_22px_rgba(124,58,237,0.14)] group-[.is-active]:shadow-[0_10px_22px_rgba(124,58,237,0.14)]",
     wave:
-      "bg-[linear-gradient(115deg,transparent_0%,transparent_38%,rgba(14,165,233,0)_43%,rgba(14,165,233,0.20)_49%,rgba(255,255,255,0.56)_52%,rgba(14,165,233,0.14)_56%,transparent_64%,transparent_100%)]",
-    corner: "border-sky-400",
-    cornerSoft: "before:border-sky-300",
-    dot: "bg-sky-500",
-    badgeBg: "bg-slate-500 group-hover:bg-sky-600 group-[.is-active]:bg-sky-600",
+      "bg-[linear-gradient(115deg,transparent_0%,transparent_38%,rgba(139,92,246,0)_43%,rgba(139,92,246,0.22)_49%,rgba(255,255,255,0.48)_52%,rgba(139,92,246,0.16)_56%,transparent_64%,transparent_100%)]",
+    corner: "border-violet-400",
+    cornerSoft: "before:border-violet-300",
+    dot: "bg-violet-500",
+    badgeBg: "bg-slate-500 group-hover:bg-violet-600 group-[.is-active]:bg-violet-600",
     badgeShadow:
-      "shadow-[0_4px_12px_rgba(100,116,139,0.22)] group-hover:shadow-[0_4px_12px_rgba(2,132,199,0.30)] group-[.is-active]:shadow-[0_4px_12px_rgba(2,132,199,0.30)]",
+      "shadow-[0_4px_12px_rgba(100,116,139,0.22)] group-hover:shadow-[0_4px_12px_rgba(124,58,237,0.30)] group-[.is-active]:shadow-[0_4px_12px_rgba(124,58,237,0.30)]",
   },
   emerald: {
     baseText: "text-slate-500",
@@ -8839,7 +8839,7 @@ function SidebarActionTile({
   active,
   onClick,
   danger,
-  tone = "sky",
+  tone = "violet",
   badge,
 }: {
   icon: LucideIcon;
