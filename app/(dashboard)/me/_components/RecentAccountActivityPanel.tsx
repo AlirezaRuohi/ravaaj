@@ -54,43 +54,31 @@ const FILTERS: Array<{
   id: ActivityFilter;
   label: string;
   icon: LucideIcon;
-  active: string;
-  idle: string;
 }> = [
   {
     id: "all",
     label: "همه",
     icon: Activity,
-    active: "border-violet-700 bg-violet-700 text-white shadow-[0_10px_24px_rgba(109,40,217,0.22)]",
-    idle: "border-violet-100 bg-violet-50 text-violet-700 hover:border-violet-200 hover:bg-violet-100",
   },
   {
     id: "payment",
     label: "پرداخت‌ها",
     icon: CreditCard,
-    active: "border-emerald-600 bg-emerald-600 text-white shadow-[0_10px_24px_rgba(5,150,105,0.2)]",
-    idle: "border-emerald-100 bg-emerald-50 text-emerald-700 hover:border-emerald-200 hover:bg-emerald-100",
   },
   {
     id: "conversation",
     label: "گفت‌وگوها",
     icon: MessageCircle,
-    active: "border-fuchsia-600 bg-fuchsia-600 text-white shadow-[0_10px_24px_rgba(192,38,211,0.2)]",
-    idle: "border-fuchsia-100 bg-fuchsia-50 text-fuchsia-700 hover:border-fuchsia-200 hover:bg-fuchsia-100",
   },
   {
     id: "notification",
     label: "اعلان‌ها",
     icon: Bell,
-    active: "border-sky-600 bg-sky-600 text-white shadow-[0_10px_24px_rgba(2,132,199,0.2)]",
-    idle: "border-sky-100 bg-sky-50 text-sky-700 hover:border-sky-200 hover:bg-sky-100",
   },
   {
     id: "other",
     label: "سایر",
     icon: Heart,
-    active: "border-orange-500 bg-orange-500 text-white shadow-[0_10px_24px_rgba(249,115,22,0.2)]",
-    idle: "border-orange-100 bg-orange-50 text-orange-700 hover:border-orange-200 hover:bg-orange-100",
   },
 ];
 
@@ -293,8 +281,10 @@ export default function RecentAccountActivityPanel() {
                   aria-selected={active}
                   onClick={() => setFilter(item.id)}
                   className={cn(
-                    "inline-flex h-11 shrink-0 items-center gap-2 rounded-2xl border px-4 text-xs font-black transition duration-200",
-                    active ? item.active : item.idle,
+                    "inline-flex h-11 shrink-0 items-center gap-2 rounded-2xl border px-4 text-xs font-black transition duration-200 focus-visible:outline-none focus-visible:ring-4",
+                    active
+                      ? "border-violet-600 bg-violet-600 text-white shadow-none hover:border-violet-700 hover:bg-violet-700 focus-visible:ring-violet-200"
+                      : "border-slate-200 bg-slate-100 text-slate-600 shadow-none hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700 focus-visible:ring-slate-200",
                   )}
                 >
                   <Icon className="h-4 w-4" />
@@ -350,7 +340,7 @@ export default function RecentAccountActivityPanel() {
                     {index < filteredActivity.length - 1 ? (
                       <span
                         aria-hidden="true"
-                        className="pointer-events-none absolute -bottom-12 right-9 top-9 z-0 w-[3px] rounded-full bg-gradient-to-b from-violet-200 via-fuchsia-200 to-sky-200 shadow-[0_0_0_3px_rgba(255,255,255,0.9)] sm:-bottom-14 sm:right-11 sm:top-11"
+                        className="pointer-events-none absolute -bottom-12 right-9 top-9 z-0 w-px rounded-full bg-slate-200/90 sm:-bottom-14 sm:right-11 sm:top-11"
                       />
                     ) : null}
                     <span className={cn("relative z-10 grid h-10 w-10 shrink-0 place-items-center rounded-2xl ring-[5px] ring-white transition duration-200 group-hover:ring-violet-50 sm:h-12 sm:w-12", visual.soft, visual.text)}>
