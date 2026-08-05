@@ -154,11 +154,12 @@ function CampaignGridCard({ campaign }: { campaign: TrackedCampaign }) {
   const payment = latestSuccessfulPayment(campaign);
   const delivery = deliveryDisplay(payment);
   return (
-    <Link
-      href={campaign.detailHref}
-      aria-label={`مشاهده جزئیات حمایت از ${campaign.title}`}
-      className="group dashboard-card flex h-full min-w-0 flex-col overflow-hidden transition duration-200 hover:-translate-y-1 hover:border-violet-200 hover:shadow-[0_22px_55px_rgba(109,40,217,0.12)]"
-    >
+    <article className="group dashboard-card relative flex h-full min-w-0 flex-col overflow-hidden transition duration-200 hover:-translate-y-1 hover:border-violet-200 hover:shadow-[0_22px_55px_rgba(109,40,217,0.12)]">
+      <Link
+        href={campaign.detailHref}
+        aria-label={`مشاهده جزئیات حمایت از ${campaign.title}`}
+        className="absolute inset-0 z-10 rounded-[inherit] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600"
+      />
       <div className="relative aspect-[16/10] overflow-hidden bg-gradient-to-br from-violet-100 via-white to-fuchsia-50">
         {campaign.image ? (
           <RuntimeImage src={campaign.image} alt="" className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]" />
@@ -188,10 +189,16 @@ function CampaignGridCard({ campaign }: { campaign: TrackedCampaign }) {
         </div>
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-violet-50 pt-3">
           <span className={cn("rounded-full px-2.5 py-1 text-[9px] font-black", delivery.className)}>{delivery.label}</span>
-          <span className="inline-flex items-center gap-1 text-[10px] font-black text-violet-700">جزئیات حمایت <ArrowLeft className="h-3.5 w-3.5 transition group-hover:-translate-x-0.5" /></span>
+          <Link
+            href={campaign.detailHref}
+            className="relative z-20 inline-flex items-center gap-1 rounded-xl px-2 py-1 text-[10px] font-black text-violet-700 transition hover:bg-violet-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600"
+          >
+            جزئیات حمایت
+            <ArrowLeft className="h-3.5 w-3.5 transition group-hover:-translate-x-0.5" aria-hidden="true" />
+          </Link>
         </div>
       </div>
-    </Link>
+    </article>
   );
 }
 
@@ -199,11 +206,12 @@ function CampaignListCard({ campaign }: { campaign: TrackedCampaign }) {
   const payment = latestSuccessfulPayment(campaign);
   const delivery = deliveryDisplay(payment);
   return (
-    <Link
-      href={campaign.detailHref}
-      aria-label={`مشاهده جزئیات حمایت از ${campaign.title}`}
-      className="group dashboard-card grid min-w-0 gap-4 overflow-hidden p-3 transition duration-200 hover:-translate-y-0.5 hover:border-violet-200 hover:shadow-[0_18px_45px_rgba(109,40,217,0.1)] sm:grid-cols-[150px_minmax(0,1fr)_auto] sm:items-center sm:p-4"
-    >
+    <article className="group dashboard-card relative grid min-w-0 gap-4 overflow-hidden p-3 transition duration-200 hover:-translate-y-0.5 hover:border-violet-200 hover:shadow-[0_18px_45px_rgba(109,40,217,0.1)] sm:grid-cols-[150px_minmax(0,1fr)_auto] sm:items-center sm:p-4">
+      <Link
+        href={campaign.detailHref}
+        aria-label={`مشاهده جزئیات حمایت از ${campaign.title}`}
+        className="absolute inset-0 z-10 rounded-[inherit] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600"
+      />
       <div className="aspect-[16/10] overflow-hidden rounded-2xl bg-gradient-to-br from-violet-100 via-white to-fuchsia-50 sm:aspect-[4/3]">
         {campaign.image ? (
           <RuntimeImage src={campaign.image} alt="" className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]" />
@@ -225,8 +233,14 @@ function CampaignListCard({ campaign }: { campaign: TrackedCampaign }) {
           <span>آخرین فعالیت: <b className="text-slate-700">{faDate(campaign.lastActivityAt) || "—"}</b></span>
         </div>
       </div>
-      <span className="hidden h-11 items-center justify-center gap-2 rounded-2xl bg-violet-700 px-4 text-[11px] font-black text-white transition group-hover:bg-violet-800 sm:inline-flex">مشاهده جزئیات <ArrowLeft className="h-4 w-4" /></span>
-    </Link>
+      <Link
+        href={campaign.detailHref}
+        className="relative z-20 hidden h-11 items-center justify-center gap-2 rounded-2xl bg-violet-700 px-4 text-[11px] font-black text-white transition hover:bg-violet-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600 sm:inline-flex"
+      >
+        مشاهده جزئیات
+        <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+      </Link>
+    </article>
   );
 }
 

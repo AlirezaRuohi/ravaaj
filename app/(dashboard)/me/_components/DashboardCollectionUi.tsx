@@ -89,29 +89,29 @@ export function DashboardCollectionToolbar({
           <div className="inline-flex rounded-2xl bg-white p-1 ring-1 ring-violet-100" aria-label="نوع نمایش">
             <button
               type="button"
+              title="نمایش شبکه‌ای"
               aria-label="نمایش شبکه‌ای"
               aria-pressed={view === "grid"}
               onClick={() => onViewChange("grid")}
               className={classNames(
-                "inline-flex h-10 items-center gap-2 rounded-xl px-3 text-[11px] font-black transition",
+                "grid h-10 w-10 place-items-center rounded-xl transition",
                 view === "grid" ? "bg-violet-700 text-white shadow-sm" : "text-slate-500 hover:bg-violet-50 hover:text-violet-700",
               )}
             >
-              <LayoutGrid className="h-4 w-4" />
-              شبکه‌ای
+              <LayoutGrid className="h-4 w-4" aria-hidden="true" />
             </button>
             <button
               type="button"
+              title="نمایش خطی"
               aria-label="نمایش خطی"
               aria-pressed={view === "list"}
               onClick={() => onViewChange("list")}
               className={classNames(
-                "inline-flex h-10 items-center gap-2 rounded-xl px-3 text-[11px] font-black transition",
+                "grid h-10 w-10 place-items-center rounded-xl transition",
                 view === "list" ? "bg-violet-700 text-white shadow-sm" : "text-slate-500 hover:bg-violet-50 hover:text-violet-700",
               )}
             >
-              <Menu className="h-4 w-4" />
-              خطی
+              <Menu className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
         </div>
@@ -143,9 +143,8 @@ export function DashboardCollectionToolbar({
         </div>
       ) : null}
 
-      <div className="mt-3 flex items-center justify-between border-t border-violet-100 pt-3 text-[11px] font-bold text-slate-400">
+      <div className="mt-3 border-t border-violet-100 pt-3 text-[11px] font-bold text-slate-400">
         <span>{faNumber(resultCount)} {resultLabel}</span>
-        <span>{view === "grid" ? "نمایش شبکه‌ای" : "نمایش خطی"}</span>
       </div>
     </div>
   );
