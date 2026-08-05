@@ -8731,14 +8731,14 @@ function SidebarActionGrid({
           title="تنظیمات"
           active={activeView === "account"}
           onClick={onSelectSettings}
-          tone="violet"
+          tone="sky"
         />
         <SidebarActionTile
           icon={LifeBuoy}
           title="پشتیبانی"
           active={activeView === "support"}
           onClick={onSelectTickets}
-          tone="lavender"
+          tone="emerald"
           badge={badges.support}
         />
         <SidebarActionTile
@@ -8746,7 +8746,7 @@ function SidebarActionGrid({
           title="دعوت دوستان"
           active={activeView === "invite"}
           onClick={onSelectInvite}
-          tone="orchid"
+          tone="amber"
           badge={badges.invite}
         />
         <SidebarActionTile
@@ -8760,61 +8760,85 @@ function SidebarActionGrid({
   );
 }
 
-type SidebarActionTone = "violet" | "lavender" | "orchid";
+type SidebarActionTone = "sky" | "emerald" | "amber";
 
 const sidebarActionTones: Record<
   SidebarActionTone,
   {
     baseText: string;
+    baseBg: string;
+    baseBorder: string;
     hoverText: string;
     hoverBg: string;
+    hoverBorder: string;
     activeBg: string;
     iconBg: string;
     iconText: string;
+    iconShadow: string;
     wave: string;
     corner: string;
     cornerSoft: string;
     dot: string;
+    badgeBg: string;
+    badgeShadow: string;
   }
 > = {
-  violet: {
-    baseText: "text-slate-500",
-    hoverText: "hover:text-violet-700",
-    hoverBg: "hover:bg-violet-50/75",
-    activeBg: "is-active bg-violet-50/85 text-violet-700",
-    iconBg: "bg-slate-100 group-hover:bg-violet-100/75 group-[.is-active]:bg-violet-100/75",
-    iconText: "text-slate-600 group-hover:text-violet-600 group-[.is-active]:text-violet-600",
+  sky: {
+    baseText: "text-slate-600",
+    baseBg: "bg-sky-50/55",
+    baseBorder: "border-sky-100/90",
+    hoverText: "hover:text-sky-700",
+    hoverBg: "hover:bg-sky-50",
+    hoverBorder: "hover:border-sky-200",
+    activeBg: "is-active border-sky-200 bg-sky-100/80 text-sky-700",
+    iconBg: "bg-sky-100/85 group-hover:bg-white group-[.is-active]:bg-white",
+    iconText: "text-sky-600 group-hover:text-sky-700 group-[.is-active]:text-sky-700",
+    iconShadow: "group-hover:shadow-[0_10px_22px_rgba(2,132,199,0.14)] group-[.is-active]:shadow-[0_10px_22px_rgba(2,132,199,0.14)]",
     wave:
-      "bg-[linear-gradient(115deg,transparent_0%,transparent_38%,rgba(139,92,246,0)_43%,rgba(139,92,246,0.22)_49%,rgba(255,255,255,0.48)_52%,rgba(139,92,246,0.16)_56%,transparent_64%,transparent_100%)]",
-    corner: "border-violet-400",
-    cornerSoft: "before:border-violet-300",
-    dot: "bg-violet-500",
+      "bg-[linear-gradient(115deg,transparent_0%,transparent_38%,rgba(14,165,233,0)_43%,rgba(14,165,233,0.20)_49%,rgba(255,255,255,0.56)_52%,rgba(14,165,233,0.14)_56%,transparent_64%,transparent_100%)]",
+    corner: "border-sky-400",
+    cornerSoft: "before:border-sky-300",
+    dot: "bg-sky-500",
+    badgeBg: "bg-sky-600",
+    badgeShadow: "shadow-[0_4px_12px_rgba(2,132,199,0.30)]",
   },
-  lavender: {
-    baseText: "text-slate-500",
-    hoverText: "hover:text-violet-700",
-    hoverBg: "hover:bg-violet-50/75",
-    activeBg: "is-active bg-violet-50/85 text-violet-700",
-    iconBg: "bg-slate-100 group-hover:bg-violet-100/75 group-[.is-active]:bg-violet-100/75",
-    iconText: "text-slate-600 group-hover:text-violet-600 group-[.is-active]:text-violet-600",
+  emerald: {
+    baseText: "text-slate-600",
+    baseBg: "bg-emerald-50/55",
+    baseBorder: "border-emerald-100/90",
+    hoverText: "hover:text-emerald-700",
+    hoverBg: "hover:bg-emerald-50",
+    hoverBorder: "hover:border-emerald-200",
+    activeBg: "is-active border-emerald-200 bg-emerald-100/80 text-emerald-700",
+    iconBg: "bg-emerald-100/85 group-hover:bg-white group-[.is-active]:bg-white",
+    iconText: "text-emerald-600 group-hover:text-emerald-700 group-[.is-active]:text-emerald-700",
+    iconShadow: "group-hover:shadow-[0_10px_22px_rgba(5,150,105,0.14)] group-[.is-active]:shadow-[0_10px_22px_rgba(5,150,105,0.14)]",
     wave:
-      "bg-[linear-gradient(115deg,transparent_0%,transparent_38%,rgba(139,92,246,0)_43%,rgba(139,92,246,0.22)_49%,rgba(255,255,255,0.48)_52%,rgba(139,92,246,0.16)_56%,transparent_64%,transparent_100%)]",
-    corner: "border-violet-400",
-    cornerSoft: "before:border-violet-300",
-    dot: "bg-violet-500",
+      "bg-[linear-gradient(115deg,transparent_0%,transparent_38%,rgba(16,185,129,0)_43%,rgba(16,185,129,0.20)_49%,rgba(255,255,255,0.56)_52%,rgba(16,185,129,0.14)_56%,transparent_64%,transparent_100%)]",
+    corner: "border-emerald-400",
+    cornerSoft: "before:border-emerald-300",
+    dot: "bg-emerald-500",
+    badgeBg: "bg-emerald-600",
+    badgeShadow: "shadow-[0_4px_12px_rgba(5,150,105,0.30)]",
   },
-  orchid: {
-    baseText: "text-slate-500",
-    hoverText: "hover:text-violet-700",
-    hoverBg: "hover:bg-violet-50/75",
-    activeBg: "is-active bg-violet-50/85 text-violet-700",
-    iconBg: "bg-slate-100 group-hover:bg-violet-100/75 group-[.is-active]:bg-violet-100/75",
-    iconText: "text-slate-600 group-hover:text-violet-600 group-[.is-active]:text-violet-600",
+  amber: {
+    baseText: "text-slate-600",
+    baseBg: "bg-amber-50/60",
+    baseBorder: "border-amber-100",
+    hoverText: "hover:text-amber-800",
+    hoverBg: "hover:bg-amber-50",
+    hoverBorder: "hover:border-amber-200",
+    activeBg: "is-active border-amber-200 bg-amber-100/80 text-amber-800",
+    iconBg: "bg-amber-100/90 group-hover:bg-white group-[.is-active]:bg-white",
+    iconText: "text-amber-600 group-hover:text-amber-700 group-[.is-active]:text-amber-700",
+    iconShadow: "group-hover:shadow-[0_10px_22px_rgba(217,119,6,0.14)] group-[.is-active]:shadow-[0_10px_22px_rgba(217,119,6,0.14)]",
     wave:
-      "bg-[linear-gradient(115deg,transparent_0%,transparent_38%,rgba(139,92,246,0)_43%,rgba(139,92,246,0.22)_49%,rgba(255,255,255,0.48)_52%,rgba(139,92,246,0.16)_56%,transparent_64%,transparent_100%)]",
-    corner: "border-violet-400",
-    cornerSoft: "before:border-violet-300",
-    dot: "bg-violet-500",
+      "bg-[linear-gradient(115deg,transparent_0%,transparent_38%,rgba(245,158,11,0)_43%,rgba(245,158,11,0.21)_49%,rgba(255,255,255,0.58)_52%,rgba(245,158,11,0.15)_56%,transparent_64%,transparent_100%)]",
+    corner: "border-amber-400",
+    cornerSoft: "before:border-amber-300",
+    dot: "bg-amber-500",
+    badgeBg: "bg-amber-500",
+    badgeShadow: "shadow-[0_4px_12px_rgba(217,119,6,0.30)]",
   },
 };
 
@@ -8824,7 +8848,7 @@ function SidebarActionTile({
   active,
   onClick,
   danger,
-  tone = "violet",
+  tone = "sky",
   badge,
 }: {
   icon: LucideIcon;
@@ -8842,10 +8866,18 @@ function SidebarActionTile({
       type="button"
       onClick={onClick}
       className={cn(
-        "group relative flex h-[96px] w-full cursor-pointer flex-col items-start justify-between overflow-hidden rounded-[22px] border-0 bg-transparent p-3 text-right transition-all duration-300 ease-out",
+        "group relative flex h-[96px] w-full cursor-pointer flex-col items-start justify-between overflow-hidden rounded-[22px] border p-3 text-right transition-all duration-300 ease-out",
         danger
-          ? "text-rose-500 hover:-translate-y-0.5 hover:bg-rose-50/70 hover:text-rose-600 active:scale-[0.98]"
-          : cn(current.baseText, current.hoverBg, current.hoverText, "hover:-translate-y-0.5 active:scale-[0.98]"),
+          ? "border-rose-100 bg-rose-50/45 text-rose-500 hover:-translate-y-0.5 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 active:scale-[0.98]"
+          : cn(
+              current.baseText,
+              current.baseBg,
+              current.baseBorder,
+              current.hoverBg,
+              current.hoverBorder,
+              current.hoverText,
+              "hover:-translate-y-0.5 active:scale-[0.98]",
+            ),
         active && !danger && current.activeBg,
         active && danger && "is-active bg-rose-50/75 text-rose-600",
       )}
@@ -8853,7 +8885,12 @@ function SidebarActionTile({
       {badge ? (
         // هنگام فعال/هاورِ باکس، دایرهٔ اعلان با انیمیشن پایین‌تر و راست‌تر می‌رود
         // (به‌سمتِ مرکزِ باکس) تا حسِ زنده‌بودن بدهد.
-        <span className="absolute left-2.5 top-2.5 z-20 grid h-5 min-w-5 place-items-center rounded-full bg-rose-500 px-1 text-[10px] font-black text-white shadow-[0_4px_12px_rgba(244,63,94,0.35)] transition-all duration-300 ease-out group-hover:translate-x-2.5 group-hover:translate-y-2.5 group-hover:scale-110 group-[.is-active]:translate-x-2.5 group-[.is-active]:translate-y-2.5 group-[.is-active]:scale-110">
+        <span
+          className={cn(
+            "absolute left-2.5 top-2.5 z-20 grid h-5 min-w-5 place-items-center rounded-full px-1 text-[10px] font-black text-white transition-all duration-300 ease-out group-hover:translate-x-2.5 group-hover:translate-y-2.5 group-hover:scale-110 group-[.is-active]:translate-x-2.5 group-[.is-active]:translate-y-2.5 group-[.is-active]:scale-110",
+            danger ? "bg-rose-500 shadow-[0_4px_12px_rgba(244,63,94,0.35)]" : cn(current.badgeBg, current.badgeShadow),
+          )}
+        >
           {toFa(badge)}
         </span>
       ) : null}
@@ -8884,10 +8921,10 @@ function SidebarActionTile({
 
       <span
         className={cn(
-          "relative z-10 grid h-[37px] w-[37px] place-items-center rounded-[15px] transition-all duration-300 ease-out group-hover:-translate-y-0.5 group-hover:scale-[1.07] group-hover:-rotate-3 group-hover:shadow-[0_10px_20px_rgba(124,58,237,0.10)] group-[.is-active]:-translate-y-0.5 group-[.is-active]:scale-[1.07] group-[.is-active]:-rotate-3 group-[.is-active]:shadow-[0_10px_20px_rgba(124,58,237,0.10)]",
+          "relative z-10 grid h-[37px] w-[37px] place-items-center rounded-[15px] transition-all duration-300 ease-out group-hover:-translate-y-0.5 group-hover:scale-[1.07] group-hover:-rotate-3 group-[.is-active]:-translate-y-0.5 group-[.is-active]:scale-[1.07] group-[.is-active]:-rotate-3",
           danger
             ? "bg-rose-50 text-rose-500 group-hover:bg-rose-100/80"
-            : cn(current.iconBg, current.iconText),
+            : cn(current.iconBg, current.iconText, current.iconShadow),
         )}
       >
         <Icon className="h-5 w-5" strokeWidth={2.35} />
