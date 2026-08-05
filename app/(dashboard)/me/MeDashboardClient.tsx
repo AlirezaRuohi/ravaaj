@@ -7107,6 +7107,15 @@ function RemindersDashboardPanel() {
   );
 }
 
+type ReferralData = {
+  code: string;
+  successful: number;
+  pending: number;
+  creditEarned: number;
+  rewardPerInvite: number;
+  friends: Array<{ name: string; status: "joined" | "pending"; joinedAt: string }>;
+};
+
 function InviteFriendsDashboardPanel() {
   const [data, setData] = useState<ReferralData | null>(null);
   const [loading, setLoading] = useState(true);
