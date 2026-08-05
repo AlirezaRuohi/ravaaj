@@ -3,19 +3,24 @@
 import {
   Activity,
   Bell,
+  BellRing,
   ChevronLeft,
   CreditCard,
   Heart,
   Inbox,
+  Layers3,
   LifeBuoy,
+  List,
   MessageCircle,
   RefreshCw,
   Search,
   ShieldCheck,
+  WalletCards,
   type LucideIcon,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
+import { Paginator } from "./DashboardCollectionUi";
 
 type ActivityItem = {
   kind: string;
@@ -55,32 +60,14 @@ const FILTERS: Array<{
   label: string;
   icon: LucideIcon;
 }> = [
-  {
-    id: "all",
-    label: "همه",
-    icon: Activity,
-  },
-  {
-    id: "payment",
-    label: "پرداخت‌ها",
-    icon: CreditCard,
-  },
-  {
-    id: "conversation",
-    label: "گفت‌وگوها",
-    icon: MessageCircle,
-  },
-  {
-    id: "notification",
-    label: "اعلان‌ها",
-    icon: Bell,
-  },
-  {
-    id: "other",
-    label: "سایر",
-    icon: Heart,
-  },
+  { id: "all", label: "همه", icon: List },
+  { id: "payment", label: "پرداخت‌ها", icon: WalletCards },
+  { id: "conversation", label: "گفت‌وگوها", icon: MessageCircle },
+  { id: "notification", label: "اعلان‌ها", icon: BellRing },
+  { id: "other", label: "سایر", icon: Layers3 },
 ];
+
+const ACTIVITY_PAGE_SIZE = 6;
 
 function cn(...classes: Array<string | false | null | undefined>) {
   return classes.filter(Boolean).join(" ");
@@ -149,6 +136,7 @@ export default function RecentAccountActivityPanel() {
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<ActivityFilter>("all");
+  const [page, setPage] = useState(1);
   const [reloadVersion, setReloadVersion] = useState(0);
 
   useEffect(() => {
@@ -168,11 +156,13 @@ export default function RecentAccountActivityPanel() {
           if (!active) return;
           setMetrics({ ...EMPTY_METRICS, ...(payload.metrics ?? {}) });
           setActivity(Array.isArray(payload.activity) ? payload.activity : []);
+          setPage(1);
         })
         .catch(() => {
           if (!active) return;
           setMetrics(EMPTY_METRICS);
           setActivity([]);
+          setPage(1);
           setError("فعالیت‌ها دریافت نشدند. اتصال را بررسی کن و دوباره تلاش کن.");
         })
         .finally(() => {
@@ -194,6 +184,11 @@ export default function RecentAccountActivityPanel() {
       return normalizeSearch(`${item.title} ${item.detail}`).includes(normalizedQuery);
     });
   }, [activity, filter, query]);
+
+  const pageCount = Math.max(1, Math.ceil(filteredActivity.length / ACTIVITY_PAGE_SIZE));
+  const safePage = Math.min(page, pageCount);
+  const pageStart = (safePage - 1) * ACTIVITY_PAGE_SIZE;
+  const visibleActivity = filteredActivity.slice(pageStart, pageStart + ACTIVITY_PAGE_SIZE);
 
   const summary = [
     { label: "اتفاق‌های امروز", value: metrics.todayCount, icon: Activity },
@@ -263,7 +258,10 @@ export default function RecentAccountActivityPanel() {
             <Search className="pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
               value={query}
-              onChange={(event) => setQuery(event.target.value)}
+              onChange={(event) => {
+                setQuery(event.target.value);
+                setPage(1);
+              }}
               placeholder="جست‌وجو در فعالیت‌ها..."
               className="h-12 w-full rounded-2xl border border-violet-100 bg-white pr-11 pl-4 text-sm font-bold text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-violet-300 focus:ring-4 focus:ring-violet-100"
             />
@@ -279,15 +277,27 @@ export default function RecentAccountActivityPanel() {
                   type="button"
                   role="tab"
                   aria-selected={active}
-                  onClick={() => setFilter(item.id)}
+                  onClick={() => {
+                    setFilter(item.id);
+                    setPage(1);
+                  }}
                   className={cn(
-                    "inline-flex h-11 shrink-0 items-center gap-2 rounded-2xl border px-4 text-xs font-black transition duration-200 focus-visible:outline-none focus-visible:ring-4",
+                    "group inline-flex h-11 shrink-0 items-center gap-2 rounded-2xl border px-3.5 text-xs font-black transition duration-200",
                     active
-                      ? "border-violet-600 bg-violet-600 text-white shadow-none hover:border-violet-700 hover:bg-violet-700 focus-visible:ring-violet-200"
-                      : "border-slate-200 bg-slate-100 text-slate-600 shadow-none hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700 focus-visible:ring-slate-200",
+                      ? "border-violet-700 bg-violet-700 text-white shadow-sm"
+                      : "border-slate-200 bg-slate-50 text-slate-600 hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700",
                   )}
                 >
-                  <Icon className="h-4 w-4" />
+                  <span
+                    className={cn(
+                      "grid h-7 w-7 shrink-0 place-items-center rounded-xl transition duration-200",
+                      active
+                        ? "bg-white/15 text-white"
+                        : "bg-white text-slate-500 ring-1 ring-slate-200 group-hover:text-violet-700 group-hover:ring-violet-200",
+                    )}
+                  >
+                    <Icon className="h-4 w-4" aria-hidden="true" />
+                  </span>
                   {item.label}
                 </button>
               );
@@ -327,51 +337,60 @@ export default function RecentAccountActivityPanel() {
               </p>
             </div>
           ) : (
-            <div className="relative space-y-3">
-              {filteredActivity.map((item, index) => {
-                const visual = activityVisual(item.kind);
-                const Icon = visual.icon;
-                const actionable = Boolean(item.href || (item.kind === "payment" && item.orderCode));
-                return (
-                  <article
-                    key={`${item.kind}-${item.createdAt}-${index}`}
-                    className="group relative isolate flex items-start gap-3 rounded-3xl border border-violet-100 bg-white p-4 text-right shadow-[0_8px_24px_rgba(76,29,149,0.035)] transition duration-200 hover:border-violet-200 hover:bg-violet-50 hover:shadow-[0_14px_34px_rgba(76,29,149,0.08)] sm:p-5"
-                  >
-                    {index < filteredActivity.length - 1 ? (
-                      <span
-                        aria-hidden="true"
-                        className="pointer-events-none absolute -bottom-12 right-9 top-9 z-0 w-px rounded-full bg-slate-200/90 sm:-bottom-14 sm:right-11 sm:top-11"
-                      />
-                    ) : null}
-                    <span className={cn("relative z-10 grid h-10 w-10 shrink-0 place-items-center rounded-2xl ring-[5px] ring-white transition duration-200 group-hover:ring-violet-50 sm:h-12 sm:w-12", visual.soft, visual.text)}>
-                      <Icon className="h-5 w-5" />
-                    </span>
-                    <div className="relative z-10 min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="text-sm font-black text-slate-900">{item.title}</h3>
-                        <span className={cn("rounded-full px-2.5 py-1 text-[10px] font-black", visual.soft, visual.text)}>
-                          {visual.label}
-                        </span>
+            <>
+              <div className="relative isolate space-y-3">
+                {visibleActivity.length > 1 ? (
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute bottom-10 right-9 top-10 z-0 w-px bg-slate-200 sm:bottom-12 sm:right-11 sm:top-12"
+                  />
+                ) : null}
+                {visibleActivity.map((item, index) => {
+                  const visual = activityVisual(item.kind);
+                  const Icon = visual.icon;
+                  const actionable = Boolean(item.href || (item.kind === "payment" && item.orderCode));
+                  return (
+                    <article
+                      key={`${item.kind}-${item.createdAt}-${pageStart + index}`}
+                      className="group relative z-10 flex items-start gap-3 rounded-3xl border border-violet-100 bg-white p-4 text-right shadow-[0_8px_24px_rgba(76,29,149,0.035)] transition duration-200 hover:border-violet-200 hover:bg-violet-50 hover:shadow-[0_14px_34px_rgba(76,29,149,0.08)] sm:p-5"
+                    >
+                      <span className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-2xl ring-[5px] ring-white transition duration-200 group-hover:ring-violet-50 sm:h-12 sm:w-12", visual.soft, visual.text)}>
+                        <Icon className="h-5 w-5" />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h3 className="text-sm font-black text-slate-900">{item.title}</h3>
+                          <span className={cn("rounded-full px-2.5 py-1 text-[10px] font-black", visual.soft, visual.text)}>
+                            {visual.label}
+                          </span>
+                        </div>
+                        {item.detail ? (
+                          <p className="mt-2 line-clamp-2 text-xs font-bold leading-6 text-slate-500">{item.detail}</p>
+                        ) : null}
+                        <p className="mt-2 text-[11px] font-bold text-slate-400">{faDate(item.createdAt)}</p>
                       </div>
-                      {item.detail ? (
-                        <p className="mt-2 line-clamp-2 text-xs font-bold leading-6 text-slate-500">{item.detail}</p>
+                      {actionable ? (
+                        <button
+                          type="button"
+                          onClick={() => openActivity(item)}
+                          className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-white text-violet-700 ring-1 ring-violet-100 transition hover:bg-violet-100"
+                          aria-label={`مشاهده ${item.title}`}
+                        >
+                          <ChevronLeft className="h-4 w-4" />
+                        </button>
                       ) : null}
-                      <p className="mt-2 text-[11px] font-bold text-slate-400">{faDate(item.createdAt)}</p>
-                    </div>
-                    {actionable ? (
-                      <button
-                        type="button"
-                        onClick={() => openActivity(item)}
-                        className="relative z-10 grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-white text-violet-700 ring-1 ring-violet-100 transition hover:bg-violet-100"
-                        aria-label={`مشاهده ${item.title}`}
-                      >
-                        <ChevronLeft className="h-4 w-4" />
-                      </button>
-                    ) : null}
-                  </article>
-                );
-              })}
-            </div>
+                    </article>
+                  );
+                })}
+              </div>
+              <Paginator
+                page={safePage}
+                pageCount={pageCount}
+                onChange={setPage}
+                total={filteredActivity.length}
+                perPage={ACTIVITY_PAGE_SIZE}
+              />
+            </>
           )}
         </div>
       </div>
