@@ -312,17 +312,21 @@ function campaignHasDeliveryInProgress(campaign: TrackedCampaign) {
 }
 
 function CampaignTrackingDashboardPanel() {
-  const returnStateRef = useRef(readTrackingReturnState());
+  const returnStateRef = useRef<ReturnType<typeof readTrackingReturnState> | null>(null);
   const [campaigns, setCampaigns] = useState<TrackedCampaign[] | null>(null);
-  const [query, setQuery] = useState(returnStateRef.current.query);
-  const [activeTab, setActiveTab] = useState<CampaignTrackingTab>(returnStateRef.current.tab);
+  const [query, setQuery] = useState("");
+  const [activeTab, setActiveTab] = useState<CampaignTrackingTab>("all");
   const [view, setView] = usePersistentCollectionView("rawag-supported-campaign-layout");
   const restoredPageRef = useRef(false);
 
   useEffect(() => {
-    const requestedView = returnStateRef.current.view;
-    if (!requestedView || requestedView === view) return;
-    return scheduleEffectTask(() => setView(requestedView));
+    const returnState = readTrackingReturnState();
+    returnStateRef.current = returnState;
+    return scheduleEffectTask(() => {
+      setQuery(returnState.query);
+      setActiveTab(returnState.tab);
+      if (returnState.view && returnState.view !== view) setView(returnState.view);
+    });
   }, []);
 
   useEffect(() => {
@@ -380,7 +384,7 @@ function CampaignTrackingDashboardPanel() {
   useEffect(() => {
     if (campaigns === null || restoredPageRef.current) return;
     restoredPageRef.current = true;
-    const requestedPage = returnStateRef.current.page;
+    const requestedPage = returnStateRef.current?.page ?? 1;
     if (requestedPage <= 1) return;
     return scheduleEffectTask(() => collection.setPage(requestedPage));
   }, [campaigns]);
