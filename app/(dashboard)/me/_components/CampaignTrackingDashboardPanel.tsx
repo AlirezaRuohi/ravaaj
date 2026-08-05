@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
   Bell,
@@ -14,6 +14,7 @@ import {
 
 import { RuntimeImage } from "@/components/media/RuntimeImage";
 import type { TrackedCampaign, TrackedCampaignPayment } from "@/lib/campaign-tracking-types";
+import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import { DashboardCollectionToolbar, Paginator, usePaginated, usePersistentCollectionView, type DashboardCollectionView } from "./DashboardCollectionUi";
 
 type Tone = "violet" | "emerald" | "sky" | "orange" | "rose" | "slate";
@@ -88,6 +89,56 @@ function latestSuccessfulPayment(campaign: TrackedCampaign) {
   return campaign.myPayments.find((payment) => payment.success) ?? null;
 }
 
+function readTrackingReturnState(): {
+  tab: CampaignTrackingTab;
+  query: string;
+  view: DashboardCollectionView | null;
+  page: number;
+} {
+  if (typeof window === "undefined") {
+    return { tab: "all" as CampaignTrackingTab, query: "", view: null as DashboardCollectionView | null, page: 1 };
+  }
+  const params = new URLSearchParams(window.location.search);
+  const requestedTab = params.get("trackingTab");
+  const tab: CampaignTrackingTab = requestedTab === "supported" || requestedTab === "following" || requestedTab === "delivery"
+    ? requestedTab
+    : "all";
+  const requestedView = params.get("trackingView");
+  const view = requestedView === "grid" || requestedView === "list" ? requestedView : null;
+  const requestedPage = Number(params.get("trackingPage"));
+  return {
+    tab,
+    query: params.get("trackingQuery") ?? "",
+    view,
+    page: Number.isInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1,
+  };
+}
+
+function buildTrackingReturnHref({
+  tab,
+  query,
+  view,
+  page,
+}: {
+  tab: CampaignTrackingTab;
+  query: string;
+  view: DashboardCollectionView;
+  page: number;
+}) {
+  const params = new URLSearchParams({
+    view: "campaign-tracking",
+    trackingTab: tab,
+    trackingView: view,
+    trackingPage: String(page),
+  });
+  if (query.trim()) params.set("trackingQuery", query.trim());
+  return `/me?${params.toString()}`;
+}
+
+function detailHrefWithReturn(detailHref: string, returnHref: string) {
+  return `${detailHref}?returnTo=${encodeURIComponent(returnHref)}`;
+}
+
 function TabPageHeader() {
   return (
     <section className="dashboard-card dashboard-panel-enter overflow-hidden p-4 sm:p-5 xl:p-6">
@@ -150,13 +201,13 @@ function CampaignProgress({ campaign, compact = false }: { campaign: TrackedCamp
   );
 }
 
-function CampaignGridCard({ campaign }: { campaign: TrackedCampaign }) {
+function CampaignGridCard({ campaign, detailHref }: { campaign: TrackedCampaign; detailHref: string }) {
   const payment = latestSuccessfulPayment(campaign);
   const delivery = deliveryDisplay(payment);
   return (
     <article className="group dashboard-card relative flex h-full min-w-0 flex-col overflow-hidden transition duration-200 hover:-translate-y-1 hover:border-violet-200 hover:shadow-[0_22px_55px_rgba(109,40,217,0.12)]">
       <Link
-        href={campaign.detailHref}
+        href={detailHref}
         aria-label={`مشاهده جزئیات حمایت از ${campaign.title}`}
         className="absolute inset-0 z-10 rounded-[inherit] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600"
       />
@@ -190,7 +241,7 @@ function CampaignGridCard({ campaign }: { campaign: TrackedCampaign }) {
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-violet-50 pt-3">
           <span className={cn("rounded-full px-2.5 py-1 text-[9px] font-black", delivery.className)}>{delivery.label}</span>
           <Link
-            href={campaign.detailHref}
+            href={detailHref}
             className="relative z-20 inline-flex items-center gap-1 rounded-xl px-2 py-1 text-[10px] font-black text-violet-700 transition hover:bg-violet-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600"
           >
             جزئیات حمایت
@@ -202,13 +253,13 @@ function CampaignGridCard({ campaign }: { campaign: TrackedCampaign }) {
   );
 }
 
-function CampaignListCard({ campaign }: { campaign: TrackedCampaign }) {
+function CampaignListCard({ campaign, detailHref }: { campaign: TrackedCampaign; detailHref: string }) {
   const payment = latestSuccessfulPayment(campaign);
   const delivery = deliveryDisplay(payment);
   return (
     <article className="group dashboard-card relative grid min-w-0 gap-4 overflow-hidden p-3 transition duration-200 hover:-translate-y-0.5 hover:border-violet-200 hover:shadow-[0_18px_45px_rgba(109,40,217,0.1)] sm:grid-cols-[150px_minmax(0,1fr)_auto] sm:items-center sm:p-4">
       <Link
-        href={campaign.detailHref}
+        href={detailHref}
         aria-label={`مشاهده جزئیات حمایت از ${campaign.title}`}
         className="absolute inset-0 z-10 rounded-[inherit] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600"
       />
@@ -234,7 +285,7 @@ function CampaignListCard({ campaign }: { campaign: TrackedCampaign }) {
         </div>
       </div>
       <Link
-        href={campaign.detailHref}
+        href={detailHref}
         className="relative z-20 hidden h-11 items-center justify-center gap-2 rounded-2xl bg-violet-700 px-4 text-[11px] font-black text-white transition hover:bg-violet-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600 sm:inline-flex"
       >
         مشاهده جزئیات
@@ -261,10 +312,18 @@ function campaignHasDeliveryInProgress(campaign: TrackedCampaign) {
 }
 
 function CampaignTrackingDashboardPanel() {
+  const returnStateRef = useRef(readTrackingReturnState());
   const [campaigns, setCampaigns] = useState<TrackedCampaign[] | null>(null);
-  const [query, setQuery] = useState("");
-  const [activeTab, setActiveTab] = useState<CampaignTrackingTab>("all");
+  const [query, setQuery] = useState(returnStateRef.current.query);
+  const [activeTab, setActiveTab] = useState<CampaignTrackingTab>(returnStateRef.current.tab);
   const [view, setView] = usePersistentCollectionView("rawag-supported-campaign-layout");
+  const restoredPageRef = useRef(false);
+
+  useEffect(() => {
+    const requestedView = returnStateRef.current.view;
+    if (!requestedView || requestedView === view) return;
+    return scheduleEffectTask(() => setView(requestedView));
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -311,6 +370,20 @@ function CampaignTrackingDashboardPanel() {
   }, [activeTab, list, query]);
   const perPage = view === "grid" ? 9 : 8;
   const collection = usePaginated(filteredCampaigns, perPage);
+  const returnHref = useMemo(() => buildTrackingReturnHref({
+    tab: activeTab,
+    query,
+    view,
+    page: collection.page,
+  }), [activeTab, collection.page, query, view]);
+
+  useEffect(() => {
+    if (campaigns === null || restoredPageRef.current) return;
+    restoredPageRef.current = true;
+    const requestedPage = returnStateRef.current.page;
+    if (requestedPage <= 1) return;
+    return scheduleEffectTask(() => collection.setPage(requestedPage));
+  }, [campaigns]);
 
   function changeTab(nextTab: string) {
     setActiveTab(nextTab as CampaignTrackingTab);
@@ -375,11 +448,11 @@ function CampaignTrackingDashboardPanel() {
           <>
             {view === "grid" ? (
               <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-                {collection.pageItems.map((campaign) => <CampaignGridCard key={campaign.slug} campaign={campaign} />)}
+                {collection.pageItems.map((campaign) => <CampaignGridCard key={campaign.slug} campaign={campaign} detailHref={detailHrefWithReturn(campaign.detailHref, returnHref)} />)}
               </div>
             ) : (
               <div className="space-y-3">
-                {collection.pageItems.map((campaign) => <CampaignListCard key={campaign.slug} campaign={campaign} />)}
+                {collection.pageItems.map((campaign) => <CampaignListCard key={campaign.slug} campaign={campaign} detailHref={detailHrefWithReturn(campaign.detailHref, returnHref)} />)}
               </div>
             )}
             <Paginator page={collection.page} pageCount={collection.pageCount} onChange={collection.setPage} total={collection.total} perPage={perPage} />

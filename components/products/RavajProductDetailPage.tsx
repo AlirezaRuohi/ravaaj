@@ -1254,6 +1254,18 @@ function DiscussionsTab({ discussions, slug, onDiscussionAdded, onDiscussionRemo
     setOpenReplyComposer(null);
   }), [discussions]);
 
+  useEffect(() => {
+    if (!highlightId) return;
+    return scheduleEffectTask(() => {
+      window.requestAnimationFrame(() => {
+        document.getElementById(`discussion-${highlightId}`)?.scrollIntoView({
+          behavior: "smooth",
+          block: "center",
+        });
+      });
+    });
+  }, [highlightId, localDiscussions.length]);
+
   const getDiscussionKey = (discussion: Discussion) => discussion.id ?? `${discussion.user}-${discussion.time}-${discussion.question}`;
 
   const discussionTags = useMemo(() => defaultDiscussionTags, [defaultDiscussionTags]);

@@ -14,14 +14,35 @@ export async function GET() {
   const grouped = await listUserInteractions(userId);
 
   const reminderRows = await prisma.launchReminder.findMany({
-    where: { userId },
-    select: { launchKey: true, createdAt: true },
+    where: { userId, status: { in: ["active", "retry", "processing"] } },
+    select: { launchKey: true, status: true, createdAt: true },
     orderBy: { createdAt: "desc" },
   });
-  const reminders = reminderRows.map((row) => ({
-    launchKey: row.launchKey,
-    createdAt: row.createdAt.toISOString(),
-  }));
+  const reminderProducts = reminderRows.length
+    ? await prisma.product.findMany({
+        where: { slug: { in: reminderRows.map((row) => row.launchKey) } },
+        select: { slug: true, title: true, tagline: true, coverImage: true, metadata: true },
+      })
+    : [];
+  const productsBySlug = new Map(reminderProducts.map((product) => [product.slug, product]));
+  const reminders = reminderRows.map((row) => {
+    const product = productsBySlug.get(row.launchKey);
+    const metadata = product?.metadata && typeof product.metadata === "object" && !Array.isArray(product.metadata)
+      ? product.metadata as Record<string, unknown>
+      : {};
+    const rawLaunchAt = typeof metadata.launchAt === "string" ? metadata.launchAt : null;
+    const launchAt = rawLaunchAt && Number.isFinite(new Date(rawLaunchAt).getTime()) ? rawLaunchAt : null;
+    return {
+      launchKey: row.launchKey,
+      title: product?.title ?? row.launchKey,
+      subtitle: product?.tagline ?? null,
+      cover: product?.coverImage ?? null,
+      href: `/products/${encodeURIComponent(row.launchKey)}`,
+      launchAt,
+      status: row.status,
+      createdAt: row.createdAt.toISOString(),
+    };
+  });
 
   return NextResponse.json({
     saved: grouped.save,

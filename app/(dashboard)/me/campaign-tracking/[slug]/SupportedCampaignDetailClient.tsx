@@ -14,7 +14,6 @@ import {
   Copy,
   ExternalLink,
   Gift,
-  LayoutDashboard,
   MapPin,
   MessageCircle,
   PackageCheck,
@@ -271,8 +270,10 @@ function PaymentCard({
 
 export default function SupportedCampaignDetailClient({
   initialCampaign,
+  returnHref,
 }: {
   initialCampaign: TrackedCampaign;
+  returnHref: string;
 }) {
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const [showAllUpdates, setShowAllUpdates] = useState(false);
@@ -297,7 +298,7 @@ export default function SupportedCampaignDetailClient({
       <header className="sticky top-0 z-40 border-b border-violet-100/80 bg-white/90 backdrop-blur-2xl">
         <div className="mx-auto flex min-h-16 w-full max-w-[1500px] items-center justify-between gap-3 px-3 sm:px-5 md:px-6 xl:px-8">
           <div className="flex min-w-0 items-center gap-3">
-            <Link href="/me?view=campaign-tracking" aria-label="بازگشت به همراهی‌های حمایت‌شده" className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-violet-50 ring-1 ring-violet-100 transition hover:bg-violet-100">
+            <Link href={returnHref} replace aria-label="بازگشت به همان صفحه پیگیری‌های همراهی" className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-violet-50 ring-1 ring-violet-100 transition hover:bg-violet-100">
               <Image src="/icons/ravaj.svg" alt="" width={34} height={34} unoptimized className="h-8 w-8 object-contain" />
             </Link>
             <div className="min-w-0 text-right">
@@ -306,8 +307,7 @@ export default function SupportedCampaignDetailClient({
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-2">
-            <Link href="/me" className="hidden h-10 items-center gap-2 rounded-2xl border border-violet-100 bg-white px-3 text-[11px] font-black text-slate-600 transition hover:bg-violet-50 hover:text-violet-700 sm:inline-flex"><LayoutDashboard className="h-4 w-4" /> داشبورد</Link>
-            <Link href="/me?view=campaign-tracking" className="inline-flex h-10 items-center gap-1.5 rounded-2xl bg-violet-700 px-3.5 text-[11px] font-black text-white transition hover:bg-violet-800">همراهی‌های من <ArrowLeft className="h-4 w-4" /></Link>
+            <Link href={returnHref} replace className="inline-flex h-10 items-center gap-1.5 rounded-2xl bg-violet-700 px-3.5 text-[11px] font-black text-white transition hover:bg-violet-800">بازگشت به پیگیری‌ها <ArrowLeft className="h-4 w-4" /></Link>
           </div>
         </div>
       </header>

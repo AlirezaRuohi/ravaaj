@@ -419,6 +419,18 @@ export function CampaignDiscussions({ slug, isOwner = false, initialClosed = fal
     if (id) setHighlightId(id);
   }), [slug]);
 
+  useEffect(() => {
+    if (!highlightId || loading) return;
+    return scheduleEffectTask(() => {
+      window.requestAnimationFrame(() => {
+        document.getElementById(`discussion-${highlightId}`)?.scrollIntoView({
+          behavior: "smooth",
+          block: "center",
+        });
+      });
+    });
+  }, [highlightId, items.length, loading]);
+
   const loadMoreDiscussions = async () => {
     if (!nextCursor || loadingMore) return;
     setLoadingMore(true);

@@ -140,7 +140,16 @@ const WalletTransactionsReceiptPanel = dynamic(
 );
 
 // Shared dashboard types and helpers retained in the shell because other lazy panels use them.
-type ReminderItem = { launchKey: string; createdAt: string };
+type ReminderItem = {
+  launchKey: string;
+  title: string;
+  subtitle: string | null;
+  cover: string | null;
+  href: string;
+  launchAt: string | null;
+  status: string;
+  createdAt: string;
+};
 const REVIEW_STATUS_LABEL: Record<string, string> = {
   approved: "تأییدشده",
   published: "منتشرشده",
@@ -7037,21 +7046,22 @@ function FollowingDashboardPanel() {
 
 function RemindersDashboardPanel() {
   const { data, loading, removeReminder } = useMyInteractions();
-  const [confirm, setConfirm] = useState<string | null>(null);
+  const [confirm, setConfirm] = useState<ReminderItem | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [view, setView] = usePersistentCollectionView("rawag-dashboard-reminders-view");
   const filteredReminders = useMemo(() => {
     const normalizedQuery = query.trim().toLocaleLowerCase("fa-IR");
     if (!normalizedQuery) return data.reminders;
-    return data.reminders.filter((reminder) => reminder.launchKey.toLocaleLowerCase("fa-IR").includes(normalizedQuery));
+    return data.reminders.filter((reminder) => [reminder.title, reminder.subtitle ?? "", reminder.launchKey]
+      .some((value) => value.toLocaleLowerCase("fa-IR").includes(normalizedQuery)));
   }, [data.reminders, query]);
   const perPage = view === "grid" ? 9 : 8;
   const collection = usePaginated(filteredReminders, perPage);
 
   const doDelete = () => {
     if (!confirm) return;
-    const key = confirm;
+    const key = confirm.launchKey;
     setConfirm(null);
     setRemoving(key);
     window.setTimeout(() => {
@@ -7062,13 +7072,36 @@ function RemindersDashboardPanel() {
 
   return (
     <div className="dashboard-panel-enter space-y-5">
-      <TabPageHeader eyebrow="پیگیری‌های من" title="یادآوری‌های لانچ" subtitle="لانچ‌هایی که برایشان یادآوری گذاشته‌ای؛ با جست‌وجو و نوع نمایش دلخواه مدیریتشان کن." icon={CalendarCheck} />
-      <DashboardMetricCards items={[{ label: "یادآوری فعال", value: toFa(data.reminders.length), detail: "یادآوری‌های لانچ تو", icon: CalendarCheck, tone: "orange" }]} />
-      <SectionShell title="یادآوری‌های لانچ" subtitle="همه یادآوری‌ها در تب «همه» نمایش داده می‌شوند." action="" icon={CalendarCheck}>
+      <TabPageHeader
+        eyebrow="اطلاع‌رسانی رونمایی"
+        title="یادآوری‌های لانچ"
+        subtitle="برای محصولاتی که هنوز رونمایی نشده‌اند یادآوری فعال کن تا پس از انتشار رسمی، یک پیامک اطلاع‌رسانی به شماره تأییدشده حسابت ارسال شود."
+        icon={CalendarCheck}
+      />
+      <DashboardMetricCards items={[{ label: "یادآوری فعال", value: toFa(data.reminders.length), detail: "اعلان یک‌باره برای رونمایی‌های آینده", icon: CalendarCheck, tone: "orange" }]} />
+
+      <section className="dashboard-card overflow-hidden p-4 sm:p-5">
+        <div className="flex items-start gap-3 text-right">
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-violet-50 text-violet-700"><Bell className="h-5 w-5" /></span>
+          <div className="min-w-0">
+            <h2 className="text-base font-black text-slate-950">یادآوری لانچ دقیقاً چه کاری انجام می‌دهد؟</h2>
+            <p className="mt-2 text-xs font-bold leading-7 text-slate-500">
+              وقتی محصول در زمان اعلام‌شده به‌صورت عمومی رونمایی شود، رواج یک پیامک شامل نام محصول و لینک صفحه آن برای شماره تأییدشده حساب تو می‌فرستد. این یادآوری فقط برای اطلاع‌رسانی است؛ رزرو، خرید یا تعهد پرداخت نیست و تا پیش از ارسال می‌توانی هر زمان آن را لغو کنی.
+            </p>
+          </div>
+        </div>
+        <div className="mt-4 grid gap-2 sm:grid-cols-3">
+          <div className="rounded-2xl bg-violet-50/60 p-3 text-right"><p className="text-[10px] font-black text-violet-700">زمان ارسال</p><p className="mt-1 text-[11px] font-bold leading-6 text-slate-500">پس از رونمایی رسمی و عمومی محصول</p></div>
+          <div className="rounded-2xl bg-sky-50/70 p-3 text-right"><p className="text-[10px] font-black text-sky-700">روش اطلاع‌رسانی</p><p className="mt-1 text-[11px] font-bold leading-6 text-slate-500">یک پیامک به شماره تأییدشده حساب</p></div>
+          <div className="rounded-2xl bg-emerald-50/70 p-3 text-right"><p className="text-[10px] font-black text-emerald-700">کنترل کامل</p><p className="mt-1 text-[11px] font-bold leading-6 text-slate-500">لغو رایگان یادآوری پیش از ارسال</p></div>
+        </div>
+      </section>
+
+      <SectionShell title="رونمایی‌های در انتظار" subtitle="محصولاتی که برای زمان رونمایی آن‌ها پیامک یادآوری فعال کرده‌ای." action="" icon={CalendarCheck}>
         <DashboardCollectionToolbar
           query={query}
           onQueryChange={(nextQuery) => { setQuery(nextQuery); collection.setPage(1); }}
-          searchPlaceholder="جست‌وجو در یادآوری‌های لانچ…"
+          searchPlaceholder="جست‌وجو در نام محصول یا عنوان رونمایی…"
           tabs={[{ value: "all", label: "همه", count: data.reminders.length }]}
           activeTab="all"
           view={view}
@@ -7079,30 +7112,43 @@ function RemindersDashboardPanel() {
         {loading ? (
           view === "grid" ? <CardGridSkeleton count={6} /> : <CardGridSkeleton count={4} compact />
         ) : filteredReminders.length === 0 ? (
-          <p className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-8 text-center text-sm font-bold text-slate-400">{data.reminders.length ? "یادآوری‌ای مطابق جست‌وجو پیدا نشد." : "هنوز یادآوری لانچی فعال نکرده‌ای."}</p>
+          <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-8 text-center">
+            <p className="text-sm font-black text-slate-600">{data.reminders.length ? "یادآوری‌ای مطابق جست‌وجو پیدا نشد." : "هنوز برای رونمایی محصولی یادآوری فعال نکرده‌ای."}</p>
+            {!data.reminders.length ? <p className="mt-2 text-xs font-bold leading-6 text-slate-400">در بخش رونمایی‌های آینده، دکمه «یادآوری لانچ» را بزن تا زمان انتشار محصول را از دست ندهی.</p> : null}
+          </div>
         ) : (
           <>
             <div className={view === "grid" ? "grid gap-3 sm:grid-cols-2 xl:grid-cols-3" : "space-y-3"}>
-              {collection.pageItems.map((reminder, index) => (
-                <div key={`${reminder.launchKey}-${index}`} className={cn(
-                  "group relative border border-orange-100 bg-orange-50/50 transition-all duration-200 ease-out",
-                  view === "grid" ? "flex min-h-[120px] flex-col rounded-3xl p-4" : "flex items-center gap-3 rounded-2xl p-4",
+              {collection.pageItems.map((reminder) => (
+                <article key={reminder.launchKey} className={cn(
+                  "group relative overflow-hidden border border-orange-100 bg-orange-50/45 transition-all duration-200 ease-out",
+                  view === "grid" ? "flex min-h-[190px] flex-col rounded-3xl p-4" : "flex items-center gap-3 rounded-2xl p-3 sm:p-4",
                   removing === reminder.launchKey && "scale-95 opacity-0",
                 )}>
-                  <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-white text-orange-500"><Bell className="h-5 w-5" /></span>
-                  <div className={cn("min-w-0 flex-1", view === "grid" && "mt-3")}>
-                    <p className="truncate text-sm font-black text-slate-900">{reminder.launchKey}</p>
-                    <p className="mt-1 text-[11px] font-bold text-slate-500">یادآوری فعال است · {faDate(reminder.createdAt)}</p>
-                  </div>
-                  <button type="button" onClick={() => setConfirm(reminder.launchKey)} aria-label="حذف یادآوری" className={cn("grid h-8 w-8 shrink-0 place-items-center rounded-full border border-orange-100 bg-white text-slate-400 transition hover:scale-110 hover:border-rose-200 hover:text-rose-500", view === "grid" && "absolute left-3 top-3")}><Trash2 className="h-4 w-4" /></button>
-                </div>
+                  <Link href={reminder.href} className={cn("min-w-0 flex flex-1", view === "grid" ? "flex-col" : "items-center gap-3")} aria-label={`مشاهده محصول ${reminder.title}`}>
+                    <span className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-2xl bg-white text-orange-500 ring-1 ring-orange-100">
+                      {reminder.cover ? <RuntimeImage src={reminder.cover} alt="" className="h-full w-full object-cover" /> : <Bell className="h-5 w-5" />}
+                    </span>
+                    <div className={cn("min-w-0 flex-1", view === "grid" && "mt-3")}>
+                      <p className="line-clamp-2 text-sm font-black leading-7 text-slate-900 transition group-hover:text-violet-700">{reminder.title}</p>
+                      {reminder.subtitle ? <p className="mt-1 line-clamp-2 text-[11px] font-bold leading-6 text-slate-500">{reminder.subtitle}</p> : null}
+                      <div className="mt-3 flex flex-wrap gap-2 text-[10px] font-black">
+                        <span className="rounded-full bg-white px-2.5 py-1 text-orange-700 ring-1 ring-orange-100">یادآوری فعال</span>
+                        <span className="rounded-full bg-white px-2.5 py-1 text-slate-500 ring-1 ring-slate-100">فعال‌شده در {faDate(reminder.createdAt)}</span>
+                        {reminder.launchAt ? <span className="rounded-full bg-violet-50 px-2.5 py-1 text-violet-700 ring-1 ring-violet-100">رونمایی: {faDate(reminder.launchAt)}</span> : null}
+                      </div>
+                    </div>
+                    <span className={cn("inline-flex items-center gap-1 text-[10px] font-black text-violet-700", view === "grid" ? "mt-auto pt-4" : "hidden sm:inline-flex")}><span>مشاهده محصول</span><ArrowLeft className="h-3.5 w-3.5" /></span>
+                  </Link>
+                  <button type="button" onClick={() => setConfirm(reminder)} aria-label={`لغو یادآوری ${reminder.title}`} title="لغو یادآوری" className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-full border border-orange-100 bg-white text-slate-400 transition hover:scale-105 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-500", view === "grid" && "absolute left-3 top-3")}><Trash2 className="h-4 w-4" /></button>
+                </article>
               ))}
             </div>
             <Paginator page={collection.page} pageCount={collection.pageCount} onChange={collection.setPage} total={collection.total} perPage={perPage} />
           </>
         )}
       </SectionShell>
-      {confirm ? <ConfirmDeleteModal message={`یادآوری «${confirm}» حذف شود؟`} onConfirm={doDelete} onCancel={() => setConfirm(null)} /> : null}
+      {confirm ? <ConfirmDeleteModal title="لغو یادآوری لانچ" confirmLabel="لغو یادآوری" message={`یادآوری رونمایی «${confirm.title}» لغو شود؟ پس از لغو، هنگام انتشار این محصول پیامکی دریافت نمی‌کنی.`} onConfirm={doDelete} onCancel={() => setConfirm(null)} /> : null}
     </div>
   );
 }
@@ -8470,10 +8516,17 @@ function SidebarContent({
 
 function DashboardLogo() {
   return (
-    <Link href="/" className="flex items-center gap-3 px-1">
-      <div className="grid h-[52px] w-[52px] shrink-0 place-items-center rounded-[20px] bg-violet-600 text-white shadow-[0_14px_34px_rgba(124,58,237,0.22)]">
-        <Rocket className="h-6 w-6" strokeWidth={2.55} />
-      </div>
+    <Link href="/" className="flex items-center gap-3 px-1" aria-label="رفتن به صفحه اصلی رواج">
+      <span className="grid h-[54px] w-[54px] shrink-0 place-items-center overflow-hidden rounded-[20px] bg-white shadow-[0_14px_34px_rgba(124,58,237,0.16)] ring-1 ring-violet-100">
+        <Image
+          src="/images/brand/pwa-512.png"
+          alt="نشان رواج"
+          width={54}
+          height={54}
+          priority
+          className="h-full w-full object-contain"
+        />
+      </span>
 
       <div className="min-w-0 text-right">
         <h2 className="text-[28px] font-black leading-none tracking-tight text-slate-950">رواج</h2>
