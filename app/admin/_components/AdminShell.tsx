@@ -9,6 +9,8 @@ import {
   Bell,
   ChevronDown,
   LayoutDashboard,
+  LoaderCircle,
+  LogOut,
   Menu,
   Search,
   ShieldCheck,
@@ -64,6 +66,9 @@ export function AdminShell({ children, admin, allowedSlugs }: { children: ReactN
               </button>
             </div>
             <SidebarNav pathname={pathname} compact={false} routes={visibleRoutes} onNavigate={() => setMobileOpen(false)} />
+            <div className="border-t border-slate-100 p-3">
+              <AdminLogoutButton />
+            </div>
           </aside>
         </div>
       ) : null}
@@ -118,7 +123,7 @@ function DesktopSidebar({ compact, pathname, routes, onCompact }: { compact: boo
         {!compact ? <button onClick={onCompact} className="rounded-xl border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-black text-slate-500">فشرده</button> : null}
       </div>
       <SidebarNav pathname={pathname} compact={compact} routes={routes} />
-      <div className="mt-auto border-t border-slate-100 p-3">
+      <div className="mt-auto space-y-2 border-t border-slate-100 p-3">
         {compact ? (
           <button onClick={onCompact} className="grid h-11 w-full place-items-center rounded-2xl bg-violet-50 text-violet-700"><Menu className="h-5 w-5" /></button>
         ) : (
@@ -127,6 +132,7 @@ function DesktopSidebar({ compact, pathname, routes, onCompact }: { compact: boo
             <p className="mt-1 text-[11px] font-bold leading-5 text-slate-500">مدیریت روزانه محتوا، کاربران، وضعیت‌ها و رخدادهای حساس از همین پنل انجام می‌شود.</p>
           </div>
         )}
+        <AdminLogoutButton compact={compact} />
       </div>
     </aside>
   );
@@ -195,5 +201,52 @@ function SidebarNav({ pathname, compact, routes, onNavigate }: { pathname: strin
         );
       })}
     </nav>
+  );
+}
+
+
+function AdminLogoutButton({ compact = false }: { compact?: boolean }) {
+  const [status, setStatus] = useState<"idle" | "loading" | "error">("idle");
+
+  async function handleLogout() {
+    if (status === "loading") return;
+    setStatus("loading");
+
+    try {
+      const response = await fetch("/api/admin/auth/logout", {
+        method: "POST",
+        credentials: "include",
+        headers: { Accept: "application/json" },
+      });
+      const payload = (await response.json().catch(() => null)) as { redirectTo?: string } | null;
+      if (!response.ok) throw new Error("ADMIN_LOGOUT_FAILED");
+      window.location.assign(payload?.redirectTo ?? "/admin/login");
+    } catch {
+      setStatus("error");
+    }
+  }
+
+  const label = status === "loading" ? "در حال خروج..." : status === "error" ? "تلاش دوباره برای خروج" : "خروج از حساب";
+
+  return (
+    <button
+      type="button"
+      onClick={handleLogout}
+      disabled={status === "loading"}
+      title={label}
+      aria-label={label}
+      className={cn(
+        "group flex h-11 w-full items-center gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-3 text-sm font-black text-rose-700 transition hover:border-rose-300 hover:bg-rose-100 hover:text-rose-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-70",
+        compact && "justify-center px-2",
+        status === "error" && "border-red-300 bg-red-50 text-red-700"
+      )}
+    >
+      {status === "loading" ? (
+        <LoaderCircle className="h-5 w-5 shrink-0 animate-spin" />
+      ) : (
+        <LogOut className="h-5 w-5 shrink-0 transition-transform group-hover:-translate-x-0.5" />
+      )}
+      {!compact ? <span className="min-w-0 flex-1 truncate text-right">{label}</span> : null}
+    </button>
   );
 }
