@@ -1188,20 +1188,20 @@ function Sidebar({ product, onCreatorChat }: { product: ProductDetail; onCreator
   return (
     <aside className="space-y-4 xl:space-y-5" dir="rtl">
       <Card title="سازنده محصول">
-        <div className="flex items-start gap-4 px-1 py-2 sm:gap-5 sm:px-2 sm:py-3">
+        <div className="flex items-start gap-3 px-0.5 py-1.5 sm:gap-4 sm:px-1 sm:py-2">
           <div className="relative shrink-0">
-            <span className="absolute -inset-2 rounded-[1.75rem] bg-violet-500/10 opacity-80 blur-xl" />
+            <span className="absolute -inset-1.5 rounded-[1.45rem] bg-violet-500/10 opacity-75 blur-lg" />
             <UserAvatar
               avatar={product.creator.avatarUrl || "ravag"}
               name={product.creator.name}
-              className="relative h-[4.75rem] w-[4.75rem] rounded-[1.45rem] text-2xl shadow-[0_16px_34px_rgba(109,40,217,0.20)] ring-4 ring-violet-50 transition-shadow duration-300 hover:shadow-[0_20px_42px_rgba(109,40,217,0.26)]"
+              className="relative h-16 w-16 rounded-[1.2rem] text-xl shadow-[0_12px_28px_rgba(109,40,217,0.16)] ring-[3px] ring-violet-50 transition-shadow duration-300 hover:shadow-[0_16px_34px_rgba(109,40,217,0.22)]"
               imgClassName={product.creator.avatarUrl?.startsWith("http") || product.creator.avatarUrl?.startsWith("/") || product.creator.avatarUrl?.startsWith("data:") ? "h-full w-full object-cover" : "h-full w-full object-contain p-1"}
             />
           </div>
-          <div className="min-w-0 flex-1 pt-1 text-right">
-            <p className="break-words text-xl font-black leading-8 text-slate-950 [overflow-wrap:anywhere] sm:text-2xl">{product.creator.name}</p>
+          <div className="min-w-0 flex-1 pt-0.5 text-right">
+            <p className="break-words text-lg font-black leading-7 text-slate-950 [overflow-wrap:anywhere] sm:text-xl">{product.creator.name}</p>
             {product.creator.bio ? (
-              <p className="mt-2 line-clamp-4 break-words text-sm font-bold leading-7 text-slate-500 [overflow-wrap:anywhere] sm:text-[15px] sm:leading-8">{product.creator.bio}</p>
+              <p className="mt-1.5 line-clamp-3 break-words text-[13px] font-bold leading-6 text-slate-500 [overflow-wrap:anywhere] sm:text-sm sm:leading-7">{product.creator.bio}</p>
             ) : null}
           </div>
         </div>
@@ -1209,10 +1209,10 @@ function Sidebar({ product, onCreatorChat }: { product: ProductDetail; onCreator
         <button
           type="button"
           onClick={onCreatorChat}
-          className="group/creatorBtn relative mt-4 inline-flex h-[3.25rem] w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-[1.35rem] border border-violet-200/80 bg-violet-50/80 px-4 text-sm font-black text-violet-700 shadow-[0_10px_24px_rgba(109,40,217,0.06)] transition-all duration-300 ease-out hover:border-violet-300 hover:bg-white hover:text-violet-800 hover:shadow-[0_14px_30px_rgba(109,40,217,0.12)] active:scale-[0.985] focus:outline-none focus:ring-4 focus:ring-violet-100 sm:h-14 sm:text-base"
+          className="group/creatorBtn relative mt-3 inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-[1.15rem] border border-violet-200/80 bg-violet-50/80 px-3 text-[13px] font-black text-violet-700 shadow-[0_8px_20px_rgba(109,40,217,0.05)] transition-all duration-300 ease-out hover:border-violet-300 hover:bg-white hover:text-violet-800 hover:shadow-[0_12px_26px_rgba(109,40,217,0.10)] active:scale-[0.985] focus:outline-none focus:ring-4 focus:ring-violet-100 sm:h-[3.125rem] sm:text-sm"
         >
-          <span className="relative grid h-9 w-9 place-items-center rounded-2xl bg-white text-violet-700 shadow-[0_8px_18px_rgba(109,40,217,0.08)] ring-1 ring-violet-100 transition-all duration-300 group-hover/creatorBtn:scale-105 group-hover/creatorBtn:bg-violet-100">
-            <MessageCircle className="h-5 w-5 transition-transform duration-300 group-hover/creatorBtn:scale-110" />
+          <span className="relative grid h-8 w-8 place-items-center rounded-xl bg-white text-violet-700 shadow-[0_6px_14px_rgba(109,40,217,0.07)] ring-1 ring-violet-100 transition-all duration-300 group-hover/creatorBtn:scale-105 group-hover/creatorBtn:bg-violet-100">
+            <MessageCircle className="h-[1.125rem] w-[1.125rem] transition-transform duration-300 group-hover/creatorBtn:scale-110" />
           </span>
           <span className="relative">گفت‌وگو با سازنده</span>
         </button>
