@@ -8857,10 +8857,11 @@ function SidebarActionTile({
       type="button"
       onClick={onClick}
       className={cn(
-        "group relative flex h-[96px] w-full cursor-pointer flex-col items-start justify-between overflow-hidden rounded-[22px] border-0 bg-transparent p-3 text-right transition-all duration-300 ease-out",
+        "group relative flex h-[96px] w-full cursor-pointer flex-col items-start justify-between overflow-hidden rounded-[22px] border-0 p-3 text-right transition-all duration-300 ease-out",
         danger
-          ? "bg-rose-50/75 text-rose-600 hover:-translate-y-0.5 hover:bg-rose-100/75 hover:text-rose-700 active:scale-[0.98]"
+          ? "bg-rose-50/80 text-rose-600 hover:-translate-y-0.5 hover:bg-rose-100/80 hover:text-rose-700 active:scale-[0.98]"
           : cn(
+              "bg-transparent",
               current.baseText,
               current.hoverBg,
               current.hoverText,
