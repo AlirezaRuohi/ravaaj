@@ -22,6 +22,7 @@ import {
   Loader2,
   MessageSquare,
   Search,
+  Sparkles,
   ThumbsUp,
   Users,
   X,
@@ -171,6 +172,7 @@ function statusDot(status: ProductStatus) {
 type ProductListClientProps = {
   initialProducts?: ApiProduct[];
   initialTopProducts?: ApiProduct[];
+  initialSponsoredProducts?: ApiProduct[];
   initialTotal?: number;
   initialTotalPages?: number;
 };
@@ -178,6 +180,7 @@ type ProductListClientProps = {
 export default function ProductListClient({
   initialProducts = [],
   initialTopProducts = [],
+  initialSponsoredProducts = [],
   initialTotal = 0,
   initialTotalPages = 1,
 }: ProductListClientProps) {
@@ -304,6 +307,12 @@ export default function ProductListClient({
   // مقدار اولیه از رندر سرور می‌آید و پس از تغییر حمایت، دوباره از رتبه‌بندی واقعی دیتابیس خوانده می‌شود.
   const [topProducts, setTopProducts] = useState<Product[]>(() =>
     initialTopProducts.map(apiToProduct).sort((a, b) => a.rank - b.rank).slice(0, 3),
+  );
+
+  // فعلاً فقط Preview طراحی است. انتخاب واقعی/فعال‌سازی بعداً از پنل ادمین تغذیه می‌شود.
+  const sponsoredProducts = useMemo(
+    () => initialSponsoredProducts.map(apiToProduct).slice(0, 4),
+    [initialSponsoredProducts],
   );
 
   const refreshTopProducts = useCallback(async () => {
@@ -620,6 +629,8 @@ export default function ProductListClient({
           <HeroSection />
 
           <TopProductsPodium products={topProducts} />
+
+          <SponsoredProductsRail products={sponsoredProducts} previewMode />
 
           <FiltersSection
             search={search}
@@ -1350,6 +1361,123 @@ function FiltersSection({
     </section>
   );
 }
+
+
+function SponsoredProductsRail({
+  products,
+  previewMode = false,
+}: {
+  products: Product[];
+  previewMode?: boolean;
+}) {
+  if (products.length === 0) return null;
+
+  return (
+    <section
+      aria-labelledby="sponsored-products-title"
+      className="relative mt-7 overflow-visible sm:mt-9 lg:mt-10"
+    >
+      <div className="mb-3 flex min-w-0 items-end justify-between gap-3 sm:mb-4">
+        <div className="flex min-w-0 items-start gap-2.5 sm:gap-3">
+          <span
+            aria-hidden="true"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-violet-50 text-violet-700 ring-1 ring-violet-100 sm:h-10 sm:w-10"
+          >
+            <Sparkles className="h-[18px] w-[18px] sm:h-5 sm:w-5" />
+          </span>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2
+                id="sponsored-products-title"
+                className="text-lg font-black tracking-[-0.03em] text-slate-950 sm:text-xl"
+              >
+                جایگاه ویژه
+              </h2>
+              <span className="inline-flex rounded-full border border-violet-100 bg-violet-50 px-2 py-0.5 text-[9px] font-black text-violet-700 sm:text-[10px]">
+                {previewMode ? "پیش‌نمایش" : "ویژه پولی"}
+              </span>
+            </div>
+            <p className="mt-1 max-w-2xl text-[11px] font-bold leading-5 text-slate-500 sm:text-xs sm:leading-6">
+              {previewMode
+                ? "برای بررسی طراحی، فعلاً چند محصول واقعی به‌صورت خودکار در این ریل نمایش داده می‌شوند."
+                : "محصولات دارای جایگاه ویژه برای دیده‌شدن بیشتر."}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div className="-mx-3 flex snap-x snap-mandatory gap-3 overflow-x-auto px-3 pb-4 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:-mx-5 sm:gap-4 sm:px-5 lg:mx-0 lg:grid lg:grid-cols-4 lg:overflow-visible lg:px-0 lg:pb-1">
+        {products.map((product) => (
+          <SponsoredProductCard key={product.slug} product={product} previewMode={previewMode} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+const SponsoredProductCard = memo(function SponsoredProductCard({
+  product,
+  previewMode,
+}: {
+  product: Product;
+  previewMode: boolean;
+}) {
+  return (
+    <article className="group w-[82%] min-w-[82%] snap-start overflow-visible min-[430px]:w-[70%] min-[430px]:min-w-[70%] sm:w-[46%] sm:min-w-[46%] lg:w-auto lg:min-w-0">
+      <Link
+        href={`/products/${product.slug}`}
+        aria-label={`مشاهده محصول ویژه ${product.name}`}
+        className="flex h-full min-w-0 flex-col overflow-hidden rounded-[1.35rem] border border-violet-100 bg-white transition-all duration-300 ease-out hover:-translate-y-1 hover:border-violet-200 hover:shadow-[0_18px_44px_rgba(109,40,217,0.12)] sm:rounded-[1.55rem]"
+      >
+        <div
+          className="relative h-40 overflow-hidden bg-slate-100 sm:h-44 xl:h-48"
+          style={{ background: product.imageFallback }}
+        >
+          {product.image ? (
+            <ResilientImage
+              src={product.image}
+              alt={`تصویر محصول ${product.name}`}
+              loading="lazy"
+              decoding="async"
+              className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.035]"
+            />
+          ) : null}
+          <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(15,23,42,0.02)_35%,rgba(15,23,42,0.34)_100%)]" />
+          <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full border border-white/70 bg-white/90 px-2.5 py-1 text-[9px] font-black text-violet-700 shadow-sm backdrop-blur sm:text-[10px]">
+            <Sparkles className="h-3 w-3" />
+            جایگاه ویژه
+          </span>
+          {previewMode ? (
+            <span className="absolute bottom-3 left-3 rounded-full border border-white/40 bg-slate-950/35 px-2 py-1 text-[8px] font-black text-white/95 backdrop-blur-sm">
+              انتخاب خودکار
+            </span>
+          ) : null}
+        </div>
+
+        <div className="flex flex-1 flex-col p-3.5 sm:p-4">
+          <span className="text-[10px] font-black text-violet-600 sm:text-[11px]">{product.category}</span>
+          <h3 className="mt-1 truncate text-base font-black tracking-[-0.02em] text-slate-950 sm:text-lg">
+            {product.name}
+          </h3>
+          <p className="mt-1 line-clamp-2 min-h-10 text-[11px] font-bold leading-5 text-slate-500 sm:text-xs sm:leading-6">
+            {product.subtitle}
+          </p>
+
+          <div className="mt-auto flex items-center justify-between gap-3 border-t border-slate-100 pt-3">
+            <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-[10px] font-black text-slate-500 sm:text-[11px]">
+              <Heart className="h-3.5 w-3.5 text-rose-500" />
+              <b className="text-slate-800">{compactNumber(product.supportCount)}</b> حمایت
+            </span>
+            <span className="inline-flex shrink-0 items-center gap-1 text-[10px] font-black text-violet-700 transition-colors group-hover:text-violet-900 sm:text-[11px]">
+              مشاهده
+              <ArrowLeft className="h-3.5 w-3.5 transition-transform group-hover:-translate-x-0.5" />
+            </span>
+          </div>
+        </div>
+      </Link>
+    </article>
+  );
+});
 
 function TopProductsPodium({ products }: { products: Product[] }) {
   if (products.length === 0) return null;

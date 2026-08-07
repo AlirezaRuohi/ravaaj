@@ -102,6 +102,49 @@ type RavajHeaderProps = {
   initialUser?: CurrentUser | null;
 };
 
+type NotificationBellButtonProps = {
+  unread: number;
+  open: boolean;
+  onClick: (button: HTMLButtonElement) => void;
+  variant: "compact" | "desktop";
+};
+
+function NotificationBellButton({ unread, open, onClick, variant }: NotificationBellButtonProps) {
+  const compact = variant === "compact";
+  const unreadLabel = unread > 0 ? `${unread.toLocaleString("fa-IR")} اعلان خوانده‌نشده` : "بدون اعلان خوانده‌نشده";
+
+  return (
+    <button
+      type="button"
+      onClick={(event) => onClick(event.currentTarget)}
+      aria-label={`اعلان‌ها؛ ${unreadLabel}`}
+      aria-expanded={open}
+      data-header-notification-bell={variant}
+      data-unread-count={unread}
+      className={
+        compact
+          ? "group relative grid h-11 w-11 cursor-pointer place-items-center rounded-[16px] border border-[#EEF2F7] bg-white text-[#111827] shadow-[0_12px_30px_rgba(17,24,39,.07)] transition duration-300 hover:bg-[#F5EFFF] hover:text-[#6D28D9] hover:shadow-[0_18px_42px_rgba(109,40,217,.12)] focus-visible:outline focus-visible:outline-4 focus-visible:outline-[#D4BBFF] sm:h-12 sm:w-12 min-[1200px]:hidden"
+          : "group relative hidden h-14 w-14 cursor-pointer place-items-center rounded-[20px] border border-[#EEF2F7] bg-white text-[#111827] shadow-[0_16px_38px_rgba(17,24,39,.08)] transition duration-300 hover:bg-[#FBFAFF] hover:text-[#6D28D9] hover:shadow-[0_22px_54px_rgba(109,40,217,.14)] focus-visible:outline focus-visible:outline-4 focus-visible:outline-[#D4BBFF] min-[1200px]:grid"
+      }
+    >
+      <Bell className="h-6 w-6 stroke-[2.4] transition duration-300 group-hover:-rotate-12 group-hover:scale-110" />
+      {unread > 0 ? (
+        <span
+          aria-hidden="true"
+          data-header-notification-badge
+          className={`absolute z-30 grid min-w-5 place-items-center rounded-full bg-rose-500 px-1 font-black leading-none text-white ring-2 ring-white ${
+            compact
+              ? "right-0 top-0 h-5 text-[10px] sm:right-0.5 sm:top-0.5"
+              : "right-0.5 top-0.5 h-5 text-[10px]"
+          }`}
+        >
+          {unread.toLocaleString("fa-IR")}
+        </span>
+      ) : null}
+    </button>
+  );
+}
+
 type NavItem = {
   label: string;
   href: string;
@@ -277,13 +320,20 @@ export default function RavajHeader({
         })
         .catch(() => {});
     };
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === "visible") load();
+    };
     const cancelInitialLoad = scheduleEffectTask(load);
     window.addEventListener("ravaj:notifications-changed", load);
+    window.addEventListener("focus", load);
+    document.addEventListener("visibilitychange", refreshWhenVisible);
     const t = window.setInterval(load, 30000);
     return () => {
       active = false;
       cancelInitialLoad();
       window.removeEventListener("ravaj:notifications-changed", load);
+      window.removeEventListener("focus", load);
+      document.removeEventListener("visibilitychange", refreshWhenVisible);
       window.clearInterval(t);
     };
   }, [isLoggedIn, publishNotificationSnapshot]);
@@ -854,20 +904,12 @@ export default function RavajHeader({
               </button>
 
               {isLoggedIn ? (
-                <button
-                  type="button"
-                  onClick={(event) => toggleNotifications(event.currentTarget)}
-                  aria-label="اعلان‌ها"
-                  aria-expanded={notifOpen}
-                  className="group relative grid h-11 w-11 cursor-pointer place-items-center rounded-[16px] border border-[#EEF2F7] bg-white text-[#111827] shadow-[0_12px_30px_rgba(17,24,39,.07)] transition duration-300 hover:bg-[#F5EFFF] hover:text-[#6D28D9] hover:shadow-[0_18px_42px_rgba(109,40,217,.12)] focus-visible:outline focus-visible:outline-4 focus-visible:outline-[#D4BBFF] sm:h-12 sm:w-12 lg:hidden"
-                >
-                  <Bell className="h-6 w-6 stroke-[2.4] transition duration-300 group-hover:-rotate-12 group-hover:scale-110" />
-                  {unread > 0 ? (
-                    <span className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-rose-500 px-1 text-[10px] font-black text-white ring-2 ring-white">
-                      {unread.toLocaleString("fa-IR")}
-                    </span>
-                  ) : null}
-                </button>
+                <NotificationBellButton
+                  unread={unread}
+                  open={notifOpen}
+                  onClick={toggleNotifications}
+                  variant="compact"
+                />
               ) : null}
 
               {!isLoggedIn ? (
@@ -883,20 +925,12 @@ export default function RavajHeader({
                 </button>
               ) : (
                 <div className="hidden items-center gap-2 lg:flex">
-                  <button
-                    type="button"
-                    onClick={(event) => toggleNotifications(event.currentTarget)}
-                    aria-label="اعلان‌ها"
-                    aria-expanded={notifOpen}
-                    className="group relative grid h-14 w-14 cursor-pointer place-items-center rounded-[20px] border border-[#EEF2F7] bg-white text-[#111827] shadow-[0_16px_38px_rgba(17,24,39,.08)] transition duration-300 hover:bg-[#FBFAFF] hover:text-[#6D28D9] hover:shadow-[0_22px_54px_rgba(109,40,217,.14)] focus-visible:outline focus-visible:outline-4 focus-visible:outline-[#D4BBFF]"
-                  >
-                    <Bell className="h-6 w-6 stroke-[2.4] transition duration-300 group-hover:-rotate-12 group-hover:scale-110" />
-                    {unread > 0 ? (
-                      <span className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-rose-500 px-1 text-[10px] font-black text-white ring-2 ring-white">
-                        {unread.toLocaleString("fa-IR")}
-                      </span>
-                    ) : null}
-                  </button>
+                  <NotificationBellButton
+                    unread={unread}
+                    open={notifOpen}
+                    onClick={toggleNotifications}
+                    variant="desktop"
+                  />
 
                   <Link
                     href="/me"
