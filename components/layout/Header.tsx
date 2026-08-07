@@ -432,6 +432,13 @@ export default function RavajHeader({
     setIsSearchOpen(false);
   }
 
+  function toggleNotifications(anchor: HTMLButtonElement) {
+    bellBtnRef.current = anchor;
+    setIsSearchOpen(false);
+    setIsMenuOpen(false);
+    setNotifOpen((open) => !open);
+  }
+
   function toggleSearch() {
     if (isSearchOpen) {
       closeSearch();
@@ -440,11 +447,13 @@ export default function RavajHeader({
 
     setIsSearchOpen(true);
     setIsMenuOpen(false);
+    setNotifOpen(false);
   }
 
   function toggleMenu() {
     setIsMenuOpen((value) => !value);
     setIsSearchOpen(false);
+    setNotifOpen(false);
   }
 
   return (
@@ -844,6 +853,23 @@ export default function RavajHeader({
                 <Search className="h-6 w-6 stroke-[2.5] transition duration-300 group-hover:rotate-[-6deg] group-hover:scale-110" />
               </button>
 
+              {isLoggedIn ? (
+                <button
+                  type="button"
+                  onClick={(event) => toggleNotifications(event.currentTarget)}
+                  aria-label="اعلان‌ها"
+                  aria-expanded={notifOpen}
+                  className="group relative grid h-11 w-11 cursor-pointer place-items-center rounded-[16px] border border-[#EEF2F7] bg-white text-[#111827] shadow-[0_12px_30px_rgba(17,24,39,.07)] transition duration-300 hover:bg-[#F5EFFF] hover:text-[#6D28D9] hover:shadow-[0_18px_42px_rgba(109,40,217,.12)] focus-visible:outline focus-visible:outline-4 focus-visible:outline-[#D4BBFF] sm:h-12 sm:w-12 lg:hidden"
+                >
+                  <Bell className="h-6 w-6 stroke-[2.4] transition duration-300 group-hover:-rotate-12 group-hover:scale-110" />
+                  {unread > 0 ? (
+                    <span className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-rose-500 px-1 text-[10px] font-black text-white ring-2 ring-white">
+                      {unread.toLocaleString("fa-IR")}
+                    </span>
+                  ) : null}
+                </button>
+              ) : null}
+
               {!isLoggedIn ? (
                 <button
                   type="button"
@@ -859,8 +885,7 @@ export default function RavajHeader({
                 <div className="hidden items-center gap-2 lg:flex">
                   <button
                     type="button"
-                    ref={bellBtnRef}
-                    onClick={() => setNotifOpen((open) => !open)}
+                    onClick={(event) => toggleNotifications(event.currentTarget)}
                     aria-label="اعلان‌ها"
                     aria-expanded={notifOpen}
                     className="group relative grid h-14 w-14 cursor-pointer place-items-center rounded-[20px] border border-[#EEF2F7] bg-white text-[#111827] shadow-[0_16px_38px_rgba(17,24,39,.08)] transition duration-300 hover:bg-[#FBFAFF] hover:text-[#6D28D9] hover:shadow-[0_22px_54px_rgba(109,40,217,.14)] focus-visible:outline focus-visible:outline-4 focus-visible:outline-[#D4BBFF]"
@@ -891,6 +916,10 @@ export default function RavajHeader({
                     </span>
                   </Link>
 
+                </div>
+              )}
+
+              {isLoggedIn ? (
                   <HeaderPopover open={notifOpen} onClose={() => setNotifOpen(false)} anchorRef={bellBtnRef} width={320}>
                     <div className="flex items-center justify-between gap-2 px-2 py-1.5">
                       <div>
@@ -927,8 +956,7 @@ export default function RavajHeader({
                       </>
                     ) : null}
                   </HeaderPopover>
-                </div>
-              )}
+              ) : null}
 
               <button
                 type="button"
