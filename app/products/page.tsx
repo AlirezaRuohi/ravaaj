@@ -5,7 +5,7 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 const PRODUCTS_PER_PAGE = 16;
-const FEATURED_PLACEMENT_ENABLED = true;
+const FEATURED_PLACEMENT_ENABLED = false;
 const FEATURED_PLACEMENT_AUTO_LIMIT = 8;
 
 async function getInitialProducts(): Promise<{
