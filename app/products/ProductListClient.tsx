@@ -22,6 +22,7 @@ import {
   Loader2,
   MessageSquare,
   Search,
+  ThumbsUp,
   Users,
   X,
 } from "lucide-react";
@@ -1403,7 +1404,7 @@ const TopProductPodiumCard = memo(function TopProductPodiumCard({
   const rankLabel = rank === 1 ? "رتبه اول" : rank === 2 ? "رتبه دوم" : rank === 3 ? "رتبه سوم" : `رتبه ${toPersianDigits(rank)}`;
 
   const podiumPosition = isFirst
-    ? "sm:col-span-2 lg:col-span-1 lg:order-2 lg:-translate-y-7"
+    ? "sm:col-span-2 lg:col-span-1 lg:order-2 lg:-translate-y-5"
     : rank === 2
       ? "lg:order-1"
       : "lg:order-3";
@@ -1505,7 +1506,7 @@ const TopProductPodiumCard = memo(function TopProductPodiumCard({
                 <b className="text-slate-800">{compactNumber(product.supportCount)}</b> حمایت
               </span>
               <span className="hidden items-center gap-1.5 whitespace-nowrap min-[420px]:inline-flex">
-                <span aria-hidden="true" className="text-violet-500">▲</span>
+                <ThumbsUp className="h-4 w-4 text-violet-500" />
                 <b className="text-slate-800">{compactNumber(product.voteCount)}</b> رأی
               </span>
             </div>
