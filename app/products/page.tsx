@@ -5,8 +5,8 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 const PRODUCTS_PER_PAGE = 16;
-const SPONSORED_PREVIEW_ENABLED = true;
-const SPONSORED_PREVIEW_LIMIT = 4;
+const FEATURED_PLACEMENT_ENABLED = true;
+const FEATURED_PLACEMENT_AUTO_LIMIT = 8;
 
 async function getInitialProducts(): Promise<{
   products: ApiProduct[];
@@ -28,10 +28,9 @@ async function getInitialProducts(): Promise<{
     return {
       products,
       topProducts: products.slice(0, 3),
-      // Preview موقت: تا قبل از اتصال به پنل ادمین، چهار محصول عمومی بعد از سه رتبه برتر
-      // نمایش داده می‌شوند. با خاموش‌شدن این فلگ، کل جایگاه بدون تغییر UI غیرفعال می‌شود.
-      sponsoredProducts: SPONSORED_PREVIEW_ENABLED
-        ? products.slice(3, 3 + SPONSORED_PREVIEW_LIMIT)
+      // تا زمان اتصال به پنل ادمین، چند محصول عمومی بعد از سه رتبه برتر به‌صورت خودکار انتخاب می‌شوند.
+      sponsoredProducts: FEATURED_PLACEMENT_ENABLED
+        ? products.slice(3, 3 + FEATURED_PLACEMENT_AUTO_LIMIT)
         : [],
       total,
       totalPages: Math.max(1, Math.ceil(total / PRODUCTS_PER_PAGE)),

@@ -16,13 +16,15 @@ import {
 import {
   ArrowLeft,
   Blocks,
+  ChevronLeft,
+  ChevronRight,
   Bookmark,
   Heart,
   Lightbulb,
   Loader2,
   MessageSquare,
+  Megaphone,
   Search,
-  Sparkles,
   ThumbsUp,
   Users,
   X,
@@ -309,9 +311,9 @@ export default function ProductListClient({
     initialTopProducts.map(apiToProduct).sort((a, b) => a.rank - b.rank).slice(0, 3),
   );
 
-  // فعلاً فقط Preview طراحی است. انتخاب واقعی/فعال‌سازی بعداً از پنل ادمین تغذیه می‌شود.
+  // تا زمان اتصال این جایگاه به پنل ادمین، ورودی آن موقتاً از سمت سرور تأمین می‌شود.
   const sponsoredProducts = useMemo(
-    () => initialSponsoredProducts.map(apiToProduct).slice(0, 4),
+    () => initialSponsoredProducts.map(apiToProduct),
     [initialSponsoredProducts],
   );
 
@@ -580,6 +582,24 @@ export default function ProductListClient({
           position: relative;
           z-index: 1;
         }
+        .ravaj-sponsored-rail {
+          scrollbar-width: thin;
+          scrollbar-color: rgba(139, 92, 246, 0.34) transparent;
+          scroll-behavior: smooth;
+        }
+        .ravaj-sponsored-rail::-webkit-scrollbar {
+          height: 6px;
+        }
+        .ravaj-sponsored-rail::-webkit-scrollbar-track {
+          background: transparent;
+        }
+        .ravaj-sponsored-rail::-webkit-scrollbar-thumb {
+          border-radius: 999px;
+          background: linear-gradient(90deg, rgba(196, 181, 253, 0.78), rgba(139, 92, 246, 0.58));
+        }
+        .ravaj-sponsored-rail::-webkit-scrollbar-thumb:hover {
+          background: linear-gradient(90deg, rgba(167, 139, 250, 0.9), rgba(124, 58, 237, 0.72));
+        }
         @media (prefers-reduced-motion: no-preference) {
           .ravaj-support-button:hover .ravaj-support-heart,
           .ravaj-support-button.is-supported .ravaj-support-heart {
@@ -630,7 +650,7 @@ export default function ProductListClient({
 
           <TopProductsPodium products={topProducts} />
 
-          <SponsoredProductsRail products={sponsoredProducts} previewMode />
+          <SponsoredProductsRail products={sponsoredProducts} />
 
           <FiltersSection
             search={search}
@@ -1363,52 +1383,72 @@ function FiltersSection({
 }
 
 
-function SponsoredProductsRail({
-  products,
-  previewMode = false,
-}: {
-  products: Product[];
-  previewMode?: boolean;
-}) {
+function SponsoredProductsRail({ products }: { products: Product[] }) {
+  const railRef = useRef<HTMLDivElement | null>(null);
+
+  const scrollRail = useCallback((direction: "previous" | "next") => {
+    const rail = railRef.current;
+    if (!rail) return;
+    const distance = Math.max(280, rail.clientWidth * 0.78);
+    rail.scrollBy({
+      left: direction === "next" ? -distance : distance,
+      behavior: "smooth",
+    });
+  }, []);
+
   if (products.length === 0) return null;
 
   return (
     <section
       aria-labelledby="sponsored-products-title"
-      className="relative mt-7 overflow-visible sm:mt-9 lg:mt-10"
+      className="relative mb-10 mt-7 overflow-visible sm:mb-12 sm:mt-9 lg:mb-14 lg:mt-10"
     >
-      <div className="mb-3 flex min-w-0 items-end justify-between gap-3 sm:mb-4">
-        <div className="flex min-w-0 items-start gap-2.5 sm:gap-3">
+      <div className="mb-3 flex min-w-0 items-center justify-between gap-3 sm:mb-4">
+        <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
           <span
             aria-hidden="true"
             className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-violet-50 text-violet-700 ring-1 ring-violet-100 sm:h-10 sm:w-10"
           >
-            <Sparkles className="h-[18px] w-[18px] sm:h-5 sm:w-5" />
+            <Megaphone className="h-[18px] w-[18px] sm:h-5 sm:w-5" />
           </span>
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2
-                id="sponsored-products-title"
-                className="text-lg font-black tracking-[-0.03em] text-slate-950 sm:text-xl"
-              >
-                جایگاه ویژه
-              </h2>
-              <span className="inline-flex rounded-full border border-violet-100 bg-violet-50 px-2 py-0.5 text-[9px] font-black text-violet-700 sm:text-[10px]">
-                {previewMode ? "پیش‌نمایش" : "ویژه پولی"}
-              </span>
-            </div>
-            <p className="mt-1 max-w-2xl text-[11px] font-bold leading-5 text-slate-500 sm:text-xs sm:leading-6">
-              {previewMode
-                ? "برای بررسی طراحی، فعلاً چند محصول واقعی به‌صورت خودکار در این ریل نمایش داده می‌شوند."
-                : "محصولات دارای جایگاه ویژه برای دیده‌شدن بیشتر."}
-            </p>
-          </div>
+          <h2
+            id="sponsored-products-title"
+            className="text-lg font-black tracking-[-0.03em] text-slate-950 sm:text-xl"
+          >
+            جایگاه ویژه
+          </h2>
         </div>
+
+        {products.length > 4 ? (
+          <div className="hidden shrink-0 items-center gap-2 sm:flex" aria-label="کنترل ریل جایگاه ویژه">
+            <button
+              type="button"
+              onClick={() => scrollRail("previous")}
+              aria-label="محصولات ویژه قبلی"
+              title="قبلی"
+              className="grid h-9 w-9 place-items-center rounded-xl border border-violet-100 bg-white text-violet-700 shadow-[0_8px_22px_rgba(76,29,149,0.06)] transition hover:-translate-y-0.5 hover:border-violet-200 hover:bg-violet-50 hover:shadow-[0_12px_26px_rgba(76,29,149,0.10)] active:translate-y-0 sm:h-10 sm:w-10"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => scrollRail("next")}
+              aria-label="محصولات ویژه بعدی"
+              title="بعدی"
+              className="grid h-9 w-9 place-items-center rounded-xl border border-violet-100 bg-white text-violet-700 shadow-[0_8px_22px_rgba(76,29,149,0.06)] transition hover:-translate-y-0.5 hover:border-violet-200 hover:bg-violet-50 hover:shadow-[0_12px_26px_rgba(76,29,149,0.10)] active:translate-y-0 sm:h-10 sm:w-10"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+          </div>
+        ) : null}
       </div>
 
-      <div className="-mx-3 flex snap-x snap-mandatory gap-3 overflow-x-auto px-3 pb-4 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:-mx-5 sm:gap-4 sm:px-5 lg:mx-0 lg:grid lg:grid-cols-4 lg:overflow-visible lg:px-0 lg:pb-1">
+      <div
+        ref={railRef}
+        className="ravaj-sponsored-rail -mx-3 flex snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain px-3 pb-3 scroll-px-3 sm:-mx-5 sm:gap-4 sm:px-5 sm:pb-4 sm:scroll-px-5 lg:mx-0 lg:gap-4 lg:px-0 lg:pb-4 lg:scroll-px-0"
+      >
         {products.map((product) => (
-          <SponsoredProductCard key={product.slug} product={product} previewMode={previewMode} />
+          <SponsoredProductCard key={product.slug} product={product} />
         ))}
       </div>
     </section>
@@ -1417,13 +1457,11 @@ function SponsoredProductsRail({
 
 const SponsoredProductCard = memo(function SponsoredProductCard({
   product,
-  previewMode,
 }: {
   product: Product;
-  previewMode: boolean;
 }) {
   return (
-    <article className="group w-[82%] min-w-[82%] snap-start overflow-visible min-[430px]:w-[70%] min-[430px]:min-w-[70%] sm:w-[46%] sm:min-w-[46%] lg:w-auto lg:min-w-0">
+    <article className="group w-[82%] min-w-[82%] snap-start overflow-visible min-[430px]:w-[70%] min-[430px]:min-w-[70%] sm:w-[46%] sm:min-w-[46%] lg:w-[calc(25%-12px)] lg:min-w-[calc(25%-12px)]">
       <Link
         href={`/products/${product.slug}`}
         aria-label={`مشاهده محصول ویژه ${product.name}`}
@@ -1444,14 +1482,9 @@ const SponsoredProductCard = memo(function SponsoredProductCard({
           ) : null}
           <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(15,23,42,0.02)_35%,rgba(15,23,42,0.34)_100%)]" />
           <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full border border-white/70 bg-white/90 px-2.5 py-1 text-[9px] font-black text-violet-700 shadow-sm backdrop-blur sm:text-[10px]">
-            <Sparkles className="h-3 w-3" />
+            <Megaphone className="h-3 w-3" />
             جایگاه ویژه
           </span>
-          {previewMode ? (
-            <span className="absolute bottom-3 left-3 rounded-full border border-white/40 bg-slate-950/35 px-2 py-1 text-[8px] font-black text-white/95 backdrop-blur-sm">
-              انتخاب خودکار
-            </span>
-          ) : null}
         </div>
 
         <div className="flex flex-1 flex-col p-3.5 sm:p-4">
@@ -1550,7 +1583,7 @@ const TopProductPodiumCard = memo(function TopProductPodiumCard({
       : "border-[#C8754D] bg-[#D98A62] text-white shadow-[0_8px_20px_rgba(180,83,45,0.22)]";
 
   const mediaHeight = isFirst
-    ? "h-[230px] min-[420px]:h-[250px] sm:h-[300px] lg:h-[310px] xl:h-[340px]"
+    ? "h-[230px] min-[420px]:h-[250px] sm:h-[292px] lg:h-[300px] xl:h-[325px]"
     : "h-[220px] sm:h-[235px] lg:h-[250px] xl:h-[270px]";
 
   return (
@@ -1608,7 +1641,7 @@ const TopProductPodiumCard = memo(function TopProductPodiumCard({
           </div>
         </div>
 
-        <div className={isFirst ? "p-4 sm:p-5 lg:p-6" : "p-4 sm:p-5"}>
+        <div className={isFirst ? "p-4 sm:p-5 lg:px-6 lg:pb-4 lg:pt-5" : "p-4 sm:p-5"}>
           <div className="flex min-w-0 items-start justify-between gap-3">
             <div className="min-w-0">
               <h3 className={[
