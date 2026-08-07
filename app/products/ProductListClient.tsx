@@ -1358,9 +1358,9 @@ function TopProductsPodium({ products }: { products: Product[] }) {
   return (
     <section
       aria-labelledby="top-products-title"
-      className="relative mt-1 pb-2 sm:mt-3 sm:pb-4 lg:mt-5 lg:pb-6 [content-visibility:auto] [contain-intrinsic-size:520px]"
+      className="relative mt-1 overflow-visible pb-2 sm:mt-3 sm:pb-4 lg:mt-5 lg:pb-6"
     >
-      <div className="flex min-w-0 items-end justify-between gap-4">
+      <div className="flex min-w-0 items-end gap-4">
         <div className="min-w-0 text-right">
           <div className="flex items-center gap-2">
             <span
@@ -1381,28 +1381,14 @@ function TopProductsPodium({ products }: { products: Product[] }) {
           </p>
         </div>
 
-        <Link
-          href="#products-list"
-          className="group/view-all hidden shrink-0 items-center gap-1.5 pb-1 text-sm font-black text-violet-700 transition hover:text-violet-900 sm:inline-flex"
-        >
-          مشاهده همه
-          <ArrowLeft className="h-4 w-4 transition-transform group-hover:-translate-x-1" />
-        </Link>
       </div>
 
-      <div className="mt-5 grid grid-cols-1 gap-3 sm:mt-6 sm:grid-cols-2 sm:gap-4 lg:mt-10 lg:grid-cols-3 lg:items-end lg:gap-5 xl:gap-6">
+      <div className="mt-5 grid grid-cols-1 gap-3 overflow-visible sm:mt-6 sm:grid-cols-2 sm:gap-4 lg:mt-10 lg:grid-cols-3 lg:items-end lg:gap-5 xl:gap-6">
         {rankedProducts.map((product) => (
           <TopProductPodiumCard key={product.slug} product={product} />
         ))}
       </div>
 
-      <Link
-        href="#products-list"
-        className="mt-4 inline-flex items-center gap-1.5 text-xs font-black text-violet-700 sm:hidden"
-      >
-        مشاهده همه محصولات
-        <ArrowLeft className="h-3.5 w-3.5" />
-      </Link>
     </section>
   );
 }
@@ -1426,20 +1412,20 @@ const TopProductPodiumCard = memo(function TopProductPodiumCard({
     ? "border-violet-200/90 shadow-[0_20px_55px_rgba(109,40,217,0.13)] hover:shadow-[0_24px_65px_rgba(109,40,217,0.18)]"
     : rank === 2
       ? "border-slate-200/90 shadow-[0_14px_38px_rgba(15,23,42,0.07)] hover:shadow-[0_20px_48px_rgba(15,23,42,0.11)]"
-      : "border-orange-100 shadow-[0_14px_38px_rgba(154,52,18,0.06)] hover:shadow-[0_20px_48px_rgba(154,52,18,0.10)]";
+      : "border-[#E8C0AA] shadow-[0_14px_38px_rgba(154,77,45,0.09)] hover:shadow-[0_20px_48px_rgba(154,77,45,0.14)]";
 
   const badgeTone = isFirst
     ? "border-amber-200 bg-amber-400 text-amber-950 shadow-[0_8px_22px_rgba(245,158,11,0.28)]"
     : rank === 2
       ? "border-slate-200 bg-slate-200 text-slate-700 shadow-[0_8px_20px_rgba(100,116,139,0.18)]"
-      : "border-orange-200 bg-orange-200 text-orange-800 shadow-[0_8px_20px_rgba(234,88,12,0.16)]";
+      : "border-[#C8754D] bg-[#D98A62] text-white shadow-[0_8px_20px_rgba(180,83,45,0.22)]";
 
   const mediaHeight = isFirst
     ? "h-[230px] min-[420px]:h-[250px] sm:h-[300px] lg:h-[310px] xl:h-[340px]"
     : "h-[220px] sm:h-[235px] lg:h-[250px] xl:h-[270px]";
 
   return (
-    <article className={["group relative transition-transform duration-300 ease-out hover:-translate-y-1", podiumPosition].join(" ")}>
+    <article className={["group relative overflow-visible transition-transform duration-300 ease-out hover:-translate-y-1", podiumPosition].join(" ")}>
       <Link
         href={`/products/${product.slug}`}
         aria-label={`${rankLabel}: ${product.name}`}
@@ -1536,7 +1522,7 @@ const TopProductPodiumCard = memo(function TopProductPodiumCard({
         aria-hidden="true"
         className={[
           "mx-auto h-1.5 rounded-b-full opacity-80 transition-opacity duration-300 group-hover:opacity-100",
-          isFirst ? "w-[84%] bg-amber-300/85" : rank === 2 ? "w-[72%] bg-slate-300/85" : "w-[62%] bg-orange-300/75",
+          isFirst ? "w-[84%] bg-amber-300/85" : rank === 2 ? "w-[72%] bg-slate-300/85" : "w-[62%] bg-[#CF7B55]/80",
         ].join(" ")}
       />
     </article>
