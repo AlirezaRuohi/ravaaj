@@ -90,14 +90,18 @@ const PRODUCT_WEIGHTS = { vote: 5, support: 4, discussion: 3, follow: 2, reactio
 export async function computeRanking(): Promise<Map<string, RankInfo>> {
   const products = await prisma.product.findMany({
     where: { status: { in: PUBLIC_REVIEW_STATUSES } },
-    select: { id: true, slug: true, reactionCount: true, createdAt: true },
+    select: { id: true, slug: true, reactionCount: true, createdAt: true, publishedAt: true },
   });
   if (products.length === 0) return new Map();
 
   const idToSlug = new Map(products.map((p) => [p.id, p.slug] as const));
   const [it, discussions] = await Promise.all([
     interactionTotals("product"),
-    prisma.discussion.groupBy({ by: ["productId"], where: { productId: { not: null } }, _count: { _all: true } }),
+    prisma.discussion.groupBy({
+      by: ["productId"],
+      where: { productId: { not: null }, deletedAt: null, moderationStatus: "published" },
+      _count: { _all: true },
+    }),
   ]);
   const discussionBy = new Map<string, number>();
   for (const row of discussions) {
@@ -108,7 +112,9 @@ export async function computeRanking(): Promise<Map<string, RankInfo>> {
 
   const scored = products.map((p) => ({
     slug: p.slug,
-    createdAt: p.createdAt,
+    // همان tie-breaker فهرست محبوب: تاریخ انتشار (و در نبود آن، تاریخ ساخت).
+    // این باعث می‌شود ترتیب SQL و عدد rank در کارت‌ها دقیقاً یک منطق داشته باشند.
+    createdAt: p.publishedAt ?? p.createdAt,
     score:
       (it.vote.get(p.slug) ?? 0) * PRODUCT_WEIGHTS.vote +
       (it.support.get(p.slug) ?? 0) * PRODUCT_WEIGHTS.support +

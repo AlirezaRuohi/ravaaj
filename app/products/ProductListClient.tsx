@@ -169,12 +169,14 @@ function statusDot(status: ProductStatus) {
 
 type ProductListClientProps = {
   initialProducts?: ApiProduct[];
+  initialTopProducts?: ApiProduct[];
   initialTotal?: number;
   initialTotalPages?: number;
 };
 
 export default function ProductListClient({
   initialProducts = [],
+  initialTopProducts = [],
   initialTotal = 0,
   initialTotalPages = 1,
 }: ProductListClientProps) {
@@ -297,10 +299,25 @@ export default function ProductListClient({
   const safeCurrentPage = Math.min(currentPage, totalPages);
   const paginatedProducts = visibleProducts;
 
-  const hotProducts = useMemo(
-    () => [...products].sort((a, b) => (a.growthRank - b.growthRank) || (b.growthScore - a.growthScore) || (a.rank - b.rank)).slice(0, 4),
-    [products],
+  // سکوی برترین‌ها مستقل از فیلتر، مرتب‌سازی و صفحه‌بندی لیست اصلی است.
+  // مقدار اولیه از رندر سرور می‌آید و پس از تغییر حمایت، دوباره از رتبه‌بندی واقعی دیتابیس خوانده می‌شود.
+  const [topProducts, setTopProducts] = useState<Product[]>(() =>
+    initialTopProducts.map(apiToProduct).sort((a, b) => a.rank - b.rank).slice(0, 3),
   );
+
+  const refreshTopProducts = useCallback(async () => {
+    try {
+      const response = await fetch("/api/products?page=1&pageSize=3&sort=popular", {
+        credentials: "include",
+        cache: "no-store",
+      });
+      const payload = await readJsonResponse<{ products?: ApiProduct[] }>(response, "دریافت رتبه‌بندی محصولات");
+      if (!response.ok || !Array.isArray(payload.products)) return;
+      setTopProducts(payload.products.map(apiToProduct).sort((a, b) => a.rank - b.rank).slice(0, 3));
+    } catch {
+      // شکست در refresh نباید لیست یا سکوی فعلی را از بین ببرد.
+    }
+  }, []);
 
   const toggleStatus = useCallback((status: ProductStatus) => {
     setActiveStatuses((current) =>
@@ -601,6 +618,8 @@ export default function ProductListClient({
         <div className="relative mx-auto w-full max-w-[1760px] px-3 pb-4 pt-0 sm:px-5 sm:pb-5 sm:pt-0 lg:px-8 xl:px-10">
           <HeroSection />
 
+          <TopProductsPodium products={topProducts} />
+
           <FiltersSection
             search={search}
             setSearch={setSearch}
@@ -628,7 +647,7 @@ export default function ProductListClient({
             <>
               <section className="mt-5 grid grid-cols-1 gap-3 sm:mt-8 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
                 {paginatedProducts.map((product) => (
-                  <ProductCard key={product.id} product={product} />
+                  <ProductCard key={product.id} product={product} onRankingSignalChange={refreshTopProducts} />
                 ))}
               </section>
 
@@ -644,7 +663,6 @@ export default function ProductListClient({
             <EmptyState onClear={clearFilters} />
           )}
 
-          <HotProducts products={hotProducts} />
         </div>
       </main>
     </>
@@ -876,7 +894,7 @@ function FiltersSection({
     ].join(" ");
 
   return (
-    <section className="relative z-20 mt-1 isolate overflow-visible rounded-[2rem] border border-violet-100/80 bg-white/95 sm:rounded-[2.5rem]">
+    <section id="products-list" className="relative z-20 mt-1 scroll-mt-24 isolate overflow-visible rounded-[2rem] border border-violet-100/80 bg-white/95 sm:rounded-[2.5rem]">
       <div className="pointer-events-none absolute inset-0 rounded-[inherit] bg-[radial-gradient(circle_at_8%_0%,rgba(167,139,250,0.07)_0%,transparent_34%),radial-gradient(circle_at_92%_100%,rgba(124,58,237,0.055)_0%,transparent_32%)]" />
 
       <div className="relative space-y-3 px-3 py-3 sm:space-y-3 sm:px-4 sm:py-4 lg:px-6 lg:py-4">
@@ -1332,183 +1350,213 @@ function FiltersSection({
   );
 }
 
-function HotProducts({ products }: { products: Product[] }) {
+function TopProductsPodium({ products }: { products: Product[] }) {
   if (products.length === 0) return null;
 
-  return (
-    <section className="mt-6 overflow-hidden rounded-[1.5rem] border border-violet-100/80 bg-white/92 shadow-[0_14px_48px_rgba(109,40,217,0.06)] [content-visibility:auto] [contain-intrinsic-size:560px] sm:mt-8 sm:rounded-[2rem]">
-      <div className="relative p-4 sm:p-6 lg:p-7">
-        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_10%_0%,rgba(124,58,237,0.05)_0%,transparent_34%),radial-gradient(circle_at_100%_100%,rgba(167,139,250,0.08)_0%,transparent_34%)]" />
+  const rankedProducts = [...products].sort((a, b) => a.rank - b.rank).slice(0, 3);
 
-        <div className="relative mb-4 flex min-w-0 items-center justify-between gap-2 sm:mb-5 sm:gap-4">
-          <div className="flex min-w-0 items-center gap-1.5 text-right sm:gap-2">
-            <span className="shrink-0 text-lg leading-none sm:text-[1.7rem]">
-              🔥
+  return (
+    <section
+      aria-labelledby="top-products-title"
+      className="relative mt-1 pb-2 sm:mt-3 sm:pb-4 lg:mt-5 lg:pb-6 [content-visibility:auto] [contain-intrinsic-size:520px]"
+    >
+      <div className="flex min-w-0 items-end justify-between gap-4">
+        <div className="min-w-0 text-right">
+          <div className="flex items-center gap-2">
+            <span
+              aria-hidden="true"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-amber-50 text-lg ring-1 ring-amber-100 sm:h-10 sm:w-10"
+            >
+              🏆
             </span>
-            <h2 className="min-w-0 truncate text-base font-black tracking-[-0.03em] text-slate-950 sm:text-2xl lg:text-[2rem]">
+            <h2
+              id="top-products-title"
+              className="text-xl font-black tracking-[-0.035em] text-slate-950 sm:text-2xl lg:text-[2rem]"
+            >
               محصولات برتر
             </h2>
           </div>
-
-          <Link
-            href="/products?sort=hot"
-            className="group/view-all inline-flex shrink-0 items-center gap-1 text-xs font-black text-violet-700 transition-all duration-300 ease-out hover:-translate-y-0.5 hover:gap-2 hover:text-violet-800 active:scale-[0.98] sm:gap-1.5 sm:text-sm"
-          >
-            <span className="relative after:absolute after:inset-x-0 after:-bottom-0.5 after:h-0.5 after:origin-right after:scale-x-0 after:rounded-full after:bg-violet-600 after:transition-transform after:duration-300 group-hover/view-all:after:scale-x-100">
-              مشاهده همه
-            </span>
-            <ArrowLeft className="h-3.5 w-3.5 transition-transform duration-300 ease-out group-hover/view-all:-translate-x-1 sm:h-4 sm:w-4" />
-          </Link>
+          <p className="mt-2 max-w-2xl text-xs font-bold leading-6 text-slate-500 sm:text-sm sm:leading-7">
+            رتبه‌بندی بر اساس رأی، حمایت، گفت‌وگو، دنبال‌کردن و واکنش‌های واقعی کاربران رواج
+          </p>
         </div>
 
-        <div className="relative grid grid-cols-1 gap-3 sm:grid-cols-2 lg:gap-4 xl:grid-cols-4">
-          {products.map((product) => (
-            <HotProductShowcaseCard key={product.id} product={product} />
-          ))}
-        </div>
+        <Link
+          href="#products-list"
+          className="group/view-all hidden shrink-0 items-center gap-1.5 pb-1 text-sm font-black text-violet-700 transition hover:text-violet-900 sm:inline-flex"
+        >
+          مشاهده همه
+          <ArrowLeft className="h-4 w-4 transition-transform group-hover:-translate-x-1" />
+        </Link>
       </div>
+
+      <div className="mt-5 grid grid-cols-1 gap-3 sm:mt-6 sm:grid-cols-2 sm:gap-4 lg:mt-10 lg:grid-cols-3 lg:items-end lg:gap-5 xl:gap-6">
+        {rankedProducts.map((product) => (
+          <TopProductPodiumCard key={product.slug} product={product} />
+        ))}
+      </div>
+
+      <Link
+        href="#products-list"
+        className="mt-4 inline-flex items-center gap-1.5 text-xs font-black text-violet-700 sm:hidden"
+      >
+        مشاهده همه محصولات
+        <ArrowLeft className="h-3.5 w-3.5" />
+      </Link>
     </section>
   );
 }
 
-const HotProductShowcaseCard = memo(function HotProductShowcaseCard({
+const TopProductPodiumCard = memo(function TopProductPodiumCard({
   product,
 }: {
   product: Product;
 }) {
-  const cardStyles: Record<
-    number,
-    {
-      shell: string;
-      overlay: string;
-      badge: string;
-      support: string;
-      title: string;
-      subtitle: string;
-    }
-  > = {
-    1: {
-      shell: "border-violet-200/70",
-      overlay:
-        "bg-[linear-gradient(90deg,rgba(124,58,237,0.92)_0%,rgba(147,97,255,0.82)_45%,rgba(167,139,250,0.22)_100%)]",
-      badge:
-        "bg-amber-400 text-white shadow-[0_8px_18px_rgba(251,191,36,0.35)]",
-      support: "text-white/95",
-      title: "text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.28)]",
-      subtitle: "text-white/95 drop-shadow-[0_2px_8px_rgba(0,0,0,0.32)]",
-    },
-    2: {
-      shell: "border-slate-200",
-      overlay:
-        "bg-[linear-gradient(90deg,rgba(248,250,252,0.94)_0%,rgba(241,245,249,0.86)_48%,rgba(255,255,255,0.12)_100%)]",
-      badge:
-        "bg-slate-300 text-white shadow-[0_8px_18px_rgba(148,163,184,0.28)]",
-      support: "text-slate-800",
-      title: "text-slate-950 drop-shadow-[0_2px_8px_rgba(255,255,255,0.85)]",
-      subtitle: "text-slate-800 drop-shadow-[0_2px_8px_rgba(255,255,255,0.95)]",
-    },
-    3: {
-      shell: "border-orange-100",
-      overlay:
-        "bg-[linear-gradient(90deg,rgba(255,248,242,0.95)_0%,rgba(249,239,231,0.88)_48%,rgba(255,255,255,0.14)_100%)]",
-      badge:
-        "bg-orange-400 text-white shadow-[0_8px_18px_rgba(251,146,60,0.30)]",
-      support: "text-slate-800",
-      title: "text-slate-950 drop-shadow-[0_2px_8px_rgba(255,255,255,0.85)]",
-      subtitle: "text-slate-800 drop-shadow-[0_2px_8px_rgba(255,255,255,0.95)]",
-    },
-    4: {
-      shell: "border-violet-100",
-      overlay:
-        "bg-[linear-gradient(90deg,rgba(247,242,255,0.96)_0%,rgba(240,233,255,0.88)_48%,rgba(255,255,255,0.14)_100%)]",
-      badge:
-        "bg-violet-400 text-white shadow-[0_8px_18px_rgba(167,139,250,0.30)]",
-      support: "text-slate-800",
-      title: "text-slate-950 drop-shadow-[0_2px_8px_rgba(255,255,255,0.85)]",
-      subtitle: "text-slate-800 drop-shadow-[0_2px_8px_rgba(255,255,255,0.95)]",
-    },
-  };
+  const rank = product.rank;
+  const isFirst = rank === 1;
+  const rankLabel = rank === 1 ? "رتبه اول" : rank === 2 ? "رتبه دوم" : rank === 3 ? "رتبه سوم" : `رتبه ${toPersianDigits(rank)}`;
 
-  const style = cardStyles[product.rank] ?? cardStyles[4];
+  const podiumPosition = isFirst
+    ? "sm:col-span-2 lg:col-span-1 lg:order-2 lg:-translate-y-7"
+    : rank === 2
+      ? "lg:order-1"
+      : "lg:order-3";
+
+  const shellTone = isFirst
+    ? "border-violet-200/90 shadow-[0_20px_55px_rgba(109,40,217,0.13)] hover:shadow-[0_24px_65px_rgba(109,40,217,0.18)]"
+    : rank === 2
+      ? "border-slate-200/90 shadow-[0_14px_38px_rgba(15,23,42,0.07)] hover:shadow-[0_20px_48px_rgba(15,23,42,0.11)]"
+      : "border-orange-100 shadow-[0_14px_38px_rgba(154,52,18,0.06)] hover:shadow-[0_20px_48px_rgba(154,52,18,0.10)]";
+
+  const badgeTone = isFirst
+    ? "border-amber-200 bg-amber-400 text-amber-950 shadow-[0_8px_22px_rgba(245,158,11,0.28)]"
+    : rank === 2
+      ? "border-slate-200 bg-slate-200 text-slate-700 shadow-[0_8px_20px_rgba(100,116,139,0.18)]"
+      : "border-orange-200 bg-orange-200 text-orange-800 shadow-[0_8px_20px_rgba(234,88,12,0.16)]";
+
+  const mediaHeight = isFirst
+    ? "h-[230px] min-[420px]:h-[250px] sm:h-[300px] lg:h-[310px] xl:h-[340px]"
+    : "h-[220px] sm:h-[235px] lg:h-[250px] xl:h-[270px]";
 
   return (
-    <Link
-      href={`/products/${product.slug}`}
-      className={[
-        "group relative transform-gpu overflow-hidden rounded-[1.45rem] border transition-all duration-300 ease-out hover:-translate-y-[3px] hover:shadow-[0_18px_42px_rgba(109,40,217,0.10)] sm:rounded-[1.75rem]",
-        style.shell,
-      ].join(" ")}
-    >
-      <div
-        className="absolute inset-0"
-        style={{ background: product.imageFallback }}
+    <article className={["group relative transition-transform duration-300 ease-out hover:-translate-y-1", podiumPosition].join(" ")}>
+      <Link
+        href={`/products/${product.slug}`}
+        aria-label={`${rankLabel}: ${product.name}`}
+        className={[
+          "block overflow-hidden rounded-[1.55rem] border bg-white transition-all duration-300 sm:rounded-[1.8rem]",
+          shellTone,
+        ].join(" ")}
       >
-        {product.image ? (
-          <ResilientImage
-            src={product.image}
-            alt=""
-            loading="lazy"
-            decoding="async"
-            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
-          />
-        ) : null}
-      </div>
-      <div className={["absolute inset-0", style.overlay].join(" ")} />
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_88%_18%,rgba(255,255,255,0.18)_0%,transparent_26%)]" />
-
-      <div className="relative flex min-h-[156px] flex-col justify-between pb-4 pl-4 pr-2.5 pt-2.5 sm:min-h-[174px] sm:pb-5 sm:pl-5 sm:pr-3 sm:pt-3 lg:min-h-[188px]">
-        <div className="flex items-start justify-between gap-3">
-          <div className="relative max-w-[13.8rem] rounded-2xl border border-white/25 bg-white/[0.08] px-3 py-2 shadow-[0_10px_26px_rgba(15,23,42,0.08)] ring-1 ring-white/10 backdrop-blur-sm backdrop-saturate-150 transition duration-300 group-hover:border-white/35 group-hover:bg-white/[0.14] group-hover:shadow-[0_12px_30px_rgba(15,23,42,0.11)]">
-            <h3
-              className={[
-                "text-2xl leading-none font-black tracking-[-0.03em] sm:text-[1.65rem] lg:text-[1.8rem]",
-                style.title,
-              ].join(" ")}
-            >
-              {product.name}
-            </h3>
-            <p
-              className={[
-                "mt-2 max-w-[13rem] text-xs font-extrabold leading-6 sm:mt-3 sm:text-sm",
-                style.subtitle,
-              ].join(" ")}
-            >
-              {product.subtitle}
-            </p>
+        <div className={["relative overflow-hidden bg-slate-100", mediaHeight].join(" ")}>
+          <div className="absolute inset-0" style={{ background: product.imageFallback }}>
+            {product.image ? (
+              <ResilientImage
+                src={product.image}
+                alt={`تصویر محصول ${product.name}`}
+                loading="lazy"
+                decoding="async"
+                className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.035]"
+              />
+            ) : null}
           </div>
 
-          <span
-            className={[
-              "flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-4 border-white/70 text-base font-black sm:h-11 sm:w-11 sm:text-lg",
-              style.badge,
-            ].join(" ")}
-          >
-            {toPersianDigits(product.rank)}
-          </span>
+          <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(15,23,42,0.02)_32%,rgba(15,23,42,0.62)_100%)]" />
+          <div className="absolute inset-x-0 top-0 h-24 bg-[linear-gradient(180deg,rgba(255,255,255,0.34),transparent)]" />
+
+          <div className="absolute inset-x-3 top-3 flex items-start justify-between gap-3 sm:inset-x-4 sm:top-4">
+            <span
+              className={[
+                "inline-flex h-11 min-w-11 items-center justify-center rounded-2xl border-2 px-2.5 text-lg font-black backdrop-blur-sm sm:h-12 sm:min-w-12 sm:text-xl",
+                badgeTone,
+              ].join(" ")}
+              title={rankLabel}
+            >
+              {toPersianDigits(rank)}
+            </span>
+
+            {isFirst ? (
+              <span className="inline-flex items-center gap-1 rounded-full border border-white/65 bg-white/88 px-2.5 py-1.5 text-[10px] font-black text-amber-700 shadow-sm backdrop-blur sm:text-[11px]">
+                <span aria-hidden="true">👑</span>
+                انتخاب اول جامعه
+              </span>
+            ) : null}
+          </div>
+
+          <div className="absolute inset-x-4 bottom-3.5 flex items-end justify-between gap-3 sm:inset-x-5 sm:bottom-4">
+            <span className="rounded-full border border-white/25 bg-slate-950/35 px-2.5 py-1 text-[10px] font-black text-white backdrop-blur-md sm:text-[11px]">
+              {product.category}
+            </span>
+            <span className="text-[11px] font-black text-white/95 drop-shadow sm:text-xs">
+              {rankLabel}
+            </span>
+          </div>
         </div>
 
-        <div
-          className={[
-            "flex items-center gap-1.5 text-base font-black",
-            style.support,
-          ].join(" ")}
-        >
-          <span>{compactNumber(product.supportCount)} حمایت</span>
-          <span className="text-[1rem]">🔥</span>
+        <div className={isFirst ? "p-4 sm:p-5 lg:p-6" : "p-4 sm:p-5"}>
+          <div className="flex min-w-0 items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h3 className={[
+                "truncate font-black tracking-[-0.025em] text-slate-950",
+                isFirst ? "text-xl sm:text-2xl" : "text-lg sm:text-xl",
+              ].join(" ")}>
+                {product.name}
+              </h3>
+              <p className="mt-1.5 line-clamp-2 text-xs font-bold leading-6 text-slate-500 sm:text-sm">
+                {product.subtitle}
+              </p>
+            </div>
+
+            <span className="mt-0.5 shrink-0 rounded-full bg-violet-50 px-2.5 py-1 text-[10px] font-black text-violet-700 ring-1 ring-violet-100 sm:text-[11px]">
+              {product.status}
+            </span>
+          </div>
+
+          <div className="mt-4 flex items-center justify-between gap-3 border-t border-slate-100 pt-3.5">
+            <div className="flex min-w-0 items-center gap-4 text-[11px] font-black text-slate-500 sm:text-xs">
+              <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                <Heart className="h-4 w-4 text-rose-500" />
+                <b className="text-slate-800">{compactNumber(product.supportCount)}</b> حمایت
+              </span>
+              <span className="hidden items-center gap-1.5 whitespace-nowrap min-[420px]:inline-flex">
+                <span aria-hidden="true" className="text-violet-500">▲</span>
+                <b className="text-slate-800">{compactNumber(product.voteCount)}</b> رأی
+              </span>
+            </div>
+
+            <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-black text-violet-700 transition group-hover:text-violet-900 sm:text-xs">
+              مشاهده محصول
+              <ArrowLeft className="h-3.5 w-3.5 transition-transform group-hover:-translate-x-1" />
+            </span>
+          </div>
         </div>
-      </div>
-    </Link>
+      </Link>
+
+      <div
+        aria-hidden="true"
+        className={[
+          "mx-auto h-1.5 rounded-b-full opacity-80 transition-opacity duration-300 group-hover:opacity-100",
+          isFirst ? "w-[84%] bg-amber-300/85" : rank === 2 ? "w-[72%] bg-slate-300/85" : "w-[62%] bg-orange-300/75",
+        ].join(" ")}
+      />
+    </article>
   );
 });
 
-const ProductCard = memo(function ProductCard({ product }: { product: Product }) {
+const ProductCard = memo(function ProductCard({
+  product,
+  onRankingSignalChange,
+}: {
+  product: Product;
+  onRankingSignalChange?: () => void | Promise<void>;
+}) {
   const interaction = useEntityInteraction("product", product.slug);
   const isSupported = interaction.state.support;
   const isSaved = interaction.state.save;
   const supportCount = product.supportCount + (interaction.counts.support || (isSupported ? 1 : 0));
 
   // logged-out → ذخیره انتخاب و هدایت به ورود (بعد از ورود همان اعمال می‌شود)
-  const act = (type: "support" | "save") => {
+  const act = async (type: "support" | "save") => {
     if (!interaction.loggedIn) {
       try {
         localStorage.setItem("ravaj_pending_interact", JSON.stringify({ entityType: "product", slug: product.slug, type }));
@@ -1516,7 +1564,8 @@ const ProductCard = memo(function ProductCard({ product }: { product: Product })
       window.location.href = `/auth2?next=${encodeURIComponent(window.location.pathname + window.location.search + window.location.hash)}`;
       return;
     }
-    interaction.toggle(type);
+    await interaction.toggle(type);
+    if (type === "support") void onRankingSignalChange?.();
   };
 
   return (

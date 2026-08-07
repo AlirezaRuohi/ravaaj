@@ -8,6 +8,7 @@ const PRODUCTS_PER_PAGE = 16;
 
 async function getInitialProducts(): Promise<{
   products: ApiProduct[];
+  topProducts: ApiProduct[];
   total: number;
   totalPages: number;
 }> {
@@ -23,12 +24,13 @@ async function getInitialProducts(): Promise<{
     ]);
     return {
       products,
+      topProducts: products.slice(0, 3),
       total,
       totalPages: Math.max(1, Math.ceil(total / PRODUCTS_PER_PAGE)),
     };
   } catch (error) {
     console.error("[products:page] initial server render failed", error);
-    return { products: [], total: 0, totalPages: 1 };
+    return { products: [], topProducts: [], total: 0, totalPages: 1 };
   }
 }
 
@@ -37,6 +39,7 @@ export default async function ProductsPage() {
   return (
     <ProductListClient
       initialProducts={initial.products}
+      initialTopProducts={initial.topProducts}
       initialTotal={initial.total}
       initialTotalPages={initial.totalPages}
     />
