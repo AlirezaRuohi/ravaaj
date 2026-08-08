@@ -320,15 +320,13 @@ function CardCarousel({
           ))}
         </div>
 
-        {items.length > 1 ? (
-          <div dir="rtl" className="inline-flex items-center gap-2 rounded-full bg-white px-3 py-1.5 text-[11px] font-black text-slate-500 shadow-none ring-1 ring-slate-100">
-            <span className="relative h-5 w-9 overflow-hidden rounded-full border border-slate-200 bg-white">
-              <span className="ideas-swipe-knob absolute top-1/2 h-2.5 w-2.5 -translate-y-1/2 rounded-full bg-slate-300" />
-            </span>
-            <span>برای دیدن ایده‌های بعدی، کارت را ورق بزن</span>
-            <ChevronRight className="ideas-swipe-arrow h-3.5 w-3.5" />
-          </div>
-        ) : null}
+        <div dir="rtl" className="inline-flex items-center gap-2 rounded-full bg-white px-3 py-1.5 text-[11px] font-black text-slate-500 shadow-none ring-1 ring-slate-100">
+          <span className="relative h-5 w-9 overflow-hidden rounded-full border border-slate-200 bg-white">
+            <span className="ideas-swipe-knob absolute top-1/2 h-2.5 w-2.5 -translate-y-1/2 rounded-full bg-slate-300" />
+          </span>
+          {items.length > 1 ? <span>برای دیدن ایده‌های بعدی، کارت را ورق بزن</span> : null}
+          <ChevronRight className="ideas-swipe-arrow h-3.5 w-3.5" />
+        </div>
       </div>
 
       <style>{`
