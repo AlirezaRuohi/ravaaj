@@ -276,6 +276,7 @@ export default function RavajHeader({
   type HeaderNotif = { id: string; type?: string | null; title: string; body: string | null; entityType: string | null; entitySlug: string | null; discussionId: string | null; targetHref: string | null; read: boolean; createdAt: string };
   const [notifs, setNotifs] = useState<HeaderNotif[]>([]);
   const [unread, setUnread] = useState(0);
+  const [notificationSession, setNotificationSession] = useState(Boolean(initialUser));
   const notifSignatureRef = useRef("");
   const notificationViewKey = (n: HeaderNotif) => {
     const haystack = [n.type, n.entityType, n.entitySlug, n.title, n.body].filter(Boolean).join(" ").toLowerCase();
@@ -298,18 +299,23 @@ export default function RavajHeader({
   };
 
   useEffect(() => {
-    if (!isLoggedIn) {
-      return scheduleEffectTask(() => {
-        setNotifs([]);
-        setUnread(0);
-      });
-    }
     let active = true;
     const load = () => {
       fetch("/api/me/notifications", { credentials: "include", cache: "no-store" })
-        .then((r) => r.json())
+        .then(async (response) => {
+          if (!response.ok) throw new Error("notifications request failed");
+          return response.json() as Promise<{ notifications?: HeaderNotif[]; unread?: number; loggedIn?: boolean }>;
+        })
         .then((d) => {
           if (!active) return;
+          const hasSession = d.loggedIn === true;
+          setNotificationSession(hasSession);
+          if (!hasSession) {
+            setNotifs([]);
+            setUnread(0);
+            publishNotificationSnapshot([], 0);
+            return;
+          }
           const items = (d.notifications ?? [])
             .filter((n: HeaderNotif) => !n.read)
             .sort((a: HeaderNotif, b: HeaderNotif) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
@@ -379,6 +385,7 @@ export default function RavajHeader({
     return "مشاهده اعلان";
   };
   const primaryNotification = notifs[0] ?? null;
+  const showNotificationBell = isLoggedIn || notificationSession;
 
   const pathname = usePathname();
   const router = useRouter();
@@ -903,12 +910,21 @@ export default function RavajHeader({
                 <Search className="h-6 w-6 stroke-[2.5] transition duration-300 group-hover:rotate-[-6deg] group-hover:scale-110" />
               </button>
 
-              {isLoggedIn ? (
+              {showNotificationBell ? (
                 <NotificationBellButton
                   unread={unread}
                   open={notifOpen}
                   onClick={toggleNotifications}
                   variant="compact"
+                />
+              ) : null}
+
+              {showNotificationBell ? (
+                <NotificationBellButton
+                  unread={unread}
+                  open={notifOpen}
+                  onClick={toggleNotifications}
+                  variant="desktop"
                 />
               ) : null}
 
@@ -925,13 +941,6 @@ export default function RavajHeader({
                 </button>
               ) : (
                 <div className="hidden items-center gap-2 lg:flex">
-                  <NotificationBellButton
-                    unread={unread}
-                    open={notifOpen}
-                    onClick={toggleNotifications}
-                    variant="desktop"
-                  />
-
                   <Link
                     href="/me"
                     aria-label="داشبورد من"
@@ -953,7 +962,7 @@ export default function RavajHeader({
                 </div>
               )}
 
-              {isLoggedIn ? (
+              {showNotificationBell ? (
                   <HeaderPopover open={notifOpen} onClose={() => setNotifOpen(false)} anchorRef={bellBtnRef} width={320}>
                     <div className="flex items-center justify-between gap-2 px-2 py-1.5">
                       <div>
