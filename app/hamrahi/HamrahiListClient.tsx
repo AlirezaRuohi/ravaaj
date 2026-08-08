@@ -444,6 +444,8 @@ export default function RavajHamrahiPage({
       <div className="relative mx-auto w-full max-w-[1536px] px-3 pb-8 pt-[84px] sm:px-5 sm:pb-10 md:pt-[92px] lg:px-8 xl:px-10">
         <Hero stats={stats} />
 
+        <HowItWorks />
+
         {featured ? <FeaturedInvitation invitation={featured} /> : null}
 
         <FiltersPanel
@@ -519,7 +521,6 @@ export default function RavajHamrahiPage({
         </section>
 
         <TrustSection />
-        <HowItWorks />
       </div>
     </main>
   );
@@ -1885,7 +1886,7 @@ function HowItWorks() {
   ];
 
   return (
-    <section className="mt-10">
+    <section className="mt-7 md:mt-8">
       <div className="mb-5 flex items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <span className="grid h-10 w-10 place-items-center rounded-2xl bg-violet-50 text-violet-700 ring-1 ring-violet-100">
