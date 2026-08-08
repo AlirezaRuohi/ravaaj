@@ -10,16 +10,16 @@ import Link from "next/link";
 import type { ElementType } from "react";
 import {
   ChevronLeft,
-  Code2,
-  CreditCard,
-  GraduationCap,
+  Megaphone,
+  Palette,
+  UsersRound,
+  Workflow,
   Grid2X2,
   LineChart,
   Rocket,
   ShoppingBag,
   Smartphone,
   Star,
-  Zap,
 } from "lucide-react";
 
 type CategoryItem = {
@@ -99,24 +99,24 @@ const trends: TrendItem[] = [
     icon: LineChart,
   },
   {
-    label: "بهره‌وری",
-    href: "/search?q=بهره‌وری",
-    icon: Zap,
+    label: "رشد و بازاریابی",
+    href: "/search?q=رشد%20و%20بازاریابی",
+    icon: Megaphone,
   },
   {
-    label: "توسعه‌دهندگان",
-    href: "/search?q=توسعه‌دهندگان",
-    icon: Code2,
+    label: "طراحی و خلاقیت",
+    href: "/search?q=طراحی%20و%20خلاقیت",
+    icon: Palette,
   },
   {
-    label: "آموزش",
-    href: "/search?q=آموزش",
-    icon: GraduationCap,
+    label: "ابزارهای تیمی",
+    href: "/search?q=ابزارهای%20تیمی",
+    icon: UsersRound,
   },
   {
-    label: "فینتک و مالی",
-    href: "/search?q=فین‌تک",
-    icon: CreditCard,
+    label: "نوکد و اتوماسیون",
+    href: "/search?q=نوکد%20و%20اتوماسیون",
+    icon: Workflow,
   },
 ];
 
