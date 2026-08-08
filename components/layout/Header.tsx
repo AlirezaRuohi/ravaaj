@@ -1071,18 +1071,18 @@ export default function RavajHeader({
 
           <div
             id="ravaj-mobile-menu"
-            className={`grid rounded-[28px] overflow-hidden transition-[grid-template-rows,opacity,transform,margin] duration-500 ease-[cubic-bezier(.22,1,.36,1)] lg:hidden ${
+            className={`absolute inset-x-2 top-[72px] z-30 origin-top rounded-[28px] transition-[opacity,transform,visibility] duration-300 ease-[cubic-bezier(.22,1,.36,1)] will-change-transform sm:inset-x-4 sm:top-[80px] lg:hidden ${
               isMenuOpen
-                ? "mt-2 grid-rows-[1fr] translate-y-0 opacity-100"
-                : "mt-0 grid-rows-[0fr] -translate-y-3 opacity-0"
+                ? "visible pointer-events-auto translate-y-0 scale-100 opacity-100"
+                : "invisible pointer-events-none -translate-y-2 scale-[0.985] opacity-0"
             }`}
             aria-hidden={!isMenuOpen}
           >
-            <div className="min-h-0 overflow-hidden rounded-[28px]">
+            <div className="max-h-[calc(100dvh-88px)] overflow-x-hidden overflow-y-auto overscroll-contain rounded-[28px] sm:max-h-[calc(100dvh-96px)]">
               <div className="overflow-hidden rounded-[28px] border border-[#EEF2F7] bg-white/95 p-2 shadow-[0_18px_55px_rgba(17,24,39,.09)]">
                 <nav aria-label="منوی موبایل رواج">
                   <ul className="m-0 grid list-none gap-1 p-0">
-                    {navItems.map((item, index) => {
+                    {navItems.map((item) => {
                     const isActive = isActiveNavItem(item.href);
 
                     return (
@@ -1092,14 +1092,7 @@ export default function RavajHeader({
                           data-tooltip={item.title}
                           aria-label={item.ariaLabel}
                           aria-current={isActive ? "page" : undefined}
-                        style={{
-                          transitionDelay: isMenuOpen ? `${index * 45}ms` : "0ms",
-                        }}
-                        className={`group flex items-center justify-between rounded-2xl px-4 py-3 text-right text-sm font-black transition duration-300 ${
-                          isMenuOpen
-                            ? "translate-y-0 opacity-100"
-                            : "-translate-y-2 opacity-0"
-                        } ${
+                        className={`group flex items-center justify-between rounded-2xl px-4 py-3 text-right text-sm font-black transition-colors duration-200 ${
                           isActive
                             ? "bg-[#F5EFFF] text-[#6D28D9]"
                             : "text-[#4B5563] hover:bg-[#F5EFFF] hover:text-[#6D28D9]"
@@ -1133,22 +1126,14 @@ export default function RavajHeader({
                         setIsMenuOpen(false);
                         setAuthModalOpen(true);
                       }}
-                      className={`inline-flex w-full cursor-pointer items-center justify-center gap-3 rounded-2xl bg-gradient-to-l from-[#5A1FD3] via-[#6424DA] to-[#7A2CF1] px-4 py-3.5 text-sm font-black text-white shadow-[0_18px_45px_rgba(109,40,217,.22)] transition duration-300 hover:shadow-[0_24px_60px_rgba(109,40,217,.32)] ${
-                        isMenuOpen
-                          ? "translate-y-0 opacity-100 delay-150"
-                          : "-translate-y-2 opacity-0"
-                      }`}
+                      className="inline-flex w-full cursor-pointer items-center justify-center gap-3 rounded-2xl bg-gradient-to-l from-[#5A1FD3] via-[#6424DA] to-[#7A2CF1] px-4 py-3.5 text-sm font-black text-white shadow-[0_18px_45px_rgba(109,40,217,.22)] transition-shadow duration-200 hover:shadow-[0_24px_60px_rgba(109,40,217,.32)]"
                     >
                       <span>ورود / ثبت‌نام</span>
                       <UserRound className="h-5 w-5" />
                     </button>
                   ) : (
                     <div
-                      className={`flex items-center justify-between gap-2 rounded-2xl bg-[#F5EFFF] p-3 transition duration-300 ${
-                        isMenuOpen
-                          ? "translate-y-0 opacity-100 delay-150"
-                          : "-translate-y-2 opacity-0"
-                      }`}
+                      className="flex items-center justify-between gap-2 rounded-2xl bg-[#F5EFFF] p-3"
                     >
                       <Link href="/me" onClick={() => setIsMenuOpen(false)} className="flex min-w-0 items-center gap-3">
                         <UserAvatar
