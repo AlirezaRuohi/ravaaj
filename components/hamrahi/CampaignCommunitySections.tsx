@@ -268,9 +268,9 @@ export function UpdatesSection({ slug, isOwner }: { slug?: string; isOwner?: boo
     </SectionCard>
   );
 }
-export function QuestionsSection({ slug, isOwner, fundingModel, refundPolicy }: { slug?: string; isOwner?: boolean; fundingModel?: string; refundPolicy?: string }) {
+export function QuestionsSection({ slug, isOwner, fundingModel, refundPolicy, showFaqContent = true }: { slug?: string; isOwner?: boolean; fundingModel?: string; refundPolicy?: string; showFaqContent?: boolean }) {
   const [items, setItems] = useState<FaqEntry[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(showFaqContent);
   const [openId, setOpenId] = useState<string>("");
   const [q, setQ] = useState("");
   const [a, setA] = useState("");
@@ -279,14 +279,14 @@ export function QuestionsSection({ slug, isOwner, fundingModel, refundPolicy }: 
   const [error, setError] = useState("");
 
   useEffect(() => {
-    if (!slug) return;
+    if (!showFaqContent || !slug) return;
     let active = true;
     fetch(`/api/hamrahi/${encodeURIComponent(slug)}/content`, { credentials: "include" })
       .then((r) => r.json())
       .then((d) => { if (active) { setItems(d.faq ?? []); setLoading(false); } })
       .catch(() => { if (active) { setError("دریافت پرسش‌ها انجام نشد."); setLoading(false); } });
     return () => { active = false; };
-  }, [slug]);
+  }, [showFaqContent, slug]);
 
   const resetForm = () => { setEditingId(null); setQ(""); setA(""); };
   const beginEdit = (item: FaqEntry) => { setEditingId(item.id); setQ(item.q); setA(item.a); setOpenId(item.id); setError(""); };
@@ -339,11 +339,11 @@ export function QuestionsSection({ slug, isOwner, fundingModel, refundPolicy }: 
 
   return (
     <SectionCard id="faq" className="scroll-mt-24 p-4 sm:p-5 md:scroll-mt-28 md:p-8" dir="rtl">
-      <div className="mb-6 text-right"><span className="mb-3 inline-flex w-fit items-center gap-2 rounded-full bg-violet-50 px-4 py-2 text-xs font-black text-violet-700"><Info className="h-4 w-4" /> پرسش‌های متداول</span><h2 className="text-2xl font-black text-slate-950 md:text-3xl">قبل از همراهی بدان</h2><p className="mt-2 max-w-3xl text-sm leading-7 text-slate-500">پاسخ سازنده به پرسش‌های مهم درباره این همراهی.</p></div>
+      <div className="mb-6 text-right">{showFaqContent ? <span className="mb-3 inline-flex w-fit items-center gap-2 rounded-full bg-violet-50 px-4 py-2 text-xs font-black text-violet-700"><Info className="h-4 w-4" /> پرسش‌های متداول</span> : null}<h2 className="text-2xl font-black text-slate-950 md:text-3xl">قبل از همراهی بدان</h2>{showFaqContent ? <p className="mt-2 max-w-3xl text-sm leading-7 text-slate-500">پاسخ سازنده به پرسش‌های مهم درباره این همراهی.</p> : null}</div>
 
       {(fundingModel || refundPolicy) ? <div className="mb-4 rounded-3xl border border-emerald-100 bg-emerald-50/60 p-4 text-right"><div className="flex items-start gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-white text-emerald-700"><ShieldCheck className="h-5 w-5" /></span><div><p className="text-sm font-black text-slate-950">شرایط مالی این همراهی</p>{fundingModel ? <p className="mt-1 text-xs font-black text-emerald-700">مدل تأمین مالی: {fundingModel}</p> : null}{refundPolicy ? <p className="mt-2 whitespace-pre-line text-sm leading-7 text-slate-600">{refundPolicy}</p> : null}</div></div></div> : null}
 
-      {isOwner ? <div className="mb-5 rounded-2xl border border-violet-200 bg-violet-50/50 p-4">
+      {showFaqContent && isOwner ? <div className="mb-5 rounded-2xl border border-violet-200 bg-violet-50/50 p-4">
         <div className="mb-3 flex items-center justify-between gap-3"><p className="flex items-center gap-2 text-sm font-black text-violet-700"><Info className="h-4 w-4" /> {editingId ? "ویرایش پرسش و پاسخ" : "افزودن پرسش و پاسخ"}</p>{editingId ? <button type="button" onClick={resetForm} className="rounded-xl bg-white px-3 py-1.5 text-xs font-black text-slate-500 ring-1 ring-violet-100">انصراف</button> : null}</div>
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="پرسش" className="mb-2 h-11 w-full rounded-2xl border border-violet-100 bg-white px-3 text-sm font-black text-slate-700 outline-none focus:border-violet-300 focus:ring-4 focus:ring-violet-100" />
         <textarea value={a} onChange={(e) => setA(e.target.value)} placeholder="پاسخ" className="min-h-16 w-full resize-none rounded-2xl border border-violet-100 bg-white px-3 py-2 text-sm font-semibold leading-7 text-slate-700 outline-none focus:border-violet-300 focus:ring-4 focus:ring-violet-100" />
@@ -351,7 +351,7 @@ export function QuestionsSection({ slug, isOwner, fundingModel, refundPolicy }: 
         <div className="mt-2 flex justify-end"><button type="button" onClick={save} disabled={busy || !q.trim() || !a.trim()} className="inline-flex h-10 items-center gap-2 rounded-2xl bg-violet-700 px-5 text-xs font-black text-white transition hover:bg-violet-800 disabled:opacity-60">{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : editingId ? <Pencil className="h-4 w-4" /> : <Info className="h-4 w-4" />} {editingId ? "ذخیره تغییرات" : "افزودن"}</button></div>
       </div> : null}
 
-      {loading ? <p className="py-8 text-center text-sm font-bold text-slate-400">در حال بارگذاری…</p> : items.length === 0 ? (
+      {showFaqContent ? (loading ? <p className="py-8 text-center text-sm font-bold text-slate-400">در حال بارگذاری…</p> : items.length === 0 ? (
         <div className="rounded-3xl border border-dashed border-violet-200 bg-violet-50/40 px-4 py-10 text-center"><p className="text-base font-black text-slate-800">هنوز پرسشی ثبت نشده</p><p className="mt-2 text-sm font-bold text-slate-500">{isOwner ? "اولین پرسش و پاسخ را اضافه کن." : "می‌توانی پرسشت را در تب گفت‌وگوها بپرسی."}</p></div>
       ) : <div className="overflow-hidden rounded-3xl border border-violet-100 bg-white"><div className="divide-y divide-violet-50">{items.map((item, index) => {
         const open = item.id === openId;
@@ -360,7 +360,7 @@ export function QuestionsSection({ slug, isOwner, fundingModel, refundPolicy }: 
           {isOwner ? <div className="flex shrink-0 items-center gap-1"><button type="button" disabled={index === 0} onClick={() => move(index, -1)} className="grid h-8 w-8 place-items-center rounded-full text-slate-400 hover:bg-violet-50 hover:text-violet-700 disabled:opacity-25"><ArrowUp className="h-4 w-4" /></button><button type="button" disabled={index === items.length - 1} onClick={() => move(index, 1)} className="grid h-8 w-8 place-items-center rounded-full text-slate-400 hover:bg-violet-50 hover:text-violet-700 disabled:opacity-25"><ArrowDown className="h-4 w-4" /></button><button type="button" onClick={() => beginEdit(item)} className="grid h-8 w-8 place-items-center rounded-full text-slate-400 hover:bg-violet-50 hover:text-violet-700"><Pencil className="h-4 w-4" /></button><button type="button" onClick={() => remove(item)} className="grid h-8 w-8 place-items-center rounded-full text-slate-400 hover:bg-rose-50 hover:text-rose-600"><Trash2 className="h-4 w-4" /></button></div> : null}</div>
           {open ? <div className="faq-answer mx-3 mb-3 rounded-2xl bg-violet-50/60 p-3 sm:mx-4 sm:mb-4 sm:p-4"><p className="whitespace-pre-line text-sm leading-8 text-slate-600">{item.a}</p></div> : null}
         </article>;
-      })}</div></div>}
+      })}</div></div>) : null}
     </SectionCard>
   );
 }

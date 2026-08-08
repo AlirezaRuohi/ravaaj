@@ -1341,9 +1341,10 @@ export async function dbGetCampaignContent(slug: string, userId?: string | null,
     },
   });
   const meta = asJsonRecord(c?.metadata);
+  const canManageFaq = Boolean(isAdmin || (userId && c?.creatorId === userId));
   return {
     roadmap: c?.roadmapItems.length ? c.roadmapItems.map((item) => ({ id: item.id, title: item.title, description: item.description ?? "", status: item.isCurrent ? "active" : item.status === "done" ? "done" : "planned", plannedAt: item.plannedAt?.toISOString(), actualAt: item.actualAt?.toISOString(), sortOrder: item.sortOrder })) : normalizeRoadmapContent(meta.roadmap),
-    faq: c?.faqItems.length ? c.faqItems.map((item) => ({ id: item.id, q: item.question, a: item.answer })) : normalizeFaqContent(meta.faq),
+    faq: canManageFaq ? (c?.faqItems.length ? c.faqItems.map((item) => ({ id: item.id, q: item.question, a: item.answer })) : normalizeFaqContent(meta.faq)) : [],
     media: (c?.mediaItems ?? []).map((item) => ({ id: item.id, type: item.type === "video" ? "video" : "image", role: item.role === "cover" || item.role === "intro_video" || item.role === "update" ? item.role : "gallery", src: item.url, poster: item.posterUrl ?? undefined, title: item.title ?? (item.type === "video" ? "ویدیو معرفی" : "تصویر همراهی"), alt: item.alt ?? item.title ?? "رسانه همراهی", sortOrder: item.sortOrder })),
   };
 }

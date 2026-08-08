@@ -342,6 +342,21 @@ function MediaGallery({ items = [] }: { items?: HamrahiMediaItem[] }) {
     const images = safeItems.filter((item) => item.type === "image").length;
     return { videos, images };
   }, [safeItems]);
+  const hasImages = galleryStats.images > 0;
+  const hasVideos = galleryStats.videos > 0;
+  const hasBothMediaTypes = hasImages && hasVideos;
+  const mediaSummary = hasBothMediaTypes
+    ? `${galleryStats.images.toLocaleString("fa-IR")} تصویر و ${galleryStats.videos.toLocaleString("fa-IR")} ویدیو`
+    : hasImages
+      ? `${galleryStats.images.toLocaleString("fa-IR")} تصویر`
+      : hasVideos
+        ? `${galleryStats.videos.toLocaleString("fa-IR")} ویدیو`
+        : "رسانه‌های معرفی";
+
+  useEffect(() => {
+    if (mediaMode === "video" && !hasVideos && hasImages) setMediaMode("image");
+    else if (mediaMode === "image" && !hasImages && hasVideos) setMediaMode("video");
+  }, [hasImages, hasVideos, mediaMode]);
 
   const selectItem = (item: HamrahiMediaItem, direction: "next" | "prev" = "next") => {
     const nextIndex = safeItems.findIndex((media) => media.id === item.id);
@@ -383,37 +398,39 @@ function MediaGallery({ items = [] }: { items?: HamrahiMediaItem[] }) {
       <div className="flex flex-col gap-3 px-3 pb-3 pt-3 md:flex-row md:items-center md:justify-between sm:px-4 sm:pt-4">
         <div className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-violet-50 px-3 py-2 text-xs font-black text-violet-700 ring-1 ring-violet-100 sm:w-fit sm:justify-start">
           <Upload className="h-4 w-4" />
-          {galleryStats.images || galleryStats.videos ? `${galleryStats.images.toLocaleString("fa-IR")} تصویر و ${galleryStats.videos.toLocaleString("fa-IR")} ویدیو` : "رسانه‌های معرفی"}
+          {mediaSummary}
         </div>
 
-        <div className="relative flex w-full rounded-full border border-violet-100 bg-white p-1 text-xs font-black text-slate-500 shadow-sm sm:w-fit">
-          <button
-            type="button"
-            onClick={() => switchMode("image")}
-            className={cn(
-              "ravaj-media-switch relative z-10 inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full px-3 py-2 transition duration-300 sm:min-w-24 sm:flex-none sm:px-4",
-              mediaMode === "image" ? "text-white" : "text-slate-500 hover:text-violet-700",
-            )}
-          >
-            <ImageIcon className="h-4 w-4" /> تصاویر
-          </button>
-          <button
-            type="button"
-            onClick={() => switchMode("video")}
-            className={cn(
-              "ravaj-media-switch relative z-10 inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full px-3 py-2 transition duration-300 sm:min-w-24 sm:flex-none sm:px-4",
-              mediaMode === "video" ? "text-white" : "text-slate-500 hover:text-violet-700",
-            )}
-          >
-            <Video className="h-4 w-4" /> ویدیو
-          </button>
-          <span
-            className={cn(
-              "ravaj-media-switch-indicator absolute top-1 h-[calc(100%-8px)] w-[calc(50%-4px)] rounded-full bg-violet-700 shadow-[0_8px_18px_rgba(109,40,217,0.16)] transition-transform duration-300 ease-out sm:w-24",
-              mediaMode === "image" ? "right-1 translate-x-0" : "right-[calc(50%+0px)] translate-x-0 sm:right-[calc(6rem+4px)]",
-            )}
-          />
-        </div>
+        {hasBothMediaTypes ? (
+          <div className="relative flex w-full rounded-full border border-violet-100 bg-white p-1 text-xs font-black text-slate-500 shadow-sm sm:w-fit">
+            <button
+              type="button"
+              onClick={() => switchMode("image")}
+              className={cn(
+                "ravaj-media-switch relative z-10 inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full px-3 py-2 transition duration-300 sm:min-w-24 sm:flex-none sm:px-4",
+                mediaMode === "image" ? "text-white" : "text-slate-500 hover:text-violet-700",
+              )}
+            >
+              <ImageIcon className="h-4 w-4" /> تصاویر
+            </button>
+            <button
+              type="button"
+              onClick={() => switchMode("video")}
+              className={cn(
+                "ravaj-media-switch relative z-10 inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full px-3 py-2 transition duration-300 sm:min-w-24 sm:flex-none sm:px-4",
+                mediaMode === "video" ? "text-white" : "text-slate-500 hover:text-violet-700",
+              )}
+            >
+              <Video className="h-4 w-4" /> ویدیو
+            </button>
+            <span
+              className={cn(
+                "ravaj-media-switch-indicator absolute top-1 h-[calc(100%-8px)] w-[calc(50%-4px)] rounded-full bg-violet-700 shadow-[0_8px_18px_rgba(109,40,217,0.16)] transition-transform duration-300 ease-out sm:w-24",
+                mediaMode === "image" ? "right-1 translate-x-0" : "right-[calc(50%+0px)] translate-x-0 sm:right-[calc(6rem+4px)]",
+              )}
+            />
+          </div>
+        ) : null}
       </div>
 
       <div className="relative mx-3 overflow-hidden rounded-[1.15rem] bg-slate-950 text-white shadow-[0_8px_22px_rgba(15,23,42,0.07)] sm:mx-4 sm:rounded-[1.45rem]">
@@ -2225,7 +2242,7 @@ function HamrahiDetailFunctionalPageContent({ initialItem }: { initialItem: Hamr
         <Tabs activeTab={activeTab} onTabClick={handleTabClick} />
         <ActiveTabPanel activeTab={activeTab} slug={item.slug} supporters={supporters} youSupport={youSupport} campaign={item} />
         <PersistentDecisionSections selectedPackage={selectedPackage} onSelectPackage={setSelectedPackage} campaignSlug={item.slug} packages={liveSupportPackages} paymentEnabled={paymentOpen} paymentUnavailableLabel={paymentUnavailableLabel} />
-        <QuestionsSection slug={item.slug} isOwner={false} fundingModel={item.fundingModel} refundPolicy={item.refundPolicy} />
+        <QuestionsSection slug={item.slug} isOwner={false} fundingModel={item.fundingModel} refundPolicy={item.refundPolicy} showFaqContent={false} />
         <FinalCta title={item.title} paymentOpen={paymentOpen} hasPackages={liveSupportPackages.length > 0} />
       </div>
     </main>
