@@ -2,6 +2,7 @@
 
 import {
   Children,
+  useEffect,
   useRef,
   useState,
   type CSSProperties,
@@ -24,6 +25,9 @@ type PerformantCardCarouselProps = {
 
 const AXIS_LOCK_DISTANCE = 9;
 const HORIZONTAL_LOCK_RATIO = 1.08;
+const DECK_SETTLE_MS = 380;
+const DECK_SNAP_BACK_MS = 300;
+const DECK_EASING = "cubic-bezier(0.22, 1, 0.36, 1)";
 
 function wrapIndex(index: number, count: number) {
   if (count <= 0) return 0;
@@ -60,11 +64,24 @@ export default function PerformantCardCarousel({
   const frameRef = useRef(0);
   const previewIndexRef = useRef<number | null>(null);
   const suppressClickRef = useRef(false);
+  const settlingRef = useRef(false);
+  const settleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [activeIndex, setActiveIndex] = useState(0);
 
   const currentIndex = activeIndex < itemCount ? activeIndex : 0;
 
+  useEffect(() => () => {
+    if (frameRef.current) cancelAnimationFrame(frameRef.current);
+    if (settleTimerRef.current) clearTimeout(settleTimerRef.current);
+  }, []);
+
   const resetInlineDeck = () => {
+    if (settleTimerRef.current) {
+      clearTimeout(settleTimerRef.current);
+      settleTimerRef.current = null;
+    }
+    settlingRef.current = false;
+
     if (frameRef.current) {
       cancelAnimationFrame(frameRef.current);
       frameRef.current = 0;
@@ -129,7 +146,8 @@ export default function PerformantCardCarousel({
 
   const handlePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (
-      itemCount <= 0
+      settlingRef.current
+      || itemCount <= 0
       || (event.pointerType === "mouse" && event.button !== 0)
       || (typeof window !== "undefined" && window.matchMedia("(min-width: 1024px)").matches)
     ) {
@@ -233,9 +251,52 @@ export default function PerformantCardCarousel({
     if (finalOffset > threshold) nextIndex = wrapIndex(currentIndex + 1, itemCount);
     if (finalOffset < -threshold) nextIndex = wrapIndex(currentIndex - 1, itemCount);
 
-    if (nextIndex !== currentIndex) {
-      setActiveIndex(nextIndex);
-      requestAnimationFrame(resetInlineDeck);
+    viewport?.removeAttribute("data-dragging");
+
+    const activeItem = itemRefs.current[currentIndex];
+    const previewIndex = previewIndexRef.current;
+    const previewItem = previewIndex !== null && previewIndex !== currentIndex
+      ? itemRefs.current[previewIndex]
+      : null;
+
+    if (nextIndex !== currentIndex && activeItem && previewItem) {
+      settlingRef.current = true;
+      const direction = finalOffset >= 0 ? 1 : -1;
+      const exitX = direction * Math.max(width * 0.82, 260);
+
+      activeItem.style.transition = `transform ${DECK_SETTLE_MS}ms ${DECK_EASING}, opacity 300ms ease`;
+      previewItem.style.transition = `transform ${DECK_SETTLE_MS}ms ${DECK_EASING}, opacity 320ms ease`;
+      activeItem.style.pointerEvents = "none";
+      previewItem.style.pointerEvents = "none";
+
+      requestAnimationFrame(() => {
+        activeItem.style.transform = `translate3d(${exitX}px, 5px, 0) rotate(${direction * -4.5}deg) scale(0.985)`;
+        activeItem.style.opacity = "0";
+        previewItem.style.transform = "translate3d(0, 0, 0) rotate(0deg) scale(1)";
+        previewItem.style.opacity = "1";
+      });
+
+      settleTimerRef.current = setTimeout(() => {
+        settleTimerRef.current = null;
+        setActiveIndex(nextIndex);
+        requestAnimationFrame(() => {
+          requestAnimationFrame(resetInlineDeck);
+        });
+      }, DECK_SETTLE_MS);
+      return;
+    }
+
+    if (activeItem) {
+      settlingRef.current = true;
+      activeItem.style.transition = `transform ${DECK_SNAP_BACK_MS}ms ${DECK_EASING}, opacity 240ms ease`;
+      requestAnimationFrame(() => {
+        activeItem.style.transform = "translate3d(0, 0, 0) rotate(0deg) scale(1)";
+        activeItem.style.opacity = "1";
+      });
+      settleTimerRef.current = setTimeout(() => {
+        settleTimerRef.current = null;
+        resetInlineDeck();
+      }, DECK_SNAP_BACK_MS);
       return;
     }
 

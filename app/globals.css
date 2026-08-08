@@ -166,8 +166,8 @@ button:focus-visible svg.lucide-x {
     pointer-events: none;
     transform: translate3d(0, 8px, 0) scale(0.975);
     transition:
-      transform 240ms cubic-bezier(0.2, 0.8, 0.2, 1),
-      opacity 180ms ease;
+      transform 320ms cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 240ms ease;
     backface-visibility: hidden;
   }
 
