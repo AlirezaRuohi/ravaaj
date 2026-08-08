@@ -42,6 +42,7 @@ function resetDeckItem(item: HTMLDivElement | null) {
   item.style.removeProperty("opacity");
   item.style.removeProperty("z-index");
   item.style.removeProperty("pointer-events");
+  item.style.removeProperty("transition");
 }
 
 export default function PerformantCardCarousel({
@@ -145,9 +146,15 @@ export default function PerformantCardCarousel({
   };
 
   const handlePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    // A new gesture should never have to wait for the previous settle animation.
+    // Commit the next card immediately, then let the visual settle keep running;
+    // touching again simply cancels the remaining cleanup and starts a fresh drag.
+    if (settlingRef.current) {
+      resetInlineDeck();
+    }
+
     if (
-      settlingRef.current
-      || itemCount <= 0
+      itemCount <= 0
       || (event.pointerType === "mouse" && event.button !== 0)
       || (typeof window !== "undefined" && window.matchMedia("(min-width: 1024px)").matches)
     ) {
@@ -269,6 +276,10 @@ export default function PerformantCardCarousel({
       activeItem.style.pointerEvents = "none";
       previewItem.style.pointerEvents = "none";
 
+      // Commit the logical card now instead of after 380ms. This keeps the
+      // transition visible while making the next swipe available immediately.
+      setActiveIndex(nextIndex);
+
       requestAnimationFrame(() => {
         activeItem.style.transform = `translate3d(${exitX}px, 5px, 0) rotate(${direction * -4.5}deg) scale(0.985)`;
         activeItem.style.opacity = "0";
@@ -278,10 +289,7 @@ export default function PerformantCardCarousel({
 
       settleTimerRef.current = setTimeout(() => {
         settleTimerRef.current = null;
-        setActiveIndex(nextIndex);
-        requestAnimationFrame(() => {
-          requestAnimationFrame(resetInlineDeck);
-        });
+        resetInlineDeck();
       }, DECK_SETTLE_MS);
       return;
     }
