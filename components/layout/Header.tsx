@@ -967,7 +967,7 @@ export default function RavajHeader({
                     <div className="flex items-center justify-between gap-2 px-2 py-1.5">
                       <div>
                         <p className="text-sm font-black text-[#111827]">اعلان‌ها</p>
-                        <p className="mt-0.5 text-[11px] font-bold text-[#6B7280]">{unread > 0 ? `${unread.toLocaleString("fa-IR")} اعلان خوانده‌نشده` : "اعلان خوانده‌نشده‌ای نداری"}</p>
+                        <p className="mt-0.5 hidden text-[11px] font-bold text-[#6B7280] min-[1200px]:block">{unread > 0 ? `${unread.toLocaleString("fa-IR")} اعلان خوانده‌نشده` : "اعلان خوانده‌نشده‌ای نداری"}</p>
                       </div>
                     </div>
                     <div className="my-1 h-px bg-[#EEF2F7]" />
