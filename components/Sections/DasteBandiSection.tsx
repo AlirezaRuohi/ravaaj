@@ -2,14 +2,13 @@
 
 // v24: added a small inline-end padding to the borderless trending text so it has breathing room from the next pill.
 // Put transparent PNG/WebP files inside /public/images/categories/ with these names:
-// ai.png, articles.png, tools.png, websites.png, apps.png, physical.png
+// ai.png, tools.png, websites.png, apps.png, physical.png
 
 import type { HomeSectionConfig } from "@/lib/data/homepage-cms";
 import Image from "next/image";
 import Link from "next/link";
 import type { ElementType } from "react";
 import {
-  BookOpenText,
   ChevronLeft,
   Code2,
   CreditCard,
@@ -54,15 +53,6 @@ const categories: CategoryItem[] = [
     imageSrc: "/images/categories/ai.png",
     imageAlt: "تصویر سه‌بعدی دسته‌بندی هوش مصنوعی",
     featured: true,
-  },
-  {
-    title: "مقاله و محتوا",
-    description: "محتواهای تازه، راهنماها و تجربه‌های کاربران",
-    meta: "راهنماها و تجربه‌ها",
-    href: "/guide",
-    icon: BookOpenText,
-    imageSrc: "/images/categories/articles.png",
-    imageAlt: "تصویر سه‌بعدی دسته‌بندی مقاله و محتوا",
   },
   {
     title: "ابزار و SaaS",
@@ -134,9 +124,16 @@ function cn(...classes: Array<string | false | null | undefined>) {
   return classes.filter(Boolean).join(" ");
 }
 
+function isRemovedContentCategory(item: NonNullable<HomeSectionConfig["items"]>[number]) {
+  const title = item.title.replace(/\s+/g, " ").trim();
+  const href = item.href?.trim() || "";
+  return /مقاله|محتوا/.test(title) || href === "/guide" || item.imageSrc?.includes("/articles.") === true;
+}
+
 export default function DasteBandiSection({ config }: { config?: HomeSectionConfig }) {
-  const displayedCategories: CategoryItem[] = config?.items?.length
-    ? config.items.slice(0, 6).map((item, index) => ({ ...categories[index % categories.length], title: item.title, description: item.description || categories[index % categories.length].description, meta: categories[index % categories.length].meta, href: item.href || categories[index % categories.length].href, imageSrc: item.imageSrc || categories[index % categories.length].imageSrc, imageAlt: item.imageAlt || item.title }))
+  const configuredCategories = config?.items?.filter((item) => !isRemovedContentCategory(item)) ?? [];
+  const displayedCategories: CategoryItem[] = configuredCategories.length
+    ? configuredCategories.slice(0, categories.length).map((item, index) => ({ ...categories[index], title: item.title, description: item.description || categories[index].description, meta: categories[index].meta, href: item.href || categories[index].href, imageSrc: item.imageSrc || categories[index].imageSrc, imageAlt: item.imageAlt || item.title }))
     : categories;
   return (
     <section
@@ -151,7 +148,7 @@ export default function DasteBandiSection({ config }: { config?: HomeSectionConf
       <meta itemProp="name" content={config?.title || "دسته‌بندی‌های پیشنهادی رواج"} />
       <meta
         itemProp="description"
-        content={config?.description || "کشف دسته‌بندی‌های پیشنهادی رواج برای پیدا کردن محصولات، اپلیکیشن‌ها، وب‌سایت‌ها، ابزارها و محتواهای تازه."}
+        content={config?.description || "کشف دسته‌بندی‌های پیشنهادی رواج برای پیدا کردن محصولات، اپلیکیشن‌ها، وب‌سایت‌ها، ابزارها و سرویس‌های تازه."}
       />
       <div className="mx-auto w-full max-w-[1900px]">
         <header className="relative mb-7 flex flex-col items-center text-center md:mb-8 lg:mb-10 lg:block lg:text-right">
@@ -162,7 +159,7 @@ export default function DasteBandiSection({ config }: { config?: HomeSectionConf
             </h2>
 
             <p id={SECTION_DESCRIPTION_ID} itemProp="description" className="mx-auto mt-2.5 max-w-[590px] text-[12px] font-semibold leading-6 text-slate-500 sm:max-w-[650px] sm:text-[13px] sm:leading-7 md:max-w-[720px] md:text-[13px] lg:mr-0 lg:ml-auto lg:w-fit lg:max-w-[980px] lg:text-right lg:text-[13px] xl:whitespace-nowrap">
-              {config?.description || "محصولات، اپلیکیشن‌ها، وب‌سایت‌ها، ابزارهای آنلاین و محتواهای تازه را بر اساس علاقه‌ات در رواج کشف کن."}
+              {config?.description || "محصولات، اپلیکیشن‌ها، وب‌سایت‌ها، ابزارهای آنلاین و سرویس‌های تازه را بر اساس علاقه‌ات در رواج کشف کن."}
             </p>
           </div>
 
@@ -181,7 +178,7 @@ export default function DasteBandiSection({ config }: { config?: HomeSectionConf
           itemScope
           itemType="https://schema.org/ItemList"
           aria-label="فهرست دسته‌بندی‌های پیشنهادی رواج"
-          className="grid grid-cols-1 gap-3.5 [direction:rtl] sm:grid-cols-2 md:grid-cols-3 md:gap-4 lg:grid-cols-6 lg:gap-2.5 xl:gap-3 min-[1440px]:gap-3.5 2xl:gap-4"
+          className="grid grid-cols-1 gap-3.5 [direction:rtl] sm:grid-cols-2 md:grid-cols-3 md:gap-4 lg:grid-cols-5 lg:gap-2.5 xl:gap-3 min-[1440px]:gap-3.5 2xl:gap-4"
         >
           <meta itemProp="name" content={config?.title || "دسته‌بندی‌های پیشنهادی رواج"} />
           <meta itemProp="numberOfItems" content={String(displayedCategories.length)} />

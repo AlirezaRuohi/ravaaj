@@ -13,7 +13,6 @@ const PRODUCT_CATEGORY_VALUES: ProductCategory[] = [
   "محصول فیزیکی",
   "خدمات",
   "سخت‌افزار",
-  "آموزش و محتوا",
 ];
 
 const PRODUCT_STAGE_VALUES: ProductStage[] = [

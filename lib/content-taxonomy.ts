@@ -3,7 +3,6 @@ export const CONTENT_CATEGORIES = [
   "وب‌سایت و SaaS",
   "ابزار دیجیتال",
   "خدمات",
-  "آموزش و محتوا",
   "سلامت",
   "مالی",
   "فروش و بازاریابی",
@@ -22,7 +21,6 @@ export function normalizeContentCategory(value: unknown): ContentCategory {
   if (["وب سایت", "وبسایت", "وب", "saas", "وب سایت و saas"].includes(compact)) return "وب‌سایت و SaaS";
   if (["ابزار", "ابزار دیجیتال", "فناوری", "تکنولوژی"].includes(compact)) return "ابزار دیجیتال";
   if (["کسب و کار", "کسب وکار", "سرویس", "خدمت", "خدمات"].includes(compact)) return "خدمات";
-  if (["آموزش", "محتوا", "آموزش و محتوا"].includes(compact)) return "آموزش و محتوا";
   if (["فروش", "بازاریابی", "فروش و بازاریابی"].includes(compact)) return "فروش و بازاریابی";
   if (["بهره وری", "بهره‌وری", "productivity"].includes(compact)) return "بهره‌وری";
   if (compact === "سلامت") return "سلامت";

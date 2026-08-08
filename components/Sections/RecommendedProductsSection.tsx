@@ -65,7 +65,6 @@ const tabs = [
   { label: "محصول فیزیکی", icon: Package },
   { label: "وبسایت", icon: AppWindow },
   { label: "ابزار", icon: PenTool },
-  { label: "مقاله", icon: FileText },
 ];
 
 const products: Record<string, Product> = {
@@ -658,7 +657,6 @@ const TAB_ICON: Record<string, React.ElementType> = {
   "محصول فیزیکی": Package,
   "وبسایت": AppWindow,
   "ابزار": PenTool,
-  "مقاله": FileText,
 };
 
 function compactCount(value?: number) {
@@ -673,7 +671,6 @@ function tabForRealProduct(product: Pick<ApiProduct, "kind" | "category">) {
   if (["physical", "hardware"].some((x) => kind.includes(x)) || category.includes("فیزیکی") || category.includes("سخت‌افزار")) return "محصول فیزیکی";
   if (["app", "mobile", "application"].some((x) => kind.includes(x)) || category.includes("اپلیکیشن") || category.includes("موبایل")) return "اپلیکیشن";
   if (["tool", "digital"].some((x) => kind.includes(x)) || category.includes("ابزار") || category.includes("دیجیتال")) return "ابزار";
-  if (["article", "content", "education"].some((x) => kind.includes(x)) || category.includes("مقاله") || category.includes("محتوا") || category.includes("آموزش")) return "مقاله";
   return "وبسایت";
 }
 

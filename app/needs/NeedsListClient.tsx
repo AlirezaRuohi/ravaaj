@@ -72,7 +72,6 @@ const categoryIcons: Record<(typeof CONTENT_CATEGORIES)[number], LucideIcon> = {
   "وب‌سایت و SaaS": Globe2,
   "ابزار دیجیتال": Wrench,
   "خدمات": Briefcase,
-  "آموزش و محتوا": MessageSquare,
   "سلامت": Heart,
   "مالی": BarChart3,
   "فروش و بازاریابی": Rocket,

@@ -37,12 +37,6 @@ export const DISCOVERY_CATEGORIES = [
     description: "خدمات تخصصی، مشاوره، اجرا، پشتیبانی و راهکارهای حرفه‌ای",
     aliases: ["خدمت", "سرویس", "مشاوره", "service", "services", "consulting"],
   },
-  {
-    key: "content",
-    label: "محتوا",
-    description: "مقاله، دوره، راهنما، آموزش و سایر محتوای قابل استفاده",
-    aliases: ["آموزش و محتوا", "آموزش", "مقاله", "دوره", "راهنما", "education", "content", "course", "article", "guide"],
-  },
 ] as const;
 
 export type DiscoveryCategoryKey = (typeof DISCOVERY_CATEGORIES)[number]["key"];
@@ -84,7 +78,6 @@ const LEGACY_CATEGORY_ALIASES: Record<string, DiscoveryCategoryKey> = {
   tools: "tools",
   hardware: "hardware",
   services: "services",
-  content: "content",
 };
 
 const CATEGORY_BY_NORMALIZED_VALUE = new Map<string, DiscoveryCategoryKey>();

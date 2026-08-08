@@ -1,5 +1,4 @@
 import {
-  BookOpenText,
   BriefcaseBusiness,
   Cpu,
   Globe2,
@@ -39,7 +38,6 @@ const categoryIcons = {
   physical: Package,
   services: BriefcaseBusiness,
   hardware: Cpu,
-  content: BookOpenText,
 } satisfies Record<(typeof DISCOVERY_CATEGORIES)[number]["key"], LucideIcon>;
 
 export const categories: SearchCategory[] = [

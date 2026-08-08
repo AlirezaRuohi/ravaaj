@@ -294,7 +294,7 @@ const RISK_OPTIONS = [
   ["critical", "بحرانی"],
 ];
 
-const CATEGORIES = ["اپلیکیشن موبایل", "وب‌سایت و SaaS", "ابزار دیجیتال", "محصول فیزیکی", "خدمات", "سخت‌افزار", "آموزش و محتوا"];
+const CATEGORIES = ["اپلیکیشن موبایل", "وب‌سایت و SaaS", "ابزار دیجیتال", "محصول فیزیکی", "خدمات", "سخت‌افزار"];
 const KIND_OPTIONS = [
   ["website", "Website"],
   ["app", "App"],
@@ -316,7 +316,6 @@ const KIND_BY_CATEGORY: Record<string, string> = {
   "محصول فیزیکی": "physical",
   "خدمات": "service",
   "سخت‌افزار": "hardware",
-  "آموزش و محتوا": "content",
 };
 const STAGE_OPTIONS = ["ایده اولیه", "در حال ساخت", "نسخه آزمایشی", "آماده عرضه"];
 const PRODUCT_EDIT_PLATFORMS = ["وب", "SaaS", "Android", "iOS", "Android و iOS", "PWA", "دسکتاپ", "موبایل", "افزونه مرورگر", "بات تلگرام", "API", "ویدیو", "متن", "صوت", "دوره آنلاین"];

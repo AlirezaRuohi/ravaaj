@@ -81,8 +81,7 @@ export type ProductCategory =
   | "ابزار دیجیتال"
   | "محصول فیزیکی"
   | "خدمات"
-  | "سخت‌افزار"
-  | "آموزش و محتوا";
+  | "سخت‌افزار";
 
 export type PublishMode = "draft" | "review";
 
@@ -214,7 +213,6 @@ const CATEGORIES: ProductCategory[] = [
   "محصول فیزیکی",
   "خدمات",
   "سخت‌افزار",
-  "آموزش و محتوا",
 ];
 
 const STAGES: ProductStage[] = [
@@ -238,10 +236,9 @@ const PLATFORM_OPTIONS_BY_CATEGORY: Partial<Record<ProductCategory, string[]>> =
   "اپلیکیشن موبایل": ["Android", "iOS", "Android و iOS", "وب‌اپلیکیشن", "PWA"],
   "وب‌سایت و SaaS": ["وب", "SaaS", "PWA", "API", "افزونه مرورگر"],
   "ابزار دیجیتال": ["وب", "دسکتاپ", "موبایل", "افزونه مرورگر", "بات تلگرام", "API"],
-  "آموزش و محتوا": ["وب", "ویدیو", "متن", "صوت", "دوره آنلاین"],
 };
-const CATEGORY_HAS_LANGUAGE: ProductCategory[] = ["اپلیکیشن موبایل", "وب‌سایت و SaaS", "ابزار دیجیتال", "آموزش و محتوا"];
-const CATEGORY_HAS_ACCESS_MODEL: ProductCategory[] = ["اپلیکیشن موبایل", "وب‌سایت و SaaS", "ابزار دیجیتال", "آموزش و محتوا", "خدمات"];
+const CATEGORY_HAS_LANGUAGE: ProductCategory[] = ["اپلیکیشن موبایل", "وب‌سایت و SaaS", "ابزار دیجیتال"];
+const CATEGORY_HAS_ACCESS_MODEL: ProductCategory[] = ["اپلیکیشن موبایل", "وب‌سایت و SaaS", "ابزار دیجیتال", "خدمات"];
 const DEFAULT_SUGGESTED_TAGS = ["نوآوری", "کسب‌وکار", "کاربردی"];
 const CATEGORY_TAG_SUGGESTIONS: Partial<Record<ProductCategory, string[]>> = {
   "اپلیکیشن موبایل": ["اپلیکیشن", "موبایل", "اندروید"],
@@ -250,7 +247,6 @@ const CATEGORY_TAG_SUGGESTIONS: Partial<Record<ProductCategory, string[]>> = {
   "محصول فیزیکی": ["محصول فیزیکی", "طراحی صنعتی", "روزمره"],
   "خدمات": ["خدمات", "مشاوره", "پشتیبانی"],
   "سخت‌افزار": ["سخت‌افزار", "IoT", "نمونه اولیه"],
-  "آموزش و محتوا": ["آموزش", "محتوا", "مهارت‌آموزی"],
 };
 
 const STEPS: { label: string; icon: LucideIcon }[] = [

@@ -660,7 +660,6 @@ const CATEGORY_TO_KIND: Record<string, ProductKind> = {
   "محصول فیزیکی": "physical",
   "سخت‌افزار": "physical",
   "خدمات": "saas",
-  "آموزش و محتوا": "digital",
 };
 
 export type ProductSubmission = {

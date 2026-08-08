@@ -6,7 +6,6 @@ import Link from "next/link";
 import { useState } from "react";
 import {
   ArrowLeft,
-  BookOpenText,
   ChevronLeft,
   Code2,
   Globe2,
@@ -69,7 +68,6 @@ const footerColumns: FooterColumn[] = [
     links: [
       { label: "جامعه رواج", href: "/weekly-discovery" },
       { label: "نظرات کاربران", href: "/weekly-discovery" },
-      { label: "مقاله‌ها", href: "/guide" },
       { label: "قوانین جامعه", href: "/terms" },
     ],
   },
@@ -88,7 +86,6 @@ const categoryPills = [
   { label: "هوش مصنوعی", href: "/search?category=ai", icon: Sparkles },
   { label: "SaaS", href: "/search?category=websites&q=SaaS", icon: Layers3 },
   { label: "توسعه‌دهندگان", href: "/search?q=توسعه‌دهندگان", icon: Code2 },
-  { label: "محتوا", href: "/guide", icon: BookOpenText },
 ];
 
 const socials = [
