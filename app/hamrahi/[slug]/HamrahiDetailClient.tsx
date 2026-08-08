@@ -324,19 +324,6 @@ function MediaGallery({ items = [] }: { items?: HamrahiMediaItem[] }) {
   const [mediaMode, setMediaMode] = useState<"image" | "video">(safeItems.some((item) => item.type === "image") ? "image" : safeItems[0]?.type ?? "image");
   const [slideDirection, setSlideDirection] = useState<"next" | "prev">("next");
 
-  const activeItem =
-    safeItems[activeIndex]?.type === mediaMode
-      ? safeItems[activeIndex]
-      : safeItems.find((item) => item.type === mediaMode) ?? safeItems[activeIndex] ?? safeItems[0];
-  const isVideo = activeItem?.type === "video";
-  const activeSrc = activeItem?.src?.trim();
-  const activePoster = activeItem?.poster?.trim();
-
-  const visibleItems = useMemo(() => {
-    const filtered = safeItems.filter((item) => item.type === mediaMode);
-    return filtered.length > 0 ? filtered : safeItems;
-  }, [mediaMode, safeItems]);
-
   const galleryStats = useMemo(() => {
     const videos = safeItems.filter((item) => item.type === "video").length;
     const images = safeItems.filter((item) => item.type === "image").length;
@@ -345,6 +332,26 @@ function MediaGallery({ items = [] }: { items?: HamrahiMediaItem[] }) {
   const hasImages = galleryStats.images > 0;
   const hasVideos = galleryStats.videos > 0;
   const hasBothMediaTypes = hasImages && hasVideos;
+  const resolvedMediaMode: "image" | "video" =
+    mediaMode === "video" && !hasVideos && hasImages
+      ? "image"
+      : mediaMode === "image" && !hasImages && hasVideos
+        ? "video"
+        : mediaMode;
+
+  const activeItem =
+    safeItems[activeIndex]?.type === resolvedMediaMode
+      ? safeItems[activeIndex]
+      : safeItems.find((item) => item.type === resolvedMediaMode) ?? safeItems[activeIndex] ?? safeItems[0];
+  const isVideo = activeItem?.type === "video";
+  const activeSrc = activeItem?.src?.trim();
+  const activePoster = activeItem?.poster?.trim();
+
+  const visibleItems = useMemo(() => {
+    const filtered = safeItems.filter((item) => item.type === resolvedMediaMode);
+    return filtered.length > 0 ? filtered : safeItems;
+  }, [resolvedMediaMode, safeItems]);
+
   const mediaSummary = hasBothMediaTypes
     ? `${galleryStats.images.toLocaleString("fa-IR")} تصویر و ${galleryStats.videos.toLocaleString("fa-IR")} ویدیو`
     : hasImages
@@ -352,11 +359,6 @@ function MediaGallery({ items = [] }: { items?: HamrahiMediaItem[] }) {
       : hasVideos
         ? `${galleryStats.videos.toLocaleString("fa-IR")} ویدیو`
         : "رسانه‌های معرفی";
-
-  useEffect(() => {
-    if (mediaMode === "video" && !hasVideos && hasImages) setMediaMode("image");
-    else if (mediaMode === "image" && !hasImages && hasVideos) setMediaMode("video");
-  }, [hasImages, hasVideos, mediaMode]);
 
   const selectItem = (item: HamrahiMediaItem, direction: "next" | "prev" = "next") => {
     const nextIndex = safeItems.findIndex((media) => media.id === item.id);
@@ -408,7 +410,7 @@ function MediaGallery({ items = [] }: { items?: HamrahiMediaItem[] }) {
               onClick={() => switchMode("image")}
               className={cn(
                 "ravaj-media-switch relative z-10 inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full px-3 py-2 transition duration-300 sm:min-w-24 sm:flex-none sm:px-4",
-                mediaMode === "image" ? "text-white" : "text-slate-500 hover:text-violet-700",
+                resolvedMediaMode === "image" ? "text-white" : "text-slate-500 hover:text-violet-700",
               )}
             >
               <ImageIcon className="h-4 w-4" /> تصاویر
@@ -418,7 +420,7 @@ function MediaGallery({ items = [] }: { items?: HamrahiMediaItem[] }) {
               onClick={() => switchMode("video")}
               className={cn(
                 "ravaj-media-switch relative z-10 inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full px-3 py-2 transition duration-300 sm:min-w-24 sm:flex-none sm:px-4",
-                mediaMode === "video" ? "text-white" : "text-slate-500 hover:text-violet-700",
+                resolvedMediaMode === "video" ? "text-white" : "text-slate-500 hover:text-violet-700",
               )}
             >
               <Video className="h-4 w-4" /> ویدیو
@@ -426,7 +428,7 @@ function MediaGallery({ items = [] }: { items?: HamrahiMediaItem[] }) {
             <span
               className={cn(
                 "ravaj-media-switch-indicator absolute top-1 h-[calc(100%-8px)] w-[calc(50%-4px)] rounded-full bg-violet-700 shadow-[0_8px_18px_rgba(109,40,217,0.16)] transition-transform duration-300 ease-out sm:w-24",
-                mediaMode === "image" ? "right-1 translate-x-0" : "right-[calc(50%+0px)] translate-x-0 sm:right-[calc(6rem+4px)]",
+                resolvedMediaMode === "image" ? "right-1 translate-x-0" : "right-[calc(50%+0px)] translate-x-0 sm:right-[calc(6rem+4px)]",
               )}
             />
           </div>
