@@ -75,16 +75,20 @@ export default function PerformantCardCarousel({
     viewportRef.current?.removeAttribute("data-dragging");
   };
 
+  // Keep the physical swipe gesture alive even for a single card: it drags and snaps back.
+  // Only the "next card" preview requires more than one item.
   const applyDragFrame = (offset: number) => {
     const viewport = viewportRef.current;
     const activeItem = itemRefs.current[currentIndex];
-    if (!viewport || !activeItem || itemCount <= 1) return;
+    if (!viewport || !activeItem || itemCount <= 0) return;
 
     const width = Math.max(1, viewport.clientWidth);
     const ratio = Math.min(1, Math.abs(offset) / Math.max(width * 0.42, 1));
     const direction = offset >= 0 ? 1 : -1;
-    const previewIndex = wrapIndex(currentIndex + direction, itemCount);
-    const previewItem = itemRefs.current[previewIndex];
+    const previewIndex = itemCount > 1
+      ? wrapIndex(currentIndex + direction, itemCount)
+      : currentIndex;
+    const previewItem = itemCount > 1 ? itemRefs.current[previewIndex] : null;
 
     if (previewIndexRef.current !== null && previewIndexRef.current !== previewIndex) {
       resetDeckItem(itemRefs.current[previewIndexRef.current]);
@@ -125,7 +129,7 @@ export default function PerformantCardCarousel({
 
   const handlePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (
-      itemCount <= 1
+      itemCount <= 0
       || (event.pointerType === "mouse" && event.button !== 0)
       || (typeof window !== "undefined" && window.matchMedia("(min-width: 1024px)").matches)
     ) {
@@ -138,6 +142,15 @@ export default function PerformantCardCarousel({
     dragOffsetRef.current = 0;
     pendingOffsetRef.current = 0;
     suppressClickRef.current = false;
+
+    // Capture from pointer-down so quick horizontal swipes cannot lose their pointer-up
+    // when the finger leaves the card. Native vertical scrolling is still preserved by
+    // touch-action: pan-y and the axis lock below; browsers may cancel the pointer for it.
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch {
+      // Some browsers can reject capture during gesture arbitration; pointer-leave is a fallback.
+    }
   };
 
   const handlePointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -249,6 +262,7 @@ export default function PerformantCardCarousel({
         onPointerMove={handlePointerMove}
         onPointerUp={finishDrag}
         onPointerCancel={finishDrag}
+        onPointerLeave={finishDrag}
         onLostPointerCapture={finishDrag}
         onClickCapture={handleClickCapture}
         onDragStart={(event) => event.preventDefault()}
