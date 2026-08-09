@@ -2759,18 +2759,18 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
 
       {connectionKind && (
         <div
-          className="fixed inset-0 z-[1000] flex items-center justify-center overflow-y-auto bg-slate-950/50 p-3 backdrop-blur-sm sm:p-5"
+          className="fixed inset-0 z-[1000] flex items-start justify-center overflow-hidden bg-slate-950/50 px-3 pb-5 pt-[5.75rem] backdrop-blur-sm sm:px-5 sm:pb-6 sm:pt-[7.25rem] lg:pt-[7.5rem]"
           dir="rtl"
           onClick={() => { if (!connectingSlug) setConnectionKind(null); }}
         >
           <div
-            className="my-auto flex max-h-[86dvh] w-full max-w-2xl flex-col overflow-hidden rounded-[2rem] border border-violet-100 bg-white shadow-[0_32px_100px_rgba(46,16,101,0.24)] sm:max-h-[min(82dvh,680px)]"
+            className="flex max-h-[min(72dvh,560px)] w-full max-w-2xl flex-col overflow-hidden rounded-[1.75rem] border border-violet-100 bg-white shadow-[0_28px_80px_rgba(46,16,101,0.22)] sm:max-h-[min(68dvh,560px)]"
             onClick={(event) => event.stopPropagation()}
           >
-            <div className="shrink-0 border-b border-violet-100 bg-gradient-to-l from-violet-50 via-fuchsia-50/60 to-white p-5 sm:p-6">
+            <div className="shrink-0 border-b border-violet-100 bg-gradient-to-l from-violet-50 via-fuchsia-50/60 to-white p-4 sm:p-5">
               <div className="flex items-start justify-between gap-4">
                 <div className="flex min-w-0 items-start gap-3">
-                  <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-violet-700 text-white shadow-lg shadow-violet-200">
+                  <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-violet-700 text-white shadow-lg shadow-violet-200">
                     {connectionKind === "product" ? <Package className="h-6 w-6" /> : <Rocket className="h-6 w-6" />}
                   </span>
                   <div className="min-w-0">
@@ -2787,22 +2787,22 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
                   aria-label="بستن"
                   disabled={Boolean(connectingSlug)}
                   onClick={() => setConnectionKind(null)}
-                  className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white text-slate-500 ring-1 ring-slate-200 transition hover:bg-rose-50 hover:text-rose-500 disabled:opacity-50"
+                  className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white text-slate-500 ring-1 ring-slate-200 transition hover:bg-rose-50 hover:text-rose-500 disabled:opacity-50"
                 >
                   <X className="h-4 w-4" />
                 </button>
               </div>
             </div>
 
-            <div className="flex min-h-0 flex-1 flex-col p-4 sm:p-6">
+            <div className="flex min-h-0 flex-1 flex-col p-4 sm:p-5">
               <Link
                 href={connectionKind === "product"
                   ? `/creator/products/new?need=${encodeURIComponent(need.slug)}`
                   : `/creator/campaigns/new?need=${encodeURIComponent(need.slug)}`}
-                className="group flex shrink-0 items-center justify-between gap-4 rounded-[1.4rem] border border-violet-200 bg-violet-50/70 p-4 transition hover:-translate-y-0.5 hover:border-violet-300 hover:bg-violet-100/70"
+                className="group flex shrink-0 items-center justify-between gap-4 rounded-[1.3rem] border border-violet-200 bg-violet-50/70 p-3.5 transition hover:-translate-y-0.5 hover:border-violet-300 hover:bg-violet-100/70"
               >
                 <div className="flex min-w-0 items-center gap-3">
-                  <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-white text-violet-700 shadow-sm ring-1 ring-violet-100">
+                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-white text-violet-700 shadow-sm ring-1 ring-violet-100">
                     <Plus className="h-5 w-5" />
                   </span>
                   <div className="min-w-0">
@@ -2817,17 +2817,17 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
                 <ArrowLeft className="h-5 w-5 shrink-0 text-violet-600 transition group-hover:-translate-x-1" />
               </Link>
 
-              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-gutter:stable]">
+              <div className="ravaj-connection-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain pl-2 pr-0.5 [scrollbar-gutter:stable]">
               {managedConnections.length > 0 ? (
                 <>
-                  <div className="my-5 flex items-center gap-3">
+                  <div className="my-4 flex items-center gap-3">
                     <span className="h-px flex-1 bg-slate-100" />
                     <span className="text-[11px] font-black text-slate-400">موارد متصل قابل مدیریت</span>
                     <span className="h-px flex-1 bg-slate-100" />
                   </div>
                   <div className="space-y-2.5">
                     {managedConnections.map((option) => (
-                      <div key={`managed-${option.kind}-${option.slug}`} className="rounded-[1.25rem] border border-violet-100 bg-violet-50/35 p-3.5">
+                      <div key={`managed-${option.kind}-${option.slug}`} className="rounded-[1.2rem] border border-violet-100 bg-violet-50/35 p-3">
                         <div className="flex items-start gap-3">
                           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-white text-violet-700 ring-1 ring-violet-100">
                             {option.kind === "product" ? <Package className="h-4.5 w-4.5" /> : <Rocket className="h-4.5 w-4.5" />}
@@ -2867,7 +2867,7 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
                 </>
               ) : null}
 
-              <div className="my-5 flex items-center gap-3">
+              <div className="my-4 flex items-center gap-3">
                 <span className="h-px flex-1 bg-slate-100" />
                 <span className="text-[11px] font-black text-slate-400">{connectionKind === "product" ? "انتخاب از محصولات من" : "انتخاب از همراهی‌های من"}</span>
                 <span className="h-px flex-1 bg-slate-100" />
@@ -2898,7 +2898,7 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
               ) : !connectionRequiresLogin && connectionOptions.length > 0 ? (
                 <div className="space-y-2.5">
                   {connectionOptions.map((option) => (
-                    <div key={`${option.kind}-${option.slug}`} className="flex items-center justify-between gap-3 rounded-[1.25rem] border border-slate-200 bg-white p-3.5 transition hover:border-violet-200 hover:bg-violet-50/30">
+                    <div key={`${option.kind}-${option.slug}`} className="flex items-center justify-between gap-3 rounded-[1.2rem] border border-slate-200 bg-white p-3 transition hover:border-violet-200 hover:bg-violet-50/30">
                       <div className="flex min-w-0 items-center gap-3">
                         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-slate-100 text-slate-600">
                           {option.kind === "product" ? <Package className="h-4.5 w-4.5" /> : <Rocket className="h-4.5 w-4.5" />}
