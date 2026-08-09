@@ -21,12 +21,10 @@ import {
   Heart,
   LayoutGrid,
   Loader2,
-  MessageSquare,
   Plus,
   Rocket,
   Search,
   Smartphone,
-  Users,
   Wrench,
   X,
   type LucideIcon,
@@ -372,7 +370,7 @@ export default function Needs({ initialNeeds }: { initialNeeds: ApiNeed[] }) {
       <div className="mx-auto w-full max-w-[1560px] px-3 py-4 sm:px-5 sm:py-5 lg:px-8">
         <HeroBanner />
 
-        <WhyImportantSection />
+        <NeedsIntroSection />
 
         <FilterPanel
           activeCategory={activeCategory}
@@ -1143,66 +1141,31 @@ function PaginationControls({
   );
 }
 
-function WhyImportantSection() {
-  const items = [
-    {
-      title: "ثبت نیاز واقعی",
-      text: "نیازها شفاف ثبت می‌شوند تا مسیر ساخت از همان اول روشن باشد.",
-      icon: Users,
-      className: "bg-emerald-50 text-emerald-600 ring-emerald-100",
-    },
-    {
-      title: "اولویت با رأی و حمایت",
-      text: "رأی و حمایت کاربران نشان می‌دهد کدام نیاز جدی‌تر است.",
-      icon: MessageSquare,
-      className: "bg-violet-50 text-violet-700 ring-violet-100",
-    },
-    {
-      title: "مسیر روشن برای سازنده‌ها",
-      text: "سازنده‌ها نیازهای پرتقاضا را می‌بینند و دقیق‌تر می‌سازند.",
-      icon: Rocket,
-      className: "bg-orange-50 text-orange-500 ring-orange-100",
-    },
-  ];
-
+function NeedsIntroSection() {
   return (
     <section
       id="needs-overview"
       aria-labelledby="needs-overview-title"
-      className="mt-6 overflow-hidden rounded-[1.35rem] border border-slate-200/75 bg-white px-4 py-5 shadow-[0_12px_38px_rgba(15,23,42,0.035)] sm:rounded-[1.75rem] sm:px-5 sm:py-6 lg:px-6 lg:py-6"
+      className="mt-4 px-1 pb-1 pt-1 sm:mt-5 sm:px-3 lg:mt-6"
     >
-      <header className="mx-auto mb-4 max-w-4xl text-center sm:mb-5">
-        <div className="flex items-center justify-center gap-3">
-          <span className="h-px w-10 bg-gradient-to-l from-transparent to-violet-300 sm:w-16" />
-          <h2 id="needs-overview-title" className="text-lg font-black leading-8 text-[#18133D] sm:text-2xl">
+      <div className="mx-auto max-w-3xl text-center">
+        <div className="flex items-center justify-center gap-2.5 text-violet-700 sm:gap-3">
+          <Lightbulb className="h-5 w-5 shrink-0 sm:h-6 sm:w-6" aria-hidden="true" />
+          <h2 id="needs-overview-title" className="text-xl font-black leading-8 tracking-[-0.02em] text-[#18133D] sm:text-2xl lg:text-[1.7rem]">
             نیازهای واقعی کاربران
           </h2>
-          <span className="h-px w-10 bg-gradient-to-r from-transparent to-violet-300 sm:w-16" />
         </div>
 
-        <p className="mx-auto mt-3 max-w-3xl text-sm font-bold leading-7 text-slate-600 sm:text-[15px] sm:leading-7">
-          در «کاش یکی می‌ساخت»، نیازهای کاربران قبل از ساخت محصول ثبت، رأی‌گیری و بررسی می‌شوند تا سازنده‌ها بفهمند کدام نیاز واقعاً ارزش ساخت یک راه‌حل را دارد.
+        <p className="mx-auto mt-2 max-w-2xl text-sm font-bold leading-7 text-slate-600 sm:mt-2.5 sm:text-[15px] sm:leading-7">
+          مسئله‌هایی که هنوز منتظر یک راه‌حل بهترند؛ نیازها را ببینید، تأیید کنید یا برای حلشان محصول بسازید.
         </p>
-      </header>
 
-      <ul className="grid gap-3 lg:grid-cols-3 xl:gap-4" role="list">
-        {items.map((item) => {
-          const Icon = item.icon;
-          return (
-            <li key={item.title} className="min-w-0">
-              <article className="flex min-h-[122px] flex-col items-center justify-center gap-3 rounded-[1.35rem] border border-slate-200/70 bg-white p-4 text-center transition-all duration-300 hover:-translate-y-1 hover:border-violet-200 hover:shadow-[0_16px_42px_rgba(76,29,149,.09)] sm:min-h-0 sm:flex-row sm:justify-start sm:text-right lg:min-h-[140px] lg:flex-col lg:justify-center lg:text-center xl:min-h-0 xl:flex-row xl:justify-start xl:text-right">
-                <span className={cn("flex h-14 w-14 shrink-0 items-center justify-center rounded-[1.15rem] ring-1 sm:h-16 sm:w-16", item.className)} aria-hidden="true">
-                  <Icon className="h-7 w-7" />
-                </span>
-                <div className="max-w-sm lg:max-w-none">
-                  <h3 className="text-base font-black leading-7 text-slate-800 sm:text-lg">{item.title}</h3>
-                  <p className="mt-1 text-sm font-semibold leading-7 text-slate-500 sm:text-[15px] sm:leading-7">{item.text}</p>
-                </div>
-              </article>
-            </li>
-          );
-        })}
-      </ul>
+        <div className="mx-auto mt-5 flex max-w-xl items-center justify-center gap-3 sm:mt-6" aria-hidden="true">
+          <span className="h-px flex-1 bg-gradient-to-l from-transparent via-violet-200 to-violet-300/80" />
+          <span className="h-1.5 w-1.5 rotate-45 rounded-[2px] bg-violet-300" />
+          <span className="h-px flex-1 bg-gradient-to-r from-transparent via-violet-200 to-violet-300/80" />
+        </div>
+      </div>
     </section>
   );
 }
