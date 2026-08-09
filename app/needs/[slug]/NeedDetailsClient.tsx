@@ -2759,7 +2759,7 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
 
       {connectionKind && (
         <div
-          className="fixed inset-0 z-[1000] flex items-start justify-center overflow-hidden bg-slate-950/50 px-3 pb-5 pt-[5.75rem] backdrop-blur-sm sm:px-5 sm:pb-6 sm:pt-[7.25rem] lg:pt-[7.5rem]"
+          className="fixed inset-0 z-[1000] flex items-center justify-center overflow-hidden bg-slate-950/50 px-3 pb-5 pt-[5.75rem] backdrop-blur-sm sm:px-5 sm:pb-6 sm:pt-[7.25rem] lg:pt-[7.5rem]"
           dir="rtl"
           onClick={() => { if (!connectingSlug) setConnectionKind(null); }}
         >
