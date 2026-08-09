@@ -384,6 +384,8 @@ export default function Needs({ initialNeeds }: { initialNeeds: ApiNeed[] }) {
           resultCount={filteredNeeds.length}
         />
 
+        <WhyImportantSection />
+
         <section id="needs-list" aria-labelledby="needs-list-title" className="relative z-0 mt-4 scroll-mt-28">
           <h2 id="needs-list-title" className="sr-only">فهرست نیازهای ثبت‌شده کاربران</h2>
 
@@ -417,8 +419,6 @@ export default function Needs({ initialNeeds }: { initialNeeds: ApiNeed[] }) {
             />
           ) : null}
         </section>
-
-        <WhyImportantSection />
       </div>
     </main>
   );
