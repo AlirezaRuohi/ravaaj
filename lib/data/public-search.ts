@@ -101,6 +101,19 @@ function validValue<T extends string>(value: unknown, allowed: readonly T[]): T 
   return allowed.includes(normalized as T) ? (normalized as T) : undefined;
 }
 
+function normalizeIdeaStage(value: unknown): SearchableItem["ideaStage"] {
+  const normalized = asString(value).toLowerCase();
+  if (["raw", "mockup", "prototype", "testable", "launch"].includes(normalized)) {
+    return normalized as NonNullable<SearchableItem["ideaStage"]>;
+  }
+  if (["ایده خام", "مرحله اولیه", "اعتبارسنجی"].includes(normalized)) return "raw";
+  if (["در حال طراحی", "ماکاپ"].includes(normalized)) return "mockup";
+  if (["نمونه اولیه", "پروتوتایپ", "در حال ساخت"].includes(normalized)) return "prototype";
+  if (["قابل تست", "تست‌پذیر", "تست پذیر"].includes(normalized)) return "testable";
+  if (["آماده لانچ", "نزدیک لانچ", "لانچ"].includes(normalized)) return "launch";
+  return undefined;
+}
+
 function mapCategory(value: unknown): SearchCategory {
   return searchCategoryKeyFromValue(value);
 }
@@ -534,7 +547,7 @@ async function hydrateCandidates(candidates: CandidateRow[]): Promise<Searchable
     const tags = asStringArray(meta.tags);
     const comments = n._count.discussions;
     const popularity = n.wantsCount + n.testersCount + n.willingToPayCount + comments;
-    const stage = validValue(n.stage ?? meta.stage, ["raw", "mockup", "prototype", "testable", "launch"] as const);
+    const stage = normalizeIdeaStage(n.stage ?? meta.stage ?? meta.ideaMaturity);
     const hasDemo = Boolean(n.demoUrl) || asBoolean(meta.hasDemo);
     const hasMockup = asBoolean(meta.hasMockup) || stage === "mockup";
     const hasPrototype = asBoolean(meta.hasPrototype) || stage === "prototype" || stage === "testable" || stage === "launch";
@@ -575,7 +588,7 @@ async function hydrateCandidates(candidates: CandidateRow[]): Promise<Searchable
       isTestable,
       isCampaignable,
       isCollaborationOpen,
-      isInterestOnly: !n.stage && !n.solution && !n.demoUrl && !n.readinessScore,
+      isInterestOnly: (!stage || stage === "raw") && !hasDemo && !n.readinessScore,
       riskType,
       rewardType,
       rewardLabel: asString(meta.rewardLabel),

@@ -2172,7 +2172,7 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
               )}
             </SectionCard>
 
-  <SectionCard title="مسئله و راه‌حل" icon="lightbulb" delay={160}>
+  <SectionCard title="مسئله و انتظار از راه‌حل" icon="lightbulb" delay={160}>
               <div className="grid gap-3 sm:gap-4">
                 {need.problem ? (
                   <article className="relative overflow-hidden rounded-[22px] border border-orange-100 bg-gradient-to-br from-orange-50/90 via-white to-white p-4 sm:rounded-[24px] sm:p-5">
@@ -2197,7 +2197,7 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
                         <Check className="h-5 w-5" strokeWidth={2.2} />
                       </span>
                       <div className="min-w-0">
-                        <h3 className="text-sm font-black text-[#18133D] sm:text-base">راه‌حل پیشنهادی</h3>
+                        <h3 className="text-sm font-black text-[#18133D] sm:text-base">انتظار از یک راه‌حل خوب</h3>
                         <p className="safe-line mt-1.5 whitespace-pre-line text-sm font-bold leading-7 text-slate-600 sm:mt-2">{need.solution}</p>
                       </div>
                     </div>
@@ -2405,7 +2405,7 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
           </div>
 
           <div className="space-y-3 sm:space-y-4">
-  <SectionCard title="شرح نیاز" icon="doc" delay={120}>
+  <SectionCard title="زمینه و تجربه مسئله" icon="doc" delay={120}>
               <p className="whitespace-pre-wrap text-sm font-bold leading-7 text-slate-600 sm:leading-8">
                 {need.description}
               </p>

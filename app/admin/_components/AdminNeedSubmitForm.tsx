@@ -432,7 +432,8 @@ export function AdminNeedSubmitForm() {
     if (!form.title.trim()) return "عنوان نیاز الزامی است.";
     if (!form.category) return "دسته‌بندی نیاز الزامی است.";
     if (form.summary.trim().length < 12) return "متن کوتاه زیر عنوان کارت باید حداقل ۱۲ کاراکتر باشد.";
-    if (form.description.trim().length < 20) return "توضیح کامل نیاز باید حداقل ۲۰ کاراکتر باشد.";
+    if (!form.problem.trim()) return "صورت مسئله الزامی است.";
+    if (form.description.trim().length < 20) return "زمینه و تجربه مسئله باید حداقل ۲۰ کاراکتر باشد.";
     return "";
   }
 
@@ -586,13 +587,13 @@ export function AdminNeedSubmitForm() {
               <FieldHint>{`${form.summary.trim().length.toLocaleString("fa-IR")} / ۹۶ کاراکتر؛ این متن در کارت‌های نیاز نمایش داده می‌شود.`}</FieldHint>
             </div>
             <div>
-              <FieldLabel required>توضیح کامل نیاز</FieldLabel>
-              <TextArea value={form.description} onChange={(description) => patch({ description })} placeholder="مسئله چیست، چه خروجی‌ای می‌خواهیم، و چه کسی از حل‌شدنش سود می‌برد؟" rows={7} maxLength={1800} />
-              <FieldHint>شرح کامل تجربه و مسئله؛ فقط یک‌بار در صفحه جزئیات نمایش داده می‌شود.</FieldHint>
+              <FieldLabel required>زمینه و تجربه مسئله</FieldLabel>
+              <TextArea value={form.description} onChange={(description) => patch({ description })} placeholder="بگو مسئله در چه شرایطی رخ می‌دهد، چند وقت یک‌بار تکرار می‌شود، چه کسانی درگیرش هستند و چه اثری می‌گذارد." rows={7} maxLength={1800} />
+              <FieldHint>زمینه، تکرار و اثر مسئله را توضیح بده؛ این متن مکمل صورت مسئله است و نباید صرفاً همان جمله را تکرار کند.</FieldHint>
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
-              <div><FieldLabel>صورت مسئله کوتاه و دقیق</FieldLabel><TextArea value={form.problem} onChange={(problem) => patch({ problem })} placeholder="دقیقاً چه مسئله‌ای باید حل شود؟" rows={4} maxLength={700} /></div>
-              <div><FieldLabel>راه‌حل پیشنهادی</FieldLabel><TextArea value={form.solution} onChange={(solution) => patch({ solution })} placeholder="راه‌حل مطلوب چه ویژگی‌هایی دارد؟" rows={4} maxLength={700} /></div>
+              <div><FieldLabel required>صورت مسئله کوتاه و دقیق</FieldLabel><TextArea value={form.problem} onChange={(problem) => patch({ problem })} placeholder="دقیقاً چه مسئله‌ای باید حل شود؟" rows={4} maxLength={700} /></div>
+              <div><FieldLabel>انتظار از یک راه‌حل خوب</FieldLabel><TextArea value={form.solution} onChange={(solution) => patch({ solution })} placeholder="اختیاری؛ بگو یک راه‌حل خوب چه نتیجه یا ویژگی‌ای باید داشته باشد، بدون اینکه لازم باشد محصول را طراحی کنی." rows={4} maxLength={700} /><FieldHint>این فیلد درباره نیازمندی و نتیجه مورد انتظار است، نه طرح محصول یا ایده نهایی.</FieldHint></div>
             </div>
             <div><FieldLabel>لینک دمو / نمونه</FieldLabel><TextInput value={form.demoUrl} onChange={(demoUrl) => patch({ demoUrl })} placeholder="https://demo.example.com" type="url" dir="ltr" icon={<Link2 className="h-4 w-4" />} /></div>
           </SectionCard>

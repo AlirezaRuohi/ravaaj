@@ -3378,8 +3378,8 @@ function NeedFields({
 
       <div className="mt-3 space-y-3">
         <div className="grid gap-3 md:grid-cols-2">
-          <Field label="صورت مسئله کوتاه و دقیق"><TextArea value={draft.problem} onChange={(v) => set("problem", v)} rows={3} /></Field>
-          <Field label="راه‌حل پیشنهادی"><TextArea value={draft.solution} onChange={(v) => set("solution", v)} rows={3} /></Field>
+          <Field label="صورت مسئله کوتاه و دقیق" hint="برای نیاز اجباری است؛ مشکل را بدون پیشنهاد راه‌حل تعریف کن."><TextArea value={draft.problem} onChange={(v) => set("problem", v)} rows={3} /></Field>
+          <Field label="انتظار از یک راه‌حل خوب" hint="اختیاری؛ نتیجه یا ویژگی مورد انتظار را ثبت کن، نه طراحی محصول."><TextArea value={draft.solution} onChange={(v) => set("solution", v)} rows={3} /></Field>
         </div>
 
         <StructuredRowsEditor

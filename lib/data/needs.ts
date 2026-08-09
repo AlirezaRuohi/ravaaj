@@ -69,6 +69,7 @@ export type NeedSubmission = {
   builderUpdateText?: unknown;
   builderUpdateAt?: unknown;
   problem?: string;
+  // در «نیاز» نتیجه/ویژگی مورد انتظار از راه‌حل است؛ در «ایده» همان راه‌حل پیشنهادی است.
   solution?: string;
   demoUrl?: string;
 };
@@ -590,8 +591,12 @@ export async function dbCreateNeed(input: NeedSubmission, authorUserId?: string)
   const category = str(input.category);
   const problem = str(input.problem);
   const description = str(input.description);
-  if (!title || !summary || !category || !problem || !description) {
-    throw new NeedValidationError("عنوان، توضیح کوتاه، دسته‌بندی، صورت مسئله و شرح کامل نیاز الزامی است.");
+  const solution = str(input.solution);
+  const isIdea = input.contentKind === "idea";
+  if (!title || !summary || !category || !problem || !description || (isIdea && !solution)) {
+    throw new NeedValidationError(isIdea
+      ? "عنوان، دسته‌بندی، مسئله و راه‌حل پیشنهادی ایده الزامی است."
+      : "عنوان، توضیح کوتاه، دسته‌بندی، صورت مسئله و زمینه و تجربه آن الزامی است.");
   }
   const refs = await validateReferenceSlugs(input);
   const slug = await uniqueSlug(slugify(input.slug?.trim() ? input.slug : title));
@@ -607,7 +612,7 @@ export async function dbCreateNeed(input: NeedSubmission, authorUserId?: string)
       contentKind: input.contentKind === "idea" ? "idea" : "need",
       stage: null,
       problem,
-      solution: str(input.solution) || null,
+      solution: solution || null,
       demoUrl: str(input.demoUrl) || null,
       authorUserId: authorUserId ?? null,
       metadata: buildNeedMetadata(input, refs),
@@ -862,7 +867,7 @@ export async function dbUpdateNeed(
 ) {
   const n = await prisma.need.findUnique({
     where: { slug },
-    select: { id: true, slug: true, authorUserId: true, status: true, metadata: true, title: true, description: true, category: true, problem: true },
+    select: { id: true, slug: true, authorUserId: true, status: true, metadata: true, title: true, description: true, category: true, contentKind: true, problem: true, solution: true },
   });
   if (!n) return { ok: false as const, status: 404, error: "Need not found" };
   if (n.authorUserId !== userId) return { ok: false as const, status: 403, error: "Not your need" };
@@ -874,6 +879,7 @@ export async function dbUpdateNeed(
     : str(meta.summary ?? meta.subtitle);
   const nextCategory = fields.category !== undefined ? str(fields.category) : str(n.category);
   const nextProblem = fields.problem !== undefined ? str(fields.problem) : str(n.problem);
+  const nextSolution = fields.solution !== undefined ? str(fields.solution) : str(n.solution);
   const nextDescription = fields.description !== undefined ? str(fields.description) : n.description;
   const summaryWasProvided = Object.prototype.hasOwnProperty.call(fields, "summary") || Object.prototype.hasOwnProperty.call(fields, "subtitle");
   const missingRequiredField =
@@ -881,9 +887,12 @@ export async function dbUpdateNeed(
     (summaryWasProvided && !nextSummary) ||
     (Object.prototype.hasOwnProperty.call(fields, "category") && !nextCategory) ||
     (Object.prototype.hasOwnProperty.call(fields, "problem") && !nextProblem) ||
-    (Object.prototype.hasOwnProperty.call(fields, "description") && !nextDescription);
+    (Object.prototype.hasOwnProperty.call(fields, "description") && !nextDescription) ||
+    (n.contentKind === "idea" && !nextSolution);
   if (missingRequiredField) {
-    throw new NeedValidationError("فیلدهای ضروری نیاز نباید خالی باشند.");
+    throw new NeedValidationError(n.contentKind === "idea" && !nextSolution
+      ? "راه‌حل پیشنهادی ایده نباید خالی باشد."
+      : "فیلدهای ضروری نیاز نباید خالی باشند.");
   }
 
   const data: Prisma.NeedUpdateInput = {};
@@ -895,7 +904,7 @@ export async function dbUpdateNeed(
   if (fields.category !== undefined) data.category = normalizeContentCategory(nextCategory);
   if (typeof fields.targetAudience === "string" || typeof fields.audience === "string") data.audience = str(fields.targetAudience ?? fields.audience) || null;
   if (fields.problem !== undefined) data.problem = nextProblem;
-  if (typeof fields.solution === "string") data.solution = fields.solution.trim() || null;
+  if (typeof fields.solution === "string") data.solution = nextSolution || null;
   if (typeof fields.demoUrl === "string") data.demoUrl = fields.demoUrl.trim() || null;
 
   if (typeof fields.summary === "string" || typeof fields.subtitle === "string") {

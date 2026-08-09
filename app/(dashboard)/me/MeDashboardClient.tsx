@@ -5339,8 +5339,8 @@ function NeedManageDetail({
       return;
     }
     if (!normalized.description) {
-      setNeedEditError("توضیح کامل نیاز را وارد کن.");
-      showDashboardToast({ type: "warning", title: "توضیح کامل نیاز را وارد کن" });
+      setNeedEditError("زمینه و تجربه مسئله را وارد کن.");
+      showDashboardToast({ type: "warning", title: "زمینه و تجربه مسئله را وارد کن" });
       return;
     }
 
@@ -5553,7 +5553,7 @@ function NeedManageDetail({
                   <DashboardEditTextArea label="توضیح زیر عنوان" value={needValues.summary} onChange={(v) => setNeedField("summary", v)} placeholder="در یک یا دو جمله بگو این نیاز برای چه کسی و چه کاری است." maxLength={140} rows={3} />
                 </div>
                 <div className="md:col-span-2">
-                  <DashboardEditTextArea label="شرح کامل نیاز" value={needValues.description} onChange={(v) => setNeedField("description", v)} placeholder="شرایط رخ دادن مسئله و اثر آن را دقیق توضیح بده." maxLength={3000} rows={6} />
+                  <DashboardEditTextArea label="زمینه و تجربه مسئله" value={needValues.description} onChange={(v) => setNeedField("description", v)} placeholder="بگو مسئله کجا و چند وقت یک‌بار رخ می‌دهد، چه کسانی درگیرش هستند و چه اثری دارد." maxLength={3000} rows={6} />
                 </div>
               </div>
             </NeedManageSection>
@@ -5570,10 +5570,10 @@ function NeedManageDetail({
               </div>
             </NeedManageSection>
 
-            <NeedManageSection title="مسئله و راه‌حل" icon={FileText}>
+            <NeedManageSection title="مسئله و انتظار از راه‌حل" icon={FileText}>
               <div className="grid gap-4 md:grid-cols-2">
                 <DashboardEditTextArea label="صورت مسئله" value={needValues.problem} onChange={(v) => setNeedField("problem", v)} placeholder="مشکل دقیق چیست و چه نتیجه نامطلوبی ایجاد می‌کند؟" rows={5} maxLength={700} />
-                <DashboardEditTextArea label="راه‌حل پیشنهادی" value={needValues.solution} onChange={(v) => setNeedField("solution", v)} placeholder="راه‌حل مناسب از نظر تو چه شکلی است؟" rows={5} maxLength={700} />
+                <DashboardEditTextArea label="انتظار از یک راه‌حل خوب" value={needValues.solution} onChange={(v) => setNeedField("solution", v)} placeholder="اختیاری؛ بگو یک راه‌حل خوب باید چه نتیجه‌ای بسازد یا چه چیزی را بهتر کند؛ لازم نیست خود راه‌حل را طراحی کنی." rows={5} maxLength={700} />
               </div>
             </NeedManageSection>
           </div>

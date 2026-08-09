@@ -118,8 +118,13 @@ export async function POST(request: Request) {
   if (!limit.allowed) return rateLimitResponse(limit.retryAfter);
 
   const body = (await request.json().catch(() => ({}))) as Partial<NeedSubmission>;
-  if (!body.title?.trim() || !body.summary?.trim() || !body.category?.trim() || !body.problem?.trim() || !body.description?.trim()) {
-    return NextResponse.json({ message: "عنوان، توضیح کوتاه، دسته‌بندی، صورت مسئله و شرح کامل نیاز را وارد کن." }, { status: 400 });
+  const isIdea = body.contentKind === "idea";
+  const missingBase = !body.title?.trim() || !body.summary?.trim() || !body.category?.trim() || !body.problem?.trim() || !body.description?.trim();
+  if (missingBase || (isIdea && !body.solution?.trim())) {
+    const message = isIdea
+      ? "عنوان، دسته‌بندی، مسئله و راه‌حل پیشنهادی ایده را کامل کن."
+      : "عنوان، توضیح کوتاه، دسته‌بندی، صورت مسئله و زمینه و تجربه آن را وارد کن.";
+    return NextResponse.json({ message }, { status: 400 });
   }
 
   try {

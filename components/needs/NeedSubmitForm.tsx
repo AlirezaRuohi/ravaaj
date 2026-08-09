@@ -429,7 +429,7 @@ export default function NeedSubmitForm({ embedded = false, onSuccess }: NeedSubm
   function goNext() {
     if (!isStepComplete(step)) {
       setSubmitStatus("error");
-      setErrorMessage(step === 0 ? "عنوان، خلاصه و دسته‌بندی نیاز را کامل کن." : "صورت مسئله و شرح کامل نیاز را وارد کن.");
+      setErrorMessage(step === 0 ? "عنوان، خلاصه و دسته‌بندی نیاز را کامل کن." : "صورت مسئله و زمینه و تجربه آن را وارد کن.");
       return;
     }
     setCompletedSteps((items) => items.map((item, index) => (index === step ? true : item)));
@@ -627,8 +627,8 @@ export default function NeedSubmitForm({ embedded = false, onSuccess }: NeedSubm
                     <TextArea value={problem} onChange={setProblem} rows={5} maxLength={500} placeholder="مشکل دقیق چیست و چه نتیجه نامطلوبی ایجاد می‌کند؟" />
                   </div>
                   <div>
-                    <FieldLabel required>شرح کامل نیاز</FieldLabel>
-                    <TextArea value={description} onChange={setDescription} rows={5} maxLength={3000} placeholder="سناریو، دفعات تکرار، افراد درگیر و اثر مشکل را توضیح بده." />
+                    <FieldLabel required>زمینه و تجربه مسئله</FieldLabel>
+                    <TextArea value={description} onChange={setDescription} rows={5} maxLength={3000} placeholder="بگو این مسئله کجا و چند وقت یک‌بار رخ می‌دهد، چه کسانی درگیرش هستند و چه اثری روی کار یا زندگی آن‌ها می‌گذارد." />
                   </div>
                 </div>
                 <div className="mt-4">
@@ -641,15 +641,16 @@ export default function NeedSubmitForm({ embedded = false, onSuccess }: NeedSubm
 
           {step === 2 ? (
             <div className="space-y-5">
-              <SectionCard title="راه‌حل‌های فعلی" description="روش‌های فعلی را از راه‌حل پیشنهادی جدا نگه دار." icon={Users}>
+              <SectionCard title="راه‌حل‌های فعلی و انتظار از راه‌حل" description="اول بگو کاربران امروز چطور با مسئله کنار می‌آیند؛ بعد اگر خواستی مشخص کن یک راه‌حل خوب از نظر تو چه نتیجه‌ای باید بسازد." icon={Users}>
                 <div className="grid gap-4 lg:grid-cols-2">
                   <div>
                     <FieldLabel>راه‌حل‌های فعلی کاربران</FieldLabel>
                     <TextArea value={currentSolutionsText} onChange={setCurrentSolutionsText} rows={5} placeholder="هر راه‌حل فعلی را در یک خط بنویس؛ مثلاً اکسل یا فرایند دستی" />
                   </div>
                   <div>
-                    <FieldLabel>راه‌حل پیشنهادی</FieldLabel>
-                    <TextArea value={solution} onChange={setSolution} rows={5} maxLength={700} placeholder="راه‌حل مناسب از نظر تو چه شکلی است؟" />
+                    <FieldLabel>انتظار از یک راه‌حل خوب</FieldLabel>
+                    <TextArea value={solution} onChange={setSolution} rows={5} maxLength={700} placeholder="اختیاری؛ لازم نیست خود راه‌حل را طراحی کنی. بگو یک راه‌حل خوب باید چه کاری را بهتر، ساده‌تر یا قابل‌اعتمادتر کند." />
+                    <p className="mt-2 text-[11px] font-bold leading-6 text-slate-400">این بخش درباره نتیجه و ویژگی‌های مورد انتظار است، نه طراحی محصول یا ایده نهایی.</p>
                   </div>
                 </div>
               </SectionCard>

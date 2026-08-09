@@ -914,9 +914,12 @@ export async function getAdminNeed(idOrSlug: string) {
 
 export async function createAdminNeed(payload: ContentSavePayload, ctx: ContentAdminContext): Promise<AdminResult> {
   const title = str(payload.title ?? payload.name);
+  const contentKind = normalizeNeedContentKind(payload.contentKind ?? payload.sourceKind);
   if (!title) return { ok: false, status: 400, error: "عنوان نیاز الزامی است." };
-  if (!str(payload.description)) return { ok: false, status: 400, error: "توضیح نیاز الزامی است." };
+  if (!str(payload.description)) return { ok: false, status: 400, error: contentKind === "idea" ? "توضیح ایده الزامی است." : "زمینه و تجربه مسئله الزامی است." };
   if (!str(payload.category)) return { ok: false, status: 400, error: "دسته‌بندی نیاز الزامی است." };
+  if (!str(payload.problem)) return { ok: false, status: 400, error: contentKind === "idea" ? "مسئله ایده الزامی است." : "صورت مسئله برای نیاز الزامی است." };
+  if (contentKind === "idea" && !str(payload.solution)) return { ok: false, status: 400, error: "راه‌حل پیشنهادی برای ایده الزامی است." };
   const ownerId = str(payload.ownerId ?? payload.authorUserId);
   if (!ownerId) return { ok: false, status: 400, error: "برای ثبت نیاز به نام کاربر، کاربر مالک را انتخاب کن." };
   const owner = await prisma.user.findUnique({ where: { id: ownerId }, select: { id: true, name: true, username: true, phone: true, email: true } });
@@ -931,7 +934,6 @@ export async function createAdminNeed(payload: ContentSavePayload, ctx: ContentA
   const ownerName = str(payload.ownerName ?? payload.authorName) || owner.name || owner.username || owner.phone || owner.email || "کاربر رواج";
   const gallery = galleryFrom(payload, {}, title);
   const coverImage = str(payload.coverImage ?? payload.image) || gallery[0]?.src || "";
-  const contentKind = normalizeNeedContentKind(payload.contentKind ?? payload.sourceKind);
   const meta = buildNeedMeta({ ...payload, contentKind }, {}, { title, slug, status, ownerName, coverImage, gallery });
   const publishAt = dateOrNull(payload.publishedAt) ?? (["approved", "published"].includes(status) ? new Date() : null);
 
@@ -997,6 +999,10 @@ export async function updateAdminNeed(idOrSlug: string, payload: ContentSavePayl
   const contentKind = Object.prototype.hasOwnProperty.call(payload, "contentKind") || Object.prototype.hasOwnProperty.call(payload, "sourceKind")
     ? normalizeNeedContentKind(payload.contentKind ?? payload.sourceKind)
     : normalizeNeedContentKind(current.contentKind ?? currentMeta.contentKind ?? currentMeta.sourceKind);
+  const nextProblem = payload.problem !== undefined ? str(payload.problem) : str(current.problem);
+  const nextSolution = payload.solution !== undefined ? str(payload.solution) : str(current.solution);
+  if (!nextProblem) return { ok: false, status: 400, error: contentKind === "idea" ? "مسئله ایده الزامی است." : "صورت مسئله برای نیاز الزامی است." };
+  if (contentKind === "idea" && !nextSolution) return { ok: false, status: 400, error: "راه‌حل پیشنهادی برای ایده الزامی است." };
   const meta = buildNeedMeta({ ...payload, contentKind }, current.metadata, { title, slug, status, ownerName, coverImage, gallery });
   const publishAt = dateOrNull(payload.publishedAt) ?? (["approved", "published"].includes(status) ? current.publishedAt ?? new Date() : current.publishedAt);
 
