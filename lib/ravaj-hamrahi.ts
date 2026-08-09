@@ -30,6 +30,12 @@ export type HamrahiSupportPackage = {
   pickupInstructions?: string;
 };
 
+export type HamrahiAudienceItem = {
+  id: string;
+  title: string;
+  description?: string;
+};
+
 export type HamrahiLinkedItem = {
   slug: string;
   title: string;
@@ -68,7 +74,8 @@ export type HamrahiSummary = {
   minPledge?: number;
   paymentEnabled?: boolean;
   refundPolicy?: string;
-  whyNow?: string;
+  suitableFor?: HamrahiAudienceItem[];
+  suitableForDescription?: string;
   risks?: string;
   deliveryDate?: string;
   endsAt?: string;

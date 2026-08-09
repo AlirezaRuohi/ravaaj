@@ -90,7 +90,8 @@ export async function getCreatorCampaignDashboardItems(
       fundingModel: campaign.fundingModel,
       refundPolicy: campaign.refundPolicy ?? "",
       durationDays: normalizeCampaignDuration(meta.durationDays),
-      whyNow: text(meta.whyNow),
+      suitableFor: Array.isArray(meta.suitableFor) ? meta.suitableFor : [],
+      suitableForDescription: text(meta.suitableForDescription),
       risks: text(meta.risks),
       mediaCount: campaign.mediaItems.length,
       gallery: campaign.mediaItems.map((item) => ({

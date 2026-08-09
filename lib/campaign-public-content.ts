@@ -23,7 +23,8 @@ export type CampaignPublicContentInput = {
   category?: unknown;
   image?: unknown;
   mediaCount?: number;
-  whyNow?: unknown;
+  suitableFor?: unknown;
+  suitableForDescription?: unknown;
   risks?: unknown;
   refundPolicy?: unknown;
   campaignType?: unknown;
@@ -42,7 +43,8 @@ export type CampaignPublicContentValidation = {
 
 const DEFAULT_FORM_COPY = [
   "چه چیزی می‌خواهی بسازی و حمایت اولیه دقیقاً چطور به ساخت آن کمک می‌کند",
-  "چه نیازی باعث شده الان این همراهی را شروع کنی",
+  "مثلاً فریلنسرهایی که می‌خواهند سریع‌تر پروژه تحویل دهند",
+  "اختیاری؛ توضیح بده چرا این همراهی برای این گروه مناسب است",
   "چه ریسک‌هایی وجود دارد و چطور مدیریت می‌شوند",
   "حامی دقیقاً چه چیزی دریافت می‌کند",
   "مثلاً دسترسی زودهنگام",
@@ -115,7 +117,16 @@ export function validateCampaignPublicContent(
   if (summary && containsPlaceholderText(summary)) errors.push("خلاصه همراهی شامل متن آزمایشی است.");
   if (!category) errors.push("دسته‌بندی همراهی مشخص نشده است.");
   if (!image && (input.mediaCount ?? 0) < 1) errors.push("برای همراهی یک تصویر کاور معتبر بارگذاری کن.");
-  if (clean(input.whyNow) && containsPlaceholderText(input.whyNow)) errors.push("بخش دلیل شروع همراهی شامل متن آزمایشی است.");
+  if (clean(input.suitableForDescription) && containsPlaceholderText(input.suitableForDescription)) errors.push("توضیح مخاطبان همراهی شامل متن آزمایشی است.");
+  const suitableFor = Array.isArray(input.suitableFor) ? input.suitableFor : [];
+  for (const [index, raw] of suitableFor.entries()) {
+    if (!raw || typeof raw !== "object") continue;
+    const item = raw as Record<string, unknown>;
+    const audienceTitle = clean(item.title, 120);
+    const audienceDescription = clean(item.description, 500);
+    if (audienceTitle && containsPlaceholderText(audienceTitle)) errors.push(`عنوان مخاطب ${index + 1} آزمایشی یا نامعتبر است.`);
+    if (audienceDescription && containsPlaceholderText(audienceDescription)) errors.push(`توضیح مخاطب «${audienceTitle || index + 1}» آزمایشی یا نامعتبر است.`);
+  }
   if (clean(input.risks) && containsPlaceholderText(input.risks)) errors.push("بخش ریسک‌ها شامل متن آزمایشی است.");
   if (!refundPolicy || containsPlaceholderText(refundPolicy)) errors.push("شرایط بازگشت وجه باید روشن و غیرآزمایشی باشد.");
 

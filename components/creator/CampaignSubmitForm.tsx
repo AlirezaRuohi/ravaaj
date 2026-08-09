@@ -29,11 +29,13 @@ import {
   Loader2,
   MoveDown,
   MoveUp,
+  Plus,
   Rocket,
   Send,
   ShieldCheck,
   Trash2,
   Upload,
+  UsersRound,
   Video,
   X,
   type LucideIcon,
@@ -95,6 +97,12 @@ interface Reward {
 }
 
 
+interface CampaignAudienceItem {
+  id: string;
+  title: string;
+  description: string;
+}
+
 interface CampaignMediaItem {
   id: string;
   type: "image" | "video";
@@ -124,7 +132,8 @@ interface CampaignForm {
   openSupportMinAmount: string;
   durationDays: string;
   pitch: string;
-  whyNow: string;
+  suitableFor: CampaignAudienceItem[];
+  suitableForDescription: string;
   risks: string;
   refundPolicy: string;
   deliveryDate: string;
@@ -152,7 +161,8 @@ const INITIAL: CampaignForm = {
   openSupportMinAmount: "",
   durationDays: "30",
   pitch: "",
-  whyNow: "",
+  suitableFor: [],
+  suitableForDescription: "",
   risks: "",
   refundPolicy: "",
   deliveryDate: "",
@@ -423,6 +433,129 @@ function StepBar({ step, onStepClick, canNavigateTo }: { step: number; onStepCli
         })}
       </ol>
     </nav>
+  );
+}
+
+function AudienceManager({
+  items,
+  description,
+  onItemsChange,
+  onDescriptionChange,
+}: {
+  items: CampaignAudienceItem[];
+  description: string;
+  onItemsChange: (items: CampaignAudienceItem[]) => void;
+  onDescriptionChange: (description: string) => void;
+}) {
+  function addItem() {
+    if (items.length >= 8) return;
+    onItemsChange([
+      ...items,
+      { id: `audience-${crypto.randomUUID()}`, title: "", description: "" },
+    ]);
+  }
+
+  function updateItem(id: string, fields: Partial<Pick<CampaignAudienceItem, "title" | "description">>) {
+    onItemsChange(items.map((item) => item.id === id ? { ...item, ...fields } : item));
+  }
+
+  function removeItem(id: string) {
+    onItemsChange(items.filter((item) => item.id !== id));
+  }
+
+  return (
+    <div className="overflow-hidden rounded-[1.6rem] border border-violet-100 bg-gradient-to-b from-violet-50/70 to-white">
+      <div className="flex flex-col gap-4 border-b border-violet-100 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+        <div className="flex items-start gap-3 text-right">
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-white text-violet-700 shadow-sm ring-1 ring-violet-100">
+            <UsersRound className="h-5 w-5" />
+          </span>
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="text-sm font-black text-slate-950 sm:text-base">مناسب چه کسانی است؟</p>
+              <span className="rounded-full bg-white px-2.5 py-1 text-[10px] font-black text-violet-600 ring-1 ring-violet-100">اختیاری</span>
+            </div>
+            <p className="mt-1 text-xs font-bold leading-6 text-slate-500">مخاطب‌ها را دانه‌دانه اضافه کن؛ برای هر مورد می‌توانی توضیح هم بنویسی.</p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={addItem}
+          disabled={items.length >= 8}
+          className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-2xl bg-violet-700 px-4 text-xs font-black text-white transition hover:bg-violet-800 disabled:cursor-not-allowed disabled:bg-slate-300"
+        >
+          <Plus className="h-4 w-4" /> افزودن مخاطب
+        </button>
+      </div>
+
+      <div className="space-y-4 p-4 sm:p-5">
+        {items.length ? (
+          <div className="grid gap-3">
+            {items.map((item, index) => (
+              <div key={item.id} className="rounded-3xl border border-slate-200 bg-white p-3.5 shadow-[0_10px_30px_rgba(15,23,42,0.04)] sm:p-4">
+                <div className="flex items-start gap-3">
+                  <span className="mt-1 grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-violet-50 text-xs font-black text-violet-700 ring-1 ring-violet-100">{(index + 1).toLocaleString("fa-IR")}</span>
+                  <div className="min-w-0 flex-1 space-y-3">
+                    <div>
+                      <FieldLabel>عنوان مخاطب</FieldLabel>
+                      <TextInput
+                        value={item.title}
+                        onChange={(title) => updateItem(item.id, { title })}
+                        placeholder="مثلاً فریلنسرهایی که می‌خواهند سریع‌تر پروژه تحویل دهند"
+                        maxLength={100}
+                      />
+                    </div>
+                    <div>
+                      <FieldLabel>توضیح این مورد</FieldLabel>
+                      <TextArea
+                        value={item.description}
+                        onChange={(itemDescription) => updateItem(item.id, { description: itemDescription })}
+                        placeholder="اختیاری؛ توضیح بده چرا این همراهی برای این گروه مناسب است."
+                        rows={3}
+                        maxLength={320}
+                      />
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => removeItem(item.id)}
+                    aria-label={`حذف مخاطب ${(index + 1).toLocaleString("fa-IR")}`}
+                    className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-rose-100 bg-rose-50 text-rose-500 transition hover:bg-rose-100"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={addItem}
+            className="flex w-full items-center justify-center gap-2 rounded-3xl border border-dashed border-violet-200 bg-violet-50/45 px-4 py-5 text-xs font-black text-violet-700 transition hover:border-violet-300 hover:bg-violet-50"
+          >
+            <Plus className="h-4 w-4" /> اولین مخاطب را اضافه کن
+          </button>
+        )}
+
+        <div className="relative py-1">
+          <div className="absolute inset-x-0 top-1/2 h-px bg-slate-100" />
+          <span className="relative mx-auto block w-max bg-white px-3 text-[10px] font-black text-slate-400">یا فقط توضیح کلی بنویس</span>
+        </div>
+
+        <div>
+          <FieldLabel>توضیح کلی مخاطبان</FieldLabel>
+          <TextArea
+            value={description}
+            onChange={onDescriptionChange}
+            placeholder="مثلاً این همراهی برای تیم‌ها و افرادی مناسب است که می‌خواهند بدون ساخت زیرساخت از صفر، سریع‌تر ایده‌شان را آزمایش کنند."
+            rows={4}
+            maxLength={900}
+          />
+          <FieldHint>این متن مستقل از موارد بالاست؛ می‌توانی فقط همین توضیح را وارد کنی یا آن را کنار فهرست مخاطب‌ها نمایش بدهی.</FieldHint>
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -790,7 +923,12 @@ export default function CampaignSubmitForm({
           openSupportMinAmount: String(campaign.openSupportMinAmount || campaign.minPledge || ""),
           durationDays: String(campaign.durationDays || 30),
           pitch: campaign.description ?? "",
-          whyNow: campaign.whyNow ?? "",
+          suitableFor: Array.isArray(campaign.suitableFor) ? campaign.suitableFor.map((item: Record<string, unknown>, index: number) => ({
+            id: String(item.id ?? `audience-${index + 1}`),
+            title: String(item.title ?? ""),
+            description: String(item.description ?? ""),
+          })) : [],
+          suitableForDescription: campaign.suitableForDescription ?? "",
           risks: campaign.risks ?? "",
           refundPolicy: campaign.refundPolicy ?? "",
           deliveryDate: loadedDeliveryDate,
@@ -1050,7 +1188,7 @@ export default function CampaignSubmitForm({
           title: form.title.trim(),
           slug: form.slug.trim() || undefined,
           subtitle: form.subtitle.trim() || undefined,
-          summary: form.subtitle.trim() || form.whyNow.trim() || undefined,
+          summary: form.subtitle.trim() || undefined,
           description: form.pitch.trim(),
           category: form.category.trim() || undefined,
           stage: form.stage.trim() || undefined,
@@ -1067,7 +1205,11 @@ export default function CampaignSubmitForm({
           openSupportMinAmount: form.allowOpenSupport ? Number(normalizeDigits(form.openSupportMinAmount).replace(/[^0-9]/g, "")) || undefined : undefined,
           risks: form.risks.trim() || undefined,
           refundPolicyNote: form.refundPolicy.trim() || undefined,
-          whyNow: form.whyNow.trim() || undefined,
+          suitableFor: form.suitableFor
+            .map((item) => ({ id: item.id, title: item.title.trim(), description: item.description.trim() }))
+            .filter((item) => item.title)
+            .slice(0, 8),
+          suitableForDescription: form.suitableForDescription.trim() || undefined,
           rewards: form.rewards,
           productSlug: form.productId.trim(),
           needSlug: form.needSlug.trim(),
@@ -1377,15 +1519,15 @@ export default function CampaignSubmitForm({
                   <TextArea value={form.pitch} onChange={(pitch) => patch({ pitch })} placeholder="چه چیزی می‌خواهی بسازی و حمایت اولیه دقیقاً چطور به ساخت آن کمک می‌کند؟" rows={7} maxLength={2000} />
                   <FieldHint>حداقل ۳۰ کاراکتر؛ از واژه‌های سود، سهم، تضمین بازده و سرمایه‌گذاری استفاده نکن.</FieldHint>
                 </div>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div>
-                    <FieldLabel>چرا الان؟</FieldLabel>
-                    <TextArea value={form.whyNow} onChange={(whyNow) => patch({ whyNow })} placeholder="چه نیازی باعث شده الان این همراهی را شروع کنی؟" rows={4} maxLength={600} />
-                  </div>
-                  <div>
-                    <FieldLabel>ریسک‌ها و چالش‌ها</FieldLabel>
-                    <TextArea value={form.risks} onChange={(risks) => patch({ risks })} placeholder="چه ریسک‌هایی وجود دارد و چطور مدیریت می‌شوند؟" rows={4} maxLength={600} />
-                  </div>
+                <AudienceManager
+                  items={form.suitableFor}
+                  description={form.suitableForDescription}
+                  onItemsChange={(suitableFor) => patch({ suitableFor })}
+                  onDescriptionChange={(suitableForDescription) => patch({ suitableForDescription })}
+                />
+                <div>
+                  <FieldLabel>ریسک‌ها و چالش‌ها</FieldLabel>
+                  <TextArea value={form.risks} onChange={(risks) => patch({ risks })} placeholder="چه ریسک‌هایی وجود دارد و چطور مدیریت می‌شوند؟" rows={4} maxLength={600} />
                 </div>
                 <div>
                   <FieldLabel>شرایط تکمیلی لغو یا عدم تحویل</FieldLabel>
@@ -1442,6 +1584,12 @@ export default function CampaignSubmitForm({
                 <ReviewItem label="سیاست مالی" value={campaignFundingPolicyText(form.fundingModel)} />
                 <ReviewItem label="شرایط تکمیلی" value={form.refundPolicy || "بدون شرط تکمیلی"} />
                 <ReviewItem label="Pitch" value={form.pitch} />
+                <ReviewItem
+                  label="مناسب برای"
+                  value={form.suitableFor.length
+                    ? form.suitableFor.map((item) => item.title.trim()).filter(Boolean).join("، ") || form.suitableForDescription || "ثبت نشده"
+                    : form.suitableForDescription || "ثبت نشده"}
+                />
                 <div className="rounded-2xl bg-slate-50 p-4 ring-1 ring-slate-100">
                   <p className="text-[11px] font-black text-slate-400">جزئیات سطح‌ها</p>
                   <div className="mt-2 space-y-2">

@@ -1,5 +1,5 @@
 import { PaymentStatus, Prisma, ReviewStatus } from "@prisma/client";
-import type { HamrahiMedia, HamrahiSummary, HamrahiSupportPackage } from "@/lib/ravaj-hamrahi";
+import type { HamrahiAudienceItem, HamrahiMedia, HamrahiSummary, HamrahiSupportPackage } from "@/lib/ravaj-hamrahi";
 import { prisma } from "@/lib/db/prisma";
 import { dbDiscussionLikeInfo, resolveUserName } from "@/lib/data/products";
 import { dbCreateNotification } from "@/lib/data/notifications";
@@ -54,6 +54,29 @@ type LinkedProductRow = {
 
 function cleanText(value: unknown): string {
   return typeof value === "string" ? value.trim() : value == null ? "" : String(value).trim();
+}
+
+function normalizeCampaignAudience(value: unknown): HamrahiAudienceItem[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .map((raw, index): HamrahiAudienceItem | null => {
+      if (typeof raw === "string") {
+        const title = cleanText(raw).slice(0, 100);
+        return title ? { id: `audience-${index + 1}`, title } : null;
+      }
+      if (!raw || typeof raw !== "object") return null;
+      const item = raw as JsonRecord;
+      const title = cleanText(item.title ?? item.label ?? item.name).slice(0, 100);
+      if (!title) return null;
+      const description = cleanText(item.description ?? item.body ?? item.note).slice(0, 320);
+      return {
+        id: cleanText(item.id).slice(0, 120) || `audience-${index + 1}`,
+        title,
+        ...(description ? { description } : {}),
+      };
+    })
+    .filter((item): item is HamrahiAudienceItem => item !== null)
+    .slice(0, 8);
 }
 
 function publicCampaignMakerRole(value: unknown): string {
@@ -341,7 +364,8 @@ async function buildHamrahi(c: CampaignRow, successfulPayments?: PaymentSignal[]
     minPledge: minPledge || undefined,
     paymentEnabled: c.paymentEnabled && c.lifecycleStatus === "active" && dates.endsAt.getTime() > Date.now(),
     refundPolicy: c.refundPolicy || undefined,
-    whyNow: cleanText(meta.whyNow) || undefined,
+    suitableFor: normalizeCampaignAudience(meta.suitableFor),
+    suitableForDescription: cleanText(meta.suitableForDescription).slice(0, 900) || undefined,
     risks: cleanText(meta.risks) || undefined,
     lifecycleStatus: c.lifecycleStatus,
     fundStatus: c.fundStatus,
@@ -505,7 +529,8 @@ export type CampaignSubmission = {
   durationDays?: number;
   campaignType?: string;
   fundingModel?: string;
-  whyNow?: string;
+  suitableFor?: Array<{ id?: string; title?: string; description?: string } | string>;
+  suitableForDescription?: string;
   risks?: string;
   type?: string;
   targetAmount?: number;
@@ -716,7 +741,8 @@ export async function dbCreateCampaign(input: CampaignSubmission, creator?: stri
         openSupportMinAmount: valid.openSupportMinAmount,
         minPledge: valid.allowOpenSupport ? valid.openSupportMinAmount : 0,
         refundPolicyNote,
-        whyNow: cleanText(input.whyNow),
+        suitableFor: normalizeCampaignAudience(input.suitableFor),
+        suitableForDescription: cleanText(input.suitableForDescription).slice(0, 900),
         risks: cleanText(input.risks),
         maker: creatorName,
         makerRole: "سازنده همراهی",
@@ -810,7 +836,8 @@ export async function dbGetCampaignForOwner(slug: string, userId: string) {
       minPledge: parseCampaignAmount(meta.openSupportMinAmount ?? meta.minPledge),
       durationDays: normalizeCampaignDuration(meta.durationDays),
       endAt: c.endAt?.toISOString() ?? "",
-      whyNow: cleanText(meta.whyNow),
+      suitableFor: normalizeCampaignAudience(meta.suitableFor),
+      suitableForDescription: cleanText(meta.suitableForDescription).slice(0, 900),
       risks: cleanText(meta.risks),
       refundPolicy: cleanText(meta.refundPolicyNote),
       deliveryDate: c.deliveryDate?.toISOString() ?? "",
@@ -953,7 +980,9 @@ export async function dbUpdateCampaign(
     if (gallery) nextMeta.gallery = gallery;
     if (fields.videoUrl !== undefined) nextMeta.videoUrl = cleanText(fields.videoUrl);
     if (fields.videoPosterUrl !== undefined) nextMeta.videoPosterUrl = cleanText(fields.videoPosterUrl);
-    if (fields.whyNow !== undefined) nextMeta.whyNow = cleanText(fields.whyNow);
+    if (fields.suitableFor !== undefined) nextMeta.suitableFor = normalizeCampaignAudience(fields.suitableFor);
+    if (fields.suitableForDescription !== undefined) nextMeta.suitableForDescription = cleanText(fields.suitableForDescription).slice(0, 900);
+    delete nextMeta.whyNow;
     if (fields.risks !== undefined) nextMeta.risks = cleanText(fields.risks);
 
     if (PUBLIC_CAMPAIGN_STATUSES.includes(c.status) && !options?.bypassReview) {

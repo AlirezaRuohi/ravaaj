@@ -247,7 +247,8 @@ type MyCampaign = {
   fundingModel?: string;
   refundPolicy?: string;
   durationDays: number;
-  whyNow?: string;
+  suitableFor?: Array<{ id?: string; title?: string; description?: string }>;
+  suitableForDescription?: string;
   risks?: string;
   mediaCount: number;
   gallery?: CampaignMediaManagerItem[];
