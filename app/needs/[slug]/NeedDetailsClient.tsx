@@ -2764,10 +2764,10 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
           onClick={() => { if (!connectingSlug) setConnectionKind(null); }}
         >
           <div
-            className="my-auto w-full max-w-2xl overflow-hidden rounded-[2rem] border border-violet-100 bg-white shadow-[0_32px_100px_rgba(46,16,101,0.24)]"
+            className="my-auto flex max-h-[86dvh] w-full max-w-2xl flex-col overflow-hidden rounded-[2rem] border border-violet-100 bg-white shadow-[0_32px_100px_rgba(46,16,101,0.24)] sm:max-h-[min(82dvh,680px)]"
             onClick={(event) => event.stopPropagation()}
           >
-            <div className="border-b border-violet-100 bg-gradient-to-l from-violet-50 via-fuchsia-50/60 to-white p-5 sm:p-6">
+            <div className="shrink-0 border-b border-violet-100 bg-gradient-to-l from-violet-50 via-fuchsia-50/60 to-white p-5 sm:p-6">
               <div className="flex items-start justify-between gap-4">
                 <div className="flex min-w-0 items-start gap-3">
                   <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-violet-700 text-white shadow-lg shadow-violet-200">
@@ -2794,12 +2794,12 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
               </div>
             </div>
 
-            <div className="max-h-[min(72dvh,680px)] overflow-y-auto p-4 sm:p-6">
+            <div className="flex min-h-0 flex-1 flex-col p-4 sm:p-6">
               <Link
                 href={connectionKind === "product"
                   ? `/creator/products/new?need=${encodeURIComponent(need.slug)}`
                   : `/creator/campaigns/new?need=${encodeURIComponent(need.slug)}`}
-                className="group flex items-center justify-between gap-4 rounded-[1.4rem] border border-violet-200 bg-violet-50/70 p-4 transition hover:-translate-y-0.5 hover:border-violet-300 hover:bg-violet-100/70"
+                className="group flex shrink-0 items-center justify-between gap-4 rounded-[1.4rem] border border-violet-200 bg-violet-50/70 p-4 transition hover:-translate-y-0.5 hover:border-violet-300 hover:bg-violet-100/70"
               >
                 <div className="flex min-w-0 items-center gap-3">
                   <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-white text-violet-700 shadow-sm ring-1 ring-violet-100">
@@ -2817,6 +2817,7 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
                 <ArrowLeft className="h-5 w-5 shrink-0 text-violet-600 transition group-hover:-translate-x-1" />
               </Link>
 
+              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-gutter:stable]">
               {managedConnections.length > 0 ? (
                 <>
                   <div className="my-5 flex items-center gap-3">
@@ -2936,6 +2937,7 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
                   </p>
                 </div>
               ) : null}
+              </div>
             </div>
           </div>
         </div>
