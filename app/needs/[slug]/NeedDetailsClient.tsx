@@ -2172,19 +2172,55 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
               )}
             </SectionCard>
 
-  <SectionCard title="صورت مسئله و مسیر پیشنهادی" icon="star" delay={160}>
-              <ul className="space-y-3">
-                {[need.problem ? `صورت مسئله: ${need.problem}` : null, need.audience ? `مخاطب هدف: ${need.audience}` : null, need.urgency ? `فوریت: ${need.urgency}` : null, need.solution ? `راه‌حل پیشنهادی: ${need.solution}` : null]
-                  .filter(Boolean)
-                  .map((reason) => (
-                    <li key={String(reason)} className="flex gap-3 text-sm font-bold leading-7 text-slate-600">
-                      <span className="mt-1 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-orange-100 text-orange-500 ring-1 ring-orange-200">
-                        <Check className="h-3.5 w-3.5" strokeWidth={2.2} />
+  <SectionCard title="مسئله و راه‌حل" icon="lightbulb" delay={160}>
+              <div className="grid gap-3 sm:gap-4">
+                {need.problem ? (
+                  <article className="relative overflow-hidden rounded-[22px] border border-orange-100 bg-gradient-to-br from-orange-50/90 via-white to-white p-4 sm:rounded-[24px] sm:p-5">
+                    <div className="pointer-events-none absolute -left-8 -top-10 h-28 w-28 rounded-full bg-orange-100/55 blur-2xl" />
+                    <div className="relative flex items-start gap-3 sm:gap-4">
+                      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-orange-100 text-orange-600 ring-1 ring-orange-200 sm:h-11 sm:w-11">
+                        <Flame className="h-5 w-5" strokeWidth={2} />
                       </span>
-                      {reason}
-                    </li>
-                  ))}
-              </ul>
+                      <div className="min-w-0">
+                        <h3 className="text-sm font-black text-[#18133D] sm:text-base">مسئله</h3>
+                        <p className="safe-line mt-1.5 whitespace-pre-line text-sm font-bold leading-7 text-slate-600 sm:mt-2">{need.problem}</p>
+                      </div>
+                    </div>
+                  </article>
+                ) : null}
+
+                {need.solution ? (
+                  <article className="relative overflow-hidden rounded-[22px] border border-violet-100 bg-gradient-to-br from-violet-50/85 via-white to-white p-4 sm:rounded-[24px] sm:p-5">
+                    <div className="pointer-events-none absolute -right-8 -bottom-10 h-28 w-28 rounded-full bg-violet-100/60 blur-2xl" />
+                    <div className="relative flex items-start gap-3 sm:gap-4">
+                      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-violet-100 text-violet-700 ring-1 ring-violet-200 sm:h-11 sm:w-11">
+                        <Check className="h-5 w-5" strokeWidth={2.2} />
+                      </span>
+                      <div className="min-w-0">
+                        <h3 className="text-sm font-black text-[#18133D] sm:text-base">راه‌حل پیشنهادی</h3>
+                        <p className="safe-line mt-1.5 whitespace-pre-line text-sm font-bold leading-7 text-slate-600 sm:mt-2">{need.solution}</p>
+                      </div>
+                    </div>
+                  </article>
+                ) : null}
+
+                {need.audience || need.urgency ? (
+                  <div className="flex flex-wrap gap-2 pt-0.5">
+                    {need.audience ? (
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-black text-slate-600">
+                        <Users className="h-3.5 w-3.5 text-violet-600" strokeWidth={2} />
+                        مخاطب: {need.audience}
+                      </span>
+                    ) : null}
+                    {need.urgency ? (
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-black text-amber-700">
+                        <Zap className="h-3.5 w-3.5" strokeWidth={2} />
+                        فوریت: {need.urgency}
+                      </span>
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
             </SectionCard>
 
   <section
