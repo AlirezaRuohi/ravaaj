@@ -372,6 +372,8 @@ export default function Needs({ initialNeeds }: { initialNeeds: ApiNeed[] }) {
       <div className="mx-auto w-full max-w-[1560px] px-3 py-4 sm:px-5 sm:py-5 lg:px-8">
         <HeroBanner />
 
+        <WhyImportantSection />
+
         <FilterPanel
           activeCategory={activeCategory}
           setActiveCategory={setActiveCategory}
@@ -383,8 +385,6 @@ export default function Needs({ initialNeeds }: { initialNeeds: ApiNeed[] }) {
           setSearchQuery={setSearchQuery}
           resultCount={filteredNeeds.length}
         />
-
-        <WhyImportantSection />
 
         <section id="needs-list" aria-labelledby="needs-list-title" className="relative z-0 mt-4 scroll-mt-28">
           <h2 id="needs-list-title" className="sr-only">فهرست نیازهای ثبت‌شده کاربران</h2>
