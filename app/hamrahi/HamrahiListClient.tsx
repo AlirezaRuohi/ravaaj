@@ -1723,15 +1723,7 @@ function InvitationPaginationControls({
   const startItem = totalItems === 0 ? 0 : (currentPage - 1) * itemsPerPage + 1;
   const endItem = Math.min(currentPage * itemsPerPage, totalItems);
 
-  if (totalPages <= 1) {
-    return (
-      <div className="mt-5 flex justify-center">
-        <span className="rounded-2xl border border-slate-200/75 bg-white px-4 py-2 text-sm font-black text-slate-400 shadow-[0_12px_34px_rgba(15,23,42,0.04)]">
-          همه {toPersianDigits(totalItems)} همراهی در همین صفحه نمایش داده شده‌اند.
-        </span>
-      </div>
-    );
-  }
+  if (totalPages <= 1) return null;
 
   const pages = Array.from({ length: totalPages }, (_, index) => index + 1);
 
