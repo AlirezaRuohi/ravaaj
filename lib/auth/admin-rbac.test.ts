@@ -68,3 +68,15 @@ test("super admin role aliases are recognized for direct sensitive actions", () 
   assert.equal(isSuperAdmin({ role: "سوپر ادمین" }), true);
   assert.equal(isSuperAdmin(limitedAdmin), false);
 });
+
+test("user suspension permission cannot be reused as delete permission", () => {
+  const suspensionOnly: AdminSession = {
+    adminId: "admin-suspension-only",
+    email: "suspension@example.test",
+    name: "Suspension",
+    role: "custom",
+    permissions: ["users.view", "users.suspend"],
+  };
+  assert.equal(checkEntityActionAccess(superAdmin, "users", "delete"), true);
+  assert.notEqual(checkEntityActionAccess(suspensionOnly, "users", "delete"), true);
+});

@@ -7,7 +7,7 @@ import { isSensitiveEntity, routeBySlug, type AnyRecord } from "../../../admin/_
 import { applyAction, createAdminComment, createAdminComplaint, createAdminTicket, createAdminUser, deleteAdminComment, deleteAdminComplaint, deleteAdminTicket, deleteAdminTicketMessage, deleteAdminUser, revealSensitive, updateAdminCampaignOrder, updateAdminComment, updateAdminComplaint, updateAdminTicket, updateAdminTicketMessage, updateAdminUser } from "@/lib/admin/store";
 import { runOperation } from "@/lib/admin/operations";
 import { getAdminSession } from "@/lib/auth/admin-auth";
-import { accessSummary, checkEntityActionAccess, checkOperationAccess, checkSlugAccess, hasEveryPermission, hasPermission, isGenericAdminActionEntity, requiredPermissionsForSlug } from "@/lib/auth/admin-rbac";
+import { accessSummary, checkEntityActionAccess, checkOperationAccess, checkSlugAccess, hasEveryPermission, hasPermission, isGenericAdminActionEntity, isSuperAdmin, requiredPermissionsForSlug } from "@/lib/auth/admin-rbac";
 import { ADMIN_PRODUCT_SORTS, createAdminProduct, deleteAdminProduct, getAdminProduct, listAdminProducts, listProductOwners, saveAdminUpload, updateAdminProduct } from "@/lib/admin/product-management";
 import { ADMIN_CONTENT_SORTS, createAdminCampaign, createAdminNeed, deleteAdminCampaign, deleteAdminNeed, getAdminCampaign, getAdminNeed, listAdminCampaigns, listAdminNeeds, listContentOwners, updateAdminCampaign, updateAdminNeed } from "@/lib/admin/content-management";
 import { dbGetWeeklyDiscoveryCandidates } from "@/lib/data/weekly";
@@ -877,6 +877,10 @@ async function handlePOST(req: Request) {
         isSensitiveEntity(entity) ||
         body.secondApprovalRequired === true ||
         String(body.decisionType ?? "").toLowerCase().includes("delete"),
+      bypassSecondApproval:
+        isSuperAdmin(session) &&
+        entity === "users" &&
+        String(body.decisionType ?? "").toLowerCase().includes("delete"),
       ipAddress: getClientIp(req),
       userAgent: req.headers.get("user-agent") ?? undefined,
     });
@@ -1262,6 +1266,24 @@ async function handleDELETE(req: Request) {
   if (guard !== true) return forbidden(guard);
 
   const body = await req.json().catch(() => ({})) as Record<string, unknown>;
+  if (slug === "users" && id) {
+    const reason = String(body.reason ?? body.adminNote ?? "").trim();
+    const mode = String(body.mode ?? "soft").trim().toLowerCase();
+    if (reason.length < 5) {
+      return json({
+        status: "error",
+        error_code: "USER_DELETE_REASON_REQUIRED",
+        error: "برای حذف کاربر، دلیل قابل ثبت در Audit الزامی است.",
+      }, { status: 400 });
+    }
+    if (mode === "hard") {
+      return json({
+        status: "error",
+        error_code: "USER_HARD_DELETE_FORBIDDEN",
+        error: "حذف دائمی کاربر مجاز نیست. برای حفظ تراکنش‌ها، ارتباطات و Audit فقط حذف نمایشی انجام می‌شود.",
+      }, { status: 409 });
+    }
+  }
   if (["payments", "manual-payments", "refunds", "settlements", "reconciliation", "ledger"].includes(slug ?? "")) {
     return json({
       status: "error",
@@ -1288,6 +1310,29 @@ async function handleDELETE(req: Request) {
   const targetId = id || String(body.url ?? body.publicUrl ?? "").trim().slice(0, 240);
   if (!slug || !targetId) {
     return json({ status: "error", error_code: "INVALID_DELETE_TARGET", error: "هدف حذف معتبر نیست." }, { status: 400 });
+  }
+
+  if (slug === "users" && id && isSuperAdmin(session)) {
+    const result = await deleteAdminUser(
+      id,
+      {
+        actorEmail: session.email,
+        actorAdminId: session.adminId,
+        ipAddress: getClientIp(req),
+        userAgent: req.headers.get("user-agent") ?? undefined,
+      },
+      String(body.reason ?? body.adminNote ?? ""),
+      "soft",
+    );
+    if (!result.ok) {
+      return json({ status: "error", error_code: "USER_DELETE_FAILED", error: result.error }, { status: result.status });
+    }
+    return json({
+      request_id: crypto.randomUUID(),
+      status: "ok",
+      message: "کاربر مستقیماً توسط سوپر ادمین به حذف نمایشی منتقل شد.",
+      data: { ...(result.data ?? {}), directSuperAdminExecution: true },
+    });
   }
 
   const approval = await createApprovalRequest({

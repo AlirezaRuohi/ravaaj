@@ -400,18 +400,18 @@ export function UserAdminClient() {
     }
   }
 
-  async function deleteUser(target: AnyRecord, mode: "soft" | "hard", reason: string) {
+  async function deleteUser(target: AnyRecord, reason: string) {
     setSaving(true);
     try {
       const res = await fetch(`/api/admin/users/${encodeURIComponent(String(target.id))}`, {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ mode, reason }),
+        body: JSON.stringify({ mode: "soft", reason }),
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json?.error ?? "حذف کاربر ناموفق بود");
       const pendingApproval = Boolean(json?.data?.pendingApproval);
-      setMessage({ type: pendingApproval || (mode === "hard" && json?.data?.hardDeleted === false) ? "warning" : "ok", text: json?.message ?? (pendingApproval ? "درخواست حذف برای تأیید دوم ثبت شد." : "عملیات حذف انجام شد.") });
+      setMessage({ type: pendingApproval ? "warning" : "ok", text: json?.message ?? (pendingApproval ? "درخواست حذف برای تأیید دوم ثبت شد." : "عملیات حذف انجام شد.") });
       setDeleteTarget(null);
       await load();
     } catch (err) {
@@ -581,8 +581,7 @@ function UserDrawer({ mode, form, saving, onChange, onToggleRestriction, onClose
   );
 }
 
-export function DeleteUserDialog({ user, saving, onClose, onDelete }: { user: AnyRecord; saving: boolean; onClose: () => void; onDelete: (user: AnyRecord, mode: "soft" | "hard", reason: string) => void }) {
-  const [mode, setMode] = useState<"soft" | "hard">("soft");
+export function DeleteUserDialog({ user, saving, onClose, onDelete }: { user: AnyRecord; saving: boolean; onClose: () => void; onDelete: (user: AnyRecord, reason: string) => void }) {
   const [reason, setReason] = useState("");
   const name = String(user.name ?? user.title ?? user.id);
   return (
@@ -591,14 +590,14 @@ export function DeleteUserDialog({ user, saving, onClose, onDelete }: { user: An
       <Card className="relative w-full max-w-xl overflow-hidden shadow-2xl">
         <div className="bg-rose-600 p-1" />
         <div className="p-5">
-          <div className="flex items-start gap-3"><div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-rose-50 text-rose-700"><AlertTriangle className="h-6 w-6" /></div><div><h2 className="text-lg font-black text-slate-950">حذف کاربر</h2><p className="mt-2 text-sm font-bold leading-7 text-slate-500">برای «{name}» نوع حذف را انتخاب کن. حذف نمایشی وضعیت حساب را Removed می‌کند؛ حذف دائمی اگر وابستگی دیتابیس اجازه بدهد رکورد اصلی کاربر را حذف می‌کند و در غیر این صورت امن به حذف نمایشی تبدیل می‌شود.</p></div></div>
-          <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            <button type="button" onClick={() => setMode("soft")} className={cn("rounded-3xl border p-4 text-right transition", mode === "soft" ? "border-amber-200 bg-amber-50 text-amber-800" : "border-slate-200 bg-white text-slate-600")}><p className="text-sm font-black">حذف نمایشی</p><p className="mt-1 text-xs font-bold leading-6">وضعیت حساب Removed می‌شود.</p></button>
-            <button type="button" onClick={() => setMode("hard")} className={cn("rounded-3xl border p-4 text-right transition", mode === "hard" ? "border-rose-200 bg-rose-50 text-rose-800" : "border-slate-200 bg-white text-slate-600")}><p className="text-sm font-black">حذف دائمی</p><p className="mt-1 text-xs font-bold leading-6">از جدول اصلی کاربران حذف می‌شود؛ اگر وابستگی وجود داشته باشد به حذف نمایشی تبدیل می‌شود.</p></button>
+          <div className="flex items-start gap-3"><div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-rose-50 text-rose-700"><AlertTriangle className="h-6 w-6" /></div><div><h2 className="text-lg font-black text-slate-950">حذف کاربر</h2><p className="mt-2 text-sm font-bold leading-7 text-slate-500">حساب «{name}» به حذف نمایشی منتقل می‌شود؛ ورود و نشست‌های فعال قطع می‌شوند، اما داده‌های اصلی برای حفظ تراکنش‌ها، ارتباطات و Audit باقی می‌مانند.</p></div></div>
+          <div className="mt-4 rounded-3xl border border-amber-200 bg-amber-50 p-4 text-right text-amber-900">
+            <p className="text-sm font-black">حذف امن و قابل حسابرسی</p>
+            <p className="mt-1 text-xs font-bold leading-6">حذف دائمی کاربران در پنل مجاز نیست. وضعیت حساب به Removed تغییر می‌کند و سابقه مدیریتی حفظ می‌شود.</p>
           </div>
           <Field label="دلیل حذف"><textarea className="admin-textarea" value={reason} onChange={(event) => setReason(event.target.value)} placeholder="دلیل قابل ثبت در Audit…" /></Field>
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 p-4"><Button variant="secondary" onClick={onClose}>انصراف</Button><Button variant="danger" disabled={saving || !reason.trim()} onClick={() => onDelete(user, mode, reason)}><Trash2 className="h-4 w-4" />{saving ? "در حال حذف…" : "تایید حذف"}</Button></div>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 p-4"><Button variant="secondary" onClick={onClose}>انصراف</Button><Button variant="danger" disabled={saving || reason.trim().length < 5} onClick={() => onDelete(user, reason)}><Trash2 className="h-4 w-4" />{saving ? "در حال حذف…" : "تایید حذف"}</Button></div>
       </Card>
     </div>
   );

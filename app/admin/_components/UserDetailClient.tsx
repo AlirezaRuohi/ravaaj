@@ -133,18 +133,18 @@ export function UserDetailClient({ id }: { id: string }) {
     await save(next);
   }
 
-  async function deleteUser(target: AnyRecord, mode: "soft" | "hard", reason: string) {
+  async function deleteUser(target: AnyRecord, reason: string) {
     setSaving(true);
     try {
       const res = await fetch(`/api/admin/users/${encodeURIComponent(String(target.id))}`, {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ mode, reason }),
+        body: JSON.stringify({ mode: "soft", reason }),
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json?.error ?? "حذف کاربر ناموفق بود");
       const pendingApproval = Boolean(json?.data?.pendingApproval);
-      setMessage({ type: pendingApproval || (mode === "hard" && json?.data?.hardDeleted === false) ? "warning" : "ok", text: json?.message ?? (pendingApproval ? "درخواست حذف برای تأیید دوم ثبت شد." : "عملیات حذف انجام شد.") });
+      setMessage({ type: pendingApproval ? "warning" : "ok", text: json?.message ?? (pendingApproval ? "درخواست حذف برای تأیید دوم ثبت شد." : "عملیات حذف انجام شد.") });
       setDeleteTarget(null);
       await load();
     } catch (err) {

@@ -810,15 +810,29 @@ export async function updateAdminUser(id: string, body: Record<string, unknown>,
   }
 }
 
-export async function deleteAdminUser(id: string, ctx: AdminRecordMutationContext, reason?: string, _mode: "soft" | "hard" = "soft"): Promise<MutationResult> {
+export async function deleteAdminUser(id: string, ctx: AdminRecordMutationContext, reason?: string, mode: "soft" | "hard" = "soft"): Promise<MutationResult> {
   const recordId = cleanStr(id);
   if (!recordId) return { ok: false, status: 400, error: "شناسه کاربر معتبر نیست." };
   const before = await getMergedUser(recordId) ?? await findUserProfile(recordId);
   if (!before) return { ok: false, status: 404, error: "کاربر پیدا نشد." };
+  if (mode === "hard") {
+    return {
+      ok: false,
+      status: 409,
+      error: "حذف دائمی کاربر مجاز نیست؛ حساب باید به‌صورت نمایشی حذف شود تا ارتباطات و سوابق Audit حفظ شوند.",
+    };
+  }
   const deleteReason = cleanStr(reason) || "حذف نمایشی کاربر توسط ادمین";
 
   const next = buildUserProfileRecord(recordId, { ...before, status: "removed", restrictionReason: deleteReason }, before);
-  await prisma.user.update({ where: { id: recordId }, data: { status: "removed" } }).catch(() => undefined);
+  const coreUser = await prisma.user.findUnique({ where: { id: recordId }, select: { id: true } });
+  if (coreUser) {
+    try {
+      await prisma.user.update({ where: { id: recordId }, data: { status: "removed" } });
+    } catch (error) {
+      return { ok: false, status: 500, error: error instanceof Error ? error.message : "حذف نمایشی کاربر در دیتابیس ناموفق بود." };
+    }
+  }
   await revokeUserSessions(recordId).catch(() => undefined);
   await upsertUserProfile(recordId, next);
   await writeAdminRecordAudit(ctx, {
