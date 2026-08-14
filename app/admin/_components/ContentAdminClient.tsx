@@ -402,16 +402,16 @@ const ENTITY_COPY = {
     emptyTitle: "نیاز به نام کاربر",
   },
   ideas: {
-    title: "مدیریت ایده‌ها",
-    singular: "ایده",
-    newLabel: "ایده جدید به نام کاربر",
-    badge: "مدیریت ایده",
+    title: "مسیر قدیمی ایده‌ها",
+    singular: "نیاز",
+    newLabel: "نیاز جدید به نام کاربر",
+    badge: "مسیر قدیمی",
     description:
-      "مرور، ساخت، ویرایش، تغییر مالک، رسانه، مرحله ساخت و مدیریت کامنت‌های ایده‌ها در همان صفحه.",
-    icon: ImagePlus,
-    createVerb: "ثبت ایده",
+      "در این نسخه ادمین مفهوم مستقلی به نام ایده ندارد و مسیرهای قدیمی به جریان نیازها برمی‌گردند.",
+    icon: Megaphone,
+    createVerb: "ثبت نیاز",
     endpoint: "/api/admin/needs",
-    emptyTitle: "ایده به نام کاربر",
+    emptyTitle: "نیاز به نام کاربر",
   },
   campaigns: {
     title: "مدیریت همراهی‌ها",
@@ -1414,11 +1414,23 @@ export function ContentAdminClient({
             </div>
             <Badge tone="violet">{total.toLocaleString("fa-IR")} نتیجه</Badge>
           </div>
-          <div className="divide-y divide-slate-100">
+          <div className={cn(entity === "needs" || entity === "campaigns" ? "bg-slate-50/45 p-4" : "divide-y divide-slate-100")}>
             {loading ? (
               <LoadingRows />
             ) : filtered.length === 0 ? (
               <EmptyList singular={copy.singular} />
+            ) : entity === "needs" || entity === "campaigns" ? (
+              <div className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-3">
+                {pagedItems.map((item) => (
+                  <ContentGridCard
+                    key={item.id}
+                    item={item}
+                    entity={entity}
+                    onStatus={quickStatus}
+                    onDelete={requestDeleteItem}
+                  />
+                ))}
+              </div>
             ) : (
               pagedItems.map((item) => (
                 <ContentRow
@@ -1486,7 +1498,7 @@ export function ContentAdminClient({
         />
         <PageHeader
           title={`بررسی ${copy.singular}`}
-          description={entity === "ideas" ? "اول مسئله، راه‌حل، شواهد اعتبارسنجی و مرحله بلوغ را بررسی کن؛ ویرایش محتوا در Workspace مستقل انجام می‌شود." : entity === "needs" ? "اول واقعی‌بودن مسئله، مخاطب، راه‌حل‌های فعلی و سیگنال‌های تقاضا را بررسی کن؛ ویرایش محتوا در Workspace مستقل انجام می‌شود." : "نمای خواندنی محتوا برای بررسی سریع؛ ویرایش در صفحه مستقل انجام می‌شود."}
+          description={entity === "ideas" ? "اول مسئله، راه‌حل، شواهد اعتبارسنجی و مرحله بلوغ را بررسی کن؛ ویرایش محتوا در Workspace مستقل انجام می‌شود." : entity === "needs" ? "اول واقعی‌بودن مسئله، مخاطب، راه‌حل‌های فعلی و سیگنال‌های تقاضا را بررسی کن؛ ویرایش محتوا در Workspace مستقل انجام می‌شود." : entity === "campaigns" ? "اول هدف مالی، سطح‌های همراهی، وضعیت پرداخت و اعتماد سازنده را بررسی کن؛ ویرایش محتوا و ساختار همراهی در صفحه جدا انجام می‌شود." : "نمای خواندنی محتوا برای بررسی سریع؛ ویرایش در صفحه مستقل انجام می‌شود."}
           badge={copy.badge}
           action={
             <div className="flex flex-wrap gap-2">
@@ -1529,7 +1541,7 @@ export function ContentAdminClient({
     <div className="space-y-4">
       <PageHeader
         title={`ویرایش ${copy.singular}`}
-        description="این صفحه فقط برای ویرایش محتواست؛ لیست و جزئیات هرکدام صفحه جدا دارند."
+        description={entity === "campaigns" ? "این صفحه فقط برای ویرایش محتوای همراهی است؛ تصمیم‌های انتشار و مالی را از صفحه بررسی انجام بده." : "این صفحه فقط برای ویرایش محتواست؛ لیست و جزئیات هرکدام صفحه جدا دارند."}
         badge={copy.badge}
         action={
           <div className="flex flex-wrap gap-2">
@@ -2082,6 +2094,82 @@ function ContentRow({
                 مشاهده عمومی
               </Link>
             </div>
+          </div>
+        </div>
+      </div>
+    </article>
+  );
+}
+
+function ContentGridCard({
+  item,
+  entity,
+  onStatus,
+  onDelete,
+}: {
+  item: AdminContent;
+  entity: Entity;
+  onStatus: (item: AdminContent, nextStatus: string, reason?: string) => void | Promise<void>;
+  onDelete: (item: AdminContent) => void | Promise<void>;
+}) {
+  const fallbackIcon = entity === "campaigns" ? HeartHandshake : Megaphone;
+  const detailPath = `${contentAdminPath(entity)}/${encodeURIComponent(item.id)}`;
+  const publicPath = contentPublicPath(entity, item);
+  const cover = item.coverImage || item.image;
+  const live = item.status === "approved" || item.status === "published";
+  const meta = [
+    { label: "مالک", value: item.ownerName || item.creatorName || "—" },
+    { label: "دسته", value: item.category || "بدون دسته" },
+    { label: entity === "campaigns" ? "هدف" : "به‌روزرسانی", value: entity === "campaigns" ? `${Number(item.targetAmount || 0).toLocaleString("fa-IR")} تومان` : item.updatedAtFa || item.publishedAtFa || "—" },
+    { label: entity === "campaigns" ? "همراه" : "تعامل", value: `${(entity === "campaigns" ? itemNumber(item, "supporterCount") : metricSupport(item, entity)).toLocaleString("fa-IR")}` },
+  ];
+  return (
+    <article className="group flex h-full flex-col overflow-hidden rounded-[2rem] border border-slate-100 bg-white shadow-[0_18px_50px_rgba(15,23,42,0.06)] transition hover:-translate-y-0.5 hover:border-violet-200 hover:shadow-[0_22px_60px_rgba(124,58,237,0.10)]">
+      <Link href={detailPath} className="relative block overflow-hidden bg-slate-100">
+        {cover ? (
+          <RuntimeImage src={cover} alt={item.title} className="h-44 w-full object-cover transition duration-300 group-hover:scale-[1.02]" />
+        ) : (
+          <div className="h-44">
+            <EntityFallbackIcon entity={entity} icon={fallbackIcon} />
+          </div>
+        )}
+        <div className="absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-4">
+          <div className="flex flex-wrap gap-2">
+            <StatusBadge status={item.status} />
+            {item.scheduledApprovalAt ? <Badge tone="violet"><CalendarClock className="h-3.5 w-3.5" /> زمان‌بندی</Badge> : null}
+          </div>
+          {live ? <Badge tone="emerald">قابل مشاهده</Badge> : null}
+        </div>
+      </Link>
+
+      <div className="flex flex-1 flex-col p-5">
+        <div className="min-w-0">
+          <Link href={detailPath} className="line-clamp-2 block text-lg font-black leading-8 text-slate-950 transition hover:text-violet-700">{item.title}</Link>
+          <p className="mt-2 line-clamp-3 text-sm font-bold leading-7 text-slate-500">{item.summary || item.subtitle || item.description || (entity === "campaigns" ? "معرفی کوتاهی برای همراهی ثبت نشده است." : "خلاصه‌ای ثبت نشده است.")}</p>
+        </div>
+
+        <ContentStatPills item={item} entity={entity} />
+
+        <div className="mt-4 grid gap-2 sm:grid-cols-2">
+          {meta.map((entry) => (
+            <div key={entry.label} className="rounded-2xl bg-slate-50 px-3 py-2.5 ring-1 ring-slate-100">
+              <p className="text-[11px] font-black text-slate-400">{entry.label}</p>
+              <p className="mt-1 truncate text-xs font-black text-slate-700">{entry.value}</p>
+            </div>
+          ))}
+        </div>
+
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Link href={detailPath} className="admin-soft-link bg-violet-700 text-white ring-violet-700 hover:bg-violet-800 hover:text-white"><Eye className="h-4 w-4" /> بررسی</Link>
+          {live ? <Link href={publicPath} target="_blank" className="admin-soft-link"><ExternalLink className="h-4 w-4" /> مشاهده عمومی</Link> : null}
+        </div>
+
+        <div className="mt-4 border-t border-slate-100 pt-4">
+          <div className="flex flex-wrap gap-2">
+            <SmartContentActions item={item} onStatus={onStatus} />
+            <Button size="sm" variant="danger" onClick={() => onDelete(item)}>
+              <Trash2 className="h-4 w-4" /> حذف
+            </Button>
           </div>
         </div>
       </div>

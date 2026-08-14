@@ -1,11 +1,10 @@
-import { ContentAdminClient } from "../../../_components/ContentAdminClient";
+import { redirect } from "next/navigation";
 
 type EditPageParams = { id?: string };
 type EditPageProps = { params: EditPageParams | Promise<EditPageParams> };
 
 export default async function Page({ params }: EditPageProps) {
   const resolvedParams = await params;
-  const id = decodeURIComponent(String(resolvedParams?.id ?? ""));
-
-  return <ContentAdminClient entity="ideas" initialId={id} mode="edit" />;
+  const id = encodeURIComponent(String(resolvedParams?.id ?? ""));
+  redirect(`/admin/needs/${id}/edit`);
 }

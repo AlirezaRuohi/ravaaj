@@ -1,5 +1,5 @@
-import { ContentAdminClient } from "../_components/ContentAdminClient";
+import { redirect } from "next/navigation";
 
 export default function Page() {
-  return <ContentAdminClient entity="ideas" />;
+  redirect("/admin/needs");
 }
