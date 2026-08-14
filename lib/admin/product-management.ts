@@ -336,7 +336,7 @@ function buildContact(payload: ProductSavePayload, current?: unknown) {
     socialNetwork: nullable(payload.socialNetwork ?? fromPayload.socialNetwork ?? currentRecord.socialNetwork),
     socialUrl: nullable(payload.socialUrl ?? payload.telegram ?? fromPayload.socialUrl ?? fromPayload.telegram ?? currentRecord.socialUrl ?? currentRecord.telegram),
     phone: nullable(payload.phone ?? fromPayload.phone ?? currentRecord.phone),
-    purchaseUrl: null,
+    purchaseUrl: nullable(payload.purchaseUrl ?? fromPayload.purchaseUrl ?? currentRecord.purchaseUrl),
   };
 }
 

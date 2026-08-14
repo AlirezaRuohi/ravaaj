@@ -1431,45 +1431,25 @@ export function ContentAdminClient({
       <div className="space-y-4">
         <PageHeader
           title={`جزئیات ${copy.singular}`}
-          description="نمای کامل محتوا و فرم مدیریت در همین صفحه قرار دارد؛ دکمه ذخیره فقط وقتی تغییری انجام شده باشد نمایش داده می‌شود."
+          description="نمای خواندنی محتوا برای بررسی سریع؛ ویرایش در صفحه مستقل انجام می‌شود تا جزئیات شلوغ نشود."
           badge={copy.badge}
           action={
             <div className="flex flex-wrap gap-2">
               <Link href={adminBasePath} className="admin-soft-link">بازگشت به لیست</Link>
+              <Link href={`${adminBasePath}/${encodeURIComponent(current.id)}/edit`} className="admin-soft-link bg-violet-700 text-white ring-violet-700 hover:bg-violet-800 hover:text-white"><Pencil className="h-4 w-4" /> ویرایش</Link>
               <Link href={publicPath} target="_blank" className="admin-soft-link">مشاهده عمومی</Link>
               <Button variant="secondary" onClick={load} disabled={loading}><RefreshCw className="h-4 w-4" /> به‌روزرسانی</Button>
             </div>
           }
         />
-        <PermissionNotice critical />
         {message ? <ToastNotice message={message} onClose={() => setMessage(null)} /> : null}
-        <Editor
-          entity={entity}
-          draft={draft}
-          setDraft={setDraft}
-          set={set}
-          owners={owners}
-          selectedItem={selectedItem}
-          saving={saving}
-          uploading={uploading}
-          onSave={saveDraft}
-          onCreate={startCreate}
-          onUploadCover={uploadCover}
-          onUploadGallery={uploadGallery}
-          onUploadVideo={uploadVideo}
-          onDeleteMediaUrl={deleteMediaByUrl}
-          showCreateAction={false}
-          showComments={false}
-          hasChanges={hasDraftChanges}
-          fullPage
-        />
         <ContentDetailPreview item={current} entity={entity} />
         {entity === "needs" ? <AdminNeedConnections needSlug={current.slug} /> : null}
         <Card className="p-4">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div>
               <p className="text-sm font-black text-slate-950">اقدام‌های مدیریتی</p>
-              <p className="mt-1 text-xs font-bold text-slate-500">تغییر وضعیت، حذف، رسانه و محتوای نیاز از همین صفحه انجام می‌شود.</p>
+              <p className="mt-1 text-xs font-bold text-slate-500">تغییر وضعیت و حذف از این بخش انجام می‌شود؛ برای تغییر محتوا از دکمه ویرایش استفاده کن.</p>
             </div>
             <div className="flex flex-wrap justify-end gap-2">
               <SmartContentActions item={current} onStatus={quickStatus} />

@@ -55,7 +55,7 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
-import { Badge, Button, Card, FilterSelect, PageHeader, PermissionNotice, StatusBadge, cn } from "./AdminPrimitives";
+import { Badge, Button, Card, FilterSelect, PageHeader, StatusBadge, cn } from "./AdminPrimitives";
 import { AdminPagination } from "./AdminPagination";
 import { useDebouncedValue } from "../_hooks/useDebouncedValue";
 import {
@@ -631,7 +631,7 @@ function payloadFromDraft(draft: Draft) {
 
   return {
     ...draft,
-    purchaseUrl: "",
+    purchaseUrl: draft.purchaseUrl,
     priceType: "",
     priceLabel: "",
     priceAmount: "",
@@ -659,30 +659,30 @@ function payloadFromDraft(draft: Draft) {
       socialNetwork,
       socialUrl,
       phone,
-      purchaseUrl: "",
+      purchaseUrl: draft.purchaseUrl,
     },
   };
 }
 
-function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {
+function Field({ label, children, hint, error }: { label: string; children: ReactNode; hint?: string; error?: string }) {
   return (
-    <label className="block">
-      <span className="mb-1.5 block text-xs font-black text-slate-500">{label}</span>
+    <label className="block" data-admin-field-error={error ? "true" : undefined}>
+      <span className="mb-1.5 block text-xs font-black text-slate-600">{label}</span>
       {children}
-      {hint ? <span className="mt-1 block text-[11px] font-bold leading-5 text-slate-400">{hint}</span> : null}
+      {error ? <span role="alert" className="mt-1.5 block text-xs font-black leading-5 text-rose-600">{error}</span> : hint ? <span className="mt-1.5 block text-xs font-bold leading-5 text-slate-400">{hint}</span> : null}
     </label>
   );
 }
 
-function TextInput({ value, onChange, placeholder, type = "text", maxLength }: { value: string; onChange: (value: string) => void; placeholder?: string; type?: string; maxLength?: number }) {
-  return <input type={type} value={value} maxLength={maxLength} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} className="admin-input" />;
+function TextInput({ value, onChange, placeholder, type = "text", maxLength, invalid = false }: { value: string; onChange: (value: string) => void; placeholder?: string; type?: string; maxLength?: number; invalid?: boolean }) {
+  return <input type={type} value={value} maxLength={maxLength} aria-invalid={invalid || undefined} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} className={cn("admin-input", invalid && "admin-input-error")} />;
 }
 
-function TextArea({ value, onChange, placeholder, rows = 4, maxLength }: { value: string; onChange: (value: string) => void; placeholder?: string; rows?: number; maxLength?: number }) {
+function TextArea({ value, onChange, placeholder, rows = 4, maxLength, invalid = false }: { value: string; onChange: (value: string) => void; placeholder?: string; rows?: number; maxLength?: number; invalid?: boolean }) {
   return (
     <div className="relative">
-      <textarea value={value} maxLength={maxLength} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} rows={rows} className="admin-textarea" />
-      {maxLength ? <span className="pointer-events-none absolute bottom-2 left-3 rounded-full bg-white/85 px-2 py-0.5 text-[10px] font-black text-slate-400">{value.length}/{maxLength}</span> : null}
+      <textarea value={value} maxLength={maxLength} aria-invalid={invalid || undefined} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} rows={rows} className={cn("admin-textarea", invalid && "admin-input-error")} />
+      {maxLength ? <span className="pointer-events-none absolute bottom-2 left-3 rounded-full bg-white/90 px-2 py-0.5 text-xs font-black text-slate-400">{value.length}/{maxLength}</span> : null}
     </div>
   );
 }
@@ -691,7 +691,7 @@ function nodeText(value: ReactNode): string {
   return Children.toArray(value).map((child) => typeof child === "string" || typeof child === "number" ? String(child) : "").join("").trim();
 }
 
-function Select({ value, onChange, children }: { value: string; onChange: (value: string) => void; children: ReactNode }) {
+function Select({ value, onChange, children, invalid = false }: { value: string; onChange: (value: string) => void; children: ReactNode; invalid?: boolean }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement | null>(null);
   const options = useMemo(() => Children.toArray(children).flatMap((child) => {
@@ -699,7 +699,8 @@ function Select({ value, onChange, children }: { value: string; onChange: (value
     const props = child.props as { value?: unknown; children?: ReactNode };
     return [{ value: String(props.value ?? ""), label: nodeText(props.children) || String(props.value ?? "") }];
   }), [children]);
-  const selected = options.find((option) => option.value === value) ?? options[0];
+  const selectedIndex = Math.max(0, options.findIndex((option) => option.value === value));
+  const selected = options[selectedIndex] ?? options[0];
 
   useEffect(() => {
     if (!open) return;
@@ -708,18 +709,50 @@ function Select({ value, onChange, children }: { value: string; onChange: (value
     return () => document.removeEventListener("pointerdown", close);
   }, [open]);
 
+  function moveSelection(delta: number) {
+    if (!options.length) return;
+    const nextIndex = (selectedIndex + delta + options.length) % options.length;
+    onChange(options[nextIndex].value);
+    setOpen(true);
+  }
+
   return (
     <div ref={ref} className="relative">
-      <button type="button" onClick={() => setOpen((current) => !current)} className="admin-select flex items-center justify-between gap-2 text-right">
+      <button
+        type="button"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-invalid={invalid || undefined}
+        onClick={() => setOpen((current) => !current)}
+        onKeyDown={(event) => {
+          if (event.key === "ArrowDown") {
+            event.preventDefault();
+            moveSelection(1);
+          } else if (event.key === "ArrowUp") {
+            event.preventDefault();
+            moveSelection(-1);
+          } else if (event.key === "Escape") {
+            setOpen(false);
+          }
+        }}
+        className={cn("admin-select flex items-center justify-between gap-2 text-right", invalid && "admin-input-error")}
+      >
         <span className={cn("truncate", value ? "text-slate-800" : "text-slate-400")}>{selected?.label || "انتخاب کنید"}</span>
         <ChevronDown className={cn("h-4 w-4 shrink-0 text-violet-500 transition", open && "rotate-180")} />
       </button>
       {open ? (
-        <div className="absolute inset-x-0 top-[calc(100%+8px)] z-50 max-h-64 overflow-auto rounded-2xl border border-violet-100 bg-white p-2 shadow-[0_24px_70px_rgba(76,29,149,0.18)] admin-scrollbar">
+        <div role="listbox" className="absolute inset-x-0 top-[calc(100%+8px)] z-50 max-h-64 overflow-auto rounded-2xl border border-violet-100 bg-white p-2 shadow-[0_24px_70px_rgba(76,29,149,0.18)] admin-scrollbar">
           {options.map((option) => {
             const selectedOption = option.value === value;
             return (
-              <button key={`${option.value}-${option.label}`} type="button" onClick={() => { onChange(option.value); setOpen(false); }} className={cn("flex w-full items-center justify-between gap-2 rounded-2xl px-3 py-2.5 text-right text-xs font-black transition", selectedOption ? "bg-violet-600 text-white shadow-lg shadow-violet-100" : "text-slate-600 hover:bg-violet-50 hover:text-violet-700")}>
+              <button
+                key={`${option.value}-${option.label}`}
+                type="button"
+                role="option"
+                aria-selected={selectedOption}
+                onClick={() => { onChange(option.value); setOpen(false); }}
+                className={cn("flex min-h-11 w-full items-center justify-between gap-2 rounded-2xl px-3 py-2.5 text-right text-xs font-black transition", selectedOption ? "bg-violet-600 text-white shadow-lg shadow-violet-100" : "text-slate-600 hover:bg-violet-50 hover:text-violet-700")}
+              >
                 <span className="truncate">{option.label}</span>
                 {selectedOption ? <CheckCircle2 className="h-4 w-4" /> : null}
               </button>
@@ -801,6 +834,7 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState<UploadSlot | null>(null);
   const [message, setMessage] = useState<{ type: "ok" | "warning" | "error"; text: string } | null>(null);
+  const [deleteCandidate, setDeleteCandidate] = useState<AdminProduct | null>(null);
 
   const filtered = products;
 
@@ -826,51 +860,70 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
     return data;
   }
 
-  async function load() {
+  async function load(signal?: AbortSignal) {
     setLoading(true);
     try {
-      const params = new URLSearchParams();
+      let rows: AdminProduct[] = [];
+      let item: AdminProduct | undefined;
+      let ownerRows: Owner[] = [];
+      let nextTotal = 0;
+
       if (mode === "list") {
-        params.set("page", String(page));
-        params.set("pageSize", String(PRODUCT_ADMIN_PAGE_SIZE));
+        const params = new URLSearchParams({
+          page: String(page),
+          pageSize: String(PRODUCT_ADMIN_PAGE_SIZE),
+        });
         if (debouncedQuery) params.set("q", debouncedQuery);
         if (status !== "all") params.set("status", status);
+        const productsJson = await readJson(await fetch(`/api/admin/products?${params.toString()}`, { cache: "no-store", signal }));
+        rows = (productsJson.data ?? []) as AdminProduct[];
+        nextTotal = Number(productsJson.total ?? rows.length);
+      } else if (mode === "detail") {
+        if (initialId) {
+          const singleJson = await readJson(await fetch(`/api/admin/products/${encodeURIComponent(initialId)}`, { cache: "no-store", signal }));
+          item = singleJson.data as AdminProduct;
+          rows = item ? [item] : [];
+          nextTotal = rows.length;
+        }
       } else {
-        params.set("page", "1");
-        params.set("pageSize", "100");
+        const productsUrl = "/api/admin/products?page=1&pageSize=100";
+        const requests: Promise<Response>[] = [
+          fetch(productsUrl, { cache: "no-store", signal }),
+          fetch("/api/admin/product-users", { cache: "no-store", signal }),
+        ];
+        if (initialId && mode === "edit") {
+          requests.push(fetch(`/api/admin/products/${encodeURIComponent(initialId)}`, { cache: "no-store", signal }));
+        }
+        const [productsRes, ownersRes, singleRes] = await Promise.all(requests);
+        const productsJson = await readJson(productsRes);
+        const ownersJson = await readJson(ownersRes);
+        rows = (productsJson.data ?? []) as AdminProduct[];
+        ownerRows = (ownersJson.data ?? []) as Owner[];
+        nextTotal = Number(productsJson.total ?? rows.length);
+
+        if (singleRes) {
+          const singleJson = await readJson(singleRes);
+          item = singleJson.data as AdminProduct;
+          if (item && !rows.some((product) => product.id === item?.id)) rows = [item, ...rows];
+        }
       }
-      const productsUrl = `/api/admin/products?${params.toString()}`;
-      const needsOwners = mode !== "list";
-      const [productsRes, ownersRes, singleRes] = await Promise.all([
-        fetch(productsUrl, { cache: "no-store" }),
-        needsOwners ? fetch("/api/admin/product-users", { cache: "no-store" }) : Promise.resolve(null),
-        initialId && mode !== "list" && mode !== "new" ? fetch(`/api/admin/products/${encodeURIComponent(initialId)}`, { cache: "no-store" }) : Promise.resolve(null),
-      ]);
-      const productsJson = await readJson(productsRes);
-      const ownersJson = ownersRes ? await readJson(ownersRes) : { data: [] };
-      const rows = (productsJson.data ?? []) as AdminProduct[];
-      let nextRows = rows;
-      let item: AdminProduct | undefined;
-      if (singleRes) {
-        const singleJson = await readJson(singleRes);
-        item = singleJson.data as AdminProduct;
-        if (item && !rows.some((p) => p.id === item?.id)) nextRows = [item, ...rows];
-      } else if (initialId) {
-        item = rows.find((p) => p.id === initialId || p.slug === initialId);
-      }
-      setProducts(nextRows);
-      const nextTotal = Number(productsJson.total ?? rows.length);
+
+      if (signal?.aborted) return;
+      setProducts(rows);
       setTotal(nextTotal);
-      const nextPageCount = Math.max(1, Math.ceil(nextTotal / PRODUCT_ADMIN_PAGE_SIZE));
-      if (mode === "list" && page > nextPageCount) setPage(nextPageCount);
-      if (ownersRes) setOwners(ownersJson.data ?? []);
+      if (mode === "list") {
+        const nextPageCount = Math.max(1, Math.ceil(nextTotal / PRODUCT_ADMIN_PAGE_SIZE));
+        if (page > nextPageCount) setPage(nextPageCount);
+      }
+      if (mode === "edit" || mode === "new") setOwners(ownerRows);
       if (mode === "new") setDraft(EMPTY_DRAFT);
       else if (item) setDraft(draftFromProduct(item));
       else if (mode !== "list" && initialId) setMessage({ type: "error", text: "محصول پیدا نشد." });
     } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") return;
       setMessage({ type: "error", text: err instanceof Error ? err.message : "خطا در دریافت داده‌ها" });
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }
 
@@ -879,8 +932,13 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
   useEffect(() => {
     if (loadKeyRef.current === loadKey) return;
     loadKeyRef.current = loadKey;
-    return scheduleEffectTask(load);
-  });
+    const controller = new AbortController();
+    const cancelScheduled = scheduleEffectTask(() => load(controller.signal));
+    return () => {
+      controller.abort();
+      cancelScheduled();
+    };
+  }, [loadKey]);
 
   const productPageCount = Math.max(1, Math.ceil(total / PRODUCT_ADMIN_PAGE_SIZE));
   const safePage = Math.min(page, productPageCount);
@@ -952,9 +1010,14 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
     }
   }
 
-  async function deleteProduct(product: AdminProduct) {
-    const ok = window.confirm(`محصول «${product.title}» حذف شود؟ اگر وابستگی داشته باشد نرم‌حذف می‌شود.`);
-    if (!ok) return;
+  function requestDeleteProduct(product: AdminProduct) {
+    setDeleteCandidate(product);
+  }
+
+  async function confirmDeleteProduct() {
+    const product = deleteCandidate;
+    if (!product) return;
+    setDeleteCandidate(null);
     setMessage(null);
     try {
       const res = await fetch(`/api/admin/products/${encodeURIComponent(product.id)}`, { method: "DELETE" });
@@ -1082,18 +1145,22 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
               ? "مشخصات محصول، مالک، وضعیت، رسانه‌ها، لینک مشاهده محصول و ارتباطات فعال را مدیریت کن."
               : "نمای کامل محصول، مالک، رسانه‌ها، ارتباطات، وضعیت بررسی و آمار عملکرد."
         }
-        parent={mode !== "list" ? { href: backHref, label: backLabel } : undefined}
+        parent={mode === "detail" ? { href: backHref, label: backLabel } : undefined}
         badge={mode === "list" ? "عملیات محصول" : undefined}
         action={
           <div className="flex flex-wrap gap-2">
-            <Button variant="secondary" onClick={() => router.push(backHref)}><ArrowLeft className="h-4 w-4 rotate-180" /> {backLabel}</Button>
-            {mode === "list" ? <Button variant="secondary" onClick={load} disabled={loading}><RefreshCw className="h-4 w-4" /> به‌روزرسانی</Button> : null}
-            {mode !== "new" ? <Button onClick={() => router.push("/admin/products/new")}><PackagePlus className="h-4 w-4" /> محصول جدید به نام کاربر</Button> : null}
+            {mode === "list" || mode === "detail" ? <Button variant="secondary" onClick={() => router.push(backHref)}><ArrowLeft className="h-4 w-4 rotate-180" /> {backLabel}</Button> : null}
+            {mode === "list" ? <Button variant="secondary" onClick={() => void load()} disabled={loading}><RefreshCw className="h-4 w-4" /> به‌روزرسانی</Button> : null}
+            {mode === "list" || mode === "detail" ? <Button onClick={() => router.push("/admin/products/new")}><PackagePlus className="h-4 w-4" /> محصول جدید به نام کاربر</Button> : null}
           </div>
         }
       />
-      <PermissionNotice critical />
       {message ? <ToastNotice message={message} onClose={() => setMessage(null)} /> : null}
+      <ProductDeleteDialog
+        product={deleteCandidate}
+        onClose={() => setDeleteCandidate(null)}
+        onConfirm={() => void confirmDeleteProduct()}
+      />
     </>
   );
 
@@ -1102,29 +1169,7 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
       <div className="space-y-4">
         {common}
         {loading ? <LoadingState text="در حال دریافت جزئیات محصول…" /> : selectedProduct ? (
-          <>
-            <ProductDetail product={selectedProduct} onDelete={deleteProduct} onQuickStatus={quickStatus} />
-            <ProductEditor
-              draft={draft}
-              setDraft={setDraft}
-              set={set}
-              owners={owners}
-              productOptions={products}
-              selectedProduct={selectedProduct}
-              saving={saving}
-              uploading={uploading}
-              onSave={saveDraft}
-              onCancel={() => router.push("/admin/products")}
-              onUploadCover={uploadCover}
-              onUploadIcon={uploadIcon}
-              onUploadGallery={uploadGallery}
-              onUploadVideo={uploadVideo}
-              onUploadBadgeImage={uploadBadgeImage}
-              onDeleteMediaUrl={deleteMediaByUrl}
-              hasChanges={productHasDraftChanges}
-              showCancel={false}
-            />
-          </>
+          <ProductDetail product={selectedProduct} onDelete={requestDeleteProduct} onQuickStatus={quickStatus} />
         ) : <EmptyProductState />}
       </div>
     );
@@ -1152,6 +1197,7 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
             onUploadVideo={uploadVideo}
             onUploadBadgeImage={uploadBadgeImage}
             onDeleteMediaUrl={deleteMediaByUrl}
+            hasChanges={productHasDraftChanges}
           />
         )}
       </div>
@@ -1208,7 +1254,7 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
           {!loading && filtered.length === 0 ? <div className="rounded-2xl bg-slate-50 p-8 text-center text-sm font-black text-slate-400">محصولی با این فیلترها پیدا نشد.</div> : null}
           <div className={cn("grid gap-3 transition-all duration-300", viewMode === "double" ? "xl:grid-cols-2" : "grid-cols-1")}>
             {filtered.map((p) => (
-              <ProductListCard key={p.id} product={p} onQuickStatus={quickStatus} onDelete={deleteProduct} />
+              <ProductListCard key={p.id} product={p} onQuickStatus={quickStatus} onDelete={requestDeleteProduct} />
             ))}
           </div>
         </div>
@@ -1220,6 +1266,47 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
         disabled={loading}
         onPageChange={setPage}
       />
+    </div>
+  );
+}
+
+function ProductDeleteDialog({
+  product,
+  onClose,
+  onConfirm,
+}: {
+  product: AdminProduct | null;
+  onClose: () => void;
+  onConfirm: () => void;
+}) {
+  if (!product) return null;
+  return (
+    <div className="fixed inset-0 z-[90] grid place-items-center bg-slate-950/45 p-4 backdrop-blur-sm" role="presentation" onMouseDown={onClose}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="product-delete-title"
+        onKeyDown={(event) => { if (event.key === "Escape") onClose(); }}
+        className="w-full max-w-md overflow-hidden rounded-[2rem] border border-rose-100 bg-white text-right shadow-[0_30px_90px_rgba(15,23,42,0.22)]"
+        onMouseDown={(event) => event.stopPropagation()}
+      >
+        <div className="border-b border-rose-100 bg-rose-50/70 p-5">
+          <div className="flex items-start gap-3">
+            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-white text-rose-600 ring-1 ring-rose-100"><Trash2 className="h-5 w-5" /></span>
+            <div className="min-w-0 flex-1">
+              <h2 id="product-delete-title" className="text-base font-black text-slate-950">انتقال محصول به حذف‌شده</h2>
+              <p className="mt-1 text-xs font-bold leading-6 text-slate-500">این عملیات به‌صورت قابل حسابرسی انجام می‌شود و ممکن است نیازمند تأیید دوم باشد.</p>
+            </div>
+          </div>
+        </div>
+        <div className="p-5">
+          <p className="text-sm font-bold leading-7 text-slate-600">محصول «{product.title}» به وضعیت حذف‌شده منتقل شود؟</p>
+          <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row">
+            <Button variant="secondary" onClick={onClose} autoFocus className="sm:flex-1">انصراف</Button>
+            <Button variant="danger" onClick={onConfirm} className="sm:flex-1"><Trash2 className="h-4 w-4" /> تأیید حذف</Button>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
@@ -1241,7 +1328,7 @@ function ToastNotice({ message, onClose }: { message: { type: "ok" | "warning" |
           <p className="text-xs text-slate-400">{ok ? "عملیات موفق" : warning ? "در انتظار تأیید" : "خطا در عملیات"}</p>
           <p className="mt-1 leading-6 text-slate-800">{message.text}</p>
         </div>
-        <button type="button" onClick={onClose} className="group grid h-8 w-8 cursor-pointer place-items-center rounded-xl text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"><X className="h-4 w-4 transition-transform duration-300 group-hover:rotate-90" /></button>
+        <button type="button" onClick={onClose} className="group grid h-11 w-11 cursor-pointer place-items-center rounded-xl text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"><X className="h-4 w-4 transition-transform duration-300 group-hover:rotate-90" /></button>
       </div>
     </div>
   );
@@ -1352,13 +1439,14 @@ function SmartReviewActions({ product, onQuickStatus }: { product: AdminProduct;
 
 function ProductDetail({ product, onDelete, onQuickStatus }: { product: AdminProduct; onDelete: (product: AdminProduct) => void; onQuickStatus: (product: AdminProduct, nextStatus: string) => void }) {
   const [inlineDiscussionCount, setInlineDiscussionCount] = useState<number | null>(null);
+  const [activeTab, setActiveTab] = useState<"overview" | "content" | "media" | "engagement" | "technical">("overview");
 
   useEffect(() => scheduleEffectTask(() => {
     setInlineDiscussionCount(null);
+    setActiveTab("overview");
   }), [product.id, product.discussionCount]);
 
   const visibleDiscussionCount = inlineDiscussionCount ?? product.discussionCount;
-
   const checklist = [
     { ok: Boolean(product.coverImage), title: "تصویر اصلی", desc: product.coverImage ? "کاور محصول ثبت شده." : "کاور هنوز خالی است." },
     { ok: product.tagline.trim().length >= 8, title: "تگ‌لاین", desc: product.tagline || "جمله معرفی کوتاه ندارد." },
@@ -1370,55 +1458,58 @@ function ProductDetail({ product, onDelete, onQuickStatus }: { product: AdminPro
   const completeness = Math.round((checklist.filter((item) => item.ok).length / checklist.length) * 100);
   const ownerHref = product.creatorId ? `/admin/users/${encodeURIComponent(product.creatorId)}` : "#";
   const isLive = ["approved", "published"].includes(product.status);
+  const tabs = [
+    { id: "overview" as const, label: "نمای کلی", icon: LayoutGrid },
+    { id: "content" as const, label: "محتوا", icon: ClipboardList },
+    { id: "media" as const, label: "رسانه و لینک‌ها", icon: Images },
+    { id: "engagement" as const, label: "تعامل", icon: MessageCircle },
+    { id: "technical" as const, label: "فنی و Audit", icon: ShieldCheck },
+  ];
 
   return (
     <div className="space-y-4">
       <Card className="overflow-hidden">
-        <div className="h-1.5 bg-violet-700" />
-        <div className="grid gap-5 p-4 xl:grid-cols-[1fr_340px] xl:p-5">
+        <div className="h-1.5 bg-gradient-to-l from-violet-700 via-violet-600 to-amber-400" />
+        <div className="grid gap-5 p-4 xl:grid-cols-[minmax(0,1fr)_300px] xl:p-5">
           <div className="flex min-w-0 flex-col gap-4 md:flex-row">
-            <div className="h-32 w-full shrink-0 overflow-hidden rounded-[2rem] bg-slate-100 ring-1 ring-slate-100 md:w-40">
+            <div className="h-32 w-full shrink-0 overflow-hidden rounded-[1.75rem] bg-slate-100 ring-1 ring-slate-100 md:w-40">
               {product.coverImage ? <ResilientImage src={product.coverImage} alt={product.title} className="h-full w-full object-cover" fallback={<div className="grid h-full place-items-center text-xs font-black text-rose-500">کاور قابل دریافت نیست</div>} /> : <div className="grid h-full place-items-center text-xs font-black text-slate-400">بدون کاور</div>}
             </div>
             <div className="min-w-0 flex-1">
               <div className="mb-2 flex flex-wrap items-center gap-2">
                 <Badge tone={statusTone(product.status)}>{product.statusLabel}</Badge>
-                <Badge tone={product.riskLevel === "high" || product.riskLevel === "critical" ? "rose" : product.riskLevel === "medium" ? "amber" : "emerald"}>ریسک {riskLabel(product.riskLevel)}</Badge>
-                {product.scheduledApprovalAt ? <Badge tone="violet"><CalendarClock className="h-3 w-3" /> زمان‌بندی: {faDate(product.scheduledApprovalAt)}</Badge> : null}
+                <Badge tone={product.riskLevel === "high" || product.riskLevel === "critical" ? "rose" : product.riskLevel === "medium" ? "amber" : "emerald"}>{riskLabel(product.riskLevel)}</Badge>
+                {product.category ? <Badge tone="violet">{product.category}</Badge> : null}
+                {product.scheduledApprovalAt ? <Badge tone="amber"><CalendarClock className="h-3 w-3" /> زمان‌بندی: {faDate(product.scheduledApprovalAt)}</Badge> : null}
               </div>
               <h1 className="break-words text-2xl font-black leading-tight text-slate-950">{product.title}</h1>
               <p className="mt-2 max-w-4xl text-sm font-bold leading-7 text-slate-500">{product.tagline || product.description || "توضیح کوتاهی ثبت نشده است."}</p>
               <div className="mt-4 flex flex-wrap gap-2">
-                {isLive ? <Link href={`/products/${encodeURIComponent(product.slug)}`} target="_blank" className="admin-soft-link bg-blue-50 text-blue-700 ring-blue-100 hover:bg-blue-100"><Globe2 className="h-3.5 w-3.5" /> مشاهده عمومی</Link> : <span className="admin-soft-link cursor-default bg-slate-100 text-slate-400 ring-slate-200"><Clock className="h-3.5 w-3.5" /> هنوز عمومی نیست</span>}
-                <SmartReviewActions product={product} onQuickStatus={onQuickStatus} />
-                <button type="button" onClick={() => onDelete(product)} className="group admin-soft-link bg-rose-50 text-rose-700 ring-rose-100 hover:bg-rose-100"><Trash2 className="h-3.5 w-3.5" /> حذف</button>
+                <Link href={`/admin/products/${encodeURIComponent(product.id)}/edit`} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-violet-700 px-4 text-sm font-black text-white shadow-lg shadow-violet-100 transition-colors hover:bg-violet-800">
+                  <PencilLine className="h-4 w-4" /> ویرایش محصول
+                </Link>
+                {isLive ? <Link href={`/products/${encodeURIComponent(product.slug)}`} target="_blank" className="admin-soft-link bg-blue-50 text-blue-700 ring-blue-100 hover:bg-blue-100"><Globe2 className="h-4 w-4" /> مشاهده عمومی</Link> : <span className="admin-soft-link cursor-default bg-slate-100 text-slate-400 ring-slate-200"><Clock className="h-4 w-4" /> هنوز عمومی نیست</span>}
               </div>
             </div>
           </div>
 
-          <div className="rounded-[1.5rem] border border-violet-100 bg-violet-50/40 p-4">
-            <div className="mb-3 flex items-center gap-2">
-              <span className="grid h-10 w-10 place-items-center rounded-2xl bg-white text-violet-700 ring-1 ring-violet-100"><UserRound className="h-5 w-5" /></span>
+          <div className="rounded-[1.5rem] border border-violet-100 bg-violet-50/50 p-4">
+            <div className="flex items-center justify-between gap-3">
               <div>
-                <p className="text-xs font-black text-violet-700">صاحب محصول</p>
-                <h2 className="text-base font-black text-slate-950">{product.ownerName || product.creatorName || "—"}</h2>
+                <p className="text-xs font-black text-violet-700">آمادگی صفحه محصول</p>
+                <p className="mt-1 text-3xl font-black tabular-nums text-slate-950">{completeness.toLocaleString("fa-IR")}٪</p>
               </div>
+              <span className="grid h-11 w-11 place-items-center rounded-2xl bg-white text-violet-700 ring-1 ring-violet-100"><CheckCircle2 className="h-5 w-5" /></span>
             </div>
-            <div className="space-y-2 text-xs font-bold text-slate-600">
-              <p>شناسه کاربر: <span dir="ltr" className="font-black text-slate-800">{product.creatorId || "—"}</span></p>
-              <p>موبایل: <span dir="ltr">{product.ownerPhone || "—"}</span></p>
-              <p>ایمیل: <span dir="ltr">{product.ownerEmail || "—"}</span></p>
-              <p>نام کاربری: <span dir="ltr">{product.ownerUsername || "—"}</span></p>
-              <p>شهر: {product.ownerCity || "—"}</p>
+            <div className="mt-4 h-2.5 overflow-hidden rounded-full bg-white ring-1 ring-violet-100">
+              <div className="h-full rounded-full bg-violet-700 transition-all duration-500" style={{ width: `${completeness}%` }} />
             </div>
-            <Link href={ownerHref} className={cn("mt-4 inline-flex h-10 w-full items-center justify-center gap-2 rounded-2xl text-xs font-black ring-1 transition duration-300", product.creatorId ? "cursor-pointer bg-white text-violet-700 ring-violet-100 hover:-translate-y-0.5 hover:bg-violet-100" : "cursor-not-allowed bg-slate-100 text-slate-400 ring-slate-200")}>
-              <Link2 className="h-4 w-4" /> مشاهده پرونده کاربر
-            </Link>
+            <p className="mt-3 text-xs font-bold leading-6 text-slate-500">{checklist.filter((item) => !item.ok).length ? `${checklist.filter((item) => !item.ok).length.toLocaleString("fa-IR")} مورد برای تکمیل بهتر صفحه باقی مانده است.` : "اطلاعات اصلی صفحه محصول کامل است."}</p>
           </div>
         </div>
       </Card>
 
-      <div className="grid gap-3 md:grid-cols-3 xl:grid-cols-5">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         <Stat icon={Eye} label="بازدید" value={product.viewCount} />
         <Stat icon={Bookmark} label="ذخیره" value={product.saveCount} tone="blue" />
         <Stat icon={Heart} label="دنبال‌کننده" value={product.followCount} tone="rose" />
@@ -1426,9 +1517,31 @@ function ProductDetail({ product, onDelete, onQuickStatus }: { product: AdminPro
         <Stat icon={MessageCircle} label="گفت‌وگو" value={visibleDiscussionCount} tone="emerald" />
       </div>
 
-      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
-        <div className="space-y-4">
-          <Section title="همه داده‌های قابل مشاهده در داشبورد صاحب محصول" icon={Info}>
+      <Card className="p-2">
+        <div className="admin-product-tabs" role="tablist" aria-label="بخش‌های جزئیات محصول">
+          {tabs.map((tab) => {
+            const Icon = tab.icon;
+            const selected = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                onClick={() => setActiveTab(tab.id)}
+                className={cn("admin-product-tab", selected && "admin-product-tab-active")}
+              >
+                <Icon className="h-4 w-4" />
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </Card>
+
+      {activeTab === "overview" ? (
+        <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
+          <Section title="اطلاعات اصلی" icon={Info}>
             <div className="grid gap-2 md:grid-cols-2">
               <InfoRow label="عنوان" value={product.title} />
               <InfoRow label="Slug" value={`/${product.slug}`} dir="ltr" />
@@ -1439,27 +1552,51 @@ function ProductDetail({ product, onDelete, onQuickStatus }: { product: AdminPro
               <InfoRow label="مدل دسترسی" value={product.accessModel} />
               <InfoRow label="پلتفرم" value={product.platform} />
               <InfoRow label="زبان" value={product.language} />
-              <InfoRow label="ثبت" value={product.createdAtFa} />
-              <InfoRow label="آخرین آپدیت" value={product.updatedAtFa} />
-              <InfoRow label="انتشار/تأیید" value={product.publishedAtFa} />
-              <InfoRow label="لانچ" value={faDate(product.launchAt)} />
-              <InfoRow label="زمان‌بندی تأیید" value={faDate(product.scheduledApprovalAt)} />
-              <InfoRow label="رأی‌ها" value={product.allowVotes ? "فعال" : "غیرفعال"} />
-              <InfoRow label="گفت‌وگو" value={product.allowDiscussions ? "فعال" : "غیرفعال"} />
-              <InfoRow label="حمایت" value={product.allowSupport ? "فعال" : "غیرفعال"} />
               <InfoRow label="مدل کسب‌وکار" value={product.businessModel} />
               <InfoRow label="بازار هدف" value={product.targetMarkets} />
-              <InfoRow label="تعداد مدیا" value={product.mediaCount.toLocaleString("fa-IR")} />
+              <InfoRow label="آخرین بروزرسانی" value={product.updatedAtFa} />
             </div>
           </Section>
 
-          <Section title="توضیحات، تگ‌ها و ویژگی‌ها" icon={Sparkles}>
-            <div className="space-y-4">
-              <div>
-                <p className="mb-2 text-xs font-black text-slate-500">توضیح کامل</p>
-                <p className="rounded-2xl bg-slate-50 p-4 text-sm font-bold leading-8 text-slate-600 ring-1 ring-slate-100">{product.description || "—"}</p>
+          <div className="space-y-4">
+            <Section title="صاحب محصول" icon={UserRound}>
+              <p className="text-base font-black text-slate-950">{product.ownerName || product.creatorName || "—"}</p>
+              <div className="mt-3 space-y-2 text-xs font-bold leading-6 text-slate-500">
+                <p>موبایل: <span dir="ltr" className="text-slate-700">{product.ownerPhone || "—"}</span></p>
+                <p>ایمیل: <span dir="ltr" className="text-slate-700">{product.ownerEmail || "—"}</span></p>
+                <p>نام کاربری: <span dir="ltr" className="text-slate-700">{product.ownerUsername || "—"}</span></p>
+                <p>شهر: <span className="text-slate-700">{product.ownerCity || "—"}</span></p>
               </div>
-              <DetailTextBlocks product={product} />
+              <Link href={ownerHref} className={cn("mt-4 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl text-xs font-black ring-1 transition", product.creatorId ? "bg-violet-50 text-violet-700 ring-violet-100 hover:bg-violet-100" : "pointer-events-none bg-slate-100 text-slate-400 ring-slate-200")}>
+                <Link2 className="h-4 w-4" /> مشاهده پرونده کاربر
+              </Link>
+            </Section>
+
+            <Section title="اقدامات مدیریتی" subtitle="فقط برای تغییر وضعیت یا حذف محصول استفاده کن." icon={ShieldCheck}>
+              <div className="flex flex-wrap gap-2">
+                <SmartReviewActions product={product} onQuickStatus={onQuickStatus} />
+              </div>
+              <div className="mt-4 border-t border-slate-100 pt-4">
+                <button type="button" onClick={() => onDelete(product)} className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-rose-50 px-4 text-xs font-black text-rose-700 ring-1 ring-rose-100 transition hover:bg-rose-100">
+                  <Trash2 className="h-4 w-4" /> انتقال به حذف‌شده
+                </button>
+              </div>
+            </Section>
+          </div>
+        </div>
+      ) : null}
+
+      {activeTab === "content" ? (
+        <div className="space-y-4">
+          <Section title="معرفی و ارزش پیشنهادی" icon={Sparkles}>
+            <div>
+              <p className="mb-2 text-xs font-black text-slate-500">توضیح کامل</p>
+              <p className="rounded-2xl bg-slate-50 p-4 text-sm font-bold leading-8 text-slate-600 ring-1 ring-slate-100">{product.description || "—"}</p>
+            </div>
+            <div className="mt-4"><DetailTextBlocks product={product} /></div>
+          </Section>
+          <Section title="ساختار محتوایی محصول" icon={ClipboardList}>
+            <div className="space-y-4">
               <ProductFaqList items={product.faq} />
               <PillList title="تگ‌ها" items={product.tags} />
               <ProductBadgeList items={product.badges} />
@@ -1469,59 +1606,93 @@ function ProductDetail({ product, onDelete, onQuickStatus }: { product: AdminPro
               <PillList title="مناسب برای" items={product.suitableFor} tone="blue" />
             </div>
           </Section>
+        </div>
+      ) : null}
 
-          <Section title="لینک‌ها و روش‌های ارتباط" icon={Link2}>
-            <div className="grid gap-2 md:grid-cols-2">
+      {activeTab === "media" ? (
+        <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
+          <Section title="رسانه‌های محصول" icon={Images}>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {product.gallery.length ? product.gallery.map((item) => (
+                <a key={item.src} href={item.src} target="_blank" className="group block cursor-pointer overflow-hidden rounded-2xl bg-slate-100 ring-1 ring-slate-100 transition duration-300 hover:-translate-y-1 hover:shadow-lg">
+                  <RuntimeImage src={item.src} alt={item.alt || product.title} className="h-36 w-full object-cover transition duration-500 group-hover:scale-105" />
+                  <p className="truncate bg-white px-3 py-2 text-xs font-black text-slate-600">{item.title || item.alt || "تصویر محصول"}</p>
+                </a>
+              )) : <p className="rounded-2xl bg-slate-50 p-6 text-center text-sm font-black text-slate-400 ring-1 ring-slate-100">گالری خالی است.</p>}
+            </div>
+            <div className="mt-4"><ProductVideoPlayer src={product.videoUrl} title={`ویدیوی ${product.title}`} /></div>
+          </Section>
+          <Section title="لینک‌ها و ارتباط" icon={Link2}>
+            <div className="space-y-2">
               <UrlRow label="وب‌سایت" value={product.website} />
               <UrlRow label="مشاهده محصول" value={product.demoUrl} />
+              <UrlRow label="خرید" value={product.purchaseUrl} />
               <InfoRow label="ایمیل تماس" value={product.email} dir="ltr" />
               <InfoRow label={product.socialNetwork ? `شبکه اجتماعی (${product.socialNetwork})` : "شبکه اجتماعی"} value={product.socialUrl || product.telegram} dir="ltr" />
               <InfoRow label="تلفن" value={product.phone} dir="ltr" />
               <InfoRow label="روش‌های فعال" value={product.contactMethods.length ? product.contactMethods.join("، ") : "—"} />
             </div>
           </Section>
+        </div>
+      ) : null}
 
-          <Section title="رسانه‌ها" icon={Images}>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {product.gallery.length ? product.gallery.map((item) => (
-                <a key={item.src} href={item.src} target="_blank" className="group block cursor-pointer overflow-hidden rounded-2xl bg-slate-100 ring-1 ring-slate-100 transition duration-300 hover:-translate-y-1 hover:shadow-lg">
-                  <RuntimeImage src={item.src} alt={item.alt || product.title} className="h-36 w-full object-cover transition duration-500 group-hover:scale-105" />
-                  <p className="truncate bg-white px-3 py-2 text-[11px] font-black text-slate-600">{item.title || item.alt || "تصویر محصول"}</p>
-                </a>
-              )) : <p className="rounded-2xl bg-slate-50 p-6 text-center text-sm font-black text-slate-400 ring-1 ring-slate-100">گالری خالی است.</p>}
-            </div>
-            <div className="mt-4">
-              <ProductVideoPlayer src={product.videoUrl} title={`ویدیوی ${product.title}`} />
-            </div>
-          </Section>
-
+      {activeTab === "engagement" ? (
+        <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
           <Section title="گفت‌وگوها و کامنت‌های محصول" icon={MessageCircle}>
             <AdminInlineComments entityType="product" entityId={product.id} entityTitle={product.title} onRowsChange={({ count }) => setInlineDiscussionCount(count)} />
           </Section>
-        </div>
-
-        <div className="space-y-4 xl:sticky xl:top-4">
-          <Section title={`کامل بودن صفحه محصول: ${completeness.toLocaleString("fa-IR")}٪`} icon={CheckCircle2}>
-            <div className="mb-4 h-3 overflow-hidden rounded-full bg-slate-100">
-              <div className="h-full rounded-full bg-violet-700 transition-all duration-500" style={{ width: `${completeness}%` }} />
+          <Section title="تنظیمات تعامل" icon={Users}>
+            <div className="space-y-2">
+              <InfoRow label="رأی‌ها" value={product.allowVotes ? "فعال" : "غیرفعال"} />
+              <InfoRow label="گفت‌وگو" value={product.allowDiscussions ? "فعال" : "غیرفعال"} />
+              <InfoRow label="حمایت" value={product.allowSupport ? "فعال" : "غیرفعال"} />
+              <InfoRow label="تعداد گفت‌وگو" value={visibleDiscussionCount.toLocaleString("fa-IR")} />
             </div>
+          </Section>
+        </div>
+      ) : null}
+
+      {activeTab === "technical" ? (
+        <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
+          <Section title="زمان‌بندی و داده‌های سیستمی" icon={CalendarClock}>
+            <div className="grid gap-2 md:grid-cols-2">
+              <InfoRow label="ثبت" value={product.createdAtFa} />
+              <InfoRow label="آخرین آپدیت" value={product.updatedAtFa} />
+              <InfoRow label="انتشار/تأیید" value={product.publishedAtFa} />
+              <InfoRow label="لانچ" value={faDate(product.launchAt)} />
+              <InfoRow label="زمان‌بندی تأیید" value={faDate(product.scheduledApprovalAt)} />
+              <InfoRow label="سطح ریسک" value={riskLabel(product.riskLevel)} />
+              <InfoRow label="شناسه محصول" value={product.id} dir="ltr" />
+              <InfoRow label="شناسه مالک" value={product.creatorId} dir="ltr" />
+            </div>
+          </Section>
+
+          <Section title="کنترل کیفیت محتوا" icon={CheckCircle2}>
             <div className="space-y-2">
               {checklist.map((item) => (
                 <div key={item.title} className={cn("rounded-2xl p-3 ring-1", item.ok ? "bg-emerald-50 text-emerald-800 ring-emerald-100" : "bg-amber-50 text-amber-800 ring-amber-100")}>
                   <p className="text-xs font-black">{item.ok ? "✓" : "!"} {item.title}</p>
-                  <p className="mt-1 text-[11px] font-bold leading-5 opacity-75">{item.desc}</p>
+                  <p className="mt-1 text-xs font-bold leading-5 opacity-75">{item.desc}</p>
                 </div>
               ))}
             </div>
           </Section>
 
-          <Section title="داده خام متادیتا" icon={Info}>
-            <pre dir="ltr" className="max-h-[420px] overflow-auto rounded-2xl bg-slate-950 p-3 text-left text-[11px] leading-5 text-slate-100 admin-scrollbar">
-              {JSON.stringify(product.metadata ?? {}, null, 2)}
-            </pre>
-          </Section>
+          <div className="xl:col-span-2">
+            <details className="admin-editor-disclosure">
+              <summary>
+                <span className="flex items-center gap-2"><Info className="h-4 w-4 text-violet-600" /> داده خام متادیتا</span>
+                <span className="text-xs font-bold text-slate-400">فقط برای بررسی فنی</span>
+              </summary>
+              <div className="p-4 pt-0">
+                <pre dir="ltr" className="max-h-[420px] overflow-auto rounded-2xl bg-slate-950 p-4 text-left text-xs leading-5 text-slate-100 admin-scrollbar">
+                  {JSON.stringify(product.metadata ?? {}, null, 2)}
+                </pre>
+              </div>
+            </details>
+          </div>
         </div>
-      </div>
+      ) : null}
     </div>
   );
 }
@@ -1748,6 +1919,7 @@ function ProductEditor({
   saving,
   uploading,
   onSave,
+  onCancel,
   onUploadCover,
   onUploadIcon,
   onUploadGallery,
@@ -1755,6 +1927,7 @@ function ProductEditor({
   onUploadBadgeImage,
   onDeleteMediaUrl,
   hasChanges = true,
+  showCancel = true,
 }: {
   draft: Draft;
   setDraft: (next: Draft | ((prev: Draft) => Draft)) => void;
@@ -1798,6 +1971,49 @@ function ProductEditor({
   const [relatedProductSearch, setRelatedProductSearch] = useState("");
   const [faqDraft, setFaqDraft] = useState<ProductFaqItem>({ question: "", answer: "" });
   const [editingFaqIndex, setEditingFaqIndex] = useState<number | null>(null);
+  const [showValidation, setShowValidation] = useState(false);
+  const [leaveConfirmOpen, setLeaveConfirmOpen] = useState(false);
+  const [mediaDeleteCandidate, setMediaDeleteCandidate] = useState<{ kind: "icon" | "cover" | "gallery" | "gallery-cover" | "video"; src: string } | null>(null);
+
+  const validationErrors = {
+    creatorId: draft.creatorId.trim() ? "" : "مالک محصول را انتخاب کن.",
+    title: draft.title.trim() ? "" : "عنوان محصول الزامی است.",
+    category: draft.category.trim() ? "" : "دسته‌بندی محصول الزامی است.",
+    tagline: draft.tagline.trim() ? "" : "توضیح زیر عنوان الزامی است.",
+    shortDescription: draft.shortDescription.trim() ? "" : "توضیح کوتاه الزامی است.",
+    description: draft.description.trim() ? "" : "معرفی کامل محصول الزامی است.",
+  };
+  const validationErrorCount = Object.values(validationErrors).filter(Boolean).length;
+
+  useEffect(() => {
+    if (!hasChanges) return;
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, [hasChanges]);
+
+  function handleEditorSave() {
+    if (validationErrorCount) {
+      setShowValidation(true);
+      window.requestAnimationFrame(() => {
+        document.querySelector<HTMLElement>("[data-admin-field-error='true']")?.scrollIntoView({ behavior: "smooth", block: "center" });
+      });
+      return;
+    }
+    setShowValidation(false);
+    onSave();
+  }
+
+  function handleEditorCancel() {
+    if (hasChanges) {
+      setLeaveConfirmOpen(true);
+      return;
+    }
+    onCancel();
+  }
 
   function openUploadRule(rule: UploadRule, onContinue: () => void) {
     setUploadRule({
@@ -1989,49 +2205,56 @@ function ProductEditor({
     setIconCropFile(null);
   }
 
-  async function removeIcon() {
+  function removeIcon() {
     if (!draft.iconImage) return;
-    const ok = window.confirm("آیکون محصول حذف/خالی شود؟");
-    if (!ok) return;
-    await onDeleteMediaUrl(draft.iconImage, "آیکون");
-    set("iconImage", "");
+    setMediaDeleteCandidate({ kind: "icon", src: draft.iconImage });
   }
 
-  async function removeCover() {
+  function removeCover() {
     if (!draft.coverImage) return;
-    const ok = window.confirm("کاور حذف شود؟ اگر این فایل در Blob پروژه ذخیره شده باشد، از Blob هم حذف می‌شود.");
-    if (!ok) return;
-    const cover = draft.coverImage;
-    const deleted = await onDeleteMediaUrl(cover, "کاور");
-    if (deleted) {
-      setDraft((prev) => ({
-        ...prev,
-        coverImage: "",
-        gallery: prev.gallery.filter((item) => item.src !== cover),
-      }));
-    }
+    setMediaDeleteCandidate({ kind: "cover", src: draft.coverImage });
   }
 
-  async function removeGallery(src: string) {
-    if (draft.coverImage === src) {
-      const ok = window.confirm("این URL هم‌اکنون به‌عنوان کاور هم ثبت شده است. برای خراب نشدن کاور، فقط از گالری حذف می‌شود و فایل از Blob پاک نمی‌شود. ادامه می‌دهی؟");
-      if (!ok) return;
-      set("gallery", draft.gallery.filter((item) => item.src !== src));
+  function removeGallery(src: string) {
+    setMediaDeleteCandidate({ kind: draft.coverImage === src ? "gallery-cover" : "gallery", src });
+  }
+
+  function removeVideo() {
+    if (!draft.videoUrl) return;
+    setMediaDeleteCandidate({ kind: "video", src: draft.videoUrl });
+  }
+
+  async function confirmMediaRemoval() {
+    const candidate = mediaDeleteCandidate;
+    if (!candidate) return;
+    setMediaDeleteCandidate(null);
+
+    if (candidate.kind === "gallery-cover") {
+      set("gallery", draft.gallery.filter((item) => item.src !== candidate.src));
       return;
     }
-
-    const ok = window.confirm("این تصویر از گالری حذف شود؟ اگر این فایل در Blob پروژه ذخیره شده باشد، از Blob هم حذف می‌شود.");
-    if (!ok) return;
-    const deleted = await onDeleteMediaUrl(src, "تصویر گالری");
-    if (!deleted) return;
-    set("gallery", draft.gallery.filter((item) => item.src !== src));
-  }
-
-  async function removeVideo() {
-    if (!draft.videoUrl) return;
-    const ok = window.confirm("ویدیو حذف شود؟ اگر این فایل در Blob پروژه ذخیره شده باشد، از Blob هم حذف می‌شود.");
-    if (!ok) return;
-    const deleted = await onDeleteMediaUrl(draft.videoUrl, "ویدیو");
+    if (candidate.kind === "icon") {
+      await onDeleteMediaUrl(candidate.src, "آیکون");
+      set("iconImage", "");
+      return;
+    }
+    if (candidate.kind === "cover") {
+      const deleted = await onDeleteMediaUrl(candidate.src, "کاور");
+      if (deleted) {
+        setDraft((prev) => ({
+          ...prev,
+          coverImage: "",
+          gallery: prev.gallery.filter((item) => item.src !== candidate.src),
+        }));
+      }
+      return;
+    }
+    if (candidate.kind === "gallery") {
+      const deleted = await onDeleteMediaUrl(candidate.src, "تصویر گالری");
+      if (deleted) set("gallery", draft.gallery.filter((item) => item.src !== candidate.src));
+      return;
+    }
+    const deleted = await onDeleteMediaUrl(candidate.src, "ویدیو");
     if (deleted) set("videoUrl", "");
   }
 
@@ -2048,6 +2271,44 @@ function ProductEditor({
   return (
     <Card className="overflow-hidden">
       <UploadRulesDialog rule={uploadRule?.rule ?? null} onClose={() => setUploadRule(null)} onContinue={() => uploadRule?.onContinue()} />
+      {leaveConfirmOpen ? (
+        <div className="fixed inset-0 z-[95] grid place-items-center bg-slate-950/45 p-4 backdrop-blur-sm" role="presentation" onMouseDown={() => setLeaveConfirmOpen(false)}>
+          <div role="dialog" aria-modal="true" aria-labelledby="product-leave-title" onKeyDown={(event) => { if (event.key === "Escape") setLeaveConfirmOpen(false); }} className="w-full max-w-md rounded-[2rem] border border-amber-100 bg-white p-5 text-right shadow-[0_30px_90px_rgba(15,23,42,0.22)]" onMouseDown={(event) => event.stopPropagation()}>
+            <div className="flex items-start gap-3">
+              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-amber-50 text-amber-700 ring-1 ring-amber-100"><AlertTriangle className="h-5 w-5" /></span>
+              <div>
+                <h2 id="product-leave-title" className="text-base font-black text-slate-950">تغییرات ذخیره نشده‌اند</h2>
+                <p className="mt-1 text-xs font-bold leading-6 text-slate-500">اگر از فرم خارج شوی، تغییرات فعلی از دست می‌روند.</p>
+              </div>
+            </div>
+            <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row">
+              <Button variant="secondary" onClick={() => setLeaveConfirmOpen(false)} autoFocus className="sm:flex-1">ادامه ویرایش</Button>
+              <Button variant="danger" onClick={() => { setLeaveConfirmOpen(false); onCancel(); }} className="sm:flex-1">خروج بدون ذخیره</Button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+      {mediaDeleteCandidate ? (
+        <div className="fixed inset-0 z-[94] grid place-items-center bg-slate-950/45 p-4 backdrop-blur-sm" role="presentation" onMouseDown={() => setMediaDeleteCandidate(null)}>
+          <div role="dialog" aria-modal="true" aria-labelledby="product-media-delete-title" onKeyDown={(event) => { if (event.key === "Escape") setMediaDeleteCandidate(null); }} className="w-full max-w-md rounded-[2rem] border border-rose-100 bg-white p-5 text-right shadow-[0_30px_90px_rgba(15,23,42,0.22)]" onMouseDown={(event) => event.stopPropagation()}>
+            <div className="flex items-start gap-3">
+              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-rose-50 text-rose-600 ring-1 ring-rose-100"><Trash2 className="h-5 w-5" /></span>
+              <div>
+                <h2 id="product-media-delete-title" className="text-base font-black text-slate-950">حذف رسانه محصول</h2>
+                <p className="mt-1 text-xs font-bold leading-6 text-slate-500">
+                  {mediaDeleteCandidate.kind === "gallery-cover"
+                    ? "این تصویر کاور فعلی است؛ فقط از فهرست گالری حذف می‌شود و فایل/کاور دست‌نخورده می‌ماند."
+                    : "اگر فایل داخل فضای ذخیره‌سازی رواج باشد، حذف آن از همان منبع هم انجام می‌شود."}
+                </p>
+              </div>
+            </div>
+            <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row">
+              <Button variant="secondary" onClick={() => setMediaDeleteCandidate(null)} autoFocus className="sm:flex-1">انصراف</Button>
+              <Button variant="danger" onClick={() => void confirmMediaRemoval()} className="sm:flex-1"><Trash2 className="h-4 w-4" /> تأیید حذف</Button>
+            </div>
+          </div>
+        </div>
+      ) : null}
       <div className="border-b border-slate-100 bg-slate-50 p-4">
         <div className="flex flex-col justify-between gap-3 lg:flex-row lg:items-start">
           <div>
@@ -2057,17 +2318,20 @@ function ProductEditor({
           </div>
           <div className="flex flex-wrap gap-2">
             {draft.id ? <StatusBadge status={draft.status} /> : <Badge tone="violet">New</Badge>}
-            {draft.id ? <Link href={`/admin/products/${encodeURIComponent(draft.id)}`} className="admin-soft-link bg-white text-violet-700 ring-violet-100 hover:bg-violet-50"><Eye className="h-3.5 w-3.5" /> جزئیات محصول</Link> : null}
+            {draft.id ? <button type="button" onClick={handleEditorCancel} className="admin-soft-link bg-white text-violet-700 ring-violet-100 hover:bg-violet-50"><Eye className="h-4 w-4" /> بازگشت به جزئیات</button> : null}
           </div>
         </div>
       </div>
 
       <div className="grid items-start gap-4 p-4 xl:grid-cols-[minmax(0,1fr)_360px]">
         <div className="space-y-5">
-          <Section title="مالک و وضعیت" icon={UserRound}>
+          <Section title="مالک و وضعیت" subtitle="تنظیمات مدیریتی و انتشار را فقط در صورت نیاز باز کن." icon={UserRound} collapsible defaultOpen={!draft.id}>
+            <div className="mb-3 rounded-2xl bg-amber-50/70 p-3 text-xs font-bold leading-6 text-amber-800 ring-1 ring-amber-100">
+              تغییر مالک، وضعیت، ریسک یا زمان‌بندی انتشار از عملیات مدیریتی حساس است و در Audit ثبت می‌شود.
+            </div>
             <div className="grid gap-3 md:grid-cols-2">
-              <Field label="ثبت/انتساب به نام کاربر" hint="برای ساخت محصول جدید اجباری است؛ برای ویرایش هم مالک را تغییر می‌دهد.">
-                <Select value={draft.creatorId} onChange={(v) => {
+              <Field label="ثبت/انتساب به نام کاربر" hint="برای ساخت محصول جدید اجباری است؛ برای ویرایش هم مالک را تغییر می‌دهد." error={showValidation ? validationErrors.creatorId : ""}>
+                <Select value={draft.creatorId} invalid={showValidation && Boolean(validationErrors.creatorId)} onChange={(v) => {
                   const owner = owners.find((o) => o.id === v);
                   setDraft((prev) => ({ ...prev, creatorId: v, creatorName: owner?.label ?? prev.creatorName }));
                 }}>
@@ -2099,10 +2363,10 @@ function ProductEditor({
 
           <Section title="مشخصات اصلی محصول" subtitle="مشخصات اصلی محصول را ویرایش کن؛ این اطلاعات پایه نمایش محصول در سایت هستند." icon={PackagePlus}>
             <div className="grid gap-3 md:grid-cols-2">
-              <Field label="عنوان محصول"><TextInput value={draft.title} onChange={(v) => set("title", v)} placeholder="نام محصول" /></Field>
+              <Field label="عنوان محصول" error={showValidation ? validationErrors.title : ""}><TextInput value={draft.title} invalid={showValidation && Boolean(validationErrors.title)} onChange={(v) => set("title", v)} placeholder="نام محصول" /></Field>
               <Field label="Slug"><TextInput value={draft.slug} onChange={(v) => set("slug", v)} placeholder="اگر خالی باشد خودکار ساخته می‌شود" /></Field>
-              <Field label="دسته‌بندی">
-                <Select value={draft.category} onChange={(v) => { set("category", v); set("kind", KIND_BY_CATEGORY[v] ?? draft.kind); }}>
+              <Field label="دسته‌بندی" error={showValidation ? validationErrors.category : ""}>
+                <Select value={draft.category} invalid={showValidation && Boolean(validationErrors.category)} onChange={(v) => { set("category", v); set("kind", KIND_BY_CATEGORY[v] ?? draft.kind); }}>
                   <option value="">انتخاب دسته…</option>
                   {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
                 </Select>
@@ -2116,13 +2380,13 @@ function ProductEditor({
               <Field label="تاریخ رونمایی/لانچ"><JalaliDateTimeInput value={draft.launchAt} onChange={(v) => set("launchAt", v)} /></Field>
             </div>
             <div className="mt-3 space-y-3">
-              <Field label="توضیح زیر عنوان" hint={`${draft.tagline.length}/${PRODUCT_TAGLINE_MAX_LENGTH} کاراکتر؛ برای خط کوتاه زیر نام محصول.`}>
-                <TextInput value={draft.tagline} onChange={(v) => set("tagline", v)} placeholder="وب‌سایت رزرو آنلاین میز برای کافه‌ها و رستوران‌ها" maxLength={PRODUCT_TAGLINE_MAX_LENGTH} />
+              <Field label="توضیح زیر عنوان" hint={`${draft.tagline.length}/${PRODUCT_TAGLINE_MAX_LENGTH} کاراکتر؛ برای خط کوتاه زیر نام محصول.`} error={showValidation ? validationErrors.tagline : ""}>
+                <TextInput value={draft.tagline} invalid={showValidation && Boolean(validationErrors.tagline)} onChange={(v) => set("tagline", v)} placeholder="وب‌سایت رزرو آنلاین میز برای کافه‌ها و رستوران‌ها" maxLength={PRODUCT_TAGLINE_MAX_LENGTH} />
               </Field>
-              <Field label="توضیح کوتاه" hint="یک توضیح کوتاه که زیر نام و آیکون صفحه محصول نمایش داده می‌شود.">
-                <TextArea value={draft.shortDescription} onChange={(v) => set("shortDescription", v)} rows={3} maxLength={PRODUCT_SHORT_DESCRIPTION_MAX_LENGTH} placeholder="رزرویار به رستوران‌ها و کافه‌ها کمک می‌کند رزرو میزها را آنلاین، ساده و منظم مدیریت کنند..." />
+              <Field label="توضیح کوتاه" hint="یک توضیح کوتاه که زیر نام و آیکون صفحه محصول نمایش داده می‌شود." error={showValidation ? validationErrors.shortDescription : ""}>
+                <TextArea value={draft.shortDescription} invalid={showValidation && Boolean(validationErrors.shortDescription)} onChange={(v) => set("shortDescription", v)} rows={3} maxLength={PRODUCT_SHORT_DESCRIPTION_MAX_LENGTH} placeholder="رزرویار به رستوران‌ها و کافه‌ها کمک می‌کند رزرو میزها را آنلاین، ساده و منظم مدیریت کنند..." />
               </Field>
-              <Field label="معرفی کامل محصول"><TextArea value={draft.description} onChange={(v) => set("description", v)} rows={6} maxLength={PRODUCT_DESCRIPTION_MAX_LENGTH} /></Field>
+              <Field label="معرفی کامل محصول" error={showValidation ? validationErrors.description : ""}><TextArea value={draft.description} invalid={showValidation && Boolean(validationErrors.description)} onChange={(v) => set("description", v)} rows={6} maxLength={PRODUCT_DESCRIPTION_MAX_LENGTH} /></Field>
               <Field label="تگ‌ها" hint="برای جست‌وجو و دسته‌بندی؛ با کاما، ویرگول فارسی یا خط جدید جدا کن."><TextInput value={draft.tags} onChange={(v) => set("tags", v)} placeholder="AI، SaaS، ابزار تیمی" /></Field>
               <div className="rounded-2xl border border-amber-100 bg-amber-50/50 p-3">
                 <p className="mb-2 text-xs font-black text-slate-700">نمایش ویژه در لندینگ</p>
@@ -2138,7 +2402,12 @@ function ProductEditor({
                   })}
                 </div>
               </div>
-              <div className="space-y-3">
+              <details className="admin-editor-disclosure">
+                <summary>
+                  <span className="flex items-center gap-2"><Sparkles className="h-4 w-4 text-violet-600" /> محتوای تکمیلی محصول</span>
+                  <span className="text-xs font-bold text-slate-400">{draft.badges.length.toLocaleString("fa-IR")} نشان · {draft.relatedProducts.length.toLocaleString("fa-IR")} مرتبط · {draft.updates.length.toLocaleString("fa-IR")} آپدیت</span>
+                </summary>
+                <div className="space-y-3 p-4 pt-0">
                 <div className="rounded-[1.6rem] bg-slate-50 p-4 ring-1 ring-violet-100">
                   <div className="mb-3 flex items-center justify-between gap-2">
                     <div>
@@ -2223,7 +2492,7 @@ function ProductEditor({
                     <div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950/45 p-4 backdrop-blur-sm" dir="rtl" onClick={() => setBadgeDeleteCandidate(null)}>
                       <div className="w-full max-w-md overflow-hidden rounded-[2rem] border border-rose-100 bg-white text-right shadow-[0_30px_90px_rgba(15,23,42,0.22)]" onClick={(e) => e.stopPropagation()}>
                         <div className="relative bg-slate-50 p-5">
-                          <button type="button" onClick={() => setBadgeDeleteCandidate(null)} className="group absolute left-4 top-4 grid h-8 w-8 place-items-center rounded-full bg-white/80 text-slate-400 ring-1 ring-slate-100 transition hover:bg-white hover:text-slate-700"><X className="h-4 w-4 transition-transform duration-300 group-hover:rotate-90" /></button>
+                          <button type="button" onClick={() => setBadgeDeleteCandidate(null)} className="group absolute left-4 top-4 grid h-11 w-11 place-items-center rounded-full bg-white/80 text-slate-400 ring-1 ring-slate-100 transition hover:bg-white hover:text-slate-700"><X className="h-4 w-4 transition-transform duration-300 group-hover:rotate-90" /></button>
                           <div className="flex items-center gap-3">
                             <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-rose-100 text-rose-600 shadow-sm"><Trash2 className="h-5 w-5" /></span>
                             <div>
@@ -2363,7 +2632,7 @@ function ProductEditor({
                   <div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950/45 p-4 backdrop-blur-sm" dir="rtl" onClick={() => setUpdateDeleteCandidate(null)}>
                     <div className="w-full max-w-md overflow-hidden rounded-[2rem] border border-rose-100 bg-white text-right shadow-[0_30px_90px_rgba(15,23,42,0.22)]" onClick={(e) => e.stopPropagation()}>
                       <div className="relative bg-slate-50 p-5">
-                        <button type="button" onClick={() => setUpdateDeleteCandidate(null)} className="group absolute left-4 top-4 grid h-8 w-8 place-items-center rounded-full bg-white/80 text-slate-400 ring-1 ring-slate-100 transition hover:bg-white hover:text-slate-700"><X className="h-4 w-4 transition-transform duration-300 group-hover:rotate-90" /></button>
+                        <button type="button" onClick={() => setUpdateDeleteCandidate(null)} className="group absolute left-4 top-4 grid h-11 w-11 place-items-center rounded-full bg-white/80 text-slate-400 ring-1 ring-slate-100 transition hover:bg-white hover:text-slate-700"><X className="h-4 w-4 transition-transform duration-300 group-hover:rotate-90" /></button>
                         <div className="flex items-center gap-3">
                           <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-rose-100 text-rose-600 shadow-sm"><Trash2 className="h-5 w-5" /></span>
                           <div>
@@ -2382,11 +2651,12 @@ function ProductEditor({
                     </div>
                   </div>
                 ) : null}
-              </div>
+                </div>
+              </details>
             </div>
           </Section>
 
-          <Section title="رسانه‌ها: آیکون، تصویر و ویدیو" icon={Images}>
+          <Section title="رسانه‌ها: آیکون، تصویر و ویدیو" icon={Images} collapsible defaultOpen={false}>
             <div className="mb-4 rounded-2xl bg-violet-50/70 p-3 ring-1 ring-violet-100">
               <div className="grid gap-3 md:grid-cols-[132px_1fr]">
                 <div className="relative mx-auto h-28 w-28 overflow-hidden rounded-[32px] bg-white shadow-lg shadow-violet-100 ring-1 ring-violet-100 md:mx-0">
@@ -2543,7 +2813,7 @@ function ProductEditor({
             </div>
           </Section>
 
-          <Section title="لینک‌های محصول و اطلاعات تکمیلی" icon={Link2}>
+          <Section title="لینک‌های محصول و اطلاعات تکمیلی" icon={Link2} collapsible defaultOpen={false}>
             <div className="grid gap-3 md:grid-cols-2">
               <Field label="لینک مشاهده محصول" hint="این لینک دکمه اصلی «مشاهده محصول» در صفحه جزئیات محصول می‌شود."><TextInput value={draft.demoUrl} onChange={(v) => set("demoUrl", v)} placeholder="https://example.com/product" /></Field>
               <Field label="پلتفرم">
@@ -2567,7 +2837,7 @@ function ProductEditor({
             </div>
           </Section>
 
-          <Section title="جزئیات صفحه محصول و تنظیمات تعامل" icon={ClipboardList}>
+          <Section title="جزئیات صفحه محصول و تنظیمات تعامل" icon={ClipboardList} collapsible defaultOpen={false}>
             <div className="grid gap-3 md:grid-cols-2">
               <Field label="مسئله‌ای که حل می‌کند"><TextArea value={draft.problem} onChange={(v) => set("problem", v)} rows={3} placeholder="کاربر با چه مسئله‌ای روبه‌روست؟" /></Field>
               <Field label="راه‌حل و ارزش پیشنهادی"><TextArea value={draft.solution} onChange={(v) => set("solution", v)} rows={3} placeholder="محصول چطور مسئله را حل می‌کند؟" /></Field>
@@ -2595,7 +2865,7 @@ function ProductEditor({
             </div>
           </Section>
 
-          <Section title="پرسش‌های متداول محصول" icon={HelpCircle}>
+          <Section title="پرسش‌های متداول محصول" icon={HelpCircle} collapsible defaultOpen={false}>
             <div className="space-y-3">
               <div className="rounded-2xl bg-slate-50 p-3 ring-1 ring-slate-100">
                 <div className="grid gap-3 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
@@ -2621,8 +2891,8 @@ function ProductEditor({
                           <p className="mt-2 whitespace-pre-line border-t border-slate-100 pt-2 text-xs font-bold leading-7 text-slate-500">{item.answer}</p>
                         </button>
                         <div className="flex shrink-0 gap-1">
-                          <button type="button" onClick={() => editAdminFaq(index)} className="grid h-8 w-8 place-items-center rounded-xl text-slate-300 transition hover:bg-violet-50 hover:text-violet-600" aria-label="ویرایش پرسش"><PencilLine className="h-3.5 w-3.5" /></button>
-                          <button type="button" onClick={() => removeAdminFaq(index)} className="grid h-8 w-8 place-items-center rounded-xl text-slate-300 transition hover:bg-rose-50 hover:text-rose-500" aria-label="حذف پرسش"><Trash2 className="h-3.5 w-3.5" /></button>
+                          <button type="button" onClick={() => editAdminFaq(index)} className="grid h-11 w-11 place-items-center rounded-xl text-slate-400 transition hover:bg-violet-50 hover:text-violet-600" aria-label="ویرایش پرسش"><PencilLine className="h-3.5 w-3.5" /></button>
+                          <button type="button" onClick={() => removeAdminFaq(index)} className="grid h-11 w-11 place-items-center rounded-xl text-slate-400 transition hover:bg-rose-50 hover:text-rose-500" aria-label="حذف پرسش"><Trash2 className="h-3.5 w-3.5" /></button>
                         </div>
                       </div>
                     </article>
@@ -2632,7 +2902,7 @@ function ProductEditor({
             </div>
           </Section>
 
-          <Section title="ویژگی‌ها، مناسب برای، ارتباط" icon={Users}>
+          <Section title="ویژگی‌ها، مناسب برای، ارتباط" icon={Users} collapsible defaultOpen={false}>
             <div className="space-y-3">
               <Field label="ویژگی‌ها" hint="هر خط یک ویژگی."><TextArea value={draft.features} onChange={(v) => set("features", v)} rows={4} /></Field>
               <Field label="مناسب برای" hint="هر خط یک مخاطب."><TextArea value={draft.suitableFor} onChange={(v) => set("suitableFor", v)} rows={4} /></Field>
@@ -2668,17 +2938,21 @@ function ProductEditor({
           <Section title="یادداشت ادمین و ذخیره" icon={ShieldCheck}>
             <Field label="دلیل تغییر / یادداشت Audit"><TextArea value={draft.reason} onChange={(v) => set("reason", v)} rows={4} placeholder="مثلاً: اصلاح اطلاعات کاور و تأیید محصول بعد از بررسی" /></Field>
             {selectedProduct ? <div className="mt-3 rounded-2xl bg-slate-50 p-3 text-xs font-bold leading-6 text-slate-500 ring-1 ring-slate-100">آخرین آپدیت: {selectedProduct.updatedAtFa} · انتشار: {selectedProduct.publishedAtFa} · بازدید: {selectedProduct.viewCount.toLocaleString("fa-IR")}</div> : null}
+            {showValidation && validationErrorCount ? (
+              <div role="alert" className="mt-3 rounded-2xl bg-rose-50 p-3 text-xs font-black leading-6 text-rose-700 ring-1 ring-rose-100">
+                {validationErrorCount.toLocaleString("fa-IR")} فیلد الزامی نیاز به تکمیل دارد. خطاها کنار همان فیلدها مشخص شده‌اند.
+              </div>
+            ) : null}
             <div className="mt-4 flex flex-col gap-2">
-              {hasChanges ? (
-                <Button onClick={onSave} disabled={saving || uploading !== null} className="w-full">
-                  {saving || uploading !== null ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-                  {uploading !== null ? "در حال آپلود فایل…" : draft.id ? "ثبت تغییرات محصول" : "ثبت محصول"}
-                </Button>
-              ) : null}
+              <Button onClick={handleEditorSave} disabled={saving || uploading !== null || !hasChanges} className="w-full">
+                {saving || uploading !== null ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                {uploading !== null ? "در حال آپلود فایل…" : hasChanges ? (draft.id ? "ثبت تغییرات محصول" : "ثبت محصول") : "تغییری برای ذخیره نیست"}
+              </Button>
+              {showCancel ? <Button variant="secondary" onClick={handleEditorCancel} disabled={saving || uploading !== null} className="w-full">انصراف و بازگشت</Button> : null}
             </div>
           </Section>
 
-          <Section title="راهنمای وضعیت‌ها" icon={Info}>
+          <Section title="راهنمای وضعیت‌ها" icon={Info} collapsible defaultOpen={false}>
             <div className="space-y-2 text-[11px] font-bold leading-6 text-slate-500">
               <p><b className="text-emerald-700">تأیید شده/منتشر شده:</b> دکمه تأیید دوباره نمایش داده نمی‌شود و فقط اکشن‌های بعدی مثل توقف/رد دیده می‌شود.</p>
               <p><b className="text-amber-700">نیازمند اصلاح:</b> برای برگشت محصول به صاحب محصول و تکمیل اطلاعات.</p>
@@ -2686,6 +2960,14 @@ function ProductEditor({
             </div>
           </Section>
         </div>
+      </div>
+
+      <div className="admin-editor-mobile-actions xl:hidden">
+        {showCancel ? <Button variant="secondary" onClick={handleEditorCancel} disabled={saving || uploading !== null}>انصراف</Button> : null}
+        <Button onClick={handleEditorSave} disabled={saving || uploading !== null || !hasChanges}>
+          {saving || uploading !== null ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+          {hasChanges ? "ذخیره تغییرات" : "بدون تغییر"}
+        </Button>
       </div>
     </Card>
   );
@@ -2792,17 +3074,48 @@ function DynamicContactFields({ draft, set }: { draft: Draft; set: <K extends ke
   );
 }
 
-function Section({ title, subtitle, children, icon: Icon }: { title: string; subtitle?: string; children: ReactNode; icon?: LucideIcon }) {
+function Section({
+  title,
+  subtitle,
+  children,
+  icon: Icon,
+  collapsible = false,
+  defaultOpen = true,
+}: {
+  title: string;
+  subtitle?: string;
+  children: ReactNode;
+  icon?: LucideIcon;
+  collapsible?: boolean;
+  defaultOpen?: boolean;
+}) {
+  const [open, setOpen] = useState(defaultOpen);
+  const header = (
+    <>
+      {Icon ? <span className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-2xl bg-violet-50 text-violet-700"><Icon className="h-4 w-4" /></span> : null}
+      <div className="min-w-0 flex-1">
+        <h3 className="text-sm font-black text-slate-900">{title}</h3>
+        {subtitle ? <p className="mt-1 text-xs font-bold leading-6 text-slate-500">{subtitle}</p> : null}
+      </div>
+    </>
+  );
+
   return (
     <section className="rounded-[1.25rem] border border-slate-100 bg-white p-4 shadow-sm shadow-slate-100/50">
-      <div className="mb-3 flex items-start gap-2">
-        {Icon ? <span className="mt-0.5 grid h-8 w-8 place-items-center rounded-2xl bg-violet-50 text-violet-700"><Icon className="h-4 w-4" /></span> : null}
-        <div>
-          <h3 className="text-sm font-black text-slate-900">{title}</h3>
-          {subtitle ? <p className="mt-1 text-xs font-bold leading-6 text-slate-500">{subtitle}</p> : null}
-        </div>
-      </div>
-      {children}
+      {collapsible ? (
+        <button
+          type="button"
+          onClick={() => setOpen((value) => !value)}
+          aria-expanded={open}
+          className={cn("flex min-h-11 w-full items-start gap-2 text-right", open && "mb-3")}
+        >
+          {header}
+          <ChevronDown className={cn("mt-2 h-4 w-4 shrink-0 text-slate-400 transition-transform", open && "rotate-180 text-violet-600")} />
+        </button>
+      ) : (
+        <div className="mb-3 flex items-start gap-2">{header}</div>
+      )}
+      {collapsible && !open ? null : children}
     </section>
   );
 }
