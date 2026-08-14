@@ -1408,7 +1408,7 @@ function ProductListCard({ product, onQuickStatus, onDelete }: { product: AdminP
             <Link href={`/admin/products/${encodeURIComponent(product.id)}`} className="admin-soft-link bg-violet-50 text-violet-700 ring-violet-100 hover:bg-violet-100">
               <Eye className="h-3.5 w-3.5" /> جزئیات محصول
             </Link>
-            <SmartReviewActions product={product} onQuickStatus={onQuickStatus} onRequestCorrection={() => { setCorrectionReason(""); setCorrectionOpen(true); }} />
+            <SmartReviewActions product={product} onQuickStatus={onQuickStatus} />
             <Link href={`/products/${encodeURIComponent(product.slug)}`} target="_blank" className="admin-soft-link bg-blue-50 text-blue-700 ring-blue-100 hover:bg-blue-100">
               <ExternalLink className="h-3.5 w-3.5" /> نمای عمومی
             </Link>
@@ -1422,7 +1422,7 @@ function ProductListCard({ product, onQuickStatus, onDelete }: { product: AdminP
   );
 }
 
-function SmartReviewActions({ product, onQuickStatus, onRequestCorrection }: { product: AdminProduct; onQuickStatus: (product: AdminProduct, nextStatus: string, reason?: string) => void; onRequestCorrection: () => void }) {
+function SmartReviewActions({ product, onQuickStatus, onRequestCorrection }: { product: AdminProduct; onQuickStatus: (product: AdminProduct, nextStatus: string, reason?: string) => void; onRequestCorrection?: () => void }) {
   const isLive = product.status === "approved" || product.status === "published";
   const isRemoved = product.status === "removed";
   if (isRemoved) {
@@ -1439,7 +1439,7 @@ function SmartReviewActions({ product, onQuickStatus, onRequestCorrection }: { p
   return (
     <>
       <button type="button" onClick={() => onQuickStatus(product, "approved")} className="admin-soft-link bg-emerald-50 text-emerald-700 ring-emerald-100 hover:bg-emerald-100"><ShieldCheck className="h-3.5 w-3.5" /> تأیید</button>
-      {product.status !== "needs_edit" ? <button type="button" onClick={onRequestCorrection} className="admin-soft-link bg-amber-50 text-amber-700 ring-amber-100 hover:bg-amber-100"><AlertTriangle className="h-3.5 w-3.5" /> درخواست اصلاح</button> : null}
+      {product.status !== "needs_edit" && onRequestCorrection ? <button type="button" onClick={onRequestCorrection} className="admin-soft-link bg-amber-50 text-amber-700 ring-amber-100 hover:bg-amber-100"><AlertTriangle className="h-3.5 w-3.5" /> درخواست اصلاح</button> : null}
     </>
   );
 }
@@ -1628,7 +1628,7 @@ function ProductDetail({ product, onDelete, onQuickStatus }: { product: AdminPro
 
             <Section title="اقدامات مدیریتی" subtitle="فقط برای تغییر وضعیت یا حذف محصول استفاده کن." icon={ShieldCheck}>
               <div className="flex flex-wrap gap-2">
-                <SmartReviewActions product={product} onQuickStatus={onQuickStatus} />
+                <SmartReviewActions product={product} onQuickStatus={onQuickStatus} onRequestCorrection={() => { setCorrectionReason(""); setCorrectionOpen(true); }} />
               </div>
               <div className="mt-4 border-t border-slate-100 pt-4">
                 <button type="button" onClick={() => onDelete(product)} className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-rose-50 px-4 text-xs font-black text-rose-700 ring-1 ring-rose-100 transition hover:bg-rose-100">
