@@ -132,15 +132,15 @@ export function AdminShell({ children, admin, allowedSlugs }: { children: ReactN
 
       {mobileOpen ? (
         <div className="fixed inset-0 z-[70] lg:hidden" role="dialog" aria-modal="true" aria-label="منوی مدیریت">
-          <button aria-label="بستن منو" className="absolute inset-0 bg-slate-950/[0.48] backdrop-blur-[2px]" onClick={() => setMobileOpen(false)} />
-          <aside className="admin-mobile-drawer absolute inset-y-0 right-0 flex w-[min(88vw,340px)] flex-col overflow-hidden border-l border-white/10 bg-slate-950 text-white shadow-2xl">
-            <div className="flex min-h-[72px] items-center justify-between border-b border-white/10 px-4">
+          <button aria-label="بستن منو" className="absolute inset-0 bg-slate-950/[0.28] backdrop-blur-[3px]" onClick={() => setMobileOpen(false)} />
+          <aside className="admin-mobile-drawer admin-mobile-sidebar absolute inset-y-0 right-0 flex w-[min(88vw,340px)] flex-col overflow-hidden border-l border-violet-100 bg-white text-slate-900 shadow-[0_28px_80px_rgba(76,29,149,0.18)]">
+            <div className="flex min-h-[72px] items-center justify-between border-b border-violet-100/80 px-4">
               <Brand compact={false} />
-              <button type="button" aria-label="بستن منو" onClick={() => setMobileOpen(false)} className="grid h-11 w-11 place-items-center rounded-xl text-slate-300 transition-colors hover:bg-white/10 hover:text-white">
+              <button type="button" aria-label="بستن منو" onClick={() => setMobileOpen(false)} className="grid h-11 w-11 place-items-center rounded-xl text-slate-500 transition-colors hover:bg-violet-50 hover:text-violet-700">
                 <X className="h-5 w-5" />
               </button>
             </div>
-            <div className="border-b border-white/10 p-3"><AdminQuickSearch routes={visibleRoutes} /></div>
+            <div className="border-b border-violet-100/80 p-3"><AdminQuickSearch routes={visibleRoutes} /></div>
             <SidebarNav pathname={pathname} compact={false} routes={visibleRoutes} onNavigate={() => setMobileOpen(false)} />
             <div className="mt-auto border-t border-white/10 p-3">
               <AdminLogoutButton />
@@ -158,7 +158,7 @@ function Topbar({ activeRoute, admin, routes, onMenu }: { activeRoute?: AdminRou
   const initials = displayName.slice(0, 2).toUpperCase();
 
   return (
-    <header className="sticky top-0 z-40 border-b border-slate-200/90 bg-white/95 backdrop-blur-xl">
+    <header className="admin-topbar sticky top-0 z-40 border-b border-violet-100/80 bg-white/90 backdrop-blur-xl">
       <div className="flex min-h-[64px] items-center gap-3 px-4 sm:px-5 lg:px-7 2xl:px-8">
         <button type="button" aria-label="باز کردن منوی مدیریت" onClick={onMenu} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-slate-200 bg-white text-slate-700 transition-colors hover:bg-slate-50 lg:hidden">
           <Menu className="h-5 w-5" />
@@ -173,8 +173,8 @@ function Topbar({ activeRoute, admin, routes, onMenu }: { activeRoute?: AdminRou
           <AdminQuickSearch routes={routes} />
         </div>
 
-        <div className="mr-auto flex min-w-0 items-center gap-2 rounded-xl border border-slate-200 bg-white px-2 py-1.5">
-          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-violet-100 text-xs font-black text-violet-800" aria-hidden="true">{initials}</span>
+        <div className="admin-user-chip mr-auto flex min-w-0 items-center gap-2 rounded-2xl border border-violet-100 bg-white px-2 py-1.5 shadow-[0_10px_28px_rgba(109,40,217,0.07)]">
+          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-violet-700 to-violet-500 text-xs font-black text-white shadow-[0_8px_20px_rgba(109,40,217,0.22)]" aria-hidden="true">{initials}</span>
           <div className="hidden min-w-0 sm:block">
             <p className="max-w-[160px] truncate text-xs font-black text-slate-800">{displayName}</p>
             <p className="mt-0.5 text-[10px] font-bold text-slate-400">{admin.role}</p>
@@ -237,19 +237,19 @@ function AdminQuickSearch({ routes }: { routes: AdminRouteConfig[] }) {
 
 function DesktopSidebar({ compact, pathname, routes, onCompact }: { compact: boolean; pathname: string; routes: AdminRouteConfig[]; onCompact: () => void }) {
   return (
-    <aside className={cn("sticky top-0 hidden h-dvh shrink-0 overflow-hidden border-l border-slate-800 bg-slate-950 text-white lg:flex lg:flex-col", compact ? "w-[76px]" : "w-[272px]")}> 
-      <div className={cn("flex min-h-[72px] items-center border-b border-white/10", compact ? "justify-center px-2" : "justify-between px-4")}>
+    <aside className={cn("admin-sidebar sticky top-0 hidden h-dvh shrink-0 overflow-hidden border-l border-violet-100 bg-white text-slate-900 lg:flex lg:flex-col", compact ? "w-[76px]" : "w-[272px]")}> 
+      <div className={cn("flex min-h-[72px] items-center border-b border-violet-100/80", compact ? "justify-center px-2" : "justify-between px-4")}>
         <Brand compact={compact} />
         {!compact ? (
-          <button type="button" onClick={onCompact} aria-label="فشرده کردن منو" className="grid h-10 w-10 place-items-center rounded-xl text-slate-400 transition-colors hover:bg-white/10 hover:text-white">
+          <button type="button" onClick={onCompact} aria-label="فشرده کردن منو" className="grid h-11 w-11 place-items-center rounded-xl text-slate-400 transition-colors hover:bg-violet-50 hover:text-violet-700">
             <ChevronRight className="h-5 w-5" />
           </button>
         ) : null}
       </div>
       <SidebarNav pathname={pathname} compact={compact} routes={routes} />
-      <div className="mt-auto space-y-2 border-t border-white/10 p-3">
+      <div className="mt-auto space-y-2 border-t border-violet-100/80 p-3">
         {compact ? (
-          <button type="button" onClick={onCompact} aria-label="باز کردن منو" className="grid h-11 w-full place-items-center rounded-xl text-slate-300 transition-colors hover:bg-white/10 hover:text-white"><ChevronLeft className="h-5 w-5" /></button>
+          <button type="button" onClick={onCompact} aria-label="باز کردن منو" className="grid h-11 w-full place-items-center rounded-xl text-slate-500 transition-colors hover:bg-violet-50 hover:text-violet-700"><ChevronLeft className="h-5 w-5" /></button>
         ) : null}
         <AdminLogoutButton compact={compact} />
       </div>
@@ -260,11 +260,11 @@ function DesktopSidebar({ compact, pathname, routes, onCompact }: { compact: boo
 function Brand({ compact }: { compact: boolean }) {
   return (
     <Link href="/admin" aria-label="صفحه اصلی پنل ادمین" className={cn("flex min-w-0 items-center", compact ? "justify-center" : "gap-3")}>
-      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-violet-600 text-base font-black text-white shadow-[0_8px_24px_rgba(124,58,237,0.28)]">ر</span>
+      <span className="admin-brand-mark grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-[#6D28D9] via-[#7A2CF1] to-[#F2B52A] text-base font-black text-white shadow-[0_12px_28px_rgba(109,40,217,0.22)]">ر</span>
       {!compact ? (
         <span className="min-w-0">
-          <span className="block text-sm font-black text-white">مدیریت رواج</span>
-          <span className="mt-0.5 block text-[10px] font-bold text-slate-500">پنل عملیات و کنترل</span>
+          <span className="block text-sm font-black text-slate-950">مدیریت رواج</span>
+          <span className="mt-0.5 block text-[10px] font-bold text-slate-400">پنل عملیات و کنترل</span>
         </span>
       ) : null}
     </Link>
@@ -282,7 +282,7 @@ function SidebarNav({ pathname, compact, routes, onNavigate }: { pathname: strin
         aria-current={pathname === "/admin" ? "page" : undefined}
         title="مرکز عملیات"
         aria-label={compact ? "مرکز عملیات" : undefined}
-        className={cn("mb-3 flex min-h-11 items-center rounded-xl text-sm font-black transition-colors", compact ? "justify-center px-2" : "gap-3 px-3", pathname === "/admin" ? "bg-violet-600 text-white" : "text-slate-300 hover:bg-white/[0.08] hover:text-white")}
+        className={cn("mb-3 flex min-h-11 items-center rounded-xl text-sm font-black transition-colors", compact ? "justify-center px-2" : "gap-3 px-3", pathname === "/admin" ? "bg-gradient-to-l from-violet-700 to-violet-600 text-white shadow-[0_12px_28px_rgba(109,40,217,0.20)]" : "text-slate-600 hover:bg-violet-50 hover:text-violet-800")}
       >
         <LayoutDashboard className="h-5 w-5 shrink-0" />
         {!compact ? <span>مرکز عملیات</span> : null}
@@ -295,7 +295,7 @@ function SidebarNav({ pathname, compact, routes, onNavigate }: { pathname: strin
         const activeInGroup = groupRoutes.some((route) => pathname === `/admin/${route.slug}` || pathname.startsWith(`/admin/${route.slug}/`));
         const expanded = compact || activeInGroup || (groupOverrides[group] ?? group === "عملیات");
         return (
-          <div key={group} className={cn("pb-2", groupIndex > 0 && "border-t border-white/[0.07] pt-2")}>
+          <div key={group} className={cn("pb-2", groupIndex > 0 && "border-t border-violet-100/70 pt-2")}>
             {!compact ? (
               <button
                 type="button"
@@ -303,11 +303,11 @@ function SidebarNav({ pathname, compact, routes, onNavigate }: { pathname: strin
                 disabled={activeInGroup}
                 title={activeInGroup ? "گروه فعال" : expanded ? "بستن گروه" : "باز کردن گروه"}
                 onClick={() => setGroupOverrides((current) => ({ ...current, [group]: !expanded }))}
-                className={cn("mb-1 flex min-h-9 w-full items-center gap-2 rounded-lg px-2.5 text-right transition-colors hover:bg-white/[0.06] disabled:cursor-default", activeInGroup ? "text-violet-200" : "text-slate-500 hover:text-slate-300")}
+                className={cn("mb-1 flex min-h-11 w-full items-center gap-2 rounded-xl px-2.5 text-right transition-colors hover:bg-violet-50 disabled:cursor-default", activeInGroup ? "text-violet-700" : "text-slate-400 hover:text-slate-600")}
               >
                 <MetaIcon className="h-3.5 w-3.5 shrink-0" />
                 <span className="min-w-0 flex-1 text-[10px] font-black uppercase tracking-wide">{group}</span>
-                <span className="text-[10px] font-bold text-slate-600">{groupRoutes.length}</span>
+                <span className="text-[10px] font-bold text-slate-400">{groupRoutes.length}</span>
                 <ChevronDown className={cn("h-3.5 w-3.5 shrink-0 transition-transform duration-150", expanded && "rotate-180")} />
               </button>
             ) : null}
@@ -325,15 +325,15 @@ function SidebarNav({ pathname, compact, routes, onNavigate }: { pathname: strin
                       title={route.title}
                       aria-label={compact ? route.title : undefined}
                       className={cn(
-                        "group relative flex min-h-10 items-center rounded-xl text-sm font-bold transition-colors",
+                        "group relative flex min-h-11 items-center rounded-xl text-sm font-bold transition-colors",
                         compact ? "justify-center px-2" : "gap-3 px-3",
-                        active ? "bg-white/10 text-white" : "text-slate-400 hover:bg-white/[0.06] hover:text-slate-100",
+                        active ? "bg-violet-50 text-violet-800 ring-1 ring-violet-100" : "text-slate-600 hover:bg-[#FBFAFF] hover:text-violet-800",
                       )}
                     >
-                      {active ? <span className="absolute inset-y-2 right-0 w-0.5 rounded-full bg-violet-400" /> : null}
-                      <span className={cn("grid h-7 w-7 shrink-0 place-items-center rounded-lg transition-colors", active ? "bg-violet-500/20 text-violet-200" : "text-slate-500 group-hover:text-slate-300")}><RouteGlyph route={route} /></span>
+                      {active ? <span className="absolute inset-y-2 right-0 w-1 rounded-full bg-gradient-to-b from-violet-600 to-amber-400" /> : null}
+                      <span className={cn("grid h-7 w-7 shrink-0 place-items-center rounded-lg transition-colors", active ? "bg-white text-violet-700 shadow-sm ring-1 ring-violet-100" : "text-slate-400 group-hover:text-violet-600")}><RouteGlyph route={route} /></span>
                       {!compact ? <span className="min-w-0 flex-1 truncate">{route.title}</span> : null}
-                      {!compact && route.badge ? <span className="rounded-md bg-white/[0.08] px-1.5 py-0.5 text-[9px] font-black text-slate-400">{route.badge}</span> : null}
+                      {!compact && route.badge ? <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[9px] font-black text-amber-700 ring-1 ring-amber-100">{route.badge}</span> : null}
                     </Link>
                   );
                 })}
@@ -370,7 +370,7 @@ function AdminLogoutButton({ compact = false }: { compact?: boolean }) {
       disabled={status === "loading"}
       title={label}
       aria-label={label}
-      className={cn("flex h-11 w-full items-center rounded-xl text-sm font-black text-rose-300 transition-colors hover:bg-rose-500/10 hover:text-rose-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 disabled:cursor-wait disabled:opacity-60", compact ? "justify-center px-2" : "gap-3 px-3")}
+      className={cn("flex h-11 w-full items-center rounded-xl text-sm font-black text-rose-600 transition-colors hover:bg-rose-50 hover:text-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300 disabled:cursor-wait disabled:opacity-60", compact ? "justify-center px-2" : "gap-3 px-3")}
     >
       <LogOut className="h-5 w-5 shrink-0" />
       {!compact ? <span className="min-w-0 flex-1 truncate text-right">{label}</span> : null}

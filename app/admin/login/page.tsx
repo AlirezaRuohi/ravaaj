@@ -96,11 +96,11 @@ export default function AdminLoginPage() {
 
   return (
     <main dir="rtl" className="admin-auth-surface grid min-h-dvh place-items-center px-4 py-8 sm:px-6">
-      <section className="grid w-full max-w-[920px] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_28px_90px_rgba(15,23,42,0.12)] lg:grid-cols-[minmax(0,1fr)_340px]">
+      <section className="admin-login-panel grid w-full max-w-[940px] overflow-hidden rounded-[28px] border border-violet-100 bg-white shadow-[0_30px_100px_rgba(109,40,217,0.13)] lg:grid-cols-[minmax(0,1fr)_350px]">
         <div className="order-2 p-6 sm:p-8 lg:order-1 lg:p-10">
           <div className="mb-7">
             <div className="mb-4 flex items-center gap-3 lg:hidden">
-              <span className="grid h-10 w-10 place-items-center rounded-xl bg-violet-700 text-base font-black text-white">ر</span>
+              <span className="admin-brand-mark grid h-10 w-10 place-items-center rounded-2xl bg-gradient-to-br from-[#6D28D9] via-[#7A2CF1] to-[#F2B52A] text-base font-black text-white shadow-[0_12px_28px_rgba(109,40,217,0.22)]">ر</span>
               <div><p className="text-sm font-black text-slate-900">مدیریت رواج</p><p className="text-[11px] font-bold text-slate-400">پنل عملیات و کنترل</p></div>
             </div>
             <p className="text-xs font-black text-violet-700">{challengeId ? "مرحله امنیتی" : "ورود مدیریت"}</p>
@@ -143,7 +143,7 @@ export default function AdminLoginPage() {
 
           {error ? <div role="alert" className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-bold leading-6 text-rose-700">{error}</div> : null}
 
-          <button type="button" onClick={submit} disabled={loading || (Boolean(challengeId) && mfaSecondsLeft === 0)} className="mt-5 inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-violet-700 text-sm font-black text-white transition-colors hover:bg-violet-800 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-100 disabled:cursor-not-allowed disabled:opacity-60">
+          <button type="button" onClick={submit} disabled={loading || (Boolean(challengeId) && mfaSecondsLeft === 0)} className="admin-login-submit mt-5 inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-gradient-to-l from-[#5A1FD3] via-[#6424DA] to-[#7A2CF1] text-sm font-black text-white shadow-[0_18px_42px_rgba(98,36,218,.24)] transition duration-200 hover:brightness-105 hover:shadow-[0_24px_54px_rgba(98,36,218,.30)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-100 disabled:cursor-not-allowed disabled:opacity-60">
             {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <ShieldCheck className="h-5 w-5" />}
             {challengeId ? "تأیید و ورود" : "ورود به پنل"}
           </button>
@@ -151,17 +151,17 @@ export default function AdminLoginPage() {
           {challengeId ? <button type="button" onClick={() => { clearPendingEmailCodeSession(ADMIN_EMAIL_CODE_SESSION_KEY); setChallengeId(""); setMfaCode(""); setMfaExpiresAt(null); setError(""); }} className="mt-3 h-11 w-full cursor-pointer rounded-xl text-xs font-black text-slate-500 transition-colors hover:bg-slate-50 hover:text-violet-700">بازگشت و ورود دوباره</button> : null}
         </div>
 
-        <aside className="order-1 hidden bg-slate-950 p-8 text-white lg:flex lg:flex-col">
+        <aside className="admin-login-aside order-1 hidden border-r border-violet-100/80 bg-gradient-to-b from-[#FBFAFF] via-white to-[#FFF9EA] p-8 text-slate-900 lg:flex lg:flex-col">
           <div className="flex items-center gap-3">
-            <span className="grid h-11 w-11 place-items-center rounded-xl bg-violet-600 text-lg font-black">ر</span>
-            <div><p className="text-base font-black">مدیریت رواج</p><p className="mt-0.5 text-[11px] font-bold text-slate-500">پنل عملیات و کنترل</p></div>
+            <span className="admin-brand-mark grid h-11 w-11 place-items-center rounded-2xl bg-gradient-to-br from-[#6D28D9] via-[#7A2CF1] to-[#F2B52A] text-lg font-black text-white shadow-[0_14px_30px_rgba(109,40,217,0.22)]">ر</span>
+            <div><p className="text-base font-black text-slate-950">مدیریت رواج</p><p className="mt-0.5 text-[11px] font-bold text-slate-400">پنل عملیات و کنترل</p></div>
           </div>
           <div className="my-auto space-y-4 py-10">
             <SecurityPoint title="دسترسی محدود" description="فقط حساب‌های دارای نقش و مجوز معتبر به بخش‌های مرتبط دسترسی دارند." />
             <SecurityPoint title="تأیید دومرحله‌ای" description="ورودهای حساس با کد امنیتی تکمیل می‌شوند." />
             <SecurityPoint title="قابل پیگیری" description="عملیات مدیریتی مهم در گزارش ممیزی ثبت و قابل بررسی می‌مانند." />
           </div>
-          <p className="text-[11px] font-bold leading-6 text-slate-500">این محیط برای عملیات داخلی رواج طراحی شده است.</p>
+          <p className="text-[11px] font-bold leading-6 text-slate-400">این محیط برای عملیات داخلی رواج طراحی شده است.</p>
         </aside>
       </section>
     </main>
@@ -169,5 +169,5 @@ export default function AdminLoginPage() {
 }
 
 function SecurityPoint({ title, description }: { title: string; description: string }) {
-  return <div className="flex items-start gap-3"><span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-white/10 text-emerald-300"><CheckCircle2 className="h-4 w-4" /></span><div><p className="text-sm font-black text-white">{title}</p><p className="mt-1 text-xs font-bold leading-6 text-slate-400">{description}</p></div></div>;
+  return <div className="flex items-start gap-3"><span className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-white text-emerald-600 shadow-sm ring-1 ring-emerald-100"><CheckCircle2 className="h-4 w-4" /></span><div><p className="text-sm font-black text-slate-900">{title}</p><p className="mt-1 text-xs font-bold leading-6 text-slate-500">{description}</p></div></div>;
 }
