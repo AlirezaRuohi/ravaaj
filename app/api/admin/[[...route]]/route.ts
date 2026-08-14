@@ -21,6 +21,7 @@ import { getAdminCoreEntity, listAdminCoreEntity } from "@/lib/admin/core-entity
 import { mergeUserAccounts } from "@/lib/auth/account-merge";
 import { writeAdminAudit } from "@/lib/admin/audit-service";
 import { parseAdminListQuery } from "@/lib/admin/list-query";
+import { auditActionLabel, auditSubjectTitle, auditSummary, auditTargetLabel, summarizeAuditChanges } from "@/lib/admin/audit-labels";
 
 export const dynamic = "force-dynamic";
 
@@ -353,6 +354,30 @@ async function loadDashboardSummary(session: Awaited<ReturnType<typeof requireAd
   };
 }
 
+function auditView(audit: { id: string; actionType: string; targetEntity: string; targetId: string; actorAdminId?: string | null; actorEmail?: string | null; beforeValue?: unknown; afterValue?: unknown; reason?: string | null; ipAddress?: string | null; userAgent?: string | null; hash?: string | null; previousHash?: string | null; createdAt: Date }) {
+  return {
+    id: audit.id,
+    actionType: audit.actionType,
+    actionLabel: auditActionLabel(audit.actionType),
+    targetEntity: audit.targetEntity,
+    targetLabel: auditTargetLabel(audit.targetEntity),
+    targetId: audit.targetId,
+    subjectTitle: auditSubjectTitle(audit.targetId, audit.beforeValue, audit.afterValue),
+    summary: auditSummary({ actionType: audit.actionType, targetEntity: audit.targetEntity, targetId: audit.targetId, before: audit.beforeValue, after: audit.afterValue, actorEmail: audit.actorEmail }),
+    changes: summarizeAuditChanges(audit.beforeValue, audit.afterValue, 20),
+    actorAdminId: audit.actorAdminId ?? null,
+    actorEmail: audit.actorEmail ?? null,
+    beforeValue: audit.beforeValue ?? null,
+    afterValue: audit.afterValue ?? null,
+    reason: audit.reason ?? null,
+    ipAddress: audit.ipAddress ?? null,
+    userAgent: audit.userAgent ?? null,
+    hash: audit.hash ?? null,
+    previousHash: audit.previousHash ?? null,
+    createdAt: audit.createdAt.toISOString(),
+  };
+}
+
 async function loadTargetedOperationalDetail(entity: EntityKind, id: string) {
   const row = await prisma.adminRecord.findUnique({
     where: { entity_recordId: { entity: String(entity), recordId: id } },
@@ -399,15 +424,7 @@ async function loadTargetedOperationalDetail(entity: EntityKind, id: string) {
     orderBy: { createdAt: "desc" },
     take: 50,
   });
-  related.auditLogs = audits.map((audit) => ({
-    id: audit.id,
-    actionType: audit.actionType,
-    reason: audit.reason,
-    actorEmail: audit.actorEmail,
-    createdAt: audit.createdAt.toISOString(),
-    hash: audit.hash,
-    previousHash: audit.previousHash,
-  }));
+  related.auditLogs = audits.map((audit) => auditView(audit));
   return { record, related };
 }
 
@@ -598,15 +615,7 @@ async function handleGET(req: Request) {
         where: { targetEntity: String(entity), targetId: id },
         orderBy: { createdAt: "desc" },
         take: 50,
-      })).map((audit) => ({
-        id: audit.id,
-        actionType: audit.actionType,
-        actorEmail: audit.actorEmail,
-        reason: audit.reason,
-        hash: audit.hash,
-        previousHash: audit.previousHash,
-        createdAt: audit.createdAt.toISOString(),
-      })),
+      })).map((audit) => auditView(audit)),
     };
     if (tail === "related") {
       return json({ request_id: crypto.randomUUID(), status: "ok", entity, id, related });

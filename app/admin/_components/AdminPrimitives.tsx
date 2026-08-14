@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { AlertTriangle, ArrowLeft, Check, CheckCircle2, ChevronDown, ClipboardList, Eye, FileText, Layers3, Lock, Search, ShieldAlert, X } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowLeftRight, Check, CheckCircle2, ChevronDown, ClipboardList, Clock3, Eye, FileText, Layers3, Lock, Search, ShieldAlert, UserRound, X } from "lucide-react";
 import type { ButtonHTMLAttributes, HTMLAttributes, ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -15,6 +15,7 @@ import {
   type AnyRecord,
 } from "../_lib/admin-config";
 import type { EntityKind } from "../_data/ravaj-template-db";
+import { auditActionLabel, auditSubjectTitle, auditSummary, auditTargetLabel, summarizeAuditChanges } from "@/lib/admin/audit-labels";
 
 export function cn(...classes: Array<string | false | null | undefined>) {
   return classes.filter(Boolean).join(" ");
@@ -183,7 +184,7 @@ export function FilterSelect({ label, value, onChange, options, className = "" }
   );
 }
 
-export function FilterBar({ query, onQuery, status, onStatus, risk, onRisk }: { query: string; onQuery: (v: string) => void; status: string; onStatus: (v: string) => void; risk: string; onRisk: (v: string) => void }) {
+export function FilterBar({ query, onQuery, status, onStatus, risk, onRisk, mode = "default" }: { query: string; onQuery: (v: string) => void; status: string; onStatus: (v: string) => void; risk: string; onRisk: (v: string) => void; mode?: "default" | "audit" }) {
   const statuses = [
     { value: "all", label: "همه وضعیت‌ها" },
     { value: "pending", label: "در انتظار" },
@@ -204,17 +205,78 @@ export function FilterBar({ query, onQuery, status, onStatus, risk, onRisk }: { 
   const hasFilters = Boolean(query.trim()) || status !== "all" || risk !== "all";
   return (
     <Card className="mb-4 overflow-visible p-3">
-      <div className="grid gap-3 lg:grid-cols-[minmax(280px,1.4fr)_minmax(180px,.7fr)_minmax(180px,.7fr)_auto] lg:items-end">
+      <div className={cn("grid gap-3 lg:items-end", mode === "audit" ? "lg:grid-cols-[minmax(320px,1fr)_auto]" : "lg:grid-cols-[minmax(280px,1.4fr)_minmax(180px,.7fr)_minmax(180px,.7fr)_auto]")}>
         <label className="relative block min-w-0">
-          <span className="mb-1.5 block text-[11px] font-black text-slate-500">جستجو</span>
+          <span className="mb-1.5 block text-[11px] font-black text-slate-500">{mode === "audit" ? "جستجوی رویداد" : "جستجو"}</span>
           <Search className="pointer-events-none absolute right-3 bottom-3.5 h-4 w-4 text-slate-400" />
-          <input value={query} onChange={(e) => onQuery(e.target.value)} placeholder="عنوان، شناسه یا مالک…" className="admin-search-input pr-9" />
+          <input value={query} onChange={(e) => onQuery(e.target.value)} placeholder={mode === "audit" ? "شناسه رویداد، ادمین، نوع عملیات، موجودیت یا دلیل…" : "عنوان، شناسه یا مالک…"} className="admin-search-input pr-9" />
         </label>
-        <FilterSelect label="وضعیت" value={status} onChange={onStatus} options={statuses} />
-        <FilterSelect label="ریسک" value={risk} onChange={onRisk} options={risks} />
+        {mode !== "audit" ? <><FilterSelect label="وضعیت" value={status} onChange={onStatus} options={statuses} /><FilterSelect label="ریسک" value={risk} onChange={onRisk} options={risks} /></> : <p className="text-xs font-bold leading-6 text-slate-400">برای Audit فقط متن جستجو معنا دارد؛ وضعیت و ریسکِ خودِ موجودیت اینجا فیلتر نمی‌شوند.</p>}
         <Button variant="ghost" size="sm" type="button" disabled={!hasFilters} className="h-11 px-3" onClick={() => { onQuery(""); onStatus("all"); onRisk("all"); }}>پاک‌کردن</Button>
       </div>
     </Card>
+  );
+}
+
+export function AuditLogTable({ rows, onAction }: { rows: AnyRecord[]; onAction?: (record: AnyRecord) => void }) {
+  return (
+    <Card className="overflow-hidden">
+      <div className="border-b border-slate-100 bg-slate-50/75 px-4 py-4 sm:px-5">
+        <p className="text-sm font-black text-slate-950">چه اتفاقی افتاده؟</p>
+        <p className="mt-1 text-xs font-bold leading-6 text-slate-500">هر رویداد به زبان ساده توضیح می‌دهد چه کسی، چه کاری را روی کدام مورد انجام داده و چه چیزی تغییر کرده است.</p>
+      </div>
+      <div className="divide-y divide-slate-100">
+        {rows.map((log) => <AuditLogCard key={String(log.id)} log={log} onOpen={onAction} />)}
+      </div>
+    </Card>
+  );
+}
+
+function AuditLogCard({ log, onOpen }: { log: AnyRecord; onOpen?: (record: AnyRecord) => void }) {
+  const changes = Array.isArray(log.changes) && log.changes.length ? log.changes : summarizeAuditChanges(log.beforeValue, log.afterValue);
+  const action = String(log.actionLabel ?? auditActionLabel(String(log.actionType ?? "")));
+  const target = String(log.targetLabel ?? auditTargetLabel(String(log.targetEntity ?? "")));
+  const subject = String(log.subjectTitle ?? auditSubjectTitle(String(log.targetId ?? ""), log.beforeValue, log.afterValue));
+  const summary = String(log.summary ?? auditSummary({ actionType: String(log.actionType ?? ""), targetEntity: String(log.targetEntity ?? ""), targetId: String(log.targetId ?? ""), before: log.beforeValue, after: log.afterValue, actorEmail: log.actorEmail }));
+  const actor = String(log.actorEmail ?? log.actorAdminId ?? "ادمین سیستم");
+  return (
+    <article className="p-4 sm:p-5 hover:bg-slate-50/60">
+      <div className="flex flex-col gap-4 xl:flex-row xl:items-start">
+        <div className="flex min-w-0 flex-1 gap-3">
+          <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-violet-50 text-violet-700 ring-1 ring-violet-100"><ArrowLeftRight className="h-5 w-5" /></div>
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-base font-black text-slate-950">{action}</span>
+              <Badge tone="violet">{target}</Badge>
+            </div>
+            <p className="mt-2 text-sm font-bold leading-7 text-slate-700">{summary}</p>
+            <div className="mt-3 flex flex-wrap gap-2 text-xs font-bold text-slate-500">
+              <span className="inline-flex items-center gap-1.5 rounded-xl bg-slate-100 px-2.5 py-1.5"><UserRound className="h-3.5 w-3.5" /> {actor}</span>
+              <span className="inline-flex items-center gap-1.5 rounded-xl bg-slate-100 px-2.5 py-1.5"><Clock3 className="h-3.5 w-3.5" /> {String(log.createdAt ?? "—")}</span>
+              <span className="rounded-xl bg-slate-100 px-2.5 py-1.5">شناسه: {String(log.targetId ?? "—")}</span>
+            </div>
+            {log.reason ? <div className="mt-3 rounded-2xl border border-amber-100 bg-amber-50/70 px-3.5 py-3"><p className="text-[11px] font-black text-amber-700">دلیل / یادداشت ادمین</p><p className="mt-1 text-xs font-bold leading-6 text-amber-900">{String(log.reason)}</p></div> : null}
+            {changes.length ? (
+              <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                {changes.slice(0, 6).map((change: AnyRecord) => (
+                  <div key={String(change.key)} className="rounded-2xl border border-slate-100 bg-white p-3 ring-1 ring-slate-100">
+                    <p className="text-[11px] font-black text-slate-400">{String(change.label)}</p>
+                    <div className="mt-2 flex items-center gap-2 text-xs font-black">
+                      <span className="min-w-0 flex-1 truncate text-slate-400" title={String(change.before)}>{String(change.before)}</span>
+                      <span className="text-slate-300">←</span>
+                      <span className="min-w-0 flex-1 truncate text-slate-800" title={String(change.after)}>{String(change.after)}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : <p className="mt-3 text-xs font-bold text-slate-400">تغییر مقداری ثبت نشده؛ این رویداد بیشتر جنبه عملیاتی یا مشاهده‌ای دارد.</p>}
+          </div>
+        </div>
+        <div className="flex shrink-0 flex-wrap gap-2 xl:w-36 xl:justify-end">
+          {onOpen ? <Button variant="secondary" size="sm" onClick={() => onOpen(log)}><Eye className="h-4 w-4" /> جزئیات رویداد</Button> : null}
+        </div>
+      </div>
+    </article>
   );
 }
 
@@ -415,12 +477,73 @@ function EvidenceBlock({ related }: { related?: Record<string, AnyRecord[]> }) {
 
 function TimelineBlock({ record, related }: { record: AnyRecord; related?: Record<string, AnyRecord[]> }) {
   const items = [...(related?.auditLogs ?? []), ...(related?.adminDecisions ?? [])].slice(0, 8);
-  return <div className="space-y-3">{items.length ? items.map((item) => <div key={item.id} className="flex gap-3 rounded-2xl border border-slate-100 bg-slate-50 p-3"><div className="mt-1 h-3 w-3 shrink-0 rounded-full bg-violet-600" /><div><p className="text-sm font-black text-slate-800">{item.actionType ?? item.decisionType ?? "رویداد"}</p><p className="text-xs font-bold text-slate-500">{item.createdAt ?? record.updatedAt} · {item.reason ?? item.internalNote ?? "بدون توضیح"}</p></div></div>) : <EmptyState title="تاریخچه خالی است" description="بعد از اجرای اکشن‌ها، رویدادها اینجا نمایش داده می‌شوند." />}</div>;
+  return <div className="space-y-3">{items.length ? items.map((item) => {
+    const action = item.actionType ? auditActionLabel(String(item.actionType)) : String(item.decisionType ?? "تصمیم");
+    const target = item.targetEntity ? auditTargetLabel(String(item.targetEntity)) : "";
+    return <div key={item.id} className="flex gap-3 rounded-2xl border border-slate-100 bg-slate-50 p-3"><div className="mt-1 h-3 w-3 shrink-0 rounded-full bg-violet-600" /><div className="min-w-0"><p className="text-sm font-black text-slate-800">{action}{target ? ` · ${target}` : ""}</p><p className="mt-1 text-xs font-bold leading-6 text-slate-500">{item.createdAt ?? record.updatedAt} · {item.reason ?? item.internalNote ?? "بدون توضیح ثبت‌شده"}</p></div></div>;
+  }) : <EmptyState title="تاریخچه خالی است" description="بعد از اجرای عملیات، رویدادها اینجا نمایش داده می‌شوند." />}</div>;
 }
 
 function AuditPreview({ related }: { related?: Record<string, AnyRecord[]> }) {
   const logs = related?.auditLogs ?? [];
-  return logs.length ? <div className="space-y-2">{logs.map((log) => <div key={log.id} className="rounded-2xl bg-slate-950 p-3 font-mono text-xs text-slate-100"><p>{log.id} · {log.actionType}</p><p className="text-slate-400">target={log.targetType}:{log.targetId} · hash={log.hash ?? "—"}</p></div>)}</div> : <EmptyState title="ممیزی مستقیمی وجود ندارد" description="هر تصمیم جدید در گزارش ممیزی ثبت می‌شود." />;
+  return logs.length ? <div className="space-y-3">{logs.map((log) => {
+    const action = auditActionLabel(String(log.actionType ?? ""));
+    const target = auditTargetLabel(String(log.targetEntity ?? ""));
+    const summary = auditSummary({ actionType: String(log.actionType ?? ""), targetEntity: String(log.targetEntity ?? ""), targetId: String(log.targetId ?? ""), before: log.beforeValue, after: log.afterValue, actorEmail: log.actorEmail });
+    return <div key={log.id} className="rounded-2xl border border-slate-100 bg-white p-3 ring-1 ring-slate-100"><div className="flex flex-wrap items-center gap-2"><Badge tone="violet">{action}</Badge><Badge>{target}</Badge><span className="text-[11px] font-bold text-slate-400">{String(log.createdAt ?? "—")}</span></div><p className="mt-2 text-sm font-bold leading-7 text-slate-700">{summary}</p>{log.reason ? <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-xs font-bold leading-6 text-amber-900">دلیل: {String(log.reason)}</p> : null}<p className="mt-2 text-[10px] font-mono text-slate-400">شناسه رویداد: {String(log.id ?? "—")}</p></div>;
+  })}</div> : <EmptyState title="ممیزی مستقیمی وجود ندارد" description="هر تصمیم جدید در گزارش ممیزی ثبت می‌شود." />;
+}
+
+export function AuditDetailDrawer({ open, onClose, log }: { open: boolean; onClose: () => void; log?: AnyRecord | null }) {
+  if (!open || !log) return null;
+  const changes = Array.isArray(log.changes) && log.changes.length ? log.changes : summarizeAuditChanges(log.beforeValue, log.afterValue, 20);
+  const action = String(log.actionLabel ?? auditActionLabel(String(log.actionType ?? "")));
+  const target = String(log.targetLabel ?? auditTargetLabel(String(log.targetEntity ?? "")));
+  const subject = String(log.subjectTitle ?? auditSubjectTitle(String(log.targetId ?? ""), log.beforeValue, log.afterValue));
+  return (
+    <div className="fixed inset-0 z-[85] flex justify-end bg-slate-950/45 p-3 backdrop-blur-[2px] sm:p-4" role="dialog" aria-modal="true" aria-label="جزئیات رویداد ممیزی">
+      <button aria-label="بستن" className="absolute inset-0" onClick={onClose} />
+      <aside className="relative flex h-full w-full max-w-[620px] flex-col overflow-hidden rounded-3xl bg-white shadow-2xl ring-1 ring-slate-200">
+        <header className="shrink-0 border-b border-slate-100 p-5">
+          <div className="flex items-start justify-between gap-4">
+            <div className="min-w-0">
+              <p className="text-xs font-black text-violet-700">جزئیات رویداد ممیزی</p>
+              <h2 className="mt-1 text-xl font-black text-slate-950">{action}</h2>
+              <p className="mt-2 text-sm font-bold leading-6 text-slate-500">{auditSummary({ actionType: String(log.actionType ?? ""), targetEntity: String(log.targetEntity ?? ""), targetId: String(log.targetId ?? ""), before: log.beforeValue, after: log.afterValue, actorEmail: log.actorEmail })}</p>
+            </div>
+            <button onClick={onClose} className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-slate-100 text-slate-600 hover:bg-slate-200"><X className="h-5 w-5" /></button>
+          </div>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Badge tone="violet">{target}</Badge>
+            <Badge>{subject}</Badge>
+            <Badge>{String(log.createdAt ?? "—")}</Badge>
+          </div>
+        </header>
+        <div className="min-h-0 flex-1 overflow-y-auto p-5 admin-scrollbar">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="rounded-2xl bg-slate-50 p-3"><p className="text-[11px] font-black text-slate-400">انجام‌دهنده</p><p className="mt-1 text-sm font-black text-slate-800">{String(log.actorEmail ?? log.actorAdminId ?? "ادمین سیستم")}</p></div>
+            <div className="rounded-2xl bg-slate-50 p-3"><p className="text-[11px] font-black text-slate-400">شناسه رویداد</p><p className="mt-1 break-all text-xs font-black text-slate-700">{String(log.id ?? "—")}</p></div>
+          </div>
+          {log.reason ? <div className="mt-4 rounded-2xl border border-amber-100 bg-amber-50 p-4"><p className="text-xs font-black text-amber-700">دلیل / یادداشت ثبت‌شده</p><p className="mt-1 text-sm font-bold leading-7 text-amber-950">{String(log.reason)}</p></div> : null}
+          <section className="mt-4 rounded-2xl border border-slate-100 bg-white p-4 ring-1 ring-slate-100">
+            <div className="flex items-center justify-between gap-3"><div><p className="text-sm font-black text-slate-950">چه چیزی تغییر کرد؟</p><p className="mt-1 text-xs font-bold text-slate-400">مقایسه وضعیت ثبت‌شده قبل و بعد از عملیات</p></div><ArrowLeftRight className="h-5 w-5 text-slate-300" /></div>
+            {changes.length ? <div className="mt-4 space-y-2">{changes.map((change: AnyRecord) => <div key={String(change.key)} className="rounded-2xl bg-slate-50 p-3"><p className="text-xs font-black text-slate-500">{String(change.label)}</p><div className="mt-2 grid gap-2 sm:grid-cols-[1fr_auto_1fr] sm:items-center"><div className="rounded-xl bg-white px-3 py-2 text-xs font-bold text-slate-500 ring-1 ring-slate-100"><span className="block text-[10px] font-black text-slate-300">قبل</span>{String(change.before)}</div><span className="hidden text-slate-300 sm:block">←</span><div className="rounded-xl bg-violet-50 px-3 py-2 text-xs font-black text-violet-800 ring-1 ring-violet-100"><span className="block text-[10px] font-black text-violet-400">بعد</span>{String(change.after)}</div></div></div>)}</div> : <p className="mt-4 rounded-xl bg-slate-50 p-3 text-xs font-bold leading-6 text-slate-500">این رویداد تغییر مقداری ندارد یا تغییر آن در سطح جزئیات فنی ثبت شده است.</p>}
+          </section>
+          <section className="mt-4 rounded-2xl border border-slate-100 bg-slate-950 p-4 text-slate-100">
+            <p className="text-xs font-black text-slate-300">اطلاعات فنی</p>
+            <div className="mt-3 space-y-2 text-xs font-mono text-slate-300">
+              <p>actionType = {String(log.actionType ?? "—")}</p>
+              <p>targetEntity = {String(log.targetEntity ?? "—")}</p>
+              <p>targetId = {String(log.targetId ?? "—")}</p>
+              <p>ip = {String(log.ipAddress ?? "—")}</p>
+              <p className="break-all">hash = {String(log.hash ?? "—")}</p>
+              <p className="break-all">previousHash = {String(log.previousHash ?? "—")}</p>
+            </div>
+          </section>
+        </div>
+      </aside>
+    </div>
+  );
 }
 
 export function DecisionDrawer({ open, onClose, entity, record, operation, onSubmit }: { open: boolean; onClose: () => void; entity: EntityKind; record?: AnyRecord | null; operation?: AdminOperation | null; onSubmit: (payload: AnyRecord) => Promise<void> | void }) {

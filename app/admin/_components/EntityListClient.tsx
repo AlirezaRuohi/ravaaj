@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { AdminTable, AdminToast, Button, DecisionDrawer, EmptyState, FilterBar, MetricCard, PageHeader, PermissionNotice } from "./AdminPrimitives";
+import { AdminTable, AdminToast, AuditDetailDrawer, AuditLogTable, Button, DecisionDrawer, EmptyState, FilterBar, MetricCard, PageHeader, PermissionNotice } from "./AdminPrimitives";
 import { AdminPagination } from "./AdminPagination";
 import { useDebouncedValue } from "../_hooks/useDebouncedValue";
 import { getRisk, getStatus, routeBySlug, type AnyRecord } from "../_lib/admin-config";
@@ -87,12 +87,20 @@ export function EntityListClient({ slug }: { slug: string }) {
       <PermissionNotice critical={config.critical} />
       <AdminToast message={message} onClose={() => setMessage(null)} />
 
-      <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <MetricCard title="کل آیتم‌ها" value={total} description="تعداد نتایج این بخش" />
-        <MetricCard title="نیازمند اقدام" value={queueCount} description="در انتظار بررسی یا پاسخ" tone="amber" />
-        <MetricCard title="ریسک بالا" value={criticalCount} description="High / Critical" tone={criticalCount ? "rose" : "emerald"} />
-        <MetricCard title="متوقف یا مسدود" value={blockedCount} description="نیازمند تصمیم یا پیگیری" tone={blockedCount ? "rose" : "slate"} />
-      </div>
+      {entity === "auditLogs" ? (
+        <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <MetricCard title="کل رویدادها" value={total} description="تعداد رویدادهای ثبت‌شده" />
+          <MetricCard title="نمایش این صفحه" value={rows.length} description="آخرین رویدادهای بازیابی‌شده" tone="violet" />
+          <MetricCard title="هدف بررسی" value="قبل ← بعد" description="تغییرات قابل فهم برای ادمین" tone="emerald" />
+        </div>
+      ) : (
+        <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <MetricCard title="کل آیتم‌ها" value={total} description="تعداد نتایج این بخش" />
+          <MetricCard title="نیازمند اقدام" value={queueCount} description="در انتظار بررسی یا پاسخ" tone="amber" />
+          <MetricCard title="ریسک بالا" value={criticalCount} description="High / Critical" tone={criticalCount ? "rose" : "emerald"} />
+          <MetricCard title="متوقف یا مسدود" value={blockedCount} description="نیازمند تصمیم یا پیگیری" tone={blockedCount ? "rose" : "slate"} />
+        </div>
+      )}
 
       <FilterBar
         query={query}
@@ -101,13 +109,14 @@ export function EntityListClient({ slug }: { slug: string }) {
         onStatus={(value) => { setStatus(value); setPage(1); }}
         risk={risk}
         onRisk={(value) => { setRisk(value); setPage(1); }}
+        mode={entity === "auditLogs" ? "audit" : "default"}
       />
 
       {loading ? <ListLoadingState /> : null}
       {error ? <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm font-black text-rose-800">{error}</div> : null}
-      {!loading && !error ? rows.length ? <AdminTable entity={entity} slug={slug} rows={rows} onAction={setSelected} /> : <EmptyState title="آیتمی برای نمایش وجود ندارد" description="فیلترها را تغییر دهید یا بعداً دوباره بررسی کنید." action={<Button variant="secondary" onClick={() => { setQuery(""); setStatus("all"); setRisk("all"); setPage(1); }}>پاک‌کردن فیلترها</Button>} /> : null}
+      {!loading && !error ? rows.length ? (entity === "auditLogs" ? <AuditLogTable rows={rows} onAction={setSelected} /> : <AdminTable entity={entity} slug={slug} rows={rows} onAction={setSelected} />) : <EmptyState title="آیتمی برای نمایش وجود ندارد" description="فیلترها را تغییر دهید یا بعداً دوباره بررسی کنید." action={<Button variant="secondary" onClick={() => { setQuery(""); setStatus("all"); setRisk("all"); setPage(1); }}>پاک‌کردن فیلترها</Button>} /> : null}
       {!error ? <AdminPagination page={safePage} pageSize={pageSize} total={total} disabled={loading} onPageChange={setPage} /> : null}
-      <DecisionDrawer open={!!selected} onClose={() => setSelected(null)} entity={entity} record={selected} onSubmit={submitDecision} />
+      {entity === "auditLogs" ? <AuditDetailDrawer open={!!selected} onClose={() => setSelected(null)} log={selected} /> : <DecisionDrawer open={!!selected} onClose={() => setSelected(null)} entity={entity} record={selected} onSubmit={submitDecision} />}
     </div>
   );
 }

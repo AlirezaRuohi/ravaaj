@@ -1,4 +1,5 @@
 import { Prisma } from "@prisma/client";
+import { auditActionLabel, auditSubjectTitle, auditSummary, auditTargetLabel, summarizeAuditChanges } from "@/lib/admin/audit-labels";
 import { prisma } from "@/lib/db/prisma";
 import type { EntityKind } from "@/app/admin/_data/ravaj-template-db";
 
@@ -320,12 +321,17 @@ async function auditPage(options: QueryOptions): Promise<AdminCorePage> {
     pageSize: options.pageSize,
     data: rows.map((row) => ({
       id: row.id,
-      title: `${row.actionType} · ${row.targetEntity}`,
+      title: auditActionLabel(row.actionType),
       actorAdminId: row.actorAdminId,
       actorEmail: row.actorEmail,
       actionType: row.actionType,
+      actionLabel: auditActionLabel(row.actionType),
       targetEntity: row.targetEntity,
+      targetLabel: auditTargetLabel(row.targetEntity),
       targetId: row.targetId,
+      subjectTitle: auditSubjectTitle(row.targetId, row.beforeValue, row.afterValue),
+      summary: auditSummary({ actionType: row.actionType, targetEntity: row.targetEntity, targetId: row.targetId, before: row.beforeValue, after: row.afterValue, actorEmail: row.actorEmail }),
+      changes: summarizeAuditChanges(row.beforeValue, row.afterValue),
       beforeValue: row.beforeValue,
       afterValue: row.afterValue,
       reason: row.reason,
