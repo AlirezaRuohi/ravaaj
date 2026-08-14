@@ -65,14 +65,18 @@ export function DashboardClient() {
     complaints: Number(db?.complaints ?? 0),
   }), [db]);
 
-  const shortcuts = useMemo<Shortcut[]>(() => [
-    { slug: "queues", title: "صف‌های کاری", description: "آیتم‌های نیازمند اقدام", icon: Clock3, count: metrics.queue, tone: metrics.queue ? "amber" : "slate" },
-    { slug: "risks", title: "اعتماد و ایمنی", description: "پرچم‌های ریسک بالا", icon: ShieldAlert, count: metrics.risk, tone: metrics.risk ? "rose" : "slate" },
-    { slug: "payments", title: "عملیات مالی", description: "پرداخت، بازپرداخت و تسویه", icon: CreditCard, count: metrics.finance, tone: metrics.finance ? "amber" : "slate" },
-    { slug: "complaints", title: "شکایت‌ها", description: "پرونده‌های باز پشتیبانی", icon: MessageSquareWarning, count: metrics.complaints, tone: metrics.complaints ? "rose" : "slate" },
-    { slug: "products", title: "محصولات", description: "بررسی و مدیریت محتوا", icon: Package, count: metrics.products, tone: "violet" },
-    { slug: "users", title: "کاربران", description: "پرونده کامل و دسترسی‌ها", icon: Users, tone: "slate" },
-  ].filter((item) => allowedSlugs.includes(item.slug)), [allowedSlugs, metrics]);
+  const shortcuts = useMemo<Shortcut[]>(() => {
+    const items: Shortcut[] = [
+      { slug: "queues", title: "صف‌های کاری", description: "آیتم‌های نیازمند اقدام", icon: Clock3, count: metrics.queue, tone: metrics.queue ? "amber" : "slate" },
+      { slug: "risks", title: "اعتماد و ایمنی", description: "پرچم‌های ریسک بالا", icon: ShieldAlert, count: metrics.risk, tone: metrics.risk ? "rose" : "slate" },
+      { slug: "payments", title: "عملیات مالی", description: "پرداخت، بازپرداخت و تسویه", icon: CreditCard, count: metrics.finance, tone: metrics.finance ? "amber" : "slate" },
+      { slug: "complaints", title: "شکایت‌ها", description: "پرونده‌های باز پشتیبانی", icon: MessageSquareWarning, count: metrics.complaints, tone: metrics.complaints ? "rose" : "slate" },
+      { slug: "products", title: "محصولات", description: "بررسی و مدیریت محتوا", icon: Package, count: metrics.products, tone: "violet" },
+      { slug: "users", title: "کاربران", description: "پرونده کامل و دسترسی‌ها", icon: Users, tone: "slate" },
+    ];
+
+    return items.filter((item) => allowedSlugs.includes(item.slug));
+  }, [allowedSlugs, metrics]);
 
   if (loading) return <DashboardSkeleton />;
   if (error) {

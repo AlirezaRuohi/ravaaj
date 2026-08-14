@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { AlertTriangle, ArrowLeft, Check, CheckCircle2, ChevronDown, ClipboardList, Eye, FileText, Layers3, Lock, Search, ShieldAlert, X } from "lucide-react";
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import type { ButtonHTMLAttributes, HTMLAttributes, ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 import {
   entityDisplayName,
@@ -20,8 +20,8 @@ export function cn(...classes: Array<string | false | null | undefined>) {
   return classes.filter(Boolean).join(" ");
 }
 
-export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <section className={cn("admin-card", className)}>{children}</section>;
+export function Card({ children, className = "", ...props }: HTMLAttributes<HTMLElement>) {
+  return <section {...props} className={cn("admin-card", className)}>{children}</section>;
 }
 
 export function Button({
