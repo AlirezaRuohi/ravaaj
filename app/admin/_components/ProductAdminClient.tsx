@@ -1677,15 +1677,7 @@ function ProductDetail({ product, onDelete, onQuickStatus }: { product: AdminPro
             <div className="mt-4"><ProductVideoPlayer src={product.videoUrl} title={`ویدیوی ${product.title}`} /></div>
           </Section>
           <Section title="لینک‌ها و ارتباط" icon={Link2}>
-            <div className="space-y-2">
-              <UrlRow label="وب‌سایت" value={product.website} />
-              <UrlRow label="مشاهده محصول" value={product.demoUrl} />
-              <UrlRow label="خرید" value={product.purchaseUrl} />
-              <InfoRow label="ایمیل تماس" value={product.email} dir="ltr" />
-              <InfoRow label={product.socialNetwork ? `شبکه اجتماعی (${product.socialNetwork})` : "شبکه اجتماعی"} value={product.socialUrl || product.telegram} dir="ltr" />
-              <InfoRow label="تلفن" value={product.phone} dir="ltr" />
-              <InfoRow label="روش‌های فعال" value={product.contactMethods.length ? product.contactMethods.join("، ") : "—"} />
-            </div>
+            <ProductContactOverview product={product} />
           </Section>
         </div>
       ) : null}
@@ -1886,13 +1878,97 @@ function ProductVideoPlayer({ src, title, compact = false }: { src?: string; tit
   );
 }
 
+function normalizeExternalHref(value: string) {
+  const trimmed = value.trim();
+  if (!trimmed) return "";
+  if (/^(https?:|mailto:|tel:)/i.test(trimmed)) return trimmed;
+  if (trimmed.startsWith("@")) return trimmed;
+  return `https://${trimmed}`;
+}
+
+function compactExternalValue(value: string) {
+  const trimmed = value.trim();
+  try {
+    const normalized = normalizeExternalHref(trimmed);
+    if (!/^https?:/i.test(normalized)) return trimmed;
+    const url = new URL(normalized);
+    const path = url.pathname === "/" ? "" : url.pathname.replace(/\/$/, "");
+    return `${url.host}${path}`;
+  } catch {
+    return trimmed;
+  }
+}
+
 function UrlRow({ label, value }: { label: string; value?: string }) {
-  if (!value) return <InfoRow label={label} value="—" />;
+  const normalizedValue = value?.trim() ?? "";
+  if (!normalizedValue) return null;
+  const href = normalizeExternalHref(normalizedValue);
   return (
-    <a href={value} target="_blank" className="group rounded-2xl bg-blue-50 p-3 ring-1 ring-blue-100 transition-colors duration-150 hover:bg-blue-100">
-      <p className="text-[11px] font-black text-blue-500">{label}</p>
-      <p dir="ltr" className="mt-1 break-all text-left text-xs font-black text-blue-800 group-hover:underline">{value}</p>
+    <a
+      href={href}
+      target="_blank"
+      rel="noreferrer"
+      title={normalizedValue}
+      className="group block min-w-0 overflow-hidden rounded-xl border border-blue-100 bg-blue-50/60 px-3 py-2.5 transition-colors duration-150 hover:border-blue-200 hover:bg-blue-50"
+    >
+      <span className="flex min-w-0 items-center justify-between gap-3">
+        <span className="text-xs font-black text-slate-600">{label}</span>
+        <ExternalLink className="h-3.5 w-3.5 shrink-0 text-blue-500" />
+      </span>
+      <span dir="ltr" className="mt-1.5 block min-w-0 truncate text-left text-xs font-black text-blue-700 group-hover:underline">{compactExternalValue(normalizedValue)}</span>
     </a>
+  );
+}
+
+function ProductContactOverview({ product }: { product: AdminProduct }) {
+  const links = [
+    { label: "وب‌سایت", value: product.website },
+    { label: "مشاهده محصول", value: product.demoUrl },
+    { label: "خرید", value: product.purchaseUrl },
+  ].filter((item) => item.value?.trim());
+
+  const contacts = [
+    { label: "تلفن", value: product.phone, dir: "ltr" as const },
+    { label: "ایمیل", value: product.email, dir: "ltr" as const },
+    { label: product.socialNetwork ? `شبکه اجتماعی · ${product.socialNetwork}` : "شبکه اجتماعی", value: product.socialUrl || product.telegram, dir: "ltr" as const },
+  ].filter((item) => item.value?.trim());
+
+  const methodLabels = product.contactMethods
+    .map((method) => CONTACT_METHOD_OPTIONS.find((option) => option.value === method)?.label ?? method)
+    .filter(Boolean);
+
+  if (!links.length && !contacts.length && !methodLabels.length) {
+    return <p className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-5 text-center text-xs font-bold text-slate-400">لینک یا راه ارتباطی ثبت نشده است.</p>;
+  }
+
+  return (
+    <div className="space-y-4">
+      {links.length ? (
+        <div className="grid gap-2">
+          {links.map((item) => <UrlRow key={item.label} label={item.label} value={item.value} />)}
+        </div>
+      ) : null}
+
+      {contacts.length ? (
+        <div className="divide-y divide-slate-100 rounded-xl border border-slate-100 bg-white px-3">
+          {contacts.map((item) => (
+            <div key={item.label} className="grid min-h-14 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-2.5">
+              <p className="min-w-0 text-xs font-black text-slate-500">{item.label}</p>
+              <p dir={item.dir} className="max-w-[15rem] truncate text-left text-sm font-black text-slate-900" title={item.value}>{item.value}</p>
+            </div>
+          ))}
+        </div>
+      ) : null}
+
+      {methodLabels.length ? (
+        <div>
+          <p className="mb-2 text-xs font-black text-slate-500">راه‌های فعال</p>
+          <div className="flex flex-wrap gap-1.5">
+            {methodLabels.map((label) => <span key={label} className="rounded-lg bg-violet-50 px-2.5 py-1.5 text-xs font-black text-violet-700 ring-1 ring-violet-100">{label}</span>)}
+          </div>
+        </div>
+      ) : null}
+    </div>
   );
 }
 
@@ -2361,7 +2437,7 @@ function ProductEditor({
   }
 
   return (
-    <Card className="overflow-hidden">
+    <Card className="admin-product-editor-shell overflow-hidden">
       <UploadRulesDialog rule={uploadRule?.rule ?? null} onClose={() => setUploadRule(null)} onContinue={() => uploadRule?.onContinue()} />
       {leaveConfirmOpen ? (
         <div className="fixed inset-0 z-[95] grid place-items-center bg-slate-950/45 p-4 backdrop-blur-sm" role="presentation" onMouseDown={() => setLeaveConfirmOpen(false)}>
@@ -2442,7 +2518,7 @@ function ProductEditor({
           </div>
         </nav>
 
-        <div className="min-w-0 space-y-5">
+        <div className="admin-product-editor-workspace min-w-0 space-y-5">
           <div className="admin-product-editor-workspace-intro">
             <p className="text-xs font-black text-violet-700">{PRODUCT_EDITOR_WORKSPACES.find((item) => item.id === activeWorkspace)?.label}</p>
             <p className="mt-1 text-sm font-bold leading-7 text-slate-500">{PRODUCT_EDITOR_WORKSPACES.find((item) => item.id === activeWorkspace)?.hint}</p>
@@ -3099,7 +3175,7 @@ function ProductEditor({
           ) : null}
         </div>
 
-        <div className="space-y-4 xl:sticky xl:top-4">
+        <div className="admin-product-editor-summary space-y-4 xl:sticky xl:top-4">
           <Section title="وضعیت و ثبت تغییرات" icon={ShieldCheck}>
             <div className="rounded-2xl bg-violet-50/60 p-3 ring-1 ring-violet-100">
               <div className="flex items-center justify-between gap-3">

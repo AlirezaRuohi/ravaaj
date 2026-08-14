@@ -158,7 +158,7 @@ function Topbar({ activeRoute, admin, routes, onMenu }: { activeRoute?: AdminRou
   const initials = displayName.slice(0, 2).toUpperCase();
 
   return (
-    <header className="admin-topbar sticky top-0 z-40 border-b border-violet-100/80 bg-white/90 backdrop-blur-xl">
+    <header className="admin-topbar sticky top-0 z-40 border-b border-violet-100/80 bg-white">
       <div className="flex min-h-[64px] items-center gap-3 px-4 sm:px-5 lg:px-7 2xl:px-8">
         <button type="button" aria-label="باز کردن منوی مدیریت" onClick={onMenu} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-slate-200 bg-white text-slate-700 transition-colors hover:bg-slate-50 lg:hidden">
           <Menu className="h-5 w-5" />
