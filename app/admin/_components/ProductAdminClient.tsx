@@ -335,6 +335,13 @@ const CONTACT_METHOD_OPTIONS = [
 
 const SOCIAL_NETWORK_OPTIONS = ["تلگرام", "واتساپ", "اینستاگرام", "ایتا", "بله", "روبیکا"] as const;
 const LANDING_BADGE_TAGS = ["ترند", "منتخب امروز"] as const;
+const PRODUCT_CORRECTION_REASONS = [
+  "تصویر اصلی مناسب نیست",
+  "توضیحات محصول نیاز به تکمیل دارد",
+  "لینک محصول نیاز به اصلاح دارد",
+  "اطلاعات تماس ناقص است",
+  "دسته‌بندی یا مشخصات محصول نیاز به اصلاح دارد",
+] as const;
 
 type ProductUpdateTypeTone = "slate" | "violet" | "sky" | "rose" | "amber" | "indigo" | "blue" | "fuchsia";
 
@@ -989,10 +996,10 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
     }
   }
 
-  async function quickStatus(product: AdminProduct, nextStatus: string) {
+  async function quickStatus(product: AdminProduct, nextStatus: string, auditReason?: string) {
     setMessage(null);
     try {
-      const body = { ...payloadFromDraft(draftFromProduct(product)), status: nextStatus, reason: `تغییر سریع وضعیت به ${nextStatus}` };
+      const body = { ...payloadFromDraft(draftFromProduct(product)), status: nextStatus, reason: auditReason?.trim() || `تغییر سریع وضعیت به ${nextStatus}` };
       const res = await fetch(`/api/admin/products/${encodeURIComponent(product.id)}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -1142,7 +1149,7 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
           mode === "list"
             ? "مرور، جستجو، فیلتر، بررسی و اقدام سریع روی محصولات ثبت‌شده."
             : mode === "edit" || mode === "new"
-              ? "مشخصات محصول، مالک، وضعیت، رسانه‌ها، لینک مشاهده محصول و ارتباطات فعال را مدیریت کن."
+              ? "فقط حوزه‌ای را که نیاز به اصلاح دارد ویرایش کن؛ محتوا، رسانه، ارتباطات و Governance از هم جدا هستند."
               : "نمای کامل محصول، مالک، رسانه‌ها، ارتباطات، وضعیت بررسی و آمار عملکرد."
         }
         parent={mode === "detail" ? { href: backHref, label: backLabel } : undefined}
@@ -1151,7 +1158,7 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
           <div className="flex flex-wrap gap-2">
             {mode === "list" || mode === "detail" ? <Button variant="secondary" onClick={() => router.push(backHref)}><ArrowLeft className="h-4 w-4 rotate-180" /> {backLabel}</Button> : null}
             {mode === "list" ? <Button variant="secondary" onClick={() => void load()} disabled={loading}><RefreshCw className="h-4 w-4" /> به‌روزرسانی</Button> : null}
-            {mode === "list" || mode === "detail" ? <Button onClick={() => router.push("/admin/products/new")}><PackagePlus className="h-4 w-4" /> محصول جدید به نام کاربر</Button> : null}
+            {mode === "list" ? <Button onClick={() => router.push("/admin/products/new")}><PackagePlus className="h-4 w-4" /> محصول جدید به نام کاربر</Button> : null}
           </div>
         }
       />
@@ -1401,7 +1408,7 @@ function ProductListCard({ product, onQuickStatus, onDelete }: { product: AdminP
             <Link href={`/admin/products/${encodeURIComponent(product.id)}`} className="admin-soft-link bg-violet-50 text-violet-700 ring-violet-100 hover:bg-violet-100">
               <Eye className="h-3.5 w-3.5" /> جزئیات محصول
             </Link>
-            <SmartReviewActions product={product} onQuickStatus={onQuickStatus} />
+            <SmartReviewActions product={product} onQuickStatus={onQuickStatus} onRequestCorrection={() => { setCorrectionReason(""); setCorrectionOpen(true); }} />
             <Link href={`/products/${encodeURIComponent(product.slug)}`} target="_blank" className="admin-soft-link bg-blue-50 text-blue-700 ring-blue-100 hover:bg-blue-100">
               <ExternalLink className="h-3.5 w-3.5" /> نمای عمومی
             </Link>
@@ -1415,7 +1422,7 @@ function ProductListCard({ product, onQuickStatus, onDelete }: { product: AdminP
   );
 }
 
-function SmartReviewActions({ product, onQuickStatus }: { product: AdminProduct; onQuickStatus: (product: AdminProduct, nextStatus: string) => void }) {
+function SmartReviewActions({ product, onQuickStatus, onRequestCorrection }: { product: AdminProduct; onQuickStatus: (product: AdminProduct, nextStatus: string, reason?: string) => void; onRequestCorrection: () => void }) {
   const isLive = product.status === "approved" || product.status === "published";
   const isRemoved = product.status === "removed";
   if (isRemoved) {
@@ -1432,18 +1439,22 @@ function SmartReviewActions({ product, onQuickStatus }: { product: AdminProduct;
   return (
     <>
       <button type="button" onClick={() => onQuickStatus(product, "approved")} className="admin-soft-link bg-emerald-50 text-emerald-700 ring-emerald-100 hover:bg-emerald-100"><ShieldCheck className="h-3.5 w-3.5" /> تأیید</button>
-      {product.status !== "needs_edit" ? <button type="button" onClick={() => onQuickStatus(product, "needs_edit")} className="admin-soft-link bg-amber-50 text-amber-700 ring-amber-100 hover:bg-amber-100"><AlertTriangle className="h-3.5 w-3.5" /> نیازمند اصلاح</button> : null}
+      {product.status !== "needs_edit" ? <button type="button" onClick={onRequestCorrection} className="admin-soft-link bg-amber-50 text-amber-700 ring-amber-100 hover:bg-amber-100"><AlertTriangle className="h-3.5 w-3.5" /> درخواست اصلاح</button> : null}
     </>
   );
 }
 
-function ProductDetail({ product, onDelete, onQuickStatus }: { product: AdminProduct; onDelete: (product: AdminProduct) => void; onQuickStatus: (product: AdminProduct, nextStatus: string) => void }) {
+function ProductDetail({ product, onDelete, onQuickStatus }: { product: AdminProduct; onDelete: (product: AdminProduct) => void; onQuickStatus: (product: AdminProduct, nextStatus: string, reason?: string) => void }) {
   const [inlineDiscussionCount, setInlineDiscussionCount] = useState<number | null>(null);
   const [activeTab, setActiveTab] = useState<"overview" | "content" | "media" | "engagement" | "technical">("overview");
+  const [correctionOpen, setCorrectionOpen] = useState(false);
+  const [correctionReason, setCorrectionReason] = useState("");
 
   useEffect(() => scheduleEffectTask(() => {
     setInlineDiscussionCount(null);
     setActiveTab("overview");
+    setCorrectionOpen(false);
+    setCorrectionReason("");
   }), [product.id, product.discussionCount]);
 
   const visibleDiscussionCount = inlineDiscussionCount ?? product.discussionCount;
@@ -1468,6 +1479,29 @@ function ProductDetail({ product, onDelete, onQuickStatus }: { product: AdminPro
 
   return (
     <div className="space-y-4">
+      {correctionOpen ? (
+        <div className="fixed inset-0 z-[96] grid place-items-center bg-slate-950/45 p-4 backdrop-blur-sm" role="presentation" onMouseDown={() => setCorrectionOpen(false)}>
+          <div role="dialog" aria-modal="true" aria-labelledby="product-correction-title" className="w-full max-w-lg rounded-[2rem] border border-amber-100 bg-white p-5 text-right shadow-[0_30px_90px_rgba(15,23,42,0.22)]" onMouseDown={(event) => event.stopPropagation()} onKeyDown={(event) => { if (event.key === "Escape") setCorrectionOpen(false); }}>
+            <div className="flex items-start gap-3">
+              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-amber-50 text-amber-700 ring-1 ring-amber-100"><AlertTriangle className="h-5 w-5" /></span>
+              <div>
+                <h2 id="product-correction-title" className="text-base font-black text-slate-950">ثبت درخواست اصلاح</h2>
+                <p className="mt-1 text-xs font-bold leading-6 text-slate-500">دلیل اصلاح را مشخص کن تا تصمیم مدیریتی در Audit قابل پیگیری باشد. این کار محتوای محصول را تغییر نمی‌دهد.</p>
+              </div>
+            </div>
+            <div className="mt-4 flex flex-wrap gap-2">
+              {PRODUCT_CORRECTION_REASONS.map((reason) => (
+                <button key={reason} type="button" onClick={() => setCorrectionReason(reason)} className={cn("rounded-full px-3 py-2 text-xs font-black ring-1 transition", correctionReason === reason ? "bg-amber-400 text-slate-950 ring-amber-300" : "bg-amber-50 text-amber-800 ring-amber-100 hover:bg-amber-100")}>{reason}</button>
+              ))}
+            </div>
+            <div className="mt-4"><Field label="توضیح اصلاح"><TextArea value={correctionReason} onChange={setCorrectionReason} rows={3} placeholder="مشکل را کوتاه و قابل اقدام توضیح بده…" /></Field></div>
+            <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row">
+              <Button variant="secondary" onClick={() => setCorrectionOpen(false)} className="sm:flex-1">انصراف</Button>
+              <Button onClick={() => { const reason = correctionReason.trim(); if (!reason) return; setCorrectionOpen(false); void onQuickStatus(product, "needs_edit", `درخواست اصلاح: ${reason}`); }} disabled={!correctionReason.trim()} className="sm:flex-1"><AlertTriangle className="h-4 w-4" /> ثبت درخواست اصلاح</Button>
+            </div>
+          </div>
+        </div>
+      ) : null}
       <Card className="overflow-hidden">
         <div className="h-1.5 bg-gradient-to-l from-violet-700 via-violet-600 to-amber-400" />
         <div className="grid gap-5 p-4 xl:grid-cols-[minmax(0,1fr)_300px] xl:p-5">
@@ -1556,6 +1590,26 @@ function ProductDetail({ product, onDelete, onQuickStatus }: { product: AdminPro
               <InfoRow label="بازار هدف" value={product.targetMarkets} />
               <InfoRow label="آخرین بروزرسانی" value={product.updatedAtFa} />
             </div>
+          </Section>
+
+          <Section title="موارد نیازمند توجه" subtitle="این موارد قبل از تصمیم انتشار ارزش بررسی دارند." icon={AlertTriangle}>
+            {checklist.some((item) => !item.ok) ? (
+              <div className="space-y-2">
+                {checklist.filter((item) => !item.ok).map((item) => (
+                  <div key={item.title} className="flex items-start gap-3 rounded-2xl border border-amber-100 bg-amber-50/55 p-3">
+                    <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-white text-amber-700 ring-1 ring-amber-100"><AlertTriangle className="h-4 w-4" /></span>
+                    <div>
+                      <p className="text-xs font-black text-slate-900">{item.title}</p>
+                      <p className="mt-1 text-xs font-bold leading-6 text-slate-500">{item.desc}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="flex items-center gap-3 rounded-2xl border border-emerald-100 bg-emerald-50/55 p-3 text-xs font-black text-emerald-800">
+                <CheckCircle2 className="h-5 w-5" /> اطلاعات اصلی محصول برای Review کامل است.
+              </div>
+            )}
           </Section>
 
           <div className="space-y-4">
@@ -1909,6 +1963,18 @@ function ProductUpdatesList({ items }: { items: ProductUpdateItem[] }) {
   );
 }
 
+type ProductEditorWorkspace = "content" | "media" | "specs" | "contact" | "supplemental" | "governance" | "advanced";
+
+const PRODUCT_EDITOR_WORKSPACES: Array<{ id: ProductEditorWorkspace; label: string; hint: string; icon: LucideIcon }> = [
+  { id: "content", label: "محتوا", hint: "عنوان، دسته‌بندی و معرفی", icon: PackagePlus },
+  { id: "media", label: "رسانه", hint: "آیکون، کاور، گالری و ویدیو", icon: Images },
+  { id: "specs", label: "مشخصات", hint: "مسئله، راه‌حل، ویژگی‌ها و مخاطب", icon: ClipboardList },
+  { id: "contact", label: "ارتباط و لینک‌ها", hint: "دمو، خرید و راه‌های تماس", icon: Link2 },
+  { id: "supplemental", label: "محتوای تکمیلی", hint: "FAQ، نشان، مرتبط و آپدیت", icon: Sparkles },
+  { id: "governance", label: "بررسی و انتشار", hint: "مالک، وضعیت، ریسک و زمان‌بندی", icon: ShieldCheck },
+  { id: "advanced", label: "پیشرفته", hint: "Slug و داده‌های فنی", icon: Info },
+];
+
 function ProductEditor({
   draft,
   setDraft,
@@ -1972,6 +2038,7 @@ function ProductEditor({
   const [faqDraft, setFaqDraft] = useState<ProductFaqItem>({ question: "", answer: "" });
   const [editingFaqIndex, setEditingFaqIndex] = useState<number | null>(null);
   const [showValidation, setShowValidation] = useState(false);
+  const [activeWorkspace, setActiveWorkspace] = useState<ProductEditorWorkspace>("content");
   const [leaveConfirmOpen, setLeaveConfirmOpen] = useState(false);
   const [mediaDeleteCandidate, setMediaDeleteCandidate] = useState<{ kind: "icon" | "cover" | "gallery" | "gallery-cover" | "video"; src: string } | null>(null);
 
@@ -1984,6 +2051,30 @@ function ProductEditor({
     description: draft.description.trim() ? "" : "معرفی کامل محصول الزامی است.",
   };
   const validationErrorCount = Object.values(validationErrors).filter(Boolean).length;
+  const baselineDraft = selectedProduct ? draftFromProduct(selectedProduct) : null;
+  const changeLabels: Partial<Record<keyof Draft, string>> = {
+    title: "عنوان", slug: "Slug", tagline: "تگ‌لاین", shortDescription: "توضیح کوتاه", description: "معرفی کامل",
+    category: "دسته‌بندی", kind: "نوع فنی", stage: "مرحله", iconImage: "آیکون", coverImage: "کاور", gallery: "گالری",
+    videoUrl: "ویدیو", tags: "تگ‌ها", badges: "نشان‌ها", relatedProducts: "محصولات مرتبط", updates: "آپدیت‌ها", faq: "FAQ",
+    problem: "مسئله", solution: "راه‌حل", competitiveAdvantage: "مزیت رقابتی", businessModel: "مدل کسب‌وکار", targetMarkets: "بازار هدف",
+    features: "ویژگی‌ها", suitableFor: "مخاطبان", demoUrl: "لینک مشاهده", website: "وب‌سایت", purchaseUrl: "لینک خرید",
+    email: "ایمیل", phone: "تلفن", socialUrl: "شبکه اجتماعی", creatorId: "مالک", creatorName: "نام سازنده", status: "وضعیت",
+    riskLevel: "ریسک", scheduledApprovalAt: "زمان‌بندی تأیید", publishedAt: "تاریخ انتشار", platform: "پلتفرم", language: "زبان",
+    accessModel: "مدل دسترسی", launchAt: "تاریخ لانچ", notes: "یادداشت تکمیلی", allowVotes: "رأی", allowDiscussions: "گفت‌وگو", allowSupport: "حمایت",
+  };
+  const changedFields = baselineDraft
+    ? (Object.keys(draft) as Array<keyof Draft>).filter((key) => key !== "reason" && JSON.stringify(draft[key]) !== JSON.stringify(baselineDraft[key]))
+    : (Object.keys(draft) as Array<keyof Draft>).filter((key) => key !== "reason" && Boolean(draft[key]));
+  const changedFieldLabels = changedFields.map((key) => changeLabels[key] ?? String(key));
+  const editorChecklist = [
+    Boolean(draft.title.trim()), Boolean(draft.category.trim()), Boolean(draft.tagline.trim()), Boolean(draft.shortDescription.trim()),
+    Boolean(draft.description.trim()), Boolean(draft.creatorId.trim()), Boolean(draft.coverImage), Boolean(draft.demoUrl || draft.website),
+  ];
+  const editorCompleteness = Math.round((editorChecklist.filter(Boolean).length / editorChecklist.length) * 100);
+  const workspaceErrorCounts: Partial<Record<ProductEditorWorkspace, number>> = {
+    content: [validationErrors.title, validationErrors.category, validationErrors.tagline, validationErrors.shortDescription, validationErrors.description].filter(Boolean).length,
+    governance: validationErrors.creatorId ? 1 : 0,
+  };
 
   useEffect(() => {
     if (!hasChanges) return;
@@ -1998,6 +2089,7 @@ function ProductEditor({
   function handleEditorSave() {
     if (validationErrorCount) {
       setShowValidation(true);
+      setActiveWorkspace(workspaceErrorCounts.content ? "content" : "governance");
       window.requestAnimationFrame(() => {
         document.querySelector<HTMLElement>("[data-admin-field-error='true']")?.scrollIntoView({ behavior: "smooth", block: "center" });
       });
@@ -2314,7 +2406,7 @@ function ProductEditor({
           <div>
             <p className="text-xs font-black text-violet-700">{draft.id ? "ویرایش" : "ثبت محصول جدید"}</p>
             <h2 className="mt-1 text-xl font-black text-slate-950">{draft.title || "محصول به نام کاربر"}</h2>
-            <p className="mt-1 text-xs font-bold leading-6 text-slate-500">مشخصات محصول، رسانه‌ها، وضعیت، لینک مشاهده محصول و روش‌های ارتباط فعال را دقیق و قابل پیگیری ویرایش کن.</p>
+            <p className="mt-1 text-xs font-bold leading-6 text-slate-500">فقط حوزه‌ای را که نیاز به اصلاح دارد انتخاب کن؛ هر Workspace مستقل است و تصمیم انتشار از ویرایش محتوا جدا نگه داشته می‌شود.</p>
           </div>
           <div className="flex flex-wrap gap-2">
             {draft.id ? <StatusBadge status={draft.status} /> : <Badge tone="violet">New</Badge>}
@@ -2323,11 +2415,42 @@ function ProductEditor({
         </div>
       </div>
 
-      <div className="grid items-start gap-4 p-4 xl:grid-cols-[minmax(0,1fr)_360px]">
-        <div className="space-y-5">
-          <Section title="مالک و وضعیت" subtitle="تنظیمات مدیریتی و انتشار را فقط در صورت نیاز باز کن." icon={UserRound} collapsible defaultOpen={!draft.id}>
+      <div className="grid items-start gap-4 p-4 xl:grid-cols-[220px_minmax(0,1fr)_320px]">
+        <nav className="admin-product-editor-nav xl:sticky xl:top-4" aria-label="بخش‌های ویرایش محصول">
+          <div className="admin-product-editor-nav-track">
+            {PRODUCT_EDITOR_WORKSPACES.map((workspace) => {
+              const Icon = workspace.icon;
+              const selected = activeWorkspace === workspace.id;
+              const errorCount = workspaceErrorCounts[workspace.id] ?? 0;
+              return (
+                <button
+                  key={workspace.id}
+                  type="button"
+                  onClick={() => setActiveWorkspace(workspace.id)}
+                  aria-current={selected ? "page" : undefined}
+                  className={cn("admin-product-editor-nav-item", selected && "admin-product-editor-nav-item-active")}
+                >
+                  <span className="admin-product-editor-nav-icon"><Icon className="h-4 w-4" /></span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-black">{workspace.label}</span>
+                    <span className="mt-0.5 hidden text-xs font-bold leading-5 text-slate-400 xl:block">{workspace.hint}</span>
+                  </span>
+                  {errorCount ? <span className="grid h-6 min-w-6 place-items-center rounded-full bg-rose-50 px-1.5 text-xs font-black text-rose-600 ring-1 ring-rose-100">{errorCount.toLocaleString("fa-IR")}</span> : null}
+                </button>
+              );
+            })}
+          </div>
+        </nav>
+
+        <div className="min-w-0 space-y-5">
+          <div className="admin-product-editor-workspace-intro">
+            <p className="text-xs font-black text-violet-700">{PRODUCT_EDITOR_WORKSPACES.find((item) => item.id === activeWorkspace)?.label}</p>
+            <p className="mt-1 text-sm font-bold leading-7 text-slate-500">{PRODUCT_EDITOR_WORKSPACES.find((item) => item.id === activeWorkspace)?.hint}</p>
+          </div>
+          {activeWorkspace === "governance" ? (
+          <Section title="مالک و وضعیت" subtitle="مالک، ریسک و زمان‌بندی را مدیریت کن؛ تصمیم وضعیت از صفحه Review جداست." icon={UserRound}>
             <div className="mb-3 rounded-2xl bg-amber-50/70 p-3 text-xs font-bold leading-6 text-amber-800 ring-1 ring-amber-100">
-              تغییر مالک، وضعیت، ریسک یا زمان‌بندی انتشار از عملیات مدیریتی حساس است و در Audit ثبت می‌شود.
+              تغییر مالک، ریسک یا زمان‌بندی انتشار از عملیات مدیریتی حساس است و در Audit ثبت می‌شود. وضعیت محصول فقط از صفحه Review تغییر می‌کند.
             </div>
             <div className="grid gap-3 md:grid-cols-2">
               <Field label="ثبت/انتساب به نام کاربر" hint="برای ساخت محصول جدید اجباری است؛ برای ویرایش هم مالک را تغییر می‌دهد." error={showValidation ? validationErrors.creatorId : ""}>
@@ -2342,11 +2465,14 @@ function ProductEditor({
               <Field label="نام نمایشی سازنده">
                 <TextInput value={draft.creatorName} onChange={(v) => set("creatorName", v)} placeholder="مثلاً تیم رزرویار" />
               </Field>
-              <Field label="وضعیت بررسی/انتشار">
-                <Select value={draft.status} onChange={(v) => set("status", v)}>
-                  {REVIEW_STATUS_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-                </Select>
-              </Field>
+              <div className="rounded-2xl border border-violet-100 bg-violet-50/45 p-3">
+                <p className="text-xs font-black text-slate-600">وضعیت بررسی/انتشار</p>
+                <div className="mt-2 flex items-center justify-between gap-2">
+                  <Badge tone={statusTone(draft.status)}>{REVIEW_STATUS_OPTIONS.find(([value]) => value === draft.status)?.[1] ?? draft.status}</Badge>
+                  {draft.id ? <Link href={`/admin/products/${encodeURIComponent(draft.id)}`} className="text-xs font-black text-violet-700 hover:text-violet-900">تغییر از صفحه بررسی</Link> : null}
+                </div>
+                <p className="mt-2 text-xs font-bold leading-6 text-slate-500">ذخیره فرم، وضعیت محصول را تغییر نمی‌دهد؛ تصمیم تأیید/رد از صفحه Review انجام می‌شود.</p>
+              </div>
               <Field label="سطح ریسک">
                 <Select value={draft.riskLevel} onChange={(v) => set("riskLevel", v)}>
                   {RISK_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
@@ -2360,11 +2486,12 @@ function ProductEditor({
               </Field>
             </div>
           </Section>
+          ) : null}
 
+          {activeWorkspace === "content" ? (
           <Section title="مشخصات اصلی محصول" subtitle="مشخصات اصلی محصول را ویرایش کن؛ این اطلاعات پایه نمایش محصول در سایت هستند." icon={PackagePlus}>
             <div className="grid gap-3 md:grid-cols-2">
               <Field label="عنوان محصول" error={showValidation ? validationErrors.title : ""}><TextInput value={draft.title} invalid={showValidation && Boolean(validationErrors.title)} onChange={(v) => set("title", v)} placeholder="نام محصول" /></Field>
-              <Field label="Slug"><TextInput value={draft.slug} onChange={(v) => set("slug", v)} placeholder="اگر خالی باشد خودکار ساخته می‌شود" /></Field>
               <Field label="دسته‌بندی" error={showValidation ? validationErrors.category : ""}>
                 <Select value={draft.category} invalid={showValidation && Boolean(validationErrors.category)} onChange={(v) => { set("category", v); set("kind", KIND_BY_CATEGORY[v] ?? draft.kind); }}>
                   <option value="">انتخاب دسته…</option>
@@ -2377,7 +2504,6 @@ function ProductEditor({
               <Field label="مرحله محصول">
                 <Select value={draft.stage} onChange={(v) => set("stage", v)}>{STAGE_OPTIONS.map((s) => <option key={s} value={s}>{s}</option>)}</Select>
               </Field>
-              <Field label="تاریخ رونمایی/لانچ"><JalaliDateTimeInput value={draft.launchAt} onChange={(v) => set("launchAt", v)} /></Field>
             </div>
             <div className="mt-3 space-y-3">
               <Field label="توضیح زیر عنوان" hint={`${draft.tagline.length}/${PRODUCT_TAGLINE_MAX_LENGTH} کاراکتر؛ برای خط کوتاه زیر نام محصول.`} error={showValidation ? validationErrors.tagline : ""}>
@@ -2402,11 +2528,209 @@ function ProductEditor({
                   })}
                 </div>
               </div>
-              <details className="admin-editor-disclosure">
-                <summary>
-                  <span className="flex items-center gap-2"><Sparkles className="h-4 w-4 text-violet-600" /> محتوای تکمیلی محصول</span>
-                  <span className="text-xs font-bold text-slate-400">{draft.badges.length.toLocaleString("fa-IR")} نشان · {draft.relatedProducts.length.toLocaleString("fa-IR")} مرتبط · {draft.updates.length.toLocaleString("fa-IR")} آپدیت</span>
-                </summary>
+
+            </div>
+          </Section>
+          ) : null}
+
+          {activeWorkspace === "media" ? (
+          <Section title="رسانه‌ها: آیکون، تصویر و ویدیو" icon={Images}>
+            <div className="mb-4 rounded-2xl bg-violet-50/70 p-3 ring-1 ring-violet-100">
+              <div className="grid gap-3 md:grid-cols-[132px_1fr]">
+                <div className="relative mx-auto h-28 w-28 overflow-hidden rounded-[32px] bg-white shadow-lg shadow-violet-100 ring-1 ring-violet-100 md:mx-0">
+                  {draft.iconImage ? <RuntimeImage src={draft.iconImage} alt="product icon" className="h-full w-full object-cover" /> : <div className="grid h-full place-items-center text-xs font-black text-violet-300">آیکون</div>}
+                </div>
+                <div className="space-y-3">
+                  <div>
+                    <p className="text-xs font-black text-slate-700">آیکون محصول</p>
+                    <p className="mt-1 text-[11px] font-bold leading-5 text-slate-500">این آیکون در لندینگ و کنار نام محصول در صفحه جزئیات نمایش داده می‌شود و مستقل از کاور است.</p>
+                  </div>
+                  {iconCropFile ? (
+                    <SquareImageCropper
+                      file={iconCropFile}
+                      busy={uploading === "icon"}
+                      viewport={220}
+                      output={320}
+                      title="تنظیم آیکون محصول"
+                      hint="تصویر را داخل کادر آیکون جابه‌جا کن؛ خروجی دقیقاً مربعی ذخیره می‌شود."
+                      confirmLabel="ذخیره آیکون"
+                      onCancel={() => setIconCropFile(null)}
+                      onConfirm={(blob) => { void saveCroppedIcon(blob); }}
+                    />
+                  ) : (
+                    <>
+                      <div className="flex flex-wrap gap-2">
+                        <button type="button" disabled={uploading === "icon"} onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.icon, () => iconUploadInputRef.current?.click())} className={cn("inline-flex h-10 cursor-pointer items-center gap-2 rounded-2xl bg-violet-700 px-4 text-xs font-black text-white transition-colors duration-150 hover:bg-violet-800 hover:shadow-lg hover:shadow-violet-100", uploading === "icon" && "opacity-75")}>
+                          {uploading === "icon" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
+                          {draft.iconImage ? "تغییر آیکون" : "آپلود آیکون"}
+                        </button>
+                        <input ref={iconUploadInputRef} type="file" accept="image/png,image/jpeg,image/webp" disabled={uploading === "icon"} className="hidden" onChange={(e) => { const file = e.target.files?.[0]; if (file && !localUploadFileError(file, MEDIA_UPLOAD_RULES.icon)) setIconCropFile(file); e.currentTarget.value = ""; }} />
+                        <button type="button" onClick={() => setManualIconOpen((prev) => !prev)} className="admin-soft-link bg-white text-slate-700 ring-slate-100 hover:bg-slate-100">
+                          <Link2 className="h-3.5 w-3.5" /> {manualIconOpen ? "بستن URL آیکون" : "تنظیم URL آیکون"}
+                        </button>
+                        {draft.iconImage ? (
+                          <button type="button" onClick={() => { void removeIcon(); }} className="group admin-soft-link bg-rose-50 text-rose-700 ring-rose-100 hover:bg-rose-100">
+                            <X className="h-3.5 w-3.5 transition-transform duration-300 group-hover:rotate-90" /> حذف/خالی آیکون
+                          </button>
+                        ) : null}
+                      </div>
+                      {manualIconOpen ? (
+                        <div className="rounded-2xl bg-white p-3 ring-1 ring-slate-100">
+                          <Field label="URL آیکون برای ویرایش دستی" hint="بهتر است تصویر مربعی باشد؛ اگر نیاز به کراپ داری از آپلود آیکون استفاده کن.">
+                            <TextInput value={draft.iconImage} onChange={(v) => set("iconImage", v)} placeholder="https://example.com/icon.webp" />
+                          </Field>
+                        </div>
+                      ) : null}
+                    </>
+                  )}
+                </div>
+              </div>
+            </div>
+            <div className="grid gap-3 md:grid-cols-[160px_1fr]">
+              <div className="relative overflow-hidden rounded-2xl bg-slate-100 ring-1 ring-slate-100">
+                {draft.coverImage ? <ResilientImage src={draft.coverImage} alt="cover" className="h-36 w-full object-cover" fallback={<div className="grid h-36 place-items-center text-xs font-black text-rose-500">کاور قابل دریافت نیست</div>} /> : <div className="grid h-36 place-items-center text-xs font-black text-slate-400">کاور</div>}
+                {draft.coverImage ? <span className="absolute bottom-2 right-2 rounded-full bg-white/90 px-2 py-1 text-[10px] font-black text-violet-700 shadow">کاور فعلی</span> : null}
+              </div>
+              <div className="space-y-3">
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" disabled={uploading === "cover"} onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.cover, () => coverUploadInputRef.current?.click())} className={cn("inline-flex h-10 cursor-pointer items-center gap-2 rounded-2xl bg-violet-700 px-4 text-xs font-black text-white transition-colors duration-150 hover:bg-violet-800 hover:shadow-lg hover:shadow-violet-100", uploading === "cover" && "opacity-75")}>
+                    {uploading === "cover" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
+                    آپلود کاور
+                  </button>
+                  <input ref={coverUploadInputRef} type="file" accept="image/png,image/jpeg,image/webp" disabled={uploading === "cover"} className="hidden" onChange={(e) => { void onUploadCover(e.target.files?.[0]); e.currentTarget.value = ""; }} />
+                  <button type="button" onClick={() => setManualCoverOpen((prev) => !prev)} className="admin-soft-link bg-white text-slate-700 ring-slate-100 hover:bg-slate-100">
+                    <Link2 className="h-3.5 w-3.5" /> {manualCoverOpen ? "بستن URL کاور" : "تنظیم URL کاور"}
+                  </button>
+                  {draft.coverImage ? (
+                    <button type="button" onClick={() => { void removeCover(); }} className="group admin-soft-link bg-rose-50 text-rose-700 ring-rose-100 hover:bg-rose-100">
+                      <X className="h-3.5 w-3.5 transition-transform duration-300 group-hover:rotate-90" /> حذف کاور
+                    </button>
+                  ) : null}
+                </div>
+                <p className="text-[11px] font-bold leading-5 text-slate-400">آدرس خام کاور در حالت عادی نمایش داده نمی‌شود. برای وارد کردن تصویر از سایت دیگر، «تنظیم URL کاور» را باز کن.</p>
+                {manualCoverOpen ? (
+                  <div className="rounded-2xl bg-slate-50 p-3 ring-1 ring-slate-100">
+                    <Field label="URL کاور برای ویرایش دستی" hint="می‌تواند Blob، CDN یا لینک مستقیم تصویر از سرویس دیگر باشد.">
+                      <TextInput value={draft.coverImage} onChange={(v) => set("coverImage", v)} placeholder="https://example.com/image.webp" />
+                    </Field>
+                  </div>
+                ) : null}
+              </div>
+            </div>
+            <div className="mt-4 space-y-3 rounded-2xl bg-slate-50 p-3 ring-1 ring-slate-100">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs font-black text-slate-600">گالری تصاویر ({draft.gallery.length.toLocaleString("fa-IR")})</p>
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" onClick={() => setManualGalleryOpen((prev) => !prev)} className="admin-soft-link bg-white text-slate-700 ring-slate-100 hover:bg-slate-100"><ImagePlus className="h-3.5 w-3.5" /> {manualGalleryOpen ? "بستن URL گالری" : "افزودن URL تصاویر"}</button>
+                  <button type="button" disabled={uploading === "gallery"} onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.gallery, () => galleryUploadInputRef.current?.click())} className={cn("admin-soft-link cursor-pointer bg-white text-slate-700 ring-slate-100 hover:bg-slate-100", uploading === "gallery" && "opacity-75")}>
+                    {uploading === "gallery" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />} آپلود چند تصویر
+                  </button>
+                  <input ref={galleryUploadInputRef} type="file" multiple accept="image/png,image/jpeg,image/webp" disabled={uploading === "gallery"} className="hidden" onChange={(e) => { void onUploadGallery(e.target.files); e.currentTarget.value = ""; }} />
+                </div>
+              </div>
+              {manualGalleryOpen ? (
+                <div className="rounded-2xl bg-white p-3 ring-1 ring-slate-100">
+                  <Field label="URL تصاویر گالری" hint="برای چند تصویر، URLها را با کاما یا خط جدید جدا کن. لینک خارجی، CDN یا Blob قابل قبول است.">
+                    <TextArea
+                      value={manualGalleryUrls}
+                      onChange={setManualGalleryUrls}
+                      rows={3}
+                      placeholder={"https://example.com/one.webp, https://example.com/two.jpg"}
+                    />
+                  </Field>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <button type="button" onClick={addManualGalleryUrls} className="admin-soft-link bg-violet-700 text-white ring-violet-100 hover:bg-violet-800">
+                      <ImagePlus className="h-3.5 w-3.5" /> افزودن به گالری
+                    </button>
+                    <button type="button" onClick={() => { setManualGalleryUrls(""); setManualGalleryOpen(false); }} className="admin-soft-link bg-slate-100 text-slate-700 ring-slate-100 hover:bg-slate-200">
+                      انصراف
+                    </button>
+                  </div>
+                </div>
+              ) : null}
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+                {draft.gallery.map((item) => (
+                  <div key={item.src} className="group relative overflow-hidden rounded-2xl bg-white ring-1 ring-slate-100">
+                    <RuntimeImage src={item.src} alt={item.alt || "gallery"} className="h-28 w-full object-cover transition duration-500 group-hover:scale-105" />
+                    <span className="absolute bottom-2 left-2 rounded-full bg-white/90 px-2 py-1 text-[10px] font-black text-slate-700 shadow">گالری</span>
+                    <button type="button" onClick={() => { void removeGallery(item.src); }} className="group absolute left-2 top-2 grid h-7 w-7 place-items-center rounded-full bg-white/90 text-rose-600 opacity-0 shadow transition group-hover:opacity-100"><X className="h-4 w-4 transition-transform duration-300 group-hover:rotate-90" /></button>
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div className="mt-4 space-y-3 rounded-2xl bg-slate-950/95 p-3 ring-1 ring-slate-900/10">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-xs font-black text-white">ویدیوی معرفی</p>
+                  <p className="mt-1 text-[11px] font-bold text-slate-400">لینک خام نمایش داده نمی‌شود؛ ویدیو را همین‌جا پخش، توقف یا تمام‌صفحه کن.</p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" onClick={() => setManualVideoOpen((prev) => !prev)} className="admin-soft-link bg-white/10 text-white ring-white/10 hover:bg-white/20">
+                    <Link2 className="h-3.5 w-3.5" /> {manualVideoOpen ? "بستن لینک دستی" : "تنظیم لینک دستی"}
+                  </button>
+                  {draft.videoUrl ? (
+                    <button type="button" onClick={() => { void removeVideo(); }} className="group admin-soft-link bg-rose-500/15 text-rose-100 ring-rose-400/20 hover:bg-rose-500/25">
+                      <X className="h-3.5 w-3.5 transition-transform duration-300 group-hover:rotate-90" /> حذف ویدیو
+                    </button>
+                  ) : null}
+                  <button type="button" disabled={uploading === "video"} onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.video, () => videoUploadInputRef.current?.click())} className={cn("admin-soft-link cursor-pointer bg-white text-slate-950 ring-white hover:bg-slate-100", uploading === "video" && "opacity-75")}>
+                    {uploading === "video" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Video className="h-3.5 w-3.5" />}
+                    آپلود ویدیو
+                  </button>
+                  <input ref={videoUploadInputRef} type="file" accept="video/mp4,video/webm" disabled={uploading === "video"} className="hidden" onChange={(e) => { void onUploadVideo(e.target.files?.[0]); e.currentTarget.value = ""; }} />
+                </div>
+              </div>
+              <ProductVideoPlayer src={draft.videoUrl} title={draft.title || "ویدیوی محصول"} compact />
+              {manualVideoOpen ? (
+                <div className="rounded-2xl bg-white p-3 ring-1 ring-slate-100">
+                  <Field label="آدرس ویدیو برای ویرایش دستی" hint="برای نمایش بهتر، فایل مستقیم MP4 یا WEBM وارد کن.">
+                    <TextInput value={draft.videoUrl} onChange={(v) => set("videoUrl", v)} placeholder="https://example.com/video.mp4" />
+                  </Field>
+                </div>
+              ) : null}
+            </div>
+          </Section>
+          ) : null}
+
+          {activeWorkspace === "contact" ? (
+          <Section title="لینک اصلی محصول" subtitle="آدرسی که کاربر از صفحه محصول برای مشاهده یا ورود به محصول استفاده می‌کند." icon={Link2}>
+            <div className="grid gap-3 md:grid-cols-2">
+              <Field label="لینک مشاهده محصول" hint="این لینک دکمه اصلی «مشاهده محصول» در صفحه جزئیات محصول می‌شود."><TextInput value={draft.demoUrl} onChange={(v) => set("demoUrl", v)} placeholder="https://example.com/product" /></Field>
+            </div>
+          </Section>
+          ) : null}
+
+          {activeWorkspace === "specs" ? (
+          <Section title="جزئیات صفحه محصول و تنظیمات تعامل" icon={ClipboardList}>
+            <div className="grid gap-3 md:grid-cols-2">
+              <Field label="مسئله‌ای که حل می‌کند"><TextArea value={draft.problem} onChange={(v) => set("problem", v)} rows={3} placeholder="کاربر با چه مسئله‌ای روبه‌روست؟" /></Field>
+              <Field label="راه‌حل و ارزش پیشنهادی"><TextArea value={draft.solution} onChange={(v) => set("solution", v)} rows={3} placeholder="محصول چطور مسئله را حل می‌کند؟" /></Field>
+              <Field label="مزیت رقابتی"><TextArea value={draft.competitiveAdvantage} onChange={(v) => set("competitiveAdvantage", v)} rows={3} placeholder="تفاوت اصلی با گزینه‌های دیگر" /></Field>
+              <Field label="مدل کسب‌وکار">
+                <Select value={draft.businessModel} onChange={(v) => set("businessModel", v)}>
+                  <option value="">انتخاب مدل کسب‌وکار…</option>
+                  {PRODUCT_EDIT_BUSINESS_MODELS.map((item) => <option key={item} value={item}>{item}</option>)}
+                </Select>
+              </Field>
+              <Field label="بازار هدف">
+                <Select value={draft.targetMarkets} onChange={(v) => set("targetMarkets", v)}>
+                  <option value="">انتخاب بازار هدف…</option>
+                  {PRODUCT_EDIT_TARGET_MARKETS.map((item) => <option key={item} value={item}>{item}</option>)}
+                </Select>
+              </Field>
+            </div>
+            <div className="mt-4 grid gap-2 sm:grid-cols-3">
+              <InteractionToggle title="رأی‌ها" active={draft.allowVotes} onClick={() => set("allowVotes", !draft.allowVotes)} />
+              <InteractionToggle title="گفت‌وگوها" active={draft.allowDiscussions} onClick={() => set("allowDiscussions", !draft.allowDiscussions)} />
+              <InteractionToggle title="حمایت" active={draft.allowSupport} onClick={() => set("allowSupport", !draft.allowSupport)} />
+            </div>
+          </Section>
+          ) : null}
+
+          {activeWorkspace === "supplemental" ? (
+          <Section title="نشان‌ها، محصولات مرتبط و آپدیت‌ها" subtitle="محتوای تکمیلی را فقط وقتی لازم است تغییر بده؛ این بخش جزو جریان اصلی ویرایش نیست." icon={Sparkles}>
+              <div className="space-y-3">
+
                 <div className="space-y-3 p-4 pt-0">
                 <div className="rounded-[1.6rem] bg-slate-50 p-4 ring-1 ring-violet-100">
                   <div className="mb-3 flex items-center justify-between gap-2">
@@ -2652,220 +2976,12 @@ function ProductEditor({
                   </div>
                 ) : null}
                 </div>
-              </details>
-            </div>
+              </div>
           </Section>
+          ) : null}
 
-          <Section title="رسانه‌ها: آیکون، تصویر و ویدیو" icon={Images} collapsible defaultOpen={false}>
-            <div className="mb-4 rounded-2xl bg-violet-50/70 p-3 ring-1 ring-violet-100">
-              <div className="grid gap-3 md:grid-cols-[132px_1fr]">
-                <div className="relative mx-auto h-28 w-28 overflow-hidden rounded-[32px] bg-white shadow-lg shadow-violet-100 ring-1 ring-violet-100 md:mx-0">
-                  {draft.iconImage ? <RuntimeImage src={draft.iconImage} alt="product icon" className="h-full w-full object-cover" /> : <div className="grid h-full place-items-center text-xs font-black text-violet-300">آیکون</div>}
-                </div>
-                <div className="space-y-3">
-                  <div>
-                    <p className="text-xs font-black text-slate-700">آیکون محصول</p>
-                    <p className="mt-1 text-[11px] font-bold leading-5 text-slate-500">این آیکون در لندینگ و کنار نام محصول در صفحه جزئیات نمایش داده می‌شود و مستقل از کاور است.</p>
-                  </div>
-                  {iconCropFile ? (
-                    <SquareImageCropper
-                      file={iconCropFile}
-                      busy={uploading === "icon"}
-                      viewport={220}
-                      output={320}
-                      title="تنظیم آیکون محصول"
-                      hint="تصویر را داخل کادر آیکون جابه‌جا کن؛ خروجی دقیقاً مربعی ذخیره می‌شود."
-                      confirmLabel="ذخیره آیکون"
-                      onCancel={() => setIconCropFile(null)}
-                      onConfirm={(blob) => { void saveCroppedIcon(blob); }}
-                    />
-                  ) : (
-                    <>
-                      <div className="flex flex-wrap gap-2">
-                        <button type="button" disabled={uploading === "icon"} onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.icon, () => iconUploadInputRef.current?.click())} className={cn("inline-flex h-10 cursor-pointer items-center gap-2 rounded-2xl bg-violet-700 px-4 text-xs font-black text-white transition-colors duration-150 hover:bg-violet-800 hover:shadow-lg hover:shadow-violet-100", uploading === "icon" && "opacity-75")}>
-                          {uploading === "icon" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
-                          {draft.iconImage ? "تغییر آیکون" : "آپلود آیکون"}
-                        </button>
-                        <input ref={iconUploadInputRef} type="file" accept="image/png,image/jpeg,image/webp" disabled={uploading === "icon"} className="hidden" onChange={(e) => { const file = e.target.files?.[0]; if (file && !localUploadFileError(file, MEDIA_UPLOAD_RULES.icon)) setIconCropFile(file); e.currentTarget.value = ""; }} />
-                        <button type="button" onClick={() => setManualIconOpen((prev) => !prev)} className="admin-soft-link bg-white text-slate-700 ring-slate-100 hover:bg-slate-100">
-                          <Link2 className="h-3.5 w-3.5" /> {manualIconOpen ? "بستن URL آیکون" : "تنظیم URL آیکون"}
-                        </button>
-                        {draft.iconImage ? (
-                          <button type="button" onClick={() => { void removeIcon(); }} className="group admin-soft-link bg-rose-50 text-rose-700 ring-rose-100 hover:bg-rose-100">
-                            <X className="h-3.5 w-3.5 transition-transform duration-300 group-hover:rotate-90" /> حذف/خالی آیکون
-                          </button>
-                        ) : null}
-                      </div>
-                      {manualIconOpen ? (
-                        <div className="rounded-2xl bg-white p-3 ring-1 ring-slate-100">
-                          <Field label="URL آیکون برای ویرایش دستی" hint="بهتر است تصویر مربعی باشد؛ اگر نیاز به کراپ داری از آپلود آیکون استفاده کن.">
-                            <TextInput value={draft.iconImage} onChange={(v) => set("iconImage", v)} placeholder="https://example.com/icon.webp" />
-                          </Field>
-                        </div>
-                      ) : null}
-                    </>
-                  )}
-                </div>
-              </div>
-            </div>
-            <div className="grid gap-3 md:grid-cols-[160px_1fr]">
-              <div className="relative overflow-hidden rounded-2xl bg-slate-100 ring-1 ring-slate-100">
-                {draft.coverImage ? <ResilientImage src={draft.coverImage} alt="cover" className="h-36 w-full object-cover" fallback={<div className="grid h-36 place-items-center text-xs font-black text-rose-500">کاور قابل دریافت نیست</div>} /> : <div className="grid h-36 place-items-center text-xs font-black text-slate-400">کاور</div>}
-                {draft.coverImage ? <span className="absolute bottom-2 right-2 rounded-full bg-white/90 px-2 py-1 text-[10px] font-black text-violet-700 shadow">کاور فعلی</span> : null}
-              </div>
-              <div className="space-y-3">
-                <div className="flex flex-wrap gap-2">
-                  <button type="button" disabled={uploading === "cover"} onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.cover, () => coverUploadInputRef.current?.click())} className={cn("inline-flex h-10 cursor-pointer items-center gap-2 rounded-2xl bg-violet-700 px-4 text-xs font-black text-white transition-colors duration-150 hover:bg-violet-800 hover:shadow-lg hover:shadow-violet-100", uploading === "cover" && "opacity-75")}>
-                    {uploading === "cover" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
-                    آپلود کاور
-                  </button>
-                  <input ref={coverUploadInputRef} type="file" accept="image/png,image/jpeg,image/webp" disabled={uploading === "cover"} className="hidden" onChange={(e) => { void onUploadCover(e.target.files?.[0]); e.currentTarget.value = ""; }} />
-                  <button type="button" onClick={() => setManualCoverOpen((prev) => !prev)} className="admin-soft-link bg-white text-slate-700 ring-slate-100 hover:bg-slate-100">
-                    <Link2 className="h-3.5 w-3.5" /> {manualCoverOpen ? "بستن URL کاور" : "تنظیم URL کاور"}
-                  </button>
-                  {draft.coverImage ? (
-                    <button type="button" onClick={() => { void removeCover(); }} className="group admin-soft-link bg-rose-50 text-rose-700 ring-rose-100 hover:bg-rose-100">
-                      <X className="h-3.5 w-3.5 transition-transform duration-300 group-hover:rotate-90" /> حذف کاور
-                    </button>
-                  ) : null}
-                </div>
-                <p className="text-[11px] font-bold leading-5 text-slate-400">آدرس خام کاور در حالت عادی نمایش داده نمی‌شود. برای وارد کردن تصویر از سایت دیگر، «تنظیم URL کاور» را باز کن.</p>
-                {manualCoverOpen ? (
-                  <div className="rounded-2xl bg-slate-50 p-3 ring-1 ring-slate-100">
-                    <Field label="URL کاور برای ویرایش دستی" hint="می‌تواند Blob، CDN یا لینک مستقیم تصویر از سرویس دیگر باشد.">
-                      <TextInput value={draft.coverImage} onChange={(v) => set("coverImage", v)} placeholder="https://example.com/image.webp" />
-                    </Field>
-                  </div>
-                ) : null}
-              </div>
-            </div>
-            <div className="mt-4 space-y-3 rounded-2xl bg-slate-50 p-3 ring-1 ring-slate-100">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-xs font-black text-slate-600">گالری تصاویر ({draft.gallery.length.toLocaleString("fa-IR")})</p>
-                <div className="flex flex-wrap gap-2">
-                  <button type="button" onClick={() => setManualGalleryOpen((prev) => !prev)} className="admin-soft-link bg-white text-slate-700 ring-slate-100 hover:bg-slate-100"><ImagePlus className="h-3.5 w-3.5" /> {manualGalleryOpen ? "بستن URL گالری" : "افزودن URL تصاویر"}</button>
-                  <button type="button" disabled={uploading === "gallery"} onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.gallery, () => galleryUploadInputRef.current?.click())} className={cn("admin-soft-link cursor-pointer bg-white text-slate-700 ring-slate-100 hover:bg-slate-100", uploading === "gallery" && "opacity-75")}>
-                    {uploading === "gallery" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />} آپلود چند تصویر
-                  </button>
-                  <input ref={galleryUploadInputRef} type="file" multiple accept="image/png,image/jpeg,image/webp" disabled={uploading === "gallery"} className="hidden" onChange={(e) => { void onUploadGallery(e.target.files); e.currentTarget.value = ""; }} />
-                </div>
-              </div>
-              {manualGalleryOpen ? (
-                <div className="rounded-2xl bg-white p-3 ring-1 ring-slate-100">
-                  <Field label="URL تصاویر گالری" hint="برای چند تصویر، URLها را با کاما یا خط جدید جدا کن. لینک خارجی، CDN یا Blob قابل قبول است.">
-                    <TextArea
-                      value={manualGalleryUrls}
-                      onChange={setManualGalleryUrls}
-                      rows={3}
-                      placeholder={"https://example.com/one.webp, https://example.com/two.jpg"}
-                    />
-                  </Field>
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    <button type="button" onClick={addManualGalleryUrls} className="admin-soft-link bg-violet-700 text-white ring-violet-100 hover:bg-violet-800">
-                      <ImagePlus className="h-3.5 w-3.5" /> افزودن به گالری
-                    </button>
-                    <button type="button" onClick={() => { setManualGalleryUrls(""); setManualGalleryOpen(false); }} className="admin-soft-link bg-slate-100 text-slate-700 ring-slate-100 hover:bg-slate-200">
-                      انصراف
-                    </button>
-                  </div>
-                </div>
-              ) : null}
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
-                {draft.gallery.map((item) => (
-                  <div key={item.src} className="group relative overflow-hidden rounded-2xl bg-white ring-1 ring-slate-100">
-                    <RuntimeImage src={item.src} alt={item.alt || "gallery"} className="h-28 w-full object-cover transition duration-500 group-hover:scale-105" />
-                    <span className="absolute bottom-2 left-2 rounded-full bg-white/90 px-2 py-1 text-[10px] font-black text-slate-700 shadow">گالری</span>
-                    <button type="button" onClick={() => { void removeGallery(item.src); }} className="group absolute left-2 top-2 grid h-7 w-7 place-items-center rounded-full bg-white/90 text-rose-600 opacity-0 shadow transition group-hover:opacity-100"><X className="h-4 w-4 transition-transform duration-300 group-hover:rotate-90" /></button>
-                  </div>
-                ))}
-              </div>
-            </div>
-            <div className="mt-4 space-y-3 rounded-2xl bg-slate-950/95 p-3 ring-1 ring-slate-900/10">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <p className="text-xs font-black text-white">ویدیوی معرفی</p>
-                  <p className="mt-1 text-[11px] font-bold text-slate-400">لینک خام نمایش داده نمی‌شود؛ ویدیو را همین‌جا پخش، توقف یا تمام‌صفحه کن.</p>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  <button type="button" onClick={() => setManualVideoOpen((prev) => !prev)} className="admin-soft-link bg-white/10 text-white ring-white/10 hover:bg-white/20">
-                    <Link2 className="h-3.5 w-3.5" /> {manualVideoOpen ? "بستن لینک دستی" : "تنظیم لینک دستی"}
-                  </button>
-                  {draft.videoUrl ? (
-                    <button type="button" onClick={() => { void removeVideo(); }} className="group admin-soft-link bg-rose-500/15 text-rose-100 ring-rose-400/20 hover:bg-rose-500/25">
-                      <X className="h-3.5 w-3.5 transition-transform duration-300 group-hover:rotate-90" /> حذف ویدیو
-                    </button>
-                  ) : null}
-                  <button type="button" disabled={uploading === "video"} onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.video, () => videoUploadInputRef.current?.click())} className={cn("admin-soft-link cursor-pointer bg-white text-slate-950 ring-white hover:bg-slate-100", uploading === "video" && "opacity-75")}>
-                    {uploading === "video" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Video className="h-3.5 w-3.5" />}
-                    آپلود ویدیو
-                  </button>
-                  <input ref={videoUploadInputRef} type="file" accept="video/mp4,video/webm" disabled={uploading === "video"} className="hidden" onChange={(e) => { void onUploadVideo(e.target.files?.[0]); e.currentTarget.value = ""; }} />
-                </div>
-              </div>
-              <ProductVideoPlayer src={draft.videoUrl} title={draft.title || "ویدیوی محصول"} compact />
-              {manualVideoOpen ? (
-                <div className="rounded-2xl bg-white p-3 ring-1 ring-slate-100">
-                  <Field label="آدرس ویدیو برای ویرایش دستی" hint="برای نمایش بهتر، فایل مستقیم MP4 یا WEBM وارد کن.">
-                    <TextInput value={draft.videoUrl} onChange={(v) => set("videoUrl", v)} placeholder="https://example.com/video.mp4" />
-                  </Field>
-                </div>
-              ) : null}
-            </div>
-          </Section>
-
-          <Section title="لینک‌های محصول و اطلاعات تکمیلی" icon={Link2} collapsible defaultOpen={false}>
-            <div className="grid gap-3 md:grid-cols-2">
-              <Field label="لینک مشاهده محصول" hint="این لینک دکمه اصلی «مشاهده محصول» در صفحه جزئیات محصول می‌شود."><TextInput value={draft.demoUrl} onChange={(v) => set("demoUrl", v)} placeholder="https://example.com/product" /></Field>
-              <Field label="پلتفرم">
-                <Select value={draft.platform} onChange={(v) => set("platform", v)}>
-                  <option value="">انتخاب پلتفرم…</option>
-                  {PRODUCT_EDIT_PLATFORMS.map((item) => <option key={item} value={item}>{item}</option>)}
-                </Select>
-              </Field>
-              <Field label="زبان">
-                <Select value={draft.language} onChange={(v) => set("language", v)}>
-                  <option value="">انتخاب زبان…</option>
-                  {PRODUCT_EDIT_LANGUAGES.map((item) => <option key={item} value={item}>{item}</option>)}
-                </Select>
-              </Field>
-              <Field label="مدل دسترسی">
-                <Select value={draft.accessModel} onChange={(v) => set("accessModel", v)}>
-                  <option value="">انتخاب مدل دسترسی…</option>
-                  {PRODUCT_EDIT_ACCESS_MODELS.map((item) => <option key={item} value={item}>{item}</option>)}
-                </Select>
-              </Field>
-            </div>
-          </Section>
-
-          <Section title="جزئیات صفحه محصول و تنظیمات تعامل" icon={ClipboardList} collapsible defaultOpen={false}>
-            <div className="grid gap-3 md:grid-cols-2">
-              <Field label="مسئله‌ای که حل می‌کند"><TextArea value={draft.problem} onChange={(v) => set("problem", v)} rows={3} placeholder="کاربر با چه مسئله‌ای روبه‌روست؟" /></Field>
-              <Field label="راه‌حل و ارزش پیشنهادی"><TextArea value={draft.solution} onChange={(v) => set("solution", v)} rows={3} placeholder="محصول چطور مسئله را حل می‌کند؟" /></Field>
-              <Field label="مزیت رقابتی"><TextArea value={draft.competitiveAdvantage} onChange={(v) => set("competitiveAdvantage", v)} rows={3} placeholder="تفاوت اصلی با گزینه‌های دیگر" /></Field>
-              <Field label="مدل کسب‌وکار">
-                <Select value={draft.businessModel} onChange={(v) => set("businessModel", v)}>
-                  <option value="">انتخاب مدل کسب‌وکار…</option>
-                  {PRODUCT_EDIT_BUSINESS_MODELS.map((item) => <option key={item} value={item}>{item}</option>)}
-                </Select>
-              </Field>
-              <Field label="بازار هدف">
-                <Select value={draft.targetMarkets} onChange={(v) => set("targetMarkets", v)}>
-                  <option value="">انتخاب بازار هدف…</option>
-                  {PRODUCT_EDIT_TARGET_MARKETS.map((item) => <option key={item} value={item}>{item}</option>)}
-                </Select>
-              </Field>
-              <div className="md:col-span-2">
-                <Field label="یادداشت تکمیلی"><TextArea value={draft.notes} onChange={(v) => set("notes", v)} rows={3} /></Field>
-              </div>
-            </div>
-            <div className="mt-4 grid gap-2 sm:grid-cols-3">
-              <InteractionToggle title="رأی‌ها" active={draft.allowVotes} onClick={() => set("allowVotes", !draft.allowVotes)} />
-              <InteractionToggle title="گفت‌وگوها" active={draft.allowDiscussions} onClick={() => set("allowDiscussions", !draft.allowDiscussions)} />
-              <InteractionToggle title="حمایت" active={draft.allowSupport} onClick={() => set("allowSupport", !draft.allowSupport)} />
-            </div>
-          </Section>
-
-          <Section title="پرسش‌های متداول محصول" icon={HelpCircle} collapsible defaultOpen={false}>
+          {activeWorkspace === "supplemental" ? (
+          <Section title="پرسش‌های متداول محصول" icon={HelpCircle}>
             <div className="space-y-3">
               <div className="rounded-2xl bg-slate-50 p-3 ring-1 ring-slate-100">
                 <div className="grid gap-3 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
@@ -2901,11 +3017,20 @@ function ProductEditor({
               ) : <p className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-5 text-center text-xs font-black text-slate-400">هنوز پرسش متداولی ثبت نشده است.</p>}
             </div>
           </Section>
+          ) : null}
 
-          <Section title="ویژگی‌ها، مناسب برای، ارتباط" icon={Users} collapsible defaultOpen={false}>
+          {activeWorkspace === "specs" ? (
+          <Section title="ویژگی‌ها و مخاطبان" subtitle="این بخش توضیح می‌دهد محصول چه قابلیت‌هایی دارد و برای چه کسانی مناسب است." icon={Users}>
             <div className="space-y-3">
               <Field label="ویژگی‌ها" hint="هر خط یک ویژگی."><TextArea value={draft.features} onChange={(v) => set("features", v)} rows={4} /></Field>
               <Field label="مناسب برای" hint="هر خط یک مخاطب."><TextArea value={draft.suitableFor} onChange={(v) => set("suitableFor", v)} rows={4} /></Field>
+            </div>
+          </Section>
+          ) : null}
+
+          {activeWorkspace === "contact" ? (
+          <Section title="روش‌های ارتباط" subtitle="فقط کانال‌هایی را فعال کن که واقعاً باید در صفحه محصول نمایش داده شوند." icon={Link2}>
+            <div className="space-y-3">
               <div>
                 <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                   <p className="text-xs font-black text-slate-500">روش‌های ارتباط فعال</p>
@@ -2931,13 +3056,77 @@ function ProductEditor({
               </div>
               <DynamicContactFields draft={draft} set={set} />
             </div>
+            <div className="mt-3 grid gap-3 md:grid-cols-2">
+              <Field label="لینک خرید"><TextInput value={draft.purchaseUrl} onChange={(v) => set("purchaseUrl", v)} placeholder="https://example.com/buy" /></Field>
+              <Field label="لینک‌های مرتبط / مستندات"><TextInput value={draft.relatedLinks} onChange={(v) => set("relatedLinks", v)} placeholder="لینک مستندات یا صفحه مرتبط" /></Field>
+            </div>
           </Section>
+          ) : null}
+          {activeWorkspace === "advanced" ? (
+          <Section title="تنظیمات پیشرفته" subtitle="این فیلدها برای مسیر، سازگاری و داده‌های فنی محصول هستند؛ در ویرایش روزمره معمولاً نیازی به آن‌ها نیست." icon={Info}>
+            <div className="grid gap-3 md:grid-cols-2">
+              <Field label="Slug"><TextInput value={draft.slug} onChange={(v) => set("slug", v)} placeholder="اگر خالی باشد خودکار ساخته می‌شود" /></Field>
+              <Field label="تاریخ رونمایی/لانچ"><JalaliDateTimeInput value={draft.launchAt} onChange={(v) => set("launchAt", v)} /></Field>
+              <Field label="پلتفرم">
+                <Select value={draft.platform} onChange={(v) => set("platform", v)}>
+                  <option value="">انتخاب پلتفرم…</option>
+                  {PRODUCT_EDIT_PLATFORMS.map((item) => <option key={item} value={item}>{item}</option>)}
+                </Select>
+              </Field>
+              <Field label="زبان">
+                <Select value={draft.language} onChange={(v) => set("language", v)}>
+                  <option value="">انتخاب زبان…</option>
+                  {PRODUCT_EDIT_LANGUAGES.map((item) => <option key={item} value={item}>{item}</option>)}
+                </Select>
+              </Field>
+              <Field label="مدل دسترسی">
+                <Select value={draft.accessModel} onChange={(v) => set("accessModel", v)}>
+                  <option value="">انتخاب مدل دسترسی…</option>
+                  {PRODUCT_EDIT_ACCESS_MODELS.map((item) => <option key={item} value={item}>{item}</option>)}
+                </Select>
+              </Field>
+              <div className="md:col-span-2"><Field label="یادداشت تکمیلی"><TextArea value={draft.notes} onChange={(v) => set("notes", v)} rows={3} /></Field></div>
+            </div>
+            {selectedProduct ? (
+              <div className="mt-4 grid gap-2 md:grid-cols-2">
+                <InfoRow label="شناسه محصول" value={selectedProduct.id} dir="ltr" />
+                <InfoRow label="آخرین بروزرسانی" value={selectedProduct.updatedAtFa} />
+                <InfoRow label="انتشار" value={selectedProduct.publishedAtFa} />
+                <InfoRow label="بازدید" value={selectedProduct.viewCount.toLocaleString("fa-IR")} />
+              </div>
+            ) : null}
+          </Section>
+          ) : null}
         </div>
 
         <div className="space-y-4 xl:sticky xl:top-4">
-          <Section title="یادداشت ادمین و ذخیره" icon={ShieldCheck}>
-            <Field label="دلیل تغییر / یادداشت Audit"><TextArea value={draft.reason} onChange={(v) => set("reason", v)} rows={4} placeholder="مثلاً: اصلاح اطلاعات کاور و تأیید محصول بعد از بررسی" /></Field>
-            {selectedProduct ? <div className="mt-3 rounded-2xl bg-slate-50 p-3 text-xs font-bold leading-6 text-slate-500 ring-1 ring-slate-100">آخرین آپدیت: {selectedProduct.updatedAtFa} · انتشار: {selectedProduct.publishedAtFa} · بازدید: {selectedProduct.viewCount.toLocaleString("fa-IR")}</div> : null}
+          <Section title="وضعیت و ثبت تغییرات" icon={ShieldCheck}>
+            <div className="rounded-2xl bg-violet-50/60 p-3 ring-1 ring-violet-100">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <p className="text-sm font-black text-slate-950">{draft.title || "محصول جدید"}</p>
+                  <p className="mt-1 text-xs font-bold text-slate-500">{REVIEW_STATUS_OPTIONS.find(([value]) => value === draft.status)?.[1] ?? draft.status}</p>
+                </div>
+                <span className="text-2xl font-black text-violet-700">{editorCompleteness.toLocaleString("fa-IR")}٪</span>
+              </div>
+              <div className="mt-3 h-2 overflow-hidden rounded-full bg-white ring-1 ring-violet-100"><div className="h-full rounded-full bg-violet-700" style={{ width: `${editorCompleteness}%` }} /></div>
+            </div>
+            <div className="mt-3 rounded-2xl border border-slate-100 bg-white p-3">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-black text-slate-700">تغییرات این نوبت</p>
+                <Badge tone={changedFields.length ? "violet" : "slate"}>{changedFields.length.toLocaleString("fa-IR")} تغییر</Badge>
+              </div>
+              {changedFieldLabels.length ? (
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {changedFieldLabels.slice(0, 6).map((label) => <span key={label} className="rounded-full bg-slate-50 px-2.5 py-1 text-xs font-black text-slate-600 ring-1 ring-slate-100">{label}</span>)}
+                  {changedFieldLabels.length > 6 ? <span className="rounded-full bg-violet-50 px-2.5 py-1 text-xs font-black text-violet-700 ring-1 ring-violet-100">+{(changedFieldLabels.length - 6).toLocaleString("fa-IR")}</span> : null}
+                </div>
+              ) : <p className="mt-2 text-xs font-bold leading-6 text-slate-400">هنوز تغییری نسبت به نسخه ذخیره‌شده ثبت نشده است.</p>}
+            </div>
+            <div className="mt-3">
+              <Field label="دلیل تغییر / یادداشت Audit"><TextArea value={draft.reason} onChange={(v) => set("reason", v)} rows={3} placeholder="مثلاً: اصلاح کاور و توضیح کوتاه پس از بررسی" /></Field>
+            </div>
+            {selectedProduct ? <div className="mt-3 rounded-2xl bg-slate-50 p-3 text-xs font-bold leading-6 text-slate-500 ring-1 ring-slate-100">آخرین آپدیت: {selectedProduct.updatedAtFa} · انتشار: {selectedProduct.publishedAtFa}</div> : null}
             {showValidation && validationErrorCount ? (
               <div role="alert" className="mt-3 rounded-2xl bg-rose-50 p-3 text-xs font-black leading-6 text-rose-700 ring-1 ring-rose-100">
                 {validationErrorCount.toLocaleString("fa-IR")} فیلد الزامی نیاز به تکمیل دارد. خطاها کنار همان فیلدها مشخص شده‌اند.
@@ -2952,13 +3141,9 @@ function ProductEditor({
             </div>
           </Section>
 
-          <Section title="راهنمای وضعیت‌ها" icon={Info} collapsible defaultOpen={false}>
-            <div className="space-y-2 text-[11px] font-bold leading-6 text-slate-500">
-              <p><b className="text-emerald-700">تأیید شده/منتشر شده:</b> دکمه تأیید دوباره نمایش داده نمی‌شود و فقط اکشن‌های بعدی مثل توقف/رد دیده می‌شود.</p>
-              <p><b className="text-amber-700">نیازمند اصلاح:</b> برای برگشت محصول به صاحب محصول و تکمیل اطلاعات.</p>
-              <p><b className="text-violet-700">زمان‌بندی:</b> تأیید آینده در متادیتا ذخیره می‌شود و بعد از سررسید اعمال می‌شود.</p>
-            </div>
-          </Section>
+          <div className="rounded-2xl border border-amber-100 bg-amber-50/55 p-3 text-xs font-bold leading-6 text-amber-900">
+            ویرایش محتوا و تصمیم انتشار دو کار جدا هستند. برای تغییر وضعیت، مالک یا ریسک از بخش «بررسی و انتشار» استفاده کن.
+          </div>
         </div>
       </div>
 
@@ -3101,7 +3286,7 @@ function Section({
   );
 
   return (
-    <section className="rounded-[1.25rem] border border-slate-100 bg-white p-4 shadow-sm shadow-slate-100/50">
+    <section className="rounded-[1.25rem] border border-slate-100 bg-white p-4">
       {collapsible ? (
         <button
           type="button"
