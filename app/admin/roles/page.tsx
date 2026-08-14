@@ -32,7 +32,7 @@ export default async function Page() {
             <h1 className="mt-2 text-2xl font-black text-slate-950">نقش‌ها و دسترسی‌های عملیاتی</h1>
             <p className="mt-2 max-w-3xl text-sm font-bold leading-7 text-slate-500">این صفحه ماتریس دسترسی واقعی همین ادمین را نشان می‌دهد. مسیرهای منو، صفحات مستقیم و APIهای حساس با همین policy کنترل می‌شوند.</p>
           </div>
-          <div className="rounded-3xl border border-violet-100 bg-violet-50 px-4 py-3 text-sm font-black text-violet-800">
+          <div className="rounded-2xl border border-violet-100 bg-violet-50 px-4 py-3 text-sm font-black text-violet-800">
             <p>{summary.admin.name ?? summary.admin.email}</p>
             <p className="mt-1 text-xs text-violet-500">{summary.admin.role}</p>
           </div>

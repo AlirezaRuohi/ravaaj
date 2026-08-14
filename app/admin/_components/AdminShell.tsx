@@ -2,33 +2,96 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
-import { useMemo, useState } from "react";
+import type { ComponentType, ReactNode } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import {
   Activity,
-  Bell,
+  BarChart3,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  CreditCard,
+  FileText,
+  Flag,
+  Image,
   LayoutDashboard,
-  LoaderCircle,
+  LifeBuoy,
+  Lightbulb,
+  LockKeyhole,
   LogOut,
+  Megaphone,
   Menu,
+  MessageSquare,
+  Package,
   Search,
+  Settings,
+  ShieldAlert,
   ShieldCheck,
+  Tags,
   TrendingUp,
   UserCircle,
+  Users,
+  WalletCards,
   X,
 } from "lucide-react";
-import { adminRoutes, menuGroups } from "../_lib/admin-config";
+import { adminRoutes, menuGroups, type AdminRouteConfig } from "../_lib/admin-config";
 import { cn } from "./AdminPrimitives";
 
-const groupMeta: Record<string, { icon: ReactNode; hint: string }> = {
-  عملیات: { icon: <Activity className="h-4 w-4" />, hint: "صف، SLA، تصمیم" },
-  موجودیت‌ها: { icon: <LayoutDashboard className="h-4 w-4" />, hint: "کاربر، محصول، کمپین" },
-  مالی: { icon: <ShieldCheck className="h-4 w-4" />, hint: "پرداخت، Refund، تسویه" },
-  "اعتماد و پشتیبانی": { icon: <Bell className="h-4 w-4" />, hint: "شکایت، ریسک، Evidence" },
-  رشد: { icon: <TrendingUp className="h-4 w-4" />, hint: "لانچ، بنر، ارتباطات" },
-  سیستم: { icon: <UserCircle className="h-4 w-4" />, hint: "Audit، RBAC، تنظیمات" },
+type IconComponent = ComponentType<{ className?: string }>;
+
+const groupMeta: Record<string, { icon: IconComponent; hint: string }> = {
+  عملیات: { icon: Activity, hint: "صف و تصمیم" },
+  موجودیت‌ها: { icon: LayoutDashboard, hint: "محتوا و کاربران" },
+  مالی: { icon: CreditCard, hint: "پرداخت و تسویه" },
+  "اعتماد و پشتیبانی": { icon: ShieldAlert, hint: "ریسک و پشتیبانی" },
+  رشد: { icon: TrendingUp, hint: "رشد و ارتباطات" },
+  سیستم: { icon: Settings, hint: "دسترسی و Audit" },
 };
+
+const routeIcons: Record<string, IconComponent> = {
+  queues: Activity,
+  products: Package,
+  "product-edits": FileText,
+  media: Image,
+  needs: Lightbulb,
+  ideas: Lightbulb,
+  campaigns: Megaphone,
+  users: Users,
+  creators: UserCircle,
+  comments: MessageSquare,
+  signals: Activity,
+  messages: MessageSquare,
+  tickets: LifeBuoy,
+  complaints: ShieldAlert,
+  evidence: LockKeyhole,
+  risks: Flag,
+  payments: CreditCard,
+  "payment-gateways": CreditCard,
+  "manual-payments": WalletCards,
+  refunds: CreditCard,
+  settlements: WalletCards,
+  reconciliation: BarChart3,
+  ledger: WalletCards,
+  communications: Megaphone,
+  badges: ShieldCheck,
+  tags: Tags,
+  banners: Image,
+  today: LayoutDashboard,
+  "weekly-discovery": TrendingUp,
+  promotions: TrendingUp,
+  approvals: ShieldCheck,
+  audit: FileText,
+  "sensitive-logs": LockKeyhole,
+  roles: Users,
+  settings: Settings,
+  reports: BarChart3,
+  incidents: ShieldAlert,
+};
+
+function RouteGlyph({ route, className = "h-4 w-4" }: { route: AdminRouteConfig; className?: string }) {
+  const Icon = routeIcons[route.slug] ?? FileText;
+  return <Icon className={className} />;
+}
 
 export function AdminShell({ children, admin, allowedSlugs }: { children: ReactNode; admin: { name?: string; email: string; role: string }; allowedSlugs: string[] }) {
   const pathname = usePathname();
@@ -36,37 +99,50 @@ export function AdminShell({ children, admin, allowedSlugs }: { children: ReactN
   const [compact, setCompact] = useState(false);
 
   const visibleRoutes = useMemo(() => adminRoutes.filter((route) => allowedSlugs.includes(route.slug)), [allowedSlugs]);
+  const activeRoute = useMemo(
+    () => visibleRoutes.find((route) => pathname === `/admin/${route.slug}` || pathname.startsWith(`/admin/${route.slug}/`)),
+    [pathname, visibleRoutes],
+  );
 
-  const activeRoute = useMemo(() => {
-    const match = visibleRoutes.find((route) => pathname === `/admin/${route.slug}` || pathname.startsWith(`/admin/${route.slug}/`));
-    return match;
-  }, [pathname, visibleRoutes]);
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    const handleKeyDown = (event: KeyboardEvent) => { if (event.key === "Escape") setMobileOpen(false); };
+    document.body.style.overflow = "hidden";
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [mobileOpen]);
 
   return (
-    <div dir="rtl" className="admin-surface min-h-screen text-slate-900">
-      <div className="lg:flex lg:min-h-screen">
+    <div dir="rtl" className="admin-surface min-h-dvh text-slate-900">
+      <a href="#admin-main" className="admin-skip-link">پرش به محتوای اصلی</a>
+      <div className="lg:flex lg:min-h-dvh">
         <DesktopSidebar compact={compact} pathname={pathname} routes={visibleRoutes} onCompact={() => setCompact((value) => !value)} />
 
-        <div className="min-w-0 flex-1 lg:border-r lg:border-slate-200/70">
-          <Topbar activeTitle={activeRoute?.title ?? "داشبورد عملیات"} admin={admin} onMenu={() => setMobileOpen(true)} />
-          <main className="mx-auto w-full max-w-[1540px] px-4 py-5 sm:px-5 lg:px-6 xl:px-8">
+        <div className="min-w-0 flex-1">
+          <Topbar activeRoute={activeRoute} admin={admin} routes={visibleRoutes} onMenu={() => setMobileOpen(true)} />
+          <main id="admin-main" tabIndex={-1} className="mx-auto w-full max-w-[1520px] px-4 py-5 sm:px-5 lg:px-7 lg:py-6 2xl:px-8">
             {children}
           </main>
         </div>
       </div>
 
       {mobileOpen ? (
-        <div className="fixed inset-0 z-50 lg:hidden">
-          <button aria-label="بستن منو" className="absolute inset-0 bg-slate-950/40 backdrop-blur-sm" onClick={() => setMobileOpen(false)} />
-          <aside className="relative mr-auto flex h-full w-[min(88vw,330px)] flex-col overflow-hidden border-r border-slate-200 bg-white shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-100 p-4">
+        <div className="fixed inset-0 z-[70] lg:hidden" role="dialog" aria-modal="true" aria-label="منوی مدیریت">
+          <button aria-label="بستن منو" className="absolute inset-0 bg-slate-950/[0.48] backdrop-blur-[2px]" onClick={() => setMobileOpen(false)} />
+          <aside className="admin-mobile-drawer absolute inset-y-0 right-0 flex w-[min(88vw,340px)] flex-col overflow-hidden border-l border-white/10 bg-slate-950 text-white shadow-2xl">
+            <div className="flex min-h-[72px] items-center justify-between border-b border-white/10 px-4">
               <Brand compact={false} />
-              <button onClick={() => setMobileOpen(false)} className="grid h-10 w-10 place-items-center rounded-xl bg-slate-100 text-slate-600">
+              <button type="button" aria-label="بستن منو" onClick={() => setMobileOpen(false)} className="grid h-11 w-11 place-items-center rounded-xl text-slate-300 transition-colors hover:bg-white/10 hover:text-white">
                 <X className="h-5 w-5" />
               </button>
             </div>
+            <div className="border-b border-white/10 p-3"><AdminQuickSearch routes={visibleRoutes} /></div>
             <SidebarNav pathname={pathname} compact={false} routes={visibleRoutes} onNavigate={() => setMobileOpen(false)} />
-            <div className="border-t border-slate-100 p-3">
+            <div className="mt-auto border-t border-white/10 p-3">
               <AdminLogoutButton />
             </div>
           </aside>
@@ -76,62 +152,105 @@ export function AdminShell({ children, admin, allowedSlugs }: { children: ReactN
   );
 }
 
-function Topbar({ activeTitle, admin, onMenu }: { activeTitle: string; admin: { name?: string; email: string; role: string }; onMenu: () => void }) {
+function Topbar({ activeRoute, admin, routes, onMenu }: { activeRoute?: AdminRouteConfig; admin: { name?: string; email: string; role: string }; routes: AdminRouteConfig[]; onMenu: () => void }) {
+  const activeGroup = activeRoute?.group ?? "عملیات";
+  const displayName = admin.name?.trim() || admin.email;
+  const initials = displayName.slice(0, 2).toUpperCase();
+
   return (
-    <header className="sticky top-0 z-30 border-b border-slate-200/75 bg-white/86 backdrop-blur-xl">
-      <div className="flex min-h-[68px] items-center gap-3 px-4 sm:px-5 lg:px-6 xl:px-8">
-        <button onClick={onMenu} className="grid h-10 w-10 place-items-center rounded-2xl border border-slate-200 bg-white text-slate-700 shadow-sm lg:hidden">
+    <header className="sticky top-0 z-40 border-b border-slate-200/90 bg-white/95 backdrop-blur-xl">
+      <div className="flex min-h-[64px] items-center gap-3 px-4 sm:px-5 lg:px-7 2xl:px-8">
+        <button type="button" aria-label="باز کردن منوی مدیریت" onClick={onMenu} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-slate-200 bg-white text-slate-700 transition-colors hover:bg-slate-50 lg:hidden">
           <Menu className="h-5 w-5" />
         </button>
 
-        <div className="min-w-0 flex-1">
-          <p className="text-[11px] font-black text-violet-600">Ravaj Admin</p>
-          <h1 className="truncate text-base font-black text-slate-950 sm:text-lg">{activeTitle}</h1>
+        <div className="min-w-0 shrink-0 sm:min-w-[180px]">
+          <p className="text-[11px] font-bold text-slate-400">{activeGroup}</p>
+          <p className="truncate text-sm font-black text-slate-950 sm:text-base">{activeRoute?.title ?? "مرکز عملیات"}</p>
         </div>
 
-        <label className="relative hidden min-w-0 flex-[0_1_460px] md:block">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-          <input className="admin-search-input" placeholder="جستجوی سراسری: user_id، product_id، campaign_id، tracking..." />
-        </label>
-
-        <div className="hidden items-center gap-2 xl:flex">
-          <span className="inline-flex h-9 items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-3 text-xs font-black text-emerald-700">
-            <span className="h-2 w-2 rounded-full bg-emerald-500" /> سرویس ادمین فعال
-          </span>
-          <span className="inline-flex h-9 items-center gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-3 text-xs font-black text-amber-700">
-            Audit فعال
-          </span>
+        <div className="hidden min-w-0 flex-1 justify-center md:flex">
+          <AdminQuickSearch routes={routes} />
         </div>
 
-        <button className="grid h-10 w-10 place-items-center rounded-2xl border border-slate-200 bg-white text-slate-600 shadow-sm">
-          <Bell className="h-5 w-5" />
-        </button>
-        <button className="hidden h-10 items-center gap-2 rounded-2xl border border-slate-200 bg-white px-3 text-sm font-black text-slate-700 shadow-sm sm:flex">
-          <UserCircle className="h-5 w-5 text-violet-700" /> <span className="max-w-[150px] truncate">{admin.name ?? admin.email}</span><span className="rounded-full bg-violet-50 px-2 py-0.5 text-[10px] text-violet-700">{admin.role}</span>
-          <ChevronDown className="h-4 w-4 text-slate-400" />
-        </button>
+        <div className="mr-auto flex min-w-0 items-center gap-2 rounded-xl border border-slate-200 bg-white px-2 py-1.5">
+          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-violet-100 text-xs font-black text-violet-800" aria-hidden="true">{initials}</span>
+          <div className="hidden min-w-0 sm:block">
+            <p className="max-w-[160px] truncate text-xs font-black text-slate-800">{displayName}</p>
+            <p className="mt-0.5 text-[10px] font-bold text-slate-400">{admin.role}</p>
+          </div>
+        </div>
       </div>
     </header>
   );
 }
 
-function DesktopSidebar({ compact, pathname, routes, onCompact }: { compact: boolean; pathname: string; routes: typeof adminRoutes; onCompact: () => void }) {
+function AdminQuickSearch({ routes }: { routes: AdminRouteConfig[] }) {
+  const resultListId = useId();
+  const [query, setQuery] = useState("");
+  const [focused, setFocused] = useState(false);
+  const normalized = query.trim().toLocaleLowerCase("fa");
+  const matches = useMemo(() => {
+    if (!normalized) return [];
+    return routes.filter((route) => [route.title, route.description, route.group, route.badge ?? ""].join(" ").toLocaleLowerCase("fa").includes(normalized)).slice(0, 6);
+  }, [normalized, routes]);
+
+  function goToFirst() {
+    const first = matches[0];
+    if (first) window.location.assign(`/admin/${first.slug}`);
+  }
+
   return (
-    <aside className={cn("sticky top-0 hidden h-screen shrink-0 overflow-hidden border-l border-slate-200/75 bg-white/94 shadow-[0_18px_60px_rgba(15,23,42,0.06)] backdrop-blur-xl transition-all lg:flex lg:flex-col", compact ? "w-[84px]" : "w-[284px]")}> 
-      <div className="flex h-[78px] items-center justify-between border-b border-slate-100 px-4">
+    <div className="relative w-full max-w-[520px]" onFocus={() => setFocused(true)} onBlur={() => window.setTimeout(() => setFocused(false), 120)}>
+      <Search className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+      <input
+        value={query}
+        onChange={(event) => setQuery(event.target.value)}
+        type="search"
+        autoComplete="off"
+        onKeyDown={(event) => { if (event.key === "Enter") goToFirst(); if (event.key === "Escape") setQuery(""); }}
+        className="admin-nav-search"
+        placeholder="جستجو در بخش‌های پنل…"
+        aria-label="جستجو در بخش‌های پنل ادمین"
+        aria-controls={resultListId}
+        aria-expanded={focused && Boolean(normalized)}
+      />
+      {focused && normalized ? (
+        <div id={resultListId} className="admin-scrollbar absolute inset-x-0 top-[calc(100%+8px)] z-50 max-h-[min(24rem,calc(100dvh-10rem))] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-1.5 shadow-[0_24px_70px_rgba(15,23,42,0.16)]">
+          {matches.length ? matches.map((route) => (
+            <Link key={route.slug} href={`/admin/${route.slug}`} onClick={() => setQuery("")} className="group flex min-h-12 items-center gap-3 rounded-xl px-3 py-2.5 text-right transition-colors hover:bg-slate-50">
+              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-slate-100 text-slate-600 transition-colors group-hover:bg-violet-100 group-hover:text-violet-700"><RouteGlyph route={route} /></span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-black text-slate-800">{route.title}</span>
+                <span className="mt-0.5 block truncate text-[11px] font-bold text-slate-400">{route.group}</span>
+              </span>
+              <ChevronLeft className="h-4 w-4 shrink-0 text-slate-300" />
+            </Link>
+          )) : (
+            <div className="px-3 py-5 text-center text-xs font-bold text-slate-500">بخشی با این عبارت پیدا نشد.</div>
+          )}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function DesktopSidebar({ compact, pathname, routes, onCompact }: { compact: boolean; pathname: string; routes: AdminRouteConfig[]; onCompact: () => void }) {
+  return (
+    <aside className={cn("sticky top-0 hidden h-dvh shrink-0 overflow-hidden border-l border-slate-800 bg-slate-950 text-white lg:flex lg:flex-col", compact ? "w-[76px]" : "w-[272px]")}> 
+      <div className={cn("flex min-h-[72px] items-center border-b border-white/10", compact ? "justify-center px-2" : "justify-between px-4")}>
         <Brand compact={compact} />
-        {!compact ? <button onClick={onCompact} className="rounded-xl border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-black text-slate-500">فشرده</button> : null}
+        {!compact ? (
+          <button type="button" onClick={onCompact} aria-label="فشرده کردن منو" className="grid h-10 w-10 place-items-center rounded-xl text-slate-400 transition-colors hover:bg-white/10 hover:text-white">
+            <ChevronRight className="h-5 w-5" />
+          </button>
+        ) : null}
       </div>
       <SidebarNav pathname={pathname} compact={compact} routes={routes} />
-      <div className="mt-auto space-y-2 border-t border-slate-100 p-3">
+      <div className="mt-auto space-y-2 border-t border-white/10 p-3">
         {compact ? (
-          <button onClick={onCompact} className="grid h-11 w-full place-items-center rounded-2xl bg-violet-50 text-violet-700"><Menu className="h-5 w-5" /></button>
-        ) : (
-          <div className="rounded-3xl border border-violet-100 bg-gradient-to-br from-violet-50 to-white p-3">
-            <p className="text-xs font-black text-violet-700">مرکز عملیات</p>
-            <p className="mt-1 text-[11px] font-bold leading-5 text-slate-500">مدیریت روزانه محتوا، کاربران، وضعیت‌ها و رخدادهای حساس از همین پنل انجام می‌شود.</p>
-          </div>
-        )}
+          <button type="button" onClick={onCompact} aria-label="باز کردن منو" className="grid h-11 w-full place-items-center rounded-xl text-slate-300 transition-colors hover:bg-white/10 hover:text-white"><ChevronLeft className="h-5 w-5" /></button>
+        ) : null}
         <AdminLogoutButton compact={compact} />
       </div>
     </aside>
@@ -140,63 +259,86 @@ function DesktopSidebar({ compact, pathname, routes, onCompact }: { compact: boo
 
 function Brand({ compact }: { compact: boolean }) {
   return (
-    <Link href="/admin" className="flex min-w-0 items-center gap-3">
-      <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-violet-700 to-fuchsia-500 text-lg font-black text-white shadow-lg shadow-violet-200">ر</div>
+    <Link href="/admin" aria-label="صفحه اصلی پنل ادمین" className={cn("flex min-w-0 items-center", compact ? "justify-center" : "gap-3")}>
+      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-violet-600 text-base font-black text-white shadow-[0_8px_24px_rgba(124,58,237,0.28)]">ر</span>
       {!compact ? (
-        <div className="min-w-0">
-          <p className="text-base font-black text-slate-950">رواج ادمین</p>
-          <p className="text-[11px] font-bold text-slate-400">Command Center</p>
-        </div>
+        <span className="min-w-0">
+          <span className="block text-sm font-black text-white">مدیریت رواج</span>
+          <span className="mt-0.5 block text-[10px] font-bold text-slate-500">پنل عملیات و کنترل</span>
+        </span>
       ) : null}
     </Link>
   );
 }
 
-function SidebarNav({ pathname, compact, routes, onNavigate }: { pathname: string; compact: boolean; routes: typeof adminRoutes; onNavigate?: () => void }) {
+function SidebarNav({ pathname, compact, routes, onNavigate }: { pathname: string; compact: boolean; routes: AdminRouteConfig[]; onNavigate?: () => void }) {
+  const [groupOverrides, setGroupOverrides] = useState<Record<string, boolean>>({});
+
   return (
-    <nav className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
-      <Link onClick={onNavigate} href="/admin" className={cn("mb-2 flex h-11 items-center gap-3 rounded-2xl px-3 text-sm font-black transition", pathname === "/admin" ? "bg-violet-700 text-white shadow-lg shadow-violet-100" : "text-slate-700 hover:bg-slate-100")}> 
+    <nav className="admin-scrollbar min-h-0 flex-1 overflow-y-auto px-2.5 py-3" aria-label="ناوبری پنل مدیریت">
+      <Link
+        onClick={onNavigate}
+        href="/admin"
+        aria-current={pathname === "/admin" ? "page" : undefined}
+        title="مرکز عملیات"
+        aria-label={compact ? "مرکز عملیات" : undefined}
+        className={cn("mb-3 flex min-h-11 items-center rounded-xl text-sm font-black transition-colors", compact ? "justify-center px-2" : "gap-3 px-3", pathname === "/admin" ? "bg-violet-600 text-white" : "text-slate-300 hover:bg-white/[0.08] hover:text-white")}
+      >
         <LayoutDashboard className="h-5 w-5 shrink-0" />
-        {!compact ? <span>داشبورد عملیات</span> : null}
+        {!compact ? <span>مرکز عملیات</span> : null}
       </Link>
-      {menuGroups.map((group) => {
+
+      {menuGroups.map((group, groupIndex) => {
         const groupRoutes = routes.filter((route) => route.group === group);
         if (!groupRoutes.length) return null;
-        const routesInGroup = groupRoutes;
-        const activeInGroup = routesInGroup.some((route) => pathname === `/admin/${route.slug}` || pathname.startsWith(`/admin/${route.slug}/`));
+        const MetaIcon = groupMeta[group]?.icon ?? FileText;
+        const activeInGroup = groupRoutes.some((route) => pathname === `/admin/${route.slug}` || pathname.startsWith(`/admin/${route.slug}/`));
+        const expanded = compact || activeInGroup || (groupOverrides[group] ?? group === "عملیات");
         return (
-          <div key={group} className="mb-3">
+          <div key={group} className={cn("pb-2", groupIndex > 0 && "border-t border-white/[0.07] pt-2")}>
             {!compact ? (
-              <div className="mb-1 flex items-center justify-between px-2">
-                <p className={cn("flex items-center gap-2 text-[11px] font-black", activeInGroup ? "text-violet-700" : "text-slate-400")}>{groupMeta[group]?.icon}{group}</p>
-                <span className="text-[10px] font-black text-slate-300">{routesInGroup.length}</span>
+              <button
+                type="button"
+                aria-expanded={expanded}
+                disabled={activeInGroup}
+                title={activeInGroup ? "گروه فعال" : expanded ? "بستن گروه" : "باز کردن گروه"}
+                onClick={() => setGroupOverrides((current) => ({ ...current, [group]: !expanded }))}
+                className={cn("mb-1 flex min-h-9 w-full items-center gap-2 rounded-lg px-2.5 text-right transition-colors hover:bg-white/[0.06] disabled:cursor-default", activeInGroup ? "text-violet-200" : "text-slate-500 hover:text-slate-300")}
+              >
+                <MetaIcon className="h-3.5 w-3.5 shrink-0" />
+                <span className="min-w-0 flex-1 text-[10px] font-black uppercase tracking-wide">{group}</span>
+                <span className="text-[10px] font-bold text-slate-600">{groupRoutes.length}</span>
+                <ChevronDown className={cn("h-3.5 w-3.5 shrink-0 transition-transform duration-150", expanded && "rotate-180")} />
+              </button>
+            ) : null}
+            {expanded ? (
+              <div className="space-y-1">
+                {groupRoutes.map((route) => {
+                  const href = `/admin/${route.slug}`;
+                  const active = pathname === href || pathname.startsWith(`${href}/`);
+                  return (
+                    <Link
+                      key={route.slug}
+                      href={href}
+                      onClick={onNavigate}
+                      aria-current={active ? "page" : undefined}
+                      title={route.title}
+                      aria-label={compact ? route.title : undefined}
+                      className={cn(
+                        "group relative flex min-h-10 items-center rounded-xl text-sm font-bold transition-colors",
+                        compact ? "justify-center px-2" : "gap-3 px-3",
+                        active ? "bg-white/10 text-white" : "text-slate-400 hover:bg-white/[0.06] hover:text-slate-100",
+                      )}
+                    >
+                      {active ? <span className="absolute inset-y-2 right-0 w-0.5 rounded-full bg-violet-400" /> : null}
+                      <span className={cn("grid h-7 w-7 shrink-0 place-items-center rounded-lg transition-colors", active ? "bg-violet-500/20 text-violet-200" : "text-slate-500 group-hover:text-slate-300")}><RouteGlyph route={route} /></span>
+                      {!compact ? <span className="min-w-0 flex-1 truncate">{route.title}</span> : null}
+                      {!compact && route.badge ? <span className="rounded-md bg-white/[0.08] px-1.5 py-0.5 text-[9px] font-black text-slate-400">{route.badge}</span> : null}
+                    </Link>
+                  );
+                })}
               </div>
             ) : null}
-            <div className="space-y-1">
-              {routesInGroup.map((route) => {
-                const href = `/admin/${route.slug}`;
-                const active = pathname === href || pathname.startsWith(`${href}/`);
-                return (
-                  <Link
-                    key={route.slug}
-                    href={href}
-                    onClick={onNavigate}
-                    title={route.title}
-                    className={cn(
-                      "group flex min-h-10 items-center gap-3 rounded-2xl px-3 py-2 text-sm font-black transition",
-                      active ? "bg-violet-50 text-violet-800 ring-1 ring-violet-100" : "text-slate-600 hover:bg-slate-50 hover:text-slate-950",
-                      compact && "justify-center px-2"
-                    )}
-                  >
-                    <span className={cn("grid h-7 w-7 shrink-0 place-items-center rounded-xl text-[11px]", active ? "bg-violet-700 text-white" : "bg-slate-100 text-slate-500 group-hover:bg-white")}>{route.title.slice(0, 1)}</span>
-                    {!compact ? (
-                      <span className="min-w-0 flex-1 truncate">{route.title}</span>
-                    ) : null}
-                    {!compact && route.badge ? <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] text-slate-500">{route.badge}</span> : null}
-                  </Link>
-                );
-              })}
-            </div>
           </div>
         );
       })}
@@ -204,20 +346,14 @@ function SidebarNav({ pathname, compact, routes, onNavigate }: { pathname: strin
   );
 }
 
-
 function AdminLogoutButton({ compact = false }: { compact?: boolean }) {
   const [status, setStatus] = useState<"idle" | "loading" | "error">("idle");
 
   async function handleLogout() {
     if (status === "loading") return;
     setStatus("loading");
-
     try {
-      const response = await fetch("/api/admin/auth/logout", {
-        method: "POST",
-        credentials: "include",
-        headers: { Accept: "application/json" },
-      });
+      const response = await fetch("/api/admin/auth/logout", { method: "POST", credentials: "include", headers: { Accept: "application/json" } });
       const payload = (await response.json().catch(() => null)) as { redirectTo?: string } | null;
       if (!response.ok) throw new Error("ADMIN_LOGOUT_FAILED");
       window.location.assign(payload?.redirectTo ?? "/admin/login");
@@ -226,8 +362,7 @@ function AdminLogoutButton({ compact = false }: { compact?: boolean }) {
     }
   }
 
-  const label = status === "loading" ? "در حال خروج..." : status === "error" ? "تلاش دوباره برای خروج" : "خروج از حساب";
-
+  const label = status === "loading" ? "در حال خروج…" : status === "error" ? "تلاش دوباره" : "خروج از حساب";
   return (
     <button
       type="button"
@@ -235,17 +370,9 @@ function AdminLogoutButton({ compact = false }: { compact?: boolean }) {
       disabled={status === "loading"}
       title={label}
       aria-label={label}
-      className={cn(
-        "group flex h-11 w-full items-center gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-3 text-sm font-black text-rose-700 transition hover:border-rose-300 hover:bg-rose-100 hover:text-rose-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-70",
-        compact && "justify-center px-2",
-        status === "error" && "border-red-300 bg-red-50 text-red-700"
-      )}
+      className={cn("flex h-11 w-full items-center rounded-xl text-sm font-black text-rose-300 transition-colors hover:bg-rose-500/10 hover:text-rose-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 disabled:cursor-wait disabled:opacity-60", compact ? "justify-center px-2" : "gap-3 px-3")}
     >
-      {status === "loading" ? (
-        <LoaderCircle className="h-5 w-5 shrink-0 animate-spin" />
-      ) : (
-        <LogOut className="h-5 w-5 shrink-0 transition-transform group-hover:-translate-x-0.5" />
-      )}
+      <LogOut className="h-5 w-5 shrink-0" />
       {!compact ? <span className="min-w-0 flex-1 truncate text-right">{label}</span> : null}
     </button>
   );

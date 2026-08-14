@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { KeyRound, Loader2, LockKeyhole, Mail, ShieldCheck } from "lucide-react";
+import { CheckCircle2, Eye, EyeOff, KeyRound, Loader2, LockKeyhole, Mail, ShieldCheck } from "lucide-react";
 import {
   ADMIN_EMAIL_CODE_SESSION_KEY,
   clearPendingEmailCodeSession,
@@ -14,6 +14,7 @@ import { toEnglishDigits } from "@/lib/auth/phone";
 export default function AdminLoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [challengeId, setChallengeId] = useState("");
   const [mfaCode, setMfaCode] = useState("");
   const [loading, setLoading] = useState(false);
@@ -27,7 +28,6 @@ export default function AdminLoginPage() {
       if (pending) clearPendingEmailCodeSession(ADMIN_EMAIL_CODE_SESSION_KEY);
       return;
     }
-
     queueMicrotask(() => {
       setEmail(pending.email);
       setChallengeId(pending.challengeId ?? "");
@@ -42,9 +42,7 @@ export default function AdminLoginPage() {
     return () => window.clearInterval(timer);
   }, [challengeId, mfaExpiresAt]);
 
-  const mfaSecondsLeft = mfaExpiresAt
-    ? Math.max(0, Math.ceil((mfaExpiresAt - clock) / 1_000))
-    : 0;
+  const mfaSecondsLeft = mfaExpiresAt ? Math.max(0, Math.ceil((mfaExpiresAt - clock) / 1_000)) : 0;
 
   async function submit() {
     if (!challengeId && (!email || !password)) {
@@ -97,91 +95,79 @@ export default function AdminLoginPage() {
   }
 
   return (
-    <main dir="rtl" className="grid min-h-dvh place-items-center bg-slate-50 px-4">
-      <section className="w-full max-w-sm rounded-3xl border border-slate-200 bg-white p-7 shadow-xl">
-        <div className="mb-6 text-center">
-          <div className="mx-auto mb-3 grid h-14 w-14 place-items-center rounded-2xl bg-violet-50 text-violet-700">
-            <ShieldCheck className="h-7 w-7" />
-          </div>
-          <h1 className="text-xl font-black text-slate-900">{challengeId ? "تایید دومرحله‌ای" : "ورود مدیریت رواج"}</h1>
-          <p className="mt-1 text-xs font-bold text-slate-500">{challengeId ? `کد ارسال‌شده به ${email || "ایمیل مدیر"} را وارد کنید.` : "این بخش فقط برای ادمین‌هاست."}</p>
-          {challengeId && mfaSecondsLeft > 0 ? (
-            <p dir="ltr" className="mt-2 text-xs font-black text-violet-700">
-              {Math.floor(mfaSecondsLeft / 60)}:{String(mfaSecondsLeft % 60).padStart(2, "0")}
-            </p>
-          ) : null}
-        </div>
-
-        {challengeId ? (
-          <>
-            <label className="mb-1.5 block text-sm font-extrabold text-slate-700">کد ۶ رقمی</label>
-            <div className="mb-5 flex h-12 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 focus-within:border-violet-400">
-              <KeyRound className="h-5 w-5 shrink-0 text-slate-400" />
-              <input
-                dir="ltr"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                maxLength={6}
-                value={mfaCode}
-                onChange={(e) => { setMfaCode(toEnglishDigits(e.target.value).replace(/\D/g, "").slice(0, 6)); if (error) setError(""); }}
-                onKeyDown={(e) => { if (e.key === "Enter") submit(); }}
-                placeholder="123456"
-                className="w-full bg-transparent text-center text-lg font-black tracking-[0.35em] text-slate-800 outline-none"
-              />
+    <main dir="rtl" className="admin-auth-surface grid min-h-dvh place-items-center px-4 py-8 sm:px-6">
+      <section className="grid w-full max-w-[920px] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_28px_90px_rgba(15,23,42,0.12)] lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="order-2 p-6 sm:p-8 lg:order-1 lg:p-10">
+          <div className="mb-7">
+            <div className="mb-4 flex items-center gap-3 lg:hidden">
+              <span className="grid h-10 w-10 place-items-center rounded-xl bg-violet-700 text-base font-black text-white">ر</span>
+              <div><p className="text-sm font-black text-slate-900">مدیریت رواج</p><p className="text-[11px] font-bold text-slate-400">پنل عملیات و کنترل</p></div>
             </div>
-          </>
-        ) : (
-          <>
-        <label className="mb-1.5 block text-sm font-extrabold text-slate-700">ایمیل</label>
-        <div className="mb-4 flex h-12 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 focus-within:border-violet-400">
-          <Mail className="h-5 w-5 shrink-0 text-slate-400" />
-          <input
-            dir="ltr"
-            type="email"
-            value={email}
-            onChange={(e) => { setEmail(e.target.value); if (error) setError(""); }}
-            placeholder="admin@ravaj.local"
-            className="w-full bg-transparent text-left text-sm font-bold text-slate-800 outline-none"
-          />
-        </div>
-        <label className="mb-1.5 block text-sm font-extrabold text-slate-700">رمز عبور</label>
-        <div className="mb-5 flex h-12 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 focus-within:border-violet-400">
-          <LockKeyhole className="h-5 w-5 shrink-0 text-slate-400" />
-          <input
-            dir="ltr"
-            type="password"
-            value={password}
-            onChange={(e) => { setPassword(e.target.value); if (error) setError(""); }}
-            onKeyDown={(e) => { if (e.key === "Enter") submit(); }}
-            placeholder="••••••••"
-            className="w-full bg-transparent text-left text-sm font-bold text-slate-800 outline-none"
-          />
-        </div>
-          </>
-        )}
-
-        <button
-          type="button"
-          onClick={submit}
-          disabled={loading || (Boolean(challengeId) && mfaSecondsLeft === 0)}
-          className="inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-violet-700 text-sm font-black text-white transition hover:bg-violet-800 disabled:opacity-60"
-        >
-          {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : null}
-          {challengeId ? "تایید و ورود" : "ورود به پنل"}
-        </button>
-
-        {challengeId ? (
-          <button type="button" onClick={() => { clearPendingEmailCodeSession(ADMIN_EMAIL_CODE_SESSION_KEY); setChallengeId(""); setMfaCode(""); setMfaExpiresAt(null); setError(""); }} className="mt-3 w-full cursor-pointer text-xs font-black text-slate-500 hover:text-violet-700">
-            بازگشت و ورود دوباره
-          </button>
-        ) : null}
-
-        {error ? (
-          <div className="mt-4 rounded-xl border border-rose-100 bg-rose-50 px-4 py-3 text-xs font-bold text-rose-600">
-            {error}
+            <p className="text-xs font-black text-violet-700">{challengeId ? "مرحله امنیتی" : "ورود مدیریت"}</p>
+            <h1 className="mt-2 text-2xl font-black tracking-tight text-slate-950">{challengeId ? "تأیید دومرحله‌ای" : "خوش آمدید"}</h1>
+            <p className="mt-2 max-w-md text-sm font-bold leading-7 text-slate-500">{challengeId ? `کد ۶ رقمی ارسال‌شده به ${email || "ایمیل مدیر"} را وارد کنید.` : "برای ورود به بخش مدیریت، از حساب ادمین خود استفاده کنید."}</p>
           </div>
-        ) : null}
+
+          {challengeId ? (
+            <div>
+              <div className="mb-2 flex items-center justify-between gap-3">
+                <label htmlFor="admin-mfa" className="text-sm font-black text-slate-700">کد ۶ رقمی</label>
+                {mfaSecondsLeft > 0 ? <span dir="ltr" className="rounded-lg bg-violet-50 px-2 py-1 text-xs font-black tabular-nums text-violet-700">{Math.floor(mfaSecondsLeft / 60)}:{String(mfaSecondsLeft % 60).padStart(2, "0")}</span> : null}
+              </div>
+              <div className="admin-auth-input-shell mb-5">
+                <KeyRound className="h-5 w-5 shrink-0 text-slate-400" />
+                <input id="admin-mfa" dir="ltr" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={mfaCode} onChange={(e) => { setMfaCode(toEnglishDigits(e.target.value).replace(/\D/g, "").slice(0, 6)); if (error) setError(""); }} onKeyDown={(e) => { if (e.key === "Enter") submit(); }} placeholder="123456" className="w-full bg-transparent text-center text-lg font-black tracking-[0.35em] text-slate-900 outline-none" />
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <label className="block" htmlFor="admin-email">
+                <span className="mb-1.5 block text-sm font-black text-slate-700">ایمیل</span>
+                <span className="admin-auth-input-shell">
+                  <Mail className="h-5 w-5 shrink-0 text-slate-400" />
+                  <input id="admin-email" dir="ltr" type="email" autoComplete="username" value={email} onChange={(e) => { setEmail(e.target.value); if (error) setError(""); }} placeholder="admin@example.com" className="w-full bg-transparent text-left text-sm font-bold text-slate-900 outline-none" />
+                </span>
+              </label>
+              <label className="block" htmlFor="admin-password">
+                <span className="mb-1.5 block text-sm font-black text-slate-700">رمز عبور</span>
+                <span className="admin-auth-input-shell">
+                  <LockKeyhole className="h-5 w-5 shrink-0 text-slate-400" />
+                  <input id="admin-password" dir="ltr" type={showPassword ? "text" : "password"} autoComplete="current-password" value={password} onChange={(e) => { setPassword(e.target.value); if (error) setError(""); }} onKeyDown={(e) => { if (e.key === "Enter") submit(); }} placeholder="••••••••" className="min-w-0 flex-1 bg-transparent text-left text-sm font-bold text-slate-900 outline-none" />
+                  <button type="button" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? "پنهان کردن رمز عبور" : "نمایش رمز عبور"} aria-pressed={showPassword} className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700">
+                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </span>
+              </label>
+            </div>
+          )}
+
+          {error ? <div role="alert" className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-bold leading-6 text-rose-700">{error}</div> : null}
+
+          <button type="button" onClick={submit} disabled={loading || (Boolean(challengeId) && mfaSecondsLeft === 0)} className="mt-5 inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-violet-700 text-sm font-black text-white transition-colors hover:bg-violet-800 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-100 disabled:cursor-not-allowed disabled:opacity-60">
+            {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <ShieldCheck className="h-5 w-5" />}
+            {challengeId ? "تأیید و ورود" : "ورود به پنل"}
+          </button>
+
+          {challengeId ? <button type="button" onClick={() => { clearPendingEmailCodeSession(ADMIN_EMAIL_CODE_SESSION_KEY); setChallengeId(""); setMfaCode(""); setMfaExpiresAt(null); setError(""); }} className="mt-3 h-11 w-full cursor-pointer rounded-xl text-xs font-black text-slate-500 transition-colors hover:bg-slate-50 hover:text-violet-700">بازگشت و ورود دوباره</button> : null}
+        </div>
+
+        <aside className="order-1 hidden bg-slate-950 p-8 text-white lg:flex lg:flex-col">
+          <div className="flex items-center gap-3">
+            <span className="grid h-11 w-11 place-items-center rounded-xl bg-violet-600 text-lg font-black">ر</span>
+            <div><p className="text-base font-black">مدیریت رواج</p><p className="mt-0.5 text-[11px] font-bold text-slate-500">پنل عملیات و کنترل</p></div>
+          </div>
+          <div className="my-auto space-y-4 py-10">
+            <SecurityPoint title="دسترسی محدود" description="فقط حساب‌های دارای نقش و مجوز معتبر به بخش‌های مرتبط دسترسی دارند." />
+            <SecurityPoint title="تأیید دومرحله‌ای" description="ورودهای حساس با کد امنیتی تکمیل می‌شوند." />
+            <SecurityPoint title="قابل پیگیری" description="عملیات مدیریتی مهم در گزارش ممیزی ثبت و قابل بررسی می‌مانند." />
+          </div>
+          <p className="text-[11px] font-bold leading-6 text-slate-500">این محیط برای عملیات داخلی رواج طراحی شده است.</p>
+        </aside>
       </section>
     </main>
   );
+}
+
+function SecurityPoint({ title, description }: { title: string; description: string }) {
+  return <div className="flex items-start gap-3"><span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-white/10 text-emerald-300"><CheckCircle2 className="h-4 w-4" /></span><div><p className="text-sm font-black text-white">{title}</p><p className="mt-1 text-xs font-bold leading-6 text-slate-400">{description}</p></div></div>;
 }

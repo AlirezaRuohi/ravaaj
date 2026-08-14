@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { CreditCard, Loader2, Plus, Save, ShieldCheck, Trash2, Users } from "lucide-react";
+import { Loader2, Plus, Save, ShieldCheck, Trash2, Users } from "lucide-react";
+import { PageHeader } from "./AdminPrimitives";
 
 type UserOption = { id: string; name: string | null; phone: string | null; email: string | null };
 type Gateway = {
@@ -113,28 +114,26 @@ export function PaymentGatewaysAdminClient() {
   }
 
   return (
-    <main dir="rtl" className="space-y-5">
-      <header className="rounded-3xl border border-violet-100 bg-gradient-to-l from-violet-700 to-indigo-700 p-6 text-white shadow-lg shadow-violet-100">
-        <div className="flex items-center gap-3"><CreditCard className="h-7 w-7" /><div><h1 className="text-2xl font-black">مدیریت درگاه‌های پرداخت</h1><p className="mt-1 text-sm font-bold text-violet-100">افزودن، فعال‌سازی و اولویت‌بندی درگاه‌هایی که کاربر هنگام پرداخت انتخاب می‌کند</p></div></div>
-      </header>
+    <div dir="rtl" className="space-y-5">
+      <PageHeader title="مدیریت درگاه‌های پرداخت" description="افزودن، فعال‌سازی و اولویت‌بندی درگاه‌هایی که کاربر هنگام پرداخت انتخاب می‌کند." badge="مالی حساس" />
 
       {message ? <p role="status" className="rounded-2xl border border-violet-100 bg-white px-4 py-3 text-sm font-black text-violet-700">{message}</p> : null}
 
       <section className="grid gap-5 xl:grid-cols-[0.85fr_1.15fr]">
         <div className="space-y-3">
-          <div className="flex items-center justify-between"><h2 className="font-black text-slate-900">درگاه‌های ثبت‌شده</h2><button type="button" onClick={() => setForm(EMPTY)} className="inline-flex items-center gap-2 rounded-xl bg-violet-50 px-3 py-2 text-xs font-black text-violet-700"><Plus className="h-4 w-4" />درگاه جدید</button></div>
-          {loading ? <div className="grid place-items-center rounded-3xl border border-slate-100 bg-white p-12"><Loader2 className="h-6 w-6 animate-spin text-violet-700" /></div> : gateways.length ? gateways.map((gateway) => (
-            <article key={gateway.id} className={`rounded-3xl border bg-white p-4 shadow-sm ${form.id === gateway.id ? "border-violet-400 ring-4 ring-violet-50" : "border-slate-100"}`}>
+          <div className="flex items-center justify-between"><h2 className="font-black text-slate-900">درگاه‌های ثبت‌شده</h2><button type="button" onClick={() => setForm(EMPTY)} className="inline-flex h-10 items-center gap-2 rounded-xl bg-violet-50 px-3 text-xs font-black text-violet-700 transition-colors hover:bg-violet-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500"><Plus className="h-4 w-4" />درگاه جدید</button></div>
+          {loading ? <div className="grid place-items-center rounded-2xl border border-slate-200 bg-white p-12"><Loader2 className="h-6 w-6 animate-spin text-violet-700" /></div> : gateways.length ? gateways.map((gateway) => (
+            <article key={gateway.id} className={`rounded-2xl border bg-white p-4 ${form.id === gateway.id ? "border-violet-300 ring-2 ring-violet-100" : "border-slate-200"}`}>
               <button type="button" onClick={() => setForm(fromGateway(gateway))} className="w-full text-right">
                 <div className="flex items-start justify-between gap-3"><div><p className="font-black text-slate-900">{gateway.displayName}</p><p className="mt-1 text-xs font-bold text-slate-400" dir="ltr">{gateway.key} · {gateway.provider}</p></div><span className={`rounded-full px-2.5 py-1 text-[11px] font-black ${gateway.active ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"}`}>{gateway.active ? "فعال" : "غیرفعال"}</span></div>
                 <div className="mt-3 flex flex-wrap gap-2 text-[11px] font-bold text-slate-500"><span className="rounded-lg bg-slate-50 px-2 py-1">{gateway.accessMode === "allowlist" ? `${gateway.allowedUsers.length} کاربر منتخب` : "همه کاربران واردشده"}</span><span className="rounded-lg bg-slate-50 px-2 py-1">{gateway._count.payments} پرداخت</span><span className="rounded-lg bg-amber-50 px-2 py-1 text-amber-700">{gateway.mode === "sandbox" ? "محیط توسعه" : "عملیاتی"}</span></div>
               </button>
               <button type="button" onClick={() => void remove(gateway)} className="mt-3 inline-flex items-center gap-1 text-xs font-black text-rose-600"><Trash2 className="h-4 w-4" />حذف/غیرفعال‌سازی</button>
             </article>
-          )) : <div className="rounded-3xl border border-dashed border-slate-200 bg-white p-8 text-center text-sm font-bold text-slate-400">درگاهی ثبت نشده است.</div>}
+          )) : <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-8 text-center text-sm font-bold text-slate-400">درگاهی ثبت نشده است.</div>}
         </div>
 
-        <section className="rounded-3xl border border-slate-100 bg-white p-5 shadow-sm">
+        <section className="rounded-2xl border border-slate-200 bg-white p-5">
           <div className="mb-5 flex items-center gap-2"><ShieldCheck className="h-5 w-5 text-violet-700" /><h2 className="font-black text-slate-900">{form.id ? "ویرایش درگاه" : "افزودن درگاه"}</h2></div>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="نام نمایشی"><input value={form.displayName} onChange={(event) => setForm({ ...form, displayName: event.target.value })} className="admin-gateway-input" placeholder="مثلاً زرین‌پال" /></Field>
@@ -150,11 +149,11 @@ export function PaymentGatewaysAdminClient() {
 
           <label className="mt-5 flex items-center gap-3 rounded-2xl border border-slate-100 bg-slate-50 px-4 py-3 text-sm font-black text-slate-700"><input type="checkbox" checked={form.active} disabled={form.provider !== "demo"} onChange={(event) => setForm({ ...form, active: event.target.checked })} className="accent-violet-700" />فعال و قابل نمایش به کاربران مجاز</label>
           {form.provider !== "demo" ? <p className="mt-2 text-xs font-bold leading-6 text-amber-700">این Provider ثبت می‌شود، اما تا زمان افزودن کلیدهای مرچنت و Adapter سرور قابل فعال‌سازی نیست. پس از آماده‌شدن Adapter، بدون تغییر صفحه پرداخت در فهرست کاربران نمایش داده می‌شود.</p> : null}
-          <button type="button" onClick={() => void save()} disabled={saving} className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-violet-700 px-5 py-3 text-sm font-black text-white transition hover:bg-violet-800 disabled:opacity-50">{saving ? <Loader2 className="h-5 w-5 animate-spin" /> : <Save className="h-5 w-5" />}ذخیره تنظیمات درگاه</button>
+          <button type="button" onClick={() => void save()} disabled={saving} className="mt-5 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-violet-700 px-5 text-sm font-black text-white transition-colors hover:bg-violet-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:ring-offset-2 disabled:opacity-50">{saving ? <Loader2 className="h-5 w-5 animate-spin" /> : <Save className="h-5 w-5" />}ذخیره تنظیمات درگاه</button>
         </section>
       </section>
       <style jsx global>{`.admin-gateway-input{height:44px;width:100%;border-radius:12px;border:1px solid #e2e8f0;background:#fff;padding:0 12px;font-size:13px;font-weight:700;outline:none}.admin-gateway-input:focus{border-color:#8b5cf6;box-shadow:0 0 0 4px #f5f3ff}`}</style>
-    </main>
+    </div>
   );
 }
 

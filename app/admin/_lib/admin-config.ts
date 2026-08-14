@@ -13,43 +13,43 @@ export type AdminRouteConfig = {
 };
 
 export const adminRoutes: AdminRouteConfig[] = [
-  { slug: "queues", entity: "reviewQueues", title: "صف‌های کاری", singular: "آیتم صف", description: "Assignment، SLA، Locking، Escalation و کارهای فوری", group: "عملیات", badge: "P0", primaryAction: "تخصیص آیتم" },
-  { slug: "products", entity: "products", title: "محصولات", singular: "محصول", description: "Review، رسانه، پرداخت خارج از رواج، تگ، اتصال و Audit", group: "موجودیت‌ها", badge: "Review", primaryAction: "ثبت محصول از طرف سازنده" },
+  { slug: "queues", entity: "reviewQueues", title: "صف‌های کاری", singular: "آیتم صف", description: "تخصیص مسئول، مهلت رسیدگی، قفل پرونده، ارجاع و کارهای فوری", group: "عملیات", badge: "P0", primaryAction: "تخصیص آیتم" },
+  { slug: "products", entity: "products", title: "محصولات", singular: "محصول", description: "بررسی انتشار، رسانه‌ها، پرداخت خارج از رواج، تگ‌ها، اتصال‌ها و سابقه تصمیم‌ها", group: "موجودیت‌ها", badge: "بررسی", primaryAction: "ثبت محصول از طرف سازنده" },
   { slug: "product-edits", entity: "productEditRequests", title: "درخواست ویرایش محتوا", singular: "درخواست ویرایش", description: "بررسی تغییرات محصولات، نیازها و همراهی‌های منتشرشده پیش از اعمال عمومی", group: "موجودیت‌ها", primaryAction: "بررسی Diff" },
   { slug: "media", entity: "mediaAssets", title: "رسانه‌ها", singular: "رسانه", description: "عکس، ویدیو، دمو، فایل و Evidence با Review مستقل", group: "موجودیت‌ها", primaryAction: "بررسی رسانه" },
-  { slug: "needs", entity: "needs", title: "نیازها و ایده‌ها", singular: "نیاز", description: "«کاش یکی می‌ساخت» — نیاز و ایده یکی هستند؛ ثبت، ادغام، سیگنال، مرحله ساخت و اتصال به محصول/کمپین", group: "موجودیت‌ها", primaryAction: "ثبت نیاز" },
+  { slug: "needs", entity: "needs", title: "نیازها", singular: "نیاز", description: "مسئله‌های واقعی کاربران، زمینه و تجربه مسئله، راه‌حل‌های فعلی، انتظار از راه‌حل، سیگنال‌ها و اتصال به محصول یا همراهی", group: "موجودیت‌ها", primaryAction: "ثبت نیاز" },
   { slug: "ideas", entity: "ideas", title: "ایده‌ها", singular: "ایده", description: "ایده‌های محصول، نمونه اولیه، مرحله ساخت، کامنت‌ها و اتصال به نیاز/همراهی", group: "موجودیت‌ها", primaryAction: "ثبت ایده به نام کاربر" },
-  { slug: "campaigns", entity: "campaigns", title: "کمپین‌ها", singular: "کمپین", description: "پاداش، پرداخت، همراهان، Milestone، Refund، تسویه و اعتماد", group: "موجودیت‌ها", badge: "مالی", primaryAction: "ثبت همراهی", critical: true },
+  { slug: "campaigns", entity: "campaigns", title: "همراهی‌ها", singular: "همراهی", description: "پاداش‌ها، پرداخت‌ها، همراهان، نقطه‌های عطف، بازپرداخت، تسویه و وضعیت اعتماد", group: "موجودیت‌ها", badge: "مالی", primaryAction: "ثبت همراهی", critical: true },
   { slug: "users", entity: "users", title: "کاربران", singular: "کاربر", description: "User 360، پرداخت‌ها، تیکت‌ها، نشان‌ها، محدودیت‌ها و عملیات نمایندگی‌شده", group: "موجودیت‌ها" },
   { slug: "creators", entity: "creators", title: "سازنده‌ها", singular: "سازنده", description: "Creator 360، احراز، مدارک، شبا، قرارداد، درآمد و سطح اعتماد", group: "موجودیت‌ها", critical: true },
-  { slug: "comments", entity: "comments", title: "کامنت و پاسخ", singular: "کامنت", description: "ثبت، ویرایش، حذف، Approve، Hide، Remove، Redact، Warn، تبدیل به تیکت و Audit", group: "اعتماد و پشتیبانی", badge: "جدید", primaryAction: "ثبت کامنت" },
-  { slug: "signals", entity: "signals", title: "سیگنال‌ها", singular: "سیگنال", description: "Want، Save، Follow، Tester Intent، حذف اثر جعلی و Anti-abuse", group: "اعتماد و پشتیبانی" },
+  { slug: "comments", entity: "comments", title: "کامنت و پاسخ", singular: "کامنت", description: "ثبت، ویرایش، تأیید، پنهان‌سازی، حذف، ویرایش امن، هشدار و تبدیل به تیکت", group: "اعتماد و پشتیبانی", badge: "جدید", primaryAction: "ثبت کامنت" },
+  { slug: "signals", entity: "signals", title: "سیگنال‌ها", singular: "سیگنال", description: "علاقه، ذخیره، دنبال‌کردن، تمایل به تست و شناسایی سیگنال‌های غیرواقعی", group: "اعتماد و پشتیبانی" },
   { slug: "messages", entity: "messageThreads", title: "پیام‌ها و درخواست خرید", singular: "پیام", description: "مشاهده محدود، Redaction، قفل مکالمه و پرداخت خارج از رواج", group: "اعتماد و پشتیبانی", critical: true },
   { slug: "tickets", entity: "tickets", title: "تیکت‌ها", singular: "تیکت", description: "ورودی، خروجی، SLA، نیاز به پاسخ، مدرک و پرونده مرتبط", group: "اعتماد و پشتیبانی" },
   { slug: "complaints", entity: "complaints", title: "شکایت و گزارش تخلف", singular: "شکایت", description: "Evidence، داوری داخلی، Enforcement، Refund و توقف تسویه", group: "اعتماد و پشتیبانی", badge: "SLA" },
-  { slug: "evidence", entity: "evidenceVault", title: "Evidence Vault", singular: "مدرک", description: "رسید، قرارداد، شبا، دمو، شکایت، Milestone و سطح محرمانگی", group: "اعتماد و پشتیبانی", critical: true },
-  { slug: "risks", entity: "riskFlags", title: "Trust & Safety", singular: "پرچم ریسک", description: "رفتار مشکوک، پرداخت خارج، رسانه مشکوک، Refund بالا و سازنده پرریسک", group: "اعتماد و پشتیبانی", badge: "Risk" },
-  { slug: "payments", entity: "payments", title: "پرداخت‌ها", singular: "پرداخت", description: "درگاه، وضعیت، Reconciliation، اثر روی کمپین و ریسک مالی", group: "مالی", critical: true },
+  { slug: "evidence", entity: "evidenceVault", title: "مخزن مدارک", singular: "مدرک", description: "رسید، قرارداد، شبا، دمو، شکایت، نقطه عطف و سطح محرمانگی", group: "اعتماد و پشتیبانی", critical: true },
+  { slug: "risks", entity: "riskFlags", title: "اعتماد و ایمنی", singular: "پرچم ریسک", description: "رفتار مشکوک، پرداخت خارج از رواج، رسانه مشکوک، بازپرداخت بالا و سازنده پرریسک", group: "اعتماد و پشتیبانی", badge: "ریسک" },
+  { slug: "payments", entity: "payments", title: "پرداخت‌ها", singular: "پرداخت", description: "درگاه، وضعیت، Reconciliation، اثر روی همراهی و ریسک مالی", group: "مالی", critical: true },
   { slug: "payment-gateways", entity: "systemSettings", title: "درگاه‌های پرداخت", singular: "درگاه", description: "فعال‌سازی Provider، دسترسی کاربران منتخب و ترتیب نمایش در پرداخت", group: "مالی", badge: "جدید", critical: true },
-  { slug: "manual-payments", entity: "manualPayments", title: "پرداخت دستی", singular: "پرداخت دستی", description: "کارت‌به‌کارت، رسید، شماره پیگیری، بررسی مالی و اثر روی کمپین", group: "مالی", badge: "P0", critical: true },
-  { slug: "refunds", entity: "refunds", title: "Refund و اعتبار", singular: "Refund", description: "کامل/جزئی، اعتبار دستی، دلیل، پاداش مصرف‌شده و اثر مالی", group: "مالی", critical: true },
+  { slug: "manual-payments", entity: "manualPayments", title: "پرداخت دستی", singular: "پرداخت دستی", description: "کارت‌به‌کارت، رسید، شماره پیگیری، بررسی مالی و اثر روی همراهی", group: "مالی", badge: "P0", critical: true },
+  { slug: "refunds", entity: "refunds", title: "بازپرداخت و اعتبار", singular: "بازپرداخت", description: "بازپرداخت کامل یا جزئی، اعتبار دستی، دلیل، پاداش مصرف‌شده و اثر مالی", group: "مالی", critical: true },
   { slug: "settlements", entity: "settlements", title: "تسویه‌ها", singular: "تسویه", description: "Milestone، توقف، پرداخت، برگشت، شبا، قرارداد و Ledger", group: "مالی", critical: true },
   { slug: "reconciliation", entity: "reconciliationCases", title: "مغایرت مالی", singular: "مغایرت", description: "matched، amount mismatch، duplicate و reconciliation case", group: "مالی", critical: true },
-  { slug: "ledger", entity: "ledgerEntries", title: "Ledger مالی", singular: "رکورد Ledger", description: "gross، fee، refund، hold، release، reverse و درآمد شناسایی‌شده", group: "مالی", critical: true },
+  { slug: "ledger", entity: "ledgerEntries", title: "دفتر مالی", singular: "رکورد مالی", description: "مبلغ ناخالص، کارمزد، بازپرداخت، نگهداشت، آزادسازی، برگشت و درآمد شناسایی‌شده", group: "مالی", critical: true },
   { slug: "communications", entity: "communicationCampaigns", title: "ارتباطات و ارسال جمعی", singular: "کمپین ارتباطی", description: "ایمیل، پیامک، اعلان، تیکت جمعی، سگمنت، قالب و گزارش ارسال", group: "رشد", primaryAction: "ساخت کمپین ارتباطی" },
   { slug: "badges", entity: "badges", title: "نشان‌ها و اعتبار", singular: "نشان", description: "اعطا، لغو، انقضا، توضیح اعتماد، نمایش عمومی و اثرسنجی", group: "رشد" },
   { slug: "tags", entity: "tags", title: "تگ‌ها", singular: "تگ", description: "تگ زمان‌دار، متناقض، اولویت کارت، گزارش اثر و Audit", group: "رشد" },
   { slug: "banners", entity: "banners", title: "بنرها", singular: "بنر", description: "جایگاه نمایش، CTA، سگمنت، زمان‌بندی، پیش‌نمایش و کلیک", group: "رشد" },
-  { slug: "today", entity: "todayItems", title: "صفحه امروز و لانچ", singular: "آیتم صفحه امروز", description: "انتخاب محصول/نیاز/ایده/کمپین، ترتیب، Preview و گزارش اثر", group: "رشد" },
+  { slug: "today", entity: "todayItems", title: "صفحه امروز و لانچ", singular: "آیتم صفحه امروز", description: "انتخاب محصول، نیاز، ایده یا همراهی، ترتیب نمایش، پیش‌نمایش و گزارش اثر", group: "رشد" },
   { slug: "weekly-discovery", entity: "todayItems", title: "جعبه کشف هفتگی", singular: "تنظیم جعبه کشف", description: "کنترل تعداد آیتم‌های قابل نمایش در صفحه عمومی جعبه کشف هفتگی و پیش‌نمایش رتبه‌بندی", group: "رشد", badge: "کنترل نمایش", primaryAction: "ذخیره تنظیم" },
-  { slug: "promotions", entity: "promotions", title: "پروموشن", singular: "پروموشن", description: "کد تخفیف/اعتبار، ظرفیت، بازه زمانی، محصول/کمپین مشمول و گزارش مصرف", group: "رشد" },
-  { slug: "approvals", entity: "approvals", title: "تأیید دوم", singular: "Approval", description: "Refund بالا، تغییر شبا، فعال‌سازی پرداخت، تسویه و پیام حساس", group: "سیستم", critical: true },
-  { slug: "audit", entity: "auditLogs", title: "Audit Log", singular: "لاگ", description: "قبل/بعد، دلیل، ادمین، IP، زمان، approval و hash chain ", group: "سیستم", critical: true },
-  { slug: "sensitive-logs", entity: "sensitiveViewLogs", title: "Sensitive View Log", singular: "لاگ مشاهده حساس", description: "مشاهده موبایل، شبا، قرارداد، رسید، Evidence و پیام خصوصی", group: "سیستم", critical: true },
+  { slug: "promotions", entity: "promotions", title: "پروموشن", singular: "پروموشن", description: "کد تخفیف/اعتبار، ظرفیت، بازه زمانی، محصول یا همراهی مشمول و گزارش مصرف", group: "رشد" },
+  { slug: "approvals", entity: "approvals", title: "تأیید دوم", singular: "درخواست تأیید", description: "بازپرداخت‌های حساس، تغییر شبا، فعال‌سازی پرداخت، تسویه و پیام‌های حساس", group: "سیستم", critical: true },
+  { slug: "audit", entity: "auditLogs", title: "گزارش ممیزی", singular: "رویداد ممیزی", description: "وضعیت قبل و بعد، دلیل، ادمین، IP، زمان، تأیید مرتبط و زنجیره صحت", group: "سیستم", critical: true },
+  { slug: "sensitive-logs", entity: "sensitiveViewLogs", title: "مشاهده‌های حساس", singular: "لاگ مشاهده حساس", description: "مشاهده موبایل، شبا، قرارداد، رسید، مدارک و پیام‌های خصوصی", group: "سیستم", critical: true },
   { slug: "roles", entity: "roles", title: "نقش‌ها و دسترسی‌ها", singular: "نقش", description: "RBAC، Permissionهای ریز، سقف مالی، scopes حساس و denied state", group: "سیستم" },
   { slug: "settings", entity: "systemSettings", title: "تنظیمات سیستم", singular: "تنظیم", description: "درگاه، پیامک، ایمیل، سقف‌ها، کارمزدها، قوانین، SLA و Feature Flag", group: "سیستم", critical: true },
   { slug: "reports", entity: "reports", title: "گزارش‌ساز", singular: "گزارش", description: "ستون، فیلتر، خروجی CSV/Excel/PDF، زمان‌بندی و دسترسی مالی", group: "سیستم" },
-  { slug: "incidents", entity: "incidents", title: "Incident Response", singular: "حادثه", description: "SEV1 تا SEV4، اقدام فوری، مالک تیم و وضعیت پیگیری", group: "سیستم", critical: true },
+  { slug: "incidents", entity: "incidents", title: "مدیریت رخداد", singular: "حادثه", description: "رخدادهای SEV1 تا SEV4، اقدام فوری، تیم مسئول و وضعیت پیگیری", group: "سیستم", critical: true },
 ];
 
 export const routeBySlug = Object.fromEntries(adminRoutes.map((route) => [route.slug, route])) as Record<string, AdminRouteConfig>;
@@ -58,7 +58,7 @@ export const routeByEntity = Object.fromEntries(adminRoutes.map((route) => [rout
 
 export const menuGroups = ["عملیات", "موجودیت‌ها", "مالی", "اعتماد و پشتیبانی", "رشد", "سیستم"] as const;
 
-export const detailTabs = ["خلاصه", "تصمیم", "اتصالات", "Evidence", "Timeline", "Audit"] as const;
+export const detailTabs = ["خلاصه", "تصمیم", "اتصالات", "مدارک", "تاریخچه", "ممیزی"] as const;
 
 // Generic admin-record adapters accept legacy JSON with schema-dependent keys.
 // The normalized domains use concrete Prisma payloads; this compatibility type
@@ -176,9 +176,9 @@ export const entityOperations: Partial<Record<EntityKind, AdminOperation[]>> = {
   needs: REVIEW_OPS,
   ideas: REVIEW_OPS,
   campaigns: [
-    { key: "approve", label: "تأیید کمپین", nextStatus: "approved", tone: "approve" },
+    { key: "approve", label: "تأیید همراهی", nextStatus: "approved", tone: "approve" },
     { key: "publish", label: "انتشار و فعال‌سازی", nextStatus: "published", tone: "approve" },
-    { key: "pause", label: "توقف کمپین", nextStatus: "paused", tone: "warn" },
+    { key: "pause", label: "توقف همراهی", nextStatus: "paused", tone: "warn" },
     { key: "reject", label: "رد", nextStatus: "rejected", tone: "reject", needsReason: true },
     { key: "delete", label: "حذف", tone: "reject", needsReason: true, destructive: true },
   ],
@@ -211,7 +211,7 @@ export const entityOperations: Partial<Record<EntityKind, AdminOperation[]>> = {
   ],
   manualPayments: [
     { key: "verify", label: "تأیید مالی", nextStatus: "verified", tone: "approve", needsReason: true },
-    { key: "link", label: "اتصال به کمپین", nextStatus: "linked_to_campaign", tone: "approve" },
+    { key: "link", label: "اتصال به همراهی", nextStatus: "linked_to_campaign", tone: "approve" },
     { key: "suspicious", label: "علامت مشکوک", nextStatus: "suspicious", tone: "reject", needsReason: true },
   ],
   reconciliationCases: [

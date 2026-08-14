@@ -1013,7 +1013,7 @@ function CaseDetail(props: {
 
   return (
     <Card className="overflow-hidden">
-      <div className="border-b border-slate-100 bg-gradient-to-l from-slate-50 to-white p-4 sm:p-5">
+      <div className="border-b border-slate-100 bg-slate-50 p-4 sm:p-5">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
           <div className="min-w-0">
             <div className="mb-2 flex flex-wrap items-center gap-2">

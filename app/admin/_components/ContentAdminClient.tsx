@@ -2042,7 +2042,7 @@ function EntityFallbackIcon({
     <div
       className={`grid h-24 place-items-center bg-gradient-to-br ${tone} text-white`}
     >
-      <div className="grid h-14 w-14 place-items-center rounded-3xl bg-white/18 shadow-[0_20px_50px_rgba(15,23,42,0.25)] ring-1 ring-white/25 backdrop-blur">
+      <div className="grid h-14 w-14 place-items-center rounded-2xl bg-white/18 shadow-[0_20px_50px_rgba(15,23,42,0.25)] ring-1 ring-white/25 backdrop-blur">
         <Icon className="h-7 w-7" />
       </div>
     </div>
@@ -2453,7 +2453,7 @@ function Editor({
 
   return (
     <Card className={cn(fullPage ? "overflow-visible" : "admin-right-rail overflow-hidden")}>
-      <div className="border-b border-slate-100 bg-gradient-to-l from-violet-50 via-white to-white p-4">
+      <div className="border-b border-slate-100 bg-slate-50 p-4">
         <div className="flex items-start justify-between gap-3">
           <div>
             <p className="text-xs font-black text-violet-700">
@@ -2492,7 +2492,7 @@ function Editor({
 
       <div className={cn("space-y-5 p-4", fullPage ? "" : "max-h-[calc(100dvh-190px)] overflow-y-auto admin-scrollbar")}>
         <Section title="مالک و وضعیت">
-          <div className="mb-3 flex items-center gap-3 rounded-3xl bg-slate-50 p-3 ring-1 ring-slate-100">
+          <div className="mb-3 flex items-center gap-3 rounded-2xl bg-slate-50 p-3 ring-1 ring-slate-100">
             <UserAvatar
               avatar={displayedOwnerAvatar}
               name={draft.ownerName || selectedOwner?.label}
@@ -2632,7 +2632,7 @@ function Editor({
 
         <Section title="رسانه‌ها: تصویر و ویدیو">
           <div className="grid gap-3 md:grid-cols-[120px_1fr]">
-            <div className="relative overflow-hidden rounded-3xl bg-slate-100 ring-1 ring-slate-100">
+            <div className="relative overflow-hidden rounded-2xl bg-slate-100 ring-1 ring-slate-100">
               {draft.coverImage ? (
                 <RuntimeImage
                   src={draft.coverImage}
@@ -2674,7 +2674,7 @@ function Editor({
               </div>
               <p className="text-[11px] font-bold leading-5 text-slate-400">آدرس خام کاور در حالت عادی نمایش داده نمی‌شود. برای تصویر خارجی، «تنظیم URL کاور» را باز کن.</p>
               {manualCoverOpen ? (
-                <div className="rounded-3xl bg-slate-50 p-3 ring-1 ring-slate-100">
+                <div className="rounded-2xl bg-slate-50 p-3 ring-1 ring-slate-100">
                   <Field label="URL کاور برای ویرایش دستی" hint="می‌تواند Blob، CDN یا لینک مستقیم تصویر از سرویس دیگر باشد.">
                     <TextInput
                       value={draft.coverImage}
@@ -2687,7 +2687,7 @@ function Editor({
             </div>
           </div>
 
-          <div className="mt-4 space-y-3 rounded-3xl bg-slate-50 p-3 ring-1 ring-slate-100">
+          <div className="mt-4 space-y-3 rounded-2xl bg-slate-50 p-3 ring-1 ring-slate-100">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs font-black text-slate-600">
                 گالری تصاویر ({draft.gallery.length})
@@ -2714,7 +2714,7 @@ function Editor({
               </div>
             </div>
             {manualGalleryOpen ? (
-              <div className="rounded-3xl bg-white p-3 ring-1 ring-slate-100">
+              <div className="rounded-2xl bg-white p-3 ring-1 ring-slate-100">
                 <Field label="URL تصاویر گالری" hint="برای چند تصویر، URLها را با کاما یا خط جدید جدا کن. لینک خارجی، CDN یا Blob قابل قبول است.">
                   <TextArea
                     value={manualGalleryUrls}
@@ -2757,7 +2757,7 @@ function Editor({
             </div>
           </div>
 
-          <div className="mt-4 space-y-3 rounded-3xl bg-slate-950/95 p-3 ring-1 ring-slate-900/10">
+          <div className="mt-4 space-y-3 rounded-2xl bg-slate-950/95 p-3 ring-1 ring-slate-900/10">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <p className="text-xs font-black text-white">ویدیوی معرفی</p>
@@ -2796,7 +2796,7 @@ function Editor({
               title={draft.title || copy.emptyTitle}
             />
             {manualVideoOpen ? (
-              <div className="rounded-3xl bg-white p-3 ring-1 ring-slate-100">
+              <div className="rounded-2xl bg-white p-3 ring-1 ring-slate-100">
                 <Field
                   label="آدرس ویدیو برای ویرایش دستی"
                   hint="برای پخش مستقیم، فایل MP4 یا WEBM وارد کن."
@@ -2890,7 +2890,7 @@ function ContentVideoPlayer({ src, title }: { src?: string; title: string }) {
 
   if (!src)
     return (
-      <div className="rounded-3xl border border-dashed border-white/15 bg-white/5 p-5 text-center text-xs font-black leading-6 text-slate-400">
+      <div className="rounded-2xl border border-dashed border-white/15 bg-white/5 p-5 text-center text-xs font-black leading-6 text-slate-400">
         هنوز ویدیویی ثبت نشده است.
       </div>
     );

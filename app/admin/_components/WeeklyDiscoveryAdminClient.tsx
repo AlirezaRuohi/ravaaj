@@ -203,13 +203,13 @@ export function WeeklyDiscoveryAdminClient() {
 
       <div className="grid gap-4 xl:grid-cols-[420px_minmax(0,1fr)]">
         <Card className="overflow-hidden">
-          <div className="border-b border-slate-100 bg-gradient-to-l from-violet-50 to-white p-5">
+          <div className="border-b border-slate-100 bg-slate-50 p-4 sm:p-5">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-base font-black text-slate-950">تنظیم تعداد نمایش</p>
                 <p className="mt-1 text-xs font-bold leading-6 text-slate-500">عدد را وارد کن یا از گزینه‌های سریع استفاده کن. صفحه عمومی فقط همین تعداد آیتم اول را نشان می‌دهد.</p>
               </div>
-              <Badge tone="violet">Audit فعال</Badge>
+              <Badge tone="violet">قابل پیگیری</Badge>
             </div>
           </div>
 
@@ -221,7 +221,7 @@ export function WeeklyDiscoveryAdminClient() {
                 inputMode="numeric"
                 value={limit}
                 onChange={(event) => setLimit(event.target.value)}
-                className="h-14 w-full rounded-3xl border border-slate-200 bg-white px-4 text-center text-2xl font-black text-slate-950 outline-none transition focus:border-violet-400 focus:ring-4 focus:ring-violet-100"
+                className="h-12 w-full rounded-xl border border-slate-200 bg-white px-4 text-center text-2xl font-black text-slate-950 outline-none transition focus:border-violet-400 focus:ring-4 focus:ring-violet-100"
                 placeholder="10"
               />
               <span className="mt-2 block text-[11px] font-bold leading-5 text-slate-400">حد مجاز: ۱ تا {fa(MAX_LIMIT)} آیتم. اگر عدد بزرگ‌تر از کاندیدها باشد، فقط همان کاندیدهای موجود نمایش داده می‌شوند.</span>
@@ -255,7 +255,7 @@ export function WeeklyDiscoveryAdminClient() {
                 value={note}
                 onChange={(event) => setNote(event.target.value)}
                 rows={4}
-                className="w-full resize-none rounded-3xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-bold leading-7 text-slate-700 outline-none transition focus:border-violet-400 focus:bg-white focus:ring-4 focus:ring-violet-100"
+                className="w-full resize-none rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-bold leading-7 text-slate-700 outline-none transition focus:border-violet-400 focus:bg-white focus:ring-4 focus:ring-violet-100"
                 placeholder="مثلاً: برای کمپین هفته، فقط ۱۰ آیتم اول نمایش داده شود."
               />
             </label>
@@ -265,7 +265,7 @@ export function WeeklyDiscoveryAdminClient() {
             </Button>
 
             {settings?.updatedAt ? (
-              <div className="rounded-3xl bg-slate-50 p-3 text-xs font-bold leading-6 text-slate-500">
+              <div className="rounded-2xl bg-slate-50 p-3 text-xs font-bold leading-6 text-slate-500">
                 آخرین تغییر: <span dir="ltr" className="font-black text-slate-700">{settings.updatedAt}</span>
                 {settings.updatedBy ? <span> توسط {settings.updatedBy}</span> : null}
               </div>

@@ -261,7 +261,7 @@ export function AdminInlineComments({
 
   return (
     <Card className={cn("relative overflow-visible border-violet-100 bg-white", className)}>
-      <div className="border-b border-violet-100 bg-gradient-to-l from-violet-50 via-white to-white p-4">
+      <div className="border-b border-violet-100 bg-slate-50 p-4">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
           <div className="min-w-0">
             <div className="mb-2 flex flex-wrap items-center gap-2">
@@ -296,7 +296,7 @@ export function AdminInlineComments({
           />
         ) : null}
 
-        {loading ? <div className="rounded-3xl bg-slate-50 p-6 text-center text-sm font-black text-slate-400"><Loader2 className="ml-2 inline h-4 w-4 animate-spin" />در حال دریافت کامنت‌ها…</div> : null}
+        {loading ? <div className="rounded-2xl bg-slate-50 p-6 text-center text-sm font-black text-slate-400"><Loader2 className="ml-2 inline h-4 w-4 animate-spin" />در حال دریافت کامنت‌ها…</div> : null}
 
         {!loading && rows.length === 0 ? (
           <EmptyState title="هنوز کامنتی برای این آیتم ثبت نشده" description="از دکمه ثبت کامنت استفاده کن و در صورت نیاز نویسنده را از کاربران انتخاب کن." action={<Button size="sm" onClick={() => setCreateOpen(true)}>ثبت اولین کامنت</Button>} />

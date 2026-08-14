@@ -1,11 +1,24 @@
 "use client";
 
 import Link from "next/link";
-import { AlertTriangle, ArrowLeft, BarChart3, Clock, Database, Landmark, MessageSquareWarning, Palette, ShieldCheck, WalletCards } from "lucide-react";
-import type { ReactNode } from "react";
-import { useEffect, useMemo, useState } from "react";
-import { adminRoutes, entityDisplayName, formatMoney, type AnyRecord } from "../_lib/admin-config";
-import { Badge, Card, MetricCard, PageHeader, RiskBadge, StatusBadge } from "./AdminPrimitives";
+import {
+  AlertTriangle,
+  ArrowLeft,
+  BarChart3,
+  Clock3,
+  CreditCard,
+  MessageSquareWarning,
+  Package,
+  RefreshCw,
+  ShieldAlert,
+  Users,
+  WalletCards,
+} from "lucide-react";
+import type { ComponentType, ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { entityDisplayName, formatMoney, type AnyRecord } from "../_lib/admin-config";
+import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
+import { Badge, Button, Card, MetricCard, PageHeader, RiskBadge, StatusBadge, cn } from "./AdminPrimitives";
 
 type DashboardData = {
   queue?: number;
@@ -17,20 +30,31 @@ type DashboardData = {
   queues?: AnyRecord[];
 };
 
+type Shortcut = { slug: string; title: string; description: string; icon: ComponentType<{ className?: string }>; count?: number; tone?: "violet" | "amber" | "rose" | "slate" };
+
 export function DashboardClient() {
   const [db, setDb] = useState<DashboardData | null>(null);
   const [allowedSlugs, setAllowedSlugs] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
-  useEffect(() => {
-    fetch("/api/admin/dashboard", { cache: "no-store" })
-      .then((res) => res.json())
-      .then((json) => {
-        setDb(json.data);
-        setAllowedSlugs(json.meta?.allowedSlugs ?? []);
-      })
-      .finally(() => setLoading(false));
+  const loadDashboard = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const res = await fetch("/api/admin/dashboard", { cache: "no-store" });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json?.error ?? json?.message ?? "دریافت وضعیت پنل ناموفق بود.");
+      setDb(json.data ?? {});
+      setAllowedSlugs(json.meta?.allowedSlugs ?? []);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "دریافت وضعیت پنل ناموفق بود.");
+    } finally {
+      setLoading(false);
+    }
   }, []);
+
+  useEffect(() => scheduleEffectTask(loadDashboard), [loadDashboard]);
 
   const metrics = useMemo(() => ({
     queue: Number(db?.queue ?? 0),
@@ -41,97 +65,122 @@ export function DashboardClient() {
     complaints: Number(db?.complaints ?? 0),
   }), [db]);
 
-  if (loading) return <div className="rounded-3xl bg-white p-10 text-center text-sm font-black text-slate-400">در حال آماده‌سازی Command Center...</div>;
+  const shortcuts = useMemo<Shortcut[]>(() => [
+    { slug: "queues", title: "صف‌های کاری", description: "آیتم‌های نیازمند اقدام", icon: Clock3, count: metrics.queue, tone: metrics.queue ? "amber" : "slate" },
+    { slug: "risks", title: "اعتماد و ایمنی", description: "پرچم‌های ریسک بالا", icon: ShieldAlert, count: metrics.risk, tone: metrics.risk ? "rose" : "slate" },
+    { slug: "payments", title: "عملیات مالی", description: "پرداخت، بازپرداخت و تسویه", icon: CreditCard, count: metrics.finance, tone: metrics.finance ? "amber" : "slate" },
+    { slug: "complaints", title: "شکایت‌ها", description: "پرونده‌های باز پشتیبانی", icon: MessageSquareWarning, count: metrics.complaints, tone: metrics.complaints ? "rose" : "slate" },
+    { slug: "products", title: "محصولات", description: "بررسی و مدیریت محتوا", icon: Package, count: metrics.products, tone: "violet" },
+    { slug: "users", title: "کاربران", description: "پرونده کامل و دسترسی‌ها", icon: Users, tone: "slate" },
+  ].filter((item) => allowedSlugs.includes(item.slug)), [allowedSlugs, metrics]);
+
+  if (loading) return <DashboardSkeleton />;
+  if (error) {
+    return (
+      <div>
+        <PageHeader title="مرکز عملیات" description="نمای روزانه برای تصمیم‌های مهم، صف‌های کاری، ریسک، مالی و وضعیت محتوای رواج." badge="امروز" />
+        <Card className="border-rose-200 bg-rose-50 p-5" role="alert">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div><p className="text-sm font-black text-rose-800">اطلاعات پنل دریافت نشد</p><p className="mt-1 text-xs font-bold leading-6 text-rose-700">{error}</p></div>
+            <Button variant="secondary" onClick={loadDashboard}><RefreshCw className="h-4 w-4" /> تلاش دوباره</Button>
+          </div>
+        </Card>
+      </div>
+    );
+  }
 
   const primaryHref = allowedSlugs.includes("queues") ? "/admin/queues" : allowedSlugs[0] ? `/admin/${allowedSlugs[0]}` : "/admin";
-  const primaryLabel = allowedSlugs.includes("queues") ? "رفتن به صف‌ها" : "اولین بخش مجاز";
+  const primaryLabel = allowedSlugs.includes("queues") ? "مشاهده صف‌های کاری" : "رفتن به اولین بخش مجاز";
 
   return (
     <div>
       <PageHeader
-        title="داشبورد عملیات رواج"
-        description="مرکز کنترل روزانه برای صف‌ها، پرداخت، بازپرداخت، تسویه، شکایت، Trust & Safety و Audit."
-        badge="عملیات ادمین"
-        action={<Link href={primaryHref} className="inline-flex h-10 items-center gap-2 rounded-2xl bg-violet-700 px-4 text-sm font-black text-white shadow-lg shadow-violet-100">{primaryLabel} <ArrowLeft className="h-4 w-4" /></Link>}
+        title="مرکز عملیات"
+        description="نمای روزانه برای تصمیم‌های مهم، صف‌های کاری، ریسک، مالی و وضعیت محتوای رواج."
+        badge="امروز"
+        action={<div className="flex flex-wrap items-center gap-2"><Button variant="secondary" onClick={loadDashboard}><RefreshCw className="h-4 w-4" /> به‌روزرسانی</Button><Link href={primaryHref} className="admin-primary-link">{primaryLabel}<ArrowLeft className="h-4 w-4" /></Link></div>}
       />
 
-      <div className="mb-5 grid gap-3 md:grid-cols-2 2xl:grid-cols-6">
-        <MetricCard title="صف‌های باز" value={metrics.queue} description="SLA، Assignment و Locking" icon={<Clock className="h-5 w-5" />} />
-        <MetricCard title="ریسک بالا" value={metrics.risk} description="Trust & Safety" tone="rose" icon={<AlertTriangle className="h-5 w-5" />} />
-        <MetricCard title="جذب کمپین" value={formatMoney(metrics.revenue)} description="درآمد در انتظار شناسایی" tone="emerald" icon={<BarChart3 className="h-5 w-5" />} />
-        <MetricCard title="کار مالی فوری" value={metrics.finance} description="پرداخت، Refund، تسویه" tone="amber" icon={<WalletCards className="h-5 w-5" />} />
-        <MetricCard title="محصولات" value={metrics.products} description="Review، رسانه، Diff" tone="slate" icon={<Database className="h-5 w-5" />} />
-        <MetricCard title="شکایت باز" value={metrics.complaints} description="Complaint / Enforcement" tone="rose" icon={<MessageSquareWarning className="h-5 w-5" />} />
+      <div className="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
+        <MetricCard title="صف‌های باز" value={metrics.queue} description="نیازمند بررسی یا تخصیص" icon={<Clock3 className="h-5 w-5" />} />
+        <MetricCard title="ریسک بالا" value={metrics.risk} description="پرچم‌های ریسک بالا و بحرانی" tone="rose" icon={<AlertTriangle className="h-5 w-5" />} />
+        <MetricCard title="جذب همراهی" value={formatMoney(metrics.revenue)} description="مبلغ ثبت‌شده همراهی‌ها" tone="emerald" icon={<BarChart3 className="h-5 w-5" />} />
+        <MetricCard title="کار مالی فوری" value={metrics.finance} description="پرداخت، بازپرداخت و تسویه" tone="amber" icon={<WalletCards className="h-5 w-5" />} />
+        <MetricCard title="محصولات" value={metrics.products} description="آیتم‌های موجود در سیستم" tone="slate" icon={<Package className="h-5 w-5" />} />
+        <MetricCard title="شکایت باز" value={metrics.complaints} description="نیازمند رسیدگی پشتیبانی" tone="rose" icon={<MessageSquareWarning className="h-5 w-5" />} />
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_370px]">
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
         <Card className="overflow-hidden">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-slate-50/75 px-4 py-3">
+          <div className="admin-section-heading">
             <div>
-              <p className="text-base font-black text-slate-950">صف‌های حیاتی امروز</p>
-              <p className="mt-1 text-xs font-bold text-slate-400">هر آیتم باید owner، SLA، risk و مسیر تصمیم داشته باشد.</p>
+              <h2>اولویت‌های امروز</h2>
+              <p>صف‌هایی که بهتر است زودتر بررسی شوند.</p>
             </div>
-            <Badge tone="violet">Queue Health</Badge>
+            <Badge tone="violet">{(db?.queues ?? []).length} آیتم</Badge>
           </div>
-          <div className="grid gap-3 p-4 lg:grid-cols-2">
-            {(db?.queues ?? []).slice(0, 8).map((q: AnyRecord) => (
-              <Link key={q.id} href={`/admin/queues/${q.id}`} className="group rounded-3xl border border-slate-100 bg-white p-3 shadow-sm transition hover:border-violet-200 hover:bg-violet-50/50">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-black text-slate-900">{entityDisplayName(q)}</p>
-                    <p className="mt-1 text-xs font-bold text-slate-400">{q.id} · {q.queueType}</p>
+          <div className="divide-y divide-slate-100">
+            {(db?.queues ?? []).slice(0, 8).length ? (db?.queues ?? []).slice(0, 8).map((q: AnyRecord) => (
+              <Link key={q.id} href={`/admin/queues/${q.id}`} className="group flex items-center gap-3 px-4 py-3.5 transition-colors hover:bg-slate-50 sm:px-5">
+                <span className={cn("h-2.5 w-2.5 shrink-0 rounded-full", q.riskLevel === "critical" || q.riskLevel === "high" ? "bg-rose-500" : q.riskLevel === "medium" ? "bg-amber-500" : "bg-emerald-500")} aria-hidden="true" />
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="min-w-0 truncate text-sm font-black text-slate-900">{entityDisplayName(q)}</p>
+                    <RiskBadge risk={q.riskLevel} />
                   </div>
-                  <RiskBadge risk={q.riskLevel} />
+                  <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px] font-bold text-slate-400">
+                    <span>{q.queueType ?? "صف عمومی"}</span><span aria-hidden="true">•</span><span>{q.assignedTeam ?? "بدون تیم"}</span><StatusBadge status={q.status} />
+                  </div>
                 </div>
-                <div className="mt-3 flex flex-wrap gap-2"><StatusBadge status={q.status} /><Badge tone={q.priority === "critical" ? "rose" : "amber"}>{q.slaStatus}</Badge><Badge>{q.assignedTeam}</Badge></div>
+                <ArrowLeft className="h-4 w-4 shrink-0 text-slate-300 transition-colors group-hover:text-violet-600" />
               </Link>
-            ))}
+            )) : <div className="px-5 py-10 text-center text-sm font-bold text-slate-500">در حال حاضر صف فوری ثبت نشده است.</div>}
           </div>
+          {allowedSlugs.includes("queues") ? <div className="border-t border-slate-100 bg-slate-50/70 px-4 py-3 sm:px-5"><Link href="/admin/queues" className="inline-flex items-center gap-2 text-xs font-black text-violet-700 hover:text-violet-900">مشاهده همه صف‌ها <ArrowLeft className="h-4 w-4" /></Link></div> : null}
         </Card>
 
         <div className="space-y-4">
-          <Card className="p-4">
-            <div className="mb-4 flex items-center gap-2"><ShieldCheck className="h-5 w-5 text-violet-700" /><h2 className="text-base font-black text-slate-950">Production Gates</h2></div>
-            <div className="space-y-2 text-sm font-bold text-slate-600">
-              <Gate label="Design System و Layout" state="implemented" />
-              <Gate label="سرویس‌های عملیاتی" state="partial" />
-              <Gate label="Decision + Audit" state="implemented" />
-              <Gate label="RBAC دیتابیس‌محور" state="implemented" />
-              <Gate label="Backup و Monitoring محیط Vercel" state="environment" />
-            </div>
-          </Card>
           <Card className="overflow-hidden">
-            <div className="bg-gradient-to-br from-violet-700 to-fuchsia-600 p-4 text-white">
-              <Palette className="h-5 w-5" />
-              <h2 className="mt-2 text-base font-black">حس بصری رواج</h2>
-              <p className="mt-1 text-xs font-bold leading-6 text-violet-100">فضای روشن، کارت‌های نرم، بنفش/طلایی و تصمیم‌محوری به‌جای داشبورد شلوغ.</p>
+            <div className="admin-section-heading"><div><h2>دسترسی سریع</h2><p>بخش‌های پرکاربرد همین شیفت.</p></div></div>
+            <div className="grid gap-1.5 p-2.5">
+              {shortcuts.map((item) => <ShortcutRow key={item.slug} {...item} />)}
             </div>
-            <div className="p-4 text-xs font-bold leading-6 text-slate-500">این نسخه UI را به سند نزدیک‌تر کرده: Sidebar ثابت، Topbar، FilterBar، AdminTable، Detail Header، Right Rail و DecisionDrawer استاندارد.</div>
+          </Card>
+
+          <Card className="p-4">
+            <div className="flex items-start gap-3">
+              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-violet-50 text-violet-700"><ShieldAlert className="h-4 w-4" /></span>
+              <div className="min-w-0">
+                <h2 className="text-sm font-black text-slate-900">تصمیم‌های حساس</h2>
+                <p className="mt-1 text-xs font-bold leading-6 text-slate-500">عملیات حساس با دلیل، ثبت ممیزی و در موارد تعریف‌شده با تأیید دوم انجام می‌شوند.</p>
+                {allowedSlugs.includes("approvals") ? <Link href="/admin/approvals" className="mt-3 inline-flex items-center gap-1.5 text-xs font-black text-violet-700">مشاهده تأییدهای در انتظار <ArrowLeft className="h-3.5 w-3.5" /></Link> : null}
+              </div>
+            </div>
           </Card>
         </div>
       </div>
-
-      <div className="mt-4 grid gap-4 xl:grid-cols-3">
-        {allowedSlugs.includes("roles") ? <ModuleCard icon={<Database className="h-5 w-5" />} title="مدل داده" description="مدل داده قابل Migration شامل موجودیت‌های عملیاتی، مالی، اعتماد، رشد، Audit و تنظیمات." href="/api/admin/db" /> : null}
-        {allowedSlugs.includes("ledger") ? <ModuleCard icon={<Landmark className="h-5 w-5" />} title="مالی و Ledger" description="پرداخت، Manual Payment، Refund، Settlement، Reconciliation و Ledger." href="/admin/ledger" /> : null}
-        {allowedSlugs.includes("reports") ? <ModuleCard icon={<BarChart3 className="h-5 w-5" />} title="گزارش و سلامت عملیات" description="Saved Views، KPIهای عملیات، Audit، Sensitive Logs و Incident Response." href="/admin/reports" /> : null}
-      </div>
-
-      <Card className="mt-4 p-4">
-        <div className="mb-3 flex items-center gap-2"><Database className="h-5 w-5 text-violet-700" /><h2 className="text-base font-black text-slate-950">نقشه صفحات پنل</h2></div>
-        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
-          {adminRoutes.filter((route) => allowedSlugs.includes(route.slug)).map((route) => <Link key={route.slug} href={`/admin/${route.slug}`} className="group flex items-center justify-between gap-3 rounded-2xl border border-slate-100 bg-white p-3 transition hover:border-violet-200 hover:bg-violet-50"><div className="min-w-0"><p className="truncate text-sm font-black text-slate-800">{route.title}</p><p className="truncate text-xs font-bold text-slate-400">{route.group}</p></div><ArrowLeft className="h-4 w-4 shrink-0 text-slate-300 transition group-hover:text-violet-700" /></Link>)}
-        </div>
-      </Card>
     </div>
   );
 }
 
-function Gate({ label, state }: { label: string; state: "implemented" | "partial" | "environment" }) {
-  const meta = state === "implemented" ? { tone: "emerald" as const, label: "پیاده‌سازی شده" } : state === "partial" ? { tone: "amber" as const, label: "در حال تکمیل" } : { tone: "slate" as const, label: "نیازمند تأیید محیط" };
-  return <div className="flex items-center justify-between rounded-2xl bg-slate-50 p-2"><span>{label}</span><Badge tone={meta.tone}>{meta.label}</Badge></div>;
+function ShortcutRow({ slug, title, description, icon: Icon, count, tone = "slate" }: Shortcut) {
+  const countTone = tone === "rose" ? "rose" : tone === "amber" ? "amber" : tone === "violet" ? "violet" : "slate";
+  return (
+    <Link href={`/admin/${slug}`} className="group flex min-h-14 items-center gap-3 rounded-xl px-3 py-2.5 transition-colors hover:bg-slate-50">
+      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-slate-100 text-slate-600 transition-colors group-hover:bg-violet-50 group-hover:text-violet-700"><Icon className="h-4 w-4" /></span>
+      <span className="min-w-0 flex-1"><span className="block truncate text-sm font-black text-slate-800">{title}</span><span className="mt-0.5 block truncate text-[11px] font-bold text-slate-400">{description}</span></span>
+      {typeof count === "number" ? <Badge tone={countTone}>{count}</Badge> : <ArrowLeft className="h-4 w-4 shrink-0 text-slate-300" />}
+    </Link>
+  );
 }
 
-function ModuleCard({ icon, title, description, href }: { icon: ReactNode; title: string; description: string; href: string }) {
-  return <Link href={href} className="rounded-3xl border border-slate-200 bg-white p-4 shadow-[0_12px_30px_rgba(15,23,42,0.04)] transition hover:-translate-y-0.5 hover:border-violet-200 hover:bg-violet-50"><div className="grid h-10 w-10 place-items-center rounded-2xl bg-violet-50 text-violet-700">{icon}</div><h3 className="mt-3 text-base font-black text-slate-950">{title}</h3><p className="mt-2 text-sm font-bold leading-7 text-slate-500">{description}</p></Link>;
+function DashboardSkeleton() {
+  return (
+    <div aria-label="در حال آماده‌سازی داشبورد" aria-busy="true">
+      <div className="mb-5 h-28 animate-pulse rounded-2xl bg-slate-200/70" />
+      <div className="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">{Array.from({ length: 6 }).map((_, index) => <div key={index} className="h-28 animate-pulse rounded-2xl bg-slate-200/60" />)}</div>
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]"><div className="h-96 animate-pulse rounded-2xl bg-slate-200/60" /><div className="h-72 animate-pulse rounded-2xl bg-slate-200/60" /></div>
+    </div>
+  );
 }
+

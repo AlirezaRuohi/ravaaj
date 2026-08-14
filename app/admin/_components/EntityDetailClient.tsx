@@ -102,14 +102,14 @@ export function EntityDetailClient({ slug, id }: { slug: string; id: string }) {
     await load();
   }
 
-  if (loading) return <div className="rounded-2xl bg-white p-10 text-center text-sm font-black text-slate-400">در حال بارگذاری Detail از API فعال...</div>;
+  if (loading) return <div className="rounded-2xl bg-white p-10 text-center text-sm font-black text-slate-400">در حال دریافت اطلاعات پرونده…</div>;
   if (error || !record) return <div className="rounded-2xl bg-rose-50 p-4 text-sm font-black text-rose-700">{error || "آیتم پیدا نشد"}</div>;
 
   return (
     <div className="space-y-4">
       <PermissionNotice critical={config.critical} />
-      <ActionHub slug={slug} entity={entity} record={record} onDone={load} />
       <OperationalDetailPanels slug={slug} entity={entity} record={record} related={related} onAction={(op) => { setSelectedOp(op ?? null); setDrawer(true); }} />
+      <ActionHub slug={slug} entity={entity} record={record} onDone={load} />
       <DecisionDrawer open={drawer} onClose={() => { setDrawer(false); setSelectedOp(null); }} entity={entity} record={record} operation={selectedOp} onSubmit={submitDecision} />
     </div>
   );

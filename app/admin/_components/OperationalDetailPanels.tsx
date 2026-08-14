@@ -48,7 +48,7 @@ function OperationsBar({ entity, record, onAction }: { entity: EntityKind; recor
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-sm font-black text-slate-900">عملیاتِ این بخش</p>
-          <p className="mt-0.5 text-xs font-bold text-slate-400">هر عملیات با دلیل و در Audit ثبت می‌شود · وضعیت فعلی: <span className="font-black text-violet-700">{mapStatusToFa(getStatus(record))}</span></p>
+          <p className="mt-0.5 text-xs font-bold text-slate-400">هر عملیات با دلیل و در گزارش ممیزی ثبت می‌شود · وضعیت فعلی: <span className="font-black text-violet-700">{mapStatusToFa(getStatus(record))}</span></p>
         </div>
         <span className="rounded-full bg-slate-50 px-3 py-1 text-[11px] font-black text-slate-500 ring-1 ring-slate-200">{record.id}</span>
       </div>
@@ -98,8 +98,8 @@ export function OperationalDetailPanels(props: Props) {
 
   return (
     <div className="space-y-4">
-      <OperationsBar entity={props.entity} record={props.record} onAction={props.onAction} />
       {panel}
+      <OperationsBar entity={props.entity} record={props.record} onAction={props.onAction} />
       <HydratedDetailData detail={(props.related.__detail ?? [])[0]} related={props.related} onAction={props.onAction} />
     </div>
   );
@@ -124,7 +124,7 @@ function ProductAdminDetail({ record, related, onAction }: Props) {
   return (
     <div className="space-y-4">
       <OperationalHero
-        title="Product Admin Detail"
+        title="جزئیات محصول"
         description="کنترل محتوا، رسانه، روش خرید، پرداخت خارج از رواج، کامنت‌ها، سیگنال‌ها، گزارش‌ها، History و تصمیم ادمین برای محصول."
         record={record}
         onAction={onAction}
@@ -162,7 +162,7 @@ function CampaignAdminDetail({ record, related, onAction }: Props) {
   return (
     <div className="space-y-4">
       <OperationalHero
-        title="Campaign Admin Detail"
+        title="جزئیات همراهی"
         description="فعال‌سازی پرداخت، بررسی پاداش، همراهان، Refund، Milestone، تسویه، پیام عمومی و داوری داخلی کمپین."
         record={record}
         onAction={onAction}
@@ -198,7 +198,7 @@ function FinancialAdminDetail({ slug, record, related, onAction }: Props) {
   return (
     <div className="space-y-4">
       <OperationalHero
-        title="Financial Control Detail"
+        title="کنترل مالی"
         description="کنترل پرداخت، کارت‌به‌کارت، Refund، تسویه، مغایرت، Ledger، رسید و تأیید دوم."
         record={record}
         onAction={onAction}
@@ -232,7 +232,7 @@ function TrustSupportDetail({ slug, record, related, onAction }: Props) {
   return (
     <div className="space-y-4">
       <OperationalHero
-        title="Trust & Support Detail"
+        title="اعتماد و پشتیبانی"
         description="داوری داخلی، Redaction، Hide/Remove، درخواست مدرک، قفل مکالمه، Enforcement و اتصال به Audit."
         record={record}
         onAction={onAction}
@@ -290,14 +290,14 @@ function Creator360Detail({ record, related, onAction }: Props) {
 
 function GrowthOpsDetail({ slug, record, related, onAction }: Props) {
   const tabs: TabSpec[] = [
-    { id: "builder", label: "Builder", content: <BuilderPreview slug={slug} record={record} /> },
+    { id: "builder", label: "ساخت و تنظیم", content: <BuilderPreview slug={slug} record={record} /> },
     { id: "schedule", label: "زمان‌بندی", content: <SchedulePreview record={record} /> },
     { id: "report", label: "گزارش اثر", content: <StatsPanel stats={record.stats ?? {}} /> },
     { id: "audit", label: "Audit", content: <EntityMiniList title="Audit/Decision" rows={[...(related.auditLogs ?? []), ...(related.adminDecisions ?? [])]} /> },
   ];
   return (
     <div className="space-y-4">
-      <OperationalHero title="Growth / Communication Control" description="مدیریت ارسال جمعی، سگمنت، بنر، صفحه امروز، تگ‌ها، پروموشن، گزارش اثر و Approval پیام حساس." record={record} onAction={onAction} chips={[record.segment, record.placement, record.channel, record.code].filter(Boolean)} />
+      <OperationalHero title="رشد و ارتباطات" description="مدیریت ارسال جمعی، سگمنت، بنر، صفحه امروز، تگ‌ها، پروموشن، گزارش اثر و Approval پیام حساس." record={record} onAction={onAction} chips={[record.segment, record.placement, record.channel, record.code].filter(Boolean)} />
       <TwoColumnLayout main={<TabbedPanel tabs={tabs} />} side={<AssistedActionRail title="کنترل رشد" actions={["پیش‌نمایش عمومی", "زمان‌بندی", "ارسال برای Approval", "توقف نمایش", "خروجی گزارش", "Rollback"]} onAction={onAction} />} />
     </div>
   );
@@ -313,7 +313,7 @@ function GenericOperationalDetail({ slug, record, related, onAction }: Props) {
   ];
   return (
     <div className="space-y-4">
-      <OperationalHero title="Operational Detail" description="نمای جزئیات عمومی برای موجودیت‌هایی که هنوز صفحه اختصاصی ندارند؛ اکشن‌ها همچنان از مسیر DecisionDrawer و Audit عبور می‌کنند." record={record} onAction={onAction} chips={[getStatus(record), getRisk(record)]} />
+      <OperationalHero title="جزئیات عملیاتی" description="نمای عملیاتی برای بررسی اطلاعات، ارتباط‌ها و ثبت تصمیم روی این رکورد." record={record} onAction={onAction} chips={[getStatus(record), getRisk(record)]} />
       <TwoColumnLayout main={<TabbedPanel tabs={tabs} />} side={<AssistedActionRail title="اکشن‌های عمومی" actions={["تأیید", "رد", "درخواست اصلاح", "توقف", "Escalate", "ثبت یادداشت"]} onAction={onAction} />} />
     </div>
   );
@@ -322,8 +322,8 @@ function GenericOperationalDetail({ slug, record, related, onAction }: Props) {
 function OperationalHero({ title, description, record, onAction, chips = [] }: { title: string; description: string; record: AnyRecord; onAction: () => void; chips?: Array<string | number | boolean> }) {
   return (
     <Card className="overflow-hidden">
-      <div className="h-1.5 bg-gradient-to-l from-violet-700 via-fuchsia-500 to-amber-300" />
-      <div className="p-5">
+      <div className="hidden" />
+      <div className="p-4 sm:p-5">
         <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
           <div className="min-w-0">
             <div className="mb-2 flex flex-wrap items-center gap-2">
@@ -337,7 +337,7 @@ function OperationalHero({ title, description, record, onAction, chips = [] }: {
             <div className="mt-3 flex flex-wrap gap-2">{chips.map((chip) => <Badge key={String(chip)} tone="slate">{String(chip)}</Badge>)}</div>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button variant="secondary" type="button"><FileText className="h-4 w-4" /> Public Preview</Button>
+            <Button variant="secondary" type="button"><FileText className="h-4 w-4" /> پیش‌نمایش عمومی</Button>
             <Button type="button" onClick={onAction}><ShieldAlert className="h-4 w-4" /> ثبت تصمیم</Button>
           </div>
         </div>
@@ -359,9 +359,9 @@ function TabbedPanel({ tabs }: { tabs: TabSpec[] }) {
   const current = tabs.find((tab) => tab.id === active) ?? tabs[0];
   return (
     <Card className="overflow-hidden">
-      <div className="flex gap-1 overflow-x-auto border-b border-slate-100 bg-slate-50 p-2 admin-scrollbar">
+      <div className="flex gap-1 overflow-x-auto border-b border-slate-200 bg-slate-50/80 p-1.5 admin-scrollbar">
         {tabs.map((tab) => (
-          <button key={tab.id} onClick={() => setActive(tab.id)} className={cn("inline-flex h-9 shrink-0 items-center gap-2 rounded-2xl px-4 text-sm font-black transition", active === tab.id ? "bg-violet-700 text-white shadow-lg shadow-violet-100" : "text-slate-600 hover:bg-white")}>{tab.icon}{tab.label}</button>
+          <button key={tab.id} onClick={() => setActive(tab.id)} className={cn("inline-flex h-9 shrink-0 items-center gap-2 rounded-lg px-3.5 text-xs font-black transition-colors", active === tab.id ? "bg-white text-violet-700 ring-1 ring-slate-200" : "text-slate-500 hover:bg-white hover:text-slate-800")}>{tab.icon}{tab.label}</button>
         ))}
       </div>
       <div className="p-4">{current?.content}</div>
@@ -376,8 +376,8 @@ function HydratedDetailData({ detail, related, onAction }: { detail?: AnyRecord;
       <Card className="border-rose-200 bg-rose-50 p-5">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div>
-            <p className="text-base font-black text-rose-900">Detail هنوز hydrate نشده است</p>
-            <p className="mt-1 text-sm font-bold leading-7 text-rose-700">API باید علاوه بر رکورد اصلی، بسته داده عملیاتی شامل روابط، چک‌لیست، اکشن‌ها، Timeline و Evidence را برگرداند.</p>
+            <p className="text-base font-black text-rose-900">داده‌های تکمیلی این پرونده هنوز آماده نیست</p>
+            <p className="mt-1 text-sm font-bold leading-7 text-rose-700">برای این پرونده هنوز روابط، چک‌لیست، تاریخچه و مدارک تکمیلی آماده نشده‌اند.</p>
           </div>
           <Button variant="danger" onClick={onAction}>ثبت تصمیم با دلیل</Button>
         </div>
@@ -396,19 +396,19 @@ function HydratedDetailData({ detail, related, onAction }: { detail?: AnyRecord;
   const sensitive = detail.sensitive ?? {};
 
   return (
-    <Card className="overflow-hidden border-violet-200/80">
-      <div className="border-b border-violet-100 bg-gradient-to-l from-violet-50 via-white to-amber-50 p-5">
+    <Card className="overflow-hidden border-slate-200">
+      <div className="border-b border-violet-100 bg-slate-50 p-5">
         <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
           <div>
             <div className="mb-2 flex flex-wrap gap-2">
-              <Badge tone="violet">Hydrated Detail Data</Badge>
+              <Badge tone="violet">داده‌های تکمیلی پرونده</Badge>
               <Badge tone={Number(detail.coverageScore) >= 85 ? "emerald" : "amber"}>پوشش داده {detail.coverageScore ?? "—"}٪</Badge>
-              <Badge tone="blue">API related</Badge>
+              <Badge tone="blue">داده‌های مرتبط</Badge>
             </div>
-            <h3 className="text-lg font-black text-slate-950">{detail.title ?? "داده عملیاتی Detail"}</h3>
+            <h3 className="text-lg font-black text-slate-950">{detail.title ?? "داده عملیاتی پرونده"}</h3>
             <p className="mt-2 max-w-5xl text-sm font-bold leading-7 text-slate-500">{detail.subtitle ?? "اطلاعات این بخش از داده‌های عملیاتی و ارتباطات مرتبط ساخته می‌شود."}</p>
           </div>
-          <Button type="button" onClick={onAction}><ShieldAlert className="h-4 w-4" /> تصمیم روی همین Detail</Button>
+          <Button type="button" onClick={onAction}><ShieldAlert className="h-4 w-4" /> ثبت تصمیم برای این پرونده</Button>
         </div>
       </div>
 
@@ -416,7 +416,7 @@ function HydratedDetailData({ detail, related, onAction }: { detail?: AnyRecord;
         <div className="min-w-0 space-y-4">
           <div className="grid gap-3 lg:grid-cols-2">
             <Card className="p-4 shadow-none">
-              <SectionTitle title="فیلدهای اصلی رکورد" description="داده اصلی که از endpoint Detail دریافت شده است." />
+              <SectionTitle title="فیلدهای اصلی رکورد" description="فیلدهای اصلی همین رکورد در سیستم." />
               <div className="grid gap-2 sm:grid-cols-2">
                 {coreRows.map((row: AnyRecord) => (
                   <div key={`${row.label}-${row.value}`} className="rounded-2xl border border-slate-100 bg-slate-50 p-3">
@@ -428,7 +428,7 @@ function HydratedDetailData({ detail, related, onAction }: { detail?: AnyRecord;
             </Card>
 
             <Card className="p-4 shadow-none">
-              <SectionTitle title="رابطه‌های واقعی این Detail" description="تعداد رکوردهایی که API برای این پرونده hydrate کرده است." />
+              <SectionTitle title="ارتباط‌های این پرونده" description="تعداد رکوردهای مرتبط با این پرونده." />
               <div className="grid gap-2 sm:grid-cols-2">
                 {relationCounts.length ? relationCounts.slice(0, 12).map((item: AnyRecord) => (
                   <div key={item.key} className="flex items-center justify-between rounded-2xl bg-white p-3 ring-1 ring-slate-100">
@@ -441,10 +441,10 @@ function HydratedDetailData({ detail, related, onAction }: { detail?: AnyRecord;
           </div>
 
           <Card className="p-4 shadow-none">
-            <SectionTitle title="Guard Checklist و معیارهای عبور" description="این‌ها همان شرط‌هایی هستند که باعث می‌شوند Detail عملیاتی باشد، نه فقط نمایشی." />
+            <SectionTitle title="چک‌لیست کنترل" description="شرط‌هایی که پیش از تصمیم باید بررسی شوند." />
             <div className="grid gap-3 lg:grid-cols-2">
               {checks.map((check: AnyRecord) => (
-                <div key={check.label} className={cn("rounded-3xl border p-4", check.passed ? "border-emerald-100 bg-emerald-50" : "border-amber-200 bg-amber-50")}>
+                <div key={check.label} className={cn("rounded-2xl border p-4", check.passed ? "border-emerald-100 bg-emerald-50" : "border-amber-200 bg-amber-50")}>
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <p className={cn("text-sm font-black", check.passed ? "text-emerald-900" : "text-amber-900")}>{check.label}</p>
@@ -466,7 +466,7 @@ function HydratedDetailData({ detail, related, onAction }: { detail?: AnyRecord;
 
         <aside className="space-y-4">
           <Card className="p-4 shadow-none">
-            <SectionTitle title="اکشن‌های مجاز این Detail" description="هر اکشن با reason، evidence و Audit اجرا می‌شود." />
+            <SectionTitle title="عملیات مجاز" description="هر عملیات با دلیل، مستندات لازم و ثبت Audit اجرا می‌شود." />
             <div className="space-y-2">
               {actions.map((action: AnyRecord) => (
                 <button key={action.title} onClick={onAction} className="flex w-full items-center justify-between gap-3 rounded-2xl border border-slate-100 bg-white p-3 text-right transition hover:border-violet-200 hover:bg-violet-50">
@@ -614,7 +614,7 @@ function ProductContent({ record }: { record: AnyRecord }) {
       <InfoBox title="توضیح کوتاه" text={record.shortDescription ?? record.summary ?? "—"} />
       <InfoBox title="قیمت و خرید" text={`نوع قیمت: ${record.priceType ?? "—"} · ${formatMoney(record.priceMin)} تا ${formatMoney(record.priceMax)} · روش خرید: ${record.paymentMode ?? "—"}`} />
       <InfoBox title="External Payment Risk" text={record.paymentMode === "outside_ravaj" ? "این محصول مسیر خرید/ارتباط خارج از رواج دارد؛ هشدار عمومی، گزارش کاربران و Trust & Safety باید کنترل شوند." : "پرداخت یا اعتبارسنجی محصول در وضعیت کم‌ریسک‌تر است."} tone={record.paymentMode === "outside_ravaj" ? "amber" : "slate"} />
-      <InfoBox title="Public Preview Impact" text="هر تغییر عنوان، قیمت، رسانه، روش خرید یا وضعیت انتشار باید با Diff، Audit و در موارد حساس Approval ثبت شود." />
+      <InfoBox title="پیش‌نمایش عمومی Impact" text="هر تغییر عنوان، قیمت، رسانه، روش خرید یا وضعیت انتشار باید با Diff، Audit و در موارد حساس Approval ثبت شود." />
     </div>
   );
 }
@@ -652,9 +652,9 @@ function CampaignSummary({ record, payments, refunds, settlements, onAction }: {
   const progress = record.targetAmount ? Math.min(100, Math.round(((record.currentAmount ?? 0) / record.targetAmount) * 100)) : 0;
   return (
     <div className="space-y-4">
-      <div className="rounded-3xl border border-slate-100 bg-slate-50 p-4">
+      <div className="rounded-2xl border border-slate-100 bg-slate-50 p-4">
         <div className="flex items-center justify-between gap-3"><span className="text-sm font-black text-slate-700">پیشرفت جذب</span><Badge tone="violet">{progress}%</Badge></div>
-        <div className="mt-3 h-3 overflow-hidden rounded-full bg-white ring-1 ring-slate-100"><div className="h-full rounded-full bg-gradient-to-l from-violet-700 to-fuchsia-500" style={{ width: `${progress}%` }} /></div>
+        <div className="mt-3 h-3 overflow-hidden rounded-full bg-white ring-1 ring-slate-100"><div className="h-full rounded-full bg-violet-700" style={{ width: `${progress}%` }} /></div>
         <div className="mt-3 grid gap-2 text-xs font-bold text-slate-500 md:grid-cols-3"><span>هدف: {formatMoney(record.targetAmount)}</span><span>جذب: {formatMoney(record.currentAmount)}</span><span>ظرفیت: {record.capacity}</span></div>
       </div>
       <Checklist rows={[
@@ -678,7 +678,7 @@ function RewardGrid({ rewards }: { rewards: AnyRecord[] }) {
 
 function MilestoneGrid({ milestones, settlements }: { milestones: AnyRecord[]; settlements: AnyRecord[] }) {
   if (!milestones.length) return <EmptyState title="Milestone ندارد" description="برای تسویه مرحله‌ای، حداقل یک Milestone و مدرک پیشرفت لازم است." />;
-  return <div className="space-y-3">{milestones.map((m) => <div key={m.id} className="rounded-3xl border border-slate-100 bg-white p-4"><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-sm font-black text-slate-900">{m.title}</p><p className="mt-1 text-xs font-bold text-slate-500">درصد تسویه: {m.percent}% · Evidence: {(m.evidenceIds ?? []).join(", ") || "ندارد"}</p></div><StatusBadge status={m.status} /></div><div className="mt-3">{settlements.filter((s) => s.milestoneId === m.id).map((s) => <Badge key={s.id} tone="amber">تسویه: {s.id} · {mapStatusToFa(getStatus(s))}</Badge>)}</div></div>)}</div>;
+  return <div className="space-y-3">{milestones.map((m) => <div key={m.id} className="rounded-2xl border border-slate-100 bg-white p-4"><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-sm font-black text-slate-900">{m.title}</p><p className="mt-1 text-xs font-bold text-slate-500">درصد تسویه: {m.percent}% · Evidence: {(m.evidenceIds ?? []).join(", ") || "ندارد"}</p></div><StatusBadge status={m.status} /></div><div className="mt-3">{settlements.filter((s) => s.milestoneId === m.id).map((s) => <Badge key={s.id} tone="amber">تسویه: {s.id} · {mapStatusToFa(getStatus(s))}</Badge>)}</div></div>)}</div>;
 }
 
 function SupporterTable({ supporters }: { supporters: AnyRecord[] }) {
@@ -746,7 +746,7 @@ function SupporterTable({ supporters }: { supporters: AnyRecord[] }) {
         {rows.map((row) => {
           const id = String(row.id ?? "");
           return (
-            <div key={id} className="rounded-3xl border border-slate-100 bg-white p-4 shadow-sm">
+            <div key={id} className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <p className="text-sm font-black text-slate-900">{row.userName || row.userId || "همراه ناشناس"}</p>
@@ -834,7 +834,7 @@ function ReconciliationPanel({ record, related }: { record: AnyRecord; related: 
 
 function LedgerTable({ rows }: { rows: AnyRecord[] }) {
   if (!rows.length) return <EmptyState title="Ledger مستقیم ندارد" description="در Production واقعی هیچ اصلاح مالی بدون Ledger/Adjustment انجام نمی‌شود." />;
-  return <div className="space-y-2">{rows.map((row) => <div key={row.id} className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-slate-100 bg-slate-50 p-3"><div><p className="text-sm font-black text-slate-800">{row.entryType}</p><p className="text-xs font-bold text-slate-500">{row.referenceCode} · {row.createdAt}</p></div><Badge tone="emerald">{formatMoney(row.amount)}</Badge></div>)}</div>;
+  return <div className="space-y-2">{rows.map((row) => <div key={row.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-100 bg-slate-50 p-3"><div><p className="text-sm font-black text-slate-800">{row.entryType}</p><p className="text-xs font-bold text-slate-500">{row.referenceCode} · {row.createdAt}</p></div><Badge tone="emerald">{formatMoney(row.amount)}</Badge></div>)}</div>;
 }
 
 function FinancialRightRail({ record, evidence, ledger, onAction }: { record: AnyRecord; evidence: AnyRecord[]; ledger: AnyRecord[]; onAction: () => void }) {
@@ -853,7 +853,7 @@ function FinancialRightRail({ record, evidence, ledger, onAction }: { record: An
 }
 
 function CaseSummary({ slug, record, evidence, tickets, onAction }: { slug: string; record: AnyRecord; evidence: AnyRecord[]; tickets: AnyRecord[]; onAction: () => void }) {
-  return <div className="space-y-4"><KeyValuePanel record={record} /><Checklist rows={[["پرونده Evidence دارد", evidence.length > 0], ["SLA/اولویت مشخص", Boolean(record.priority || record.dueAt)], ["موجودیت مرتبط مشخص", Boolean(record.entityId || record.againstId || record.relatedEntityId)], ["قابل تبدیل به تیکت/داوری", true], ["Redaction/Lock در صورت پیام حساس", slug !== "messages" || Boolean(record.redactedAt || record.lockedAt || record.redactionApplied || record.isLocked)]]} /><SupportHistory tickets={tickets} /><Button onClick={onAction}>ثبت تصمیم پشتیبانی/اعتماد</Button></div>;
+  return <div className="space-y-4"><KeyValuePanel record={record} /><Checklist rows={[["پرونده مدرک دارد", evidence.length > 0], ["SLA/اولویت مشخص", Boolean(record.priority || record.dueAt)], ["موجودیت مرتبط مشخص", Boolean(record.entityId || record.againstId || record.relatedEntityId)], ["قابل تبدیل به تیکت/داوری", true], ["ویرایش امن یا قفل برای پیام حساس", slug !== "messages" || Boolean(record.redactedAt || record.lockedAt || record.redactionApplied || record.isLocked)]]} /><SupportHistory tickets={tickets} /><Button onClick={onAction}>ثبت تصمیم پشتیبانی/اعتماد</Button></div>;
 }
 
 function EnforcementPanel({ record, decisions }: { record: AnyRecord; decisions: AnyRecord[] }) {
@@ -881,7 +881,7 @@ function UserActivity({ record, comments, signals }: { record: AnyRecord; commen
 
 function RestrictionPanel({ record, onAction }: { record: AnyRecord; onAction: () => void }) {
   const restrictions = record.restrictions ?? [];
-  return <div className="space-y-3"><RiskBox title="محدودیت‌های فعلی" rows={restrictions.length ? restrictions : ["محدودیت فعالی ثبت نشده"]} /><Button onClick={onAction}>محدودسازی/رفع محدودیت با Audit</Button></div>;
+  return <div className="space-y-3"><RiskBox title="محدودیت‌های فعلی" rows={restrictions.length ? restrictions : ["محدودیت فعالی ثبت نشده"]} /><Button onClick={onAction}>محدودسازی / رفع محدودیت</Button></div>;
 }
 
 function CreatorDocuments({ record, evidence }: { record: AnyRecord; evidence: AnyRecord[] }) {
@@ -899,7 +899,7 @@ function CommunicationBuilder({ record }: { record: AnyRecord }) {
 }
 
 function ReportBuilder({ record }: { record: AnyRecord }) {
-  return <div className="space-y-4"><InfoBox title="Report Builder" text="انتخاب موجودیت، ستون‌ها، فیلترها، گروه‌بندی، خروجی CSV/Excel/PDF و زمان‌بندی ارسال مدیران در پنل ادمین نمایش داده می‌شود." /><KeyValuePanel record={record} /></div>;
+  return <div className="space-y-4"><InfoBox title="ساخت گزارش" text="انتخاب موجودیت، ستون‌ها، فیلترها، گروه‌بندی، خروجی CSV/Excel/PDF و زمان‌بندی ارسال مدیران در پنل ادمین نمایش داده می‌شود." /><KeyValuePanel record={record} /></div>;
 }
 
 function SchedulePreview({ record }: { record: AnyRecord }) {
@@ -908,7 +908,7 @@ function SchedulePreview({ record }: { record: AnyRecord }) {
 
 function MediaGrid({ rows }: { rows: AnyRecord[] }) {
   if (!rows.length) return <EmptyState title="رسانه‌ای متصل نیست" description="محصول برای انتشار عمومی حداقل به یک رسانه قابل بررسی نیاز دارد." />;
-  return <div className="grid gap-3 lg:grid-cols-2">{rows.map((m) => <Card key={m.id} className="overflow-hidden shadow-none"><div className="h-28 bg-gradient-to-br from-violet-100 via-slate-50 to-amber-100" /><div className="p-4"><div className="flex items-center justify-between gap-3"><p className="text-sm font-black text-slate-900">{entityDisplayName(m)}</p><StatusBadge status={m.reviewStatus} /></div><p className="mt-2 text-xs font-bold leading-6 text-slate-500">{m.assetType} · {m.usageContext} · ownership={m.ownershipStatus}</p><div className="mt-3 flex flex-wrap gap-2"><Badge tone="blue">{m.publicVisibility}</Badge>{m.rejectionReason ? <Badge tone="rose">{m.rejectionReason}</Badge> : null}</div></div></Card>)}</div>;
+  return <div className="grid gap-3 lg:grid-cols-2">{rows.map((m) => <Card key={m.id} className="overflow-hidden shadow-none"><div className="h-28 bg-slate-100" /><div className="p-4"><div className="flex items-center justify-between gap-3"><p className="text-sm font-black text-slate-900">{entityDisplayName(m)}</p><StatusBadge status={m.reviewStatus} /></div><p className="mt-2 text-xs font-bold leading-6 text-slate-500">{m.assetType} · {m.usageContext} · ownership={m.ownershipStatus}</p><div className="mt-3 flex flex-wrap gap-2"><Badge tone="blue">{m.publicVisibility}</Badge>{m.rejectionReason ? <Badge tone="rose">{m.rejectionReason}</Badge> : null}</div></div></Card>)}</div>;
 }
 
 function SignalsAndComments({ comments, signals, reports = [], commentScope }: { comments: AnyRecord[]; signals: AnyRecord[]; reports?: AnyRecord[]; commentScope?: CommentScope }) {
@@ -937,7 +937,7 @@ function FinanceRelated({ payments, refunds, settlements }: { payments: AnyRecor
 }
 
 function RiskAndLegal({ record, complaints }: { record: AnyRecord; complaints: AnyRecord[] }) {
-  return <div className="space-y-4"><Checklist rows={[["ریسک مستند شده", Boolean(record.riskLevel)], ["شکایت بحرانی باز ندارد", !complaints.some((c) => getRisk(c) === "critical")], ["قابل Escalate است", true], ["Public Notice در صورت اثر عمومی", true]]} /><EntityMiniList title="شکایت‌ها" rows={complaints} empty="شکایت مستقیمی ثبت نشده است." /></div>;
+  return <div className="space-y-4"><Checklist rows={[["ریسک مستند شده", Boolean(record.riskLevel)], ["شکایت بحرانی باز ندارد", !complaints.some((c) => getRisk(c) === "critical")], ["قابل ارجاع است", true], ["اطلاع‌رسانی در صورت اثر عمومی", true]]} /><EntityMiniList title="شکایت‌ها" rows={complaints} empty="شکایت مستقیمی ثبت نشده است." /></div>;
 }
 
 function SupportHistory({ tickets }: { tickets: AnyRecord[] }) {
@@ -984,7 +984,7 @@ function RiskBox({ title, rows }: { title: string; rows: string[] }) {
 }
 
 function AssistedActionRail({ title, actions, onAction }: { title: string; actions: string[]; onAction: () => void }) {
-  return <Card className="p-4"><SectionTitle title={title} description="همه عملیات نمایندگی‌شده باید source، consent، reason، visible_to_user و Audit داشته باشند." /><div className="mt-3 space-y-2">{actions.map((action) => <button key={action} onClick={onAction} className="flex w-full items-center justify-between rounded-2xl bg-slate-50 p-3 text-right text-xs font-black text-slate-700 transition hover:bg-violet-50 hover:text-violet-700"><span>{action}</span><Badge tone="violet">Audit</Badge></button>)}</div></Card>;
+  return <Card className="p-4"><SectionTitle title={title} description="عملیات نمایندگی‌شده باید منبع درخواست، رضایت، دلیل و سطح مشاهده مشخص داشته باشند و در ممیزی ثبت شوند." /><div className="mt-3 space-y-2">{actions.map((action) => <button key={action} onClick={onAction} className="flex w-full items-center justify-between rounded-2xl bg-slate-50 p-3 text-right text-xs font-black text-slate-700 transition hover:bg-violet-50 hover:text-violet-700"><span>{action}</span><Badge tone="violet">ثبت‌شونده</Badge></button>)}</div></Card>;
 }
 
 function InfoBox({ title, text, tone = "slate" }: { title: string; text: string; tone?: "slate" | "amber" }) {

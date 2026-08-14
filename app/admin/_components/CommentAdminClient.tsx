@@ -421,9 +421,9 @@ function CommentFormDrawer({ open, mode, form, saving, onChange, onClose, onSubm
       <aside className="relative flex h-full w-full max-w-[560px] flex-col overflow-hidden rounded-[1.55rem] bg-white shadow-2xl ring-1 ring-slate-200 sm:m-3">
         <header className="flex shrink-0 items-start justify-between gap-4 border-b border-slate-100 p-4">
           <div className="min-w-0">
-            <p className="text-xs font-black text-violet-700">{mode === "edit" ? "Edit Comment" : "Create Comment"} · Audit-ready</p>
+            <p className="text-xs font-black text-violet-700">{mode === "edit" ? "ویرایش کامنت" : "ثبت کامنت"}</p>
             <h2 className="mt-1 text-lg font-black text-slate-950">{mode === "edit" ? "ویرایش کامنت" : "ثبت کامنت جدید توسط ادمین"}</h2>
-            <p className="mt-1 text-xs font-bold text-slate-400">تمام تغییرات در Audit Log ذخیره می‌شود.</p>
+            <p className="mt-1 text-xs font-bold text-slate-400">تمام تغییرات در گزارش ممیزی ذخیره می‌شود.</p>
           </div>
           <button onClick={onClose} disabled={saving} className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-slate-100 text-slate-600"><X className="h-5 w-5" /></button>
         </header>
@@ -443,7 +443,7 @@ function CommentFormDrawer({ open, mode, form, saving, onChange, onClose, onSubm
           <Field label="عنوان"><input value={form.title} onChange={(event) => onChange({ ...form, title: event.target.value })} className="admin-input" placeholder="عنوان داخلی/نمایشی کامنت" /></Field>
           <Field label="متن کامنت"><textarea value={form.body} onChange={(event) => onChange({ ...form, body: event.target.value })} className="admin-textarea min-h-[9rem]" placeholder="متن کامنتی که باید ثبت یا ویرایش شود…" /></Field>
           <Field label="یادداشت داخلی"><textarea value={form.adminNote} onChange={(event) => onChange({ ...form, adminNote: event.target.value })} className="admin-textarea" placeholder="دلیل ثبت/ویرایش برای Audit و پیگیری داخلی…" /></Field>
-          <div className="rounded-3xl border border-amber-200 bg-amber-50 p-3 text-xs font-bold leading-6 text-amber-800">برای کامنت‌هایی که متنشان توسط ادمین تغییر می‌کند، مقدار originalBody حفظ می‌شود و فقط body جدید نمایش داده می‌شود.</div>
+          <div className="rounded-2xl border border-amber-200 bg-amber-50 p-3 text-xs font-bold leading-6 text-amber-800">برای کامنت‌هایی که متنشان توسط ادمین تغییر می‌کند، مقدار originalBody حفظ می‌شود و فقط body جدید نمایش داده می‌شود.</div>
         </div>
         <footer className="flex shrink-0 items-center justify-between gap-3 border-t border-slate-100 p-4">
           <Button variant="secondary" onClick={onClose} disabled={saving}>انصراف</Button>
@@ -461,7 +461,7 @@ function DeleteCommentDialog({ record, reason, saving, onReason, onCancel, onCon
       <div className="w-full max-w-md overflow-hidden rounded-[1.5rem] bg-white shadow-2xl ring-1 ring-slate-200">
         <div className="border-b border-rose-100 bg-rose-50 p-4">
           <p className="text-sm font-black text-rose-700">حذف کامنت</p>
-          <p className="mt-1 text-xs font-bold leading-6 text-rose-600">این عملیات رکورد کامنت را حذف می‌کند و در Audit Log ثبت می‌شود.</p>
+          <p className="mt-1 text-xs font-bold leading-6 text-rose-600">این عملیات رکورد کامنت را حذف می‌کند و در گزارش ممیزی ثبت می‌شود.</p>
         </div>
         <div className="space-y-3 p-4">
           <div className="rounded-2xl bg-slate-50 p-3 text-sm font-bold leading-7 text-slate-700">{commentSummary(record)}</div>

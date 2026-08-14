@@ -591,7 +591,7 @@ export function DeleteUserDialog({ user, saving, onClose, onDelete }: { user: An
         <div className="bg-rose-600 p-1" />
         <div className="p-5">
           <div className="flex items-start gap-3"><div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-rose-50 text-rose-700"><AlertTriangle className="h-6 w-6" /></div><div><h2 className="text-lg font-black text-slate-950">حذف کاربر</h2><p className="mt-2 text-sm font-bold leading-7 text-slate-500">حساب «{name}» به حذف نمایشی منتقل می‌شود؛ ورود و نشست‌های فعال قطع می‌شوند، اما داده‌های اصلی برای حفظ تراکنش‌ها، ارتباطات و Audit باقی می‌مانند.</p></div></div>
-          <div className="mt-4 rounded-3xl border border-amber-200 bg-amber-50 p-4 text-right text-amber-900">
+          <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-right text-amber-900">
             <p className="text-sm font-black">حذف امن و قابل حسابرسی</p>
             <p className="mt-1 text-xs font-bold leading-6">حذف دائمی کاربران در پنل مجاز نیست. وضعیت حساب به Removed تغییر می‌کند و سابقه مدیریتی حفظ می‌شود.</p>
           </div>
@@ -614,7 +614,7 @@ export function UserFormFields({ form, onChange, onToggleRestriction, mode = "ed
 
   return (
     <div className="space-y-4">
-      <div className="sticky top-0 z-10 rounded-3xl border border-slate-200 bg-white/95 p-2 shadow-sm backdrop-blur">
+      <div className="sticky top-0 z-10 rounded-2xl border border-slate-200 bg-white/95 p-2 shadow-sm backdrop-blur">
         <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
           {tabs.map((tab) => (
             <button key={tab.id} type="button" onClick={() => setActiveTab(tab.id)} className={cn("flex h-11 items-center justify-center gap-2 rounded-2xl text-xs font-black transition", activeTab === tab.id ? "bg-violet-700 text-white shadow-lg shadow-violet-100" : "bg-slate-50 text-slate-600 hover:bg-slate-100")}>

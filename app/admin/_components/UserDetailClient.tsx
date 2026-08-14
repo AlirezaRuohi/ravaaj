@@ -174,7 +174,7 @@ export function UserDetailClient({ id }: { id: string }) {
       <AdminToast message={message} onClose={() => setMessage(null)} />
 
       <Card className="overflow-hidden">
-        <div className="bg-gradient-to-l from-violet-700 via-fuchsia-600 to-amber-300 p-1" />
+        <div className="h-1 bg-violet-700" />
         <div className="grid gap-4 p-5 xl:grid-cols-[minmax(0,1fr)_340px] xl:items-center">
           <div className="flex min-w-0 items-start gap-4">
             <div className={cn("grid h-16 w-16 shrink-0 place-items-center rounded-[1.3rem] text-lg font-black ring-1", ["banned", "suspended", "removed"].includes(status) ? "bg-rose-50 text-rose-700 ring-rose-100" : status === "limited" ? "bg-amber-50 text-amber-700 ring-amber-100" : "bg-violet-50 text-violet-700 ring-violet-100")}>{userInitials(name)}</div>
@@ -184,7 +184,7 @@ export function UserDetailClient({ id }: { id: string }) {
               <div className="mt-2 flex flex-wrap gap-2"><Badge tone="blue">{record.userRoleLabel ?? (record.role === "maker" ? "سازنده" : record.role === "both" ? "سازنده و همراه" : "کاربر/همراه")}</Badge><Badge tone={Boolean(record.verified ?? record.profileCompleted) ? "emerald" : "slate"}>{Boolean(record.verified ?? record.profileCompleted) ? "پروفایل تاییدشده" : "تکمیل‌نشده"}</Badge>{restrictions.length ? <Badge tone="amber">{restrictions.length} محدودیت فعال</Badge> : <Badge tone="emerald">بدون محدودیت</Badge>}</div>
             </div>
           </div>
-          <div className="rounded-3xl border border-slate-100 bg-slate-50 p-4">
+          <div className="rounded-2xl border border-slate-100 bg-slate-50 p-4">
             <p className="text-xs font-black text-slate-400">آخرین وضعیت عملیاتی</p>
             <div className="mt-3 grid grid-cols-2 gap-2 text-center">
               <Mini label="عضویت" value={record.joinedAt ?? record.createdAt ?? "—"} />

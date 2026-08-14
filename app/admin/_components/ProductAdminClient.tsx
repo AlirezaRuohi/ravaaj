@@ -384,7 +384,7 @@ function getProductUpdateBadgeClass(value: string) {
 function BadgeTypeButtonGroup({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   const selectedValue = value.trim();
   return (
-    <div className="rounded-3xl border border-violet-100 bg-white/70 p-2 md:col-span-2">
+    <div className="rounded-2xl border border-violet-100 bg-white/70 p-2 md:col-span-2">
       <p className="mb-2 text-[10px] font-black text-slate-500">نوع نشان را انتخاب کن</p>
       <div className="grid gap-2 sm:grid-cols-3">
         {PRODUCT_BADGE_TYPE_OPTIONS.map((option) => {
@@ -396,7 +396,7 @@ function BadgeTypeButtonGroup({ value, onChange }: { value: string; onChange: (v
               type="button"
               onClick={() => onChange(option.label)}
               className={cn(
-                "group flex items-center gap-2 rounded-2xl border px-2.5 py-2 text-right text-xs shadow-sm ring-1 ring-transparent transition duration-300 hover:-translate-y-0.5 hover:shadow-md",
+                "group flex items-center gap-2 rounded-2xl border px-2.5 py-2 text-right text-xs shadow-sm ring-1 ring-transparent transition-colors duration-150 hover:shadow-md",
                 selected ? option.active : option.inactive,
               )}
             >
@@ -446,7 +446,7 @@ function UpdateTypeTagPicker({ value, onChange }: { value: string; onChange: (va
         type="button"
         onClick={() => setOpen((current) => !current)}
         className={cn(
-          "group inline-flex h-11 w-full items-center justify-between gap-2 rounded-xl bg-white px-3 text-right text-xs font-black shadow-sm ring-1 ring-slate-100 transition duration-300 hover:-translate-y-0.5 hover:shadow-lg",
+          "group inline-flex h-11 w-full items-center justify-between gap-2 rounded-xl bg-white px-3 text-right text-xs font-black shadow-sm ring-1 ring-slate-100 transition-colors duration-150 hover:shadow-lg",
           selectedValue ? "text-slate-900" : "text-slate-400",
         )}
       >
@@ -459,7 +459,7 @@ function UpdateTypeTagPicker({ value, onChange }: { value: string; onChange: (va
         <ChevronDown className={cn("h-4 w-4 text-slate-400 transition duration-300", open && "rotate-180")} />
       </button>
       {open ? (
-        <div className="absolute inset-x-0 top-[calc(100%+8px)] z-40 overflow-hidden rounded-3xl border border-white bg-white p-2 shadow-[0_24px_70px_rgba(15,23,42,0.18)] ring-1 ring-slate-100">
+        <div className="absolute inset-x-0 top-[calc(100%+8px)] z-40 overflow-hidden rounded-2xl border border-white bg-white p-2 shadow-[0_24px_70px_rgba(15,23,42,0.18)] ring-1 ring-slate-100">
           <div className="grid gap-1.5 sm:grid-cols-2">
             {PRODUCT_UPDATE_TYPE_OPTIONS.map((option) => {
               const selected = selectedValue === option.label;
@@ -470,7 +470,7 @@ function UpdateTypeTagPicker({ value, onChange }: { value: string; onChange: (va
                   type="button"
                   onClick={() => { onChange(option.label); setOpen(false); }}
                   className={cn(
-                    "group inline-flex items-center justify-between gap-2 rounded-2xl border border-slate-100 bg-white px-3 py-2.5 text-[11px] font-black text-slate-700 shadow-sm ring-1 ring-transparent transition duration-300 hover:-translate-y-0.5 hover:shadow-md",
+                    "group inline-flex items-center justify-between gap-2 rounded-2xl border border-slate-100 bg-white px-3 py-2.5 text-[11px] font-black text-slate-700 shadow-sm ring-1 ring-transparent transition-colors duration-150 hover:shadow-md",
                     selected ? toneClass.selected : toneClass.option,
                   )}
                 >
@@ -715,7 +715,7 @@ function Select({ value, onChange, children }: { value: string; onChange: (value
         <ChevronDown className={cn("h-4 w-4 shrink-0 text-violet-500 transition", open && "rotate-180")} />
       </button>
       {open ? (
-        <div className="absolute inset-x-0 top-[calc(100%+8px)] z-50 max-h-64 overflow-auto rounded-3xl border border-violet-100 bg-white p-2 shadow-[0_24px_70px_rgba(76,29,149,0.18)] admin-scrollbar">
+        <div className="absolute inset-x-0 top-[calc(100%+8px)] z-50 max-h-64 overflow-auto rounded-2xl border border-violet-100 bg-white p-2 shadow-[0_24px_70px_rgba(76,29,149,0.18)] admin-scrollbar">
           {options.map((option) => {
             const selectedOption = option.value === value;
             return (
@@ -1185,7 +1185,7 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
                   <button
                     type="button"
                     onClick={() => changeViewMode("single")}
-                    className={cn("inline-flex h-10 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 text-[11px] font-black transition duration-300 hover:-translate-y-0.5 sm:flex-none", viewMode === "single" ? "bg-white text-violet-700 shadow-sm" : "text-slate-500 hover:text-slate-800")}
+                    className={cn("inline-flex h-10 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 text-[11px] font-black transition-colors duration-150 sm:flex-none", viewMode === "single" ? "bg-white text-violet-700 shadow-sm" : "text-slate-500 hover:text-slate-800")}
                     title="هر محصول یک ردیف کامل"
                   >
                     <List className="h-3.5 w-3.5" /> یک‌خطی
@@ -1193,7 +1193,7 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
                   <button
                     type="button"
                     onClick={() => changeViewMode("double")}
-                    className={cn("inline-flex h-10 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 text-[11px] font-black transition duration-300 hover:-translate-y-0.5 sm:flex-none", viewMode === "double" ? "bg-white text-violet-700 shadow-sm" : "text-slate-500 hover:text-slate-800")}
+                    className={cn("inline-flex h-10 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 text-[11px] font-black transition-colors duration-150 sm:flex-none", viewMode === "double" ? "bg-white text-violet-700 shadow-sm" : "text-slate-500 hover:text-slate-800")}
                     title="دو محصول در هر ردیف"
                   >
                     <LayoutGrid className="h-3.5 w-3.5" /> دو‌تایی
@@ -1205,7 +1205,7 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
         </div>
         <div className="max-h-[calc(100dvh-280px)] overflow-y-auto p-3 admin-scrollbar">
           {loading ? <LoadingState text="در حال دریافت محصولات…" /> : null}
-          {!loading && filtered.length === 0 ? <div className="rounded-3xl bg-slate-50 p-8 text-center text-sm font-black text-slate-400">محصولی با این فیلترها پیدا نشد.</div> : null}
+          {!loading && filtered.length === 0 ? <div className="rounded-2xl bg-slate-50 p-8 text-center text-sm font-black text-slate-400">محصولی با این فیلترها پیدا نشد.</div> : null}
           <div className={cn("grid gap-3 transition-all duration-300", viewMode === "double" ? "xl:grid-cols-2" : "grid-cols-1")}>
             {filtered.map((p) => (
               <ProductListCard key={p.id} product={p} onQuickStatus={quickStatus} onDelete={deleteProduct} />
@@ -1256,11 +1256,11 @@ function ProductStatusFilter({ value, onChange }: { value: string; onChange: (va
 }
 
 function LoadingState({ text }: { text: string }) {
-  return <div className="rounded-3xl bg-white p-10 text-center text-sm font-black text-slate-400 ring-1 ring-slate-100"><Loader2 className="mx-auto mb-3 h-6 w-6 animate-spin" />{text}</div>;
+  return <div className="rounded-2xl bg-white p-10 text-center text-sm font-black text-slate-400 ring-1 ring-slate-100"><Loader2 className="mx-auto mb-3 h-6 w-6 animate-spin" />{text}</div>;
 }
 
 function EmptyProductState() {
-  return <div className="rounded-3xl bg-white p-10 text-center text-sm font-black text-slate-400 ring-1 ring-slate-100">محصولی برای نمایش پیدا نشد.</div>;
+  return <div className="rounded-2xl bg-white p-10 text-center text-sm font-black text-slate-400 ring-1 ring-slate-100">محصولی برای نمایش پیدا نشد.</div>;
 }
 
 function Metric({ title, value, hint, tone = "slate" }: { title: string; value: number; hint: string; tone?: "slate" | "amber" | "emerald" | "violet" }) {
@@ -1271,7 +1271,7 @@ function Metric({ title, value, hint, tone = "slate" }: { title: string; value: 
     violet: "bg-violet-50 text-violet-900 ring-violet-100",
   };
   return (
-    <div className={cn("group rounded-3xl p-4 ring-1 transition duration-300 hover:-translate-y-1 hover:shadow-[0_18px_40px_rgba(15,23,42,0.08)]", tones[tone])}>
+    <div className={cn("group rounded-2xl p-4 ring-1 transition duration-300 hover:-translate-y-1 hover:shadow-[0_18px_40px_rgba(15,23,42,0.08)]", tones[tone])}>
       <p className="text-xs font-black opacity-60">{title}</p>
       <p className="mt-2 text-2xl font-black">{value.toLocaleString("fa-IR")}</p>
       <p className="mt-1 text-[11px] font-bold opacity-60">{hint}</p>
@@ -1282,9 +1282,9 @@ function Metric({ title, value, hint, tone = "slate" }: { title: string; value: 
 function ProductListCard({ product, onQuickStatus, onDelete }: { product: AdminProduct; onQuickStatus: (product: AdminProduct, nextStatus: string) => void; onDelete: (product: AdminProduct) => void }) {
   return (
     <article className="group relative overflow-hidden rounded-[1.4rem] border border-slate-100 bg-white p-4 transition duration-300 hover:-translate-y-1 hover:border-violet-200 hover:shadow-[0_18px_50px_rgba(76,29,149,0.10)]">
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-l from-violet-600 via-fuchsia-400 to-amber-300 opacity-0 transition duration-300 group-hover:opacity-100" />
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-violet-600 opacity-0 transition duration-300 group-hover:opacity-100" />
       <div className="flex gap-3">
-        <Link href={`/admin/products/${encodeURIComponent(product.id)}`} className="block h-20 w-20 shrink-0 cursor-pointer overflow-hidden rounded-3xl bg-slate-100 ring-1 ring-slate-100 transition duration-300 group-hover:scale-[1.03]">
+        <Link href={`/admin/products/${encodeURIComponent(product.id)}`} className="block h-20 w-20 shrink-0 cursor-pointer overflow-hidden rounded-2xl bg-slate-100 ring-1 ring-slate-100 transition duration-300 group-hover:scale-[1.03]">
           {product.coverImage ? <ResilientImage src={product.coverImage} alt={product.title} className="h-full w-full object-cover" fallback={<div className="grid h-full place-items-center text-xs font-black text-rose-500">کاور قابل دریافت نیست</div>} /> : <div className="grid h-full place-items-center text-xs font-black text-slate-400">بدون کاور</div>}
         </Link>
         <div className="min-w-0 flex-1">
@@ -1374,7 +1374,7 @@ function ProductDetail({ product, onDelete, onQuickStatus }: { product: AdminPro
   return (
     <div className="space-y-4">
       <Card className="overflow-hidden">
-        <div className="h-1.5 bg-gradient-to-l from-violet-700 via-fuchsia-400 to-amber-300" />
+        <div className="h-1.5 bg-violet-700" />
         <div className="grid gap-5 p-4 xl:grid-cols-[1fr_340px] xl:p-5">
           <div className="flex min-w-0 flex-col gap-4 md:flex-row">
             <div className="h-32 w-full shrink-0 overflow-hidden rounded-[2rem] bg-slate-100 ring-1 ring-slate-100 md:w-40">
@@ -1457,7 +1457,7 @@ function ProductDetail({ product, onDelete, onQuickStatus }: { product: AdminPro
             <div className="space-y-4">
               <div>
                 <p className="mb-2 text-xs font-black text-slate-500">توضیح کامل</p>
-                <p className="rounded-3xl bg-slate-50 p-4 text-sm font-bold leading-8 text-slate-600 ring-1 ring-slate-100">{product.description || "—"}</p>
+                <p className="rounded-2xl bg-slate-50 p-4 text-sm font-bold leading-8 text-slate-600 ring-1 ring-slate-100">{product.description || "—"}</p>
               </div>
               <DetailTextBlocks product={product} />
               <ProductFaqList items={product.faq} />
@@ -1484,11 +1484,11 @@ function ProductDetail({ product, onDelete, onQuickStatus }: { product: AdminPro
           <Section title="رسانه‌ها" icon={Images}>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {product.gallery.length ? product.gallery.map((item) => (
-                <a key={item.src} href={item.src} target="_blank" className="group block cursor-pointer overflow-hidden rounded-3xl bg-slate-100 ring-1 ring-slate-100 transition duration-300 hover:-translate-y-1 hover:shadow-lg">
+                <a key={item.src} href={item.src} target="_blank" className="group block cursor-pointer overflow-hidden rounded-2xl bg-slate-100 ring-1 ring-slate-100 transition duration-300 hover:-translate-y-1 hover:shadow-lg">
                   <RuntimeImage src={item.src} alt={item.alt || product.title} className="h-36 w-full object-cover transition duration-500 group-hover:scale-105" />
                   <p className="truncate bg-white px-3 py-2 text-[11px] font-black text-slate-600">{item.title || item.alt || "تصویر محصول"}</p>
                 </a>
-              )) : <p className="rounded-3xl bg-slate-50 p-6 text-center text-sm font-black text-slate-400 ring-1 ring-slate-100">گالری خالی است.</p>}
+              )) : <p className="rounded-2xl bg-slate-50 p-6 text-center text-sm font-black text-slate-400 ring-1 ring-slate-100">گالری خالی است.</p>}
             </div>
             <div className="mt-4">
               <ProductVideoPlayer src={product.videoUrl} title={`ویدیوی ${product.title}`} />
@@ -1503,7 +1503,7 @@ function ProductDetail({ product, onDelete, onQuickStatus }: { product: AdminPro
         <div className="space-y-4 xl:sticky xl:top-4">
           <Section title={`کامل بودن صفحه محصول: ${completeness.toLocaleString("fa-IR")}٪`} icon={CheckCircle2}>
             <div className="mb-4 h-3 overflow-hidden rounded-full bg-slate-100">
-              <div className="h-full rounded-full bg-gradient-to-l from-emerald-500 to-violet-600 transition-all duration-500" style={{ width: `${completeness}%` }} />
+              <div className="h-full rounded-full bg-violet-700 transition-all duration-500" style={{ width: `${completeness}%` }} />
             </div>
             <div className="space-y-2">
               {checklist.map((item) => (
@@ -1580,7 +1580,7 @@ function ProductVideoPlayer({ src, title, compact = false }: { src?: string; tit
 
   if (!src) {
     return (
-      <div className="rounded-3xl border border-dashed border-slate-200 bg-slate-50 p-6 text-center text-sm font-black text-slate-400">
+      <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 p-6 text-center text-sm font-black text-slate-400">
         هنوز ویدیویی برای این محصول ثبت نشده است.
       </div>
     );
@@ -1644,11 +1644,11 @@ function ProductVideoPlayer({ src, title, compact = false }: { src?: string; tit
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="max-w-[58%] truncate text-xs font-black text-white">{title}</p>
             <div className="flex gap-2">
-              <button type="button" onClick={togglePlay} className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-2xl bg-white/95 px-3 text-xs font-black text-slate-950 shadow-lg transition duration-300 hover:-translate-y-0.5 hover:bg-white">
+              <button type="button" onClick={togglePlay} className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-2xl bg-white/95 px-3 text-xs font-black text-slate-950 shadow-lg transition-colors duration-150 hover:bg-white">
                 {playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
                 {playing ? "توقف" : "پخش"}
               </button>
-              <button type="button" onClick={toggleFullscreen} className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-2xl bg-violet-600 px-3 text-xs font-black text-white shadow-lg transition duration-300 hover:-translate-y-0.5 hover:bg-violet-700">
+              <button type="button" onClick={toggleFullscreen} className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-2xl bg-violet-600 px-3 text-xs font-black text-white shadow-lg transition-colors duration-150 hover:bg-violet-700">
                 {fullscreen ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
                 {fullscreen ? "بازگشت" : "تمام‌صفحه"}
               </button>
@@ -1664,7 +1664,7 @@ function ProductVideoPlayer({ src, title, compact = false }: { src?: string; tit
 function UrlRow({ label, value }: { label: string; value?: string }) {
   if (!value) return <InfoRow label={label} value="—" />;
   return (
-    <a href={value} target="_blank" className="group rounded-2xl bg-blue-50 p-3 ring-1 ring-blue-100 transition duration-300 hover:-translate-y-0.5 hover:bg-blue-100">
+    <a href={value} target="_blank" className="group rounded-2xl bg-blue-50 p-3 ring-1 ring-blue-100 transition-colors duration-150 hover:bg-blue-100">
       <p className="text-[11px] font-black text-blue-500">{label}</p>
       <p dir="ltr" className="mt-1 break-all text-left text-xs font-black text-blue-800 group-hover:underline">{value}</p>
     </a>
@@ -1694,7 +1694,7 @@ function ProductBadgeList({ items }: { items: ProductBadgeItem[] }) {
       {items.length ? (
         <div className="grid gap-3 md:grid-cols-2">
           {items.map((badge) => (
-            <div key={`${badge.title}-${badge.link || badge.imageUrl || "badge"}`} className="overflow-hidden rounded-3xl bg-gradient-to-br from-violet-50 via-white to-amber-50 p-3 ring-1 ring-violet-100">
+            <div key={`${badge.title}-${badge.link || badge.imageUrl || "badge"}`} className="overflow-hidden rounded-2xl bg-slate-50 p-3 ring-1 ring-violet-100">
               <div className="flex gap-3">
                 <div className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-violet-100">
                   {badge.imageUrl ? <RuntimeImage src={badge.imageUrl} alt={badge.title} className="h-full w-full object-cover" /> : <ShieldCheck className="h-6 w-6 text-violet-600" />}
@@ -1723,7 +1723,7 @@ function ProductUpdatesList({ items }: { items: ProductUpdateItem[] }) {
       {items.length ? (
         <div className="space-y-2">
           {items.map((item) => (
-            <div key={item.id || `${item.title}-${item.date}`} className="rounded-3xl bg-slate-50 p-3 ring-1 ring-slate-100">
+            <div key={item.id || `${item.title}-${item.date}`} className="rounded-2xl bg-slate-50 p-3 ring-1 ring-slate-100">
               <div className="flex flex-wrap items-center gap-2">
                 <span className={cn("rounded-full px-2.5 py-1 text-[10px] font-black ring-1", getProductUpdateBadgeClass(item.type))}>{item.type}</span>
                 <span className="text-[11px] font-black text-slate-400">{item.date}</span>
@@ -2048,7 +2048,7 @@ function ProductEditor({
   return (
     <Card className="overflow-hidden">
       <UploadRulesDialog rule={uploadRule?.rule ?? null} onClose={() => setUploadRule(null)} onContinue={() => uploadRule?.onContinue()} />
-      <div className="border-b border-slate-100 bg-gradient-to-l from-violet-50 via-white to-white p-4">
+      <div className="border-b border-slate-100 bg-slate-50 p-4">
         <div className="flex flex-col justify-between gap-3 lg:flex-row lg:items-start">
           <div>
             <p className="text-xs font-black text-violet-700">{draft.id ? "ویرایش" : "ثبت محصول جدید"}</p>
@@ -2124,7 +2124,7 @@ function ProductEditor({
               </Field>
               <Field label="معرفی کامل محصول"><TextArea value={draft.description} onChange={(v) => set("description", v)} rows={6} maxLength={PRODUCT_DESCRIPTION_MAX_LENGTH} /></Field>
               <Field label="تگ‌ها" hint="برای جست‌وجو و دسته‌بندی؛ با کاما، ویرگول فارسی یا خط جدید جدا کن."><TextInput value={draft.tags} onChange={(v) => set("tags", v)} placeholder="AI، SaaS، ابزار تیمی" /></Field>
-              <div className="rounded-3xl border border-amber-100 bg-amber-50/50 p-3">
+              <div className="rounded-2xl border border-amber-100 bg-amber-50/50 p-3">
                 <p className="mb-2 text-xs font-black text-slate-700">نمایش ویژه در لندینگ</p>
                 <div className="flex flex-wrap gap-2">
                   {LANDING_BADGE_TAGS.map((tag) => {
@@ -2139,7 +2139,7 @@ function ProductEditor({
                 </div>
               </div>
               <div className="space-y-3">
-                <div className="rounded-[1.6rem] bg-gradient-to-br from-violet-50 via-white to-amber-50 p-4 ring-1 ring-violet-100">
+                <div className="rounded-[1.6rem] bg-slate-50 p-4 ring-1 ring-violet-100">
                   <div className="mb-3 flex items-center justify-between gap-2">
                     <div>
                       <p className="text-sm font-black text-slate-900">{editingBadgeIndex === null ? "ثبت نشان جدید" : `ویرایش نشان «${draft.badges[editingBadgeIndex]?.title || badgeDraft.title || "انتخاب‌شده"}»`}</p>
@@ -2196,7 +2196,7 @@ function ProductEditor({
                           tabIndex={0}
                           onClick={() => editAdminBadge(index)}
                           onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") editAdminBadge(index); }}
-                          className={cn("cursor-pointer rounded-3xl bg-white p-3 transition hover:-translate-y-0.5 hover:shadow-[0_16px_36px_rgba(124,58,237,0.10)]", editingBadgeIndex === index ? "ring-2 ring-violet-300" : "ring-1 ring-violet-100")}
+                          className={cn("cursor-pointer rounded-2xl bg-white p-3 transition hover:-translate-y-0.5 hover:shadow-[0_16px_36px_rgba(124,58,237,0.10)]", editingBadgeIndex === index ? "ring-2 ring-violet-300" : "ring-1 ring-violet-100")}
                         >
                           <div className="flex gap-3">
                             <div className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-2xl bg-violet-50 ring-1 ring-violet-100">
@@ -2222,7 +2222,7 @@ function ProductEditor({
                   {badgeDeleteCandidate ? (
                     <div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950/45 p-4 backdrop-blur-sm" dir="rtl" onClick={() => setBadgeDeleteCandidate(null)}>
                       <div className="w-full max-w-md overflow-hidden rounded-[2rem] border border-rose-100 bg-white text-right shadow-[0_30px_90px_rgba(15,23,42,0.22)]" onClick={(e) => e.stopPropagation()}>
-                        <div className="relative bg-gradient-to-l from-rose-50 via-white to-violet-50 p-5">
+                        <div className="relative bg-slate-50 p-5">
                           <button type="button" onClick={() => setBadgeDeleteCandidate(null)} className="group absolute left-4 top-4 grid h-8 w-8 place-items-center rounded-full bg-white/80 text-slate-400 ring-1 ring-slate-100 transition hover:bg-white hover:text-slate-700"><X className="h-4 w-4 transition-transform duration-300 group-hover:rotate-90" /></button>
                           <div className="flex items-center gap-3">
                             <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-rose-100 text-rose-600 shadow-sm"><Trash2 className="h-5 w-5" /></span>
@@ -2266,7 +2266,7 @@ function ProductEditor({
                       </button>
                     ) : null}
                   </label>
-                  <div className="max-h-80 space-y-2 overflow-auto rounded-3xl bg-white p-2 ring-1 ring-slate-100 admin-scrollbar">
+                  <div className="max-h-80 space-y-2 overflow-auto rounded-2xl bg-white p-2 ring-1 ring-slate-100 admin-scrollbar">
                     {visibleProductOptions.length ? visibleProductOptions.map((option) => {
                       const checked = isRelatedProductSelected(option);
                       const thumb = option.iconImage || option.coverImage;
@@ -2275,7 +2275,7 @@ function ProductEditor({
                           key={option.id}
                           type="button"
                           onClick={() => toggleRelatedProduct(option)}
-                          className={cn("group flex w-full cursor-pointer items-center gap-3 rounded-2xl p-2.5 text-right ring-1 transition duration-300 hover:-translate-y-0.5 hover:shadow-[0_18px_42px_rgba(37,99,235,0.13)]", checked ? "bg-blue-50 ring-blue-200" : "bg-white ring-slate-100 hover:bg-blue-50/60 hover:ring-blue-100")}
+                          className={cn("group flex w-full cursor-pointer items-center gap-3 rounded-2xl p-2.5 text-right ring-1 transition-colors duration-150 hover:shadow-[0_18px_42px_rgba(37,99,235,0.13)]", checked ? "bg-blue-50 ring-blue-200" : "bg-white ring-slate-100 hover:bg-blue-50/60 hover:ring-blue-100")}
                         >
                           <span className={cn("grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-xl text-[11px] font-black transition duration-300 group-hover:scale-105", checked ? "bg-blue-600 text-white shadow-lg shadow-blue-100" : "bg-slate-100 text-slate-500")}>
                             {thumb ? <RuntimeImage src={thumb} alt={option.title} className="h-full w-full object-cover" /> : option.title.slice(0, 2)}
@@ -2298,7 +2298,7 @@ function ProductEditor({
                 </div>
               </div>
 
-              <div className="rounded-[1.6rem] bg-gradient-to-br from-slate-50 via-white to-violet-50/50 p-4 ring-1 ring-slate-100">
+              <div className="rounded-[1.6rem] bg-slate-50 p-4 ring-1 ring-slate-100">
                 <div className="mb-3 flex items-center justify-between gap-2">
                   <div>
                     <p className="text-sm font-black text-slate-900">آپدیت‌های محصول</p>
@@ -2306,14 +2306,14 @@ function ProductEditor({
                   </div>
                   <CalendarClock className="h-5 w-5 text-violet-600" />
                 </div>
-                <div className="rounded-3xl bg-white/80 p-3 ring-1 ring-slate-100">
+                <div className="rounded-2xl bg-white/80 p-3 ring-1 ring-slate-100">
                   <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <p className="text-xs font-black text-slate-900">{editingUpdateIndex === null ? "ثبت آپدیت جدید" : `ویرایش آپدیت «${draft.updates[editingUpdateIndex]?.title || updateDraft.title || "انتخاب‌شده"}»`}</p>
                       <p className="mt-1 text-[10px] font-bold text-slate-500">برای ویرایش روی کارت آپدیت کلیک کن.</p>
                     </div>
                     {editingUpdateIndex !== null ? (
-                      <button type="button" onClick={resetAdminUpdateEditor} className="group inline-flex h-8 items-center gap-1.5 rounded-xl bg-slate-50 px-3 text-[10px] font-black text-slate-500 ring-1 ring-slate-100 transition duration-300 hover:-translate-y-0.5 hover:bg-violet-50 hover:text-violet-700">
+                      <button type="button" onClick={resetAdminUpdateEditor} className="group inline-flex h-8 items-center gap-1.5 rounded-xl bg-slate-50 px-3 text-[10px] font-black text-slate-500 ring-1 ring-slate-100 transition-colors duration-150 hover:bg-violet-50 hover:text-violet-700">
                         <X className="h-3.5 w-3.5 transition group-hover:rotate-90" /> انصراف
                       </button>
                     ) : null}
@@ -2328,7 +2328,7 @@ function ProductEditor({
                       <TextArea value={updateDraft.description} onChange={(v) => setUpdateDraft((prev) => ({ ...prev, description: v }))} rows={3} placeholder="شرح آپدیت، تغییرات نسخه یا خبر جدید محصول" />
                     </div>
                   </div>
-                  <button type="button" onClick={saveAdminUpdate} disabled={!updateDraft.title.trim() || !updateDraft.type.trim() || !updateDraft.description.trim()} className="group mt-3 inline-flex h-10 items-center gap-2 rounded-2xl bg-violet-600 px-4 text-xs font-black text-white shadow-lg shadow-violet-100 transition duration-300 hover:-translate-y-0.5 hover:bg-violet-700 hover:shadow-xl disabled:translate-y-0 disabled:opacity-50">
+                  <button type="button" onClick={saveAdminUpdate} disabled={!updateDraft.title.trim() || !updateDraft.type.trim() || !updateDraft.description.trim()} className="group mt-3 inline-flex h-10 items-center gap-2 rounded-2xl bg-violet-600 px-4 text-xs font-black text-white shadow-lg shadow-violet-100 transition-colors duration-150 hover:bg-violet-700 hover:shadow-xl disabled:translate-y-0 disabled:opacity-50">
                     {editingUpdateIndex === null ? <CalendarClock className="h-4 w-4 transition duration-300 group-hover:rotate-6" /> : <PencilLine className="h-4 w-4 transition duration-300 group-hover:rotate-6" />} {editingUpdateIndex === null ? "افزودن آپدیت" : "ذخیره ویرایش آپدیت"}
                   </button>
                 </div>
@@ -2340,7 +2340,7 @@ function ProductEditor({
                       tabIndex={0}
                       onClick={() => editAdminUpdate(index)}
                       onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") editAdminUpdate(index); }}
-                      className={cn("group cursor-pointer rounded-3xl bg-white p-3 ring-1 transition duration-300 hover:-translate-y-0.5 hover:shadow-[0_18px_42px_rgba(124,58,237,0.12)]", editingUpdateIndex === index ? "ring-2 ring-violet-300" : "ring-slate-100")}
+                      className={cn("group cursor-pointer rounded-2xl bg-white p-3 ring-1 transition-colors duration-150 hover:shadow-[0_18px_42px_rgba(124,58,237,0.12)]", editingUpdateIndex === index ? "ring-2 ring-violet-300" : "ring-slate-100")}
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0 flex-1">
@@ -2352,8 +2352,8 @@ function ProductEditor({
                           <p className="mt-1 text-xs font-bold leading-6 text-slate-500">{item.description}</p>
                         </div>
                         <div className="flex shrink-0 gap-1">
-                          <button type="button" onClick={(e) => { e.stopPropagation(); editAdminUpdate(index); }} className="rounded-full p-1.5 text-slate-300 transition duration-300 hover:-translate-y-0.5 hover:bg-violet-50 hover:text-violet-600"><PencilLine className="h-4 w-4" /></button>
-                          <button type="button" onClick={(e) => { e.stopPropagation(); requestRemoveAdminUpdate(item, index); }} className="rounded-full p-1.5 text-rose-500 transition duration-300 hover:-translate-y-0.5 hover:bg-rose-50"><Trash2 className="h-4 w-4" /></button>
+                          <button type="button" onClick={(e) => { e.stopPropagation(); editAdminUpdate(index); }} className="rounded-full p-1.5 text-slate-300 transition-colors duration-150 hover:bg-violet-50 hover:text-violet-600"><PencilLine className="h-4 w-4" /></button>
+                          <button type="button" onClick={(e) => { e.stopPropagation(); requestRemoveAdminUpdate(item, index); }} className="rounded-full p-1.5 text-rose-500 transition-colors duration-150 hover:bg-rose-50"><Trash2 className="h-4 w-4" /></button>
                         </div>
                       </div>
                     </article>
@@ -2362,7 +2362,7 @@ function ProductEditor({
                 {updateDeleteCandidate ? (
                   <div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950/45 p-4 backdrop-blur-sm" dir="rtl" onClick={() => setUpdateDeleteCandidate(null)}>
                     <div className="w-full max-w-md overflow-hidden rounded-[2rem] border border-rose-100 bg-white text-right shadow-[0_30px_90px_rgba(15,23,42,0.22)]" onClick={(e) => e.stopPropagation()}>
-                      <div className="relative bg-gradient-to-l from-rose-50 via-white to-blue-50 p-5">
+                      <div className="relative bg-slate-50 p-5">
                         <button type="button" onClick={() => setUpdateDeleteCandidate(null)} className="group absolute left-4 top-4 grid h-8 w-8 place-items-center rounded-full bg-white/80 text-slate-400 ring-1 ring-slate-100 transition hover:bg-white hover:text-slate-700"><X className="h-4 w-4 transition-transform duration-300 group-hover:rotate-90" /></button>
                         <div className="flex items-center gap-3">
                           <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-rose-100 text-rose-600 shadow-sm"><Trash2 className="h-5 w-5" /></span>
@@ -2375,7 +2375,7 @@ function ProductEditor({
                       <div className="p-5 pt-4">
                         <p className="text-sm font-bold leading-7 text-slate-500">آپدیت «{updateDeleteCandidate.update.title}» از محصول حذف شود؟</p>
                         <div className="mt-5 flex gap-2">
-                          <button type="button" onClick={confirmRemoveAdminUpdate} className="group inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-2xl bg-rose-600 px-4 text-sm font-black text-white shadow-lg shadow-rose-100 transition duration-300 hover:-translate-y-0.5 hover:bg-rose-700"><Trash2 className="h-4 w-4 transition group-hover:rotate-6" /> بله، حذف شود</button>
+                          <button type="button" onClick={confirmRemoveAdminUpdate} className="group inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-2xl bg-rose-600 px-4 text-sm font-black text-white shadow-lg shadow-rose-100 transition-colors duration-150 hover:bg-rose-700"><Trash2 className="h-4 w-4 transition group-hover:rotate-6" /> بله، حذف شود</button>
                           <button type="button" onClick={() => setUpdateDeleteCandidate(null)} className="inline-flex h-11 items-center justify-center rounded-2xl bg-slate-100 px-5 text-sm font-black text-slate-600 transition hover:bg-slate-200">انصراف</button>
                         </div>
                       </div>
@@ -2387,7 +2387,7 @@ function ProductEditor({
           </Section>
 
           <Section title="رسانه‌ها: آیکون، تصویر و ویدیو" icon={Images}>
-            <div className="mb-4 rounded-3xl bg-violet-50/70 p-3 ring-1 ring-violet-100">
+            <div className="mb-4 rounded-2xl bg-violet-50/70 p-3 ring-1 ring-violet-100">
               <div className="grid gap-3 md:grid-cols-[132px_1fr]">
                 <div className="relative mx-auto h-28 w-28 overflow-hidden rounded-[32px] bg-white shadow-lg shadow-violet-100 ring-1 ring-violet-100 md:mx-0">
                   {draft.iconImage ? <RuntimeImage src={draft.iconImage} alt="product icon" className="h-full w-full object-cover" /> : <div className="grid h-full place-items-center text-xs font-black text-violet-300">آیکون</div>}
@@ -2412,7 +2412,7 @@ function ProductEditor({
                   ) : (
                     <>
                       <div className="flex flex-wrap gap-2">
-                        <button type="button" disabled={uploading === "icon"} onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.icon, () => iconUploadInputRef.current?.click())} className={cn("inline-flex h-10 cursor-pointer items-center gap-2 rounded-2xl bg-violet-700 px-4 text-xs font-black text-white transition duration-300 hover:-translate-y-0.5 hover:bg-violet-800 hover:shadow-lg hover:shadow-violet-100", uploading === "icon" && "opacity-75")}>
+                        <button type="button" disabled={uploading === "icon"} onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.icon, () => iconUploadInputRef.current?.click())} className={cn("inline-flex h-10 cursor-pointer items-center gap-2 rounded-2xl bg-violet-700 px-4 text-xs font-black text-white transition-colors duration-150 hover:bg-violet-800 hover:shadow-lg hover:shadow-violet-100", uploading === "icon" && "opacity-75")}>
                           {uploading === "icon" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
                           {draft.iconImage ? "تغییر آیکون" : "آپلود آیکون"}
                         </button>
@@ -2427,7 +2427,7 @@ function ProductEditor({
                         ) : null}
                       </div>
                       {manualIconOpen ? (
-                        <div className="rounded-3xl bg-white p-3 ring-1 ring-slate-100">
+                        <div className="rounded-2xl bg-white p-3 ring-1 ring-slate-100">
                           <Field label="URL آیکون برای ویرایش دستی" hint="بهتر است تصویر مربعی باشد؛ اگر نیاز به کراپ داری از آپلود آیکون استفاده کن.">
                             <TextInput value={draft.iconImage} onChange={(v) => set("iconImage", v)} placeholder="https://example.com/icon.webp" />
                           </Field>
@@ -2439,13 +2439,13 @@ function ProductEditor({
               </div>
             </div>
             <div className="grid gap-3 md:grid-cols-[160px_1fr]">
-              <div className="relative overflow-hidden rounded-3xl bg-slate-100 ring-1 ring-slate-100">
+              <div className="relative overflow-hidden rounded-2xl bg-slate-100 ring-1 ring-slate-100">
                 {draft.coverImage ? <ResilientImage src={draft.coverImage} alt="cover" className="h-36 w-full object-cover" fallback={<div className="grid h-36 place-items-center text-xs font-black text-rose-500">کاور قابل دریافت نیست</div>} /> : <div className="grid h-36 place-items-center text-xs font-black text-slate-400">کاور</div>}
                 {draft.coverImage ? <span className="absolute bottom-2 right-2 rounded-full bg-white/90 px-2 py-1 text-[10px] font-black text-violet-700 shadow">کاور فعلی</span> : null}
               </div>
               <div className="space-y-3">
                 <div className="flex flex-wrap gap-2">
-                  <button type="button" disabled={uploading === "cover"} onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.cover, () => coverUploadInputRef.current?.click())} className={cn("inline-flex h-10 cursor-pointer items-center gap-2 rounded-2xl bg-violet-700 px-4 text-xs font-black text-white transition duration-300 hover:-translate-y-0.5 hover:bg-violet-800 hover:shadow-lg hover:shadow-violet-100", uploading === "cover" && "opacity-75")}>
+                  <button type="button" disabled={uploading === "cover"} onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.cover, () => coverUploadInputRef.current?.click())} className={cn("inline-flex h-10 cursor-pointer items-center gap-2 rounded-2xl bg-violet-700 px-4 text-xs font-black text-white transition-colors duration-150 hover:bg-violet-800 hover:shadow-lg hover:shadow-violet-100", uploading === "cover" && "opacity-75")}>
                     {uploading === "cover" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
                     آپلود کاور
                   </button>
@@ -2461,7 +2461,7 @@ function ProductEditor({
                 </div>
                 <p className="text-[11px] font-bold leading-5 text-slate-400">آدرس خام کاور در حالت عادی نمایش داده نمی‌شود. برای وارد کردن تصویر از سایت دیگر، «تنظیم URL کاور» را باز کن.</p>
                 {manualCoverOpen ? (
-                  <div className="rounded-3xl bg-slate-50 p-3 ring-1 ring-slate-100">
+                  <div className="rounded-2xl bg-slate-50 p-3 ring-1 ring-slate-100">
                     <Field label="URL کاور برای ویرایش دستی" hint="می‌تواند Blob، CDN یا لینک مستقیم تصویر از سرویس دیگر باشد.">
                       <TextInput value={draft.coverImage} onChange={(v) => set("coverImage", v)} placeholder="https://example.com/image.webp" />
                     </Field>
@@ -2469,7 +2469,7 @@ function ProductEditor({
                 ) : null}
               </div>
             </div>
-            <div className="mt-4 space-y-3 rounded-3xl bg-slate-50 p-3 ring-1 ring-slate-100">
+            <div className="mt-4 space-y-3 rounded-2xl bg-slate-50 p-3 ring-1 ring-slate-100">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-xs font-black text-slate-600">گالری تصاویر ({draft.gallery.length.toLocaleString("fa-IR")})</p>
                 <div className="flex flex-wrap gap-2">
@@ -2481,7 +2481,7 @@ function ProductEditor({
                 </div>
               </div>
               {manualGalleryOpen ? (
-                <div className="rounded-3xl bg-white p-3 ring-1 ring-slate-100">
+                <div className="rounded-2xl bg-white p-3 ring-1 ring-slate-100">
                   <Field label="URL تصاویر گالری" hint="برای چند تصویر، URLها را با کاما یا خط جدید جدا کن. لینک خارجی، CDN یا Blob قابل قبول است.">
                     <TextArea
                       value={manualGalleryUrls}
@@ -2510,7 +2510,7 @@ function ProductEditor({
                 ))}
               </div>
             </div>
-            <div className="mt-4 space-y-3 rounded-3xl bg-slate-950/95 p-3 ring-1 ring-slate-900/10">
+            <div className="mt-4 space-y-3 rounded-2xl bg-slate-950/95 p-3 ring-1 ring-slate-900/10">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <p className="text-xs font-black text-white">ویدیوی معرفی</p>
@@ -2534,7 +2534,7 @@ function ProductEditor({
               </div>
               <ProductVideoPlayer src={draft.videoUrl} title={draft.title || "ویدیوی محصول"} compact />
               {manualVideoOpen ? (
-                <div className="rounded-3xl bg-white p-3 ring-1 ring-slate-100">
+                <div className="rounded-2xl bg-white p-3 ring-1 ring-slate-100">
                   <Field label="آدرس ویدیو برای ویرایش دستی" hint="برای نمایش بهتر، فایل مستقیم MP4 یا WEBM وارد کن.">
                     <TextInput value={draft.videoUrl} onChange={(v) => set("videoUrl", v)} placeholder="https://example.com/video.mp4" />
                   </Field>
@@ -2597,7 +2597,7 @@ function ProductEditor({
 
           <Section title="پرسش‌های متداول محصول" icon={HelpCircle}>
             <div className="space-y-3">
-              <div className="rounded-3xl bg-slate-50 p-3 ring-1 ring-slate-100">
+              <div className="rounded-2xl bg-slate-50 p-3 ring-1 ring-slate-100">
                 <div className="grid gap-3 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
                   <Field label="سؤال"><TextInput value={faqDraft.question} onChange={(v) => setFaqDraft((prev) => ({ ...prev, question: v }))} placeholder="مثلاً آیا نسخه رایگان دارد؟" /></Field>
                   <Field label="پاسخ"><TextArea value={faqDraft.answer} onChange={(v) => setFaqDraft((prev) => ({ ...prev, answer: v }))} rows={2} placeholder="پاسخ کوتاه و شفاف" /></Field>
@@ -2614,7 +2614,7 @@ function ProductEditor({
               {draft.faq.length ? (
                 <div className="space-y-2">
                   {draft.faq.map((item, index) => (
-                    <article key={`${item.question}-${index}`} className={cn("rounded-3xl border bg-white p-3 transition hover:border-violet-100 hover:shadow-[0_14px_34px_rgba(76,29,149,0.07)]", editingFaqIndex === index ? "border-violet-200 ring-4 ring-violet-50" : "border-slate-100")}>
+                    <article key={`${item.question}-${index}`} className={cn("rounded-2xl border bg-white p-3 transition hover:border-violet-100 hover:shadow-[0_14px_34px_rgba(76,29,149,0.07)]", editingFaqIndex === index ? "border-violet-200 ring-4 ring-violet-50" : "border-slate-100")}>
                       <div className="flex items-start justify-between gap-3">
                         <button type="button" onClick={() => editAdminFaq(index)} className="min-w-0 flex-1 text-right">
                           <p className="text-xs font-black leading-6 text-slate-900">{item.question}</p>
@@ -2628,7 +2628,7 @@ function ProductEditor({
                     </article>
                   ))}
                 </div>
-              ) : <p className="rounded-3xl border border-dashed border-slate-200 bg-slate-50 px-4 py-5 text-center text-xs font-black text-slate-400">هنوز پرسش متداولی ثبت نشده است.</p>}
+              ) : <p className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-5 text-center text-xs font-black text-slate-400">هنوز پرسش متداولی ثبت نشده است.</p>}
             </div>
           </Section>
 
@@ -2648,7 +2648,7 @@ function ProductEditor({
                       type="button"
                       onClick={() => toggleContactMethod(option.value)}
                       className={cn(
-                        "rounded-2xl px-3 py-2 text-xs font-black ring-1 transition duration-300 hover:-translate-y-0.5 active:translate-y-0",
+                        "rounded-2xl px-3 py-2 text-xs font-black ring-1 transition-colors duration-150 active:translate-y-0",
                         draft.contactMethods.includes(option.value)
                           ? "bg-violet-700 text-white ring-violet-700 shadow-lg shadow-violet-100"
                           : "bg-white text-slate-600 ring-slate-200 hover:bg-slate-50 hover:text-violet-700",
@@ -2698,7 +2698,7 @@ function InteractionToggle({ title, active, onClick }: { title: string; active: 
       type="button"
       onClick={onClick}
       className={cn(
-        "flex items-center justify-between gap-3 rounded-2xl border px-3 py-2.5 text-right text-xs font-black transition duration-300 hover:-translate-y-0.5",
+        "flex items-center justify-between gap-3 rounded-2xl border px-3 py-2.5 text-right text-xs font-black transition-colors duration-150",
         active ? "border-emerald-100 bg-emerald-50 text-emerald-800 shadow-sm shadow-emerald-100" : "border-slate-100 bg-white text-slate-500 hover:bg-slate-50",
       )}
     >
@@ -2719,7 +2719,7 @@ function DetailTextBlocks({ product }: { product: AdminProduct }) {
   return (
     <div className="grid gap-2 md:grid-cols-2">
       {items.map(([label, value]) => (
-        <div key={label} className="rounded-3xl bg-slate-50 p-3 ring-1 ring-slate-100">
+        <div key={label} className="rounded-2xl bg-slate-50 p-3 ring-1 ring-slate-100">
           <p className="text-[11px] font-black text-slate-500">{label}</p>
           <p className="mt-2 whitespace-pre-line text-xs font-bold leading-7 text-slate-700">{value}</p>
         </div>
@@ -2735,7 +2735,7 @@ function ProductFaqList({ items }: { items: ProductFaqItem[] }) {
       <p className="mb-2 text-xs font-black text-slate-500">پرسش‌های متداول</p>
       <div className="space-y-2">
         {items.map((item, index) => (
-          <article key={`${item.question}-${index}`} className="rounded-3xl bg-violet-50/45 p-3 ring-1 ring-violet-100">
+          <article key={`${item.question}-${index}`} className="rounded-2xl bg-violet-50/45 p-3 ring-1 ring-violet-100">
             <p className="text-xs font-black leading-6 text-slate-900">{item.question}</p>
             <p className="mt-2 whitespace-pre-line border-t border-violet-100 pt-2 text-xs font-bold leading-7 text-slate-600">{item.answer}</p>
           </article>
@@ -2756,7 +2756,7 @@ function DynamicContactFields({ draft, set }: { draft: Draft; set: <K extends ke
   }
   if (!active.length) {
     return (
-      <div className="rounded-3xl border border-dashed border-slate-200 bg-slate-50 p-5 text-center text-xs font-black leading-6 text-slate-400">
+      <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 p-5 text-center text-xs font-black leading-6 text-slate-400">
         هنوز روش ارتباطی فعال نشده؛ روی یکی از تگ‌های بالا کلیک کن تا فیلد همان روش اینجا ساخته شود.
       </div>
     );
@@ -2767,7 +2767,7 @@ function DynamicContactFields({ draft, set }: { draft: Draft; set: <K extends ke
       {active.map((option) => {
         const value = draft[option.field] as string;
         return (
-          <div key={option.value} className="rounded-3xl bg-violet-50/55 p-3 ring-1 ring-violet-100 transition duration-300 hover:-translate-y-0.5 hover:shadow-[0_12px_30px_rgba(109,40,217,0.08)]">
+          <div key={option.value} className="rounded-2xl bg-violet-50/55 p-3 ring-1 ring-violet-100 transition-colors duration-150 hover:shadow-[0_12px_30px_rgba(109,40,217,0.08)]">
             {option.value === "social" ? (
               <div className="grid gap-3">
                 <Field label="نوع شبکه اجتماعی" hint="کاربر مشخص می‌کند این لینک برای کدام شبکه است.">

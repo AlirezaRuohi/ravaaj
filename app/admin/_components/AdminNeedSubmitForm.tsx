@@ -505,7 +505,7 @@ export function AdminNeedSubmitForm() {
         title="ثبت نیاز از پنل ادمین"
         description="این فرم مخصوص ادمین است؛ همه بخش‌های ثبت نیاز در یک صفحه دیده می‌شود و نیاز به نام کاربر انتخاب‌شده ثبت می‌شود."
         badge="یک‌مرحله‌ای"
-        parent={{ href: "/admin/needs", label: "نیازها و ایده‌ها" }}
+        parent={{ href: "/admin/needs", label: "نیازها" }}
         action={
           <Link href="/admin/needs" className="inline-flex h-10 items-center justify-center gap-2 rounded-2xl bg-white px-4 text-sm font-black text-slate-700 shadow-sm ring-1 ring-slate-200 transition hover:bg-slate-50">
             <ArrowRight className="h-4 w-4" />
@@ -531,7 +531,7 @@ export function AdminNeedSubmitForm() {
           <SectionCard title="مالک و اطلاعات اصلی" description="در پنل ادمین، انتخاب مالک اجباری است تا نیاز در داشبورد همان کاربر قرار بگیرد." icon={<UserRound className="h-5 w-5" />}>
             <div>
               <FieldLabel required>مالک نیاز</FieldLabel>
-              <div className="rounded-3xl border border-slate-200 bg-slate-50 p-3">
+              <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3">
                 <div className="relative mb-3">
                   <Search className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                   <input
@@ -653,7 +653,7 @@ export function AdminNeedSubmitForm() {
 
         <div className="space-y-5">
           <SectionCard title="تصویر کار" description="تصویر اصلی نیاز؛ همان تصویری که در کارت و صفحه جزئیات نمایش داده می‌شود." icon={<ImageIcon className="h-5 w-5" />}>
-            <div className="rounded-3xl border border-dashed border-slate-200 bg-slate-50 p-3">
+            <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 p-3">
               {form.coverImage ? (
                 <div className="mb-3 overflow-hidden rounded-2xl bg-white ring-1 ring-slate-100">
                   <RuntimeImage src={form.coverImage} alt="تصویر کار" className="h-48 w-full object-cover" />

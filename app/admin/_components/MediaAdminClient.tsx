@@ -143,7 +143,7 @@ function MediaPreview({ row }: { row: MediaRow }) {
   const kind = kindOf(row);
   if (kind === "image" && row.url) return <RuntimeImage src={row.url} alt={row.altText || titleOf(row)} className="h-full w-full object-cover" />;
   if (kind === "video" && row.url) return <video src={row.url} className="h-full w-full object-cover" muted preload="metadata" />;
-  return <div className="grid h-full w-full place-items-center bg-gradient-to-br from-violet-50 to-slate-50"><MediaKindIcon kind={kind} className="h-8 w-8 text-violet-600" /></div>;
+  return <div className="grid h-full w-full place-items-center bg-slate-50"><MediaKindIcon kind={kind} className="h-8 w-8 text-violet-600" /></div>;
 }
 
 function MediaCard({ row, onEdit, onDelete }: { row: MediaRow; onEdit: (row: MediaRow) => void; onDelete: (row: MediaRow) => void }) {
