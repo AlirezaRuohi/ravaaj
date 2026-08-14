@@ -3,6 +3,7 @@
 
 import { RuntimeImage } from "@/components/media/RuntimeImage";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import DatePicker, { DateObject } from "react-multi-date-picker";
 import persian from "react-date-object/calendars/persian";
@@ -12,15 +13,19 @@ import {
   BarChart3,
   CalendarClock,
   CheckCircle2,
+  ClipboardList,
+  Database,
   Eye,
   Flame,
   HeartHandshake,
   ExternalLink,
+  GitBranch,
   Link2,
   Package,
   Pencil,
   Rocket,
   ImagePlus,
+  Images,
   Loader2,
   Maximize2,
   Megaphone,
@@ -32,13 +37,17 @@ import {
   Plus,
   Save,
   Search,
+  ShieldCheck,
+  SlidersHorizontal,
   Lightbulb,
   Star,
   Trash2,
   Upload,
+  UserRound,
   Users,
   Video,
   X,
+  type LucideIcon,
 } from "lucide-react";
 import {
   Badge,
@@ -688,19 +697,25 @@ function Field({
   label,
   children,
   hint,
+  error,
 }: {
   label: string;
   children: ReactNode;
   hint?: string;
+  error?: string;
 }) {
   return (
-    <label className="block">
+    <label className="block" data-admin-field-error={error ? "true" : undefined}>
       <span className="mb-1.5 block text-xs font-black text-slate-500">
         {label}
       </span>
       {children}
-      {hint ? (
-        <span className="mt-1 block text-[11px] font-bold leading-5 text-slate-400">
+      {error ? (
+        <span className="mt-1.5 flex items-center gap-1 text-xs font-black leading-5 text-rose-600" role="alert">
+          <AlertTriangle className="h-3.5 w-3.5 shrink-0" /> {error}
+        </span>
+      ) : hint ? (
+        <span className="mt-1 block text-xs font-bold leading-5 text-slate-400">
           {hint}
         </span>
       ) : null}
@@ -713,11 +728,13 @@ function TextInput({
   onChange,
   placeholder,
   type = "text",
+  invalid = false,
 }: {
   value: string;
   onChange: (value: string) => void;
   placeholder?: string;
   type?: string;
+  invalid?: boolean;
 }) {
   return (
     <input
@@ -725,7 +742,8 @@ function TextInput({
       value={value}
       onChange={(e) => onChange(e.target.value)}
       placeholder={placeholder}
-      className="admin-input"
+      aria-invalid={invalid || undefined}
+      className={cn("admin-input", invalid && "border-rose-300 ring-4 ring-rose-50")}
     />
   );
 }
@@ -735,11 +753,13 @@ function TextArea({
   onChange,
   placeholder,
   rows = 4,
+  invalid = false,
 }: {
   value: string;
   onChange: (value: string) => void;
   placeholder?: string;
   rows?: number;
+  invalid?: boolean;
 }) {
   return (
     <textarea
@@ -747,7 +767,8 @@ function TextArea({
       onChange={(e) => onChange(e.target.value)}
       placeholder={placeholder}
       rows={rows}
-      className="admin-textarea"
+      aria-invalid={invalid || undefined}
+      className={cn("admin-textarea", invalid && "border-rose-300 ring-4 ring-rose-50")}
     />
   );
 }
@@ -756,16 +777,19 @@ function Select({
   value,
   onChange,
   children,
+  invalid = false,
 }: {
   value: string;
   onChange: (value: string) => void;
   children: ReactNode;
+  invalid?: boolean;
 }) {
   return (
     <select
       value={value}
       onChange={(e) => onChange(e.target.value)}
-      className="admin-select"
+      aria-invalid={invalid || undefined}
+      className={cn("admin-select", invalid && "border-rose-300 ring-4 ring-rose-50")}
     >
       {children}
     </select>
@@ -949,6 +973,7 @@ export function ContentAdminClient({
 }) {
   const copy = ENTITY_COPY[entity];
   const Icon = copy.icon;
+  const router = useRouter();
   const viewMode = mode ?? (initialId ? "detail" : "list");
   const isListMode = viewMode === "list";
   const isDetailMode = viewMode === "detail";
@@ -972,6 +997,7 @@ export function ContentAdminClient({
     type: "ok" | "warning" | "error";
     text: string;
   } | null>(null);
+  const [deleteCandidate, setDeleteCandidate] = useState<AdminContent | null>(null);
 
   const filtered = items;
   const pageCount = Math.max(1, Math.ceil(total / CONTENT_PAGE_SIZE));
@@ -1003,19 +1029,13 @@ export function ContentAdminClient({
     return data;
   }
 
-  async function load() {
+  async function load(signal?: AbortSignal) {
     setLoading(true);
     try {
       const detailId = selectedId || initialId;
-      const detailPromise = detailId
-        ? fetch(`${copy.endpoint}/${encodeURIComponent(detailId)}`, { cache: "no-store" })
-            .then((res) => (res.ok ? res.json() : null))
-            .then((json) => (json?.data ?? null) as AdminContent | null)
-            .catch(() => null)
-        : Promise.resolve(null);
 
-      const params = new URLSearchParams();
       if (isListMode) {
+        const params = new URLSearchParams();
         params.set("page", String(page));
         params.set("pageSize", String(CONTENT_PAGE_SIZE));
         params.set("sort", sort);
@@ -1023,52 +1043,58 @@ export function ContentAdminClient({
         if (status !== "all") params.set("status", status);
         if (entity === "ideas") params.set("contentKind", "idea");
         if (entity === "needs") params.set("contentKind", "need");
-      } else {
-        params.set("page", "1");
-        params.set("pageSize", "100");
-        if (entity === "ideas") params.set("contentKind", "idea");
-        if (entity === "needs") params.set("contentKind", "need");
-      }
-      const listUrl = `${copy.endpoint}?${params.toString()}`;
-      const ownersPromise = isListMode
-        ? Promise.resolve(null)
-        : fetch("/api/admin/content-users", { cache: "no-store" });
-      const [itemsRes, ownersRes, detailItem] = await Promise.all([
-        fetch(listUrl, { cache: "no-store" }),
-        ownersPromise,
-        detailPromise,
-      ]);
-      const itemsJson = await readJson(itemsRes);
-      const ownersJson = ownersRes ? await readJson(ownersRes) : { data: [] };
-      const rawRows = (itemsJson.data ?? []) as AdminContent[];
-      let rows = rawRows;
 
-      if (detailItem) {
-        const withoutCurrent = rows.filter((item) => item.id !== detailItem.id && item.slug !== detailItem.slug);
-        rows = [detailItem, ...withoutCurrent];
+        const itemsRes = await fetch(`${copy.endpoint}?${params.toString()}`, { cache: "no-store", signal });
+        const itemsJson = await readJson(itemsRes);
+        if (signal?.aborted) return;
+        const rows = (itemsJson.data ?? []) as AdminContent[];
+        const nextTotal = Number(itemsJson.total ?? rows.length);
+        setItems(rows);
+        setTotal(nextTotal);
+        const nextPageCount = Math.max(1, Math.ceil(nextTotal / CONTENT_PAGE_SIZE));
+        if (page > nextPageCount) setPage(nextPageCount);
+        setDraft({ ...EMPTY_DRAFT });
+        return;
       }
-      setItems(rows);
-      const nextTotal = Number(itemsJson.total ?? rawRows.length);
-      setTotal(nextTotal);
-      const nextPageCount = Math.max(1, Math.ceil(nextTotal / CONTENT_PAGE_SIZE));
-      if (isListMode && page > nextPageCount) setPage(nextPageCount);
+
+      if (!detailId) {
+        setItems([]);
+        setTotal(0);
+        return;
+      }
+
+      const requests: Promise<Response>[] = [
+        fetch(`${copy.endpoint}/${encodeURIComponent(detailId)}`, { cache: "no-store", signal }),
+      ];
+      if (viewMode === "edit") {
+        requests.push(fetch("/api/admin/content-users", { cache: "no-store", signal }));
+      }
+      const [detailRes, ownersRes] = await Promise.all(requests);
+      const detailJson = await readJson(detailRes);
+      const detailItem = (detailJson?.data ?? null) as AdminContent | null;
+      const expectedKind = entity === "ideas" ? "idea" : entity === "needs" ? "need" : null;
+      const kindMatches = !expectedKind || !detailItem || (detailItem.contentKind ?? "need") === expectedKind;
+      const wanted = kindMatches ? detailItem : null;
+      const ownersJson = ownersRes ? await readJson(ownersRes) : { data: [] };
+      if (signal?.aborted) return;
+
+      setItems(wanted ? [wanted] : []);
+      setTotal(wanted ? 1 : 0);
       if (ownersRes) setOwners(ownersJson.data ?? []);
-      const wanted = detailItem ?? (detailId
-        ? rows.find((item) => item.id === detailId || item.slug === detailId)
-        : null);
       if (wanted) {
         setDraft(draftFromItem(wanted, entity));
         setSelectedId(wanted.id);
-      } else if (isListMode) {
+      } else {
         setDraft({ ...EMPTY_DRAFT });
       }
     } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") return;
       setMessage({
         type: "error",
         text: err instanceof Error ? err.message : "خطا در دریافت داده‌ها",
       });
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }
 
@@ -1077,11 +1103,13 @@ export function ContentAdminClient({
   useEffect(() => {
     if (loadKeyRef.current === loadKey) return;
     loadKeyRef.current = loadKey;
-    // This effect intentionally has no dependency array. It prevents React from
-    // comparing dependency arrays across hot reloads while still loading only
-    // when the entity/id or server-side list query changes.
-    return scheduleEffectTask(load);
-  });
+    const controller = new AbortController();
+    const cancelScheduled = scheduleEffectTask(() => load(controller.signal));
+    return () => {
+      controller.abort();
+      cancelScheduled();
+    };
+  }, [loadKey]);
 
 
   function startCreate() {
@@ -1107,6 +1135,11 @@ export function ContentAdminClient({
     setMessage(null);
     try {
       const isEdit = Boolean(draft.id);
+      const payload = payloadFromDraft(draft, entity) as Record<string, unknown>;
+      if (isEdit && (entity === "needs" || entity === "ideas")) {
+        delete payload.status;
+        for (const key of ["wantsCount", "testersCount", "willingToPayCount", "followerCount", "commentCount", "collectedAmount"]) delete payload[key];
+      }
       const res = await fetch(
         isEdit
           ? `${copy.endpoint}/${encodeURIComponent(draft.id!)}`
@@ -1114,7 +1147,7 @@ export function ContentAdminClient({
         {
           method: isEdit ? "PATCH" : "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payloadFromDraft(draft, entity)),
+          body: JSON.stringify(payload),
         },
       );
       const data = await readJson(res);
@@ -1141,7 +1174,7 @@ export function ContentAdminClient({
     }
   }
 
-  async function quickStatus(item: AdminContent, nextStatus: string) {
+  async function quickStatus(item: AdminContent, nextStatus: string, reason?: string) {
     setMessage(null);
     try {
       const res = await fetch(
@@ -1150,10 +1183,8 @@ export function ContentAdminClient({
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            ...item,
-            ownerId: item.ownerId || item.creatorId,
             status: nextStatus,
-            reason: `تغییر سریع وضعیت به ${nextStatus}`,
+            reason: reason?.trim() || `تغییر سریع وضعیت به ${nextStatus}`,
           }),
         },
       );
@@ -1172,11 +1203,14 @@ export function ContentAdminClient({
     }
   }
 
-  async function deleteItem(item: AdminContent) {
-    const ok = window.confirm(
-      `${copy.singular} «${item.title}» حذف شود؟ اگر وابستگی داشته باشد نرم‌حذف می‌شود.`,
-    );
-    if (!ok) return;
+  function requestDeleteItem(item: AdminContent) {
+    setDeleteCandidate(item);
+  }
+
+  async function confirmDeleteItem() {
+    const item = deleteCandidate;
+    if (!item) return;
+    setDeleteCandidate(null);
     setMessage(null);
     try {
       const res = await fetch(
@@ -1186,7 +1220,11 @@ export function ContentAdminClient({
       const data = await readJson(res);
       const pendingApproval = Boolean(data?.data?.pendingApproval);
       setMessage({ type: pendingApproval ? "warning" : "ok", text: data.message || (pendingApproval ? "درخواست حذف برای تأیید دوم ثبت شد." : "حذف شد.") });
-      if (!pendingApproval && draft.id === item.id) startCreate();
+      if (!pendingApproval && draft.id === item.id) {
+        setDraft({ ...EMPTY_DRAFT });
+        router.push(adminBasePath);
+        return;
+      }
       await load();
     } catch (err) {
       setMessage({
@@ -1195,6 +1233,7 @@ export function ContentAdminClient({
       });
     }
   }
+
 
   async function upload(file: File, kind: UploadKind, usage: UploadUsage, slot: UploadSlot) {
     setUploading(slot);
@@ -1295,6 +1334,14 @@ export function ContentAdminClient({
   if (isListMode) {
     return (
       <div className="space-y-4">
+        <AdminConfirmDialog
+          open={Boolean(deleteCandidate)}
+          title={`حذف ${copy.singular}`}
+          description={deleteCandidate ? `${copy.singular} «${deleteCandidate.title}» به حالت حذف‌شده منتقل شود؟ تاریخچه و Audit حفظ خواهد شد.` : ""}
+          confirmLabel={`حذف ${copy.singular}`}
+          onCancel={() => setDeleteCandidate(null)}
+          onConfirm={confirmDeleteItem}
+        />
         <PageHeader
           title={copy.title}
           description={`این صفحه فقط لیست ${copy.singular}ها را نشان می‌دهد. برای مشاهده کامل یا ویرایش، وارد صفحه جزئیات همان مورد شو.`}
@@ -1306,13 +1353,13 @@ export function ContentAdminClient({
                   <Plus className="h-4 w-4" /> {copy.createVerb}
                 </Link>
               ) : null}
-              <Button variant="secondary" onClick={load} disabled={loading}>
+              <Button variant="secondary" onClick={() => void load()} disabled={loading}>
                 <RefreshCw className="h-4 w-4" /> به‌روزرسانی
               </Button>
             </div>
           }
         />
-        <PermissionNotice critical />
+        {entity === "campaigns" ? <PermissionNotice critical /> : null}
         {message ? (
           <ToastNotice message={message} onClose={() => setMessage(null)} />
         ) : null}
@@ -1379,7 +1426,7 @@ export function ContentAdminClient({
                   item={item}
                   entity={entity}
                   onStatus={quickStatus}
-                  onDelete={deleteItem}
+                  onDelete={requestDeleteItem}
                 />
               ))
             )}
@@ -1429,34 +1476,41 @@ export function ContentAdminClient({
   if (isDetailMode) {
     return (
       <div className="space-y-4">
+        <AdminConfirmDialog
+          open={Boolean(deleteCandidate)}
+          title={`حذف ${copy.singular}`}
+          description={deleteCandidate ? `${copy.singular} «${deleteCandidate.title}» به حالت حذف‌شده منتقل شود؟ تاریخچه و Audit حفظ خواهد شد.` : ""}
+          confirmLabel={`حذف ${copy.singular}`}
+          onCancel={() => setDeleteCandidate(null)}
+          onConfirm={confirmDeleteItem}
+        />
         <PageHeader
-          title={`جزئیات ${copy.singular}`}
-          description="نمای خواندنی محتوا برای بررسی سریع؛ ویرایش در صفحه مستقل انجام می‌شود تا جزئیات شلوغ نشود."
+          title={`بررسی ${copy.singular}`}
+          description={entity === "ideas" ? "اول مسئله، راه‌حل، شواهد اعتبارسنجی و مرحله بلوغ را بررسی کن؛ ویرایش محتوا در Workspace مستقل انجام می‌شود." : entity === "needs" ? "اول واقعی‌بودن مسئله، مخاطب، راه‌حل‌های فعلی و سیگنال‌های تقاضا را بررسی کن؛ ویرایش محتوا در Workspace مستقل انجام می‌شود." : "نمای خواندنی محتوا برای بررسی سریع؛ ویرایش در صفحه مستقل انجام می‌شود."}
           badge={copy.badge}
           action={
             <div className="flex flex-wrap gap-2">
               <Link href={adminBasePath} className="admin-soft-link">بازگشت به لیست</Link>
               <Link href={`${adminBasePath}/${encodeURIComponent(current.id)}/edit`} className="admin-soft-link bg-violet-700 text-white ring-violet-700 hover:bg-violet-800 hover:text-white"><Pencil className="h-4 w-4" /> ویرایش</Link>
-              <Link href={publicPath} target="_blank" className="admin-soft-link">مشاهده عمومی</Link>
-              <Button variant="secondary" onClick={load} disabled={loading}><RefreshCw className="h-4 w-4" /> به‌روزرسانی</Button>
+              {["approved", "published"].includes(current.status) ? <Link href={publicPath} target="_blank" className="admin-soft-link">مشاهده عمومی</Link> : null}
+              <Button variant="secondary" onClick={() => void load()} disabled={loading}><RefreshCw className="h-4 w-4" /> به‌روزرسانی</Button>
             </div>
           }
         />
         {message ? <ToastNotice message={message} onClose={() => setMessage(null)} /> : null}
-        <ContentDetailPreview item={current} entity={entity} />
-        {entity === "needs" ? <AdminNeedConnections needSlug={current.slug} /> : null}
-        <Card className="p-4">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-            <div>
-              <p className="text-sm font-black text-slate-950">اقدام‌های مدیریتی</p>
-              <p className="mt-1 text-xs font-bold text-slate-500">تغییر وضعیت و حذف از این بخش انجام می‌شود؛ برای تغییر محتوا از دکمه ویرایش استفاده کن.</p>
-            </div>
-            <div className="flex flex-wrap justify-end gap-2">
-              <SmartContentActions item={current} onStatus={quickStatus} />
-              <Button size="sm" variant="danger" onClick={() => deleteItem(current)}><Trash2 className="h-4 w-4" /> حذف</Button>
-            </div>
-          </div>
-        </Card>
+        {entity === "needs" || entity === "ideas" ? (
+          <NeedIdeaReviewDetail item={current} entity={entity} onStatus={quickStatus} onDelete={requestDeleteItem} />
+        ) : (
+          <>
+            <ContentDetailPreview item={current} entity={entity} />
+            <Card className="p-4">
+              <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                <div><p className="text-sm font-black text-slate-950">اقدام‌های مدیریتی</p><p className="mt-1 text-xs font-bold text-slate-500">تغییر وضعیت و حذف از این بخش انجام می‌شود؛ برای تغییر محتوا از دکمه ویرایش استفاده کن.</p></div>
+                <div className="flex flex-wrap justify-end gap-2"><SmartContentActions item={current} onStatus={quickStatus} /><Button size="sm" variant="danger" onClick={() => requestDeleteItem(current)}><Trash2 className="h-4 w-4" /> حذف</Button></div>
+              </div>
+            </Card>
+          </>
+        )}
         <AdminInlineComments
           entityType={commentsEntityType(entity)}
           entityId={current.id}
@@ -1470,6 +1524,7 @@ export function ContentAdminClient({
     );
   }
 
+
   return (
     <div className="space-y-4">
       <PageHeader
@@ -1480,32 +1535,51 @@ export function ContentAdminClient({
           <div className="flex flex-wrap gap-2">
             <Link href={`${adminBasePath}/${encodeURIComponent(current.id)}`} className="admin-soft-link">بازگشت به جزئیات</Link>
             <Link href={adminBasePath} className="admin-soft-link">لیست {copy.singular}ها</Link>
-            <Button variant="secondary" onClick={load} disabled={loading}><RefreshCw className="h-4 w-4" /> به‌روزرسانی</Button>
+            <Button variant="secondary" onClick={() => void load()} disabled={loading}><RefreshCw className="h-4 w-4" /> به‌روزرسانی</Button>
           </div>
         }
       />
-      <PermissionNotice critical />
+      {entity === "campaigns" ? <PermissionNotice critical /> : null}
       {message ? <ToastNotice message={message} onClose={() => setMessage(null)} /> : null}
-      <Editor
-        entity={entity}
-        draft={draft}
-        setDraft={setDraft}
-        set={set}
-        owners={owners}
-        selectedItem={selectedItem}
-        saving={saving}
-        uploading={uploading}
-        onSave={saveDraft}
-        onCreate={startCreate}
-        onUploadCover={uploadCover}
-        onUploadGallery={uploadGallery}
-        onUploadVideo={uploadVideo}
-        onDeleteMediaUrl={deleteMediaByUrl}
-        showCreateAction={false}
-        showComments={false}
-        hasChanges={hasDraftChanges}
-      />
-      {entity === "needs" ? <AdminNeedConnections needSlug={current.slug} /> : null}
+      {entity === "needs" || entity === "ideas" ? (
+        <NeedIdeaEditor
+          entity={entity}
+          draft={draft}
+          setDraft={setDraft}
+          set={set}
+          owners={owners}
+          selectedItem={selectedItem}
+          saving={saving}
+          uploading={uploading}
+          onSave={saveDraft}
+          onCancel={() => router.push(`${adminBasePath}/${encodeURIComponent(current.id)}`)}
+          onUploadCover={uploadCover}
+          onUploadGallery={uploadGallery}
+          onUploadVideo={uploadVideo}
+          onDeleteMediaUrl={deleteMediaByUrl}
+          hasChanges={hasDraftChanges}
+        />
+      ) : (
+        <Editor
+          entity={entity}
+          draft={draft}
+          setDraft={setDraft}
+          set={set}
+          owners={owners}
+          selectedItem={selectedItem}
+          saving={saving}
+          uploading={uploading}
+          onSave={saveDraft}
+          onCreate={startCreate}
+          onUploadCover={uploadCover}
+          onUploadGallery={uploadGallery}
+          onUploadVideo={uploadVideo}
+          onDeleteMediaUrl={deleteMediaByUrl}
+          showCreateAction={false}
+          showComments={false}
+          hasChanges={hasDraftChanges}
+        />
+      )}
     </div>
   );
 }
@@ -1530,12 +1604,14 @@ type AdminNeedConnectionsResponse = {
   connectedCampaigns?: AdminNeedConnection[];
 };
 
-function AdminNeedConnections({ needSlug }: { needSlug: string }) {
+function AdminNeedConnections({ needSlug, entity = "needs" }: { needSlug: string; entity?: "needs" | "ideas" }) {
+  const entityLabel = entity === "ideas" ? "ایده" : "نیاز";
   const [data, setData] = useState<AdminNeedConnectionsResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [busyKey, setBusyKey] = useState("");
   const [query, setQuery] = useState("");
   const [message, setMessage] = useState<string | null>(null);
+  const [disconnectCandidate, setDisconnectCandidate] = useState<AdminNeedConnection | null>(null);
 
   async function loadConnections() {
     setLoading(true);
@@ -1617,7 +1693,7 @@ function AdminNeedConnections({ needSlug }: { needSlug: string }) {
             <>
               <Link href={editHref(item)} className="admin-soft-link"><Pencil className="h-3.5 w-3.5" /> ویرایش</Link>
               {item.isPublic ? <Link href={publicHref(item)} target="_blank" className="admin-soft-link"><ExternalLink className="h-3.5 w-3.5" /> مشاهده</Link> : null}
-              <Button size="sm" variant="danger" disabled={Boolean(busyKey)} onClick={() => { if (window.confirm(`«${item.title}» از این نیاز جدا شود؟`)) void updateConnection(item, "DELETE"); }}>{isBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Link2 className="h-3.5 w-3.5" />} جدا کردن</Button>
+              <Button size="sm" variant="danger" disabled={Boolean(busyKey)} onClick={() => setDisconnectCandidate(item)}>{isBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Link2 className="h-3.5 w-3.5" />} جدا کردن</Button>
             </>
           ) : (
             <Button size="sm" disabled={Boolean(busyKey)} onClick={() => void updateConnection(item, "POST")}>{isBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />} افزودن به نیاز</Button>
@@ -1629,10 +1705,18 @@ function AdminNeedConnections({ needSlug }: { needSlug: string }) {
 
   return (
     <Card className="space-y-5 p-5">
+      <AdminConfirmDialog
+        open={Boolean(disconnectCandidate)}
+        title={`جدا کردن ارتباط ${entityLabel}`}
+        description={disconnectCandidate ? `«${disconnectCandidate.title}» از ${entityLabel} جدا شود؟ خود محصول یا همراهی حذف نخواهد شد.` : ""}
+        confirmLabel="جدا کردن"
+        onCancel={() => setDisconnectCandidate(null)}
+        onConfirm={async () => { const item = disconnectCandidate; if (!item) return; setDisconnectCandidate(null); await updateConnection(item, "DELETE"); }}
+      />
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div>
-          <div className="flex items-center gap-2"><Link2 className="h-5 w-5 text-violet-700" /><h2 className="text-base font-black text-slate-950">محصول‌ها و همراهی‌های نیاز</h2></div>
-          <p className="mt-1 text-xs font-bold leading-6 text-slate-500">ادمین می‌تواند مورد موجود را اضافه کند، ارتباط را جدا کند یا مستقیماً وارد صفحه ویرایش شود.</p>
+          <div className="flex items-center gap-2"><Link2 className="h-5 w-5 text-violet-700" /><h2 className="text-base font-black text-slate-950">محصول‌ها و همراهی‌های {entityLabel}</h2></div>
+          <p className="mt-1 text-xs font-bold leading-6 text-slate-500">این روابط برای فهم مسیر تبدیل {entityLabel} به اقدام واقعی‌اند؛ ادمین می‌تواند مورد موجود را اضافه یا ارتباط را جدا کند.</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Link href="/admin/campaigns/new" className="admin-soft-link"><Rocket className="h-4 w-4" /> همراهی جدید</Link>
@@ -1647,7 +1731,7 @@ function AdminNeedConnections({ needSlug }: { needSlug: string }) {
         <>
           <div>
             <p className="mb-3 text-xs font-black text-slate-700">موارد متصل</p>
-            {connected.length ? <div className="grid gap-3 xl:grid-cols-2">{connected.map((item) => renderItem(item, true))}</div> : <p className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-xs font-bold text-slate-500">هنوز محصول یا همراهی‌ای به این نیاز اضافه نشده است.</p>}
+            {connected.length ? <div className="grid gap-3 xl:grid-cols-2">{connected.map((item) => renderItem(item, true))}</div> : <p className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-xs font-bold text-slate-500">هنوز محصول یا همراهی‌ای به این {entityLabel} اضافه نشده است.</p>}
           </div>
 
           <div className="border-t border-slate-100 pt-5">
@@ -1888,7 +1972,7 @@ function ContentRow({
 }: {
   item: AdminContent;
   entity: Entity;
-  onStatus: (item: AdminContent, nextStatus: string) => void | Promise<void>;
+  onStatus: (item: AdminContent, nextStatus: string, reason?: string) => void | Promise<void>;
   onDelete: (item: AdminContent) => void | Promise<void>;
 }) {
   const primaryMetric =
@@ -2242,9 +2326,11 @@ function ContentSortFilter({
 function SmartContentActions({
   item,
   onStatus,
+  onRequestCorrection,
 }: {
   item: AdminContent;
-  onStatus: (item: AdminContent, nextStatus: string) => void | Promise<void>;
+  onStatus: (item: AdminContent, nextStatus: string, reason?: string) => void | Promise<void>;
+  onRequestCorrection?: () => void;
 }) {
   const isLive = item.status === "approved" || item.status === "published";
   const isRemoved = item.status === "removed";
@@ -2291,7 +2377,7 @@ function SmartContentActions({
         <Button
           size="sm"
           variant="warning"
-          onClick={() => onStatus(item, "needs_edit")}
+          onClick={() => onRequestCorrection ? onRequestCorrection() : onStatus(item, "needs_edit")}
         >
           نیازمند اصلاح
         </Button>
@@ -2330,6 +2416,492 @@ function EmptyList({ singular }: { singular: string }) {
     </div>
   );
 }
+
+type NeedIdeaEditorWorkspace = "core" | "evidence" | "media" | "relations" | "governance" | "advanced";
+type NeedIdeaReviewTab = "overview" | "evidence" | "relations" | "media" | "technical";
+
+function needIdeaEditorWorkspaces(entity: "needs" | "ideas"): Array<{ id: NeedIdeaEditorWorkspace; label: string; hint: string; icon: LucideIcon }> {
+  if (entity === "ideas") {
+    return [
+      { id: "core", label: "هویت و مسئله", hint: "عنوان، دسته، مخاطب و مسئله‌ای که ایده حل می‌کند", icon: Lightbulb },
+      { id: "evidence", label: "راه‌حل و اعتبارسنجی", hint: "راه‌حل پیشنهادی، مرحله ساخت و شواهد اعتبارسنجی", icon: ClipboardList },
+      { id: "media", label: "رسانه و دمو", hint: "کاور، گالری، ویدیو و لینک دمو", icon: Images },
+      { id: "relations", label: "روابط و مسیر", hint: "نیازهای مشابه، محصولات/همراهی‌ها و مسیر تبدیل", icon: GitBranch },
+      { id: "governance", label: "بررسی و انتشار", hint: "مالک، ریسک، زمان‌بندی و دسترسی عمومی", icon: ShieldCheck },
+      { id: "advanced", label: "پیشرفته", hint: "Slug، تگ‌ها، نشان‌ها و اطلاعات کم‌کاربرد", icon: SlidersHorizontal },
+    ];
+  }
+  return [
+    { id: "core", label: "مسئله و مخاطب", hint: "عنوان، دسته، زمینه مسئله و مخاطب واقعی نیاز", icon: Megaphone },
+    { id: "evidence", label: "شواهد و راه‌حل‌های فعلی", hint: "راه‌حل‌های فعلی، فوریت و انتظار از راه‌حل خوب", icon: ClipboardList },
+    { id: "media", label: "رسانه و مرجع", hint: "کاور، گالری، ویدیو و لینک مرجع", icon: Images },
+    { id: "relations", label: "روابط و مسیر", hint: "نیازهای مشابه، محصولات/همراهی‌ها و مسیر تبدیل", icon: GitBranch },
+    { id: "governance", label: "بررسی و انتشار", hint: "مالک، ریسک، زمان‌بندی و دسترسی عمومی", icon: ShieldCheck },
+    { id: "advanced", label: "پیشرفته", hint: "Slug، تگ‌ها، نشان‌ها و تنظیمات کم‌کاربرد", icon: SlidersHorizontal },
+  ];
+}
+
+function AdminConfirmDialog({
+  open,
+  title,
+  description,
+  confirmLabel,
+  onCancel,
+  onConfirm,
+}: {
+  open: boolean;
+  title: string;
+  description: string;
+  confirmLabel: string;
+  onCancel: () => void;
+  onConfirm: () => void | Promise<void>;
+}) {
+  if (!open) return null;
+  return (
+    <div className="fixed inset-0 z-[120] grid place-items-center bg-slate-950/35 p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onCancel(); }}>
+      <div className="w-full max-w-md rounded-[1.75rem] border border-slate-200 bg-white p-5 shadow-[0_30px_100px_rgba(15,23,42,.24)]" role="dialog" aria-modal="true" aria-labelledby="admin-confirm-title">
+        <div className="flex items-start gap-3">
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-rose-50 text-rose-600 ring-1 ring-rose-100"><AlertTriangle className="h-5 w-5" /></span>
+          <div>
+            <h2 id="admin-confirm-title" className="text-base font-black text-slate-950">{title}</h2>
+            <p className="mt-2 text-sm font-bold leading-7 text-slate-500">{description}</p>
+          </div>
+        </div>
+        <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row">
+          <Button variant="secondary" onClick={onCancel} autoFocus className="sm:flex-1">انصراف</Button>
+          <Button variant="danger" onClick={() => void onConfirm()} className="sm:flex-1"><Trash2 className="h-4 w-4" /> {confirmLabel}</Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function WorkspaceSection({ title, description, children }: { title: string; description?: string; children: ReactNode }) {
+  return (
+    <section className="admin-content-workspace-section">
+      <div className="mb-4 border-b border-slate-100 pb-3">
+        <h3 className="text-sm font-black text-slate-950">{title}</h3>
+        {description ? <p className="mt-1 text-xs font-bold leading-6 text-slate-500">{description}</p> : null}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function NeedIdeaEditor({
+  entity,
+  draft,
+  setDraft,
+  set,
+  owners,
+  selectedItem,
+  saving,
+  uploading,
+  onSave,
+  onCancel,
+  onUploadCover,
+  onUploadGallery,
+  onUploadVideo,
+  onDeleteMediaUrl,
+  hasChanges,
+}: {
+  entity: "needs" | "ideas";
+  draft: Draft;
+  setDraft: (next: Draft | ((prev: Draft) => Draft)) => void;
+  set: <K extends keyof Draft>(key: K, value: Draft[K]) => void;
+  owners: Owner[];
+  selectedItem?: AdminContent;
+  saving: boolean;
+  uploading: UploadSlot | null;
+  onSave: () => void;
+  onCancel: () => void;
+  onUploadCover: (file?: File) => void;
+  onUploadGallery: (files?: FileList | null) => void;
+  onUploadVideo: (file?: File) => void;
+  onDeleteMediaUrl: (url: string, label?: string) => Promise<boolean>;
+  hasChanges: boolean;
+}) {
+  const copy = ENTITY_COPY[entity];
+  const workspaces = needIdeaEditorWorkspaces(entity);
+  const [activeWorkspace, setActiveWorkspace] = useState<NeedIdeaEditorWorkspace>("core");
+  const [showValidation, setShowValidation] = useState(false);
+  const [leaveConfirmOpen, setLeaveConfirmOpen] = useState(false);
+  const [manualCoverOpen, setManualCoverOpen] = useState(false);
+  const [manualGalleryOpen, setManualGalleryOpen] = useState(false);
+  const [manualGalleryUrls, setManualGalleryUrls] = useState("");
+  const [manualVideoOpen, setManualVideoOpen] = useState(false);
+  const [mediaDeleteCandidate, setMediaDeleteCandidate] = useState<{ kind: "cover" | "gallery" | "gallery-cover" | "video"; src: string } | null>(null);
+
+  const selectedOwner = owners.find((owner) => owner.id === draft.ownerId);
+  const displayedOwnerAvatar = selectedOwner?.avatar ?? selectedItem?.ownerAvatar ?? null;
+  const validationErrors = {
+    ownerId: draft.ownerId.trim() ? "" : `مالک ${copy.singular} را انتخاب کن.`,
+    title: draft.title.trim() ? "" : `عنوان ${copy.singular} الزامی است.`,
+    category: draft.category.trim() ? "" : "دسته‌بندی الزامی است.",
+    description: draft.description.trim() ? "" : entity === "ideas" ? "توضیح ایده الزامی است." : "زمینه و تجربه مسئله الزامی است.",
+    problem: draft.problem.trim() ? "" : entity === "ideas" ? "مسئله‌ای که ایده حل می‌کند الزامی است." : "صورت مسئله نیاز الزامی است.",
+    solution: entity === "ideas" && !draft.solution.trim() ? "راه‌حل پیشنهادی ایده الزامی است." : "",
+  };
+  const validationErrorCount = Object.values(validationErrors).filter(Boolean).length;
+  const workspaceErrorCounts: Partial<Record<NeedIdeaEditorWorkspace, number>> = {
+    core: [validationErrors.title, validationErrors.category, validationErrors.description, validationErrors.problem].filter(Boolean).length,
+    evidence: validationErrors.solution ? 1 : 0,
+    governance: validationErrors.ownerId ? 1 : 0,
+  };
+  const baselineDraft = selectedItem ? draftFromItem(selectedItem, entity) : null;
+  const changeLabels: Partial<Record<keyof Draft, string>> = {
+    title: "عنوان", slug: "Slug", summary: "خلاصه", description: "توضیحات", category: "دسته‌بندی", ownerId: "مالک", ownerName: "نام مالک",
+    riskLevel: "ریسک", scheduledApprovalAt: "زمان‌بندی تأیید", publishedAt: "تاریخ انتشار", audience: "مخاطب", problem: "صورت مسئله",
+    solution: "راه‌حل/انتظار", currentSolution: "زمینه راه‌حل فعلی", currentSolutions: "راه‌حل‌های فعلی", solutionStatus: "وضعیت راه‌حل",
+    expectedPrice: "قیمت مورد انتظار", urgency: "فوریت", referenceUrl: "لینک مرجع", demoUrl: "دمو", readinessScore: "آمادگی", stage: "مرحله",
+    coverImage: "کاور", gallery: "گالری", videoUrl: "ویدیو", similarNeeds: "نیازهای مشابه", timelineSteps: "مسیر", builderUpdateText: "آپدیت سازنده",
+    allowPublic: "نمایش عمومی", showTimeline: "نمایش مسیر", tags: "تگ‌ها", badges: "نشان‌ها", reason: "یادداشت Audit",
+  };
+  const changedFields = baselineDraft
+    ? (Object.keys(draft) as Array<keyof Draft>).filter((key) => key !== "reason" && JSON.stringify(draft[key]) !== JSON.stringify(baselineDraft[key]))
+    : [];
+  const changedFieldLabels = changedFields.map((key) => changeLabels[key] ?? String(key));
+  const qualityChecks = entity === "ideas"
+    ? [draft.title.trim(), draft.category.trim(), draft.description.trim(), draft.problem.trim(), draft.solution.trim(), draft.ownerId.trim(), draft.stage.trim(), draft.coverImage || draft.demoUrl]
+    : [draft.title.trim(), draft.category.trim(), draft.description.trim(), draft.problem.trim(), draft.ownerId.trim(), draft.audience.trim(), parseDraftJsonRows(draft.currentSolutions).length > 0, draft.coverImage || draft.referenceUrl];
+  const completeness = Math.round((qualityChecks.filter(Boolean).length / qualityChecks.length) * 100);
+
+  useEffect(() => {
+    if (!hasChanges) return;
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, [hasChanges]);
+
+  function handleSave() {
+    if (validationErrorCount) {
+      setShowValidation(true);
+      if (workspaceErrorCounts.core) setActiveWorkspace("core");
+      else if (workspaceErrorCounts.evidence) setActiveWorkspace("evidence");
+      else setActiveWorkspace("governance");
+      window.requestAnimationFrame(() => document.querySelector<HTMLElement>("[data-admin-field-error='true']")?.scrollIntoView({ behavior: "smooth", block: "center" }));
+      return;
+    }
+    setShowValidation(false);
+    onSave();
+  }
+
+  function handleCancel() {
+    if (hasChanges) setLeaveConfirmOpen(true);
+    else onCancel();
+  }
+
+  function addManualGalleryUrls() {
+    const urls = parseMediaUrls(manualGalleryUrls);
+    if (!urls.length) return;
+    set("gallery", appendGalleryUrls(draft.gallery, urls, draft.title || "تصویر گالری"));
+    setManualGalleryUrls("");
+    setManualGalleryOpen(false);
+  }
+
+  async function confirmMediaRemoval() {
+    const candidate = mediaDeleteCandidate;
+    if (!candidate) return;
+    setMediaDeleteCandidate(null);
+    if (candidate.kind === "gallery-cover") {
+      set("gallery", draft.gallery.filter((item) => item.src !== candidate.src));
+      return;
+    }
+    const deleted = await onDeleteMediaUrl(candidate.src, candidate.kind === "cover" ? "کاور" : candidate.kind === "video" ? "ویدیو" : "تصویر گالری");
+    if (!deleted) return;
+    if (candidate.kind === "cover") {
+      setDraft((prev) => ({ ...prev, coverImage: "", gallery: prev.gallery.filter((item) => item.src !== candidate.src) }));
+    } else if (candidate.kind === "video") set("videoUrl", "");
+    else set("gallery", draft.gallery.filter((item) => item.src !== candidate.src));
+  }
+
+  const systemSignals = selectedItem ? [
+    { label: "خواهان", value: itemNumber(selectedItem, "wantsCount") },
+    { label: "تستر", value: itemNumber(selectedItem, "testersCount") },
+    { label: "پرداخت‌پذیر", value: itemNumber(selectedItem, "willingToPayCount") },
+    { label: "دنبال‌کننده", value: itemNumber(selectedItem, "followerCount") },
+  ] : [];
+
+  return (
+    <Card className="admin-content-editor-shell overflow-visible">
+      <AdminConfirmDialog
+        open={leaveConfirmOpen}
+        title="تغییرات ذخیره نشده‌اند"
+        description={`اگر از ویرایش ${copy.singular} خارج شوی، تغییرات این نوبت از دست می‌روند.`}
+        confirmLabel="خروج بدون ذخیره"
+        onCancel={() => setLeaveConfirmOpen(false)}
+        onConfirm={() => { setLeaveConfirmOpen(false); onCancel(); }}
+      />
+      <AdminConfirmDialog
+        open={Boolean(mediaDeleteCandidate)}
+        title="حذف رسانه"
+        description={mediaDeleteCandidate?.kind === "gallery-cover" ? "این تصویر هم‌اکنون کاور است؛ فقط از گالری جدا می‌شود و کاور حفظ خواهد شد." : "این رسانه حذف شود؟ اگر فایل در Blob رواج باشد، حذف فایل نیز انجام می‌شود."}
+        confirmLabel="حذف رسانه"
+        onCancel={() => setMediaDeleteCandidate(null)}
+        onConfirm={confirmMediaRemoval}
+      />
+
+      <div className="border-b border-slate-100 bg-slate-50/80 p-4">
+        <div className="flex flex-col justify-between gap-3 lg:flex-row lg:items-start">
+          <div>
+            <p className="text-xs font-black text-violet-700">ویرایش {copy.singular}</p>
+            <h2 className="mt-1 text-xl font-black text-slate-950">{draft.title || copy.emptyTitle}</h2>
+            <p className="mt-1 text-xs font-bold leading-6 text-slate-500">برای یک اصلاح مشخص، مستقیم وارد همان Workspace شو؛ ویرایش محتوا و تصمیم انتشار دو کار جدا هستند.</p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <StatusBadge status={draft.status} />
+            <button type="button" onClick={handleCancel} className="admin-soft-link bg-white text-violet-700 ring-violet-100 hover:bg-violet-50"><Eye className="h-4 w-4" /> بازگشت به بررسی</button>
+          </div>
+        </div>
+      </div>
+
+      <div className="grid items-start gap-4 p-4 xl:grid-cols-[220px_minmax(0,1fr)_310px]">
+        <nav className="admin-content-editor-nav xl:sticky xl:top-4" aria-label={`بخش‌های ویرایش ${copy.singular}`}>
+          <div className="admin-content-editor-nav-track">
+            {workspaces.map((workspace) => {
+              const Icon = workspace.icon;
+              const selected = activeWorkspace === workspace.id;
+              const errorCount = workspaceErrorCounts[workspace.id] ?? 0;
+              return (
+                <button key={workspace.id} type="button" onClick={() => setActiveWorkspace(workspace.id)} aria-current={selected ? "page" : undefined} className={cn("admin-content-editor-nav-item", selected && "admin-content-editor-nav-item-active")}>
+                  <span className="admin-content-editor-nav-icon"><Icon className="h-4 w-4" /></span>
+                  <span className="min-w-0 flex-1"><span className="block text-sm font-black">{workspace.label}</span><span className="mt-0.5 hidden text-xs font-bold leading-5 text-slate-400 xl:block">{workspace.hint}</span></span>
+                  {errorCount ? <span className="grid h-6 min-w-6 place-items-center rounded-full bg-rose-50 px-1.5 text-xs font-black text-rose-600 ring-1 ring-rose-100">{errorCount.toLocaleString("fa-IR")}</span> : null}
+                </button>
+              );
+            })}
+          </div>
+        </nav>
+
+        <div className="admin-content-editor-workspace min-w-0">
+          <div className="admin-content-editor-workspace-intro">
+            <p className="text-xs font-black text-violet-700">{workspaces.find((item) => item.id === activeWorkspace)?.label}</p>
+            <p className="mt-1 text-sm font-bold leading-7 text-slate-500">{workspaces.find((item) => item.id === activeWorkspace)?.hint}</p>
+          </div>
+
+          {activeWorkspace === "core" ? (
+            <WorkspaceSection title={entity === "ideas" ? "هویت و مسئله ایده" : "تعریف مسئله و مخاطب"} description={entity === "ideas" ? "ایده را با مسئله‌ای که حل می‌کند تعریف کن؛ نه با جزئیات اجرایی پراکنده." : "نیاز باید قبل از هر راه‌حل، مسئله واقعی و زمینه تجربه کاربر را روشن کند."}>
+              <div className="grid gap-3 md:grid-cols-2">
+                <Field label={`عنوان ${copy.singular}`} error={showValidation ? validationErrors.title : ""}><TextInput value={draft.title} invalid={showValidation && Boolean(validationErrors.title)} onChange={(v) => set("title", v)} /></Field>
+                <Field label="دسته‌بندی" error={showValidation ? validationErrors.category : ""}><Select value={draft.category} invalid={showValidation && Boolean(validationErrors.category)} onChange={(v) => set("category", v)}><option value="">انتخاب دسته…</option>{(entity === "ideas" ? IDEA_CATEGORIES : NEED_CATEGORIES).map((category) => <option key={category} value={category}>{category}</option>)}</Select></Field>
+                <Field label="مخاطب هدف"><TextInput value={draft.audience} onChange={(v) => set("audience", v)} placeholder="چه کسی و در چه موقعیتی با این مسئله روبه‌روست؟" /></Field>
+                {entity === "ideas" ? <Field label="مرحله ساخت"><Select value={draft.stage} onChange={(v) => set("stage", v)}>{IDEA_STAGE_OPTIONS.map((stage) => <option key={stage} value={stage}>{stage || "بدون مرحله"}</option>)}</Select></Field> : null}
+              </div>
+              <div className="mt-3 space-y-3">
+                <Field label="خلاصه / زیرعنوان"><TextInput value={draft.summary} onChange={(v) => set("summary", v)} placeholder="یک جمله کوتاه برای فهم سریع موضوع" /></Field>
+                <Field label={entity === "ideas" ? "توضیح ایده" : "زمینه و تجربه مسئله"} error={showValidation ? validationErrors.description : ""}><TextArea value={draft.description} invalid={showValidation && Boolean(validationErrors.description)} onChange={(v) => set("description", v)} rows={6} /></Field>
+                <Field label={entity === "ideas" ? "مسئله‌ای که ایده حل می‌کند" : "صورت مسئله کوتاه و دقیق"} error={showValidation ? validationErrors.problem : ""} hint={entity === "needs" ? "مسئله را بدون پیشنهاد محصول یا راه‌حل نهایی تعریف کن." : undefined}><TextArea value={draft.problem} invalid={showValidation && Boolean(validationErrors.problem)} onChange={(v) => set("problem", v)} rows={4} /></Field>
+              </div>
+            </WorkspaceSection>
+          ) : null}
+
+          {activeWorkspace === "evidence" ? (
+            <WorkspaceSection title={entity === "ideas" ? "راه‌حل و اعتبارسنجی" : "شواهد و راه‌حل‌های فعلی"} description={entity === "ideas" ? "اینجا ادمین می‌سنجد ایده فقط یک ادعاست یا مسئله، راه‌حل و نشانه‌های اعتبارسنجی با هم سازگارند." : "هدف این بخش فهم رفتار فعلی کاربران و شدت نیاز است؛ نه طراحی محصول به جای سازنده."}>
+              {entity === "ideas" ? (
+                <div className="space-y-3">
+                  <Field label="راه‌حل پیشنهادی" error={showValidation ? validationErrors.solution : ""}><TextArea value={draft.solution} invalid={showValidation && Boolean(validationErrors.solution)} onChange={(v) => set("solution", v)} rows={4} /></Field>
+                  <div className="grid gap-3 md:grid-cols-2">
+                    <Field label="وضعیت راه‌حل"><Select value={draft.solutionStatus} onChange={(v) => set("solutionStatus", v)}>{["بدون راه‌حل", "راه‌حل دستی دارد", "در حال ساخت", "محصول مرتبط دارد"].map((value) => <option key={value} value={value}>{value}</option>)}</Select></Field>
+                    <Field label="امتیاز آمادگی" hint="۰ تا ۱۰۰؛ این عدد تصمیم ادمین را جایگزین نمی‌کند."><TextInput value={draft.readinessScore} onChange={(v) => set("readinessScore", v.replace(/[^0-9]/g, "").slice(0, 3))} placeholder="0 تا 100" /></Field>
+                    <Field label="قیمت مورد انتظار"><TextInput value={draft.expectedPrice} onChange={(v) => set("expectedPrice", v.replace(/[^0-9]/g, ""))} /></Field>
+                    <Field label="فوریت"><TextInput value={draft.urgency} onChange={(v) => set("urgency", v)} placeholder="بالا، متوسط، پایین" /></Field>
+                  </div>
+                  <Field label="زمینه / راه‌حل فعلی"><TextArea value={draft.currentSolution} onChange={(v) => set("currentSolution", v)} rows={3} /></Field>
+                </div>
+              ) : (
+                <div className="grid gap-3 md:grid-cols-2">
+                  <Field label="فوریت"><Select value={draft.urgency || "medium"} onChange={(v) => set("urgency", v)}>{NEED_URGENCY_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</Select></Field>
+                  <Field label="مبلغ مورد انتظار مالک نیاز"><TextInput value={draft.expectedPrice} onChange={(v) => set("expectedPrice", v.replace(/[^0-9]/g, ""))} /></Field>
+                  <div className="md:col-span-2"><Field label="انتظار از یک راه‌حل خوب" hint="نتیجه یا ویژگی مورد انتظار را بنویس، نه طراحی محصول نهایی."><TextArea value={draft.solution} onChange={(v) => set("solution", v)} rows={3} /></Field></div>
+                </div>
+              )}
+              <div className="mt-4">
+                <StructuredRowsEditor
+                  title="راه‌حل‌های فعلی کاربران"
+                  hint="این فهرست باید نشان دهد کاربران امروز چگونه مسئله را دور می‌زنند یا حل می‌کنند."
+                  value={draft.currentSolutions}
+                  onChange={(value) => set("currentSolutions", value)}
+                  emptyRow={{ title: "", description: "", badge: "" }}
+                  addLabel="افزودن راه‌حل فعلی"
+                  renderRow={({ row, update }) => <div className="grid gap-3 md:grid-cols-[1fr_160px]"><Field label="عنوان"><TextInput value={String(row.title ?? "")} onChange={(v) => update({ title: v })} /></Field><Field label="برچسب"><TextInput value={String(row.badge ?? "")} onChange={(v) => update({ badge: v })} /></Field><div className="md:col-span-2"><Field label="توضیح"><TextArea value={String(row.description ?? "")} onChange={(v) => update({ description: v })} rows={2} /></Field></div></div>}
+                />
+              </div>
+            </WorkspaceSection>
+          ) : null}
+
+          {activeWorkspace === "media" ? (
+            <WorkspaceSection title={entity === "ideas" ? "رسانه و دمو" : "رسانه و مرجع"} description="فقط رسانه‌هایی را نگه دار که به فهم موضوع یا اعتبار آن کمک می‌کنند؛ URL خام در حالت عادی پنهان است.">
+              <div className="grid gap-4 md:grid-cols-[160px_minmax(0,1fr)]">
+                <div className="overflow-hidden rounded-2xl bg-slate-100 ring-1 ring-slate-100">{draft.coverImage ? <RuntimeImage src={draft.coverImage} alt={draft.title || "cover"} className="h-36 w-full object-cover" /> : <div className="grid h-36 place-items-center text-xs font-black text-slate-400">بدون کاور</div>}</div>
+                <div className="space-y-3">
+                  <div className="flex flex-wrap gap-2">
+                    <label className={cn("admin-soft-link cursor-pointer bg-violet-700 text-white ring-violet-700 hover:bg-violet-800 hover:text-white", uploading === "cover" && "pointer-events-none opacity-70")}><Upload className="h-4 w-4" /> آپلود کاور<input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" disabled={uploading === "cover"} onChange={(event) => { void onUploadCover(event.target.files?.[0]); event.currentTarget.value = ""; }} /></label>
+                    <button type="button" onClick={() => setManualCoverOpen((value) => !value)} className="admin-soft-link"><Link2 className="h-4 w-4" /> URL دستی</button>
+                    {draft.coverImage ? <Button variant="danger" size="sm" onClick={() => setMediaDeleteCandidate({ kind: "cover", src: draft.coverImage })}><Trash2 className="h-4 w-4" /> حذف کاور</Button> : null}
+                  </div>
+                  {manualCoverOpen ? <Field label="URL کاور"><TextInput value={draft.coverImage} onChange={(v) => set("coverImage", v)} placeholder="https://…" /></Field> : null}
+                  <div className="grid gap-3 md:grid-cols-2">
+                    <Field label={entity === "ideas" ? "لینک دمو" : "لینک نمونه / دمو"}><TextInput value={draft.demoUrl} onChange={(v) => set("demoUrl", v)} placeholder="https://…" /></Field>
+                    <Field label="لینک مرجع"><TextInput value={draft.referenceUrl} onChange={(v) => set("referenceUrl", v)} placeholder="https://…" /></Field>
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-5 border-t border-slate-100 pt-5">
+                <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-sm font-black text-slate-900">گالری</p><p className="mt-1 text-xs font-bold text-slate-500">{draft.gallery.length.toLocaleString("fa-IR")} تصویر</p></div><div className="flex flex-wrap gap-2"><button type="button" onClick={() => setManualGalleryOpen((value) => !value)} className="admin-soft-link"><Link2 className="h-4 w-4" /> URL تصاویر</button><label className={cn("admin-soft-link cursor-pointer", uploading === "gallery" && "pointer-events-none opacity-70")}><Upload className="h-4 w-4" /> آپلود تصاویر<input type="file" multiple accept="image/png,image/jpeg,image/webp" className="hidden" disabled={uploading === "gallery"} onChange={(event) => { void onUploadGallery(event.target.files); event.currentTarget.value = ""; }} /></label></div></div>
+                {manualGalleryOpen ? <div className="mt-3 rounded-2xl bg-slate-50 p-3 ring-1 ring-slate-100"><Field label="URL تصاویر" hint="با کاما یا خط جدید جدا کن."><TextArea value={manualGalleryUrls} onChange={setManualGalleryUrls} rows={3} /></Field><div className="mt-3 flex gap-2"><Button size="sm" onClick={addManualGalleryUrls}>افزودن</Button><Button size="sm" variant="secondary" onClick={() => { setManualGalleryUrls(""); setManualGalleryOpen(false); }}>انصراف</Button></div></div> : null}
+                {draft.gallery.length ? <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">{draft.gallery.map((item) => <div key={item.src} className="group relative overflow-hidden rounded-2xl bg-slate-100 ring-1 ring-slate-100"><RuntimeImage src={item.src} alt={item.alt || draft.title} className="h-28 w-full object-cover" /><button type="button" aria-label="حذف تصویر" onClick={() => setMediaDeleteCandidate({ kind: draft.coverImage === item.src ? "gallery-cover" : "gallery", src: item.src })} className="absolute left-2 top-2 grid h-10 w-10 place-items-center rounded-xl bg-white/95 text-rose-600 shadow-sm opacity-100 sm:opacity-0 sm:group-hover:opacity-100"><X className="h-4 w-4" /></button></div>)}</div> : <p className="mt-3 rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-xs font-bold text-slate-500">گالری خالی است.</p>}
+              </div>
+
+              <div className="mt-5 border-t border-slate-100 pt-5">
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><p className="text-sm font-black text-slate-900">ویدیوی معرفی</p><div className="flex flex-wrap gap-2"><button type="button" onClick={() => setManualVideoOpen((value) => !value)} className="admin-soft-link"><Link2 className="h-4 w-4" /> URL ویدیو</button><label className={cn("admin-soft-link cursor-pointer", uploading === "video" && "pointer-events-none opacity-70")}><Video className="h-4 w-4" /> آپلود ویدیو<input type="file" accept="video/mp4,video/webm" className="hidden" disabled={uploading === "video"} onChange={(event) => { void onUploadVideo(event.target.files?.[0]); event.currentTarget.value = ""; }} /></label>{draft.videoUrl ? <Button size="sm" variant="danger" onClick={() => setMediaDeleteCandidate({ kind: "video", src: draft.videoUrl })}>حذف ویدیو</Button> : null}</div></div>
+                {manualVideoOpen ? <div className="mb-3"><Field label="URL ویدیو"><TextInput value={draft.videoUrl} onChange={(v) => set("videoUrl", v)} placeholder="https://…mp4" /></Field></div> : null}
+                <div className="rounded-[1.5rem] bg-slate-950 p-3"><ContentVideoPlayer src={draft.videoUrl} title={draft.title || copy.emptyTitle} /></div>
+              </div>
+            </WorkspaceSection>
+          ) : null}
+
+          {activeWorkspace === "relations" ? (
+            <div className="space-y-4">
+              <WorkspaceSection title="نیازهای مشابه و مسیر" description="روابط را برای جلوگیری از تکرار و فهم مسیر تبدیل محتوا مدیریت کن.">
+                <StructuredRowsEditor title="نیازهای مشابه" hint="فقط Slug نیاز موجود را وارد کن؛ عنوان و شمارنده‌ها از دیتابیس خوانده می‌شوند." value={draft.similarNeeds} onChange={(value) => set("similarNeeds", value)} emptyRow={{ slug: "" }} addLabel="افزودن نیاز مشابه" renderRow={({ row, update }) => <Field label="Slug نیاز"><TextInput value={String(row.slug ?? "")} onChange={(v) => update({ slug: v.trim() })} placeholder="need-slug" /></Field>} />
+                <div className="mt-4">
+                  <Field label="نمایش مسیر در صفحه عمومی" hint="خاموش‌کردن، اطلاعات مسیر را حذف نمی‌کند."><Select value={draft.showTimeline} onChange={(v) => set("showTimeline", v)}><option value="true">نمایش داده شود</option><option value="false">پنهان باشد</option></Select></Field>
+                </div>
+                <div className="mt-4">
+                  <StructuredRowsEditor title="مسیر تبدیل" hint="مرحله‌ها را بر اساس واقعیت پروژه ثبت کن؛ مسیر نباید صرفاً تزئینی باشد." value={draft.timelineSteps} onChange={(value) => set("timelineSteps", value)} emptyRow={{ title: "", date: "", status: "planned" }} addLabel="افزودن مرحله" renderRow={({ row, update }) => <div className="grid gap-3 md:grid-cols-[1fr_210px_170px]"><Field label="عنوان مرحله"><TextInput value={String(row.title ?? "")} onChange={(v) => update({ title: v })} /></Field><Field label="تاریخ شمسی"><DatePicker value={String(row.date ?? "") || undefined} onChange={(date: DateObject | null) => update({ date: date ? date.format("YYYY/MM/DD") : "" })} calendar={persian} locale={persian_fa} format="YYYY/MM/DD" calendarPosition="bottom-right" inputClass="h-11 w-full rounded-2xl border border-slate-200 bg-white px-3 text-sm font-bold outline-none focus:border-violet-300" /></Field><Field label="وضعیت"><Select value={String(row.status ?? (row.done === true ? "done" : "planned"))} onChange={(v) => update({ status: v, done: undefined })}><option value="done">انجام‌شده</option><option value="current">مرحله فعلی</option><option value="planned">برنامه‌ریزی‌شده</option></Select></Field></div>} />
+                </div>
+                <div className="mt-4"><Field label="آخرین آپدیت سازنده" hint="تاریخ هنگام تغییر متن در Backend ثبت می‌شود."><TextArea value={draft.builderUpdateText} onChange={(v) => set("builderUpdateText", v)} rows={3} /></Field></div>
+              </WorkspaceSection>
+              {draft.slug ? <AdminNeedConnections needSlug={draft.slug} entity={entity} /> : null}
+            </div>
+          ) : null}
+
+          {activeWorkspace === "governance" ? (
+            <WorkspaceSection title="بررسی و انتشار" description="مالک، ریسک و زمان‌بندی را مدیریت کن؛ تأیید/رد فقط از صفحه Review انجام می‌شود.">
+              <div className="mb-4 rounded-2xl border border-amber-100 bg-amber-50/65 p-3 text-xs font-bold leading-6 text-amber-800">ذخیره فرم، وضعیت {copy.singular} را تغییر نمی‌دهد. تصمیم انتشار باید جدا و آگاهانه از صفحه Review ثبت شود.</div>
+              <div className="mb-4 flex items-center gap-3 rounded-2xl bg-slate-50 p-3 ring-1 ring-slate-100"><UserAvatar avatar={displayedOwnerAvatar} name={draft.ownerName || selectedOwner?.label} className="h-12 w-12 shrink-0 rounded-2xl text-sm ring-2 ring-white" imgClassName="h-full w-full object-cover" /><div className="min-w-0"><p className="text-xs font-black text-slate-400">مالک فعلی</p><p className="truncate text-sm font-black text-slate-900">{draft.ownerName || selectedOwner?.label || "کاربر انتخاب نشده"}</p></div></div>
+              <div className="grid gap-3 md:grid-cols-2">
+                <Field label="انتساب به کاربر" error={showValidation ? validationErrors.ownerId : ""}><Select value={draft.ownerId} invalid={showValidation && Boolean(validationErrors.ownerId)} onChange={(v) => { const owner = owners.find((item) => item.id === v); setDraft((prev) => ({ ...prev, ownerId: v, ownerName: owner?.label ?? prev.ownerName })); }}><option value="">انتخاب کاربر…</option>{owners.map((owner) => <option key={owner.id} value={owner.id}>{owner.label}{owner.phone ? ` · ${owner.phone}` : ""}</option>)}</Select></Field>
+                <Field label="نام نمایشی مالک"><TextInput value={draft.ownerName} onChange={(v) => set("ownerName", v)} /></Field>
+                <div className="rounded-2xl border border-violet-100 bg-violet-50/45 p-3"><p className="text-xs font-black text-slate-600">وضعیت بررسی/انتشار</p><div className="mt-2 flex items-center justify-between gap-2"><StatusBadge status={draft.status} /><Link href={`${contentAdminPath(entity)}/${encodeURIComponent(draft.id || draft.slug)}`} className="text-xs font-black text-violet-700 hover:text-violet-900">تغییر از صفحه بررسی</Link></div></div>
+                <Field label="سطح ریسک"><Select value={draft.riskLevel} onChange={(v) => set("riskLevel", v)}>{RISK_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</Select></Field>
+                <Field label="زمان‌بندی تأیید"><JalaliAdminDateTime value={draft.scheduledApprovalAt} onChange={(v) => set("scheduledApprovalAt", v)} /></Field>
+                <Field label="تاریخ انتشار"><JalaliAdminDateTime value={draft.publishedAt} onChange={(v) => set("publishedAt", v)} /></Field>
+                <Field label="نمایش عمومی"><Select value={draft.allowPublic} onChange={(v) => set("allowPublic", v)}><option value="true">عمومی باشد</option><option value="false">مخفی بماند</option></Select></Field>
+              </div>
+            </WorkspaceSection>
+          ) : null}
+
+          {activeWorkspace === "advanced" ? (
+            <WorkspaceSection title="تنظیمات پیشرفته" description="این موارد برای عملیات روزمره ادمین لازم نیستند؛ فقط در صورت نیاز فنی تغییر بده.">
+              <div className="grid gap-3 md:grid-cols-2"><Field label="Slug"><TextInput value={draft.slug} onChange={(v) => set("slug", v)} placeholder="اگر خالی باشد خودکار ساخته می‌شود" /></Field><Field label="برچسب‌های کارت"><TextInput value={draft.badges} onChange={(v) => set("badges", v)} /></Field><div className="md:col-span-2"><Field label="تگ‌ها" hint="با کاما یا خط جدید جدا کن."><TextInput value={draft.tags} onChange={(v) => set("tags", v)} /></Field></div></div>
+              {selectedItem?.metadata ? <details className="mt-4 rounded-2xl border border-slate-200 bg-slate-50 p-3"><summary className="cursor-pointer text-xs font-black text-slate-600">مشاهده متادیتای خام (فقط عیب‌یابی)</summary><pre className="mt-3 max-h-72 overflow-auto whitespace-pre-wrap break-all rounded-xl bg-slate-950 p-3 text-left text-[11px] leading-6 text-slate-200" dir="ltr">{JSON.stringify(selectedItem.metadata, null, 2)}</pre></details> : null}
+            </WorkspaceSection>
+          ) : null}
+        </div>
+
+        <aside className="admin-content-editor-summary space-y-3 xl:sticky xl:top-4">
+          <div className="rounded-[1.4rem] border border-violet-100 bg-violet-50/45 p-4">
+            <div className="flex items-center justify-between gap-3"><div><p className="text-xs font-black text-violet-700">آمادگی برای Review</p><p className="mt-1 text-3xl font-black text-slate-950">{completeness.toLocaleString("fa-IR")}٪</p></div><span className="grid h-11 w-11 place-items-center rounded-2xl bg-white text-violet-700 ring-1 ring-violet-100"><CheckCircle2 className="h-5 w-5" /></span></div>
+            <div className="mt-3 h-2 overflow-hidden rounded-full bg-white ring-1 ring-violet-100"><div className="h-full rounded-full bg-violet-700" style={{ width: `${completeness}%` }} /></div>
+          </div>
+          {systemSignals.length ? <div className="rounded-[1.4rem] border border-slate-100 bg-white p-4"><p className="text-xs font-black text-slate-700">سیگنال‌های سیستمی</p><p className="mt-1 text-xs font-bold leading-5 text-slate-400">این اعداد از تعامل کاربران می‌آیند و از فرم ادمین قابل بازنویسی نیستند.</p><div className="mt-3 grid grid-cols-2 gap-2">{systemSignals.map((signal) => <div key={signal.label} className="rounded-xl bg-slate-50 p-2.5"><p className="text-[11px] font-black text-slate-400">{signal.label}</p><p className="mt-1 text-base font-black text-slate-900">{signal.value.toLocaleString("fa-IR")}</p></div>)}</div></div> : null}
+          <div className="rounded-[1.4rem] border border-slate-100 bg-white p-4"><div className="flex items-center justify-between gap-2"><p className="text-xs font-black text-slate-700">تغییرات این نوبت</p><Badge tone={hasChanges ? "amber" : "slate"}>{changedFieldLabels.length.toLocaleString("fa-IR")} مورد</Badge></div>{changedFieldLabels.length ? <div className="mt-3 flex max-h-36 flex-wrap gap-1.5 overflow-auto">{changedFieldLabels.slice(0, 18).map((label) => <span key={label} className="rounded-full bg-amber-50 px-2 py-1 text-[11px] font-black text-amber-700 ring-1 ring-amber-100">{label}</span>)}</div> : <p className="mt-3 text-xs font-bold text-slate-400">هنوز تغییری ثبت نشده است.</p>}</div>
+          <div className="rounded-[1.4rem] border border-slate-100 bg-white p-4"><Field label="دلیل / یادداشت Audit" hint="برای تغییرات مدیریتی مهم، دلیل کوتاه و قابل پیگیری ثبت کن."><TextArea value={draft.reason} onChange={(v) => set("reason", v)} rows={3} /></Field><div className="mt-4 grid gap-2"><Button onClick={handleSave} disabled={saving || uploading !== null || !hasChanges}><Save className="h-4 w-4" /> {saving ? "در حال ذخیره…" : hasChanges ? `ذخیره تغییرات ${copy.singular}` : "بدون تغییر"}</Button><Button variant="secondary" onClick={handleCancel}>انصراف</Button></div></div>
+        </aside>
+      </div>
+      <div className="admin-editor-mobile-actions sticky bottom-0 z-30 flex items-center justify-between gap-2 border-t border-slate-100 px-3 py-2 xl:hidden"><div className="min-w-0"><p className="truncate text-xs font-black text-slate-800">{draft.title || copy.emptyTitle}</p><p className="text-[11px] font-bold text-slate-400">{changedFieldLabels.length.toLocaleString("fa-IR")} تغییر ذخیره‌نشده</p></div><div className="flex gap-2"><Button variant="secondary" size="sm" onClick={handleCancel}>انصراف</Button><Button size="sm" onClick={handleSave} disabled={saving || uploading !== null || !hasChanges}><Save className="h-4 w-4" /> ذخیره</Button></div></div>
+    </Card>
+  );
+}
+
+function NeedIdeaReviewDetail({
+  item,
+  entity,
+  onStatus,
+  onDelete,
+}: {
+  item: AdminContent;
+  entity: "needs" | "ideas";
+  onStatus: (item: AdminContent, nextStatus: string, reason?: string) => void | Promise<void>;
+  onDelete: (item: AdminContent) => void;
+}) {
+  const copy = ENTITY_COPY[entity];
+  const [activeTab, setActiveTab] = useState<NeedIdeaReviewTab>("overview");
+  const [correctionOpen, setCorrectionOpen] = useState(false);
+  const [correctionReason, setCorrectionReason] = useState("");
+  const cover = item.coverImage || item.image;
+  const currentSolutions = parseDraftJsonRows(jsonText(item.currentSolutions));
+  const similarNeeds = parseDraftJsonRows(jsonText(item.similarNeeds));
+  const timeline = parseDraftJsonRows(jsonText(item.timelineSteps));
+  const checklist = entity === "ideas" ? [
+    { title: "عنوان و دسته‌بندی", ok: Boolean(item.title?.trim() && item.category?.trim()), desc: "هویت پایه ایده باید روشن باشد." },
+    { title: "توضیح و مسئله", ok: Boolean(item.description?.trim() && item.problem?.trim()), desc: "بدون مسئله روشن، ایده قابل Review نیست." },
+    { title: "راه‌حل پیشنهادی", ok: Boolean(item.solution?.trim()), desc: "برای ایده، راه‌حل پیشنهادی باید مشخص باشد." },
+    { title: "مرحله ساخت", ok: Boolean(item.stage?.trim()), desc: "مرحله بلوغ ایده را مشخص کن." },
+    { title: "مالک", ok: Boolean(item.ownerId), desc: "ایده باید مالک مشخص داشته باشد." },
+    { title: "رسانه یا دمو", ok: Boolean(cover || item.demoUrl), desc: "برای Review بهتر، یک کاور یا دمو مفید است." },
+  ] : [
+    { title: "عنوان و دسته‌بندی", ok: Boolean(item.title?.trim() && item.category?.trim()), desc: "هویت پایه نیاز باید روشن باشد." },
+    { title: "زمینه و صورت مسئله", ok: Boolean(item.description?.trim() && item.problem?.trim()), desc: "نیاز باید مسئله را مستقل از راه‌حل توضیح دهد." },
+    { title: "مخاطب", ok: Boolean(item.audience?.trim()), desc: "مشخص کن چه کسی با این مسئله روبه‌روست." },
+    { title: "راه‌حل‌های فعلی", ok: currentSolutions.length > 0, desc: "دانستن workaroundهای فعلی به اعتبارسنجی نیاز کمک می‌کند." },
+    { title: "مالک", ok: Boolean(item.ownerId), desc: "نیاز باید مالک مشخص داشته باشد." },
+    { title: "مرجع یا رسانه", ok: Boolean(cover || item.referenceUrl), desc: "اختیاری اما برای Review بهتر مفید است." },
+  ];
+  const completeness = Math.round((checklist.filter((row) => row.ok).length / checklist.length) * 100);
+  const tabs: Array<{ id: NeedIdeaReviewTab; label: string; icon: LucideIcon }> = [
+    { id: "overview", label: "نمای کلی", icon: Eye },
+    { id: "evidence", label: entity === "ideas" ? "راه‌حل و اعتبارسنجی" : "شواهد", icon: ClipboardList },
+    { id: "relations", label: "روابط و مسیر", icon: GitBranch },
+    { id: "media", label: "رسانه", icon: Images },
+    { id: "technical", label: "فنی و Audit", icon: Database },
+  ];
+  return (
+    <div className="space-y-4">
+      {correctionOpen ? (
+        <div className="fixed inset-0 z-[120] grid place-items-center bg-slate-950/35 p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setCorrectionOpen(false); }}>
+          <div className="w-full max-w-lg rounded-[1.75rem] border border-amber-100 bg-white p-5 shadow-[0_30px_100px_rgba(15,23,42,.24)]" role="dialog" aria-modal="true" aria-labelledby="content-correction-title">
+            <h2 id="content-correction-title" className="text-base font-black text-slate-950">درخواست اصلاح {copy.singular}</h2>
+            <p className="mt-2 text-xs font-bold leading-6 text-slate-500">دلیل را طوری بنویس که صاحب محتوا دقیقاً بداند چه چیزی باید اصلاح شود.</p>
+            <div className="mt-4"><TextArea value={correctionReason} onChange={setCorrectionReason} rows={4} placeholder={entity === "ideas" ? "مثلاً مسئله روشن است اما راه‌حل پیشنهادی و شواهد اعتبارسنجی نیاز به تکمیل دارد." : "مثلاً صورت مسئله واضح نیست و راه‌حل‌های فعلی کاربران باید اضافه شود."} /></div>
+            <div className="mt-4 flex flex-col-reverse gap-2 sm:flex-row"><Button variant="secondary" onClick={() => setCorrectionOpen(false)} className="sm:flex-1">انصراف</Button><Button variant="warning" disabled={!correctionReason.trim()} onClick={() => { const reason = correctionReason.trim(); if (!reason) return; setCorrectionOpen(false); void onStatus(item, "needs_edit", `درخواست اصلاح: ${reason}`); }} className="sm:flex-1"><AlertTriangle className="h-4 w-4" /> ثبت درخواست اصلاح</Button></div>
+          </div>
+        </div>
+      ) : null}
+
+      <Card className="overflow-hidden">
+        <div className="h-1.5 bg-gradient-to-l from-violet-700 via-violet-600 to-amber-400" />
+        <div className="grid gap-5 p-4 xl:grid-cols-[minmax(0,1fr)_300px] xl:p-5">
+          <div className="flex min-w-0 flex-col gap-4 md:flex-row">
+            <div className="h-32 w-full shrink-0 overflow-hidden rounded-[1.75rem] bg-slate-100 ring-1 ring-slate-100 md:w-40">{cover ? <RuntimeImage src={cover} alt={item.title} className="h-full w-full object-cover" /> : <EntityFallbackIcon entity={entity} icon={entity === "ideas" ? Lightbulb : Megaphone} />}</div>
+            <div className="min-w-0 flex-1"><div className="mb-2 flex flex-wrap items-center gap-2"><StatusBadge status={item.status} /><Badge tone={statusTone(item.status)}>{item.riskLevel || "ریسک ثبت نشده"}</Badge>{item.category ? <Badge tone="violet">{item.category}</Badge> : null}</div><h1 className="break-words text-2xl font-black leading-tight text-slate-950">{item.title}</h1><p className="mt-2 max-w-4xl text-sm font-bold leading-7 text-slate-500">{item.summary || item.description || "خلاصه‌ای ثبت نشده است."}</p><div className="mt-4 flex flex-wrap gap-2"><Link href={`${contentAdminPath(entity)}/${encodeURIComponent(item.id)}/edit`} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-violet-700 px-4 text-sm font-black text-white shadow-lg shadow-violet-100 transition hover:bg-violet-800"><Pencil className="h-4 w-4" /> ویرایش {copy.singular}</Link>{["approved", "published"].includes(item.status) ? <Link href={contentPublicPath(entity, item)} target="_blank" className="admin-soft-link"><ExternalLink className="h-4 w-4" /> مشاهده عمومی</Link> : null}</div></div>
+          </div>
+          <div className="rounded-[1.5rem] border border-violet-100 bg-violet-50/50 p-4"><div className="flex items-center justify-between gap-3"><div><p className="text-xs font-black text-violet-700">آمادگی برای Review</p><p className="mt-1 text-3xl font-black text-slate-950">{completeness.toLocaleString("fa-IR")}٪</p></div><CheckCircle2 className="h-6 w-6 text-violet-700" /></div><div className="mt-4 h-2.5 overflow-hidden rounded-full bg-white ring-1 ring-violet-100"><div className="h-full rounded-full bg-violet-700" style={{ width: `${completeness}%` }} /></div><p className="mt-3 text-xs font-bold leading-6 text-slate-500">{checklist.filter((row) => !row.ok).length ? `${checklist.filter((row) => !row.ok).length.toLocaleString("fa-IR")} مورد برای بررسی یا تکمیل باقی مانده است.` : "اطلاعات اصلی برای تصمیم مدیریتی آماده است."}</p></div>
+        </div>
+      </Card>
+
+      <ContentStatPills item={item} entity={entity} />
+
+      <Card className="p-2"><div className="admin-product-tabs" role="tablist" aria-label={`بخش‌های بررسی ${copy.singular}`}>{tabs.map((tab) => { const Icon = tab.icon; const selected = activeTab === tab.id; return <button key={tab.id} type="button" role="tab" aria-selected={selected} onClick={() => setActiveTab(tab.id)} className={cn("admin-product-tab", selected && "admin-product-tab-active")}><Icon className="h-4 w-4" /><span>{tab.label}</span></button>; })}</div></Card>
+
+      {activeTab === "overview" ? <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_340px]"><div className="space-y-4"><WorkspaceSection title={entity === "ideas" ? "مسئله و معرفی ایده" : "تعریف نیاز"}><div className="grid gap-3 md:grid-cols-2"><InfoTile title="دسته‌بندی" value={item.category || "—"} /><InfoTile title="مخاطب" value={item.audience || "—"} /><div className="md:col-span-2"><InfoTile title="صورت مسئله" value={item.problem || "—"} multiline /></div><div className="md:col-span-2"><InfoTile title={entity === "ideas" ? "راه‌حل پیشنهادی" : "انتظار از راه‌حل"} value={item.solution || "—"} multiline /></div><div className="md:col-span-2"><InfoTile title="توضیحات" value={item.description || "—"} multiline /></div></div></WorkspaceSection><WorkspaceSection title="موارد نیازمند توجه"><div className="space-y-2">{checklist.filter((row) => !row.ok).length ? checklist.filter((row) => !row.ok).map((row) => <div key={row.title} className="flex items-start gap-3 rounded-2xl border border-amber-100 bg-amber-50/55 p-3"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" /><div><p className="text-xs font-black text-slate-900">{row.title}</p><p className="mt-1 text-xs font-bold leading-6 text-slate-500">{row.desc}</p></div></div>) : <div className="flex items-center gap-2 rounded-2xl border border-emerald-100 bg-emerald-50 p-3 text-xs font-black text-emerald-800"><CheckCircle2 className="h-4 w-4" /> مورد مهمی برای تکمیل دیده نشد.</div>}</div></WorkspaceSection></div><div className="space-y-4"><WorkspaceSection title="مالک محتوا"><OwnerInfoTile item={item} /></WorkspaceSection><WorkspaceSection title="اقدام‌های مدیریتی"><div className="flex flex-wrap gap-2"><SmartContentActions item={item} onStatus={onStatus} onRequestCorrection={() => { setCorrectionReason(""); setCorrectionOpen(true); }} /></div><div className="mt-4 border-t border-slate-100 pt-4"><Button variant="danger" onClick={() => onDelete(item)} className="w-full"><Trash2 className="h-4 w-4" /> انتقال به حذف‌شده</Button></div></WorkspaceSection></div></div> : null}
+
+      {activeTab === "evidence" ? <div className="space-y-4"><WorkspaceSection title={entity === "ideas" ? "اعتبارسنجی ایده" : "شواهد نیاز"}><div className="grid gap-3 md:grid-cols-2">{entity === "ideas" ? <><InfoTile title="مرحله ساخت" value={item.stage || "—"} /><InfoTile title="وضعیت راه‌حل" value={item.solutionStatus || "—"} /><InfoTile title="امتیاز آمادگی" value={String(item.readinessScore || "—")} /><InfoTile title="قیمت مورد انتظار" value={String(item.expectedPrice || "—")} /></> : <><InfoTile title="فوریت" value={item.urgency || "—"} /><InfoTile title="مبلغ مورد انتظار" value={String(item.expectedPrice || "—")} /></>}<div className="md:col-span-2"><InfoTile title="زمینه / راه‌حل فعلی" value={item.currentSolution || "—"} multiline /></div></div></WorkspaceSection><WorkspaceSection title="راه‌حل‌های فعلی کاربران">{currentSolutions.length ? <div className="grid gap-2 md:grid-cols-2">{currentSolutions.map((row, index) => <div key={`${String(row.title ?? "solution")}-${index}`} className="rounded-2xl bg-slate-50 p-3 ring-1 ring-slate-100"><div className="flex items-center justify-between gap-2"><p className="text-sm font-black text-slate-900">{String(row.title ?? `راه‌حل ${index + 1}`)}</p>{row.badge ? <Badge>{String(row.badge)}</Badge> : null}</div>{row.description ? <p className="mt-2 text-xs font-bold leading-6 text-slate-500">{String(row.description)}</p> : null}</div>)}</div> : <p className="text-xs font-bold text-slate-500">راه‌حل فعلی ثبت نشده است.</p>}</WorkspaceSection></div> : null}
+
+      {activeTab === "relations" ? <div className="space-y-4"><WorkspaceSection title="نیازهای مشابه">{similarNeeds.length ? <div className="flex flex-wrap gap-2">{similarNeeds.map((row, index) => <Badge key={`${String(row.slug ?? "need")}-${index}`} tone="slate">{String(row.slug || row.title || "—")}</Badge>)}</div> : <p className="text-xs font-bold text-slate-500">نیاز مشابهی ثبت نشده است.</p>}</WorkspaceSection><WorkspaceSection title="مسیر تبدیل">{timeline.length ? <div className="space-y-2">{timeline.map((row, index) => <div key={`${String(row.title ?? "step")}-${index}`} className="flex items-start gap-3 rounded-2xl bg-slate-50 p-3 ring-1 ring-slate-100"><span className="grid h-7 min-w-7 place-items-center rounded-full bg-white text-xs font-black text-violet-700 ring-1 ring-violet-100">{(index + 1).toLocaleString("fa-IR")}</span><div><p className="text-xs font-black text-slate-900">{String(row.title ?? "مرحله")}</p><p className="mt-1 text-[11px] font-bold text-slate-500">{String(row.date ?? "")} {row.status ? `· ${String(row.status)}` : ""}</p></div></div>)}</div> : <p className="text-xs font-bold text-slate-500">مسیر اختصاصی ثبت نشده است.</p>}</WorkspaceSection><AdminNeedConnections needSlug={item.slug} entity={entity} /></div> : null}
+
+      {activeTab === "media" ? <div className="space-y-4"><WorkspaceSection title="رسانه و لینک‌ها"><div className="grid gap-4 md:grid-cols-[220px_minmax(0,1fr)]"><div className="overflow-hidden rounded-2xl bg-slate-100 ring-1 ring-slate-100">{cover ? <RuntimeImage src={cover} alt={item.title} className="h-44 w-full object-cover" /> : <div className="grid h-44 place-items-center text-xs font-black text-slate-400">بدون کاور</div>}</div><div className="grid gap-3"><InfoTile title="لینک مرجع" value={item.referenceUrl || "—"} /><InfoTile title="لینک دمو" value={item.demoUrl || "—"} /><InfoTile title="تعداد رسانه" value={String(item.mediaCount ?? item.gallery?.length ?? 0)} /></div></div>{item.gallery?.length ? <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">{item.gallery.map((media) => <div key={media.src} className="overflow-hidden rounded-2xl bg-slate-100 ring-1 ring-slate-100"><RuntimeImage src={media.src} alt={media.alt || item.title} className="h-28 w-full object-cover" /></div>)}</div> : null}{item.videoUrl ? <div className="mt-4 rounded-[1.5rem] bg-slate-950 p-3"><ContentVideoPlayer src={item.videoUrl} title={item.title} /></div> : null}</WorkspaceSection></div> : null}
+
+      {activeTab === "technical" ? <div className="space-y-4"><WorkspaceSection title="اطلاعات فنی و Audit"><div className="grid gap-3 md:grid-cols-2"><InfoTile title="شناسه" value={item.id} /><InfoTile title="Slug" value={item.slug} /><InfoTile title="نوع محتوا" value={item.contentKind || (entity === "ideas" ? "idea" : "need")} /><InfoTile title="آخرین تغییر" value={item.updatedAtFa || "—"} /><InfoTile title="تاریخ انتشار" value={item.publishedAtFa || "—"} /><InfoTile title="زمان‌بندی تأیید" value={item.scheduledApprovalAt || "—"} /></div>{item.metadata ? <details className="mt-4 rounded-2xl border border-slate-200 bg-slate-50 p-3"><summary className="cursor-pointer text-xs font-black text-slate-600">متادیتای خام برای عیب‌یابی</summary><pre className="mt-3 max-h-80 overflow-auto whitespace-pre-wrap break-all rounded-xl bg-slate-950 p-3 text-left text-[11px] leading-6 text-slate-200" dir="ltr">{JSON.stringify(item.metadata, null, 2)}</pre></details> : null}</WorkspaceSection></div> : null}
+    </div>
+  );
+}
+
 
 function Editor({
   entity,

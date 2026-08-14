@@ -499,6 +499,9 @@ function buildNeedMeta(payload: ContentSavePayload, existingMeta: unknown, args:
     similarNeeds,
     similarNeedSlugs,
     currentSolutions,
+    solutionStatus: str(payload.solutionStatus ?? meta.solutionStatus) || null,
+    stage: str(payload.stage ?? meta.stage) || null,
+    currentSolution: str(payload.currentSolution ?? payload.problemContext ?? meta.currentSolution) || null,
     timelineSteps,
     customTimeline: timelineSteps,
     builderUpdateText: builderUpdateText || null,
@@ -565,7 +568,10 @@ function toAdminNeed(n: AdminNeedRow, rankInfo?: NeedAdminRank | null) {
     relatedProductSlugs: stringArray(meta.relatedProductSlugs ?? meta.relatedProductSlug),
     similarNeeds: safeJson(meta.similarNeeds, []),
     similarNeedSlugs: stringArray(meta.similarNeedSlugs ?? meta.similarNeedSlug),
+    currentSolution: n.currentSolution ?? str(meta.currentSolution),
     currentSolutions: safeJson(meta.currentSolutions, []),
+    solutionStatus: str(meta.solutionStatus),
+    stage: n.stage ?? str(meta.stage),
     timelineSteps: safeJson(meta.timelineSteps ?? meta.customTimeline, DEFAULT_NEED_TIMELINE_STEPS),
     builderUpdateText: str(meta.builderUpdateText ?? asRecord(meta.builderUpdate).text),
     builderUpdateAt: str(meta.builderUpdateAt ?? asRecord(meta.builderUpdate).date),
@@ -944,11 +950,11 @@ export async function createAdminNeed(payload: ContentSavePayload, ctx: ContentA
       description: str(payload.description),
       category: normalizeContentCategory(payload.category),
       audience: nullable(payload.audience ?? payload.targetAudience),
-      currentSolution: null,
+      currentSolution: nullable(payload.currentSolution ?? payload.problemContext),
       status: status as ReviewStatus,
       riskLevel: normalizeRisk(payload.riskLevel) as RiskLevel,
       contentKind,
-      stage: null,
+      stage: nullable(payload.stage),
       problem: nullable(payload.problem),
       solution: nullable(payload.solution),
       demoUrl: nullable(payload.demoUrl),
@@ -966,12 +972,12 @@ export async function createAdminNeed(payload: ContentSavePayload, ctx: ContentA
   });
 
   await writeContentAudit(ctx, "needs", {
-    actionType: "need_create_as_user",
+    actionType: contentKind === "idea" ? "idea_create_as_user" : "need_create_as_user",
     targetId: row.id,
     after: { id: row.id, slug, title, ownerId, status, scheduledApprovalAt },
-    reason: str(payload.reason) || "ثبت نیاز توسط ادمین به نام کاربر",
+    reason: str(payload.reason) || (contentKind === "idea" ? "ثبت ایده توسط ادمین به نام کاربر" : "ثبت نیاز توسط ادمین به نام کاربر"),
   });
-  return { ok: true, message: "نیاز به نام کاربر ثبت شد.", data: await getAdminNeed(row.id) };
+  return { ok: true, message: contentKind === "idea" ? "ایده به نام کاربر ثبت شد." : "نیاز به نام کاربر ثبت شد.", data: await getAdminNeed(row.id) };
 }
 
 export async function updateAdminNeed(idOrSlug: string, payload: ContentSavePayload, ctx: ContentAdminContext): Promise<AdminResult> {
@@ -1014,11 +1020,11 @@ export async function updateAdminNeed(idOrSlug: string, payload: ContentSavePayl
       description: payload.description !== undefined ? str(payload.description) : current.description,
       category: payload.category !== undefined ? normalizeContentCategory(payload.category) : current.category,
       audience: payload.audience !== undefined || payload.targetAudience !== undefined ? nullable(payload.audience ?? payload.targetAudience) : current.audience,
-      currentSolution: null,
+      currentSolution: payload.currentSolution !== undefined || payload.problemContext !== undefined ? nullable(payload.currentSolution ?? payload.problemContext) : current.currentSolution,
       status: status as ReviewStatus,
       riskLevel: normalizeRisk(payload.riskLevel ?? current.riskLevel) as RiskLevel,
       contentKind,
-      stage: null,
+      stage: payload.stage !== undefined ? nullable(payload.stage) : current.stage,
       problem: payload.problem !== undefined ? nullable(payload.problem) : current.problem,
       solution: payload.solution !== undefined ? nullable(payload.solution) : current.solution,
       demoUrl: payload.demoUrl !== undefined ? nullable(payload.demoUrl) : current.demoUrl,
@@ -1037,13 +1043,13 @@ export async function updateAdminNeed(idOrSlug: string, payload: ContentSavePayl
   });
 
   await writeContentAudit(ctx, "needs", {
-    actionType: "need_update",
+    actionType: contentKind === "idea" ? "idea_update" : "need_update",
     targetId: current.id,
     before: { slug: current.slug, title: current.title, status: current.status, authorUserId: current.authorUserId },
     after: { slug, title, status, ownerId, scheduledApprovalAt },
-    reason: str(payload.reason) || "ویرایش نیاز از پنل ادمین",
+    reason: str(payload.reason) || (contentKind === "idea" ? "ویرایش ایده از پنل ادمین" : "ویرایش نیاز از پنل ادمین"),
   });
-  return { ok: true, message: "نیاز ذخیره شد.", data: await getAdminNeed(current.id) };
+  return { ok: true, message: contentKind === "idea" ? "ایده ذخیره شد." : "نیاز ذخیره شد.", data: await getAdminNeed(current.id) };
 }
 
 export async function deleteAdminNeed(idOrSlug: string, ctx: ContentAdminContext): Promise<AdminResult> {
