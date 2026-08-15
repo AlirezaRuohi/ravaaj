@@ -43,6 +43,9 @@ export const metadata: Metadata = {
   },
   twitter: { card: "summary_large_image" },
   robots: { index: true, follow: true },
+  other: {
+    enamad: "74277773",
+  },
 };
 
 export const viewport: Viewport = {
