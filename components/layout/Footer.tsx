@@ -25,6 +25,12 @@ const FOOTER_CTA_BACKGROUND_IMAGE = "/images/footer/ravaj-footer-cta-bg.webp";
 // تصویر CTA همراهی را در این مسیر قرار بده:
 const HAMRAHI_CTA_IMAGE = "/images/hamrahi/cta-section.webp";
 
+const ENAMAD_CODE = "CDP9g93A5qH7XuThjjSmxBtt0XbKCmUy";
+const ENAMAD_SEAL_URL =
+  `https://trustseal.enamad.ir/?id=7323139&Code=${ENAMAD_CODE}`;
+const ENAMAD_LOGO_URL =
+  `https://trustseal.enamad.ir/logo.aspx?id=7323139&Code=${ENAMAD_CODE}`;
+
 type RavajFooterProps = {
   /** نمایش یا عدم نمایش CTA پیش‌فرض معرفی محصول */
   showCta?: boolean;
@@ -459,12 +465,33 @@ function LinksBlock() {
 
 function FooterBottom() {
   return (
-    <div className="mt-7 flex flex-col gap-4 border-t border-violet-100 pt-5 text-center sm:flex-row sm:items-center sm:justify-between sm:text-right">
+    <div className="mt-7 grid items-center gap-5 border-t border-violet-100 pt-5 text-center md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:text-right">
       <p className="text-[12px] font-bold leading-6 text-slate-500">
         © {new Date().getFullYear()} رواج. همه حقوق محفوظ است.
       </p>
 
-      <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-end">
+      <a
+        href={ENAMAD_SEAL_URL}
+        target="_blank"
+        rel="noopener"
+        referrerPolicy="origin"
+        aria-label="مشاهده اعتبار نماد اعتماد الکترونیکی رواج"
+        title="نماد اعتماد الکترونیکی رواج"
+        className="group mx-auto inline-flex h-[96px] w-[96px] shrink-0 items-center justify-center no-underline outline-none transition-opacity duration-200 hover:opacity-85 focus-visible:ring-4 focus-visible:ring-violet-200"
+      >
+        {/* The official Enamad endpoint requires the originating domain referrer. */}
+        <img
+          src={ENAMAD_LOGO_URL}
+          alt="نماد اعتماد الکترونیکی رواج"
+          width={88}
+          height={88}
+          referrerPolicy="origin"
+          {...{ code: ENAMAD_CODE }}
+          className="h-[88px] w-[88px] object-contain transition-transform duration-200 group-hover:scale-[1.03]"
+        />
+      </a>
+
+      <div className="flex flex-wrap items-center justify-center gap-2 md:justify-end">
         {socials.map((social) => {
           const Icon = social.icon;
 
