@@ -479,8 +479,7 @@ function FooterBottom() {
         title="نماد اعتماد الکترونیکی رواج"
         className="group mx-auto inline-flex h-[96px] w-[96px] shrink-0 items-center justify-center no-underline outline-none transition-opacity duration-200 hover:opacity-85 focus-visible:ring-4 focus-visible:ring-violet-200"
       >
-        {/* The official Enamad endpoint requires the originating domain referrer. */}
-        <img
+        <RuntimeImage
           src={ENAMAD_LOGO_URL}
           alt="نماد اعتماد الکترونیکی رواج"
           width={88}
