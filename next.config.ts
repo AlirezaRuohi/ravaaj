@@ -43,7 +43,15 @@ const nextConfig: NextConfig = {
     return [{ source: "/auth2", destination: "/auth", permanent: true }];
   },
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    const verificationHeaders = [
+      { key: "Cache-Control", value: "no-store, no-cache, must-revalidate" },
+    ];
+
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      { source: "/74277773.txt", headers: verificationHeaders },
+      { source: "/", headers: verificationHeaders },
+    ];
   },
 };
 
