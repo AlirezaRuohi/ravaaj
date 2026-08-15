@@ -24,7 +24,8 @@ const PAGE_DESCRIPTION =
 const SOCIAL_IMAGE = "/images/rawag-og.webp";
 
 export const metadata: Metadata = {
-  title: PAGE_TITLE,
+  // Temporary Enamad verification title. Restore PAGE_TITLE after approval.
+  title: "74277773",
   description: PAGE_DESCRIPTION,
   alternates: { canonical: "/" },
   openGraph: {
@@ -59,6 +60,9 @@ export const metadata: Metadata = {
       "max-snippet": -1,
       "max-video-preview": -1,
     },
+  },
+  other: {
+    enamad: "74277773",
   },
 };
 
