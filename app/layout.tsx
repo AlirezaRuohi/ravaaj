@@ -14,7 +14,7 @@ const SITE_URL = (
 ).replace(/\/$/, "");
 
 // تایتلِ پایه. هر سکشن (محصولات/نیازها/همراهی/راهنما) قالبِ «%s | رواج»ِ خودش را دارد؛ پس اینجا
-// رواج | معرفی و کشف محصولات تازه
+// 
 // قالبِ سراسری نمی‌گذاریم تا روی صفحاتِ آن سکشن‌ها «رواج» تکراری نشود.
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -25,7 +25,7 @@ export const metadata: Metadata = {
     title: "رواج",
     statusBarStyle: "default",
   },
-  title: "74277773",
+  title: "رواج | معرفی و کشف محصولات تازه",
   description:
     "رواج سکویی برای معرفی و کشف محصولات، ثبت نیازهای واقعی و همراهی با محصولاتی است که برای ساخت، تکمیل یا عرضه به همراه نیاز دارند.",
   keywords: [
@@ -44,9 +44,6 @@ export const metadata: Metadata = {
   },
   twitter: { card: "summary_large_image" },
   robots: { index: true, follow: true },
-  other: {
-    enamad: "74277773",
-  },
 };
 
 export const viewport: Viewport = {
