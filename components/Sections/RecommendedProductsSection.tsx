@@ -582,7 +582,15 @@ function LeadersCard({ products }: { products: Product[] }) {
   );
 }
 
-function HeaderBlock({ activeTab, onSelect }: { activeTab: string; onSelect: (label: string) => void }) {
+function HeaderBlock({
+  activeTab,
+  onSelect,
+  mobileContentBeforeFilters,
+}: {
+  activeTab: string;
+  onSelect: (label: string) => void;
+  mobileContentBeforeFilters?: React.ReactNode;
+}) {
   return (
     <>
       <header className="text-center">
@@ -594,6 +602,10 @@ function HeaderBlock({ activeTab, onSelect }: { activeTab: string; onSelect: (la
           تازه‌ترین محصول‌های منتشرشده در رواج که بیشترین شانس دیده‌شدن و رشد را دارند
         </p>
       </header>
+
+      {mobileContentBeforeFilters ? (
+        <div className="mt-6 lg:hidden">{mobileContentBeforeFilters}</div>
+      ) : null}
 
       <div className="mx-auto mt-5 max-w-full sm:mt-7">
         <nav aria-label="دسته‌بندی محصولات پیشنهادی" className="mx-auto flex max-w-full flex-nowrap items-center justify-start gap-2 overflow-x-auto overflow-y-hidden scroll-smooth rounded-[26px] px-5 pb-4 pt-3 snap-x snap-mandatory scroll-px-5 [scrollbar-color:#7c3aed_#ede9fe] [scrollbar-width:thin] sm:flex-wrap sm:justify-center sm:gap-3 sm:overflow-visible sm:rounded-none sm:px-0 sm:py-0 [&::-webkit-scrollbar]:h-2 [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-track]:bg-violet-100/90 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-violet-600 [&::-webkit-scrollbar-thumb:hover]:bg-violet-700">
@@ -766,11 +778,11 @@ export default function RecommendedProductsSection() {
           </div>
 
           <div>
-            <HeaderBlock activeTab={activeTab} onSelect={setActiveTab} />
-
-            <div className="mt-6 lg:hidden">
-              <LeadersCard products={displayProducts} />
-            </div>
+            <HeaderBlock
+              activeTab={activeTab}
+              onSelect={setActiveTab}
+              mobileContentBeforeFilters={<LeadersCard products={displayProducts} />}
+            />
 
             {activeTab === "همه" ? (
               <div className="mt-6 space-y-4 sm:mt-8 sm:space-y-5">
