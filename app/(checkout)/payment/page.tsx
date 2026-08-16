@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { HandHeart, Lightbulb, ShieldCheck, WalletCards } from "lucide-react";
+import { HandHeart, ShieldCheck, WalletCards } from "lucide-react";
 
 export const metadata: Metadata = {
   title: "پرداخت امن | رواج",
-  description: "شروع پرداخت از کیف پول، نیازها یا همراهی‌ها و انتخاب درگاه فعال در مرحله پرداخت.",
+  description: "شروع پرداخت از کیف پول، همراهی‌ها یا خریدهای حرفه‌ای رواج و انتخاب درگاه فعال در مرحله پرداخت.",
   robots: { index: false, follow: false, nocache: true },
 };
 
@@ -22,10 +22,10 @@ const destinations = [
     icon: HandHeart,
   },
   {
-    href: "/needs",
-    label: "نیازها",
-    description: "از صفحه یک نیاز وارد مسیر پرداخت شو و درگاه موردنظر را انتخاب کن.",
-    icon: Lightbulb,
+    href: "/me/revenue",
+    label: "خدمات حرفه‌ای",
+    description: "پروموشن، اشتراک Pro و گزارش‌های قابل خرید Workspace را از مرکز درآمد مدیریت کن.",
+    icon: ShieldCheck,
   },
 ];
 
@@ -40,7 +40,7 @@ export default function PaymentPage() {
           پرداخت امن رواج
         </h1>
         <p className="mx-auto mt-3 max-w-xl text-center text-sm font-bold leading-7 text-slate-500">
-          پرداخت باید از کیف پول، یک نیاز یا یک همراهی شروع شود تا مبلغ و مقصد آن مشخص باشد. در مرحله بعد، تمام درگاه‌های فعال سامانه نمایش داده می‌شوند و خودت درگاه را انتخاب می‌کنی.
+          پرداخت باید از کیف پول، یک همراهی یا یکی از خریدهای معتبر رواج شروع شود تا مبلغ و مقصد آن مشخص باشد. برای نیازها وجهی جابه‌جا نمی‌شود و «حاضرم هزینه بدهم» فقط به‌عنوان سیگنال تقاضا ثبت می‌شود. در مرحله بعد، تمام درگاه‌های فعال سامانه نمایش داده می‌شوند و خودت درگاه را انتخاب می‌کنی.
         </p>
 
         <div className="mx-auto mt-7 grid max-w-2xl gap-3 sm:grid-cols-3">

@@ -36,13 +36,22 @@ test("payment route enforces gateway authorization and valid payment targets", (
   assert.match(route, /gatewayId:\s*gateway\?\.id\s*\?\?\s*null/);
   assert.match(route, /mock:\s*sandboxGateway/);
   assert.match(route, /campaignOrder\.create/);
-  assert.match(route, /willing_to_pay/);
-  assert.match(route, /پرداخت فقط باید از یک نیاز یا همراهی معتبر آغاز شود/);
+  assert.match(route, /NEED_PAYMENTS_RETIRED/);
+  assert.match(route, /برای نیازها پول جابه‌جا نمی‌شود/);
+  assert.match(route, /PaymentPurpose\.promotion_purchase/);
+  assert.match(route, /PaymentPurpose\.subscription_payment/);
+  assert.match(route, /PaymentPurpose\.b2b_purchase/);
+  assert.match(route, /پرداخت فقط باید از یک همراهی یا خرید معتبر آغاز شود/);
   assert.doesNotMatch(route, /productSlug/);
   assert.doesNotMatch(route, /entityKind === "product"/);
+  // Legacy need payment fields remain only for reconciliation/backward compatibility; new need checkout is retired.
   assert.match(route, /needId/);
+  assert.match(route, /willing_to_pay/);
   assert.doesNotMatch(landing, /href:\s*"\/products"/);
-  assert.match(landing, /پرداخت باید از کیف پول، یک نیاز یا یک همراهی شروع شود/);
+  assert.doesNotMatch(landing, /href:\s*"\/needs"/);
+  assert.match(landing, /href:\s*"\/me\/revenue"/);
+  assert.match(landing, /پرداخت باید از کیف پول، یک همراهی یا یکی از خریدهای معتبر رواج شروع شود/);
+  assert.match(landing, /برای نیازها وجهی جابه‌جا نمی‌شود/);
   assert.match(landing, /تمام درگاه‌های فعال سامانه نمایش داده می‌شوند/);
   assert.match(route, /reconcileCampaignFinancials/);
   assert.match(route, /reconcileNeedFinancials/);
