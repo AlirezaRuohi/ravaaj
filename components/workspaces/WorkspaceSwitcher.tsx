@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Building2, Check, ChevronDown, Loader2, Plus, UserRound } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 
 type WorkspaceItem = {
   id: string;
@@ -62,7 +63,7 @@ export default function WorkspaceSwitcher({ compact = false }: { compact?: boole
       setPanelStyle({ top: rect.bottom + 8, left: preferredLeft, width });
     };
 
-    placePanel();
+    const cancelInitialPlacement = scheduleEffectTask(placePanel);
     const close = (event: PointerEvent) => {
       const target = event.target as Node;
       if (!rootRef.current?.contains(target) && !panelRef.current?.contains(target)) setOpen(false);
@@ -71,6 +72,7 @@ export default function WorkspaceSwitcher({ compact = false }: { compact?: boole
     window.addEventListener("resize", placePanel);
     window.addEventListener("scroll", placePanel, true);
     return () => {
+      cancelInitialPlacement();
       window.removeEventListener("pointerdown", close);
       window.removeEventListener("resize", placePanel);
       window.removeEventListener("scroll", placePanel, true);

@@ -287,9 +287,10 @@ export default function RavajSearchPage({
 
   useEffect(() => {
     if (q.length < 2) {
-      setMakerResults([]);
-      setMakersLoading(false);
-      return;
+      return scheduleEffectTask(() => {
+        setMakerResults([]);
+        setMakersLoading(false);
+      });
     }
     const controller = new AbortController();
     const timer = window.setTimeout(async () => {

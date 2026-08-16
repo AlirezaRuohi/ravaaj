@@ -6,6 +6,7 @@ import { IRAN_PROVINCES, citiesForProvince } from "@/lib/iran-locations";
 import { BeautifulLocationSelect } from "@/components/forms/BeautifulLocationSelect";
 import { RuntimeImage } from "@/components/media/RuntimeImage";
 import { planWalletPayment } from "@/lib/wallet/allocation";
+import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 
 type SavedAddress = {
   id: string;
@@ -116,9 +117,10 @@ export default function GatewayClient({ initialParams }: { initialParams: Gatewa
 
   useEffect(() => {
     if (invalidTarget || isRevenuePurchase) {
-      setWalletLoading(false);
-      setWalletAllowed(false);
-      return;
+      return scheduleEffectTask(() => {
+        setWalletLoading(false);
+        setWalletAllowed(false);
+      });
     }
     const controller = new AbortController();
     fetch("/api/me/wallet", { credentials: "include", cache: "no-store", signal: controller.signal })
@@ -134,13 +136,14 @@ export default function GatewayClient({ initialParams }: { initialParams: Gatewa
 
   useEffect(() => {
     if (!isRevenuePurchase) {
-      setRevenueCheckoutLoading(false);
-      return;
+      return scheduleEffectTask(() => setRevenueCheckoutLoading(false));
     }
-    setRevenueCheckoutLoading(true);
-    setVerifiedAmount("");
-    setVerifiedTitle("");
-    setError("");
+    const cancelInitialState = scheduleEffectTask(() => {
+      setRevenueCheckoutLoading(true);
+      setVerifiedAmount("");
+      setVerifiedTitle("");
+      setError("");
+    });
     const query = new URLSearchParams({ purpose });
     if (promotionOrderId) query.set("promotion", promotionOrderId);
     if (planKey) { query.set("plan", planKey); query.set("cycle", billingCycle); }
@@ -157,7 +160,10 @@ export default function GatewayClient({ initialParams }: { initialParams: Gatewa
       })
       .catch((cause) => { if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : "اطلاعات خرید دریافت نشد."); })
       .finally(() => { if (!controller.signal.aborted) setRevenueCheckoutLoading(false); });
-    return () => controller.abort();
+    return () => {
+      cancelInitialState();
+      controller.abort();
+    };
   }, [billingCycle, insightSlug, isRevenuePurchase, planKey, promotionOrderId, purpose]);
 
   useEffect(() => {

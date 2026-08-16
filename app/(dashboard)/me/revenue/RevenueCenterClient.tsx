@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { ArrowRight, BarChart3, BriefcaseBusiness, Check, Loader2, Rocket, Sparkles } from "lucide-react";
 import WorkspaceSwitcher from "@/components/workspaces/WorkspaceSwitcher";
+import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 
 type View = "overview" | "promotions" | "pro" | "insights";
 type WorkspaceSummary = { id: string; displayName: string; type: "personal" | "organization" };
@@ -108,7 +109,9 @@ export default function RevenueCenterClient() {
 
   useEffect(() => { void load(); }, [load]);
   useEffect(() => {
-    if (requestedView === "promotions" || requestedView === "pro" || requestedView === "insights" || requestedView === "overview") setView(requestedView);
+    if (requestedView === "promotions" || requestedView === "pro" || requestedView === "insights" || requestedView === "overview") {
+      return scheduleEffectTask(() => setView(requestedView));
+    }
   }, [requestedView]);
 
   const purchasedIds = useMemo(() => new Set((insights?.purchases ?? []).map((purchase) => purchase.insightProductId)), [insights?.purchases]);
