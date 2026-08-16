@@ -7,6 +7,7 @@ import {
   ArrowLeft,
   AtSign,
   Bookmark,
+  Building2,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -36,6 +37,8 @@ import {
 type AuthMode = "mobile" | "email";
 type AuthStep = "login" | "verify" | "profile" | "success";
 type Role = "explorer" | "maker" | "both";
+type AccountMode = "personal" | "business";
+type OrganizationKind = "startup" | "company" | "brand" | "team" | "other";
 
 type AuthFlowClientProps = {
   initialStep?: AuthStep;
@@ -188,6 +191,11 @@ export default function AuthFlowClient({ initialStep = "login", initialProfile, 
   const [name, setName] = useState(initialProfile?.name ?? "");
   const [username, setUsername] = useState(initialProfile?.username ?? "");
   const [role, setRole] = useState<Role>(initialProfile?.role === "maker" || initialProfile?.role === "both" ? initialProfile.role : "explorer");
+  const [accountMode, setAccountMode] = useState<AccountMode>("personal");
+  const [organizationName, setOrganizationName] = useState("");
+  const [organizationType, setOrganizationType] = useState<OrganizationKind>("startup");
+  const [organizationWebsite, setOrganizationWebsite] = useState("");
+  const [organizationIndustry, setOrganizationIndustry] = useState("");
   const [referralCode, setReferralCode] = useState(initialReferralCode);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -339,7 +347,21 @@ export default function AuthFlowClient({ initialStep = "login", initialProfile, 
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ name, username: username || undefined, role, referralCode: referralCode.trim() || undefined }),
+        body: JSON.stringify({
+          name,
+          username: username || undefined,
+          role,
+          referralCode: referralCode.trim() || undefined,
+          accountMode,
+          ...(accountMode === "business"
+            ? {
+                organizationName: organizationName.trim(),
+                organizationType,
+                organizationWebsite: organizationWebsite.trim() || undefined,
+                organizationIndustry: organizationIndustry.trim() || undefined,
+              }
+            : {}),
+        }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.message || "ذخیره مشخصات با خطا روبه‌رو شد.");
@@ -478,6 +500,50 @@ export default function AuthFlowClient({ initialStep = "login", initialProfile, 
                     <input dir="ltr" value={referralCode} onChange={(e) => setReferralCode(e.target.value.toUpperCase())} placeholder="اگر کسی دعوتت کرده، کدش را بزن" className="w-full bg-transparent text-left text-sm font-bold text-slate-800 outline-none placeholder:text-right placeholder:text-slate-300" />
                   </div>
                 </div>
+                <div>
+                  <label className="mb-1.5 block text-xs font-extrabold text-slate-700">رواج را برای چه کسی می‌سازی؟</label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setAccountMode("personal")}
+                      className={`flex cursor-pointer items-center justify-center gap-2 rounded-2xl border px-3 py-3 text-xs font-extrabold transition ${accountMode === "personal" ? "border-violet-500 bg-violet-50 text-violet-700" : "border-violet-100 bg-white text-slate-500 hover:bg-violet-50"}`}
+                    >
+                      <User className="h-4 w-4" /> برای خودم
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { setAccountMode("business"); if (role === "explorer") setRole("maker"); }}
+                      className={`flex cursor-pointer items-center justify-center gap-2 rounded-2xl border px-3 py-3 text-xs font-extrabold transition ${accountMode === "business" ? "border-violet-500 bg-violet-50 text-violet-700" : "border-violet-100 bg-white text-slate-500 hover:bg-violet-50"}`}
+                    >
+                      <Building2 className="h-4 w-4" /> تیم یا کسب‌وکار
+                    </button>
+                  </div>
+                </div>
+
+                {accountMode === "business" ? (
+                  <div className="space-y-2.5 rounded-2xl border border-violet-100 bg-violet-50/40 p-3">
+                    <div>
+                      <label className="mb-1.5 block text-xs font-extrabold text-slate-700">نام مجموعه</label>
+                      <div className="flex h-11 items-center gap-3 rounded-2xl border border-violet-100 bg-white px-4">
+                        <Building2 className="h-5 w-5 shrink-0 text-slate-400" />
+                        <input value={organizationName} onChange={(e) => setOrganizationName(e.target.value)} placeholder="مثلاً Flow" className="w-full bg-transparent text-right text-sm font-bold text-slate-800 outline-none placeholder:text-slate-300" />
+                      </div>
+                    </div>
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      <select value={organizationType} onChange={(e) => setOrganizationType(e.target.value as OrganizationKind)} className="h-11 rounded-2xl border border-violet-100 bg-white px-3 text-xs font-extrabold text-slate-700 outline-none focus:border-violet-300">
+                        <option value="startup">استارتاپ</option>
+                        <option value="company">شرکت</option>
+                        <option value="brand">برند</option>
+                        <option value="team">تیم</option>
+                        <option value="other">سایر</option>
+                      </select>
+                      <input dir="ltr" value={organizationWebsite} onChange={(e) => setOrganizationWebsite(e.target.value)} placeholder="website.ir (اختیاری)" className="h-11 rounded-2xl border border-violet-100 bg-white px-3 text-left text-xs font-bold text-slate-700 outline-none focus:border-violet-300" />
+                    </div>
+                    <input value={organizationIndustry} onChange={(e) => setOrganizationIndustry(e.target.value)} placeholder="حوزه فعالیت (اختیاری)" className="h-11 w-full rounded-2xl border border-violet-100 bg-white px-3 text-right text-xs font-bold text-slate-700 outline-none focus:border-violet-300" />
+                    <p className="text-[11px] font-bold leading-5 text-slate-400">اطلاعات ثبتی و مالی شرکت فقط هنگام فعال‌سازی تسویه یا خدمات مالی دریافت می‌شود.</p>
+                  </div>
+                ) : null}
+
                 <div>
                   <label className="mb-1.5 block text-xs font-extrabold text-slate-700">نقش شما</label>
                   <div className="grid grid-cols-3 gap-2">

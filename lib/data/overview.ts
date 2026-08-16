@@ -22,11 +22,11 @@ async function safeDb<T>(label: string, fallback: T, run: () => Promise<T>): Pro
   }
 }
 
-export async function dbGetUserOverview(userId: string) {
+export async function dbGetUserOverview(userId: string, options: { workspaceId?: string | null; includeLegacyUserOwned?: boolean } = {}) {
   const [products, needs, campaigns, payAgg, paySuccess, discussions, replies, interactions, unread] = await Promise.all([
-    safeDb("products-count", 0, () => prisma.product.count({ where: { creatorId: userId } })),
-    safeDb("needs-count", 0, () => prisma.need.count({ where: { authorUserId: userId } })),
-    safeDb("campaigns-count", 0, () => prisma.campaign.count({ where: { creatorId: userId } })),
+    safeDb("products-count", 0, () => prisma.product.count({ where: options.workspaceId ? { OR: [{ ownerWorkspaceId: options.workspaceId }, ...(options.includeLegacyUserOwned ? [{ ownerWorkspaceId: null, creatorId: userId }] : [])] } : { creatorId: userId } })),
+    safeDb("needs-count", 0, () => prisma.need.count({ where: options.workspaceId ? { OR: [{ ownerWorkspaceId: options.workspaceId }, ...(options.includeLegacyUserOwned ? [{ ownerWorkspaceId: null, authorUserId: userId }] : [])] } : { authorUserId: userId } })),
+    safeDb("campaigns-count", 0, () => prisma.campaign.count({ where: options.workspaceId ? { OR: [{ ownerWorkspaceId: options.workspaceId }, ...(options.includeLegacyUserOwned ? [{ ownerWorkspaceId: null, creatorId: userId }] : [])] } : { creatorId: userId } })),
     safeDb("payments-aggregate", { _sum: { amount: 0 as number | null }, _count: { _all: 0 } }, () =>
       prisma.payment.aggregate({ where: { userId, status: PaymentStatus.success }, _sum: { amount: true }, _count: { _all: true } }),
     ),

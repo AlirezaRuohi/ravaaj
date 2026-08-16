@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
+import { WorkspaceType } from "@prisma/client";
 import { getSessionUserId } from "@/lib/auth/session";
 import { dbGetUserOverview } from "@/lib/data/overview";
+import { getActiveWorkspaceForUser } from "@/lib/workspaces/context";
 
 export const dynamic = "force-dynamic";
 
@@ -25,7 +27,11 @@ export async function GET() {
   if (!userId) return NextResponse.json({ loggedIn: false });
 
   try {
-    const data = await dbGetUserOverview(userId);
+    const membership = await getActiveWorkspaceForUser(userId);
+    const data = await dbGetUserOverview(userId, {
+      workspaceId: membership.workspace.id,
+      includeLegacyUserOwned: membership.workspace.type === WorkspaceType.personal,
+    });
     return NextResponse.json({ ...data, loggedIn: true }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("/api/me/overview failed", error);

@@ -11,6 +11,7 @@ import HamrahiHighlightsSection, { type HomeHamrahiItem } from "@/components/Sec
 import RavajHowItWorksSection from "@/components/Sections/RavajHowItWorksSection";
 import RavajPromoCardsSection from "@/components/Sections/RavajPromoCardsSection";
 import RecommendedProductsSection from "@/components/Sections/RecommendedProductsSection";
+import SponsoredProductsSection from "@/components/promotions/SponsoredProductsSection";
 import UpcomingLaunchesSection from "@/components/Sections/UpcomingLaunchesSection";
 import { getHomeLandingConfig } from "@/lib/data/homepage-cms";
 import { dbListNeeds } from "@/lib/data/needs";
@@ -24,7 +25,8 @@ const PAGE_DESCRIPTION =
 const SOCIAL_IMAGE = "/images/rawag-og.webp";
 
 export const metadata: Metadata = {
-  title: "رواج | معرفی و کشف محصولات تازه",
+  // Temporary Enamad verification title. Restore PAGE_TITLE after approval.
+  title: "74277773",
   description: PAGE_DESCRIPTION,
   alternates: { canonical: "/" },
   openGraph: {
@@ -59,7 +61,10 @@ export const metadata: Metadata = {
       "max-snippet": -1,
       "max-video-preview": -1,
     },
-  }
+  },
+  other: {
+    enamad: "74277773",
+  },
 };
 
 const structuredData = {
@@ -196,6 +201,7 @@ export default async function Home() {
 
         <HomeAmbientBand tone="violet">
           <HomeCmsHighlightsSection todayItems={cms.todayItems} promotions={cms.promotions} />
+          <SponsoredProductsSection />
           <RecommendedProductsSection />
         </HomeAmbientBand>
 

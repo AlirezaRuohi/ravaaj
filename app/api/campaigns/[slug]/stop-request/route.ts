@@ -5,6 +5,7 @@ import { getSessionUserId } from "@/lib/auth/session";
 import { dbCreateNotification } from "@/lib/data/notifications";
 import { decodeSlug } from "@/lib/slugify";
 import { authenticatedWriteRateLimit } from "@/lib/security/rate-limit";
+import { userCanManageOwnedEntity } from "@/lib/workspaces/service";
 
 export const dynamic = "force-dynamic";
 
@@ -14,10 +15,10 @@ export async function GET(_request: Request, { params }: { params: Promise<{ slu
   const { slug } = await params;
   const campaign = await prisma.campaign.findUnique({
     where: { slug: decodeSlug(slug) },
-    select: { creatorId: true, stopRequests: { orderBy: { createdAt: "desc" }, take: 1 } },
+    select: { creatorId: true, ownerWorkspaceId: true, stopRequests: { orderBy: { createdAt: "desc" }, take: 1 } },
   });
   if (!campaign) return NextResponse.json({ error: "همراهی پیدا نشد." }, { status: 404 });
-  if (campaign.creatorId !== userId) return NextResponse.json({ error: "اجازه مشاهده این درخواست را نداری." }, { status: 403 });
+  if (!(await userCanManageOwnedEntity({ userId, ownerWorkspaceId: campaign.ownerWorkspaceId, legacyOwnerUserId: campaign.creatorId }))) return NextResponse.json({ error: "اجازه مشاهده این درخواست را نداری." }, { status: 403 });
   return NextResponse.json({ request: campaign.stopRequests[0] ?? null });
 }
 
@@ -35,14 +36,21 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
   const refundDecision = ["review", "refund_all", "settle_collected"].includes(String(body.refundDecision))
     ? String(body.refundDecision)
     : "review";
+  const campaignAccess = await prisma.campaign.findUnique({
+    where: { slug: decodedSlug },
+    select: { creatorId: true, ownerWorkspaceId: true },
+  });
+  if (!campaignAccess) return NextResponse.json({ error: "همراهی پیدا نشد." }, { status: 404 });
+  if (!(await userCanManageOwnedEntity({ userId, ownerWorkspaceId: campaignAccess.ownerWorkspaceId, legacyOwnerUserId: campaignAccess.creatorId }))) {
+    return NextResponse.json({ error: "فقط اعضای مجاز تیم سازنده می‌توانند درخواست توقف بدهند." }, { status: 403 });
+  }
 
   const result = await prisma.$transaction(async (tx) => {
     const campaign = await tx.campaign.findUnique({
       where: { slug: decodedSlug },
-      select: { id: true, slug: true, title: true, creatorId: true, lifecycleStatus: true, paymentEnabled: true },
+      select: { id: true, slug: true, title: true, creatorId: true, ownerWorkspaceId: true, lifecycleStatus: true, paymentEnabled: true },
     });
     if (!campaign) return { ok: false as const, status: 404, error: "همراهی پیدا نشد." };
-    if (campaign.creatorId !== userId) return { ok: false as const, status: 403, error: "فقط سازنده می‌تواند درخواست توقف بدهد." };
 
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`campaign-stop-request:${campaign.id}`}))`;
     const current = await tx.campaign.findUnique({

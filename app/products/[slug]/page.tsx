@@ -6,6 +6,7 @@ import { decodeSlug } from "@/lib/slugify";
 import { notFound, permanentRedirect } from "next/navigation";
 import { prisma } from "@/lib/db/prisma";
 import { serializeJsonLd } from "@/lib/seo/json-ld";
+import AnalyticsTracker from "@/components/analytics/AnalyticsTracker";
 
 export const dynamic = "force-dynamic";
 
@@ -101,6 +102,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(structuredData) }} />
+      <AnalyticsTracker eventType="PRODUCT_VIEW" entityType="product" entitySlug={product.slug} />
       <RavajProductDetailPage
         key={product.slug}
         product={product}

@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
+import { WorkspaceType } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { normalizeProductBadges, resolveProductCover, resolveProductIcon, textValue, type PublicProductMetadata } from "@/lib/data/products";
 import { getSessionUserId } from "@/lib/auth/session";
+import { getActiveWorkspaceForUser } from "@/lib/workspaces/context";
 
 export const dynamic = "force-dynamic";
 
@@ -18,8 +20,12 @@ export async function GET() {
   const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ products: [], loggedIn: false });
 
+  const activeMembership = await getActiveWorkspaceForUser(userId);
   const rows = await prisma.product.findMany({
-    where: { creatorId: userId },
+    where: { OR: [
+      { ownerWorkspaceId: activeMembership.workspace.id },
+      ...(activeMembership.workspace.type === WorkspaceType.personal ? [{ ownerWorkspaceId: null, creatorId: userId }] : []),
+    ] },
     orderBy: { createdAt: "desc" },
   });
 

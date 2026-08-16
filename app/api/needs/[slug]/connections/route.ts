@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { ReviewStatus } from "@prisma/client";
+import { ReviewStatus, WorkspaceMemberRole } from "@prisma/client";
 import { getSessionUserId } from "@/lib/auth/session";
 import { getAdminSession } from "@/lib/auth/admin-auth";
 import { prisma } from "@/lib/db/prisma";
@@ -18,6 +18,7 @@ type JsonRecord = Record<string, unknown>;
 type Actor = {
   userId: string | null;
   isAdmin: boolean;
+  contentWorkspaceIds: string[];
 };
 
 function asRecord(value: unknown): JsonRecord {
@@ -65,7 +66,18 @@ function statusLabel(status: ReviewStatus): string {
 
 async function getActor(): Promise<Actor> {
   const [userId, admin] = await Promise.all([getSessionUserId(), getAdminSession()]);
-  return { userId, isAdmin: Boolean(admin) };
+  const memberships = userId
+    ? await prisma.workspaceMember.findMany({
+        where: {
+          userId,
+          status: "active",
+          role: { in: [WorkspaceMemberRole.owner, WorkspaceMemberRole.admin, WorkspaceMemberRole.content] },
+          workspace: { status: "active" },
+        },
+        select: { workspaceId: true },
+      })
+    : [];
+  return { userId, isAdmin: Boolean(admin), contentWorkspaceIds: memberships.map((item) => item.workspaceId) };
 }
 
 async function getNeedForActor(rawSlug: string, actor: Actor) {
@@ -79,18 +91,31 @@ async function getNeedForActor(rawSlug: string, actor: Actor) {
       status: true,
       metadata: true,
       authorUserId: true,
+      ownerWorkspaceId: true,
+      createdByUserId: true,
     },
   });
   if (!need) return null;
 
   const isPublic = PUBLIC_STATUSES.includes(need.status) && metadataIsPublic(need.metadata);
-  const isOwner = Boolean(actor.userId && need.authorUserId === actor.userId);
+  const isOwner = Boolean(actor.userId && (need.authorUserId === actor.userId || (need.ownerWorkspaceId && actor.contentWorkspaceIds.includes(need.ownerWorkspaceId))));
   if (!isPublic && !isOwner && !actor.isAdmin) return null;
   return need;
 }
 
-function canManageConnection(actor: Actor, needAuthorId: string | null, creatorId: string | null): boolean {
-  return actor.isAdmin || Boolean(actor.userId && (actor.userId === creatorId || actor.userId === needAuthorId));
+function canManageConnection(
+  actor: Actor,
+  needAuthorId: string | null,
+  needWorkspaceId: string | null,
+  entityCreatorId: string | null,
+  entityWorkspaceId: string | null,
+): boolean {
+  return actor.isAdmin || Boolean(actor.userId && (
+    actor.userId === entityCreatorId
+    || actor.userId === needAuthorId
+    || Boolean(entityWorkspaceId && actor.contentWorkspaceIds.includes(entityWorkspaceId))
+    || Boolean(needWorkspaceId && actor.contentWorkspaceIds.includes(needWorkspaceId))
+  ));
 }
 
 export async function GET(request: Request, { params }: { params: Promise<{ slug: string }> }) {
@@ -130,6 +155,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
             status: true,
             creatorId: true,
             creatorName: true,
+            ownerWorkspaceId: true,
+            ownerWorkspace: { select: { displayName: true } },
           },
         })
       : [],
@@ -151,6 +178,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
             type: true,
             status: true,
             creatorId: true,
+            ownerWorkspaceId: true,
+            ownerWorkspace: { select: { displayName: true } },
             creator: { select: { name: true, username: true } },
           },
         })
@@ -158,7 +187,14 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
     kind !== "campaign"
       ? prisma.product.findMany({
           where: {
-            ...(actor.isAdmin ? {} : { creatorId: actor.userId ?? "__none__" }),
+            ...(actor.isAdmin
+              ? {}
+              : {
+                  OR: [
+                    { creatorId: actor.userId ?? "__none__" },
+                    ...(actor.contentWorkspaceIds.length ? [{ ownerWorkspaceId: { in: actor.contentWorkspaceIds } }] : []),
+                  ],
+                }),
             status: { notIn: HIDDEN_STATUSES },
           },
           orderBy: { updatedAt: "desc" },
@@ -172,13 +208,22 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
             metadata: true,
             creatorId: true,
             creatorName: true,
+            ownerWorkspaceId: true,
+            ownerWorkspace: { select: { displayName: true } },
           },
         })
       : [],
     kind !== "product"
       ? prisma.campaign.findMany({
           where: {
-            ...(actor.isAdmin ? {} : { creatorId: actor.userId ?? "__none__" }),
+            ...(actor.isAdmin
+              ? {}
+              : {
+                  OR: [
+                    { creatorId: actor.userId ?? "__none__" },
+                    ...(actor.contentWorkspaceIds.length ? [{ ownerWorkspaceId: { in: actor.contentWorkspaceIds } }] : []),
+                  ],
+                }),
             status: { notIn: HIDDEN_STATUSES },
           },
           orderBy: { updatedAt: "desc" },
@@ -193,6 +238,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
             needId: true,
             metadata: true,
             creatorId: true,
+            ownerWorkspaceId: true,
+            ownerWorkspace: { select: { displayName: true } },
             creator: { select: { name: true, username: true } },
           },
         })
@@ -216,7 +263,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
         status: product.status,
         statusLabel: statusLabel(product.status),
         isPublic: PUBLIC_STATUSES.includes(product.status),
-        ownerName: product.creatorName ?? null,
+        ownerName: product.ownerWorkspace?.displayName ?? product.creatorName ?? null,
         linkedToCurrentNeed,
         linkedToAnotherNeed,
       };
@@ -238,7 +285,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
         status: campaign.status,
         statusLabel: statusLabel(campaign.status),
         isPublic: PUBLIC_STATUSES.includes(campaign.status),
-        ownerName: campaign.creator?.name ?? campaign.creator?.username ?? null,
+        ownerName: campaign.ownerWorkspace?.displayName ?? campaign.creator?.name ?? campaign.creator?.username ?? null,
         linkedToCurrentNeed,
         linkedToAnotherNeed,
       };
@@ -257,9 +304,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
       status: product.status,
       statusLabel: statusLabel(product.status),
       isPublic: PUBLIC_STATUSES.includes(product.status),
-      ownerName: product.creatorName ?? null,
-      canManage: canManageConnection(actor, need.authorUserId, product.creatorId),
-      canEdit: actor.isAdmin || Boolean(actor.userId && actor.userId === product.creatorId),
+      ownerName: product.ownerWorkspace?.displayName ?? product.creatorName ?? null,
+      canManage: canManageConnection(actor, need.authorUserId, need.ownerWorkspaceId, product.creatorId, product.ownerWorkspaceId),
+      canEdit: actor.isAdmin || Boolean(actor.userId && (actor.userId === product.creatorId || Boolean(product.ownerWorkspaceId && actor.contentWorkspaceIds.includes(product.ownerWorkspaceId)))),
     })),
     connectedCampaigns: connectedCampaigns.map((campaign) => ({
       kind: "campaign" as const,
@@ -269,13 +316,13 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
       status: campaign.status,
       statusLabel: statusLabel(campaign.status),
       isPublic: PUBLIC_STATUSES.includes(campaign.status),
-      ownerName: campaign.creator?.name ?? campaign.creator?.username ?? null,
-      canManage: canManageConnection(actor, need.authorUserId, campaign.creatorId),
-      canEdit: actor.isAdmin || Boolean(actor.userId && actor.userId === campaign.creatorId),
+      ownerName: campaign.ownerWorkspace?.displayName ?? campaign.creator?.name ?? campaign.creator?.username ?? null,
+      canManage: canManageConnection(actor, need.authorUserId, need.ownerWorkspaceId, campaign.creatorId, campaign.ownerWorkspaceId),
+      canEdit: actor.isAdmin || Boolean(actor.userId && (actor.userId === campaign.creatorId || Boolean(campaign.ownerWorkspaceId && actor.contentWorkspaceIds.includes(campaign.ownerWorkspaceId)))),
     })),
     permissions: {
       isAdmin: actor.isAdmin,
-      isNeedOwner: Boolean(actor.userId && actor.userId === need.authorUserId),
+      isNeedOwner: Boolean(actor.userId && (actor.userId === need.authorUserId || Boolean(need.ownerWorkspaceId && actor.contentWorkspaceIds.includes(need.ownerWorkspaceId)))),
     },
   });
 }
@@ -292,7 +339,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
   const kind = body.kind === "product" || body.kind === "campaign" ? body.kind : null;
   const entitySlug = text(body.entitySlug);
   if (!kind || !entitySlug) return NextResponse.json({ message: "مورد انتخابی معتبر نیست." }, { status: 400 });
-  const requestedByUserId = actor.userId ?? need.authorUserId;
+  const requestedByUserId = actor.userId ?? need.createdByUserId ?? need.authorUserId;
   if (!requestedByUserId) return NextResponse.json({ message: "کاربر درخواست‌کننده مشخص نیست." }, { status: 400 });
   const result = await queueOrApplyNeedConnection(need.slug, { operation: "connect", kind, entitySlug, requestedByUserId }, { isAdmin: actor.isAdmin });
   if (!result.ok) return NextResponse.json({ message: result.error }, { status: result.status });
@@ -315,7 +362,7 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ s
   const kind = body.kind === "product" || body.kind === "campaign" ? body.kind : null;
   const entitySlug = text(body.entitySlug);
   if (!kind || !entitySlug) return NextResponse.json({ message: "مورد انتخابی معتبر نیست." }, { status: 400 });
-  const requestedByUserId = actor.userId ?? need.authorUserId;
+  const requestedByUserId = actor.userId ?? need.createdByUserId ?? need.authorUserId;
   if (!requestedByUserId) return NextResponse.json({ message: "کاربر درخواست‌کننده مشخص نیست." }, { status: 400 });
   const result = await queueOrApplyNeedConnection(need.slug, { operation: "disconnect", kind, entitySlug, requestedByUserId }, { isAdmin: actor.isAdmin });
   if (!result.ok) return NextResponse.json({ message: result.error }, { status: result.status });

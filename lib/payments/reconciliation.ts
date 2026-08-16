@@ -51,6 +51,7 @@ export async function reconcileCampaignFinancials(tx: Tx, campaignId: string) {
     select: {
       id: true,
       feePercent: true,
+      platformFeeBps: true,
       fundingModel: true,
       lifecycleStatus: true,
       settlement: { select: { status: true, eligibleAt: true, processedAt: true, paidAmount: true, recoveryAmount: true } },
@@ -82,8 +83,8 @@ export async function reconcileCampaignFinancials(tx: Tx, campaignId: string) {
   const gross = successful.reduce((sum, payment) => sum + campaignPaymentContributionAmount(payment), 0);
   const shippingAmount = successful.reduce((sum, payment) => sum + campaignPaymentShippingAmount(payment), 0);
   const supporterCount = new Set(successful.map((payment) => payment.userId || payment.id)).size;
-  const feePercent = Math.min(100, Math.max(0, campaign.feePercent));
-  const fee = Math.round((gross * feePercent) / 100);
+  const feeBps = campaign.platformFeeBps > 0 ? Math.min(10_000, Math.max(0, campaign.platformFeeBps)) : Math.round(Math.min(100, Math.max(0, campaign.feePercent)) * 100);
+  const fee = Math.round((gross * feeBps) / 10_000);
   const refundedAmount = refunded.reduce((sum, payment) => sum + campaignPaymentContributionAmount(payment), 0);
   const refundedShippingAmount = refunded.reduce((sum, payment) => sum + campaignPaymentShippingAmount(payment), 0);
   const payoutAmount = Math.max(0, gross - fee + shippingAmount);

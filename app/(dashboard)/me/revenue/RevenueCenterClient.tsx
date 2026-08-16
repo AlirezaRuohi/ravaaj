@@ -1,0 +1,257 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { ArrowRight, BarChart3, BriefcaseBusiness, Check, Loader2, Rocket, Sparkles } from "lucide-react";
+import WorkspaceSwitcher from "@/components/workspaces/WorkspaceSwitcher";
+
+type View = "overview" | "promotions" | "pro" | "insights";
+type WorkspaceSummary = { id: string; displayName: string; type: "personal" | "organization" };
+type RevenueMetrics = {
+  hamrahiGmv: number;
+  hamrahiFeeRevenue: number;
+  refundedAmount: number;
+  pendingSettlement: number;
+  promotionSpend: number;
+  subscriptionSpend: number;
+  b2bSpend: number;
+  promotionOrders: number;
+  campaignCount: number;
+};
+type OverviewResponse = { ok: true; workspace: WorkspaceSummary; metrics: RevenueMetrics };
+type PromotionPackage = { id: string; key: string; title: string; description?: string | null; price: number; active: boolean; durationDays: number; placement: string };
+type PromotionProduct = { id: string; slug: string; title: string; status: string; coverImage?: string | null };
+type PromotionOrder = { id: string; price: number; status: string; product: { slug: string; title: string }; package: { title: string; placement: string; durationDays: number } };
+type PromotionsResponse = { ok: true; canPurchase: boolean; pricingConfigured: boolean; packages: PromotionPackage[]; products: PromotionProduct[]; orders: PromotionOrder[] };
+type PlanRow = { id: string; key: string; name: string; description?: string | null; monthlyPrice: number; yearlyPrice: number; active: boolean; entitlements: unknown };
+type SubscriptionRow = { id: string; status: string; billingCycle: "monthly" | "yearly"; currentPeriodStart: string; currentPeriodEnd: string; cancelAtPeriodEnd: boolean; plan: PlanRow };
+type SubscriptionsResponse = { ok: true; canPurchase: boolean; pricingConfigured: boolean; plans: PlanRow[]; current: SubscriptionRow | null };
+type InsightProduct = { id: string; slug: string; title: string; description?: string | null; price: number; status: string };
+type InsightPurchase = { id: string; insightProductId: string; accessExpiresAt?: string | null; insightProduct: InsightProduct };
+type InsightsResponse = { ok: true; eligible: boolean; canPurchase: boolean; products: InsightProduct[]; purchases: InsightPurchase[] };
+
+const entitlementLabels: Record<string, string> = {
+  basic_analytics: "آمار پایه",
+  products: "ثبت و مدیریت محصول",
+  needs: "ثبت و مدیریت نیاز",
+  campaigns: "ساخت همراهی",
+  advanced_analytics: "تحلیل پیشرفته",
+  traffic_sources: "منابع ورودی و Attribution",
+  data_export: "خروجی داده",
+  advanced_profile: "پروفایل حرفه‌ای",
+  team_features: "امکانات پیشرفته تیم",
+  priority_support: "پشتیبانی اولویت‌دار",
+};
+
+function money(value: unknown) {
+  const n = Number(value ?? 0);
+  return `${Number.isFinite(n) ? n.toLocaleString("fa-IR") : "۰"} تومان`;
+}
+
+function faDate(value: string | Date | null | undefined) {
+  if (!value) return "—";
+  const date = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(date.getTime()) ? "—" : new Intl.DateTimeFormat("fa-IR", { dateStyle: "medium" }).format(date);
+}
+
+function listEntitlements(value: unknown) {
+  if (Array.isArray(value)) return value.filter((item): item is string => typeof item === "string");
+  if (!value || typeof value !== "object") return [];
+  return Object.entries(value as Record<string, unknown>).filter(([, enabled]) => enabled === true).map(([key]) => key);
+}
+
+async function getJson<T>(url: string): Promise<T> {
+  const res = await fetch(url, { credentials: "include", cache: "no-store" });
+  const data = await res.json().catch(() => ({})) as { message?: string } & Partial<T>;
+  if (!res.ok) throw new Error(data.message || "دریافت اطلاعات ناموفق بود.");
+  return data as T;
+}
+
+export default function RevenueCenterClient() {
+  const searchParams = useSearchParams();
+  const requestedView = searchParams.get("view");
+  const initialView: View = requestedView === "promotions" || requestedView === "pro" || requestedView === "insights" ? requestedView : "overview";
+  const [view, setView] = useState<View>(initialView);
+  const [overview, setOverview] = useState<OverviewResponse | null>(null);
+  const [promotions, setPromotions] = useState<PromotionsResponse | null>(null);
+  const [subscriptions, setSubscriptions] = useState<SubscriptionsResponse | null>(null);
+  const [insights, setInsights] = useState<InsightsResponse | null>(null);
+  const [busy, setBusy] = useState(true);
+  const [actionBusy, setActionBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const [productId, setProductId] = useState("");
+  const [packageKey, setPackageKey] = useState("");
+
+  const load = useCallback(async () => {
+    setBusy(true);
+    setMessage("");
+    try {
+      const [a, b, c, d] = await Promise.all([
+        getJson<OverviewResponse>("/api/me/revenue/overview"),
+        getJson<PromotionsResponse>("/api/me/revenue/promotions"),
+        getJson<SubscriptionsResponse>("/api/me/revenue/subscriptions"),
+        getJson<InsightsResponse>("/api/me/revenue/insights"),
+      ]);
+      setOverview(a);
+      setPromotions(b);
+      setSubscriptions(c);
+      setInsights(d);
+      setProductId((current) => current || b.products[0]?.id || "");
+      setPackageKey((current) => current || b.packages.find((item) => item.active && item.price > 0)?.key || b.packages[0]?.key || "");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "دریافت اطلاعات ناموفق بود.");
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+
+  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    if (requestedView === "promotions" || requestedView === "pro" || requestedView === "insights" || requestedView === "overview") setView(requestedView);
+  }, [requestedView]);
+
+  const purchasedIds = useMemo(() => new Set((insights?.purchases ?? []).map((purchase) => purchase.insightProductId)), [insights?.purchases]);
+
+  async function createPromotion() {
+    if (!productId || !packageKey || actionBusy) return;
+    setActionBusy(true);
+    setMessage("");
+    try {
+      const res = await fetch("/api/me/revenue/promotions", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ productId, packageKey }) });
+      const data = await res.json() as { message?: string; checkoutHref?: string };
+      if (!res.ok) throw new Error(data.message || "ساخت سفارش ناموفق بود.");
+      if (data.checkoutHref) window.location.href = data.checkoutHref;
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "ساخت سفارش ناموفق بود.");
+      setActionBusy(false);
+    }
+  }
+
+  async function updateSubscription(action: "cancel" | "resume") {
+    if (actionBusy) return;
+    setActionBusy(true);
+    setMessage("");
+    try {
+      const res = await fetch("/api/me/revenue/subscriptions", { method: "PATCH", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action }) });
+      const data = await res.json() as { message?: string };
+      if (!res.ok) throw new Error(data.message || "به‌روزرسانی اشتراک ناموفق بود.");
+      await load();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "به‌روزرسانی اشتراک ناموفق بود.");
+    } finally {
+      setActionBusy(false);
+    }
+  }
+
+  if (busy) return <main dir="rtl" className="grid min-h-dvh place-items-center bg-[#fbf9ff]"><Loader2 className="h-7 w-7 animate-spin text-violet-700" /></main>;
+
+  const metrics = overview?.metrics;
+  const workspace = overview?.workspace;
+  const tabs: Array<{ id: View; label: string; icon: typeof Rocket }> = [
+    { id: "overview", label: "نمای کلی", icon: BarChart3 },
+    { id: "promotions", label: "افزایش دیده‌شدن", icon: Rocket },
+    { id: "pro", label: "Ravaj Pro", icon: Sparkles },
+    { id: "insights", label: "بینش بازار", icon: BriefcaseBusiness },
+  ];
+
+  return (
+    <main dir="rtl" className="min-h-dvh bg-[#fbf9ff] px-4 py-6 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-6xl">
+        <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <Link href="/me" className="inline-flex items-center gap-1 text-xs font-black text-violet-700 no-underline"><ArrowRight className="h-4 w-4" /> داشبورد</Link>
+            <h1 className="mt-2 text-2xl font-black text-slate-950 sm:text-3xl">رشد و درآمد</h1>
+            <p className="mt-1 text-sm font-bold text-slate-500">Promotion، اشتراک حرفه‌ای، بینش بازار و وضعیت مالی حساب فعال.</p>
+          </div>
+          <WorkspaceSwitcher compact />
+        </header>
+
+        <div className="mt-5 flex gap-2 overflow-x-auto pb-2">
+          {tabs.map(({ id, label, icon: Icon }) => (
+            <button key={id} type="button" onClick={() => setView(id)} className={`inline-flex h-11 shrink-0 items-center gap-2 rounded-2xl px-4 text-xs font-black transition ${view === id ? "bg-violet-700 text-white" : "border border-violet-100 bg-white text-slate-600"}`}>
+              <Icon className="h-4 w-4" />{label}
+            </button>
+          ))}
+        </div>
+
+        {message ? <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-3 text-xs font-black leading-6 text-amber-800">{message}</div> : null}
+
+        {view === "overview" ? (
+          <section className="mt-5 space-y-5">
+            <div className="rounded-[28px] border border-violet-100 bg-white p-5">
+              <div className="flex items-center justify-between gap-3"><div><p className="text-xs font-black text-slate-400">حساب فعال</p><h2 className="mt-1 text-lg font-black text-slate-950">{workspace?.displayName || "رواج"}</h2></div><Link href="/me/workspaces" className="rounded-xl border border-violet-100 px-3 py-2 text-xs font-black text-violet-700 no-underline">مدیریت حساب و تیم</Link></div>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <Metric label="مبلغ جذب‌شده همراهی‌ها" value={money(metrics?.hamrahiGmv)} />
+              <Metric label="کارمزد رواج در همراهی" value={money(metrics?.hamrahiFeeRevenue)} />
+              <Metric label="در انتظار تسویه" value={money(metrics?.pendingSettlement)} />
+              <Metric label="بازپرداخت" value={money(metrics?.refundedAmount)} />
+              <Metric label="هزینه Promotion" value={money(metrics?.promotionSpend)} />
+              <Metric label="هزینه اشتراک" value={money(metrics?.subscriptionSpend)} />
+              <Metric label="خرید بینش بازار" value={money(metrics?.b2bSpend)} />
+              <Metric label="سفارش Promotion" value={Number(metrics?.promotionOrders ?? 0).toLocaleString("fa-IR")} />
+            </div>
+            <div className="rounded-[28px] border border-emerald-100 bg-emerald-50/60 p-5 text-sm font-bold leading-7 text-emerald-900"><strong className="font-black">شفافیت مالی:</strong> مبلغ جذب‌شده همراهی (GMV) درآمد رواج نیست. درآمد رواج فقط از کارمزد موفقیت و خرید خدمات رشد محاسبه می‌شود.</div>
+          </section>
+        ) : null}
+
+        {view === "promotions" ? (
+          <section className="mt-5 grid gap-5 lg:grid-cols-[1fr_.9fr]">
+            <div className="rounded-[28px] border border-violet-100 bg-white p-5">
+              <div className="flex items-center gap-2"><Rocket className="h-5 w-5 text-violet-700" /><h2 className="font-black">افزایش دیده‌شدن محصول</h2></div>
+              <p className="mt-1 text-xs font-bold leading-6 text-slate-500">Promotion هیچ‌وقت جای «محصولات برتر» ارگانیک را نمی‌خرد و در سایت با برچسب «ویژه / Sponsored» نمایش داده می‌شود.</p>
+              <div className="mt-4 grid gap-3">
+                <label className="text-xs font-black text-slate-600">محصول<select value={productId} onChange={(event) => setProductId(event.target.value)} className="mt-1 h-11 w-full rounded-xl border border-violet-100 bg-white px-3 text-sm font-bold">{(promotions?.products ?? []).map((product) => <option key={product.id} value={product.id}>{product.title}</option>)}</select></label>
+                <label className="text-xs font-black text-slate-600">پکیج<select value={packageKey} onChange={(event) => setPackageKey(event.target.value)} className="mt-1 h-11 w-full rounded-xl border border-violet-100 bg-white px-3 text-sm font-bold">{(promotions?.packages ?? []).map((pkg) => <option key={pkg.key} value={pkg.key} disabled={!pkg.active || pkg.price <= 0}>{pkg.title} — {pkg.price > 0 ? money(pkg.price) : "قیمت‌گذاری نشده"}</option>)}</select></label>
+              </div>
+              {!promotions?.pricingConfigured ? <p className="mt-3 rounded-xl bg-amber-50 p-3 text-xs font-black leading-6 text-amber-800">زیرساخت Promotion فعال است، اما قیمت تجاری هنوز عمداً تنظیم نشده؛ تا تعیین قیمت واقعی خریدی انجام نمی‌شود.</p> : null}
+              {!promotions?.canPurchase ? <p className="mt-3 rounded-xl bg-slate-50 p-3 text-xs font-black leading-6 text-slate-600">برای خرید Promotion باید در Workspace فعال نقش Owner، Admin یا Finance داشته باشی.</p> : null}
+              <button type="button" disabled={actionBusy || !promotions?.canPurchase || !promotions?.pricingConfigured || !productId || !packageKey} onClick={() => void createPromotion()} className="mt-4 h-11 w-full rounded-xl bg-violet-700 px-4 text-xs font-black text-white disabled:opacity-50">{actionBusy ? "در حال آماده‌سازی…" : "ساخت سفارش و ادامه به پرداخت"}</button>
+            </div>
+            <div className="rounded-[28px] border border-violet-100 bg-white p-5"><h3 className="font-black">سفارش‌های اخیر</h3><div className="mt-3 space-y-2">{(promotions?.orders ?? []).length ? promotions!.orders.slice(0, 8).map((order) => <div key={order.id} className="rounded-2xl bg-slate-50 p-3 text-xs font-bold"><div className="flex justify-between gap-2"><span>{order.product.title}</span><span className="text-violet-700">{money(order.price)}</span></div><p className="mt-1 text-slate-400">{order.package.title} · {order.status}</p></div>) : <p className="text-xs font-bold text-slate-400">هنوز سفارشی ثبت نشده است.</p>}</div></div>
+          </section>
+        ) : null}
+
+        {view === "pro" ? (
+          <section className="mt-5 space-y-4">
+            {subscriptions?.current ? (
+              <div className="rounded-[28px] border border-emerald-100 bg-emerald-50/60 p-5">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div><p className="text-xs font-black text-emerald-700">اشتراک فعال</p><h2 className="mt-1 text-lg font-black text-slate-950">{subscriptions.current.plan.name}</h2><p className="mt-1 text-xs font-bold text-slate-500">اعتبار تا {faDate(subscriptions.current.currentPeriodEnd)} · {subscriptions.current.billingCycle === "yearly" ? "سالانه" : "ماهانه"}</p></div>{subscriptions.canPurchase ? <button type="button" disabled={actionBusy} onClick={() => void updateSubscription(subscriptions.current!.cancelAtPeriodEnd ? "resume" : "cancel")} className="h-10 rounded-xl border border-emerald-200 bg-white px-4 text-xs font-black text-emerald-800 disabled:opacity-50">{subscriptions.current.cancelAtPeriodEnd ? "ادامه تمدید اشتراک" : "لغو در پایان دوره"}</button> : null}</div>
+                {subscriptions.current.cancelAtPeriodEnd ? <p className="mt-3 rounded-xl bg-white/80 p-3 text-xs font-black leading-6 text-amber-700">لغو برای پایان دوره ثبت شده است؛ تا تاریخ بالا دسترسی‌ها فعال می‌مانند.</p> : null}
+              </div>
+            ) : null}
+            <div className="grid gap-4 md:grid-cols-2">
+              {(subscriptions?.plans ?? []).map((plan) => {
+                const entitlements = listEntitlements(plan.entitlements);
+                return <article key={plan.id} className="rounded-[28px] border border-violet-100 bg-white p-5"><div className="flex items-center justify-between"><h2 className="text-lg font-black">{plan.name}</h2>{plan.key === "pro" ? <Sparkles className="h-5 w-5 text-violet-700" /> : null}</div><p className="mt-1 text-xs font-bold leading-6 text-slate-500">{plan.description || "ابزارهای متناسب با مرحله رشد حساب شما"}</p><div className="mt-4 space-y-2">{entitlements.slice(0, 8).map((key) => <p key={key} className="flex items-center gap-2 text-xs font-bold text-slate-600"><Check className="h-4 w-4 text-emerald-600" />{entitlementLabels[key] || key}</p>)}</div>{plan.key !== "free" ? <div className="mt-5 grid grid-cols-2 gap-2"><a aria-disabled={!plan.active || plan.monthlyPrice <= 0 || !subscriptions?.canPurchase} href={plan.active && plan.monthlyPrice > 0 && subscriptions?.canPurchase ? `/payment/gateway?purpose=subscription_payment&plan=${encodeURIComponent(plan.key)}&cycle=monthly` : undefined} className="rounded-xl border border-violet-200 px-3 py-3 text-center text-xs font-black text-violet-700 no-underline aria-disabled:pointer-events-none aria-disabled:opacity-40">ماهانه<br />{plan.monthlyPrice > 0 ? money(plan.monthlyPrice) : "تنظیم نشده"}</a><a aria-disabled={!plan.active || plan.yearlyPrice <= 0 || !subscriptions?.canPurchase} href={plan.active && plan.yearlyPrice > 0 && subscriptions?.canPurchase ? `/payment/gateway?purpose=subscription_payment&plan=${encodeURIComponent(plan.key)}&cycle=yearly` : undefined} className="rounded-xl bg-violet-700 px-3 py-3 text-center text-xs font-black text-white no-underline aria-disabled:pointer-events-none aria-disabled:opacity-40">سالانه<br />{plan.yearlyPrice > 0 ? money(plan.yearlyPrice) : "تنظیم نشده"}</a></div> : <div className="mt-5 rounded-xl bg-slate-50 p-3 text-center text-xs font-black text-slate-600">پلن پایه همه Workspaceها</div>}</article>;
+              })}
+            </div>
+            {!subscriptions?.pricingConfigured ? <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs font-black leading-6 text-amber-800">پلن Free فعال است. قیمت Pro قبل از فروش باید با تصمیم تجاری واقعی تنظیم شود؛ سیستم مبلغ فرضی تولید نمی‌کند.</div> : null}
+          </section>
+        ) : null}
+
+        {view === "insights" ? (
+          <section className="mt-5">
+            <div className="rounded-[28px] border border-violet-100 bg-white p-5">
+              <div className="flex items-center gap-2"><BriefcaseBusiness className="h-5 w-5 text-violet-700" /><h2 className="font-black">بینش بازار برای کسب‌وکار</h2></div>
+              <p className="mt-1 text-xs font-bold leading-6 text-slate-500">این بخش فقط داده‌های تجمیعی و ناشناس از تقاضای بازار را عرضه می‌کند؛ اطلاعات شخصی کاربران محصول فروشی رواج نیست.</p>
+              {!insights?.eligible ? <p className="mt-4 rounded-xl bg-violet-50 p-3 text-xs font-black text-violet-800">برای دسترسی به محصولات B2B به یک Workspace شرکتی/استارتاپی سوییچ کن.</p> : (
+                <div className="mt-4 grid gap-3 md:grid-cols-2">
+                  {(insights.products ?? []).length ? insights.products.map((report) => {
+                    const bought = purchasedIds.has(report.id);
+                    return <article key={report.id} className="rounded-2xl border border-slate-100 p-4"><h3 className="font-black">{report.title}</h3><p className="mt-1 text-xs font-bold leading-6 text-slate-500">{report.description || "گزارش تجمیعی بازار رواج"}</p><div className="mt-3 flex items-center justify-between gap-2"><strong className="text-sm font-black text-violet-700">{money(report.price)}</strong>{bought ? <Link href={`/me/revenue/insights/${encodeURIComponent(report.slug)}`} className="rounded-xl bg-emerald-50 px-3 py-2 text-xs font-black text-emerald-700 no-underline">مشاهده گزارش</Link> : <a href={report.price > 0 ? `/payment/gateway?purpose=b2b_purchase&insight=${encodeURIComponent(report.slug)}` : undefined} aria-disabled={report.price <= 0 || !insights.canPurchase} className="rounded-xl bg-slate-950 px-3 py-2 text-xs font-black text-white no-underline aria-disabled:pointer-events-none aria-disabled:opacity-40">خرید گزارش</a>}</div></article>;
+                  }) : <p className="text-xs font-bold text-slate-400">هنوز گزارش تجاری منتشرشده‌ای وجود ندارد.</p>}
+                </div>
+              )}
+            </div>
+          </section>
+        ) : null}
+      </div>
+    </main>
+  );
+}
+
+function Metric({ label, value }: { label: string; value: string }) {
+  return <article className="rounded-[24px] border border-violet-100 bg-white p-4"><p className="text-[11px] font-black text-slate-400">{label}</p><p className="mt-2 text-lg font-black text-slate-950">{value}</p></article>;
+}

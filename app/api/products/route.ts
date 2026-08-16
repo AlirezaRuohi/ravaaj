@@ -3,6 +3,8 @@ import { ReviewStatus } from "@prisma/client";
 import { dbCountProducts, dbCreateProduct, dbListProducts, dbUpdateProduct, type ProductSubmission } from "@/lib/data/products";
 import { getCurrentUser } from "@/lib/auth/session";
 import { consumeRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
+import { getActiveWorkspaceForUser } from "@/lib/workspaces/context";
+import { canManageWorkspaceContent } from "@/lib/workspaces/types";
 
 export const dynamic = "force-dynamic";
 
@@ -33,6 +35,12 @@ export async function POST(request: Request) {
   }
   const limit = await consumeRateLimit({ namespace: "product-create", identifier: user.id, limit: 12, windowSeconds: 60 * 60 });
   if (!limit.allowed) return rateLimitResponse(limit.retryAfter);
+
+  const activeMembership = await getActiveWorkspaceForUser(user.id);
+  if (!canManageWorkspaceContent(activeMembership.role)) {
+    return NextResponse.json({ message: "در این حساب اجازه ثبت یا ویرایش محتوا نداری." }, { status: 403 });
+  }
+  const activeWorkspace = activeMembership.workspace;
 
   const body = (await request.json().catch(() => ({}))) as Partial<ProductSubmission> & { draftSlug?: string };
   const isDraft = body.publishMode === "draft";
@@ -68,7 +76,7 @@ export async function POST(request: Request) {
   try {
     const product = await dbCreateProduct(
       submission,
-      { id: user.id, name: user.name, avatar: user.avatar, bio: user.bio },
+      { id: user.id, name: user.name, avatar: user.avatar, bio: user.bio, workspaceId: activeWorkspace.id, workspaceName: activeWorkspace.displayName },
       { status: isDraft ? ReviewStatus.draft : ReviewStatus.pending_review },
     );
     return NextResponse.json(

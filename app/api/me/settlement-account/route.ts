@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
-import { Prisma } from "@prisma/client";
+import { Prisma, VerificationStatus, WorkspaceType } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { getSessionUserId } from "@/lib/auth/session";
 import { authenticatedWriteRateLimit } from "@/lib/security/rate-limit";
 import { isValidIranIban, normalizeIranIban } from "@/lib/campaign-taxonomy";
-import { creatorSettlementAccount } from "@/lib/campaign-settlement";
+import { getActiveWorkspaceForUser } from "@/lib/workspaces/context";
+import { canManageWorkspaceFinance } from "@/lib/workspaces/types";
 
 export const dynamic = "force-dynamic";
 
@@ -25,23 +26,39 @@ function privateJson(data: unknown, init?: ResponseInit) {
   return NextResponse.json(data, { ...init, headers });
 }
 
+async function activeFinanceContext(userId: string) {
+  const membership = await getActiveWorkspaceForUser(userId);
+  if (!canManageWorkspaceFinance(membership.role)) return { membership, forbidden: true as const };
+  const workspace = await prisma.workspace.findUnique({
+    where: { id: membership.workspace.id },
+    include: { organization: true, creatorProfile: true },
+  });
+  if (!workspace) throw new Error("WORKSPACE_NOT_FOUND");
+  return { membership, workspace, forbidden: false as const };
+}
+
 export async function GET() {
   const userId = await getSessionUserId();
   if (!userId) return privateJson({ ok: false, message: "ابتدا وارد حساب شو." }, { status: 401 });
-  const creator = await prisma.creator.findUnique({
-    where: { userId },
-    select: { metadata: true, verification: true, status: true },
+  const context = await activeFinanceContext(userId);
+  if (context.forbidden) return privateJson({ ok: false, message: "در این حساب دسترسی مالی نداری." }, { status: 403 });
+
+  const account = await prisma.payoutAccount.findFirst({
+    where: { workspaceId: context.workspace.id },
+    orderBy: [{ isDefault: "desc" }, { updatedAt: "desc" }],
   });
-  const settlement = creatorSettlementAccount(creator?.metadata);
-  const { iban, status } = settlement;
-  const metadata = asRecord(creator?.metadata);
-  const accountHolderName = String(metadata.settlementAccountHolderName ?? "").trim();
+  const creator = context.workspace.creatorProfile ?? (context.workspace.type === WorkspaceType.personal
+    ? await prisma.creator.findUnique({ where: { userId }, select: { verification: true, status: true } })
+    : null);
   return privateJson({
     ok: true,
-    iban,
-    maskedIban: maskIban(iban),
-    status,
-    accountHolderName,
+    workspaceId: context.workspace.id,
+    iban: account?.iban ?? "",
+    settlementIban: account?.iban ?? "",
+    maskedIban: maskIban(account?.iban ?? ""),
+    status: account?.status ?? "unverified",
+    settlementIbanStatus: account?.status ?? "unverified",
+    accountHolderName: account?.holderName ?? "",
     creatorVerified: creator?.verification === "verified" && ["approved", "active", "verified"].includes(String(creator.status)),
   });
 }
@@ -51,23 +68,23 @@ export async function POST(request: Request) {
   if (!userId) return privateJson({ ok: false, message: "ابتدا وارد حساب شو." }, { status: 401 });
   const limited = await authenticatedWriteRateLimit("settlement-account", userId, { limit: 8 });
   if (limited) return limited;
+  const context = await activeFinanceContext(userId);
+  if (context.forbidden) return privateJson({ ok: false, message: "در این حساب دسترسی مالی نداری." }, { status: 403 });
 
   const body = await request.json().catch(() => ({})) as { iban?: string; accountHolderName?: string };
   const iban = normalizeIranIban(body.iban);
   const accountHolderName = String(body.accountHolderName ?? "").trim().replace(/\s+/g, " ").slice(0, 120);
-  if (!isValidIranIban(iban)) {
-    return privateJson({ ok: false, message: "شماره شبای معتبر ۲۶ کاراکتری وارد کن." }, { status: 400 });
-  }
-  if (accountHolderName.length < 3 || /\d/.test(accountHolderName)) {
-    return privateJson({ ok: false, message: "نام صاحب حساب را کامل و بدون عدد وارد کن." }, { status: 400 });
-  }
+  if (!isValidIranIban(iban)) return privateJson({ ok: false, message: "شماره شبای معتبر ۲۶ کاراکتری وارد کن." }, { status: 400 });
+  if (accountHolderName.length < 3 || /\d/.test(accountHolderName)) return privateJson({ ok: false, message: "نام صاحب حساب را کامل و بدون عدد وارد کن." }, { status: 400 });
 
-  const user = await prisma.user.findUnique({ where: { id: userId }, select: { name: true, username: true } });
-  if (!user) return privateJson({ ok: false, message: "حساب پیدا نشد." }, { status: 404 });
   const now = new Date();
   const result = await prisma.$transaction(async (tx) => {
     const activeCampaigns = await tx.campaign.findMany({
-      where: { creatorId: userId, lifecycleStatus: "active", paymentEnabled: true },
+      where: {
+        OR: [{ ownerWorkspaceId: context.workspace.id }, ...(context.workspace.type === WorkspaceType.personal ? [{ ownerWorkspaceId: null, creatorId: userId }] : [])],
+        lifecycleStatus: "active",
+        paymentEnabled: true,
+      },
       select: { id: true, metadata: true },
       orderBy: { id: "asc" },
     });
@@ -75,34 +92,39 @@ export async function POST(request: Request) {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`campaign-finance:${campaign.id}`}))`;
     }
 
-    const current = await tx.creator.findUnique({ where: { userId }, select: { metadata: true } });
-    const metadata = asRecord(current?.metadata);
-    const previousIban = normalizeIranIban(metadata.settlementIban);
-    const previousStatus = String(metadata.settlementIbanStatus ?? "missing").trim().toLowerCase();
-    const previousHolderName = String(metadata.settlementAccountHolderName ?? "").trim();
-    const nextStatus = previousIban === iban && previousHolderName === accountHolderName && previousStatus === "verified" ? "verified" : "pending";
-    const nextMetadata = {
-      ...metadata,
-      settlementIban: iban,
-      settlementAccountHolderName: accountHolderName,
-      settlementIbanStatus: nextStatus,
-      settlementIbanSubmittedAt: now.toISOString(),
-    } as Prisma.InputJsonValue;
-
-    await tx.creator.upsert({
-      where: { userId },
-      create: {
-        userId,
-        brandName: user.name?.trim() || user.username?.trim() || "سازنده رواج",
-        status: "pending_review",
-        verification: "unverified",
-        metadata: nextMetadata,
-      },
-      update: { metadata: nextMetadata },
+    const existing = await tx.payoutAccount.findUnique({
+      where: { workspaceId_iban: { workspaceId: context.workspace.id, iban } },
     });
+    const unchangedVerified = existing?.status === VerificationStatus.verified && existing.holderName === accountHolderName;
+    const nextStatus = unchangedVerified ? VerificationStatus.verified : VerificationStatus.pending;
+
+    await tx.payoutAccount.updateMany({ where: { workspaceId: context.workspace.id, isDefault: true }, data: { isDefault: false } });
+    const account = existing
+      ? await tx.payoutAccount.update({
+          where: { id: existing.id },
+          data: {
+            holderName: accountHolderName,
+            holderType: context.workspace.type === WorkspaceType.organization ? "company" : "person",
+            isDefault: true,
+            status: nextStatus,
+            verifiedAt: nextStatus === VerificationStatus.verified ? existing.verifiedAt ?? now : null,
+            metadata: { ...asRecord(existing.metadata), submittedAt: now.toISOString(), submittedByUserId: userId } as Prisma.InputJsonValue,
+          },
+        })
+      : await tx.payoutAccount.create({
+          data: {
+            workspaceId: context.workspace.id,
+            holderName: accountHolderName,
+            holderType: context.workspace.type === WorkspaceType.organization ? "company" : "person",
+            iban,
+            isDefault: true,
+            status: VerificationStatus.pending,
+            metadata: { submittedAt: now.toISOString(), submittedByUserId: userId } as Prisma.InputJsonValue,
+          },
+        });
 
     let disabledCampaigns = 0;
-    if (nextStatus !== "verified") {
+    if (account.status !== VerificationStatus.verified) {
       for (const campaign of activeCampaigns) {
         const campaignMetadata = asRecord(campaign.metadata);
         const changed = await tx.campaign.updateMany({
@@ -120,18 +142,17 @@ export async function POST(request: Request) {
         disabledCampaigns += changed.count;
       }
     }
-
-    return { disabledCampaigns, nextStatus };
+    return { disabledCampaigns, account };
   }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
 
-  const baseMessage = result.nextStatus === "verified"
-    ? "شماره شبا بدون تغییر باقی ماند."
-    : "شماره شبا برای بررسی ثبت شد.";
+  const baseMessage = result.account.status === VerificationStatus.verified ? "شماره شبا بدون تغییر باقی ماند." : "شماره شبا برای بررسی ثبت شد.";
   return privateJson({
     ok: true,
     iban,
+    settlementIban: iban,
     maskedIban: maskIban(iban),
-    status: result.nextStatus,
+    status: result.account.status,
+    settlementIbanStatus: result.account.status,
     accountHolderName,
     disabledCampaigns: result.disabledCampaigns,
     message: result.disabledCampaigns > 0

@@ -11,7 +11,7 @@
  * Ideas are merged into needs (ideas == needs).
  */
 import "dotenv/config";
-import { PrismaClient, type ReviewStatus, type RiskLevel, type PaymentStatus, type PaymentMethod, type PaymentPurpose, type UserRole } from "@prisma/client";
+import { PrismaClient, WorkspaceMemberRole, WorkspaceType, type ReviewStatus, type RiskLevel, type PaymentStatus, type PaymentMethod, type PaymentPurpose, type UserRole } from "@prisma/client";
 import bcrypt from "bcryptjs";
 
 import { testProducts } from "@/lib/ravaj-products";
@@ -81,8 +81,20 @@ async function wipe() {
     await tx.newsletterSubscriber.deleteMany();
     await tx.launchReminder.deleteMany();
     await tx.contactMessage.deleteMany();
+
+    // Workspace/revenue V2 children must be cleared before their referenced
+    // users, payments, products, campaigns, and workspaces.
+    await tx.analyticsEvent.deleteMany();
+    await tx.workspaceFollower.deleteMany();
+    await tx.needDemandSignal.deleteMany();
+    await tx.b2BPurchase.deleteMany();
+    await tx.subscriptionPayment.deleteMany();
+    await tx.promotionOrder.deleteMany();
+    await tx.subscription.deleteMany();
+
     await tx.campaignStopRequest.deleteMany();
     await tx.campaignSettlement.deleteMany();
+    await tx.payoutAccount.deleteMany();
     await tx.campaignOrder.deleteMany();
     await tx.campaignReward.deleteMany();
     await tx.campaignRoadmapItem.deleteMany();
@@ -105,6 +117,16 @@ async function wipe() {
     await tx.creator.deleteMany();
     await tx.need.deleteMany();
     await tx.campaign.deleteMany();
+
+    await tx.billingProfile.deleteMany();
+    await tx.organizationProfile.deleteMany();
+    await tx.workspaceInvite.deleteMany();
+    await tx.workspaceMember.deleteMany();
+    await tx.workspace.deleteMany();
+    await tx.b2BInsightProduct.deleteMany();
+    await tx.promotionPackage.deleteMany();
+    await tx.plan.deleteMany();
+
     await tx.walletAccount.deleteMany();
     await tx.user.deleteMany();
     await tx.adminUser.deleteMany();
@@ -130,6 +152,38 @@ async function seedAdmins() {
   console.log(`✓ admins: ${ravajTemplateDb.admins.length + 1}`);
 }
 
+async function createSeedPersonalWorkspace(user: { id: string; name: string | null }) {
+  const workspaceId = `ws_personal_${user.id}`;
+  await prisma.workspace.create({
+    data: {
+      id: workspaceId,
+      type: WorkspaceType.personal,
+      displayName: user.name?.trim() || "کاربر رواج",
+      slug: `seed-${user.id}`,
+      createdByUserId: user.id,
+      members: { create: { userId: user.id, role: WorkspaceMemberRole.owner } },
+    },
+  });
+  return workspaceId;
+}
+
+async function seedRevenueCatalog() {
+  await prisma.promotionPackage.createMany({
+    data: [
+      { id: "promo_boost", key: "boost", title: "Boost", description: "برجسته‌سازی محدود محصول", placement: "product_discovery", durationDays: 3, price: 0, active: false, sortOrder: 10, metadata: { requiresPriceConfiguration: true } },
+      { id: "promo_featured", key: "featured", title: "Featured", description: "جایگاه ویژه با برچسب تبلیغاتی شفاف", placement: "featured_slot", durationDays: 7, price: 0, active: false, sortOrder: 20, metadata: { requiresPriceConfiguration: true, sponsored: true } },
+      { id: "promo_launch", key: "launch", title: "Launch", description: "بسته لانچ شامل جایگاه ویژه و کشف هفتگی", placement: "launch_package", durationDays: 7, price: 0, active: false, sortOrder: 30, metadata: { requiresPriceConfiguration: true, sponsored: true } },
+    ],
+  });
+  await prisma.plan.createMany({
+    data: [
+      { id: "plan_free", key: "free", name: "رایگان", description: "حضور پایه، ثبت محتوا و آمار پایه", monthlyPrice: 0, yearlyPrice: 0, active: true, entitlements: { basic_analytics: true, products: true, needs: true, campaigns: true }, sortOrder: 10 },
+      { id: "plan_pro", key: "pro", name: "Ravaj Pro", description: "ابزار رشد، تحلیل پیشرفته و امکانات تیمی", monthlyPrice: 0, yearlyPrice: 0, active: false, entitlements: { advanced_analytics: true, traffic_sources: true, data_export: true, advanced_profile: true, team_features: true, priority_support: true, requiresPriceConfiguration: true }, sortOrder: 20 },
+    ],
+  });
+  console.log("✓ revenue catalog: base packages and plans");
+}
+
 // returns map businessUserId -> db user id
 async function seedUsers() {
   const map = new Map<string, string>();
@@ -146,6 +200,7 @@ async function seedUsers() {
         city: u.city,
       },
     });
+    await createSeedPersonalWorkspace({ id: created.id, name: created.name });
     const seedBonus = Math.max(0, Math.trunc(u.credit ?? 0));
     if (seedBonus > 0) {
       await prisma.$transaction((tx) =>
@@ -166,9 +221,9 @@ async function seedUsers() {
   return map;
 }
 
-// returns map businessCreatorId -> { creatorId, userId }
+// returns map businessCreatorId -> { creatorId, userId, workspaceId }
 async function seedCreators() {
-  const map = new Map<string, { creatorId: string; userId: string }>();
+  const map = new Map<string, { creatorId: string; userId: string; workspaceId: string }>();
   let i = 0;
   for (const c of ravajTemplateDb.creators) {
     i += 1;
@@ -181,9 +236,11 @@ async function seedCreators() {
         profileCompleted: true,
       },
     });
+    const workspaceId = await createSeedPersonalWorkspace({ id: user.id, name: user.name });
     const creator = await prisma.creator.create({
       data: {
         userId: user.id,
+        workspaceId,
         brandName: c.brandName ?? c.name,
         trustLevel: c.trustLevel ?? "normal",
         status: c.status ?? "pending_review",
@@ -192,17 +249,18 @@ async function seedCreators() {
         metadata: c as object,
       },
     });
-    map.set(c.id, { creatorId: creator.id, userId: user.id });
+    map.set(c.id, { creatorId: creator.id, userId: user.id, workspaceId });
   }
   console.log(`✓ creators: ${map.size}`);
   return map;
 }
 
-async function seedProducts(creatorMap: Map<string, { creatorId: string; userId: string }>) {
+async function seedProducts(creatorMap: Map<string, { creatorId: string; userId: string; workspaceId: string }>) {
   let count = 0;
-  const creatorUserIds = [...creatorMap.values()].map((v) => v.userId);
+  const creators = [...creatorMap.values()];
   for (const p of testProducts) {
-    const ownerUserId = creatorUserIds[count % Math.max(1, creatorUserIds.length)] ?? null;
+    const owner = creators[count % Math.max(1, creators.length)] ?? null;
+    const ownerUserId = owner?.userId ?? null;
     await prisma.product.create({
       data: {
         slug: p.slug,
@@ -222,6 +280,8 @@ async function seedProducts(creatorMap: Map<string, { creatorId: string; userId:
         reactionCount: parseCount(p.stats?.discussions),
         saveCount: parseCount(p.stats?.followers),
         creatorId: ownerUserId,
+        ownerWorkspaceId: owner?.workspaceId ?? null,
+        createdByUserId: ownerUserId,
         creatorName: p.creator?.name ?? null,
         metadata: p as object,
         publishedAt: new Date(),
@@ -269,6 +329,8 @@ async function seedNeeds(userMap: Map<string, string>) {
         status: reviewStatus(n.status, "pending_review"),
         riskLevel: riskLevel(n.riskLevel),
         authorUserId: userMap.get(n.authorUserId) ?? null,
+        ownerWorkspaceId: userMap.get(n.authorUserId) ? `ws_personal_${userMap.get(n.authorUserId)}` : null,
+        createdByUserId: userMap.get(n.authorUserId) ?? null,
         wantsCount: n.signals?.want ?? 0,
         testersCount: n.signals?.tester ?? 0,
         willingToPayCount: n.signals?.payIntent ?? 0,
@@ -301,7 +363,7 @@ async function seedNeeds(userMap: Map<string, string>) {
   console.log(`✓ needs (incl. merged ideas): ${count}`);
 }
 
-async function seedCampaigns(creatorMap: Map<string, { creatorId: string; userId: string }>) {
+async function seedCampaigns(creatorMap: Map<string, { creatorId: string; userId: string; workspaceId: string }>) {
   let count = 0;
   for (const c of ravajTemplateDb.campaigns) {
     const owner = creatorMap.get(c.creatorId);
@@ -314,10 +376,15 @@ async function seedCampaigns(creatorMap: Map<string, { creatorId: string; userId
         status: reviewStatus(c.status, "pending_review"),
         riskLevel: riskLevel(c.riskLevel),
         creatorId: owner?.userId ?? null,
+        ownerWorkspaceId: owner?.workspaceId ?? null,
+        createdByUserId: owner?.userId ?? null,
         targetAmount: c.targetAmount ?? null,
         currentAmount: c.currentAmount ?? 0,
         supporterCount: c.supporterCount ?? 0,
         feePercent: c.feePercent ?? 0,
+        platformFeeBps: Math.max(0, Math.round((c.feePercent ?? 0) * 100)),
+        feePolicyVersion: "legacy-seed-v1",
+        feeAcceptedAt: c.paymentActive ? new Date() : null,
         lifecycleStatus: c.paymentActive ? "active" : "paused",
         paymentEnabled: Boolean(c.paymentActive),
         startAt: new Date(),
@@ -429,6 +496,7 @@ async function main() {
   console.log("→ seeding ravaj…");
   await wipe();
   await seedAdmins();
+  await seedRevenueCatalog();
   const userMap = await seedUsers();
   const creatorMap = await seedCreators();
   await seedProducts(creatorMap);

@@ -8,6 +8,7 @@ import { getSessionUserId } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/prisma";
 import { requirePrivateBlobCommandOptions } from "@/lib/media/blob-config";
 import { decidePrivateMediaAccess } from "@/lib/media/private-access-policy";
+import { userCanManageOwnedEntity } from "@/lib/workspaces/service";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -67,39 +68,44 @@ export async function GET(
       ? value.filter((item): item is string => typeof item === "string")
       : [];
   let entityOwnerUserId: string | null = null;
+  let entityOwnerWorkspaceId: string | null = null;
   if (ownerType === "product") {
-    entityOwnerUserId =
-      (
-        await prisma.product.findFirst({
-          where: { OR: [{ id: ownerId }, { slug: ownerId }] },
-          select: { creatorId: true },
-        })
-      )?.creatorId ?? null;
+    const product = await prisma.product.findFirst({
+      where: { OR: [{ id: ownerId }, { slug: ownerId }] },
+      select: { creatorId: true, ownerWorkspaceId: true },
+    });
+    entityOwnerUserId = product?.creatorId ?? null;
+    entityOwnerWorkspaceId = product?.ownerWorkspaceId ?? null;
   } else if (ownerType === "campaign") {
-    entityOwnerUserId =
-      (
-        await prisma.campaign.findFirst({
-          where: { OR: [{ id: ownerId }, { slug: ownerId }] },
-          select: { creatorId: true },
-        })
-      )?.creatorId ?? null;
+    const campaign = await prisma.campaign.findFirst({
+      where: { OR: [{ id: ownerId }, { slug: ownerId }] },
+      select: { creatorId: true, ownerWorkspaceId: true },
+    });
+    entityOwnerUserId = campaign?.creatorId ?? null;
+    entityOwnerWorkspaceId = campaign?.ownerWorkspaceId ?? null;
   } else if (ownerType === "need" || ownerType === "idea") {
-    entityOwnerUserId =
-      (
-        await prisma.need.findFirst({
-          where: { OR: [{ id: ownerId }, { slug: ownerId }] },
-          select: { authorUserId: true },
-        })
-      )?.authorUserId ?? null;
+    const need = await prisma.need.findFirst({
+      where: { OR: [{ id: ownerId }, { slug: ownerId }] },
+      select: { authorUserId: true, ownerWorkspaceId: true },
+    });
+    entityOwnerUserId = need?.authorUserId ?? null;
+    entityOwnerWorkspaceId = need?.ownerWorkspaceId ?? null;
   } else if (ownerType === "creator") {
-    entityOwnerUserId =
-      (
-        await prisma.creator.findFirst({
-          where: { OR: [{ id: ownerId }, { userId: ownerId }] },
-          select: { userId: true },
-        })
-      )?.userId ?? null;
+    const creator = await prisma.creator.findFirst({
+      where: { OR: [{ id: ownerId }, { userId: ownerId }] },
+      select: { userId: true, workspaceId: true },
+    });
+    entityOwnerUserId = creator?.userId ?? null;
+    entityOwnerWorkspaceId = creator?.workspaceId ?? null;
   }
+  const canManageEntityOwner = Boolean(userId) && await userCanManageOwnedEntity({
+    userId: userId!,
+    ownerWorkspaceId: entityOwnerWorkspaceId,
+    legacyOwnerUserId: entityOwnerUserId,
+  });
+  const explicitManagers = stringList(record.managerUserIds ?? record.allowedManagerUserIds);
+  if (canManageEntityOwner && userId && !explicitManagers.includes(userId)) explicitManagers.push(userId);
+
   const decision = decidePrivateMediaAccess({
     userId,
     admin,
@@ -108,7 +114,7 @@ export async function GET(
     ownerId,
     usage: text(record.usageContext ?? record.usage),
     entityOwnerUserId,
-    managerUserIds: stringList(record.managerUserIds ?? record.allowedManagerUserIds),
+    managerUserIds: explicitManagers,
     reviewerUserIds: stringList(record.reviewerUserIds ?? record.allowedReviewerUserIds),
     supportUserIds: stringList(record.supportUserIds ?? record.allowedSupportUserIds),
   });

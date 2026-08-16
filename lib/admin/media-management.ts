@@ -16,6 +16,7 @@ import {
 import { prepareMediaUpload, type PreparedMediaUpload } from "@/lib/media/prepare-media-upload";
 import { isPrivateMediaUsage } from "@/lib/media/upload-policy";
 import { decideUserMediaOwnerAccess } from "@/lib/media/ownership-policy";
+import { userCanManageOwnedEntity } from "@/lib/workspaces/service";
 import {
   detachMediaReferences,
   findMediaReferences,
@@ -103,7 +104,7 @@ type StoredMedia = {
 };
 
 type UserOwnerAuthorization =
-  | { ok: true; canAttach: boolean; canonicalOwnerId?: string }
+  | { ok: true; canAttach: boolean; canonicalOwnerId?: string; workspaceId?: string | null }
   | { ok: false; status: number; error: string };
 
 function positiveByteLimit(value: string | undefined, fallback: number) {
@@ -164,24 +165,40 @@ async function authorizeUserMediaOwner(
   if (ownerType === "creator") {
     const creator = await prisma.creator.findFirst({
       where: { OR: [{ id: ownerId }, { userId: ownerId }] },
-      select: { id: true, userId: true },
+      select: { id: true, userId: true, workspaceId: true },
     });
-    return decideUserMediaOwnerAccess({
+    const canManageOwner = creator
+      ? await userCanManageOwnedEntity({
+          userId,
+          ownerWorkspaceId: creator.workspaceId,
+          legacyOwnerUserId: creator.userId,
+        })
+      : false;
+    const decision = decideUserMediaOwnerAccess({
       ownerType,
       requestedOwnerId: ownerId,
       userId,
       found: Boolean(creator),
       canonicalOwnerId: creator?.id,
       ownerUserId: creator?.userId,
+      canManageOwner,
     });
+    return decision.ok ? { ...decision, workspaceId: creator?.workspaceId ?? null } : decision;
   }
 
   if (ownerType === "product") {
     const product = await prisma.product.findFirst({
       where: { OR: [{ id: ownerId }, { slug: ownerId }] },
-      select: { id: true, creatorId: true, status: true },
+      select: { id: true, creatorId: true, ownerWorkspaceId: true, status: true },
     });
-    return decideUserMediaOwnerAccess({
+    const canManageOwner = product
+      ? await userCanManageOwnedEntity({
+          userId,
+          ownerWorkspaceId: product.ownerWorkspaceId,
+          legacyOwnerUserId: product.creatorId,
+        })
+      : false;
+    const decision = decideUserMediaOwnerAccess({
       ownerType,
       requestedOwnerId: ownerId,
       userId,
@@ -189,15 +206,24 @@ async function authorizeUserMediaOwner(
       canonicalOwnerId: product?.id,
       ownerUserId: product?.creatorId,
       status: product?.status,
+      canManageOwner,
     });
+    return decision.ok ? { ...decision, workspaceId: product?.ownerWorkspaceId ?? null } : decision;
   }
 
   if (ownerType === "need" || ownerType === "idea") {
     const need = await prisma.need.findFirst({
       where: { OR: [{ id: ownerId }, { slug: ownerId }] },
-      select: { id: true, authorUserId: true, status: true },
+      select: { id: true, authorUserId: true, ownerWorkspaceId: true, status: true },
     });
-    return decideUserMediaOwnerAccess({
+    const canManageOwner = need
+      ? await userCanManageOwnedEntity({
+          userId,
+          ownerWorkspaceId: need.ownerWorkspaceId,
+          legacyOwnerUserId: need.authorUserId,
+        })
+      : false;
+    const decision = decideUserMediaOwnerAccess({
       ownerType,
       requestedOwnerId: ownerId,
       userId,
@@ -205,14 +231,23 @@ async function authorizeUserMediaOwner(
       canonicalOwnerId: need?.id,
       ownerUserId: need?.authorUserId,
       status: need?.status,
+      canManageOwner,
     });
+    return decision.ok ? { ...decision, workspaceId: need?.ownerWorkspaceId ?? null } : decision;
   }
 
   const campaign = await prisma.campaign.findFirst({
     where: { OR: [{ id: ownerId }, { slug: ownerId }] },
-    select: { id: true, creatorId: true, status: true },
+    select: { id: true, creatorId: true, ownerWorkspaceId: true, status: true },
   });
-  return decideUserMediaOwnerAccess({
+  const canManageOwner = campaign
+    ? await userCanManageOwnedEntity({
+        userId,
+        ownerWorkspaceId: campaign.ownerWorkspaceId,
+        legacyOwnerUserId: campaign.creatorId,
+      })
+    : false;
+  const decision = decideUserMediaOwnerAccess({
     ownerType,
     requestedOwnerId: ownerId,
     userId,
@@ -220,7 +255,9 @@ async function authorizeUserMediaOwner(
     canonicalOwnerId: campaign?.id,
     ownerUserId: campaign?.creatorId,
     status: campaign?.status,
+    canManageOwner,
   });
+  return decision.ok ? { ...decision, workspaceId: campaign?.ownerWorkspaceId ?? null } : decision;
 }
 
 const DANGEROUS_EXTENSIONS = new Set([
@@ -720,6 +757,7 @@ async function upsertMediaRecord(record: JsonRecord) {
     const assetData = {
       uploadSessionId: cleanStr(record.uploadSessionId) || null,
       uploaderUserId: cleanStr(record.uploaderUserId) || null,
+      workspaceId: cleanStr(record.workspaceId) || null,
       ownerType: cleanStr(record.ownerType ?? record.entityType) || "none",
       ownerId: cleanStr(record.ownerId ?? record.entityId),
       assetType: cleanStr(record.assetType ?? record.kind) || "image",
@@ -1240,6 +1278,7 @@ export async function saveProcessedMediaPath(
     usage,
     ownerType,
     ownerId,
+    workspaceId: authorization.workspaceId ?? (cleanStr(existing?.workspaceId) || null),
     entityType: ownerType,
     entityId: ownerId,
     url: stored.url,
@@ -1472,6 +1511,7 @@ export async function savePreparedMediaUpload(
     usage,
     ownerType,
     ownerId,
+    workspaceId: userAuthorization.workspaceId ?? (cleanStr(base.workspaceId) || null),
     entityType: ownerType,
     entityId: ownerId,
     url,

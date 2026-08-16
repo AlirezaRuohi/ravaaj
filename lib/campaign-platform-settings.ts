@@ -20,3 +20,18 @@ export function campaignPlatformFeePercent() {
 export function normalizeCampaignFeePercent(value: unknown, fallback = campaignPlatformFeePercent()) {
   return clampPercent(value, fallback);
 }
+
+/** Immutable integer representation used by new campaign snapshots. 100 bps = 1%. */
+export function campaignPlatformFeeBps() {
+  return Math.round(campaignPlatformFeePercent() * 100);
+}
+
+export function campaignFeePolicyVersion() {
+  return String(process.env.CAMPAIGN_FEE_POLICY_VERSION || "hamrahi-fee-v1").trim().slice(0, 80) || "hamrahi-fee-v1";
+}
+
+export function feePercentFromBps(bps: unknown) {
+  const parsed = Number(bps);
+  if (!Number.isFinite(parsed)) return 0;
+  return Math.max(0, Math.round(parsed)) / 100;
+}

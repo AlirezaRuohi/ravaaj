@@ -2,6 +2,7 @@
 
 
 import { RuntimeImage } from "@/components/media/RuntimeImage";
+import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { PointerEvent, ReactNode } from "react";
 import { InteractionButtonsView } from "./InteractionButtons";
@@ -150,6 +151,8 @@ export type ProductDetail = {
     products: string;
     responseRate: string;
     responseTime: string;
+    profileSlug?: string;
+    organizationType?: string;
   };
   gallery: ProductImage[];
   /** ویدیوی محصول (آپلودی یا لینک) — در گالری کنار تصاویر نمایش داده می‌شود. */
@@ -1199,7 +1202,13 @@ function Sidebar({ product, onCreatorChat }: { product: ProductDetail; onCreator
             />
           </div>
           <div className="min-w-0 flex-1 pt-0.5 text-right">
-            <p className="break-words text-lg font-black leading-7 text-slate-950 [overflow-wrap:anywhere] sm:text-xl">{product.creator.name}</p>
+            {product.creator.profileSlug ? (
+              <Link href={`/makers/${encodeURIComponent(product.creator.profileSlug)}`} className="break-words text-lg font-black leading-7 text-slate-950 transition-colors hover:text-violet-700 [overflow-wrap:anywhere] sm:text-xl">
+                {product.creator.name}
+              </Link>
+            ) : (
+              <p className="break-words text-lg font-black leading-7 text-slate-950 [overflow-wrap:anywhere] sm:text-xl">{product.creator.name}</p>
+            )}
             {product.creator.bio ? (
               <p className="mt-1.5 line-clamp-3 break-words text-[13px] font-bold leading-6 text-slate-500 [overflow-wrap:anywhere] sm:text-sm sm:leading-7">{product.creator.bio}</p>
             ) : null}

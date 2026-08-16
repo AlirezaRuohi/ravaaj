@@ -33,8 +33,15 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
   });
   const hasMore = rows.length > limit;
   const pageRows = hasMore ? rows.slice(0, limit) : rows;
+  const makerMembers = access.campaign.ownerWorkspaceId
+    ? await prisma.workspaceMember.findMany({ where: { workspaceId: access.campaign.ownerWorkspaceId, status: "active" }, select: { userId: true } })
+    : [];
+  const makerUserIds = new Set([
+    ...makerMembers.map((item) => item.userId),
+    ...(access.campaign.creatorId ? [access.campaign.creatorId] : []),
+  ]);
   return NextResponse.json({
-    replies: pageRows.map((reply) => ({ id: reply.id, user: reply.userName ?? "کاربر رواج", role: reply.userId === access.campaign?.creatorId ? "سازنده" : "کاربر", text: reply.text, createdAt: reply.createdAt.toISOString() })),
+    replies: pageRows.map((reply) => ({ id: reply.id, user: reply.userName ?? "کاربر رواج", role: reply.userId && makerUserIds.has(reply.userId) ? "سازنده" : "کاربر", text: reply.text, createdAt: reply.createdAt.toISOString() })),
     nextCursor: hasMore && pageRows.at(-1) ? encodeDateIdCursor(pageRows.at(-1)!) : null,
   });
 }
@@ -52,7 +59,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
   if (text.length < 2 || text.length > 1000) return NextResponse.json({ error: "پاسخ باید بین ۲ تا ۱۰۰۰ نویسه باشد." }, { status: 400 });
   const discussion = await prisma.discussion.findFirst({ where: { id: discussionId, moderationStatus: "published", deletedAt: null, campaign: { slug: decodeSlug(slug) } }, select: { campaign: { select: { creatorId: true, discussionsClosed: true } } } });
   if (!discussion) return NextResponse.json({ error: "گفت‌وگو پیدا نشد." }, { status: 404 });
-  if (discussion.campaign?.discussionsClosed && discussion.campaign.creatorId !== userId) return NextResponse.json({ error: "گفت‌وگوها توسط سازنده بسته شده‌اند." }, { status: 409 });
+  if (discussion.campaign?.discussionsClosed && !access.canManage) return NextResponse.json({ error: "گفت‌وگوها توسط سازنده بسته شده‌اند." }, { status: 409 });
   const recentCount = await prisma.discussionReply.count({ where: { userId, createdAt: { gte: new Date(Date.now() - 10 * 60_000) } } });
   if (recentCount >= 8) return NextResponse.json({ error: "تعداد پاسخ‌های شما زیاد است؛ کمی بعد تلاش کن." }, { status: 429 });
 

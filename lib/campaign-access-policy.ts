@@ -8,6 +8,7 @@ export type CampaignAccessRowLike = {
   id: string;
   slug: string;
   creatorId: string | null;
+  ownerWorkspaceId?: string | null;
   status: ReviewStatus;
   lifecycleStatus: string;
   discussionsClosed?: boolean;

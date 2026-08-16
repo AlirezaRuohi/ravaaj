@@ -2,6 +2,7 @@ import { Prisma, ReviewStatus } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { decodeSlug } from "@/lib/slugify";
 import { queueContentEditRequest } from "@/lib/data/content-review";
+import { userCanManageOwnedEntity } from "@/lib/workspaces/service";
 
 const PUBLIC_STATUSES: ReviewStatus[] = [ReviewStatus.approved, ReviewStatus.published];
 const HIDDEN_STATUSES: ReviewStatus[] = [ReviewStatus.rejected, ReviewStatus.removed];
@@ -47,16 +48,16 @@ function removeProductReference(value: unknown, productSlug: string) {
 export async function applyNeedConnectionCommand(needSlug: string, command: NeedConnectionCommand, options?: { isAdmin?: boolean }) {
   const need = await prisma.need.findUnique({
     where: { slug: decodeSlug(needSlug) },
-    select: { id: true, slug: true, authorUserId: true, status: true, metadata: true },
+    select: { id: true, slug: true, authorUserId: true, ownerWorkspaceId: true, status: true, metadata: true },
   });
   if (!need) return { ok: false as const, status: 404, error: "نیاز پیدا نشد." };
   const entitySlug = text(command.entitySlug);
   if (!entitySlug) return { ok: false as const, status: 400, error: "مورد انتخابی معتبر نیست." };
 
   if (command.kind === "product") {
-    const product = await prisma.product.findUnique({ where: { slug: entitySlug }, select: { creatorId: true, status: true, metadata: true } });
+    const product = await prisma.product.findUnique({ where: { slug: entitySlug }, select: { creatorId: true, ownerWorkspaceId: true, status: true, metadata: true } });
     if (!product) return { ok: false as const, status: 404, error: "محصول پیدا نشد." };
-    const canManage = options?.isAdmin || product.creatorId === command.requestedByUserId || need.authorUserId === command.requestedByUserId;
+    const canManage = Boolean(options?.isAdmin) || await userCanManageOwnedEntity({ userId: command.requestedByUserId, ownerWorkspaceId: product.ownerWorkspaceId, legacyOwnerUserId: product.creatorId }) || await userCanManageOwnedEntity({ userId: command.requestedByUserId, ownerWorkspaceId: need.ownerWorkspaceId, legacyOwnerUserId: need.authorUserId });
     if (!canManage) return { ok: false as const, status: 403, error: "اجازه مدیریت این اتصال را نداری." };
     if (HIDDEN_STATUSES.includes(product.status)) return { ok: false as const, status: 400, error: "این محصول قابل اتصال نیست." };
     const productMeta = asRecord(product.metadata);
@@ -79,9 +80,9 @@ export async function applyNeedConnectionCommand(needSlug: string, command: Need
     return { ok: true as const };
   }
 
-  const campaign = await prisma.campaign.findUnique({ where: { slug: entitySlug }, select: { creatorId: true, status: true, needId: true, metadata: true } });
+  const campaign = await prisma.campaign.findUnique({ where: { slug: entitySlug }, select: { creatorId: true, ownerWorkspaceId: true, status: true, needId: true, metadata: true } });
   if (!campaign) return { ok: false as const, status: 404, error: "همراهی پیدا نشد." };
-  const canManage = options?.isAdmin || campaign.creatorId === command.requestedByUserId || need.authorUserId === command.requestedByUserId;
+  const canManage = Boolean(options?.isAdmin) || await userCanManageOwnedEntity({ userId: command.requestedByUserId, ownerWorkspaceId: campaign.ownerWorkspaceId, legacyOwnerUserId: campaign.creatorId }) || await userCanManageOwnedEntity({ userId: command.requestedByUserId, ownerWorkspaceId: need.ownerWorkspaceId, legacyOwnerUserId: need.authorUserId });
   if (!canManage) return { ok: false as const, status: 403, error: "اجازه مدیریت این اتصال را نداری." };
   if (HIDDEN_STATUSES.includes(campaign.status)) return { ok: false as const, status: 400, error: "این همراهی قابل اتصال نیست." };
   const metadata = asRecord(campaign.metadata);
@@ -107,7 +108,7 @@ export async function applyNeedConnectionCommand(needSlug: string, command: Need
 export async function queueOrApplyNeedConnection(needSlug: string, command: NeedConnectionCommand, options?: { isAdmin?: boolean }) {
   const need = await prisma.need.findUnique({
     where: { slug: decodeSlug(needSlug) },
-    select: { id: true, slug: true, title: true, authorUserId: true, status: true },
+    select: { id: true, slug: true, title: true, authorUserId: true, ownerWorkspaceId: true, status: true },
   });
   if (!need) return { ok: false as const, status: 404, error: "نیاز پیدا نشد." };
   if (options?.isAdmin || !PUBLIC_STATUSES.includes(need.status)) return applyNeedConnectionCommand(need.slug, command, options);
@@ -117,11 +118,13 @@ export async function queueOrApplyNeedConnection(needSlug: string, command: Need
   if (command.kind === "product") {
     const product = await prisma.product.findUnique({
       where: { slug: entitySlug },
-      select: { creatorId: true, status: true, metadata: true },
+      select: { creatorId: true, ownerWorkspaceId: true, status: true, metadata: true },
     });
     if (!product) return { ok: false as const, status: 404, error: "محصول پیدا نشد." };
-    if (!options?.isAdmin && product.creatorId !== command.requestedByUserId && need.authorUserId !== command.requestedByUserId) {
-      return { ok: false as const, status: 403, error: "اجازه مدیریت این اتصال را نداری." };
+    if (!options?.isAdmin) {
+      const canManageProduct = await userCanManageOwnedEntity({ userId: command.requestedByUserId, ownerWorkspaceId: product.ownerWorkspaceId, legacyOwnerUserId: product.creatorId });
+      const canManageNeed = await userCanManageOwnedEntity({ userId: command.requestedByUserId, ownerWorkspaceId: need.ownerWorkspaceId, legacyOwnerUserId: need.authorUserId });
+      if (!canManageProduct && !canManageNeed) return { ok: false as const, status: 403, error: "اجازه مدیریت این اتصال را نداری." };
     }
     if (HIDDEN_STATUSES.includes(product.status)) return { ok: false as const, status: 400, error: "این محصول قابل اتصال نیست." };
     const productMeta = asRecord(product.metadata);
@@ -144,11 +147,13 @@ export async function queueOrApplyNeedConnection(needSlug: string, command: Need
   } else {
     const campaign = await prisma.campaign.findUnique({
       where: { slug: entitySlug },
-      select: { creatorId: true, status: true, needId: true, metadata: true },
+      select: { creatorId: true, ownerWorkspaceId: true, status: true, needId: true, metadata: true },
     });
     if (!campaign) return { ok: false as const, status: 404, error: "همراهی پیدا نشد." };
-    if (!options?.isAdmin && campaign.creatorId !== command.requestedByUserId && need.authorUserId !== command.requestedByUserId) {
-      return { ok: false as const, status: 403, error: "اجازه مدیریت این اتصال را نداری." };
+    if (!options?.isAdmin) {
+      const canManageCampaign = await userCanManageOwnedEntity({ userId: command.requestedByUserId, ownerWorkspaceId: campaign.ownerWorkspaceId, legacyOwnerUserId: campaign.creatorId });
+      const canManageNeed = await userCanManageOwnedEntity({ userId: command.requestedByUserId, ownerWorkspaceId: need.ownerWorkspaceId, legacyOwnerUserId: need.authorUserId });
+      if (!canManageCampaign && !canManageNeed) return { ok: false as const, status: 403, error: "اجازه مدیریت این اتصال را نداری." };
     }
     if (HIDDEN_STATUSES.includes(campaign.status)) return { ok: false as const, status: 400, error: "این همراهی قابل اتصال نیست." };
     const metadataNeedSlug = text(asRecord(campaign.metadata).needSlug);

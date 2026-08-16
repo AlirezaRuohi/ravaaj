@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import {
+  Building2,
+  CheckCircle2,
   ChevronDown,
   Grid3X3,
   LayoutGrid,
@@ -11,6 +13,7 @@ import {
   Search,
   SlidersHorizontal,
   TrendingUp,
+  Users,
   X,
 } from "lucide-react";
 import {
@@ -93,6 +96,28 @@ import type {
 } from "./ravaj-search/types";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import { MAX_PUBLIC_SEARCH_QUERY_LENGTH } from "@/lib/search/normalization";
+import { RuntimeImage } from "@/components/media/RuntimeImage";
+
+type MakerSearchResult = {
+  id: string;
+  slug: string;
+  displayName: string;
+  avatar: string | null;
+  type: "personal" | "organization";
+  bio: string | null;
+  organizationType: string | null;
+  industry: string | null;
+  verified: boolean;
+  counts: { products: number; needs: number; campaigns: number };
+};
+
+const makerTypeLabel: Record<string, string> = {
+  startup: "استارتاپ",
+  company: "شرکت",
+  brand: "برند",
+  team: "تیم",
+  other: "کسب‌وکار",
+};
 
 export default function RavajSearchPage({
   items,
@@ -107,6 +132,8 @@ export default function RavajSearchPage({
   const [loadingMoreServer, setLoadingMoreServer] = useState(false);
   const [liveSearchStatus, setLiveSearchStatus] = useState<"idle" | "loading" | "error">("idle");
   const liveSearchRequestRef = useRef(0);
+  const [makerResults, setMakerResults] = useState<MakerSearchResult[]>([]);
+  const [makersLoading, setMakersLoading] = useState(false);
 
   useEffect(() => scheduleEffectTask(() => {
     setLoadedItems(items);
@@ -257,6 +284,29 @@ export default function RavajSearchPage({
       controller.abort();
     };
   }, [initialQuery, q, searchPageInfo?.pageSize]);
+
+  useEffect(() => {
+    if (q.length < 2) {
+      setMakerResults([]);
+      setMakersLoading(false);
+      return;
+    }
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      setMakersLoading(true);
+      try {
+        const response = await fetch(`/api/search/makers?q=${encodeURIComponent(q)}`, { cache: "no-store", signal: controller.signal });
+        if (!response.ok) throw new Error("دریافت سازندگان ناموفق بود.");
+        const data = await response.json() as { items?: MakerSearchResult[] };
+        if (!controller.signal.aborted) setMakerResults(Array.isArray(data.items) ? data.items : []);
+      } catch {
+        if (!controller.signal.aborted) setMakerResults([]);
+      } finally {
+        if (!controller.signal.aborted) setMakersLoading(false);
+      }
+    }, 250);
+    return () => { window.clearTimeout(timer); controller.abort(); };
+  }, [q]);
 
   useEffect(() => {
     return () => {
@@ -1011,7 +1061,7 @@ export default function RavajSearchPage({
                 maxLength={MAX_PUBLIC_SEARCH_QUERY_LENGTH}
                 value={searchText}
                 onChange={(event) => setSearchText(event.target.value)}
-                placeholder="محصول، نیاز یا همراهی را جست‌وجو کن..."
+                placeholder="محصول، نیاز، همراهی یا سازنده را جست‌وجو کن..."
                 className="min-w-0 flex-1 bg-transparent py-2 text-right text-[12px] font-black leading-6 text-[#2b1b45] outline-none placeholder:text-[12px] placeholder:font-bold placeholder:text-slate-400 min-[420px]:text-[13px] min-[420px]:placeholder:text-[13px] sm:text-base sm:placeholder:text-base"
               />
               {contentType !== "all" ? (
@@ -1203,6 +1253,42 @@ export default function RavajSearchPage({
           </button>
         </div>
       </section>
+
+      {q.length >= 2 && (makersLoading || makerResults.length > 0) ? (
+        <section className="mx-auto mt-1 max-w-[1500px] px-3 sm:px-5 lg:px-8" aria-labelledby="maker-search-title">
+          <div className="rounded-[1.5rem] border border-violet-100 bg-white/90 p-4 shadow-[0_18px_55px_-38px_rgba(109,40,217,.45)] backdrop-blur sm:p-5">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <h2 id="maker-search-title" className="text-sm font-black text-[#160b2d] sm:text-base">سازندگان و کسب‌وکارها</h2>
+                <p className="mt-1 text-[11px] font-bold text-slate-400">پروفایل شخصی، استارتاپ، شرکت، برند و تیم‌های فعال در رواج</p>
+              </div>
+              {makersLoading ? <LoaderCircle className="h-4 w-4 animate-spin text-violet-600" aria-label="در حال جست‌وجوی سازندگان" /> : null}
+            </div>
+            {makerResults.length ? (
+              <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+                {makerResults.map((maker) => {
+                  const kind = maker.type === "organization" ? makerTypeLabel[maker.organizationType ?? "other"] ?? "کسب‌وکار" : "سازنده مستقل";
+                  return (
+                    <Link key={maker.id} href={`/makers/${maker.slug}`} className="flex min-w-0 items-center gap-3 rounded-2xl border border-slate-100 bg-white p-3 text-right no-underline transition hover:-translate-y-0.5 hover:border-violet-200 hover:shadow-md">
+                      <span className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-2xl bg-violet-50">
+                        {maker.avatar ? <RuntimeImage src={maker.avatar} alt="" width={48} height={48} className="h-full w-full object-cover" /> : maker.type === "organization" ? <Building2 className="h-5 w-5 text-violet-700" /> : <Users className="h-5 w-5 text-violet-700" />}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="flex min-w-0 items-center gap-1.5">
+                          <strong className="truncate text-xs font-black text-slate-900 sm:text-sm">{maker.displayName}</strong>
+                          {maker.verified ? <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-600" aria-label="تأییدشده" /> : null}
+                        </span>
+                        <span className="mt-1 block truncate text-[10px] font-bold text-violet-700">{kind}{maker.industry ? ` · ${maker.industry}` : ""}</span>
+                        <span className="mt-1 block text-[10px] font-bold text-slate-400">{numberFa.format(maker.counts.products)} محصول · {numberFa.format(maker.counts.campaigns)} همراهی · {numberFa.format(maker.counts.needs)} نیاز</span>
+                      </span>
+                    </Link>
+                  );
+                })}
+              </div>
+            ) : null}
+          </div>
+        </section>
+      ) : null}
 
       <section
         id="products"

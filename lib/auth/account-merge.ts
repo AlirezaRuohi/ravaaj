@@ -219,6 +219,166 @@ async function mergeAdminRecordUserReferences(
   }
 }
 
+
+function strongestWorkspaceRole(a: string, b: string) {
+  const rank: Record<string, number> = { content: 1, finance: 2, admin: 3, owner: 4 };
+  return (rank[a] ?? 0) >= (rank[b] ?? 0) ? a : b;
+}
+
+async function mergeUserWorkspaceState(
+  tx: Prisma.TransactionClient,
+  sourceUserId: string,
+  targetUserId: string,
+) {
+  const memberships = await tx.workspaceMember.findMany({
+    where: { userId: sourceUserId },
+    include: { workspace: { select: { id: true, type: true, status: true } } },
+  });
+  const targetPersonal = await tx.workspaceMember.findFirst({
+    where: { userId: targetUserId, status: "active", workspace: { type: "personal", status: "active" } },
+    select: { workspaceId: true },
+  });
+
+  for (const membership of memberships) {
+    if (membership.workspace.type !== "personal") {
+      const targetMembership = await tx.workspaceMember.findUnique({
+        where: { workspaceId_userId: { workspaceId: membership.workspaceId, userId: targetUserId } },
+      });
+      if (targetMembership) {
+        await tx.workspaceMember.update({
+          where: { id: targetMembership.id },
+          data: {
+            role: strongestWorkspaceRole(targetMembership.role, membership.role) as typeof targetMembership.role,
+            status: targetMembership.status === "active" || membership.status === "active" ? "active" : targetMembership.status,
+          },
+        });
+        await tx.workspaceMember.delete({ where: { id: membership.id } });
+      } else {
+        await tx.workspaceMember.update({ where: { id: membership.id }, data: { userId: targetUserId } });
+      }
+      continue;
+    }
+
+    if (!targetPersonal || targetPersonal.workspaceId === membership.workspaceId) {
+      const existing = await tx.workspaceMember.findUnique({
+        where: { workspaceId_userId: { workspaceId: membership.workspaceId, userId: targetUserId } },
+      });
+      if (existing) await tx.workspaceMember.delete({ where: { id: membership.id } });
+      else await tx.workspaceMember.update({ where: { id: membership.id }, data: { userId: targetUserId, role: "owner", status: "active" } });
+      continue;
+    }
+
+    const sourceWorkspaceId = membership.workspaceId;
+    const targetWorkspaceId = targetPersonal.workspaceId;
+    await Promise.all([
+      tx.product.updateMany({ where: { ownerWorkspaceId: sourceWorkspaceId }, data: { ownerWorkspaceId: targetWorkspaceId } }),
+      tx.need.updateMany({ where: { ownerWorkspaceId: sourceWorkspaceId }, data: { ownerWorkspaceId: targetWorkspaceId } }),
+      tx.campaign.updateMany({ where: { ownerWorkspaceId: sourceWorkspaceId }, data: { ownerWorkspaceId: targetWorkspaceId } }),
+      tx.mediaAsset.updateMany({ where: { workspaceId: sourceWorkspaceId }, data: { workspaceId: targetWorkspaceId } }),
+      tx.promotionOrder.updateMany({ where: { workspaceId: sourceWorkspaceId }, data: { workspaceId: targetWorkspaceId } }),
+      tx.subscription.updateMany({ where: { workspaceId: sourceWorkspaceId }, data: { workspaceId: targetWorkspaceId } }),
+      tx.analyticsEvent.updateMany({ where: { workspaceId: sourceWorkspaceId }, data: { workspaceId: targetWorkspaceId } }),
+      tx.payment.updateMany({ where: { billingWorkspaceId: sourceWorkspaceId }, data: { billingWorkspaceId: targetWorkspaceId } }),
+    ]);
+
+    const payoutAccounts = await tx.payoutAccount.findMany({ where: { workspaceId: sourceWorkspaceId } });
+    for (const account of payoutAccounts) {
+      const duplicate = await tx.payoutAccount.findUnique({
+        where: { workspaceId_iban: { workspaceId: targetWorkspaceId, iban: account.iban } },
+      });
+      if (duplicate) {
+        await tx.payoutAccount.update({
+          where: { id: duplicate.id },
+          data: {
+            holderName: duplicate.holderName || account.holderName,
+            status: duplicate.status === "verified" || account.status !== "verified" ? duplicate.status : account.status,
+            verifiedAt: duplicate.verifiedAt ?? account.verifiedAt,
+            isDefault: duplicate.isDefault || account.isDefault,
+          },
+        });
+        await tx.payoutAccount.delete({ where: { id: account.id } });
+      } else {
+        await tx.payoutAccount.update({ where: { id: account.id }, data: { workspaceId: targetWorkspaceId } });
+      }
+    }
+
+    const sourceBilling = await tx.billingProfile.findUnique({ where: { workspaceId: sourceWorkspaceId } });
+    if (sourceBilling) {
+      const targetBilling = await tx.billingProfile.findUnique({ where: { workspaceId: targetWorkspaceId } });
+      if (!targetBilling) {
+        await tx.billingProfile.update({ where: { id: sourceBilling.id }, data: { workspaceId: targetWorkspaceId } });
+      } else {
+        await tx.billingProfile.update({
+          where: { id: targetBilling.id },
+          data: {
+            legalName: targetBilling.legalName ?? sourceBilling.legalName,
+            registrationNumber: targetBilling.registrationNumber ?? sourceBilling.registrationNumber,
+            nationalId: targetBilling.nationalId ?? sourceBilling.nationalId,
+            economicCode: targetBilling.economicCode ?? sourceBilling.economicCode,
+            billingAddress: targetBilling.billingAddress ?? sourceBilling.billingAddress,
+            financeEmail: targetBilling.financeEmail ?? sourceBilling.financeEmail,
+          },
+        });
+        await tx.billingProfile.delete({ where: { id: sourceBilling.id } });
+      }
+    }
+
+    const sourceFollowers = await tx.workspaceFollower.findMany({ where: { workspaceId: sourceWorkspaceId } });
+    for (const follower of sourceFollowers) {
+      await tx.workspaceFollower.upsert({
+        where: { workspaceId_userId: { workspaceId: targetWorkspaceId, userId: follower.userId } },
+        create: { workspaceId: targetWorkspaceId, userId: follower.userId, createdAt: follower.createdAt },
+        update: {},
+      });
+    }
+    if (sourceFollowers.length) await tx.workspaceFollower.deleteMany({ where: { workspaceId: sourceWorkspaceId } });
+
+    const sourceCreator = await tx.creator.findUnique({ where: { workspaceId: sourceWorkspaceId } });
+    const targetCreator = await tx.creator.findUnique({ where: { workspaceId: targetWorkspaceId } });
+    if (sourceCreator && !targetCreator) {
+      await tx.creator.update({ where: { id: sourceCreator.id }, data: { workspaceId: targetWorkspaceId } });
+    }
+
+    await tx.workspaceMember.delete({ where: { id: membership.id } });
+    await tx.workspace.update({ where: { id: sourceWorkspaceId }, data: { status: "archived" } });
+  }
+}
+
+async function mergeWorkspaceUserReferences(
+  tx: Prisma.TransactionClient,
+  sourceUserId: string,
+  targetUserId: string,
+) {
+  const signals = await tx.needDemandSignal.findMany({ where: { userId: sourceUserId } });
+  for (const signal of signals) {
+    const duplicate = await tx.needDemandSignal.findUnique({
+      where: { needId_userId_type: { needId: signal.needId, userId: targetUserId, type: signal.type } },
+    });
+    if (duplicate) await tx.needDemandSignal.delete({ where: { id: signal.id } });
+    else await tx.needDemandSignal.update({ where: { id: signal.id }, data: { userId: targetUserId } });
+  }
+
+  const follows = await tx.workspaceFollower.findMany({ where: { userId: sourceUserId } });
+  for (const follow of follows) {
+    const duplicate = await tx.workspaceFollower.findUnique({
+      where: { workspaceId_userId: { workspaceId: follow.workspaceId, userId: targetUserId } },
+    });
+    if (duplicate) await tx.workspaceFollower.delete({ where: { id: follow.id } });
+    else await tx.workspaceFollower.update({ where: { id: follow.id }, data: { userId: targetUserId } });
+  }
+
+  await Promise.all([
+    tx.product.updateMany({ where: { createdByUserId: sourceUserId }, data: { createdByUserId: targetUserId } }),
+    tx.need.updateMany({ where: { createdByUserId: sourceUserId }, data: { createdByUserId: targetUserId } }),
+    tx.campaign.updateMany({ where: { createdByUserId: sourceUserId }, data: { createdByUserId: targetUserId } }),
+    tx.promotionOrder.updateMany({ where: { createdByUserId: sourceUserId }, data: { createdByUserId: targetUserId } }),
+    tx.b2BPurchase.updateMany({ where: { createdByUserId: sourceUserId }, data: { createdByUserId: targetUserId } }),
+    tx.analyticsEvent.updateMany({ where: { actorUserId: sourceUserId }, data: { actorUserId: targetUserId } }),
+    tx.workspaceInvite.updateMany({ where: { invitedByUserId: sourceUserId }, data: { invitedByUserId: targetUserId } }),
+    tx.workspace.updateMany({ where: { createdByUserId: sourceUserId }, data: { createdByUserId: targetUserId } }),
+  ]);
+}
+
 export type AdminAccountMergeOverride = {
   supportTicketId: string;
   reason: string;
@@ -317,6 +477,8 @@ export async function mergeUserAccounts(input: {
     await mergePaymentGatewayAccessRows(tx, source.id, target.id);
     await mergeLaunchReminderRows(tx, source.id, target.id);
     await mergeAdminRecordUserReferences(tx, source.id, target.id);
+    await mergeUserWorkspaceState(tx, source.id, target.id);
+    await mergeWorkspaceUserReferences(tx, source.id, target.id);
     await mergeWalletAccounts(tx, source.id, target.id);
 
     await Promise.all([

@@ -14,11 +14,13 @@ function text(value: unknown) {
 
 export async function getCreatorCampaignDashboardItems(
   userId: string,
-  options: { slug?: string; take?: number } = {},
+  options: { slug?: string; take?: number; workspaceId?: string | null; includeLegacyUserOwned?: boolean } = {},
 ) {
   const rows = await prisma.campaign.findMany({
     where: {
-      creatorId: userId,
+      ...(options.workspaceId
+        ? { OR: [{ ownerWorkspaceId: options.workspaceId }, ...(options.includeLegacyUserOwned ? [{ ownerWorkspaceId: null, creatorId: userId }] : [])] }
+        : { creatorId: userId }),
       ...(options.slug ? { slug: options.slug } : {}),
     },
     orderBy: { createdAt: "desc" },

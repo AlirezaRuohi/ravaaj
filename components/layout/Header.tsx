@@ -11,6 +11,7 @@ import { UserAvatar } from "@/components/UserAvatar";
 import { useHasMounted } from "@/lib/hooks/useHasMounted";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import AuthModal from "@/components/auth/AuthModal";
+import WorkspaceSwitcher from "@/components/workspaces/WorkspaceSwitcher";
 
 // Dropdowns must escape the header panel (it uses `contain: paint`, which clips
 // descendants), so they render through a portal positioned under the anchor.
@@ -941,6 +942,7 @@ export default function RavajHeader({
                 </button>
               ) : (
                 <div className="hidden items-center gap-2 lg:flex">
+                  <WorkspaceSwitcher compact />
                   <Link
                     href="/me"
                     aria-label="داشبورد من"
@@ -1132,25 +1134,26 @@ export default function RavajHeader({
                       <UserRound className="h-5 w-5" />
                     </button>
                   ) : (
-                    <div
-                      className="flex items-center justify-between gap-2 rounded-2xl bg-[#F5EFFF] p-3"
-                    >
-                      <Link href="/me" onClick={() => setIsMenuOpen(false)} className="flex min-w-0 items-center gap-3">
-                        <UserAvatar
-                          avatar={user?.avatar}
-                          name={displayName}
-                          className="h-10 w-10 rounded-2xl text-sm"
-                        />
-                        <div className="min-w-0 text-right">
-                          <strong className="block max-w-[150px] truncate text-sm font-black text-[#111827]">
-                            سلام، {displayName}
-                          </strong>
-                          <span className="text-xs font-bold text-[#6B7280]">
-                            رفتن به داشبورد
-                          </span>
-                        </div>
-                      </Link>
-                      <ChevronDown className="h-5 w-5 shrink-0 -rotate-90 text-[#6D28D9]" />
+                    <div className="space-y-2">
+                      <WorkspaceSwitcher />
+                      <div className="flex items-center justify-between gap-2 rounded-2xl bg-[#F5EFFF] p-3">
+                        <Link href="/me" onClick={() => setIsMenuOpen(false)} className="flex min-w-0 items-center gap-3">
+                          <UserAvatar
+                            avatar={user?.avatar}
+                            name={displayName}
+                            className="h-10 w-10 rounded-2xl text-sm"
+                          />
+                          <div className="min-w-0 text-right">
+                            <strong className="block max-w-[150px] truncate text-sm font-black text-[#111827]">
+                              سلام، {displayName}
+                            </strong>
+                            <span className="text-xs font-bold text-[#6B7280]">
+                              رفتن به داشبورد
+                            </span>
+                          </div>
+                        </Link>
+                        <ChevronDown className="h-5 w-5 shrink-0 -rotate-90 text-[#6D28D9]" />
+                      </div>
                     </div>
                   )}
                 </div>

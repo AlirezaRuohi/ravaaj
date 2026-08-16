@@ -1214,6 +1214,7 @@ export default function CampaignSubmitForm({
           productSlug: form.productId.trim(),
           needSlug: form.needSlug.trim(),
           deliveryDate: form.deliveryDate || undefined,
+          acceptPlatformFee: form.agreeTerms,
         }),
       });
       const data = await res.json().catch(() => ({})) as { message?: string };
@@ -1609,7 +1610,7 @@ export default function CampaignSubmitForm({
                 <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-slate-200 bg-white p-4 transition hover:border-violet-200 hover:bg-violet-50/40">
                   <input type="checkbox" checked={form.agreeTerms} onChange={(event) => patch({ agreeTerms: event.target.checked })} className="mt-1 h-4 w-4 accent-violet-700" />
                   <span className="text-sm font-bold leading-7 text-slate-600">
-                    با <Link href="/terms" className="font-black text-violet-700 hover:underline">شرایط استفاده</Link> و <Link href="/privacy" className="font-black text-violet-700 hover:underline">حریم خصوصی</Link> موافقم و تأیید می‌کنم اطلاعات واردشده صحیح است.
+                    کارمزد موفقیت رواج با نرخ نمایش‌داده‌شده هنگام ثبت، برای همین همراهی Snapshot می‌شود و بعداً با تغییر نرخ عمومی عوض نمی‌شود. همچنین با <Link href="/terms" className="font-black text-violet-700 hover:underline">شرایط استفاده</Link> و <Link href="/privacy" className="font-black text-violet-700 hover:underline">حریم خصوصی</Link> موافقم و تأیید می‌کنم اطلاعات واردشده صحیح است.
                   </span>
                 </label>
                 {!isValid() ? <p className="rounded-2xl bg-rose-50 px-4 py-3 text-xs font-black leading-6 text-rose-600 ring-1 ring-rose-100">کاور، اطلاعات مالی سازگار، شرح حداقل ۳۰ کاراکتری و پذیرش قوانین لازم است.</p> : null}

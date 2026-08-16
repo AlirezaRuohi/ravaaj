@@ -5,6 +5,7 @@ import { getSessionUserId } from "@/lib/auth/session";
 import { FULFILLMENT_STATUSES } from "@/lib/campaign-finance";
 import { decodeSlug } from "@/lib/slugify";
 import { decodeDateIdCursor, descDateIdWhere, encodeDateIdCursor } from "@/lib/pagination/date-id-cursor";
+import { userCanManageOwnedEntity } from "@/lib/workspaces/service";
 
 export const dynamic = "force-dynamic";
 
@@ -19,10 +20,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
   const { slug } = await params;
   const campaign = await prisma.campaign.findUnique({
     where: { slug: decodeSlug(slug) },
-    select: { id: true, creatorId: true },
+    select: { id: true, creatorId: true, ownerWorkspaceId: true },
   });
   if (!campaign) return NextResponse.json({ error: "همراهی پیدا نشد." }, { status: 404 });
-  if (campaign.creatorId !== userId) return NextResponse.json({ error: "اجازه مشاهده سفارش‌ها را نداری." }, { status: 403 });
+  if (!(await userCanManageOwnedEntity({ userId, ownerWorkspaceId: campaign.ownerWorkspaceId, legacyOwnerUserId: campaign.creatorId }))) return NextResponse.json({ error: "اجازه مشاهده سفارش‌ها را نداری." }, { status: 403 });
 
   const url = new URL(request.url);
   const limit = clampLimit(url.searchParams.get("limit"));

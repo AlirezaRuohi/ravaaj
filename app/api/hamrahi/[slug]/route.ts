@@ -8,6 +8,7 @@ import { decodeSlug } from "@/lib/slugify";
 import { prisma } from "@/lib/db/prisma";
 import { isCreatorSettlementVerified } from "@/lib/campaign-settlement";
 import { listAvailablePaymentGateways } from "@/lib/payments/gateways";
+import { userCanManageOwnedEntity } from "@/lib/workspaces/service";
 
 export const dynamic = "force-dynamic";
 
@@ -21,13 +22,14 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
   if (!viewer) {
     const existing = await prisma.campaign.findUnique({
       where: { slug },
-      select: { creatorId: true, status: true, lifecycleStatus: true },
+      select: { creatorId: true, ownerWorkspaceId: true, status: true, lifecycleStatus: true },
     });
     if (!existing) return NextResponse.json({ error: "همراهی پیدا نشد.", code: "not_found" }, { status: 404 });
     if (existing.status === "removed" || existing.lifecycleStatus === "removed") {
       return NextResponse.json({ error: "این همراهی حذف شده است.", code: "removed" }, { status: 410 });
     }
-    if (existing.creatorId === userId || isAdmin) {
+    const canManagePrivate = Boolean(userId) && await userCanManageOwnedEntity({ userId: userId!, ownerWorkspaceId: existing.ownerWorkspaceId, legacyOwnerUserId: existing.creatorId });
+    if (canManagePrivate || isAdmin) {
       return NextResponse.json({ error: "این همراهی برای این حساب قابل مشاهده نیست.", code: "private_forbidden" }, { status: 403 });
     }
     return NextResponse.json({ error: "این همراهی خصوصی، متوقف یا در انتظار انتشار است.", code: "private" }, { status: 403 });
@@ -40,10 +42,22 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
       paymentEnabled: true,
       endAt: true,
       metadata: true,
+      ownerWorkspaceId: true,
       creator: { select: { creator: { select: { metadata: true } } } },
     },
   });
-  const settlementVerified = isCreatorSettlementVerified(campaignPaymentContext?.creator?.creator?.metadata);
+  const verifiedWorkspacePayout = campaignPaymentContext?.ownerWorkspaceId
+    ? await prisma.payoutAccount.findFirst({
+        where: { workspaceId: campaignPaymentContext.ownerWorkspaceId, status: "verified" },
+        select: { id: true },
+      })
+    : null;
+  const legacyWorkspaceCreator = campaignPaymentContext?.ownerWorkspaceId && !verifiedWorkspacePayout
+    ? await prisma.creator.findUnique({ where: { workspaceId: campaignPaymentContext.ownerWorkspaceId }, select: { metadata: true } })
+    : null;
+  const settlementVerified = Boolean(verifiedWorkspacePayout)
+    || isCreatorSettlementVerified(legacyWorkspaceCreator?.metadata)
+    || isCreatorSettlementVerified(campaignPaymentContext?.creator?.creator?.metadata);
 
   const [counts, state, rank, supporters, paymentGateways] = await Promise.all([
     getEntityCounts("campaign", slug),

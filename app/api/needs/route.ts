@@ -1,9 +1,11 @@
 import { NextResponse } from "next/server";
-import { dbCreateNeed, dbListNeeds, deriveNeedSolutionStatuses, NeedReferenceValidationError, NeedValidationError, type NeedSubmission } from "@/lib/data/needs";
+import { dbCreateNeed, dbListNeeds, dbListNeedsForWorkspace, deriveNeedSolutionStatuses, NeedReferenceValidationError, NeedValidationError, type NeedSubmission } from "@/lib/data/needs";
 import { listRankedNeeds } from "@/lib/data/ranking";
 import { getCurrentUser } from "@/lib/auth/session";
 import { getEntityStatesForSlugs, type InteractionState } from "@/lib/data/interactions";
 import { consumeRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
+import { getActiveWorkspaceForUser } from "@/lib/workspaces/context";
+import { canManageWorkspaceContent } from "@/lib/workspaces/types";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +14,19 @@ export async function GET(request: Request) {
     const url = new URL(request.url);
     const user = await getCurrentUser();
     const includeMine = url.searchParams.get("includeMine") === "1" && Boolean(user);
-    const rows = await dbListNeeds({ viewerUserId: user?.id, includeOwnerNonPublic: includeMine });
+    const activeMembership = user && includeMine ? await getActiveWorkspaceForUser(user.id) : null;
+    const [baseRows, activeWorkspaceRows] = await Promise.all([
+      dbListNeeds({
+        viewerUserId: user?.id,
+        includeOwnerNonPublic: Boolean(includeMine && activeMembership?.workspace.type === "personal"),
+      }),
+      activeMembership && includeMine && activeMembership.workspace.type === "organization"
+        ? dbListNeedsForWorkspace(activeMembership.workspace.id)
+        : Promise.resolve([]),
+    ]);
+    const rows = [...new Map([...baseRows, ...activeWorkspaceRows]
+      .filter((row) => row.status !== "removed")
+      .map((row) => [row.id, row] as const)).values()];
 
     // Ranking, viewer reactions and solution labels improve the cards, but none
     // of them is authoritative enough to turn a healthy needs table into a 500.
@@ -30,7 +44,9 @@ export async function GET(request: Request) {
     const isOwnerOnly = (row: (typeof rows)[number]) => {
       const meta = (row.metadata ?? {}) as Record<string, unknown>;
       const isPublic = ["approved", "published"].includes(String(row.status)) && meta.allowPublic !== false;
-      return Boolean(user && row.authorUserId === user.id && !isPublic);
+      const ownedByActiveWorkspace = Boolean(activeMembership && row.ownerWorkspaceId === activeMembership.workspace.id);
+      const legacyPersonalOwner = Boolean(activeMembership?.workspace.type === "personal" && user && !row.ownerWorkspaceId && row.authorUserId === user.id);
+      return Boolean((ownedByActiveWorkspace || legacyPersonalOwner) && !isPublic);
     };
     const sortedRows = [...rows].sort((a, b) => {
       const ownerPriority = Number(isOwnerOnly(b)) - Number(isOwnerOnly(a));
@@ -80,7 +96,7 @@ export async function GET(request: Request) {
         supported: interactionStates[n.slug]?.support ?? false,
         loggedIn: Boolean(user),
         reviewStatus: n.status,
-        isOwner: Boolean(user && n.authorUserId === user.id),
+        isOwner: Boolean(activeMembership && (n.ownerWorkspaceId === activeMembership.workspace.id || (activeMembership.workspace.type === "personal" && !n.ownerWorkspaceId && user && n.authorUserId === user.id))),
         visibility: ["approved", "published"].includes(String(n.status)) && meta.allowPublic !== false ? "public" : "owner_only",
       };
     });
@@ -117,6 +133,11 @@ export async function POST(request: Request) {
   const limit = await consumeRateLimit({ namespace: "need-create", identifier: user.id, limit: 12, windowSeconds: 60 * 60 });
   if (!limit.allowed) return rateLimitResponse(limit.retryAfter);
 
+  const activeMembership = await getActiveWorkspaceForUser(user.id);
+  if (!canManageWorkspaceContent(activeMembership.role)) {
+    return NextResponse.json({ message: "در این حساب اجازه ثبت نیاز نداری." }, { status: 403 });
+  }
+
   const body = (await request.json().catch(() => ({}))) as Partial<NeedSubmission>;
   const isIdea = body.contentKind === "idea";
   const missingBase = !body.title?.trim() || !body.summary?.trim() || !body.category?.trim() || !body.problem?.trim() || !body.description?.trim();
@@ -128,7 +149,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    const need = await dbCreateNeed(body as NeedSubmission, user.id);
+    const need = await dbCreateNeed(body as NeedSubmission, { userId: user.id, workspaceId: activeMembership.workspace.id });
     return NextResponse.json({ ok: true, slug: need.slug, message: "نیاز ثبت شد و برای بررسی ارسال شد." }, { status: 201 });
   } catch (error) {
     const message = error instanceof Error ? error.message : "ثبت نیاز ناموفق بود.";

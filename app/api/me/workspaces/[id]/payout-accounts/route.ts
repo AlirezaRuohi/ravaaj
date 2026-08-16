@@ -1,0 +1,47 @@
+import { NextResponse } from "next/server";
+import { VerificationStatus } from "@prisma/client";
+import { getSessionUserId } from "@/lib/auth/session";
+import { prisma } from "@/lib/db/prisma";
+import { isValidIranIban, normalizeIranIban } from "@/lib/campaign-taxonomy";
+import { assertWorkspaceFinanceAccess } from "@/lib/workspaces/service";
+
+function clean(value: unknown, max = 160) { return typeof value === "string" ? value.trim().slice(0, max) : ""; }
+
+export async function GET(_: Request, { params }: { params: Promise<{ id: string }> }) {
+  const userId = await getSessionUserId();
+  if (!userId) return NextResponse.json({ message: "ابتدا وارد رواج شو." }, { status: 401 });
+  const { id } = await params;
+  try { await assertWorkspaceFinanceAccess(userId, id); } catch { return NextResponse.json({ message: "دسترسی مالی نداری." }, { status: 403 }); }
+  const accounts = await prisma.payoutAccount.findMany({ where: { workspaceId: id }, orderBy: [{ isDefault: "desc" }, { createdAt: "desc" }] });
+  return NextResponse.json({ accounts }, { headers: { "Cache-Control": "private, no-store" } });
+}
+
+export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const userId = await getSessionUserId();
+  if (!userId) return NextResponse.json({ message: "ابتدا وارد رواج شو." }, { status: 401 });
+  const { id } = await params;
+  try { await assertWorkspaceFinanceAccess(userId, id); } catch { return NextResponse.json({ message: "دسترسی مالی نداری." }, { status: 403 }); }
+  const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+  const iban = normalizeIranIban(body.iban);
+  const holderName = clean(body.holderName, 160);
+  if (!holderName || !isValidIranIban(iban)) return NextResponse.json({ message: "نام صاحب حساب و شماره شبای معتبر را وارد کن." }, { status: 400 });
+  const workspace = await prisma.workspace.findUnique({ where: { id }, select: { type: true } });
+  if (!workspace) return NextResponse.json({ message: "فضای کاری پیدا نشد." }, { status: 404 });
+  const account = await prisma.$transaction(async (tx) => {
+    const existing = await tx.payoutAccount.count({ where: { workspaceId: id } });
+    if (body.isDefault === true || existing === 0) await tx.payoutAccount.updateMany({ where: { workspaceId: id }, data: { isDefault: false } });
+    return tx.payoutAccount.upsert({
+      where: { workspaceId_iban: { workspaceId: id, iban } },
+      create: {
+        workspaceId: id,
+        holderType: workspace.type === "organization" ? "company" : "person",
+        holderName,
+        iban,
+        status: VerificationStatus.pending,
+        isDefault: body.isDefault === true || existing === 0,
+      },
+      update: { holderName, status: VerificationStatus.pending, isDefault: body.isDefault === true || existing === 0 },
+    });
+  });
+  return NextResponse.json({ ok: true, account }, { status: 201 });
+}

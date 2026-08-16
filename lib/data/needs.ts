@@ -7,6 +7,7 @@ import { NEED_SOLUTION_STATUS, needUrgencyLabel, normalizeContentCategory, norma
 import { isTrustedPersistedMediaUrl } from "@/lib/media/public-url";
 import { queueContentEditRequest } from "@/lib/data/content-review";
 import { applyNeedConnectionCommand, type NeedConnectionCommand } from "@/lib/data/need-connections";
+import { userCanManageOwnedEntity } from "@/lib/workspaces/service";
 
 const PUBLIC_REVIEW_STATUSES: ReviewStatus[] = [ReviewStatus.approved, ReviewStatus.published];
 
@@ -83,6 +84,8 @@ export type NeedDetailView = {
   description: string;
   author: string;
   authorAvatar?: string | null;
+  authorSlug?: string | null;
+  authorOrganizationType?: string | null;
   cover?: string | null;
   rank: string;
   supportCount: number;
@@ -462,12 +465,19 @@ export async function dbGetNeedDetailBySlug(
   const slug = decodeSlug(rawSlug);
   const n = await prisma.need.findFirst({
     where: { slug, contentKind: "need" },
-    include: { author: { select: { name: true, username: true, phone: true, avatar: true } } },
+    include: {
+      author: { select: { name: true, username: true, phone: true, avatar: true } },
+      ownerWorkspace: { include: { organization: { select: { organizationType: true } } } },
+    },
   });
   if (!n || n.status === ReviewStatus.removed) return null;
   const meta = asRecord(n.metadata);
   const isPublic = PUBLIC_REVIEW_STATUSES.includes(n.status) && metadataIsPublic(meta);
-  const isOwner = Boolean(options?.viewerUserId && n.authorUserId === options.viewerUserId);
+  const isOwner = Boolean(options?.viewerUserId) && await userCanManageOwnedEntity({
+    userId: options!.viewerUserId!,
+    ownerWorkspaceId: n.ownerWorkspaceId,
+    legacyOwnerUserId: n.authorUserId,
+  });
   if (!isPublic && !isOwner) return null;
 
   const introducedAt = faNeedDate(n.createdAt);
@@ -508,8 +518,10 @@ export async function dbGetNeedDetailBySlug(
     title: n.title,
     summary,
     description: n.description,
-    author: n.author?.name?.trim() || n.author?.username?.trim() || n.author?.phone?.trim() || "کاربر رواج",
-    authorAvatar: n.author?.avatar ?? null,
+    author: n.ownerWorkspace?.displayName || n.author?.name?.trim() || n.author?.username?.trim() || n.author?.phone?.trim() || "کاربر رواج",
+    authorAvatar: n.ownerWorkspace?.avatar ?? n.author?.avatar ?? null,
+    authorSlug: n.ownerWorkspace?.slug ?? null,
+    authorOrganizationType: n.ownerWorkspace?.organization?.organizationType ?? null,
     cover: [meta.coverImage, meta.cover, meta.image].map(str).find((url) => isTrustedPersistedMediaUrl(url)) || null,
     rank: rank ? `#${rank.rank.toLocaleString("fa-IR")}` : "—",
     supportCount: signalCounts.support,
@@ -585,7 +597,9 @@ function buildNeedMetadata(input: NeedSubmission, refs: { productSlugs: string[]
   } as Prisma.InputJsonValue;
 }
 
-export async function dbCreateNeed(input: NeedSubmission, authorUserId?: string) {
+export async function dbCreateNeed(input: NeedSubmission, author?: string | { userId: string; workspaceId?: string | null }) {
+  const authorUserId = typeof author === "string" ? author : author?.userId;
+  const ownerWorkspaceId = typeof author === "object" ? author.workspaceId ?? null : null;
   const title = str(input.title);
   const summary = str(input.summary ?? input.subtitle);
   const category = str(input.category);
@@ -615,6 +629,8 @@ export async function dbCreateNeed(input: NeedSubmission, authorUserId?: string)
       solution: solution || null,
       demoUrl: str(input.demoUrl) || null,
       authorUserId: authorUserId ?? null,
+      ownerWorkspaceId,
+      createdByUserId: authorUserId ?? null,
       metadata: buildNeedMetadata(input, refs),
     },
   });
@@ -832,6 +848,21 @@ export async function dbListNeedsForOwner(userId: string) {
   });
 }
 
+export async function dbListNeedsForWorkspace(workspaceId: string, legacyOwnerUserId?: string | null) {
+  const cleanWorkspaceId = str(workspaceId);
+  if (!cleanWorkspaceId) return [];
+  return prisma.need.findMany({
+    where: {
+      contentKind: "need",
+      OR: [
+        { ownerWorkspaceId: cleanWorkspaceId },
+        ...(legacyOwnerUserId ? [{ ownerWorkspaceId: null, authorUserId: legacyOwnerUserId }] : []),
+      ],
+    },
+    orderBy: { updatedAt: "desc" },
+  });
+}
+
 export async function dbListNeeds(options?: {
   viewerUserId?: string | null;
   includeOwnerNonPublic?: boolean;
@@ -867,10 +898,10 @@ export async function dbUpdateNeed(
 ) {
   const n = await prisma.need.findUnique({
     where: { slug },
-    select: { id: true, slug: true, authorUserId: true, status: true, metadata: true, title: true, description: true, category: true, contentKind: true, problem: true, solution: true },
+    select: { id: true, slug: true, authorUserId: true, ownerWorkspaceId: true, status: true, metadata: true, title: true, description: true, category: true, contentKind: true, problem: true, solution: true },
   });
   if (!n) return { ok: false as const, status: 404, error: "Need not found" };
-  if (n.authorUserId !== userId) return { ok: false as const, status: 403, error: "Not your need" };
+  if (!(await userCanManageOwnedEntity({ userId, ownerWorkspaceId: n.ownerWorkspaceId, legacyOwnerUserId: n.authorUserId }))) return { ok: false as const, status: 403, error: "Not your need" };
 
   const meta = asRecord(n.metadata);
   const nextTitle = fields.title !== undefined ? str(fields.title) : n.title;
@@ -979,9 +1010,9 @@ export async function dbApplyApprovedNeedEdit(input: { needSlug: string; ownerUs
 }
 
 export async function dbDeleteNeed(slug: string, userId: string) {
-  const n = await prisma.need.findUnique({ where: { slug }, select: { authorUserId: true, status: true, metadata: true } });
+  const n = await prisma.need.findUnique({ where: { slug }, select: { authorUserId: true, ownerWorkspaceId: true, status: true, metadata: true } });
   if (!n) return { ok: false as const, status: 404, error: "Need not found" };
-  if (n.authorUserId !== userId) return { ok: false as const, status: 403, error: "Not your need" };
+  if (!(await userCanManageOwnedEntity({ userId, ownerWorkspaceId: n.ownerWorkspaceId, legacyOwnerUserId: n.authorUserId }))) return { ok: false as const, status: 403, error: "Not your need" };
   if (PUBLIC_REVIEW_STATUSES.includes(n.status)) {
     const meta = asRecord(n.metadata);
     await prisma.need.update({

@@ -1,6 +1,6 @@
 import crypto from "crypto";
 import { NextResponse } from "next/server";
-import { PaymentMethod, PaymentPurpose, PaymentStatus, Prisma, ReviewStatus } from "@prisma/client";
+import { BillingCycle, PaymentMethod, PaymentPurpose, PaymentStatus, Prisma, PromotionStatus, ReviewStatus, SubscriptionStatus, WorkspaceType } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { getSessionUserId } from "@/lib/auth/session";
 import { dbCreateNotification } from "@/lib/data/notifications";
@@ -17,6 +17,8 @@ import { finalizePaymentAttempt } from "@/lib/payments/payment-lifecycle";
 import { callbackPayloadHash, claimGatewayCallback, deviceFingerprintFromRequest, markGatewayCallbackProcessed } from "@/lib/payments/gateway-callback";
 import { verifyWalletTopupAttemptToken } from "@/lib/payments/topup-attempt";
 import { planWalletPayment } from "@/lib/wallet/allocation";
+import { getActiveWorkspaceForUser } from "@/lib/workspaces/context";
+import { canManageWorkspaceFinance } from "@/lib/workspaces/types";
 
 export const dynamic = "force-dynamic";
 
@@ -35,6 +37,10 @@ type PaymentBody = {
   campaignSlug?: string;
   rewardId?: string;
   needSlug?: string;
+  promotionOrderId?: string;
+  planKey?: string;
+  billingCycle?: string;
+  insightSlug?: string;
   privacyMode?: string;
   hideAmount?: boolean;
   publicDisplayName?: string;
@@ -122,9 +128,14 @@ export async function POST(request: Request) {
   }
 
   const fingerprint = requestFingerprint(body);
+  const requestedPurpose = clean(body.purpose, 40);
   const hasCampaignTarget = Boolean(clean(body.campaignId) || clean(body.campaignSlug));
   const hasNeedTarget = Boolean(clean(body.needSlug));
-  const isWalletTopup = clean(body.purpose, 40) === PaymentPurpose.wallet_topup;
+  const isWalletTopup = requestedPurpose === PaymentPurpose.wallet_topup;
+  const isPromotionPurchase = requestedPurpose === PaymentPurpose.promotion_purchase && Boolean(clean(body.promotionOrderId));
+  const isSubscriptionPayment = requestedPurpose === PaymentPurpose.subscription_payment && Boolean(clean(body.planKey));
+  const isB2BPurchase = requestedPurpose === PaymentPurpose.b2b_purchase && Boolean(clean(body.insightSlug));
+  const isRevenuePurchase = isPromotionPurchase || isSubscriptionPayment || isB2BPurchase;
   if (isWalletTopup) {
     const topupLimits = await Promise.all([
       consumeRateLimit({ namespace: "wallet-topup-pay-user-hour", identifier: userId, limit: 5, windowSeconds: 60 * 60 }),
@@ -138,9 +149,15 @@ export async function POST(request: Request) {
       return NextResponse.json({ message: "شناسه تلاش شارژ معتبر نیست؛ شارژ را دوباره از صفحه کیف پول شروع کن." }, { status: 400 });
     }
   }
-  const targetCount = Number(hasCampaignTarget) + Number(hasNeedTarget) + Number(isWalletTopup);
+  const targetCount = Number(hasCampaignTarget) + Number(hasNeedTarget) + Number(isWalletTopup) + Number(isPromotionPurchase) + Number(isSubscriptionPayment) + Number(isB2BPurchase);
   if (targetCount !== 1) {
-    return NextResponse.json({ message: "هر پرداخت باید دقیقاً یک هدف داشته باشد: نیاز، همراهی یا شارژ کیف پول." }, { status: 400 });
+    return NextResponse.json({ message: "هر پرداخت باید دقیقاً یک هدف معتبر داشته باشد." }, { status: 400 });
+  }
+  if (hasNeedTarget) {
+    return NextResponse.json({
+      code: "NEED_PAYMENTS_RETIRED",
+      message: "برای نیازها پول جابه‌جا نمی‌شود؛ گزینه «حاضر به پرداخت هستم» را ثبت کن. پرداخت واقعی فقط در همراهی انجام می‌شود.",
+    }, { status: 409 });
   }
 
   const duplicate = await prisma.payment.findUnique({
@@ -163,7 +180,21 @@ export async function POST(request: Request) {
   let entitySlug: string | null = null;
   let entityName: string | null = null;
   let entityOwnerId: string | null = null;
-  const paymentPurpose = isWalletTopup ? PaymentPurpose.wallet_topup : hasCampaignTarget ? PaymentPurpose.campaign_support : PaymentPurpose.need_support;
+  const paymentPurpose = isWalletTopup
+    ? PaymentPurpose.wallet_topup
+    : hasCampaignTarget
+      ? PaymentPurpose.campaign_support
+      : isPromotionPurchase
+        ? PaymentPurpose.promotion_purchase
+        : isSubscriptionPayment
+          ? PaymentPurpose.subscription_payment
+          : isB2BPurchase
+            ? PaymentPurpose.b2b_purchase
+            : PaymentPurpose.need_support;
+  let billingWorkspaceId: string | null = null;
+  let promotionTarget: { id: string; price: number; productId: string; packageId: string; durationDays: number; packageTitle: string } | null = null;
+  let subscriptionTarget: { planId: string; planKey: string; planName: string; billingCycle: BillingCycle; periodAmount: number } | null = null;
+  let b2bTarget: { id: string; slug: string; title: string; price: number } | null = null;
   let verifiedTopupAttempt: ReturnType<typeof verifyWalletTopupAttemptToken> = null;
   let campaignSettlementVerified = false;
   let amountLockedByTarget = false;
@@ -206,6 +237,78 @@ export async function POST(request: Request) {
     }
   }
 
+  if (isRevenuePurchase) {
+    if (body.useWallet) {
+      return NextResponse.json({ message: "خریدهای تجاری از درگاه پرداخت می‌شوند و از کیف پول شخصی استفاده نمی‌کنند." }, { status: 409 });
+    }
+    const activeMembership = await getActiveWorkspaceForUser(userId);
+    if (!canManageWorkspaceFinance(activeMembership.role)) {
+      return NextResponse.json({ message: "در حساب فعال دسترسی مالی نداری." }, { status: 403 });
+    }
+    billingWorkspaceId = activeMembership.workspace.id;
+
+    if (isPromotionPurchase) {
+      const orderId = clean(body.promotionOrderId, 160);
+      const order = await prisma.promotionOrder.findFirst({
+        where: { id: orderId, workspaceId: billingWorkspaceId },
+        include: { package: true, product: { select: { ownerWorkspaceId: true, creatorId: true, title: true } } },
+      });
+      if (!order || ![PromotionStatus.draft, PromotionStatus.pending_payment, PromotionStatus.failed].includes(order.status)) {
+        return NextResponse.json({ message: "سفارش پروموشن معتبر یا قابل پرداخت نیست." }, { status: 404 });
+      }
+      const ownsPromotionProduct = order.product.ownerWorkspaceId === billingWorkspaceId
+        || (activeMembership.workspace.type === WorkspaceType.personal && !order.product.ownerWorkspaceId && order.product.creatorId === userId);
+      if (!ownsPromotionProduct || !order.package.active || order.price <= 0) {
+        return NextResponse.json({ message: "پکیج یا محصول این پروموشن دیگر قابل خرید نیست." }, { status: 409 });
+      }
+      amount = order.price;
+      title = `پروموشن ${order.product.title} — ${order.package.title}`;
+      amountLockedByTarget = true;
+      promotionTarget = { id: order.id, price: order.price, productId: order.productId, packageId: order.packageId, durationDays: order.package.durationDays, packageTitle: order.package.title };
+    }
+
+    if (isSubscriptionPayment) {
+      const planKey = clean(body.planKey, 80).toLowerCase();
+      const cycle = clean(body.billingCycle, 20) === BillingCycle.yearly ? BillingCycle.yearly : BillingCycle.monthly;
+      const plan = await prisma.plan.findUnique({ where: { key: planKey } });
+      if (!plan || !plan.active) return NextResponse.json({ message: "پلن انتخاب‌شده فعال نیست." }, { status: 404 });
+      const periodAmount = cycle === BillingCycle.yearly ? plan.yearlyPrice : plan.monthlyPrice;
+      if (periodAmount <= 0) return NextResponse.json({ message: "قیمت این پلن هنوز برای فروش تنظیم نشده است." }, { status: 409 });
+      const current = await prisma.subscription.findFirst({
+        where: { workspaceId: billingWorkspaceId, status: { in: [SubscriptionStatus.active, SubscriptionStatus.trialing] }, currentPeriodEnd: { gt: new Date() } },
+        include: { plan: { select: { key: true } } },
+        orderBy: { currentPeriodEnd: "desc" },
+      });
+      if (current?.plan.key === plan.key && current.billingCycle === cycle && !current.cancelAtPeriodEnd) {
+        return NextResponse.json({ message: "این پلن برای حساب فعال است و هنوز اعتبار دارد." }, { status: 409 });
+      }
+      amount = periodAmount;
+      title = `اشتراک ${plan.name} رواج — ${cycle === BillingCycle.yearly ? "سالانه" : "ماهانه"}`;
+      amountLockedByTarget = true;
+      subscriptionTarget = { planId: plan.id, planKey: plan.key, planName: plan.name, billingCycle: cycle, periodAmount };
+    }
+
+    if (isB2BPurchase) {
+      if (activeMembership.workspace.type !== WorkspaceType.organization) {
+        return NextResponse.json({ message: "گزارش‌های B2B فقط برای حساب شرکت، استارتاپ، برند یا تیم قابل خرید هستند." }, { status: 403 });
+      }
+      const insightSlug = clean(body.insightSlug, 160);
+      const insight = await prisma.b2BInsightProduct.findUnique({ where: { slug: insightSlug } });
+      if (!insight || insight.status !== "published" || insight.price <= 0) {
+        return NextResponse.json({ message: "گزارش انتخاب‌شده در حال حاضر برای خرید در دسترس نیست." }, { status: 404 });
+      }
+      const alreadyPurchased = await prisma.b2BPurchase.findFirst({
+        where: { workspaceId: billingWorkspaceId, insightProductId: insight.id, OR: [{ accessExpiresAt: null }, { accessExpiresAt: { gt: new Date() } }] },
+        select: { id: true },
+      });
+      if (alreadyPurchased) return NextResponse.json({ message: "این گزارش از قبل برای حساب شما فعال است." }, { status: 409 });
+      amount = insight.price;
+      title = `گزارش بازار رواج — ${insight.title}`;
+      amountLockedByTarget = true;
+      b2bTarget = { id: insight.id, slug: insight.slug, title: insight.title, price: insight.price };
+    }
+  }
+
   const campaign = body.campaignSlug || campaignId
     ? await prisma.campaign.findFirst({
         where: body.campaignSlug ? { slug: clean(body.campaignSlug) } : { id: campaignId! },
@@ -219,10 +322,21 @@ export async function POST(request: Request) {
     }
     const lifecycleAccess = canAcceptCampaignPayment({ lifecycleStatus: campaign.lifecycleStatus, paymentEnabled: true, endAt: campaign.endAt });
     if (!lifecycleAccess.ok) return NextResponse.json({ message: lifecycleAccess.reason }, { status: 409 });
-    const creator = campaign.creatorId
-      ? await prisma.creator.findUnique({ where: { userId: campaign.creatorId }, select: { metadata: true } })
-      : null;
-    campaignSettlementVerified = isCreatorSettlementVerified(creator?.metadata);
+    if (campaign.ownerWorkspaceId) {
+      const payoutAccount = await prisma.payoutAccount.findFirst({
+        where: { workspaceId: campaign.ownerWorkspaceId, status: "verified", isDefault: true },
+        select: { id: true },
+      });
+      const legacyWorkspaceCreator = payoutAccount
+        ? null
+        : await prisma.creator.findUnique({ where: { workspaceId: campaign.ownerWorkspaceId }, select: { metadata: true } });
+      campaignSettlementVerified = Boolean(payoutAccount) || isCreatorSettlementVerified(legacyWorkspaceCreator?.metadata);
+    } else {
+      const creator = campaign.creatorId
+        ? await prisma.creator.findUnique({ where: { userId: campaign.creatorId }, select: { metadata: true } })
+        : null;
+      campaignSettlementVerified = isCreatorSettlementVerified(creator?.metadata);
+    }
     const meta = campaign.metadata && typeof campaign.metadata === "object" && !Array.isArray(campaign.metadata)
       ? campaign.metadata as Record<string, unknown>
       : {};
@@ -301,7 +415,7 @@ export async function POST(request: Request) {
     needId = need.id;
     title = `حمایت از نیاز «${need.title}»`;
   }
-  if (!isWalletTopup && (!entityKind || !entitySlug)) return NextResponse.json({ message: "پرداخت فقط باید از یک نیاز یا همراهی معتبر آغاز شود." }, { status: 400 });
+  if (!isWalletTopup && !isRevenuePurchase && (!entityKind || !entitySlug)) return NextResponse.json({ message: "پرداخت فقط باید از یک همراهی یا خرید معتبر آغاز شود." }, { status: 400 });
   if (amount <= 0 || amount > CAMPAIGN_PAYMENT_MAX) {
     return NextResponse.json({ message: "مبلغ پرداخت انتخاب‌شده معتبر نیست." }, { status: 400 });
   }
@@ -309,8 +423,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ message: "مبلغ پرداخت باید حداقل ۱۰ هزار تومان باشد." }, { status: 400 });
   }
 
-  const walletSnapshot = isWalletTopup ? null : await getWalletSnapshot(userId);
-  const walletPreview = isWalletTopup
+  const walletSnapshot = isWalletTopup || isRevenuePurchase ? null : await getWalletSnapshot(userId);
+  const walletPreview = isWalletTopup || isRevenuePurchase
     ? { bonusAmount: 0, cashAmount: 0, walletAmount: 0, gatewayAmount: amount }
     : planWalletPayment(amount, walletSnapshot!, Boolean(body.useWallet));
   const gatewayRequired = status !== PaymentStatus.success || isWalletTopup || walletPreview.gatewayAmount > 0;
@@ -363,13 +477,25 @@ export async function POST(request: Request) {
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`campaign-finance:${campaignId}`}))`;
         const currentCampaign = await tx.campaign.findUnique({
           where: { id: campaignId },
-          select: { status: true, lifecycleStatus: true, paymentEnabled: true, endAt: true, metadata: true, creatorId: true },
+          select: { status: true, lifecycleStatus: true, paymentEnabled: true, endAt: true, metadata: true, creatorId: true, ownerWorkspaceId: true },
         });
         if (!currentCampaign || !isPublicReviewStatus(currentCampaign.status)) throw new PaymentTargetChangedError();
-        const currentCreator = currentCampaign.creatorId
-          ? await tx.creator.findUnique({ where: { userId: currentCampaign.creatorId }, select: { metadata: true } })
-          : null;
-        const currentSettlementVerified = isCreatorSettlementVerified(currentCreator?.metadata);
+        let currentSettlementVerified = false;
+        if (currentCampaign.ownerWorkspaceId) {
+          const workspacePayout = await tx.payoutAccount.findFirst({
+            where: { workspaceId: currentCampaign.ownerWorkspaceId, status: "verified", isDefault: true },
+            select: { id: true },
+          });
+          const legacyWorkspaceCreator = workspacePayout
+            ? null
+            : await tx.creator.findUnique({ where: { workspaceId: currentCampaign.ownerWorkspaceId }, select: { metadata: true } });
+          currentSettlementVerified = Boolean(workspacePayout) || isCreatorSettlementVerified(legacyWorkspaceCreator?.metadata);
+        } else {
+          const currentCreator = currentCampaign.creatorId
+            ? await tx.creator.findUnique({ where: { userId: currentCampaign.creatorId }, select: { metadata: true } })
+            : null;
+          currentSettlementVerified = isCreatorSettlementVerified(currentCreator?.metadata);
+        }
         const currentGatewayAllowed = gateway
           ? campaignGatewayCanProcess(gateway, currentCampaign, currentSettlementVerified)
           : campaignWalletCanProcess(currentCampaign, currentSettlementVerified);
@@ -504,6 +630,7 @@ export async function POST(request: Request) {
           mock: sandboxGateway,
           gatewayRef: gatewayReference,
           userId,
+          billingWorkspaceId,
           campaignId,
           needId,
           gatewayId: gateway?.id ?? null,
@@ -520,6 +647,11 @@ export async function POST(request: Request) {
             entityKind,
             entitySlug,
             entityName,
+            billingWorkspaceId,
+            promotionOrderId: promotionTarget?.id ?? null,
+            subscriptionPlanKey: subscriptionTarget?.planKey ?? null,
+            subscriptionBillingCycle: subscriptionTarget?.billingCycle ?? null,
+            insightSlug: b2bTarget?.slug ?? null,
             rewardId: reward?.id ?? null,
             rewardTitle: reward?.title ?? null,
             rewardDescription: reward?.description ?? null,
@@ -548,7 +680,7 @@ export async function POST(request: Request) {
         select: { id: true, orderCode: true, status: true },
       });
 
-      if (!isWalletTopup && body.useWallet) {
+      if (!isWalletTopup && !isRevenuePurchase && body.useWallet) {
         await reserveWalletForPayment(tx, {
           userId,
           paymentId: created.id,
@@ -581,6 +713,92 @@ export async function POST(request: Request) {
       if (callbackEventId) await markGatewayCallbackProcessed(tx, callbackEventId);
       const finalPayment = finalized.payment;
       const paymentSucceeded = finalPayment.status === PaymentStatus.success;
+
+      if (promotionTarget) {
+        const now = new Date();
+        const endAt = new Date(now.getTime() + Math.max(1, promotionTarget.durationDays) * 86_400_000);
+        await tx.promotionOrder.update({
+          where: { id: promotionTarget.id },
+          data: {
+            paymentId: created.id,
+            status: paymentSucceeded ? PromotionStatus.active : PromotionStatus.failed,
+            startAt: paymentSucceeded ? now : null,
+            endAt: paymentSucceeded ? endAt : null,
+          },
+        });
+        if (paymentSucceeded) {
+          await tx.analyticsEvent.create({
+            data: {
+              workspaceId: billingWorkspaceId,
+              actorUserId: userId,
+              eventType: "PROMOTION_PURCHASE",
+              entityType: "product",
+              entityId: promotionTarget.productId,
+              source: "revenue_checkout",
+              metadata: { promotionOrderId: promotionTarget.id, packageId: promotionTarget.packageId, amount } as Prisma.InputJsonValue,
+            },
+          });
+        }
+      }
+
+      if (subscriptionTarget && paymentSucceeded && billingWorkspaceId) {
+        const periodStart = new Date();
+        const periodEnd = new Date(periodStart);
+        if (subscriptionTarget.billingCycle === BillingCycle.yearly) periodEnd.setFullYear(periodEnd.getFullYear() + 1);
+        else periodEnd.setMonth(periodEnd.getMonth() + 1);
+        await tx.subscription.updateMany({
+          where: { workspaceId: billingWorkspaceId, status: { in: [SubscriptionStatus.active, SubscriptionStatus.trialing] } },
+          data: { status: SubscriptionStatus.canceled, cancelAtPeriodEnd: false },
+        });
+        const subscription = await tx.subscription.create({
+          data: {
+            workspaceId: billingWorkspaceId,
+            planId: subscriptionTarget.planId,
+            status: SubscriptionStatus.active,
+            billingCycle: subscriptionTarget.billingCycle,
+            currentPeriodStart: periodStart,
+            currentPeriodEnd: periodEnd,
+            metadata: { purchasedByUserId: userId, paymentId: created.id } as Prisma.InputJsonValue,
+          },
+        });
+        await tx.subscriptionPayment.create({
+          data: { subscriptionId: subscription.id, paymentId: created.id, periodStart, periodEnd },
+        });
+        await tx.analyticsEvent.create({
+          data: {
+            workspaceId: billingWorkspaceId,
+            actorUserId: userId,
+            eventType: "SUBSCRIPTION_PURCHASE",
+            entityType: "subscription",
+            entityId: subscription.id,
+            source: "revenue_checkout",
+            metadata: { planKey: subscriptionTarget.planKey, billingCycle: subscriptionTarget.billingCycle, amount } as Prisma.InputJsonValue,
+          },
+        });
+      }
+
+      if (b2bTarget && paymentSucceeded && billingWorkspaceId) {
+        const purchase = await tx.b2BPurchase.create({
+          data: {
+            workspaceId: billingWorkspaceId,
+            insightProductId: b2bTarget.id,
+            paymentId: created.id,
+            createdByUserId: userId,
+          },
+        });
+        await tx.analyticsEvent.create({
+          data: {
+            workspaceId: billingWorkspaceId,
+            actorUserId: userId,
+            eventType: "B2B_INSIGHT_PURCHASE",
+            entityType: "b2b_insight",
+            entityId: b2bTarget.id,
+            entitySlug: b2bTarget.slug,
+            source: "revenue_checkout",
+            metadata: { purchaseId: purchase.id, amount } as Prisma.InputJsonValue,
+          },
+        });
+      }
 
       if (campaignId && paymentSucceeded) {
         await tx.campaignOrder.create({

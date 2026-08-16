@@ -36,6 +36,7 @@ import { discussionAnchorId } from "@/lib/discussion-deep-link";
 import { fetchDashboardJson } from "@/lib/dashboard/client-request";
 import { emojiFor } from "@/lib/emoji-icon";
 import { UserAvatar } from "@/components/UserAvatar";
+import WorkspaceSwitcher from "@/components/workspaces/WorkspaceSwitcher";
 import { CONTENT_CATEGORIES, NEED_TAG_LIMIT, NEED_TAG_SUGGESTIONS, NEED_URGENCY_OPTIONS, normalizeNeedTags, normalizeNeedUrgency } from "@/lib/content-taxonomy";
 import {
   ArrowLeft,
@@ -8093,6 +8094,10 @@ function DashboardTopbar({
       <div className="rounded-[24px] border border-violet-100/80 bg-white/92 p-2 shadow-[0_14px_46px_rgba(76,29,149,0.07)] backdrop-blur-xl sm:rounded-[30px] sm:p-3 sm:shadow-[0_18px_70px_rgba(76,29,149,0.08)]">
         <div className="flex items-center justify-between gap-2 sm:gap-3" dir="rtl">
           <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+            <div className="hidden sm:block">
+              <WorkspaceSwitcher compact />
+            </div>
+
             <button
               type="button"
               onClick={() => navigateTo("products")}

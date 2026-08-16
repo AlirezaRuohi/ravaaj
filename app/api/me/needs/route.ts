@@ -1,8 +1,10 @@
 import { NextResponse } from "next/server";
+import { WorkspaceType } from "@prisma/client";
 import { getSessionUserId } from "@/lib/auth/session";
-import { dbListNeedsForOwner, DEFAULT_NEED_TIMELINE_STEPS } from "@/lib/data/needs";
+import { dbListNeedsForWorkspace, DEFAULT_NEED_TIMELINE_STEPS } from "@/lib/data/needs";
 import { normalizeContentCategory, normalizeNeedTags, normalizeNeedUrgency } from "@/lib/content-taxonomy";
 import { getNeedSignalCountsForSlugs } from "@/lib/data/interactions";
+import { getActiveWorkspaceForUser } from "@/lib/workspaces/context";
 
 export const dynamic = "force-dynamic";
 
@@ -68,7 +70,8 @@ export async function GET() {
     // This read intentionally uses the schema-compatible needs path. Prisma's
     // default findMany selects every model column and can take the whole
     // dashboard down when production is one migration behind.
-    const rows = await dbListNeedsForOwner(userId);
+    const activeMembership = await getActiveWorkspaceForUser(userId);
+    const rows = await dbListNeedsForWorkspace(activeMembership.workspace.id, activeMembership.workspace.type === WorkspaceType.personal ? userId : null);
 
     let signals = new Map<string, { support: number; follow: number; tester: number; willingToPay: number }>();
     let degraded = false;

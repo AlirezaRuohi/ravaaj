@@ -6,6 +6,7 @@ export type MediaOwnerPolicyInput = {
   userId?: string;
   canonicalOwnerId?: string;
   ownerUserId?: string | null;
+  canManageOwner?: boolean;
   status?: string | null;
   found?: boolean;
 };
@@ -65,7 +66,7 @@ export function decideUserMediaOwnerAccess(
     return { ok: true, canAttach: true, canonicalOwnerId: input.userId };
   }
 
-  if (input.ownerUserId !== input.userId) {
+  if (input.ownerUserId !== input.userId && !input.canManageOwner) {
     return {
       ok: false,
       status: 403,

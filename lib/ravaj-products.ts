@@ -104,6 +104,8 @@ export type ProductDetail = {
     products: string;
     responseRate: string;
     responseTime: string;
+    profileSlug?: string;
+    organizationType?: string;
   };
   gallery: ProductImage[];
   /** ویدیوی محصول (آپلودی یا لینک) — در گالری کنار تصاویر نمایش داده می‌شود. */

@@ -122,6 +122,8 @@ export type NeedDetail = {
   summary: string;
   author: string;
   authorAvatar?: string | null;
+  authorSlug?: string | null;
+  authorOrganizationType?: string | null;
   cover?: string | null;
   rank: string;
   supportCount: number;
@@ -1590,17 +1592,17 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
         tone: "emerald",
       },
       {
-        label: "پرداخت‌کننده",
+        label: "حاضر به پرداخت",
         value: paidUsers,
-        hint: "افرادی که پول پرداخت کرده‌اند",
+        hint: "سیگنال تقاضا، بدون انتقال وجه",
         icon: "card",
         tone: "orange",
       },
       {
-        label: "مبلغ جمع‌آوری‌شده",
-        value: collectedAmount,
+        label: "پرداخت واقعی",
+        value: 0,
         suffix: "تومان",
-        hint: "مجموع پرداخت‌های دریافت‌شده",
+        hint: "پرداخت واقعی فقط در همراهی انجام می‌شود",
         icon: "bar",
         tone: "amber",
       },
@@ -1778,11 +1780,26 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
       .catch(() => {});
   };
 
-  const goToNeedPayment = (amount: number) => {
-    if (need.ownerPreview) return;
-    const finalAmount = Math.max(10000, Math.round(amount) || need.expectedPrice);
-    const title = `همراهی نیاز: ${need.title}`;
-    window.location.href = `/payment/gateway?amount=${encodeURIComponent(formatToman(finalAmount))}&title=${encodeURIComponent(title)}&need=${encodeURIComponent(slug ?? "")}`;
+  const submitWillingToPay = async (amount: number) => {
+    if (need.ownerPreview || !slug) return;
+    if (!interaction.loggedIn) {
+      window.location.href = `/auth2?next=${encodeURIComponent(window.location.pathname + window.location.search + window.location.hash)}`;
+      return;
+    }
+    const finalAmount = Math.max(10_000, Math.round(amount) || need.expectedPrice || 50_000);
+    try {
+      const response = await fetch(`/api/needs/${encodeURIComponent(slug)}/willing-to-pay`, {
+        method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ active: true, amount: finalAmount }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.message || "ثبت تمایل به پرداخت ناموفق بود.");
+      setIsPayer(true);
+      setNeed((current) => ({ ...current, payers: typeof data.count === "number" ? data.count : current.payers, collectedAmount: 0 }));
+      setPayOpen(false);
+    } catch (cause) {
+      alert(cause instanceof Error ? cause.message : "ثبت تمایل به پرداخت ناموفق بود.");
+    }
   };
 
   // بارگذاری گفت‌وگوهای واقعی این نیاز از DB (در ابتدای صفحه)
@@ -2076,7 +2093,7 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
                       }}
                       className="w-full"
                     >
-                      {isPayer ? "پرداختت ثبت شده" : "حاضرم هزینه بدهم"}
+                      {isPayer ? "تمایل به پرداخت ثبت شد" : "حاضرم هزینه بدهم"}
                     </AnimatedButton>
                   </div>
                   <p className="mt-3 text-center text-[11px] font-bold leading-6 text-slate-400">
@@ -2412,13 +2429,13 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
             </SectionCard>
 
   <SectionCard
-              title="تحلیل پرداخت‌های ثبت‌شده"
+              title="تحلیل تمایل به پرداخت"
               delay={200}
               headerAction={
                 <span className="inline-flex h-9 shrink-0 items-center justify-center gap-1 rounded-full border border-violet-200 bg-violet-50 px-2.5 text-[11px] font-black leading-none text-violet-700 sm:h-auto sm:gap-2 sm:px-3 sm:py-2 sm:text-xs">
                   <Icon name="users" className="h-4 w-4" />
                   <span className="safe-number sm:hidden">{payerCount} نفر</span>
-                  <span className="safe-line hidden sm:inline">{payerCount} پرداخت‌کننده</span>
+                  <span className="safe-line hidden sm:inline">{payerCount} حاضر به پرداخت</span>
                 </span>
               }
             >
@@ -2426,7 +2443,7 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
                 <div className="rounded-[1.1rem] border border-orange-100 bg-orange-50/[0.45] p-3 sm:rounded-[1.35rem] sm:p-4">
                   <div className="mb-3 flex items-center justify-between gap-3">
                     <p className="safe-line text-xs font-black text-orange-600">
-                      مبلغ جمع‌آوری‌شده
+                      انتقال وجه روی نیاز
                     </p>
                     <span className="grid h-9 w-9 place-items-center rounded-2xl bg-white text-orange-600 ring-1 ring-orange-100">
                       <Icon name="wallet" className="h-[18px] w-[18px]" />
@@ -2434,10 +2451,10 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
                   </div>
                   <div className="flex items-end gap-2">
                     <p className="safe-number text-2xl font-black tracking-[-0.04em] text-[#18133D] sm:text-3xl">
-                      {formatNumber(collectedAmount)}
+                      ۰
                     </p>
                     <span className="safe-line pb-1 text-xs font-extrabold text-slate-500">
-                      تومان
+                      تومان — پرداخت فقط در همراهی
                     </span>
                   </div>
                 </div>
@@ -2948,8 +2965,8 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
           <div className="w-full max-w-md rounded-[1.75rem] border border-violet-100 bg-white p-5 shadow-[0_30px_90px_rgba(76,29,149,0.18)] sm:p-6" onClick={(e) => e.stopPropagation()}>
             <div className="mb-4 flex items-start justify-between gap-3">
               <div>
-                <h3 className="text-lg font-black text-[#18133D]">مبلغ همراهی را مشخص کن</h3>
-                <p className="mt-1 text-xs font-bold leading-6 text-slate-500">مبلغی را که حاضری برای ساخت این نیاز بپردازی وارد کن؛ در مرحله بعد جزئیات پرداخت را بررسی می‌کنی.</p>
+                <h3 className="text-lg font-black text-[#18133D]">مبلغ تقریبی را مشخص کن</h3>
+                <p className="mt-1 text-xs font-bold leading-6 text-slate-500">مبلغی را که در صورت ساخته‌شدن این راه‌حل حاضر به پرداخت هستی ثبت کن. این فقط سیگنال تقاضاست و هیچ وجهی منتقل نمی‌شود.</p>
               </div>
               <button
                 type="button"
@@ -2986,17 +3003,17 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
               ))}
             </div>
 
-            <p className="mt-3 text-[11px] font-bold text-slate-400">حداقل مبلغ قابل ثبت ۱۰٬۰۰۰ تومان است.</p>
+            <p className="mt-3 text-[11px] font-bold text-slate-400">حداقل مبلغ سیگنال ۱۰٬۰۰۰ تومان است؛ این ثبت، پرداخت یا تعهد مالی نیست.</p>
 
             <div className="mt-5 flex gap-2">
               <button
                 type="button"
-                onClick={() => goToNeedPayment(Number(payAmount))}
+                onClick={() => void submitWillingToPay(Number(payAmount))}
                 disabled={!payAmount || Number(payAmount) < 10000}
                 className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-2xl bg-gradient-to-l from-violet-700 to-violet-500 px-4 text-sm font-black text-white transition hover:-translate-y-0.5 disabled:opacity-50"
               >
                 <Icon name="wallet" className="h-4 w-4" />
-                ادامه به پرداخت
+                ثبت تمایل به پرداخت
               </button>
               <button type="button" onClick={() => setPayOpen(false)} className="inline-flex h-12 items-center justify-center rounded-2xl bg-slate-100 px-5 text-sm font-black text-slate-600 transition hover:bg-slate-200">
                 انصراف

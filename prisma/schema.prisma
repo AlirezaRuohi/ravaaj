@@ -58,9 +58,69 @@ enum PaymentMethod {
 }
 
 enum PaymentPurpose {
+  // Deprecated for new flows. Existing rows are kept for migration compatibility.
   need_support
   campaign_support
   wallet_topup
+  promotion_purchase
+  subscription_payment
+  b2b_purchase
+}
+
+enum WorkspaceType {
+  personal
+  organization
+}
+
+enum WorkspaceStatus {
+  active
+  suspended
+  archived
+}
+
+enum WorkspaceMemberRole {
+  owner
+  admin
+  content
+  finance
+}
+
+enum OrganizationType {
+  startup
+  company
+  brand
+  team
+  other
+}
+
+enum VerificationStatus {
+  unverified
+  pending
+  verified
+  rejected
+}
+
+enum PromotionStatus {
+  draft
+  pending_payment
+  scheduled
+  active
+  completed
+  canceled
+  failed
+}
+
+enum SubscriptionStatus {
+  trialing
+  active
+  past_due
+  canceled
+  expired
+}
+
+enum BillingCycle {
+  monthly
+  yearly
 }
 
 enum WalletBucket {
@@ -147,8 +207,174 @@ model User {
   walletTransactions   WalletTransaction[]
   walletReservations   WalletReservation[]
 
+  // V2 ownership: a human identity can own or belong to multiple workspaces.
+  createdWorkspaces      Workspace[]       @relation("WorkspaceCreatedBy")
+  workspaceMemberships   WorkspaceMember[]
+  workspaceInvitesSent   WorkspaceInvite[] @relation("WorkspaceInviteSender")
+  productsCreated        Product[]         @relation("ProductCreatedBy")
+  needsCreated           Need[]            @relation("NeedCreatedBy")
+  campaignsCreated       Campaign[]        @relation("CampaignCreatedBy")
+  promotionOrdersCreated PromotionOrder[]  @relation("PromotionOrderCreatedBy")
+  analyticsEvents        AnalyticsEvent[]
+  b2bPurchasesCreated    B2BPurchase[]     @relation("B2BPurchaseCreatedBy")
+  needDemandSignals      NeedDemandSignal[]
+  followedWorkspaces      WorkspaceFollower[]
+
   @@index([mergedIntoUserId])
   @@map("users")
+}
+
+
+// ─── Workspaces / business identities ────────────────────────────────────────
+// Users are human identities. Public/commercial ownership lives on Workspace,
+// which can represent the user's personal identity or an organization.
+model Workspace {
+  id              String          @id @default(cuid())
+  type            WorkspaceType
+  displayName     String
+  slug            String          @unique
+  avatar          String?
+  bio             String?
+  websiteUrl      String?
+  status          WorkspaceStatus @default(active)
+  createdByUserId String?
+  createdBy       User?           @relation("WorkspaceCreatedBy", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  members          WorkspaceMember[]
+  invites          WorkspaceInvite[]
+  organization     OrganizationProfile?
+  creatorProfile   Creator?
+  products         Product[]
+  needs            Need[]
+  campaigns        Campaign[]
+  billingProfile   BillingProfile?
+  payoutAccounts   PayoutAccount[]
+  subscriptions    Subscription[]
+  promotionOrders  PromotionOrder[]
+  analyticsEvents  AnalyticsEvent[]
+  mediaAssets      MediaAsset[]
+  billedPayments   Payment[]      @relation("PaymentBillingWorkspace")
+  b2bPurchases     B2BPurchase[]
+  followers        WorkspaceFollower[]
+
+  @@index([type, status, createdAt])
+  @@index([createdByUserId])
+  @@map("workspaces")
+}
+
+model WorkspaceMember {
+  id          String              @id @default(cuid())
+  workspaceId String
+  workspace   Workspace           @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role        WorkspaceMemberRole @default(content)
+  status      String              @default("active")
+  joinedAt    DateTime            @default(now())
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+
+  @@unique([workspaceId, userId])
+  @@index([userId, status])
+  @@map("workspace_members")
+}
+
+model WorkspaceFollower {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt   DateTime  @default(now())
+
+  @@unique([workspaceId, userId])
+  @@index([userId, createdAt])
+  @@index([workspaceId, createdAt])
+  @@map("workspace_followers")
+}
+
+model WorkspaceInvite {
+  id              String              @id @default(cuid())
+  workspaceId     String
+  workspace       Workspace           @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  invitedByUserId String
+  invitedBy       User                @relation("WorkspaceInviteSender", fields: [invitedByUserId], references: [id], onDelete: Cascade)
+  email           String?
+  phone           String?
+  role            WorkspaceMemberRole @default(content)
+  tokenHash       String              @unique
+  status          String              @default("pending")
+  expiresAt       DateTime
+  acceptedAt      DateTime?
+  createdAt       DateTime            @default(now())
+
+  @@index([workspaceId, status, createdAt])
+  @@index([email, status])
+  @@index([phone, status])
+  @@map("workspace_invites")
+}
+
+model OrganizationProfile {
+  id                 String             @id @default(cuid())
+  workspaceId        String             @unique
+  workspace          Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  organizationType   OrganizationType
+  legalStatus        String?
+  legalName          String?
+  registrationNumber String?
+  nationalId         String?
+  economicCode       String?
+  industry           String?
+  city               String?
+  verificationStatus VerificationStatus @default(unverified)
+  verifiedAt         DateTime?
+  metadata           Json?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  @@index([organizationType, verificationStatus])
+  @@map("organization_profiles")
+}
+
+model BillingProfile {
+  id                 String    @id @default(cuid())
+  workspaceId        String    @unique
+  workspace          Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  legalName          String?
+  registrationNumber String?
+  nationalId         String?
+  economicCode       String?
+  billingAddress     String?
+  financeEmail       String?
+  metadata           Json?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  @@map("billing_profiles")
+}
+
+model PayoutAccount {
+  id            String             @id @default(cuid())
+  workspaceId   String
+  workspace     Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  holderType    String             @default("person")
+  holderName    String
+  iban          String
+  status        VerificationStatus @default(unverified)
+  isDefault     Boolean            @default(false)
+  verifiedAt    DateTime?
+  metadata      Json?
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+
+  settlements CampaignSettlement[]
+
+  @@unique([workspaceId, iban])
+  @@index([workspaceId, isDefault])
+  @@index([status, createdAt])
+  @@map("payout_accounts")
 }
 
 
@@ -399,8 +625,11 @@ model EntityInteraction {
 
 model Creator {
   id           String    @id @default(cuid())
-  userId       String    @unique
-  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // Legacy user relation is retained during the workspace migration.
+  userId       String?   @unique
+  user         User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspaceId  String?   @unique
+  workspace    Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   brandName    String
   bio          String?
   websiteUrl   String?
@@ -448,20 +677,28 @@ model Product {
   saveCount     Int @default(0)
   followCount   Int @default(0)
 
-  creatorId   String?
-  creator     User?   @relation(fields: [creatorId], references: [id], onDelete: SetNull)
-  creatorName String?
+  // creatorId remains as a compatibility pointer to the historical human owner.
+  creatorId       String?
+  creator         User?      @relation(fields: [creatorId], references: [id], onDelete: SetNull)
+  creatorName     String?
+  ownerWorkspaceId String?
+  ownerWorkspace   Workspace? @relation(fields: [ownerWorkspaceId], references: [id], onDelete: SetNull)
+  createdByUserId  String?
+  createdBy        User?      @relation("ProductCreatedBy", fields: [createdByUserId], references: [id], onDelete: SetNull)
 
   metadata    Json?
   publishedAt DateTime?
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
-  discussions Discussion[]
-  reactions   Reaction[]
-  campaigns   Campaign[]
+  discussions     Discussion[]
+  reactions       Reaction[]
+  campaigns       Campaign[]
+  promotionOrders PromotionOrder[]
 
   @@index([status])
+  @@index([ownerWorkspaceId, status, updatedAt])
+  @@index([createdByUserId, createdAt])
   @@map("products")
 }
 
@@ -560,8 +797,12 @@ model Need {
   demoUrl        String?
   readinessScore Int?
 
-  authorUserId String?
-  author       User?   @relation(fields: [authorUserId], references: [id], onDelete: SetNull)
+  authorUserId    String?
+  author          User?      @relation(fields: [authorUserId], references: [id], onDelete: SetNull)
+  ownerWorkspaceId String?
+  ownerWorkspace   Workspace? @relation(fields: [ownerWorkspaceId], references: [id], onDelete: SetNull)
+  createdByUserId  String?
+  createdBy        User?      @relation("NeedCreatedBy", fields: [createdByUserId], references: [id], onDelete: SetNull)
 
   wantsCount        Int @default(0)
   testersCount      Int @default(0)
@@ -578,10 +819,30 @@ model Need {
   discussions Discussion[]
   campaigns   Campaign[]
   payments    Payment[]
+  demandSignals NeedDemandSignal[]
 
   @@index([status])
   @@index([contentKind, status, updatedAt])
+  @@index([ownerWorkspaceId, status, updatedAt])
+  @@index([createdByUserId, createdAt])
   @@map("needs")
+}
+
+model NeedDemandSignal {
+  id        String   @id @default(cuid())
+  needId    String
+  need      Need     @relation(fields: [needId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      String   @default("willing_to_pay")
+  amount    Int?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([needId, userId, type])
+  @@index([needId, type, createdAt])
+  @@index([userId, createdAt])
+  @@map("need_demand_signals")
 }
 
 // ─── Campaigns (همراهی) ──────────────────────────────────────────────────────
@@ -596,8 +857,12 @@ model Campaign {
   status      ReviewStatus @default(pending_review)
   riskLevel   RiskLevel    @default(low)
 
-  creatorId String?
-  creator   User?    @relation(fields: [creatorId], references: [id], onDelete: SetNull)
+  creatorId        String?
+  creator          User?      @relation(fields: [creatorId], references: [id], onDelete: SetNull)
+  ownerWorkspaceId String?
+  ownerWorkspace   Workspace? @relation(fields: [ownerWorkspaceId], references: [id], onDelete: SetNull)
+  createdByUserId  String?
+  createdBy        User?      @relation("CampaignCreatedBy", fields: [createdByUserId], references: [id], onDelete: SetNull)
   productId String?
   product   Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
   needId    String?
@@ -617,7 +882,12 @@ model Campaign {
   targetAmount      Int?
   currentAmount     Int       @default(0)
   supporterCount    Int       @default(0)
+  // feePercent is retained while old deployments migrate. New financial logic
+  // snapshots immutable basis-points + policy version per campaign.
   feePercent        Float     @default(0)
+  platformFeeBps    Int       @default(0)
+  feePolicyVersion  String?
+  feeAcceptedAt     DateTime?
   platformFeeAmount Int       @default(0)
   creatorNetAmount  Int       @default(0)
   paymentEnabled    Boolean   @default(false)
@@ -648,6 +918,8 @@ model Campaign {
   @@index([scheduledPublishAt])
   @@index([productId])
   @@index([needId])
+  @@index([ownerWorkspaceId, lifecycleStatus, updatedAt])
+  @@index([createdByUserId, createdAt])
   @@map("campaigns")
 }
 
@@ -742,6 +1014,8 @@ model CampaignSettlement {
   refundedShippingAmount Int       @default(0)
   paidAmount             Int       @default(0)
   recoveryAmount         Int       @default(0)
+  payoutAccountId        String?
+  payoutAccount          PayoutAccount? @relation(fields: [payoutAccountId], references: [id], onDelete: SetNull)
   destinationIban        String?
   destinationAccountHolder String?
   payoutReference        String?
@@ -754,6 +1028,7 @@ model CampaignSettlement {
   updatedAt      DateTime  @updatedAt
 
   @@index([status, eligibleAt])
+  @@index([payoutAccountId])
   @@map("campaign_settlements")
 }
 
@@ -861,8 +1136,10 @@ model Payment {
   gatewayRef     String?
   idempotencyKey String?       @unique
 
-  userId     String?
-  user       User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
+  userId             String?
+  user               User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
+  billingWorkspaceId String?
+  billingWorkspace   Workspace?  @relation("PaymentBillingWorkspace", fields: [billingWorkspaceId], references: [id], onDelete: SetNull)
   campaignId String?
   campaign   Campaign?       @relation(fields: [campaignId], references: [id], onDelete: Restrict)
   needId     String?
@@ -878,8 +1155,11 @@ model Payment {
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 
-  campaignOrder CampaignOrder?
-  allocations   PaymentAllocation[]
+  campaignOrder        CampaignOrder?
+  promotionOrder       PromotionOrder?
+  subscriptionPayment  SubscriptionPayment?
+  b2bPurchase          B2BPurchase?
+  allocations          PaymentAllocation[]
   walletTransactions WalletTransaction[]
   walletReservation  WalletReservation?
   gatewayEvents      PaymentGatewayEvent[]
@@ -887,6 +1167,7 @@ model Payment {
   @@index([status])
   @@index([campaignId, status])
   @@index([needId, status])
+  @@index([billingWorkspaceId, purpose, createdAt])
   @@index([gatewayId, createdAt])
   @@map("payments")
 }
@@ -922,6 +1203,172 @@ model PaymentAllocation {
   @@unique([paymentId, source])
   @@index([paymentId])
   @@map("payment_allocations")
+}
+
+
+// ─── Revenue engine ──────────────────────────────────────────────────────────
+
+model PromotionPackage {
+  id           String   @id @default(cuid())
+  key          String   @unique
+  title        String
+  description  String?
+  placement    String
+  durationDays Int
+  price        Int
+  currency     String   @default("IRT")
+  active       Boolean  @default(true)
+  sortOrder    Int      @default(0)
+  metadata     Json?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  orders PromotionOrder[]
+
+  @@index([active, sortOrder])
+  @@map("promotion_packages")
+}
+
+model PromotionOrder {
+  id              String          @id @default(cuid())
+  workspaceId     String
+  workspace       Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  productId       String
+  product         Product         @relation(fields: [productId], references: [id], onDelete: Restrict)
+  packageId       String
+  package         PromotionPackage @relation(fields: [packageId], references: [id], onDelete: Restrict)
+  paymentId       String?         @unique
+  payment         Payment?        @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+  createdByUserId String
+  createdBy       User            @relation("PromotionOrderCreatedBy", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  status          PromotionStatus @default(draft)
+  price           Int
+  currency        String          @default("IRT")
+  startAt         DateTime?
+  endAt           DateTime?
+  impressions     Int             @default(0)
+  clicks          Int             @default(0)
+  metadata        Json?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  @@index([workspaceId, status, createdAt])
+  @@index([productId, status, startAt, endAt])
+  @@map("promotion_orders")
+}
+
+model Plan {
+  id           String   @id @default(cuid())
+  key          String   @unique
+  name         String
+  description  String?
+  monthlyPrice Int      @default(0)
+  yearlyPrice  Int      @default(0)
+  currency     String   @default("IRT")
+  active       Boolean  @default(true)
+  entitlements Json
+  sortOrder    Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  subscriptions Subscription[]
+
+  @@index([active, sortOrder])
+  @@map("plans")
+}
+
+model Subscription {
+  id                 String             @id @default(cuid())
+  workspaceId        String
+  workspace          Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  planId             String
+  plan               Plan               @relation(fields: [planId], references: [id], onDelete: Restrict)
+  status             SubscriptionStatus @default(active)
+  billingCycle       BillingCycle       @default(monthly)
+  currentPeriodStart DateTime
+  currentPeriodEnd   DateTime
+  cancelAtPeriodEnd  Boolean            @default(false)
+  providerReference  String?
+  metadata           Json?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  payments SubscriptionPayment[]
+
+  @@index([workspaceId, status, currentPeriodEnd])
+  @@index([planId, status])
+  @@map("subscriptions")
+}
+
+model SubscriptionPayment {
+  id             String       @id @default(cuid())
+  subscriptionId String
+  subscription   Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  paymentId      String       @unique
+  payment        Payment      @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  periodStart    DateTime
+  periodEnd      DateTime
+  createdAt      DateTime     @default(now())
+
+  @@index([subscriptionId, createdAt])
+  @@map("subscription_payments")
+}
+
+model B2BInsightProduct {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  title       String
+  description String?
+  price       Int
+  currency    String   @default("IRT")
+  status      String   @default("draft")
+  data        Json?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  purchases B2BPurchase[]
+
+  @@index([status, createdAt])
+  @@map("b2b_insight_products")
+}
+
+model B2BPurchase {
+  id               String            @id @default(cuid())
+  workspaceId      String
+  workspace        Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  insightProductId String
+  insightProduct   B2BInsightProduct @relation(fields: [insightProductId], references: [id], onDelete: Restrict)
+  paymentId        String            @unique
+  payment          Payment           @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  createdByUserId  String
+  createdBy        User              @relation("B2BPurchaseCreatedBy", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  accessExpiresAt  DateTime?
+  createdAt        DateTime          @default(now())
+
+  @@index([workspaceId, createdAt])
+  @@map("b2b_purchases")
+}
+
+model AnalyticsEvent {
+  id           String    @id @default(cuid())
+  workspaceId  String?
+  workspace    Workspace? @relation(fields: [workspaceId], references: [id], onDelete: SetNull)
+  actorUserId  String?
+  actor        User?      @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+  eventType    String
+  entityType   String?
+  entityId     String?
+  entitySlug   String?
+  source       String?
+  sessionKey   String?
+  metadata     Json?
+  createdAt    DateTime   @default(now())
+
+  @@index([workspaceId, eventType, createdAt])
+  @@index([entityType, entityId, eventType, createdAt])
+  @@index([entityType, entitySlug, eventType, createdAt])
+  @@index([actorUserId, createdAt])
+  @@map("analytics_events")
 }
 
 // Gateway registry. Provider secrets remain in environment variables; the DB
@@ -1177,7 +1624,9 @@ model MediaAsset {
   uploadSessionId  String?  @unique
   uploadSession    MediaUploadSession? @relation(fields: [uploadSessionId], references: [id], onDelete: SetNull)
   uploaderUserId   String?
-  uploader         User?    @relation(fields: [uploaderUserId], references: [id], onDelete: SetNull)
+  uploader         User?      @relation(fields: [uploaderUserId], references: [id], onDelete: SetNull)
+  workspaceId      String?
+  workspace        Workspace? @relation(fields: [workspaceId], references: [id], onDelete: SetNull)
   ownerType        String
   ownerId          String
   assetType        String
@@ -1211,6 +1660,7 @@ model MediaAsset {
   updatedAt        DateTime @updatedAt
 
   @@index([ownerType, ownerId])
+  @@index([workspaceId, createdAt])
   @@index([uploaderUserId, createdAt])
   @@index([reviewStatus, riskLevel, createdAt])
   @@index([storageAccess, deletedAt])

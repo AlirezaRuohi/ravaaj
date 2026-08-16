@@ -26,6 +26,10 @@ export type GatewayInitialParams = {
   campaign?: string;
   reward?: string;
   need?: string;
+  promotion?: string;
+  plan?: string;
+  cycle?: string;
+  insight?: string;
   purpose?: string;
   attempt?: string;
 };
@@ -48,15 +52,24 @@ export default function GatewayClient({ initialParams }: { initialParams: Gatewa
   const rewardId = initialParams.reward || "";
   const needSlug = initialParams.need || "";
   const purpose = initialParams.purpose || "";
+  const promotionOrderId = initialParams.promotion || "";
+  const planKey = initialParams.plan || "";
+  const billingCycle = initialParams.cycle === "yearly" ? "yearly" : "monthly";
+  const insightSlug = initialParams.insight || "";
+  const isPromotionPurchase = purpose === "promotion_purchase" && Boolean(promotionOrderId);
+  const isSubscriptionPurchase = purpose === "subscription_payment" && Boolean(planKey);
+  const isB2BPurchase = purpose === "b2b_purchase" && Boolean(insightSlug);
+  const isRevenuePurchase = isPromotionPurchase || isSubscriptionPurchase || isB2BPurchase;
   const topupAttempt = initialParams.attempt || "";
-  const amount = initialParams.amount || (campaignSlug ? "" : "۵۲۰,۰۰۰ تومان");
-  const title = initialParams.title || (campaignSlug ? "" : "پرداخت سفارش رواج");
+  const amount = initialParams.amount || (campaignSlug || isRevenuePurchase ? "" : "۵۲۰,۰۰۰ تومان");
+  const title = initialParams.title || (campaignSlug || isRevenuePurchase ? "" : "پرداخت سفارش رواج");
   const orderReference = initialParams.order || "";
   const isWalletTopup = purpose === "wallet_topup";
-  const invalidTarget = !campaignSlug && !needSlug && !isWalletTopup;
+  const invalidTarget = !campaignSlug && !needSlug && !isWalletTopup && !isRevenuePurchase;
   const [verifiedAmount, setVerifiedAmount] = useState(amount);
   const [verifiedTitle, setVerifiedTitle] = useState(title);
   const [loading, setLoading] = useState<"" | "success" | "failed">("");
+  const [revenueCheckoutLoading, setRevenueCheckoutLoading] = useState(isRevenuePurchase);
   const [privacyMode, setPrivacyMode] = useState<"public" | "display_name" | "anonymous">("anonymous");
   const [hideAmount, setHideAmount] = useState(false);
   const [publicDisplayName, setPublicDisplayName] = useState("");
@@ -73,15 +86,15 @@ export default function GatewayClient({ initialParams }: { initialParams: Gatewa
   const [addressModalOpen, setAddressModalOpen] = useState(false);
   const [savedAddresses, setSavedAddresses] = useState<SavedAddress[]>([]);
   const [rewardInfo, setRewardInfo] = useState<{ title: string; kind: string; requiresShipping: boolean; addressRequired: boolean; deliveryEstimate?: string | null; isOpenSupport?: boolean; amountEditable?: false; baseAmount?: number; shippingCost?: number; perUserLimit?: number | null; pickupInstructions?: string | null } | null>(null);
-  const [error, setError] = useState(() => invalidTarget ? "پرداخت فقط از صفحه یک نیاز یا همراهی قابل شروع است." : "");
+  const [error, setError] = useState(() => invalidTarget ? "هدف پرداخت معتبر نیست. پرداخت را از مسیر اصلی همان خدمت شروع کن." : "");
   const [gateways, setGateways] = useState<Array<{ key: string; displayName: string; description: string | null; brand: string | null; mode?: "sandbox" | "live" }>>([]);
   const [gatewayError, setGatewayError] = useState("");
   const [selectedGateway, setSelectedGateway] = useState("");
   const [gatewaysLoading, setGatewaysLoading] = useState(!invalidTarget);
   const [useWallet, setUseWallet] = useState(false);
-  const [walletAllowed, setWalletAllowed] = useState(!campaignSlug);
+  const [walletAllowed, setWalletAllowed] = useState(!campaignSlug && !isRevenuePurchase);
   const [wallet, setWallet] = useState<{ cashBalance: number; bonusBalance: number; reservedCash: number; reservedBonus: number; availableTotal: number } | null>(null);
-  const [walletLoading, setWalletLoading] = useState(!invalidTarget);
+  const [walletLoading, setWalletLoading] = useState(!invalidTarget && !isRevenuePurchase);
   const retryableAttempt = useRef<{ decision: "success" | "failed"; key: string; payload: string } | null>(null);
 
   useEffect(() => {
@@ -102,7 +115,11 @@ export default function GatewayClient({ initialParams }: { initialParams: Gatewa
   }, [campaignSlug, invalidTarget]);
 
   useEffect(() => {
-    if (invalidTarget) return;
+    if (invalidTarget || isRevenuePurchase) {
+      setWalletLoading(false);
+      setWalletAllowed(false);
+      return;
+    }
     const controller = new AbortController();
     fetch("/api/me/wallet", { credentials: "include", cache: "no-store", signal: controller.signal })
       .then(async (response) => {
@@ -113,7 +130,35 @@ export default function GatewayClient({ initialParams }: { initialParams: Gatewa
       .catch(() => {})
       .finally(() => { if (!controller.signal.aborted) setWalletLoading(false); });
     return () => controller.abort();
-  }, [invalidTarget]);
+  }, [invalidTarget, isRevenuePurchase]);
+
+  useEffect(() => {
+    if (!isRevenuePurchase) {
+      setRevenueCheckoutLoading(false);
+      return;
+    }
+    setRevenueCheckoutLoading(true);
+    setVerifiedAmount("");
+    setVerifiedTitle("");
+    setError("");
+    const query = new URLSearchParams({ purpose });
+    if (promotionOrderId) query.set("promotion", promotionOrderId);
+    if (planKey) { query.set("plan", planKey); query.set("cycle", billingCycle); }
+    if (insightSlug) query.set("insight", insightSlug);
+    const controller = new AbortController();
+    fetch(`/api/me/revenue/checkout?${query.toString()}`, { credentials: "include", cache: "no-store", signal: controller.signal })
+      .then(async (response) => {
+        const data = await readJsonResponse(response);
+        if (!response.ok) throw new Error(typeof data.message === "string" ? data.message : "اطلاعات خرید دریافت نشد.");
+        if (typeof data.amount === "number") setVerifiedAmount(`${data.amount.toLocaleString("fa-IR")} تومان`);
+        if (typeof data.title === "string") setVerifiedTitle(data.title);
+        setWalletAllowed(false);
+        setUseWallet(false);
+      })
+      .catch((cause) => { if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : "اطلاعات خرید دریافت نشد."); })
+      .finally(() => { if (!controller.signal.aborted) setRevenueCheckoutLoading(false); });
+    return () => controller.abort();
+  }, [billingCycle, insightSlug, isRevenuePurchase, planKey, promotionOrderId, purpose]);
 
   useEffect(() => {
     if (!campaignSlug || !rewardId) return;
@@ -150,10 +195,11 @@ export default function GatewayClient({ initialParams }: { initialParams: Gatewa
 
   const totalAmountNumber = Number(verifiedAmount.replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit))).replace(/\D/g, "")) || 0;
   const walletPlan = planWalletPayment(totalAmountNumber, wallet ?? { cashBalance: 0, bonusBalance: 0, reservedCash: 0, reservedBonus: 0 }, useWallet && walletAllowed && !isWalletTopup);
-  const successNeedsGateway = isWalletTopup || walletPlan.gatewayAmount > 0;
+  const successNeedsGateway = isRevenuePurchase || isWalletTopup || walletPlan.gatewayAmount > 0;
   const walletHasBalance = !walletLoading && Number(wallet?.availableTotal ?? 0) > 0;
   const showWalletSection = !isWalletTopup && walletAllowed && walletHasBalance;
   const campaignCheckoutLoading = Boolean(campaignSlug && rewardId && !rewardInfo && !error);
+  const checkoutLoading = campaignCheckoutLoading || revenueCheckoutLoading;
 
   function applySavedAddress(address: SavedAddress) {
     setAddressMode("saved");
@@ -182,7 +228,9 @@ export default function GatewayClient({ initialParams }: { initialParams: Gatewa
   }
 
   async function pay(decision: "success" | "failed") {
-    if (invalidTarget) { setError("پرداخت فقط از صفحه یک نیاز یا همراهی قابل شروع است."); return; }
+    if (revenueCheckoutLoading) { setError("اطلاعات خرید هنوز از سرور تأیید نشده است؛ چند لحظه صبر کن."); return; }
+    if (isRevenuePurchase && totalAmountNumber <= 0) { setError("مبلغ این خرید روی سرور معتبر نیست."); return; }
+    if (invalidTarget) { setError("هدف پرداخت معتبر نیست. پرداخت را از مسیر اصلی همان خدمت شروع کن."); return; }
     if (campaignSlug && rewardId && !rewardInfo) { setError("مبلغ این سطح همراهی هنوز از سرور دریافت نشده است؛ چند لحظه دیگر دوباره تلاش کن."); return; }
     const decisionNeedsGateway = decision === "failed" || successNeedsGateway;
     if (decisionNeedsGateway && !selectedGateway) { setError("برای بخش بانکی پرداخت، یک درگاه انتخاب کن."); return; }
@@ -194,7 +242,7 @@ export default function GatewayClient({ initialParams }: { initialParams: Gatewa
       const normalizedPostal = postalCode.replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit))).replace(/\D/g, "");
       if (normalizedPostal.length !== 10) { setError("کد پستی ۱۰ رقمی برای ارسال پستی الزامی است."); return; }
     }
-    const payload = JSON.stringify({ decision, attemptToken: topupAttempt || undefined, purpose: isWalletTopup ? "wallet_topup" : undefined, useWallet: useWallet && walletAllowed && !isWalletTopup, gatewayKey: selectedGateway || undefined, amountLabel: verifiedAmount, title: verifiedTitle, orderReference, campaignSlug, rewardId, needSlug, privacyMode, hideAmount, publicDisplayName, recipientName, recipientPhone, shippingProvince, shippingCity, shippingAddress, postalCode, saveShippingAddress, savedAddressId: addressMode === "saved" ? selectedSavedAddressId : undefined, addressLabel });
+    const payload = JSON.stringify({ decision, attemptToken: topupAttempt || undefined, purpose: isWalletTopup || isRevenuePurchase ? purpose : undefined, promotionOrderId: promotionOrderId || undefined, planKey: planKey || undefined, billingCycle: isSubscriptionPurchase ? billingCycle : undefined, insightSlug: insightSlug || undefined, useWallet: useWallet && walletAllowed && !isWalletTopup && !isRevenuePurchase, gatewayKey: selectedGateway || undefined, amountLabel: verifiedAmount, title: verifiedTitle, orderReference, campaignSlug, rewardId, needSlug, privacyMode, hideAmount, publicDisplayName, recipientName, recipientPhone, shippingProvince, shippingCity, shippingAddress, postalCode, saveShippingAddress, savedAddressId: addressMode === "saved" ? selectedSavedAddressId : undefined, addressLabel });
     // A deliberate new decision/body gets a fresh key. Only an ambiguous network
     // retry reuses the same key, so a lost response cannot create a duplicate.
     const previous = retryableAttempt.current;
@@ -417,7 +465,7 @@ export default function GatewayClient({ initialParams }: { initialParams: Gatewa
         <button
           type="button"
           onClick={() => pay("success")}
-          disabled={loading !== "" || campaignCheckoutLoading || (successNeedsGateway && !selectedGateway) || invalidTarget}
+          disabled={loading !== "" || checkoutLoading || (successNeedsGateway && !selectedGateway) || invalidTarget}
           className="mt-4 inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-violet-700 px-5 text-sm font-black text-white transition hover:bg-violet-800 disabled:cursor-not-allowed disabled:opacity-60"
         >
           {loading === "success" ? <Loader2 className="h-5 w-5 animate-spin" /> : <CheckCircle2 className="h-5 w-5" />}

@@ -11,6 +11,7 @@ import {
 import { reconcileCampaignFinancials } from "@/lib/payments/reconciliation";
 import { decodeSlug } from "@/lib/slugify";
 import { authenticatedWriteRateLimit } from "@/lib/security/rate-limit";
+import { userCanManageOwnedEntity } from "@/lib/workspaces/service";
 
 function statusLabel(value: string) {
   return ({
@@ -43,11 +44,19 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ sl
   if (!isFulfillmentStatus(nextStatus)) {
     return NextResponse.json({ error: "وضعیت تحویل نامعتبر است." }, { status: 400 });
   }
+  const campaignAccess = await prisma.campaign.findUnique({
+    where: { slug: decodedSlug },
+    select: { creatorId: true, ownerWorkspaceId: true },
+  });
+  if (!campaignAccess) return NextResponse.json({ error: "همراهی پیدا نشد." }, { status: 404 });
+  if (!(await userCanManageOwnedEntity({ userId, ownerWorkspaceId: campaignAccess.ownerWorkspaceId, legacyOwnerUserId: campaignAccess.creatorId }))) {
+    return NextResponse.json({ error: "اجازه مدیریت سفارش‌های این همراهی را نداری." }, { status: 403 });
+  }
 
   const result = await prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`campaign-order:${orderId}`}))`;
     const order = await tx.campaignOrder.findFirst({
-      where: { id: orderId, campaign: { slug: decodedSlug, creatorId: userId } },
+      where: { id: orderId, campaign: { slug: decodedSlug } },
       include: {
         campaign: { select: { id: true, slug: true, title: true } },
         reward: { select: { title: true, kind: true, requiresShipping: true } },

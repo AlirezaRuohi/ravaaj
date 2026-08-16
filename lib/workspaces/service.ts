@@ -1,0 +1,293 @@
+import crypto from "crypto";
+import { OrganizationType, Prisma, WorkspaceMemberRole, WorkspaceType } from "@prisma/client";
+import { prisma } from "@/lib/db/prisma";
+import { normalizeIranPhone } from "@/lib/auth/phone";
+import { canManageWorkspaceContent, canManageWorkspaceFinance, canManageWorkspaceMembers, type WorkspaceSummary } from "@/lib/workspaces/types";
+
+const ORGANIZATION_TYPES = new Set<OrganizationType>([
+  OrganizationType.startup,
+  OrganizationType.company,
+  OrganizationType.brand,
+  OrganizationType.team,
+  OrganizationType.other,
+]);
+
+function clean(value: unknown, max = 160) {
+  return typeof value === "string" ? value.trim().slice(0, max) : "";
+}
+
+export function normalizeWorkspaceWebsiteUrl(value: unknown) {
+  const raw = clean(value, 300);
+  if (!raw) return null;
+  const candidate = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+  try {
+    const url = new URL(candidate);
+    if (url.protocol !== "http:" && url.protocol !== "https:") return null;
+    return url.toString().slice(0, 500);
+  } catch {
+    return null;
+  }
+}
+
+export function normalizeWorkspaceSlug(value: unknown) {
+  const normalized = clean(value, 64)
+    .toLowerCase()
+    .replace(/[‌‍‎‏]/g, "")
+    .replace(/[\s_]+/g, "-")
+    .replace(/[^\p{L}\p{N}-]+/gu, "")
+    .replace(/-{2,}/g, "-")
+    .replace(/^-+|-+$/g, "");
+  return normalized.slice(0, 48);
+}
+
+function personalWorkspaceId(userId: string) {
+  return `ws_personal_${userId}`;
+}
+
+async function uniqueWorkspaceSlug(preferred: string, fallback: string, db: Prisma.TransactionClient = prisma) {
+  const base = normalizeWorkspaceSlug(preferred) || normalizeWorkspaceSlug(fallback) || `workspace-${crypto.randomBytes(4).toString("hex")}`;
+  let slug = base;
+  let suffix = 2;
+  while (await db.workspace.findUnique({ where: { slug }, select: { id: true } })) {
+    slug = `${base.slice(0, 42)}-${suffix++}`;
+  }
+  return slug;
+}
+
+export async function ensurePersonalWorkspaceForUser(userId: string, db: Prisma.TransactionClient = prisma) {
+  const existing = await db.workspaceMember.findFirst({
+    where: { userId, status: "active", workspace: { type: WorkspaceType.personal, status: "active" } },
+    include: { workspace: { include: { organization: true } } },
+  });
+  if (existing) return existing.workspace;
+
+  const user = await db.user.findUnique({
+    where: { id: userId },
+    select: { id: true, name: true, username: true, phone: true, email: true, avatar: true, bio: true, createdAt: true },
+  });
+  if (!user) throw new Error("USER_NOT_FOUND");
+
+  const id = personalWorkspaceId(user.id);
+  const foundById = await db.workspace.findUnique({ where: { id } });
+  if (foundById) {
+    await db.workspaceMember.upsert({
+      where: { workspaceId_userId: { workspaceId: foundById.id, userId } },
+      create: { workspaceId: foundById.id, userId, role: WorkspaceMemberRole.owner },
+      update: { role: WorkspaceMemberRole.owner, status: "active" },
+    });
+    return foundById;
+  }
+
+  const displayName = clean(user.name) || clean(user.username) || clean(user.phone) || clean(user.email) || "کاربر رواج";
+  const slug = await uniqueWorkspaceSlug(user.username ?? "", `personal-${user.id}`, db);
+  return db.workspace.create({
+    data: {
+      id,
+      type: WorkspaceType.personal,
+      displayName,
+      slug,
+      avatar: user.avatar,
+      bio: user.bio,
+      createdByUserId: user.id,
+      createdAt: user.createdAt,
+      members: { create: { userId: user.id, role: WorkspaceMemberRole.owner } },
+    },
+  });
+}
+
+export async function syncPersonalWorkspaceProfile(userId: string, db: Prisma.TransactionClient = prisma) {
+  const workspace = await ensurePersonalWorkspaceForUser(userId, db);
+  const user = await db.user.findUnique({ where: { id: userId }, select: { name: true, username: true, avatar: true, bio: true } });
+  if (!user) return workspace;
+
+  let slug = workspace.slug;
+  const preferred = normalizeWorkspaceSlug(user.username);
+  if (preferred && preferred !== workspace.slug) {
+    const conflict = await db.workspace.findUnique({ where: { slug: preferred }, select: { id: true } });
+    if (!conflict || conflict.id === workspace.id) slug = preferred;
+  }
+
+  return db.workspace.update({
+    where: { id: workspace.id },
+    data: {
+      displayName: clean(user.name) || workspace.displayName,
+      slug,
+      avatar: user.avatar,
+      bio: user.bio,
+    },
+  });
+}
+
+export async function createOrganizationWorkspace(input: {
+  userId: string;
+  displayName: string;
+  slug?: string | null;
+  organizationType: OrganizationType | string;
+  websiteUrl?: string | null;
+  industry?: string | null;
+  city?: string | null;
+}, db: Prisma.TransactionClient = prisma) {
+  const displayName = clean(input.displayName, 100);
+  if (displayName.length < 2) throw new Error("نام مجموعه را کامل وارد کن.");
+  const organizationType = input.organizationType as OrganizationType;
+  if (!ORGANIZATION_TYPES.has(organizationType)) throw new Error("نوع مجموعه معتبر نیست.");
+  const user = await db.user.findUnique({ where: { id: input.userId }, select: { id: true } });
+  if (!user) throw new Error("USER_NOT_FOUND");
+  const slug = await uniqueWorkspaceSlug(input.slug ?? "", displayName.replace(/\s+/g, "-"), db);
+
+  return db.workspace.create({
+    data: {
+      type: WorkspaceType.organization,
+      displayName,
+      slug,
+      websiteUrl: normalizeWorkspaceWebsiteUrl(input.websiteUrl),
+      createdByUserId: input.userId,
+      members: { create: { userId: input.userId, role: WorkspaceMemberRole.owner } },
+      organization: {
+        create: {
+          organizationType,
+          industry: clean(input.industry, 120) || null,
+          city: clean(input.city, 80) || null,
+        },
+      },
+      creatorProfile: {
+        create: {
+          brandName: displayName,
+          status: "active",
+          verification: "unverified",
+        },
+      },
+    },
+    include: { organization: true, creatorProfile: true },
+  });
+}
+
+export async function listUserWorkspaces(userId: string): Promise<WorkspaceSummary[]> {
+  await ensurePersonalWorkspaceForUser(userId);
+  const memberships = await prisma.workspaceMember.findMany({
+    where: { userId, status: "active", workspace: { status: "active" } },
+    include: { workspace: { include: { organization: true } } },
+    orderBy: [{ role: "asc" }, { createdAt: "asc" }],
+  });
+  return memberships.map(({ role, workspace }) => ({
+    id: workspace.id,
+    type: workspace.type,
+    displayName: workspace.displayName,
+    slug: workspace.slug,
+    avatar: workspace.avatar,
+    bio: workspace.bio,
+    websiteUrl: workspace.websiteUrl,
+    role,
+    organizationType: workspace.organization?.organizationType ?? null,
+    verificationStatus: workspace.organization?.verificationStatus ?? null,
+  }));
+}
+
+export async function getWorkspaceMembership(userId: string, workspaceId: string) {
+  return prisma.workspaceMember.findUnique({
+    where: { workspaceId_userId: { workspaceId, userId } },
+    include: { workspace: { include: { organization: true, creatorProfile: true } } },
+  });
+}
+
+export async function resolveWorkspaceForUser(userId: string, requestedWorkspaceId?: string | null) {
+  await ensurePersonalWorkspaceForUser(userId);
+  if (requestedWorkspaceId) {
+    const membership = await getWorkspaceMembership(userId, requestedWorkspaceId);
+    if (membership?.status === "active" && membership.workspace.status === "active") return membership;
+  }
+  const personal = await prisma.workspaceMember.findFirst({
+    where: { userId, status: "active", workspace: { type: WorkspaceType.personal, status: "active" } },
+    include: { workspace: { include: { organization: true, creatorProfile: true } } },
+  });
+  if (!personal) throw new Error("WORKSPACE_NOT_FOUND");
+  return personal;
+}
+
+export async function assertWorkspaceContentAccess(userId: string, workspaceId: string) {
+  const membership = await getWorkspaceMembership(userId, workspaceId);
+  if (!membership || membership.status !== "active" || !canManageWorkspaceContent(membership.role)) {
+    throw new Error("WORKSPACE_CONTENT_FORBIDDEN");
+  }
+  return membership;
+}
+
+export async function assertWorkspaceFinanceAccess(userId: string, workspaceId: string) {
+  const membership = await getWorkspaceMembership(userId, workspaceId);
+  if (!membership || membership.status !== "active" || !canManageWorkspaceFinance(membership.role)) {
+    throw new Error("WORKSPACE_FINANCE_FORBIDDEN");
+  }
+  return membership;
+}
+
+export async function assertWorkspaceMemberAdminAccess(userId: string, workspaceId: string) {
+  const membership = await getWorkspaceMembership(userId, workspaceId);
+  if (!membership || membership.status !== "active" || !canManageWorkspaceMembers(membership.role)) {
+    throw new Error("WORKSPACE_MEMBERS_FORBIDDEN");
+  }
+  return membership;
+}
+
+export async function userCanManageOwnedEntity(input: {
+  userId: string;
+  ownerWorkspaceId?: string | null;
+  legacyOwnerUserId?: string | null;
+  finance?: boolean;
+}) {
+  if (input.legacyOwnerUserId && input.legacyOwnerUserId === input.userId) return true;
+  if (!input.ownerWorkspaceId) return false;
+  const membership = await getWorkspaceMembership(input.userId, input.ownerWorkspaceId);
+  if (!membership || membership.status !== "active") return false;
+  return input.finance ? canManageWorkspaceFinance(membership.role) : canManageWorkspaceContent(membership.role);
+}
+
+export async function inviteWorkspaceMember(input: {
+  actorUserId: string;
+  workspaceId: string;
+  identifier: string;
+  role: WorkspaceMemberRole;
+}) {
+  await assertWorkspaceMemberAdminAccess(input.actorUserId, input.workspaceId);
+  if (input.role === WorkspaceMemberRole.owner) throw new Error("نقش Owner از مسیر دعوت قابل واگذاری نیست.");
+  const rawIdentifier = clean(input.identifier, 160);
+  if (!rawIdentifier) throw new Error("ایمیل یا شماره موبایل عضو را وارد کن.");
+  const isEmail = rawIdentifier.includes("@");
+  const identifier = isEmail ? rawIdentifier.toLowerCase() : normalizeIranPhone(rawIdentifier);
+  if (!isEmail && !/^09\d{9}$/.test(identifier)) throw new Error("شماره موبایل دعوت معتبر نیست.");
+  if (isEmail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(identifier)) throw new Error("ایمیل دعوت معتبر نیست.");
+  const user = isEmail
+    ? await prisma.user.findUnique({ where: { email: identifier }, select: { id: true } })
+    : await prisma.user.findUnique({ where: { phone: identifier }, select: { id: true } });
+  if (user) {
+    const existingMembership = await prisma.workspaceMember.findUnique({
+      where: { workspaceId_userId: { workspaceId: input.workspaceId, userId: user.id } },
+      select: { id: true, role: true },
+    });
+    if (existingMembership?.role === WorkspaceMemberRole.owner) {
+      throw new Error("نقش Owner از مسیر دعوت قابل تغییر نیست.");
+    }
+    return prisma.workspaceMember.upsert({
+      where: { workspaceId_userId: { workspaceId: input.workspaceId, userId: user.id } },
+      create: { workspaceId: input.workspaceId, userId: user.id, role: input.role },
+      update: { role: input.role, status: "active" },
+    });
+  }
+
+  const rawToken = crypto.randomBytes(24).toString("hex");
+  const tokenHash = crypto.createHash("sha256").update(rawToken).digest("hex");
+  const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+  const invite = await prisma.workspaceInvite.create({
+    data: {
+      workspaceId: input.workspaceId,
+      invitedByUserId: input.actorUserId,
+      email: isEmail ? identifier : null,
+      phone: isEmail ? null : identifier,
+      role: input.role,
+      tokenHash,
+      expiresAt,
+    },
+  });
+  return { ...invite, inviteToken: rawToken };
+}
+
+export type WorkspaceTransactionClient = Prisma.TransactionClient;

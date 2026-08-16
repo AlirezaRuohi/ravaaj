@@ -12,6 +12,7 @@ import { getProductRank, computeRanking, computeProductGrowth } from "@/lib/data
 import { dbCreateNotification, dbUnreadReplyDiscussionIds } from "@/lib/data/notifications";
 import { slugify as makeSlug, decodeSlug } from "@/lib/slugify";
 import { queueContentEditRequest } from "@/lib/data/content-review";
+import { userCanManageOwnedEntity } from "@/lib/workspaces/service";
 
 export type ProductSummary = {
   name: string;
@@ -521,9 +522,9 @@ export async function dbListProducts(options: ProductListOptions = {}): Promise<
 export async function dbIncrementProductView(rawSlug: string, viewerId?: string): Promise<void> {
   try {
     const slug = decodeSlug(rawSlug);
-    const p = await prisma.product.findUnique({ where: { slug }, select: { creatorId: true } });
+    const p = await prisma.product.findUnique({ where: { slug }, select: { creatorId: true, ownerWorkspaceId: true } });
     if (!p) return;
-    if (viewerId && p.creatorId === viewerId) return; // بازدیدِ سازنده از محصولِ خودش شمرده نشود
+    if (viewerId && await userCanManageOwnedEntity({ userId: viewerId, ownerWorkspaceId: p.ownerWorkspaceId, legacyOwnerUserId: p.creatorId })) return; // بازدیدِ اعضای تیم سازنده از محصولِ خودشان شمرده نشود
     await prisma.product.update({ where: { slug }, data: { viewCount: { increment: 1 } } });
   } catch (error) {
     console.error("Failed to increment product view:", error);
@@ -535,16 +536,39 @@ export async function dbGetProductBySlug(rawSlug: string, userId?: string): Prom
   const slug = decodeSlug(rawSlug); // پارامترِ مسیر ممکن است percent-encoded باشد (اسلاگ فارسی)
   const p = await prisma.product.findUnique({
     where: { slug },
-    include: { creator: { select: { name: true, username: true, avatar: true, bio: true, _count: { select: { products: true } } } } },
+    include: {
+      creator: { select: { name: true, username: true, avatar: true, bio: true, _count: { select: { products: true } } } },
+      ownerWorkspace: {
+        include: {
+          organization: { select: { organizationType: true } },
+          creatorProfile: { select: { bio: true } },
+          _count: { select: { products: true } },
+        },
+      },
+    },
   });
   if (!p) return undefined;
-  const canPreview = Boolean(userId) && p.creatorId === userId;
+  const canPreview = Boolean(userId) && await userCanManageOwnedEntity({
+    userId: userId!,
+    ownerWorkspaceId: p.ownerWorkspaceId,
+    legacyOwnerUserId: p.creatorId,
+  });
   if (!PUBLIC_REVIEW_STATUSES.includes(p.status) && !canPreview) return undefined;
 
   const rawMeta = (p.metadata ?? {}) as Record<string, unknown>;
   const meta = rawMeta as ProductDetail;
   const detailGallery = mergeGallerySources(p.gallery, rawMeta.gallery, p.coverImage, p.title);
   const detailVideoUrl = p.videoUrl ?? textValue(rawMeta.videoUrl);
+  const makerMemberRows = p.ownerWorkspaceId
+    ? await prisma.workspaceMember.findMany({
+        where: { workspaceId: p.ownerWorkspaceId, status: "active" },
+        select: { userId: true },
+      })
+    : [];
+  const makerUserIds = new Set([
+    ...makerMemberRows.map((item) => item.userId),
+    ...(p.creatorId ? [p.creatorId] : []),
+  ]);
 
   const [discussions, reactionCounts, rankInfo, resolvedSimilarProducts, supportCount, followerCount] = await Promise.all([
     prisma.discussion.findMany({
@@ -571,7 +595,7 @@ export async function dbGetProductBySlug(rawSlug: string, userId?: string): Prom
       id: d.id,
       user: d.userName ?? "کاربر رواج",
       avatar: d.user?.avatar ?? undefined,
-      role: d.userId === p.creatorId ? "سازنده" : "کاربر",
+      role: d.userId && makerUserIds.has(d.userId) ? "سازنده" : "کاربر",
       question: d.question,
       tags: d.tag ? [d.tag] : ["سوال"],
       likes: li?.likes ?? 0,
@@ -581,7 +605,7 @@ export async function dbGetProductBySlug(rawSlug: string, userId?: string): Prom
       replies: d.replies.map((r) => ({
         user: r.userName ?? "کاربر رواج",
         avatar: r.user?.avatar ?? undefined,
-        role: r.userId === p.creatorId ? "سازنده" : "کاربر",
+        role: r.userId && makerUserIds.has(r.userId) ? "سازنده" : "کاربر",
         text: r.text,
         time: "همین الان",
         isMine: Boolean(userId) && r.userId === userId,
@@ -614,14 +638,19 @@ export async function dbGetProductBySlug(rawSlug: string, userId?: string): Prom
 
   // آواتارِ واقعی/انتخابی سازنده از ردیف User می‌آید؛ اگر نبود پیش‌فرض رواج نمایش داده می‌شود.
   const baseCreator = meta.creator;
-  const creatorProductCount = p.creator?._count?.products;
+  const workspaceCreator = p.ownerWorkspace;
+  const creatorProductCount = workspaceCreator?._count?.products ?? p.creator?._count?.products;
   const creator = baseCreator
     ? {
         ...baseCreator,
-        name: (isUserCreated ? p.creator?.name : baseCreator.name) || baseCreator.name,
-        bio: (isUserCreated ? textValue(p.creator?.bio) : textValue(baseCreator.bio)) || textValue(baseCreator.bio),
-        avatarUrl: p.creator?.avatar || baseCreator.avatarUrl || "ravag",
+        name: workspaceCreator?.displayName || (isUserCreated ? p.creator?.name : baseCreator.name) || baseCreator.name,
+        bio: textValue(workspaceCreator?.bio ?? workspaceCreator?.creatorProfile?.bio)
+          || (isUserCreated ? textValue(p.creator?.bio) : textValue(baseCreator.bio))
+          || textValue(baseCreator.bio),
+        avatarUrl: workspaceCreator?.avatar || p.creator?.avatar || baseCreator.avatarUrl || "ravag",
         products: typeof creatorProductCount === "number" ? new Intl.NumberFormat("fa-IR").format(creatorProductCount) : baseCreator.products,
+        profileSlug: workspaceCreator?.slug || undefined,
+        organizationType: workspaceCreator?.organization?.organizationType || undefined,
       }
     : baseCreator;
 
@@ -801,7 +830,7 @@ async function uniqueSlug(base: string): Promise<string> {
   return slug;
 }
 
-export async function dbCreateProduct(input: ProductSubmission, owner: { id: string; name: string | null; avatar?: string | null; bio?: string | null }, options: { status?: ReviewStatus } = {}) {
+export async function dbCreateProduct(input: ProductSubmission, owner: { id: string; name: string | null; avatar?: string | null; bio?: string | null; workspaceId?: string | null; workspaceName?: string | null }, options: { status?: ReviewStatus } = {}) {
   input = {
     ...input,
     name: textValue(input.name) || "پیش‌نویس بدون عنوان",
@@ -835,7 +864,7 @@ export async function dbCreateProduct(input: ProductSubmission, owner: { id: str
   }
   const slug = await uniqueSlug(slugify(input.slug?.trim() ? input.slug : input.name));
   const kind = CATEGORY_TO_KIND[input.category] ?? "website";
-  const creatorName = owner.name ?? "سازنده رواج";
+  const creatorName = owner.workspaceName?.trim() || owner.name || "سازنده رواج";
 
   // Build a ProductDetail so the public detail page can render the submission.
   const detail: ProductDetail = {
@@ -927,6 +956,8 @@ export async function dbCreateProduct(input: ProductSubmission, owner: { id: str
         purchaseUrl: textValue(input.purchaseUrl) || null,
       },
       creatorId: owner.id,
+      ownerWorkspaceId: owner.workspaceId ?? null,
+      createdByUserId: owner.id,
       creatorName,
       metadata: {
         ...detail,
@@ -980,9 +1011,9 @@ export async function dbUpdateProduct(
   fields: { name?: string; tagline?: string; shortDescription?: string; description?: string; category?: string; stage?: string; tags?: unknown; iconUrl?: string; iconImageUrl?: string; iconImageName?: string; coverUrl?: string; coverImageUrl?: string; coverImageName?: string; videoUrl?: string; videoFileUrl?: string; gallery?: unknown; galleryUrls?: unknown; galleryNames?: unknown; documents?: unknown; features?: unknown; suitableFor?: unknown; problem?: string; solution?: string; competitiveAdvantage?: string; businessModel?: string; targetMarkets?: string; faq?: unknown; relatedLinks?: string; notes?: string; allowVotes?: boolean; allowDiscussions?: boolean; allowSupport?: boolean; publishMode?: string; scheduledAt?: string; price?: string; priceLabel?: string; priceNote?: string; badges?: unknown; relatedProducts?: unknown; updates?: unknown; website?: string; demoUrl?: string; email?: string; telegram?: string; socialNetwork?: string; socialUrl?: string; phone?: string; purchaseUrl?: string; contactMethods?: unknown; platform?: string; language?: string; accessModel?: string; launchAt?: string; needSlug?: string },
   options?: { bypassReview?: boolean },
 ) {
-  const p = await prisma.product.findUnique({ where: { slug }, select: { id: true, creatorId: true, status: true, metadata: true, coverImage: true, gallery: true, title: true, tags: true, contact: true, website: true, demoUrl: true } });
+  const p = await prisma.product.findUnique({ where: { slug }, select: { id: true, creatorId: true, ownerWorkspaceId: true, status: true, metadata: true, coverImage: true, gallery: true, title: true, tags: true, contact: true, website: true, demoUrl: true } });
   if (!p) return { ok: false as const, status: 404, error: "Product not found" };
-  if (p.creatorId !== userId) return { ok: false as const, status: 403, error: "Not your product" };
+  if (!(await userCanManageOwnedEntity({ userId, ownerWorkspaceId: p.ownerWorkspaceId, legacyOwnerUserId: p.creatorId }))) return { ok: false as const, status: 403, error: "Not your product" };
 
   const beforeMeta = structuredClone((p.metadata ?? {}) as Record<string, unknown>);
   const meta = structuredClone(beforeMeta);
@@ -1264,9 +1295,9 @@ export async function dbAddProductUpdate(
   userId: string,
   input: { title?: string; type?: string; description?: string; body?: string; date?: string },
 ) {
-  const p = await prisma.product.findUnique({ where: { slug }, select: { id: true, creatorId: true, status: true, title: true, metadata: true } });
+  const p = await prisma.product.findUnique({ where: { slug }, select: { id: true, creatorId: true, ownerWorkspaceId: true, status: true, title: true, metadata: true } });
   if (!p) return { ok: false as const, status: 404, error: "Product not found" };
-  if (p.creatorId !== userId) return { ok: false as const, status: 403, error: "Not your product" };
+  if (!(await userCanManageOwnedEntity({ userId, ownerWorkspaceId: p.ownerWorkspaceId, legacyOwnerUserId: p.creatorId }))) return { ok: false as const, status: 403, error: "Not your product" };
 
   const title = textValue(input.title);
   const description = textValue(input.description ?? input.body);
@@ -1363,9 +1394,9 @@ export async function dbListUpcomingLaunches(limit = 8): Promise<UpcomingLaunch[
 }
 
 export async function dbDeleteProduct(slug: string, userId: string) {
-  const p = await prisma.product.findUnique({ where: { slug }, select: { creatorId: true, status: true, metadata: true } });
+  const p = await prisma.product.findUnique({ where: { slug }, select: { creatorId: true, ownerWorkspaceId: true, status: true, metadata: true } });
   if (!p) return { ok: false as const, status: 404, error: "Product not found" };
-  if (p.creatorId !== userId) return { ok: false as const, status: 403, error: "Not your product" };
+  if (!(await userCanManageOwnedEntity({ userId, ownerWorkspaceId: p.ownerWorkspaceId, legacyOwnerUserId: p.creatorId }))) return { ok: false as const, status: 403, error: "Not your product" };
   if (PUBLIC_REVIEW_STATUSES.includes(p.status)) {
     const meta = (p.metadata ?? {}) as Record<string, unknown>;
     await prisma.product.update({
@@ -1448,7 +1479,7 @@ export async function dbAddDiscussion(
   slug: string,
   input: { question?: string; tag?: string; user?: string; role?: string; userId?: string }
 ) {
-  const product = await prisma.product.findUnique({ where: { slug }, select: { id: true, creatorId: true, status: true, metadata: true } });
+  const product = await prisma.product.findUnique({ where: { slug }, select: { id: true, creatorId: true, ownerWorkspaceId: true, status: true, metadata: true } });
   if (!product) return { ok: false as const, error: "Product not found", status: 404 };
   const question = input.question?.trim();
   const meta = product.metadata && typeof product.metadata === "object" && !Array.isArray(product.metadata) ? product.metadata as Record<string, unknown> : {};
@@ -1457,12 +1488,17 @@ export async function dbAddDiscussion(
 
   const userDisplay = await resolveUserDisplay(input.userId, input.user);
   const userName = userDisplay.name;
+  const isMaker = Boolean(input.userId) && await userCanManageOwnedEntity({
+    userId: input.userId!,
+    ownerWorkspaceId: product.ownerWorkspaceId,
+    legacyOwnerUserId: product.creatorId,
+  });
   const discussion = await prisma.discussion.create({
     data: {
       productId: product.id,
       userId: input.userId ?? null,
       userName,
-      userRole: input.userId === product.creatorId ? "سازنده" : "کاربر",
+      userRole: isMaker ? "سازنده" : "کاربر",
       question,
       tag: input.tag?.trim().slice(0, 40) || "سوال",
       moderationStatus: "published",
@@ -1490,9 +1526,9 @@ export async function dbAddDiscussion(
 // همه گفت‌وگوهایی که این کاربر در صفحات محصول‌ها ثبت کرده (برای داشبورد)
 // موجودیتِ یک گفت‌وگو را تشخیص می‌دهد (محصول/نیاز/همراهی) تا لینک داشبورد درست باشد
 type DiscussionEntityRow = {
-  product?: { slug: string; title: string; creatorId?: string | null; status?: ReviewStatus; metadata?: Prisma.JsonValue } | null;
-  need?: { slug: string; title: string; authorUserId?: string | null; status?: ReviewStatus; metadata?: Prisma.JsonValue } | null;
-  campaign?: { slug: string; title: string; creatorId?: string | null; status?: ReviewStatus; lifecycleStatus?: string; discussionsClosed?: boolean } | null;
+  product?: { slug: string; title: string; creatorId?: string | null; ownerWorkspaceId?: string | null; status?: ReviewStatus; metadata?: Prisma.JsonValue } | null;
+  need?: { slug: string; title: string; authorUserId?: string | null; ownerWorkspaceId?: string | null; status?: ReviewStatus; metadata?: Prisma.JsonValue } | null;
+  campaign?: { slug: string; title: string; creatorId?: string | null; ownerWorkspaceId?: string | null; status?: ReviewStatus; lifecycleStatus?: string; discussionsClosed?: boolean } | null;
 };
 function resolveDiscussionEntity(d: DiscussionEntityRow): { entityType: "product" | "need" | "campaign"; entitySlug: string; entityName: string } | null {
   if (d.product) return { entityType: "product", entitySlug: d.product.slug, entityName: d.product.title };
@@ -1502,9 +1538,9 @@ function resolveDiscussionEntity(d: DiscussionEntityRow): { entityType: "product
 }
 
 const DISCUSSION_ENTITY_INCLUDE = {
-  product: { select: { slug: true, title: true, creatorId: true, status: true, metadata: true } },
-  need: { select: { slug: true, title: true, authorUserId: true, status: true, metadata: true } },
-  campaign: { select: { slug: true, title: true, creatorId: true, status: true, lifecycleStatus: true, discussionsClosed: true } },
+  product: { select: { slug: true, title: true, creatorId: true, ownerWorkspaceId: true, status: true, metadata: true } },
+  need: { select: { slug: true, title: true, authorUserId: true, ownerWorkspaceId: true, status: true, metadata: true } },
+  campaign: { select: { slug: true, title: true, creatorId: true, ownerWorkspaceId: true, status: true, lifecycleStatus: true, discussionsClosed: true } },
 } as const;
 
 export async function dbListUserDiscussions(userId: string) {
@@ -1664,9 +1700,16 @@ export type EntityDiscussion = {
 };
 
 export async function dbGetNeedDiscussions(slug: string, userId?: string): Promise<EntityDiscussion[]> {
-  const need = await prisma.need.findUnique({ where: { slug }, select: { id: true, authorUserId: true, status: true, metadata: true } });
+  const need = await prisma.need.findUnique({ where: { slug }, select: { id: true, authorUserId: true, ownerWorkspaceId: true, status: true, metadata: true } });
   const needMeta = need?.metadata && typeof need.metadata === "object" && !Array.isArray(need.metadata) ? need.metadata as Record<string, unknown> : {};
   if (!need || !PUBLIC_REVIEW_STATUSES.includes(need.status) || needMeta.allowPublic === false || needMeta.allowDiscussions === false) return [];
+  const makerMembers = need.ownerWorkspaceId
+    ? await prisma.workspaceMember.findMany({ where: { workspaceId: need.ownerWorkspaceId, status: "active" }, select: { userId: true } })
+    : [];
+  const makerUserIds = new Set([
+    ...makerMembers.map((item) => item.userId),
+    ...(need.authorUserId ? [need.authorUserId] : []),
+  ]);
   const rows = await prisma.discussion.findMany({
     where: { needId: need.id, moderationStatus: "published", deletedAt: null },
     orderBy: { createdAt: "desc" },
@@ -1682,14 +1725,14 @@ export async function dbGetNeedDiscussions(slug: string, userId?: string): Promi
       id: d.id,
       user: d.userName ?? "کاربر رواج",
       avatar: d.user?.avatar ?? undefined,
-      role: d.userId === need.authorUserId ? "سازنده" : "کاربر",
+      role: d.userId && makerUserIds.has(d.userId) ? "سازنده" : "کاربر",
       question: d.question,
       tags: d.tag ? [d.tag] : ["سوال"],
       likes: li?.likes ?? 0,
       likedByMe: li?.likedByMe ?? false,
       isMine: Boolean(userId) && d.userId === userId,
       time: "همین الان",
-      replies: d.replies.map((r) => ({ user: r.userName ?? "کاربر رواج", avatar: r.user?.avatar ?? undefined, role: r.userId === need.authorUserId ? "سازنده" : "کاربر", text: r.text, time: "همین الان", isMine: Boolean(userId) && r.userId === userId })),
+      replies: d.replies.map((r) => ({ user: r.userName ?? "کاربر رواج", avatar: r.user?.avatar ?? undefined, role: r.userId && makerUserIds.has(r.userId) ? "سازنده" : "کاربر", text: r.text, time: "همین الان", isMine: Boolean(userId) && r.userId === userId })),
     };
   });
 }
@@ -1698,15 +1741,20 @@ export async function dbAddNeedDiscussion(
   slug: string,
   input: { question?: string; tag?: string; user?: string; role?: string; userId?: string },
 ) {
-  const need = await prisma.need.findUnique({ where: { slug }, select: { id: true, authorUserId: true, status: true, metadata: true } });
+  const need = await prisma.need.findUnique({ where: { slug }, select: { id: true, authorUserId: true, ownerWorkspaceId: true, status: true, metadata: true } });
   if (!need) return { ok: false as const, error: "Need not found", status: 404 };
   const needMeta = need.metadata && typeof need.metadata === "object" && !Array.isArray(need.metadata) ? need.metadata as Record<string, unknown> : {};
   if (!PUBLIC_REVIEW_STATUSES.includes(need.status) || needMeta.allowPublic === false || needMeta.allowDiscussions === false) return { ok: false as const, error: "گفت‌وگوی این نیاز در دسترس نیست.", status: 409 };
   const question = input.question?.trim();
   if (!question || question.length < 3 || question.length > 1000) return { ok: false as const, error: "متن گفت‌وگو باید بین ۳ تا ۱۰۰۰ نویسه باشد.", status: 400 };
   const userName = await resolveUserName(input.userId, input.user);
+  const isMaker = Boolean(input.userId) && await userCanManageOwnedEntity({
+    userId: input.userId!,
+    ownerWorkspaceId: need.ownerWorkspaceId,
+    legacyOwnerUserId: need.authorUserId,
+  });
   const d = await prisma.discussion.create({
-    data: { needId: need.id, userId: input.userId ?? null, userName, userRole: input.userId === need.authorUserId ? "سازنده" : "کاربر", question, tag: input.tag?.trim().slice(0, 40) || "سوال", moderationStatus: "published" },
+    data: { needId: need.id, userId: input.userId ?? null, userName, userRole: isMaker ? "سازنده" : "کاربر", question, tag: input.tag?.trim().slice(0, 40) || "سوال", moderationStatus: "published" },
   });
   return {
     ok: true as const,
@@ -1734,17 +1782,24 @@ export async function dbAddReply(
   const needMeta = discussion.need?.metadata && typeof discussion.need.metadata === "object" && !Array.isArray(discussion.need.metadata) ? discussion.need.metadata as Record<string, unknown> : {};
   if (discussion.product && (!discussion.product.status || !PUBLIC_REVIEW_STATUSES.includes(discussion.product.status) || productMeta.allowDiscussions === false)) return { ok: false as const, error: "این محصول قابل گفت‌وگو نیست.", status: 409 };
   if (discussion.need && (!discussion.need.status || !PUBLIC_REVIEW_STATUSES.includes(discussion.need.status) || needMeta.allowPublic === false || needMeta.allowDiscussions === false)) return { ok: false as const, error: "این نیاز قابل گفت‌وگو نیست.", status: 409 };
-  if (discussion.campaign && (!discussion.campaign.status || !PUBLIC_REVIEW_STATUSES.includes(discussion.campaign.status) || (discussion.campaign.discussionsClosed && discussion.campaign.creatorId !== input.userId))) return { ok: false as const, error: "گفت‌وگوهای این همراهی بسته هستند.", status: 409 };
+
+  const ownerWorkspaceId = discussion.product?.ownerWorkspaceId ?? discussion.need?.ownerWorkspaceId ?? discussion.campaign?.ownerWorkspaceId ?? null;
+  const legacyOwnerUserId = discussion.product?.creatorId ?? discussion.need?.authorUserId ?? discussion.campaign?.creatorId ?? null;
+  const isMaker = await userCanManageOwnedEntity({
+    userId: input.userId,
+    ownerWorkspaceId,
+    legacyOwnerUserId,
+  });
+  if (discussion.campaign && (!discussion.campaign.status || !PUBLIC_REVIEW_STATUSES.includes(discussion.campaign.status) || (discussion.campaign.discussionsClosed && !isMaker))) return { ok: false as const, error: "گفت‌وگوهای این همراهی بسته هستند.", status: 409 };
 
   const userDisplay = await resolveUserDisplay(input.userId, input.user);
   const userName = userDisplay.name;
-  const ownerId = discussion.product?.creatorId ?? discussion.need?.authorUserId ?? discussion.campaign?.creatorId ?? null;
   const reply = await prisma.discussionReply.create({
     data: {
       discussionId,
       userId: input.userId ?? null,
       userName,
-      userRole: input.userId === ownerId ? "سازنده" : "کاربر",
+      userRole: isMaker ? "سازنده" : "کاربر",
       text,
     },
   });
