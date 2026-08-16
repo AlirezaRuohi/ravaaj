@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Building2, CheckCircle2, CreditCard, ExternalLink, Loader2, Plus, Save, ShieldCheck, UserPlus, UserRound, UsersRound, WalletCards } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import WorkspaceSwitcher from "@/components/workspaces/WorkspaceSwitcher";
+import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 
 type Workspace = {
   id: string;
@@ -90,12 +91,24 @@ export default function WorkspaceManagementClient() {
 
   useEffect(() => {
     let alive = true;
-    loadWorkspaces().catch((error) => { if (alive) setMessage(error instanceof Error ? error.message : "خطا"); }).finally(() => { if (alive) setLoading(false); });
-    return () => { alive = false; };
+    const cancel = scheduleEffectTask(async () => {
+      try {
+        await loadWorkspaces();
+      } catch (error) {
+        if (alive) setMessage(error instanceof Error ? error.message : "خطا");
+      } finally {
+        if (alive) setLoading(false);
+      }
+    });
+    return () => {
+      alive = false;
+      cancel();
+    };
   }, [loadWorkspaces]);
 
   useEffect(() => {
-    if (selectedId) void loadDetail(selectedId);
+    if (!selectedId) return;
+    return scheduleEffectTask(() => loadDetail(selectedId));
   }, [selectedId, loadDetail]);
 
   async function createBusiness() {

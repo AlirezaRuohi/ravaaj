@@ -107,7 +107,7 @@ export default function RevenueCenterClient() {
     }
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => scheduleEffectTask(() => load()), [load]);
   useEffect(() => {
     if (requestedView === "promotions" || requestedView === "pro" || requestedView === "insights" || requestedView === "overview") {
       return scheduleEffectTask(() => setView(requestedView));
