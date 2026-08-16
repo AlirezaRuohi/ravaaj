@@ -253,7 +253,12 @@ export async function POST(request: Request) {
         where: { id: orderId, workspaceId: billingWorkspaceId },
         include: { package: true, product: { select: { ownerWorkspaceId: true, creatorId: true, title: true } } },
       });
-      if (!order || ![PromotionStatus.draft, PromotionStatus.pending_payment, PromotionStatus.failed].includes(order.status)) {
+      const payablePromotionStatuses = new Set<PromotionStatus>([
+        PromotionStatus.draft,
+        PromotionStatus.pending_payment,
+        PromotionStatus.failed,
+      ]);
+      if (!order || !payablePromotionStatuses.has(order.status)) {
         return NextResponse.json({ message: "سفارش پروموشن معتبر یا قابل پرداخت نیست." }, { status: 404 });
       }
       const ownsPromotionProduct = order.product.ownerWorkspaceId === billingWorkspaceId
