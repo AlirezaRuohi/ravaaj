@@ -380,6 +380,61 @@ async function buildHamrahi(c: CampaignRow, successfulPayments?: PaymentSignal[]
 
 const campaignOwnerInclude = { creator: { select: { name: true, avatar: true, creator: { select: { verification: true, status: true } } } }, ownerWorkspace: { include: { organization: true, creatorProfile: true } }, rewardTiers: { where: { active: true }, orderBy: { sortOrder: "asc" } }, mediaItems: { orderBy: { sortOrder: "asc" } } } satisfies Prisma.CampaignInclude;
 
+// Public Hamrahi pages must survive rolling deployments where the application
+// is newer than the database migration. Keep a legacy projection that never
+// asks PostgreSQL for Workspace/revenue columns introduced by the new schema.
+const legacyPublicCampaignSelect = {
+  id: true,
+  slug: true,
+  title: true,
+  summary: true,
+  description: true,
+  type: true,
+  status: true,
+  riskLevel: true,
+  creatorId: true,
+  productId: true,
+  needId: true,
+  lifecycleStatus: true,
+  fundingModel: true,
+  fundStatus: true,
+  endAt: true,
+  scheduledPublishAt: true,
+  endedAt: true,
+  failedAt: true,
+  discussionsClosed: true,
+  targetAmount: true,
+  currentAmount: true,
+  supporterCount: true,
+  feePercent: true,
+  platformFeeAmount: true,
+  creatorNetAmount: true,
+  paymentEnabled: true,
+  refundPolicy: true,
+  deliveryDate: true,
+  rewards: true,
+  milestones: true,
+  metadata: true,
+  publishedAt: true,
+  createdAt: true,
+  updatedAt: true,
+  creator: { select: { name: true, avatar: true, creator: { select: { verification: true, status: true } } } },
+  rewardTiers: { where: { active: true }, orderBy: { sortOrder: "asc" } },
+  mediaItems: { orderBy: { sortOrder: "asc" } },
+} satisfies Prisma.CampaignSelect;
+
+function hydrateLegacyCampaignRow(row: Prisma.CampaignGetPayload<{ select: typeof legacyPublicCampaignSelect }>): CampaignRow {
+  return {
+    ...row,
+    ownerWorkspaceId: null,
+    ownerWorkspace: null,
+    createdByUserId: null,
+    platformFeeBps: Math.max(0, Math.round((row.feePercent || 0) * 100)),
+    feePolicyVersion: null,
+    feeAcceptedAt: null,
+  } as CampaignRow;
+}
+
 export type CampaignListQuery = {
   page?: number;
   limit?: number;
@@ -427,44 +482,64 @@ export async function dbListHamrahiPage(query: CampaignListQuery) {
           ? Prisma.sql`COALESCE(c."publishedAt", c."createdAt") DESC`
           : Prisma.sql`((COALESCE(pay."currentAmount", 0)::numeric / GREATEST(COALESCE(c."targetAmount", 0), 1)) * 8 + COALESCE(pay."supporterCount", 0) * 0.1) DESC, c."updatedAt" DESC`;
 
-  const [idRows, countRows] = await Promise.all([
-    prisma.$queryRaw<Array<{ id: string }>>(Prisma.sql`
-      SELECT c."id" FROM "campaigns" c
-      LEFT JOIN "users" u ON u."id" = c."creatorId"
-      LEFT JOIN "creators" cr ON (cr."workspaceId" = c."ownerWorkspaceId" OR (c."ownerWorkspaceId" IS NULL AND cr."userId" = u."id"))
-      LEFT JOIN (
-        SELECT p."campaignId", SUM(GREATEST(p."amount" - COALESCE(co."rewardShippingCost", 0), 0))::bigint AS "currentAmount",
-          COUNT(DISTINCT COALESCE(p."userId", p."id"))::bigint AS "supporterCount"
-        FROM "payments" p
-        LEFT JOIN "campaign_orders" co ON co."paymentId" = p."id"
-        WHERE p."status"::text = 'success'
-        GROUP BY p."campaignId"
-      ) pay ON pay."campaignId" = c."id"
-      WHERE ${where}
-      ORDER BY ${order}
-      LIMIT ${limit} OFFSET ${offset}
-    `),
-    prisma.$queryRaw<Array<{ count: bigint }>>(Prisma.sql`
-      SELECT COUNT(*)::bigint AS "count" FROM "campaigns" c
-      LEFT JOIN "users" u ON u."id" = c."creatorId"
-      LEFT JOIN "creators" cr ON (cr."workspaceId" = c."ownerWorkspaceId" OR (c."ownerWorkspaceId" IS NULL AND cr."userId" = u."id"))
-      LEFT JOIN (
-        SELECT p."campaignId", SUM(GREATEST(p."amount" - COALESCE(co."rewardShippingCost", 0), 0))::bigint AS "currentAmount",
-          COUNT(DISTINCT COALESCE(p."userId", p."id"))::bigint AS "supporterCount"
-        FROM "payments" p
-        LEFT JOIN "campaign_orders" co ON co."paymentId" = p."id"
-        WHERE p."status"::text = 'success'
-        GROUP BY p."campaignId"
-      ) pay ON pay."campaignId" = c."id"
-      WHERE ${where}
-    `),
-  ]);
+  const paymentJoin = Prisma.sql`
+    LEFT JOIN (
+      SELECT p."campaignId", SUM(GREATEST(p."amount" - COALESCE(co."rewardShippingCost", 0), 0))::bigint AS "currentAmount",
+        COUNT(DISTINCT COALESCE(p."userId", p."id"))::bigint AS "supporterCount"
+      FROM "payments" p
+      LEFT JOIN "campaign_orders" co ON co."paymentId" = p."id"
+      WHERE p."status"::text = 'success'
+      GROUP BY p."campaignId"
+    ) pay ON pay."campaignId" = c."id"
+  `;
+
+  async function queryIds(workspaceAware: boolean) {
+    const creatorJoin = workspaceAware
+      ? Prisma.sql`LEFT JOIN "creators" cr ON (cr."workspaceId" = c."ownerWorkspaceId" OR (c."ownerWorkspaceId" IS NULL AND cr."userId" = u."id"))`
+      : Prisma.sql`LEFT JOIN "creators" cr ON cr."userId" = u."id"`;
+    return Promise.all([
+      prisma.$queryRaw<Array<{ id: string }>>(Prisma.sql`
+        SELECT c."id" FROM "campaigns" c
+        LEFT JOIN "users" u ON u."id" = c."creatorId"
+        ${creatorJoin}
+        ${paymentJoin}
+        WHERE ${where}
+        ORDER BY ${order}
+        LIMIT ${limit} OFFSET ${offset}
+      `),
+      prisma.$queryRaw<Array<{ count: bigint }>>(Prisma.sql`
+        SELECT COUNT(*)::bigint AS "count" FROM "campaigns" c
+        LEFT JOIN "users" u ON u."id" = c."creatorId"
+        ${creatorJoin}
+        ${paymentJoin}
+        WHERE ${where}
+      `),
+    ]);
+  }
+
+  let workspaceAware = true;
+  let idRows: Array<{ id: string }>;
+  let countRows: Array<{ count: bigint }>;
+  try {
+    [idRows, countRows] = await queryIds(true);
+  } catch (error) {
+    // During a rolling deploy the new app can briefly reach the old DB schema.
+    // Public discovery should fall back to legacy ownership instead of becoming empty.
+    console.warn("[hamrahi:list] workspace columns unavailable; using legacy public ownership query", error);
+    workspaceAware = false;
+    [idRows, countRows] = await queryIds(false);
+  }
+
   const ids = idRows.map((row) => row.id);
   if (!ids.length) {
     const emptyTotal = countRows[0]?.count ? Number(countRows[0].count) : 0;
     return { items: [] as HamrahiSummary[], total: emptyTotal, page, limit, pages: Math.max(1, Math.ceil(emptyTotal / limit)) };
   }
-  const rows = await prisma.campaign.findMany({ where: { id: { in: ids } }, include: campaignOwnerInclude });
+
+  const rows: CampaignRow[] = workspaceAware
+    ? await prisma.campaign.findMany({ where: { id: { in: ids } }, include: campaignOwnerInclude })
+    : (await prisma.campaign.findMany({ where: { id: { in: ids } }, select: legacyPublicCampaignSelect })).map(hydrateLegacyCampaignRow);
+
   const rowById = new Map(rows.map((row) => [row.id, row] as const));
   const orderedRows = ids.flatMap((id) => rowById.get(id) ? [rowById.get(id)!] : []);
   const payments = await prisma.payment.findMany({ where: { campaignId: { in: ids }, status: PaymentStatus.success }, select: { campaignId: true, userId: true, amount: true, createdAt: true, metadata: true, campaignOrder: { select: { rewardShippingCost: true } } } });

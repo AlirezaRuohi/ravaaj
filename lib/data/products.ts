@@ -431,6 +431,32 @@ function publicProductWhere(options: ProductListOptions): Prisma.ProductWhereInp
   };
 }
 
+const publicProductListSelect = {
+  id: true,
+  slug: true,
+  title: true,
+  tagline: true,
+  description: true,
+  category: true,
+  kind: true,
+  stage: true,
+  status: true,
+  coverImage: true,
+  gallery: true,
+  tags: true,
+  viewCount: true,
+  reactionCount: true,
+  followCount: true,
+  metadata: true,
+  publishedAt: true,
+  createdAt: true,
+  _count: {
+    select: {
+      discussions: { where: { deletedAt: null, moderationStatus: "published" } },
+    },
+  },
+} satisfies Prisma.ProductSelect;
+
 export async function dbCountProducts(options: ProductListOptions = {}) {
   return prisma.product.count({ where: publicProductWhere(options) });
 }
@@ -458,9 +484,12 @@ export async function dbListProducts(options: ProductListOptions = {}): Promise<
   }
   if (!orderedIds.length) return [];
   const position = new Map(orderedIds.map((row, index) => [row.id, index]));
+  // Public discovery deliberately selects only the legacy/public scalar contract.
+  // This keeps the landing readable during a rolling deploy where application code
+  // may reach production before the Workspace ownership migration is applied.
   const rows = await prisma.product.findMany({
     where: { id: { in: orderedIds.map((row) => row.id) } },
-    include: { _count: { select: { discussions: { where: { deletedAt: null, moderationStatus: "published" } } } } },
+    select: publicProductListSelect,
   });
   rows.sort((a, b) => (position.get(a.id) ?? Number.MAX_SAFE_INTEGER) - (position.get(b.id) ?? Number.MAX_SAFE_INTEGER));
   const slugs = rows.map((row) => row.slug);
