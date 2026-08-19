@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { usePathname } from "next/navigation";
 
 const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 const ACTIVE_CLASS = "ravaj-smooth-scroll-active";
@@ -84,10 +85,27 @@ function writeScrollPosition(top: number) {
 }
 
 export default function SmoothScroll() {
+  const pathname = usePathname();
+  const isAdminRoute = pathname === "/admin" || pathname.startsWith("/admin/");
+
   useEffect(() => {
     const motionPreference = window.matchMedia(REDUCED_MOTION_QUERY);
     const root = document.documentElement;
     const ravajWindow = window as RavajWindow;
+
+    // Admin is an operations workspace with sticky chrome, dense tables and
+    // nested scrollers. Keep its document scrolling fully native: the public
+    // site's synthetic wheel interpolation makes those screens feel delayed
+    // and forces extra main-thread work on every wheel frame.
+    if (isAdminRoute) {
+      root.classList.remove(ACTIVE_CLASS);
+      ravajWindow.__ravajSmoothScrollTo = (top) => {
+        window.scrollTo({ top, left: 0, behavior: "auto" });
+      };
+      return () => {
+        delete ravajWindow.__ravajSmoothScrollTo;
+      };
+    }
 
     if (motionPreference.matches) {
       ravajWindow.__ravajSmoothScrollTo = (top) => {
@@ -320,7 +338,7 @@ export default function SmoothScroll() {
       document.removeEventListener("visibilitychange", onVisibilityChange);
       motionPreference.removeEventListener("change", onMotionPreferenceChange);
     };
-  }, []);
+  }, [isAdminRoute]);
 
   return null;
 }
