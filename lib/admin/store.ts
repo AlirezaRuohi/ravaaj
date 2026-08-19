@@ -26,7 +26,7 @@ import { campaignJsonRecord, campaignPaymentsOnPublishEnabled, pauseCampaignLife
 
 // Entities backed by real, normalized tables. Everything else in the template
 // DB is persisted generically in `admin_records`.
-const CORE_ENTITIES: EntityKind[] = ["users", "creators", "products", "needs", "campaigns", "payments", "settlements"];
+const CORE_ENTITIES: EntityKind[] = ["users", "organizations", "creators", "products", "needs", "campaigns", "payments", "settlements"];
 
 const REVIEW_STATUS = new Set([
   "draft", "pending_review", "needs_edit", "approved", "published", "paused", "rejected", "removed",
@@ -483,46 +483,6 @@ function normalizeUserStatus(value: unknown): string {
   return ["active", "needs_review", "limited", "suspended", "banned", "removed"].includes(status) ? status : "needs_review";
 }
 
-type CoreUserRole = "explorer" | "maker" | "both";
-const CORE_USER_ROLES = new Set<CoreUserRole>(["explorer", "maker", "both"]);
-
-function normalizeCoreUserRole(value: unknown, fallback: CoreUserRole = "explorer"): CoreUserRole {
-  const raw = cleanStr(value);
-  const normalized = raw.toLowerCase();
-  const map: Record<string, CoreUserRole> = {
-    explorer: "explorer",
-    user: "explorer",
-    normal: "explorer",
-    customer: "explorer",
-    supporter: "explorer",
-    need_maker: "explorer",
-    "کاربر": "explorer",
-    "کاربر عادی": "explorer",
-    "همراه": "explorer",
-    "همراه کمپین": "explorer",
-    "نیازساز": "explorer",
-    maker: "maker",
-    creator: "maker",
-    seller: "maker",
-    "سازنده": "maker",
-    "فروشنده": "maker",
-    both: "both",
-    hybrid: "both",
-    "هر دو": "both",
-    "سازنده و همراه": "both",
-    "سازنده + همراه": "both",
-  };
-  const role = map[raw] ?? map[normalized];
-  return CORE_USER_ROLES.has(role as CoreUserRole) ? role : fallback;
-}
-
-function userRoleLabel(value: unknown): string {
-  const role = normalizeCoreUserRole(value);
-  if (role === "maker") return "سازنده";
-  if (role === "both") return "سازنده و همراه";
-  return "کاربر/همراه";
-}
-
 function normalizeRestrictions(value: unknown): string[] {
   if (Array.isArray(value)) return value.map(cleanStr).filter(Boolean);
   return cleanStr(value).split(",").map(cleanStr).filter(Boolean);
@@ -580,7 +540,6 @@ function buildUserProfileRecord(id: string, body: Record<string, unknown>, befor
     return fallback;
   };
 
-  const role = normalizeCoreUserRole(body.userRole ?? body.role ?? before?.userRole ?? before?.role);
   const phone = take("phone");
   const status = normalizeUserStatus(body.status ?? before?.status);
   const name = take("name", take("displayName", id)) || id;
@@ -607,9 +566,6 @@ function buildUserProfileRecord(id: string, body: Record<string, unknown>, befor
     postalCode: take("postalCode") || undefined,
     avatarUrl: takeAny(["avatarUrl", "avatar"]) || undefined,
     bio: take("bio") || undefined,
-    role,
-    userRole: role,
-    userRoleLabel: userRoleLabel(role),
     accessLevel: take("accessLevel", "standard"),
     status,
     credit: canonicalCredit,
@@ -640,6 +596,9 @@ function buildUserProfileRecord(id: string, body: Record<string, unknown>, befor
     updatedAt: now,
     stats: before?.stats ?? { payments: 0, refunds: 0, comments: 0, signals: 0 },
   };
+  delete data.role;
+  delete data.userRole;
+  delete data.userRoleLabel;
   return stripUndefined(data);
 }
 
@@ -650,7 +609,6 @@ function coreUserDataFromProfile(profile: AnyRecord) {
     email,
     name: cleanStr(profile.name) || null,
     username: normalizeOptionalString(profile.username) ?? null,
-    role: normalizeCoreUserRole(profile.userRole ?? profile.role) as never,
     status: normalizeUserStatus(profile.status),
     riskLevel: normalizeRiskLevel(profile.riskLevel) as never,
     profileCompleted: Boolean(profile.verified ?? profile.profileCompleted),
@@ -687,9 +645,6 @@ async function getMergedUser(id: string): Promise<AnyRecord | undefined> {
         username: user.username ?? "",
         displayName: user.name ?? user.username ?? user.phone ?? user.email ?? "کاربر رواج",
         status: user.status,
-        role: user.role ?? "explorer",
-        userRole: user.role ?? "explorer",
-        userRoleLabel: userRoleLabel(user.role ?? "explorer"),
         phone: user.phone ?? "",
         maskedPhone: maskPhone(user.phone),
         email: user.email ?? "",
@@ -716,9 +671,13 @@ async function getMergedUser(id: string): Promise<AnyRecord | undefined> {
     : { id };
   // دادهٔ جدول users منبع قطعی هویت و وضعیت است. credit در خروجی پنل فقط
   // alias سازگاری برای WalletAccount.bonusBalance است، نه یک ستون قابل‌نوشتن.
+  const sanitizedProfile = { ...(profile ?? {}) };
+  delete sanitizedProfile.role;
+  delete sanitizedProfile.userRole;
+  delete sanitizedProfile.userRoleLabel;
   return user
-    ? { ...(profile ?? {}), ...core, id: user.id }
-    : { ...(profile ?? {}), id };
+    ? { ...sanitizedProfile, ...core, id: user.id }
+    : { ...sanitizedProfile, id };
 }
 
 export async function createAdminUser(body: Record<string, unknown>, ctx: AdminRecordMutationContext): Promise<MutationResult> {
@@ -745,7 +704,7 @@ export async function createAdminUser(body: Record<string, unknown>, ctx: AdminR
 
     profile = buildUserProfileRecord(requestedId || `new-user`, { ...body, phone, name });
     const coreData = coreUserDataFromProfile(profile);
-    const user = await prisma.user.create({ data: { ...(requestedId ? { id: requestedId } : {}), ...coreData } as never });
+    const user = await prisma.user.create({ data: { ...(requestedId ? { id: requestedId } : {}), ...coreData, role: "explorer" } as never });
     profile = buildUserProfileRecord(user.id, { ...body, phone, name }, { ...profile, id: user.id, createdAt: fa(user.createdAt), joinedAt: fa(user.createdAt) });
     await upsertUserProfile(user.id, profile);
     await writeAdminRecordAudit(ctx, {
@@ -753,7 +712,7 @@ export async function createAdminUser(body: Record<string, unknown>, ctx: AdminR
       targetEntity: "users",
       targetId: user.id,
       after: profile,
-      reason: cleanStr(body.internalNote) || `ساخت کاربر واقعی با نقش ${userRoleLabel(profile.userRole)}`,
+      reason: cleanStr(body.internalNote) || "ساخت کاربر واقعی توسط ادمین",
     });
 
     return { ok: true, status: 201, message: "کاربر واقعی با موفقیت ساخته شد.", data: profile };
@@ -789,7 +748,7 @@ export async function updateAdminUser(id: string, body: Record<string, unknown>,
       if (cleanStr(next.status) !== "active") await revokeUserSessions(recordId).catch(() => undefined);
     } else {
       // Converts old admin-only records from the previous panel versions into real auth users.
-      await prisma.user.create({ data: { id: recordId, ...coreData } as never });
+      await prisma.user.create({ data: { id: recordId, ...coreData, role: "explorer" } as never });
       next.convertedFromAdminOnly = true;
     }
 
@@ -1353,7 +1312,8 @@ const CORE_DELEGATE: Partial<Record<EntityKind, { update: (id: string, status: s
   campaigns: { find: (id) => prisma.campaign.findUnique({ where: { id }, select: { status: true } }) as never, update: (id, status) => prisma.campaign.update({ where: { id }, data: { status: status as never } }) },
   payments: { find: (id) => prisma.payment.findUnique({ where: { id }, select: { status: true } }) as never, update: (id, status) => prisma.payment.update({ where: { id }, data: { status: status as never } }) },
   users: { find: (id) => prisma.user.findUnique({ where: { id }, select: { status: true } }) as never, update: (id, status) => prisma.user.update({ where: { id }, data: { status } }) },
-  creators: { find: (id) => prisma.creator.findUnique({ where: { id }, select: { status: true } }) as never, update: (id, status) => prisma.creator.update({ where: { id }, data: { status } }) },
+  organizations: { find: (id) => prisma.workspace.findFirst({ where: { id, type: "organization" }, select: { status: true } }) as never, update: (id, status) => prisma.workspace.update({ where: { id }, data: { status: status as never }, select: { status: true } }) },
+  creators: { find: (id) => prisma.creator.findUnique({ where: { id }, select: { status: true } }) as never, update: (id, status) => prisma.creator.update({ where: { id }, data: { status }, select: { status: true } }) },
 };
 
 type ActionParams = {
@@ -1520,6 +1480,59 @@ export async function applyAction(params: ActionParams) {
       );
       if (!result) return { notFound: true as const };
       afterStatus = "paused";
+    } else if (entity === "organizations" && params.decisionType === "verify") {
+      const current = await prisma.workspace.findFirst({
+        where: { id, type: "organization" },
+        select: { status: true, organization: { select: { verificationStatus: true } } },
+      });
+      if (!current) return { notFound: true as const };
+      beforeStatus = current.organization?.verificationStatus ?? "unverified";
+      await prisma.$transaction(async (tx) => {
+        await tx.organizationProfile.updateMany({
+          where: { workspaceId: id },
+          data: { verificationStatus: "verified", verifiedAt: new Date() },
+        });
+        await tx.creator.updateMany({
+          where: { workspaceId: id },
+          data: { verification: "verified", status: "active" },
+        });
+      });
+      afterStatus = "verified";
+    } else if (entity === "organizations" && ["verify_settlement", "reject_settlement"].includes(params.decisionType ?? "")) {
+      const workspace = await prisma.workspace.findFirst({ where: { id, type: "organization" }, select: { id: true, status: true } });
+      if (!workspace) return { notFound: true as const };
+      const payout = await prisma.payoutAccount.findFirst({
+        where: { workspaceId: id },
+        orderBy: [{ isDefault: "desc" }, { updatedAt: "desc" }],
+        select: { id: true, iban: true, status: true, metadata: true },
+      });
+      if (!payout) throw new Error("برای این سازمان حساب تسویه‌ای ثبت نشده است.");
+      beforeStatus = payout.status;
+      const verifying = params.decisionType === "verify_settlement";
+      if (verifying && !isValidIranIban(normalizeIranIban(payout.iban))) throw new Error("شماره شبای حساب تسویه معتبر نیست.");
+      const rejectionReason = String(params.internalNote ?? params.reasonCode ?? "").trim();
+      if (!verifying && rejectionReason.length < 3) throw new Error("برای رد حساب تسویه، علت را ثبت کن.");
+      await prisma.payoutAccount.update({
+        where: { id: payout.id },
+        data: {
+          status: verifying ? "verified" : "rejected",
+          verifiedAt: verifying ? new Date() : null,
+          metadata: {
+            ...campaignJsonRecord(payout.metadata),
+            reviewedAt: new Date().toISOString(),
+            reviewedBy: params.actorAdminId ?? params.actorEmail ?? null,
+            rejectionReason: verifying ? null : rejectionReason,
+          } as Prisma.InputJsonValue,
+        },
+      });
+      afterStatus = verifying ? "verified" : "rejected";
+    } else if (entity === "organizations" && ["restrict", "activate"].includes(params.decisionType ?? "")) {
+      const current = await prisma.workspace.findFirst({ where: { id, type: "organization" }, select: { status: true } });
+      if (!current) return { notFound: true as const };
+      beforeStatus = current.status;
+      afterStatus = params.decisionType === "restrict" ? "suspended" : "active";
+      await prisma.workspace.update({ where: { id }, data: { status: afterStatus as never } });
+
     } else if (entity === "creators" && ["verify_settlement", "reject_settlement"].includes(params.decisionType ?? "")) {
       const current = await prisma.creator.findUnique({
         where: { id },
@@ -1563,6 +1576,7 @@ export async function applyAction(params: ActionParams) {
               settlementIbanRejectionReason: verifying ? null : rejectionReason,
             } as Prisma.InputJsonValue,
           },
+          select: { id: true },
         });
         for (const campaign of activeCampaigns) {
           const campaignMetadata = campaignJsonRecord(campaign.metadata);
@@ -1621,6 +1635,7 @@ export async function applyAction(params: ActionParams) {
             creatorVerifiedBy: params.actorAdminId ?? params.actorEmail ?? null,
           } as Prisma.InputJsonValue,
         },
+        select: { id: true },
       });
       afterStatus = "active";
     } else {

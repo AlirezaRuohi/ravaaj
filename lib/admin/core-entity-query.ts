@@ -26,6 +26,14 @@ function jsonObject(value: unknown): Record<string, unknown> {
     : {};
 }
 
+function withoutLegacyUserRole(value: Record<string, unknown> | undefined): Record<string, unknown> {
+  const result = { ...(value ?? {}) };
+  delete result.role;
+  delete result.userRole;
+  delete result.userRoleLabel;
+  return result;
+}
+
 function iso(value: Date | null | undefined) {
   return value?.toISOString() ?? null;
 }
@@ -89,7 +97,6 @@ async function userPage(options: QueryOptions): Promise<AdminCorePage> {
       username: row.username,
       phone: row.phone,
       email: row.email,
-      role: row.role,
       status: row.status,
       riskLevel: row.riskLevel,
       city: row.city,
@@ -104,7 +111,148 @@ async function userPage(options: QueryOptions): Promise<AdminCorePage> {
       mergedIntoUserId: row.mergedIntoUserId,
       createdAt: iso(row.createdAt),
       updatedAt: iso(row.updatedAt),
-      ...overlay.get(row.id),
+      ...withoutLegacyUserRole(overlay.get(row.id)),
+    })),
+  };
+}
+
+
+
+type OrganizationRow = {
+  id: string;
+  displayName: string;
+  slug: string;
+  websiteUrl: string | null;
+  status: string;
+  createdByUserId: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+  organizationType: string | null;
+  verificationStatus: string | null;
+  legalName: string | null;
+  industry: string | null;
+  city: string | null;
+  ownerName: string | null;
+  ownerEmail: string | null;
+  ownerPhone: string | null;
+  memberCount: bigint;
+  payoutStatus: string | null;
+  payoutIban: string | null;
+};
+
+async function organizationPage(options: QueryOptions): Promise<AdminCorePage> {
+  const registry = await prisma.$queryRaw<Array<{ workspaces: string | null; organizationProfiles: string | null; workspaceMembers: string | null; payoutAccounts: string | null }>>(Prisma.sql`
+    SELECT
+      to_regclass('public.workspaces')::text AS "workspaces",
+      to_regclass('public.organization_profiles')::text AS "organizationProfiles",
+      to_regclass('public.workspace_members')::text AS "workspaceMembers",
+      to_regclass('public.payout_accounts')::text AS "payoutAccounts"
+  `);
+  const tables = registry[0];
+  if (!tables?.workspaces) return { total: 0, page: options.page, pageSize: options.pageSize, data: [] };
+
+  const q = options.q?.trim();
+  const filters: Prisma.Sql[] = [Prisma.sql`w."type"::text = 'organization'`];
+  if (q) filters.push(Prisma.sql`(w."id" ILIKE ${`%${q}%`} OR w."displayName" ILIKE ${`%${q}%`} OR w."slug" ILIKE ${`%${q}%`})`);
+  if (options.status && options.status !== "all") filters.push(Prisma.sql`w."status"::text = ${options.status}`);
+  const whereSql = Prisma.join(filters, " AND ");
+  const offset = (options.page - 1) * options.pageSize;
+
+  const totalRows = await prisma.$queryRaw<Array<{ count: bigint }>>(Prisma.sql`
+    SELECT COUNT(*)::bigint AS count FROM "workspaces" w WHERE ${whereSql}
+  `);
+
+  let rows: OrganizationRow[];
+  if (tables.organizationProfiles && tables.workspaceMembers && tables.payoutAccounts) {
+    rows = await prisma.$queryRaw<OrganizationRow[]>(Prisma.sql`
+      SELECT
+        w."id",
+        w."displayName",
+        w."slug",
+        w."websiteUrl",
+        w."status"::text AS status,
+        w."createdByUserId",
+        w."createdAt",
+        w."updatedAt",
+        o."organizationType"::text AS "organizationType",
+        o."verificationStatus"::text AS "verificationStatus",
+        o."legalName",
+        o."industry",
+        o."city",
+        u."name" AS "ownerName",
+        u."email" AS "ownerEmail",
+        u."phone" AS "ownerPhone",
+        (SELECT COUNT(*)::bigint FROM "workspace_members" wm WHERE wm."workspaceId" = w."id" AND wm."status" = 'active') AS "memberCount",
+        (SELECT pa."status"::text FROM "payout_accounts" pa WHERE pa."workspaceId" = w."id" ORDER BY pa."isDefault" DESC, pa."updatedAt" DESC LIMIT 1) AS "payoutStatus",
+        (SELECT pa."iban" FROM "payout_accounts" pa WHERE pa."workspaceId" = w."id" ORDER BY pa."isDefault" DESC, pa."updatedAt" DESC LIMIT 1) AS "payoutIban"
+      FROM "workspaces" w
+      LEFT JOIN "organization_profiles" o ON o."workspaceId" = w."id"
+      LEFT JOIN "users" u ON u."id" = w."createdByUserId"
+      WHERE ${whereSql}
+      ORDER BY w."updatedAt" DESC
+      LIMIT ${options.pageSize} OFFSET ${offset}
+    `);
+  } else if (tables.organizationProfiles && tables.workspaceMembers) {
+    rows = await prisma.$queryRaw<OrganizationRow[]>(Prisma.sql`
+      SELECT
+        w."id", w."displayName", w."slug", w."websiteUrl", w."status"::text AS status,
+        w."createdByUserId", w."createdAt", w."updatedAt",
+        o."organizationType"::text AS "organizationType", o."verificationStatus"::text AS "verificationStatus",
+        o."legalName", o."industry", o."city",
+        u."name" AS "ownerName", u."email" AS "ownerEmail", u."phone" AS "ownerPhone",
+        (SELECT COUNT(*)::bigint FROM "workspace_members" wm WHERE wm."workspaceId" = w."id" AND wm."status" = 'active') AS "memberCount",
+        NULL::text AS "payoutStatus", NULL::text AS "payoutIban"
+      FROM "workspaces" w
+      LEFT JOIN "organization_profiles" o ON o."workspaceId" = w."id"
+      LEFT JOIN "users" u ON u."id" = w."createdByUserId"
+      WHERE ${whereSql}
+      ORDER BY w."updatedAt" DESC
+      LIMIT ${options.pageSize} OFFSET ${offset}
+    `);
+  } else {
+    rows = await prisma.$queryRaw<OrganizationRow[]>(Prisma.sql`
+      SELECT
+        w."id", w."displayName", w."slug", w."websiteUrl", w."status"::text AS status,
+        w."createdByUserId", w."createdAt", w."updatedAt",
+        NULL::text AS "organizationType", NULL::text AS "verificationStatus", NULL::text AS "legalName",
+        NULL::text AS "industry", NULL::text AS "city",
+        u."name" AS "ownerName", u."email" AS "ownerEmail", u."phone" AS "ownerPhone",
+        0::bigint AS "memberCount", NULL::text AS "payoutStatus", NULL::text AS "payoutIban"
+      FROM "workspaces" w
+      LEFT JOIN "users" u ON u."id" = w."createdByUserId"
+      WHERE ${whereSql}
+      ORDER BY w."updatedAt" DESC
+      LIMIT ${options.pageSize} OFFSET ${offset}
+    `);
+  }
+
+  return {
+    total: Number(totalRows[0]?.count ?? 0),
+    page: options.page,
+    pageSize: options.pageSize,
+    data: rows.map((row) => ({
+      id: row.id,
+      title: row.displayName,
+      displayName: row.displayName,
+      slug: row.slug,
+      websiteUrl: row.websiteUrl,
+      status: row.status,
+      organizationType: row.organizationType ?? "other",
+      verificationStatus: row.verificationStatus ?? "unverified",
+      legalName: row.legalName,
+      industry: row.industry,
+      city: row.city,
+      createdByUserId: row.createdByUserId,
+      ownerName: row.ownerName ?? row.ownerEmail ?? row.ownerPhone ?? row.createdByUserId ?? "—",
+      ownerEmail: row.ownerEmail,
+      ownerPhone: row.ownerPhone,
+      memberCount: Number(row.memberCount ?? 0),
+      payoutStatus: row.payoutStatus ?? "unverified",
+      maskedIban: maskedIban(row.payoutIban),
+      riskLevel: "low",
+      createdAt: iso(row.createdAt),
+      updatedAt: iso(row.updatedAt),
+      workspaceIdentity: true,
     })),
   };
 }
@@ -128,7 +276,27 @@ async function creatorPage(options: QueryOptions): Promise<AdminCorePage> {
     ...(options.risk && options.risk !== "all" ? { riskLevel: options.risk as never } : {}),
   };
   const [rows, total] = await Promise.all([
-    prisma.creator.findMany({ where, include: { user: true }, orderBy: { updatedAt: "desc" }, skip, take: options.pageSize }),
+    prisma.creator.findMany({
+      where,
+      select: {
+        id: true,
+        userId: true,
+        brandName: true,
+        bio: true,
+        websiteUrl: true,
+        trustLevel: true,
+        status: true,
+        verification: true,
+        riskLevel: true,
+        metadata: true,
+        createdAt: true,
+        updatedAt: true,
+        user: { select: { name: true, phone: true, email: true } },
+      },
+      orderBy: { updatedAt: "desc" },
+      skip,
+      take: options.pageSize,
+    }),
     prisma.creator.count({ where }),
   ]);
   return {
@@ -478,6 +646,7 @@ async function ticketPage(options: QueryOptions): Promise<AdminCorePage> {
 
 export async function listAdminCoreEntity(entity: EntityKind, options: QueryOptions): Promise<AdminCorePage | null> {
   if (entity === "users") return userPage(options);
+  if (entity === "organizations") return organizationPage(options);
   if (entity === "creators") return creatorPage(options);
   if (entity === "payments") return paymentPage(options);
   if (entity === "settlements") return settlementPage(options);

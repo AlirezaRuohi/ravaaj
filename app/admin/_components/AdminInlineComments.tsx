@@ -167,7 +167,7 @@ export function AdminInlineComments({
   const authorOptions = useMemo(() => {
     const options = [
       { value: "ADMIN", label: "ادمین سیستم", hint: "کامنت رسمی پنل" },
-      ...users.map((user) => ({ value: String(user.id ?? ""), label: authorLabel(user), hint: String(user.phone ?? user.email ?? user.userRole ?? "") })).filter((item) => item.value),
+      ...users.map((user) => ({ value: String(user.id ?? ""), label: authorLabel(user), hint: String(user.phone ?? user.email ?? "") })).filter((item) => item.value),
     ];
     const seen = new Set<string>();
     return options.filter((item) => {

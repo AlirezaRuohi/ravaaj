@@ -46,7 +46,6 @@ export type UserForm = {
   postalCode: string;
   avatarUrl: string;
   bio: string;
-  userRole: string;
   accessLevel: string;
   status: string;
   riskLevel: string;
@@ -78,12 +77,6 @@ const STATUS_OPTIONS = [
   { value: "removed", label: "حذف نمایشی", hint: "حساب از پنل عادی حذف شده" },
 ];
 
-const ROLE_OPTIONS = [
-  { value: "all", label: "همه نقش‌ها" },
-  { value: "explorer", label: "کاربر/همراه", hint: "مشاهده، ثبت نیاز، همراهی و تعامل" },
-  { value: "maker", label: "سازنده", hint: "ثبت و مدیریت محصول/ساخته" },
-  { value: "both", label: "سازنده و همراه", hint: "هم مصرف‌کننده/هم سازنده" },
-];
 
 const ACCESS_OPTIONS = [
   { value: "standard", label: "استاندارد" },
@@ -112,7 +105,6 @@ const SORT_OPTIONS = [
   { value: "risk", label: "ریسک بالاتر" },
   { value: "credit", label: "اعتبار بیشتر" },
   { value: "comments", label: "کامنت بیشتر" },
-  { value: "role", label: "نقش" },
 ];
 
 const RISK_OPTIONS = [
@@ -150,7 +142,6 @@ function emptyForm(): UserForm {
     postalCode: "",
     avatarUrl: "",
     bio: "",
-    userRole: "explorer",
     accessLevel: "standard",
     status: "active",
     riskLevel: "low",
@@ -191,7 +182,6 @@ export function userToForm(record: AnyRecord): UserForm {
     postalCode: String(record.postalCode ?? ""),
     avatarUrl: String(record.avatarUrl ?? ""),
     bio: String(record.bio ?? ""),
-    userRole: normalizeRoleValue(record.userRole ?? record.role),
     accessLevel: String(record.accessLevel ?? "standard"),
     status: String(record.status ?? "active"),
     riskLevel: String(record.riskLevel ?? "low"),
@@ -234,32 +224,6 @@ function matchesVerification(row: AnyRecord, value: string) {
   return value === "verified" ? isVerified : !isVerified;
 }
 
-function normalizeRoleValue(value: unknown) {
-  const raw = String(value ?? "explorer").trim();
-  const map: Record<string, string> = {
-    "کاربر عادی": "explorer",
-    "کاربر": "explorer",
-    "همراه": "explorer",
-    "همراه کمپین": "explorer",
-    "نیازساز": "explorer",
-    "سازنده": "maker",
-    "سازنده و همراه": "both",
-    "هر دو": "both",
-  };
-  return ["explorer", "maker", "both"].includes(raw) ? raw : map[raw] ?? "explorer";
-}
-
-function userRoleLabel(value: unknown) {
-  const role = normalizeRoleValue(value);
-  if (role === "maker") return "سازنده";
-  if (role === "both") return "سازنده و همراه";
-  return "کاربر/همراه";
-}
-
-function userRole(row: AnyRecord) {
-  return normalizeRoleValue(row.userRole ?? row.role);
-}
-
 function visibleContact(row: AnyRecord) {
   return row.phone ?? row.maskedPhone ?? row.email ?? "—";
 }
@@ -286,7 +250,6 @@ export function UserAdminClient() {
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("all");
-  const [role, setRole] = useState("all");
   const [verified, setVerified] = useState("all");
   const [risk, setRisk] = useState("all");
   const [sort, setSort] = useState("newest");
@@ -317,33 +280,31 @@ export function UserAdminClient() {
   const filtered = useMemo(() => {
     const term = normalizeText(query);
     const result = rows.filter((row) => {
-      const haystack = [row.id, row.name, row.displayName, row.username, row.title, row.phone, row.maskedPhone, row.email, row.city, row.province, row.nationalCode, row.userRole, row.role, row.status, row.internalNote, row.tags, row.badges].filter(Boolean).join(" ").toLowerCase();
+      const haystack = [row.id, row.name, row.displayName, row.username, row.title, row.phone, row.maskedPhone, row.email, row.city, row.province, row.nationalCode, row.status, row.internalNote, row.tags, row.badges].filter(Boolean).join(" ").toLowerCase();
       const okQuery = !term || haystack.includes(term);
       const okStatus = status === "all" || String(getStatus(row)) === status;
-      const okRole = role === "all" || userRole(row) === role;
       const okVerified = matchesVerification(row, verified);
       const okRisk = risk === "all" || String(getRisk(row)) === risk;
-      return okQuery && okStatus && okRole && okVerified && okRisk;
+      return okQuery && okStatus && okVerified && okRisk;
     });
 
     return [...result].sort((a, b) => {
       if (sort === "risk") return riskScore(b) - riskScore(a);
       if (sort === "credit") return asNumber(b.credit) - asNumber(a.credit);
       if (sort === "comments") return asNumber(b.stats?.comments) - asNumber(a.stats?.comments);
-      if (sort === "role") return userRole(a).localeCompare(userRole(b), "fa");
       if (sort === "last_activity") return String(b.lastLoginAt ?? b.updatedAt ?? "").localeCompare(String(a.lastLoginAt ?? a.updatedAt ?? ""));
       return String(b.createdAt ?? b.joinedAt ?? "").localeCompare(String(a.createdAt ?? a.joinedAt ?? ""));
     });
-  }, [rows, query, status, role, verified, risk, sort]);
+  }, [rows, query, status, verified, risk, sort]);
 
   const activeCount = rows.filter((row) => getStatus(row) === "active").length;
   const lockedCount = rows.filter((row) => ["limited", "suspended", "banned", "removed"].includes(getStatus(row))).length;
   const reviewCount = rows.filter((row) => ["needs_review", "pending_review"].includes(getStatus(row)) || String(row.kycStatus ?? "") === "pending").length;
   const highRiskCount = rows.filter((row) => ["critical", "high"].includes(getRisk(row))).length;
 
-  function openCreate(roleValue = "explorer") {
+  function openCreate() {
     setSelectedUser(null);
-    setForm({ ...emptyForm(), userRole: roleValue });
+    setForm(emptyForm());
     setDrawerMode("create");
   }
 
@@ -425,7 +386,7 @@ export function UserAdminClient() {
     <div className="space-y-4">
       <PageHeader
         title="کاربران"
-        description="مدیریت حساب‌های واقعی کاربران؛ ساخت، ویرایش، نقش، وضعیت، ریسک و حذف امن با ثبت Audit."
+        description="مدیریت حساب‌های واقعی کاربران؛ همه کاربران می‌توانند محصول، نیاز و همراهی ایجاد کنند و نوع حساب جداگانه‌ای به نام سازنده وجود ندارد."
         badge="Users"
         action={
           <div className="flex flex-wrap gap-2">
@@ -440,21 +401,19 @@ export function UserAdminClient() {
       <CompactUserStats total={rows.length} active={activeCount} review={reviewCount} locked={lockedCount + highRiskCount} />
 
       <Card className="overflow-visible">
-        <div className="grid gap-3 border-b border-slate-100 bg-white p-4 xl:grid-cols-[minmax(0,1fr)_auto] xl:items-center">
+        <div className="border-b border-slate-100 bg-white p-4">
           <label className="relative block min-w-0">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="جست‌وجو بر اساس نام، موبایل، ایمیل، نقش، شهر یا شناسه…" className="admin-search-input" />
+            <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="جست‌وجو بر اساس نام، موبایل، ایمیل، شهر یا شناسه…" className="admin-search-input" />
           </label>
-          <QuickRoleButtons onCreate={openCreate} />
         </div>
         <div className="bg-slate-50/70 p-4">
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-6">
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
             <FilterSelect label="وضعیت" value={status} onChange={setStatus} options={STATUS_OPTIONS} />
-            <FilterSelect label="نقش" value={role} onChange={setRole} options={ROLE_OPTIONS} />
             <FilterSelect label="تأیید" value={verified} onChange={setVerified} options={VERIFICATION_OPTIONS} />
             <FilterSelect label="ریسک" value={risk} onChange={setRisk} options={RISK_OPTIONS} />
             <FilterSelect label="مرتب‌سازی" value={sort} onChange={setSort} options={SORT_OPTIONS} />
-            <Button variant="secondary" className="self-end" onClick={() => { setQuery(""); setStatus("all"); setRole("all"); setVerified("all"); setRisk("all"); setSort("newest"); }}>پاک‌کردن</Button>
+            <Button variant="secondary" className="self-end" onClick={() => { setQuery(""); setStatus("all"); setVerified("all"); setRisk("all"); setSort("newest"); }}>پاک‌کردن</Button>
           </div>
           <div className="mt-3 flex flex-wrap items-center gap-2 text-xs font-black text-slate-500">
             <Badge tone="violet">{filtered.length} نتیجه</Badge>
@@ -500,24 +459,12 @@ function CompactUserStats({ total, active, review, locked }: { total: number; ac
   );
 }
 
-function QuickRoleButtons({ onCreate }: { onCreate: (role?: string) => void }) {
-  return (
-    <div className="flex flex-wrap gap-2 xl:justify-end">
-      {ROLE_OPTIONS.filter((item) => item.value !== "all").map((item) => (
-        <button key={item.value} type="button" onClick={() => onCreate(item.value)} className="inline-flex h-10 items-center justify-center rounded-2xl bg-violet-50 px-3 text-xs font-black text-violet-700 ring-1 ring-violet-100 transition hover:bg-violet-100">
-          <Plus className="ml-1 h-3.5 w-3.5" />{item.label}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 function UsersTable({ rows, onEdit, onDelete }: { rows: AnyRecord[]; onEdit: (row: AnyRecord) => void; onDelete: (row: AnyRecord) => void }) {
   if (!rows.length) return <Card className="p-10 text-center text-sm font-black text-slate-500">کاربری با این فیلترها پیدا نشد.</Card>;
   return (
     <Card className="overflow-hidden">
       <div className="hidden border-b border-slate-100 bg-slate-50 px-4 py-3 text-xs font-black text-slate-400 xl:grid xl:grid-cols-[minmax(0,1.35fr)_minmax(0,.95fr)_minmax(0,.95fr)_150px]">
-        <span>کاربر</span><span>نقش و وضعیت</span><span>ریسک و اعتماد</span><span className="text-left">عملیات</span>
+        <span>کاربر</span><span>وضعیت و تأیید</span><span>ریسک و اعتماد</span><span className="text-left">عملیات</span>
       </div>
       <div className="divide-y divide-slate-100">
         {rows.map((user) => <UserTableRow key={String(user.id)} user={user} onEdit={onEdit} onDelete={onDelete} />)}
@@ -544,7 +491,7 @@ function UserTableRow({ user, onEdit, onDelete }: { user: AnyRecord; onEdit: (ro
           </div>
         </div>
       </div>
-      <div className="flex flex-wrap gap-1.5"><Badge tone="blue">{userRoleLabel(userRole(user))}</Badge><StatusBadge status={status} />{Boolean(user.verified ?? user.profileCompleted) ? <Badge tone="emerald">تأییدشده</Badge> : <Badge tone="slate">تأییدنشده</Badge>}</div>
+      <div className="flex flex-wrap gap-1.5"><StatusBadge status={status} />{Boolean(user.verified ?? user.profileCompleted) ? <Badge tone="emerald">تأییدشده</Badge> : <Badge tone="slate">تأییدنشده</Badge>}</div>
       <div className="flex flex-wrap gap-1.5"><RiskBadge risk={getRisk(user)} />{restrictions.length ? <Badge tone="amber">{restrictions.length} محدودیت</Badge> : <Badge tone="emerald">بدون محدودیت</Badge>}<Badge tone="slate">اعتبار هدیه {formatMoney(asNumber(user.credit))}</Badge></div>
       <div className="flex flex-wrap justify-end gap-2">
         <Link href={`/admin/users/${encodeURIComponent(String(user.id))}`} className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-slate-700 transition hover:bg-slate-200" aria-label="جزئیات کاربر"><Eye className="h-4 w-4" /></Link>
@@ -565,7 +512,7 @@ function UserDrawer({ mode, form, saving, onChange, onToggleRestriction, onClose
           <div className="min-w-0">
             <p className="text-xs font-black text-violet-700">{mode === "create" ? "کاربر جدید" : "ویرایش کاربر"}</p>
             <h2 className="mt-1 truncate text-lg font-black text-slate-950">{mode === "create" ? "ساخت کاربر" : form.name || "ویرایش کاربر"}</h2>
-            <div className="mt-2 flex flex-wrap gap-2"><Badge tone="blue">{userRoleLabel(form.userRole)}</Badge><StatusBadge status={form.status} /><RiskBadge risk={form.riskLevel} /></div>
+            <div className="mt-2 flex flex-wrap gap-2"><StatusBadge status={form.status} /><RiskBadge risk={form.riskLevel} /></div>
           </div>
           <button type="button" onClick={onClose} className="grid h-10 w-10 place-items-center rounded-2xl bg-slate-100 text-slate-600"><X className="h-5 w-5" /></button>
         </div>
@@ -649,9 +596,8 @@ export function UserFormFields({ form, onChange, onToggleRestriction, mode = "ed
       ) : null}
 
       {activeTab === "access" ? (
-        <FormSection title="نقش، دسترسی و امنیت" description="فیلدهای حساس حساب در یک بخش جدا نگه داشته شده‌اند." icon={<UserCog className="h-5 w-5" />}>
+        <FormSection title="دسترسی و امنیت" description="فیلدهای حساس حساب در یک بخش جدا نگه داشته شده‌اند." icon={<UserCog className="h-5 w-5" />}>
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-            <FilterSelect label="نقش کاربر" value={form.userRole} onChange={(value) => onChange({ ...form, userRole: value })} options={ROLE_OPTIONS.filter((item) => item.value !== "all")} />
             <FilterSelect label="سطح دسترسی" value={form.accessLevel} onChange={(value) => onChange({ ...form, accessLevel: value })} options={ACCESS_OPTIONS} />
             <FilterSelect label="وضعیت حساب" value={form.status} onChange={(value) => onChange({ ...form, status: value })} options={STATUS_OPTIONS.filter((item) => item.value !== "all")} />
             <FilterSelect label="سطح ریسک" value={form.riskLevel} onChange={(value) => onChange({ ...form, riskLevel: value })} options={RISK_OPTIONS.filter((item) => item.value !== "all")} />
@@ -681,7 +627,7 @@ export function UserFormFields({ form, onChange, onToggleRestriction, mode = "ed
             <Field label="منبع جذب"><input className="admin-input" value={form.source} onChange={(e) => onChange({ ...form, source: e.target.value })} /></Field>
             <Field label="کد معرفی"><input className="admin-input" value={form.referralCode} onChange={(e) => onChange({ ...form, referralCode: e.target.value })} dir="ltr" /></Field>
             <Field label="تگ‌ها"><input className="admin-input" value={form.tagsText} onChange={(e) => onChange({ ...form, tagsText: e.target.value })} placeholder="VIP، مشکوک، تستر" /></Field>
-            <Field label="نشان‌ها"><input className="admin-input" value={form.badgesText} onChange={(e) => onChange({ ...form, badgesText: e.target.value })} placeholder="حامی، سازنده تاییدشده" /></Field>
+            <Field label="نشان‌ها"><input className="admin-input" value={form.badgesText} onChange={(e) => onChange({ ...form, badgesText: e.target.value })} placeholder="حامی، کاربر تأییدشده" /></Field>
           </div>
         </FormSection>
       ) : null}

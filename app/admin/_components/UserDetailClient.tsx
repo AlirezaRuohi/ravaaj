@@ -181,7 +181,7 @@ export function UserDetailClient({ id }: { id: string }) {
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2"><h2 className="truncate text-xl font-black text-slate-950">{name}</h2><StatusBadge status={status} /><RiskBadge risk={getRisk(record)} /></div>
               <p className="mt-2 text-sm font-bold leading-7 text-slate-500">{record.maskedPhone ?? record.phone ?? "موبایل ثبت نشده"} · {record.email ?? "ایمیل ثبت نشده"} · {record.city ?? "شهر نامشخص"}</p>
-              <div className="mt-2 flex flex-wrap gap-2"><Badge tone="blue">{record.userRoleLabel ?? (record.role === "maker" ? "سازنده" : record.role === "both" ? "سازنده و همراه" : "کاربر/همراه")}</Badge><Badge tone={Boolean(record.verified ?? record.profileCompleted) ? "emerald" : "slate"}>{Boolean(record.verified ?? record.profileCompleted) ? "پروفایل تاییدشده" : "تکمیل‌نشده"}</Badge>{restrictions.length ? <Badge tone="amber">{restrictions.length} محدودیت فعال</Badge> : <Badge tone="emerald">بدون محدودیت</Badge>}</div>
+              <div className="mt-2 flex flex-wrap gap-2"><Badge tone={Boolean(record.verified ?? record.profileCompleted) ? "emerald" : "slate"}>{Boolean(record.verified ?? record.profileCompleted) ? "پروفایل تاییدشده" : "تکمیل‌نشده"}</Badge>{restrictions.length ? <Badge tone="amber">{restrictions.length} محدودیت فعال</Badge> : <Badge tone="emerald">بدون محدودیت</Badge>}</div>
             </div>
           </div>
           <div className="rounded-2xl border border-slate-100 bg-slate-50 p-4">

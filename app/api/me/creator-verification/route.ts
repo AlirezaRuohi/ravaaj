@@ -34,7 +34,7 @@ async function verificationSnapshot(userId: string) {
   });
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { name: true, username: true, role: true, city: true, emailVerifiedAt: true, phoneVerifiedAt: true },
+    select: { name: true, username: true, city: true, emailVerifiedAt: true, phoneVerifiedAt: true },
   });
   if (!user || !workspace) return null;
 
@@ -95,7 +95,7 @@ export async function POST() {
     }, { status: 409 });
   }
 
-  const brandName = snapshot.workspace.displayName.trim() || snapshot.user.name?.trim() || snapshot.user.username?.trim() || "سازنده رواج";
+  const brandName = snapshot.workspace.displayName.trim() || snapshot.user.name?.trim() || snapshot.user.username?.trim() || "حساب رواج";
   const metadata = {
     requestedAt: new Date().toISOString(),
     requestedByUserId: userId,
@@ -105,9 +105,6 @@ export async function POST() {
   } as Prisma.InputJsonValue;
 
   await prisma.$transaction(async (tx) => {
-    if (snapshot.user.role !== "maker" && snapshot.user.role !== "both") {
-      await tx.user.update({ where: { id: userId }, data: { role: snapshot.user.role === "explorer" ? "both" : "maker" } });
-    }
     if (snapshot.workspace.type === WorkspaceType.personal) {
       await tx.creator.updateMany({
         where: { userId, workspaceId: null },

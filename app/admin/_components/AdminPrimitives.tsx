@@ -362,6 +362,10 @@ function InfoCell({ record }: { record: AnyRecord }) {
     record.paymentMode ? ["پرداخت", record.paymentMode] : null,
     record.method ? ["روش", record.method] : null,
     record.reportCount ? ["گزارش", `${record.reportCount}`] : null,
+    record.organizationType ? ["نوع", ({ startup: "استارتاپ", company: "شرکت", brand: "برند", team: "تیم", other: "سایر" } as Record<string, string>)[String(record.organizationType)] ?? String(record.organizationType)] : null,
+    record.memberCount != null ? ["اعضا", String(record.memberCount)] : null,
+    record.verificationStatus ? ["احراز", ({ verified: "تأییدشده", pending: "در انتظار", rejected: "ردشده", unverified: "تأییدنشده" } as Record<string, string>)[String(record.verificationStatus)] ?? String(record.verificationStatus)] : null,
+    record.payoutStatus ? ["تسویه", ({ verified: "تأییدشده", pending: "در انتظار", rejected: "ردشده", unverified: "تأییدنشده" } as Record<string, string>)[String(record.payoutStatus)] ?? String(record.payoutStatus)] : null,
   ].filter(Boolean) as string[][];
   return <div className="flex max-w-[340px] flex-wrap gap-1.5">{fields.length ? fields.slice(0, 4).map(([k, v]) => <Badge key={k}>{k}: {v}</Badge>) : <span className="text-xs font-bold text-slate-400">اطلاعات تکمیلی در جزئیات</span>}</div>;
 }

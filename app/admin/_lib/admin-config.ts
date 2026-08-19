@@ -14,20 +14,20 @@ export type AdminRouteConfig = {
 
 export const adminRoutes: AdminRouteConfig[] = [
   { slug: "queues", entity: "reviewQueues", title: "صف‌های کاری", singular: "آیتم صف", description: "تخصیص مسئول، مهلت رسیدگی، قفل پرونده، ارجاع و کارهای فوری", group: "عملیات", badge: "P0", primaryAction: "تخصیص آیتم" },
-  { slug: "products", entity: "products", title: "محصولات", singular: "محصول", description: "بررسی انتشار، رسانه‌ها، پرداخت خارج از رواج، تگ‌ها، اتصال‌ها و سابقه تصمیم‌ها", group: "موجودیت‌ها", badge: "بررسی", primaryAction: "ثبت محصول از طرف سازنده" },
+  { slug: "products", entity: "products", title: "محصولات", singular: "محصول", description: "بررسی انتشار، رسانه‌ها، پرداخت خارج از رواج، تگ‌ها، اتصال‌ها و سابقه تصمیم‌ها", group: "موجودیت‌ها", badge: "بررسی", primaryAction: "ثبت محصول برای کاربر یا سازمان" },
   { slug: "product-edits", entity: "productEditRequests", title: "درخواست ویرایش محتوا", singular: "درخواست ویرایش", description: "بررسی تغییرات محصولات، نیازها و همراهی‌های منتشرشده پیش از اعمال عمومی", group: "موجودیت‌ها", primaryAction: "بررسی Diff" },
   { slug: "media", entity: "mediaAssets", title: "رسانه‌ها", singular: "رسانه", description: "عکس، ویدیو، دمو، فایل و Evidence با Review مستقل", group: "موجودیت‌ها", primaryAction: "بررسی رسانه" },
   { slug: "needs", entity: "needs", title: "نیازها", singular: "نیاز", description: "مسئله‌های واقعی کاربران، زمینه و تجربه مسئله، راه‌حل‌های فعلی، انتظار از راه‌حل، سیگنال‌ها و اتصال به محصول یا همراهی", group: "موجودیت‌ها", primaryAction: "ثبت نیاز" },
   { slug: "campaigns", entity: "campaigns", title: "همراهی‌ها", singular: "همراهی", description: "پاداش‌ها، پرداخت‌ها، همراهان، نقطه‌های عطف، بازپرداخت، تسویه و وضعیت اعتماد", group: "موجودیت‌ها", badge: "مالی", primaryAction: "ثبت همراهی", critical: true },
-  { slug: "users", entity: "users", title: "کاربران", singular: "کاربر", description: "User 360، پرداخت‌ها، تیکت‌ها، نشان‌ها، محدودیت‌ها و عملیات نمایندگی‌شده", group: "موجودیت‌ها" },
-  { slug: "creators", entity: "creators", title: "سازنده‌ها", singular: "سازنده", description: "Creator 360، احراز، مدارک، شبا، قرارداد، درآمد و سطح اعتماد", group: "موجودیت‌ها", critical: true },
+  { slug: "users", entity: "users", title: "کاربران", singular: "کاربر", description: "همه افراد رواج؛ هر کاربر می‌تواند محصول، نیاز یا همراهی ایجاد کند و نقش سازنده جداگانه‌ای وجود ندارد.", group: "موجودیت‌ها" },
+  { slug: "organizations", entity: "organizations", title: "سازمان‌ها", singular: "سازمان", description: "Workspaceهای شرکتی شامل استارتاپ، شرکت، برند و تیم؛ اعضا، احراز و حساب تسویه در سطح سازمان مدیریت می‌شود.", group: "موجودیت‌ها" },
   { slug: "comments", entity: "comments", title: "کامنت و پاسخ", singular: "کامنت", description: "ثبت، ویرایش، تأیید، پنهان‌سازی، حذف، ویرایش امن، هشدار و تبدیل به تیکت", group: "اعتماد و پشتیبانی", badge: "جدید", primaryAction: "ثبت کامنت" },
   { slug: "signals", entity: "signals", title: "سیگنال‌ها", singular: "سیگنال", description: "علاقه، ذخیره، دنبال‌کردن، تمایل به تست و شناسایی سیگنال‌های غیرواقعی", group: "اعتماد و پشتیبانی" },
   { slug: "messages", entity: "messageThreads", title: "پیام‌ها و درخواست خرید", singular: "پیام", description: "مشاهده محدود، Redaction، قفل مکالمه و پرداخت خارج از رواج", group: "اعتماد و پشتیبانی", critical: true },
   { slug: "tickets", entity: "tickets", title: "تیکت‌ها", singular: "تیکت", description: "ورودی، خروجی، SLA، نیاز به پاسخ، مدرک و پرونده مرتبط", group: "اعتماد و پشتیبانی" },
   { slug: "complaints", entity: "complaints", title: "شکایت و گزارش تخلف", singular: "شکایت", description: "Evidence، داوری داخلی، Enforcement، Refund و توقف تسویه", group: "اعتماد و پشتیبانی", badge: "SLA" },
   { slug: "evidence", entity: "evidenceVault", title: "مخزن مدارک", singular: "مدرک", description: "رسید، قرارداد، شبا، دمو، شکایت، نقطه عطف و سطح محرمانگی", group: "اعتماد و پشتیبانی", critical: true },
-  { slug: "risks", entity: "riskFlags", title: "اعتماد و ایمنی", singular: "پرچم ریسک", description: "رفتار مشکوک، پرداخت خارج از رواج، رسانه مشکوک، بازپرداخت بالا و سازنده پرریسک", group: "اعتماد و پشتیبانی", badge: "ریسک" },
+  { slug: "risks", entity: "riskFlags", title: "اعتماد و ایمنی", singular: "پرچم ریسک", description: "رفتار مشکوک، پرداخت خارج از رواج، رسانه مشکوک، بازپرداخت بالا و کاربر یا سازمان پرریسک", group: "اعتماد و پشتیبانی", badge: "ریسک" },
   { slug: "payments", entity: "payments", title: "پرداخت‌ها", singular: "پرداخت", description: "درگاه، وضعیت، Reconciliation، اثر روی همراهی و ریسک مالی", group: "مالی", critical: true },
   { slug: "payment-gateways", entity: "systemSettings", title: "درگاه‌های پرداخت", singular: "درگاه", description: "فعال‌سازی Provider، دسترسی کاربران منتخب و ترتیب نمایش در پرداخت", group: "مالی", badge: "جدید", critical: true },
   { slug: "manual-payments", entity: "manualPayments", title: "پرداخت دستی", singular: "پرداخت دستی", description: "کارت‌به‌کارت، رسید، شماره پیگیری، بررسی مالی و اثر روی همراهی", group: "مالی", badge: "P0", critical: true },
@@ -148,7 +148,7 @@ export function nextStatusFor(entity: EntityKind, status: string): string {
 }
 
 export function isSensitiveEntity(entity: EntityKind): boolean {
-  return ["payments", "manualPayments", "refunds", "settlements", "creators", "evidenceVault", "messageThreads", "systemSettings", "approvals", "auditLogs", "sensitiveViewLogs"].includes(entity);
+  return ["payments", "manualPayments", "refunds", "settlements", "organizations", "evidenceVault", "messageThreads", "systemSettings", "approvals", "auditLogs", "sensitiveViewLogs"].includes(entity);
 }
 
 // ─── عملیاتِ اختصاصیِ هر بخش (نه یک اکشن عمومی برای همه) ──────────────────────
@@ -190,12 +190,12 @@ export const entityOperations: Partial<Record<EntityKind, AdminOperation[]>> = {
     { key: "suspend", label: "تعلیق موقت", nextStatus: "suspended", tone: "warn", needsReason: true },
     { key: "ban", label: "مسدودسازی", nextStatus: "banned", tone: "reject", needsReason: true },
   ],
-  creators: [
-    { key: "verify", label: "تأیید هویت سازنده", nextStatus: "verified", tone: "approve" },
+  organizations: [
+    { key: "verify", label: "تأیید هویت سازمان", nextStatus: "verified", tone: "approve" },
     { key: "verify_settlement", label: "تأیید حساب تسویه", nextStatus: "verified", tone: "approve" },
     { key: "reject_settlement", label: "رد حساب تسویه", nextStatus: "rejected", tone: "reject", needsReason: true },
-    { key: "restrict", label: "محدودسازی", nextStatus: "restricted", tone: "warn", needsReason: true },
-    { key: "activate", label: "فعال", nextStatus: "active", tone: "approve" },
+    { key: "restrict", label: "تعلیق سازمان", nextStatus: "suspended", tone: "warn", needsReason: true },
+    { key: "activate", label: "فعال‌سازی سازمان", nextStatus: "active", tone: "approve" },
   ],
   refunds: [
     { key: "review", label: "شروع بررسی", nextStatus: "in_review", tone: "neutral" },

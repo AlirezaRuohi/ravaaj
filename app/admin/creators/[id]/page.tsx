@@ -1,11 +1,5 @@
-import { EntityDetailClient } from "../../_components/EntityDetailClient";
+import { redirect } from "next/navigation";
 
-type DetailPageParams = { id?: string };
-type DetailPageProps = { params: DetailPageParams | Promise<DetailPageParams> };
-
-export default async function Page({ params }: DetailPageProps) {
-  const resolvedParams = await params;
-  const id = decodeURIComponent(String(resolvedParams?.id ?? ""));
-
-  return <EntityDetailClient slug="creators" id={id} />;
+export default function Page() {
+  redirect("/admin/organizations");
 }

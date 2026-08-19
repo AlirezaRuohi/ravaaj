@@ -31,8 +31,9 @@ export type BaseEntity = {
 
 export type AdminUser = { id: string; name: string; role: AdminRole; email: string; avatar?: string; permissions: string[]; twoFactorEnabled: boolean; status: string };
 export type RoleRecord = { role: AdminRole; description: string; permissions: string[]; sensitiveScopes: string[]; maxFinancialAction?: number };
-export type UserRecord = BaseEntity & { name: string; phone: string; email: string; userRole: string; joinedAt: string; lastLoginAt: string; city: string; credit: number; maskedPhone: string; restrictions: string[]; badges: string[]; stats: Record<string, number> };
+export type UserRecord = BaseEntity & { name: string; phone: string; email: string; joinedAt: string; lastLoginAt: string; city: string; credit: number; maskedPhone: string; restrictions: string[]; badges: string[]; stats: Record<string, number> };
 export type CreatorRecord = BaseEntity & { brandName: string; legalType: string; trustLevel: string; verificationStatus: string; contractStatus: string; shabaStatus: string; maskedShaba: string; revenue: number; settlementHold: number; limits: Record<string, number>; documents: string[] };
+export type OrganizationRecord = BaseEntity & { displayName: string; slug: string; organizationType: string; verificationStatus: string; websiteUrl?: string; legalName?: string; industry?: string; city?: string; memberCount: number; createdByUserId?: string; ownerName?: string; ownerEmail?: string; payoutStatus?: string; maskedIban?: string };
 export type ProductRecord = BaseEntity & { title: string; creatorId: string; category: string; shortDescription: string; priceType: string; priceMin?: number; priceMax?: number; paymentMode: string; externalContactType?: string; warningEnabled?: boolean; availabilityStatus: string; mediaIds: string[]; stats: Record<string, number>; connectedNeedIds: string[]; connectedIdeaIds: string[]; connectedCampaignIds: string[]; publicPreviewPath: string; checklist: Record<string, boolean> };
 export type ProductVersionRecord = { id: string; productId: string; versionNumber: number; status: string; snapshot: Record<string, unknown>; createdByType: string; createdAt: string; publishedAt?: string };
 export type ProductEditRequestRecord = BaseEntity & { productId: string; currentVersionId: string; proposedVersionId: string; changedFields: string[]; publicImpact: string; diff: Array<{ field: string; before: string; after: string; risk: RiskLevel }> };
@@ -82,7 +83,8 @@ export type RavajTemplateDb = {
   admins: AdminUser[];
   roles: RoleRecord[];
   users: UserRecord[];
-  creators: CreatorRecord[];
+  creators: CreatorRecord[]; // legacy compatibility only; not an admin-facing identity
+  organizations: OrganizationRecord[];
   products: ProductRecord[];
   productVersions: ProductVersionRecord[];
   productEditRequests: ProductEditRequestRecord[];
@@ -136,7 +138,7 @@ const tomorrow = "۱۴۰۵/۰۳/۲۹ ۱۶:۰۰";
 
 export const permissions = [
   "users.view", "users.edit", "users.suspend", "users.view_as", "users.assisted_action",
-  "creators.view", "creators.verify", "creators.manage_shaba", "creators.manage_contract", "creators.restrict",
+  "organizations.view", "organizations.verify", "organizations.manage_payout", "organizations.restrict",
   "products.view", "products.create_on_behalf", "products.approve", "products.reject", "products.pause", "products.manage_tags", "products.rollback", "products.edit_review",
   "product_media.view", "product_media.approve", "product_media.reject", "product_media.set_cover", "product_media.hide",
   "comments.view", "comments.hide", "comments.remove", "comments.redact", "comments.suspend_user",
@@ -165,20 +167,24 @@ export const ravajTemplateDb: RavajTemplateDb = {
     { role: "ادمین محتوا", description: "محصول، رسانه، نیاز، ایده و moderation", permissions: ["products.view", "products.approve", "products.reject", "products.pause", "product_media.approve", "comments.hide", "comments.redact", "needs.approve", "ideas.approve"], sensitiveScopes: ["content"] },
     { role: "ادمین کمپین", description: "بررسی کمپین، Milestone، ریسک و فعال‌سازی با کنترل", permissions: ["campaigns.view", "campaigns.approve", "campaigns.manage_status"], sensitiveScopes: ["campaign"] },
     { role: "ادمین مالی", description: "پرداخت، Refund، تسویه، Reconciliation و خروجی مالی", permissions: ["payments.view", "payments.verify", "payments.refund", "refunds.update", "settlements.approve", "settlements.pay", "reports.financial"], sensitiveScopes: ["financial"], maxFinancialAction: 5000000 },
-    { role: "ادمین احراز و اعتماد", description: "مدارک، شبا، قرارداد و ریسک سازنده", permissions: ["creators.verify", "creators.manage_shaba", "trust.flag", "evidence.view"], sensitiveScopes: ["identity", "legal"] },
+    { role: "ادمین احراز و اعتماد", description: "احراز کاربران و سازمان‌ها، مدارک، حساب تسویه و ریسک", permissions: ["users.view", "organizations.view", "organizations.verify", "organizations.manage_payout", "organizations.restrict", "trust.flag", "evidence.view"], sensitiveScopes: ["identity", "legal"] },
     { role: "ادمین پشتیبانی", description: "تیکت، شکایت، ارتباطات و درخواست مدرک", permissions: ["tickets.manage", "complaints.manage", "communications.send_single", "users.assisted_action"], sensitiveScopes: ["support"] },
     { role: "ادمین رشد و لانچ", description: "صفحه امروز، بنر، جشنواره، تگ و پیام جمعی", permissions: ["growth.manage", "banners.manage", "promotions.manage", "communications.send_bulk"], sensitiveScopes: ["growth"] },
     { role: "تحلیل‌گر", description: "گزارش‌ها بدون تغییر داده حساس", permissions: ["reports.view"], sensitiveScopes: [] },
     { role: "ممیز/Auditor", description: "مشاهده Audit و سوابق", permissions: ["audit.view", "audit.view_sensitive", "reports.view"], sensitiveScopes: ["audit"] },
   ],
   users: [
-    { id: "USR-1001", name: "علی رضایی", title: "علی رضایی", status: "active", userRole: "کاربر عادی", phone: "09123456789", maskedPhone: "0912***6789", email: "ali@example.com", joinedAt: "۱۴۰۵/۰۲/۰۴", lastLoginAt: "۱۴۰۵/۰۳/۲۸", city: "تهران", credit: 240000, restrictions: [], badges: ["همراه اولیه"], stats: { payments: 4, refunds: 1, comments: 7, signals: 18 }, riskLevel: "low", createdAt: now, updatedAt: now },
-    { id: "USR-1002", name: "نگار محمدی", title: "نگار محمدی", status: "limited", userRole: "کاربر عادی", phone: "09351234567", maskedPhone: "0935***4567", email: "negar@example.com", joinedAt: "۱۴۰۵/۰۱/۲۱", lastLoginAt: "۱۴۰۵/۰۳/۲۷", city: "اصفهان", credit: 0, restrictions: ["commenting"], badges: ["نیازساز"], stats: { payments: 1, refunds: 0, comments: 13, signals: 26 }, riskLevel: "medium", createdAt: now, updatedAt: now },
-    { id: "USR-1003", name: "کیان سلیمانی", title: "کیان سلیمانی", status: "needs_review", userRole: "همراه کمپین", phone: "09194561230", maskedPhone: "0919***1230", email: "kian@example.com", joinedAt: "۱۴۰۵/۰۳/۰۸", lastLoginAt: "۱۴۰۵/۰۳/۲۸", city: "شیراز", credit: 80000, restrictions: [], badges: ["تستر فعال"], stats: { payments: 2, refunds: 1, comments: 2, signals: 9 }, riskLevel: "high", createdAt: now, updatedAt: now },
+    { id: "USR-1001", name: "علی رضایی", title: "علی رضایی", status: "active", phone: "09123456789", maskedPhone: "0912***6789", email: "ali@example.com", joinedAt: "۱۴۰۵/۰۲/۰۴", lastLoginAt: "۱۴۰۵/۰۳/۲۸", city: "تهران", credit: 240000, restrictions: [], badges: ["همراه اولیه"], stats: { payments: 4, refunds: 1, comments: 7, signals: 18 }, riskLevel: "low", createdAt: now, updatedAt: now },
+    { id: "USR-1002", name: "نگار محمدی", title: "نگار محمدی", status: "limited", phone: "09351234567", maskedPhone: "0935***4567", email: "negar@example.com", joinedAt: "۱۴۰۵/۰۱/۲۱", lastLoginAt: "۱۴۰۵/۰۳/۲۷", city: "اصفهان", credit: 0, restrictions: ["commenting"], badges: ["نیازساز"], stats: { payments: 1, refunds: 0, comments: 13, signals: 26 }, riskLevel: "medium", createdAt: now, updatedAt: now },
+    { id: "USR-1003", name: "کیان سلیمانی", title: "کیان سلیمانی", status: "needs_review", phone: "09194561230", maskedPhone: "0919***1230", email: "kian@example.com", joinedAt: "۱۴۰۵/۰۳/۰۸", lastLoginAt: "۱۴۰۵/۰۳/۲۸", city: "شیراز", credit: 80000, restrictions: [], badges: ["تستر فعال"], stats: { payments: 2, refunds: 1, comments: 2, signals: 9 }, riskLevel: "high", createdAt: now, updatedAt: now },
   ],
   creators: [
     { id: "CRT-2001", name: "استودیو تسکینو", brandName: "تسکینو", title: "تسکینو", legalType: "حقوقی", status: "active", trustLevel: "کمپین‌دار", verificationStatus: "verified", contractStatus: "active", shabaStatus: "verified", maskedShaba: "IR12 **** **** 7890", revenue: 42800000, settlementHold: 7200000, limits: { products: 20, campaigns: 3, amount: 120000000 }, documents: ["contract", "identity", "shaba"], riskLevel: "medium", createdAt: now, updatedAt: now },
     { id: "CRT-2002", name: "کارگاه هوشمندک", brandName: "هوشمندک", title: "هوشمندک", legalType: "حقیقی", status: "needs_documents", trustLevel: "معمولی", verificationStatus: "partial", contractStatus: "missing", shabaStatus: "pending", maskedShaba: "IR45 **** **** 2201", revenue: 8400000, settlementHold: 0, limits: { products: 5, campaigns: 0, amount: 0 }, documents: ["identity"], riskLevel: "high", createdAt: now, updatedAt: now },
+  ],
+  organizations: [
+    { id: "WS-ORG-2001", displayName: "تسکینو", title: "تسکینو", slug: "taskino", organizationType: "company", verificationStatus: "verified", websiteUrl: "https://taskino.example", legalName: "تسکینو", industry: "SaaS", city: "تهران", memberCount: 4, ownerName: "علی رضایی", ownerEmail: "ali@example.com", payoutStatus: "verified", maskedIban: "IR12 **** **** 7890", status: "active", riskLevel: "low", createdAt: now, updatedAt: now },
+    { id: "WS-ORG-2002", displayName: "هوشمندک", title: "هوشمندک", slug: "hooshmandak", organizationType: "startup", verificationStatus: "pending", industry: "IoT", city: "اصفهان", memberCount: 2, ownerName: "نگار محمدی", ownerEmail: "negar@example.com", payoutStatus: "pending", maskedIban: "IR45 **** **** 2201", status: "active", riskLevel: "medium", createdAt: now, updatedAt: now },
   ],
   products: [
     { id: "PRD-3001", title: "تسکینو؛ مدیریت کار و برنامه‌ریزی تیم‌های سریع", status: "pending_review", creatorId: "CRT-2001", ownerName: "تسکینو", category: "وب‌سایت و SaaS", shortDescription: "ابزار سبک برای مدیریت کارهای روزانه، تیم و ارتباط سریع.", priceType: "range", priceMin: 245000, priceMax: 650000, paymentMode: "inside_ravaj", warningEnabled: false, availabilityStatus: "pre_order", mediaIds: ["MED-5001", "MED-5002"], stats: { views: 3240, reactions: 188, saves: 124, inquiries: 42, conversion: 7 }, connectedNeedIds: ["NED-4001"], connectedIdeaIds: [], connectedCampaignIds: ["CMP-7001"], publicPreviewPath: "/products/taskino", checklist: { titleClear: true, descriptionClear: true, categoryCorrect: true, priceClear: true, mediaReal: false, externalPaymentSafe: true }, riskLevel: "medium", createdAt: now, updatedAt: now, tags: ["منتخب امروز", "کمپین بررسی‌شده"] },
@@ -373,7 +379,8 @@ export function cloneTemplateDb(): RavajTemplateDb {
 
 export const entityLabels: Partial<Record<EntityKind, { title: string; singular: string; description: string; idField?: string }>> = {
   users: { title: "کاربران", singular: "کاربر", description: "User 360، محدودیت‌ها، پرداخت‌ها، تیکت‌ها، نشان‌ها و عملیات نمایندگی‌شده" },
-  creators: { title: "سازنده‌ها", singular: "سازنده", description: "Creator 360، احراز، قرارداد، شبا، محصولات، کمپین‌ها، درآمد و سطح اعتماد" },
+  organizations: { title: "سازمان‌ها", singular: "سازمان", description: "Workspaceهای شرکتی، اعضا، احراز، حساب تسویه و هویت کسب‌وکار" },
+  creators: { title: "پروفایل Legacy", singular: "پروفایل Legacy", description: "فقط برای سازگاری داده‌های قدیمی؛ در پنل مدیریت نمایش داده نمی‌شود." },
   products: { title: "محصولات", singular: "محصول", description: "لیست، Detail، Review، رسانه، پرداخت خارج از رواج، تگ، اتصال و Audit" },
   productEditRequests: { title: "درخواست‌های ویرایش محصول", singular: "درخواست ویرایش", description: "Diff قبل/بعد، اثر عمومی، ریسک تغییر و تصمیم ادمین" },
   mediaAssets: { title: "رسانه‌ها", singular: "رسانه", description: "عکس، ویدیو، دمو، فایل و Evidence با Review مستقل" },
@@ -397,7 +404,7 @@ export const entityLabels: Partial<Record<EntityKind, { title: string; singular:
   promotions: { title: "پروموشن", singular: "پروموشن", description: "کد تخفیف/اعتبار، ظرفیت، بازه زمانی، محصول/کمپین مشمول و گزارش مصرف" },
   reviewQueues: { title: "صف‌های کاری", singular: "آیتم صف", description: "Assignment، SLA، Locking، Escalation و کارهای فوری" },
   evidenceVault: { title: "Evidence Vault", singular: "مدرک", description: "رسید، قرارداد، شبا، دمو، شکایت، Milestone و سطح محرمانگی" },
-  riskFlags: { title: "Risk Flags", singular: "پرچم ریسک", description: "رفتار مشکوک، پرداخت خارج، رسانه مشکوک، Refund بالا و سازنده پرریسک" },
+  riskFlags: { title: "Risk Flags", singular: "پرچم ریسک", description: "رفتار مشکوک، پرداخت خارج، رسانه مشکوک، Refund بالا و کاربر یا سازمان پرریسک" },
   approvals: { title: "تأیید دوم", singular: "Approval", description: "Refund بالا، تغییر شبا، فعال‌سازی پرداخت، تسویه و پیام حساس" },
   auditLogs: { title: "Audit Log", singular: "لاگ", description: "قبل/بعد، دلیل، ادمین، IP، زمان، approval و زنجیره hash" },
   sensitiveViewLogs: { title: "Sensitive View Log", singular: "لاگ مشاهده حساس", description: "مشاهده موبایل، شبا، قرارداد، رسید، Evidence و پیام خصوصی" },
@@ -411,7 +418,7 @@ export const entityLabels: Partial<Record<EntityKind, { title: string; singular:
 
 export const routeToEntity: Record<string, EntityKind> = {
   users: "users",
-  creators: "creators",
+  organizations: "organizations",
   products: "products",
   "product-edits": "productEditRequests",
   media: "mediaAssets",

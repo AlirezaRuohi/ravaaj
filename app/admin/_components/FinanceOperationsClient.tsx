@@ -12,7 +12,7 @@ type FinanceSlug = "payments" | "refunds" | "settlements";
 const copy: Record<FinanceSlug, { title: string; description: string; amount: string }> = {
   payments: { title: "مرکز عملیات پرداخت", description: "تراکنش، مرجع درگاه، تطبیق و اثر مالی هر پرداخت", amount: "مبلغ تراکنش" },
   refunds: { title: "مرکز Refund و بازگشت وجه", description: "دلیل، مبلغ، روش برگشت و وضعیت پردازش Refund", amount: "مبلغ بازگشت" },
-  settlements: { title: "مرکز تسویه سازندگان", description: "مبلغ تأمین مالی، کارمزد، هزینه ارسال و مبلغ نهایی پرداخت به سازنده", amount: "مبلغ پرداخت نهایی" },
+  settlements: { title: "مرکز تسویه حساب‌ها", description: "مبلغ تأمین مالی، کارمزد، هزینه ارسال و مبلغ نهایی پرداخت به مالک Workspace", amount: "مبلغ پرداخت نهایی" },
 };
 
 function number(value: unknown) {

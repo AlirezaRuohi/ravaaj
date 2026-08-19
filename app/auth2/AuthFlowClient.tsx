@@ -17,7 +17,6 @@ import {
   Mail,
   Phone,
   RefreshCw,
-  Rocket,
   SendHorizontal,
   User,
   UsersRound,
@@ -34,7 +33,6 @@ import {
 
 type AuthMode = "mobile" | "email";
 type AuthStep = "login" | "verify" | "profile" | "success";
-type Role = "explorer" | "maker" | "both";
 
 const OTP_LENGTH = 5;
 
@@ -200,7 +198,6 @@ export default function AuthFlowClient() {
   const [devCode, setDevCode] = useState("");
   const [name, setName] = useState("");
   const [username, setUsername] = useState("");
-  const [role, setRole] = useState<Role>("explorer");
   const [referralCode, setReferralCode] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -371,7 +368,7 @@ export default function AuthFlowClient() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ name, username: username || undefined, role, referralCode: referralCode.trim() || undefined }),
+        body: JSON.stringify({ name, username: username || undefined, referralCode: referralCode.trim() || undefined }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.message || "ذخیره مشخصات با خطا روبه‌رو شد.");
@@ -518,17 +515,6 @@ export default function AuthFlowClient() {
                   <div className="flex h-12 items-center gap-3 rounded-2xl border border-violet-100 bg-white px-4 shadow-sm shadow-violet-100 focus-within:border-violet-300">
                     <Gift className="h-5 w-5 shrink-0 text-slate-400" />
                     <input dir="ltr" value={referralCode} onChange={(e) => setReferralCode(e.target.value.toUpperCase())} placeholder="اگر کسی دعوتت کرده، کدش را بزن" className="w-full bg-transparent text-left text-sm font-bold text-slate-800 outline-none placeholder:text-right placeholder:text-slate-300" />
-                  </div>
-                </div>
-                <div>
-                  <label className="mb-3 block text-sm font-extrabold text-slate-700">نقش شما</label>
-                  <div className="grid grid-cols-2 gap-3">
-                    <button type="button" onClick={() => setRole("explorer")} className={`flex cursor-pointer items-center justify-center gap-2 rounded-2xl border px-4 py-3 text-sm font-extrabold transition ${role === "explorer" ? "border-violet-500 bg-violet-50 text-violet-700" : "border-violet-100 bg-white text-slate-500 hover:bg-violet-50"}`}>
-                      <User className="h-5 w-5" /> کاربر
-                    </button>
-                    <button type="button" onClick={() => setRole("maker")} className={`flex cursor-pointer items-center justify-center gap-2 rounded-2xl border px-4 py-3 text-sm font-extrabold transition ${role === "maker" ? "border-violet-500 bg-violet-50 text-violet-700" : "border-violet-100 bg-white text-slate-500 hover:bg-violet-50"}`}>
-                      <Rocket className="h-5 w-5" /> سازنده
-                    </button>
                   </div>
                 </div>
                 <button type="button" onClick={completeProfile} disabled={loading} className="group relative mt-2 inline-flex w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-2xl bg-gradient-to-l from-violet-900 via-violet-700 to-purple-600 px-6 py-3.5 text-sm font-black text-white shadow-xl shadow-violet-200 transition hover:-translate-y-0.5 disabled:opacity-60">

@@ -1,5 +1,5 @@
-import { EntityListClient } from "../_components/EntityListClient";
+import { redirect } from "next/navigation";
 
 export default function Page() {
-  return <EntityListClient slug="creators" />;
+  redirect("/admin/organizations");
 }

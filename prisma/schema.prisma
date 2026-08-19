@@ -17,6 +17,7 @@ datasource db {
 
 // ─── Enums ───────────────────────────────────────────────────────────────────
 
+// Legacy compatibility only. Product/campaign creation is no longer gated by this value.
 enum UserRole {
   maker
   explorer
@@ -158,7 +159,7 @@ model User {
   mergedIntoUserId     String?
   name                 String?
   username             String?   @unique
-  role                 UserRole?
+  role                 UserRole? // legacy profile classification; not an authorization role
   status               String    @default("active")
   riskLevel            RiskLevel @default(low)
   profileCompleted     Boolean   @default(false)

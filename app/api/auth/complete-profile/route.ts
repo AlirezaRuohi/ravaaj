@@ -2,13 +2,10 @@ import { NextResponse } from "next/server";
 import { OrganizationType, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { getSessionUserId } from "@/lib/auth/session";
-import { type UserRole } from "@/lib/auth/users";
 import { rewardReferrer } from "@/lib/auth/referrals";
 import { createOrganizationWorkspace, ensurePersonalWorkspaceForUser, syncPersonalWorkspaceProfile } from "@/lib/workspaces/service";
 import { setActiveWorkspaceCookie } from "@/lib/workspaces/context";
 import { consumeRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
-
-const validRoles: UserRole[] = ["maker", "explorer", "both"];
 
 function validateName(value: unknown) {
   if (typeof value !== "string" || !value.trim()) return "نام و نام خانوادگی را وارد کن.";
@@ -22,13 +19,6 @@ function validateUsername(value: unknown) {
   if (typeof value !== "string") return "نام کاربری معتبر نیست.";
   if (!/^[a-zA-Z0-9_]{3,24}$/.test(value)) {
     return "نام کاربری باید انگلیسی باشد و فقط شامل حروف، عدد یا _ باشد.";
-  }
-  return null;
-}
-
-function validateRole(value: unknown) {
-  if (typeof value !== "string" || !validRoles.includes(value as UserRole)) {
-    return "نقش خودت را انتخاب کن.";
   }
   return null;
 }
@@ -59,9 +49,6 @@ export async function POST(request: Request) {
 
     const usernameError = validateUsername(body.username);
     if (usernameError) return NextResponse.json({ message: usernameError }, { status: 400 });
-
-    const roleError = validateRole(body.role);
-    if (roleError) return NextResponse.json({ message: roleError }, { status: 400 });
 
     const businessError = validateBusinessProfile(body);
     if (businessError) return NextResponse.json({ message: businessError }, { status: 400 });
@@ -98,7 +85,7 @@ export async function POST(request: Request) {
         data: {
           name: String(body.name).trim(),
           username: typeof body.username === "string" && body.username.trim() ? body.username.trim() : null,
-          role: body.role as UserRole,
+          role: "explorer",
           profileCompleted: true,
           ...(!before.referredById && inviterId ? { referredById: inviterId } : {}),
         },

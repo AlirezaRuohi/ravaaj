@@ -6,37 +6,16 @@ import { useEffect, useState, type ElementType, type FormEvent } from "react";
 import {
   ArrowLeft,
   AtSign,
-  BriefcaseBusiness,
   Gift,
   Loader2,
   Star,
   UserRound,
 } from "lucide-react";
 
-type UserRole = "maker" | "explorer" | "both";
-
 type CompleteProfileFormProps = {
   submitUrl?: string;
   redirectTo?: string;
 };
-
-const roles: Array<{ value: UserRole; title: string; description: string }> = [
-  {
-    value: "explorer",
-    title: "کاوشگر محصول",
-    description: "می‌خواهم محصول‌های تازه را کشف کنم، رأی بدهم و ذخیره کنم.",
-  },
-  {
-    value: "maker",
-    title: "سازنده محصول",
-    description: "می‌خواهم محصولم را معرفی کنم و بازخورد بگیرم.",
-  },
-  {
-    value: "both",
-    title: "هر دو",
-    description: "هم محصول کشف می‌کنم، هم ممکن است محصول معرفی کنم.",
-  },
-];
 
 function validateName(value: string) {
   const trimmedValue = value.trim();
@@ -66,7 +45,6 @@ export default function CompleteProfileForm({
 }: CompleteProfileFormProps) {
   const [name, setName] = useState("");
   const [username, setUsername] = useState("");
-  const [role, setRole] = useState<UserRole>("explorer");
   const [referralCode, setReferralCode] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -103,7 +81,6 @@ export default function CompleteProfileForm({
         body: JSON.stringify({
           name: name.trim(),
           username: username.trim() || undefined,
-          role,
           referralCode: referralCode.trim() || undefined,
         }),
       });
@@ -233,40 +210,6 @@ export default function CompleteProfileForm({
                   <p className="mt-2 text-[11.5px] font-semibold leading-6 text-slate-400">
                     با واردکردنِ کدِ معرف، دعوت‌کننده‌ات اعتبارِ هدیه می‌گیرد و تو هم به جمعِ دوستانش اضافه می‌شوی.
                   </p>
-                </div>
-
-                <div>
-                  <label className="mb-3 block text-[13px] font-black text-slate-900">
-                    نقش تو در رواج
-                  </label>
-
-                  <div className="grid gap-3">
-                    {roles.map((item) => (
-                      <label
-                        key={item.value}
-                        className="flex cursor-pointer items-start gap-3 rounded-2xl border border-violet-100 bg-white p-4 transition-all duration-300 hover:border-violet-300 hover:bg-violet-50/60"
-                      >
-                        <input
-                          type="radio"
-                          name="role"
-                          value={item.value}
-                          checked={role === item.value}
-                          onChange={() => setRole(item.value)}
-                          className="mt-1 h-4 w-4 accent-violet-600"
-                        />
-
-                        <span>
-                          <span className="flex items-center gap-2 text-[13px] font-black text-slate-900">
-                            <BriefcaseBusiness className="h-4 w-4 text-violet-600" />
-                            {item.title}
-                          </span>
-                          <span className="mt-1 block text-[12px] font-semibold leading-6 text-slate-500">
-                            {item.description}
-                          </span>
-                        </span>
-                      </label>
-                    ))}
-                  </div>
                 </div>
 
                 {error ? (

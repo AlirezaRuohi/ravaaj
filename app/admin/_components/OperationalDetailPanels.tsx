@@ -69,14 +69,13 @@ function OperationsBar({ entity, record, onAction }: { entity: EntityKind; recor
 }
 
 type TabSpec = { id: string; label: string; icon?: ReactNode; content: ReactNode };
-type CommentScope = { entityType: "product" | "campaign" | "need" | "idea" | "user" | "creator"; entityId: string; entityTitle?: string };
+type CommentScope = { entityType: "product" | "campaign" | "need" | "idea" | "user"; entityId: string; entityTitle?: string };
 const COMMENT_SCOPE_BY_SLUG: Partial<Record<string, CommentScope["entityType"]>> = {
   products: "product",
   campaigns: "campaign",
   needs: "need",
   ideas: "idea",
   users: "user",
-  creators: "creator",
 };
 function commentScopeFor(slug: string, record: AnyRecord): CommentScope | null {
   const entityType = COMMENT_SCOPE_BY_SLUG[slug];
@@ -92,7 +91,7 @@ export function OperationalDetailPanels(props: Props) {
   else if (["payments", "manual-payments", "refunds", "settlements", "reconciliation", "ledger"].includes(props.slug)) panel = <FinancialAdminDetail {...props} />;
   else if (["complaints", "comments", "messages", "tickets", "evidence", "risks"].includes(props.slug)) panel = <TrustSupportDetail {...props} />;
   else if (props.slug === "users") panel = <User360Detail {...props} />;
-  else if (props.slug === "creators") panel = <Creator360Detail {...props} />;
+  else if (props.slug === "organizations") panel = <Organization360Detail {...props} />;
   else if (["communications", "reports", "today", "banners", "promotions", "tags"].includes(props.slug)) panel = <GrowthOpsDetail {...props} />;
   else panel = <GenericOperationalDetail {...props} />;
 
@@ -259,31 +258,61 @@ function User360Detail({ record, related, onAction }: Props) {
   ];
   return (
     <div className="space-y-4">
-      <OperationalHero title="User 360" description="پرونده کامل کاربر شامل پرداخت‌ها، همراهی، تیکت، سیگنال، کامنت، نشان، ریسک و عملیات نمایندگی‌شده." record={record} onAction={onAction} chips={[record.maskedPhone, record.city, record.userRole].filter(Boolean)} />
+      <OperationalHero title="User 360" description="پرونده کامل کاربر شامل پرداخت‌ها، همراهی، تیکت، سیگنال، کامنت، نشان، ریسک و عملیات نمایندگی‌شده." record={record} onAction={onAction} chips={[record.maskedPhone, record.city].filter(Boolean)} />
       <MetricStrip items={[["اعتبار هدیه", formatMoney(record.credit), "credit"], ["پرداخت", payments.length, "payments"], ["Refund", refunds.length, "refunds"], ["تیکت", tickets.length, "tickets"]]} />
       <TwoColumnLayout main={<TabbedPanel tabs={tabs} />} side={<AssistedActionRail title="عملیات سریع User 360" actions={["ثبت نیاز برای کاربر", "ثبت پرداخت دستی", "درخواست Refund", "ساخت تیکت", "ارسال پیام", "محدودسازی حساب"]} onAction={onAction} />} />
     </div>
   );
 }
 
-function Creator360Detail({ record, related, onAction }: Props) {
-  const products = related.products ?? [];
-  const campaigns = related.campaigns ?? [];
-  const settlements = related.settlements ?? [];
-  const evidence = related.evidenceVault ?? [];
-  const complaints = related.complaints ?? [];
-  const tabs: TabSpec[] = [
-    { id: "profile", label: "پروفایل و احراز", content: <ProfileSummary record={record} sensitiveFields={["maskedShaba", "contractStatus", "shabaStatus"]} /> },
-    { id: "documents", label: "مدارک و قرارداد", content: <CreatorDocuments record={record} evidence={evidence} /> },
-    { id: "products", label: "محصولات و کمپین‌ها", content: <EntityMiniList title="محصولات" rows={products} secondaryRows={campaigns} secondaryTitle="کمپین‌ها" /> },
-    { id: "finance", label: "مالی و تسویه", content: <FinanceRelated payments={[]} refunds={[]} settlements={settlements} /> },
-    { id: "trust", label: "Trust & Safety", content: <RiskAndLegal record={record} complaints={complaints} /> },
+function Organization360Detail({ record }: Props) {
+  const organizationTypeLabel: Record<string, string> = {
+    startup: "استارتاپ",
+    company: "شرکت",
+    brand: "برند",
+    team: "تیم",
+    other: "سایر",
+  };
+  const verificationLabel: Record<string, string> = {
+    unverified: "تأییدنشده",
+    pending: "در انتظار بررسی",
+    verified: "تأییدشده",
+    rejected: "ردشده",
+  };
+  const payoutLabel: Record<string, string> = {
+    unverified: "ثبت‌نشده/تأییدنشده",
+    pending: "در انتظار بررسی",
+    verified: "تأییدشده",
+    rejected: "ردشده",
+  };
+  const rows = [
+    ["نوع مجموعه", organizationTypeLabel[String(record.organizationType ?? "other")] ?? String(record.organizationType ?? "—")],
+    ["مالک اولیه", String(record.ownerName ?? record.createdByUserId ?? "—")],
+    ["تعداد اعضای فعال", String(record.memberCount ?? 0)],
+    ["وضعیت احراز", verificationLabel[String(record.verificationStatus ?? "unverified")] ?? String(record.verificationStatus ?? "—")],
+    ["حساب تسویه", payoutLabel[String(record.payoutStatus ?? "unverified")] ?? String(record.payoutStatus ?? "—")],
+    ["شبا", String(record.maskedIban ?? "ثبت نشده")],
+    ["حوزه فعالیت", String(record.industry ?? "—")],
+    ["شهر", String(record.city ?? "—")],
+    ["وب‌سایت", String(record.websiteUrl ?? "—")],
   ];
   return (
     <div className="space-y-4">
-      <OperationalHero title="Creator 360" description="احراز، قرارداد، شبا، سطح اعتماد، محصولات، کمپین‌ها، درآمد، تسویه، شکایت و محدودیت سازنده." record={record} onAction={onAction} chips={[record.trustLevel, record.verificationStatus, record.contractStatus, record.shabaStatus].filter(Boolean)} />
-      <MetricStrip items={[["درآمد", formatMoney(record.revenue), "revenue"], ["Hold", formatMoney(record.settlementHold), "settlement hold"], ["محصول", products.length, "products"], ["کمپین", campaigns.length, "campaigns"]]} />
-      <TwoColumnLayout main={<TabbedPanel tabs={tabs} />} side={<AssistedActionRail title="عملیات سریع Creator 360" actions={["ثبت محصول از طرف سازنده", "آپلود مدرک", "بررسی شبا", "تغییر سطح اعتماد", "توقف محصولات سازنده", "درخواست پاسخ به شکایت"]} onAction={onAction} />} />
+      <OperationalHero
+        title="Organization Workspace"
+        description="این صفحه هویت کسب‌وکار را در سطح Workspace نمایش می‌دهد؛ اعضای انسانی همچنان User هستند و نقش «سازنده» جداگانه‌ای وجود ندارد."
+        record={record}
+        onAction={() => undefined}
+        chips={[organizationTypeLabel[String(record.organizationType ?? "other")] ?? record.organizationType, verificationLabel[String(record.verificationStatus ?? "unverified")] ?? record.verificationStatus].filter(Boolean)}
+      />
+      <MetricStrip items={[["اعضای فعال", record.memberCount ?? 0, "members"], ["احراز", verificationLabel[String(record.verificationStatus ?? "unverified")] ?? "—", "verification"], ["تسویه", payoutLabel[String(record.payoutStatus ?? "unverified")] ?? "—", "payout"], ["وضعیت", mapStatusToFa(getStatus(record)), "status"]]} />
+      <Card className="p-4 sm:p-5">
+        <p className="text-sm font-black text-slate-950">مشخصات Workspace سازمانی</p>
+        <p className="mt-1 text-xs font-bold leading-6 text-slate-500">محصول، نیاز و همراهی متعلق به Workspace هستند؛ کاربران فقط عضو یا مدیر این Workspace محسوب می‌شوند.</p>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {rows.map(([label, value]) => <div key={label} className="rounded-2xl border border-slate-100 bg-slate-50/70 p-3"><p className="text-[11px] font-black text-slate-400">{label}</p><p className="mt-1.5 break-words text-sm font-black text-slate-800">{value}</p></div>)}
+        </div>
+      </Card>
     </div>
   );
 }
@@ -538,7 +567,7 @@ function InfoLine({ label, value, tone = "slate" }: { label: string; value: Reac
 function relationFa(key: string) {
   const dict: Record<string, string> = {
     users: "کاربران",
-    creators: "سازنده‌ها",
+    creators: "پروفایل‌های قدیمی",
     products: "محصولات",
     productVersions: "نسخه‌ها",
     productEditRequests: "درخواست ویرایش",
@@ -882,10 +911,6 @@ function UserActivity({ record, comments, signals }: { record: AnyRecord; commen
 function RestrictionPanel({ record, onAction }: { record: AnyRecord; onAction: () => void }) {
   const restrictions = record.restrictions ?? [];
   return <div className="space-y-3"><RiskBox title="محدودیت‌های فعلی" rows={restrictions.length ? restrictions : ["محدودیت فعالی ثبت نشده"]} /><Button onClick={onAction}>محدودسازی / رفع محدودیت</Button></div>;
-}
-
-function CreatorDocuments({ record, evidence }: { record: AnyRecord; evidence: AnyRecord[] }) {
-  return <div className="space-y-4"><Checklist rows={[["احراز سازنده", ["verified", "approved", "campaign_ready"].includes(String(record.verificationStatus))], ["قرارداد فعال", record.contractStatus === "active"], ["شبا تأییدشده", record.shabaStatus === "verified"], ["مدارک داخلی", (record.documents ?? []).length > 0 || evidence.length > 0]]} /><EvidenceGrid rows={evidence} /></div>;
 }
 
 function BuilderPreview({ slug, record }: { slug: string; record: AnyRecord }) {

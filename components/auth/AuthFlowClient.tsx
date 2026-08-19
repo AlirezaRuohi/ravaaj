@@ -19,7 +19,6 @@ import {
   Mail,
   Phone,
   RefreshCw,
-  Rocket,
   SendHorizontal,
   User,
   UsersRound,
@@ -36,7 +35,6 @@ import {
 
 type AuthMode = "mobile" | "email";
 type AuthStep = "login" | "verify" | "profile" | "success";
-type Role = "explorer" | "maker" | "both";
 type AccountMode = "personal" | "business";
 type OrganizationKind = "startup" | "company" | "brand" | "team" | "other";
 
@@ -190,7 +188,6 @@ export default function AuthFlowClient({ initialStep = "login", initialProfile, 
   const [devCode, setDevCode] = useState("");
   const [name, setName] = useState(initialProfile?.name ?? "");
   const [username, setUsername] = useState(initialProfile?.username ?? "");
-  const [role, setRole] = useState<Role>(initialProfile?.role === "maker" || initialProfile?.role === "both" ? initialProfile.role : "explorer");
   const [accountMode, setAccountMode] = useState<AccountMode>("personal");
   const [organizationName, setOrganizationName] = useState("");
   const [organizationType, setOrganizationType] = useState<OrganizationKind>("startup");
@@ -350,7 +347,6 @@ export default function AuthFlowClient({ initialStep = "login", initialProfile, 
         body: JSON.stringify({
           name,
           username: username || undefined,
-          role,
           referralCode: referralCode.trim() || undefined,
           accountMode,
           ...(accountMode === "business"
@@ -512,7 +508,7 @@ export default function AuthFlowClient({ initialStep = "login", initialProfile, 
                     </button>
                     <button
                       type="button"
-                      onClick={() => { setAccountMode("business"); if (role === "explorer") setRole("maker"); }}
+                      onClick={() => setAccountMode("business")}
                       className={`flex cursor-pointer items-center justify-center gap-2 rounded-2xl border px-3 py-3 text-xs font-extrabold transition ${accountMode === "business" ? "border-violet-500 bg-violet-50 text-violet-700" : "border-violet-100 bg-white text-slate-500 hover:bg-violet-50"}`}
                     >
                       <Building2 className="h-4 w-4" /> تیم یا کسب‌وکار
@@ -544,20 +540,6 @@ export default function AuthFlowClient({ initialStep = "login", initialProfile, 
                   </div>
                 ) : null}
 
-                <div>
-                  <label className="mb-1.5 block text-xs font-extrabold text-slate-700">نقش شما</label>
-                  <div className="grid grid-cols-3 gap-2">
-                    <button type="button" onClick={() => setRole("explorer")} className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-2xl border px-2 py-2.5 text-xs font-extrabold transition ${role === "explorer" ? "border-violet-500 bg-violet-50 text-violet-700" : "border-violet-100 bg-white text-slate-500 hover:bg-violet-50"}`}>
-                      <User className="h-4 w-4" /> کاربر
-                    </button>
-                    <button type="button" onClick={() => setRole("maker")} className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-2xl border px-2 py-2.5 text-xs font-extrabold transition ${role === "maker" ? "border-violet-500 bg-violet-50 text-violet-700" : "border-violet-100 bg-white text-slate-500 hover:bg-violet-50"}`}>
-                      <Rocket className="h-4 w-4" /> سازنده
-                    </button>
-                    <button type="button" onClick={() => setRole("both")} className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-2xl border px-2 py-2.5 text-xs font-extrabold transition ${role === "both" ? "border-violet-500 bg-violet-50 text-violet-700" : "border-violet-100 bg-white text-slate-500 hover:bg-violet-50"}`}>
-                      <UsersRound className="h-4 w-4" /> هر دو
-                    </button>
-                  </div>
-                </div>
                 <button type="button" onClick={completeProfile} disabled={loading} className="group relative mt-2 inline-flex w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-2xl bg-gradient-to-l from-violet-900 via-violet-700 to-purple-600 px-6 py-3.5 text-sm font-black text-white shadow-xl shadow-violet-200 transition hover:-translate-y-0.5 disabled:opacity-60">
                   {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <ArrowLeft className="h-5 w-5" />} ورود به رواج
                 </button>

@@ -103,7 +103,7 @@ type ApprovedUpdatePayload = {
 };
 
 const SENSITIVE_USER_UPDATE_FIELDS = new Set([
-  "phone", "email", "status", "role", "userRole", "riskLevel", "credit",
+  "phone", "email", "status", "riskLevel", "credit",
   "walletBalance", "verified", "profileCompleted", "phoneVerified",
   "emailVerified", "restrictions", "loginBlockedUntil", "referralCode",
 ]);
@@ -237,7 +237,14 @@ async function executeApprovedAdminDelete(
   if (slug === "needs" && id) return deleteAdminNeed(id, actor);
   if (slug === "campaigns" && id) return deleteAdminCampaign(id, actor);
   if (slug === "creators" && id) {
-    const current = await prisma.creator.findUnique({ where: { id } });
+    const current = await prisma.creator.findUnique({
+      where: { id },
+      select: {
+        id: true, userId: true, brandName: true, bio: true, websiteUrl: true,
+        trustLevel: true, status: true, verification: true, riskLevel: true,
+        metadata: true, createdAt: true, updatedAt: true,
+      },
+    });
     if (!current) return { ok: false as const, status: 404, error: "سازنده پیدا نشد." };
     const metadata = current.metadata && typeof current.metadata === "object" && !Array.isArray(current.metadata)
       ? current.metadata as Record<string, unknown>
@@ -252,6 +259,11 @@ async function executeApprovedAdminDelete(
           administrativelyRemovedBy: session.adminId,
           removeReason: String(body.reason ?? body.adminNote ?? "").trim().slice(0, 1200) || null,
         } as Prisma.InputJsonValue,
+      },
+      select: {
+        id: true, userId: true, brandName: true, bio: true, websiteUrl: true,
+        trustLevel: true, status: true, verification: true, riskLevel: true,
+        metadata: true, createdAt: true, updatedAt: true,
       },
     });
     await writeAdminAudit(
@@ -1154,7 +1166,7 @@ async function handlePATCH(req: Request) {
         requestIp: getClientIp(req),
         requestUserAgent: req.headers.get("user-agent") ?? undefined,
         title: `تأیید دوم تغییر حساس کاربر ${id}: ${sensitiveFields.join("، ")}`,
-        riskLevel: sensitiveFields.some((field) => ["phone", "email", "role", "userRole", "credit"].includes(field)) ? "critical" : "high",
+        riskLevel: sensitiveFields.some((field) => ["phone", "email", "credit"].includes(field)) ? "critical" : "high",
       });
       return json({ request_id: crypto.randomUUID(), status: "ok", message: "تغییر حساس کاربر برای تأیید ادمین دوم ثبت شد.", data: { pendingApproval: true, approvalId: approval.id, sensitiveFields } }, { status: 202 });
     }
@@ -1406,7 +1418,7 @@ function adminRequestFailure(req: Request, error: unknown) {
     return json({
       status: "error",
       error_code: "ADMIN_DATABASE_SCHEMA_OUTDATED",
-      error: "ساختار دیتابیس پنل مدیریت کامل نیست. migrationهای Production را اجرا کن و دوباره تلاش کن.",
+      error: "داده‌های این بخش با نسخه فعلی پنل هماهنگ نیستند. شناسه پیگیری را برای بررسی فنی نگه دار.",
       request_id: requestId,
     }, { status: 503 });
   }

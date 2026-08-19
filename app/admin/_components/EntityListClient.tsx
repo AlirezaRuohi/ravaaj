@@ -82,7 +82,7 @@ export function EntityListClient({ slug }: { slug: string }) {
         title={config.title}
         description={config.description}
         badge={config.badge}
-        action={<div className="flex flex-wrap gap-2"><Button variant="secondary" onClick={load}><RefreshCw className="h-4 w-4" /> به‌روزرسانی</Button>{rows[0] ? <Button onClick={() => setSelected(rows[0])}>{config.primaryAction ?? "ثبت تصمیم"}</Button> : null}</div>}
+        action={<div className="flex flex-wrap gap-2"><Button variant="secondary" onClick={load}><RefreshCw className="h-4 w-4" /> به‌روزرسانی</Button>{rows[0] && entity !== "organizations" ? <Button onClick={() => setSelected(rows[0])}>{config.primaryAction ?? "ثبت تصمیم"}</Button> : null}</div>}
       />
       <PermissionNotice critical={config.critical} />
       <AdminToast message={message} onClose={() => setMessage(null)} />
