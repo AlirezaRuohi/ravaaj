@@ -201,7 +201,7 @@ async function resolveSimilarProducts(value: unknown, currentSlug: string): Prom
       ],
     },
     take: 12,
-    select: { slug: true, title: true, tagline: true, coverImage: true, metadata: true },
+    select: { slug: true, title: true, tagline: true, coverImage: true, gallery: true, metadata: true },
   });
 
   const rankMap = await computeRanking();
