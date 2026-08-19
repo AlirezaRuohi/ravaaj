@@ -241,7 +241,7 @@ function DesktopSidebar({ compact, pathname, routes, onCompact }: { compact: boo
       <div className={cn("flex min-h-[72px] items-center border-b border-violet-100/80", compact ? "justify-center px-2" : "justify-between px-4")}>
         <Brand compact={compact} />
         {!compact ? (
-          <button type="button" onClick={onCompact} aria-label="فشرده کردن منو" className="grid h-11 w-11 place-items-center rounded-xl text-slate-400 transition-colors hover:bg-violet-50 hover:text-violet-700">
+          <button type="button" onClick={onCompact} aria-label="فشرده کردن منو" data-tooltip="فشرده کردن منو" data-tooltip-instant="true" className="grid h-11 w-11 place-items-center rounded-xl text-slate-400 transition-colors hover:bg-violet-50 hover:text-violet-700">
             <ChevronRight className="h-5 w-5" />
           </button>
         ) : null}
@@ -249,7 +249,7 @@ function DesktopSidebar({ compact, pathname, routes, onCompact }: { compact: boo
       <SidebarNav pathname={pathname} compact={compact} routes={routes} />
       <div className="mt-auto space-y-2 border-t border-violet-100/80 p-3">
         {compact ? (
-          <button type="button" onClick={onCompact} aria-label="باز کردن منو" className="grid h-11 w-full place-items-center rounded-xl text-slate-500 transition-colors hover:bg-violet-50 hover:text-violet-700"><ChevronLeft className="h-5 w-5" /></button>
+          <button type="button" onClick={onCompact} aria-label="باز کردن منو" data-tooltip="باز کردن منو" data-tooltip-instant="true" className="grid h-11 w-full place-items-center rounded-xl text-slate-500 transition-colors hover:bg-violet-50 hover:text-violet-700"><ChevronLeft className="h-5 w-5" /></button>
         ) : null}
         <AdminLogoutButton compact={compact} />
       </div>
@@ -280,7 +280,8 @@ function SidebarNav({ pathname, compact, routes, onNavigate }: { pathname: strin
         onClick={onNavigate}
         href="/admin"
         aria-current={pathname === "/admin" ? "page" : undefined}
-        title="مرکز عملیات"
+        data-tooltip={compact ? "مرکز عملیات" : undefined}
+        data-tooltip-instant={compact ? "true" : undefined}
         aria-label={compact ? "مرکز عملیات" : undefined}
         className={cn("mb-3 flex min-h-11 items-center rounded-xl text-sm font-black transition-colors", compact ? "justify-center px-2" : "gap-3 px-3", pathname === "/admin" ? "bg-gradient-to-l from-violet-700 to-violet-600 text-white shadow-[0_12px_28px_rgba(109,40,217,0.20)]" : "text-slate-600 hover:bg-violet-50 hover:text-violet-800")}
       >
@@ -301,7 +302,6 @@ function SidebarNav({ pathname, compact, routes, onNavigate }: { pathname: strin
                 type="button"
                 aria-expanded={expanded}
                 disabled={activeInGroup}
-                title={activeInGroup ? "گروه فعال" : expanded ? "بستن گروه" : "باز کردن گروه"}
                 onClick={() => setGroupOverrides((current) => ({ ...current, [group]: !expanded }))}
                 className={cn("mb-1 flex min-h-11 w-full items-center gap-2 rounded-xl px-2.5 text-right transition-colors hover:bg-violet-50 disabled:cursor-default", activeInGroup ? "text-violet-700" : "text-slate-400 hover:text-slate-600")}
               >
@@ -322,7 +322,8 @@ function SidebarNav({ pathname, compact, routes, onNavigate }: { pathname: strin
                       href={href}
                       onClick={onNavigate}
                       aria-current={active ? "page" : undefined}
-                      title={route.title}
+                      data-tooltip={compact ? route.title : undefined}
+                      data-tooltip-instant={compact ? "true" : undefined}
                       aria-label={compact ? route.title : undefined}
                       className={cn(
                         "group relative flex min-h-11 items-center rounded-xl text-sm font-bold transition-colors",
@@ -367,7 +368,8 @@ function AdminLogoutButton({ compact = false }: { compact?: boolean }) {
       type="button"
       onClick={handleLogout}
       disabled={status === "loading"}
-      title={label}
+      data-tooltip={compact ? label : undefined}
+      data-tooltip-instant={compact ? "true" : undefined}
       aria-label={label}
       className={cn("flex h-11 w-full items-center rounded-xl text-sm font-black text-rose-600 transition-colors hover:bg-rose-50 hover:text-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300 disabled:cursor-wait disabled:opacity-60", compact ? "justify-center px-2" : "gap-3 px-3")}
     >

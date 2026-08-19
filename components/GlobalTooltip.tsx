@@ -17,12 +17,12 @@ import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
  * برای کدِ جدید کافی است روی هر عنصر `data-tooltip="متن"` بگذاری.
  */
 
-const SHOW_DELAY = 130; // ms — تأخیر کوتاه پیش از نمایش (مثل سایت‌های حرفه‌ای)
+const SHOW_DELAY = 130; // ms — تأخیر پیش‌فرض صفحات عمومی
 const GAP = 9; // فاصلهٔ تول‌تیپ تا عنصر
 const EDGE = 8; // حاشیهٔ امن از لبهٔ صفحه
 const TOOLTIP_ID = "ravaj-global-tooltip";
 
-type TipData = { text: string; rect: DOMRect };
+type TipData = { text: string; rect: DOMRect; instant: boolean };
 type Coords = { left: number; top: number; placement: "top" | "bottom"; arrowLeft: number };
 
 // آیا متنِ این عنصر به‌خاطرِ truncate (تک‌خطی) یا line-clamp (چندخطی) بریده شده است؟
@@ -126,12 +126,18 @@ export default function GlobalTooltip() {
       if (hideTimer.current) { window.clearTimeout(hideTimer.current); hideTimer.current = null; }
       if (showTimer.current) window.clearTimeout(showTimer.current);
       hostRef.current = host;
-      showTimer.current = window.setTimeout(() => {
+      const instant = host.getAttribute("data-tooltip-instant") === "true";
+      const reveal = () => {
         if (hostRef.current !== host || !host.isConnected) return;
         host.setAttribute("aria-describedby", TOOLTIP_ID);
         setVisible(false);
-        setTip({ text, rect: host.getBoundingClientRect() });
-      }, SHOW_DELAY);
+        setTip({ text, rect: host.getBoundingClientRect(), instant });
+      };
+      if (instant) {
+        reveal();
+        return;
+      }
+      showTimer.current = window.setTimeout(reveal, SHOW_DELAY);
     };
 
     const onPointerOver = (e: PointerEvent) => {
@@ -229,7 +235,7 @@ export default function GlobalTooltip() {
       }}
       className={[
         "pointer-events-none max-w-[260px] select-none rounded-xl bg-slate-900 px-3 py-2 text-center text-[11.5px] font-bold leading-5 text-white shadow-[0_12px_34px_rgba(2,6,23,0.30)] ring-1 ring-white/10",
-        "transition-[opacity,transform] duration-150 ease-out",
+        `transition-[opacity,transform] ${tip.instant ? "duration-75" : "duration-150"} ease-out`,
         visible ? "opacity-100 translate-y-0 scale-100" : `opacity-0 scale-95 ${coords?.placement === "bottom" ? "-translate-y-1" : "translate-y-1"}`,
       ].join(" ")}
     >
