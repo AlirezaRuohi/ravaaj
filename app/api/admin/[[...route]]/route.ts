@@ -683,6 +683,31 @@ async function handlePOST(req: Request) {
     ]);
     if (!source || !target || !ticket) return json({ status: "error", error_code: "ACCOUNT_MERGE_TARGET_NOT_FOUND", error: "حساب‌ها یا تیکت بازِ ادغام پیدا نشد." }, { status: 404 });
     if (source.status !== "active" || target.status !== "active") return json({ status: "error", error_code: "ACCOUNT_MERGE_INACTIVE", error: "ادغام فقط بین دو حساب فعال مجاز است." }, { status: 409 });
+    if (isSuperAdmin(session)) {
+      const merged = await mergeUserAccounts({
+        sourceUserId,
+        targetUserId: id,
+        adminOverride: {
+          supportTicketId,
+          reason,
+          keepCreatorFrom,
+          approvedByAdminId: session.adminId,
+          approvedByEmail: session.email,
+        },
+      });
+      await writeAdminAudit(
+        { actorAdminId: session.adminId, actorEmail: session.email, ipAddress: getClientIp(req), userAgent: req.headers.get("user-agent") ?? undefined },
+        {
+          actionType: "account_merge_completed",
+          targetEntity: "users",
+          targetId: id,
+          before: { sourceUserId, targetUserId: id },
+          after: { mergedUserId: merged.id, secondApprovalBypassed: true },
+          reason,
+        },
+      );
+      return json({ request_id: crypto.randomUUID(), status: "ok", message: "ادغام حساب مستقیماً توسط مدیر کل انجام شد.", data: { mergedUserId: merged.id, directSuperAdminExecution: true } });
+    }
     const approval = await createApprovalRequest({
       actionKind: "admin.account_merge",
       targetEntity: "users",
@@ -814,7 +839,7 @@ async function handlePOST(req: Request) {
           role: session.role,
         });
       }
-      if (policy.requiresSecondApproval) {
+      if (policy.requiresSecondApproval && !isSuperAdmin(session)) {
         const approval = await createApprovalRequest({
           actionKind: "admin.operation",
           targetEntity: op === "updateUserProfile" || op === "adjustCredit" ? "users" : "payments",
@@ -841,6 +866,7 @@ async function handlePOST(req: Request) {
     const result = await runOperation(op, payload, {
       actorEmail: session.email,
       actorAdminId: session.adminId,
+      bypassSecondApproval: isSuperAdmin(session),
       ipAddress: getClientIp(req),
       userAgent: req.headers.get("user-agent") ?? undefined,
     });
@@ -886,10 +912,7 @@ async function handlePOST(req: Request) {
         isSensitiveEntity(entity) ||
         body.secondApprovalRequired === true ||
         String(body.decisionType ?? "").toLowerCase().includes("delete"),
-      bypassSecondApproval:
-        isSuperAdmin(session) &&
-        entity === "users" &&
-        String(body.decisionType ?? "").toLowerCase().includes("delete"),
+      bypassSecondApproval: isSuperAdmin(session),
       ipAddress: getClientIp(req),
       userAgent: req.headers.get("user-agent") ?? undefined,
     });
@@ -1115,7 +1138,7 @@ async function handlePATCH(req: Request) {
     const current = await getAdminCoreEntity("users", id);
     if (!current) return json({ status: "error", error_code: "ENTITY_NOT_FOUND", error: "کاربر پیدا نشد." }, { status: 404 });
     const sensitiveFields = changedSensitiveFields(body, current, SENSITIVE_USER_UPDATE_FIELDS);
-    if (sensitiveFields.length) {
+    if (sensitiveFields.length && !isSuperAdmin(session)) {
       const approval = await createApprovalRequest({
         actionKind: "admin.specialized_update",
         targetEntity: "users",
@@ -1181,7 +1204,7 @@ async function handlePATCH(req: Request) {
     const current = await getAdminProduct(id) as Record<string, unknown> | null;
     if (!current) return json({ status: "error", error_code: "ENTITY_NOT_FOUND", error: "محصول پیدا نشد." }, { status: 404 });
     const sensitiveFields = changedSensitiveFields(body, current, SENSITIVE_PRODUCT_UPDATE_FIELDS);
-    if (sensitiveFields.length) {
+    if (sensitiveFields.length && !isSuperAdmin(session)) {
       const approval = await createApprovalRequest({
         actionKind: "admin.specialized_update",
         targetEntity: "products",
@@ -1208,7 +1231,7 @@ async function handlePATCH(req: Request) {
     const current = await getAdminNeed(id) as Record<string, unknown> | null;
     if (!current) return json({ status: "error", error_code: "ENTITY_NOT_FOUND", error: "نیاز پیدا نشد." }, { status: 404 });
     const sensitiveFields = changedSensitiveFields(body, current, SENSITIVE_NEED_UPDATE_FIELDS);
-    if (sensitiveFields.length) {
+    if (sensitiveFields.length && !isSuperAdmin(session)) {
       const approval = await createApprovalRequest({
         actionKind: "admin.specialized_update",
         targetEntity: "needs",
@@ -1235,7 +1258,7 @@ async function handlePATCH(req: Request) {
     const current = await getAdminCampaign(id) as Record<string, unknown> | null;
     if (!current) return json({ status: "error", error_code: "ENTITY_NOT_FOUND", error: "همراهی پیدا نشد." }, { status: 404 });
     const sensitiveFields = changedSensitiveFields(body, current, SENSITIVE_CAMPAIGN_UPDATE_FIELDS);
-    if (sensitiveFields.length) {
+    if (sensitiveFields.length && !isSuperAdmin(session)) {
       const financial = sensitiveFields.some((field) => ["paymentEnabled", "enablePaymentsOnPublish", "bankAccountIban", "feePercent", "fundingModel", "campaignType", "refundPolicy", "refundPolicyNote", "targetAmount", "minPledge", "allowOpenSupport", "openSupportMinAmount", "rewards", "deliveryDate", "durationDays"].includes(field));
       const approval = await createApprovalRequest({
         actionKind: "admin.specialized_update",
@@ -1321,26 +1344,19 @@ async function handleDELETE(req: Request) {
     return json({ status: "error", error_code: "INVALID_DELETE_TARGET", error: "هدف حذف معتبر نیست." }, { status: 400 });
   }
 
-  if (slug === "users" && id && isSuperAdmin(session)) {
-    const result = await deleteAdminUser(
-      id,
-      {
-        actorEmail: session.email,
-        actorAdminId: session.adminId,
-        ipAddress: getClientIp(req),
-        userAgent: req.headers.get("user-agent") ?? undefined,
-      },
-      String(body.reason ?? body.adminNote ?? ""),
-      "soft",
-    );
+  if (isSuperAdmin(session)) {
+    const result = await executeApprovedAdminDelete({ slug, id, tail, childId, body }, session, req);
     if (!result.ok) {
-      return json({ status: "error", error_code: "USER_DELETE_FAILED", error: result.error }, { status: result.status });
+      return json({ status: "error", error_code: "ADMIN_DELETE_FAILED", error: result.error }, { status: result.status });
     }
+    const directData = "data" in result && result.data && typeof result.data === "object" && !Array.isArray(result.data)
+      ? result.data as Record<string, unknown>
+      : {};
     return json({
       request_id: crypto.randomUUID(),
       status: "ok",
-      message: "کاربر مستقیماً توسط سوپر ادمین به حذف نمایشی منتقل شد.",
-      data: { ...(result.data ?? {}), directSuperAdminExecution: true },
+      message: "عملیات حذف مستقیماً توسط مدیر کل انجام شد.",
+      data: { ...directData, directSuperAdminExecution: true },
     });
   }
 

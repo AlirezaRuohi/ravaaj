@@ -654,7 +654,7 @@ export async function mergeUserAccounts(input: {
         where: { id: supportTicket.id },
         data: {
           status: "closed",
-          reply: `ادغام حساب با تأیید دوم انجام شد. دلیل: ${input.adminOverride.reason.slice(0, 1000)}`,
+          reply: `ادغام حساب با تأیید مدیر انجام شد. دلیل: ${input.adminOverride.reason.slice(0, 1000)}`,
         },
       });
     }
