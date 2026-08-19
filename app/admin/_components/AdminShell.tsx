@@ -275,7 +275,7 @@ function SidebarNav({ pathname, compact, routes, onNavigate }: { pathname: strin
   const [groupOverrides, setGroupOverrides] = useState<Record<string, boolean>>({});
 
   return (
-    <nav className="admin-scrollbar min-h-0 flex-1 overflow-y-auto px-2.5 py-3" aria-label="ناوبری پنل مدیریت">
+    <nav className="admin-sidebar-nav min-h-0 flex-1 overflow-y-auto px-2.5 py-3" aria-label="ناوبری پنل مدیریت">
       <Link
         onClick={onNavigate}
         href="/admin"
@@ -327,10 +327,9 @@ function SidebarNav({ pathname, compact, routes, onNavigate }: { pathname: strin
                       className={cn(
                         "group relative flex min-h-11 items-center rounded-xl text-sm font-bold transition-colors",
                         compact ? "justify-center px-2" : "gap-3 px-3",
-                        active ? "bg-violet-50 text-violet-800 ring-1 ring-violet-100" : "text-slate-600 hover:bg-[#FBFAFF] hover:text-violet-800",
+                        active ? "bg-violet-50/70 text-violet-800" : "text-slate-600 hover:bg-[#FBFAFF] hover:text-violet-800",
                       )}
                     >
-                      {active ? <span className="absolute inset-y-2 right-0 w-1 rounded-full bg-gradient-to-b from-violet-600 to-amber-400" /> : null}
                       <span className={cn("grid h-7 w-7 shrink-0 place-items-center rounded-lg transition-colors", active ? "bg-white text-violet-700 shadow-sm ring-1 ring-violet-100" : "text-slate-400 group-hover:text-violet-600")}><RouteGlyph route={route} /></span>
                       {!compact ? <span className="min-w-0 flex-1 truncate">{route.title}</span> : null}
                       {!compact && route.badge ? <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[9px] font-black text-amber-700 ring-1 ring-amber-100">{route.badge}</span> : null}

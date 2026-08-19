@@ -470,6 +470,18 @@
 .admin-surface .overflow-x-auto::-webkit-scrollbar-thumb:hover,
 .admin-surface .overflow-y-auto::-webkit-scrollbar-thumb:hover { background: #a78bfa; }
 
+/* The main admin sidebar keeps native scrolling without exposing a heavy track. */
+.admin-sidebar-nav {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  overscroll-behavior: contain;
+}
+.admin-sidebar-nav::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
 .admin-right-rail {
   position: sticky;
   top: 5.25rem;
