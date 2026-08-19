@@ -1,5 +1,6 @@
 import { PaymentStatus, Prisma, ReviewStatus, type Need } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
+import { isDatabaseSchemaDriftError } from "@/lib/db/schema-compat";
 import { slugify as makeSlug, decodeSlug } from "@/lib/slugify";
 import { getNeedRank } from "@/lib/data/ranking";
 import { getNeedSignalCounts, getNeedSignalCountsForSlugs } from "@/lib/data/interactions";
@@ -458,18 +459,38 @@ async function validateReferenceSlugs(input: Pick<NeedSubmission, "relatedProduc
   return { productSlugs, needSlugs };
 }
 
+const publicNeedDetailInclude = {
+  author: { select: { name: true, username: true, phone: true, avatar: true } },
+  ownerWorkspace: { include: { organization: { select: { organizationType: true } } } },
+} satisfies Prisma.NeedInclude;
+
+const legacyPublicNeedDetailSelect = {
+  id: true, slug: true, title: true, description: true, category: true, audience: true, currentSolution: true, status: true, riskLevel: true,
+  contentKind: true, stage: true, problem: true, solution: true, demoUrl: true, readinessScore: true, authorUserId: true, wantsCount: true, testersCount: true,
+  willingToPayCount: true, followerCount: true, commentCount: true, collectedAmount: true, metadata: true, publishedAt: true, createdAt: true, updatedAt: true,
+  author: { select: { name: true, username: true, phone: true, avatar: true } },
+} satisfies Prisma.NeedSelect;
+
+type PublicNeedDetailRow = Prisma.NeedGetPayload<{ include: typeof publicNeedDetailInclude }>;
+
+async function findPublicNeedDetailRow(slug: string): Promise<PublicNeedDetailRow | null> {
+  try {
+    return await prisma.need.findFirst({ where: { slug, contentKind: "need" }, include: publicNeedDetailInclude });
+  } catch (error) {
+    if (!isDatabaseSchemaDriftError(error)) throw error;
+    console.warn("[needs:detail] workspace schema unavailable; using legacy need projection");
+    const legacy = await prisma.need.findFirst({ where: { slug, contentKind: "need" }, select: legacyPublicNeedDetailSelect });
+    if (!legacy) return null;
+    return { ...legacy, ownerWorkspaceId: null, ownerWorkspace: null, createdByUserId: null } as PublicNeedDetailRow;
+  }
+}
+
 export async function dbGetNeedDetailBySlug(
   rawSlug: string,
   options?: { viewerUserId?: string | null },
 ): Promise<NeedDetailView | null> {
   const slug = decodeSlug(rawSlug);
-  const n = await prisma.need.findFirst({
-    where: { slug, contentKind: "need" },
-    include: {
-      author: { select: { name: true, username: true, phone: true, avatar: true } },
-      ownerWorkspace: { include: { organization: { select: { organizationType: true } } } },
-    },
-  });
+  const n = await findPublicNeedDetailRow(slug);
   if (!n || n.status === ReviewStatus.removed) return null;
   const meta = asRecord(n.metadata);
   const isPublic = PUBLIC_REVIEW_STATUSES.includes(n.status) && metadataIsPublic(meta);
@@ -559,7 +580,7 @@ function slugify(value: string): string { return makeSlug(value, "need"); }
 async function uniqueSlug(base: string): Promise<string> {
   let slug = base;
   let i = 1;
-  while (await prisma.need.findUnique({ where: { slug } })) slug = `${base}-${i++}`;
+  while (await prisma.need.findUnique({ where: { slug }, select: { id: true } })) slug = `${base}-${i++}`;
   return slug;
 }
 
@@ -851,16 +872,23 @@ export async function dbListNeedsForOwner(userId: string) {
 export async function dbListNeedsForWorkspace(workspaceId: string, legacyOwnerUserId?: string | null) {
   const cleanWorkspaceId = str(workspaceId);
   if (!cleanWorkspaceId) return [];
-  return prisma.need.findMany({
-    where: {
-      contentKind: "need",
-      OR: [
-        { ownerWorkspaceId: cleanWorkspaceId },
-        ...(legacyOwnerUserId ? [{ ownerWorkspaceId: null, authorUserId: legacyOwnerUserId }] : []),
-      ],
-    },
-    orderBy: { updatedAt: "desc" },
-  });
+  try {
+    return await prisma.need.findMany({
+      where: {
+        contentKind: "need",
+        OR: [
+          { ownerWorkspaceId: cleanWorkspaceId },
+          ...(legacyOwnerUserId ? [{ ownerWorkspaceId: null, authorUserId: legacyOwnerUserId }] : []),
+        ],
+      },
+      orderBy: { updatedAt: "desc" },
+    });
+  } catch (error) {
+    if (!isDatabaseSchemaDriftError(error)) throw error;
+    if (!legacyOwnerUserId) return [];
+    console.warn("[needs:workspace] workspace ownership schema unavailable; using legacy user ownership");
+    return dbListNeedsForOwner(legacyOwnerUserId);
+  }
 }
 
 export async function dbListNeeds(options?: {

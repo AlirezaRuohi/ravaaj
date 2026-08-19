@@ -1,5 +1,6 @@
 import { Prisma, ReviewStatus } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
+import { isDatabaseSchemaDriftError } from "@/lib/db/schema-compat";
 import { isDeploySafeMediaUrl, isTrustedPersistedMediaUrl } from "@/lib/media/public-url";
 import {
   type ProductDetail,
@@ -200,6 +201,7 @@ async function resolveSimilarProducts(value: unknown, currentSlug: string): Prom
       ],
     },
     take: 12,
+    select: { slug: true, title: true, tagline: true, coverImage: true, metadata: true },
   });
 
   const rankMap = await computeRanking();
@@ -493,7 +495,7 @@ export async function dbListProducts(options: ProductListOptions = {}): Promise<
   });
   rows.sort((a, b) => (position.get(a.id) ?? Number.MAX_SAFE_INTEGER) - (position.get(b.id) ?? Number.MAX_SAFE_INTEGER));
   const slugs = rows.map((row) => row.slug);
-  const [rankMap, growthMap, interactionGroups] = await Promise.all([
+  const [rankResult, growthResult, interactionsResult] = await Promise.allSettled([
     computeRanking(),
     computeProductGrowth(),
     prisma.entityInteraction.groupBy({
@@ -502,6 +504,12 @@ export async function dbListProducts(options: ProductListOptions = {}): Promise<
       _count: { _all: true },
     }),
   ]);
+  const rankMap = rankResult.status === "fulfilled" ? rankResult.value : new Map<string, { rank: number; total: number; score: number }>();
+  const growthMap = growthResult.status === "fulfilled" ? growthResult.value : new Map();
+  const interactionGroups = interactionsResult.status === "fulfilled" ? interactionsResult.value : [];
+  if (rankResult.status === "rejected") console.error("[products:list] ranking enrichment failed", rankResult.reason);
+  if (growthResult.status === "rejected") console.error("[products:list] growth enrichment failed", growthResult.reason);
+  if (interactionsResult.status === "rejected") console.error("[products:list] interaction enrichment failed", interactionsResult.reason);
   const supportMap = new Map<string, number>();
   const voteMap = new Map<string, number>();
   const followMap = new Map<string, number>();
@@ -546,6 +554,39 @@ export async function dbListProducts(options: ProductListOptions = {}): Promise<
     });
 }
 
+const publicProductDetailInclude = {
+  creator: { select: { name: true, username: true, avatar: true, bio: true, _count: { select: { products: true } } } },
+  ownerWorkspace: {
+    include: {
+      organization: { select: { organizationType: true } },
+      creatorProfile: { select: { bio: true } },
+      _count: { select: { products: true } },
+    },
+  },
+} satisfies Prisma.ProductInclude;
+
+const legacyPublicProductDetailSelect = {
+  id: true, slug: true, title: true, tagline: true, description: true, category: true, kind: true, stage: true, status: true, riskLevel: true,
+  priceType: true, priceLabel: true, priceAmount: true, priceNote: true, website: true, demoUrl: true, videoUrl: true, coverImage: true,
+  gallery: true, tags: true, contact: true, viewCount: true, reactionCount: true, saveCount: true, followCount: true, creatorId: true, creatorName: true,
+  metadata: true, publishedAt: true, createdAt: true, updatedAt: true,
+  creator: { select: { name: true, username: true, avatar: true, bio: true, _count: { select: { products: true } } } },
+} satisfies Prisma.ProductSelect;
+
+type PublicProductDetailRow = Prisma.ProductGetPayload<{ include: typeof publicProductDetailInclude }>;
+
+async function findPublicProductDetailRow(slug: string): Promise<PublicProductDetailRow | null> {
+  try {
+    return await prisma.product.findUnique({ where: { slug }, include: publicProductDetailInclude });
+  } catch (error) {
+    if (!isDatabaseSchemaDriftError(error)) throw error;
+    console.warn("[products:detail] workspace schema unavailable; using legacy product projection");
+    const legacy = await prisma.product.findUnique({ where: { slug }, select: legacyPublicProductDetailSelect });
+    if (!legacy) return null;
+    return { ...legacy, ownerWorkspaceId: null, ownerWorkspace: null, createdByUserId: null } as PublicProductDetailRow;
+  }
+}
+
 // شمارشِ بازدیدِ محصول هنگام بازِ صفحهٔ جزئیات. بازدیدِ خودِ سازنده شمرده نمی‌شود
 // تا آمارِ داشبوردش با رفرش‌های خودش بالا نرود.
 export async function dbIncrementProductView(rawSlug: string, viewerId?: string): Promise<void> {
@@ -554,7 +595,7 @@ export async function dbIncrementProductView(rawSlug: string, viewerId?: string)
     const p = await prisma.product.findUnique({ where: { slug }, select: { creatorId: true, ownerWorkspaceId: true } });
     if (!p) return;
     if (viewerId && await userCanManageOwnedEntity({ userId: viewerId, ownerWorkspaceId: p.ownerWorkspaceId, legacyOwnerUserId: p.creatorId })) return; // بازدیدِ اعضای تیم سازنده از محصولِ خودشان شمرده نشود
-    await prisma.product.update({ where: { slug }, data: { viewCount: { increment: 1 } } });
+    await prisma.product.update({ where: { slug }, data: { viewCount: { increment: 1 } }, select: { id: true } });
   } catch (error) {
     console.error("Failed to increment product view:", error);
     // بی‌خطر: شمارشِ بازدید نباید رندرِ صفحه را خراب کند
@@ -563,19 +604,7 @@ export async function dbIncrementProductView(rawSlug: string, viewerId?: string)
 
 export async function dbGetProductBySlug(rawSlug: string, userId?: string): Promise<ProductDetail | undefined> {
   const slug = decodeSlug(rawSlug); // پارامترِ مسیر ممکن است percent-encoded باشد (اسلاگ فارسی)
-  const p = await prisma.product.findUnique({
-    where: { slug },
-    include: {
-      creator: { select: { name: true, username: true, avatar: true, bio: true, _count: { select: { products: true } } } },
-      ownerWorkspace: {
-        include: {
-          organization: { select: { organizationType: true } },
-          creatorProfile: { select: { bio: true } },
-          _count: { select: { products: true } },
-        },
-      },
-    },
-  });
+  const p = await findPublicProductDetailRow(slug);
   if (!p) return undefined;
   const canPreview = Boolean(userId) && await userCanManageOwnedEntity({
     userId: userId!,
@@ -853,7 +882,7 @@ function slugify(value: string): string {
 async function uniqueSlug(base: string): Promise<string> {
   let slug = base;
   let i = 1;
-  while (await prisma.product.findUnique({ where: { slug } })) {
+  while (await prisma.product.findUnique({ where: { slug }, select: { id: true } })) {
     slug = `${base}-${i++}`;
   }
   return slug;

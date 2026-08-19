@@ -31,26 +31,33 @@ type JsonRecord = Record<string, unknown>;
 
 type NeedAdminRank = { rank: number; score: number };
 
-const adminNeedInclude = {
+const adminNeedSelect = {
+  id: true, slug: true, title: true, description: true, category: true, audience: true, currentSolution: true, status: true, riskLevel: true, contentKind: true,
+  stage: true, problem: true, solution: true, demoUrl: true, readinessScore: true, authorUserId: true, wantsCount: true, testersCount: true, willingToPayCount: true,
+  followerCount: true, commentCount: true, collectedAmount: true, metadata: true, publishedAt: true, createdAt: true, updatedAt: true,
   author: { select: { id: true, name: true, username: true, phone: true, avatar: true } },
   _count: { select: { discussions: true } },
-} satisfies Prisma.NeedInclude;
+} satisfies Prisma.NeedSelect;
 
-type AdminNeedRow = Prisma.NeedGetPayload<{ include: typeof adminNeedInclude }> & {
+type AdminNeedRow = Prisma.NeedGetPayload<{ select: typeof adminNeedSelect }> & {
   wantsCount?: number;
   testersCount?: number;
   willingToPayCount?: number;
   followerCount?: number;
 };
 
-const adminCampaignInclude = {
+const adminCampaignSelect = {
+  id: true, slug: true, title: true, summary: true, description: true, type: true, status: true, riskLevel: true, creatorId: true, productId: true, needId: true,
+  lifecycleStatus: true, fundingModel: true, fundStatus: true, endAt: true, scheduledPublishAt: true, endedAt: true, failedAt: true, discussionsClosed: true,
+  targetAmount: true, currentAmount: true, supporterCount: true, feePercent: true, platformFeeAmount: true, creatorNetAmount: true, paymentEnabled: true, refundPolicy: true,
+  deliveryDate: true, rewards: true, milestones: true, metadata: true, publishedAt: true, createdAt: true, updatedAt: true,
   creator: { select: { id: true, name: true, username: true, phone: true, avatar: true } },
   rewardTiers: { orderBy: { sortOrder: "asc" as const } },
   mediaItems: { orderBy: { sortOrder: "asc" as const } },
   _count: { select: { discussions: true, payments: true, updates: true } },
-} satisfies Prisma.CampaignInclude;
+} satisfies Prisma.CampaignSelect;
 
-type AdminCampaignRow = Prisma.CampaignGetPayload<{ include: typeof adminCampaignInclude }>;
+type AdminCampaignRow = Prisma.CampaignGetPayload<{ select: typeof adminCampaignSelect }>;
 type AdminCampaignMedia = AdminCampaignRow["mediaItems"][number];
 type AdminCampaignReward = AdminCampaignRow["rewardTiers"][number];
 type AdminResult<T = unknown> =
@@ -420,6 +427,7 @@ async function applyDueNeedSchedules() {
         publishedAt: dueAt,
         metadata: { ...meta, scheduledApprovalAt: "", approvedByScheduleAt: new Date().toISOString(), previousScheduledStatus: row.status } as Prisma.InputJsonValue,
       },
+      select: { id: true },
     });
   }));
 }
@@ -887,7 +895,7 @@ export async function listAdminNeeds(params?: { q?: string; status?: string; ris
     prisma.need.findMany({
       where,
       orderBy: needOrderBy(str(params?.sort)),
-      include: adminNeedInclude,
+      select: adminNeedSelect,
       skip: (page - 1) * pageSize,
       take: pageSize,
     }),
@@ -910,7 +918,7 @@ export async function getAdminNeed(idOrSlug: string) {
   const lookup = decodeSlug(idOrSlug);
   const row = await prisma.need.findFirst({
     where: { OR: [{ id: lookup }, { slug: lookup }] },
-    include: adminNeedInclude,
+    select: adminNeedSelect,
   });
   if (!row) return null;
   const [rank, counts] = await Promise.all([getNeedRank(row.slug).catch(() => null), getNeedSignalCounts(row.slug)]);
@@ -969,6 +977,7 @@ export async function createAdminNeed(payload: ContentSavePayload, ctx: ContentA
       metadata: meta,
       publishedAt: publishAt,
     },
+    select: { id: true },
   });
 
   await writeContentAudit(ctx, "needs", {
@@ -982,7 +991,7 @@ export async function createAdminNeed(payload: ContentSavePayload, ctx: ContentA
 
 export async function updateAdminNeed(idOrSlug: string, payload: ContentSavePayload, ctx: ContentAdminContext): Promise<AdminResult> {
   const lookup = decodeSlug(idOrSlug);
-  const current = await prisma.need.findFirst({ where: { OR: [{ id: lookup }, { slug: lookup }] } });
+  const current = await prisma.need.findFirst({ where: { OR: [{ id: lookup }, { slug: lookup }] }, select: adminNeedSelect });
   if (!current) return { ok: false, status: 404, error: "نیاز پیدا نشد." };
   const currentMeta = asRecord(current.metadata);
   const title = str(payload.title ?? payload.name) || current.title;
@@ -1040,6 +1049,7 @@ export async function updateAdminNeed(idOrSlug: string, payload: ContentSavePayl
       metadata: meta,
       publishedAt: publishAt,
     },
+    select: { id: true },
   });
 
   await writeContentAudit(ctx, "needs", {
@@ -1054,11 +1064,11 @@ export async function updateAdminNeed(idOrSlug: string, payload: ContentSavePayl
 
 export async function deleteAdminNeed(idOrSlug: string, ctx: ContentAdminContext): Promise<AdminResult> {
   const lookup = decodeSlug(idOrSlug);
-  const current = await prisma.need.findFirst({ where: { OR: [{ id: lookup }, { slug: lookup }] } });
+  const current = await prisma.need.findFirst({ where: { OR: [{ id: lookup }, { slug: lookup }] }, select: adminNeedSelect });
   if (!current) return { ok: false, status: 404, error: "نیاز پیدا نشد." };
   const before = { id: current.id, slug: current.slug, title: current.title, status: current.status };
   const mode = "soft" as const;
-  await prisma.need.update({ where: { id: current.id }, data: { status: ReviewStatus.removed } });
+  await prisma.need.update({ where: { id: current.id }, data: { status: ReviewStatus.removed }, select: { id: true } });
   await writeContentAudit(ctx, "needs", {
     actionType: "need_soft_delete",
     targetId: current.id,
@@ -1088,7 +1098,7 @@ export async function listAdminCampaigns(params?: { q?: string; status?: string;
     prisma.campaign.findMany({
       where,
       orderBy: campaignOrderBy(str(params?.sort)),
-      include: adminCampaignInclude,
+      select: adminCampaignSelect,
       skip: (page - 1) * pageSize,
       take: pageSize,
     }),
@@ -1102,7 +1112,7 @@ export async function getAdminCampaign(idOrSlug: string) {
   const lookup = decodeSlug(idOrSlug);
   const row = await prisma.campaign.findFirst({
     where: { OR: [{ id: lookup }, { slug: lookup }] },
-    include: adminCampaignInclude,
+    select: adminCampaignSelect,
   });
   if (!row) return null;
   const context = await campaignAdminContext([row]);
@@ -1211,6 +1221,7 @@ export async function createAdminCampaign(payload: ContentSavePayload, ctx: Cont
         type: media.type, role: media.role, url: media.url, posterUrl: media.posterUrl, title: media.title, alt: media.alt, sortOrder: media.sortOrder,
       })) },
     },
+    select: { id: true },
   });
 
   await writeContentAudit(ctx, "campaigns", {
@@ -1225,7 +1236,7 @@ export async function createAdminCampaign(payload: ContentSavePayload, ctx: Cont
 export async function updateAdminCampaign(idOrSlug: string, payload: ContentSavePayload, ctx: ContentAdminContext): Promise<AdminResult> {
   if (payload.bankAccountIban !== undefined) return { ok: false, status: 400, error: "شماره شبا فقط از مسیر اختصاصی حساب تسویه سازنده قابل تغییر است." };
   const lookup = decodeSlug(idOrSlug);
-  const current = await prisma.campaign.findFirst({ where: { OR: [{ id: lookup }, { slug: lookup }] }, include: { rewardTiers: { where: { active: true }, orderBy: { sortOrder: "asc" } } } });
+  const current = await prisma.campaign.findFirst({ where: { OR: [{ id: lookup }, { slug: lookup }] }, select: adminCampaignSelect });
   if (!current) return { ok: false, status: 404, error: "همراهی پیدا نشد." };
   const currentMeta = asRecord(current.metadata);
   const title = str(payload.title ?? payload.name) || current.title;
@@ -1384,6 +1395,7 @@ export async function updateAdminCampaign(idOrSlug: string, payload: ContentSave
         metadata: meta,
         publishedAt: publishAt,
       },
+      select: { id: true },
     });
     if (rewards) {
       await syncCampaignRewards(tx, current.id, rewards.map((reward, index) => ({
@@ -1420,11 +1432,11 @@ export async function updateAdminCampaign(idOrSlug: string, payload: ContentSave
 
 export async function deleteAdminCampaign(idOrSlug: string, ctx: ContentAdminContext): Promise<AdminResult> {
   const lookup = decodeSlug(idOrSlug);
-  const current = await prisma.campaign.findFirst({ where: { OR: [{ id: lookup }, { slug: lookup }] } });
+  const current = await prisma.campaign.findFirst({ where: { OR: [{ id: lookup }, { slug: lookup }] }, select: adminCampaignSelect });
   if (!current) return { ok: false, status: 404, error: "همراهی پیدا نشد." };
   const before = { id: current.id, slug: current.slug, title: current.title, status: current.status };
   const mode = "soft" as const;
-  await prisma.campaign.update({ where: { id: current.id }, data: { status: ReviewStatus.removed, lifecycleStatus: "archived", paymentEnabled: false } });
+  await prisma.campaign.update({ where: { id: current.id }, data: { status: ReviewStatus.removed, lifecycleStatus: "archived", paymentEnabled: false }, select: { id: true } });
   await writeContentAudit(ctx, "campaigns", {
     actionType: "campaign_soft_delete",
     targetId: current.id,

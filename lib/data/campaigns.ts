@@ -1,6 +1,7 @@
 import { PaymentStatus, Prisma, ReviewStatus } from "@prisma/client";
 import type { HamrahiAudienceItem, HamrahiMedia, HamrahiSummary, HamrahiSupportPackage } from "@/lib/ravaj-hamrahi";
 import { prisma } from "@/lib/db/prisma";
+import { isDatabaseSchemaDriftError } from "@/lib/db/schema-compat";
 import { dbDiscussionLikeInfo, resolveUserName } from "@/lib/data/products";
 import { dbCreateNotification } from "@/lib/data/notifications";
 import { dbGetCampaignAccess, resolveCampaignAccess } from "@/lib/data/campaign-access";
@@ -435,6 +436,17 @@ function hydrateLegacyCampaignRow(row: Prisma.CampaignGetPayload<{ select: typeo
   } as CampaignRow;
 }
 
+async function findPublicCampaignBySlugCompat(slug: string): Promise<CampaignRow | null> {
+  try {
+    return await prisma.campaign.findUnique({ where: { slug }, include: campaignOwnerInclude });
+  } catch (error) {
+    if (!isDatabaseSchemaDriftError(error)) throw error;
+    console.warn("[hamrahi:detail] workspace schema unavailable; using legacy campaign projection");
+    const legacy = await prisma.campaign.findUnique({ where: { slug }, select: legacyPublicCampaignSelect });
+    return legacy ? hydrateLegacyCampaignRow(legacy) : null;
+  }
+}
+
 export type CampaignListQuery = {
   page?: number;
   limit?: number;
@@ -558,7 +570,7 @@ export async function dbListHamrahiPage(query: CampaignListQuery) {
 
 export async function dbGetHamrahiBySlug(rawSlug: string): Promise<HamrahiSummary | null> {
   const slug = decodeSlug(rawSlug);
-  const campaign = await prisma.campaign.findUnique({ where: { slug }, include: campaignOwnerInclude });
+  const campaign = await findPublicCampaignBySlugCompat(slug);
   if (!campaign || !isPublicCampaignStatus(campaign.status) || !isPublicCampaignLifecycle(campaign.lifecycleStatus)) return null;
   return buildHamrahi(campaign);
 }
@@ -568,7 +580,7 @@ export async function dbGetHamrahiBySlugForViewer(
   actor: { userId?: string | null; isAdmin?: boolean } = {},
 ): Promise<{ item: HamrahiSummary; isOwner: boolean; isAdmin: boolean; isPublic: boolean } | null> {
   const slug = decodeSlug(rawSlug);
-  const campaign = await prisma.campaign.findUnique({ where: { slug }, include: campaignOwnerInclude });
+  const campaign = await findPublicCampaignBySlugCompat(slug);
   if (!campaign) return null;
   const baseAccess = resolveCampaignAccess(campaign, actor);
   const teamCanManage = Boolean(actor.userId) && await userCanManageOwnedEntity({

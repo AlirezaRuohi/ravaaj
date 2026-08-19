@@ -1,5 +1,6 @@
-import { PaymentStatus } from "@prisma/client";
+import { PaymentStatus, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
+import { isDatabaseSchemaDriftError } from "@/lib/db/schema-compat";
 import {
   campaignStageLabel,
   campaignTypeLabel,
@@ -12,37 +13,66 @@ function text(value: unknown) {
   return typeof value === "string" ? value.trim() : "";
 }
 
+const creatorCampaignDashboardSelect = {
+  id: true,
+  slug: true,
+  title: true,
+  summary: true,
+  description: true,
+  type: true,
+  status: true,
+  targetAmount: true,
+  fundingModel: true,
+  refundPolicy: true,
+  metadata: true,
+  paymentEnabled: true,
+  lifecycleStatus: true,
+  fundStatus: true,
+  endAt: true,
+  scheduledPublishAt: true,
+  createdAt: true,
+  mediaItems: {
+    orderBy: { sortOrder: "asc" as const },
+    select: { id: true, url: true, type: true, role: true, posterUrl: true, title: true, alt: true, sortOrder: true },
+  },
+  rewardTiers: { where: { active: true }, select: { id: true } },
+  _count: { select: { orders: true } },
+} satisfies Prisma.CampaignSelect;
+
+async function creatorCampaignRows(
+  userId: string,
+  options: { slug?: string; take?: number; workspaceId?: string | null; includeLegacyUserOwned?: boolean },
+) {
+  const common = {
+    orderBy: { createdAt: "desc" as const },
+    take: options.take ?? 100,
+    select: creatorCampaignDashboardSelect,
+  };
+  try {
+    return await prisma.campaign.findMany({
+      where: {
+        ...(options.workspaceId
+          ? { OR: [{ ownerWorkspaceId: options.workspaceId }, ...(options.includeLegacyUserOwned ? [{ ownerWorkspaceId: null, creatorId: userId }] : [])] }
+          : { creatorId: userId }),
+        ...(options.slug ? { slug: options.slug } : {}),
+      },
+      ...common,
+    });
+  } catch (error) {
+    if (!isDatabaseSchemaDriftError(error)) throw error;
+    console.warn("[me:campaigns] workspace schema unavailable; using legacy creator ownership");
+    return prisma.campaign.findMany({
+      where: { creatorId: userId, ...(options.slug ? { slug: options.slug } : {}) },
+      ...common,
+    });
+  }
+}
+
 export async function getCreatorCampaignDashboardItems(
   userId: string,
   options: { slug?: string; take?: number; workspaceId?: string | null; includeLegacyUserOwned?: boolean } = {},
 ) {
-  const rows = await prisma.campaign.findMany({
-    where: {
-      ...(options.workspaceId
-        ? { OR: [{ ownerWorkspaceId: options.workspaceId }, ...(options.includeLegacyUserOwned ? [{ ownerWorkspaceId: null, creatorId: userId }] : [])] }
-        : { creatorId: userId }),
-      ...(options.slug ? { slug: options.slug } : {}),
-    },
-    orderBy: { createdAt: "desc" },
-    take: options.take ?? 100,
-    include: {
-      mediaItems: {
-        orderBy: { sortOrder: "asc" },
-        select: {
-          id: true,
-          url: true,
-          type: true,
-          role: true,
-          posterUrl: true,
-          title: true,
-          alt: true,
-          sortOrder: true,
-        },
-      },
-      rewardTiers: { where: { active: true }, select: { id: true } },
-      _count: { select: { orders: true } },
-    },
-  });
+  const rows = await creatorCampaignRows(userId, options);
 
   const payments = rows.length
     ? await prisma.payment.findMany({

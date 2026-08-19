@@ -1,11 +1,39 @@
 import { NextResponse } from "next/server";
-import { WorkspaceType } from "@prisma/client";
+import { Prisma, WorkspaceType } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
+import { isDatabaseSchemaDriftError } from "@/lib/db/schema-compat";
 import { normalizeProductBadges, resolveProductCover, resolveProductIcon, textValue, type PublicProductMetadata } from "@/lib/data/products";
 import { getSessionUserId } from "@/lib/auth/session";
 import { getActiveWorkspaceForUser } from "@/lib/workspaces/context";
 
 export const dynamic = "force-dynamic";
+
+
+const legacyMyProductSelect = {
+  id: true,
+  slug: true,
+  title: true,
+  tagline: true,
+  description: true,
+  category: true,
+  stage: true,
+  status: true,
+  priceLabel: true,
+  priceNote: true,
+  website: true,
+  demoUrl: true,
+  videoUrl: true,
+  coverImage: true,
+  gallery: true,
+  tags: true,
+  contact: true,
+  viewCount: true,
+  reactionCount: true,
+  saveCount: true,
+  followCount: true,
+  metadata: true,
+  createdAt: true,
+} satisfies Prisma.ProductSelect;
 
 function stringListFromUnknown(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
@@ -20,14 +48,26 @@ export async function GET() {
   const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ products: [], loggedIn: false });
 
-  const activeMembership = await getActiveWorkspaceForUser(userId);
-  const rows = await prisma.product.findMany({
-    where: { OR: [
-      { ownerWorkspaceId: activeMembership.workspace.id },
-      ...(activeMembership.workspace.type === WorkspaceType.personal ? [{ ownerWorkspaceId: null, creatorId: userId }] : []),
-    ] },
-    orderBy: { createdAt: "desc" },
-  });
+  let rows: Prisma.ProductGetPayload<{ select: typeof legacyMyProductSelect }>[];
+  try {
+    const activeMembership = await getActiveWorkspaceForUser(userId);
+    rows = await prisma.product.findMany({
+      where: { OR: [
+        { ownerWorkspaceId: activeMembership.workspace.id },
+        ...(activeMembership.workspace.type === WorkspaceType.personal ? [{ ownerWorkspaceId: null, creatorId: userId }] : []),
+      ] },
+      orderBy: { createdAt: "desc" },
+      select: legacyMyProductSelect,
+    });
+  } catch (error) {
+    if (!isDatabaseSchemaDriftError(error)) throw error;
+    console.warn("[me:products] workspace schema unavailable; using legacy creator ownership");
+    rows = await prisma.product.findMany({
+      where: { creatorId: userId },
+      orderBy: { createdAt: "desc" },
+      select: legacyMyProductSelect,
+    });
+  }
 
   const ids = rows.map((r) => r.id);
   const slugs = rows.map((r) => r.slug);

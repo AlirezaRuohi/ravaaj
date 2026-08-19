@@ -8,12 +8,15 @@ export type ProductAdminContext = { actorEmail?: string; actorAdminId?: string; 
 
 type JsonRecord = Record<string, unknown>;
 
-const adminProductInclude = {
+const adminProductSelect = {
+  id: true, slug: true, title: true, tagline: true, description: true, category: true, kind: true, stage: true, status: true, riskLevel: true,
+  priceType: true, priceLabel: true, priceAmount: true, priceNote: true, website: true, demoUrl: true, videoUrl: true, coverImage: true, gallery: true, tags: true, contact: true,
+  viewCount: true, reactionCount: true, saveCount: true, followCount: true, creatorId: true, creatorName: true, metadata: true, publishedAt: true, createdAt: true, updatedAt: true,
   creator: { select: { id: true, name: true, username: true, phone: true, email: true, city: true, avatar: true } },
   _count: { select: { discussions: true, reactions: true } },
-} satisfies Prisma.ProductInclude;
+} satisfies Prisma.ProductSelect;
 
-type AdminProductRow = Prisma.ProductGetPayload<{ include: typeof adminProductInclude }>;
+type AdminProductRow = Prisma.ProductGetPayload<{ select: typeof adminProductSelect }>;
 
 type ProductSavePayload = {
   title?: unknown;
@@ -676,7 +679,7 @@ export async function listAdminProducts(params?: { q?: string; status?: string; 
     prisma.product.findMany({
       where,
       orderBy: productOrderBy(str(params?.sort)),
-      include: adminProductInclude,
+      select: adminProductSelect,
       skip: (page - 1) * pageSize,
       take: pageSize,
     }),
@@ -691,7 +694,7 @@ export async function getAdminProduct(idOrSlug: string) {
   const lookup = decodeSlug(idOrSlug);
   const p = await prisma.product.findFirst({
     where: { OR: [{ id: lookup }, { slug: lookup }] },
-    include: adminProductInclude,
+    select: adminProductSelect,
   });
   return p ? toAdminProduct(p) : null;
 }
@@ -749,6 +752,7 @@ export async function createAdminProduct(payload: ProductSavePayload, ctx: Produ
       metadata: meta,
       publishedAt: publishAt,
     },
+    select: { id: true },
   });
 
   await writeProductAudit(ctx, {
@@ -762,7 +766,7 @@ export async function createAdminProduct(payload: ProductSavePayload, ctx: Produ
 }
 
 export async function updateAdminProduct(idOrSlug: string, payload: ProductSavePayload, ctx: ProductAdminContext) {
-  const current = await prisma.product.findFirst({ where: { OR: [{ id: decodeSlug(idOrSlug) }, { slug: decodeSlug(idOrSlug) }] } });
+  const current = await prisma.product.findFirst({ where: { OR: [{ id: decodeSlug(idOrSlug) }, { slug: decodeSlug(idOrSlug) }] }, select: adminProductSelect });
   if (!current) return { ok: false as const, status: 404, error: "محصول پیدا نشد." };
   const currentMeta = asRecord(current.metadata);
   const title = str(payload.title ?? payload.name) || current.title;
@@ -810,6 +814,7 @@ export async function updateAdminProduct(idOrSlug: string, payload: ProductSaveP
       metadata: meta,
       publishedAt: publishAt,
     },
+    select: { id: true },
   });
 
   await writeProductAudit(ctx, {
@@ -825,11 +830,11 @@ export async function updateAdminProduct(idOrSlug: string, payload: ProductSaveP
 
 export async function deleteAdminProduct(idOrSlug: string, ctx: ProductAdminContext) {
   const lookup = decodeSlug(idOrSlug);
-  const current = await prisma.product.findFirst({ where: { OR: [{ id: lookup }, { slug: lookup }] } });
+  const current = await prisma.product.findFirst({ where: { OR: [{ id: lookup }, { slug: lookup }] }, select: adminProductSelect });
   if (!current) return { ok: false as const, status: 404, error: "محصول پیدا نشد." };
   const before = { id: current.id, slug: current.slug, title: current.title, status: current.status };
   const mode = "soft" as const;
-  await prisma.product.update({ where: { id: current.id }, data: { status: ReviewStatus.removed } });
+  await prisma.product.update({ where: { id: current.id }, data: { status: ReviewStatus.removed }, select: { id: true } });
   await writeProductAudit(ctx, {
     actionType: "product_soft_delete",
     targetId: current.id,
