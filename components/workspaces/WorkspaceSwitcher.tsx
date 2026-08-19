@@ -29,7 +29,6 @@ export default function WorkspaceSwitcher({ compact = false }: { compact?: boole
   const [items, setItems] = useState<WorkspaceItem[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
-  const [loading, setLoading] = useState(true);
   const [switching, setSwitching] = useState<string | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
@@ -47,8 +46,7 @@ export default function WorkspaceSwitcher({ compact = false }: { compact?: boole
         setItems(data.workspaces ?? []);
         setActiveId(data.activeWorkspaceId ?? null);
       })
-      .catch(() => {})
-      .finally(() => { if (alive) setLoading(false); });
+      .catch(() => {});
     return () => { alive = false; };
   }, []);
 
@@ -80,9 +78,6 @@ export default function WorkspaceSwitcher({ compact = false }: { compact?: boole
   }, [open]);
 
   const active = items.find((item) => item.id === activeId) ?? items[0] ?? null;
-  if (loading) {
-    return <span className="inline-flex h-10 min-w-32 items-center justify-center rounded-2xl border border-violet-100 bg-white text-violet-600"><Loader2 className="h-4 w-4 animate-spin" /></span>;
-  }
   if (!active) return null;
 
   async function switchWorkspace(workspaceId: string) {
