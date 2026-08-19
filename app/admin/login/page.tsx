@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CheckCircle2, Eye, EyeOff, KeyRound, Loader2, LockKeyhole, Mail, ShieldCheck } from "lucide-react";
+import { Eye, EyeOff, KeyRound, Loader2, LockKeyhole, Mail, ShieldCheck } from "lucide-react";
 import {
   ADMIN_EMAIL_CODE_SESSION_KEY,
   clearPendingEmailCodeSession,
@@ -96,10 +96,10 @@ export default function AdminLoginPage() {
 
   return (
     <main dir="rtl" className="admin-auth-surface grid min-h-dvh place-items-center px-4 py-8 sm:px-6">
-      <section className="admin-login-panel grid w-full max-w-[940px] overflow-hidden rounded-[28px] border border-violet-100 bg-white shadow-[0_30px_100px_rgba(109,40,217,0.13)] lg:grid-cols-[minmax(0,1fr)_350px]">
-        <div className="order-2 p-6 sm:p-8 lg:order-1 lg:p-10">
+      <section className="admin-login-panel w-full max-w-[590px] overflow-hidden rounded-[28px] border border-violet-100 bg-white shadow-[0_30px_100px_rgba(109,40,217,0.13)]">
+        <div className="p-6 sm:p-8 lg:p-10">
           <div className="mb-7">
-            <div className="mb-4 flex items-center gap-3 lg:hidden">
+            <div className="mb-6 flex items-center gap-3">
               <span className="admin-brand-mark grid h-10 w-10 place-items-center rounded-2xl bg-gradient-to-br from-[#6D28D9] via-[#7A2CF1] to-[#F2B52A] text-base font-black text-white shadow-[0_12px_28px_rgba(109,40,217,0.22)]">ر</span>
               <div><p className="text-sm font-black text-slate-900">مدیریت رواج</p><p className="text-[11px] font-bold text-slate-400">پنل عملیات و کنترل</p></div>
             </div>
@@ -151,23 +151,7 @@ export default function AdminLoginPage() {
           {challengeId ? <button type="button" onClick={() => { clearPendingEmailCodeSession(ADMIN_EMAIL_CODE_SESSION_KEY); setChallengeId(""); setMfaCode(""); setMfaExpiresAt(null); setError(""); }} className="mt-3 h-11 w-full cursor-pointer rounded-xl text-xs font-black text-slate-500 transition-colors hover:bg-slate-50 hover:text-violet-700">بازگشت و ورود دوباره</button> : null}
         </div>
 
-        <aside className="admin-login-aside order-1 hidden border-r border-violet-100/80 bg-gradient-to-b from-[#FBFAFF] via-white to-[#FFF9EA] p-8 text-slate-900 lg:flex lg:flex-col">
-          <div className="flex items-center gap-3">
-            <span className="admin-brand-mark grid h-11 w-11 place-items-center rounded-2xl bg-gradient-to-br from-[#6D28D9] via-[#7A2CF1] to-[#F2B52A] text-lg font-black text-white shadow-[0_14px_30px_rgba(109,40,217,0.22)]">ر</span>
-            <div><p className="text-base font-black text-slate-950">مدیریت رواج</p><p className="mt-0.5 text-[11px] font-bold text-slate-400">پنل عملیات و کنترل</p></div>
-          </div>
-          <div className="my-auto space-y-4 py-10">
-            <SecurityPoint title="دسترسی محدود" description="فقط حساب‌های دارای نقش و مجوز معتبر به بخش‌های مرتبط دسترسی دارند." />
-            <SecurityPoint title="تأیید دومرحله‌ای" description="ورودهای حساس با کد امنیتی تکمیل می‌شوند." />
-            <SecurityPoint title="قابل پیگیری" description="عملیات مدیریتی مهم در گزارش ممیزی ثبت و قابل بررسی می‌مانند." />
-          </div>
-          <p className="text-[11px] font-bold leading-6 text-slate-400">این محیط برای عملیات داخلی رواج طراحی شده است.</p>
-        </aside>
       </section>
     </main>
   );
-}
-
-function SecurityPoint({ title, description }: { title: string; description: string }) {
-  return <div className="flex items-start gap-3"><span className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-white text-emerald-600 shadow-sm ring-1 ring-emerald-100"><CheckCircle2 className="h-4 w-4" /></span><div><p className="text-sm font-black text-slate-900">{title}</p><p className="mt-1 text-xs font-bold leading-6 text-slate-500">{description}</p></div></div>;
 }
