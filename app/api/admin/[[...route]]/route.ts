@@ -19,6 +19,8 @@ import { executeCampaignSettlementProcess, executeCampaignStopReview } from "@/l
 import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
 import { getAdminCoreEntity, listAdminCoreEntity } from "@/lib/admin/core-entity-query";
 import { mergeUserAccounts } from "@/lib/auth/account-merge";
+import { setUserPassword } from "@/lib/auth/user-password";
+import { dbCreateNotification } from "@/lib/data/notifications";
 import { writeAdminAudit } from "@/lib/admin/audit-service";
 import { parseAdminListQuery } from "@/lib/admin/list-query";
 import { auditActionLabel, auditSubjectTitle, auditSummary, auditTargetLabel, summarizeAuditChanges } from "@/lib/admin/audit-labels";
@@ -672,6 +674,66 @@ async function handlePOST(req: Request) {
     return json({ request_id: crypto.randomUUID(), status: "ok", message: "رسانه آپلود و در کتابخانه ثبت شد.", data: result.data, ...result.data }, { status: 201 });
   }
 
+
+  if (slug === "users" && id && parts[2] === "password") {
+    if (!hasPermission(session, "users.credentials_reset")) {
+      return forbidden({
+        error: "برای تغییر رمز کاربران مجوز مدیریت اعتبارنامه لازم است.",
+        required: ["users.credentials_reset"],
+        role: session.role,
+      });
+    }
+    const body = await req.json().catch(() => ({})) as Record<string, unknown>;
+    const password = body.password;
+    const confirmation = String(body.confirmPassword ?? "");
+    const reason = String(body.reason ?? "").trim().slice(0, 1200);
+    if (typeof password !== "string" || password !== confirmation) {
+      return json({ status: "error", error_code: "PASSWORD_CONFIRMATION_MISMATCH", error: "تکرار رمز عبور با رمز جدید یکسان نیست." }, { status: 400 });
+    }
+    if (!reason) {
+      return json({ status: "error", error_code: "PASSWORD_RESET_REASON_REQUIRED", error: "دلیل تغییر رمز را ثبت کن تا در Audit قابل پیگیری باشد." }, { status: 400 });
+    }
+
+    const beforeUser = await prisma.user.findUnique({
+      where: { id },
+      select: { id: true, email: true, phone: true, status: true, mergedIntoUserId: true },
+    });
+    if (!beforeUser) return json({ status: "error", error_code: "USER_NOT_FOUND", error: "کاربر پیدا نشد." }, { status: 404 });
+
+    try {
+      const result = await setUserPassword(id, password);
+      if (!result.ok) {
+        return json({ status: "error", error_code: "USER_PASSWORD_INVALID", error: result.message }, { status: 400 });
+      }
+      await writeAdminAudit(
+        { actorAdminId: session.adminId, actorEmail: session.email, ipAddress: getClientIp(req), userAgent: req.headers.get("user-agent") ?? undefined },
+        {
+          actionType: "user_password_reset",
+          targetEntity: "users",
+          targetId: id,
+          before: { passwordConfigured: true },
+          after: { passwordConfigured: true, sessionsRevoked: true, changedAt: result.changedAt.toISOString() },
+          reason,
+        },
+      );
+      await dbCreateNotification({
+        userId: id,
+        type: "security_password_changed",
+        title: "رمز عبور حساب تغییر کرد",
+        body: "رمز عبور حسابت توسط مدیریت تغییر کرد و نشست‌های قبلی برای امنیت بیشتر بسته شدند.",
+        targetHref: "/me?view=account",
+      }).catch(() => undefined);
+      return json({
+        request_id: crypto.randomUUID(),
+        status: "ok",
+        message: "رمز عبور کاربر تغییر کرد و نشست‌های قبلی بسته شدند.",
+        data: { changedAt: result.changedAt.toISOString(), sessionsRevoked: true },
+      });
+    } catch (error) {
+      console.error("[admin:user-password-reset] failed", { userId: id, error });
+      return json({ status: "error", error_code: "USER_PASSWORD_RESET_FAILED", error: "تغییر رمز کاربر انجام نشد. وضعیت ذخیره‌سازی اعتبارنامه را بررسی کن." }, { status: 500 });
+    }
+  }
 
   if (slug === "users" && id && parts[2] === "merge") {
     if (!hasPermission(session, "users.assisted_action")) {

@@ -11,6 +11,7 @@ import {
   type KeyboardEvent,
 } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { createPortal } from "react-dom";
 import {
   clearPendingEmailCodeSession,
@@ -625,6 +626,7 @@ export default function AuthModal({
                     <span>دریافت کد تایید</span>
                     {!loading ? <ArrowLeft className="h-4 w-4" /> : null}
                   </button>
+                  <Link href="/auth/password" className="mt-3 block text-center text-xs font-black text-violet-700 transition hover:text-violet-900">ورود با رمز عبور</Link>
                 </div>
               ) : (
                 <div>

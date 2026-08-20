@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowRight, Ban, CheckCircle2, CircleDollarSign, Edit3, FileText, MessageSquareText, RefreshCw, Save, ShieldAlert, Ticket, UserCog, XCircle } from "lucide-react";
+import { ArrowRight, Ban, CheckCircle2, CircleDollarSign, Edit3, Eye, EyeOff, FileText, KeyRound, MessageSquareText, RefreshCw, Save, ShieldAlert, Ticket, UserCog, XCircle } from "lucide-react";
 import { AdminToast, Badge, Button, Card, MetricCard, PageHeader, PermissionNotice, RiskBadge, StatusBadge, cn } from "./AdminPrimitives";
 import { formatMoney, getRisk, getStatus, type AnyRecord } from "../_lib/admin-config";
 import { DeleteUserDialog, UserFormFields, userToForm, type UserForm } from "./UserAdminClient";
@@ -42,23 +42,34 @@ export function UserDetailClient({ id }: { id: string }) {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<ToastMessage>(null);
   const [deleteTarget, setDeleteTarget] = useState<AnyRecord | null>(null);
+  const [canResetPassword, setCanResetPassword] = useState(false);
+  const [passwordOpen, setPasswordOpen] = useState(false);
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [passwordReason, setPasswordReason] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [resettingPassword, setResettingPassword] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
     setError("");
     try {
       const safeId = encodeURIComponent(String(id).trim());
-      const [detailRes, relatedRes] = await Promise.all([
+      const [detailRes, relatedRes, accessRes] = await Promise.all([
         fetch(`/api/admin/users/${safeId}`, { cache: "no-store" }),
         fetch(`/api/admin/users/${safeId}/related`, { cache: "no-store" }),
+        fetch("/api/admin/me", { cache: "no-store" }),
       ]);
       const detail = await readUserDetailJson(detailRes);
       const rel = await readUserDetailJson(relatedRes);
+      const access = await readUserDetailJson(accessRes);
       if (!detailRes.ok) throw new Error(detail?.error ?? "کاربر پیدا نشد");
       const item = detail.data ?? detail.item;
       setRecord(item);
       setForm(userToForm(item));
       setRelated(rel.related ?? {});
+      const permissions = Array.isArray(access?.data?.permissions) ? access.data.permissions.map(String) : [];
+      setCanResetPassword(permissions.includes("*") || permissions.includes("users.*") || permissions.includes("users.credentials_reset"));
     } catch (err) {
       setError(err instanceof Error ? err.message : "خطای نامشخص");
     } finally {
@@ -131,6 +142,42 @@ export function UserDetailClient({ id }: { id: string }) {
     const next = { ...form, status, restrictionReason: form.restrictionReason || `تغییر وضعیت سریع به ${status}` };
     setForm(next);
     await save(next);
+  }
+
+  async function resetPassword() {
+    if (!record) return;
+    if (newPassword.length < 8) {
+      setMessage({ type: "warning", text: "رمز جدید باید حداقل ۸ کاراکتر باشد." });
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setMessage({ type: "warning", text: "تکرار رمز عبور با رمز جدید یکسان نیست." });
+      return;
+    }
+    if (!passwordReason.trim()) {
+      setMessage({ type: "warning", text: "دلیل تغییر رمز را برای Audit وارد کن." });
+      return;
+    }
+    setResettingPassword(true);
+    try {
+      const res = await fetch(`/api/admin/users/${encodeURIComponent(String(record.id))}/password`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: newPassword, confirmPassword, reason: passwordReason.trim() }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json?.error ?? "تغییر رمز کاربر ناموفق بود");
+      setMessage({ type: "ok", text: json?.message ?? "رمز عبور کاربر تغییر کرد." });
+      setNewPassword("");
+      setConfirmPassword("");
+      setPasswordReason("");
+      setPasswordOpen(false);
+      setShowPassword(false);
+    } catch (err) {
+      setMessage({ type: "error", text: err instanceof Error ? err.message : "تغییر رمز کاربر ناموفق بود" });
+    } finally {
+      setResettingPassword(false);
+    }
   }
 
   async function deleteUser(target: AnyRecord, reason: string) {
@@ -234,6 +281,36 @@ export function UserDetailClient({ id }: { id: string }) {
               <Button variant="danger" onClick={() => setDeleteTarget(record)} disabled={saving} className="w-full justify-start"><Ban className="h-4 w-4" />حذف کاربر</Button>
             </div>
           </Card>
+
+          {canResetPassword ? (
+            <Card className="p-4">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2"><KeyRound className="h-5 w-5 text-violet-700" /><p className="text-sm font-black text-slate-950">رمز عبور کاربر</p></div>
+                <Button variant="secondary" onClick={() => setPasswordOpen((value) => !value)} disabled={resettingPassword}>{passwordOpen ? "بستن" : "تغییر رمز"}</Button>
+              </div>
+              <p className="mt-2 text-xs font-bold leading-6 text-slate-500">با تغییر رمز، همه نشست‌های فعال کاربر بسته می‌شوند. ورود با کد یک‌بارمصرف همچنان فعال می‌ماند.</p>
+              {passwordOpen ? (
+                <div className="mt-4 space-y-3">
+                  <label className="block">
+                    <span className="mb-1.5 block text-xs font-black text-slate-600">رمز جدید</span>
+                    <div className="flex items-center rounded-2xl border border-slate-200 bg-white px-3 focus-within:border-violet-300 focus-within:ring-4 focus-within:ring-violet-100">
+                      <input type={showPassword ? "text" : "password"} value={newPassword} onChange={(event) => setNewPassword(event.target.value)} autoComplete="new-password" dir="ltr" className="min-w-0 flex-1 bg-transparent py-3 text-left text-sm font-bold text-slate-900 outline-none" placeholder="حداقل ۸ کاراکتر؛ شامل حرف و عدد" />
+                      <button type="button" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? "پنهان کردن رمز" : "نمایش رمز"} className="grid h-9 w-9 place-items-center rounded-xl text-slate-400 hover:bg-slate-100 hover:text-violet-700">{showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}</button>
+                    </div>
+                  </label>
+                  <label className="block">
+                    <span className="mb-1.5 block text-xs font-black text-slate-600">تکرار رمز جدید</span>
+                    <input type={showPassword ? "text" : "password"} value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} autoComplete="new-password" dir="ltr" className="w-full rounded-2xl border border-slate-200 bg-white px-3 py-3 text-left text-sm font-bold text-slate-900 outline-none focus:border-violet-300 focus:ring-4 focus:ring-violet-100" />
+                  </label>
+                  <label className="block">
+                    <span className="mb-1.5 block text-xs font-black text-slate-600">دلیل تغییر رمز</span>
+                    <textarea value={passwordReason} onChange={(event) => setPasswordReason(event.target.value)} rows={2} maxLength={1200} className="w-full resize-none rounded-2xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-bold leading-6 text-slate-800 outline-none focus:border-violet-300 focus:ring-4 focus:ring-violet-100" placeholder="مثلاً: درخواست کاربر در تیکت پشتیبانی" />
+                  </label>
+                  <Button onClick={() => void resetPassword()} disabled={resettingPassword} className="w-full justify-center"><KeyRound className="h-4 w-4" />{resettingPassword ? "در حال تغییر رمز…" : "ثبت رمز جدید و بستن نشست‌ها"}</Button>
+                </div>
+              ) : null}
+            </Card>
+          ) : null}
 
           <Card className="p-4">
             <p className="text-sm font-black text-slate-950">یادداشت داخلی</p>

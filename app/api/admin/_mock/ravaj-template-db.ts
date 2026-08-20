@@ -137,7 +137,7 @@ const now = "۱۴۰۵/۰۳/۲۸ ۱۰:۳۰";
 const tomorrow = "۱۴۰۵/۰۳/۲۹ ۱۶:۰۰";
 
 export const permissions = [
-  "users.view", "users.edit", "users.suspend", "users.view_as", "users.assisted_action",
+  "users.view", "users.edit", "users.suspend", "users.view_as", "users.assisted_action", "users.credentials_reset",
   "organizations.view", "organizations.verify", "organizations.manage_payout", "organizations.restrict",
   "products.view", "products.create_on_behalf", "products.approve", "products.reject", "products.pause", "products.manage_tags", "products.rollback", "products.edit_review",
   "product_media.view", "product_media.approve", "product_media.reject", "product_media.set_cover", "product_media.hide",
@@ -163,7 +163,7 @@ export const ravajTemplateDb: RavajTemplateDb = {
     { id: "ADM-005", name: "رها رشد", role: "ادمین رشد و لانچ", email: "growth@ravaj.local", permissions: ["growth.manage", "banners.manage", "promotions.manage", "communications.send_bulk"], twoFactorEnabled: false, status: "active" },
   ],
   roles: [
-    { role: "Super Admin", description: "همه دسترسی‌ها و تأیید دوم عملیات حساس", permissions: ["*"], sensitiveScopes: ["financial", "identity", "legal", "settings"] },
+    { role: "Super Admin", description: "همه دسترسی‌ها و اجرای مستقیم عملیات مدیریتی", permissions: ["*"], sensitiveScopes: ["financial", "identity", "legal", "settings"] },
     { role: "ادمین محتوا", description: "محصول، رسانه، نیاز، ایده و moderation", permissions: ["products.view", "products.approve", "products.reject", "products.pause", "product_media.approve", "comments.hide", "comments.redact", "needs.approve", "ideas.approve"], sensitiveScopes: ["content"] },
     { role: "ادمین کمپین", description: "بررسی کمپین، Milestone، ریسک و فعال‌سازی با کنترل", permissions: ["campaigns.view", "campaigns.approve", "campaigns.manage_status"], sensitiveScopes: ["campaign"] },
     { role: "ادمین مالی", description: "پرداخت، Refund، تسویه، Reconciliation و خروجی مالی", permissions: ["payments.view", "payments.verify", "payments.refund", "refunds.update", "settlements.approve", "settlements.pay", "reports.financial"], sensitiveScopes: ["financial"], maxFinancialAction: 5000000 },

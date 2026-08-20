@@ -1,0 +1,57 @@
+import { NextResponse } from "next/server";
+import { authenticateUserPassword } from "@/lib/auth/user-password";
+import { UserAccessBlockedError } from "@/lib/auth/users";
+import { createSession } from "@/lib/auth/session";
+import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
+import { dbCreateNotification } from "@/lib/data/notifications";
+
+export async function POST(request: Request) {
+  try {
+    const body = await request.json().catch(() => ({}));
+    const identifier = String(body.identifier ?? body.email ?? body.phone ?? "").trim().toLowerCase();
+    const ip = getClientIp(request);
+
+    const [ipLimit, identityLimit] = await Promise.all([
+      consumeRateLimit({ namespace: "password-login-ip", identifier: ip, limit: 30, windowSeconds: 15 * 60 }),
+      consumeRateLimit({ namespace: "password-login-identity", identifier: identifier || "missing", limit: 12, windowSeconds: 15 * 60 }),
+    ]);
+    const rejected = [ipLimit, identityLimit].find((entry) => !entry.allowed);
+    if (rejected) return rateLimitResponse(rejected.retryAfter);
+
+    const result = await authenticateUserPassword({
+      identifier,
+      channel: body.channel,
+      password: body.password,
+    });
+    if (!result.ok) {
+      return NextResponse.json({ message: result.message }, { status: 401 });
+    }
+
+    await createSession(result.user.id, {
+      userAgent: request.headers.get("user-agent"),
+      ip,
+    });
+    await dbCreateNotification({
+      userId: result.user.id,
+      type: "security_login",
+      title: "ورود جدید به حساب رواج",
+      body: "ورود با رمز عبور انجام شد.",
+      targetHref: "/me?view=account",
+    }).catch(() => undefined);
+
+    const redirectTo = result.user.profileCompleted ? "/me" : "/complete-profile";
+    return NextResponse.json({
+      ok: true,
+      user: result.user,
+      next: result.user.profileCompleted ? "me" : "complete-profile",
+      redirectTo,
+      message: "ورود با موفقیت انجام شد.",
+    });
+  } catch (error) {
+    if (error instanceof UserAccessBlockedError) {
+      return NextResponse.json({ message: error.message }, { status: 403 });
+    }
+    console.error("[auth:password-login] failed", error);
+    return NextResponse.json({ message: "ورود با رمز عبور فعلاً در دسترس نیست. از کد یک‌بارمصرف استفاده کن." }, { status: 500 });
+  }
+}
