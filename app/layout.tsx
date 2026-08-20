@@ -17,6 +17,9 @@ const SITE_URL = (
 // 
 // قالبِ سراسری نمی‌گذاریم تا روی صفحاتِ آن سکشن‌ها «رواج» تکراری نشود.
 export const metadata: Metadata = {
+  verification: {
+    google: "o0xhVmx5hQ0-SZGG_XdhAChRz880rMSRsCOYdFGZNCI",
+  },
   metadataBase: new URL(SITE_URL),
   applicationName: "رواج",
   manifest: "/manifest.webmanifest",
