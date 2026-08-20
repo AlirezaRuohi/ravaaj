@@ -34,22 +34,25 @@ function sameOrigin(request: Request) {
   if (!origin) return true;
 
   try {
-    const originHost = new URL(origin).hostname.toLowerCase();
+    const originUrl = new URL(origin);
+    const originHost = originUrl.hostname.toLowerCase();
+
     const hosts = [
-      request.headers.get("x-forwarded-host"),
       request.headers.get("host"),
-      new URL(request.url).host,
+      request.headers.get("x-forwarded-host"),
+      new URL(request.url).hostname,
     ]
       .filter(Boolean)
       .flatMap((value) => String(value).split(","))
       .map((value) => value.trim().toLowerCase())
       .map((value) => value.split(":")[0]);
 
-    return hosts.some((host) => host === originHost);
+    return hosts.includes(originHost);
   } catch {
     return false;
   }
 }
+
 
 function limited(retryAfter: number) {
   const response = rateLimitResponse(
