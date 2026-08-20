@@ -16,7 +16,7 @@ const HERO_DESCRIPTION_ID = "ravaj-hero-description";
 export default function RavajHero({
   className = "",
   visualSrc = "/images/banner/Rawag_Banner.webp",
-  visualAlt = "تصویر معرفی رواج برای محصولای فردا رو همین امروز کشف کن",
+  visualAlt = "تصویر معرفی رواج برای کشف محصول، ثبت نیاز و همراهی با سازنده‌ها",
   discoverHref = "/products",
   submitProductHref = "/me?view=product-submit",
 }: RavajHeroProps) {
@@ -34,10 +34,11 @@ export default function RavajHero({
           display: inline-flex;
           align-items: center;
           justify-content: center;
+          max-width: 100%;
           min-height: 44px;
-          padding: 0 24px;
+          padding: 9px 20px;
           overflow: visible;
-          border-radius: 999px;
+          border-radius: 22px;
           color: #111827;
           background: linear-gradient(180deg, #f8dea0, #f1cf72);
           box-shadow: 0 18px 48px rgba(251, 191, 36, 0.26);
@@ -89,10 +90,11 @@ export default function RavajHero({
         .ravaj-hero-badge__text {
           position: relative;
           z-index: 2;
-          font-size: 14px;
+          font-size: 13px;
           font-weight: 950;
-          line-height: 1;
-          white-space: nowrap;
+          line-height: 1.5;
+          white-space: normal;
+          text-align: center;
         }
 
         .ravaj-social-proof {
@@ -292,10 +294,12 @@ export default function RavajHero({
           .ravaj-hero-badge {
             min-height: 48px;
             padding: 0 36px;
+            border-radius: 999px;
           }
 
           .ravaj-hero-badge__text {
             font-size: 16px;
+            white-space: nowrap;
           }
 
           .ravaj-social-proof {
@@ -318,6 +322,18 @@ export default function RavajHero({
 
           .ravaj-social-proof__copy {
             font-size: 16px;
+          }
+        }
+
+        @media (max-width: 380px) {
+          .ravaj-hero-badge {
+            padding: 8px 16px;
+            border-radius: 18px;
+          }
+
+          .ravaj-hero-badge__text {
+            font-size: 12px;
+            line-height: 1.55;
           }
         }
 
@@ -460,9 +476,15 @@ export default function RavajHero({
             dir="rtl"
             className="mt-5 max-w-[720px] text-[15px] font-medium leading-[2] text-[#4B5563] sm:mt-6 sm:text-[17px] md:text-[18px] lg:max-w-[760px] lg:text-[18px] xl:max-w-[600px] xl:text-[18px]"
           >
-           در رواج، محصولات تازه رو زودتر از همه کشف می‌کنی، دنبالشون می‌کنی و نظرت رو می‌گی. اگه نیازی داری که هنوز راه‌حلش رو پیدا نکردی، مطرحش کن؛ شاید سازنده‌ی بعدی همین‌جا پیداش بشه. و اگه محصولی به دلت نشست، همراهش شو و از همون روزهای اول کنارش باش.
+            در رواج، محصولات تازه رو زودتر از همه کشف می‌کنی، دنبالشون می‌کنی و نظرت رو می‌گی. اگه نیازی داری که هنوز راه‌حلش رو پیدا نکردی، مطرحش کن؛ شاید سازنده‌ی بعدی همین‌جا پیداش بشه. و اگه محصولی به دلت نشست، همراهش شو و از همون روزهای اول کنارش باش.
+          </p>
 
-سازنده‌ای؟ محصولت رو همین‌جا معرفی کن، بازخورد واقعی از مخاطبان بگیر و برای ساخت، تکمیل یا عرضه‌ش همراه‌های اولیه‌ت رو پیدا کن.
+          <p
+            dir="rtl"
+            className="mt-3 max-w-[720px] text-[14px] font-medium leading-[1.9] text-[#6B7280] sm:mt-4 sm:text-[16px] md:text-[17px] lg:max-w-[760px] lg:text-[17px] xl:max-w-[600px] xl:text-[17px]"
+          >
+            <span className="font-black text-[#5B21D6]">سازنده‌ای؟</span>{" "}
+            محصولت رو همین‌جا معرفی کن، بازخورد واقعی از مخاطبان بگیر و برای ساخت، تکمیل یا عرضه‌ش همراه‌های اولیه‌ت رو پیدا کن.
           </p>
 
           <div className="mt-7 flex w-full max-w-[560px] flex-col-reverse gap-4 sm:mt-8 sm:max-w-[620px] sm:flex-row sm:gap-4 lg:max-w-[640px] xl:max-w-[560px]">
