@@ -89,7 +89,8 @@ export function proxy(request: NextRequest) {
   }
 
   if (normalizedPath === loginPath) {
-    const response = rewriteAdminEntry(INTERNAL_ADMIN_LOGIN_PAGE);
+    const target = request.method === "POST" ? INTERNAL_ADMIN_LOGIN_API : INTERNAL_ADMIN_LOGIN_PAGE;
+    const response = rewriteAdminEntry(target);
     response.headers.set("Cache-Control", "no-store");
     response.headers.set("Referrer-Policy", "no-referrer");
     response.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
