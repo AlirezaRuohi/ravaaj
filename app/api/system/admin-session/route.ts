@@ -29,6 +29,27 @@ function json(body: unknown, init: ResponseInit = {}) {
   return NextResponse.json(body, { ...init, headers });
 }
 
+function sameOrigin(request: Request) {
+  const origin = request.headers.get("origin");
+  if (!origin) return true;
+
+  try {
+    const originHost = new URL(origin).host.toLowerCase();
+    const candidates = [
+      request.headers.get("x-forwarded-host"),
+      request.headers.get("host"),
+      new URL(request.url).host,
+    ]
+      .filter(Boolean)
+      .flatMap((value) => String(value).split(","))
+      .map((value) => value.trim().toLowerCase());
+
+    return candidates.includes(originHost);
+  } catch {
+    return false;
+  }
+}
+
 function limited(retryAfter: number) {
   const response = rateLimitResponse(
     retryAfter,
@@ -39,6 +60,8 @@ function limited(retryAfter: number) {
 }
 
 export async function POST(request: Request) {
+  if (!sameOrigin(request)) return json({ ok: false }, { status: 403 });
+
   try {
     const body = await request.json().catch(() => null);
     const mfa = mfaSchema.safeParse(body);
