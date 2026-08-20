@@ -113,18 +113,23 @@ export async function POST(request: Request) {
     const requiresMfa = admin.mfaEnabled || process.env.ADMIN_REQUIRE_MFA === "true";
     if (requiresMfa) {
       const challenge = await createAdminMfaChallenge(admin.id);
+      let devOtp: string | undefined;
       try {
         await deliverAdminMfa(admin.email, challenge.code);
       } catch (error) {
-        await deleteAdminMfaChallenge(challenge.challengeId);
         console.error(
           "Admin MFA delivery failed",
           error instanceof Error ? error.message : "unknown error",
         );
-        return json(
-          { message: "ارسال کد تأیید انجام نشد. لطفاً دوباره تلاش کنید." },
-          { status: 503 },
-        );
+        if (process.env.NODE_ENV === "development" && process.env.AUTH_EXPOSE_DEV_OTP === "true") {
+          devOtp = challenge.code;
+        } else {
+          await deleteAdminMfaChallenge(challenge.challengeId);
+          return json(
+            { message: "ارسال کد تأیید انجام نشد. لطفاً دوباره تلاش کنید." },
+            { status: 503 },
+          );
+        }
       }
 
       return json({
@@ -132,6 +137,7 @@ export async function POST(request: Request) {
         mfaRequired: true,
         challengeId: challenge.challengeId,
         expiresIn: challenge.expiresIn,
+        ...(devOtp ? { devOtp } : {}),
       });
     }
 
