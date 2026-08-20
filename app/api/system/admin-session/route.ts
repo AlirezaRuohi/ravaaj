@@ -33,17 +33,19 @@ function sameOrigin(request: Request) {
   const origin = request.headers.get("origin");
   if (!origin) return true;
 
-  const allowedHosts = [
-    request.headers.get("x-forwarded-host"),
-    request.headers.get("host"),
-  ]
-    .filter(Boolean)
-    .flatMap((value) => String(value).split(","))
-    .map((value) => value.trim().toLowerCase());
-
   try {
-    const originHost = new URL(origin).host.toLowerCase();
-    return allowedHosts.some((host) => host === originHost);
+    const originUrl = new URL(origin);
+    const requestUrl = new URL(request.url);
+    const hosts = [
+      requestUrl.host,
+      request.headers.get("host"),
+      request.headers.get("x-forwarded-host"),
+    ]
+      .filter(Boolean)
+      .flatMap((value) => String(value).split(","))
+      .map((value) => value.trim().toLowerCase());
+
+    return hosts.includes(originUrl.host.toLowerCase());
   } catch {
     return false;
   }
