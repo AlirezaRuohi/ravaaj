@@ -29,14 +29,16 @@ function json(body: unknown, init: ResponseInit = {}) {
   return NextResponse.json(body, { ...init, headers });
 }
 
-function sameOrigin(_request: Request) {
-  // The admin entry path is already concealed by the server rewrite and the
-  // endpoint is protected by password validation, rate limits and MFA.
-  // Vercel edge/proxy origin headers are not stable enough to use as a hard
-  // login blocker here.
-  return true;
+function sameOrigin(request: Request) {
+  const origin = request.headers.get("origin");
+  if (!origin) return true;
+  const host = request.headers.get("x-forwarded-host") || request.headers.get("host");
+  try {
+    return Boolean(host && new URL(origin).host === host);
+  } catch {
+    return false;
+  }
 }
-
 
 function limited(retryAfter: number) {
   const response = rateLimitResponse(
@@ -79,8 +81,10 @@ export async function POST(request: Request) {
       });
     }
 
+    console.log("ADMIN_LOGIN_BODY", body);
     const parsed = passwordSchema.safeParse(body);
     if (!parsed.success) {
+      console.log("ADMIN_LOGIN_SCHEMA_FAILED", parsed.error.flatten());
       return json({ message: "ایمیل یا رمز عبور معتبر نیست." }, { status: 400 });
     }
 
