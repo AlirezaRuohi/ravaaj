@@ -91,6 +91,14 @@ export function proxy(request: NextRequest) {
     return finalize(response);
   }
 
+  if (normalizedPath === loginPath && request.method === "POST") {
+    return finalize(
+      NextResponse.rewrite(new URL(INTERNAL_ADMIN_LOGIN_API, request.url), {
+        request: { headers: requestHeaders },
+      }),
+    );
+  }
+
   // The implementation routes and the former public entrypoints must never be
   // reachable directly. Only the deployment-configured path is exposed.
   if (normalizedPath === INTERNAL_ADMIN_LOGIN_PAGE || normalizedPath === INTERNAL_ADMIN_LOGIN_API) {
