@@ -212,10 +212,12 @@ export function AdminLoginForm() {
             {isMfaStep ? "تأیید ورود" : "ورود به پنل مدیریت"}
           </h1>
           {isMfaStep ? (
-            <p id={descriptionId}>
-              کد ۶ رقمی ارسال‌شده به <span dir="ltr">{maskedEmail}</span> را وارد کنید.
-            </p>
-            {devOtp ? <p>کد تست توسعه: <strong dir="ltr">{devOtp}</strong></p> : null}
+            <>
+              <p id={descriptionId}>
+                کد ۶ رقمی ارسال‌شده به <span dir="ltr">{maskedEmail}</span> را وارد کنید.
+              </p>
+              {devOtp ? <p>کد تست توسعه: <strong dir="ltr">{devOtp}</strong></p> : null}
+            </>
           ) : null}
         </header>
 
