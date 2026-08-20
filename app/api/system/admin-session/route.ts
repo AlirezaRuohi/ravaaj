@@ -34,17 +34,18 @@ function sameOrigin(request: Request) {
   if (!origin) return true;
 
   try {
-    const originHost = new URL(origin).host.toLowerCase();
-    const candidates = [
+    const originHost = new URL(origin).hostname.toLowerCase();
+    const hosts = [
       request.headers.get("x-forwarded-host"),
       request.headers.get("host"),
       new URL(request.url).host,
     ]
       .filter(Boolean)
       .flatMap((value) => String(value).split(","))
-      .map((value) => value.trim().toLowerCase());
+      .map((value) => value.trim().toLowerCase())
+      .map((value) => value.split(":")[0]);
 
-    return candidates.includes(originHost);
+    return hosts.some((host) => host === originHost);
   } catch {
     return false;
   }
