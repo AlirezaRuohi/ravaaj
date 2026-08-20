@@ -32,27 +32,13 @@ function json(body: unknown, init: ResponseInit = {}) {
 function sameOrigin(request: Request) {
   const origin = request.headers.get("origin");
   if (!origin) return true;
-
+  const host = request.headers.get("x-forwarded-host") || request.headers.get("host");
   try {
-    const originUrl = new URL(origin);
-    const originHost = originUrl.hostname.toLowerCase();
-
-    const hosts = [
-      request.headers.get("host"),
-      request.headers.get("x-forwarded-host"),
-      new URL(request.url).hostname,
-    ]
-      .filter(Boolean)
-      .flatMap((value) => String(value).split(","))
-      .map((value) => value.trim().toLowerCase())
-      .map((value) => value.split(":")[0]);
-
-    return hosts.includes(originHost);
+    return Boolean(host && new URL(origin).host === host);
   } catch {
     return false;
   }
 }
-
 
 function limited(retryAfter: number) {
   const response = rateLimitResponse(
@@ -64,7 +50,17 @@ function limited(retryAfter: number) {
 }
 
 export async function POST(request: Request) {
-  if (!sameOrigin(request)) return json({ ok: false }, { status: 403 });
+  console.log("ADMIN_ORIGIN_CHECK", {
+    origin: request.headers.get("origin"),
+    host: request.headers.get("host"),
+    forwardedHost: request.headers.get("x-forwarded-host"),
+    url: request.url,
+  });
+
+  if (!sameOrigin(request)) {
+    console.log("ADMIN_ORIGIN_FAILED");
+    return json({ ok: false, reason: "origin-check-failed" }, { status: 403 });
+  }
 
   try {
     const body = await request.json().catch(() => null);
