@@ -62,7 +62,7 @@ type AuthModalProps = {
 };
 
 const OTP_LENGTH = 5;
-const DEFAULT_EXPIRES_IN = 90;
+const DEFAULT_EXPIRES_IN = 300;
 const EXIT_ANIMATION_MS = 280;
 
 function cn(...classes: Array<string | false | null | undefined>) {
@@ -799,7 +799,7 @@ function AuthSide({
 
         <div className="grid grid-cols-1 gap-2 lg:grid-cols-3 lg:gap-3">
           <SideStat value="۵ رقم" label="کد تایید" />
-          <SideStat value="۹۰ث" label="اعتبار کد" />
+          <SideStat value="۵ دقیقه" label="اعتبار کد" />
           <SideStat value="۱ مرحله" label="ورود سریع" />
         </div>
       </div>
