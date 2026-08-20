@@ -16,7 +16,7 @@ const HERO_DESCRIPTION_ID = "ravaj-hero-description";
 export default function RavajHero({
   className = "",
   visualSrc = "/images/banner/Rawag_Banner.webp",
-  visualAlt = "تصویر معرفی رواج برای کشف محصول، ثبت نیاز و همراهی با سازنده‌ها",
+  visualAlt = "تصویر معرفی رواج برای محصولای فردا رو همین امروز کشف کن",
   discoverHref = "/products",
   submitProductHref = "/me?view=product-submit",
 }: RavajHeroProps) {
