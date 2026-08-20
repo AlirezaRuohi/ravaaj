@@ -65,8 +65,7 @@ export function proxy(request: NextRequest) {
 
   const loginPath = adminLoginPath();
   const loginEndpoint = adminLoginEndpointPath();
-  const trustedInternalRewrite =
-    adminRewriteSource === loginPath || adminRewriteSource === pathname;
+  const trustedInternalRewrite = adminRewriteSource === loginPath;
   const rewriteAdminEntry = (target: string) => {
     const rewriteHeaders = new Headers(requestHeaders);
     rewriteHeaders.set("x-admin-entry-source", loginPath);
@@ -78,6 +77,19 @@ export function proxy(request: NextRequest) {
   };
 
   if (normalizedPath === CONCEALED_NOT_FOUND_PATH) return pass();
+
+  // Force the configured admin entry GET request to render the login page.
+  // This prevents accidental rewrites to the session API when the public gate
+  // path is opened directly in a browser.
+  if (normalizedPath === loginPath && request.method === "GET") {
+    const response = NextResponse.rewrite(new URL(INTERNAL_ADMIN_LOGIN_PAGE, request.url), {
+      request: { headers: requestHeaders },
+    });
+    response.headers.set("Cache-Control", "no-store");
+    response.headers.set("Referrer-Policy", "no-referrer");
+    response.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
+    return finalize(response);
+  }
 
   // The implementation routes and the former public entrypoints must never be
   // reachable directly. Only the deployment-configured path is exposed.
