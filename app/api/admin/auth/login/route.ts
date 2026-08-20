@@ -1,11 +1,15 @@
-export { POST } from "@/app/api/system/admin-session/route";
-
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
-
-export async function GET() {
-  return Response.json(
-    { ok: false, message: "Method not allowed" },
-    { status: 405, headers: { "Cache-Control": "no-store", Allow: "POST" } },
+const notFoundResponse = () =>
+  Response.json(
+    { ok: false },
+    {
+      status: 404,
+      headers: {
+        "Cache-Control": "no-store",
+        "X-Robots-Tag": "noindex, nofollow, noarchive",
+      },
+    },
   );
-}
+
+export const GET = notFoundResponse;
+export const POST = notFoundResponse;
+
