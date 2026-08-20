@@ -65,7 +65,8 @@ export function proxy(request: NextRequest) {
 
   const loginPath = adminLoginPath();
   const loginEndpoint = adminLoginEndpointPath();
-  const trustedInternalRewrite = adminRewriteSource === loginPath;
+  const trustedInternalRewrite =
+    adminRewriteSource === loginPath || adminRewriteSource === pathname;
   const rewriteAdminEntry = (target: string) => {
     const rewriteHeaders = new Headers(requestHeaders);
     rewriteHeaders.set("x-admin-entry-source", loginPath);
@@ -88,7 +89,7 @@ export function proxy(request: NextRequest) {
     return conceal();
   }
 
-  if (normalizedPath === loginPath || normalizedPath.startsWith(`${loginPath}/`)) {
+  if (normalizedPath === loginPath) {
     if (request.method === "POST") {
       return rewriteAdminEntry(INTERNAL_ADMIN_LOGIN_API);
     }
