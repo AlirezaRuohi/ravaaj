@@ -140,7 +140,7 @@ export function AdminLoginForm() {
     setError("");
 
     try {
-      const endpoint = `${window.location.pathname.replace(/\/+$/, "")}/session`;
+      const endpoint = "/api/admin/auth/login";
       const response = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
@@ -217,7 +217,6 @@ export function AdminLoginForm() {
 
         <form
           className={styles.form}
-          method="post"
           onSubmit={submit}
           aria-describedby={isMfaStep ? descriptionId : undefined}
           aria-busy={loading}
