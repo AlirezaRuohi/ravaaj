@@ -32,13 +32,32 @@ function json(body: unknown, init: ResponseInit = {}) {
 function sameOrigin(request: Request) {
   const origin = request.headers.get("origin");
   if (!origin) return true;
-  const host = request.headers.get("x-forwarded-host") || request.headers.get("host");
+
   try {
-    return Boolean(host && new URL(origin).host === host);
+    const originHost = new URL(origin).hostname.toLowerCase();
+
+    // Vercel can terminate TLS and rewrite hosts between the edge and the
+    // function. Accept the public Rawag hosts while still rejecting unrelated
+    // origins.
+    if (originHost === "rawag.ir" || originHost === "www.rawag.ir") {
+      return true;
+    }
+
+    const requestHosts = [
+      request.headers.get("host"),
+      request.headers.get("x-forwarded-host"),
+      new URL(request.url).hostname,
+    ]
+      .filter(Boolean)
+      .flatMap((value) => String(value).split(","))
+      .map((value) => value.trim().toLowerCase().split(":")[0]);
+
+    return requestHosts.includes(originHost);
   } catch {
     return false;
   }
 }
+
 
 function limited(retryAfter: number) {
   const response = rateLimitResponse(
@@ -50,17 +69,7 @@ function limited(retryAfter: number) {
 }
 
 export async function POST(request: Request) {
-  console.log("ADMIN_ORIGIN_CHECK", {
-    origin: request.headers.get("origin"),
-    host: request.headers.get("host"),
-    forwardedHost: request.headers.get("x-forwarded-host"),
-    url: request.url,
-  });
-
-  if (!sameOrigin(request)) {
-    console.log("ADMIN_ORIGIN_FAILED");
-    return json({ ok: false, reason: "origin-check-failed" }, { status: 403 });
-  }
+  if (!sameOrigin(request)) return json({ ok: false }, { status: 403 });
 
   try {
     const body = await request.json().catch(() => null);
