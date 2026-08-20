@@ -15,6 +15,7 @@ import {
 // need `script-src 'unsafe-inline'`.
 const USER_COOKIE = "ravaj_session";
 const ADMIN_COOKIE = "ravaj_admin_session";
+const CONCEALED_NOT_FOUND_PATH = "/__concealed-not-found";
 
 function contentSecurityPolicy(nonce: string) {
   const production = process.env.NODE_ENV === "production";
@@ -53,7 +54,10 @@ export function proxy(request: NextRequest) {
   };
   const pass = () => finalize(NextResponse.next({ request: { headers: requestHeaders } }));
   const conceal = () => {
-    const response = new NextResponse(null, { status: 404 });
+    const url = request.nextUrl.clone();
+    url.pathname = CONCEALED_NOT_FOUND_PATH;
+    url.search = "";
+    const response = NextResponse.rewrite(url);
     response.headers.set("Cache-Control", "no-store");
     response.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
     return finalize(response);
@@ -71,6 +75,8 @@ export function proxy(request: NextRequest) {
       }),
     );
   };
+
+  if (normalizedPath === CONCEALED_NOT_FOUND_PATH) return pass();
 
   // The implementation routes and the former public entrypoints must never be
   // reachable directly. Only the deployment-configured path is exposed.

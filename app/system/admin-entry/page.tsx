@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import { AdminLoginForm } from "./AdminLoginForm";
 
 export const metadata: Metadata = {
-  title: "ورود مدیریت | رواج",
-  description: "ورود امن به فضای مدیریت رواج",
+  title: "ورود به پنل مدیریت | رواج",
+  description: "صفحه ورود به پنل مدیریت",
   robots: {
     index: false,
     follow: false,
@@ -20,4 +20,3 @@ export const metadata: Metadata = {
 export default function AdminEntryPage() {
   return <AdminLoginForm />;
 }
-

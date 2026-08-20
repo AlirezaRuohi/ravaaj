@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { type FormEvent, useEffect, useId, useMemo, useState } from "react";
 import {
   ArrowRight,
@@ -9,7 +10,6 @@ import {
   LoaderCircle,
   LockKeyhole,
   Mail,
-  ShieldCheck,
 } from "lucide-react";
 import {
   ADMIN_EMAIL_CODE_SESSION_KEY,
@@ -168,166 +168,144 @@ export function AdminLoginForm() {
 
   return (
     <main dir="rtl" className={styles.surface}>
-      <div className={styles.glow} aria-hidden="true" />
       <section className={styles.card} aria-labelledby="admin-login-title">
-        <aside className={styles.brandPanel} aria-label="رواج">
-          <div className={styles.brand}>
-            <span className={styles.brandMark} aria-hidden="true">ر</span>
-            <span className={styles.brandName}>رواج</span>
-          </div>
+        <div className={styles.logoWrap}>
+          <Image
+            src="/icons/ravaj2.svg"
+            alt="لوگوی رواج"
+            width={80}
+            height={80}
+            priority
+            unoptimized
+          />
+        </div>
 
-          <div className={styles.brandCopy}>
-            <span className={styles.eyebrow}>فضای مدیریت</span>
-            <h2>کنترل امن، تصمیم دقیق</h2>
-            <p>دسترسی این بخش فقط برای اعضای مجاز تیم فعال است.</p>
-          </div>
+        <header className={styles.header}>
+          <h1 id="admin-login-title">
+            {isMfaStep ? "تأیید ورود" : "ورود به پنل مدیریت"}
+          </h1>
+          {isMfaStep ? (
+            <p id={descriptionId}>
+              کد ۶ رقمی ارسال‌شده به <span dir="ltr">{maskedEmail}</span> را وارد کنید.
+            </p>
+          ) : null}
+        </header>
 
-          <div className={styles.secureLabel}>
-            <ShieldCheck aria-hidden="true" />
-            <span>دسترسی محافظت‌شده</span>
-          </div>
-        </aside>
-
-        <div className={styles.formPanel}>
-          <div className={styles.mobileBrand} aria-hidden="true">
-            <span className={styles.mobileBrandMark}>ر</span>
-            <span>رواج</span>
-          </div>
-
-          <header className={styles.header}>
-            <span className={styles.stepIcon} aria-hidden="true">
-              {isMfaStep ? <KeyRound /> : <LockKeyhole />}
-            </span>
-            <div>
-              <h1 id="admin-login-title">
-                {isMfaStep ? "تأیید هویت" : "ورود به پنل"}
-              </h1>
-              <p id={descriptionId}>
-                {isMfaStep
-                  ? `کد ۶ رقمی ارسال‌شده به ${maskedEmail} را وارد کنید.`
-                  : "ایمیل و رمز عبور سازمانی خود را وارد کنید."}
-              </p>
+        <form
+          className={styles.form}
+          onSubmit={submit}
+          aria-describedby={isMfaStep ? descriptionId : undefined}
+          aria-busy={loading}
+          noValidate
+        >
+          {isMfaStep ? (
+            <div className={styles.field}>
+              <div className={styles.labelRow}>
+                <label htmlFor="admin-mfa">کد تأیید</label>
+                <span className={styles.timer} dir="ltr" aria-label={`${mfaSecondsLeft} ثانیه باقی مانده`}>
+                  {formatCountdown(mfaSecondsLeft)}
+                </span>
+              </div>
+              <div className={styles.inputShell} data-invalid={Boolean(error) || undefined}>
+                <KeyRound aria-hidden="true" />
+                <input
+                  id="admin-mfa"
+                  dir="ltr"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={6}
+                  value={mfaCode}
+                  onChange={(e) => {
+                    setMfaCode(toEnglishDigits(e.target.value).replace(/\D/g, "").slice(0, 6));
+                    clearError();
+                  }}
+                  aria-invalid={Boolean(error)}
+                  aria-describedby={error ? errorId : undefined}
+                  className={styles.codeInput}
+                  autoFocus
+                />
+              </div>
             </div>
-          </header>
-
-          <form
-            className={styles.form}
-            onSubmit={submit}
-            aria-describedby={descriptionId}
-            aria-busy={loading}
-            noValidate
-          >
-            {isMfaStep ? (
+          ) : (
+            <>
               <div className={styles.field}>
-                <div className={styles.labelRow}>
-                  <label htmlFor="admin-mfa">کد تأیید</label>
-                  <span className={styles.timer} dir="ltr" aria-label={`${mfaSecondsLeft} ثانیه باقی مانده`}>
-                    {formatCountdown(mfaSecondsLeft)}
-                  </span>
-                </div>
+                <label htmlFor="admin-email">ایمیل</label>
                 <div className={styles.inputShell} data-invalid={Boolean(error) || undefined}>
-                  <KeyRound aria-hidden="true" />
+                  <Mail aria-hidden="true" />
                   <input
-                    id="admin-mfa"
+                    id="admin-email"
                     dir="ltr"
-                    inputMode="numeric"
-                    autoComplete="one-time-code"
-                    maxLength={6}
-                    value={mfaCode}
-                    onChange={(e) => {
-                      setMfaCode(toEnglishDigits(e.target.value).replace(/\D/g, "").slice(0, 6));
+                    type="email"
+                    inputMode="email"
+                    autoComplete="username"
+                    spellCheck={false}
+                    value={email}
+                    onChange={(event) => {
+                      setEmail(event.target.value);
                       clearError();
                     }}
+                    placeholder="name@company.com"
                     aria-invalid={Boolean(error)}
                     aria-describedby={error ? errorId : undefined}
-                    className={styles.codeInput}
                     autoFocus
                   />
                 </div>
               </div>
-            ) : (
-              <>
-                <div className={styles.field}>
-                  <label htmlFor="admin-email">ایمیل</label>
-                  <div className={styles.inputShell} data-invalid={Boolean(error) || undefined}>
-                    <Mail aria-hidden="true" />
-                    <input
-                      id="admin-email"
-                      dir="ltr"
-                      type="email"
-                      inputMode="email"
-                      autoComplete="username"
-                      spellCheck={false}
-                      value={email}
-                      onChange={(event) => {
-                        setEmail(event.target.value);
-                        clearError();
-                      }}
-                      placeholder="name@company.com"
-                      aria-invalid={Boolean(error)}
-                      aria-describedby={error ? errorId : undefined}
-                      autoFocus
-                    />
-                  </div>
+
+              <div className={styles.field}>
+                <label htmlFor="admin-password">رمز عبور</label>
+                <div className={styles.inputShell} data-invalid={Boolean(error) || undefined}>
+                  <LockKeyhole aria-hidden="true" />
+                  <input
+                    id="admin-password"
+                    dir="ltr"
+                    type={showPassword ? "text" : "password"}
+                    autoComplete="current-password"
+                    value={password}
+                    onChange={(event) => {
+                      setPassword(event.target.value);
+                      clearError();
+                    }}
+                    placeholder="••••••••"
+                    aria-invalid={Boolean(error)}
+                    aria-describedby={error ? errorId : undefined}
+                  />
+                  <button
+                    type="button"
+                    className={styles.visibilityButton}
+                    onClick={() => setShowPassword((visible) => !visible)}
+                    aria-label={showPassword ? "پنهان کردن رمز عبور" : "نمایش رمز عبور"}
+                    aria-pressed={showPassword}
+                  >
+                    {showPassword ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
+                  </button>
                 </div>
+              </div>
+            </>
+          )}
 
-                <div className={styles.field}>
-                  <label htmlFor="admin-password">رمز عبور</label>
-                  <div className={styles.inputShell} data-invalid={Boolean(error) || undefined}>
-                    <LockKeyhole aria-hidden="true" />
-                    <input
-                      id="admin-password"
-                      dir="ltr"
-                      type={showPassword ? "text" : "password"}
-                      autoComplete="current-password"
-                      value={password}
-                      onChange={(event) => {
-                        setPassword(event.target.value);
-                        clearError();
-                      }}
-                      placeholder="رمز عبور"
-                      aria-invalid={Boolean(error)}
-                      aria-describedby={error ? errorId : undefined}
-                    />
-                    <button
-                      type="button"
-                      className={styles.visibilityButton}
-                      onClick={() => setShowPassword((visible) => !visible)}
-                      aria-label={showPassword ? "پنهان کردن رمز عبور" : "نمایش رمز عبور"}
-                      aria-pressed={showPassword}
-                    >
-                      {showPassword ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
-                    </button>
-                  </div>
-                </div>
-              </>
-            )}
+          {error ? (
+            <p id={errorId} className={styles.error} role="alert">
+              {error}
+            </p>
+          ) : null}
 
-            <div className={styles.messageSlot}>
-              {error ? (
-                <p id={errorId} className={styles.error} role="alert">
-                  {error}
-                </p>
-              ) : null}
-            </div>
+          <button
+            type="submit"
+            className={styles.submitButton}
+            disabled={loading || (isMfaStep && mfaSecondsLeft === 0)}
+          >
+            {loading ? <LoaderCircle className={styles.spinner} aria-hidden="true" /> : null}
+            <span>{loading ? "در حال بررسی…" : isMfaStep ? "تأیید و ورود" : "ورود"}</span>
+          </button>
 
-            <button
-              type="submit"
-              className={styles.submitButton}
-              disabled={loading || (isMfaStep && mfaSecondsLeft === 0)}
-            >
-              {loading ? <LoaderCircle className={styles.spinner} aria-hidden="true" /> : <ShieldCheck aria-hidden="true" />}
-              <span>{loading ? "در حال بررسی…" : isMfaStep ? "تأیید و ورود" : "ورود"}</span>
+          {isMfaStep ? (
+            <button type="button" className={styles.backButton} onClick={resetChallenge}>
+              <ArrowRight aria-hidden="true" />
+              <span>بازگشت</span>
             </button>
-
-            {isMfaStep ? (
-              <button type="button" className={styles.backButton} onClick={resetChallenge}>
-                <ArrowRight aria-hidden="true" />
-                <span>بازگشت به مرحله قبل</span>
-              </button>
-            ) : null}
-          </form>
-        </div>
+          ) : null}
+        </form>
       </section>
     </main>
   );
