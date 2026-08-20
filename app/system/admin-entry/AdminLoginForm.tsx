@@ -217,6 +217,7 @@ export function AdminLoginForm() {
 
         <form
           className={styles.form}
+          method="post"
           onSubmit={submit}
           aria-describedby={isMfaStep ? descriptionId : undefined}
           aria-busy={loading}
