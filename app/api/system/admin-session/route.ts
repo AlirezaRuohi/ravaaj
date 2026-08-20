@@ -30,14 +30,60 @@ function json(body: unknown, init: ResponseInit = {}) {
 }
 
 function sameOrigin(request: Request) {
+  // Fetch Metadata is evaluated by the browser before Vercel rewrites the
+  // request, so it is stable even when x-forwarded-host points at an internal
+  // deployment host. Browsers do not allow page JavaScript to forge this
+  // header.
+  const fetchSite = request.headers.get("sec-fetch-site")?.trim().toLowerCase();
+  if (fetchSite === "cross-site") return false;
+  if (fetchSite === "same-origin") return true;
+
   const origin = request.headers.get("origin");
-  if (!origin) return true;
-  const host = request.headers.get("x-forwarded-host") || request.headers.get("host");
+  if (!origin) {
+    // Keep local/dev and non-browser operational calls working while still
+    // rejecting an explicitly cross-site browser request above.
+    return true;
+  }
+
   try {
-    return Boolean(host && new URL(origin).host === host);
+    const originUrl = new URL(origin);
+    const candidates = [
+      request.headers.get("host"),
+      request.headers.get("x-forwarded-host"),
+      request.headers.get("x-original-host"),
+      new URL(request.url).host,
+    ]
+      .filter(Boolean)
+      .flatMap((value) => String(value).split(","))
+      .map((value) => value.trim().toLowerCase());
+
+    const originHost = originUrl.host.toLowerCase();
+    return candidates.includes(originHost);
   } catch {
     return false;
   }
+}
+
+async function readRequestBody(request: Request): Promise<unknown> {
+  const contentType = request.headers.get("content-type")?.toLowerCase() ?? "";
+
+  if (contentType.includes("application/json")) {
+    return request.json().catch(() => null);
+  }
+
+  if (
+    contentType.includes("application/x-www-form-urlencoded") ||
+    contentType.includes("multipart/form-data")
+  ) {
+    const formData = await request.formData().catch(() => null);
+    if (!formData) return null;
+    return Object.fromEntries(formData.entries());
+  }
+
+  // The client normally sends JSON. Trying JSON as a final fallback keeps the
+  // endpoint tolerant of proxies that strip Content-Type without accepting
+  // arbitrary payload shapes.
+  return request.json().catch(() => null);
 }
 
 function limited(retryAfter: number) {
@@ -53,7 +99,7 @@ export async function POST(request: Request) {
   if (!sameOrigin(request)) return json({ ok: false }, { status: 403 });
 
   try {
-    const body = await request.json().catch(() => null);
+    const body = await readRequestBody(request);
     const mfa = mfaSchema.safeParse(body);
 
     if (mfa.success) {
@@ -81,10 +127,8 @@ export async function POST(request: Request) {
       });
     }
 
-    console.log("ADMIN_LOGIN_BODY", body);
     const parsed = passwordSchema.safeParse(body);
     if (!parsed.success) {
-      console.log("ADMIN_LOGIN_SCHEMA_FAILED", parsed.error.flatten());
       return json({ message: "ایمیل یا رمز عبور معتبر نیست." }, { status: 400 });
     }
 
