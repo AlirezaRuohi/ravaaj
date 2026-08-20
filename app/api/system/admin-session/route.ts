@@ -32,9 +32,18 @@ function json(body: unknown, init: ResponseInit = {}) {
 function sameOrigin(request: Request) {
   const origin = request.headers.get("origin");
   if (!origin) return true;
-  const host = request.headers.get("x-forwarded-host") || request.headers.get("host");
+
+  const allowedHosts = [
+    request.headers.get("x-forwarded-host"),
+    request.headers.get("host"),
+  ]
+    .filter(Boolean)
+    .flatMap((value) => String(value).split(","))
+    .map((value) => value.trim().toLowerCase());
+
   try {
-    return Boolean(host && new URL(origin).host === host);
+    const originHost = new URL(origin).host.toLowerCase();
+    return allowedHosts.some((host) => host === originHost);
   } catch {
     return false;
   }
@@ -113,23 +122,18 @@ export async function POST(request: Request) {
     const requiresMfa = admin.mfaEnabled || process.env.ADMIN_REQUIRE_MFA === "true";
     if (requiresMfa) {
       const challenge = await createAdminMfaChallenge(admin.id);
-      let devOtp: string | undefined;
       try {
         await deliverAdminMfa(admin.email, challenge.code);
       } catch (error) {
+        await deleteAdminMfaChallenge(challenge.challengeId);
         console.error(
           "Admin MFA delivery failed",
           error instanceof Error ? error.message : "unknown error",
         );
-        if (process.env.NODE_ENV === "development" && process.env.AUTH_EXPOSE_DEV_OTP === "true") {
-          devOtp = challenge.code;
-        } else {
-          await deleteAdminMfaChallenge(challenge.challengeId);
-          return json(
-            { message: "ارسال کد تأیید انجام نشد. لطفاً دوباره تلاش کنید." },
-            { status: 503 },
-          );
-        }
+        return json(
+          { message: "ارسال کد تأیید انجام نشد. لطفاً دوباره تلاش کنید." },
+          { status: 503 },
+        );
       }
 
       return json({
@@ -137,7 +141,6 @@ export async function POST(request: Request) {
         mfaRequired: true,
         challengeId: challenge.challengeId,
         expiresIn: challenge.expiresIn,
-        ...(devOtp ? { devOtp } : {}),
       });
     }
 
