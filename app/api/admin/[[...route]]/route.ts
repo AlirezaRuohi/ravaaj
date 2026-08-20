@@ -676,7 +676,7 @@ async function handlePOST(req: Request) {
 
 
   if (slug === "users" && id && parts[2] === "password") {
-    if (!hasPermission(session, "users.credentials_reset")) {
+    if (!isSuperAdmin(session) && !hasPermission(session, "users.credentials_reset")) {
       return forbidden({
         error: "برای تغییر رمز کاربران مجوز مدیریت اعتبارنامه لازم است.",
         required: ["users.credentials_reset"],
