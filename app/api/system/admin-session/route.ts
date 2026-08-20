@@ -141,11 +141,14 @@ export async function POST(request: Request) {
       admin: { id: admin.id, email: admin.email, name: admin.name, role: admin.role },
       redirectTo: "/admin",
     });
-  } catch {
+  } catch (error) {
+    console.error(
+      "Admin login request failed",
+      error instanceof Error ? error.message : "unknown error",
+    );
     return json(
       { message: "ورود انجام نشد. لطفاً دوباره تلاش کنید." },
       { status: 500 },
     );
   }
 }
-
