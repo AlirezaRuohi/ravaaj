@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { headers } from "next/headers";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import "./admin.css";
 import { AdminShell } from "./_components/AdminShell";
 import { getAdminSession } from "@/lib/auth/admin-auth";
@@ -16,15 +16,9 @@ function adminSlugFromPath(pathname: string) {
 export default async function AdminLayout({ children }: { children: ReactNode }) {
   const pathname = (await headers()).get("x-pathname") ?? "";
 
-  // The login page lives under /admin but must not be guarded or wrapped in the
-  // admin chrome (otherwise it would redirect-loop on itself).
-  if (pathname.includes("/admin/login")) {
-    return <>{children}</>;
-  }
-
   const session = await getAdminSession();
   if (!session) {
-    redirect("/admin/login");
+    notFound();
   }
 
   const slug = adminSlugFromPath(pathname);

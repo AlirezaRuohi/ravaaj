@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import { adminRoutes } from "../_lib/admin-config";
 import { getAdminSession } from "@/lib/auth/admin-auth";
 import { accessSummary, hasPermission, permissionsForSession, ROUTE_POLICIES } from "@/lib/auth/admin-rbac";
@@ -18,7 +18,7 @@ function PermissionPill({ children, active }: { children: ReactNode; active?: bo
 
 export default async function Page() {
   const session = await getAdminSession();
-  if (!session) redirect("/admin/login");
+  if (!session) notFound();
   const summary = accessSummary(session);
   const permissions = permissionsForSession(session);
   const routeRows = adminRoutes.map((route) => ({ route, policy: ROUTE_POLICIES[route.slug] })).filter((row) => row.policy);

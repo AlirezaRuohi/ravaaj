@@ -356,7 +356,7 @@ function AdminLogoutButton({ compact = false }: { compact?: boolean }) {
       const response = await fetch("/api/admin/auth/logout", { method: "POST", credentials: "include", headers: { Accept: "application/json" } });
       const payload = (await response.json().catch(() => null)) as { redirectTo?: string } | null;
       if (!response.ok) throw new Error("ADMIN_LOGOUT_FAILED");
-      window.location.assign(payload?.redirectTo ?? "/admin/login");
+      window.location.assign(payload?.redirectTo ?? "/");
     } catch {
       setStatus("error");
     }

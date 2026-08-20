@@ -52,6 +52,19 @@ if (configuredSiteUrl && configuredSiteUrl !== "https://rawag.ir") {
   warnings.push("NEXT_PUBLIC_SITE_URL is not configured; the application fallback https://rawag.ir will be used");
 }
 
+const adminLoginPath = valueOf("ADMIN_LOGIN_PATH").replace(/\/+$/, "");
+const adminLoginSegments = adminLoginPath.split("/").filter(Boolean);
+const reservedAdminLoginWords = new Set(["admin", "login", "auth", "api", "system"]);
+if (
+  adminLoginPath.length < 18 ||
+  !/^(\/[a-z0-9][a-z0-9-]{1,62}){2,4}$/.test(adminLoginPath) ||
+  adminLoginSegments.some((segment) => reservedAdminLoginWords.has(segment))
+) {
+  errors.push(
+    "ADMIN_LOGIN_PATH must be a unique private path with 2-4 lowercase segments and at least 18 characters; avoid admin, login, auth, api, and system",
+  );
+}
+
 const resendApiKey = valueOf("RESEND_API_KEY");
 const emailOtpFrom = valueOf("EMAIL_OTP_FROM");
 const contactNotificationTo = valueOf("CONTACT_NOTIFICATION_TO");
