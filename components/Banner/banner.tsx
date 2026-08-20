@@ -443,7 +443,7 @@ export default function RavajHero({
           <span className="ravaj-hero-badge mb-3 sm:mb-4 xl:mb-5">
             <span className="ravaj-hero-badge__shine" aria-hidden="true" />
             <span className="ravaj-hero-badge__text">
-              کشف محصول، ثبت نیاز و همراهی با سازنده‌ها
+              محصولای فردا رو همین امروز کشف کن
             </span>
           </span>
 
