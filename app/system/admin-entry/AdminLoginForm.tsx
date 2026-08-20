@@ -27,7 +27,6 @@ type LoginResponse = {
   challengeId?: string;
   expiresIn?: number;
   redirectTo?: string;
-  devOtp?: string;
 };
 
 const GENERIC_ERROR = "ورود انجام نشد. لطفاً دوباره تلاش کنید.";
@@ -57,7 +56,6 @@ export function AdminLoginForm() {
   const [error, setError] = useState("");
   const [mfaExpiresAt, setMfaExpiresAt] = useState<number | null>(null);
   const [clock, setClock] = useState(() => Date.now());
-  const [devOtp, setDevOtp] = useState("");
 
   useEffect(() => {
     const pending = readPendingEmailCodeSession(ADMIN_EMAIL_CODE_SESSION_KEY);
@@ -142,7 +140,7 @@ export function AdminLoginForm() {
     setError("");
 
     try {
-      const endpoint = window.location.pathname.replace(/\/+$/, "");
+      const endpoint = `${window.location.origin}${window.location.pathname.replace(/\/+$/, "")}`;
       const response = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
@@ -167,7 +165,6 @@ export function AdminLoginForm() {
         setPassword("");
         setMfaExpiresAt(expiresAt);
         setClock(now);
-        setDevOtp(data.devOtp || "");
         savePendingEmailCodeSession(ADMIN_EMAIL_CODE_SESSION_KEY, {
           email: normalizedEmail,
           challengeId: data.challengeId,
@@ -212,12 +209,9 @@ export function AdminLoginForm() {
             {isMfaStep ? "تأیید ورود" : "ورود به پنل مدیریت"}
           </h1>
           {isMfaStep ? (
-            <>
-              <p id={descriptionId}>
-                کد ۶ رقمی ارسال‌شده به <span dir="ltr">{maskedEmail}</span> را وارد کنید.
-              </p>
-              {devOtp ? <p>کد تست توسعه: <strong dir="ltr">{devOtp}</strong></p> : null}
-            </>
+            <p id={descriptionId}>
+              کد ۶ رقمی ارسال‌شده به <span dir="ltr">{maskedEmail}</span> را وارد کنید.
+            </p>
           ) : null}
         </header>
 

@@ -88,7 +88,7 @@ export function proxy(request: NextRequest) {
     return conceal();
   }
 
-  if (normalizedPath === loginPath) {
+  if (normalizedPath === loginPath || normalizedPath.startsWith(`${loginPath}/`)) {
     if (request.method === "POST") {
       return rewriteAdminEntry(INTERNAL_ADMIN_LOGIN_API);
     }

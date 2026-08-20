@@ -5,7 +5,7 @@ export const INTERNAL_ADMIN_LOGIN_API = "/api/system/admin-session";
 export const LEGACY_ADMIN_LOGIN_PAGE = "/admin/login";
 export const LEGACY_ADMIN_LOGIN_API = "/api/admin/auth/login";
 
-const ADMIN_LOGIN_PATH_PATTERN = /^(\/[a-z0-9][a-z0-9-]{1,62}){2,4}$/;
+const ADMIN_LOGIN_PATH_PATTERN = /^(\/[a-z0-9][a-z0-9-]{1,62}){2,6}$/;
 const RESERVED_FIRST_SEGMENTS = new Set(["admin", "api", "auth", "_next", "system"]);
 
 /**
