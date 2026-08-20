@@ -101,8 +101,18 @@ export function AdminLoginForm() {
     event.preventDefault();
     if (loading) return;
 
-    const normalizedEmail = email.trim().toLowerCase();
-    if (!isMfaStep && (!normalizedEmail || !password)) {
+    // Password managers can paint autofilled values without dispatching the
+    // input event React uses to update controlled state. FormData reads the
+    // browser's actual field values at submit time, so a visibly filled form
+    // can never be submitted as empty.
+    const formData = new FormData(event.currentTarget);
+    const normalizedEmail = String(formData.get("email") ?? email).trim().toLowerCase();
+    const submittedPassword = String(formData.get("password") ?? password);
+    const submittedMfaCode = toEnglishDigits(String(formData.get("code") ?? mfaCode))
+      .replace(/\D/g, "")
+      .slice(0, 6);
+
+    if (!isMfaStep && (!normalizedEmail || !submittedPassword)) {
       setError("لطفاً ایمیل و رمز عبور را وارد کنید.");
       return;
     }
@@ -115,11 +125,17 @@ export function AdminLoginForm() {
       setError("کد تأیید منقضی شده است. دوباره وارد شوید.");
       return;
     }
-    if (isMfaStep && !/^\d{6}$/.test(mfaCode)) {
+    if (isMfaStep && !/^\d{6}$/.test(submittedMfaCode)) {
       setError("کد تأیید باید ۶ رقم باشد.");
       return;
     }
 
+    if (isMfaStep) {
+      setMfaCode(submittedMfaCode);
+    } else {
+      setEmail(normalizedEmail);
+      setPassword(submittedPassword);
+    }
     setLoading(true);
     setError("");
 
@@ -129,10 +145,11 @@ export function AdminLoginForm() {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
         credentials: "include",
+        signal: AbortSignal.timeout(15_000),
         body: JSON.stringify(
           isMfaStep
-            ? { challengeId, code: mfaCode }
-            : { email: normalizedEmail, password },
+            ? { challengeId, code: submittedMfaCode }
+            : { email: normalizedEmail, password: submittedPassword },
         ),
       });
       const data = (await response.json().catch(() => null)) as LoginResponse | null;
@@ -160,7 +177,14 @@ export function AdminLoginForm() {
       clearPendingEmailCodeSession(ADMIN_EMAIL_CODE_SESSION_KEY);
       window.location.replace(data?.redirectTo || "/admin");
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : GENERIC_ERROR);
+      const timedOut = caught instanceof DOMException && caught.name === "TimeoutError";
+      setError(
+        timedOut
+          ? "پاسخی از سرور دریافت نشد. اتصال و تنظیمات سرور را بررسی کنید."
+          : caught instanceof Error
+            ? caught.message
+            : GENERIC_ERROR,
+      );
     } finally {
       setLoading(false);
     }
@@ -210,6 +234,7 @@ export function AdminLoginForm() {
                 <KeyRound aria-hidden="true" />
                 <input
                   id="admin-mfa"
+                  name="code"
                   dir="ltr"
                   inputMode="numeric"
                   autoComplete="one-time-code"
@@ -234,6 +259,7 @@ export function AdminLoginForm() {
                   <Mail aria-hidden="true" />
                   <input
                     id="admin-email"
+                    name="email"
                     dir="ltr"
                     type="email"
                     inputMode="email"
@@ -258,6 +284,7 @@ export function AdminLoginForm() {
                   <LockKeyhole aria-hidden="true" />
                   <input
                     id="admin-password"
+                    name="password"
                     dir="ltr"
                     type={showPassword ? "text" : "password"}
                     autoComplete="current-password"
