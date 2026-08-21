@@ -22,6 +22,7 @@ import { toEnglishDigits } from "@/lib/auth/phone";
 import styles from "./login.module.css";
 
 type LoginResponse = {
+  ok?: boolean;
   message?: string;
   mfaRequired?: boolean;
   challengeId?: string;
