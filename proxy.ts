@@ -21,7 +21,7 @@ function contentSecurityPolicy(nonce: string) {
   const production = process.env.NODE_ENV === "production";
   return [
     "default-src 'self'",
-    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${production ? "" : " 'unsafe-eval'"} https://va.vercel-scripts.com`,
+    `script-src 'self' 'nonce-${nonce}'${production ? "" : " 'unsafe-eval'"} 'unsafe-inline' https://va.vercel-scripts.com`,
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https:",
     "media-src 'self' blob: https:",
