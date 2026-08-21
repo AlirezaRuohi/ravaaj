@@ -38,6 +38,7 @@ const ROLE_DEFAULT_PERMISSIONS: Record<string, string[]> = {
 };
 
 export const ROUTE_POLICIES: Record<string, RoutePolicy> = {
+  admins: { title: "مدیریت ادمین‌ها", entity: "admins", read: ["admins.manage"], create: ["admins.manage"], update: ["admins.manage"], delete: ["admins.manage"], sensitive: ["admins.manage"] },
   queues: { title: "صف‌های کاری", entity: "reviewQueues", read: ["queues.view"], update: ["queues.assign", "queues.lock"] },
   products: { title: "محصولات", entity: "products", read: ["products.view"], create: ["products.create_on_behalf", "products.edit_review"], update: ["products.edit_review", "products.approve", "products.reject", "products.pause"], delete: ["products.reject", "products.delete"] },
   "product-edits": { title: "درخواست ویرایش محتوا", entity: "productEditRequests", read: ["products.view", "products.edit_review"], update: ["products.edit_review"] },

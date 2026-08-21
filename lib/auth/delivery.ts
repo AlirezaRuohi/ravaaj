@@ -43,7 +43,7 @@ async function sendSmsOtp(phone: string, code: string) {
   }
 }
 
-type EmailOtpPurpose = "login" | "account-email" | "admin";
+type EmailOtpPurpose = "login" | "account-email" | "admin" | "admin-password-reset";
 
 function formatEmailOtpValidity(seconds?: number, fallback?: string) {
   if (fallback) return fallback;
@@ -57,30 +57,41 @@ function buildEmailOtpContent(input: {
   purpose: EmailOtpPurpose;
   validFor: string;
 }) {
-  const isAdmin = input.purpose === "admin";
+  const isAdminReset = input.purpose === "admin-password-reset";
+  const isAdmin = input.purpose === "admin" || isAdminReset;
   const isAccountEmail = input.purpose === "account-email";
-  const subject = isAdmin
-    ? "کد دومرحله‌ای مدیریت رواج"
+  const subject = isAdminReset
+    ? "کد بازیابی رمز مدیریت رواج"
+    : isAdmin
+      ? "کد دومرحله‌ای مدیریت رواج"
     : isAccountEmail
       ? "کد تأیید ایمیل شما در رواج"
       : "کد ورود شما به رواج";
-  const eyebrow = isAdmin
-    ? "امنیت پنل مدیریت"
+  const eyebrow = isAdminReset
+    ? "بازیابی رمز پنل مدیریت"
+    : isAdmin
+      ? "امنیت پنل مدیریت"
     : isAccountEmail
       ? "تأیید ایمیل حساب"
       : "ورود امن";
-  const title = isAdmin
-    ? "کد ورود مدیریت"
+  const title = isAdminReset
+    ? "کد بازیابی رمز ادمین"
+    : isAdmin
+      ? "کد ورود مدیریت"
     : isAccountEmail
       ? "ایمیل خود را تأیید کنید"
       : "ورود به رواج";
-  const description = isAdmin
-    ? "برای ادامه ورود دومرحله‌ای، کد زیر را وارد کنید."
+  const description = isAdminReset
+    ? "برای تنظیم رمز جدید پنل مدیریت، کد زیر را وارد کنید."
+    : isAdmin
+      ? "برای ادامه ورود دومرحله‌ای، کد زیر را وارد کنید."
     : isAccountEmail
       ? "این کد را در تنظیمات حساب وارد کنید تا ایمیل به حساب شما متصل شود."
       : "این کد را در صفحه ورود وارد کنید.";
-  const action = isAdmin
-    ? "این کد فقط برای ورود به پنل مدیریت معتبر است."
+  const action = isAdminReset
+    ? "این کد فقط برای بازیابی رمز پنل مدیریت معتبر است."
+    : isAdmin
+      ? "این کد فقط برای ورود به پنل مدیریت معتبر است."
     : isAccountEmail
       ? "تا پیش از تأیید، این ایمیل به حساب شما متصل نمی‌شود."
       : "این کد فقط برای ورود به حساب شما معتبر است.";
@@ -243,6 +254,10 @@ export function deliverAccountEmailVerification(
 
 export function deliverAdminMfa(email: string, code: string) {
   return sendEmailOtp(email, code, { admin: true, validFor: "۵ دقیقه" });
+}
+
+export function deliverAdminPasswordRecoveryCode(email: string, code: string) {
+  return sendEmailOtp(email, code, { purpose: "admin-password-reset", validFor: "۱۰ دقیقه" });
 }
 
 export function canExposeDevelopmentOtp() {

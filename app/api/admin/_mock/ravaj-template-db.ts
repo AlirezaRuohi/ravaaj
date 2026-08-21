@@ -137,7 +137,7 @@ const now = "۱۴۰۵/۰۳/۲۸ ۱۰:۳۰";
 const tomorrow = "۱۴۰۵/۰۳/۲۹ ۱۶:۰۰";
 
 export const permissions = [
-  "users.view", "users.edit", "users.suspend", "users.view_as", "users.assisted_action", "users.credentials_reset", "users.password.manual",
+  "users.view", "users.edit", "users.suspend", "users.view_as", "users.assisted_action", "users.credentials_reset",
   "organizations.view", "organizations.verify", "organizations.manage_payout", "organizations.restrict",
   "products.view", "products.create_on_behalf", "products.approve", "products.reject", "products.pause", "products.manage_tags", "products.rollback", "products.edit_review",
   "product_media.view", "product_media.approve", "product_media.reject", "product_media.set_cover", "product_media.hide",

@@ -1,0 +1,43 @@
+import bcrypt from "bcryptjs";
+import { NextResponse } from "next/server";
+import { getAdminSession } from "@/lib/auth/admin-auth";
+import { isSuperAdmin } from "@/lib/auth/admin-rbac";
+import { prisma } from "@/lib/db/prisma";
+import { validatePasswordPolicy } from "@/lib/auth/password-policy";
+import { writeAdminAudit } from "@/lib/admin/audit-service";
+
+function denied() { return NextResponse.json({ error: "فقط سوپرادمین به مدیریت ادمین‌ها دسترسی دارد." }, { status: 403 }); }
+function safeAdmin(admin: { id: string; email: string; name: string; role: string; permissions: string[]; status: string; mfaEnabled: boolean; lastSeenAt: Date | null; createdAt: Date }) {
+  return { ...admin, lastSeenAt: admin.lastSeenAt?.toISOString() ?? null, createdAt: admin.createdAt.toISOString() };
+}
+
+export async function PATCH(request: Request, context: { params: Promise<{ id: string }> }) {
+  const session = await getAdminSession();
+  if (!session) return NextResponse.json({ error: "ابتدا وارد پنل مدیریت شوید." }, { status: 401 });
+  if (!isSuperAdmin(session)) return denied();
+  const { id } = await context.params;
+  const before = await prisma.adminUser.findUnique({ where: { id } });
+  if (!before) return NextResponse.json({ error: "ادمین پیدا نشد." }, { status: 404 });
+  const body = await request.json().catch(() => ({}));
+  const nextRole = String(body.role ?? before.role).trim();
+  const nextStatus = body.status === "disabled" ? "disabled" : "active";
+  if (before.role === "super_admin" && (nextRole !== "super_admin" || nextStatus !== "active")) {
+    const count = await prisma.adminUser.count({ where: { role: "super_admin", status: "active" } });
+    if (count <= 1) return NextResponse.json({ error: "حداقل یک سوپرادمین فعال باید باقی بماند." }, { status: 409 });
+  }
+  const data: Record<string, unknown> = { name: String(body.name ?? before.name).trim(), email: String(body.email ?? before.email).trim().toLowerCase(), role: nextRole, status: nextStatus, mfaEnabled: body.mfaEnabled !== false, permissions: Array.isArray(body.permissions) ? body.permissions.map(String) : before.permissions };
+  if (!data.name || !data.email) return NextResponse.json({ error: "نام و ایمیل الزامی است." }, { status: 400 });
+  if (body.password) {
+    const validation = validatePasswordPolicy(body.password);
+    if (!validation.ok) return NextResponse.json({ error: validation.message }, { status: 400 });
+    data.passwordHash = await bcrypt.hash(validation.password, 12);
+  }
+  try {
+    const admin = await prisma.adminUser.update({ where: { id }, data: data as never, select: { id: true, email: true, name: true, role: true, permissions: true, status: true, mfaEnabled: true, lastSeenAt: true, createdAt: true } });
+    await writeAdminAudit({ actorAdminId: session.adminId, actorEmail: session.email, ipAddress: request.headers.get("x-forwarded-for") ?? undefined, userAgent: request.headers.get("user-agent") ?? undefined }, { actionType: "admin_updated", targetEntity: "admin_users", targetId: id, before: { email: before.email, name: before.name, role: before.role, status: before.status, mfaEnabled: before.mfaEnabled }, after: { email: admin.email, name: admin.name, role: admin.role, status: admin.status, mfaEnabled: admin.mfaEnabled }, reason: "ویرایش تنظیمات ادمین" });
+    return NextResponse.json({ data: safeAdmin(admin), message: "تنظیمات ادمین ذخیره شد." });
+  } catch (error) {
+    if (typeof error === "object" && error && "code" in error && (error as { code?: string }).code === "P2002") return NextResponse.json({ error: "این ایمیل قبلاً برای یک ادمین ثبت شده است." }, { status: 409 });
+    return NextResponse.json({ error: "ویرایش ادمین انجام نشد." }, { status: 500 });
+  }
+}

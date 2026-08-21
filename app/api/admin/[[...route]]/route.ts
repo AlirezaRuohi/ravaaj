@@ -691,10 +691,10 @@ async function handlePOST(req: Request) {
     }
     const body = await req.json().catch(() => ({})) as Record<string, unknown>;
     const mode = body.mode === "manual" ? "manual" : "temporary";
-    if (mode === "manual" && !isSuperAdmin(session) && !hasPermission(session, "users.password.manual")) {
+    if (mode === "manual" && !isSuperAdmin(session)) {
       return forbidden({
-        error: "برای تعیین رمز دستی مجوز اختصاصی لازم است.",
-        required: ["users.password.manual"],
+        error: "تعیین رمز دستی فقط برای سوپرادمین مجاز است.",
+        required: ["super_admin"],
         role: session.role,
       });
     }

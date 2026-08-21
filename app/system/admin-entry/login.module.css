@@ -227,6 +227,16 @@
   line-height: 1.75;
 }
 
+.notice {
+  border-radius: 0.75rem;
+  background: #ecfdf5;
+  padding: 0.7rem 0.8rem;
+  color: #047857;
+  font-size: 0.75rem;
+  font-weight: 750;
+  line-height: 1.75;
+}
+
 .submitButton {
   display: inline-flex;
   min-height: 3.2rem;

@@ -80,7 +80,8 @@ export function UserDetailClient({ id }: { id: string }) {
         .replace(/[\s-]+/g, "_");
       const isSuperAdmin = roleKey === "super_admin" || roleKey === "سوپر_ادمین";
       setCanResetPassword(isSuperAdmin || permissions.includes("*") || permissions.includes("users.*") || permissions.includes("users.credentials_reset"));
-      setCanSetManualPassword(isSuperAdmin || permissions.includes("*") || permissions.includes("users.password.manual"));
+      setCanSetManualPassword(isSuperAdmin);
+      if (!isSuperAdmin) setPasswordMode("temporary");
     } catch (err) {
       setError(err instanceof Error ? err.message : "خطای نامشخص");
     } finally {

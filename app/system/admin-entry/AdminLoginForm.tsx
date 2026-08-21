@@ -28,6 +28,7 @@ type LoginResponse = {
   expiresIn?: number;
   redirectTo?: string;
 };
+type AuthMode = "login" | "recover-request" | "recover-reset";
 
 const GENERIC_ERROR = "ورود انجام نشد. لطفاً دوباره تلاش کنید.";
 
@@ -54,8 +55,13 @@ export function AdminLoginForm() {
   const [mfaCode, setMfaCode] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [mfaExpiresAt, setMfaExpiresAt] = useState<number | null>(null);
   const [clock, setClock] = useState(() => Date.now());
+  const [authMode, setAuthMode] = useState<AuthMode>("login");
+  const [recoveryCode, setRecoveryCode] = useState("");
+  const [recoveryPassword, setRecoveryPassword] = useState("");
+  const [recoveryConfirm, setRecoveryConfirm] = useState("");
 
   useEffect(() => {
     const pending = readPendingEmailCodeSession(ADMIN_EMAIL_CODE_SESSION_KEY);
@@ -81,11 +87,12 @@ export function AdminLoginForm() {
   const mfaSecondsLeft = mfaExpiresAt
     ? Math.max(0, Math.ceil((mfaExpiresAt - clock) / 1_000))
     : 0;
-  const isMfaStep = Boolean(challengeId);
+  const isMfaStep = authMode === "login" && Boolean(challengeId);
   const maskedEmail = useMemo(() => maskEmail(email), [email]);
 
   function clearError() {
     if (error) setError("");
+    if (notice) setNotice("");
   }
 
   function resetChallenge() {
@@ -95,6 +102,14 @@ export function AdminLoginForm() {
     setMfaExpiresAt(null);
     setPassword("");
     setError("");
+  }
+
+  function openRecovery() {
+    resetChallenge();
+    setRecoveryCode("");
+    setRecoveryPassword("");
+    setRecoveryConfirm("");
+    setAuthMode("recover-request");
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -111,6 +126,39 @@ export function AdminLoginForm() {
     const submittedMfaCode = toEnglishDigits(String(formData.get("code") ?? mfaCode))
       .replace(/\D/g, "")
       .slice(0, 6);
+
+    if (authMode !== "login") {
+      const recoveryEmail = normalizedEmail;
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recoveryEmail)) {
+        setError("فرمت ایمیل واردشده صحیح نیست.");
+        return;
+      }
+      if (authMode === "recover-request") {
+        setLoading(true); setError("");
+        try {
+          const response = await fetch("/api/admin/auth/password-recovery", { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ action: "request", email: recoveryEmail }) });
+          const data = await response.json().catch(() => null) as LoginResponse | null;
+          if (!response.ok) throw new Error(data?.message || GENERIC_ERROR);
+          setEmail(recoveryEmail); setAuthMode("recover-reset");
+        } catch (caught) { setError(caught instanceof Error ? caught.message : GENERIC_ERROR); }
+        finally { setLoading(false); }
+        return;
+      }
+      const code = toEnglishDigits(String(formData.get("recovery-code") ?? recoveryCode)).replace(/\D/g, "").slice(0, 6);
+      const nextPassword = String(formData.get("recovery-password") ?? recoveryPassword);
+      const nextConfirm = String(formData.get("recovery-confirm") ?? recoveryConfirm);
+      if (!/^\d{6}$/.test(code)) { setError("کد بازیابی باید ۶ رقم باشد."); return; }
+      if (nextPassword.length < 8 || nextPassword.normalize("NFKC") !== nextConfirm.normalize("NFKC")) { setError("رمز جدید باید حداقل ۸ کاراکتر باشد و تکرار آن یکسان باشد."); return; }
+      setLoading(true); setError("");
+      try {
+        const response = await fetch("/api/admin/auth/password-recovery", { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ action: "reset", email: recoveryEmail, code, password: nextPassword, confirmPassword: nextConfirm }) });
+        const data = await response.json().catch(() => null) as LoginResponse | null;
+        if (!response.ok) throw new Error(data?.message || GENERIC_ERROR);
+        setAuthMode("login"); setRecoveryCode(""); setRecoveryPassword(""); setRecoveryConfirm(""); setPassword(""); setError(""); setNotice("رمز عبور بازنشانی شد. اکنون با رمز جدید وارد شوید.");
+      } catch (caught) { setError(caught instanceof Error ? caught.message : GENERIC_ERROR); }
+      finally { setLoading(false); }
+      return;
+    }
 
     if (!isMfaStep && (!normalizedEmail || !submittedPassword)) {
       setError("لطفاً ایمیل و رمز عبور را وارد کنید.");
@@ -206,13 +254,13 @@ export function AdminLoginForm() {
 
         <header className={styles.header}>
           <h1 id="admin-login-title">
-            {isMfaStep ? "تأیید ورود" : "ورود به پنل مدیریت"}
+            {isMfaStep ? "تأیید ورود" : authMode === "recover-request" ? "بازیابی رمز ادمین" : authMode === "recover-reset" ? "تنظیم رمز جدید" : "ورود به پنل مدیریت"}
           </h1>
           {isMfaStep ? (
             <p id={descriptionId}>
               کد ۶ رقمی ارسال‌شده به <span dir="ltr">{maskedEmail}</span> را وارد کنید.
             </p>
-          ) : null}
+          ) : authMode !== "login" ? <p id={descriptionId}>کد بازیابی به ایمیل ادمین ارسال می‌شود. کد فقط ۱۰ دقیقه اعتبار دارد.</p> : null}
         </header>
 
         <form
@@ -251,7 +299,7 @@ export function AdminLoginForm() {
                 />
               </div>
             </div>
-          ) : (
+          ) : authMode === "login" ? (
             <>
               <div className={styles.field}>
                 <label htmlFor="admin-email">ایمیل</label>
@@ -309,6 +357,11 @@ export function AdminLoginForm() {
                 </div>
               </div>
             </>
+          ) : (
+            <>
+              <div className={styles.field}><label htmlFor="recovery-email">ایمیل ادمین</label><div className={styles.inputShell} data-invalid={Boolean(error) || undefined}><Mail aria-hidden="true" /><input id="recovery-email" name="email" dir="ltr" type="email" autoComplete="email" value={email} onChange={(event) => { setEmail(event.target.value); clearError(); }} autoFocus /></div></div>
+              {authMode === "recover-reset" ? <><div className={styles.field}><label htmlFor="recovery-code">کد بازیابی</label><div className={styles.inputShell}><KeyRound aria-hidden="true" /><input id="recovery-code" name="recovery-code" dir="ltr" inputMode="numeric" maxLength={6} value={recoveryCode} onChange={(event) => setRecoveryCode(toEnglishDigits(event.target.value).replace(/\D/g, "").slice(0, 6))} /></div></div><div className={styles.field}><label htmlFor="recovery-password">رمز جدید</label><div className={styles.inputShell}><LockKeyhole aria-hidden="true" /><input id="recovery-password" name="recovery-password" dir="ltr" type="password" autoComplete="new-password" value={recoveryPassword} onChange={(event) => setRecoveryPassword(event.target.value)} /></div></div><div className={styles.field}><label htmlFor="recovery-confirm">تکرار رمز جدید</label><div className={styles.inputShell}><LockKeyhole aria-hidden="true" /><input id="recovery-confirm" name="recovery-confirm" dir="ltr" type="password" autoComplete="new-password" value={recoveryConfirm} onChange={(event) => setRecoveryConfirm(event.target.value)} /></div></div></> : null}
+            </>
           )}
 
           {error ? (
@@ -316,6 +369,7 @@ export function AdminLoginForm() {
               {error}
             </p>
           ) : null}
+          {notice ? <p className={styles.notice} role="status">{notice}</p> : null}
 
           <button
             type="submit"
@@ -323,7 +377,7 @@ export function AdminLoginForm() {
             disabled={loading || (isMfaStep && mfaSecondsLeft === 0)}
           >
             {loading ? <LoaderCircle className={styles.spinner} aria-hidden="true" /> : null}
-            <span>{loading ? "در حال بررسی…" : isMfaStep ? "تأیید و ورود" : "ورود"}</span>
+            <span>{loading ? "در حال بررسی…" : isMfaStep ? "تأیید و ورود" : authMode === "recover-request" ? "ارسال کد بازیابی" : authMode === "recover-reset" ? "ثبت رمز جدید" : "ورود"}</span>
           </button>
 
           {isMfaStep ? (
@@ -332,6 +386,7 @@ export function AdminLoginForm() {
               <span>بازگشت</span>
             </button>
           ) : null}
+          {authMode === "login" ? <button type="button" className={styles.backButton} onClick={openRecovery}><span>رمز عبور را فراموش کرده‌اید؟</span></button> : <button type="button" className={styles.backButton} onClick={() => { setAuthMode("login"); setError(""); }}><ArrowRight aria-hidden="true" /><span>بازگشت به ورود</span></button>}
         </form>
       </section>
     </main>

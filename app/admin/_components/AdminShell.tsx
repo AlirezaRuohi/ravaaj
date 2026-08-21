@@ -30,6 +30,7 @@ import {
   ShieldCheck,
   Tags,
   TrendingUp,
+  UserCog,
   Users,
   WalletCards,
   X,
@@ -83,6 +84,7 @@ const routeIcons: Record<string, IconComponent> = {
   audit: FileText,
   "sensitive-logs": LockKeyhole,
   roles: Users,
+  admins: UserCog,
   settings: Settings,
   reports: BarChart3,
   incidents: ShieldAlert,
@@ -173,13 +175,13 @@ function Topbar({ activeRoute, admin, routes, onMenu }: { activeRoute?: AdminRou
           <AdminQuickSearch routes={routes} />
         </div>
 
-        <div className="admin-user-chip mr-auto flex min-w-0 items-center gap-2 rounded-2xl border border-violet-100 bg-white px-2 py-1.5 shadow-[0_10px_28px_rgba(109,40,217,0.07)]">
+        <Link href="/admin/account" className="admin-user-chip mr-auto flex min-w-0 items-center gap-2 rounded-2xl border border-violet-100 bg-white px-2 py-1.5 shadow-[0_10px_28px_rgba(109,40,217,0.07)] transition hover:border-violet-200 hover:bg-violet-50/40" aria-label="حساب ادمین و تغییر رمز">
           <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-violet-700 to-violet-500 text-xs font-black text-white shadow-[0_8px_20px_rgba(109,40,217,0.22)]" aria-hidden="true">{initials}</span>
           <div className="hidden min-w-0 sm:block">
             <p className="max-w-[160px] truncate text-xs font-black text-slate-800">{displayName}</p>
             <p className="mt-0.5 text-[10px] font-bold text-slate-400">{admin.role}</p>
           </div>
-        </div>
+        </Link>
       </div>
     </header>
   );
@@ -207,6 +209,7 @@ function AdminQuickSearch({ routes }: { routes: AdminRouteConfig[] }) {
         value={query}
         onChange={(event) => setQuery(event.target.value)}
         type="search"
+        role="combobox"
         autoComplete="off"
         onKeyDown={(event) => { if (event.key === "Enter") goToFirst(); if (event.key === "Escape") setQuery(""); }}
         className="admin-nav-search"
