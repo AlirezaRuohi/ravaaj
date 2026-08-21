@@ -156,7 +156,7 @@ export function AdminLoginForm() {
 
       if (!response.ok) throw new Error(data?.message || GENERIC_ERROR);
 
-      if (data?.mfaRequired && data.challengeId) {
+      if (data?.ok !== false && data?.mfaRequired && data.challengeId) {
         const now = Date.now();
         const expiresIn = Math.max(60, Number(data.expiresIn) || 300);
         const expiresAt = now + expiresIn * 1_000;
@@ -216,6 +216,8 @@ export function AdminLoginForm() {
         </header>
 
         <form
+          method="post"
+          action=""
           className={styles.form}
           onSubmit={submit}
           aria-describedby={isMfaStep ? descriptionId : undefined}
