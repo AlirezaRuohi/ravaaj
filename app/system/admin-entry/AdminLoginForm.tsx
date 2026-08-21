@@ -22,7 +22,6 @@ import { toEnglishDigits } from "@/lib/auth/phone";
 import styles from "./login.module.css";
 
 type LoginResponse = {
-  ok?: boolean;
   message?: string;
   mfaRequired?: boolean;
   challengeId?: string;
@@ -157,7 +156,7 @@ export function AdminLoginForm() {
 
       if (!response.ok) throw new Error(data?.message || GENERIC_ERROR);
 
-      if (data?.ok && data.mfaRequired && data.challengeId) {
+      if (data?.mfaRequired && data.challengeId) {
         const now = Date.now();
         const expiresIn = Math.max(60, Number(data.expiresIn) || 300);
         const expiresAt = now + expiresIn * 1_000;
@@ -218,7 +217,6 @@ export function AdminLoginForm() {
 
         <form
           className={styles.form}
-          method="post"
           onSubmit={submit}
           aria-describedby={isMfaStep ? descriptionId : undefined}
           aria-busy={loading}
