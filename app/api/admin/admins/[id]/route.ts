@@ -25,7 +25,16 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     const count = await prisma.adminUser.count({ where: { role: "super_admin", status: "active" } });
     if (count <= 1) return NextResponse.json({ error: "حداقل یک سوپرادمین فعال باید باقی بماند." }, { status: 409 });
   }
-  const data: Record<string, unknown> = { name: String(body.name ?? before.name).trim(), email: String(body.email ?? before.email).trim().toLowerCase(), role: nextRole, status: nextStatus, mfaEnabled: body.mfaEnabled !== false, permissions: Array.isArray(body.permissions) ? body.permissions.map(String) : before.permissions };
+  const data: Record<string, unknown> = {
+    name: String(body.name ?? before.name).trim(),
+    email: String(body.email ?? before.email).trim().toLowerCase(),
+    role: nextRole,
+    status: nextStatus,
+    // PATCH must preserve the current value when omitted, while explicitly
+    // accepting `false` so super-admins can disable MFA for an admin.
+    mfaEnabled: body.mfaEnabled === undefined ? before.mfaEnabled : Boolean(body.mfaEnabled),
+    permissions: Array.isArray(body.permissions) ? body.permissions.map(String) : before.permissions,
+  };
   if (!data.name || !data.email) return NextResponse.json({ error: "نام و ایمیل الزامی است." }, { status: 400 });
   if (body.password) {
     const validation = validatePasswordPolicy(body.password);

@@ -27,6 +27,16 @@ const QUICK_STATUSES = [
   { status: "banned", label: "مسدودسازی", tone: "danger" as const, icon: XCircle },
 ];
 
+const RESTRICTION_OPTIONS = [
+  { value: "commenting", label: "ثبت کامنت", description: "کاربر نمی‌تواند روی محتوا نظر ثبت کند." },
+  { value: "messaging", label: "پیام خصوصی", description: "ارسال پیام مستقیم برای کاربر بسته می‌شود." },
+  { value: "supporting", label: "همراهی و پرداخت", description: "حمایت، سفارش و پرداخت جدید مسدود می‌شود." },
+  { value: "need_posting", label: "ثبت نیاز", description: "ثبت نیاز جدید برای کاربر غیرفعال می‌شود." },
+  { value: "campaign_follow", label: "دنبال‌کردن کمپین", description: "امکان دنبال‌کردن یا مشارکت در کمپین بسته می‌شود." },
+  { value: "product_submit", label: "ثبت محصول", description: "ارسال محصول یا محتوای جدید مجاز نیست." },
+  { value: "withdrawal", label: "برداشت و تسویه", description: "درخواست برداشت یا تسویه متوقف می‌شود." },
+];
+
 async function readUserDetailJson(res: Response) {
   const text = await res.text();
   try { return JSON.parse(text); }
@@ -347,9 +357,29 @@ export function UserDetailClient({ id }: { id: string }) {
 
         <div className="space-y-4 xl:sticky xl:top-4 xl:self-start">
           <ActionHub slug="users" entity="users" record={record} onDone={load} />
+          <Card className="overflow-hidden border-amber-200">
+            <div className="border-b border-amber-100 bg-amber-50/70 p-4">
+              <div className="flex items-center gap-2"><ShieldAlert className="h-5 w-5 text-amber-700" /><p className="text-sm font-black text-slate-950">محدودیت‌های دقیق حساب</p></div>
+              <p className="mt-2 text-xs font-bold leading-6 text-amber-900/75">هر گزینه فقط همان قابلیت را می‌بندد؛ وضعیت «محدود» به‌تنهایی تعیین نمی‌کند چه چیزی متوقف شود.</p>
+            </div>
+            <div className="space-y-2 p-4">
+              {RESTRICTION_OPTIONS.map((item) => {
+                const checked = form.restrictions.includes(item.value);
+                return (
+                  <label key={item.value} className={cn("flex cursor-pointer items-start gap-3 rounded-2xl border p-3 transition", checked ? "border-amber-300 bg-amber-50" : "border-slate-200 bg-white hover:border-amber-200 hover:bg-amber-50/40")}>
+                    <input type="checkbox" checked={checked} onChange={() => updateRestriction(item.value)} className="mt-1 h-4 w-4 shrink-0 accent-amber-600" />
+                    <span className="min-w-0"><span className="block text-xs font-black text-slate-900">{item.label}</span><span className="mt-1 block text-[11px] font-bold leading-5 text-slate-500">{item.description}</span></span>
+                  </label>
+                );
+              })}
+              <label className="block pt-2"><span className="mb-1.5 block text-xs font-black text-slate-600">دلیل محدودیت (برای Audit)</span><textarea className="admin-textarea min-h-24" value={form.restrictionReason} onChange={(event) => setForm({ ...form, restrictionReason: event.target.value })} placeholder="مثلاً: گزارش سوءاستفاده در پرداخت" /></label>
+              <Button onClick={() => void save({ ...form, status: form.restrictions.length ? "limited" : form.status })} disabled={saving} className="w-full justify-center"><Save className="h-4 w-4" />{saving ? "در حال ذخیره…" : "ذخیره محدودیت‌ها"}</Button>
+              <p className="text-[11px] font-bold leading-5 text-slate-400">{form.restrictions.length ? `${form.restrictions.length} محدودیت انتخاب شده` : "هیچ محدودیت جزئی فعالی انتخاب نشده است"}</p>
+            </div>
+          </Card>
           <Card className="p-4">
             <div className="flex items-center gap-2"><UserCog className="h-5 w-5 text-violet-700" /><p className="text-sm font-black text-slate-950">اکشن‌های سریع حساب</p></div>
-            <p className="mt-2 text-xs font-bold leading-6 text-slate-500">برای محدودسازی یا مسدودی بهتر است دلیل را در فرم ویرایش وارد کنی تا در Audit بماند.</p>
+            <p className="mt-2 text-xs font-bold leading-6 text-slate-500">برای تغییر کلی وضعیت، از اکشن‌های زیر استفاده کن؛ برای انتخاب قابلیت‌های دقیق، پنل «محدودیت‌های دقیق حساب» را ببین.</p>
             <div className="mt-3 grid gap-2">
               {QUICK_STATUSES.map((item) => {
                 const Icon = item.icon;

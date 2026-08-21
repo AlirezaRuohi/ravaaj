@@ -264,7 +264,7 @@ export default function RavajHeader({
 }: RavajHeaderProps) {
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const { user, refresh } = useCurrentUser(initialUser);
+  const { user, loading: userLoading, refresh } = useCurrentUser(initialUser);
   const isLoggedIn = Boolean(user);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const displayName = user?.name?.trim() || "رواجی";
@@ -929,7 +929,9 @@ export default function RavajHeader({
                 />
               ) : null}
 
-              {!isLoggedIn ? (
+              {userLoading ? (
+                <div className="hidden h-12 min-w-[150px] items-center justify-center rounded-[18px] border border-[#EEF2F7] bg-white px-4 text-xs font-black text-[#6B7280] lg:inline-flex" aria-live="polite" aria-busy="true">در حال بررسی حساب…</div>
+              ) : !isLoggedIn ? (
                 <button
                   type="button"
                   onClick={() => setAuthModalOpen(true)}
@@ -1119,7 +1121,9 @@ export default function RavajHeader({
                 </nav>
 
                 <div className="mt-2 border-t border-[#EEF2F7] pt-2">
-                  {!isLoggedIn ? (
+                  {userLoading ? (
+                    <div className="flex min-h-12 items-center justify-center rounded-2xl border border-[#EEF2F7] bg-white px-4 text-xs font-black text-[#6B7280]" aria-live="polite" aria-busy="true">در حال بررسی حساب…</div>
+                  ) : !isLoggedIn ? (
                     <button
                       type="button"
                       aria-label="ورود یا ثبت نام در رواج"
