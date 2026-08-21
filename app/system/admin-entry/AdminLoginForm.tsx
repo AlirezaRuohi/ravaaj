@@ -140,7 +140,7 @@ export function AdminLoginForm() {
     setError("");
 
     try {
-      const endpoint = window.location.pathname.replace(/\/+$/, "");
+      const endpoint = "/api/system/admin-session";
       const response = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
