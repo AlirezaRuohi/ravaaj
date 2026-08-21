@@ -8,6 +8,7 @@ import { createSession } from "@/lib/auth/session";
 import { applyReferralOnSignup, REFERRAL_COOKIE } from "@/lib/auth/referrals";
 import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
 import { dbCreateNotification } from "@/lib/data/notifications";
+import { prisma } from "@/lib/db/prisma";
 
 export async function POST(request: Request) {
   try {
@@ -59,6 +60,11 @@ export async function POST(request: Request) {
       ip: getClientIp(request),
     });
 
+    const credential = await prisma.userPasswordCredential.findUnique({
+      where: { userId: user.id },
+      select: { mustChangePassword: true },
+    });
+
     if (!isNewUser) {
       await dbCreateNotification({
         userId: user.id,
@@ -71,7 +77,10 @@ export async function POST(request: Request) {
       });
     }
 
-    const redirectTo = user.profileCompleted ? "/me" : "/complete-profile";
+    const mustChangePassword = Boolean(credential?.mustChangePassword);
+    const redirectTo = mustChangePassword
+      ? "/auth/password/change"
+      : user.profileCompleted ? "/me" : "/complete-profile";
 
     return NextResponse.json({
       user: {
@@ -79,9 +88,10 @@ export async function POST(request: Request) {
         phone: user.phone,
         email: user.email,
         profileCompleted: user.profileCompleted,
+        mustChangePassword,
       },
       isNewUser,
-      next: user.profileCompleted ? "me" : "complete-profile",
+      next: mustChangePassword ? "password-change" : user.profileCompleted ? "me" : "complete-profile",
       redirectTo,
       message: user.profileCompleted
         ? "ورود با موفقیت انجام شد."

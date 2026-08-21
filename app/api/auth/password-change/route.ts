@@ -1,0 +1,32 @@
+import { NextResponse } from "next/server";
+import { getSessionUserId } from "@/lib/auth/session";
+import { changeUserPassword } from "@/lib/auth/user-password";
+import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
+
+export async function POST(request: Request) {
+  const userId = await getSessionUserId();
+  if (!userId) return NextResponse.json({ message: "برای تغییر رمز باید وارد حساب شوید." }, { status: 401 });
+
+  const limit = await consumeRateLimit({ namespace: "password-change", identifier: `${userId}:${getClientIp(request)}`, limit: 10, windowSeconds: 60 * 60 });
+  if (!limit.allowed) return rateLimitResponse(limit.retryAfter);
+
+  const body = await request.json().catch(() => ({}));
+  const password = body.password;
+  const confirmPassword = String(body.confirmPassword ?? "");
+  const normalizedPassword = typeof password === "string" ? password.normalize("NFKC") : "";
+  if (normalizedPassword !== confirmPassword.normalize("NFKC")) {
+    return NextResponse.json({ message: "تکرار رمز عبور با رمز جدید یکسان نیست." }, { status: 400 });
+  }
+
+  try {
+    const result = await changeUserPassword(userId, password);
+    if (!result.ok) return NextResponse.json({ message: result.message }, { status: 400 });
+    return NextResponse.json({ ok: true, redirectTo: "/me", message: "رمز عبور با موفقیت تغییر کرد." });
+  } catch (error) {
+    if (error instanceof Error && error.message === "PASSWORD_RECENTLY_USED") {
+      return NextResponse.json({ message: "رمز جدید نباید با پنج رمز قبلی یکسان باشد." }, { status: 409 });
+    }
+    console.error("[auth:password-change] failed", error);
+    return NextResponse.json({ message: "تغییر رمز عبور انجام نشد." }, { status: 500 });
+  }
+}

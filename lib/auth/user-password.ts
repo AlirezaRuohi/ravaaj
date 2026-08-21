@@ -2,10 +2,10 @@ import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/db/prisma";
 import { validateAuthIdentity } from "@/lib/auth/identity";
 import { UserAccessBlockedError } from "@/lib/auth/users";
-import { revokeUserSessions } from "@/lib/auth/session";
+import { revokeOtherUserSessions, revokeUserSessions } from "@/lib/auth/session";
+import { validatePasswordPolicy } from "@/lib/auth/password-policy";
 
-export const USER_PASSWORD_MIN_LENGTH = 8;
-export const USER_PASSWORD_MAX_LENGTH = 128;
+export { USER_PASSWORD_MAX_LENGTH, USER_PASSWORD_MIN_LENGTH } from "@/lib/auth/password-policy";
 const BCRYPT_ROUNDS = 12;
 
 export type PasswordValidationResult =
@@ -13,20 +13,7 @@ export type PasswordValidationResult =
   | { ok: false; message: string };
 
 export function validateUserPassword(value: unknown): PasswordValidationResult {
-  if (typeof value !== "string") {
-    return { ok: false, message: "رمز عبور معتبر نیست." };
-  }
-  const password = value.normalize("NFKC");
-  if (password.length < USER_PASSWORD_MIN_LENGTH) {
-    return { ok: false, message: `رمز عبور باید حداقل ${USER_PASSWORD_MIN_LENGTH} کاراکتر باشد.` };
-  }
-  if (password.length > USER_PASSWORD_MAX_LENGTH) {
-    return { ok: false, message: `رمز عبور نباید بیشتر از ${USER_PASSWORD_MAX_LENGTH} کاراکتر باشد.` };
-  }
-  if (!/\p{L}/u.test(password) || !/\p{N}/u.test(password)) {
-    return { ok: false, message: "رمز عبور باید حداقل یک حرف و یک عدد داشته باشد." };
-  }
-  return { ok: true, password };
+  return validatePasswordPolicy(value);
 }
 
 export async function setUserPassword(userId: string, rawPassword: unknown) {
@@ -52,6 +39,40 @@ export async function setUserPassword(userId: string, rawPassword: unknown) {
   return { ok: true as const, changedAt };
 }
 
+export async function changeUserPassword(userId: string, rawPassword: unknown) {
+  const validation = validateUserPassword(rawPassword);
+  if (!validation.ok) return validation;
+
+  const changedAt = new Date();
+  const passwordHash = await bcrypt.hash(validation.password, BCRYPT_ROUNDS);
+  await prisma.$transaction(async (tx) => {
+    const current = await tx.userPasswordCredential.findUnique({
+      where: { userId },
+      select: { passwordHash: true },
+    });
+    if (!current) throw new Error("PASSWORD_CREDENTIAL_NOT_FOUND");
+
+    const recent = await tx.passwordHistory.findMany({
+      where: { userId },
+      orderBy: { createdAt: "desc" },
+      take: 5,
+      select: { passwordHash: true },
+    });
+    const reused = (await Promise.all([current.passwordHash, ...recent.map((entry) => entry.passwordHash)].map((hash) => bcrypt.compare(validation.password, hash)))).some(Boolean);
+    if (reused) throw new Error("PASSWORD_RECENTLY_USED");
+
+    await tx.passwordHistory.create({
+      data: { userId, passwordHash: current.passwordHash, source: "user_change" },
+    });
+    await tx.userPasswordCredential.update({
+      where: { userId },
+      data: { passwordHash, mustChangePassword: false, temporaryExpiresAt: null, changedAt },
+    });
+  });
+  await revokeOtherUserSessions(userId).catch(() => undefined);
+  return { ok: true as const, changedAt };
+}
+
 export async function authenticateUserPassword(input: {
   identifier: unknown;
   channel?: unknown;
@@ -73,7 +94,7 @@ export async function authenticateUserPassword(input: {
           profileCompleted: true,
           status: true,
           mergedIntoUserId: true,
-          passwordCredential: { select: { passwordHash: true } },
+          passwordCredential: { select: { passwordHash: true, mustChangePassword: true, temporaryExpiresAt: true } },
         },
       })
     : await prisma.user.findUnique({
@@ -85,7 +106,7 @@ export async function authenticateUserPassword(input: {
           profileCompleted: true,
           status: true,
           mergedIntoUserId: true,
-          passwordCredential: { select: { passwordHash: true } },
+          passwordCredential: { select: { passwordHash: true, mustChangePassword: true, temporaryExpiresAt: true } },
         },
       });
 
@@ -96,6 +117,9 @@ export async function authenticateUserPassword(input: {
 
   const matched = await bcrypt.compare(input.password.normalize("NFKC"), passwordHash);
   if (!matched) return { ok: false as const, message: "ایمیل/موبایل یا رمز عبور اشتباه است." };
+  if (user.passwordCredential?.temporaryExpiresAt && user.passwordCredential.temporaryExpiresAt.getTime() <= Date.now()) {
+    return { ok: false as const, message: "رمز موقت منقضی شده است. برای دریافت رمز جدید با پشتیبانی تماس بگیرید." };
+  }
   if (user.status !== "active" || user.mergedIntoUserId) {
     throw new UserAccessBlockedError(user.status);
   }
@@ -108,6 +132,7 @@ export async function authenticateUserPassword(input: {
       phone: user.phone,
       email: user.email,
       profileCompleted: user.profileCompleted,
+      mustChangePassword: Boolean(user.passwordCredential?.mustChangePassword),
     },
   };
 }

@@ -39,11 +39,13 @@ export async function POST(request: Request) {
       targetHref: "/me?view=account",
     }).catch(() => undefined);
 
-    const redirectTo = result.user.profileCompleted ? "/me" : "/complete-profile";
+    const redirectTo = result.user.mustChangePassword
+      ? "/auth/password/change"
+      : result.user.profileCompleted ? "/me" : "/complete-profile";
     return NextResponse.json({
       ok: true,
       user: result.user,
-      next: result.user.profileCompleted ? "me" : "complete-profile",
+      next: result.user.mustChangePassword ? "password-change" : result.user.profileCompleted ? "me" : "complete-profile",
       redirectTo,
       message: "ورود با موفقیت انجام شد.",
     });

@@ -26,7 +26,7 @@ const ROLE_DEFAULT_PERMISSIONS: Record<string, string[]> = {
   super_admin: ["*"],
   "super admin": ["*"],
   "سوپر ادمین": ["*"],
-  admin: ["queues.view", "products.*", "needs.*", "ideas.*", "campaigns.view", "users.view", "organizations.view", "comments.*", "tickets.manage", "complaints.manage", "reports.view", "audit.view"],
+  admin: ["queues.view", "products.*", "needs.*", "ideas.*", "campaigns.view", "users.view", "users.credentials_reset", "organizations.view", "comments.*", "tickets.manage", "complaints.manage", "reports.view", "audit.view"],
   "ادمین محتوا": ["queues.view", "products.*", "product_media.*", "media.*", "comments.*", "needs.*", "ideas.*", "campaigns.view", "organizations.view", "reports.view"],
   "ادمین کمپین": ["queues.view", "campaigns.*", "products.view", "needs.view", "ideas.view", "organizations.view", "payments.view", "refunds.update", "settlements.view", "reports.view"],
   "ادمین مالی": ["queues.view", "payments.*", "manual_payments.*", "manualPayments.*", "refunds.*", "settlements.*", "reconciliation.*", "ledger.*", "campaigns.view", "users.view", "organizations.view", "organizations.manage_payout", "reports.financial", "audit.view"],

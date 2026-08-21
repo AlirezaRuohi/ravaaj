@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowRight, Ban, CheckCircle2, CircleDollarSign, Edit3, Eye, EyeOff, FileText, KeyRound, MessageSquareText, RefreshCw, Save, ShieldAlert, Ticket, UserCog, XCircle } from "lucide-react";
+import { ArrowRight, Ban, CheckCircle2, CircleDollarSign, Copy, Edit3, Eye, EyeOff, FileText, KeyRound, MessageSquareText, RefreshCw, Save, ShieldAlert, Ticket, UserCog, XCircle } from "lucide-react";
 import { AdminToast, Badge, Button, Card, MetricCard, PageHeader, PermissionNotice, RiskBadge, StatusBadge, cn } from "./AdminPrimitives";
 import { formatMoney, getRisk, getStatus, type AnyRecord } from "../_lib/admin-config";
 import { DeleteUserDialog, UserFormFields, userToForm, type UserForm } from "./UserAdminClient";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import { ActionHub } from "./ActionHub";
+import { validatePasswordPolicy } from "@/lib/auth/password-policy";
 
 type ToastMessage = { type: "ok" | "error" | "warning"; text: string } | null;
 function asNumber(value: unknown) {
@@ -49,6 +50,10 @@ export function UserDetailClient({ id }: { id: string }) {
   const [passwordReason, setPasswordReason] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [resettingPassword, setResettingPassword] = useState(false);
+  const [passwordError, setPasswordError] = useState("");
+  const [passwordMode, setPasswordMode] = useState<"temporary" | "manual">("temporary");
+  const [temporaryPassword, setTemporaryPassword] = useState("");
+  const [canSetManualPassword, setCanSetManualPassword] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -75,6 +80,7 @@ export function UserDetailClient({ id }: { id: string }) {
         .replace(/[\s-]+/g, "_");
       const isSuperAdmin = roleKey === "super_admin" || roleKey === "سوپر_ادمین";
       setCanResetPassword(isSuperAdmin || permissions.includes("*") || permissions.includes("users.*") || permissions.includes("users.credentials_reset"));
+      setCanSetManualPassword(isSuperAdmin || permissions.includes("*") || permissions.includes("users.password.manual"));
     } catch (err) {
       setError(err instanceof Error ? err.message : "خطای نامشخص");
     } finally {
@@ -152,13 +158,18 @@ export function UserDetailClient({ id }: { id: string }) {
 
   async function resetPassword() {
     if (!record) return;
-    if (newPassword.length < 8) {
-      setMessage({ type: "warning", text: "رمز جدید باید حداقل ۸ کاراکتر باشد." });
-      return;
-    }
-    if (newPassword !== confirmPassword) {
-      setMessage({ type: "warning", text: "تکرار رمز عبور با رمز جدید یکسان نیست." });
-      return;
+    if (passwordMode === "manual") {
+      const validation = validatePasswordPolicy(newPassword);
+      if (!validation.ok) {
+        setPasswordError(validation.message);
+        setMessage({ type: "warning", text: validation.message });
+        return;
+      }
+      if (validation.password !== confirmPassword.normalize("NFKC")) {
+        setPasswordError("تکرار رمز عبور با رمز جدید یکسان نیست.");
+        setMessage({ type: "warning", text: "تکرار رمز عبور با رمز جدید یکسان نیست." });
+        return;
+      }
     }
     if (!passwordReason.trim()) {
       setMessage({ type: "warning", text: "دلیل تغییر رمز را برای Audit وارد کن." });
@@ -169,15 +180,17 @@ export function UserDetailClient({ id }: { id: string }) {
       const res = await fetch(`/api/admin/users/${encodeURIComponent(String(record.id))}/password`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ password: newPassword, confirmPassword, reason: passwordReason.trim() }),
+        body: JSON.stringify({ mode: passwordMode, password: passwordMode === "manual" ? newPassword : undefined, confirmPassword: passwordMode === "manual" ? confirmPassword : undefined, reason: passwordReason.trim() }),
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json?.error ?? "تغییر رمز کاربر ناموفق بود");
       setMessage({ type: "ok", text: json?.message ?? "رمز عبور کاربر تغییر کرد." });
+      setTemporaryPassword(passwordMode === "temporary" ? String(json?.data?.temporaryPassword ?? "") : "");
       setNewPassword("");
       setConfirmPassword("");
       setPasswordReason("");
-      setPasswordOpen(false);
+      setPasswordError("");
+      setPasswordOpen(passwordMode === "temporary" && Boolean(json?.data?.temporaryPassword));
       setShowPassword(false);
     } catch (err) {
       setMessage({ type: "error", text: err instanceof Error ? err.message : "تغییر رمز کاربر ناموفق بود" });
@@ -221,7 +234,7 @@ export function UserDetailClient({ id }: { id: string }) {
         description="پرونده کامل کاربر: اطلاعات حساب، محدودیت‌ها، فعالیت، کامنت‌ها، پرداخت‌ها، تیکت‌ها و Audit تغییرات."
         badge="User 360"
         parent={{ href: "/admin/users", label: "کاربران" }}
-        action={<div className="flex flex-wrap gap-2"><Link href="/admin/users" className="inline-flex h-10 items-center justify-center gap-2 rounded-2xl bg-white px-4 text-sm font-black text-slate-700 shadow-sm ring-1 ring-slate-200 transition hover:bg-slate-50"><ArrowRight className="h-4 w-4" />بازگشت</Link><Button variant="secondary" onClick={load}><RefreshCw className="h-4 w-4" />به‌روزرسانی</Button>{canResetPassword ? <Button variant="secondary" onClick={() => setPasswordOpen(true)}><KeyRound className="h-4 w-4" />تغییر رمز عبور</Button> : null}<Button onClick={() => setEditing((current) => !current)}><Edit3 className="h-4 w-4" />{editing ? "بستن ویرایش" : "ویرایش کاربر"}</Button></div>}
+        action={<div className="flex flex-wrap gap-2"><Link href="/admin/users" className="inline-flex h-10 items-center justify-center gap-2 rounded-2xl bg-white px-4 text-sm font-black text-slate-700 shadow-sm ring-1 ring-slate-200 transition hover:bg-slate-50"><ArrowRight className="h-4 w-4" />بازگشت</Link><Button variant="secondary" onClick={load}><RefreshCw className="h-4 w-4" />به‌روزرسانی</Button>{canResetPassword ? <Button variant="secondary" onClick={() => { setTemporaryPassword(""); setPasswordOpen(true); }}><KeyRound className="h-4 w-4" />تغییر رمز عبور</Button> : null}<Button onClick={() => setEditing((current) => !current)}><Edit3 className="h-4 w-4" />{editing ? "بستن ویرایش" : "ویرایش کاربر"}</Button></div>}
       />
       <PermissionNotice />
       <AdminToast message={message} onClose={() => setMessage(null)} />
@@ -275,28 +288,51 @@ export function UserDetailClient({ id }: { id: string }) {
                   <div className="flex items-center gap-2"><KeyRound className="h-5 w-5 text-violet-700" /><p className="text-sm font-black text-slate-950">امنیت حساب و رمز عبور</p></div>
                   <p className="mt-2 text-xs font-bold leading-6 text-slate-500">مدیر کل می‌تواند برای این کاربر رمز جدید تعیین کند. پس از تغییر، همه نشست‌های فعال کاربر بسته می‌شوند و ورود با کد یک‌بارمصرف همچنان فعال می‌ماند.</p>
                 </div>
-                <Button variant="secondary" onClick={() => setPasswordOpen((value) => !value)} disabled={resettingPassword}>{passwordOpen ? "بستن" : "تغییر رمز عبور"}</Button>
+                <Button variant="secondary" onClick={() => { setPasswordOpen((value) => !value); if (passwordOpen) setTemporaryPassword(""); }} disabled={resettingPassword}>{passwordOpen ? "بستن" : "تغییر رمز عبور"}</Button>
               </div>
               {passwordOpen ? (
                 <div className="mt-4 grid gap-3 lg:grid-cols-2">
-                  <label className="block">
+                  <fieldset className="lg:col-span-2">
+                    <legend className="mb-2 text-xs font-black text-slate-600">روش بازنشانی</legend>
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      <label className={cn("flex cursor-pointer items-start gap-3 rounded-2xl border p-3", passwordMode === "temporary" ? "border-violet-300 bg-violet-50/60" : "border-slate-200 bg-white")}>
+                        <input type="radio" name="password-reset-mode" checked={passwordMode === "temporary"} onChange={() => { setPasswordMode("temporary"); setPasswordError(""); }} className="mt-1 accent-violet-700" />
+                        <span><span className="block text-xs font-black text-slate-800">رمز موقت امن</span><span className="mt-1 block text-[11px] font-bold leading-5 text-slate-500">۳۰ دقیقه اعتبار و اجبار تغییر در اولین ورود</span></span>
+                      </label>
+                      {canSetManualPassword ? <label className={cn("flex cursor-pointer items-start gap-3 rounded-2xl border p-3", passwordMode === "manual" ? "border-violet-300 bg-violet-50/60" : "border-slate-200 bg-white")}>
+                        <input type="radio" name="password-reset-mode" checked={passwordMode === "manual"} onChange={() => { setPasswordMode("manual"); setPasswordError(""); }} className="mt-1 accent-violet-700" />
+                        <span><span className="block text-xs font-black text-slate-800">رمز دستی</span><span className="mt-1 block text-[11px] font-bold leading-5 text-slate-500">فقط برای سوپر ادمین؛ رمز هرگز در Audit ذخیره نمی‌شود</span></span>
+                      </label> : null}
+                    </div>
+                  </fieldset>
+                  {passwordMode === "manual" ? <label className="block">
                     <span className="mb-1.5 block text-xs font-black text-slate-600">رمز جدید</span>
                     <div className="flex items-center rounded-2xl border border-slate-200 bg-white px-3 focus-within:border-violet-300 focus-within:ring-4 focus-within:ring-violet-100">
-                      <input type={showPassword ? "text" : "password"} value={newPassword} onChange={(event) => setNewPassword(event.target.value)} autoComplete="new-password" dir="ltr" className="min-w-0 flex-1 bg-transparent py-3 text-left text-sm font-bold text-slate-900 outline-none" placeholder="حداقل ۸ کاراکتر؛ شامل حرف و عدد" />
+                      <input type={showPassword ? "text" : "password"} value={newPassword} onChange={(event) => { setNewPassword(event.target.value); setPasswordError(""); }} autoComplete="new-password" minLength={8} maxLength={128} aria-invalid={Boolean(passwordError)} aria-describedby="admin-password-help admin-password-error" dir="ltr" className="min-w-0 flex-1 bg-transparent py-3 text-left text-sm font-bold text-slate-900 outline-none" placeholder="حداقل ۸ کاراکتر؛ شامل حرف و عدد" />
                       <button type="button" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? "پنهان کردن رمز" : "نمایش رمز"} className="grid h-9 w-9 place-items-center rounded-xl text-slate-400 hover:bg-slate-100 hover:text-violet-700">{showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}</button>
                     </div>
-                  </label>
-                  <label className="block">
+                    <span id="admin-password-help" className="mt-1.5 block text-[11px] font-bold text-slate-400">حداقل ۸ کاراکتر، شامل حداقل یک حرف و یک عدد</span>
+                    {passwordError ? <span id="admin-password-error" role="alert" className="mt-1 block text-xs font-black text-rose-700">{passwordError}</span> : null}
+                  </label> : null}
+                  {passwordMode === "manual" ? <label className="block">
                     <span className="mb-1.5 block text-xs font-black text-slate-600">تکرار رمز جدید</span>
-                    <input type={showPassword ? "text" : "password"} value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} autoComplete="new-password" dir="ltr" className="w-full rounded-2xl border border-slate-200 bg-white px-3 py-3 text-left text-sm font-bold text-slate-900 outline-none focus:border-violet-300 focus:ring-4 focus:ring-violet-100" />
-                  </label>
+                    <input type={showPassword ? "text" : "password"} value={confirmPassword} onChange={(event) => { setConfirmPassword(event.target.value); setPasswordError(""); }} autoComplete="new-password" minLength={8} maxLength={128} aria-invalid={Boolean(passwordError)} dir="ltr" className="w-full rounded-2xl border border-slate-200 bg-white px-3 py-3 text-left text-sm font-bold text-slate-900 outline-none focus:border-violet-300 focus:ring-4 focus:ring-violet-100" />
+                  </label> : null}
                   <label className="block lg:col-span-2">
                     <span className="mb-1.5 block text-xs font-black text-slate-600">دلیل تغییر رمز</span>
                     <textarea value={passwordReason} onChange={(event) => setPasswordReason(event.target.value)} rows={2} maxLength={1200} className="w-full resize-none rounded-2xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-bold leading-6 text-slate-800 outline-none focus:border-violet-300 focus:ring-4 focus-within:ring-violet-100" placeholder="مثلاً: درخواست کاربر در تیکت پشتیبانی" />
                   </label>
                   <div className="lg:col-span-2">
-                    <Button onClick={() => void resetPassword()} disabled={resettingPassword} className="w-full justify-center"><KeyRound className="h-4 w-4" />{resettingPassword ? "در حال تغییر رمز…" : "ثبت رمز جدید و بستن نشست‌ها"}</Button>
+                    <Button onClick={() => void resetPassword()} disabled={resettingPassword} className="w-full justify-center"><KeyRound className="h-4 w-4" />{resettingPassword ? "در حال بازنشانی…" : passwordMode === "temporary" ? "ساخت رمز موقت و بستن نشست‌ها" : "ثبت رمز جدید و بستن نشست‌ها"}</Button>
                   </div>
+                  {temporaryPassword ? <div className="lg:col-span-2 rounded-2xl border border-emerald-200 bg-emerald-50 p-4" role="status">
+                    <p className="text-xs font-black text-emerald-800">رمز موقت را فقط همین حالا به کاربر منتقل کنید</p>
+                    <div className="mt-2 flex items-center gap-2 rounded-xl border border-emerald-200 bg-white px-3 py-2" dir="ltr">
+                      <code className="min-w-0 flex-1 select-all text-center text-lg font-black tracking-[0.18em] text-slate-900">{temporaryPassword}</code>
+                      <button type="button" onClick={() => void navigator.clipboard?.writeText(temporaryPassword)} aria-label="کپی رمز موقت" className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-emerald-700 hover:bg-emerald-50"><Copy className="h-4 w-4" /></button>
+                    </div>
+                    <p className="mt-2 text-[11px] font-bold leading-5 text-emerald-700">این رمز در سیستم ذخیره نمی‌شود و کاربر باید حداکثر تا ۳۰ دقیقه آن را به رمز دائمی تبدیل کند.</p>
+                  </div> : null}
                 </div>
               ) : null}
             </Card>

@@ -209,35 +209,75 @@ model User {
   walletReservations   WalletReservation[]
 
   // V2 ownership: a human identity can own or belong to multiple workspaces.
-  createdWorkspaces      Workspace[]       @relation("WorkspaceCreatedBy")
+  createdWorkspaces      Workspace[]             @relation("WorkspaceCreatedBy")
   workspaceMemberships   WorkspaceMember[]
-  workspaceInvitesSent   WorkspaceInvite[] @relation("WorkspaceInviteSender")
-  productsCreated        Product[]         @relation("ProductCreatedBy")
-  needsCreated           Need[]            @relation("NeedCreatedBy")
-  campaignsCreated       Campaign[]        @relation("CampaignCreatedBy")
-  promotionOrdersCreated PromotionOrder[]  @relation("PromotionOrderCreatedBy")
+  workspaceInvitesSent   WorkspaceInvite[]       @relation("WorkspaceInviteSender")
+  productsCreated        Product[]               @relation("ProductCreatedBy")
+  needsCreated           Need[]                  @relation("NeedCreatedBy")
+  campaignsCreated       Campaign[]              @relation("CampaignCreatedBy")
+  promotionOrdersCreated PromotionOrder[]        @relation("PromotionOrderCreatedBy")
   analyticsEvents        AnalyticsEvent[]
-  b2bPurchasesCreated    B2BPurchase[]     @relation("B2BPurchaseCreatedBy")
+  b2bPurchasesCreated    B2BPurchase[]           @relation("B2BPurchaseCreatedBy")
   needDemandSignals      NeedDemandSignal[]
-  followedWorkspaces      WorkspaceFollower[]
+  followedWorkspaces     WorkspaceFollower[]
   passwordCredential     UserPasswordCredential?
+  passwordResetRequests  PasswordResetRequest[]
+  passwordHistories      PasswordHistory[]
 
   @@index([mergedIntoUserId])
   @@map("users")
 }
 
-
-
 model UserPasswordCredential {
-  userId       String   @id
-  passwordHash String
-  changedAt    DateTime @default(now())
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  userId             String    @id
+  passwordHash       String
+  mustChangePassword Boolean   @default(false)
+  temporaryExpiresAt DateTime?
+  changedAt          DateTime  @default(now())
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("user_password_credentials")
+}
+
+model PasswordResetRequest {
+  id                 String    @id @default(cuid())
+  userId             String
+  requestedByAdminId String?
+  method             String
+  status             String    @default("completed")
+  reason             String
+  expiresAt          DateTime?
+  completedAt        DateTime?
+  createdAt          DateTime  @default(now())
+
+  user             User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  requestedByAdmin AdminUser?        @relation("AdminPasswordResetRequests", fields: [requestedByAdminId], references: [id], onDelete: SetNull)
+  passwordHistory  PasswordHistory[]
+
+  @@index([userId, createdAt])
+  @@index([requestedByAdminId, createdAt])
+  @@map("password_reset_requests")
+}
+
+model PasswordHistory {
+  id               String   @id @default(cuid())
+  userId           String
+  passwordHash     String
+  source           String   @default("user_change")
+  changedByAdminId String?
+  resetRequestId   String?
+  createdAt        DateTime @default(now())
+
+  user           User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  changedByAdmin AdminUser?            @relation("AdminPasswordHistoryChanges", fields: [changedByAdminId], references: [id], onDelete: SetNull)
+  resetRequest   PasswordResetRequest? @relation(fields: [resetRequestId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([resetRequestId])
+  @@map("password_history")
 }
 
 // ─── Workspaces / business identities ────────────────────────────────────────
@@ -257,22 +297,22 @@ model Workspace {
   createdAt       DateTime        @default(now())
   updatedAt       DateTime        @updatedAt
 
-  members          WorkspaceMember[]
-  invites          WorkspaceInvite[]
-  organization     OrganizationProfile?
-  creatorProfile   Creator?
-  products         Product[]
-  needs            Need[]
-  campaigns        Campaign[]
-  billingProfile   BillingProfile?
-  payoutAccounts   PayoutAccount[]
-  subscriptions    Subscription[]
-  promotionOrders  PromotionOrder[]
-  analyticsEvents  AnalyticsEvent[]
-  mediaAssets      MediaAsset[]
-  billedPayments   Payment[]      @relation("PaymentBillingWorkspace")
-  b2bPurchases     B2BPurchase[]
-  followers        WorkspaceFollower[]
+  members         WorkspaceMember[]
+  invites         WorkspaceInvite[]
+  organization    OrganizationProfile?
+  creatorProfile  Creator?
+  products        Product[]
+  needs           Need[]
+  campaigns       Campaign[]
+  billingProfile  BillingProfile?
+  payoutAccounts  PayoutAccount[]
+  subscriptions   Subscription[]
+  promotionOrders PromotionOrder[]
+  analyticsEvents AnalyticsEvent[]
+  mediaAssets     MediaAsset[]
+  billedPayments  Payment[]            @relation("PaymentBillingWorkspace")
+  b2bPurchases    B2BPurchase[]
+  followers       WorkspaceFollower[]
 
   @@index([type, status, createdAt])
   @@index([createdByUserId])
@@ -371,18 +411,18 @@ model BillingProfile {
 }
 
 model PayoutAccount {
-  id            String             @id @default(cuid())
-  workspaceId   String
-  workspace     Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  holderType    String             @default("person")
-  holderName    String
-  iban          String
-  status        VerificationStatus @default(unverified)
-  isDefault     Boolean            @default(false)
-  verifiedAt    DateTime?
-  metadata      Json?
-  createdAt     DateTime           @default(now())
-  updatedAt     DateTime           @updatedAt
+  id          String             @id @default(cuid())
+  workspaceId String
+  workspace   Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  holderType  String             @default("person")
+  holderName  String
+  iban        String
+  status      VerificationStatus @default(unverified)
+  isDefault   Boolean            @default(false)
+  verifiedAt  DateTime?
+  metadata    Json?
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
 
   settlements CampaignSettlement[]
 
@@ -392,18 +432,17 @@ model PayoutAccount {
   @@map("payout_accounts")
 }
 
-
 model WalletAccount {
-  id                     String   @id @default(cuid())
-  userId                 String   @unique
-  user                   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  cashBalance            Int      @default(0)
-  bonusBalance           Int      @default(0)
-  reservedCash           Int      @default(0)
-  reservedBonus          Int      @default(0)
+  id                     String    @id @default(cuid())
+  userId                 String    @unique
+  user                   User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  cashBalance            Int       @default(0)
+  bonusBalance           Int       @default(0)
+  reservedCash           Int       @default(0)
+  reservedBonus          Int       @default(0)
   legacyCreditMigratedAt DateTime?
-  createdAt              DateTime @default(now())
-  updatedAt              DateTime @updatedAt
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
 
   transactions WalletTransaction[]
   reservations WalletReservation[]
@@ -412,30 +451,30 @@ model WalletAccount {
 }
 
 model WalletTransaction {
-  id                String                  @id @default(cuid())
-  walletAccountId   String
-  walletAccount     WalletAccount           @relation(fields: [walletAccountId], references: [id], onDelete: Restrict)
-  userId            String
-  user              User                    @relation(fields: [userId], references: [id], onDelete: Restrict)
-  paymentId         String?
-  payment           Payment?                @relation(fields: [paymentId], references: [id], onDelete: SetNull)
-  type              String
-  bucket            WalletBucket
-  direction         String
-  amount            Int
-  status            WalletTransactionStatus @default(completed)
-  referenceType     String?
-  referenceId       String?
-  idempotencyKey    String?                 @unique
-  reversalOfId      String?
-  cashBalanceAfter  Int
-  bonusBalanceAfter Int
-  reservedCashAfter Int                     @default(0)
-  reservedBonusAfter Int                    @default(0)
-  affectsBalance    Boolean                 @default(true)
-  description       String?
-  metadata          Json?
-  createdAt         DateTime                @default(now())
+  id                 String                  @id @default(cuid())
+  walletAccountId    String
+  walletAccount      WalletAccount           @relation(fields: [walletAccountId], references: [id], onDelete: Restrict)
+  userId             String
+  user               User                    @relation(fields: [userId], references: [id], onDelete: Restrict)
+  paymentId          String?
+  payment            Payment?                @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+  type               String
+  bucket             WalletBucket
+  direction          String
+  amount             Int
+  status             WalletTransactionStatus @default(completed)
+  referenceType      String?
+  referenceId        String?
+  idempotencyKey     String?                 @unique
+  reversalOfId       String?
+  cashBalanceAfter   Int
+  bonusBalanceAfter  Int
+  reservedCashAfter  Int                     @default(0)
+  reservedBonusAfter Int                     @default(0)
+  affectsBalance     Boolean                 @default(true)
+  description        String?
+  metadata           Json?
+  createdAt          DateTime                @default(now())
 
   @@index([userId, createdAt])
   @@index([paymentId])
@@ -543,16 +582,16 @@ model Notification {
 // Public communication subscriptions and delivery state are normalized so
 // signup, reminder, and delivery workflows do not depend on generic JSON rows.
 model NewsletterSubscriber {
-  id                   String   @id
-  email                String   @unique
-  status               String   @default("pending")
+  id                   String    @id
+  email                String    @unique
+  status               String    @default("pending")
   confirmTokenHash     String?
   confirmExpiresAt     DateTime?
   unsubscribeTokenHash String?
   confirmedAt          DateTime?
   unsubscribedAt       DateTime?
-  createdAt            DateTime @default(now())
-  updatedAt            DateTime @updatedAt
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
 
   deliveries CommunicationDelivery[]
 
@@ -639,22 +678,22 @@ model EntityInteraction {
 }
 
 model Creator {
-  id           String    @id @default(cuid())
+  id           String     @id @default(cuid())
   // Legacy user relation is retained during the workspace migration.
-  userId       String?   @unique
-  user         User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  workspaceId  String?   @unique
+  userId       String?    @unique
+  user         User?      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspaceId  String?    @unique
   workspace    Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   brandName    String
   bio          String?
   websiteUrl   String?
-  trustLevel   String    @default("normal")
-  status       String    @default("pending_review")
-  verification String    @default("unverified")
-  riskLevel    RiskLevel @default(low)
+  trustLevel   String     @default("normal")
+  status       String     @default("pending_review")
+  verification String     @default("unverified")
+  riskLevel    RiskLevel  @default(low)
   metadata     Json?
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
 
   @@map("creators")
 }
@@ -693,9 +732,9 @@ model Product {
   followCount   Int @default(0)
 
   // creatorId remains as a compatibility pointer to the historical human owner.
-  creatorId       String?
-  creator         User?      @relation(fields: [creatorId], references: [id], onDelete: SetNull)
-  creatorName     String?
+  creatorId        String?
+  creator          User?      @relation(fields: [creatorId], references: [id], onDelete: SetNull)
+  creatorName      String?
   ownerWorkspaceId String?
   ownerWorkspace   Workspace? @relation(fields: [ownerWorkspaceId], references: [id], onDelete: SetNull)
   createdByUserId  String?
@@ -803,7 +842,7 @@ model Need {
   currentSolution String?
   status          ReviewStatus @default(pending_review)
   riskLevel       RiskLevel    @default(low)
-  contentKind    String       @default("need")
+  contentKind     String       @default("need")
 
   // Merged "idea" fields (optional): a need can carry a proposed build.
   stage          String?
@@ -812,8 +851,8 @@ model Need {
   demoUrl        String?
   readinessScore Int?
 
-  authorUserId    String?
-  author          User?      @relation(fields: [authorUserId], references: [id], onDelete: SetNull)
+  authorUserId     String?
+  author           User?      @relation(fields: [authorUserId], references: [id], onDelete: SetNull)
   ownerWorkspaceId String?
   ownerWorkspace   Workspace? @relation(fields: [ownerWorkspaceId], references: [id], onDelete: SetNull)
   createdByUserId  String?
@@ -831,9 +870,9 @@ model Need {
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
-  discussions Discussion[]
-  campaigns   Campaign[]
-  payments    Payment[]
+  discussions   Discussion[]
+  campaigns     Campaign[]
+  payments      Payment[]
   demandSignals NeedDemandSignal[]
 
   @@index([status])
@@ -878,10 +917,10 @@ model Campaign {
   ownerWorkspace   Workspace? @relation(fields: [ownerWorkspaceId], references: [id], onDelete: SetNull)
   createdByUserId  String?
   createdBy        User?      @relation("CampaignCreatedBy", fields: [createdByUserId], references: [id], onDelete: SetNull)
-  productId String?
-  product   Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
-  needId    String?
-  need      Need?    @relation(fields: [needId], references: [id], onDelete: SetNull)
+  productId        String?
+  product          Product?   @relation(fields: [productId], references: [id], onDelete: SetNull)
+  needId           String?
+  need             Need?      @relation(fields: [needId], references: [id], onDelete: SetNull)
 
   // ReviewStatus remains the moderation state. lifecycleStatus is the
   // business state used by payment and public pages.
@@ -939,27 +978,27 @@ model Campaign {
 }
 
 model CampaignReward {
-  id               String   @id @default(cuid())
-  campaignId       String
-  campaign         Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
-  legacyId         String?
-  title            String
-  description      String?
-  kind             String   @default("physical") // physical | digital | service | access | donation
-  amount           Int
-  capacity         Int?
-  reservedCount    Int      @default(0)
-  sortOrder        Int      @default(0)
-  deliveryEstimate String?
+  id                   String   @id @default(cuid())
+  campaignId           String
+  campaign             Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  legacyId             String?
+  title                String
+  description          String?
+  kind                 String   @default("physical") // physical | digital | service | access | donation
+  amount               Int
+  capacity             Int?
+  reservedCount        Int      @default(0)
+  sortOrder            Int      @default(0)
+  deliveryEstimate     String?
   deliveryDaysAfterEnd Int?
-  requiresShipping Boolean  @default(true)
-  addressRequired  Boolean  @default(true)
-  perUserLimit     Int?
-  shippingCost     Int      @default(0)
-  pickupInstructions String?
-  active           Boolean  @default(true)
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
+  requiresShipping     Boolean  @default(true)
+  addressRequired      Boolean  @default(true)
+  perUserLimit         Int?
+  shippingCost         Int      @default(0)
+  pickupInstructions   String?
+  active               Boolean  @default(true)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
 
   orders CampaignOrder[]
 
@@ -969,45 +1008,45 @@ model CampaignReward {
 }
 
 model CampaignOrder {
-  id                     String          @id @default(cuid())
-  campaignId             String
-  campaign               Campaign        @relation(fields: [campaignId], references: [id], onDelete: Restrict)
-  paymentId              String          @unique
-  payment                Payment         @relation(fields: [paymentId], references: [id], onDelete: Restrict)
-  userId                 String?
-  user                   User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
-  rewardId               String?
-  reward                 CampaignReward? @relation(fields: [rewardId], references: [id], onDelete: SetNull)
-  rewardLegacyId         String?
-  rewardTitle            String?
-  rewardDescription      String?
-  rewardKind             String?
-  rewardAmount           Int?
-  rewardDeliveryEstimate String?
+  id                         String          @id @default(cuid())
+  campaignId                 String
+  campaign                   Campaign        @relation(fields: [campaignId], references: [id], onDelete: Restrict)
+  paymentId                  String          @unique
+  payment                    Payment         @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  userId                     String?
+  user                       User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
+  rewardId                   String?
+  reward                     CampaignReward? @relation(fields: [rewardId], references: [id], onDelete: SetNull)
+  rewardLegacyId             String?
+  rewardTitle                String?
+  rewardDescription          String?
+  rewardKind                 String?
+  rewardAmount               Int?
+  rewardDeliveryEstimate     String?
   rewardDeliveryDaysAfterEnd Int?
-  rewardRequiresShipping Boolean         @default(false)
-  rewardAddressRequired  Boolean         @default(false)
-  rewardCapacity         Int?
-  rewardPerUserLimit      Int?
-  rewardShippingCost      Int             @default(0)
-  rewardPickupInstructions String?
-  amount                 Int
-  fulfillmentStatus      String          @default("pending_preparation")
-  privacyMode            String          @default("anonymous") // public | display_name | anonymous
-  hideAmount             Boolean         @default(false)
-  publicDisplayName      String?
-  recipientName          String?
-  recipientPhone         String?
-  shippingProvince       String?
-  shippingCity           String?
-  shippingAddress        String?
-  postalCode             String?
-  trackingCode           String?
-  carrier                String?
-  fulfillmentNote        String?
-  fulfilledAt            DateTime?
-  createdAt              DateTime        @default(now())
-  updatedAt              DateTime        @updatedAt
+  rewardRequiresShipping     Boolean         @default(false)
+  rewardAddressRequired      Boolean         @default(false)
+  rewardCapacity             Int?
+  rewardPerUserLimit         Int?
+  rewardShippingCost         Int             @default(0)
+  rewardPickupInstructions   String?
+  amount                     Int
+  fulfillmentStatus          String          @default("pending_preparation")
+  privacyMode                String          @default("anonymous") // public | display_name | anonymous
+  hideAmount                 Boolean         @default(false)
+  publicDisplayName          String?
+  recipientName              String?
+  recipientPhone             String?
+  shippingProvince           String?
+  shippingCity               String?
+  shippingAddress            String?
+  postalCode                 String?
+  trackingCode               String?
+  carrier                    String?
+  fulfillmentNote            String?
+  fulfilledAt                DateTime?
+  createdAt                  DateTime        @default(now())
+  updatedAt                  DateTime        @updatedAt
 
   @@index([campaignId, fulfillmentStatus])
   @@index([userId, createdAt])
@@ -1016,31 +1055,31 @@ model CampaignOrder {
 }
 
 model CampaignSettlement {
-  id             String    @id @default(cuid())
-  campaignId     String    @unique
-  campaign       Campaign  @relation(fields: [campaignId], references: [id], onDelete: Restrict)
-  status         String    @default("pending") // pending | eligible | processing | settled | recovery_due | refunding | refunded | rejected
-  grossAmount    Int       @default(0)
-  feeAmount      Int       @default(0)
-  netAmount              Int       @default(0)
-  shippingAmount         Int       @default(0)
-  payoutAmount           Int       @default(0)
-  refundedAmount         Int       @default(0)
-  refundedShippingAmount Int       @default(0)
-  paidAmount             Int       @default(0)
-  recoveryAmount         Int       @default(0)
-  payoutAccountId        String?
-  payoutAccount          PayoutAccount? @relation(fields: [payoutAccountId], references: [id], onDelete: SetNull)
-  destinationIban        String?
+  id                       String         @id @default(cuid())
+  campaignId               String         @unique
+  campaign                 Campaign       @relation(fields: [campaignId], references: [id], onDelete: Restrict)
+  status                   String         @default("pending") // pending | eligible | processing | settled | recovery_due | refunding | refunded | rejected
+  grossAmount              Int            @default(0)
+  feeAmount                Int            @default(0)
+  netAmount                Int            @default(0)
+  shippingAmount           Int            @default(0)
+  payoutAmount             Int            @default(0)
+  refundedAmount           Int            @default(0)
+  refundedShippingAmount   Int            @default(0)
+  paidAmount               Int            @default(0)
+  recoveryAmount           Int            @default(0)
+  payoutAccountId          String?
+  payoutAccount            PayoutAccount? @relation(fields: [payoutAccountId], references: [id], onDelete: SetNull)
+  destinationIban          String?
   destinationAccountHolder String?
-  payoutReference        String?
-  paidByAdminId          String?
-  eligibleAt     DateTime?
-  processedAt    DateTime?
-  settledAt      DateTime?
-  metadata       Json?
-  createdAt      DateTime  @default(now())
-  updatedAt      DateTime  @updatedAt
+  payoutReference          String?
+  paidByAdminId            String?
+  eligibleAt               DateTime?
+  processedAt              DateTime?
+  settledAt                DateTime?
+  metadata                 Json?
+  createdAt                DateTime       @default(now())
+  updatedAt                DateTime       @updatedAt
 
   @@index([status, eligibleAt])
   @@index([payoutAccountId])
@@ -1048,20 +1087,20 @@ model CampaignSettlement {
 }
 
 model CampaignStopRequest {
-  id             String    @id @default(cuid())
-  campaignId     String
-  campaign       Campaign  @relation(fields: [campaignId], references: [id], onDelete: Cascade)
-  requestedById  String?
-  requestedBy    User?     @relation(fields: [requestedById], references: [id], onDelete: SetNull)
-  reason         String
-  status         String    @default("pending") // pending | approved | rejected | canceled
+  id                      String    @id @default(cuid())
+  campaignId              String
+  campaign                Campaign  @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  requestedById           String?
+  requestedBy             User?     @relation(fields: [requestedById], references: [id], onDelete: SetNull)
+  reason                  String
+  status                  String    @default("pending") // pending | approved | rejected | canceled
   refundDecision          String    @default("review") // review | refund_all | settle_collected
   previousLifecycleStatus String?
   previousPaymentEnabled  Boolean?
   adminNote               String?
-  reviewedAt     DateTime?
-  createdAt      DateTime  @default(now())
-  updatedAt      DateTime  @updatedAt
+  reviewedAt              DateTime?
+  createdAt               DateTime  @default(now())
+  updatedAt               DateTime  @updatedAt
 
   @@index([campaignId, status])
   @@index([status, createdAt])
@@ -1138,29 +1177,29 @@ model CampaignUpdate {
 // ─── Payments (extensible gateway registry; demo payments remain test-effective) ───
 
 model Payment {
-  id             String        @id @default(cuid())
-  orderCode      String        @unique
+  id             String         @id @default(cuid())
+  orderCode      String         @unique
   title          String
   description    String?
   amount         Int
-  currency       String        @default("IRT")
-  status         PaymentStatus @default(created)
-  method         PaymentMethod @default(mock_gateway)
+  currency       String         @default("IRT")
+  status         PaymentStatus  @default(created)
+  method         PaymentMethod  @default(mock_gateway)
   purpose        PaymentPurpose @default(need_support)
-  mock           Boolean       @default(true)
+  mock           Boolean        @default(true)
   gatewayRef     String?
-  idempotencyKey String?       @unique
+  idempotencyKey String?        @unique
 
   userId             String?
-  user               User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
+  user               User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
   billingWorkspaceId String?
-  billingWorkspace   Workspace?  @relation("PaymentBillingWorkspace", fields: [billingWorkspaceId], references: [id], onDelete: SetNull)
-  campaignId String?
-  campaign   Campaign?       @relation(fields: [campaignId], references: [id], onDelete: Restrict)
-  needId     String?
-  need       Need?           @relation(fields: [needId], references: [id], onDelete: Restrict)
-  gatewayId  String?
-  gateway    PaymentGateway? @relation(fields: [gatewayId], references: [id], onDelete: SetNull)
+  billingWorkspace   Workspace?      @relation("PaymentBillingWorkspace", fields: [billingWorkspaceId], references: [id], onDelete: SetNull)
+  campaignId         String?
+  campaign           Campaign?       @relation(fields: [campaignId], references: [id], onDelete: Restrict)
+  needId             String?
+  need               Need?           @relation(fields: [needId], references: [id], onDelete: Restrict)
+  gatewayId          String?
+  gateway            PaymentGateway? @relation(fields: [gatewayId], references: [id], onDelete: SetNull)
 
   metadata     Json?
   verifiedAt   DateTime?
@@ -1170,14 +1209,14 @@ model Payment {
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 
-  campaignOrder        CampaignOrder?
-  promotionOrder       PromotionOrder?
-  subscriptionPayment  SubscriptionPayment?
-  b2bPurchase          B2BPurchase?
-  allocations          PaymentAllocation[]
-  walletTransactions WalletTransaction[]
-  walletReservation  WalletReservation?
-  gatewayEvents      PaymentGatewayEvent[]
+  campaignOrder       CampaignOrder?
+  promotionOrder      PromotionOrder?
+  subscriptionPayment SubscriptionPayment?
+  b2bPurchase         B2BPurchase?
+  allocations         PaymentAllocation[]
+  walletTransactions  WalletTransaction[]
+  walletReservation   WalletReservation?
+  gatewayEvents       PaymentGatewayEvent[]
 
   @@index([status])
   @@index([campaignId, status])
@@ -1187,12 +1226,10 @@ model Payment {
   @@map("payments")
 }
 
-
-
 model PaymentGatewayEvent {
-  id                String   @id @default(cuid())
+  id                String    @id @default(cuid())
   paymentId         String
-  payment           Payment  @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  payment           Payment   @relation(fields: [paymentId], references: [id], onDelete: Cascade)
   provider          String
   eventKey          String
   outcome           String
@@ -1200,7 +1237,7 @@ model PaymentGatewayEvent {
   clientIp          String?
   deviceFingerprint String?
   processedAt       DateTime?
-  createdAt         DateTime @default(now())
+  createdAt         DateTime  @default(now())
 
   @@unique([provider, eventKey])
   @@index([paymentId, createdAt])
@@ -1219,7 +1256,6 @@ model PaymentAllocation {
   @@index([paymentId])
   @@map("payment_allocations")
 }
-
 
 // ─── Revenue engine ──────────────────────────────────────────────────────────
 
@@ -1245,27 +1281,27 @@ model PromotionPackage {
 }
 
 model PromotionOrder {
-  id              String          @id @default(cuid())
+  id              String           @id @default(cuid())
   workspaceId     String
-  workspace       Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  workspace       Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
   productId       String
-  product         Product         @relation(fields: [productId], references: [id], onDelete: Restrict)
+  product         Product          @relation(fields: [productId], references: [id], onDelete: Restrict)
   packageId       String
   package         PromotionPackage @relation(fields: [packageId], references: [id], onDelete: Restrict)
-  paymentId       String?         @unique
-  payment         Payment?        @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+  paymentId       String?          @unique
+  payment         Payment?         @relation(fields: [paymentId], references: [id], onDelete: SetNull)
   createdByUserId String
-  createdBy       User            @relation("PromotionOrderCreatedBy", fields: [createdByUserId], references: [id], onDelete: Restrict)
-  status          PromotionStatus @default(draft)
+  createdBy       User             @relation("PromotionOrderCreatedBy", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  status          PromotionStatus  @default(draft)
   price           Int
-  currency        String          @default("IRT")
+  currency        String           @default("IRT")
   startAt         DateTime?
   endAt           DateTime?
-  impressions     Int             @default(0)
-  clicks          Int             @default(0)
+  impressions     Int              @default(0)
+  clicks          Int              @default(0)
   metadata        Json?
-  createdAt       DateTime        @default(now())
-  updatedAt       DateTime        @updatedAt
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
 
   @@index([workspaceId, status, createdAt])
   @@index([productId, status, startAt, endAt])
@@ -1365,19 +1401,19 @@ model B2BPurchase {
 }
 
 model AnalyticsEvent {
-  id           String    @id @default(cuid())
-  workspaceId  String?
-  workspace    Workspace? @relation(fields: [workspaceId], references: [id], onDelete: SetNull)
-  actorUserId  String?
-  actor        User?      @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
-  eventType    String
-  entityType   String?
-  entityId     String?
-  entitySlug   String?
-  source       String?
-  sessionKey   String?
-  metadata     Json?
-  createdAt    DateTime   @default(now())
+  id          String     @id @default(cuid())
+  workspaceId String?
+  workspace   Workspace? @relation(fields: [workspaceId], references: [id], onDelete: SetNull)
+  actorUserId String?
+  actor       User?      @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+  eventType   String
+  entityType  String?
+  entityId    String?
+  entitySlug  String?
+  source      String?
+  sessionKey  String?
+  metadata    Json?
+  createdAt   DateTime   @default(now())
 
   @@index([workspaceId, eventType, createdAt])
   @@index([entityType, entityId, eventType, createdAt])
@@ -1437,7 +1473,9 @@ model AdminUser {
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 
-  auditLogs AdminAuditLog[]
+  auditLogs              AdminAuditLog[]
+  passwordResetRequests  PasswordResetRequest[] @relation("AdminPasswordResetRequests")
+  passwordHistoryChanges PasswordHistory[]      @relation("AdminPasswordHistoryChanges")
 
   @@map("admin_users")
 }
@@ -1552,22 +1590,22 @@ model CronRun {
 // quota mutation below is durable and auditable in PostgreSQL.
 
 model MediaUploadSession {
-  id              String   @id
+  id              String    @id
   userId          String
-  user            User     @relation(fields: [userId], references: [id], onDelete: Restrict)
-  pathname        String   @unique
+  user            User      @relation(fields: [userId], references: [id], onDelete: Restrict)
+  pathname        String    @unique
   originalName    String
   mimeType        String
   expectedBytes   Int
   metadata        Json
-  status          String   @default("reserved")
+  status          String    @default("reserved")
   blobUrl         String?
   blobContentType String?
   result          Json?
   errorCode       String?
   errorMessage    String?
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
   expiresAt       DateTime
   uploadedAt      DateTime?
   queuedAt        DateTime?
@@ -1576,9 +1614,9 @@ model MediaUploadSession {
   rejectedAt      DateTime?
   failedAt        DateTime?
 
-  quotaLedger  MediaQuotaLedger?
+  quotaLedger   MediaQuotaLedger?
   processingJob MediaProcessingJob?
-  mediaAsset   MediaAsset?
+  mediaAsset    MediaAsset?
 
   @@index([userId, createdAt])
   @@index([status, updatedAt])
@@ -1587,20 +1625,20 @@ model MediaUploadSession {
 }
 
 model MediaQuotaLedger {
-  id             String   @id @default(cuid())
-  reservationKey String   @unique
-  sessionId      String?  @unique
+  id             String              @id @default(cuid())
+  reservationKey String              @unique
+  sessionId      String?             @unique
   session        MediaUploadSession? @relation(fields: [sessionId], references: [id], onDelete: Cascade)
   userId         String
-  user           User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+  user           User                @relation(fields: [userId], references: [id], onDelete: Restrict)
   ipHash         String
   reservedBytes  Int
-  committedBytes Int      @default(0)
-  status         String   @default("reserved")
-  createdAt      DateTime @default(now())
+  committedBytes Int                 @default(0)
+  status         String              @default("reserved")
+  createdAt      DateTime            @default(now())
   committedAt    DateTime?
   releasedAt     DateTime?
-  updatedAt      DateTime @updatedAt
+  updatedAt      DateTime            @updatedAt
 
   @@index([userId, status, createdAt])
   @@index([ipHash, status, createdAt])
@@ -1609,15 +1647,15 @@ model MediaQuotaLedger {
 }
 
 model MediaProcessingJob {
-  id          String   @id @default(cuid())
-  sessionId   String   @unique
+  id          String             @id @default(cuid())
+  sessionId   String             @unique
   session     MediaUploadSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
   userId      String
-  user        User     @relation(fields: [userId], references: [id], onDelete: Restrict)
-  status      String   @default("queued")
-  attempts    Int      @default(0)
-  maxAttempts Int      @default(3)
-  runAt       DateTime @default(now())
+  user        User               @relation(fields: [userId], references: [id], onDelete: Restrict)
+  status      String             @default("queued")
+  attempts    Int                @default(0)
+  maxAttempts Int                @default(3)
+  runAt       DateTime           @default(now())
   lockedAt    DateTime?
   lockedBy    String?
   startedAt   DateTime?
@@ -1625,8 +1663,8 @@ model MediaProcessingJob {
   durationMs  Int?
   lastError   String?
   result      Json?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
 
   @@index([status, runAt, createdAt])
   @@index([lockedAt])
@@ -1635,20 +1673,20 @@ model MediaProcessingJob {
 }
 
 model MediaAsset {
-  id               String   @id
-  uploadSessionId  String?  @unique
+  id               String              @id
+  uploadSessionId  String?             @unique
   uploadSession    MediaUploadSession? @relation(fields: [uploadSessionId], references: [id], onDelete: SetNull)
   uploaderUserId   String?
-  uploader         User?      @relation(fields: [uploaderUserId], references: [id], onDelete: SetNull)
+  uploader         User?               @relation(fields: [uploaderUserId], references: [id], onDelete: SetNull)
   workspaceId      String?
-  workspace        Workspace? @relation(fields: [workspaceId], references: [id], onDelete: SetNull)
+  workspace        Workspace?          @relation(fields: [workspaceId], references: [id], onDelete: SetNull)
   ownerType        String
   ownerId          String
   assetType        String
   usageContext     String
   storageProvider  String
   storageAccess    String
-  pathname         String   @unique
+  pathname         String              @unique
   url              String
   publicUrl        String?
   posterUrl        String?
@@ -1662,17 +1700,17 @@ model MediaAsset {
   width            Int?
   height           Int?
   durationSeconds  Float?
-  status           String   @default("pending_review")
-  reviewStatus     String   @default("pending_review")
-  riskLevel        String   @default("low")
-  publicVisibility String   @default("hidden")
-  reportCount      Int      @default(0)
+  status           String              @default("pending_review")
+  reviewStatus     String              @default("pending_review")
+  riskLevel        String              @default("low")
+  publicVisibility String              @default("hidden")
+  reportCount      Int                 @default(0)
   rejectionReason  String?
   retentionUntil   DateTime?
   deletedAt        DateTime?
   metadata         Json?
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
 
   @@index([ownerType, ownerId])
   @@index([workspaceId, createdAt])
@@ -1684,22 +1722,22 @@ model MediaAsset {
 }
 
 model MediaRuntimeConfig {
-  key                      String   @id @default("uploads")
-  uploadsEnabled           Boolean  @default(true)
-  imagesEnabled            Boolean  @default(true)
-  videosEnabled            Boolean  @default(false)
-  pdfEnabled               Boolean  @default(false)
-  gifEnabled               Boolean  @default(false)
-  maxImageBytes            Int      @default(6291456)
-  maxVideoBytes            Int      @default(83886080)
-  dailySystemBytes         BigInt   @default(21474836480)
-  dailySystemFiles         Int      @default(10000)
-  privateIncomingMaxBytes  BigInt   @default(53687091200)
-  publicStorageMaxBytes    BigInt   @default(107374182400)
-  newAccountDailyFiles     Int      @default(5)
-  updatedByAdminId         String?
-  createdAt                DateTime @default(now())
-  updatedAt                DateTime @updatedAt
+  key                     String   @id @default("uploads")
+  uploadsEnabled          Boolean  @default(true)
+  imagesEnabled           Boolean  @default(true)
+  videosEnabled           Boolean  @default(false)
+  pdfEnabled              Boolean  @default(false)
+  gifEnabled              Boolean  @default(false)
+  maxImageBytes           Int      @default(6291456)
+  maxVideoBytes           Int      @default(83886080)
+  dailySystemBytes        BigInt   @default(21474836480)
+  dailySystemFiles        Int      @default(10000)
+  privateIncomingMaxBytes BigInt   @default(53687091200)
+  publicStorageMaxBytes   BigInt   @default(107374182400)
+  newAccountDailyFiles    Int      @default(5)
+  updatedByAdminId        String?
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
 
   @@map("media_runtime_config")
 }

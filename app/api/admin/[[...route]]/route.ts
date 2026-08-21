@@ -19,7 +19,8 @@ import { executeCampaignSettlementProcess, executeCampaignStopReview } from "@/l
 import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
 import { getAdminCoreEntity, listAdminCoreEntity } from "@/lib/admin/core-entity-query";
 import { mergeUserAccounts } from "@/lib/auth/account-merge";
-import { setUserPassword } from "@/lib/auth/user-password";
+import { validatePasswordPolicy } from "@/lib/auth/password-policy";
+import { resetUserPasswordByAdmin } from "@/lib/auth/admin-password-reset";
 import { dbCreateNotification } from "@/lib/data/notifications";
 import { writeAdminAudit } from "@/lib/admin/audit-service";
 import { parseAdminListQuery } from "@/lib/admin/list-query";
@@ -651,6 +652,11 @@ async function handlePOST(req: Request) {
   const parts = routeParts(req);
   const [slug, id] = parts;
 
+  if (slug === "users" && id && parts[2] === "password") {
+    const resetLimit = await consumeRateLimit({ namespace: "admin-user-password-reset", identifier: session.adminId, limit: 20, windowSeconds: 60 * 60 });
+    if (!resetLimit.allowed) return rateLimitResponse(resetLimit.retryAfter, "تعداد بازنشانی رمز زیاد است. یک ساعت بعد دوباره تلاش کنید.");
+  }
+
   if (slug === "upload") {
     const guard = checkSlugAccess(session, "media", "create");
     if (guard !== true) return forbidden(guard);
@@ -684,15 +690,25 @@ async function handlePOST(req: Request) {
       });
     }
     const body = await req.json().catch(() => ({})) as Record<string, unknown>;
+    const mode = body.mode === "manual" ? "manual" : "temporary";
+    if (mode === "manual" && !isSuperAdmin(session) && !hasPermission(session, "users.password.manual")) {
+      return forbidden({
+        error: "برای تعیین رمز دستی مجوز اختصاصی لازم است.",
+        required: ["users.password.manual"],
+        role: session.role,
+      });
+    }
     const password = body.password;
     const confirmation = String(body.confirmPassword ?? "");
     const reason = String(body.reason ?? "").trim().slice(0, 1200);
-    if (typeof password !== "string" || password !== confirmation) {
-      return json({ status: "error", error_code: "PASSWORD_CONFIRMATION_MISMATCH", error: "تکرار رمز عبور با رمز جدید یکسان نیست." }, { status: 400 });
+    if (mode === "manual") {
+      const validation = validatePasswordPolicy(password);
+      if (!validation.ok) return json({ status: "error", error_code: "USER_PASSWORD_INVALID", error: validation.message }, { status: 400 });
+      if (validation.password !== confirmation.normalize("NFKC")) {
+        return json({ status: "error", error_code: "PASSWORD_CONFIRMATION_MISMATCH", error: "تکرار رمز عبور با رمز جدید یکسان نیست." }, { status: 400 });
+      }
     }
-    if (!reason) {
-      return json({ status: "error", error_code: "PASSWORD_RESET_REASON_REQUIRED", error: "دلیل تغییر رمز را ثبت کن تا در Audit قابل پیگیری باشد." }, { status: 400 });
-    }
+    if (!reason) return json({ status: "error", error_code: "PASSWORD_RESET_REASON_REQUIRED", error: "دلیل بازنشانی رمز را ثبت کنید تا در Audit قابل پیگیری باشد." }, { status: 400 });
 
     const beforeUser = await prisma.user.findUnique({
       where: { id },
@@ -701,18 +717,16 @@ async function handlePOST(req: Request) {
     if (!beforeUser) return json({ status: "error", error_code: "USER_NOT_FOUND", error: "کاربر پیدا نشد." }, { status: 404 });
 
     try {
-      const result = await setUserPassword(id, password);
-      if (!result.ok) {
-        return json({ status: "error", error_code: "USER_PASSWORD_INVALID", error: result.message }, { status: 400 });
-      }
+      const result = await resetUserPasswordByAdmin({ userId: id, adminId: session.adminId, mode, password, reason });
+      if (!result.ok) return json({ status: "error", error_code: "USER_PASSWORD_RESET_INVALID", error: result.message }, { status: result.status });
       await writeAdminAudit(
         { actorAdminId: session.adminId, actorEmail: session.email, ipAddress: getClientIp(req), userAgent: req.headers.get("user-agent") ?? undefined },
         {
           actionType: "user_password_reset",
           targetEntity: "users",
           targetId: id,
-          before: { passwordConfigured: true },
-          after: { passwordConfigured: true, sessionsRevoked: true, changedAt: result.changedAt.toISOString() },
+          before: { passwordConfigured: Boolean(beforeUser), mustChangePassword: false },
+          after: { passwordConfigured: true, sessionsRevoked: true, mustChangePassword: mode === "temporary", method: mode, expiresAt: result.expiresAt?.toISOString() ?? null, changedAt: result.changedAt.toISOString() },
           reason,
         },
       );
@@ -720,14 +734,14 @@ async function handlePOST(req: Request) {
         userId: id,
         type: "security_password_changed",
         title: "رمز عبور حساب تغییر کرد",
-        body: "رمز عبور حسابت توسط مدیریت تغییر کرد و نشست‌های قبلی برای امنیت بیشتر بسته شدند.",
+        body: mode === "temporary" ? "یک رمز موقت برای حسابت تنظیم شد. پس از ورود، باید آن را با رمز دائمی جایگزین کنی." : "رمز عبور حسابت توسط مدیریت تغییر کرد و نشست‌های قبلی برای امنیت بیشتر بسته شدند.",
         targetHref: "/me?view=account",
       }).catch(() => undefined);
       return json({
         request_id: crypto.randomUUID(),
         status: "ok",
-        message: "رمز عبور کاربر تغییر کرد و نشست‌های قبلی بسته شدند.",
-        data: { changedAt: result.changedAt.toISOString(), sessionsRevoked: true },
+        message: mode === "temporary" ? "رمز موقت ساخته شد و نشست‌های قبلی بسته شدند." : "رمز عبور کاربر تغییر کرد و نشست‌های قبلی بسته شدند.",
+        data: { changedAt: result.changedAt.toISOString(), sessionsRevoked: true, method: mode, mustChangePassword: mode === "temporary", expiresAt: result.expiresAt?.toISOString() ?? null, temporaryPassword: result.temporaryPassword ?? null, requestId: result.requestId },
       });
     } catch (error) {
       console.error("[admin:user-password-reset] failed", { userId: id, error });
@@ -1551,4 +1565,3 @@ export async function DELETE(req: Request) {
     return adminRequestFailure(req, error);
   }
 }
-
