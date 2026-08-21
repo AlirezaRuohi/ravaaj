@@ -1,6 +1,8 @@
 import type { MetadataRoute } from "next";
 
-const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://rawag.ir").replace(/\/$/, "");
+const SITE_URL = (
+  process.env.NEXT_PUBLIC_SITE_URL || "https://rawag.ir"
+).replace(/\/$/, "");
 
 export default function robots(): MetadataRoute.Robots {
   return {
@@ -12,9 +14,15 @@ export default function robots(): MetadataRoute.Robots {
         "/ravaj-ops/",
         "/api/",
         "/auth/",
+        "/auth2/",
         "/dashboard/",
+        "/me/",
+        "/complete-profile/",
         "/payment/",
         "/search",
+        "/copy-code",
+        "/test-500",
+        "/offline",
       ],
     },
     sitemap: `${SITE_URL}/sitemap.xml`,
