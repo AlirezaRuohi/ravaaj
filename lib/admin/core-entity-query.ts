@@ -38,6 +38,13 @@ function iso(value: Date | null | undefined) {
   return value?.toISOString() ?? null;
 }
 
+function isMissingAdminLinkColumn(error: unknown) {
+  if (typeof error !== "object" || error === null) return false;
+  const code = "code" in error ? String((error as { code?: unknown }).code ?? "") : "";
+  const message = "message" in error ? String((error as { message?: unknown }).message ?? "") : "";
+  return code === "P2022" && /admin_users|userId|adminAccount/i.test(message);
+}
+
 function maskedIban(value: unknown) {
   const iban = String(value ?? "").replace(/\s+/g, "").toUpperCase();
   if (!iban) return "";
@@ -77,10 +84,25 @@ async function userPage(options: QueryOptions): Promise<AdminCorePage> {
     ...(options.status && options.status !== "all" ? { status: options.status } : {}),
     ...(options.risk && options.risk !== "all" ? { riskLevel: options.risk as never } : {}),
   };
-  const [rows, total] = await Promise.all([
-    prisma.user.findMany({ where: { ...where, adminAccount: null }, orderBy: { updatedAt: "desc" }, skip, take: options.pageSize, include: { walletAccount: true } }),
-    prisma.user.count({ where: { ...where, adminAccount: null } }),
-  ]);
+  async function loadUsers(withAdminFilter: boolean) {
+    const userWhere = withAdminFilter ? { ...where, adminAccount: null } : where;
+    return Promise.all([
+      prisma.user.findMany({ where: userWhere, orderBy: { updatedAt: "desc" }, skip, take: options.pageSize, include: { walletAccount: true } }),
+      prisma.user.count({ where: userWhere }),
+    ]);
+  }
+
+  let rows: Awaited<ReturnType<typeof loadUsers>>[0];
+  let total: Awaited<ReturnType<typeof loadUsers>>[1];
+  try {
+    [rows, total] = await loadUsers(true);
+  } catch (error) {
+    if (!isMissingAdminLinkColumn(error)) throw error;
+    // Older production databases may not have the User↔AdminUser link yet.
+    // Keep the users page available until the migration is deployed; new
+    // promotions remain disabled by the admin API until that schema exists.
+    [rows, total] = await loadUsers(false);
+  }
   const ids = rows.map((row) => row.id);
   const profiles = ids.length
     ? await prisma.adminRecord.findMany({ where: { entity: "userAdminProfiles", recordId: { in: ids } } })
