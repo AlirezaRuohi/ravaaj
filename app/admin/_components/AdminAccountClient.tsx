@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { CheckCircle2, Clock3, KeyRound, Laptop, LogOut, Monitor, RefreshCw, Save, ShieldCheck, Smartphone, XCircle } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { CheckCircle2, Clock3, KeyRound, Laptop, LogOut, Mail, Monitor, RefreshCw, Save, ShieldAlert, ShieldCheck, Smartphone, UserRound, XCircle } from "lucide-react";
 import { AdminToast, Badge, Button, Card, PageHeader } from "./AdminPrimitives";
 
 type AdminAccount = { name?: string; email: string; role: string; mustChangePassword?: boolean };
@@ -9,6 +9,7 @@ type AdminSessionRow = {
   id: string; ipAddress: string | null; userAgent: string | null; createdAt: string; lastSeenAt: string;
   expiresAt: string; revokedAt: string | null; revokedReason: string | null; active: boolean; current: boolean;
 };
+type AccountSection = "profile" | "security" | "sessions";
 
 function formatDate(value: string | null) {
   if (!value) return "—";
@@ -41,6 +42,7 @@ export function AdminAccountClient({ admin }: { admin: AdminAccount }) {
   const [sessionsError, setSessionsError] = useState<string | null>(null);
   const [storageAvailable, setStorageAvailable] = useState(true);
   const [revokingId, setRevokingId] = useState<string | null>(null);
+  const [activeSection, setActiveSection] = useState<AccountSection>("profile");
 
   const closeMessage = useCallback(() => setMessage(null), []);
   const loadSessions = useCallback(async () => {
@@ -90,24 +92,58 @@ export function AdminAccountClient({ admin }: { admin: AdminAccount }) {
 
   const activeSessions = useMemo(() => sessions.filter((session) => session.active), [sessions]);
   const inactiveSessions = useMemo(() => sessions.filter((session) => !session.active), [sessions]);
+  const accountTabs: Array<{ id: AccountSection; label: string; description: string; icon: typeof UserRound }> = [
+    { id: "profile", label: "پروفایل", description: "نام و ایمیل ورود", icon: UserRound },
+    { id: "security", label: "امنیت", description: "تغییر رمز عبور", icon: ShieldAlert },
+    { id: "sessions", label: "نشست‌ها", description: `${activeSessions.length} نشست فعال`, icon: Clock3 },
+  ];
+
   return <div dir="rtl" className="space-y-5">
-    <PageHeader title="حساب ادمین" description="نام، ایمیل و رمز ورود حساب خودت را مدیریت کن." badge={admin.role} />
-    {admin.mustChangePassword ? <div role="alert" className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-black text-amber-800">برای فعال‌شدن دسترسی پنل، رمز اولیه را همین حالا تغییر بده.</div> : null}
+    <PageHeader title="حساب ادمین" description="مشخصات، امنیت و نشست‌های ورود حساب مدیریتی را از یک جای مشخص کنترل کن." badge={admin.role} />
+    {admin.mustChangePassword ? <div role="alert" className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-black text-amber-800"><ShieldAlert className="mt-0.5 h-5 w-5 shrink-0" />برای فعال‌شدن دسترسی پنل، رمز اولیه را همین حالا تغییر بده.</div> : null}
     <AdminToast message={message} onClose={closeMessage} />
-    <Card className="max-w-2xl p-5">
-      <div className="flex items-center gap-3"><span className="grid h-11 w-11 place-items-center rounded-xl bg-violet-50 text-violet-700"><ShieldCheck className="h-5 w-5" /></span><div><p className="font-black text-slate-950">{name || email}</p><p dir="ltr" className="text-xs font-bold text-slate-400">{email}</p></div></div>
-      <div className="mt-5 grid gap-4 sm:grid-cols-2"><label><span className="mb-1.5 block text-xs font-black text-slate-600">نام نمایشی</span><input className="admin-input" value={name} onChange={(event) => setName(event.target.value)} /></label><label><span className="mb-1.5 block text-xs font-black text-slate-600">ایمیل ورود</span><input className="admin-input" dir="ltr" type="email" value={email} onChange={(event) => setEmail(event.target.value)} /></label></div>
-      <div className="mt-3 flex justify-end"><Button onClick={() => void saveProfile()} disabled={saving || !name.trim() || !email.trim()}><Save className="h-4 w-4" />ذخیره مشخصات</Button></div><div className="my-6 border-t border-slate-100" />
-      <div className="grid gap-4 sm:grid-cols-2"><label><span className="mb-1.5 block text-xs font-black text-slate-600">رمز جدید</span><div className="relative"><KeyRound className="pointer-events-none absolute left-3 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" /><input className="admin-input text-right !pl-10" dir="rtl" type="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="حداقل ۸ کاراکتر، شامل حرف و عدد" /></div></label><label><span className="mb-1.5 block text-xs font-black text-slate-600">تکرار رمز جدید</span><input className="admin-input text-right" dir="rtl" type="password" autoComplete="new-password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} /></label></div>
-      <div className="mt-5 flex justify-end"><Button onClick={() => void submit()} disabled={saving || !password || !confirmPassword}>{saving ? "در حال ذخیره…" : "تغییر رمز ورود"}</Button></div>
-    </Card>
-    <Card className="p-5">
-      <div className="flex flex-wrap items-start justify-between gap-3"><div><div className="flex items-center gap-2"><Clock3 className="h-5 w-5 text-violet-700" /><h2 className="text-lg font-black text-slate-950">نشست‌های ورود</h2></div><p className="mt-1 text-sm font-bold text-slate-500">دستگاه‌هایی که با حساب ادمین وارد شده‌اند را بررسی و نشست‌های دیگر را قطع کن.</p></div><Button type="button" variant="secondary" size="sm" onClick={() => void loadSessions()} disabled={sessionsLoading}><RefreshCw className={sessionsLoading ? "h-4 w-4 animate-spin" : "h-4 w-4"} />به‌روزرسانی</Button></div>
-      <div className="mt-5 grid gap-3 sm:grid-cols-3"><div className="rounded-xl border border-emerald-100 bg-emerald-50/60 p-3"><p className="text-xs font-black text-emerald-700">فعال</p><p className="mt-1 text-2xl font-black tabular-nums text-emerald-900">{activeSessions.length}</p></div><div className="rounded-xl border border-slate-200 bg-slate-50 p-3"><p className="text-xs font-black text-slate-600">غیرفعال</p><p className="mt-1 text-2xl font-black tabular-nums text-slate-900">{inactiveSessions.length}</p></div><div className="rounded-xl border border-violet-100 bg-violet-50/60 p-3"><p className="text-xs font-black text-violet-700">مجموع ثبت‌شده</p><p className="mt-1 text-2xl font-black tabular-nums text-violet-900">{sessions.length}</p></div></div>
-      {sessionsError ? <div role="alert" className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-bold text-rose-800">{sessionsError}</div> : null}{!storageAvailable && !sessionsError ? <div role="status" className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-bold text-amber-800">تاریخچه نشست‌ها هنوز روی سرور فعال نشده است.</div> : null}
-      {sessionsLoading ? <p className="mt-6 text-sm font-bold text-slate-500">در حال دریافت نشست‌ها…</p> : <div className="mt-6 space-y-6"><SessionList title="نشست‌های فعال" sessions={activeSessions} onRevoke={revokeSession} revokingId={revokingId} empty="نشست فعال دیگری ثبت نشده است." /><SessionList title="نشست‌های غیرفعال" sessions={inactiveSessions} empty="نشست غیرفعالی ثبت نشده است." /></div>}
-    </Card>
+
+    <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+      <div className="border-b border-slate-100 bg-slate-50/70 p-5 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-5">
+          <div className="flex min-w-0 items-center gap-4">
+            <div className="grid h-16 w-16 shrink-0 place-items-center rounded-2xl bg-violet-700 text-xl font-black text-white shadow-sm">{(name || email).trim().slice(0, 1).toUpperCase()}</div>
+            <div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><h2 className="truncate text-xl font-black text-slate-950">{name || email}</h2><Badge tone="violet">{admin.role}</Badge></div><p dir="ltr" className="mt-1 flex items-center gap-1.5 text-sm font-bold text-slate-500"><Mail className="h-4 w-4" />{email}</p></div>
+          </div>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3"><AccountStat label="فعال" value={activeSessions.length} tone="emerald" /><AccountStat label="غیرفعال" value={inactiveSessions.length} tone="slate" /><AccountStat label="کل نشست‌ها" value={sessions.length} tone="violet" /></div>
+        </div>
+      </div>
+      <nav aria-label="بخش‌های حساب ادمین" className="grid gap-2 p-2 sm:grid-cols-3">
+        {accountTabs.map((tab) => { const Icon = tab.icon; const selected = activeSection === tab.id; return <button key={tab.id} type="button" onClick={() => setActiveSection(tab.id)} aria-current={selected ? "page" : undefined} className={`flex min-h-14 items-center gap-3 rounded-xl px-4 py-2 text-right transition ${selected ? "bg-violet-700 text-white shadow-sm" : "bg-white text-slate-600 hover:bg-slate-50"}`}><Icon className="h-5 w-5 shrink-0" /><span><span className="block text-xs font-black">{tab.label}</span><span className={`mt-0.5 block text-[11px] font-bold ${selected ? "text-violet-100" : "text-slate-400"}`}>{tab.description}</span></span></button>; })}
+      </nav>
+    </section>
+
+    {activeSection === "profile" ? <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
+      <Card className="p-5 sm:p-6"><SectionHeading icon={<UserRound className="h-5 w-5" />} title="مشخصات حساب" description="اطلاعاتی که در پنل برای شناسایی شما نمایش داده می‌شود." /><div className="mt-5 grid gap-4 sm:grid-cols-2"><Field label="نام نمایشی"><input className="admin-input" value={name} onChange={(event) => setName(event.target.value)} /></Field><Field label="ایمیل ورود"><input className="admin-input" dir="ltr" type="email" value={email} onChange={(event) => setEmail(event.target.value)} /></Field></div><div className="mt-5 flex justify-end"><Button onClick={() => void saveProfile()} disabled={saving || !name.trim() || !email.trim()}><Save className="h-4 w-4" />ذخیره مشخصات</Button></div></Card>
+      <Card className="border-violet-100 bg-violet-50/40 p-5 sm:p-6"><SectionHeading icon={<ShieldCheck className="h-5 w-5" />} title="وضعیت حساب" description="سطح دسترسی فعلی شما در پنل." /><div className="mt-5 space-y-3"><InfoRow label="نقش پنل" value={admin.role} /><InfoRow label="وضعیت نشست فعلی" value="فعال" tone="emerald" /><InfoRow label="تاریخچه نشست" value={storageAvailable ? "در دسترس" : "در حال آماده‌سازی"} /></div></Card>
+    </div> : null}
+
+    {activeSection === "security" ? <Card className="max-w-3xl p-5 sm:p-6"><SectionHeading icon={<KeyRound className="h-5 w-5" />} title="تغییر رمز عبور" description="برای امنیت بیشتر، رمز جدیدی انتخاب کنید که فقط خودتان می‌دانید." /><div className="mt-5 grid gap-4 sm:grid-cols-2"><Field label="رمز جدید"><div className="relative"><KeyRound className="pointer-events-none absolute left-3 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" /><input className="admin-input text-right !pl-10" dir="rtl" type="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="حداقل ۸ کاراکتر، شامل حرف و عدد" /></div></Field><Field label="تکرار رمز جدید"><input className="admin-input text-right" dir="rtl" type="password" autoComplete="new-password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} /></Field></div><div className="mt-5 flex justify-end"><Button onClick={() => void submit()} disabled={saving || !password || !confirmPassword}>{saving ? "در حال ذخیره…" : "تغییر رمز ورود"}</Button></div></Card> : null}
+
+    {activeSection === "sessions" ? <Card className="p-5 sm:p-6"><div className="flex flex-wrap items-start justify-between gap-4"><SectionHeading icon={<Clock3 className="h-5 w-5" />} title="نشست‌های ورود" description="دستگاه‌های متصل به حساب را بررسی و نشست‌های مشکوک را قطع کن." /><Button type="button" variant="secondary" size="sm" onClick={() => void loadSessions()} disabled={sessionsLoading}><RefreshCw className={sessionsLoading ? "h-4 w-4 animate-spin" : "h-4 w-4"} />به‌روزرسانی</Button></div>{sessionsError ? <div role="alert" className="mt-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-bold text-rose-800">{sessionsError}</div> : null}{!storageAvailable && !sessionsError ? <div role="status" className="mt-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-bold text-amber-800">تاریخچه نشست‌ها هنوز روی سرور فعال نشده است.</div> : null}{sessionsLoading ? <p className="mt-6 text-sm font-bold text-slate-500">در حال دریافت نشست‌ها…</p> : <div className="mt-6 space-y-6"><SessionList title="نشست‌های فعال" sessions={activeSessions} onRevoke={revokeSession} revokingId={revokingId} empty="نشست فعال دیگری ثبت نشده است." /><SessionList title="نشست‌های غیرفعال" sessions={inactiveSessions} empty="نشست غیرفعالی ثبت نشده است." /></div>}</Card> : null}
   </div>;
+}
+
+function AccountStat({ label, value, tone }: { label: string; value: number; tone: "emerald" | "slate" | "violet" }) {
+  const styles = { emerald: "border-emerald-100 bg-emerald-50 text-emerald-800", slate: "border-slate-200 bg-white text-slate-800", violet: "border-violet-100 bg-violet-50 text-violet-800" };
+  return <div className={`min-w-[76px] rounded-xl border px-3 py-2 text-center ${styles[tone]}`}><p className="text-[10px] font-black opacity-70">{label}</p><p className="mt-0.5 text-xl font-black tabular-nums">{value}</p></div>;
+}
+
+function SectionHeading({ icon, title, description }: { icon: ReactNode; title: string; description: string }) {
+  return <div className="flex items-start gap-3"><div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-violet-50 text-violet-700 ring-1 ring-violet-100">{icon}</div><div><h2 className="text-base font-black text-slate-950">{title}</h2><p className="mt-1 text-xs font-bold leading-6 text-slate-500">{description}</p></div></div>;
+}
+
+function Field({ label, children }: { label: string; children: ReactNode }) {
+  return <label className="block"><span className="mb-1.5 block text-xs font-black text-slate-600">{label}</span>{children}</label>;
+}
+
+function InfoRow({ label, value, tone = "slate" }: { label: string; value: string; tone?: "slate" | "emerald" }) {
+  return <div className="flex items-center justify-between gap-3 border-b border-violet-100/70 pb-3 text-sm last:border-0 last:pb-0"><span className="font-bold text-slate-500">{label}</span><span className={tone === "emerald" ? "font-black text-emerald-700" : "font-black text-slate-800"}>{value}</span></div>;
 }
 
 function SessionList({ title, sessions, empty, onRevoke, revokingId }: { title: string; sessions: AdminSessionRow[]; empty: string; onRevoke?: (session: AdminSessionRow) => void; revokingId?: string | null }) {

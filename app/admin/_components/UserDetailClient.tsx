@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowRight, Ban, CheckCircle2, CircleDollarSign, Copy, Edit3, Eye, EyeOff, FileText, KeyRound, MessageSquareText, RefreshCw, Save, ShieldAlert, Ticket, UserCog, XCircle } from "lucide-react";
-import { AdminToast, Badge, Button, Card, MetricCard, PageHeader, PermissionNotice, RiskBadge, StatusBadge, cn } from "./AdminPrimitives";
+import { Activity, ArrowRight, Ban, CheckCircle2, CircleDollarSign, Copy, Edit3, Eye, EyeOff, FileText, KeyRound, LayoutDashboard, MessageSquareText, RefreshCw, Save, ShieldAlert, Ticket, UserCog, XCircle } from "lucide-react";
+import { AdminToast, Badge, Button, Card, MetricCard, PageHeader, RiskBadge, StatusBadge, cn } from "./AdminPrimitives";
 import { formatMoney, getRisk, getStatus, type AnyRecord } from "../_lib/admin-config";
 import { DeleteUserDialog, UserFormFields, userToForm, type UserForm } from "./UserAdminClient";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
@@ -11,6 +11,14 @@ import { ActionHub } from "./ActionHub";
 import { validatePasswordPolicy } from "@/lib/auth/password-policy";
 
 type ToastMessage = { type: "ok" | "error" | "warning"; text: string } | null;
+type DetailTab = "overview" | "edit" | "security" | "activity";
+
+const DETAIL_TABS: Array<{ id: DetailTab; label: string; description: string; icon: typeof LayoutDashboard }> = [
+  { id: "overview", label: "خلاصه پرونده", description: "وضعیت و عملیات اصلی", icon: LayoutDashboard },
+  { id: "edit", label: "ویرایش اطلاعات", description: "مشخصات و دسترسی‌ها", icon: Edit3 },
+  { id: "security", label: "امنیت و محدودیت‌ها", description: "رمز عبور و کنترل حساب", icon: ShieldAlert },
+  { id: "activity", label: "فعالیت‌ها", description: "رکوردهای مرتبط کاربر", icon: Activity },
+];
 function asNumber(value: unknown) {
   const numeric = Number(String(value ?? "0").replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit))).replace(/[^\d-]/g, ""));
   return Number.isFinite(numeric) ? numeric : 0;
@@ -64,6 +72,7 @@ export function UserDetailClient({ id }: { id: string }) {
   const [passwordMode, setPasswordMode] = useState<"temporary" | "manual">("temporary");
   const [temporaryPassword, setTemporaryPassword] = useState("");
   const [canSetManualPassword, setCanSetManualPassword] = useState(false);
+  const [activeTab, setActiveTab] = useState<DetailTab>("overview");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -101,8 +110,14 @@ export function UserDetailClient({ id }: { id: string }) {
 
   useEffect(() => scheduleEffectTask(load), [load]);
   useEffect(() => scheduleEffectTask(() => {
-    if (window.location.hash === "#edit") setEditing(true);
-    if (window.location.hash === "#password") setPasswordOpen(true);
+    if (window.location.hash === "#edit") {
+      setEditing(true);
+      setActiveTab("edit");
+    }
+    if (window.location.hash === "#password") {
+      setPasswordOpen(true);
+      setActiveTab("security");
+    }
   }), []);
 
   const activity = useMemo(() => {
@@ -245,10 +260,33 @@ export function UserDetailClient({ id }: { id: string }) {
         description="پرونده کامل کاربر: اطلاعات حساب، محدودیت‌ها، فعالیت، کامنت‌ها، پرداخت‌ها، تیکت‌ها و Audit تغییرات."
         badge="User 360"
         parent={{ href: "/admin/users", label: "کاربران" }}
-        action={<div className="flex flex-wrap gap-2"><Link href="/admin/users" className="inline-flex h-10 items-center justify-center gap-2 rounded-2xl bg-white px-4 text-sm font-black text-slate-700 shadow-sm ring-1 ring-slate-200 transition hover:bg-slate-50"><ArrowRight className="h-4 w-4" />بازگشت</Link><Button variant="secondary" onClick={load}><RefreshCw className="h-4 w-4" />به‌روزرسانی</Button>{canResetPassword ? <Button variant="secondary" onClick={() => { setTemporaryPassword(""); setPasswordOpen(true); }}><KeyRound className="h-4 w-4" />تغییر رمز عبور</Button> : null}<Button onClick={() => setEditing((current) => !current)}><Edit3 className="h-4 w-4" />{editing ? "بستن ویرایش" : "ویرایش کاربر"}</Button></div>}
+        action={<div className="flex flex-wrap gap-2"><Link href="/admin/users" className="inline-flex h-10 items-center justify-center gap-2 rounded-2xl bg-white px-4 text-sm font-black text-slate-700 shadow-sm ring-1 ring-slate-200 transition hover:bg-slate-50"><ArrowRight className="h-4 w-4" />بازگشت</Link><Button variant="secondary" onClick={load}><RefreshCw className="h-4 w-4" />به‌روزرسانی</Button>{canResetPassword ? <Button variant="secondary" onClick={() => { setTemporaryPassword(""); setPasswordOpen(true); setActiveTab("security"); }}><KeyRound className="h-4 w-4" />تغییر رمز عبور</Button> : null}<Button onClick={() => { const nextEditing = !editing; setEditing(nextEditing); setActiveTab(nextEditing ? "edit" : "overview"); }}><Edit3 className="h-4 w-4" />{editing ? "بستن ویرایش" : "ویرایش کاربر"}</Button></div>}
       />
-      <PermissionNotice />
       <AdminToast message={message} onClose={() => setMessage(null)} />
+
+      <nav aria-label="بخش‌های پرونده کاربر" className="rounded-2xl border border-slate-200 bg-white p-2 shadow-sm">
+        <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+          {DETAIL_TABS.map((tab) => {
+            const Icon = tab.icon;
+            const selected = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => {
+                  setActiveTab(tab.id);
+                  if (tab.id === "edit") setEditing(true);
+                }}
+                aria-current={selected ? "page" : undefined}
+                className={cn("flex min-h-14 items-center gap-3 rounded-xl px-3 py-2 text-right transition", selected ? "bg-violet-700 text-white shadow-md shadow-violet-100" : "bg-slate-50 text-slate-600 hover:bg-slate-100")}
+              >
+                <Icon className="h-4 w-4 shrink-0" />
+                <span className="min-w-0"><span className="block text-xs font-black">{tab.label}</span><span className={cn("mt-0.5 block text-[10px] font-bold", selected ? "text-violet-100" : "text-slate-400")}>{tab.description}</span></span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
 
       <Card className="overflow-hidden">
         <div className="h-1 bg-violet-700" />
@@ -273,16 +311,16 @@ export function UserDetailClient({ id }: { id: string }) {
         </div>
       </Card>
 
-      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+      {activeTab === "overview" ? <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
         <MetricCard title="پرداخت‌ها" value={activity.payments.length} description="پرداخت درگاه و دستی" tone="emerald" icon={<CircleDollarSign className="h-5 w-5" />} />
         <MetricCard title="کامنت‌ها" value={activity.comments.length} description="کامنت‌های ثبت‌شده توسط کاربر" icon={<MessageSquareText className="h-5 w-5" />} />
         <MetricCard title="تیکت‌ها" value={activity.tickets.length} description="پرونده‌های پشتیبانی" tone={activity.tickets.length ? "amber" : "slate"} icon={<Ticket className="h-5 w-5" />} />
         <MetricCard title="شکایت/ریسک" value={activity.complaints.length} description="گزارش، شکایت و ریسک مرتبط" tone={activity.complaints.length || ["high", "critical"].includes(getRisk(record)) ? "rose" : "slate"} icon={<ShieldAlert className="h-5 w-5" />} />
-      </div>
+      </div> : null}
 
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
+      <div className={cn("grid gap-4", activeTab === "overview" || activeTab === "security" ? "xl:grid-cols-[minmax(0,1fr)_360px]" : "xl:grid-cols-1")}>
         <div className="space-y-4">
-          {editing ? (
+          {activeTab === "edit" && editing ? (
             <Card className="overflow-visible">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-4">
                 <div><p className="text-sm font-black text-slate-950">ویرایش اختصاصی کاربر</p><p className="mt-1 text-xs font-bold text-slate-500">این فرم فقط برای کاربران است و از فرم عمومی موجودیت‌ها جداست.</p></div>
@@ -292,7 +330,7 @@ export function UserDetailClient({ id }: { id: string }) {
             </Card>
           ) : null}
 
-          {canResetPassword ? (
+          {activeTab === "security" && canResetPassword ? (
             <Card id="user-password-card" className="p-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
@@ -349,15 +387,27 @@ export function UserDetailClient({ id }: { id: string }) {
             </Card>
           ) : null}
 
-          <RelatedSection title="کامنت‌های کاربر" rows={activity.comments} empty="کامنتی برای این کاربر ثبت نشده" hrefBase="/admin/comments" />
-          <RelatedSection title="پرداخت‌ها و همراهی‌ها" rows={activity.payments} empty="پرداختی برای این کاربر پیدا نشد" hrefBase="/admin/payments" />
-          <RelatedSection title="نیازها و سیگنال‌ها" rows={[...activity.needs, ...activity.signals]} empty="نیاز یا سیگنالی برای این کاربر ثبت نشده" hrefBase="/admin/needs" />
-          <RelatedSection title="تیکت‌ها و شکایت‌ها" rows={[...activity.tickets, ...activity.complaints]} empty="پرونده پشتیبانی فعالی دیده نشد" hrefBase="/admin/tickets" />
+          {activeTab === "activity" ? <>
+            <RelatedSection title="کامنت‌های کاربر" rows={activity.comments} empty="کامنتی برای این کاربر ثبت نشده" hrefBase="/admin/comments" />
+            <RelatedSection title="پرداخت‌ها و همراهی‌ها" rows={activity.payments} empty="پرداختی برای این کاربر پیدا نشد" hrefBase="/admin/payments" />
+            <RelatedSection title="نیازها و سیگنال‌ها" rows={[...activity.needs, ...activity.signals]} empty="نیاز یا سیگنالی برای این کاربر ثبت نشده" hrefBase="/admin/needs" />
+            <RelatedSection title="تیکت‌ها و شکایت‌ها" rows={[...activity.tickets, ...activity.complaints]} empty="پرونده پشتیبانی فعالی دیده نشد" hrefBase="/admin/tickets" />
+          </> : null}
         </div>
 
         <div className="space-y-4 xl:sticky xl:top-4 xl:self-start">
-          <ActionHub slug="users" entity="users" record={record} onDone={load} compact />
-          <Card className="overflow-hidden border-amber-200">
+          {activeTab === "overview" ? <>
+            <ActionHub slug="users" entity="users" record={record} onDone={load} compact />
+            <Card className="p-4">
+              <div className="flex items-center gap-2"><UserCog className="h-5 w-5 text-violet-700" /><p className="text-sm font-black text-slate-950">اقدام‌های سریع حساب</p></div>
+              <p className="mt-2 text-xs font-bold leading-6 text-slate-500">برای تغییر وضعیت کلی حساب، یکی از اقدام‌های زیر را انتخاب کنید.</p>
+              <div className="mt-3 grid gap-2">
+                {QUICK_STATUSES.map((item) => { const Icon = item.icon; return <Button key={item.status} variant={item.tone} onClick={() => quickStatus(item.status)} disabled={saving || status === item.status} className="w-full justify-start"><Icon className="h-4 w-4" />{item.label}</Button>; })}
+                <Button variant="danger" onClick={() => setDeleteTarget(record)} disabled={saving} className="w-full justify-start"><Ban className="h-4 w-4" />حذف کاربر</Button>
+              </div>
+            </Card>
+          </> : null}
+          {activeTab === "security" ? <Card className="overflow-hidden border-amber-200">
             <div className="border-b border-amber-100 bg-amber-50/70 p-4">
               <div className="flex items-center gap-2"><ShieldAlert className="h-5 w-5 text-amber-700" /><p className="text-sm font-black text-slate-950">محدودیت‌های دقیق حساب</p></div>
               <p className="mt-2 text-xs font-bold leading-6 text-amber-900/75">هر گزینه فقط همان قابلیت را می‌بندد؛ وضعیت «محدود» به‌تنهایی تعیین نمی‌کند چه چیزی متوقف شود.</p>
@@ -376,32 +426,7 @@ export function UserDetailClient({ id }: { id: string }) {
               <Button onClick={() => void save({ ...form, status: form.restrictions.length ? "limited" : form.status })} disabled={saving} className="w-full justify-center"><Save className="h-4 w-4" />{saving ? "در حال ذخیره…" : "ذخیره محدودیت‌ها"}</Button>
               <p className="text-[11px] font-bold leading-5 text-slate-400">{form.restrictions.length ? `${form.restrictions.length} محدودیت انتخاب شده` : "هیچ محدودیت جزئی فعالی انتخاب نشده است"}</p>
             </div>
-          </Card>
-          <Card className="p-4">
-            <div className="flex items-center gap-2"><UserCog className="h-5 w-5 text-violet-700" /><p className="text-sm font-black text-slate-950">اکشن‌های سریع حساب</p></div>
-            <p className="mt-2 text-xs font-bold leading-6 text-slate-500">برای تغییر کلی وضعیت، از اکشن‌های زیر استفاده کن؛ برای انتخاب قابلیت‌های دقیق، پنل «محدودیت‌های دقیق حساب» را ببین.</p>
-            <div className="mt-3 grid gap-2">
-              {QUICK_STATUSES.map((item) => {
-                const Icon = item.icon;
-                return <Button key={item.status} variant={item.tone} onClick={() => quickStatus(item.status)} disabled={saving || status === item.status} className="w-full justify-start"><Icon className="h-4 w-4" />{item.label}</Button>;
-              })}
-              <Button variant="danger" onClick={() => setDeleteTarget(record)} disabled={saving} className="w-full justify-start"><Ban className="h-4 w-4" />حذف کاربر</Button>
-            </div>
-          </Card>
-
-          <Card className="p-4">
-            <p className="text-sm font-black text-slate-950">یادداشت داخلی</p>
-            <p className="mt-2 rounded-2xl bg-slate-50 p-3 text-xs font-bold leading-6 text-slate-600">{record.internalNote || "هنوز یادداشت داخلی ثبت نشده است."}</p>
-            {record.restrictionReason ? <p className="mt-2 rounded-2xl bg-amber-50 p-3 text-xs font-bold leading-6 text-amber-800">دلیل محدودیت: {record.restrictionReason}</p> : null}
-          </Card>
-
-          <Card className="p-4">
-            <p className="text-sm font-black text-slate-950">نشان‌ها و وضعیت اعتماد</p>
-            <div className="mt-3 flex flex-wrap gap-2">
-              {(Array.isArray(record.badges) ? record.badges : []).length ? record.badges.map((badge: string) => <Badge key={badge} tone="violet">{badge}</Badge>) : <Badge tone="slate">بدون نشان</Badge>}
-              {activity.badges.map((badge) => <Badge key={badge.id} tone="emerald">{badge.title ?? badge.badgeType}</Badge>)}
-            </div>
-          </Card>
+          </Card> : null}
         </div>
       </div>
       {deleteTarget ? <DeleteUserDialog user={deleteTarget} saving={saving} onClose={() => setDeleteTarget(null)} onDelete={deleteUser} /> : null}
