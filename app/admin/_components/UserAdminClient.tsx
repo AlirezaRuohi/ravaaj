@@ -53,7 +53,6 @@ export type UserForm = {
   verified: boolean;
   phoneVerified: boolean;
   emailVerified: boolean;
-  twoFactorEnabled: boolean;
   credit: string;
   trustScore: string;
   segment: string;
@@ -149,7 +148,6 @@ function emptyForm(): UserForm {
     verified: false,
     phoneVerified: false,
     emailVerified: false,
-    twoFactorEnabled: false,
     credit: "0",
     trustScore: "0",
     segment: "عمومی",
@@ -189,7 +187,6 @@ export function userToForm(record: AnyRecord): UserForm {
     verified: Boolean(record.verified ?? record.profileCompleted),
     phoneVerified: Boolean(record.phoneVerified ?? record.phoneVerifiedAt),
     emailVerified: Boolean(record.emailVerified ?? record.emailVerifiedAt),
-    twoFactorEnabled: Boolean(record.twoFactorEnabled),
     credit: String(record.credit ?? 0),
     trustScore: String(record.trustScore ?? 0),
     segment: String(record.segment ?? "عمومی"),
@@ -608,7 +605,6 @@ export function UserFormFields({ form, onChange, onToggleRestriction, mode = "ed
             <Toggle checked={form.phoneVerified} onChange={(checked) => onChange({ ...form, phoneVerified: checked })} label="موبایل تایید شده" />
             <Toggle checked={form.emailVerified} onChange={(checked) => onChange({ ...form, emailVerified: checked })} label="ایمیل تایید شده" />
             <Toggle checked={form.verified} onChange={(checked) => onChange({ ...form, verified: checked })} label="پروفایل تایید شده" />
-            <Toggle checked={form.twoFactorEnabled} onChange={(checked) => onChange({ ...form, twoFactorEnabled: checked })} label="ورود دومرحله‌ای" />
           </div>
         </FormSection>
       ) : null}

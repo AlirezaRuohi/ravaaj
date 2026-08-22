@@ -54,11 +54,13 @@ export function ActionHub({
   entity,
   record,
   onDone,
+  compact = false,
 }: {
   slug: string;
   entity: EntityKind;
   record: AnyRecord;
   onDone?: () => void | Promise<void>;
+  compact?: boolean;
 }) {
   const actions = useMemo(() => actionsFor(entity), [entity]);
   const [active, setActive] = useState<AdminAction | null>(null);
@@ -92,22 +94,26 @@ export function ActionHub({
               <p className="mb-2 flex items-center gap-2 text-xs font-black text-slate-500">
                 <Icon name={meta.icon} className="h-3.5 w-3.5" /> {meta.label}
               </p>
-              <div className="grid gap-2.5 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+              <div className={cn("grid gap-2.5", compact ? "grid-cols-1" : "md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4")}>
                 {items.map((a) => (
                   <button
                     key={a.key}
                     type="button"
                     onClick={() => setActive(a)}
                     className={cn(
-                      "group flex min-h-28 h-full flex-col items-start gap-2 rounded-xl border border-slate-200 bg-white p-3.5 text-right transition-colors",
+                      compact
+                        ? "group flex min-h-0 h-full flex-row items-start gap-3 rounded-xl border border-slate-200 bg-white p-3.5 text-right transition-colors"
+                        : "group flex min-h-28 h-full flex-col items-start gap-2 rounded-xl border border-slate-200 bg-white p-3.5 text-right transition-colors",
                       TONE_CARD[a.tone],
                     )}
                   >
-                    <span className={cn("grid h-9 w-9 place-items-center rounded-lg ring-1", TONE_ICON[a.tone])}>
+                    <span className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-lg ring-1", TONE_ICON[a.tone])}>
                       <Icon name={a.icon} className="h-5 w-5" />
                     </span>
-                    <span className="text-sm font-black text-slate-900">{a.label}</span>
-                    <span className="text-xs font-bold leading-6 text-slate-500">{a.description}</span>
+                    <span className={compact ? "min-w-0 flex-1" : "contents"}>
+                      <span className="block text-sm font-black leading-6 text-slate-900">{a.label}</span>
+                      <span className="mt-0.5 block text-xs font-bold leading-5 text-slate-500">{a.description}</span>
+                    </span>
                   </button>
                 ))}
               </div>

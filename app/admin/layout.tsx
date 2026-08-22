@@ -1,9 +1,10 @@
 import type { ReactNode } from "react";
 import { headers } from "next/headers";
-import { notFound, redirect } from "next/navigation";
+import { redirect } from "next/navigation";
 import "./admin.css";
 import { AdminShell } from "./_components/AdminShell";
 import { getAdminSession } from "@/lib/auth/admin-auth";
+import { adminLoginPath } from "@/lib/auth/admin-entry-path";
 import { allowedAdminSlugs, canAccessAdminRoute } from "@/lib/auth/admin-rbac";
 
 function adminSlugFromPath(pathname: string) {
@@ -18,7 +19,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
 
   const session = await getAdminSession({ allowPasswordChange: true });
   if (!session) {
-    notFound();
+    redirect(adminLoginPath());
   }
 
   const slug = adminSlugFromPath(pathname);

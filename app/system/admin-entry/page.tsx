@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { AdminLoginForm } from "./AdminLoginForm";
+import { getAdminSession } from "@/lib/auth/admin-auth";
 
 export const metadata: Metadata = {
   title: "ورود به پنل مدیریت | رواج",
@@ -17,6 +19,9 @@ export const metadata: Metadata = {
   },
 };
 
-export default function AdminEntryPage() {
+export default async function AdminEntryPage() {
+  const session = await getAdminSession({ allowPasswordChange: true });
+  if (session) redirect(session.mustChangePassword ? "/admin/account?firstLogin=1" : "/admin");
+
   return <AdminLoginForm />;
 }

@@ -582,7 +582,6 @@ function buildUserProfileRecord(id: string, body: Record<string, unknown>, befor
     profileCompleted: verified,
     phoneVerified: normalizeBoolean(body.phoneVerified ?? before?.phoneVerified),
     emailVerified: normalizeBoolean(body.emailVerified ?? before?.emailVerified),
-    twoFactorEnabled: normalizeBoolean(body.twoFactorEnabled ?? before?.twoFactorEnabled),
     restrictions: normalizeRestrictions(has("restrictions") ? body.restrictions : before?.restrictions),
     restrictionReason: takeAny(["restrictionReason", "reason"]) || undefined,
     loginBlockedUntil: take("loginBlockedUntil") || undefined,

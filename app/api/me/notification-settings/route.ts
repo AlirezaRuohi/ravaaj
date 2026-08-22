@@ -89,20 +89,6 @@ export async function POST(request: Request) {
     );
   }
 
-  // این کلید برای داده‌های قدیمی حفظ شده است. تا وقتی مرحله دوم ورود در تمام
-  // ورودی‌های سایت فعال نشده، API اجازه روشن‌کردن نمایشی آن را نمی‌دهد.
-  if (next.twoFactor && !normalizeAccountPreferences(user.notificationSettings).twoFactor) {
-    return privateJson(
-      {
-        ok: false,
-        code: "TWO_FACTOR_NOT_AVAILABLE",
-        title: "ورود دومرحله‌ای هنوز آماده نیست",
-        message: "این گزینه بعد از تکمیل جریان ورود دومرحله‌ای فعال می‌شود.",
-      },
-      { status: 409 },
-    );
-  }
-
   try {
     await prisma.user.update({
       where: { id: userId },

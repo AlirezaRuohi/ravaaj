@@ -3,7 +3,6 @@ export type AccountPreferences = {
   weeklyDigest: boolean;
   launchStatus: boolean;
   emailAlerts: boolean;
-  twoFactor: boolean;
   publicProfile: boolean;
 };
 
@@ -12,7 +11,6 @@ export const DEFAULT_ACCOUNT_PREFERENCES: AccountPreferences = {
   weeklyDigest: true,
   launchStatus: true,
   emailAlerts: false,
-  twoFactor: false,
   publicProfile: true,
 };
 
