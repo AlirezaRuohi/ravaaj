@@ -540,9 +540,14 @@ export default function AuthModal({
 
         <AuthSide step={step} isVisible={isVisible} />
 
-        <div className="relative min-h-[520px] bg-white px-4 py-7 sm:min-h-[560px] sm:px-7 sm:py-8 md:min-h-[500px] md:px-6 md:py-5 lg:min-h-[560px] lg:px-10 lg:py-8">
-          <div className="mx-auto flex h-full max-w-[460px] flex-col justify-center">
-            <div className="mb-5 text-center sm:mb-8 md:mb-4 lg:mb-8">
+        <div className={cn(
+          "relative bg-white px-4 sm:px-7 md:px-6 lg:px-10",
+          step === "password"
+            ? "min-h-0 py-4 sm:py-5 md:min-h-0 md:py-4 lg:min-h-0 lg:py-5"
+            : "min-h-[520px] py-7 sm:min-h-[560px] sm:py-8 md:min-h-[500px] md:py-5 lg:min-h-[560px] lg:py-8",
+        )}>
+          <div className={cn("mx-auto flex max-w-[460px] flex-col", step === "password" ? "justify-start" : "h-full justify-center")}>
+            <div className={cn("text-center", step === "password" ? "mb-3 md:mb-3" : "mb-5 sm:mb-8 md:mb-4 lg:mb-8")}>
               <div className="mx-auto mb-3 grid h-14 w-14 place-items-center bg-transparent text-violet-700 sm:h-16 sm:w-16 md:mb-2 md:h-12 md:w-12 lg:mb-4 lg:h-16 lg:w-16">
                 {step === "phone" ? (
                   <Image
@@ -560,6 +565,13 @@ export default function AuthModal({
                   <LockKeyhole className="h-7 w-7 sm:h-8 sm:w-8 md:h-6 md:w-6 lg:h-8 lg:w-8" />
                 )}
               </div>
+
+              {step !== "password" ? (
+                <div className="mx-auto mb-3 flex w-fit items-center rounded-full bg-slate-100 p-1 text-[11px] font-black md:mb-2 md:text-[10px] lg:mb-4 lg:text-[11px]">
+                  <span className={cn("rounded-full px-3 py-1.5 transition-all duration-300 md:px-2.5 md:py-1 lg:px-3 lg:py-1.5", step === "phone" ? "bg-white text-violet-700 shadow-sm" : "text-slate-400")}>۱. راه ورود</span>
+                  <span className={cn("rounded-full px-3 py-1.5 transition-all duration-300 md:px-2.5 md:py-1 lg:px-3 lg:py-1.5", step === "otp" ? "bg-white text-violet-700 shadow-sm" : "text-slate-400")}>۲. کد تایید</span>
+                </div>
+              ) : null}
 
               <h2
                 id="ravaj-auth-title"
@@ -638,11 +650,11 @@ export default function AuthModal({
                       onKeyDown={(event) => {
                         if (event.key === "Enter") requestOtp();
                       }}
-                      dir="ltr"
+                      dir="rtl"
                       inputMode={mode === "email" ? "email" : "tel"}
                       autoComplete={mode === "email" ? "email" : "tel"}
                       placeholder={mode === "email" ? "email@example.com" : "09123456789"}
-                      className="min-w-0 flex-1 bg-transparent text-left text-[17px] font-black tracking-[0.04em] text-slate-800 outline-none placeholder:text-right placeholder:tracking-normal placeholder:text-slate-400"
+                      className="min-w-0 flex-1 bg-transparent text-right text-[17px] font-black tracking-[0.04em] text-slate-800 outline-none placeholder:text-right placeholder:tracking-normal placeholder:text-slate-400"
                     />
                   </div>
 
@@ -659,7 +671,7 @@ export default function AuthModal({
                   <button type="button" onClick={() => { setStep("password"); setError(""); }} className="mt-3 block w-full cursor-pointer text-center text-xs font-black text-violet-700 transition hover:text-violet-900">ورود با رمز عبور</button>
                 </div>
               ) : step === "password" ? (
-                <div className="space-y-4">
+                <div className="space-y-3">
                   <div className="grid grid-cols-2 gap-2 rounded-2xl border border-slate-200 bg-slate-50 p-1">
                     <button type="button" onClick={() => { setMode("mobile"); setError(""); }} className={cn("inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-black transition", mode === "mobile" ? "bg-white text-violet-700 shadow-sm ring-1 ring-violet-100" : "text-slate-500 hover:text-violet-700")}><Phone className="h-4 w-4" /> شماره موبایل</button>
                     <button type="button" onClick={() => { setMode("email"); setError(""); }} className={cn("inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-black transition", mode === "email" ? "bg-white text-violet-700 shadow-sm ring-1 ring-violet-100" : "text-slate-500 hover:text-violet-700")}><Mail className="h-4 w-4" /> ایمیل</button>
@@ -669,7 +681,7 @@ export default function AuthModal({
                     <label className="mb-2 block text-[13px] font-black text-slate-900">{mode === "email" ? "آدرس ایمیل" : "شماره تلفن همراه"}</label>
                     <div className="flex h-14 items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 shadow-sm transition-all duration-200 focus-within:border-violet-300 focus-within:ring-4 focus-within:ring-violet-100">
                       {mode === "email" ? <Mail className="h-5 w-5 shrink-0 text-violet-600" /> : <Phone className="h-5 w-5 shrink-0 text-violet-600" />}
-                      <input value={mode === "email" ? email : phone} onChange={(event) => { if (mode === "email") setEmail(event.target.value); else setPhone(event.target.value); if (error) setError(""); }} onKeyDown={(event) => { if (event.key === "Enter") void loginWithPassword(); }} dir="ltr" inputMode={mode === "email" ? "email" : "tel"} autoComplete="username" placeholder={mode === "email" ? "email@example.com" : "09123456789"} className="min-w-0 flex-1 bg-transparent text-left text-[16px] font-bold tracking-[0.04em] text-slate-800 outline-none placeholder:text-right placeholder:tracking-normal placeholder:text-slate-400" />
+                      <input value={mode === "email" ? email : phone} onChange={(event) => { if (mode === "email") setEmail(event.target.value); else setPhone(event.target.value); if (error) setError(""); }} onKeyDown={(event) => { if (event.key === "Enter") void loginWithPassword(); }} dir="rtl" inputMode={mode === "email" ? "email" : "tel"} autoComplete="username" placeholder={mode === "email" ? "name@example.com" : "09123456789"} className="min-w-0 flex-1 bg-transparent text-right text-[16px] font-bold tracking-[0.04em] text-slate-800 outline-none placeholder:text-right placeholder:tracking-normal placeholder:text-slate-400" />
                     </div>
                   </div>
 
