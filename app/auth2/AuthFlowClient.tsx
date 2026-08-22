@@ -426,8 +426,8 @@ export default function AuthFlowClient() {
                   </div>
                 )}
 
-                <button type="button" onClick={requestOtp} disabled={loading} className="group relative mt-4 inline-flex w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-2xl bg-gradient-to-l from-violet-900 via-violet-700 to-purple-600 px-6 py-3.5 text-sm font-black text-white shadow-xl shadow-violet-200 transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-60">
-                  {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <ArrowLeft className="h-5 w-5" />} دریافت کد ورود
+                <button type="button" dir="ltr" onClick={requestOtp} disabled={loading} className="group relative mt-4 inline-flex w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-2xl bg-gradient-to-l from-violet-900 via-violet-700 to-purple-600 px-6 py-3.5 text-sm font-black text-white shadow-xl shadow-violet-200 transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-60">
+                  {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <ArrowLeft className="h-5 w-5" />}<span dir="rtl">دریافت کد ورود</span>
                 </button>
                 <Link href="/auth/password" className="mt-3 block cursor-pointer text-center text-xs font-black text-violet-700 transition hover:text-violet-900">ورود با رمز عبور</Link>
                 <ErrorBox error={error} />
@@ -479,8 +479,8 @@ export default function AuthFlowClient() {
                   ))}
                 </div>
 
-                <button type="button" onClick={() => void verify()} disabled={loading} className="group relative mt-4 inline-flex w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-2xl bg-gradient-to-l from-violet-900 via-violet-700 to-purple-600 px-6 py-3.5 text-sm font-black text-white shadow-xl shadow-violet-200 transition hover:-translate-y-0.5 disabled:opacity-60">
-                  {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <ArrowLeft className="h-5 w-5" />} تایید و ادامه
+                <button type="button" dir="ltr" onClick={() => void verify()} disabled={loading} className="group relative mt-4 inline-flex w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-2xl bg-gradient-to-l from-violet-900 via-violet-700 to-purple-600 px-6 py-3.5 text-sm font-black text-white shadow-xl shadow-violet-200 transition hover:-translate-y-0.5 disabled:opacity-60">
+                  {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <ArrowLeft className="h-5 w-5" />}<span dir="rtl">تایید و ادامه</span>
                 </button>
                 <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
                   <button type="button" onClick={() => { if (mode === "email") clearPendingEmailCodeSession(SIGN_IN_EMAIL_CODE_SESSION_KEY); autoVerifyAvailableRef.current = false; autoVerifyInFlightRef.current = false; setCode(Array(OTP_LENGTH).fill("")); setStep("login"); setError(""); }} className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-2xl border border-violet-200 bg-white px-4 py-2.5 text-xs font-extrabold text-slate-500 transition hover:bg-violet-50 hover:text-violet-700">
@@ -518,8 +518,8 @@ export default function AuthFlowClient() {
                     <input dir="ltr" value={referralCode} onChange={(e) => setReferralCode(e.target.value.toUpperCase())} placeholder="اگر کسی دعوتت کرده، کدش را بزن" className="w-full bg-transparent text-left text-sm font-bold text-slate-800 outline-none placeholder:text-right placeholder:text-slate-300" />
                   </div>
                 </div>
-                <button type="button" onClick={completeProfile} disabled={loading} className="group relative mt-2 inline-flex w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-2xl bg-gradient-to-l from-violet-900 via-violet-700 to-purple-600 px-6 py-3.5 text-sm font-black text-white shadow-xl shadow-violet-200 transition hover:-translate-y-0.5 disabled:opacity-60">
-                  {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <ArrowLeft className="h-5 w-5" />} ورود به رواج
+                <button type="button" dir="ltr" onClick={completeProfile} disabled={loading} className="group relative mt-2 inline-flex w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-2xl bg-gradient-to-l from-violet-900 via-violet-700 to-purple-600 px-6 py-3.5 text-sm font-black text-white shadow-xl shadow-violet-200 transition hover:-translate-y-0.5 disabled:opacity-60">
+                  {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <ArrowLeft className="h-5 w-5" />}<span dir="rtl">ورود به رواج</span>
                 </button>
                 <ErrorBox error={error} />
               </div>

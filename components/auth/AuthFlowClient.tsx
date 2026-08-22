@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
+  ArrowRight,
   AtSign,
   Building2,
   Check,
@@ -84,7 +85,7 @@ function LeftHero({ isSuccess }: { isSuccess: boolean }) {
         <div><p className="text-xl font-black">رواج</p><p className="mt-0.5 text-xs font-bold text-violet-100">کشف و رشد محصول‌های تازه</p></div>
       </div>
       <div className="relative z-10 py-4 text-center">
-        <div className="mx-auto flex max-w-[300px] justify-center"><Image src={isSuccess ? images.success : images.hero} alt={isSuccess ? "تصویرسازی موفقیت ورود به رواج" : "تصویر سه‌بعدی برند رواج"} width={620} height={620} priority className="h-auto w-full object-contain drop-shadow-[0_26px_40px_rgba(20,8,70,0.3)]" /></div>
+        <div className="mx-auto flex max-w-[390px] justify-center"><Image src={isSuccess ? images.success : images.hero} alt={isSuccess ? "تصویرسازی موفقیت ورود به رواج" : "تصویر سه‌بعدی برند رواج"} width={620} height={620} priority className="h-auto w-full object-contain drop-shadow-[0_26px_40px_rgba(20,8,70,0.3)]" /></div>
         <h2 className="mt-2 text-2xl font-black leading-tight xl:text-3xl">{isSuccess ? "ورودت با موفقیت انجام شد" : "خوش آمدی به فضای رواج"}</h2>
         <p className="mx-auto mt-2 max-w-[320px] text-sm font-bold leading-6 text-violet-100">{isSuccess ? "همه‌چیز آماده است تا مسیرت را در رواج ادامه بدهی." : "با ورود به حساب، مسیر کشف محصول‌ها و همراهی‌های مورد علاقه‌ات را ادامه بده."}</p>
       </div>
@@ -346,7 +347,7 @@ export default function AuthFlowClient({ initialStep = "login", initialProfile, 
           <section className="mx-auto w-full max-w-[430px]">
             {step === "login" ? (
               <div className="mb-6 flex items-center justify-between gap-4">
-                <Link href="/" aria-label="بازگشت به صفحه اصلی رواج" className="inline-flex cursor-pointer items-center gap-2 text-xs font-black text-slate-500 transition hover:text-violet-700"><ArrowLeft className="h-4 w-4" /> صفحه اصلی</Link>
+                <Link href="/" aria-label="بازگشت به صفحه اصلی رواج" className="inline-flex cursor-pointer items-center gap-2 text-xs font-black text-slate-500 transition hover:text-violet-700"><ArrowRight className="h-4 w-4" /> صفحه اصلی</Link>
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-violet-50 px-3 py-1.5 text-[11px] font-black text-violet-700"><LockKeyhole className="h-3.5 w-3.5" /> ورود با کد</span>
               </div>
             ) : null}
@@ -383,8 +384,8 @@ export default function AuthFlowClient({ initialStep = "login", initialProfile, 
                   </div>
                 )}
 
-                <button type="button" onClick={requestOtp} disabled={loading} className="group relative mt-4 inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-2xl bg-gradient-to-l from-violet-900 via-violet-700 to-purple-600 px-6 text-sm font-black text-white shadow-xl shadow-violet-200 transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-60">
-                  {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <ArrowLeft className="h-5 w-5" />} دریافت کد ورود
+                <button type="button" dir="ltr" onClick={requestOtp} disabled={loading} className="group relative mt-4 inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-2xl bg-gradient-to-l from-violet-900 via-violet-700 to-purple-600 px-6 text-sm font-black text-white shadow-xl shadow-violet-200 transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-60">
+                  {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <ArrowLeft className="h-5 w-5" />}<span dir="rtl">دریافت کد ورود</span>
                 </button>
                 <Link href="/auth/password" className="mt-3 block cursor-pointer text-center text-xs font-black text-violet-700 transition hover:text-violet-900">ورود با رمز عبور</Link>
                 <ErrorBox error={error} />
@@ -420,8 +421,8 @@ export default function AuthFlowClient({ initialStep = "login", initialProfile, 
                   ))}
                 </div>
 
-                <button type="button" onClick={verify} disabled={loading} className="group relative mt-4 inline-flex w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-2xl bg-gradient-to-l from-violet-900 via-violet-700 to-purple-600 px-6 py-3.5 text-sm font-black text-white shadow-xl shadow-violet-200 transition hover:-translate-y-0.5 disabled:opacity-60">
-                  {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <ArrowLeft className="h-5 w-5" />} تایید و ادامه
+                <button type="button" dir="ltr" onClick={verify} disabled={loading} className="group relative mt-4 inline-flex w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-2xl bg-gradient-to-l from-violet-900 via-violet-700 to-purple-600 px-6 py-3.5 text-sm font-black text-white shadow-xl shadow-violet-200 transition hover:-translate-y-0.5 disabled:opacity-60">
+                  {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <ArrowLeft className="h-5 w-5" />}<span dir="rtl">تایید و ادامه</span>
                 </button>
                 <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
                   <button type="button" onClick={() => { if (mode === "email") clearPendingEmailCodeSession(SIGN_IN_EMAIL_CODE_SESSION_KEY); setCode(Array(OTP_LENGTH).fill("")); setStep("login"); setError(""); }} className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-2xl border border-violet-200 bg-white px-4 py-2.5 text-xs font-extrabold text-slate-500 transition hover:bg-violet-50 hover:text-violet-700">
@@ -503,8 +504,8 @@ export default function AuthFlowClient({ initialStep = "login", initialProfile, 
                   </div>
                 ) : null}
 
-                <button type="button" onClick={completeProfile} disabled={loading} className="group relative mt-2 inline-flex w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-2xl bg-gradient-to-l from-violet-900 via-violet-700 to-purple-600 px-6 py-3.5 text-sm font-black text-white shadow-xl shadow-violet-200 transition hover:-translate-y-0.5 disabled:opacity-60">
-                  {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <ArrowLeft className="h-5 w-5" />} ورود به رواج
+                <button type="button" dir="ltr" onClick={completeProfile} disabled={loading} className="group relative mt-2 inline-flex w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-2xl bg-gradient-to-l from-violet-900 via-violet-700 to-purple-600 px-6 py-3.5 text-sm font-black text-white shadow-xl shadow-violet-200 transition hover:-translate-y-0.5 disabled:opacity-60">
+                  {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <ArrowLeft className="h-5 w-5" />}<span dir="rtl">ورود به رواج</span>
                 </button>
                 <ErrorBox error={error} />
               </div>

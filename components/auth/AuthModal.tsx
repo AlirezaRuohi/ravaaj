@@ -658,13 +658,13 @@ export default function AuthModal({
 
                   <button
                     type="button"
+                    dir="ltr"
                     onClick={requestOtp}
                     disabled={!canRequestOtp}
                     className="mt-4 inline-flex h-[52px] w-full cursor-pointer items-center justify-center gap-2 rounded-[22px] bg-gradient-to-l from-violet-700 to-violet-500 px-5 text-[14px] font-black text-white shadow-[0_18px_42px_rgba(109,40,217,0.24)] transition-all duration-300 hover:-translate-y-0.5 hover:from-violet-800 hover:to-violet-600 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0 md:mt-3 md:h-12 md:rounded-[20px] md:text-[13px] lg:mt-5 lg:h-[52px] lg:rounded-[22px] lg:text-[14px]"
                   >
-                    {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : null}
-                    <span>دریافت کد تایید</span>
-                    {!loading ? <ArrowLeft className="h-4 w-4" /> : null}
+                    {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <ArrowLeft className="h-4 w-4" />}
+                    <span dir="rtl">دریافت کد تایید</span>
                   </button>
                   <button type="button" onClick={() => { setStep("password"); setError(""); }} className="mt-3 block w-full cursor-pointer text-center text-xs font-black text-violet-700 transition hover:text-violet-900">ورود با رمز عبور</button>
                 </div>
@@ -695,8 +695,8 @@ export default function AuthModal({
                   </div>
 
                   <Link href="/auth/password/forgot" className="inline-flex w-full cursor-pointer items-center justify-center text-xs font-black text-violet-700 transition hover:text-violet-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300">رمز عبور را فراموش کرده‌ای؟</Link>
-                  <button type="button" onClick={() => void loginWithPassword()} disabled={loading || !password || !normalizedIdentifier} className="inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-violet-700 px-5 text-[14px] font-black text-white shadow-lg shadow-violet-700/20 transition-all duration-200 hover:-translate-y-0.5 hover:bg-violet-800 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-200 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0">{loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <ArrowLeft className="h-4 w-4" />} ورود به حساب</button>
-                  <button type="button" onClick={() => { setStep("phone"); setError(""); }} className="inline-flex w-full cursor-pointer items-center justify-center gap-2 text-xs font-black text-violet-700 transition hover:text-violet-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300">ورود با کد یک‌بارمصرف <ArrowLeft className="h-3.5 w-3.5" /></button>
+                  <button type="button" dir="ltr" onClick={() => void loginWithPassword()} disabled={loading || !password || !normalizedIdentifier} className="inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-violet-700 px-5 text-[14px] font-black text-white shadow-lg shadow-violet-700/20 transition-all duration-200 hover:-translate-y-0.5 hover:bg-violet-800 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-200 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0">{loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <ArrowLeft className="h-4 w-4" />}<span dir="rtl">ورود به حساب</span></button>
+                  <button type="button" dir="ltr" onClick={() => { setStep("phone"); setError(""); }} className="inline-flex w-full cursor-pointer items-center justify-center gap-2 text-xs font-black text-violet-700 transition hover:text-violet-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300"><ArrowLeft className="h-3.5 w-3.5" /><span dir="rtl">ورود با کد یک‌بارمصرف</span></button>
                 </div>
               ) : (
                 <div>
@@ -781,13 +781,13 @@ export default function AuthModal({
 
                   <button
                     type="button"
+                    dir="ltr"
                     onClick={() => void verifyOtp()}
                     disabled={!canVerifyOtp}
                     className="mt-5 inline-flex h-[52px] w-full cursor-pointer items-center justify-center gap-2 rounded-[22px] bg-gradient-to-l from-violet-700 to-violet-500 px-5 text-[14px] font-black text-white shadow-[0_18px_42px_rgba(109,40,217,0.24)] transition-all duration-300 hover:-translate-y-0.5 hover:from-violet-800 hover:to-violet-600 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0 md:mt-4 md:h-12 md:rounded-[20px] md:text-[13px] lg:mt-5 lg:h-[52px] lg:rounded-[22px] lg:text-[14px]"
                   >
-                    {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : null}
-                    <span>تایید و ادامه</span>
-                    {!loading ? <ArrowLeft className="h-4 w-4" /> : null}
+                    {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <ArrowLeft className="h-4 w-4" />}
+                    <span dir="rtl">تایید و ادامه</span>
                   </button>
                 </div>
               )}
@@ -880,15 +880,15 @@ function AuthSide({
         <div className="grid grid-cols-1 gap-2 lg:grid-cols-3 lg:gap-3">
           {step === "password" ? (
             <>
-              <SideStat value="امن" label="ورود با رمز" />
-              <SideStat value="همیشه" label="دسترسی به حساب" />
-              <SideStat value="۱ مرحله" label="ورود مستقیم" />
+              <SideStat value="رمز عبور" label="ورود مستقیم" />
+              <SideStat value="کد تأیید" label="بازیابی رمز" />
+              <SideStat value="حساب رواج" label="دسترسی شخصی" />
             </>
           ) : (
             <>
-              <SideStat value="۵ رقم" label="کد تایید" />
+              <SideStat value="۵ رقم" label="کد تأیید" />
               <SideStat value="۵ دقیقه" label="اعتبار کد" />
-              <SideStat value="۱ مرحله" label="ورود ساده" />
+              <SideStat value="یک کد" label="ورود سریع" />
             </>
           )}
         </div>

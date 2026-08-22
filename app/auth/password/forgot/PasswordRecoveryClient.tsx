@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { ArrowRight, CheckCircle2, Eye, EyeOff, KeyRound, Loader2, Mail, Phone, ShieldCheck } from "lucide-react";
+import { ArrowLeft, ArrowRight, CheckCircle2, Eye, EyeOff, KeyRound, Loader2, Mail, Phone, ShieldCheck } from "lucide-react";
 
 type RecoveryStep = "request" | "code" | "reset";
 type RecoveryMode = "mobile" | "email";
@@ -132,13 +132,13 @@ export default function PasswordRecoveryClient() {
               </div>
               <label className="block text-sm font-black text-slate-700" htmlFor="password-recovery-identifier">{mode === "email" ? "آدرس ایمیل" : "شماره تلفن همراه"}</label>
               <input id="password-recovery-identifier" value={identifier} onChange={(event) => { setIdentifier(event.target.value); clearError(); }} dir="ltr" inputMode={mode === "email" ? "email" : "tel"} autoComplete={mode === "email" ? "email" : "tel"} placeholder={mode === "email" ? "name@example.com" : "09123456789"} className="-mt-3 h-14 w-full rounded-2xl border border-slate-200 bg-white px-4 text-left text-sm font-bold text-slate-900 outline-none transition focus:border-violet-400 focus:ring-4 focus:ring-violet-100" />
-              <button type="button" onClick={() => void requestCode()} disabled={loading} className="inline-flex h-14 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-violet-700 px-4 text-sm font-black text-white transition hover:bg-violet-800 disabled:cursor-not-allowed disabled:opacity-60">{loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <ArrowRight className="h-5 w-5" />} ارسال کد بازیابی</button>
+              <button type="button" dir="ltr" onClick={() => void requestCode()} disabled={loading} className="inline-flex h-14 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-violet-700 px-4 text-sm font-black text-white transition hover:bg-violet-800 disabled:cursor-not-allowed disabled:opacity-60">{loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <ArrowLeft className="h-5 w-5" />}<span dir="rtl">ارسال کد بازیابی</span></button>
             </div>
           ) : step === "code" ? (
             <div className="space-y-5">
               <input value={code} onChange={(event) => { setCode(toEnglishDigits(event.target.value).replace(/\D/g, "").slice(0, 6)); clearError(); }} onKeyDown={(event) => { if (event.key === "Enter") continueToReset(); }} inputMode="numeric" autoComplete="one-time-code" maxLength={6} dir="ltr" autoFocus placeholder="000000" className="h-16 w-full rounded-2xl border border-slate-200 bg-white text-center text-2xl font-black tracking-[0.35em] text-slate-900 outline-none transition focus:border-violet-400 focus:ring-4 focus:ring-violet-100" />
               {devCode ? <button type="button" onClick={() => setCode(devCode)} className="mx-auto block cursor-pointer rounded-xl bg-amber-50 px-4 py-2 text-sm font-black tracking-[0.25em] text-amber-700">کد تست: {devCode}</button> : null}
-              <button type="button" onClick={continueToReset} className="inline-flex h-14 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-violet-700 px-4 text-sm font-black text-white transition hover:bg-violet-800">ادامه و تعیین رمز <ArrowRight className="h-5 w-5" /></button>
+              <button type="button" dir="ltr" onClick={continueToReset} className="inline-flex h-14 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-violet-700 px-4 text-sm font-black text-white transition hover:bg-violet-800"><ArrowLeft className="h-5 w-5" /><span dir="rtl">ادامه و تعیین رمز</span></button>
               <button type="button" onClick={() => { setStep("request"); setError(""); }} className="block w-full cursor-pointer text-center text-xs font-black text-violet-700">تغییر مشخصات دریافت کد</button>
             </div>
           ) : (
