@@ -11,17 +11,38 @@ function safeAdmin(admin: { id: string; userId: string | null; email: string; na
   return { ...admin, lastSeenAt: admin.lastSeenAt?.toISOString() ?? null, createdAt: admin.createdAt.toISOString() };
 }
 
+const adminListSelect = {
+  id: true, userId: true, email: true, name: true, role: true, permissions: true,
+  status: true, mfaEnabled: true, mustChangePassword: true, lastSeenAt: true, createdAt: true,
+} as const;
+
+const adminListWithoutFirstLoginSelect = {
+  id: true, userId: true, email: true, name: true, role: true, permissions: true,
+  status: true, mfaEnabled: true, lastSeenAt: true, createdAt: true,
+} as const;
+
+const adminListLegacySelect = {
+  id: true, email: true, name: true, role: true, permissions: true,
+  status: true, mfaEnabled: true, lastSeenAt: true, createdAt: true,
+} as const;
+
 export async function GET() {
   const session = await getAdminSession();
   if (!session) return NextResponse.json({ error: "ابتدا وارد پنل مدیریت شوید." }, { status: 401 });
   if (!isSuperAdmin(session)) return denied();
   try {
-    const admins = await prisma.adminUser.findMany({ orderBy: { createdAt: "asc" }, select: { id: true, userId: true, email: true, name: true, role: true, permissions: true, status: true, mfaEnabled: true, mustChangePassword: true, lastSeenAt: true, createdAt: true } });
+    const admins = await prisma.adminUser.findMany({ orderBy: { createdAt: "asc" }, select: adminListSelect });
     return NextResponse.json({ data: admins.map(safeAdmin) });
   } catch (error) {
     if (!isMissingFirstLoginColumn(error)) throw error;
-    const legacyAdmins = await prisma.adminUser.findMany({ orderBy: { createdAt: "asc" }, select: { id: true, userId: true, email: true, name: true, role: true, permissions: true, status: true, mfaEnabled: true, lastSeenAt: true, createdAt: true } });
-    return NextResponse.json({ data: legacyAdmins.map((admin) => ({ ...admin, mustChangePassword: false })) });
+    try {
+      const admins = await prisma.adminUser.findMany({ orderBy: { createdAt: "asc" }, select: adminListWithoutFirstLoginSelect });
+      return NextResponse.json({ data: admins.map((admin) => ({ ...admin, mustChangePassword: false })) });
+    } catch (secondError) {
+      if (!isMissingFirstLoginColumn(secondError)) throw secondError;
+      const admins = await prisma.adminUser.findMany({ orderBy: { createdAt: "asc" }, select: adminListLegacySelect });
+      return NextResponse.json({ data: admins.map((admin) => ({ ...admin, userId: null, mustChangePassword: false })) });
+    }
   }
 }
 
