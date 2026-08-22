@@ -4,7 +4,7 @@ import { prisma } from "@/lib/db/prisma";
 import { redis } from "@/lib/redis";
 import { sessionSigningSecret } from "@/lib/security/runtime-secrets";
 import { validatePasswordPolicy } from "@/lib/auth/password-policy";
-import { isMissingFirstLoginColumn } from "@/lib/auth/admin-auth";
+import { isMissingFirstLoginColumn, revokeAllAdminSessions } from "@/lib/auth/admin-auth";
 
 const TTL_SECONDS = 10 * 60;
 const MAX_ATTEMPTS = 5;
@@ -29,23 +29,45 @@ export async function createAdminPasswordRecovery(email: string) {
 
 export async function verifyAdminPasswordRecovery(email: string, code: string) {
   const normalizedEmail = email.toLowerCase().trim();
-  const raw = await redis.get(key(normalizedEmail));
-  if (!raw) return { ok: false as const, message: "کد بازیابی منقضی شده یا معتبر نیست." };
+  const result = await redis.eval(
+    `
+      local raw = redis.call('GET', KEYS[1])
+      if not raw then return {0, ''} end
+      local data = cjson.decode(raw)
+      local attempts = tonumber(data.attempts or 0)
+      if attempts >= tonumber(ARGV[2]) then
+        redis.call('DEL', KEYS[1])
+        return {-2, ''}
+      end
+      if data.codeHash ~= ARGV[1] then
+        attempts = attempts + 1
+        if attempts >= tonumber(ARGV[2]) then
+          redis.call('DEL', KEYS[1])
+          return {-2, ''}
+        end
+        data.attempts = attempts
+        local ttl = redis.call('TTL', KEYS[1])
+        if ttl < 1 then ttl = tonumber(ARGV[3]) end
+        redis.call('SET', KEYS[1], cjson.encode(data), 'EX', ttl)
+        return {-1, ''}
+      end
+      redis.call('DEL', KEYS[1])
+      return {1, data.adminId}
+    `,
+    1,
+    key(normalizedEmail),
+    hash(normalizedEmail, code),
+    MAX_ATTEMPTS,
+    TTL_SECONDS,
+  ) as [number | string, string?];
 
-  let record: { adminId: string; codeHash: string; attempts?: number };
-  try { record = JSON.parse(raw) as typeof record; } catch { return { ok: false as const, message: "کد بازیابی معتبر نیست." }; }
-  const attempts = Number(record.attempts ?? 0);
-  if (attempts >= MAX_ATTEMPTS) {
-    await redis.del(key(normalizedEmail));
-    return { ok: false as const, message: "تعداد تلاش‌ها بیش از حد مجاز است. دوباره درخواست کد کنید." };
+  const status = Number(result?.[0] ?? 0);
+  if (status === 1 && typeof result?.[1] === "string" && result[1]) {
+    return { ok: true as const, adminId: result[1] };
   }
-  if (record.codeHash !== hash(normalizedEmail, code)) {
-    const next = { ...record, attempts: attempts + 1 };
-    await redis.set(key(normalizedEmail), JSON.stringify(next), "EX", TTL_SECONDS);
-    return { ok: false as const, message: "کد بازیابی صحیح نیست." };
-  }
-  await redis.del(key(normalizedEmail));
-  return { ok: true as const, adminId: record.adminId };
+  if (status === -1) return { ok: false as const, message: "کد بازیابی صحیح نیست." };
+  if (status === -2) return { ok: false as const, message: "تعداد تلاش‌ها بیش از حد مجاز است. دوباره درخواست کد کنید." };
+  return { ok: false as const, message: "کد بازیابی منقضی شده یا معتبر نیست." };
 }
 
 export async function changeCurrentAdminPassword(adminId: string, rawPassword: unknown) {
@@ -64,6 +86,7 @@ export async function changeCurrentAdminPassword(adminId: string, rawPassword: u
     if (!isMissingFirstLoginColumn(error)) throw error;
     await prisma.adminUser.update({ where: { id: adminId }, data: { passwordHash } });
   }
+  await revokeAllAdminSessions(adminId, "password_changed");
   return { ok: true as const };
 }
 
@@ -79,5 +102,6 @@ export async function resetAdminPassword(adminId: string, rawPassword: unknown) 
     if (!isMissingFirstLoginColumn(error)) throw error;
     await prisma.adminUser.update({ where: { id: adminId }, data: { passwordHash } });
   }
+  await revokeAllAdminSessions(adminId, "password_recovered");
   return { ok: true as const };
 }

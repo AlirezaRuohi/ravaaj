@@ -30,6 +30,10 @@ function key(id: string) {
   return `adm_sess:${id}`;
 }
 
+function adminSessionsIndexKey(adminId: string) {
+  return `adm-sessions:${adminId}`;
+}
+
 const adminAuthSelect = {
   id: true,
   email: true,
@@ -121,7 +125,12 @@ export async function createAdminSession(admin: {
     ipAddress: metadata.ipAddress?.slice(0, 128) ?? null,
     userAgent: metadata.userAgent?.slice(0, 1000) ?? null,
   };
-  await redis.set(key(id), JSON.stringify(session), "EX", TTL_SECONDS);
+  await redis
+    .pipeline()
+    .set(key(id), JSON.stringify(session), "EX", TTL_SECONDS)
+    .sadd(adminSessionsIndexKey(admin.id), id)
+    .expire(adminSessionsIndexKey(admin.id), TTL_SECONDS)
+    .exec();
 
   try {
     await prisma.adminSession.create({
@@ -192,6 +201,8 @@ export async function getAdminSession(options: { allowPasswordChange?: boolean }
   };
   if (fresh.mustChangePassword && !options.allowPasswordChange) return null;
   await redis.set(key(id), JSON.stringify(fresh), "EX", TTL_SECONDS);
+  await redis.sadd(adminSessionsIndexKey(admin.id), id);
+  await redis.expire(adminSessionsIndexKey(admin.id), TTL_SECONDS);
   const cachedLastSeen = cached.lastSeenAt ? Date.parse(cached.lastSeenAt) : 0;
   if (!cachedLastSeen || Date.now() - cachedLastSeen > 60_000) {
     try {
@@ -229,12 +240,42 @@ export async function revokeAdminSession(sessionId: string, adminId: string, rea
     const target = await prisma.adminSession.findFirst({ where: { id: sessionId, adminId }, select: { id: true } });
     if (!target) return false;
     await redis.del(key(sessionId));
+    await redis.srem(adminSessionsIndexKey(adminId), sessionId);
     await prisma.adminSession.update({ where: { id: sessionId }, data: { revokedAt: new Date(), revokedReason: reason } });
     return true;
   } catch (error) {
     if (isMissingAdminSessionTable(error)) return false;
     throw error;
   }
+}
+
+/** Revoke every Redis and database-backed session for an admin account. */
+export async function revokeAllAdminSessions(adminId: string, reason = "password_changed") {
+  const indexedIds = await redis.smembers(adminSessionsIndexKey(adminId));
+  let databaseIds: string[] = [];
+  try {
+    const rows = await prisma.adminSession.findMany({
+      where: { adminId, revokedAt: null },
+      select: { id: true },
+    });
+    databaseIds = rows.map((row) => row.id);
+  } catch (error) {
+    if (!isMissingAdminSessionTable(error)) throw error;
+  }
+
+  const ids = Array.from(new Set([...indexedIds, ...databaseIds]));
+  if (ids.length) await redis.del(...ids.map((id) => key(id)));
+  await redis.del(adminSessionsIndexKey(adminId));
+
+  try {
+    await prisma.adminSession.updateMany({
+      where: { adminId, revokedAt: null },
+      data: { revokedAt: new Date(), revokedReason: reason },
+    });
+  } catch (error) {
+    if (!isMissingAdminSessionTable(error)) throw error;
+  }
+  return ids.length;
 }
 
 export async function getCurrentAdmin() {
@@ -247,7 +288,17 @@ export async function adminLogout() {
   const store = await cookies();
   const id = store.get(ADMIN_SESSION_COOKIE)?.value;
   if (id) {
+    const raw = await redis.get(key(id));
+    let adminId: string | null = null;
+    if (raw) {
+      try {
+        adminId = (JSON.parse(raw) as Partial<AdminSession>).adminId ?? null;
+      } catch {
+        adminId = null;
+      }
+    }
     await redis.del(key(id));
+    if (adminId) await redis.srem(adminSessionsIndexKey(adminId), id);
     try { await prisma.adminSession.update({ where: { id }, data: { revokedAt: new Date(), revokedReason: "logout" } }); }
     catch (error) { if (!isMissingAdminSessionTable(error) && !(typeof error === "object" && error !== null && "code" in error && (error as { code?: string }).code === "P2025")) throw error; }
   }

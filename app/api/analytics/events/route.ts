@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
+import crypto from "node:crypto";
 import { ReviewStatus, WorkspaceType } from "@prisma/client";
 import { getSessionUserId } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/prisma";
+import { redis } from "@/lib/redis";
 import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
 
 export const dynamic = "force-dynamic";
@@ -35,6 +37,33 @@ function safeMetadata(value: unknown) {
   return Object.keys(output).length ? output : undefined;
 }
 
+const DEDUPE_TTLS: Partial<Record<keyof typeof EVENT_ENTITY, number>> = {
+  PRODUCT_VIEW: 5 * 60,
+  PRODUCT_SHARE: 5 * 60,
+  CAMPAIGN_VIEW: 5 * 60,
+  NEED_VIEW: 5 * 60,
+  CREATOR_VIEW: 5 * 60,
+  PROMOTION_IMPRESSION: 60 * 60,
+  PROMOTION_CLICK: 10 * 60,
+};
+
+function analyticsDedupeKey(input: {
+  actorUserId: string | null;
+  ip: string;
+  userAgent: string;
+  eventType: string;
+  entityType: string;
+  entityId: string | null;
+}) {
+  const material = [
+    input.actorUserId ?? `ip:${input.ip}:ua:${crypto.createHash("sha256").update(input.userAgent).digest("hex").slice(0, 16)}`,
+    input.eventType,
+    input.entityType,
+    input.entityId ?? "unknown",
+  ].join("|");
+  return `analytics-dedupe:${crypto.createHash("sha256").update(material).digest("hex")}`;
+}
+
 export async function POST(request: Request) {
   const body = await request.json().catch(() => ({})) as { eventType?: string; entityType?: string; entityId?: string; entitySlug?: string; source?: string; sessionKey?: string; metadata?: Record<string, unknown> };
   const eventType = String(body.eventType ?? "").trim().toUpperCase();
@@ -42,7 +71,9 @@ export async function POST(request: Request) {
   if (!expectedEntityType) return NextResponse.json({ ok: false, message: "رویداد معتبر نیست." }, { status: 400 });
 
   const actorUserId = await getSessionUserId();
-  const clientKey = actorUserId || getClientIp(request);
+  const clientIp = getClientIp(request);
+  const userAgent = request.headers.get("user-agent") ?? "unknown-agent";
+  const clientKey = actorUserId || clientIp;
   const limit = await consumeRateLimit({ namespace: "analytics-event", identifier: clientKey, limit: 240, windowSeconds: 60 * 60 });
   if (!limit.allowed) return rateLimitResponse(limit.retryAfter);
 
@@ -110,15 +141,28 @@ export async function POST(request: Request) {
     validPromotionOrderId = order.id;
   }
 
-  await prisma.$transaction(async (tx) => {
-    await tx.analyticsEvent.create({ data: { workspaceId, actorUserId, eventType, entityType, entityId: resolvedEntityId, entitySlug: resolvedEntitySlug, source, sessionKey, metadata } });
-    if (validPromotionOrderId && eventType === "PROMOTION_IMPRESSION") {
-      await tx.promotionOrder.update({ where: { id: validPromotionOrderId }, data: { impressions: { increment: 1 } } });
-    }
-    if (validPromotionOrderId && eventType === "PROMOTION_CLICK") {
-      await tx.promotionOrder.update({ where: { id: validPromotionOrderId }, data: { clicks: { increment: 1 } } });
-    }
-  });
+  const dedupeTtl = DEDUPE_TTLS[eventType as keyof typeof EVENT_ENTITY];
+  const dedupeKey = dedupeTtl
+    ? analyticsDedupeKey({ actorUserId, ip: clientIp, userAgent, eventType, entityType, entityId: resolvedEntityId })
+    : null;
+  if (dedupeKey && dedupeTtl !== undefined && !(await redis.set(dedupeKey, "1", "EX", dedupeTtl, "NX"))) {
+    return NextResponse.json({ ok: true, deduplicated: true }, { status: 200 });
+  }
+
+  try {
+    await prisma.$transaction(async (tx) => {
+      await tx.analyticsEvent.create({ data: { workspaceId, actorUserId, eventType, entityType, entityId: resolvedEntityId, entitySlug: resolvedEntitySlug, source, sessionKey, metadata } });
+      if (validPromotionOrderId && eventType === "PROMOTION_IMPRESSION") {
+        await tx.promotionOrder.update({ where: { id: validPromotionOrderId }, data: { impressions: { increment: 1 } } });
+      }
+      if (validPromotionOrderId && eventType === "PROMOTION_CLICK") {
+        await tx.promotionOrder.update({ where: { id: validPromotionOrderId }, data: { clicks: { increment: 1 } } });
+      }
+    });
+  } catch (error) {
+    if (dedupeKey) await redis.del(dedupeKey);
+    throw error;
+  }
 
   return NextResponse.json({ ok: true }, { status: 201 });
 }
