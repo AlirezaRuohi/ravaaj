@@ -549,7 +549,7 @@ export default function AuthModal({
           <div className={cn("mx-auto flex max-w-[460px] flex-col", step === "password" ? "justify-start" : "h-full justify-center")}>
             <div className={cn("text-center", step === "password" ? "mb-3 md:mb-3" : "mb-5 sm:mb-8 md:mb-4 lg:mb-8")}>
               <div className="mx-auto mb-3 grid h-14 w-14 place-items-center bg-transparent text-violet-700 sm:h-16 sm:w-16 md:mb-2 md:h-12 md:w-12 lg:mb-4 lg:h-16 lg:w-16">
-                {step === "phone" ? (
+                {step === "phone" || step === "password" ? (
                   <Image
                     src="/icons/ravaj.svg"
                     alt="لوگوی رواج"
@@ -559,10 +559,8 @@ export default function AuthModal({
                     unoptimized
                     className="h-full w-full object-contain"
                   />
-                ) : step === "otp" ? (
-                  <ShieldCheck className="h-7 w-7 sm:h-8 sm:w-8 md:h-6 md:w-6 lg:h-8 lg:w-8" />
                 ) : (
-                  <LockKeyhole className="h-7 w-7 sm:h-8 sm:w-8 md:h-6 md:w-6 lg:h-8 lg:w-8" />
+                  <ShieldCheck className="h-7 w-7 sm:h-8 sm:w-8 md:h-6 md:w-6 lg:h-8 lg:w-8" />
                 )}
               </div>
 

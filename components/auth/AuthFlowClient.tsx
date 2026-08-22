@@ -6,22 +6,17 @@ import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
   AtSign,
-  Bookmark,
   Building2,
   Check,
   CheckCircle2,
   ChevronDown,
   Gift,
-  Heart,
-  Home,
   Loader2,
   LockKeyhole,
   Mail,
   Phone,
   RefreshCw,
-  SendHorizontal,
   User,
-  UsersRound,
 } from "lucide-react";
 import { normalizeIranPhone, toEnglishDigits, validatePhone } from "@/lib/auth/phone";
 import { normalizeEmail, validateEmail } from "@/lib/auth/identity";
@@ -65,12 +60,6 @@ const images = {
   success: "/images/auth/auth-success.webp",
 };
 
-const featureCards = [
-  { title: "ذخیره محصول‌ها", description: "محصول‌های مورد علاقه‌ات را ذخیره کن و بعداً راحت‌تر پیدا کن.", icon: Bookmark, tone: "violet" },
-  { title: "ثبت نیاز", description: "نیازت را ثبت کن تا پیشنهادهای مناسب‌تری دریافت کنی.", icon: SendHorizontal, tone: "green" },
-  { title: "دنبال کردن همراهی‌ها", description: "همراهی‌ها و به‌روزرسانی‌های مورد نظرت را دنبال کن و از جدیدها باخبر باش.", icon: UsersRound, tone: "amber" },
-];
-
 function StepDots({ step }: { step: AuthStep }) {
   const current = step === "login" ? 1 : step === "verify" ? 2 : step === "profile" ? 3 : 4;
   return (
@@ -85,43 +74,21 @@ function StepDots({ step }: { step: AuthStep }) {
   );
 }
 
-function FeatureList() {
-  return (
-    <div className="mx-auto mt-4 w-full max-w-[25rem] space-y-2.5 sm:mt-5 lg:mt-6 [@media(max-height:760px)]:hidden">
-      {featureCards.map((item) => (
-        <article key={item.title} className="group flex cursor-pointer items-center gap-3 rounded-2xl border border-violet-100 bg-white/80 p-2.5 shadow-md shadow-violet-100/40 backdrop-blur transition duration-200 hover:-translate-y-0.5 hover:border-violet-200 hover:bg-white hover:shadow-lg hover:shadow-violet-100 sm:p-3">
-          <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl transition duration-200 group-hover:scale-105 ${item.tone === "green" ? "bg-emerald-50 text-emerald-600" : item.tone === "amber" ? "bg-amber-50 text-amber-600" : "bg-violet-50 text-violet-700"}`}>
-            <item.icon className="h-5 w-5" aria-hidden="true" />
-          </span>
-          <div className="min-w-0">
-            <h3 className="text-sm font-black text-slate-950">{item.title}</h3>
-            <p className="mt-0.5 text-xs font-medium leading-5 text-slate-500">{item.description}</p>
-          </div>
-        </article>
-      ))}
-    </div>
-  );
-}
-
 function LeftHero({ isSuccess }: { isSuccess: boolean }) {
   return (
-    <aside className="relative flex min-h-full flex-col items-center justify-center text-center lg:items-center">
-      <span className="pointer-events-none absolute right-10 top-12 h-4 w-4 rotate-12 rounded bg-amber-400" />
-      <span className="pointer-events-none absolute left-10 top-24 h-5 w-5 rounded-full bg-violet-700/80" />
-      <span className="pointer-events-none absolute right-6 top-36 grid h-12 w-12 place-items-center rounded-full bg-white/70 text-red-500 shadow-lg shadow-violet-100">
-        <Heart className="h-6 w-6 fill-current" aria-hidden="true" />
-      </span>
-      <div className="relative mx-auto w-full max-w-[15.5rem] sm:max-w-[18.5rem] lg:max-w-[21rem] xl:max-w-[23rem] [@media(max-height:760px)]:max-w-[16rem]">
-        <div className="absolute inset-8 rounded-full bg-violet-200/45 blur-3xl" />
-        <Image src={isSuccess ? images.success : images.hero} alt={isSuccess ? "تصویرسازی موفقیت ورود به رواج" : "تصویرسازی سه‌بعدی رواج برای ورود و ثبت‌نام"} width={560} height={560} priority className="relative z-10 h-auto w-full object-contain drop-shadow-[0_30px_65px_rgba(109,40,217,0.22)]" />
+    <aside className="relative flex h-full min-h-[650px] flex-col justify-between overflow-hidden bg-[#5522c8] p-8 text-white xl:p-12">
+      <div className="relative z-10 flex items-center gap-3">
+        <span className="grid h-12 w-12 place-items-center rounded-2xl bg-white/12 ring-1 ring-white/20">
+          <Image src="/icons/ravaj.svg" alt="لوگوی رواج" width={34} height={34} priority unoptimized className="h-9 w-9 object-contain" />
+        </span>
+        <div><p className="text-xl font-black">رواج</p><p className="mt-0.5 text-xs font-bold text-violet-100">کشف و رشد محصول‌های تازه</p></div>
       </div>
-      <div className="mt-2">
-        <h2 className="text-xl font-black tracking-tight text-slate-950 sm:text-2xl lg:text-[1.65rem]">
-          <span className="text-amber-500">✨</span> <span className="text-violet-700">رواج،</span> مخصوص تو.
-        </h2>
-        <p className="mx-auto mt-2 max-w-md text-xs font-medium leading-6 text-slate-500 sm:text-sm">محصول‌ها، همراهی‌ها و فرصت‌های بهتر را کشف کن و به خواسته‌هات برس.</p>
+      <div className="relative z-10 py-4 text-center">
+        <div className="mx-auto flex max-w-[300px] justify-center"><Image src={isSuccess ? images.success : images.hero} alt={isSuccess ? "تصویرسازی موفقیت ورود به رواج" : "تصویر سه‌بعدی برند رواج"} width={620} height={620} priority className="h-auto w-full object-contain drop-shadow-[0_26px_40px_rgba(20,8,70,0.3)]" /></div>
+        <h2 className="mt-2 text-2xl font-black leading-tight xl:text-3xl">{isSuccess ? "ورودت با موفقیت انجام شد" : "خوش آمدی به فضای رواج"}</h2>
+        <p className="mx-auto mt-2 max-w-[320px] text-sm font-bold leading-6 text-violet-100">{isSuccess ? "همه‌چیز آماده است تا مسیرت را در رواج ادامه بدهی." : "با ورود به حساب، مسیر کشف محصول‌ها و همراهی‌های مورد علاقه‌ات را ادامه بده."}</p>
       </div>
-      <FeatureList />
+      <div aria-hidden="true" className="relative z-10 h-12" />
     </aside>
   );
 }
@@ -164,12 +131,10 @@ function AuthCardHeader({ step, identifier, mode }: { step: AuthStep; identifier
     );
   }
   return (
-    <div className="text-center">
-      <div className="inline-flex items-center gap-2 rounded-2xl bg-violet-50 px-4 py-2 text-xs font-extrabold text-violet-700">
-        <LockKeyhole className="h-4 w-4" /> ورود / ثبت‌نام
-      </div>
-      <h1 className="mt-3 text-2xl font-black tracking-tight text-slate-950 sm:text-3xl">به <span className="text-violet-700">رواج</span> خوش آمدی</h1>
-      <p className="mx-auto mt-1.5 max-w-md text-xs font-medium leading-5 text-slate-500 sm:text-sm [@media(max-height:620px)]:hidden">وارد شو تا محصول‌ها را ذخیره کنی، نیازت را ثبت کنی و همراهی‌هایت را دنبال کنی.</p>
+    <div className="text-right">
+      <p className="text-sm font-black text-violet-700">حساب رواج</p>
+      <h1 className="mt-2 text-3xl font-black tracking-tight text-slate-950 sm:text-4xl">ورود یا ثبت‌نام</h1>
+      <p className="mt-2 max-w-[390px] text-sm font-bold leading-7 text-slate-500">با شماره موبایل یا ایمیل، کد یک‌بارمصرف دریافت کن.</p>
     </div>
   );
 }
@@ -371,30 +336,30 @@ export default function AuthFlowClient({ initialStep = "login", initialProfile, 
   }
 
   return (
-    <main lang="fa" dir="rtl" className="relative h-dvh overflow-hidden bg-[#fbfbff] px-3 py-3 text-right [direction:rtl] sm:px-5 lg:px-8">
-      <div className="pointer-events-none absolute inset-0 -z-10">
-        <div className="absolute -right-24 top-10 h-96 w-96 rounded-full bg-violet-200/35 blur-3xl" />
-        <div className="absolute left-0 top-32 h-96 w-96 rounded-full bg-amber-100/40 blur-3xl" />
-        <div className="absolute bottom-0 right-0 h-[22rem] w-[22rem] rounded-full bg-violet-100/45 blur-3xl" />
-      </div>
-
-      <section className="mx-auto grid h-full max-w-7xl items-center gap-6 lg:grid-cols-[0.95fr_1.05fr] lg:gap-9 lg:[direction:ltr]">
-        <div dir="rtl" className="order-2 hidden lg:order-1 lg:block">
+    <main lang="fa" dir="rtl" className="min-h-dvh bg-[#f7f7fb] px-4 py-5 text-right sm:px-6 sm:py-8 lg:grid lg:place-items-center">
+      <section className="mx-auto grid w-full max-w-6xl overflow-hidden rounded-[2rem] border border-slate-200 bg-white shadow-[0_24px_90px_rgba(30,24,65,0.12)] lg:min-h-[650px] lg:grid-cols-[0.92fr_1.08fr] lg:[direction:ltr]">
+        <div dir="rtl" className="hidden lg:block">
           <LeftHero isSuccess={isSuccess} />
         </div>
 
-        <div dir="rtl" className="order-1 lg:order-2 [@media(max-height:620px)]:origin-center [@media(max-height:620px)]:scale-[0.88] [@media(max-height:520px)]:scale-[0.78] [@media(max-height:440px)]:scale-[0.68]">
-          <section className="mx-auto w-full max-w-[32.5rem] overflow-hidden rounded-[2rem] border border-violet-100 bg-white/92 p-4 shadow-2xl shadow-violet-100/65 backdrop-blur-xl transition duration-200 hover:shadow-violet-200/75 sm:p-5 lg:p-6 [@media(max-height:680px)]:p-3.5">
+        <div dir="rtl" className="flex min-h-0 flex-col justify-center overflow-y-auto px-5 py-6 sm:px-10 sm:py-7 lg:min-h-[650px] lg:px-14 xl:px-20">
+          <section className="mx-auto w-full max-w-[430px]">
+            {step === "login" ? (
+              <div className="mb-6 flex items-center justify-between gap-4">
+                <Link href="/" aria-label="بازگشت به صفحه اصلی رواج" className="inline-flex cursor-pointer items-center gap-2 text-xs font-black text-slate-500 transition hover:text-violet-700"><ArrowLeft className="h-4 w-4" /> صفحه اصلی</Link>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-violet-50 px-3 py-1.5 text-[11px] font-black text-violet-700"><LockKeyhole className="h-3.5 w-3.5" /> ورود با کد</span>
+              </div>
+            ) : null}
             <AuthCardHeader step={step} identifier={normalizedIdentifier} mode={mode} />
 
             {step === "login" ? (
               <div>
-                <div className={`mt-4 grid ${emailEnabled ? "grid-cols-2" : "grid-cols-1"} rounded-2xl border border-violet-100 bg-white p-1 shadow-inner shadow-violet-100/60`}>
-                  <button type="button" onClick={() => { setMode("mobile"); setError(""); }} className={`flex cursor-pointer items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm font-extrabold transition ${mode === "mobile" ? "bg-violet-50 text-violet-700 ring-1 ring-violet-100" : "text-slate-500 hover:text-violet-700"}`}>
+                <div className={`mt-5 grid ${emailEnabled ? "grid-cols-2" : "grid-cols-1"} gap-1 rounded-[22px] border border-violet-100 bg-white p-1 shadow-[0_8px_24px_rgba(91,33,182,0.06)]`} role="tablist" aria-label="روش دریافت کد">
+                  <button type="button" role="tab" aria-selected={mode === "mobile"} onClick={() => { setMode("mobile"); setError(""); }} className={`flex h-12 cursor-pointer items-center justify-center gap-2 rounded-[18px] px-3 text-sm font-extrabold transition ${mode === "mobile" ? "bg-violet-50 text-violet-700 shadow-sm ring-1 ring-violet-100" : "text-slate-500 hover:bg-slate-50 hover:text-violet-700"}`}>
                     <Phone className="h-5 w-5" /> شماره موبایل
                   </button>
                   {emailEnabled ? (
-                    <button type="button" onClick={() => { setMode("email"); setError(""); }} className={`flex cursor-pointer items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm font-extrabold transition ${mode === "email" ? "bg-violet-50 text-violet-700 ring-1 ring-violet-100" : "text-slate-500 hover:text-violet-700"}`}>
+                    <button type="button" role="tab" aria-selected={mode === "email"} onClick={() => { setMode("email"); setError(""); }} className={`flex h-12 cursor-pointer items-center justify-center gap-2 rounded-[18px] px-3 text-sm font-extrabold transition ${mode === "email" ? "bg-violet-50 text-violet-700 shadow-sm ring-1 ring-violet-100" : "text-slate-500 hover:bg-slate-50 hover:text-violet-700"}`}>
                       <Mail className="h-5 w-5" /> ایمیل
                     </button>
                   ) : null}
@@ -418,15 +383,12 @@ export default function AuthFlowClient({ initialStep = "login", initialProfile, 
                   </div>
                 )}
 
-                <button type="button" onClick={requestOtp} disabled={loading} className="group relative mt-4 inline-flex w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-2xl bg-gradient-to-l from-violet-900 via-violet-700 to-purple-600 px-6 py-3.5 text-sm font-black text-white shadow-xl shadow-violet-200 transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-60">
+                <button type="button" onClick={requestOtp} disabled={loading} className="group relative mt-4 inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-2xl bg-gradient-to-l from-violet-900 via-violet-700 to-purple-600 px-6 text-sm font-black text-white shadow-xl shadow-violet-200 transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-60">
                   {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <ArrowLeft className="h-5 w-5" />} دریافت کد ورود
                 </button>
                 <Link href="/auth/password" className="mt-3 block cursor-pointer text-center text-xs font-black text-violet-700 transition hover:text-violet-900">ورود با رمز عبور</Link>
                 <ErrorBox error={error} />
 
-                <Link href="/" className="group mx-auto mt-4 inline-flex cursor-pointer items-center justify-center gap-2 rounded-2xl border border-violet-200 bg-white px-7 py-2.5 text-sm font-extrabold text-slate-500 transition hover:-translate-y-0.5 hover:bg-violet-50 hover:text-violet-700">
-                  بازگشت به صفحه اصلی <Home className="h-4 w-4" />
-                </Link>
               </div>
             ) : null}
 
