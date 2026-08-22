@@ -123,7 +123,7 @@ export async function POST(request: Request) {
       return json({
         ok: true,
         admin: { id: admin.id, email: admin.email, name: admin.name, role: admin.role },
-        redirectTo: "/admin",
+        redirectTo: admin.mustChangePassword ? "/admin/account" : "/admin",
       });
     }
 
@@ -185,7 +185,7 @@ export async function POST(request: Request) {
     return json({
       ok: true,
       admin: { id: admin.id, email: admin.email, name: admin.name, role: admin.role },
-      redirectTo: "/admin",
+      redirectTo: admin.mustChangePassword ? "/admin/account" : "/admin",
     });
   } catch (error) {
     console.error(

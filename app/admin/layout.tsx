@@ -16,7 +16,7 @@ function adminSlugFromPath(pathname: string) {
 export default async function AdminLayout({ children }: { children: ReactNode }) {
   const pathname = (await headers()).get("x-pathname") ?? "";
 
-  const session = await getAdminSession();
+  const session = await getAdminSession({ allowPasswordChange: true });
   if (!session) {
     notFound();
   }
@@ -24,6 +24,9 @@ export default async function AdminLayout({ children }: { children: ReactNode })
   const slug = adminSlugFromPath(pathname);
   if (slug === "account") {
     return <AdminShell admin={{ name: session.name, email: session.email, role: session.role }} allowedSlugs={allowedAdminSlugs(session)}>{children}</AdminShell>;
+  }
+  if (session.mustChangePassword) {
+    redirect("/admin/account?firstLogin=1");
   }
   if (slug && !canAccessAdminRoute(session, slug, "read")) {
     redirect("/403");

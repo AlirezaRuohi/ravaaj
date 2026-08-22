@@ -4,7 +4,7 @@ import { changeCurrentAdminPassword } from "@/lib/auth/admin-password-recovery";
 import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
 
 export async function POST(request: Request) {
-  const session = await getAdminSession();
+  const session = await getAdminSession({ allowPasswordChange: true });
   if (!session) return NextResponse.json({ message: "ابتدا وارد پنل مدیریت شوید." }, { status: 401 });
   const limit = await consumeRateLimit({ namespace: "admin-password-change", identifier: `${session.adminId}:${getClientIp(request)}`, limit: 8, windowSeconds: 60 * 60 });
   if (!limit.allowed) return rateLimitResponse(limit.retryAfter);

@@ -78,8 +78,8 @@ async function userPage(options: QueryOptions): Promise<AdminCorePage> {
     ...(options.risk && options.risk !== "all" ? { riskLevel: options.risk as never } : {}),
   };
   const [rows, total] = await Promise.all([
-    prisma.user.findMany({ where, orderBy: { updatedAt: "desc" }, skip, take: options.pageSize, include: { walletAccount: true } }),
-    prisma.user.count({ where }),
+    prisma.user.findMany({ where: { ...where, adminAccount: null }, orderBy: { updatedAt: "desc" }, skip, take: options.pageSize, include: { walletAccount: true } }),
+    prisma.user.count({ where: { ...where, adminAccount: null } }),
   ]);
   const ids = rows.map((row) => row.id);
   const profiles = ids.length

@@ -57,7 +57,7 @@ export async function changeCurrentAdminPassword(adminId: string, rawPassword: u
     return { ok: false as const, message: "رمز جدید نباید با رمز فعلی یکسان باشد." };
   }
   const passwordHash = await bcrypt.hash(validation.password, 12);
-  await prisma.adminUser.update({ where: { id: adminId }, data: { passwordHash } });
+  await prisma.adminUser.update({ where: { id: adminId }, data: { passwordHash, mustChangePassword: false } });
   return { ok: true as const };
 }
 
@@ -67,6 +67,6 @@ export async function resetAdminPassword(adminId: string, rawPassword: unknown) 
   const admin = await prisma.adminUser.findUnique({ where: { id: adminId }, select: { id: true, status: true } });
   if (!admin || admin.status !== "active") return { ok: false as const, message: "حساب ادمین فعال نیست." };
   const passwordHash = await bcrypt.hash(validation.password, 12);
-  await prisma.adminUser.update({ where: { id: adminId }, data: { passwordHash } });
+  await prisma.adminUser.update({ where: { id: adminId }, data: { passwordHash, mustChangePassword: false } });
   return { ok: true as const };
 }

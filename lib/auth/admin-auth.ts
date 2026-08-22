@@ -9,7 +9,7 @@ import { prisma } from "@/lib/db/prisma";
 export const ADMIN_SESSION_COOKIE = "ravaj_admin_session";
 const TTL_SECONDS = 60 * 60 * 24 * 7; // 7 days
 
-export type AdminSession = { adminId: string; email: string; name?: string; role: string; permissions: string[] };
+export type AdminSession = { adminId: string; email: string; name?: string; role: string; permissions: string[]; mustChangePassword?: boolean };
 
 function key(id: string) {
   return `adm_sess:${id}`;
@@ -31,6 +31,7 @@ export async function createAdminSession(admin: {
   name: string;
   role: string;
   permissions: string[];
+  mustChangePassword?: boolean;
 }) {
   const id = crypto.randomBytes(24).toString("hex");
   const session: AdminSession = {
@@ -39,6 +40,7 @@ export async function createAdminSession(admin: {
     name: admin.name,
     role: admin.role,
     permissions: admin.permissions,
+    mustChangePassword: admin.mustChangePassword ?? false,
   };
   await redis.set(key(id), JSON.stringify(session), "EX", TTL_SECONDS);
 
@@ -61,7 +63,7 @@ export async function adminLogin(email: string, password: string) {
   return createAdminSession(admin);
 }
 
-export async function getAdminSession(): Promise<AdminSession | null> {
+export async function getAdminSession(options: { allowPasswordChange?: boolean } = {}): Promise<AdminSession | null> {
   const store = await cookies();
   const id = store.get(ADMIN_SESSION_COOKIE)?.value;
   if (!id) return null;
@@ -74,7 +76,7 @@ export async function getAdminSession(): Promise<AdminSession | null> {
   // request immediately sees the new access policy.
   const admin = await prisma.adminUser.findUnique({
     where: { id: cached.adminId },
-    select: { id: true, email: true, name: true, role: true, permissions: true, status: true },
+    select: { id: true, email: true, name: true, role: true, permissions: true, status: true, mustChangePassword: true },
   });
   if (!admin || admin.status !== "active") {
     await redis.del(key(id));
@@ -87,7 +89,9 @@ export async function getAdminSession(): Promise<AdminSession | null> {
     name: admin.name,
     role: admin.role,
     permissions: admin.permissions,
+    mustChangePassword: admin.mustChangePassword,
   };
+  if (fresh.mustChangePassword && !options.allowPasswordChange) return null;
   await redis.set(key(id), JSON.stringify(fresh), "EX", TTL_SECONDS);
   return fresh;
 }

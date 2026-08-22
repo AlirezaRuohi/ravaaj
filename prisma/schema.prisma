@@ -221,6 +221,7 @@ model User {
   needDemandSignals      NeedDemandSignal[]
   followedWorkspaces     WorkspaceFollower[]
   passwordCredential     UserPasswordCredential?
+  adminAccount           AdminUser?
   passwordResetRequests  PasswordResetRequest[]
   passwordHistories      PasswordHistory[]
 
@@ -1462,6 +1463,7 @@ model PaymentGatewayAccess {
 
 model AdminUser {
   id           String    @id @default(cuid())
+  userId       String?   @unique
   email        String    @unique
   passwordHash String
   name         String
@@ -1469,6 +1471,7 @@ model AdminUser {
   permissions  String[]  @default([])
   status       String    @default("active")
   mfaEnabled   Boolean   @default(false)
+  mustChangePassword Boolean @default(false)
   lastSeenAt   DateTime?
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
@@ -1476,6 +1479,7 @@ model AdminUser {
   auditLogs              AdminAuditLog[]
   passwordResetRequests  PasswordResetRequest[] @relation("AdminPasswordResetRequests")
   passwordHistoryChanges PasswordHistory[]      @relation("AdminPasswordHistoryChanges")
+  user                  User?                   @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   @@map("admin_users")
 }
