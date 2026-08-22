@@ -1477,11 +1477,30 @@ model AdminUser {
   updatedAt    DateTime  @updatedAt
 
   auditLogs              AdminAuditLog[]
+  sessions               AdminSession[]
   passwordResetRequests  PasswordResetRequest[] @relation("AdminPasswordResetRequests")
   passwordHistoryChanges PasswordHistory[]      @relation("AdminPasswordHistoryChanges")
   user                  User?                   @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   @@map("admin_users")
+}
+
+model AdminSession {
+  id            String    @id
+  adminId       String
+  ipAddress     String?
+  userAgent     String?
+  createdAt     DateTime  @default(now())
+  lastSeenAt    DateTime  @default(now())
+  expiresAt     DateTime
+  revokedAt     DateTime?
+  revokedReason String?
+
+  admin         AdminUser @relation(fields: [adminId], references: [id], onDelete: Cascade)
+
+  @@index([adminId, createdAt])
+  @@index([adminId, revokedAt, expiresAt])
+  @@map("admin_sessions")
 }
 
 model AdminAuditLog {

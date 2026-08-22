@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db/prisma";
 import { redis } from "@/lib/redis";
 import { sessionSigningSecret } from "@/lib/security/runtime-secrets";
 import { validatePasswordPolicy } from "@/lib/auth/password-policy";
+import { isMissingFirstLoginColumn } from "@/lib/auth/admin-auth";
 
 const TTL_SECONDS = 10 * 60;
 const MAX_ATTEMPTS = 5;
@@ -57,7 +58,12 @@ export async function changeCurrentAdminPassword(adminId: string, rawPassword: u
     return { ok: false as const, message: "رمز جدید نباید با رمز فعلی یکسان باشد." };
   }
   const passwordHash = await bcrypt.hash(validation.password, 12);
-  await prisma.adminUser.update({ where: { id: adminId }, data: { passwordHash, mustChangePassword: false } });
+  try {
+    await prisma.adminUser.update({ where: { id: adminId }, data: { passwordHash, mustChangePassword: false } });
+  } catch (error) {
+    if (!isMissingFirstLoginColumn(error)) throw error;
+    await prisma.adminUser.update({ where: { id: adminId }, data: { passwordHash } });
+  }
   return { ok: true as const };
 }
 
@@ -67,6 +73,11 @@ export async function resetAdminPassword(adminId: string, rawPassword: unknown) 
   const admin = await prisma.adminUser.findUnique({ where: { id: adminId }, select: { id: true, status: true } });
   if (!admin || admin.status !== "active") return { ok: false as const, message: "حساب ادمین فعال نیست." };
   const passwordHash = await bcrypt.hash(validation.password, 12);
-  await prisma.adminUser.update({ where: { id: adminId }, data: { passwordHash, mustChangePassword: false } });
+  try {
+    await prisma.adminUser.update({ where: { id: adminId }, data: { passwordHash, mustChangePassword: false } });
+  } catch (error) {
+    if (!isMissingFirstLoginColumn(error)) throw error;
+    await prisma.adminUser.update({ where: { id: adminId }, data: { passwordHash } });
+  }
   return { ok: true as const };
 }

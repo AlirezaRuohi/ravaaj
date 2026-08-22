@@ -9,7 +9,21 @@ import { prisma } from "@/lib/db/prisma";
 export const ADMIN_SESSION_COOKIE = "ravaj_admin_session";
 const TTL_SECONDS = 60 * 60 * 24 * 7; // 7 days
 
-export type AdminSession = { adminId: string; email: string; name?: string; role: string; permissions: string[]; mustChangePassword?: boolean };
+export type AdminSession = {
+  adminId: string;
+  email: string;
+  name?: string;
+  role: string;
+  permissions: string[];
+  mustChangePassword?: boolean;
+  sessionId?: string;
+  createdAt?: string;
+  lastSeenAt?: string;
+  expiresAt?: string;
+  ipAddress?: string | null;
+  userAgent?: string | null;
+};
+export type AdminSessionMetadata = { ipAddress?: string | null; userAgent?: string | null };
 
 function key(id: string) {
   return `adm_sess:${id}`;
@@ -46,6 +60,19 @@ export function isMissingFirstLoginColumn(error: unknown) {
       ("message" in error && String((error as { message?: unknown }).message).includes("mustChangePassword")));
 }
 
+export function isMissingAdminLinkColumn(error: unknown) {
+  if (typeof error !== "object" || error === null) return false;
+  const code = "code" in error ? String((error as { code?: unknown }).code ?? "") : "";
+  const message = "message" in error ? String((error as { message?: unknown }).message ?? "") : "";
+  return code === "P2022" && /admin_users|userId|adminAccount/i.test(message);
+}
+
+function isMissingAdminSessionTable(error: unknown) {
+  return typeof error === "object" && error !== null &&
+    (("code" in error && (error as { code?: string }).code === "P2021") ||
+      ("message" in error && /admin_sessions|AdminSession/i.test(String((error as { message?: unknown }).message))));
+}
+
 export async function findAdminForAuth(where: { id: string } | { email: string }) {
   try {
     return await prisma.adminUser.findUnique({ where, select: adminAuthSelect });
@@ -73,8 +100,10 @@ export async function createAdminSession(admin: {
   role: string;
   permissions: string[];
   mustChangePassword?: boolean;
-}) {
+}, metadata: AdminSessionMetadata = {}) {
   const id = crypto.randomBytes(24).toString("hex");
+  const now = new Date();
+  const expiresAt = new Date(now.getTime() + TTL_SECONDS * 1000);
   const session: AdminSession = {
     adminId: admin.id,
     email: admin.email,
@@ -82,8 +111,30 @@ export async function createAdminSession(admin: {
     role: admin.role,
     permissions: admin.permissions,
     mustChangePassword: admin.mustChangePassword ?? false,
+    sessionId: id,
+    createdAt: now.toISOString(),
+    lastSeenAt: now.toISOString(),
+    expiresAt: expiresAt.toISOString(),
+    ipAddress: metadata.ipAddress?.slice(0, 128) ?? null,
+    userAgent: metadata.userAgent?.slice(0, 1000) ?? null,
   };
   await redis.set(key(id), JSON.stringify(session), "EX", TTL_SECONDS);
+
+  try {
+    await prisma.adminSession.create({
+      data: {
+        id,
+        adminId: admin.id,
+        ipAddress: metadata.ipAddress?.slice(0, 128) ?? null,
+        userAgent: metadata.userAgent?.slice(0, 1000) ?? null,
+        createdAt: now,
+        lastSeenAt: now,
+        expiresAt,
+      },
+    });
+  } catch (error) {
+    if (!isMissingAdminSessionTable(error)) throw error;
+  }
 
   const store = await cookies();
   store.set(ADMIN_SESSION_COOKIE, id, {
@@ -94,7 +145,7 @@ export async function createAdminSession(admin: {
     maxAge: TTL_SECONDS,
   });
 
-  await prisma.adminUser.update({ where: { id: admin.id }, data: { lastSeenAt: new Date() } });
+  await prisma.adminUser.update({ where: { id: admin.id }, data: { lastSeenAt: now } });
   return admin;
 }
 
@@ -128,10 +179,58 @@ export async function getAdminSession(options: { allowPasswordChange?: boolean }
     role: admin.role,
     permissions: admin.permissions,
     mustChangePassword: admin.mustChangePassword,
+    sessionId: id,
+    createdAt: cached.createdAt ?? new Date().toISOString(),
+    lastSeenAt: new Date().toISOString(),
+    expiresAt: cached.expiresAt ?? new Date(Date.now() + TTL_SECONDS * 1000).toISOString(),
+    ipAddress: cached.ipAddress ?? null,
+    userAgent: cached.userAgent ?? null,
   };
   if (fresh.mustChangePassword && !options.allowPasswordChange) return null;
   await redis.set(key(id), JSON.stringify(fresh), "EX", TTL_SECONDS);
+  const cachedLastSeen = cached.lastSeenAt ? Date.parse(cached.lastSeenAt) : 0;
+  if (!cachedLastSeen || Date.now() - cachedLastSeen > 60_000) {
+    try {
+      await prisma.adminSession.upsert({
+        where: { id },
+        create: {
+          id,
+          adminId: admin.id,
+          ipAddress: fresh.ipAddress ?? null,
+          userAgent: fresh.userAgent ?? null,
+          createdAt: new Date(fresh.createdAt ?? Date.now()),
+          lastSeenAt: new Date(),
+          expiresAt: new Date(fresh.expiresAt ?? Date.now() + TTL_SECONDS * 1000),
+        },
+        update: { lastSeenAt: new Date() },
+      });
+    } catch (error) {
+      if (!isMissingAdminSessionTable(error)) throw error;
+    }
+  }
   return fresh;
+}
+
+export async function listAdminSessions(adminId: string) {
+  try {
+    return await prisma.adminSession.findMany({ where: { adminId }, orderBy: { createdAt: "desc" }, take: 100 });
+  } catch (error) {
+    if (isMissingAdminSessionTable(error)) return null;
+    throw error;
+  }
+}
+
+export async function revokeAdminSession(sessionId: string, adminId: string, reason = "manual_revoke") {
+  try {
+    const target = await prisma.adminSession.findFirst({ where: { id: sessionId, adminId }, select: { id: true } });
+    if (!target) return false;
+    await redis.del(key(sessionId));
+    await prisma.adminSession.update({ where: { id: sessionId }, data: { revokedAt: new Date(), revokedReason: reason } });
+    return true;
+  } catch (error) {
+    if (isMissingAdminSessionTable(error)) return false;
+    throw error;
+  }
 }
 
 export async function getCurrentAdmin() {
@@ -143,6 +242,10 @@ export async function getCurrentAdmin() {
 export async function adminLogout() {
   const store = await cookies();
   const id = store.get(ADMIN_SESSION_COOKIE)?.value;
-  if (id) await redis.del(key(id));
+  if (id) {
+    await redis.del(key(id));
+    try { await prisma.adminSession.update({ where: { id }, data: { revokedAt: new Date(), revokedReason: "logout" } }); }
+    catch (error) { if (!isMissingAdminSessionTable(error) && !(typeof error === "object" && error !== null && "code" in error && (error as { code?: string }).code === "P2025")) throw error; }
+  }
   store.delete(ADMIN_SESSION_COOKIE);
 }

@@ -1,14 +1,62 @@
 import bcrypt from "bcryptjs";
 import { NextResponse } from "next/server";
-import { getAdminSession } from "@/lib/auth/admin-auth";
+import { getAdminSession, isMissingAdminLinkColumn, isMissingFirstLoginColumn } from "@/lib/auth/admin-auth";
 import { isSuperAdmin } from "@/lib/auth/admin-rbac";
 import { prisma } from "@/lib/db/prisma";
 import { validatePasswordPolicy } from "@/lib/auth/password-policy";
 import { writeAdminAudit } from "@/lib/admin/audit-service";
 
 function denied() { return NextResponse.json({ error: "فقط سوپرادمین به مدیریت ادمین‌ها دسترسی دارد." }, { status: 403 }); }
-function safeAdmin(admin: { id: string; userId: string | null; email: string; name: string; role: string; permissions: string[]; status: string; mfaEnabled: boolean; mustChangePassword: boolean; lastSeenAt: Date | null; createdAt: Date }) {
-  return { ...admin, lastSeenAt: admin.lastSeenAt?.toISOString() ?? null, createdAt: admin.createdAt.toISOString() };
+function safeAdmin(admin: { id: string; userId?: string | null; email: string; name: string; role: string; permissions: string[]; status: string; mfaEnabled: boolean; mustChangePassword?: boolean; lastSeenAt: Date | null; createdAt: Date }) {
+  return { ...admin, userId: admin.userId ?? null, mustChangePassword: admin.mustChangePassword ?? false, lastSeenAt: admin.lastSeenAt?.toISOString() ?? null, createdAt: admin.createdAt.toISOString() };
+}
+
+const adminMutationSelect = {
+  id: true, userId: true, email: true, name: true, role: true, permissions: true,
+  status: true, mfaEnabled: true, mustChangePassword: true, lastSeenAt: true, createdAt: true,
+} as const;
+
+const adminMutationWithoutFirstLoginSelect = {
+  id: true, userId: true, email: true, name: true, role: true, permissions: true,
+  status: true, mfaEnabled: true, lastSeenAt: true, createdAt: true,
+} as const;
+
+const adminMutationLegacySelect = {
+  id: true, email: true, name: true, role: true, permissions: true,
+  status: true, mfaEnabled: true, lastSeenAt: true, createdAt: true,
+} as const;
+
+async function findAdminForMutation(id: string) {
+  try {
+    return await prisma.adminUser.findUnique({ where: { id }, select: adminMutationSelect });
+  } catch (error) {
+    if (!isMissingFirstLoginColumn(error)) throw error;
+    try {
+      return await prisma.adminUser.findUnique({ where: { id }, select: adminMutationWithoutFirstLoginSelect });
+    } catch (secondError) {
+      if (!isMissingAdminLinkColumn(secondError)) throw secondError;
+      const legacy = await prisma.adminUser.findUnique({ where: { id }, select: adminMutationLegacySelect });
+      return legacy ? { ...legacy, userId: null, mustChangePassword: false } : null;
+    }
+  }
+}
+
+async function updateAdminForMutation(id: string, data: Record<string, unknown>) {
+  try {
+    return await prisma.adminUser.update({ where: { id }, data: data as never, select: adminMutationSelect });
+  } catch (error) {
+    if (!isMissingFirstLoginColumn(error)) throw error;
+    const withoutFirstLogin = { ...data };
+    delete withoutFirstLogin.mustChangePassword;
+    try {
+      return await prisma.adminUser.update({ where: { id }, data: withoutFirstLogin as never, select: adminMutationWithoutFirstLoginSelect });
+    } catch (secondError) {
+      if (!isMissingAdminLinkColumn(secondError)) throw secondError;
+      delete withoutFirstLogin.userId;
+      const legacy = await prisma.adminUser.update({ where: { id }, data: withoutFirstLogin as never, select: adminMutationLegacySelect });
+      return { ...legacy, userId: null, mustChangePassword: false };
+    }
+  }
 }
 
 export async function PATCH(request: Request, context: { params: Promise<{ id: string }> }) {
@@ -16,7 +64,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
   if (!session) return NextResponse.json({ error: "ابتدا وارد پنل مدیریت شوید." }, { status: 401 });
   if (!isSuperAdmin(session)) return denied();
   const { id } = await context.params;
-  const before = await prisma.adminUser.findUnique({ where: { id } });
+  const before = await findAdminForMutation(id);
   if (!before) return NextResponse.json({ error: "ادمین پیدا نشد." }, { status: 404 });
   const body = await request.json().catch(() => ({}));
   if (body.demoteToUser === true) {
@@ -54,7 +102,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     data.mustChangePassword = true;
   }
   try {
-    const admin = await prisma.adminUser.update({ where: { id }, data: data as never, select: { id: true, userId: true, email: true, name: true, role: true, permissions: true, status: true, mfaEnabled: true, mustChangePassword: true, lastSeenAt: true, createdAt: true } });
+    const admin = await updateAdminForMutation(id, data);
     await writeAdminAudit({ actorAdminId: session.adminId, actorEmail: session.email, ipAddress: request.headers.get("x-forwarded-for") ?? undefined, userAgent: request.headers.get("user-agent") ?? undefined }, { actionType: "admin_updated", targetEntity: "admin_users", targetId: id, before: { email: before.email, name: before.name, role: before.role, status: before.status, mfaEnabled: before.mfaEnabled }, after: { email: admin.email, name: admin.name, role: admin.role, status: admin.status, mfaEnabled: admin.mfaEnabled }, reason: "ویرایش تنظیمات ادمین" });
     return NextResponse.json({ data: safeAdmin(admin), message: "تنظیمات ادمین ذخیره شد." });
   } catch (error) {

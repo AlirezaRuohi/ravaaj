@@ -118,7 +118,10 @@ export async function POST(request: Request) {
         return json({ message: "اطلاعات ورود معتبر نیست." }, { status: 401 });
       }
 
-      await createAdminSession(admin);
+      await createAdminSession(admin, {
+        ipAddress: request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? request.headers.get("x-real-ip"),
+        userAgent: request.headers.get("user-agent"),
+      });
       return json({
         ok: true,
         admin: { id: admin.id, email: admin.email, name: admin.name, role: admin.role },
@@ -180,7 +183,10 @@ export async function POST(request: Request) {
       });
     }
 
-    await createAdminSession(admin);
+    await createAdminSession(admin, {
+      ipAddress: request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? request.headers.get("x-real-ip"),
+      userAgent: request.headers.get("user-agent"),
+    });
     return json({
       ok: true,
       admin: { id: admin.id, email: admin.email, name: admin.name, role: admin.role },

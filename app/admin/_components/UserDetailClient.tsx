@@ -319,7 +319,7 @@ export function UserDetailClient({ id }: { id: string }) {
                   {passwordMode === "manual" ? <label className="block">
                     <span className="mb-1.5 block text-xs font-black text-slate-600">رمز جدید</span>
                     <div className="flex items-center rounded-2xl border border-slate-200 bg-white px-3 focus-within:border-violet-300 focus-within:ring-4 focus-within:ring-violet-100">
-                      <input type={showPassword ? "text" : "password"} value={newPassword} onChange={(event) => { setNewPassword(event.target.value); setPasswordError(""); }} autoComplete="new-password" minLength={8} maxLength={128} aria-invalid={Boolean(passwordError)} aria-describedby="admin-password-help admin-password-error" dir="ltr" className="min-w-0 flex-1 bg-transparent py-3 text-left text-sm font-bold text-slate-900 outline-none" placeholder="حداقل ۸ کاراکتر؛ شامل حرف و عدد" />
+                      <input type={showPassword ? "text" : "password"} value={newPassword} onChange={(event) => { setNewPassword(event.target.value); setPasswordError(""); }} autoComplete="new-password" minLength={8} maxLength={128} aria-invalid={Boolean(passwordError)} aria-describedby="admin-password-help admin-password-error" dir="rtl" className="min-w-0 flex-1 bg-transparent py-3 text-right text-sm font-bold text-slate-900 outline-none" placeholder="حداقل ۸ کاراکتر؛ شامل حرف و عدد" />
                       <button type="button" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? "پنهان کردن رمز" : "نمایش رمز"} className="grid h-9 w-9 place-items-center rounded-xl text-slate-400 hover:bg-slate-100 hover:text-violet-700">{showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}</button>
                     </div>
                     <span id="admin-password-help" className="mt-1.5 block text-[11px] font-bold text-slate-400">حداقل ۸ کاراکتر، شامل حداقل یک حرف و یک عدد</span>
@@ -327,7 +327,7 @@ export function UserDetailClient({ id }: { id: string }) {
                   </label> : null}
                   {passwordMode === "manual" ? <label className="block">
                     <span className="mb-1.5 block text-xs font-black text-slate-600">تکرار رمز جدید</span>
-                    <input type={showPassword ? "text" : "password"} value={confirmPassword} onChange={(event) => { setConfirmPassword(event.target.value); setPasswordError(""); }} autoComplete="new-password" minLength={8} maxLength={128} aria-invalid={Boolean(passwordError)} dir="ltr" className="w-full rounded-2xl border border-slate-200 bg-white px-3 py-3 text-left text-sm font-bold text-slate-900 outline-none focus:border-violet-300 focus:ring-4 focus:ring-violet-100" />
+                    <input type={showPassword ? "text" : "password"} value={confirmPassword} onChange={(event) => { setConfirmPassword(event.target.value); setPasswordError(""); }} autoComplete="new-password" minLength={8} maxLength={128} aria-invalid={Boolean(passwordError)} dir="rtl" className="w-full rounded-2xl border border-slate-200 bg-white px-3 py-3 text-right text-sm font-bold text-slate-900 outline-none focus:border-violet-300 focus:ring-4 focus:ring-violet-100" />
                   </label> : null}
                   <label className="block lg:col-span-2">
                     <span className="mb-1.5 block text-xs font-black text-slate-600">دلیل تغییر رمز</span>
