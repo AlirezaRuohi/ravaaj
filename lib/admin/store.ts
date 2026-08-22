@@ -510,6 +510,10 @@ function normalizeAdminPhone(value: unknown): string {
   if (!result.ok) throw new Error(result.message);
   return result.phone;
 }
+function normalizeOptionalAdminPhone(value: unknown): string | null {
+  const phone = cleanStr(value);
+  return phone ? normalizeAdminPhone(phone) : null;
+}
 function prismaKnownError(error: unknown): Prisma.PrismaClientKnownRequestError | null {
   return error instanceof Prisma.PrismaClientKnownRequestError ? error : null;
 }
@@ -605,7 +609,7 @@ function buildUserProfileRecord(id: string, body: Record<string, unknown>, befor
 function coreUserDataFromProfile(profile: AnyRecord) {
   const email = normalizeEmail(profile.email);
   return stripUndefined({
-    phone: normalizeAdminPhone(profile.phone),
+    phone: normalizeOptionalAdminPhone(profile.phone),
     email,
     name: cleanStr(profile.name) || null,
     username: normalizeOptionalString(profile.username) ?? null,
@@ -686,12 +690,13 @@ export async function createAdminUser(body: Record<string, unknown>, ctx: AdminR
 
   let profile: AnyRecord;
   try {
-    const phone = normalizeAdminPhone(body.phone);
+    const phone = normalizeOptionalAdminPhone(body.phone);
     const requestedId = cleanStr(body.id);
     const email = normalizeEmail(body.email);
+    if (!phone && !email) return { ok: false, status: 400, error: "برای ساخت کاربر حداقل یک موبایل یا ایمیل معتبر وارد کنید." };
     const uniqueChecks = [
       requestedId ? { id: requestedId } : null,
-      { phone },
+      phone ? { phone } : null,
       email ? { email } : null,
       normalizeOptionalString(body.username) ? { username: normalizeOptionalString(body.username) } : null,
       normalizeOptionalString(body.referralCode) ? { referralCode: normalizeOptionalString(body.referralCode) } : null,
@@ -702,10 +707,10 @@ export async function createAdminUser(body: Record<string, unknown>, ctx: AdminR
     }).catch(() => null);
     if (duplicate) return { ok: false, status: 409, error: "کاربری با این شناسه، موبایل، ایمیل یا نام کاربری قبلاً وجود دارد." };
 
-    profile = buildUserProfileRecord(requestedId || `new-user`, { ...body, phone, name });
+    profile = buildUserProfileRecord(requestedId || `new-user`, { ...body, phone: phone ?? "", name });
     const coreData = coreUserDataFromProfile(profile);
     const user = await prisma.user.create({ data: { ...(requestedId ? { id: requestedId } : {}), ...coreData, role: "explorer" } as never });
-    profile = buildUserProfileRecord(user.id, { ...body, phone, name }, { ...profile, id: user.id, createdAt: fa(user.createdAt), joinedAt: fa(user.createdAt) });
+    profile = buildUserProfileRecord(user.id, { ...body, phone: phone ?? "", name }, { ...profile, id: user.id, createdAt: fa(user.createdAt), joinedAt: fa(user.createdAt) });
     await upsertUserProfile(user.id, profile);
     await writeAdminRecordAudit(ctx, {
       actionType: "user_create_real",

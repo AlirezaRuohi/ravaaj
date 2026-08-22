@@ -25,6 +25,7 @@ import { dbCreateNotification } from "@/lib/data/notifications";
 import { writeAdminAudit } from "@/lib/admin/audit-service";
 import { parseAdminListQuery } from "@/lib/admin/list-query";
 import { auditActionLabel, auditSubjectTitle, auditSummary, auditTargetLabel, summarizeAuditChanges } from "@/lib/admin/audit-labels";
+import { changedSensitiveFields, changedUserSensitiveFields } from "@/lib/admin/sensitive-update.mjs";
 
 export const dynamic = "force-dynamic";
 
@@ -165,23 +166,6 @@ function operationTarget(op: string, payload: Record<string, unknown>) {
     payload.campaignSlug ?? payload.needSlug ?? op,
   ).trim();
   return targetId || op;
-}
-
-function comparable(value: unknown) {
-  if (value == null) return "";
-  if (typeof value === "string") return value.trim();
-  if (typeof value === "number" || typeof value === "boolean") return String(value);
-  try { return JSON.stringify(value); } catch { return String(value); }
-}
-
-function changedSensitiveFields(
-  body: Record<string, unknown>,
-  current: Record<string, unknown> | null | undefined,
-  fields: Set<string>,
-) {
-  return Object.keys(body).filter((field) =>
-    fields.has(field) && comparable(body[field]) !== comparable(current?.[field]),
-  );
 }
 
 async function executeApprovedAdminUpdate(
@@ -1225,7 +1209,7 @@ async function handlePATCH(req: Request) {
     const body = await req.json().catch(() => ({})) as Record<string, unknown>;
     const current = await getAdminCoreEntity("users", id);
     if (!current) return json({ status: "error", error_code: "ENTITY_NOT_FOUND", error: "کاربر پیدا نشد." }, { status: 404 });
-    const sensitiveFields = changedSensitiveFields(body, current, SENSITIVE_USER_UPDATE_FIELDS);
+    const sensitiveFields = changedUserSensitiveFields(body, current, SENSITIVE_USER_UPDATE_FIELDS);
     if (sensitiveFields.length && !isSuperAdmin(session)) {
       const approval = await createApprovalRequest({
         actionKind: "admin.specialized_update",

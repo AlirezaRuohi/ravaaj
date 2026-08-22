@@ -187,8 +187,8 @@ export function userToForm(record: AnyRecord): UserForm {
     riskLevel: String(record.riskLevel ?? "low"),
     kycStatus: String(record.kycStatus ?? "not_started"),
     verified: Boolean(record.verified ?? record.profileCompleted),
-    phoneVerified: Boolean(record.phoneVerified ?? record.verified),
-    emailVerified: Boolean(record.emailVerified),
+    phoneVerified: Boolean(record.phoneVerified ?? record.phoneVerifiedAt),
+    emailVerified: Boolean(record.emailVerified ?? record.emailVerifiedAt),
     twoFactorEnabled: Boolean(record.twoFactorEnabled),
     credit: String(record.credit ?? 0),
     trustScore: String(record.trustScore ?? 0),
@@ -328,8 +328,8 @@ export function UserAdminClient() {
       setMessage({ type: "warning", text: "نام کاربر الزامی است." });
       return;
     }
-    if (!form.phone.trim()) {
-      setMessage({ type: "warning", text: "برای ساخت/ویرایش کاربر واقعی، موبایل معتبر الزامی است." });
+    if (drawerMode === "create" && !form.phone.trim() && !form.email.trim()) {
+      setMessage({ type: "warning", text: "برای ساخت کاربر، حداقل یک موبایل یا ایمیل معتبر وارد کنید." });
       return;
     }
     setSaving(true);
@@ -572,7 +572,7 @@ export function UserFormFields({ form, onChange, onToggleRestriction, mode = "ed
       </div>
 
       {activeTab === "basic" ? (
-        <FormSection title="اطلاعات اصلی کاربر" description="فقط فیلدهای هویتی و ارتباطی اینجا قرار گرفته‌اند تا فرم شلوغ نشود." icon={<UserCheck className="h-5 w-5" />}>
+        <FormSection title="اطلاعات اصلی کاربر" description={mode === "create" ? "برای ساخت کاربر جدید حداقل یکی از موبایل یا ایمیل را وارد کنید؛ وجود هر دو لازم نیست." : "برای ویرایش کاربر موجود، موبایل و ایمیل اختیاری‌اند و فقط فیلدهای واردشده اعتبارسنجی می‌شوند."} icon={<UserCheck className="h-5 w-5" />}>
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
             {mode === "create" ? <Field label="شناسه سفارشی / اختیاری"><input className="admin-input" value={form.id} onChange={(e) => onChange({ ...form, id: e.target.value })} placeholder="خالی بماند خودکار ساخته می‌شود" dir="ltr" /></Field> : <Field label="شناسه کاربر"><input className="admin-input bg-slate-50" value={form.id} readOnly dir="ltr" /></Field>}
             <Field label="نام و نام خانوادگی"><input className="admin-input" value={form.name} onChange={(e) => onChange({ ...form, name: e.target.value })} placeholder="مثلاً علی رضایی" /></Field>

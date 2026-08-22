@@ -46,7 +46,7 @@
     "auth:normalize": "node scripts/normalize-auth-effect-state.mjs",
     "auth:normalize:check": "node scripts/normalize-auth-effect-state.mjs --check",
     "quality:phase6": "node scripts/release-gate.mjs",
-    "test:release": "node --test lib/release/*.test.mjs",
+    "test:release": "node --test lib/release/*.test.mjs lib/admin/sensitive-update.test.mjs",
     "postdeploy:smoke": "node scripts/postdeploy-smoke.mjs",
     "load:smoke": "node scripts/load-smoke.mjs",
     "release:gate": "yarn auth:normalize && yarn db:generate && yarn quality:phase5 && yarn lint:ci && yarn typecheck && yarn test:unit && yarn quality:phase6",

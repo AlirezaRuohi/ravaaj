@@ -131,8 +131,8 @@ export function UserDetailClient({ id }: { id: string }) {
 
   async function save(nextForm = form) {
     if (!nextForm || !record) return;
-    if (!nextForm.name.trim() || !nextForm.phone.trim()) {
-      setMessage({ type: "warning", text: "نام و موبایل معتبر برای ذخیره کاربر واقعی الزامی است." });
+    if (!nextForm.name.trim()) {
+      setMessage({ type: "warning", text: "نام کاربر برای ذخیره الزامی است." });
       return;
     }
     setSaving(true);
