@@ -73,6 +73,12 @@ body {
 * {
   box-sizing: border-box;
 }
+
+/* تمام لینک‌های واقعی سایت در حالت hover نشانگر قابل‌کلیک دارند. */
+a[href] {
+  cursor: pointer;
+}
+
 /* چرخش یکدست آیکون ضربدر در تمام دکمه‌های سایت */
 button svg.lucide-x {
   transition: transform 260ms ease;
