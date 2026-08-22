@@ -1,6 +1,6 @@
 import bcrypt from "bcryptjs";
 import { NextResponse } from "next/server";
-import { getAdminSession } from "@/lib/auth/admin-auth";
+import { getAdminSession, isMissingFirstLoginColumn } from "@/lib/auth/admin-auth";
 import { isSuperAdmin } from "@/lib/auth/admin-rbac";
 import { prisma } from "@/lib/db/prisma";
 import { validatePasswordPolicy } from "@/lib/auth/password-policy";
@@ -15,8 +15,14 @@ export async function GET() {
   const session = await getAdminSession();
   if (!session) return NextResponse.json({ error: "ابتدا وارد پنل مدیریت شوید." }, { status: 401 });
   if (!isSuperAdmin(session)) return denied();
-  const admins = await prisma.adminUser.findMany({ orderBy: { createdAt: "asc" }, select: { id: true, userId: true, email: true, name: true, role: true, permissions: true, status: true, mfaEnabled: true, mustChangePassword: true, lastSeenAt: true, createdAt: true } });
-  return NextResponse.json({ data: admins.map(safeAdmin) });
+  try {
+    const admins = await prisma.adminUser.findMany({ orderBy: { createdAt: "asc" }, select: { id: true, userId: true, email: true, name: true, role: true, permissions: true, status: true, mfaEnabled: true, mustChangePassword: true, lastSeenAt: true, createdAt: true } });
+    return NextResponse.json({ data: admins.map(safeAdmin) });
+  } catch (error) {
+    if (!isMissingFirstLoginColumn(error)) throw error;
+    const legacyAdmins = await prisma.adminUser.findMany({ orderBy: { createdAt: "asc" }, select: { id: true, userId: true, email: true, name: true, role: true, permissions: true, status: true, mfaEnabled: true, lastSeenAt: true, createdAt: true } });
+    return NextResponse.json({ data: legacyAdmins.map((admin) => ({ ...admin, mustChangePassword: false })) });
+  }
 }
 
 export async function POST(request: Request) {

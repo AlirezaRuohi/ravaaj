@@ -40,7 +40,7 @@ const legacyAdminAuthSelect = {
   lastSeenAt: true,
 } as const;
 
-function isMissingFirstLoginColumn(error: unknown) {
+export function isMissingFirstLoginColumn(error: unknown) {
   return typeof error === "object" && error !== null &&
     (("code" in error && (error as { code?: string }).code === "P2022") ||
       ("message" in error && String((error as { message?: unknown }).message).includes("mustChangePassword")));
