@@ -11,7 +11,6 @@ import {
   type KeyboardEvent,
 } from "react";
 import Image from "next/image";
-import Link from "next/link";
 import { createPortal } from "react-dom";
 import {
   clearPendingEmailCodeSession,
@@ -22,7 +21,10 @@ import {
 } from "@/lib/auth/client-email-code-session";
 import {
   ArrowLeft,
+  Eye,
+  EyeOff,
   Loader2,
+  LockKeyhole,
   Mail,
   Phone,
   RotateCcw,
@@ -32,7 +34,7 @@ import {
 } from "lucide-react";
 
 type AuthMode = "mobile" | "email";
-type AuthStep = "phone" | "otp";
+type AuthStep = "phone" | "otp" | "password";
 
 type VerifyResponse = {
   user?: {
@@ -119,6 +121,8 @@ export default function AuthModal({
   const [secondsLeft, setSecondsLeft] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
 
   const otpRefs = useRef<Array<HTMLInputElement | null>>([]);
   const autoVerifyAvailableRef = useRef(false);
@@ -170,6 +174,8 @@ export default function AuthModal({
       setDevCode("");
       setLoading(false);
       setError("");
+      setPassword("");
+      setShowPassword(false);
 
       if (pending) {
         autoVerifyAvailableRef.current = true;
@@ -346,6 +352,44 @@ export default function AuthModal({
     }
   }
 
+  async function loginWithPassword() {
+    if (!normalizedIdentifier || !password) {
+      setError("ایمیل یا شماره موبایل و رمز عبور را وارد کن.");
+      return;
+    }
+    if (mode === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/i.test(normalizedEmail)) {
+      setError("ایمیل معتبر وارد کن.");
+      return;
+    }
+    if (mode === "mobile" && !isValidIranPhone(phone)) {
+      setError("شماره موبایل را به‌صورت صحیح وارد کن.");
+      return;
+    }
+
+    setLoading(true);
+    setError("");
+    try {
+      const response = await fetch("/api/auth/password-login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          identifier: normalizedIdentifier,
+          channel: mode === "email" ? "email" : "sms",
+          password,
+        }),
+      });
+      const data = (await response.json()) as VerifyResponse & { message?: string };
+      if (!response.ok) throw new Error(data.message || "ورود با رمز عبور ناموفق بود.");
+      onSuccess?.(data);
+      window.location.assign(data.redirectTo || (data.next === "complete-profile" ? "/complete-profile" : "/me"));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "ورود با رمز عبور ناموفق بود.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
   function updateOtp(index: number, value: string) {
     const digit = toEnglishDigits(value).replace(/\D/g, "").slice(-1);
     const next = [...otp];
@@ -509,8 +553,10 @@ export default function AuthModal({
                     unoptimized
                     className="h-full w-full object-contain"
                   />
-                ) : (
+                ) : step === "otp" ? (
                   <ShieldCheck className="h-7 w-7 sm:h-8 sm:w-8 md:h-6 md:w-6 lg:h-8 lg:w-8" />
+                ) : (
+                  <LockKeyhole className="h-7 w-7 sm:h-8 sm:w-8 md:h-6 md:w-6 lg:h-8 lg:w-8" />
                 )}
               </div>
 
@@ -518,7 +564,7 @@ export default function AuthModal({
                 <span
                   className={cn(
                     "rounded-full px-3 py-1.5 transition-all duration-300 md:px-2.5 md:py-1 lg:px-3 lg:py-1.5",
-                    step === "phone"
+                    step === "phone" || step === "password"
                       ? "bg-white text-violet-700 shadow-sm"
                       : "text-slate-400"
                   )}
@@ -626,8 +672,28 @@ export default function AuthModal({
                     <span>دریافت کد تایید</span>
                     {!loading ? <ArrowLeft className="h-4 w-4" /> : null}
                   </button>
-                  <Link href="/auth/password" className="mt-3 block text-center text-xs font-black text-violet-700 transition hover:text-violet-900">ورود با رمز عبور</Link>
+                  <button type="button" onClick={() => { setStep("password"); setError(""); }} className="mt-3 block w-full text-center text-xs font-black text-violet-700 transition hover:text-violet-900">ورود با رمز عبور</button>
                 </div>
+              ) : step === "password" ? (
+                <div>
+                  <div className="mb-4 grid grid-cols-2 rounded-2xl border border-violet-100 bg-slate-50 p-1">
+                    <button type="button" onClick={() => { setMode("mobile"); setError(""); }} className={cn("inline-flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-black transition", mode === "mobile" ? "bg-white text-violet-700 shadow-sm ring-1 ring-violet-100" : "text-slate-500 hover:text-violet-700")}><Phone className="h-4 w-4" /> شماره موبایل</button>
+                    <button type="button" onClick={() => { setMode("email"); setError(""); }} className={cn("inline-flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-black transition", mode === "email" ? "bg-white text-violet-700 shadow-sm ring-1 ring-violet-100" : "text-slate-500 hover:text-violet-700")}><Mail className="h-4 w-4" /> ایمیل</button>
+                  </div>
+                  <label className="mb-2 block text-[13px] font-black text-slate-900">{mode === "email" ? "آدرس ایمیل" : "شماره تلفن همراه"}</label>
+                  <div className="flex h-14 items-center gap-3 rounded-[22px] border border-slate-200 bg-white px-4 shadow-[0_12px_32px_rgba(43,31,93,0.05)] transition-all duration-300 focus-within:border-violet-300 focus-within:ring-4 focus-within:ring-violet-100">
+                    {mode === "email" ? <Mail className="h-5 w-5 shrink-0 text-violet-600" /> : <Phone className="h-5 w-5 shrink-0 text-violet-600" />}
+                    <input value={mode === "email" ? email : phone} onChange={(event) => { if (mode === "email") setEmail(event.target.value); else setPhone(event.target.value); if (error) setError(""); }} onKeyDown={(event) => { if (event.key === "Enter") void loginWithPassword(); }} dir="ltr" inputMode={mode === "email" ? "email" : "tel"} autoComplete="username" placeholder={mode === "email" ? "email@example.com" : "09123456789"} className="min-w-0 flex-1 bg-transparent text-left text-[17px] font-black tracking-[0.04em] text-slate-800 outline-none placeholder:text-right placeholder:tracking-normal placeholder:text-slate-400" />
+                  </div>
+                  <label className="mt-4 mb-2 block text-[13px] font-black text-slate-900">رمز عبور</label>
+                  <div className="flex h-14 items-center gap-3 rounded-[22px] border border-slate-200 bg-white px-4 shadow-[0_12px_32px_rgba(43,31,93,0.05)] transition-all duration-300 focus-within:border-violet-300 focus-within:ring-4 focus-within:ring-violet-100">
+                    <LockKeyhole className="h-5 w-5 shrink-0 text-violet-600" />
+                    <input value={password} onChange={(event) => { setPassword(event.target.value); if (error) setError(""); }} onKeyDown={(event) => { if (event.key === "Enter") void loginWithPassword(); }} type={showPassword ? "text" : "password"} autoComplete="current-password" dir="ltr" className="min-w-0 flex-1 bg-transparent text-left text-[17px] font-black text-slate-800 outline-none" />
+                    <button type="button" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? "پنهان کردن رمز" : "نمایش رمز"} className="grid h-9 w-9 shrink-0 place-items-center rounded-xl text-slate-400 hover:bg-slate-100 hover:text-violet-700">{showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}</button>
+                  </div>
+                  <button type="button" onClick={() => void loginWithPassword()} disabled={loading || !password || !normalizedIdentifier} className="mt-4 inline-flex h-[52px] w-full cursor-pointer items-center justify-center gap-2 rounded-[22px] bg-gradient-to-l from-violet-700 to-violet-500 px-5 text-[14px] font-black text-white shadow-[0_18px_42px_rgba(109,40,217,0.24)] transition-all duration-300 hover:-translate-y-0.5 hover:from-violet-800 hover:to-violet-600 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0">{loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <ArrowLeft className="h-4 w-4" />} ورود به رواج</button>
+                  <button type="button" onClick={() => { setStep("phone"); setError(""); }} className="mt-3 block w-full text-center text-xs font-black text-violet-700 transition hover:text-violet-900">ورود با کد یک‌بارمصرف</button>
+                  </div>
               ) : (
                 <div>
                   {devCode ? (

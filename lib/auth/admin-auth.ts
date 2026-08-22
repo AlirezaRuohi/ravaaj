@@ -16,6 +16,7 @@ export type AdminSession = {
   role: string;
   permissions: string[];
   mustChangePassword?: boolean;
+  mfaEnabled?: boolean;
   sessionId?: string;
   createdAt?: string;
   lastSeenAt?: string;
@@ -100,6 +101,7 @@ export async function createAdminSession(admin: {
   role: string;
   permissions: string[];
   mustChangePassword?: boolean;
+  mfaEnabled?: boolean;
 }, metadata: AdminSessionMetadata = {}) {
   const id = crypto.randomBytes(24).toString("hex");
   const now = new Date();
@@ -111,6 +113,7 @@ export async function createAdminSession(admin: {
     role: admin.role,
     permissions: admin.permissions,
     mustChangePassword: admin.mustChangePassword ?? false,
+    mfaEnabled: admin.mfaEnabled ?? false,
     sessionId: id,
     createdAt: now.toISOString(),
     lastSeenAt: now.toISOString(),
@@ -179,6 +182,7 @@ export async function getAdminSession(options: { allowPasswordChange?: boolean }
     role: admin.role,
     permissions: admin.permissions,
     mustChangePassword: admin.mustChangePassword,
+    mfaEnabled: admin.mfaEnabled,
     sessionId: id,
     createdAt: cached.createdAt ?? new Date().toISOString(),
     lastSeenAt: new Date().toISOString(),
