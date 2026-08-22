@@ -15,8 +15,49 @@ function key(id: string) {
   return `adm_sess:${id}`;
 }
 
+const adminAuthSelect = {
+  id: true,
+  email: true,
+  passwordHash: true,
+  name: true,
+  role: true,
+  permissions: true,
+  status: true,
+  mfaEnabled: true,
+  mustChangePassword: true,
+  lastSeenAt: true,
+} as const;
+
+const legacyAdminAuthSelect = {
+  id: true,
+  email: true,
+  passwordHash: true,
+  name: true,
+  role: true,
+  permissions: true,
+  status: true,
+  mfaEnabled: true,
+  lastSeenAt: true,
+} as const;
+
+function isMissingFirstLoginColumn(error: unknown) {
+  return typeof error === "object" && error !== null &&
+    (("code" in error && (error as { code?: string }).code === "P2022") ||
+      ("message" in error && String((error as { message?: unknown }).message).includes("mustChangePassword")));
+}
+
+export async function findAdminForAuth(where: { id: string } | { email: string }) {
+  try {
+    return await prisma.adminUser.findUnique({ where, select: adminAuthSelect });
+  } catch (error) {
+    if (!isMissingFirstLoginColumn(error)) throw error;
+    const legacy = await prisma.adminUser.findUnique({ where, select: legacyAdminAuthSelect });
+    return legacy ? { ...legacy, mustChangePassword: false } : null;
+  }
+}
+
 export async function verifyAdminCredentials(email: string, password: string) {
-  const admin = await prisma.adminUser.findUnique({ where: { email: email.toLowerCase().trim() } });
+  const admin = await findAdminForAuth({ email: email.toLowerCase().trim() });
   if (!admin || admin.status !== "active") return null;
 
   const ok = await bcrypt.compare(password, admin.passwordHash);
@@ -74,10 +115,7 @@ export async function getAdminSession(options: { allowPasswordChange?: boolean }
   // RBAC must reflect the current DB state, not only the Redis snapshot.
   // If an admin is disabled or their role/permissions are changed, the next
   // request immediately sees the new access policy.
-  const admin = await prisma.adminUser.findUnique({
-    where: { id: cached.adminId },
-    select: { id: true, email: true, name: true, role: true, permissions: true, status: true, mustChangePassword: true },
-  });
+  const admin = await findAdminForAuth({ id: cached.adminId });
   if (!admin || admin.status !== "active") {
     await redis.del(key(id));
     return null;

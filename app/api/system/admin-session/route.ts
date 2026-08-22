@@ -1,13 +1,12 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { createAdminSession, verifyAdminCredentials } from "@/lib/auth/admin-auth";
+import { createAdminSession, findAdminForAuth, verifyAdminCredentials } from "@/lib/auth/admin-auth";
 import {
   createAdminMfaChallenge,
   deleteAdminMfaChallenge,
   verifyAdminMfaChallenge,
 } from "@/lib/auth/admin-mfa";
 import { deliverAdminMfa } from "@/lib/auth/delivery";
-import { prisma } from "@/lib/db/prisma";
 import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
 
 export const runtime = "nodejs";
@@ -114,7 +113,7 @@ export async function POST(request: Request) {
       const result = await verifyAdminMfaChallenge(mfa.data.challengeId, mfa.data.code);
       if (!result.ok) return json({ message: result.message }, { status: 400 });
 
-      const admin = await prisma.adminUser.findUnique({ where: { id: result.adminId } });
+      const admin = await findAdminForAuth({ id: result.adminId });
       if (!admin || admin.status !== "active") {
         return json({ message: "اطلاعات ورود معتبر نیست." }, { status: 401 });
       }
