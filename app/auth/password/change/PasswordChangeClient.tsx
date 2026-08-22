@@ -47,7 +47,6 @@ export default function PasswordChangeClient() {
 
         <label className="mt-6 block text-sm font-black text-slate-700" htmlFor="password-change-new">رمز جدید</label>
         <div className="mt-2 flex h-13 items-center gap-2 rounded-2xl border border-slate-200 px-3 focus-within:border-violet-300 focus-within:ring-4 focus-within:ring-violet-100">
-          <KeyRound className="h-5 w-5 text-violet-600" />
           <input id="password-change-new" type={showPassword ? "text" : "password"} value={password} onChange={(event) => { setPassword(event.target.value); setError(""); }} autoComplete="new-password" minLength={8} maxLength={128} dir="rtl" className="min-w-0 flex-1 bg-transparent py-3 text-right text-sm font-bold text-slate-900 outline-none" />
           <button type="button" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? "پنهان کردن رمز" : "نمایش رمز"} className="grid h-9 w-9 place-items-center rounded-xl text-slate-400 hover:bg-slate-100 hover:text-violet-700">{showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}</button>
         </div>

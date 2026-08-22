@@ -8,7 +8,6 @@ import {
   EyeOff,
   KeyRound,
   LoaderCircle,
-  LockKeyhole,
   Mail,
 } from "lucide-react";
 import {
@@ -329,7 +328,6 @@ export function AdminLoginForm() {
               <div className={styles.field}>
                 <label htmlFor="admin-password">رمز عبور</label>
                 <div className={styles.inputShell} data-invalid={Boolean(error) || undefined}>
-                  <LockKeyhole aria-hidden="true" />
                   <input
                     id="admin-password"
                     name="password"
@@ -360,7 +358,7 @@ export function AdminLoginForm() {
           ) : (
             <>
               <div className={styles.field}><label htmlFor="recovery-email">ایمیل ادمین</label><div className={styles.inputShell} data-invalid={Boolean(error) || undefined}><Mail aria-hidden="true" /><input id="recovery-email" name="email" dir="ltr" type="email" autoComplete="email" value={email} onChange={(event) => { setEmail(event.target.value); clearError(); }} autoFocus /></div></div>
-              {authMode === "recover-reset" ? <><div className={styles.field}><label htmlFor="recovery-code">کد بازیابی</label><div className={styles.inputShell}><KeyRound aria-hidden="true" /><input id="recovery-code" name="recovery-code" dir="ltr" inputMode="numeric" maxLength={6} value={recoveryCode} onChange={(event) => setRecoveryCode(toEnglishDigits(event.target.value).replace(/\D/g, "").slice(0, 6))} /></div></div><div className={styles.field}><label htmlFor="recovery-password">رمز جدید</label><div className={styles.inputShell}><LockKeyhole aria-hidden="true" /><input id="recovery-password" name="recovery-password" dir="ltr" type="password" autoComplete="new-password" value={recoveryPassword} onChange={(event) => setRecoveryPassword(event.target.value)} /></div></div><div className={styles.field}><label htmlFor="recovery-confirm">تکرار رمز جدید</label><div className={styles.inputShell}><LockKeyhole aria-hidden="true" /><input id="recovery-confirm" name="recovery-confirm" dir="ltr" type="password" autoComplete="new-password" value={recoveryConfirm} onChange={(event) => setRecoveryConfirm(event.target.value)} /></div></div></> : null}
+              {authMode === "recover-reset" ? <><div className={styles.field}><label htmlFor="recovery-code">کد بازیابی</label><div className={styles.inputShell}><KeyRound aria-hidden="true" /><input id="recovery-code" name="recovery-code" dir="ltr" inputMode="numeric" maxLength={6} value={recoveryCode} onChange={(event) => setRecoveryCode(toEnglishDigits(event.target.value).replace(/\D/g, "").slice(0, 6))} /></div></div><div className={styles.field}><label htmlFor="recovery-password">رمز جدید</label><div className={styles.inputShell}><input id="recovery-password" name="recovery-password" dir="ltr" type="password" autoComplete="new-password" value={recoveryPassword} onChange={(event) => setRecoveryPassword(event.target.value)} /></div></div><div className={styles.field}><label htmlFor="recovery-confirm">تکرار رمز جدید</label><div className={styles.inputShell}><input id="recovery-confirm" name="recovery-confirm" dir="ltr" type="password" autoComplete="new-password" value={recoveryConfirm} onChange={(event) => setRecoveryConfirm(event.target.value)} /></div></div></> : null}
             </>
           )}
 

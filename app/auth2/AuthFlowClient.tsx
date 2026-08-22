@@ -429,7 +429,7 @@ export default function AuthFlowClient() {
                 <button type="button" onClick={requestOtp} disabled={loading} className="group relative mt-4 inline-flex w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-2xl bg-gradient-to-l from-violet-900 via-violet-700 to-purple-600 px-6 py-3.5 text-sm font-black text-white shadow-xl shadow-violet-200 transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-60">
                   {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <ArrowLeft className="h-5 w-5" />} دریافت کد ورود
                 </button>
-                <Link href="/auth/password" className="mt-3 block text-center text-xs font-black text-violet-700 transition hover:text-violet-900">ورود با رمز عبور</Link>
+                <Link href="/auth/password" className="mt-3 block cursor-pointer text-center text-xs font-black text-violet-700 transition hover:text-violet-900">ورود با رمز عبور</Link>
                 <ErrorBox error={error} />
 
                 <Link href="/" className="group mx-auto mt-4 inline-flex cursor-pointer items-center justify-center gap-2 rounded-2xl border border-violet-200 bg-white px-7 py-2.5 text-sm font-extrabold text-slate-500 transition hover:-translate-y-0.5 hover:bg-violet-50 hover:text-violet-700">

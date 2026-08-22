@@ -43,7 +43,7 @@ async function sendSmsOtp(phone: string, code: string) {
   }
 }
 
-type EmailOtpPurpose = "login" | "account-email" | "admin" | "admin-password-reset";
+type EmailOtpPurpose = "login" | "account-email" | "admin" | "admin-password-reset" | "user-password-reset";
 
 function formatEmailOtpValidity(seconds?: number, fallback?: string) {
   if (fallback) return fallback;
@@ -58,10 +58,13 @@ function buildEmailOtpContent(input: {
   validFor: string;
 }) {
   const isAdminReset = input.purpose === "admin-password-reset";
+  const isUserPasswordReset = input.purpose === "user-password-reset";
   const isAdmin = input.purpose === "admin" || isAdminReset;
   const isAccountEmail = input.purpose === "account-email";
   const subject = isAdminReset
     ? "کد بازیابی رمز مدیریت رواج"
+    : isUserPasswordReset
+      ? "کد بازیابی رمز حساب رواج"
     : isAdmin
       ? "کد دومرحله‌ای مدیریت رواج"
     : isAccountEmail
@@ -69,6 +72,8 @@ function buildEmailOtpContent(input: {
       : "کد ورود شما به رواج";
   const eyebrow = isAdminReset
     ? "بازیابی رمز پنل مدیریت"
+    : isUserPasswordReset
+      ? "بازیابی رمز حساب کاربری"
     : isAdmin
       ? "امنیت پنل مدیریت"
     : isAccountEmail
@@ -76,6 +81,8 @@ function buildEmailOtpContent(input: {
       : "ورود امن";
   const title = isAdminReset
     ? "کد بازیابی رمز ادمین"
+    : isUserPasswordReset
+      ? "کد بازیابی رمز عبور"
     : isAdmin
       ? "کد ورود مدیریت"
     : isAccountEmail
@@ -83,6 +90,8 @@ function buildEmailOtpContent(input: {
       : "ورود به رواج";
   const description = isAdminReset
     ? "برای تنظیم رمز جدید پنل مدیریت، کد زیر را وارد کنید."
+    : isUserPasswordReset
+      ? "برای تنظیم رمز جدید حساب رواج، کد زیر را وارد کنید."
     : isAdmin
       ? "برای ادامه ورود دومرحله‌ای، کد زیر را وارد کنید."
     : isAccountEmail
@@ -90,6 +99,8 @@ function buildEmailOtpContent(input: {
       : "این کد را در صفحه ورود وارد کنید.";
   const action = isAdminReset
     ? "این کد فقط برای بازیابی رمز پنل مدیریت معتبر است."
+    : isUserPasswordReset
+      ? "این کد فقط برای بازیابی رمز حساب کاربری شما معتبر است."
     : isAdmin
       ? "این کد فقط برای ورود به پنل مدیریت معتبر است."
     : isAccountEmail
@@ -258,6 +269,11 @@ export function deliverAdminMfa(email: string, code: string) {
 
 export function deliverAdminPasswordRecoveryCode(email: string, code: string) {
   return sendEmailOtp(email, code, { purpose: "admin-password-reset", validFor: "۱۰ دقیقه" });
+}
+
+export function deliverUserPasswordRecoveryCode(channel: AuthChannel, identifier: string, code: string) {
+  if (channel === "email") return sendEmailOtp(identifier, code, { purpose: "user-password-reset", validFor: "۱۰ دقیقه" });
+  return deliverOtp(channel, identifier, code);
 }
 
 export function canExposeDevelopmentOtp() {
