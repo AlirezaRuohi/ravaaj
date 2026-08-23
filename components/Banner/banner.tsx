@@ -42,6 +42,7 @@ export default function RavajHero({
           color: #111827;
           background: linear-gradient(180deg, #f8dea0, #f1cf72);
           box-shadow: 0 18px 48px rgba(251, 191, 36, 0.26);
+          animation: ravajBadgePulse 2.6s ease-in-out infinite;
         }
 
         .ravaj-hero-badge::after {
@@ -53,6 +54,7 @@ export default function RavajHero({
           border-radius: inherit;
           opacity: 0;
           pointer-events: none;
+          animation: ravajBadgeRing 2.6s ease-in-out infinite;
         }
 
         .ravaj-hero-badge__shine {
@@ -157,6 +159,7 @@ export default function RavajHero({
           font-size: 11px;
           font-weight: 950;
           transition: transform 240ms cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
+          animation: ravajAvatarFloat 3.2s ease-in-out infinite;
         }
 
         .ravaj-social-proof__avatar:first-child {
@@ -188,6 +191,7 @@ export default function RavajHero({
           border: 1px solid rgba(109, 40, 217, 0.22);
           border-radius: inherit;
           opacity: 0;
+          animation: ravajHeartRing 2.6s ease-in-out infinite;
         }
 
         .ravaj-social-proof__copy {
@@ -225,6 +229,7 @@ export default function RavajHero({
           inset: -7px;
           border: 1px solid rgba(16, 185, 129, 0.28);
           border-radius: inherit;
+          animation: ravajLivePing 1.8s ease-out infinite;
         }
 
 
@@ -371,6 +376,23 @@ export default function RavajHero({
           }
         }
 
+        @keyframes ravajBadgePulse {
+          50% {
+            filter: brightness(1.035);
+          }
+        }
+
+        @keyframes ravajBadgeRing {
+          0%, 100% {
+            opacity: 0;
+            transform: scale(0.96);
+          }
+          45% {
+            opacity: 1;
+            transform: scale(1.05);
+          }
+        }
+
         @keyframes ravajBadgeShine {
           0% {
             left: -70%;
@@ -388,6 +410,36 @@ export default function RavajHero({
           }
         }
 
+        @keyframes ravajAvatarFloat {
+          0%, 100% {
+            translate: 0 0;
+          }
+          50% {
+            translate: 0 -2px;
+          }
+        }
+
+        @keyframes ravajHeartRing {
+          0%, 100% {
+            opacity: 0;
+            transform: scale(0.88);
+          }
+          45% {
+            opacity: 1;
+            transform: scale(1.08);
+          }
+        }
+
+        @keyframes ravajLivePing {
+          0% {
+            opacity: 0.8;
+            transform: scale(0.72);
+          }
+          100% {
+            opacity: 0;
+            transform: scale(1.6);
+          }
+        }
       `}</style>
 
       <div className="mx-auto grid w-full max-w-[1440px] grid-cols-1 items-center gap-8 px-5 sm:px-6 md:gap-10 lg:gap-12 lg:px-8 xl:min-h-[620px] xl:grid-cols-[1.04fr_0.96fr] xl:gap-8 xl:px-10 xl:[direction:ltr]">
