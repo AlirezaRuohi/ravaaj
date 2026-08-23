@@ -1,6 +1,4 @@
-"use client";
-
-import type { CSSProperties, ElementType } from "react";
+import type { ElementType } from "react";
 import { Lightbulb, MessageCircle, Rocket, Search, Upload, UsersRound } from "lucide-react";
 
 type StepItem = {
@@ -13,7 +11,6 @@ type ProcessGroupProps = {
   label: string;
   steps: StepItem[];
   className?: string;
-  animationOffset?: number;
 };
 
 const SECTION_TITLE_ID = "ravaj-how-it-works-title";
@@ -90,7 +87,6 @@ export default function RavajHowItWorksSectionIconFloat() {
           <ProcessGroup
             label="کاربران"
             steps={userSteps}
-            animationOffset={0}
           />
 
           <div
@@ -101,7 +97,6 @@ export default function RavajHowItWorksSectionIconFloat() {
           <ProcessGroup
             label="سازنده‌ها"
             steps={makerSteps}
-            animationOffset={3}
           />
         </div>
       </div>
@@ -112,44 +107,41 @@ export default function RavajHowItWorksSectionIconFloat() {
           to { opacity: 1; transform: translateY(0) scale(1); }
         }
 
-        @keyframes ravajHowIconFloat {
-          0%, 100% {
-            transform: translateY(0) rotate(-2deg) scale(1);
-          }
-          38% {
-            transform: translateY(-7px) rotate(3deg) scale(1.035);
-          }
-          68% {
-            transform: translateY(2px) rotate(-1deg) scale(.99);
-          }
-        }
-
-        @keyframes ravajHowIconInnerBreath {
-          0%, 100% {
-            box-shadow: 0 14px 24px rgba(109, 40, 217, .16);
-          }
-          50% {
-            box-shadow: 0 18px 34px rgba(109, 40, 217, .24);
-          }
-        }
-
         .ravaj-how-card {
-          animation: ravajHowCardIn 520ms cubic-bezier(.2,.8,.2,1) both;
+          animation: ravajHowCardIn 520ms cubic-bezier(.2,.8,.2,1) backwards;
         }
 
-        .ravaj-how-icon-float {
-          animation: ravajHowIconFloat 3.6s ease-in-out infinite;
-          will-change: transform;
+        .ravaj-how-decoration {
+          pointer-events: none;
+          position: absolute;
+          border-radius: 9999px;
+          transition: opacity 500ms ease;
         }
 
-        .ravaj-how-icon-box {
-          animation: ravajHowIconInnerBreath 3.6s ease-in-out infinite;
+        .ravaj-how-decoration--violet {
+          background: radial-gradient(
+            circle,
+            rgba(237, 233, 254, .86) 0%,
+            rgba(237, 233, 254, 0) 72%
+          );
+        }
+
+        .ravaj-how-decoration--fuchsia {
+          background: radial-gradient(
+            circle,
+            rgba(253, 244, 255, .9) 0%,
+            rgba(253, 244, 255, 0) 72%
+          );
+        }
+
+        @media (hover: none) and (pointer: coarse) {
+          .ravaj-how-decoration {
+            display: none;
+          }
         }
 
         @media (prefers-reduced-motion: reduce) {
-          .ravaj-how-card,
-          .ravaj-how-icon-float,
-          .ravaj-how-icon-box {
+          .ravaj-how-card {
             animation: none;
           }
         }
@@ -162,7 +154,6 @@ function ProcessGroup({
   label,
   steps,
   className,
-  animationOffset = 0,
 }: ProcessGroupProps) {
   const groupId = label === "سازنده‌ها" ? "makers" : "users";
   const titleId = `ravaj-how-${groupId}-title`;
@@ -201,7 +192,6 @@ function ProcessGroup({
             key={step.title}
             step={step}
             index={index}
-            animationIndex={index + animationOffset}
             groupId={groupId}
           />
         ))}
@@ -213,12 +203,10 @@ function ProcessGroup({
 function HowStepCard({
   step,
   index,
-  animationIndex,
   groupId,
 }: {
   step: StepItem;
   index: number;
-  animationIndex: number;
   groupId: string;
 }) {
   const Icon = step.icon;
@@ -230,25 +218,23 @@ function HowStepCard({
       itemType="https://schema.org/HowToStep"
       aria-labelledby={`ravaj-how-${groupId}-step-${index + 1}-title`}
       aria-describedby={`ravaj-how-${groupId}-step-${index + 1}-description`}
-      className="ravaj-how-card group relative h-[212px] w-full max-w-[270px] min-w-0 overflow-hidden rounded-[22px] border border-slate-100 bg-white px-4 text-center shadow-[0_14px_42px_rgba(43,31,93,0.055)] transition-all duration-500 hover:-translate-y-1 hover:border-violet-200 hover:shadow-[0_24px_62px_rgba(109,40,217,0.13)] sm:h-[226px] sm:max-w-none sm:px-3.5 md:h-[232px] lg:h-[238px] xl:h-[244px] xl:rounded-[26px] xl:px-4 2xl:h-[250px] 2xl:px-5"
+      className="ravaj-how-card group relative h-[212px] w-full max-w-[270px] min-w-0 overflow-hidden rounded-[22px] border border-slate-100 bg-white px-4 text-center shadow-[0_14px_42px_rgba(43,31,93,0.055)] transition-[transform,border-color,box-shadow] duration-500 hover:-translate-y-1 hover:border-violet-200 hover:shadow-[0_24px_62px_rgba(109,40,217,0.13)] sm:h-[226px] sm:max-w-none sm:px-3.5 md:h-[232px] lg:h-[238px] xl:h-[244px] xl:rounded-[26px] xl:px-4 2xl:h-[250px] 2xl:px-5"
       style={{ animationDelay: `${index * 95}ms` }}
     >
       <meta itemProp="position" content={String(index + 1)} />
       <meta itemProp="name" content={step.title} />
       <meta itemProp="text" content={step.description} />
-      <span className="pointer-events-none absolute -right-12 -top-12 h-28 w-28 rounded-full bg-violet-100/70 blur-2xl transition-opacity duration-500 group-hover:opacity-90" />
-      <span className="pointer-events-none absolute -bottom-14 -left-14 h-32 w-32 rounded-full bg-fuchsia-50/80 blur-2xl transition-opacity duration-500 group-hover:opacity-100" />
+      <span className="ravaj-how-decoration ravaj-how-decoration--violet -right-12 -top-12 h-28 w-28 opacity-90 group-hover:opacity-100" />
+      <span className="ravaj-how-decoration ravaj-how-decoration--fuchsia -bottom-14 -left-14 h-32 w-32 opacity-90 group-hover:opacity-100" />
       <span className="pointer-events-none absolute inset-x-7 top-0 h-px bg-gradient-to-l from-transparent via-violet-200/70 to-transparent" />
 
       <div className="relative z-10 grid h-full w-full grid-rows-[70px_54px_1fr] py-4 sm:grid-rows-[74px_56px_1fr] sm:py-5 md:grid-rows-[76px_58px_1fr] xl:grid-rows-[80px_58px_1fr] xl:py-6">
         <div className="flex h-full items-center justify-center">
           <span
-            className="ravaj-how-icon-float inline-grid h-[56px] w-[56px] shrink-0 place-items-center sm:h-[60px] sm:w-[60px] md:h-[62px] md:w-[62px] xl:h-[66px] xl:w-[66px]"
-            style={{ animationDelay: `${animationIndex * 160}ms` } as CSSProperties}
+            className="inline-grid h-[56px] w-[56px] shrink-0 place-items-center sm:h-[60px] sm:w-[60px] md:h-[62px] md:w-[62px] xl:h-[66px] xl:w-[66px]"
           >
             <span
-              className="ravaj-how-icon-box grid h-full w-full place-items-center rounded-[20px] bg-violet-50 text-violet-600 ring-1 ring-violet-100/80 transition-all duration-500 group-hover:scale-105 group-hover:bg-violet-100"
-              style={{ animationDelay: `${animationIndex * 160}ms` } as CSSProperties}
+              className="ravaj-how-icon-box grid h-full w-full place-items-center rounded-[20px] bg-violet-50 text-violet-600 shadow-[0_14px_24px_rgba(109,40,217,0.16)] ring-1 ring-violet-100/80 transition-[transform,background-color] duration-500 group-hover:scale-105 group-hover:bg-violet-100"
             >
               <Icon aria-hidden="true" className="h-8 w-8 stroke-[2.35] transition-transform duration-500 group-hover:-rotate-3 group-hover:scale-105 sm:h-8 sm:w-8 md:h-9 md:w-9 xl:h-10 xl:w-10" />
             </span>

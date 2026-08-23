@@ -271,7 +271,7 @@ export default function RavajHeader({
   const [notifOpen, setNotifOpen] = useState(false);
   const [searchValue, setSearchValue] = useState("");
   const bellBtnRef = useRef<HTMLButtonElement | null>(null);
-  const scrollProgressRef = useRef<HTMLDivElement | null>(null);
+  const scrollProgressRef = useRef<SVGSVGElement | null>(null);
 
   // اعلان‌های واقعیِ کاربر در آیکون زنگِ هدر
   type HeaderNotif = { id: string; type?: string | null; title: string; body: string | null; entityType: string | null; entitySlug: string | null; discussionId: string | null; targetHref: string | null; read: boolean; createdAt: string };
@@ -402,22 +402,47 @@ export default function RavajHeader({
     if (!showScrollProgress) return;
 
     let frame = 0;
-    let observer: ResizeObserver | null = null;
+    let maximumScroll = 0;
+    let lastVisualProgress = -1;
+    let lastAnnouncedPercentage = -1;
+
+    const measure = () => {
+      maximumScroll = Math.max(
+        0,
+        document.documentElement.scrollHeight - window.innerHeight,
+      );
+    };
 
     const update = () => {
       frame = 0;
-      const root = document.documentElement;
-      const maximumScroll = Math.max(0, root.scrollHeight - window.innerHeight);
       const progress = maximumScroll > 0
         ? Math.min(1, Math.max(0, window.scrollY / maximumScroll))
         : 0;
       const percentage = Math.round(progress * 100);
 
       const bar = scrollProgressRef.current;
-      if (bar) {
-        bar.style.setProperty("--ravaj-scroll-progress-width", `${progress * 100}%`);
-        bar.style.setProperty("--ravaj-scroll-progress-opacity", progress >= 0.003 ? "1" : "0");
+      if (!bar) return;
+
+      // Mutating width forces layout on every scroll frame. The SVG dash only
+      // repaints the small progress rail and keeps the header out of layout.
+      if (
+        lastVisualProgress < 0
+        || Math.abs(progress - lastVisualProgress) >= 0.0005
+        || progress === 0
+        || progress === 1
+      ) {
+        bar.style.setProperty(
+          "--ravaj-scroll-progress-offset",
+          String((1 - progress) * 100),
+        );
+        bar.style.opacity = progress >= 0.003 ? "1" : "0";
+        lastVisualProgress = progress;
+      }
+
+      // Avoid updating the accessibility tree dozens of times per second.
+      if (percentage !== lastAnnouncedPercentage) {
         bar.setAttribute("aria-valuenow", String(percentage));
+        lastAnnouncedPercentage = percentage;
       }
 
     };
@@ -427,12 +452,19 @@ export default function RavajHeader({
       frame = requestAnimationFrame(update);
     };
 
+    const scheduleMeasure = () => {
+      measure();
+      scheduleUpdate();
+    };
+
+    measure();
     const cancelInitialUpdate = scheduleEffectTask(update);
     window.addEventListener("scroll", scheduleUpdate, { passive: true });
-    window.addEventListener("resize", scheduleUpdate, { passive: true });
+    window.addEventListener("resize", scheduleMeasure, { passive: true });
 
+    let observer: ResizeObserver | null = null;
     if (typeof ResizeObserver !== "undefined") {
-      observer = new ResizeObserver(scheduleUpdate);
+      observer = new ResizeObserver(scheduleMeasure);
       observer.observe(document.documentElement);
       observer.observe(document.body);
     }
@@ -442,7 +474,7 @@ export default function RavajHeader({
       if (frame) cancelAnimationFrame(frame);
       observer?.disconnect();
       window.removeEventListener("scroll", scheduleUpdate);
-      window.removeEventListener("resize", scheduleUpdate);
+      window.removeEventListener("resize", scheduleMeasure);
     };
   }, [pathname, showScrollProgress]);
 
@@ -651,44 +683,35 @@ export default function RavajHeader({
           height: 0;
         }
 
-        .ravaj-scroll-progress-fill {
-          --ravaj-scroll-progress-width: 0%;
-          --ravaj-scroll-progress-opacity: 0;
-          position: absolute;
-          right: 0;
-          top: 0;
-          width: var(--ravaj-scroll-progress-width);
-          height: 4px;
-          overflow: hidden;
-          border-radius: 9999px;
-          opacity: var(--ravaj-scroll-progress-opacity);
-          will-change: width, opacity;
-          background: linear-gradient(
-            90deg,
-            #c4b5fd 0%,
-            #9f7aea 24%,
-            #7c3aed 58%,
-            #5b21b6 100%
-          );
-          box-shadow:
-            inset 0 1px 0 rgba(255, 255, 255, 0.68),
-            0 0 7px rgba(124, 58, 237, 0.34),
-            0 2px 8px rgba(76, 29, 149, 0.16);
-          transition: opacity 140ms ease-out;
+        .ravaj-scroll-progress-svg {
+          --ravaj-scroll-progress-offset: 100;
+          display: block;
+          width: 100%;
+          height: 8px;
+          overflow: visible;
+          opacity: 0;
+          contain: layout paint style;
+          transform: translateZ(0);
+          transition: opacity 120ms ease-out;
+          will-change: opacity;
         }
 
-        .ravaj-scroll-progress-fill::before {
-          content: "";
-          position: absolute;
-          inset: 0;
-          border-radius: inherit;
-          background: linear-gradient(
-            180deg,
-            rgba(255, 255, 255, 0.42) 0%,
-            rgba(255, 255, 255, 0.08) 48%,
-            rgba(255, 255, 255, 0) 100%
-          );
-          pointer-events: none;
+        .ravaj-scroll-progress-stroke {
+          fill: none;
+          stroke-dasharray: 100 100;
+          stroke-dashoffset: var(--ravaj-scroll-progress-offset);
+          stroke-linecap: round;
+          vector-effect: non-scaling-stroke;
+        }
+
+        .ravaj-scroll-progress-glow {
+          stroke: rgba(124, 58, 237, 0.22);
+          stroke-width: 6px;
+        }
+
+        .ravaj-scroll-progress-main {
+          stroke: url(#ravaj-scroll-progress-gradient);
+          stroke-width: 3px;
         }
 
         @media (min-width: 1120px) and (max-width: 1199px) {
@@ -711,9 +734,8 @@ export default function RavajHeader({
           .ravaj-header-panel,
           .ravaj-header-item,
           .ravaj-search-dropdown,
-          .ravaj-scroll-progress-fill {
+          .ravaj-scroll-progress-svg {
             animation: none;
-            opacity: 1;
             will-change: auto;
           }
 
@@ -749,17 +771,49 @@ export default function RavajHeader({
           >
             {showScrollProgress ? (
               <div
-                className="ravaj-scroll-progress-layer pointer-events-none absolute inset-x-3 top-1 z-40 h-4 overflow-visible sm:inset-x-4 xl:inset-x-5"
+                className="ravaj-scroll-progress-layer pointer-events-none absolute inset-x-3 top-0 z-40 h-3 overflow-visible sm:inset-x-4 xl:inset-x-5"
               >
-                <div
+                <svg
                   ref={scrollProgressRef}
                   role="progressbar"
                   aria-label="میزان پیمایش صفحه"
                   aria-valuemin={0}
                   aria-valuemax={100}
                   aria-valuenow={0}
-                  className="ravaj-scroll-progress-fill"
-                />
+                  viewBox="0 0 100 8"
+                  preserveAspectRatio="none"
+                  className="ravaj-scroll-progress-svg"
+                >
+                  <defs>
+                    <linearGradient
+                      id="ravaj-scroll-progress-gradient"
+                      x1="100%"
+                      y1="0%"
+                      x2="0%"
+                      y2="0%"
+                    >
+                      <stop offset="0%" stopColor="#5B21B6" />
+                      <stop offset="56%" stopColor="#7C3AED" />
+                      <stop offset="100%" stopColor="#C4B5FD" />
+                    </linearGradient>
+                  </defs>
+                  <line
+                    x1="100"
+                    y1="4"
+                    x2="0"
+                    y2="4"
+                    pathLength="100"
+                    className="ravaj-scroll-progress-stroke ravaj-scroll-progress-glow"
+                  />
+                  <line
+                    x1="100"
+                    y1="4"
+                    x2="0"
+                    y2="4"
+                    pathLength="100"
+                    className="ravaj-scroll-progress-stroke ravaj-scroll-progress-main"
+                  />
+                </svg>
               </div>
             ) : null}
 
