@@ -429,7 +429,7 @@ export default function RavajHeader({
           || progress === 0
           || progress === 1
         ) {
-          bar.style.setProperty("--ravaj-scroll-progress-width", `${progress * 100}%`);
+          bar.style.setProperty("--ravaj-scroll-progress-scale", String(progress));
           bar.style.setProperty("--ravaj-scroll-progress-opacity", progress >= 0.003 ? "1" : "0");
           lastVisualProgress = progress;
         }
@@ -678,17 +678,19 @@ export default function RavajHeader({
         }
 
         .ravaj-scroll-progress-fill {
-          --ravaj-scroll-progress-width: 0%;
+          --ravaj-scroll-progress-scale: 0;
           --ravaj-scroll-progress-opacity: 0;
           position: absolute;
           right: 0;
           top: 0;
-          width: var(--ravaj-scroll-progress-width);
+          width: 100%;
           height: 4px;
           overflow: hidden;
           border-radius: 9999px;
           opacity: var(--ravaj-scroll-progress-opacity);
-          will-change: width, opacity;
+          transform: scaleX(var(--ravaj-scroll-progress-scale));
+          transform-origin: right center;
+          will-change: transform, opacity;
           background: linear-gradient(
             90deg,
             #c4b5fd 0%,

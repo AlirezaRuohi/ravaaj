@@ -245,9 +245,6 @@ function PromoCardItem({
           className={cn(
             "promo-card-asset h-auto object-contain drop-shadow-[0_24px_32px_rgba(43,31,93,0.14)] transition-transform duration-500 group-hover:scale-[1.045]",
             card.imageClassName,
-            card.accent === "green" && "promo-float-a",
-            card.accent === "purple" && "promo-float-b",
-            card.accent === "amber" && "promo-float-c",
           )}
           loading="lazy"
           priority={false}
@@ -310,34 +307,6 @@ function PromoCardItem({
         </Link>
       </div>
 
-      <style jsx global>{`
-        @keyframes ravajPromoFloatA {
-          0%, 100% { transform: rotate(-6deg) translateY(0) scale(1); }
-          50% { transform: rotate(-3deg) translateY(-8px) scale(1.025); }
-        }
-
-        @keyframes ravajPromoFloatB {
-          0%, 100% { transform: rotate(3deg) translateY(0) scale(1); }
-          50% { transform: rotate(0deg) translateY(-9px) scale(1.025); }
-        }
-
-        @keyframes ravajPromoFloatC {
-          0%, 100% { transform: rotate(2deg) translateY(0) scale(1); }
-          50% { transform: rotate(5deg) translateY(-7px) scale(1.02); }
-        }
-
-        .promo-float-a { animation: ravajPromoFloatA 4.8s ease-in-out infinite; }
-        .promo-float-b { animation: ravajPromoFloatB 5.2s ease-in-out infinite .15s; }
-        .promo-float-c { animation: ravajPromoFloatC 4.9s ease-in-out infinite .3s; }
-
-        @media (prefers-reduced-motion: reduce) {
-          .promo-float-a,
-          .promo-float-b,
-          .promo-float-c {
-            animation: none;
-          }
-        }
-      `}</style>
     </article>
   );
 }
