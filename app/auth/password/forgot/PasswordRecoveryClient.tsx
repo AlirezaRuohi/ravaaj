@@ -137,7 +137,7 @@ export default function PasswordRecoveryClient() {
               <input value={code} onChange={(event) => { setCode(toEnglishDigits(event.target.value).replace(/\D/g, "").slice(0, 6)); clearError(); }} onKeyDown={(event) => { if (event.key === "Enter") continueToReset(); }} inputMode="numeric" autoComplete="one-time-code" maxLength={6} dir="ltr" autoFocus placeholder="000000" className="h-16 w-full rounded-2xl border border-slate-200 bg-white text-center text-2xl font-black tracking-[0.35em] text-slate-900 outline-none transition focus:border-violet-400 focus:ring-4 focus:ring-violet-100" />
               {devCode ? <button type="button" onClick={() => setCode(devCode)} className="mx-auto block cursor-pointer rounded-xl bg-amber-50 px-4 py-2 text-sm font-black tracking-[0.25em] text-amber-700">کد تست: {devCode}</button> : null}
               <button type="button" dir="ltr" onClick={continueToReset} className="inline-flex h-14 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-violet-700 px-4 text-sm font-black text-white transition hover:bg-violet-800"><ArrowLeft className="h-5 w-5" /><span dir="rtl">ادامه و تعیین رمز</span></button>
-              <button type="button" onClick={() => { setStep("request"); setError(""); }} className="ravaj-back-link ravaj-back-link--start w-full">تغییر مشخصات دریافت کد</button>
+              <button type="button" onClick={() => { setStep("request"); setError(""); }} className="ravaj-back-link">تغییر مشخصات دریافت کد</button>
             </div>
           ) : (
             <div className="space-y-4">

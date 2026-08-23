@@ -28,7 +28,7 @@ export default function PasswordLoginClient() {
     finally { setLoading(false); }
   }
 
-  return <main dir="rtl" className="min-h-dvh bg-[#f7f7fb] px-4 py-5 sm:px-6 sm:py-8 lg:grid lg:place-items-center">
+  return <main dir="rtl" className="min-h-dvh bg-[#f7f7fb] px-4 py-5 sm:px-6 sm:py-8 lg:grid lg:place-items-center lg:py-4">
     <section className="mx-auto grid w-full max-w-6xl overflow-hidden rounded-[2rem] border border-slate-200 bg-white shadow-[0_24px_90px_rgba(30,24,65,0.12)] lg:min-h-[650px] lg:grid-cols-[0.92fr_1.08fr] lg:[direction:ltr]">
       <aside dir="rtl" className="relative hidden overflow-hidden bg-[#5522c8] p-8 text-white lg:flex lg:flex-col lg:justify-between xl:p-12">
         <div className="relative z-10 flex items-center gap-3"><span className="grid h-12 w-12 place-items-center rounded-2xl bg-white/12 ring-1 ring-white/20"><Image src="/icons/ravaj.svg" alt="لوگوی رواج" width={34} height={34} priority unoptimized className="h-9 w-9 object-contain" /></span><div><p className="text-xl font-black">رواج</p><p className="mt-0.5 text-xs font-bold text-violet-100">کشف و رشد محصول‌های تازه</p></div></div>
@@ -48,7 +48,7 @@ export default function PasswordLoginClient() {
           {error ? <div role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-bold leading-6 text-rose-700">{error}</div> : null}
           <button type="submit" dir="ltr" disabled={loading} className="inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-violet-700 px-4 text-sm font-black text-white shadow-[0_16px_30px_rgba(91,33,182,0.2)] transition hover:bg-violet-800 focus-visible:outline focus-visible:outline-4 focus-visible:outline-violet-200 disabled:cursor-not-allowed disabled:opacity-60">{loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <ArrowLeft className="h-5 w-5" />}<span dir="rtl">ورود به رواج</span></button>
         </form>
-        <Link href="/auth" className="mt-4 inline-flex h-11 w-full cursor-pointer items-center justify-center rounded-2xl border border-violet-200 bg-violet-50 px-4 text-sm font-black text-violet-700 transition hover:bg-violet-100 focus-visible:outline focus-visible:outline-4 focus-visible:outline-violet-100">ورود با کد یک‌بارمصرف</Link><p className="mt-3 text-center text-[11px] font-bold leading-5 text-slate-400">با ادامه دادن، قوانین استفاده و حریم خصوصی رواج را می‌پذیری.</p>
+        <Link href="/auth" className="ravaj-back-link mt-3"><ArrowRight className="h-3.5 w-3.5" aria-hidden="true" /> ورود با کد یک‌بارمصرف</Link><p className="mt-3 text-center text-[11px] font-bold leading-5 text-slate-400">با ادامه دادن، قوانین استفاده و حریم خصوصی رواج را می‌پذیری.</p>
       </div></div>
     </section>
   </main>;

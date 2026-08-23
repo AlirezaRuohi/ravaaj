@@ -10,7 +10,6 @@ import {
   Building2,
   Check,
   CheckCircle2,
-  ChevronDown,
   Gift,
   Loader2,
   LockKeyhole,
@@ -85,7 +84,7 @@ function LeftHero({ isSuccess }: { isSuccess: boolean }) {
         <div><p className="text-xl font-black">رواج</p><p className="mt-0.5 text-xs font-bold text-violet-100">کشف و رشد محصول‌های تازه</p></div>
       </div>
       <div className="relative z-10 py-4 text-center">
-        <div className="mx-auto flex max-w-[440px] justify-center"><Image src={isSuccess ? images.success : images.hero} alt={isSuccess ? "تصویرسازی موفقیت ورود به رواج" : "تصویر سه‌بعدی برند رواج"} width={620} height={620} priority className="h-auto w-full object-contain drop-shadow-[0_26px_40px_rgba(20,8,70,0.3)]" /></div>
+        <div className="mx-auto flex max-w-[380px] justify-center"><Image src={isSuccess ? images.success : images.hero} alt={isSuccess ? "تصویرسازی موفقیت ورود به رواج" : "تصویر سه‌بعدی برند رواج"} width={620} height={620} priority className="h-auto w-full object-contain drop-shadow-[0_26px_40px_rgba(20,8,70,0.3)]" /></div>
         <h2 className="mt-2 text-2xl font-black leading-tight xl:text-3xl">{isSuccess ? "ورودت با موفقیت انجام شد" : "خوش آمدی به فضای رواج"}</h2>
         <p className="mx-auto mt-2 max-w-[320px] text-sm font-bold leading-6 text-violet-100">{isSuccess ? "همه‌چیز آماده است تا مسیرت را در رواج ادامه بدهی." : "با ورود به حساب، مسیر کشف محصول‌ها و همراهی‌های مورد علاقه‌ات را ادامه بده."}</p>
       </div>
@@ -337,7 +336,7 @@ export default function AuthFlowClient({ initialStep = "login", initialProfile, 
   }
 
   return (
-    <main lang="fa" dir="rtl" className="min-h-dvh bg-[#f7f7fb] px-4 py-5 text-right sm:px-6 sm:py-8 lg:grid lg:place-items-center">
+    <main lang="fa" dir="rtl" className="min-h-dvh bg-[#f7f7fb] px-4 py-5 text-right sm:px-6 sm:py-8 lg:grid lg:place-items-center lg:py-4">
       <section className="mx-auto grid w-full max-w-6xl overflow-hidden rounded-[2rem] border border-slate-200 bg-white shadow-[0_24px_90px_rgba(30,24,65,0.12)] lg:min-h-[650px] lg:grid-cols-[0.92fr_1.08fr] lg:[direction:ltr]">
         <div dir="rtl" className="hidden lg:block">
           <LeftHero isSuccess={isSuccess} />
@@ -354,8 +353,8 @@ export default function AuthFlowClient({ initialStep = "login", initialProfile, 
             <AuthCardHeader step={step} identifier={normalizedIdentifier} mode={mode} />
 
             {step === "login" ? (
-              <div>
-                <div className={`mt-5 grid ${emailEnabled ? "grid-cols-2" : "grid-cols-1"} gap-1 rounded-[22px] border border-violet-100 bg-white p-1 shadow-[0_8px_24px_rgba(91,33,182,0.06)]`} role="tablist" aria-label="روش دریافت کد">
+              <div className="pt-1">
+                <div className={`mt-6 grid ${emailEnabled ? "grid-cols-2" : "grid-cols-1"} gap-1 rounded-[22px] border border-violet-100 bg-white p-1 shadow-[0_8px_24px_rgba(91,33,182,0.06)]`} role="tablist" aria-label="روش دریافت کد">
                   <button type="button" role="tab" aria-selected={mode === "mobile"} onClick={() => { setMode("mobile"); setError(""); }} className={`flex h-12 cursor-pointer items-center justify-center gap-2 rounded-[18px] px-3 text-sm font-extrabold transition ${mode === "mobile" ? "bg-violet-50 text-violet-700 shadow-sm ring-1 ring-violet-100" : "text-slate-500 hover:bg-slate-50 hover:text-violet-700"}`}>
                     <Phone className="h-5 w-5" /> شماره موبایل
                   </button>
@@ -367,27 +366,27 @@ export default function AuthFlowClient({ initialStep = "login", initialProfile, 
                 </div>
 
                 {mode === "email" ? (
-                  <div className="mt-4">
-                    <label className="mb-2 block text-sm font-extrabold text-slate-700">آدرس ایمیل</label>
-                    <div className="flex h-13 items-center gap-3 rounded-2xl border border-violet-100 bg-white px-4 shadow-sm shadow-violet-100 focus-within:border-violet-300">
-                      <Mail className="h-5 w-5 shrink-0 text-violet-600" />
-                      <input dir="rtl" inputMode="email" autoComplete="email" value={email} onChange={(e) => { setEmail(e.target.value); if (error) setError(""); }} onKeyDown={(e) => { if (e.key === "Enter") requestOtp(); }} placeholder="email@example.com" className="h-13 min-w-0 flex-1 bg-transparent text-right text-sm font-bold text-slate-800 outline-none placeholder:text-right placeholder:text-slate-300" />
+                  <div className="mt-5">
+                    <label htmlFor="auth-login-email" className="mb-2 block text-sm font-black text-slate-700">آدرس ایمیل</label>
+                    <div className="flex h-12 items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 transition focus-within:border-violet-400 focus-within:ring-4 focus-within:ring-violet-100">
+                      <Mail className="h-5 w-5 shrink-0 text-violet-600" aria-hidden="true" />
+                      <input id="auth-login-email" dir="rtl" inputMode="email" autoComplete="email" value={email} onChange={(e) => { setEmail(e.target.value); if (error) setError(""); }} onKeyDown={(e) => { if (e.key === "Enter") requestOtp(); }} placeholder="email@example.com" className="min-w-0 flex-1 bg-transparent py-3 text-right text-sm font-bold text-slate-900 outline-none placeholder:text-right placeholder:text-slate-400" />
                     </div>
                   </div>
                 ) : (
-                  <div className="mt-4">
-                    <label className="mb-2 block text-sm font-extrabold text-slate-700">شماره موبایل</label>
-                    <div dir="rtl" className="flex h-13 overflow-hidden rounded-2xl border border-violet-100 bg-white shadow-sm shadow-violet-100 focus-within:border-violet-300">
-                      <span className="flex w-24 shrink-0 items-center justify-center gap-2 border-r border-violet-100 px-3 text-sm font-extrabold text-slate-700">+98 <ChevronDown className="h-4 w-4" /></span>
-                      <input dir="rtl" inputMode="numeric" value={phone} onChange={(e) => { setPhone(e.target.value); if (error) setError(""); }} onKeyDown={(e) => { if (e.key === "Enter") requestOtp(); }} placeholder="09123456789" className="h-13 min-w-0 flex-1 bg-transparent px-4 text-right text-sm font-bold text-slate-800 outline-none placeholder:text-right placeholder:text-slate-300" />
+                  <div className="mt-5">
+                    <label htmlFor="auth-login-phone" className="mb-2 block text-sm font-black text-slate-700">شماره موبایل</label>
+                    <div dir="rtl" className="flex h-12 items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 transition focus-within:border-violet-400 focus-within:ring-4 focus-within:ring-violet-100">
+                      <Phone className="h-5 w-5 shrink-0 text-violet-600" aria-hidden="true" />
+                      <input id="auth-login-phone" dir="rtl" inputMode="tel" autoComplete="tel" value={phone} onChange={(e) => { setPhone(e.target.value); if (error) setError(""); }} onKeyDown={(e) => { if (e.key === "Enter") requestOtp(); }} placeholder="09123456789" className="min-w-0 flex-1 bg-transparent py-3 text-right text-sm font-bold text-slate-900 outline-none placeholder:text-right placeholder:text-slate-400" />
                     </div>
                   </div>
                 )}
 
-                <button type="button" dir="ltr" onClick={requestOtp} disabled={loading} className="group relative mt-4 inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-2xl bg-gradient-to-l from-violet-900 via-violet-700 to-purple-600 px-6 text-sm font-black text-white shadow-xl shadow-violet-200 transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-60">
+                <button type="button" dir="ltr" onClick={requestOtp} disabled={loading} className="group relative mt-5 inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-2xl bg-gradient-to-l from-violet-900 via-violet-700 to-purple-600 px-6 text-sm font-black text-white shadow-xl shadow-violet-200 transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-60">
                   {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <ArrowLeft className="h-5 w-5" />}<span dir="rtl">دریافت کد ورود</span>
                 </button>
-                <Link href="/auth/password" className="mt-3 block cursor-pointer text-center text-xs font-black text-violet-700 transition hover:text-violet-900">ورود با رمز عبور</Link>
+                <Link href="/auth/password" className="ravaj-back-link mt-4"><ArrowRight className="h-3.5 w-3.5" aria-hidden="true" /> ورود با رمز عبور</Link>
                 <ErrorBox error={error} />
 
               </div>

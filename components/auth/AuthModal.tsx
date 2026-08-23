@@ -23,20 +23,16 @@ import {
 import {
   ArrowLeft,
   ArrowRight,
-  Clock3,
   Eye,
   EyeOff,
-  Fingerprint,
   Loader2,
   LockKeyhole,
   Mail,
   Phone,
   RotateCcw,
   ShieldCheck,
-  UserRoundPlus,
   UsersRound,
   X,
-  type LucideIcon,
 } from "lucide-react";
 
 type AuthMode = "mobile" | "email";
@@ -701,7 +697,7 @@ export default function AuthModal({
 
                   <Link href="/auth/password/forgot" className="inline-flex w-full cursor-pointer items-center justify-center text-xs font-black text-violet-700 transition hover:text-violet-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300">رمز عبور را فراموش کرده‌ای؟</Link>
                   <button type="button" dir="ltr" onClick={() => void loginWithPassword()} disabled={loading || !password || !normalizedIdentifier} className="inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-violet-700 px-5 text-[14px] font-black text-white shadow-lg shadow-violet-700/20 transition-all duration-200 hover:-translate-y-0.5 hover:bg-violet-800 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-200 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0">{loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <ArrowLeft className="h-4 w-4" />}<span dir="rtl">ورود به حساب</span></button>
-                  <button type="button" onClick={() => { setStep("phone"); setError(""); }} className="ravaj-back-link ravaj-back-link--start w-full"><ArrowRight className="h-3.5 w-3.5" /><span>ورود با کد یک‌بارمصرف</span></button>
+                  <button type="button" onClick={() => { setStep("phone"); setError(""); }} className="ravaj-back-link"><ArrowRight className="h-3.5 w-3.5" /><span>ورود با کد یک‌بارمصرف</span></button>
                 </div>
               ) : (
                 <div>
@@ -882,72 +878,35 @@ function AuthSide({
           </p>
         </div>
 
-        <ul className="divide-y divide-white/10 overflow-hidden rounded-2xl border border-white/15 bg-white/[0.08] p-1.5 text-right backdrop-blur-sm">
+        <div className="grid grid-cols-1 gap-2 lg:grid-cols-3 lg:gap-3">
           {step === "password" ? (
             <>
-              <SideStat
-                icon={Fingerprint}
-                title="ورود با رمز عبور"
-                description="شماره موبایل یا ایمیل و رمز عبور"
-              />
-              <SideStat
-                icon={RotateCcw}
-                title="بازیابی رمز"
-                description="با کد تأیید، رمز تازه‌ای بساز"
-              />
-              <SideStat
-                icon={ShieldCheck}
-                title="حساب شخصی رواج"
-                description="پس از ورود مستقیماً وارد پنل می‌شوی"
-              />
+              <SideStat value="رمز عبور" label="ورود مستقیم" />
+              <SideStat value="کد تأیید" label="بازیابی رمز" />
+              <SideStat value="حساب رواج" label="دسترسی به پنل" />
             </>
           ) : (
             <>
-              <SideStat
-                icon={Mail}
-                title="کد یک‌بارمصرف"
-                description="ارسال به شماره موبایل یا ایمیل"
-              />
-              <SideStat
-                icon={Clock3}
-                title="اعتبار ۵ دقیقه‌ای"
-                description="هر کد فقط یک‌بار قابل استفاده است"
-              />
-              <SideStat
-                icon={UserRoundPlus}
-                title="ورود یا ساخت حساب"
-                description="اگر عضو نباشی، حسابت خودکار ساخته می‌شود"
-              />
+              <SideStat value="۵ رقم" label="کد تأیید" />
+              <SideStat value="۵ دقیقه" label="اعتبار کد" />
+              <SideStat value="یک کد" label="ورود سریع" />
             </>
           )}
-        </ul>
+        </div>
       </div>
     </aside>
   );
 }
 
-function SideStat({
-  icon: Icon,
-  title,
-  description,
-}: {
-  icon: LucideIcon;
-  title: string;
-  description: string;
-}) {
+function SideStat({ value, label }: { value: string; label: string }) {
   return (
-    <li className="flex min-h-[58px] items-center gap-3 px-2.5 py-2.5 lg:min-h-[60px] lg:px-3">
-      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-white/10 text-white ring-1 ring-inset ring-white/15">
-        <Icon className="h-4 w-4" aria-hidden="true" />
+    <div className="rounded-[16px] border border-white/15 bg-white/10 p-2.5 text-center backdrop-blur lg:rounded-[22px] lg:p-4">
+      <strong className="block text-[14px] font-black leading-5 lg:text-[19px] lg:leading-7">
+        {value}
+      </strong>
+      <span className="mt-0.5 block text-[9.5px] font-bold leading-4 text-white/70 lg:mt-1 lg:text-[11px] lg:leading-5">
+        {label}
       </span>
-      <span className="min-w-0">
-        <strong className="block text-[13px] font-extrabold leading-5 text-white">
-          {title}
-        </strong>
-        <span className="mt-0.5 block text-[11px] font-medium leading-5 text-white/75">
-          {description}
-        </span>
-      </span>
-    </li>
+    </div>
   );
 }
