@@ -22,16 +22,20 @@ import {
 } from "@/lib/auth/client-email-code-session";
 import {
   ArrowLeft,
+  Clock3,
   Eye,
   EyeOff,
+  Fingerprint,
   Loader2,
   LockKeyhole,
   Mail,
   Phone,
   RotateCcw,
   ShieldCheck,
+  UserRoundPlus,
   UsersRound,
   X,
+  type LucideIcon,
 } from "lucide-react";
 
 type AuthMode = "mobile" | "email";
@@ -670,27 +674,27 @@ export default function AuthModal({
                 </div>
               ) : step === "password" ? (
                 <div className="space-y-3">
-                  <div className="grid grid-cols-2 gap-2 rounded-2xl border border-slate-200 bg-slate-50 p-1">
-                    <button type="button" onClick={() => { setMode("mobile"); setError(""); }} className={cn("inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-black transition", mode === "mobile" ? "bg-white text-violet-700 shadow-sm ring-1 ring-violet-100" : "text-slate-500 hover:text-violet-700")}><Phone className="h-4 w-4" /> شماره موبایل</button>
-                    <button type="button" onClick={() => { setMode("email"); setError(""); }} className={cn("inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-black transition", mode === "email" ? "bg-white text-violet-700 shadow-sm ring-1 ring-violet-100" : "text-slate-500 hover:text-violet-700")}><Mail className="h-4 w-4" /> ایمیل</button>
+                  <div className="grid grid-cols-2 gap-1.5 rounded-[22px] border border-violet-100 bg-slate-50 p-1.5 shadow-[0_8px_24px_rgba(91,33,182,0.06)]">
+                    <button type="button" onClick={() => { setMode("mobile"); setError(""); }} className={cn("inline-flex h-[52px] cursor-pointer items-center justify-center gap-2 rounded-[17px] px-3 text-[14px] font-black transition", mode === "mobile" ? "bg-white text-violet-700 shadow-sm ring-1 ring-violet-100" : "text-slate-500 hover:bg-white/70 hover:text-violet-700")}><Phone className="h-5 w-5" /> شماره موبایل</button>
+                    <button type="button" onClick={() => { setMode("email"); setError(""); }} className={cn("inline-flex h-[52px] cursor-pointer items-center justify-center gap-2 rounded-[17px] px-3 text-[14px] font-black transition", mode === "email" ? "bg-white text-violet-700 shadow-sm ring-1 ring-violet-100" : "text-slate-500 hover:bg-white/70 hover:text-violet-700")}><Mail className="h-5 w-5" /> ایمیل</button>
                   </div>
 
                   <div>
-                    <label className="mb-2 block text-[13px] font-black text-slate-900">{mode === "email" ? "آدرس ایمیل" : "شماره تلفن همراه"}</label>
-                    <div className="flex h-14 items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 shadow-sm transition-all duration-200 focus-within:border-violet-300 focus-within:ring-4 focus-within:ring-violet-100">
-                      {mode === "email" ? <Mail className="h-5 w-5 shrink-0 text-violet-600" /> : <Phone className="h-5 w-5 shrink-0 text-violet-600" />}
-                      <input value={mode === "email" ? email : phone} onChange={(event) => { if (mode === "email") setEmail(event.target.value); else setPhone(event.target.value); if (error) setError(""); }} onKeyDown={(event) => { if (event.key === "Enter") void loginWithPassword(); }} dir="rtl" inputMode={mode === "email" ? "email" : "tel"} autoComplete="username" placeholder={mode === "email" ? "name@example.com" : "09123456789"} className="min-w-0 flex-1 bg-transparent text-right text-[16px] font-bold tracking-[0.04em] text-slate-800 outline-none placeholder:text-right placeholder:tracking-normal placeholder:text-slate-400" />
+                    <label className="mb-1.5 block text-[12px] font-black text-slate-800">{mode === "email" ? "آدرس ایمیل" : "شماره تلفن همراه"}</label>
+                    <div className="flex h-12 items-center gap-2.5 rounded-2xl border border-slate-200 bg-white px-3.5 shadow-sm transition-all duration-200 focus-within:border-violet-300 focus-within:ring-4 focus-within:ring-violet-100">
+                      {mode === "email" ? <Mail className="h-[18px] w-[18px] shrink-0 text-violet-600" /> : <Phone className="h-[18px] w-[18px] shrink-0 text-violet-600" />}
+                      <input value={mode === "email" ? email : phone} onChange={(event) => { if (mode === "email") setEmail(event.target.value); else setPhone(event.target.value); if (error) setError(""); }} onKeyDown={(event) => { if (event.key === "Enter") void loginWithPassword(); }} dir="rtl" inputMode={mode === "email" ? "email" : "tel"} autoComplete="username" placeholder={mode === "email" ? "name@example.com" : "09123456789"} className="min-w-0 flex-1 bg-transparent text-right text-[13px] font-bold tracking-[0.03em] text-slate-800 outline-none placeholder:text-right placeholder:tracking-normal placeholder:text-slate-400" />
                     </div>
                   </div>
 
                   <div>
-                    <div className="mb-2 flex items-center justify-between gap-3">
-                      <label className="block text-[13px] font-black text-slate-900">رمز عبور</label>
-                      <span className="text-[11px] font-semibold text-slate-400">حداقل ۸ کاراکتر</span>
+                    <div className="mb-1.5 flex items-center justify-between gap-3">
+                      <label className="block text-[12px] font-black text-slate-800">رمز عبور</label>
+                      <span className="text-[10px] font-semibold text-slate-400">حداقل ۸ کاراکتر</span>
                     </div>
-                    <div className="flex h-14 items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 shadow-sm transition-all duration-200 focus-within:border-violet-300 focus-within:ring-4 focus-within:ring-violet-100">
-                      <input value={password} onChange={(event) => { setPassword(event.target.value); if (error) setError(""); }} onKeyDown={(event) => { if (event.key === "Enter") void loginWithPassword(); }} type={showPassword ? "text" : "password"} autoComplete="current-password" dir="ltr" placeholder="رمز عبور خود را وارد کنید" className="min-w-0 flex-1 bg-transparent text-left text-[16px] font-bold text-slate-800 outline-none placeholder:text-right placeholder:text-slate-400" />
-                      <button type="button" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? "پنهان کردن رمز" : "نمایش رمز"} className="grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-xl text-slate-400 transition hover:bg-slate-100 hover:text-violet-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300">{showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}</button>
+                    <div className="flex h-12 items-center gap-2.5 rounded-2xl border border-slate-200 bg-white px-3.5 shadow-sm transition-all duration-200 focus-within:border-violet-300 focus-within:ring-4 focus-within:ring-violet-100">
+                      <input value={password} onChange={(event) => { setPassword(event.target.value); if (error) setError(""); }} onKeyDown={(event) => { if (event.key === "Enter") void loginWithPassword(); }} type={showPassword ? "text" : "password"} autoComplete="current-password" dir="ltr" placeholder="رمز عبور خود را وارد کنید" className="min-w-0 flex-1 bg-transparent text-left text-[13px] font-bold text-slate-800 outline-none placeholder:text-right placeholder:text-slate-400" />
+                      <button type="button" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? "پنهان کردن رمز" : "نمایش رمز"} className="grid h-8 w-8 shrink-0 cursor-pointer place-items-center rounded-xl text-slate-400 transition hover:bg-slate-100 hover:text-violet-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300">{showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}</button>
                     </div>
                   </div>
 
@@ -880,15 +884,39 @@ function AuthSide({
         <div className="grid grid-cols-1 gap-2 lg:grid-cols-3 lg:gap-3">
           {step === "password" ? (
             <>
-              <SideStat value="رمز عبور" label="ورود مستقیم" />
-              <SideStat value="کد تأیید" label="بازیابی رمز" />
-              <SideStat value="حساب رواج" label="دسترسی شخصی" />
+              <SideStat
+                icon={Fingerprint}
+                title="ورود مطمئن"
+                description="با شناسه و رمز عبور حساب"
+              />
+              <SideStat
+                icon={RotateCcw}
+                title="بازیابی آسان"
+                description="با کد تأیید موبایل یا ایمیل"
+              />
+              <SideStat
+                icon={ShieldCheck}
+                title="حساب شخصی"
+                description="دسترسی امن به پنل رواج"
+              />
             </>
           ) : (
             <>
-              <SideStat value="۵ رقم" label="کد تأیید" />
-              <SideStat value="۵ دقیقه" label="اعتبار کد" />
-              <SideStat value="یک کد" label="ورود سریع" />
+              <SideStat
+                icon={Mail}
+                title="کد یک‌بارمصرف"
+                description="ارسال به موبایل یا ایمیل"
+              />
+              <SideStat
+                icon={Clock3}
+                title="اعتبار ۵ دقیقه‌ای"
+                description="محدود و قابل استفاده فقط یک‌بار"
+              />
+              <SideStat
+                icon={UserRoundPlus}
+                title="ثبت‌نام خودکار"
+                description="بدون فرم و مراحل اضافه"
+              />
             </>
           )}
         </div>
@@ -897,14 +925,27 @@ function AuthSide({
   );
 }
 
-function SideStat({ value, label }: { value: string; label: string }) {
+function SideStat({
+  icon: Icon,
+  title,
+  description,
+}: {
+  icon: LucideIcon;
+  title: string;
+  description: string;
+}) {
   return (
-    <div className="rounded-[16px] border border-white/15 bg-white/10 p-2.5 text-center backdrop-blur lg:rounded-[22px] lg:p-4">
-      <strong className="block text-[14px] font-black leading-5 lg:text-[19px] lg:leading-7">
-        {value}
-      </strong>
-      <span className="mt-0.5 block text-[9.5px] font-bold leading-4 text-white/70 lg:mt-1 lg:text-[11px] lg:leading-5">
-        {label}
+    <div className="flex items-center gap-3 rounded-2xl border border-white/20 bg-white/[0.09] p-3 text-right backdrop-blur-sm lg:min-h-[126px] lg:flex-col lg:items-start lg:justify-center lg:gap-3 lg:p-4">
+      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-white/15 text-white ring-1 ring-white/20 lg:h-10 lg:w-10">
+        <Icon className="h-[18px] w-[18px] lg:h-5 lg:w-5" aria-hidden="true" />
+      </span>
+      <span className="min-w-0">
+        <strong className="block text-[12px] font-black leading-5 text-white lg:text-[14px]">
+          {title}
+        </strong>
+        <span className="mt-0.5 block text-[10px] font-semibold leading-5 text-white/70 lg:mt-1 lg:text-[11px]">
+          {description}
+        </span>
       </span>
     </div>
   );

@@ -85,7 +85,7 @@ function LeftHero({ isSuccess }: { isSuccess: boolean }) {
         <div><p className="text-xl font-black">رواج</p><p className="mt-0.5 text-xs font-bold text-violet-100">کشف و رشد محصول‌های تازه</p></div>
       </div>
       <div className="relative z-10 py-4 text-center">
-        <div className="mx-auto flex max-w-[390px] justify-center"><Image src={isSuccess ? images.success : images.hero} alt={isSuccess ? "تصویرسازی موفقیت ورود به رواج" : "تصویر سه‌بعدی برند رواج"} width={620} height={620} priority className="h-auto w-full object-contain drop-shadow-[0_26px_40px_rgba(20,8,70,0.3)]" /></div>
+        <div className="mx-auto flex max-w-[440px] justify-center"><Image src={isSuccess ? images.success : images.hero} alt={isSuccess ? "تصویرسازی موفقیت ورود به رواج" : "تصویر سه‌بعدی برند رواج"} width={620} height={620} priority className="h-auto w-full object-contain drop-shadow-[0_26px_40px_rgba(20,8,70,0.3)]" /></div>
         <h2 className="mt-2 text-2xl font-black leading-tight xl:text-3xl">{isSuccess ? "ورودت با موفقیت انجام شد" : "خوش آمدی به فضای رواج"}</h2>
         <p className="mx-auto mt-2 max-w-[320px] text-sm font-bold leading-6 text-violet-100">{isSuccess ? "همه‌چیز آماده است تا مسیرت را در رواج ادامه بدهی." : "با ورود به حساب، مسیر کشف محصول‌ها و همراهی‌های مورد علاقه‌ات را ادامه بده."}</p>
       </div>

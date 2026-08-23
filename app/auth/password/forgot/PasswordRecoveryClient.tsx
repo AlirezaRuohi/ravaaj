@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { useState } from "react";
-import { ArrowLeft, ArrowRight, CheckCircle2, Eye, EyeOff, KeyRound, Loader2, Mail, Phone, ShieldCheck } from "lucide-react";
+import { ArrowLeft, ArrowRight, CheckCircle2, Eye, EyeOff, Loader2, Mail, Phone } from "lucide-react";
 
 type RecoveryStep = "request" | "code" | "reset";
 type RecoveryMode = "mobile" | "email";
@@ -98,18 +99,15 @@ export default function PasswordRecoveryClient() {
   return (
     <main dir="rtl" className="min-h-dvh bg-[#f7f7fb] px-4 py-8 sm:px-6 lg:grid lg:place-items-center">
       <section className="w-full max-w-xl rounded-[2rem] border border-slate-200 bg-white p-5 shadow-[0_24px_90px_rgba(30,24,65,0.12)] sm:p-8">
-        <div className="flex items-center justify-between gap-4">
+        <div className="flex items-center justify-end gap-4">
           <Link href="/auth/password" className="inline-flex cursor-pointer items-center gap-2 text-xs font-black text-slate-500 transition hover:text-violet-700">
             <ArrowRight className="h-4 w-4" /> بازگشت به ورود
           </Link>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-violet-50 px-3 py-1.5 text-[11px] font-black text-violet-700">
-            <ShieldCheck className="h-3.5 w-3.5" /> بازیابی رمز
-          </span>
         </div>
 
         <div className="mt-9 text-center">
-          <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-violet-50 text-violet-700">
-            {step === "reset" ? <CheckCircle2 className="h-7 w-7" /> : <KeyRound className="h-7 w-7" />}
+          <div className="mx-auto grid h-16 w-16 place-items-center">
+            {step === "reset" ? <CheckCircle2 className="h-8 w-8 text-violet-700" /> : <Image src="/icons/ravaj.svg" alt="لوگوی رواج" width={64} height={64} priority unoptimized className="h-full w-full object-contain" />}
           </div>
           <h1 className="mt-5 text-2xl font-black text-slate-950 sm:text-3xl">
             {step === "request" ? "رمز عبورت را فراموش کرده‌ای؟" : step === "code" ? "کد بازیابی را وارد کن" : "رمز جدیدت را تعیین کن"}
