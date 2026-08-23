@@ -667,7 +667,12 @@ export default function AuthModal({
                     {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <ArrowLeft className="h-4 w-4" />}
                     <span dir="rtl">دریافت کد تایید</span>
                   </button>
-                  <button type="button" onClick={() => { setStep("password"); setError(""); }} className="ravaj-back-link ravaj-back-link--violet mx-auto mt-3">ورود با رمز عبور</button>
+                  <div className="mt-3 flex justify-center">
+                    <button type="button" onClick={() => { setStep("password"); setError(""); }} className="ravaj-back-link ravaj-back-link--violet">
+                      <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>ورود با رمز عبور</span>
+                    </button>
+                  </div>
                 </div>
               ) : step === "password" ? (
                 <div className="space-y-3">
