@@ -199,6 +199,51 @@ export default function DasteBandiSection({ config }: { config?: HomeSectionConf
         </nav>
       </div>
 
+      <style jsx global>{`
+        @keyframes popularFlameLean {
+          0%,
+          100% {
+            transform: translateY(0) rotate(-7deg) scale(1);
+          }
+          35% {
+            transform: translateY(-2px) rotate(5deg) scale(1.05, 0.97);
+          }
+          70% {
+            transform: translateY(-1px) rotate(-4deg) scale(0.98, 1.08);
+          }
+        }
+
+        @keyframes popularFlameGlow {
+          0%,
+          100% {
+            transform: scale(0.82);
+            opacity: 0.18;
+          }
+          50% {
+            transform: scale(1.28);
+            opacity: 0.62;
+          }
+        }
+
+        @keyframes popularDiagonalSparks {
+          0%,
+          100% {
+            transform: translate(0, 3px) scale(0.62);
+            opacity: 0;
+          }
+          25% {
+            opacity: 1;
+          }
+          65% {
+            transform: translate(6px, -10px) scale(1);
+            opacity: 0.85;
+          }
+          90% {
+            transform: translate(10px, -16px) scale(0.58);
+            opacity: 0;
+          }
+        }
+      `}</style>
     </section>
   );
 }
@@ -242,7 +287,7 @@ function CategoryCard({
 
       {category.featured && (
         <>
-          <div className="pointer-events-none absolute -left-14 top-8 h-28 w-28 rounded-full bg-[radial-gradient(circle,rgba(251,191,36,0.25),transparent_70%)]" />
+          <div className="pointer-events-none absolute -left-14 top-8 h-28 w-28 rounded-full bg-amber-100 blur-3xl" />
           <span className="absolute right-4 top-4 z-20 inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-amber-200 bg-[#fff4cc] px-3 text-[12px] font-black text-amber-700 shadow-[0_8px_22px_rgba(245,158,11,0.12)] lg:right-2.5 lg:top-2.5 lg:h-7 lg:gap-1 lg:px-2 lg:text-[10px] min-[1440px]:right-3 min-[1440px]:top-3 2xl:right-5 2xl:top-5 2xl:h-8 2xl:gap-1.5 2xl:px-3 2xl:text-[12px]">
             <FlameIcon />
             <span>پیشنهادی</span>
@@ -349,9 +394,9 @@ function PopularityTrendIcon({
 
 function FlameIcon() {
   return (
-    <span className="relative inline-grid h-5 w-5 shrink-0 origin-bottom place-items-center text-[15px] leading-none">
-      <span className="absolute inset-[-5px] -z-10 rounded-full bg-[radial-gradient(circle,rgba(251,191,36,0.44),rgba(251,146,60,0.12)_58%,transparent_74%)] opacity-40" />
-      <span className="absolute -right-0.5 -top-1 h-1 w-1 rounded-full bg-amber-400 shadow-[-9px_3px_0_-1px_rgba(251,191,36,0.78),-3px_-3px_0_-1.5px_rgba(249,115,22,0.65)]" />
+    <span className="relative inline-grid h-5 w-5 shrink-0 origin-bottom place-items-center text-[15px] leading-none animate-[popularFlameLean_1.05s_ease-in-out_infinite]">
+      <span className="absolute inset-[-5px] -z-10 rounded-full bg-[radial-gradient(circle,rgba(251,191,36,0.44),rgba(251,146,60,0.12)_58%,transparent_74%)] opacity-40 animate-[popularFlameGlow_1.05s_ease-in-out_infinite]" />
+      <span className="absolute -right-0.5 -top-1 h-1 w-1 rounded-full bg-amber-400 shadow-[-9px_3px_0_-1px_rgba(251,191,36,0.78),-3px_-3px_0_-1.5px_rgba(249,115,22,0.65)] animate-[popularDiagonalSparks_1.35s_ease-in-out_infinite]" />
       <span className="relative">🔥</span>
     </span>
   );

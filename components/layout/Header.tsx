@@ -403,19 +403,11 @@ export default function RavajHeader({
 
     let frame = 0;
     let observer: ResizeObserver | null = null;
-    let maximumScroll = 0;
-    let lastVisualProgress = -1;
-    let lastAnnouncedPercentage = -1;
-
-    const measure = () => {
-      maximumScroll = Math.max(
-        0,
-        document.documentElement.scrollHeight - window.innerHeight,
-      );
-    };
 
     const update = () => {
       frame = 0;
+      const root = document.documentElement;
+      const maximumScroll = Math.max(0, root.scrollHeight - window.innerHeight);
       const progress = maximumScroll > 0
         ? Math.min(1, Math.max(0, window.scrollY / maximumScroll))
         : 0;
@@ -423,21 +415,9 @@ export default function RavajHeader({
 
       const bar = scrollProgressRef.current;
       if (bar) {
-        if (
-          lastVisualProgress < 0
-          || Math.abs(progress - lastVisualProgress) >= 0.0005
-          || progress === 0
-          || progress === 1
-        ) {
-          bar.style.setProperty("--ravaj-scroll-progress-scale", String(progress));
-          bar.style.setProperty("--ravaj-scroll-progress-opacity", progress >= 0.003 ? "1" : "0");
-          lastVisualProgress = progress;
-        }
-
-        if (percentage !== lastAnnouncedPercentage) {
-          bar.setAttribute("aria-valuenow", String(percentage));
-          lastAnnouncedPercentage = percentage;
-        }
+        bar.style.setProperty("--ravaj-scroll-progress-width", `${progress * 100}%`);
+        bar.style.setProperty("--ravaj-scroll-progress-opacity", progress >= 0.003 ? "1" : "0");
+        bar.setAttribute("aria-valuenow", String(percentage));
       }
 
     };
@@ -447,18 +427,12 @@ export default function RavajHeader({
       frame = requestAnimationFrame(update);
     };
 
-    const scheduleMeasure = () => {
-      measure();
-      scheduleUpdate();
-    };
-
-    measure();
     const cancelInitialUpdate = scheduleEffectTask(update);
     window.addEventListener("scroll", scheduleUpdate, { passive: true });
-    window.addEventListener("resize", scheduleMeasure, { passive: true });
+    window.addEventListener("resize", scheduleUpdate, { passive: true });
 
     if (typeof ResizeObserver !== "undefined") {
-      observer = new ResizeObserver(scheduleMeasure);
+      observer = new ResizeObserver(scheduleUpdate);
       observer.observe(document.documentElement);
       observer.observe(document.body);
     }
@@ -468,7 +442,7 @@ export default function RavajHeader({
       if (frame) cancelAnimationFrame(frame);
       observer?.disconnect();
       window.removeEventListener("scroll", scheduleUpdate);
-      window.removeEventListener("resize", scheduleMeasure);
+      window.removeEventListener("resize", scheduleUpdate);
     };
   }, [pathname, showScrollProgress]);
 
@@ -678,19 +652,17 @@ export default function RavajHeader({
         }
 
         .ravaj-scroll-progress-fill {
-          --ravaj-scroll-progress-scale: 0;
+          --ravaj-scroll-progress-width: 0%;
           --ravaj-scroll-progress-opacity: 0;
           position: absolute;
           right: 0;
           top: 0;
-          width: 100%;
+          width: var(--ravaj-scroll-progress-width);
           height: 4px;
           overflow: hidden;
           border-radius: 9999px;
           opacity: var(--ravaj-scroll-progress-opacity);
-          transform: scaleX(var(--ravaj-scroll-progress-scale));
-          transform-origin: right center;
-          will-change: transform, opacity;
+          will-change: width, opacity;
           background: linear-gradient(
             90deg,
             #c4b5fd 0%,

@@ -1,3 +1,5 @@
+"use client";
+
 import type { ElementType } from "react";
 import { Lightbulb, MessageCircle, Rocket, Search, Upload, UsersRound } from "lucide-react";
 
@@ -195,18 +197,14 @@ function HowStepCard({
       <meta itemProp="position" content={String(index + 1)} />
       <meta itemProp="name" content={step.title} />
       <meta itemProp="text" content={step.description} />
-      <span className="pointer-events-none absolute -right-12 -top-12 h-28 w-28 rounded-full bg-[radial-gradient(circle,rgba(237,233,254,0.8),transparent_70%)] transition-opacity duration-500 group-hover:opacity-90" />
-      <span className="pointer-events-none absolute -bottom-14 -left-14 h-32 w-32 rounded-full bg-[radial-gradient(circle,rgba(253,244,255,0.85),transparent_70%)] transition-opacity duration-500 group-hover:opacity-100" />
+      <span className="pointer-events-none absolute -right-12 -top-12 h-28 w-28 rounded-full bg-violet-100/70 blur-2xl transition-opacity duration-500 group-hover:opacity-90" />
+      <span className="pointer-events-none absolute -bottom-14 -left-14 h-32 w-32 rounded-full bg-fuchsia-50/80 blur-2xl transition-opacity duration-500 group-hover:opacity-100" />
       <span className="pointer-events-none absolute inset-x-7 top-0 h-px bg-gradient-to-l from-transparent via-violet-200/70 to-transparent" />
 
       <div className="relative z-10 grid h-full w-full grid-rows-[70px_54px_1fr] py-4 sm:grid-rows-[74px_56px_1fr] sm:py-5 md:grid-rows-[76px_58px_1fr] xl:grid-rows-[80px_58px_1fr] xl:py-6">
         <div className="flex h-full items-center justify-center">
-          <span
-            className="inline-grid h-[56px] w-[56px] shrink-0 place-items-center sm:h-[60px] sm:w-[60px] md:h-[62px] md:w-[62px] xl:h-[66px] xl:w-[66px]"
-          >
-            <span
-              className="grid h-full w-full place-items-center rounded-[20px] bg-violet-50 text-violet-600 ring-1 ring-violet-100/80 shadow-[0_14px_24px_rgba(109,40,217,0.16)] transition-all duration-500 group-hover:scale-105 group-hover:bg-violet-100"
-            >
+          <span className="inline-grid h-[56px] w-[56px] shrink-0 place-items-center sm:h-[60px] sm:w-[60px] md:h-[62px] md:w-[62px] xl:h-[66px] xl:w-[66px]">
+            <span className="grid h-full w-full place-items-center rounded-[20px] bg-violet-50 text-violet-600 ring-1 ring-violet-100/80 transition-all duration-500 group-hover:scale-105 group-hover:bg-violet-100">
               <Icon aria-hidden="true" className="h-8 w-8 stroke-[2.35] transition-transform duration-500 group-hover:-rotate-3 group-hover:scale-105 sm:h-8 sm:w-8 md:h-9 md:w-9 xl:h-10 xl:w-10" />
             </span>
           </span>
