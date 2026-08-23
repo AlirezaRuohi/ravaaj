@@ -345,7 +345,7 @@ export default function AuthFlowClient({ initialStep = "login", initialProfile, 
         <div dir="rtl" className="flex min-h-0 flex-col justify-center overflow-y-auto px-5 py-6 sm:px-10 sm:py-7 lg:min-h-[650px] lg:px-14 xl:px-20">
           <section className="mx-auto w-full max-w-[430px]">
             {step === "login" ? (
-              <div className="mb-6 flex items-center justify-between gap-4">
+              <div className="mb-7 flex items-center justify-between gap-4">
                 <Link href="/" aria-label="بازگشت به صفحه اصلی رواج" className="ravaj-back-link"><ArrowRight className="h-4 w-4" /> بازگشت به صفحه اصلی</Link>
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-violet-50 px-3 py-1.5 text-[11px] font-black text-violet-700"><LockKeyhole className="h-3.5 w-3.5" /> ورود با کد</span>
               </div>
@@ -353,8 +353,8 @@ export default function AuthFlowClient({ initialStep = "login", initialProfile, 
             <AuthCardHeader step={step} identifier={normalizedIdentifier} mode={mode} />
 
             {step === "login" ? (
-              <div className="pt-1">
-                <div className={`mt-6 grid ${emailEnabled ? "grid-cols-2" : "grid-cols-1"} gap-1 rounded-[22px] border border-violet-100 bg-white p-1 shadow-[0_8px_24px_rgba(91,33,182,0.06)]`} role="tablist" aria-label="روش دریافت کد">
+              <div className="pt-2">
+                <div className={`mt-7 grid ${emailEnabled ? "grid-cols-2" : "grid-cols-1"} gap-1 rounded-[22px] border border-violet-100 bg-white p-1 shadow-[0_8px_24px_rgba(91,33,182,0.06)]`} role="tablist" aria-label="روش دریافت کد">
                   <button type="button" role="tab" aria-selected={mode === "mobile"} onClick={() => { setMode("mobile"); setError(""); }} className={`flex h-12 cursor-pointer items-center justify-center gap-2 rounded-[18px] px-3 text-sm font-extrabold transition ${mode === "mobile" ? "bg-violet-50 text-violet-700 shadow-sm ring-1 ring-violet-100" : "text-slate-500 hover:bg-slate-50 hover:text-violet-700"}`}>
                     <Phone className="h-5 w-5" /> شماره موبایل
                   </button>
@@ -366,7 +366,7 @@ export default function AuthFlowClient({ initialStep = "login", initialProfile, 
                 </div>
 
                 {mode === "email" ? (
-                  <div className="mt-5">
+                  <div className="mt-6">
                     <label htmlFor="auth-login-email" className="mb-2 block text-sm font-black text-slate-700">آدرس ایمیل</label>
                     <div className="flex h-12 items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 transition focus-within:border-violet-400 focus-within:ring-4 focus-within:ring-violet-100">
                       <Mail className="h-5 w-5 shrink-0 text-violet-600" aria-hidden="true" />
@@ -374,7 +374,7 @@ export default function AuthFlowClient({ initialStep = "login", initialProfile, 
                     </div>
                   </div>
                 ) : (
-                  <div className="mt-5">
+                  <div className="mt-6">
                     <label htmlFor="auth-login-phone" className="mb-2 block text-sm font-black text-slate-700">شماره موبایل</label>
                     <div dir="rtl" className="flex h-12 items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 transition focus-within:border-violet-400 focus-within:ring-4 focus-within:ring-violet-100">
                       <Phone className="h-5 w-5 shrink-0 text-violet-600" aria-hidden="true" />
@@ -383,12 +383,12 @@ export default function AuthFlowClient({ initialStep = "login", initialProfile, 
                   </div>
                 )}
 
-                <button type="button" dir="ltr" onClick={requestOtp} disabled={loading} className="group relative mt-5 inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-2xl bg-gradient-to-l from-violet-900 via-violet-700 to-purple-600 px-6 text-sm font-black text-white shadow-xl shadow-violet-200 transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-60">
+                <button type="button" dir="ltr" onClick={requestOtp} disabled={loading} className="group relative mt-6 inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-2xl bg-gradient-to-l from-violet-900 via-violet-700 to-purple-600 px-6 text-sm font-black text-white shadow-xl shadow-violet-200 transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-60">
                   {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <ArrowLeft className="h-5 w-5" />}<span dir="rtl">دریافت کد ورود</span>
                 </button>
-                <Link href="/auth/password" className="ravaj-back-link mt-4"><ArrowRight className="h-3.5 w-3.5" aria-hidden="true" /> ورود با رمز عبور</Link>
+                <Link href="/auth/password" className="ravaj-back-link ravaj-back-link--violet mt-5"><ArrowRight className="h-3.5 w-3.5" aria-hidden="true" /> ورود با رمز عبور</Link>
                 <ErrorBox error={error} />
-
+                <p className="mt-5 text-center text-[11px] font-bold leading-5 text-slate-400">با ادامه دادن، قوانین استفاده و حریم خصوصی رواج را می‌پذیری.</p>
               </div>
             ) : null}
 
