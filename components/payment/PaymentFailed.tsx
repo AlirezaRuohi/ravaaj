@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useMemo, useState, type ReactNode } from "react";
 import {
   AlertTriangle,
+  ArrowRight,
   CalendarDays,
   Copy,
   CreditCard,
@@ -12,7 +13,6 @@ import {
   Phone,
   ReceiptText,
   RefreshCcw,
-  RotateCcw,
   WalletCards
 } from "lucide-react";
 
@@ -253,10 +253,10 @@ export default function PaymentFailed({
 
               <Link
                 href={changeMethodHref}
-                className="group flex cursor-pointer items-center justify-center gap-3 rounded-2xl border border-violet-200 bg-white px-6 py-5 font-black text-violet-600 transition-all duration-300 hover:-translate-y-1 hover:bg-violet-50 hover:shadow-lg hover:shadow-violet-100 focus:outline-none focus:ring-4 focus:ring-violet-100 active:scale-[0.98]"
+                className="ravaj-back-link ravaj-back-link--wide w-full md:order-first"
               >
-                <RotateCcw className="size-6 transition-transform duration-300 group-hover:-translate-x-1" aria-hidden="true" />
-                بازگشت و انتخاب روش دیگر
+                <ArrowRight aria-hidden="true" />
+                <span>بازگشت و انتخاب روش دیگر</span>
               </Link>
             </div>
           </div>

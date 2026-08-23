@@ -13,6 +13,7 @@ import { EntityBreadcrumb } from "@/components/shared/EntityBreadcrumb";
 import {
   X,
   ArrowLeft,
+  ArrowRight,
   BarChart3,
   Bell,
   Bookmark,
@@ -1977,7 +1978,12 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
         <div className="mx-auto max-w-3xl rounded-[2rem] border border-violet-100 bg-white p-8 text-center shadow-[0_22px_70px_rgba(76,29,149,0.08)]">
           <h1 className="text-2xl font-black text-slate-900">این نیاز پیدا نشد</h1>
           <p className="mt-3 text-sm font-bold leading-7 text-slate-500">ممکن است این نیاز حذف شده باشد، هنوز منتشر نشده باشد یا نمایش عمومی آن غیرفعال شده باشد.</p>
-          <Link href="/needs" className="mt-6 inline-flex h-12 items-center justify-center rounded-2xl bg-violet-700 px-6 text-sm font-black text-white">بازگشت به نیازها</Link>
+          <div className="mt-6 flex justify-start">
+            <Link href="/needs" className="ravaj-back-link ravaj-back-link--wide">
+              <ArrowRight className="h-5 w-5" aria-hidden="true" />
+              بازگشت به نیازها
+            </Link>
+          </div>
         </div>
       </main>
     );

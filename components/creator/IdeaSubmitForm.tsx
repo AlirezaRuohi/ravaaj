@@ -188,7 +188,7 @@ export default function IdeaSubmitForm({ embedded = false }: { embedded?: boolea
         <div className="mb-8">
           <Link
             href="/me?view=campaigns"
-            className="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-[#35108E] mb-4"
+            className="ravaj-back-link mb-4"
           >
             <ArrowRight size={16} />
             بازگشت به ایده‌های من

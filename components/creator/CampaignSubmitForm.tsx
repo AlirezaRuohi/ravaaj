@@ -961,6 +961,7 @@ export default function CampaignSubmitForm({
   const sourceNeedHref = resolvedNeedSlug ? `/needs/${encodeURIComponent(resolvedNeedSlug)}` : "";
   const resolvedSuccessPrimaryHref = resolvedNeedSlug ? sourceNeedHref : successPrimaryHref;
   const resolvedSuccessPrimaryLabel = resolvedNeedSlug ? "بازگشت به صفحه نیاز" : successPrimaryLabel;
+  const resolvedSuccessPrimaryIsBack = resolvedSuccessPrimaryLabel.includes("بازگشت") || resolvedSuccessPrimaryLabel.includes("برگشت");
   const resolvedSuccessSecondaryHref = resolvedNeedSlug ? "/me?view=campaigns" : successSecondaryHref;
   const resolvedSuccessSecondaryLabel = resolvedNeedSlug ? "همراهی‌های من" : successSecondaryLabel;
   const topRef = useRef<HTMLDivElement>(null);
@@ -1257,7 +1258,11 @@ export default function CampaignSubmitForm({
                 : "تیم رواج همراهی را بررسی می‌کند و بعد از تأیید، صفحه همراهی منتشر می‌شود."}
           </p>
           <div className="mt-6 grid gap-3 sm:grid-cols-2">
-            <Link href={resolvedSuccessPrimaryHref} className="inline-flex h-12 items-center justify-center rounded-2xl bg-violet-700 text-sm font-black text-white transition hover:bg-violet-800">
+            <Link
+              href={resolvedSuccessPrimaryHref}
+              className={resolvedSuccessPrimaryIsBack ? "ravaj-back-link ravaj-back-link--outlined ravaj-back-link--wide w-full" : "inline-flex h-12 items-center justify-center rounded-2xl bg-violet-700 text-sm font-black text-white transition hover:bg-violet-800"}
+            >
+              {resolvedSuccessPrimaryIsBack ? <ArrowRight className="h-4 w-4" aria-hidden="true" /> : null}
               {resolvedSuccessPrimaryLabel}
             </Link>
             {resolvedSuccessSecondaryHref ? (
@@ -1279,7 +1284,7 @@ export default function CampaignSubmitForm({
           <div className="absolute -bottom-24 right-1/3 h-52 w-52 rounded-full bg-sky-300/10 blur-3xl" />
           <div className="relative grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-center">
             <div className="text-right text-white">
-              <Link href={backHref} className="mb-4 inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-4 py-2 text-xs font-black text-violet-100 backdrop-blur transition hover:bg-white/15 hover:text-white">
+              <Link href={backHref} className="ravaj-back-link ravaj-back-link--on-dark mb-4">
                 <ArrowRight className="h-4 w-4" /> بازگشت به همراهی‌های من
               </Link>
               <p className="text-[11px] font-black text-fuchsia-200">از یک دعوت روشن تا یک همراهی قابل اعتماد</p>
@@ -1621,7 +1626,7 @@ export default function CampaignSubmitForm({
           {error ? <div className="mt-5 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-black text-rose-600">{error}</div> : null}
 
           <div className="mt-6 flex flex-col-reverse gap-3 border-t border-slate-100 pt-5 sm:flex-row sm:items-center sm:justify-between">
-            <button type="button" onClick={() => changeStep(step - 1)} disabled={step === 0 || loading} className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white px-5 text-sm font-black text-slate-600 transition hover:border-violet-200 hover:text-violet-700 disabled:cursor-not-allowed disabled:opacity-40">
+            <button type="button" onClick={() => changeStep(step - 1)} disabled={step === 0 || loading} className="ravaj-back-link ravaj-back-link--wide h-12 justify-self-start disabled:cursor-not-allowed disabled:opacity-40">
               <ArrowRight className="h-4 w-4" /> قبلی
             </button>
             {step < STEPS.length - 1 ? (

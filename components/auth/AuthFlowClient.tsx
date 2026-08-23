@@ -347,7 +347,7 @@ export default function AuthFlowClient({ initialStep = "login", initialProfile, 
           <section className="mx-auto w-full max-w-[430px]">
             {step === "login" ? (
               <div className="mb-6 flex items-center justify-between gap-4">
-                <Link href="/" aria-label="بازگشت به صفحه اصلی رواج" className="inline-flex cursor-pointer items-center gap-2 text-xs font-black text-slate-500 transition hover:text-violet-700"><ArrowRight className="h-4 w-4" /> صفحه اصلی</Link>
+                <Link href="/" aria-label="بازگشت به صفحه اصلی رواج" className="ravaj-back-link"><ArrowRight className="h-4 w-4" /> بازگشت به صفحه اصلی</Link>
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-violet-50 px-3 py-1.5 text-[11px] font-black text-violet-700"><LockKeyhole className="h-3.5 w-3.5" /> ورود با کد</span>
               </div>
             ) : null}
@@ -424,8 +424,8 @@ export default function AuthFlowClient({ initialStep = "login", initialProfile, 
                 <button type="button" dir="ltr" onClick={verify} disabled={loading} className="group relative mt-4 inline-flex w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-2xl bg-gradient-to-l from-violet-900 via-violet-700 to-purple-600 px-6 py-3.5 text-sm font-black text-white shadow-xl shadow-violet-200 transition hover:-translate-y-0.5 disabled:opacity-60">
                   {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <ArrowLeft className="h-5 w-5" />}<span dir="rtl">تایید و ادامه</span>
                 </button>
-                <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
-                  <button type="button" onClick={() => { if (mode === "email") clearPendingEmailCodeSession(SIGN_IN_EMAIL_CODE_SESSION_KEY); setCode(Array(OTP_LENGTH).fill("")); setStep("login"); setError(""); }} className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-2xl border border-violet-200 bg-white px-4 py-2.5 text-xs font-extrabold text-slate-500 transition hover:bg-violet-50 hover:text-violet-700">
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                  <button type="button" onClick={() => { if (mode === "email") clearPendingEmailCodeSession(SIGN_IN_EMAIL_CODE_SESSION_KEY); setCode(Array(OTP_LENGTH).fill("")); setStep("login"); setError(""); }} className="ravaj-back-link">
                     {mode === "email" ? "تغییر ایمیل" : "تغییر شماره"}
                   </button>
                   <button type="button" onClick={requestOtp} disabled={loading || resendIn > 0} className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-2xl border border-violet-200 bg-violet-50 px-4 py-2.5 text-xs font-extrabold text-violet-700 transition hover:bg-violet-100 disabled:cursor-not-allowed disabled:opacity-55">

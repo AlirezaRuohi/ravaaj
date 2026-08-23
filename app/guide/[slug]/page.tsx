@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import type { LucideIcon } from "lucide-react";
-import { ArrowLeft, BarChart3, BookOpen, Check, CheckCircle2, ClipboardCheck, Eye, Gift, ImageIcon, Lightbulb, MessageCircle, Plus, Rocket, ShieldCheck, ShoppingBag, Star, UserPlus, UsersRound, WalletCards } from "lucide-react";
+import { ArrowRight, BarChart3, BookOpen, Check, CheckCircle2, ClipboardCheck, Eye, Gift, ImageIcon, Lightbulb, MessageCircle, Plus, Rocket, ShieldCheck, ShoppingBag, Star, UserPlus, UsersRound, WalletCards } from "lucide-react";
 import { serializeJsonLd } from "@/lib/seo/json-ld";
 
 type VisualType =
@@ -1042,10 +1042,10 @@ export default async function GuideTrainingPage({ params }: PageProps) {
             <div className="mt-6 grid gap-3 sm:grid-cols-2">
               <Link
                 href={guide.secondaryCta.href}
-                className="group inline-flex cursor-pointer items-center justify-center gap-2 rounded-2xl border border-violet-200 bg-white px-6 py-3.5 text-sm font-extrabold text-violet-700 shadow-sm transition duration-300 hover:-translate-y-1 hover:bg-violet-50 hover:shadow-lg hover:shadow-violet-100"
+                className="ravaj-back-link ravaj-back-link--wide w-full"
               >
-                {guide.secondaryCta.label}
-                <ArrowLeft className="h-5 w-5 transition duration-300 group-hover:-translate-x-1" aria-hidden="true" />
+                <ArrowRight aria-hidden="true" />
+                <span>{guide.secondaryCta.label}</span>
               </Link>
 
               <Link

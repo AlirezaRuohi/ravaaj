@@ -40,6 +40,7 @@ import WorkspaceSwitcher from "@/components/workspaces/WorkspaceSwitcher";
 import { CONTENT_CATEGORIES, NEED_TAG_LIMIT, NEED_TAG_SUGGESTIONS, NEED_URGENCY_OPTIONS, normalizeNeedTags, normalizeNeedUrgency } from "@/lib/content-taxonomy";
 import {
   ArrowLeft,
+  ArrowRight,
   Award,
   ExternalLink,
   FileText,
@@ -3019,8 +3020,8 @@ function ProductManageDetail({
     <div className="dashboard-panel-enter space-y-5">
       <UploadRulesDialog rule={uploadRule?.rule ?? null} onClose={() => setUploadRule(null)} onContinue={() => uploadRule?.onContinue()} />
       <section className="dashboard-card overflow-hidden p-4 sm:p-5 lg:p-6">
-        <button type="button" onClick={onBack} className="mb-4 inline-flex items-center gap-2 rounded-2xl border border-violet-100 bg-white px-4 py-2 text-xs font-black text-violet-700 transition hover:bg-violet-50">
-          <ArrowLeft className="h-4 w-4 rotate-180" /> بازگشت به لیست
+        <button type="button" onClick={onBack} className="ravaj-back-link mb-4">
+          <ArrowRight className="h-4 w-4" /> بازگشت به لیست
         </button>
         <div className="flex min-w-0 flex-col justify-between gap-4 xl:flex-row xl:items-center">
           <div className="flex min-w-0 items-start gap-3 sm:gap-4">
@@ -5950,9 +5951,9 @@ function SupportDashboardPanel() {
                 <button
                   type="button"
                   onClick={() => setSupportMode("overview")}
-                  className="mb-3 inline-flex items-center gap-2 rounded-2xl border border-violet-100 bg-white px-4 py-2 text-xs font-black text-violet-700 transition hover:bg-violet-50"
+                  className="ravaj-back-link mb-3"
                 >
-                  <ArrowLeft className="h-4 w-4 rotate-180" />
+                  <ArrowRight className="h-4 w-4" />
                   بازگشت به پشتیبانی
                 </button>
                 <h1 className="text-2xl font-black leading-tight text-slate-950 sm:text-3xl">ثبت تیکت پشتیبانی</h1>
@@ -6039,8 +6040,9 @@ function SupportDashboardPanel() {
               <button
                 type="button"
                 onClick={() => setSupportMode("overview")}
-                className="min-h-[50px] flex-1 rounded-[20px] border border-violet-100 bg-white text-sm font-black text-slate-600 transition hover:-translate-y-0.5 hover:bg-violet-50 hover:text-violet-700"
+                className="ravaj-back-link ravaj-back-link--outlined ravaj-back-link--wide flex-1"
               >
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 انصراف و بازگشت
               </button>
               <button
@@ -6076,9 +6078,9 @@ function SupportDashboardPanel() {
                 <button
                   type="button"
                   onClick={() => setSupportMode("overview")}
-                  className="mb-3 inline-flex items-center gap-2 rounded-2xl border border-violet-100 bg-white px-4 py-2 text-xs font-black text-violet-700 transition hover:bg-violet-50"
+                  className="ravaj-back-link mb-3"
                 >
-                  <ArrowLeft className="h-4 w-4 rotate-180" />
+                  <ArrowRight className="h-4 w-4" />
                   بازگشت به لیست تیکت‌ها
                 </button>
                 <h1 className="text-2xl font-black leading-tight text-slate-950 sm:text-3xl">{selectedTicket.subject}</h1>
@@ -9052,8 +9054,6 @@ function ProfileProgress({ large = false }: { large?: boolean }) {
     </div>
   );
 }
-
-
 
 
 

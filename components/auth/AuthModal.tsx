@@ -22,6 +22,7 @@ import {
 } from "@/lib/auth/client-email-code-session";
 import {
   ArrowLeft,
+  ArrowRight,
   Clock3,
   Eye,
   EyeOff,
@@ -674,9 +675,9 @@ export default function AuthModal({
                 </div>
               ) : step === "password" ? (
                 <div className="space-y-3">
-                  <div className="grid grid-cols-2 gap-1.5 rounded-[22px] border border-violet-100 bg-slate-50 p-1.5 shadow-[0_8px_24px_rgba(91,33,182,0.06)]">
-                    <button type="button" onClick={() => { setMode("mobile"); setError(""); }} className={cn("inline-flex h-[52px] cursor-pointer items-center justify-center gap-2 rounded-[17px] px-3 text-[14px] font-black transition", mode === "mobile" ? "bg-white text-violet-700 shadow-sm ring-1 ring-violet-100" : "text-slate-500 hover:bg-white/70 hover:text-violet-700")}><Phone className="h-5 w-5" /> شماره موبایل</button>
-                    <button type="button" onClick={() => { setMode("email"); setError(""); }} className={cn("inline-flex h-[52px] cursor-pointer items-center justify-center gap-2 rounded-[17px] px-3 text-[14px] font-black transition", mode === "email" ? "bg-white text-violet-700 shadow-sm ring-1 ring-violet-100" : "text-slate-500 hover:bg-white/70 hover:text-violet-700")}><Mail className="h-5 w-5" /> ایمیل</button>
+                  <div className="grid grid-cols-2 gap-1 rounded-[20px] border border-violet-100 bg-slate-50 p-1 shadow-[0_8px_24px_rgba(91,33,182,0.06)]">
+                    <button type="button" onClick={() => { setMode("mobile"); setError(""); }} className={cn("inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-[15px] px-3 text-[13px] font-black transition", mode === "mobile" ? "bg-white text-violet-700 shadow-sm ring-1 ring-violet-100" : "text-slate-500 hover:bg-white/70 hover:text-violet-700")}><Phone className="h-[18px] w-[18px]" /> شماره موبایل</button>
+                    <button type="button" onClick={() => { setMode("email"); setError(""); }} className={cn("inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-[15px] px-3 text-[13px] font-black transition", mode === "email" ? "bg-white text-violet-700 shadow-sm ring-1 ring-violet-100" : "text-slate-500 hover:bg-white/70 hover:text-violet-700")}><Mail className="h-[18px] w-[18px]" /> ایمیل</button>
                   </div>
 
                   <div>
@@ -693,14 +694,14 @@ export default function AuthModal({
                       <span className="text-[10px] font-semibold text-slate-400">حداقل ۸ کاراکتر</span>
                     </div>
                     <div className="flex h-12 items-center gap-2.5 rounded-2xl border border-slate-200 bg-white px-3.5 shadow-sm transition-all duration-200 focus-within:border-violet-300 focus-within:ring-4 focus-within:ring-violet-100">
-                      <input value={password} onChange={(event) => { setPassword(event.target.value); if (error) setError(""); }} onKeyDown={(event) => { if (event.key === "Enter") void loginWithPassword(); }} type={showPassword ? "text" : "password"} autoComplete="current-password" dir="ltr" placeholder="رمز عبور خود را وارد کنید" className="min-w-0 flex-1 bg-transparent text-left text-[13px] font-bold text-slate-800 outline-none placeholder:text-right placeholder:text-slate-400" />
+                      <input value={password} onChange={(event) => { setPassword(event.target.value); if (error) setError(""); }} onKeyDown={(event) => { if (event.key === "Enter") void loginWithPassword(); }} type={showPassword ? "text" : "password"} autoComplete="current-password" dir="rtl" placeholder="رمز عبور خود را وارد کنید" className="min-w-0 flex-1 bg-transparent text-right text-[13px] font-bold text-slate-800 outline-none placeholder:text-right placeholder:text-slate-400" />
                       <button type="button" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? "پنهان کردن رمز" : "نمایش رمز"} className="grid h-8 w-8 shrink-0 cursor-pointer place-items-center rounded-xl text-slate-400 transition hover:bg-slate-100 hover:text-violet-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300">{showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}</button>
                     </div>
                   </div>
 
                   <Link href="/auth/password/forgot" className="inline-flex w-full cursor-pointer items-center justify-center text-xs font-black text-violet-700 transition hover:text-violet-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300">رمز عبور را فراموش کرده‌ای؟</Link>
                   <button type="button" dir="ltr" onClick={() => void loginWithPassword()} disabled={loading || !password || !normalizedIdentifier} className="inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-violet-700 px-5 text-[14px] font-black text-white shadow-lg shadow-violet-700/20 transition-all duration-200 hover:-translate-y-0.5 hover:bg-violet-800 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-200 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0">{loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <ArrowLeft className="h-4 w-4" />}<span dir="rtl">ورود به حساب</span></button>
-                  <button type="button" dir="ltr" onClick={() => { setStep("phone"); setError(""); }} className="inline-flex w-full cursor-pointer items-center justify-center gap-2 text-xs font-black text-violet-700 transition hover:text-violet-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300"><ArrowLeft className="h-3.5 w-3.5" /><span dir="rtl">ورود با کد یک‌بارمصرف</span></button>
+                  <button type="button" onClick={() => { setStep("phone"); setError(""); }} className="ravaj-back-link ravaj-back-link--start w-full"><ArrowRight className="h-3.5 w-3.5" /><span>ورود با کد یک‌بارمصرف</span></button>
                 </div>
               ) : (
                 <div>
@@ -763,7 +764,7 @@ export default function AuthModal({
                         setStep("phone");
                         setError("");
                       }}
-                      className="cursor-pointer border-0 bg-transparent text-[12px] font-black text-slate-500 transition-colors duration-300 hover:text-violet-700"
+                      className="ravaj-back-link"
                     >
                       {mode === "email" ? "تغییر ایمیل" : "تغییر شماره"}
                     </button>
@@ -881,23 +882,23 @@ function AuthSide({
           </p>
         </div>
 
-        <div className="grid grid-cols-1 gap-2 lg:grid-cols-3 lg:gap-3">
+        <ul className="divide-y divide-white/10 overflow-hidden rounded-2xl border border-white/15 bg-white/[0.08] p-1.5 text-right backdrop-blur-sm">
           {step === "password" ? (
             <>
               <SideStat
                 icon={Fingerprint}
-                title="ورود مطمئن"
-                description="با شناسه و رمز عبور حساب"
+                title="ورود با رمز عبور"
+                description="شماره موبایل یا ایمیل و رمز عبور"
               />
               <SideStat
                 icon={RotateCcw}
-                title="بازیابی آسان"
-                description="با کد تأیید موبایل یا ایمیل"
+                title="بازیابی رمز"
+                description="با کد تأیید، رمز تازه‌ای بساز"
               />
               <SideStat
                 icon={ShieldCheck}
-                title="حساب شخصی"
-                description="دسترسی امن به پنل رواج"
+                title="حساب شخصی رواج"
+                description="پس از ورود مستقیماً وارد پنل می‌شوی"
               />
             </>
           ) : (
@@ -905,21 +906,21 @@ function AuthSide({
               <SideStat
                 icon={Mail}
                 title="کد یک‌بارمصرف"
-                description="ارسال به موبایل یا ایمیل"
+                description="ارسال به شماره موبایل یا ایمیل"
               />
               <SideStat
                 icon={Clock3}
                 title="اعتبار ۵ دقیقه‌ای"
-                description="محدود و قابل استفاده فقط یک‌بار"
+                description="هر کد فقط یک‌بار قابل استفاده است"
               />
               <SideStat
                 icon={UserRoundPlus}
-                title="ثبت‌نام خودکار"
-                description="بدون فرم و مراحل اضافه"
+                title="ورود یا ساخت حساب"
+                description="اگر عضو نباشی، حسابت خودکار ساخته می‌شود"
               />
             </>
           )}
-        </div>
+        </ul>
       </div>
     </aside>
   );
@@ -935,18 +936,18 @@ function SideStat({
   description: string;
 }) {
   return (
-    <div className="flex items-center gap-3 rounded-2xl border border-white/20 bg-white/[0.09] p-3 text-right backdrop-blur-sm lg:min-h-[126px] lg:flex-col lg:items-start lg:justify-center lg:gap-3 lg:p-4">
-      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-white/15 text-white ring-1 ring-white/20 lg:h-10 lg:w-10">
-        <Icon className="h-[18px] w-[18px] lg:h-5 lg:w-5" aria-hidden="true" />
+    <li className="flex min-h-[58px] items-center gap-3 px-2.5 py-2.5 lg:min-h-[60px] lg:px-3">
+      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-white/10 text-white ring-1 ring-inset ring-white/15">
+        <Icon className="h-4 w-4" aria-hidden="true" />
       </span>
       <span className="min-w-0">
-        <strong className="block text-[12px] font-black leading-5 text-white lg:text-[14px]">
+        <strong className="block text-[13px] font-extrabold leading-5 text-white">
           {title}
         </strong>
-        <span className="mt-0.5 block text-[10px] font-semibold leading-5 text-white/70 lg:mt-1 lg:text-[11px]">
+        <span className="mt-0.5 block text-[11px] font-medium leading-5 text-white/75">
           {description}
         </span>
       </span>
-    </div>
+    </li>
   );
 }

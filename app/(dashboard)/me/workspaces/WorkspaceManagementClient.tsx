@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Building2, CheckCircle2, CreditCard, ExternalLink, Loader2, Plus, Save, ShieldCheck, UserPlus, UserRound, UsersRound, WalletCards } from "lucide-react";
+import { ArrowRight, Building2, CheckCircle2, CreditCard, ExternalLink, Loader2, Plus, Save, ShieldCheck, UserPlus, UserRound, UsersRound, WalletCards } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import WorkspaceSwitcher from "@/components/workspaces/WorkspaceSwitcher";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
@@ -198,11 +198,14 @@ export default function WorkspaceManagementClient() {
       <div className="mx-auto max-w-7xl space-y-5">
         <header className="flex flex-col gap-4 rounded-[28px] border border-violet-100 bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
           <div>
+            <div className="mb-3 flex justify-start">
+              <Link href="/me" className="ravaj-back-link"><ArrowRight className="h-4 w-4" />بازگشت به داشبورد</Link>
+            </div>
             <p className="text-xs font-black text-violet-700">هویت و مالکیت در رواج</p>
             <h1 className="mt-1 text-2xl font-black">حساب‌ها، شرکت‌ها و تیم‌ها</h1>
             <p className="mt-2 max-w-2xl text-sm font-semibold leading-7 text-slate-500">هر فعالیت تجاری از طرف یک فضای کاری انجام می‌شود؛ ورود و امنیت همیشه متعلق به یک انسان است.</p>
           </div>
-          <div className="flex flex-wrap items-center gap-2"><WorkspaceSwitcher /><Link href="/me" className="rounded-2xl border border-violet-100 bg-white px-4 py-3 text-xs font-black text-violet-700 no-underline">بازگشت به داشبورد</Link></div>
+          <div className="flex flex-wrap items-center gap-2"><WorkspaceSwitcher /></div>
         </header>
 
         {message ? <div className="rounded-2xl border border-violet-100 bg-violet-50 px-4 py-3 text-sm font-bold text-violet-800">{message}</div> : null}

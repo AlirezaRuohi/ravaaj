@@ -267,10 +267,12 @@ export default function ProductEditPageClient({ slug }: { slug: string }) {
         <div className="mx-auto max-w-md rounded-[2rem] border border-slate-200 bg-white p-8 text-center shadow-[0_24px_80px_rgba(15,23,42,0.06)]">
           <h1 className="text-xl font-black text-slate-950">ویرایش محصول در دسترس نیست</h1>
           <p className="mt-3 text-sm font-bold leading-7 text-slate-500">{error || "محصولی برای ویرایش پیدا نشد."}</p>
-          <Link href="/me?view=products" className="mt-6 inline-flex h-12 items-center justify-center gap-2 rounded-2xl bg-violet-600 px-5 text-sm font-black text-white transition hover:bg-violet-700">
-            <ArrowRight className="h-4 w-4" />
-            بازگشت به محصولات من
-          </Link>
+          <div className="mt-6 flex justify-start">
+            <Link href="/me?view=products" className="ravaj-back-link ravaj-back-link--wide">
+              <ArrowRight className="h-5 w-5" aria-hidden="true" />
+              بازگشت به محصولات من
+            </Link>
+          </div>
         </div>
       </div>
     );

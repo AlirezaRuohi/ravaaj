@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
+  ArrowRight,
   CheckCircle2,
   Clock3,
   FileText,
@@ -658,13 +659,9 @@ export function SupportCaseAdminClient({
             : descriptionOf(kind)
         }
         badge={isDetailPage ? "صفحه جزئیات" : "صف رسیدگی"}
+        back={isDetailPage ? { href: basePath, label: "بازگشت به لیست" } : undefined}
         action={
           <div className="flex flex-wrap items-center gap-2">
-            {isDetailPage ? (
-              <Link href={basePath}>
-                <Button variant="secondary">بازگشت به لیست</Button>
-              </Link>
-            ) : null}
             <Button
               variant="secondary"
               onClick={load}
@@ -883,12 +880,11 @@ export function SupportCaseAdminClient({
             <p className="mt-1 text-xs font-bold text-slate-400">
               این پرونده حذف شده یا دسترسی مشاهده آن را نداری.
             </p>
-            <Link
-              href={basePath}
-              className="mt-4 inline-flex rounded-2xl bg-slate-900 px-4 py-2 text-xs font-black text-white"
-            >
-              بازگشت به لیست
-            </Link>
+            <div className="mt-4 flex justify-start">
+              <Link href={basePath} className="ravaj-back-link">
+                <ArrowRight className="h-4 w-4" />بازگشت به لیست
+              </Link>
+            </div>
           </div>
         </Card>
       )}

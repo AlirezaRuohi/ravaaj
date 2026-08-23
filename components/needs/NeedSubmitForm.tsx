@@ -741,7 +741,7 @@ export default function NeedSubmitForm({ embedded = false, onSuccess }: NeedSubm
               type="button"
               onClick={() => changeStep(step - 1)}
               disabled={step === 0 || isSubmitting || isUploading}
-              className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white px-5 text-sm font-black text-slate-600 transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 sm:h-14"
+              className="ravaj-back-link ravaj-back-link--wide h-12 justify-self-start disabled:cursor-not-allowed disabled:opacity-40 sm:h-14"
             >
               <ArrowRight className="h-4 w-4" /> بازگشت
             </button>

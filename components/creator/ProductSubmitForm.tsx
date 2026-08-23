@@ -816,7 +816,7 @@ function WizardActions({
         type="button"
         onClick={onBack}
         disabled={step === 0 || loading}
-        className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white px-5 text-sm font-black text-slate-600 transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 sm:h-14"
+        className="ravaj-back-link ravaj-back-link--wide h-12 justify-self-start disabled:cursor-not-allowed disabled:opacity-40 sm:h-14"
       >
         <ArrowRight className="h-4 w-4" />
         بازگشت
@@ -2535,7 +2535,8 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
           <div className="mt-6 grid gap-3 sm:grid-cols-2">
             {sourceNeedSlug && !isEditMode ? (
               <>
-                <Link href={sourceNeedHref} className="inline-flex h-12 items-center justify-center rounded-2xl bg-violet-600 text-sm font-black text-white transition hover:bg-violet-700">
+                <Link href={sourceNeedHref} className="ravaj-back-link ravaj-back-link--outlined ravaj-back-link--wide w-full">
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
                   بازگشت به صفحه نیاز
                 </Link>
                 <Link href="/me?view=products" className="inline-flex h-12 items-center justify-center rounded-2xl border border-violet-200 bg-white text-sm font-black text-violet-700 transition hover:bg-violet-50">
@@ -2582,10 +2583,12 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
       <div ref={formTopRef} className="mx-auto mt-3 w-full max-w-6xl scroll-mt-24 sm:mt-4" dir="rtl">
         <div className="mb-8 rounded-[2rem] border border-slate-200 bg-white/90 px-4 py-6 text-center shadow-[0_24px_80px_rgba(15,23,42,0.06)] backdrop-blur sm:px-8 sm:py-8">
           {!embedded ? (
-            <Link href={backHref} className="mb-4 inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-black text-slate-500 transition hover:border-violet-200 hover:text-violet-700">
-              <ArrowRight className="h-4 w-4" />
-              بازگشت به محصولات من
-            </Link>
+            <div className="mb-4 flex justify-start">
+              <Link href={backHref} className="ravaj-back-link">
+                <ArrowRight className="h-4 w-4" />
+                بازگشت به محصولات من
+              </Link>
+            </div>
           ) : null}
           <h1 className="text-2xl font-black tracking-tight text-slate-950 sm:text-3xl">{isEditMode ? "ویرایش محصول" : "ثبت محصول جدید"}</h1>
           <p className="mx-auto mt-3 max-w-xl text-sm font-bold leading-7 text-slate-500">{isEditMode ? "همه فیلدهای محصول را در یک صفحه مستقل و قابل لینک ویرایش کن." : "اطلاعات محصول خود را وارد کنید تا برای بررسی و انتشار آماده شود"}</p>

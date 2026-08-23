@@ -4,8 +4,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
 import {
+  ArrowRight,
   CheckCircle2,
-  ChevronLeft,
   ReceiptText,
   ShieldCheck,
   ShoppingBag,
@@ -251,15 +251,15 @@ export default function CheckoutPayment({
 
             <nav
               aria-label="اقدامات پرداخت"
-              className="grid gap-2.5 sm:grid-cols-[0.75fr_1.25fr] sm:[direction:ltr]"
+              className="grid gap-2.5 sm:grid-cols-[0.75fr_1.25fr]"
             >
               <Link
                 href={cartHref}
                 dir="rtl"
-                className="group flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-violet-300 bg-white px-4 py-2.5 text-sm font-black text-violet-600 transition-all duration-300 hover:-translate-y-1 hover:bg-violet-50 hover:shadow-lg hover:shadow-violet-100 focus:outline-none focus:ring-4 focus:ring-violet-100 active:scale-[0.98]"
+                className="ravaj-back-link ravaj-back-link--wide w-full"
               >
-                <ChevronLeft className="size-4 transition-transform duration-300 group-hover:translate-x-1" aria-hidden="true" />
-                بازگشت به سبد خرید
+                <ArrowRight aria-hidden="true" />
+                <span>بازگشت به سبد خرید</span>
               </Link>
 
               <Link

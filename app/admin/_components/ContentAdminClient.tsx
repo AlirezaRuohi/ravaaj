@@ -10,6 +10,7 @@ import persian from "react-date-object/calendars/persian";
 import persian_fa from "react-date-object/locales/persian_fa";
 import {
   AlertTriangle,
+  ArrowRight,
   BarChart3,
   CalendarClock,
   CheckCircle2,
@@ -1473,7 +1474,7 @@ export function ContentAdminClient({
           title={`${copy.singular} پیدا نشد`}
           description="شناسه واردشده در لیست این موجودیت پیدا نشد."
           badge={copy.badge}
-          action={<Link href={adminBasePath} className="admin-soft-link">بازگشت به لیست</Link>}
+          back={{ href: adminBasePath, label: "بازگشت به لیست" }}
         />
         {message ? <ToastNotice message={message} onClose={() => setMessage(null)} /> : null}
       </div>
@@ -1500,9 +1501,9 @@ export function ContentAdminClient({
           title={`بررسی ${copy.singular}`}
           description={entity === "ideas" ? "اول مسئله، راه‌حل، شواهد اعتبارسنجی و مرحله بلوغ را بررسی کن؛ ویرایش محتوا در Workspace مستقل انجام می‌شود." : entity === "needs" ? "اول واقعی‌بودن مسئله، مخاطب، راه‌حل‌های فعلی و سیگنال‌های تقاضا را بررسی کن؛ ویرایش محتوا در Workspace مستقل انجام می‌شود." : entity === "campaigns" ? "اول هدف مالی، سطح‌های همراهی، وضعیت پرداخت و اعتماد سازنده را بررسی کن؛ ویرایش محتوا و ساختار همراهی در صفحه جدا انجام می‌شود." : "نمای خواندنی محتوا برای بررسی سریع؛ ویرایش در صفحه مستقل انجام می‌شود."}
           badge={copy.badge}
+          back={{ href: adminBasePath, label: "بازگشت به لیست" }}
           action={
             <div className="flex flex-wrap gap-2">
-              <Link href={adminBasePath} className="admin-soft-link">بازگشت به لیست</Link>
               <Link href={`${adminBasePath}/${encodeURIComponent(current.id)}/edit`} className="admin-soft-link bg-violet-700 text-white ring-violet-700 hover:bg-violet-800 hover:text-white"><Pencil className="h-4 w-4" /> ویرایش</Link>
               {["approved", "published"].includes(current.status) ? <Link href={publicPath} target="_blank" className="admin-soft-link">مشاهده عمومی</Link> : null}
               <Button variant="secondary" onClick={() => void load()} disabled={loading}><RefreshCw className="h-4 w-4" /> به‌روزرسانی</Button>
@@ -1543,9 +1544,9 @@ export function ContentAdminClient({
         title={`ویرایش ${copy.singular}`}
         description={entity === "campaigns" ? "این صفحه فقط برای ویرایش محتوای همراهی است؛ تصمیم‌های انتشار و مالی را از صفحه بررسی انجام بده." : "این صفحه فقط برای ویرایش محتواست؛ لیست و جزئیات هرکدام صفحه جدا دارند."}
         badge={copy.badge}
+        back={{ href: `${adminBasePath}/${encodeURIComponent(current.id)}`, label: "بازگشت به جزئیات" }}
         action={
           <div className="flex flex-wrap gap-2">
-            <Link href={`${adminBasePath}/${encodeURIComponent(current.id)}`} className="admin-soft-link">بازگشت به جزئیات</Link>
             <Link href={adminBasePath} className="admin-soft-link">لیست {copy.singular}ها</Link>
             <Button variant="secondary" onClick={() => void load()} disabled={loading}><RefreshCw className="h-4 w-4" /> به‌روزرسانی</Button>
           </div>
@@ -2741,7 +2742,7 @@ function NeedIdeaEditor({
           </div>
           <div className="flex flex-wrap gap-2">
             <StatusBadge status={draft.status} />
-            <button type="button" onClick={handleCancel} className="admin-soft-link bg-white text-violet-700 ring-violet-100 hover:bg-violet-50"><Eye className="h-4 w-4" /> بازگشت به بررسی</button>
+            <button type="button" onClick={handleCancel} className="ravaj-back-link"><ArrowRight className="h-4 w-4" aria-hidden="true" /> بازگشت به بررسی</button>
           </div>
         </div>
       </div>

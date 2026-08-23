@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Activity, ArrowRight, Ban, CheckCircle2, CircleDollarSign, Copy, Edit3, Eye, EyeOff, FileText, KeyRound, LayoutDashboard, MessageSquareText, RefreshCw, Save, ShieldAlert, Ticket, UserCog, XCircle } from "lucide-react";
+import { Activity, Ban, CheckCircle2, CircleDollarSign, Copy, Edit3, Eye, EyeOff, FileText, KeyRound, LayoutDashboard, MessageSquareText, RefreshCw, Save, ShieldAlert, Ticket, UserCog, XCircle } from "lucide-react";
 import { AdminToast, Badge, Button, Card, MetricCard, PageHeader, RiskBadge, StatusBadge, cn } from "./AdminPrimitives";
 import { formatMoney, getRisk, getStatus, type AnyRecord } from "../_lib/admin-config";
 import { DeleteUserDialog, UserFormFields, userToForm, type UserForm } from "./UserAdminClient";
@@ -260,7 +260,8 @@ export function UserDetailClient({ id }: { id: string }) {
         description="پرونده کامل کاربر: اطلاعات حساب، محدودیت‌ها، فعالیت، کامنت‌ها، پرداخت‌ها، تیکت‌ها و Audit تغییرات."
         badge="User 360"
         parent={{ href: "/admin/users", label: "کاربران" }}
-        action={<div className="flex flex-wrap gap-2"><Link href="/admin/users" className="inline-flex h-10 items-center justify-center gap-2 rounded-2xl bg-white px-4 text-sm font-black text-slate-700 shadow-sm ring-1 ring-slate-200 transition hover:bg-slate-50"><ArrowRight className="h-4 w-4" />بازگشت</Link><Button variant="secondary" onClick={load}><RefreshCw className="h-4 w-4" />به‌روزرسانی</Button>{canResetPassword ? <Button variant="secondary" onClick={() => { setTemporaryPassword(""); setPasswordOpen(true); setActiveTab("security"); }}><KeyRound className="h-4 w-4" />تغییر رمز عبور</Button> : null}<Button onClick={() => { const nextEditing = !editing; setEditing(nextEditing); setActiveTab(nextEditing ? "edit" : "overview"); }}><Edit3 className="h-4 w-4" />{editing ? "بستن ویرایش" : "ویرایش کاربر"}</Button></div>}
+        back={{ href: "/admin/users", label: "بازگشت" }}
+        action={<div className="flex flex-wrap gap-2"><Button variant="secondary" onClick={load}><RefreshCw className="h-4 w-4" />به‌روزرسانی</Button>{canResetPassword ? <Button variant="secondary" onClick={() => { setTemporaryPassword(""); setPasswordOpen(true); setActiveTab("security"); }}><KeyRound className="h-4 w-4" />تغییر رمز عبور</Button> : null}<Button onClick={() => { const nextEditing = !editing; setEditing(nextEditing); setActiveTab(nextEditing ? "edit" : "overview"); }}><Edit3 className="h-4 w-4" />{editing ? "بستن ویرایش" : "ویرایش کاربر"}</Button></div>}
       />
       <AdminToast message={message} onClose={() => setMessage(null)} />
 

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useState, type ElementType, type FormEvent } from "react";
 import {
   ArrowLeft,
+  ArrowRight,
   AtSign,
   Gift,
   Loader2,
@@ -155,9 +156,9 @@ export default function CompleteProfileForm({
             <div className="mx-auto max-w-[560px]">
               <Link
                 href="/"
-                className="mb-6 inline-flex items-center gap-2 rounded-2xl bg-violet-50 px-3 py-2 text-[12px] font-black text-violet-700 no-underline transition-all duration-300 hover:-translate-x-1"
+                className="ravaj-back-link mb-6"
               >
-                <ArrowLeft className="h-4 w-4" />
+                <ArrowRight className="h-4 w-4" />
                 <span>بازگشت به رواج</span>
               </Link>
 

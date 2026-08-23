@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { AlertTriangle, ArrowLeft, ArrowLeftRight, Check, CheckCircle2, ChevronDown, ClipboardList, Clock3, Eye, FileText, Layers3, Lock, Search, ShieldAlert, UserRound, X } from "lucide-react";
+import { AlertTriangle, ArrowLeftRight, ArrowRight, Check, CheckCircle2, ChevronDown, ClipboardList, Clock3, Eye, FileText, Layers3, Lock, Search, ShieldAlert, UserRound, X } from "lucide-react";
 import type { ButtonHTMLAttributes, HTMLAttributes, ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -76,10 +76,18 @@ export function RiskBadge({ risk }: { risk?: string }) {
   return <Badge tone={tone}>ریسک {mapStatusToFa(r)}</Badge>;
 }
 
-export function PageHeader({ title, description, badge, action, parent }: { title: string; description?: string; badge?: string; action?: ReactNode; parent?: { href: string; label: string } }) {
+export function PageHeader({ title, description, badge, action, parent, back }: { title: string; description?: string; badge?: string; action?: ReactNode; parent?: { href: string; label: string }; back?: { href: string; label: string } }) {
   return (
     <header className="admin-page-header">
       <div className="min-w-0 flex-1">
+        {back ? (
+          <div className="mb-2 flex justify-start">
+            <Link href={back.href} className="ravaj-back-link">
+              <ArrowRight className="h-4 w-4" />
+              {back.label}
+            </Link>
+          </div>
+        ) : null}
         <nav aria-label="مسیر صفحه" className="mb-2 flex flex-wrap items-center gap-1.5 text-[11px] font-bold text-slate-400">
           <Link href="/admin" className="text-slate-500 transition-colors hover:text-violet-700">مدیریت</Link>
           <span aria-hidden="true">/</span>
@@ -381,7 +389,7 @@ export function DetailShell({ entity, slug, record, children, onAction }: { enti
         <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
           <div className="min-w-0">
             <div className="mb-2 flex flex-wrap items-center gap-2 text-[11px] font-bold text-slate-400">
-              <Link href={`/admin/${slug}`} className="text-violet-700 hover:text-violet-900">بازگشت به فهرست</Link>
+              <Link href={`/admin/${slug}`} className="ravaj-back-link ravaj-back-link--compact"><ArrowRight className="h-3.5 w-3.5" />بازگشت به فهرست</Link>
               <span aria-hidden="true">/</span>
               <span>{record.id}</span>
             </div>

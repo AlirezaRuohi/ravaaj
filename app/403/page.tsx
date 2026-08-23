@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { ArrowRight } from "lucide-react";
 
 /**
  * ساختار تصاویر:
@@ -139,15 +140,15 @@ export default function ForbiddenPage() {
               </Link>
             </div>
 
-            <Link
-              href="/"
-              className="group mx-auto mt-5 inline-flex cursor-pointer items-center justify-center gap-2 text-base font-black text-[#6426f3] transition-all duration-300 hover:-translate-y-0.5 hover:text-[#4c17d5]"
-            >
-              <span>بازگشت به صفحه قبل</span>
-              <span className="transition-transform duration-300 group-hover:-translate-x-1">
-                <ChevronLeftIcon />
-              </span>
-            </Link>
+            <div className="mt-5 flex justify-start">
+              <Link
+                href="/"
+                className="ravaj-back-link ravaj-back-link--wide"
+              >
+                <ArrowRight className="h-5 w-5" aria-hidden="true" />
+                <span>بازگشت به صفحه اصلی</span>
+              </Link>
+            </div>
           </div>
         </section>
 

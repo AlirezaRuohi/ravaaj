@@ -18,6 +18,7 @@ import { EntityBreadcrumb } from "@/components/shared/EntityBreadcrumb";
 import { CampaignDiscussions, QuestionsSection, RoadmapSection, UpdatesSection } from "@/components/hamrahi/CampaignCommunitySections";
 import {
   ArrowLeft,
+  ArrowRight,
   Bell,
   Bookmark,
   Check,
@@ -2170,7 +2171,13 @@ function HamrahiDetailFunctionalPageContent({ initialItem }: { initialItem: Hamr
           <span className="inline-flex rounded-full bg-slate-100 px-4 py-2 text-xs font-black text-slate-500">{loadError?.status === 404 ? "همراهی پیدا نشد" : loadError?.status === 403 ? "همراهی عمومی نیست" : "خطا در دریافت"}</span>
           <h1 className="mt-4 text-2xl font-black text-slate-950">{loadError?.status === 404 ? "این همراهی وجود ندارد" : loadError?.status === 403 ? "امکان نمایش عمومی این همراهی نیست" : "دریافت جزئیات همراهی انجام نشد"}</h1>
           <p className="mt-3 text-sm font-bold leading-8 text-slate-500">{loadError?.message || "ممکن است لینک تغییر کرده باشد."}</p>
-          <div className="mt-5 flex flex-wrap gap-2"><Link href="/hamrahi" className="inline-flex rounded-2xl bg-violet-700 px-5 py-3 text-sm font-black text-white">بازگشت به همراهی‌ها</Link>{loadError && loadError.status >= 500 ? <button type="button" onClick={() => { setItem(undefined); setRetryKey((value) => value + 1); }} className="rounded-2xl border border-violet-200 bg-white px-5 py-3 text-sm font-black text-violet-700">تلاش دوباره</button> : null}</div>
+          <div className="mt-5 flex flex-wrap items-center justify-start gap-2">
+            <Link href="/hamrahi" className="ravaj-back-link ravaj-back-link--wide">
+              <ArrowRight className="h-5 w-5" aria-hidden="true" />
+              بازگشت به همراهی‌ها
+            </Link>
+            {loadError && loadError.status >= 500 ? <button type="button" onClick={() => { setItem(undefined); setRetryKey((value) => value + 1); }} className="rounded-2xl border border-violet-200 bg-white px-5 py-3 text-sm font-black text-violet-700">تلاش دوباره</button> : null}
+          </div>
         </div>
       </main>
     );

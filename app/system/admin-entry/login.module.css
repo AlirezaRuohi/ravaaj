@@ -169,6 +169,15 @@
   font-weight: 500;
 }
 
+.inputShell .passwordInput {
+  direction: rtl;
+  text-align: right;
+}
+
+.inputShell .passwordInput::placeholder {
+  text-align: right;
+}
+
 .inputShell input:-webkit-autofill,
 .inputShell input:-webkit-autofill:hover,
 .inputShell input:-webkit-autofill:focus,
@@ -277,26 +286,37 @@
 }
 
 .backButton {
+  appearance: none;
   display: inline-flex;
   width: fit-content;
+  min-height: 2.5rem;
   cursor: pointer;
   align-items: center;
   justify-content: center;
   gap: 0.35rem;
-  margin: 0 auto;
+  direction: rtl;
+  white-space: nowrap;
+  margin: 0;
+  justify-self: start;
   border: 0;
-  border-radius: 0.6rem;
+  border-radius: 9999px;
   background: transparent;
-  padding: 0.45rem 0.65rem;
+  padding: 0.5rem 0.8rem;
   color: #675f70;
   font: inherit;
+  font-family: inherit;
   font-size: 0.74rem;
   font-weight: 750;
+  transition: background-color 160ms ease, color 160ms ease;
 }
 
 .backButton:hover {
-  background: #f4f1f7;
-  color: #4c1d95;
+  background: #f1f5f9;
+  color: #475569;
+}
+
+.backButton:active {
+  background: #e2e8f0;
 }
 
 .backButton svg {
@@ -304,9 +324,34 @@
   height: 0.95rem;
 }
 
+.auxButton {
+  appearance: none;
+  display: inline-flex;
+  width: fit-content;
+  cursor: pointer;
+  align-items: center;
+  justify-content: center;
+  justify-self: center;
+  border: 0;
+  border-radius: 9999px;
+  background: transparent;
+  padding: 0.45rem 0.7rem;
+  color: #6d28d9;
+  font: inherit;
+  font-size: 0.74rem;
+  font-weight: 750;
+  transition: background-color 160ms ease, color 160ms ease;
+}
+
+.auxButton:hover {
+  background: #f5f3ff;
+  color: #5b21b6;
+}
+
 .visibilityButton:focus-visible,
 .submitButton:focus-visible,
-.backButton:focus-visible {
+.backButton:focus-visible,
+.auxButton:focus-visible {
   outline: 3px solid rgba(109, 40, 217, 0.2);
   outline-offset: 2px;
 }
@@ -343,7 +388,9 @@
 @media (prefers-reduced-motion: reduce) {
   .inputShell,
   .visibilityButton,
-  .submitButton {
+  .submitButton,
+  .backButton,
+  .auxButton {
     transition: none;
   }
 

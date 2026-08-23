@@ -1,10 +1,10 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
 import {
   ArrowLeft,
+  ArrowRight,
   Bell,
   CalendarDays,
   CheckCircle2,
@@ -298,16 +298,14 @@ export default function SupportedCampaignDetailClient({
       <header className="sticky top-0 z-40 border-b border-violet-100/80 bg-white/90 backdrop-blur-2xl">
         <div className="mx-auto flex min-h-16 w-full max-w-[1500px] items-center justify-between gap-3 px-3 sm:px-5 md:px-6 xl:px-8">
           <div className="flex min-w-0 items-center gap-3">
-            <Link href={returnHref} replace aria-label="بازگشت به همان صفحه پیگیری‌های همراهی" className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-violet-50 ring-1 ring-violet-100 transition hover:bg-violet-100">
-              <Image src="/icons/ravaj.svg" alt="" width={34} height={34} unoptimized className="h-8 w-8 object-contain" />
+            <Link href={returnHref} replace aria-label="بازگشت به پیگیری‌های همراهی" className="ravaj-back-link shrink-0">
+              <ArrowRight className="h-4 w-4" />
+              <span className="hidden md:inline">بازگشت به پیگیری‌ها</span>
             </Link>
             <div className="min-w-0 text-right">
               <div className="flex items-center gap-2 text-[10px] font-black text-violet-700"><Gift className="h-3.5 w-3.5" /> جزئیات حمایت</div>
               <p className="mt-0.5 truncate text-sm font-black text-slate-900">{campaign.title}</p>
             </div>
-          </div>
-          <div className="flex shrink-0 items-center gap-2">
-            <Link href={returnHref} replace className="inline-flex h-10 items-center gap-1.5 rounded-2xl bg-violet-700 px-3.5 text-[11px] font-black text-white transition hover:bg-violet-800">بازگشت به پیگیری‌ها <ArrowLeft className="h-4 w-4" /></Link>
           </div>
         </div>
       </header>

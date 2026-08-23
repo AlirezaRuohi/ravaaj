@@ -4,9 +4,9 @@ import Image from "next/image";
 import Link from "next/link";
 import { useMemo, useState, type ReactNode } from "react";
 import {
+  ArrowRight,
   CalendarDays,
   CheckCircle2,
-  ChevronLeft,
   Copy,
   CreditCard,
   Headphones,
@@ -327,10 +327,10 @@ export default function PaymentSuccess({
           {backHref ? (
             <Link
               href={backHref}
-              className="group flex min-h-14 cursor-pointer items-center justify-center gap-3 rounded-2xl border border-violet-200 bg-white px-5 py-4 text-center text-sm font-black text-violet-600 transition-all duration-300 hover:-translate-y-1 hover:bg-violet-50 hover:shadow-lg hover:shadow-violet-100 focus:outline-none focus:ring-4 focus:ring-violet-100 active:scale-[0.98] sm:px-6 sm:py-5 sm:text-base"
+              className="ravaj-back-link ravaj-back-link--wide w-full order-first"
             >
-              <ChevronLeft className="size-5 shrink-0 transition-transform duration-300 group-hover:-translate-x-1 sm:size-6" />
-              {backLabel || "بازگشت و مشاهده"}
+              <ArrowRight aria-hidden="true" />
+              <span>{backLabel || "بازگشت و مشاهده"}</span>
             </Link>
           ) : null}
 

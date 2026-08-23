@@ -8,7 +8,6 @@ import DatePicker, { DateObject } from "react-multi-date-picker";
 import persian from "react-date-object/calendars/persian";
 import persian_fa from "react-date-object/locales/persian_fa";
 import {
-  ArrowRight,
   Check,
   ChevronDown,
   ClipboardList,
@@ -506,12 +505,7 @@ export function AdminNeedSubmitForm() {
         description="این فرم مخصوص ادمین است؛ همه بخش‌های ثبت نیاز در یک صفحه دیده می‌شود و نیاز به نام کاربر انتخاب‌شده ثبت می‌شود."
         badge="یک‌مرحله‌ای"
         parent={{ href: "/admin/needs", label: "نیازها" }}
-        action={
-          <Link href="/admin/needs" className="inline-flex h-10 items-center justify-center gap-2 rounded-2xl bg-white px-4 text-sm font-black text-slate-700 shadow-sm ring-1 ring-slate-200 transition hover:bg-slate-50">
-            <ArrowRight className="h-4 w-4" />
-            بازگشت به نیازها
-          </Link>
-        }
+        back={{ href: "/admin/needs", label: "بازگشت به نیازها" }}
       />
 
       {createdSlug ? (

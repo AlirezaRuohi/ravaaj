@@ -5,13 +5,13 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
+  ArrowRight,
   AtSign,
   Bookmark,
   Check,
   CheckCircle2,
   Gift,
   Heart,
-  Home,
   Loader2,
   LockKeyhole,
   Mail,
@@ -432,8 +432,8 @@ export default function AuthFlowClient() {
                 <Link href="/auth/password" className="mt-3 block cursor-pointer text-center text-xs font-black text-violet-700 transition hover:text-violet-900">ورود با رمز عبور</Link>
                 <ErrorBox error={error} />
 
-                <Link href="/" className="group mx-auto mt-4 inline-flex cursor-pointer items-center justify-center gap-2 rounded-2xl border border-violet-200 bg-white px-7 py-2.5 text-sm font-extrabold text-slate-500 transition hover:-translate-y-0.5 hover:bg-violet-50 hover:text-violet-700">
-                  بازگشت به صفحه اصلی <Home className="h-4 w-4" />
+                <Link href="/" className="ravaj-back-link mt-4">
+                  <ArrowRight className="h-4 w-4" /> بازگشت به صفحه اصلی
                 </Link>
               </div>
             ) : null}
@@ -482,8 +482,8 @@ export default function AuthFlowClient() {
                 <button type="button" dir="ltr" onClick={() => void verify()} disabled={loading} className="group relative mt-4 inline-flex w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-2xl bg-gradient-to-l from-violet-900 via-violet-700 to-purple-600 px-6 py-3.5 text-sm font-black text-white shadow-xl shadow-violet-200 transition hover:-translate-y-0.5 disabled:opacity-60">
                   {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <ArrowLeft className="h-5 w-5" />}<span dir="rtl">تایید و ادامه</span>
                 </button>
-                <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
-                  <button type="button" onClick={() => { if (mode === "email") clearPendingEmailCodeSession(SIGN_IN_EMAIL_CODE_SESSION_KEY); autoVerifyAvailableRef.current = false; autoVerifyInFlightRef.current = false; setCode(Array(OTP_LENGTH).fill("")); setStep("login"); setError(""); }} className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-2xl border border-violet-200 bg-white px-4 py-2.5 text-xs font-extrabold text-slate-500 transition hover:bg-violet-50 hover:text-violet-700">
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                  <button type="button" onClick={() => { if (mode === "email") clearPendingEmailCodeSession(SIGN_IN_EMAIL_CODE_SESSION_KEY); autoVerifyAvailableRef.current = false; autoVerifyInFlightRef.current = false; setCode(Array(OTP_LENGTH).fill("")); setStep("login"); setError(""); }} className="ravaj-back-link">
                     {mode === "email" ? "تغییر ایمیل" : "تغییر شماره"}
                   </button>
                   <button type="button" onClick={requestOtp} disabled={loading || resendIn > 0} className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-2xl border border-violet-200 bg-violet-50 px-4 py-2.5 text-xs font-extrabold text-violet-700 transition hover:bg-violet-100 disabled:cursor-not-allowed disabled:opacity-55">

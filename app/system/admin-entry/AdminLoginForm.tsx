@@ -331,7 +331,8 @@ export function AdminLoginForm() {
                   <input
                     id="admin-password"
                     name="password"
-                    dir="ltr"
+                    dir="rtl"
+                    className={styles.passwordInput}
                     type={showPassword ? "text" : "password"}
                     autoComplete="current-password"
                     value={password}
@@ -339,7 +340,7 @@ export function AdminLoginForm() {
                       setPassword(event.target.value);
                       clearError();
                     }}
-                    placeholder="••••••••"
+                    placeholder="رمز عبور خود را وارد کنید"
                     aria-invalid={Boolean(error)}
                     aria-describedby={error ? errorId : undefined}
                   />
@@ -358,7 +359,7 @@ export function AdminLoginForm() {
           ) : (
             <>
               <div className={styles.field}><label htmlFor="recovery-email">ایمیل ادمین</label><div className={styles.inputShell} data-invalid={Boolean(error) || undefined}><Mail aria-hidden="true" /><input id="recovery-email" name="email" dir="ltr" type="email" autoComplete="email" value={email} onChange={(event) => { setEmail(event.target.value); clearError(); }} autoFocus /></div></div>
-              {authMode === "recover-reset" ? <><div className={styles.field}><label htmlFor="recovery-code">کد بازیابی</label><div className={styles.inputShell}><KeyRound aria-hidden="true" /><input id="recovery-code" name="recovery-code" dir="ltr" inputMode="numeric" maxLength={6} value={recoveryCode} onChange={(event) => setRecoveryCode(toEnglishDigits(event.target.value).replace(/\D/g, "").slice(0, 6))} /></div></div><div className={styles.field}><label htmlFor="recovery-password">رمز جدید</label><div className={styles.inputShell}><input id="recovery-password" name="recovery-password" dir="ltr" type="password" autoComplete="new-password" value={recoveryPassword} onChange={(event) => setRecoveryPassword(event.target.value)} /></div></div><div className={styles.field}><label htmlFor="recovery-confirm">تکرار رمز جدید</label><div className={styles.inputShell}><input id="recovery-confirm" name="recovery-confirm" dir="ltr" type="password" autoComplete="new-password" value={recoveryConfirm} onChange={(event) => setRecoveryConfirm(event.target.value)} /></div></div></> : null}
+              {authMode === "recover-reset" ? <><div className={styles.field}><label htmlFor="recovery-code">کد بازیابی</label><div className={styles.inputShell}><KeyRound aria-hidden="true" /><input id="recovery-code" name="recovery-code" dir="ltr" inputMode="numeric" maxLength={6} value={recoveryCode} onChange={(event) => setRecoveryCode(toEnglishDigits(event.target.value).replace(/\D/g, "").slice(0, 6))} /></div></div><div className={styles.field}><label htmlFor="recovery-password">رمز جدید</label><div className={styles.inputShell}><input id="recovery-password" name="recovery-password" dir="rtl" className={styles.passwordInput} type="password" autoComplete="new-password" value={recoveryPassword} onChange={(event) => setRecoveryPassword(event.target.value)} placeholder="رمز عبور جدید را وارد کنید" /></div></div><div className={styles.field}><label htmlFor="recovery-confirm">تکرار رمز جدید</label><div className={styles.inputShell}><input id="recovery-confirm" name="recovery-confirm" dir="rtl" className={styles.passwordInput} type="password" autoComplete="new-password" value={recoveryConfirm} onChange={(event) => setRecoveryConfirm(event.target.value)} placeholder="رمز عبور جدید را دوباره وارد کنید" /></div></div></> : null}
             </>
           )}
 
@@ -384,7 +385,7 @@ export function AdminLoginForm() {
               <span>بازگشت</span>
             </button>
           ) : null}
-          {authMode === "login" ? <button type="button" className={styles.backButton} onClick={openRecovery}><span>رمز عبور را فراموش کرده‌اید؟</span></button> : <button type="button" className={styles.backButton} onClick={() => { setAuthMode("login"); setError(""); }}><ArrowRight aria-hidden="true" /><span>بازگشت به ورود</span></button>}
+          {authMode === "login" ? <button type="button" className={styles.auxButton} onClick={openRecovery}><span>رمز عبور را فراموش کرده‌اید؟</span></button> : <button type="button" className={styles.backButton} onClick={() => { setAuthMode("login"); setError(""); }}><ArrowRight aria-hidden="true" /><span>بازگشت به ورود</span></button>}
         </form>
       </section>
     </main>

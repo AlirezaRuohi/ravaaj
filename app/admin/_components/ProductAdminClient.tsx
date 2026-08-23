@@ -11,7 +11,7 @@ import persian from "react-date-object/calendars/persian";
 import persian_fa from "react-date-object/locales/persian_fa";
 import {
   AlertTriangle,
-  ArrowLeft,
+  ArrowRight,
   Award,
   Ban,
   Bookmark,
@@ -1136,8 +1136,8 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
 
   const currentProductId = draft.id || initialId || selectedProduct?.id || "";
   const currentProductDetailHref = currentProductId ? `/admin/products/${encodeURIComponent(currentProductId)}` : "/admin/products";
-  const backHref = mode === "edit" && currentProductId ? currentProductDetailHref : "/admin/products";
-  const backLabel = mode === "edit" && currentProductId ? "جزئیات محصول" : "لیست محصولات";
+  const backHref = mode === "edit" && currentProductId ? currentProductDetailHref : mode === "list" ? "/admin" : "/admin/products";
+  const backLabel = mode === "edit" && currentProductId ? "بازگشت به جزئیات محصول" : mode === "list" ? "بازگشت به پنل ادمین" : "بازگشت به لیست محصولات";
   const pristineProductDraft = selectedProduct ? draftFromProduct(selectedProduct) : null;
   const productHasDraftChanges = !draft.id || !pristineProductDraft || JSON.stringify(draft) !== JSON.stringify(pristineProductDraft);
 
@@ -1154,9 +1154,9 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
         }
         parent={mode === "detail" ? { href: backHref, label: backLabel } : undefined}
         badge={mode === "list" ? "عملیات محصول" : undefined}
+        back={mode === "list" || mode === "detail" ? { href: backHref, label: backLabel } : undefined}
         action={
           <div className="flex flex-wrap gap-2">
-            {mode === "list" || mode === "detail" ? <Button variant="secondary" onClick={() => router.push(backHref)}><ArrowLeft className="h-4 w-4 rotate-180" /> {backLabel}</Button> : null}
             {mode === "list" ? <Button variant="secondary" onClick={() => void load()} disabled={loading}><RefreshCw className="h-4 w-4" /> به‌روزرسانی</Button> : null}
             {mode === "list" ? <Button onClick={() => router.push("/admin/products/new")}><PackagePlus className="h-4 w-4" /> محصول جدید به نام کاربر</Button> : null}
           </div>
@@ -2486,7 +2486,7 @@ function ProductEditor({
           </div>
           <div className="flex flex-wrap gap-2">
             {draft.id ? <StatusBadge status={draft.status} /> : <Badge tone="violet">New</Badge>}
-            {draft.id ? <button type="button" onClick={handleEditorCancel} className="admin-soft-link bg-white text-violet-700 ring-violet-100 hover:bg-violet-50"><Eye className="h-4 w-4" /> بازگشت به جزئیات</button> : null}
+            {draft.id ? <button type="button" onClick={handleEditorCancel} className="ravaj-back-link"><ArrowRight className="h-4 w-4" aria-hidden="true" /> بازگشت به جزئیات</button> : null}
           </div>
         </div>
       </div>
@@ -3213,7 +3213,7 @@ function ProductEditor({
                 {saving || uploading !== null ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
                 {uploading !== null ? "در حال آپلود فایل…" : hasChanges ? (draft.id ? "ثبت تغییرات محصول" : "ثبت محصول") : "تغییری برای ذخیره نیست"}
               </Button>
-              {showCancel ? <Button variant="secondary" onClick={handleEditorCancel} disabled={saving || uploading !== null} className="w-full">انصراف و بازگشت</Button> : null}
+              {showCancel ? <button type="button" onClick={handleEditorCancel} disabled={saving || uploading !== null} className="ravaj-back-link ravaj-back-link--outlined ravaj-back-link--wide w-full"><ArrowRight className="h-4 w-4" aria-hidden="true" />انصراف و بازگشت</button> : null}
             </div>
           </Section>
 
