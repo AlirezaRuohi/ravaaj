@@ -685,19 +685,20 @@ export default function AuthModal({
                   </div>
 
                   <div>
-                    <div className="mb-1.5 flex items-center justify-between gap-3">
-                      <label className="block text-[12px] font-black text-slate-800">رمز عبور</label>
-                      <span className="text-[10px] font-semibold text-slate-400">حداقل ۸ کاراکتر</span>
-                    </div>
+                    <label className="mb-1.5 block text-[12px] font-black text-slate-800">رمز عبور</label>
                     <div className="flex h-12 items-center gap-2.5 rounded-2xl border border-slate-200 bg-white px-3.5 shadow-sm transition-all duration-200 focus-within:border-violet-300 focus-within:ring-4 focus-within:ring-violet-100">
-                      <input value={password} onChange={(event) => { setPassword(event.target.value); if (error) setError(""); }} onKeyDown={(event) => { if (event.key === "Enter") void loginWithPassword(); }} type={showPassword ? "text" : "password"} autoComplete="current-password" dir="rtl" placeholder="رمز عبور خود را وارد کنید" className="min-w-0 flex-1 bg-transparent text-right text-[13px] font-bold text-slate-800 outline-none placeholder:text-right placeholder:text-slate-400" />
+                      <input value={password} onChange={(event) => { setPassword(event.target.value); if (error) setError(""); }} onKeyDown={(event) => { if (event.key === "Enter") void loginWithPassword(); }} type={showPassword ? "text" : "password"} autoComplete="current-password" dir="rtl" placeholder="رمز عبور؛ حداقل ۸ کاراکتر" className="min-w-0 flex-1 bg-transparent text-right text-[13px] font-bold text-slate-800 outline-none placeholder:text-right placeholder:text-slate-400" />
                       <button type="button" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? "پنهان کردن رمز" : "نمایش رمز"} className="grid h-8 w-8 shrink-0 cursor-pointer place-items-center rounded-xl text-slate-400 transition hover:bg-slate-100 hover:text-violet-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300">{showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}</button>
                     </div>
                   </div>
 
-                  <Link href="/auth/password/forgot" className="inline-flex w-full cursor-pointer items-center justify-center text-xs font-black text-violet-700 transition hover:text-violet-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300">رمز عبور را فراموش کرده‌ای؟</Link>
-                  <button type="button" dir="ltr" onClick={() => void loginWithPassword()} disabled={loading || !password || !normalizedIdentifier} className="inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-violet-700 px-5 text-[14px] font-black text-white shadow-lg shadow-violet-700/20 transition-all duration-200 hover:-translate-y-0.5 hover:bg-violet-800 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-200 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0">{loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <ArrowLeft className="h-4 w-4" />}<span dir="rtl">ورود به حساب</span></button>
-                  <button type="button" onClick={() => { setStep("phone"); setError(""); }} className="ravaj-back-link"><ArrowRight className="h-3.5 w-3.5" /><span>ورود با کد یک‌بارمصرف</span></button>
+                  <div className="space-y-2">
+                    <button type="button" dir="ltr" onClick={() => void loginWithPassword()} disabled={loading || !password || !normalizedIdentifier} className="inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-violet-700 px-5 text-[14px] font-black text-white shadow-lg shadow-violet-700/20 transition-all duration-200 hover:-translate-y-0.5 hover:bg-violet-800 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-200 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0">{loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <ArrowLeft className="h-4 w-4" />}<span dir="rtl">ورود به حساب</span></button>
+                    <div dir="rtl" className="flex items-center justify-between gap-2">
+                      <button type="button" onClick={() => { setStep("phone"); setError(""); }} className="ravaj-back-link"><ArrowRight className="h-3.5 w-3.5" aria-hidden="true" /><span>ورود با کد</span></button>
+                      <Link href="/auth/password/forgot" className="ravaj-back-link">فراموشی رمز عبور</Link>
+                    </div>
+                  </div>
                 </div>
               ) : (
                 <div>
