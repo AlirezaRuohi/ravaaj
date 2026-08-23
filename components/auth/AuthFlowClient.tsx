@@ -386,7 +386,7 @@ export default function AuthFlowClient({ initialStep = "login", initialProfile, 
                 <button type="button" dir="ltr" onClick={requestOtp} disabled={loading} className="group relative mt-6 inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-2xl bg-gradient-to-l from-violet-900 via-violet-700 to-purple-600 px-6 text-sm font-black text-white shadow-xl shadow-violet-200 transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-60">
                   {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <ArrowLeft className="h-5 w-5" />}<span dir="rtl">دریافت کد ورود</span>
                 </button>
-                <Link href="/auth/password" className="ravaj-back-link ravaj-back-link--violet mt-5"><ArrowRight className="h-3.5 w-3.5" aria-hidden="true" /> ورود با رمز عبور</Link>
+                <Link href="/auth/password" className="ravaj-back-link ravaj-back-link--violet mx-auto mt-5"><ArrowRight className="h-3.5 w-3.5" aria-hidden="true" /> ورود با رمز عبور</Link>
                 <ErrorBox error={error} />
                 <p className="mt-5 text-center text-[11px] font-bold leading-5 text-slate-400">با ادامه دادن، قوانین استفاده و حریم خصوصی رواج را می‌پذیری.</p>
               </div>

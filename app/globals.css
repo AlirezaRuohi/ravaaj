@@ -149,19 +149,19 @@ a[href] {
 }
 
 .ravaj-back-link--violet {
-  background-color: #f1f5f9;
+  background-color: transparent;
   color: #6d28d9;
 }
 
 @media (hover: hover) and (pointer: fine) {
   .ravaj-back-link--violet:hover {
-    background-color: #e2e8f0;
+    background-color: #f1f5f9;
     color: #5b21b6;
   }
 }
 
 .ravaj-back-link--violet:active {
-  background-color: #cbd5e1;
+  background-color: #e2e8f0;
   color: #4c1d95;
 }
 
