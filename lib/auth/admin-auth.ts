@@ -3,6 +3,10 @@ import bcrypt from "bcryptjs";
 import { cookies } from "next/headers";
 import { redis } from "@/lib/redis";
 import { prisma } from "@/lib/db/prisma";
+import {
+  runAdminSessionSideEffects,
+  type AdminSessionSideEffectStage,
+} from "@/lib/auth/admin-session-side-effects";
 
 // Admin login is separate from the user OTP flow: email + password, with its
 // own Redis-backed session and its own cookie.
@@ -74,8 +78,49 @@ export function isMissingAdminLinkColumn(error: unknown) {
 
 function isMissingAdminSessionTable(error: unknown) {
   return typeof error === "object" && error !== null &&
-    (("code" in error && (error as { code?: string }).code === "P2021") ||
+    (("code" in error && ["P2021", "P2022"].includes(String((error as { code?: unknown }).code ?? ""))) ||
       ("message" in error && /admin_sessions|AdminSession/i.test(String((error as { message?: unknown }).message))));
+}
+
+function adminSessionErrorDetails(error: unknown) {
+  if (typeof error !== "object" || error === null) {
+    return { message: String(error) };
+  }
+  const value = error as { code?: unknown; message?: unknown };
+  return {
+    ...(value.code === undefined ? {} : { code: String(value.code) }),
+    message: value.message === undefined ? "unknown error" : String(value.message),
+  };
+}
+
+function logAdminSessionSideEffectFailure(
+  stage: AdminSessionSideEffectStage,
+  adminId: string,
+  error: unknown,
+) {
+  const expectedSchemaDrift = stage !== "admin_last_seen" && isMissingAdminSessionTable(error);
+  const log = expectedSchemaDrift ? console.warn : console.error;
+  log("Admin session auxiliary persistence failed", {
+    stage,
+    adminId,
+    expectedSchemaDrift,
+    ...adminSessionErrorDetails(error),
+  });
+}
+
+async function cleanupCachedAdminSession(id: string, adminId: string) {
+  const cleanup = await Promise.allSettled([
+    redis.del(key(id)),
+    redis.srem(adminSessionsIndexKey(adminId), id),
+  ]);
+  const cleanupError = cleanup.find((result) => result.status === "rejected");
+  if (cleanupError?.status === "rejected") {
+    console.error("Admin session cache cleanup failed", {
+      stage: "redis_cleanup",
+      adminId,
+      ...adminSessionErrorDetails(cleanupError.reason),
+    });
+  }
 }
 
 export async function findAdminForAuth(where: { id: string } | { email: string }) {
@@ -125,39 +170,74 @@ export async function createAdminSession(admin: {
     ipAddress: metadata.ipAddress?.slice(0, 128) ?? null,
     userAgent: metadata.userAgent?.slice(0, 1000) ?? null,
   };
-  await redis
-    .pipeline()
-    .set(key(id), JSON.stringify(session), "EX", TTL_SECONDS)
-    .sadd(adminSessionsIndexKey(admin.id), id)
-    .expire(adminSessionsIndexKey(admin.id), TTL_SECONDS)
-    .exec();
-
   try {
-    await prisma.adminSession.create({
-      data: {
-        id,
-        adminId: admin.id,
-        ipAddress: metadata.ipAddress?.slice(0, 128) ?? null,
-        userAgent: metadata.userAgent?.slice(0, 1000) ?? null,
-        createdAt: now,
-        lastSeenAt: now,
-        expiresAt,
-      },
-    });
+    const cacheResults = await redis
+      .pipeline()
+      .set(key(id), JSON.stringify(session), "EX", TTL_SECONDS)
+      .sadd(adminSessionsIndexKey(admin.id), id)
+      .expire(adminSessionsIndexKey(admin.id), TTL_SECONDS)
+      .exec();
+    const commandError = cacheResults?.find(([error]) => error)?.[0];
+    if (commandError) throw commandError;
   } catch (error) {
-    if (!isMissingAdminSessionTable(error)) throw error;
+    await cleanupCachedAdminSession(id, admin.id);
+    console.error("Admin session creation failed", {
+      stage: "redis_write",
+      adminId: admin.id,
+      ...adminSessionErrorDetails(error),
+    });
+    throw error;
   }
 
-  const store = await cookies();
-  store.set(ADMIN_SESSION_COOKIE, id, {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
-    maxAge: TTL_SECONDS,
-  });
+  try {
+    const store = await cookies();
+    store.set(ADMIN_SESSION_COOKIE, id, {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      path: "/",
+      maxAge: TTL_SECONDS,
+    });
+  } catch (error) {
+    await cleanupCachedAdminSession(id, admin.id);
+    console.error("Admin session creation failed", {
+      stage: "cookie_write",
+      adminId: admin.id,
+      ...adminSessionErrorDetails(error),
+    });
+    throw error;
+  }
 
-  await prisma.adminUser.update({ where: { id: admin.id }, data: { lastSeenAt: now } });
+  await runAdminSessionSideEffects(
+    [
+      {
+        stage: "history_create",
+        run: () => prisma.adminSession.create({
+          data: {
+            id,
+            adminId: admin.id,
+            ipAddress: metadata.ipAddress?.slice(0, 128) ?? null,
+            userAgent: metadata.userAgent?.slice(0, 1000) ?? null,
+            createdAt: now,
+            lastSeenAt: now,
+            expiresAt,
+          },
+          select: { id: true },
+        }),
+      },
+      {
+        stage: "admin_last_seen",
+        run: () => prisma.adminUser.update({
+          where: { id: admin.id },
+          data: { lastSeenAt: now },
+          // Avoid reading newer AdminUser columns on a database that is still
+          // completing a rolling migration.
+          select: { id: true },
+        }),
+      },
+    ],
+    (stage, error) => logAdminSessionSideEffectFailure(stage, admin.id, error),
+  );
   return admin;
 }
 
@@ -205,23 +285,26 @@ export async function getAdminSession(options: { allowPasswordChange?: boolean }
   await redis.expire(adminSessionsIndexKey(admin.id), TTL_SECONDS);
   const cachedLastSeen = cached.lastSeenAt ? Date.parse(cached.lastSeenAt) : 0;
   if (!cachedLastSeen || Date.now() - cachedLastSeen > 60_000) {
-    try {
-      await prisma.adminSession.upsert({
-        where: { id },
-        create: {
-          id,
-          adminId: admin.id,
-          ipAddress: fresh.ipAddress ?? null,
-          userAgent: fresh.userAgent ?? null,
-          createdAt: new Date(fresh.createdAt ?? Date.now()),
-          lastSeenAt: new Date(),
-          expiresAt: new Date(fresh.expiresAt ?? Date.now() + TTL_SECONDS * 1000),
-        },
-        update: { lastSeenAt: new Date() },
-      });
-    } catch (error) {
-      if (!isMissingAdminSessionTable(error)) throw error;
-    }
+    await runAdminSessionSideEffects(
+      [{
+        stage: "history_touch",
+        run: () => prisma.adminSession.upsert({
+          where: { id },
+          create: {
+            id,
+            adminId: admin.id,
+            ipAddress: fresh.ipAddress ?? null,
+            userAgent: fresh.userAgent ?? null,
+            createdAt: new Date(fresh.createdAt ?? Date.now()),
+            lastSeenAt: new Date(),
+            expiresAt: new Date(fresh.expiresAt ?? Date.now() + TTL_SECONDS * 1000),
+          },
+          update: { lastSeenAt: new Date() },
+          select: { id: true },
+        }),
+      }],
+      (stage, error) => logAdminSessionSideEffectFailure(stage, admin.id, error),
+    );
   }
   return fresh;
 }
