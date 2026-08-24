@@ -8,7 +8,7 @@ import { createSession } from "@/lib/auth/session";
 import { applyReferralOnSignup, REFERRAL_COOKIE } from "@/lib/auth/referrals";
 import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
 import { dbCreateNotification } from "@/lib/data/notifications";
-import { prisma } from "@/lib/db/prisma";
+import { findUserPasswordCredential } from "@/lib/auth/user-password-compat";
 
 export async function POST(request: Request) {
   try {
@@ -60,10 +60,7 @@ export async function POST(request: Request) {
       ip: getClientIp(request),
     });
 
-    const credential = await prisma.userPasswordCredential.findUnique({
-      where: { userId: user.id },
-      select: { mustChangePassword: true },
-    });
+    const credential = await findUserPasswordCredential(user.id);
 
     if (!isNewUser) {
       await dbCreateNotification({

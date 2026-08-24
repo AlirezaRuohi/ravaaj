@@ -3,6 +3,7 @@ import { cache } from "react";
 import { cookies } from "next/headers";
 import { redis } from "@/lib/redis";
 import { prisma } from "@/lib/db/prisma";
+import { findUserPasswordCredential } from "@/lib/auth/user-password-compat";
 
 // User sessions are stored in Redis; the cookie only carries an opaque id.
 export const USER_SESSION_COOKIE = "ravaj_session";
@@ -184,13 +185,17 @@ export const getSessionUserId = cache(resolveSessionUserId);
 export async function getCurrentUser() {
   const userId = await getSessionUserId();
   if (!userId) return null;
-  return prisma.user.findUnique({
+  const user = await prisma.user.findUnique({
     where: { id: userId },
     include: {
       walletAccount: { select: { bonusBalance: true } },
-      passwordCredential: { select: { mustChangePassword: true, temporaryExpiresAt: true } },
     },
   });
+  if (!user) return null;
+  return {
+    ...user,
+    passwordCredential: await findUserPasswordCredential(userId),
+  };
 }
 
 export async function destroySession() {

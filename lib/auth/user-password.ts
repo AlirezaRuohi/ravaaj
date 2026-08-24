@@ -4,6 +4,7 @@ import { validateAuthIdentity } from "@/lib/auth/identity";
 import { UserAccessBlockedError } from "@/lib/auth/users";
 import { revokeOtherUserSessions, revokeUserSessions } from "@/lib/auth/session";
 import { validatePasswordPolicy } from "@/lib/auth/password-policy";
+import { findUserPasswordCredential } from "@/lib/auth/user-password-compat";
 
 export { USER_PASSWORD_MAX_LENGTH, USER_PASSWORD_MIN_LENGTH } from "@/lib/auth/password-policy";
 const BCRYPT_ROUNDS = 12;
@@ -94,7 +95,6 @@ export async function authenticateUserPassword(input: {
           profileCompleted: true,
           status: true,
           mergedIntoUserId: true,
-          passwordCredential: { select: { passwordHash: true, mustChangePassword: true, temporaryExpiresAt: true } },
         },
       })
     : await prisma.user.findUnique({
@@ -106,18 +106,18 @@ export async function authenticateUserPassword(input: {
           profileCompleted: true,
           status: true,
           mergedIntoUserId: true,
-          passwordCredential: { select: { passwordHash: true, mustChangePassword: true, temporaryExpiresAt: true } },
         },
       });
 
-  const passwordHash = user?.passwordCredential?.passwordHash;
+  const credential = user ? await findUserPasswordCredential(user.id) : null;
+  const passwordHash = credential?.passwordHash;
   if (!user || !passwordHash) {
     return { ok: false as const, message: "ایمیل/موبایل یا رمز عبور اشتباه است." };
   }
 
   const matched = await bcrypt.compare(input.password.normalize("NFKC"), passwordHash);
   if (!matched) return { ok: false as const, message: "ایمیل/موبایل یا رمز عبور اشتباه است." };
-  if (user.passwordCredential?.temporaryExpiresAt && user.passwordCredential.temporaryExpiresAt.getTime() <= Date.now()) {
+  if (credential?.temporaryExpiresAt && credential.temporaryExpiresAt.getTime() <= Date.now()) {
     return { ok: false as const, message: "رمز موقت منقضی شده است. برای دریافت رمز جدید با پشتیبانی تماس بگیرید." };
   }
   if (user.status !== "active" || user.mergedIntoUserId) {
@@ -132,7 +132,7 @@ export async function authenticateUserPassword(input: {
       phone: user.phone,
       email: user.email,
       profileCompleted: user.profileCompleted,
-      mustChangePassword: Boolean(user.passwordCredential?.mustChangePassword),
+      mustChangePassword: Boolean(credential?.mustChangePassword),
     },
   };
 }
