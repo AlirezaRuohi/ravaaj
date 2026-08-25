@@ -158,7 +158,16 @@ export async function POST(request: Request) {
       return json({ message: "ایمیل یا رمز عبور صحیح نیست." }, { status: 401 });
     }
 
-    const requiresMfa = admin.mfaEnabled || process.env.ADMIN_REQUIRE_MFA === "true";
+    // The per-account switch is authoritative. A super-admin who turns
+    // `mfaEnabled` off in /admin/admins is exempting that account on purpose,
+    // and the panel already reports it as "خاموش"; ORing the deployment policy
+    // on top kept mailing a code the UI said was disabled. `ADMIN_REQUIRE_MFA`
+    // stays the fallback for a database that cannot report the flag, the
+    // default for new accounts, and the guard on self-service opt-out in
+    // /api/admin/auth/profile.
+    const requiresMfa = typeof admin.mfaEnabled === "boolean"
+      ? admin.mfaEnabled
+      : process.env.ADMIN_REQUIRE_MFA === "true";
     if (requiresMfa) {
       const challenge = await createAdminMfaChallenge(admin.id);
       try {

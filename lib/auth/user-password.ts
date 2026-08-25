@@ -40,6 +40,51 @@ export async function setUserPassword(userId: string, rawPassword: unknown) {
   return { ok: true as const, changedAt };
 }
 
+/** `P2002` on the credential table means the account already has a password. */
+function isCredentialAlreadyPresent(error: unknown) {
+  return typeof error === "object" && error !== null && "code" in error
+    && String((error as { code?: unknown }).code ?? "") === "P2002";
+}
+
+/**
+ * First password for an account that only ever signed in with a one-time code.
+ * `setUserPassword` cannot be reused here: it overwrites any existing hash and
+ * revokes *every* session, which would sign the user out of the very settings
+ * page they are using. This path only ever inserts, so a hijacked session can
+ * never replace a password it does not know, and it keeps the caller signed in.
+ */
+export async function initializeUserPassword(userId: string, rawPassword: unknown) {
+  const validation = validateUserPassword(rawPassword);
+  if (!validation.ok) return validation;
+
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { id: true, mergedIntoUserId: true },
+  });
+  if (!user) return { ok: false as const, message: "کاربر پیدا نشد." };
+  if (user.mergedIntoUserId) return { ok: false as const, message: "برای حساب ادغام‌شده امکان تعیین رمز وجود ندارد." };
+
+  const changedAt = new Date();
+  const passwordHash = await bcrypt.hash(validation.password, BCRYPT_ROUNDS);
+  try {
+    await prisma.userPasswordCredential.create({ data: { userId, passwordHash, changedAt } });
+  } catch (error) {
+    if (!isCredentialAlreadyPresent(error)) throw error;
+    return { ok: false as const, message: "برای این حساب از قبل رمز عبور تعیین شده است. برای تغییر آن رمز فعلی را وارد کن." };
+  }
+
+  await revokeOtherUserSessions(userId).catch(() => undefined);
+  return { ok: true as const, changedAt };
+}
+
+/** Confirms the signed-in user knows their current password before it is replaced. */
+export async function verifyUserPasswordById(userId: string, rawPassword: unknown) {
+  if (typeof rawPassword !== "string" || !rawPassword) return false;
+  const credential = await findUserPasswordCredential(userId);
+  if (!credential?.passwordHash) return false;
+  return bcrypt.compare(rawPassword.normalize("NFKC"), credential.passwordHash);
+}
+
 export async function changeUserPassword(userId: string, rawPassword: unknown) {
   const validation = validateUserPassword(rawPassword);
   if (!validation.ok) return validation;

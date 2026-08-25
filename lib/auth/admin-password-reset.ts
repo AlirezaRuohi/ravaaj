@@ -1,12 +1,16 @@
 import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/db/prisma";
+import { isDatabaseSchemaDriftError } from "@/lib/db/schema-compat";
 import { revokeUserSessions } from "@/lib/auth/session";
 import { validateUserPassword } from "@/lib/auth/user-password";
 
 export const TEMPORARY_PASSWORD_TTL_MINUTES = 30;
 const BCRYPT_ROUNDS = 12;
 const TEMPORARY_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
+
+export const PASSWORD_CREDENTIAL_SCHEMA_PENDING_MESSAGE =
+  "ذخیره‌سازی رمز کاربران هنوز روی پایگاه‌داده ساخته نشده است. ابتدا workflow «Release database» را اجرا کنید و بعد رمز را تغییر دهید.";
 
 export type AdminPasswordResetMode = "temporary" | "manual";
 
@@ -19,7 +23,7 @@ export type AdminPasswordResetResult =
       changedAt: Date;
       expiresAt: Date | null;
     }
-  | { ok: false; status: 400 | 404 | 409; message: string };
+  | { ok: false; status: 400 | 404 | 409 | 503; message: string };
 
 function randomTemporaryPassword() {
   const chars = Array.from({ length: 14 }, () => TEMPORARY_ALPHABET[crypto.randomInt(TEMPORARY_ALPHABET.length)]);
@@ -46,18 +50,25 @@ export async function resetUserPasswordByAdmin(input: {
   const result = await prisma.$transaction(async (tx) => {
     const user = await tx.user.findUnique({
       where: { id: input.userId },
-      select: { id: true, status: true, mergedIntoUserId: true, passwordCredential: { select: { passwordHash: true } } },
+      // Read the credential row separately: joining it makes an ordinary user
+      // lookup fail outright on a database where the optional credential table
+      // has not been created yet.
+      select: { id: true, status: true, mergedIntoUserId: true },
     });
     if (!user) return { ok: false as const, status: 404 as const, message: "کاربر پیدا نشد." };
     if (user.mergedIntoUserId) return { ok: false as const, status: 409 as const, message: "برای حساب ادغام‌شده امکان بازنشانی رمز وجود ندارد." };
 
+    const credential = await tx.userPasswordCredential.findUnique({
+      where: { userId: input.userId },
+      select: { passwordHash: true },
+    });
     const previousHistory = await tx.passwordHistory.findMany({
       where: { userId: input.userId },
       orderBy: { createdAt: "desc" },
       take: 5,
       select: { passwordHash: true },
     });
-    const hashes = [user.passwordCredential?.passwordHash, ...previousHistory.map((entry) => entry.passwordHash)].filter(Boolean) as string[];
+    const hashes = [credential?.passwordHash, ...previousHistory.map((entry) => entry.passwordHash)].filter(Boolean) as string[];
     if (input.mode === "manual" && hashes.length && (await Promise.all(hashes.map((hash) => bcrypt.compare(plaintext as string, hash)))).some(Boolean)) {
       return { ok: false as const, status: 409 as const, message: "رمز جدید نباید با پنج رمز قبلی یکسان باشد." };
     }
@@ -79,11 +90,11 @@ export async function resetUserPasswordByAdmin(input: {
       },
     });
 
-    if (user.passwordCredential?.passwordHash) {
+    if (credential?.passwordHash) {
       await tx.passwordHistory.create({
         data: {
           userId: input.userId,
-          passwordHash: user.passwordCredential.passwordHash,
+          passwordHash: credential.passwordHash,
           source: "admin_reset_previous",
           changedByAdminId: input.adminId,
           resetRequestId: request.id,
@@ -98,6 +109,18 @@ export async function resetUserPasswordByAdmin(input: {
     });
 
     return { ok: true as const, requestId, changedAt, expiresAt };
+    // A password can only be stored in `user_password_credentials`; unlike a
+    // read there is nothing to degrade to, so an unmigrated database has to be
+    // reported as a temporary outage instead of an opaque 500.
+  }).catch((error: unknown) => {
+    if (!isDatabaseSchemaDriftError(error)) throw error;
+    console.error("[admin:user-password-reset] credential schema unavailable", {
+      userId: input.userId,
+      code: typeof error === "object" && error !== null && "code" in error
+        ? String((error as { code?: unknown }).code ?? "")
+        : undefined,
+    });
+    return { ok: false as const, status: 503 as const, message: PASSWORD_CREDENTIAL_SCHEMA_PENDING_MESSAGE };
   });
 
   if (!result.ok) return result;

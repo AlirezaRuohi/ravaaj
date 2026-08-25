@@ -1,0 +1,118 @@
+import { NextResponse } from "next/server";
+import { getSessionUserId } from "@/lib/auth/session";
+import { readUserPasswordCredentialState } from "@/lib/auth/user-password-compat";
+import {
+  changeUserPassword,
+  initializeUserPassword,
+  verifyUserPasswordById,
+} from "@/lib/auth/user-password";
+import { isDatabaseSchemaDriftError } from "@/lib/db/schema-compat";
+import { authenticatedWriteRateLimit } from "@/lib/security/rate-limit";
+
+/**
+ * Account settings needs its own password endpoint: `/api/auth/password-change`
+ * exists for the forced rotation of a temporary password and deliberately asks
+ * for nothing but the new one. Offering that as a general settings action would
+ * let a stolen session take the account over, so this route proves ownership
+ * first — with the current password, or with the session alone when the account
+ * has never had one (an OTP-only user has nothing else to prove).
+ */
+const SCHEMA_PENDING_MESSAGE = "مدیریت رمز عبور تا اعمال آخرین migration پایگاه‌داده در دسترس نیست. تا آن زمان ورود با کد یک‌بارمصرف انجام می‌شود.";
+
+function unauthorized() {
+  return NextResponse.json({ ok: false, message: "ابتدا وارد حساب شو." }, { status: 401 });
+}
+
+function schemaPending() {
+  return NextResponse.json(
+    { ok: false, code: "USER_PASSWORD_SCHEMA_PENDING", message: SCHEMA_PENDING_MESSAGE },
+    { status: 503 },
+  );
+}
+
+export async function GET() {
+  const userId = await getSessionUserId();
+  if (!userId) return unauthorized();
+
+  try {
+    const state = await readUserPasswordCredentialState(userId);
+    return NextResponse.json({
+      ok: true,
+      schemaReady: state.schemaReady,
+      hasPassword: state.hasPassword,
+      mustChangePassword: state.mustChangePassword,
+      changedAt: state.changedAt?.toISOString() ?? null,
+      ...(state.schemaReady ? {} : { code: "USER_PASSWORD_SCHEMA_PENDING", message: SCHEMA_PENDING_MESSAGE }),
+    });
+  } catch (error) {
+    console.error("[me:password] state read failed", {
+      userId,
+      message: error instanceof Error ? error.message : String(error),
+    });
+    return NextResponse.json({ ok: false, message: "وضعیت رمز عبور دریافت نشد. دوباره تلاش کن." }, { status: 500 });
+  }
+}
+
+export async function POST(request: Request) {
+  const userId = await getSessionUserId();
+  if (!userId) return unauthorized();
+  const limited = await authenticatedWriteRateLimit("account-password", userId, { limit: 10, windowSeconds: 15 * 60 });
+  if (limited) return limited;
+
+  const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+  const password = typeof body.password === "string" ? body.password : "";
+  const confirmPassword = typeof body.confirmPassword === "string" ? body.confirmPassword : "";
+  const currentPassword = typeof body.currentPassword === "string" ? body.currentPassword : "";
+  if (password.normalize("NFKC") !== confirmPassword.normalize("NFKC")) {
+    return NextResponse.json({ ok: false, message: "تکرار رمز عبور با رمز جدید یکسان نیست." }, { status: 400 });
+  }
+
+  try {
+    const state = await readUserPasswordCredentialState(userId);
+    if (!state.schemaReady) return schemaPending();
+
+    if (!state.hasPassword) {
+      const created = await initializeUserPassword(userId, password);
+      if (!created.ok) return NextResponse.json({ ok: false, message: created.message }, { status: 400 });
+      return NextResponse.json({
+        ok: true,
+        hasPassword: true,
+        message: "رمز عبور برای حسابت تعیین شد. از این پس با ایمیل/موبایل و همین رمز هم می‌توانی وارد شوی.",
+      });
+    }
+
+    if (!currentPassword) {
+      return NextResponse.json(
+        { ok: false, code: "CURRENT_PASSWORD_REQUIRED", message: "برای تغییر رمز، رمز فعلی را وارد کن." },
+        { status: 400 },
+      );
+    }
+    if (!(await verifyUserPasswordById(userId, currentPassword))) {
+      return NextResponse.json(
+        { ok: false, code: "CURRENT_PASSWORD_INVALID", message: "رمز فعلی درست نیست. اگر آن را به یاد نمی‌آوری از بازیابی رمز استفاده کن." },
+        { status: 400 },
+      );
+    }
+
+    const changed = await changeUserPassword(userId, password);
+    if (!changed.ok) return NextResponse.json({ ok: false, message: changed.message }, { status: 400 });
+    return NextResponse.json({
+      ok: true,
+      hasPassword: true,
+      message: "رمز عبور تغییر کرد و دستگاه‌های دیگر از حساب خارج شدند.",
+    });
+  } catch (error) {
+    if (error instanceof Error && error.message === "PASSWORD_RECENTLY_USED") {
+      return NextResponse.json({ ok: false, message: "رمز جدید نباید با پنج رمز قبلی یکسان باشد." }, { status: 409 });
+    }
+    if (error instanceof Error && error.message === "PASSWORD_CREDENTIAL_NOT_FOUND") {
+      return NextResponse.json({ ok: false, message: "برای این حساب رمزی ثبت نشده است. صفحه را تازه کن و رمز جدید تعیین کن." }, { status: 409 });
+    }
+    if (isDatabaseSchemaDriftError(error)) return schemaPending();
+    console.error("[me:password] update failed", {
+      userId,
+      message: error instanceof Error ? error.message : String(error),
+    });
+    return NextResponse.json({ ok: false, message: "تغییر رمز عبور انجام نشد. دوباره تلاش کن." }, { status: 500 });
+  }
+}

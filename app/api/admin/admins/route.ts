@@ -12,6 +12,7 @@ import {
 import { isSuperAdmin } from "@/lib/auth/admin-rbac";
 import { prisma } from "@/lib/db/prisma";
 import { isDatabaseSchemaDriftError } from "@/lib/db/schema-compat";
+import { normalizeIranPhone } from "@/lib/auth/phone";
 import { validatePasswordPolicy } from "@/lib/auth/password-policy";
 import { writeAdminAudit } from "@/lib/admin/audit-service";
 
@@ -79,12 +80,37 @@ export async function GET() {
   }
 }
 
+type SourceUser = { id: string; name: string | null; email: string | null; adminAccount?: { id: string } | null };
+
+/**
+ * The panel asks a super-admin to type the account they want to promote instead
+ * of rendering every user in a dropdown. An operator normally has the id from
+ * the /admin/users URL, but accepting the email, phone or username the account
+ * was created with costs nothing and each of them is unique in `users`.
+ */
+async function findUserByIdentifier(identifier: string, withAdminAccount: boolean): Promise<SourceUser | null> {
+  const select = withAdminAccount
+    ? { id: true, name: true, email: true, adminAccount: { select: { id: true } } }
+    : { id: true, name: true, email: true };
+  const byId = await prisma.user.findUnique({ where: { id: identifier }, select });
+  if (byId) return byId;
+  if (identifier.includes("@")) {
+    return prisma.user.findUnique({ where: { email: identifier.toLowerCase() }, select });
+  }
+  const phone = normalizeIranPhone(identifier);
+  if (/^09\d{9}$/.test(phone)) {
+    const byPhone = await prisma.user.findUnique({ where: { phone }, select });
+    if (byPhone) return byPhone;
+  }
+  return prisma.user.findUnique({ where: { username: identifier }, select });
+}
+
 export async function POST(request: Request) {
   const session = await getAdminSession();
   if (!session) return NextResponse.json({ error: "ابتدا وارد پنل مدیریت شوید." }, { status: 401 });
   if (!isSuperAdmin(session)) return denied();
   const body = await request.json().catch(() => ({}));
-  const userId = String(body.userId ?? "").trim() || null;
+  const identifier = String(body.userId ?? "").trim();
   const email = String(body.email ?? "").trim().toLowerCase();
   const name = String(body.name ?? "").trim();
   const role = String(body.role ?? "admin").trim();
@@ -92,21 +118,20 @@ export async function POST(request: Request) {
   const mfaEnabled = body.mfaEnabled !== false;
   const passwordResult = validatePasswordPolicy(body.password);
   let linkColumnAvailable = (await readAdminSchemaCapabilities()).linkedUserColumn;
-  let sourceUser: { id: string; name: string | null; email: string | null; adminAccount?: { id: string } | null } | null = null;
-  if (userId) {
+  let sourceUser: SourceUser | null = null;
+  if (identifier) {
     try {
-      sourceUser = linkColumnAvailable
-        ? await prisma.user.findUnique({ where: { id: userId }, select: { id: true, name: true, email: true, adminAccount: { select: { id: true } } } })
-        : await prisma.user.findUnique({ where: { id: userId }, select: { id: true, name: true, email: true } });
+      sourceUser = await findUserByIdentifier(identifier, linkColumnAvailable);
     } catch (error) {
       if (!isMissingAdminLinkColumn(error)) throw error;
       forgetAdminSchemaCapabilities();
       linkColumnAvailable = false;
-      sourceUser = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, name: true, email: true } });
+      sourceUser = await findUserByIdentifier(identifier, false);
     }
   }
-  if (userId && !sourceUser) return NextResponse.json({ error: "کاربر انتخاب‌شده پیدا نشد." }, { status: 404 });
-  if (userId && !linkColumnAvailable) return NextResponse.json({ error: "ارتقای کاربر تا زمان اعمال migration پایگاه‌داده در دسترس نیست." }, { status: 503 });
+  const userId = sourceUser?.id ?? null;
+  if (identifier && !sourceUser) return NextResponse.json({ error: "کاربری با این شناسه پیدا نشد. شناسه، ایمیل، شماره موبایل یا نام کاربری را بررسی کنید." }, { status: 404 });
+  if (identifier && !linkColumnAvailable) return NextResponse.json({ error: "ارتقای کاربر تا زمان اعمال migration پایگاه‌داده در دسترس نیست." }, { status: 503 });
   if (sourceUser?.adminAccount) return NextResponse.json({ error: "این کاربر از قبل ادمین است." }, { status: 409 });
   const finalEmail = email || sourceUser?.email?.trim().toLowerCase() || "";
   const finalName = name || sourceUser?.name?.trim() || "";

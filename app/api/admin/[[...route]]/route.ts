@@ -20,7 +20,8 @@ import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security
 import { getAdminCoreEntity, listAdminCoreEntity } from "@/lib/admin/core-entity-query";
 import { mergeUserAccounts } from "@/lib/auth/account-merge";
 import { validatePasswordPolicy } from "@/lib/auth/password-policy";
-import { resetUserPasswordByAdmin } from "@/lib/auth/admin-password-reset";
+import { PASSWORD_CREDENTIAL_SCHEMA_PENDING_MESSAGE, resetUserPasswordByAdmin } from "@/lib/auth/admin-password-reset";
+import { isDatabaseSchemaDriftError } from "@/lib/db/schema-compat";
 import { dbCreateNotification } from "@/lib/data/notifications";
 import { writeAdminAudit } from "@/lib/admin/audit-service";
 import { parseAdminListQuery } from "@/lib/admin/list-query";
@@ -702,7 +703,13 @@ async function handlePOST(req: Request) {
 
     try {
       const result = await resetUserPasswordByAdmin({ userId: id, adminId: session.adminId, mode, password, reason });
-      if (!result.ok) return json({ status: "error", error_code: "USER_PASSWORD_RESET_INVALID", error: result.message }, { status: result.status });
+      if (!result.ok) {
+        return json({
+          status: "error",
+          error_code: result.status === 503 ? "USER_PASSWORD_SCHEMA_PENDING" : "USER_PASSWORD_RESET_INVALID",
+          error: result.message,
+        }, { status: result.status });
+      }
       await writeAdminAudit(
         { actorAdminId: session.adminId, actorEmail: session.email, ipAddress: getClientIp(req), userAgent: req.headers.get("user-agent") ?? undefined },
         {
@@ -729,6 +736,12 @@ async function handlePOST(req: Request) {
       });
     } catch (error) {
       console.error("[admin:user-password-reset] failed", { userId: id, error });
+      // The password tables ship with `20260820021500_user_password_credentials`.
+      // Until `Release database` runs, this is a pending migration rather than a
+      // bug in the request, so answer 503 with the operator instruction.
+      if (isDatabaseSchemaDriftError(error)) {
+        return json({ status: "error", error_code: "USER_PASSWORD_SCHEMA_PENDING", error: PASSWORD_CREDENTIAL_SCHEMA_PENDING_MESSAGE }, { status: 503 });
+      }
       return json({ status: "error", error_code: "USER_PASSWORD_RESET_FAILED", error: "تغییر رمز کاربر انجام نشد. وضعیت ذخیره‌سازی اعتبارنامه را بررسی کن." }, { status: 500 });
     }
   }

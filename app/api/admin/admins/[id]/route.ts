@@ -1,9 +1,10 @@
 import bcrypt from "bcryptjs";
 import { NextResponse } from "next/server";
-import { getAdminSession, isMissingAdminLinkColumn, isMissingFirstLoginColumn } from "@/lib/auth/admin-auth";
+import { getAdminSession, isMissingAdminLinkColumn, isMissingFirstLoginColumn, revokeAllAdminSessions } from "@/lib/auth/admin-auth";
 import { forgetAdminSchemaCapabilities, readAdminSchemaCapabilities, type AdminSchemaCapabilities } from "@/lib/auth/admin-schema";
 import { isSuperAdmin } from "@/lib/auth/admin-rbac";
 import { prisma } from "@/lib/db/prisma";
+import { isDatabaseSchemaDriftError } from "@/lib/db/schema-compat";
 import { validatePasswordPolicy } from "@/lib/auth/password-policy";
 import { writeAdminAudit } from "@/lib/admin/audit-service";
 
@@ -69,6 +70,68 @@ async function updateAdminForMutation(id: string, data: Record<string, unknown>)
   }
 }
 
+function isForeignKeyBlock(error: unknown) {
+  if (typeof error !== "object" || error === null) return false;
+  const code = "code" in error ? String((error as { code?: unknown }).code ?? "") : "";
+  const databaseCode = "meta" in error ? String((error as { meta?: { code?: unknown } }).meta?.code ?? "") : "";
+  return code === "P2003" || code === "P2014" || databaseCode === "23503";
+}
+
+/**
+ * Removes one panel account. Every foreign key that points at `admin_users` is
+ * declared `SET NULL` or `CASCADE`, so the plain delete is the normal path; the
+ * retry only covers a database whose constraint predates that. The audit chain
+ * is never rewritten here — `actorAdminId` is part of each row's hash, so the
+ * application must leave `admin_audit_logs` to the database rule.
+ */
+async function removeAdminAccount(id: string) {
+  await revokeAllAdminSessions(id, "admin_account_removed").catch((error: unknown) => {
+    if (!isDatabaseSchemaDriftError(error)) throw error;
+  });
+  // `delete` returns the deleted row, so Prisma puts every model scalar in the
+  // RETURNING clause and the statement fails on a database that is still missing
+  // one of them. Only the id is ever needed here.
+  const deleteAccount = () => prisma.adminUser.delete({ where: { id }, select: { id: true } });
+  try {
+    await deleteAccount();
+    return;
+  } catch (error) {
+    if (!isForeignKeyBlock(error)) throw error;
+  }
+  const detachers = [
+    () => prisma.passwordResetRequest.updateMany({ where: { requestedByAdminId: id }, data: { requestedByAdminId: null } }),
+    () => prisma.passwordHistory.updateMany({ where: { changedByAdminId: id }, data: { changedByAdminId: null } }),
+    () => prisma.adminSession.deleteMany({ where: { adminId: id } }),
+  ];
+  for (const detach of detachers) {
+    await detach().catch((error: unknown) => {
+      if (!isDatabaseSchemaDriftError(error)) throw error;
+    });
+  }
+  await deleteAccount();
+}
+
+/** Blocks the two removals that would lock the panel or an admin out of it. */
+async function guardAdminRemoval(before: { id: string; role: string; status: string }, session: { adminId: string }) {
+  if (before.id === session.adminId) {
+    return NextResponse.json({ error: "حساب ادمین جاری خودتان را نمی‌توانید حذف کنید." }, { status: 409 });
+  }
+  if (before.role === "super_admin" && before.status === "active") {
+    const count = await prisma.adminUser.count({ where: { role: "super_admin", status: "active" } });
+    if (count <= 1) return NextResponse.json({ error: "حداقل یک سوپرادمین فعال باید باقی بماند." }, { status: 409 });
+  }
+  return null;
+}
+
+/** Both removal paths answer a pending migration as a temporary outage, not a bug. */
+function removalFailure(error: unknown, actorAdminId: string, targetId: string) {
+  console.error("Admin removal failed", { actorAdminId, targetId, message: error instanceof Error ? error.message : String(error) });
+  if (isDatabaseSchemaDriftError(error)) {
+    return NextResponse.json({ error: "حذف ادمین تا اعمال migration پایگاه‌داده ممکن نیست. لطفاً workflow «Release database» را اجرا کنید." }, { status: 503 });
+  }
+  return NextResponse.json({ error: "حذف ادمین انجام نشد." }, { status: 500 });
+}
+
 export async function PATCH(request: Request, context: { params: Promise<{ id: string }> }) {
   const session = await getAdminSession();
   if (!session) return NextResponse.json({ error: "ابتدا وارد پنل مدیریت شوید." }, { status: 401 });
@@ -79,13 +142,16 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
   const body = await request.json().catch(() => ({}));
   if (body.demoteToUser === true) {
     if (!before.userId) return NextResponse.json({ error: "این حساب به کاربر عادی متصل نیست." }, { status: 400 });
-    if (before.id === session.adminId) return NextResponse.json({ error: "نمی‌توانید حساب ادمین جاری خودتان را تنزل دهید." }, { status: 409 });
-    if (before.role === "super_admin" && before.status === "active") {
-      const count = await prisma.adminUser.count({ where: { role: "super_admin", status: "active" } });
-      if (count <= 1) return NextResponse.json({ error: "حداقل یک سوپرادمین فعال باید باقی بماند." }, { status: 409 });
+    const blocked = await guardAdminRemoval(before, session);
+    if (blocked) return blocked;
+    try {
+      await removeAdminAccount(id);
+    } catch (error) {
+      return removalFailure(error, session.adminId, id);
     }
-    await prisma.adminUser.delete({ where: { id } });
-    await writeAdminAudit({ actorAdminId: session.adminId, actorEmail: session.email, ipAddress: request.headers.get("x-forwarded-for") ?? undefined, userAgent: request.headers.get("user-agent") ?? undefined }, { actionType: "admin_demoted_to_user", targetEntity: "admin_users", targetId: id, before: { userId: before.userId, role: before.role, status: before.status }, after: { userId: null, role: before.role, status: "removed" }, reason: "تنزل ادمین به کاربر" });
+    await writeAdminAudit({ actorAdminId: session.adminId, actorEmail: session.email, ipAddress: request.headers.get("x-forwarded-for") ?? undefined, userAgent: request.headers.get("user-agent") ?? undefined }, { actionType: "admin_demoted_to_user", targetEntity: "admin_users", targetId: id, before: { userId: before.userId, role: before.role, status: before.status }, after: { userId: null, role: before.role, status: "removed" }, reason: "تنزل ادمین به کاربر" }).catch((error: unknown) => {
+      console.error("Admin demotion audit failed", { actorAdminId: session.adminId, targetId: id, message: error instanceof Error ? error.message : String(error) });
+    });
     return NextResponse.json({ message: "ادمین از فهرست ادمین‌ها خارج و به کاربر عادی برگردانده شد." });
   }
   const nextRole = String(body.role ?? before.role).trim();
@@ -119,4 +185,50 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     if (typeof error === "object" && error && "code" in error && (error as { code?: string }).code === "P2002") return NextResponse.json({ error: "این ایمیل قبلاً برای یک ادمین ثبت شده است." }, { status: 409 });
     return NextResponse.json({ error: "ویرایش ادمین انجام نشد." }, { status: 500 });
   }
+}
+
+/**
+ * Deleting a panel account used to be reachable only through the
+ * `demoteToUser` branch of PATCH, which requires a linked user row — so a
+ * standalone admin, and every admin on a database that predates
+ * `admin_users.userId`, could not be removed at all.
+ */
+export async function DELETE(request: Request, context: { params: Promise<{ id: string }> }) {
+  const session = await getAdminSession();
+  if (!session) return NextResponse.json({ error: "ابتدا وارد پنل مدیریت شوید." }, { status: 401 });
+  if (!isSuperAdmin(session)) return denied();
+  const { id } = await context.params;
+  const before = await findAdminForMutation(id);
+  if (!before) return NextResponse.json({ error: "ادمین پیدا نشد." }, { status: 404 });
+
+  const blocked = await guardAdminRemoval(before, session);
+  if (blocked) return blocked;
+
+  const body = await request.json().catch(() => ({})) as Record<string, unknown>;
+  const reason = String(body.reason ?? new URL(request.url).searchParams.get("reason") ?? "").trim().slice(0, 1200)
+    || "حذف حساب ادمین از پنل مدیریت";
+  try {
+    await removeAdminAccount(id);
+  } catch (error) {
+    return removalFailure(error, session.adminId, id);
+  }
+  // The row is already gone by the time the audit chain is appended, so a
+  // failure there must not be reported as a failed deletion.
+  let auditFailed = false;
+  await writeAdminAudit(
+    { actorAdminId: session.adminId, actorEmail: session.email, ipAddress: request.headers.get("x-forwarded-for") ?? undefined, userAgent: request.headers.get("user-agent") ?? undefined },
+    {
+      actionType: "admin_deleted",
+      targetEntity: "admin_users",
+      targetId: id,
+      before: { userId: before.userId, email: before.email, name: before.name, role: before.role, status: before.status },
+      after: null,
+      reason,
+    },
+  ).catch((error: unknown) => {
+    auditFailed = true;
+    console.error("Admin deletion audit failed", { actorAdminId: session.adminId, targetId: id, message: error instanceof Error ? error.message : String(error) });
+  });
+  const removed = before.userId ? "حساب ادمین حذف شد و کاربر متصل به آن به کاربر عادی برگشت." : "حساب ادمین حذف شد.";
+  return NextResponse.json({ message: auditFailed ? `${removed} ثبت رویداد در Audit انجام نشد؛ وضعیت پایگاه‌داده را بررسی کنید.` : removed });
 }

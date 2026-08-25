@@ -2,13 +2,13 @@
 
 
 import { RuntimeImage } from "@/components/media/RuntimeImage";
+import Link from "next/link";
 import { uploadManagedMedia } from "@/lib/media/client-upload";
 import { createPortal } from "react-dom";
 import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
   useEffect,
-  useMemo,
   useRef,
   useState,
 } from "react";
@@ -20,8 +20,11 @@ import {
   Box,
   CalendarRange,
   CheckCircle2,
+  Eye,
+  EyeOff,
   Globe2,
   Heart,
+  KeyRound,
   LoaderCircle,
   LockKeyhole,
   LogOut,
@@ -41,6 +44,7 @@ import {
 import { UserAvatar } from "@/components/UserAvatar";
 import { avatarById, normalizeReadyAvatarId, readyAvatars } from "@/lib/avatars";
 import { DEFAULT_ACCOUNT_PREFERENCES, type AccountPreferences } from "@/lib/account/preferences";
+import { validatePasswordPolicy } from "@/lib/auth/password-policy";
 import { useCurrentUser } from "@/lib/hooks/useCurrentUser";
 import {
   MEDIA_UPLOAD_RULES,
@@ -71,6 +75,18 @@ type AccountSession = {
 };
 
 
+// `status: "unavailable"` covers a database where the optional credential table
+// is not deployed yet — the card then explains itself instead of offering an
+// action that could only fail.
+type AccountPasswordState = {
+  status: "loading" | "ready" | "unavailable";
+  hasPassword: boolean;
+  changedAt: string | null;
+  note: string;
+};
+
+type AccountPasswordFeedback = { type: "error" | "success"; text: string } | null;
+
 type AccountSettingsTab = "profile" | "security" | "notifications" | "activity";
 
 const ACCOUNT_SETTINGS_TAB_STORAGE_KEY = "rawag-dashboard-account-settings-tab";
@@ -81,7 +97,7 @@ const ACCOUNT_SETTINGS_TABS: Array<{
   icon: LucideIcon;
 }> = [
   { id: "profile", label: "پروفایل و نشانی", description: "اطلاعات حساب و نشانی ارسال", icon: User },
-  { id: "security", label: "امنیت و احراز", description: "تسویه، احراز و دستگاه‌ها", icon: LockKeyhole },
+  { id: "security", label: "امنیت و احراز", description: "رمز عبور، تسویه و دستگاه‌ها", icon: LockKeyhole },
   { id: "notifications", label: "اعلان‌ها", description: "روش دریافت پیام‌های مهم", icon: Bell },
   { id: "activity", label: "فعالیت اخیر", description: "تاریخچه کارهای حساب", icon: Activity },
 ];
@@ -1357,6 +1373,225 @@ function ActiveSessionsModal({
   );
 }
 
+function formatPasswordChangedAt(value: string | null) {
+  if (!value) return "";
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return "";
+  return ` آخرین تغییر: ${parsed.toLocaleDateString("fa-IR", { year: "numeric", month: "short", day: "numeric" })}`;
+}
+
+function PasswordFieldRow({
+  id,
+  label,
+  value,
+  placeholder,
+  autoComplete,
+  visible,
+  onChange,
+  onToggleVisible,
+}: {
+  id: string;
+  label: string;
+  value: string;
+  placeholder: string;
+  autoComplete: "current-password" | "new-password";
+  visible: boolean;
+  onChange: (value: string) => void;
+  onToggleVisible: () => void;
+}) {
+  return (
+    <div>
+      <label className="mb-1.5 block text-xs font-black text-slate-600" htmlFor={id}>{label}</label>
+      <div className="flex h-12 items-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 transition focus-within:border-violet-400 focus-within:ring-4 focus-within:ring-violet-100">
+        <input
+          id={id}
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          type={visible ? "text" : "password"}
+          autoComplete={autoComplete}
+          placeholder={placeholder}
+          dir="ltr"
+          className="min-w-0 flex-1 bg-transparent text-left text-sm font-bold text-slate-900 outline-none placeholder:text-slate-400"
+        />
+        <button
+          type="button"
+          onClick={onToggleVisible}
+          aria-label={visible ? "پنهان کردن رمز" : "نمایش رمز"}
+          title={visible ? "پنهان کردن رمز" : "نمایش رمز"}
+          className="grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-xl text-slate-400 transition hover:bg-slate-100 hover:text-violet-700"
+        >
+          {visible ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * One dialog for both cases: an account that already has a password must prove
+ * it before replacing it, and an OTP-only account sets its first one with no
+ * current password to type. Recovery stays one click away for anyone who does
+ * not remember the current password.
+ */
+function AccountPasswordModal({
+  open,
+  hasPassword,
+  currentPassword,
+  newPassword,
+  confirmPassword,
+  visible,
+  busy,
+  feedback,
+  onCurrentPasswordChange,
+  onNewPasswordChange,
+  onConfirmPasswordChange,
+  onToggleVisible,
+  onClose,
+  onSubmit,
+}: {
+  open: boolean;
+  hasPassword: boolean;
+  currentPassword: string;
+  newPassword: string;
+  confirmPassword: string;
+  visible: boolean;
+  busy: boolean;
+  feedback: AccountPasswordFeedback;
+  onCurrentPasswordChange: (value: string) => void;
+  onNewPasswordChange: (value: string) => void;
+  onConfirmPasswordChange: (value: string) => void;
+  onToggleVisible: () => void;
+  onClose: () => void;
+  onSubmit: () => void;
+}) {
+  if (!open) return null;
+
+  return (
+    <ModalPortal onClose={busy ? () => undefined : onClose} className="px-3 py-5">
+      <section
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="account-password-title"
+        onClick={(event) => event.stopPropagation()}
+        className="dashboard-panel-enter w-full max-w-[520px] overflow-hidden rounded-[30px] border border-slate-200 bg-white text-right shadow-[0_28px_80px_rgba(15,23,42,0.18)]"
+      >
+        <header className="flex items-start justify-between gap-4 border-b border-slate-100 p-5 sm:p-6">
+          <div className="flex min-w-0 items-start gap-3">
+            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-violet-50 text-violet-700">
+              <KeyRound className="h-5 w-5" />
+            </span>
+            <div className="min-w-0">
+              <h2 id="account-password-title" className="text-lg font-black text-slate-950">
+                {hasPassword ? "تغییر رمز عبور" : "تعیین رمز عبور"}
+              </h2>
+              <p className="mt-1 text-xs font-bold leading-6 text-slate-500">
+                {hasPassword
+                  ? "برای تغییر رمز، اول رمز فعلی را وارد کن. بعد از ذخیره، دستگاه‌های دیگر از حساب خارج می‌شوند."
+                  : "حداقل ۸ کاراکتر شامل حرف و عدد. با رمز جدید می‌توانی بدون کد یک‌بارمصرف هم وارد شوی."}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={busy}
+            className="grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-full text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 disabled:opacity-50"
+            aria-label="بستن فرم رمز عبور"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </header>
+
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            onSubmit();
+          }}
+          className="space-y-3 p-4 sm:p-5"
+        >
+          {hasPassword ? (
+            <PasswordFieldRow
+              id="account-password-current"
+              label="رمز فعلی"
+              value={currentPassword}
+              placeholder="رمز فعلی حساب"
+              autoComplete="current-password"
+              visible={visible}
+              onChange={onCurrentPasswordChange}
+              onToggleVisible={onToggleVisible}
+            />
+          ) : (
+            <p className="rounded-[20px] border border-violet-100 bg-violet-50/70 px-4 py-3 text-[11px] font-bold leading-6 text-violet-700">
+              این حساب تا امروز فقط با کد یک‌بارمصرف وارد شده و رمزی ندارد؛ برای همین رمز فعلی پرسیده نمی‌شود.
+            </p>
+          )}
+          <PasswordFieldRow
+            id="account-password-new"
+            label={hasPassword ? "رمز جدید" : "رمز عبور"}
+            value={newPassword}
+            placeholder="حداقل ۸ کاراکتر، شامل حرف و عدد"
+            autoComplete="new-password"
+            visible={visible}
+            onChange={onNewPasswordChange}
+            onToggleVisible={onToggleVisible}
+          />
+          <PasswordFieldRow
+            id="account-password-confirm"
+            label="تکرار رمز جدید"
+            value={confirmPassword}
+            placeholder="رمز جدید را دوباره وارد کن"
+            autoComplete="new-password"
+            visible={visible}
+            onChange={onConfirmPasswordChange}
+            onToggleVisible={onToggleVisible}
+          />
+
+          {feedback ? (
+            <p
+              role="alert"
+              className={cn(
+                "rounded-[20px] border px-4 py-3 text-[11px] font-bold leading-6",
+                feedback.type === "error"
+                  ? "border-rose-200 bg-rose-50 text-rose-700"
+                  : "border-emerald-200 bg-emerald-50 text-emerald-700",
+              )}
+            >
+              {feedback.text}
+            </p>
+          ) : null}
+
+          <div className="flex flex-col-reverse gap-2 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-between">
+            <Link
+              href="/auth/password/forgot"
+              className="text-[11px] font-black text-violet-700 underline-offset-4 hover:underline"
+            >
+              رمز فعلی را فراموش کرده‌ام
+            </Link>
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center">
+              <button
+                type="button"
+                onClick={onClose}
+                disabled={busy}
+                className="h-11 cursor-pointer rounded-2xl border border-slate-200 bg-white px-5 text-xs font-black text-slate-600 transition hover:bg-slate-50 disabled:opacity-50"
+              >
+                انصراف
+              </button>
+              <button
+                type="submit"
+                disabled={busy}
+                className="inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-2xl bg-violet-700 px-5 text-xs font-black text-white transition hover:bg-violet-800 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <ShieldCheck className="h-4 w-4" />}
+                {busy ? "در حال ذخیره" : hasPassword ? "ثبت رمز جدید" : "ثبت رمز عبور"}
+              </button>
+            </div>
+          </div>
+        </form>
+      </section>
+    </ModalPortal>
+  );
+}
+
 export default function AccountDashboardPanel() {
   const { user, refresh } = useCurrentUser();
   const [form, setForm] = useState({
@@ -1402,6 +1637,13 @@ export default function AccountDashboardPanel() {
   const [settlementAccountHolderDraft, setSettlementAccountHolderDraft] = useState("");
   const [settlementBusy, setSettlementBusy] = useState(false);
   const [sessionActionBusy, setSessionActionBusy] = useState(false);
+  const [passwordState, setPasswordState] = useState<AccountPasswordState>({ status: "loading", hasPassword: false, changedAt: null, note: "" });
+  const [passwordModalOpen, setPasswordModalOpen] = useState(false);
+  const [passwordBusy, setPasswordBusy] = useState(false);
+  const [passwordVisible, setPasswordVisible] = useState(false);
+  const [passwordFeedback, setPasswordFeedback] = useState<AccountPasswordFeedback>(null);
+  const [passwordForm, setPasswordForm] = useState({ current: "", next: "", confirm: "" });
+  const passwordStateUserRef = useRef<string | null>(null);
   const [sessionModalOpen, setSessionModalOpen] = useState(false);
   const [sessionsLoading, setSessionsLoading] = useState(false);
   const [activeSessions, setActiveSessions] = useState<AccountSession[]>([]);
@@ -1454,6 +1696,15 @@ export default function AccountDashboardPanel() {
               : "";
     setDevice(os ? `${browser} روی ${os}` : browser);
   }), []);
+
+  // وضعیت رمز عبور فقط وقتی تبِ «امنیت و احراز» باز می‌شود خوانده می‌شود تا
+  // هر بار باز شدن داشبورد یک کوئری اضافه به جدولِ اختیاریِ credential نزند.
+  useEffect(() => scheduleEffectTask(() => {
+    if (activeSettingsTab !== "security" || !user) return;
+    if (passwordStateUserRef.current === user.id) return;
+    passwordStateUserRef.current = user.id;
+    void loadPasswordState();
+  }), [activeSettingsTab, user]);
 
   useEffect(() => scheduleEffectTask(() => {
     if (!user) return;
@@ -1753,6 +2004,51 @@ export default function AccountDashboardPanel() {
     }
   }
 
+  async function loadPasswordState() {
+    try {
+      const response = await fetch("/api/me/security/password", { credentials: "include", cache: "no-store" });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || !payload.ok) {
+        setPasswordState({
+          status: "unavailable",
+          hasPassword: false,
+          changedAt: null,
+          note: typeof payload.message === "string" ? payload.message : "وضعیت رمز عبور دریافت نشد. کمی بعد دوباره تلاش کن.",
+        });
+        return;
+      }
+      setPasswordState({
+        status: payload.schemaReady === false ? "unavailable" : "ready",
+        hasPassword: Boolean(payload.hasPassword),
+        changedAt: typeof payload.changedAt === "string" ? payload.changedAt : null,
+        note: typeof payload.message === "string" ? payload.message : "",
+      });
+    } catch {
+      setPasswordState({
+        status: "unavailable",
+        hasPassword: false,
+        changedAt: null,
+        note: "وضعیت رمز عبور دریافت نشد. اتصال را بررسی کن.",
+      });
+    }
+  }
+
+  function openPasswordEditor() {
+    setPasswordForm({ current: "", next: "", confirm: "" });
+    setPasswordVisible(false);
+    setPasswordFeedback(null);
+    setPasswordModalOpen(true);
+    void loadPasswordState();
+  }
+
+  function closePasswordEditor() {
+    if (passwordBusy) return;
+    setPasswordModalOpen(false);
+    setPasswordForm({ current: "", next: "", confirm: "" });
+    setPasswordVisible(false);
+    setPasswordFeedback(null);
+  }
+
   function openSessionManager() {
     setSessionModalOpen(true);
     setSelectedSessionIds([]);
@@ -1797,6 +2093,57 @@ export default function AccountDashboardPanel() {
       });
     } finally {
       setSessionActionBusy(false);
+    }
+  }
+
+  async function submitPasswordChange() {
+    if (passwordBusy) return;
+    const requiresCurrent = passwordState.hasPassword;
+    if (requiresCurrent && !passwordForm.current) {
+      setPasswordFeedback({ type: "error", text: "رمز فعلی را وارد کن." });
+      return;
+    }
+    const validation = validatePasswordPolicy(passwordForm.next);
+    if (!validation.ok) {
+      setPasswordFeedback({ type: "error", text: validation.message });
+      return;
+    }
+    if (passwordForm.next.normalize("NFKC") !== passwordForm.confirm.normalize("NFKC")) {
+      setPasswordFeedback({ type: "error", text: "تکرار رمز عبور با رمز جدید یکسان نیست." });
+      return;
+    }
+
+    setPasswordBusy(true);
+    setPasswordFeedback(null);
+    try {
+      const response = await fetch("/api/me/security/password", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...(requiresCurrent ? { currentPassword: passwordForm.current } : {}),
+          password: passwordForm.next,
+          confirmPassword: passwordForm.confirm,
+        }),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || !payload.ok) {
+        setPasswordFeedback({ type: "error", text: typeof payload.message === "string" ? payload.message : "تغییر رمز عبور انجام نشد." });
+        return;
+      }
+      setPasswordModalOpen(false);
+      setPasswordForm({ current: "", next: "", confirm: "" });
+      setPasswordVisible(false);
+      showDashboardToast({
+        type: "success",
+        title: requiresCurrent ? "رمز عبور تغییر کرد" : "رمز عبور تعیین شد",
+        description: typeof payload.message === "string" ? payload.message : undefined,
+      });
+      await loadPasswordState();
+    } catch {
+      setPasswordFeedback({ type: "error", text: "ارتباط با سرور برقرار نشد. دوباره تلاش کن." });
+    } finally {
+      setPasswordBusy(false);
     }
   }
 
@@ -2146,6 +2493,18 @@ export default function AccountDashboardPanel() {
           : creatorVerification.state === "rejected"
             ? "ارسال دوباره"
             : "ارسال درخواست";
+  const passwordStatusLabel = passwordState.status === "loading"
+    ? "در حال بررسی"
+    : passwordState.status === "unavailable"
+      ? "در دسترس نیست"
+      : passwordState.hasPassword
+        ? "فعال"
+        : "تعیین‌نشده";
+  const passwordRowDescription = passwordState.status === "unavailable"
+    ? passwordState.note || "مدیریت رمز عبور موقتاً در دسترس نیست."
+    : passwordState.hasPassword
+      ? `رمز فعلی را وارد کن و رمز جدید بساز؛ دستگاه‌های دیگر خودکار از حساب خارج می‌شوند.${formatPasswordChangedAt(passwordState.changedAt)}`
+      : "این حساب فقط با کد یک‌بارمصرف وارد می‌شود. با تعیین رمز، ورود با ایمیل یا موبایل و رمز هم فعال می‌شود.";
   const trustItems = [
     {
       title: "تکمیل پروفایل",
@@ -2477,10 +2836,28 @@ export default function AccountDashboardPanel() {
           <div className="space-y-5">
           <SectionShell
             title="امنیت و احراز"
-            subtitle="احراز سازنده و دسترسی دستگاه‌های فعال را از اینجا مدیریت کن."
+            subtitle="رمز عبور، احراز سازنده و دسترسی دستگاه‌های فعال را از اینجا مدیریت کن."
             icon={LockKeyhole}
           >
             <div className="space-y-3">
+              <div id="account-password-card" className="space-y-2">
+                <SettingsActionRow
+                  title="رمز عبور"
+                  desc={passwordRowDescription}
+                  status={passwordStatusLabel}
+                  actionLabel={passwordState.hasPassword ? "تغییر رمز" : "تعیین رمز"}
+                  onAction={openPasswordEditor}
+                  busy={passwordState.status === "loading"}
+                  disabled={passwordState.status === "unavailable"}
+                  icon={KeyRound}
+                />
+                <p className="px-1 text-[11px] font-bold leading-6 text-slate-400">
+                  رمزت را فراموش کرده‌ای؟{" "}
+                  <Link href="/auth/password/forgot" className="font-black text-violet-700 underline-offset-4 hover:underline">
+                    بازیابی رمز عبور با کد پیامکی یا ایمیل
+                  </Link>
+                </p>
+              </div>
               <SettingsActionRow
                 title="احراز سازنده"
                 desc={creatorVerificationDescription}
@@ -2608,6 +2985,32 @@ export default function AccountDashboardPanel() {
           <RecentAccountActivityPanel />
         </div>
       ) : null}
+
+      <AccountPasswordModal
+        open={passwordModalOpen}
+        hasPassword={passwordState.hasPassword}
+        currentPassword={passwordForm.current}
+        newPassword={passwordForm.next}
+        confirmPassword={passwordForm.confirm}
+        visible={passwordVisible}
+        busy={passwordBusy}
+        feedback={passwordFeedback}
+        onCurrentPasswordChange={(value) => {
+          setPasswordForm((current) => ({ ...current, current: value }));
+          setPasswordFeedback(null);
+        }}
+        onNewPasswordChange={(value) => {
+          setPasswordForm((current) => ({ ...current, next: value }));
+          setPasswordFeedback(null);
+        }}
+        onConfirmPasswordChange={(value) => {
+          setPasswordForm((current) => ({ ...current, confirm: value }));
+          setPasswordFeedback(null);
+        }}
+        onToggleVisible={() => setPasswordVisible((value) => !value)}
+        onClose={closePasswordEditor}
+        onSubmit={() => void submitPasswordChange()}
+      />
 
       <ActiveSessionsModal
         open={sessionModalOpen}
