@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, CheckCircle2, Eye, EyeOff, Loader2, Mail, Phone } from "lucide-react";
 
 type RecoveryStep = "request" | "code" | "reset";
@@ -29,6 +29,7 @@ export default function PasswordRecoveryClient() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [devCode, setDevCode] = useState("");
+  const requestCodeInFlightRef = useRef(false);
 
   const channel = mode === "email" ? "email" : "sms";
 
@@ -37,10 +38,13 @@ export default function PasswordRecoveryClient() {
   }
 
   async function requestCode() {
+    if (requestCodeInFlightRef.current) return;
+
     if (!identifier.trim()) {
       setError(mode === "email" ? "ایمیل را وارد کن." : "شماره موبایل را وارد کن.");
       return;
     }
+    requestCodeInFlightRef.current = true;
     setLoading(true);
     setError("");
     try {
@@ -56,6 +60,7 @@ export default function PasswordRecoveryClient() {
     } catch (err) {
       setError(err instanceof Error ? err.message : "ارسال کد بازیابی انجام نشد.");
     } finally {
+      requestCodeInFlightRef.current = false;
       setLoading(false);
     }
   }

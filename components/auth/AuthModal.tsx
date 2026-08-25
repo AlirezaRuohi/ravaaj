@@ -127,6 +127,7 @@ export default function AuthModal({
   const [showPassword, setShowPassword] = useState(false);
 
   const otpRefs = useRef<Array<HTMLInputElement | null>>([]);
+  const requestOtpInFlightRef = useRef(false);
   const autoVerifyAvailableRef = useRef(false);
   const autoVerifyInFlightRef = useRef(false);
 
@@ -237,6 +238,8 @@ export default function AuthModal({
   if (!mounted || !shouldRender) return null;
 
   async function requestOtp() {
+    if (requestOtpInFlightRef.current) return;
+
     if (mode === "email") {
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/i.test(normalizedEmail)) {
         setError("ایمیل معتبر وارد کن؛ مثلاً name@example.com");
@@ -247,6 +250,7 @@ export default function AuthModal({
       return;
     }
 
+    requestOtpInFlightRef.current = true;
     setLoading(true);
     setError("");
 
@@ -282,7 +286,7 @@ export default function AuthModal({
         savePendingEmailCodeSession(SIGN_IN_EMAIL_CODE_SESSION_KEY, {
           email: normalizedEmail,
           expiresAt: now + expiresIn * 1_000,
-          resendAt: now + expiresIn * 1_000,
+          resendAt: now + 60_000,
           requestId: data.requestId,
         });
       } else {
@@ -291,6 +295,7 @@ export default function AuthModal({
     } catch (err) {
       setError(err instanceof Error ? err.message : "ارسال کد با خطا روبه‌رو شد.");
     } finally {
+      requestOtpInFlightRef.current = false;
       setLoading(false);
     }
   }

@@ -1,6 +1,12 @@
 import { NextResponse } from "next/server";
 import crypto from "crypto";
-import { createOtp, deleteOtp } from "@/lib/auth/otp";
+import {
+  blockOtpSend,
+  createOtp,
+  deleteOtp,
+  releaseOtpSend,
+  reserveOtpSend,
+} from "@/lib/auth/otp";
 import { validateAuthIdentity } from "@/lib/auth/identity";
 import { canExposeDevelopmentOtp, deliverOtp } from "@/lib/auth/delivery";
 import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
@@ -27,44 +33,94 @@ export async function POST(request: Request) {
       );
     }
 
-    const ipLimit = await consumeRateLimit({
-      namespace: "otp-request-ip",
-      identifier: getClientIp(request),
-      limit: 12,
-      windowSeconds: 15 * 60,
-    });
-    if (!ipLimit.allowed) return rateLimitResponse(ipLimit.retryAfter);
+    // Evaluate this before taking the distributed reservation so an unusual
+    // runtime/configuration failure cannot strand a reservation until TTL.
+    const exposeDevCode = canExposeDevelopmentOtp();
+    const reservation = await reserveOtpSend(result.identifier);
+    if (!reservation.acquired) {
+      if (reservation.reason === "blocked") {
+        // reserveOtpSend already renewed the deny window atomically while it
+        // checked the block, so there is no expiry gap before this response.
+        return rateLimitResponse(reservation.retryAfter, "درخواست‌های این شماره موقتاً مسدود شده است. کمی بعد دوباره تلاش کن.");
+      }
 
-    const identityLimit = await consumeRateLimit({
-      namespace: "otp-request-identity",
-      identifier: result.identifier,
-      limit: 5,
-      windowSeconds: 15 * 60,
-    });
-    if (!identityLimit.allowed) return rateLimitResponse(identityLimit.retryAfter);
-
-    const cooldown = await consumeRateLimit({
-      namespace: "otp-request-cooldown",
-      identifier: result.identifier,
-      limit: 1,
-      windowSeconds: 60,
-    });
-    if (!cooldown.allowed) {
-      return rateLimitResponse(cooldown.retryAfter, "برای ارسال دوباره کد، یک دقیقه صبر کن.");
+      const burstLimit = await consumeRateLimit({
+        namespace: "otp-request-cooldown-abuse",
+        identifier: result.identifier,
+        limit: 3,
+        windowSeconds: 60,
+      });
+      const retryAfter = !burstLimit.allowed
+        ? await blockOtpSend(result.identifier)
+        : reservation.retryAfter;
+      return rateLimitResponse(retryAfter, "ارسال کد موقتاً در حال انجام است. کمی بعد دوباره تلاش کن.");
     }
 
-    const { code, expiresIn } = await createOtp(result.identifier);
-    const exposeDevCode = canExposeDevelopmentOtp();
+    let code = "";
+    let expiresIn = 0;
+    let otpCreated = false;
+    let keepReservation = false;
 
     try {
+      // Only the reservation owner evaluates the normal request limits. Other
+      // members of the same burst are handled above, so they cannot exhaust
+      // the winner's IP/identity counters before the first OTP is delivered.
+      const ipLimit = await consumeRateLimit({
+        namespace: "otp-request-ip",
+        identifier: getClientIp(request),
+        limit: 12,
+        windowSeconds: 15 * 60,
+      });
+      // An abusive IP must not be able to globally block an arbitrary victim
+      // identity. The IP gets its own 429; only identity-specific abuse below
+      // creates the shared phone/email deny key.
+      if (!ipLimit.allowed) return rateLimitResponse(ipLimit.retryAfter);
+
+      const identityLimit = await consumeRateLimit({
+        namespace: "otp-request-identity",
+        identifier: result.identifier,
+        limit: 5,
+        windowSeconds: 15 * 60,
+      });
+      if (!identityLimit.allowed) {
+        const retryAfter = await blockOtpSend(result.identifier);
+        return rateLimitResponse(retryAfter);
+      }
+
+      const cooldown = await consumeRateLimit({
+        namespace: "otp-request-cooldown",
+        identifier: result.identifier,
+        limit: 1,
+        windowSeconds: 60,
+      });
+      if (!cooldown.allowed) {
+        const burstLimit = await consumeRateLimit({
+          namespace: "otp-request-cooldown-abuse",
+          identifier: result.identifier,
+          limit: 3,
+          windowSeconds: 60,
+        });
+        const retryAfter = !burstLimit.allowed
+          ? await blockOtpSend(result.identifier)
+          : cooldown.retryAfter;
+        return rateLimitResponse(retryAfter, "برای ارسال دوباره کد، یک دقیقه صبر کن.");
+      }
+
+      const created = await createOtp(result.identifier);
+      code = created.code;
+      expiresIn = created.expiresIn;
+      otpCreated = true;
       if (!exposeDevCode) await deliverOtp(result.channel, result.identifier, code);
+      keepReservation = true;
     } catch (error) {
-      await deleteOtp(result.identifier);
+      if (otpCreated) await deleteOtp(result.identifier);
       console.error("OTP delivery failed", error instanceof Error ? error.message : "unknown error");
       return NextResponse.json(
         { ok: false, message: "ارسال کد انجام نشد. لطفاً کمی بعد دوباره تلاش کن." },
         { status: 503 }
       );
+    } finally {
+      if (!keepReservation) await releaseOtpSend(result.identifier, reservation.token);
     }
 
     return NextResponse.json({

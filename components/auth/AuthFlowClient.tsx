@@ -164,6 +164,7 @@ export default function AuthFlowClient({ initialStep = "login", initialProfile, 
   const [resendIn, setResendIn] = useState(0);
   const [redirectTo] = useState(initialRedirectTarget);
   const otpInputRefs = useRef<Array<HTMLInputElement | null>>([]);
+  const requestOtpInFlightRef = useRef(false);
 
   useEffect(() => {
     if (!emailEnabled || initialStep !== "login") return;
@@ -193,12 +194,15 @@ export default function AuthFlowClient({ initialStep = "login", initialProfile, 
   const normalizedIdentifier = mode === "email" ? normalizeEmail(email) : normalizedPhone;
 
   async function requestOtp() {
+    if (requestOtpInFlightRef.current) return;
+
     const valid = mode === "email" ? validateEmail(email) : validatePhone(phone);
     if (!valid.ok) {
       setError(valid.message);
       return;
     }
     const identifier = "email" in valid ? valid.email : valid.phone;
+    requestOtpInFlightRef.current = true;
     setLoading(true);
     setError("");
     try {
@@ -233,6 +237,7 @@ export default function AuthFlowClient({ initialStep = "login", initialProfile, 
     } catch (err) {
       setError(err instanceof Error ? err.message : "ارسال کد با خطا روبه‌رو شد.");
     } finally {
+      requestOtpInFlightRef.current = false;
       setLoading(false);
     }
   }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Bell, BellOff, CheckCircle2, KeyRound, Loader2 } from "lucide-react";
 import { useCurrentUser } from "@/lib/hooks/useCurrentUser";
 import { validatePhone } from "@/lib/auth/phone";
@@ -23,6 +23,7 @@ export default function LaunchReminderButton({
   const [code, setCode] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const registerInFlightRef = useRef(false);
   const [cancelToken, setCancelToken] = useState(() => {
     if (typeof window === "undefined") return "";
     try { return localStorage.getItem(cancelStorageKey) || ""; } catch { return ""; }
@@ -60,6 +61,10 @@ export default function LaunchReminderButton({
   }, [user, key, storageKey, cancelStorageKey]);
 
   async function register(withPhone?: string, action: "request" | "verify" = "request") {
+    // State updates are asynchronous; guard the event handler itself so a
+    // double click/Enter key in the same tick cannot deliver duplicate OTPs.
+    if (registerInFlightRef.current) return;
+    registerInFlightRef.current = true;
     setLoading(true);
     setError("");
     try {
@@ -88,6 +93,7 @@ export default function LaunchReminderButton({
     } catch {
       setError("ثبت یادآوری ناموفق بود.");
     } finally {
+      registerInFlightRef.current = false;
       setLoading(false);
     }
   }

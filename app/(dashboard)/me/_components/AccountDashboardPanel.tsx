@@ -1382,6 +1382,7 @@ export default function AccountDashboardPanel() {
   const [emailCode, setEmailCode] = useState("");
   const [emailStep, setEmailStep] = useState<"idle" | "code">("idle");
   const [emailBusy, setEmailBusy] = useState(false);
+  const emailRequestInFlightRef = useRef(false);
   const [emailExpiresAt, setEmailExpiresAt] = useState<number | null>(null);
   const [emailResendAt, setEmailResendAt] = useState<number | null>(null);
   const [emailClock, setEmailClock] = useState(0);
@@ -1871,6 +1872,8 @@ export default function AccountDashboardPanel() {
   }
 
   async function requestEmailVerification() {
+    if (emailRequestInFlightRef.current) return;
+
     const normalizedEmail = emailDraft.trim().toLowerCase();
     setEmailFeedback(null);
     if (!normalizedEmail) {
@@ -1881,6 +1884,7 @@ export default function AccountDashboardPanel() {
       return;
     }
 
+    emailRequestInFlightRef.current = true;
     setEmailBusy(true);
     try {
       const res = await fetch("/api/auth/email/request", {
@@ -1941,6 +1945,7 @@ export default function AccountDashboardPanel() {
         description: feedback.message,
       });
     } finally {
+      emailRequestInFlightRef.current = false;
       setEmailBusy(false);
     }
   }

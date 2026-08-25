@@ -30,10 +30,25 @@ export async function consumeRateLimit({
   windowSeconds,
 }: RateLimitOptions): Promise<RateLimitResult> {
   const key = `rate:${namespace}:${safeKeyPart(identifier)}`;
-  const count = await redis.incr(key);
-  if (count === 1) await redis.expire(key, windowSeconds);
-
-  const ttl = await redis.ttl(key);
+  const result = (await redis.eval(
+    `
+      local count = redis.call('INCR', KEYS[1])
+      if count == 1 then redis.call('EXPIRE', KEYS[1], ARGV[1]) end
+      local ttl = redis.call('TTL', KEYS[1])
+      -- Repair legacy counters left without an expiry by the old two-command
+      -- implementation if the process died between INCR and EXPIRE.
+      if ttl < 0 then
+        redis.call('EXPIRE', KEYS[1], ARGV[1])
+        ttl = tonumber(ARGV[1])
+      end
+      return { count, ttl }
+    `,
+    1,
+    key,
+    Math.max(1, Math.floor(windowSeconds)),
+  )) as [number | string, number | string];
+  const count = Number(result?.[0] ?? 0);
+  const ttl = Number(result?.[1] ?? 0);
   return {
     allowed: count <= limit,
     remaining: Math.max(0, limit - count),
