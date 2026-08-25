@@ -143,14 +143,39 @@ export async function findAdminForAuth(where: { id: string } | { email: string }
   }
 }
 
+/** Keeps a rejected login diagnosable in the logs without exposing the address. */
+function maskAdminEmail(email: string) {
+  const [name = "", domain = ""] = email.split("@");
+  if (!name || !domain) return "***";
+  return `${name.slice(0, 2)}***@${domain}`;
+}
+
 export async function verifyAdminCredentials(email: string, password: string) {
-  const admin = await findAdminForAuth({ email: email.toLowerCase().trim() });
-  if (!admin || admin.status !== "active") return null;
+  const normalizedEmail = email.toLowerCase().trim();
+  const admin = await findAdminForAuth({ email: normalizedEmail });
+  // A rejected admin login answers one deliberately vague 401, which left the
+  // three very different causes indistinguishable in production. The reason
+  // belongs in the server log, never in the response.
+  if (!admin) {
+    console.warn("Admin login rejected", { reason: "account_not_found", email: maskAdminEmail(normalizedEmail) });
+    return null;
+  }
+  if (admin.status !== "active") {
+    console.warn("Admin login rejected", { reason: "account_not_active", adminId: admin.id, status: admin.status });
+    return null;
+  }
 
-  const ok = await bcrypt.compare(password, admin.passwordHash);
-  if (!ok) return null;
-
-  return admin;
+  // `validatePasswordPolicy` hashes the NFKC form of the submitted password, so
+  // a password containing a character NFKC rewrites (a pasted non-breaking
+  // space, a fullwidth or Arabic presentation form) could never be typed back:
+  // login used to compare the raw string only. Both forms are accepted, which
+  // also keeps hashes stored before that normalization existed valid.
+  const candidates = password === password.normalize("NFKC") ? [password] : [password, password.normalize("NFKC")];
+  for (const candidate of candidates) {
+    if (await bcrypt.compare(candidate, admin.passwordHash)) return admin;
+  }
+  console.warn("Admin login rejected", { reason: "password_mismatch", adminId: admin.id });
+  return null;
 }
 
 export async function createAdminSession(admin: {

@@ -5,6 +5,7 @@ import { redis } from "@/lib/redis";
 import { sessionSigningSecret } from "@/lib/security/runtime-secrets";
 import { validatePasswordPolicy } from "@/lib/auth/password-policy";
 import { isMissingFirstLoginColumn, revokeAllAdminSessions } from "@/lib/auth/admin-auth";
+import { forgetAdminSchemaCapabilities, readAdminSchemaCapabilities } from "@/lib/auth/admin-schema";
 
 const TTL_SECONDS = 10 * 60;
 const MAX_ATTEMPTS = 5;
@@ -70,6 +71,30 @@ export async function verifyAdminPasswordRecovery(email: string, code: string) {
   return { ok: false as const, message: "کد بازیابی منقضی شده یا معتبر نیست." };
 }
 
+/**
+ * Persists a new admin password hash on any schema state.
+ *
+ * Two details are load-bearing. The projection is pinned to `id`, because an
+ * unqualified `update()` makes Prisma put every model scalar in the RETURNING
+ * clause — Postgres then rejects the whole statement on a database that has not
+ * applied `admin_users.userId`/`mustChangePassword` yet, so the write was lost
+ * *after* the single-use recovery code had already been consumed and the admin
+ * stayed locked out. And `mustChangePassword` is dropped from the payload when
+ * the column is absent; the drift catch only remains as a backstop for a stale
+ * capability snapshot.
+ */
+async function persistAdminPasswordHash(adminId: string, passwordHash: string) {
+  const capabilities = await readAdminSchemaCapabilities();
+  const data = capabilities.firstLoginColumn ? { passwordHash, mustChangePassword: false } : { passwordHash };
+  try {
+    await prisma.adminUser.update({ where: { id: adminId }, data, select: { id: true } });
+  } catch (error) {
+    if (!isMissingFirstLoginColumn(error)) throw error;
+    forgetAdminSchemaCapabilities();
+    await prisma.adminUser.update({ where: { id: adminId }, data: { passwordHash }, select: { id: true } });
+  }
+}
+
 export async function changeCurrentAdminPassword(adminId: string, rawPassword: unknown) {
   const validation = validatePasswordPolicy(rawPassword);
   if (!validation.ok) return validation;
@@ -79,13 +104,7 @@ export async function changeCurrentAdminPassword(adminId: string, rawPassword: u
   if (await bcrypt.compare(validation.password, admin.passwordHash)) {
     return { ok: false as const, message: "رمز جدید نباید با رمز فعلی یکسان باشد." };
   }
-  const passwordHash = await bcrypt.hash(validation.password, 12);
-  try {
-    await prisma.adminUser.update({ where: { id: adminId }, data: { passwordHash, mustChangePassword: false } });
-  } catch (error) {
-    if (!isMissingFirstLoginColumn(error)) throw error;
-    await prisma.adminUser.update({ where: { id: adminId }, data: { passwordHash } });
-  }
+  await persistAdminPasswordHash(adminId, await bcrypt.hash(validation.password, 12));
   await revokeAllAdminSessions(adminId, "password_changed");
   return { ok: true as const };
 }
@@ -95,13 +114,7 @@ export async function resetAdminPassword(adminId: string, rawPassword: unknown) 
   if (!validation.ok) return validation;
   const admin = await prisma.adminUser.findUnique({ where: { id: adminId }, select: { id: true, status: true } });
   if (!admin || admin.status !== "active") return { ok: false as const, message: "حساب ادمین فعال نیست." };
-  const passwordHash = await bcrypt.hash(validation.password, 12);
-  try {
-    await prisma.adminUser.update({ where: { id: adminId }, data: { passwordHash, mustChangePassword: false } });
-  } catch (error) {
-    if (!isMissingFirstLoginColumn(error)) throw error;
-    await prisma.adminUser.update({ where: { id: adminId }, data: { passwordHash } });
-  }
+  await persistAdminPasswordHash(adminId, await bcrypt.hash(validation.password, 12));
   await revokeAllAdminSessions(adminId, "password_recovered");
   return { ok: true as const };
 }

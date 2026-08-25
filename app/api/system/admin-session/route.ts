@@ -115,6 +115,13 @@ export async function POST(request: Request) {
 
       const admin = await findAdminForAuth({ id: result.adminId });
       if (!admin || admin.status !== "active") {
+        // The challenge itself was valid, so this 401 means the account was
+        // removed or disabled between the two steps.
+        console.warn("Admin login rejected", {
+          reason: admin ? "account_not_active_at_mfa" : "account_missing_at_mfa",
+          adminId: result.adminId,
+          ...(admin ? { status: admin.status } : {}),
+        });
         return json({ message: "اطلاعات ورود معتبر نیست." }, { status: 401 });
       }
 

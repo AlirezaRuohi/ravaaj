@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createAdminPasswordRecovery, resetAdminPassword, verifyAdminPasswordRecovery } from "@/lib/auth/admin-password-recovery";
 import { deliverAdminPasswordRecoveryCode } from "@/lib/auth/delivery";
+import { isDatabaseSchemaDriftError } from "@/lib/db/schema-compat";
 import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
 
 const requestSchema = z.object({ action: z.literal("request"), email: z.string().trim().email().max(254) });
@@ -30,7 +31,24 @@ export async function POST(request: Request) {
   }
   const verification = await verifyAdminPasswordRecovery(resetBody.data.email, resetBody.data.code);
   if (!verification.ok) return NextResponse.json({ message: verification.message }, { status: 400 });
-  const result = await resetAdminPassword(verification.adminId, resetBody.data.password);
+  // The code is single-use and is already consumed at this point, so a failed
+  // write must be reported as such instead of escaping as an opaque 500 that
+  // looks like the reset succeeded.
+  let result: Awaited<ReturnType<typeof resetAdminPassword>>;
+  try {
+    result = await resetAdminPassword(verification.adminId, resetBody.data.password);
+  } catch (error) {
+    const drift = isDatabaseSchemaDriftError(error);
+    console.error("[admin:password-recovery] reset failed", { adminId: verification.adminId, drift, message: error instanceof Error ? error.message : String(error) });
+    return NextResponse.json(
+      {
+        message: drift
+          ? "بازنشانی رمز ادمین تا اعمال migration پایگاه‌داده ممکن نیست. لطفاً workflow «Release database» را اجرا کنید."
+          : "بازنشانی رمز انجام نشد. کد بازیابی مصرف شد؛ لطفاً کد جدید بگیرید و دوباره تلاش کنید.",
+      },
+      { status: drift ? 503 : 500 },
+    );
+  }
   if (!result.ok) return NextResponse.json({ message: result.message }, { status: 400 });
   return NextResponse.json({ ok: true, message: "رمز عبور بازنشانی شد. اکنون با رمز جدید وارد شوید.", redirectTo: "/system/admin-entry" });
 }
