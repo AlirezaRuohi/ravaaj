@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { WorkspaceType } from "@prisma/client";
 import { getSessionUserId } from "@/lib/auth/session";
 import { dbGetUserOverview } from "@/lib/data/overview";
-import { getActiveWorkspaceForUser } from "@/lib/workspaces/context";
+import { tryGetActiveWorkspaceForUser } from "@/lib/workspaces/context";
 
 export const dynamic = "force-dynamic";
 
@@ -27,10 +27,13 @@ export async function GET() {
   if (!userId) return NextResponse.json({ loggedIn: false });
 
   try {
-    const membership = await getActiveWorkspaceForUser(userId);
+    // Without the workspace tables the counters fall back to the legacy
+    // `creatorId`/`authorUserId` ownership `dbGetUserOverview` already supports,
+    // so the dashboard shows real numbers instead of an all-zero page.
+    const membership = await tryGetActiveWorkspaceForUser(userId);
     const data = await dbGetUserOverview(userId, {
-      workspaceId: membership.workspace.id,
-      includeLegacyUserOwned: membership.workspace.type === WorkspaceType.personal,
+      workspaceId: membership?.workspace.id ?? null,
+      includeLegacyUserOwned: !membership || membership.workspace.type === WorkspaceType.personal,
     });
     return NextResponse.json({ ...data, loggedIn: true }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {

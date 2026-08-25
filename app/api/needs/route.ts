@@ -4,7 +4,7 @@ import { listRankedNeeds } from "@/lib/data/ranking";
 import { getCurrentUser } from "@/lib/auth/session";
 import { getEntityStatesForSlugs, type InteractionState } from "@/lib/data/interactions";
 import { consumeRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
-import { getActiveWorkspaceForUser } from "@/lib/workspaces/context";
+import { getActiveWorkspaceForUser, tryGetActiveWorkspaceForUser } from "@/lib/workspaces/context";
 import { canManageWorkspaceContent } from "@/lib/workspaces/types";
 
 export const dynamic = "force-dynamic";
@@ -14,7 +14,10 @@ export async function GET(request: Request) {
     const url = new URL(request.url);
     const user = await getCurrentUser();
     const includeMine = url.searchParams.get("includeMine") === "1" && Boolean(user);
-    const activeMembership = user && includeMine ? await getActiveWorkspaceForUser(user.id) : null;
+    // The listing itself is drift-tolerant (`listNeedsWithSchemaCompatibility`),
+    // so a missing workspace table must only cost the "mine" enrichment — not the
+    // whole public list.
+    const activeMembership = user && includeMine ? await tryGetActiveWorkspaceForUser(user.id) : null;
     const [baseRows, activeWorkspaceRows] = await Promise.all([
       dbListNeeds({
         viewerUserId: user?.id,

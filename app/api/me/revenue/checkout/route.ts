@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { BillingCycle, PaymentPurpose, PromotionStatus, WorkspaceType } from "@prisma/client";
 import { getSessionUserId } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/prisma";
-import { getActiveWorkspaceForUser } from "@/lib/workspaces/context";
+import { getActiveWorkspaceForUser, withWorkspaceSchemaFallback, workspaceSchemaPendingResponse } from "@/lib/workspaces/context";
 import { canManageWorkspaceFinance } from "@/lib/workspaces/types";
 
 export const dynamic = "force-dynamic";
@@ -10,9 +10,13 @@ export const dynamic = "force-dynamic";
 export async function GET(request: Request) {
   const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ ok: false, message: "ابتدا وارد حساب شو." }, { status: 401 });
+  const search = new URL(request.url).searchParams;
+  return withWorkspaceSchemaFallback("me:revenue-checkout", () => resolveRevenueCheckout(userId, search), workspaceSchemaPendingResponse);
+}
+
+async function resolveRevenueCheckout(userId: string, search: URLSearchParams) {
   const membership = await getActiveWorkspaceForUser(userId);
   if (!canManageWorkspaceFinance(membership.role)) return NextResponse.json({ ok: false, message: "در این حساب دسترسی مالی نداری." }, { status: 403 });
-  const search = new URL(request.url).searchParams;
   const purpose = search.get("purpose")?.trim() ?? "";
 
   if (purpose === PaymentPurpose.promotion_purchase) {

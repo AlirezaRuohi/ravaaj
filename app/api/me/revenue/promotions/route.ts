@@ -3,7 +3,7 @@ import { PromotionStatus, WorkspaceType } from "@prisma/client";
 import { getSessionUserId } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/prisma";
 import { authenticatedWriteRateLimit } from "@/lib/security/rate-limit";
-import { getActiveWorkspaceForUser } from "@/lib/workspaces/context";
+import { getActiveWorkspaceForUser, withWorkspaceSchemaFallback, workspaceSchemaPendingResponse } from "@/lib/workspaces/context";
 import { canManageWorkspaceFinance } from "@/lib/workspaces/types";
 
 export const dynamic = "force-dynamic";
@@ -11,6 +11,10 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ ok: false, message: "ابتدا وارد حساب شو." }, { status: 401 });
+  return withWorkspaceSchemaFallback("me:revenue-promotions", () => listPromotions(userId), workspaceSchemaPendingResponse);
+}
+
+async function listPromotions(userId: string) {
   const membership = await getActiveWorkspaceForUser(userId);
   const [packages, products, orders] = await Promise.all([
     prisma.promotionPackage.findMany({ orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] }),
@@ -50,12 +54,20 @@ export async function POST(request: Request) {
   if (!userId) return NextResponse.json({ ok: false, message: "ابتدا وارد حساب شو." }, { status: 401 });
   const limited = await authenticatedWriteRateLimit("promotion-order", userId, { limit: 20, windowSeconds: 60 * 60 });
   if (limited) return limited;
-  const membership = await getActiveWorkspaceForUser(userId);
-  if (!canManageWorkspaceFinance(membership.role)) return NextResponse.json({ ok: false, message: "در این حساب دسترسی مالی نداری." }, { status: 403 });
-
   const body = await request.json().catch(() => ({})) as { productId?: string; packageKey?: string };
   const packageKey = String(body.packageKey ?? "").trim().toLowerCase();
   const productId = String(body.productId ?? "").trim();
+  return withWorkspaceSchemaFallback(
+    "me:revenue-promotions",
+    () => createPromotionOrder({ userId, packageKey, productId }),
+    workspaceSchemaPendingResponse,
+  );
+}
+
+async function createPromotionOrder({ userId, packageKey, productId }: { userId: string; packageKey: string; productId: string }) {
+  const membership = await getActiveWorkspaceForUser(userId);
+  if (!canManageWorkspaceFinance(membership.role)) return NextResponse.json({ ok: false, message: "در این حساب دسترسی مالی نداری." }, { status: 403 });
+
   const [promotionPackage, product] = await Promise.all([
     prisma.promotionPackage.findUnique({ where: { key: packageKey } }),
     prisma.product.findUnique({ where: { id: productId }, select: { id: true, ownerWorkspaceId: true, creatorId: true, title: true } }),

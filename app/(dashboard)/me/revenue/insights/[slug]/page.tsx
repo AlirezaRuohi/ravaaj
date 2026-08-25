@@ -5,7 +5,7 @@ import { ArrowRight, BarChart3, LockKeyhole } from "lucide-react";
 import { PaymentStatus, WorkspaceType } from "@prisma/client";
 import { getSessionUserId } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/prisma";
-import { getActiveWorkspaceForUser } from "@/lib/workspaces/context";
+import { tryGetActiveWorkspaceForUser } from "@/lib/workspaces/context";
 
 export const dynamic = "force-dynamic";
 
@@ -33,8 +33,11 @@ function renderValue(value: unknown): ReactNode {
 export default async function InsightReportPage({ params }: Props) {
   const userId = await getSessionUserId();
   if (!userId) redirect("/auth?next=/me/revenue");
-  const membership = await getActiveWorkspaceForUser(userId);
-  if (membership.workspace.type !== WorkspaceType.organization) redirect("/me/revenue?view=insights");
+  // A purchased B2B report cannot exist before the revenue migration runs, so a
+  // missing workspace table means "back to the centre" (which shows the pending
+  // notice) rather than a crashed page.
+  const membership = await tryGetActiveWorkspaceForUser(userId);
+  if (!membership || membership.workspace.type !== WorkspaceType.organization) redirect("/me/revenue?view=insights");
 
   const slug = (await params).slug.trim();
   const report = await prisma.b2BInsightProduct.findUnique({ where: { slug } });

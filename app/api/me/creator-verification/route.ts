@@ -3,7 +3,11 @@ import { Prisma, WorkspaceType } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { getSessionUserId } from "@/lib/auth/session";
 import { authenticatedWriteRateLimit } from "@/lib/security/rate-limit";
-import { getActiveWorkspaceForUser } from "@/lib/workspaces/context";
+import {
+  getActiveWorkspaceForUser,
+  withWorkspaceSchemaFallback,
+  WORKSPACE_SCHEMA_PENDING_CODE,
+} from "@/lib/workspaces/context";
 import { canManageWorkspaceContent } from "@/lib/workspaces/types";
 
 export const dynamic = "force-dynamic";
@@ -58,18 +62,72 @@ async function verificationSnapshot(userId: string) {
   return { user, workspace, membership, creator, state: normalizeVerificationState(creator), missing };
 }
 
+/**
+ * Same question answered without the workspace tables. A personal account's
+ * verification has always lived on `creators.userId`, so the settings card can
+ * still show the real state — and still accept a submission — while the
+ * workspace migration is pending, instead of pretending nothing was ever sent.
+ */
+async function legacyVerificationSnapshot(userId: string) {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { name: true, username: true, city: true, emailVerifiedAt: true, phoneVerifiedAt: true },
+  });
+  if (!user) return null;
+  const creator = await prisma.creator.findUnique({
+    where: { userId },
+    select: { status: true, verification: true, updatedAt: true },
+  });
+  const missing: string[] = [];
+  if (!user.phoneVerifiedAt) missing.push("تأیید شماره موبایل");
+  if (!user.emailVerifiedAt) missing.push("تأیید ایمیل");
+  if (!user.name?.trim()) missing.push("نام");
+  if (!user.city?.trim()) missing.push("استان و شهر");
+  return { user, creator, state: normalizeVerificationState(creator), missing };
+}
+
 export async function GET() {
   const userId = await getSessionUserId();
   if (!userId) return privateJson({ ok: false, message: "ابتدا وارد حساب شو." }, { status: 401 });
-  const snapshot = await verificationSnapshot(userId);
-  if (!snapshot) return privateJson({ ok: false, message: "حساب پیدا نشد." }, { status: 404 });
-  return privateJson({
-    ok: true,
-    workspace: { id: snapshot.workspace.id, displayName: snapshot.workspace.displayName, type: snapshot.workspace.type },
-    state: snapshot.state,
-    missing: snapshot.missing,
-    updatedAt: snapshot.creator?.updatedAt?.toISOString() ?? null,
+  return withWorkspaceSchemaFallback("me:creator-verification", async () => {
+    const snapshot = await verificationSnapshot(userId);
+    if (!snapshot) return privateJson({ ok: false, message: "حساب پیدا نشد." }, { status: 404 });
+    return privateJson({
+      ok: true,
+      workspace: { id: snapshot.workspace.id, displayName: snapshot.workspace.displayName, type: snapshot.workspace.type },
+      state: snapshot.state,
+      missing: snapshot.missing,
+      updatedAt: snapshot.creator?.updatedAt?.toISOString() ?? null,
+    });
+  }, async () => {
+    const legacy = await legacyVerificationSnapshot(userId);
+    if (!legacy) return privateJson({ ok: false, message: "حساب پیدا نشد." }, { status: 404 });
+    return privateJson({
+      ok: true,
+      workspace: null,
+      state: legacy.state,
+      missing: legacy.missing,
+      updatedAt: legacy.creator?.updatedAt?.toISOString() ?? null,
+      degraded: true,
+      code: WORKSPACE_SCHEMA_PENDING_CODE,
+    });
   });
+}
+
+/** Replies that do not depend on which ownership model answered the request. */
+function verificationGuardResponse(state: VerificationState, missing: string[]) {
+  if (state === "verified") return privateJson({ ok: true, state: "verified", missing: [], message: "احراز این حساب قبلاً تأیید شده است." });
+  if (state === "pending") return privateJson({ ok: true, state: "pending", missing: [], message: "درخواست احراز این حساب در حال بررسی است." });
+  if (missing.length) {
+    return privateJson({
+      ok: false,
+      code: "PROFILE_REQUIREMENTS_MISSING",
+      title: "اطلاعات حساب کامل نیست",
+      message: `برای ارسال درخواست، این موارد را کامل کن: ${missing.join("، ")}.`,
+      missing,
+    }, { status: 409 });
+  }
+  return null;
 }
 
 export async function POST() {
@@ -78,22 +136,21 @@ export async function POST() {
   const limited = await authenticatedWriteRateLimit("creator-verification", userId, { limit: 5 });
   if (limited) return limited;
 
+  return withWorkspaceSchemaFallback(
+    "me:creator-verification",
+    () => submitWorkspaceVerification(userId),
+    () => submitLegacyVerification(userId),
+  );
+}
+
+async function submitWorkspaceVerification(userId: string) {
   const snapshot = await verificationSnapshot(userId);
   if (!snapshot) return privateJson({ ok: false, message: "حساب پیدا نشد." }, { status: 404 });
   if (!canManageWorkspaceContent(snapshot.membership.role)) {
     return privateJson({ ok: false, message: "در این حساب اجازه ارسال درخواست احراز نداری." }, { status: 403 });
   }
-  if (snapshot.state === "verified") return privateJson({ ok: true, state: "verified", missing: [], message: "احراز این حساب قبلاً تأیید شده است." });
-  if (snapshot.state === "pending") return privateJson({ ok: true, state: "pending", missing: [], message: "درخواست احراز این حساب در حال بررسی است." });
-  if (snapshot.missing.length) {
-    return privateJson({
-      ok: false,
-      code: "PROFILE_REQUIREMENTS_MISSING",
-      title: "اطلاعات حساب کامل نیست",
-      message: `برای ارسال درخواست، این موارد را کامل کن: ${snapshot.missing.join("، ")}.`,
-      missing: snapshot.missing,
-    }, { status: 409 });
-  }
+  const guard = verificationGuardResponse(snapshot.state, snapshot.missing);
+  if (guard) return guard;
 
   const brandName = snapshot.workspace.displayName.trim() || snapshot.user.name?.trim() || snapshot.user.username?.trim() || "حساب رواج";
   const metadata = {
@@ -126,4 +183,32 @@ export async function POST() {
   });
 
   return privateJson({ ok: true, state: "pending", missing: [], message: "درخواست احراز این حساب برای بررسی ارسال شد." });
+}
+
+/**
+ * The pre-workspace shape of the same write: one `creators` row keyed by
+ * `userId`, with `workspaceId` left null. The workspace migration adopts exactly
+ * those rows (`workspaceId = 'ws_personal_' || userId`), so a request sent
+ * during the migration window is not lost once the tables land.
+ */
+async function submitLegacyVerification(userId: string) {
+  const legacy = await legacyVerificationSnapshot(userId);
+  if (!legacy) return privateJson({ ok: false, message: "حساب پیدا نشد." }, { status: 404 });
+  const guard = verificationGuardResponse(legacy.state, legacy.missing);
+  if (guard) return guard;
+
+  const brandName = legacy.user.name?.trim() || legacy.user.username?.trim() || "حساب رواج";
+  await prisma.creator.upsert({
+    where: { userId },
+    create: { userId, brandName, status: "pending_review", verification: "pending" },
+    update: { brandName, status: "pending_review", verification: "pending" },
+  });
+  return privateJson({
+    ok: true,
+    state: "pending",
+    missing: [],
+    degraded: true,
+    code: WORKSPACE_SCHEMA_PENDING_CODE,
+    message: "درخواست احراز این حساب برای بررسی ارسال شد.",
+  });
 }

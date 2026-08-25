@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { SubscriptionStatus } from "@prisma/client";
 import { getSessionUserId } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/prisma";
-import { getActiveWorkspaceForUser } from "@/lib/workspaces/context";
+import { getActiveWorkspaceForUser, withWorkspaceSchemaFallback, workspaceSchemaPendingResponse } from "@/lib/workspaces/context";
 import { canManageWorkspaceFinance } from "@/lib/workspaces/types";
 
 export const dynamic = "force-dynamic";
@@ -10,6 +10,10 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ ok: false, message: "ابتدا وارد حساب شو." }, { status: 401 });
+  return withWorkspaceSchemaFallback("me:revenue-subscriptions", () => listSubscriptions(userId), workspaceSchemaPendingResponse);
+}
+
+async function listSubscriptions(userId: string) {
   const membership = await getActiveWorkspaceForUser(userId);
   const [plans, current] = await Promise.all([
     prisma.plan.findMany({ orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] }),
@@ -32,14 +36,22 @@ export async function GET() {
 export async function PATCH(request: Request) {
   const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ ok: false, message: "ابتدا وارد حساب شو." }, { status: 401 });
-  const membership = await getActiveWorkspaceForUser(userId);
-  if (!canManageWorkspaceFinance(membership.role)) {
-    return NextResponse.json({ ok: false, message: "در این حساب دسترسی مالی نداری." }, { status: 403 });
-  }
   const body = await request.json().catch(() => ({})) as { action?: string };
   const action = String(body.action ?? "").trim();
   if (action !== "cancel" && action !== "resume") {
     return NextResponse.json({ ok: false, message: "عملیات اشتراک معتبر نیست." }, { status: 400 });
+  }
+  return withWorkspaceSchemaFallback(
+    "me:revenue-subscriptions",
+    () => updateSubscriptionRenewal({ userId, action }),
+    workspaceSchemaPendingResponse,
+  );
+}
+
+async function updateSubscriptionRenewal({ userId, action }: { userId: string; action: "cancel" | "resume" }) {
+  const membership = await getActiveWorkspaceForUser(userId);
+  if (!canManageWorkspaceFinance(membership.role)) {
+    return NextResponse.json({ ok: false, message: "در این حساب دسترسی مالی نداری." }, { status: 403 });
   }
   const current = await prisma.subscription.findFirst({
     where: {

@@ -2,19 +2,23 @@ import { NextResponse } from "next/server";
 import { PaymentStatus, WorkspaceType } from "@prisma/client";
 import { getSessionUserId } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/prisma";
-import { getActiveWorkspaceForUser } from "@/lib/workspaces/context";
+import { getActiveWorkspaceForUser, withWorkspaceSchemaFallback, workspaceSchemaPendingResponse } from "@/lib/workspaces/context";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(_request: Request, { params }: { params: Promise<{ slug: string }> }) {
   const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ ok: false, message: "ابتدا وارد حساب شو." }, { status: 401 });
+  const slug = (await params).slug.trim();
+  return withWorkspaceSchemaFallback("me:revenue-insight", () => readInsightReport(userId, slug), workspaceSchemaPendingResponse);
+}
+
+async function readInsightReport(userId: string, slug: string) {
   const membership = await getActiveWorkspaceForUser(userId);
   if (membership.workspace.type !== WorkspaceType.organization) {
     return NextResponse.json({ ok: false, message: "بینش‌های تجاری فقط در Workspace کسب‌وکار قابل مشاهده‌اند." }, { status: 403 });
   }
 
-  const slug = (await params).slug.trim();
   const product = await prisma.b2BInsightProduct.findUnique({ where: { slug } });
   if (!product || product.status !== "published") return NextResponse.json({ ok: false, message: "گزارش پیدا نشد." }, { status: 404 });
 

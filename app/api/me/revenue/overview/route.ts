@@ -2,13 +2,17 @@ import { NextResponse } from "next/server";
 import { PaymentPurpose, PaymentStatus, SubscriptionStatus, WorkspaceType } from "@prisma/client";
 import { getSessionUserId } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/prisma";
-import { getActiveWorkspaceForUser } from "@/lib/workspaces/context";
+import { getActiveWorkspaceForUser, withWorkspaceSchemaFallback, workspaceSchemaPendingResponse } from "@/lib/workspaces/context";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
   const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ ok: false, message: "ابتدا وارد حساب شو." }, { status: 401 });
+  return withWorkspaceSchemaFallback("me:revenue-overview", () => revenueOverview(userId), workspaceSchemaPendingResponse);
+}
+
+async function revenueOverview(userId: string) {
   const membership = await getActiveWorkspaceForUser(userId);
   const workspaceId = membership.workspace.id;
 
