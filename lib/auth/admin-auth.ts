@@ -3,6 +3,8 @@ import bcrypt from "bcryptjs";
 import { cookies } from "next/headers";
 import { redis } from "@/lib/redis";
 import { prisma } from "@/lib/db/prisma";
+import { isDatabaseSchemaDriftError } from "@/lib/db/schema-compat";
+import { forgetAdminSchemaCapabilities, readAdminSchemaCapabilities } from "@/lib/auth/admin-schema";
 import {
   runAdminSessionSideEffects,
   type AdminSessionSideEffectStage,
@@ -64,9 +66,11 @@ const legacyAdminAuthSelect = {
 } as const;
 
 export function isMissingFirstLoginColumn(error: unknown) {
-  return typeof error === "object" && error !== null &&
-    (("code" in error && (error as { code?: string }).code === "P2022") ||
-      ("message" in error && String((error as { message?: unknown }).message).includes("mustChangePassword")));
+  if (typeof error !== "object" || error === null) return false;
+  const message = "message" in error ? String((error as { message?: unknown }).message ?? "") : "";
+  // Must stay specific: a bare `code === "P2022"` check also matches the
+  // missing `userId` column and used to send callers down the wrong fallback.
+  return message.includes("mustChangePassword") && isDatabaseSchemaDriftError(error);
 }
 
 export function isMissingAdminLinkColumn(error: unknown) {
@@ -124,10 +128,16 @@ async function cleanupCachedAdminSession(id: string, adminId: string) {
 }
 
 export async function findAdminForAuth(where: { id: string } | { email: string }) {
+  const capabilities = await readAdminSchemaCapabilities();
+  if (!capabilities.firstLoginColumn) {
+    const legacy = await prisma.adminUser.findUnique({ where, select: legacyAdminAuthSelect });
+    return legacy ? { ...legacy, mustChangePassword: false } : null;
+  }
   try {
     return await prisma.adminUser.findUnique({ where, select: adminAuthSelect });
   } catch (error) {
     if (!isMissingFirstLoginColumn(error)) throw error;
+    forgetAdminSchemaCapabilities();
     const legacy = await prisma.adminUser.findUnique({ where, select: legacyAdminAuthSelect });
     return legacy ? { ...legacy, mustChangePassword: false } : null;
   }

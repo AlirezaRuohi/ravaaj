@@ -1,6 +1,7 @@
 import bcrypt from "bcryptjs";
 import { NextResponse } from "next/server";
 import { getAdminSession, isMissingAdminLinkColumn, isMissingFirstLoginColumn } from "@/lib/auth/admin-auth";
+import { forgetAdminSchemaCapabilities, readAdminSchemaCapabilities, type AdminSchemaCapabilities } from "@/lib/auth/admin-schema";
 import { isSuperAdmin } from "@/lib/auth/admin-rbac";
 import { prisma } from "@/lib/db/prisma";
 import { validatePasswordPolicy } from "@/lib/auth/password-policy";
@@ -26,36 +27,45 @@ const adminMutationLegacySelect = {
   status: true, mfaEnabled: true, lastSeenAt: true, createdAt: true,
 } as const;
 
+// Columns the database does not have yet are dropped from both the projection
+// and the write payload; `safeAdmin` restores their defaults in the response.
+function mutationSelectFor(capabilities: AdminSchemaCapabilities): typeof adminMutationSelect {
+  if (!capabilities.linkedUserColumn) return adminMutationLegacySelect as unknown as typeof adminMutationSelect;
+  if (!capabilities.firstLoginColumn) return adminMutationWithoutFirstLoginSelect as unknown as typeof adminMutationSelect;
+  return adminMutationSelect;
+}
+
+function isAdminColumnDrift(error: unknown) {
+  return isMissingFirstLoginColumn(error) || isMissingAdminLinkColumn(error);
+}
+
 async function findAdminForMutation(id: string) {
+  const capabilities = await readAdminSchemaCapabilities();
   try {
-    return await prisma.adminUser.findUnique({ where: { id }, select: adminMutationSelect });
+    return await prisma.adminUser.findUnique({ where: { id }, select: mutationSelectFor(capabilities) });
   } catch (error) {
-    if (!isMissingFirstLoginColumn(error)) throw error;
-    try {
-      return await prisma.adminUser.findUnique({ where: { id }, select: adminMutationWithoutFirstLoginSelect });
-    } catch (secondError) {
-      if (!isMissingAdminLinkColumn(secondError)) throw secondError;
-      const legacy = await prisma.adminUser.findUnique({ where: { id }, select: adminMutationLegacySelect });
-      return legacy ? { ...legacy, userId: null, mustChangePassword: false } : null;
-    }
+    if (!isAdminColumnDrift(error)) throw error;
+    forgetAdminSchemaCapabilities();
+    const legacy = await prisma.adminUser.findUnique({ where: { id }, select: adminMutationLegacySelect });
+    return legacy ? { ...legacy, userId: null as string | null, mustChangePassword: false } : null;
   }
 }
 
 async function updateAdminForMutation(id: string, data: Record<string, unknown>) {
+  const capabilities = await readAdminSchemaCapabilities();
+  const payload = { ...data };
+  if (!capabilities.firstLoginColumn) delete payload.mustChangePassword;
+  if (!capabilities.linkedUserColumn) delete payload.userId;
   try {
-    return await prisma.adminUser.update({ where: { id }, data: data as never, select: adminMutationSelect });
+    return await prisma.adminUser.update({ where: { id }, data: payload as never, select: mutationSelectFor(capabilities) });
   } catch (error) {
-    if (!isMissingFirstLoginColumn(error)) throw error;
-    const withoutFirstLogin = { ...data };
-    delete withoutFirstLogin.mustChangePassword;
-    try {
-      return await prisma.adminUser.update({ where: { id }, data: withoutFirstLogin as never, select: adminMutationWithoutFirstLoginSelect });
-    } catch (secondError) {
-      if (!isMissingAdminLinkColumn(secondError)) throw secondError;
-      delete withoutFirstLogin.userId;
-      const legacy = await prisma.adminUser.update({ where: { id }, data: withoutFirstLogin as never, select: adminMutationLegacySelect });
-      return { ...legacy, userId: null, mustChangePassword: false };
-    }
+    if (!isAdminColumnDrift(error)) throw error;
+    forgetAdminSchemaCapabilities();
+    const legacyPayload = { ...payload };
+    delete legacyPayload.mustChangePassword;
+    delete legacyPayload.userId;
+    const legacy = await prisma.adminUser.update({ where: { id }, data: legacyPayload as never, select: adminMutationLegacySelect });
+    return { ...legacy, userId: null as string | null, mustChangePassword: false };
   }
 }
 

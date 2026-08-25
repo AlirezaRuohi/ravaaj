@@ -12,6 +12,10 @@ import {
 
 type Entry = { value: string; expiresAt: number | null };
 
+// Next.js types `process.env.NODE_ENV` as read-only, so the delivery-path
+// overrides below go through a mutable view of the same object.
+const env = process.env as Record<string, string | undefined>;
+
 /**
  * The OTP primitives only need a handful of Redis commands. Keeping this
  * fake local makes the concurrency tests deterministic and independent of a
@@ -237,7 +241,11 @@ test("a block is renewed atomically even during its final subsecond", async () =
 
 test("request-otp sends once and blocks a concurrent abuse burst", async () => {
   const previousExposeDevOtp = process.env.AUTH_EXPOSE_DEV_OTP;
+  const previousNodeEnv = process.env.NODE_ENV;
   process.env.AUTH_EXPOSE_DEV_OTP = "true";
+  // Vercel runs the unit suite during a production build. Keep this test on
+  // the explicit development delivery path so it never calls SMS.ir.
+  env.NODE_ENV = "test";
   try {
     const request = () => requestOtp(new Request("http://localhost/api/auth/request-otp", {
       method: "POST",
@@ -273,12 +281,16 @@ test("request-otp sends once and blocks a concurrent abuse burst", async () => {
   } finally {
     if (previousExposeDevOtp === undefined) delete process.env.AUTH_EXPOSE_DEV_OTP;
     else process.env.AUTH_EXPOSE_DEV_OTP = previousExposeDevOtp;
+    if (previousNodeEnv === undefined) delete env.NODE_ENV;
+    else env.NODE_ENV = previousNodeEnv;
   }
 });
 
 test("an exhausted IP limit does not globally block a victim identity", async () => {
   const previousExposeDevOtp = process.env.AUTH_EXPOSE_DEV_OTP;
+  const previousNodeEnv = process.env.NODE_ENV;
   process.env.AUTH_EXPOSE_DEV_OTP = "true";
+  env.NODE_ENV = "test";
   try {
     const request = (identifier: string) => requestOtp(new Request("http://localhost/api/auth/request-otp", {
       method: "POST",
@@ -298,5 +310,7 @@ test("an exhausted IP limit does not globally block a victim identity", async ()
   } finally {
     if (previousExposeDevOtp === undefined) delete process.env.AUTH_EXPOSE_DEV_OTP;
     else process.env.AUTH_EXPOSE_DEV_OTP = previousExposeDevOtp;
+    if (previousNodeEnv === undefined) delete env.NODE_ENV;
+    else env.NODE_ENV = previousNodeEnv;
   }
 });

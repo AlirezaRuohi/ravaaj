@@ -17,6 +17,89 @@ type CandidateKind = "products" | "ideas" | "campaigns";
 type CandidateRow = { kind: CandidateKind; id: string };
 type CandidateTotalRow = { kind: CandidateKind; count: number };
 
+// Public search must remain readable while additive workspace migrations roll
+// out. Prisma's implicit scalar selection would also request newly introduced
+// ownership columns (for example ownerWorkspaceId/createdByUserId), causing the
+// whole search page to fail against the immediately previous schema. Keep the
+// hydration contract explicit and limited to fields that search actually uses.
+const publicSearchProductSelect = {
+  id: true,
+  slug: true,
+  title: true,
+  tagline: true,
+  description: true,
+  category: true,
+  kind: true,
+  stage: true,
+  priceType: true,
+  priceLabel: true,
+  priceAmount: true,
+  demoUrl: true,
+  coverImage: true,
+  gallery: true,
+  tags: true,
+  viewCount: true,
+  reactionCount: true,
+  saveCount: true,
+  followCount: true,
+  creatorName: true,
+  metadata: true,
+  publishedAt: true,
+  createdAt: true,
+  creator: { select: { creator: { select: { status: true, verification: true } } } },
+  _count: { select: { discussions: true } },
+} satisfies Prisma.ProductSelect;
+
+const publicSearchNeedSelect = {
+  id: true,
+  slug: true,
+  title: true,
+  description: true,
+  category: true,
+  audience: true,
+  currentSolution: true,
+  stage: true,
+  problem: true,
+  solution: true,
+  demoUrl: true,
+  readinessScore: true,
+  wantsCount: true,
+  testersCount: true,
+  willingToPayCount: true,
+  followerCount: true,
+  collectedAmount: true,
+  metadata: true,
+  publishedAt: true,
+  createdAt: true,
+  author: { select: { creator: { select: { status: true, verification: true } } } },
+  _count: { select: { discussions: true } },
+} satisfies Prisma.NeedSelect;
+
+const publicSearchCampaignSelect = {
+  id: true,
+  slug: true,
+  title: true,
+  summary: true,
+  description: true,
+  type: true,
+  lifecycleStatus: true,
+  targetAmount: true,
+  currentAmount: true,
+  supporterCount: true,
+  deliveryDate: true,
+  metadata: true,
+  publishedAt: true,
+  createdAt: true,
+  creator: { select: { creator: { select: { status: true, verification: true, trustLevel: true } } } },
+  product: { select: { coverImage: true, gallery: true, metadata: true, category: true } },
+  need: { select: { category: true } },
+  mediaItems: {
+    orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+    select: { role: true, type: true, url: true, posterUrl: true },
+  },
+  _count: { select: { discussions: true } },
+} satisfies Prisma.CampaignSelect;
+
 export type PublicSearchOptions = SearchParamsShape & { page?: number; pageSize?: number };
 
 export type PublicSearchPage = {
@@ -479,24 +562,15 @@ async function hydrateCandidates(candidates: CandidateRow[]): Promise<Searchable
   const [products, needs, campaigns] = await Promise.all([
     prisma.product.findMany({
       where: { id: { in: productIds }, status: { in: PUBLIC_REVIEW_STATUSES } },
-      include: { creator: { select: { creator: { select: { status: true, verification: true } } } }, _count: { select: { discussions: true } } },
+      select: publicSearchProductSelect,
     }),
     prisma.need.findMany({
       where: { id: { in: needIds }, status: { in: PUBLIC_REVIEW_STATUSES } },
-      include: { author: { select: { creator: { select: { status: true, verification: true } } } }, _count: { select: { discussions: true } } },
+      select: publicSearchNeedSelect,
     }),
     prisma.campaign.findMany({
       where: { id: { in: campaignIds }, status: { in: PUBLIC_REVIEW_STATUSES } },
-      include: {
-        creator: { select: { creator: { select: { status: true, verification: true, trustLevel: true } } } },
-        product: { select: { coverImage: true, gallery: true, metadata: true, category: true } },
-        need: { select: { category: true } },
-        mediaItems: {
-          orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
-          select: { role: true, type: true, url: true, posterUrl: true },
-        },
-        _count: { select: { discussions: true } },
-      },
+      select: publicSearchCampaignSelect,
     }),
   ]);
 

@@ -47,6 +47,18 @@ expectAbsent(
   "Vercel build must never mutate or diagnose the production database",
 );
 
+const databaseReleaseWorkflow = read(".github/workflows/release-database.yml");
+const deployMigrationIndex = databaseReleaseWorkflow.indexOf("yarn db:release");
+const migrationStatusIndex = databaseReleaseWorkflow.indexOf("yarn prisma migrate status");
+if (deployMigrationIndex < 0) {
+  failures.push(".github/workflows/release-database.yml: production migrations must run through yarn db:release");
+}
+if (migrationStatusIndex < 0) {
+  failures.push(".github/workflows/release-database.yml: migration status must be verified after deploy");
+} else if (deployMigrationIndex >= 0 && migrationStatusIndex < deployMigrationIndex) {
+  failures.push(".github/workflows/release-database.yml: prisma migrate status must not block pending migrations before db:release");
+}
+
 expectText("app/api/campaign-settlements/[id]/process/route.ts", /hasPermission\([^\n]+settlements\.pay/, "settlement processing must require settlements.pay");
 expectText("app/api/campaign-stop-requests/[id]/review/route.ts", /campaignStopRequiredPermissions/, "campaign stop review must derive financial permissions");
 expectText("app/api/campaign-stop-requests/[id]/review/route.ts", /hasEveryPermission/, "campaign stop review must verify every required permission");

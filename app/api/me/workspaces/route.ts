@@ -4,6 +4,7 @@ import { getSessionUserId } from "@/lib/auth/session";
 import { createOrganizationWorkspace, listUserWorkspaces } from "@/lib/workspaces/service";
 import { getRequestedWorkspaceId, setActiveWorkspaceCookie } from "@/lib/workspaces/context";
 import { consumeRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
+import { isDatabaseSchemaDriftError } from "@/lib/db/schema-compat";
 
 export const dynamic = "force-dynamic";
 
@@ -14,13 +15,29 @@ function noStore(data: unknown, status = 200) {
 export async function GET() {
   const userId = await getSessionUserId();
   if (!userId) return noStore({ workspaces: [], activeWorkspaceId: null, loggedIn: false }, 401);
-  const workspaces = await listUserWorkspaces(userId);
-  const requested = await getRequestedWorkspaceId();
-  const activeWorkspaceId = workspaces.some((item) => item.id === requested)
-    ? requested
-    : workspaces.find((item) => item.type === "personal")?.id ?? workspaces[0]?.id ?? null;
-  if (activeWorkspaceId && requested !== activeWorkspaceId) await setActiveWorkspaceCookie(activeWorkspaceId);
-  return noStore({ workspaces, activeWorkspaceId, loggedIn: true });
+  try {
+    const workspaces = await listUserWorkspaces(userId);
+    const requested = await getRequestedWorkspaceId();
+    const activeWorkspaceId = workspaces.some((item) => item.id === requested)
+      ? requested
+      : workspaces.find((item) => item.type === "personal")?.id ?? workspaces[0]?.id ?? null;
+    if (activeWorkspaceId && requested !== activeWorkspaceId) await setActiveWorkspaceCookie(activeWorkspaceId);
+    return noStore({ workspaces, activeWorkspaceId, loggedIn: true });
+  } catch (error) {
+    // Workspace tables arrive through an additive migration. During a rolling
+    // deploy the new application can receive traffic before that migration is
+    // applied. The optional header switcher must not turn public pages such as
+    // search into a stream of 500 responses while the database catches up.
+    if (!isDatabaseSchemaDriftError(error)) throw error;
+    console.warn("[me:workspaces] workspace schema unavailable; returning an empty degraded list");
+    return noStore({
+      workspaces: [],
+      activeWorkspaceId: null,
+      loggedIn: true,
+      degraded: true,
+      code: "WORKSPACE_SCHEMA_PENDING",
+    });
+  }
 }
 
 export async function POST(request: Request) {
@@ -44,6 +61,12 @@ export async function POST(request: Request) {
   } catch (error) {
     const code = error && typeof error === "object" && "code" in error ? String(error.code) : "";
     if (code === "P2002") return noStore({ message: "این شناسه برای یک حساب دیگر استفاده شده است." }, 409);
+    if (isDatabaseSchemaDriftError(error)) {
+      return noStore({
+        message: "ساخت فضای کاری تا پایان به‌روزرسانی دیتابیس موقتاً در دسترس نیست.",
+        code: "WORKSPACE_SCHEMA_PENDING",
+      }, 503);
+    }
     return noStore({ message: error instanceof Error ? error.message : "ساخت فضای کاری ناموفق بود." }, 400);
   }
 }
