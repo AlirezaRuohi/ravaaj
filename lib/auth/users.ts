@@ -24,7 +24,8 @@ export async function findOrCreateUserByPhone(phone: string) {
     assertLoginAllowed(existing);
     const user = await prisma.user.update({
       where: { id: existing.id },
-      data: { lastLoginAt: new Date(), phoneVerifiedAt: new Date() },
+      // ورود موفق با کد پیامکی خودِ شماره را تأیید می‌کند؛ تاریخ تأیید قبلی بازنویسی نمی‌شود.
+      data: { lastLoginAt: new Date(), phoneVerifiedAt: existing.phoneVerifiedAt ?? new Date() },
     });
     return { user, isNewUser: false };
   }
@@ -46,9 +47,13 @@ export async function findOrCreateUserByIdentity(identity: {
     assertLoginAllowed(existing);
     const user = await prisma.user.update({
       where: { id: existing.id },
+      // هر کانالی که کاربر با آن وارد شده، همان کانال تأیید می‌شود:
+      // کد پیامکی ← شماره، کد ایمیلی ← ایمیل. تأیید قبلی دست‌نخورده می‌ماند.
       data: {
         lastLoginAt: new Date(),
-        ...(identity.phone ? { phoneVerifiedAt: new Date() } : { emailVerifiedAt: new Date() }),
+        ...(identity.phone
+          ? { phoneVerifiedAt: existing.phoneVerifiedAt ?? new Date() }
+          : { emailVerifiedAt: existing.emailVerifiedAt ?? new Date() }),
       },
     });
     return { user, isNewUser: false };

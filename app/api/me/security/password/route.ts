@@ -17,7 +17,7 @@ import { authenticatedWriteRateLimit } from "@/lib/security/rate-limit";
  * first — with the current password, or with the session alone when the account
  * has never had one (an OTP-only user has nothing else to prove).
  */
-const SCHEMA_PENDING_MESSAGE = "مدیریت رمز عبور تا اعمال آخرین migration پایگاه‌داده در دسترس نیست. تا آن زمان ورود با کد یک‌بارمصرف انجام می‌شود.";
+const SCHEMA_PENDING_MESSAGE = "مدیریت رمز عبور موقتاً در دسترس نیست.";
 
 function unauthorized() {
   return NextResponse.json({ ok: false, message: "ابتدا وارد حساب شو." }, { status: 401 });
@@ -77,7 +77,7 @@ export async function POST(request: Request) {
       return NextResponse.json({
         ok: true,
         hasPassword: true,
-        message: "رمز عبور برای حسابت تعیین شد. از این پس با ایمیل/موبایل و همین رمز هم می‌توانی وارد شوی.",
+        message: "رمز عبور تعیین شد.",
       });
     }
 
@@ -89,7 +89,7 @@ export async function POST(request: Request) {
     }
     if (!(await verifyUserPasswordById(userId, currentPassword))) {
       return NextResponse.json(
-        { ok: false, code: "CURRENT_PASSWORD_INVALID", message: "رمز فعلی درست نیست. اگر آن را به یاد نمی‌آوری از بازیابی رمز استفاده کن." },
+        { ok: false, code: "CURRENT_PASSWORD_INVALID", message: "رمز فعلی درست نیست." },
         { status: 400 },
       );
     }
@@ -99,14 +99,14 @@ export async function POST(request: Request) {
     return NextResponse.json({
       ok: true,
       hasPassword: true,
-      message: "رمز عبور تغییر کرد و دستگاه‌های دیگر از حساب خارج شدند.",
+      message: "رمز عبور تغییر کرد. دستگاه‌های دیگر خارج شدند.",
     });
   } catch (error) {
     if (error instanceof Error && error.message === "PASSWORD_RECENTLY_USED") {
       return NextResponse.json({ ok: false, message: "رمز جدید نباید با پنج رمز قبلی یکسان باشد." }, { status: 409 });
     }
     if (error instanceof Error && error.message === "PASSWORD_CREDENTIAL_NOT_FOUND") {
-      return NextResponse.json({ ok: false, message: "برای این حساب رمزی ثبت نشده است. صفحه را تازه کن و رمز جدید تعیین کن." }, { status: 409 });
+      return NextResponse.json({ ok: false, message: "رمزی ثبت نشده است. صفحه را تازه کن." }, { status: 409 });
     }
     if (isDatabaseSchemaDriftError(error)) return schemaPending();
     console.error("[me:password] update failed", {

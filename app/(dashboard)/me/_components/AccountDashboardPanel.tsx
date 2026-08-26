@@ -1377,7 +1377,7 @@ function formatPasswordChangedAt(value: string | null) {
   if (!value) return "";
   const parsed = new Date(value);
   if (Number.isNaN(parsed.getTime())) return "";
-  return ` آخرین تغییر: ${parsed.toLocaleDateString("fa-IR", { year: "numeric", month: "short", day: "numeric" })}`;
+  return `آخرین تغییر: ${parsed.toLocaleDateString("fa-IR", { year: "numeric", month: "short", day: "numeric" })}`;
 }
 
 function PasswordFieldRow({
@@ -1410,8 +1410,8 @@ function PasswordFieldRow({
           type={visible ? "text" : "password"}
           autoComplete={autoComplete}
           placeholder={placeholder}
-          dir="ltr"
-          className="min-w-0 flex-1 bg-transparent text-left text-sm font-bold text-slate-900 outline-none placeholder:text-slate-400"
+          dir="rtl"
+          className="min-w-0 flex-1 bg-transparent text-right text-sm font-bold text-slate-900 outline-none placeholder:text-right placeholder:text-slate-400"
         />
         <button
           type="button"
@@ -1485,9 +1485,7 @@ function AccountPasswordModal({
                 {hasPassword ? "تغییر رمز عبور" : "تعیین رمز عبور"}
               </h2>
               <p className="mt-1 text-xs font-bold leading-6 text-slate-500">
-                {hasPassword
-                  ? "برای تغییر رمز، اول رمز فعلی را وارد کن. بعد از ذخیره، دستگاه‌های دیگر از حساب خارج می‌شوند."
-                  : "حداقل ۸ کاراکتر شامل حرف و عدد. با رمز جدید می‌توانی بدون کد یک‌بارمصرف هم وارد شوی."}
+                {hasPassword ? "رمز فعلی را وارد کن، بعد رمز جدید." : "حداقل ۸ کاراکتر، شامل حرف و عدد."}
               </p>
             </div>
           </div>
@@ -1514,22 +1512,18 @@ function AccountPasswordModal({
               id="account-password-current"
               label="رمز فعلی"
               value={currentPassword}
-              placeholder="رمز فعلی حساب"
+              placeholder="رمز فعلی"
               autoComplete="current-password"
               visible={visible}
               onChange={onCurrentPasswordChange}
               onToggleVisible={onToggleVisible}
             />
-          ) : (
-            <p className="rounded-[20px] border border-violet-100 bg-violet-50/70 px-4 py-3 text-[11px] font-bold leading-6 text-violet-700">
-              این حساب تا امروز فقط با کد یک‌بارمصرف وارد شده و رمزی ندارد؛ برای همین رمز فعلی پرسیده نمی‌شود.
-            </p>
-          )}
+          ) : null}
           <PasswordFieldRow
             id="account-password-new"
             label={hasPassword ? "رمز جدید" : "رمز عبور"}
             value={newPassword}
-            placeholder="حداقل ۸ کاراکتر، شامل حرف و عدد"
+            placeholder="حداقل ۸ کاراکتر"
             autoComplete="new-password"
             visible={visible}
             onChange={onNewPasswordChange}
@@ -1539,7 +1533,7 @@ function AccountPasswordModal({
             id="account-password-confirm"
             label="تکرار رمز جدید"
             value={confirmPassword}
-            placeholder="رمز جدید را دوباره وارد کن"
+            placeholder="تکرار رمز جدید"
             autoComplete="new-password"
             visible={visible}
             onChange={onConfirmPasswordChange}
@@ -1561,12 +1555,17 @@ function AccountPasswordModal({
           ) : null}
 
           <div className="flex flex-col-reverse gap-2 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-between">
-            <Link
-              href="/auth/password/forgot"
-              className="text-[11px] font-black text-violet-700 underline-offset-4 hover:underline"
-            >
-              رمز فعلی را فراموش کرده‌ام
-            </Link>
+            {/* حسابی که رمز ندارد، رمزی هم برای فراموش‌کردن ندارد. */}
+            {hasPassword ? (
+              <Link
+                href="/auth/password/forgot"
+                className="text-[11px] font-black text-violet-700 underline-offset-4 hover:underline"
+              >
+                فراموشی رمز
+              </Link>
+            ) : (
+              <span aria-hidden="true" />
+            )}
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center">
               <button
                 type="button"
@@ -1925,7 +1924,7 @@ export default function AccountDashboardPanel() {
       showDashboardToast({
         type: "info",
         title: "ابتدا اطلاعات حساب را کامل کن",
-        description: `موارد باقی‌مانده: ${missing.join("، ")}`,
+        description: `باقی‌مانده: ${missing.join("، ")}`,
       });
       return;
     }
@@ -2475,7 +2474,7 @@ export default function AccountDashboardPanel() {
     : creatorVerification.state === "pending"
       ? "درخواستت برای بررسی مدیر ارسال شده است."
       : creatorVerification.missing.length
-        ? `موارد باقی‌مانده: ${creatorVerification.missing.join("، ")}`
+        ? `باقی‌مانده: ${creatorVerification.missing.join("، ")}`
         : "برای ثبت همراهی مالی، درخواست احراز سازنده را ارسال کن.";
   const creatorVerificationTone: Tone = creatorVerification.state === "verified"
     ? "emerald"
@@ -2501,14 +2500,14 @@ export default function AccountDashboardPanel() {
         ? "فعال"
         : "تعیین‌نشده";
   const passwordRowDescription = passwordState.status === "unavailable"
-    ? passwordState.note || "مدیریت رمز عبور موقتاً در دسترس نیست."
+    ? passwordState.note || "موقتاً در دسترس نیست."
     : passwordState.hasPassword
-      ? `رمز فعلی را وارد کن و رمز جدید بساز؛ دستگاه‌های دیگر خودکار از حساب خارج می‌شوند.${formatPasswordChangedAt(passwordState.changedAt)}`
-      : "این حساب فقط با کد یک‌بارمصرف وارد می‌شود. با تعیین رمز، ورود با ایمیل یا موبایل و رمز هم فعال می‌شود.";
+      ? formatPasswordChangedAt(passwordState.changedAt) || "ورود با رمز فعال است."
+      : "برای ورود با رمز، یک رمز تعیین کن.";
   const trustItems = [
     {
       title: "تکمیل پروفایل",
-      description: "نام، نام‌کاربری، ایمیل، شهر، بیو و آواتار را کامل کن.",
+      description: "نام، ایمیل، شهر، بیو و آواتار.",
       status: `${toFa(completion)}٪`,
       tone: (completion >= 80
         ? "emerald"
@@ -2518,17 +2517,19 @@ export default function AccountDashboardPanel() {
       icon: User,
     },
     {
+      // ورود با کد پیامکی خود شماره را تأیید می‌کند؛ حسابی که با ایمیل ساخته شده
+      // شمارهٔ تأییدشده ندارد و نباید «تأیید شده» ببیند.
       title: "موبایل",
-      description: "شماره موبایل برای ورود و اعلان‌های مهم تأیید شده است.",
-      status: "تأیید شده",
-      tone: "emerald" as Tone,
+      description: user?.phoneVerifiedAt ? "ورود پیامکی فعال است." : "شماره موبایل را با کد تأیید کن.",
+      status: user?.phoneVerifiedAt ? "تأیید شده" : "اقدام لازم",
+      tone: (user?.phoneVerifiedAt ? "emerald" : "orange") as Tone,
       icon: CheckCircle2,
     },
     {
       title: "ایمیل",
       description: user?.emailVerifiedAt
         ? `ایمیل تأییدشده: ${user.email}`
-        : "برای رسیدها و بازیابی حساب، ایمیلت را با کد تأیید کن.",
+        : "ایمیل را با کد تأیید کن.",
       status: user?.emailVerifiedAt ? "تأیید شده" : "اقدام لازم",
       tone: (user?.emailVerifiedAt ? "emerald" : "orange") as Tone,
       icon: Mail,
@@ -2836,7 +2837,7 @@ export default function AccountDashboardPanel() {
           <div className="space-y-5">
           <SectionShell
             title="امنیت و احراز"
-            subtitle="رمز عبور، احراز سازنده و دسترسی دستگاه‌های فعال را از اینجا مدیریت کن."
+            subtitle="رمز عبور، احراز سازنده و دستگاه‌های فعال."
             icon={LockKeyhole}
           >
             <div className="space-y-3">
@@ -2851,12 +2852,14 @@ export default function AccountDashboardPanel() {
                   disabled={passwordState.status === "unavailable"}
                   icon={KeyRound}
                 />
-                <p className="px-1 text-[11px] font-bold leading-6 text-slate-400">
-                  رمزت را فراموش کرده‌ای؟{" "}
-                  <Link href="/auth/password/forgot" className="font-black text-violet-700 underline-offset-4 hover:underline">
-                    بازیابی رمز عبور با کد پیامکی یا ایمیل
-                  </Link>
-                </p>
+                {/* حساب بدون رمز چیزی برای بازیابی ندارد. */}
+                {passwordState.status === "ready" && passwordState.hasPassword ? (
+                  <p className="px-1 text-[11px] font-bold leading-6 text-slate-400">
+                    <Link href="/auth/password/forgot" className="font-black text-violet-700 underline-offset-4 hover:underline">
+                      بازیابی رمز عبور با کد پیامکی یا ایمیل
+                    </Link>
+                  </p>
+                ) : null}
               </div>
               <SettingsActionRow
                 title="احراز سازنده"
@@ -2872,7 +2875,7 @@ export default function AccountDashboardPanel() {
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <p className="text-sm font-black text-slate-900">حساب تسویه</p>
-                    <p className="mt-1 text-xs font-bold leading-6 text-slate-500">شماره شبا یک‌بار در حساب سازنده ثبت می‌شود و برای همه همراهی‌ها استفاده خواهد شد.</p>
+                    <p className="mt-1 text-xs font-bold leading-6 text-slate-500">شبا برای تسویهٔ همه همراهی‌ها استفاده می‌شود.</p>
                   </div>
                   <span className={cn("rounded-xl px-2.5 py-1 text-[11px] font-black", settlementAccount.status === "verified" ? "bg-emerald-50 text-emerald-700" : settlementAccount.status === "rejected" ? "bg-rose-50 text-rose-700" : "bg-amber-50 text-amber-700")}>
                     {settlementAccount.status === "verified" ? "تأیید شده" : settlementAccount.status === "pending" ? "در حال بررسی" : settlementAccount.status === "rejected" ? "نیازمند اصلاح" : settlementAccount.status === "loading" ? "در حال دریافت" : "ثبت نشده"}
