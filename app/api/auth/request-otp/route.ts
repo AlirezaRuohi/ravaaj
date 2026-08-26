@@ -25,14 +25,14 @@ export async function POST(request: Request) {
 
     if (result.channel === "email" && !isEmailLoginEnabled()) {
       return NextResponse.json(
-        {
-          ok: false,
-          message:
-            "ورود با ایمیل هنوز روی سرور فعال نشده است. RESEND_API_KEY و EMAIL_OTP_FROM را تنظیم کن و EMAIL_LOGIN_ENABLED را false نگذار.",
-        },
+        { ok: false, message: "ورود با ایمیل فعلاً فعال نیست. با شماره موبایل وارد شو." },
         { status: 503 },
       );
     }
+
+    // متن خطا باید همان کانالی را بگوید که کاربر انتخاب کرده؛
+    // وگرنه کاربر ایمیلی پیام مربوط به شماره می‌گیرد.
+    const identityLabel = result.channel === "email" ? "ایمیل" : "شماره";
 
     // Evaluate this before taking the distributed reservation so an unusual
     // runtime/configuration failure cannot strand a reservation until TTL.
@@ -42,7 +42,7 @@ export async function POST(request: Request) {
       if (reservation.reason === "blocked") {
         // reserveOtpSend already renewed the deny window atomically while it
         // checked the block, so there is no expiry gap before this response.
-        return rateLimitResponse(reservation.retryAfter, "درخواست‌های این شماره موقتاً مسدود شده است. کمی بعد دوباره تلاش کن.");
+        return rateLimitResponse(reservation.retryAfter, `درخواست‌های این ${identityLabel} موقتاً مسدود شده است. کمی بعد دوباره تلاش کن.`);
       }
 
       const burstLimit = await consumeRateLimit({
@@ -85,7 +85,7 @@ export async function POST(request: Request) {
       });
       if (!identityLimit.allowed) {
         const retryAfter = await blockOtpSend(result.identifier);
-        return rateLimitResponse(retryAfter);
+        return rateLimitResponse(retryAfter, `درخواست‌های این ${identityLabel} زیاد بود. کمی بعد دوباره تلاش کن.`);
       }
 
       // حساب مسدود، حذف‌شده یا ادغام‌شده نباید کد بگیرد و بعد از وارد

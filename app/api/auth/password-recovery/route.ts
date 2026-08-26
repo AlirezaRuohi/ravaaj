@@ -35,8 +35,9 @@ export async function POST(request: Request) {
   if (requestBody.success) {
     const ipLimit = await consumeRateLimit({ namespace: "user-password-recovery-ip", identifier: ip, limit: 10, windowSeconds: 15 * 60 });
     if (!ipLimit.allowed) return rateLimitResponse(ipLimit.retryAfter);
+    const identityLabel = requestBody.data.channel === "email" ? "ایمیل" : "شماره";
     const identityLimit = await consumeRateLimit({ namespace: "user-password-recovery-identity", identifier: requestBody.data.identifier.toLowerCase(), limit: 4, windowSeconds: 15 * 60 });
-    if (!identityLimit.allowed) return rateLimitResponse(identityLimit.retryAfter);
+    if (!identityLimit.allowed) return rateLimitResponse(identityLimit.retryAfter, `درخواست‌های این ${identityLabel} زیاد بود. کمی بعد دوباره تلاش کن.`);
 
     const result = await createUserPasswordRecovery(requestBody.data.identifier, requestBody.data.channel);
     if (!result.ok) return NextResponse.json({ message: result.message }, { status: 400 });

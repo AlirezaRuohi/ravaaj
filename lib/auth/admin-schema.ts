@@ -166,3 +166,108 @@ export async function insertAdminUserForSchema(
   `);
   return { id };
 }
+
+/**
+ * Guarded runtime repair for databases that are behind on the admin-account
+ * migrations. Production migrations run only through the reviewed
+ * `Release database` workflow, so an application deployment can reach
+ * production while `admin_users.userId`, `admin_users.mustChangePassword` or
+ * the `admin_sessions` table are still missing — which breaks promoting a user
+ * to admin and the admin session history.
+ *
+ * The SQL is exactly the idempotent repair migration
+ * (20260825120000_repair_admin_account_runtime_contract), so running it against
+ * an already-migrated database is a no-op. It mirrors the existing account-link
+ * fallback in `lib/auth/account-link-schema.ts`.
+ */
+const ADMIN_SCHEMA_REPAIR_COOLDOWN_MS = 60_000;
+
+let repairPromise: Promise<boolean> | null = null;
+let lastRepairAttemptAt = 0;
+
+const ADMIN_SCHEMA_REPAIR_STATEMENTS = [
+  `SELECT pg_advisory_xact_lock(hashtext('rawag:admin-account-schema:v1'))`,
+  `ALTER TABLE "admin_users" ADD COLUMN IF NOT EXISTS "mfaEnabled" BOOLEAN NOT NULL DEFAULT false`,
+  `ALTER TABLE "admin_users" ADD COLUMN IF NOT EXISTS "userId" TEXT`,
+  `ALTER TABLE "admin_users" ADD COLUMN IF NOT EXISTS "mustChangePassword" BOOLEAN NOT NULL DEFAULT false`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS "admin_users_userId_key" ON "admin_users"("userId")`,
+  `DO $$
+    BEGIN
+      IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conname = 'admin_users_userId_fkey'
+          AND conrelid = 'admin_users'::regclass
+      ) THEN
+        ALTER TABLE "admin_users"
+          ADD CONSTRAINT "admin_users_userId_fkey"
+          FOREIGN KEY ("userId") REFERENCES "users"("id")
+          ON DELETE SET NULL ON UPDATE CASCADE;
+      END IF;
+    END
+    $$`,
+  `CREATE TABLE IF NOT EXISTS "admin_sessions" (
+    "id" TEXT NOT NULL,
+    "adminId" TEXT NOT NULL,
+    "ipAddress" TEXT,
+    "userAgent" TEXT,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "lastSeenAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "expiresAt" TIMESTAMP(3) NOT NULL,
+    "revokedAt" TIMESTAMP(3),
+    "revokedReason" TEXT,
+    CONSTRAINT "admin_sessions_pkey" PRIMARY KEY ("id")
+  )`,
+  `CREATE INDEX IF NOT EXISTS "admin_sessions_adminId_createdAt_idx" ON "admin_sessions"("adminId", "createdAt")`,
+  `CREATE INDEX IF NOT EXISTS "admin_sessions_adminId_revokedAt_expiresAt_idx" ON "admin_sessions"("adminId", "revokedAt", "expiresAt")`,
+  `DO $$
+    BEGIN
+      IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conname = 'admin_sessions_adminId_fkey'
+          AND conrelid = 'admin_sessions'::regclass
+      ) THEN
+        ALTER TABLE "admin_sessions"
+          ADD CONSTRAINT "admin_sessions_adminId_fkey"
+          FOREIGN KEY ("adminId") REFERENCES "admin_users"("id")
+          ON DELETE CASCADE ON UPDATE CASCADE;
+      END IF;
+    END
+    $$`,
+];
+
+async function runAdminAccountSchemaRepair(): Promise<boolean> {
+  try {
+    await prisma.$transaction(
+      async (tx) => {
+        for (const statement of ADMIN_SCHEMA_REPAIR_STATEMENTS) {
+          await tx.$executeRawUnsafe(statement);
+        }
+      },
+      { maxWait: 10_000, timeout: 30_000 },
+    );
+    return true;
+  } catch (error) {
+    // A database role without DDL rights must not turn into a 500; the caller
+    // falls back to its "run the release workflow" answer.
+    console.warn("Admin account schema repair failed", {
+      message: error instanceof Error ? error.message : String(error),
+    });
+    return false;
+  }
+}
+
+/** Applies the idempotent admin-account repair at most once per minute. */
+export async function ensureAdminAccountSchema(): Promise<boolean> {
+  if (repairPromise) return repairPromise;
+  if (Date.now() - lastRepairAttemptAt < ADMIN_SCHEMA_REPAIR_COOLDOWN_MS) return false;
+  repairPromise = runAdminAccountSchemaRepair()
+    .then((repaired) => {
+      if (repaired) forgetAdminSchemaCapabilities();
+      return repaired;
+    })
+    .finally(() => {
+      lastRepairAttemptAt = Date.now();
+      repairPromise = null;
+    });
+  return repairPromise;
+}

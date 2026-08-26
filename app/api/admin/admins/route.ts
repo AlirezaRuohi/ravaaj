@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { getAdminSession, isMissingAdminLinkColumn, isMissingFirstLoginColumn } from "@/lib/auth/admin-auth";
 import {
   adminUniqueViolationField,
+  ensureAdminAccountSchema,
   forgetAdminSchemaCapabilities,
   insertAdminUserForSchema,
   readAdminSchemaCapabilities,
@@ -131,7 +132,17 @@ export async function POST(request: Request) {
   }
   const userId = sourceUser?.id ?? null;
   if (identifier && !sourceUser) return NextResponse.json({ error: "کاربری با این شناسه پیدا نشد. شناسه، ایمیل، شماره موبایل یا نام کاربری را بررسی کنید." }, { status: 404 });
-  if (identifier && !linkColumnAvailable) return NextResponse.json({ error: "ارتقای کاربر تا زمان اعمال migration پایگاه‌داده در دسترس نیست." }, { status: 503 });
+  // پایگاه‌داده‌ای که یک migration عقب است ستون پیوند کاربر↔ادمین را ندارد؛
+  // همان SQL بی‌خطر migration ترمیم اجرا می‌شود تا ارتقا بی‌دلیل زمین نماند.
+  if (identifier && !linkColumnAvailable && (await ensureAdminAccountSchema())) {
+    linkColumnAvailable = (await readAdminSchemaCapabilities()).linkedUserColumn;
+    if (linkColumnAvailable) {
+      // با ستون تازه، وضعیت ادمین‌بودن کاربر باید دوباره خوانده شود.
+      const refreshed = await findUserByIdentifier(identifier, true);
+      if (refreshed) sourceUser = refreshed;
+    }
+  }
+  if (identifier && !linkColumnAvailable) return NextResponse.json({ error: "ارتقای کاربر به ادمین تا اجرای workflow «Release database» ممکن نیست." }, { status: 503 });
   if (sourceUser?.adminAccount) return NextResponse.json({ error: "این کاربر از قبل ادمین است." }, { status: 409 });
   const finalEmail = email || sourceUser?.email?.trim().toLowerCase() || "";
   const finalName = name || sourceUser?.name?.trim() || "";
@@ -145,7 +156,18 @@ export async function POST(request: Request) {
     if (duplicate === "userId") return NextResponse.json({ error: "این کاربر از قبل ادمین است." }, { status: 409 });
     if (duplicate === "email") return NextResponse.json({ error: "این ایمیل قبلاً برای یک ادمین ثبت شده است." }, { status: 409 });
     console.error("Admin creation failed", { actorAdminId: session.adminId, message: error instanceof Error ? error.message : String(error) });
-    if (isDatabaseSchemaDriftError(error)) return NextResponse.json({ error: "ساخت ادمین تا اعمال migration پایگاه‌داده ممکن نیست. لطفاً workflow «Release database» را اجرا کنید." }, { status: 503 });
+    if (isDatabaseSchemaDriftError(error)) {
+      // یک بار ترمیم می‌شود تا تلاش بعدی کاربر با همین دیتابیس جواب بدهد.
+      const repaired = await ensureAdminAccountSchema();
+      return NextResponse.json(
+        {
+          error: repaired
+            ? "جداول ادمین همین الان به‌روز شد. دوباره تلاش کن."
+            : "ساخت ادمین تا اجرای workflow «Release database» ممکن نیست.",
+        },
+        { status: 503 },
+      );
+    }
     return NextResponse.json({ error: "ساخت ادمین انجام نشد." }, { status: 500 });
   }
 }

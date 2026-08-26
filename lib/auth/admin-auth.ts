@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 import { redis } from "@/lib/redis";
 import { prisma } from "@/lib/db/prisma";
 import { isDatabaseSchemaDriftError } from "@/lib/db/schema-compat";
-import { forgetAdminSchemaCapabilities, readAdminSchemaCapabilities } from "@/lib/auth/admin-schema";
+import { ensureAdminAccountSchema, forgetAdminSchemaCapabilities, readAdminSchemaCapabilities } from "@/lib/auth/admin-schema";
 import {
   runAdminSessionSideEffects,
   type AdminSessionSideEffectStage,
@@ -388,11 +388,20 @@ export async function getAdminSession(options: { allowPasswordChange?: boolean }
 }
 
 export async function listAdminSessions(adminId: string) {
+  const read = () => prisma.adminSession.findMany({ where: { adminId }, orderBy: { createdAt: "desc" }, take: 100 });
   try {
-    return await prisma.adminSession.findMany({ where: { adminId }, orderBy: { createdAt: "desc" }, take: 100 });
+    return await read();
   } catch (error) {
-    if (isMissingAdminSessionTable(error)) return null;
-    throw error;
+    if (!isMissingAdminSessionTable(error)) throw error;
+    // جدول تاریخچه در پایگاه‌داده‌ی عقب‌مانده وجود ندارد؛ یک بار با همان
+    // SQL بی‌خطر ساخته می‌شود، نه اینکه هر بار خطای prisma در لاگ بیفتد.
+    if (!(await ensureAdminAccountSchema())) return null;
+    try {
+      return await read();
+    } catch (retryError) {
+      if (isMissingAdminSessionTable(retryError)) return null;
+      throw retryError;
+    }
   }
 }
 

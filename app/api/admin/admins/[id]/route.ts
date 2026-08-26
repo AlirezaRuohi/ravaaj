@@ -127,7 +127,7 @@ async function guardAdminRemoval(before: { id: string; role: string; status: str
 function removalFailure(error: unknown, actorAdminId: string, targetId: string) {
   console.error("Admin removal failed", { actorAdminId, targetId, message: error instanceof Error ? error.message : String(error) });
   if (isDatabaseSchemaDriftError(error)) {
-    return NextResponse.json({ error: "حذف ادمین تا اعمال migration پایگاه‌داده ممکن نیست. لطفاً workflow «Release database» را اجرا کنید." }, { status: 503 });
+    return NextResponse.json({ error: "حذف ادمین تا اجرای workflow «Release database» ممکن نیست." }, { status: 503 });
   }
   return NextResponse.json({ error: "حذف ادمین انجام نشد." }, { status: 500 });
 }
