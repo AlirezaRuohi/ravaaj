@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { createAdminSession, findAdminForAuth, verifyAdminCredentials } from "@/lib/auth/admin-auth";
+import { adminStatusMessage, createAdminSession, findAdminForAuth, verifyAdminLogin } from "@/lib/auth/admin-auth";
 import {
   createAdminMfaChallenge,
   deleteAdminMfaChallenge,
@@ -122,7 +122,12 @@ export async function POST(request: Request) {
           adminId: result.adminId,
           ...(admin ? { status: admin.status } : {}),
         });
-        return json({ message: "اطلاعات ورود معتبر نیست." }, { status: 401 });
+        return json(
+          admin
+            ? { message: adminStatusMessage(admin.status), errorCode: "ADMIN_ACCOUNT_DISABLED" }
+            : { message: "اطلاعات ورود معتبر نیست." },
+          { status: admin ? 403 : 401 },
+        );
       }
 
       await createAdminSession(admin, {
@@ -160,10 +165,15 @@ export async function POST(request: Request) {
       return limited(Math.max(ipLimit.retryAfter, accountLimit.retryAfter));
     }
 
-    const admin = await verifyAdminCredentials(normalizedEmail, parsed.data.password);
-    if (!admin) {
+    const login = await verifyAdminLogin(normalizedEmail, parsed.data.password);
+    if (!login.ok) {
+      // حساب غیرفعال قبل از ارسال کد دوعاملی رد می‌شود، با دلیل روشن.
+      if (login.reason === "disabled") {
+        return json({ message: login.message, errorCode: "ADMIN_ACCOUNT_DISABLED" }, { status: 403 });
+      }
       return json({ message: "ایمیل یا رمز عبور صحیح نیست." }, { status: 401 });
     }
+    const admin = login.admin;
 
     // The per-account switch is authoritative. A super-admin who turns
     // `mfaEnabled` off in /admin/admins is exempting that account on purpose,

@@ -2,11 +2,29 @@ import { prisma } from "@/lib/db/prisma";
 
 export type UserRole = "maker" | "explorer" | "both";
 
+// پیام کوتاه هر وضعیتی که ورود را می‌بندد؛ در همه مسیرها یکسان است.
+const ACCOUNT_ACCESS_MESSAGES: Record<string, string> = {
+  merged: "این حساب با حساب دیگری ادغام شده است. با حساب اصلی وارد شو.",
+  deleted: "این حساب حذف شده است. برای بازگردانی با پشتیبانی تماس بگیر.",
+  removed: "این حساب حذف شده است. برای بازگردانی با پشتیبانی تماس بگیر.",
+  suspended: "این حساب معلق شده است. با پشتیبانی تماس بگیر.",
+  limited: "این حساب محدود شده است. با پشتیبانی تماس بگیر.",
+  blocked: "این حساب مسدود شده است. با پشتیبانی تماس بگیر.",
+  banned: "این حساب مسدود شده است. با پشتیبانی تماس بگیر.",
+};
+
+export const ACCOUNT_ACCESS_DEFAULT_MESSAGE =
+  "این حساب امکان ورود ندارد. برای پیگیری با پشتیبانی تماس بگیر.";
+
+export function accountAccessMessage(status: string) {
+  return ACCOUNT_ACCESS_MESSAGES[status] ?? ACCOUNT_ACCESS_DEFAULT_MESSAGE;
+}
+
 export class UserAccessBlockedError extends Error {
   status: string;
 
   constructor(status: string) {
-    super("این حساب امکان ورود ندارد. برای پیگیری با پشتیبانی تماس بگیر.");
+    super(accountAccessMessage(status));
     this.name = "UserAccessBlockedError";
     this.status = status;
   }
@@ -14,8 +32,39 @@ export class UserAccessBlockedError extends Error {
 
 function assertLoginAllowed(user: { status: string; mergedIntoUserId?: string | null }) {
   if (user.status !== "active" || user.mergedIntoUserId) {
-    throw new UserAccessBlockedError(user.status);
+    // حساب ادغام‌شده status فعال دارد، پس جداگانه پیام می‌گیرد.
+    throw new UserAccessBlockedError(user.mergedIntoUserId ? "merged" : user.status);
   }
+}
+
+export type LoginEligibility =
+  | { allowed: true }
+  | { allowed: false; status: string; message: string };
+
+/**
+ * وضعیت حساب را پیش از ارسال کد بررسی می‌کند تا حساب مسدود، حذف‌شده یا
+ * ادغام‌شده همان اول جواب بگیرد، نه بعد از وارد کردن کد.
+ * شماره/ایمیل ثبت‌نشده مجاز است؛ اولین ورود همان ثبت‌نام است.
+ */
+export async function checkIdentityLoginEligibility(identity: {
+  phone?: string | null;
+  email?: string | null;
+}): Promise<LoginEligibility> {
+  const where = identity.phone
+    ? { phone: identity.phone }
+    : identity.email
+      ? { email: identity.email }
+      : null;
+  if (!where) return { allowed: true };
+
+  const user = await prisma.user.findUnique({
+    where,
+    select: { status: true, mergedIntoUserId: true },
+  });
+  if (!user || (user.status === "active" && !user.mergedIntoUserId)) return { allowed: true };
+
+  const status = user.mergedIntoUserId ? "merged" : user.status;
+  return { allowed: false, status, message: accountAccessMessage(status) };
 }
 
 export async function findOrCreateUserByPhone(phone: string) {

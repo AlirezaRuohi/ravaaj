@@ -54,7 +54,10 @@ export async function createUserPasswordRecovery(identifier: unknown, channel?: 
         select: { id: true, status: true, mergedIntoUserId: true, passwordCredential: { select: { userId: true } } },
       });
 
-  const eligible = Boolean(user && user.status === "active" && !user.mergedIntoUserId);
+  const blocked = Boolean(user && (user.status !== "active" || user.mergedIntoUserId));
+  const eligible = Boolean(user) && !blocked;
+  // وضعیت حساب برمی‌گردد تا مسیر بازیابی هم مثل ورود، جای سکوت جواب بدهد.
+  const accountStatus = user ? (user.mergedIntoUserId ? "merged" : user.status) : null;
   const code = String(crypto.randomInt(100000, 1000000));
   if (eligible && user) {
     await redis.set(
@@ -68,6 +71,8 @@ export async function createUserPasswordRecovery(identifier: unknown, channel?: 
   return {
     ok: true as const,
     eligible,
+    accountStatus,
+    reason: !user ? ("no_account" as const) : blocked ? ("blocked" as const) : ("ok" as const),
     identifier: identity.identifier,
     channel: identity.channel as AuthChannel,
     code,

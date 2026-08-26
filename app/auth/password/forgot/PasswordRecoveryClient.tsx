@@ -18,7 +18,7 @@ function toEnglishDigits(value: string) {
     .replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)));
 }
 
-export default function PasswordRecoveryClient() {
+export default function PasswordRecoveryClient({ emailEnabled = true }: { emailEnabled?: boolean }) {
   const [step, setStep] = useState<RecoveryStep>("request");
   const [mode, setMode] = useState<RecoveryMode>("mobile");
   const [identifier, setIdentifier] = useState("");
@@ -119,7 +119,9 @@ export default function PasswordRecoveryClient() {
           </h1>
           <p className="mx-auto mt-3 max-w-md text-sm font-bold leading-7 text-slate-500">
             {step === "request"
-              ? "شماره موبایل یا ایمیل حساب را وارد کن تا کد بازیابی برایت ارسال شود."
+              ? emailEnabled
+                ? "شماره موبایل یا ایمیل حساب را وارد کن تا کد بگیری."
+                : "شماره موبایل حساب را وارد کن تا کد بگیری."
               : step === "code"
                 ? "کد ۶ رقمی ارسال‌شده را وارد کن تا بتوانی رمز جدید تعیین کنی."
                 : "رمز جدید باید حداقل ۸ کاراکتر داشته باشد و شامل حرف و عدد باشد."}
@@ -129,9 +131,9 @@ export default function PasswordRecoveryClient() {
         <div className="mt-8">
           {step === "request" ? (
             <div className="space-y-5">
-              <div className="grid grid-cols-2 gap-2 rounded-2xl border border-slate-200 bg-slate-50 p-1">
+              <div className={cn("grid gap-2 rounded-2xl border border-slate-200 bg-slate-50 p-1", emailEnabled ? "grid-cols-2" : "grid-cols-1")}>
                 <button type="button" onClick={() => { setMode("mobile"); clearError(); }} className={cn("inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl px-3 py-3 text-xs font-black transition", mode === "mobile" ? "bg-white text-violet-700 shadow-sm" : "text-slate-500 hover:text-violet-700")}><Phone className="h-4 w-4" /> شماره موبایل</button>
-                <button type="button" onClick={() => { setMode("email"); clearError(); }} className={cn("inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl px-3 py-3 text-xs font-black transition", mode === "email" ? "bg-white text-violet-700 shadow-sm" : "text-slate-500 hover:text-violet-700")}><Mail className="h-4 w-4" /> ایمیل</button>
+                {emailEnabled ? <button type="button" onClick={() => { setMode("email"); clearError(); }} className={cn("inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl px-3 py-3 text-xs font-black transition", mode === "email" ? "bg-white text-violet-700 shadow-sm" : "text-slate-500 hover:text-violet-700")}><Mail className="h-4 w-4" /> ایمیل</button> : null}
               </div>
               <label className="block text-sm font-black text-slate-700" htmlFor="password-recovery-identifier">{mode === "email" ? "آدرس ایمیل" : "شماره تلفن همراه"}</label>
               <input id="password-recovery-identifier" value={identifier} onChange={(event) => { setIdentifier(event.target.value); clearError(); }} dir="rtl" inputMode={mode === "email" ? "email" : "tel"} autoComplete={mode === "email" ? "email" : "tel"} placeholder={mode === "email" ? "name@example.com" : "09123456789"} className="-mt-3 h-14 w-full rounded-2xl border border-slate-200 bg-white px-4 text-right text-sm font-bold text-slate-900 outline-none transition placeholder:text-right placeholder:text-slate-400 focus:border-violet-400 focus:ring-4 focus:ring-violet-100" />
@@ -142,7 +144,11 @@ export default function PasswordRecoveryClient() {
               <input value={code} onChange={(event) => { setCode(toEnglishDigits(event.target.value).replace(/\D/g, "").slice(0, 6)); clearError(); }} onKeyDown={(event) => { if (event.key === "Enter") continueToReset(); }} inputMode="numeric" autoComplete="one-time-code" maxLength={6} dir="ltr" autoFocus placeholder="000000" className="h-16 w-full rounded-2xl border border-slate-200 bg-white text-center text-2xl font-black tracking-[0.35em] text-slate-900 outline-none transition focus:border-violet-400 focus:ring-4 focus:ring-violet-100" />
               {devCode ? <button type="button" onClick={() => setCode(devCode)} className="mx-auto block cursor-pointer rounded-xl bg-amber-50 px-4 py-2 text-sm font-black tracking-[0.25em] text-amber-700">کد تست: {devCode}</button> : null}
               <button type="button" dir="ltr" onClick={continueToReset} className="inline-flex h-14 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-violet-700 px-4 text-sm font-black text-white transition hover:bg-violet-800"><ArrowLeft className="h-5 w-5" /><span dir="rtl">ادامه و تعیین رمز</span></button>
-              <button type="button" onClick={() => { setStep("request"); setError(""); }} className="ravaj-back-link">تغییر مشخصات دریافت کد</button>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <button type="button" onClick={() => { setStep("request"); setError(""); }} className="ravaj-back-link">تغییر مشخصات دریافت کد</button>
+                <button type="button" onClick={() => void requestCode()} disabled={loading} className="cursor-pointer text-xs font-black text-violet-700 transition hover:text-violet-900 disabled:cursor-not-allowed disabled:opacity-60">ارسال دوباره کد</button>
+              </div>
+              <p className="text-center text-xs font-bold leading-6 text-slate-400">کد نیامد؟ همان شماره یا ایمیل ثبت‌شده روی حساب را وارد کن.</p>
             </div>
           ) : (
             <div className="space-y-4">

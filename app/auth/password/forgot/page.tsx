@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { isEmailDeliveryConfigured } from "@/lib/config/email-features";
 import PasswordRecoveryClient from "./PasswordRecoveryClient";
 
 export const metadata: Metadata = {
@@ -8,5 +9,6 @@ export const metadata: Metadata = {
 };
 
 export default function PasswordRecoveryPage() {
-  return <PasswordRecoveryClient />;
+  // وقتی ارسال ایمیل تنطیم نشده، تب ایمیل نباید وعده کدی را بدهد که نمی‌رسد.
+  return <PasswordRecoveryClient emailEnabled={isEmailDeliveryConfigured()} />;
 }

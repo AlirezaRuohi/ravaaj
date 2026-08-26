@@ -178,6 +178,49 @@ export async function verifyAdminCredentials(email: string, password: string) {
   return null;
 }
 
+const ADMIN_STATUS_MESSAGES: Record<string, string> = {
+  suspended: "دسترسی این حساب ادمین معلق شده است.",
+  disabled: "این حساب ادمین غیرفعال شده است.",
+  inactive: "این حساب ادمین غیرفعال شده است.",
+  blocked: "دسترسی این حساب ادمین بسته شده است.",
+  deleted: "این حساب ادمین حذف شده است.",
+};
+
+/** پیام کوتاه برای ادمینی که حسابش دیگر فعال نیست. */
+export function adminStatusMessage(status: string) {
+  return ADMIN_STATUS_MESSAGES[status] ?? "دسترسی این حساب ادمین فعال نیست.";
+}
+
+async function credentialMatchesHash(secret: string, hash: string) {
+  const candidates = secret === secret.normalize("NFKC") ? [secret] : [secret, secret.normalize("NFKC")];
+  for (const candidate of candidates) {
+    if (await bcrypt.compare(candidate, hash)) return true;
+  }
+  return false;
+}
+
+/**
+ * ورود ادمین را پیش از ارسال کد دوعاملی جمع‌بندی می‌کند: حساب
+ * غیرفعال جدا برگردانده می‌شود تا کد فرستاده نشود و ادمین همان اول دلیل
+ * را ببیند. وضعیت حساب فقط وقتی اعلام می‌شود که رمز درست باشد، پس
+ * برای حدس‌زدن حساب‌های ادمین قابل سوءاستفاده نیست.
+ */
+export async function verifyAdminLogin(email: string, secret: string) {
+  const admin = await verifyAdminCredentials(email, secret);
+  if (admin) return { ok: true as const, admin };
+
+  const existing = await findAdminForAuth({ email: email.toLowerCase().trim() });
+  if (existing && existing.status !== "active" && (await credentialMatchesHash(secret, existing.passwordHash))) {
+    return {
+      ok: false as const,
+      reason: "disabled" as const,
+      status: existing.status,
+      message: adminStatusMessage(existing.status),
+    };
+  }
+  return { ok: false as const, reason: "invalid" as const };
+}
+
 export async function createAdminSession(admin: {
   id: string;
   email: string;

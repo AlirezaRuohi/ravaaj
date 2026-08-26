@@ -8,6 +8,7 @@ import {
   reserveOtpSend,
 } from "@/lib/auth/otp";
 import { validateAuthIdentity } from "@/lib/auth/identity";
+import { checkIdentityLoginEligibility } from "@/lib/auth/users";
 import { canExposeDevelopmentOtp, deliverOtp } from "@/lib/auth/delivery";
 import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
 import { isEmailLoginEnabled } from "@/lib/config/email-features";
@@ -85,6 +86,26 @@ export async function POST(request: Request) {
       if (!identityLimit.allowed) {
         const retryAfter = await blockOtpSend(result.identifier);
         return rateLimitResponse(retryAfter);
+      }
+
+      // حساب مسدود، حذف‌شده یا ادغام‌شده نباید کد بگیرد و بعد از وارد
+      // کردن کد رد شود؛ همین‌جا جواب روشن می‌گیرد. این بررسی بعد از
+      // محدودیت IP و هویت انجام می‌شود تا وسیله‌ای برای حدس وضعیت
+      // حساب‌ها نشود، و قبل از cooldown ۶۰ ثانیه‌ای که معنایی ندارد.
+      const eligibility = await checkIdentityLoginEligibility({
+        phone: result.phone,
+        email: result.email,
+      });
+      if (!eligibility.allowed) {
+        return NextResponse.json(
+          {
+            ok: false,
+            errorCode: "ACCOUNT_BLOCKED",
+            accountStatus: eligibility.status,
+            message: eligibility.message,
+          },
+          { status: 403 },
+        );
       }
 
       const cooldown = await consumeRateLimit({

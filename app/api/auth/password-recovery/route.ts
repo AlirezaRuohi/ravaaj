@@ -9,6 +9,7 @@ import {
 } from "@/lib/auth/user-password-recovery";
 import { toEnglishDigits } from "@/lib/auth/phone";
 import { validateUserPassword } from "@/lib/auth/user-password";
+import { accountAccessMessage } from "@/lib/auth/users";
 import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
 
 const requestSchema = z.object({
@@ -40,6 +41,19 @@ export async function POST(request: Request) {
     const result = await createUserPasswordRecovery(requestBody.data.identifier, requestBody.data.channel);
     if (!result.ok) return NextResponse.json({ message: result.message }, { status: 400 });
 
+    // حساب مسدود، حذف‌شده یا ادغام‌شده نباید منتطر کدی بماند که هرگز نمی‌رسد.
+    if (result.reason === "blocked" && result.accountStatus) {
+      return NextResponse.json(
+        {
+          ok: false,
+          errorCode: "ACCOUNT_BLOCKED",
+          accountStatus: result.accountStatus,
+          message: accountAccessMessage(result.accountStatus),
+        },
+        { status: 403 },
+      );
+    }
+
     if (result.eligible) {
       try {
         if (!canExposeDevelopmentOtp()) {
@@ -49,12 +63,17 @@ export async function POST(request: Request) {
         console.error("User password recovery delivery failed", error instanceof Error ? error.message : "unknown error");
         return NextResponse.json({ message: "ارسال کد بازیابی انجام نشد. کمی بعد دوباره تلاش کن." }, { status: 503 });
       }
+    } else {
+      // کدی ارسال نشده؛ پاسخ برای جلوگیری از افشای حساب‌ها یکسان می‌ماند، ولی
+      // دلیلش ثبت می‌شود تا گزارش «کد نیامد» قابل پیگیری باشد.
+      console.warn("Password recovery request skipped", { reason: result.reason, channel: result.channel });
     }
 
     return NextResponse.json({
       ok: true,
       expiresIn: result.expiresIn,
-      message: "اگر این مشخصات به یک حساب فعال تعلق داشته باشد، کد بازیابی ارسال شد.",
+      channel: result.channel,
+      message: "اگر این مشخصات روی حسابی فعال باشد، کد بازیابی ارسال شد.",
       ...(result.eligible && canExposeDevelopmentOtp() ? { devCode: result.code } : {}),
     });
   }

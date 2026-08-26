@@ -726,12 +726,35 @@ export async function createAdminUser(body: Record<string, unknown>, ctx: AdminR
   }
 }
 
+// کاربری که به ادمین ارتقا یافته از فهرست کاربران حذف می‌شود؛ همین قاعده باید
+// روی ویرایش و حذف مستقیم هم برقرار باشد، وگرنه با دانستن شناسه می‌توان
+// حساب یک ادمین دیگر را از بخش کاربران تغییر داد یا حذف کرد.
+const ADMIN_LINKED_USER_ERROR = "این حساب به یک ادمین متصل است و از فهرست کاربران قابل تغییر نیست. از بخش ادمین‌ها تغییرش بده.";
+
+async function isAdminLinkedUser(id: string) {
+  try {
+    const row = await prisma.user.findFirst({
+      where: { id: { equals: id, mode: "insensitive" } },
+      select: { adminAccount: { select: { id: true } } },
+    });
+    return Boolean(row?.adminAccount);
+  } catch (error) {
+    // پایگاه‌داده‌ای که هنوز ستون پیوند کاربر↔ادمین را ندارد این محافظ را هم ندارد؛
+    // مانند فهرست کاربران، تا زمان migration رفتار قبلی حفظ می‌شود.
+    const code = (error as { code?: string } | null)?.code;
+    const message = error instanceof Error ? error.message : String(error ?? "");
+    if (code === "P2022" && /admin_users|userId|adminAccount/i.test(message)) return false;
+    throw error;
+  }
+}
+
 export async function updateAdminUser(id: string, body: Record<string, unknown>, ctx: AdminRecordMutationContext): Promise<MutationResult> {
   const recordId = cleanStr(id);
   if (!recordId) return { ok: false, status: 400, error: "شناسه کاربر معتبر نیست." };
 
   const before = await getMergedUser(recordId) ?? await findUserProfile(recordId);
   if (!before) return { ok: false, status: 404, error: "کاربر پیدا نشد." };
+  if (await isAdminLinkedUser(recordId)) return { ok: false, status: 409, error: ADMIN_LINKED_USER_ERROR };
 
   try {
     const next = buildUserProfileRecord(recordId, body, before);
@@ -778,6 +801,7 @@ export async function deleteAdminUser(id: string, ctx: AdminRecordMutationContex
   if (!recordId) return { ok: false, status: 400, error: "شناسه کاربر معتبر نیست." };
   const before = await getMergedUser(recordId) ?? await findUserProfile(recordId);
   if (!before) return { ok: false, status: 404, error: "کاربر پیدا نشد." };
+  if (await isAdminLinkedUser(recordId)) return { ok: false, status: 409, error: ADMIN_LINKED_USER_ERROR };
   if (mode === "hard") {
     return {
       ok: false,
