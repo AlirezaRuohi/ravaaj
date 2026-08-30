@@ -201,12 +201,25 @@ export async function getCurrentUser() {
 export async function destroySession() {
   const store = await cookies();
   const id = store.get(USER_SESSION_COOKIE)?.value;
-  if (id) {
-    const raw = await redis.get(key(id));
-    const userId = parseStoredSession(raw)?.userId ?? null;
-    await forgetSession(id, userId);
-  }
+
+  // Logout must still complete in the browser when Redis is degraded. The
+  // server-side key is best-effort cleanup and remains TTL-bounded.
   store.delete(USER_SESSION_COOKIE);
+  if (!id) return;
+
+  let userId: string | null = null;
+  try {
+    const raw = await redis.get(key(id));
+    userId = parseStoredSession(raw)?.userId ?? null;
+  } catch (error) {
+    console.warn("User logout Redis lookup failed; cookie was still cleared", error instanceof Error ? error.message : String(error));
+  }
+
+  try {
+    await forgetSession(id, userId);
+  } catch (error) {
+    console.warn("User logout Redis cleanup failed; cookie was still cleared", error instanceof Error ? error.message : String(error));
+  }
 }
 
 export async function listUserSessions(

@@ -4,6 +4,7 @@ import { UserAccessBlockedError } from "@/lib/auth/users";
 import { createSession } from "@/lib/auth/session";
 import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
 import { dbCreateNotification } from "@/lib/data/notifications";
+import { isRedisDependencyError, redisUnavailableResponse } from "@/lib/redis-errors";
 
 export async function POST(request: Request) {
   try {
@@ -52,6 +53,13 @@ export async function POST(request: Request) {
   } catch (error) {
     if (error instanceof UserAccessBlockedError) {
       return NextResponse.json({ message: error.message }, { status: 403 });
+    }
+    if (isRedisDependencyError(error)) {
+      console.warn("[auth:password-login] Redis dependency unavailable", error instanceof Error ? error.message : String(error));
+      return redisUnavailableResponse({
+        code: "AUTH_STATE_STORE_UNAVAILABLE",
+        message: "سامانه ورود موقتاً به سرویس نشست دسترسی ندارد. کمی بعد دوباره تلاش کن.",
+      });
     }
     console.error("[auth:password-login] failed", error);
     return NextResponse.json({ message: "ورود با رمز عبور فعلاً در دسترس نیست. از کد یک‌بارمصرف استفاده کن." }, { status: 500 });

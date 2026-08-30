@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import bcrypt from "bcryptjs";
 import { cookies } from "next/headers";
+import { cache } from "react";
 import { redis } from "@/lib/redis";
 import { prisma } from "@/lib/db/prisma";
 import { isDatabaseSchemaDriftError } from "@/lib/db/schema-compat";
@@ -325,7 +326,7 @@ export async function adminLogin(email: string, password: string) {
   return createAdminSession(admin);
 }
 
-export async function getAdminSession(options: { allowPasswordChange?: boolean } = {}): Promise<AdminSession | null> {
+async function resolveAdminSession(allowPasswordChange: boolean): Promise<AdminSession | null> {
   const store = await cookies();
   const id = store.get(ADMIN_SESSION_COOKIE)?.value;
   if (!id) return null;
@@ -333,15 +334,27 @@ export async function getAdminSession(options: { allowPasswordChange?: boolean }
   if (!raw) return null;
   const cached = JSON.parse(raw) as AdminSession;
 
+  const parsedExpiry = cached.expiresAt ? Date.parse(cached.expiresAt) : Number.NaN;
+  if (Number.isFinite(parsedExpiry) && parsedExpiry <= Date.now()) {
+    await cleanupCachedAdminSession(id, cached.adminId);
+    store.delete(ADMIN_SESSION_COOKIE);
+    return null;
+  }
+
   // RBAC must reflect the current DB state, not only the Redis snapshot.
   // If an admin is disabled or their role/permissions are changed, the next
   // request immediately sees the new access policy.
   const admin = await findAdminForAuth({ id: cached.adminId });
   if (!admin || admin.status !== "active") {
-    await redis.del(key(id));
+    await cleanupCachedAdminSession(id, cached.adminId);
+    store.delete(ADMIN_SESSION_COOKIE);
     return null;
   }
 
+  const now = Date.now();
+  const expiresAt = Number.isFinite(parsedExpiry)
+    ? parsedExpiry
+    : now + TTL_SECONDS * 1000;
   const fresh: AdminSession = {
     adminId: admin.id,
     email: admin.email,
@@ -352,17 +365,21 @@ export async function getAdminSession(options: { allowPasswordChange?: boolean }
     mfaEnabled: admin.mfaEnabled,
     sessionId: id,
     createdAt: cached.createdAt ?? new Date().toISOString(),
-    lastSeenAt: new Date().toISOString(),
-    expiresAt: cached.expiresAt ?? new Date(Date.now() + TTL_SECONDS * 1000).toISOString(),
+    lastSeenAt: new Date(now).toISOString(),
+    expiresAt: new Date(expiresAt).toISOString(),
     ipAddress: cached.ipAddress ?? null,
     userAgent: cached.userAgent ?? null,
   };
-  if (fresh.mustChangePassword && !options.allowPasswordChange) return null;
-  await redis.set(key(id), JSON.stringify(fresh), "EX", TTL_SECONDS);
-  await redis.sadd(adminSessionsIndexKey(admin.id), id);
-  await redis.expire(adminSessionsIndexKey(admin.id), TTL_SECONDS);
+  if (fresh.mustChangePassword && !allowPasswordChange) return null;
+
+  // One refresh command is enough. The session index is created once alongside
+  // the session and shares the same fixed expiry; re-SADD + EXPIRE on every
+  // admin request was spending two extra Redis commands per page request.
+  const remainingSeconds = Math.max(1, Math.ceil((expiresAt - now) / 1000));
+  await redis.set(key(id), JSON.stringify(fresh), "EX", remainingSeconds);
+
   const cachedLastSeen = cached.lastSeenAt ? Date.parse(cached.lastSeenAt) : 0;
-  if (!cachedLastSeen || Date.now() - cachedLastSeen > 60_000) {
+  if (!cachedLastSeen || now - cachedLastSeen > 60_000) {
     await runAdminSessionSideEffects(
       [{
         stage: "history_touch",
@@ -373,11 +390,11 @@ export async function getAdminSession(options: { allowPasswordChange?: boolean }
             adminId: admin.id,
             ipAddress: fresh.ipAddress ?? null,
             userAgent: fresh.userAgent ?? null,
-            createdAt: new Date(fresh.createdAt ?? Date.now()),
-            lastSeenAt: new Date(),
-            expiresAt: new Date(fresh.expiresAt ?? Date.now() + TTL_SECONDS * 1000),
+            createdAt: new Date(fresh.createdAt ?? now),
+            lastSeenAt: new Date(now),
+            expiresAt: new Date(fresh.expiresAt ?? expiresAt),
           },
-          update: { lastSeenAt: new Date() },
+          update: { lastSeenAt: new Date(now) },
           select: { id: true },
         }),
       }],
@@ -385,6 +402,16 @@ export async function getAdminSession(options: { allowPasswordChange?: boolean }
     );
   }
   return fresh;
+}
+
+const getAdminSessionCached = cache((allowPasswordChange: boolean) =>
+  resolveAdminSession(allowPasswordChange)
+);
+
+export async function getAdminSession(
+  options: { allowPasswordChange?: boolean } = {},
+): Promise<AdminSession | null> {
+  return getAdminSessionCached(Boolean(options.allowPasswordChange));
 }
 
 export async function listAdminSessions(adminId: string) {
@@ -457,9 +484,16 @@ export async function getCurrentAdmin() {
 export async function adminLogout() {
   const store = await cookies();
   const id = store.get(ADMIN_SESSION_COOKIE)?.value;
-  if (id) {
+
+  // Clearing the browser credential is the authoritative local logout action.
+  // Redis can be temporarily unavailable (including provider quota exhaustion),
+  // so remote cleanup must never trap an admin in a 500/retry loop.
+  store.delete(ADMIN_SESSION_COOKIE);
+  if (!id) return;
+
+  let adminId: string | null = null;
+  try {
     const raw = await redis.get(key(id));
-    let adminId: string | null = null;
     if (raw) {
       try {
         adminId = (JSON.parse(raw) as Partial<AdminSession>).adminId ?? null;
@@ -467,10 +501,28 @@ export async function adminLogout() {
         adminId = null;
       }
     }
-    await redis.del(key(id));
-    if (adminId) await redis.srem(adminSessionsIndexKey(adminId), id);
-    try { await prisma.adminSession.update({ where: { id }, data: { revokedAt: new Date(), revokedReason: "logout" } }); }
-    catch (error) { if (!isMissingAdminSessionTable(error) && !(typeof error === "object" && error !== null && "code" in error && (error as { code?: string }).code === "P2025")) throw error; }
+  } catch (error) {
+    console.warn("Admin logout Redis lookup failed; cookie was still cleared", adminSessionErrorDetails(error));
   }
-  store.delete(ADMIN_SESSION_COOKIE);
+
+  const redisCleanup = [redis.del(key(id))];
+  if (adminId) redisCleanup.push(redis.srem(adminSessionsIndexKey(adminId), id));
+  const cleanupResults = await Promise.allSettled(redisCleanup);
+  const cleanupFailure = cleanupResults.find((result) => result.status === "rejected");
+  if (cleanupFailure?.status === "rejected") {
+    console.warn("Admin logout Redis cleanup failed; cookie was still cleared", adminSessionErrorDetails(cleanupFailure.reason));
+  }
+
+  try {
+    await prisma.adminSession.update({
+      where: { id },
+      data: { revokedAt: new Date(), revokedReason: "logout" },
+    });
+  } catch (error) {
+    const missingRow = typeof error === "object" && error !== null && "code" in error
+      && (error as { code?: string }).code === "P2025";
+    if (!isMissingAdminSessionTable(error) && !missingRow) {
+      console.warn("Admin logout history update failed; cookie was still cleared", adminSessionErrorDetails(error));
+    }
+  }
 }

@@ -8,6 +8,7 @@ import {
 } from "@/lib/auth/admin-mfa";
 import { deliverAdminMfa } from "@/lib/auth/delivery";
 import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
+import { isRedisDependencyError, redisUnavailableResponse } from "@/lib/redis-errors";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -219,6 +220,18 @@ export async function POST(request: Request) {
       redirectTo: admin.mustChangePassword ? "/admin/account" : "/admin",
     });
   } catch (error) {
+    if (isRedisDependencyError(error)) {
+      console.warn(
+        "Admin login blocked by Redis dependency",
+        error instanceof Error ? error.message : String(error),
+      );
+      const response = redisUnavailableResponse({
+        code: "ADMIN_AUTH_STATE_STORE_UNAVAILABLE",
+        message: "سرویس نشست مدیریت موقتاً در دسترس نیست. کمی بعد دوباره تلاش کنید.",
+      });
+      response.headers.set("Cache-Control", "no-store");
+      return response;
+    }
     console.error(
       "Admin login request failed",
       error instanceof Error ? error.message : "unknown error",

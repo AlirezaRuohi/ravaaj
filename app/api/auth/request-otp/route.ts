@@ -12,6 +12,7 @@ import { checkIdentityLoginEligibility } from "@/lib/auth/users";
 import { canExposeDevelopmentOtp, deliverOtp } from "@/lib/auth/delivery";
 import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
 import { isEmailLoginEnabled } from "@/lib/config/email-features";
+import { isRedisDependencyError, redisUnavailableResponse } from "@/lib/redis-errors";
 
 export async function POST(request: Request) {
   try {
@@ -153,6 +154,13 @@ export async function POST(request: Request) {
       message: result.channel === "email" ? "کد تایید ایمیل شد." : "کد تایید پیامک شد.",
     });
   } catch (error) {
+    if (isRedisDependencyError(error)) {
+      console.warn("OTP request blocked by Redis dependency", error instanceof Error ? error.message : String(error));
+      return redisUnavailableResponse({
+        code: "OTP_STATE_STORE_UNAVAILABLE",
+        message: "ارسال کد موقتاً به‌دلیل اختلال سرویس احراز هویت در دسترس نیست. کمی بعد دوباره تلاش کن.",
+      });
+    }
     console.error("OTP request failed", error instanceof Error ? error.message : "unknown error");
     return NextResponse.json(
       { ok: false, message: "مشکلی پیش آمد. لطفاً دوباره تلاش کن." },
